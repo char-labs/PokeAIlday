@@ -2,6 +2,16 @@ import Testing
 @testable import PetDomain
 
 struct PetProgressionTests {
+    @Test func awardsOneExperienceForEachHundredNewTokens() {
+        var progression = PetProgression(profile: PetProfile(speciesName: "Pikachu", level: 5, experience: 500))
+
+        let events = progression.applyTokenDelta(10_000)
+
+        #expect(progression.profile.experience == 600)
+        #expect(progression.profile.level == 6)
+        #expect(events.contains(.leveledUp(to: 6)))
+    }
+
     @Test func cancellationDefersEvolutionUntilTheNextNewLevelUpBatch() {
         var progression = PetProgression(
             profile: PetProfile(speciesName: "Charmeleon", level: 35, experience: 3_500)

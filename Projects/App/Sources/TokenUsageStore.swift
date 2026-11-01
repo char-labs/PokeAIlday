@@ -45,9 +45,15 @@ final class TokenUsageStore: TokenUsageViewState {
         Task.detached { [weak self] in
             let snapshot = reader.readSnapshot()
             await MainActor.run {
-                self?.snapshot = snapshot
+                self?.apply(snapshot)
             }
         }
+    }
+
+    private func apply(_ snapshot: TokenUsageSnapshot) {
+        self.snapshot = snapshot
+        _ = progression.applyTotalTokenCount(snapshot.totalTokens)
+        saveProgression()
     }
 
     func acceptPendingEvolution() {

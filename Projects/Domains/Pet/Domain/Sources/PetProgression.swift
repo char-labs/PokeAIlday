@@ -23,6 +23,7 @@ public struct PetProgression: Codable, Equatable, Sendable {
     public private(set) var profile: PetProfile
     public private(set) var learnedMoves: [String]
     public private(set) var pendingEvolution: PendingEvolution?
+    public private(set) var processedTokenCount: Int
 
     private var queuedLevelUps: [Int]
     private var suppressesEvolutionForCurrentBatch: Bool
@@ -31,8 +32,31 @@ public struct PetProgression: Codable, Equatable, Sendable {
         self.profile = profile
         self.learnedMoves = learnedMoves
         pendingEvolution = nil
+        processedTokenCount = 0
         queuedLevelUps = []
         suppressesEvolutionForCurrentBatch = false
+    }
+
+    public mutating func applyTokenDelta(_ tokenDelta: Int) -> [PetProgressionEvent] {
+        guard tokenDelta > 0 else { return [] }
+
+        let earnedExperience = tokenDelta / 100
+        guard earnedExperience > 0 else { return [] }
+
+        profile = PetProfile(
+            speciesName: profile.speciesName,
+            level: profile.level,
+            experience: profile.experience + earnedExperience
+        )
+        enqueueLevelUps(through: min(100, profile.experience / 100))
+        return advanceUntilDecision()
+    }
+
+    public mutating func applyTotalTokenCount(_ totalTokenCount: Int) -> [PetProgressionEvent] {
+        guard totalTokenCount > processedTokenCount else { return [] }
+        let events = applyTokenDelta(totalTokenCount - processedTokenCount)
+        processedTokenCount = totalTokenCount
+        return events
     }
 
     public mutating func enqueueLevelUps(through targetLevel: Int) {
