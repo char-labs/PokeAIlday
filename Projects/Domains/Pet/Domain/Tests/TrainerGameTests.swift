@@ -8,16 +8,18 @@ struct TrainerGameTests {
         #expect(!game.applyTokens(10_000))
         game.chooseStarter("Charmander")
         game.chooseStarter("Bulbasaur")
-        _ = game.applyTokens(10_000)
+        #expect(!game.applyTokens(10_000))
+        _ = game.applyTokens(20_000)
         #expect(game.active?.name == "Charmander")
         #expect(game.active?.progression.profile.level == 6)
         #expect(game.pendingEncounter != nil)
-        #expect(game.applyTokens(10_000) == false)
+        #expect(game.applyTokens(20_000) == false)
     }
 
     @Test func encounterAndCollectionSurvivePersistence() throws {
         var game = TrainerGame()
         game.chooseStarter("Squirtle")
+        _ = game.applyTokens(0)
         _ = game.applyTokens(10_000)
         let saved = try JSONEncoder().encode(game)
         var restored = try JSONDecoder().decode(TrainerGame.self, from: saved)
@@ -37,6 +39,7 @@ struct TrainerGameTests {
     @Test func ballPurchaseAndCooldown() {
         var game = TrainerGame()
         game.chooseStarter("Bulbasaur")
+        _ = game.applyTokens(0)
         let start = Date(timeIntervalSince1970: 1_000_000)
         #expect(game.applyTokens(10_000, now: start))
         game.startBattle()

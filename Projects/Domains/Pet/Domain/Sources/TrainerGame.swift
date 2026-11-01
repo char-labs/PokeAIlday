@@ -46,7 +46,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public private(set) var activeID: UUID?
     public private(set) var money = 3_000
     public private(set) var balls = 5
-    public private(set) var processedTokens = 0
+    public private(set) var processedTokens = -1
     public private(set) var encounterXP = 0
     public private(set) var pendingEncounter: WildEncounter?
     public private(set) var battle: BattleState?
@@ -71,6 +71,10 @@ public struct TrainerGame: Codable, Equatable, Sendable {
 
     public mutating func applyTokens(_ total: Int, now: Date = Date()) -> Bool {
         guard activeID != nil else { return false }
+        if processedTokens < 0 {
+            processedTokens = max(0, total)
+            return false
+        }
         guard total > processedTokens else { return createEncounterIfReady(now: now) }
         let oldXP = processedTokens / 100
         let newXP = total / 100
@@ -94,7 +98,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
               lastResolvedAt.map({ now.timeIntervalSince($0) >= 1_200 }) ?? true,
               let active else { return false }
         encounterXP -= 100
-        let dex = (processedTokens / 10_000) % 151 + 1
+        let ordinaryDex = KantoSpecies.catalog.filter { ![144, 145, 146, 150, 151].contains($0.dexNumber) }
+        let dex = ordinaryDex[(processedTokens / 10_000) % ordinaryDex.count].dexNumber
         guard let species = KantoSpecies.species(dexNumber: dex) else { return false }
         pendingEncounter = WildEncounter(pokemon: GamePokemon(species: species.name, level: max(2, active.progression.profile.level - 1)), createdAt: now)
         message = "Wild \(species.name) appeared!"
