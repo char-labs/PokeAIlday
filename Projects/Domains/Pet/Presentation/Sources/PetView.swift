@@ -34,6 +34,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var showsEvolvedSprite = false
     @State private var usesWhiteSilhouette = false
     @State private var flashesWhite = false
+    @State private var completedEvolutionName: String?
+    @State private var completionBurst = false
+    @State private var showsPetCompletionEffect = false
 
     public init(tokenUsageStore: UsageStore, movePet: @escaping (CGSize) -> Void = { _ in }, sprite: @escaping (String) -> NSImage? = { _ in nil }) {
         _store = ObservedObject(wrappedValue: tokenUsageStore)
@@ -47,7 +50,25 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         } label: {
             ZStack(alignment: .topTrailing) {
                 if let pet = store.game.active {
+                    if showsPetCompletionEffect {
+                        Circle()
+                            .fill(.white.opacity(0.85))
+                            .frame(width: 102, height: 102)
+                            .blur(radius: 10)
+                        Circle()
+                            .stroke(.white, lineWidth: 4)
+                            .frame(width: 82, height: 82)
+                            .scaleEffect(completionBurst ? 1.5 : 0.4)
+                            .opacity(completionBurst ? 0 : 1)
+                    }
                     spriteView(pet.name, size: 88)
+                    if showsPetCompletionEffect {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 27, weight: .bold))
+                            .foregroundStyle(.white)
+                            .shadow(color: .mint, radius: 4)
+                            .offset(x: 9, y: -13)
+                    }
                 } else {
                     Image(systemName: "questionmark.circle.fill")
                         .font(.system(size: 45))
@@ -138,7 +159,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private var statusContent: some View {
         VStack(spacing: 8) {
             if let pet = store.game.active {
-                if isEvolving, let evolution = pet.progression.pendingEvolution {
+                if let completedEvolutionName {
+                    evolutionCompletionScene(completedEvolutionName)
+                } else if isEvolving, let evolution = pet.progression.pendingEvolution {
                     evolutionScene(evolution)
                 } else {
                 Text("\(pet.name) · Lv.\(pet.progression.profile.level)")
@@ -227,6 +250,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             ZStack {
                 Color(red: 0.94, green: 0.98, blue: 0.94)
                 if usesWhiteSilhouette {
+                    RadialGradient(
+                        colors: [.white.opacity(0.9), .white.opacity(0)],
+                        center: .center,
+                        startRadius: 12,
+                        endRadius: 100
+                    )
+                    EvolutionSpiral()
+                        .allowsHitTesting(false)
                     Color.white.mask {
                         spriteView(showsEvolvedSprite ? evolution.targetSpeciesName : evolution.sourceSpeciesName, size: 140)
                     }
@@ -246,10 +277,63 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .accessibilityIdentifier("evolution-scene")
     }
 
+    private func evolutionCompletionScene(_ name: String) -> some View {
+        VStack(spacing: 12) {
+            Text("축하합니다!")
+                .font(.system(size: 14, weight: .black, design: .monospaced))
+                .foregroundStyle(.black)
+            ZStack {
+                RadialGradient(
+                    colors: [.white, Color(red: 0.78, green: 0.95, blue: 0.83)],
+                    center: .center,
+                    startRadius: 12,
+                    endRadius: 120
+                )
+                completionRing(delay: 0)
+                completionRing(delay: 0.18)
+                spriteView(name, size: 140)
+                ForEach(0..<4) { index in
+                    Text("✦")
+                        .font(.system(size: 20, weight: .black, design: .monospaced))
+                        .foregroundStyle(.white)
+                        .offset(
+                            x: index.isMultiple(of: 2) ? -78 : 78,
+                            y: index < 2 ? -56 : 56
+                        )
+                        .opacity(completionBurst ? 1 : 0)
+                }
+            }
+            .frame(height: 155)
+            .clipShape(RoundedRectangle(cornerRadius: 3))
+            Text("\(name)으로 진화했습니다!")
+                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                .foregroundStyle(.black)
+            Button("확인") {
+                completedEvolutionName = nil
+                showsPetCompletionEffect = false
+                showsStatus = false
+            }
+        }
+        .padding(10)
+        .background(.white)
+        .frame(width: 235)
+        .accessibilityIdentifier("evolution-complete")
+    }
+
+    private func completionRing(delay: Double) -> some View {
+        Circle()
+            .stroke(.white.opacity(0.85), lineWidth: 5)
+            .frame(width: 70, height: 70)
+            .scaleEffect(completionBurst ? 2.8 : 0.25)
+            .opacity(completionBurst ? 0 : 1)
+            .animation(.easeOut(duration: 1.0).delay(delay), value: completionBurst)
+    }
+
     private func startEvolution() {
-        guard !isEvolving, store.game.active?.progression.pendingEvolution != nil else { return }
+        guard !isEvolving,
+              let targetName = store.game.active?.progression.pendingEvolution?.targetSpeciesName else { return }
         isEvolving = true
-        NSApp.activate(ignoringOtherApps: true)
+        completedEvolutionName = nil
         evolutionKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard event.modifierFlags.contains(.command),
                   event.charactersIgnoringModifiers?.lowercased() == "c" else { return event }
@@ -280,6 +364,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             store.acceptPendingEvolution()
             removeEvolutionKeyMonitor()
             isEvolving = false
+            if store.game.active?.name == targetName {
+                completedEvolutionName = targetName
+                completionBurst = false
+                showsPetCompletionEffect = true
+                try? await Task.sleep(for: .milliseconds(50))
+                withAnimation(.easeOut(duration: 1.0)) { completionBurst = true }
+            }
             evolutionTask = nil
         }
     }
@@ -299,5 +390,36 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private func removeEvolutionKeyMonitor() {
         if let evolutionKeyMonitor { NSEvent.removeMonitor(evolutionKeyMonitor) }
         evolutionKeyMonitor = nil
+    }
+}
+
+private struct EvolutionSpiral: View {
+    var body: some View {
+        TimelineView(.animation) { timeline in
+            Canvas { context, size in
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                let rotation = timeline.date.timeIntervalSinceReferenceDate * 4.5
+
+                for arm in 0..<3 {
+                    var spiral = Path()
+                    for step in 0...32 {
+                        let angle = rotation + Double(arm) * .pi * 2 / 3 + Double(step) * 0.15
+                        let radius = 13 + Double(step) * 2.1
+                        let point = CGPoint(
+                            x: center.x + cos(angle) * radius,
+                            y: center.y + sin(angle) * radius * 0.64
+                        )
+                        if step == 0 {
+                            spiral.move(to: point)
+                        } else {
+                            spiral.addLine(to: point)
+                        }
+                    }
+                    context.stroke(spiral, with: .color(.mint.opacity(0.16)), style: StrokeStyle(lineWidth: 18, lineCap: .round))
+                    context.stroke(spiral, with: .color(.white.opacity(0.64)), style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                }
+            }
+        }
+        .blur(radius: 2.5)
     }
 }
