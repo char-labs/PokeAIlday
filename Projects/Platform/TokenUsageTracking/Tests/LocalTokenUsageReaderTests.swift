@@ -25,4 +25,52 @@ struct LocalTokenUsageReaderTests {
         #expect(snapshot.claudeTokens == 100)
         #expect(snapshot.codexTokens == 250)
     }
+
+    @Test func readsOnlyAppendedBytesAfterInitialSnapshot() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appending(path: "session.jsonl")
+        let first = """
+        {"type":"token_usage_record","payload":{"usage":{"total_tokens":10}}}
+
+        """
+        try first.write(to: file, atomically: true, encoding: .utf8)
+
+        let reader = LocalTokenUsageReader(claudeRoot: root.appending(path: "none"), codexRoot: root)
+        #expect(reader.readSnapshot().codexTokens == 10)
+        #expect(reader.bytesRead == first.utf8.count)
+        #expect(reader.readSnapshot().codexTokens == 10)
+        #expect(reader.bytesRead == first.utf8.count)
+
+        let appended = """
+        {"type":"token_usage_record","payload":{"usage":{"total_tokens":20}}}
+
+        """
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(appended.utf8))
+        try handle.close()
+
+        #expect(reader.readSnapshot().codexTokens == 30)
+        #expect(reader.bytesRead == first.utf8.count + appended.utf8.count)
+    }
+
+    @Test func completesAnUnfinishedRecordAfterAppend() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appending(path: "session.jsonl")
+        try """
+        {"type":"token_usage_record","payload":{"usage":{"total_tokens":
+        """.write(to: file, atomically: true, encoding: .utf8)
+        let reader = LocalTokenUsageReader(claudeRoot: root.appending(path: "none"), codexRoot: root)
+        #expect(reader.readSnapshot().codexTokens == 0)
+
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data("20}}}\n".utf8))
+        try handle.close()
+        #expect(reader.readSnapshot().codexTokens == 20)
+    }
 }
