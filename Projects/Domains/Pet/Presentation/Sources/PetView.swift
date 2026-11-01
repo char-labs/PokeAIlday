@@ -26,6 +26,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private let movePet: (CGSize) -> Void
     private let sprite: (String) -> NSImage?
     @State private var dragTracker = PetDragTracker()
+    @State private var showsStatus = false
     @State private var showsCollection = false
 
     public init(tokenUsageStore: UsageStore, movePet: @escaping (CGSize) -> Void = { _ in }, sprite: @escaping (String) -> NSImage? = { _ in nil }) {
@@ -35,93 +36,157 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     public var body: some View {
-        VStack(spacing: 5) {
-            if let pet = store.game.active {
-                Group {
-                    if let image = sprite(pet.name) {
-                        Image(nsImage: image).interpolation(.none).resizable().scaledToFit()
-                    } else {
-                        Text(String(pet.name.prefix(1))).font(.system(size: 32, weight: .black))
-                    }
+        Button {
+            showsStatus.toggle()
+        } label: {
+            ZStack(alignment: .topTrailing) {
+                if let pet = store.game.active {
+                    spriteView(pet.name, size: 88)
+                } else {
+                    Image(systemName: "questionmark.circle.fill")
+                        .font(.system(size: 45))
+                        .foregroundStyle(.yellow)
+                        .frame(width: 88, height: 88)
                 }
-                    .frame(width: 72, height: 72)
-                    .gesture(DragGesture().onChanged { movePet(dragTracker.delta(for: $0.translation)) }.onEnded { _ in dragTracker.reset() })
-                Text("\(pet.name) Lv.\(pet.progression.profile.level)").font(.system(size: 11, weight: .bold))
+                if store.game.pendingEncounter != nil {
+                    encounterAlert
+                        .offset(x: 4, y: -4)
+                }
+            }
+            .frame(width: 112, height: 112)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 5)
+                .onChanged { value in movePet(dragTracker.delta(for: value.translation)) }
+                .onEnded { _ in dragTracker.reset() }
+        )
+        .popover(isPresented: $showsStatus, arrowEdge: .trailing) {
+            statusContent
+                .padding(12)
+                .frame(width: 240)
+        }
+        .onAppear {
+            if store.game.active == nil { showsStatus = true }
+        }
+        .onChange(of: store.game.active?.id) { _, id in
+            if id != nil { showsStatus = false }
+        }
+    }
+
+    private var encounterAlert: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(.white)
+                .frame(width: 28, height: 27)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 3).stroke(.black, lineWidth: 2)
+                }
+            Text("!")
+                .font(.system(size: 21, weight: .black, design: .monospaced))
+                .foregroundStyle(.red)
+        }
+        .overlay(alignment: .bottomLeading) {
+            Image(systemName: "arrowtriangle.down.fill")
+                .font(.system(size: 9))
+                .foregroundStyle(.white)
+                .offset(x: 3, y: 7)
+        }
+        .accessibilityLabel("야생 포켓몬이 나타났습니다")
+    }
+
+    @ViewBuilder
+    private func spriteView(_ name: String, size: CGFloat) -> some View {
+        if let image = sprite(name) {
+            Image(nsImage: image)
+                .interpolation(.none)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+        } else {
+            Text(String(name.prefix(1)))
+                .font(.system(size: 36, weight: .black))
+                .frame(width: size, height: size)
+        }
+    }
+
+    private var statusContent: some View {
+        VStack(spacing: 8) {
+            if let pet = store.game.active {
+                Text("\(pet.name) · Lv.\(pet.progression.profile.level)")
+                    .font(.headline)
                 ProgressView(value: Double(pet.progression.profile.experience % 100), total: 100)
-                Text("XP \(pet.progression.profile.experience % 100)/100").font(.system(size: 9))
-                Text("¥\(store.game.money) · Balls \(store.game.balls)").font(.system(size: 9))
+                Text("XP \(pet.progression.profile.experience % 100)/100 · HP \(pet.hp)/\(pet.maxHP)")
+                    .font(.caption)
+                Text("¥\(store.game.money) · 볼 \(store.game.balls)")
+                    .font(.caption)
                 if let evolution = pet.progression.pendingEvolution {
-                    Text("Evolve to \(evolution.targetSpeciesName)?")
+                    Text("\(evolution.targetSpeciesName)(으)로 진화할까요?")
                     HStack {
-                        Button("Evolve") { store.acceptPendingEvolution() }
-                        Button("Not now") { store.cancelPendingEvolution() }
+                        Button("진화") { store.acceptPendingEvolution() }
+                        Button("취소") { store.cancelPendingEvolution() }
                     }
                 }
                 if let encounter = store.game.pendingEncounter {
-                    if let image = sprite(encounter.pokemon.name) {
-                        Image(nsImage: image).interpolation(.none).resizable().scaledToFit().frame(width: 48, height: 48)
+                    HStack {
+                        spriteView(encounter.pokemon.name, size: 52)
+                        Text("야생 \(encounter.pokemon.name) 등장!")
                     }
-                    Text("Wild \(encounter.pokemon.name) appeared!")
                     HStack {
                         Button("배틀") { store.startBattle() }
                         Button("도망치다") { store.runAway() }
                     }
                 }
                 if let battle = store.game.battle {
-                    if let image = sprite(battle.wild.name) {
-                        Image(nsImage: image).interpolation(.none).resizable().scaledToFit().frame(width: 60, height: 60)
-                    }
+                    spriteView(battle.wild.name, size: 60)
                     Text("\(battle.wild.name) HP \(battle.wild.hp)/\(battle.wild.maxHP)")
-                    Text("Your HP \(pet.hp)/\(pet.maxHP)")
-                    Text(battle.log).font(.system(size: 9))
+                    Text(battle.log).font(.caption)
                     if battle.wild.hp == 0 {
                         HStack {
-                            Button("Catch") { store.resolveVictory(capture: true) }.disabled(store.game.balls == 0)
-                            Button("Release") { store.resolveVictory(capture: false) }
+                            Button("포획") { store.resolveVictory(capture: true) }
+                                .disabled(store.game.balls == 0)
+                            Button("보내기") { store.resolveVictory(capture: false) }
                         }
                     } else {
                         ForEach(pet.moves.indices, id: \.self) { slot in
-                            Button("\(pet.moves[slot].name) PP \(pet.moves[slot].pp)") { store.useMove(at: slot) }
-                                .disabled(pet.moves[slot].pp == 0)
+                            Button("\(pet.moves[slot].name) · PP \(pet.moves[slot].pp)") {
+                                store.useMove(at: slot)
+                            }
+                            .disabled(pet.moves[slot].pp == 0)
                         }
                     }
                 }
-                Button("Pokémon (\(store.game.pokemon.count))") { showsCollection.toggle() }
+                Button("보관함 · \(store.game.pokemon.count)마리") { showsCollection.toggle() }
                 if showsCollection {
                     ForEach(store.game.pokemon) { pokemon in
-                        Button("\(pokemon.name) Lv.\(pokemon.progression.profile.level)") { store.chooseActive(pokemon.id) }
+                        Button("\(pokemon.name) Lv.\(pokemon.progression.profile.level)") {
+                            store.chooseActive(pokemon.id)
+                        }
                     }
-                    Button("Buy Ball · ¥200") { store.buyBall() }.disabled(store.game.money < 200)
-                    Button("Buy Potion · ¥300") { store.buyPotion() }.disabled(store.game.money < 300)
-                    Button("Buy Ether · ¥400") { store.buyEther() }.disabled(store.game.money < 400)
-                    Button("Potion (\(store.game.potions))") { store.usePotion() }
-                    Button("Ether (\(store.game.ethers))") { store.useEther() }
-                    Button("Rest · free / 20 min") { store.freeRest() }
+                    Button("볼 구매 · ¥200") { store.buyBall() }.disabled(store.game.money < 200)
+                    Button("포션 구매 · ¥300") { store.buyPotion() }.disabled(store.game.money < 300)
+                    Button("에테르 구매 · ¥400") { store.buyEther() }.disabled(store.game.money < 400)
+                    Button("포션 사용 (\(store.game.potions))") { store.usePotion() }
+                    Button("에테르 사용 (\(store.game.ethers))") { store.useEther() }
+                    Button("무료 휴식 · 20분") { store.freeRest() }
                 }
-                if !store.game.message.isEmpty { Text(store.game.message).font(.system(size: 9)) }
+                if !store.game.message.isEmpty { Text(store.game.message).font(.caption) }
             } else {
-                Text("Choose your first Pokémon").font(.system(size: 11, weight: .bold))
-                HStack(spacing: 2) {
-                    ForEach(["Bulbasaur", "Charmander", "Squirtle"], id: \.self) { species in
+                Text("스타팅 포켓몬을 선택하세요").font(.headline)
+                HStack {
+                    ForEach(["Bulbasaur", "Charmander", "Squirtle"], id: \.self) { name in
                         Button {
-                            store.chooseStarter(species)
+                            store.chooseStarter(name)
                         } label: {
-                            VStack(spacing: 3) {
-                                if let image = sprite(species) {
-                                    Image(nsImage: image).interpolation(.none).resizable().scaledToFit()
-                                        .frame(width: 54, height: 54)
-                                }
-                                Text(species).font(.system(size: 9))
+                            VStack {
+                                spriteView(name, size: 56)
+                                Text(name).font(.system(size: 9))
                             }
                         }
                     }
                 }
             }
         }
-        .font(.system(size: 10))
-        .foregroundStyle(.white)
-        .padding(8)
-        .frame(minWidth: 170)
-        .background(.black.opacity(0.84), in: RoundedRectangle(cornerRadius: 10))
     }
 }
