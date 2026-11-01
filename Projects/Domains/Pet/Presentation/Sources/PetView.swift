@@ -104,6 +104,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            Button("앱 종료") { NSApp.terminate(nil) }
+        }
         .simultaneousGesture(
             DragGesture(minimumDistance: 5)
                 .onChanged { value in movePet(dragTracker.delta(for: value.translation)) }
@@ -265,6 +268,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     }
                 }
             }
+            Button("앱 종료") { NSApp.terminate(nil) }
         }
     }
 
