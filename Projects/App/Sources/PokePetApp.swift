@@ -1,0 +1,51 @@
+import AppKit
+import DesktopPetWindow
+import PetDomain
+import PetPresentation
+import SwiftUI
+
+@main
+struct PokeAIldayApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
+    var body: some Scene {
+        Settings {
+            EmptyView()
+        }
+    }
+}
+
+@MainActor
+private final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var petPanel: FloatingPetPanel?
+    private let petDragHandler = PetDragHandler()
+    private let tokenUsageStore = TokenUsageStore()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+
+        tokenUsageStore.start()
+
+        let panel = FloatingPetPanel(
+            content: PetView(tokenUsageStore: tokenUsageStore, movePet: petDragHandler.move)
+        )
+        petDragHandler.panel = panel
+        panel.orderFrontRegardless()
+        petPanel = panel
+    }
+}
+
+@MainActor
+private final class PetDragHandler {
+    weak var panel: NSPanel?
+
+    func move(by delta: CGSize) {
+        guard let panel else { return }
+        panel.setFrameOrigin(
+            NSPoint(
+                x: panel.frame.origin.x + delta.width,
+                y: panel.frame.origin.y - delta.height
+            )
+        )
+    }
+}

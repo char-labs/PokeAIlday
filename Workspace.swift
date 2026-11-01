@@ -1,0 +1,12 @@
+import ProjectDescription
+
+let workspace = Workspace(
+    name: "PokeAIlday",
+    projects: [
+        "Projects/App",
+        "Projects/Domains/Pet/Domain",
+        "Projects/Domains/Pet/Presentation",
+        "Projects/Platform/DesktopPetWindow",
+        "Projects/Platform/TokenUsageTracking"
+    ]
+)
