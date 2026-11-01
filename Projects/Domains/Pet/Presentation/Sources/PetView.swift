@@ -28,6 +28,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var dragTracker = PetDragTracker()
     @State private var showsStatus = false
     @State private var showsCollection = false
+    @State private var evolutionTask: Task<Void, Never>?
+    @State private var evolutionKeyMonitor: Any?
+    @State private var isEvolving = false
+    @State private var showsEvolvedSprite = false
+    @State private var flashesWhite = false
 
     public init(tokenUsageStore: UsageStore, movePet: @escaping (CGSize) -> Void = { _ in }, sprite: @escaping (String) -> NSImage? = { _ in nil }) {
         _store = ObservedObject(wrappedValue: tokenUsageStore)
@@ -48,7 +53,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                         .foregroundStyle(.yellow)
                         .frame(width: 88, height: 88)
                 }
-                if store.game.pendingEncounter != nil {
+                if store.game.active?.progression.pendingEvolution != nil {
+                    evolutionAlert
+                        .offset(x: 3, y: -5)
+                } else if store.game.pendingEncounter != nil {
                     encounterAlert
                         .offset(x: 4, y: -4)
                 }
@@ -73,6 +81,21 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .onChange(of: store.game.active?.id) { _, id in
             if id != nil { showsStatus = false }
         }
+        .onChange(of: showsStatus) { _, visible in
+            if !visible && isEvolving { cancelEvolution() }
+        }
+    }
+
+    private var evolutionAlert: some View {
+        Text("오잉..?")
+            .font(.system(size: 11, weight: .black, design: .monospaced))
+            .foregroundStyle(.black)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 5)
+            .background(.white, in: RoundedRectangle(cornerRadius: 4))
+            .overlay { RoundedRectangle(cornerRadius: 4).stroke(.black, lineWidth: 2) }
+            .shadow(color: .black.opacity(0.35), radius: 0, x: 2, y: 2)
+            .accessibilityLabel("진화할 수 있습니다")
     }
 
     private var encounterAlert: some View {
@@ -114,6 +137,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private var statusContent: some View {
         VStack(spacing: 8) {
             if let pet = store.game.active {
+                if isEvolving, let evolution = pet.progression.pendingEvolution {
+                    evolutionScene(evolution)
+                } else {
                 Text("\(pet.name) · Lv.\(pet.progression.profile.level)")
                     .font(.headline)
                 ProgressView(value: Double(pet.progression.profile.experience % 100), total: 100)
@@ -121,10 +147,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     .font(.caption)
                 Text("¥\(store.game.money) · 볼 \(store.game.balls)")
                     .font(.caption)
-                if let evolution = pet.progression.pendingEvolution {
-                    Text("\(evolution.targetSpeciesName)(으)로 진화할까요?")
+                if pet.progression.pendingEvolution != nil {
+                    Text("오잉..? \(pet.name)의 상태가...!")
+                        .font(.system(size: 13, weight: .bold, design: .monospaced))
                     HStack {
-                        Button("진화") { store.acceptPendingEvolution() }
+                        Button("진화 시작") { startEvolution() }
                         Button("취소") { store.cancelPendingEvolution() }
                     }
                 }
@@ -172,6 +199,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     Button("무료 휴식 · 20분") { store.freeRest() }
                 }
                 if !store.game.message.isEmpty { Text(store.game.message).font(.caption) }
+                }
             } else {
                 Text("스타팅 포켓몬을 선택하세요").font(.headline)
                 HStack {
@@ -188,5 +216,79 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 }
             }
         }
+    }
+
+    private func evolutionScene(_ evolution: PendingEvolution) -> some View {
+        VStack(spacing: 12) {
+            Text("오잉..? \(evolution.sourceSpeciesName)의 상태가...!")
+                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                .foregroundStyle(.black)
+            ZStack {
+                Color(red: 0.94, green: 0.98, blue: 0.94)
+                spriteView(showsEvolvedSprite ? evolution.targetSpeciesName : evolution.sourceSpeciesName, size: 140)
+                    .saturation(flashesWhite ? 0 : 1)
+                    .brightness(flashesWhite ? 1 : 0)
+            }
+            .frame(height: 155)
+            .clipShape(RoundedRectangle(cornerRadius: 3))
+            Button("진화 취소  ⌘C") { cancelEvolution() }
+                .keyboardShortcut("c", modifiers: .command)
+        }
+        .padding(10)
+        .background(.white)
+        .frame(width: 235)
+        .accessibilityIdentifier("evolution-scene")
+    }
+
+    private func startEvolution() {
+        guard !isEvolving, store.game.active?.progression.pendingEvolution != nil else { return }
+        isEvolving = true
+        NSApp.activate(ignoringOtherApps: true)
+        evolutionKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.modifierFlags.contains(.command),
+                  event.charactersIgnoringModifiers?.lowercased() == "c" else { return event }
+            Task { @MainActor in cancelEvolution() }
+            return nil
+        }
+        showsEvolvedSprite = false
+        flashesWhite = false
+        evolutionTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.0))
+            guard !Task.isCancelled else { return }
+            for step in 0..<14 {
+                guard !Task.isCancelled else { return }
+                showsEvolvedSprite = step.isMultiple(of: 2) == false
+                flashesWhite = step.isMultiple(of: 3)
+                try? await Task.sleep(for: .milliseconds(max(85, 240 - step * 11)))
+            }
+            guard !Task.isCancelled else { return }
+            showsEvolvedSprite = true
+            flashesWhite = true
+            try? await Task.sleep(for: .milliseconds(320))
+            guard !Task.isCancelled else { return }
+            flashesWhite = false
+            try? await Task.sleep(for: .milliseconds(650))
+            guard !Task.isCancelled else { return }
+            store.acceptPendingEvolution()
+            removeEvolutionKeyMonitor()
+            isEvolving = false
+            evolutionTask = nil
+        }
+    }
+
+    private func cancelEvolution() {
+        guard isEvolving else { return }
+        evolutionTask?.cancel()
+        evolutionTask = nil
+        removeEvolutionKeyMonitor()
+        isEvolving = false
+        showsEvolvedSprite = false
+        flashesWhite = false
+        store.cancelPendingEvolution()
+    }
+
+    private func removeEvolutionKeyMonitor() {
+        if let evolutionKeyMonitor { NSEvent.removeMonitor(evolutionKeyMonitor) }
+        evolutionKeyMonitor = nil
     }
 }

@@ -233,6 +233,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
 
     public mutating func acceptEvolution() {
         guard let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return }
+        guard pokemon[index].progression.pendingEvolution != nil else { return }
         let events = pokemon[index].progression.acceptPendingEvolution()
         for event in events {
             if case let .learnedMove(name, _) = event,
@@ -241,10 +242,13 @@ public struct TrainerGame: Codable, Equatable, Sendable {
                 pokemon[index].moves.append(GameMove(name: name, power: 40, pp: 20, maxPP: 20))
             }
         }
+        message = "축하합니다! \(pokemon[index].name)(으)로 진화했습니다!"
     }
 
     public mutating func cancelEvolution() {
         guard let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return }
+        guard pokemon[index].progression.pendingEvolution != nil else { return }
         _ = pokemon[index].progression.cancelPendingEvolution()
+        message = "진화를 멈췄습니다."
     }
 }
