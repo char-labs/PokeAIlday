@@ -17,6 +17,6 @@ public final class FloatingPetPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         isMovableByWindowBackground = true
         contentView = NSHostingView(rootView: content)
-        setFrameOrigin(NSPoint(x: 32, y: 32))
+        setFrameOrigin(NSPoint(x: 110, y: 32))
     }
 }

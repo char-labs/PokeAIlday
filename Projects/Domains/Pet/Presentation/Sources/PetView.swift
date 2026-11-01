@@ -1,3 +1,4 @@
+import AppKit
 import PetDomain
 import SwiftUI
 
@@ -11,6 +12,11 @@ public protocol TokenUsageViewState: ObservableObject {
     func useMove(at slot: Int)
     func resolveVictory(capture: Bool)
     func buyBall()
+    func buyPotion()
+    func buyEther()
+    func usePotion()
+    func useEther()
+    func freeRest()
     func acceptPendingEvolution()
     func cancelPendingEvolution()
 }
@@ -18,20 +24,26 @@ public protocol TokenUsageViewState: ObservableObject {
 public struct PetView<UsageStore: TokenUsageViewState>: View {
     @ObservedObject private var store: UsageStore
     private let movePet: (CGSize) -> Void
+    private let sprite: (String) -> NSImage?
     @State private var dragTracker = PetDragTracker()
     @State private var showsCollection = false
 
-    public init(tokenUsageStore: UsageStore, movePet: @escaping (CGSize) -> Void = { _ in }) {
+    public init(tokenUsageStore: UsageStore, movePet: @escaping (CGSize) -> Void = { _ in }, sprite: @escaping (String) -> NSImage? = { _ in nil }) {
         _store = ObservedObject(wrappedValue: tokenUsageStore)
         self.movePet = movePet
+        self.sprite = sprite
     }
 
     public var body: some View {
         VStack(spacing: 5) {
             if let pet = store.game.active {
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(Color.yellow)
-                    .overlay { Text(String(pet.name.prefix(1))).font(.system(size: 32, weight: .black)) }
+                Group {
+                    if let image = sprite(pet.name) {
+                        Image(nsImage: image).interpolation(.none).resizable().scaledToFit()
+                    } else {
+                        Text(String(pet.name.prefix(1))).font(.system(size: 32, weight: .black))
+                    }
+                }
                     .frame(width: 72, height: 72)
                     .gesture(DragGesture().onChanged { movePet(dragTracker.delta(for: $0.translation)) }.onEnded { _ in dragTracker.reset() })
                 Text("\(pet.name) Lv.\(pet.progression.profile.level)").font(.system(size: 11, weight: .bold))
@@ -46,6 +58,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     }
                 }
                 if let encounter = store.game.pendingEncounter {
+                    if let image = sprite(encounter.pokemon.name) {
+                        Image(nsImage: image).interpolation(.none).resizable().scaledToFit().frame(width: 48, height: 48)
+                    }
                     Text("Wild \(encounter.pokemon.name) appeared!")
                     HStack {
                         Button("Battle") { store.startBattle() }
@@ -53,6 +68,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     }
                 }
                 if let battle = store.game.battle {
+                    if let image = sprite(battle.wild.name) {
+                        Image(nsImage: image).interpolation(.none).resizable().scaledToFit().frame(width: 60, height: 60)
+                    }
                     Text("\(battle.wild.name) HP \(battle.wild.hp)/\(battle.wild.maxHP)")
                     Text("Your HP \(pet.hp)/\(pet.maxHP)")
                     Text(battle.log).font(.system(size: 9))
@@ -74,12 +92,29 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                         Button("\(pokemon.name) Lv.\(pokemon.progression.profile.level)") { store.chooseActive(pokemon.id) }
                     }
                     Button("Buy Ball · ¥200") { store.buyBall() }.disabled(store.game.money < 200)
+                    Button("Buy Potion · ¥300") { store.buyPotion() }.disabled(store.game.money < 300)
+                    Button("Buy Ether · ¥400") { store.buyEther() }.disabled(store.game.money < 400)
+                    Button("Potion (\(store.game.potions))") { store.usePotion() }
+                    Button("Ether (\(store.game.ethers))") { store.useEther() }
+                    Button("Rest · free / 20 min") { store.freeRest() }
                 }
                 if !store.game.message.isEmpty { Text(store.game.message).font(.system(size: 9)) }
             } else {
                 Text("Choose your first Pokémon").font(.system(size: 11, weight: .bold))
-                ForEach(["Bulbasaur", "Charmander", "Squirtle"], id: \.self) { species in
-                    Button(species) { store.chooseStarter(species) }
+                HStack(spacing: 2) {
+                    ForEach(["Bulbasaur", "Charmander", "Squirtle"], id: \.self) { species in
+                        Button {
+                            store.chooseStarter(species)
+                        } label: {
+                            VStack(spacing: 3) {
+                                if let image = sprite(species) {
+                                    Image(nsImage: image).interpolation(.none).resizable().scaledToFit()
+                                        .frame(width: 54, height: 54)
+                                }
+                                Text(species).font(.system(size: 9))
+                            }
+                        }
+                    }
                 }
             }
         }

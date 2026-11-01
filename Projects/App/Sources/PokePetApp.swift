@@ -19,6 +19,7 @@ struct PokeAIldayApp: App {
 private final class AppDelegate: NSObject, NSApplicationDelegate {
     private var petPanel: FloatingPetPanel?
     private let petDragHandler = PetDragHandler()
+    private let spriteLoader = PokemonSpriteLoader()
     private let tokenUsageStore = TokenUsageStore()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -27,7 +28,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         tokenUsageStore.start()
 
         let panel = FloatingPetPanel(
-            content: PetView(tokenUsageStore: tokenUsageStore, movePet: petDragHandler.move)
+            content: PetView(tokenUsageStore: tokenUsageStore, movePet: petDragHandler.move, sprite: spriteLoader.image)
         )
         petDragHandler.panel = panel
         panel.orderFrontRegardless()

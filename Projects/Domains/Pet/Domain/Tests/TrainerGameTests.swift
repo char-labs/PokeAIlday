@@ -5,15 +5,18 @@ import Testing
 struct TrainerGameTests {
     @Test func starterIsChosenOnlyOnceAndTokensAwardExperience() {
         var game = TrainerGame()
-        #expect(!game.applyTokens(10_000))
+        let beforeStarter = game.applyTokens(10_000)
+        #expect(!beforeStarter)
         game.chooseStarter("Charmander")
         game.chooseStarter("Bulbasaur")
-        #expect(!game.applyTokens(10_000))
+        let baseline = game.applyTokens(10_000)
+        #expect(!baseline)
         _ = game.applyTokens(20_000)
         #expect(game.active?.name == "Charmander")
         #expect(game.active?.progression.profile.level == 6)
         #expect(game.pendingEncounter != nil)
-        #expect(game.applyTokens(20_000) == false)
+        let duplicate = game.applyTokens(20_000)
+        #expect(!duplicate)
     }
 
     @Test func encounterAndCollectionSurvivePersistence() throws {
@@ -41,7 +44,8 @@ struct TrainerGameTests {
         game.chooseStarter("Bulbasaur")
         _ = game.applyTokens(0)
         let start = Date(timeIntervalSince1970: 1_000_000)
-        #expect(game.applyTokens(10_000, now: start))
+        let appeared = game.applyTokens(10_000, now: start)
+        #expect(appeared)
         game.startBattle()
         for _ in 0..<20 where game.battle != nil && game.battle?.wild.hp != 0 { game.useMove(at: 0, now: start) }
         #expect(game.battle?.wild.hp == 0)
@@ -51,6 +55,24 @@ struct TrainerGameTests {
         #expect(game.balls == previousBalls + 1)
         _ = game.applyTokens(20_000, now: start.addingTimeInterval(60))
         #expect(game.pendingEncounter == nil)
-        #expect(game.createEncounterIfReady(now: start.addingTimeInterval(1_201)))
+        let appearedAfterCooldown = game.createEncounterIfReady(now: start.addingTimeInterval(1_201))
+        #expect(appearedAfterCooldown)
+    }
+
+    @Test func purchasesAndFreeRestRespectBalanceAndCooldown() {
+        var game = TrainerGame()
+        game.chooseStarter("Bulbasaur")
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        game.buyPotion()
+        game.buyEther()
+        #expect(game.money == 2_300)
+        #expect(game.potions == 3)
+        #expect(game.ethers == 2)
+        game.freeRest(now: start)
+        #expect(game.lastFreeRestAt == start)
+        game.freeRest(now: start.addingTimeInterval(30))
+        #expect(game.lastFreeRestAt == start)
+        game.freeRest(now: start.addingTimeInterval(1_200))
+        #expect(game.lastFreeRestAt == start.addingTimeInterval(1_200))
     }
 }

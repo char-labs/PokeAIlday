@@ -46,6 +46,9 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public private(set) var activeID: UUID?
     public private(set) var money = 3_000
     public private(set) var balls = 5
+    public private(set) var potions = 2
+    public private(set) var ethers = 1
+    public private(set) var lastFreeRestAt: Date?
     public private(set) var processedTokens = -1
     public private(set) var encounterXP = 0
     public private(set) var pendingEncounter: WildEncounter?
@@ -54,6 +57,28 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public private(set) var message = ""
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case pokemon, activeID, money, balls, potions, ethers, lastFreeRestAt
+        case processedTokens, encounterXP, pendingEncounter, battle, lastResolvedAt, message
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        pokemon = try values.decode([GamePokemon].self, forKey: .pokemon)
+        activeID = try values.decodeIfPresent(UUID.self, forKey: .activeID)
+        money = try values.decode(Int.self, forKey: .money)
+        balls = try values.decode(Int.self, forKey: .balls)
+        potions = try values.decodeIfPresent(Int.self, forKey: .potions) ?? 2
+        ethers = try values.decodeIfPresent(Int.self, forKey: .ethers) ?? 1
+        lastFreeRestAt = try values.decodeIfPresent(Date.self, forKey: .lastFreeRestAt)
+        processedTokens = try values.decode(Int.self, forKey: .processedTokens)
+        encounterXP = try values.decode(Int.self, forKey: .encounterXP)
+        pendingEncounter = try values.decodeIfPresent(WildEncounter.self, forKey: .pendingEncounter)
+        battle = try values.decodeIfPresent(BattleState.self, forKey: .battle)
+        lastResolvedAt = try values.decodeIfPresent(Date.self, forKey: .lastResolvedAt)
+        message = try values.decode(String.self, forKey: .message)
+    }
 
     public var active: GamePokemon? { pokemon.first { $0.id == activeID } }
 
@@ -160,6 +185,45 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         guard money >= 200 else { return }
         money -= 200
         balls += 1
+    }
+
+    public mutating func buyPotion() {
+        guard money >= 300 else { return }
+        money -= 300
+        potions += 1
+    }
+
+    public mutating func buyEther() {
+        guard money >= 400 else { return }
+        money -= 400
+        ethers += 1
+    }
+
+    public mutating func usePotion() {
+        guard potions > 0, let index = pokemon.firstIndex(where: { $0.id == activeID }),
+              pokemon[index].hp < pokemon[index].maxHP, battle == nil else { return }
+        potions -= 1
+        pokemon[index].hp = min(pokemon[index].maxHP, pokemon[index].hp + 20)
+    }
+
+    public mutating func useEther() {
+        guard ethers > 0, let index = pokemon.firstIndex(where: { $0.id == activeID }),
+              battle == nil, pokemon[index].moves.contains(where: { $0.pp < $0.maxPP }) else { return }
+        ethers -= 1
+        for slot in pokemon[index].moves.indices {
+            pokemon[index].moves[slot].pp = min(pokemon[index].moves[slot].maxPP, pokemon[index].moves[slot].pp + 10)
+        }
+    }
+
+    public mutating func freeRest(now: Date = Date()) {
+        guard battle == nil, lastFreeRestAt.map({ now.timeIntervalSince($0) >= 1_200 }) ?? true,
+              let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return }
+        pokemon[index].hp = pokemon[index].maxHP
+        for slot in pokemon[index].moves.indices {
+            pokemon[index].moves[slot].pp = pokemon[index].moves[slot].maxPP
+        }
+        lastFreeRestAt = now
+        message = "Rested and restored HP/PP."
     }
 
     public mutating func acceptEvolution() {

@@ -37,6 +37,11 @@ final class TokenUsageStore: TokenUsageViewState {
     func useMove(at slot: Int) { game.useMove(at: slot); save() }
     func resolveVictory(capture: Bool) { game.resolveVictory(capture: capture); save() }
     func buyBall() { game.buyBall(); save() }
+    func buyPotion() { game.buyPotion(); save() }
+    func buyEther() { game.buyEther(); save() }
+    func usePotion() { game.usePotion(); save() }
+    func useEther() { game.useEther(); save() }
+    func freeRest() { game.freeRest(); save() }
     func acceptPendingEvolution() { game.acceptEvolution(); save() }
     func cancelPendingEvolution() { game.cancelEvolution(); save() }
 
