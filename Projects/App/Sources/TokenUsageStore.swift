@@ -2,33 +2,24 @@ import Foundation
 import PetDomain
 import PetPresentation
 import TokenUsageTracking
+import UserNotifications
 
 @MainActor
 final class TokenUsageStore: TokenUsageViewState {
-    @Published private(set) var snapshot = TokenUsageSnapshot()
-    @Published private(set) var progression: PetProgression
-
+    @Published private(set) var game: TrainerGame
     private let reader = LocalTokenUsageReader()
+    private let defaults: UserDefaults
     private var refreshTask: Task<Void, Never>?
-
-    private static let progressionKey = "pet-progression"
+    private static let gameKey = "trainer-game"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        progression = Self.loadProgression(from: defaults) ?? PetProgression(profile: .starter)
-    }
-
-    var petProfile: PetProfile {
-        progression.profile
-    }
-
-    var pendingEvolution: PendingEvolution? {
-        progression.pendingEvolution
+        game = defaults.data(forKey: Self.gameKey).flatMap { try? JSONDecoder().decode(TrainerGame.self, from: $0) } ?? TrainerGame()
     }
 
     func start() {
         guard refreshTask == nil else { return }
-
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         refresh()
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -39,42 +30,36 @@ final class TokenUsageStore: TokenUsageViewState {
         }
     }
 
+    func chooseStarter(_ species: String) { game.chooseStarter(species); save(); refresh() }
+    func chooseActive(_ id: UUID) { game.chooseActive(id); save() }
+    func startBattle() { game.startBattle(); save() }
+    func deferBattle() { game.deferBattle(); save() }
+    func useMove(at slot: Int) { game.useMove(at: slot); save() }
+    func resolveVictory(capture: Bool) { game.resolveVictory(capture: capture); save() }
+    func buyBall() { game.buyBall(); save() }
+    func acceptPendingEvolution() { game.acceptEvolution(); save() }
+    func cancelPendingEvolution() { game.cancelEvolution(); save() }
+
     private func refresh() {
         let reader = reader
-
         Task.detached { [weak self] in
-            let snapshot = reader.readSnapshot()
-            await MainActor.run {
-                self?.apply(snapshot)
-            }
+            let total = reader.readSnapshot().totalTokens
+            await self?.apply(total: total)
         }
     }
 
-    private func apply(_ snapshot: TokenUsageSnapshot) {
-        self.snapshot = snapshot
-        _ = progression.applyTotalTokenCount(snapshot.totalTokens)
-        saveProgression()
+    private func apply(total: Int) {
+        let appeared = game.applyTokens(total)
+        save()
+        guard appeared, let name = game.pendingEncounter?.pokemon.name else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Wild Pokémon appeared!"
+        content.body = "\(name) is waiting. Open pokeAIlday to battle."
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "wild-encounter", content: content, trigger: nil))
     }
 
-    func acceptPendingEvolution() {
-        _ = progression.acceptPendingEvolution()
-        saveProgression()
-    }
-
-    func cancelPendingEvolution() {
-        _ = progression.cancelPendingEvolution()
-        saveProgression()
-    }
-
-    private let defaults: UserDefaults
-
-    private func saveProgression() {
-        guard let data = try? JSONEncoder().encode(progression) else { return }
-        defaults.set(data, forKey: Self.progressionKey)
-    }
-
-    private static func loadProgression(from defaults: UserDefaults) -> PetProgression? {
-        guard let data = defaults.data(forKey: progressionKey) else { return nil }
-        return try? JSONDecoder().decode(PetProgression.self, from: data)
+    private func save() {
+        guard let data = try? JSONEncoder().encode(game) else { return }
+        defaults.set(data, forKey: Self.gameKey)
     }
 }
