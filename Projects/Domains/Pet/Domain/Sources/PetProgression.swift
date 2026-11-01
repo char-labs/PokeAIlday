@@ -129,8 +129,17 @@ public struct PetProgression: Codable, Equatable, Sendable {
     }
 
     private func evolution(for speciesName: String, at level: Int) -> PendingEvolution? {
-        guard speciesName == "Charmeleon", level >= 36 else { return nil }
-        return PendingEvolution(sourceSpeciesName: "Charmeleon", targetSpeciesName: "Charizard", level: level)
+        guard let species = KantoSpecies.species(named: speciesName),
+              let evolution = species.evolution,
+              level >= evolution.minimumLevel,
+              let targetSpecies = KantoSpecies.species(dexNumber: evolution.targetDexNumber) else {
+            return nil
+        }
+        return PendingEvolution(
+            sourceSpeciesName: species.name,
+            targetSpeciesName: targetSpecies.name,
+            level: level
+        )
     }
 
     private func moves(for speciesName: String, at level: Int) -> [String] {

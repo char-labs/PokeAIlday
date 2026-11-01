@@ -48,4 +48,16 @@ struct PetProgressionTests {
         #expect(events.contains(.evolved(from: "Charmeleon", to: "Charizard", atLevel: 36)))
         #expect(events.contains(.learnedMove("Wing Attack", atLevel: 36)))
     }
+
+    @Test func usesTheKantoLevelEvolutionTable() {
+        var progression = PetProgression(
+            profile: PetProfile(speciesName: "Bulbasaur", level: 15, experience: 1_500)
+        )
+
+        progression.enqueueLevelUps(through: 16)
+        let events = progression.advanceUntilDecision()
+
+        #expect(progression.pendingEvolution?.targetSpeciesName == "Ivysaur")
+        #expect(events.contains(.evolutionAvailable(.init(sourceSpeciesName: "Bulbasaur", targetSpeciesName: "Ivysaur", level: 16))))
+    }
 }
