@@ -137,7 +137,12 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         pendingEncounter = nil
     }
 
-    public mutating func deferBattle() { message = "Encounter saved for later" }
+    public mutating func runAway(now: Date = Date()) {
+        guard pendingEncounter != nil else { return }
+        pendingEncounter = nil
+        lastResolvedAt = now
+        message = "Escaped from the wild Pokémon."
+    }
 
     public mutating func useMove(at slot: Int, now: Date = Date()) {
         guard var battle, battle.wild.hp > 0, let index = pokemon.firstIndex(where: { $0.id == activeID }),

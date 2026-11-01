@@ -8,7 +8,7 @@ public protocol TokenUsageViewState: ObservableObject {
     func chooseStarter(_ species: String)
     func chooseActive(_ id: UUID)
     func startBattle()
-    func deferBattle()
+    func runAway()
     func useMove(at slot: Int)
     func resolveVictory(capture: Bool)
     func buyBall()
@@ -63,8 +63,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     }
                     Text("Wild \(encounter.pokemon.name) appeared!")
                     HStack {
-                        Button("Battle") { store.startBattle() }
-                        Button("Later") { store.deferBattle() }
+                        Button("배틀") { store.startBattle() }
+                        Button("도망치다") { store.runAway() }
                     }
                 }
                 if let battle = store.game.battle {

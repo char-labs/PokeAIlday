@@ -59,6 +59,25 @@ struct TrainerGameTests {
         #expect(appearedAfterCooldown)
     }
 
+    @Test func escapingClearsEncounterAndStartsCooldown() {
+        var game = TrainerGame()
+        game.chooseStarter("Charmander")
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        _ = game.applyTokens(0, now: start)
+        _ = game.applyTokens(10_000, now: start)
+        let escapedSpecies = game.pendingEncounter?.pokemon.name
+
+        game.runAway(now: start)
+
+        #expect(game.pendingEncounter == nil)
+        #expect(game.battle == nil)
+        #expect(game.lastResolvedAt == start)
+        #expect(game.money == 3_000)
+        _ = game.applyTokens(20_000, now: start.addingTimeInterval(60))
+        #expect(game.pendingEncounter == nil)
+        #expect(escapedSpecies != nil)
+    }
+
     @Test func purchasesAndFreeRestRespectBalanceAndCooldown() {
         var game = TrainerGame()
         game.chooseStarter("Bulbasaur")

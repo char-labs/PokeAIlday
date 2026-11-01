@@ -33,7 +33,11 @@ final class TokenUsageStore: TokenUsageViewState {
     func chooseStarter(_ species: String) { game.chooseStarter(species); save(); refresh() }
     func chooseActive(_ id: UUID) { game.chooseActive(id); save() }
     func startBattle() { game.startBattle(); save() }
-    func deferBattle() { game.deferBattle(); save() }
+    func runAway() {
+        game.runAway()
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["wild-encounter"])
+        save()
+    }
     func useMove(at slot: Int) { game.useMove(at: slot); save() }
     func resolveVictory(capture: Bool) { game.resolveVictory(capture: capture); save() }
     func buyBall() { game.buyBall(); save() }
