@@ -32,6 +32,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var evolutionKeyMonitor: Any?
     @State private var isEvolving = false
     @State private var showsEvolvedSprite = false
+    @State private var usesWhiteSilhouette = false
     @State private var flashesWhite = false
 
     public init(tokenUsageStore: UsageStore, movePet: @escaping (CGSize) -> Void = { _ in }, sprite: @escaping (String) -> NSImage? = { _ in nil }) {
@@ -225,9 +226,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 .foregroundStyle(.black)
             ZStack {
                 Color(red: 0.94, green: 0.98, blue: 0.94)
-                spriteView(showsEvolvedSprite ? evolution.targetSpeciesName : evolution.sourceSpeciesName, size: 140)
-                    .saturation(flashesWhite ? 0 : 1)
-                    .brightness(flashesWhite ? 1 : 0)
+                if usesWhiteSilhouette {
+                    Color.white.mask {
+                        spriteView(showsEvolvedSprite ? evolution.targetSpeciesName : evolution.sourceSpeciesName, size: 140)
+                    }
+                } else {
+                    spriteView(showsEvolvedSprite ? evolution.targetSpeciesName : evolution.sourceSpeciesName, size: 140)
+                }
+                if flashesWhite { Color.white }
             }
             .frame(height: 155)
             .clipShape(RoundedRectangle(cornerRadius: 3))
@@ -251,14 +257,15 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             return nil
         }
         showsEvolvedSprite = false
+        usesWhiteSilhouette = false
         flashesWhite = false
         evolutionTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(1.0))
             guard !Task.isCancelled else { return }
+            usesWhiteSilhouette = true
             for step in 0..<14 {
                 guard !Task.isCancelled else { return }
                 showsEvolvedSprite = step.isMultiple(of: 2) == false
-                flashesWhite = step.isMultiple(of: 3)
                 try? await Task.sleep(for: .milliseconds(max(85, 240 - step * 11)))
             }
             guard !Task.isCancelled else { return }
@@ -266,6 +273,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             flashesWhite = true
             try? await Task.sleep(for: .milliseconds(320))
             guard !Task.isCancelled else { return }
+            usesWhiteSilhouette = false
             flashesWhite = false
             try? await Task.sleep(for: .milliseconds(650))
             guard !Task.isCancelled else { return }
@@ -283,6 +291,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         removeEvolutionKeyMonitor()
         isEvolving = false
         showsEvolvedSprite = false
+        usesWhiteSilhouette = false
         flashesWhite = false
         store.cancelPendingEvolution()
     }
