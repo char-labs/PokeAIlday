@@ -21,10 +21,21 @@ public protocol TokenUsageViewState: ObservableObject {
     func cancelPendingEvolution()
 }
 
+public struct SpriteDisplayMetrics {
+    public let size: CGSize
+    public let opaquePixels: Int
+
+    public init(size: CGSize, opaquePixels: Int) {
+        self.size = size
+        self.opaquePixels = opaquePixels
+    }
+}
+
 public struct PetView<UsageStore: TokenUsageViewState>: View {
     @ObservedObject private var store: UsageStore
     private let movePet: (CGSize) -> Void
     private let sprite: (String) -> NSImage?
+    private let spriteMetrics: (String) -> SpriteDisplayMetrics?
     @State private var dragTracker = PetDragTracker()
     @State private var showsStatus = false
     @State private var showsCollection = false
@@ -38,10 +49,16 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var completionBurst = false
     @State private var showsPetCompletionEffect = false
 
-    public init(tokenUsageStore: UsageStore, movePet: @escaping (CGSize) -> Void = { _ in }, sprite: @escaping (String) -> NSImage? = { _ in nil }) {
+    public init(
+        tokenUsageStore: UsageStore,
+        movePet: @escaping (CGSize) -> Void = { _ in },
+        sprite: @escaping (String) -> NSImage? = { _ in nil },
+        spriteMetrics: @escaping (String) -> SpriteDisplayMetrics? = { _ in nil }
+    ) {
         _store = ObservedObject(wrappedValue: tokenUsageStore)
         self.movePet = movePet
         self.sprite = sprite
+        self.spriteMetrics = spriteMetrics
     }
 
     public var body: some View {
@@ -61,7 +78,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                             .scaleEffect(completionBurst ? 1.5 : 0.4)
                             .opacity(completionBurst ? 0 : 1)
                     }
-                    spriteView(pet.name, size: 88)
+                    spriteView(pet.name, size: 88, maxWidth: 112)
                     if showsPetCompletionEffect {
                         Image(systemName: "sparkles")
                             .font(.system(size: 27, weight: .bold))
@@ -142,17 +159,26 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     @ViewBuilder
-    private func spriteView(_ name: String, size: CGFloat) -> some View {
+    private func spriteView(_ name: String, size: CGFloat, maxWidth: CGFloat? = nil) -> some View {
         if let image = sprite(name) {
+            let width = maxWidth ?? size
+            let scale = maxWidth.map { maxWidth in
+                EvolutionSpriteSizing.scale(for: name, canvas: CGSize(width: maxWidth, height: size)) {
+                    spriteMetrics($0) ?? sprite($0).map { image in
+                        SpriteDisplayMetrics(size: image.size, opaquePixels: Int(image.size.width * image.size.height))
+                    }
+                }
+            } ?? 1
             Image(nsImage: image)
                 .interpolation(.none)
                 .resizable()
                 .scaledToFit()
-                .frame(width: size, height: size)
+                .frame(width: width, height: size)
+                .scaleEffect(scale)
         } else {
             Text(String(name.prefix(1)))
                 .font(.system(size: 36, weight: .black))
-                .frame(width: size, height: size)
+                .frame(width: maxWidth ?? size, height: size)
         }
     }
 
@@ -259,10 +285,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     EvolutionSpiral()
                         .allowsHitTesting(false)
                     Color.white.mask {
-                        spriteView(showsEvolvedSprite ? evolution.targetSpeciesName : evolution.sourceSpeciesName, size: 140)
+                        spriteView(showsEvolvedSprite ? evolution.targetSpeciesName : evolution.sourceSpeciesName, size: 140, maxWidth: 180)
                     }
                 } else {
-                    spriteView(showsEvolvedSprite ? evolution.targetSpeciesName : evolution.sourceSpeciesName, size: 140)
+                    spriteView(showsEvolvedSprite ? evolution.targetSpeciesName : evolution.sourceSpeciesName, size: 140, maxWidth: 180)
                 }
                 if flashesWhite { Color.white }
             }
@@ -291,7 +317,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 )
                 completionRing(delay: 0)
                 completionRing(delay: 0.18)
-                spriteView(name, size: 140)
+                spriteView(name, size: 140, maxWidth: 180)
                 ForEach(0..<4) { index in
                     Text("✦")
                         .font(.system(size: 20, weight: .black, design: .monospaced))
@@ -390,6 +416,37 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private func removeEvolutionKeyMonitor() {
         if let evolutionKeyMonitor { NSEvent.removeMonitor(evolutionKeyMonitor) }
         evolutionKeyMonitor = nil
+    }
+}
+
+enum EvolutionSpriteSizing {
+    static func scale(
+        for speciesName: String,
+        canvas: CGSize,
+        metrics: (String) -> SpriteDisplayMetrics?
+    ) -> CGFloat {
+        guard let species = KantoSpecies.species(named: speciesName),
+              let evolution = species.evolution,
+              let evolved = KantoSpecies.species(dexNumber: evolution.targetDexNumber),
+              let source = metrics(speciesName),
+              let target = metrics(evolved.name),
+              let sourceAreas = fittedAreas(source, in: canvas),
+              let targetAreas = fittedAreas(target, in: canvas) else { return 1 }
+
+        let evolvedScale = scale(for: evolved.name, canvas: canvas, metrics: metrics)
+        let targetFactor = evolvedScale * evolvedScale / 1.10
+        return min(
+            1,
+            sqrt(targetAreas.frame * targetFactor / sourceAreas.frame),
+            sqrt(targetAreas.opaque * targetFactor / sourceAreas.opaque)
+        )
+    }
+
+    private static func fittedAreas(_ metrics: SpriteDisplayMetrics, in canvas: CGSize) -> (frame: CGFloat, opaque: CGFloat)? {
+        let size = metrics.size
+        guard size.width > 0, size.height > 0, metrics.opaquePixels > 0 else { return nil }
+        let fit = min(canvas.width / size.width, canvas.height / size.height)
+        return (size.width * size.height * fit * fit, CGFloat(metrics.opaquePixels) * fit * fit)
     }
 }
 

@@ -28,7 +28,12 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         tokenUsageStore.start()
 
         let panel = FloatingPetPanel(
-            content: PetView(tokenUsageStore: tokenUsageStore, movePet: petDragHandler.move, sprite: spriteLoader.image)
+            content: PetView(
+                tokenUsageStore: tokenUsageStore,
+                movePet: petDragHandler.move,
+                sprite: spriteLoader.image,
+                spriteMetrics: spriteLoader.metrics
+            )
         )
         petDragHandler.panel = panel
         panel.orderFrontRegardless()
