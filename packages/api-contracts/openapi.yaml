@@ -1,0 +1,39 @@
+openapi: 3.1.1
+info:
+  title: PokeAIlday API
+  version: 0.1.0
+  description: Initial public API contract. Authentication and user data are not available yet.
+  license:
+    name: Proprietary
+servers:
+  - url: https://api.pokeailday.example
+paths:
+  /v1/status:
+    get:
+      operationId: getStatus
+      summary: Read public service status metadata.
+      security: []
+      responses:
+        '200':
+          description: Service is reachable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceStatus'
+        '503':
+          description: The service is not ready.
+components:
+  schemas:
+    ServiceStatus:
+      type: object
+      required: [service, version, revision]
+      properties:
+        service:
+          type: string
+          example: pokeailday-api
+        version:
+          type: string
+          example: 0.1.0-SNAPSHOT
+        revision:
+          type: string
+          example: dev

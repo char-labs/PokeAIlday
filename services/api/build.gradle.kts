@@ -62,3 +62,9 @@ tasks.withType<JavaCompile>().configureEach {
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
 }
+
+sourceSets {
+    named("main") {
+        resources.srcDir(layout.projectDirectory.dir("../../database"))
+    }
+}
