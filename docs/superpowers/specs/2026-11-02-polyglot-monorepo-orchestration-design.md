@@ -25,8 +25,9 @@ without any cross-package build graph to optimize.
 - Do not add a new task-runner runtime such as Nx, Moon, Bazel, or Just.
 - `make api-test` must not require Node or pnpm.
 - `make web-build` and `make contract-lint` may require pnpm.
-- `make macos-test` must run from `apps/macos` and preserve current Tuist
-  behavior.
+- `make macos-test` must run from `apps/macos`, set a usable `DEVELOPER_DIR`
+  by default, and use the `TokenUsageTracking` scheme (which contains the
+  `TokenUsageTrackingTests` target).
 - Docker builds from the repository root so Flyway migrations are packaged.
 
 ## Verification

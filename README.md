@@ -55,6 +55,11 @@ curl http://localhost:8080/actuator/health/readiness
 the native tool for its ecosystem; direct pnpm, Gradle, Tuist, and Xcode
 commands remain supported.
 
+If macOS tools are pointed at Command Line Tools instead of the installed
+Xcode app, run Make targets as-is: the repository defaults `DEVELOPER_DIR` to
+`/Applications/Xcode.app/Contents/Developer` without changing global
+`xcode-select` state.
+
 ## Tests
 
 ```zsh

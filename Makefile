@@ -1,4 +1,6 @@
 SHELL := /bin/zsh
+DEVELOPER_DIR ?= /Applications/Xcode.app/Contents/Developer
+export DEVELOPER_DIR
 
 .DEFAULT_GOAL := help
 
@@ -23,7 +25,7 @@ api-test:
 	./services/api/gradlew -p services/api test
 
 macos-test:
-	cd apps/macos && tuist generate --no-open && xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetDomain -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme TokenUsageTrackingTests -destination 'platform=macOS' test
+	cd apps/macos && tuist generate --no-open && xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetDomain -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme TokenUsageTracking -destination 'platform=macOS' test
 
 layout-check:
 	scripts/verify-workspace.sh && scripts/verify-repository-layout.sh
