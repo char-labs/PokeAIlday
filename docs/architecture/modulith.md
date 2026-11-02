@@ -1,0 +1,45 @@
+# Spring Modulith 모듈 경계
+
+`services/api`는 하나의 Spring Boot 배포물이지만, 패키지 최상위 경계를 Spring Modulith 애플리케이션 모듈로 검증한다. 모듈은 다른 모듈의 `internal` 구현이나 테이블에 직접 접근하지 않고, 공개 API 또는 도메인 이벤트만 사용한다.
+
+## 초기 모듈
+
+```text
+com.pokeailday
+├─ identity        GitHub OAuth, 사용자, 기기, 세션
+├─ usage           사용량 배치 수신·분류·멱등성
+├─ progression     XP 반영·레벨·진화·게임 상태 변경
+├─ roster          보유 포켓몬·파티·아이템
+├─ battle          Battle Core, 관장/NPC전, 전투 이벤트
+├─ matchmaking     PvP 대기열·매치 생성
+├─ realtime        WebSocket 세션·이벤트 전달·폴백 메타데이터
+└─ platform        HTTP 보안, DB, 관측, 시간, 암호화 어댑터
+```
+
+## 의존성 규칙
+
+```text
+identity ─┐
+usage ───┼─→ progression ─→ roster
+          └────────────────→ battle ← matchmaking
+realtime ───────────────────────────→ battle 이벤트만 구독
+platform은 기술 어댑터이며 도메인 모듈을 직접 호출하지 않는다.
+```
+
+- `usage`는 XP를 직접 변경하지 않고 `UsageAccepted` 이벤트를 발행한다.
+- `progression`만 XP·레벨·진화·게임 상태를 변경한다.
+- `battle`만 전투 상태, 난수, 보상 확정을 변경한다.
+- `matchmaking`은 매치를 만든 뒤 공개 Battle API로만 전투를 생성한다.
+- `realtime`은 이벤트를 전달할 뿐 전투 규칙이나 상태를 변경하지 않는다.
+
+## 검증·테스트·문서화
+
+- 애플리케이션 루트에 `@Modulithic`을 둔다.
+- `ApplicationModules.of(...).verify()`를 아키텍처 테스트로 실행한다.
+- 각 모듈은 `@ApplicationModuleTest`로 단독 부팅 테스트를 제공한다.
+- 모듈 간 비동기 이벤트는 영속 publication/outbox를 사용해 재시작과 재시도를 견딘다.
+- Spring Modulith의 모듈 다이어그램과 캔버스 문서는 CI에서 생성해 `docs/generated/`에 게시한다.
+
+## 확장 원칙
+
+성능 때문에 realtime을 분리하더라도 `battle`의 공개 이벤트 계약과 상태 권위는 유지한다. 따라서 gateway·Redis를 추가해도 전투 규칙이나 PostgreSQL 이벤트 저장소를 재작성하지 않는다.

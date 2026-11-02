@@ -41,6 +41,14 @@ docker compose up -d postgres
 pnpm verify:workspace
 ```
 
+Run each application independently:
+
+```zsh
+pnpm web:build
+./services/api/gradlew -p services/api bootRun --args='--spring.profiles.active=local'
+curl http://localhost:8080/actuator/health/readiness
+```
+
 ## Tests
 
 ```zsh
@@ -60,4 +68,5 @@ yet.
 ## Development DMG
 
 See [the documentation index](docs/README.md) for the platform design and
-operational constraints.
+operational constraints. Railway deployment setup is in
+[infra/railway](infra/railway/README.md).

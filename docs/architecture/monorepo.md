@@ -1,0 +1,19 @@
+# 모노레포 구조
+
+모노레포의 목적은 앱·웹·서버의 출시 흐름과 문서를 한 저장소에서 추적하되, 서로의 빌드와 배포를 불필요하게 묶지 않는 것이다.
+
+```text
+apps/macos       네이티브 Swift/Tuist 앱
+apps/web         정적 Next.js 랜딩
+services/api     Spring Boot Kotlin API
+packages/api-contracts
+database/migrations
+infra/railway
+```
+
+- `apps/macos`는 기존 Swift 도메인 모듈 경계를 보존한다.
+- `apps/web`은 Vercel에 독립 배포한다.
+- `services/api`는 Railway에 독립 배포한다.
+- `packages/api-contracts`의 OpenAPI가 Swift·웹·서버 통신의 유일한 계약이다.
+- `database/migrations`는 Flyway가 순서대로 적용하는 PostgreSQL SQL만 둔다.
+- 루트 CI는 변경 경로로 macOS, web, API, DB 검증을 선택 실행한다.
