@@ -1,6 +1,6 @@
 # Kanto Battle Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
+> Follow the spec and execute this plan task by task. Keep the checklist current and verify each completed task.
 
 **Goal:** Build starter selection, XP-only pet display, persisted encounters and a playable battle/capture/economy loop.
 
@@ -8,7 +8,7 @@
 
 **Tech Stack:** SwiftUI, AppKit, Swift Testing, Tuist.
 
-**Spec:** `docs/superpowers/specs/2026-11-01-gen4-kanto-battle-design.md`
+**Spec:** `docs/specs/2026-11-01-gen4-kanto-battle-design.md`
 
 ## Global Constraints
 

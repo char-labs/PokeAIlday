@@ -1,6 +1,6 @@
 # PokePet Bootstrap Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> Follow the spec and execute this plan task by task. Keep the checklist current and verify each completed task.
 
 **Goal:** Build a native macOS desktop-pet starter app and a repeatable development DMG package.
 
@@ -8,7 +8,7 @@
 
 **Tech Stack:** Swift 6.4, SwiftUI, AppKit, Swift Testing, Tuist 4.214.1, `xcodebuild`, `hdiutil`.
 
-**Spec:** `docs/superpowers/specs/2026-10-31-pokepet-bootstrap-design.md`
+**Spec:** `docs/specs/2026-10-31-pokepet-bootstrap-design.md`
 
 ## Global Constraints
 

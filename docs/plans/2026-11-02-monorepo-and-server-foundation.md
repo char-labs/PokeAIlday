@@ -1,6 +1,6 @@
 # Monorepo and Server Foundation Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> Follow the spec and execute this plan task by task. Keep the checklist current and verify each completed task.
 
 **Goal:** Convert the current Swift/Tuist-only repository into a monorepo and add a locally runnable, Railway-ready Kotlin/JVM 25 Spring Modulith API foundation without changing existing app behavior.
 
@@ -8,7 +8,7 @@
 
 **Tech Stack:** Swift/Tuist, pnpm workspace, Next.js static app shell, Kotlin 2.4.21 targeting JVM 25, JDK 25, Spring Boot 4.1.2, Spring Modulith 2.1.1, Spring MVC, Spring Boot Actuator, jOOQ, Flyway, PostgreSQL 18, Testcontainers, Docker Compose, Railway.
 
-**Spec:** `docs/superpowers/specs/2026-11-02-monorepo-kotlin-server-design.md`, `docs/architecture/monorepo.md`, `docs/architecture/modulith.md`, and `docs/adr/0001-server-platform.md`.
+**Spec:** `docs/specs/2026-11-02-monorepo-kotlin-server-design.md`, `docs/architecture/monorepo.md`, `docs/architecture/modulith.md`, and `docs/adr/0001-server-platform.md`.
 
 ## Global Constraints
 
@@ -18,7 +18,7 @@
 - Do not implement GitHub OAuth, account persistence, usage sync, battle rules, WebSocket endpoints, Redis, or PvP in this plan.
 - Do not transmit prompts, responses, source code, or raw CLI logs.
 - DMGs remain on GitHub Releases and landing static assets remain outside Railway.
-- Preserve existing historical `docs/superpowers` files; add rather than rewrite historical plans.
+- Preserve existing design and plan history under `docs/specs/` and `docs/plans/`; add rather than rewrite historical plans.
 
 ## Review Focus
 

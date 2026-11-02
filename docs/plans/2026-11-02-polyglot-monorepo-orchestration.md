@@ -1,6 +1,6 @@
 # Polyglot Monorepo Orchestration Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> Follow the spec and execute this plan task by task. Keep the checklist current and verify each completed task.
 
 **Goal:** Remove unnecessary Turbo tooling, establish Makefile-based root commands, and close the Tuist/Docker verification gaps.
 
@@ -8,7 +8,7 @@
 
 **Tech Stack:** GNU Make, pnpm, Next.js, Gradle 9.8.2, Kotlin/JVM 25, Spring Boot, Tuist, Xcode, Docker/OrbStack.
 
-**Spec:** `docs/superpowers/specs/2026-11-02-polyglot-monorepo-orchestration-design.md`
+**Spec:** `docs/specs/2026-11-02-polyglot-monorepo-orchestration-design.md`
 
 ## Global Constraints
 

@@ -1,6 +1,6 @@
 # pokeAIlday Migration and Kanto Data Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> Follow the spec and execute this plan task by task. Keep the checklist current and verify each completed task.
 
 **Goal:** Move the macOS token-pet app into `~/ybcha/pokeAIlday`, rename it, and add a standalone Gen 1 species catalog plus a constrained sprite subset.
 

@@ -1,6 +1,6 @@
 # Local Token Usage Tracking Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> Follow the spec and execute this plan task by task. Keep the checklist current and verify each completed task.
 
 **Goal:** Read Claude Code and Codex CLI token totals locally and show them in the pet window.
 
@@ -8,7 +8,7 @@
 
 **Tech Stack:** Swift 6.4, Foundation, SwiftUI, Swift Testing, Tuist.
 
-**Spec:** `docs/superpowers/specs/2026-10-31-local-token-usage-design.md`
+**Spec:** `docs/specs/2026-10-31-local-token-usage-design.md`
 
 ## Global Constraints
 
