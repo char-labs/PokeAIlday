@@ -28,6 +28,6 @@ macos-test:
 	cd apps/macos && tuist generate --no-open && xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetDomain -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme TokenUsageTracking -destination 'platform=macOS' test
 
 layout-check:
-	scripts/verify-workspace.sh && scripts/verify-repository-layout.sh
+	sh scripts/verify-workspace.sh && sh scripts/verify-repository-layout.sh
 
 check: layout-check web-build contract-lint api-test

@@ -1,7 +1,8 @@
-#!/bin/zsh
-set -euo pipefail
+#!/bin/sh
+set -eu
 
-ROOT_DIRECTORY="${0:A:h:h}"
+SCRIPT_DIRECTORY=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT_DIRECTORY=$(CDPATH= cd -- "$SCRIPT_DIRECTORY/.." && pwd)
 
 for required_path in \
   apps/macos \
