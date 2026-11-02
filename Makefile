@@ -4,7 +4,7 @@ export DEVELOPER_DIR
 
 .DEFAULT_GOAL := help
 
-.PHONY: help web-build contract-lint api-test macos-test layout-check check
+.PHONY: help web-build contract-lint api-test macos-test layout-check check harness-setup
 
 help:
 	@printf '%s\n' 'PokeAIlday monorepo commands:' \
@@ -13,7 +13,11 @@ help:
 		'  make api-test      Run the Kotlin API test suite' \
 		'  make macos-test    Generate and test the macOS workspace' \
 		'  make layout-check  Validate monorepo boundaries' \
-		'  make check         Run all non-macOS checks'
+		'  make check         Run all non-macOS checks' \
+		'  make harness-setup Enable local agent Git hooks'
+
+harness-setup:
+	sh scripts/setup-agent-harness.sh
 
 web-build:
 	pnpm --dir apps/web build

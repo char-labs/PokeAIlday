@@ -55,6 +55,11 @@ curl http://localhost:8080/actuator/health/readiness
 the native tool for its ecosystem; direct pnpm, Gradle, Tuist, and Xcode
 commands remain supported.
 
+Agent workflow and optional local Git hooks are documented in
+[`docs/operations/agent-development-harness.md`](docs/operations/agent-development-harness.md).
+Run `make harness-setup` to enable the non-mutating pre-commit checks in this
+checkout; CI remains responsible for builds and tests.
+
 If macOS tools are pointed at Command Line Tools instead of the installed
 Xcode app, run Make targets as-is: the repository defaults `DEVELOPER_DIR` to
 `/Applications/Xcode.app/Contents/Developer` without changing global
