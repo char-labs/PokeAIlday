@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:pokeailday}
+    username: ${POSTGRES_USER:pokeailday}
+    password: ${POSTGRES_PASSWORD:change-me-for-local-development}
