@@ -23,7 +23,7 @@ arbitrary XP rate is applied.
 
 ## Repository structure
 
-- `apps/macos`: Swift/Tuist desktop app (moved here in the next migration step).
+- `apps/macos`: Swift/Tuist desktop app.
 - `apps/web`: static landing page boundary.
 - `services/api`: Kotlin/JVM 25 Spring Modulith API.
 - `packages/api-contracts`: OpenAPI source.
@@ -43,9 +43,19 @@ pnpm verify:workspace
 
 ## Tests
 
-The macOS command locations will change to `apps/macos` as part of this
-migration. GitHub OAuth, account sync, usage upload, online battles, and
-WebSocket features are intentionally not enabled yet.
+```zsh
+cd apps/macos
+tuist generate --no-open
+xcodebuild -workspace PokeAIlday.xcworkspace -scheme PokeAIlday -destination 'platform=macOS' build
+xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetDomain -destination 'platform=macOS' test
+./scripts/build-dmg.sh
+```
+
+The generated `apps/macos/build/pokeAIlday.dmg` is unsigned and unnotarized.
+Do not distribute it publicly until it is signed and notarized with the
+project owner's Apple Developer credentials. GitHub OAuth, account sync, usage
+upload, online battles, and WebSocket features are intentionally not enabled
+yet.
 
 ## Development DMG
 
