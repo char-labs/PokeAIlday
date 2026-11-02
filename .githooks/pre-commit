@@ -5,6 +5,24 @@ set -eu
 git diff --cached --check
 
 staged_files=$(git diff --cached --name-only --diff-filter=ACMR)
+
+# Keep project documentation independent from optional agent skills/plugins.
+if printf '%s\n' "$staged_files" | grep -Eq '^docs/superpowers(/|$)'; then
+  printf '%s\n' 'error: project docs must use docs/specs/, docs/plans/, or another neutral docs/ path; docs/superpowers/ is reserved.' >&2
+  exit 1
+fi
+
+printf '%s\n' "$staged_files" | while IFS= read -r file; do
+  case "$file" in
+    *.md)
+      if git show ":$file" | grep -nE '\]\([^)]*(docs/)?superpowers/|\]\([^)]*\.\./superpowers/' >/dev/null; then
+        printf 'error: %s references a Superpowers-specific documentation path. Use a neutral repository path.\n' "$file" >&2
+        exit 1
+      fi
+      ;;
+  esac
+done
+
 if printf '%s\n' "$staged_files" | grep -Eq '(^|/)(AGENTS\.md|README\.md|docs/.*\.md)$'; then
   if command -v prettier >/dev/null 2>&1; then
     printf '%s\n' "$staged_files" | grep -E '(^|/)(AGENTS\.md|README\.md|docs/.*\.md)$' | xargs prettier --check
