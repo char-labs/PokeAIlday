@@ -1,9 +1,12 @@
-# pokeAIlday
+# PokeAIlday
 
-An unofficial, non-commercial macOS Pokémon fan pet for Claude and GPT token activity.
+PokeAIlday is an unofficial, non-commercial macOS Pokémon fan pet for Claude
+and GPT token activity. It is a monorepo containing the local-first macOS app,
+its future static landing page, and a server foundation for later releases.
 
-The app reads only local token-count fields from Claude Code and Codex CLI
-session logs. It does not upload, store, or display prompt/response content.
+The macOS app reads only local token-count fields from Claude Code and Codex
+CLI session logs. It does not upload, store, or display prompt/response
+content.
 
 ## Progression behavior
 
@@ -18,32 +21,33 @@ evolve into Charizard at level 36, and accepting that evolution learns Wing
 Attack. Token-to-experience conversion is intentionally not set yet, so no
 arbitrary XP rate is applied.
 
-## Structure
+## Repository structure
 
-- `Projects/App`: composition root and macOS app target.
-- `Projects/Domains/Pet/Domain`: pure pet model and future experience/evolution rules.
-- `Projects/Domains/Pet/Presentation`: SwiftUI view code for the pet.
-- `Projects/Platform/DesktopPetWindow`: AppKit floating-window implementation.
-- `Projects/App/Resources/Assets`: add only the user-selected asset files here.
+- `apps/macos`: Swift/Tuist desktop app (moved here in the next migration step).
+- `apps/web`: static landing page boundary.
+- `services/api`: Kotlin/JVM 25 Spring Modulith API.
+- `packages/api-contracts`: OpenAPI source.
+- `database/migrations`: Flyway SQL migrations.
+- `infra/railway`: Railway deployment settings.
+- `docs`: architecture, product, domain, and operations documentation.
 
 ## Development
 
+Copy `.env.example` to `.env` before starting the local PostgreSQL service.
+
 ```zsh
-tuist generate
-xcodebuild -workspace PokeAIlday.xcworkspace -scheme PokeAIlday -destination 'platform=macOS' build
-open PokeAIlday.xcworkspace
+pnpm install
+docker compose up -d postgres
+pnpm verify:workspace
 ```
 
 ## Tests
 
-```zsh
-xcodebuild -workspace PokePet.xcworkspace -scheme PetDomain -destination 'platform=macOS' test
-```
+The macOS command locations will change to `apps/macos` as part of this
+migration. GitHub OAuth, account sync, usage upload, online battles, and
+WebSocket features are intentionally not enabled yet.
 
 ## Development DMG
 
-```zsh
-scripts/build-dmg.sh
-```
-
-The generated `build/pokeAIlday.dmg` is unsigned and unnotarized. Do not distribute it publicly until it is signed and notarized with the project owner's Apple Developer credentials.
+See [the documentation index](docs/README.md) for the platform design and
+operational constraints.
