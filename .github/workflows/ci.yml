@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: brew install tuist
-      - run: cd apps/macos && tuist generate --no-open && xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetDomain -destination 'platform=macOS' test
+      - run: make macos-test
   web:
     needs: changes
     if: needs.changes.outputs.web == 'true'
@@ -48,7 +48,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm web:build
+      - run: make web-build
   api:
     needs: changes
     if: needs.changes.outputs.api == 'true'
@@ -59,7 +59,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - run: ./services/api/gradlew -p services/api test
+      - run: make api-test
   contract:
     needs: changes
     if: needs.changes.outputs.contract == 'true'
@@ -72,7 +72,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm contract:lint
+      - run: make contract-lint
   docs:
     needs: changes
     if: needs.changes.outputs.docs == 'true'
