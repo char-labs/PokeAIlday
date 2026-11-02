@@ -1,0 +1,31 @@
+SHELL := /bin/zsh
+
+.DEFAULT_GOAL := help
+
+.PHONY: help web-build contract-lint api-test macos-test layout-check check
+
+help:
+	@printf '%s\n' 'PokeAIlday monorepo commands:' \
+		'  make web-build     Build the static Next.js landing page' \
+		'  make contract-lint Lint the OpenAPI contract' \
+		'  make api-test      Run the Kotlin API test suite' \
+		'  make macos-test    Generate and test the macOS workspace' \
+		'  make layout-check  Validate monorepo boundaries' \
+		'  make check         Run all non-macOS checks'
+
+web-build:
+	pnpm --dir apps/web build
+
+contract-lint:
+	pnpm contract:lint
+
+api-test:
+	./services/api/gradlew -p services/api test
+
+macos-test:
+	cd apps/macos && tuist generate --no-open && xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetDomain -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme TokenUsageTrackingTests -destination 'platform=macOS' test
+
+layout-check:
+	scripts/verify-workspace.sh && scripts/verify-repository-layout.sh
+
+check: layout-check web-build contract-lint api-test

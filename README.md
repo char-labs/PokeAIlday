@@ -44,10 +44,16 @@ pnpm verify:workspace
 Run each application independently:
 
 ```zsh
-pnpm web:build
+make web-build
+make contract-lint
+make api-test
 ./services/api/gradlew -p services/api bootRun --args='--spring.profiles.active=local'
 curl http://localhost:8080/actuator/health/readiness
 ```
+
+`make help` lists the root orchestration commands. Each target delegates to
+the native tool for its ecosystem; direct pnpm, Gradle, Tuist, and Xcode
+commands remain supported.
 
 ## Tests
 
