@@ -97,7 +97,9 @@ public struct BattleState: Codable, Equatable, Sendable {
 }
 
 public struct TrainerGame: Codable, Equatable, Sendable {
+    public static let maximumPokemonCount = 6
     public private(set) var pokemon: [GamePokemon] = []
+    public private(set) var pendingCapturedPokemon: GamePokemon?
     public private(set) var activeID: UUID?
     public private(set) var money = 3_000
     public private(set) var inventory = Inventory(stacks: [.pokeBall: 5, .potion: 2, .ether: 1])
@@ -113,13 +115,14 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case pokemon, activeID, money, inventory, balls, potions, ethers, earnedGymBadges, lastFreeRestAt
+        case pokemon, pendingCapturedPokemon, activeID, money, inventory, balls, potions, ethers, earnedGymBadges, lastFreeRestAt
         case processedTokens, encounterXP, pendingEncounter, battle, lastResolvedAt, message
     }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         pokemon = try values.decode([GamePokemon].self, forKey: .pokemon)
+        pendingCapturedPokemon = try values.decodeIfPresent(GamePokemon.self, forKey: .pendingCapturedPokemon)
         activeID = try values.decodeIfPresent(UUID.self, forKey: .activeID)
         money = try values.decode(Int.self, forKey: .money)
         let legacyBalls = try values.decodeIfPresent(Int.self, forKey: .balls) ?? 5
@@ -143,6 +146,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encode(pokemon, forKey: .pokemon)
+        try values.encodeIfPresent(pendingCapturedPokemon, forKey: .pendingCapturedPokemon)
         try values.encodeIfPresent(activeID, forKey: .activeID)
         try values.encode(money, forKey: .money)
         try values.encode(inventory, forKey: .inventory)
@@ -157,6 +161,9 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     }
 
     public var active: GamePokemon? { pokemon.first { $0.id == activeID } }
+    public func requiresRosterCapacityResolution(maximumPokemonCount: Int = Self.maximumPokemonCount) -> Bool {
+        pendingCapturedPokemon != nil || pokemon.count > maximumPokemonCount
+    }
 
     public var gymBadgeTier: Int { earnedGymBadges.count }
     public var balls: Int { inventory.quantity(of: .pokeBall) }
@@ -212,8 +219,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         return true
     }
 
-    public mutating func startBattle() {
-        guard let encounter = pendingEncounter else { return }
+    public mutating func startBattle(maximumPokemonCount: Int = Self.maximumPokemonCount) {
+        guard !requiresRosterCapacityResolution(maximumPokemonCount: maximumPokemonCount), let encounter = pendingEncounter else { return }
         battle = BattleState(wild: encounter.pokemon, log: "Wild \(encounter.pokemon.name) appeared!")
         pendingEncounter = nil
     }
@@ -244,8 +251,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     }
 
     @discardableResult
-    public mutating func throwBall(_ ball: InventoryItem, now: Date = Date()) -> CaptureResolution? {
-        guard ball.category == .balls, var battle, battle.wild.hp > 0,
+    public mutating func throwBall(_ ball: InventoryItem, maximumPokemonCount: Int = Self.maximumPokemonCount, now: Date = Date()) -> CaptureResolution? {
+        guard !requiresRosterCapacityResolution(maximumPokemonCount: maximumPokemonCount), ball.category == .balls, var battle, battle.wild.hp > 0,
               inventory.consume(ball), let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return nil }
         battle.captureAttempts += 1
         let resolution = CapturePolicy.resolve(
@@ -259,17 +266,48 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         if resolution.success {
             var caught = battle.wild
             caught.hp = caught.maxHP
-            pokemon.append(caught)
+            if pokemon.count < maximumPokemonCount {
+                pokemon.append(caught)
+            } else {
+                pendingCapturedPokemon = caught
+            }
             money += max(50, caught.progression.profile.level * 20)
             self.battle = nil
             lastResolvedAt = now
-            message = "Caught \(caught.name) with \(ball.displayName)!"
+            message = pokemon.count == maximumPokemonCount && pendingCapturedPokemon != nil
+                ? "Caught \(caught.name)! Choose one Pokémon to release before adding it to your roster."
+                : "Caught \(caught.name) with \(ball.displayName)!"
             return resolution
         }
         battle.log = "\(ball.displayName) shook \(resolution.shakes) times. \(battle.wild.name) broke free!"
         if resolveOpponentTurn(&battle, activeIndex: index, now: now) { return resolution }
         self.battle = battle
         return resolution
+    }
+
+    public mutating func resolveRosterRelease(releasing id: UUID, maximumPokemonCount: Int = Self.maximumPokemonCount) {
+        if let pending = pendingCapturedPokemon {
+            if id == pending.id {
+                pendingCapturedPokemon = nil
+                message = "Released the newly caught \(pending.name)."
+                return
+            }
+            guard pokemon.count == maximumPokemonCount,
+                  let index = pokemon.firstIndex(where: { $0.id == id }) else { return }
+            let released = pokemon.remove(at: index)
+            pokemon.append(pending)
+            if activeID == released.id { activeID = pending.id }
+            pendingCapturedPokemon = nil
+            message = "Released \(released.name) and added \(pending.name) to the roster."
+            return
+        }
+
+        // Older local saves may already contain more than six Pokémon; retain them until the player chooses whom to release.
+        guard pokemon.count > maximumPokemonCount,
+              let index = pokemon.firstIndex(where: { $0.id == id }) else { return }
+        let released = pokemon.remove(at: index)
+        if activeID == released.id { activeID = pokemon.first?.id }
+        message = "Released \(released.name)."
     }
 
     public mutating func resolveVictory(capture: Bool, now: Date = Date()) {

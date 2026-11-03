@@ -1,0 +1,363 @@
+import AuthenticationServices
+import AppKit
+import CryptoKit
+import Foundation
+import Security
+
+struct DeviceSessionPayload: Decodable {
+    let token: String
+    let expiresAt: Date
+    let userId: UUID
+}
+
+struct GameSavePayload: Codable {
+    let version: Int64
+    let schemaVersion: Int
+    let state: JSONValue
+    let updatedAt: Date
+}
+
+struct DeviceInfoPayload: Decodable {
+    let deviceId: UUID
+    let deviceName: String
+    let createdAt: Date
+    let lastSeenAt: Date
+}
+
+struct GamePolicyPayload: Decodable {
+    struct Roster: Decodable {
+        let maximumPokemonCount: Int
+    }
+
+    let policyVersion: Int
+    let roster: Roster
+}
+
+indirect enum JSONValue: Codable {
+    case object([String: JSONValue])
+    case array([JSONValue])
+    case string(String)
+    case number(Double)
+    case bool(Bool)
+    case null
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() { self = .null }
+        else if let value = try? container.decode(Bool.self) { self = .bool(value) }
+        else if let value = try? container.decode(Double.self) { self = .number(value) }
+        else if let value = try? container.decode(String.self) { self = .string(value) }
+        else if let value = try? container.decode([JSONValue].self) { self = .array(value) }
+        else { self = .object(try container.decode([String: JSONValue].self)) }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        switch self {
+        case .object(let values): try container.encode(values)
+        case .array(let values): try container.encode(values)
+        case .string(let value): try container.encode(value)
+        case .number(let value): try container.encode(value)
+        case .bool(let value): try container.encode(value)
+        case .null: try container.encodeNil()
+        }
+    }
+
+    var foundationValue: Any {
+        switch self {
+        case .object(let values): values.mapValues(\.foundationValue)
+        case .array(let values): values.map(\.foundationValue)
+        case .string(let value): value
+        case .number(let value): value
+        case .bool(let value): value
+        case .null: NSNull()
+        }
+    }
+}
+
+@MainActor
+final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProviding {
+    static let shared = GameSyncClient()
+    private let baseURL = URL(string:
+        ProcessInfo.processInfo.environment["POKEAILDAY_API_URL"]
+            ?? Bundle.main.object(forInfoDictionaryKey: "PokeAIldayAPIBaseURL") as? String
+            ?? "https://api.pokeailday.example"
+    )!
+    private let defaults = UserDefaults.standard
+    private let sessionKey = "pokeailday.device-session"
+    private let versionKey = "pokeailday.game-save-version"
+    private let sessionExpiryKey = "pokeailday.device-session-expiry"
+    private let conflictKey = "pokeailday.game-save-conflict"
+    private let syncMessageKey = "pokeailday.game-save-sync-message"
+    private let syncedHashKey = "pokeailday.game-save-synced-hash"
+    private var authSession: ASWebAuthenticationSession?
+    private var syncInFlight = false
+    private(set) var isSignedIn = false
+    private(set) var hasConflict = false
+    private(set) var syncMessage: String?
+
+    private override init() {
+        super.init()
+        isSignedIn = Keychain.read(key: sessionKey) != nil && (defaults.object(forKey: sessionExpiryKey) as? Date ?? .distantPast) > Date()
+        hasConflict = defaults.data(forKey: conflictKey) != nil
+        syncMessage = defaults.string(forKey: syncMessageKey)
+    }
+
+    func signIn(localState: Data) async throws -> Data? {
+        defaults.set(localState, forKey: "pokeailday.pre-sync-local-save")
+        let deviceID = deviceIdentifier
+        var components = URLComponents(url: baseURL.appending(path: "/v1/auth/github/start"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            URLQueryItem(name: "deviceId", value: deviceID.uuidString),
+            URLQueryItem(name: "deviceName", value: Host.current().localizedName ?? "Mac"),
+        ]
+        let callback = try await authorize(url: components.url!)
+        guard let code = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value else {
+            throw SyncError.invalidCallback
+        }
+        let session: DeviceSessionPayload = try await request(path: "/v1/auth/session/exchange", method: "POST", body: ["code": code], token: nil)
+        try Keychain.write(session.token, key: sessionKey)
+        defaults.set(session.expiresAt, forKey: sessionExpiryKey)
+        isSignedIn = true
+        let serverSave: GameSavePayload? = try await requestOptional(path: "/v1/game-save", method: "GET")
+        if let serverSave {
+            defaults.set(serverSave.version, forKey: versionKey)
+            let snapshot = try JSONEncoder.syncEncoder.encode(serverSave)
+            defaults.set(snapshot, forKey: conflictKey)
+            hasConflict = true
+            setSyncMessage("다른 기기 저장본과 비교해 사용할 저장본을 선택해 주세요")
+            return nil
+        }
+        return nil
+    }
+
+    func sync(state: Data) async {
+        let fingerprint = Self.fingerprint(state)
+        guard !hasConflict, !syncInFlight,
+              defaults.string(forKey: syncedHashKey) != fingerprint else { return }
+        syncInFlight = true
+        defer { syncInFlight = false }
+        do {
+            try await refreshSessionIfNeeded()
+            guard let token = Keychain.read(key: sessionKey) else { throw SyncError.http(401) }
+            let body: [String: Any] = [
+                "expectedVersion": defaults.object(forKey: versionKey) as? Int64 ?? 0,
+                "schemaVersion": 1,
+                "state": try JSONSerialization.jsonObject(with: state),
+            ]
+            let data = try JSONSerialization.data(withJSONObject: body)
+            let result: GameSavePayload = try await request(path: "/v1/game-save", method: "PUT", rawBody: data, token: token)
+            defaults.set(result.version, forKey: versionKey)
+            defaults.set(fingerprint, forKey: syncedHashKey)
+            setSyncMessage("동기화 완료")
+        } catch SyncError.conflict(let current) {
+            defaults.set(current, forKey: conflictKey)
+            hasConflict = true
+            setSyncMessage("다른 기기에서 변경된 저장본을 확인해 주세요")
+        } catch {
+            setSyncMessage("동기화 대기 중 · 연결 복구 후 자동 재시도")
+        }
+    }
+
+    func resolveConflict(useServer: Bool) -> Data? {
+        guard let data = defaults.data(forKey: conflictKey) else { return nil }
+        if let save = try? JSONDecoder.syncDecoder.decode(GameSavePayload.self, from: data) {
+            defaults.set(save.version, forKey: versionKey)
+        }
+        defaults.removeObject(forKey: conflictKey)
+        defaults.removeObject(forKey: "pokeailday.pre-sync-local-save")
+        hasConflict = false
+        setSyncMessage("동기화 대기 중")
+        if useServer, let save = try? JSONDecoder.syncDecoder.decode(GameSavePayload.self, from: data) {
+            return try? JSONSerialization.data(withJSONObject: save.state.foundationValue)
+        }
+        Task { await sync(state: defaults.data(forKey: "trainer-game") ?? Data()) }
+        return nil
+    }
+
+    var hasPendingConflict: Bool { hasConflict }
+
+    func markSynced(state: Data) {
+        defaults.set(Self.fingerprint(state), forKey: syncedHashKey)
+    }
+
+    func reportSignInFailure() {
+        setSyncMessage("GitHub 로그인에 실패했습니다. 연결 설정을 확인해 주세요")
+    }
+
+    func reportDeviceSessionFailure() {
+        setSyncMessage("기기 세션 요청에 실패했습니다. 연결과 로그인 상태를 확인해 주세요")
+    }
+
+    func fetchDeviceSessions() async throws -> [DeviceInfoPayload] {
+        try await refreshSessionIfNeeded()
+        guard let token = Keychain.read(key: sessionKey) else { throw SyncError.http(401) }
+        return try await request(path: "/v1/auth/sessions", method: "GET", body: nil, token: token)
+    }
+
+    func fetchGamePolicy() async throws -> GamePolicyPayload {
+        try await request(path: "/v1/game-policy", method: "GET", body: nil, token: nil)
+    }
+
+    func revokeDeviceSession(_ id: UUID) async throws {
+        try await refreshSessionIfNeeded()
+        guard let token = Keychain.read(key: sessionKey) else { throw SyncError.http(401) }
+        var request = URLRequest(url: baseURL.appending(path: "/v1/auth/sessions/\(id.uuidString)"))
+        request.httpMethod = "DELETE"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (_, response) = try await URLSession.shared.data(for: request)
+        guard let response = response as? HTTPURLResponse else { throw SyncError.invalidResponse }
+        if response.statusCode == 401 { clearSessionCredentials() }
+        guard response.statusCode == 204 else { throw SyncError.http(response.statusCode) }
+        if id == deviceIdentifier {
+            Keychain.delete(key: sessionKey)
+            defaults.removeObject(forKey: sessionExpiryKey)
+            isSignedIn = false
+        }
+    }
+
+    private func setSyncMessage(_ value: String?) {
+        syncMessage = value
+        defaults.set(value, forKey: syncMessageKey)
+    }
+
+    private func clearSessionCredentials() {
+        Keychain.delete(key: sessionKey)
+        defaults.removeObject(forKey: sessionExpiryKey)
+        isSignedIn = false
+    }
+
+    private static func fingerprint(_ data: Data) -> String {
+        let canonicalData: Data
+        if let json = try? JSONSerialization.jsonObject(with: data),
+           let canonical = try? JSONSerialization.data(withJSONObject: json, options: [.sortedKeys, .fragmentsAllowed]) {
+            canonicalData = canonical
+        } else {
+            canonicalData = data
+        }
+        return SHA256.hash(data: canonicalData).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func refreshSessionIfNeeded() async throws {
+        guard let token = Keychain.read(key: sessionKey) else { throw SyncError.http(401) }
+        guard let expiresAt = defaults.object(forKey: sessionExpiryKey) as? Date else { return }
+        if expiresAt <= Date() {
+            clearSessionCredentials()
+            throw SyncError.http(401)
+        }
+        guard expiresAt.timeIntervalSinceNow < 7 * 24 * 60 * 60 else { return }
+        let payload: DeviceSessionPayload = try await request(path: "/v1/auth/session/refresh", method: "POST", body: nil, token: token)
+        try Keychain.write(payload.token, key: sessionKey)
+        defaults.set(payload.expiresAt, forKey: sessionExpiryKey)
+    }
+
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        NSApp.keyWindow ?? NSApp.windows.first ?? ASPresentationAnchor()
+    }
+
+    private var deviceIdentifier: UUID {
+        if let value = defaults.string(forKey: "pokeailday.device-id"), let id = UUID(uuidString: value) { return id }
+        let id = UUID()
+        defaults.set(id.uuidString, forKey: "pokeailday.device-id")
+        return id
+    }
+
+    private func authorize(url: URL) async throws -> URL {
+        try await withCheckedThrowingContinuation { continuation in
+            let session = ASWebAuthenticationSession(url: url, callbackURLScheme: "pokeailday") { callback, error in
+                if let error { continuation.resume(throwing: error) }
+                else if let callback { continuation.resume(returning: callback) }
+                else { continuation.resume(throwing: SyncError.invalidCallback) }
+            }
+            session.presentationContextProvider = self
+            session.prefersEphemeralWebBrowserSession = false
+            authSession = session
+            session.start()
+        }
+    }
+
+    private func request<T: Decodable>(path: String, method: String, body: [String: String]?, token: String?) async throws -> T {
+        let raw = try body.map { try JSONSerialization.data(withJSONObject: $0) }
+        return try await request(path: path, method: method, rawBody: raw, token: token)
+    }
+
+    private func request<T: Decodable>(path: String, method: String, rawBody: Data?, token: String?) async throws -> T {
+        var request = URLRequest(url: baseURL.appending(path: path))
+        request.httpMethod = method
+        request.httpBody = rawBody
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let response = response as? HTTPURLResponse else { throw SyncError.invalidResponse }
+        if response.statusCode == 409 {
+            let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let current = try JSONSerialization.data(withJSONObject: envelope?["current"] ?? [:])
+            throw SyncError.conflict(current)
+        }
+        if response.statusCode == 401, token != nil { clearSessionCredentials() }
+        guard (200..<300).contains(response.statusCode) else { throw SyncError.http(response.statusCode) }
+        return try JSONDecoder.syncDecoder.decode(T.self, from: data)
+    }
+
+    private func requestOptional<T: Decodable>(path: String, method: String) async throws -> T? {
+        var request = URLRequest(url: baseURL.appending(path: path))
+        request.httpMethod = method
+        if let token = Keychain.read(key: sessionKey) { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let response = response as? HTTPURLResponse else { throw SyncError.invalidResponse }
+        if response.statusCode == 404 { return nil }
+        if response.statusCode == 401 { clearSessionCredentials() }
+        guard (200..<300).contains(response.statusCode) else { throw SyncError.http(response.statusCode) }
+        return try JSONDecoder.syncDecoder.decode(T.self, from: data)
+    }
+}
+
+private enum SyncError: Error {
+    case invalidCallback
+    case invalidResponse
+    case http(Int)
+    case conflict(Data)
+}
+
+private enum Keychain {
+    static func read(key: String) -> String? {
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.pokeailday.macos", kSecAttrAccount as String: key, kSecReturnData as String: true]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func write(_ value: String, key: String) throws {
+        let data = Data(value.utf8)
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.pokeailday.macos", kSecAttrAccount as String: key]
+        let update = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if update == errSecItemNotFound {
+            var insert = query
+            insert[kSecValueData as String] = data
+            let status = SecItemAdd(insert as CFDictionary, nil)
+            guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
+        } else if update != errSecSuccess { throw NSError(domain: NSOSStatusErrorDomain, code: Int(update)) }
+    }
+
+    static func delete(key: String) {
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.pokeailday.macos", kSecAttrAccount as String: key]
+        SecItemDelete(query as CFDictionary)
+    }
+}
+
+private extension JSONDecoder {
+    static var syncDecoder: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }
+}
+
+private extension JSONEncoder {
+    static var syncEncoder: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }
+}

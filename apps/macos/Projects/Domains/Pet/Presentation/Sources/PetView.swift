@@ -2,9 +2,31 @@ import AppKit
 import PetDomain
 import SwiftUI
 
+public struct DeviceSessionSummary: Identifiable {
+    public let id: UUID
+    public let deviceName: String
+    public let lastSeenAt: Date
+
+    public init(id: UUID, deviceName: String, lastSeenAt: Date) {
+        self.id = id
+        self.deviceName = deviceName
+        self.lastSeenAt = lastSeenAt
+    }
+}
+
 @MainActor
 public protocol TokenUsageViewState: ObservableObject {
     var game: TrainerGame { get }
+    var isSignedIn: Bool { get }
+    var hasSyncConflict: Bool { get }
+    var syncStatus: String? { get }
+    var deviceSessions: [DeviceSessionSummary] { get }
+    var rosterMaximumPokemonCount: Int { get }
+    func signInAndSync() async
+    func refreshDeviceSessions() async
+    func revokeDeviceSession(_ id: UUID) async
+    func resolveSyncConflict(useServer: Bool)
+    func resolveRosterRelease(releasing id: UUID)
     func chooseStarter(_ species: String)
     func chooseActive(_ id: UUID)
     func startBattle()
@@ -41,6 +63,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var showsCollection = false
     @State private var showsBadgeCase = false
     @State private var showsStore = false
+    @State private var showsDeviceSessions = false
+    @State private var rosterReleaseChoice: UUID?
     @State private var showsBag = false
     @State private var storeCategory: InventoryCategory = .balls
     @State private var evolutionTask: Task<Void, Never>?
@@ -214,7 +238,44 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     .font(.caption)
                 Text("상태 \(pet.status?.displayName ?? "정상")")
                     .font(.caption)
-                    .foregroundStyle(pet.status == nil ? .secondary : .orange)
+                    .foregroundStyle(pet.status == nil ? Color.secondary : Color.orange)
+                Button(store.isSignedIn ? "GitHub 동기화 연결됨" : "GitHub 로그인 및 동기화") {
+                    Task { await store.signInAndSync() }
+                }
+                .disabled(store.isSignedIn)
+                if let syncStatus = store.syncStatus {
+                    Text(syncStatus).font(.caption).foregroundStyle(.secondary)
+                }
+                if store.isSignedIn {
+                    Button(showsDeviceSessions ? "기기 목록 닫기" : "연결된 기기 관리") {
+                        showsDeviceSessions.toggle()
+                        if showsDeviceSessions { Task { await store.refreshDeviceSessions() } }
+                    }
+                    if showsDeviceSessions {
+                        if store.deviceSessions.isEmpty {
+                            Text("연결된 기기가 없습니다").font(.caption).foregroundStyle(.secondary)
+                        }
+                        ForEach(store.deviceSessions) { device in
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(device.deviceName).font(.caption.weight(.semibold))
+                                    Text("최근 활동 \(device.lastSeenAt, style: .relative)").font(.caption2).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button("해제") { Task { await store.revokeDeviceSession(device.id) } }
+                                    .font(.caption)
+                            }
+                        }
+                    }
+                }
+                if store.hasSyncConflict {
+                    Text("다른 기기에서 저장이 변경되었습니다")
+                        .font(.caption.weight(.semibold))
+                    HStack {
+                        Button("이 기기 저장 사용") { store.resolveSyncConflict(useServer: false) }
+                        Button("서버 저장 사용") { store.resolveSyncConflict(useServer: true) }
+                    }
+                }
                 Text("¥\(store.game.money) · 볼 \(store.game.balls)")
                     .font(.caption)
                 HStack {
@@ -271,7 +332,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     Text("\(battle.wild.name) HP \(battle.wild.hp)/\(battle.wild.maxHP)")
                     Text("상태 \(battle.wild.status?.displayName ?? "정상")")
                         .font(.caption)
-                        .foregroundStyle(battle.wild.status == nil ? .secondary : .orange)
+                        .foregroundStyle(battle.wild.status == nil ? Color.secondary : Color.orange)
                     Text(battle.log).font(.caption)
                     if battle.wild.hp == 0 {
                         Button("전투 종료") { store.resolveVictory(capture: false) }
@@ -285,7 +346,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                         battleBagContent
                     }
                 }
-                Button("보관함 · \(store.game.pokemon.count)마리") {
+                Button("보관함 · \(store.game.pokemon.count)/\(store.rosterMaximumPokemonCount)마리") {
                     showsBadgeCase = false
                     showsCollection.toggle()
                 }
@@ -314,8 +375,66 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     }
                 }
             }
+            if store.game.requiresRosterCapacityResolution(maximumPokemonCount: store.rosterMaximumPokemonCount) {
+                Divider()
+                if let pending = store.game.pendingCapturedPokemon {
+                    Text("포켓몬은 최대 \(store.rosterMaximumPokemonCount)마리까지 보유할 수 있어요")
+                        .font(.caption.weight(.semibold))
+                    HStack {
+                        spriteView(pending.name, size: 44)
+                        Text("새로 잡은 \(pending.name)을 보관하려면 한 마리를 놓아주세요")
+                            .font(.caption)
+                    }
+                    ForEach(store.game.pokemon) { pokemon in
+                        Button("\(pokemon.name)을 놓아주고 \(pending.name) 등록") {
+                            rosterReleaseChoice = pokemon.id
+                        }
+                    }
+                    Button("새로 잡은 \(pending.name) 놓아주기") {
+                        rosterReleaseChoice = pending.id
+                    }
+                } else {
+                    Text("저장된 포켓몬이 6마리를 넘습니다. 보관함을 정리해 주세요")
+                        .font(.caption.weight(.semibold))
+                    ForEach(store.game.pokemon) { pokemon in
+                        Button("\(pokemon.name) Lv.\(pokemon.progression.profile.level) 놓아주기") {
+                            rosterReleaseChoice = pokemon.id
+                        }
+                    }
+                }
+            }
             Button("앱 종료") { NSApp.terminate(nil) }
         }
+        .confirmationDialog(
+            rosterReleaseDialogTitle,
+            isPresented: Binding(
+                get: { rosterReleaseChoice != nil },
+                set: { if !$0 { rosterReleaseChoice = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button(rosterReleaseActionTitle, role: .destructive) {
+                if let id = rosterReleaseChoice { store.resolveRosterRelease(releasing: id) }
+                rosterReleaseChoice = nil
+            }
+            Button("취소", role: .cancel) { rosterReleaseChoice = nil }
+        }
+    }
+
+    private var rosterReleaseDialogTitle: String {
+        guard let id = rosterReleaseChoice else { return "포켓몬 놓아주기" }
+        if let pending = store.game.pendingCapturedPokemon, id == pending.id {
+            return "새로 잡은 \(pending.name)을 놓아줄까요?"
+        }
+        let name = store.game.pokemon.first(where: { $0.id == id })?.name ?? "포켓몬"
+        return "\(name)을 놓아줄까요?"
+    }
+
+    private var rosterReleaseActionTitle: String {
+        guard let id = rosterReleaseChoice else { return "놓아주기" }
+        if let pending = store.game.pendingCapturedPokemon, id == pending.id { return "새 포켓몬 놓아주기" }
+        if let pending = store.game.pendingCapturedPokemon { return "기존 포켓몬 놓아주고 \(pending.name) 등록" }
+        return "포켓몬 놓아주기"
     }
 
     private var badgeCaseContent: some View {

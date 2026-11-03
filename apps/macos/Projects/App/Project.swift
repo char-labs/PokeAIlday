@@ -11,7 +11,14 @@ let project = Project(
             deploymentTargets: .macOS("14.0"),
             infoPlist: .extendingDefault(with: [
                 "LSApplicationCategoryType": .string("public.app-category.utilities"),
-                "LSUIElement": .boolean(true)
+                "PokeAIldayAPIBaseURL": .string("https://api.pokeailday.example"),
+                "LSUIElement": .boolean(true),
+                "CFBundleURLTypes": .array([
+                    .dictionary([
+                        "CFBundleURLName": .string("PokeAIlday GitHub Login"),
+                        "CFBundleURLSchemes": .array([.string("pokeailday")])
+                    ])
+                ])
             ]),
             sources: ["Sources/**"],
             resources: ["Resources/**"],
