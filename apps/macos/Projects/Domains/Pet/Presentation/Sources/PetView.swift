@@ -212,6 +212,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 ProgressView(value: Double(pet.progression.profile.experience % 100), total: 100)
                 Text("XP \(pet.progression.profile.experience % 100)/100 · HP \(pet.hp)/\(pet.maxHP)")
                     .font(.caption)
+                Text("상태 \(pet.status?.displayName ?? "정상")")
+                    .font(.caption)
+                    .foregroundStyle(pet.status == nil ? .secondary : .orange)
                 Text("¥\(store.game.money) · 볼 \(store.game.balls)")
                     .font(.caption)
                 HStack {
@@ -266,6 +269,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 if let battle = store.game.battle {
                     spriteView(battle.wild.name, size: 60)
                     Text("\(battle.wild.name) HP \(battle.wild.hp)/\(battle.wild.maxHP)")
+                    Text("상태 \(battle.wild.status?.displayName ?? "정상")")
+                        .font(.caption)
+                        .foregroundStyle(battle.wild.status == nil ? .secondary : .orange)
                     Text(battle.log).font(.caption)
                     if battle.wild.hp == 0 {
                         Button("전투 종료") { store.resolveVictory(capture: false) }

@@ -15,7 +15,8 @@
 ## MVP scope
 
 - Kanto 8개 관장 배지의 순서, 이름, 표시 순서를 local game domain에 정의한다.
-- `TrainerGame.awardGymBadge(_:)`는 관장전 결과 adapter가 호출할 유일한 지급 명령이다.
+- `TrainerGame.applyGymBattleResult(_:)`는 관장전 결과 adapter가 호출할 유일한 지급 명령이며,
+  다음 배지에 대한 승리 결과만 지급한다.
 - 같은 배지는 한 번만 지급되며, 순서가 앞선 배지 없이 다음 배지를 지급할 수 없다.
 - `earnedGymBadges`와 `gymBadgeTier`는 persistence 대상이다.
 - 펫 상태 popover에 `배지 케이스` 버튼을 추가하고, locked/earned state, 획득 일시,
@@ -33,7 +34,7 @@
 
 ## Policies
 
-1. 배지는 관장전 승리 처리만 `awardGymBadge`를 호출한다. 토큰·XP·펫 레벨·상점
+1. 배지는 관장전 승리 `GymBattleResult`만 `applyGymBattleResult(_:)`에 전달한다. 토큰·XP·펫 레벨·상점
    구매는 배지를 지급하지 않는다.
 2. 계정의 `gymBadgeTier`는 획득한 연속 배지 수다. 배지 순서가 맞지 않는 지급은 무시한다.
 3. StoreOffer의 해금 조건은 `requiredBadgeTier <= gymBadgeTier`와 활성 펫의
@@ -57,6 +58,6 @@
 
 ## Non-goals
 
-- 실제 관장/NPC 배틀과 관장전 결과 adapter
+- 실제 관장/NPC 배틀 UI·AI와 결과 생성
 - 기존 로컬 저장 게임에 임의 배지 부여
 - 상태 이상, 특수 볼, 판매/환불, 서버 동기화와 HGSS의 모든 지역·스토리 재현

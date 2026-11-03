@@ -96,12 +96,12 @@ struct TrainerGameTests {
     @Test func gymBadgesAreAwardedInLeaderOrderAndPersist() throws {
         var game = TrainerGame()
 
-        game.awardGymBadge(.cascade, earnedAt: Date(timeIntervalSince1970: 2_000))
+        _ = game.applyGymBattleResult(.init(badge: .cascade, outcome: .victory, resolvedAt: Date(timeIntervalSince1970: 2_000)))
         #expect(game.earnedGymBadges.isEmpty)
 
-        game.awardGymBadge(.boulder, earnedAt: Date(timeIntervalSince1970: 1_000))
-        game.awardGymBadge(.boulder, earnedAt: Date(timeIntervalSince1970: 1_500))
-        game.awardGymBadge(.cascade, earnedAt: Date(timeIntervalSince1970: 2_000))
+        _ = game.applyGymBattleResult(.init(badge: .boulder, outcome: .victory, resolvedAt: Date(timeIntervalSince1970: 1_000)))
+        _ = game.applyGymBattleResult(.init(badge: .boulder, outcome: .victory, resolvedAt: Date(timeIntervalSince1970: 1_500)))
+        _ = game.applyGymBattleResult(.init(badge: .cascade, outcome: .victory, resolvedAt: Date(timeIntervalSince1970: 2_000)))
 
         #expect(game.gymBadgeTier == 2)
         #expect(game.earnedGymBadges.map(\.badge) == [.boulder, .cascade])
@@ -117,16 +117,18 @@ struct TrainerGameTests {
 
         #expect(game.inventory.quantity(of: .pokeBall) == 5)
         #expect(game.inventory.quantity(of: .potion) == 2)
-        #expect(!game.purchase(.greatBall))
+        let lockedPurchase = game.purchase(.greatBall)
+        #expect(!lockedPurchase)
 
-        game.awardGymBadge(.boulder)
-        game.awardGymBadge(.cascade)
+        _ = game.applyGymBattleResult(.init(badge: .boulder, outcome: .victory))
+        _ = game.applyGymBattleResult(.init(badge: .cascade, outcome: .victory))
         _ = game.applyTokens(0)
         _ = game.applyTokens(30_000)
         #expect(game.active?.progression.profile.level == 8)
 
         let moneyBefore = game.money
-        #expect(game.purchase(.greatBall))
+        let unlockedPurchase = game.purchase(.greatBall)
+        #expect(unlockedPurchase)
         #expect(game.money == moneyBefore - 600)
         #expect(game.inventory.quantity(of: .greatBall) == 1)
     }
@@ -147,5 +149,126 @@ struct TrainerGameTests {
 
         #expect(weakenedGreatBall > fullHealth)
         #expect(CapturePolicy.ballMultiplier(for: .ultraBall) == 2)
+    }
+
+    @Test func statusCuresPersistAndOnlyConsumeForMatchingStatus() throws {
+        var game = TrainerGame()
+        game.chooseStarter("Bulbasaur")
+        let activeID = try #require(game.active?.id)
+        let appliedPoison = game.applyStatus(.poison, to: activeID)
+        #expect(appliedPoison)
+        let boughtAntidote = game.purchase(.antidote)
+        #expect(boughtAntidote)
+        let boughtBurnHeal = game.purchase(.burnHeal)
+        #expect(boughtBurnHeal)
+
+        let restored = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
+        #expect(restored.active?.status == .poison)
+
+        var cured = restored
+        let burnHealCount = cured.inventory.quantity(of: .burnHeal)
+        let usedWrongCure = cured.useItem(.burnHeal)
+        #expect(!usedWrongCure)
+        #expect(cured.inventory.quantity(of: .burnHeal) == burnHealCount)
+        let usedAntidote = cured.useItem(.antidote)
+        #expect(usedAntidote)
+        #expect(cured.active?.status == nil)
+    }
+
+    @Test func legacyPokemonWithoutStatusDecodesAsHealthy() throws {
+        let pokemon = GamePokemon(species: "Squirtle")
+        var legacyPayload = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(pokemon)) as? [String: Any]
+        )
+        legacyPayload.removeValue(forKey: "status")
+        let legacyData = try JSONSerialization.data(withJSONObject: legacyPayload)
+
+        let restored = try JSONDecoder().decode(GamePokemon.self, from: legacyData)
+
+        #expect(restored.status == nil)
+    }
+
+    @Test func matchingCureInWildBattleConsumesTurn() throws {
+        var game = TrainerGame()
+        game.chooseStarter("Charmander")
+        let activeID = try #require(game.active?.id)
+        _ = game.applyStatus(.paralysis, to: activeID)
+        _ = game.purchase(.paralyzeHeal)
+        _ = game.applyTokens(0)
+        _ = game.applyTokens(10_000)
+        game.startBattle()
+        let hpBefore = try #require(game.active?.hp)
+
+        let usedCure = game.useItem(.paralyzeHeal)
+
+        #expect(usedCure)
+        #expect(game.active?.status == nil)
+        #expect((game.active?.hp ?? hpBefore) < hpBefore)
+    }
+
+    @Test func generationIVCaptureUsesStatusAndFourDeterministicUInt16Rolls() {
+        #expect(CapturePolicy.modifiedCatchValue(
+            currentHP: 1,
+            maxHP: 30,
+            baseCatchRate: 45,
+            ball: .greatBall,
+            status: .poison
+        ) == 97)
+        #expect(CapturePolicy.shakeThreshold(forModifiedCatchValue: 97) == 52_428)
+
+        let awake = CapturePolicy.resolve(
+            currentHP: 1,
+            maxHP: 30,
+            baseCatchRate: 45,
+            ball: .ultraBall,
+            status: nil,
+            seed: "fixed-seed"
+        )
+        let asleep = CapturePolicy.resolve(
+            currentHP: 1,
+            maxHP: 30,
+            baseCatchRate: 45,
+            ball: .ultraBall,
+            status: .sleep,
+            seed: "fixed-seed"
+        )
+        let repeated = CapturePolicy.resolve(
+            currentHP: 1,
+            maxHP: 30,
+            baseCatchRate: 45,
+            ball: .ultraBall,
+            status: .sleep,
+            seed: "fixed-seed"
+        )
+        let guaranteed = CapturePolicy.resolve(
+            currentHP: 1,
+            maxHP: 30,
+            baseCatchRate: 255,
+            ball: .ultraBall,
+            status: .sleep,
+            seed: "different-seed"
+        )
+
+        #expect(asleep.modifiedCatchValue > awake.modifiedCatchValue)
+        #expect(asleep.rolls == repeated.rolls)
+        #expect(asleep.success == repeated.success)
+        #expect(guaranteed.success)
+        #expect(guaranteed.shakes == 4)
+    }
+
+    @Test func onlyNextGymVictoryResultAwardsBadge() {
+        var game = TrainerGame()
+        let time = Date(timeIntervalSince1970: 3_000)
+
+        let lossApplied = game.applyGymBattleResult(.init(badge: .boulder, outcome: .defeat, resolvedAt: time))
+        #expect(!lossApplied)
+        let wrongBadgeApplied = game.applyGymBattleResult(.init(badge: .cascade, outcome: .victory, resolvedAt: time))
+        #expect(!wrongBadgeApplied)
+        let victoryApplied = game.applyGymBattleResult(.init(badge: .boulder, outcome: .victory, resolvedAt: time))
+        #expect(victoryApplied)
+        let duplicateApplied = game.applyGymBattleResult(.init(badge: .boulder, outcome: .victory, resolvedAt: time))
+        #expect(!duplicateApplied)
+        #expect(game.earnedGymBadges.map(\.badge) == [.boulder])
+        #expect(game.earnedGymBadges.first?.earnedAt == time)
     }
 }

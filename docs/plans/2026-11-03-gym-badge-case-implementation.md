@@ -30,7 +30,7 @@
 - Modify: `apps/macos/Projects/Domains/Pet/Domain/Tests/TrainerGameTests.swift`
 
 - [ ] Write a failing Swift Testing case for ordered award, duplicate rejection, and Codable fallback.
-- [ ] Implement `GymBadge`, `earnedGymBadges`, `gymBadgeTier`, and `awardGymBadge(_:)`.
+- [ ] Implement `GymBadge`, `earnedGymBadges`, `gymBadgeTier`, and the initial badge award command.
 - [ ] Do not execute the macOS test target at the user's request.
 
 ### Task 2: Badge-case presentation

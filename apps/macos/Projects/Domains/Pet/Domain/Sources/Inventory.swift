@@ -24,6 +24,12 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
     case superPotion
     case hyperPotion
     case maxPotion
+    case antidote
+    case burnHeal
+    case iceHeal
+    case awakening
+    case paralyzeHeal
+    case fullHeal
     case ether
     case maxEther
     case ppUp
@@ -33,7 +39,8 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
     public var category: InventoryCategory {
         switch self {
         case .pokeBall, .greatBall, .ultraBall: .balls
-        case .potion, .superPotion, .hyperPotion, .maxPotion: .medicine
+        case .potion, .superPotion, .hyperPotion, .maxPotion,
+             .antidote, .burnHeal, .iceHeal, .awakening, .paralyzeHeal, .fullHeal: .medicine
         case .ether, .maxEther, .ppUp: .pp
         }
     }
@@ -47,6 +54,12 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .superPotion: "좋은상처약"
         case .hyperPotion: "고급상처약"
         case .maxPotion: "풀회복약"
+        case .antidote: "해독제"
+        case .burnHeal: "화상치료제"
+        case .iceHeal: "얼음상태치료제"
+        case .awakening: "잠깨는약"
+        case .paralyzeHeal: "마비치료제"
+        case .fullHeal: "만병통치제"
         case .ether: "에테르"
         case .maxEther: "맥스에테르"
         case .ppUp: "PP에이드"
@@ -68,6 +81,18 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .ether: 10
         case .maxEther: .max
         default: nil
+        }
+    }
+
+    public func cures(_ status: BattleStatus) -> Bool {
+        switch self {
+        case .antidote: status == .poison
+        case .burnHeal: status == .burn
+        case .iceHeal: status == .freeze
+        case .awakening: status == .sleep
+        case .paralyzeHeal: status == .paralysis
+        case .fullHeal: true
+        default: false
         }
     }
 }

@@ -5,6 +5,7 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
     public var progression: PetProgression
     public var hp: Int
     public var moves: [GameMove]
+    public var status: BattleStatus?
 
     public var maxHP: Int { 20 + progression.profile.level * 2 }
     public var name: String { progression.profile.speciesName }
@@ -15,6 +16,18 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
         progression = PetProgression(profile: PetProfile(speciesName: species, level: level, experience: level * 100))
         hp = 20 + level * 2
         moves = [.init(name: "Tackle", power: 40, pp: 35, maxPP: 35)]
+        status = nil
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, progression, hp, moves, status }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        progression = try values.decode(PetProgression.self, forKey: .progression)
+        hp = try values.decode(Int.self, forKey: .hp)
+        moves = try values.decode([GameMove].self, forKey: .moves)
+        status = try values.decodeIfPresent(BattleStatus.self, forKey: .status)
     }
 }
 
@@ -240,6 +253,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             maxHP: battle.wild.maxHP,
             baseCatchRate: battle.wild.baseCatchRate,
             ball: ball,
+            status: battle.wild.status,
             seed: "\(battle.wild.id.uuidString):\(battle.captureAttempts):\(ball.rawValue)",
         )
         if resolution.success {
@@ -299,6 +313,11 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             message = "Used \(item.displayName)."
             return true
         }
+        if let status = pokemon[index].status, item.cures(status), inventory.consume(item) {
+            pokemon[index].status = nil
+            message = "Used \(item.displayName)."
+            return true
+        }
         guard item == .ppUp,
               let slot = moveSlot,
               pokemon[index].moves.indices.contains(slot),
@@ -322,6 +341,9 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             let amount = restoreAmount == .max ? pokemon[index].moves[slot].maxPP : restoreAmount
             pokemon[index].moves[slot].pp = min(pokemon[index].moves[slot].maxPP, pokemon[index].moves[slot].pp + amount)
             battle.log = "Used \(item.displayName)!"
+        } else if let status = pokemon[index].status, item.cures(status), inventory.consume(item) {
+            pokemon[index].status = nil
+            battle.log = "Used \(item.displayName)!"
         } else {
             return false
         }
@@ -330,12 +352,27 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         return true
     }
 
-    /// The future gym-battle result adapter is the only caller of this command.
-    /// XP, token usage, and shop activity must never award a badge.
-    public mutating func awardGymBadge(_ badge: GymBadge, earnedAt: Date = Date()) {
-        guard let expected = GymBadge.next(after: earnedGymBadges.count), expected == badge else { return }
-        earnedGymBadges.append(EarnedGymBadge(badge: badge, earnedAt: earnedAt))
-        message = "Earned the \(badge.displayName)!"
+    /// Battle resolution adapter for a future local or server-authoritative gym battle.
+    @discardableResult
+    public mutating func applyGymBattleResult(_ result: GymBattleResult) -> Bool {
+        guard result.outcome == .victory,
+              let expected = GymBadge.next(after: earnedGymBadges.count), expected == result.badge else { return false }
+        earnedGymBadges.append(EarnedGymBadge(badge: result.badge, earnedAt: result.resolvedAt))
+        message = "Earned the \(result.badge.displayName)!"
+        return true
+    }
+
+    /// Domain entry point for a future move-effect resolver. It deliberately does not award XP or badges.
+    @discardableResult
+    public mutating func applyStatus(_ status: BattleStatus, to pokemonID: UUID) -> Bool {
+        if let activeIndex = pokemon.firstIndex(where: { $0.id == pokemonID }) {
+            pokemon[activeIndex].status = status
+            return true
+        }
+        guard var battle, battle.wild.id == pokemonID else { return false }
+        battle.wild.status = status
+        self.battle = battle
+        return true
     }
 
     public mutating func usePotion() { _ = useItem(.potion) }
