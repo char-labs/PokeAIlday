@@ -1,6 +1,6 @@
 # 전투 도메인
 
-전투는 HGSS 기반의 기술, 능력치, 타입, PP, 상태 이상, 포획 규칙을 사용한다. 현재 데이터화 범위와 정책은 [기존 백로그](../../PRODUCT_POLICY_BACKLOG.md)를 따른다.
+전투는 HGSS 기반의 기술, 능력치, 타입, PP, 상태 이상, 포획 규칙을 사용한다. 원작 규칙과 PokeAIlday 제품 규칙의 경계, 외부 검증 근거, 현재 구현 차이는 [HGSS 확률·규칙 정책](hgss-probability-policy.md)에 정리한다. 현재 데이터화 범위와 남은 작업은 [정책·백로그](../../PRODUCT_POLICY_BACKLOG.md)를 따른다.
 
 ## 공통 원칙
 
@@ -13,3 +13,4 @@
 | --- | --- |
 | [결정론적 난수](deterministic-rng.md) | 시드 커밋, 공정성, 재현 |
 | [상태와 명령](state-and-commands.md) | 턴 전이, 멱등성, 충돌 |
+| [HGSS 확률·규칙 정책](hgss-probability-policy.md) | 포획·조우·배틀 확률, 제품 규칙, 외부 근거 |

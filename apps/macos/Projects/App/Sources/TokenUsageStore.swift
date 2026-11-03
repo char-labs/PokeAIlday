@@ -40,9 +40,9 @@ final class TokenUsageStore: TokenUsageViewState {
     }
     func useMove(at slot: Int) { game.useMove(at: slot); save() }
     func resolveVictory(capture: Bool) { game.resolveVictory(capture: capture); save() }
-    func buyBall() { game.buyBall(); save() }
-    func buyPotion() { game.buyPotion(); save() }
-    func buyEther() { game.buyEther(); save() }
+    func purchase(_ item: InventoryItem) { _ = game.purchase(item); save() }
+    func useItem(_ item: InventoryItem, moveSlot: Int?) { _ = game.useItem(item, moveSlot: moveSlot); save() }
+    func throwBall(_ ball: InventoryItem) { _ = game.throwBall(ball); save() }
     func usePotion() { game.usePotion(); save() }
     func useEther() { game.useEther(); save() }
     func freeRest() { game.freeRest(); save() }

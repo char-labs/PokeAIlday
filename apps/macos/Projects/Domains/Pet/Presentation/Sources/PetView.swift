@@ -11,9 +11,9 @@ public protocol TokenUsageViewState: ObservableObject {
     func runAway()
     func useMove(at slot: Int)
     func resolveVictory(capture: Bool)
-    func buyBall()
-    func buyPotion()
-    func buyEther()
+    func purchase(_ item: InventoryItem)
+    func useItem(_ item: InventoryItem, moveSlot: Int?)
+    func throwBall(_ ball: InventoryItem)
     func usePotion()
     func useEther()
     func freeRest()
@@ -39,6 +39,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var dragTracker = PetDragTracker()
     @State private var showsStatus = false
     @State private var showsCollection = false
+    @State private var showsBadgeCase = false
+    @State private var showsStore = false
+    @State private var showsBag = false
+    @State private var storeCategory: InventoryCategory = .balls
     @State private var evolutionTask: Task<Void, Never>?
     @State private var evolutionKeyMonitor: Any?
     @State private var isEvolving = false
@@ -121,10 +125,20 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             if store.game.active == nil { showsStatus = true }
         }
         .onChange(of: store.game.active?.id) { _, id in
-            if id != nil { showsStatus = false }
+            if id != nil {
+                showsStatus = false
+                showsBadgeCase = false
+                showsStore = false
+                showsBag = false
+            }
         }
         .onChange(of: showsStatus) { _, visible in
-            if !visible && isEvolving { cancelEvolution() }
+            if !visible {
+                showsBadgeCase = false
+                showsStore = false
+                showsBag = false
+                if isEvolving { cancelEvolution() }
+            }
         }
     }
 
@@ -200,6 +214,32 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     .font(.caption)
                 Text("¥\(store.game.money) · 볼 \(store.game.balls)")
                     .font(.caption)
+                HStack {
+                    Text("배지 \(store.game.gymBadgeTier)/\(GymBadge.allCases.count)")
+                        .font(.caption)
+                    Spacer()
+                    Button("배지 케이스") { showsBadgeCase.toggle() }
+                        .popover(isPresented: $showsBadgeCase, arrowEdge: .trailing) {
+                            badgeCaseContent
+                                .padding(16)
+                                .frame(width: 340)
+                        }
+                }
+                HStack {
+                    Button("상점") { showsStore.toggle() }
+                        .popover(isPresented: $showsStore, arrowEdge: .trailing) {
+                            storeContent
+                                .padding(16)
+                                .frame(width: 360)
+                        }
+                    Spacer()
+                    Button("가방") { showsBag.toggle() }
+                        .popover(isPresented: $showsBag, arrowEdge: .trailing) {
+                            bagContent
+                                .padding(16)
+                                .frame(width: 300)
+                        }
+                }
                 if pet.progression.pendingEvolution != nil {
                     Text("오잉..? \(pet.name)의 상태가...!")
                         .font(.system(size: 13, weight: .bold, design: .monospaced))
@@ -214,7 +254,12 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                         Text("야생 \(encounter.pokemon.name) 등장!")
                     }
                     HStack {
-                        Button("배틀") { store.startBattle() }
+                    Button("배틀") {
+                        showsBadgeCase = false
+                        showsStore = false
+                        showsBag = false
+                        store.startBattle()
+                    }
                         Button("도망치다") { store.runAway() }
                     }
                 }
@@ -223,11 +268,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     Text("\(battle.wild.name) HP \(battle.wild.hp)/\(battle.wild.maxHP)")
                     Text(battle.log).font(.caption)
                     if battle.wild.hp == 0 {
-                        HStack {
-                            Button("포획") { store.resolveVictory(capture: true) }
-                                .disabled(store.game.balls == 0)
-                            Button("보내기") { store.resolveVictory(capture: false) }
-                        }
+                        Button("전투 종료") { store.resolveVictory(capture: false) }
                     } else {
                         ForEach(pet.moves.indices, id: \.self) { slot in
                             Button("\(pet.moves[slot].name) · PP \(pet.moves[slot].pp)") {
@@ -235,20 +276,19 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                             }
                             .disabled(pet.moves[slot].pp == 0)
                         }
+                        battleBagContent
                     }
                 }
-                Button("보관함 · \(store.game.pokemon.count)마리") { showsCollection.toggle() }
+                Button("보관함 · \(store.game.pokemon.count)마리") {
+                    showsBadgeCase = false
+                    showsCollection.toggle()
+                }
                 if showsCollection {
                     ForEach(store.game.pokemon) { pokemon in
                         Button("\(pokemon.name) Lv.\(pokemon.progression.profile.level)") {
                             store.chooseActive(pokemon.id)
                         }
                     }
-                    Button("볼 구매 · ¥200") { store.buyBall() }.disabled(store.game.money < 200)
-                    Button("포션 구매 · ¥300") { store.buyPotion() }.disabled(store.game.money < 300)
-                    Button("에테르 구매 · ¥400") { store.buyEther() }.disabled(store.game.money < 400)
-                    Button("포션 사용 (\(store.game.potions))") { store.usePotion() }
-                    Button("에테르 사용 (\(store.game.ethers))") { store.useEther() }
                     Button("무료 휴식 · 20분") { store.freeRest() }
                 }
                 if !store.game.message.isEmpty { Text(store.game.message).font(.caption) }
@@ -269,6 +309,154 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 }
             }
             Button("앱 종료") { NSApp.terminate(nil) }
+        }
+    }
+
+    private var badgeCaseContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Label("배지 케이스", systemImage: "medal.fill")
+                    .font(.headline)
+                Spacer()
+                Text("\(store.game.gymBadgeTier)/\(GymBadge.allCases.count)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            Text(badgeCaseHint)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("상점 해금 기준: 배지 \(store.game.gymBadgeTier) · 활성 펫 Lv.\(store.game.active?.progression.profile.level ?? 0)")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                ForEach(GymBadge.allCases) { badge in
+                    badgeCard(badge)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("배지 케이스, \(store.game.gymBadgeTier)개 획득")
+    }
+
+    private var badgeCaseHint: String {
+        guard let next = GymBadge.next(after: store.game.gymBadgeTier) else {
+            return "모든 관장 배지를 획득했습니다."
+        }
+        return "다음 목표: \(next.leaderName) 관장 승리"
+    }
+
+    private func badgeCard(_ badge: GymBadge) -> some View {
+        let earned = store.game.earnedGymBadges.first { $0.badge == badge }
+        return VStack(spacing: 6) {
+            Image(systemName: earned == nil ? "lock.fill" : badge.symbolName)
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(earned == nil ? Color.secondary : Color.yellow)
+                .frame(height: 28)
+            Text(badge.displayName)
+                .font(.caption.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .lineLimit(1)
+            Text(earned.map { "획득 \($0.earnedAt.formatted(date: .abbreviated, time: .omitted))" } ?? "미획득")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, minHeight: 88)
+        .padding(8)
+        .background(earned == nil ? Color.secondary.opacity(0.08) : Color.yellow.opacity(0.16), in: RoundedRectangle(cornerRadius: 10))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(earned == nil ? "\(badge.displayName), 미획득" : "\(badge.displayName), 획득")
+    }
+
+    private var storeContent: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Poké Mart", systemImage: "storefront.fill")
+                    .font(.headline)
+                Spacer()
+                Text("¥\(store.game.money)")
+                    .font(.subheadline.monospacedDigit())
+            }
+            Picker("상품 분류", selection: $storeCategory) {
+                ForEach(InventoryCategory.allCases) { category in
+                    Text(category.displayName).tag(category)
+                }
+            }
+            .pickerStyle(.segmented)
+            ForEach(StoreCatalog.offers.filter { $0.item.category == storeCategory }) { offer in
+                storeOfferRow(offer)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("상점, 보유 금액 \(store.game.money)엔")
+    }
+
+    private func storeOfferRow(_ offer: StoreOffer) -> some View {
+        let level = store.game.active?.progression.profile.level ?? 0
+        let unlocked = offer.isUnlocked(badgeTier: store.game.gymBadgeTier, petLevel: level)
+        return HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(offer.item.displayName).font(.subheadline.weight(.semibold))
+                Text("배지 \(offer.requiredBadgeTier) · Lv.\(offer.requiredPetLevel) · ¥\(offer.price)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(unlocked ? "구매" : "잠김") { store.purchase(offer.item) }
+                .disabled(!unlocked || store.game.money < offer.price)
+        }
+        .padding(.vertical, 3)
+    }
+
+    private var bagContent: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("가방", systemImage: "bag.fill")
+                .font(.headline)
+            ForEach(InventoryCategory.allCases) { category in
+                let items = store.game.inventory.items(in: category)
+                if !items.isEmpty {
+                    Text(category.displayName).font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                    ForEach(items) { item in
+                        HStack {
+                            Text(item.displayName)
+                            Spacer()
+                            Text("×\(store.game.inventory.quantity(of: item))")
+                                .font(.caption.monospacedDigit())
+                            if item.category != .balls && item != .ppUp {
+                                Button("사용") { store.useItem(item, moveSlot: nil) }
+                            }
+                        }
+                    }
+                }
+            }
+            if store.game.inventory.quantity(of: .ppUp) > 0, let active = store.game.active {
+                Text("PP에이드 · 강화할 기술 선택")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+                ForEach(active.moves.indices, id: \.self) { slot in
+                    Button("\(active.moves[slot].name) · PP \(active.moves[slot].pp)/\(active.moves[slot].maxPP)") {
+                        store.useItem(.ppUp, moveSlot: slot)
+                    }
+                    .disabled(active.moves[slot].ppUps >= 3)
+                }
+            }
+        }
+    }
+
+    private var battleBagContent: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("가방 · 사용하면 상대 턴이 진행됩니다")
+                .font(.caption.weight(.bold))
+            ForEach(store.game.inventory.items(in: .balls)) { ball in
+                Button("\(ball.displayName) ×\(store.game.inventory.quantity(of: ball))") { store.throwBall(ball) }
+            }
+            ForEach(store.game.inventory.items(in: .medicine)) { item in
+                Button("\(item.displayName) ×\(store.game.inventory.quantity(of: item))") { store.useItem(item, moveSlot: nil) }
+            }
+            ForEach(store.game.inventory.items(in: .pp)) { item in
+                if item != .ppUp {
+                    Button("\(item.displayName) ×\(store.game.inventory.quantity(of: item))") { store.useItem(item, moveSlot: nil) }
+                }
+            }
         }
     }
 

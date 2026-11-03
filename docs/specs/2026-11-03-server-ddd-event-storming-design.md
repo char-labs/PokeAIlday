@@ -36,15 +36,15 @@ PokeAIlday는 로컬 AI 코딩 사용량을 성장 경험으로 바꾸는 앱에
 
 ## Evidence and decisions
 
-| Statement | Kind | Evidence or approver |
-| --- | --- | --- |
-| macOS 앱은 로컬 JSONL을 읽어 Claude/Codex 총 토큰을 계산한다. | Current fact | `apps/macos/Projects/Platform/TokenUsageTracking/Sources/LocalTokenUsageReader.swift` |
-| 앱은 한 개의 `TrainerGame` 안에서 스타터, 파티, 소지품, 조우, 야생 전투, 진행을 함께 변경한다. | Current fact | `apps/macos/Projects/Domains/Pet/Domain/Sources/TrainerGame.swift` |
-| 서버에는 identity, usage, progression, roster, battle, matchmaking, realtime, platform 모듈 골격이 있다. | Current fact | `services/api/src/main/java/com/pokeailday/*/package-info.java` |
-| 서버 플랫폼은 Kotlin/JVM 25, Spring Boot MVC, Spring Modulith, PostgreSQL, jOOQ, Flyway를 사용한다. | Approved decision | `docs/adr/0001-server-platform.md` |
-| 원시 프롬프트, 응답, 코드, 원시 로그는 서버로 보내지 않는다. | Approved product policy | `docs/product/overview.md` |
-| 모든 쓰기 명령은 멱등 키와 상태 버전으로 재시도와 경합을 처리한다. | Approved decision | `docs/specs/2026-11-02-monorepo-kotlin-server-design.md` |
-| 클라이언트가 보낸 사용량은 원시 로그 없이 서버가 독립적으로 진위를 증명할 수 없다. | Design constraint | Privacy policy와 현재 로컬 파서에서 도출 |
+| Statement                                                                                                | Kind                    | Evidence or approver                                                                  |
+| -------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------- |
+| macOS 앱은 로컬 JSONL을 읽어 Claude/Codex 총 토큰을 계산한다.                                            | Current fact            | `apps/macos/Projects/Platform/TokenUsageTracking/Sources/LocalTokenUsageReader.swift` |
+| 앱은 한 개의 `TrainerGame` 안에서 스타터, 파티, 소지품, 조우, 야생 전투, 진행을 함께 변경한다.           | Current fact            | `apps/macos/Projects/Domains/Pet/Domain/Sources/TrainerGame.swift`                    |
+| 서버에는 identity, usage, progression, roster, battle, matchmaking, realtime, platform 모듈 골격이 있다. | Current fact            | `services/api/src/main/java/com/pokeailday/*/package-info.java`                       |
+| 서버 플랫폼은 Kotlin/JVM 25, Spring Boot MVC, Spring Modulith, PostgreSQL, jOOQ, Flyway를 사용한다.      | Approved decision       | `docs/adr/0001-server-platform.md`                                                    |
+| 원시 프롬프트, 응답, 코드, 원시 로그는 서버로 보내지 않는다.                                             | Approved product policy | `docs/product/overview.md`                                                            |
+| 모든 쓰기 명령은 멱등 키와 상태 버전으로 재시도와 경합을 처리한다.                                       | Approved decision       | `docs/specs/2026-11-02-monorepo-kotlin-server-design.md`                              |
+| 클라이언트가 보낸 사용량은 원시 로그 없이 서버가 독립적으로 진위를 증명할 수 없다.                       | Design constraint       | Privacy policy와 현재 로컬 파서에서 도출                                              |
 
 ## Architecture approach
 
@@ -63,20 +63,22 @@ PokeAIlday는 로컬 AI 코딩 사용량을 성장 경험으로 바꾸는 앱에
 
 ## Ubiquitous language
 
-| 용어 | 의미 |
-| --- | --- |
-| Account | GitHub OAuth로 식별되는 제품 사용자 |
-| Device | 한 Account에 등록된 macOS 설치본. 사용량 보고와 동기화의 주체 |
-| Usage claim | 기기가 원시 로그 없이 제출하는 정규화 전 사용량 변화 주장 |
-| Usage policy | 모델 식별자와 당시 규칙 버전으로 사용량을 분류하는 정책 |
-| XP ledger | 확정 XP 증감의 불변 기록 |
-| Progression profile | 레벨, XP, 진화 대기 등 진행 상태 |
-| Companion | 사용자가 보유한 개별 게임 캐릭터 인스턴스 |
-| Party | 전투에 참여할 Companion 배치 |
-| Encounter | 활동에서 생성된 NPC/야생/관장 도전 기회 |
-| Battle | 규칙 버전과 결정론적 난수로 재생 가능한 한 번의 전투 |
-| Reward | 전투나 퀘스트 결과로 확정되는 재화·아이템·경험치 |
-| Ruleset | 모델 정규화·진행·전투·보상에 적용되는 버전 고정 규칙 집합 |
+| 용어                | 의미                                                          |
+| ------------------- | ------------------------------------------------------------- |
+| Account             | GitHub OAuth로 식별되는 제품 사용자                           |
+| Device              | 한 Account에 등록된 macOS 설치본. 사용량 보고와 동기화의 주체 |
+| Usage claim         | 기기가 원시 로그 없이 제출하는 정규화 전 사용량 변화 주장     |
+| Usage policy        | 모델 식별자와 당시 규칙 버전으로 사용량을 분류하는 정책       |
+| XP ledger           | 확정 XP 증감의 불변 기록                                      |
+| Progression profile | 레벨, XP, 진화 대기 등 진행 상태                              |
+| Companion           | 사용자가 보유한 개별 게임 캐릭터 인스턴스                     |
+| Party               | 전투에 참여할 Companion 배치                                  |
+| Gym Badge           | 관장전 승리로만 획득하는 계정 단위 상점 해금 증표             |
+| Inventory stack     | 볼·회복품·PP 아이템처럼 수량으로 보유하는 소모품 잔량         |
+| Encounter           | 활동에서 생성된 NPC/야생/관장 도전 기회                       |
+| Battle              | 규칙 버전과 결정론적 난수로 재생 가능한 한 번의 전투          |
+| Reward              | 전투나 퀘스트 결과로 확정되는 재화·아이템·경험치              |
+| Ruleset             | 모델 정규화·진행·전투·보상에 적용되는 버전 고정 규칙 집합     |
 
 `usage claim`은 중요하다. 서버는 기기가 제출한 사용량을 스키마, 기기 소유권,
 단조 카운터, 중복, 속도 제한으로 검사할 수 있지만 원시 로그를 받지 않는 한
@@ -88,20 +90,20 @@ PokeAIlday는 로컬 AI 코딩 사용량을 성장 경험으로 바꾸는 앱에
 아래 표에서 명령은 사용자가 요청하거나 시스템이 실행하는 의도이고, 이벤트는
 이미 일어난 사실이며, 정책은 이벤트를 보고 다음 행동을 결정한다.
 
-| Actor / external system | Command | Aggregate | Domain event | Policy / next command | Read model |
-| --- | --- | --- | --- | --- | --- |
-| Developer / GitHub | `SignInWithGitHub` | Account | `AccountRegistered`, `AccountLinkedToGitHub` | 첫 로그인 후 기기 등록 허용 | Account summary |
-| macOS app | `RegisterDevice` | Device | `DeviceRegistered`, `DeviceRevoked` | 활성 기기에만 동기화 토큰 발급 | Device list |
-| macOS app | `SubmitUsageBatch` | UsageBatch | `UsageBatchAccepted`, `UsageBatchRejected`, `UsageBatchReplayed` | 수락된 claim을 분류 | Sync receipt |
-| Usage policy | `ClassifyUsageClaim` | UsageClaim | `UsageClaimClassified`, `UsageClaimHeldForClassification` | 분류된 claim만 XP 계산 | Unclassified usage inbox |
-| Progression policy | `CreditProgression` | ProgressionProfile, XP ledger | `XpCredited`, `ProgressionAdvanced`, `EvolutionBecameAvailable` | 임계값 도달 시 조우 적격성 평가 | Progress summary |
-| Player | `ChooseEvolution` | Companion | `CompanionEvolved`, `EvolutionDeferred` | 보류는 현재 배치에서 반복 제안하지 않음 | Companion detail |
-| Encounter policy | `CreateEncounter` | Encounter | `EncounterCreated`, `EncounterExpired`, `EncounterDismissed` | NPC/관장전 시작 요청 허용 | Available encounters |
-| Player / system | `StartBattle` | Battle | `BattleCreated`, `BattleSeedCommitted`, `TurnStarted` | battle이 유효하면 행동 수락 | Battle view |
-| Player | `SubmitBattleAction` | Battle | `BattleActionAccepted`, `TurnResolved`, `BattleFinished`, `BattleSeedRevealed` | 종료 시 보상 처리 | Battle timeline |
-| Reward policy | `GrantRewards` | RewardGrant, Wallet, Inventory | `RewardsGranted`, `ItemGranted`, `CurrencyGranted` | 컬렉션/퀘스트 갱신 | Reward receipt |
-| Player | `EnterMatchmaking` | MatchTicket | `MatchmakingEntered`, `MatchFound`, `MatchmakingCancelled` | 매치 후 public Battle API로 PvP battle 생성 | Queue status |
-| Realtime connector | `DeliverBattleNotification` | Delivery cursor | `BattleEventDeliveryRecorded` | 전달 실패는 HTTP event cursor 복구 | Connection status |
+| Actor / external system | Command                     | Aggregate                      | Domain event                                                                   | Policy / next command                       | Read model               |
+| ----------------------- | --------------------------- | ------------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------- | ------------------------ |
+| Developer / GitHub      | `SignInWithGitHub`          | Account                        | `AccountRegistered`, `AccountLinkedToGitHub`                                   | 첫 로그인 후 기기 등록 허용                 | Account summary          |
+| macOS app               | `RegisterDevice`            | Device                         | `DeviceRegistered`, `DeviceRevoked`                                            | 활성 기기에만 동기화 토큰 발급              | Device list              |
+| macOS app               | `SubmitUsageBatch`          | UsageBatch                     | `UsageBatchAccepted`, `UsageBatchRejected`, `UsageBatchReplayed`               | 수락된 claim을 분류                         | Sync receipt             |
+| Usage policy            | `ClassifyUsageClaim`        | UsageClaim                     | `UsageClaimClassified`, `UsageClaimHeldForClassification`                      | 분류된 claim만 XP 계산                      | Unclassified usage inbox |
+| Progression policy      | `CreditProgression`         | ProgressionProfile, XP ledger  | `XpCredited`, `ProgressionAdvanced`, `EvolutionBecameAvailable`                | 임계값 도달 시 조우 적격성 평가             | Progress summary         |
+| Player                  | `ChooseEvolution`           | Companion                      | `CompanionEvolved`, `EvolutionDeferred`                                        | 보류는 현재 배치에서 반복 제안하지 않음     | Companion detail         |
+| Encounter policy        | `CreateEncounter`           | Encounter                      | `EncounterCreated`, `EncounterExpired`, `EncounterDismissed`                   | NPC/관장전 시작 요청 허용                   | Available encounters     |
+| Player / system         | `StartBattle`               | Battle                         | `BattleCreated`, `BattleSeedCommitted`, `TurnStarted`                          | battle이 유효하면 행동 수락                 | Battle view              |
+| Player                  | `SubmitBattleAction`        | Battle                         | `BattleActionAccepted`, `TurnResolved`, `BattleFinished`, `BattleSeedRevealed` | 종료 시 보상 처리                           | Battle timeline          |
+| Reward policy           | `GrantRewards`              | RewardGrant, Wallet, Inventory | `RewardsGranted`, `ItemGranted`, `CurrencyGranted`                             | 컬렉션/퀘스트 갱신                          | Reward receipt           |
+| Player                  | `EnterMatchmaking`          | MatchTicket                    | `MatchmakingEntered`, `MatchFound`, `MatchmakingCancelled`                     | 매치 후 public Battle API로 PvP battle 생성 | Queue status             |
+| Realtime connector      | `DeliverBattleNotification` | Delivery cursor                | `BattleEventDeliveryRecorded`                                                  | 전달 실패는 HTTP event cursor 복구          | Connection status        |
 
 ### Primary flow: usage to progression
 
@@ -135,20 +137,20 @@ flowchart LR
 
 ## Bounded contexts and ownership
 
-| Context | Owns | Public contract | May consume |
-| --- | --- | --- | --- |
-| Identity | Account, GitHub link, authorization subject | `AccountDirectory`, account lifecycle events | None |
-| Device & Sync | Device registration, revocation, sync cursor, device credential | `DeviceRegistry`, sync state events | Identity events |
-| Usage | Usage batch, claim, idempotency receipt, classification disposition | `UsageSubmission`, usage lifecycle events | Device API, Ruleset read API |
-| Progression | XP ledger, ProgressionProfile, level and evolution eligibility | `ProgressionQuery`, progression events | Usage events, Ruleset read API |
-| Collection | Companion, Party, inventory projection and ownership rules | `CollectionQuery`, party validation API, collection events | Progression events, reward events, Ruleset read API |
-| Encounter | encounter eligibility, generation, expiration | `EncounterQuery`, encounter events | Progression events, Collection API, Ruleset read API |
-| Battle | battle snapshot, command receipt, event stream, RNG commitment | `BattleCommandApi`, `BattleQueryApi`, battle events | Collection API, Ruleset read API |
-| Rewards & Economy | reward grant, wallet, item ledger, grant idempotency | reward events and balance query | Battle, quest, achievement events |
-| Competition | match ticket, pairing, season/rating when introduced | matchmaking API, competition events | Identity, Collection API, Battle API |
-| Realtime | connection/session delivery cursor only | notification delivery API | battle and competition events |
-| Ruleset Catalog | immutable ruleset versions and reference data publication | versioned read API | None |
-| Platform | transaction, clock, encryption, outbox, HTTP security, observability adapters | no business API | None |
+| Context           | Owns                                                                               | Public contract                                            | May consume                                          |
+| ----------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------- |
+| Identity          | Account, GitHub link, authorization subject                                        | `AccountDirectory`, account lifecycle events               | None                                                 |
+| Device & Sync     | Device registration, revocation, sync cursor, device credential                    | `DeviceRegistry`, sync state events                        | Identity events                                      |
+| Usage             | Usage batch, claim, idempotency receipt, classification disposition                | `UsageSubmission`, usage lifecycle events                  | Device API, Ruleset read API                         |
+| Progression       | XP ledger, ProgressionProfile, level and evolution eligibility                     | `ProgressionQuery`, progression events                     | Usage events, Ruleset read API                       |
+| Collection        | Companion, Party, 소유권 규칙                                                      | `CollectionQuery`, party validation API, collection events | Progression events, reward events, Ruleset read API  |
+| Encounter         | encounter eligibility, generation, expiration                                      | `EncounterQuery`, encounter events                         | Progression events, Collection API, Ruleset read API |
+| Battle            | battle snapshot, command receipt, event stream, RNG commitment                     | `BattleCommandApi`, `BattleQueryApi`, battle events        | Collection API, Ruleset read API                     |
+| Rewards & Economy | reward grant, wallet, consumable Inventory stack 및 item ledger, grant idempotency | reward events and balance query                            | Battle, quest, achievement events                    |
+| Competition       | match ticket, pairing, season/rating when introduced                               | matchmaking API, competition events                        | Identity, Collection API, Battle API                 |
+| Realtime          | connection/session delivery cursor only                                            | notification delivery API                                  | battle and competition events                        |
+| Ruleset Catalog   | immutable ruleset versions and reference data publication                          | versioned read API                                         | None                                                 |
+| Platform          | transaction, clock, encryption, outbox, HTTP security, observability adapters      | no business API                                            | None                                                 |
 
 `roster`는 구현 시 `collection`으로 이름을 바꾸며, `matchmaking`은 PvP 외
 경쟁 기능도 수용하도록 `competition`으로 확장한다. 빈 패키지를 미리 만들지
@@ -156,18 +158,19 @@ flowchart LR
 
 ## Aggregate design and invariants
 
-| Aggregate | Owner | Key invariants |
-| --- | --- | --- |
-| Account | Identity | GitHub provider subject는 하나의 Account에만 연결된다. 폐기된 Account는 새 세션을 만들 수 없다. |
-| Device | Device & Sync | Device는 한 Account에 속한다. 폐기된 Device는 claim을 제출하거나 cursor를 전진시킬 수 없다. |
-| UsageBatch / UsageClaim | Usage | `(accountId, deviceId, clientEventId)`는 한 번만 수락된다. 같은 명령 재시도는 같은 receipt를 반환한다. claim은 원시 프롬프트·응답·코드를 저장하지 않는다. |
-| ProgressionProfile | Progression | XP ledger는 append-only다. state version이 맞는 명령만 적용한다. 과거 확정 XP는 새 ruleset으로 재계산하지 않는다. |
-| Companion | Collection | 진화는 유효한 진행 조건과 ruleset에서만 일어난다. 한 Companion은 동시에 두 Party slot에 있을 수 없다. |
-| Party | Collection | 슬롯 수, 소유권, 전투 중 변경 금지 규칙을 지킨다. |
-| Encounter | Encounter | 활성 encounter는 소유자·만료 시각·출처를 가진다. 종료되거나 만료된 encounter는 battle을 다시 시작할 수 없다. |
-| Battle | Battle | 행동의 `commandId`, actor, expected turn, expected state version을 확인한다. 확정 이벤트 sequence는 증가만 한다. seed는 종료 전 공개하지 않는다. |
-| RewardGrant | Rewards & Economy | 같은 `sourceEventId`에서 보상은 한 번만 지급한다. 잔액은 음수가 되지 않는다. |
-| MatchTicket | Competition | 활성 ticket은 사용자당 하나다. ticket은 취소·매칭·만료 중 하나로 한 번만 끝난다. |
+| Aggregate               | Owner             | Key invariants                                                                                                                                            |
+| ----------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account                 | Identity          | GitHub provider subject는 하나의 Account에만 연결된다. 폐기된 Account는 새 세션을 만들 수 없다.                                                           |
+| Device                  | Device & Sync     | Device는 한 Account에 속한다. 폐기된 Device는 claim을 제출하거나 cursor를 전진시킬 수 없다.                                                               |
+| UsageBatch / UsageClaim | Usage             | `(accountId, deviceId, clientEventId)`는 한 번만 수락된다. 같은 명령 재시도는 같은 receipt를 반환한다. claim은 원시 프롬프트·응답·코드를 저장하지 않는다. |
+| ProgressionProfile      | Progression       | XP ledger는 append-only다. state version이 맞는 명령만 적용한다. 과거 확정 XP는 새 ruleset으로 재계산하지 않는다.                                         |
+| Companion               | Collection        | 진화는 유효한 진행 조건과 ruleset에서만 일어난다. 한 Companion은 동시에 두 Party slot에 있을 수 없다.                                                     |
+| Party                   | Collection        | 슬롯 수, 소유권, 전투 중 변경 금지 규칙을 지킨다.                                                                                                         |
+| Encounter               | Encounter         | 활성 encounter는 소유자·만료 시각·출처를 가진다. 종료되거나 만료된 encounter는 battle을 다시 시작할 수 없다.                                              |
+| Battle                  | Battle            | 행동의 `commandId`, actor, expected turn, expected state version을 확인한다. 확정 이벤트 sequence는 증가만 한다. seed는 종료 전 공개하지 않는다.          |
+| RewardGrant             | Rewards & Economy | 같은 `sourceEventId`에서 보상은 한 번만 지급한다. 잔액은 음수가 되지 않는다.                                                                              |
+| StoreOffer              | Rewards & Economy | 구매는 계정의 관장 배지 tier와 활성 Companion의 최소 레벨을 모두 만족해야 한다. 배지는 관장전 승리만으로 지급된다.                                        |
+| MatchTicket             | Competition       | 활성 ticket은 사용자당 하나다. ticket은 취소·매칭·만료 중 하나로 한 번만 끝난다.                                                                          |
 
 한 명령이 여러 aggregate를 원자적으로 변경해야 한다고 가정하지 않는다. 예를 들어
 `BattleFinished` 뒤 `RewardsGranted`는 별도 context의 멱등 process manager가

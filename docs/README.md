@@ -6,7 +6,7 @@
 | --- | --- |
 | 제품 | [개요](product/overview.md), [정책·백로그](PRODUCT_POLICY_BACKLOG.md) |
 | 아키텍처 | [모노레포](architecture/monorepo.md), [모듈러 모놀리스](architecture/modulith.md), [서버·동기화](architecture/server-and-sync.md), [전투 통신](architecture/battle-networking.md), [DDD·이벤트 스토밍 설계](specs/2026-11-03-server-ddd-event-storming-design.md) |
-| 도메인 | [XP·진행](domain/progression.md), [전투 인덱스](domain/battle/README.md) |
+| 도메인 | [XP·진행](domain/progression.md), [전투 인덱스](domain/battle/README.md), [HGSS 확률·규칙 정책](domain/battle/hgss-probability-policy.md) |
 | 운영 | [용량·비용](operations/capacity-and-cost.md), [Railway 배포](../infra/railway/README.md), [API 계약](../packages/api-contracts/README.md) |
 | 개발 절차 | [에이전트 하네스](operations/agent-development-harness.md), [SDD 시범 절차](operations/sdd-pilot.md), [기능 스펙 템플릿](spec-template.md) |
 | 결정 | [ADR-0001](adr/0001-server-platform.md) |

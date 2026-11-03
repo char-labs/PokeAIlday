@@ -8,6 +8,7 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
 
     public var maxHP: Int { 20 + progression.profile.level * 2 }
     public var name: String { progression.profile.speciesName }
+    public var baseCatchRate: Int { KantoSpecies.species(named: name)?.captureRate ?? 120 }
 
     public init(species: String, level: Int = 5, id: UUID = UUID()) {
         self.id = id
@@ -21,13 +22,38 @@ public struct GameMove: Codable, Equatable, Sendable {
     public let name: String
     public let power: Int
     public var pp: Int
-    public let maxPP: Int
+    public private(set) var maxPP: Int
+    public let basePP: Int
+    public private(set) var ppUps: Int
 
     public init(name: String, power: Int, pp: Int, maxPP: Int) {
         self.name = name
         self.power = power
         self.pp = pp
         self.maxPP = maxPP
+        basePP = maxPP
+        ppUps = 0
+    }
+
+    private enum CodingKeys: String, CodingKey { case name, power, pp, maxPP, basePP, ppUps }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        name = try values.decode(String.self, forKey: .name)
+        power = try values.decode(Int.self, forKey: .power)
+        pp = try values.decode(Int.self, forKey: .pp)
+        maxPP = try values.decode(Int.self, forKey: .maxPP)
+        basePP = try values.decodeIfPresent(Int.self, forKey: .basePP) ?? maxPP
+        ppUps = try values.decodeIfPresent(Int.self, forKey: .ppUps) ?? 0
+    }
+
+    public mutating func applyPPUp() -> Bool {
+        guard ppUps < 3 else { return false }
+        ppUps += 1
+        let increasedMax = basePP + (basePP / 5) * ppUps
+        pp += max(0, increasedMax - maxPP)
+        maxPP = increasedMax
+        return true
     }
 }
 
@@ -39,15 +65,30 @@ public struct WildEncounter: Codable, Equatable, Sendable {
 public struct BattleState: Codable, Equatable, Sendable {
     public var wild: GamePokemon
     public var log: String
+    public var captureAttempts: Int
+
+    public init(wild: GamePokemon, log: String, captureAttempts: Int = 0) {
+        self.wild = wild
+        self.log = log
+        self.captureAttempts = captureAttempts
+    }
+
+    private enum CodingKeys: String, CodingKey { case wild, log, captureAttempts }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        wild = try values.decode(GamePokemon.self, forKey: .wild)
+        log = try values.decode(String.self, forKey: .log)
+        captureAttempts = try values.decodeIfPresent(Int.self, forKey: .captureAttempts) ?? 0
+    }
 }
 
 public struct TrainerGame: Codable, Equatable, Sendable {
     public private(set) var pokemon: [GamePokemon] = []
     public private(set) var activeID: UUID?
     public private(set) var money = 3_000
-    public private(set) var balls = 5
-    public private(set) var potions = 2
-    public private(set) var ethers = 1
+    public private(set) var inventory = Inventory(stacks: [.pokeBall: 5, .potion: 2, .ether: 1])
+    public private(set) var earnedGymBadges: [EarnedGymBadge] = []
     public private(set) var lastFreeRestAt: Date?
     public private(set) var processedTokens = -1
     public private(set) var encounterXP = 0
@@ -59,7 +100,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case pokemon, activeID, money, balls, potions, ethers, lastFreeRestAt
+        case pokemon, activeID, money, inventory, balls, potions, ethers, earnedGymBadges, lastFreeRestAt
         case processedTokens, encounterXP, pendingEncounter, battle, lastResolvedAt, message
     }
 
@@ -68,9 +109,15 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         pokemon = try values.decode([GamePokemon].self, forKey: .pokemon)
         activeID = try values.decodeIfPresent(UUID.self, forKey: .activeID)
         money = try values.decode(Int.self, forKey: .money)
-        balls = try values.decode(Int.self, forKey: .balls)
-        potions = try values.decodeIfPresent(Int.self, forKey: .potions) ?? 2
-        ethers = try values.decodeIfPresent(Int.self, forKey: .ethers) ?? 1
+        let legacyBalls = try values.decodeIfPresent(Int.self, forKey: .balls) ?? 5
+        let legacyPotions = try values.decodeIfPresent(Int.self, forKey: .potions) ?? 2
+        let legacyEthers = try values.decodeIfPresent(Int.self, forKey: .ethers) ?? 1
+        inventory = try values.decodeIfPresent(Inventory.self, forKey: .inventory) ?? Inventory(stacks: [
+            .pokeBall: legacyBalls,
+            .potion: legacyPotions,
+            .ether: legacyEthers,
+        ])
+        earnedGymBadges = try values.decodeIfPresent([EarnedGymBadge].self, forKey: .earnedGymBadges) ?? []
         lastFreeRestAt = try values.decodeIfPresent(Date.self, forKey: .lastFreeRestAt)
         processedTokens = try values.decode(Int.self, forKey: .processedTokens)
         encounterXP = try values.decode(Int.self, forKey: .encounterXP)
@@ -80,7 +127,28 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         message = try values.decode(String.self, forKey: .message)
     }
 
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(pokemon, forKey: .pokemon)
+        try values.encodeIfPresent(activeID, forKey: .activeID)
+        try values.encode(money, forKey: .money)
+        try values.encode(inventory, forKey: .inventory)
+        try values.encode(earnedGymBadges, forKey: .earnedGymBadges)
+        try values.encodeIfPresent(lastFreeRestAt, forKey: .lastFreeRestAt)
+        try values.encode(processedTokens, forKey: .processedTokens)
+        try values.encode(encounterXP, forKey: .encounterXP)
+        try values.encodeIfPresent(pendingEncounter, forKey: .pendingEncounter)
+        try values.encodeIfPresent(battle, forKey: .battle)
+        try values.encodeIfPresent(lastResolvedAt, forKey: .lastResolvedAt)
+        try values.encode(message, forKey: .message)
+    }
+
     public var active: GamePokemon? { pokemon.first { $0.id == activeID } }
+
+    public var gymBadgeTier: Int { earnedGymBadges.count }
+    public var balls: Int { inventory.quantity(of: .pokeBall) }
+    public var potions: Int { inventory.quantity(of: .potion) }
+    public var ethers: Int { inventory.quantity(of: .ether) }
 
     public mutating func chooseStarter(_ species: String) {
         guard pokemon.isEmpty, ["Bulbasaur", "Charmander", "Squirtle"].contains(species) else { return }
@@ -155,69 +223,143 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         battle.log = "\(pokemon[index].name) used \(pokemon[index].moves[slot].name)!"
         if battle.wild.hp == 0 {
             money += max(50, battle.wild.progression.profile.level * 20)
-            battle.log = "Victory! Capture with a Poké Ball or let it go."
-        } else {
-            pokemon[index].hp = max(0, pokemon[index].hp - max(1, battle.wild.progression.profile.level / 2 + 2))
-            if pokemon[index].hp == 0 {
-                let loss = money / 10
-                money -= loss
-                pokemon[index].hp = pokemon[index].maxHP
-                self.battle = nil
-                lastResolvedAt = now
-                message = "Lost the battle and ¥\(loss)."
-                return
-            }
+            battle.log = "Victory! The wild Pokémon fainted."
+        } else if resolveOpponentTurn(&battle, activeIndex: index, now: now) {
+            return
         }
         self.battle = battle
     }
 
-    public mutating func resolveVictory(capture: Bool, now: Date = Date()) {
-        guard let battle, battle.wild.hp == 0 else { return }
-        if capture && balls > 0 {
-            balls -= 1
+    @discardableResult
+    public mutating func throwBall(_ ball: InventoryItem, now: Date = Date()) -> CaptureResolution? {
+        guard ball.category == .balls, var battle, battle.wild.hp > 0,
+              inventory.consume(ball), let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return nil }
+        battle.captureAttempts += 1
+        let resolution = CapturePolicy.resolve(
+            currentHP: battle.wild.hp,
+            maxHP: battle.wild.maxHP,
+            baseCatchRate: battle.wild.baseCatchRate,
+            ball: ball,
+            seed: "\(battle.wild.id.uuidString):\(battle.captureAttempts):\(ball.rawValue)",
+        )
+        if resolution.success {
             var caught = battle.wild
             caught.hp = caught.maxHP
             pokemon.append(caught)
-            message = "Caught \(caught.name)!"
-        } else {
-            message = "Encounter complete"
+            money += max(50, caught.progression.profile.level * 20)
+            self.battle = nil
+            lastResolvedAt = now
+            message = "Caught \(caught.name) with \(ball.displayName)!"
+            return resolution
         }
+        battle.log = "\(ball.displayName) shook \(resolution.shakes) times. \(battle.wild.name) broke free!"
+        if resolveOpponentTurn(&battle, activeIndex: index, now: now) { return resolution }
+        self.battle = battle
+        return resolution
+    }
+
+    public mutating func resolveVictory(capture: Bool, now: Date = Date()) {
+        guard let battle, battle.wild.hp == 0 else { return }
+        message = capture ? "A fainted Pokémon cannot be captured." : "Encounter complete"
         self.battle = nil
         lastResolvedAt = now
     }
 
-    public mutating func buyBall() {
-        guard money >= 200 else { return }
-        money -= 200
-        balls += 1
+    @discardableResult
+    public mutating func purchase(_ item: InventoryItem) -> Bool {
+        guard let active,
+              let offer = StoreCatalog.offer(for: item),
+              offer.isUnlocked(badgeTier: gymBadgeTier, petLevel: active.progression.profile.level),
+              money >= offer.price else { return false }
+        money -= offer.price
+        inventory.add(item)
+        message = "Bought \(item.displayName)!"
+        return true
     }
 
-    public mutating func buyPotion() {
-        guard money >= 300 else { return }
-        money -= 300
-        potions += 1
-    }
+    public mutating func buyBall() { _ = purchase(.pokeBall) }
+    public mutating func buyPotion() { _ = purchase(.potion) }
+    public mutating func buyEther() { _ = purchase(.ether) }
 
-    public mutating func buyEther() {
-        guard money >= 400 else { return }
-        money -= 400
-        ethers += 1
-    }
-
-    public mutating func usePotion() {
-        guard potions > 0, let index = pokemon.firstIndex(where: { $0.id == activeID }),
-              pokemon[index].hp < pokemon[index].maxHP, battle == nil else { return }
-        potions -= 1
-        pokemon[index].hp = min(pokemon[index].maxHP, pokemon[index].hp + 20)
-    }
-
-    public mutating func useEther() {
-        guard ethers > 0, let index = pokemon.firstIndex(where: { $0.id == activeID }),
-              battle == nil, pokemon[index].moves.contains(where: { $0.pp < $0.maxPP }) else { return }
-        ethers -= 1
-        for slot in pokemon[index].moves.indices {
-            pokemon[index].moves[slot].pp = min(pokemon[index].moves[slot].maxPP, pokemon[index].moves[slot].pp + 10)
+    @discardableResult
+    public mutating func useItem(_ item: InventoryItem, moveSlot: Int? = nil, now: Date = Date()) -> Bool {
+        if battle != nil { return useBattleItem(item, moveSlot: moveSlot, now: now) }
+        guard let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return false }
+        if let healingAmount = item.healingAmount {
+            guard pokemon[index].hp < pokemon[index].maxHP, inventory.consume(item) else { return false }
+            let amount = healingAmount == .max ? pokemon[index].maxHP : healingAmount
+            pokemon[index].hp = min(pokemon[index].maxHP, pokemon[index].hp + amount)
+            message = "Used \(item.displayName)."
+            return true
         }
+        if let restoreAmount = item.ppRestoreAmount {
+            guard let slot = resolvedMoveSlot(moveSlot, for: index), inventory.consume(item) else { return false }
+            let amount = restoreAmount == .max ? pokemon[index].moves[slot].maxPP : restoreAmount
+            pokemon[index].moves[slot].pp = min(pokemon[index].moves[slot].maxPP, pokemon[index].moves[slot].pp + amount)
+            message = "Used \(item.displayName)."
+            return true
+        }
+        guard item == .ppUp,
+              let slot = moveSlot,
+              pokemon[index].moves.indices.contains(slot),
+              inventory.quantity(of: item) > 0,
+              pokemon[index].moves[slot].applyPPUp() else { return false }
+        _ = inventory.consume(item)
+        message = "Raised \(pokemon[index].moves[slot].name)'s max PP."
+        return true
+    }
+
+    @discardableResult
+    public mutating func useBattleItem(_ item: InventoryItem, moveSlot: Int? = nil, now: Date = Date()) -> Bool {
+        guard var battle, battle.wild.hp > 0, let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return false }
+        if let healingAmount = item.healingAmount {
+            guard pokemon[index].hp < pokemon[index].maxHP, inventory.consume(item) else { return false }
+            let amount = healingAmount == .max ? pokemon[index].maxHP : healingAmount
+            pokemon[index].hp = min(pokemon[index].maxHP, pokemon[index].hp + amount)
+            battle.log = "Used \(item.displayName)!"
+        } else if let restoreAmount = item.ppRestoreAmount {
+            guard let slot = resolvedMoveSlot(moveSlot, for: index), inventory.consume(item) else { return false }
+            let amount = restoreAmount == .max ? pokemon[index].moves[slot].maxPP : restoreAmount
+            pokemon[index].moves[slot].pp = min(pokemon[index].moves[slot].maxPP, pokemon[index].moves[slot].pp + amount)
+            battle.log = "Used \(item.displayName)!"
+        } else {
+            return false
+        }
+        if resolveOpponentTurn(&battle, activeIndex: index, now: now) { return true }
+        self.battle = battle
+        return true
+    }
+
+    /// The future gym-battle result adapter is the only caller of this command.
+    /// XP, token usage, and shop activity must never award a badge.
+    public mutating func awardGymBadge(_ badge: GymBadge, earnedAt: Date = Date()) {
+        guard let expected = GymBadge.next(after: earnedGymBadges.count), expected == badge else { return }
+        earnedGymBadges.append(EarnedGymBadge(badge: badge, earnedAt: earnedAt))
+        message = "Earned the \(badge.displayName)!"
+    }
+
+    public mutating func usePotion() { _ = useItem(.potion) }
+    public mutating func useEther() { _ = useItem(.ether) }
+
+    private func resolvedMoveSlot(_ requestedSlot: Int?, for pokemonIndex: Int) -> Int? {
+        if let requestedSlot, pokemon[pokemonIndex].moves.indices.contains(requestedSlot),
+           pokemon[pokemonIndex].moves[requestedSlot].pp < pokemon[pokemonIndex].moves[requestedSlot].maxPP {
+            return requestedSlot
+        }
+        return pokemon[pokemonIndex].moves.indices.first { pokemon[pokemonIndex].moves[$0].pp < pokemon[pokemonIndex].moves[$0].maxPP }
+    }
+
+    private mutating func resolveOpponentTurn(_ battle: inout BattleState, activeIndex: Int, now: Date) -> Bool {
+        let damage = max(1, battle.wild.progression.profile.level / 2 + 2)
+        pokemon[activeIndex].hp = max(0, pokemon[activeIndex].hp - damage)
+        if pokemon[activeIndex].hp > 0 { return false }
+        let loss = money / 10
+        money -= loss
+        pokemon[activeIndex].hp = pokemon[activeIndex].maxHP
+        self.battle = nil
+        lastResolvedAt = now
+        message = "Lost the battle and ¥\(loss)."
+        return true
     }
 
     public mutating func freeRest(now: Date = Date()) {
