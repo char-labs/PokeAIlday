@@ -2,7 +2,7 @@
 
 `services/api`는 하나의 Spring Boot 배포물이지만, 패키지 최상위 경계를 Spring Modulith 애플리케이션 모듈로 검증한다. 모듈은 다른 모듈의 `internal` 구현이나 테이블에 직접 접근하지 않고, 공개 API 또는 도메인 이벤트만 사용한다.
 
-## 초기 모듈
+## 현재 모듈과 목표 모듈
 
 ```text
 com.pokeailday
@@ -15,6 +15,15 @@ com.pokeailday
 ├─ realtime        WebSocket 세션·이벤트 전달·폴백 메타데이터
 └─ platform        HTTP 보안, DB, 관측, 시간, 암호화 어댑터
 ```
+
+현재 구현은 위 모듈의 골격과 `battle` 공개 API만 갖고 있다. 계정·동기화와 게임
+기능을 구현할 때는 다음 설계를 기준으로 `roster`를 `collection`으로, `matchmaking`을
+`competition`으로 발전시키고 `device`, `encounter`, `rewards`, `catalog` context를
+필요한 첫 aggregate와 함께 추가한다. 빈 모듈을 미리 만들지는 않는다.
+
+상세 bounded context, aggregate, 명령·이벤트, 신뢰 경계는
+[서버 DDD와 도메인 이벤트 스토밍 설계](../specs/2026-11-03-server-ddd-event-storming-design.md)를
+따른다.
 
 ## 의존성 규칙
 
