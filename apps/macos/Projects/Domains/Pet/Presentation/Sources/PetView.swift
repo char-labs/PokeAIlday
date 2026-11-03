@@ -22,6 +22,7 @@ public protocol TokenUsageViewState: ObservableObject {
     var syncStatus: String? { get }
     var deviceSessions: [DeviceSessionSummary] { get }
     var rosterMaximumPokemonCount: Int { get }
+    var isAgentActive: Bool { get }
     func signInAndSync() async
     func refreshDeviceSessions() async
     func revokeDeviceSession(_ id: UUID) async
@@ -90,6 +91,7 @@ private extension View {
 
 public struct PetView<UsageStore: TokenUsageViewState>: View {
     @ObservedObject private var store: UsageStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let movePet: (CGSize) -> Void
     private let sprite: (String) -> NSImage?
     private let spriteMetrics: (String) -> SpriteDisplayMetrics?
@@ -139,7 +141,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                             .scaleEffect(completionBurst ? 1.5 : 0.4)
                             .opacity(completionBurst ? 0 : 1)
                     }
-                    spriteView(pet.name, size: 88, maxWidth: 112)
+                    desktopPetSprite(pet.name)
+                    if store.isAgentActive {
+                        agentActivityEffect
+                    }
                     if showsPetCompletionEffect {
                         Image(systemName: "sparkles")
                             .font(.system(size: 27, weight: .bold))
@@ -165,6 +170,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(petAccessibilityLabel)
         .contextMenu {
             Button("앱 종료") { NSApp.terminate(nil) }
         }
@@ -213,6 +219,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             .accessibilityLabel("진화할 수 있습니다")
     }
 
+    private var petAccessibilityLabel: String {
+        let petName = store.game.active?.name ?? "펫"
+        return store.isAgentActive ? "AI 에이전트 작업 중인 \(petName)" : petName
+    }
+
     private var encounterAlert: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 3)
@@ -256,6 +267,46 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 .font(.system(size: 36, weight: .black))
                 .frame(width: maxWidth ?? size, height: size)
         }
+    }
+
+    private func desktopPetSprite(_ name: String) -> some View {
+        let isDancing = store.isAgentActive && !reduceMotion
+        return spriteView(name, size: 88, maxWidth: 112)
+            .offset(y: isDancing ? -6 : 0)
+            .rotationEffect(.degrees(isDancing ? 4 : 0))
+            .animation(
+                isDancing
+                    ? .easeInOut(duration: 0.18).repeatForever(autoreverses: true)
+                    : .easeOut(duration: 0.16),
+                value: isDancing
+            )
+    }
+
+    private var agentActivityEffect: some View {
+        HStack(spacing: 3) {
+            ForEach(0..<3, id: \.self) { index in
+                Circle()
+                    .fill(index == 1 ? Color.yellow : Color.mint)
+                    .frame(width: 6, height: 6)
+                    .offset(y: reduceMotion ? 0 : (index == 1 ? -3 : 3))
+                    .animation(
+                        reduceMotion
+                            ? nil
+                            : .easeInOut(duration: 0.32)
+                                .repeatForever(autoreverses: true)
+                                .delay(Double(index) * 0.08),
+                        value: store.isAgentActive
+                    )
+            }
+        }
+        .padding(.horizontal, 5)
+        .padding(.vertical, 4)
+        .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 4))
+        .overlay { RoundedRectangle(cornerRadius: 4).stroke(.white.opacity(0.9), lineWidth: 1) }
+        .shadow(color: .black.opacity(0.45), radius: 0, x: 2, y: 2)
+        .offset(x: 5, y: 39)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private var statusContent: some View {

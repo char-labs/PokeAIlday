@@ -1,6 +1,16 @@
 import Foundation
 import PetDomain
 
+public struct TokenUsageObservation: Equatable, Sendable {
+    public let snapshot: TokenUsageSnapshot
+    public let newlyObservedTokens: Int
+
+    public init(snapshot: TokenUsageSnapshot, newlyObservedTokens: Int) {
+        self.snapshot = snapshot
+        self.newlyObservedTokens = newlyObservedTokens
+    }
+}
+
 public final class LocalTokenUsageReader: @unchecked Sendable {
     private let claudeRoot: URL
     private let codexRoot: URL
@@ -28,48 +38,77 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
     }
 
     public func readSnapshot() -> TokenUsageSnapshot {
+        readObservation().snapshot
+    }
+
+    public func readObservation() -> TokenUsageObservation {
         lock.withLock {
             var seen = Set<URL>()
+            let claude = tokens(in: claudeRoot, seen: &seen, extractor: claudeTokens(from:))
+            let codex = tokens(in: codexRoot, seen: &seen, extractor: codexTokens(from:))
             let snapshot = TokenUsageSnapshot(
-                claudeTokens: tokens(in: claudeRoot, seen: &seen, extractor: claudeTokens(from:)),
-                codexTokens: tokens(in: codexRoot, seen: &seen, extractor: codexTokens(from:))
+                claudeTokens: claude.totalTokens,
+                codexTokens: codex.totalTokens
             )
             cachedFiles = cachedFiles.filter { seen.contains($0.key) }
-            return snapshot
+            return TokenUsageObservation(
+                snapshot: snapshot,
+                newlyObservedTokens: claude.newlyObservedTokens + codex.newlyObservedTokens
+            )
         }
     }
 
-    private func tokens(in root: URL, seen: inout Set<URL>, extractor: ([String: Any]) -> Int) -> Int {
+    private struct FileRead {
+        let totalTokens: Int
+        let newlyObservedTokens: Int
+    }
+
+    private func tokens(in root: URL, seen: inout Set<URL>, extractor: ([String: Any]) -> Int) -> FileRead {
         guard let enumerator = FileManager.default.enumerator(
             at: root,
             includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey],
             options: [.skipsHiddenFiles]
         ) else {
-            return 0
+            return FileRead(totalTokens: 0, newlyObservedTokens: 0)
         }
 
         var total = 0
+        var newlyObserved = 0
         for case let fileURL as URL in enumerator where fileURL.pathExtension == "jsonl" {
             seen.insert(fileURL)
-            total += tokens(inFile: fileURL, extractor: extractor)
+            let file = tokens(inFile: fileURL, extractor: extractor)
+            total += file.totalTokens
+            newlyObserved += file.newlyObservedTokens
         }
-        return total
+        return FileRead(totalTokens: total, newlyObservedTokens: newlyObserved)
     }
 
-    private func tokens(inFile fileURL: URL, extractor: ([String: Any]) -> Int) -> Int {
+    private func tokens(inFile fileURL: URL, extractor: ([String: Any]) -> Int) -> FileRead {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: fileURL.path),
               let size = (attributes[.size] as? NSNumber)?.intValue,
               let fileNumber = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value,
-              let modifiedAt = attributes[.modificationDate] as? Date else { return 0 }
+              let modifiedAt = attributes[.modificationDate] as? Date else {
+            return FileRead(totalTokens: 0, newlyObservedTokens: 0)
+        }
 
-        var file = cachedFiles[fileURL] ?? CachedFile(fileNumber: fileNumber, offset: 0, modifiedAt: modifiedAt)
+        let cachedFile = cachedFiles[fileURL]
+        var file = cachedFile ?? CachedFile(fileNumber: fileNumber, offset: 0, modifiedAt: modifiedAt)
+        var wasReplacedOrTruncated = false
         if file.fileNumber != fileNumber || size < file.offset || (size == file.offset && file.modifiedAt != modifiedAt) {
             file = CachedFile(fileNumber: fileNumber, offset: 0, modifiedAt: modifiedAt)
+            wasReplacedOrTruncated = true
         }
-        guard size > file.offset else { return file.tokens }
-        guard let handle = try? FileHandle(forReadingFrom: fileURL) else { return file.tokens }
+        let previousTokens = file.tokens
+        guard size > file.offset else {
+            return FileRead(totalTokens: file.tokens, newlyObservedTokens: 0)
+        }
+        guard let handle = try? FileHandle(forReadingFrom: fileURL) else {
+            return FileRead(totalTokens: file.tokens, newlyObservedTokens: 0)
+        }
         defer { try? handle.close() }
-        guard (try? handle.seek(toOffset: UInt64(file.offset))) != nil else { return file.tokens }
+        guard (try? handle.seek(toOffset: UInt64(file.offset))) != nil else {
+            return FileRead(totalTokens: file.tokens, newlyObservedTokens: 0)
+        }
 
         file.tokens -= file.incompleteLineTokens
         file.incompleteLineTokens = 0
@@ -95,7 +134,10 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         file.tokens += file.incompleteLineTokens
         file.modifiedAt = modifiedAt
         cachedFiles[fileURL] = file
-        return file.tokens
+        return FileRead(
+            totalTokens: file.tokens,
+            newlyObservedTokens: wasReplacedOrTruncated ? 0 : max(0, file.tokens - previousTokens)
+        )
     }
 
     private func tokens(inLine line: Data, extractor: ([String: Any]) -> Int) -> Int {

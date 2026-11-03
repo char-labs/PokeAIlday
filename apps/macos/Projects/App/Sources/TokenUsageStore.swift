@@ -12,10 +12,14 @@ final class TokenUsageStore: TokenUsageViewState {
     @Published private(set) var syncStatus: String?
     @Published private(set) var deviceSessions: [DeviceSessionSummary] = []
     @Published private(set) var rosterMaximumPokemonCount = TrainerGame.maximumPokemonCount
+    @Published private(set) var isAgentActive = false
     private let reader = LocalTokenUsageReader()
     private let defaults: UserDefaults
     private let syncClient = GameSyncClient.shared
     private var refreshTask: Task<Void, Never>?
+    private var activityWindow = AgentActivityWindow()
+    private var hasEstablishedTokenBaseline = false
+    private var refreshCount = 0
     private static let gameKey = "trainer-game"
 
     init(defaults: UserDefaults = .standard) {
@@ -33,10 +37,13 @@ final class TokenUsageStore: TokenUsageViewState {
         Task { await refreshGamePolicy() }
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(30))
+                try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled else { return }
                 self?.refresh()
-                await self?.retryGameSaveSync()
+                self?.refreshCount += 1
+                if self?.refreshCount.isMultiple(of: 15) == true {
+                    await self?.retryGameSaveSync()
+                }
             }
         }
     }
@@ -128,14 +135,22 @@ final class TokenUsageStore: TokenUsageViewState {
     private func refresh() {
         let reader = reader
         Task.detached { [weak self] in
-            let total = reader.readSnapshot().totalTokens
-            await self?.apply(total: total)
+            let observation = reader.readObservation()
+            await self?.apply(observation: observation)
         }
     }
 
-    private func apply(total: Int) {
-        let appeared = game.applyTokens(total)
-        save()
+    private func apply(observation: TokenUsageObservation) {
+        if hasEstablishedTokenBaseline {
+            activityWindow.record(newlyObservedTokens: observation.newlyObservedTokens)
+        } else {
+            hasEstablishedTokenBaseline = true
+        }
+        isAgentActive = activityWindow.isActive()
+
+        let previousGame = game
+        let appeared = game.applyTokens(observation.snapshot.totalTokens)
+        if game != previousGame { save() }
         guard appeared, let name = game.pendingEncounter?.pokemon.name else { return }
         let content = UNMutableNotificationContent()
         content.title = "Wild Pokémon appeared!"

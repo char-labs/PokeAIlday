@@ -1,0 +1,54 @@
+# Agent Activity Pet Animation Design
+
+## Intent
+
+Make the floating pet visibly react when supported local coding-agent work
+produces new token-usage records. The feedback must feel playful without
+claiming that PokeAIlday can observe an arbitrary prompt submission.
+
+## Chosen approach
+
+Use a token-reader observation containing the all-time token snapshot and the
+positive token amount parsed since its previous scan. The app establishes a
+baseline at launch, then treats later positive observations as recent agent
+activity for four seconds. It scans every two seconds while the floating pet is
+running; scans remain incremental and never retain transcript text.
+
+The presentation receives one provider-neutral `isAgentActive` boolean. It
+uses a continuous SwiftUI dance (vertical bounce, gentle rotation, and small
+pixel-style activity marks) and honors Reduce Motion. The normal resting
+sprite remains the fallback for every species.
+
+## Sprite policy
+
+- Reuse the bundled Gen 1 sprite sheets; do not download or generate Pokémon
+  art for this feature.
+- The source atlas does contain multiple pose frames, but their raw order has
+  no application-owned semantic animation contract.
+- The MVP therefore uses the already verified resting frame plus view
+  transforms. A future, manually reviewed per-species animation manifest may
+  opt selected species into frame swapping.
+- Pixel activity marks are composed from SwiftUI primitives, so no additional
+  asset provenance is needed.
+
+## Rules
+
+- A new valid Claude Code or Codex CLI usage record begins or extends the
+  four-second activity window.
+- The initial snapshot only establishes the baseline; historical records must
+  not trigger an activity animation on launch.
+- Nested and parallel session logs participate because the existing recursive
+  reader observes every supported JSONL file.
+- A malformed, inaccessible, truncated, or zero-token record must not make the
+  pet active.
+- "Active" means new supported usage was observed, not that a prompt-click was
+  directly observed. Claude Desktop and ChatGPT consumer apps remain outside
+  this signal.
+- Changes to token totals still drive game progress. A scan that leaves game
+  state unchanged must not issue an unnecessary save/sync.
+
+## Non-goals
+
+- Process inspection, keyboard capture, terminal scraping, prompt/response
+  collection, or consumer-app token measurement.
+- A full semantic animation set for all 151 species.
