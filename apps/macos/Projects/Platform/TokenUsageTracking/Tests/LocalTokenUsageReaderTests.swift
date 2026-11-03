@@ -56,6 +56,56 @@ struct LocalTokenUsageReaderTests {
         #expect(reader.bytesRead == first.utf8.count + appended.utf8.count)
     }
 
+    @Test func reportsOnlyNewValidUsageFromAnAppendedRecord() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appending(path: "session.jsonl")
+        try """
+        {"type":"token_usage_record","payload":{"usage":{"total_tokens":10}}}
+
+        """.write(to: file, atomically: true, encoding: .utf8)
+
+        let reader = LocalTokenUsageReader(claudeRoot: root.appending(path: "none"), codexRoot: root)
+        #expect(reader.readObservation().newlyObservedTokens == 10)
+        #expect(reader.readObservation().newlyObservedTokens == 0)
+
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data("{\"type\":\"token_usage_record\",\"payload\":{\"usage\":{\"total_tokens\":20}}}\n{\"type\":\"ignored\"}\n".utf8))
+        try handle.close()
+
+        let observation = reader.readObservation()
+        #expect(observation.snapshot.codexTokens == 30)
+        #expect(observation.newlyObservedTokens == 20)
+    }
+
+    @Test func aggregatesEveryNestedClaudeAndCodexSessionExactlyOnce() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let claudeSubagent = root.appending(path: "claude/project/subagent")
+        let codexParallel = root.appending(path: "codex/2026/parallel")
+        try FileManager.default.createDirectory(at: claudeSubagent, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: codexParallel, withIntermediateDirectories: true)
+
+        try """
+        {"type":"assistant","message":{"usage":{"input_tokens":10,"output_tokens":20}}}
+        """.write(to: claudeSubagent.appending(path: "worker.jsonl"), atomically: true, encoding: .utf8)
+        try """
+        {"type":"token_usage_record","payload":{"usage":{"total_tokens":30}}}
+        {"type":"token_usage_record","payload":{"usage":{"total_tokens":40}}}
+        """.write(to: codexParallel.appending(path: "session.jsonl"), atomically: true, encoding: .utf8)
+
+        let reader = LocalTokenUsageReader(
+            claudeRoot: root.appending(path: "claude"),
+            codexRoot: root.appending(path: "codex")
+        )
+
+        #expect(reader.readSnapshot().claudeTokens == 30)
+        #expect(reader.readSnapshot().codexTokens == 70)
+        #expect(reader.readSnapshot().totalTokens == 100)
+    }
+
     @Test func completesAnUnfinishedRecordAfterAppend() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

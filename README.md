@@ -6,7 +6,11 @@ its future static landing page, and a server foundation for later releases.
 
 The macOS app reads only local token-count fields from Claude Code and Codex
 CLI session logs. It does not upload, store, or display prompt/response
-content.
+content. Claude Desktop and ChatGPT consumer-app conversations are not
+automatically measured or converted into XP. Recursive session scanning
+includes independently logged Claude Code/Codex CLI subagents and parallel
+sessions, while each file is incrementally read to prevent rereading the same
+records.
 
 ## Progression behavior
 

@@ -22,4 +22,7 @@ main {
 h1 { margin: 0; font-size: clamp(2.75rem, 9vw, 5.75rem); line-height: 0.98; letter-spacing: -0.06em; }
 .summary { max-width: 38rem; font-size: 1.2rem; line-height: 1.7; }
 .notice { max-width: 38rem; color: #5d6472; line-height: 1.65; }
+.support-notice { max-width: 38rem; padding: 1rem 1.1rem; border: 1px solid #172033; background: #eef5df; line-height: 1.65; }
+.support-notice h2 { margin: 0 0 0.5rem; font-size: 1rem; }
+.support-notice p { margin: 0.45rem 0 0; }
 a { color: #172033; font-weight: 700; text-underline-offset: 0.25em; }

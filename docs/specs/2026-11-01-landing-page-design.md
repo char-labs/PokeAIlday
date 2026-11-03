@@ -13,6 +13,8 @@ PokeAIlday는 Claude Code와 Codex CLI의 로컬 토큰 사용량에 맞춰 성�
 2. 프롬프트·응답·코드는 외부로 전송하지 않는다.
 3. 최신 DMG는 GitHub Releases에서 내려받으며, 설치 절차와 현재 버전을
    확인할 수 있다.
+4. 자동 XP 측정은 Claude Code와 Codex CLI에 한정되며, Claude Desktop과
+   ChatGPT 앱의 일반 대화는 측정하지 않는다.
 
 ## 확정된 공개 원칙
 
@@ -77,6 +79,8 @@ Release의 DMG 자산으로 이동한다. 이 방식은 소개 페이지 배포�
 - 제목: `AI 토큰으로 성장하는 나만의 데스크톱 펫`
 - 본문: Claude Code와 Codex CLI의 **로컬 토큰 수**만 읽고, 사용량만큼
   경험치와 성장 이벤트를 만든다는 설명
+- 지원 고지: `Claude Desktop과 ChatGPT 앱의 일반 대화는 자동 측정하거나 XP로
+  반영하지 않습니다.`
 - 주 CTA: `macOS용 DMG 다운로드`
 - 보조 CTA: `어떻게 작동하나요`
 - CTA 아래: `v{releaseVersion} · macOS 14 이상 · Apple Silicon 및 Intel`
@@ -116,6 +120,7 @@ Release의 DMG 자산으로 이동한다. 이 방식은 소개 페이지 배포�
 
 - 읽는 값: Claude Code/Codex CLI의 로컬 토큰 수
 - 읽지 않거나 전송하지 않는 값: 프롬프트, 응답, 소스 코드
+- 측정하지 않는 범위: Claude Desktop 및 ChatGPT 소비자 앱의 일반 대화 토큰
 - 저장 위치: 사용자의 Mac 로컬 앱 데이터
 - 계정, 서버, 텔레메트리, 분석 SDK 없음
 
@@ -134,6 +139,7 @@ Release의 DMG 자산으로 이동한다. 이 방식은 소개 페이지 배포�
 FAQ 초안:
 
 - 어떤 도구의 토큰을 읽나요?
+- Claude Desktop이나 ChatGPT 앱을 사용한 토큰도 반영되나요?
 - 앱을 껐을 때 사용한 토큰도 반영되나요?
 - 내 코드나 대화가 외부로 전송되나요?
 - 왜 macOS 보안 확인이 나타나나요?
@@ -187,6 +193,8 @@ FAQ 초안:
 
 - Hero 및 마지막 CTA가 최신 Release 자산 또는 Release 페이지로 연결된다.
 - 페이지 어디에도 프롬프트/응답/코드 수집을 암시하는 분석 도구가 없다.
+- Hero 또는 개인정보 섹션과 FAQ에 Claude Desktop·ChatGPT 앱의 미지원 범위가
+  명확히 표시된다.
 - 모바일 360px 폭과 데스크톱 1440px 폭에서 핵심 CTA가 보이고 조작 가능하다.
 - 키보드만으로 모든 링크, FAQ, 다운로드 버튼에 접근 가능하다.
 - 다운로드 자산이 미발행이어도 사용자가 GitHub Release 페이지로 이동할 수 있다.

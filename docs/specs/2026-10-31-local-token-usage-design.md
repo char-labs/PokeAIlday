@@ -19,16 +19,35 @@ offline and keeps all conversation content on the machine.
   record's `message.usage` numeric fields.
 - Codex CLI: `~/.codex/sessions/**/*.jsonl`; use only each
   `token_usage_record` record's `payload.usage.total_tokens` value.
+- Claude Desktop and ChatGPT consumer-app conversations are not a data source.
+  They do not have a supported, request-level local token log that can be
+  automatically and safely attributed to XP.
 
 ## Rules
 
 - Claude tracked tokens are the sum of input, output, cache-read, and
   cache-creation token fields present in assistant usage records.
 - Codex tracked tokens are the reported `total_tokens` values.
+- Recursively scan every JSONL session under each supported root. This includes
+  independently logged subagents and parallel sessions, regardless of which
+  terminal application launched them.
+- This guarantee applies only to logs written under the same macOS user's
+  supported local roots. Remote SSH hosts, containers, and alternate home
+  directories require an explicit future source adapter; they must never be
+  silently treated as measured.
+- A file is counted once per scan and retained with its byte offset. On later
+  scans, read only appended bytes; never replay an already counted record.
+- Do not infer de-duplication across distinct session files: each provider
+  token-usage record represents independently billed work and must be counted
+  once when it appears in its own session log.
 - Malformed lines, inaccessible files, and unknown record types are ignored.
-- Scan every 30 seconds while the app runs. A scan replaces the displayed
-  all-time snapshot; it does not persist transcript content.
+- Scan every two seconds while the app runs so the desktop pet can react to
+  newly observed supported-agent activity. The per-file byte offset keeps
+  steady-state scans incremental; a scan replaces the displayed all-time
+  snapshot and does not persist transcript content.
 - `GPT` in the UI means Codex CLI. ChatGPT consumer-app usage is out of scope.
+- Public product copy must state that Claude Desktop and ChatGPT consumer-app
+  conversations are not automatically measured and therefore do not grant XP.
 
 ## Architecture
 
