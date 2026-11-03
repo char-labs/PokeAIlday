@@ -63,6 +63,44 @@ XP 누적 게이지와 쿨다운을 함께 사용한다. XP 25마다 조우 게�
 5. 종료: 승리 뒤 보상·포획 선택, 패배 뒤 잃은 소지금 표시 후 HP 회복 상태로 평상시 화면으로 돌아간다.
 6. 보관함: 포획 포켓몬을 확인하고, 하나를 대표 펫으로 교체한다. 교체 즉시 펫 패널과 다음 배틀에 반영한다.
 
+## 펫 패널 UI 방향
+
+펫 클릭 시 열리는 메인 팝오버의 구조(`파티`, `배틀`, `가방`, `상점`, `배지`, `계정`)는
+[HGSS 파티 팝오버 설계](2026-11-03-hgss-party-popover-design.md)를 따른다. 이 절은 해당 팝오버와
+상점 화면에 적용할 색상·서체 방향만 정리한다. 원작의 아트워크·아이콘·화면은 복사하지 않는다.
+
+### 색상과 서체
+
+아래 팔레트는 HGSS 터치 메뉴의 녹색 바탕, 밝은 타일, 진한 외곽선과 상점·전투 화면의
+파란색 패널을 제품 색상으로 재해석한 제안값이다. 원작의 색상 샘플이나 리소스를 추출한 것이
+아니며, 현재 구현에 쓰인 색상을 바꾸지 않고 이후 SwiftUI 색상 토큰을 정리할 때의 초기값으로 쓴다.
+
+| 토큰 | 값 | 적용 |
+| --- | --- | --- |
+| 메뉴 바탕 | `#0D7046` | 팝오버 외곽 패널 |
+| 선택 타일 | `#0A7A4A` | 현재 선택된 전환 항목 |
+| 기본 타일 | `#15AD63` | 선택되지 않은 전환 항목 |
+| 타일 아이콘 면 | `#D9F5DF` | 아이콘을 담는 밝은 작은 판 |
+| 외곽선 | `#124A35` | 패널과 버튼 경계 |
+| 정보/상점 패널 | `#19506E` | HP·XP 세부 정보와 상점 영역 |
+| 패널 안쪽 | `#EFF5F3` | 상품 카드와 읽기 영역 |
+| 본문 | `#17312A` | 밝은 면 위의 주요 텍스트 |
+| 강조 | `#F2C14E` | 잔액 부족·주의 등 상태 알림 |
+
+한글 메뉴와 짧은 설명에는 macOS 기본 `SF Rounded`의 굵은 글꼴을 쓰고, 금액·레벨·수량처럼
+정렬이 중요한 값에는 `monospaced` 숫자 서체를 쓴다. 한글을 지원하지 않는 픽셀 서체는 기본
+글꼴로 쓰지 않는다.
+
+### 참고 자료
+
+- [Nintendo: Pokémon HeartGold Version Player's Guide](https://csassets.nintendo.com/noaext/image/private/t_KA_PDF/DS_Pokemon_HeartGold)
+- [The Pokémon Company: HeartGold and SoulSilver Versions](https://www.pokemon.com/us/pokemon-video-games/pokemon-heartgold-and-soulsilver-versions)
+- [Bulbapedia: Start menu](https://bulbapedia.bulbagarden.net/wiki/Start_menu)
+- [Serebii: HeartGold/SoulSilver screenshots](https://www.serebii.net/heartgoldsoulsilver/pics.shtml)
+
+색상 토큰과 서체 선택은 위 자료에 근거한 것이 아니라 macOS 한글 가독성과 현재 구현에 맞춘
+제품 판단이다.
+
 ## 검증
 
 - 스타팅은 한 번 선택하면 재실행해도 유지된다.
