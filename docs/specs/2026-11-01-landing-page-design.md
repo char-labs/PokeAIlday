@@ -1,15 +1,15 @@
-# PokePet 랜딩 페이지 설계
+# PokeAIlday 랜딩 페이지 설계
 
 ## 의도
 
-PokePet은 Claude Code와 Codex CLI의 로컬 토큰 사용량에 맞춰 성장하는
+PokeAIlday는 Claude Code와 Codex CLI의 로컬 토큰 사용량에 맞춰 성장하는
 비상업 macOS 데스크톱 펫이다. 랜딩 페이지는 첫 방문자가 제품의 핵심을
 이해하고, 안전하게 최신 DMG를 내려받을 수 있게 하는 한국어 우선 소개
 페이지다.
 
 성공 기준은 방문자가 다음을 명확히 이해하는 것이다.
 
-1. PokePet은 로컬 AI 코딩 토큰으로 성장하는 macOS 펫이다.
+1. PokeAIlday는 로컬 AI 코딩 토큰으로 성장하는 macOS 펫이다.
 2. 프롬프트·응답·코드는 외부로 전송하지 않는다.
 3. 최신 DMG는 GitHub Releases에서 내려받으며, 설치 절차와 현재 버전을
    확인할 수 있다.
@@ -67,7 +67,7 @@ Release의 DMG 자산으로 이동한다. 이 방식은 소개 페이지 배포�
 
 ### 전역 헤더
 
-- 좌측: PokePet 워드마크(자체 제작 텍스트/아이콘)
+- 좌측: PokeAIlday 워드마크(자체 제작 텍스트/아이콘)
 - 우측: `어떻게 작동하나요`, `개인정보`, `설치 방법`, `다운로드`
 - 모바일에서는 접히는 메뉴가 아닌 섹션 앵커와 하단 다운로드 CTA를 우선한다.
 
@@ -93,8 +93,8 @@ Release의 DMG 자산으로 이동한다. 이 방식은 소개 페이지 배포�
 
 ### 3. 사용 흐름
 
-1. DMG를 열고 Applications에 PokePet을 넣는다.
-2. PokePet을 실행한다.
+1. DMG를 열고 Applications에 PokeAIlday를 넣는다.
+2. PokeAIlday를 실행한다.
 3. 평소처럼 Claude Code 또는 Codex CLI를 사용한다.
 4. 다시 열 때까지의 토큰도 합산되어 펫이 성장한다.
 
@@ -121,8 +121,8 @@ Release의 DMG 자산으로 이동한다. 이 방식은 소개 페이지 배포�
 
 ### 6. 다운로드
 
-- 버튼: `GitHub에서 PokePet v{releaseVersion} 다운로드`
-- 링크 대상: GitHub Release 자산의 `PokePet-{version}.dmg`
+- 버튼: `GitHub에서 PokeAIlday v{releaseVersion} 다운로드`
+- 링크 대상: GitHub Release 자산의 `PokeAIlday-{version}.dmg`
 - 표시: 파일 크기, SHA-256 체크섬, 배포일, 지원 macOS
 - 보조 링크: `릴리스 노트`, `GitHub 저장소`, `이전 버전`
 - 다운로드 실패/릴리스 자산이 없을 때: 버튼을 비활성화하지 않고 최신
@@ -151,7 +151,7 @@ FAQ 초안:
 ## 콘텐츠와 시각 원칙
 
 - TokenPet의 정보 흐름은 참고하되, 문구·레이아웃·그래픽을 복제하지 않는다.
-- 4세대풍 픽셀 질감은 PokePet이 적법하게 사용할 수 있는 에셋이 준비된 뒤에만
+- 4세대풍 픽셀 질감은 PokeAIlday가 적법하게 사용할 수 있는 에셋이 준비된 뒤에만
   사용한다. 초기 버전은 자체 제작 UI, 텍스트, 제품 스크린샷으로 구성한다.
 - 다크 배경, 선명한 초록/노랑 계열의 상태색, 픽셀형 보조 타이포그래피를 사용하되
   본문 가독성은 일반 산세리프를 우선한다.
@@ -162,7 +162,7 @@ FAQ 초안:
 
 - 프레임워크: Next.js 정적 사이트 생성 + TypeScript
 - 배포: 개인·비상업 용도의 Vercel Hobby 프로젝트
-- 저장소: PokePet 앱 저장소와 별도 웹 저장소를 권장한다. 앱 릴리스와 웹
+- 저장소: PokeAIlday 앱 저장소와 별도 웹 저장소를 권장한다. 앱 릴리스와 웹
   변경의 배포 권한 및 빌드 의존성을 분리한다.
 - 콘텐츠: `src/content/ko.ts` 같은 로케일 데이터 파일로 문구와 릴리스 메타데이터를
   분리한다.
@@ -177,7 +177,7 @@ FAQ 초안:
 ## 릴리스 운영 절차
 
 1. 앱 테스트와 DMG 빌드를 완료한다.
-2. `PokePet-{version}.dmg`의 SHA-256을 생성한다.
+2. `PokeAIlday-{version}.dmg`의 SHA-256을 생성한다.
 3. GitHub Release를 생성하고 DMG, 체크섬 파일, 릴리스 노트를 첨부한다.
 4. 랜딩 페이지의 배포 메타데이터를 새 버전 값으로 갱신한다.
 5. Preview 배포에서 다운로드 링크, 체크섬, 모바일 레이아웃을 확인한다.

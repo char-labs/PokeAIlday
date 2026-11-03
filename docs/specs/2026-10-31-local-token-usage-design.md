@@ -3,7 +3,7 @@
 ## Intent
 
 Show the local Claude Code and Codex CLI token activity that will later drive
-PokePet experience. The app must not send, save, or display conversation
+PokeAIlday experience. The app must not send, save, or display conversation
 content.
 
 ## Chosen approach
@@ -35,7 +35,7 @@ offline and keeps all conversation content on the machine.
 - `PetDomain` owns `TokenUsageSnapshot` and provider-neutral values.
 - `TokenUsageTracking` is an infrastructure module that parses and scans local
   files, depending only on `PetDomain`.
-- `PokePet` composes the reader in an observable store.
+- `PokeAIlday` composes the reader in an observable store.
 - `PetPresentation` displays the snapshot but knows nothing about file paths.
 
 ## Non-goals
