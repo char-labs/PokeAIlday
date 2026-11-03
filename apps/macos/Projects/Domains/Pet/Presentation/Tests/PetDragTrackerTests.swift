@@ -2,19 +2,20 @@ import Testing
 @testable import PetPresentation
 
 struct PetDragTrackerTests {
-    @Test func reportsOnlyTheChangeSinceLastTranslation() {
+    @Test func reportsOnlyTheChangeSinceLastGlobalPointerLocation() {
         var tracker = PetDragTracker()
 
-        #expect(tracker.delta(for: .init(width: 12, height: -8)) == .init(width: 12, height: -8))
-        #expect(tracker.delta(for: .init(width: 19, height: -3)) == .init(width: 7, height: 5))
+        #expect(tracker.delta(for: .init(width: 1_240, height: 780)) == .zero)
+        #expect(tracker.delta(for: .init(width: 1_247, height: 775)) == .init(width: 7, height: -5))
     }
 
-    @Test func resetStartsTheNextDragFromZero() {
+    @Test func resetUsesTheNextGlobalPointerLocationAsTheNewBaseline() {
         var tracker = PetDragTracker()
-        _ = tracker.delta(for: .init(width: 12, height: -8))
+        _ = tracker.delta(for: .init(width: 1_240, height: 780))
 
         tracker.reset()
 
-        #expect(tracker.delta(for: .init(width: -4, height: 6)) == .init(width: -4, height: 6))
+        #expect(tracker.delta(for: .init(width: 32, height: 48)) == .zero)
+        #expect(tracker.delta(for: .init(width: 28, height: 54)) == .init(width: -4, height: 6))
     }
 }

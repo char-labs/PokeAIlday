@@ -1,20 +1,21 @@
 import CoreGraphics
 
 public struct PetDragTracker {
-    private var previousTranslation = CGSize.zero
+    private var previousPointerLocation: CGSize?
 
     public init() {}
 
-    public mutating func delta(for translation: CGSize) -> CGSize {
-        let delta = CGSize(
-            width: translation.width - previousTranslation.width,
-            height: translation.height - previousTranslation.height
+    public mutating func delta(for globalPointerLocation: CGSize) -> CGSize {
+        defer { previousPointerLocation = globalPointerLocation }
+
+        guard let previousPointerLocation else { return .zero }
+        return CGSize(
+            width: globalPointerLocation.width - previousPointerLocation.width,
+            height: globalPointerLocation.height - previousPointerLocation.height
         )
-        previousTranslation = translation
-        return delta
     }
 
     public mutating func reset() {
-        previousTranslation = .zero
+        previousPointerLocation = nil
     }
 }

@@ -50,7 +50,7 @@ private final class PetDragHandler {
         panel.setFrameOrigin(
             NSPoint(
                 x: panel.frame.origin.x + delta.width,
-                y: panel.frame.origin.y - delta.height
+                y: panel.frame.origin.y + delta.height
             )
         )
     }
