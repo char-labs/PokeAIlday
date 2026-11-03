@@ -12,6 +12,7 @@ spring:
     password: ${JDBC_DATABASE_PASSWORD}
   flyway:
     enabled: true
+    locations: classpath:migrations
 
 management:
   endpoints:

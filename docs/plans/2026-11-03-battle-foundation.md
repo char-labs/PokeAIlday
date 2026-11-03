@@ -120,7 +120,8 @@ git commit -m "feat: add deterministic battle core"
 - Create: `services/api/src/test/kotlin/com/pokeailday/battle/infrastructure/persistence/command/BattlePersistenceAdapterIntegrationTest.kt`
 
 **Interfaces:**
-- Produces `BattleRepository.loadForCommand(id: UUID): Battle?` and `BattleRepository.save(battle: Battle): Battle`.
+- Produces `BattleRepository.save(battle: Battle): Battle` and `BattleRulesetCatalog.get(version: String): BattleRules`.
+- Hydrating a mutable Battle for a command, including persisted command receipts, is deferred to Task 4 where the command use case and event-cursor query are introduced together.
 - Produces `BattleRulesetCatalog.get(version: String): BattleRules`.
 
 - [ ] **Step 1: Write failing adapter integration tests**

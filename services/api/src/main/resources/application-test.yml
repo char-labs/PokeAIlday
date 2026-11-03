@@ -1,3 +1,7 @@
 spring:
   flyway:
     enabled: true
+
+pokeailday:
+  battle:
+    seed-encryption-key: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=

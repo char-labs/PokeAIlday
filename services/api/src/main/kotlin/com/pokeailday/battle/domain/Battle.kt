@@ -20,6 +20,11 @@ data class BattleCommandResult(
     val replayed: Boolean,
 )
 
+data class BattleCommandReceipt(
+    val commandId: UUID,
+    val result: BattleCommandResult,
+)
+
 class Battle private constructor(
     private val id: UUID,
     private val ownerId: UUID,
@@ -81,6 +86,14 @@ class Battle private constructor(
         opponentHitPoints = opponentHitPoints,
         seedReveal = seedReveal,
     )
+
+    fun eventHistory(): List<BattleEvent> = events.toList()
+
+    fun commandReceipts(): List<BattleCommandReceipt> = processedCommands.map { (commandId, result) ->
+        BattleCommandReceipt(commandId, result)
+    }
+
+    internal fun seedForPersistence(): BattleSeed = seed
 
     private fun resolveStrike(
         actor: Combatant,

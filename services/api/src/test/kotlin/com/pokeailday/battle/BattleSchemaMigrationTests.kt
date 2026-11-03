@@ -39,7 +39,7 @@ class BattleSchemaMigrationTests {
                     statement.executeUpdate(
                         """
                         insert into rulesets (version, category, definition)
-                        values ('npc-v1', 'battle', '{}'::jsonb)
+                        values ('schema-test-v1', 'battle', '{}'::jsonb)
                         """.trimIndent(),
                     )
                     statement.executeUpdate(
@@ -50,7 +50,7 @@ class BattleSchemaMigrationTests {
                         ) values (
                           '00000000-0000-0000-0000-000000000001',
                           '00000000-0000-0000-0000-000000000002',
-                          'npc-v1', 'hmac-sha256-v1', repeat('0', 64), 'ACTIVE', 0, 10, 10
+                          'schema-test-v1', 'hmac-sha256-v1', repeat('0', 64), 'ACTIVE', 0, 10, 10
                         )
                         """.trimIndent(),
                     )
