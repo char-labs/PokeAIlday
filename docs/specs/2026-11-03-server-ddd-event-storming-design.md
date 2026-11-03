@@ -1,6 +1,6 @@
 # Feature Spec: 서버 DDD와 도메인 이벤트 스토밍
 
-> Status: Draft
+> Status: Approved
 > Owner: PokeAIlday
 > Last verified against code: Not applicable - architecture design
 > Related plan: To be created after approval
@@ -256,6 +256,25 @@ com.pokeailday.<context>
   processed-event 기록 또는 source event unique constraint로 멱등성을 보장한다.
 - `platform`에는 시간, 암호화, outbox, 관측 같은 기술 어댑터만 둔다. 게임 규칙,
   aggregate, 정책은 넣지 않는다.
+
+### Persistence adapter rules
+
+Battle과 이후 command context는 ResilientPOS의 aggregate 저장 방식에서 다음
+원칙을 따른다. 단, 조회 구현은 Kotlin JDSL이 아니라 jOOQ를 사용한다.
+
+- domain repository port는 `domain`에 두고, JPA entity와 Spring Data repository는
+  `infrastructure.persistence.command`에만 둔다.
+- command adapter는 `JpaRepository`만 주입한다. `EntityManager`, Hibernate
+  `Session`, native query를 직접 주입하거나 호출하지 않는다.
+- 새 aggregate는 `JpaRepository.save(Entity.from(domain))`로 영속화한다.
+- 기존 aggregate는 application transaction 안에서 JPA repository로 관리 entity를
+  읽고 `entity.apply(domain)`으로 상태를 반영한다. `@Version`을 사용해 경합을
+  감지하고, flush 시 dirty checking이 UPDATE를 수행한다.
+- query adapter는 `DSLContext`만 주입해 projection을 직접 조회한다. query adapter가
+  JPA entity를 반환하거나 command adapter가 jOOQ로 상태를 변경하지 않는다.
+- 단일 PostgreSQL DataSource에서 JPA와 jOOQ를 같은 Spring `@Transactional`
+  경계에 참여시킨다. 이 결합은 통합 테스트로 rollback과 optimistic locking을
+  검증한다.
 
 ### Intended dependency graph
 
