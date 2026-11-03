@@ -53,6 +53,41 @@ public struct SpriteDisplayMetrics {
     }
 }
 
+private enum PopoverDestination: String, CaseIterable, Identifiable {
+    case party, battle, bag, store, badges, account
+
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .party: "파티"
+        case .battle: "배틀"
+        case .bag: "가방"
+        case .store: "상점"
+        case .badges: "배지"
+        case .account: "계정"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .party: "person.3.fill"
+        case .battle: "bolt.fill"
+        case .bag: "bag.fill"
+        case .store: "storefront.fill"
+        case .badges: "medal.fill"
+        case .account: "person.crop.circle"
+        }
+    }
+}
+
+private extension View {
+    func pixelPanel(fill: Color, lineWidth: CGFloat = 2) -> some View {
+        padding(6)
+            .background(fill)
+            .overlay { Rectangle().stroke(.black, lineWidth: lineWidth) }
+            .shadow(color: .black.opacity(0.45), radius: 0, x: 2, y: 2)
+    }
+}
+
 public struct PetView<UsageStore: TokenUsageViewState>: View {
     @ObservedObject private var store: UsageStore
     private let movePet: (CGSize) -> Void
@@ -60,12 +95,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private let spriteMetrics: (String) -> SpriteDisplayMetrics?
     @State private var dragTracker = PetDragTracker()
     @State private var showsStatus = false
-    @State private var showsCollection = false
-    @State private var showsBadgeCase = false
-    @State private var showsStore = false
+    @State private var destination: PopoverDestination = .party
+    @State private var selectedPartyID: UUID?
     @State private var showsDeviceSessions = false
     @State private var rosterReleaseChoice: UUID?
-    @State private var showsBag = false
     @State private var storeCategory: InventoryCategory = .balls
     @State private var evolutionTask: Task<Void, Never>?
     @State private var evolutionKeyMonitor: Any?
@@ -137,30 +170,32 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
         .simultaneousGesture(
             DragGesture(minimumDistance: 5)
-                .onChanged { value in movePet(dragTracker.delta(for: value.translation)) }
+                .onChanged { _ in
+                    let pointer = NSEvent.mouseLocation
+                    movePet(
+                        dragTracker.delta(
+                            for: CGSize(width: pointer.x, height: pointer.y)
+                        )
+                    )
+                }
                 .onEnded { _ in dragTracker.reset() }
         )
         .popover(isPresented: $showsStatus, arrowEdge: .trailing) {
             statusContent
-                .padding(12)
-                .frame(width: 240)
+                .frame(width: 512, height: 384)
         }
         .onAppear {
             if store.game.active == nil { showsStatus = true }
         }
         .onChange(of: store.game.active?.id) { _, id in
             if id != nil {
-                showsStatus = false
-                showsBadgeCase = false
-                showsStore = false
-                showsBag = false
+                selectedPartyID = id
             }
         }
         .onChange(of: showsStatus) { _, visible in
+            if visible, selectedPartyID == nil { selectedPartyID = store.game.activeID }
             if !visible {
-                showsBadgeCase = false
-                showsStore = false
-                showsBag = false
+                selectedPartyID = nil
                 if isEvolving { cancelEvolution() }
             }
         }
@@ -224,186 +259,48 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var statusContent: some View {
-        VStack(spacing: 8) {
-            if let pet = store.game.active {
-                if let completedEvolutionName {
-                    evolutionCompletionScene(completedEvolutionName)
-                } else if isEvolving, let evolution = pet.progression.pendingEvolution {
-                    evolutionScene(evolution)
-                } else {
-                Text("\(pet.name) · Lv.\(pet.progression.profile.level)")
-                    .font(.headline)
-                ProgressView(value: Double(pet.progression.profile.experience % 100), total: 100)
-                Text("XP \(pet.progression.profile.experience % 100)/100 · HP \(pet.hp)/\(pet.maxHP)")
-                    .font(.caption)
-                Text("상태 \(pet.status?.displayName ?? "정상")")
-                    .font(.caption)
-                    .foregroundStyle(pet.status == nil ? Color.secondary : Color.orange)
-                Button(store.isSignedIn ? "GitHub 동기화 연결됨" : "GitHub 로그인 및 동기화") {
-                    Task { await store.signInAndSync() }
-                }
-                .disabled(store.isSignedIn)
-                if let syncStatus = store.syncStatus {
-                    Text(syncStatus).font(.caption).foregroundStyle(.secondary)
-                }
-                if store.isSignedIn {
-                    Button(showsDeviceSessions ? "기기 목록 닫기" : "연결된 기기 관리") {
-                        showsDeviceSessions.toggle()
-                        if showsDeviceSessions { Task { await store.refreshDeviceSessions() } }
-                    }
-                    if showsDeviceSessions {
-                        if store.deviceSessions.isEmpty {
-                            Text("연결된 기기가 없습니다").font(.caption).foregroundStyle(.secondary)
+        VStack(spacing: 12) {
+            HStack {
+                Label(destination.title, systemImage: destination.symbol)
+                    .font(.system(size: 14, weight: .black, design: .monospaced))
+                Spacer()
+                Button("닫기") { showsStatus = false }
+                    .keyboardShortcut(.escape, modifiers: [])
+            }
+            HStack(spacing: 3) {
+                ForEach(PopoverDestination.allCases) { item in
+                    Button {
+                        destination = item
+                    } label: {
+                        VStack(spacing: 2) {
+                            Image(systemName: item.symbol).font(.caption)
+                            Text(item.title).font(.system(size: 9, weight: .semibold))
                         }
-                        ForEach(store.deviceSessions) { device in
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(device.deviceName).font(.caption.weight(.semibold))
-                                    Text("최근 활동 \(device.lastSeenAt, style: .relative)").font(.caption2).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Button("해제") { Task { await store.revokeDeviceSession(device.id) } }
-                                    .font(.caption)
-                            }
-                        }
+                        .frame(maxWidth: .infinity, minHeight: 32)
                     }
-                }
-                if store.hasSyncConflict {
-                    Text("다른 기기에서 저장이 변경되었습니다")
-                        .font(.caption.weight(.semibold))
-                    HStack {
-                        Button("이 기기 저장 사용") { store.resolveSyncConflict(useServer: false) }
-                        Button("서버 저장 사용") { store.resolveSyncConflict(useServer: true) }
-                    }
-                }
-                Text("¥\(store.game.money) · 볼 \(store.game.balls)")
-                    .font(.caption)
-                HStack {
-                    Text("배지 \(store.game.gymBadgeTier)/\(GymBadge.allCases.count)")
-                        .font(.caption)
-                    Spacer()
-                    Button("배지 케이스") { showsBadgeCase.toggle() }
-                        .popover(isPresented: $showsBadgeCase, arrowEdge: .trailing) {
-                            badgeCaseContent
-                                .padding(16)
-                                .frame(width: 340)
-                        }
-                }
-                HStack {
-                    Button("상점") { showsStore.toggle() }
-                        .popover(isPresented: $showsStore, arrowEdge: .trailing) {
-                            storeContent
-                                .padding(16)
-                                .frame(width: 360)
-                        }
-                    Spacer()
-                    Button("가방") { showsBag.toggle() }
-                        .popover(isPresented: $showsBag, arrowEdge: .trailing) {
-                            bagContent
-                                .padding(16)
-                                .frame(width: 300)
-                        }
-                }
-                if pet.progression.pendingEvolution != nil {
-                    Text("오잉..? \(pet.name)의 상태가...!")
-                        .font(.system(size: 13, weight: .bold, design: .monospaced))
-                    HStack {
-                        Button("진화 시작") { startEvolution() }
-                        Button("취소") { store.cancelPendingEvolution() }
-                    }
-                }
-                if let encounter = store.game.pendingEncounter {
-                    HStack {
-                        spriteView(encounter.pokemon.name, size: 52)
-                        Text("야생 \(encounter.pokemon.name) 등장!")
-                    }
-                    HStack {
-                    Button("배틀") {
-                        showsBadgeCase = false
-                        showsStore = false
-                        showsBag = false
-                        store.startBattle()
-                    }
-                        Button("도망치다") { store.runAway() }
-                    }
-                }
-                if let battle = store.game.battle {
-                    spriteView(battle.wild.name, size: 60)
-                    Text("\(battle.wild.name) HP \(battle.wild.hp)/\(battle.wild.maxHP)")
-                    Text("상태 \(battle.wild.status?.displayName ?? "정상")")
-                        .font(.caption)
-                        .foregroundStyle(battle.wild.status == nil ? Color.secondary : Color.orange)
-                    Text(battle.log).font(.caption)
-                    if battle.wild.hp == 0 {
-                        Button("전투 종료") { store.resolveVictory(capture: false) }
-                    } else {
-                        ForEach(pet.moves.indices, id: \.self) { slot in
-                            Button("\(pet.moves[slot].name) · PP \(pet.moves[slot].pp)") {
-                                store.useMove(at: slot)
-                            }
-                            .disabled(pet.moves[slot].pp == 0)
-                        }
-                        battleBagContent
-                    }
-                }
-                Button("보관함 · \(store.game.pokemon.count)/\(store.rosterMaximumPokemonCount)마리") {
-                    showsBadgeCase = false
-                    showsCollection.toggle()
-                }
-                if showsCollection {
-                    ForEach(store.game.pokemon) { pokemon in
-                        Button("\(pokemon.name) Lv.\(pokemon.progression.profile.level)") {
-                            store.chooseActive(pokemon.id)
-                        }
-                    }
-                    Button("무료 휴식 · 20분") { store.freeRest() }
-                }
-                if !store.game.message.isEmpty { Text(store.game.message).font(.caption) }
-                }
-            } else {
-                Text("스타팅 포켓몬을 선택하세요").font(.headline)
-                HStack {
-                    ForEach(["Bulbasaur", "Charmander", "Squirtle"], id: \.self) { name in
-                        Button {
-                            store.chooseStarter(name)
-                        } label: {
-                            VStack {
-                                spriteView(name, size: 56)
-                                Text(name).font(.system(size: 9))
-                            }
-                        }
-                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(destination == item ? Color.white : Color.primary)
+                    .pixelPanel(fill: destination == item ? Color(red: 0.18, green: 0.50, blue: 0.42) : Color(red: 0.88, green: 0.94, blue: 0.76), lineWidth: 1)
                 }
             }
-            if store.game.requiresRosterCapacityResolution(maximumPokemonCount: store.rosterMaximumPokemonCount) {
-                Divider()
-                if let pending = store.game.pendingCapturedPokemon {
-                    Text("포켓몬은 최대 \(store.rosterMaximumPokemonCount)마리까지 보유할 수 있어요")
-                        .font(.caption.weight(.semibold))
-                    HStack {
-                        spriteView(pending.name, size: 44)
-                        Text("새로 잡은 \(pending.name)을 보관하려면 한 마리를 놓아주세요")
-                            .font(.caption)
-                    }
-                    ForEach(store.game.pokemon) { pokemon in
-                        Button("\(pokemon.name)을 놓아주고 \(pending.name) 등록") {
-                            rosterReleaseChoice = pokemon.id
-                        }
-                    }
-                    Button("새로 잡은 \(pending.name) 놓아주기") {
-                        rosterReleaseChoice = pending.id
-                    }
-                } else {
-                    Text("저장된 포켓몬이 6마리를 넘습니다. 보관함을 정리해 주세요")
-                        .font(.caption.weight(.semibold))
-                    ForEach(store.game.pokemon) { pokemon in
-                        Button("\(pokemon.name) Lv.\(pokemon.progression.profile.level) 놓아주기") {
-                            rosterReleaseChoice = pokemon.id
-                        }
-                    }
+
+            Group {
+                switch destination {
+                case .party: partyContent
+                case .battle: battleContent
+                case .bag: bagContent
+                case .store: storeContent
+                case .badges: badgeCaseContent
+                case .account: accountContent
                 }
             }
-            Button("앱 종료") { NSApp.terminate(nil) }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .padding(10)
+        .background(Color(red: 0.68, green: 0.80, blue: 0.54))
+        .overlay { Rectangle().stroke(.black, lineWidth: 3) }
+        .onChange(of: destination) { _, next in
+            if next == .party, selectedPartyID == nil { selectedPartyID = store.game.activeID }
         }
         .confirmationDialog(
             rosterReleaseDialogTitle,
@@ -418,6 +315,191 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 rosterReleaseChoice = nil
             }
             Button("취소", role: .cancel) { rosterReleaseChoice = nil }
+        }
+    }
+
+    private var partyContent: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("포켓몬을 선택하세요")
+                    .font(.system(size: 13, weight: .black, design: .monospaced))
+                Spacer()
+                Text("\(store.game.pokemon.count)/\(store.rosterMaximumPokemonCount)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                ForEach(0..<store.rosterMaximumPokemonCount, id: \.self) { index in
+                    partySlot(at: index)
+                }
+            }
+            if let selected = store.game.pokemon.first(where: { $0.id == selectedPartyID }) {
+                partyActionArea(selected)
+            } else if store.game.pokemon.isEmpty {
+                starterSelection
+            }
+            rosterResolutionContent
+        }
+        .padding(12)
+        .background(Color(red: 0.75, green: 0.88, blue: 0.68), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    @ViewBuilder
+    private func partySlot(at index: Int) -> some View {
+        if store.game.pokemon.indices.contains(index) {
+            let pokemon = store.game.pokemon[index]
+            Button { selectedPartyID = pokemon.id } label: {
+                partyCard(pokemon, isSelected: selectedPartyID == pokemon.id)
+            }
+            .buttonStyle(.plain)
+        } else {
+            VStack(spacing: 4) {
+                Image(systemName: "circle.circle")
+                    .font(.system(size: 24, weight: .medium))
+                Text("비어 있음").font(.caption2)
+            }
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, minHeight: 76)
+            .pixelPanel(fill: Color(red: 0.80, green: 0.88, blue: 0.66), lineWidth: 1)
+        }
+    }
+
+    private func partyCard(_ pokemon: GamePokemon, isSelected: Bool) -> some View {
+        HStack(spacing: 8) {
+            spriteView(pokemon.name, size: 50, maxWidth: 60)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 3) {
+                    Text(pokemon.name).font(.caption.weight(.bold)).lineLimit(1)
+                    if pokemon.id == store.game.activeID { Image(systemName: "star.fill").foregroundStyle(.yellow) }
+                }
+                Text("Lv.\(pokemon.progression.profile.level)  HP \(pokemon.hp)/\(pokemon.maxHP)")
+                    .font(.caption2.monospacedDigit())
+                ProgressView(value: Double(pokemon.hp), total: Double(pokemon.maxHP))
+                    .tint(pokemon.hp * 4 <= pokemon.maxHP ? Color.red : pokemon.hp * 2 <= pokemon.maxHP ? Color.orange : Color.green)
+                Text(pokemon.status?.displayName ?? "정상")
+                    .font(.caption2)
+                    .foregroundStyle(pokemon.status == nil ? Color.secondary : Color.orange)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, minHeight: 76)
+        .background(isSelected ? Color(red: 0.20, green: 0.54, blue: 0.47) : Color(red: 0.94, green: 0.96, blue: 0.83))
+        .foregroundStyle(isSelected ? .white : .primary)
+        .overlay { Rectangle().stroke(isSelected ? .white : .black, lineWidth: isSelected ? 3 : 2) }
+        .shadow(color: .black.opacity(0.35), radius: 0, x: 2, y: 2)
+    }
+
+    private func partyActionArea(_ pokemon: GamePokemon) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\(pokemon.name)의 메뉴")
+                .font(.system(size: 11, weight: .black, design: .monospaced))
+            Button {
+                store.chooseActive(pokemon.id)
+            } label: {
+                HStack {
+                    Text(pokemon.id == store.game.activeID ? "● 현재 대표 펫" : "▶ 대표 펫으로 변경")
+                    Spacer()
+                    if pokemon.id == store.game.activeID { Image(systemName: "star.fill") }
+                }
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .foregroundStyle(pokemon.id == store.game.activeID ? Color.yellow : Color.black)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 5)
+                .background(pokemon.id == store.game.activeID ? Color(red: 0.18, green: 0.50, blue: 0.42) : Color(red: 0.96, green: 0.93, blue: 0.72))
+                .overlay { Rectangle().stroke(.black, lineWidth: 1) }
+            }
+            .buttonStyle(.plain)
+            .disabled(pokemon.id == store.game.activeID || store.game.battle != nil)
+            Text(store.game.battle == nil ? "대표 펫은 데스크톱 펫과 다음 전투에 사용됩니다." : "배틀 중에는 대표 펫을 변경할 수 없습니다.")
+                .font(.system(size: 9, weight: .medium, design: .monospaced))
+                .foregroundStyle(.secondary)
+        }
+        .pixelPanel(fill: Color(red: 0.94, green: 0.96, blue: 0.83))
+    }
+
+    private var starterSelection: some View {
+        HStack {
+            Text("스타팅 포켓몬을 선택하세요").font(.caption.weight(.bold))
+            Spacer()
+            ForEach(["Bulbasaur", "Charmander", "Squirtle"], id: \.self) { name in
+                Button(name) { store.chooseStarter(name) }
+                    .font(.caption)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var rosterResolutionContent: some View {
+        if store.game.requiresRosterCapacityResolution(maximumPokemonCount: store.rosterMaximumPokemonCount) {
+            Divider()
+            if let pending = store.game.pendingCapturedPokemon {
+                Text("새로 잡은 \(pending.name)을 보관하려면 한 마리를 놓아주세요")
+                    .font(.caption.weight(.bold))
+                HStack {
+                    Button("새 포켓몬 놓아주기", role: .destructive) { rosterReleaseChoice = pending.id }
+                    ForEach(store.game.pokemon) { pokemon in
+                        Button("\(pokemon.name) 교체") { rosterReleaseChoice = pokemon.id }
+                            .font(.caption)
+                    }
+                }
+            } else {
+                Text("서버 정책 한도를 초과했습니다. 포켓몬을 선택해 정리해 주세요.")
+                    .font(.caption.weight(.bold))
+                ForEach(store.game.pokemon) { pokemon in
+                    Button("\(pokemon.name) 놓아주기", role: .destructive) { rosterReleaseChoice = pokemon.id }
+                        .font(.caption)
+                }
+            }
+        }
+    }
+
+    private var battleContent: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let pet = store.game.active {
+                Text("\(pet.name) · Lv.\(pet.progression.profile.level)").font(.headline)
+                if let completedEvolutionName { evolutionCompletionScene(completedEvolutionName) }
+                else if isEvolving, let evolution = pet.progression.pendingEvolution { evolutionScene(evolution) }
+                else if let encounter = store.game.pendingEncounter {
+                    HStack { spriteView(encounter.pokemon.name, size: 52); Text("야생 \(encounter.pokemon.name) 등장!") }
+                    HStack { Button("배틀") { destination = .battle; store.startBattle() }; Button("도망치다") { store.runAway() } }
+                } else if let battle = store.game.battle {
+                    spriteView(battle.wild.name, size: 60)
+                    Text("\(battle.wild.name) HP \(battle.wild.hp)/\(battle.wild.maxHP)")
+                    Text(battle.log).font(.caption)
+                    if battle.wild.hp == 0 { Button("전투 종료") { store.resolveVictory(capture: false) } }
+                    else {
+                        ForEach(pet.moves.indices, id: \.self) { slot in
+                            Button("\(pet.moves[slot].name) · PP \(pet.moves[slot].pp)") { store.useMove(at: slot) }
+                                .disabled(pet.moves[slot].pp == 0)
+                        }
+                        battleBagContent
+                    }
+                } else { Text("야생 포켓몬을 기다리고 있습니다.").font(.caption).foregroundStyle(.secondary) }
+            }
+        }
+    }
+
+    private var accountContent: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(store.isSignedIn ? "GitHub 동기화 연결됨" : "GitHub 계정 연결") .font(.headline)
+            if !store.isSignedIn { Button("GitHub 로그인 및 동기화") { Task { await store.signInAndSync() } } }
+            if let syncStatus = store.syncStatus { Text(syncStatus).font(.caption).foregroundStyle(.secondary) }
+            if store.hasSyncConflict {
+                Text("다른 기기에서 저장이 변경되었습니다").font(.caption.weight(.semibold))
+                HStack { Button("이 기기 저장 사용") { store.resolveSyncConflict(useServer: false) }; Button("서버 저장 사용") { store.resolveSyncConflict(useServer: true) } }
+            }
+            if store.isSignedIn {
+                Button(showsDeviceSessions ? "기기 목록 닫기" : "연결된 기기 관리") {
+                    showsDeviceSessions.toggle()
+                    if showsDeviceSessions { Task { await store.refreshDeviceSessions() } }
+                }
+                if showsDeviceSessions {
+                    ForEach(store.deviceSessions) { device in
+                        HStack { Text(device.deviceName).font(.caption); Spacer(); Button("해제") { Task { await store.revokeDeviceSession(device.id) } }.font(.caption) }
+                    }
+                }
+            }
         }
     }
 
