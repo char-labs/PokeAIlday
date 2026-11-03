@@ -14,6 +14,15 @@ spring:
     enabled: true
     locations: classpath:migrations
 
+pokeailday:
+  game-policy:
+    roster:
+      maximum-pokemon-count: ${GAME_POLICY_ROSTER_MAXIMUM_POKEMON_COUNT:6}
+  github:
+    client-id: ${GITHUB_CLIENT_ID:}
+    client-secret: ${GITHUB_CLIENT_SECRET:}
+    callback-url: ${GITHUB_CALLBACK_URL:}
+
 management:
   endpoints:
     web:

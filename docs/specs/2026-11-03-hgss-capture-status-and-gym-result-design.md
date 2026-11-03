@@ -47,6 +47,8 @@
 - `GymBattleResult`는 대상 배지, 승패, 확정 시각을 가진다. `TrainerGame.applyGymBattleResult`
   는 다음 순서의 배지에 대한 승리 결과만 한 번 지급한다. 패배·중복·순서 오류는 상태를
   바꾸지 않는다.
+- 포켓몬 roster는 최대 6마리다. 6마리를 보유한 상태의 포획 성공은 새 포켓몬을 임시 보류하고,
+  기존 포켓몬 또는 새로 잡은 포켓몬을 사용자가 놓아준 뒤에 roster를 확정한다.
 
 ## Constraints and non-goals
 

@@ -2,20 +2,15 @@ package com.pokeailday.battle.infrastructure.persistence.command
 
 import com.pokeailday.battle.domain.Battle
 import com.pokeailday.battle.domain.BattleStatus
-import jakarta.persistence.CascadeType
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
-import jakarta.persistence.FetchType
 import jakarta.persistence.Id
-import jakarta.persistence.JoinColumn
-import jakarta.persistence.ManyToOne
-import jakarta.persistence.OneToMany
 import jakarta.persistence.Table
 import jakarta.persistence.Version
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
+import com.pokeailday.platform.persistence.BaseEntity
 import tools.jackson.databind.ObjectMapper
-import java.time.Instant
 import java.util.UUID
 
 @Entity
@@ -46,20 +41,10 @@ class BattleEntity(
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "state_snapshot", nullable = false)
     var stateSnapshot: String = "{}",
-    @Column(name = "created_at", nullable = false)
-    var createdAt: Instant = Instant.now(),
-    @Column(name = "updated_at", nullable = false)
-    var updatedAt: Instant = Instant.now(),
-) {
+): BaseEntity() {
     @Version
     @Column(nullable = false)
     var version: Long = 0
-
-    @OneToMany(mappedBy = "battle", cascade = [CascadeType.ALL], orphanRemoval = true, fetch = FetchType.EAGER)
-    val events: MutableList<BattleEventEntity> = mutableListOf()
-
-    @OneToMany(mappedBy = "battle", cascade = [CascadeType.ALL], orphanRemoval = true, fetch = FetchType.EAGER)
-    val commandReceipts: MutableList<BattleCommandReceiptEntity> = mutableListOf()
 
     fun apply(battle: Battle, cipher: BattleSeedCipher, objectMapper: ObjectMapper) {
         val snapshot = battle.snapshot()
@@ -74,22 +59,6 @@ class BattleEntity(
         playerHitPoints = snapshot.playerHitPoints
         opponentHitPoints = snapshot.opponentHitPoints
         stateSnapshot = objectMapper.writeValueAsString(snapshot)
-        updatedAt = Instant.now()
-
-        val storedSequences = events.mapTo(mutableSetOf()) { it.sequence }
-        battle.eventHistory().filterNot { it.sequence in storedSequences }.forEach { event ->
-            events += BattleEventEntity(battle = this, sequence = event.sequence, eventType = event.javaClass.simpleName, payload = objectMapper.writeValueAsString(event))
-        }
-        val storedCommandIds = commandReceipts.mapTo(mutableSetOf()) { it.commandId }
-        battle.commandReceipts().filterNot { it.commandId in storedCommandIds }.forEach { receipt ->
-            commandReceipts += BattleCommandReceiptEntity(
-                battle = this,
-                commandId = receipt.commandId,
-                commandType = "SubmitBattleAction",
-                resultingStateVersion = receipt.result.snapshot.stateVersion,
-                result = objectMapper.writeValueAsString(receipt.result),
-            )
-        }
     }
 
     companion object {
@@ -108,9 +77,8 @@ class BattleEventEntity(
     @Id
     @jakarta.persistence.GeneratedValue(strategy = jakarta.persistence.GenerationType.IDENTITY)
     var id: Long? = null,
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "battle_id", nullable = false)
-    var battle: BattleEntity? = null,
+    @Column(name = "battle_id", nullable = false)
+    var battleId: UUID = UUID.randomUUID(),
     @Column(nullable = false)
     var sequence: Long = 0,
     @Column(name = "event_type", nullable = false)
@@ -126,9 +94,8 @@ class BattleCommandReceiptEntity(
     @Id
     @jakarta.persistence.GeneratedValue(strategy = jakarta.persistence.GenerationType.IDENTITY)
     var id: Long? = null,
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "battle_id", nullable = false)
-    var battle: BattleEntity? = null,
+    @Column(name = "battle_id", nullable = false)
+    var battleId: UUID = UUID.randomUUID(),
     @Column(name = "command_id", nullable = false)
     var commandId: UUID = UUID.randomUUID(),
     @Column(name = "command_type", nullable = false)

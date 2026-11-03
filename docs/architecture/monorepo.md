@@ -15,5 +15,5 @@ infra/railway
 - `apps/web`은 Vercel에 독립 배포한다.
 - `services/api`는 Railway에 독립 배포한다.
 - `packages/api-contracts`의 OpenAPI가 Swift·웹·서버 통신의 유일한 계약이다.
-- `database/migrations`는 Flyway가 순서대로 적용하는 PostgreSQL SQL만 둔다.
+- `database/migrations`는 Flyway PostgreSQL SQL만 둔다. 초기 개발 스키마는 새 데이터베이스용 단일 V1 기준선이며, 첫 운영 배포 뒤에는 기존 migration을 수정하지 않고 새 버전을 추가한다.
 - 루트 CI는 변경 경로로 macOS, web, API, DB 검증을 선택 실행한다.

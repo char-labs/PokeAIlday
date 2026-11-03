@@ -4,18 +4,28 @@
 
 Spring Boot 서버는 GitHub 인증, 기기 세션, XP 이벤트 중복 제거, 게임 상태 동기화, 온라인 전투의 권위 있는 결과를 담당한다. 클라이언트가 계산한 XP나 전투 결과를 신뢰하지 않는다.
 
+## 영속성 및 삭제
+
+JPA aggregate는 공통 `BaseEntity`에서 생성·수정 시각과 `deleted_at` timestamp soft delete를 상속한다. ID와 `@Version`은 엔터티별로 선언한다. 엔터티 간 관계는 객체 참조 대신 ID 컬럼으로 저장하고, 조회는 `DSLContext`로 필요한 열만 join/projection한다. 데이터베이스 FK와 cascade는 사용하지 않으므로 use case가 참조의 존재·소유권을 검증하고 삭제 시 관련 데이터 생명주기를 명시적으로 처리한다. jOOQ 조회는 soft-deleted aggregate를 직접 제외한다.
+
 ## 동기화 원칙
 
-1. macOS 앱이 로컬 상태를 먼저 갱신한다.
-2. 변경된 사용량만 작은 배치로 전송한다.
-3. 각 배치는 `userId`, `deviceId`, `eventId`, `rulesetVersion`을 포함한다.
-4. 서버는 새 이벤트만 하나의 DB 트랜잭션에서 반영한다.
-5. 응답은 현재 상태 전체가 아니라 커서 이후 변경분과 새 상태 버전을 반환한다.
+1. GitHub OAuth로 계정을 연결하고 기기별 세션을 발급한다. GitHub access token은 보관하지 않는다.
+2. macOS 앱은 게임 데이터를 로컬에 먼저 저장한 뒤, 저장 문서 전체를 `expectedVersion`과 함께 전송한다.
+3. 서버는 인증 세션의 사용자 ID를 기준으로 버전을 검사하고 DB 트랜잭션에서 저장한다.
+4. 버전이 다르면 `409 STALE_STATE_VERSION`과 서버 스냅샷을 반환한다. 클라이언트는 로컬/서버본을 보존해 사용자가 선택하게 한다.
+5. 재시도 중에도 로컬 데이터는 지우지 않는다. AI 원본 로그와 토큰별 카운터는 서버로 전송하지 않는다.
+6. 서버본과 로컬본이 모두 있으면 최초 로그인에서도 사용자 선택을 받는다. 변경되지 않은 세이브는
+   지문으로 판별해 업로드하지 않으며, 실패한 변경은 앱 활성 중 30초 간격으로 재시도한다.
+7. 세션은 30일 만료이며 만료 7일 전부터 API 요청 시 회전한다. 이미 만료된 세션은 GitHub 로그인을 다시 한다.
+8. 게임 정책은 서버가 버전과 함께 제공하고 쓰기 경계에서 다시 검사한다. 클라이언트는 정책을 표시할 수 있지만 최종 규칙 판정을 하지 않는다.
 
 ## 필수 데이터
 
-- `users`: GitHub 식별자와 제품 사용자 ID.
-- `devices`: 기기 식별자, 세션 폐기 상태, 마지막 동기화 커서.
+- `app_users`: GitHub 식별자와 제품 사용자 ID.
+- `device_sessions`: 해시된 기기 세션 토큰, 기기 식별자, 폐기/만료 시각.
+- `game_saves`: 계정별 JSON 스냅샷, 스키마 버전, optimistic lock 버전.
+- `oauth_states`, `login_codes`: 짧은 만료 시간을 갖는 일회성 OAuth state와 앱 교환 코드.
 - `usage_events`: 멱등 키, 정규화된 사용량, XP 결과, 발생 시각.
 - `daily_xp_totals`: 30일 뒤 압축한 일별 집계.
 - `game_states`: 사용자별 현재 게임 스냅샷과 `state_version`.
@@ -24,10 +34,19 @@ Spring Boot 서버는 GitHub 인증, 기기 세션, XP 이벤트 중복 제거, 
 
 | 응답 | 의미 | 클라이언트 처리 |
 | --- | --- | --- |
-| `200` | 새 이벤트 또는 기존 멱등 결과 | 응답 상태 적용 |
-| `409 STALE_STATE_VERSION` | 오래된 상태에서 쓴 명령 | 커서 기반 변경분 재동기화 |
-| `401/403` | 세션 만료/권한 없음 | 로그인 갱신 또는 로컬 모드 유지 |
+| `200` | 세이브 저장 또는 조회 성공 | 응답 스냅샷과 version 적용 |
+| `409 STALE_STATE_VERSION` | 오래된 세이브 버전 | 양쪽 저장본 보존 후 사용자 선택 |
+| `422` | 서버 게임 정책 위반 | 현재 정책을 다시 조회하고 로컬 상태를 사용자에게 설명 |
+| `401/403` | 세션 만료/폐기 | 재인증, 기존 로컬 게임 보존 |
 | `429` | 동기화 빈도 초과 | `Retry-After` 뒤 재시도 |
 | `5xx`/네트워크 오류 | 서버 일시 장애 | 지수 백오프 후 재시도, 로컬 큐 유지 |
 
 사용량 원본 이벤트는 30일 후 일별 집계로 압축한다. 압축은 재실행해도 같은 결과가 나오도록 날짜·사용자 범위 단위의 멱등 작업으로 만든다.
+
+## GitHub OAuth 운영 설정
+
+API 환경에 `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL`을 설정한다.
+Callback URL은 API의 `/v1/auth/github/callback`이어야 한다. 앱에는 client secret을 포함하지 않는다.
+macOS 로그인은 `ASWebAuthenticationSession`을 사용하고 `pokeailday://auth/callback`으로 복귀한다.
+릴리스 빌드의 `PokeAIldayAPIBaseURL`에는 실제 API 주소를 설정한다. 개발 중에는 `POKEAILDAY_API_URL` 환경 변수로 덮어쓸 수 있다.
+DB에는 GitHub 숫자 ID/로그인 이름, 해시된 일회용 코드와 세션만 보관하고 GitHub access token은 폐기한다.

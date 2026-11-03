@@ -7,6 +7,7 @@
 ```text
 com.pokeailday
 ├─ identity        GitHub OAuth, 사용자, 기기, 세션
+├─ gamesync        버전이 있는 계정별 게임 저장 문서와 충돌 동기화
 ├─ usage           사용량 배치 수신·분류·멱등성
 ├─ progression     XP 반영·레벨·진화·게임 상태 변경
 ├─ roster          보유 포켓몬·파티·아이템
@@ -16,14 +17,22 @@ com.pokeailday
 └─ platform        HTTP 보안, DB, 관측, 시간, 암호화 어댑터
 ```
 
-현재 구현은 위 모듈의 골격과 `battle` 공개 API만 갖고 있다. 계정·동기화와 게임
-기능을 구현할 때는 다음 설계를 기준으로 `roster`를 `collection`으로, `matchmaking`을
+현재 구현은 모듈 골격과 `battle` 공개 API, `identity` 인증, `gamesync` 세이브 스냅샷 경계를 갖는다.
+`gamesync`는 초기 다기기 전환을 위한 JSON 스냅샷을 소유하며, 서버 권위 게임 명령이 추가되면
+각 bounded context의 저장 모델로 점진적으로 이전한다. 게임 기능을 확장할 때는 다음 설계를 기준으로 `roster`를 `collection`으로, `matchmaking`을
 `competition`으로 발전시키고 `device`, `encounter`, `rewards`, `catalog` context를
 필요한 첫 aggregate와 함께 추가한다. 빈 모듈을 미리 만들지는 않는다.
 
 상세 bounded context, aggregate, 명령·이벤트, 신뢰 경계는
 [서버 DDD와 도메인 이벤트 스토밍 설계](../specs/2026-11-03-server-ddd-event-storming-design.md)를
 따른다.
+
+## 영속성 규칙
+
+- JPA aggregate는 공통 `BaseEntity`를 상속해 `created_at`, `updated_at`, `deleted_at`을 관리한다. `id`와 낙관적 잠금 `@Version`은 엔터티가 직접 소유한다.
+- 엔터티 간 JPA association과 cascade는 사용하지 않는다. 참조는 `...Id` 스칼라로 저장하고 query adapter에서 `DSLContext`로 필요한 join/projection을 만든다.
+- PostgreSQL FK 제약은 두지 않는다. 참조 존재·소유권·생명주기는 use case가 검증하고 참조 ID 인덱스를 둔다.
+- Hibernate soft delete는 JPA 조회에 적용된다. jOOQ 쿼리는 soft-delete 대상에 대해 `deleted_at IS NULL`을 직접 조건으로 둔다.
 
 ## 의존성 규칙
 
