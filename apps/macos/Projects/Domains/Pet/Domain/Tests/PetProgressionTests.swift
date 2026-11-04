@@ -2,10 +2,10 @@ import Testing
 @testable import PetDomain
 
 struct PetProgressionTests {
-    @Test func awardsOneExperienceForEachHundredNewTokens() {
+    @Test func awardsOneExperienceForEachThousandNewTokens() {
         var progression = PetProgression(profile: PetProfile(speciesName: "Pikachu", level: 5, experience: 500))
 
-        let events = progression.applyTokenDelta(10_000)
+        let events = progression.applyTokenDelta(100_000)
 
         #expect(progression.profile.experience == 600)
         #expect(progression.profile.level == 6)

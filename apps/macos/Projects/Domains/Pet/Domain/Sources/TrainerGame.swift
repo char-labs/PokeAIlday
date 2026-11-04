@@ -41,6 +41,29 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
         status = nil
         serverStats = nil
         learning = nil
+        reconcileLocalMoves()
+    }
+
+    mutating func reconcileLocalMoves() {
+        guard serverStats == nil,
+              let dex = KantoSpecies.species(named: name)?.dexNumber,
+              let species = LocalMoveCatalog.data.species.first(where: { $0.dexNumber == dex }) else { return }
+        let eligible = species.learnset.filter { $0.level <= progression.profile.level }.map(\.moveId)
+        var processed = learning?.processed ?? []
+        var pending = learning?.pending ?? []
+        if learning == nil {
+            moves = eligible.reduce(into: [GameMove]()) { result, id in
+                if let move = LocalMoveCatalog.data.moves.first(where: { $0.moveId == id }), !result.contains(where: { $0.moveId == id }) { result.append(move) }
+            }.suffix(4).map { $0 }
+            processed = eligible
+        } else {
+            for id in eligible where !processed.contains(id) && !pending.contains(where: { $0.moveId == id }) {
+                guard let move = LocalMoveCatalog.data.moves.first(where: { $0.moveId == id }) else { continue }
+                pending.append(move)
+            }
+        }
+        learning = MoveLearningState(catalogVersion: "hgss-local-v1", level: progression.profile.level,
+                                    species: dex, processed: processed, pending: pending)
     }
 
     private enum CodingKeys: String, CodingKey { case id, progression, hp, moves, status, serverStats, learning }
@@ -234,6 +257,24 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         activeID = id
     }
 
+    public mutating func establishTokenBaseline(_ total: Int, resetsGrowth: Bool) {
+        processedTokens = max(0, total)
+        if resetsGrowth {
+            for index in pokemon.indices {
+                let species = pokemon[index].name
+                pokemon[index].progression = PetProgression(profile: PetProfile(speciesName: species, level: 5, experience: 500))
+                if !serverAuthority {
+                    pokemon[index].learning = nil
+                    pokemon[index].reconcileLocalMoves()
+                }
+                pokemon[index].hp = pokemon[index].maxHP
+            }
+            encounterXP = 0
+            pendingEncounter = nil
+            battle = nil
+        }
+    }
+
     public mutating func applyTokens(_ total: Int, now: Date = Date(), createsLocalEncounter: Bool = true) -> Bool {
         guard activeID != nil else { return false }
         if processedTokens < 0 {
@@ -246,13 +287,12 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         processedTokens = total
         let gained = newXP - oldXP
         guard gained > 0, let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return false }
-        let events = pokemon[index].progression.applyTokenDelta(gained * 100)
-        for event in events {
-            if !serverAuthority, case let .learnedMove(name, _) = event,
-               !pokemon[index].moves.contains(where: { $0.name == name }) {
-                if pokemon[index].moves.count == 4 { pokemon[index].moves.removeFirst() }
-                pokemon[index].moves.append(GameMove(name: name, power: 40, pp: 20, maxPP: 20))
-            }
+        let previousMaximum = pokemon[index].maxHP
+        if !serverAuthority { pokemon[index].reconcileLocalMoves() }
+        _ = pokemon[index].progression.applyTokenDelta(gained * 100, now: now)
+        if !serverAuthority { pokemon[index].reconcileLocalMoves() }
+        if pokemon[index].hp > 0 {
+            pokemon[index].hp += max(0, pokemon[index].maxHP - previousMaximum)
         }
         encounterXP += gained
         return createsLocalEncounter && createEncounterIfReady(now: now)
@@ -500,16 +540,28 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         message = "Rested and restored HP/PP."
     }
 
+    public mutating func chooseLocalMove(pokemonID: UUID, moveID: Int, slot: Int) {
+        guard !serverAuthority, battle == nil,
+              let index = pokemon.firstIndex(where: { $0.id == pokemonID }),
+              let state = pokemon[index].learning,
+              let move = state.pending.first, move.moveId == moveID else { return }
+        if slot >= 0 {
+            if pokemon[index].moves.count < 4 { pokemon[index].moves.append(move) }
+            else if pokemon[index].moves.indices.contains(slot) { pokemon[index].moves[slot] = move }
+            else { return }
+        }
+        pokemon[index].learning = MoveLearningState(catalogVersion: state.catalogVersion, level: state.level,
+            species: state.species, processed: state.processed + [moveID], pending: Array(state.pending.dropFirst()))
+    }
+
     public mutating func acceptEvolution() {
         guard let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return }
         guard pokemon[index].progression.pendingEvolution != nil else { return }
-        let events = pokemon[index].progression.acceptPendingEvolution()
-        for event in events {
-            if !serverAuthority, case let .learnedMove(name, _) = event,
-               !pokemon[index].moves.contains(where: { $0.name == name }) {
-                if pokemon[index].moves.count == 4 { pokemon[index].moves.removeFirst() }
-                pokemon[index].moves.append(GameMove(name: name, power: 40, pp: 20, maxPP: 20))
-            }
+        let previousMaximum = pokemon[index].maxHP
+        _ = pokemon[index].progression.acceptPendingEvolution()
+        if !serverAuthority { pokemon[index].reconcileLocalMoves() }
+        if pokemon[index].hp > 0 {
+            pokemon[index].hp += max(0, pokemon[index].maxHP - previousMaximum)
         }
         message = "축하합니다! \(pokemon[index].name)(으)로 진화했습니다!"
     }

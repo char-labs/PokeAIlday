@@ -11,11 +11,12 @@ struct TrainerGameTests {
         game.chooseStarter("Bulbasaur")
         let baseline = game.applyTokens(10_000)
         #expect(!baseline)
-        _ = game.applyTokens(20_000)
+        _ = game.applyTokens(110_000)
         #expect(game.active?.name == "Charmander")
         #expect(game.active?.progression.profile.level == 6)
+        #expect(game.active?.hp == game.active?.maxHP)
         #expect(game.pendingEncounter != nil)
-        let duplicate = game.applyTokens(20_000)
+        let duplicate = game.applyTokens(110_000)
         #expect(!duplicate)
     }
 
@@ -82,7 +83,7 @@ struct TrainerGameTests {
         let start = Date(timeIntervalSince1970: 1_000_000)
         game.buyPotion()
         game.buyEther()
-        #expect(game.money == 2_300)
+        #expect(game.money == 2_500)
         #expect(game.potions == 3)
         #expect(game.ethers == 2)
         game.freeRest(now: start)
@@ -123,7 +124,9 @@ struct TrainerGameTests {
         _ = game.applyGymBattleResult(.init(badge: .boulder, outcome: .victory))
         _ = game.applyGymBattleResult(.init(badge: .cascade, outcome: .victory))
         _ = game.applyTokens(0)
-        _ = game.applyTokens(30_000)
+        let growthStart = Date(timeIntervalSince1970: 1_700_000_000)
+        _ = game.applyTokens(200_000, now: growthStart)
+        _ = game.applyTokens(440_000, now: growthStart.addingTimeInterval(86_400))
         #expect(game.active?.progression.profile.level == 8)
 
         let moneyBefore = game.money

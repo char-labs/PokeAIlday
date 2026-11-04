@@ -27,6 +27,7 @@ public struct PetProgression: Codable, Equatable, Sendable {
 
     private var queuedLevelUps: [Int]
     private var suppressesEvolutionForCurrentBatch: Bool
+    private var remainingTokens: Int?
 
     public init(profile: PetProfile, learnedMoves: [String] = []) {
         self.profile = profile
@@ -37,10 +38,19 @@ public struct PetProgression: Codable, Equatable, Sendable {
         suppressesEvolutionForCurrentBatch = false
     }
 
-    public mutating func applyTokenDelta(_ tokenDelta: Int) -> [PetProgressionEvent] {
+    public mutating func applyTokenDelta(_ tokenDelta: Int, now: Date = Date()) -> [PetProgressionEvent] {
         guard tokenDelta > 0 else { return [] }
-
-        let earnedExperience = tokenDelta / 100
+        guard profile.level < 100 else { return [] }
+        var tokens = (remainingTokens ?? 0) + tokenDelta
+        var earnedExperience = 0
+        while profile.experience + earnedExperience < 10_000 {
+            let level = max(5, (profile.experience + earnedExperience) / 100)
+            let cost = 1_000 * level * level / 25
+            guard tokens >= cost else { break }
+            tokens -= cost
+            earnedExperience += 1
+        }
+        remainingTokens = profile.experience + earnedExperience >= 10_000 ? 0 : tokens
         guard earnedExperience > 0 else { return [] }
 
         profile = PetProfile(
