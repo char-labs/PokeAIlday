@@ -1,0 +1,26 @@
+package com.pokeailday.catalog.api
+
+data class MoveDefinition(
+    val id: Int,
+    val identifier: String,
+    val name: String,
+    val displayName: String,
+    val type: String,
+    val damageClass: String,
+    val power: Int,
+    val pp: Int,
+    val accuracy: Int?,
+    val priority: Int,
+    val effectId: Int,
+    val handler: String,
+    val statChanges: List<MoveStageChange>,
+    val statChance: Int,
+    val selfStats: Boolean,
+    val ailment: String?,
+    val ailmentChance: Int,
+    val flinchChance: Int,
+    val drain: Int,
+    val healing: Int,
+    val critStage: Int,
+    val supported: Boolean,
+)
