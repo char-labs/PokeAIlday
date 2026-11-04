@@ -49,6 +49,8 @@ If requirements materially affect architecture, privacy, data migration, or publ
 
 ## Verification and handoff
 
+- Declare Spring Modulith metadata beside Kotlin types using one `@PackageInfo` marker per module/interface package. Keep modules CLOSED and expose only explicit named contracts. Do not duplicate Java package-info and Kotlin package metadata, suppress boundary checks, or open modules to make tests pass. Module-local tests obey the same boundaries; cross-module integration/architecture tests belong under `com.pokeaildaytests` with an explicit SpringBootTest application class when needed.
+
 - Defer normal JPA writes to transaction commit. Do not add explicit `flush`, `saveAndFlush`, or `saveAllAndFlush` merely to build a response or read pending writes through jOOQ. Prepare response timestamps before saving and test visibility across committed transactions. Preserve transaction-scoped locks and idempotency constraints.
 
 - Do not claim checks passed unless they were run and passed. Report skipped checks and environmental blockers explicitly.

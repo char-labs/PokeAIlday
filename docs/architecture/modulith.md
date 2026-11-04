@@ -8,19 +8,20 @@
 com.pokeailday
 ├─ identity        GitHub OAuth, 사용자, 기기, 세션
 ├─ gamesync        버전이 있는 계정별 게임 저장 문서와 충돌 동기화
+├─ catalog         버전 고정 종·아이템·기술·전투 규칙 카탈로그
 ├─ usage           사용량 배치 수신·분류·멱등성
 ├─ progression     XP 반영·레벨·진화·게임 상태 변경
 ├─ roster          보유 포켓몬·파티·아이템
 ├─ battle          Battle Core, 관장/NPC전, 전투 이벤트
 ├─ matchmaking     PvP 대기열·매치 생성
-├─ realtime        WebSocket 세션·이벤트 전달·폴백 메타데이터
+├─ realtime        최신 저장 버전 projection (WebSocket 전달은 후속 단계)
 └─ platform        HTTP 보안, DB, 관측, 시간, 암호화 어댑터
 ```
 
-현재 구현은 모듈 골격과 `battle` 공개 API, `identity` 인증, `gamesync` 세이브 스냅샷 경계를 갖는다.
+현재 구현은 모듈 골격과 `battle` 공개 API, `catalog` 공개 카탈로그 API, `identity` 인증, `gamesync` 세이브 스냅샷·공개 이벤트 경계를 갖는다.
 `gamesync`는 초기 다기기 전환을 위한 JSON 스냅샷을 소유하며, 서버 권위 게임 명령이 추가되면
 각 bounded context의 저장 모델로 점진적으로 이전한다. 게임 기능을 확장할 때는 다음 설계를 기준으로 `roster`를 `collection`으로, `matchmaking`을
-`competition`으로 발전시키고 `device`, `encounter`, `rewards`, `catalog` context를
+`competition`으로 발전시키고 `device`, `encounter`, `rewards` context를
 필요한 첫 aggregate와 함께 추가한다. 빈 모듈을 미리 만들지는 않는다.
 
 상세 bounded context, aggregate, 명령·이벤트, 신뢰 경계는
@@ -62,6 +63,9 @@ platform은 기술 어댑터이며 도메인 모듈을 직접 호출하지 않�
 - `realtime`은 이벤트를 전달할 뿐 전투 규칙이나 상태를 변경하지 않는다.
 
 ## 검증·테스트·문서화
+
+- Kotlin 모듈 루트와 공개 계약 패키지의 `@PackageInfo` 마커에 `@ApplicationModule`/`@NamedInterface`를 선언한다. Java package-info와 중복 선언하지 않는다. 10개 모듈의 CLOSED 상태와 공개 계약 4개를 테스트로 확인한다.
+- 운영 코드뿐 아니라 모듈 소속 테스트까지 명시적으로 포함한 경계 검사를 실행한다. 다른 모듈의 내부 상태를 의도적으로 검증하는 통합·아키텍처 테스트는 `com.pokeaildaytests`에 두어 운영 모듈로 오인되지 않게 한다. 테스트를 위해 내부 API를 공개하거나 검사를 제외하지 않는다.
 
 - 애플리케이션 루트에 `@Modulithic`을 둔다.
 - `ApplicationModules.of(...).verify()`를 아키텍처 테스트로 실행한다.

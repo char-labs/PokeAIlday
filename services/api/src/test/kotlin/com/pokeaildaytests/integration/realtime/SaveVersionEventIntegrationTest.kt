@@ -1,5 +1,6 @@
-package com.pokeailday.realtime
+package com.pokeaildaytests.integration.realtime
 
+import com.pokeailday.PokeAIldayApplication
 import com.pokeailday.gamesync.GameCommandConflict
 import com.pokeailday.gamesync.api.event.GameSaveChanged
 import com.pokeailday.gamesync.api.request.GameCommandRequest
@@ -32,9 +33,9 @@ import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
-import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
+import org.testcontainers.postgresql.PostgreSQLContainer
 import tools.jackson.databind.ObjectMapper
 import java.time.Duration
 import java.time.Instant
@@ -46,6 +47,7 @@ import java.util.concurrent.TimeUnit
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(
+    classes = [PokeAIldayApplication::class],
     properties = [
         "pokeailday.events.recovery.minimum-age=0s",
         "pokeailday.events.recovery.interval=1h",

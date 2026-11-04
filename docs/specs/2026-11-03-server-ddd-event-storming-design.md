@@ -40,7 +40,7 @@ PokeAIlday는 로컬 AI 코딩 사용량을 성장 경험으로 바꾸는 앱에
 | -------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------- |
 | macOS 앱은 로컬 JSONL을 읽어 Claude/Codex 총 토큰을 계산한다.                                            | Current fact            | `apps/macos/Projects/Platform/TokenUsageTracking/Sources/LocalTokenUsageReader.swift` |
 | 앱은 한 개의 `TrainerGame` 안에서 스타터, 파티, 소지품, 조우, 야생 전투, 진행을 함께 변경한다.           | Current fact            | `apps/macos/Projects/Domains/Pet/Domain/Sources/TrainerGame.swift`                    |
-| 서버에는 identity, usage, progression, roster, battle, matchmaking, realtime, platform 모듈 골격이 있다. | Current fact            | `services/api/src/main/java/com/pokeailday/*/package-info.java`                       |
+| 서버에는 identity, usage, progression, roster, battle, matchmaking, realtime, platform, catalog, gamesync 모듈이 있다. | Current fact            | `services/api/src/main/kotlin/com/pokeailday`의 모듈별 `@PackageInfo` 마커                       |
 | 서버 플랫폼은 Kotlin/JVM 25, Spring Boot MVC, Spring Modulith, PostgreSQL, jOOQ, Flyway를 사용한다.      | Approved decision       | `docs/adr/0001-server-platform.md`                                                    |
 | 원시 프롬프트, 응답, 코드, 원시 로그는 서버로 보내지 않는다.                                             | Approved product policy | `docs/product/overview.md`                                                            |
 | 모든 쓰기 명령은 멱등 키와 상태 버전으로 재시도와 경합을 처리한다.                                       | Approved decision       | `docs/specs/2026-11-02-monorepo-kotlin-server-design.md`                              |
