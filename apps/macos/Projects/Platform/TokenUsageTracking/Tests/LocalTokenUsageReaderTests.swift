@@ -3,6 +3,22 @@ import Testing
 @testable import TokenUsageTracking
 
 struct LocalTokenUsageReaderTests {
+    @Test func codexCumulativeEventsExcludeCacheAndRepeatedSnapshots() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let record = "{\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"total_token_usage\":{\"input_tokens\":1000,\"cached_input_tokens\":900,\"output_tokens\":10}}}}\n"
+        let file = root.appending(path: "session.jsonl")
+        try (record + record).write(to: file, atomically: true, encoding: .utf8)
+        let reader = LocalTokenUsageReader(claudeRoot: root.appending(path: "none"), codexRoot: root)
+        #expect(reader.readSnapshot().codexTokens == 110)
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(record.utf8))
+        try handle.close()
+        #expect(reader.readObservation().newlyObservedTokens == 0)
+        #expect(reader.readSnapshot().codexTokens == 110)
+    }
     @Test func aggregatesClaudeAndCodexUsageWithoutReadingUnknownRecords() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let claudeRoot = root.appending(path: "claude")
@@ -22,7 +38,7 @@ struct LocalTokenUsageReaderTests {
 
         let snapshot = LocalTokenUsageReader(claudeRoot: claudeRoot, codexRoot: codexRoot).readSnapshot()
 
-        #expect(snapshot.claudeTokens == 100)
+        #expect(snapshot.claudeTokens == 30)
         #expect(snapshot.codexTokens == 250)
     }
 

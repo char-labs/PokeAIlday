@@ -27,6 +27,8 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         var tokens: Int = 0
         var incompleteLine = Data()
         var incompleteLineTokens = 0
+        var codexCumulativeTokens = 0
+        var claudeMessageTokens: [String: Int] = [:]
     }
 
     public init(
@@ -45,7 +47,14 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         lock.withLock {
             var seen = Set<URL>()
             let claude = tokens(in: claudeRoot, seen: &seen, extractor: claudeTokens(from:))
-            let codex = tokens(in: codexRoot, seen: &seen, extractor: codexTokens(from:))
+            var codex = tokens(in: codexRoot, seen: &seen, extractor: codexTokens(from:))
+            let orcaRoot = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support/orca/codex-runtime-home/home/sessions")
+            let defaultRoot = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".codex/sessions")
+            if codexRoot.standardizedFileURL == defaultRoot.standardizedFileURL {
+                let orca = tokens(in: orcaRoot, seen: &seen, extractor: codexTokens(from:))
+                codex = FileRead(totalTokens: codex.totalTokens + orca.totalTokens,
+                                 newlyObservedTokens: codex.newlyObservedTokens + orca.newlyObservedTokens)
+            }
             let snapshot = TokenUsageSnapshot(
                 claudeTokens: claude.totalTokens,
                 codexTokens: codex.totalTokens
@@ -119,7 +128,7 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
                 var start = chunk.startIndex
                 while let newline = chunk[start...].firstIndex(of: 10) {
                     file.incompleteLine.append(contentsOf: chunk[start..<newline])
-                    file.tokens += tokens(inLine: file.incompleteLine, extractor: extractor)
+                    file.tokens += tokens(inLine: file.incompleteLine, extractor: extractor, file: &file)
                     file.incompleteLine.removeAll(keepingCapacity: false)
                     start = chunk.index(after: newline)
                 }
@@ -130,7 +139,8 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
             file.offset += readCount
             totalBytesRead += readCount
         }
-        file.incompleteLineTokens = tokens(inLine: file.incompleteLine, extractor: extractor)
+        var incompleteFile = file
+        file.incompleteLineTokens = tokens(inLine: file.incompleteLine, extractor: extractor, file: &incompleteFile)
         file.tokens += file.incompleteLineTokens
         file.modifiedAt = modifiedAt
         cachedFiles[fileURL] = file
@@ -140,10 +150,28 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         )
     }
 
-    private func tokens(inLine line: Data, extractor: ([String: Any]) -> Int) -> Int {
+    private func tokens(inLine line: Data, extractor: ([String: Any]) -> Int, file: inout CachedFile) -> Int {
         autoreleasepool {
             guard !line.isEmpty,
                   let record = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return 0 }
+            if record["type"] as? String == "event_msg",
+               let payload = record["payload"] as? [String: Any],
+               payload["type"] as? String == "token_count",
+               let info = payload["info"] as? [String: Any],
+               let usage = info["total_token_usage"] as? [String: Any] {
+                let cumulative = max(0, numericValue(named: "input_tokens", in: usage) - numericValue(named: "cached_input_tokens", in: usage))
+                    + numericValue(named: "output_tokens", in: usage)
+                let delta = max(0, cumulative - file.codexCumulativeTokens)
+                file.codexCumulativeTokens = max(file.codexCumulativeTokens, cumulative)
+                return delta
+            }
+            if record["type"] as? String == "assistant",
+               let message = record["message"] as? [String: Any], let id = message["id"] as? String {
+                let total = extractor(record)
+                let previous = file.claudeMessageTokens[id] ?? 0
+                file.claudeMessageTokens[id] = max(previous, total)
+                return max(0, total - previous)
+            }
             return extractor(record)
         }
     }
@@ -158,11 +186,17 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
 
         return numericValue(named: "input_tokens", in: usage)
             + numericValue(named: "output_tokens", in: usage)
-            + numericValue(named: "cache_read_input_tokens", in: usage)
-            + numericValue(named: "cache_creation_input_tokens", in: usage)
     }
 
     private func codexTokens(from record: [String: Any]) -> Int {
+        if record["type"] as? String == "event_msg",
+           let payload = record["payload"] as? [String: Any],
+           payload["type"] as? String == "token_count",
+           let info = payload["info"] as? [String: Any],
+           let usage = info["last_token_usage"] as? [String: Any] {
+            return max(0, numericValue(named: "input_tokens", in: usage) - numericValue(named: "cached_input_tokens", in: usage))
+                + numericValue(named: "output_tokens", in: usage)
+        }
         guard record["type"] as? String == "token_usage_record",
               let payload = record["payload"] as? [String: Any],
               let usage = payload["usage"] as? [String: Any]
@@ -170,6 +204,10 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
             return 0
         }
 
+        if usage["input_tokens"] != nil || usage["output_tokens"] != nil {
+            return max(0, numericValue(named: "input_tokens", in: usage) - numericValue(named: "cached_input_tokens", in: usage))
+                + numericValue(named: "output_tokens", in: usage)
+        }
         return numericValue(named: "total_tokens", in: usage)
     }
 

@@ -25,8 +25,9 @@ offline and keeps all conversation content on the machine.
 
 ## Rules
 
-- Claude tracked tokens are the sum of input, output, cache-read, and
-  cache-creation token fields present in assistant usage records.
+- Claude growth tokens include input and output only; cache-read and cache-creation are excluded.
+  Repeated message IDs contribute only their increase. Codex cumulative events contribute only
+  their increase after subtracting cached input. See [growth v3](2026-11-05-token-growth-v3.md).
 - Codex tracked tokens are the reported `total_tokens` values.
 - Recursively scan every JSONL session under each supported root. This includes
   independently logged subagents and parallel sessions, regardless of which
