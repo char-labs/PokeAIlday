@@ -90,3 +90,15 @@ yet.
 See [the documentation index](docs/README.md) for the platform design and
 operational constraints. Railway deployment setup is in
 [infra/railway](infra/railway/README.md).
+
+## License
+
+Original project code is available under the [MIT License](LICENSE), which
+permits commercial reuse. The project's unofficial, non-commercial fan-project
+operation does not restrict that code license.
+
+Pokémon artwork, imported data, names, trademarks, fonts and other third-party
+materials are excluded from the project's MIT grant and retain their respective
+rights and terms. See [third-party notices](THIRD_PARTY_NOTICES.md) for provenance,
+upstream licenses and unresolved sprite permissions. No Pokémon asset or
+trademark permission is granted by the MIT license.

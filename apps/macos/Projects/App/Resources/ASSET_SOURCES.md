@@ -26,3 +26,10 @@ The Pokémon sprite import contains numbered Gen 1 sprite image files and matchi
 
 - `BattleAnimationCatalog.json`: authored, versioned visual frame profiles for Tackle, Wing Attack, named moves sharing flame/water/electric/leaf/ice/psychic effects, and unknown-move fallback. The timings and drawn impact/wing/healing particles are reconstructions, not extracted ROM scripts or original effect atlases.
 - The renderer reuses the existing loaded Pokémon sprites for both sides. No original back-facing sprite pack, battle sound/music or proprietary move-animation runtime has been bundled.
+
+## License scope
+
+The project MIT license does not relicense imported artwork, font files or
+third-party metadata. See the repository [third-party notices](../../../../../THIRD_PARTY_NOTICES.md)
+for retained upstream terms and the unresolved provenance/permissions of the
+numbered Pokémon sprite import.
