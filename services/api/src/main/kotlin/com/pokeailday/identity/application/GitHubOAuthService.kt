@@ -81,7 +81,7 @@ class GitHubOAuthService(
                     ),
                 ).retrieve()
                 .body(String::class.java) ?: error("GitHub token exchange failed")
-        val githubToken = mapper.readTree(tokenResponse).path("access_token").asText("")
+        val githubToken = mapper.readTree(tokenResponse).path("access_token").asString("")
         require(githubToken.isNotBlank())
         val profileText =
             http
@@ -93,7 +93,7 @@ class GitHubOAuthService(
                 .body(String::class.java) ?: error("GitHub profile lookup failed")
         val profile = mapper.readTree(profileText)
         val githubId = profile.path("id").asLong()
-        val login = profile.path("login").asText().take(100)
+        val login = profile.path("login").asString().take(100)
         require(githubId > 0 && login.isNotBlank())
         val userId = repository.upsertGitHubUser(githubId, login)
         val oneTimeCode = randomSecret()

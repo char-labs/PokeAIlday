@@ -16,7 +16,7 @@ class CatalogDocumentRepository(
             .where(CatalogTables.metadataKey.eq(pointer))
             .fetchOne(CatalogTables.metadataValue)
             ?.data()
-            ?.let { mapper.readTree(it).path("version").asText() }
+            ?.let { mapper.readTree(it).path("version").asString() }
 
     fun definition(
         version: String,
