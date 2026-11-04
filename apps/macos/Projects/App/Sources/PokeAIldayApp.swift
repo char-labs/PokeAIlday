@@ -24,7 +24,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private let tokenUsageStore = TokenUsageStore()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        for name in ["Galmuri11", "Galmuri11-Bold"] {
+        for name in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
             if let url = Bundle.main.url(forResource: name, withExtension: "ttf") {
                 CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
             }

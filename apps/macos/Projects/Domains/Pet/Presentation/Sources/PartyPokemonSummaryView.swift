@@ -10,9 +10,9 @@ struct PartyPokemonSummaryView: View {
     let onHeal: () -> Void
     let onChooseActive: () -> Void
     let canChooseActive: Bool
-    @State private var page = SummaryPage.condition
+    @State var page = SummaryPage.condition
 
-    private enum SummaryPage: String, CaseIterable {
+    enum SummaryPage: String, CaseIterable {
         case condition = "상태"
         case stats = "능력치"
         case moves = "기술"
@@ -26,13 +26,15 @@ struct PartyPokemonSummaryView: View {
                 Text(page.rawValue).font(HGSS.font(18)).foregroundStyle(.white)
                     .padding(.horizontal, 8).padding(.vertical, 5)
                 summaryTable
+                    .padding(.leading, HGSS.ds(12))
+                    .padding(.trailing, HGSS.ds(4))
               }
               .frame(maxWidth: .infinity)
               .background(HGSS.coral)
               .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
               VStack(spacing: 6) {
                 HStack(spacing: 4) {
-                    HGSSBallMark()
+                    HGSSBallMark(pixelScale: 2)
                     Text(pokemon.name).font(HGSS.font(18)).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .padding(4)
@@ -49,9 +51,10 @@ struct PartyPokemonSummaryView: View {
                 Text(isActive ? "대표 펫" : "파티 포켓몬").font(HGSS.font(14))
                     .padding(4).background(HGSS.slate.opacity(0.35))
               }
-              .frame(width: 174)
+              .frame(width: HGSS.ds(100))
               .foregroundStyle(HGSS.ink)
             }
+            Spacer(minLength: 0)
             HStack {
                 Button("파티로") { onBack() }
                 Spacer()
@@ -61,6 +64,7 @@ struct PartyPokemonSummaryView: View {
             }
         }
         .padding(6)
+        .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height)
         .background(HGSS.paper)
         .font(HGSS.font(16))
         .buttonStyle(HGSSButtonStyle())
@@ -78,7 +82,9 @@ struct PartyPokemonSummaryView: View {
                 tableRow("HP", "\(pokemon.hp)/\(pokemon.maxHP)")
                 HGSSHPBar(current: pokemon.hp, maximum: pokemon.maxHP).padding(6)
             case .stats:
-                ForEach(Array(["HP", "공격", "방어", "특수공격", "특수방어", "스피드"].enumerated()), id: \.offset) { index, title in
+                tableRow("HP", "\(pokemon.hp)/\(pokemon.maxHP)")
+                HGSSHPBar(current: pokemon.hp, maximum: pokemon.maxHP).padding(.horizontal, 6).padding(.vertical, 2)
+                ForEach(Array(["HP", "공격", "방어", "특수공격", "특수방어", "스피드"].enumerated()).dropFirst(), id: \.offset) { index, title in
                     tableRow(title, statDescription(at: index))
                 }
             case .moves:
@@ -87,8 +93,8 @@ struct PartyPokemonSummaryView: View {
                     tableRow(move.name, "\(move.pp)/\(move.maxPP)")
                 }
             }
-            Text(page == .stats ? "능력치 / 개체값" : page == .moves ? "기술 이름 / 남은 PP" : "포켓몬의 현재 상태입니다.")
-                .font(HGSS.font(12)).foregroundStyle(HGSS.ink)
+            Text(page == .stats ? "개체값: " + (pokemon.serverStats?.ivs.map(String.init).joined(separator: "/") ?? "기록 없음") : page == .moves ? "기술 이름 / 남은 PP" : "포켓몬의 현재 상태입니다.")
+                .font(HGSS.text(.secondary)).foregroundStyle(HGSS.ink)
                 .padding(6).frame(maxWidth: .infinity, alignment: .leading)
                 .background(.white)
         }
@@ -98,21 +104,21 @@ struct PartyPokemonSummaryView: View {
     private func tableRow(_ title: String, _ value: String) -> some View {
         HStack(spacing: 0) {
             Text(title).foregroundStyle(.white)
-                .padding(.leading, 6).frame(width: 106, height: 28, alignment: .leading)
+                .frame(width: HGSS.ds(58), height: HGSS.ds(14), alignment: .center)
                 .background(HGSS.slate)
             Text(value).foregroundStyle(HGSS.ink).lineLimit(1).minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, minHeight: 28, alignment: .trailing).padding(.trailing, 6)
                 .background(HGSS.paper)
         }
-        .font(HGSS.font(16))
+        .font(HGSS.text(.secondary))
         .overlay(alignment: .bottom) { Rectangle().fill(.white).frame(height: 2) }
     }
 
 
     private func statDescription(at index: Int) -> String {
         guard let stats = pokemon.serverStats, stats.values.indices.contains(index), stats.ivs.indices.contains(index) else {
-            return index == 0 ? "\(pokemon.maxHP) / —" : "— / —"
+            return index == 0 ? "\(pokemon.maxHP)" : "—"
         }
-        return "\(stats.values[index]) / \(stats.ivs[index])"
+        return "\(stats.values[index])"
     }
 }

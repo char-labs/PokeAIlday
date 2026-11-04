@@ -20,30 +20,37 @@ struct HGSSItemBrowser: View {
     let notice: String?
     let emptyMessage: String
     let emptyAction: (() -> Void)?
+    let onCancel: () -> Void
     let action: (InventoryItem) -> Void
     @State private var page = 0
     @State private var selectedID: InventoryItem?
+    @State private var showsAction = false
+    @State private var dismissNotice: String?
 
     private var pageCount: Int { max(1, (entries.count + 5) / 6) }
     private var currentPage: Int { min(page, pageCount - 1) }
     private var visible: [Entry] { Array(entries.dropFirst(currentPage * 6).prefix(6)) }
     private var selected: Entry? { visible.first { $0.id == selectedID } ?? visible.first }
     private var pocketColor: Color {
-        category == .balls ? Color(red: 0.94, green: 0.72, blue: 0.16) : Color(red: 1, green: 0.48, blue: 0.21)
+        category == .balls ? HGSS.ballGold : HGSS.medicineOrange
     }
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 0) {
             HStack(spacing: 6) {
+                if let money {
+                    Text("소지금\n¥\(money)").font(HGSS.text()).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
                 ForEach(categories) { pocket in
                     Button {
                         category = pocket
                     } label: {
-                        HStack(spacing: 2) {
+                        VStack(spacing: 0) {
                             HGSSPocketIcon(isBall: pocket == .balls)
-                            Text(pocket.displayName).font(HGSS.font(14))
+                            Text(pocket.displayName).font(HGSS.text(.secondary))
                         }
-                        .padding(.horizontal, 4)
+                        .frame(width: 52, height: 56)
                         .background(HGSSFrame().fill(category == pocket ? pocketColor : .white))
                         .overlay { HGSSFrame().stroke(category == pocket ? HGSS.ink : HGSS.slate, lineWidth: 2) }
                     }
@@ -51,90 +58,109 @@ struct HGSSItemBrowser: View {
                     .accessibilityLabel("\(pocket.displayName) 포켓")
                     .accessibilityAddTraits(category == pocket ? .isSelected : [])
                 }
-                Spacer(minLength: 0)
-                if let money {
-                    Text("소지금\n¥\(money)").font(HGSS.font(14)).multilineTextAlignment(.trailing)
                 }
+                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 4)
-            .frame(height: 34)
-            .background(HGSS.paper)
+            .padding(.horizontal, HGSS.Metrics.inset)
+            .frame(height: HGSS.Metrics.itemHeader)
+            .background(money == nil ? HGSS.paper : HGSS.slate)
+            .overlay { if money != nil { Rectangle().stroke(HGSS.ink, lineWidth: 2) } }
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+            Spacer().frame(height: HGSS.Metrics.gap)
+
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: HGSS.Metrics.gap), GridItem(.flexible(), spacing: HGSS.Metrics.gap)], spacing: HGSS.Metrics.gap) {
                 ForEach(0..<6, id: \.self) { index in
                     if index < visible.count {
                         slot(visible[index])
                     } else {
                         HGSSFrame().stroke(.white.opacity(0.65), style: StrokeStyle(lineWidth: 2, dash: [3, 3]))
-                            .frame(height: 48).accessibilityHidden(true)
+                            .frame(height: HGSS.Metrics.itemSlot).accessibilityHidden(true)
                     }
                 }
             }
-            .padding(.horizontal, 4)
+            .frame(height: HGSS.Metrics.itemGrid)
+
+            Spacer().frame(height: HGSS.ds(8))
 
             HStack(spacing: 16) {
                 Button { changePage(-1) } label: { HGSSPageArrow(pointsRight: false) }
                     .disabled(currentPage == 0).accessibilityLabel("이전 페이지")
-                Text("\(currentPage + 1) / \(pageCount)").font(HGSS.font(16)).foregroundStyle(.white)
+                Text("\(currentPage + 1) / \(pageCount)").font(HGSS.text()).foregroundStyle(.white)
                 Button { changePage(1) } label: { HGSSPageArrow(pointsRight: true) }
                     .disabled(currentPage + 1 == pageCount).accessibilityLabel("다음 페이지")
+                Spacer()
+                Button("돌아가기", action: onCancel)
+                    .buttonStyle(HGSSButtonStyle()).frame(width: HGSS.ds(62), height: HGSS.ds(22))
             }
             .buttonStyle(.plain)
-            .frame(height: 22)
-
-            HStack(spacing: 6) {
+            .frame(height: HGSS.Metrics.itemFooter)
+        }
+        .padding(HGSS.Metrics.inset)
+        .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height)
+        .foregroundStyle(HGSS.ink)
+        .background(money == nil ? pocketColor : HGSS.shopBlue)
+        .overlay {
+            if showsAction || entries.isEmpty || (notice != nil && notice != dismissNotice) {
+              VStack(alignment: .leading, spacing: HGSS.Metrics.gap) {
                 if let selected {
-                    HGSSResourceSprite(name: selected.item.hgssSpriteName, size: 32)
-                    Text(notice ?? selected.explanation).font(HGSS.font(14))
+                    HStack {
+                        HGSSResourceSprite(name: selected.item.hgssSpriteName, size: 60)
+                        Text(selected.item.displayName).font(HGSS.text())
+                    }
+                    Text(notice ?? selected.explanation).font(HGSS.text(.secondary))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button(selected.actionTitle) { action(selected.item) }
-                        .disabled(!selected.canAct)
+                    HStack {
+                        Button("닫기") { showsAction = false; dismissNotice = notice }
+                        Spacer()
+                        Button(selected.actionTitle) { action(selected.item) }
+                            .disabled(!selected.canAct)
+                    }
                 } else {
-                    Text(emptyMessage).font(HGSS.font(14))
+                    Text(emptyMessage).font(HGSS.text(.secondary))
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if let emptyAction {
-                        Button("상점으로", action: emptyAction)
+                    HStack {
+                        Button("돌아가기", action: onCancel)
+                        Spacer()
+                        if let emptyAction { Button("상점으로", action: emptyAction) }
                     }
                 }
+              }
+              .padding(12).frame(width: HGSS.ds(216))
+              .background(HGSSFrame().fill(.white))
+              .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+              .buttonStyle(HGSSButtonStyle())
+              .accessibilityElement(children: .contain)
+              .accessibilityAddTraits(.updatesFrequently)
             }
-            .padding(6)
-            .frame(minHeight: 40)
-            .background(HGSSFrame().fill(.white))
-            .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
-            .accessibilityElement(children: .contain)
-            .accessibilityAddTraits(.updatesFrequently)
         }
-        .padding(4)
-        .foregroundStyle(HGSS.ink)
-        .background(money == nil ? pocketColor : Color(red: 0.20, green: 0.59, blue: 0.98))
-        .onChange(of: category) { _, _ in page = 0; selectedID = nil }
+        .onChange(of: category) { _, _ in page = 0; selectedID = nil; showsAction = false }
         .onChange(of: entries.map(\.id)) { _, _ in
             page = min(page, pageCount - 1)
-            if !visible.contains(where: { $0.id == selectedID }) { selectedID = nil }
+            if !visible.contains(where: { $0.id == selectedID }) { selectedID = nil; showsAction = false }
         }
     }
 
     private func slot(_ entry: Entry) -> some View {
         let isSelected = selected?.id == entry.id
-        return Button { selectedID = entry.id } label: {
+        return Button { selectedID = entry.id; showsAction = true } label: {
             HStack(spacing: 4) {
-                HGSSResourceSprite(name: entry.item.hgssSpriteName, size: 40)
+                HGSSResourceSprite(name: entry.item.hgssSpriteName, size: 60)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.item.displayName).font(HGSS.font(16))
-                        .lineLimit(1).minimumScaleFactor(0.75)
-                    Text(entry.detail).font(HGSS.font(14)).lineLimit(1)
+                    Text(entry.item.displayName).font(HGSS.text()).lineLimit(1)
+                    Text(entry.detail).font(HGSS.text(.secondary)).lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .center)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 6)
-            .frame(height: 48)
+            .frame(height: HGSS.Metrics.itemSlot)
             .background {
-                HGSSFrame().fill(money == nil ? Color(white: 0.73) : Color(red: 0.67, green: 0.78, blue: 0.82))
-                    .overlay(alignment: .top) { Color.white.frame(height: 24) }
+                HGSSFrame().fill(money == nil ? Color(white: 0.73) : HGSS.shopSlot)
+                    .overlay(alignment: .top) { Color.white.frame(height: HGSS.ds(18)) }
                     .clipShape(HGSSFrame())
             }
-            .overlay { HGSSFrame().stroke(isSelected ? .red : HGSS.ink, lineWidth: isSelected ? 3 : 2) }
+            .overlay { HGSSFrame().stroke(isSelected ? HGSS.selection : HGSS.ink, lineWidth: isSelected ? 4 : 2) }
             .overlay { if isSelected { HGSSFrame().stroke(.white, lineWidth: 1).padding(3) } }
         }
         .buttonStyle(.plain)
@@ -161,7 +187,7 @@ private struct HGSSPageArrow: View {
             context.fill(path, with: .color(.blue.opacity(0.5)))
             context.stroke(path, with: .color(.white), lineWidth: 2)
         }
-        .frame(width: 26, height: 22)
+        .frame(width: HGSS.ds(22), height: HGSS.ds(22))
         .scaleEffect(x: pointsRight ? 1 : -1, y: 1)
         .opacity(isEnabled ? 1 : 0.3)
         .contentShape(Rectangle())
@@ -198,11 +224,12 @@ private struct HGSSPocketIcon: View {
 }
 
 struct HGSSResourceSprite: View {
+    @Environment(\.hgssAssetBundle) private var assetBundle
     let name: String
     let size: CGFloat
     var body: some View {
         Group {
-            if let url = Bundle.main.url(forResource: name, withExtension: "png"), let image = NSImage(contentsOf: url) {
+            if let url = assetBundle.url(forResource: name, withExtension: "png"), let image = NSImage(contentsOf: url) {
                 Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
             } else {
                 HGSSBallMark()
@@ -213,7 +240,7 @@ struct HGSSResourceSprite: View {
     }
 }
 
-private extension InventoryItem {
+extension InventoryItem {
     var hgssSpriteName: String {
         let names: [InventoryItem: String] = [
             .pokeBall: "poke-ball", .greatBall: "great-ball", .ultraBall: "ultra-ball",

@@ -1,6 +1,32 @@
 import SwiftUI
 
 enum HGSS {
+    /// One DS logical pixel occupies two macOS points, independent of Retina backing scale.
+    static func ds(_ pixels: CGFloat) -> CGFloat { pixels * 2 }
+    enum Metrics {
+        static let canvas = CGSize(width: ds(256), height: ds(192))
+        static let inset = ds(2)
+        static let gap = ds(4)
+        static let itemHeader = ds(32)
+        static let itemSlot = ds(36)
+        static let itemGrid = ds(116)
+        static let itemFooter = ds(28)
+        static let partySlot = ds(42)
+        static let partyRowGap = ds(6)
+        static let partyStagger = ds(9)
+    }
+    enum Lettering { case body, secondary }
+    static func text(_ role: Lettering = .body) -> Font {
+        switch role {
+        case .body: .custom("Galmuri11-Regular", fixedSize: ds(11))
+        case .secondary: .custom("Galmuri9-Regular", fixedSize: ds(9))
+        }
+    }
+    static let shopBlue = Color(red: 48 / 255, green: 152 / 255, blue: 1)
+    static let shopSlot = Color(red: 168 / 255, green: 200 / 255, blue: 216 / 255)
+    static let medicineOrange = Color(red: 1, green: 136 / 255, blue: 56 / 255)
+    static let ballGold = Color(red: 232 / 255, green: 184 / 255, blue: 32 / 255)
+    static let selection = Color(red: 1, green: 16 / 255, blue: 16 / 255)
     static let ink = Color(red: 0.20, green: 0.24, blue: 0.25)
     static let aqua = Color(red: 0.55, green: 0.86, blue: 0.87)
     static let green = Color(red: 0.00, green: 0.57, blue: 0.23)
@@ -11,6 +37,17 @@ enum HGSS {
     static let paper = Color(red: 0.90, green: 0.94, blue: 0.95)
     static func font(_ size: CGFloat = 16, bold: Bool = false) -> Font {
         .custom(bold ? "Galmuri11-Bold" : "Galmuri11-Regular", fixedSize: size)
+    }
+}
+
+private struct HGSSAssetBundleKey: EnvironmentKey {
+    static let defaultValue = Bundle.main
+}
+
+extension EnvironmentValues {
+    var hgssAssetBundle: Bundle {
+        get { self[HGSSAssetBundleKey.self] }
+        set { self[HGSSAssetBundleKey.self] = newValue }
     }
 }
 
@@ -42,10 +79,15 @@ struct HGSSButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(HGSS.font(14))
+            .font(HGSS.text())
             .padding(.horizontal, 8).padding(.vertical, 5)
+            .frame(minHeight: HGSS.ds(22))
             .foregroundStyle(isEnabled ? Color.white : HGSS.ink)
-            .background(HGSSFrame().fill(!isEnabled ? HGSS.slate : selected ? HGSS.coral : Color(red: 0.05, green: 0.31, blue: 0.73)))
+            .background {
+                HGSSFrame().fill(!isEnabled ? HGSS.slate : selected ? HGSS.coral : Color(red: 0.05, green: 0.31, blue: 0.73))
+                    .overlay(alignment: .top) { Color.white.opacity(0.2).frame(height: HGSS.ds(10)).padding(3) }
+                    .clipShape(HGSSFrame())
+            }
             .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
             .overlay { HGSSFrame().stroke(.white.opacity(0.65), lineWidth: 1).padding(3) }
             .offset(y: configuration.isPressed ? 2 : 0)
@@ -81,6 +123,7 @@ struct HGSSHPBar: View {
 }
 
 struct HGSSBallMark: View {
+    var pixelScale: CGFloat = 4
     var body: some View {
         Canvas { context, size in
             let rows = ["...kkkk...", "..krrrrk..", ".krrrrrrk.", "krrrrrrrrk", "kkkkwwkkkk", "kwwwkkwwwk", "kwwwwwwwwk", ".kwwwwwwk.", "..kwwwwk..", "...kkkk..."]
@@ -92,8 +135,23 @@ struct HGSSBallMark: View {
                 }
             }
         }
-        .frame(width: 24, height: 24)
+        .frame(width: 10 * pixelScale, height: 10 * pixelScale)
         .accessibilityHidden(true)
+    }
+}
+
+struct HGSSPromptBar: View {
+    let text: String
+    let onBack: () -> Void
+    var body: some View {
+        HStack(spacing: HGSS.Metrics.gap) {
+            Text(text).font(HGSS.text(.secondary)).foregroundStyle(HGSS.ink)
+                .frame(maxWidth: .infinity, minHeight: HGSS.ds(22), alignment: .leading)
+                .padding(.horizontal, HGSS.Metrics.gap)
+                .background(.white)
+                .overlay { HGSSFrame().stroke(Color(red: 0.91, green: 0.64, blue: 0.03), lineWidth: 4) }
+            Button("돌아가기", action: onBack).buttonStyle(HGSSButtonStyle())
+        }
     }
 }
 

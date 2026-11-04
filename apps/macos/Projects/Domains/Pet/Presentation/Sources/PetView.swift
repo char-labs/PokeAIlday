@@ -336,8 +336,21 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
     }
 
+    private var usesItemCanvas: Bool {
+        !showsMainMenu && selectedRecoveryItem == nil && (destination == .bag || destination == .store)
+    }
+
+    private var usesPartyCanvas: Bool {
+        !showsMainMenu && selectedRecoveryItem == nil && destination == .party && !showsPartySummary && !store.game.pokemon.isEmpty
+    }
+
+    private var usesSummaryCanvas: Bool {
+        !showsMainMenu && selectedRecoveryItem == nil && destination == .party && showsPartySummary
+    }
+
     private var statusContent: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: usesItemCanvas ? 0 : 4) {
+            if !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas {
             HStack {
                 Label(destination.title, systemImage: destination.symbol)
                     .font(HGSS.font(16, bold: true))
@@ -347,6 +360,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     .keyboardShortcut(.escape, modifiers: [])
             }
             .padding(.horizontal, 6)
+            }
             if showsMainMenu {
               LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                 ForEach(PopoverDestination.allCases) { item in
@@ -371,6 +385,20 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
               }
               .padding(12)
               Spacer(minLength: 0)
+            } else if usesSummaryCanvas {
+                partyContent
+            } else if usesItemCanvas {
+                Group {
+                    if destination == .bag { bagContent } else { storeContent }
+                }
+                .overlay(alignment: .topTrailing) {
+                    HStack {
+                        Button("메뉴") { showsMainMenu = true }
+                        Button("닫기") { showsStatus = false }
+                            .keyboardShortcut(.escape, modifiers: [])
+                    }
+                    .padding(8)
+                }
             } else {
             ScrollView {
                 Group {
@@ -390,28 +418,22 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             }
-            HStack(spacing: 8) {
-                Text(popoverPrompt)
-                    .font(HGSS.font(16))
-                    .foregroundStyle(HGSS.ink)
-                    .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
-                    .padding(.horizontal, 8)
-                    .background(.white)
-                    .overlay { HGSSFrame().stroke(Color(red: 0.91, green: 0.64, blue: 0.03), lineWidth: 4) }
-                Button("돌아가기") {
+            if !usesItemCanvas && !usesSummaryCanvas {
+            HGSSPromptBar(text: popoverPrompt) {
                     if selectedRecoveryItem != nil { selectedRecoveryItem = nil }
                     else if showsPartySummary { showsPartySummary = false }
                     else { showsMainMenu = true }
-                }
             }
             .padding(4)
+            }
         }
-        .padding(4)
+        .padding(usesItemCanvas || usesSummaryCanvas ? 0 : 4)
         .background(HGSS.aqua)
         .overlay { Rectangle().stroke(HGSS.slate, lineWidth: 2) }
         .font(HGSS.font(16))
         .buttonStyle(HGSSButtonStyle())
         .environment(\.colorScheme, .light)
+        .onExitCommand { showsStatus = false }
         .onChange(of: destination) { _, next in
             selectedRecoveryItem = nil
             showsPartySummary = false
@@ -444,17 +466,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 canChooseActive: store.game.battle == nil)
         } else {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 6) {
-                ForEach(0..<2, id: \.self) { column in
-                    VStack(spacing: 10) {
-                        ForEach(Array(stride(from: column, to: store.rosterMaximumPokemonCount, by: 2)), id: \.self) { index in
-                            partySlot(at: index)
-                        }
-                    }
-                    .padding(.top, column == 1 ? 14 : 0)
-                    .frame(maxWidth: .infinity)
-                }
-            }
+            HGSSPartyGrid(maximum: store.rosterMaximumPokemonCount) { partySlot(at: $0) }
             if store.game.pokemon.isEmpty {
                 starterSelection
             }
@@ -478,49 +490,16 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         } else {
             Text("비어 있음").font(HGSS.font(14))
                 .foregroundStyle(HGSS.darkGreen)
-                .frame(maxWidth: .infinity, minHeight: 76)
+                .frame(maxWidth: .infinity, minHeight: HGSS.Metrics.partySlot)
                 .background(HGSSFrame().fill(HGSS.aqua.opacity(0.6)))
                 .overlay { HGSSFrame().stroke(HGSS.slate, lineWidth: 2) }
         }
     }
 
     private func partyCard(_ pokemon: GamePokemon, isSelected: Bool) -> some View {
-        HStack(spacing: 4) {
-            VStack(spacing: 0) {
-                ZStack(alignment: .topLeading) {
-                    HGSSBallMark().offset(x: -4, y: -6)
-                    spriteView(pokemon.name, size: 40, maxWidth: 48)
-                }
-                Text("Lv.\(pokemon.progression.profile.level)")
-                    .font(HGSS.font(14, bold: true))
-            }
-            .frame(width: 50)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 3) {
-                    Text(pokemon.name).font(HGSS.font(20)).lineLimit(1).minimumScaleFactor(0.8)
-                    Spacer(minLength: 0)
-                    if pokemon.id == store.game.activeID { Text("대표").font(HGSS.font(12)).foregroundStyle(.yellow) }
-                }
-                HGSSHPBar(current: pokemon.hp, maximum: pokemon.maxHP)
-                HStack {
-                    if pokemon.hp == 0 || pokemon.status != nil {
-                        Text(pokemon.hp == 0 ? "기절" : pokemon.status?.displayName ?? "")
-                            .font(HGSS.font(12)).foregroundStyle(.yellow)
-                    }
-                    Spacer(minLength: 0)
-                    Text("\(pokemon.hp) / \(pokemon.maxHP)").font(HGSS.font(18, bold: true))
-                }
-            }
+        HGSSPartyCard(pokemon: pokemon, isSelected: isSelected, isActive: pokemon.id == store.game.activeID) {
+            spriteView(pokemon.name, size: 40, maxWidth: 48)
         }
-        .padding(.horizontal, 8).padding(.vertical, 6)
-        .frame(maxWidth: .infinity, minHeight: 76)
-        .foregroundStyle(.white)
-        .background {
-            HGSSFrame().fill(isSelected ? HGSS.selectedGreen : HGSS.green)
-                .overlay(alignment: .top) { Rectangle().fill(HGSS.darkGreen).frame(height: 24).padding(4) }
-        }
-        .overlay { HGSSFrame().stroke(isSelected ? HGSS.coral : HGSS.darkGreen, lineWidth: isSelected ? 4 : 2) }
-        .overlay { HGSSFrame().stroke(Color(red: 0.65, green: 0.91, blue: 0.58), lineWidth: 2).padding(4) }
     }
 
     private var starterSelection: some View {
@@ -682,9 +661,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var storeContent: some View {
-        let offers = store.serverStoreOffers.filter {
-            $0.item.category == storeCategory && $0.item != .ether && $0.item != .maxEther
-        }
+        let offers = store.serverStoreOffers.filter { $0.item != .ether && $0.item != .maxEther }
         let level = store.game.active?.progression.profile.level ?? 0
         return HGSSItemBrowser(
             categories: InventoryCategory.allCases, category: $storeCategory,
@@ -692,11 +669,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 let unlocked = offer.isUnlocked(badgeTier: store.game.gymBadgeTier, petLevel: level)
                 return .init(item: offer.item, detail: "¥\(offer.price)",
                     explanation: "보유 ×\(store.game.inventory.quantity(of: offer.item)) · 배지 \(offer.requiredBadgeTier) / Lv.\(offer.requiredPetLevel)",
-                    actionTitle: unlocked ? "구입" : "잠김", canAct: unlocked)
+                    actionTitle: unlocked ? "1개 구입" : "잠김", canAct: unlocked && !store.gameCommandInFlight)
             },
             money: store.game.money, notice: shopNotice,
             emptyMessage: "상품이 없습니다. 서버 연결과 상품 정보를 확인해 주세요.",
-            emptyAction: nil
+            emptyAction: nil, onCancel: { showsMainMenu = true }
         ) { item in
             guard let offer = offers.first(where: { $0.item == item }) else { return }
             if store.game.money < offer.price {
@@ -725,11 +702,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 },
                 money: nil, notice: nil,
                 emptyMessage: "이 포켓에는 도구가 없습니다. 프렌들리숍에서 구입할 수 있습니다.",
-                emptyAction: { destination = .store; storeCategory = category }
+                emptyAction: { destination = .store; storeCategory = category },
+                onCancel: { showsMainMenu = true }
             ) { selectedRecoveryItem = $0 }
-            if bagRecoveryOnly {
-                Button("전체 도구 보기") { bagRecoveryOnly = false }
-            }
         }
     }
 

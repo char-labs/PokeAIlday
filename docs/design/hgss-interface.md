@@ -1,0 +1,60 @@
+# HGSS interface reference system
+
+The visual authority is the referenced HeartGold/SoulSilver GUI. This document records the reusable implementation baseline, including deliberate single-screen and Korean-language adaptations. It does not certify pixel equality with a ROM capture.
+
+## Coordinates and spacing
+
+Production tokens live in `HGSSInterface.swift`. `HGSS.ds(n)` maps a DS logical coordinate to two macOS points. The canvas is always 256×192 logical pixels / 512×384pt; Retina backing scale does not change this ratio. Dimensions below are reference-guided reconstruction coordinates, not a claim that they were extracted from ROM tile maps.
+
+| Component | DS units | macOS points |
+| --- | ---: | ---: |
+| Canvas | 256×192 | 512×384 |
+| Item-screen inset | 2 | 4 |
+| Pocket/currency header | 32 | 64 |
+| Item slot height | 36 | 72 |
+| Slot column/row gap | 4 | 8 |
+| Three-row grid height | 116 | 232 |
+| Header-to-grid gap | 4 | 8 |
+| Grid-to-footer gap | 8 | 16 |
+| Item footer height | 28 | 56 |
+| Party card minimum height | 42 | 84 |
+| Party row gap | 6 | 12 |
+| Party right-column offset | 9 | 18 |
+| Summary label width | 58 | 116 |
+| Summary row height | 14 | 28 |
+
+The item-screen vertical budget is exactly `2 + 32 + 4 + 116 + 8 + 28 + 2 = 192`. These screens own their full canvas. Do not place another common header, scroll container or footer around them. The summary also owns its full canvas and its return action. The party screen omits the common header so six cards fit above its prompt.
+
+## Typography and pixels
+
+- Body/item names: Galmuri11-Regular 22pt (11×2).
+- Secondary quantities/prices: Galmuri9-Regular 18pt (9×2).
+- Blue game buttons: 22pt lettering, minimum 44pt height, stepped border and two flat blue highlight bands.
+- Item assets: source 30×30 pixels displayed in a 60×60pt box with nearest-neighbor interpolation. Do not reintroduce the former 40pt scaling (4/3), which gave pixels unequal widths.
+- Separate primary item name and secondary quantity/price; center the second line within the text pane, matching the reference's hierarchy.
+- The original font and party miniature sprites have not been imported. Existing Pokémon battle sprites and Korean font substitutions remain explicit differences.
+
+## Component/state rules
+
+`HGSSItemBrowser` owns six slots, paging, pocket selection, an explicit return action and item selection. `HGSSPartyGrid` / `HGSSPartyCard` own stagger and party metrics. `HGSSFrame`, `HGSSHPBar`, `HGSSButtonStyle` and `HGSSResourceSprite` share rendering primitives.
+
+Party sprites occupy an 80pt left pane, preserving the reference's name/HP-bar indentation rather than starting text immediately beside a 50pt icon pane. The small Poké Ball mark uses whole 4× pixel cells on the party screen and 2× cells in the summary header. `HGSSPromptBar` is shared by the production party/footer and its offscreen fixture. Escape still dismisses the popover when its common header is hidden.
+
+The normal shop uses the original all-offer paged grid and currency header, without the previous invented category toolbar. The bag shows only the app's supported pockets; it does not advertise nonexistent mechanics. Selected slots use a red outer edge with a white inset; absent entries use dotted outlines. There is one selected slot at a time. Page/pocket changes reset selection. Removed inventory entries close their action panel.
+
+The original DS could show descriptions on its other screen. This single-screen app uses a compact selection/action overlay, preserving the full grid's reference proportions. Purchase and recovery continue through existing server commands. The app menu/close controls in the header, representative-pet actions, PP pocket split and stat IV annotations are product extensions, not original HGSS widgets.
+
+## Reference comparison and verification
+
+| Surface | Evidence | Correction in this audit |
+| --- | --- | --- |
+| Bag | [HGSS Key Items pocket](https://guidestrats.com/pokemon-hgss-apricorn-box/) | Restore slot height, pocket strip, page footer and full canvas; remove always-visible extra description row. |
+| Shop | [HGSS Athlete Shop](https://guidestrats.com/pokemon-hgss-pokeathlon/), [shared normal-mart renderer](https://github.com/pret/pokeheartgold/blob/master/src/overlay_03/shop_menu.c) | Full currency header, six-slot proportions, centered prices, larger return control; remove category toolbar. |
+| Party | [HGSS party capture](https://x.com/no_dupes/status/1811481107184967771) | Larger cards, shared row gap/right offset, remove duplicate header. |
+| Summary | [HGSS skills capture](https://guidestrats.com/pokemon-hgss-kings-rock/) | Inset the table inside its coral frame, center slate labels, restore HP bar on skills page, separate IV notes from actual stat values. |
+
+`HGSSVisualAuditTests` renders the production components with `ImageRenderer` at 512×384. Test resources use the same bundled fonts and images; tests assert resource availability, actual PostScript names, image dimensions and visibility of all three item rows. Local artifacts are generated in `docs/generated/hgss-audit/` (ignored by Git). No window or production application is launched.
+
+This verifies offscreen components, not interactive popover anchoring, native focus, clicks, animated sprites, live server states or exact pixel equivalence. The battle, account and badge pages are outside the reference-screen comparison; they must not inherit a blanket claim of HGSS reproduction.
+
+Observed validation for this audit: `make macos-test` passed 37 tests (24 domain, 5 token tracking, 8 presentation including 3 offscreen tests); app `xcodebuild ... build`, `make layout-check` and `git diff --check` passed. Four component images (party, bag, shop, skills summary) were produced; the bag/shop/summary and party composition were inspected against the linked references. The artifact fixtures use illustrative local data, not a live account or server response.
