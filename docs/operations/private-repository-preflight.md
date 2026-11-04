@@ -3,6 +3,8 @@
 This is preparation only. Repository visibility remains private; none of these
 steps authorize a visibility change or public release.
 
+Track pending actions in the [publication/deployment follow-up checklist](../plans/2026-11-04-prepublication-follow-ups.md).
+
 ## Source and history hygiene
 
 - Personal absolute workspace paths are replaced with portable placeholders.
@@ -21,6 +23,21 @@ preferences and credentials under the previous identity are not deleted, but the
 new build does not automatically read them. Export/back up local-only saves before
 switching builds, and sign in again for server-backed saves. Do not claim seamless
 in-place migration or silently delete the previous application's stored data.
+
+For this pre-deployment stage, keep the old app closed and export its preferences
+to a private location outside the repository before first launch of the new ID:
+
+```sh
+defaults export "<previous-bundle-id>" "<private-backup-file>.plist"
+```
+
+This is an owner-run backup command, not an automatic migration. Do not import a
+whole old preference domain over an already-used new domain: that can overwrite
+newer saves and stale sync/version metadata. If local-only progress must be moved,
+use a separately reviewed selective migration of `trainer-game`; credentials should
+be re-established by sign-in. With no deployed API there is no server recovery path
+to rely on yet. No local preferences or Keychain entries were read, migrated or
+deleted during this preparation.
 
 ## Secret scanning
 
@@ -49,3 +66,21 @@ access this private repository. Review all Actions logs/artifacts, releases/asse
 and retained historical links with an authorized account before changing visibility.
 Rewriting branches does not guarantee removal of cached commit pages or old logs.
 Do not delete remote artifacts or change visibility without owner authorization.
+
+## Review status — 2026-11-04
+
+- License/documentation commit `a5fa998` is present locally and on `origin/main`.
+  Root MIT scope, package metadata and third-party exceptions are consistent.
+- `THIRD_PARTY_NOTICES.md` explicitly leaves the original Pokémon sprite pack's
+  upstream revision/redistribution permissions unresolved. Notices do not close
+  that issue; retain it as a pre-publication asset-distribution decision. The
+  current DMG packaging script also does not copy root/third-party notices into
+  the distributable; address notice packaging before distributing binaries.
+- Remote Actions/release inspection is deferred by the owner, not verified.
+- The owner confirmed there is no API deployment yet. Production-key/profile
+  verification is not applicable now and remains a first-deployment gate.
+- After identifier cleanup, `make macos-test` passed across PetDomain,
+  TokenUsageTracking and PetPresentation, and the PokeAIlday app built successfully.
+  The app/pet window was not launched. Interactive migration remains unverified.
+- `make api-test` passed all 73 tests after the required production-key setting
+  was added, confirming the test profile still supplies its isolated test vector.

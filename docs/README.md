@@ -9,6 +9,7 @@
 | 도메인 | [XP·진행](domain/progression.md), [전투 인덱스](domain/battle/README.md), [HGSS 확률·규칙 정책](domain/battle/hgss-probability-policy.md) |
 | 운영 | [용량·비용](operations/capacity-and-cost.md), [Railway 배포](../infra/railway/README.md), [API 계약](../packages/api-contracts/README.md), [영속 모듈 이벤트](operations/module-events.md) |
 | 개발 절차 | [에이전트 하네스](operations/agent-development-harness.md), [SDD 시범 절차](operations/sdd-pilot.md), [기능 스펙 템플릿](spec-template.md) |
+| 공개·배포 준비 | [비공개 사전 점검](operations/private-repository-preflight.md), [후속 작업 체크리스트](plans/2026-11-04-prepublication-follow-ups.md) |
 | 결정 | [ADR-0001](adr/0001-server-platform.md) |
 | 설계 스펙 | [스펙 목록](specs/) |
 | 구현 계획 | [계획 목록](plans/) |
