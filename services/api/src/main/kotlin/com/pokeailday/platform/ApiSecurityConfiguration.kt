@@ -9,11 +9,12 @@ import org.springframework.security.web.SecurityFilterChain
 @Configuration
 class ApiSecurityConfiguration {
     @Bean
-    fun apiSecurity(http: HttpSecurity): SecurityFilterChain = http
-        .csrf { it.disable() }
-        .httpBasic { it.disable() }
-        .formLogin { it.disable() }
-        .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
-        .authorizeHttpRequests { it.anyRequest().permitAll() }
-        .build()
+    fun apiSecurity(http: HttpSecurity): SecurityFilterChain =
+        http
+            .csrf { it.disable() }
+            .httpBasic { it.disable() }
+            .formLogin { it.disable() }
+            .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
+            .authorizeHttpRequests { it.anyRequest().permitAll() }
+            .build()
 }
