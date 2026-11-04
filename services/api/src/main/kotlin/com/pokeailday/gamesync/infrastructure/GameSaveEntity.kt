@@ -1,10 +1,13 @@
 package com.pokeailday.gamesync.infrastructure
 
 import com.pokeailday.platform.persistence.BaseEntity
-import jakarta.persistence.*
+import jakarta.persistence.Column
+import jakarta.persistence.Entity
+import jakarta.persistence.Id
+import jakarta.persistence.Table
+import jakarta.persistence.Version
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
-import org.springframework.data.jpa.repository.JpaRepository
 import java.util.UUID
 
 @Entity
@@ -15,6 +18,7 @@ class GameSaveEntity(
     @Column(name = "schema_version") var schemaVersion: Int = 1,
     @JdbcTypeCode(SqlTypes.JSON) var state: String = "{}",
 ) : BaseEntity() {
-    @Version @Column(name = "row_version") var rowVersion: Long = 0
+    @Version
+    @Column(name = "row_version")
+    var rowVersion: Long? = null
 }
-interface GameSaveJpaRepository : JpaRepository<GameSaveEntity, UUID>

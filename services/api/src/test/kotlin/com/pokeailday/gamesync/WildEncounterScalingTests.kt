@@ -3,7 +3,9 @@ package com.pokeailday.gamesync
 import com.pokeailday.catalog.api.EncounterScaling
 import com.pokeailday.gamesync.application.PartyIndividual
 import com.pokeailday.gamesync.application.WildEncounterScaling
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.Random
 
@@ -11,10 +13,11 @@ class WildEncounterScalingTests {
     private val exact = EncounterScaling(0, 0, 0, 0, 1, 100)
 
     @Test fun `even party uses floored median separately for every IV`() {
-        val party = listOf(
-            PartyIndividual(10, listOf(0, 30, 2, 28, 4, 26)),
-            PartyIndividual(21, listOf(31, 3, 25, 7, 19, 11)),
-        )
+        val party =
+            listOf(
+                PartyIndividual(10, listOf(0, 30, 2, 28, 4, 26)),
+                PartyIndividual(21, listOf(31, 3, 25, 7, 19, 11)),
+            )
         val wild = WildEncounterScaling.generate(party, exact, Random(1))
         assertEquals(15, wild.level)
         assertEquals(listOf(15, 16, 13, 17, 11, 18), wild.ivs)
@@ -29,7 +32,10 @@ class WildEncounterScalingTests {
             assertTrue(wild.level in 18..22)
             assertTrue(wild.ivs.all { it in 25..31 })
         }
-        assertEquals(2, WildEncounterScaling.generate(listOf(PartyIndividual(1, List(6) { 0 })), exact.copy(minimumLevel = 2), random).level)
+        assertEquals(
+            2,
+            WildEncounterScaling.generate(listOf(PartyIndividual(1, List(6) { 0 })), exact.copy(minimumLevel = 2), random).level,
+        )
         assertEquals(List(6) { 0 }, WildEncounterScaling.generate(listOf(PartyIndividual(100, List(6) { 0 })), exact, random).ivs)
     }
 

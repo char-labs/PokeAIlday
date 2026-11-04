@@ -75,6 +75,60 @@ paths:
                     additionalProperties: true
         '503': { description: No validated published catalog is available. }
         '400': { description: Invalid request. }
+  /v1/battle/catalog:
+    get:
+      operationId: getBattleCatalog
+      summary: Read the published HGSS move definitions, type chart and 151 level-up learnsets.
+      responses:
+        '200':
+          description: Immutable battle policy and current publication version.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, rules]
+                properties:
+                  version: { type: string }
+                  rules:
+                    type: object
+                    required: [sourceRevision, generation, maximumMoves, moves, species, matchups]
+                    properties:
+                      sourceRevision: { type: string }
+                      generation: { const: 4 }
+                      versionGroup: { const: heartgold-soulsilver }
+                      maximumMoves: { const: 4 }
+                      moves:
+                        type: array
+                        items: { $ref: '#/components/schemas/MoveDefinition' }
+                      species:
+                        type: array
+                        minItems: 151
+                        maxItems: 151
+                        items:
+                          type: object
+                          required: [dexNumber, types, learnset]
+                          properties:
+                            dexNumber: { type: integer, minimum: 1, maximum: 151 }
+                            types: { type: array, items: { type: string }, minItems: 1, maxItems: 2 }
+                            learnset:
+                              type: array
+                              items:
+                                type: object
+                                required: [level, moveId, order]
+                                properties:
+                                  level: { type: integer, minimum: 1, maximum: 100 }
+                                  moveId: { type: integer }
+                                  order: { type: integer }
+                      matchups:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            attack: { type: string }
+                            defense: { type: string }
+                            factor: { type: integer, enum: [0, 50, 100, 200] }
+        '401': { description: Device authentication is required. }
+        '400': { description: Invalid request. }
   /v1/game/commands:
     post:
       operationId: executeGameCommand
@@ -91,10 +145,14 @@ paths:
                 expectedVersion: { type: integer, format: int64, minimum: 0 }
                 action:
                   type: string
-                  enum: [encounter, purchase, startBattle, capture, strike, runAway, useItem, rest, release]
+                  enum: [encounter, purchase, startBattle, capture, strike, runAway, useItem, rest, release, refreshLearning, learnMove]
                 item: { type: string }
                 pokemonId: { type: string, format: uuid }
-                moveSlot: { type: integer, minimum: 0, maximum: 3 }
+                moveSlot:
+                  type: integer
+                  minimum: -1
+                  maximum: 3
+                  description: Owned move slot. Only learnMove accepts -1 to decline the first pending move; item contains that move ID.
       responses:
         '200':
           description: Updated canonical save, or the original response for a repeated command.
@@ -309,6 +367,29 @@ components:
           anyOf:
             - { $ref: '#/components/schemas/BattlePresentation' }
             - { type: 'null' }
+    MoveDefinition:
+      type: object
+      required: [id, name, displayName, type, damageClass, power, pp, handler, supported, statChanges]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        displayName: { type: string }
+        type: { type: string }
+        damageClass: { type: string, enum: [physical, special, status] }
+        power: { type: integer, minimum: 0 }
+        pp: { type: integer, minimum: 1 }
+        accuracy: { type: [integer, 'null'] }
+        priority: { type: integer }
+        handler: { type: string }
+        supported: { type: boolean }
+        statChanges:
+          type: array
+          items:
+            type: object
+            required: [stat, change]
+            properties:
+              stat: { type: string }
+              change: { type: integer, minimum: -6, maximum: 6 }
     BattlePresentation:
       type: object
       required: [id, player, opponent, events]
@@ -324,7 +405,7 @@ components:
       type: object
       required: [kind, side, hpBefore, hpAfter, maxHP]
       properties:
-        kind: { type: string, enum: [move, capture, recovery, faint] }
+        kind: { type: string, enum: [move, capture, recovery, faint, stat, status] }
         side:
           type: string
           enum: [player, opponent]
@@ -335,6 +416,12 @@ components:
         move: { type: [string, 'null'] }
         shakes: { type: [integer, 'null'], minimum: 0, maximum: 4 }
         caught: { type: [boolean, 'null'] }
+        message: { type: [string, 'null'] }
+        effectiveness: { type: [integer, 'null'], enum: [0, 25, 50, 100, 200, 400, null] }
+        critical: { type: [boolean, 'null'] }
+        missed: { type: [boolean, 'null'] }
+        stat: { type: [string, 'null'] }
+        stages: { type: [integer, 'null'], minimum: -12, maximum: 12 }
     SaveConflict:
       type: object
       required: [code, current]

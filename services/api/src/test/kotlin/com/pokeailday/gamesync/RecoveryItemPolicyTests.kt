@@ -2,19 +2,35 @@ package com.pokeailday.gamesync
 
 import com.pokeailday.catalog.api.ItemOffer
 import com.pokeailday.gamesync.application.RecoveryItemPolicy
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.ObjectMapper
 
 class RecoveryItemPolicyTests {
     private val mapper = ObjectMapper()
     private val potion = ItemOffer("potion", "상처약", 300, 0, 5, 20, 0, "", false)
-    private fun target(hp: Int = 20, status: String? = null) = mapper.readTree(mapper.writeValueAsString(mapOf(
-        "id" to "00000000-0000-0000-0000-000000000001", "hp" to hp, "status" to status,
-        "progression" to mapOf("profile" to mapOf("level" to 10)),
-        "moves" to listOf(mapOf("name" to "Tackle", "pp" to 35, "maxPP" to 35, "ppUps" to 3),
-                          mapOf("name" to "Growl", "pp" to 0, "maxPP" to 20, "ppUps" to 0)),
-    )))
+
+    private fun target(
+        hp: Int = 20,
+        status: String? = null,
+    ) = mapper.readTree(
+        mapper.writeValueAsString(
+            mapOf(
+                "id" to "00000000-0000-0000-0000-000000000001",
+                "hp" to hp,
+                "status" to status,
+                "progression" to mapOf("profile" to mapOf("level" to 10)),
+                "moves" to
+                    listOf(
+                        mapOf("name" to "Tackle", "pp" to 35, "maxPP" to 35, "ppUps" to 3),
+                        mapOf("name" to "Growl", "pp" to 0, "maxPP" to 20, "ppUps" to 0),
+                    ),
+            ),
+        ),
+    )
 
     @Test fun `HP medicine never revives and does not affect full HP targets`() {
         assertNull(RecoveryItemPolicy.reason(potion, target(), 1, false))
