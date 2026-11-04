@@ -27,6 +27,20 @@ If requirements materially affect architecture, privacy, data migration, or publ
 
 ## Agent and hook policy
 
+- Keep core state changes and command receipts in one synchronous transaction. Use immutable public module events plus persistent Spring Modulith publication tracking for independent after-commit work. `@ApplicationModuleListener` consumers must be idempotent and version-aware; configure bounded execution/retry and test rollback, failures, duplicate/reversed delivery. Never put JPA entities, credentials, raw save JSON or CLI logs in persistent event payloads.
+
+- Keep each top-level Kotlin class, data class, enum, or interface in its own matching named file. Do not bundle DTOs or repository interfaces into Controller, Service, Entity, or other component files. Nested types owned by a sealed hierarchy may remain nested.
+- Organize HTTP adapters under each module's `api/controller`, inbound DTOs under `api/request`, and outbound DTOs under `api/response`. Keep application services, domain models, configuration, and persistence adapters in their corresponding responsibility packages rather than mixing them into HTTP packages.
+- Controllers and filters handle HTTP/security adaptation; application services orchestrate use cases and transaction boundaries. Keep SQL and `JdbcTemplate`, `DSLContext`, `EntityManager`, and `DataSource` dependencies in infrastructure persistence adapters, accessed through repository contracts.
+- Implement new SQL persistence adapters with the injected Spring-managed jOOQ `DSLContext` and typed DSL expressions. Do not add `JdbcTemplate` adapters or hide handwritten SQL in `dsl.fetch/execute` when equivalent DSL exists. Preserve atomic `RETURNING`, upsert, ownership/expiry predicates and service transaction boundaries. Do not claim schema-generated type safety for manually declared fields.
+- Reuse module-owned typed table/field definitions and focused projection helpers across jOOQ adapters. Use typed JSONB/time mappings, bound parameters, and DSL locking/batch APIs. Preserve JPA-owned audit/version/soft-delete lifecycle where the approved design retains JPA writes; avoid cross-module generic CRUD abstractions.
+
+- Bind external configuration to immutable, prefix-scoped `@ConfigurationProperties` data classes and inject those classes. Do not use field/constructor `@Value` injection. Preserve configuration keys, defaults, and validation when refactoring; redact secrets in properties `toString()` methods. Register properties through `@ConfigurationPropertiesScan`.
+
+- Use explicit imports in Kotlin and Java. Wildcard imports such as `import com.pokeailday.catalog.api.*` and Java static wildcard imports are forbidden. Import each referenced type/member by name; do not let IDE auto-import settings collapse imports into `*`.
+- The pre-commit hook checks staged Kotlin/Java files for wildcard imports and rejects them without rewriting files.
+- Run `make api-lint` for Kotlin style checks before handing off API changes. Do not run `ktlintFormat` or bulk formatting on another session's in-progress files; formatting requires ownership of the affected files.
+
 - Use one primary agent by default. Delegate only when the user asks for agents/parallel work or when independent tasks can be safely separated; define file ownership and integrate/review results yourself.
 - Keep delegated tasks bounded, with their own acceptance criteria and no overlapping edits where possible.
 - Hooks are fast guardrails, not substitutes for review or CI. Run only the hook relevant to changed files and the requested scope.
@@ -34,6 +48,8 @@ If requirements materially affect architecture, privacy, data migration, or publ
 - Do not commit, push, publish, or deploy unless the user explicitly asks. A request to push authorizes the necessary commit and push for the requested work.
 
 ## Verification and handoff
+
+- Defer normal JPA writes to transaction commit. Do not add explicit `flush`, `saveAndFlush`, or `saveAllAndFlush` merely to build a response or read pending writes through jOOQ. Prepare response timestamps before saving and test visibility across committed transactions. Preserve transaction-scoped locks and idempotency constraints.
 
 - Do not claim checks passed unless they were run and passed. Report skipped checks and environmental blockers explicitly.
 - Prefer targeted checks first; use `make check` for broad non-macOS validation and `make macos-test` for macOS changes when the required tools are available.

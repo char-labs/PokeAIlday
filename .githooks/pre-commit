@@ -14,6 +14,16 @@ fi
 
 printf '%s\n' "$staged_files" | while IFS= read -r file; do
   case "$file" in
+    *.kt|*.kts|*.java)
+      if git show ":$file" | grep -nE '@(org\.springframework\.beans\.factory\.annotation\.)?Value[[:space:]]*\(' >&2; then
+        printf 'error: %s uses @Value. Inject a typed @ConfigurationProperties object instead.\n' "$file" >&2
+        exit 1
+      fi
+      if git show ":$file" | grep -nE '^[[:space:]]*import[[:space:]]+(static[[:space:]]+)?[^;[:space:]]*\.\*([[:space:];]|$)' >&2; then
+        printf 'error: %s contains wildcard imports. Import each type/member explicitly.\n' "$file" >&2
+        exit 1
+      fi
+      ;;
     *.md)
       if git show ":$file" | grep -nE '\]\([^)]*(docs/)?superpowers/|\]\([^)]*\.\./superpowers/' >/dev/null; then
         printf 'error: %s references a Superpowers-specific documentation path. Use a neutral repository path.\n' "$file" >&2

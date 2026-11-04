@@ -15,3 +15,10 @@ services/api/.kotlin/
 services/api/build/
 docs/generated/
 .superpowers/
+.idea/
+*.iml
+__pycache__/
+*.py[cod]
+.env.*
+!.env.example
+!.env.*.example

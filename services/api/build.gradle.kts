@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
+    id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
     id("org.springframework.boot") version "4.1.2"
     id("io.spring.dependency-management") version "1.1.7"
     kotlin("jvm") version "2.4.21"
@@ -11,6 +12,20 @@ plugins {
 
 group = "com.pokeailday"
 version = "0.1.0-SNAPSHOT"
+
+ktlint {
+    version.set("1.8.0")
+}
+
+// Keep ktlint's embedded parser independent from Spring's application Kotlin BOM.
+configurations.matching { it.name.startsWith("ktlint") }.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin") {
+            useVersion("2.2.21")
+            because("ktlint 1.8.0 requires its matching embedded Kotlin parser")
+        }
+    }
+}
 
 java {
     toolchain {
@@ -38,7 +53,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-jooq")
     implementation("org.springframework.boot:spring-boot-flyway")
     implementation("org.flywaydb:flyway-database-postgresql")
-    implementation("org.springframework.modulith:spring-modulith-starter-core")
+    implementation("org.springframework.modulith:spring-modulith-starter-jpa")
     runtimeOnly("org.springframework.modulith:spring-modulith-actuator")
 
     runtimeOnly("org.postgresql:postgresql")
