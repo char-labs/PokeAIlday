@@ -1,7 +1,7 @@
 # Feature Spec: 프렌들리숍 상품 정책
 
 > Status: Implemented upstream; 정책 차이 기록
-> Owner: maintainer
+> Owner: PokeAIlday
 > Last verified against code: 2026-11-04
 
 ## Intent

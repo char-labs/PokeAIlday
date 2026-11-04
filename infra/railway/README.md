@@ -15,3 +15,10 @@ For GitHub account login, also set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`,
 and `GITHUB_CALLBACK_URL` to the registered GitHub OAuth App values. The callback
 must point to `https://<api-host>/v1/auth/github/callback`. Configure the same
 API host as `PokeAIldayAPIBaseURL` in macOS release builds.
+
+Set `BATTLE_SEED_ENCRYPTION_KEY` to a separately generated Base64-encoded
+256-bit random key in the deployment secret store. There is no production default.
+Never use the public deterministic test vector from the test profile, and do not
+activate the `test` Spring profile in a deployed service. Check only whether the
+secret is configured; never paste its value into issues, build logs or screenshots.
+Changing an existing key requires a migration plan for encrypted battle seeds.

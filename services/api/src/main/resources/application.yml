@@ -24,6 +24,8 @@ spring:
     locations: classpath:migrations
 
 pokeailday:
+  battle:
+    seed-encryption-key: ${BATTLE_SEED_ENCRYPTION_KEY}
   events:
     recovery:
       interval: 60s

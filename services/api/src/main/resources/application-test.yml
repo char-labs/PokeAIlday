@@ -4,4 +4,5 @@ spring:
 
 pokeailday:
   battle:
+    # Public deterministic test vector. Never use this key in a deployed environment.
     seed-encryption-key: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=

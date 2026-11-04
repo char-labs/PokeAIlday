@@ -1,0 +1,11 @@
+title = "PokeAIlday secret scanning"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public deterministic test-only AES vector, never a deployment credential"
+condition = "AND"
+paths = ['''^services/api/src/main/resources/application-test\.yml$''']
+regexTarget = "secret"
+regexes = ['''^AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=$''']
