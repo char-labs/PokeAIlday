@@ -10,17 +10,20 @@ class FlywayMigrationTests {
     fun `version one creates service metadata table`() {
         PostgreSQLContainer("postgres:18-alpine").use { postgres ->
             postgres.start()
-            val flyway = Flyway.configure()
-                .dataSource(postgres.jdbcUrl, postgres.username, postgres.password)
-                .locations("classpath:migrations")
-                .load()
+            val flyway =
+                Flyway
+                    .configure()
+                    .dataSource(postgres.jdbcUrl, postgres.username, postgres.password)
+                    .locations("classpath:migrations")
+                    .load()
 
             flyway.migrate()
 
             postgres.createConnection("").use { connection ->
                 assertDoesNotThrow {
                     connection.createStatement().use { statement ->
-                        statement.executeQuery("select value from service_metadata where metadata_key = 'active-wild-ruleset'").use { result ->
+                        val query = "select value from service_metadata where metadata_key = 'active-wild-ruleset'"
+                        statement.executeQuery(query).use { result ->
                             check(result.next())
                         }
                     }

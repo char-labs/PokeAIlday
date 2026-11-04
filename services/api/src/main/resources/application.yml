@@ -1,4 +1,13 @@
 spring:
+  modulith:
+    events:
+      completion-mode: DELETE
+      republish-outstanding-events-on-restart: false
+      staleness:
+        published: 5m
+        processing: 10m
+        resubmitted: 5m
+        check-interval: 1m
   application:
     name: pokeailday-api
   threads:
@@ -15,6 +24,13 @@ spring:
     locations: classpath:migrations
 
 pokeailday:
+  events:
+    recovery:
+      interval: 60s
+      minimum-age: 30s
+      maximum-attempts: 5
+      batch-size: 20
+      maximum-in-flight: 20
   game-policy:
     roster:
       maximum-pokemon-count: ${GAME_POLICY_ROSTER_MAXIMUM_POKEMON_COUNT:6}
