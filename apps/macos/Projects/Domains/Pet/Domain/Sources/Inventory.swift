@@ -60,9 +60,9 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .awakening: "잠깨는약"
         case .paralyzeHeal: "마비치료제"
         case .fullHeal: "만병통치제"
-        case .ether: "에테르"
-        case .maxEther: "맥스에테르"
-        case .ppUp: "PP에이드"
+        case .ether: "PP에이드"
+        case .maxEther: "PP회복"
+        case .ppUp: "포인트업"
         }
     }
 

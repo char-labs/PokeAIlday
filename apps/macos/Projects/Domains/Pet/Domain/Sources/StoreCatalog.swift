@@ -35,8 +35,8 @@ public enum StoreCatalog {
         .init(item: .awakening, price: 250, requiredBadgeTier: 0, requiredPetLevel: 5),
         .init(item: .paralyzeHeal, price: 200, requiredBadgeTier: 0, requiredPetLevel: 5),
         .init(item: .fullHeal, price: 600, requiredBadgeTier: 2, requiredPetLevel: 10),
-        .init(item: .ether, price: 400, requiredBadgeTier: 0, requiredPetLevel: 5),
-        .init(item: .maxEther, price: 2_000, requiredBadgeTier: 5, requiredPetLevel: 25),
+        .init(item: .ether, price: 200, requiredBadgeTier: 0, requiredPetLevel: 5),
+        .init(item: .maxEther, price: 500, requiredBadgeTier: 0, requiredPetLevel: 5),
         .init(item: .ppUp, price: 9_800, requiredBadgeTier: 3, requiredPetLevel: 15),
     ]
 
