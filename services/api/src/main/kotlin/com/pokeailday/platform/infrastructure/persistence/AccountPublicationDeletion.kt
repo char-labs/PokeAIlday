@@ -1,4 +1,4 @@
-package com.pokeailday.platform.events
+package com.pokeailday.platform.infrastructure.persistence
 
 import com.pokeailday.identity.AccountDeleting
 import org.jooq.DSLContext
