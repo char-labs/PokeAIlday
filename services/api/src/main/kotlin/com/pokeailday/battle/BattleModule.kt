@@ -6,6 +6,6 @@ import org.springframework.modulith.PackageInfo
 @PackageInfo
 @ApplicationModule(
     type = ApplicationModule.Type.CLOSED,
-    allowedDependencies = ["roster", "catalog :: api", "platform :: persistence"],
+    allowedDependencies = ["roster", "catalog :: api", "platform :: persistence", "identity"],
 )
 internal object BattleModule

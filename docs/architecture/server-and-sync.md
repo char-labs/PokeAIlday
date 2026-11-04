@@ -51,7 +51,16 @@ JPA aggregate는 공통 `BaseEntity`에서 생성·수정 시각과 `deleted_at`
 
 사용량 원본 이벤트는 30일 후 일별 집계로 압축한다. 압축은 재실행해도 같은 결과가 나오도록 날짜·사용자 범위 단위의 멱등 작업으로 만든다.
 
-## GitHub OAuth 운영 설정
+## 로그아웃과 회원탈퇴
+
+로그아웃은 현재 기기 세션을 폐기하고 로컬 펫은 유지한다. 회원탈퇴는
+`DELETE /v1/auth/account`로 서버 계정·세션·로그인 코드·세이브·명령 영수증·전투 기록을
+하나의 트랜잭션에서 삭제한다. identity의 동기 `AccountDeleting` 이벤트를 각 모듈이 처리한다.
+탈퇴 성공 후 요청한 Mac의 로컬 게임도 초기화한다. 다른 기기의 로컬 파일과 원본 CLI 로그,
+GitHub 계정 자체는 이 기능의 삭제 대상이 아니다. 실패 시 로컬 초기화하지 않는다.
+백업 보관본의 즉시 삭제는 보장하지 않는다. [정책](../specs/2026-11-05-account-lifecycle.md)
+
+### GitHub OAuth 운영 설정
 
 API 환경에 `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL`을 설정한다.
 Callback URL은 API의 `/v1/auth/github/callback`이어야 한다. 앱에는 client secret을 포함하지 않는다.

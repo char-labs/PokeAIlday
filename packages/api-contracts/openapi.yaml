@@ -299,6 +299,14 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/DeviceSession" }
         "401": { description: Session expired or revoked. }
+  /v1/auth/account:
+    delete:
+      operationId: deleteCurrentAccount
+      summary: Delete the authenticated account, sessions, saves and battle records.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204": { description: Account and related server records deleted transactionally. }
+        "401": { description: Session expired or revoked; account deletion not confirmed. }
   /v1/auth/sessions:
     get:
       operationId: listDeviceSessions

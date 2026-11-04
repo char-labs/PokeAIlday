@@ -6,6 +6,8 @@ import java.time.Instant
 import java.util.UUID
 
 interface IdentityRepository {
+    fun deleteAccount(userId: UUID)
+
     fun consumeLoginCode(hash: String): Triple<UUID, UUID, String>?
 
     fun revokeToken(

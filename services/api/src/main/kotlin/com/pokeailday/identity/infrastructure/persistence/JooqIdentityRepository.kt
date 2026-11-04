@@ -40,6 +40,14 @@ class JooqIdentityRepository(
     private val githubLogin = field(name("github_login"), SQLDataType.VARCHAR)
     private val now = currentTimestamp().cast(SQLDataType.INSTANT)
 
+    override fun deleteAccount(userId: UUID) {
+        val devices = dsl.select(deviceId).from(sessions).where(this.userId.eq(userId))
+        dsl.deleteFrom(oauthStates).where(deviceId.`in`(devices)).execute()
+        dsl.deleteFrom(loginCodes).where(this.userId.eq(userId)).execute()
+        dsl.deleteFrom(sessions).where(this.userId.eq(userId)).execute()
+        dsl.deleteFrom(users).where(id.eq(userId)).execute()
+    }
+
     override fun consumeLoginCode(hash: String): Triple<UUID, UUID, String>? =
         dsl
             .update(loginCodes)

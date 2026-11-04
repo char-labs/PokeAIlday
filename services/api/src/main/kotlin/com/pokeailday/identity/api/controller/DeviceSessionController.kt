@@ -5,6 +5,7 @@ import com.pokeailday.identity.DeviceSessionFilter
 import com.pokeailday.identity.api.request.ExchangeRequest
 import com.pokeailday.identity.api.response.DeviceInfoResponse
 import com.pokeailday.identity.api.response.DeviceSessionResponse
+import com.pokeailday.identity.application.AccountDeletionService
 import com.pokeailday.identity.application.DeviceSessionService
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.ResponseEntity
@@ -22,7 +23,16 @@ import java.util.UUID
 @RequestMapping("/v1/auth")
 class DeviceSessionController(
     private val service: DeviceSessionService,
+    private val accounts: AccountDeletionService,
 ) {
+    @DeleteMapping("/account")
+    fun deleteAccount(
+        @RequestAttribute(DeviceSessionFilter.PRINCIPAL_ATTRIBUTE) principal: AuthenticatedDevice,
+    ): ResponseEntity<Void> {
+        accounts.delete(principal)
+        return ResponseEntity.noContent().build()
+    }
+
     @PostMapping("/session/exchange")
     fun exchange(
         @RequestBody body: ExchangeRequest,
