@@ -20,8 +20,8 @@ class FlywayMigrationTests {
             postgres.createConnection("").use { connection ->
                 assertDoesNotThrow {
                     connection.createStatement().use { statement ->
-                        statement.executeQuery("select value from service_metadata").use { result ->
-                            check(!result.next())
+                        statement.executeQuery("select value from service_metadata where metadata_key = 'active-wild-ruleset'").use { result ->
+                            check(result.next())
                         }
                     }
                 }

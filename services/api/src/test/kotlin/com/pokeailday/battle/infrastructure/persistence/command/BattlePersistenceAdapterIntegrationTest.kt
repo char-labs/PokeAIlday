@@ -26,6 +26,7 @@ class BattlePersistenceAdapterIntegrationTest @Autowired constructor(
     private val adapter: BattlePersistenceAdapter,
     private val repository: BattleJpaRepository,
     private val rulesets: BattleRulesetCatalog,
+    private val queries: com.pokeailday.battle.api.BattleQueryService,
 ) {
     @Test
     fun `rulesets are read through the catalog projection`() {
@@ -51,7 +52,7 @@ class BattlePersistenceAdapterIntegrationTest @Autowired constructor(
         val saved = repository.findById(battle.snapshot().id).orElseThrow()
         assertEquals(1, saved.stateVersion)
         assertEquals(1, saved.version)
-        assertFalse(saved.events.isEmpty())
+        assertFalse(queries.getBattle(battle.snapshot().ownerId, battle.snapshot().id)!!.events.isEmpty())
     }
 
     companion object {

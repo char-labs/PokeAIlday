@@ -1,6 +1,6 @@
 # 서버 소유 게임 정책
 
-> Status: Implemented for roster policy; staged for remaining policies
+> Status: Roster, wild stats, ball purchases and capture commands implemented; remaining progression rules staged
 > Owner: PokeAIlday
 > Last verified against code: 2026-11-03 (API compile, macOS build, OpenAPI lint)
 
@@ -23,6 +23,10 @@
 
 전체 JSON 세이브 동기화는 이행 기간에만 남는다. 아직 서버 명령으로 이전하지 않은 상태를
 기기 간에 전달하지만, 서버가 이미 이관한 필드는 JSON 세이브로 변경할 수 없게 만든다.
+
+2026-11-04 구현: 상점은 `GET /v1/store/catalog`, 명령은 `POST /v1/game/commands`로
+통합했다. 야생 개체값·성격·능력치, 볼과 회복 아이템 구매·사용, 포획 후 파티 교체는
+서버 응답을 사용한다. 상세 운영 정책은 `docs/domain/pokemon-catalog.md`를 따른다.
 
 ## 호환성
 

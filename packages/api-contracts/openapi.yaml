@@ -11,6 +11,100 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /v1/game/item-options:
+    get:
+      operationId: getRecoveryItemOptions
+      summary: Check each owned party member and move for recovery item eligibility.
+      parameters:
+        - name: item
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Eligibility at the current save version; commands recheck all conditions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [item, saveVersion, targets]
+                properties:
+                  item: { type: string }
+                  saveVersion: { type: integer, format: int64 }
+                  targets:
+                    type: array
+                    items:
+                      type: object
+                      required: [pokemonId, canUse, moves]
+                      properties:
+                        pokemonId: { type: string, format: uuid }
+                        canUse: { type: boolean }
+                        reason: { type: [string, 'null'] }
+                        moves:
+                          type: array
+                          items:
+                            type: object
+                            required: [slot, name, pp, maxPP, canUse]
+                            properties:
+                              slot: { type: integer }
+                              name: { type: string }
+                              pp: { type: integer }
+                              maxPP: { type: integer }
+                              canUse: { type: boolean }
+                              reason: { type: [string, 'null'] }
+        '401': { description: Device authentication is required. }
+        '422': { description: Unknown recovery item or missing save. }
+        '400': { description: Invalid query. }
+  /v1/store/catalog:
+    get:
+      operationId: getStoreCatalog
+      summary: Read published Generation IV species facts and current shop offers.
+      security: []
+      responses:
+        '200':
+          description: Versioned catalog with rules, species, natures, balls and recovery items.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, rules]
+                properties:
+                  version: { type: string }
+                  rules:
+                    type: object
+                    additionalProperties: true
+        '503': { description: No validated published catalog is available. }
+        '400': { description: Invalid request. }
+  /v1/game/commands:
+    post:
+      operationId: executeGameCommand
+      summary: Execute an owned idempotent encounter, purchase or wild battle command.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [commandId, expectedVersion, action]
+              properties:
+                commandId: { type: string, format: uuid }
+                expectedVersion: { type: integer, format: int64, minimum: 0 }
+                action:
+                  type: string
+                  enum: [encounter, purchase, startBattle, capture, strike, runAway, useItem, rest, release]
+                item: { type: string }
+                pokemonId: { type: string, format: uuid }
+                moveSlot: { type: integer, minimum: 0, maximum: 3 }
+      responses:
+        '200':
+          description: Updated canonical save, or the original response for a repeated command.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GameSave' }
+        '401': { description: Device authentication is required. }
+        '409': { description: Stale save version; response includes the current save. }
+        '422': { description: 'Insufficient funds, locked item, invalid target or reused command arguments.' }
+        '400': { description: Invalid command body. }
   /v1/status:
     get:
       operationId: getStatus

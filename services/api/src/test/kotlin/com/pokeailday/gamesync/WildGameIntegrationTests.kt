@@ -1,0 +1,203 @@
+package com.pokeailday.gamesync
+
+import com.pokeailday.catalog.api.WildCatalog
+import com.pokeailday.gamesync.application.GameCommandService
+import com.pokeailday.gamesync.application.GamePolicyService
+import org.jooq.DSLContext
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.springframework.web.server.ResponseStatusException
+import org.testcontainers.containers.PostgreSQLContainer
+import org.testcontainers.junit.jupiter.Container
+import org.testcontainers.junit.jupiter.Testcontainers
+import tools.jackson.databind.ObjectMapper
+import java.util.UUID
+
+@Testcontainers
+@SpringBootTest
+@ActiveProfiles("test")
+class WildGameIntegrationTests @Autowired constructor(
+    private val service: GameCommandService, private val catalog: WildCatalog, private val dsl: DSLContext,
+    private val mapper: ObjectMapper, private val policy: GamePolicyService,
+) {
+    private fun owner(): UUID {
+        val owner = UUID.randomUUID()
+        val id = UUID.randomUUID().toString().uppercase()
+        dsl.execute("INSERT INTO game_saves(user_id, version, schema_version, state) VALUES (?, 1, 1, ?::jsonb)", owner,
+            """{"activeID":"$id","pokemon":[{"id":"$id","hp":30,"progression":{"profile":{"speciesName":"Bulbasaur","level":10}},"moves":[{"name":"Tackle","power":40,"pp":35,"maxPP":35}]}],"money":3000,"inventory":{"stacks":["pokeBall",5]},"encounterXP":100,"earnedGymBadges":[]}""")
+        return owner
+    }
+
+    @Test fun `catalog covers every species and reverses later generation buffs`() {
+        val rules = catalog.active().rules
+        assertEquals(-2, rules.encounterScaling!!.levelOffsetMinimum)
+        assertEquals(151, rules.species.size)
+        assertEquals(80, rules.species.first { it.dexNumber == 12 }.baseStats[3])
+        assertEquals(30, rules.species.first { it.dexNumber == 25 }.baseStats[2])
+        assertEquals(25, rules.natures.size)
+        assertEquals(3, rules.balls.size)
+    }
+
+    @Test fun `encounter command scales from whole party instead of active Pokemon`() {
+        val owner = owner()
+        val state = mapper.readTree(dsl.fetchOne("SELECT state::text FROM game_saves WHERE user_id = ?", owner)!!.get(0, String::class.java)) as tools.jackson.databind.node.ObjectNode
+        val party = listOf(1 to 2, 21 to 10, 100 to 30).map { (level, iv) ->
+            val member = mapper.readTree(mapper.writeValueAsString(state.path("pokemon")[0])) as tools.jackson.databind.node.ObjectNode
+            member.put("id", UUID.randomUUID().toString().uppercase())
+            (member.path("progression").path("profile") as tools.jackson.databind.node.ObjectNode).put("level", level)
+            member.set("serverStats", mapper.readTree(mapper.writeValueAsString(mapOf(
+                "catalogVersion" to catalog.active().version, "dexNumber" to 1, "nature" to "hardy",
+                "ivs" to List(6) { iv }, "values" to List(6) { 30 }, "captureRate" to 45,
+            ))))
+            member
+        }
+        state.set("pokemon", mapper.readTree(mapper.writeValueAsString(party)))
+        state.put("activeID", party.first().path("id").asText())
+        dsl.execute("UPDATE game_saves SET state = ?::jsonb WHERE user_id = ?", mapper.writeValueAsString(state), owner)
+        val result = service.execute(owner, GameCommandRequest(UUID.randomUUID(), 1, "encounter"))
+        val wild = result.state.path("pendingEncounter").path("pokemon")
+        assertTrue(wild.path("progression").path("profile").path("level").asInt() in 19..23)
+        assertTrue(wild.path("serverStats").path("ivs").all { it.asInt() in 5..15 })
+    }
+
+    @Test fun `purchase retries consume money once and reject argument reuse and stale versions`() {
+        val owner = owner()
+        val command = GameCommandRequest(UUID.randomUUID(), 1, "purchase", "pokeBall")
+        val result = service.execute(owner, command)
+        assertEquals(2800, result.state.path("money").asInt())
+        assertEquals(result, service.execute(owner, command))
+        assertThrows(ResponseStatusException::class.java) { service.execute(owner, command.copy(item = "greatBall")) }
+        assertThrows(GameCommandConflict::class.java) { service.execute(owner, command.copy(commandId = UUID.randomUUID())) }
+    }
+
+    @Test fun `encounter IVs survive retries battle and persisted reads and cannot be replaced by save`() {
+        val owner = owner()
+        val command = GameCommandRequest(UUID.randomUUID(), 1, "encounter")
+        val first = service.execute(owner, command)
+        val wild = first.state.path("pendingEncounter").path("pokemon")
+        val ivs = wild.path("serverStats").path("ivs")
+        assertEquals(6, ivs.size())
+        assertTrue(ivs.all { it.asInt() in 0..31 })
+        assertEquals(first, service.execute(owner, command))
+        val battle = service.execute(owner, GameCommandRequest(UUID.randomUUID(), first.version, "startBattle"))
+        assertEquals(wild, battle.state.path("battle").path("wild"))
+        val forged = mapper.readTree(mapper.writeValueAsString(battle.state)) as tools.jackson.databind.node.ObjectNode
+        forged.put("money", 999999)
+        assertThrows(ResponseStatusException::class.java) { policy.validateSave(forged, battle.state) }
+        val saved = mapper.readTree(dsl.fetchOne("SELECT state::text FROM game_saves WHERE user_id = ?", owner)!!.get(0, String::class.java))
+        assertEquals(ivs, saved.path("battle").path("wild").path("serverStats").path("ivs"))
+    }
+
+    @Test fun `successful capture preserves individual and full party requires releasing one Pokemon`() {
+        val original = catalog.active()
+        val testVersion = "capture-test-${UUID.randomUUID()}"
+        val guaranteed = original.rules.copy(
+            species = original.rules.species.map { it.copy(encounterWeight = if (it.dexNumber == 129) 1 else 0, captureRate = 255) },
+            balls = original.rules.balls.map { it.copy(multiplierTenths = 100) },
+        )
+        dsl.execute("INSERT INTO rulesets(version, category, definition) VALUES (?, 'wild-pokemon', ?::jsonb)", testVersion, mapper.writeValueAsString(guaranteed))
+        dsl.execute("UPDATE service_metadata SET value = ?::jsonb WHERE metadata_key = 'active-wild-ruleset'", """{"version":"$testVersion"}""")
+        try {
+            val owner = owner()
+            val initial = mapper.readTree(dsl.fetchOne("SELECT state::text FROM game_saves WHERE user_id = ?", owner)!!.get(0, String::class.java))
+            val party = List(6) {
+                val member = mapper.readTree(mapper.writeValueAsString(initial.path("pokemon")[0])) as tools.jackson.databind.node.ObjectNode
+                member.put("id", UUID.randomUUID().toString().uppercase())
+                member
+            }
+            dsl.execute("UPDATE game_saves SET state = jsonb_set(state, '{pokemon}', ?::jsonb) WHERE user_id = ?", mapper.writeValueAsString(party), owner)
+            dsl.execute("UPDATE game_saves SET state = jsonb_set(state, '{activeID}', state->'pokemon'->0->'id') WHERE user_id = ?", owner)
+            val encounter = service.execute(owner, GameCommandRequest(UUID.randomUUID(), 1, "encounter"))
+            val wild = encounter.state.path("pendingEncounter").path("pokemon")
+            val battle = service.execute(owner, GameCommandRequest(UUID.randomUUID(), encounter.version, "startBattle"))
+            val captureCommand = GameCommandRequest(UUID.randomUUID(), battle.version, "capture", "pokeBall")
+            val capture = service.execute(owner, captureCommand)
+            assertEquals(6, capture.state.path("pokemon").size())
+            assertEquals(wild, capture.state.path("pendingCapturedPokemon"))
+            assertEquals(capture, service.execute(owner, captureCommand))
+            val releaseId = UUID.fromString(capture.state.path("pokemon")[0].path("id").asText())
+            val released = service.execute(owner, GameCommandRequest(UUID.randomUUID(), capture.version, "release", pokemonId = releaseId))
+            assertEquals(6, released.state.path("pokemon").size())
+            assertEquals(wild, released.state.path("pokemon").last())
+            assertTrue(released.state.path("pendingCapturedPokemon").isMissingNode)
+        } finally {
+            dsl.execute("UPDATE service_metadata SET value = ?::jsonb WHERE metadata_key = 'active-wild-ruleset'", """{"version":"${original.version}"}""")
+        }
+    }
+
+    @Test fun `medicine targets owned bench member and ineffective use consumes nothing`() {
+        val owner = owner()
+        val state = mapper.readTree(dsl.fetchOne("SELECT state::text FROM game_saves WHERE user_id = ?", owner)!!.get(0, String::class.java)) as tools.jackson.databind.node.ObjectNode
+        val active = state.path("pokemon")[0]
+        val bench = mapper.readTree(mapper.writeValueAsString(active)) as tools.jackson.databind.node.ObjectNode
+        val benchId = UUID.randomUUID()
+        bench.put("id", benchId.toString().uppercase())
+        bench.put("hp", 10)
+        state.set("pokemon", mapper.readTree(mapper.writeValueAsString(listOf(active, bench))))
+        state.set("inventory", mapper.readTree("""{"stacks":["potion",2]}"""))
+        dsl.execute("UPDATE game_saves SET state = ?::jsonb WHERE user_id = ?", mapper.writeValueAsString(state), owner)
+        val preview = service.recoveryOptions(owner, "potion")
+        assertTrue(preview.targets.first { it.pokemonId.equals(benchId.toString(), true) }.canUse)
+        val command = GameCommandRequest(UUID.randomUUID(), 1, "useItem", "potion", benchId)
+        val healed = service.execute(owner, command)
+        assertEquals(30, healed.state.path("pokemon")[0].path("hp").asInt())
+        assertEquals(30, healed.state.path("pokemon")[1].path("hp").asInt())
+        assertEquals(1, healed.state.path("inventory").path("stacks")[1].asInt())
+        assertEquals(healed, service.execute(owner, command))
+        assertThrows(ResponseStatusException::class.java) {
+            service.execute(owner, command.copy(commandId = UUID.randomUUID(), expectedVersion = healed.version, pokemonId = UUID.randomUUID()))
+        }
+        dsl.execute("UPDATE game_saves SET state = jsonb_set(state, '{pokemon,1,hp}', '40'::jsonb) WHERE user_id = ?", owner)
+        val full = service.recoveryOptions(owner, "potion").targets.first { it.pokemonId.equals(benchId.toString(), true) }
+        assertFalse(full.canUse)
+        assertEquals("FULL_HP", full.reason)
+        assertThrows(ResponseStatusException::class.java) {
+            service.execute(owner, command.copy(commandId = UUID.randomUUID(), expectedVersion = healed.version))
+        }
+        val saved = mapper.readTree(dsl.fetchOne("SELECT state::text FROM game_saves WHERE user_id = ?", owner)!!.get(0, String::class.java))
+        assertEquals(1, saved.path("inventory").path("stacks")[1].asInt())
+        dsl.execute("UPDATE game_saves SET state = jsonb_set(state, '{pokemon,1,hp}', '10'::jsonb) WHERE user_id = ?", owner)
+        val encounter = service.execute(owner, GameCommandRequest(UUID.randomUUID(), healed.version, "encounter"))
+        val battle = service.execute(owner, GameCommandRequest(UUID.randomUUID(), encounter.version, "startBattle"))
+        val battleHeal = service.execute(owner, GameCommandRequest(UUID.randomUUID(), battle.version, "useItem", "potion", benchId))
+        assertEquals(30, battleHeal.state.path("pokemon")[1].path("hp").asInt())
+        assertTrue(battleHeal.state.path("pokemon")[0].path("hp").asInt() < 30)
+        assertEquals(0, battleHeal.state.path("inventory").path("stacks").size())
+    }
+
+    @Test fun `status and PP medicine change only selected owned member and move`() {
+        val owner = owner()
+        val state = mapper.readTree(dsl.fetchOne("SELECT state::text FROM game_saves WHERE user_id = ?", owner)!!.get(0, String::class.java)) as tools.jackson.databind.node.ObjectNode
+        val active = state.path("pokemon")[0]
+        val bench = mapper.readTree(mapper.writeValueAsString(active)) as tools.jackson.databind.node.ObjectNode
+        val benchId = UUID.randomUUID()
+        bench.put("id", benchId.toString().uppercase())
+        bench.put("status", "poison")
+        bench.set("moves", mapper.readTree("""[{"name":"Tackle","power":40,"pp":35,"maxPP":35},{"name":"Growl","power":0,"pp":0,"maxPP":20}]"""))
+        state.set("pokemon", mapper.readTree(mapper.writeValueAsString(listOf(active, bench))))
+        state.set("inventory", mapper.readTree("""{"stacks":["antidote",1,"ether",1]}"""))
+        dsl.execute("UPDATE game_saves SET state = ?::jsonb WHERE user_id = ?", mapper.writeValueAsString(state), owner)
+        val cured = service.execute(owner, GameCommandRequest(UUID.randomUUID(), 1, "useItem", "antidote", benchId))
+        assertTrue(cured.state.path("pokemon")[1].path("status").isMissingNode)
+        assertEquals(active, cured.state.path("pokemon")[0])
+        val restored = service.execute(owner, GameCommandRequest(UUID.randomUUID(), cured.version, "useItem", "ether", benchId, 1))
+        assertEquals(35, restored.state.path("pokemon")[1].path("moves")[0].path("pp").asInt())
+        assertEquals(10, restored.state.path("pokemon")[1].path("moves")[1].path("pp").asInt())
+        assertEquals(active, restored.state.path("pokemon")[0])
+        assertEquals(0, restored.state.path("inventory").path("stacks").size())
+    }
+
+    companion object {
+        @Container @JvmStatic val postgres = PostgreSQLContainer("postgres:18-alpine")
+        @DynamicPropertySource @JvmStatic fun database(registry: DynamicPropertyRegistry) {
+            registry.add("spring.datasource.url", postgres::getJdbcUrl)
+            registry.add("spring.datasource.username", postgres::getUsername)
+            registry.add("spring.datasource.password", postgres::getPassword)
+        }
+    }
+}

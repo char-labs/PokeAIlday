@@ -42,7 +42,7 @@ class DeviceSessionFilter(private val jdbc: JdbcTemplate) : OncePerRequestFilter
 
     companion object {
         const val PRINCIPAL_ATTRIBUTE = "pokeailday.authenticatedDevice"
-        private val PUBLIC_PATHS = setOf("/v1/status", "/v1/game-policy", "/v1/auth/github/start", "/v1/auth/github/callback", "/v1/auth/session/exchange")
+        private val PUBLIC_PATHS = setOf("/v1/status", "/v1/game-policy", "/v1/store/catalog", "/v1/auth/github/start", "/v1/auth/github/callback", "/v1/auth/session/exchange")
         fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray()).joinToString("") { "%02x".format(it) }
     }
