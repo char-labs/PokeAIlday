@@ -1,21 +1,21 @@
 package com.pokeailday.gamesync.infrastructure
 
 import com.pokeailday.gamesync.api.response.GameSaveResponse
+import com.pokeailday.gamesync.domain.snapshot.GameSaveState
+import com.pokeailday.gamesync.infrastructure.serialization.GameSnapshotCodec
 import org.jooq.DSLContext
 import org.jooq.impl.DSL.function
 import org.jooq.impl.DSL.name
 import org.jooq.impl.DSL.`val`
 import org.jooq.impl.SQLDataType
 import org.springframework.stereotype.Repository
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.ObjectMapper
 import java.time.Instant
 import java.util.UUID
 
 @Repository
 class GameSaveRepository(
     private val dsl: DSLContext,
-    private val mapper: ObjectMapper,
+    private val codec: GameSnapshotCodec,
     private val commands: GameSaveJpaRepository,
     private val localLocks: GameSaveTransactionLock,
 ) {
@@ -40,7 +40,7 @@ class GameSaveRepository(
         return GameSaveResponse(
             row.value1()!!,
             row.value2()!!,
-            mapper.readTree(row.value3()!!.data()),
+            codec.decode(row.value3()!!.data()),
             row.value4()!!,
         )
     }
@@ -49,12 +49,13 @@ class GameSaveRepository(
         userId: UUID,
         version: Long,
         schemaVersion: Int,
-        state: JsonNode,
+        state: GameSaveState,
     ): GameSaveResponse {
+        codec.validate(state)
         val entity = commands.findById(userId).orElseGet { GameSaveEntity(userId = userId) }
         entity.version = version
         entity.schemaVersion = schemaVersion
-        entity.state = mapper.writeValueAsString(state)
+        entity.state = codec.encode(state)
         entity.prepareUpdateTimestamp(Instant.now())
         val saved = commands.save(entity)
         return GameSaveResponse(version, schemaVersion, state, saved.updatedAt)

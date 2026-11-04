@@ -68,3 +68,7 @@ Save writes and commands acquire a shared local `ReentrantLock` through `GameSav
 Local locks coordinate one JVM. PostgreSQL transaction advisory locks and row locks remain for first-write and cross-instance correctness, alongside version checks and command receipts. Acquisition currently happens after transaction start, so waiting requests can occupy database connections. Virtual threads do not increase database or connection-pool capacity.
 
 Historical verification: 19 focused tests passed without failures or skips (virtual-thread execution and saturation, commit/rollback lock release, initial/update save races, duplicate commands, persistence rollback, event recovery and architecture). Kotlin lint and `git diff --check` passed. Module verification now checks both production and module-scoped test sources without name-based exclusions. Cross-module integration fixtures live outside the application base package under `com.pokeaildaytests`; they do not expand production module APIs. See [boundary consistency](../specs/2026-11-04-modulith-boundary-consistency.md). No claim of a global pinning audit or load-test capacity is made by these checks.
+
+## Typed save processing
+
+The versioned JSONB save is now exposed and processed as explicit Kotlin snapshot types; dynamic JSON trees are confined to serialization adapters and wire-format tests. See [typed game state](typed-game-state.md) for inventory compatibility, unknown-field preservation, validation and receipt semantics. This does not replace the existing XP trust policy or normalize the database.

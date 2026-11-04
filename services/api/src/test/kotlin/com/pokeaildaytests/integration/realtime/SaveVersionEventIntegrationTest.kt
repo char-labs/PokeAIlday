@@ -10,6 +10,7 @@ import com.pokeailday.gamesync.application.GameSaveApplicationService
 import com.pokeailday.gamesync.application.GameSaveWriteResult
 import com.pokeailday.platform.events.FailedModuleEventRecovery
 import com.pokeailday.realtime.infrastructure.persistence.JooqSaveVersionProjection
+import com.pokeaildaytests.support.saveRequest
 import org.awaitility.Awaitility.await
 import org.jooq.DSLContext
 import org.jooq.impl.DSL.field
@@ -206,7 +207,7 @@ class SaveVersionEventIntegrationTest
                     "money":3000,"inventory":{"stacks":["pokeBall",5]},"encounterXP":100,"earnedGymBadges":[]}
                     """.trimIndent(),
                 )
-            return SaveWriteRequest(0, 1, state)
+            return saveRequest(0, 1, state)
         }
 
         private fun awaitSettled(

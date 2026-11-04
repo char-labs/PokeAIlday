@@ -1,5 +1,6 @@
 package com.pokeailday.gamesync.infrastructure
 
+import com.pokeaildaytests.support.snapshot
 import org.jooq.DSLContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -12,9 +13,9 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
-import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
+import org.testcontainers.postgresql.PostgreSQLContainer
 import tools.jackson.databind.ObjectMapper
 import java.time.Instant
 import java.util.UUID
@@ -42,14 +43,14 @@ class GameSyncPersistenceIntegrationTest
                 transactions.execute {
                     saves.lock(owner)
                     assertNull(saves.find(owner, lock = true))
-                    saves.save(owner, 1, 2, state)
+                    saves.save(owner, 1, 2, snapshot(state))
                 }!!
             val read = transactions.execute { saves.find(owner, lock = true) }!!
             assertEquals(saved.version, read.version)
             assertEquals(saved.schemaVersion, read.schemaVersion)
-            assertEquals(state, read.state)
+            assertEquals(snapshot(state), read.state)
             assertEquals(saved.updatedAt, read.updatedAt)
-            val updated = transactions.execute { saves.save(owner, 2, 2, state) }!!
+            val updated = transactions.execute { saves.save(owner, 2, 2, snapshot(state)) }!!
             assertEquals(updated.updatedAt, saves.find(owner)!!.updatedAt)
             assertEquals(2L, saves.find(owner)!!.version)
             transactions.executeWithoutResult {
@@ -82,7 +83,7 @@ class GameSyncPersistenceIntegrationTest
             val owner = UUID.randomUUID()
             val command = UUID.randomUUID()
             transactions.executeWithoutResult { transaction ->
-                saves.save(owner, 1, 1, mapper.createObjectNode())
+                saves.save(owner, 1, 1, snapshot(mapper.createObjectNode()))
                 receipts.save(GameCommandReceipt(ownerId = owner, commandId = command, request = "request", response = "{}"))
                 transaction.setRollbackOnly()
             }

@@ -7,6 +7,9 @@ import com.pokeailday.gamesync.application.GameCommandService
 import com.pokeailday.gamesync.application.GamePolicyService
 import com.pokeailday.gamesync.application.MoveLearningService
 import com.pokeailday.gamesync.application.PokemonStats
+import com.pokeaildaytests.support.pokemonSnapshot
+import com.pokeaildaytests.support.snapshot
+import com.pokeaildaytests.support.toWireJson
 import org.jooq.DSLContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -20,9 +23,9 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.web.server.ResponseStatusException
-import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
+import org.testcontainers.postgresql.PostgreSQLContainer
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
 import java.util.UUID
@@ -62,9 +65,9 @@ class WildGameIntegrationTests
             val wild = battle.path("wild") as ObjectNode
             (wild.path("progression").path("profile") as ObjectNode).put("speciesName", "Rattata")
             val metadata = wild.path("serverStats") as ObjectNode
-            val rules = catalog.get(metadata.path("catalogVersion").asText()).rules
+            val rules = catalog.get(metadata.path("catalogVersion").asString()).rules
             val species = rules.species.first { it.dexNumber == 19 }
-            val nature = rules.natures.first { it.name == metadata.path("nature").asText() }
+            val nature = rules.natures.first { it.name == metadata.path("nature").asString() }
             val stats =
                 PokemonStats.calculate(
                     species.baseStats,
@@ -80,11 +83,42 @@ class WildGameIntegrationTests
             metadata.put("captureRate", species.captureRate)
             metadata.set("values", mapper.readTree(mapper.writeValueAsString(stats)))
             wild.put("hp", stats[0])
-            learning.adopt(wild)
-            wild.set("moves", mapper.readTree(mapper.writeValueAsString(listOf(learning.moveNode(battleCatalog.active().rules.move(33))))))
+            val typedWild = pokemonSnapshot(wild)
+            learning.adopt(typedWild)
+            wild.setAll(mapper.readTree(mapper.writeValueAsString(typedWild)) as ObjectNode)
+            wild.set(
+                "moves",
+                mapper.readTree(mapper.writeValueAsString(listOf(learning.learnedMove(battleCatalog.active().rules.move(33))))),
+            )
             battle.set("playerStages", mapper.readTree("""{"accuracy":6,"speed":6}"""))
             battle.set("opponentStages", mapper.readTree("""{"accuracy":6}"""))
             dsl.execute("UPDATE game_saves SET state = ?::jsonb WHERE user_id = ?", mapper.writeValueAsString(state), owner)
+        }
+
+        @Test fun `typed purchase and receipt preserve forward compatible save fields`() {
+            val owner = owner()
+            val raw =
+                mapper.readTree(
+                    dsl.fetchOne("SELECT state::text FROM game_saves WHERE user_id = ?", owner)!!.get(0, String::class.java),
+                ) as ObjectNode
+            raw.put("futureSave", "preserved")
+            (raw.path("pokemon")[0] as ObjectNode).put("futurePokemon", "preserved")
+            (raw.path("pokemon")[0].path("moves")[0] as ObjectNode).put("futureMove", "preserved")
+            (raw.path("inventory") as ObjectNode).put("futureInventory", "preserved")
+            dsl.execute("UPDATE game_saves SET state = ?::jsonb WHERE user_id = ?", mapper.writeValueAsString(raw), owner)
+            val command = GameCommandRequest(UUID.randomUUID(), 1, "purchase", "pokeBall")
+            val result = service.execute(owner, command)
+            assertEquals("preserved", result.state.extraProperties()["futureSave"])
+            assertEquals("preserved", result.state.pokemon[0].extraProperties()["futurePokemon"])
+            assertEquals(
+                "preserved",
+                result.state.pokemon[0]
+                    .moves
+                    .first { it.name == "Tackle" }
+                    .extraProperties()["futureMove"],
+            )
+            assertEquals("preserved", result.state.inventory.extraProperties()["futureInventory"])
+            assertEquals(result, service.execute(owner, command))
         }
 
         @Test fun `catalog covers every species and reverses later generation buffs`() {
@@ -129,10 +163,14 @@ class WildGameIntegrationTests
                     member
                 }
             state.set("pokemon", mapper.readTree(mapper.writeValueAsString(party)))
-            state.put("activeID", party.first().path("id").asText())
+            state.put("activeID", party.first().path("id").asString())
             dsl.execute("UPDATE game_saves SET state = ?::jsonb WHERE user_id = ?", mapper.writeValueAsString(state), owner)
             val result = service.execute(owner, GameCommandRequest(UUID.randomUUID(), 1, "encounter"))
-            val wild = result.state.path("pendingEncounter").path("pokemon")
+            val wild =
+                result.state
+                    .toWireJson()
+                    .path("pendingEncounter")
+                    .path("pokemon")
             assertTrue(
                 wild
                     .path("progression")
@@ -147,7 +185,13 @@ class WildGameIntegrationTests
             val owner = owner()
             val command = GameCommandRequest(UUID.randomUUID(), 1, "purchase", "pokeBall")
             val result = service.execute(owner, command)
-            assertEquals(2800, result.state.path("money").asInt())
+            assertEquals(
+                2800,
+                result.state
+                    .toWireJson()
+                    .path("money")
+                    .asInt(),
+            )
             assertEquals(result, service.execute(owner, command))
             assertThrows(ResponseStatusException::class.java) { service.execute(owner, command.copy(item = "greatBall")) }
             assertThrows(GameCommandConflict::class.java) { service.execute(owner, command.copy(commandId = UUID.randomUUID())) }
@@ -157,16 +201,26 @@ class WildGameIntegrationTests
             val owner = owner()
             val command = GameCommandRequest(UUID.randomUUID(), 1, "encounter")
             val first = service.execute(owner, command)
-            val wild = first.state.path("pendingEncounter").path("pokemon")
+            val wild =
+                first.state
+                    .toWireJson()
+                    .path("pendingEncounter")
+                    .path("pokemon")
             val ivs = wild.path("serverStats").path("ivs")
             assertEquals(6, ivs.size())
             assertTrue(ivs.all { it.asInt() in 0..31 })
             assertEquals(first, service.execute(owner, command))
             val battle = service.execute(owner, GameCommandRequest(UUID.randomUUID(), first.version, "startBattle"))
-            assertEquals(wild, battle.state.path("battle").path("wild"))
+            assertEquals(
+                wild,
+                battle.state
+                    .toWireJson()
+                    .path("battle")
+                    .path("wild"),
+            )
             val forged = mapper.readTree(mapper.writeValueAsString(battle.state)) as ObjectNode
             forged.put("money", 999999)
-            assertThrows(ResponseStatusException::class.java) { policy.validateSave(forged, battle.state) }
+            assertThrows(ResponseStatusException::class.java) { policy.validateSave(snapshot(forged), battle.state) }
             val saved =
                 mapper.readTree(
                     dsl.fetchOne("SELECT state::text FROM game_saves WHERE user_id = ?", owner)!!.get(0, String::class.java),
@@ -236,34 +290,62 @@ class WildGameIntegrationTests
                     owner,
                 )
                 val encounter = service.execute(owner, GameCommandRequest(UUID.randomUUID(), 1, "encounter"))
-                val wild = encounter.state.path("pendingEncounter").path("pokemon")
+                val wild =
+                    encounter.state
+                        .toWireJson()
+                        .path("pendingEncounter")
+                        .path("pokemon")
                 val battle = service.execute(owner, GameCommandRequest(UUID.randomUUID(), encounter.version, "startBattle"))
                 val captureCommand = GameCommandRequest(UUID.randomUUID(), battle.version, "capture", "pokeBall")
                 val capture = service.execute(owner, captureCommand)
-                assertEquals(6, capture.state.path("pokemon").size())
-                assertEquals(wild, capture.state.path("pendingCapturedPokemon"))
+                assertEquals(
+                    6,
+                    capture.state
+                        .toWireJson()
+                        .path("pokemon")
+                        .size(),
+                )
+                assertEquals(wild, capture.state.toWireJson().path("pendingCapturedPokemon"))
                 assertEquals(capture, service.execute(owner, captureCommand))
                 val animation = capture.presentation!!
                 assertEquals(captureCommand.commandId, animation.id)
                 assertEquals("capture", animation.events.single().kind)
                 assertEquals(4, animation.events.single().shakes)
                 assertEquals(true, animation.events.single().caught)
-                assertEquals(wild.path("id"), animation.opponent.path("id"))
+                assertEquals(wild.path("id"), animation.opponent.toWireJson().path("id"))
                 val releaseId =
                     UUID.fromString(
                         capture.state
+                            .toWireJson()
                             .path("pokemon")[0]
                             .path("id")
-                            .asText(),
+                            .asString(),
                     )
                 val released =
                     service.execute(
                         owner,
                         GameCommandRequest(UUID.randomUUID(), capture.version, "release", pokemonId = releaseId),
                     )
-                assertEquals(6, released.state.path("pokemon").size())
-                assertEquals(wild, released.state.path("pokemon").last())
-                assertTrue(released.state.path("pendingCapturedPokemon").isMissingNode)
+                assertEquals(
+                    6,
+                    released.state
+                        .toWireJson()
+                        .path("pokemon")
+                        .size(),
+                )
+                assertEquals(
+                    wild,
+                    released.state
+                        .toWireJson()
+                        .path("pokemon")
+                        .last(),
+                )
+                assertTrue(
+                    released.state
+                        .toWireJson()
+                        .path("pendingCapturedPokemon")
+                        .isMissingNode,
+                )
             } finally {
                 dsl.execute(
                     "UPDATE service_metadata SET value = ?::jsonb WHERE metadata_key = 'active-wild-ruleset'",
@@ -286,9 +368,25 @@ class WildGameIntegrationTests
             assertEquals("opponent", presentation.events[1].side)
             assertEquals(1, presentation.events[0].hpBefore)
             assertEquals(0, presentation.events[0].hpAfter)
-            assertEquals(1, presentation.opponent.path("hp").asInt())
-            assertTrue(result.state.path("battle").isMissingNode)
-            assertTrue(result.state.path("presentation").isMissingNode)
+            assertEquals(
+                1,
+                presentation.opponent
+                    .toWireJson()
+                    .path("hp")
+                    .asInt(),
+            )
+            assertTrue(
+                result.state
+                    .toWireJson()
+                    .path("battle")
+                    .isMissingNode,
+            )
+            assertTrue(
+                result.state
+                    .toWireJson()
+                    .path("presentation")
+                    .isMissingNode,
+            )
             assertEquals(result, service.execute(owner, command))
         }
 
@@ -299,6 +397,7 @@ class WildGameIntegrationTests
             plainBattle(owner)
             val growl =
                 battle.state
+                    .toWireJson()
                     .path("pokemon")[0]
                     .path("moves")
                     .toList()
@@ -311,6 +410,7 @@ class WildGameIntegrationTests
             assertEquals("move", events[1].kind)
             assertEquals(
                 result.state
+                    .toWireJson()
                     .path("pokemon")[0]
                     .path("hp")
                     .asInt(),
@@ -394,6 +494,7 @@ class WildGameIntegrationTests
             assertEquals(
                 30,
                 healed.state
+                    .toWireJson()
                     .path("pokemon")[0]
                     .path("hp")
                     .asInt(),
@@ -401,6 +502,7 @@ class WildGameIntegrationTests
             assertEquals(
                 30,
                 healed.state
+                    .toWireJson()
                     .path("pokemon")[1]
                     .path("hp")
                     .asInt(),
@@ -408,6 +510,7 @@ class WildGameIntegrationTests
             assertEquals(
                 1,
                 healed.state
+                    .toWireJson()
                     .path("inventory")
                     .path("stacks")[1]
                     .asInt(),
@@ -439,12 +542,14 @@ class WildGameIntegrationTests
             assertEquals(
                 30,
                 battleHeal.state
+                    .toWireJson()
                     .path("pokemon")[1]
                     .path("hp")
                     .asInt(),
             )
             assertTrue(
                 battleHeal.state
+                    .toWireJson()
                     .path("pokemon")[0]
                     .path("hp")
                     .asInt() < 30,
@@ -452,6 +557,7 @@ class WildGameIntegrationTests
             assertEquals(
                 0,
                 battleHeal.state
+                    .toWireJson()
                     .path("inventory")
                     .path("stacks")
                     .size(),
@@ -478,15 +584,17 @@ class WildGameIntegrationTests
             val cured = service.execute(owner, GameCommandRequest(UUID.randomUUID(), adopted.version, "useItem", "antidote", benchId))
             assertTrue(
                 cured.state
+                    .toWireJson()
                     .path("pokemon")[1]
                     .path("status")
                     .isMissingNode,
             )
-            assertEquals(active, cured.state.path("pokemon")[0])
+            assertEquals(active, cured.state.toWireJson().path("pokemon")[0])
             val restored = service.execute(owner, GameCommandRequest(UUID.randomUUID(), cured.version, "useItem", "ether", benchId, 1))
             assertEquals(
                 35,
                 restored.state
+                    .toWireJson()
                     .path("pokemon")[1]
                     .path("moves")[0]
                     .path("pp")
@@ -495,15 +603,17 @@ class WildGameIntegrationTests
             assertEquals(
                 10,
                 restored.state
+                    .toWireJson()
                     .path("pokemon")[1]
                     .path("moves")[1]
                     .path("pp")
                     .asInt(),
             )
-            assertEquals(active, restored.state.path("pokemon")[0])
+            assertEquals(active, restored.state.toWireJson().path("pokemon")[0])
             assertEquals(
                 0,
                 restored.state
+                    .toWireJson()
                     .path("inventory")
                     .path("stacks")
                     .size(),
@@ -559,6 +669,7 @@ class WildGameIntegrationTests
             assertEquals(
                 2,
                 adopted.state
+                    .toWireJson()
                     .path("pokemon")[0]
                     .path("moves")
                     .size(),
@@ -568,18 +679,19 @@ class WildGameIntegrationTests
                 owner,
             )
             val refreshed = service.execute(owner, GameCommandRequest(UUID.randomUUID(), adopted.version, "refreshLearning"))
-            val pokemon = refreshed.state.path("pokemon")[0]
+            val pokemon = refreshed.state.toWireJson().path("pokemon")[0]
             val pending = pokemon.path("learning").path("pending")
             assertEquals(4, pokemon.path("moves").size())
             assertTrue(pending.size() > 2)
-            val pokemonID = UUID.fromString(pokemon.path("id").asText())
+            val pokemonID = UUID.fromString(pokemon.path("id").asString())
             val decline =
-                GameCommandRequest(UUID.randomUUID(), refreshed.version, "learnMove", pending[0].path("moveId").asText(), pokemonID, -1)
+                GameCommandRequest(UUID.randomUUID(), refreshed.version, "learnMove", pending[0].path("moveId").asString(), pokemonID, -1)
             val declined = service.execute(owner, decline)
             assertEquals(declined, service.execute(owner, decline))
             assertEquals(
                 pending.size() - 1,
                 declined.state
+                    .toWireJson()
                     .path("pokemon")[0]
                     .path("learning")
                     .path("pending")
@@ -597,6 +709,7 @@ class WildGameIntegrationTests
             assertEquals(
                 next,
                 learned.state
+                    .toWireJson()
                     .path("pokemon")[0]
                     .path("moves")[0]
                     .path("moveId")
@@ -605,12 +718,22 @@ class WildGameIntegrationTests
             assertEquals(
                 4,
                 learned.state
+                    .toWireJson()
                     .path("pokemon")[0]
                     .path("moves")
                     .size(),
             )
             val again = service.execute(owner, GameCommandRequest(UUID.randomUUID(), learned.version, "refreshLearning"))
-            assertEquals(learned.state.path("pokemon")[0].path("learning"), again.state.path("pokemon")[0].path("learning"))
+            assertEquals(
+                learned.state
+                    .toWireJson()
+                    .path("pokemon")[0]
+                    .path("learning"),
+                again.state
+                    .toWireJson()
+                    .path("pokemon")[0]
+                    .path("learning"),
+            )
         }
 
         @Test fun `client cannot forge learned moves or learning queue and foreign choices fail`() {
@@ -618,10 +741,10 @@ class WildGameIntegrationTests
             val adopted = service.execute(owner, GameCommandRequest(UUID.randomUUID(), 1, "refreshLearning"))
             val forged = mapper.readTree(mapper.writeValueAsString(adopted.state)) as ObjectNode
             (forged.path("pokemon")[0].path("moves")[0] as ObjectNode).put("power", 9999)
-            assertThrows(ResponseStatusException::class.java) { policy.validateSave(forged, adopted.state) }
+            assertThrows(ResponseStatusException::class.java) { policy.validateSave(snapshot(forged), adopted.state) }
             val forgedQueue = mapper.readTree(mapper.writeValueAsString(adopted.state)) as ObjectNode
             (forgedQueue.path("pokemon")[0].path("learning") as ObjectNode).put("level", 100)
-            assertThrows(ResponseStatusException::class.java) { policy.validateSave(forgedQueue, adopted.state) }
+            assertThrows(ResponseStatusException::class.java) { policy.validateSave(snapshot(forgedQueue), adopted.state) }
             assertThrows(ResponseStatusException::class.java) {
                 service.execute(owner, GameCommandRequest(UUID.randomUUID(), adopted.version, "learnMove", "33", UUID.randomUUID(), 0))
             }

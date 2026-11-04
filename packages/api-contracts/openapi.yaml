@@ -21,7 +21,7 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '200':
+        "200":
           description: Eligibility at the current save version; commands recheck all conditions.
           content:
             application/json:
@@ -39,7 +39,7 @@ paths:
                       properties:
                         pokemonId: { type: string, format: uuid }
                         canUse: { type: boolean }
-                        reason: { type: [string, 'null'] }
+                        reason: { type: [string, "null"] }
                         moves:
                           type: array
                           items:
@@ -51,17 +51,17 @@ paths:
                               pp: { type: integer }
                               maxPP: { type: integer }
                               canUse: { type: boolean }
-                              reason: { type: [string, 'null'] }
-        '401': { description: Device authentication is required. }
-        '422': { description: Unknown recovery item or missing save. }
-        '400': { description: Invalid query. }
+                              reason: { type: [string, "null"] }
+        "401": { description: Device authentication is required. }
+        "422": { description: Unknown recovery item or missing save. }
+        "400": { description: Invalid query. }
   /v1/store/catalog:
     get:
       operationId: getStoreCatalog
       summary: Read published Generation IV species facts and current shop offers.
       security: []
       responses:
-        '200':
+        "200":
           description: Versioned catalog with rules, species, natures, balls and recovery items.
           content:
             application/json:
@@ -73,14 +73,14 @@ paths:
                   rules:
                     type: object
                     additionalProperties: true
-        '503': { description: No validated published catalog is available. }
-        '400': { description: Invalid request. }
+        "503": { description: No validated published catalog is available. }
+        "400": { description: Invalid request. }
   /v1/battle/catalog:
     get:
       operationId: getBattleCatalog
       summary: Read the published HGSS move definitions, type chart and 151 level-up learnsets.
       responses:
-        '200':
+        "200":
           description: Immutable battle policy and current publication version.
           content:
             application/json:
@@ -91,7 +91,15 @@ paths:
                   version: { type: string }
                   rules:
                     type: object
-                    required: [sourceRevision, generation, maximumMoves, moves, species, matchups]
+                    required:
+                      [
+                        sourceRevision,
+                        generation,
+                        maximumMoves,
+                        moves,
+                        species,
+                        matchups,
+                      ]
                     properties:
                       sourceRevision: { type: string }
                       generation: { const: 4 }
@@ -99,7 +107,7 @@ paths:
                       maximumMoves: { const: 4 }
                       moves:
                         type: array
-                        items: { $ref: '#/components/schemas/MoveDefinition' }
+                        items: { $ref: "#/components/schemas/MoveDefinition" }
                       species:
                         type: array
                         minItems: 151
@@ -108,15 +116,23 @@ paths:
                           type: object
                           required: [dexNumber, types, learnset]
                           properties:
-                            dexNumber: { type: integer, minimum: 1, maximum: 151 }
-                            types: { type: array, items: { type: string }, minItems: 1, maxItems: 2 }
+                            dexNumber:
+                              { type: integer, minimum: 1, maximum: 151 }
+                            types:
+                              {
+                                type: array,
+                                items: { type: string },
+                                minItems: 1,
+                                maxItems: 2,
+                              }
                             learnset:
                               type: array
                               items:
                                 type: object
                                 required: [level, moveId, order]
                                 properties:
-                                  level: { type: integer, minimum: 1, maximum: 100 }
+                                  level:
+                                    { type: integer, minimum: 1, maximum: 100 }
                                   moveId: { type: integer }
                                   order: { type: integer }
                       matchups:
@@ -127,8 +143,8 @@ paths:
                             attack: { type: string }
                             defense: { type: string }
                             factor: { type: integer, enum: [0, 50, 100, 200] }
-        '401': { description: Device authentication is required. }
-        '400': { description: Invalid request. }
+        "401": { description: Device authentication is required. }
+        "400": { description: Invalid request. }
   /v1/game/commands:
     post:
       operationId: executeGameCommand
@@ -145,7 +161,20 @@ paths:
                 expectedVersion: { type: integer, format: int64, minimum: 0 }
                 action:
                   type: string
-                  enum: [encounter, purchase, startBattle, capture, strike, runAway, useItem, rest, release, refreshLearning, learnMove]
+                  enum:
+                    [
+                      encounter,
+                      purchase,
+                      startBattle,
+                      capture,
+                      strike,
+                      runAway,
+                      useItem,
+                      rest,
+                      release,
+                      refreshLearning,
+                      learnMove,
+                    ]
                 item: { type: string }
                 pokemonId: { type: string, format: uuid }
                 moveSlot:
@@ -154,43 +183,49 @@ paths:
                   maximum: 3
                   description: Owned move slot. Only learnMove accepts -1 to decline the first pending move; item contains that move ID.
       responses:
-        '200':
+        "200":
           description: Updated canonical save, or the original response for a repeated command.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/GameSave' }
-        '401': { description: Device authentication is required. }
-        '409': { description: Stale save version; response includes the current save. }
-        '422': { description: 'Insufficient funds, locked item, invalid target or reused command arguments.' }
-        '400': { description: Invalid command body. }
+              schema: { $ref: "#/components/schemas/GameSave" }
+        "401": { description: Device authentication is required. }
+        "409":
+          {
+            description: Stale save version; response includes the current save.,
+          }
+        "422":
+          {
+            description: "Insufficient funds, locked item, invalid target or reused command arguments.",
+          }
+        "400": { description: Invalid command body. }
   /v1/status:
     get:
       operationId: getStatus
       summary: Read public service status metadata.
       security: []
       responses:
-        '200':
+        "200":
           description: Service is reachable.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ServiceStatus'
-        '503':
+                $ref: "#/components/schemas/ServiceStatus"
+        "503":
           description: The service is not ready.
-        '400': { description: Invalid request. }
+        "400": { description: Invalid request. }
   /v1/game-policy:
     get:
       operationId: getGamePolicy
       summary: Read the active server-owned game policy for all clients.
       security: []
       responses:
-        '200':
+        "200":
           description: Current policy snapshot.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/GamePolicy' }
-        '400': { description: The policy request is invalid. }
-        '503': { description: The configured policy is unavailable. }
+              schema: { $ref: "#/components/schemas/GamePolicy" }
+        "400": { description: The policy request is invalid. }
+        "503": { description: The configured policy is unavailable. }
   /v1/auth/github/start:
     get:
       operationId: startGitHubLogin
@@ -206,10 +241,10 @@ paths:
           required: true
           schema: { type: string, maxLength: 120 }
       responses:
-        '302': { description: Redirects to GitHub authorization. }
-        '200': { description: OAuth flow started. }
-        '400': { description: Invalid device parameters. }
-        '503': { description: GitHub OAuth is not configured. }
+        "302": { description: Redirects to GitHub authorization. }
+        "200": { description: OAuth flow started. }
+        "400": { description: Invalid device parameters. }
+        "503": { description: GitHub OAuth is not configured. }
   /v1/auth/github/callback:
     get:
       operationId: completeGitHubLogin
@@ -225,9 +260,12 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '302': { description: Redirects to the app callback URI with a one-time session code. }
-        '200': { description: OAuth flow completed. }
-        '400': { description: Invalid or expired OAuth state. }
+        "302":
+          {
+            description: Redirects to the app callback URI with a one-time session code.,
+          }
+        "200": { description: OAuth flow completed. }
+        "400": { description: Invalid or expired OAuth state. }
   /v1/auth/session/exchange:
     post:
       operationId: exchangeLoginCode
@@ -242,12 +280,12 @@ paths:
               required: [code]
               properties: { code: { type: string } }
       responses:
-        '200':
+        "200":
           description: Device session created.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/DeviceSession' }
-        '401': { description: Login code is invalid or expired. }
+              schema: { $ref: "#/components/schemas/DeviceSession" }
+        "401": { description: Login code is invalid or expired. }
   /v1/auth/session/refresh:
     post:
       operationId: refreshDeviceSession
@@ -255,31 +293,35 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        '200':
+        "200":
           description: Rotated session.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/DeviceSession' }
-        '401': { description: Session expired or revoked. }
+              schema: { $ref: "#/components/schemas/DeviceSession" }
+        "401": { description: Session expired or revoked. }
   /v1/auth/sessions:
     get:
       operationId: listDeviceSessions
       summary: List the authenticated account's active devices.
       security: [{ bearerAuth: [] }]
       responses:
-        '200':
+        "200":
           description: Active device sessions.
           content:
             application/json:
-              schema: { type: array, items: { $ref: '#/components/schemas/DeviceInfo' } }
-        '401': { description: Session expired or revoked. }
+              schema:
+                {
+                  type: array,
+                  items: { $ref: "#/components/schemas/DeviceInfo" },
+                }
+        "401": { description: Session expired or revoked. }
     delete:
       operationId: revokeCurrentDeviceSession
       summary: Revoke the current device session.
       security: [{ bearerAuth: [] }]
       responses:
-        '204': { description: Session revoked. }
-        '401': { description: Session expired or revoked. }
+        "204": { description: Session revoked. }
+        "401": { description: Session expired or revoked. }
   /v1/auth/sessions/{deviceId}:
     delete:
       operationId: revokeDeviceSessions
@@ -291,21 +333,21 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        '204': { description: Device sessions revoked. }
-        '404': { description: No active session exists for this device. }
-        '401': { description: Session expired or revoked. }
+        "204": { description: Device sessions revoked. }
+        "404": { description: No active session exists for this device. }
+        "401": { description: Session expired or revoked. }
   /v1/game-save:
     get:
       operationId: getGameSave
       summary: Read the authenticated account's game save.
       security: [{ bearerAuth: [] }]
       responses:
-        '200':
+        "200":
           description: Current save and version.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/GameSave' }
-        '404': { description: No server save exists yet. }
+              schema: { $ref: "#/components/schemas/GameSave" }
+        "404": { description: No server save exists yet. }
     put:
       operationId: putGameSave
       summary: Create or replace the game save using optimistic concurrency.
@@ -320,19 +362,22 @@ paths:
               properties:
                 expectedVersion: { type: integer, format: int64, minimum: 0 }
                 schemaVersion: { type: integer, minimum: 1 }
-                state: { type: object, maxProperties: 500 }
+                state: { $ref: "#/components/schemas/GameSaveState" }
       responses:
-        '200':
+        "200":
           description: Save stored and version advanced.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/GameSave' }
-        '409':
+              schema: { $ref: "#/components/schemas/GameSave" }
+        "409":
           description: Save version conflict; includes authoritative server snapshot.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SaveConflict' }
-        '422': { description: The submitted save violates an active server game policy. }
+              schema: { $ref: "#/components/schemas/SaveConflict" }
+        "422":
+          {
+            description: The submitted save violates an active server game policy.,
+          }
 components:
   securitySchemes:
     bearerAuth:
@@ -360,16 +405,236 @@ components:
       properties:
         version: { type: integer, format: int64 }
         schemaVersion: { type: integer }
-        state: { type: object }
+        state: { $ref: "#/components/schemas/GameSaveState" }
         updatedAt: { type: string, format: date-time }
         presentation:
           description: Optional response-only battle animation metadata; retained in the command receipt, never in save state.
           anyOf:
-            - { $ref: '#/components/schemas/BattlePresentation' }
-            - { type: 'null' }
+            - { $ref: "#/components/schemas/BattlePresentation" }
+            - { type: "null" }
+    GameSaveState:
+      type: object
+      additionalProperties: true
+      properties:
+        activeID: { "type": ["string", "null"], "format": "uuid" }
+        pokemon:
+          {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SavePokemon" },
+          }
+        money: { "type": "integer", "minimum": 0 }
+        inventory: { "$ref": "#/components/schemas/SaveInventory" }
+        earnedGymBadges:
+          {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SaveBadge" },
+          }
+        processedTokens: { "type": "integer", "format": "int64", "minimum": 0 }
+        encounterXP: { "type": "integer", "minimum": 0 }
+        pendingEncounter:
+          {
+            "anyOf":
+              [
+                { "$ref": "#/components/schemas/SaveEncounter" },
+                { "type": "null" },
+              ],
+          }
+        battle:
+          {
+            "anyOf":
+              [
+                { "$ref": "#/components/schemas/SaveBattle" },
+                { "type": "null" },
+              ],
+          }
+        pendingCapturedPokemon:
+          {
+            "anyOf":
+              [
+                { "$ref": "#/components/schemas/SavePokemon" },
+                { "type": "null" },
+              ],
+          }
+        lastResolvedAt: { "type": ["number", "null"] }
+        lastFreeRestAt: { "type": ["number", "null"] }
+        message: { "type": "string" }
+        serverAuthority: { "type": "boolean" }
+    SavePokemon:
+      type: object
+      additionalProperties: true
+      properties:
+        id: { "type": "string", "format": "uuid" }
+        hp: { "type": "integer", "minimum": 0 }
+        progression: { "$ref": "#/components/schemas/SaveProgression" }
+        moves:
+          {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SaveMove" },
+          }
+        status: { "type": ["string", "null"] }
+        serverStats:
+          {
+            "anyOf":
+              [
+                { "$ref": "#/components/schemas/SaveIndividualStats" },
+                { "type": "null" },
+              ],
+          }
+        learning:
+          {
+            "anyOf":
+              [
+                { "$ref": "#/components/schemas/SaveLearning" },
+                { "type": "null" },
+              ],
+          }
+    SaveProgression:
+      type: object
+      additionalProperties: true
+      properties:
+        profile: { "$ref": "#/components/schemas/SaveProfile" }
+        learnedMoves: { "type": "array", "items": { "type": "string" } }
+        processedTokenCount: { "type": "integer", "format": "int64" }
+        queuedLevelUps: { "type": "array", "items": { "type": "integer" } }
+        suppressesEvolutionForCurrentBatch: { "type": "boolean" }
+    SaveProfile:
+      type: object
+      additionalProperties: true
+      properties:
+        speciesName: { "type": "string" }
+        level: { "type": "integer", "minimum": 1, "maximum": 100 }
+        experience: { "type": "integer", "format": "int64" }
+    SaveMove:
+      type: object
+      additionalProperties: true
+      properties:
+        name: { "type": "string" }
+        power: { "type": "integer", "minimum": 0 }
+        pp: { "type": "integer", "minimum": 0 }
+        maxPP: { "type": "integer", "minimum": 0 }
+        basePP: { "type": ["integer", "null"] }
+        ppUps: { "type": "integer", "minimum": 0, "maximum": 3 }
+        moveId: { "type": ["integer", "null"] }
+        displayName: { "type": ["string", "null"] }
+        type: { "type": ["string", "null"] }
+        damageClass: { "type": ["string", "null"] }
+        supported: { "type": ["boolean", "null"] }
+    SaveIndividualStats:
+      type: object
+      additionalProperties: true
+      properties:
+        catalogVersion: { "type": "string" }
+        dexNumber: { "type": "integer", "minimum": 1, "maximum": 151 }
+        ivs:
+          {
+            "type": "array",
+            "minItems": 6,
+            "maxItems": 6,
+            "items": { "type": "integer", "minimum": 0, "maximum": 31 },
+          }
+        nature: { "type": "string" }
+        values:
+          {
+            "type": "array",
+            "minItems": 6,
+            "maxItems": 6,
+            "items": { "type": "integer", "minimum": 1 },
+          }
+        captureRate: { "type": "integer", "minimum": 1, "maximum": 255 }
+    SaveLearning:
+      type: object
+      additionalProperties: true
+      properties:
+        catalogVersion: { "type": "string" }
+        level: { "type": "integer" }
+        species: { "type": "integer" }
+        processed: { "type": "array", "items": { "type": "integer" } }
+        pending:
+          {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SaveMove" },
+          }
+    SaveBattle:
+      type: object
+      additionalProperties: true
+      properties:
+        wild: { "$ref": "#/components/schemas/SavePokemon" }
+        log: { "type": "string" }
+        captureAttempts: { "type": "integer" }
+        rulesVersion: { "type": ["string", "null"] }
+        playerStages:
+          {
+            "type": ["object", "null"],
+            "additionalProperties": { "type": "integer" },
+          }
+        opponentStages:
+          {
+            "type": ["object", "null"],
+            "additionalProperties": { "type": "integer" },
+          }
+        playerConditions:
+          {
+            "type": ["object", "null"],
+            "additionalProperties": { "type": "integer" },
+          }
+        opponentConditions:
+          {
+            "type": ["object", "null"],
+            "additionalProperties": { "type": "integer" },
+          }
+    SaveEncounter:
+      type: object
+      additionalProperties: true
+      properties:
+        pokemon: { "$ref": "#/components/schemas/SavePokemon" }
+        createdAt: { "type": "number" }
+    SaveBadge:
+      type: object
+      additionalProperties: true
+      properties:
+        badge: { "type": "string" }
+        earnedAt: { "type": "number" }
+    SaveInventory:
+      type: object
+      additionalProperties: true
+      properties:
+        stacks:
+          {
+            "oneOf":
+              [
+                {
+                  "type": "array",
+                  "items":
+                    {
+                      "oneOf":
+                        [
+                          { "type": "string" },
+                          { "type": "integer", "minimum": 0 },
+                        ],
+                    },
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": { "type": "integer", "minimum": 0 },
+                },
+              ],
+            "description": "Legacy key/quantity pairs or an object on input; responses use the alternating array required by Swift. Odd pairs, duplicate keys and non-integer quantities are rejected.",
+          }
     MoveDefinition:
       type: object
-      required: [id, name, displayName, type, damageClass, power, pp, handler, supported, statChanges]
+      required:
+        [
+          id,
+          name,
+          displayName,
+          type,
+          damageClass,
+          power,
+          pp,
+          handler,
+          supported,
+          statChanges,
+        ]
       properties:
         id: { type: integer }
         name: { type: string }
@@ -378,7 +643,7 @@ components:
         damageClass: { type: string, enum: [physical, special, status] }
         power: { type: integer, minimum: 0 }
         pp: { type: integer, minimum: 1 }
-        accuracy: { type: [integer, 'null'] }
+        accuracy: { type: [integer, "null"] }
         priority: { type: integer }
         handler: { type: string }
         supported: { type: boolean }
@@ -395,17 +660,18 @@ components:
       required: [id, player, opponent, events]
       properties:
         id: { type: string, format: uuid }
-        player: { type: object, description: Pre-action player GamePokemon snapshot. }
-        opponent: { type: object, description: Pre-action opponent GamePokemon snapshot. }
+        player: { $ref: "#/components/schemas/SavePokemon" }
+        opponent: { $ref: "#/components/schemas/SavePokemon" }
         events:
           type: array
           maxItems: 24
-          items: { $ref: '#/components/schemas/BattleVisualEvent' }
+          items: { $ref: "#/components/schemas/BattleVisualEvent" }
     BattleVisualEvent:
       type: object
       required: [kind, side, hpBefore, hpAfter, maxHP]
       properties:
-        kind: { type: string, enum: [move, capture, recovery, faint, stat, status] }
+        kind:
+          { type: string, enum: [move, capture, recovery, faint, stat, status] }
         side:
           type: string
           enum: [player, opponent]
@@ -413,21 +679,22 @@ components:
         hpBefore: { type: integer, minimum: 0 }
         hpAfter: { type: integer, minimum: 0 }
         maxHP: { type: integer, minimum: 1 }
-        move: { type: [string, 'null'] }
-        shakes: { type: [integer, 'null'], minimum: 0, maximum: 4 }
-        caught: { type: [boolean, 'null'] }
-        message: { type: [string, 'null'] }
-        effectiveness: { type: [integer, 'null'], enum: [0, 25, 50, 100, 200, 400, null] }
-        critical: { type: [boolean, 'null'] }
-        missed: { type: [boolean, 'null'] }
-        stat: { type: [string, 'null'] }
-        stages: { type: [integer, 'null'], minimum: -12, maximum: 12 }
+        move: { type: [string, "null"] }
+        shakes: { type: [integer, "null"], minimum: 0, maximum: 4 }
+        caught: { type: [boolean, "null"] }
+        message: { type: [string, "null"] }
+        effectiveness:
+          { type: [integer, "null"], enum: [0, 25, 50, 100, 200, 400, null] }
+        critical: { type: [boolean, "null"] }
+        missed: { type: [boolean, "null"] }
+        stat: { type: [string, "null"] }
+        stages: { type: [integer, "null"], minimum: -12, maximum: 12 }
     SaveConflict:
       type: object
       required: [code, current]
       properties:
         code: { const: STALE_STATE_VERSION }
-        current: { $ref: '#/components/schemas/GameSave' }
+        current: { $ref: "#/components/schemas/GameSave" }
     GamePolicy:
       type: object
       required: [policyVersion, roster]

@@ -1,12 +1,12 @@
 package com.pokeailday.gamesync.api.response
 
-import tools.jackson.databind.JsonNode
+import com.pokeailday.gamesync.domain.snapshot.SavePokemon
 import java.util.UUID
 
 /** Receipt metadata only. Never a client-controlled save field. */
 data class BattlePresentation(
     val id: UUID,
-    val player: JsonNode,
-    val opponent: JsonNode,
+    val player: SavePokemon,
+    val opponent: SavePokemon,
     val events: List<BattleVisualEvent>,
 )

@@ -2,6 +2,7 @@ package com.pokeailday.gamesync
 
 import com.pokeailday.catalog.api.ItemOffer
 import com.pokeailday.gamesync.application.RecoveryItemPolicy
+import com.pokeaildaytests.support.pokemonSnapshot
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -16,18 +17,20 @@ class RecoveryItemPolicyTests {
     private fun target(
         hp: Int = 20,
         status: String? = null,
-    ) = mapper.readTree(
-        mapper.writeValueAsString(
-            mapOf(
-                "id" to "00000000-0000-0000-0000-000000000001",
-                "hp" to hp,
-                "status" to status,
-                "progression" to mapOf("profile" to mapOf("level" to 10)),
-                "moves" to
-                    listOf(
-                        mapOf("name" to "Tackle", "pp" to 35, "maxPP" to 35, "ppUps" to 3),
-                        mapOf("name" to "Growl", "pp" to 0, "maxPP" to 20, "ppUps" to 0),
-                    ),
+    ) = pokemonSnapshot(
+        mapper.readTree(
+            mapper.writeValueAsString(
+                mapOf(
+                    "id" to "00000000-0000-0000-0000-000000000001",
+                    "hp" to hp,
+                    "status" to status,
+                    "progression" to mapOf("profile" to mapOf("level" to 10)),
+                    "moves" to
+                        listOf(
+                            mapOf("name" to "Tackle", "pp" to 35, "maxPP" to 35, "ppUps" to 3),
+                            mapOf("name" to "Growl", "pp" to 0, "maxPP" to 20, "ppUps" to 0),
+                        ),
+                ),
             ),
         ),
     )

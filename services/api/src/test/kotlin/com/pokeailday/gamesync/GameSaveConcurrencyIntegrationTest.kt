@@ -5,6 +5,8 @@ import com.pokeailday.gamesync.api.request.SaveWriteRequest
 import com.pokeailday.gamesync.application.GameCommandService
 import com.pokeailday.gamesync.application.GameSaveApplicationService
 import com.pokeailday.gamesync.application.GameSaveWriteResult
+import com.pokeaildaytests.support.saveRequest
+import com.pokeaildaytests.support.toWireJson
 import org.jooq.DSLContext
 import org.jooq.impl.DSL.field
 import org.jooq.impl.DSL.name
@@ -21,9 +23,9 @@ import org.springframework.test.annotation.DirtiesContext
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
-import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
+import org.testcontainers.postgresql.PostgreSQLContainer
 import tools.jackson.databind.ObjectMapper
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -51,7 +53,7 @@ class GameSaveConcurrencyIntegrationTest
         @Test
         fun `concurrent first writes produce one saved result and one conflict`() {
             val owner = UUID.randomUUID()
-            val request = SaveWriteRequest(0, 1, mapper.readTree("{\"pokemon\":[],\"money\":3000}"))
+            val request = saveRequest(0, 1, mapper.readTree("{\"pokemon\":[],\"money\":3000}"))
             assertWriteRace(owner, request, 1)
         }
 
@@ -59,8 +61,8 @@ class GameSaveConcurrencyIntegrationTest
         fun `concurrent updates with the same version cannot overwrite each other`() {
             val owner = UUID.randomUUID()
             val state = mapper.readTree("{\"pokemon\":[],\"money\":3000}")
-            assertTrue(saves.put(owner, SaveWriteRequest(0, 1, state)) is GameSaveWriteResult.Saved)
-            assertWriteRace(owner, SaveWriteRequest(1, 1, state), 2)
+            assertTrue(saves.put(owner, saveRequest(0, 1, state)) is GameSaveWriteResult.Saved)
+            assertWriteRace(owner, saveRequest(1, 1, state), 2)
         }
 
         @Test
@@ -82,14 +84,20 @@ class GameSaveConcurrencyIntegrationTest
                     }
                     """.trimIndent(),
                 )
-            assertTrue(saves.put(owner, SaveWriteRequest(0, 1, state)) is GameSaveWriteResult.Saved)
+            assertTrue(saves.put(owner, saveRequest(0, 1, state)) is GameSaveWriteResult.Saved)
             val request = GameCommandRequest(UUID.randomUUID(), 1, "purchase", "pokeBall")
             val responses = race { commands.execute(owner, request) }
             assertEquals(responses[0], responses[1])
             val stored = saves.get(owner)
             assertNotNull(stored)
             assertEquals(2L, stored!!.version)
-            assertEquals(2800, stored.state.path("money").asInt())
+            assertEquals(
+                2800,
+                stored.state
+                    .toWireJson()
+                    .path("money")
+                    .asInt(),
+            )
             val receipts = table(name("game_command_receipts"))
             val ownerId = field(name("owner_id"), SQLDataType.UUID)
             val commandId = field(name("command_id"), SQLDataType.UUID)

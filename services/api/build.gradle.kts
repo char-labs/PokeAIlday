@@ -46,6 +46,7 @@ dependencyManagement {
 
 dependencies {
     implementation(kotlin("reflect"))
+    implementation("tools.jackson.module:jackson-module-kotlin")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
