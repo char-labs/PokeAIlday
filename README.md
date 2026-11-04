@@ -12,6 +12,14 @@ includes independently logged Claude Code/Codex CLI subagents and parallel
 sessions, while each file is incrementally read to prevent rereading the same
 records.
 
+## Game controls
+
+Click the pet to open its pixel-styled game panel. Use arrow keys or 1–6 to
+select, Enter/Space to confirm, and Esc/B to go back. M opens the menu;
+Command+1–6 jumps to a game screen. The title-bar **?** button opens keyboard help.
+See the [macOS controls guide](docs/guides/macos-controls.md) for screen-specific
+shortcuts, safety behavior, and the remaining manual verification checklist.
+
 ## Progression behavior
 
 Pet progression state is stored locally. A pending evolution is restored after
