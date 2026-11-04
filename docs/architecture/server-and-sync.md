@@ -58,3 +58,13 @@ Callback URL은 API의 `/v1/auth/github/callback`이어야 한다. 앱에는 cli
 macOS 로그인은 `ASWebAuthenticationSession`을 사용하고 `pokeailday://auth/callback`으로 복귀한다.
 릴리스 빌드의 `PokeAIldayAPIBaseURL`에는 실제 API 주소를 설정한다. 개발 중에는 `POKEAILDAY_API_URL` 환경 변수로 덮어쓸 수 있다.
 DB에는 GitHub 숫자 ID/로그인 이름, 해시된 일회용 코드와 세션만 보관하고 GitHub access token은 폐기한다.
+
+## Virtual threads and save locking
+
+JVM 25 enables `spring.threads.virtual.enabled=true`. The module-event executor also uses virtual threads, with four concurrent tasks, immediate rejection at capacity, and a 30-second shutdown wait. Persistent event recovery remains responsible for retries after rejected delivery.
+
+Save writes and commands acquire a shared local `ReentrantLock` through `GameSaveRepository.lock`. A fixed set of 256 stripes bounds memory usage; hash collisions may serialize unrelated accounts. Acquisition is interruptible. Locks remain held until synchronous Spring transaction completion, including rollback, rather than being released at method return.
+
+Local locks coordinate one JVM. PostgreSQL transaction advisory locks and row locks remain for first-write and cross-instance correctness, alongside version checks and command receipts. Acquisition currently happens after transaction start, so waiting requests can occupy database connections. Virtual threads do not increase database or connection-pool capacity.
+
+Verification: 19 focused tests passed without failures or skips (virtual-thread execution and saturation, commit/rollback lock release, initial/update save races, duplicate commands, persistence rollback, event recovery and architecture). Kotlin lint and `git diff --check` passed. Modulith verification excludes test classes and nested test types, since cross-module integration fixtures are not production dependencies. Concurrent-session Gradle results are isolated under a temporary build directory for this check. No claim of a global pinning audit or load-test capacity is made by these checks.

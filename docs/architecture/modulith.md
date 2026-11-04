@@ -29,10 +29,21 @@ com.pokeailday
 
 ## 영속성 규칙
 
+- jOOQ 어댑터는 모듈 내부의 typed table/field 정의와 projection helper를 재사용한다. JSONB/Instant를 타입으로 매핑하고 잠금·배치·조건을 DSL로 구성한다. 공통 카탈로그 조회는 catalog 내부에서 재사용하며 테이블 정의를 다른 모듈에 공개하지 않는다. JPA 쓰기와 jOOQ 조회/이벤트 쓰기를 사용하는 기존 경계는 유지한다.
+
+- Identity 저장소는 Spring 관리 `DSLContext`를 주입받아 typed DSL로 조회·갱신·upsert를 표현한다. 일회용 코드 소비는 `UPDATE/DELETE ... RETURNING` 단일 문장의 원자성을 유지한다. 별도 연결이나 JDBC 템플릿을 생성하지 않으며 서비스의 Spring 트랜잭션에 참여한다.
+
+- HTTP 계층은 각 모듈의 `api/controller`, `api/request`, `api/response`로 나눈다. application service, domain model, configuration, infrastructure adapter는 해당 책임 패키지에 둔다. HTTP DTO 패키지 이동은 엔드포인트나 JSON 필드명을 바꾸지 않는다.
+
+- Controller와 인증 Filter는 HTTP/security 변환만 담당하고 application service가 use case와 트랜잭션을 조율한다. SQL과 `JdbcTemplate`/`DSLContext` 등 데이터 접근 객체는 infrastructure persistence adapter에만 둔다. 서비스는 repository 계약으로 영속성에 접근한다.
+- Kotlin 최상위 타입은 타입명과 일치하는 개별 파일에 선언한다. DTO, interface, entity를 component 파일에 함께 묶지 않는다. 소유 관계가 명확한 sealed 타입의 중첩 선언은 유지할 수 있다.
+
 - JPA aggregate는 공통 `BaseEntity`를 상속해 `created_at`, `updated_at`, `deleted_at`을 관리한다. `id`와 낙관적 잠금 `@Version`은 엔터티가 직접 소유한다.
 - 엔터티 간 JPA association과 cascade는 사용하지 않는다. 참조는 `...Id` 스칼라로 저장하고 query adapter에서 `DSLContext`로 필요한 join/projection을 만든다.
 - PostgreSQL FK 제약은 두지 않는다. 참조 존재·소유권·생명주기는 use case가 검증하고 참조 ID 인덱스를 둔다.
 - Hibernate soft delete는 JPA 조회에 적용된다. jOOQ 쿼리는 soft-delete 대상에 대해 `deleted_at IS NULL`을 직접 조건으로 둔다.
+- 저장은 명시적 flush 없이 서비스 트랜잭션 커밋에 맡긴다. 응답에 필요한 `updatedAt`은 저장 전에 마이크로초 정밀도로 확정하고 BaseEntity 콜백이 해당 값을 유지한다. 그 외 갱신은 lifecycle callback이 시간을 자동 부여한다. `createdAt`의 Hibernate 생성과 soft delete는 유지한다. 새 game save의 nullable `@Version`으로 persist/기존 갱신을 구분한다.
+- game save와 command receipt는 동일 소유자 advisory transaction lock 아래에서 버전·멱등성을 검증한다. 일회용 로그인 코드와 refresh token은 조건부 원자 갱신으로 중복 소비를 차단한다.
 
 ## 의존성 규칙
 
@@ -56,8 +67,14 @@ platform은 기술 어댑터이며 도메인 모듈을 직접 호출하지 않�
 - `ApplicationModules.of(...).verify()`를 아키텍처 테스트로 실행한다.
 - 각 모듈은 `@ApplicationModuleTest`로 단독 부팅 테스트를 제공한다.
 - 모듈 간 비동기 이벤트는 영속 publication/outbox를 사용해 재시작과 재시도를 견딘다.
+- 저장 변경은 `gamesync :: events`의 불변 `GameSaveChanged`를 발행한다. `realtime`의 `@ApplicationModuleListener`는 커밋 후 독립 트랜잭션으로 최신 저장 버전 projection만 갱신한다. 원본 저장·명령 receipt·보상은 동기 원자성을 유지한다. WebSocket 알림 API는 아직 제공하지 않는다.
+- `spring-modulith-starter-jpa` publication registry를 Flyway로 관리한다. 완료 기록은 DELETE, 실패는 횟수·최소 대기 시간·배치 제한을 두고 재처리하며 오래 멈춘 publication은 staleness 설정으로 복구 대상으로 전환한다. 소비자는 중복과 역순에 안전해야 한다. 운영 절차는 [module-events](../operations/module-events.md)를 따른다.
 - Spring Modulith의 모듈 다이어그램과 캔버스 문서는 CI에서 생성해 `docs/generated/`에 게시한다.
 
 ## 확장 원칙
 
 성능 때문에 realtime을 분리하더라도 `battle`의 공개 이벤트 계약과 상태 권위는 유지한다. 따라서 gateway·Redis를 추가해도 전투 규칙이나 PostgreSQL 이벤트 저장소를 재작성하지 않는다.
+
+## 공개 계약과 타입 참조 검증
+
+`catalog.api`는 `@NamedInterface("api")`로 공개하며, `gamesync`는 `catalog :: api`에만 의존한다. 내부 구현 패키지를 공개하거나 모듈을 OPEN으로 변경하지 않는다. Kotlin 운영·테스트 코드의 타입 참조는 명시적 import를 사용한다. 전체 패키지 경로를 타입 위치에 직접 작성하는 패턴은 `ApiSourceArchitectureTests`에서 차단하며, 실제 모듈 경계는 `ModulithArchitectureTests`로 검증한다.
