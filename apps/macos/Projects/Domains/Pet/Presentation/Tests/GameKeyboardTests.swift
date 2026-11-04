@@ -1,0 +1,82 @@
+import AppKit
+import Testing
+@testable import PetPresentation
+
+struct GameKeyboardTests {
+    @Test func physicalKeysWorkWithoutDependingOnInputLanguage() {
+        #expect(GameKey.decode(code: 123, modifiers: []) == .left)
+        #expect(GameKey.decode(code: 125, modifiers: [.function, .numericPad]) == .down)
+        #expect(GameKey.decode(code: 36, modifiers: []) == .confirm)
+        #expect(GameKey.decode(code: 76, modifiers: []) == .confirm)
+        #expect(GameKey.decode(code: 46, modifiers: []) == .menu)
+        #expect(GameKey.decode(code: 22, modifiers: []) == .number(6))
+        #expect(GameKey.decode(code: 18, modifiers: .command) == .destination(0))
+        #expect(GameKey.decode(code: 44, modifiers: .shift) == .help)
+        #expect(GameKey.decode(code: 48, modifiers: .shift) == .pocket(backwards: true))
+    }
+
+    @Test func unrelatedSystemShortcutsPassThrough() {
+        #expect(GameKey.decode(code: 18, modifiers: [.command, .shift]) == nil)
+        #expect(GameKey.decode(code: 36, modifiers: .control) == nil)
+        #expect(GameKey.decode(code: 123, modifiers: .option) == nil)
+        #expect(GameKey.decode(code: 0, modifiers: .command) == nil)
+    }
+
+    @Test func gridRespectsRowsEdgesAndPartialLastRows() {
+        #expect(GameGridNavigation.move(.right, index: 1, count: 6) == 1)
+        #expect(GameGridNavigation.move(.down, index: 1, count: 5) == 3)
+        #expect(GameGridNavigation.move(.down, index: 3, count: 5) == 4)
+        #expect(GameGridNavigation.move(.up, index: 0, count: 6) == 0)
+        #expect(GameGridNavigation.move(.number(6), index: 2, count: 3) == 2)
+        #expect(GameGridNavigation.move(.number(3), index: 0, count: 3) == 2)
+        #expect(GameGridNavigation.move(.down, index: 0, count: 0) == 0)
+    }
+
+    @Test func navigationCanLeaveAPartyCommandWhenFightAndFleeAreDisabled() {
+        #expect(GameGridNavigation.move(.up, index: 2, count: 4, selectable: [1, 2]) == 1)
+        #expect(GameGridNavigation.move(.down, index: 1, count: 4, selectable: [1, 2]) == 2)
+        #expect(GameGridNavigation.move(.number(1), index: 2, count: 4, selectable: [1, 2]) == 2)
+        #expect(GameGridNavigation.move(.right, index: 0, count: 4, selectable: [0]) == 0)
+    }
+
+    @MainActor @Test func overlayOwnsInputBeforeTheUnderlyingScreen() {
+        let router = GameKeyboardRouter()
+        var events: [String] = []
+        let root = GameKeyboardRouter.Entry(view: nil, priority: 0, enabled: true) { _ in events.append("root"); return true }
+        let overlay = GameKeyboardRouter.Entry(view: nil, priority: 40, enabled: true) { _ in events.append("overlay"); return true }
+        #expect(router.dispatch(.confirm, repeatEvent: false, handlers: [root, overlay]))
+        #expect(events == ["overlay"])
+    }
+
+    @MainActor @Test func disabledScreenCannotExecuteActions() {
+        let router = GameKeyboardRouter()
+        var executed = false
+        let entry = GameKeyboardRouter.Entry(view: nil, priority: 0, enabled: false) { _ in executed = true; return true }
+        #expect(!router.dispatch(.confirm, repeatEvent: false, handlers: [entry]))
+        #expect(!executed)
+    }
+
+    @MainActor @Test func heldActivationKeysDoNotRepeatPurchasesOrMoves() {
+        let router = GameKeyboardRouter()
+        var executions = 0
+        let entry = GameKeyboardRouter.Entry(view: nil, priority: 0, enabled: true) { _ in executions += 1; return true }
+        #expect(router.dispatch(.confirm, repeatEvent: false, handlers: [entry]))
+        #expect(router.dispatch(.confirm, repeatEvent: true, handlers: [entry]))
+        #expect(router.dispatch(.number(1), repeatEvent: true, handlers: [entry]))
+        #expect(executions == 1)
+        #expect(router.dispatch(.right, repeatEvent: true, handlers: [entry]))
+        #expect(executions == 2)
+    }
+
+    @MainActor @Test func unhandledKeysReachParentAndTextEditorsAreRecognized() {
+        let router = GameKeyboardRouter()
+        var reachedRoot = false
+        let child = GameKeyboardRouter.Entry(view: nil, priority: 20, enabled: true) { _ in false }
+        let root = GameKeyboardRouter.Entry(view: nil, priority: 0, enabled: true) { _ in reachedRoot = true; return true }
+        #expect(router.dispatch(.menu, repeatEvent: false, handlers: [root, child]))
+        #expect(reachedRoot)
+        #expect(GameKeyboardRouter.isTextInput(NSTextField()))
+        #expect(GameKeyboardRouter.isTextInput(NSTextView()))
+        #expect(!GameKeyboardRouter.isTextInput(nil))
+    }
+}

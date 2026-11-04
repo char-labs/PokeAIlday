@@ -124,6 +124,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var battlePlayingID: UUID?
     @State private var battlePlaybackGate = BattlePlaybackGate()
     @State private var battleMenu = "main"
+    @State private var menuCursor = 0
+    @State private var battleCursor = 0
+    @State private var starterCursor = 0
     @State private var shopNotice: String?
     @State private var evolutionTask: Task<Void, Never>?
     @State private var evolutionKeyMonitor: Any?
@@ -209,7 +212,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 }
                 .onEnded { _ in dragTracker.reset() }
         )
-        .popover(isPresented: $showsStatus, arrowEdge: .trailing) {
+        .pixelGamePanel(isPresented: $showsStatus) {
             statusContent
                 .frame(width: 512, height: 384)
                 .disabled(store.gameCommandInFlight)
@@ -376,8 +379,6 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     .font(HGSS.font(16, bold: true))
                 Spacer()
                 Button(showsMainMenu ? "화면으로" : "메뉴") { showsMainMenu.toggle() }
-                Button("닫기") { showsStatus = false }
-                    .keyboardShortcut(.escape, modifiers: [])
             }
             .padding(.horizontal, 6)
             }
@@ -386,8 +387,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 ForEach(PopoverDestination.allCases) { item in
                     Button {
                         bagRecoveryOnly = false
-                        destination = item
-                        showsMainMenu = false
+                        navigate(to: item)
                     } label: {
                         HStack(spacing: 8) {
                             Image(systemName: item.symbol)
@@ -400,7 +400,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.white)
-                    .pixelPanel(fill: destination == item ? Color(red: 0.04, green: 0.48, blue: 0.29) : Color(red: 0.08, green: 0.68, blue: 0.39), lineWidth: 1)
+                    .pixelPanel(fill: PopoverDestination.allCases[menuCursor] == item ? Color(red: 0.04, green: 0.48, blue: 0.29) : Color(red: 0.08, green: 0.68, blue: 0.39), lineWidth: 1)
                 }
               }
               .padding(12)
@@ -415,8 +415,6 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 .overlay(alignment: .topTrailing) {
                     HStack {
                         Button("메뉴") { showsMainMenu = true }
-                        Button("닫기") { showsStatus = false }
-                            .keyboardShortcut(.escape, modifiers: [])
                     }
                     .padding(8)
                 }
@@ -454,10 +452,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .font(HGSS.font(16))
         .buttonStyle(HGSSButtonStyle())
         .environment(\.colorScheme, .light)
-        .onExitCommand { showsStatus = false }
+        .gameKeyboard(handle: handleGameKey)
+        .onExitCommand { _ = handleGameKey(.cancel) }
         .onChange(of: destination) { _, next in
+            menuCursor = PopoverDestination.allCases.firstIndex(of: next) ?? 0
             selectedRecoveryItem = nil
             showsPartySummary = false
+            battleCursor = 0
             if next == .party, selectedPartyID == nil { selectedPartyID = store.game.activeID }
         }
         .confirmationDialog(
@@ -473,6 +474,133 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 rosterReleaseChoice = nil
             }
             Button("취소", role: .cancel) { rosterReleaseChoice = nil }
+        }
+    }
+
+    private func navigate(to target: PopoverDestination) {
+        menuCursor = PopoverDestination.allCases.firstIndex(of: target) ?? 0
+        selectedRecoveryItem = nil
+        showsPartySummary = false
+        bagRecoveryOnly = false
+        battleCursor = 0
+        destination = target
+        showsMainMenu = false
+    }
+
+    private func handleGameKey(_ key: GameKey) -> Bool {
+        guard !store.gameCommandInFlight else { return false }
+        if rosterReleaseChoice != nil {
+            if key == .cancel || key == .back { rosterReleaseChoice = nil; return true }
+            return false // Native confirmation keeps its own keyboard/focus semantics.
+        }
+        if isEvolving || completedEvolutionName != nil {
+            if key == .cancel { showsStatus = false; return true }
+            return false
+        }
+        if case .destination(let index) = key, PopoverDestination.allCases.indices.contains(index) {
+            navigate(to: PopoverDestination.allCases[index])
+            return true
+        }
+        if key == .menu { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true; return true }
+        if key == .cancel || key == .back {
+            if showsMainMenu { showsStatus = false }
+            else if selectedRecoveryItem != nil { selectedRecoveryItem = nil }
+            else if showsPartySummary { showsPartySummary = false }
+            else if destination == .battle && battleMenu != "main" { battleMenu = "main"; battleCursor = 0 }
+            else { showsMainMenu = true; menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0 }
+            return true
+        }
+        if showsMainMenu {
+            if key == .confirm {
+                navigate(to: PopoverDestination.allCases[menuCursor])
+            } else {
+                switch key {
+                case .up, .down, .left, .right, .number:
+                    menuCursor = GameGridNavigation.move(key, index: menuCursor, count: PopoverDestination.allCases.count)
+                default: return false
+                }
+            }
+            return true
+        }
+        guard selectedRecoveryItem == nil, !showsPartySummary else { return false }
+        if destination == .party {
+            let members = Array(store.game.pokemon.prefix(store.rosterMaximumPokemonCount))
+            if members.isEmpty {
+                if key == .confirm { store.chooseStarter(["Bulbasaur", "Charmander", "Squirtle"][starterCursor]) }
+                else {
+                    switch key {
+                    case .up, .down, .left, .right, .number:
+                        starterCursor = GameGridNavigation.move(key, index: starterCursor, count: 3, columns: 3)
+                    default: return false
+                    }
+                }
+            } else {
+                let index = members.firstIndex { $0.id == selectedPartyID } ?? 0
+                if key == .confirm { selectedPartyID = members[index].id; showsPartySummary = true }
+                else {
+                    switch key {
+                    case .up, .down, .left, .right, .number:
+                        selectedPartyID = members[GameGridNavigation.move(key, index: index, count: members.count)].id
+                    default: return false
+                    }
+                }
+            }
+            return true
+        }
+        if destination == .battle, let pet = store.game.active {
+            guard battleFrame == nil, store.battlePresentation == nil else { return true }
+            guard store.game.pendingEncounter != nil || store.game.battle != nil else { return false }
+            if key == .confirm { activateBattleSelection(pet) }
+            else {
+                switch key {
+                case .up, .down, .left, .right, .number:
+                    battleCursor = GameGridNavigation.move(key, index: selectedBattleSlot(pet), count: battleOptionCount(pet),
+                                                           selectable: enabledBattleSlots(pet))
+                default: return false
+                }
+            }
+            return true
+        }
+        return false
+    }
+
+    private func battleOptionCount(_ pet: GamePokemon) -> Int {
+        if store.game.pendingEncounter != nil { return 2 }
+        return battleMenu == "moves" ? pet.moves.count + (pet.moves.allSatisfy { $0.pp == 0 } ? 2 : 1) : 4
+    }
+
+    private func enabledBattleSlots(_ pet: GamePokemon) -> [Int] {
+        if store.game.pendingEncounter != nil { return [0, 1] }
+        if battleMenu == "moves" {
+            var slots = pet.moves.indices.filter { pet.hp > 0 && pet.moves[$0].pp > 0 && pet.moves[$0].supported != false }
+            if pet.moves.allSatisfy({ $0.pp == 0 }), pet.hp > 0 { slots.append(pet.moves.count) }
+            slots.append(battleOptionCount(pet) - 1) // Returning never executes a move.
+            return slots
+        }
+        return pet.hp > 0 ? [0, 1, 2] : [1, 2]
+    }
+
+    private func selectedBattleSlot(_ pet: GamePokemon) -> Int {
+        let enabled = enabledBattleSlots(pet)
+        return enabled.contains(battleCursor) ? battleCursor : enabled.first ?? 0
+    }
+
+    private func activateBattleSelection(_ pet: GamePokemon) {
+        guard battleFrame == nil, store.battlePresentation == nil, !store.gameCommandInFlight else { return }
+        let index = selectedBattleSlot(pet)
+        if store.game.pendingEncounter != nil {
+            if index == 0 { battleMenu = "main"; store.startBattle() } else { store.runAway() }
+        } else if battleMenu == "moves" {
+            if index < pet.moves.count { store.useMove(at: index) }
+            else if index == battleOptionCount(pet) - 1 { battleMenu = "main"; battleCursor = 0 }
+            else { store.useMove(at: -1) }
+        } else {
+            switch index {
+            case 0: battleMenu = "moves"; battleCursor = 0
+            case 1: battleMenu = "bag"
+            case 2: destination = .party
+            default: break
+            }
         }
     }
 
@@ -530,7 +658,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             Text("스타팅 포켓몬을 선택하세요").font(HGSS.font(14, bold: true))
             Spacer()
             ForEach(["Bulbasaur", "Charmander", "Squirtle"], id: \.self) { name in
-                Button(name) { store.chooseStarter(name) }
+                Button(name) {
+                    starterCursor = ["Bulbasaur", "Charmander", "Squirtle"].firstIndex(of: name) ?? 0
+                    store.chooseStarter(name)
+                }
+                    .buttonStyle(HGSSButtonStyle(selected: ["Bulbasaur", "Charmander", "Squirtle"][starterCursor] == name))
                     .font(HGSS.font(14))
             }
         }
@@ -623,23 +755,27 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @ViewBuilder private func battleControls(_ pet: GamePokemon) -> some View {
         if store.game.pendingEncounter != nil {
             HStack {
-                Button("배틀 시작") { battleMenu = "main"; store.startBattle() }
-                Button("도망친다") { store.runAway() }
+                Button("배틀 시작") { battleMenu = "main"; store.startBattle() }.buttonStyle(HGSSButtonStyle(selected: selectedBattleSlot(pet) == 0))
+                Button("도망친다") { store.runAway() }.buttonStyle(HGSSButtonStyle(selected: selectedBattleSlot(pet) == 1))
             }.padding(4)
         } else if store.game.battle != nil {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 4) {
                 if battleMenu == "moves" {
                     ForEach(pet.moves.indices, id: \.self) { slot in
-                        Button("\(pet.moves[slot].displayName ?? pet.moves[slot].name)  PP \(pet.moves[slot].pp)") { store.useMove(at: slot) }
+                        Button("\(pet.moves[slot].displayName ?? pet.moves[slot].name)  PP \(pet.moves[slot].pp)") { battleCursor = slot; store.useMove(at: slot) }
+                            .buttonStyle(HGSSButtonStyle(selected: selectedBattleSlot(pet) == slot))
                             .disabled(pet.moves[slot].pp == 0 || pet.hp == 0 || pet.moves[slot].supported == false)
                             .help(pet.moves[slot].supported == false ? "이 기술의 특수 규칙은 아직 배틀에서 지원하지 않습니다." : pet.moves[slot].type ?? "")
                     }
-                    if pet.moves.allSatisfy({ $0.pp == 0 }) { Button("발버둥") { store.useMove(at: -1) } }
-                    Button("명령으로") { battleMenu = "main" }
+                    if pet.moves.allSatisfy({ $0.pp == 0 }) {
+                        Button("발버둥") { store.useMove(at: -1) }
+                            .buttonStyle(HGSSButtonStyle(selected: selectedBattleSlot(pet) == pet.moves.count)).disabled(pet.hp == 0)
+                    }
+                    Button("명령으로") { battleMenu = "main"; battleCursor = 0 }.buttonStyle(HGSSButtonStyle(selected: selectedBattleSlot(pet) == battleOptionCount(pet) - 1))
                 } else {
-                    Button("싸운다") { battleMenu = "moves" }.disabled(pet.hp == 0)
-                    Button("가방") { battleMenu = "bag" }
-                    Button("포켓몬") { destination = .party }
+                    Button("싸운다") { battleMenu = "moves"; battleCursor = 0 }.buttonStyle(HGSSButtonStyle(selected: selectedBattleSlot(pet) == 0)).disabled(pet.hp == 0)
+                    Button("가방") { battleMenu = "bag" }.buttonStyle(HGSSButtonStyle(selected: selectedBattleSlot(pet) == 1))
+                    Button("포켓몬") { destination = .party }.buttonStyle(HGSSButtonStyle(selected: selectedBattleSlot(pet) == 2))
                     Button("도망 불가") {}.disabled(true).help("진행 중인 배틀의 도주는 현재 서버 정책에서 지원하지 않습니다.")
                 }
             }.padding(.horizontal, 4)
@@ -982,6 +1118,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 showsPetCompletionEffect = false
                 showsStatus = false
             }
+            .keyboardShortcut(.defaultAction)
         }
         .padding(10)
         .background(.white)

@@ -58,3 +58,19 @@ The original DS could show descriptions on its other screen. This single-screen 
 This verifies offscreen components, not interactive popover anchoring, native focus, clicks, live server states or exact pixel equivalence. Battle presentation has a separate [animation spec](../specs/2026-11-04-hgss-battle-animation.md) and offscreen frame/GIF checks. Account and badge pages remain outside the reference-screen comparison; they must not inherit a blanket claim of HGSS reproduction.
 
 Observed validation for this audit: `make macos-test` passed 37 tests (24 domain, 5 token tracking, 8 presentation including 3 offscreen tests); app `xcodebuild ... build`, `make layout-check` and `git diff --check` passed. Four component images (party, bag, shop, skills summary) were produced; the bag/shop/summary and party composition were inspected against the linked references. The artifact fixtures use illustrative local data, not a live account or server response.
+
+## Desktop game-panel exterior
+
+The pet now presents a custom borderless, nonactivating panel instead of native popover chrome; see [panel spec](../specs/2026-11-04-pixel-game-panel.md). The original 512×384 canvas is framed by an 8pt stepped dark-teal bezel, a 28pt title strip and a 4pt authored pixel shadow. Total footprint is 532×432pt. There is no native arrow, rounded backdrop or system window shadow. The shell close button stays available while in-canvas server commands are disabled. Existing menu/return controls remain in their screens; duplicate in-canvas close buttons were removed.
+
+The presenter tracks the pet window, flips left near a right edge and constrains its frame to the visible display area. Outside clicks, Escape, hiding, sleep and the close control update the same presentation binding used by battle cancellation. The invisible anchor does not intercept pet clicks or drags. Native confirmation dialogs and the pet's right-click menu remain outside this exterior refinement.
+
+Offscreen shell fixtures use production components and illustrative party/shop state. They preserve the existing font and assets. Placement tests cover flips, visible-frame clamping, displays with negative coordinates and fixed-size fallback on tiny visible areas. Live focus, outside clicks, Spaces and display changes still require interactive verification; the production application was not launched.
+
+## Keyboard interaction
+
+[Keyboard spec](../specs/2026-11-04-game-keyboard.md) defines window-local routing. Arrows and 1–6 move the same visible selection used by mouse controls; Enter/Space confirm. Items require opening their action panel before execution. Disabled battle commands are skipped during directional navigation. Summary left/right changes tabs, A chooses the representative pet when permitted and H opens recovery tools. Learning overlays own input before their underlying screen; Escape postpones learning and never silently declines a move.
+
+The shell includes a compact hint and an accessible `?` button. `?`/F1 opens a pixel-styled help overlay without altering the 512×384 canvas. Command+1…6 opens party, battle, bag, shop, badges and account respectively; M opens the menu. Brackets or Page Up/Down change item pages; Tab/Shift+Tab change bag pockets. Auxiliary account, badge and recovery buttons retain native Tab/Space navigation. Escape/B returns from nested screens before dismissing the top-level menu. Purchase, move replacement, release and account conflict policies remain unchanged.
+
+Keyboard handlers run only for the key game panel and pass through text editing and unrelated modifier combinations. Held activation keys are consumed without repeating actions. Hidden/disabled screens cannot route gameplay actions; help and close remain available during network work. Live keyboard focus and VoiceOver still require interactive testing once application launch is authorized.

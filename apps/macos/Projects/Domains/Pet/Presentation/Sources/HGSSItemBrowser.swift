@@ -134,11 +134,50 @@ struct HGSSItemBrowser: View {
               .accessibilityAddTraits(.updatesFrequently)
             }
         }
+        .gameKeyboard(priority: 20, handle: handleKey)
         .onChange(of: category) { _, _ in page = 0; selectedID = nil; showsAction = false }
         .onChange(of: entries.map(\.id)) { _, _ in
             page = min(page, pageCount - 1)
             if !visible.contains(where: { $0.id == selectedID }) { selectedID = nil; showsAction = false }
         }
+    }
+
+    private var actionVisible: Bool {
+        showsAction || entries.isEmpty || (notice != nil && notice != dismissNotice)
+    }
+
+    private func handleKey(_ key: GameKey) -> Bool {
+        if key == .cancel || key == .back {
+            if actionVisible, !entries.isEmpty { showsAction = false; dismissNotice = notice }
+            else { onCancel() }
+            return true
+        }
+        if key == .confirm {
+            if actionVisible {
+                if let selected, selected.canAct { action(selected.item) }
+            } else if selected != nil { showsAction = true }
+            return true
+        }
+        if actionVisible {
+            // Keep focus in the action overlay; never move the selection behind it.
+            switch key {
+            case .up, .down, .left, .right, .number: return true
+            default: return false
+            }
+        }
+        switch key {
+        case .up, .down, .left, .right, .number:
+            guard !visible.isEmpty else { return true }
+            let index = visible.firstIndex { $0.id == selected?.id } ?? 0
+            selectedID = visible[GameGridNavigation.move(key, index: index, count: visible.count)].id
+        case .previousPage: changePage(-1)
+        case .nextPage: changePage(1)
+        case .pocket(let backwards):
+            guard money == nil, let index = categories.firstIndex(of: category), !categories.isEmpty else { return false }
+            category = categories[(index + (backwards ? categories.count - 1 : 1)) % categories.count]
+        default: return false
+        }
+        return true
     }
 
     private func slot(_ entry: Entry) -> some View {

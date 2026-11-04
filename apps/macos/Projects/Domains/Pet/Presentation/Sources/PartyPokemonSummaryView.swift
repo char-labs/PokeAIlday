@@ -78,6 +78,20 @@ struct PartyPokemonSummaryView: View {
                 MoveLearningPanel(pokemon: pokemon, move: move, onLearn: onLearn, onLater: { hidesLearning = true }, feedback: learningFeedback)
             }
         }
+        .gameKeyboard(priority: 20) { key in
+            switch key {
+            case .cancel, .back: onBack()
+            case .left, .right:
+                let pages = SummaryPage.allCases
+                let index = pages.firstIndex(of: page) ?? 0
+                page = pages[min(max(index + (key == .left ? -1 : 1), 0), pages.count - 1)]
+            case .active:
+                if !isActive && canChooseActive { onChooseActive() }
+            case .heal: onHeal()
+            default: return false
+            }
+            return true
+        }
         .onChange(of: pokemon.learning?.pending.first?.moveId) { _, _ in hidesLearning = false }
     }
 

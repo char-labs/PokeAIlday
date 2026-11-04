@@ -7,6 +7,7 @@ struct MoveLearningPanel: View {
     let onLearn: (Int, Int) -> Void
     let onLater: () -> Void
     var feedback: String? = nil
+    @State private var selectedSlot = 0
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("\(pokemon.name)은\n\(move.displayName ?? move.name)을 배우고 싶다!").font(HGSS.text())
@@ -19,8 +20,10 @@ struct MoveLearningPanel: View {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 4) {
                 ForEach(pokemon.moves.indices, id: \.self) { slot in
                     Button(pokemon.moves[slot].displayName ?? pokemon.moves[slot].name) {
+                        selectedSlot = slot
                         if let id = move.moveId { onLearn(id, slot) }
                     }
+                    .buttonStyle(HGSSButtonStyle(selected: selectedSlot == slot))
                 }
             }
             HStack {
@@ -34,5 +37,18 @@ struct MoveLearningPanel: View {
         .background(HGSSFrame().fill(.white))
         .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
         .buttonStyle(HGSSButtonStyle())
+        .gameKeyboard(priority: 40) { key in
+            switch key {
+            case .up, .down, .left, .right, .number:
+                selectedSlot = GameGridNavigation.move(key, index: selectedSlot, count: pokemon.moves.count)
+            case .confirm:
+                if pokemon.moves.indices.contains(selectedSlot), let id = move.moveId { onLearn(id, selectedSlot) }
+            case .cancel, .back: onLater()
+            case .pocket: return false
+            default: break // Do not navigate away underneath a pending learning choice.
+            }
+            return true
+        }
+        .onChange(of: move.moveId) { _, _ in selectedSlot = 0 }
     }
 }

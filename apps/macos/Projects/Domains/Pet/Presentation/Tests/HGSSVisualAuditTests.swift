@@ -137,6 +137,43 @@ struct HGSSVisualAuditTests {
         try render(view, name: "party")
     }
 
+    @Test func keyboardHelpFitsTheGameCanvasOffscreen() throws {
+        _ = try resources()
+        try render(HGSSKeyboardHelp(onClose: {}), name: "keyboard-help")
+    }
+
+    @Test func gameShellKeepsTheFullCanvasOffscreen() throws {
+        let bundle = try resources()
+        let sprite = try pokemonSprite(bundle)
+        let pokemon = GamePokemon(species: "Bulbasaur", level: 25)
+        let party = VStack {
+            HGSSPartyGrid(maximum: 6) { index in
+                HGSSPartyCard(pokemon: pokemon, isSelected: index == 0, isActive: index == 0) {
+                    Image(nsImage: sprite).resizable().interpolation(.none).scaledToFit().frame(width: 48, height: 40)
+                }
+            }
+            Spacer(minLength: 0)
+            HGSSPromptBar(text: "포켓몬을 선택해 주세요.", onBack: {})
+        }.padding(8).background(HGSS.aqua)
+        let shell = HGSSGameShell(onClose: {}) { party }
+        let image = try render(shell, name: "game-panel-party", size: HGSSGameShell<EmptyView>.size)
+        let bitmap = NSBitmapImageRep(cgImage: image)
+        let title = try #require(bitmap.colorAt(x: 270, y: 20)?.usingColorSpace(.deviceRGB))
+        #expect(title.greenComponent < 0.4)
+        let canvas = try #require(bitmap.colorAt(x: 264, y: 350)?.usingColorSpace(.deviceRGB))
+        #expect(canvas.greenComponent > 0.7)
+        let items: [InventoryItem] = [.potion, .superPotion, .hyperPotion, .maxPotion, .antidote, .iceHeal]
+        let shop = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.medicine),
+            entries: items.map { .init(item: $0, detail: "¥1200", explanation: "포켓몬이나 기술을 골라 사용하세요.",
+                                      actionTitle: "구입", canAct: true) },
+            money: 3000, notice: nil, emptyMessage: "도구가 없습니다.", emptyAction: nil, onCancel: {}, action: { _ in })
+            .environment(\.hgssAssetBundle, bundle)
+        let shopImage = try render(HGSSGameShell(onClose: {}) { shop }, name: "game-panel-shop", size: HGSSGameShell<EmptyView>.size)
+        let shopBitmap = NSBitmapImageRep(cgImage: shopImage)
+        let shopTitle = try #require(shopBitmap.colorAt(x: 270, y: 20)?.usingColorSpace(.deviceRGB))
+        #expect(shopTitle.greenComponent < 0.4)
+    }
+
     private func pokemonSprite(_ bundle: Bundle) throws -> NSImage {
         let png = try #require(bundle.url(forResource: "1", withExtension: "png"))
         let json = try #require(bundle.url(forResource: "1", withExtension: "json"))
@@ -173,13 +210,13 @@ struct HGSSVisualAuditTests {
     }
 
     @discardableResult
-    private func render<V: View>(_ view: V, name: String) throws -> CGImage {
+    private func render<V: View>(_ view: V, name: String, size: CGSize = HGSS.Metrics.canvas) throws -> CGImage {
         let content = view.environment(\.colorScheme, .light).buttonStyle(HGSSButtonStyle())
-            .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height)
+            .frame(width: size.width, height: size.height)
         let renderer = ImageRenderer(content: content)
         renderer.scale = 1
         let image = try #require(renderer.cgImage)
-        #expect(image.width == 512 && image.height == 384)
+        #expect(image.width == Int(size.width) && image.height == Int(size.height))
         let data = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
         let directory = try artifactDirectory()
         try data.write(to: directory.appendingPathComponent("\(name).png"))
