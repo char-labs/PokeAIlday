@@ -63,7 +63,7 @@ private enum PopoverDestination: String, CaseIterable, Identifiable {
         case .party: "파티"
         case .battle: "배틀"
         case .bag: "가방"
-        case .store: "상점"
+        case .store: "프렌들리숍"
         case .badges: "배지"
         case .account: "계정"
         }
@@ -102,6 +102,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var showsDeviceSessions = false
     @State private var rosterReleaseChoice: UUID?
     @State private var storeCategory: InventoryCategory = .balls
+    @State private var shopNotice: String?
     @State private var evolutionTask: Task<Void, Never>?
     @State private var evolutionKeyMonitor: Any?
     @State private var isEvolving = false
@@ -318,23 +319,27 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 Button("닫기") { showsStatus = false }
                     .keyboardShortcut(.escape, modifiers: [])
             }
-            HStack(spacing: 3) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 4) {
                 ForEach(PopoverDestination.allCases) { item in
                     Button {
                         destination = item
                     } label: {
-                        VStack(spacing: 2) {
-                            Image(systemName: item.symbol).font(.caption)
-                            Text(item.title).font(.system(size: 9, weight: .semibold))
+                        HStack(spacing: 8) {
+                            Image(systemName: item.symbol)
+                                .frame(width: 30, height: 22)
+                                .background(Color(red: 0.85, green: 0.96, blue: 0.87))
+                                .foregroundStyle(Color(red: 0.07, green: 0.29, blue: 0.21))
+                            Text(item.title).font(.system(size: 11, weight: .bold))
                         }
                         .frame(maxWidth: .infinity, minHeight: 32)
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(destination == item ? Color.white : Color.primary)
-                    .pixelPanel(fill: destination == item ? Color(red: 0.18, green: 0.50, blue: 0.42) : Color(red: 0.88, green: 0.94, blue: 0.76), lineWidth: 1)
+                    .foregroundStyle(Color.white)
+                    .pixelPanel(fill: destination == item ? Color(red: 0.04, green: 0.48, blue: 0.29) : Color(red: 0.08, green: 0.68, blue: 0.39), lineWidth: 1)
                 }
             }
 
+            ScrollView {
             Group {
                 switch destination {
                 case .party: partyContent
@@ -346,6 +351,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
         }
         .padding(10)
         .background(Color(red: 0.68, green: 0.80, blue: 0.54))
@@ -628,7 +634,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private var storeContent: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Poké Mart", systemImage: "storefront.fill")
+                Label("프렌들리숍", systemImage: "storefront.fill")
                     .font(.headline)
                 Spacer()
                 Text("¥\(store.game.money)")
@@ -640,8 +646,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 }
             }
             .pickerStyle(.segmented)
-            ForEach(StoreCatalog.offers.filter { $0.item.category == storeCategory }) { offer in
+            ForEach(StoreCatalog.offers.filter { $0.item.category == storeCategory && $0.item != .ether && $0.item != .maxEther }) { offer in
                 storeOfferRow(offer)
+            }
+            if let shopNotice {
+                Text(shopNotice)
+                    .font(.caption.weight(.semibold))
+                    .accessibilityAddTraits(.updatesFrequently)
             }
         }
         .accessibilityElement(children: .contain)
@@ -659,8 +670,15 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button(unlocked ? "구매" : "잠김") { store.purchase(offer.item) }
-                .disabled(!unlocked || store.game.money < offer.price)
+            Button(unlocked ? "구매" : "잠김") {
+                if store.game.money < offer.price {
+                    shopNotice = "잔액이 부족합니다. 필요한 금액: ¥\(offer.price)"
+                } else {
+                    store.purchase(offer.item)
+                    shopNotice = "\(offer.item.displayName)을 구매했습니다."
+                }
+            }
+                .disabled(!unlocked)
         }
         .padding(.vertical, 3)
     }
