@@ -113,6 +113,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var showsDeviceSessions = false
     @State private var rosterReleaseChoice: UUID?
     @State private var storeCategory: InventoryCategory = .balls
+    @State private var bagCategory: InventoryCategory = .medicine
     @State private var shopNotice: String?
     @State private var evolutionTask: Task<Void, Never>?
     @State private var evolutionKeyMonitor: Any?
@@ -681,90 +682,53 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var storeContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Label("프렌들리숍", systemImage: "storefront.fill")
-                    .font(HGSS.font(18, bold: true))
-                Spacer()
-                Text("¥\(store.game.money)")
-                    .font(HGSS.font(18))
-            }
-            HGSSChoiceTabs(values: InventoryCategory.allCases, selection: $storeCategory, title: { $0.displayName })
-            if store.serverStoreOffers.isEmpty {
-                Text("상품 정보를 불러오려면 서버 연결을 확인해 주세요.").font(HGSS.font(14))
-            }
-            ForEach(store.serverStoreOffers.filter { $0.item.category == storeCategory && $0.item != .ether && $0.item != .maxEther }) { offer in
-                storeOfferRow(offer)
-            }
-            if let shopNotice {
-                Text(shopNotice)
-                    .font(HGSS.font(14, bold: true))
-                    .accessibilityAddTraits(.updatesFrequently)
-            }
+        let offers = store.serverStoreOffers.filter {
+            $0.item.category == storeCategory && $0.item != .ether && $0.item != .maxEther
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("상점, 보유 금액 \(store.game.money)엔")
-    }
-
-    private func storeOfferRow(_ offer: StoreOffer) -> some View {
         let level = store.game.active?.progression.profile.level ?? 0
-        let unlocked = offer.isUnlocked(badgeTier: store.game.gymBadgeTier, petLevel: level)
-        return HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(offer.item.displayName).font(HGSS.font(16, bold: true))
-                Text("배지 \(offer.requiredBadgeTier) · Lv.\(offer.requiredPetLevel) · ¥\(offer.price)")
-                    .font(HGSS.font(14))
-                    .foregroundStyle(.secondary)
+        return HGSSItemBrowser(
+            categories: InventoryCategory.allCases, category: $storeCategory,
+            entries: offers.map { offer in
+                let unlocked = offer.isUnlocked(badgeTier: store.game.gymBadgeTier, petLevel: level)
+                return .init(item: offer.item, detail: "¥\(offer.price)",
+                    explanation: "보유 ×\(store.game.inventory.quantity(of: offer.item)) · 배지 \(offer.requiredBadgeTier) / Lv.\(offer.requiredPetLevel)",
+                    actionTitle: unlocked ? "구입" : "잠김", canAct: unlocked)
+            },
+            money: store.game.money, notice: shopNotice,
+            emptyMessage: "상품이 없습니다. 서버 연결과 상품 정보를 확인해 주세요.",
+            emptyAction: nil
+        ) { item in
+            guard let offer = offers.first(where: { $0.item == item }) else { return }
+            if store.game.money < offer.price {
+                shopNotice = "잔액이 부족합니다. 필요한 금액: ¥\(offer.price)"
+            } else {
+                store.purchase(item)
+                shopNotice = "\(item.displayName) 구매를 요청했습니다."
             }
-            Spacer()
-            Button(unlocked ? "구매" : "잠김") {
-                if store.game.money < offer.price {
-                    shopNotice = "잔액이 부족합니다. 필요한 금액: ¥\(offer.price)"
-                } else {
-                    store.purchase(offer.item)
-                    shopNotice = "\(offer.item.displayName) 구매를 요청했습니다."
-                }
-            }
-                .disabled(!unlocked)
         }
-        .padding(.vertical, 3)
-        .padding(.horizontal, 8)
-        .background(HGSS.paper)
-        .overlay(alignment: .bottom) { Rectangle().fill(HGSS.slate).frame(height: 2) }
+        .onChange(of: storeCategory) { _, _ in shopNotice = nil }
+        .accessibilityLabel("프렌들리숍, 보유 금액 \(store.game.money)엔")
     }
 
     private var bagContent: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Label(bagRecoveryOnly ? "회복 도구" : "가방", systemImage: "bag.fill").font(HGSS.font(18, bold: true))
-                Spacer()
-                if bagRecoveryOnly { Button("전체 도구") { bagRecoveryOnly = false } }
-            }
-            if bagRecoveryOnly && store.game.inventory.items(in: .medicine).isEmpty && store.game.inventory.items(in: .pp).isEmpty {
-                Text("보유한 회복 도구가 없습니다. 프렌들리숍에서 구입할 수 있습니다.")
-                    .font(HGSS.font(14)).fixedSize(horizontal: false, vertical: true)
-                Button("프렌들리숍으로") { destination = .store; storeCategory = .medicine }
-            }
-            ForEach(InventoryCategory.allCases.filter { !bagRecoveryOnly || $0 != .balls }) { category in
-                let items = store.game.inventory.items(in: category)
-                if !items.isEmpty {
-                    Text(category.displayName).font(HGSS.font(14, bold: true)).foregroundStyle(.secondary)
-                    ForEach(items) { item in
-                        HStack {
-                            Text("▶").font(HGSS.font(14)).foregroundStyle(HGSS.coral)
-                            Text(item.displayName)
-                            Spacer()
-                            Text("×\(store.game.inventory.quantity(of: item))")
-                                .font(HGSS.font(14))
-                            if item.category != .balls {
-                                Button("대상 선택") { selectedRecoveryItem = item }
-                            }
-                        }
-                        .padding(8)
-                        .background(HGSS.paper)
-                        .overlay(alignment: .bottom) { Rectangle().fill(HGSS.slate).frame(height: 2) }
-                    }
-                }
+        let categories = InventoryCategory.allCases.filter { !bagRecoveryOnly || $0 != .balls }
+        let category = bagRecoveryOnly && bagCategory == .balls ? InventoryCategory.medicine : bagCategory
+        return VStack(spacing: 4) {
+            HGSSItemBrowser(
+                categories: categories,
+                category: Binding(get: { category }, set: { bagCategory = $0 }),
+                entries: store.game.inventory.items(in: category).map { item in
+                    .init(item: item, detail: "×\(store.game.inventory.quantity(of: item))",
+                        explanation: item.category == .balls ? "야생 포켓몬과의 배틀에서 사용할 수 있습니다." : "포켓몬이나 기술을 골라 사용하세요.",
+                        actionTitle: item.category == .balls ? "배틀용" : "사용",
+                        canAct: item.category != .balls)
+                },
+                money: nil, notice: nil,
+                emptyMessage: "이 포켓에는 도구가 없습니다. 프렌들리숍에서 구입할 수 있습니다.",
+                emptyAction: { destination = .store; storeCategory = category }
+            ) { selectedRecoveryItem = $0 }
+            if bagRecoveryOnly {
+                Button("전체 도구 보기") { bagRecoveryOnly = false }
             }
         }
     }

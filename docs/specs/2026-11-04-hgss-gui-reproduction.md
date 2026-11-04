@@ -11,6 +11,17 @@ The user requested reproduction of HeartGold's actual GUI rather than a generic 
 
 The single-screen popover keeps the DS 256:192 ratio at 512×384 points. Party, summary, bag and shop reuse stepped frames, pixel typography and blue action controls. Menu navigation is collapsible to preserve space for six party members. The summary preserves status, calculated statistics, moves and representative-pet controls. Bag and shop retain server-provided availability and item targeting; no client-side policy is added for visual reasons.
 
+## Bag and shop extension
+
+The approved reproduction scope now includes the original HGSS touch-screen bag layout: pocket strip, two columns of three beveled slots, red/white selection outline, dotted empty slots, triangular paging controls and page count. The medicine and ball pocket glyphs are redrawn in blue/white on an integer pixel grid from the reference strip; the existing PP category is retained as a third supported tab rather than inventing unsupported game systems.
+
+- Bag reference: https://guidestrats.com/pokemon-hgss-apricorn-box/ (Key Items pocket screenshot).
+- HGSS shop grid reference: https://guidestrats.com/pokemon-hgss-pokeathlon/ (Athlete Shop prize exchange).
+- Shared original shop implementation: https://github.com/pret/pokeheartgold/blob/master/src/overlay_03/shop_menu.c — normal marts and Pokéathlon shops share the six-slot windows, item description path and graphics loading. This supports reusing the referenced shop grid for the normal mart; it does not imply that every currency or purchase dialog is identical.
+- Pocket icons: https://archives.bulbagarden.net/wiki/Category:HeartGold_and_SoulSilver_Bag_pocket_sprites
+
+The shop uses the blue HGSS shop grid with server prices and wallet balance. The bag uses the category color with owned quantities. Selecting a slot highlights it and exposes a separate explicit action and description panel. Purchase still sends a single server command; selecting a recovery tool still opens server-validated party targeting. Ball items remain usable only during battle. Empty/loading-unavailable data, insufficient funds, locked offers, changing pockets, page changes and inventory depletion must remain usable. Page indices are clamped and selections are cleared when their items disappear. The single-screen port adds a compact description/action panel where the original DS could use its other screen.
+
 ## Verification boundary
 
-Build and automated tests verify integration. The macOS application must not be launched for this work, as requested by the user. Therefore rendered visual equivalence has not been verified. Existing battle sprites remain in use instead of importing the original party miniature sprites. Bag/shop currently adapt the shared visual language rather than reproduce every original screen pixel. These limitations must not be described as an exact pixel-for-pixel copy.
+Build and automated tests verify integration. The macOS application must not be launched for this work, as requested by the user. Therefore rendered visual equivalence has not been verified. Existing battle sprites remain in use instead of importing the original party miniature sprites. The bag/shop now reproduce the referenced touch-screen grid structure, with the single-screen adaptations above; this must not be described as verified pixel-for-pixel equivalence or reproduction of every Poké Mart dialog.

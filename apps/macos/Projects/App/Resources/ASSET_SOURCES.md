@@ -12,3 +12,11 @@ The Pokémon sprite import contains numbered Gen 1 sprite image files and matchi
 - Distribution: https://unpkg.com/galmuri@2.39.2/dist/ (unmodified font files).
 - License: SIL Open Font License 1.1; bundled as `Fonts/Galmuri-LICENSE.txt`.
 - Registered at process startup through Core Text; the pixel interface uses the regular and bold PostScript names.
+
+## Item sprites
+
+- `ItemSprites/item-*.png`: 16 unmodified item images from PokeAPI/sprites, pinned commit `1b3b7c0a538dd2226ae08d0d2f8955125075bbd4`.
+- Source directory: https://github.com/PokeAPI/sprites/tree/1b3b7c0a538dd2226ae08d0d2f8955125075bbd4/sprites/items
+- Pokémon artwork belongs to its original rights holders; repository availability does not grant an independent artwork license. This app retains its unofficial, non-commercial fan-project scope.
+- Images are bundled locally and rendered with nearest-neighbor interpolation; there is no runtime image download.
+- Pocket glyphs are drawn in code from the HGSS blue/white icon reference, not imported binaries.
