@@ -1,7 +1,6 @@
 package com.pokeailday.battle.infrastructure.persistence.command
 
 import com.pokeailday.battle.domain.BattleSeed
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
@@ -12,9 +11,9 @@ import javax.crypto.spec.SecretKeySpec
 
 @Component
 class BattleSeedCipher(
-    @Value("\${pokeailday.battle.seed-encryption-key}") encodedKey: String,
+    properties: BattleEncryptionProperties,
 ) {
-    private val key = SecretKeySpec(Base64.getDecoder().decode(encodedKey), "AES")
+    private val key = SecretKeySpec(Base64.getDecoder().decode(properties.seedEncryptionKey), "AES")
 
     init {
         require(key.encoded.size == 32) { "pokeailday.battle.seed-encryption-key must be a Base64-encoded 256-bit key" }

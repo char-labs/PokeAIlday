@@ -2,6 +2,7 @@ package com.pokeailday.battle.infrastructure.persistence.command
 
 import com.pokeailday.battle.domain.Battle
 import com.pokeailday.battle.domain.BattleStatus
+import com.pokeailday.platform.persistence.BaseEntity
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
@@ -9,7 +10,6 @@ import jakarta.persistence.Table
 import jakarta.persistence.Version
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
-import com.pokeailday.platform.persistence.BaseEntity
 import tools.jackson.databind.ObjectMapper
 import java.util.UUID
 
@@ -41,12 +41,16 @@ class BattleEntity(
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "state_snapshot", nullable = false)
     var stateSnapshot: String = "{}",
-): BaseEntity() {
+) : BaseEntity() {
     @Version
     @Column(nullable = false)
     var version: Long = 0
 
-    fun apply(battle: Battle, cipher: BattleSeedCipher, objectMapper: ObjectMapper) {
+    fun apply(
+        battle: Battle,
+        cipher: BattleSeedCipher,
+        objectMapper: ObjectMapper,
+    ) {
         val snapshot = battle.snapshot()
         id = snapshot.id
         ownerId = snapshot.ownerId
@@ -64,45 +68,13 @@ class BattleEntity(
     companion object {
         const val RNG_ALGORITHM_VERSION = "sha256-purpose-v1"
 
-        fun from(battle: Battle, cipher: BattleSeedCipher, objectMapper: ObjectMapper): BattleEntity =
+        fun from(
+            battle: Battle,
+            cipher: BattleSeedCipher,
+            objectMapper: ObjectMapper,
+        ): BattleEntity =
             BattleEntity().also { entity ->
                 entity.apply(battle, cipher, objectMapper)
             }
     }
 }
-
-@Entity
-@Table(name = "battle_events")
-class BattleEventEntity(
-    @Id
-    @jakarta.persistence.GeneratedValue(strategy = jakarta.persistence.GenerationType.IDENTITY)
-    var id: Long? = null,
-    @Column(name = "battle_id", nullable = false)
-    var battleId: UUID = UUID.randomUUID(),
-    @Column(nullable = false)
-    var sequence: Long = 0,
-    @Column(name = "event_type", nullable = false)
-    var eventType: String = "",
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(nullable = false)
-    var payload: String = "{}",
-)
-
-@Entity
-@Table(name = "battle_command_receipts")
-class BattleCommandReceiptEntity(
-    @Id
-    @jakarta.persistence.GeneratedValue(strategy = jakarta.persistence.GenerationType.IDENTITY)
-    var id: Long? = null,
-    @Column(name = "battle_id", nullable = false)
-    var battleId: UUID = UUID.randomUUID(),
-    @Column(name = "command_id", nullable = false)
-    var commandId: UUID = UUID.randomUUID(),
-    @Column(name = "command_type", nullable = false)
-    var commandType: String = "",
-    @Column(name = "resulting_state_version", nullable = false)
-    var resultingStateVersion: Long = 0,
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(nullable = false)
-    var result: String = "{}",
-)

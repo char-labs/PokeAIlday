@@ -10,13 +10,14 @@ import org.junit.jupiter.api.assertThrows
 import java.util.UUID
 
 class BattleTest {
-    private val rules = BattleRules(
-        version = "npc-v1",
-        playerHitPoints = 10,
-        opponentHitPoints = 10,
-        minimumStrikeDamage = 2,
-        maximumStrikeDamage = 2,
-    )
+    private val rules =
+        BattleRules(
+            version = "npc-v1",
+            playerHitPoints = 10,
+            opponentHitPoints = 10,
+            minimumStrikeDamage = 2,
+            maximumStrikeDamage = 2,
+        )
 
     @Test
     fun `same seed and action resolve to the same ordered events`() {
@@ -61,12 +62,13 @@ class BattleTest {
 
     @Test
     fun `seed is revealed only after the terminal turn`() {
-        val battle = Battle.start(
-            id = UUID.randomUUID(),
-            ownerId = UUID.randomUUID(),
-            rules = rules.copy(opponentHitPoints = 2),
-            seed = BattleSeed.fromUtf8("test-seed"),
-        )
+        val battle =
+            Battle.start(
+                id = UUID.randomUUID(),
+                ownerId = UUID.randomUUID(),
+                rules = rules.copy(opponentHitPoints = 2),
+                seed = BattleSeed.fromUtf8("test-seed"),
+            )
 
         assertNull(battle.snapshot().seedReveal)
         assertNotEquals(BattleStatus.WON, battle.snapshot().status)
@@ -78,10 +80,11 @@ class BattleTest {
         assertTrue(result.events.any { it is BattleEvent.BattleSeedRevealed })
     }
 
-    private fun newBattle() = Battle.start(
-        id = UUID.fromString("00000000-0000-0000-0000-000000000001"),
-        ownerId = UUID.fromString("00000000-0000-0000-0000-000000000002"),
-        rules = rules,
-        seed = BattleSeed.fromUtf8("test-seed"),
-    )
+    private fun newBattle() =
+        Battle.start(
+            id = UUID.fromString("00000000-0000-0000-0000-000000000001"),
+            ownerId = UUID.fromString("00000000-0000-0000-0000-000000000002"),
+            rules = rules,
+            seed = BattleSeed.fromUtf8("test-seed"),
+        )
 }

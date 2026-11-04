@@ -1,0 +1,448 @@
+package com.pokeailday.battle.domain
+
+import com.pokeailday.battle.api.CombatEvent
+import com.pokeailday.battle.api.CombatantState
+import com.pokeailday.battle.api.HgssCombatEngine
+import com.pokeailday.battle.api.MoveExecution
+import com.pokeailday.catalog.api.BattleCatalogRules
+import com.pokeailday.catalog.api.MoveDefinition
+import java.util.random.RandomGenerator
+
+/** Pure single-move rules. Persistence, ownership and command receipts stay in the application adapter. */
+class HgssCombatRules : HgssCombatEngine {
+    companion object {
+        val stageNames = listOf("attack", "defense", "special-attack", "special-defense", "speed", "accuracy", "evasion")
+
+        fun staged(
+            value: Int,
+            stage: Int,
+            base: Int = 2,
+        ): Int {
+            val s = stage.coerceIn(-6, 6)
+            return (if (s >= 0) value.toLong() * (base + s) / base else value.toLong() * base / (base - s)).toInt().coerceAtLeast(1)
+        }
+    }
+
+    override fun goesFirst(
+        a: CombatantState,
+        moveA: MoveDefinition,
+        b: CombatantState,
+        moveB: MoveDefinition,
+        rng: RandomGenerator,
+    ): Boolean {
+        if (moveA.priority != moveB.priority) return moveA.priority > moveB.priority
+
+        fun speed(p: CombatantState) = (p.stat("speed") / if (p.status == "paralysis") 4 else 1).coerceAtLeast(1)
+        return if (speed(a) == speed(b)) rng.nextBoolean() else speed(a) > speed(b)
+    }
+
+    override fun execute(
+        user: CombatantState,
+        target: CombatantState,
+        move: MoveDefinition,
+        rules: BattleCatalogRules,
+        rng: RandomGenerator,
+    ): MoveExecution {
+        require(move.supported) { "Unsupported move effect" }
+        val events = mutableListOf<CombatEvent>()
+
+        fun text(
+            p: CombatantState,
+            message: String,
+        ) = events.add(CombatEvent("status", p.side, p.hp, p.hp, p.maximumHP, message = message))
+
+        fun faint(p: CombatantState) {
+            if (p.hp == 0) events.add(CombatEvent("faint", p.side, 0, 0, p.maximumHP))
+        }
+
+        fun change(
+            p: CombatantState,
+            stat: String,
+            delta: Int,
+        ) {
+            val before = (p.stages[stat] ?: 0).coerceIn(-6, 6)
+            val after = (before + delta).coerceIn(-6, 6)
+            p.stages[stat] = after
+            events.add(
+                CombatEvent(
+                    "stat",
+                    p.side,
+                    p.hp,
+                    p.hp,
+                    p.maximumHP,
+                    move.displayName,
+                    "${p.name}: $stat ${if (after == before) {
+                        "변화 없음"
+                    } else if (after > before) {
+                        "+${after - before}"
+                    } else {
+                        "${after - before}"
+                    }}",
+                    stat = stat,
+                    stages =
+                        after - before,
+                ),
+            )
+        }
+        if (user.hp <= 0) return MoveExecution(false, emptyList())
+        if (user.conditions.remove("flinch") != null) {
+            text(user, "${user.name}은 풀죽어서 움직이지 못했다!")
+            return MoveExecution(false, events)
+        }
+        if (user.status == "sleep") {
+            val left = (user.conditions["sleep"] ?: (rng.nextInt(4) + 2)) - 1
+            if (left > 0) {
+                user.conditions["sleep"] = left
+                text(user, "${user.name}은 잠들어 있다.")
+                return MoveExecution(false, events)
+            }
+            user.status = null
+            user.conditions.remove("sleep")
+            text(user, "${user.name}이 잠에서 깨어났다!")
+        }
+        if (user.status == "freeze") {
+            if (move.effectId == 126 || move.effectId == 254 || rng.nextInt(100) < 20) {
+                user.status = null
+                text(user, "얼음이 녹았다!")
+            } else {
+                text(user, "얼어서 움직이지 못한다!")
+                return MoveExecution(false, events)
+            }
+        }
+        if (user.status == "paralysis" && rng.nextInt(4) == 0) {
+            text(user, "몸이 저려서 움직일 수 없다!")
+            return MoveExecution(false, events)
+        }
+        user.conditions["confusion"]?.let { turns ->
+            if (turns <= 1) {
+                user.conditions.remove("confusion")
+                text(user, "혼란이 풀렸다!")
+            } else {
+                user.conditions["confusion"] = turns - 1
+                if (rng.nextInt(2) == 0) {
+                    val before = user.hp
+                    var amount = (2L * user.level / 5 + 2) * 40 * user.stat("attack") / user.stat("defense") / 50
+                    if (user.status == "burn") amount /= 2
+                    amount += 2
+                    amount = (amount * rng.nextInt(85, 101) / 100).coerceAtLeast(1)
+                    user.hp = (user.hp - amount.toInt()).coerceAtLeast(0)
+                    events.add(CombatEvent("status", user.side, before, user.hp, user.maximumHP, message = "혼란으로 자신을 공격했다!"))
+                    faint(user)
+                    return MoveExecution(false, events)
+                }
+            }
+        }
+        val aimsAtOpponent =
+            move.damageClass != "status" ||
+                (
+                    !move.selfStats &&
+                        move.handler !in
+                        setOf("heal", "rest", "splash", "reset-stages", "escape", "copy-stages", "swap-offense", "swap-defense")
+                )
+        val alwaysHits = move.accuracy == null || move.effectId == 18
+        val accuracy =
+            if (alwaysHits) {
+                100
+            } else {
+                val net = ((user.stages["accuracy"] ?: 0) - (target.stages["evasion"] ?: 0)).coerceIn(-6, 6)
+                staged(move.accuracy!!, net, 3)
+            }
+        if (aimsAtOpponent && !alwaysHits && rng.nextInt(100) >= accuracy) {
+            events.add(
+                CombatEvent(
+                    "move",
+                    user.side,
+                    target.hp,
+                    target.hp,
+                    target.maximumHP,
+                    move.name,
+                    "${user.name}의 ${move.displayName}! 공격은 빗나갔다!",
+                    missed = true,
+                ),
+            )
+            return MoveExecution(true, events)
+        }
+        if (move.handler == "escape") {
+            text(user, "${user.name}은 도망쳤다!")
+            return MoveExecution(true, events, true)
+        }
+        if (move.handler == "splash") {
+            text(user, "그러나 아무 일도 일어나지 않았다!")
+            return MoveExecution(true, events)
+        }
+        if (move.handler ==
+            "reset-stages"
+        ) {
+            user.stages.clear()
+            target.stages.clear()
+            text(user, "모든 능력치 변화가 원래대로 돌아갔다!")
+            return MoveExecution(true, events)
+        }
+        if (move.handler ==
+            "copy-stages"
+        ) {
+            user.stages.clear()
+            user.stages.putAll(target.stages)
+            text(user, "능력치 변화를 복사했다!")
+            return MoveExecution(true, events)
+        }
+        if (move.handler.startsWith("swap-")) {
+            val stats = if (move.handler == "swap-offense") listOf("attack", "special-attack") else listOf("defense", "special-defense")
+            for (stat in stats) {
+                val old =
+                    user.stages[stat] ?: 0
+                user.stages[stat] = target.stages[stat] ?: 0
+                target.stages[stat] = old
+            }
+            text(user, "능력치 변화를 교환했다!")
+            return MoveExecution(true, events)
+        }
+        if (move.handler in setOf("heal", "rest")) {
+            if (user.hp >= user.maximumHP) {
+                text(user, "HP가 가득 차 있어 효과가 없었다!")
+                return MoveExecution(true, events)
+            }
+            val before = user.hp
+            user.hp = if (move.handler == "rest") user.maximumHP else (user.hp + user.maximumHP / 2).coerceAtMost(user.maximumHP)
+            if (move.handler == "rest") {
+                user.status = "sleep"
+                user.conditions.remove("toxic")
+                user.conditions["sleep"] = 3
+            }
+            events.add(CombatEvent("recovery", user.side, before, user.hp, user.maximumHP, move.name, "${user.name}의 HP가 회복되었다!"))
+            return MoveExecution(true, events)
+        }
+        if (move.handler in setOf("stage", "minimize", "swagger", "memento", "charge", "stockpile")) {
+            val recipient = if (move.selfStats) user else target
+            if (move.handler == "stockpile" && (user.conditions["stockpile"] ?: 0) >= 3) {
+                text(user, "더는 비축할 수 없다!")
+                return MoveExecution(true, events)
+            }
+            for (c in move.statChanges) change(recipient, c.stat, c.change)
+            when (move.handler) {
+                "minimize" -> {
+                    user.conditions["minimize"] = 1
+                }
+
+                "stockpile" -> {
+                    user.conditions["stockpile"] = (user.conditions["stockpile"] ?: 0) + 1
+                }
+
+                "swagger" -> {
+                    if (!target.conditions.containsKey("confusion")) {
+                        target.conditions["confusion"] = rng.nextInt(4) + 2
+                        text(target, "혼란에 빠졌다!")
+                    }
+                }
+
+                "charge" -> {
+                    user.conditions["charge"] = 2
+                }
+
+                "memento" -> {
+                    user.hp = 0
+                    faint(user)
+                }
+            }
+            return MoveExecution(true, events)
+        }
+
+        fun ailment(): Boolean {
+            val status = move.ailment ?: return false
+            if (target.hp <= 0) return false
+            if (status == "confusion") {
+                if (target.conditions.containsKey("confusion") ||
+                    (move.damageClass != "status" && rng.nextInt(100) >= move.ailmentChance)
+                ) {
+                    return false
+                }
+                target.conditions["confusion"] = rng.nextInt(4) + 2
+                text(target, "혼란에 빠졌다!")
+                return true
+            }
+            if (target.status != null) return false
+            if ((status == "poison" && target.types.any { it in setOf("poison", "steel") }) ||
+                (status == "burn" && "fire" in target.types) || (status == "freeze" && "ice" in target.types) ||
+                (move.identifier == "thunder-wave" && "ground" in target.types)
+            ) {
+                return false
+            }
+            if (move.damageClass != "status" && rng.nextInt(100) >= move.ailmentChance) return false
+            target.status = status
+            if (status == "sleep") target.conditions["sleep"] = rng.nextInt(4) + 2
+            if (move.effectId == 203) target.conditions["toxic"] = 1
+            text(target, "${target.name}: $status 상태가 되었다!")
+            return true
+        }
+        if (move.handler == "ailment") {
+            if (!ailment()) text(target, "그러나 효과가 없었다!")
+            return MoveExecution(true, events)
+        }
+        val fixed = move.handler in setOf("fixed-level", "fixed-20", "fixed-40", "half-hp")
+        val typeFactor = if (move.handler == "struggle") 100 else rules.effectiveness(move.type, target.types)
+        val factor = if (fixed && typeFactor != 0) 100 else typeFactor
+        if (factor == 0) {
+            events.add(CombatEvent("move", user.side, target.hp, target.hp, target.maximumHP, move.name, "효과가 없다!", effectiveness = 0))
+            if (move.handler == "self-faint") {
+                user.hp = 0
+                faint(user)
+            }
+            return MoveExecution(true, events)
+        }
+        val hits =
+            when (move.handler) {
+                "double" -> {
+                    2
+                }
+
+                "multi" -> {
+                    val roll = rng.nextInt(8)
+                    if (roll <
+                        3
+                    ) {
+                        2
+                    } else if (roll < 6) {
+                        3
+                    } else if (roll == 6) {
+                        4
+                    } else {
+                        5
+                    }
+                }
+
+                else -> {
+                    1
+                }
+            }
+        var totalDamage = 0
+        for (hit in 0 until hits) {
+            if (target.hp == 0) break
+            val critical =
+                !fixed && rng.nextInt(
+                    when (move.critStage.coerceIn(0, 4)) {
+                        0 -> 16
+                        1 -> 8
+                        2 -> 4
+                        3 -> 3
+                        else -> 2
+                    },
+                ) == 0
+            val damage = damage(user, target, move, rules, rng.nextInt(85, 101), critical)
+            val before = target.hp
+            target.hp = (target.hp - damage).coerceAtLeast(0)
+            totalDamage += before - target.hp
+            events.add(
+                CombatEvent(
+                    "move",
+                    user.side,
+                    before,
+                    target.hp,
+                    target.maximumHP,
+                    move.name,
+                    "${user.name}의 ${move.displayName}!" +
+                        when {
+                            factor > 100 -> " 효과가 굉장했다! ${factor / 100}배"
+                            factor < 100 -> " 효과가 별로인 듯하다…"
+                            else -> ""
+                        },
+                    factor,
+                    critical,
+                ),
+            )
+            if (target.status == "freeze" && move.type == "fire") {
+                target.status = null
+                text(target, "얼음이 녹았다!")
+            }
+            ailment()
+        }
+        if (move.statChanges.isNotEmpty() && (target.hp > 0 || move.selfStats) && rng.nextInt(100) < move.statChance) {
+            for (c in move.statChanges) change(if (move.selfStats) user else target, c.stat, c.change)
+        }
+        if (target.hp > 0 && move.flinchChance > 0 && rng.nextInt(100) < move.flinchChance) target.conditions["flinch"] = 1
+        val before = user.hp
+        if (move.drain > 0) user.hp = (user.hp + maxOf(1, totalDamage * move.drain / 100)).coerceAtMost(user.maximumHP)
+        if (move.drain < 0) user.hp = (user.hp - maxOf(1, totalDamage * -move.drain / 100)).coerceAtLeast(0)
+        if (move.handler == "struggle") user.hp = (user.hp - maxOf(1, user.maximumHP / 4)).coerceAtLeast(0)
+        if (move.handler == "self-faint") user.hp = 0
+        if (user.hp !=
+            before
+        ) {
+            events.add(
+                CombatEvent(
+                    "recovery",
+                    user.side,
+                    before,
+                    user.hp,
+                    user.maximumHP,
+                    message =
+                        if (user.hp >
+                            before
+                        ) {
+                            "HP를 흡수했다!"
+                        } else {
+                            "반동 피해를 입었다!"
+                        },
+                ),
+            )
+        }
+        faint(target)
+        faint(user)
+        return MoveExecution(true, events)
+    }
+
+    override fun damage(
+        user: CombatantState,
+        target: CombatantState,
+        move: MoveDefinition,
+        rules: BattleCatalogRules,
+        randomPercent: Int,
+        critical: Boolean,
+    ): Int {
+        require(randomPercent in 85..100)
+        if (rules.effectiveness(move.type, target.types) == 0 && move.handler != "struggle") return 0
+        when (move.handler) {
+            "fixed-level" -> return user.level
+
+            "fixed-20" -> return 20
+
+            "fixed-40" -> return 40
+
+            "half-hp" -> return maxOf(
+                1,
+                target.hp / 2,
+            )
+        }
+        val physical = move.damageClass == "physical"
+        val attackName = if (physical) "attack" else "special-attack"
+        val defenseName = if (physical) "defense" else "special-defense"
+        val attackStage = user.stages[attackName] ?: 0
+        val defenseStage = target.stages[defenseName] ?: 0
+        val attack = staged(user.stats[if (physical) 1 else 3], if (critical) maxOf(0, attackStage) else attackStage)
+        var defense = staged(target.stats[if (physical) 2 else 4], if (critical) minOf(0, defenseStage) else defenseStage)
+        if (move.handler == "self-faint") defense = maxOf(1, defense / 2)
+        var power = move.power
+        if (move.effectId == 151 && target.conditions.containsKey("minimize")) power *= 2
+        if (move.type == "electric" && user.conditions.containsKey("charge")) power *= 2
+        var value = (2L * user.level / 5 + 2) * power * attack / defense / 50
+        if (physical && user.status == "burn") value /= 2
+        value += 2
+        if (critical) value *= 2
+        value = value * randomPercent / 100
+        if (move.type in user.types && move.handler != "struggle") value = value * 3 / 2
+        if (move.handler != "struggle") for (type in target.types) value = value * rules.effectiveness(move.type, listOf(type)) / 100
+        return value.coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
+    }
+
+    override fun endTurn(p: CombatantState): List<CombatEvent> {
+        p.conditions.remove("flinch")
+        p.conditions["charge"]?.let { if (it <= 1) p.conditions.remove("charge") else p.conditions["charge"] = it - 1 }
+        if (p.hp == 0 || p.status !in setOf("poison", "burn")) return emptyList()
+        val before = p.hp
+        val toxic = p.conditions["toxic"]
+        val amount = if (toxic != null) maxOf(1, p.maximumHP / 16) * toxic else maxOf(1, p.maximumHP / 8)
+        p.hp = (p.hp - amount).coerceAtLeast(0)
+        if (toxic != null) p.conditions["toxic"] = minOf(15, toxic + 1)
+        val event = CombatEvent("status", p.side, before, p.hp, p.maximumHP, message = "${p.name}은 ${p.status} 피해를 입었다!")
+        return listOf(event) + if (p.hp == 0) listOf(CombatEvent("faint", p.side, 0, 0, p.maximumHP)) else emptyList()
+    }
+}

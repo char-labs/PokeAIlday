@@ -15,23 +15,3 @@ data class BattleRules(
         require(maximumStrikeDamage >= minimumStrikeDamage)
     }
 }
-
-enum class BattleAction {
-    STRIKE,
-}
-
-enum class BattleStatus {
-    ACTIVE,
-    WON,
-    LOST,
-}
-
-enum class Combatant {
-    PLAYER,
-    OPPONENT,
-}
-
-class StaleBattleVersion(
-    expected: Long,
-    actual: Long,
-) : IllegalStateException("Expected battle state version $expected, but was $actual")

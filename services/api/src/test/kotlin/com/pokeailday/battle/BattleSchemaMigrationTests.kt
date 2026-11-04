@@ -12,7 +12,8 @@ class BattleSchemaMigrationTests {
     fun `battle foundation tables are created and event sequence is unique per battle`() {
         PostgreSQLContainer("postgres:18-alpine").use { postgres ->
             postgres.start()
-            Flyway.configure()
+            Flyway
+                .configure()
                 .dataSource(postgres.jdbcUrl, postgres.username, postgres.password)
                 .locations("classpath:migrations")
                 .load()
@@ -20,17 +21,19 @@ class BattleSchemaMigrationTests {
 
             postgres.createConnection("").use { connection ->
                 connection.createStatement().use { statement ->
-                    val tables = statement.executeQuery(
-                        """
-                        select table_name
-                        from information_schema.tables
-                        where table_schema = 'public'
-                        """.trimIndent(),
-                    ).use { result ->
-                        buildSet {
-                            while (result.next()) add(result.getString("table_name"))
-                        }
-                    }
+                    val tables =
+                        statement
+                            .executeQuery(
+                                """
+                                select table_name
+                                from information_schema.tables
+                                where table_schema = 'public'
+                                """.trimIndent(),
+                            ).use { result ->
+                                buildSet {
+                                    while (result.next()) add(result.getString("table_name"))
+                                }
+                            }
                     assertEquals(
                         setOf("rulesets", "battles", "battle_events", "battle_command_receipts"),
                         tables.intersect(setOf("rulesets", "battles", "battle_events", "battle_command_receipts")),

@@ -2,29 +2,6 @@ package com.pokeailday.battle.domain
 
 import java.util.UUID
 
-data class BattleSnapshot(
-    val id: UUID,
-    val ownerId: UUID,
-    val rulesetVersion: String,
-    val seedCommit: String,
-    val status: BattleStatus,
-    val stateVersion: Long,
-    val playerHitPoints: Int,
-    val opponentHitPoints: Int,
-    val seedReveal: String?,
-)
-
-data class BattleCommandResult(
-    val snapshot: BattleSnapshot,
-    val events: List<BattleEvent>,
-    val replayed: Boolean,
-)
-
-data class BattleCommandReceipt(
-    val commandId: UUID,
-    val result: BattleCommandResult,
-)
-
 class Battle private constructor(
     private val id: UUID,
     private val ownerId: UUID,
@@ -66,32 +43,35 @@ class Battle private constructor(
         }
         stateVersion += 1
 
-        val result = BattleCommandResult(
-            snapshot = snapshot(),
-            events = events.filter { it.sequence >= firstSequence },
-            replayed = false,
-        )
+        val result =
+            BattleCommandResult(
+                snapshot = snapshot(),
+                events = events.filter { it.sequence >= firstSequence },
+                replayed = false,
+            )
         processedCommands[commandId] = result
         return result
     }
 
-    fun snapshot() = BattleSnapshot(
-        id = id,
-        ownerId = ownerId,
-        rulesetVersion = rules.version,
-        seedCommit = seed.commit,
-        status = status,
-        stateVersion = stateVersion,
-        playerHitPoints = playerHitPoints,
-        opponentHitPoints = opponentHitPoints,
-        seedReveal = seedReveal,
-    )
+    fun snapshot() =
+        BattleSnapshot(
+            id = id,
+            ownerId = ownerId,
+            rulesetVersion = rules.version,
+            seedCommit = seed.commit,
+            status = status,
+            stateVersion = stateVersion,
+            playerHitPoints = playerHitPoints,
+            opponentHitPoints = opponentHitPoints,
+            seedReveal = seedReveal,
+        )
 
     fun eventHistory(): List<BattleEvent> = events.toList()
 
-    fun commandReceipts(): List<BattleCommandReceipt> = processedCommands.map { (commandId, result) ->
-        BattleCommandReceipt(commandId, result)
-    }
+    fun commandReceipts(): List<BattleCommandReceipt> =
+        processedCommands.map { (commandId, result) ->
+            BattleCommandReceipt(commandId, result)
+        }
 
     internal fun seedForPersistence(): BattleSeed = seed
 
@@ -103,8 +83,11 @@ class Battle private constructor(
     ) {
         record { sequence -> BattleEvent.BattleActionAccepted(sequence, actor, action) }
         val damage = seed.roll(purpose, rules.minimumStrikeDamage, rules.maximumStrikeDamage)
-        if (target == Combatant.OPPONENT) opponentHitPoints = (opponentHitPoints - damage).coerceAtLeast(0)
-        else playerHitPoints = (playerHitPoints - damage).coerceAtLeast(0)
+        if (target == Combatant.OPPONENT) {
+            opponentHitPoints = (opponentHitPoints - damage).coerceAtLeast(0)
+        } else {
+            playerHitPoints = (playerHitPoints - damage).coerceAtLeast(0)
+        }
         val remaining = if (target == Combatant.OPPONENT) opponentHitPoints else playerHitPoints
         record { sequence -> BattleEvent.StrikeResolved(sequence, actor, target, damage, remaining) }
 
