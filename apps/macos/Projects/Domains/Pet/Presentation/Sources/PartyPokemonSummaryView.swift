@@ -13,6 +13,8 @@ struct PartyPokemonSummaryView: View {
     var onLearn: ((Int, Int) -> Void)? = nil
     var learningFeedback: String? = nil
     @State private var hidesLearning = false
+    @State private var inspectedMove: GameMove?
+    @State private var moveCursor = 0
     @State var page = SummaryPage.condition
 
     enum SummaryPage: String, CaseIterable {
@@ -38,7 +40,7 @@ struct PartyPokemonSummaryView: View {
               VStack(spacing: 6) {
                 HStack(spacing: 4) {
                     HGSSBallMark(pixelScale: 2)
-                    Text(pokemon.name).font(HGSS.font(18)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(PokemonDisplayName.name(for: pokemon.name)).font(HGSS.font(18)).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .padding(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -51,7 +53,7 @@ struct PartyPokemonSummaryView: View {
                 }
                 Text(pokemon.hp == 0 ? "기절" : pokemon.status?.displayName ?? "정상")
                     .font(HGSS.font(16))
-                Text(isActive ? "대표 펫" : "파티 포켓몬").font(HGSS.font(14))
+                Text(isActive ? "대표 펫" : "보유 포켓몬").font(HGSS.font(14))
                     .padding(4).background(HGSS.slate.opacity(0.35))
               }
               .frame(width: HGSS.ds(100))
@@ -59,7 +61,7 @@ struct PartyPokemonSummaryView: View {
             }
             Spacer(minLength: 0)
             HStack {
-                Button("파티로") { onBack() }
+                Button("포켓몬으로") { onBack() }
                 Spacer()
                 Button("회복 도구") { onHeal() }
                 Button(isActive ? "현재 대표 펫" : "대표 펫으로 변경") { onChooseActive() }
@@ -74,12 +76,23 @@ struct PartyPokemonSummaryView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(pokemon.name) 상태")
         .overlay {
+            if let inspectedMove {
+                MoveInformationPanel(move: inspectedMove, onClose: { self.inspectedMove = nil })
+            }
+        }
+        .overlay {
             if !hidesLearning, let move = pokemon.learning?.pending.first, let onLearn {
                 MoveLearningPanel(pokemon: pokemon, move: move, onLearn: onLearn, onLater: { hidesLearning = true }, feedback: learningFeedback)
             }
         }
         .gameKeyboard(priority: 20) { key in
             switch key {
+            case .up, .down:
+                guard page == .moves, !pokemon.moves.isEmpty else { return false }
+                moveCursor = min(max(moveCursor + (key == .up ? -1 : 1), 0), pokemon.moves.count - 1)
+            case .confirm:
+                guard page == .moves, pokemon.moves.indices.contains(moveCursor) else { return false }
+                inspectedMove = pokemon.moves[moveCursor]
             case .cancel, .back: onBack()
             case .left, .right:
                 let pages = SummaryPage.allCases
@@ -93,6 +106,13 @@ struct PartyPokemonSummaryView: View {
             return true
         }
         .onChange(of: pokemon.learning?.pending.first?.moveId) { _, _ in hidesLearning = false }
+        .onChange(of: pokemon.moves.count) { _, count in moveCursor = min(moveCursor, max(0, count - 1)) }
+    }
+
+    private var experienceProgress: Double {
+        let profile = pokemon.progression.profile
+        if profile.level >= 100 || pokemon.progression.pendingEvolution != nil { return 1 }
+        return min(1, max(0, Double(profile.experience - profile.level * 100) / 100))
     }
 
     private var summaryTable: some View {
@@ -100,7 +120,6 @@ struct PartyPokemonSummaryView: View {
             switch page {
             case .condition:
                 tableRow("성격", pokemon.serverStats?.nature ?? "기록 없음")
-                tableRow("경험치", String(pokemon.progression.profile.experience))
                 tableRow("상태", pokemon.hp == 0 ? "기절" : pokemon.status?.displayName ?? "정상")
                 tableRow("HP", "\(pokemon.hp)/\(pokemon.maxHP)")
                 HGSSHPBar(current: pokemon.hp, maximum: pokemon.maxHP).padding(6)
@@ -113,13 +132,26 @@ struct PartyPokemonSummaryView: View {
             case .moves:
                 ForEach(pokemon.moves.indices, id: \.self) { slot in
                     let move = pokemon.moves[slot]
-                    tableRow(move.displayName ?? move.name, "\(move.pp)/\(move.maxPP)")
+                    Button { moveCursor = slot; inspectedMove = move } label: {
+                        tableRow(move.displayName ?? move.name, "\(move.pp)/\(move.maxPP)  ▶")
+                            .overlay { Rectangle().stroke(moveCursor == slot ? HGSS.selection : .clear, lineWidth: 2) }
+                    }.buttonStyle(.plain)
                 }
             }
-            Text(page == .stats ? "개체값: " + (pokemon.serverStats?.ivs.map(String.init).joined(separator: "/") ?? "기록 없음") : page == .moves ? "기술 이름 / 남은 PP" : "포켓몬의 현재 상태입니다.")
+            if page == .condition {
+                HStack(spacing: 6) {
+                    Text("EXP").font(HGSS.font(12)).foregroundStyle(HGSS.ink)
+                    ProgressView(value: experienceProgress)
+                        .tint(Color(red: 0.15, green: 0.55, blue: 1))
+                        .accessibilityLabel("다음 레벨까지 경험치")
+                }
+                .padding(6).background(.white)
+            } else {
+            Text(page == .stats ? "개체값: " + (pokemon.serverStats?.ivs.map(String.init).joined(separator: "/") ?? "기록 없음") : "↑↓ 선택 · Enter 설명 · ←→ 탭")
                 .font(HGSS.text(.secondary)).foregroundStyle(HGSS.ink)
                 .padding(6).frame(maxWidth: .infinity, alignment: .leading)
                 .background(.white)
+            }
         }
         .padding(4)
     }

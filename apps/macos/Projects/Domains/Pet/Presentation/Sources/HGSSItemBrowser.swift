@@ -99,7 +99,7 @@ struct HGSSItemBrowser: View {
         .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height)
         .foregroundStyle(HGSS.ink)
         .background(money == nil ? pocketColor : HGSS.shopBlue)
-        .overlay {
+        .overlay(alignment: .bottom) {
             if showsAction || entries.isEmpty || (notice != nil && notice != dismissNotice) {
               VStack(alignment: .leading, spacing: HGSS.Metrics.gap) {
                 if let selected {
@@ -111,7 +111,7 @@ struct HGSSItemBrowser: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack {
-                        Button("닫기") { showsAction = false; dismissNotice = notice }
+                        Button("취소") { showsAction = false; dismissNotice = notice }
                         Spacer()
                         Button(selected.actionTitle) { action(selected.item) }
                             .disabled(!selected.canAct)
@@ -126,7 +126,7 @@ struct HGSSItemBrowser: View {
                     }
                 }
               }
-              .padding(12).frame(width: HGSS.ds(216))
+              .padding(12).frame(width: HGSS.Metrics.canvas.width - 16)
               .background(HGSSFrame().fill(.white))
               .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
               .buttonStyle(HGSSButtonStyle())

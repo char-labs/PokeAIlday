@@ -158,9 +158,9 @@ struct HGSSVisualAuditTests {
         let shell = HGSSGameShell(onClose: {}) { party }
         let image = try render(shell, name: "game-panel-party", size: HGSSGameShell<EmptyView>.size)
         let bitmap = NSBitmapImageRep(cgImage: image)
-        let title = try #require(bitmap.colorAt(x: 270, y: 20)?.usingColorSpace(.deviceRGB))
+        let title = try #require(bitmap.colorAt(x: 169, y: 12)?.usingColorSpace(.deviceRGB))
         #expect(title.greenComponent < 0.4)
-        let canvas = try #require(bitmap.colorAt(x: 264, y: 350)?.usingColorSpace(.deviceRGB))
+        let canvas = try #require(bitmap.colorAt(x: 165, y: 219)?.usingColorSpace(.deviceRGB))
         #expect(canvas.greenComponent > 0.7)
         let items: [InventoryItem] = [.potion, .superPotion, .hyperPotion, .maxPotion, .antidote, .iceHeal]
         let shop = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.medicine),
@@ -216,7 +216,7 @@ struct HGSSVisualAuditTests {
         let renderer = ImageRenderer(content: content)
         renderer.scale = 1
         let image = try #require(renderer.cgImage)
-        #expect(image.width == Int(size.width) && image.height == Int(size.height))
+        #expect(image.width == Int(ceil(size.width)) && image.height == Int(ceil(size.height)))
         let data = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
         let directory = try artifactDirectory()
         try data.write(to: directory.appendingPathComponent("\(name).png"))

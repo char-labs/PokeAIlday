@@ -53,24 +53,7 @@ extension EnvironmentValues {
 
 struct HGSSFrame: Shape {
     func path(in rect: CGRect) -> Path {
-        let r = rect.insetBy(dx: 1, dy: 1)
-        let cut = min(6, min(r.width, r.height) / 4)
-        var path = Path()
-        path.move(to: CGPoint(x: r.minX + cut, y: r.minY))
-        path.addLines([
-            CGPoint(x: r.maxX - cut, y: r.minY), CGPoint(x: r.maxX - cut, y: r.minY + 2),
-            CGPoint(x: r.maxX - 2, y: r.minY + 2), CGPoint(x: r.maxX - 2, y: r.minY + cut),
-            CGPoint(x: r.maxX, y: r.minY + cut), CGPoint(x: r.maxX, y: r.maxY - cut),
-            CGPoint(x: r.maxX - 2, y: r.maxY - cut), CGPoint(x: r.maxX - 2, y: r.maxY - 2),
-            CGPoint(x: r.maxX - cut, y: r.maxY - 2), CGPoint(x: r.maxX - cut, y: r.maxY),
-            CGPoint(x: r.minX + cut, y: r.maxY), CGPoint(x: r.minX + cut, y: r.maxY - 2),
-            CGPoint(x: r.minX + 2, y: r.maxY - 2), CGPoint(x: r.minX + 2, y: r.maxY - cut),
-            CGPoint(x: r.minX, y: r.maxY - cut), CGPoint(x: r.minX, y: r.minY + cut),
-            CGPoint(x: r.minX + 2, y: r.minY + cut), CGPoint(x: r.minX + 2, y: r.minY + 2),
-            CGPoint(x: r.minX + cut, y: r.minY + 2),
-        ])
-        path.closeSubpath()
-        return path
+        Path(rect.insetBy(dx: 1, dy: 1))
     }
 }
 
@@ -80,8 +63,11 @@ struct HGSSButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(HGSS.text())
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .padding(.horizontal, 8).padding(.vertical, 5)
             .frame(minHeight: HGSS.ds(22))
+            .contentShape(Rectangle())
             .foregroundStyle(isEnabled ? Color.white : HGSS.ink)
             .background {
                 HGSSFrame().fill(!isEnabled ? HGSS.slate : selected ? HGSS.coral : Color(red: 0.05, green: 0.31, blue: 0.73))

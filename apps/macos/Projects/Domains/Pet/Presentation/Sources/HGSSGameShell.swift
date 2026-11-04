@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Custom chrome surrounds, but never shrinks, the DS canvas.
 struct HGSSGameShell<Content: View>: View {
-    static var size: CGSize { CGSize(width: 532, height: 432) }
+    static var size: CGSize { CGSize(width: 332.5, height: 270) }
     @State private var showsKeyboardHelp = false
     private let content: Content
     private let onClose: () -> Void
@@ -61,6 +61,8 @@ struct HGSSGameShell<Content: View>: View {
                 HGSSKeyboardHelp(onClose: { showsKeyboardHelp = false }).offset(x: 8, y: 36)
             }
         }
+        .frame(width: 532, height: 432, alignment: .topLeading)
+        .scaleEffect(0.625, anchor: .topLeading)
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
         .environment(\.colorScheme, .light)
         .gameKeyboard(priority: 100) { key in

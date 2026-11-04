@@ -39,7 +39,7 @@ struct HGSSPartyCard<Sprite: View>: View {
             .frame(width: HGSS.ds(40))
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 3) {
-                    Text(pokemon.name).font(HGSS.text()).lineLimit(1)
+                    Text(PokemonDisplayName.name(for: pokemon.name)).font(HGSS.text()).lineLimit(1)
                     Spacer(minLength: 0)
                     if isActive { Text("대표").font(HGSS.font(11)).foregroundStyle(.yellow) }
                 }
