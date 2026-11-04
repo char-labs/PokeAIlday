@@ -28,6 +28,10 @@ struct HGSSPartyCard<Sprite: View>: View {
                 ZStack(alignment: .topLeading) {
                     HGSSBallMark().offset(x: -4, y: -6)
                     sprite()
+                    if pokemon.learning?.pending.isEmpty == false {
+                        Text("!").font(HGSS.text()).foregroundStyle(.white).padding(.horizontal, 3)
+                            .background(HGSS.selection).offset(x: 36, y: -4)
+                    }
                 }
                 Text("Lv.\(pokemon.progression.profile.level)")
                     .font(HGSS.font(14, bold: true))

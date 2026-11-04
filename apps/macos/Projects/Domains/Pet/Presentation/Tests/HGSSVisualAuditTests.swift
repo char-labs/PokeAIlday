@@ -12,6 +12,32 @@ private final class HGSSAuditResources: NSObject {}
 @MainActor
 @Suite(.serialized)
 struct HGSSVisualAuditTests {
+    @Test func learningChoicesAndElementalEffectsFitOffscreen() throws {
+        let bundle = try resources()
+        let pokemon = GamePokemon(species: "Bulbasaur", level: 25)
+        var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(pokemon)) as? [String: Any])
+        func move(_ id: Int, _ name: String, _ display: String, _ power: Int, _ pp: Int) -> [String: Any] {
+            ["moveId": id, "name": name, "displayName": display, "type": "grass", "damageClass": power == 0 ? "status" : "physical",
+             "power": power, "pp": pp, "maxPP": pp, "basePP": pp, "ppUps": 0, "supported": true]
+        }
+        object["moves"] = [move(33, "Tackle", "몸통박치기", 35, 35), move(45, "Growl", "울음소리", 0, 40),
+            move(73, "Leech Seed", "씨뿌리기", 0, 10), move(22, "Vine Whip", "덩굴채찍", 35, 15)]
+        object["learning"] = ["catalogVersion": "hgss-battle-v1", "level": 25, "species": 1, "processed": [33,45,73,22],
+            "pending": [move(75, "Razor Leaf", "잎날가르기", 55, 25)]]
+        let learned = try JSONDecoder().decode(GamePokemon.self, from: JSONSerialization.data(withJSONObject: object))
+        let pending = try #require(learned.learning?.pending.first)
+        try render(MoveLearningPanel(pokemon: learned, move: pending, onLearn: { _, _ in }, onLater: {}), name: "move-learning")
+        let catalog = try #require(BattleAnimationCatalog.load(bundle: bundle))
+        let image = try pokemonSprite(bundle)
+        for (name, effect) in [("Ember", "flame"), ("Water Gun", "water"), ("Thunderbolt", "electric"), ("Vine Whip", "leaf"), ("Ice Beam", "ice"), ("Psychic", "psychic")] {
+            let value = BattlePresentation(id: UUID(), player: pokemon, opponent: pokemon, events: [
+                .init(kind: "move", side: "player", hpBefore: 70, hpAfter: 50, maxHP: 70, move: name),
+            ])
+            let frame = BattleTimeline(value, catalog: catalog, reducedMotion: false).frame(at: 20)
+            #expect(frame.effect == effect)
+            try render(HGSSBattleScene(frame: frame, sprite: { _ in image }), name: "battle-\(effect)")
+        }
+    }
     @Test func battleImpactAndRecoveryRenderOffscreen() throws {
         let bundle = try resources()
         let image = try pokemonSprite(bundle)

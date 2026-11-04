@@ -1,9 +1,22 @@
 {
   "version": 1,
-  "moves": { "Tackle": "contact", "몸통박치기": "contact", "Wing Attack": "wing", "날개치기": "wing" },
+  "moves": {
+    "Tackle": "contact", "몸통박치기": "contact", "Wing Attack": "wing", "날개치기": "wing",
+    "Ember": "flame", "Flamethrower": "flame", "Fire Blast": "flame",
+    "Water Gun": "water", "Bubble": "water", "Bubble Beam": "water", "Hydro Pump": "water",
+    "Thunder Shock": "electric", "Thunderbolt": "electric", "Thunder": "electric",
+    "Vine Whip": "leaf", "Razor Leaf": "leaf", "Ice Beam": "ice", "Powder Snow": "ice", "Blizzard": "ice",
+    "Confusion": "psychic", "Psybeam": "psychic", "Psychic": "psychic"
+  },
   "profiles": {
     "contact": { "windup": 8, "attack": 8, "impact": 8, "hp": 18, "recovery": 8, "lunge": 12 },
     "fallback": { "windup": 6, "attack": 6, "impact": 6, "hp": 18, "recovery": 6, "lunge": 0 },
-    "wing": { "windup": 10, "attack": 10, "impact": 14, "hp": 18, "recovery": 10, "lunge": 6, "effect": "wing" }
+    "wing": { "windup": 10, "attack": 10, "impact": 14, "hp": 18, "recovery": 10, "lunge": 6, "effect": "wing" },
+    "flame": { "windup": 8, "attack": 18, "impact": 10, "hp": 18, "recovery": 8, "lunge": 0, "effect": "flame" },
+    "water": { "windup": 6, "attack": 16, "impact": 8, "hp": 18, "recovery": 8, "lunge": 0, "effect": "water" },
+    "electric": { "windup": 8, "attack": 12, "impact": 10, "hp": 18, "recovery": 8, "lunge": 0, "effect": "electric" },
+    "leaf": { "windup": 8, "attack": 16, "impact": 8, "hp": 18, "recovery": 8, "lunge": 0, "effect": "leaf" },
+    "ice": { "windup": 8, "attack": 14, "impact": 10, "hp": 18, "recovery": 8, "lunge": 0, "effect": "ice" },
+    "psychic": { "windup": 8, "attack": 14, "impact": 12, "hp": 18, "recovery": 8, "lunge": 0, "effect": "psychic" }
   }
 }

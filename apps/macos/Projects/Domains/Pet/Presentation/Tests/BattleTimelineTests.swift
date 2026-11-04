@@ -3,7 +3,40 @@ import PetDomain
 import Testing
 @testable import PetPresentation
 
+private final class BattleTimelineResources: NSObject {}
+
 struct BattleTimelineTests {
+    @Test func missesAndImmunityNeverAnimateAHit() throws {
+        let catalog = try #require(BattleAnimationCatalog.load(bundle: Bundle(for: BattleTimelineResources.self)))
+        let cases: [BattleVisualEvent] = [
+            .init(kind: "move", side: "player", hpBefore: 30, hpAfter: 30, maxHP: 30, move: "Tackle", missed: true),
+            .init(kind: "move", side: "player", hpBefore: 30, hpAfter: 30, maxHP: 30, move: "Tackle", effectiveness: 0),
+        ]
+        for event in cases {
+            let timeline = BattleTimeline(presentation(events: [event]), catalog: catalog, reducedMotion: false)
+            for index in 0...timeline.totalFrames {
+                let frame = timeline.frame(at: index)
+                #expect(frame.effect.isEmpty && frame.playerX == 0 && frame.opponentX == 0)
+                #expect(frame.opponent.hp == 30)
+            }
+        }
+    }
+
+    @Test func effectivenessAndRanksAreDisplayedWithoutRecalculatingDamage() {
+        let events: [BattleVisualEvent] = [
+            .init(kind: "move", side: "player", hpBefore: 30, hpAfter: 9, maxHP: 30,
+                move: "Tackle", message: "효과가 굉장했다! 4배", effectiveness: 400, critical: true),
+            .init(kind: "stat", side: "opponent", hpBefore: 9, hpAfter: 9, maxHP: 30,
+                message: "방어가 떨어졌다!", stat: "defense", stages: -1),
+        ]
+        let value = presentation(events: events)
+        #expect(value.isPlayable)
+        let timeline = BattleTimeline(value, catalog: nil, reducedMotion: false)
+        #expect(timeline.frame(at: 0).message.contains("4배"))
+        let frame = timeline.frame(at: timeline.totalFrames - 10)
+        #expect(frame.effect == "stat" && frame.statDelta == -1)
+        #expect(frame.opponent.hp == 9)
+    }
     private func presentation(events: [BattleVisualEvent]) -> BattlePresentation {
         BattlePresentation(id: UUID(), player: GamePokemon(species: "Bulbasaur", level: 5),
             opponent: GamePokemon(species: "Pidgey", level: 5), events: events)

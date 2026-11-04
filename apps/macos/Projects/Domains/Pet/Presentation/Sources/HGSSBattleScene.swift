@@ -63,7 +63,35 @@ struct HGSSBattleScene: View {
 
     @ViewBuilder private var effects: some View {
         let target = frame.target == "player" ? playerPoint : opponentPoint
-        if frame.effect == "wing" {
+        if ["flame", "water", "electric", "leaf", "ice", "psychic"].contains(frame.effect) {
+            Canvas { context, _ in
+                let source = frame.target == "player" ? opponentPoint : playerPoint
+                let colors: [String: Color] = ["flame": .orange, "water": .blue, "electric": .yellow, "leaf": .green, "ice": .cyan, "psychic": .purple]
+                let color = colors[frame.effect] ?? .white
+                if frame.effect == "electric" {
+                    for index in 0..<48 {
+                        let t = Double(index) / 48
+                        if t > min(1, frame.effectProgress * 2) { break }
+                        let x = floor((source.x + (target.x - source.x) * t) / 2) * 2
+                        let zig = CGFloat((index / 4 + Int(frame.effectProgress * 12)) % 2 == 0 ? -8 : 8)
+                        let y = floor((source.y + (target.y - source.y) * t + zig) / 2) * 2
+                        context.fill(Path(CGRect(x: x, y: y, width: 6, height: 6)), with: .color(color))
+                        context.fill(Path(CGRect(x: x + 2, y: y + 2, width: 2, height: 2)), with: .color(.white))
+                    }
+                } else {
+                    for index in 0..<7 {
+                        let t = min(1, max(0, frame.effectProgress * 1.5 - Double(index) * 0.08))
+                        guard t > 0 else { continue }
+                        let x = floor((source.x + (target.x - source.x) * t) / 2) * 2
+                        let y = floor((source.y + (target.y - source.y) * t - sin(t * .pi) * CGFloat(index % 2 * 12)) / 2) * 2
+                        let width: CGFloat = frame.effect == "leaf" ? 18 : 10
+                        context.fill(Path(CGRect(x: x - width / 2, y: y - 4, width: width, height: 8)), with: .color(color))
+                        context.fill(Path(CGRect(x: x - 2, y: y - 8, width: 4, height: 16)), with: .color(color))
+                        context.fill(Path(CGRect(x: x, y: y - 2, width: 4, height: 4)), with: .color(.white))
+                    }
+                }
+            }.allowsHitTesting(false)
+        } else if frame.effect == "wing" {
             Canvas { context, _ in
                 let sweep = CGFloat(Int(frame.effectProgress * 24) / 2 * 2)
                 for side in [-1, 1] {
@@ -86,6 +114,17 @@ struct HGSSBattleScene: View {
                 }
             }
             .allowsHitTesting(false)
+        } else if frame.effect == "stat", frame.statDelta != 0 {
+            Canvas { context, _ in
+                let offset = CGFloat(Int(frame.effectProgress * 32) / 2 * 2) * (frame.statDelta > 0 ? -1 : 1)
+                for column in 0..<5 {
+                    let x = target.x - 32 + CGFloat(column * 16)
+                    for step in 0..<3 {
+                        let y = target.y + offset + CGFloat(step * 12 - 12)
+                        context.fill(Path(CGRect(x: x, y: y, width: 4, height: 8)), with: .color(frame.statDelta > 0 ? .red : .blue))
+                    }
+                }
+            }.allowsHitTesting(false)
         } else if frame.effect == "recovery" {
             Canvas { context, _ in
                 for index in 0..<8 {

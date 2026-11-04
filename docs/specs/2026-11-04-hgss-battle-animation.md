@@ -7,7 +7,7 @@ Implement the requested HGSS battle presentation on the fixed 512×384 canvas. P
 - Original attack-message/animation sequencing: https://github.com/pret/pokeheartgold/blob/master/files/battledata/script/subscript/subscript_0001_UseMove.s
 - Original battle layout and commands: https://csassets.nintendo.com/noaext/image/private/t_KA_PDF/DS_Pokemon_SoulSilver
 
-Reconstruct the two opposing sprites/platforms, HP panels, message box and pixel contact impact. Use quantized sprite movement and an authored impact sprite pattern, not gradients or modern particle blur. ROM animation scripts, sounds and effect atlases are not imported; this is a reference-guided recreation, not verified frame-for-frame equality. Tackle (including the opponent's basic attack) and the existing Charizard level-36 Wing Attack learnset entry have dedicated profiles. Do not invent unavailable elemental moves or a new damage/type engine as part of visual work.
+Reconstruct the two opposing sprites/platforms, HP panels, message box and pixel contact impact. Use quantized sprite movement and an authored impact sprite pattern, not gradients or modern particle blur. ROM animation scripts, sounds and effect atlases are not imported; this is a reference-guided recreation, not verified frame-for-frame equality. Tackle and Wing Attack have dedicated profiles. The subsequent [move-policy implementation](2026-11-04-hgss-move-policy.md) adds named move mappings to shared flame, water, electric, leaf, ice and psychic profiles, with server-authoritative damage and effects. These profiles are authored reconstructions rather than individual ROM animation scripts.
 
 ## Server contract
 

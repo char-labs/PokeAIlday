@@ -6,7 +6,7 @@ struct BattleAnimationCatalog: Decodable {
         let windup: Int, attack: Int, impact: Int, hp: Int, recovery: Int, lunge: Int
         let effect: String?
         var duration: Int { windup + attack + impact + hp + recovery }
-        var valid: Bool { [windup, attack, impact, hp, recovery].allSatisfy { (1...120).contains($0) } && (0...32).contains(lunge) && [nil, "wing", "impact"].contains(effect) }
+        var valid: Bool { [windup, attack, impact, hp, recovery].allSatisfy { (1...120).contains($0) } && (0...32).contains(lunge) && [nil, "wing", "impact", "flame", "water", "electric", "leaf", "ice", "psychic"].contains(effect) }
     }
     let version: Int
     let moves: [String: String]
@@ -31,6 +31,7 @@ struct BattleAnimationFrame {
     var effect = "", target = "opponent", move = "", message = ""
     var effectProgress = 0.0
     var captureShakeFrames = 0
+    var statDelta = 0
 }
 
 struct BattleTimeline {
@@ -47,7 +48,8 @@ struct BattleTimeline {
         if reducedMotion { return 8 }
         switch event.kind {
         case "capture": return 18 + min(3, event.shakes ?? 0) * 12 + 18
-        case "faint", "recovery": return 30
+        case "faint", "recovery", "stat": return 30
+        case "status": return 20
         default: return profile(event).duration
         }
     }
@@ -63,30 +65,39 @@ struct BattleTimeline {
             let progress = Double(local) / Double(count)
             let target = event.kind == "move" ? (event.side == "player" ? "opponent" : "player") : event.side
             result.target = target; result.move = event.move ?? ""
+            result.statDelta = event.stages ?? 0
             let actor = event.side == "player" ? result.player.name : result.opponent.name
             result.message = event.kind == "move" ? "\(actor)의 \(event.move ?? "기술")!" :
                 event.kind == "faint" ? "\(actor)은 쓰러졌다!" :
                 event.kind == "capture" ? (completed ? (event.caught == true ? "포켓몬을 잡았다!" : "포켓몬이 볼에서 나왔다!") : "\(InventoryItem(rawValue: event.move ?? "")?.displayName ?? "볼")을 던졌다!") : "\(actor)에게 도구를 사용했다!"
+            if let message = event.message { result.message = message }
+            if event.critical == true { result.message += " 급소에 맞았다!" }
             var hpProgress = progress
             if event.kind == "move", !reducedMotion {
                 let p = profile(event)
                 hpProgress = min(1, max(0, Double(local - p.windup - p.attack - p.impact) / Double(p.hp)))
                 if !completed {
                     let attackStart = p.windup
-                    if local >= attackStart && local < attackStart + p.attack {
+                    if local >= attackStart && local < attackStart + p.attack, event.missed != true, event.effectiveness != 0 {
                         let dx = CGFloat(p.lunge * 2) * sin(.pi * Double(local - attackStart) / Double(p.attack))
                         if event.side == "player" { result.playerX = floor(dx / 2) * 2; result.playerY = -floor(dx / 4) * 2 }
                         else { result.opponentX = -floor(dx / 2) * 2; result.opponentY = floor(dx / 4) * 2 }
                     }
                     let hit = local - p.windup - p.attack
-                    if (0..<p.impact).contains(hit) {
+                    if (0..<p.impact).contains(hit), event.missed != true, event.effectiveness != 0 {
                         result.effect = p.effect ?? "impact"; result.effectProgress = Double(hit) / Double(p.impact)
                         let shake: CGFloat = hit % 4 < 2 ? -4 : 4
                         if target == "player" { result.playerX = shake } else { result.opponentX = shake }
                     }
+                    if let effect = p.effect, ["flame", "water", "electric", "leaf", "ice", "psychic"].contains(effect),
+                       local >= p.windup, local < p.windup + p.attack + p.impact, event.missed != true, event.effectiveness != 0 {
+                        result.effect = effect
+                        result.effectProgress = Double(local - p.windup) / Double(p.attack + p.impact)
+                    }
                 }
             } else if !completed && !reducedMotion {
                 result.effect = event.kind; result.effectProgress = progress
+                if event.kind == "recovery", event.hpAfter < event.hpBefore { result.effect = "impact" }
                 if event.kind == "capture" {
                     result.effectProgress = Double(local)
                     result.captureShakeFrames = min(3, event.shakes ?? 0) * 12

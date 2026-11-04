@@ -21,6 +21,11 @@ final class TokenUsageStore: TokenUsageViewState {
     @Published private(set) var battlePresentation: BattlePresentation?
     @Published private(set) var battleFeedback: String?
     private var battlePresentationGate = BattlePlaybackGate()
+    private var nextLearningRefresh = Date.distantPast
+    func refreshLearnedMoves() { performGameCommand("refreshLearning") }
+    func chooseLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {
+        performGameCommand("learnMove", item: String(moveID), pokemonID: pokemonID, moveSlot: slot)
+    }
     func acknowledgeBattlePresentation(_ id: UUID) {
         if battlePresentation?.id == id { battlePresentation = nil }
     }
@@ -192,6 +197,13 @@ final class TokenUsageStore: TokenUsageViewState {
 
         let previousGame = game
         let appeared = game.applyTokens(observation.snapshot.totalTokens, createsLocalEncounter: false)
+        if game.serverAuthority, isSignedIn, !hasSyncConflict, game.battle == nil,
+           game.pokemon.contains(where: \.needsLearningRefresh), Date() >= nextLearningRefresh {
+            nextLearningRefresh = Date().addingTimeInterval(30)
+            persistLocally()
+            performGameCommand("refreshLearning")
+            return
+        }
         if game != previousGame { save() }
         if let policy = encounterPolicy, isSignedIn, game.encounterXP >= policy.xp, game.pendingEncounter == nil, game.battle == nil,
            game.pendingCapturedPokemon == nil,
@@ -258,7 +270,7 @@ final class TokenUsageStore: TokenUsageViewState {
             } catch {
                 refreshSyncPresentation()
                 syncStatus = "서버 요청을 완료하지 못했습니다. 연결과 저장본을 확인해 주세요"
-                battleFeedback = "요청 결과를 확인하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요."
+                battleFeedback = GameSyncClient.commandFeedback(for: error)
                 if action == "useItem" {
                     recoveryMessage = "도구 사용을 확인하지 못했습니다. 상태가 바뀌었을 수 있으니 사용 가능 여부를 다시 확인해 주세요."
                 }

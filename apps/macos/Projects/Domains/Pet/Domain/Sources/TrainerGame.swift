@@ -1,5 +1,13 @@
 import Foundation
 
+public struct MoveLearningState: Codable, Equatable, Sendable {
+    public let catalogVersion: String
+    public let level: Int
+    public let species: Int
+    public let processed: [Int]
+    public let pending: [GameMove]
+}
+
 public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
     public struct ServerStats: Codable, Equatable, Sendable {
         public let catalogVersion: String
@@ -10,6 +18,7 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
         public let captureRate: Int
     }
     public var serverStats: ServerStats?
+    public var learning: MoveLearningState?
     public let id: UUID
     public var progression: PetProgression
     public var hp: Int
@@ -18,6 +27,10 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
 
     public var maxHP: Int { serverStats?.values.first ?? (20 + progression.profile.level * 2) }
     public var name: String { progression.profile.speciesName }
+    public var needsLearningRefresh: Bool {
+        guard let learning else { return true }
+        return learning.level < progression.profile.level || learning.species != KantoSpecies.species(named: name)?.dexNumber
+    }
     public var baseCatchRate: Int { serverStats?.captureRate ?? KantoSpecies.species(named: name)?.captureRate ?? 120 }
 
     public init(species: String, level: Int = 5, id: UUID = UUID()) {
@@ -27,9 +40,10 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
         moves = [.init(name: "Tackle", power: 40, pp: 35, maxPP: 35)]
         status = nil
         serverStats = nil
+        learning = nil
     }
 
-    private enum CodingKeys: String, CodingKey { case id, progression, hp, moves, status, serverStats }
+    private enum CodingKeys: String, CodingKey { case id, progression, hp, moves, status, serverStats, learning }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -39,10 +53,16 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
         moves = try values.decode([GameMove].self, forKey: .moves)
         status = try values.decodeIfPresent(BattleStatus.self, forKey: .status)
         serverStats = try values.decodeIfPresent(ServerStats.self, forKey: .serverStats)
+        learning = try values.decodeIfPresent(MoveLearningState.self, forKey: .learning)
     }
 }
 
 public struct GameMove: Codable, Equatable, Sendable {
+    public let moveId: Int?
+    public let displayName: String?
+    public let type: String?
+    public let damageClass: String?
+    public let supported: Bool?
     public let name: String
     public let power: Int
     public var pp: Int
@@ -57,9 +77,10 @@ public struct GameMove: Codable, Equatable, Sendable {
         self.maxPP = maxPP
         basePP = maxPP
         ppUps = 0
+        moveId = nil; displayName = nil; type = nil; damageClass = nil; supported = nil
     }
 
-    private enum CodingKeys: String, CodingKey { case name, power, pp, maxPP, basePP, ppUps }
+    private enum CodingKeys: String, CodingKey { case name, power, pp, maxPP, basePP, ppUps, moveId, displayName, type, damageClass, supported }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -69,6 +90,11 @@ public struct GameMove: Codable, Equatable, Sendable {
         maxPP = try values.decode(Int.self, forKey: .maxPP)
         basePP = try values.decodeIfPresent(Int.self, forKey: .basePP) ?? maxPP
         ppUps = try values.decodeIfPresent(Int.self, forKey: .ppUps) ?? 0
+        moveId = try values.decodeIfPresent(Int.self, forKey: .moveId)
+        displayName = try values.decodeIfPresent(String.self, forKey: .displayName)
+        type = try values.decodeIfPresent(String.self, forKey: .type)
+        damageClass = try values.decodeIfPresent(String.self, forKey: .damageClass)
+        supported = try values.decodeIfPresent(Bool.self, forKey: .supported)
     }
 
     public mutating func applyPPUp() -> Bool {
@@ -87,6 +113,11 @@ public struct WildEncounter: Codable, Equatable, Sendable {
 }
 
 public struct BattleState: Codable, Equatable, Sendable {
+    public var rulesVersion: String?
+    public var playerStages: [String: Int]?
+    public var opponentStages: [String: Int]?
+    public var playerConditions: [String: Int]?
+    public var opponentConditions: [String: Int]?
     public var wild: GamePokemon
     public var log: String
     public var captureAttempts: Int
@@ -95,15 +126,21 @@ public struct BattleState: Codable, Equatable, Sendable {
         self.wild = wild
         self.log = log
         self.captureAttempts = captureAttempts
+        rulesVersion = nil; playerStages = nil; opponentStages = nil; playerConditions = nil; opponentConditions = nil
     }
 
-    private enum CodingKeys: String, CodingKey { case wild, log, captureAttempts }
+    private enum CodingKeys: String, CodingKey { case wild, log, captureAttempts, rulesVersion, playerStages, opponentStages, playerConditions, opponentConditions }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         wild = try values.decode(GamePokemon.self, forKey: .wild)
         log = try values.decode(String.self, forKey: .log)
         captureAttempts = try values.decodeIfPresent(Int.self, forKey: .captureAttempts) ?? 0
+        rulesVersion = try values.decodeIfPresent(String.self, forKey: .rulesVersion)
+        playerStages = try values.decodeIfPresent([String: Int].self, forKey: .playerStages)
+        opponentStages = try values.decodeIfPresent([String: Int].self, forKey: .opponentStages)
+        playerConditions = try values.decodeIfPresent([String: Int].self, forKey: .playerConditions)
+        opponentConditions = try values.decodeIfPresent([String: Int].self, forKey: .opponentConditions)
     }
 }
 
@@ -211,7 +248,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         guard gained > 0, let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return false }
         let events = pokemon[index].progression.applyTokenDelta(gained * 100)
         for event in events {
-            if case let .learnedMove(name, _) = event,
+            if !serverAuthority, case let .learnedMove(name, _) = event,
                !pokemon[index].moves.contains(where: { $0.name == name }) {
                 if pokemon[index].moves.count == 4 { pokemon[index].moves.removeFirst() }
                 pokemon[index].moves.append(GameMove(name: name, power: 40, pp: 20, maxPP: 20))
@@ -468,7 +505,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         guard pokemon[index].progression.pendingEvolution != nil else { return }
         let events = pokemon[index].progression.acceptPendingEvolution()
         for event in events {
-            if case let .learnedMove(name, _) = event,
+            if !serverAuthority, case let .learnedMove(name, _) = event,
                !pokemon[index].moves.contains(where: { $0.name == name }) {
                 if pokemon[index].moves.count == 4 { pokemon[index].moves.removeFirst() }
                 pokemon[index].moves.append(GameMove(name: name, power: 40, pp: 20, maxPP: 20))

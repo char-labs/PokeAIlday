@@ -10,6 +10,9 @@ struct PartyPokemonSummaryView: View {
     let onHeal: () -> Void
     let onChooseActive: () -> Void
     let canChooseActive: Bool
+    var onLearn: ((Int, Int) -> Void)? = nil
+    var learningFeedback: String? = nil
+    @State private var hidesLearning = false
     @State var page = SummaryPage.condition
 
     enum SummaryPage: String, CaseIterable {
@@ -70,6 +73,12 @@ struct PartyPokemonSummaryView: View {
         .buttonStyle(HGSSButtonStyle())
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(pokemon.name) 상태")
+        .overlay {
+            if !hidesLearning, let move = pokemon.learning?.pending.first, let onLearn {
+                MoveLearningPanel(pokemon: pokemon, move: move, onLearn: onLearn, onLater: { hidesLearning = true }, feedback: learningFeedback)
+            }
+        }
+        .onChange(of: pokemon.learning?.pending.first?.moveId) { _, _ in hidesLearning = false }
     }
 
     private var summaryTable: some View {
@@ -90,7 +99,7 @@ struct PartyPokemonSummaryView: View {
             case .moves:
                 ForEach(pokemon.moves.indices, id: \.self) { slot in
                     let move = pokemon.moves[slot]
-                    tableRow(move.name, "\(move.pp)/\(move.maxPP)")
+                    tableRow(move.displayName ?? move.name, "\(move.pp)/\(move.maxPP)")
                 }
             }
             Text(page == .stats ? "개체값: " + (pokemon.serverStats?.ivs.map(String.init).joined(separator: "/") ?? "기록 없음") : page == .moves ? "기술 이름 / 남은 PP" : "포켓몬의 현재 상태입니다.")

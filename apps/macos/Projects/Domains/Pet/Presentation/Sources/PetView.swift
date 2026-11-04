@@ -31,6 +31,8 @@ public protocol TokenUsageViewState: ObservableObject {
     var battlePresentation: BattlePresentation? { get }
     var battleFeedback: String? { get }
     func acknowledgeBattlePresentation(_ id: UUID)
+    func refreshLearnedMoves()
+    func chooseLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int)
     func signInAndSync() async
     func refreshDeviceSessions() async
     func revokeDeviceSession(_ id: UUID) async
@@ -482,7 +484,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 onBack: { showsPartySummary = false },
                 onHeal: { bagRecoveryOnly = true; destination = .bag },
                 onChooseActive: { store.chooseActive(selected.id) },
-                canChooseActive: store.game.battle == nil)
+                canChooseActive: store.game.battle == nil,
+                onLearn: { moveID, slot in store.chooseLearnedMove(pokemonID: selected.id, moveID: moveID, replacing: slot) },
+                learningFeedback: store.battleFeedback)
         } else {
         VStack(alignment: .leading, spacing: 6) {
             HGSSPartyGrid(maximum: store.rosterMaximumPokemonCount) { partySlot(at: $0) }
@@ -626,9 +630,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 4) {
                 if battleMenu == "moves" {
                     ForEach(pet.moves.indices, id: \.self) { slot in
-                        Button("\(pet.moves[slot].name)  PP \(pet.moves[slot].pp)") { store.useMove(at: slot) }
-                            .disabled(pet.moves[slot].pp == 0 || pet.hp == 0)
+                        Button("\(pet.moves[slot].displayName ?? pet.moves[slot].name)  PP \(pet.moves[slot].pp)") { store.useMove(at: slot) }
+                            .disabled(pet.moves[slot].pp == 0 || pet.hp == 0 || pet.moves[slot].supported == false)
+                            .help(pet.moves[slot].supported == false ? "이 기술의 특수 규칙은 아직 배틀에서 지원하지 않습니다." : pet.moves[slot].type ?? "")
                     }
+                    if pet.moves.allSatisfy({ $0.pp == 0 }) { Button("발버둥") { store.useMove(at: -1) } }
                     Button("명령으로") { battleMenu = "main" }
                 } else {
                     Button("싸운다") { battleMenu = "moves" }.disabled(pet.hp == 0)

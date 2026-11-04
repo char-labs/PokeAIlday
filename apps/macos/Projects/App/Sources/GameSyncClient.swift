@@ -284,6 +284,16 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
 
     var hasPendingGameCommand: Bool { defaults.data(forKey: pendingCommandKey) != nil }
 
+    static func commandFeedback(for error: Error) -> String {
+        if case SyncError.http(422) = error {
+            return "현재 정책으로 사용할 수 없습니다. 기술·대상·PP와 대기 중인 선택을 확인해 주세요."
+        }
+        if case SyncError.conflict = error {
+            return "다른 기기에서 저장이 변경됐습니다. 계정 메뉴에서 서버 저장본을 확인해 주세요."
+        }
+        return "요청 결과를 확인하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요."
+    }
+
     func prepareGameCommand(state: Data) async throws {
         while syncInFlight { try await Task.sleep(for: .milliseconds(50)) }
         if hasPendingGameCommand { return }
