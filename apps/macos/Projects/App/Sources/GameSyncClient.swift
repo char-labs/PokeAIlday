@@ -123,6 +123,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     private(set) var latestBattlePresentation: BattlePresentation?
     private var authSession: ASWebAuthenticationSession?
     private var syncInFlight = false
+    private var accountOperationInFlight = false
     private(set) var isSignedIn = false
     private(set) var hasConflict = false
     private(set) var syncMessage: String?
@@ -164,7 +165,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
 
     func sync(state: Data) async {
         let fingerprint = Self.fingerprint(state)
-        guard !hasConflict, !syncInFlight,
+        guard !accountOperationInFlight, !hasConflict, !syncInFlight,
               defaults.string(forKey: syncedHashKey) != fingerprint else { return }
         syncInFlight = true
         defer { syncInFlight = false }
@@ -318,6 +319,29 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
             defaults.removeObject(forKey: sessionExpiryKey)
             isSignedIn = false
         }
+    }
+
+    func endAccountSession(deletingAccount: Bool) async throws {
+        guard !accountOperationInFlight, !hasPendingGameCommand else { throw SyncError.invalidResponse }
+        accountOperationInFlight = true
+        defer { accountOperationInFlight = false }
+        while syncInFlight { try await Task.sleep(for: .milliseconds(50)) }
+        try await refreshSessionIfNeeded()
+        guard let token = Keychain.read(key: sessionKey) else { throw SyncError.http(401) }
+        let path = deletingAccount ? "/v1/auth/account" : "/v1/auth/sessions"
+        var request = URLRequest(url: baseURL.appending(path: path))
+        request.httpMethod = "DELETE"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (_, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw SyncError.invalidResponse }
+        guard http.statusCode == 204 || (!deletingAccount && http.statusCode == 401) else { throw SyncError.http(http.statusCode) }
+        clearSessionCredentials()
+        for key in [versionKey, conflictKey, syncedHashKey, pendingCommandKey, "pokeailday.pre-sync-local-save"] {
+            defaults.removeObject(forKey: key)
+        }
+        latestBattlePresentation = nil
+        hasConflict = false
+        setSyncMessage(deletingAccount ? "회원탈퇴가 완료되었습니다." : "로그아웃했습니다. 이 Mac의 펫은 유지됩니다.")
     }
 
     private func setSyncMessage(_ value: String?) {

@@ -23,6 +23,9 @@ public protocol TokenUsageViewState: ObservableObject {
     var deviceSessions: [DeviceSessionSummary] { get }
     var rosterMaximumPokemonCount: Int { get }
     var isAgentActive: Bool { get }
+    var accountOperationInFlight: Bool { get }
+    var accountMessage: String? { get }
+    func endAccountSession(deletingAccount: Bool) async
     var serverStoreOffers: [StoreOffer] { get }
     var gameCommandInFlight: Bool { get }
     var recoveryOptions: RecoveryItemOptions? { get }
@@ -72,7 +75,7 @@ private enum PopoverDestination: String, CaseIterable, Identifiable {
     var id: Self { self }
     var title: String {
         switch self {
-        case .party: "파티"
+        case .party: "포켓몬"
         case .battle: "배틀"
         case .bag: "가방"
         case .store: "프렌들리숍"
@@ -107,6 +110,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var battleSurfaceAvailable = true
     private let movePet: (CGSize) -> Void
     private let sprite: (String) -> NSImage?
+    private let menuIcon: (String) -> NSImage?
     private let spriteMetrics: (String) -> SpriteDisplayMetrics?
     @State private var dragTracker = PetDragTracker()
     @State private var showsStatus = false
@@ -117,6 +121,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var selectedRecoveryItem: InventoryItem?
     @State private var bagRecoveryOnly = false
     @State private var showsDeviceSessions = false
+    @State private var isSigningIn = false
+    @State private var accountConfirmation: Bool?
     @State private var rosterReleaseChoice: UUID?
     @State private var storeCategory: InventoryCategory = .balls
     @State private var bagCategory: InventoryCategory = .medicine
@@ -128,6 +134,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var battleCursor = 0
     @State private var starterCursor = 0
     @State private var shopNotice: String?
+    @State private var learnedMoveNotice: String?
+    @State private var deferredLearningID: Int?
     @State private var evolutionTask: Task<Void, Never>?
     @State private var evolutionKeyMonitor: Any?
     @State private var isEvolving = false
@@ -142,11 +150,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         tokenUsageStore: UsageStore,
         movePet: @escaping (CGSize) -> Void = { _ in },
         sprite: @escaping (String) -> NSImage? = { _ in nil },
-        spriteMetrics: @escaping (String) -> SpriteDisplayMetrics? = { _ in nil }
+        spriteMetrics: @escaping (String) -> SpriteDisplayMetrics? = { _ in nil },
+        menuIcon: @escaping (String) -> NSImage? = { _ in nil }
     ) {
         _store = ObservedObject(wrappedValue: tokenUsageStore)
         self.movePet = movePet
         self.sprite = sprite
+        self.menuIcon = menuIcon
         self.spriteMetrics = spriteMetrics
     }
 
@@ -154,29 +164,26 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         Button {
             showsStatus.toggle()
         } label: {
-            ZStack(alignment: .topTrailing) {
+            ZStack(alignment: .center) {
                 if let pet = store.game.active {
                     if showsPetCompletionEffect {
                         Circle()
                             .fill(.white.opacity(0.85))
-                            .frame(width: 102, height: 102)
-                            .blur(radius: 10)
+                            .frame(width: 76, height: 76)
+                            .blur(radius: 6)
                         Circle()
                             .stroke(.white, lineWidth: 4)
-                            .frame(width: 82, height: 82)
+                            .frame(width: 60, height: 60)
                             .scaleEffect(completionBurst ? 1.5 : 0.4)
                             .opacity(completionBurst ? 0 : 1)
                     }
                     desktopPetSprite(pet.name)
-                    if store.isAgentActive {
-                        agentActivityEffect
-                    }
                     if showsPetCompletionEffect {
                         Image(systemName: "sparkles")
                             .font(.system(size: 27, weight: .bold))
                             .foregroundStyle(.white)
                             .shadow(color: .mint, radius: 4)
-                            .offset(x: 9, y: -13)
+                            .offset(x: 32, y: -32)
                     }
                 } else {
                     Image(systemName: "questionmark.circle.fill")
@@ -186,10 +193,12 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 }
                 if store.game.active?.progression.pendingEvolution != nil {
                     evolutionAlert
-                        .offset(x: 3, y: -5)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .padding(6)
                 } else if store.game.pendingEncounter != nil {
                     encounterAlert
-                        .offset(x: 4, y: -4)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .padding(6)
                 }
             }
             .frame(width: 112, height: 112)
@@ -215,7 +224,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .pixelGamePanel(isPresented: $showsStatus) {
             statusContent
                 .frame(width: 512, height: 384)
-                .disabled(store.gameCommandInFlight)
+                .disabled(store.gameCommandInFlight || store.accountOperationInFlight)
         }
         .onAppear {
             if store.game.active == nil { showsStatus = true }
@@ -226,9 +235,35 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)) { _ in battleSurfaceAvailable = false }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in battleSurfaceAvailable = true }
         .onChange(of: store.game.active?.id) { _, id in
+            if id == nil {
+                evolutionTask?.cancel()
+                removeEvolutionKeyMonitor()
+                isEvolving = false
+                completedEvolutionName = nil
+                showsPetCompletionEffect = false
+                learnedMoveNotice = nil
+                destination = .party
+                showsPartySummary = false
+                selectedRecoveryItem = nil
+                showsMainMenu = false
+                showsStatus = true
+            }
             if id != nil {
                 selectedPartyID = id
             }
+        }
+        .onChange(of: store.game.pokemon.map { $0.learning?.pending.first?.moveId }) { _, _ in
+            deferredLearningID = nil
+            if store.game.pokemon.contains(where: { $0.learning?.pending.isEmpty == false }) {
+                showsStatus = true
+            }
+        }
+        .onChange(of: store.game.active?.moves) { old, new in
+            guard let old, let new, let pet = store.game.active else { return }
+            let added = new.filter { move in !old.contains(where: { $0.name == move.name }) }
+            guard !added.isEmpty else { return }
+            learnedMoveNotice = "\(LearningText.subject(PokemonDisplayName.name(for: pet.name))) 새로\n\(LearningText.object(added.map { $0.displayName ?? $0.name }.joined(separator: ", "))) 배웠다!"
+            showsStatus = true
         }
         .onChange(of: showsStatus) { _, visible in
             if visible, selectedPartyID == nil { selectedPartyID = store.game.activeID }
@@ -242,6 +277,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private var evolutionAlert: some View {
         Text("오잉..?")
             .font(.system(size: 11, weight: .black, design: .monospaced))
+            .fixedSize()
             .foregroundStyle(.black)
             .padding(.horizontal, 7)
             .padding(.vertical, 5)
@@ -303,7 +339,15 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private func desktopPetSprite(_ name: String) -> some View {
         let isDancing = store.isAgentActive && !reduceMotion
-        return spriteView(name, size: 88, maxWidth: 112)
+        return Group {
+            if let image = sprite(name) {
+                Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
+            } else {
+                Text(String(name.prefix(1)))
+            }
+        }
+            .frame(width: 88, height: 80)
+            .offset(y: 8)
             .offset(y: isDancing ? -6 : 0)
             .rotationEffect(.degrees(isDancing ? 4 : 0))
             .animation(
@@ -314,36 +358,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             )
     }
 
-    private var agentActivityEffect: some View {
-        HStack(spacing: 3) {
-            ForEach(0..<3, id: \.self) { index in
-                Circle()
-                    .fill(index == 1 ? Color.yellow : Color.mint)
-                    .frame(width: 6, height: 6)
-                    .offset(y: reduceMotion ? 0 : (index == 1 ? -3 : 3))
-                    .animation(
-                        reduceMotion
-                            ? nil
-                            : .easeInOut(duration: 0.32)
-                                .repeatForever(autoreverses: true)
-                                .delay(Double(index) * 0.08),
-                        value: store.isAgentActive
-                    )
-            }
-        }
-        .padding(.horizontal, 5)
-        .padding(.vertical, 4)
-        .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 4))
-        .overlay { RoundedRectangle(cornerRadius: 4).stroke(.white.opacity(0.9), lineWidth: 1) }
-        .shadow(color: .black.opacity(0.45), radius: 0, x: 2, y: 2)
-        .offset(x: 5, y: 39)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
     private var popoverPrompt: String {
         if showsMainMenu { return "무엇을 할까요?" }
-        if selectedRecoveryItem != nil { return "어느 포켓몬에게 사용할까요?" }
+        if selectedRecoveryItem != nil { return store.recoveryMessage ?? "어느 포켓몬에게 사용할까요?" }
         switch destination {
         case .party: return showsPartySummary ? "포켓몬의 상태를 확인해 주세요." : "포켓몬을 선택해 주세요."
         case .store: return "어떤 도구를 구입할까요?"
@@ -373,9 +390,19 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private var statusContent: some View {
         VStack(spacing: usesItemCanvas ? 0 : 4) {
+            if isEvolving, let evolution = store.game.active?.progression.pendingEvolution {
+                evolutionScene(evolution)
+            } else if let completedEvolutionName {
+                evolutionCompletionScene(completedEvolutionName)
+            } else {
+            if store.game.active?.progression.pendingEvolution != nil {
+                Button("진화 시작") { startEvolution() }
+                    .disabled(store.game.battle != nil || store.gameCommandInFlight)
+            }
             if !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleCanvas {
             HStack {
-                Label(destination.title, systemImage: destination.symbol)
+                Label(showsMainMenu ? PopoverDestination.allCases[menuCursor].title : destination.title,
+                      systemImage: showsMainMenu ? PopoverDestination.allCases[menuCursor].symbol : destination.symbol)
                     .font(HGSS.font(16, bold: true))
                 Spacer()
                 Button(showsMainMenu ? "화면으로" : "메뉴") { showsMainMenu.toggle() }
@@ -397,10 +424,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                             Text(item.title).font(HGSS.font(16, bold: true))
                         }
                         .frame(maxWidth: .infinity, minHeight: 32)
+                        .pixelPanel(fill: PopoverDestination.allCases[menuCursor] == item ? Color(red: 0.04, green: 0.48, blue: 0.29) : Color(red: 0.08, green: 0.68, blue: 0.39), lineWidth: 1)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.white)
-                    .pixelPanel(fill: PopoverDestination.allCases[menuCursor] == item ? Color(red: 0.04, green: 0.48, blue: 0.29) : Color(red: 0.08, green: 0.68, blue: 0.39), lineWidth: 1)
+                    .onHover { hovering in
+                        if hovering { menuCursor = PopoverDestination.allCases.firstIndex(of: item) ?? 0 }
+                    }
                 }
               }
               .padding(12)
@@ -445,6 +476,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
             .padding(4)
             }
+            }
         }
         .padding(usesItemCanvas || usesSummaryCanvas || usesBattleCanvas ? 0 : 4)
         .background(HGSS.aqua)
@@ -452,6 +484,23 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .font(HGSS.font(16))
         .buttonStyle(HGSSButtonStyle())
         .environment(\.colorScheme, .light)
+        .overlay {
+            if store.game.battle == nil, !isEvolving,
+               let pet = store.game.pokemon.first(where: { $0.learning?.pending.first != nil }),
+               let move = pet.learning?.pending.first, move.moveId != deferredLearningID {
+                MoveLearningPanel(pokemon: pet, move: move,
+                    onLearn: { id, slot in store.chooseLearnedMove(pokemonID: pet.id, moveID: id, replacing: slot) },
+                    onLater: { deferredLearningID = move.moveId }, feedback: store.battleFeedback)
+            } else if let learnedMoveNotice {
+                VStack(spacing: 16) {
+                    Text(learnedMoveNotice).font(HGSS.text())
+                    Button("확인") { self.learnedMoveNotice = nil }
+                }
+                .padding(20).frame(width: 440)
+                .background(HGSSFrame().fill(HGSS.paper))
+                .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+            }
+        }
         .gameKeyboard(handle: handleGameKey)
         .onExitCommand { _ = handleGameKey(.cancel) }
         .onChange(of: destination) { _, next in
@@ -617,9 +666,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 learningFeedback: store.battleFeedback)
         } else {
         VStack(alignment: .leading, spacing: 6) {
-            HGSSPartyGrid(maximum: store.rosterMaximumPokemonCount) { partySlot(at: $0) }
             if store.game.pokemon.isEmpty {
                 starterSelection
+            } else {
+                HGSSPartyGrid(maximum: store.rosterMaximumPokemonCount) { partySlot(at: $0) }
             }
             rosterResolutionContent
         }
@@ -649,21 +699,39 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private func partyCard(_ pokemon: GamePokemon, isSelected: Bool) -> some View {
         HGSSPartyCard(pokemon: pokemon, isSelected: isSelected, isActive: pokemon.id == store.game.activeID) {
-            spriteView(pokemon.name, size: 40, maxWidth: 48)
+            menuIconView(pokemon.name)
         }
     }
 
+    private func menuIconView(_ name: String) -> some View {
+        Group {
+            if let image = menuIcon(name) {
+                Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
+            } else {
+                Image(systemName: "questionmark.circle")
+            }
+        }.frame(width: 64, height: 64).accessibilityLabel(name)
+    }
+
     private var starterSelection: some View {
-        HStack {
+        VStack(spacing: 12) {
             Text("스타팅 포켓몬을 선택하세요").font(HGSS.font(14, bold: true))
-            Spacer()
+            HStack(spacing: 8) {
             ForEach(["Bulbasaur", "Charmander", "Squirtle"], id: \.self) { name in
-                Button(name) {
+                Button {
                     starterCursor = ["Bulbasaur", "Charmander", "Squirtle"].firstIndex(of: name) ?? 0
                     store.chooseStarter(name)
+                } label: {
+                    VStack(spacing: 6) {
+                        menuIconView(name)
+                        Text(name == "Bulbasaur" ? "이상해씨" : name == "Charmander" ? "파이리" : "꼬부기")
+                            .font(HGSS.font(16))
+                    }
+                    .frame(maxWidth: .infinity)
                 }
                     .buttonStyle(HGSSButtonStyle(selected: ["Bulbasaur", "Charmander", "Squirtle"][starterCursor] == name))
                     .font(HGSS.font(14))
+            }
             }
         }
     }
@@ -786,8 +854,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         HGSSItemBrowser(categories: InventoryCategory.allCases, category: $bagCategory,
             entries: store.game.inventory.items(in: bagCategory).map { item in
                 .init(item: item, detail: "×\(store.game.inventory.quantity(of: item))",
-                    explanation: item.category == .balls ? "야생 포켓몬에게 볼을 던집니다." : "사용할 포켓몬이나 기술을 선택합니다.",
-                    actionTitle: "사용", canAct: item != .ppUp)
+                    explanation: item.effectDescription,
+                    actionTitle: "사용한다", canAct: item != .ppUp)
             }, money: nil, notice: nil, emptyMessage: "이 포켓에는 도구가 없습니다.", emptyAction: nil,
             onCancel: { battleMenu = "main" }) { item in
                 battleMenu = "main"
@@ -803,14 +871,39 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private var accountContent: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(store.isSignedIn ? "GitHub 동기화 연결됨" : "GitHub 계정 연결") .font(HGSS.font(18, bold: true))
-            if !store.isSignedIn { Button("GitHub 로그인 및 동기화") { Task { await store.signInAndSync() } } }
+            Text(store.isSignedIn ? "계정 연결됨" : "계정 연결")
+                .font(HGSS.font(18, bold: true))
+            Text(store.isSignedIn ? "GitHub · 포켓몬과 저장 데이터를 동기화합니다." : "로그인하고 다른 기기에서도 모험을 이어가세요.")
+                .font(HGSS.font(14)).foregroundStyle(HGSS.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if !store.isSignedIn {
+                ProviderLoginButton(providerName: "GitHub", isLoading: isSigningIn, action: {
+                    isSigningIn = true
+                    Task {
+                        await store.signInAndSync()
+                        isSigningIn = false
+                    }
+                }, icon: { PixelGitHubIcon() })
+            } else {
+                HStack(spacing: 8) {
+                    PixelGitHubIcon().frame(width: 24, height: 24)
+                    Text("GitHub 연결됨").font(HGSS.font(14))
+                }
+                .padding(8).background(HGSS.darkGreen).foregroundStyle(.white)
+            }
             if let syncStatus = store.syncStatus { Text(syncStatus).font(HGSS.font(14)).foregroundStyle(.secondary) }
+            if let message = store.accountMessage { Text(message).font(HGSS.font(14)).fixedSize(horizontal: false, vertical: true) }
             if store.hasSyncConflict {
                 Text("다른 기기에서 저장이 변경되었습니다").font(.caption.weight(.semibold))
                 HStack { Button("이 기기 저장 사용") { store.resolveSyncConflict(useServer: false) }; Button("서버 저장 사용") { store.resolveSyncConflict(useServer: true) } }
             }
             if store.isSignedIn {
+                HStack {
+                    Button("로그아웃") { accountConfirmation = false }
+                    Button("회원탈퇴", role: .destructive) { accountConfirmation = true }
+                }
+                .disabled(store.accountOperationInFlight || store.gameCommandInFlight)
+                if store.accountOperationInFlight { ProgressView("처리 중…") }
                 Button(showsDeviceSessions ? "기기 목록 닫기" : "연결된 기기 관리") {
                     showsDeviceSessions.toggle()
                     if showsDeviceSessions { Task { await store.refreshDeviceSessions() } }
@@ -822,6 +915,20 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 }
             }
         }
+        .confirmationDialog(accountConfirmation == true ? "회원탈퇴하시겠습니까?" : "로그아웃하시겠습니까?",
+            isPresented: Binding(get: { accountConfirmation != nil }, set: { if !$0 { accountConfirmation = nil } }),
+            titleVisibility: .visible) {
+                Button(accountConfirmation == true ? "계정과 저장 데이터 삭제" : "로그아웃", role: .destructive) {
+                    let deleting = accountConfirmation == true
+                    accountConfirmation = nil
+                    Task { await store.endAccountSession(deletingAccount: deleting) }
+                }
+                Button("취소", role: .cancel) { accountConfirmation = nil }
+            } message: {
+                Text(accountConfirmation == true
+                    ? "서버 계정·저장·모든 기기 인증이 삭제됩니다. 이 Mac의 펫도 초기화됩니다. 다른 기기의 로컬 파일은 남을 수 있습니다. GitHub 계정은 삭제되지 않습니다."
+                    : "이 기기의 동기화를 해제합니다. 펫과 진행 상태는 이 Mac에 남습니다.")
+            }
     }
 
     private var rosterReleaseDialogTitle: String {
@@ -931,8 +1038,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 category: Binding(get: { category }, set: { bagCategory = $0 }),
                 entries: store.game.inventory.items(in: category).map { item in
                     .init(item: item, detail: "×\(store.game.inventory.quantity(of: item))",
-                        explanation: item.category == .balls ? "야생 포켓몬과의 배틀에서 사용할 수 있습니다." : "포켓몬이나 기술을 골라 사용하세요.",
-                        actionTitle: item.category == .balls ? "배틀용" : "사용",
+                        explanation: item.effectDescription,
+                        actionTitle: item.category == .balls ? "배틀용" : "사용한다",
                         canAct: item.category != .balls)
                 },
                 money: nil, notice: nil,
@@ -976,9 +1083,6 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             if store.isLoadingRecoveryOptions {
                 ProgressView("사용할 수 있는 대상을 확인하고 있습니다")
             }
-            if let message = store.recoveryMessage {
-                Text(message).font(HGSS.font(14)).fixedSize(horizontal: false, vertical: true)
-            }
             if let options = store.recoveryOptions, options.item == item.rawValue {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
                     ForEach(store.game.pokemon) { pokemon in
@@ -987,7 +1091,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                                 VStack(alignment: .leading, spacing: 3) {
                                     HStack {
                                         spriteView(pokemon.name, size: 28, maxWidth: 32)
-                                        Text(pokemon.name).fontWeight(.bold).lineLimit(1)
+                                        Text(PokemonDisplayName.name(for: pokemon.name)).fontWeight(.bold).lineLimit(1)
                                     }
                                     Text("HP \(pokemon.hp)/\(pokemon.maxHP) · \(pokemon.hp == 0 ? "기절" : pokemon.status?.displayName ?? "정상")")
                                         .monospacedDigit()
@@ -1030,7 +1134,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     }
                 }
                 if !options.targets.contains(where: \.canUse) {
-                    Text("현재 파티에는 이 도구를 사용할 수 있는 대상이 없습니다.")
+                    Text("이 도구를 사용할 수 있는 포켓몬이 없습니다.")
                         .font(HGSS.font(14)).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -1110,7 +1214,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
             .frame(height: 155)
             .clipShape(RoundedRectangle(cornerRadius: 3))
-            Text("\(name)으로 진화했습니다!")
+            Text("\(PokemonDisplayName.name(for: name))으로 진화했습니다!")
                 .font(.system(size: 12, weight: .bold, design: .monospaced))
                 .foregroundStyle(.black)
             Button("확인") {

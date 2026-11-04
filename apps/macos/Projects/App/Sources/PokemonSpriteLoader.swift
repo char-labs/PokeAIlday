@@ -5,6 +5,11 @@ import PetPresentation
 
 @MainActor
 final class PokemonSpriteLoader {
+    func menuIcon(for name: String) -> NSImage? {
+        guard let number = KantoSpecies.species(named: name)?.dexNumber,
+              let url = Bundle.main.url(forResource: "menu-\(number)", withExtension: "png") else { return nil }
+        return NSImage(contentsOf: url)
+    }
     private var cache: [Int: (image: NSImage, metrics: SpriteDisplayMetrics)] = [:]
 
     func image(for speciesName: String) -> NSImage? {

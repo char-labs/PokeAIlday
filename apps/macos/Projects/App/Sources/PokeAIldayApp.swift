@@ -38,7 +38,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                 tokenUsageStore: tokenUsageStore,
                 movePet: petDragHandler.move,
                 sprite: spriteLoader.image,
-                spriteMetrics: spriteLoader.metrics
+                spriteMetrics: spriteLoader.metrics,
+                menuIcon: spriteLoader.menuIcon
             )
         )
         petDragHandler.panel = panel

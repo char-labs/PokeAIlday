@@ -13,6 +13,30 @@ final class TokenUsageStore: TokenUsageViewState {
     @Published private(set) var deviceSessions: [DeviceSessionSummary] = []
     @Published private(set) var rosterMaximumPokemonCount = TrainerGame.maximumPokemonCount
     @Published private(set) var isAgentActive = false
+    @Published private(set) var accountOperationInFlight = false
+    @Published private(set) var accountMessage: String?
+
+    func endAccountSession(deletingAccount: Bool) async {
+        guard !accountOperationInFlight, !gameCommandInFlight else { return }
+        accountOperationInFlight = true
+        defer { accountOperationInFlight = false }
+        do {
+            try await syncClient.endAccountSession(deletingAccount: deletingAccount)
+            if deletingAccount {
+                game = TrainerGame()
+                defaults.removeObject(forKey: Self.gameKey)
+                defaults.removeObject(forKey: "tokenGrowthPolicyV2")
+                hasEstablishedTokenBaseline = false
+                battlePresentation = nil
+            }
+            deviceSessions = []
+            accountMessage = deletingAccount ? "회원탈퇴가 완료되었습니다." : "로그아웃했습니다. 펫은 이 Mac에 남아 있습니다."
+            refreshSyncPresentation()
+        } catch {
+            accountMessage = "처리하지 못했습니다. 서버 연결을 확인하고 다시 시도해 주세요."
+            refreshSyncPresentation()
+        }
+    }
     @Published private(set) var serverStoreOffers: [StoreOffer] = []
     @Published private(set) var gameCommandInFlight = false
     @Published private(set) var recoveryOptions: RecoveryItemOptions?
@@ -24,6 +48,11 @@ final class TokenUsageStore: TokenUsageViewState {
     private var nextLearningRefresh = Date.distantPast
     func refreshLearnedMoves() { performGameCommand("refreshLearning") }
     func chooseLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {
+        if !game.serverAuthority {
+            game.chooseLocalMove(pokemonID: pokemonID, moveID: moveID, slot: slot)
+            save()
+            return
+        }
         performGameCommand("learnMove", item: String(moveID), pokemonID: pokemonID, moveSlot: slot)
     }
     func acknowledgeBattlePresentation(_ id: UUID) {
@@ -102,7 +131,11 @@ final class TokenUsageStore: TokenUsageViewState {
     func usePotion() { useItem(.potion, moveSlot: nil) }
     func useEther() { useItem(.ether, moveSlot: nil) }
     func freeRest() { performGameCommand("rest") }
-    func acceptPendingEvolution() { game.acceptEvolution(); save() }
+    func acceptPendingEvolution() {
+        game.acceptEvolution()
+        save()
+        if game.serverAuthority { performGameCommand("refreshLearning") }
+    }
     func cancelPendingEvolution() { game.cancelEvolution(); save() }
 
     func resolveSyncConflict(useServer: Bool) {
@@ -187,11 +220,15 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func apply(observation: TokenUsageObservation) {
-        guard !gameCommandInFlight else { return }
+        guard !gameCommandInFlight, !accountOperationInFlight else { return }
         if hasEstablishedTokenBaseline {
             activityWindow.record(newlyObservedTokens: observation.newlyObservedTokens)
         } else {
             hasEstablishedTokenBaseline = true
+            let resetsGrowth = !UserDefaults.standard.bool(forKey: "tokenGrowthPolicyV2")
+            game.establishTokenBaseline(observation.snapshot.totalTokens, resetsGrowth: resetsGrowth)
+            save()
+            UserDefaults.standard.set(true, forKey: "tokenGrowthPolicyV2")
         }
         isAgentActive = activityWindow.isActive()
 
@@ -221,14 +258,14 @@ final class TokenUsageStore: TokenUsageViewState {
         guard let data = try? JSONEncoder().encode(game) else { return }
         defaults.set(data, forKey: Self.gameKey)
         Task {
-            guard !gameCommandInFlight, !syncClient.hasPendingGameCommand else { return }
+            guard syncClient.isSignedIn, !accountOperationInFlight, !gameCommandInFlight, !syncClient.hasPendingGameCommand else { return }
             await syncClient.sync(state: data)
             refreshSyncPresentation()
         }
     }
 
     private func retryGameSaveSync() async {
-        guard !gameCommandInFlight, !syncClient.hasPendingGameCommand, syncClient.isSignedIn, !syncClient.hasPendingConflict,
+        guard !accountOperationInFlight, !gameCommandInFlight, !syncClient.hasPendingGameCommand, syncClient.isSignedIn, !syncClient.hasPendingConflict,
               let data = try? JSONEncoder().encode(game) else { return }
         await syncClient.sync(state: data)
         refreshSyncPresentation()
@@ -246,7 +283,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func performGameCommand(_ action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil) {
-        guard !gameCommandInFlight else { return }
+        guard !accountOperationInFlight, !gameCommandInFlight else { return }
         guard syncClient.isSignedIn else { syncStatus = "야생 조우와 상점 이용을 위해 GitHub 로그인이 필요합니다"; return }
         gameCommandInFlight = true
         battleFeedback = nil
