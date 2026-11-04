@@ -1,15 +1,24 @@
 import Foundation
 
 public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
+    public struct ServerStats: Codable, Equatable, Sendable {
+        public let catalogVersion: String
+        public let dexNumber: Int
+        public let ivs: [Int]
+        public let nature: String
+        public let values: [Int]
+        public let captureRate: Int
+    }
+    public var serverStats: ServerStats?
     public let id: UUID
     public var progression: PetProgression
     public var hp: Int
     public var moves: [GameMove]
     public var status: BattleStatus?
 
-    public var maxHP: Int { 20 + progression.profile.level * 2 }
+    public var maxHP: Int { serverStats?.values.first ?? (20 + progression.profile.level * 2) }
     public var name: String { progression.profile.speciesName }
-    public var baseCatchRate: Int { KantoSpecies.species(named: name)?.captureRate ?? 120 }
+    public var baseCatchRate: Int { serverStats?.captureRate ?? KantoSpecies.species(named: name)?.captureRate ?? 120 }
 
     public init(species: String, level: Int = 5, id: UUID = UUID()) {
         self.id = id
@@ -17,9 +26,10 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
         hp = 20 + level * 2
         moves = [.init(name: "Tackle", power: 40, pp: 35, maxPP: 35)]
         status = nil
+        serverStats = nil
     }
 
-    private enum CodingKeys: String, CodingKey { case id, progression, hp, moves, status }
+    private enum CodingKeys: String, CodingKey { case id, progression, hp, moves, status, serverStats }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -28,6 +38,7 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
         hp = try values.decode(Int.self, forKey: .hp)
         moves = try values.decode([GameMove].self, forKey: .moves)
         status = try values.decodeIfPresent(BattleStatus.self, forKey: .status)
+        serverStats = try values.decodeIfPresent(ServerStats.self, forKey: .serverStats)
     }
 }
 
@@ -97,6 +108,7 @@ public struct BattleState: Codable, Equatable, Sendable {
 }
 
 public struct TrainerGame: Codable, Equatable, Sendable {
+    public private(set) var serverAuthority = false
     public static let maximumPokemonCount = 6
     public private(set) var pokemon: [GamePokemon] = []
     public private(set) var pendingCapturedPokemon: GamePokemon?
@@ -115,12 +127,14 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
+        case serverAuthority
         case pokemon, pendingCapturedPokemon, activeID, money, inventory, balls, potions, ethers, earnedGymBadges, lastFreeRestAt
         case processedTokens, encounterXP, pendingEncounter, battle, lastResolvedAt, message
     }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
+        serverAuthority = try values.decodeIfPresent(Bool.self, forKey: .serverAuthority) ?? false
         pokemon = try values.decode([GamePokemon].self, forKey: .pokemon)
         pendingCapturedPokemon = try values.decodeIfPresent(GamePokemon.self, forKey: .pendingCapturedPokemon)
         activeID = try values.decodeIfPresent(UUID.self, forKey: .activeID)
@@ -145,6 +159,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
 
     public func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(serverAuthority, forKey: .serverAuthority)
         try values.encode(pokemon, forKey: .pokemon)
         try values.encodeIfPresent(pendingCapturedPokemon, forKey: .pendingCapturedPokemon)
         try values.encodeIfPresent(activeID, forKey: .activeID)
@@ -182,13 +197,13 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         activeID = id
     }
 
-    public mutating func applyTokens(_ total: Int, now: Date = Date()) -> Bool {
+    public mutating func applyTokens(_ total: Int, now: Date = Date(), createsLocalEncounter: Bool = true) -> Bool {
         guard activeID != nil else { return false }
         if processedTokens < 0 {
             processedTokens = max(0, total)
             return false
         }
-        guard total > processedTokens else { return createEncounterIfReady(now: now) }
+        guard total > processedTokens else { return createsLocalEncounter && createEncounterIfReady(now: now) }
         let oldXP = processedTokens / 100
         let newXP = total / 100
         processedTokens = total
@@ -203,7 +218,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             }
         }
         encounterXP += gained
-        return createEncounterIfReady(now: now)
+        return createsLocalEncounter && createEncounterIfReady(now: now)
     }
 
     @discardableResult public mutating func createEncounterIfReady(now: Date = Date()) -> Bool {

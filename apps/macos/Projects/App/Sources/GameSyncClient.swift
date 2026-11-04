@@ -3,6 +3,7 @@ import AppKit
 import CryptoKit
 import Foundation
 import Security
+import PetPresentation
 
 struct DeviceSessionPayload: Decodable {
     let token: String
@@ -31,6 +32,24 @@ struct GamePolicyPayload: Decodable {
 
     let policyVersion: Int
     let roster: Roster
+}
+
+struct WildCatalogPayload: Decodable {
+    struct Rules: Decodable {
+        let balls: [Offer]
+        let items: [Offer]
+        let encounterXP: Int
+        let cooldownSeconds: Int
+    }
+    struct Offer: Decodable {
+        let id: String
+        let name: String
+        let price: Int
+        let requiredBadges: Int
+        let requiredLevel: Int
+    }
+    let version: String
+    let rules: Rules
 }
 
 indirect enum JSONValue: Codable {
@@ -90,6 +109,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     private let conflictKey = "pokeailday.game-save-conflict"
     private let syncMessageKey = "pokeailday.game-save-sync-message"
     private let syncedHashKey = "pokeailday.game-save-synced-hash"
+    private let pendingCommandKey = "pokeailday.pending-game-command"
     private var authSession: ASWebAuthenticationSession?
     private var syncInFlight = false
     private(set) var isSignedIn = false
@@ -161,6 +181,11 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
 
     func resolveConflict(useServer: Bool) -> Data? {
         guard let data = defaults.data(forKey: conflictKey) else { return nil }
+        if !useServer, let save = try? JSONDecoder.syncDecoder.decode(GameSavePayload.self, from: data),
+           case .object(let fields) = save.state, case .bool(true)? = fields["serverAuthority"] {
+            setSyncMessage("서버에서 판정한 포획·구매 기록이 있습니다. 서버 저장본을 선택해 주세요")
+            return nil
+        }
         if let save = try? JSONDecoder.syncDecoder.decode(GameSavePayload.self, from: data) {
             defaults.set(save.version, forKey: versionKey)
         }
@@ -197,6 +222,62 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
 
     func fetchGamePolicy() async throws -> GamePolicyPayload {
         try await request(path: "/v1/game-policy", method: "GET", body: nil, token: nil)
+    }
+
+    func fetchWildCatalog() async throws -> WildCatalogPayload {
+        try await request(path: "/v1/store/catalog", method: "GET", body: nil, token: nil)
+    }
+
+    func recoveryOptions(item: String, state: Data) async throws -> RecoveryItemOptions {
+        try await prepareGameCommand(state: state)
+        guard !hasPendingGameCommand else { throw SyncError.invalidResponse }
+        try await refreshSessionIfNeeded()
+        guard let token = Keychain.read(key: sessionKey) else { throw SyncError.http(401) }
+        return try await request(path: "/v1/game/item-options", method: "GET", rawBody: nil, token: token,
+                                 queryItems: [URLQueryItem(name: "item", value: item)])
+    }
+
+    func gameCommand(id: UUID, action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil) async throws -> Data {
+        guard !syncInFlight, !hasConflict else { throw SyncError.invalidResponse }
+        syncInFlight = true
+        defer { syncInFlight = false }
+        try await refreshSessionIfNeeded()
+        guard let token = Keychain.read(key: sessionKey) else { throw SyncError.http(401) }
+        var body: [String: Any] = ["commandId": id.uuidString, "action": action,
+                                  "expectedVersion": defaults.object(forKey: versionKey) as? Int64 ?? 0]
+        if let item { body["item"] = item }
+        if let pokemonID { body["pokemonId"] = pokemonID.uuidString }
+        if let moveSlot { body["moveSlot"] = moveSlot }
+        let raw = try defaults.data(forKey: pendingCommandKey) ?? JSONSerialization.data(withJSONObject: body)
+        defaults.set(raw, forKey: pendingCommandKey)
+        let result: GameSavePayload
+        do {
+            result = try await request(path: "/v1/game/commands", method: "POST", rawBody: raw, token: token)
+        } catch SyncError.conflict(let current) {
+            defaults.removeObject(forKey: pendingCommandKey)
+            defaults.set(current, forKey: conflictKey)
+            hasConflict = true
+            throw SyncError.conflict(current)
+        } catch SyncError.http(let code) {
+            if (400..<500).contains(code) { defaults.removeObject(forKey: pendingCommandKey) }
+            throw SyncError.http(code)
+        }
+        defaults.removeObject(forKey: pendingCommandKey)
+        let state = try JSONSerialization.data(withJSONObject: result.state.foundationValue)
+        defaults.set(result.version, forKey: versionKey)
+        markSynced(state: state)
+        return state
+    }
+
+    var hasPendingGameCommand: Bool { defaults.data(forKey: pendingCommandKey) != nil }
+
+    func prepareGameCommand(state: Data) async throws {
+        while syncInFlight { try await Task.sleep(for: .milliseconds(50)) }
+        if hasPendingGameCommand { return }
+        await sync(state: state)
+        guard !hasConflict, defaults.string(forKey: syncedHashKey) == Self.fingerprint(state) else {
+            throw SyncError.invalidResponse
+        }
     }
 
     func revokeDeviceSession(_ id: UUID) async throws {
@@ -281,8 +362,10 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         return try await request(path: path, method: method, rawBody: raw, token: token)
     }
 
-    private func request<T: Decodable>(path: String, method: String, rawBody: Data?, token: String?) async throws -> T {
-        var request = URLRequest(url: baseURL.appending(path: path))
+    private func request<T: Decodable>(path: String, method: String, rawBody: Data?, token: String?, queryItems: [URLQueryItem] = []) async throws -> T {
+        var components = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false)!
+        if !queryItems.isEmpty { components.queryItems = queryItems }
+        var request = URLRequest(url: components.url!)
         request.httpMethod = method
         request.httpBody = rawBody
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

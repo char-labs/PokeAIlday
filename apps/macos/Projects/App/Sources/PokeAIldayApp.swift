@@ -3,6 +3,7 @@ import DesktopPetWindow
 import PetDomain
 import PetPresentation
 import SwiftUI
+import CoreText
 
 @main
 struct PokeAIldayApp: App {
@@ -23,6 +24,11 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private let tokenUsageStore = TokenUsageStore()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        for name in ["Galmuri11", "Galmuri11-Bold"] {
+            if let url = Bundle.main.url(forResource: name, withExtension: "ttf") {
+                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            }
+        }
         NSApp.setActivationPolicy(.accessory)
 
         tokenUsageStore.start()

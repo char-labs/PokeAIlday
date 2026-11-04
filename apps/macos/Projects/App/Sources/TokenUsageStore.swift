@@ -13,6 +13,13 @@ final class TokenUsageStore: TokenUsageViewState {
     @Published private(set) var deviceSessions: [DeviceSessionSummary] = []
     @Published private(set) var rosterMaximumPokemonCount = TrainerGame.maximumPokemonCount
     @Published private(set) var isAgentActive = false
+    @Published private(set) var serverStoreOffers: [StoreOffer] = []
+    @Published private(set) var gameCommandInFlight = false
+    @Published private(set) var recoveryOptions: RecoveryItemOptions?
+    @Published private(set) var isLoadingRecoveryOptions = false
+    @Published private(set) var recoveryMessage: String?
+    private var recoveryRequestID = UUID()
+    private var encounterPolicy: (xp: Int, cooldown: TimeInterval)?
     private let reader = LocalTokenUsageReader()
     private let defaults: UserDefaults
     private let syncClient = GameSyncClient.shared
@@ -50,20 +57,40 @@ final class TokenUsageStore: TokenUsageViewState {
 
     func chooseStarter(_ species: String) { game.chooseStarter(species); save(); refresh() }
     func chooseActive(_ id: UUID) { game.chooseActive(id); save() }
-    func startBattle() { game.startBattle(maximumPokemonCount: rosterMaximumPokemonCount); save() }
+    func startBattle() { performGameCommand("startBattle") }
     func runAway() {
-        game.runAway()
+        performGameCommand("runAway")
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["wild-encounter"])
         save()
     }
-    func useMove(at slot: Int) { game.useMove(at: slot); save() }
+    func useMove(at slot: Int) { performGameCommand("strike", item: String(slot)) }
     func resolveVictory(capture: Bool) { game.resolveVictory(capture: capture); save() }
-    func purchase(_ item: InventoryItem) { _ = game.purchase(item); save() }
-    func useItem(_ item: InventoryItem, moveSlot: Int?) { _ = game.useItem(item, moveSlot: moveSlot); save() }
-    func throwBall(_ ball: InventoryItem) { _ = game.throwBall(ball, maximumPokemonCount: rosterMaximumPokemonCount); save() }
-    func usePotion() { game.usePotion(); save() }
-    func useEther() { game.useEther(); save() }
-    func freeRest() { game.freeRest(); save() }
+    func purchase(_ item: InventoryItem) { performGameCommand("purchase", item: item.rawValue) }
+    func useItem(_ item: InventoryItem, moveSlot: Int?) { performGameCommand("useItem", item: item.rawValue, moveSlot: moveSlot) }
+    func useItem(_ item: InventoryItem, on pokemonID: UUID, moveSlot: Int?) {
+        performGameCommand("useItem", item: item.rawValue, pokemonID: pokemonID, moveSlot: moveSlot)
+    }
+
+    func loadRecoveryOptions(for item: InventoryItem) async {
+        let id = UUID()
+        recoveryRequestID = id
+        recoveryOptions = nil
+        recoveryMessage = nil
+        isLoadingRecoveryOptions = true
+        defer { if recoveryRequestID == id { isLoadingRecoveryOptions = false } }
+        do {
+            let result = try await syncClient.recoveryOptions(item: item.rawValue, state: JSONEncoder().encode(game))
+            guard recoveryRequestID == id, !Task.isCancelled else { return }
+            recoveryOptions = result
+        } catch {
+            guard recoveryRequestID == id, !Task.isCancelled else { return }
+            recoveryMessage = "사용 가능 여부를 확인하지 못했습니다. 로그인과 연결을 확인한 뒤 다시 시도해 주세요."
+        }
+    }
+    func throwBall(_ ball: InventoryItem) { performGameCommand("capture", item: ball.rawValue) }
+    func usePotion() { useItem(.potion, moveSlot: nil) }
+    func useEther() { useItem(.ether, moveSlot: nil) }
+    func freeRest() { performGameCommand("rest") }
     func acceptPendingEvolution() { game.acceptEvolution(); save() }
     func cancelPendingEvolution() { game.cancelEvolution(); save() }
 
@@ -81,6 +108,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     func resolveRosterRelease(releasing id: UUID) {
+        if game.serverAuthority { performGameCommand("release", pokemonID: id); return }
         game.resolveRosterRelease(releasing: id, maximumPokemonCount: rosterMaximumPokemonCount)
         save()
     }
@@ -106,6 +134,13 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func refreshGamePolicy() async {
+        if let catalog = try? await syncClient.fetchWildCatalog() {
+            encounterPolicy = (catalog.rules.encounterXP, TimeInterval(catalog.rules.cooldownSeconds))
+            serverStoreOffers = (catalog.rules.balls + catalog.rules.items).compactMap { offer in
+                guard let item = InventoryItem(rawValue: offer.id) else { return nil }
+                return StoreOffer(item: item, price: offer.price, requiredBadgeTier: offer.requiredBadges, requiredPetLevel: offer.requiredLevel)
+            }
+        }
         guard let policy = try? await syncClient.fetchGamePolicy(),
               (1...TrainerGame.maximumPokemonCount).contains(policy.roster.maximumPokemonCount) else { return }
         rosterMaximumPokemonCount = policy.roster.maximumPokemonCount
@@ -141,6 +176,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func apply(observation: TokenUsageObservation) {
+        guard !gameCommandInFlight else { return }
         if hasEstablishedTokenBaseline {
             activityWindow.record(newlyObservedTokens: observation.newlyObservedTokens)
         } else {
@@ -149,8 +185,13 @@ final class TokenUsageStore: TokenUsageViewState {
         isAgentActive = activityWindow.isActive()
 
         let previousGame = game
-        let appeared = game.applyTokens(observation.snapshot.totalTokens)
+        let appeared = game.applyTokens(observation.snapshot.totalTokens, createsLocalEncounter: false)
         if game != previousGame { save() }
+        if let policy = encounterPolicy, isSignedIn, game.encounterXP >= policy.xp, game.pendingEncounter == nil, game.battle == nil,
+           game.pendingCapturedPokemon == nil,
+           game.lastResolvedAt.map({ Date().timeIntervalSince($0) >= policy.cooldown }) ?? true {
+            performGameCommand("encounter")
+        }
         guard appeared, let name = game.pendingEncounter?.pokemon.name else { return }
         let content = UNMutableNotificationContent()
         content.title = "Wild Pokémon appeared!"
@@ -162,13 +203,14 @@ final class TokenUsageStore: TokenUsageViewState {
         guard let data = try? JSONEncoder().encode(game) else { return }
         defaults.set(data, forKey: Self.gameKey)
         Task {
+            guard !gameCommandInFlight, !syncClient.hasPendingGameCommand else { return }
             await syncClient.sync(state: data)
             refreshSyncPresentation()
         }
     }
 
     private func retryGameSaveSync() async {
-        guard syncClient.isSignedIn, !syncClient.hasPendingConflict,
+        guard !gameCommandInFlight, !syncClient.hasPendingGameCommand, syncClient.isSignedIn, !syncClient.hasPendingConflict,
               let data = try? JSONEncoder().encode(game) else { return }
         await syncClient.sync(state: data)
         refreshSyncPresentation()
@@ -183,5 +225,33 @@ final class TokenUsageStore: TokenUsageViewState {
     private func persistLocally() {
         guard let data = try? JSONEncoder().encode(game) else { return }
         defaults.set(data, forKey: Self.gameKey)
+    }
+
+    private func performGameCommand(_ action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil) {
+        guard !gameCommandInFlight else { return }
+        guard syncClient.isSignedIn else { syncStatus = "야생 조우와 상점 이용을 위해 GitHub 로그인이 필요합니다"; return }
+        gameCommandInFlight = true
+        Task {
+            defer { gameCommandInFlight = false }
+            do {
+                try await syncClient.prepareGameCommand(state: JSONEncoder().encode(game))
+                let data = try await syncClient.gameCommand(id: UUID(), action: action, item: item, pokemonID: pokemonID, moveSlot: moveSlot)
+                game = try JSONDecoder().decode(TrainerGame.self, from: data)
+                persistLocally()
+                syncClient.markSynced(state: try JSONEncoder().encode(game))
+                refreshSyncPresentation()
+                if action == "useItem", let item, let inventoryItem = InventoryItem(rawValue: item) {
+                    recoveryMessage = game.message
+                    await loadRecoveryOptions(for: inventoryItem)
+                    recoveryMessage = game.message
+                }
+            } catch {
+                refreshSyncPresentation()
+                syncStatus = "서버 요청을 완료하지 못했습니다. 연결과 저장본을 확인해 주세요"
+                if action == "useItem" {
+                    recoveryMessage = "도구 사용을 확인하지 못했습니다. 상태가 바뀌었을 수 있으니 사용 가능 여부를 다시 확인해 주세요."
+                }
+            }
+        }
     }
 }

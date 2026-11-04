@@ -1,0 +1,41 @@
+import Foundation
+
+public struct RecoveryItemOptions: Decodable, Sendable {
+    public let item: String
+    public let saveVersion: Int64
+    public let targets: [RecoveryTargetOption]
+}
+
+public struct RecoveryTargetOption: Decodable, Sendable {
+    public let pokemonId: UUID
+    public let canUse: Bool
+    public let reason: String?
+    public let moves: [RecoveryMoveOption]
+}
+
+public struct RecoveryMoveOption: Decodable, Sendable {
+    public let slot: Int
+    public let name: String
+    public let pp: Int
+    public let maxPP: Int
+    public let canUse: Bool
+    public let reason: String?
+}
+
+public enum RecoveryReason {
+    public static func description(_ code: String?) -> String {
+        switch code {
+        case "NO_STOCK": "보유 수량이 없습니다"
+        case "FAINTED": "기절한 포켓몬에게는 사용할 수 없습니다"
+        case "FULL_HP": "HP가 가득 차 있습니다"
+        case "NO_MATCHING_STATUS": "치료할 수 있는 상태이상이 없습니다"
+        case "FULL_PP": "이 기술의 PP가 가득 차 있습니다"
+        case "MAX_PP_UPS": "이미 최대 3회 강화했습니다"
+        case "NOT_IN_BATTLE": "배틀 중에는 사용할 수 없습니다"
+        case "NO_ELIGIBLE_MOVE": "사용할 수 있는 기술이 없습니다"
+        case "INVALID_MOVE": "기술을 다시 선택해 주세요"
+        case nil: "사용 가능"
+        default: "이 대상에게는 효과가 없습니다"
+        }
+    }
+}
