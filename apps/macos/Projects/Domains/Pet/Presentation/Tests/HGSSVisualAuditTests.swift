@@ -1,5 +1,6 @@
 import AppKit
 import CoreText
+import ImageIO
 import PetDomain
 import SwiftUI
 import Testing
@@ -11,6 +12,59 @@ private final class HGSSAuditResources: NSObject {}
 @MainActor
 @Suite(.serialized)
 struct HGSSVisualAuditTests {
+    @Test func battleImpactAndRecoveryRenderOffscreen() throws {
+        let bundle = try resources()
+        let image = try pokemonSprite(bundle)
+        let player = GamePokemon(species: "Bulbasaur", level: 25)
+        let opponent = GamePokemon(species: "Bulbasaur", level: 20)
+        let catalog = try #require(BattleAnimationCatalog.load(bundle: bundle))
+        #expect(catalog.profile(for: "Tackle").lunge == 12)
+        #expect(catalog.profile(for: "Unknown").lunge == 0)
+        #expect(catalog.profile(for: "Wing Attack").effect == "wing")
+        let presentation = BattlePresentation(id: UUID(), player: player, opponent: opponent, events: [
+            .init(kind: "move", side: "player", hpBefore: 60, hpAfter: 40, maxHP: 60, move: "Tackle"),
+            .init(kind: "recovery", side: "player", hpBefore: 40, hpAfter: 60, maxHP: 70, move: "상처약"),
+        ])
+        let timeline = BattleTimeline(presentation, catalog: catalog, reducedMotion: false)
+        for (name, index) in [("battle-impact", 18), ("battle-recovery", 60)] {
+            let frame = timeline.frame(at: index)
+            let view = VStack(spacing: 0) {
+                HGSSBattleScene(frame: frame, sprite: { _ in image })
+                Text(frame.message).font(HGSS.text(.secondary)).frame(maxWidth: .infinity, minHeight: 44).background(.white)
+                Spacer()
+            }.background(HGSS.paper).environment(\.hgssAssetBundle, bundle)
+            try render(view, name: name)
+        }
+        let wing = BattlePresentation(id: UUID(), player: player, opponent: opponent, events: [
+            .init(kind: "move", side: "player", hpBefore: 60, hpAfter: 40, maxHP: 60, move: "Wing Attack"),
+        ])
+        try render(HGSSBattleScene(frame: BattleTimeline(wing, catalog: catalog, reducedMotion: false).frame(at: 24),
+            sprite: { _ in image }), name: "battle-wing")
+        let demo = BattlePresentation(id: UUID(), player: player, opponent: opponent, events: [
+            .init(kind: "move", side: "player", hpBefore: 60, hpAfter: 40, maxHP: 60, move: "Tackle"),
+            .init(kind: "move", side: "opponent", hpBefore: 70, hpAfter: 55, maxHP: 70, move: "Tackle"),
+        ])
+        let demoTimeline = BattleTimeline(demo, catalog: catalog, reducedMotion: false)
+        let indices = Array(stride(from: 0, through: demoTimeline.totalFrames, by: 4))
+        let gifURL = try artifactDirectory().appendingPathComponent("battle-demo.gif")
+        let destination = try #require(CGImageDestinationCreateWithURL(gifURL as CFURL, "com.compuserve.gif" as CFString, indices.count, nil))
+        CGImageDestinationSetProperties(destination, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+        for index in indices {
+            let frame = demoTimeline.frame(at: index)
+            let view = VStack(spacing: 0) {
+                HGSSBattleScene(frame: frame, sprite: { _ in image })
+                Text(frame.message).font(HGSS.text(.secondary)).frame(maxWidth: .infinity, minHeight: 44).background(.white)
+                Spacer()
+                Text("배틀 연출 예시").font(HGSS.text(.secondary)).padding(12)
+            }.frame(width: 512, height: 384).background(HGSS.paper).environment(\.colorScheme, .light)
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 1
+            let cg = try #require(renderer.cgImage)
+            CGImageDestinationAddImage(destination, cg,
+                [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 4.0 / 60]] as CFDictionary)
+        }
+        #expect(CGImageDestinationFinalize(destination))
+    }
     @Test func itemScreensFitTheDSCanvas() throws {
         let bundle = try resources()
         let items: [InventoryItem] = [.potion, .superPotion, .hyperPotion, .maxPotion, .antidote, .iceHeal]
@@ -101,6 +155,12 @@ struct HGSSVisualAuditTests {
         let image = try #require(renderer.cgImage)
         #expect(image.width == 512 && image.height == 384)
         let data = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+        let directory = try artifactDirectory()
+        try data.write(to: directory.appendingPathComponent("\(name).png"))
+        return image
+    }
+
+    private func artifactDirectory() throws -> URL {
         var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) {
             guard root.path != "/" else { throw CocoaError(.fileNoSuchFile) }
@@ -108,7 +168,6 @@ struct HGSSVisualAuditTests {
         }
         let directory = root.appendingPathComponent("docs/generated/hgss-audit", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try data.write(to: directory.appendingPathComponent("\(name).png"))
-        return image
+        return directory
     }
 }

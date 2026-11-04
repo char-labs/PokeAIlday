@@ -17,7 +17,8 @@ import tools.jackson.databind.JsonNode
 import java.time.Instant
 
 data class SaveWriteRequest(val expectedVersion: Long, val schemaVersion: Int, val state: JsonNode)
-data class GameSaveResponse(val version: Long, val schemaVersion: Int, val state: JsonNode, val updatedAt: Instant)
+data class GameSaveResponse(val version: Long, val schemaVersion: Int, val state: JsonNode, val updatedAt: Instant,
+                            val presentation: BattlePresentation? = null)
 data class SaveConflictResponse(val code: String = "STALE_STATE_VERSION", val current: GameSaveResponse)
 
 @RestController

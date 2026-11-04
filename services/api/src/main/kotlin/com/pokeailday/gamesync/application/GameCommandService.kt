@@ -4,6 +4,8 @@ import com.pokeailday.catalog.api.WildCatalog
 import com.pokeailday.gamesync.GameCommandRequest
 import com.pokeailday.gamesync.GameSaveResponse
 import com.pokeailday.gamesync.GameCommandConflict
+import com.pokeailday.gamesync.BattlePresentation
+import com.pokeailday.gamesync.BattleVisualEvent
 import com.pokeailday.gamesync.infrastructure.GameSaveRepository
 import com.pokeailday.gamesync.infrastructure.GameCommandReceipt
 import com.pokeailday.gamesync.infrastructure.GameCommandReceiptStore
@@ -66,6 +68,11 @@ class GameCommandService(private val saves: GameSaveRepository, private val rece
         val active = state.path("pokemon").firstOrNull { it.path("id").asText().equals(state.path("activeID").asText(), true) }
             ?: fail("Choose an active Pokémon")
         val level = active.path("progression").path("profile").path("level").asInt()
+        val visualPlayer = tree(active)
+        val visualOpponent = state.path("battle").path("wild").takeUnless { it.isMissingNode || it.isNull }?.let { tree(it) }
+        val visualEvents = mutableListOf<BattleVisualEvent>()
+        fun maximum(pokemon: JsonNode): Int = pokemon.path("serverStats").path("values").get(0)?.asInt()
+            ?: (20 + pokemon.path("progression").path("profile").path("level").asInt() * 2)
         if (level !in 1..100) fail("Invalid active Pokémon level")
         if (request.action in setOf("capture", "strike", "startBattle") && active.path("hp").asInt() <= 0) fail("Recover your Pokémon first")
         val published = catalog.active()
@@ -145,6 +152,8 @@ class GameCommandService(private val saves: GameSaveRepository, private val rece
                 val threshold = PokemonStats.captureThreshold(wild.path("hp").asInt(), metadata.path("values")[0].asInt(), metadata.path("captureRate").asInt(), ball.multiplierTenths, wild.path("status").asText())
                 var shakes = 0
                 while (shakes < 4 && random.nextInt(65536) < threshold) shakes++
+                visualEvents.add(BattleVisualEvent("capture", "opponent", wild.path("hp").asInt(), wild.path("hp").asInt(),
+                    maximum(wild), move = ball.id, shakes = shakes, caught = shakes == 4))
                 battle.put("captureAttempts", battle.path("captureAttempts").asInt() + 1)
                 if (shakes == 4) {
                     wild.put("hp", metadata.path("values")[0].asInt())
@@ -168,9 +177,12 @@ class GameCommandService(private val saves: GameSaveRepository, private val rece
                 val attack = active.path("serverStats").path("values").get(1)?.asInt() ?: (level * 2 + 5)
                 val defense = wild.path("serverStats").path("values").get(2)?.asInt() ?: fail("No server stats")
                 val damage = (((2L * level / 5 + 2) * move.path("power").asInt() * attack / defense / 50 + 2) * random.nextInt(85, 101) / 100).toInt().coerceAtLeast(1)
-                wild.put("hp", (wild.path("hp").asInt() - damage).coerceAtLeast(0))
+                val hpBefore = wild.path("hp").asInt()
+                wild.put("hp", (hpBefore - damage).coerceAtLeast(0))
+                visualEvents.add(BattleVisualEvent("move", "player", hpBefore, wild.path("hp").asInt(), maximum(wild), move.path("name").asText()))
                 battle.put("log", "Used ${move.path("name").asText()}!")
                 if (wild.path("hp").asInt() == 0) {
+                    visualEvents.add(BattleVisualEvent("faint", "opponent", 0, 0, maximum(wild)))
                     state.remove("battle")
                     state.put("lastResolvedAt", Instant.now().epochSecond - 978307200L)
                     message = "Victory! The wild Pokémon fainted."
@@ -189,6 +201,7 @@ class GameCommandService(private val saves: GameSaveRepository, private val rece
                 }) as? ObjectNode ?: fail("Pokémon not owned")
                 RecoveryItemPolicy.reason(offer, target, stacks[offer.id] ?: 0, hasBattle(), request.moveSlot)?.let { fail(it) }
                 val targetLevel = target.path("progression").path("profile").path("level").asInt()
+                val hpBeforeItem = target.path("hp").asInt()
                 val maxHP = target.path("serverStats").path("values").get(0)?.asInt() ?: (20 + targetLevel * 2)
                 when {
                     offer.healingHP > 0 -> {
@@ -222,6 +235,9 @@ class GameCommandService(private val saves: GameSaveRepository, private val rece
                     else -> fail("Item has no effect")
                 }
                 stacks[offer.id] = stacks.getValue(offer.id) - 1
+                if (hasBattle() && target.path("id") == active.path("id")) {
+                    visualEvents.add(BattleVisualEvent("recovery", "player", hpBeforeItem, target.path("hp").asInt(), maxHP, offer.name))
+                }
                 message = "Used ${offer.name}."
             }
             "rest" -> {
@@ -258,8 +274,11 @@ class GameCommandService(private val saves: GameSaveRepository, private val rece
             val defense = active.path("serverStats").path("values").get(2)?.asInt() ?: (level * 2 + 5)
             val wildLevel = wild.path("progression").path("profile").path("level").asInt()
             val damage = (((2L * wildLevel / 5 + 2) * 40 * attack / defense / 50 + 2) * random.nextInt(85, 101) / 100).toInt().coerceAtLeast(1)
-            (active as ObjectNode).put("hp", (active.path("hp").asInt() - damage).coerceAtLeast(0))
+            val hpBefore = active.path("hp").asInt()
+            (active as ObjectNode).put("hp", (hpBefore - damage).coerceAtLeast(0))
+            visualEvents.add(BattleVisualEvent("move", "opponent", hpBefore, active.path("hp").asInt(), maximum(active), "Tackle"))
             if (active.path("hp").asInt() == 0) {
+                visualEvents.add(BattleVisualEvent("faint", "player", 0, 0, maximum(active)))
                 state.remove("battle")
                 state.put("lastResolvedAt", Instant.now().epochSecond - 978307200L)
                 message = "Your Pokémon fainted."
@@ -269,7 +288,9 @@ class GameCommandService(private val saves: GameSaveRepository, private val rece
         state.set("inventory", tree(mapOf("stacks" to stacks.filterValues { it > 0 }.flatMap { listOf(it.key, it.value) })))
         state.put("serverAuthority", true)
         if (message.isNotEmpty()) state.put("message", message)
-        val result = saves.save(owner, current.version + 1, current.schemaVersion, tree(state))
+        val saved = saves.save(owner, current.version + 1, current.schemaVersion, tree(state))
+        val result = if (visualOpponent != null && visualEvents.isNotEmpty())
+            saved.copy(presentation = BattlePresentation(request.commandId, visualPlayer, visualOpponent, visualEvents)) else saved
         receipts.save(GameCommandReceipt(ownerId = owner, commandId = request.commandId, request = signature, response = mapper.writeValueAsString(result)))
         return result
     }

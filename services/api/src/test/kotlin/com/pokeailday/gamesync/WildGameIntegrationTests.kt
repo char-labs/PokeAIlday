@@ -120,6 +120,12 @@ class WildGameIntegrationTests @Autowired constructor(
             assertEquals(6, capture.state.path("pokemon").size())
             assertEquals(wild, capture.state.path("pendingCapturedPokemon"))
             assertEquals(capture, service.execute(owner, captureCommand))
+            val animation = capture.presentation!!
+            assertEquals(captureCommand.commandId, animation.id)
+            assertEquals("capture", animation.events.single().kind)
+            assertEquals(4, animation.events.single().shakes)
+            assertEquals(true, animation.events.single().caught)
+            assertEquals(wild.path("id"), animation.opponent.path("id"))
             val releaseId = UUID.fromString(capture.state.path("pokemon")[0].path("id").asText())
             val released = service.execute(owner, GameCommandRequest(UUID.randomUUID(), capture.version, "release", pokemonId = releaseId))
             assertEquals(6, released.state.path("pokemon").size())
@@ -128,6 +134,76 @@ class WildGameIntegrationTests @Autowired constructor(
         } finally {
             dsl.execute("UPDATE service_metadata SET value = ?::jsonb WHERE metadata_key = 'active-wild-ruleset'", """{"version":"${original.version}"}""")
         }
+    }
+
+    @Test fun `attack presentation survives final KO and is identical on receipt retry`() {
+        val owner = owner()
+        val encounter = service.execute(owner, GameCommandRequest(UUID.randomUUID(), 1, "encounter"))
+        val battle = service.execute(owner, GameCommandRequest(UUID.randomUUID(), encounter.version, "startBattle"))
+        dsl.execute("UPDATE game_saves SET state = jsonb_set(state, '{battle,wild,hp}', '1'::jsonb) WHERE user_id = ?", owner)
+        val command = GameCommandRequest(UUID.randomUUID(), battle.version, "strike", "0")
+        val result = service.execute(owner, command)
+        val presentation = result.presentation!!
+        assertEquals(listOf("move", "faint"), presentation.events.map { it.kind })
+        assertEquals("player", presentation.events[0].side)
+        assertEquals("opponent", presentation.events[1].side)
+        assertEquals(1, presentation.events[0].hpBefore)
+        assertEquals(0, presentation.events[0].hpAfter)
+        assertEquals(1, presentation.opponent.path("hp").asInt())
+        assertTrue(result.state.path("battle").isMissingNode)
+        assertTrue(result.state.path("presentation").isMissingNode)
+        assertEquals(result, service.execute(owner, command))
+    }
+
+    @Test fun `surviving target reports move then counterattack with authoritative HP`() {
+        val owner = owner()
+        val encounter = service.execute(owner, GameCommandRequest(UUID.randomUUID(), 1, "encounter"))
+        val battle = service.execute(owner, GameCommandRequest(UUID.randomUUID(), encounter.version, "startBattle"))
+        // Low-power fixture deterministically reaches the opponent turn without invalid HP.
+        dsl.execute("UPDATE game_saves SET state = jsonb_set(state, '{pokemon,0,moves,0,power}', '1'::jsonb) WHERE user_id = ?", owner)
+        val result = service.execute(owner, GameCommandRequest(UUID.randomUUID(), battle.version, "strike", "0"))
+        val events = result.presentation!!.events
+        assertEquals("player", events[0].side)
+        assertEquals("opponent", events[1].side)
+        assertEquals("move", events[1].kind)
+        assertEquals(result.state.path("pokemon")[0].path("hp").asInt(), events[1].hpAfter)
+    }
+
+    @Test fun `failed capture reports exact checks before the opponent attacks`() {
+        val original = catalog.active()
+        val version = "animation-test-${UUID.randomUUID()}"
+        val rules = original.rules.copy(species = original.rules.species.map { it.copy(captureRate = 1) },
+            balls = original.rules.balls.map { it.copy(multiplierTenths = 1) })
+        dsl.execute("INSERT INTO rulesets(version, category, definition) VALUES (?, 'wild-pokemon', ?::jsonb)", version, mapper.writeValueAsString(rules))
+        dsl.execute("UPDATE service_metadata SET value = ?::jsonb WHERE metadata_key = 'active-wild-ruleset'", """{"version":"$version"}""")
+        try {
+            val owner = owner()
+            val encounter = service.execute(owner, GameCommandRequest(UUID.randomUUID(), 1, "encounter"))
+            val battle = service.execute(owner, GameCommandRequest(UUID.randomUUID(), encounter.version, "startBattle"))
+            val result = service.execute(owner, GameCommandRequest(UUID.randomUUID(), battle.version, "capture", "pokeBall"))
+            val events = result.presentation!!.events
+            assertEquals("capture", events[0].kind)
+            assertEquals(0, events[0].shakes)
+            assertEquals(false, events[0].caught)
+            assertEquals("move", events[1].kind)
+            assertEquals("opponent", events[1].side)
+        } finally {
+            dsl.execute("UPDATE service_metadata SET value = ?::jsonb WHERE metadata_key = 'active-wild-ruleset'", """{"version":"${original.version}"}""")
+        }
+    }
+
+    @Test fun `recovery animation precedes counterattack without changing turn policy`() {
+        val owner = owner()
+        val encounter = service.execute(owner, GameCommandRequest(UUID.randomUUID(), 1, "encounter"))
+        val battle = service.execute(owner, GameCommandRequest(UUID.randomUUID(), encounter.version, "startBattle"))
+        dsl.execute("UPDATE game_saves SET state = jsonb_set(jsonb_set(state, '{pokemon,0,hp}', '20'::jsonb), '{inventory,stacks}', '[\"potion\",1]'::jsonb) WHERE user_id = ?", owner)
+        val result = service.execute(owner, GameCommandRequest(UUID.randomUUID(), battle.version, "useItem", "potion"))
+        val events = result.presentation!!.events
+        assertEquals("recovery", events[0].kind)
+        assertEquals(20, events[0].hpBefore)
+        assertEquals(40, events[0].hpAfter)
+        assertEquals("move", events[1].kind)
+        assertEquals(40, events[1].hpBefore)
     }
 
     @Test fun `medicine targets owned bench member and ineffective use consumes nothing`() {

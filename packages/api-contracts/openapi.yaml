@@ -304,6 +304,37 @@ components:
         schemaVersion: { type: integer }
         state: { type: object }
         updatedAt: { type: string, format: date-time }
+        presentation:
+          description: Optional response-only battle animation metadata; retained in the command receipt, never in save state.
+          anyOf:
+            - { $ref: '#/components/schemas/BattlePresentation' }
+            - { type: 'null' }
+    BattlePresentation:
+      type: object
+      required: [id, player, opponent, events]
+      properties:
+        id: { type: string, format: uuid }
+        player: { type: object, description: Pre-action player GamePokemon snapshot. }
+        opponent: { type: object, description: Pre-action opponent GamePokemon snapshot. }
+        events:
+          type: array
+          maxItems: 24
+          items: { $ref: '#/components/schemas/BattleVisualEvent' }
+    BattleVisualEvent:
+      type: object
+      required: [kind, side, hpBefore, hpAfter, maxHP]
+      properties:
+        kind: { type: string, enum: [move, capture, recovery, faint] }
+        side:
+          type: string
+          enum: [player, opponent]
+          description: Actor for a move; affected side for all other kinds. Move HP belongs to the opposite side.
+        hpBefore: { type: integer, minimum: 0 }
+        hpAfter: { type: integer, minimum: 0 }
+        maxHP: { type: integer, minimum: 1 }
+        move: { type: [string, 'null'] }
+        shakes: { type: [integer, 'null'], minimum: 0, maximum: 4 }
+        caught: { type: [boolean, 'null'] }
     SaveConflict:
       type: object
       required: [code, current]

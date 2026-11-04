@@ -22,6 +22,7 @@ let project = Project(
             deploymentTargets: .macOS("14.0"),
             sources: ["Tests/**"],
             resources: ["../../../App/Resources/Fonts/**", "../../../App/Resources/ItemSprites/**",
+                        "../../../App/Resources/BattleAnimationCatalog.json",
                         "../../../App/Resources/PokemonSprites/1.png", "../../../App/Resources/PokemonSprites/1.json"],
             dependencies: [.target(name: "PetPresentation")]
         )

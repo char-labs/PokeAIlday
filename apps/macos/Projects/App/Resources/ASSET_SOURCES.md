@@ -21,3 +21,8 @@ The Pokémon sprite import contains numbered Gen 1 sprite image files and matchi
 - Pokémon artwork belongs to its original rights holders; repository availability does not grant an independent artwork license. This app retains its unofficial, non-commercial fan-project scope.
 - Images are bundled locally and rendered with nearest-neighbor interpolation; there is no runtime image download.
 - Pocket glyphs are drawn in code from the HGSS blue/white icon reference, not imported binaries.
+
+## Battle presentation
+
+- `BattleAnimationCatalog.json`: authored, versioned visual frame profiles for Tackle, Wing Attack and unknown-move fallback. The timings and drawn impact/wing/healing particles are reconstructions, not extracted ROM scripts or original effect atlases.
+- The renderer reuses the existing loaded Pokémon sprites for both sides. No original back-facing sprite pack, battle sound/music or proprietary move-animation runtime has been bundled.

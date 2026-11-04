@@ -18,6 +18,12 @@ final class TokenUsageStore: TokenUsageViewState {
     @Published private(set) var recoveryOptions: RecoveryItemOptions?
     @Published private(set) var isLoadingRecoveryOptions = false
     @Published private(set) var recoveryMessage: String?
+    @Published private(set) var battlePresentation: BattlePresentation?
+    @Published private(set) var battleFeedback: String?
+    private var battlePresentationGate = BattlePlaybackGate()
+    func acknowledgeBattlePresentation(_ id: UUID) {
+        if battlePresentation?.id == id { battlePresentation = nil }
+    }
     private var recoveryRequestID = UUID()
     private var encounterPolicy: (xp: Int, cooldown: TimeInterval)?
     private let reader = LocalTokenUsageReader()
@@ -231,6 +237,7 @@ final class TokenUsageStore: TokenUsageViewState {
         guard !gameCommandInFlight else { return }
         guard syncClient.isSignedIn else { syncStatus = "야생 조우와 상점 이용을 위해 GitHub 로그인이 필요합니다"; return }
         gameCommandInFlight = true
+        battleFeedback = nil
         Task {
             defer { gameCommandInFlight = false }
             do {
@@ -239,6 +246,9 @@ final class TokenUsageStore: TokenUsageViewState {
                 game = try JSONDecoder().decode(TrainerGame.self, from: data)
                 persistLocally()
                 syncClient.markSynced(state: try JSONEncoder().encode(game))
+                if let presentation = syncClient.latestBattlePresentation, battlePresentationGate.claim(presentation.id) {
+                    battlePresentation = presentation
+                }
                 refreshSyncPresentation()
                 if action == "useItem", let item, let inventoryItem = InventoryItem(rawValue: item) {
                     recoveryMessage = game.message
@@ -248,6 +258,7 @@ final class TokenUsageStore: TokenUsageViewState {
             } catch {
                 refreshSyncPresentation()
                 syncStatus = "서버 요청을 완료하지 못했습니다. 연결과 저장본을 확인해 주세요"
+                battleFeedback = "요청 결과를 확인하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요."
                 if action == "useItem" {
                     recoveryMessage = "도구 사용을 확인하지 못했습니다. 상태가 바뀌었을 수 있으니 사용 가능 여부를 다시 확인해 주세요."
                 }

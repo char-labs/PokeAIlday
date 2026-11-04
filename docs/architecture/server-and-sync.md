@@ -23,6 +23,10 @@ JPA aggregate는 공통 `BaseEntity`에서 생성·수정 시각과 `deleted_at`
    잔액·아이템·조우·전투·파티 구성·HP·개체값은 전체 세이브 PUT으로 덮어쓸 수 없다.
    명령 UUID와 응답을 DB에 저장해 네트워크 재시도 시 같은 결과를 돌려준다.
    포켓몬 데이터와 상품 정책의 버전 게시 방법은 `docs/domain/pokemon-catalog.md`를 따른다.
+10. 전투 명령은 선택적으로 `presentation` 연출 이벤트를 응답에 포함한다. 명령 receipt에만 보관하며
+    게임 저장 상태에는 넣지 않는다. macOS는 서버 저장본을 먼저 반영한 뒤 이전 스냅샷으로 연출하고,
+    명령 UUID 중복 제거와 화면 이탈 시 취소를 적용한다. 자세한 범위는
+    [배틀 애니메이션](../specs/2026-11-04-hgss-battle-animation.md)을 따른다.
 
 ## 필수 데이터
 

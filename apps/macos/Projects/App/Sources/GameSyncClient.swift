@@ -16,6 +16,16 @@ struct GameSavePayload: Codable {
     let schemaVersion: Int
     let state: JSONValue
     let updatedAt: Date
+    let presentation: BattlePresentation?
+    private enum CodingKeys: String, CodingKey { case version, schemaVersion, state, updatedAt, presentation }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        version = try values.decode(Int64.self, forKey: .version)
+        schemaVersion = try values.decode(Int.self, forKey: .schemaVersion)
+        state = try values.decode(JSONValue.self, forKey: .state)
+        updatedAt = try values.decode(Date.self, forKey: .updatedAt)
+        presentation = try? values.decodeIfPresent(BattlePresentation.self, forKey: .presentation)
+    }
 }
 
 struct DeviceInfoPayload: Decodable {
@@ -110,6 +120,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     private let syncMessageKey = "pokeailday.game-save-sync-message"
     private let syncedHashKey = "pokeailday.game-save-synced-hash"
     private let pendingCommandKey = "pokeailday.pending-game-command"
+    private(set) var latestBattlePresentation: BattlePresentation?
     private var authSession: ASWebAuthenticationSession?
     private var syncInFlight = false
     private(set) var isSignedIn = false
@@ -238,6 +249,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     }
 
     func gameCommand(id: UUID, action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil) async throws -> Data {
+        latestBattlePresentation = nil
         guard !syncInFlight, !hasConflict else { throw SyncError.invalidResponse }
         syncInFlight = true
         defer { syncInFlight = false }
@@ -266,6 +278,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         let state = try JSONSerialization.data(withJSONObject: result.state.foundationValue)
         defaults.set(result.version, forKey: versionKey)
         markSynced(state: state)
+        latestBattlePresentation = result.presentation?.isPlayable == true ? result.presentation : nil
         return state
     }
 

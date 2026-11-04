@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "moves": { "Tackle": "contact", "몸통박치기": "contact", "Wing Attack": "wing", "날개치기": "wing" },
+  "profiles": {
+    "contact": { "windup": 8, "attack": 8, "impact": 8, "hp": 18, "recovery": 8, "lunge": 12 },
+    "fallback": { "windup": 6, "attack": 6, "impact": 6, "hp": 18, "recovery": 6, "lunge": 0 },
+    "wing": { "windup": 10, "attack": 10, "impact": 14, "hp": 18, "recovery": 10, "lunge": 6, "effect": "wing" }
+  }
+}
