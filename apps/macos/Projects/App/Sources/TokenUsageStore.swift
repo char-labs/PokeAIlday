@@ -82,6 +82,11 @@ final class TokenUsageStore: TokenUsageViewState {
     @Published private(set) var notificationRoute: GameNotificationRoute?
     @Published private(set) var notificationMessage: String?
     @Published private(set) var battleInvitations: [BattleInvitation] = []
+    @Published private(set) var pvpBattle: PvpBattle?
+    @Published private(set) var pvpBusy = false
+    @Published private(set) var pvpMessage: String?
+    private var pvpPollInFlight = false
+    private var dismissedPvpID: UUID?
     @Published private(set) var invitationOwnerID: UUID?
     @Published private(set) var invitationBusy = false
     @Published private(set) var invitationMessage: String?
@@ -145,6 +150,7 @@ final class TokenUsageStore: TokenUsageViewState {
                 self?.refreshCount += 1
                 await self?.refreshSharedActivity()
                 await self?.refreshBattleInvitations()
+                if self?.pvpBattle?.isActive == true { await self?.refreshPvpBattle() }
                 if self?.refreshCount.isMultiple(of: 15) == true {
                     await self?.retryGameSaveSync()
                 }
@@ -397,6 +403,7 @@ final class TokenUsageStore: TokenUsageViewState {
         gameNotifications.switchAccount(isSignedIn ? syncClient.accountIdentifier : nil)
         if !isSignedIn || invitationOwnerID != syncClient.accountIdentifier {
             battleInvitations = []; invitationOwnerID = nil; notificationRoute = nil; sendRequests = [:]
+            pvpBattle = nil; pvpMessage = nil; dismissedPvpID = nil
         }
         hasSyncConflict = syncClient.hasPendingConflict
         syncStatus = activityQueueFailure ? "활동 전송 큐를 저장하지 못했습니다. 저장 공간과 접근 권한을 확인해 주세요" : syncClient.syncMessage
@@ -408,6 +415,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func performGameCommand(_ action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil) {
+        guard pvpBattle?.isActive != true else { pvpMessage = "통신대전이 끝난 뒤 변경할 수 있습니다."; return }
         guard !preparingAppUpdate, !appUpdateBlocked, !accountOperationInFlight, !gameCommandInFlight else { return }
         if battleControlledElsewhere, ["strike", "capture", "useItem", "runAway"].contains(action) {
             battleFeedback = "다른 기기에서 배틀 중입니다. 이 Mac에서 이어하기를 선택해 주세요"
@@ -451,6 +459,7 @@ final class TokenUsageStore: TokenUsageViewState {
 
     private func refreshSharedActivity() async {
         guard !appUpdateBlocked, !preparingAppUpdate else { return }
+        guard pvpBattle?.isActive != true else { return }
         guard activityOutbox != nil else { activityQueueFailure = true; refreshSyncPresentation(); return }
         guard !activitySyncInFlight, !accountOperationInFlight, !gameCommandInFlight,
               syncClient.isSignedIn, !syncClient.hasPendingConflict else { return }
@@ -547,6 +556,7 @@ final class TokenUsageStore: TokenUsageViewState {
             let inbox = try await syncClient.fetchBattleInvitations()
             guard owner == syncClient.accountIdentifier, inbox.userId == owner, syncClient.isSignedIn else { return }
             battleInvitations = inbox.invitations; invitationOwnerID = inbox.userId
+            await refreshPvpBattle()
             nextInvitationPoll = Date().addingTimeInterval(5)
             await gameNotifications.invitations(inbox.invitations, accountId: owner)
             await refreshNotificationPermission()
@@ -554,6 +564,39 @@ final class TokenUsageStore: TokenUsageViewState {
             nextInvitationPoll = Date().addingTimeInterval(30)
             if force { invitationMessage = "배틀 신청을 불러오지 못했습니다. 다시 시도해 주세요." }
         }
+    }
+    func refreshPvpBattle() async {
+        guard syncClient.isSignedIn, !accountOperationInFlight, !pvpPollInFlight, !pvpBusy,
+              let owner = syncClient.accountIdentifier else { return }
+        pvpPollInFlight = true; defer { pvpPollInFlight = false }
+        do {
+            let result = try await syncClient.fetchPvpBattle()
+            guard syncClient.accountIdentifier == owner, syncClient.isSignedIn else { return }
+            pvpBattle = result?.id == dismissedPvpID && result?.isActive == false ? nil : result
+            invitationOwnerID = owner; pvpMessage = nil
+            if result?.isActive == false { await refreshSharedActivity() }
+        } catch {
+            if syncClient.accountIdentifier == owner {
+                pvpMessage = "서버 연결을 확인하고 있습니다. 선택은 보존되며 다시 연결하면 복구합니다."
+            }
+        }
+    }
+    func submitPvpAction(_ action: PvpAction) async {
+        guard !appUpdateBlocked, !preparingAppUpdate, !accountOperationInFlight, !pvpBusy,
+              let battle = pvpBattle, battle.isActive, let owner = syncClient.accountIdentifier else { return }
+        pvpBusy = true
+        do {
+            let result = try await syncClient.submitPvpAction(action, battleID: battle.id)
+            if owner == syncClient.accountIdentifier { pvpBattle = result; pvpMessage = nil }
+        } catch {
+            if owner == syncClient.accountIdentifier { pvpMessage = "선택을 확인하지 못했습니다. 같은 요청으로 다시 확인합니다." }
+        }
+        pvpBusy = false
+        await refreshPvpBattle()
+    }
+    func dismissPvpBattle() {
+        guard let battle = pvpBattle, !battle.isActive else { return }
+        dismissedPvpID = battle.id; pvpBattle = nil
     }
     func sendBattleInvitation(to recipient: UUID) async {
         guard !appUpdateBlocked, !preparingAppUpdate, !invitationBusy, !accountOperationInFlight, syncClient.isSignedIn,
@@ -576,7 +619,7 @@ final class TokenUsageStore: TokenUsageViewState {
         do {
             _ = try await syncClient.respondBattleInvitation(id, status: status)
             guard syncClient.accountIdentifier == owner else { return }
-            invitationMessage = status == .accepted ? "도전을 수락했어요! PvP 전투 진행은 추후 제공됩니다." : "도전장을 정리했어요."
+            invitationMessage = status == .accepted ? "대전이 시작되었습니다. 통신대전에서 기술을 선택해 주세요." : "도전장을 정리했어요."
             await refreshBattleInvitations(force: true)
         } catch {
             if syncClient.accountIdentifier == owner { invitationMessage = "이미 처리되었거나 만료된 신청입니다. 목록을 다시 확인해 주세요." }

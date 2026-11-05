@@ -1,0 +1,108 @@
+import AppKit
+import PetDomain
+import SwiftUI
+
+struct PvpBattlePanel: View {
+    let battle: PvpBattle
+    let owner: UUID
+    let inventory: Inventory
+    let busy: Bool
+    let feedback: String?
+    let sprite: (String) -> NSImage?
+    let onAction: (PvpAction) -> Void
+    let onRefresh: () -> Void
+    let onClose: () -> Void
+    @State private var showsBag = false
+    @State private var selectedPPItem: InventoryItem?
+    @State private var confirmsForfeit = false
+
+    private var own: PvpBattle.Participant? { battle.participants.first { $0.owner == owner } }
+    private var foe: PvpBattle.Participant? { battle.participants.first { $0.owner != owner } }
+    private var disabled: Bool { busy || !battle.isActive || own?.submitted != false || battle.failureCode != nil }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let own, let foe {
+                HGSSBattleScene(frame: BattleAnimationFrame(player: own.pokemon, opponent: foe.pokemon),
+                    sprite: sprite, message: message, mode: .link, partyCount: 1)
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("통신대전 · \(battle.turn)턴").font(HGSS.font(18, bold: true))
+                        Spacer()
+                        if battle.isActive {
+                            TimelineView(.periodic(from: .now, by: 1)) { context in
+                                Text("\(max(0, Int(battle.deadline.timeIntervalSince(context.date))))초")
+                            }
+                        }
+                        Button("새로 확인", action: onRefresh)
+                    }
+                    if let feedback { Text(feedback).font(HGSS.font(14)) }
+                    if !battle.isActive {
+                        Text(battle.status == "VOID" ? "전투가 취소되어 아이템과 HP·PP를 복구했습니다." :
+                            battle.winner == owner ? "승리했습니다!" : battle.winner == nil ? "무승부입니다." : "패배했습니다.")
+                        Button("확인", action: onClose)
+                    } else if own.submitted {
+                        Text("상대의 선택을 기다리고 있습니다. 창을 닫아도 대전은 유지됩니다.")
+                    } else if let item = selectedPPItem {
+                        Text("\(item.displayName)을 사용할 기술을 골라 주세요.")
+                        ForEach(Array(own.pokemon.moves.enumerated()), id: \.offset) { slot, move in
+                            Button("\(MoveDisplayName.name(for: move.name))  \(move.pp)/\(move.maxPP)") {
+                                send(kind: "ITEM", slot: slot, item: item.rawValue)
+                            }.disabled(disabled || move.pp >= move.maxPP)
+                        }
+                        Button("돌아가기") { selectedPPItem = nil }
+                    } else if showsBag {
+                        ScrollView {
+                            LazyVGrid(columns: [.init(.flexible()), .init(.flexible())]) {
+                                ForEach(InventoryItem.allCases.filter { $0.category != .balls && $0 != .ppUp && inventory.quantity(of: $0) > 0 }) { item in
+                                    Button("\(item.displayName) ×\(inventory.quantity(of: item))") {
+                                        if item.category == .pp { selectedPPItem = item }
+                                        else { send(kind: "ITEM", item: item.rawValue) }
+                                    }.disabled(disabled || !canUse(item, on: own.pokemon))
+                                }
+                            }
+                        }
+                        Button("돌아가기") { showsBag = false }
+                    } else {
+                        LazyVGrid(columns: [.init(.flexible()), .init(.flexible())], spacing: 10) {
+                            ForEach(Array(own.pokemon.moves.enumerated()), id: \.offset) { slot, move in
+                                Button("\(move.displayName ?? MoveDisplayName.name(for: move.name))  PP \(move.pp)/\(move.maxPP)") {
+                                    send(kind: "MOVE", slot: slot)
+                                }.disabled(disabled || move.pp <= 0 || move.supported == false)
+                            }
+                            if own.pokemon.moves.allSatisfy({ $0.pp == 0 }) {
+                                Button("발버둥") { send(kind: "MOVE", slot: -1) }.disabled(disabled)
+                            }
+                        }
+                        HStack {
+                            Button("가방") { showsBag = true }.disabled(disabled)
+                            Spacer()
+                            Button("기권") { confirmsForfeit = true }.disabled(disabled)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(16).frame(width: 512, height: 384)
+                .background(HGSS.paper).foregroundStyle(HGSS.ink).font(HGSS.font(16))
+                .buttonStyle(HGSSButtonStyle())
+            }
+        }
+        .confirmationDialog("기권하면 패배하며 사용한 아이템은 돌아오지 않습니다.", isPresented: $confirmsForfeit) {
+            Button("기권", role: .destructive) { send(kind: "FORFEIT") }
+        }
+    }
+    private var message: String {
+        if battle.failureCode != nil && battle.isActive { return "전투를 복구하고 있습니다. 잠시 기다려 주세요." }
+        return battle.events.last(where: { $0.message != nil })?.message ?? "포켓몬은 무엇을 할까?"
+    }
+    private func send(kind: String, slot: Int? = nil, item: String? = nil) {
+        onAction(PvpAction(turn: battle.turn, kind: kind, moveSlot: slot, item: item))
+        showsBag = false; selectedPPItem = nil
+    }
+    private func canUse(_ item: InventoryItem, on pokemon: GamePokemon) -> Bool {
+        if pokemon.hp <= 0 { return false }
+        if item.healingAmount != nil { return pokemon.hp < pokemon.maxHP }
+        if item.category == .pp { return pokemon.moves.contains { $0.pp < $0.maxPP } }
+        return pokemon.status.map { item.cures($0) } ?? false
+    }
+}

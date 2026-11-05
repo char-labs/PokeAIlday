@@ -23,6 +23,12 @@ public protocol TokenUsageViewState: ObservableObject {
     var invitationOwnerID: UUID? { get }
     var invitationBusy: Bool { get }
     var invitationMessage: String? { get }
+    var pvpBattle: PvpBattle? { get }
+    var pvpBusy: Bool { get }
+    var pvpMessage: String? { get }
+    func refreshPvpBattle() async
+    func submitPvpAction(_ action: PvpAction) async
+    func dismissPvpBattle()
     func refreshNotificationPermission(request: Bool) async
     func openNotificationSettings()
     func refreshBattleInvitations(force: Bool) async
@@ -81,6 +87,12 @@ public extension TokenUsageViewState {
     var invitationOwnerID: UUID? { nil }
     var invitationBusy: Bool { false }
     var invitationMessage: String? { nil }
+    var pvpBattle: PvpBattle? { nil }
+    var pvpBusy: Bool { false }
+    var pvpMessage: String? { nil }
+    func refreshPvpBattle() async {}
+    func submitPvpAction(_ action: PvpAction) async {}
+    func dismissPvpBattle() {}
     func refreshNotificationPermission(request: Bool) async {}
     func openNotificationSettings() {}
     func refreshBattleInvitations(force: Bool) async {}
@@ -452,7 +464,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private var usesBattleCanvas: Bool {
         !showsMainMenu && destination == .battle && !isEvolving && completedEvolutionName == nil
-        && (battleFrame != nil || store.battlePresentation != nil || store.game.battle != nil || store.game.pendingEncounter != nil)
+        && (store.pvpBattle != nil || battleFrame != nil || store.battlePresentation != nil || store.game.battle != nil || store.game.pendingEncounter != nil)
     }
 
     private var statusContent: some View {
@@ -538,6 +550,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                                     onRespond: { id, status in Task { await store.respondBattleInvitation(id, status: status) } },
                                     onRefresh: { Task { await store.refreshBattleInvitations(force: true) } },
                                     onBack: { showsBattleInvitations = false })
+                                if store.pvpBattle != nil {
+                                    Button("통신대전으로") { destination = .battle; showsBattleInvitations = false }
+                                }
                             } else { accountContent }
                         }
                     }
@@ -945,7 +960,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     @ViewBuilder private var battleContent: some View {
-        if let evolution = store.game.active?.progression.pendingEvolution, isEvolving { evolutionScene(evolution) }
+        if let battle = store.pvpBattle, let owner = store.invitationOwnerID {
+            PvpBattlePanel(battle: battle, owner: owner, inventory: battle.inventory,
+                busy: store.pvpBusy, feedback: store.pvpMessage, sprite: sprite,
+                onAction: { action in Task { await store.submitPvpAction(action) } },
+                onRefresh: { Task { await store.refreshPvpBattle() } },
+                onClose: { store.dismissPvpBattle() })
+        } else if let evolution = store.game.active?.progression.pendingEvolution, isEvolving { evolutionScene(evolution) }
         else if let completedEvolutionName { evolutionCompletionScene(completedEvolutionName) }
         else if let pet = battleFrame?.player ?? entranceFrame?.player ?? store.battlePresentation?.player ?? store.game.active,
                 let opponent = battleFrame?.opponent ?? entranceFrame?.opponent ?? store.battlePresentation?.opponent ?? store.game.battle?.wild ?? store.game.pendingEncounter?.pokemon {

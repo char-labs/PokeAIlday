@@ -20,7 +20,7 @@ struct BattleInvitationPanel: View {
                 Button("신청") { if let id = UUID(uuidString: recipient.trimmingCharacters(in: .whitespacesAndNewlines)) { onSend(id) } }
                     .disabled(busy || UUID(uuidString: recipient.trimmingCharacters(in: .whitespacesAndNewlines)) == nil)
             }
-            Text("5분 안에 답장해 주세요. PvP 전투 진행은 추후 제공됩니다.").font(HGSS.font(13)).fixedSize(horizontal: false, vertical: true)
+            Text("5분 안에 답장해 주세요. 수락하면 대표 포켓몬으로 실전 대전을 시작합니다. 아이템과 HP·PP가 저장됩니다.").font(HGSS.font(13)).fixedSize(horizontal: false, vertical: true)
             if let message { Text(message).font(HGSS.font(14)).fixedSize(horizontal: false, vertical: true) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
