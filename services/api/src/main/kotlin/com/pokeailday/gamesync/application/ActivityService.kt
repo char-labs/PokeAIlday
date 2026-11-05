@@ -9,6 +9,7 @@ import com.pokeailday.gamesync.infrastructure.ActivityRangeRepository
 import com.pokeailday.gamesync.infrastructure.GameCommandReceipt
 import com.pokeailday.gamesync.infrastructure.GameCommandReceiptStore
 import com.pokeailday.gamesync.infrastructure.GameSaveRepository
+import com.pokeailday.gamesync.infrastructure.pvp.PvpRepository
 import com.pokeailday.gamesync.infrastructure.serialization.GameSnapshotCodec
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpStatus
@@ -26,11 +27,13 @@ class ActivityService(
     private val growth: ActivityGrowthService,
     private val commands: GameCommandService,
     private val events: ApplicationEventPublisher,
+    private val pvp: PvpRepository,
 ) {
     @Transactional
     fun activate(owner: UUID): GameSaveResponse {
         saves.lock(owner)
         val current = saves.find(owner, lock = true) ?: fail("Create a game save first")
+        pvp.requireAvailable(owner)
         if (current.state.activitySyncVersion == 1) return current
         if (current.state.activePokemon() == null) fail("Choose a starter before activating activity synchronization")
         val state = codec.copy(current.state)
@@ -76,6 +79,7 @@ class ActivityService(
         }
         val current = saves.find(owner, lock = true) ?: fail("Create a game save first")
         if (current.state.activitySyncVersion != 1) fail("Activate activity synchronization first")
+        pvp.requireAvailable(owner)
         val state = codec.copy(current.state)
         var credits = 0L
         try {

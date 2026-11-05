@@ -20,6 +20,7 @@ import com.pokeailday.gamesync.domain.snapshot.SaveProgression
 import com.pokeailday.gamesync.infrastructure.GameCommandReceipt
 import com.pokeailday.gamesync.infrastructure.GameCommandReceiptStore
 import com.pokeailday.gamesync.infrastructure.GameSaveRepository
+import com.pokeailday.gamesync.infrastructure.pvp.PvpRepository
 import com.pokeailday.gamesync.infrastructure.serialization.GameSnapshotCodec
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpStatus
@@ -42,6 +43,7 @@ class GameCommandService(
     private val battleCatalog: BattleCatalog,
     private val growth: ActivityGrowthService,
     private val events: ApplicationEventPublisher,
+    private val pvp: PvpRepository,
 ) {
     private val random = SecureRandom()
 
@@ -129,6 +131,7 @@ class GameCommandService(
             return codec.response(receipt.second)
         }
         val current = saves.find(owner, lock = true) ?: fail("Create a game save before issuing commands")
+        pvp.requireAvailable(owner)
         if (request.expectedVersion != current.version) throw GameCommandConflict(current)
         if (current.state.activitySyncVersion > 0) {
             if (deviceId == null) fail("An authenticated device is required")

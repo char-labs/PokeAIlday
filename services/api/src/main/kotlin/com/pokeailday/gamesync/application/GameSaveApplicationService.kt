@@ -5,6 +5,7 @@ import com.pokeailday.gamesync.api.request.SaveWriteRequest
 import com.pokeailday.gamesync.api.response.GameSaveResponse
 import com.pokeailday.gamesync.domain.snapshot.GameSaveState
 import com.pokeailday.gamesync.infrastructure.GameSaveRepository
+import com.pokeailday.gamesync.infrastructure.pvp.PvpRepository
 import com.pokeailday.gamesync.infrastructure.serialization.GameSnapshotCodec
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpStatus
@@ -20,6 +21,7 @@ class GameSaveApplicationService(
     private val codec: GameSnapshotCodec,
     private val policy: GamePolicyService,
     private val events: ApplicationEventPublisher,
+    private val pvp: PvpRepository,
 ) {
     fun get(userId: UUID): GameSaveResponse? = repository.find(userId)
 
@@ -40,6 +42,7 @@ class GameSaveApplicationService(
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid game save", failure)
         }
         repository.lock(userId)
+        pvp.requireAvailable(userId)
         val current = repository.find(userId, lock = true)
         if (current?.state?.activitySyncVersion == 1) return GameSaveWriteResult.Conflict(current)
         if (request.state.activitySyncVersion != 0 || request.state.encounterEpochId != null ||

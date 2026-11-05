@@ -1,6 +1,7 @@
 package com.pokeaildaytests.integration.matchmaking
 
 import com.pokeailday.PokeAIldayApplication
+import com.pokeailday.gamesync.application.PvpBattleService
 import com.pokeailday.identity.AuthenticatedDevice
 import com.pokeailday.identity.DeviceSessionFilter
 import com.pokeailday.identity.application.AccountDeletionService
@@ -24,6 +25,7 @@ import org.springframework.test.annotation.DirtiesContext
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
@@ -53,6 +55,8 @@ class BattleInvitationIntegrationTest
         private val controller: BattleInvitationController,
         private val authentication: DeviceSessionFilter,
     ) {
+        @MockitoBean lateinit var battles: PvpBattleService
+
         private fun user(): UUID {
             val value = UUID.randomUUID()
             dsl

@@ -1,4 +1,5 @@
 package com.pokeailday.matchmaking.application
+import com.pokeailday.gamesync.PvpBattleStarter
 import com.pokeailday.identity.AccountDirectory
 import com.pokeailday.matchmaking.api.response.BattleInvitationResponse
 import com.pokeailday.matchmaking.api.response.InvitationInboxResponse
@@ -16,6 +17,7 @@ import java.util.UUID
 class BattleInvitationService(
     private val repository: BattleInvitationRepository,
     private val accounts: AccountDirectory,
+    private val battles: PvpBattleStarter,
 ) {
     @Transactional(readOnly = true)
     fun inbox(owner: UUID): InvitationInboxResponse {
@@ -81,6 +83,7 @@ class BattleInvitationService(
                 }
             }
         if (updated != current) repository.save(updated)
+        if (updated.status == InvitationStatus.ACCEPTED) battles.start(updated.id, updated.senderId, updated.recipientId)
         return response(updated, now, accounts.profiles(setOf(current.senderId, current.recipientId)).mapValues { it.value.nickname })
     }
 

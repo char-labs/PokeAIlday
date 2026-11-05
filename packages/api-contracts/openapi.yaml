@@ -11,6 +11,57 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /v1/pvp/current:
+    get:
+      operationId: getCurrentPvp
+      summary: Resume the latest owned PvP battle, including its final result.
+      responses:
+        "200":
+          description: Current server snapshot; unconfirmed opponent choices and seed are hidden.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PvpBattle" }
+        "204": { description: No battle exists for this account. }
+        "401": { description: Device session required. }
+        "503": { description: Recovery is pending; retry without replacing command IDs. }
+  /v1/pvp/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: after, in: query, required: false, schema: { type: integer, minimum: 0 }, description: Resolved event cursor; at most 200 events per response. }
+    get:
+      operationId: getPvp
+      summary: Fetch an owned durable battle and reconcile deadlines or recovery.
+      responses:
+        "200":
+          description: Authoritative battle snapshot.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PvpBattle" }
+        "401": { description: Device session required. }
+        "404": { description: Battle missing or belongs to another account. }
+        "503": { description: Recovery pending. }
+  /v1/pvp/{id}/actions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: submitPvpAction
+      summary: Persist a participant choice and resolve the turn when ready.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PvpAction" }
+      responses:
+        "200":
+          description: Current battle; an identical command replay never consumes resources twice.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PvpBattle" }
+        "401": { description: Device session required. }
+        "404": { description: Battle missing or not owned. }
+        "409": { description: "Stale turn, reused command ID, already selected or battle inactive." }
+        "422": { description: "Invalid move, item, PP or inventory." }
+        "503": { description: Outcome uncertain; retain command ID and retry. }
   /v1/battle-invitations:
     get:
       operationId: listBattleInvitations
@@ -558,6 +609,73 @@ components:
       type: http
       scheme: bearer
   schemas:
+    PvpAction:
+      type: object
+      additionalProperties: false
+      required: [commandId, turn, kind]
+      properties:
+        commandId: { type: string, format: uuid }
+        turn: { type: integer, minimum: 1, maximum: 500 }
+        kind: { type: string, enum: [MOVE, ITEM, FORFEIT] }
+        moveSlot:
+          type: [integer, "null"]
+          minimum: -1
+          maximum: 3
+          description: Move index or PP recovery target; -1 selects Struggle only when all PP is depleted.
+        item: { type: [string, "null"] }
+    PvpBattle:
+      type: object
+      required: [id, turn, version, status, deadline, seedCommit, participants, events, eventCursor, inventory]
+      properties:
+        id: { type: string, format: uuid }
+        turn: { type: integer }
+        version: { type: integer, format: int64 }
+        status: { type: string, enum: [ACTIVE, FINISHED, VOID] }
+        deadline: { type: string, format: date-time }
+        winner: { type: [string, "null"], format: uuid }
+        seedCommit: { type: string, description: SHA-256 commitment; never the secret seed. }
+        seedReveal: { type: [string, "null"], description: Seed is revealed only after FINISHED or VOID. }
+        eventCursor: { type: integer, description: Next event cursor for the supplied page. }
+        inventory:
+          type: object
+          required: [stacks]
+          properties:
+            stacks:
+              type: object
+              additionalProperties: { type: integer, minimum: 0 }
+        failureCode: { type: [string, "null"] }
+        participants:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: object
+            required: [owner, pokemon, submitted]
+            properties:
+              owner: { type: string, format: uuid }
+              pokemon: { $ref: "#/components/schemas/SavePokemon" }
+              submitted: { type: boolean }
+        events:
+          type: array
+          description: Most recent 200 resolved visual events; reconnect always uses the current canonical snapshot.
+          items:
+            type: object
+            required: [kind, side, hpBefore, hpAfter, maxHP]
+            properties:
+              kind: { type: string }
+              side: { type: string, description: Participant UUID or field for weather events. }
+              hpBefore: { type: integer }
+              hpAfter: { type: integer }
+              maxHP: { type: integer }
+              move: { type: [string, "null"] }
+              message: { type: [string, "null"] }
+              effectiveness: { type: [integer, "null"] }
+              critical: { type: [boolean, "null"] }
+              missed: { type: [boolean, "null"] }
+              stat: { type: [string, "null"] }
+              stages: { type: [integer, "null"] }
+              weather: { type: [string, "null"] }
+              weatherTurns: { type: [integer, "null"] }
     DeviceSession:
       type: object
       required: [token, expiresAt, userId]
