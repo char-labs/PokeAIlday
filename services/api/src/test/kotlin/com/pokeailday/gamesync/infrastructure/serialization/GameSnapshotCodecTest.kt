@@ -25,6 +25,19 @@ class GameSnapshotCodecTest {
     private val codec = GameSnapshotCodec(mapper)
     private val id = UUID.randomUUID().toString()
 
+    @Test fun `opponent policy survives copies missing legacy stays missing and unknown values fail`() {
+        val state = codec.decode(fixture())
+        state.battle = SaveBattle(wild = codec.copy(state.pokemon.first()))
+        assertEquals(null, codec.decode(codec.encode(state)).battle?.opponentPolicy)
+        state.battle!!.opponentPolicy = "expected-damage-v1"
+        val copy = codec.decode(codec.encode(state))
+        assertEquals(state, copy)
+        copy.battle!!.opponentPolicy = "legacy-random-v1"
+        assertTrue(copy != state)
+        state.battle!!.opponentPolicy = "future-unknown"
+        assertThrows(IllegalArgumentException::class.java) { codec.validate(state) }
+    }
+
     @Test fun `weather survives deep copies while old battles remain clear and malformed durations fail`() {
         val state = codec.decode(fixture())
         state.battle = SaveBattle(wild = codec.copy(state.pokemon.first()))

@@ -1,6 +1,7 @@
 package com.pokeaildaytests.battle
 
 import com.pokeailday.battle.application.HgssCombatService
+import com.pokeailday.battle.application.OpponentMoveSelectionService
 import com.pokeailday.catalog.api.BattleCatalog
 import com.pokeailday.catalog.api.BattleCatalogRules
 import com.pokeailday.catalog.api.PublishedBattleCatalog
@@ -65,7 +66,7 @@ class WeatherTurnServiceTest {
         }
     private val learning = MoveLearningService(catalogs, wild)
 
-    private fun turns() = BattleTurnService(catalogs, learning, HgssCombatService())
+    private fun turns() = BattleTurnService(catalogs, learning, HgssCombatService(), OpponentMoveSelectionService(HgssCombatService()))
 
     @Test
     fun `real sandstorm move consumes PP and damages only the nonimmune side`() {

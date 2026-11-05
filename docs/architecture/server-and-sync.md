@@ -114,3 +114,7 @@ The CLOSED `distribution` module owns OS/build release metadata and minimum-supp
 ## Game notifications and battle invitations
 
 macOS `GameNotifications` observes committed shared game states, not optimistic activity previews, and owns OS delivery plus account-scoped local deduplication. Wild appearance notifications retain the server claim command and hide encounter identity. The `matchmaking` module persists five-minute invitations, uses the identity module's account-directory contract for trusted names/account locks and participates synchronously in account deletion. Invites use the existing authenticated HTTP stack and bounded polling; accepting does not implement PvP battle execution. See [invitation policy](../domain/battle/invitations.md) and [notification operation boundaries](../operations/game-notifications.md).
+
+## Opponent move policy
+
+New server battles pin `expected-damage-v1`; older battles with no policy retain legacy random selection. The pure `battle :: api` move selector scores owned supported PP-available moves with the shared damage, hit-count and accuracy rules. Selection does not mutate battle state and command receipts bypass reselection. Optional `SaveBattle.opponentPolicy` is retained by the macOS model; existing server-owned battle validation rejects client policy changes or omission. The current execution path is wild battle; the gym flow remains future work. See [opponent selection policy](../domain/battle/opponent-move-selection.md).

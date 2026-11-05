@@ -22,7 +22,19 @@ class SaveBattle(
     @set:JsonSetter(contentNulls = Nulls.FAIL)
     var opponentConditions: MutableMap<String, Int>? = null,
     var weather: SaveWeather? = null,
+    var opponentPolicy: String? = null,
 ) : SnapshotValue() {
     override fun fields(): List<Any?> =
-        listOf(wild, log, captureAttempts, rulesVersion, playerStages, opponentStages, playerConditions, opponentConditions, weather)
+        listOf(
+            wild,
+            log,
+            captureAttempts,
+            rulesVersion,
+            playerStages,
+            opponentStages,
+            playerConditions,
+            opponentConditions,
+            weather,
+            opponentPolicy,
+        )
 }

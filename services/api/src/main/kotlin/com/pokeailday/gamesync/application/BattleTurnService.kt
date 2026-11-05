@@ -5,6 +5,9 @@ import com.pokeailday.battle.api.BattleWeather
 import com.pokeailday.battle.api.CombatEvent
 import com.pokeailday.battle.api.CombatantState
 import com.pokeailday.battle.api.HgssCombatEngine
+import com.pokeailday.battle.api.OpponentMoveOption
+import com.pokeailday.battle.api.OpponentMovePolicy
+import com.pokeailday.battle.api.OpponentMoveSelector
 import com.pokeailday.catalog.api.BattleCatalog
 import com.pokeailday.catalog.api.BattleCatalogRules
 import com.pokeailday.catalog.api.MoveDefinition
@@ -25,6 +28,7 @@ class BattleTurnService(
     private val catalogs: BattleCatalog,
     private val learning: MoveLearningService,
     private val engine: HgssCombatEngine,
+    private val opponentMovesSelector: OpponentMoveSelector,
 ) {
     private fun fail(message: String): Nothing = throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, message)
 
@@ -113,8 +117,25 @@ class BattleTurnService(
                 if (node.pp <= 0) fail("No PP")
                 move(node, rules).also { if (!it.supported) fail("This move's special rules are not supported yet") }
             }
-        val usable = opponentMoves.filter { it.pp > 0 && move(it, rules).supported }
-        val foeMoveNode = usable.takeIf { it.isNotEmpty() }?.let { it[rng.nextInt(it.size)] }
+        val foeMoveNode =
+            when (battle.opponentPolicy ?: OpponentMovePolicy.LEGACY_RANDOM) {
+                OpponentMovePolicy.EXPECTED_DAMAGE -> {
+                    val choices =
+                        opponentMoves.mapIndexedNotNull { slot, node ->
+                            if (node.pp > 0) OpponentMoveOption(slot, move(node, rules), node.pp) else null
+                        }
+                    opponentMovesSelector.select(opponent, player, choices, rules, rng, field)?.let { opponentMoves[it.slot] }
+                }
+
+                OpponentMovePolicy.LEGACY_RANDOM -> {
+                    val usable = opponentMoves.filter { it.pp > 0 && move(it, rules).supported }
+                    usable.takeIf { it.isNotEmpty() }?.let { it[rng.nextInt(it.size)] }
+                }
+
+                else -> {
+                    fail("Unsupported opponent move policy")
+                }
+            }
         val foeMove =
             foeMoveNode?.let { move(it, rules) } ?: if (opponentMoves.all { it.pp <= 0 }) rules.move(165) else null
         val events = mutableListOf<BattleVisualEvent>()
@@ -135,7 +156,7 @@ class BattleTurnService(
                         actor.hp,
                         actor.hp,
                         actor.maximumHP,
-                        message = "${actor.name}: 현재 지원되는 기술이 없어 행동할 수 없습니다.",
+                        message = "${actor.name}: 현재 사용할 수 있는 효과적인 기술이 없습니다.",
                     ),
                 )
                 return

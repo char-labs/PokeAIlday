@@ -1,5 +1,6 @@
 package com.pokeailday.gamesync.application
 
+import com.pokeailday.battle.api.OpponentMovePolicy
 import com.pokeailday.catalog.api.BallOffer
 import com.pokeailday.catalog.api.BattleCatalog
 import com.pokeailday.catalog.api.WildCatalog
@@ -240,7 +241,13 @@ class GameCommandService(
                     fail("Choose a Pokémon with a supported technique")
                 }
                 val wild = state.pendingEncounter?.pokemon?.takeIf { it.serverStats != null } ?: fail("No server encounter")
-                state.battle = SaveBattle(wild = wild, log = "Wild Pokémon appeared!", rulesVersion = battleCatalog.active().version)
+                state.battle =
+                    SaveBattle(
+                        wild = wild,
+                        log = "Wild Pokémon appeared!",
+                        rulesVersion = battleCatalog.active().version,
+                        opponentPolicy = OpponentMovePolicy.EXPECTED_DAMAGE,
+                    )
                 state.pendingEncounter = null
                 if (state.activitySyncVersion > 0) {
                     state.battleControlDeviceId = deviceId?.toString()

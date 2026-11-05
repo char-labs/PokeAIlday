@@ -16,3 +16,4 @@
 | [HGSS 확률·규칙 정책](hgss-probability-policy.md) | 포획·조우·배틀 확률, 제품 규칙, 외부 근거 |
 
 - [사용자 배틀 신청: 현재 구현 범위와 정책](invitations.md)
+- [상대 기술 선택: 상성 반영 예상 피해](opponent-move-selection.md)

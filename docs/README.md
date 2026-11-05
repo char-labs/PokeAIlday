@@ -23,3 +23,4 @@
 - [HGSS 날씨·턴 종료 효과](specs/2026-11-05-hgss-weather.md)
 - [게임 알림 동작과 검증 경계](operations/game-notifications.md)
 - [배틀 신청 정책](domain/battle/invitations.md)
+- [상대 포켓몬 기술 선택 정책](domain/battle/opponent-move-selection.md)

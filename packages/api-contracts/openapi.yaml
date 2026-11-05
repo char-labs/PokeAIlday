@@ -748,6 +748,10 @@ components:
         log: { "type": "string" }
         captureAttempts: { "type": "integer" }
         rulesVersion: { "type": ["string", "null"] }
+        opponentPolicy:
+          type: [string, "null"]
+          enum: [legacy-random-v1, expected-damage-v1, null]
+          description: Pinned at battle creation. Missing/null retains legacy random selection.
         playerStages:
           {
             "type": ["object", "null"],

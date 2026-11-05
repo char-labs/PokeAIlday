@@ -1,5 +1,6 @@
 package com.pokeailday.gamesync.infrastructure.serialization
 
+import com.pokeailday.battle.api.OpponentMovePolicy
 import com.pokeailday.gamesync.api.request.GameCommandRequest
 import com.pokeailday.gamesync.api.response.GameSaveResponse
 import com.pokeailday.gamesync.domain.snapshot.GameSaveState
@@ -52,6 +53,7 @@ class GameSnapshotCodec(
         state.pokemon.forEach(::validatePokemon)
         state.pendingEncounter?.pokemon?.let(::validatePokemon)
         state.battle?.wild?.let(::validatePokemon)
+        require(OpponentMovePolicy.supported(state.battle?.opponentPolicy)) { "Unsupported opponent move policy" }
         state.battle?.weather?.let {
             require(it.kind in setOf("sun", "rain", "sandstorm", "hail") && it.remainingTurns in 1..5) { "Invalid battle weather" }
         }
