@@ -1,0 +1,123 @@
+import Foundation
+import PetDomain
+import Testing
+@testable import GameNotifications
+
+@MainActor
+private final class NoticeTransport: GameNotificationTransport {
+    var notices: [GameNotice] = []
+    var removed: [String] = []
+    var allowed: GameNotificationPermission = .allowed
+    var shouldFail = false
+    func permission() async -> GameNotificationPermission { allowed }
+    func requestPermission() async throws -> Bool { allowed = .allowed; return true }
+    func deliver(_ notice: GameNotice) async throws {
+        if shouldFail { throw CocoaError(.fileWriteUnknown) }
+        notices.append(notice)
+    }
+    func remove(ids: [String]) { removed += ids }
+}
+
+@MainActor
+struct GameNotificationTests {
+    private func defaults() -> UserDefaults { UserDefaults(suiteName: "notices-\(UUID())")! }
+    @Test func wildIdentityIsOpaqueAndDuplicateSurvivesRestart() async {
+        let transport = NoticeTransport(), storage = defaults(), account = UUID(), encounter = UUID()
+        let first = GameNotificationCoordinator(transport: transport, defaults: storage)
+        await first.encounter(id: encounter, accountId: account)
+        await first.encounter(id: encounter, accountId: account)
+        #expect(transport.notices.count == 1)
+        let notice = transport.notices[0]
+        #expect(UUID(uuidString: notice.id) != nil)
+        #expect(notice.title == "풀숲에서 바스락…!" && !notice.body.contains("Pikachu"))
+        let next = GameNotificationCoordinator(transport: transport, defaults: storage)
+        next.switchAccount(account)
+        var opened: GameNotificationRoute?
+        next.onOpen = { opened = $0 }
+        next.open(notice.id)
+        #expect(opened?.targetId == encounter && opened?.kind == .encounter)
+        await next.encounter(id: encounter, accountId: account)
+        #expect(transport.notices.count == 1)
+        next.switchAccount(UUID())
+        opened = nil; next.open(notice.id)
+        #expect(opened == nil && transport.removed.contains(notice.id))
+    }
+    @Test func invitationOnlyNotifiesRecipientPendingAndPermissionFailureDoesNotCrash() async {
+        let transport = NoticeTransport(), account = UUID(), sender = UUID()
+        let coordinator = GameNotificationCoordinator(transport: transport, defaults: defaults())
+        let value = BattleInvitation(id: UUID(), senderId: sender, recipientId: account, senderName: "trainer", recipientName: "me",
+                                     status: .pending, createdAt: Date(), expiresAt: Date().addingTimeInterval(300))
+        transport.shouldFail = true
+        await coordinator.invitations([value], accountId: account)
+        #expect(coordinator.error != nil && transport.notices.isEmpty)
+        // New event can proceed even if another delivery failed.
+        transport.shouldFail = false
+        await coordinator.encounter(id: UUID(), accountId: account)
+        #expect(transport.notices.count == 1)
+        await coordinator.invitations([value], accountId: sender)
+        #expect(transport.notices.count == 1)
+        await coordinator.invitations([value], accountId: account)
+        #expect(transport.notices.last?.body.contains("trainer님이 배틀을 신청했어요.") == true)
+        transport.allowed = .denied
+        await coordinator.encounter(id: UUID(), accountId: account)
+        #expect(coordinator.permission == .denied)
+    }
+    @Test func initialGrowthDoesNotBurstAndKoreanCopyUsesSharedText() async throws {
+        let transport = NoticeTransport(), account = UUID()
+        let coordinator = GameNotificationCoordinator(transport: transport, defaults: defaults())
+        var game = TrainerGame(); game.chooseStarter("Bulbasaur")
+        await coordinator.observe(game: game, accountId: account)
+        await coordinator.observe(game: game, accountId: account)
+        #expect(transport.notices.isEmpty)
+        #expect(LearningText.invitation(pokemon: "피카츄", move: "전광석화") == "피카츄는 새로 전광석화를 배우고 싶다!")
+        #expect(LearningText.nominative("이상해씨") == "이상해씨가")
+        #expect(LearningText.nominative("리자몽") == "리자몽이")
+    }
+    @Test func allPartyGrowthUsesConfirmedTransitionsAndExistingPendingDoesNotBurst() async throws {
+        let transport = NoticeTransport(), account = UUID(), storage = defaults()
+        let coordinator = GameNotificationCoordinator(transport: transport, defaults: storage)
+        var game = TrainerGame(); game.chooseStarter("Bulbasaur")
+        await coordinator.observe(game: game, accountId: account)
+        let encoder = JSONEncoder()
+        var json = try JSONSerialization.jsonObject(with: encoder.encode(game)) as! [String: Any]
+        var members = json["pokemon"] as! [[String: Any]]
+        var first = members[0]
+        var progression = first["progression"] as! [String: Any]
+        progression["pendingEvolution"] = ["sourceSpeciesName": "Bulbasaur", "targetSpeciesName": "Ivysaur", "level": 16]
+        first["progression"] = progression
+        var second = members[0]; second["id"] = UUID().uuidString
+        let move = try JSONSerialization.jsonObject(with: encoder.encode(GameMove(name: "Tackle", power: 35, pp: 35, maxPP: 35)))
+        second["learning"] = ["catalogVersion": "test", "level": 5, "species": 1, "processed": [], "pending": [move]]
+        members = [first, second]; json["pokemon"] = members
+        let pending = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+        await coordinator.observe(game: pending, accountId: account)
+        #expect(transport.notices.count == 2)
+        #expect(transport.notices.contains { $0.body.contains("진화를 하고 싶어요") })
+        #expect(transport.notices.contains { $0.body.contains("배우고 싶다!") })
+        await coordinator.observe(game: pending, accountId: account)
+        #expect(transport.notices.count == 2)
+        let restarted = GameNotificationCoordinator(transport: transport, defaults: storage)
+        await restarted.observe(game: pending, accountId: account)
+        #expect(transport.notices.count == 2)
+        let fresh = GameNotificationCoordinator(transport: transport, defaults: defaults())
+        let freshAccount = UUID()
+        await fresh.observe(game: pending, accountId: freshAccount)
+        await fresh.observe(game: pending, accountId: freshAccount)
+        #expect(transport.notices.count == 2)
+    }
+
+    @Test func serverFractionalTimestampsDecodeAndExpiredInvitesDoNotNotify() async throws {
+        let account = UUID(), sender = UUID(), id = UUID()
+        let json = """
+        {"id":"\(id)","senderId":"\(sender)","recipientId":"\(account)","senderName":"trainer","recipientName":"me","status":"PENDING","createdAt":"2026-11-05T00:00:00.123456Z","expiresAt":"2026-11-05T00:05:00Z"}
+        """
+        let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
+        let value = try decoder.decode(BattleInvitation.self, from: Data(json.utf8))
+        #expect(value.id == id && value.createdAt < value.expiresAt)
+        let transport = NoticeTransport()
+        let coordinator = GameNotificationCoordinator(transport: transport, defaults: defaults())
+        await coordinator.invitations([value], accountId: account)
+        #expect(transport.notices.isEmpty)
+    }
+
+}

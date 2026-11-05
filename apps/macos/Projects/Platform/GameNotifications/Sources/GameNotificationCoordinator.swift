@@ -1,0 +1,115 @@
+import Combine
+import Foundation
+import PetDomain
+
+@MainActor
+public final class GameNotificationCoordinator: ObservableObject {
+    private struct Ledger: Codable {
+        var initialized = false
+        var active: Set<String> = []
+        var seen: [String] = []
+        var routes: [String: GameNotificationRoute] = [:]
+    }
+    @Published public private(set) var permission: GameNotificationPermission = .notDetermined
+    @Published public private(set) var error: String?
+    public var onOpen: ((GameNotificationRoute) -> Void)?
+    private let transport: GameNotificationTransport
+    private let defaults: UserDefaults
+    private var account: UUID?
+    private var ledger = Ledger()
+    private var inFlight: Set<String> = []
+    private var retryAfter: [String: Date] = [:]
+    public init(transport: GameNotificationTransport, defaults: UserDefaults = .standard) { self.transport = transport; self.defaults = defaults }
+    private var key: String { "game-notices-v1-\(account?.uuidString ?? "none")" }
+    public func switchAccount(_ accountId: UUID?) {
+        guard account != accountId else { return }
+        transport.remove(ids: Array(ledger.routes.keys)); inFlight = []; retryAfter = [:]
+        account = accountId
+        ledger = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Ledger.self, from: $0) } ?? Ledger()
+        error = nil
+    }
+    public func refreshPermission(requestIfNeeded: Bool = false) async {
+        permission = await transport.permission()
+        if requestIfNeeded && permission == .notDetermined {
+            do { _ = try await transport.requestPermission(); permission = await transport.permission() }
+            catch { self.error = "알림 권한을 확인하지 못했습니다. 다시 시도해 주세요." }
+        }
+    }
+    public func open(_ id: String) {
+        guard let route = ledger.routes[id], route.accountId == account else { return }
+        onOpen?(route)
+    }
+    public func observe(game: TrainerGame, accountId: UUID) async {
+        switchAccount(accountId)
+        var signals: [String: (GameNotificationRoute.Kind, UUID, String, String)] = [:]
+        for pokemon in game.pokemon {
+            let name = PokemonDisplayName.name(for: pokemon.name)
+            if let evolution = pokemon.progression.pendingEvolution {
+                let id = "evolution-\(pokemon.id)-\(evolution.targetSpeciesName)-\(evolution.level)"
+                signals[id] = (.evolution, pokemon.id, "어라? 몸이 반짝이고 있어요!", "\(LearningText.nominative(name)) 진화를 하고 싶어요! 새로운 모습이 궁금하지 않나요?")
+            }
+            if let move = pokemon.learning?.pending.first {
+                let id = "learning-\(pokemon.id)-\(move.moveId.map(String.init) ?? move.name)"
+                signals[id] = (.learning, pokemon.id, "새로운 기술이 떠올랐어요!", LearningText.invitation(pokemon: name, move: MoveDisplayName.name(for: move)))
+            }
+        }
+        if !ledger.initialized { ledger.initialized = true; ledger.active = Set(signals.keys); ledger.seen.append(contentsOf: signals.keys); persist(); return }
+        let removed = ledger.active.subtracting(signals.keys)
+        transport.remove(ids: removed.compactMap { ledger.routes[$0]?.id })
+        for id in removed { ledger.routes.removeValue(forKey: id) }
+        // Failed deliveries remain eligible while the pending state exists.
+        let old = ledger.active; ledger.active = Set(signals.keys); persist()
+        for (id, signal) in signals where !old.contains(id) || !ledger.seen.contains(id) {
+            guard account == accountId else { return }
+            await send(eventKey: id, route: .init(id: opaqueID(for: id), kind: signal.0, accountId: accountId, targetId: signal.1), title: signal.2, body: signal.3)
+        }
+    }
+    public func encounter(id: UUID, accountId: UUID) async {
+        switchAccount(accountId)
+        await send(eventKey: "encounter-\(id)", route: .init(id: opaqueID(for: "encounter-\(id)"), kind: .encounter, accountId: accountId, targetId: id),
+            title: "풀숲에서 바스락…!", body: "야생 포켓몬이 나타났어요! 누가 찾아왔는지 확인해 볼까요?")
+    }
+    public func invitations(_ values: [BattleInvitation], accountId: UUID) async {
+        switchAccount(accountId)
+        let pending = Set(values.filter { $0.recipientId == accountId && $0.isPending() }.map(\.id))
+        let stale = ledger.routes.filter { $0.value.kind == .invitation && !pending.contains($0.value.targetId) }
+        transport.remove(ids: Array(Set(stale.values.map(\.id))))
+        for key in stale.keys { ledger.routes.removeValue(forKey: key) }
+        persist()
+        for value in values where value.recipientId == accountId && value.isPending() {
+            guard account == accountId else { return }
+            let name = value.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
+            await send(eventKey: "invitation-\(value.id)", route: .init(id: opaqueID(for: "invitation-\(value.id)"), kind: .invitation, accountId: accountId, targetId: value.id),
+                title: "도전장이 도착했어요!", body: "\(name.isEmpty ? value.senderId.uuidString : String(name.prefix(100)))님이 배틀을 신청했어요. 도전을 확인해 볼까요?")
+        }
+    }
+    private func opaqueID(for event: String) -> String { ledger.routes[event]?.id ?? UUID().uuidString }
+    private func send(eventKey: String, route: GameNotificationRoute, title: String, body: String) async {
+        guard !ledger.seen.contains(eventKey), !inFlight.contains(eventKey), retryAfter[eventKey, default: .distantPast] <= Date() else { return }
+        inFlight.insert(eventKey); let owner = account
+        defer { if owner == account { inFlight.remove(eventKey) } }
+        await refreshPermission()
+        guard owner == account else { return }
+        if permission == .notDetermined { return }
+        if permission == .denied { ledger.seen.append(eventKey); persist(); return }
+        // Persist route before scheduling so an immediate click is routable.
+        ledger.routes[eventKey] = route; ledger.routes[route.id] = route; persist()
+        do {
+            try await transport.deliver(GameNotice(id: route.id, title: title, body: body))
+            guard owner == account else { transport.remove(ids: [route.id]); return }
+            ledger.seen.append(eventKey); retryAfter.removeValue(forKey: eventKey); error = nil; persist()
+        } catch {
+            guard owner == account else { return }
+            self.error = "알림을 보내지 못했습니다. 게임 화면에서 대기 중인 항목을 확인해 주세요."
+            retryAfter[eventKey] = Date().addingTimeInterval(60)
+        }
+    }
+    private func persist() {
+        if ledger.seen.count > 500 { ledger.seen = Array(ledger.seen.suffix(500)) }
+        let keep = Set(ledger.seen).union(ledger.active).union(inFlight)
+        let routes = ledger.routes.filter { keep.contains($0.key) }
+        ledger.routes = routes
+        for route in routes.values { ledger.routes[route.id] = route }
+        if let data = try? JSONEncoder().encode(ledger) { defaults.set(data, forKey: key) }
+    }
+}
