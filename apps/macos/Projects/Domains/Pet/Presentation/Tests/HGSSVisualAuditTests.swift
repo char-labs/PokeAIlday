@@ -12,6 +12,84 @@ private final class HGSSAuditResources: NSObject {}
 @MainActor
 @Suite(.serialized)
 struct HGSSVisualAuditTests {
+    @Test func originalPartyNumbersPreserveFixedDigitSpacing() throws {
+        let bundle = try resources()
+        for name in (0...9).map(String.init) + ["slash", "level"] {
+            let url = try #require(bundle.url(forResource: "party-number-\(name)", withExtension: "png"))
+            let image = try #require(NSImage(contentsOf: url))
+            #expect(image.size == NSSize(width: name == "level" ? 16 : 8, height: 8))
+        }
+        for number in [0, 9, 10, 100, 999] {
+            let view = HGSSPartyNumber(value: number).environment(\.hgssAssetBundle, bundle)
+            let renderer = ImageRenderer(content: view)
+            let image = try #require(renderer.cgImage)
+            #expect(image.width == String(number).count * 16 && image.height == 16)
+        }
+    }
+    @Test func partyCardsKeepOriginalDimensionsAndHPColors() throws {
+        let bundle = try resources()
+        for name in ["lead", "lead-selected", "member", "member-selected", "empty"] {
+            let url = try #require(bundle.url(forResource: "party-\(name)", withExtension: "png"))
+            #expect(NSImage(contentsOf: url)?.size == NSSize(width: 128, height: 48))
+        }
+        for (name, fraction) in [("green", 1.0), ("yellow", 0.4), ("red", 0.1), ("fainted", 0.0)] {
+            var pokemon = GamePokemon(species: "Bulbasaur", level: 25)
+            pokemon.hp = Int(Double(pokemon.maxHP) * fraction)
+            let card = HGSSPartyCard(pokemon: pokemon, isSelected: false, isActive: false) { Color.clear.frame(width: 64, height: 64) }
+                .environment(\.hgssAssetBundle, bundle)
+            let image = try render(Button(action: {}, label: { card }).buttonStyle(.plain), name: "party-hp-\(name)", size: CGSize(width: 256, height: 96))
+            let color = try #require(NSBitmapImageRep(cgImage: image).colorAt(x: 126, y: 57)?.usingColorSpace(.deviceRGB))
+            if name == "green" { #expect(color.greenComponent > color.redComponent) }
+            if name == "yellow" { #expect(color.redComponent > 0.8 && color.greenComponent > 0.8) }
+            if name == "red" { #expect(color.redComponent > color.greenComponent) }
+            if name == "fainted" { #expect(color.redComponent < 0.5 && color.greenComponent < 0.5) }
+        }
+    }
+    @Test func menuIconsRemainAtLeadingEdgeForDifferentTitleLengths() throws {
+        let bundle = try resources()
+        for name in ["pokemon", "bag", "account", "battle", "store"] {
+            let url = try #require(bundle.url(forResource: "hgss-menu-\(name)", withExtension: "png"))
+            let image = try #require(NSImage(contentsOf: url))
+            #expect(image.size == NSSize(width: 40, height: 32))
+        }
+        func label(_ title: String) -> some View {
+            HGSSMenuButtonLabel(title: title, icon: "hgss-menu-pokemon")
+                .foregroundStyle(.white).background(HGSS.darkGreen).environment(\.hgssAssetBundle, bundle)
+        }
+        let short = try render(label("포켓몬"), name: "menu-label-short", size: CGSize(width: 244, height: 44))
+        let long = try render(label("프렌들리숍"), name: "menu-label-long", size: CGSize(width: 244, height: 44))
+        let shortIcon = try #require(short.cropping(to: CGRect(x: 0, y: 0, width: 40, height: 44)))
+        let longIcon = try #require(long.cropping(to: CGRect(x: 0, y: 0, width: 40, height: 44)))
+        let first = try #require(shortIcon.dataProvider?.data) as Data
+        let second = try #require(longIcon.dataProvider?.data) as Data
+        #expect(first == second)
+        #expect(Set(first).count > 8)
+    }
+
+    @Test func pvpBattleAndRestoredResultRenderOffscreen() throws {
+        let bundle = try resources()
+        let owner = UUID(), opponent = UUID()
+        let pokemon = GamePokemon(species: "Bulbasaur", level: 20)
+        let foe = GamePokemon(species: "Charmander", level: 20)
+        let encoder = JSONEncoder()
+        let ownObject = try JSONSerialization.jsonObject(with: encoder.encode(pokemon))
+        let foeObject = try JSONSerialization.jsonObject(with: encoder.encode(foe))
+        for status in ["ACTIVE", "VOID", "FINISHED"] {
+            let object: [String: Any] = ["id": UUID().uuidString, "turn": 1, "version": 2, "status": status,
+                "deadline": Date().addingTimeInterval(60).timeIntervalSinceReferenceDate, "seedCommit": String(repeating: "a", count: 64),
+                "participants": [["owner": owner.uuidString, "pokemon": ownObject, "submitted": false],
+                                 ["owner": opponent.uuidString, "pokemon": foeObject, "submitted": true]],
+                "inventory": ["stacks": ["potion": 2]], "events": []]
+            let battle = try JSONDecoder().decode(PvpBattle.self, from: JSONSerialization.data(withJSONObject: object))
+            #expect(battle.inventory.quantity(of: .potion) == 2)
+            let panel = PvpBattlePanel(battle: battle, owner: owner, inventory: battle.inventory,
+                busy: false, feedback: nil, sprite: { _ in nil }, onAction: { _ in }, onRefresh: {}, onClose: {})
+                .environment(\.hgssAssetBundle, bundle)
+            let image = try render(panel, name: "pvp-\(status.lowercased())", size: CGSize(width: 512, height: 768))
+            #expect(image.width == 512 && image.height == 768)
+        }
+    }
+
     @Test func invitationInboxRendersEmptyAndPendingOffscreen() throws {
         _ = try resources()
         let owner = UUID()
@@ -157,19 +235,20 @@ struct HGSSVisualAuditTests {
 
     @Test func fullPartyFitsWithoutCompressingSlots() throws {
         let bundle = try resources()
-        let sprite = try pokemonSprite(bundle)
+        let iconURL = try #require(bundle.url(forResource: "menu-1", withExtension: "png"))
+        let sprite = try #require(NSImage(contentsOf: iconURL))
         var pokemon = GamePokemon(species: "Bulbasaur", level: 25)
         pokemon.hp = 12
-        let view = VStack {
+        let view = VStack(spacing: 0) {
             HGSSPartyGrid(maximum: 6) { index in
-                HGSSPartyCard(pokemon: pokemon, isSelected: index == 0, isActive: index == 0) {
+                HGSSPartyCard(pokemon: pokemon, isSelected: index == 0, isActive: index == 0, isLead: index == 0) {
                     Image(nsImage: sprite).resizable().interpolation(.none).scaledToFit().frame(width: 64, height: 64)
                 }
             }
             Spacer(minLength: 0)
             HGSSPromptBar(text: "포켓몬을 선택해 주세요.", onBack: {})
         }
-        .padding(8).background(HGSS.aqua)
+        .background(HGSS.aqua).environment(\.hgssAssetBundle, bundle)
         try render(view, name: "party")
     }
 
@@ -182,15 +261,15 @@ struct HGSSVisualAuditTests {
         let bundle = try resources()
         let sprite = try pokemonSprite(bundle)
         let pokemon = GamePokemon(species: "Bulbasaur", level: 25)
-        let party = VStack {
+        let party = VStack(spacing: 0) {
             HGSSPartyGrid(maximum: 6) { index in
-                HGSSPartyCard(pokemon: pokemon, isSelected: index == 0, isActive: index == 0) {
+                HGSSPartyCard(pokemon: pokemon, isSelected: index == 0, isActive: index == 0, isLead: index == 0) {
                     Image(nsImage: sprite).resizable().interpolation(.none).scaledToFit().frame(width: 64, height: 64)
                 }
             }
             Spacer(minLength: 0)
             HGSSPromptBar(text: "포켓몬을 선택해 주세요.", onBack: {})
-        }.padding(8).background(HGSS.aqua)
+        }.background(HGSS.aqua).environment(\.hgssAssetBundle, bundle)
         let shell = HGSSGameShell(onClose: {}) { party }
         let image = try render(shell, name: "game-panel-party", size: HGSSGameShell<EmptyView>.size)
         let bitmap = NSBitmapImageRep(cgImage: image)

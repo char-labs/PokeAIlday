@@ -32,7 +32,23 @@ The Pokémon sprite import contains numbered Gen 1 sprite image files and matchi
 - The animated canvases are not uniformly 80×80: 106 are 80×80 and the remainder retain their original dimensions up to 134×134. Do not crop or squeeze those animations into an 80×80 box; the scene uses their intrinsic pixel dimensions at integer scale. ImageIO decodes the public APNG frames and the loader samples their recorded durations using a deterministic 60 Hz tick. Motion reduction passes a fixed tick.
 - `BattleSprites/hgss-battle-sprites-manifest.json` records each source path, SHA-256, byte count, original canvas size, frame count and durations. `python3 scripts/import-hgss-battle-sprites.py` verifies every hash, PNG chunk CRC, static canvas and animation-frame bounds. Add `--download` only to intentionally re-import the fixed upstream revision.
 - `HGSSBattleSpriteStore` caches at most 16 decoded sprite sequences, keys them by resource bundle and unique basename, and performs no runtime network access. Nearest-neighbor rendering is selected in the battle scene.
-- This pack contains Pokémon artwork only. No ROM UI atlas, font bitmap, sound/music or proprietary move-animation runtime has been extracted or bundled for this work.
+- This battle sprite pack contains Pokémon artwork only. The separately imported menu graphics below are not part of the battle sprite pack. No sound/music or proprietary move-animation runtime is bundled.
+
+## HGSS menu UI icons
+
+- `MenuUIIcons/hgss-menu-{pokemon,bag,account}.png`: original 40×32 HGSS menu objects, decoded from
+  `files/a/0/1/4`, NCGR members 21/27/33, palette member 15. Two NCER objects (32×32 and 8×32) compose each button.
+- `hgss-menu-battle.png` and `hgss-menu-store.png`: original battle-items/items pocket glyphs from
+  `files/graphic/bag/bag_graphics/bag_graphics_00016.NCGR`, palette 17, trimmed to visible pixels and enlarged 2×
+  with nearest-neighbor sampling, then centered on the original empty menu-button frame.
+  They adapt game graphics to this product's extra menu entries; these were not HGSS main-menu entries.
+- Badges share the original Trainer Card icon because HGSS displays badges through that card.
+- Source: [pret/pokeheartgold](https://github.com/pret/pokeheartgold/tree/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd),
+  pinned revision `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`. `MenuUIIcons/manifest.json` records source and output SHA-256 hashes.
+- `python3 scripts/import-hgss-menu-icons.py` verifies local files. `--download` reproduces the import from the pinned public files.
+  Nintendo DS LZ10, 4bpp tiles and BGR555 palettes are decoded; palette index zero is transparent.
+  Shapes and palettes are preserved, with nearest-neighbor presentation and no runtime download.
+- Game artwork remains under its original rights holders; the project license does not relicense these images.
 
 ## License scope
 
@@ -40,3 +56,15 @@ The project MIT license does not relicense imported artwork, font files or
 third-party metadata. See the repository [third-party notices](../../../../../THIRD_PARTY_NOTICES.md)
 for retained upstream terms and the unresolved provenance/permissions of the
 numbered Pokémon sprite import.
+
+## HGSS Pokémon party cards
+
+`PartyUI/`: pinned pret/pokeheartgold revision `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`,
+`files/graphic/plist_gra` NCGR/NCLR/NSCR party tiles and palettes. Reproduce with
+`scripts/import-hgss-party-ui.py`; manifest records source SHA-256 and palette derivation.
+Original Pokémon graphics belong to their respective rights holders.
+
+`PartyUI/party-number-*`: 같은 pinned pret/pokeheartgold의
+`files/graphic/font/font_00000005.bin`에서 추출한 원본 숫자·Lv.·슬래시.
+`message_printer.c` 및 `party_context_menu.c`의 글리프 오프셋·정렬·팔레트를 따른다.
+추출은 `scripts/import-hgss-party-ui.py`, 원본 해시는 `party-ui-manifest.json`에 기록한다.

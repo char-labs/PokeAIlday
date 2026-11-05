@@ -4,6 +4,13 @@ The visual authority is the referenced HeartGold/SoulSilver GUI. This document r
 
 ## Coordinates and spacing
 
+Main-menu buttons use the bundled HGSS menu sprites (`Resources/MenuUIIcons`) instead of SF Symbols.
+The shared `HGSSMenuButtonLabel` reserves a 40×32 icon slot at the leading edge, followed by a 12pt gap
+and leading-aligned text. The same sprite is used in the dynamic menu heading. Title length and hover
+selection do not move the icon. Pokémon, Bag and Account use original menu objects; Battle and Shop
+adapt the original battle-items/items pocket glyphs, while Badges shares the Trainer Card icon.
+Import provenance and hashes are recorded in `ASSET_SOURCES.md` and the icon manifest.
+
 Production tokens live in `HGSSInterface.swift`. `HGSS.ds(n)` maps a DS logical coordinate to two internal points. Each display is 256×192 logical pixels / 512×384 internal pt. Battles stack two displays and use only integer DS display scales (1×/2×); other menu presentation remains unchanged. Retina backing scale does not change logical coordinates. Dimensions below are reference-guided reconstruction coordinates, not a claim that they were extracted from ROM tile maps.
 
 | Component                 | DS units | macOS points |
@@ -76,3 +83,25 @@ Offscreen shell fixtures use production components and illustrative party/shop s
 The shell includes a compact hint and an accessible `?` button. `?`/F1 opens a pixel-styled help overlay without altering the 512×384 canvas. Command+1…6 opens party, battle, bag, shop, badges and account respectively; M opens the menu. Brackets or Page Up/Down change item pages; Tab/Shift+Tab change bag pockets. Auxiliary account, badge and recovery buttons retain native Tab/Space navigation. Escape/B returns from nested screens before dismissing the top-level menu. Purchase, move replacement, release and account conflict policies remain unchanged.
 
 Keyboard handlers run only for the key game panel and pass through text editing and unrelated modifier combinations. Held activation keys are consumed without repeating actions. Hidden/disabled screens cannot route gameplay actions; help and close remain available during network work. Live keyboard focus and VoiceOver still require interactive testing once application launch is authorized.
+
+### 포켓몬 목록 카드 (2026-11-05)
+
+`HGSSPartyGrid`는 원본 128×48 카드의 2열 3행과 오른쪽 열 8px 단차를 사용한다.
+배경은 `PartyUI`의 원본 타일·팔레트 추출 PNG이며, 이름·레벨·현재/최대 HP는 실제 개체 값이다.
+HP는 50% 초과 녹색, 20% 초과 황색, 그 이하는 적색이고 0이면 빈 바다.
+실제 보유한 소형 메뉴 아이콘만 표시하며 빈 슬롯에는 개체를 만들지 않는다.
+성별 저장값이 없는 기존 개체는 현재 `?`로 표시한다. 기존 개체 성별 부여 정책은 사용자 확인 중이다.
+세부 의도·검증은 [포켓몬 카드 spec](../specs/2026-11-05-hgss-party-cards.md)을 참조한다.
+
+목록 카드의 볼은 공통 `HGSSBallMark`가 아닌 `party-ball.png`(원본 NCGR2/NCLR8)를 사용한다.
+카드 전용 메뉴 아이콘 프레임은 내부 64×64이며 투명 여백을 고려해 (32,0)에 배치한다.
+이름·레벨·HP는 내부 22pt 보통 굵기와 2px 어두운 그림자를 사용한다.
+선택 외곽선은 수동 사각 Path 대신 원본 카드의 알파 윤곽을 2 논리 px 확장해 생성한다.
+
+레벨·HP 숫자와 Lv./슬래시는 `HGSSPartyNumber` 및 `party-number-*` 원본 HGSS
+비트맵을 사용한다. 숫자 8px 고정 자간과 원본 그림자를 유지하고 내부 2배로 출력한다.
+이름의 Galmuri 설정과 숫자 렌더링은 독립적이다.
+
+선택된 포켓몬 아이콘은 원작의 y=-3/+1 논리 픽셀 점프를 반복한다. HP 0·상태 이상·
+비선택·동작 줄이기에서는 정지한다. HP에 따라 주기는 0.4/0.6/0.8초다.
+[아이콘 점프 spec](../specs/2026-11-05-party-icon-bounce.md)을 참조한다.

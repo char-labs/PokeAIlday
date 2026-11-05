@@ -124,14 +124,13 @@ private enum PopoverDestination: String, CaseIterable, Identifiable {
         case .account: "계정"
         }
     }
-    var symbol: String {
+    var icon: String {
         switch self {
-        case .party: "person.3.fill"
-        case .battle: "bolt.fill"
-        case .bag: "bag.fill"
-        case .store: "storefront.fill"
-        case .badges: "medal.fill"
-        case .account: "person.crop.circle"
+        case .party: "hgss-menu-pokemon"
+        case .battle: "hgss-menu-battle"
+        case .bag: "hgss-menu-bag"
+        case .store: "hgss-menu-store"
+        case .badges, .account: "hgss-menu-account"
         }
     }
 }
@@ -480,9 +479,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
             if !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleCanvas {
             HStack {
-                Label(showsMainMenu ? PopoverDestination.allCases[menuCursor].title : destination.title,
-                      systemImage: showsMainMenu ? PopoverDestination.allCases[menuCursor].symbol : destination.symbol)
-                    .font(HGSS.font(16, bold: true))
+                HStack(spacing: 8) {
+                    HGSSMenuIcon(resource: showsMainMenu ? PopoverDestination.allCases[menuCursor].icon : destination.icon)
+                    Text(showsMainMenu ? PopoverDestination.allCases[menuCursor].title : destination.title)
+                        .font(HGSS.font(16, bold: true))
+                }
                 Spacer()
                 Button(showsMainMenu ? "화면으로" : "메뉴") { showsMainMenu.toggle() }
             }
@@ -495,14 +496,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                         bagRecoveryOnly = false
                         navigate(to: item)
                     } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: item.symbol)
-                                .frame(width: 30, height: 22)
-                                .background(Color(red: 0.85, green: 0.96, blue: 0.87))
-                                .foregroundStyle(Color(red: 0.07, green: 0.29, blue: 0.21))
-                            Text(item.title).font(HGSS.font(16, bold: true))
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 32)
+                        HGSSMenuButtonLabel(title: item.title, icon: item.icon)
                         .pixelPanel(fill: PopoverDestination.allCases[menuCursor] == item ? Color(red: 0.04, green: 0.48, blue: 0.29) : Color(red: 0.08, green: 0.68, blue: 0.39), lineWidth: 1)
                         .contentShape(Rectangle())
                     }
@@ -570,7 +564,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
             }
         }
-        .padding(usesItemCanvas || usesSummaryCanvas || usesBattleCanvas ? 0 : 4)
+        .padding(usesItemCanvas || usesPartyCanvas || usesSummaryCanvas || usesBattleCanvas ? 0 : 4)
         .background(HGSS.aqua)
         .overlay { Rectangle().stroke(HGSS.slate, lineWidth: 2) }
         .font(HGSS.font(16))
@@ -817,9 +811,6 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
             rosterResolutionContent
         }
-        .padding(.horizontal, 3)
-        .padding(.top, 8)
-        .padding(.bottom, 3)
         }
       }
     }
@@ -829,32 +820,30 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         if store.game.pokemon.indices.contains(index) {
             let pokemon = store.game.pokemon[index]
             Button { selectedPartyID = pokemon.id; showsPartySummary = true } label: {
-                partyCard(pokemon, isSelected: selectedPartyID == pokemon.id)
+                partyCard(pokemon, isSelected: selectedPartyID == pokemon.id, isLead: index == 0)
             }
             .buttonStyle(.plain)
         } else {
-            Text("비어 있음").font(HGSS.font(14))
-                .foregroundStyle(HGSS.darkGreen)
-                .frame(maxWidth: .infinity, minHeight: HGSS.Metrics.partySlot)
-                .background(HGSSFrame().fill(HGSS.aqua.opacity(0.6)))
-                .overlay { HGSSFrame().stroke(HGSS.slate, lineWidth: 2) }
+            HGSSPartyArtwork(name: "party-empty")
+                .frame(width: HGSS.ds(128), height: HGSS.ds(48))
+                .accessibilityLabel("빈 포켓몬 슬롯")
         }
     }
 
-    private func partyCard(_ pokemon: GamePokemon, isSelected: Bool) -> some View {
-        HGSSPartyCard(pokemon: pokemon, isSelected: isSelected, isActive: pokemon.id == store.game.activeID) {
-            menuIconView(pokemon.name)
+    private func partyCard(_ pokemon: GamePokemon, isSelected: Bool, isLead: Bool) -> some View {
+        HGSSPartyCard(pokemon: pokemon, isSelected: isSelected, isActive: pokemon.id == store.game.activeID, isLead: isLead) {
+            menuIconView(pokemon.name, size: 64)
         }
     }
 
-    private func menuIconView(_ name: String) -> some View {
+    private func menuIconView(_ name: String, size: CGFloat = 64) -> some View {
         Group {
             if let image = menuIcon(name) {
                 Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
             } else {
                 Image(systemName: "questionmark.circle")
             }
-        }.frame(width: 64, height: 64).accessibilityLabel(name)
+        }.frame(width: size, height: size).accessibilityLabel(name)
     }
 
     private var starterSelection: some View {

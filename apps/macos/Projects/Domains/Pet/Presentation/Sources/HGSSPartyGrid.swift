@@ -1,3 +1,4 @@
+import AppKit
 import PetDomain
 import SwiftUI
 
@@ -5,15 +6,19 @@ struct HGSSPartyGrid<Slot: View>: View {
     let maximum: Int
     @ViewBuilder let slot: (Int) -> Slot
     var body: some View {
-        HStack(alignment: .top, spacing: HGSS.Metrics.gap) {
+        HStack(alignment: .top, spacing: 0) {
             ForEach(0..<2, id: \.self) { column in
-                VStack(spacing: HGSS.Metrics.partyRowGap) {
+                VStack(spacing: 0) {
                     ForEach(Array(stride(from: column, to: maximum, by: 2)), id: \.self) { slot($0) }
                 }
-                .padding(.top, column == 1 ? HGSS.Metrics.partyStagger : 0)
-                .frame(maxWidth: .infinity)
+                .padding(.top, column == 1 ? HGSS.ds(8) : 0)
+                .frame(width: HGSS.ds(128))
             }
         }
+        .background(alignment: .top) {
+            HGSSPartyArtwork(name: "party-background").frame(width: HGSS.ds(256), height: HGSS.ds(192))
+        }
+        .clipped()
     }
 }
 
@@ -21,47 +26,72 @@ struct HGSSPartyCard<Sprite: View>: View {
     let pokemon: GamePokemon
     let isSelected: Bool
     let isActive: Bool
+    var isLead = false
     @ViewBuilder let sprite: () -> Sprite
+    private var ratio: Double { min(1, max(0, Double(pokemon.hp) / Double(max(1, pokemon.maxHP)))) }
     var body: some View {
-        HStack(spacing: 4) {
-            VStack(spacing: 0) {
-                ZStack(alignment: .topLeading) {
-                    HGSSBallMark().offset(x: -4)
-                    sprite()
-                    if pokemon.learning?.pending.isEmpty == false {
-                        Text("!").font(HGSS.text()).foregroundStyle(.white).padding(.horizontal, 3)
-                            .background(HGSS.selection).offset(x: 36, y: -4)
-                    }
-                }
-                Text("Lv.\(pokemon.progression.profile.level)")
-                    .font(HGSS.font(14, bold: true))
+        ZStack(alignment: .topLeading) {
+            HGSSPartyArtwork(name: "party-\(isLead ? "lead" : "member")\(isSelected ? "-selected" : "")")
+            HGSSPartyArtwork(name: "party-ball").frame(width: 64, height: 64).offset(x: 0, y: -4)
+            HGSSPartyBouncingIcon(selected: isSelected, hp: pokemon.hp,
+                maximumHP: pokemon.maxHP, hasStatus: pokemon.status != nil, icon: sprite)
+                .offset(x: 32, y: 0)
+            Text(PokemonDisplayName.name(for: pokemon.name)).font(HGSS.font(22))
+                .lineLimit(1).minimumScaleFactor(0.75)
+                .shadow(color: .black.opacity(0.65), radius: 0, x: 2, y: 2)
+                .frame(width: 142, alignment: .leading).offset(x: 92, y: 20)
+            Text("?").font(HGSS.font(14)).foregroundStyle(HGSS.slate)
+                .offset(x: 234, y: 16).accessibilityLabel("성별 미상")
+            Rectangle().fill(Color(red: 0.12, green: 0.20, blue: 0.15))
+                .frame(width: 100, height: 8).offset(x: 126, y: 52)
+            Rectangle().fill(ratio <= 0.2 ? Color.red : ratio <= 0.5 ? Color.yellow : Color(red: 0, green: 0.95, blue: 0.12))
+                .frame(width: floor(50 * ratio) * 2, height: 8)
+                .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.35)).frame(height: 2) }
+                .overlay(alignment: .bottom) { Rectangle().fill(.black.opacity(0.25)).frame(height: 2) }
+                .offset(x: 126, y: 52)
+            HStack(spacing: 0) {
+                HGSSPartyArtwork(name: "party-number-level").frame(width: 32, height: 16)
+                HGSSPartyNumber(value: pokemon.progression.profile.level)
+            }.offset(x: 10, y: 68)
+            HGSSPartyNumber(value: pokemon.hp)
+                .frame(width: 48, alignment: .trailing).offset(x: 112, y: 68)
+            HGSSPartyArtwork(name: "party-number-slash").frame(width: 16, height: 16)
+                .offset(x: 168, y: 68)
+            HGSSPartyNumber(value: pokemon.maxHP).offset(x: 184, y: 68)
+            if pokemon.hp == 0 || pokemon.status != nil {
+                Text(pokemon.hp == 0 ? "기절" : pokemon.status?.displayName ?? "")
+                    .font(HGSS.font(12)).foregroundStyle(.yellow).offset(x: 86, y: 38)
             }
-            .frame(width: HGSS.ds(40))
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 3) {
-                    Text(PokemonDisplayName.name(for: pokemon.name)).font(HGSS.text()).lineLimit(1)
-                    Spacer(minLength: 0)
-                    if isActive { Text("대표").font(HGSS.font(11)).foregroundStyle(.yellow) }
-                }
-                HGSSHPBar(current: pokemon.hp, maximum: pokemon.maxHP)
-                HStack {
-                    if pokemon.hp == 0 || pokemon.status != nil {
-                        Text(pokemon.hp == 0 ? "기절" : pokemon.status?.displayName ?? "")
-                            .font(HGSS.font(12)).foregroundStyle(.yellow)
-                    }
-                    Spacer(minLength: 0)
-                    Text("\(pokemon.hp) / \(pokemon.maxHP)").font(HGSS.font(18, bold: true))
-                }
+            if pokemon.learning?.pending.isEmpty == false {
+                Text("!").font(HGSS.text()).foregroundStyle(.yellow).offset(x: 70, y: 4)
             }
         }
-        .padding(.horizontal, 8).padding(.vertical, 6)
-        .frame(maxWidth: .infinity, minHeight: HGSS.Metrics.partySlot)
+        .frame(width: HGSS.ds(128), height: HGSS.ds(48))
         .foregroundStyle(.white)
-        .background {
-            HGSSFrame().fill(isSelected ? HGSS.selectedGreen : HGSS.green)
-                .overlay(alignment: .top) { Rectangle().fill(HGSS.darkGreen).frame(height: 24).padding(4) }
+        .accessibilityElement(children: .ignore)
+        .contentShape(Rectangle())
+        .accessibilityLabel("\(PokemonDisplayName.name(for: pokemon.name)), 레벨 \(pokemon.progression.profile.level), HP \(pokemon.hp)/\(pokemon.maxHP)\(isActive ? ", 대표 포켓몬" : "")")
+    }
+}
+
+struct HGSSPartyNumber: View {
+    let value: Int
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(String(max(0, value)).enumerated()), id: \.offset) { _, digit in
+                HGSSPartyArtwork(name: "party-number-\(digit)").frame(width: 16, height: 16)
+            }
         }
-        .overlay { HGSSFrame().stroke(isSelected ? HGSS.selection : HGSS.darkGreen, lineWidth: isSelected ? 4 : 2) }
-        .overlay { HGSSFrame().stroke(Color(red: 0.65, green: 0.91, blue: 0.58), lineWidth: 2).padding(4) }
+        .accessibilityLabel(String(value))
+    }
+}
+
+struct HGSSPartyArtwork: View {
+    let name: String
+    @Environment(\.hgssAssetBundle) private var bundle
+    var body: some View {
+        if let url = bundle.url(forResource: name, withExtension: "png"), let image = NSImage(contentsOf: url) {
+            Image(nsImage: image).resizable().interpolation(.none)
+        }
     }
 }
