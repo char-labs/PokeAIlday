@@ -8,6 +8,7 @@
     "59":"stage", "60":"stage", "61":"stage", "63":"stage", "66":"unsupported", "67":"ailment", "68":"ailment",
     "69":"damage", "70":"damage", "71":"damage", "73":"damage", "74":"damage", "78":"double",
     "50":"ailment", "77":"damage", "86":"splash", "88":"fixed-level", "109":"minimize", "119":"swagger", "126":"damage", "131":"fixed-20", "133":"heal",
+    "116":"weather", "137":"weather", "138":"weather", "165":"weather",
     "140":"damage", "141":"damage", "144":"copy-stages", "148":"damage", "150":"damage", "151":"damage", "153":"damage",
     "154":"escape", "157":"stage", "161":"stockpile", "167":"swagger", "168":"ailment", "169":"memento", "175":"charge", "183":"damage", "199":"damage", "201":"damage", "203":"damage",
     "205":"damage", "206":"stage", "207":"stage", "208":"damage", "210":"damage", "212":"stage", "213":"stage",

@@ -73,11 +73,22 @@ class MoveLearningService(
 
     fun reconcile(state: GameSaveState) {
         if (state.battle != null) return
+        val active = catalogs.active()
         for (pokemon in state.pokemon) {
             val checkpoint = pokemon.learning
             if (checkpoint == null) {
                 adopt(pokemon)
                 continue
+            }
+            // v2 only enables weather; IDs, PP, power and learnsets are identical to v1.
+            // Upgrade outside a battle so pinned v1 battles retain their original rules.
+            if (checkpoint.catalogVersion == "hgss-battle-v1" && active.version == "hgss-battle-v2") {
+                for (move in pokemon.moves + checkpoint.pending) {
+                    if (move.moveId in setOf(201, 240, 241, 258)) {
+                        move.supported = active.rules.move(requireNotNull(move.moveId)).supported
+                    }
+                }
+                checkpoint.catalogVersion = active.version
             }
             val catalog = catalogs.get(checkpoint.catalogVersion)
             val level = pokemon.level()

@@ -848,23 +848,33 @@ components:
         id: { type: string, format: uuid }
         player: { $ref: "#/components/schemas/SavePokemon" }
         opponent: { $ref: "#/components/schemas/SavePokemon" }
+        initialWeather:
+          oneOf:
+            - $ref: "#/components/schemas/BattleWeatherState"
+            - { type: "null" }
         events:
           type: array
           maxItems: 24
           items: { $ref: "#/components/schemas/BattleVisualEvent" }
+    BattleWeatherState:
+      type: object
+      required: [kind, remainingTurns]
+      properties:
+        kind: { type: string, enum: [sun, rain, sandstorm, hail] }
+        remainingTurns: { type: integer, minimum: 1, maximum: 5 }
     BattleVisualEvent:
       type: object
       required: [kind, side, hpBefore, hpAfter, maxHP]
       properties:
         kind:
-          { type: string, enum: [move, capture, recovery, faint, stat, status] }
+          { type: string, enum: [move, capture, recovery, faint, stat, status, weather-start, weather-tick, weather-end, weather-damage] }
         side:
           type: string
-          enum: [player, opponent]
-          description: Actor for a move; affected side for all other kinds. Move HP belongs to the opposite side.
+          enum: [player, opponent, field]
+          description: Field for weather upkeep/end; actor for a move; affected side for all other kinds. Move HP belongs to the opposite side.
         hpBefore: { type: integer, minimum: 0 }
         hpAfter: { type: integer, minimum: 0 }
-        maxHP: { type: integer, minimum: 1 }
+        maxHP: { type: integer, minimum: 0, description: "Zero only for field weather events." }
         move: { type: [string, "null"] }
         shakes: { type: [integer, "null"], minimum: 0, maximum: 4 }
         caught: { type: [boolean, "null"] }
@@ -875,6 +885,8 @@ components:
         missed: { type: [boolean, "null"] }
         stat: { type: [string, "null"] }
         stages: { type: [integer, "null"], minimum: -12, maximum: 12 }
+        weather: { type: [string, "null"], enum: [sun, rain, sandstorm, hail, null] }
+        weatherTurns: { type: [integer, "null"], minimum: 0, maximum: 5 }
     SaveConflict:
       type: object
       required: [code, current]

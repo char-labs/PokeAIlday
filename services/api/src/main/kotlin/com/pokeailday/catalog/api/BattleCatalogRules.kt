@@ -36,6 +36,7 @@ data class BattleCatalogRules(
                 "stockpile",
                 "memento",
                 "charge",
+                "weather",
                 "unsupported",
             )
         require(moves.all { it.handler in handlers && it.supported == (it.handler != "unsupported") })

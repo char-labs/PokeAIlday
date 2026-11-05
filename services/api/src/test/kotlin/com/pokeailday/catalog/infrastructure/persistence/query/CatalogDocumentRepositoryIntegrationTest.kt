@@ -1,5 +1,6 @@
 package com.pokeailday.catalog.infrastructure.persistence.query
 
+import com.pokeailday.catalog.api.BattleCatalog
 import org.jooq.DSLContext
 import org.jooq.JSONB
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -26,7 +27,22 @@ class CatalogDocumentRepositoryIntegrationTest
     constructor(
         private val documents: CatalogDocumentRepository,
         private val dsl: DSLContext,
+        private val catalogs: BattleCatalog,
     ) {
+        @Test
+        fun `weather rules publish a new version without changing pinned definitions or learnsets`() {
+            val original = catalogs.get("hgss-battle-v1").rules
+            val current = catalogs.active()
+            assertEquals("hgss-battle-v2", current.version)
+            assertEquals(original.species, current.rules.species)
+            assertEquals(original.moves.size, current.rules.moves.size)
+            val weatherMoves = setOf(201, 240, 241, 258)
+            for (move in original.moves) {
+                val expected = if (move.id in weatherMoves) move.copy(handler = "weather", supported = true) else move
+                assertEquals(expected, current.rules.move(move.id))
+            }
+        }
+
         @Test
         fun `publication pointers are re-read after updates`() {
             val pointer = "test-catalog-pointer"

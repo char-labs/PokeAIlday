@@ -1,5 +1,7 @@
 package com.pokeailday.battle.domain
 
+import com.pokeailday.battle.api.BattleFieldState
+import com.pokeailday.battle.api.BattleWeather
 import com.pokeailday.battle.api.CombatEvent
 import com.pokeailday.battle.api.CombatantState
 import com.pokeailday.battle.api.HgssCombatEngine
@@ -42,6 +44,7 @@ class HgssCombatRules : HgssCombatEngine {
         move: MoveDefinition,
         rules: BattleCatalogRules,
         rng: RandomGenerator,
+        field: BattleFieldState,
     ): MoveExecution {
         require(move.supported) { "Unsupported move effect" }
         val events = mutableListOf<CombatEvent>()
@@ -137,15 +140,17 @@ class HgssCombatRules : HgssCombatEngine {
                 (
                     !move.selfStats &&
                         move.handler !in
-                        setOf("heal", "rest", "splash", "reset-stages", "escape", "copy-stages", "swap-offense", "swap-defense")
+                        setOf("heal", "rest", "splash", "reset-stages", "escape", "copy-stages", "swap-offense", "swap-defense", "weather")
                 )
-        val alwaysHits = move.accuracy == null || move.effectId == 18
+        val weatherAlwaysHits =
+            (move.id == 87 && field.weather == BattleWeather.RAIN) || (move.id == 59 && field.weather == BattleWeather.HAIL)
+        val alwaysHits = move.accuracy == null || move.effectId == 18 || weatherAlwaysHits
         val accuracy =
             if (alwaysHits) {
                 100
             } else {
                 val net = ((user.stages["accuracy"] ?: 0) - (target.stages["evasion"] ?: 0)).coerceIn(-6, 6)
-                staged(move.accuracy!!, net, 3)
+                staged(if (move.id == 87 && field.weather == BattleWeather.SUN) 50 else move.accuracy, net, 3)
             }
         if (aimsAtOpponent && !alwaysHits && rng.nextInt(100) >= accuracy) {
             events.add(
@@ -168,6 +173,36 @@ class HgssCombatRules : HgssCombatEngine {
         }
         if (move.handler == "splash") {
             text(user, "그러나 아무 일도 일어나지 않았다!")
+            return MoveExecution(true, events)
+        }
+        if (move.handler == "weather") {
+            val weather =
+                when (move.id) {
+                    201 -> BattleWeather.SANDSTORM
+                    240 -> BattleWeather.RAIN
+                    241 -> BattleWeather.SUN
+                    258 -> BattleWeather.HAIL
+                    else -> error("Unknown weather move ${move.id}")
+                }
+            if (field.weather == weather) {
+                text(user, "이미 같은 날씨여서 효과가 없었다!")
+            } else {
+                field.weather = weather
+                field.remainingTurns = 5
+                events.add(
+                    CombatEvent(
+                        "weather-start",
+                        user.side,
+                        user.hp,
+                        user.hp,
+                        user.maximumHP,
+                        move = move.name,
+                        message = weatherMessage(weather),
+                        weather = weather.wireName,
+                        weatherTurns = 5,
+                    ),
+                )
+            }
             return MoveExecution(true, events)
         }
         if (move.handler ==
@@ -203,7 +238,17 @@ class HgssCombatRules : HgssCombatEngine {
                 return MoveExecution(true, events)
             }
             val before = user.hp
-            user.hp = if (move.handler == "rest") user.maximumHP else (user.hp + user.maximumHP / 2).coerceAtMost(user.maximumHP)
+            val healing =
+                if (move.id in setOf(234, 235, 236)) {
+                    when (field.weather) {
+                        BattleWeather.SUN -> user.maximumHP * 2 / 3
+                        null -> user.maximumHP / 2
+                        else -> user.maximumHP / 4
+                    }
+                } else {
+                    user.maximumHP / 2
+                }
+            user.hp = if (move.handler == "rest") user.maximumHP else (user.hp + maxOf(1, healing)).coerceAtMost(user.maximumHP)
             if (move.handler == "rest") {
                 user.status = "sleep"
                 user.conditions.remove("toxic")
@@ -262,7 +307,8 @@ class HgssCombatRules : HgssCombatEngine {
             }
             if (target.status != null) return false
             if ((status == "poison" && target.types.any { it in setOf("poison", "steel") }) ||
-                (status == "burn" && "fire" in target.types) || (status == "freeze" && "ice" in target.types) ||
+                (status == "burn" && "fire" in target.types) ||
+                (status == "freeze" && ("ice" in target.types || field.weather == BattleWeather.SUN)) ||
                 (move.identifier == "thunder-wave" && "ground" in target.types)
             ) {
                 return false
@@ -327,7 +373,7 @@ class HgssCombatRules : HgssCombatEngine {
                         else -> 2
                     },
                 ) == 0
-            val damage = damage(user, target, move, rules, rng.nextInt(85, 101), critical)
+            val damage = damage(user, target, move, rules, rng.nextInt(85, 101), critical, field)
             val before = target.hp
             target.hp = (target.hp - damage).coerceAtLeast(0)
             totalDamage += before - target.hp
@@ -397,6 +443,7 @@ class HgssCombatRules : HgssCombatEngine {
         rules: BattleCatalogRules,
         randomPercent: Int,
         critical: Boolean,
+        field: BattleFieldState,
     ): Int {
         require(randomPercent in 85..100)
         if (rules.effectiveness(move.type, target.types) == 0 && move.handler != "struggle") return 0
@@ -419,12 +466,24 @@ class HgssCombatRules : HgssCombatEngine {
         val defenseStage = target.stages[defenseName] ?: 0
         val attack = staged(user.stats[if (physical) 1 else 3], if (critical) maxOf(0, attackStage) else attackStage)
         var defense = staged(target.stats[if (physical) 2 else 4], if (critical) minOf(0, defenseStage) else defenseStage)
+        if (!physical && field.weather == BattleWeather.SANDSTORM && "rock" in target.types) defense = defense * 3 / 2
         if (move.handler == "self-faint") defense = maxOf(1, defense / 2)
         var power = move.power
         if (move.effectId == 151 && target.conditions.containsKey("minimize")) power *= 2
         if (move.type == "electric" && user.conditions.containsKey("charge")) power *= 2
         var value = (2L * user.level / 5 + 2) * power * attack / defense / 50
         if (physical && user.status == "burn") value /= 2
+        if (move.handler != "struggle") {
+            if ((field.weather == BattleWeather.SUN && move.type == "fire") ||
+                (field.weather == BattleWeather.RAIN && move.type == "water")
+            ) {
+                value = value * 3 / 2
+            } else if ((field.weather == BattleWeather.SUN && move.type == "water") ||
+                (field.weather == BattleWeather.RAIN && move.type == "fire")
+            ) {
+                value /= 2
+            }
+        }
         value += 2
         if (critical) value *= 2
         value = value * randomPercent / 100
@@ -445,4 +504,69 @@ class HgssCombatRules : HgssCombatEngine {
         val event = CombatEvent("status", p.side, before, p.hp, p.maximumHP, message = "${p.name}은 ${p.status} 피해를 입었다!")
         return listOf(event) + if (p.hp == 0) listOf(CombatEvent("faint", p.side, 0, 0, p.maximumHP)) else emptyList()
     }
+
+    override fun endRoundWeather(
+        field: BattleFieldState,
+        fighters: List<CombatantState>,
+    ): List<CombatEvent> {
+        val weather = field.weather ?: return emptyList()
+        if (fighters.any { it.hp <= 0 }) return emptyList()
+        field.remainingTurns -= 1
+        if (field.remainingTurns <= 0) {
+            field.weather = null
+            field.remainingTurns = 0
+            return listOf(
+                CombatEvent("weather-end", "field", 0, 0, 0, message = "날씨가 원래대로 돌아왔다!", weather = weather.wireName, weatherTurns = 0),
+            )
+        }
+        val events =
+            mutableListOf(
+                CombatEvent(
+                    "weather-tick",
+                    "field",
+                    0,
+                    0,
+                    0,
+                    message = weatherMessage(weather),
+                    weather = weather.wireName,
+                    weatherTurns = field.remainingTurns,
+                ),
+            )
+        val immuneTypes =
+            when (weather) {
+                BattleWeather.HAIL -> setOf("ice")
+                BattleWeather.SANDSTORM -> setOf("rock", "ground", "steel")
+                else -> return events
+            }
+        for (fighter in fighters) {
+            if (fighter.types.any { it in immuneTypes }) continue
+            val before = fighter.hp
+            fighter.hp = (fighter.hp - maxOf(1, fighter.maximumHP / 16)).coerceAtLeast(0)
+            events.add(
+                CombatEvent(
+                    "weather-damage",
+                    fighter.side,
+                    before,
+                    fighter.hp,
+                    fighter.maximumHP,
+                    message = "${fighter.name}은 ${if (weather == BattleWeather.HAIL) "싸라기눈" else "모래바람"} 피해를 입었다!",
+                    weather = weather.wireName,
+                    weatherTurns = field.remainingTurns,
+                ),
+            )
+            if (fighter.hp == 0) {
+                events.add(CombatEvent("faint", fighter.side, 0, 0, fighter.maximumHP))
+                break
+            }
+        }
+        return events
+    }
+
+    private fun weatherMessage(weather: BattleWeather): String =
+        when (weather) {
+            BattleWeather.SUN -> "햇살이 강하다!"
+            BattleWeather.RAIN -> "비가 계속 내리고 있다!"
+            BattleWeather.SANDSTORM -> "모래바람이 불고 있다!"
+            BattleWeather.HAIL -> "싸라기눈이 내리고 있다!"
+        }
 }

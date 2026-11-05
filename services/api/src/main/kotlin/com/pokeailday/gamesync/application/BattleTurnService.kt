@@ -1,5 +1,7 @@
 package com.pokeailday.gamesync.application
 
+import com.pokeailday.battle.api.BattleFieldState
+import com.pokeailday.battle.api.BattleWeather
 import com.pokeailday.battle.api.CombatEvent
 import com.pokeailday.battle.api.CombatantState
 import com.pokeailday.battle.api.HgssCombatEngine
@@ -11,6 +13,7 @@ import com.pokeailday.gamesync.domain.snapshot.GameSaveState
 import com.pokeailday.gamesync.domain.snapshot.SaveBattle
 import com.pokeailday.gamesync.domain.snapshot.SaveMove
 import com.pokeailday.gamesync.domain.snapshot.SavePokemon
+import com.pokeailday.gamesync.domain.snapshot.SaveWeather
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
@@ -73,6 +76,8 @@ class BattleTurnService(
             missed = e.missed,
             stat = e.stat,
             stages = e.stages,
+            weather = e.weather,
+            weatherTurns = e.weatherTurns,
         )
 
     fun turn(
@@ -84,6 +89,11 @@ class BattleTurnService(
         val catalog = battle.rulesVersion?.let { catalogs.get(it) } ?: catalogs.active()
         battle.rulesVersion = catalog.version
         val rules = catalog.rules
+        val field =
+            BattleFieldState(
+                battle.weather?.let { BattleWeather.valueOf(it.kind.uppercase()) },
+                battle.weather?.remainingTurns ?: 0,
+            )
         val playerNode = state.activePokemon() ?: fail("Choose an active Pokémon")
         val opponentNode = battle.wild
         val player = fighter(playerNode, "player", battle, rules)
@@ -130,7 +140,7 @@ class BattleTurnService(
                 )
                 return
             }
-            val result = engine.execute(actor, target, technique, rules, rng)
+            val result = engine.execute(actor, target, technique, rules, rng, field)
             events.addAll(result.events.map(::visual))
             escaped = result.escaped
             if (result.consumedPP && node != null) node.pp -= 1
@@ -145,9 +155,17 @@ class BattleTurnService(
             act(player, opponent, ownMove, ownMoveNode)
         }
         if (!escaped && player.hp > 0 && opponent.hp > 0) {
-            events.addAll(engine.endTurn(player).map(::visual))
-            events.addAll(engine.endTurn(opponent).map(::visual))
+            fun speed(fighter: CombatantState): Int = (fighter.stat("speed") / if (fighter.status == "paralysis") 4 else 1).coerceAtLeast(1)
+
+            val first = if (speed(player) == speed(opponent)) rng.nextBoolean() else speed(player) > speed(opponent)
+            val order = if (first) listOf(player, opponent) else listOf(opponent, player)
+            events.addAll(engine.endRoundWeather(field, order).map(::visual))
+            for (fighter in order) {
+                if (player.hp == 0 || opponent.hp == 0) break
+                events.addAll(engine.endTurn(fighter).map(::visual))
+            }
         }
+        battle.weather = field.weather?.let { SaveWeather(it.wireName, field.remainingTurns) }
 
         fun store(
             node: SavePokemon,

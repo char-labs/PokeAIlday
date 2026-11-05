@@ -19,6 +19,7 @@ interface HgssCombatEngine {
         move: MoveDefinition,
         rules: BattleCatalogRules,
         rng: RandomGenerator,
+        field: BattleFieldState = BattleFieldState(),
     ): MoveExecution
 
     fun damage(
@@ -28,7 +29,14 @@ interface HgssCombatEngine {
         rules: BattleCatalogRules,
         randomPercent: Int,
         critical: Boolean,
+        field: BattleFieldState = BattleFieldState(),
     ): Int
 
     fun endTurn(p: CombatantState): List<CombatEvent>
+
+    /** Fighters are already ordered by effective Speed, with application-owned tie-breaking. */
+    fun endRoundWeather(
+        field: BattleFieldState,
+        fighters: List<CombatantState>,
+    ): List<CombatEvent>
 }

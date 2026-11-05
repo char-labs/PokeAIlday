@@ -136,6 +136,7 @@ public struct WildEncounter: Codable, Equatable, Sendable {
 }
 
 public struct BattleState: Codable, Equatable, Sendable {
+    public var weather: BattleWeatherState?
     public var rulesVersion: String?
     public var playerStages: [String: Int]?
     public var opponentStages: [String: Int]?
@@ -152,7 +153,7 @@ public struct BattleState: Codable, Equatable, Sendable {
         rulesVersion = nil; playerStages = nil; opponentStages = nil; playerConditions = nil; opponentConditions = nil
     }
 
-    private enum CodingKeys: String, CodingKey { case wild, log, captureAttempts, rulesVersion, playerStages, opponentStages, playerConditions, opponentConditions }
+    private enum CodingKeys: String, CodingKey { case wild, log, captureAttempts, rulesVersion, playerStages, opponentStages, playerConditions, opponentConditions, weather }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -164,6 +165,7 @@ public struct BattleState: Codable, Equatable, Sendable {
         opponentStages = try values.decodeIfPresent([String: Int].self, forKey: .opponentStages)
         playerConditions = try values.decodeIfPresent([String: Int].self, forKey: .playerConditions)
         opponentConditions = try values.decodeIfPresent([String: Int].self, forKey: .opponentConditions)
+        weather = try values.decodeIfPresent(BattleWeatherState.self, forKey: .weather)
     }
 }
 

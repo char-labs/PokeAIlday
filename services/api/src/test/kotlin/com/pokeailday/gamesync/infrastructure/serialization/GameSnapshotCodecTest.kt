@@ -3,6 +3,8 @@ package com.pokeailday.gamesync.infrastructure.serialization
 import com.pokeailday.gamesync.api.request.GameCommandRequest
 import com.pokeailday.gamesync.api.request.SaveWriteRequest
 import com.pokeailday.gamesync.domain.snapshot.GameSaveState
+import com.pokeailday.gamesync.domain.snapshot.SaveBattle
+import com.pokeailday.gamesync.domain.snapshot.SaveWeather
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -22,6 +24,23 @@ class GameSnapshotCodecTest {
             .build()
     private val codec = GameSnapshotCodec(mapper)
     private val id = UUID.randomUUID().toString()
+
+    @Test fun `weather survives deep copies while old battles remain clear and malformed durations fail`() {
+        val state = codec.decode(fixture())
+        state.battle = SaveBattle(wild = codec.copy(state.pokemon.first()))
+        assertEquals(null, codec.decode(codec.encode(state)).battle?.weather)
+        state.battle!!.weather = SaveWeather("hail", 4)
+        val copy = codec.decode(codec.encode(state))
+        assertEquals(state, copy)
+        copy.battle!!.weather!!.remainingTurns = 3
+        assertEquals(4, state.battle!!.weather!!.remainingTurns)
+        for (turns in listOf(-1, 0, 6)) {
+            state.battle!!.weather = SaveWeather("hail", turns)
+            assertThrows(IllegalArgumentException::class.java) { codec.decode(codec.encode(state)) }
+        }
+        state.battle!!.weather = SaveWeather("snow", 5)
+        assertThrows(IllegalArgumentException::class.java) { codec.decode(codec.encode(state)) }
+    }
 
     private fun fixture(
         stacks: String = "[\"potion\",2]",

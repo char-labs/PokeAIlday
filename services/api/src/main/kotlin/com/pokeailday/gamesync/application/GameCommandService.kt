@@ -158,6 +158,7 @@ class GameCommandService(
         val level = active.level()
         val visualPlayer = codec.copy(active)
         val visualOpponent = state.battle?.wild?.let { codec.copy(it) }
+        val visualWeather = state.battle?.weather?.let { codec.copy(it) }
         val visualEvents = mutableListOf<BattleVisualEvent>()
         if (level !in 1..100) fail("Invalid active Pokémon level")
         if (request.action in setOf("capture", "strike", "startBattle") && active.hp <= 0) fail("Recover your Pokémon first")
@@ -418,7 +419,7 @@ class GameCommandService(
         val saved = saves.save(owner, current.version + 1, current.schemaVersion, state)
         val result =
             if (visualOpponent != null && visualEvents.isNotEmpty()) {
-                saved.copy(presentation = BattlePresentation(request.commandId, visualPlayer, visualOpponent, visualEvents))
+                saved.copy(presentation = BattlePresentation(request.commandId, visualPlayer, visualOpponent, visualEvents, visualWeather))
             } else {
                 saved
             }

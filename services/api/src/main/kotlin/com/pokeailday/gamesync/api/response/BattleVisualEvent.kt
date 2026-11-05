@@ -15,4 +15,6 @@ data class BattleVisualEvent(
     val missed: Boolean? = null,
     val stat: String? = null,
     val stages: Int? = null,
+    val weather: String? = null,
+    val weatherTurns: Int? = null,
 )

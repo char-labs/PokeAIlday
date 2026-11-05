@@ -52,6 +52,9 @@ class GameSnapshotCodec(
         state.pokemon.forEach(::validatePokemon)
         state.pendingEncounter?.pokemon?.let(::validatePokemon)
         state.battle?.wild?.let(::validatePokemon)
+        state.battle?.weather?.let {
+            require(it.kind in setOf("sun", "rain", "sandstorm", "hail") && it.remainingTurns in 1..5) { "Invalid battle weather" }
+        }
         state.pendingCapturedPokemon?.let(::validatePokemon)
         state.activeID?.let { require(state.pokemon.any { member -> member.id.equals(it, true) }) { "Active Pokémon not owned" } }
     }
