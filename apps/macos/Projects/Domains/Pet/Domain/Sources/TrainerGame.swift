@@ -169,6 +169,12 @@ public struct BattleState: Codable, Equatable, Sendable {
 
 public struct TrainerGame: Codable, Equatable, Sendable {
     public private(set) var serverAuthority = false
+    public private(set) var activitySyncVersion = 0
+    public private(set) var encounterEpochId: String?
+    public private(set) var activityRemainder: Int64 = 0
+    public private(set) var battleControlDeviceId: String?
+    public private(set) var battleControlGeneration: Int64 = 0
+    public private(set) var encounterNotificationClaimed = false
     public static let maximumPokemonCount = 6
     public private(set) var pokemon: [GamePokemon] = []
     public private(set) var pendingCapturedPokemon: GamePokemon?
@@ -188,6 +194,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case serverAuthority
+        case activitySyncVersion, encounterEpochId, activityRemainder, battleControlDeviceId, battleControlGeneration, encounterNotificationClaimed
         case pokemon, pendingCapturedPokemon, activeID, money, inventory, balls, potions, ethers, earnedGymBadges, lastFreeRestAt
         case processedTokens, encounterXP, pendingEncounter, battle, lastResolvedAt, message
     }
@@ -195,6 +202,12 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         serverAuthority = try values.decodeIfPresent(Bool.self, forKey: .serverAuthority) ?? false
+        activitySyncVersion = try values.decodeIfPresent(Int.self, forKey: .activitySyncVersion) ?? 0
+        encounterEpochId = try values.decodeIfPresent(String.self, forKey: .encounterEpochId)
+        activityRemainder = try values.decodeIfPresent(Int64.self, forKey: .activityRemainder) ?? 0
+        battleControlDeviceId = try values.decodeIfPresent(String.self, forKey: .battleControlDeviceId)
+        battleControlGeneration = try values.decodeIfPresent(Int64.self, forKey: .battleControlGeneration) ?? 0
+        encounterNotificationClaimed = try values.decodeIfPresent(Bool.self, forKey: .encounterNotificationClaimed) ?? false
         pokemon = try values.decode([GamePokemon].self, forKey: .pokemon)
         pendingCapturedPokemon = try values.decodeIfPresent(GamePokemon.self, forKey: .pendingCapturedPokemon)
         activeID = try values.decodeIfPresent(UUID.self, forKey: .activeID)
@@ -215,11 +228,19 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         battle = try values.decodeIfPresent(BattleState.self, forKey: .battle)
         lastResolvedAt = try values.decodeIfPresent(Date.self, forKey: .lastResolvedAt)
         message = try values.decode(String.self, forKey: .message)
+        encounterXP = pendingEncounter != nil || battle != nil || pendingCapturedPokemon != nil
+            ? 0 : min(75, max(0, encounterXP))
     }
 
     public func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encode(serverAuthority, forKey: .serverAuthority)
+        try values.encode(activitySyncVersion, forKey: .activitySyncVersion)
+        try values.encodeIfPresent(encounterEpochId, forKey: .encounterEpochId)
+        try values.encode(activityRemainder, forKey: .activityRemainder)
+        try values.encodeIfPresent(battleControlDeviceId, forKey: .battleControlDeviceId)
+        try values.encode(battleControlGeneration, forKey: .battleControlGeneration)
+        try values.encode(encounterNotificationClaimed, forKey: .encounterNotificationClaimed)
         try values.encode(pokemon, forKey: .pokemon)
         try values.encodeIfPresent(pendingCapturedPokemon, forKey: .pendingCapturedPokemon)
         try values.encodeIfPresent(activeID, forKey: .activeID)
@@ -236,6 +257,15 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     }
 
     public var active: GamePokemon? { pokemon.first { $0.id == activeID } }
+
+    /// Display-only growth estimate. Never persist or PUT this copy as authoritative state.
+    public func activityPreview(credits: Int64) -> TrainerGame {
+        guard credits > 0, let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return self }
+        var preview = self
+        let boundedCredits = min(credits, Int64(Int.max / 100))
+        _ = preview.pokemon[index].progression.applyTokenDelta(Int(boundedCredits) * 100)
+        return preview
+    }
     public func requiresRosterCapacityResolution(maximumPokemonCount: Int = Self.maximumPokemonCount) -> Bool {
         pendingCapturedPokemon != nil || pokemon.count > maximumPokemonCount
     }
@@ -277,6 +307,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
 
     public mutating func applyTokens(_ total: Int, now: Date = Date(), createsLocalEncounter: Bool = true) -> Bool {
         guard activeID != nil else { return false }
+        let encounterInProgress = pendingEncounter != nil || battle != nil || pendingCapturedPokemon != nil
+        encounterXP = encounterInProgress ? 0 : min(75, encounterXP)
         if processedTokens < 0 {
             processedTokens = max(0, total)
             return false
@@ -294,17 +326,17 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         if pokemon[index].hp > 0 {
             pokemon[index].hp += max(0, pokemon[index].maxHP - previousMaximum)
         }
-        encounterXP += gained
+        if !encounterInProgress { encounterXP += min(gained, 75 - encounterXP) }
         return createsLocalEncounter && createEncounterIfReady(now: now)
     }
 
     @discardableResult public mutating func createEncounterIfReady(now: Date = Date()) -> Bool {
-        guard encounterXP >= 100, pendingEncounter == nil, battle == nil,
+        guard encounterXP >= 75, pendingEncounter == nil, battle == nil, pendingCapturedPokemon == nil,
               lastResolvedAt.map({ now.timeIntervalSince($0) >= 1_200 }) ?? true,
               let active else { return false }
-        encounterXP -= 100
+        encounterXP = 0
         let ordinaryDex = KantoSpecies.catalog.filter { ![144, 145, 146, 150, 151].contains($0.dexNumber) }
-        let dex = ordinaryDex[(processedTokens / 10_000) % ordinaryDex.count].dexNumber
+        let dex = ordinaryDex[(processedTokens / 7_500) % ordinaryDex.count].dexNumber
         guard let species = KantoSpecies.species(dexNumber: dex) else { return false }
         pendingEncounter = WildEncounter(pokemon: GamePokemon(species: species.name, level: max(2, active.progression.profile.level - 1)), createdAt: now)
         message = "Wild \(species.name) appeared!"

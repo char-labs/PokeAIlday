@@ -127,7 +127,7 @@ struct HGSSVisualAuditTests {
         let view = VStack {
             HGSSPartyGrid(maximum: 6) { index in
                 HGSSPartyCard(pokemon: pokemon, isSelected: index == 0, isActive: index == 0) {
-                    Image(nsImage: sprite).resizable().interpolation(.none).scaledToFit().frame(width: 48, height: 40)
+                    Image(nsImage: sprite).resizable().interpolation(.none).scaledToFit().frame(width: 64, height: 64)
                 }
             }
             Spacer(minLength: 0)
@@ -149,7 +149,7 @@ struct HGSSVisualAuditTests {
         let party = VStack {
             HGSSPartyGrid(maximum: 6) { index in
                 HGSSPartyCard(pokemon: pokemon, isSelected: index == 0, isActive: index == 0) {
-                    Image(nsImage: sprite).resizable().interpolation(.none).scaledToFit().frame(width: 48, height: 40)
+                    Image(nsImage: sprite).resizable().interpolation(.none).scaledToFit().frame(width: 64, height: 64)
                 }
             }
             Spacer(minLength: 0)

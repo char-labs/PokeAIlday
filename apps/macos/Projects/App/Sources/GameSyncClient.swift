@@ -3,6 +3,7 @@ import AppKit
 import CryptoKit
 import Foundation
 import Security
+import PetDomain
 import PetPresentation
 
 struct DeviceSessionPayload: Decodable {
@@ -120,6 +121,14 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     private let syncMessageKey = "pokeailday.game-save-sync-message"
     private let syncedHashKey = "pokeailday.game-save-synced-hash"
     private let pendingCommandKey = "pokeailday.pending-game-command"
+    private let accountIDKey = "pokeailday.sync-account-id"
+    private let activityEnabledKey = "pokeailday.activity-sync-enabled"
+    private var stateRevision = 0
+    private(set) var latestAuthoritativeState: Data?
+    private(set) var commandWasSuperseded = false
+    var accountIdentifier: UUID? { defaults.string(forKey: accountIDKey).flatMap(UUID.init(uuidString:)) }
+    var activitySyncEnabled: Bool { defaults.bool(forKey: activityEnabledKey) }
+    var currentDeviceIdentifier: UUID { deviceIdentifier }
     private(set) var latestBattlePresentation: BattlePresentation?
     private var authSession: ASWebAuthenticationSession?
     private var syncInFlight = false
@@ -136,6 +145,11 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     }
 
     func signIn(localState: Data) async throws -> Data? {
+        guard !accountOperationInFlight else { throw SyncError.invalidResponse }
+        accountOperationInFlight = true
+        stateRevision += 1
+        defer { accountOperationInFlight = false }
+        while syncInFlight { try await Task.sleep(for: .milliseconds(50)) }
         defaults.set(localState, forKey: "pokeailday.pre-sync-local-save")
         let deviceID = deviceIdentifier
         var components = URLComponents(url: baseURL.appending(path: "/v1/auth/github/start"), resolvingAgainstBaseURL: false)!
@@ -148,6 +162,15 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
             throw SyncError.invalidCallback
         }
         let session: DeviceSessionPayload = try await request(path: "/v1/auth/session/exchange", method: "POST", body: ["code": code], token: nil)
+        if accountIdentifier != session.userId {
+            for key in [versionKey, syncedHashKey, pendingCommandKey, conflictKey, activityEnabledKey] {
+                defaults.removeObject(forKey: key)
+            }
+            latestAuthoritativeState = nil
+            hasConflict = false
+        }
+        stateRevision += 1
+        defaults.set(session.userId.uuidString, forKey: accountIDKey)
         try Keychain.write(session.token, key: sessionKey)
         defaults.set(session.expiresAt, forKey: sessionExpiryKey)
         isSignedIn = true
@@ -164,6 +187,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     }
 
     func sync(state: Data) async {
+        guard !activitySyncEnabled else { return }
         let fingerprint = Self.fingerprint(state)
         guard !accountOperationInFlight, !hasConflict, !syncInFlight,
               defaults.string(forKey: syncedHashKey) != fingerprint else { return }
@@ -183,6 +207,15 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
             defaults.set(fingerprint, forKey: syncedHashKey)
             setSyncMessage("동기화 완료")
         } catch SyncError.conflict(let current) {
+            if let save = try? JSONDecoder.syncDecoder.decode(GameSavePayload.self, from: current),
+               case .object(let fields) = save.state,
+               case .number(let version)? = fields["activitySyncVersion"], version == 1,
+               (try? acceptServerSave(save)) != nil {
+                defaults.removeObject(forKey: conflictKey)
+                hasConflict = false
+                setSyncMessage("다른 기기의 최신 활동 상태를 반영했습니다")
+                return
+            }
             defaults.set(current, forKey: conflictKey)
             hasConflict = true
             setSyncMessage("다른 기기에서 변경된 저장본을 확인해 주세요")
@@ -249,10 +282,12 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
                                  queryItems: [URLQueryItem(name: "item", value: item)])
     }
 
-    func gameCommand(id: UUID, action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil) async throws -> Data {
+    func gameCommand(id: UUID, action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil, controlGeneration: Int64? = nil) async throws -> Data {
         latestBattlePresentation = nil
+        commandWasSuperseded = false
         guard !syncInFlight, !hasConflict else { throw SyncError.invalidResponse }
         syncInFlight = true
+        stateRevision += 1
         defer { syncInFlight = false }
         try await refreshSessionIfNeeded()
         guard let token = Keychain.read(key: sessionKey) else { throw SyncError.http(401) }
@@ -261,6 +296,12 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         if let item { body["item"] = item }
         if let pokemonID { body["pokemonId"] = pokemonID.uuidString }
         if let moveSlot { body["moveSlot"] = moveSlot }
+        if let controlGeneration { body["controlGeneration"] = controlGeneration }
+        if let pending = defaults.data(forKey: pendingCommandKey),
+           let object = try JSONSerialization.jsonObject(with: pending) as? [String: Any],
+           object["action"] as? String != action {
+            throw SyncError.pendingCommand
+        }
         let raw = try defaults.data(forKey: pendingCommandKey) ?? JSONSerialization.data(withJSONObject: body)
         defaults.set(raw, forKey: pendingCommandKey)
         let result: GameSavePayload
@@ -268,6 +309,12 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
             result = try await request(path: "/v1/game/commands", method: "POST", rawBody: raw, token: token)
         } catch SyncError.conflict(let current) {
             defaults.removeObject(forKey: pendingCommandKey)
+            if activitySyncEnabled {
+                let save = try JSONDecoder.syncDecoder.decode(GameSavePayload.self, from: current)
+                commandWasSuperseded = true
+                setSyncMessage("다른 기기의 최신 상태를 반영했습니다. 원하는 행동을 다시 선택해 주세요")
+                return try acceptServerSave(save)
+            }
             defaults.set(current, forKey: conflictKey)
             hasConflict = true
             throw SyncError.conflict(current)
@@ -276,9 +323,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
             throw SyncError.http(code)
         }
         defaults.removeObject(forKey: pendingCommandKey)
-        let state = try JSONSerialization.data(withJSONObject: result.state.foundationValue)
-        defaults.set(result.version, forKey: versionKey)
-        markSynced(state: state)
+        let state = try acceptServerSave(result)
         latestBattlePresentation = result.presentation?.isPlayable == true ? result.presentation : nil
         return state
     }
@@ -286,6 +331,9 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     var hasPendingGameCommand: Bool { defaults.data(forKey: pendingCommandKey) != nil }
 
     static func commandFeedback(for error: Error) -> String {
+        if case SyncError.pendingCommand = error {
+            return "이전 요청의 결과가 아직 확인되지 않았습니다. 같은 행동을 다시 선택해 결과를 확인해 주세요."
+        }
         if case SyncError.http(422) = error {
             return "현재 정책으로 사용할 수 없습니다. 기술·대상·PP와 대기 중인 선택을 확인해 주세요."
         }
@@ -298,6 +346,10 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     func prepareGameCommand(state: Data) async throws {
         while syncInFlight { try await Task.sleep(for: .milliseconds(50)) }
         if hasPendingGameCommand { return }
+        if activitySyncEnabled {
+            guard !hasConflict else { throw SyncError.invalidResponse }
+            return
+        }
         await sync(state: state)
         guard !hasConflict, defaults.string(forKey: syncedHashKey) == Self.fingerprint(state) else {
             throw SyncError.invalidResponse
@@ -340,6 +392,8 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
             defaults.removeObject(forKey: key)
         }
         latestBattlePresentation = nil
+        latestAuthoritativeState = nil
+        defaults.removeObject(forKey: activityEnabledKey)
         hasConflict = false
         setSyncMessage(deletingAccount ? "회원탈퇴가 완료되었습니다." : "로그아웃했습니다. 이 Mac의 펫은 유지됩니다.")
     }
@@ -350,9 +404,80 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     }
 
     private func clearSessionCredentials() {
+        stateRevision += 1
         Keychain.delete(key: sessionKey)
         defaults.removeObject(forKey: sessionExpiryKey)
         isSignedIn = false
+    }
+
+    /// Activation is retriable, but never re-uploads an activated save snapshot.
+    func activateActivitySync(state: Data) async throws -> Data {
+        guard !hasConflict, !accountOperationInFlight else { throw SyncError.invalidResponse }
+        if !activitySyncEnabled { await sync(state: state) }
+        if activitySyncEnabled, let latestAuthoritativeState { return latestAuthoritativeState }
+        guard !syncInFlight, !hasConflict else { throw SyncError.invalidResponse }
+        syncInFlight = true
+        stateRevision += 1
+        defer { syncInFlight = false }
+        try await refreshSessionIfNeeded()
+        guard let token = Keychain.read(key: sessionKey) else { throw SyncError.http(401) }
+        let result: GameSavePayload = try await request(path: "/v1/game/activity/activate", method: "POST", body: nil, token: token)
+        let accepted = try acceptServerSave(result)
+        defaults.set(true, forKey: activityEnabledKey)
+        setSyncMessage("활동 합산 연결됨")
+        return accepted
+    }
+
+    func uploadActivities(_ batch: ActivityBatch) async throws -> Data {
+        guard activitySyncEnabled, !syncInFlight, !accountOperationInFlight, !hasConflict else { throw SyncError.invalidResponse }
+        syncInFlight = true
+        stateRevision += 1
+        defer { syncInFlight = false }
+        try await refreshSessionIfNeeded()
+        guard let token = Keychain.read(key: sessionKey) else { throw SyncError.http(401) }
+        let result: GameSavePayload = try await request(path: "/v1/game/activity", method: "POST", rawBody: JSONEncoder().encode(batch), token: token)
+        let state = try acceptServerSave(result)
+        setSyncMessage("활동 합산 완료")
+        return state
+    }
+
+    /// A request that started before a command/account transition may not replace its result.
+    func pollGameSave() async throws -> Data? {
+        guard activitySyncEnabled, !syncInFlight, !accountOperationInFlight, !hasConflict else { return nil }
+        let revision = stateRevision
+        let account = accountIdentifier
+        try await refreshSessionIfNeeded()
+        let result: GameSavePayload? = try await requestOptional(path: "/v1/game-save", method: "GET")
+        guard let result, revision == stateRevision, account == accountIdentifier,
+              !syncInFlight, !accountOperationInFlight,
+              result.version > (defaults.object(forKey: versionKey) as? Int64 ?? 0) || latestAuthoritativeState == nil else { return nil }
+        return try acceptServerSave(result)
+    }
+
+    func reportActivitySyncFailure() {
+        setSyncMessage("활동 전송 대기 중 · 연결 복구 후 자동 재시도")
+    }
+
+    private func acceptServerSave(_ result: GameSavePayload) throws -> Data {
+        if result.version < (defaults.object(forKey: versionKey) as? Int64 ?? 0), let latestAuthoritativeState {
+            return latestAuthoritativeState
+        }
+        // Once the canonical version advances, the old expectedVersion can no longer commit.
+        // Discard its retry envelope so an unknown old strike cannot block takeover forever.
+        if let pending = defaults.data(forKey: pendingCommandKey),
+           let object = try? JSONSerialization.jsonObject(with: pending) as? [String: Any],
+           let expectedVersion = object["expectedVersion"] as? NSNumber,
+           result.version > expectedVersion.int64Value {
+            defaults.removeObject(forKey: pendingCommandKey)
+        }
+        let state = try JSONSerialization.data(withJSONObject: result.state.foundationValue)
+        if let game = try? JSONDecoder().decode(TrainerGame.self, from: state) {
+            defaults.set(game.activitySyncVersion == 1, forKey: activityEnabledKey)
+        }
+        defaults.set(result.version, forKey: versionKey)
+        latestAuthoritativeState = state
+        markSynced(state: state)
+        return state
     }
 
     private static func fingerprint(_ data: Data) -> String {
@@ -373,10 +498,11 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
             clearSessionCredentials()
             throw SyncError.http(401)
         }
-        guard expiresAt.timeIntervalSinceNow < 7 * 24 * 60 * 60 else { return }
+        guard expiresAt.timeIntervalSinceNow < 7 * 24 * 60 * 60 || accountIdentifier == nil else { return }
         let payload: DeviceSessionPayload = try await request(path: "/v1/auth/session/refresh", method: "POST", body: nil, token: token)
         try Keychain.write(payload.token, key: sessionKey)
         defaults.set(payload.expiresAt, forKey: sessionExpiryKey)
+        defaults.set(payload.userId.uuidString, forKey: accountIDKey)
     }
 
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
@@ -447,6 +573,7 @@ private enum SyncError: Error {
     case invalidResponse
     case http(Int)
     case conflict(Data)
+    case pendingCommand
 }
 
 private enum Keychain {

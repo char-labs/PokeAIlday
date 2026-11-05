@@ -3,6 +3,78 @@ import Testing
 @testable import PetDomain
 
 struct TrainerGameTests {
+    @Test func encounterRequires7500NewTokens() {
+        var game = TrainerGame()
+        game.chooseStarter("Bulbasaur")
+        _ = game.applyTokens(0)
+        let belowThreshold = game.applyTokens(7_499)
+        #expect(!belowThreshold)
+        #expect(game.encounterXP == 74)
+        let reachedThreshold = game.applyTokens(7_500)
+        #expect(reachedThreshold)
+        #expect(game.encounterXP == 0)
+    }
+
+    @Test func waitingDoesNotBankEncountersAndGrowthContinues() {
+        var game = TrainerGame()
+        game.chooseStarter("Bulbasaur")
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        _ = game.applyTokens(0, now: start)
+        let initialAppearance = game.applyTokens(30_000, now: start)
+        #expect(initialAppearance)
+        #expect(game.encounterXP == 0)
+        let encounter = game.pendingEncounter
+        let level = game.active?.progression.profile.level ?? 0
+        let waitingAppearance = game.applyTokens(330_000, now: start.addingTimeInterval(3_600))
+        #expect(!waitingAppearance)
+        #expect(game.pendingEncounter == encounter)
+        #expect(game.encounterXP == 0)
+        #expect((game.active?.progression.profile.level ?? 0) > level)
+        game.runAway(now: start.addingTimeInterval(3_600))
+        let withoutNewTokens = game.createEncounterIfReady(now: start.addingTimeInterval(4_801))
+        #expect(!withoutNewTokens)
+        let belowNextThreshold = game.applyTokens(337_499, now: start.addingTimeInterval(4_801))
+        #expect(!belowNextThreshold)
+        let nextAppearance = game.applyTokens(337_500, now: start.addingTimeInterval(4_801))
+        #expect(nextAppearance)
+    }
+
+    @Test func battleActivityDoesNotPrepareAnotherEncounter() {
+        var game = TrainerGame()
+        game.chooseStarter("Squirtle")
+        _ = game.applyTokens(0)
+        _ = game.applyTokens(7_500)
+        game.startBattle()
+        let appearedDuringBattle = game.applyTokens(107_500)
+        #expect(!appearedDuringBattle)
+        #expect(game.battle != nil)
+        #expect(game.encounterXP == 0)
+    }
+
+    @Test func legacyQueuedProgressIsClearedOnRestore() throws {
+        var game = TrainerGame()
+        game.chooseStarter("Bulbasaur")
+        _ = game.applyTokens(0)
+        _ = game.applyTokens(7_500)
+        let data = try JSONEncoder().encode(game)
+        var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object["encounterXP"] = 500
+        let restored = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(restored.pendingEncounter != nil)
+        #expect(restored.encounterXP == 0)
+        object.removeValue(forKey: "pendingEncounter")
+        let idle = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(idle.encounterXP == 75)
+        let original = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let encounter = try #require(original["pendingEncounter"] as? [String: Any])
+        object["pendingCapturedPokemon"] = encounter["pokemon"]
+        var awaitingRoster = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(awaitingRoster.encounterXP == 0)
+        let appearedWhileResolvingRoster = awaitingRoster.applyTokens(107_500)
+        #expect(!appearedWhileResolvingRoster)
+        #expect(awaitingRoster.encounterXP == 0)
+    }
+
     @Test func starterIsChosenOnlyOnceAndTokensAwardExperience() {
         var game = TrainerGame()
         let beforeStarter = game.applyTokens(10_000)

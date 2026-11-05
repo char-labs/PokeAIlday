@@ -33,6 +33,8 @@ public protocol TokenUsageViewState: ObservableObject {
     var recoveryMessage: String? { get }
     var battlePresentation: BattlePresentation? { get }
     var battleFeedback: String? { get }
+    var battleControlledElsewhere: Bool { get }
+    func takeBattleControl()
     func acknowledgeBattlePresentation(_ id: UUID)
     func refreshLearnedMoves()
     func chooseLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int)
@@ -614,11 +616,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private func battleOptionCount(_ pet: GamePokemon) -> Int {
+        if store.battleControlledElsewhere { return 1 }
         if store.game.pendingEncounter != nil { return 2 }
         return battleMenu == "moves" ? pet.moves.count + (pet.moves.allSatisfy { $0.pp == 0 } ? 2 : 1) : 4
     }
 
     private func enabledBattleSlots(_ pet: GamePokemon) -> [Int] {
+        if store.battleControlledElsewhere { return [0] }
         if store.game.pendingEncounter != nil { return [0, 1] }
         if battleMenu == "moves" {
             var slots = pet.moves.indices.filter { pet.hp > 0 && pet.moves[$0].pp > 0 && pet.moves[$0].supported != false }
@@ -636,6 +640,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private func activateBattleSelection(_ pet: GamePokemon) {
         guard battleFrame == nil, store.battlePresentation == nil, !store.gameCommandInFlight else { return }
+        if store.battleControlledElsewhere { store.takeBattleControl(); return }
         let index = selectedBattleSlot(pet)
         if store.game.pendingEncounter != nil {
             if index == 0 { battleMenu = "main"; store.startBattle() } else { store.runAway() }
@@ -794,13 +799,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         else if let completedEvolutionName { evolutionCompletionScene(completedEvolutionName) }
         else if let pet = battleFrame?.player ?? store.battlePresentation?.player ?? store.game.active,
                 let opponent = battleFrame?.opponent ?? store.battlePresentation?.opponent ?? store.game.battle?.wild ?? store.game.pendingEncounter?.pokemon {
-            if battleMenu == "bag", battleFrame == nil, store.game.battle != nil {
+            if battleMenu == "bag", battleFrame == nil, store.game.battle != nil, !store.battleControlledElsewhere {
                 battleInventory
             } else {
                 VStack(spacing: 0) {
                     HGSSBattleScene(frame: battleFrame ?? BattleAnimationFrame(player: pet, opponent: opponent), sprite: sprite)
                     Text(battleFrame?.message ?? (store.gameCommandInFlight ? "서버 응답을 기다리고 있습니다." :
-                        store.battleFeedback ?? (store.battlePresentation != nil ? "배틀을 진행합니다." : store.game.battle?.log ?? "야생 \(opponent.name)이 나타났다!")))
+                        store.battleFeedback ?? (store.battleControlledElsewhere ? "다른 기기에서 배틀 중입니다." : store.battlePresentation != nil ? "배틀을 진행합니다." : store.game.battle?.log ?? "야생 \(opponent.name)이 나타났다!")))
                         .font(HGSS.text(.secondary)).foregroundStyle(HGSS.ink)
                         .frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44, alignment: .leading)
                         .padding(.horizontal, 8).background(.white)
@@ -821,7 +826,12 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     @ViewBuilder private func battleControls(_ pet: GamePokemon) -> some View {
-        if store.game.pendingEncounter != nil {
+        if store.battleControlledElsewhere {
+            Button("이 Mac에서 이어하기") { store.takeBattleControl() }
+                .buttonStyle(HGSSButtonStyle(selected: true))
+                .padding(8)
+                .help("배틀 조작 권한을 이 Mac으로 가져옵니다")
+        } else if store.game.pendingEncounter != nil {
             HStack {
                 Button("배틀 시작") { battleMenu = "main"; store.startBattle() }.buttonStyle(HGSSButtonStyle(selected: selectedBattleSlot(pet) == 0))
                 Button("도망친다") { store.runAway() }.buttonStyle(HGSSButtonStyle(selected: selectedBattleSlot(pet) == 1))

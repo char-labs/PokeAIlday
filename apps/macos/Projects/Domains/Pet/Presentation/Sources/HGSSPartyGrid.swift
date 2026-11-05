@@ -26,7 +26,7 @@ struct HGSSPartyCard<Sprite: View>: View {
         HStack(spacing: 4) {
             VStack(spacing: 0) {
                 ZStack(alignment: .topLeading) {
-                    HGSSBallMark().offset(x: -4, y: -6)
+                    HGSSBallMark().offset(x: -4)
                     sprite()
                     if pokemon.learning?.pending.isEmpty == false {
                         Text("!").font(HGSS.text()).foregroundStyle(.white).padding(.horizontal, 3)

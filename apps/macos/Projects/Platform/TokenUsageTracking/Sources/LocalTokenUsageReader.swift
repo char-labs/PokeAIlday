@@ -1,13 +1,16 @@
 import Foundation
+import CryptoKit
 import PetDomain
 
 public struct TokenUsageObservation: Equatable, Sendable {
     public let snapshot: TokenUsageSnapshot
     public let newlyObservedTokens: Int
+    public let activitySources: [ActivitySourceSnapshot]
 
-    public init(snapshot: TokenUsageSnapshot, newlyObservedTokens: Int) {
+    public init(snapshot: TokenUsageSnapshot, newlyObservedTokens: Int, activitySources: [ActivitySourceSnapshot] = []) {
         self.snapshot = snapshot
         self.newlyObservedTokens = newlyObservedTokens
+        self.activitySources = activitySources
     }
 }
 
@@ -17,6 +20,16 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
     private let lock = NSLock()
     private var cachedFiles: [URL: CachedFile] = [:]
     private var totalBytesRead = 0
+    private var baselineSourceKeys = Set<String>()
+    private let collectionStartedAt: Date
+    private var hasCompletedInitialScan = false
+    private var initialSourceKeys = Set<String>()
+    private let preciseTimestampParser: ISO8601DateFormatter = {
+        let parser = ISO8601DateFormatter()
+        parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return parser
+    }()
+    private let timestampParser = ISO8601DateFormatter()
 
     var bytesRead: Int { lock.withLock { totalBytesRead } }
 
@@ -29,14 +42,43 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         var incompleteLineTokens = 0
         var codexCumulativeTokens = 0
         var claudeMessageTokens: [String: Int] = [:]
+        var activitySessionId: String?
+        var activityAgentId: String?
+        var activitySources: [String: SourceTotals] = [:]
+    }
+
+    private struct SourceTotals {
+        var cumulativeTokens = 0
+        var individualTokens: [String: Int] = [:]
+        var firstActivityAt: Date?
+        var hasUndatedActivity = false
+
+        mutating func merge(_ other: SourceTotals) {
+            cumulativeTokens = max(cumulativeTokens, other.cumulativeTokens)
+            for (identity, total) in other.individualTokens {
+                individualTokens[identity] = max(individualTokens[identity] ?? 0, total)
+            }
+            if let date = other.firstActivityAt { firstActivityAt = min(firstActivityAt ?? date, date) }
+            hasUndatedActivity = hasUndatedActivity || other.hasUndatedActivity
+        }
+
+        var totalCredits: Int64 {
+            let total = cumulativeTokens > 0 ? Int64(cumulativeTokens) : individualTokens.values.reduce(Int64(0)) { partial, next in
+                let (sum, overflow) = partial.addingReportingOverflow(Int64(max(0, next)))
+                return overflow ? Int64.max : sum
+            }
+            return Int64(total) / 100
+        }
     }
 
     public init(
         claudeRoot: URL = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/projects"),
-        codexRoot: URL = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".codex/sessions")
+        codexRoot: URL = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".codex/sessions"),
+        collectionStartedAt: Date = Date()
     ) {
         self.claudeRoot = claudeRoot
         self.codexRoot = codexRoot
+        self.collectionStartedAt = collectionStartedAt
     }
 
     public func readSnapshot() -> TokenUsageSnapshot {
@@ -45,13 +87,14 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
 
     public func readObservation() -> TokenUsageObservation {
         lock.withLock {
+            baselineSourceKeys.removeAll(keepingCapacity: true)
             var seen = Set<URL>()
-            let claude = tokens(in: claudeRoot, seen: &seen, extractor: claudeTokens(from:))
-            var codex = tokens(in: codexRoot, seen: &seen, extractor: codexTokens(from:))
+            let claude = tokens(in: claudeRoot, seen: &seen, provider: "claude", extractor: claudeTokens(from:))
+            var codex = tokens(in: codexRoot, seen: &seen, provider: "codex", extractor: codexTokens(from:))
             let orcaRoot = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support/orca/codex-runtime-home/home/sessions")
             let defaultRoot = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".codex/sessions")
             if codexRoot.standardizedFileURL == defaultRoot.standardizedFileURL {
-                let orca = tokens(in: orcaRoot, seen: &seen, extractor: codexTokens(from:))
+                let orca = tokens(in: orcaRoot, seen: &seen, provider: "codex", extractor: codexTokens(from:))
                 codex = FileRead(totalTokens: codex.totalTokens + orca.totalTokens,
                                  newlyObservedTokens: codex.newlyObservedTokens + orca.newlyObservedTokens)
             }
@@ -60,9 +103,25 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
                 codexTokens: codex.totalTokens
             )
             cachedFiles = cachedFiles.filter { seen.contains($0.key) }
+            var sources: [String: SourceTotals] = [:]
+            for file in cachedFiles.values {
+                for (key, source) in file.activitySources {
+                    sources[key, default: SourceTotals()].merge(source)
+                }
+            }
+            if !hasCompletedInitialScan { initialSourceKeys.formUnion(sources.keys) }
+            let activities = sources.keys.sorted().map { key in
+                let source = sources[key]!
+                let isFresh = hasCompletedInitialScan && !initialSourceKeys.contains(key) && !source.hasUndatedActivity
+                    && source.firstActivityAt.map { $0 >= collectionStartedAt } == true
+                return ActivitySourceSnapshot(sourceKey: key, totalCredits: source.totalCredits,
+                                              requiresBaseline: baselineSourceKeys.contains(key), allowsInitialCredits: isFresh)
+            }
+            hasCompletedInitialScan = true
             return TokenUsageObservation(
                 snapshot: snapshot,
-                newlyObservedTokens: claude.newlyObservedTokens + codex.newlyObservedTokens
+                newlyObservedTokens: claude.newlyObservedTokens + codex.newlyObservedTokens,
+                activitySources: activities
             )
         }
     }
@@ -72,7 +131,7 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         let newlyObservedTokens: Int
     }
 
-    private func tokens(in root: URL, seen: inout Set<URL>, extractor: ([String: Any]) -> Int) -> FileRead {
+    private func tokens(in root: URL, seen: inout Set<URL>, provider: String, extractor: ([String: Any]) -> Int) -> FileRead {
         guard let enumerator = FileManager.default.enumerator(
             at: root,
             includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey],
@@ -85,14 +144,14 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         var newlyObserved = 0
         for case let fileURL as URL in enumerator where fileURL.pathExtension == "jsonl" {
             seen.insert(fileURL)
-            let file = tokens(inFile: fileURL, extractor: extractor)
+            let file = tokens(inFile: fileURL, provider: provider, extractor: extractor)
             total += file.totalTokens
             newlyObserved += file.newlyObservedTokens
         }
         return FileRead(totalTokens: total, newlyObservedTokens: newlyObserved)
     }
 
-    private func tokens(inFile fileURL: URL, extractor: ([String: Any]) -> Int) -> FileRead {
+    private func tokens(inFile fileURL: URL, provider: String, extractor: ([String: Any]) -> Int) -> FileRead {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: fileURL.path),
               let size = (attributes[.size] as? NSNumber)?.intValue,
               let fileNumber = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value,
@@ -128,7 +187,7 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
                 var start = chunk.startIndex
                 while let newline = chunk[start...].firstIndex(of: 10) {
                     file.incompleteLine.append(contentsOf: chunk[start..<newline])
-                    file.tokens += tokens(inLine: file.incompleteLine, extractor: extractor, file: &file)
+                    file.tokens += tokens(inLine: file.incompleteLine, provider: provider, extractor: extractor, file: &file)
                     file.incompleteLine.removeAll(keepingCapacity: false)
                     start = chunk.index(after: newline)
                 }
@@ -140,9 +199,13 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
             totalBytesRead += readCount
         }
         var incompleteFile = file
-        file.incompleteLineTokens = tokens(inLine: file.incompleteLine, extractor: extractor, file: &incompleteFile)
+        file.incompleteLineTokens = tokens(inLine: file.incompleteLine, provider: provider, extractor: extractor, file: &incompleteFile)
+        file.activitySources = incompleteFile.activitySources
+        file.activitySessionId = incompleteFile.activitySessionId
+        file.activityAgentId = incompleteFile.activityAgentId
         file.tokens += file.incompleteLineTokens
         file.modifiedAt = modifiedAt
+        if wasReplacedOrTruncated { baselineSourceKeys.formUnion(file.activitySources.keys) }
         cachedFiles[fileURL] = file
         return FileRead(
             totalTokens: file.tokens,
@@ -150,10 +213,11 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         )
     }
 
-    private func tokens(inLine line: Data, extractor: ([String: Any]) -> Int, file: inout CachedFile) -> Int {
+    private func tokens(inLine line: Data, provider: String, extractor: ([String: Any]) -> Int, file: inout CachedFile) -> Int {
         autoreleasepool {
             guard !line.isEmpty,
                   let record = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return 0 }
+            recordActivity(record, provider: provider, extractor: extractor, file: &file)
             if record["type"] as? String == "event_msg",
                let payload = record["payload"] as? [String: Any],
                payload["type"] as? String == "token_count",
@@ -174,6 +238,56 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
             }
             return extractor(record)
         }
+    }
+
+    private func recordActivity(_ record: [String: Any], provider: String, extractor: ([String: Any]) -> Int, file: inout CachedFile) {
+        let payload = record["payload"] as? [String: Any] ?? [:]
+        if provider == "codex", record["type"] as? String == "session_meta", let id = payload["id"] as? String {
+            file.activitySessionId = id
+        }
+        if let id = record["sessionId"] as? String ?? record["session_id"] as? String ?? payload["session_id"] as? String {
+            file.activitySessionId = id
+        }
+        if let agent = record["agentId"] as? String { file.activityAgentId = agent }
+        let message = record["message"] as? [String: Any] ?? [:]
+        let messageId = message["id"] as? String
+        let identity: String
+        if let session = file.activitySessionId, !session.isEmpty {
+            identity = "session:\(session)|agent:\(file.activityAgentId ?? "main")"
+        } else if provider == "claude", let messageId, !messageId.isEmpty {
+            // Missing stable session metadata: only deduplicate/update this message.
+            identity = "message:\(messageId)"
+        } else {
+            // Anonymous legacy rows remain visible in local totals, not award payloads.
+            return
+        }
+        let key = SHA256.hash(data: Data("pokeailday-activity-v1|\(provider)|\(identity)".utf8))
+            .map { String(format: "%02x", $0) }.joined()
+        var source = file.activitySources[key] ?? SourceTotals()
+        if provider == "claude", record["type"] as? String == "assistant", let messageId {
+            let total = max(0, extractor(record))
+            source.individualTokens[messageId] = max(source.individualTokens[messageId] ?? 0, total)
+        } else if provider == "codex", record["type"] as? String == "event_msg",
+                  payload["type"] as? String == "token_count",
+                  let info = payload["info"] as? [String: Any],
+                  let usage = info["total_token_usage"] as? [String: Any] {
+            let total = max(0, numericValue(named: "input_tokens", in: usage) - numericValue(named: "cached_input_tokens", in: usage))
+                + numericValue(named: "output_tokens", in: usage)
+            source.cumulativeTokens = max(source.cumulativeTokens, total)
+        } else if provider == "codex", let eventId = record["id"] as? String ?? record["timestamp"] as? String {
+            let total = max(0, extractor(record))
+            guard total > 0 else { return }
+            source.individualTokens[eventId] = max(source.individualTokens[eventId] ?? 0, total)
+        } else {
+            return
+        }
+        if let text = record["timestamp"] as? String,
+           let date = preciseTimestampParser.date(from: text) ?? timestampParser.date(from: text) {
+            source.firstActivityAt = min(source.firstActivityAt ?? date, date)
+        } else {
+            source.hasUndatedActivity = true
+        }
+        file.activitySources[key] = source
     }
 
     private func claudeTokens(from record: [String: Any]) -> Int {
