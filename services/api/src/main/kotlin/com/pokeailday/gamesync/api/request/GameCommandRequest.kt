@@ -9,4 +9,5 @@ data class GameCommandRequest(
     val item: String? = null,
     val pokemonId: UUID? = null,
     val moveSlot: Int? = null,
+    val controlGeneration: Long? = null,
 )

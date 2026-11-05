@@ -9,6 +9,7 @@ import com.pokeailday.gamesync.api.request.GameCommandRequest
 import com.pokeailday.gamesync.api.response.BattlePresentation
 import com.pokeailday.gamesync.api.response.BattleVisualEvent
 import com.pokeailday.gamesync.api.response.GameSaveResponse
+import com.pokeailday.gamesync.domain.snapshot.GameSaveState
 import com.pokeailday.gamesync.domain.snapshot.SaveBattle
 import com.pokeailday.gamesync.domain.snapshot.SaveEncounter
 import com.pokeailday.gamesync.domain.snapshot.SaveIndividualStats
@@ -38,6 +39,7 @@ class GameCommandService(
     private val learning: MoveLearningService,
     private val turns: BattleTurnService,
     private val battleCatalog: BattleCatalog,
+    private val growth: ActivityGrowthService,
     private val events: ApplicationEventPublisher,
 ) {
     private val random = SecureRandom()
@@ -45,6 +47,53 @@ class GameCommandService(
     private fun fail(reason: String): Nothing = throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, reason)
 
     private fun now(): Double = (Instant.now().epochSecond - 978307200L).toDouble()
+
+    fun createEncounter(state: GameSaveState) {
+        val published = catalog.active()
+        val rules = published.rules
+        val roster = state.pokemon
+        val level = state.activePokemon()?.level() ?: fail("Choose an active Pokémon")
+        if (state.battle != null || state.pendingCapturedPokemon != null) fail("Finish the current encounter first")
+        if (state.pendingEncounter != null) fail("Encounter already exists")
+        if (state.encounterXP < rules.encounterXP) fail("Not enough encounter XP")
+        val now = now()
+        val coolingDown = state.lastResolvedAt?.let { now - it < rules.cooldownSeconds } == true
+        if (state.activitySyncVersion == 0 && coolingDown) fail("Encounter cooldown")
+        var roll = random.nextInt(rules.species.sumOf { it.encounterWeight })
+        val species =
+            rules.species.first {
+                roll -= it.encounterWeight
+                roll < 0
+            }
+        val scaled =
+            rules.encounterScaling?.let { scaling ->
+                WildEncounterScaling.generate(roster.map { PartyIndividual(it.level(), it.serverStats?.ivs) }, scaling, random)
+            }
+        val ivs = scaled?.ivs ?: List(6) { random.nextInt(rules.ivMinimum, rules.ivMaximum + 1) }
+        val nature = rules.natures[random.nextInt(rules.natures.size)]
+        val wildLevel = scaled?.level ?: (level - 1).coerceIn(2, 100)
+        val stats = PokemonStats.calculate(species.baseStats, ivs, wildLevel, nature)
+        val generated =
+            SavePokemon(
+                id = UUID.randomUUID().toString().uppercase(),
+                hp = stats[0],
+                progression = SaveProgression(profile = SaveProfile(species.name, wildLevel, (wildLevel * 100).toLong())),
+                serverStats =
+                    SaveIndividualStats(
+                        published.version,
+                        species.dexNumber,
+                        ivs.toMutableList(),
+                        nature.name,
+                        stats.toMutableList(),
+                        species.captureRate,
+                    ),
+            )
+        learning.adopt(generated)
+        state.pendingEncounter = SaveEncounter(generated, now)
+        state.encounterXP = 0
+        state.encounterEpochId = null
+        state.encounterNotificationClaimed = false
+    }
 
     fun recoveryOptions(
         owner: UUID,
@@ -69,16 +118,29 @@ class GameCommandService(
     fun execute(
         owner: UUID,
         request: GameCommandRequest,
+        deviceId: UUID? = null,
     ): GameSaveResponse {
         saves.lock(owner)
         val signature = codec.serialize(request)
         receipts.find(owner, request.commandId)?.let { receipt ->
+            if (receipt.first.startsWith("activity:")) fail("Command ID belongs to an activity batch")
             if (!codec.matchesRequest(receipt.first, request)) fail("Command ID reused with different arguments")
             return codec.response(receipt.second)
         }
         val current = saves.find(owner, lock = true) ?: fail("Create a game save before issuing commands")
         if (request.expectedVersion != current.version) throw GameCommandConflict(current)
+        if (current.state.activitySyncVersion > 0) {
+            if (deviceId == null) fail("An authenticated device is required")
+            if (current.state.battle != null && request.action in setOf("strike", "capture", "useItem", "runAway")) {
+                if (current.state.battleControlDeviceId != deviceId.toString() ||
+                    request.controlGeneration != current.state.battleControlGeneration
+                ) {
+                    throw GameCommandConflict(current)
+                }
+            }
+        }
         val state = codec.copy(current.state)
+        policy.normalizeEncounterProgress(state)
         for (pokemon in state.pokemon) {
             val metadata = pokemon.serverStats ?: continue
             val rules = catalog.get(metadata.catalogVersion).rules
@@ -106,6 +168,35 @@ class GameCommandService(
         val stacks = state.inventory.stacks
         var message = ""
         when (request.action) {
+            "takeControl" -> {
+                if (state.battle == null || deviceId == null) fail("No battle to continue")
+                state.battleControlDeviceId = deviceId.toString()
+                state.battleControlGeneration = Math.addExact(state.battleControlGeneration, 1L)
+            }
+
+            "claimEncounterNotification" -> {
+                if (state.pendingEncounter == null || state.encounterNotificationClaimed) fail("No unclaimed encounter notification")
+                state.encounterNotificationClaimed = true
+            }
+
+            "chooseActive" -> {
+                if (state.battle != null) fail("Cannot switch during battle")
+                val selected = request.pokemonId?.toString() ?: fail("Choose a Pokémon")
+                state.activeID = roster.firstOrNull { it.id.equals(selected, true) }?.id ?: fail("Pokémon not owned")
+                state.activityRemainder = state.activePokemon()?.progression?.remainingTokens ?: 0
+            }
+
+            "acceptEvolution" -> {
+                if (state.battle != null) fail("Finish the battle first")
+                growth.acceptEvolution(state, request.pokemonId?.toString())
+                learning.reconcile(state)
+            }
+
+            "cancelEvolution" -> {
+                if (state.battle != null) fail("Finish the battle first")
+                growth.cancelEvolution(state, request.pokemonId?.toString())
+            }
+
             "refreshLearning" -> {
                 Unit
             }
@@ -132,44 +223,8 @@ class GameCommandService(
             }
 
             "encounter" -> {
-                if (state.battle != null || state.pendingCapturedPokemon != null) fail("Finish the current encounter first")
-                if (state.pendingEncounter != null) fail("Encounter already exists")
-                if (state.encounterXP < rules.encounterXP) fail("Not enough encounter XP")
-                val now = now()
-                if (state.lastResolvedAt?.let { now - it < rules.cooldownSeconds } == true) fail("Encounter cooldown")
-                var roll = random.nextInt(rules.species.sumOf { it.encounterWeight })
-                val species =
-                    rules.species.first {
-                        roll -= it.encounterWeight
-                        roll < 0
-                    }
-                val scaled =
-                    rules.encounterScaling?.let { scaling ->
-                        WildEncounterScaling.generate(roster.map { PartyIndividual(it.level(), it.serverStats?.ivs) }, scaling, random)
-                    }
-                val ivs = scaled?.ivs ?: List(6) { random.nextInt(rules.ivMinimum, rules.ivMaximum + 1) }
-                val nature = rules.natures[random.nextInt(rules.natures.size)]
-                val wildLevel = scaled?.level ?: (level - 1).coerceIn(2, 100)
-                val stats = PokemonStats.calculate(species.baseStats, ivs, wildLevel, nature)
-                val generated =
-                    SavePokemon(
-                        id = UUID.randomUUID().toString().uppercase(),
-                        hp = stats[0],
-                        progression = SaveProgression(profile = SaveProfile(species.name, wildLevel, (wildLevel * 100).toLong())),
-                        serverStats =
-                            SaveIndividualStats(
-                                published.version,
-                                species.dexNumber,
-                                ivs.toMutableList(),
-                                nature.name,
-                                stats.toMutableList(),
-                                species.captureRate,
-                            ),
-                    )
-                learning.adopt(generated)
-                state.pendingEncounter = SaveEncounter(generated, now)
-                state.encounterXP -= rules.encounterXP
-                message = "Wild ${species.name} appeared!"
+                createEncounter(state)
+                message = "Wild Pokémon appeared!"
             }
 
             "startBattle" -> {
@@ -186,6 +241,10 @@ class GameCommandService(
                 val wild = state.pendingEncounter?.pokemon?.takeIf { it.serverStats != null } ?: fail("No server encounter")
                 state.battle = SaveBattle(wild = wild, log = "Wild Pokémon appeared!", rulesVersion = battleCatalog.active().version)
                 state.pendingEncounter = null
+                if (state.activitySyncVersion > 0) {
+                    state.battleControlDeviceId = deviceId?.toString()
+                    state.battleControlGeneration = Math.addExact(state.battleControlGeneration, 1L)
+                }
             }
 
             "capture" -> {
@@ -241,7 +300,8 @@ class GameCommandService(
             }
 
             "runAway" -> {
-                if (state.battle != null) fail("Finish the battle first")
+                if (state.battle != null && state.activitySyncVersion == 0) fail("Finish the battle first")
+                state.battle = null
                 state.pendingEncounter = null
                 state.lastResolvedAt = now()
             }
@@ -349,6 +409,12 @@ class GameCommandService(
         state.inventory.stacks = stacks.filterValues { it > 0 }.toMutableMap()
         state.serverAuthority = true
         if (message.isNotEmpty()) state.message = message
+        if (state.activitySyncVersion > 0) {
+            val blocked = state.pendingEncounter != null || state.battle != null || state.pendingCapturedPokemon != null
+            if (!blocked && state.encounterEpochId == null) state.encounterEpochId = UUID.randomUUID().toString()
+            if (state.battle == null) state.battleControlDeviceId = null
+        }
+        policy.normalizeEncounterProgress(state)
         val saved = saves.save(owner, current.version + 1, current.schemaVersion, state)
         val result =
             if (visualOpponent != null && visualEvents.isNotEmpty()) {

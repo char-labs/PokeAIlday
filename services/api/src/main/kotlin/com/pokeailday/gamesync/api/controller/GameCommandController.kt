@@ -44,5 +44,5 @@ class GameCommandController(
     fun execute(
         @RequestAttribute(DeviceSessionFilter.PRINCIPAL_ATTRIBUTE) principal: AuthenticatedDevice,
         @RequestBody request: GameCommandRequest,
-    ): GameSaveResponse = service.execute(principal.userId, request)
+    ): GameSaveResponse = service.execute(principal.userId, request, principal.deviceId)
 }

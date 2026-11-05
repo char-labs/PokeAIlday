@@ -12,10 +12,12 @@ import org.springframework.stereotype.Component
 class AccountGameDataDeletion(
     private val dsl: DSLContext,
     private val saves: GameSaveRepository,
+    private val activity: ActivityRangeRepository,
 ) {
     @EventListener
     fun delete(event: AccountDeleting) {
         saves.lock(event.userId)
+        activity.deleteOwner(event.userId)
         dsl
             .deleteFrom(table("game_command_receipts"))
             .where(field("owner_id", SQLDataType.UUID).eq(event.userId))

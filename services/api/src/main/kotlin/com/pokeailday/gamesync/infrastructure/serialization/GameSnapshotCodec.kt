@@ -38,6 +38,11 @@ class GameSnapshotCodec(
                 .all { it >= 0 },
         ) { "Invalid inventory quantity" }
         require(state.money >= 0 && state.encounterXP >= 0 && state.processedTokens >= 0) { "Invalid save counters" }
+        require(state.activitySyncVersion in 0..1 && state.activityRemainder in 0L..400000L && state.battleControlGeneration >= 0) {
+            "Invalid activity counters"
+        }
+        state.encounterEpochId?.let(UUID::fromString)
+        state.battleControlDeviceId?.let(UUID::fromString)
         require(
             state.pokemon
                 .map { it.id.lowercase() }
@@ -58,6 +63,16 @@ class GameSnapshotCodec(
                 pokemon.progression.profile.speciesName
                     .isNotBlank(),
         ) { "Invalid Pokémon" }
+        require(pokemon.progression.remainingTokens?.let { it in 0L..400000L } != false) { "Invalid progression remainder" }
+        require(pokemon.progression.profile.experience in 0L..10000L) { "Invalid progression experience" }
+        require(pokemon.progression.queuedLevelUps.size <= 100 && pokemon.progression.queuedLevelUps.all { it in 1..100 }) {
+            "Invalid queued levels"
+        }
+        pokemon.progression.pendingEvolution?.let {
+            require(it.level in 1..100 && it.sourceSpeciesName.isNotBlank() && it.targetSpeciesName.isNotBlank()) {
+                "Invalid pending evolution"
+            }
+        }
         pokemon.moves.forEach {
             require(it.name.isNotBlank() && it.pp >= 0 && it.maxPP >= it.pp && it.ppUps in 0..3 && it.power >= 0) { "Invalid move" }
         }

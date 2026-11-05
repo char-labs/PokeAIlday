@@ -28,6 +28,12 @@ class GameSaveState(
     var message: String = "",
     @set:JsonSetter(nulls = Nulls.FAIL)
     var serverAuthority: Boolean = false,
+    var activitySyncVersion: Int = 0,
+    var encounterEpochId: String? = null,
+    var activityRemainder: Long = 0,
+    var battleControlDeviceId: String? = null,
+    var battleControlGeneration: Long = 0,
+    var encounterNotificationClaimed: Boolean = false,
 ) : SnapshotValue() {
     override fun fields(): List<Any?> =
         listOf(
@@ -45,6 +51,12 @@ class GameSaveState(
             lastFreeRestAt,
             message,
             serverAuthority,
+            activitySyncVersion,
+            encounterEpochId,
+            activityRemainder,
+            battleControlDeviceId,
+            battleControlGeneration,
+            encounterNotificationClaimed,
         )
 
     fun activePokemon(): SavePokemon? = pokemon.firstOrNull { it.id.equals(activeID, true) }

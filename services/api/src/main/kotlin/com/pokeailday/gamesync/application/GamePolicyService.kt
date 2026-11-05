@@ -21,6 +21,21 @@ class GamePolicyService(
 
     fun response() = GamePolicyResponse(POLICY_VERSION, RosterPolicyResponse(maximumPokemonCount))
 
+    fun normalizeEncounterProgress(
+        state: GameSaveState,
+        previous: GameSaveState? = null,
+    ) {
+        fun blocked(save: GameSaveState): Boolean =
+            save.pendingEncounter != null || save.battle != null || save.pendingCapturedPokemon != null
+
+        state.encounterXP =
+            if (blocked(state) || previous?.let(::blocked) == true) {
+                0
+            } else {
+                state.encounterXP.coerceIn(0, catalog.active().rules.encounterXP)
+            }
+    }
+
     fun validateSave(
         incoming: GameSaveState,
         current: GameSaveState?,

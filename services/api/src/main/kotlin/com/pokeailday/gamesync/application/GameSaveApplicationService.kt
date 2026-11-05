@@ -41,6 +41,13 @@ class GameSaveApplicationService(
         }
         repository.lock(userId)
         val current = repository.find(userId, lock = true)
+        if (current?.state?.activitySyncVersion == 1) return GameSaveWriteResult.Conflict(current)
+        if (request.state.activitySyncVersion != 0 || request.state.encounterEpochId != null ||
+            request.state.activityRemainder != 0L || request.state.battleControlDeviceId != null ||
+            request.state.battleControlGeneration != 0L || request.state.encounterNotificationClaimed
+        ) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Activity metadata is managed by the server")
+        }
         policy.validateSave(request.state, current?.state)
         val actualVersion = current?.version ?: 0L
         if (actualVersion != request.expectedVersion) {
@@ -48,7 +55,9 @@ class GameSaveApplicationService(
                 current ?: GameSaveResponse(0, CURRENT_SCHEMA_VERSION, GameSaveState(), Instant.EPOCH),
             )
         }
-        val saved = repository.save(userId, actualVersion + 1, request.schemaVersion, request.state)
+        val state = codec.copy(request.state)
+        policy.normalizeEncounterProgress(state, current?.state)
+        val saved = repository.save(userId, actualVersion + 1, request.schemaVersion, state)
         events.publishEvent(GameSaveChanged(UUID.randomUUID(), userId, saved.version, saved.updatedAt))
         return GameSaveWriteResult.Saved(saved)
     }

@@ -16,7 +16,17 @@ class SaveProgression(
     var queuedLevelUps: MutableList<Int> = mutableListOf(),
     @set:JsonSetter(nulls = Nulls.FAIL)
     var suppressesEvolutionForCurrentBatch: Boolean = false,
+    var remainingTokens: Long? = null,
+    var pendingEvolution: SavePendingEvolution? = null,
 ) : SnapshotValue() {
     override fun fields(): List<Any?> =
-        listOf(profile, learnedMoves, processedTokenCount, queuedLevelUps, suppressesEvolutionForCurrentBatch)
+        listOf(
+            profile,
+            learnedMoves,
+            processedTokenCount,
+            queuedLevelUps,
+            suppressesEvolutionForCurrentBatch,
+            remainingTokens,
+            pendingEvolution,
+        )
 }
