@@ -135,24 +135,8 @@ class HgssCombatRules : HgssCombatEngine {
                 }
             }
         }
-        val aimsAtOpponent =
-            move.damageClass != "status" ||
-                (
-                    !move.selfStats &&
-                        move.handler !in
-                        setOf("heal", "rest", "splash", "reset-stages", "escape", "copy-stages", "swap-offense", "swap-defense", "weather")
-                )
-        val weatherAlwaysHits =
-            (move.id == 87 && field.weather == BattleWeather.RAIN) || (move.id == 59 && field.weather == BattleWeather.HAIL)
-        val alwaysHits = move.accuracy == null || move.effectId == 18 || weatherAlwaysHits
-        val accuracy =
-            if (alwaysHits) {
-                100
-            } else {
-                val net = ((user.stages["accuracy"] ?: 0) - (target.stages["evasion"] ?: 0)).coerceIn(-6, 6)
-                staged(if (move.id == 87 && field.weather == BattleWeather.SUN) 50 else move.accuracy, net, 3)
-            }
-        if (aimsAtOpponent && !alwaysHits && rng.nextInt(100) >= accuracy) {
+        val accuracy = MoveAccuracyRules.evaluate(user, target, move, field)
+        if (accuracy.requiresRoll && rng.nextInt(100) >= accuracy.percent) {
             events.add(
                 CombatEvent(
                     "move",
@@ -294,7 +278,7 @@ class HgssCombatRules : HgssCombatEngine {
 
         fun ailment(): Boolean {
             val status = move.ailment ?: return false
-            if (target.hp <= 0) return false
+            if (!AilmentRules.canApply(target, move, field)) return false
             if (status == "confusion") {
                 if (target.conditions.containsKey("confusion") ||
                     (move.damageClass != "status" && rng.nextInt(100) >= move.ailmentChance)
@@ -304,14 +288,6 @@ class HgssCombatRules : HgssCombatEngine {
                 target.conditions["confusion"] = rng.nextInt(4) + 2
                 text(target, "혼란에 빠졌다!")
                 return true
-            }
-            if (target.status != null) return false
-            if ((status == "poison" && target.types.any { it in setOf("poison", "steel") }) ||
-                (status == "burn" && "fire" in target.types) ||
-                (status == "freeze" && ("ice" in target.types || field.weather == BattleWeather.SUN)) ||
-                (move.identifier == "thunder-wave" && "ground" in target.types)
-            ) {
-                return false
             }
             if (move.damageClass != "status" && rng.nextInt(100) >= move.ailmentChance) return false
             target.status = status
@@ -335,31 +311,7 @@ class HgssCombatRules : HgssCombatEngine {
             }
             return MoveExecution(true, events)
         }
-        val hits =
-            when (move.handler) {
-                "double" -> {
-                    2
-                }
-
-                "multi" -> {
-                    val roll = rng.nextInt(8)
-                    if (roll <
-                        3
-                    ) {
-                        2
-                    } else if (roll < 6) {
-                        3
-                    } else if (roll == 6) {
-                        4
-                    } else {
-                        5
-                    }
-                }
-
-                else -> {
-                    1
-                }
-            }
+        val hits = MoveHitDistribution.roll(move, rng)
         var totalDamage = 0
         for (hit in 0 until hits) {
             if (target.hp == 0) break
