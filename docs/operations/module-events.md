@@ -36,9 +36,11 @@ Modulith 2.1.1 tracks in-progress publication by object identity and listener ID
 Redeliver failed work through the registry recovery API instead. Duplicate effects
 are independently guarded by the projection's monotonic version comparison.
 
-Current executor uses virtual threads with four concurrent tasks and immediate
-rejection at capacity (no unbounded task queue). Rejected delivery relies on durable
-registry recovery. Published/resubmitted records become stale after five minutes;
+The executor has four virtual-thread workers and a bounded 256-task queue. A multi-device load
+test exposed excessive rejection with the former four-task executor without a queue.
+Overflow still rejects immediately and relies on durable registry recovery. Caller-runs
+and blocking submission are avoided because after-commit callers can still hold DB resources.
+Published/resubmitted records become stale after five minutes;
 processing records after ten minutes. Staleness checks run every minute. Failed
 delivery retries run every 60 seconds with minimum age 30 seconds, batch/in-flight
 limit 20 and maximum five attempts. Tune staleness and capacity together; this is

@@ -11,25 +11,31 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class ModuleEventConfigurationTest {
     @Test
-    fun `event executor uses virtual threads and rejects work beyond its bound`() {
+    fun `event executor absorbs bounded bursts then rejects without running in the caller`() {
         val started = CountDownLatch(4)
         val release = CountDownLatch(1)
-        val virtualTasks = AtomicInteger()
-        ModuleEventConfiguration().applicationTaskExecutor().use { executor ->
+        val completed = AtomicInteger()
+        val executor = ModuleEventConfiguration().applicationTaskExecutor()
+        executor.initialize()
+        try {
             try {
                 repeat(4) {
                     executor.execute {
-                        if (Thread.currentThread().isVirtual) virtualTasks.incrementAndGet()
                         started.countDown()
                         check(release.await(10, TimeUnit.SECONDS))
+                        completed.incrementAndGet()
                     }
                 }
                 assertTrue(started.await(10, TimeUnit.SECONDS))
-                assertEquals(4, virtualTasks.get())
+                repeat(256) { executor.execute { completed.incrementAndGet() } }
+                assertEquals(256, executor.threadPoolExecutor.queue.size)
                 assertThrows(TaskRejectedException::class.java) { executor.execute { error("Must not execute") } }
             } finally {
                 release.countDown()
             }
+        } finally {
+            executor.shutdown()
         }
+        assertEquals(260, completed.get())
     }
 }
