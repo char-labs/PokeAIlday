@@ -5,6 +5,7 @@ import com.pokeailday.battle.api.HgssCombatEngine
 import com.pokeailday.battle.domain.Battle
 import com.pokeailday.catalog.api.WildCatalog
 import com.pokeailday.catalog.infrastructure.persistence.query.JooqWildCatalog
+import com.pokeailday.distribution.api.AppUpdateQuery
 import com.pokeailday.gamesync.api.event.GameSaveChanged
 import com.pokeailday.gamesync.api.request.SaveWriteRequest
 import com.pokeailday.gamesync.application.GameCommandService
@@ -34,13 +35,26 @@ class ModulithArchitectureTests {
     fun `all modules remain closed and named API contracts are discoverable`() {
         val modules = ApplicationModules.of(PokeAIldayApplication::class.java)
         assertEquals(
-            setOf("battle", "catalog", "gamesync", "identity", "matchmaking", "platform", "progression", "realtime", "roster", "usage"),
+            setOf(
+                "distribution",
+                "battle",
+                "catalog",
+                "gamesync",
+                "identity",
+                "matchmaking",
+                "platform",
+                "progression",
+                "realtime",
+                "roster",
+                "usage",
+            ),
             modules.map { it.identifier.toString() }.toSet(),
         )
         modules.forEach { assertFalse(it.isOpen, "${it.identifier} must remain closed") }
 
         val contracts =
             listOf(
+                Triple("distribution", "api", AppUpdateQuery::class.java),
                 Triple("catalog", "api", WildCatalog::class.java),
                 Triple("battle", "api", HgssCombatEngine::class.java),
                 Triple("gamesync", "events", GameSaveChanged::class.java),

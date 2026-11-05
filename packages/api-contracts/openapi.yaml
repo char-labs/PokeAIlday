@@ -11,6 +11,24 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /v1/app-updates/check:
+    get:
+      operationId: checkAppUpdate
+      summary: Select a compatible release and minimum supported build policy.
+      security: []
+      parameters:
+        - { name: platform, in: query, required: true, schema: { type: string, enum: [macos] } }
+        - { name: osVersion, in: query, required: true, schema: { type: string } }
+        - { name: architecture, in: query, required: true, schema: { type: string, enum: [arm64, x86_64] } }
+        - { name: buildNumber, in: query, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+        - { name: channel, in: query, schema: { type: string, default: stable, enum: [stable] } }
+      responses:
+        "200":
+          description: Numeric build and OS compatibility decision.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppUpdateResponse" }
+        "400": { description: Invalid client identity. }
   /v1/game/item-options:
     get:
       operationId: getRecoveryItemOptions
@@ -150,6 +168,11 @@ paths:
       operationId: activateActivitySync
       summary: Adopt the existing save as the canonical multi-device baseline without replaying past activity.
       responses:
+        "426":
+          description: Minimum supported build enforcement; supply X-PokeAIlday-Platform, X-PokeAIlday-Build, X-PokeAIlday-OS-Version and X-PokeAIlday-Architecture headers.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppUpdateResponse" }
         "200":
           description: Canonical save with activity sync enabled.
           content:
@@ -188,6 +211,11 @@ paths:
                         minimum: 1
                         description: Exclusive end; must exceed startCredit by at most 1000000 credits and not exceed Long.MAX_VALUE divided by 100.
       responses:
+        "426":
+          description: Minimum supported build enforcement; supply X-PokeAIlday-Platform, X-PokeAIlday-Build, X-PokeAIlday-OS-Version and X-PokeAIlday-Architecture headers.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppUpdateResponse" }
         "200":
           description: Canonical save; duplicate or overlapping activity is not awarded twice.
           content:
@@ -240,6 +268,11 @@ paths:
                   maximum: 3
                   description: Owned move slot. Only learnMove accepts -1 to decline the first pending move; item contains that move ID.
       responses:
+        "426":
+          description: Minimum supported build enforcement; supply X-PokeAIlday-Platform, X-PokeAIlday-Build, X-PokeAIlday-OS-Version and X-PokeAIlday-Architecture headers.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppUpdateResponse" }
         "200":
           description: Updated canonical save, or the original response for a repeated command.
           content:
@@ -429,6 +462,11 @@ paths:
                 schemaVersion: { type: integer, minimum: 1 }
                 state: { $ref: "#/components/schemas/GameSaveState" }
       responses:
+        "426":
+          description: Minimum supported build enforcement; supply X-PokeAIlday-Platform, X-PokeAIlday-Build, X-PokeAIlday-OS-Version and X-PokeAIlday-Architecture headers.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppUpdateResponse" }
         "200":
           description: Save stored and version advanced.
           content:
@@ -795,3 +833,30 @@ components:
         revision:
           type: string
           example: dev
+    AppUpdateResponse:
+      type: object
+      required: [decision, currentBuild, minimumSupportedBuild, policyVersion, targetRelease]
+      properties:
+        decision: { type: string, enum: [upToDate, optional, required, osUnsupported] }
+        currentBuild: { type: integer, format: int64 }
+        minimumSupportedBuild: { type: integer, format: int64 }
+        policyVersion: { type: integer, format: int64 }
+        reason: { type: [string, "null"] }
+        targetRelease:
+          oneOf:
+            - { $ref: "#/components/schemas/AppRelease" }
+            - { type: "null" }
+    AppRelease:
+      type: object
+      required: [id, version, buildNumber, minimumOSVersion, architecture, artifactURL, artifactBytes, sha256, edSignature, releaseNotes]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: string }
+        buildNumber: { type: integer, format: int64, minimum: 1 }
+        minimumOSVersion: { type: string }
+        architecture: { type: string, enum: [arm64, x86_64, universal] }
+        artifactURL: { type: string, format: uri }
+        artifactBytes: { type: integer, format: int64, minimum: 1 }
+        sha256: { type: string, pattern: "^[a-f0-9]{64}$" }
+        edSignature: { type: string }
+        releaseNotes: { type: string }

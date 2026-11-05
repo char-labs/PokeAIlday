@@ -1,0 +1,46 @@
+# macOS 앱 업데이트 운영
+
+승인 기준: [업데이트 설계](../specs/2026-11-05-app-update-design.md).
+
+## 현재 구현과 배포 경계
+
+`distribution`은 CLOSED Spring Modulith 모듈이다. `app_releases`와 `app_update_policies`는 audit/soft-delete/version 컬럼을 보유한다. 조회는 jOOQ, 저장은 JpaRepository와 더티 체킹을 사용한다. 관리용 공개 쓰기 API는 제공하지 않는다. 릴리스 등록/정책 변경은 내부 `ReleasePublishingService`를 통해 검증해야 한다.
+
+서버의 공개 `GET /v1/app-updates/check`는 숫자 build, OS, 아키텍처와 게시 시점을 비교한다. 최소 지원 build 미만만 필수 업데이트이며 나머지는 선택 업데이트다. 적용할 수 있는 빌드가 없고 최소 버전을 충족하지 못하면 `osUnsupported`로 게임 변경을 차단한다. 로그인, 조회 및 업데이트 확인은 계속 가능하다. 서버 정책은 기본 비활성 상태이며 실제 다운로드 URL을 미리 등록하지 않는다.
+
+앱은 시작/펫 패널 열기/수동 확인/서버 426 응답 시 정책을 확인한다. 정상 확인은 15분 캐시하고 실패에는 제한된 재시도 대기 시간을 적용한다. 필수 정책은 로컬에 보관하여 네트워크 실패로 해제되지 않는다. 선택 업데이트는 나중에 진행할 수 있다. 다운로드 바는 실제 수신 바이트로 표시하고 길이를 모르면 불확정 상태를 표시한다. 다운로드는 취소할 수 있으나 설치 준비 이후에는 취소하지 않는다.
+
+## 빌드 설정
+
+기본값은 비활성이다. 배포용 빌드에서 아래 설정을 명시한다.
+
+| 설정 | 값 |
+| --- | --- |
+| `CURRENT_PROJECT_VERSION` | 단조 증가하는 양의 정수 build |
+| `MARKETING_VERSION` | 사용자에게 보이는 버전 |
+| `POKEAILDAY_UPDATES_ENABLED` | 서명 검증과 배포 점검 후 YES |
+| `POKEAILDAY_UPDATE_FEED_URL` | 고정 HTTPS appcast URL |
+| `POKEAILDAY_UPDATE_PUBLIC_KEY` | Sparkle Ed25519 공개키, base64 32 bytes |
+| `POKEAILDAY_UPDATE_ARTIFACT_HOSTS` | 허용 아카이브 호스트 목록 |
+
+서버의 `pokeailday.distribution.allowed-artifact-hosts`에도 동일한 허용 호스트를 설정한다. 개인키는 저장소, DB 또는 앱에 넣지 않는다. 시스템 프로파일링과 자동 설치/자동 확인은 비활성이다.
+
+## 릴리스 순서
+
+1. Developer ID로 서명하고 공증한 앱을 준비한다. 현재 문서상의 unsigned/unnotarized 개발 DMG는 공개 배포 가능한 것으로 취급하지 않는다.
+2. 고정된 Sparkle 2.10.1 SDK의 `generate_appcast`로 아카이브와 enclosure 서명을 만든다. `SURequireSignedFeed=YES`, `SUVerifyUpdateBeforeExtraction=YES`를 유지한다.
+3. 아카이브 SHA-256을 계산하고 해당 item에 `pokeailday:sha256` 확장 요소를 넣는다. namespace는 `https://pokeailday.app/xml-namespaces/app-update`를 사용한다. 값은 소문자 hex 64자다. 앱은 이 signed-feed 메타데이터와 API SHA 값을 비교하고, 실제 파일의 진위는 Sparkle의 EdDSA 검증에 위임한다. 독립적인 다운로드 SHA 재계산 기능을 구현했다고 간주하지 않는다.
+4. XML을 수정한 뒤 `generate_appcast`를 다시 실행해 feed 서명을 갱신한다. SDK 공식 도움말도 수동 수정 후 재실행을 요구한다. 최종 feed에 확장 요소가 유지되고 서명이 유효한지 확인한다. 서명 이후 XML을 변경하지 않는다.
+5. 최종 enclosure의 URL, build, 길이, EdDSA 서명, SHA 값과 동일한 릴리스를 내부 등록 서비스로 게시한다. 별도 운영자 import CLI는 아직 제공하지 않는다. 정책 enforcement는 계속 끈다.
+6. 업데이터 포함 기준 버전을 먼저 배포한다. 이전 버전에는 업데이터 자체가 없을 수 있으므로 바로 강제 정책을 켜지 않는다.
+7. 서명된 이전 버전에서 다운로드, 서명 실패, 취소, 설치, 재실행, 세이브/Keychain/활동 큐 보존을 실제 검증한다. 이후 게시/필수 최소 build 활성화는 별도 승인으로 진행한다.
+
+최소 버전을 올릴 때 호환 가능한 published 릴리스가 필요하다. 문제가 생기면 enforcement를 끄고 더 큰 policyVersion으로 복구한다. 이미 배포한 build 번호를 재사용하지 않는다.
+
+## 보존과 실패 처리
+
+설치 전 신규 변경을 멈추고 진행 중 요청을 최대 10초 기다린다. 활동 outbox를 원자 파일 저장하고 기존 세이브를 동기 저장한다. 준비 실패 시 설치를 중단하고 앱 처리를 복구한다. Keychain 로그인 및 pending command receipt 저장 위치는 바꾸지 않는다. 관찰되지 않은 토큰은 재시작 후 기존 누적 커서로 재수집한다. 이 절차는 저장 API 이상의 전원 장애 내구성을 보장하지 않는다.
+
+실제 앱을 실행하거나 교체하지 않는 자동 검증과, 서명된 실제 앱 교체 검증은 별개다. 후자는 배포 활성화 전에 반드시 수행해야 한다.
+
+참고: [Sparkle 배포 문서](https://sparkle-project.org/documentation/publishing/), [프로그램 설정](https://sparkle-project.org/documentation/programmatic-setup/).

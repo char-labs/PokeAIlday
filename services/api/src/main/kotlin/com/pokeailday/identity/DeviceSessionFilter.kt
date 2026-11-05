@@ -41,6 +41,7 @@ class DeviceSessionFilter(
         private val PUBLIC_PATHS =
             setOf(
                 "/v1/status",
+                "/v1/app-updates/check",
                 "/v1/game-policy",
                 "/v1/store/catalog",
                 "/v1/auth/github/start",
