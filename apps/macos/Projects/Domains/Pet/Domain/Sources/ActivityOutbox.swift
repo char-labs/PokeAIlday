@@ -96,6 +96,14 @@ public final class ActivityOutbox: @unchecked Sendable {
         }
     }
 
+    /// Force an atomic durability probe before an updater is allowed to terminate the app.
+    public func checkpoint() throws {
+        try lock.withLock {
+            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(state).write(to: fileURL, options: .atomic)
+        }
+    }
+
     private func persist(_ next: State) throws {
         guard next != state else { return }
         let directory = fileURL.deletingLastPathComponent()

@@ -1,0 +1,116 @@
+import Combine
+import Foundation
+import PetDomain
+
+@MainActor
+public final class AppUpdateCoordinator: ObservableObject {
+    public static let requiredNotification = Notification.Name("PokeAIlday.updateRequired")
+    @Published public private(set) var state = AppUpdateDisplayState()
+    public var prepareForInstallation: (() async throws -> Void)?
+    public var installationFailed: (() -> Void)?
+    private let identity: AppUpdateIdentity
+    private let configuration: AppUpdateConfiguration
+    private let defaults: UserDefaults
+    private let fetch: (AppUpdateIdentity) async throws -> AppUpdatePolicy
+    private let engine: AppUpdateEngine
+    private var checkTask: Task<Void, Never>?
+    private var checkID = UUID()
+    private var nextCheck = Date.distantPast
+    private var failures = 0
+    private var dismissedBuild: Int64?
+    private var observer: AnyCancellable?
+    private static let cacheKey = "app-update-policy-v1"
+
+    public init(identity: AppUpdateIdentity = .current, configuration: AppUpdateConfiguration = .load(), defaults: UserDefaults = .standard,
+                engine: AppUpdateEngine? = nil, fetch: @escaping (AppUpdateIdentity) async throws -> AppUpdatePolicy) {
+        self.identity = identity; self.configuration = configuration; self.defaults = defaults; self.fetch = fetch
+        self.engine = engine ?? SparkleUpdateEngine()
+        state.installationConfigured = configuration.ready
+        if let data = defaults.data(forKey: Self.cacheKey), let policy = try? JSONDecoder().decode(AppUpdatePolicy.self, from: data),
+           policy.currentBuild == identity.build, policy.isRequired { state.policy = policy; state.visible = true; state.stage = .available }
+        observer = NotificationCenter.default.publisher(for: Self.requiredNotification).sink { [weak self] notification in
+            guard let data = notification.object as? Data else { return }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.requireUpdate(from: data)
+                await self.check(force: true)
+            }
+        }
+    }
+    public static func networkFetch(baseURL: URL) -> (AppUpdateIdentity) async throws -> AppUpdatePolicy {
+        { identity in
+            guard baseURL.scheme == "https", identity.build > 0 else { throw AppUpdateFailure.invalidResponse }
+            var url = URLComponents(url: baseURL.appending(path: "/v1/app-updates/check"), resolvingAgainstBaseURL: false)!
+            url.queryItems = [.init(name: "platform", value: "macos"), .init(name: "channel", value: "stable"),
+                .init(name: "osVersion", value: identity.osVersion), .init(name: "architecture", value: identity.architecture),
+                .init(name: "buildNumber", value: String(identity.build))]
+            var request = URLRequest(url: url.url!); request.timeoutInterval = 15
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw AppUpdateFailure.invalidResponse }
+            return try JSONDecoder().decode(AppUpdatePolicy.self, from: data)
+        }
+    }
+    public func check(force: Bool = false) async {
+        if let checkTask { await checkTask.value; return }
+        guard ![.downloading, .validating, .extracting, .preparing, .installing].contains(state.stage), force || Date() >= nextCheck else { return }
+        let id = UUID(); checkID = id
+        let task = Task { [weak self] in
+            guard let self else { return }
+            if force { self.state.visible = true; self.state.stage = .checking }
+            do {
+                let policy = try await self.fetch(self.identity)
+                guard !Task.isCancelled else { return }
+                guard policy.currentBuild == self.identity.build else { throw AppUpdateFailure.invalidResponse }
+                self.accept(policy)
+                if force && policy.decision == .upToDate { self.state.visible = true }
+                self.failures = 0; self.nextCheck = Date().addingTimeInterval(900)
+            } catch {
+                guard !Task.isCancelled else { return }
+                self.failures += 1; self.nextCheck = Date().addingTimeInterval(min(300, pow(2, Double(min(self.failures, 8)))))
+                self.state.stage = .failed; self.state.error = "업데이트 확인에 실패했습니다. 연결을 확인하고 다시 시도해 주세요."
+                self.state.visible = force || self.state.policy?.isRequired == true
+            }
+        }
+        checkTask = task
+        await task.value
+        if checkID == id { checkTask = nil }
+    }
+    func requireUpdate(from data: Data) {
+        let decoded = try? JSONDecoder().decode(AppUpdatePolicy.self, from: data)
+        accept(decoded?.isRequired == true ? decoded! : AppUpdatePolicy(decision: .required, currentBuild: identity.build,
+            minimumSupportedBuild: 0, policyVersion: 0, targetRelease: nil, reason: "서버에서 업데이트를 요청했습니다. 배포 정보를 다시 확인해 주세요."))
+    }
+    private func accept(_ policy: AppUpdatePolicy) {
+        if let previous = state.policy, previous.isRequired && previous.policyVersion > policy.policyVersion { return }
+        state.policy = policy; state.stage = .available; state.error = nil
+        state.visible = policy.isRequired || (policy.targetRelease != nil && dismissedBuild != policy.targetRelease?.buildNumber)
+        if let data = try? JSONEncoder().encode(policy) { defaults.set(data, forKey: Self.cacheKey) }
+    }
+    public func install() {
+        guard state.canInstall, let release = state.policy?.targetRelease else { return }
+        do {
+            try configuration.validate(release, identity: identity)
+            state.stage = .checking; state.error = nil; state.received = 0; state.total = nil; state.visible = true
+            try engine.start(release: release, callbacks: AppUpdateCallbacks(
+                progress: { [weak self] received, total in self?.state.stage = .downloading; self?.state.received = received; self?.state.total = total },
+                stage: { [weak self] stage in self?.state.stage = stage },
+                prepare: { [weak self] in
+                    guard let self, let prepare = self.prepareForInstallation else { throw AppUpdateFailure.localSaveFailed }
+                    self.state.stage = .preparing; try await prepare(); self.state.stage = .installing
+                }, failed: { [weak self] message in self?.failed(message) }))
+        } catch { failed(error.localizedDescription) }
+    }
+    private func failed(_ message: String) {
+        state.stage = .failed; state.error = message; state.visible = true; installationFailed?()
+    }
+    public func cancel() {
+        guard state.canCancel else { return }
+        checkTask?.cancel(); checkTask = nil; checkID = UUID()
+        engine.cancel(); state.stage = .available; state.received = 0; state.total = nil
+    }
+    public func dismiss() {
+        guard !state.blocksGameplay, ![.validating, .extracting].contains(state.stage) else { return }
+        if state.canCancel { cancel() }
+        dismissedBuild = state.policy?.targetRelease?.buildNumber; state.visible = false
+    }
+}

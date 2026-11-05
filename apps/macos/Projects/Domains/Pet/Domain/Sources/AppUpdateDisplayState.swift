@@ -1,0 +1,35 @@
+import Foundation
+
+public struct AppUpdateDisplayState: Equatable, Sendable {
+    public enum Stage: String, Equatable, Sendable { case idle, checking, available, downloading, validating, extracting, preparing, installing, relaunched, failed }
+    public var stage: Stage = .idle
+    public var policy: AppUpdatePolicy?
+    public var visible = false
+    public var received: UInt64 = 0
+    public var total: UInt64?
+    public var error: String?
+    public var installationConfigured = false
+    public var blocksGameplay: Bool { policy?.isRequired == true || [.preparing, .installing].contains(stage) }
+    public var progress: Double? {
+        guard stage == .downloading, let total, total > 0 else { return nil }
+        return min(1, Double(received) / Double(total))
+    }
+    public var canInstall: Bool {
+        installationConfigured && policy?.targetRelease != nil && [.available, .failed].contains(stage)
+    }
+    public var canCancel: Bool { stage == .checking || stage == .downloading }
+    public var label: String {
+        switch stage {
+        case .idle, .available: policy?.decision == .osUnsupported ? "이 Mac에서는 지원 버전을 설치할 수 없습니다." : policy?.decision == .upToDate ? "최신 버전입니다." : policy?.isRequired == true ? "업데이트가 필요합니다." : "업데이트 사항이 있습니다."
+        case .checking: "업데이트를 확인하고 있습니다."
+        case .downloading: "새 버전을 내려받고 있습니다."
+        case .validating: "다운로드를 검증하고 있습니다."
+        case .extracting: "설치 파일을 준비하고 있습니다."
+        case .preparing: "게임 상태를 안전하게 저장하고 있습니다."
+        case .installing: "설치 후 앱을 다시 실행합니다."
+        case .relaunched: "새 버전으로 다시 실행했습니다."
+        case .failed: "업데이트를 진행하지 못했습니다."
+        }
+    }
+    public init() {}
+}

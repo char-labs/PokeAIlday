@@ -33,3 +33,8 @@ PokeAIlday is operated as an unofficial, non-commercial fan project. This descri
 ## Dependencies and distribution
 
 Third-party dependencies retain their own licenses. Package manifests and lockfiles identify dependency versions; this document is not a complete transitive dependency license inventory. Distributors must retain applicable dependency notices and include relevant asset/data/font notices with binaries containing those materials. Adding these notices does not establish that every bundled asset has distribution permission.
+
+## Sparkle 2.10.1
+
+macOS app update framework: https://github.com/sparkle-project/Sparkle (pinned exact version).
+Copyright Sparkle contributors. License and bundled dependency notices: [Sparkle license](licenses/Sparkle-LICENSE.txt).

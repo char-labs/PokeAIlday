@@ -165,4 +165,22 @@ struct ActivityOutboxTests {
         #expect(preview.encounterXP == active.encounterXP)
         #expect(try decoder.decode(TrainerGame.self, from: encoder.encode(active)) == active)
     }
+    @Test func updateCheckpointPreservesPendingBatchesAndReportsWriteFailure() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appending(path: "activity.json")
+        let outbox = try ActivityOutbox(fileURL: file)
+        try outbox.checkpoint()
+        let account = UUID()
+        try outbox.observe(accountId: account, sources: [snapshot(10)], epochId: "epoch")
+        try outbox.observe(accountId: account, sources: [snapshot(15)], epochId: "epoch")
+        let pending = outbox.pendingBatches(accountId: account)
+        try outbox.checkpoint()
+        #expect(try ActivityOutbox(fileURL: file).pendingBatches(accountId: account) == pending)
+        try FileManager.default.removeItem(at: directory)
+        try Data("blocks-directory".utf8).write(to: directory)
+        #expect(throws: (any Error).self) { try outbox.checkpoint() }
+        #expect(outbox.pendingBatches(accountId: account) == pending)
+    }
+
 }

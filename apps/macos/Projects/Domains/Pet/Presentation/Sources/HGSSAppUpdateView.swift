@@ -1,0 +1,80 @@
+import AppKit
+import SwiftUI
+import PetDomain
+
+struct HGSSAppUpdateView: View {
+    let state: AppUpdateDisplayState
+    let onInstall: () -> Void
+    let onRetry: () -> Void
+    let onLater: () -> Void
+    let onCancel: () -> Void
+    @State private var showingSupport = false
+    var body: some View {
+        VStack(spacing: 12) {
+            Text(state.policy?.isRequired == true ? "업데이트가 필요합니다" : "앱 업데이트")
+                .font(HGSS.font(24, bold: true)).accessibilityAddTraits(.isHeader)
+            Text(state.label).font(HGSS.font(18)).multilineTextAlignment(.center)
+            if let release = state.policy?.targetRelease {
+                Text("새 버전 \(release.version) · 빌드 \(release.buildNumber)").font(HGSS.font(16))
+                if state.stage == .available {
+                    ScrollView { Text(release.releaseNotes).font(HGSS.font(16)).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 60)
+                }
+            }
+            if let reason = state.policy?.reason { Text(reason).font(HGSS.font(16)).multilineTextAlignment(.center) }
+            if [.downloading, .validating, .extracting, .preparing, .installing, .checking].contains(state.stage) {
+                VStack(spacing: 6) {
+                    GeometryReader { geometry in
+                        ZStack(alignment: .leading) {
+                            Rectangle().fill(HGSS.slate.opacity(0.3))
+                            if let progress = state.progress {
+                                Rectangle().fill(HGSS.green).frame(width: (geometry.size.width * progress / 2).rounded(.down) * 2)
+                            }
+                        }.overlay { Rectangle().stroke(HGSS.ink, lineWidth: 2) }
+                    }.frame(height: 18)
+                    Text(progressText).font(HGSS.font(16)).monospacedDigit()
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(state.label)
+                .accessibilityValue(progressText)
+            }
+            if let error = state.error {
+                Text(error).font(HGSS.font(15)).foregroundStyle(HGSS.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            }
+            if !state.installationConfigured, state.policy?.targetRelease != nil {
+                Text("서명된 업데이트 배포가 아직 준비되지 않았습니다.").font(HGSS.font(14)).multilineTextAlignment(.center)
+            }
+            if state.policy?.targetRelease != nil && [.available, .failed].contains(state.stage) {
+                Button("업데이트", action: onInstall).buttonStyle(HGSSButtonStyle(selected: true)).disabled(!state.canInstall)
+            }
+            HStack(spacing: 12) {
+                if state.canCancel { Button("다운로드 취소", action: onCancel) }
+                if [.failed, .available].contains(state.stage) { Button("다시 확인", action: onRetry) }
+                if state.blocksGameplay && [.available, .failed].contains(state.stage) { Button("지원 안내") { showingSupport = true } }
+                if !state.blocksGameplay { Button(state.policy?.decision == .optional ? "나중에" : "닫기", action: onLater) }
+                else { Button("앱 종료") { NSApplication.shared.terminate(nil) } }
+            }.buttonStyle(HGSSButtonStyle())
+        }
+        .foregroundStyle(HGSS.ink)
+        .padding(20).frame(width: 512, height: 384)
+        .background(HGSS.paper)
+        .overlay { HGSSFrame().stroke(HGSS.slate, lineWidth: 4).padding(6) }
+        .alert("업데이트 지원 안내", isPresented: $showingSupport) {
+            Button("확인", role: .cancel) {}
+        } message: {
+            Text("연결을 확인한 뒤 다시 확인을 눌러 주세요. 현재 OS에 설치 가능한 버전이 없다면 macOS 지원 버전과 공식 배포 안내를 확인해 주세요. 기존 게임 데이터는 유지됩니다.")
+        }
+        .gameKeyboard(priority: 200) { key in
+            switch key {
+            case .confirm: if state.canInstall { onInstall() }
+            case .cancel, .back: if !state.blocksGameplay { onLater() }
+            case .pocket: return false
+            default: break
+            }
+            return true
+        }
+    }
+    private var progressText: String {
+        if let progress = state.progress { return "\(Int(progress * 100))% · \(ByteCountFormatter.string(fromByteCount: Int64(clamping: state.received), countStyle: .file))" }
+        return state.stage == .downloading ? "\(ByteCountFormatter.string(fromByteCount: Int64(clamping: state.received), countStyle: .file)) 받음 · 전체 크기 확인 중" : "잠시 기다려 주세요"
+    }
+}

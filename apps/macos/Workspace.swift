@@ -4,6 +4,7 @@ let workspace = Workspace(
     name: "PokeAIlday",
     projects: [
         "Projects/App",
+        "Projects/Platform/AppUpdates",
         "Projects/Domains/Pet/Domain",
         "Projects/Domains/Pet/Presentation",
         "Projects/Platform/DesktopPetWindow",
