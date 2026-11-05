@@ -17,3 +17,9 @@
 | 구현 계획      | [계획 목록](plans/)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 기존 [랜딩 설계](specs/2026-11-01-landing-page-design.md)와 [HGSS 진화 참고](HGSS_EVOLUTION_REFERENCE.md)는 각각 웹·게임 데이터 작업의 참조 문서로 유지한다.
+
+- [macOS 앱 업데이트 운영](operations/app-updates.md)
+
+- [HGSS 날씨·턴 종료 효과](specs/2026-11-05-hgss-weather.md)
+- [게임 알림 동작과 검증 경계](operations/game-notifications.md)
+- [배틀 신청 정책](domain/battle/invitations.md)

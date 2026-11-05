@@ -6,7 +6,7 @@ struct MoveInformationPanel: View {
     let onClose: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(move.displayName ?? move.name).font(HGSS.text())
+            Text(MoveDisplayName.name(for: move)).font(HGSS.text())
             if let info = MoveInformation.find(move) {
                 Text("\(typeName(info.type)) · \(info.damageClass == "physical" ? "물리" : info.damageClass == "special" ? "특수" : "변화")")
                 Text("위력 \(info.power == 0 ? "—" : String(info.power))   명중 \(info.accuracy.map(String.init) ?? "—")   PP \(move.pp)/\(move.maxPP)")

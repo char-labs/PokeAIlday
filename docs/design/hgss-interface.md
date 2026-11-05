@@ -1,10 +1,10 @@
 # HGSS interface reference system
 
-The visual authority is the referenced HeartGold/SoulSilver GUI. This document records the reusable implementation baseline, including deliberate single-screen and Korean-language adaptations. It does not certify pixel equality with a ROM capture.
+The visual authority is the referenced HeartGold/SoulSilver GUI. This document records the reusable implementation baseline and Korean-language adaptations. Menus remain single-screen; battle now uses the original upper/lower display roles. It does not certify pixel equality with a ROM capture. See the [battle reference research](hgss-battle-reference.md).
 
 ## Coordinates and spacing
 
-Production tokens live in `HGSSInterface.swift`. `HGSS.ds(n)` maps a DS logical coordinate to two macOS points. The canvas is always 256×192 logical pixels / 512×384pt; Retina backing scale does not change this ratio. Dimensions below are reference-guided reconstruction coordinates, not a claim that they were extracted from ROM tile maps.
+Production tokens live in `HGSSInterface.swift`. `HGSS.ds(n)` maps a DS logical coordinate to two internal points. Each display is 256×192 logical pixels / 512×384 internal pt. Battles stack two displays and use only integer DS display scales (1×/2×); other menu presentation remains unchanged. Retina backing scale does not change logical coordinates. Dimensions below are reference-guided reconstruction coordinates, not a claim that they were extracted from ROM tile maps.
 
 | Component                 | DS units | macOS points |
 | ------------------------- | -------: | -----------: |

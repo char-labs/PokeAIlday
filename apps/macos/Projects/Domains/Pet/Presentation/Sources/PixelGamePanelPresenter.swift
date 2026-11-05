@@ -2,13 +2,15 @@ import AppKit
 import SwiftUI
 
 extension View {
-    func pixelGamePanel<PanelContent: View>(isPresented: Binding<Bool>, @ViewBuilder content: () -> PanelContent) -> some View {
-        background(PixelGamePanelPresenter(isPresented: isPresented, content: content()))
+    func pixelGamePanel<PanelContent: View>(isPresented: Binding<Bool>, dualScreen: Bool = false,
+                                           @ViewBuilder content: () -> PanelContent) -> some View {
+        background(PixelGamePanelPresenter(isPresented: isPresented, dualScreen: dualScreen, content: content()))
     }
 }
 
 private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
     @Binding var isPresented: Bool
+    let dualScreen: Bool
     let content: Content
 
     func makeCoordinator() -> Coordinator { Coordinator(isPresented: $isPresented) }
@@ -23,6 +25,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
     func updateNSView(_ view: PanelAnchorView, context: Context) {
         let coordinator = context.coordinator
         coordinator.isPresented = $isPresented
+        coordinator.dualScreen = dualScreen
         coordinator.content = AnyView(content)
         // NSViewRepresentable updates must not synchronously mutate the presentation binding.
         DispatchQueue.main.async { [weak coordinator] in coordinator?.synchronize() }
@@ -37,6 +40,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
     final class Coordinator: NSObject {
         var isPresented: Binding<Bool>
         var content = AnyView(EmptyView())
+        var dualScreen = false
         weak var anchor: PanelAnchorView?
         private var panel: PixelGamePanel?
         private var host: NSHostingView<AnyView>?
@@ -53,7 +57,10 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 hide()
                 return
             }
-            let view = AnyView(HGSSGameShell(onClose: { [weak self] in self?.dismiss() }) { content })
+            let available = parent.screen?.visibleFrame.size ?? NSScreen.main?.visibleFrame.size ?? CGSize(width: 1440, height: 900)
+            let scale = dualScreen ? HGSSBattlePanelMetrics.scale(visibleSize: available) : 0.625
+            let view = AnyView(HGSSGameShell(onClose: { [weak self] in self?.dismiss() },
+                                           dualScreen: dualScreen, displayScale: scale) { content })
             if let host { host.rootView = view }
             else {
                 let panel = PixelGamePanel()
@@ -85,7 +92,13 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 return (x.isNull ? 0 : x.width * x.height) < (y.isNull ? 0 : y.width * y.height)
             } ?? parent.screen ?? NSScreen.main
             guard let screen else { return }
-            panel.setFrame(PixelPanelPlacement.frame(anchor: rect, size: HGSSGameShell<AnyView>.size,
+            let scale = dualScreen ? HGSSBattlePanelMetrics.scale(visibleSize: screen.visibleFrame.size) : 0.625
+            host?.rootView = AnyView(HGSSGameShell(onClose: { [weak self] in self?.dismiss() },
+                                                 dualScreen: dualScreen, displayScale: scale) { content })
+            let size = dualScreen
+                ? HGSSBattlePanelMetrics.size(scale: HGSSBattlePanelMetrics.scale(visibleSize: screen.visibleFrame.size))
+                : HGSSGameShell<AnyView>.size
+            panel.setFrame(PixelPanelPlacement.frame(anchor: rect, size: size,
                                                      visibleFrame: screen.visibleFrame), display: true)
         }
 

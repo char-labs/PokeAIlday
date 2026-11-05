@@ -1,0 +1,59 @@
+import AppKit
+import ImageIO
+import Testing
+@testable import PetPresentation
+
+@MainActor
+struct HGSSBattleSpriteStoreTests {
+    private final class BundleMarker {}
+
+    private var resources: Bundle { Bundle(for: BundleMarker.self) }
+
+    @Test func productionAssetsUseDistinctBackArtAndOriginalAnimatedCanvas() throws {
+        let back = try #require(HGSSBattleSpriteStore.image(name: "Charizard", back: true, bundle: resources))
+        let front = try #require(HGSSBattleSpriteStore.image(name: "Charizard", back: false, bundle: resources))
+        #expect(back.size == NSSize(width: 80, height: 80))
+        #expect(front.size == NSSize(width: 84, height: 84))
+        #expect(front.tiffRepresentation != back.tiffRepresentation)
+        #expect(HGSSBattleSpriteStore.image(name: "Missing species", back: false, bundle: resources) == nil)
+        let repeatFrame = HGSSBattleSpriteStore.image(name: "Charizard", back: false, tick: 0, bundle: resources)
+        #expect(repeatFrame?.tiffRepresentation == front.tiffRepresentation)
+    }
+
+    @Test func absentBackArtReturnsNilEvenWhenFrontArtExists() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".bundle")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let directory = root.appending(path: "Contents/Resources")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let info = ["CFBundleIdentifier": "com.pokeailday.test." + UUID().uuidString, "CFBundlePackageType": "BNDL"]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: root.appending(path: "Contents/Info.plist"))
+        let source = try #require(resources.url(forResource: "hgss-front-006", withExtension: "png"))
+        try FileManager.default.copyItem(at: source, to: directory.appending(path: "hgss-front-006.png"))
+        let fixture = try #require(Bundle(url: root))
+        #expect(HGSSBattleSpriteStore.image(name: "Charizard", back: false, bundle: fixture) != nil)
+        #expect(HGSSBattleSpriteStore.image(name: "Charizard", back: true, bundle: fixture) == nil)
+    }
+
+    @Test func all151FrontAndBackAssetsDecodeAndPublicFrameBoundsRemainValid() throws {
+        for dex in 1...151 {
+            for role in ["front", "back", "front-animated"] {
+                let name = "hgss-\(role)-" + String(format: "%03d", dex)
+                let url = try #require(resources.url(forResource: name, withExtension: "png"))
+                let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
+                let first = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+                if role == "front-animated" {
+                    #expect(CGImageSourceGetCount(source) > 1)
+                    for index in 0..<CGImageSourceGetCount(source) {
+                        let frame = try #require(CGImageSourceCreateImageAtIndex(source, index, nil))
+                        #expect(frame.width == first.width)
+                        #expect(frame.height == first.height)
+                    }
+                } else {
+                    #expect(CGImageSourceGetCount(source) == 1)
+                    #expect(first.width == 80 && first.height == 80)
+                }
+            }
+        }
+    }
+}

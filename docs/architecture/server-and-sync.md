@@ -104,3 +104,13 @@ Historical verification: 19 focused tests passed without failures or skips (virt
 ## Typed save processing
 
 The versioned JSONB save is now exposed and processed as explicit Kotlin snapshot types; dynamic JSON trees are confined to serialization adapters and wire-format tests. See [typed game state](typed-game-state.md) for inventory compatibility, unknown-field preservation, validation and receipt semantics. This does not replace the existing XP trust policy or normalize the database.
+
+## App distribution
+
+The CLOSED `distribution` module owns OS/build release metadata and minimum-supported-build policy. Its named `api` contract exposes the typed update query. Game mutation gating defaults to disabled; authentication, reads and update checks remain accessible. See [app update operations](../operations/app-updates.md) and the [approved design](../specs/2026-11-05-app-update-design.md).
+
+날씨는 기존 공유 전장 스냅샷 `battle.weather(kind, remainingTurns)`에 보관한다. 실제 턴과 같은 트랜잭션에서만 기간·HP·명령 receipt를 갱신하며 재전송은 같은 결과를 반환한다. 연출은 명령 전 `initialWeather`부터 서버의 날씨 이벤트를 재생한다. 조회·폴링은 피해를 재실행하지 않는다. [날씨 규칙](../specs/2026-11-05-hgss-weather.md).
+
+## Game notifications and battle invitations
+
+macOS `GameNotifications` observes committed shared game states, not optimistic activity previews, and owns OS delivery plus account-scoped local deduplication. Wild appearance notifications retain the server claim command and hide encounter identity. The `matchmaking` module persists five-minute invitations, uses the identity module's account-directory contract for trusted names/account locks and participates synchronously in account deletion. Invites use the existing authenticated HTTP stack and bounded polling; accepting does not implement PvP battle execution. See [invitation policy](../domain/battle/invitations.md) and [notification operation boundaries](../operations/game-notifications.md).

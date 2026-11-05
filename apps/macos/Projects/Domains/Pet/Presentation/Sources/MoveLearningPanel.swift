@@ -1,15 +1,6 @@
 import PetDomain
 import SwiftUI
 
-enum LearningText {
-    static func subject(_ name: String) -> String { name + particle(name, consonant: "은", vowel: "는") }
-    static func object(_ name: String) -> String { name + particle(name, consonant: "을", vowel: "를") }
-    private static func particle(_ name: String, consonant: String, vowel: String) -> String {
-        guard let value = name.unicodeScalars.last?.value, (0xAC00...0xD7A3).contains(value) else { return consonant }
-        return (value - 0xAC00) % 28 == 0 ? vowel : consonant
-    }
-}
-
 struct MoveLearningPanel: View {
     let pokemon: GamePokemon
     let move: GameMove
@@ -22,7 +13,7 @@ struct MoveLearningPanel: View {
     @State private var inspectedMove: GameMove?
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("\(LearningText.subject(PokemonDisplayName.name(for: pokemon.name))) 새로\n\(LearningText.object(move.displayName ?? move.name)) 배우고 싶다!").font(HGSS.text())
+            Text(LearningText.invitation(pokemon: PokemonDisplayName.name(for: pokemon.name), move: MoveDisplayName.name(for: move)).replacingOccurrences(of: " 새로 ", with: " 새로\n")).font(HGSS.text())
             Text(pokemon.moves.count < 4 ? "새로운 기술을 배우겠습니까?" : choosesReplacement ? "어느 기술을 잊게 하겠습니까?" : "하지만 기술을 4개 알고 있으므로\n더 이상 기술을 배울 수 없다!\n다른 기술을 잊게 하겠습니까?")
                 .font(HGSS.text(.secondary)).fixedSize(horizontal: false, vertical: true)
             Button("새 기술 설명") { inspectedMove = move }
@@ -40,7 +31,7 @@ struct MoveLearningPanel: View {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 4) {
                 ForEach(pokemon.moves.indices, id: \.self) { slot in
                     HStack(spacing: 2) {
-                    Button(pokemon.moves[slot].displayName ?? pokemon.moves[slot].name) {
+                    Button(MoveDisplayName.name(for: pokemon.moves[slot])) {
                         selectedSlot = slot
                         pendingChoice = slot
                     }
@@ -67,7 +58,7 @@ struct MoveLearningPanel: View {
             }
         }
         .confirmationDialog(
-            pendingChoice == -1 ? "\(LearningText.object(move.displayName ?? move.name)) 배우는 것을 포기하겠습니까?" : "이 기술을 잊게 하겠습니까?",
+            pendingChoice == -1 ? "\(LearningText.object(MoveDisplayName.name(for: move))) 배우는 것을 포기하겠습니까?" : "이 기술을 잊게 하겠습니까?",
             isPresented: Binding(get: { pendingChoice != nil }, set: { if !$0 { pendingChoice = nil } }),
             titleVisibility: .visible
         ) {

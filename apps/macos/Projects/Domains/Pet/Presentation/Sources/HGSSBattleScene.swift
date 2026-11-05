@@ -5,29 +5,65 @@ import SwiftUI
 struct HGSSBattleScene: View {
     let frame: BattleAnimationFrame
     let sprite: (String) -> NSImage?
-    private let playerPoint = CGPoint(x: 132, y: 182)
-    private let opponentPoint = CGPoint(x: 370, y: 100)
+    var message: String? = nil
+    var mode: HGSSBattleMode = .wild
+    var partyCount: Int? = nil
+    var bundle: Bundle = .main
+    @Environment(\.hgssAssetBundle) private var environmentBundle
+    private let playerPoint = HGSSBattleLayout.playerTarget
+    private let opponentPoint = HGSSBattleLayout.opponentTarget
 
     var body: some View {
-        ZStack {
+        VStack(spacing: 0) {
+            stage
+            HGSSBattleMessageBox(text: displayedMessage)
+        }
+        .frame(width: 512, height: 384)
+        .clipped()
+        .environment(\.colorScheme, .light)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(sceneLabel)
+    }
+
+    private var sceneLabel: String {
+        let title = mode == .link ? "연결 대전 표시" : mode == .trainer ? "트레이너 배틀" : "야생 포켓몬 배틀"
+        let party = partyCount.map { "\(title), 아군 파티 \(max(0, min(6, $0)))마리" } ?? title
+        return frame.weather?.isVisible == true ? "\(party), \(frame.weather?.displayName ?? "날씨")" : party
+    }
+
+    private var displayedMessage: String {
+        if let message { return message }
+        if !frame.message.isEmpty { return frame.message }
+        return "\(LearningText.subject(PokemonDisplayName.name(for: frame.player.name))) 무엇을 할까?"
+    }
+
+    private var stage: some View {
+        ZStack(alignment: .topLeading) {
             Canvas { context, size in
-                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(red: 0.91, green: 0.96, blue: 0.87)))
-                context.fill(Path(CGRect(x: 0, y: 144, width: size.width, height: size.height - 144)), with: .color(Color(red: 0.80, green: 0.87, blue: 0.63)))
-                platform(context, center: CGPoint(x: 370, y: 146), width: 180, height: 32)
-                platform(context, center: CGPoint(x: 124, y: 226), width: 230, height: 38)
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(red: 232 / 255, green: 240 / 255, blue: 208 / 255)))
+                for y in stride(from: 0, to: 128, by: 16) {
+                    context.fill(Path(CGRect(x: 0, y: y, width: 512, height: 6)), with: .color(Color(red: 240 / 255, green: 248 / 255, blue: 224 / 255)))
+                }
+                context.fill(Path(CGRect(x: 0, y: 128, width: 512, height: 160)), with: .color(Color(red: 224 / 255, green: 232 / 255, blue: 184 / 255)))
+                context.fill(Path(CGRect(x: 0, y: 128, width: 512, height: 4)), with: .color(Color(red: 208 / 255, green: 224 / 255, blue: 160 / 255)))
+                platform(context, center: CGPoint(x: 384, y: 184), width: 196, height: 32)
+                platform(context, center: CGPoint(x: 112, y: 280), width: 256, height: 48)
             }
-            pokemon(frame.opponent).frame(width: 112, height: 112)
-                .opacity(frame.opponentOpacity).offset(x: frame.opponentX, y: frame.opponentY).position(opponentPoint)
-            pokemon(frame.player).frame(width: 128, height: 128)
-                .opacity(frame.playerOpacity).offset(x: frame.playerX, y: frame.playerY).position(playerPoint)
-            hud(frame.opponent).frame(width: 230).position(x: 124, y: 48)
-            hud(frame.player).frame(width: 230).position(x: 382, y: 196)
+            pokemon(frame.opponent, back: false, x: opponentPoint.x + frame.opponentX,
+                    baseline: HGSSBattleLayout.opponentBaseline + frame.opponentY)
+                .opacity(frame.opponentOpacity)
+            pokemon(frame.player, back: true, x: playerPoint.x + frame.playerX,
+                    baseline: HGSSBattleLayout.playerBaseline + frame.playerY)
+                .opacity(frame.playerOpacity)
+            HGSSBattleWeatherOverlay(weather: frame.weather, tick: frame.spriteTick, reducedMotion: !frame.weatherMotion)
+            HGSSBattleHUD(pokemon: frame.opponent, isPlayer: false)
+                .offset(x: HGSSBattleLayout.opponentHUD.minX + frame.opponentHUDX, y: HGSSBattleLayout.opponentHUD.minY)
+            HGSSBattleHUD(pokemon: frame.player, isPlayer: true)
+                .offset(x: HGSSBattleLayout.playerHUD.minX + frame.playerHUDX, y: HGSSBattleLayout.playerHUD.minY)
             effects
         }
-        .frame(width: 512, height: 244)
+        .frame(width: 512, height: 288)
         .clipped()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(frame.player.name), 체력 \(frame.player.hp). 상대 \(frame.opponent.name), 체력 \(frame.opponent.hp). \(frame.message)")
     }
 
     private func platform(_ context: GraphicsContext, center: CGPoint, width: CGFloat, height: CGFloat) {
@@ -38,27 +74,32 @@ struct HGSSBattleScene: View {
         }
     }
 
-    @ViewBuilder private func pokemon(_ pokemon: GamePokemon) -> some View {
-        if let image = sprite(pokemon.name) {
-            Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
+    @ViewBuilder private func pokemon(_ pokemon: GamePokemon, back: Bool, x: CGFloat, baseline: CGFloat) -> some View {
+        let assetBundle = bundle.bundleURL == Bundle.main.bundleURL ? environmentBundle : bundle
+        if let image = HGSSBattleSpriteStore.image(name: pokemon.name, back: back, tick: frame.spriteTick, bundle: assetBundle) ?? (back ? nil : sprite(pokemon.name)) {
+            // Native pixels ×2 only: APNG canvases can overscan the clipped stage.
+            let width = max(2, floor(image.size.width) * 2)
+            let height = max(2, floor(image.size.height) * 2)
+            Image(nsImage: image).resizable().interpolation(.none)
+                .frame(width: width, height: height)
+                .position(x: HGSSBattleLayout.pixel(x), y: HGSSBattleLayout.pixel(baseline - height / 2))
         } else {
-            Text(pokemon.name).font(HGSS.text(.secondary))
-        }
-    }
-
-    private func hud(_ pokemon: GamePokemon) -> some View {
-        VStack(spacing: 2) {
-            HStack {
-                Text(pokemon.name).font(HGSS.text(.secondary)).lineLimit(1)
-                Spacer(minLength: 2)
-                Text("Lv.\(pokemon.progression.profile.level)").font(HGSS.text(.secondary))
+            VStack(spacing: 0) {
+                Canvas { context, _ in
+                    let rows = ["..xxxx..", ".xxxxxx.", "xxxxxxxx", "xxxxxxxx", "xxxxxxxx", ".xxxxxx.", ".xxxxxx.", "..x..x.."]
+                    for (y, row) in rows.enumerated() {
+                        for (column, cell) in row.enumerated() where cell == "x" {
+                            context.fill(Path(CGRect(x: column * 12, y: y * 12, width: 12, height: 12)), with: .color(HGSS.ink.opacity(0.65)))
+                        }
+                    }
+                }
+                .frame(width: 96, height: 96)
+                Text(PokemonDisplayName.name(for: pokemon.name)).font(HGSS.font(14)).lineLimit(1).frame(width: 144, height: 20)
             }
-            HGSSHPBar(current: pokemon.hp, maximum: pokemon.maxHP)
-            Text("\(pokemon.hp)/\(pokemon.maxHP)").font(HGSS.text(.secondary)).frame(maxWidth: .infinity, alignment: .trailing)
+            .frame(width: 144, height: 116)
+            .position(x: HGSSBattleLayout.pixel(x), y: HGSSBattleLayout.pixel(baseline - 58))
+            .accessibilityLabel("\(PokemonDisplayName.name(for: pokemon.name)), \(back ? "뒷모습" : "정면") 이미지 없음")
         }
-        .padding(6).foregroundStyle(HGSS.ink)
-        .background(HGSSFrame().fill(Color(red: 0.98, green: 0.98, blue: 0.84)))
-        .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
     }
 
     @ViewBuilder private var effects: some View {
@@ -134,15 +175,15 @@ struct HGSSBattleScene: View {
                     context.fill(Path(CGRect(x: x - 4, y: y + 4, width: 12, height: 4)), with: .color(.green))
                 }
             }.allowsHitTesting(false)
-        } else if frame.effect == "capture" {
+        } else if frame.effect == "capture", mode == .wild {
             let travel = min(1, frame.effectProgress / 18)
             let x = playerPoint.x + (opponentPoint.x - playerPoint.x) * travel
-            let y = playerPoint.y + (146 - playerPoint.y) * travel - sin(travel * .pi) * 64
+            let y = playerPoint.y + (184 - playerPoint.y) * travel - sin(travel * .pi) * 64
             let shaking = frame.effectProgress >= 18 && frame.effectProgress < Double(18 + frame.captureShakeFrames)
-            let shake = shaking ? sin((frame.effectProgress - 18) / 12 * .pi * 2) * 10 : 0
+            let shake = shaking ? floor(sin((frame.effectProgress - 18) / 12 * .pi * 2) * 4) * 2 : 0
             let ball = InventoryItem(rawValue: frame.move) ?? .pokeBall
             HGSSResourceSprite(name: ball.hgssSpriteName, size: 60)
-                .rotationEffect(.degrees(shake)).position(x: floor(x / 2) * 2, y: floor(y / 2) * 2)
+                .position(x: floor(x / 2) * 2 + shake, y: floor(y / 2) * 2)
                 .allowsHitTesting(false)
         }
     }

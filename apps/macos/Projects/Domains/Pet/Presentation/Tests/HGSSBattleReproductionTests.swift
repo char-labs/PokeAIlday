@@ -1,0 +1,143 @@
+import AppKit
+import CoreText
+import ImageIO
+import PetDomain
+import SwiftUI
+import Testing
+@testable import PetPresentation
+
+private final class HGSSBattleFixtureResources: NSObject {}
+
+@MainActor
+@Suite(.serialized)
+struct HGSSBattleReproductionTests {
+    private func resources() throws -> Bundle {
+        let bundle = Bundle(for: HGSSBattleFixtureResources.self)
+        for name in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
+            let url = try #require(bundle.url(forResource: name, withExtension: "ttf"))
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        return bundle
+    }
+
+    private func participants() throws -> (GamePokemon, GamePokemon) {
+        var player = try HGSSBattleFixture.pokemon("Charizard", level: 42, moves: ["Flamethrower", "Wing Attack", "Slash", "Dragon Rage"])
+        player.progression = PetProgression(profile: PetProfile(speciesName: "Charizard", level: 42, experience: 4258))
+        player.hp = 64
+        player.moves[0].pp = 8
+        player.moves[1].pp = 22
+        player.moves[2].pp = 0
+        return (player, try HGSSBattleFixture.pokemon("Blastoise", level: 34, moves: ["Water Gun"]))
+    }
+
+    private func screen(_ frame: BattleAnimationFrame, bundle: Bundle,
+                        controls: HGSSBattleCommandScreen.Mode = .main, mode: HGSSBattleMode = .wild) -> some View {
+        VStack(spacing: 0) {
+            HGSSBattleScene(frame: frame, sprite: { _ in nil }, mode: mode, partyCount: 6, bundle: bundle)
+            HGSSBattleCommandScreen(mode: controls, moves: frame.player.moves, partyCount: 6,
+                opponentPartyCount: mode == .wild ? nil : 3, canRun: mode == .wild)
+        }
+        .frame(width: 512, height: 768)
+        .environment(\.colorScheme, .light)
+        .environment(\.hgssAssetBundle, bundle)
+    }
+
+    @Test func impossibleSpeciesAndLevelMoveCombinationsAreRejected() {
+        #expect(throws: HGSSBattleFixture.Failure.self) {
+            try HGSSBattleFixture.pokemon("Bulbasaur", level: 32, moves: ["Ice Beam"])
+        }
+        #expect(throws: HGSSBattleFixture.Failure.self) {
+            try HGSSBattleFixture.pokemon("Charizard", level: 36, moves: ["Flamethrower"])
+        }
+    }
+
+    @Test func fourWeathersAndReducedMotionRenderInsideExistingBattlefield() throws {
+        let bundle = try resources()
+        let (player, opponent) = try participants()
+        for kind in ["sun", "rain", "sandstorm", "hail"] {
+            var frame = BattleAnimationFrame(player: player, opponent: opponent)
+            frame.weather = BattleWeatherState(kind: kind, remainingTurns: 4)
+            frame.spriteTick = 36
+            frame.message = "\(frame.weather?.displayName ?? "날씨")의 효과가 계속되고 있다."
+            let image = try capture(screen(frame, bundle: bundle))
+            #expect(image.width == 512 && image.height == 768)
+            try write(image, name: "hgss-weather-\(kind)")
+            frame.weatherMotion = false
+            try write(capture(screen(frame, bundle: bundle)), name: "hgss-weather-\(kind)-reduced")
+        }
+    }
+
+    @Test func bothScreensRenderActualBackAndFrontAtOriginalPixelScale() throws {
+        let bundle = try resources()
+        let (player, opponent) = try participants()
+        #expect(HGSSBattleSpriteStore.image(name: player.name, back: true, bundle: bundle) != nil)
+        #expect(HGSSBattleSpriteStore.image(name: opponent.name, back: false, bundle: bundle) != nil)
+        for (name, controls, mode) in [
+            ("hgss-battle-main", HGSSBattleCommandScreen.Mode.main, HGSSBattleMode.wild),
+            ("hgss-battle-moves", .moves, .wild),
+            ("hgss-battle-takeover", .takeover, .wild),
+            ("hgss-link-fixture", .linkWaiting, .link),
+        ] {
+            let view = screen(BattleAnimationFrame(player: player, opponent: opponent), bundle: bundle, controls: controls, mode: mode)
+            let image = try capture(view)
+            #expect(image.width == 512 && image.height == 768)
+            try write(image, name: name)
+        }
+        let frame = BattleAnimationFrame(player: player, opponent: opponent)
+        let shell = HGSSGameShell(onClose: {}, dualScreen: true, displayScale: 0.5) { screen(frame, bundle: bundle) }
+        let image = try capture(shell)
+        #expect(image.width == 266 && image.height == 408)
+        try write(image, name: "hgss-battle-compact-panel")
+    }
+
+    @Test func entranceDamageFaintAndCaptureExportAsOffscreenAnimation() throws {
+        let bundle = try resources()
+        let (player, opponent) = try participants()
+        let catalog = try #require(BattleAnimationCatalog.load(bundle: bundle))
+        let entrance = BattleEntranceTimeline(player: player, opponent: opponent, reducedMotion: false)
+        let presentation = BattlePresentation(id: UUID(), player: player, opponent: opponent, events: [
+            .init(kind: "move", side: "player", hpBefore: opponent.hp, hpAfter: 34, maxHP: opponent.maxHP, move: "Flamethrower"),
+            .init(kind: "move", side: "opponent", hpBefore: player.hp, hpAfter: 28, maxHP: player.maxHP, move: "Water Gun"),
+            .init(kind: "capture", side: "opponent", hpBefore: 34, hpAfter: 34, maxHP: opponent.maxHP, move: "pokeBall", shakes: 3, caught: true),
+        ])
+        let timeline = BattleTimeline(presentation, catalog: catalog, reducedMotion: false)
+        let frames = stride(from: 0, through: entrance.totalFrames, by: 4).map { entrance.frame(at: $0) }
+            + stride(from: 0, through: timeline.totalFrames, by: 4).map { timeline.frame(at: $0) }
+        let url = try directory().appendingPathComponent("hgss-battle-reproduction.gif")
+        let destination = try #require(CGImageDestinationCreateWithURL(url as CFURL, "com.compuserve.gif" as CFString, frames.count, nil))
+        CGImageDestinationSetProperties(destination, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+        for frame in frames {
+            let image = try capture(screen(frame, bundle: bundle, controls: .waiting))
+            CGImageDestinationAddImage(destination, image,
+                [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 4.0 / 60]] as CFDictionary)
+        }
+        #expect(CGImageDestinationFinalize(destination))
+        let faint = BattlePresentation(id: UUID(), player: player, opponent: opponent, events: [
+            .init(kind: "faint", side: "opponent", hpBefore: 0, hpAfter: 0, maxHP: opponent.maxHP),
+        ])
+        let faintFrame = BattleTimeline(faint, catalog: catalog, reducedMotion: false).frame(at: 20)
+        try write(try capture(screen(faintFrame, bundle: bundle, controls: .waiting)), name: "hgss-battle-faint")
+        let hit = timeline.frame(at: 24)
+        try write(try capture(screen(hit, bundle: bundle, controls: .waiting)), name: "hgss-battle-hit")
+    }
+
+    private func capture<V: View>(_ view: V) throws -> CGImage {
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 1
+        return try #require(renderer.cgImage)
+    }
+    private func write(_ image: CGImage, name: String) throws {
+        let data = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+        try data.write(to: directory().appendingPathComponent("\(name).png"))
+    }
+    private func directory() throws -> URL {
+        var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) {
+            guard root.path != "/" else { throw CocoaError(.fileNoSuchFile) }
+            root.deleteLastPathComponent()
+        }
+        let url = root.appendingPathComponent("docs/generated/hgss-audit", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+}

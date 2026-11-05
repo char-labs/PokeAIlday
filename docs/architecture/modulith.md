@@ -13,12 +13,15 @@ com.pokeailday
 ├─ progression     XP 반영·레벨·진화·게임 상태 변경
 ├─ roster          보유 포켓몬·파티·아이템
 ├─ battle          Battle Core, 관장/NPC전, 전투 이벤트
-├─ matchmaking     PvP 대기열·매치 생성
+├─ matchmaking     사용자 도전장 송수신 (PvP 매칭·전투 생성은 후속)
 ├─ realtime        최신 저장 버전 projection (WebSocket 전달은 후속 단계)
+├─ distribution    앱 릴리스·최소 지원 build 정책
 └─ platform        HTTP 보안, DB, 관측, 시간, 암호화 어댑터
 ```
 
 현재 구현은 모듈 골격과 `battle` 공개 API, `catalog` 공개 카탈로그 API, `identity` 인증, `gamesync` 세이브 스냅샷·공개 이벤트 경계를 갖는다.
+
+2026-11-05 게임 알림 기능은 `matchmaking`에 도전장 aggregate와 HTTP 송수신을 구현한다. 신뢰할 사용자 이름/계정 행 잠금은 `identity`의 공개 `AccountDirectory` 계약을 사용한다. 도전장 수락은 Battle API를 호출하거나 PvP 전투를 생성하지 않는다. [정책](../domain/battle/invitations.md)을 참고한다.
 
 2026-11-05 다기기 전환은 기존 `gamesync` 안에 활동 수신·범위 원장·서버 성장 계산을 통합한다.
 `usage`/`progression` 패키지로의 향후 분리는 현재 구현으로 주장하지 않는다. 원장·세이브·영수증은
@@ -65,7 +68,7 @@ platform은 기술 어댑터이며 도메인 모듈을 직접 호출하지 않�
 - `usage`는 XP를 직접 변경하지 않고 `UsageAccepted` 이벤트를 발행한다.
 - `progression`만 XP·레벨·진화·게임 상태를 변경한다.
 - `battle`만 전투 상태, 난수, 보상 확정을 변경한다.
-- `matchmaking`은 매치를 만든 뒤 공개 Battle API로만 전투를 생성한다.
+- `matchmaking`의 향후 매칭·전투 생성은 공개 Battle API를 사용해야 한다. 현재 구현된 도전장 수락은 전투를 생성하지 않는다.
 - `realtime`은 이벤트를 전달할 뿐 전투 규칙이나 상태를 변경하지 않는다.
 
 ## 검증·테스트·문서화

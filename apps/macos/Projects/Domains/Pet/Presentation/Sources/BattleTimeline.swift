@@ -32,6 +32,10 @@ struct BattleAnimationFrame {
     var effectProgress = 0.0
     var captureShakeFrames = 0
     var statDelta = 0
+    var spriteTick = 0
+    var playerHUDX: CGFloat = 0, opponentHUDX: CGFloat = 0
+    var weather: BattleWeatherState?
+    var weatherMotion = true
 }
 
 struct BattleTimeline {
@@ -50,6 +54,7 @@ struct BattleTimeline {
         case "capture": return 18 + min(3, event.shakes ?? 0) * 12 + 18
         case "faint", "recovery", "stat": return 30
         case "status": return 20
+        case "weather-start", "weather-tick", "weather-end", "weather-damage": return 36
         default: return profile(event).duration
         }
     }
@@ -57,23 +62,50 @@ struct BattleTimeline {
 
     func frame(at requested: Int) -> BattleAnimationFrame {
         var result = BattleAnimationFrame(player: presentation.player, opponent: presentation.opponent)
+        result.weather = presentation.initialWeather
+        result.weatherMotion = !reducedMotion
+        result.spriteTick = reducedMotion ? 0 : max(0, requested)
         var remaining = max(0, requested)
         for event in presentation.events {
             let count = duration(event)
             let completed = remaining >= count
             let local = min(count, remaining)
             let progress = Double(local) / Double(count)
+            if ["weather-start", "weather-tick", "weather-end"].contains(event.kind) {
+                if let kind = event.weather, let turns = event.weatherTurns {
+                    if event.kind == "weather-end" {
+                        if completed { result.weather = nil }
+                    } else {
+                        result.weather = BattleWeatherState(kind: kind, remainingTurns: turns)
+                    }
+                }
+                result.message = event.message ?? (event.kind == "weather-end" ? "날씨가 원래대로 돌아왔다!" : "\(result.weather?.displayName ?? "날씨")의 효과가 계속되고 있다.")
+                if !completed { break }
+                remaining -= count
+                continue
+            }
             let target = event.kind == "move" ? (event.side == "player" ? "opponent" : "player") : event.side
             result.target = target; result.move = event.move ?? ""
             result.statDelta = event.stages ?? 0
-            let actor = event.side == "player" ? result.player.name : result.opponent.name
-            result.message = event.kind == "move" ? "\(actor)의 \(event.move ?? "기술")!" :
+            let actorPokemon = event.side == "player" ? result.player : result.opponent
+            let actor = PokemonDisplayName.name(for: actorPokemon.name)
+            let technique = actorPokemon.moves.first { $0.name == event.move }.map { MoveDisplayName.name(for: $0) }
+                ?? MoveDisplayName.name(for: event.move ?? "")
+            result.message = event.kind == "move" ? "\(actor)의 \(technique)!" :
                 event.kind == "faint" ? "\(actor)은 쓰러졌다!" :
+                event.kind == "weather-damage" ? "\(actor)은 \(result.weather?.displayName ?? "날씨") 때문에 피해를 입었다!" :
                 event.kind == "capture" ? (completed ? (event.caught == true ? "포켓몬을 잡았다!" : "포켓몬이 볼에서 나왔다!") : "\(InventoryItem(rawValue: event.move ?? "")?.displayName ?? "볼")을 던졌다!") : "\(actor)에게 도구를 사용했다!"
-            if let message = event.message { result.message = message }
+            if let message = event.message {
+                var localized = MoveDisplayName.localizeKnownNames(in: message)
+                if event.kind == "move", let raw = event.move, !raw.isEmpty {
+                    localized = localized.replacingOccurrences(of: raw, with: technique)
+                }
+                result.message = localized
+            }
             if event.critical == true { result.message += " 급소에 맞았다!" }
             var hpProgress = progress
-            if event.kind == "move", !reducedMotion {
+            let weatherMove = ["Sunny Day", "Rain Dance", "Sandstorm", "Hail", "쾌청", "비바라기", "모래바람", "싸라기눈"].contains(event.move ?? "")
+            if event.kind == "move", !reducedMotion, !weatherMove {
                 let p = profile(event)
                 hpProgress = min(1, max(0, Double(local - p.windup - p.attack - p.impact) / Double(p.hp)))
                 if !completed {
@@ -89,6 +121,11 @@ struct BattleTimeline {
                         let shake: CGFloat = hit % 4 < 2 ? -4 : 4
                         if target == "player" { result.playerX = shake } else { result.opponentX = shake }
                     }
+                    if (0..<min(18, p.impact + p.hp)).contains(hit), event.hpAfter < event.hpBefore,
+                       event.missed != true, event.effectiveness != 0 {
+                        let opacity = hit % 6 < 3 ? 0.0 : 1.0
+                        if target == "player" { result.playerOpacity = opacity } else { result.opponentOpacity = opacity }
+                    }
                     if let effect = p.effect, ["flame", "water", "electric", "leaf", "ice", "psychic"].contains(effect),
                        local >= p.windup, local < p.windup + p.attack + p.impact, event.missed != true, event.effectiveness != 0 {
                         result.effect = effect
@@ -96,7 +133,11 @@ struct BattleTimeline {
                     }
                 }
             } else if !completed && !reducedMotion {
-                result.effect = event.kind; result.effectProgress = progress
+                result.effect = weatherMove ? "" : event.kind; result.effectProgress = progress
+                if event.kind == "weather-damage" {
+                    // Residual damage has no attacking actor or invented hit. HP comes only from the receipt.
+                    result.effect = ""
+                }
                 if event.kind == "recovery", event.hpAfter < event.hpBefore { result.effect = "impact" }
                 if event.kind == "capture" {
                     result.effectProgress = Double(local)

@@ -6,6 +6,17 @@ import Testing
 private final class BattleTimelineResources: NSObject {}
 
 struct BattleTimelineTests {
+    @Test func legacyMoveNamesAndServerMessagesAreDisplayedInKorean() {
+        let value = presentation(events: [
+            .init(kind: "move", side: "player", hpBefore: 30, hpAfter: 20, maxHP: 30,
+                  move: "Ice Beam", message: "Ice Beam! 급소에 맞았다!"),
+        ])
+        let frame = BattleTimeline(value, catalog: nil, reducedMotion: false).frame(at: 12)
+        #expect(frame.message.contains("냉동빔"))
+        #expect(!frame.message.contains("Ice Beam"))
+        #expect(frame.move == "Ice Beam")
+    }
+
     @Test func missesAndImmunityNeverAnimateAHit() throws {
         let catalog = try #require(BattleAnimationCatalog.load(bundle: Bundle(for: BattleTimelineResources.self)))
         let cases: [BattleVisualEvent] = [
@@ -73,6 +84,8 @@ struct BattleTimelineTests {
             let frame = timeline.frame(at: index)
             #expect(frame.effect.isEmpty)
             #expect(frame.playerX == 0 && frame.playerY == 0 && frame.opponentX == 0 && frame.opponentY == 0)
+            #expect(frame.playerOpacity == 1 && frame.opponentOpacity == 1)
+            #expect(frame.spriteTick == 0)
         }
         #expect(timeline.frame(at: timeline.totalFrames).opponent.hp == 10)
     }
@@ -104,7 +117,50 @@ struct BattleTimelineTests {
     @Test func unknownMovesPreserveNameAndUseSafeFallback() {
         let value = presentation(events: [.init(kind: "move", side: "player", hpBefore: 30, hpAfter: 15, maxHP: 30, move: "Future Move")])
         let timeline = BattleTimeline(value, catalog: nil, reducedMotion: false)
-        #expect(timeline.frame(at: 12).message.contains("Future Move"))
+        #expect(timeline.frame(at: 12).message.contains("알 수 없는 기술"))
+        #expect(timeline.frame(at: 12).move == "Future Move")
         #expect(timeline.frame(at: 12).playerX == 0)
+    }
+
+    @Test func damageHitBlinksInDiscreteFramesThenRestoresTheSprite() {
+        let value = presentation(events: [.init(kind: "move", side: "player", hpBefore: 30, hpAfter: 10, maxHP: 30, move: "Future Move")])
+        let timeline = BattleTimeline(value, catalog: nil, reducedMotion: false)
+        #expect(timeline.frame(at: 12).opponentOpacity == 0)
+        #expect(timeline.frame(at: 15).opponentOpacity == 1)
+        #expect(timeline.frame(at: 30).opponentOpacity == 1)
+        #expect(timeline.frame(at: 12).spriteTick == 12)
+        #expect(timeline.frame(at: timeline.totalFrames).opponentOpacity == 1)
+        #expect(timeline.frame(at: timeline.totalFrames).opponent.hp == 10)
+    }
+
+    @Test func entranceUsesQuantizedSlidesAndReturnsToCanonicalGeometry() {
+        let value = presentation(events: [])
+        let timeline = BattleEntranceTimeline(player: value.player, opponent: value.opponent, reducedMotion: false)
+        #expect(timeline.frame(at: 0).playerX < 0)
+        #expect(timeline.frame(at: 0).opponentX > 0)
+        for tick in 0...timeline.totalFrames {
+            let frame = timeline.frame(at: tick)
+            for offset in [frame.playerX, frame.playerY, frame.opponentX, frame.opponentY, frame.playerHUDX, frame.opponentHUDX] {
+                #expect(offset.truncatingRemainder(dividingBy: 2) == 0)
+            }
+            #expect(frame.player.hp == value.player.hp && frame.opponent.hp == value.opponent.hp)
+            #expect(frame.playerOpacity == 1 && frame.opponentOpacity == 1)
+        }
+        let final = timeline.frame(at: timeline.totalFrames + 100)
+        #expect(final.playerX == 0 && final.playerY == 0 && final.opponentX == 0 && final.opponentY == 0)
+        #expect(final.playerHUDX == 0 && final.opponentHUDX == 0)
+    }
+
+    @Test func reducedEntranceNeverMovesOrFlashesAndLinkModeNeverClaimsWildEncounter() {
+        let value = presentation(events: [])
+        let timeline = BattleEntranceTimeline(player: value.player, opponent: value.opponent, reducedMotion: true, mode: .link)
+        for tick in 0...timeline.totalFrames {
+            let frame = timeline.frame(at: tick)
+            #expect(frame.playerX == 0 && frame.playerY == 0 && frame.opponentX == 0 && frame.opponentY == 0)
+            #expect(frame.playerHUDX == 0 && frame.opponentHUDX == 0)
+            #expect(frame.playerOpacity == 1 && frame.opponentOpacity == 1)
+            #expect(frame.effect.isEmpty && frame.spriteTick == 0)
+            #expect(!frame.message.contains("야생"))
+        }
     }
 }

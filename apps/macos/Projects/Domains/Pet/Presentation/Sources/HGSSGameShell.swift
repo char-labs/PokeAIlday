@@ -6,18 +6,27 @@ struct HGSSGameShell<Content: View>: View {
     @State private var showsKeyboardHelp = false
     private let content: Content
     private let onClose: () -> Void
+    private let dualScreen: Bool
+    private let displayScale: CGFloat
+    private var canvasHeight: CGFloat { dualScreen ? 768 : 384 }
+    private var renderedSize: CGSize {
+        dualScreen ? HGSSBattlePanelMetrics.size(scale: displayScale) : Self.size
+    }
     private let bezel = Color(red: 0.08, green: 0.29, blue: 0.30)
 
-    init(onClose: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+    init(onClose: @escaping () -> Void, dualScreen: Bool = false, displayScale: CGFloat = 0.625,
+         @ViewBuilder content: () -> Content) {
         self.onClose = onClose
+        self.dualScreen = dualScreen
+        self.displayScale = dualScreen ? (displayScale >= 1 ? 1 : 0.5) : displayScale
         self.content = content()
     }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             HGSSFrame().fill(Color.black.opacity(0.32))
-                .frame(width: 528, height: 428).offset(x: 4, y: 4)
-            HGSSFrame().fill(bezel).frame(width: 528, height: 428)
+                .frame(width: 528, height: canvasHeight + 44).offset(x: 4, y: 4)
+            HGSSFrame().fill(bezel).frame(width: 528, height: canvasHeight + 44)
                 .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
                 .overlay { HGSSFrame().stroke(HGSS.aqua.opacity(0.55), lineWidth: 2).padding(4) }
             HStack(spacing: 8) {
@@ -55,17 +64,17 @@ struct HGSSGameShell<Content: View>: View {
             }
             .frame(width: 512, height: 28)
             .offset(x: 8, y: 8)
-            content.frame(width: 512, height: 384).clipped()
+            content.frame(width: 512, height: canvasHeight).clipped()
                 .offset(x: 8, y: 36)
             if showsKeyboardHelp {
                 HGSSKeyboardHelp(onClose: { showsKeyboardHelp = false }).offset(x: 8, y: 36)
             }
         }
-        .frame(width: 532, height: 432, alignment: .topLeading)
-        .scaleEffect(0.625, anchor: .topLeading)
-        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        .frame(width: 532, height: canvasHeight + 48, alignment: .topLeading)
+        .scaleEffect(displayScale, anchor: .topLeading)
+        .frame(width: renderedSize.width, height: renderedSize.height, alignment: .topLeading)
         .environment(\.colorScheme, .light)
-        .gameKeyboard(priority: 100) { key in
+        .gameKeyboard(priority: 300) { key in
             if key == .help { showsKeyboardHelp.toggle(); return true }
             if showsKeyboardHelp {
                 if key == .cancel || key == .back { showsKeyboardHelp = false }

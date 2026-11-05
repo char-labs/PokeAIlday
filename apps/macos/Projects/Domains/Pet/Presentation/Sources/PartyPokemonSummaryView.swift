@@ -133,7 +133,7 @@ struct PartyPokemonSummaryView: View {
                 ForEach(pokemon.moves.indices, id: \.self) { slot in
                     let move = pokemon.moves[slot]
                     Button { moveCursor = slot; inspectedMove = move } label: {
-                        tableRow(move.displayName ?? move.name, "\(move.pp)/\(move.maxPP)  ▶")
+                        tableRow(MoveDisplayName.name(for: move), "\(move.pp)/\(move.maxPP)  ▶")
                             .overlay { Rectangle().stroke(moveCursor == slot ? HGSS.selection : .clear, lineWidth: 2) }
                     }.buttonStyle(.plain)
                 }

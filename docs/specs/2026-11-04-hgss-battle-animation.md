@@ -1,5 +1,7 @@
 # HGSS battle animation
 
+> Screen layout, native front/back sprites, entry playback and integer-scale dual battle displays are superseded by the [2026-11-05 reproduction spec](2026-11-05-hgss-battle-reproduction.md). The server receipt, outcome and cancellation requirements below remain current. See [research and actual fidelity](../design/hgss-battle-reference.md).
+
 Implement the requested HGSS battle presentation on the fixed 512×384 canvas. Preserve server-owned mechanics. Do not launch the macOS app. Reuse the reference design system and offscreen verification workflow.
 
 ## References and fidelity
@@ -27,4 +29,4 @@ The desktop pet lives in an AppKit nonactivating panel, so SwiftUI ScenePhase/ap
 
 Server tests cover ordered move/counterattack/faint events, actual capture outcome and receipt idempotency. Swift tests cover decoding, timeline boundaries, reduced motion, unknown move fallback, deduplication and offscreen impact rendering. Run API tests, OpenAPI lint, macOS tests/build and layout checks. Do not claim all HGSS move animations or original sound/back sprites are present.
 
-Presentation tests also export `docs/generated/hgss-audit/battle-demo.gif` using illustrative local data. This is a deterministic offscreen animation preview; it does not launch the app or test live network interaction. The single-screen port keeps a 244pt battle stage, a 44pt message area and a 96pt command area; it is not a two-screen emulator. Unknown techniques use the actual name with the generic impact profile, never a fabricated type effect.
+Presentation tests also export `docs/generated/hgss-audit/battle-demo.gif` using illustrative local data. This is a deterministic offscreen animation preview; it does not launch the app or test live network interaction. The original single-screen port used a 244pt stage, 44pt message area and 96pt command area; the reproduction spec now supersedes that layout. Unknown techniques retain their original identifier for the generic impact profile, while the Korean UI displays `알 수 없는 기술` when no registered Korean name exists. No fabricated type effect is assigned.

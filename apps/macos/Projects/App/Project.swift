@@ -10,6 +10,18 @@ let project = Project(
             bundleId: "com.pokeailday.macos",
             deploymentTargets: .macOS("14.0"),
             infoPlist: .extendingDefault(with: [
+                "CFBundleVersion": .string("$(CURRENT_PROJECT_VERSION)"),
+                "CFBundleShortVersionString": .string("$(MARKETING_VERSION)"),
+                "PokeAIldayUpdatesEnabled": .string("$(POKEAILDAY_UPDATES_ENABLED)"),
+                "PokeAIldayUpdateArtifactHosts": .string("$(POKEAILDAY_UPDATE_ARTIFACT_HOSTS)"),
+                "SUFeedURL": .string("$(POKEAILDAY_UPDATE_FEED_URL)"),
+                "SUPublicEDKey": .string("$(POKEAILDAY_UPDATE_PUBLIC_KEY)"),
+                "SURequireSignedFeed": .boolean(true),
+                "SUVerifyUpdateBeforeExtraction": .boolean(true),
+                "SUSignedFeedFailureExpirationInterval": .integer(0),
+                "SUEnableAutomaticChecks": .boolean(false),
+                "SUAutomaticallyUpdate": .boolean(false),
+                "SUEnableSystemProfiling": .boolean(false),
                 "LSApplicationCategoryType": .string("public.app-category.utilities"),
                 "PokeAIldayAPIBaseURL": .string("https://api.pokeailday.example"),
                 "LSUIElement": .boolean(true),
@@ -23,11 +35,18 @@ let project = Project(
             sources: ["Sources/**"],
             resources: ["Resources/**"],
             dependencies: [
+                .project(target: "AppUpdates", path: "../Platform/AppUpdates"),
+                .project(target: "GameNotifications", path: "../Platform/GameNotifications"),
                 .project(target: "PetDomain", path: "../Domains/Pet/Domain"),
                 .project(target: "PetPresentation", path: "../Domains/Pet/Presentation"),
                 .project(target: "DesktopPetWindow", path: "../Platform/DesktopPetWindow"),
                 .project(target: "TokenUsageTracking", path: "../Platform/TokenUsageTracking")
-            ]
+            ],
+            settings: .settings(base: [
+                "CURRENT_PROJECT_VERSION": "1", "MARKETING_VERSION": "0.1.0",
+                "POKEAILDAY_UPDATES_ENABLED": "NO", "POKEAILDAY_UPDATE_FEED_URL": "",
+                "POKEAILDAY_UPDATE_PUBLIC_KEY": "", "POKEAILDAY_UPDATE_ARTIFACT_HOSTS": ""
+            ])
         )
     ]
 )

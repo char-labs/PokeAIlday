@@ -12,6 +12,41 @@ private final class HGSSAuditResources: NSObject {}
 @MainActor
 @Suite(.serialized)
 struct HGSSVisualAuditTests {
+    @Test func invitationInboxRendersEmptyAndPendingOffscreen() throws {
+        _ = try resources()
+        let owner = UUID()
+        let invitation = BattleInvitation(id: UUID(), senderId: UUID(), recipientId: owner,
+            senderName: "밤샘트레이너", recipientName: "나", status: .pending,
+            createdAt: Date(), expiresAt: Date().addingTimeInterval(300))
+        for (name, values) in [("invitation-inbox", [invitation]), ("invitation-empty", [])] {
+            let view = BattleInvitationPanel(owner: owner, invitations: values, busy: false, message: nil,
+                onSend: { _ in }, onRespond: { _, _ in }, onRefresh: {}, onBack: {})
+                .frame(width: 512, height: 384).background(HGSS.aqua).environment(\.colorScheme, .light)
+            // Native TextField/ScrollView need AppKit rasterization; ImageRenderer substitutes a yellow unsupported-view tile.
+            let host = NSHostingView(rootView: view)
+            host.frame = NSRect(x: 0, y: 0, width: 512, height: 384)
+            host.layoutSubtreeIfNeeded()
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let png = try #require(bitmap.representation(using: .png, properties: [:]))
+            try png.write(to: artifactDirectory().appendingPathComponent("\(name).png"))
+        }
+    }
+
+    @Test func updateOfferAndDownloadProgressRenderOffscreen() throws {
+        _ = try resources()
+        let release = AppUpdateRelease(id: UUID(), version: "0.2.0", buildNumber: 2, minimumOSVersion: "14.0.0", architecture: "universal",
+            artifactURL: URL(string: "https://updates.example.test/app.zip")!, artifactBytes: 100, sha256: String(repeating: "a", count: 64),
+            edSignature: Data(repeating: 1, count: 64).base64EncodedString(), releaseNotes: "새 기능과 안정성 개선이 포함되어 있습니다.")
+        var state = AppUpdateDisplayState()
+        state.policy = AppUpdatePolicy(decision: .required, currentBuild: 1, minimumSupportedBuild: 2, policyVersion: 1, targetRelease: release)
+        state.stage = .available; state.visible = true; state.installationConfigured = true
+        try render(HGSSAppUpdateView(state: state, onInstall: {}, onRetry: {}, onLater: {}, onCancel: {}), name: "app-update-required")
+        state.stage = .downloading; state.received = 72; state.total = 100
+        #expect(state.progress == 0.72)
+        try render(HGSSAppUpdateView(state: state, onInstall: {}, onRetry: {}, onLater: {}, onCancel: {}), name: "app-update-progress")
+    }
+
     @Test func learningChoicesAndElementalEffectsFitOffscreen() throws {
         let bundle = try resources()
         let pokemon = GamePokemon(species: "Bulbasaur", level: 25)
@@ -29,20 +64,25 @@ struct HGSSVisualAuditTests {
         try render(MoveLearningPanel(pokemon: learned, move: pending, onLearn: { _, _ in }, onLater: {}), name: "move-learning")
         let catalog = try #require(BattleAnimationCatalog.load(bundle: bundle))
         let image = try pokemonSprite(bundle)
-        for (name, effect) in [("Ember", "flame"), ("Water Gun", "water"), ("Thunderbolt", "electric"), ("Vine Whip", "leaf"), ("Ice Beam", "ice"), ("Psychic", "psychic")] {
-            let value = BattlePresentation(id: UUID(), player: pokemon, opponent: pokemon, events: [
-                .init(kind: "move", side: "player", hpBefore: 70, hpAfter: 50, maxHP: 70, move: name),
+        for (species, level, name, effect) in [
+            ("Charmander", 7, "Ember", "flame"), ("Squirtle", 13, "Water Gun", "water"),
+            ("Pikachu", 26, "Thunderbolt", "electric"), ("Bulbasaur", 9, "Vine Whip", "leaf"),
+            ("Lapras", 32, "Ice Beam", "ice"), ("Kadabra", 40, "Psychic", "psychic"),
+        ] {
+            let actor = try HGSSBattleFixture.pokemon(species, level: level, moves: [name])
+            let value = BattlePresentation(id: UUID(), player: actor, opponent: pokemon, events: [
+                .init(kind: "move", side: "player", hpBefore: pokemon.hp, hpAfter: pokemon.hp - 20, maxHP: pokemon.maxHP, move: name),
             ])
             let frame = BattleTimeline(value, catalog: catalog, reducedMotion: false).frame(at: 20)
             #expect(frame.effect == effect)
-            try render(HGSSBattleScene(frame: frame, sprite: { _ in image }), name: "battle-\(effect)")
+            try render(HGSSBattleScene(frame: frame, sprite: { _ in image }, bundle: bundle), name: "battle-\(effect)")
         }
     }
     @Test func battleImpactAndRecoveryRenderOffscreen() throws {
         let bundle = try resources()
         let image = try pokemonSprite(bundle)
-        let player = GamePokemon(species: "Bulbasaur", level: 25)
-        let opponent = GamePokemon(species: "Bulbasaur", level: 20)
+        let player = try HGSSBattleFixture.pokemon("Bulbasaur", level: 25, moves: ["Tackle"])
+        let opponent = try HGSSBattleFixture.pokemon("Bulbasaur", level: 20, moves: ["Tackle"])
         let catalog = try #require(BattleAnimationCatalog.load(bundle: bundle))
         #expect(catalog.profile(for: "Tackle").lunge == 12)
         #expect(catalog.profile(for: "Unknown").lunge == 0)
@@ -54,18 +94,16 @@ struct HGSSVisualAuditTests {
         let timeline = BattleTimeline(presentation, catalog: catalog, reducedMotion: false)
         for (name, index) in [("battle-impact", 18), ("battle-recovery", 60)] {
             let frame = timeline.frame(at: index)
-            let view = VStack(spacing: 0) {
-                HGSSBattleScene(frame: frame, sprite: { _ in image })
-                Text(frame.message).font(HGSS.text(.secondary)).frame(maxWidth: .infinity, minHeight: 44).background(.white)
-                Spacer()
-            }.background(HGSS.paper).environment(\.hgssAssetBundle, bundle)
+            let view = HGSSBattleScene(frame: frame, sprite: { _ in image }, bundle: bundle)
+                .environment(\.hgssAssetBundle, bundle)
             try render(view, name: name)
         }
-        let wing = BattlePresentation(id: UUID(), player: player, opponent: opponent, events: [
+        let wingActor = try HGSSBattleFixture.pokemon("Charizard", level: 36, moves: ["Wing Attack"])
+        let wing = BattlePresentation(id: UUID(), player: wingActor, opponent: opponent, events: [
             .init(kind: "move", side: "player", hpBefore: 60, hpAfter: 40, maxHP: 60, move: "Wing Attack"),
         ])
         try render(HGSSBattleScene(frame: BattleTimeline(wing, catalog: catalog, reducedMotion: false).frame(at: 24),
-            sprite: { _ in image }), name: "battle-wing")
+            sprite: { _ in image }, bundle: bundle), name: "battle-wing")
         let demo = BattlePresentation(id: UUID(), player: player, opponent: opponent, events: [
             .init(kind: "move", side: "player", hpBefore: 60, hpAfter: 40, maxHP: 60, move: "Tackle"),
             .init(kind: "move", side: "opponent", hpBefore: 70, hpAfter: 55, maxHP: 70, move: "Tackle"),
@@ -78,11 +116,9 @@ struct HGSSVisualAuditTests {
         for index in indices {
             let frame = demoTimeline.frame(at: index)
             let view = VStack(spacing: 0) {
-                HGSSBattleScene(frame: frame, sprite: { _ in image })
-                Text(frame.message).font(HGSS.text(.secondary)).frame(maxWidth: .infinity, minHeight: 44).background(.white)
-                Spacer()
-                Text("배틀 연출 예시").font(HGSS.text(.secondary)).padding(12)
-            }.frame(width: 512, height: 384).background(HGSS.paper).environment(\.colorScheme, .light)
+                HGSSBattleScene(frame: frame, sprite: { _ in image }, bundle: bundle)
+                HGSSBattleCommandScreen(mode: .waiting)
+            }.frame(width: 512, height: 768).background(HGSS.paper).environment(\.colorScheme, .light)
             let renderer = ImageRenderer(content: view)
             renderer.scale = 1
             let cg = try #require(renderer.cgImage)

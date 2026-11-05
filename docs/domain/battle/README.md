@@ -14,3 +14,5 @@
 | [결정론적 난수](deterministic-rng.md) | 시드 커밋, 공정성, 재현 |
 | [상태와 명령](state-and-commands.md) | 턴 전이, 멱등성, 충돌 |
 | [HGSS 확률·규칙 정책](hgss-probability-policy.md) | 포획·조우·배틀 확률, 제품 규칙, 외부 근거 |
+
+- [사용자 배틀 신청: 현재 구현 범위와 정책](invitations.md)

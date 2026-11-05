@@ -84,7 +84,7 @@ struct HGSSHPBar: View {
     let current: Int
     let maximum: Int
     private var color: Color {
-        current * 4 <= maximum ? Color(red: 0.95, green: 0.21, blue: 0.17) :
+        current * 5 <= maximum ? Color(red: 0.95, green: 0.21, blue: 0.17) :
         current * 2 <= maximum ? Color(red: 1, green: 0.77, blue: 0.05) : Color(red: 0.27, green: 0.95, blue: 0.21)
     }
     var body: some View {

@@ -1,9 +1,10 @@
+import AppUpdates
 import Foundation
 import AppKit
 import PetDomain
 import PetPresentation
 import TokenUsageTracking
-import UserNotifications
+import GameNotifications
 
 @MainActor
 final class TokenUsageStore: TokenUsageViewState {
@@ -56,6 +57,7 @@ final class TokenUsageStore: TokenUsageViewState {
     private var nextLearningRefresh = Date.distantPast
     func refreshLearnedMoves() { performGameCommand("refreshLearning") }
     func chooseLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {
+        guard !preparingAppUpdate, !appUpdateBlocked else { return }
         if !game.serverAuthority {
             game.chooseLocalMove(pokemonID: pokemonID, moveID: moveID, slot: slot)
             save()
@@ -71,6 +73,23 @@ final class TokenUsageStore: TokenUsageViewState {
     private let reader = LocalTokenUsageReader()
     private let defaults: UserDefaults
     private let syncClient = GameSyncClient.shared
+    private var preparingAppUpdate = false
+    private var appUpdateBlocked = false
+    func setAppUpdateBlocked(_ blocked: Bool) { appUpdateBlocked = blocked }
+    private let notificationTransport = SystemGameNotificationTransport()
+    private lazy var gameNotifications = GameNotificationCoordinator(transport: notificationTransport, defaults: defaults)
+    @Published private(set) var notificationStatus = "알림 권한 확인 중"
+    @Published private(set) var notificationRoute: GameNotificationRoute?
+    @Published private(set) var notificationMessage: String?
+    @Published private(set) var battleInvitations: [BattleInvitation] = []
+    @Published private(set) var invitationOwnerID: UUID?
+    @Published private(set) var invitationBusy = false
+    @Published private(set) var invitationMessage: String?
+    private var invitationPollInFlight = false
+    private var nextInvitationPoll = Date.distantPast
+    private var sendRequests: [UUID: UUID] = [:]
+    private var notificationOpenID = UUID()
+    private var notificationTask: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
     private var activityWindow = AgentActivityWindow()
     private var hasEstablishedTokenBaseline = false
@@ -105,7 +124,17 @@ final class TokenUsageStore: TokenUsageViewState {
 
     func start() {
         guard refreshTask == nil else { return }
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        notificationTransport.onOpen = { [weak self] id in self?.gameNotifications.open(id) }
+        gameNotifications.onOpen = { [weak self] route in Task { await self?.openGameNotification(route) } }
+        let initialAccount = syncClient.accountIdentifier
+        gameNotifications.switchAccount(initialAccount)
+        Task { [weak self] in
+            guard let self else { return }
+            await self.refreshNotificationPermission(request: true)
+            if let initialAccount, initialAccount == self.syncClient.accountIdentifier {
+                await self.gameNotifications.observe(game: self.sharedAuthoritativeGame ?? self.game, accountId: initialAccount)
+            }
+        }
         refresh()
         Task { await refreshGamePolicy() }
         refreshTask = Task { [weak self] in
@@ -115,6 +144,7 @@ final class TokenUsageStore: TokenUsageViewState {
                 self?.refresh()
                 self?.refreshCount += 1
                 await self?.refreshSharedActivity()
+                await self?.refreshBattleInvitations()
                 if self?.refreshCount.isMultiple(of: 15) == true {
                     await self?.retryGameSaveSync()
                 }
@@ -122,15 +152,19 @@ final class TokenUsageStore: TokenUsageViewState {
         }
     }
 
-    func chooseStarter(_ species: String) { game.chooseStarter(species); save(); refresh() }
+    func chooseStarter(_ species: String) {
+        guard !preparingAppUpdate, !appUpdateBlocked else { return }
+        game.chooseStarter(species); save(); refresh()
+    }
     func chooseActive(_ id: UUID) {
+        guard !preparingAppUpdate, !appUpdateBlocked else { return }
         if game.activitySyncVersion == 1 { performGameCommand("chooseActive", pokemonID: id); return }
         game.chooseActive(id); save()
     }
     func startBattle() { performGameCommand("startBattle") }
     func runAway() {
         performGameCommand("runAway")
-        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["wild-encounter"])
+
         save()
     }
     func useMove(at slot: Int) { performGameCommand("strike", item: String(slot)) }
@@ -165,12 +199,14 @@ final class TokenUsageStore: TokenUsageViewState {
     func useEther() { useItem(.ether, moveSlot: nil) }
     func freeRest() { performGameCommand("rest") }
     func acceptPendingEvolution() {
+        guard !preparingAppUpdate, !appUpdateBlocked else { return }
         if game.activitySyncVersion == 1 { performGameCommand("acceptEvolution"); return }
         game.acceptEvolution()
         save()
         if game.serverAuthority { performGameCommand("refreshLearning") }
     }
     func cancelPendingEvolution() {
+        guard !preparingAppUpdate, !appUpdateBlocked else { return }
         if game.activitySyncVersion == 1 { performGameCommand("cancelEvolution"); return }
         game.cancelEvolution(); save()
     }
@@ -191,6 +227,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     func resolveRosterRelease(releasing id: UUID) {
+        guard !preparingAppUpdate, !appUpdateBlocked else { return }
         if game.serverAuthority { performGameCommand("release", pokemonID: id); return }
         game.resolveRosterRelease(releasing: id, maximumPokemonCount: rosterMaximumPokemonCount)
         save()
@@ -268,6 +305,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func apply(observation: TokenUsageObservation, observedEpochId: String?) {
+        guard !preparingAppUpdate else { return }
         latestActivitySources = observation.activitySources
         if game.activitySyncVersion == 1 {
             activityWindow.record(newlyObservedTokens: observation.newlyObservedTokens)
@@ -298,7 +336,7 @@ final class TokenUsageStore: TokenUsageViewState {
         isAgentActive = activityWindow.isActive()
 
         let previousGame = game
-        let appeared = game.applyTokens(observation.snapshot.totalTokens, createsLocalEncounter: false)
+        _ = game.applyTokens(observation.snapshot.totalTokens, createsLocalEncounter: false)
         if game.serverAuthority, isSignedIn, !hasSyncConflict, game.battle == nil,
            game.pokemon.contains(where: \.needsLearningRefresh), Date() >= nextLearningRefresh {
             nextLearningRefresh = Date().addingTimeInterval(30)
@@ -312,24 +350,41 @@ final class TokenUsageStore: TokenUsageViewState {
            game.lastResolvedAt.map({ Date().timeIntervalSince($0) >= policy.cooldown }) ?? true {
             performGameCommand("encounter")
         }
-        guard appeared, let name = game.pendingEncounter?.pokemon.name else { return }
-        let content = UNMutableNotificationContent()
-        content.title = "Wild Pokémon appeared!"
-        content.body = "\(name) is waiting. Open pokeAIlday to battle."
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "wild-encounter", content: content, trigger: nil))
+        if !game.serverAuthority { observeGrowthNotifications(game) }
+    }
+
+    func prepareForAppUpdate() async throws {
+        preparingAppUpdate = true
+        refreshTask?.cancel(); refreshTask = nil
+        let deadline = Date().addingTimeInterval(10)
+        while gameCommandInFlight || activitySyncInFlight || accountOperationInFlight || invitationBusy {
+            guard Date() < deadline else { throw AppUpdateFailure.localSaveFailed }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        guard !activityQueueFailure, let activityOutbox else { throw AppUpdateFailure.localSaveFailed }
+        try activityOutbox.checkpoint()
+        let data = try JSONEncoder().encode(sharedAuthoritativeGame ?? game)
+        defaults.set(data, forKey: Self.gameKey)
+        guard defaults.synchronize() else { throw AppUpdateFailure.localSaveFailed }
+    }
+
+    func resumeAfterFailedAppUpdate() {
+        preparingAppUpdate = false
+        start()
     }
 
     private func save() {
         guard let data = try? JSONEncoder().encode(sharedAuthoritativeGame ?? game) else { return }
         defaults.set(data, forKey: Self.gameKey)
         Task {
-            guard game.activitySyncVersion != 1, syncClient.isSignedIn, !accountOperationInFlight, !gameCommandInFlight, !syncClient.hasPendingGameCommand else { return }
+            guard !appUpdateBlocked, !preparingAppUpdate, game.activitySyncVersion != 1, syncClient.isSignedIn, !accountOperationInFlight, !gameCommandInFlight, !syncClient.hasPendingGameCommand else { return }
             await syncClient.sync(state: data)
             refreshSyncPresentation()
         }
     }
 
     private func retryGameSaveSync() async {
+        guard !appUpdateBlocked, !preparingAppUpdate else { return }
         if game.activitySyncVersion == 1 { await refreshSharedActivity(); return }
         guard !accountOperationInFlight, !gameCommandInFlight, !syncClient.hasPendingGameCommand, syncClient.isSignedIn, !syncClient.hasPendingConflict,
               let data = try? JSONEncoder().encode(game) else { return }
@@ -339,6 +394,10 @@ final class TokenUsageStore: TokenUsageViewState {
 
     private func refreshSyncPresentation() {
         isSignedIn = syncClient.isSignedIn
+        gameNotifications.switchAccount(isSignedIn ? syncClient.accountIdentifier : nil)
+        if !isSignedIn || invitationOwnerID != syncClient.accountIdentifier {
+            battleInvitations = []; invitationOwnerID = nil; notificationRoute = nil; sendRequests = [:]
+        }
         hasSyncConflict = syncClient.hasPendingConflict
         syncStatus = activityQueueFailure ? "활동 전송 큐를 저장하지 못했습니다. 저장 공간과 접근 권한을 확인해 주세요" : syncClient.syncMessage
     }
@@ -349,7 +408,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func performGameCommand(_ action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil) {
-        guard !accountOperationInFlight, !gameCommandInFlight else { return }
+        guard !preparingAppUpdate, !appUpdateBlocked, !accountOperationInFlight, !gameCommandInFlight else { return }
         if battleControlledElsewhere, ["strike", "capture", "useItem", "runAway"].contains(action) {
             battleFeedback = "다른 기기에서 배틀 중입니다. 이 Mac에서 이어하기를 선택해 주세요"
             return
@@ -371,9 +430,8 @@ final class TokenUsageStore: TokenUsageViewState {
                 refreshSyncPresentation()
                 if syncClient.commandWasSuperseded {
                     battleFeedback = "다른 기기의 최신 상태를 반영했습니다. 행동을 다시 선택해 주세요"
-                } else if action == "claimEncounterNotification", NSApp.isActive,
-                          let name = game.pendingEncounter?.pokemon.name {
-                    showEncounterNotification(name: name)
+                } else if action == "claimEncounterNotification", let id = game.pendingEncounter?.pokemon.id {
+                    showEncounterNotification(id: id)
                 }
                 if action == "useItem", let item, let inventoryItem = InventoryItem(rawValue: item) {
                     recoveryMessage = game.message
@@ -392,6 +450,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func refreshSharedActivity() async {
+        guard !appUpdateBlocked, !preparingAppUpdate else { return }
         guard activityOutbox != nil else { activityQueueFailure = true; refreshSyncPresentation(); return }
         guard !activitySyncInFlight, !accountOperationInFlight, !gameCommandInFlight,
               syncClient.isSignedIn, !syncClient.hasPendingConflict else { return }
@@ -416,7 +475,7 @@ final class TokenUsageStore: TokenUsageViewState {
             if let state = try await syncClient.pollGameSave(), !gameCommandInFlight {
                 try adoptSharedState(state)
             }
-            if NSApp.isActive, game.pendingEncounter != nil, !game.encounterNotificationClaimed, !gameCommandInFlight {
+            if gameNotifications.permission == .allowed, game.pendingEncounter != nil, !game.encounterNotificationClaimed, !gameCommandInFlight {
                 performGameCommand("claimEncounterNotification")
             }
         } catch {
@@ -425,6 +484,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func adoptSharedState(_ state: Data) throws {
+        let previousEncounterID = game.pendingEncounter?.pokemon.id
         game = try JSONDecoder().decode(TrainerGame.self, from: state)
         if confirmedEncounterEpoch != game.encounterEpochId {
             confirmedEncounterEpoch = game.encounterEpochId
@@ -434,6 +494,10 @@ final class TokenUsageStore: TokenUsageViewState {
         persistLocally()
         syncClient.markSynced(state: try JSONEncoder().encode(game))
         if battleControlledElsewhere { battlePresentation = nil }
+        observeGrowthNotifications(game)
+        if game.activitySyncVersion != 1, let id = game.pendingEncounter?.pokemon.id, previousEncounterID != id {
+            showEncounterNotification(id: id)
+        }
     }
 
     private func updateActivityPreview(accountId: UUID) {
@@ -446,10 +510,104 @@ final class TokenUsageStore: TokenUsageViewState {
         game = canonical.activityPreview(credits: credits)
     }
 
-    private func showEncounterNotification(name: String) {
-        let content = UNMutableNotificationContent()
-        content.title = "Wild Pokémon appeared!"
-        content.body = "\(name) is waiting. Open pokeAIlday to battle."
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "wild-encounter", content: content, trigger: nil))
+    private func showEncounterNotification(id: UUID) {
+        guard let owner = syncClient.accountIdentifier, syncClient.isSignedIn else { return }
+        Task { [weak self] in
+            guard let self, self.syncClient.accountIdentifier == owner else { return }
+            await self.gameNotifications.encounter(id: id, accountId: owner)
+        }
+    }
+    private func observeGrowthNotifications(_ state: TrainerGame) {
+        guard let owner = syncClient.accountIdentifier, syncClient.isSignedIn else { return }
+        // Preserve state order across suspension without blocking game synchronization.
+        let previous = notificationTask
+        notificationTask = Task { [weak self] in
+            await previous?.value
+            guard let self, self.syncClient.accountIdentifier == owner, self.syncClient.isSignedIn else { return }
+            await self.gameNotifications.observe(game: state, accountId: owner)
+        }
+    }
+    func refreshNotificationPermission(request: Bool = false) async {
+        await gameNotifications.refreshPermission(requestIfNeeded: request)
+        switch gameNotifications.permission {
+        case .allowed: notificationStatus = gameNotifications.error ?? "알림이 켜져 있습니다"
+        case .denied: notificationStatus = "알림이 꺼져 있습니다. 시스템 설정에서 허용해 주세요."
+        case .notDetermined: notificationStatus = "알림을 허용하면 모험 소식을 받을 수 있어요."
+        }
+    }
+    func openNotificationSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") { NSWorkspace.shared.open(url) }
+    }
+    func refreshBattleInvitations(force: Bool = false) async {
+        guard syncClient.isSignedIn, !accountOperationInFlight, !preparingAppUpdate, !invitationPollInFlight,
+              force || Date() >= nextInvitationPoll, let owner = syncClient.accountIdentifier else { return }
+        invitationPollInFlight = true
+        defer { invitationPollInFlight = false }
+        do {
+            let inbox = try await syncClient.fetchBattleInvitations()
+            guard owner == syncClient.accountIdentifier, inbox.userId == owner, syncClient.isSignedIn else { return }
+            battleInvitations = inbox.invitations; invitationOwnerID = inbox.userId
+            nextInvitationPoll = Date().addingTimeInterval(5)
+            await gameNotifications.invitations(inbox.invitations, accountId: owner)
+            await refreshNotificationPermission()
+        } catch {
+            nextInvitationPoll = Date().addingTimeInterval(30)
+            if force { invitationMessage = "배틀 신청을 불러오지 못했습니다. 다시 시도해 주세요." }
+        }
+    }
+    func sendBattleInvitation(to recipient: UUID) async {
+        guard !appUpdateBlocked, !preparingAppUpdate, !invitationBusy, !accountOperationInFlight, syncClient.isSignedIn,
+              let owner = syncClient.accountIdentifier else { return }
+        invitationBusy = true; defer { invitationBusy = false }
+        let requestID = sendRequests[recipient] ?? UUID(); sendRequests[recipient] = requestID
+        do {
+            _ = try await syncClient.sendBattleInvitation(to: recipient, requestID: requestID)
+            guard syncClient.accountIdentifier == owner else { return }
+            sendRequests.removeValue(forKey: recipient); invitationMessage = "도전장을 보냈어요! 답장을 기다려 볼까요?"
+            await refreshBattleInvitations(force: true)
+        } catch {
+            if syncClient.accountIdentifier == owner { invitationMessage = "신청하지 못했습니다. 상대 ID, 중복 신청 또는 이용 제한을 확인해 주세요. 재시도 시 같은 요청을 사용합니다." }
+        }
+    }
+    func respondBattleInvitation(_ id: UUID, status: BattleInvitation.Status) async {
+        guard !appUpdateBlocked, !preparingAppUpdate, !invitationBusy, !accountOperationInFlight, syncClient.isSignedIn,
+              let owner = syncClient.accountIdentifier else { return }
+        invitationBusy = true; defer { invitationBusy = false }
+        do {
+            _ = try await syncClient.respondBattleInvitation(id, status: status)
+            guard syncClient.accountIdentifier == owner else { return }
+            invitationMessage = status == .accepted ? "도전을 수락했어요! PvP 전투 진행은 추후 제공됩니다." : "도전장을 정리했어요."
+            await refreshBattleInvitations(force: true)
+        } catch {
+            if syncClient.accountIdentifier == owner { invitationMessage = "이미 처리되었거나 만료된 신청입니다. 목록을 다시 확인해 주세요." }
+            await refreshBattleInvitations(force: true)
+        }
+    }
+    private func openGameNotification(_ route: GameNotificationRoute) async {
+        guard !preparingAppUpdate, syncClient.isSignedIn, syncClient.accountIdentifier == route.accountId else { return }
+        let openID = UUID(); notificationOpenID = openID
+        notificationMessage = "최신 모험 소식을 확인하고 있어요."
+        // Never let a delayed request from another account overwrite this account's save.
+        do {
+            if route.kind == .invitation {
+                let inbox = try await syncClient.fetchBattleInvitations()
+                guard notificationOpenID == openID, syncClient.accountIdentifier == route.accountId, inbox.userId == route.accountId else { return }
+                battleInvitations = inbox.invitations; invitationOwnerID = inbox.userId
+            } else {
+                guard !gameCommandInFlight, !accountOperationInFlight, !syncClient.hasPendingGameCommand else {
+                    notificationMessage = "진행 중인 작업이 끝난 뒤 알림을 다시 열어 주세요."; return
+                }
+                if let state = try await syncClient.pollGameSave() {
+                    guard notificationOpenID == openID, !preparingAppUpdate, syncClient.accountIdentifier == route.accountId, !gameCommandInFlight, !accountOperationInFlight else { return }
+                    try adoptSharedState(state)
+                }
+            }
+            guard notificationOpenID == openID, !preparingAppUpdate, syncClient.accountIdentifier == route.accountId else { return }
+            notificationRoute = GameNotificationRoute(id: UUID().uuidString, kind: route.kind, accountId: route.accountId, targetId: route.targetId)
+            notificationMessage = nil
+        } catch {
+            guard notificationOpenID == openID, syncClient.accountIdentifier == route.accountId else { return }
+            notificationMessage = "최신 상태를 확인하지 못했습니다. 연결 후 다시 열어 주세요."
+        }
     }
 }

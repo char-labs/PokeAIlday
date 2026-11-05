@@ -25,7 +25,14 @@ The Pokémon sprite import contains numbered Gen 1 sprite image files and matchi
 ## Battle presentation
 
 - `BattleAnimationCatalog.json`: authored, versioned visual frame profiles for Tackle, Wing Attack, named moves sharing flame/water/electric/leaf/ice/psychic effects, and unknown-move fallback. The timings and drawn impact/wing/healing particles are reconstructions, not extracted ROM scripts or original effect atlases.
-- The renderer reuses the existing loaded Pokémon sprites for both sides. No original back-facing sprite pack, battle sound/music or proprietary move-animation runtime has been bundled.
+- `BattleSprites/hgss-front-{001...151}.png`: 151 unmodified standard HGSS front images, each 80×80 pixels.
+- `BattleSprites/hgss-back-{001...151}.png`: 151 unmodified standard HGSS back images, each 80×80 pixels. Missing backs return nil from the loader so the scene can draw its neutral silhouette; front art is never used to fake a back view.
+- `BattleSprites/hgss-front-animated-{001...151}.png`: 151 unmodified animated-front **APNG** files (not GIFs) from the pinned upstream `animated/` directory. Every file has multiple frames (13–58); no animated front is missing in dex 1–151. No back animation or GIF has been imported or invented.
+- All 453 files come from PokeAPI/sprites commit `1b3b7c0a538dd2226ae08d0d2f8955125075bbd4`, directory [`sprites/pokemon/versions/generation-iv/heartgold-soulsilver`](https://github.com/PokeAPI/sprites/tree/1b3b7c0a538dd2226ae08d0d2f8955125075bbd4/sprites/pokemon/versions/generation-iv/heartgold-soulsilver). Total original image bytes: 3,074,281.
+- The animated canvases are not uniformly 80×80: 106 are 80×80 and the remainder retain their original dimensions up to 134×134. Do not crop or squeeze those animations into an 80×80 box; the scene uses their intrinsic pixel dimensions at integer scale. ImageIO decodes the public APNG frames and the loader samples their recorded durations using a deterministic 60 Hz tick. Motion reduction passes a fixed tick.
+- `BattleSprites/hgss-battle-sprites-manifest.json` records each source path, SHA-256, byte count, original canvas size, frame count and durations. `python3 scripts/import-hgss-battle-sprites.py` verifies every hash, PNG chunk CRC, static canvas and animation-frame bounds. Add `--download` only to intentionally re-import the fixed upstream revision.
+- `HGSSBattleSpriteStore` caches at most 16 decoded sprite sequences, keys them by resource bundle and unique basename, and performs no runtime network access. Nearest-neighbor rendering is selected in the battle scene.
+- This pack contains Pokémon artwork only. No ROM UI atlas, font bitmap, sound/music or proprietary move-animation runtime has been extracted or bundled for this work.
 
 ## License scope
 

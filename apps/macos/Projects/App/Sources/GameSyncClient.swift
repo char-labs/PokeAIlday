@@ -1,6 +1,7 @@
 import AuthenticationServices
 import AppKit
 import CryptoKit
+import AppUpdates
 import Foundation
 import Security
 import PetDomain
@@ -257,6 +258,21 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
 
     func reportDeviceSessionFailure() {
         setSyncMessage("기기 세션 요청에 실패했습니다. 연결과 로그인 상태를 확인해 주세요")
+    }
+
+    func fetchBattleInvitations() async throws -> InvitationInbox {
+        try await refreshSessionIfNeeded()
+        return try await request(path: "/v1/battle-invitations", method: "GET", body: nil, token: Keychain.read(key: sessionKey))
+    }
+    func sendBattleInvitation(to recipient: UUID, requestID: UUID) async throws -> BattleInvitation {
+        try await refreshSessionIfNeeded()
+        return try await request(path: "/v1/battle-invitations", method: "POST",
+            body: ["recipientId": recipient.uuidString, "requestId": requestID.uuidString], token: Keychain.read(key: sessionKey))
+    }
+    func respondBattleInvitation(_ id: UUID, status: BattleInvitation.Status) async throws -> BattleInvitation {
+        try await refreshSessionIfNeeded()
+        return try await request(path: "/v1/battle-invitations/\(id.uuidString)/response", method: "POST",
+            body: ["status": status.rawValue], token: Keychain.read(key: sessionKey))
     }
 
     func fetchDeviceSessions() async throws -> [DeviceInfoPayload] {
@@ -543,6 +559,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         request.httpBody = rawBody
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        AppUpdateIdentity.current.apply(to: &request)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw SyncError.invalidResponse }
         if response.statusCode == 409 {
@@ -551,6 +568,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
             throw SyncError.conflict(current)
         }
         if response.statusCode == 401, token != nil { clearSessionCredentials() }
+        if response.statusCode == 426 { NotificationCenter.default.post(name: AppUpdateCoordinator.requiredNotification, object: data) }
         guard (200..<300).contains(response.statusCode) else { throw SyncError.http(response.statusCode) }
         return try JSONDecoder.syncDecoder.decode(T.self, from: data)
     }
@@ -559,10 +577,12 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         var request = URLRequest(url: baseURL.appending(path: path))
         request.httpMethod = method
         if let token = Keychain.read(key: sessionKey) { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        AppUpdateIdentity.current.apply(to: &request)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw SyncError.invalidResponse }
         if response.statusCode == 404 { return nil }
         if response.statusCode == 401 { clearSessionCredentials() }
+        if response.statusCode == 426 { NotificationCenter.default.post(name: AppUpdateCoordinator.requiredNotification, object: data) }
         guard (200..<300).contains(response.statusCode) else { throw SyncError.http(response.statusCode) }
         return try JSONDecoder.syncDecoder.decode(T.self, from: data)
     }
