@@ -19,14 +19,36 @@ struct PokeAIldayApp: App {
 
 @MainActor
 private final class AppDelegate: NSObject, NSApplicationDelegate {
+    private static let existingPetNotification = Notification.Name("com.pokeailday.macos.showExistingPet")
+    private var instanceLock: SingleInstanceLock?
     private var petPanel: FloatingPetPanel?
     private let petDragHandler = PetDragHandler()
-    private let spriteLoader = PokemonSpriteLoader()
-    private let tokenUsageStore = TokenUsageStore()
-    private let updates = AppUpdateCoordinator(fetch: AppUpdateCoordinator.networkFetch(
+    private lazy var spriteLoader = PokemonSpriteLoader()
+    private lazy var tokenUsageStore = TokenUsageStore()
+    private lazy var updates = AppUpdateCoordinator(fetch: AppUpdateCoordinator.networkFetch(
         baseURL: URL(string: Bundle.main.object(forInfoDictionaryKey: "PokeAIldayAPIBaseURL") as? String ?? "https://api.pokeailday.example")!))
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        do {
+            let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                appropriateFor: nil, create: true)
+            instanceLock = try SingleInstanceLock(at: support.appendingPathComponent("com.pokeailday.macos/instance.lock"))
+            guard instanceLock != nil else {
+                DistributedNotificationCenter.default().postNotificationName(Self.existingPetNotification,
+                    object: nil, userInfo: nil, deliverImmediately: true)
+                NSApp.terminate(nil)
+                return
+            }
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "앱 실행 상태를 확인할 수 없습니다."
+            alert.informativeText = "중복 실행을 방지하기 위해 종료합니다. Application Support 폴더의 접근 권한을 확인해 주세요."
+            alert.runModal()
+            NSApp.terminate(nil)
+            return
+        }
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(showExistingPet),
+            name: Self.existingPetNotification, object: nil)
         for name in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
             if let url = Bundle.main.url(forResource: name, withExtension: "ttf") {
                 CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
@@ -50,6 +72,16 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         petDragHandler.panel = panel
         panel.orderFrontRegardless()
         petPanel = panel
+    }
+
+    @objc private func showExistingPet() {
+        petPanel?.orderFrontRegardless()
+        NSApp.activate()
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showExistingPet()
+        return true
     }
 }
 

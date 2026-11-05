@@ -2,6 +2,7 @@ import ProjectDescription
 
 let project = Project(
     name: "PokeAIlday",
+    packages: [.remote(url: "https://github.com/sparkle-project/Sparkle", requirement: .exact("2.10.1"))],
     targets: [
         .target(
             name: "PokeAIlday",
@@ -12,6 +13,7 @@ let project = Project(
             infoPlist: .extendingDefault(with: [
                 "CFBundleVersion": .string("$(CURRENT_PROJECT_VERSION)"),
                 "CFBundleShortVersionString": .string("$(MARKETING_VERSION)"),
+                "CFBundleIconFile": .string("AppIcon"),
                 "PokeAIldayUpdatesEnabled": .string("$(POKEAILDAY_UPDATES_ENABLED)"),
                 "PokeAIldayUpdateArtifactHosts": .string("$(POKEAILDAY_UPDATE_ARTIFACT_HOSTS)"),
                 "SUFeedURL": .string("$(POKEAILDAY_UPDATE_FEED_URL)"),
@@ -35,6 +37,7 @@ let project = Project(
             sources: ["Sources/**"],
             resources: ["Resources/**"],
             dependencies: [
+                .package(product: "Sparkle"),
                 .project(target: "AppUpdates", path: "../Platform/AppUpdates"),
                 .project(target: "GameNotifications", path: "../Platform/GameNotifications"),
                 .project(target: "PetDomain", path: "../Domains/Pet/Domain"),

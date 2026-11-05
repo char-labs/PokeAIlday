@@ -18,9 +18,13 @@ xcodebuild \
   -scheme PokeAIlday \
   -configuration Release \
   -derivedDataPath "$DERIVED_DATA" \
-  CODE_SIGNING_ALLOWED=NO \
+  CODE_SIGNING_ALLOWED=YES \
+  CODE_SIGN_IDENTITY=- \
   build
 
+codesign --verify --deep --strict "$DERIVED_DATA/Build/Products/Release/PokeAIlday.app"
+test -f "$DERIVED_DATA/Build/Products/Release/PokeAIlday.app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle"
+test -f "$DERIVED_DATA/Build/Products/Release/PokeAIlday.app/Contents/Resources/AppIcon.icns"
 cp -R "$DERIVED_DATA/Build/Products/Release/PokeAIlday.app" "$STAGING_DIRECTORY/pokeAIlday.app"
 ln -s /Applications "$STAGING_DIRECTORY/Applications"
 hdiutil create \
