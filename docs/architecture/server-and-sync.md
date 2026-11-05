@@ -2,13 +2,36 @@
 
 ## 서버 책임
 
-Spring Boot 서버는 GitHub 인증, 기기 세션, XP 이벤트 중복 제거, 게임 상태 동기화, 온라인 전투의 권위 있는 결과를 담당한다. 클라이언트가 계산한 XP나 전투 결과를 신뢰하지 않는다.
+Spring Boot 서버는 GitHub 인증, 기기 세션, 활동 크레딧 중복 제거, 게임 상태 동기화와 전투 결과를 담당한다. 다기기 활성화 이후 성장·조우는 서버가 계산한다. 다만 로컬 CLI 활동은 클라이언트가 보고하는 것으로 서버가 실제 토큰 사용의 진위를 증명하지는 않는다.
 
 ## 영속성 및 삭제
 
 JPA aggregate는 공통 `BaseEntity`에서 생성·수정 시각과 `deleted_at` timestamp soft delete를 상속한다. ID와 `@Version`은 엔터티별로 선언한다. 엔터티 간 관계는 객체 참조 대신 ID 컬럼으로 저장하고, 조회는 `DSLContext`로 필요한 열만 join/projection한다. 데이터베이스 FK와 cascade는 사용하지 않으므로 use case가 참조의 존재·소유권을 검증하고 삭제 시 관련 데이터 생명주기를 명시적으로 처리한다. jOOQ 조회는 soft-deleted aggregate를 직접 제외한다.
 
 ## 동기화 원칙
+
+### 다기기 활동 동기화 (2026-11-05)
+
+기존 저장본 선택은 최초 연결의 기준점 설정으로 남는다. `/v1/game/activity/activate` 이후
+전체 세이브 PUT으로 성장·게임 상태를 덮어쓰지 않고 활동 범위와 명령을 전송한다.
+각 Mac은 비식별 원본 키와 로컬에서 환산한 크레딧 범위를 계정별 영속 큐에 보관한다.
+원본 CLI 로그·프롬프트·응답·경로·원시 토큰 카운터는 업로드하지 않는다.
+
+`game_activity_ranges` 하나를 추가해 원본별 겹치는 범위의 합집합을 계산한다.
+계정별 트랜잭션 잠금 아래 원장·성장·조우·기존 명령 영수증을 함께 확정한다.
+영수증 재시도는 같은 응답을 반환하며, 계정 삭제 시 원장도 기존 삭제 트랜잭션에서 제거한다.
+기존 `processedTokens`는 활성화 후 공유 활동 기준점으로 사용하지 않는다.
+
+계정의 조우 충전 회차는 완료 시 폐쇄된다. 닫힌 회차나 회차 미확인 상태의 늦은 활동은
+성장에만 반영한다. 조우는 계정당 하나이며 활성화된 게임의 출현 조건은 새 활동 75크레딧이다.
+조우 쿨다운은 제거하되 무료 회복 쿨다운은 유지한다. 활성화 이전 레거시 세이브에는 이전 정책이 남는다.
+
+배틀 조작 기기와 증가하는 권한 세대 번호를 세이브 JSON에 보관한다. 다른 Mac에서 이어받으면
+이전 기기의 늦은 공격을 거부한다. 최신 상태 전달은 기존 2초 루프의 polling이며 WebSocket은 구현 범위가 아니다.
+충돌한 행동은 최신 상태를 반영하고 사용자의 재입력을 받는다. 공격·포획을 자동 재실행하지 않는다.
+상세 수락 기준: [다기기 스펙](../specs/2026-11-05-multi-device-activity-design.md).
+
+### 레거시 세이브와 공통 원칙
 
 1. GitHub OAuth로 계정을 연결하고 기기별 세션을 발급한다. GitHub access token은 보관하지 않는다.
 2. macOS 앱은 게임 데이터를 로컬에 먼저 저장한 뒤, 저장 문서 전체를 `expectedVersion`과 함께 전송한다.
@@ -40,14 +63,14 @@ JPA aggregate는 공통 `BaseEntity`에서 생성·수정 시각과 `deleted_at`
 
 ## 오류 계약
 
-| 응답 | 의미 | 클라이언트 처리 |
-| --- | --- | --- |
-| `200` | 세이브 저장 또는 조회 성공 | 응답 스냅샷과 version 적용 |
-| `409 STALE_STATE_VERSION` | 오래된 세이브 버전 | 양쪽 저장본 보존 후 사용자 선택 |
-| `422` | 서버 게임 정책 위반 | 현재 정책을 다시 조회하고 로컬 상태를 사용자에게 설명 |
-| `401/403` | 세션 만료/폐기 | 재인증, 기존 로컬 게임 보존 |
-| `429` | 동기화 빈도 초과 | `Retry-After` 뒤 재시도 |
-| `5xx`/네트워크 오류 | 서버 일시 장애 | 지수 백오프 후 재시도, 로컬 큐 유지 |
+| 응답                      | 의미                       | 클라이언트 처리                                       |
+| ------------------------- | -------------------------- | ----------------------------------------------------- |
+| `200`                     | 세이브 저장 또는 조회 성공 | 응답 스냅샷과 version 적용                            |
+| `409 STALE_STATE_VERSION` | 오래된 세이브 버전         | 양쪽 저장본 보존 후 사용자 선택                       |
+| `422`                     | 서버 게임 정책 위반        | 현재 정책을 다시 조회하고 로컬 상태를 사용자에게 설명 |
+| `401/403`                 | 세션 만료/폐기             | 재인증, 기존 로컬 게임 보존                           |
+| `429`                     | 동기화 빈도 초과           | `Retry-After` 뒤 재시도                               |
+| `5xx`/네트워크 오류       | 서버 일시 장애             | 지수 백오프 후 재시도, 로컬 큐 유지                   |
 
 사용량 원본 이벤트는 30일 후 일별 집계로 압축한다. 압축은 재실행해도 같은 결과가 나오도록 날짜·사용자 범위 단위의 멱등 작업으로 만든다.
 
@@ -70,7 +93,7 @@ DB에는 GitHub 숫자 ID/로그인 이름, 해시된 일회용 코드와 세션
 
 ## Virtual threads and save locking
 
-JVM 25 enables `spring.threads.virtual.enabled=true`. The module-event executor also uses virtual threads, with four concurrent tasks, immediate rejection at capacity, and a 30-second shutdown wait. Persistent event recovery remains responsible for retries after rejected delivery.
+JVM 25 enables `spring.threads.virtual.enabled=true`. The module-event executor uses four virtual-thread workers, a bounded 256-task queue, rejection when the queue is full, and a 30-second shutdown wait. Persistent event recovery remains responsible for retries after rejected delivery.
 
 Save writes and commands acquire a shared local `ReentrantLock` through `GameSaveRepository.lock`. A fixed set of 256 stripes bounds memory usage; hash collisions may serialize unrelated accounts. Acquisition is interruptible. Locks remain held until synchronous Spring transaction completion, including rollback, rather than being released at method return.
 

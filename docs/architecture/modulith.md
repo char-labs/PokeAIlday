@@ -19,6 +19,12 @@ com.pokeailday
 ```
 
 현재 구현은 모듈 골격과 `battle` 공개 API, `catalog` 공개 카탈로그 API, `identity` 인증, `gamesync` 세이브 스냅샷·공개 이벤트 경계를 갖는다.
+
+2026-11-05 다기기 전환은 기존 `gamesync` 안에 활동 수신·범위 원장·서버 성장 계산을 통합한다.
+`usage`/`progression` 패키지로의 향후 분리는 현재 구현으로 주장하지 않는다. 원장·세이브·영수증은
+같은 동기 트랜잭션으로 확정하고 `GameSaveChanged` 후속 projection은 기존 영속 이벤트로 처리한다.
+신규 저장 구조는 `game_activity_ranges` 하나이며 별도 encounter/battle/balance 테이블은 추가하지 않는다.
+상세 경계는 [다기기 스펙](../specs/2026-11-05-multi-device-activity-design.md)을 따른다.
 `gamesync`는 초기 다기기 전환을 위한 JSON 스냅샷을 소유하며, 서버 권위 게임 명령이 추가되면
 각 bounded context의 저장 모델로 점진적으로 이전한다. 게임 기능을 확장할 때는 다음 설계를 기준으로 `roster`를 `collection`으로, `matchmaking`을
 `competition`으로 발전시키고 `device`, `encounter`, `rewards` context를
