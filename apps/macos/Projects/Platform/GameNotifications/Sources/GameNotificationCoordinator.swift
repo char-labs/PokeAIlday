@@ -32,7 +32,10 @@ public final class GameNotificationCoordinator: ObservableObject {
         permission = await transport.permission()
         if requestIfNeeded && permission == .notDetermined {
             do { _ = try await transport.requestPermission(); permission = await transport.permission() }
-            catch { self.error = "알림 권한을 확인하지 못했습니다. 다시 시도해 주세요." }
+            catch {
+                let reason = error as NSError
+                self.error = "알림 권한 요청에 실패했습니다. (\(reason.domain): \(reason.code))"
+            }
         }
     }
     public func open(_ id: String) {
