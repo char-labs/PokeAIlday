@@ -1,5 +1,7 @@
 package com.pokeailday.identity.infrastructure.persistence
 
+import com.pokeailday.identity.AccountDirectory
+import com.pokeailday.identity.AccountProfile
 import com.pokeailday.identity.AuthenticatedDevice
 import com.pokeailday.identity.api.response.DeviceInfoResponse
 import com.pokeailday.identity.application.port.IdentityRepository
@@ -17,7 +19,8 @@ import java.util.UUID
 @Repository
 class JooqIdentityRepository(
     private val dsl: DSLContext,
-) : IdentityRepository {
+) : IdentityRepository,
+    AccountDirectory {
     private val loginCodes = table(name("login_codes"))
     private val sessions = table(name("device_sessions"))
     private val oauthStates = table(name("oauth_states"))
@@ -39,6 +42,29 @@ class JooqIdentityRepository(
     private val githubUserId = field(name("github_user_id"), SQLDataType.BIGINT)
     private val githubLogin = field(name("github_login"), SQLDataType.VARCHAR)
     private val now = currentTimestamp().cast(SQLDataType.INSTANT)
+
+    override fun profiles(ids: Set<UUID>): Map<UUID, AccountProfile> =
+        if (ids.isEmpty()) {
+            emptyMap()
+        } else {
+            dsl
+                .select(id, githubLogin)
+                .from(users)
+                .where(id.`in`(ids))
+                .fetch { AccountProfile(it[id]!!, it[githubLogin]!!) }
+                .associateBy { it.id }
+        }
+
+    override fun lockAccounts(ids: Set<UUID>) {
+        ids.sorted().forEach { accountId ->
+            dsl
+                .select(id)
+                .from(users)
+                .where(id.eq(accountId))
+                .forUpdate()
+                .fetch()
+        }
+    }
 
     override fun deleteAccount(userId: UUID) {
         val devices = dsl.select(deviceId).from(sessions).where(this.userId.eq(userId))

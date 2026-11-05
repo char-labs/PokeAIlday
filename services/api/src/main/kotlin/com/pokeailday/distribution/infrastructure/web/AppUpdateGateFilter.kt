@@ -23,6 +23,8 @@ class AppUpdateGateFilter(
                 (
                     request.method == "POST" && (
                         request.requestURI == "/v1/game/commands" ||
+                            request.requestURI == "/v1/battle-invitations" ||
+                            request.requestURI.startsWith("/v1/battle-invitations/") ||
                             request.requestURI == "/v1/game/activity" || request.requestURI == "/v1/game/activity/activate"
                     )
                 )

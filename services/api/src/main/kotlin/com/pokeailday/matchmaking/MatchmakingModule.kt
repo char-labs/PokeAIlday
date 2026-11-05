@@ -6,6 +6,6 @@ import org.springframework.modulith.PackageInfo
 @PackageInfo
 @ApplicationModule(
     type = ApplicationModule.Type.CLOSED,
-    allowedDependencies = ["battle :: api"],
+    allowedDependencies = ["battle :: api", "identity", "platform :: persistence"],
 )
 internal object MatchmakingModule

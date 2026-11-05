@@ -11,6 +11,77 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /v1/battle-invitations:
+    get:
+      operationId: listBattleInvitations
+      summary: List all active invitations and up to 100 recent invitations for the current account.
+      responses:
+        "200":
+          description: Owned incoming and outgoing invitations; expired state is computed by the server.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvitationInbox" }
+        "401": { description: Device session required. }
+    post:
+      operationId: sendBattleInvitation
+      summary: Send an idempotent five-minute invitation to an existing account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId, recipientId]
+              properties:
+                requestId: { type: string, format: uuid }
+                recipientId: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Created or previously created invitation for this request ID.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BattleInvitation" }
+        "400": { description: Invalid request or self invitation. }
+        "401": { description: Device session required. }
+        "404": { description: Account not found. }
+        "409": { description: Duplicate pending pair or conflicting idempotency key. }
+        "429": { description: Ten sends per minute or ten active outgoing requests exceeded. }
+        "426":
+          description: Minimum supported app build required; send the standard X-PokeAIlday identity headers.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppUpdateResponse" }
+  /v1/battle-invitations/{id}/response:
+    post:
+      operationId: respondBattleInvitation
+      summary: Recipient accepts or declines; sender cancels. Does not start a PvP battle.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [ACCEPTED, DECLINED, CANCELLED] }
+      responses:
+        "200":
+          description: Updated invitation or same authorized terminal response on retry.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BattleInvitation" }
+        "400": { description: Invalid action. }
+        "401": { description: Device session required. }
+        "403": { description: Participant cannot perform this action. }
+        "404": { description: Invitation is missing or belongs to another account. }
+        "409": { description: Already resolved differently or expired. }
+        "426":
+          description: Minimum supported app build required.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppUpdateResponse" }
   /v1/app-updates/check:
     get:
       operationId: checkAppUpdate
@@ -860,3 +931,23 @@ components:
         sha256: { type: string, pattern: "^[a-f0-9]{64}$" }
         edSignature: { type: string }
         releaseNotes: { type: string }
+    InvitationInbox:
+      type: object
+      required: [userId, invitations]
+      properties:
+        userId: { type: string, format: uuid }
+        invitations:
+          type: array
+          items: { $ref: "#/components/schemas/BattleInvitation" }
+    BattleInvitation:
+      type: object
+      required: [id, senderId, recipientId, senderName, recipientName, status, createdAt, expiresAt]
+      properties:
+        id: { type: string, format: uuid }
+        senderId: { type: string, format: uuid }
+        recipientId: { type: string, format: uuid }
+        senderName: { type: string }
+        recipientName: { type: string }
+        status: { type: string, enum: [PENDING, ACCEPTED, DECLINED, CANCELLED, EXPIRED] }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
