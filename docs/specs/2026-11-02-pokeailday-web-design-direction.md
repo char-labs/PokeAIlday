@@ -1,5 +1,7 @@
 # PokeAIlday 웹 디자인 방향
 
+> Superseded: [2026-11-06 개발자 웹 재설계](2026-11-06-developer-web-redesign.md). TokenPet은 안티 레퍼런스로 전환하며 현재 제품의 계정·동기화 및 Desktop 동행 지원을 반영한다.
+
 ## 의도
 
 개발자를 대상으로 macOS 앱을 소개하고 안전한 다운로드로 안내하는 한국어 우선 랜딩 페이지를 설계한다. Claudemon에서 느껴지는 코딩 활동의 게임성, TokenPet의 친근한 동반자와 컬렉션 감각을 참고하되, PokeAIlday의 핵심인 로컬 토큰 사용량에서 펫 성장으로 이어지는 경험을 중심에 둔다.
