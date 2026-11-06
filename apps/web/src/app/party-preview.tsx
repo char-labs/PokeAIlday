@@ -5,37 +5,37 @@ const party = [
     id: "001",
     name: "이상해씨",
     type: "풀 / 독",
-    text: "서두르지 않아도 괜찮아. 오늘의 작업부터 함께 시작하자.",
+    text: "가끔씩 숲을 보는 건 어때?",
   },
   {
     id: "004",
     name: "파이리",
     type: "불꽃",
-    text: "작은 불씨도 계속 자라니까. 다음 작업도 같이 해볼까?",
+    text: "오늘도 불태워볼까?",
   },
   {
     id: "007",
     name: "꼬부기",
     type: "물",
-    text: "잠깐 쉬어가도 좋아. 나는 여기서 기다리고 있을게.",
+    text: "세수 한 번 하고 다시 해보자!",
   },
   {
     id: "025",
     name: "피카츄",
     type: "전기",
-    text: "새로운 아이디어가 떠올랐어? 오늘도 신나게 시작하자!",
+    text: "새로운 아이디어가 떠올랐어? 번개처럼 움직여보자!",
   },
   {
     id: "133",
     name: "이브이",
     type: "노말",
-    text: "어떤 하루가 될지 아직 모르지만, 함께라면 기대돼.",
+    text: "오늘도 진화할 준비되었지?\n어떤 진화를 할 지 궁금해!",
   },
   {
     id: "143",
     name: "잠만보",
     type: "노말",
-    text: "열심히 일한 뒤엔 회복도 필요해. 조금 느긋해져도 괜찮아.",
+    text: "빌드 끝나면 깨워줘…",
   },
 ];
 export default function PartyPreview() {
@@ -62,7 +62,7 @@ export default function PartyPreview() {
             alt={pet.name}
           />
         </div>
-        <span className="field-note">함께할 모험을 상상해 보세요.</span>
+        <span className="field-note">아래에서 포켓몬을 골라보세요.</span>
       </div>
       <div className="game-dialog" aria-live="polite">
         <p>{pet.text}</p>
@@ -83,7 +83,7 @@ export default function PartyPreview() {
         ))}
       </div>
       <p className="preview-caption">
-        웹 소개용 인터랙션 · 실제 앱 화면이 아닙니다.
+        포켓몬을 골라보는 웹 미리보기예요. 실제 앱 화면은 아니에요.
       </p>
     </div>
   );
