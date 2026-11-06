@@ -628,7 +628,8 @@ footer > a:last-child {
   font-family: Galmuri;
   src: url("/fonts/Galmuri11.ttf") format("truetype");
   font-display: swap;
-  font-weight: 100 900;
+  font-weight: 400;
+  font-style: normal;
 }
 :root {
   --bg: #f4f1dd;
@@ -1305,4 +1306,23 @@ nav a:hover {
 
 .game-dialog p {
   white-space: pre-line;
+}
+
+@font-face {
+  font-family: Galmuri;
+  src: url("/fonts/Galmuri11-Bold.ttf") format("truetype");
+  font-display: swap;
+  font-weight: 700;
+  font-style: normal;
+}
+.hero h1,
+h2,
+h3,
+.brand,
+.site-header nav a,
+.button,
+.pet-label strong,
+.party-picker span,
+.faq summary {
+  font-weight: 700;
 }
