@@ -4,59 +4,87 @@ import SwiftUI
 struct HGSSBattleHUD: View {
     let pokemon: GamePokemon
     let isPlayer: Bool
+    var languageOverride: String? = nil
+    @AppStorage("battle-display-language") private var language = "ko"
+    private var english: Bool { (languageOverride ?? language) == "en" }
+    private var displayName: String { english ? pokemon.name : PokemonDisplayName.name(for: pokemon.name) }
 
-    private let cream = Color(red: 248 / 255, green: 248 / 255, blue: 216 / 255)
+    private let cream = Color(white: 0.92)
     private let outline = Color(red: 64 / 255, green: 72 / 255, blue: 64 / 255)
     private var height: CGFloat { isPlayer ? 96 : 64 }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             Canvas { context, _ in
-                let outer = panel(height: height - 6, inset: 0)
-                context.fill(outer.offsetBy(dx: 0, dy: 6), with: .color(Color(red: 104 / 255, green: 112 / 255, blue: 104 / 255)))
-                context.fill(outer, with: .color(outline))
-                context.fill(panel(height: height - 6, inset: 4), with: .color(cream))
-                // Two logical-pixel highlights/shadows, never a rounded modern card.
-                context.fill(Path(CGRect(x: isPlayer ? 22 : 6, y: 4, width: isPlayer ? 230 : 224, height: 2)), with: .color(.white))
-                context.fill(Path(CGRect(x: isPlayer ? 8 : 20, y: height - 12, width: 228, height: 2)), with: .color(Color(red: 184 / 255, green: 184 / 255, blue: 152 / 255)))
+                let outer = panel(height: isPlayer ? 86 : 64, inset: 0)
+                context.fill(outer.offsetBy(dx: 0, dy: 4), with: .color(Color(white: 0.35)))
+                context.fill(outer, with: .color(.white))
+                context.fill(panel(height: isPlayer ? 86 : 64, inset: 2), with: .color(outline))
+                context.fill(panel(height: isPlayer ? 86 : 64, inset: 4), with: .color(cream))
+                context.clip(to: panel(height: isPlayer ? 86 : 64, inset: 4))
+                context.fill(Path(CGRect(x: 0, y: 4, width: 256, height: 10)), with: .color(Color(white: 0.35)))
+                context.fill(Path(CGRect(x: 0, y: 48, width: 256, height: height)), with: .color(Color(white: 0.76)))
+                context.fill(Path(CGRect(x: 0, y: 48, width: 256, height: 2)), with: .color(.white))
+
             }
-            Text(PokemonDisplayName.name(for: pokemon.name))
-                .font(HGSS.text(.secondary))
-                .lineLimit(1).truncationMode(.tail)
-                .frame(width: 140, height: 24, alignment: .leading)
-                .offset(x: isPlayer ? 30 : 18, y: 6)
-            Text("Lv\(pokemon.progression.profile.level)")
-                .font(HGSS.text(.secondary))
-                .frame(width: 66, height: 24, alignment: .trailing)
-                .offset(x: 174, y: 6)
-            healthBar.offset(x: 106, y: 34)
-            if let status = pokemon.status {
-                Text(status.displayName)
-                    .font(HGSS.font(12, bold: true)).foregroundStyle(.white)
-                    .lineLimit(1)
-                    .frame(width: 56, height: 18)
-                    .background(Color(red: 176 / 255, green: 96 / 255, blue: 96 / 255))
-                    .offset(x: isPlayer ? 32 : 20, y: 34)
+            HStack(spacing: 4) {
+                Text(displayName)
+                    .font(HGSS.font(22))
+                    .shadow(color: Color(white: 0.65), radius: 0, x: 2, y: 2)
+                    .lineLimit(1).minimumScaleFactor(0.65)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if pokemon.gender != .genderless {
+                    Text(pokemon.gender == .female ? "♀" : "♂")
+                        .font(HGSS.font(20))
+                        .foregroundStyle(pokemon.gender == .female ? Color(red: 0.90, green: 0.36, blue: 0.30) : Color(red: 0.30, green: 0.46, blue: 0.78))
+                        .frame(width: 16)
+                }
+                HStack(alignment: .bottom, spacing: 2) {
+                    Text("Lv")
+                        .font(HGSS.font(16, bold: true))
+                        .shadow(color: Color(white: 0.65), radius: 0, x: 1, y: 1)
+                    HGSSPartyNumber(value: pokemon.progression.profile.level)
+                        .scaleEffect(1.125, anchor: .trailing)
+                        .colorInvert().colorMultiply(Color(white: 0.65))
+                }
+                .frame(width: 76, height: 24, alignment: .trailing)
+
+            }
+            .frame(width: isPlayer ? 200 : 210, height: 26)
+            .offset(x: isPlayer ? 48 : 18, y: isPlayer ? 18 : 14)
+            healthBar.offset(x: isPlayer ? 116 : 70, y: isPlayer ? 46 : 44)
+            if pokemon.hp <= 0 || pokemon.status != nil {
+                HGSSStatusBadge(status: pokemon.status, fainted: pokemon.hp <= 0, english: english)
+                    .offset(x: isPlayer ? 32 : 10, y: isPlayer ? 46 : 44)
             }
             if isPlayer {
-                Text("\(max(0, pokemon.hp))/\(max(0, pokemon.maxHP))")
-                    .font(HGSS.text(.secondary)).monospacedDigit()
-                    .frame(width: 144, height: 24, alignment: .trailing)
-                    .offset(x: 96, y: 52)
-                Text("EXP").font(HGSS.font(10, bold: true))
-                    .foregroundStyle(Color(red: 56 / 255, green: 104 / 255, blue: 176 / 255))
-                    .frame(width: 28, height: 12).offset(x: 12, y: 78)
+                HStack(spacing: 0) {
+                    HGSSPartyNumber(value: max(0, pokemon.hp))
+                    HGSSPartyArtwork(name: "party-number-slash").frame(width: 16, height: 16)
+                    HGSSPartyNumber(value: max(0, pokemon.maxHP))
+                }
+                .colorInvert().colorMultiply(Color(white: 0.65))
+                .scaleEffect(1.125)
+                .frame(width: 128, height: 18)
+                .background(Color(white: 0.92))
+                .clipShape(HGSSFrame(radius: 2, insetAmount: 0))
+                .offset(x: 120, y: 64)
                 Canvas { context, _ in
-                    context.fill(Path(CGRect(x: 0, y: 0, width: 196, height: 8)), with: .color(outline))
-                    context.fill(Path(CGRect(x: 2, y: 2, width: 192, height: 4)), with: .color(Color(red: 176 / 255, green: 184 / 255, blue: 168 / 255)))
-                    let width = HGSSBattleHUDMetrics.experiencePixels(pokemon) * 2
+                    let rail = CGRect(x: 0, y: 0, width: 208, height: 12)
+                    context.fill(HGSSFrame(radius: 2, insetAmount: 0).path(in: rail), with: .color(.white))
+                    context.fill(Path(CGRect(x: 2, y: 0, width: 204, height: 10)), with: .color(Color(white: 0.30)))
+                    context.fill(Path(CGRect(x: 4, y: 2, width: 200, height: 6)), with: .color(Color(white: 0.48)))
+                    context.fill(Path(CGRect(x: 4, y: 2, width: 200, height: 2)), with: .color(Color(white: 0.70)))
+                    context.fill(Path(CGRect(x: 4, y: 8, width: 200, height: 2)), with: .color(Color(white: 0.82)))
+                    let width = HGSSBattleHUDMetrics.experiencePixels(pokemon, width: 100) * 2
                     if width > 0 {
-                        context.fill(Path(CGRect(x: 2, y: 2, width: width, height: 4)), with: .color(Color(red: 64 / 255, green: 152 / 255, blue: 248 / 255)))
-                        context.fill(Path(CGRect(x: 2, y: 2, width: width, height: 2)), with: .color(Color(red: 128 / 255, green: 208 / 255, blue: 248 / 255)))
+                        context.fill(Path(CGRect(x: 4, y: 2, width: width, height: 6)), with: .color(Color(red: 48 / 255, green: 112 / 255, blue: 224 / 255)))
+                        context.fill(Path(CGRect(x: 4, y: 2, width: width, height: 2)), with: .color(Color(red: 128 / 255, green: 184 / 255, blue: 248 / 255)))
+                        context.fill(Path(CGRect(x: 4, y: 6, width: width, height: 2)), with: .color(Color(red: 40 / 255, green: 88 / 255, blue: 184 / 255)))
                     }
                 }
-                .frame(width: 196, height: 8)
-                .clipShape(HGSSFrame(radius: HGSS.Radius.bar, insetAmount: 0)).offset(x: 44, y: 80)
+                .frame(width: 208, height: 12)
+                .offset(x: 44, y: 84)
             }
         }
         .foregroundStyle(outline)
@@ -73,19 +101,29 @@ struct HGSSBattleHUD: View {
     private var healthBar: some View {
         ZStack(alignment: .leading) {
             Canvas { context, _ in
-                context.fill(Path(CGRect(x: 0, y: 0, width: 134, height: 16)), with: .color(outline))
-                context.fill(Path(CGRect(x: 32, y: 2, width: 100, height: 12)), with: .color(.white))
-                context.fill(Path(CGRect(x: 34, y: 4, width: 96, height: 8)), with: .color(Color(red: 64 / 255, green: 72 / 255, blue: 72 / 255)))
+                context.fill(Path(CGRect(x: 0, y: 0, width: 134, height: 16)), with: .color(Color(white: 0.55)))
+                context.fill(Path(CGRect(x: 2, y: 2, width: 130, height: 12)), with: .color(Color(white: 0.28)))
+                context.fill(Path(CGRect(x: 32, y: 4, width: 98, height: 10)), with: .color(Color(white: 0.70)))
+                context.fill(Path(CGRect(x: 34, y: 4, width: 96, height: 8)), with: .color(.white))
                 let width = HGSSBattleHUDMetrics.healthPixels(current: pokemon.hp, maximum: pokemon.maxHP) * 2
                 if width > 0 {
                     context.fill(Path(CGRect(x: 34, y: 4, width: width, height: 8)), with: .color(healthColor))
-                    context.fill(Path(CGRect(x: 34, y: 4, width: width, height: 2)), with: .color(.white.opacity(0.7)))
+                    context.fill(Path(CGRect(x: 34, y: 4, width: width, height: 2)), with: .color(.white.opacity(0.4)))
                 }
             }
-            Text("HP").font(HGSS.font(14, bold: true)).foregroundStyle(Color(red: 248 / 255, green: 200 / 255, blue: 48 / 255))
-                .frame(width: 30, height: 16)
+            Canvas { context, _ in
+                // Bold, integer-pixel HP: lettering matching the narrow original label.
+                let rows = ["101011100", "101010101", "111011100", "101010001", "101010000"]
+                for (y, row) in rows.enumerated() {
+                    for (x, cell) in row.enumerated() where cell == "1" {
+                        let rect = CGRect(x: 2 + x * 3, y: 2 + y * 3, width: 3, height: 3)
+                        context.fill(Path(rect), with: .color(Color(red: 1, green: 0.84, blue: 0.20)))
+                    }
+                }
+            }
+            .frame(width: 32, height: 20)
         }
-        .frame(width: 134, height: 16)
+        .frame(width: 134, height: 20)
         .clipShape(HGSSFrame(radius: HGSS.Radius.bar, insetAmount: 0))
     }
 
@@ -98,18 +136,20 @@ struct HGSSBattleHUD: View {
     }
 
     private func panel(height: CGFloat, inset: CGFloat) -> Path {
-        let points: [CGPoint]
-        if isPlayer {
-            points = [CGPoint(x: 20 + inset, y: inset), CGPoint(x: 256 - inset, y: inset),
-                      CGPoint(x: 256 - inset, y: height - inset), CGPoint(x: inset, y: height - inset),
-                      CGPoint(x: inset, y: 20 + inset)]
-        } else {
-            points = [CGPoint(x: inset, y: inset), CGPoint(x: 232 - inset, y: inset),
-                      CGPoint(x: 252 - inset, y: 20), CGPoint(x: 252 - inset, y: height - inset),
-                      CGPoint(x: 20 + inset, y: height - inset), CGPoint(x: inset, y: height - 20)]
-        }
+        // HGSS panels taper toward the battlefield; the lower tip stays on the pixel grid.
+        let points: [CGPoint] = [
+            CGPoint(x: 0, y: 0), CGPoint(x: 232, y: 0),
+            CGPoint(x: 236, y: 4), CGPoint(x: 244, y: height - 10),
+            CGPoint(x: 256, y: height - 4), CGPoint(x: 256, y: height),
+            CGPoint(x: 0, y: height),
+        ]
         return Path { path in
-            path.addLines(points)
+            for (index, point) in points.enumerated() {
+                let x = inset + point.x * (256 - inset * 2) / 256
+                let y = inset + point.y * (height - inset * 2) / height
+                let mapped = CGPoint(x: isPlayer ? 256 - x : x, y: y)
+                if index == 0 { path.move(to: mapped) } else { path.addLine(to: mapped) }
+            }
             path.closeSubpath()
         }
     }
@@ -122,22 +162,65 @@ struct HGSSBattleMessageBox: View {
         ZStack(alignment: .topLeading) {
             Canvas { context, _ in
                 for (rect, color) in [
-                    (CGRect(x: 0, y: 0, width: 512, height: 96), Color(red: 64 / 255, green: 72 / 255, blue: 64 / 255)),
-                    (CGRect(x: 4, y: 4, width: 504, height: 88), Color(red: 192 / 255, green: 144 / 255, blue: 32 / 255)),
-                    (CGRect(x: 6, y: 6, width: 500, height: 84), Color(red: 248 / 255, green: 216 / 255, blue: 96 / 255)),
-                    (CGRect(x: 10, y: 10, width: 492, height: 76), Color.white),
+                    (CGRect(x: 0, y: 0, width: 512, height: 96), Color(white: 0.22)),
+                    (CGRect(x: 4, y: 4, width: 504, height: 88), Color(red: 216 / 255, green: 192 / 255, blue: 112 / 255)),
+                    (CGRect(x: 6, y: 6, width: 500, height: 84), Color(white: 0.42)),
+                    (CGRect(x: 14, y: 10, width: 484, height: 76), Color.white),
                 ] {
-                    context.fill(HGSSFrame(radius: HGSS.Radius.panel, insetAmount: 0).path(in: rect), with: .color(color))
+                    context.fill(HGSSFrame(radius: 2, insetAmount: 0).path(in: rect), with: .color(color))
                 }
             }
             Text(text).font(HGSS.text()).foregroundStyle(HGSS.ink)
                 .lineLimit(2).lineSpacing(2)
                 .shadow(color: HGSS.slate.opacity(0.4), radius: 0, x: 2, y: 2)
-                .frame(width: 464, height: 64, alignment: .topLeading)
+                .frame(width: 440, height: 64, alignment: .topLeading)
                 .offset(x: 24, y: 16)
         }
         .frame(width: 512, height: 96)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)
+    }
+}
+
+/// Shared 24×10 DS-pixel status plate. Healthy Pokémon do not render a plate.
+struct HGSSStatusBadge: View {
+    let status: BattleStatus?
+    var fainted = false
+    var english = false
+
+    private var label: String {
+        if fainted { return english ? "FNT" : "기절" }
+        guard let status else { return "" }
+        if !english { return status.displayName }
+        switch status {
+        case .sleep: return "SLP"
+        case .freeze: return "FRZ"
+        case .paralysis: return "PAR"
+        case .burn: return "BRN"
+        case .poison: return "PSN"
+        }
+    }
+    private var color: Color {
+        if fainted { return Color(red: 0.60, green: 0.24, blue: 0.20) }
+        switch status {
+        case .poison: return Color(red: 0.55, green: 0.24, blue: 0.66)
+        case .paralysis: return Color(red: 0.48, green: 0.30, blue: 0.02)
+        case .burn: return Color(red: 0.75, green: 0.23, blue: 0.13)
+        case .freeze: return Color(red: 0.12, green: 0.38, blue: 0.52)
+        case .sleep: return Color(white: 0.32)
+        case nil: return .clear
+        }
+    }
+    var body: some View {
+        if fainted || status != nil {
+            Text(label).font(.custom("Galmuri9", fixedSize: 18))
+                .foregroundStyle(.white)
+                .frame(width: 48, height: 20)
+                .background(color)
+                .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.35)).frame(height: 2) }
+                .overlay(alignment: .bottom) { Rectangle().fill(.black.opacity(0.25)).frame(height: 2) }
+                .clipShape(HGSSFrame(radius: 2, insetAmount: 0))
+                .accessibilityLabel(fainted ? "기절" : status?.displayName ?? "")
+        }
     }
 }

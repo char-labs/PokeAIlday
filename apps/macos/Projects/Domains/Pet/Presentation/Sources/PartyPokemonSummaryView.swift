@@ -51,8 +51,12 @@ struct PartyPokemonSummaryView: View {
                     Image(nsImage: sprite).resizable().interpolation(.none).scaledToFit()
                         .frame(width: 102, height: 102).accessibilityHidden(true)
                 }
-                Text(pokemon.hp == 0 ? "기절" : pokemon.status?.displayName ?? "정상")
-                    .font(HGSS.font(16))
+                if pokemon.hp == 0 {
+                    Text("기절").font(HGSS.font(16))
+                } else if let status = pokemon.status {
+                    Text(status.displayName).font(HGSS.font(16))
+                }
+                if let item = pokemon.heldItemDisplayName { Text(item).font(HGSS.font(12)).lineLimit(1) }
                 Text(isActive ? "대표 펫" : "보유 포켓몬").font(HGSS.font(14))
                     .padding(4).background(HGSS.slate.opacity(0.35))
               }
@@ -74,7 +78,7 @@ struct PartyPokemonSummaryView: View {
         .font(HGSS.font(16))
         .buttonStyle(HGSSButtonStyle())
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(pokemon.name) 상태")
+        .accessibilityLabel("\(PokemonDisplayName.name(for: pokemon.name)) 상태")
         .overlay {
             if let inspectedMove {
                 MoveInformationPanel(move: inspectedMove, onClose: { self.inspectedMove = nil })
@@ -119,7 +123,7 @@ struct PartyPokemonSummaryView: View {
         VStack(alignment: .leading, spacing: 0) {
             switch page {
             case .condition:
-                tableRow("성격", pokemon.serverStats?.nature ?? "기록 없음")
+                tableRow("성격", NatureDisplayName.name(for: pokemon.serverStats?.nature))
                 tableRow("특성", pokemon.ability?.summary ?? "기록 없음")
                 tableRow("상태", pokemon.hp == 0 ? "기절" : pokemon.status?.displayName ?? "정상")
                 tableRow("HP", "\(pokemon.hp)/\(pokemon.maxHP)")

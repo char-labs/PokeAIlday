@@ -57,8 +57,10 @@ let project = Project(
             product: .unitTests,
             bundleId: "com.pokeailday.macos.sync-client-tests",
             deploymentTargets: .macOS("14.0"),
-            sources: ["Sources/GameSyncClient.swift", "Sources/PendingPvpAction.swift", "Sources/PokemonSpriteLoader.swift", "Sources/GameSyncPayloads.swift", "Sources/JSONValue.swift", "Sources/Keychain.swift", "Tests/**"],
+            sources: ["Sources/GameSyncClient.swift", "Sources/PendingPvpAction.swift", "Sources/PokemonSpriteLoader.swift", "Sources/GameSyncPayloads.swift", "Sources/JSONValue.swift", "Sources/Keychain.swift", "Sources/TokenUsageStore.swift", "Sources/DesktopActivityMonitor.swift", "Tests/**"],
             dependencies: [
+                .project(target: "TokenUsageTracking", path: "../Platform/TokenUsageTracking"),
+                .project(target: "GameNotifications", path: "../Platform/GameNotifications"),
                 .project(target: "AppUpdates", path: "../Platform/AppUpdates"),
                 .project(target: "PetDomain", path: "../Domains/Pet/Domain"),
                 .project(target: "PetPresentation", path: "../Domains/Pet/Presentation")

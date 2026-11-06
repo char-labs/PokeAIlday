@@ -18,8 +18,8 @@ enum HGSSBattleLayout {
     static let playerTarget = CGPoint(x: 128, y: 220)
     static let opponentTarget = CGPoint(x: 384, y: 120)
     // Fixed feet baselines keep different APNG canvas sizes from moving the platform.
-    static let playerBaseline: CGFloat = 300
-    static let opponentBaseline: CGFloat = 200
+    static let playerBaseline: CGFloat = 284
+    static let opponentBaseline: CGFloat = 184
 
     static func pixel(_ value: CGFloat) -> CGFloat { floor(value / 2) * 2 }
 }

@@ -11,7 +11,7 @@ struct HGSSGymChallengeView: View {
     let onStart: (GymBadge) -> Void
     @Environment(\.hgssAssetBundle) private var assetBundle
 
-    private var tier: Int { game.verifiedGymBadgeTier }
+    private var tier: Int { game.gymBadgeTier }
     private var next: GymBadge? { GymBadge.next(after: tier) }
 
     var body: some View {

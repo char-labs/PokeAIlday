@@ -50,18 +50,18 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
                             .buttonStyle(.plain)
                             .disabled(!option.canUse)
                             .help(RecoveryReason.description(option.reason))
-                            .accessibilityLabel("\(pokemon.name), \(RecoveryReason.description(option.reason))")
+                            .accessibilityLabel("\(PokemonDisplayName.name(for: pokemon.name)), \(RecoveryReason.description(option.reason))")
                         }
                     }
                 }
                 if let target = options.targets.first(where: { $0.pokemonId == selectedPokemonID }), target.canUse,
                    let pokemon = store.game.pokemon.first(where: { $0.id == target.pokemonId }) {
                     if target.moves.isEmpty {
-                        Button("\(pokemon.name)에게 \(item.displayName) 사용") {
+                        Button("\(PokemonDisplayName.name(for: pokemon.name))에게 \(item.displayName) 사용") {
                             onUse(target.pokemonId, nil)
                         }
                     } else {
-                        Text("\(pokemon.name)의 기술을 선택하세요").fontWeight(.bold)
+                        Text("\(PokemonDisplayName.name(for: pokemon.name))의 기술을 선택하세요").fontWeight(.bold)
                         ForEach(target.moves, id: \.slot) { move in
                             HStack {
                                     Text("\(MoveDisplayName.name(for: move.name)) · PP \(move.pp)/\(move.maxPP)").monospacedDigit()
@@ -69,7 +69,7 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
                                 if !move.canUse { Text(RecoveryReason.description(move.reason)).font(HGSS.font(14)) }
                                 Button("사용") { onUse(target.pokemonId, move.slot) }
                                     .disabled(!move.canUse)
-                                    .accessibilityLabel("\(pokemon.name)의 \(MoveDisplayName.name(for: move.name))에 \(item.displayName) 사용")
+                                    .accessibilityLabel("\(PokemonDisplayName.name(for: pokemon.name))의 \(MoveDisplayName.name(for: move.name))에 \(item.displayName) 사용")
                             }
                         }
                     }

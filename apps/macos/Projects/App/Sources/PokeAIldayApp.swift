@@ -1,5 +1,6 @@
 import AppUpdates
 import AppKit
+import Combine
 import DesktopPetWindow
 import PetDomain
 import PetPresentation
@@ -22,6 +23,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let existingPetNotification = Notification.Name("com.pokeailday.macos.showExistingPet")
     private var instanceLock: SingleInstanceLock?
     private var petPanel: FloatingPetPanel?
+    private var petSizeSubscription: AnyCancellable?
     private let petDragHandler = PetDragHandler()
     private lazy var spriteLoader = PokemonSpriteLoader()
     private lazy var tokenUsageStore = TokenUsageStore()
@@ -56,19 +58,35 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NSApp.setActivationPolicy(.accessory)
 
-        tokenUsageStore.setAppUpdateBlocked(updates.state.blocksGameplay)
         tokenUsageStore.start()
-        updates.prepareForInstallation = { [weak tokenUsageStore] in
-            guard let tokenUsageStore else { throw AppUpdateFailure.localSaveFailed }
-            try await tokenUsageStore.prepareForAppUpdate()
+        // Online release policy/cache must not block a serverless profile.
+        if !tokenUsageStore.isLocalOnly {
+            tokenUsageStore.setAppUpdateBlocked(updates.state.blocksGameplay)
+            updates.prepareForInstallation = { [weak tokenUsageStore] in
+                guard let tokenUsageStore else { throw AppUpdateFailure.localSaveFailed }
+                try await tokenUsageStore.prepareForAppUpdate()
+            }
+            updates.installationFailed = { [weak tokenUsageStore] in tokenUsageStore?.resumeAfterFailedAppUpdate() }
+            Task { await updates.check() }
         }
-        updates.installationFailed = { [weak tokenUsageStore] in tokenUsageStore?.resumeAfterFailedAppUpdate() }
-        Task { await updates.check() }
 
         let panel = FloatingPetPanel(
-            content: UpdateAwarePetView(store: tokenUsageStore, updates: updates, move: petDragHandler.move,
-                sprite: spriteLoader.image, metrics: spriteLoader.metrics, menuIcon: spriteLoader.menuIcon)
+            content: Group {
+                if tokenUsageStore.isLocalOnly {
+                    PetView(tokenUsageStore: tokenUsageStore, movePet: petDragHandler.move,
+                            sprite: spriteLoader.image, spriteMetrics: spriteLoader.metrics, menuIcon: spriteLoader.menuIcon)
+                } else {
+                    UpdateAwarePetView(store: tokenUsageStore, updates: updates, move: petDragHandler.move,
+                        sprite: spriteLoader.image, metrics: spriteLoader.metrics, menuIcon: spriteLoader.menuIcon)
+                }
+            }
         )
+        petSizeSubscription = tokenUsageStore.$game
+            .map { $0.active != nil }
+            .removeDuplicates()
+            .sink { [weak panel] hasPokemon in
+                panel?.setContentSize(PetSurfaceMetrics.size(hasPokemon: hasPokemon))
+            }
         petDragHandler.panel = panel
         panel.orderFrontRegardless()
         petPanel = panel

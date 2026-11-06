@@ -20,7 +20,7 @@ struct HGSSBattleCommandScreen: View {
     var canRun = true
     var runDisabledReason: String? = nil
     var runTitle = "도망"
-    var partyHelp = "포켓몬의 정보를 확인합니다. 배틀 중 교대는 지원하지 않습니다"
+    var partyHelp = "포켓몬 정보 확인 · 교대 불가"
     var unavailableMoveReason: String? = nil
     var message: String? = nil
     var onFight: () -> Void = {}
@@ -150,7 +150,7 @@ struct HGSSBattleCommandScreen: View {
         case .main: return "방향키 · Enter 선택"
         case .moves: return "사용할 기술을 선택하세요"
         case .pendingEncounter: return "야생 포켓몬과 배틀할까요?"
-        case .waiting: return "서버 응답을 기다리고 있습니다"
+        case .waiting: return "잠시 기다려 주세요"
         case .takeover: return "다른 기기에서 배틀 중입니다"
         case .linkWaiting: return "통신 상대를 기다리고 있습니다"
         }
@@ -211,25 +211,26 @@ struct HGSSBattleCommandScreen: View {
         if moves.indices.contains(index) {
             let move = moves[index]
             Button { onMove(index) } label: {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text(MoveDisplayName.name(for: move))
                         .font(HGSS.text())
                         .lineLimit(2)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                        .frame(width: 192, height: 44, alignment: .center)
                     HStack(spacing: 4) {
                         Text(typeName(move.type))
                         Spacer(minLength: 0)
                         Text("PP \(max(0, move.pp))/\(max(0, move.maxPP))")
                     }
                     .font(HGSS.text(.secondary))
+                    .lineLimit(1)
+                    .frame(width: 192, height: 22)
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
+                .frame(width: 192, height: 72)
                 .frame(width: 232, height: 112)
             }
             .buttonStyle(HGSSCommandButtonStyle(color: typeColor(move.type), selected: selectedIndex == index, darkLettering: true))
             .disabled(!canAct || !canFight || move.pp <= 0 || !isExecutable(move))
-            .help(!isExecutable(move) ? unavailableMoveReason ?? "이 기술의 특수 규칙은 아직 지원하지 않습니다" : move.pp <= 0 ? "PP가 부족합니다" : MoveDisplayName.name(for: move))
+            .help(!isExecutable(move) ? unavailableMoveReason ?? "배틀에서 사용할 수 없는 기술입니다" : move.pp <= 0 ? "PP가 부족합니다" : MoveDisplayName.name(for: move))
         } else {
             Text("—")
                 .font(HGSS.text())
@@ -244,7 +245,7 @@ struct HGSSBattleCommandScreen: View {
         if let message, !message.isEmpty { return message }
         guard moves.indices.contains(selectedIndex) else { return "B · Esc 취소" }
         let move = moves[selectedIndex]
-        if !isExecutable(move) { return unavailableMoveReason ?? "이 기술의 특수 규칙은 아직 지원하지 않습니다" }
+        if !isExecutable(move) { return unavailableMoveReason ?? "배틀에서 사용할 수 없는 기술입니다" }
         if move.pp <= 0 { return "PP가 부족합니다" }
         return "\(typeName(move.type)) · B / Esc 취소"
     }

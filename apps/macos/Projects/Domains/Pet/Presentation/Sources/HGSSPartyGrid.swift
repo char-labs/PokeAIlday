@@ -50,19 +50,20 @@ struct HGSSPartyCard<Sprite: View>: View {
                 .overlay(alignment: .bottom) { Rectangle().fill(.black.opacity(0.25)).frame(height: 2) }
                 .clipShape(HGSSFrame(radius: HGSS.Radius.bar, insetAmount: 0))
                 .offset(x: 126, y: 52)
-            HStack(spacing: 0) {
-                HGSSPartyArtwork(name: "party-number-level").frame(width: 32, height: 16)
-                HGSSPartyNumber(value: pokemon.progression.profile.level)
-            }.offset(x: 10, y: 68)
+            if pokemon.hp <= 0 || pokemon.status != nil {
+                HGSSStatusBadge(status: pokemon.status, fainted: pokemon.hp <= 0)
+                    .offset(x: 10, y: 66)
+            } else {
+                HStack(spacing: 0) {
+                    HGSSPartyArtwork(name: "party-number-level").frame(width: 32, height: 16)
+                    HGSSPartyNumber(value: pokemon.progression.profile.level)
+                }.offset(x: 10, y: 68)
+            }
             HGSSPartyNumber(value: pokemon.hp)
                 .frame(width: 48, alignment: .trailing).offset(x: 112, y: 68)
             HGSSPartyArtwork(name: "party-number-slash").frame(width: 16, height: 16)
                 .offset(x: 168, y: 68)
             HGSSPartyNumber(value: pokemon.maxHP).offset(x: 184, y: 68)
-            if pokemon.hp == 0 || pokemon.status != nil {
-                Text(pokemon.hp == 0 ? "기절" : pokemon.status?.displayName ?? "")
-                    .font(HGSS.font(12)).foregroundStyle(.yellow).offset(x: 86, y: 38)
-            }
             if pokemon.learning?.pending.isEmpty == false {
                 Text("!").font(HGSS.text()).foregroundStyle(.yellow).offset(x: 70, y: 4)
             }
@@ -71,7 +72,7 @@ struct HGSSPartyCard<Sprite: View>: View {
         .foregroundStyle(.white)
         .accessibilityElement(children: .ignore)
         .contentShape(Rectangle())
-        .accessibilityLabel("\(PokemonDisplayName.name(for: pokemon.name)), 레벨 \(pokemon.progression.profile.level), HP \(pokemon.hp)/\(pokemon.maxHP)\(isActive ? ", 대표 포켓몬" : "")")
+        .accessibilityLabel("\(PokemonDisplayName.name(for: pokemon.name)), 레벨 \(pokemon.progression.profile.level), HP \(pokemon.hp)/\(pokemon.maxHP), \(pokemon.hp <= 0 ? "기절" : pokemon.status?.displayName ?? "정상")\(isActive ? ", 대표 포켓몬" : "")")
     }
 }
 

@@ -9,8 +9,8 @@ import GameNotifications
 @MainActor
 final class TokenUsageStore: TokenUsageViewState {
     @Published private(set) var game: TrainerGame
-    @Published private(set) var isSignedIn: Bool
-    @Published private(set) var hasSyncConflict: Bool
+    @Published private(set) var isSignedIn = false
+    @Published private(set) var hasSyncConflict = false
     @Published private(set) var syncStatus: String?
     @Published private(set) var connectionPhase: GameConnectionPhase = .local
     @Published private(set) var connectionIssue: String?
@@ -20,12 +20,12 @@ final class TokenUsageStore: TokenUsageViewState {
     var firstPokemonGuide: String? { game.pokemon.first { $0.id == guidePokemonID }?.name }
     var canChooseStarter: Bool {
         AdventureOnboardingPolicy.canStart(hasPokemon: !game.pokemon.isEmpty,
-            busy: accountOperationInFlight || gameCommandInFlight || appUpdateBlocked || preparingAppUpdate,
+            busy: localSaveBlocked || accountOperationInFlight || gameCommandInFlight || appUpdateBlocked || preparingAppUpdate,
             conflict: hasSyncConflict, requiresReview: isSignedIn && syncClient.requiresSaveReview)
     }
     func dismissFirstPokemonGuide() {
         guidePokemonID = nil
-        defaults.removeObject(forKey: Self.guideKey)
+        defaults.removeObject(forKey: isLocalOnly ? "local-first-pokemon-guide-id" : Self.guideKey)
     }
     func dismissConnectionIssue() { connectionIssue = nil }
     @Published private(set) var deviceSessions: [DeviceSessionSummary] = []
@@ -40,6 +40,7 @@ final class TokenUsageStore: TokenUsageViewState {
     func takeBattleControl() { performGameCommand("takeControl") }
 
     func endAccountSession(deletingAccount: Bool) async {
+        guard !isLocalOnly else { return }
         guard !accountOperationInFlight, !gameCommandInFlight else { return }
         accountOperationInFlight = true
         defer { accountOperationInFlight = false }
@@ -73,12 +74,19 @@ final class TokenUsageStore: TokenUsageViewState {
     }
     @Published private(set) var gymEntranceOpponentID: UUID?
     @Published private(set) var battlePresentation: BattlePresentation?
+    @Published private(set) var localBattleSteps: [LocalBattleStep] = []
+    func advanceLocalBattleDialogue() {
+        guard !localBattleSteps.isEmpty else { return }
+        localBattleSteps.removeFirst()
+        if localBattleSteps.isEmpty { battleFeedback = nil }
+    }
     @Published private(set) var battleFeedback: String?
     private var battlePresentationGate = BattlePlaybackGate()
     private var nextLearningRefresh = Date.distantPast
     func refreshLearnedMoves() { performGameCommand("refreshLearning") }
     func chooseLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {
         guard !preparingAppUpdate, !appUpdateBlocked else { return }
+        if isLocalOnly { changeLocal { $0.chooseLocalMove(pokemonID: pokemonID, moveID: moveID, slot: slot) }; return }
         if !game.serverAuthority {
             game.chooseLocalMove(pokemonID: pokemonID, moveID: moveID, slot: slot)
             save()
@@ -91,14 +99,69 @@ final class TokenUsageStore: TokenUsageViewState {
     }
     private var recoveryRequestID = UUID()
     private var encounterPolicy: (xp: Int, cooldown: TimeInterval)?
-    private let reader = LocalTokenUsageReader()
+    private let reader: LocalTokenUsageReader
     private let tokenScan = TokenUsageScan()
     private let defaults: UserDefaults
-    private let syncClient = GameSyncClient.shared
+    // v0.1.0: keep online adapters dormant; never initialize credentials/outbox in local mode.
+    let isLocalOnly = true
+    private lazy var syncClient = GameSyncClient.shared
+    private var localSave: LocalGameSaveStore?
+    private var localSaveBlocked = false
+    private static let localOwner = UUID(uuidString: "DA6F4234-13BC-4F97-BC47-301001000001")!
+
+    private func changeLocal(_ change: (inout TrainerGame) -> Void) {
+        guard localBattleSteps.isEmpty, !localSaveBlocked, !preparingAppUpdate, !appUpdateBlocked, let localSave else { return }
+        var next = game
+        change(&next)
+        guard next != game else { return }
+        do {
+            try localSave.save(next)
+            game = next
+            observeGrowthNotifications(next)
+        } catch {
+            connectionIssue = "모험을 저장하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인해 주세요. 변경은 적용하지 않았습니다."
+        }
+    }
+
+    func exportLocalSave() {
+        guard isLocalOnly, !localSaveBlocked else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "PokeAIlday-local-backup.json"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try JSONEncoder().encode(LocalGameSaveStore.Snapshot(game: game)).write(to: url, options: .atomic)
+            accountMessage = "백업을 내보냈습니다."
+        } catch { accountMessage = "백업을 내보내지 못했습니다. 저장 위치를 확인해 주세요." }
+    }
+
+    func importLocalSave() {
+        guard isLocalOnly, let localSave, game.battle == nil else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            var restored = try localSave.decode(Data(contentsOf: url)).game
+            let confirmation = NSAlert()
+            confirmation.messageText = "이 백업으로 현재 로컬 모험을 교체할까요?"
+            confirmation.informativeText = "현재 모험은 직전 백업으로 보존됩니다. 온라인 저장은 변경하지 않습니다."
+            confirmation.addButton(withTitle: "복원"); confirmation.addButton(withTitle: "취소")
+            guard confirmation.runModal() == .alertFirstButtonReturn else { return }
+            // The imported Mac's token counter is not this Mac's counter.
+            restored.establishTokenBaseline(reader.readObservation().snapshot.totalTokens, resetsGrowth: false)
+            try localSave.restore(restored)
+            localSaveBlocked = false
+            connectionIssue = nil
+            game = restored
+            hasEstablishedTokenBaseline = true
+            desktopActivity.reset()
+            dismissFirstPokemonGuide()
+            accountMessage = "백업을 복원했습니다."
+        } catch { accountMessage = "호환되는 로컬 백업이 아닙니다. 현재 모험은 그대로 유지했습니다." }
+    }
     private var preparingAppUpdate = false
     private var appUpdateBlocked = false
     func setAppUpdateBlocked(_ blocked: Bool) { appUpdateBlocked = blocked }
-    private let notificationTransport = SystemGameNotificationTransport()
+    private let notificationTransport: any GameNotificationTransport
     private lazy var gameNotifications = GameNotificationCoordinator(transport: notificationTransport, defaults: defaults)
     @Published private(set) var notificationStatus = "알림 권한 확인 중"
     @Published private(set) var notificationRoute: GameNotificationRoute?
@@ -131,8 +194,34 @@ final class TokenUsageStore: TokenUsageViewState {
     private var epochBoundaryPending = false
     private static let gameKey = "trainer-game"
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, localSaveURL: URL? = nil, notificationTransport: (any GameNotificationTransport)? = nil, reader: LocalTokenUsageReader = LocalTokenUsageReader()) {
         self.defaults = defaults
+        self.reader = reader
+        self.notificationTransport = notificationTransport ?? SystemGameNotificationTransport()
+        if isLocalOnly {
+            game = TrainerGame()
+            isSignedIn = false
+            hasSyncConflict = false
+            syncStatus = "이 Mac에 저장하는 모험"
+            serverStoreOffers = StoreCatalog.offers
+            do {
+                let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+                let bundleID = Bundle.main.bundleIdentifier ?? "com.pokeailday.macos"
+                let profileDirectory = bundleID == "com.pokeailday.macos" ? "PokeAIlday" : bundleID
+                let store = LocalGameSaveStore(url: localSaveURL ?? support.appendingPathComponent("\(profileDirectory)/local-v1/game.json"))
+                localSave = store
+                if let loaded = try store.load() {
+                    game = loaded.snapshot.game
+                    game.performLocalCommand("refreshLearning")
+                    if loaded.recoveredFromBackup { connectionIssue = "저장 파일을 읽지 못해 직전 정상 백업을 불러왔습니다." }
+                }
+                guidePokemonID = AdventureOnboardingPolicy.guideID(storedID: defaults.string(forKey: "local-first-pokemon-guide-id"), ownedIDs: game.pokemon.map(\.id))
+            } catch {
+                localSaveBlocked = true
+                connectionIssue = "로컬 저장을 열지 못했습니다. 원본을 보존했습니다. 저장 폴더와 백업을 확인해 주세요."
+            }
+            return
+        }
         let loadedGame = defaults.data(forKey: Self.gameKey).flatMap { try? JSONDecoder().decode(TrainerGame.self, from: $0) } ?? TrainerGame()
         game = loadedGame
         guidePokemonID = AdventureOnboardingPolicy.guideID(storedID: defaults.string(forKey: Self.guideKey), ownedIDs: loadedGame.pokemon.map(\.id))
@@ -156,8 +245,21 @@ final class TokenUsageStore: TokenUsageViewState {
 
     func start() {
         guard refreshTask == nil else { return }
-        notificationTransport.onOpen = { [weak self] id in self?.gameNotifications.open(id) }
+        (notificationTransport as? SystemGameNotificationTransport)?.onOpen = { [weak self] id in self?.gameNotifications.open(id) }
         gameNotifications.onOpen = { [weak self] route in Task { await self?.openGameNotification(route) } }
+        if isLocalOnly {
+            gameNotifications.switchAccount(Self.localOwner)
+            Task { await refreshNotificationPermission(request: true) }
+            refresh()
+            refreshTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(2))
+                    guard !Task.isCancelled else { return }
+                    self?.refresh()
+                }
+            }
+            return
+        }
         let initialAccount = syncClient.accountIdentifier
         gameNotifications.switchAccount(initialAccount)
         Task { [weak self] in
@@ -187,6 +289,15 @@ final class TokenUsageStore: TokenUsageViewState {
 
     func chooseStarter(_ species: String) {
         guard canChooseStarter else { return }
+        if isLocalOnly {
+            // Selection is the start of growth, not launch or time spent browsing starters.
+            let tokenBaseline = reader.readObservation().snapshot.totalTokens
+            changeLocal { $0.chooseLocalStarter(species, tokenBaseline: tokenBaseline) }
+            guidePokemonID = game.activeID
+            defaults.set(game.activeID?.uuidString, forKey: "local-first-pokemon-guide-id")
+            refresh()
+            return
+        }
         game.chooseStarter(species)
         if let pokemon = game.active {
             guidePokemonID = pokemon.id
@@ -196,6 +307,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
     func chooseActive(_ id: UUID) {
         guard !preparingAppUpdate, !appUpdateBlocked else { return }
+        if isLocalOnly { changeLocal { $0.chooseActive(id) }; return }
         if game.activitySyncVersion == 1 { performGameCommand("chooseActive", pokemonID: id); return }
         game.chooseActive(id); save()
     }
@@ -210,6 +322,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
     func useMove(at slot: Int) { performGameCommand("strike", item: String(slot)) }
     func resolveVictory(capture: Bool) {
+        if isLocalOnly { changeLocal { $0.resolveVictory(capture: capture) }; return }
         guard game.activitySyncVersion != 1 else { return }
         game.resolveVictory(capture: capture); save()
     }
@@ -220,6 +333,10 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     func loadRecoveryOptions(for item: InventoryItem) async {
+        if isLocalOnly {
+            recoveryOptions = RecoveryItemOptions.local(item: item, game: game)
+            return
+        }
         let id = UUID()
         recoveryRequestID = id
         recoveryOptions = nil
@@ -241,6 +358,7 @@ final class TokenUsageStore: TokenUsageViewState {
     func freeRest() { performGameCommand("rest") }
     func acceptPendingEvolution() {
         guard !preparingAppUpdate, !appUpdateBlocked else { return }
+        if isLocalOnly { changeLocal { $0.acceptEvolution() }; return }
         if game.activitySyncVersion == 1 { performGameCommand("acceptEvolution"); return }
         game.acceptEvolution()
         save()
@@ -248,11 +366,13 @@ final class TokenUsageStore: TokenUsageViewState {
     }
     func cancelPendingEvolution() {
         guard !preparingAppUpdate, !appUpdateBlocked else { return }
+        if isLocalOnly { changeLocal { $0.cancelEvolution() }; return }
         if game.activitySyncVersion == 1 { performGameCommand("cancelEvolution"); return }
         game.cancelEvolution(); save()
     }
 
     func resolveSyncConflict(useServer: Bool) {
+        guard !isLocalOnly else { return }
         guard !accountOperationInFlight, !gameCommandInFlight, !appUpdateBlocked,
               useServer || !game.pokemon.isEmpty else { return }
         if let data = syncClient.resolveConflict(useServer: useServer),
@@ -271,12 +391,14 @@ final class TokenUsageStore: TokenUsageViewState {
 
     func resolveRosterRelease(releasing id: UUID) {
         guard !preparingAppUpdate, !appUpdateBlocked else { return }
+        if isLocalOnly { changeLocal { $0.resolveRosterRelease(releasing: id) }; return }
         if game.serverAuthority { performGameCommand("release", pokemonID: id); return }
         game.resolveRosterRelease(releasing: id, maximumPokemonCount: rosterMaximumPokemonCount)
         save()
     }
 
     func signInAndSync() async {
+        guard !isLocalOnly else { return }
         guard !accountOperationInFlight, !gameCommandInFlight, !appUpdateBlocked, !preparingAppUpdate else { return }
         accountOperationInFlight = true
         connectionPhase = .checking
@@ -305,6 +427,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     func restoreAdventure() async {
+        guard !isLocalOnly else { return }
         guard !accountOperationInFlight, !gameCommandInFlight, !appUpdateBlocked, !preparingAppUpdate else { return }
         accountOperationInFlight = true
         connectionPhase = .checking
@@ -320,6 +443,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     func retryConnection() async {
+        guard !isLocalOnly else { return }
         guard !connectionRetryInFlight, !accountOperationInFlight, !gameCommandInFlight, !appUpdateBlocked, !preparingAppUpdate else { return }
         connectionRetryInFlight = true
         defer { connectionRetryInFlight = false }
@@ -333,6 +457,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func refreshGamePolicy() async {
+        guard !isLocalOnly else { return }
         if let catalog = try? await syncClient.fetchWildCatalog() {
             encounterPolicy = (catalog.rules.encounterXP, TimeInterval(catalog.rules.encounterCooldownSeconds ?? catalog.rules.cooldownSeconds))
             serverStoreOffers = (catalog.rules.balls + catalog.rules.items).compactMap { offer in
@@ -346,6 +471,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     func refreshDeviceSessions() async {
+        guard !isLocalOnly else { return }
         do {
             deviceSessions = try await syncClient.fetchDeviceSessions().map {
                 DeviceSessionSummary(id: $0.deviceId, deviceName: $0.deviceName, lastSeenAt: $0.lastSeenAt)
@@ -357,6 +483,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     func revokeDeviceSession(_ id: UUID) async {
+        guard !isLocalOnly else { return }
         do {
             if id == syncClient.currentDeviceIdentifier { try activityOutbox?.suspendCollection() }
             try await syncClient.revokeDeviceSession(id)
@@ -379,9 +506,24 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func apply(observation: TokenUsageObservation, observedEpochId: String?) {
-        guard !preparingAppUpdate else { return }
+        guard !preparingAppUpdate, !localSaveBlocked, !appUpdateBlocked, localBattleSteps.isEmpty else { return }
         desktopActivity.observe(cliObserved: observation.newlyObservedTokens > 0,
             enabled: !appUpdateBlocked && game.battle == nil && pvpBattle?.isActive != true)
+        if isLocalOnly {
+            activityWindow.record(newlyObservedTokens: observation.newlyObservedTokens)
+            isAgentActive = activityWindow.isActive() || desktopActivity.isActive
+            let first = !hasEstablishedTokenBaseline
+            hasEstablishedTokenBaseline = true
+            let heartbeat = desktopActivity.heartbeat()
+            let oldEncounter = game.pendingEncounter?.pokemon.id
+            changeLocal { next in
+                if first && next.processedTokens < 0 { next.establishTokenBaseline(observation.snapshot.totalTokens, resetsGrowth: false) }
+                _ = next.applyTokens(observation.snapshot.totalTokens)
+                if let heartbeat { next.applyDesktopActivity(seconds: heartbeat.seconds) }
+            }
+            if let id = game.pendingEncounter?.pokemon.id, id != oldEncounter { showEncounterNotification(id: id) }
+            return
+        }
         latestActivitySources = observation.activitySources
         if game.activitySyncVersion == 1 {
             activityWindow.record(newlyObservedTokens: observation.newlyObservedTokens)
@@ -438,6 +580,11 @@ final class TokenUsageStore: TokenUsageViewState {
             guard Date() < deadline else { throw AppUpdateFailure.localSaveFailed }
             try await Task.sleep(for: .milliseconds(50))
         }
+        if isLocalOnly {
+            guard !localSaveBlocked, let localSave else { throw AppUpdateFailure.localSaveFailed }
+            try localSave.save(game)
+            return
+        }
         guard !activityQueueFailure, let activityOutbox else { throw AppUpdateFailure.localSaveFailed }
         try activityOutbox.checkpoint()
         let data = try JSONEncoder().encode(sharedAuthoritativeGame ?? game)
@@ -451,6 +598,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func save() {
+        guard !isLocalOnly else { return }
         guard let data = persistLocally(), !game.pokemon.isEmpty else { return }
         Task {
             guard !appUpdateBlocked, !preparingAppUpdate, game.activitySyncVersion != 1, syncClient.isSignedIn, !accountOperationInFlight, !gameCommandInFlight, !syncClient.hasPendingGameCommand else { return }
@@ -460,6 +608,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func retryGameSaveSync() async {
+        guard !isLocalOnly else { return }
         guard !appUpdateBlocked, !preparingAppUpdate, !game.pokemon.isEmpty, !syncClient.requiresSaveReview else { return }
         if game.activitySyncVersion == 1 { await refreshSharedActivity(); return }
         guard !accountOperationInFlight, !gameCommandInFlight, !syncClient.hasPendingGameCommand, syncClient.isSignedIn, !syncClient.hasPendingConflict,
@@ -469,6 +618,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func refreshSyncPresentation() {
+        guard !isLocalOnly else { return }
         isSignedIn = syncClient.isSignedIn
         gameNotifications.switchAccount(isSignedIn ? syncClient.accountIdentifier : nil)
         if !isSignedIn || invitationOwnerID != syncClient.accountIdentifier {
@@ -492,6 +642,31 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func performGameCommand(_ action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil) {
+        if isLocalOnly {
+            guard localBattleSteps.isEmpty else { return }
+            let before = game
+            var steps: [LocalBattleStep] = []
+            changeLocal { $0.performLocalCommand(action, item: item, pokemonID: pokemonID, moveSlot: moveSlot, onStep: { steps.append($0) }) }
+            if game != before {
+                if let player = game.active, let oldOpponent = before.battle?.wild,
+                   (game.battle == nil || game.battle?.wild.id != oldOpponent.id),
+                   ["strike", "capture", "useItem"].contains(action) {
+                    let opponent = steps.last?.opponent ?? oldOpponent
+                    for page in game.message.split(separator: "\n") {
+                        steps.append(.init(player: player, opponent: opponent,
+                                           message: String(page), gymID: before.battle?.gym?.gymId))
+                    }
+                }
+                localBattleSteps = steps
+            }
+            battleFeedback = ["startBattle", "startGym", "strike", "capture", "runAway", "forfeitGym", "switchGym"].contains(action) && !game.message.isEmpty ? game.message : nil
+            if action == "startGym" { gymEntranceOpponentID = game.battle?.wild.id }
+            if action == "useItem", let item, let value = InventoryItem(rawValue: item) {
+                recoveryOptions = .local(item: value, game: game)
+                recoveryMessage = game.message
+            }
+            return
+        }
         guard pvpBattle?.isActive != true else { pvpMessage = "통신대전이 끝난 뒤 변경할 수 있습니다."; return }
         guard !preparingAppUpdate, !appUpdateBlocked, !accountOperationInFlight, !gameCommandInFlight else { return }
         if battleControlledElsewhere, ["strike", "capture", "useItem", "runAway", "switchGym", "forfeitGym"].contains(action) {
@@ -546,6 +721,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func refreshSharedActivity() async {
+        guard !isLocalOnly else { return }
         guard !appUpdateBlocked, !preparingAppUpdate, !game.pokemon.isEmpty, !syncClient.requiresSaveReview else { return }
         guard pvpBattle?.isActive != true else { return }
         guard activityOutbox != nil else { activityQueueFailure = true; refreshSyncPresentation(); return }
@@ -614,6 +790,10 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func showEncounterNotification(id: UUID) {
+        if isLocalOnly {
+            Task { await gameNotifications.encounter(id: id, accountId: Self.localOwner) }
+            return
+        }
         guard let owner = syncClient.accountIdentifier, syncClient.isSignedIn else { return }
         Task { [weak self] in
             guard let self, self.syncClient.accountIdentifier == owner else { return }
@@ -621,6 +801,14 @@ final class TokenUsageStore: TokenUsageViewState {
         }
     }
     private func observeGrowthNotifications(_ state: TrainerGame) {
+        if isLocalOnly {
+            let previous = notificationTask
+            notificationTask = Task { [weak self] in
+                await previous?.value
+                await self?.gameNotifications.observe(game: state, accountId: Self.localOwner)
+            }
+            return
+        }
         guard let owner = syncClient.accountIdentifier, syncClient.isSignedIn else { return }
         // Preserve state order across suspension without blocking game synchronization.
         let previous = notificationTask
@@ -642,6 +830,7 @@ final class TokenUsageStore: TokenUsageViewState {
         if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") { NSWorkspace.shared.open(url) }
     }
     func refreshBattleInvitations(force: Bool = false) async {
+        guard !isLocalOnly else { return }
         guard syncClient.isSignedIn, !accountOperationInFlight, !preparingAppUpdate, !invitationPollInFlight,
               force || Date() >= nextInvitationPoll, let owner = syncClient.accountIdentifier else { return }
         invitationPollInFlight = true
@@ -660,6 +849,7 @@ final class TokenUsageStore: TokenUsageViewState {
         }
     }
     func refreshPvpBattle() async {
+        guard !isLocalOnly else { return }
         guard syncClient.isSignedIn, !accountOperationInFlight, !pvpPollInFlight, !pvpBusy,
               let owner = syncClient.accountIdentifier else { return }
         pvpPollInFlight = true; defer { pvpPollInFlight = false }
@@ -676,6 +866,7 @@ final class TokenUsageStore: TokenUsageViewState {
         }
     }
     func submitPvpAction(_ action: PvpAction) async {
+        guard !isLocalOnly else { return }
         guard !appUpdateBlocked, !preparingAppUpdate, !accountOperationInFlight, !pvpBusy,
               let battle = pvpBattle, battle.isActive, let owner = syncClient.accountIdentifier else { return }
         pvpBusy = true
@@ -693,6 +884,7 @@ final class TokenUsageStore: TokenUsageViewState {
         dismissedPvpID = battle.id; pvpBattle = nil
     }
     func sendBattleInvitation(to recipient: UUID) async {
+        guard !isLocalOnly else { return }
         guard !appUpdateBlocked, !preparingAppUpdate, !invitationBusy, !accountOperationInFlight, syncClient.isSignedIn,
               let owner = syncClient.accountIdentifier else { return }
         invitationBusy = true; defer { invitationBusy = false }
@@ -707,6 +899,7 @@ final class TokenUsageStore: TokenUsageViewState {
         }
     }
     func respondBattleInvitation(_ id: UUID, status: BattleInvitation.Status) async {
+        guard !isLocalOnly else { return }
         guard !appUpdateBlocked, !preparingAppUpdate, !invitationBusy, !accountOperationInFlight, syncClient.isSignedIn,
               let owner = syncClient.accountIdentifier else { return }
         invitationBusy = true; defer { invitationBusy = false }
@@ -721,6 +914,11 @@ final class TokenUsageStore: TokenUsageViewState {
         }
     }
     private func openGameNotification(_ route: GameNotificationRoute) async {
+        if isLocalOnly {
+            guard route.accountId == Self.localOwner, route.kind != .invitation, !preparingAppUpdate else { return }
+            notificationRoute = route
+            return
+        }
         guard !preparingAppUpdate, syncClient.isSignedIn, syncClient.accountIdentifier == route.accountId else { return }
         let openID = UUID(); notificationOpenID = openID
         notificationMessage = "최신 모험 소식을 확인하고 있어요."

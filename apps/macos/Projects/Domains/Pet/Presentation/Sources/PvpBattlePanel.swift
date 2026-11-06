@@ -66,7 +66,7 @@ struct PvpBattlePanel: View {
                     } else {
                         LazyVGrid(columns: [.init(.flexible()), .init(.flexible())], spacing: 10) {
                             ForEach(Array(own.pokemon.moves.enumerated()), id: \.offset) { slot, move in
-                                Button("\(move.displayName ?? MoveDisplayName.name(for: move.name))  PP \(move.pp)/\(move.maxPP)") {
+                                Button("\(MoveDisplayName.name(for: move.name, moveId: move.moveId, localizedName: move.displayName))  PP \(move.pp)/\(move.maxPP)") {
                                     send(kind: "MOVE", slot: slot)
                                 }.disabled(disabled || move.pp <= 0 || move.supported == false)
                             }

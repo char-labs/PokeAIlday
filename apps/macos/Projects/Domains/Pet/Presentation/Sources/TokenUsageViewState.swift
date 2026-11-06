@@ -16,6 +16,11 @@ public struct DeviceSessionSummary: Identifiable {
 
 @MainActor
 public protocol TokenUsageViewState: ObservableObject {
+    var localBattleSteps: [LocalBattleStep] { get }
+    func advanceLocalBattleDialogue()
+    var isLocalOnly: Bool { get }
+    func exportLocalSave()
+    func importLocalSave()
     var notificationStatus: String { get }
     var notificationRoute: GameNotificationRoute? { get }
     var notificationMessage: String? { get }
@@ -93,6 +98,11 @@ public protocol TokenUsageViewState: ObservableObject {
 }
 
 public extension TokenUsageViewState {
+    var localBattleSteps: [LocalBattleStep] { [] }
+    func advanceLocalBattleDialogue() {}
+    var isLocalOnly: Bool { false }
+    func exportLocalSave() {}
+    func importLocalSave() {}
     var connectionPhase: GameConnectionPhase { hasSyncConflict ? .conflict : (isSignedIn ? .connected : .local) }
     var connectionIssue: String? { nil }
     var canChooseStarter: Bool { game.pokemon.isEmpty && !accountOperationInFlight && !hasSyncConflict }

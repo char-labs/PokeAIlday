@@ -50,6 +50,16 @@ struct HGSSBattleScene: View {
                 platform(context, center: CGPoint(x: 384, y: 184), width: 196, height: 32)
                 platform(context, center: CGPoint(x: 112, y: 280), width: 256, height: 48)
             }
+            Ellipse().fill(Color.black.opacity(0.18))
+                .frame(width: 92, height: 16)
+                .position(x: opponentPoint.x + frame.opponentX, y: HGSSBattleLayout.opponentBaseline - 2)
+                .opacity(frame.opponentOpacity)
+                .accessibilityHidden(true)
+            Ellipse().fill(Color.black.opacity(0.22))
+                .frame(width: 132, height: 22)
+                .position(x: playerPoint.x + frame.playerX, y: HGSSBattleLayout.playerBaseline - 4)
+                .opacity(frame.playerOpacity)
+                .accessibilityHidden(true)
             pokemon(frame.opponent, back: false, x: opponentPoint.x + frame.opponentX,
                     baseline: HGSSBattleLayout.opponentBaseline + frame.opponentY)
                 .opacity(leaderFrame?.pokemonVisible == false ? 0 : frame.opponentOpacity)
@@ -89,7 +99,7 @@ struct HGSSBattleScene: View {
             let height = max(2, floor(image.size.height) * 2)
             Image(nsImage: image).resizable().interpolation(.none)
                 .frame(width: width, height: height)
-                .position(x: HGSSBattleLayout.pixel(x), y: HGSSBattleLayout.pixel(baseline - height / 2))
+                .position(x: HGSSBattleLayout.pixel(x), y: HGSSBattleLayout.pixel(baseline - HGSSBattleSpriteStore.footRow(image) * 2 + height / 2))
         } else {
             VStack(spacing: 0) {
                 Canvas { context, _ in

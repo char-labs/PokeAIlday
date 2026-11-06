@@ -42,6 +42,38 @@ struct HGSSBattleReproductionTests {
         .environment(\.hgssAssetBundle, bundle)
     }
 
+    @Test func koreanAndEnglishHUDsRenderLongNamesAtShippingSize() throws {
+        let bundle = try resources()
+        for language in ["ko", "en"] {
+            for species in ["Bulbasaur", "Victreebel", "Aerodactyl", "Nidoran♀"] {
+                let pokemon = GamePokemon(species: species, level: 100)
+                let image = try capture(HGSSBattleHUD(pokemon: pokemon, isPlayer: true, languageOverride: language).environment(\.hgssAssetBundle, bundle))
+                #expect(image.width == 256 && image.height == 96)
+                try write(image, name: "battle-hud-\(language)-\(species)")
+                let opponent = try capture(HGSSBattleHUD(pokemon: pokemon, isPlayer: false, languageOverride: language).environment(\.hgssAssetBundle, bundle))
+                #expect(opponent.width == 256 && opponent.height == 64)
+                try write(opponent, name: "battle-hud-opponent-\(language)-\(species)")
+            }
+        }
+    }
+
+    @Test func statusPlatesRenderInBattleAndPartyWithoutOverlappingHealth() throws {
+        let bundle = try resources()
+        for index in 0...6 {
+            var pokemon = GamePokemon(species: "Bulbasaur", level: 100)
+            pokemon.hp = index == 6 ? 0 : pokemon.maxHP
+            pokemon.status = index > 0 && index < 6 ? BattleStatus.allCases[index - 1] : nil
+            let view = VStack(spacing: 4) {
+                HGSSBattleHUD(pokemon: pokemon, isPlayer: true)
+                HGSSBattleHUD(pokemon: pokemon, isPlayer: false)
+                HGSSPartyCard(pokemon: pokemon, isSelected: false, isActive: true) { Color.clear.frame(width: 64, height: 64) }
+            }.environment(\.hgssAssetBundle, bundle)
+            let image = try capture(view)
+            #expect(image.width == 256 && image.height == 264)
+            try write(image, name: "status-plate-\(index)")
+        }
+    }
+
     @Test func impossibleSpeciesAndLevelMoveCombinationsAreRejected() {
         #expect(throws: HGSSBattleFixture.Failure.self) {
             try HGSSBattleFixture.pokemon("Bulbasaur", level: 32, moves: ["Ice Beam"])

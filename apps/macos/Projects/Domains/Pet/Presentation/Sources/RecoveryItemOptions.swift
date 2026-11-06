@@ -1,4 +1,5 @@
 import Foundation
+import PetDomain
 
 public struct RecoveryItemOptions: Decodable, Sendable {
     public let item: String
@@ -37,5 +38,19 @@ public enum RecoveryReason {
         case nil: "사용 가능"
         default: "이 대상에게는 효과가 없습니다"
         }
+    }
+}
+
+public extension RecoveryItemOptions {
+    static func local(item: InventoryItem, game: TrainerGame) -> RecoveryItemOptions {
+        let stock = game.inventory.quantity(of: item) > 0
+        return RecoveryItemOptions(item: item.rawValue, saveVersion: 0, targets: game.pokemon.map { pet in
+            let moves = pet.moves.enumerated().map { slot, move in
+                let reason = !stock ? "NO_STOCK" : item == .ppUp && game.battle != nil ? "NOT_IN_BATTLE" : pet.localRecoveryReason(item, moveSlot: slot)
+                return RecoveryMoveOption(slot: slot, name: MoveDisplayName.name(for: move), pp: move.pp, maxPP: move.maxPP, canUse: reason == nil, reason: reason)
+            }
+            let reason = !stock ? "NO_STOCK" : item.category == .pp ? (moves.contains { $0.canUse } ? nil : "NO_ELIGIBLE_MOVE") : pet.localRecoveryReason(item)
+            return RecoveryTargetOption(pokemonId: pet.id, canUse: reason == nil, reason: reason, moves: moves)
+        })
     }
 }

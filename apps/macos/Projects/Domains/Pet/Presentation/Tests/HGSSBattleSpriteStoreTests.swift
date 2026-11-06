@@ -20,6 +20,13 @@ struct HGSSBattleSpriteStoreTests {
         #expect(repeatFrame?.tiffRepresentation == front.tiffRepresentation)
     }
 
+    @Test func visibleFeetIgnoreOriginalTransparentCanvasPadding() throws {
+        let image = try #require(HGSSBattleSpriteStore.image(name: "Charizard", back: true, bundle: resources))
+        let row = HGSSBattleSpriteStore.footRow(image)
+        #expect(row > 0 && row <= image.size.height)
+        #expect(HGSSBattleSpriteStore.footRow(image) == row)
+    }
+
     @Test func absentBackArtReturnsNilEvenWhenFrontArtExists() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".bundle")
         defer { try? FileManager.default.removeItem(at: root) }
