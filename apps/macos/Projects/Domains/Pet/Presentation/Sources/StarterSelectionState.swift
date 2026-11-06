@@ -8,6 +8,14 @@ struct StarterSelectionState: Equatable {
         let name: String
         let type: String
         let dex: Int
+        var classification: String {
+            switch species {
+            case "Bulbasaur": "씨앗포켓몬"
+            case "Charmander": "도롱뇽포켓몬"
+            case "Squirtle": "꼬마거북포켓몬"
+            default: "포켓몬"
+            }
+        }
     }
     static let candidates = [
         Candidate(species: "Bulbasaur", name: "이상해씨", type: "풀 · 독", dex: 1),

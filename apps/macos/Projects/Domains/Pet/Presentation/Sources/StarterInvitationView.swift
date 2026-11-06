@@ -1,18 +1,40 @@
 import SwiftUI
 
+public enum PetSurfaceMetrics {
+    public static func size(hasPokemon: Bool) -> CGSize {
+        hasPokemon ? CGSize(width: 112, height: 112) : CGSize(width: 180, height: 136)
+    }
+}
+
 struct StarterInvitationView: View {
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @State private var motionStart = Date()
+
     var body: some View {
-        VStack(spacing: 4) {
-            StarterBriefcaseArtwork(selected: 0, elapsed: 0, reducedMotion: true)
-                .scaleEffect(0.18)
-                .frame(width: 94, height: 52)
-                .clipped()
-            Text("첫 포켓몬 고르기")
-                .font(HGSS.font(12))
-                .foregroundStyle(HGSS.ink)
-                .padding(.horizontal, 4)
-                .background(HGSS.paper)
+        if reducedMotion {
+            invitation(elapsed: 0)
+        } else {
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { clock in
+                invitation(elapsed: max(0, clock.date.timeIntervalSince(motionStart)))
+            }
         }
-        .frame(width: 104, height: 88)
+    }
+
+    private func invitation(elapsed: TimeInterval) -> some View {
+        let lift = reducedMotion ? 0 : (1 - cos(elapsed * .pi / 2)) * 1.5
+        return VStack(spacing: 6) {
+            StarterBriefcaseArtwork(selected: 0, elapsed: elapsed, reducedMotion: reducedMotion, showsBackdrop: false)
+                .scaleEffect(0.3125)
+                .frame(width: 160, height: 89)
+                .shadow(color: .black.opacity(0.28 - lift * 0.02), radius: 3 + lift / 2, x: 1, y: 3 + lift)
+                .offset(y: -lift)
+            Text("첫 포켓몬 고르기")
+                .font(HGSS.font(14))
+                .foregroundStyle(.white)
+                .shadow(color: .black, radius: 1, x: -1, y: -1)
+                .shadow(color: .black, radius: 1, x: 1, y: 1)
+                .shadow(color: .black.opacity(0.8), radius: 2, x: 0, y: 2)
+        }
+        .frame(width: 180, height: 136)
     }
 }

@@ -5,6 +5,9 @@ struct StarterBriefcaseArtwork: View {
     var selected: Int
     var elapsed: TimeInterval
     var reducedMotion: Bool
+    var showsBackdrop = true
+
+    static let ballCenters: [CGPoint] = [CGPoint(x: 78, y: 96), CGPoint(x: 128, y: 118), CGPoint(x: 180, y: 94)]
 
     var body: some View {
         Canvas { context, _ in
@@ -22,61 +25,78 @@ struct StarterBriefcaseArtwork: View {
                 path.closeSubpath()
                 context.fill(path, with: .color(color(hex)), style: FillStyle(antialiased: false))
             }
-            box(0, 0, 256, 142, 0x9CB8B0)
-            box(0, 0, 256, 35, 0xB8CCC0)
-            box(0, 35, 256, 2, 0xA8C0B4)
-            box(0, 126, 256, 16, 0x8CA89C)
-            // A handle peeks behind the lid; stepped contours remain on the DS grid.
-            box(105, 5, 46, 14, 0x383C38)
-            box(110, 8, 36, 8, 0xB8CCC0)
-            box(108, 5, 40, 2, 0xE8D898)
-            polygon([(29, 131), (41, 139), (223, 139), (237, 127), (220, 120), (42, 120)], 0x6C887C)
-            polygon([(37, 16), (219, 16), (229, 65), (27, 65)], 0x383C38)
-            polygon([(40, 18), (216, 18), (225, 63), (31, 63)], 0xE0BC68)
-            polygon([(45, 23), (211, 23), (218, 58), (38, 58)], 0x886C48)
-            polygon([(47, 25), (209, 25), (215, 55), (41, 55)], 0xB0B098)
-            // Folded research sheets and the inner lid pocket.
-            polygon([(54, 30), (103, 28), (108, 52), (58, 53)], 0x686C60)
-            polygon([(56, 29), (102, 27), (106, 49), (59, 51)], 0xF0E8C8)
-            for y in [33, 37, 41] { box(63, y, 31, 1, 0xB8B098) }
-            box(139, 28, 52, 24, 0x788878)
-            box(141, 28, 48, 2, 0xD0D4B8)
-            box(147, 33, 36, 2, 0x96A28C)
-            box(151, 38, 28, 1, 0x96A28C)
-            // Body, interior, and golden rim. The three recesses make each ball tangible.
-            polygon([(27, 62), (229, 62), (240, 116), (224, 135), (32, 135), (16, 116)], 0x383C38)
-            polygon([(29, 64), (227, 64), (237, 115), (222, 132), (34, 132), (19, 115)], 0xD0A450)
-            polygon([(33, 68), (223, 68), (232, 113), (24, 113)], 0xF0D88C)
-            polygon([(38, 72), (218, 72), (225, 108), (31, 108)], 0x606C60)
-            polygon([(40, 74), (216, 74), (222, 105), (34, 105)], 0x96A890)
-            box(26, 113, 204, 3, 0xF8E4A0)
-            box(34, 119, 188, 9, 0xBC9044)
-            box(36, 129, 184, 2, 0x886C38)
-            for x in [48, 196] {
-                box(x, 59, 12, 10, 0x504C38)
-                box(x + 2, 60, 8, 8, 0xF0D88C)
-                box(x + 2, 64, 8, 1, 0xA88848)
-                box(x, 114, 12, 12, 0x504C38)
-                box(x + 2, 115, 8, 9, 0xE8D088)
-                box(x + 4, 118, 4, 3, 0x886C48)
+            if showsBackdrop {
+                box(0, 0, 256, 142, 0x193B30)
+                box(0, 0, 256, 37, 0x173D16)
+                polygon([(27, 112), (39, 101), (43, 108), (53, 93), (66, 111),
+                         (194, 108), (208, 96), (214, 110), (228, 105), (239, 142), (17, 142)], 0x76985D)
             }
-            box(108, 122, 40, 4, 0x685838)
-            box(111, 122, 34, 2, 0xF0D88C)
-            for index in 0..<3 {
-                let center = 70 + index * 58
+            // Upright leather-lined lid: a deep inset, warm brass bevel and silver clasps.
+            polygon([(48, 8), (208, 8), (216, 16), (203, 78), (54, 78), (40, 16)], 0x514125)
+            polygon([(49, 9), (207, 9), (213, 16), (201, 76), (56, 76), (43, 16)], 0xB29545)
+            polygon([(49, 10), (207, 10), (210, 14), (46, 14)], 0xF3D98A)
+            polygon([(46, 16), (209, 16), (198, 72), (59, 72)], 0x352420)
+            polygon([(51, 18), (204, 18), (195, 68), (62, 68)], 0x59332C)
+            polygon([(55, 20), (201, 20), (193, 65), (64, 65)], 0x693D33)
+            polygon([(58, 23), (198, 23), (191, 62), (66, 62)], 0x714438)
+            polygon([(47, 16), (52, 20), (62, 68), (59, 72)], 0x42261F)
+            polygon([(62, 68), (195, 68), (198, 72), (59, 72)], 0x97624C)
+            box(89, 39, 78, 23, 0x4C2A24)
+            box(92, 41, 72, 18, 0x62382E)
+            for x in stride(from: 94, through: 158, by: 9) {
+                box(x, 43, 5, 14, 0x774B3B)
+                box(x, 43, 2, 12, 0x8A5944)
+                box(x + 5, 44, 2, 14, 0x512E26)
+                box(x, 42, 4, 2, 0x9E7052)
+            }
+            for x in [54, 190] {
+                polygon([(x, 9), (x + 2, 5), (x + 10, 4), (x + 15, 8), (x + 15, 10)], 0x68716A)
+                box(x + 3, 6, 8, 2, 0xE8EBDC)
+                box(x + 1, 9, 13, 2, 0x919C8D)
+            }
+            // Open lower shell, with taller rear walls and a foreshortened floor.
+            polygon([(54, 77), (203, 77), (230, 132), (224, 141), (28, 141), (24, 132)], 0x59472B)
+            polygon([(55, 78), (201, 78), (226, 131), (28, 131)], 0xD1B463)
+            polygon([(57, 81), (199, 81), (219, 127), (35, 127)], 0x774438)
+            polygon([(60, 83), (196, 83), (211, 119), (43, 119)], 0x4C302B)
+            polygon([(64, 93), (192, 93), (207, 125), (47, 125)], 0x857D79)
+            polygon([(60, 83), (64, 93), (47, 125), (35, 127)], 0x61382D)
+            polygon([(196, 83), (192, 93), (207, 125), (219, 127)], 0x59332B)
+            // Packed cloth, folded map, and teal field notebook from the reference composition.
+            polygon([(62, 96), (118, 96), (111, 109), (55, 109)], 0xA3B9B7)
+            for x in [70, 89, 108] {
+                polygon([(x, 97), (x + 9, 97), (x + 5, 108), (x - 4, 108)], 0x478AA8)
+            }
+            polygon([(59, 111), (116, 110), (126, 127), (47, 127)], 0x676082)
+            polygon([(61, 112), (112, 112), (119, 124), (53, 124)], 0x8A81A2)
+            polygon([(122, 95), (175, 96), (186, 122), (116, 122)], 0xC0C5B7)
+            for y in [99, 103, 107, 111] { box(128, y, 31, 1, 0x909E97) }
+            polygon([(170, 99), (202, 108), (211, 126), (157, 127)], 0x315978)
+            polygon([(166, 98), (200, 106), (181, 128), (144, 120)], 0x28565C)
+            polygon([(165, 96), (199, 104), (180, 124), (144, 116)], 0x468084)
+            polygon([(163, 98), (195, 105), (179, 120), (148, 114)], 0x548F91)
+            polygon([(172, 102), (184, 105), (181, 108), (169, 105)], 0xC3D6CC)
+            polygon([(151, 112), (180, 119), (179, 121), (149, 114)], 0x30646A)
+            box(31, 130, 191, 3, 0xF2DA8B)
+            polygon([(30, 134), (224, 134), (221, 139), (33, 139)], 0xA98B45)
+            box(34, 134, 185, 2, 0xD2B566)
+            // Back-row balls precede the foreground ball for correct depth ordering.
+            for index in [0, 2, 1] {
+                let center = Int(Self.ballCenters[index].x)
+                let baseline = Int(Self.ballCenters[index].y)
                 let motion = StarterBallMotion.frame(elapsed: elapsed, selected: selected == index, reducedMotion: reducedMotion)
-                box(center - 19, 91, 38, 10, 0x687C68)
-                box(center - 15, 89, 30, 14, 0x687C68)
-                box(center - 12, 96, 24, 5, 0x485C50)
-                drawBall(context: &context, x: center, y: 85 - Int(motion.lift), tilt: motion.tilt)
+                let inset = Int(motion.lift / 2)
+                box(center - 10 + inset, baseline + 10, 23 - inset * 2, 4, 0x42504A)
+                box(center - 6 + inset, baseline + 9, 16 - inset * 2, 6, 0x31433D)
+                var ballContext = context
+                ballContext.translateBy(x: CGFloat(center), y: CGFloat(baseline) - motion.lift)
+                drawBall(context: &ballContext, x: 0, y: 0, tilt: motion.tilt)
                 if selected == index {
-                    // Stepped red selector, visible even when motion is disabled.
-                    box(center - 6, 53, 12, 3, 0x383C38)
-                    box(center - 5, 54, 10, 3, 0xF85848)
-                    box(center - 4, 57, 8, 2, 0x383C38)
-                    box(center - 3, 57, 6, 2, 0xF85848)
-                    box(center - 2, 59, 4, 2, 0x383C38)
-                    box(center - 1, 59, 2, 2, 0xF85848)
+                    let tip = baseline - 19
+                    polygon([(center - 5, tip - 5), (center + 5, tip - 5), (center + 5, tip - 2),
+                             (center + 1, tip + 2), (center - 1, tip + 2), (center - 5, tip - 2)], 0x352420)
+                    box(center - 4, tip - 4, 8, 2, 0xFFE59B)
+                    box(center - 2, tip - 2, 4, 2, 0xF4C765)
                 }
             }
         }
@@ -86,19 +106,34 @@ struct StarterBriefcaseArtwork: View {
 
     private func drawBall(context: inout GraphicsContext, x: Int, y: Int, tilt: Double) {
         let angle = tilt * .pi / 180
-        for row in -15...15 {
-            for column in -15...15 {
-                let distance = column * column + row * row
+        for row in -12...12 {
+            for column in -12...12 {
+                let distance = Double(column * column + row * row) * 225 / 144
                 guard distance <= 225 else { continue }
-                let u = Double(column) * cos(angle) + Double(row) * sin(angle)
-                let v = -Double(column) * sin(angle) + Double(row) * cos(angle)
+                let u = (Double(column) * cos(angle) + Double(row) * sin(angle)) * 1.25
+                let v = (-Double(column) * sin(angle) + Double(row) * cos(angle)) * 1.25
+                // Quantized Lambert lighting keeps a spherical volume on the pixel grid.
+                let z = sqrt(max(0, 1 - Double(distance) / 225))
+                let light = max(0, -0.45 * Double(column) / 12 - 0.55 * Double(row) / 12 + 0.7 * z)
+                let reds: [UInt32] = [0x762E38, 0xAE3540, 0xDA4245, 0xF66058, 0xFF9180]
+                let whites: [UInt32] = [0x657C80, 0x98ACA5, 0xC8D5BF, 0xEDF0D6, 0xFFFFEC]
+                let band = v - 3.5 * z
+                let buttonDistance = u * u + (v - 3.5) * (v - 3.5)
                 let shade: UInt32
-                if distance > 190 { shade = 0x303838 }
-                else if u * u + v * v < 20 { shade = u * u + v * v < 8 ? 0xFFFFFF : 0x303838 }
-                else if abs(v) < 2 { shade = 0x303838 }
-                else if v < 0 {
-                    shade = u < -3 && v < -6 ? 0xFFB0A0 : (u > 7 ? 0xB83838 : 0xF85848)
-                } else { shade = u > 5 || v > 10 ? 0xB0C0B8 : 0xF8F8E8 }
+                if distance > 200 {
+                    shade = column < 0 && row < 0 ? 0x63726A : 0x263C3D
+                } else if buttonDistance < 25 {
+                    if buttonDistance > 14 { shade = 0x293E40 }
+                    else if buttonDistance > 7 { shade = v < 3.5 ? 0xFFFFFF : 0x91AAA7 }
+                    else { shade = 0xE8F6E7 }
+                } else if abs(band) < 1.7 {
+                    shade = light > 0.7 ? 0x536A69 : 0x293E40
+                } else if (column + 4) * (column + 4) + (row + 6) * (row + 6) < 5 {
+                    shade = 0xFFF1D7
+                } else {
+                    let level = min(4, Int(light * 5))
+                    shade = band < 0 ? reds[level] : whites[level]
+                }
                 let color = Color(red: Double((shade >> 16) & 255) / 255, green: Double((shade >> 8) & 255) / 255, blue: Double(shade & 255) / 255)
                 context.fill(Path(CGRect(x: x + column, y: y + row, width: 1, height: 1)), with: .color(color))
             }

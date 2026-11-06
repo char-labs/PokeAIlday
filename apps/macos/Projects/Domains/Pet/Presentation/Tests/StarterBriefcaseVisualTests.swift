@@ -62,7 +62,7 @@ struct StarterBriefcaseVisualTests {
         try capture(StarterBriefcaseView(snapshotElapsed: 0.15, onChoose: { _ in false }), name: "starter-reveal-half")
         try capture(StarterBriefcaseView(initialState: preview, snapshotElapsed: 0.5, sprite: { _ in nil }, onChoose: { _ in false }), name: "starter-missing-sprite")
         try capture(StarterBriefcaseView(snapshotElapsed: 0.2, reducedMotion: true, onChoose: { _ in false }), name: "starter-reduced-motion")
-        try capture(StarterInvitationView(), name: "starter-invitation", size: CGSize(width: 104, height: 88))
+        try capture(StarterInvitationView(), name: "starter-invitation", size: PetSurfaceMetrics.size(hasPokemon: false))
     }
 
     private func capture<V: View>(_ view: V, name: String, size: CGSize = CGSize(width: 512, height: 384)) throws {

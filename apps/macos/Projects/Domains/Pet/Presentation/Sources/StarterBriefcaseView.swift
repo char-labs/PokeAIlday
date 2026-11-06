@@ -37,7 +37,7 @@ struct StarterBriefcaseView: View {
                         } else if reducedMotion {
                             artwork(elapsed: 0)
                         } else {
-                            TimelineView(.animation(minimumInterval: 0.1)) { clock in
+                            TimelineView(.animation(minimumInterval: 1.0 / 30)) { clock in
                                 artwork(elapsed: max(0, clock.date.timeIntervalSince(motionStart)))
                             }
                         }
@@ -47,13 +47,14 @@ struct StarterBriefcaseView: View {
                                 selection.move(to: index)
                                 selection.preview(at: ProcessInfo.processInfo.systemUptime)
                             } label: {
-                                Color.clear.frame(width: 104, height: 112).contentShape(Rectangle())
+                                Color.clear.frame(width: 80, height: 76).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .onHover { entered in
                                 if entered { selection.move(to: index) }
                             }
-                            .position(x: CGFloat(70 + index * 58) * 2, y: 168)
+                            .position(x: StarterBriefcaseArtwork.ballCenters[index].x * 2,
+                                      y: StarterBriefcaseArtwork.ballCenters[index].y * 2)
                             .accessibilityLabel("\(candidate.name)의 몬스터볼")
                             .accessibilityValue(selection.index == index ? "선택됨" : "")
                             .accessibilityHint("포켓몬을 확인합니다. 아직 확정되지 않습니다.")
@@ -95,38 +96,42 @@ struct StarterBriefcaseView: View {
     }
 
     private var preview: some View {
-        HStack(spacing: 12) {
-            Group {
-                if let image = sprite(selection.candidate.species) {
-                    Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
-                } else {
-                    // A named fallback, never the anonymous question-mark circle.
-                    VStack(spacing: 12) {
-                        HGSSResourceSprite(name: "item-poke-ball", size: 48)
-                        Text(selection.candidate.name).font(HGSS.text())
+        ZStack {
+            StarterBriefcaseArtwork(selected: -1, elapsed: 0, reducedMotion: true)
+                .scaleEffect(1.18, anchor: .bottom)
+            Circle()
+                .fill(Color.white)
+                .frame(width: 216, height: 216)
+                .overlay {
+                    Group {
+                        if let image = sprite(selection.candidate.species) {
+                            Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
+                        } else {
+                            VStack(spacing: 12) {
+                                HGSSResourceSprite(name: "item-poke-ball", size: 48)
+                                Text(selection.candidate.name).font(HGSS.text(.secondary))
+                            }
+                        }
                     }
+                    .frame(width: 176, height: 176)
+                    .accessibilityLabel(selection.candidate.name)
                 }
-            }
-            .frame(width: 192, height: 192)
-            .accessibilityLabel(selection.candidate.name)
-            VStack(alignment: .leading, spacing: 18) {
-                Text(selection.candidate.name).font(HGSS.text())
-                Text(selection.candidate.type).font(HGSS.text(.secondary)).foregroundStyle(HGSS.darkGreen)
-                Text("작은 만남이\n모험의 시작이 돼요.")
-                    .font(HGSS.text(.secondary)).lineSpacing(6)
-            }
-            .frame(width: 232, alignment: .leading)
+                .offset(y: 14)
         }
-        .frame(width: 512, height: 284)
-        .foregroundStyle(HGSS.ink)
-        .background(Color(red: 0.91, green: 0.93, blue: 0.82))
-        .overlay(alignment: .top) { Rectangle().fill(HGSS.slate).frame(height: 4) }
+        .frame(width: 512, height: 264)
+        .clipped()
     }
 
     private func dialogue(at time: TimeInterval) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(failure ?? (selection.phase == .choosing ? "어느 포켓몬과 함께할까요?" : "이 포켓몬과 함께할까요?"))
-                .font(HGSS.text()).lineLimit(1).minimumScaleFactor(0.8)
+        VStack(alignment: .leading, spacing: selection.phase == .choosing ? 8 : 3) {
+            if selection.phase != .choosing {
+                Text("\(selection.candidate.classification)  \(selection.candidate.name)")
+                    .font(HGSS.font(18))
+                    .foregroundStyle(Color(red: 0.78, green: 0.22, blue: 0.16))
+                    .lineLimit(1)
+            }
+            Text(failure ?? (selection.phase == .choosing ? "어느 포켓몬과 함께할까요?" : "이 포켓몬으로 하겠습니까?"))
+                .font(HGSS.font(selection.phase == .choosing ? 24 : 20)).lineLimit(1).minimumScaleFactor(0.8)
             if selection.phase == .choosing {
                 HStack {
                     Text("← → 선택   Enter 확인").font(HGSS.text(.secondary))
@@ -146,13 +151,13 @@ struct StarterBriefcaseView: View {
                     Spacer(minLength: 0)
                     Text("Esc/B 취소").font(HGSS.font(12))
                 }
-                .font(HGSS.text(.secondary))
+                .font(HGSS.font(16))
             }
         }
         .foregroundStyle(HGSS.ink)
         .padding(.horizontal, 20)
-        .frame(width: 504, height: 92, alignment: .leading)
-        .background(Color(red: 1, green: 0.99, blue: 0.91), in: HGSSFrame(radius: HGSS.Radius.panel, insetAmount: 0))
+        .frame(width: 504, height: selection.phase == .choosing ? 92 : 112, alignment: .leading)
+        .background(Color(red: 0.98, green: 0.99, blue: 0.98), in: HGSSFrame(radius: HGSS.Radius.panel, insetAmount: 0))
         .overlay { HGSSFrame(radius: HGSS.Radius.panel, insetAmount: 0).strokeBorder(HGSS.ink, lineWidth: 2) }
         .padding(4)
         .background(HGSS.slate)
