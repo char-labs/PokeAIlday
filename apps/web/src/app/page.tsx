@@ -243,7 +243,7 @@ export default function HomePage() {
               ],
               [
                 "공식 서비스인가요?",
-                "PokeAIlday는 비공식·비상업 팬 프로젝트예요. 관련 상표와 저작권은 각 권리자에게 귀속됩니다.",
+                "PokeAIlday는 비공식·비영리 팬 프로젝트예요. 광고, 유료 판매, 인앱 결제, 후원 등 어떠한 방식으로도 수익을 창출하지 않아요. 관련 상표와 저작권은 각 권리자에게 귀속됩니다.",
               ],
             ].map(([question, answer]) => (
               <details key={question}>
@@ -283,7 +283,10 @@ export default function HomePage() {
           <span>PokeAIlday</span>
         </a>
         <p>
-          비공식·비상업 팬 프로젝트.
+          PokeAIlday는 비공식·비영리 팬 프로젝트입니다.
+          <br />
+          광고, 유료 판매, 인앱 결제, 후원 등 어떠한 방식으로도 수익을
+          창출하지 않습니다.
           <br />
           관련 상표와 저작권은 각 권리자에게 귀속됩니다.
         </p>
