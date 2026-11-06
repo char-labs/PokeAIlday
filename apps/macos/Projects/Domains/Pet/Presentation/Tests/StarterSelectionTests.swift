@@ -1,7 +1,35 @@
+import SwiftUI
 import Testing
 @testable import PetPresentation
 
 struct StarterSelectionTests {
+    @Test func readinessAndReentryPreserveOnlyCandidate() {
+        var state = StarterSelectionState()
+        state.move(to: 2)
+        state.preview(at: 10)
+        #expect(!state.canConfirm(at: 10.499))
+        #expect(!state.canConfirm(at: .infinity))
+        #expect(state.canConfirm(at: 10.5))
+        state.moveConfirmation(to: 1)
+        state.reopen()
+        #expect(state.index == 2)
+        #expect(state.phase == .choosing)
+        #expect(state.confirmationIndex == 0)
+        #expect(!state.canConfirm(at: 11))
+        state.preview(at: 20)
+        #expect(!state.canConfirm(at: 20.1))
+        #expect(state.confirm(at: 20.5) == "Squirtle")
+        #expect(!state.canConfirm(at: 21))
+    }
+
+    @Test func revealHasFiniteStepsAndRespectsReducedMotion() {
+        #expect(StarterSceneReveal<EmptyView>.visibleHeight(elapsed: -1, reducedMotion: false) == 0)
+        #expect(StarterSceneReveal<EmptyView>.visibleHeight(elapsed: 0.15, reducedMotion: false) == 142)
+        #expect(StarterSceneReveal<EmptyView>.visibleHeight(elapsed: 0.31, reducedMotion: false) == 284)
+        #expect(StarterSceneReveal<EmptyView>.visibleHeight(elapsed: 100, reducedMotion: false) == 284)
+        #expect(StarterSceneReveal<EmptyView>.visibleHeight(elapsed: 0, reducedMotion: true) == 284)
+    }
+
     @Test func selectionRequiresPreviewAndOneDeliberateConfirmation() {
         var state = StarterSelectionState()
         #expect(state.confirm(at: 10) == nil)

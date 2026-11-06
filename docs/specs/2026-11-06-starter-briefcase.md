@@ -7,6 +7,8 @@
 
 > 첫 진입·선택 후 안내·확인창 키보드 포커스는 [P1 온보딩 스펙](2026-11-06-first-pokemon-onboarding.md)으로 확장했다. 가방 그림과 볼 모션은 이 문서의 기존 정책을 유지한다.
 
+> 입력 준비 상태·후보 유지·단계식 화면 전환은 [P2 입력 개선 스펙](2026-11-06-starter-interaction-polish.md)으로 확장했다.
+
 ## Intent
 
 현재 첫 파티 선택의 일반 버튼·아이콘 구성을 가방 속 몬스터볼 세 개를 탐색하는 첫 만남 경험으로 교체한다. 기존 DS 팝오버·도트 글꼴·키보드 조작 체계를 유지한다.
@@ -30,16 +32,16 @@
 
 ## Evidence and decisions
 
-| 내용 | 구분 | 근거 |
-| --- | --- | --- |
-| 현재 세 스타팅 버튼과 Enter는 곧바로 chooseStarter를 호출한다 | 코드 확인 | PetView.swift starterSelection 및 party 키 처리 |
-| questionmark.circle은 menuIcon 조회 실패 대체 표시다. 실제 사용자 환경의 실패 원인은 아직 확인하지 않았다 | 코드 확인/미확인 구분 | PetView.swift menuIconView, PokemonSpriteLoader.swift |
-| 관동 스타팅 메뉴 아이콘·포켓몬 시트는 저장소에 있다 | 파일 확인 | App/Resources/PokemonMenuIcons 및 PokemonSprites의 1·4·7 |
-| DS 원작 도입부에 가방이 등장한다 | 외부 확인 | [Nintendo 공식 Diamond 설명서](https://csassets.nintendo.com/noaext/image/private/t_KA_PDF/DS_Pokemon_Diamond), p.4–5 |
-| 원작 가방에서 세 볼 중 하나를 선택한다 | 외부 참고 | [원작 DS 공략](https://bulbapedia.bulbagarden.net/wiki/Appendix:Diamond_and_Pearl_walkthrough/Section_1) |
-| 가방 모델 자료가 검색되지만 페이지 접근은 403으로 실패했다 | 검증 한계 | [모델 자료](https://models.spriters-resource.com/ds_dsi/pokemondiamondpearl/asset/306595/) |
-| 정확한 원작 흔들림 프레임·좌표·타이밍은 아직 미검증이다 | 미확인 | 구현 전 영상/모델 추가 확인 필요. 확인하지 않은 수치를 원작 값으로 표기하지 않는다 |
-| 현재 관동 세 종을 유지하며 가방 선택 연출을 적용한다 | 승인된 결정 | 사용자 요청의 외관/조작 범위에 맞춘 기본안 |
+| 내용                                                                                                      | 구분                  | 근거                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 현재 세 스타팅 버튼과 Enter는 곧바로 chooseStarter를 호출한다                                             | 코드 확인             | PetView.swift starterSelection 및 party 키 처리                                                                       |
+| questionmark.circle은 menuIcon 조회 실패 대체 표시다. 실제 사용자 환경의 실패 원인은 아직 확인하지 않았다 | 코드 확인/미확인 구분 | PetView.swift menuIconView, PokemonSpriteLoader.swift                                                                 |
+| 관동 스타팅 메뉴 아이콘·포켓몬 시트는 저장소에 있다                                                       | 파일 확인             | App/Resources/PokemonMenuIcons 및 PokemonSprites의 1·4·7                                                              |
+| DS 원작 도입부에 가방이 등장한다                                                                          | 외부 확인             | [Nintendo 공식 Diamond 설명서](https://csassets.nintendo.com/noaext/image/private/t_KA_PDF/DS_Pokemon_Diamond), p.4–5 |
+| 원작 가방에서 세 볼 중 하나를 선택한다                                                                    | 외부 참고             | [원작 DS 공략](https://bulbapedia.bulbagarden.net/wiki/Appendix:Diamond_and_Pearl_walkthrough/Section_1)              |
+| 가방 모델 자료가 검색되지만 페이지 접근은 403으로 실패했다                                                | 검증 한계             | [모델 자료](https://models.spriters-resource.com/ds_dsi/pokemondiamondpearl/asset/306595/)                            |
+| 정확한 원작 흔들림 프레임·좌표·타이밍은 아직 미검증이다                                                   | 미확인                | 구현 전 영상/모델 추가 확인 필요. 확인하지 않은 수치를 원작 값으로 표기하지 않는다                                    |
+| 현재 관동 세 종을 유지하며 가방 선택 연출을 적용한다                                                      | 승인된 결정           | 사용자 요청의 외관/조작 범위에 맞춘 기본안                                                                            |
 
 ## Implementation approach
 

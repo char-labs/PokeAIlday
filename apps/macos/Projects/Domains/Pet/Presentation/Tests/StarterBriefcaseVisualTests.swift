@@ -36,7 +36,7 @@ struct StarterBriefcaseVisualTests {
         var preview = StarterSelectionState()
         preview.preview(at: 0)
         preview.moveConfirmation(to: 1)
-        try capture(StarterBriefcaseView(initialState: preview, snapshotElapsed: 0,
+        try capture(StarterBriefcaseView(initialState: preview, snapshotElapsed: 0.5,
             sprite: { HGSSBattleSpriteStore.image(name: $0, back: false, bundle: bundle) }, onChoose: { _ in false }), name: "starter-confirm-back")
     }
 
@@ -52,13 +52,15 @@ struct StarterBriefcaseVisualTests {
             let candidate = state.candidate
             let image = try #require(HGSSBattleSpriteStore.image(name: candidate.species, back: false, bundle: bundle))
             #expect(image.size.width > 0 && image.size.height > 0)
-            try capture(StarterBriefcaseView(initialState: state, snapshotElapsed: 0.2, onChoose: { _ in false }), name: "starter-choice-\(index)")
+            try capture(StarterBriefcaseView(initialState: state, snapshotElapsed: 0.5, onChoose: { _ in false }), name: "starter-choice-\(index)")
             state.preview(at: 0)
-            try capture(StarterBriefcaseView(initialState: state, snapshotElapsed: 0, sprite: { _ in image }, onChoose: { _ in false }), name: "starter-preview-\(index)")
+            try capture(StarterBriefcaseView(initialState: state, snapshotElapsed: 0.5, sprite: { _ in image }, onChoose: { _ in false }), name: "starter-preview-\(index)")
         }
         var preview = StarterSelectionState()
         preview.preview(at: 0)
-        try capture(StarterBriefcaseView(initialState: preview, snapshotElapsed: 0, sprite: { _ in nil }, onChoose: { _ in false }), name: "starter-missing-sprite")
+        try capture(StarterBriefcaseView(initialState: preview, snapshotElapsed: 0.35, sprite: { _ in nil }, onChoose: { _ in false }), name: "starter-confirm-waiting")
+        try capture(StarterBriefcaseView(snapshotElapsed: 0.15, onChoose: { _ in false }), name: "starter-reveal-half")
+        try capture(StarterBriefcaseView(initialState: preview, snapshotElapsed: 0.5, sprite: { _ in nil }, onChoose: { _ in false }), name: "starter-missing-sprite")
         try capture(StarterBriefcaseView(snapshotElapsed: 0.2, reducedMotion: true, onChoose: { _ in false }), name: "starter-reduced-motion")
         try capture(StarterInvitationView(), name: "starter-invitation", size: CGSize(width: 104, height: 88))
     }

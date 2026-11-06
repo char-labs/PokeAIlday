@@ -63,6 +63,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var notificationEvolutionTarget: UUID?
     @State private var routeMessage: String?
     @State private var startsNewAdventure = false
+    @State private var starterCandidate = StarterSelectionState()
     @State private var showsConnectionPanel = false
     @State private var restoreAttempted = false
     @State private var rosterReleaseChoice: UUID?
@@ -206,6 +207,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)) { _ in battleSurfaceAvailable = false }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in battleSurfaceAvailable = true }
         .onChange(of: store.game.active?.id) { _, id in
+            starterCandidate = StarterSelectionState()
             if id == nil {
                 startsNewAdventure = false
                 restoreAttempted = false
@@ -786,10 +788,12 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var starterSelection: some View {
-        StarterBriefcaseView { species in
+        StarterBriefcaseView(initialState: starterCandidate,
+            onCandidateChange: { starterCandidate.move(to: $0) }) { species in
             guard store.canChooseStarter, store.game.pokemon.isEmpty, !store.gameCommandInFlight,
                   !store.accountOperationInFlight, !updateState.blocksGameplay else { return false }
             store.chooseStarter(species)
+            if !store.game.pokemon.isEmpty { starterCandidate = StarterSelectionState() }
             return !store.game.pokemon.isEmpty
         }
     }

@@ -7,6 +7,8 @@ struct StarterBriefcaseView: View {
     @State private var selection: StarterSelectionState
     @State private var motionStart = Date()
     @State private var failure: String?
+    @State private var confirmationReady = false
+    let onCandidateChange: (Int) -> Void
     let sprite: @MainActor (String) -> NSImage?
     let onChoose: (String) -> Bool
     let snapshotElapsed: TimeInterval?
@@ -14,9 +16,11 @@ struct StarterBriefcaseView: View {
     private var reducedMotion: Bool { motionOverride ?? systemReducedMotion }
 
     init(initialState: StarterSelectionState = .init(), snapshotElapsed: TimeInterval? = nil, reducedMotion: Bool? = nil,
+         onCandidateChange: @escaping (Int) -> Void = { _ in },
          sprite: @escaping @MainActor (String) -> NSImage? = { HGSSBattleSpriteStore.image(name: $0, back: false) },
          onChoose: @escaping (String) -> Bool) {
         _selection = State(initialValue: initialState)
+        self.onCandidateChange = onCandidateChange
         self.snapshotElapsed = snapshotElapsed
         self.motionOverride = reducedMotion
         self.sprite = sprite
@@ -25,43 +29,65 @@ struct StarterBriefcaseView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if selection.phase == .choosing {
-                ZStack(alignment: .topLeading) {
-                    if let snapshotElapsed {
-                        artwork(elapsed: snapshotElapsed)
-                    } else if reducedMotion {
-                        artwork(elapsed: 0)
-                    } else {
-                        TimelineView(.animation(minimumInterval: 0.1)) { clock in
-                            artwork(elapsed: max(0, clock.date.timeIntervalSince(motionStart)))
+            StarterSceneReveal(reducedMotion: reducedMotion, snapshotElapsed: snapshotElapsed) {
+                if selection.phase == .choosing {
+                    ZStack(alignment: .topLeading) {
+                        if let snapshotElapsed {
+                            artwork(elapsed: snapshotElapsed)
+                        } else if reducedMotion {
+                            artwork(elapsed: 0)
+                        } else {
+                            TimelineView(.animation(minimumInterval: 0.1)) { clock in
+                                artwork(elapsed: max(0, clock.date.timeIntervalSince(motionStart)))
+                            }
+                        }
+                        ForEach(0..<3, id: \.self) { index in
+                            let candidate = StarterSelectionState.candidates[index]
+                            Button {
+                                selection.move(to: index)
+                                selection.preview(at: ProcessInfo.processInfo.systemUptime)
+                            } label: {
+                                Color.clear.frame(width: 104, height: 112).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .onHover { entered in
+                                if entered { selection.move(to: index) }
+                            }
+                            .position(x: CGFloat(70 + index * 58) * 2, y: 168)
+                            .accessibilityLabel("\(candidate.name)의 몬스터볼")
+                            .accessibilityValue(selection.index == index ? "선택됨" : "")
+                            .accessibilityHint("포켓몬을 확인합니다. 아직 확정되지 않습니다.")
                         }
                     }
-                    ForEach(0..<3, id: \.self) { index in
-                        let candidate = StarterSelectionState.candidates[index]
-                        Button {
-                            selection.move(to: index)
-                            selection.preview(at: ProcessInfo.processInfo.systemUptime)
-                        } label: {
-                            Color.clear.frame(width: 104, height: 112).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .position(x: CGFloat(70 + index * 58) * 2, y: 168)
-                        .accessibilityLabel("\(candidate.name)의 몬스터볼")
-                        .accessibilityValue(selection.index == index ? "선택됨" : "")
-                        .accessibilityHint("포켓몬을 확인합니다. 아직 확정되지 않습니다.")
-                    }
+                    .frame(width: 512, height: 284)
+                } else {
+                    preview
                 }
-                .frame(width: 512, height: 284)
-            } else {
-                preview
             }
-            dialogue
+            .id(selection.phase == .choosing)
+            if selection.phase == .choosing {
+                dialogue(at: 0)
+            } else {
+                dialogue(at: snapshotElapsed.map { selection.previewedAt + $0 }
+                    ?? (confirmationReady ? ProcessInfo.processInfo.systemUptime : selection.previewedAt))
+            }
         }
         .frame(width: 512, height: 384)
         .background(HGSS.paper)
         .gameKeyboard(priority: 250, handle: handleKey)
-        .onChange(of: selection.index) { _, _ in motionStart = Date() }
-        .onDisappear { selection = StarterSelectionState(); failure = nil }
+        .onChange(of: selection.index) { _, index in
+            motionStart = Date()
+            onCandidateChange(index)
+        }
+        .task(id: selection.previewedAt) {
+            confirmationReady = false
+            guard selection.phase == .preview, snapshotElapsed == nil else { return }
+            let remaining = max(0, 0.5 - (ProcessInfo.processInfo.systemUptime - selection.previewedAt))
+            do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
+            guard !Task.isCancelled else { return }
+            confirmationReady = true
+        }
+        .onDisappear { selection.reopen(); failure = nil; confirmationReady = false }
     }
 
     private func artwork(elapsed: TimeInterval) -> some View {
@@ -97,7 +123,7 @@ struct StarterBriefcaseView: View {
         .overlay(alignment: .top) { Rectangle().fill(HGSS.slate).frame(height: 4) }
     }
 
-    private var dialogue: some View {
+    private func dialogue(at time: TimeInterval) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(failure ?? (selection.phase == .choosing ? "어느 포켓몬과 함께할까요?" : "이 포켓몬과 함께할까요?"))
                 .font(HGSS.text()).lineLimit(1).minimumScaleFactor(0.8)
@@ -109,10 +135,10 @@ struct StarterBriefcaseView: View {
                 }
             } else {
                 HStack(spacing: 12) {
-                    Button("함께하기") { selection.moveConfirmation(to: 0); confirm() }
+                    Button(selection.canConfirm(at: time) ? "함께하기" : "잠시만요") { selection.moveConfirmation(to: 0); confirm() }
                         .buttonStyle(HGSSButtonStyle(selected: selection.confirmationIndex == 0))
                         .accessibilityValue(selection.confirmationIndex == 0 ? "선택됨" : "")
-                        .disabled(selection.phase == .submitting)
+                        .disabled(!selection.canConfirm(at: time))
                     Button("다시 고르기") { selection.back(); failure = nil }
                         .buttonStyle(HGSSButtonStyle(selected: selection.confirmationIndex == 1))
                         .accessibilityValue(selection.confirmationIndex == 1 ? "선택됨" : "")

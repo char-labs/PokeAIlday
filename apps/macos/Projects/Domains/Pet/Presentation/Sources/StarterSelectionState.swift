@@ -38,9 +38,17 @@ struct StarterSelectionState: Equatable {
         guard phase == .preview else { return }
         confirmationIndex = min(1, max(0, index))
     }
+    func canConfirm(at time: TimeInterval) -> Bool {
+        phase == .preview && time.isFinite && time - previewedAt >= 0.5
+    }
+    mutating func reopen() {
+        phase = .choosing
+        confirmationIndex = 0
+        previewedAt = 0
+    }
     mutating func confirm(at time: TimeInterval) -> String? {
         // Separate deliberate confirmation from a double click/second Enter.
-        guard phase == .preview, time - previewedAt >= 0.5 else { return nil }
+        guard canConfirm(at: time) else { return nil }
         phase = .submitting
         return candidate.species
     }
