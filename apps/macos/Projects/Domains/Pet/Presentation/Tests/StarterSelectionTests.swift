@@ -1,0 +1,43 @@
+import Testing
+@testable import PetPresentation
+
+struct StarterSelectionTests {
+    @Test func selectionRequiresPreviewAndOneDeliberateConfirmation() {
+        var state = StarterSelectionState()
+        #expect(state.confirm(at: 10) == nil)
+        state.move(to: 2)
+        state.preview(at: 10)
+        state.move(to: 0)
+        #expect(state.candidate.species == "Squirtle")
+        #expect(state.confirm(at: 10.1) == nil)
+        #expect(state.confirm(at: 10.5) == "Squirtle")
+        #expect(state.confirm(at: 11) == nil)
+        state.rejected()
+        #expect(state.phase == .preview)
+        state.back()
+        #expect(state.phase == .choosing)
+        #expect(state.index == 2)
+    }
+
+    @Test func cancelNeverCommitsAndCursorStopsAtEdges() {
+        var state = StarterSelectionState()
+        state.move(to: -1)
+        #expect(state.index == 0)
+        state.move(to: 99)
+        #expect(state.index == 2)
+        state.preview(at: 1)
+        state.back()
+        #expect(state.confirm(at: 2) == nil)
+        state = StarterSelectionState()
+        #expect(state.phase == .choosing)
+    }
+
+    @Test func onlySelectedBallMovesAndReducedMotionIsStatic() {
+        for elapsed in [0.0, 0.1, 0.2, 0.6, 1.2, 4.3] {
+            #expect(StarterBallMotion.frame(elapsed: elapsed, selected: false, reducedMotion: false).tilt == 0)
+            #expect(StarterBallMotion.frame(elapsed: elapsed, selected: true, reducedMotion: true).lift == 0)
+        }
+        #expect(StarterBallMotion.frame(elapsed: 0.2, selected: true, reducedMotion: false).tilt != 0)
+        #expect(StarterBallMotion.frame(elapsed: .infinity, selected: true, reducedMotion: false).tilt == 0)
+    }
+}

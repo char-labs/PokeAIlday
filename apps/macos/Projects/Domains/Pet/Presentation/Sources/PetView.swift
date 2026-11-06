@@ -195,7 +195,6 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var battleMenu = "main"
     @State private var menuCursor = 0
     @State private var battleCursor = 0
-    @State private var starterCursor = 0
     @State private var shopNotice: String?
     @State private var learnedMoveNotice: String?
     @State private var deferredLearningID: Int?
@@ -254,10 +253,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                             .offset(x: 32, y: -32)
                     }
                 } else {
-                    Image(systemName: "questionmark.circle.fill")
-                        .font(.system(size: 45))
-                        .foregroundStyle(.yellow)
-                        .frame(width: 88, height: 88)
+                    StarterInvitationView()
                 }
                 if store.game.active?.progression.pendingEvolution != nil {
                     evolutionAlert
@@ -378,7 +374,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var petAccessibilityLabel: String {
-        let petName = store.game.active?.name ?? "펫"
+        guard let petName = store.game.active?.name else { return "가방을 열어 첫 포켓몬 고르기" }
         return store.isAgentActive ? "AI와 함께 작업 중인 \(petName)" : petName
     }
 
@@ -465,6 +461,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         !showsMainMenu && selectedRecoveryItem == nil && (destination == .bag || destination == .store)
     }
 
+    private var usesStarterCanvas: Bool {
+        !showsMainMenu && selectedRecoveryItem == nil && destination == .party && store.game.pokemon.isEmpty
+    }
+
     private var usesPartyCanvas: Bool {
         !showsMainMenu && selectedRecoveryItem == nil && destination == .party && !showsPartySummary && !store.game.pokemon.isEmpty
     }
@@ -479,7 +479,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var statusContent: some View {
-        VStack(spacing: usesItemCanvas || usesBattleCanvas ? 0 : 4) {
+        VStack(spacing: usesItemCanvas || usesBattleCanvas || usesStarterCanvas ? 0 : 4) {
             if isEvolving, let evolution = store.game.active?.progression.pendingEvolution {
                 evolutionScene(evolution)
             } else if let completedEvolutionName {
@@ -489,7 +489,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 Button("진화 시작") { startEvolution() }
                     .disabled(store.game.battle != nil || store.gameCommandInFlight)
             }
-            if !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleCanvas {
+            if !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas {
             HStack {
                 HStack(spacing: 8) {
                     HGSSMenuIcon(resource: showsMainMenu ? PopoverDestination.allCases[menuCursor].icon : destination.icon)
@@ -523,6 +523,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
               Spacer(minLength: 0)
             } else if usesSummaryCanvas {
                 partyContent
+            } else if usesStarterCanvas {
+                starterSelection
             } else if usesItemCanvas || usesBattleCanvas {
                 Group {
                     if usesBattleCanvas { battleContent }
@@ -566,7 +568,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             }
-            if !usesItemCanvas && !usesSummaryCanvas && !usesBattleCanvas {
+            if !usesItemCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas {
             HGSSPromptBar(text: popoverPrompt) {
                     if selectedRecoveryItem != nil { selectedRecoveryItem = nil }
                     else if showsPartySummary { showsPartySummary = false }
@@ -576,7 +578,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
             }
         }
-        .padding(usesItemCanvas || usesPartyCanvas || usesSummaryCanvas || usesBattleCanvas ? 0 : 4)
+        .padding(usesItemCanvas || usesPartyCanvas || usesSummaryCanvas || usesBattleCanvas || usesStarterCanvas ? 0 : 4)
         .background(HGSS.aqua)
         .overlay { Rectangle().stroke(HGSS.slate, lineWidth: 2) }
         .font(HGSS.font(16))
@@ -725,14 +727,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         if destination == .party {
             let members = Array(store.game.pokemon.prefix(store.rosterMaximumPokemonCount))
             if members.isEmpty {
-                if key == .confirm { store.chooseStarter(["Bulbasaur", "Charmander", "Squirtle"][starterCursor]) }
-                else {
-                    switch key {
-                    case .up, .down, .left, .right, .number:
-                        starterCursor = GameGridNavigation.move(key, index: starterCursor, count: 3, columns: 3)
-                    default: return false
-                    }
-                }
+                return false // StarterBriefcaseView owns exploration and deliberate confirmation.
             } else {
                 let index = members.firstIndex { $0.id == selectedPartyID } ?? 0
                 if key == .confirm { selectedPartyID = members[index].id; showsPartySummary = true }
@@ -890,25 +885,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var starterSelection: some View {
-        VStack(spacing: 12) {
-            Text("스타팅 포켓몬을 선택하세요").font(HGSS.font(14, bold: true))
-            HStack(spacing: 8) {
-            ForEach(["Bulbasaur", "Charmander", "Squirtle"], id: \.self) { name in
-                Button {
-                    starterCursor = ["Bulbasaur", "Charmander", "Squirtle"].firstIndex(of: name) ?? 0
-                    store.chooseStarter(name)
-                } label: {
-                    VStack(spacing: 6) {
-                        menuIconView(name)
-                        Text(name == "Bulbasaur" ? "이상해씨" : name == "Charmander" ? "파이리" : "꼬부기")
-                            .font(HGSS.font(16))
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                    .buttonStyle(HGSSButtonStyle(selected: ["Bulbasaur", "Charmander", "Squirtle"][starterCursor] == name))
-                    .font(HGSS.font(14))
-            }
-            }
+        StarterBriefcaseView { species in
+            guard store.game.pokemon.isEmpty, !store.gameCommandInFlight,
+                  !store.accountOperationInFlight, !updateState.blocksGameplay else { return false }
+            store.chooseStarter(species)
+            return !store.game.pokemon.isEmpty
         }
     }
 

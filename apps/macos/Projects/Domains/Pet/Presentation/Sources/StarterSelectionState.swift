@@ -1,0 +1,45 @@
+import Foundation
+
+/// Presentation only. No Pokemon is created until the final confirmation is accepted.
+struct StarterSelectionState: Equatable {
+    enum Phase: Equatable { case choosing, preview, submitting }
+    struct Candidate: Equatable {
+        let species: String
+        let name: String
+        let type: String
+        let dex: Int
+    }
+    static let candidates = [
+        Candidate(species: "Bulbasaur", name: "이상해씨", type: "풀 · 독", dex: 1),
+        Candidate(species: "Charmander", name: "파이리", type: "불꽃", dex: 4),
+        Candidate(species: "Squirtle", name: "꼬부기", type: "물", dex: 7)
+    ]
+    private(set) var index = 0
+    private(set) var phase: Phase = .choosing
+    private(set) var previewedAt: TimeInterval = 0
+    var candidate: Candidate { Self.candidates[index] }
+
+    mutating func move(to index: Int) {
+        guard phase == .choosing else { return }
+        self.index = min(2, max(0, index))
+    }
+    mutating func preview(at time: TimeInterval) {
+        guard phase == .choosing else { return }
+        phase = .preview
+        previewedAt = time
+    }
+    mutating func back() {
+        guard phase == .preview else { return }
+        phase = .choosing
+    }
+    mutating func confirm(at time: TimeInterval) -> String? {
+        // Separate deliberate confirmation from a double click/second Enter.
+        guard phase == .preview, time - previewedAt >= 0.5 else { return nil }
+        phase = .submitting
+        return candidate.species
+    }
+    mutating func rejected() {
+        guard phase == .submitting else { return }
+        phase = .preview
+    }
+}
