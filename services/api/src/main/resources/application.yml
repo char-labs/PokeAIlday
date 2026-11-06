@@ -19,6 +19,9 @@ spring:
     url: ${JDBC_DATABASE_URL}
     username: ${JDBC_DATABASE_USERNAME}
     password: ${JDBC_DATABASE_PASSWORD}
+  jpa:
+    # HTTP responses are DTOs; release transactional connections before subsequent jOOQ reads.
+    open-in-view: false
   flyway:
     enabled: true
     locations: classpath:migrations
