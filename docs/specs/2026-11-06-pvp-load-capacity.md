@@ -31,3 +31,5 @@ DTO만 응답하는 서버에서 `spring.jpa.open-in-view=false`로 요청 수�
 API와 PostgreSQL을 ARM64 Linux 컨테이너로 실행하고 동일 cpuset `0,1`에 배치해 합산 실행 코어를 두 개로 제한한다. 메모리는 API 8 GiB, DB 4 GiB로 제한하고 swap은 금지한다. 요청 발생기는 Mac 호스트의 별도 프로세스이다. JVM의 processor count만 변경한 모의를 사용하지 않는다.
 
 합성 계정/배틀 fixture 준비는 측정 전에 종료하며, 측정 중에는 제한 밖 Spring 서버/DB 작업자가 동작하지 않는다. 단계마다 격리 DB를 새로 만들고 측정 후 해당 컨테이너·익명 볼륨·네트워크만 정리한다. 50/100/150/200/300명 각각 60초, 기존 HTTP 지연·오류·턴 진행 기준을 유지한다. Docker inspect와 실제 cgroup 파일로 제한을 확인하고 CPU 사용량/메모리 peak를 기록한다. 이 시험은 Ampere 성능이나 OCI 디스크/네트워크를 재현하지 않으며 Oracle 실측으로 표시하지 않는다.
+
+후속 시험 완료: [자원 제한 결과](../operations/load-tests/2026-11-06-arm-2cpu-12g.md). 50/100명은 최초 시험을 통과했고 150/200/300명은 지연 기준을 초과했다. 100/150명 120초 재시험은 전체 및 두 60초 구간에서 통과했다. 150명에서 실행 편차가 있으므로 최대 동접으로 확정하지 않는다. 재현 도구와 k6 실행법은 [부하 시험 안내](../../scripts/load/README.md), 후속 제안은 [개선 spec 초안](2026-11-06-pvp-performance-improvements.md)을 따른다.
