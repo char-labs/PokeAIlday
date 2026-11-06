@@ -144,7 +144,7 @@ class WeatherBattleIntegrationTest
             seed(owner, initial)
             val result = commands.execute(owner, GameCommandRequest(UUID.randomUUID(), 1, "refreshLearning"))
             val roster = result.state.pokemon
-            assertTrue(roster.all { it.learning!!.catalogVersion == "hgss-battle-v2" })
+            assertTrue(roster.all { it.learning!!.catalogVersion == battleCatalog.active().version })
             assertEquals(processed, roster.map { it.learning!!.processed })
             val upgradedSandstorm = roster[0].moves[0]
             assertEquals(0, upgradedSandstorm.pp)
@@ -167,7 +167,14 @@ class WeatherBattleIntegrationTest
             state.activeID = state.pokemon[0].id
             val before = codec.copy(state)
             learning.reconcile(state)
-            assertEquals(before, state)
+            assertEquals(before.battle!!.rulesVersion, state.battle!!.rulesVersion)
+            assertEquals(before.pokemon[0].learning, state.pokemon[0].learning)
+            assertEquals(before.pokemon[0].moves, state.pokemon[0].moves)
+            assertEquals(before.pokemon[0].hp, state.pokemon[0].hp)
+            assertNotNull(state.pokemon[0].ability)
+            val descriptor = state.pokemon[0].ability
+            learning.reconcile(state)
+            assertEquals(descriptor, state.pokemon[0].ability)
             assertFalse(state.pokemon[0].moves[0].supported!!)
             assertEquals(state, codec.decode(codec.encode(state)))
             assertNotNull(codec.copy(state.battle!!).weather)

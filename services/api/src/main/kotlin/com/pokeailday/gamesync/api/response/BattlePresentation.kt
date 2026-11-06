@@ -11,4 +11,5 @@ data class BattlePresentation(
     val opponent: SavePokemon,
     val events: List<BattleVisualEvent>,
     val initialWeather: SaveWeather? = null,
+    val gymId: String? = null,
 )

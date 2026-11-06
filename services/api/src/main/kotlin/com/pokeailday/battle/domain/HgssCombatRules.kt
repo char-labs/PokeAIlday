@@ -1,11 +1,14 @@
 package com.pokeailday.battle.domain
 
+import com.pokeailday.battle.api.AbilityActivation
 import com.pokeailday.battle.api.BattleFieldState
 import com.pokeailday.battle.api.BattleWeather
 import com.pokeailday.battle.api.CombatEvent
+import com.pokeailday.battle.api.CombatReserves
 import com.pokeailday.battle.api.CombatantState
 import com.pokeailday.battle.api.HgssCombatEngine
 import com.pokeailday.battle.api.MoveExecution
+import com.pokeailday.catalog.api.AbilityEffect
 import com.pokeailday.catalog.api.BattleCatalogRules
 import com.pokeailday.catalog.api.MoveDefinition
 import java.util.random.RandomGenerator
@@ -135,6 +138,66 @@ class HgssCombatRules : HgssCombatEngine {
                 }
             }
         }
+
+        fun abilityResult(interception: AbilityInterception): MoveExecution {
+            val before = target.hp
+            events.add(
+                CombatEvent(
+                    "move",
+                    user.side,
+                    before,
+                    before,
+                    target.maximumHP,
+                    move.name,
+                    "${user.name}의 ${move.displayName}!",
+                    effectiveness = 0,
+                ),
+            )
+            val action =
+                when (interception) {
+                    AbilityInterception.HEAL -> {
+                        target.hp = minOf(target.maximumHP.toLong(), target.hp.toLong() + maxOf(1, target.maximumHP / 4)).toInt()
+                        AbilityActivation.HEAL
+                    }
+
+                    AbilityInterception.BOOST -> {
+                        if (target.conditions["flash-fire"] ==
+                            1
+                        ) {
+                            AbilityActivation.IMMUNE
+                        } else {
+                            target.conditions["flash-fire"] = 1
+                            AbilityActivation.BOOST
+                        }
+                    }
+
+                    else -> {
+                        AbilityActivation.IMMUNE
+                    }
+                }
+            events.add(AbilityInteractions.event(target, before, action))
+            return MoveExecution(true, events)
+        }
+
+        fun typeImmunity(): MoveExecution {
+            events.add(CombatEvent("move", user.side, target.hp, target.hp, target.maximumHP, move.name, "효과가 없다!", effectiveness = 0))
+            if (move.handler == "self-faint") {
+                user.hp = 0
+                faint(user)
+            }
+            return MoveExecution(true, events)
+        }
+        if (rules.abilities.isNotEmpty() && move.damageClass != "status" && move.handler != "struggle" &&
+            rules.effectiveness(move.type, target.types) == 0
+        ) {
+            return typeImmunity()
+        }
+        val interception = AbilityInteractions.intercept(user, target, move)
+        if (interception != AbilityInterception.NONE &&
+            AbilityInteractions.defensiveEffect(user, target) == AbilityEffect.LEVITATE
+        ) {
+            return abilityResult(interception)
+        }
         val accuracy = MoveAccuracyRules.evaluate(user, target, move, field)
         if (accuracy.requiresRoll && rng.nextInt(100) >= accuracy.percent) {
             events.add(
@@ -151,6 +214,7 @@ class HgssCombatRules : HgssCombatEngine {
             )
             return MoveExecution(true, events)
         }
+        if (interception != AbilityInterception.NONE) return abilityResult(interception)
         if (move.handler == "escape") {
             text(user, "${user.name}은 도망쳤다!")
             return MoveExecution(true, events, true)
@@ -303,19 +367,13 @@ class HgssCombatRules : HgssCombatEngine {
         val fixed = move.handler in setOf("fixed-level", "fixed-20", "fixed-40", "half-hp")
         val typeFactor = if (move.handler == "struggle") 100 else rules.effectiveness(move.type, target.types)
         val factor = if (fixed && typeFactor != 0) 100 else typeFactor
-        if (factor == 0) {
-            events.add(CombatEvent("move", user.side, target.hp, target.hp, target.maximumHP, move.name, "효과가 없다!", effectiveness = 0))
-            if (move.handler == "self-faint") {
-                user.hp = 0
-                faint(user)
-            }
-            return MoveExecution(true, events)
-        }
+        if (factor == 0) return typeImmunity()
         val hits = MoveHitDistribution.roll(move, rng)
         var totalDamage = 0
+        var criticalArmorAnnounced = false
         for (hit in 0 until hits) {
             if (target.hp == 0) break
-            val critical =
+            val criticalRoll =
                 !fixed && rng.nextInt(
                     when (move.critStage.coerceIn(0, 4)) {
                         0 -> 16
@@ -325,6 +383,11 @@ class HgssCombatRules : HgssCombatEngine {
                         else -> 2
                     },
                 ) == 0
+            val critical = criticalRoll && !AbilityInteractions.blocksCritical(user, target)
+            if (criticalRoll && !critical && !criticalArmorAnnounced) {
+                events.add(AbilityInteractions.event(target, target.hp, AbilityActivation.CRITICAL_BLOCK))
+                criticalArmorAnnounced = true
+            }
             val damage = damage(user, target, move, rules, rng.nextInt(85, 101), critical, field)
             val before = target.hp
             target.hp = (target.hp - damage).coerceAtLeast(0)
@@ -398,6 +461,8 @@ class HgssCombatRules : HgssCombatEngine {
         field: BattleFieldState,
     ): Int {
         require(randomPercent in 85..100)
+        if (AbilityInteractions.intercept(user, target, move) != AbilityInterception.NONE) return 0
+        val effectiveCritical = critical && !AbilityInteractions.blocksCritical(user, target)
         if (rules.effectiveness(move.type, target.types) == 0 && move.handler != "struggle") return 0
         when (move.handler) {
             "fixed-level" -> return user.level
@@ -416,11 +481,11 @@ class HgssCombatRules : HgssCombatEngine {
         val defenseName = if (physical) "defense" else "special-defense"
         val attackStage = user.stages[attackName] ?: 0
         val defenseStage = target.stages[defenseName] ?: 0
-        val attack = staged(user.stats[if (physical) 1 else 3], if (critical) maxOf(0, attackStage) else attackStage)
-        var defense = staged(target.stats[if (physical) 2 else 4], if (critical) minOf(0, defenseStage) else defenseStage)
+        val attack = staged(user.stats[if (physical) 1 else 3], if (effectiveCritical) maxOf(0, attackStage) else attackStage)
+        var defense = staged(target.stats[if (physical) 2 else 4], if (effectiveCritical) minOf(0, defenseStage) else defenseStage)
         if (!physical && field.weather == BattleWeather.SANDSTORM && "rock" in target.types) defense = defense * 3 / 2
         if (move.handler == "self-faint") defense = maxOf(1, defense / 2)
-        var power = move.power
+        var power = AbilityInteractions.adjustedPower(move.power, user, target, move)
         if (move.effectId == 151 && target.conditions.containsKey("minimize")) power *= 2
         if (move.type == "electric" && user.conditions.containsKey("charge")) power *= 2
         var value = (2L * user.level / 5 + 2) * power * attack / defense / 50
@@ -436,8 +501,9 @@ class HgssCombatRules : HgssCombatEngine {
                 value /= 2
             }
         }
+        value = AbilityInteractions.flashFireDamage(value, user, move)
         value += 2
-        if (critical) value *= 2
+        if (effectiveCritical) value *= 2
         value = value * randomPercent / 100
         if (move.type in user.types && move.handler != "struggle") value = value * 3 / 2
         if (move.handler != "struggle") for (type in target.types) value = value * rules.effectiveness(move.type, listOf(type)) / 100
@@ -460,6 +526,7 @@ class HgssCombatRules : HgssCombatEngine {
     override fun endRoundWeather(
         field: BattleFieldState,
         fighters: List<CombatantState>,
+        reserves: CombatReserves,
     ): List<CombatEvent> {
         val weather = field.weather ?: return emptyList()
         if (fighters.any { it.hp <= 0 }) return emptyList()
@@ -488,9 +555,35 @@ class HgssCombatRules : HgssCombatEngine {
             when (weather) {
                 BattleWeather.HAIL -> setOf("ice")
                 BattleWeather.SANDSTORM -> setOf("rock", "ground", "steel")
-                else -> return events
+                else -> emptySet()
             }
         for (fighter in fighters) {
+            if (weather in setOf(BattleWeather.RAIN, BattleWeather.SUN)) {
+                if (fighter.ability?.effect == AbilityEffect.DRY_SKIN) {
+                    val before = fighter.hp
+                    val amount = maxOf(1, fighter.maximumHP / 8)
+                    fighter.hp =
+                        if (weather == BattleWeather.RAIN) {
+                            minOf(fighter.maximumHP.toLong(), fighter.hp.toLong() + amount).toInt()
+                        } else {
+                            (fighter.hp - amount).coerceAtLeast(0)
+                        }
+                    if (fighter.hp != before) {
+                        events.add(
+                            AbilityInteractions.event(
+                                fighter,
+                                before,
+                                if (weather == BattleWeather.RAIN) AbilityActivation.WEATHER_HEAL else AbilityActivation.WEATHER_DAMAGE,
+                            ),
+                        )
+                    }
+                    if (fighter.hp == 0) {
+                        events.add(CombatEvent("faint", fighter.side, 0, 0, fighter.maximumHP))
+                        if (!reserves.hasReplacement(fighter.side)) break
+                    }
+                }
+                continue
+            }
             if (fighter.types.any { it in immuneTypes }) continue
             val before = fighter.hp
             fighter.hp = (fighter.hp - maxOf(1, fighter.maximumHP / 16)).coerceAtLeast(0)
@@ -508,7 +601,7 @@ class HgssCombatRules : HgssCombatEngine {
             )
             if (fighter.hp == 0) {
                 events.add(CombatEvent("faint", fighter.side, 0, 0, fighter.maximumHP))
-                break
+                if (!reserves.hasReplacement(fighter.side)) break
             }
         }
         return events

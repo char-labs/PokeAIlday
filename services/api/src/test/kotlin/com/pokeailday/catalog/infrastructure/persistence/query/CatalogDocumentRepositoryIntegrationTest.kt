@@ -32,7 +32,7 @@ class CatalogDocumentRepositoryIntegrationTest
         @Test
         fun `weather rules publish a new version without changing pinned definitions or learnsets`() {
             val original = catalogs.get("hgss-battle-v1").rules
-            val current = catalogs.active()
+            val current = catalogs.get("hgss-battle-v2")
             assertEquals("hgss-battle-v2", current.version)
             assertEquals(original.species, current.rules.species)
             assertEquals(original.moves.size, current.rules.moves.size)

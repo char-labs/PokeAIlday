@@ -97,7 +97,7 @@ class ExpectedDamageMoveSelector(
         move: MoveDefinition,
         field: BattleFieldState,
     ): Boolean {
-        if (move.damageClass != "status") return false
+        if (move.damageClass != "status" || AbilityInteractions.intercept(user, target, move) != AbilityInterception.NONE) return false
         return when (move.handler) {
             "heal", "rest" -> {
                 user.hp < user.maximumHP

@@ -50,13 +50,16 @@ class EncounterProgressIntegrationTest
         private val dsl: DSLContext,
     ) {
         @Test
-        fun `active immutable policy requires 75 XP and retains 20 minute cooldown`() {
-            assertEquals("hgss-wild-v4", catalog.active().version)
-            assertEquals(75, catalog.active().rules.encounterXP)
+        fun `active immutable policy requires 25 credits with separate three minute encounter cooldown`() {
+            assertEquals("hgss-wild-v6", catalog.active().version)
+            assertEquals(25, catalog.active().rules.encounterXP)
+            assertEquals(180, catalog.active().rules.encounterCooldownSeconds)
+            assertEquals(180, catalog.active().rules.desktopEncounterSeconds)
+            assertEquals(75, catalog.get("hgss-wild-v5").rules.encounterXP)
             assertEquals(1200, catalog.active().rules.cooldownSeconds)
             assertEquals(100, catalog.get("hgss-wild-v3").rules.encounterXP)
             val below = UUID.randomUUID()
-            save(below, state(74))
+            save(below, state(24))
             assertThrows(ResponseStatusException::class.java) { command(below, 1, "encounter") }
             val ready = UUID.randomUUID()
             save(ready, state(75))
@@ -70,7 +73,7 @@ class EncounterProgressIntegrationTest
             val owner = UUID.randomUUID()
             val incoming = state(7500)
             val saved = save(owner, incoming)
-            assertEquals(75, saved.state.encounterXP)
+            assertEquals(25, saved.state.encounterXP)
             assertEquals(7500, incoming.encounterXP)
             overwrite(owner, incoming)
             val appeared = command(owner, saved.version, "encounter")

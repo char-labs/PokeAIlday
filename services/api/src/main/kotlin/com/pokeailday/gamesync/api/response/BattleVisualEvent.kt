@@ -1,5 +1,7 @@
 package com.pokeailday.gamesync.api.response
 
+import com.pokeailday.battle.api.AbilityActivation
+
 data class BattleVisualEvent(
     val kind: String,
     val side: String,
@@ -17,4 +19,7 @@ data class BattleVisualEvent(
     val stages: Int? = null,
     val weather: String? = null,
     val weatherTurns: Int? = null,
+    val abilityId: Int? = null,
+    val abilityName: String? = null,
+    val abilityAction: AbilityActivation? = null,
 )

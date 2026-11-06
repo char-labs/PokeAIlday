@@ -1,6 +1,7 @@
 package com.pokeailday.gamesync.application
 
 import com.pokeailday.battle.api.OpponentMovePolicy
+import com.pokeailday.catalog.api.BadgeEncounterSelector
 import com.pokeailday.catalog.api.BallOffer
 import com.pokeailday.catalog.api.BattleCatalog
 import com.pokeailday.catalog.api.WildCatalog
@@ -10,6 +11,7 @@ import com.pokeailday.gamesync.api.request.GameCommandRequest
 import com.pokeailday.gamesync.api.response.BattlePresentation
 import com.pokeailday.gamesync.api.response.BattleVisualEvent
 import com.pokeailday.gamesync.api.response.GameSaveResponse
+import com.pokeailday.gamesync.domain.GymProgressPolicy
 import com.pokeailday.gamesync.domain.snapshot.GameSaveState
 import com.pokeailday.gamesync.domain.snapshot.SaveBattle
 import com.pokeailday.gamesync.domain.snapshot.SaveEncounter
@@ -44,6 +46,7 @@ class GameCommandService(
     private val growth: ActivityGrowthService,
     private val events: ApplicationEventPublisher,
     private val pvp: PvpRepository,
+    private val gyms: GymChallengeService,
 ) {
     private val random = SecureRandom()
 
@@ -60,21 +63,24 @@ class GameCommandService(
         if (state.pendingEncounter != null) fail("Encounter already exists")
         if (state.encounterXP < rules.encounterXP) fail("Not enough encounter XP")
         val now = now()
-        val coolingDown = state.lastResolvedAt?.let { now - it < rules.cooldownSeconds } == true
-        if (state.activitySyncVersion == 0 && coolingDown) fail("Encounter cooldown")
-        var roll = random.nextInt(rules.species.sumOf { it.encounterWeight })
-        val species =
-            rules.species.first {
-                roll -= it.encounterWeight
-                roll < 0
-            }
+        val coolingDown = state.lastResolvedAt?.let { now - it < rules.encounterCooldownSeconds } == true
+        if (coolingDown) fail("Encounter cooldown")
+        val selection =
+            BadgeEncounterSelector.select(
+                rules,
+                GymProgressPolicy.tier(state),
+                state.caughtSpecies.toSet(),
+                state.legendaryEncounterCount,
+                random,
+            )
+        val species = selection.species
         val scaled =
             rules.encounterScaling?.let { scaling ->
                 WildEncounterScaling.generate(roster.map { PartyIndividual(it.level(), it.serverStats?.ivs) }, scaling, random)
             }
         val ivs = scaled?.ivs ?: List(6) { random.nextInt(rules.ivMinimum, rules.ivMaximum + 1) }
         val nature = rules.natures[random.nextInt(rules.natures.size)]
-        val wildLevel = scaled?.level ?: (level - 1).coerceIn(2, 100)
+        val wildLevel = maxOf(scaled?.level ?: (level - 1).coerceIn(2, 100), selection.minimumLevel)
         val stats = PokemonStats.calculate(species.baseStats, ivs, wildLevel, nature)
         val generated =
             SavePokemon(
@@ -91,9 +97,11 @@ class GameCommandService(
                         species.captureRate,
                     ),
             )
-        learning.adopt(generated)
+        learning.adopt(generated, abilityRandom = random)
         state.pendingEncounter = SaveEncounter(generated, now)
+        state.legendaryEncounterCount = selection.nextNonLegendaryCount
         state.encounterXP = 0
+        state.encounterProgressRemainder = 0
         state.encounterEpochId = null
         state.encounterNotificationClaimed = false
     }
@@ -135,7 +143,9 @@ class GameCommandService(
         if (request.expectedVersion != current.version) throw GameCommandConflict(current)
         if (current.state.activitySyncVersion > 0) {
             if (deviceId == null) fail("An authenticated device is required")
-            if (current.state.battle != null && request.action in setOf("strike", "capture", "useItem", "runAway")) {
+            if (current.state.battle != null &&
+                request.action in setOf("strike", "capture", "useItem", "runAway", "switchGym", "forfeitGym")
+            ) {
                 if (current.state.battleControlDeviceId != deviceId.toString() ||
                     request.controlGeneration != current.state.battleControlGeneration
                 ) {
@@ -144,6 +154,7 @@ class GameCommandService(
             }
         }
         val state = codec.copy(current.state)
+        val previousGymTier = GymProgressPolicy.tier(state)
         policy.normalizeEncounterProgress(state)
         for (pokemon in state.pokemon) {
             val metadata = pokemon.serverStats ?: continue
@@ -158,11 +169,22 @@ class GameCommandService(
             pokemon.hp = if (pokemon.hp == 0) 0 else (pokemon.hp + stats[0] - oldMax).coerceIn(1, stats[0])
         }
         learning.reconcile(state)
+        for (owned in state.pokemon) {
+            owned.serverStats?.dexNumber?.let { if (it !in state.caughtSpecies) state.caughtSpecies.add(it) }
+        }
         val active = state.activePokemon() ?: fail("Choose an active Pokémon")
         val level = active.level()
-        val visualPlayer = codec.copy(active)
+        val visualPlayer =
+            codec.copy(
+                if (request.action == "switchGym") {
+                    state.pokemon.firstOrNull { it.id.equals(request.pokemonId?.toString(), true) } ?: active
+                } else {
+                    active
+                },
+            )
         val visualOpponent = state.battle?.wild?.let { codec.copy(it) }
         val visualWeather = state.battle?.weather?.let { codec.copy(it) }
+        val visualGymId = state.battle?.gym?.gymId
         val visualEvents = mutableListOf<BattleVisualEvent>()
         if (level !in 1..100) fail("Invalid active Pokémon level")
         if (request.action in setOf("capture", "strike", "startBattle") && active.hp <= 0) fail("Recover your Pokémon first")
@@ -172,7 +194,29 @@ class GameCommandService(
         val roster = state.pokemon
         val stacks = state.inventory.stacks
         var message = ""
+        if (state.battle?.gym != null && request.action in setOf("capture", "runAway", "purchase", "refreshLearning")) {
+            fail("This action is unavailable during a gym challenge")
+        }
+        if (state.battle?.gym?.awaitingSwitch == true && request.action !in setOf("switchGym", "forfeitGym", "takeControl")) {
+            fail("Choose a living Pokémon before continuing the gym challenge")
+        }
         when (request.action) {
+            "startGym" -> {
+                gyms.start(state, request.item, random)
+                if (state.activitySyncVersion > 0) {
+                    state.battleControlDeviceId = deviceId?.toString()
+                    state.battleControlGeneration = Math.addExact(state.battleControlGeneration, 1L)
+                }
+            }
+
+            "switchGym" -> {
+                visualEvents.addAll(gyms.switchPokemon(state, request.pokemonId?.toString() ?: fail("Choose a Pokémon"), random))
+            }
+
+            "forfeitGym" -> {
+                gyms.forfeit(state)
+            }
+
             "takeControl" -> {
                 if (state.battle == null || deviceId == null) fail("No battle to continue")
                 state.battleControlDeviceId = deviceId.toString()
@@ -220,7 +264,7 @@ class GameCommandService(
                     rules.balls.firstOrNull { it.id == request.item } ?: rules.items.firstOrNull { it.id == request.item }?.let {
                         BallOffer(it.id, it.name, it.price, it.requiredBadges, it.requiredLevel, 0)
                     } ?: fail("Unknown item")
-                if (level < offer.requiredLevel || state.earnedGymBadges.size < offer.requiredBadges) fail("Ball is locked")
+                if (level < offer.requiredLevel || GymProgressPolicy.tier(state) < offer.requiredBadges) fail("Ball is locked")
                 if (state.money < offer.price) fail("Insufficient funds")
                 state.money -= offer.price
                 stacks[offer.id] = Math.addExact(stacks[offer.id] ?: 0, 1)
@@ -296,6 +340,7 @@ class GameCommandService(
                 )
                 battle.captureAttempts++
                 if (shakes == 4) {
+                    if (metadata.dexNumber !in state.caughtSpecies) state.caughtSpecies.add(metadata.dexNumber)
                     wild.hp = metadata.values[0]
                     if (roster.size < maximumPokemonCount) roster.add(wild) else state.pendingCapturedPokemon = wild
                     state.battle = null
@@ -307,7 +352,8 @@ class GameCommandService(
             }
 
             "strike" -> {
-                visualEvents.addAll(turns.turn(state, request.item?.toIntOrNull() ?: fail("Choose a move slot"), random))
+                val slot = request.item?.toIntOrNull() ?: fail("Choose a move slot")
+                visualEvents.addAll(if (state.battle?.gym != null) gyms.strike(state, slot, random) else turns.turn(state, slot, random))
             }
 
             "runAway" -> {
@@ -415,10 +461,14 @@ class GameCommandService(
         }
         if (request.action in setOf("capture", "useItem") && state.battle != null) {
             visualEvents.addAll(turns.turn(state, null, random))
+            if (state.battle?.gym != null) gyms.afterTurn(state, visualEvents)
             if (state.battle == null) message = ""
         }
         state.inventory.stacks = stacks.filterValues { it > 0 }.toMutableMap()
         state.serverAuthority = true
+        if (GymProgressPolicy.tier(state) > previousGymTier && GymProgressPolicy.tier(state) in 7..8) {
+            state.legendaryEncounterCount = 0
+        }
         if (message.isNotEmpty()) state.message = message
         if (state.activitySyncVersion > 0) {
             val blocked = state.pendingEncounter != null || state.battle != null || state.pendingCapturedPokemon != null
@@ -429,7 +479,17 @@ class GameCommandService(
         val saved = saves.save(owner, current.version + 1, current.schemaVersion, state)
         val result =
             if (visualOpponent != null && visualEvents.isNotEmpty()) {
-                saved.copy(presentation = BattlePresentation(request.commandId, visualPlayer, visualOpponent, visualEvents, visualWeather))
+                saved.copy(
+                    presentation =
+                        BattlePresentation(
+                            request.commandId,
+                            visualPlayer,
+                            visualOpponent,
+                            visualEvents,
+                            visualWeather,
+                            visualGymId,
+                        ),
+                )
             } else {
                 saved
             }

@@ -23,4 +23,5 @@ data class MoveDefinition(
     val healing: Int,
     val critStage: Int,
     val supported: Boolean,
+    val sound: Boolean = false,
 )

@@ -1,5 +1,6 @@
 package com.pokeailday.gamesync.application
 
+import com.pokeailday.battle.api.BattleAbilities
 import com.pokeailday.battle.api.CombatantState
 import com.pokeailday.catalog.api.BattleCatalog
 import com.pokeailday.catalog.api.WildCatalog
@@ -85,6 +86,7 @@ class PvpBattleService(
                         rules.rules.species(stats.dexNumber).types,
                         pokemon.hp,
                         pokemon.status,
+                        ability = BattleAbilities.resolve(pokemon.ability?.abilityId, rules.rules),
                     ),
                 )
             }
@@ -244,6 +246,7 @@ class PvpBattleService(
             target.hp = source.hp
             target.status = source.status
             target.moves = codec.copy(source).moves
+            target.ability = codec.copy(source).ability
             for ((item, total) in p.consumed) {
                 val count = state.inventory.stacks[item] ?: 0
                 val delta = if (restore) total else -(total - (before[p.owner]?.get(item) ?: 0))

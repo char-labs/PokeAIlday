@@ -1,0 +1,1778 @@
+{
+  "sourceRevision": "e5b79b2e15d7c50735a945936afd4cd1cfd94eae",
+  "generation": 4,
+  "versionGroup": "heartgold-soulsilver",
+  "abilities": [
+    {
+      "id": 1,
+      "identifier": "stench",
+      "displayName": "악취",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 4,
+      "identifier": "battle-armor",
+      "displayName": "전투무장",
+      "effect": "CRITICAL_ARMOR"
+    },
+    {
+      "id": 5,
+      "identifier": "sturdy",
+      "displayName": "옹골참",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 6,
+      "identifier": "damp",
+      "displayName": "습기",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 7,
+      "identifier": "limber",
+      "displayName": "유연",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 8,
+      "identifier": "sand-veil",
+      "displayName": "모래숨기",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 9,
+      "identifier": "static",
+      "displayName": "정전기",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 10,
+      "identifier": "volt-absorb",
+      "displayName": "축전",
+      "effect": "VOLT_ABSORB"
+    },
+    {
+      "id": 11,
+      "identifier": "water-absorb",
+      "displayName": "저수",
+      "effect": "WATER_ABSORB"
+    },
+    {
+      "id": 12,
+      "identifier": "oblivious",
+      "displayName": "둔감",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 13,
+      "identifier": "cloud-nine",
+      "displayName": "날씨부정",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 14,
+      "identifier": "compound-eyes",
+      "displayName": "복안",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 15,
+      "identifier": "insomnia",
+      "displayName": "불면",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 17,
+      "identifier": "immunity",
+      "displayName": "면역",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 18,
+      "identifier": "flash-fire",
+      "displayName": "타오르는불꽃",
+      "effect": "FLASH_FIRE"
+    },
+    {
+      "id": 19,
+      "identifier": "shield-dust",
+      "displayName": "인분",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 20,
+      "identifier": "own-tempo",
+      "displayName": "마이페이스",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 22,
+      "identifier": "intimidate",
+      "displayName": "위협",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 26,
+      "identifier": "levitate",
+      "displayName": "부유",
+      "effect": "LEVITATE"
+    },
+    {
+      "id": 27,
+      "identifier": "effect-spore",
+      "displayName": "포자",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 28,
+      "identifier": "synchronize",
+      "displayName": "싱크로",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 29,
+      "identifier": "clear-body",
+      "displayName": "클리어바디",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 30,
+      "identifier": "natural-cure",
+      "displayName": "자연회복",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 31,
+      "identifier": "lightning-rod",
+      "displayName": "피뢰침",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 32,
+      "identifier": "serene-grace",
+      "displayName": "하늘의은총",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 33,
+      "identifier": "swift-swim",
+      "displayName": "쓱쓱",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 34,
+      "identifier": "chlorophyll",
+      "displayName": "엽록소",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 35,
+      "identifier": "illuminate",
+      "displayName": "발광",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 36,
+      "identifier": "trace",
+      "displayName": "트레이스",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 38,
+      "identifier": "poison-point",
+      "displayName": "독가시",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 39,
+      "identifier": "inner-focus",
+      "displayName": "정신력",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 41,
+      "identifier": "water-veil",
+      "displayName": "수의베일",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 42,
+      "identifier": "magnet-pull",
+      "displayName": "자력",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 43,
+      "identifier": "soundproof",
+      "displayName": "방음",
+      "effect": "SOUNDPROOF"
+    },
+    {
+      "id": 46,
+      "identifier": "pressure",
+      "displayName": "프레셔",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 47,
+      "identifier": "thick-fat",
+      "displayName": "두꺼운지방",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 48,
+      "identifier": "early-bird",
+      "displayName": "일찍기상",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 49,
+      "identifier": "flame-body",
+      "displayName": "불꽃몸",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 50,
+      "identifier": "run-away",
+      "displayName": "도주",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 51,
+      "identifier": "keen-eye",
+      "displayName": "날카로운눈",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 52,
+      "identifier": "hyper-cutter",
+      "displayName": "괴력집게",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 53,
+      "identifier": "pickup",
+      "displayName": "픽업",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 56,
+      "identifier": "cute-charm",
+      "displayName": "헤롱헤롱바디",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 60,
+      "identifier": "sticky-hold",
+      "displayName": "점착",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 61,
+      "identifier": "shed-skin",
+      "displayName": "탈피",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 62,
+      "identifier": "guts",
+      "displayName": "근성",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 64,
+      "identifier": "liquid-ooze",
+      "displayName": "해감액",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 65,
+      "identifier": "overgrow",
+      "displayName": "심록",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 66,
+      "identifier": "blaze",
+      "displayName": "맹화",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 67,
+      "identifier": "torrent",
+      "displayName": "급류",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 68,
+      "identifier": "swarm",
+      "displayName": "벌레의알림",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 69,
+      "identifier": "rock-head",
+      "displayName": "돌머리",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 71,
+      "identifier": "arena-trap",
+      "displayName": "개미지옥",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 72,
+      "identifier": "vital-spirit",
+      "displayName": "의기양양",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 75,
+      "identifier": "shell-armor",
+      "displayName": "조가비갑옷",
+      "effect": "CRITICAL_ARMOR"
+    },
+    {
+      "id": 77,
+      "identifier": "tangled-feet",
+      "displayName": "갈지자걸음",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 79,
+      "identifier": "rivalry",
+      "displayName": "투쟁심",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 83,
+      "identifier": "anger-point",
+      "displayName": "분노의경혈",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 87,
+      "identifier": "dry-skin",
+      "displayName": "건조피부",
+      "effect": "DRY_SKIN"
+    },
+    {
+      "id": 88,
+      "identifier": "download",
+      "displayName": "다운로드",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 89,
+      "identifier": "iron-fist",
+      "displayName": "철주먹",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 91,
+      "identifier": "adaptability",
+      "displayName": "적응력",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 92,
+      "identifier": "skill-link",
+      "displayName": "스킬링크",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 93,
+      "identifier": "hydration",
+      "displayName": "촉촉바디",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 97,
+      "identifier": "sniper",
+      "displayName": "스나이퍼",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 98,
+      "identifier": "magic-guard",
+      "displayName": "매직가드",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 99,
+      "identifier": "no-guard",
+      "displayName": "노가드",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 101,
+      "identifier": "technician",
+      "displayName": "테크니션",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 102,
+      "identifier": "leaf-guard",
+      "displayName": "리프가드",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 104,
+      "identifier": "mold-breaker",
+      "displayName": "틀깨기",
+      "effect": "MOLD_BREAKER"
+    },
+    {
+      "id": 108,
+      "identifier": "forewarn",
+      "displayName": "예지몽",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 110,
+      "identifier": "tinted-lens",
+      "displayName": "색안경",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 111,
+      "identifier": "filter",
+      "displayName": "필터",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 113,
+      "identifier": "scrappy",
+      "displayName": "배짱",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 120,
+      "identifier": "reckless",
+      "displayName": "이판사판",
+      "effect": "UNSUPPORTED"
+    }
+  ],
+  "species": {
+    "1": [
+      {
+        "slot": 1,
+        "abilityId": 65
+      }
+    ],
+    "2": [
+      {
+        "slot": 1,
+        "abilityId": 65
+      }
+    ],
+    "3": [
+      {
+        "slot": 1,
+        "abilityId": 65
+      }
+    ],
+    "4": [
+      {
+        "slot": 1,
+        "abilityId": 66
+      }
+    ],
+    "5": [
+      {
+        "slot": 1,
+        "abilityId": 66
+      }
+    ],
+    "6": [
+      {
+        "slot": 1,
+        "abilityId": 66
+      }
+    ],
+    "7": [
+      {
+        "slot": 1,
+        "abilityId": 67
+      }
+    ],
+    "8": [
+      {
+        "slot": 1,
+        "abilityId": 67
+      }
+    ],
+    "9": [
+      {
+        "slot": 1,
+        "abilityId": 67
+      }
+    ],
+    "10": [
+      {
+        "slot": 1,
+        "abilityId": 19
+      }
+    ],
+    "11": [
+      {
+        "slot": 1,
+        "abilityId": 61
+      }
+    ],
+    "12": [
+      {
+        "slot": 1,
+        "abilityId": 14
+      }
+    ],
+    "13": [
+      {
+        "slot": 1,
+        "abilityId": 19
+      }
+    ],
+    "14": [
+      {
+        "slot": 1,
+        "abilityId": 61
+      }
+    ],
+    "15": [
+      {
+        "slot": 1,
+        "abilityId": 68
+      }
+    ],
+    "16": [
+      {
+        "slot": 1,
+        "abilityId": 51
+      },
+      {
+        "slot": 2,
+        "abilityId": 77
+      }
+    ],
+    "17": [
+      {
+        "slot": 1,
+        "abilityId": 51
+      },
+      {
+        "slot": 2,
+        "abilityId": 77
+      }
+    ],
+    "18": [
+      {
+        "slot": 1,
+        "abilityId": 51
+      },
+      {
+        "slot": 2,
+        "abilityId": 77
+      }
+    ],
+    "19": [
+      {
+        "slot": 1,
+        "abilityId": 50
+      },
+      {
+        "slot": 2,
+        "abilityId": 62
+      }
+    ],
+    "20": [
+      {
+        "slot": 1,
+        "abilityId": 50
+      },
+      {
+        "slot": 2,
+        "abilityId": 62
+      }
+    ],
+    "21": [
+      {
+        "slot": 1,
+        "abilityId": 51
+      }
+    ],
+    "22": [
+      {
+        "slot": 1,
+        "abilityId": 51
+      }
+    ],
+    "23": [
+      {
+        "slot": 1,
+        "abilityId": 22
+      },
+      {
+        "slot": 2,
+        "abilityId": 61
+      }
+    ],
+    "24": [
+      {
+        "slot": 1,
+        "abilityId": 22
+      },
+      {
+        "slot": 2,
+        "abilityId": 61
+      }
+    ],
+    "25": [
+      {
+        "slot": 1,
+        "abilityId": 9
+      }
+    ],
+    "26": [
+      {
+        "slot": 1,
+        "abilityId": 9
+      }
+    ],
+    "27": [
+      {
+        "slot": 1,
+        "abilityId": 8
+      }
+    ],
+    "28": [
+      {
+        "slot": 1,
+        "abilityId": 8
+      }
+    ],
+    "29": [
+      {
+        "slot": 1,
+        "abilityId": 38
+      },
+      {
+        "slot": 2,
+        "abilityId": 79
+      }
+    ],
+    "30": [
+      {
+        "slot": 1,
+        "abilityId": 38
+      },
+      {
+        "slot": 2,
+        "abilityId": 79
+      }
+    ],
+    "31": [
+      {
+        "slot": 1,
+        "abilityId": 38
+      },
+      {
+        "slot": 2,
+        "abilityId": 79
+      }
+    ],
+    "32": [
+      {
+        "slot": 1,
+        "abilityId": 38
+      },
+      {
+        "slot": 2,
+        "abilityId": 79
+      }
+    ],
+    "33": [
+      {
+        "slot": 1,
+        "abilityId": 38
+      },
+      {
+        "slot": 2,
+        "abilityId": 79
+      }
+    ],
+    "34": [
+      {
+        "slot": 1,
+        "abilityId": 38
+      },
+      {
+        "slot": 2,
+        "abilityId": 79
+      }
+    ],
+    "35": [
+      {
+        "slot": 1,
+        "abilityId": 56
+      },
+      {
+        "slot": 2,
+        "abilityId": 98
+      }
+    ],
+    "36": [
+      {
+        "slot": 1,
+        "abilityId": 56
+      },
+      {
+        "slot": 2,
+        "abilityId": 98
+      }
+    ],
+    "37": [
+      {
+        "slot": 1,
+        "abilityId": 18
+      }
+    ],
+    "38": [
+      {
+        "slot": 1,
+        "abilityId": 18
+      }
+    ],
+    "39": [
+      {
+        "slot": 1,
+        "abilityId": 56
+      }
+    ],
+    "40": [
+      {
+        "slot": 1,
+        "abilityId": 56
+      }
+    ],
+    "41": [
+      {
+        "slot": 1,
+        "abilityId": 39
+      }
+    ],
+    "42": [
+      {
+        "slot": 1,
+        "abilityId": 39
+      }
+    ],
+    "43": [
+      {
+        "slot": 1,
+        "abilityId": 34
+      }
+    ],
+    "44": [
+      {
+        "slot": 1,
+        "abilityId": 34
+      }
+    ],
+    "45": [
+      {
+        "slot": 1,
+        "abilityId": 34
+      }
+    ],
+    "46": [
+      {
+        "slot": 1,
+        "abilityId": 27
+      },
+      {
+        "slot": 2,
+        "abilityId": 87
+      }
+    ],
+    "47": [
+      {
+        "slot": 1,
+        "abilityId": 27
+      },
+      {
+        "slot": 2,
+        "abilityId": 87
+      }
+    ],
+    "48": [
+      {
+        "slot": 1,
+        "abilityId": 14
+      },
+      {
+        "slot": 2,
+        "abilityId": 110
+      }
+    ],
+    "49": [
+      {
+        "slot": 1,
+        "abilityId": 19
+      },
+      {
+        "slot": 2,
+        "abilityId": 110
+      }
+    ],
+    "50": [
+      {
+        "slot": 1,
+        "abilityId": 8
+      },
+      {
+        "slot": 2,
+        "abilityId": 71
+      }
+    ],
+    "51": [
+      {
+        "slot": 1,
+        "abilityId": 8
+      },
+      {
+        "slot": 2,
+        "abilityId": 71
+      }
+    ],
+    "52": [
+      {
+        "slot": 1,
+        "abilityId": 53
+      },
+      {
+        "slot": 2,
+        "abilityId": 101
+      }
+    ],
+    "53": [
+      {
+        "slot": 1,
+        "abilityId": 7
+      },
+      {
+        "slot": 2,
+        "abilityId": 101
+      }
+    ],
+    "54": [
+      {
+        "slot": 1,
+        "abilityId": 6
+      },
+      {
+        "slot": 2,
+        "abilityId": 13
+      }
+    ],
+    "55": [
+      {
+        "slot": 1,
+        "abilityId": 6
+      },
+      {
+        "slot": 2,
+        "abilityId": 13
+      }
+    ],
+    "56": [
+      {
+        "slot": 1,
+        "abilityId": 72
+      },
+      {
+        "slot": 2,
+        "abilityId": 83
+      }
+    ],
+    "57": [
+      {
+        "slot": 1,
+        "abilityId": 72
+      },
+      {
+        "slot": 2,
+        "abilityId": 83
+      }
+    ],
+    "58": [
+      {
+        "slot": 1,
+        "abilityId": 22
+      },
+      {
+        "slot": 2,
+        "abilityId": 18
+      }
+    ],
+    "59": [
+      {
+        "slot": 1,
+        "abilityId": 22
+      },
+      {
+        "slot": 2,
+        "abilityId": 18
+      }
+    ],
+    "60": [
+      {
+        "slot": 1,
+        "abilityId": 11
+      },
+      {
+        "slot": 2,
+        "abilityId": 6
+      }
+    ],
+    "61": [
+      {
+        "slot": 1,
+        "abilityId": 11
+      },
+      {
+        "slot": 2,
+        "abilityId": 6
+      }
+    ],
+    "62": [
+      {
+        "slot": 1,
+        "abilityId": 11
+      },
+      {
+        "slot": 2,
+        "abilityId": 6
+      }
+    ],
+    "63": [
+      {
+        "slot": 1,
+        "abilityId": 28
+      },
+      {
+        "slot": 2,
+        "abilityId": 39
+      }
+    ],
+    "64": [
+      {
+        "slot": 1,
+        "abilityId": 28
+      },
+      {
+        "slot": 2,
+        "abilityId": 39
+      }
+    ],
+    "65": [
+      {
+        "slot": 1,
+        "abilityId": 28
+      },
+      {
+        "slot": 2,
+        "abilityId": 39
+      }
+    ],
+    "66": [
+      {
+        "slot": 1,
+        "abilityId": 62
+      },
+      {
+        "slot": 2,
+        "abilityId": 99
+      }
+    ],
+    "67": [
+      {
+        "slot": 1,
+        "abilityId": 62
+      },
+      {
+        "slot": 2,
+        "abilityId": 99
+      }
+    ],
+    "68": [
+      {
+        "slot": 1,
+        "abilityId": 62
+      },
+      {
+        "slot": 2,
+        "abilityId": 99
+      }
+    ],
+    "69": [
+      {
+        "slot": 1,
+        "abilityId": 34
+      }
+    ],
+    "70": [
+      {
+        "slot": 1,
+        "abilityId": 34
+      }
+    ],
+    "71": [
+      {
+        "slot": 1,
+        "abilityId": 34
+      }
+    ],
+    "72": [
+      {
+        "slot": 1,
+        "abilityId": 29
+      },
+      {
+        "slot": 2,
+        "abilityId": 64
+      }
+    ],
+    "73": [
+      {
+        "slot": 1,
+        "abilityId": 29
+      },
+      {
+        "slot": 2,
+        "abilityId": 64
+      }
+    ],
+    "74": [
+      {
+        "slot": 1,
+        "abilityId": 69
+      },
+      {
+        "slot": 2,
+        "abilityId": 5
+      }
+    ],
+    "75": [
+      {
+        "slot": 1,
+        "abilityId": 69
+      },
+      {
+        "slot": 2,
+        "abilityId": 5
+      }
+    ],
+    "76": [
+      {
+        "slot": 1,
+        "abilityId": 69
+      },
+      {
+        "slot": 2,
+        "abilityId": 5
+      }
+    ],
+    "77": [
+      {
+        "slot": 1,
+        "abilityId": 50
+      },
+      {
+        "slot": 2,
+        "abilityId": 18
+      }
+    ],
+    "78": [
+      {
+        "slot": 1,
+        "abilityId": 50
+      },
+      {
+        "slot": 2,
+        "abilityId": 18
+      }
+    ],
+    "79": [
+      {
+        "slot": 1,
+        "abilityId": 12
+      },
+      {
+        "slot": 2,
+        "abilityId": 20
+      }
+    ],
+    "80": [
+      {
+        "slot": 1,
+        "abilityId": 12
+      },
+      {
+        "slot": 2,
+        "abilityId": 20
+      }
+    ],
+    "81": [
+      {
+        "slot": 1,
+        "abilityId": 42
+      },
+      {
+        "slot": 2,
+        "abilityId": 5
+      }
+    ],
+    "82": [
+      {
+        "slot": 1,
+        "abilityId": 42
+      },
+      {
+        "slot": 2,
+        "abilityId": 5
+      }
+    ],
+    "83": [
+      {
+        "slot": 1,
+        "abilityId": 51
+      },
+      {
+        "slot": 2,
+        "abilityId": 39
+      }
+    ],
+    "84": [
+      {
+        "slot": 1,
+        "abilityId": 50
+      },
+      {
+        "slot": 2,
+        "abilityId": 48
+      }
+    ],
+    "85": [
+      {
+        "slot": 1,
+        "abilityId": 50
+      },
+      {
+        "slot": 2,
+        "abilityId": 48
+      }
+    ],
+    "86": [
+      {
+        "slot": 1,
+        "abilityId": 47
+      },
+      {
+        "slot": 2,
+        "abilityId": 93
+      }
+    ],
+    "87": [
+      {
+        "slot": 1,
+        "abilityId": 47
+      },
+      {
+        "slot": 2,
+        "abilityId": 93
+      }
+    ],
+    "88": [
+      {
+        "slot": 1,
+        "abilityId": 1
+      },
+      {
+        "slot": 2,
+        "abilityId": 60
+      }
+    ],
+    "89": [
+      {
+        "slot": 1,
+        "abilityId": 1
+      },
+      {
+        "slot": 2,
+        "abilityId": 60
+      }
+    ],
+    "90": [
+      {
+        "slot": 1,
+        "abilityId": 75
+      },
+      {
+        "slot": 2,
+        "abilityId": 92
+      }
+    ],
+    "91": [
+      {
+        "slot": 1,
+        "abilityId": 75
+      },
+      {
+        "slot": 2,
+        "abilityId": 92
+      }
+    ],
+    "92": [
+      {
+        "slot": 1,
+        "abilityId": 26
+      }
+    ],
+    "93": [
+      {
+        "slot": 1,
+        "abilityId": 26
+      }
+    ],
+    "94": [
+      {
+        "slot": 1,
+        "abilityId": 26
+      }
+    ],
+    "95": [
+      {
+        "slot": 1,
+        "abilityId": 69
+      },
+      {
+        "slot": 2,
+        "abilityId": 5
+      }
+    ],
+    "96": [
+      {
+        "slot": 1,
+        "abilityId": 15
+      },
+      {
+        "slot": 2,
+        "abilityId": 108
+      }
+    ],
+    "97": [
+      {
+        "slot": 1,
+        "abilityId": 15
+      },
+      {
+        "slot": 2,
+        "abilityId": 108
+      }
+    ],
+    "98": [
+      {
+        "slot": 1,
+        "abilityId": 52
+      },
+      {
+        "slot": 2,
+        "abilityId": 75
+      }
+    ],
+    "99": [
+      {
+        "slot": 1,
+        "abilityId": 52
+      },
+      {
+        "slot": 2,
+        "abilityId": 75
+      }
+    ],
+    "100": [
+      {
+        "slot": 1,
+        "abilityId": 43
+      },
+      {
+        "slot": 2,
+        "abilityId": 9
+      }
+    ],
+    "101": [
+      {
+        "slot": 1,
+        "abilityId": 43
+      },
+      {
+        "slot": 2,
+        "abilityId": 9
+      }
+    ],
+    "102": [
+      {
+        "slot": 1,
+        "abilityId": 34
+      }
+    ],
+    "103": [
+      {
+        "slot": 1,
+        "abilityId": 34
+      }
+    ],
+    "104": [
+      {
+        "slot": 1,
+        "abilityId": 69
+      },
+      {
+        "slot": 2,
+        "abilityId": 31
+      }
+    ],
+    "105": [
+      {
+        "slot": 1,
+        "abilityId": 69
+      },
+      {
+        "slot": 2,
+        "abilityId": 31
+      }
+    ],
+    "106": [
+      {
+        "slot": 1,
+        "abilityId": 7
+      },
+      {
+        "slot": 2,
+        "abilityId": 120
+      }
+    ],
+    "107": [
+      {
+        "slot": 1,
+        "abilityId": 51
+      },
+      {
+        "slot": 2,
+        "abilityId": 89
+      }
+    ],
+    "108": [
+      {
+        "slot": 1,
+        "abilityId": 20
+      },
+      {
+        "slot": 2,
+        "abilityId": 12
+      }
+    ],
+    "109": [
+      {
+        "slot": 1,
+        "abilityId": 26
+      }
+    ],
+    "110": [
+      {
+        "slot": 1,
+        "abilityId": 26
+      }
+    ],
+    "111": [
+      {
+        "slot": 1,
+        "abilityId": 31
+      },
+      {
+        "slot": 2,
+        "abilityId": 69
+      }
+    ],
+    "112": [
+      {
+        "slot": 1,
+        "abilityId": 31
+      },
+      {
+        "slot": 2,
+        "abilityId": 69
+      }
+    ],
+    "113": [
+      {
+        "slot": 1,
+        "abilityId": 30
+      },
+      {
+        "slot": 2,
+        "abilityId": 32
+      }
+    ],
+    "114": [
+      {
+        "slot": 1,
+        "abilityId": 34
+      },
+      {
+        "slot": 2,
+        "abilityId": 102
+      }
+    ],
+    "115": [
+      {
+        "slot": 1,
+        "abilityId": 48
+      },
+      {
+        "slot": 2,
+        "abilityId": 113
+      }
+    ],
+    "116": [
+      {
+        "slot": 1,
+        "abilityId": 33
+      },
+      {
+        "slot": 2,
+        "abilityId": 97
+      }
+    ],
+    "117": [
+      {
+        "slot": 1,
+        "abilityId": 38
+      },
+      {
+        "slot": 2,
+        "abilityId": 97
+      }
+    ],
+    "118": [
+      {
+        "slot": 1,
+        "abilityId": 33
+      },
+      {
+        "slot": 2,
+        "abilityId": 41
+      }
+    ],
+    "119": [
+      {
+        "slot": 1,
+        "abilityId": 33
+      },
+      {
+        "slot": 2,
+        "abilityId": 41
+      }
+    ],
+    "120": [
+      {
+        "slot": 1,
+        "abilityId": 35
+      },
+      {
+        "slot": 2,
+        "abilityId": 30
+      }
+    ],
+    "121": [
+      {
+        "slot": 1,
+        "abilityId": 35
+      },
+      {
+        "slot": 2,
+        "abilityId": 30
+      }
+    ],
+    "122": [
+      {
+        "slot": 1,
+        "abilityId": 43
+      },
+      {
+        "slot": 2,
+        "abilityId": 111
+      }
+    ],
+    "123": [
+      {
+        "slot": 1,
+        "abilityId": 68
+      },
+      {
+        "slot": 2,
+        "abilityId": 101
+      }
+    ],
+    "124": [
+      {
+        "slot": 1,
+        "abilityId": 12
+      },
+      {
+        "slot": 2,
+        "abilityId": 108
+      }
+    ],
+    "125": [
+      {
+        "slot": 1,
+        "abilityId": 9
+      }
+    ],
+    "126": [
+      {
+        "slot": 1,
+        "abilityId": 49
+      }
+    ],
+    "127": [
+      {
+        "slot": 1,
+        "abilityId": 52
+      },
+      {
+        "slot": 2,
+        "abilityId": 104
+      }
+    ],
+    "128": [
+      {
+        "slot": 1,
+        "abilityId": 22
+      },
+      {
+        "slot": 2,
+        "abilityId": 83
+      }
+    ],
+    "129": [
+      {
+        "slot": 1,
+        "abilityId": 33
+      }
+    ],
+    "130": [
+      {
+        "slot": 1,
+        "abilityId": 22
+      }
+    ],
+    "131": [
+      {
+        "slot": 1,
+        "abilityId": 11
+      },
+      {
+        "slot": 2,
+        "abilityId": 75
+      }
+    ],
+    "132": [
+      {
+        "slot": 1,
+        "abilityId": 7
+      }
+    ],
+    "133": [
+      {
+        "slot": 1,
+        "abilityId": 50
+      },
+      {
+        "slot": 2,
+        "abilityId": 91
+      }
+    ],
+    "134": [
+      {
+        "slot": 1,
+        "abilityId": 11
+      }
+    ],
+    "135": [
+      {
+        "slot": 1,
+        "abilityId": 10
+      }
+    ],
+    "136": [
+      {
+        "slot": 1,
+        "abilityId": 18
+      }
+    ],
+    "137": [
+      {
+        "slot": 1,
+        "abilityId": 36
+      },
+      {
+        "slot": 2,
+        "abilityId": 88
+      }
+    ],
+    "138": [
+      {
+        "slot": 1,
+        "abilityId": 33
+      },
+      {
+        "slot": 2,
+        "abilityId": 75
+      }
+    ],
+    "139": [
+      {
+        "slot": 1,
+        "abilityId": 33
+      },
+      {
+        "slot": 2,
+        "abilityId": 75
+      }
+    ],
+    "140": [
+      {
+        "slot": 1,
+        "abilityId": 33
+      },
+      {
+        "slot": 2,
+        "abilityId": 4
+      }
+    ],
+    "141": [
+      {
+        "slot": 1,
+        "abilityId": 33
+      },
+      {
+        "slot": 2,
+        "abilityId": 4
+      }
+    ],
+    "142": [
+      {
+        "slot": 1,
+        "abilityId": 69
+      },
+      {
+        "slot": 2,
+        "abilityId": 46
+      }
+    ],
+    "143": [
+      {
+        "slot": 1,
+        "abilityId": 17
+      },
+      {
+        "slot": 2,
+        "abilityId": 47
+      }
+    ],
+    "144": [
+      {
+        "slot": 1,
+        "abilityId": 46
+      }
+    ],
+    "145": [
+      {
+        "slot": 1,
+        "abilityId": 46
+      }
+    ],
+    "146": [
+      {
+        "slot": 1,
+        "abilityId": 46
+      }
+    ],
+    "147": [
+      {
+        "slot": 1,
+        "abilityId": 61
+      }
+    ],
+    "148": [
+      {
+        "slot": 1,
+        "abilityId": 61
+      }
+    ],
+    "149": [
+      {
+        "slot": 1,
+        "abilityId": 39
+      }
+    ],
+    "150": [
+      {
+        "slot": 1,
+        "abilityId": 46
+      }
+    ],
+    "151": [
+      {
+        "slot": 1,
+        "abilityId": 28
+      }
+    ]
+  },
+  "soundMoves": [
+    45,
+    46,
+    47,
+    48,
+    103,
+    173,
+    195,
+    215,
+    253,
+    304,
+    319,
+    320,
+    336,
+    405,
+    448,
+    496,
+    497,
+    547,
+    555,
+    568,
+    574,
+    575,
+    586,
+    590,
+    664,
+    691,
+    728,
+    775,
+    786,
+    826,
+    10016
+  ]
+}

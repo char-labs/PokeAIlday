@@ -127,9 +127,9 @@ class MultiDeviceActivityIntegrationTest
             val owner = UUID.randomUUID()
             val initial = activate(owner)
             val epoch = initial.state.encounterEpochId
-            val first = activities.submit(owner, batch(epoch, 0, 50))
-            assertEquals(50, first.state.encounterXP)
-            val request = batch(epoch, 25, 75)
+            val first = activities.submit(owner, batch(epoch, 0, 20))
+            assertEquals(20, first.state.encounterXP)
+            val request = batch(epoch, 10, 75)
             val second = activities.submit(owner, request)
             assertNotNull(second.state.pendingEncounter)
             assertEquals(0, second.state.encounterXP)
@@ -143,13 +143,13 @@ class MultiDeviceActivityIntegrationTest
             val otherOwner = UUID.randomUUID()
             val other = activate(otherOwner)
             val independent = activities.submit(otherOwner, batch(other.state.encounterEpochId, 0, 50))
-            assertEquals(50, independent.state.encounterXP)
+            assertEquals(0, independent.state.encounterXP)
             val independentPokemon = independent.state.activePokemon()!!
             assertEquals(505L, independentPokemon.progression.profile.experience)
         }
 
         @Test
-        fun `pending and stale epoch activity grows without banking and new epoch has no cooldown`() {
+        fun `pending and stale epoch activity grows without banking and new epoch respects cooldown`() {
             val owner = UUID.randomUUID()
             val initial = activate(owner)
             val epoch = initial.state.encounterEpochId
@@ -165,10 +165,10 @@ class MultiDeviceActivityIntegrationTest
             assertEquals(0, late.state.encounterXP)
             assertNull(late.state.pendingEncounter)
             val fresh = activities.submit(owner, batch(resolved.state.encounterEpochId, 250, 324))
-            assertEquals(74, fresh.state.encounterXP)
+            assertEquals(25, fresh.state.encounterXP)
             val next = activities.submit(owner, batch(resolved.state.encounterEpochId, 324, 325))
-            assertNotNull(next.state.pendingEncounter)
-            assertEquals(0, next.state.encounterXP)
+            assertNull(next.state.pendingEncounter)
+            assertEquals(25, next.state.encounterXP)
         }
 
         @Test
@@ -372,9 +372,9 @@ class MultiDeviceActivityIntegrationTest
                                 else -> operationCount
                             }
                         val final = saves.get(owners[index])!!.state
-                        val expectedXP = if (credits >= 75) 0 else credits
+                        val expectedXP = if (credits >= 25) 0 else credits
                         assertEquals(expectedXP, final.encounterXP)
-                        assertEquals(credits >= 75, final.pendingEncounter != null)
+                        assertEquals(credits >= 25, final.pendingEncounter != null)
                         val writerCount = if (mode == "different-accounts") 1 else workers
                         val expectedVersion = initial[index].version + operationsPerWorker * writerCount
                         assertEquals(expectedVersion, saves.get(owners[index])!!.version)

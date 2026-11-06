@@ -11,11 +11,13 @@ import com.pokeailday.gamesync.domain.snapshot.SavePokemon
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
+import java.util.random.RandomGenerator
 
 @Service
 class MoveLearningService(
     private val catalogs: BattleCatalog,
     private val wild: WildCatalog,
+    private val abilities: PokemonAbilityService = PokemonAbilityService(catalogs, wild),
 ) {
     fun dex(pokemon: SavePokemon): Int =
         pokemon.serverStats?.dexNumber ?: wild
@@ -51,7 +53,9 @@ class MoveLearningService(
     fun adopt(
         pokemon: SavePokemon,
         catalog: PublishedBattleCatalog = catalogs.active(),
+        abilityRandom: RandomGenerator? = null,
     ) {
+        abilities.assign(pokemon, catalog, abilityRandom)
         val level = pokemon.level()
         val ids =
             catalog.rules
@@ -72,6 +76,7 @@ class MoveLearningService(
     }
 
     fun reconcile(state: GameSaveState) {
+        abilities.reconcile(state)
         if (state.battle != null) return
         val active = catalogs.active()
         for (pokemon in state.pokemon) {
@@ -80,9 +85,11 @@ class MoveLearningService(
                 adopt(pokemon)
                 continue
             }
-            // v2 only enables weather; IDs, PP, power and learnsets are identical to v1.
+            // v2 enables weather; v3 adds ability/flag metadata without changing IDs, PP, power or learnsets.
             // Upgrade outside a battle so pinned v1 battles retain their original rules.
-            if (checkpoint.catalogVersion == "hgss-battle-v1" && active.version == "hgss-battle-v2") {
+            if (checkpoint.catalogVersion in setOf("hgss-battle-v1", "hgss-battle-v2") &&
+                active.version in setOf("hgss-battle-v2", "hgss-battle-v3")
+            ) {
                 for (move in pokemon.moves + checkpoint.pending) {
                     if (move.moveId in setOf(201, 240, 241, 258)) {
                         move.supported = active.rules.move(requireNotNull(move.moveId)).supported

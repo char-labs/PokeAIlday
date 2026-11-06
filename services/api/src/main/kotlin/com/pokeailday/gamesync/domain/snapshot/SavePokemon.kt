@@ -17,8 +17,9 @@ class SavePokemon(
     var status: String? = null,
     var serverStats: SaveIndividualStats? = null,
     var learning: SaveLearning? = null,
+    var ability: SaveAbility? = null,
 ) : SnapshotValue() {
-    override fun fields(): List<Any?> = listOf(id, hp, progression, moves, status, serverStats, learning)
+    override fun fields(): List<Any?> = listOf(id, hp, progression, moves, status, serverStats, learning, ability)
 
     fun level(): Int = progression.profile.level
 

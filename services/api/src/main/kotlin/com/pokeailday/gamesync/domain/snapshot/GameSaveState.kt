@@ -19,6 +19,8 @@ class GameSaveState(
     var processedTokens: Long = 0,
     @set:JsonSetter(nulls = Nulls.FAIL)
     var encounterXP: Int = 0,
+    var encounterProgressRemainder: Int = 0,
+    var encounterProgressVersion: String? = null,
     var pendingEncounter: SaveEncounter? = null,
     var battle: SaveBattle? = null,
     var pendingCapturedPokemon: SavePokemon? = null,
@@ -34,6 +36,11 @@ class GameSaveState(
     var battleControlDeviceId: String? = null,
     var battleControlGeneration: Long = 0,
     var encounterNotificationClaimed: Boolean = false,
+    var gymProgress: SaveGymProgress? = null,
+    @set:JsonSetter(nulls = Nulls.FAIL, contentNulls = Nulls.FAIL)
+    var caughtSpecies: MutableList<Int> = mutableListOf(),
+    @set:JsonSetter(nulls = Nulls.FAIL)
+    var legendaryEncounterCount: Int = 0,
 ) : SnapshotValue() {
     override fun fields(): List<Any?> =
         listOf(
@@ -44,6 +51,8 @@ class GameSaveState(
             earnedGymBadges,
             processedTokens,
             encounterXP,
+            encounterProgressRemainder,
+            encounterProgressVersion,
             pendingEncounter,
             battle,
             pendingCapturedPokemon,
@@ -57,6 +66,9 @@ class GameSaveState(
             battleControlDeviceId,
             battleControlGeneration,
             encounterNotificationClaimed,
+            gymProgress,
+            caughtSpecies,
+            legendaryEncounterCount,
         )
 
     fun activePokemon(): SavePokemon? = pokemon.firstOrNull { it.id.equals(activeID, true) }

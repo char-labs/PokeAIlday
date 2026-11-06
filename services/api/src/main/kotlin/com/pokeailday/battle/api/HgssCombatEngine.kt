@@ -38,5 +38,6 @@ interface HgssCombatEngine {
     fun endRoundWeather(
         field: BattleFieldState,
         fighters: List<CombatantState>,
+        reserves: CombatReserves = CombatReserves(),
     ): List<CombatEvent>
 }

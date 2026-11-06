@@ -8,6 +8,7 @@ data class BattleCatalogRules(
     val moves: List<MoveDefinition>,
     val species: List<SpeciesBattleDefinition>,
     val matchups: List<TypeMatchup>,
+    val abilities: List<AbilityDefinition> = emptyList(),
 ) {
     init {
         val handlers =
@@ -45,6 +46,26 @@ data class BattleCatalogRules(
         require(moves.map { it.id }.distinct().size == moves.size && moves.all { it.pp in 1..64 && it.power >= 0 })
         require(matchups.size == 17 * 17 && matchups.all { it.factor in setOf(0, 50, 100, 200) })
         require(species.all { s -> s.types.size in 1..2 && "fairy" !in s.types && s.learnset.all { m -> moves.any { it.id == m.moveId } } })
+        require(
+            abilities.map { it.id }.distinct().size == abilities.size &&
+                abilities.all {
+                    it.supported == (it.effect != AbilityEffect.UNSUPPORTED) && it.id > 0 && it.identifier.isNotBlank() &&
+                        it.displayName.isNotBlank()
+                },
+        )
+        if (abilities.isNotEmpty()) {
+            require(
+                species.all { s ->
+                    s.abilities.isNotEmpty() && s.abilities
+                        .map { it.slot }
+                        .distinct()
+                        .size == s.abilities.size &&
+                        s.abilities.all { it.slot in 1..2 && abilities.any { a -> a.id == it.abilityId } }
+                },
+            )
+        } else {
+            require(species.all { it.abilities.isEmpty() })
+        }
     }
 
     fun move(id: Int): MoveDefinition = moves.first { it.id == id }

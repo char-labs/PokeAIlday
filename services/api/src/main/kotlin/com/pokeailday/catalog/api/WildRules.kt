@@ -14,8 +14,12 @@ data class WildRules(
     val balls: List<BallOffer>,
     val items: List<ItemOffer>,
     val encounterScaling: EncounterScaling? = null,
+    val badgeEncounterPolicy: BadgeEncounterPolicy? = null,
+    val encounterCooldownSeconds: Int = cooldownSeconds,
+    val desktopEncounterSeconds: Int = 180,
 ) {
     init {
+        require(encounterCooldownSeconds >= 0 && desktopEncounterSeconds in 1..86400)
         require(generation == 4 && ivMinimum == 0 && ivMaximum == 31)
         require(maximumPokemonCount in 1..6 && initialMoney >= 0 && encounterXP > 0 && cooldownSeconds >= 0)
         require(species.size == 151 && species.map { it.dexNumber }.toSet() == (1..151).toSet())

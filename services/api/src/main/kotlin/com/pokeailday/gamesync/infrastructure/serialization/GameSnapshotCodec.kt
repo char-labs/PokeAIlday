@@ -3,6 +3,8 @@ package com.pokeailday.gamesync.infrastructure.serialization
 import com.pokeailday.battle.api.OpponentMovePolicy
 import com.pokeailday.gamesync.api.request.GameCommandRequest
 import com.pokeailday.gamesync.api.response.GameSaveResponse
+import com.pokeailday.gamesync.domain.GymProgressPolicy
+import com.pokeailday.gamesync.domain.KantoGymCatalog
 import com.pokeailday.gamesync.domain.snapshot.GameSaveState
 import com.pokeailday.gamesync.domain.snapshot.SavePokemon
 import org.springframework.stereotype.Component
@@ -38,12 +40,18 @@ class GameSnapshotCodec(
             state.inventory.stacks.values
                 .all { it >= 0 },
         ) { "Invalid inventory quantity" }
+        require(state.encounterProgressRemainder in 0..86399) { "Invalid encounter fraction" }
         require(state.money >= 0 && state.encounterXP >= 0 && state.processedTokens >= 0) { "Invalid save counters" }
         require(state.activitySyncVersion in 0..1 && state.activityRemainder in 0L..400000L && state.battleControlGeneration >= 0) {
             "Invalid activity counters"
         }
         state.encounterEpochId?.let(UUID::fromString)
         state.battleControlDeviceId?.let(UUID::fromString)
+        GymProgressPolicy.tier(state)
+        require(
+            state.caughtSpecies.size <= 151 && state.caughtSpecies.distinct().size == state.caughtSpecies.size &&
+                state.caughtSpecies.all { it in 1..151 } && state.legendaryEncounterCount in 0..39,
+        ) { "Invalid encounter history" }
         require(
             state.pokemon
                 .map { it.id.lowercase() }
@@ -53,6 +61,29 @@ class GameSnapshotCodec(
         state.pokemon.forEach(::validatePokemon)
         state.pendingEncounter?.pokemon?.let(::validatePokemon)
         state.battle?.wild?.let(::validatePokemon)
+        state.battle?.gym?.let { gym ->
+            val expected = KantoGymCatalog.gyms.getOrNull(GymProgressPolicy.tier(state))
+            require(
+                expected != null && gym.rulesVersion == KantoGymCatalog.VERSION && gym.gymId == expected.id &&
+                    gym.opponentCount == expected.team.size && gym.remainingOpponents.size < gym.opponentCount,
+            ) { "Invalid gym team or progression" }
+            gym.remainingOpponents.forEach(::validatePokemon)
+            val currentAndFuture = listOf(requireNotNull(state.battle).wild) + gym.remainingOpponents
+            val suffix = expected.team.takeLast(currentAndFuture.size)
+            require(
+                currentAndFuture.map { it.id }.distinct().size == currentAndFuture.size &&
+                    currentAndFuture.zip(suffix).all { (pokemon, definition) ->
+                        pokemon.serverStats?.dexNumber == definition.dexNumber && pokemon.level() == definition.level
+                    },
+            ) { "Invalid gym opponent sequence" }
+            require(gym.awaitingSwitch == (state.activePokemon()?.hp == 0)) { "Invalid forced gym switch" }
+            val ownedIds = state.pokemon.map { it.id }.toSet()
+            val validCounters =
+                gym.playerStatusConditions.all { (id, counters) ->
+                    id in ownedIds && counters.all { (condition, value) -> condition in setOf("sleep", "toxic") && value in 1..15 }
+                }
+            require(validCounters) { "Invalid stored gym status conditions" }
+        }
         require(OpponentMovePolicy.supported(state.battle?.opponentPolicy)) { "Unsupported opponent move policy" }
         state.battle?.weather?.let {
             require(it.kind in setOf("sun", "rain", "sandstorm", "hail") && it.remainingTurns in 1..5) { "Invalid battle weather" }
@@ -80,6 +111,12 @@ class GameSnapshotCodec(
         }
         pokemon.moves.forEach {
             require(it.name.isNotBlank() && it.pp >= 0 && it.maxPP >= it.pp && it.ppUps in 0..3 && it.power >= 0) { "Invalid move" }
+        }
+        pokemon.ability?.let {
+            require(
+                it.catalogVersion.isNotBlank() && it.dexNumber in 1..151 && it.slot in 1..2 && it.abilityId > 0 &&
+                    it.identifier.isNotBlank() && it.displayName.isNotBlank(),
+            ) { "Invalid ability metadata" }
         }
         pokemon.serverStats?.let {
             require(

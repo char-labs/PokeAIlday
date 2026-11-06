@@ -1,8 +1,10 @@
 package com.pokeailday.gamesync.application
 
+import com.pokeailday.battle.api.BattleAbilities
 import com.pokeailday.battle.api.BattleFieldState
 import com.pokeailday.battle.api.BattleWeather
 import com.pokeailday.battle.api.CombatEvent
+import com.pokeailday.battle.api.CombatReserves
 import com.pokeailday.battle.api.CombatantState
 import com.pokeailday.battle.api.HgssCombatEngine
 import com.pokeailday.battle.api.OpponentMoveOption
@@ -63,6 +65,7 @@ class BattleTurnService(
             node.status,
             stages,
             conditions,
+            BattleAbilities.resolve(node.ability?.abilityId, rules),
         )
     }
 
@@ -82,12 +85,16 @@ class BattleTurnService(
             stages = e.stages,
             weather = e.weather,
             weatherTurns = e.weatherTurns,
+            abilityId = e.abilityId,
+            abilityName = e.abilityName,
+            abilityAction = e.abilityAction,
         )
 
     fun turn(
         state: GameSaveState,
         selectedSlot: Int?,
         rng: RandomGenerator,
+        resolveBattle: Boolean = true,
     ): List<BattleVisualEvent> {
         val battle = state.battle ?: fail("No battle")
         val catalog = battle.rulesVersion?.let { catalogs.get(it) } ?: catalogs.active()
@@ -110,25 +117,45 @@ class BattleTurnService(
             if (selectedSlot == null) {
                 null
             } else if (selectedSlot == -1) {
-                if (playerMoves.any { it.pp > 0 }) fail("Struggle is only available with no PP")
+                val hasUsablePP =
+                    playerMoves.any {
+                        it.pp > 0 &&
+                            (
+                                battle.gym == null ||
+                                    move(it, rules).let { technique -> technique.supported && technique.handler != "escape" }
+                            )
+                    }
+                if (hasUsablePP) fail("Struggle is only available with no usable PP")
                 rules.move(165)
             } else {
                 val node = ownMoveNode ?: fail("Choose an owned move slot")
                 if (node.pp <= 0) fail("No PP")
-                move(node, rules).also { if (!it.supported) fail("This move's special rules are not supported yet") }
+                move(node, rules).also {
+                    if (!it.supported) fail("This move's special rules are not supported yet")
+                    if (battle.gym != null && it.handler == "escape") fail("That technique cannot be used to escape a gym battle")
+                }
             }
         val foeMoveNode =
             when (battle.opponentPolicy ?: OpponentMovePolicy.LEGACY_RANDOM) {
                 OpponentMovePolicy.EXPECTED_DAMAGE -> {
                     val choices =
                         opponentMoves.mapIndexedNotNull { slot, node ->
-                            if (node.pp > 0) OpponentMoveOption(slot, move(node, rules), node.pp) else null
+                            val technique = move(node, rules)
+                            if (node.pp > 0 && (battle.gym == null || technique.handler != "escape")) {
+                                OpponentMoveOption(slot, technique, node.pp)
+                            } else {
+                                null
+                            }
                         }
                     opponentMovesSelector.select(opponent, player, choices, rules, rng, field)?.let { opponentMoves[it.slot] }
                 }
 
                 OpponentMovePolicy.LEGACY_RANDOM -> {
-                    val usable = opponentMoves.filter { it.pp > 0 && move(it, rules).supported }
+                    val usable =
+                        opponentMoves.filter {
+                            val technique = move(it, rules)
+                            it.pp > 0 && technique.supported && (battle.gym == null || technique.handler != "escape")
+                        }
                     usable.takeIf { it.isNotEmpty() }?.let { it[rng.nextInt(it.size)] }
                 }
 
@@ -175,14 +202,32 @@ class BattleTurnService(
             act(opponent, player, foeMove, foeMoveNode)
             act(player, opponent, ownMove, ownMoveNode)
         }
-        if (!escaped && player.hp > 0 && opponent.hp > 0) {
+        val gymChallenge = battle.gym
+        val reserves =
+            if (gymChallenge == null) {
+                CombatReserves()
+            } else {
+                CombatReserves(
+                    player = state.pokemon.count { it.hp > 0 && it.id != playerNode.id },
+                    opponent = gymChallenge.remainingOpponents.count { it.hp > 0 },
+                )
+            }
+
+        fun teamAlive(fighter: CombatantState): Boolean = fighter.hp > 0 || reserves.hasReplacement(fighter.side)
+
+        if (!escaped && teamAlive(player) && teamAlive(opponent)) {
             fun speed(fighter: CombatantState): Int = (fighter.stat("speed") / if (fighter.status == "paralysis") 4 else 1).coerceAtLeast(1)
 
-            val first = if (speed(player) == speed(opponent)) rng.nextBoolean() else speed(player) > speed(opponent)
-            val order = if (first) listOf(player, opponent) else listOf(opponent, player)
-            events.addAll(engine.endRoundWeather(field, order).map(::visual))
+            val living = listOf(player, opponent).filter { it.hp > 0 }
+            val order =
+                if (living.size == 2 && speed(player) == speed(opponent)) {
+                    if (rng.nextBoolean()) living else living.reversed()
+                } else {
+                    living.sortedByDescending(::speed)
+                }
+            events.addAll(engine.endRoundWeather(field, order, reserves).map(::visual))
             for (fighter in order) {
-                if (player.hp == 0 || opponent.hp == 0) break
+                if (!teamAlive(player) || !teamAlive(opponent)) break
                 events.addAll(engine.endTurn(fighter).map(::visual))
             }
         }
@@ -205,7 +250,7 @@ class BattleTurnService(
         store(playerNode, player)
         store(opponentNode, opponent)
         battle.log = events.lastOrNull { it.message != null }?.message ?: "배틀이 진행되었다."
-        if (escaped || player.hp == 0 || opponent.hp == 0) {
+        if (resolveBattle && battle.gym == null && (escaped || player.hp == 0 || opponent.hp == 0)) {
             state.battle = null
             state.lastResolvedAt = (Instant.now().epochSecond - 978307200L).toDouble()
             state.message =

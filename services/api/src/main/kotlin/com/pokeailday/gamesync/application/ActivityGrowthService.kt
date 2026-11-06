@@ -34,6 +34,26 @@ class ActivityGrowthService(
         progression.remainingTokens = if (experience >= 10000) 0 else tokens
         state.activityRemainder = progression.remainingTokens ?: 0
         if (experience == progression.profile.experience) return
+        finishGrowth(state, pokemon, previousMaximum, experience)
+    }
+
+    fun applyDirectXp(
+        state: GameSaveState,
+        xp: Int,
+    ) {
+        require(xp >= 0)
+        val pokemon = state.activePokemon() ?: return
+        if (xp == 0 || pokemon.level() >= 100) return
+        finishGrowth(state, pokemon, pokemon.maximumHP(), minOf(10000L, pokemon.progression.profile.experience + xp))
+    }
+
+    private fun finishGrowth(
+        state: GameSaveState,
+        pokemon: SavePokemon,
+        previousMaximum: Int,
+        experience: Long,
+    ) {
+        val progression = pokemon.progression
         progression.profile.experience = experience
         val target = minOf(100, (experience / 100).toInt())
         if (target > progression.profile.level) {

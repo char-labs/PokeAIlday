@@ -15,4 +15,7 @@ data class CombatEvent(
     val stages: Int? = null,
     val weather: String? = null,
     val weatherTurns: Int? = null,
+    val abilityId: Int? = null,
+    val abilityName: String? = null,
+    val abilityAction: AbilityActivation? = null,
 )

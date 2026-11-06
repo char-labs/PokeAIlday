@@ -6,6 +6,7 @@ import com.pokeailday.gamesync.api.response.GameSaveResponse
 import com.pokeailday.gamesync.domain.activity.ActivityRangeConflict
 import com.pokeailday.gamesync.domain.snapshot.GameSaveState
 import com.pokeailday.gamesync.infrastructure.ActivityRangeRepository
+import com.pokeailday.gamesync.infrastructure.DesktopActivityRepository
 import com.pokeailday.gamesync.infrastructure.GameCommandReceipt
 import com.pokeailday.gamesync.infrastructure.GameCommandReceiptStore
 import com.pokeailday.gamesync.infrastructure.GameSaveRepository
@@ -16,6 +17,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
+import java.time.Instant
 import java.util.UUID
 
 @Service
@@ -25,9 +27,11 @@ class ActivityService(
     private val receipts: GameCommandReceiptStore,
     private val codec: GameSnapshotCodec,
     private val growth: ActivityGrowthService,
-    private val commands: GameCommandService,
+    private val encounters: EncounterActivityService,
     private val events: ApplicationEventPublisher,
     private val pvp: PvpRepository,
+    private val abilities: PokemonAbilityService,
+    private val desktop: DesktopActivityRepository,
 ) {
     @Transactional
     fun activate(owner: UUID): GameSaveResponse {
@@ -37,12 +41,14 @@ class ActivityService(
         if (current.state.activitySyncVersion == 1) return current
         if (current.state.activePokemon() == null) fail("Choose a starter before activating activity synchronization")
         val state = codec.copy(current.state)
+        abilities.reconcile(state)
         state.activitySyncVersion = 1
         state.serverAuthority = true
         state.processedTokens = 0
         state.pokemon.forEach { it.progression.processedTokenCount = 0 }
         state.activityRemainder = state.activePokemon()?.progression?.remainingTokens ?: 0
         state.encounterXP = 0
+        state.encounterProgressRemainder = 0
         state.encounterEpochId = if (blocked(state)) null else UUID.randomUUID().toString()
         state.encounterNotificationClaimed = false
         val saved = saves.save(owner, current.version + 1, current.schemaVersion, state)
@@ -81,19 +87,16 @@ class ActivityService(
         if (current.state.activitySyncVersion != 1) fail("Activate activity synchronization first")
         pvp.requireAvailable(owner)
         val state = codec.copy(current.state)
+        abilities.reconcile(state)
         var credits = 0L
         try {
             for (activity in request.activities) credits = Math.addExact(credits, ranges.append(owner, activity))
         } catch (failure: ActivityRangeConflict) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, failure.message, failure)
         }
+        if (credits > 0) desktop.recordCli(owner, Instant.now())
         growth.apply(state, credits)
-        if (!blocked(state) && request.epochId != null && request.epochId == state.encounterEpochId) {
-            state.encounterXP = minOf(75L, state.encounterXP.toLong() + credits).toInt()
-            if (state.encounterXP >= 75) commands.createEncounter(state)
-        } else if (blocked(state)) {
-            state.encounterXP = 0
-        }
+        encounters.apply(state, credits = credits, epoch = request.epochId)
         val saved = saves.save(owner, current.version + 1, current.schemaVersion, state)
         receipts.save(
             GameCommandReceipt(

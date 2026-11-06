@@ -285,6 +285,37 @@ paths:
                             factor: { type: integer, enum: [0, 50, 100, 200] }
         "401": { description: Device authentication is required. }
         "400": { description: Invalid request. }
+  /v1/game/activity/desktop:
+    post:
+      operationId: submitDesktopActivity
+      summary: Grant capped companion XP from online desktop activity, without measuring conversation tokens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [eventId, provider, activeSeconds]
+              properties:
+                eventId: { type: string, format: uuid }
+                provider: { type: string, enum: [claude-desktop, chatgpt] }
+                epochId: { type: [string, "null"], description: Current encounter epoch. Missing or stale values never advance encounter progress. }
+                activeSeconds: { type: integer, minimum: 0, maximum: 30, description: Zero resets the continuity baseline. Server elapsed time bounds all claims. }
+      responses:
+        "200":
+          description: Canonical save, including any confirmed companion XP. Same event ID returns its receipt.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GameSave" }
+        "400": { description: Invalid observation or reused event ID. }
+        "401": { description: Device authentication is required. }
+        "409": { description: Account has an active PvP match. }
+        "422": { description: Activity sync and an active Pokemon are required. }
+        "426":
+          description: Minimum supported app build required.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppUpdateResponse" }
   /v1/game/activity/activate:
     post:
       operationId: activateActivitySync
@@ -349,7 +380,7 @@ paths:
   /v1/game/commands:
     post:
       operationId: executeGameCommand
-      summary: Execute an owned idempotent encounter, purchase or wild battle command.
+      summary: Execute an owned idempotent encounter, purchase, wild battle or sequential gym command.
       requestBody:
         required: true
         content:
@@ -367,6 +398,9 @@ paths:
                       encounter,
                       purchase,
                       startBattle,
+                      startGym,
+                      switchGym,
+                      forfeitGym,
                       capture,
                       strike,
                       runAway,
@@ -381,7 +415,9 @@ paths:
                       takeControl,
                       claimEncounterNotification,
                     ]
-                item: { type: string }
+                item:
+                  type: string
+                  description: Gym ID for startGym; owned move slot for strike; item or move ID for other actions.
                 controlGeneration: { type: integer, format: int64, minimum: 0 }
                 pokemonId: { type: string, format: uuid }
                 moveSlot:
@@ -676,6 +712,9 @@ components:
               stages: { type: [integer, "null"] }
               weather: { type: [string, "null"] }
               weatherTurns: { type: [integer, "null"] }
+              abilityId: { type: [integer, "null"], minimum: 1 }
+              abilityName: { type: [string, "null"] }
+              abilityAction: { type: [string, "null"], enum: [IMMUNE, HEAL, BOOST, CRITICAL_BLOCK, WEATHER_HEAL, WEATHER_DAMAGE, null] }
     DeviceSession:
       type: object
       required: [token, expiresAt, userId]
@@ -721,7 +760,25 @@ components:
             "type": "array",
             "items": { "$ref": "#/components/schemas/SaveBadge" },
           }
+        gymProgress:
+          description: Server-verified consecutive gym victories. Legacy earnedGymBadges alone never unlock encounters or purchases.
+          anyOf:
+            - { $ref: "#/components/schemas/SaveGymProgress" }
+            - { type: "null" }
+        caughtSpecies:
+          type: array
+          uniqueItems: true
+          maxItems: 151
+          items: { type: integer, minimum: 1, maximum: 151 }
+          description: Server-owned first-capture history; release does not erase it.
+        legendaryEncounterCount:
+          type: integer
+          minimum: 0
+          maximum: 39
+          description: Server-owned nonlegendary encounter count since the last eligible legendary encounter.
         processedTokens: { "type": "integer", "format": "int64", "minimum": 0 }
+        encounterProgressRemainder: { type: integer, minimum: 0, maximum: 86399 }
+        encounterProgressVersion: { type: [string, "null"] }
         encounterXP: { "type": "integer", "minimum": 0 }
         pendingEncounter:
           {
@@ -785,6 +842,22 @@ components:
                 { "type": "null" },
               ],
           }
+        ability:
+          anyOf:
+            - $ref: "#/components/schemas/SaveAbility"
+            - type: "null"
+    SaveAbility:
+      type: object
+      description: Server-assigned HGSS normal ability slot; clients cannot change it.
+      required: [catalogVersion, dexNumber, slot, abilityId, identifier, displayName, supported]
+      properties:
+        catalogVersion: { type: string }
+        dexNumber: { type: integer, minimum: 1, maximum: 151 }
+        slot: { type: integer, minimum: 1, maximum: 2 }
+        abilityId: { type: integer, minimum: 1 }
+        identifier: { type: string }
+        displayName: { type: string }
+        supported: { type: boolean }
     SaveProgression:
       type: object
       additionalProperties: true
@@ -862,6 +935,10 @@ components:
       type: object
       additionalProperties: true
       properties:
+        gym:
+          anyOf:
+            - { $ref: "#/components/schemas/SaveGymChallenge" }
+            - { type: "null" }
         wild: { "$ref": "#/components/schemas/SavePokemon" }
         log: { "type": "string" }
         captureAttempts: { "type": "integer" }
@@ -890,6 +967,39 @@ components:
             "type": ["object", "null"],
             "additionalProperties": { "type": "integer" },
           }
+    SaveGymProgress:
+      type: object
+      required: [rulesVersion, clearedBadges]
+      properties:
+        rulesVersion: { type: string, const: kanto-gym-v1 }
+        clearedBadges:
+          type: array
+          uniqueItems: true
+          maxItems: 8
+          items:
+            type: string
+            enum: [boulder, cascade, thunder, rainbow, soul, marsh, volcano, earth]
+          description: Exact ordered prefix; awarded only by verified final-opponent victory.
+    SaveGymChallenge:
+      type: object
+      required: [gymId, rulesVersion, remainingOpponents, opponentCount, awaitingSwitch]
+      properties:
+        gymId:
+          type: string
+          enum: [boulder, cascade, thunder, rainbow, soul, marsh, volcano, earth]
+        rulesVersion: { type: string, const: kanto-gym-v1 }
+        remainingOpponents:
+          type: array
+          maxItems: 5
+          items: { $ref: "#/components/schemas/SavePokemon" }
+          description: Ordered future opponents; current opponent remains battle.wild.
+        opponentCount: { type: integer, minimum: 2, maximum: 6 }
+        awaitingSwitch: { type: boolean }
+        playerStatusConditions:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: { type: integer }
     SaveEncounter:
       type: object
       additionalProperties: true
@@ -970,6 +1080,9 @@ components:
         id: { type: string, format: uuid }
         player: { $ref: "#/components/schemas/SavePokemon" }
         opponent: { $ref: "#/components/schemas/SavePokemon" }
+        gymId:
+          type: [string, "null"]
+          description: Captured before the command so the final gym victory or defeat receipt remains trainer-mode.
         initialWeather:
           oneOf:
             - $ref: "#/components/schemas/BattleWeatherState"
@@ -989,7 +1102,7 @@ components:
       required: [kind, side, hpBefore, hpAfter, maxHP]
       properties:
         kind:
-          { type: string, enum: [move, capture, recovery, faint, stat, status, weather-start, weather-tick, weather-end, weather-damage] }
+          { type: string, enum: [move, capture, recovery, faint, stat, status, weather-start, weather-tick, weather-end, weather-damage, ability] }
         side:
           type: string
           enum: [player, opponent, field]
@@ -1009,6 +1122,9 @@ components:
         stages: { type: [integer, "null"], minimum: -12, maximum: 12 }
         weather: { type: [string, "null"], enum: [sun, rain, sandstorm, hail, null] }
         weatherTurns: { type: [integer, "null"], minimum: 0, maximum: 5 }
+        abilityId: { type: [integer, "null"], minimum: 1 }
+        abilityName: { type: [string, "null"] }
+        abilityAction: { type: [string, "null"], enum: [IMMUNE, HEAL, BOOST, CRITICAL_BLOCK, WEATHER_HEAL, WEATHER_DAMAGE, null] }
     SaveConflict:
       type: object
       required: [code, current]

@@ -12,6 +12,7 @@ data class CombatantState(
     var status: String?,
     val stages: MutableMap<String, Int> = mutableMapOf(),
     val conditions: MutableMap<String, Int> = mutableMapOf(),
+    val ability: BattleAbility? = null,
 ) {
     val maximumHP: Int get() = stats[0]
 

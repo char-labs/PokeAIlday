@@ -144,7 +144,7 @@ class OpponentMoveSelectionIntegrationTest
                 battle =
                     SaveBattle(
                         wild = foe,
-                        rulesVersion = catalog.active().version,
+                        rulesVersion = "hgss-battle-v2",
                         opponentPolicy = OpponentMovePolicy.EXPECTED_DAMAGE,
                     ),
             )

@@ -1,0 +1,15 @@
+{
+  "generation": 4,
+  "versionGroup": "heartgold-soulsilver",
+  "effects": {
+    "levitate": "LEVITATE",
+    "water-absorb": "WATER_ABSORB",
+    "volt-absorb": "VOLT_ABSORB",
+    "flash-fire": "FLASH_FIRE",
+    "dry-skin": "DRY_SKIN",
+    "soundproof": "SOUNDPROOF",
+    "battle-armor": "CRITICAL_ARMOR",
+    "shell-armor": "CRITICAL_ARMOR",
+    "mold-breaker": "MOLD_BREAKER"
+  }
+}

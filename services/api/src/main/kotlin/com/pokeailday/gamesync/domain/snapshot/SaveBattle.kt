@@ -23,6 +23,7 @@ class SaveBattle(
     var opponentConditions: MutableMap<String, Int>? = null,
     var weather: SaveWeather? = null,
     var opponentPolicy: String? = null,
+    var gym: SaveGymChallenge? = null,
 ) : SnapshotValue() {
     override fun fields(): List<Any?> =
         listOf(
@@ -36,5 +37,6 @@ class SaveBattle(
             opponentConditions,
             weather,
             opponentPolicy,
+            gym,
         )
 }

@@ -28,6 +28,7 @@ class GamePolicyService(
         fun blocked(save: GameSaveState): Boolean =
             save.pendingEncounter != null || save.battle != null || save.pendingCapturedPokemon != null
 
+        if (blocked(state) || previous?.let(::blocked) == true) state.encounterProgressRemainder = 0
         state.encounterXP =
             if (blocked(state) || previous?.let(::blocked) == true) {
                 0
@@ -40,6 +41,24 @@ class GamePolicyService(
         incoming: GameSaveState,
         current: GameSaveState?,
     ) {
+        if (incoming.gymProgress != current?.gymProgress || incoming.caughtSpecies != current?.caughtSpecies.orEmpty() ||
+            incoming.legendaryEncounterCount != (current?.legendaryEncounterCount ?: 0)
+        ) {
+            reject("Gym progress and encounter history are managed by server commands")
+        }
+        if (incoming.battle?.gym != current?.battle?.gym) reject("Gym battles are managed by server commands")
+        if (current?.serverAuthority == true && current.earnedGymBadges != incoming.earnedGymBadges) {
+            reject("Gym badges are managed by server commands")
+        }
+        if (incoming.encounterProgressRemainder != (current?.encounterProgressRemainder ?: 0) ||
+            incoming.encounterProgressVersion != current?.encounterProgressVersion
+        ) {
+            reject("Encounter progress is managed by server")
+        }
+        val oldMembers = current?.pokemon?.associateBy { it.id.lowercase() }.orEmpty()
+        for (pokemon in incoming.pokemon) {
+            if (pokemon.ability != oldMembers[pokemon.id.lowercase()]?.ability) reject("Abilities are managed by server commands")
+        }
         if (current?.serverAuthority == true) {
             if (!incoming.serverAuthority) reject("A server-managed save cannot be downgraded")
             if (current.money != incoming.money || current.pendingEncounter != incoming.pendingEncounter ||

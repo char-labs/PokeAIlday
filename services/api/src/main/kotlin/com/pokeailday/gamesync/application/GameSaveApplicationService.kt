@@ -22,6 +22,7 @@ class GameSaveApplicationService(
     private val policy: GamePolicyService,
     private val events: ApplicationEventPublisher,
     private val pvp: PvpRepository,
+    private val abilities: PokemonAbilityService,
 ) {
     fun get(userId: UUID): GameSaveResponse? = repository.find(userId)
 
@@ -59,6 +60,7 @@ class GameSaveApplicationService(
             )
         }
         val state = codec.copy(request.state)
+        abilities.reconcile(state)
         policy.normalizeEncounterProgress(state, current?.state)
         val saved = repository.save(userId, actualVersion + 1, request.schemaVersion, state)
         events.publishEvent(GameSaveChanged(UUID.randomUUID(), userId, saved.version, saved.updatedAt))
