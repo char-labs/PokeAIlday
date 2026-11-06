@@ -1,181 +1,5 @@
 import Foundation
 
-public struct MoveLearningState: Codable, Equatable, Sendable {
-    public let catalogVersion: String
-    public let level: Int
-    public let species: Int
-    public let processed: [Int]
-    public let pending: [GameMove]
-}
-
-public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
-    public struct ServerStats: Codable, Equatable, Sendable {
-        public let catalogVersion: String
-        public let dexNumber: Int
-        public let ivs: [Int]
-        public let nature: String
-        public let values: [Int]
-        public let captureRate: Int
-    }
-    public var serverStats: ServerStats?
-    public var learning: MoveLearningState?
-    public var ability: GameAbility?
-    public let id: UUID
-    public var progression: PetProgression
-    public var hp: Int
-    public var moves: [GameMove]
-    public var status: BattleStatus?
-
-    public var maxHP: Int { serverStats?.values.first ?? (20 + progression.profile.level * 2) }
-    public var name: String { progression.profile.speciesName }
-    public var needsLearningRefresh: Bool {
-        guard let learning else { return true }
-        return learning.level < progression.profile.level || learning.species != KantoSpecies.species(named: name)?.dexNumber
-    }
-    public var baseCatchRate: Int { serverStats?.captureRate ?? KantoSpecies.species(named: name)?.captureRate ?? 120 }
-
-    public init(species: String, level: Int = 5, id: UUID = UUID()) {
-        self.id = id
-        progression = PetProgression(profile: PetProfile(speciesName: species, level: level, experience: level * 100))
-        hp = 20 + level * 2
-        moves = [.init(name: "Tackle", power: 40, pp: 35, maxPP: 35)]
-        status = nil
-        serverStats = nil
-        learning = nil
-        ability = nil
-        reconcileLocalMoves()
-    }
-
-    mutating func reconcileLocalMoves() {
-        guard serverStats == nil,
-              let dex = KantoSpecies.species(named: name)?.dexNumber,
-              let species = LocalMoveCatalog.data.species.first(where: { $0.dexNumber == dex }) else { return }
-        let eligible = species.learnset.filter { $0.level <= progression.profile.level }.map(\.moveId)
-        var processed = learning?.processed ?? []
-        var pending = learning?.pending ?? []
-        if learning == nil {
-            moves = eligible.reduce(into: [GameMove]()) { result, id in
-                if let move = LocalMoveCatalog.data.moves.first(where: { $0.moveId == id }), !result.contains(where: { $0.moveId == id }) { result.append(move) }
-            }.suffix(4).map { $0 }
-            processed = eligible
-        } else {
-            for id in eligible where !processed.contains(id) && !pending.contains(where: { $0.moveId == id }) {
-                guard let move = LocalMoveCatalog.data.moves.first(where: { $0.moveId == id }) else { continue }
-                pending.append(move)
-            }
-        }
-        learning = MoveLearningState(catalogVersion: "hgss-local-v1", level: progression.profile.level,
-                                    species: dex, processed: processed, pending: pending)
-    }
-
-    private enum CodingKeys: String, CodingKey { case id, progression, hp, moves, status, serverStats, learning, ability }
-
-    public init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        id = try values.decode(UUID.self, forKey: .id)
-        progression = try values.decode(PetProgression.self, forKey: .progression)
-        hp = try values.decode(Int.self, forKey: .hp)
-        moves = try values.decode([GameMove].self, forKey: .moves)
-        status = try values.decodeIfPresent(BattleStatus.self, forKey: .status)
-        serverStats = try values.decodeIfPresent(ServerStats.self, forKey: .serverStats)
-        learning = try values.decodeIfPresent(MoveLearningState.self, forKey: .learning)
-        ability = try values.decodeIfPresent(GameAbility.self, forKey: .ability)
-    }
-}
-
-public struct GameMove: Codable, Equatable, Sendable {
-    public let moveId: Int?
-    public let displayName: String?
-    public let type: String?
-    public let damageClass: String?
-    public let supported: Bool?
-    public let name: String
-    public let power: Int
-    public var pp: Int
-    public private(set) var maxPP: Int
-    public let basePP: Int
-    public private(set) var ppUps: Int
-
-    public init(name: String, power: Int, pp: Int, maxPP: Int) {
-        self.name = name
-        self.power = power
-        self.pp = pp
-        self.maxPP = maxPP
-        basePP = maxPP
-        ppUps = 0
-        moveId = nil; displayName = nil; type = nil; damageClass = nil; supported = nil
-    }
-
-    private enum CodingKeys: String, CodingKey { case name, power, pp, maxPP, basePP, ppUps, moveId, displayName, type, damageClass, supported }
-
-    public init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        name = try values.decode(String.self, forKey: .name)
-        power = try values.decode(Int.self, forKey: .power)
-        pp = try values.decode(Int.self, forKey: .pp)
-        maxPP = try values.decode(Int.self, forKey: .maxPP)
-        basePP = try values.decodeIfPresent(Int.self, forKey: .basePP) ?? maxPP
-        ppUps = try values.decodeIfPresent(Int.self, forKey: .ppUps) ?? 0
-        moveId = try values.decodeIfPresent(Int.self, forKey: .moveId)
-        displayName = try values.decodeIfPresent(String.self, forKey: .displayName)
-        type = try values.decodeIfPresent(String.self, forKey: .type)
-        damageClass = try values.decodeIfPresent(String.self, forKey: .damageClass)
-        supported = try values.decodeIfPresent(Bool.self, forKey: .supported)
-    }
-
-    public mutating func applyPPUp() -> Bool {
-        guard ppUps < 3 else { return false }
-        ppUps += 1
-        let increasedMax = basePP + (basePP / 5) * ppUps
-        pp += max(0, increasedMax - maxPP)
-        maxPP = increasedMax
-        return true
-    }
-}
-
-public struct WildEncounter: Codable, Equatable, Sendable {
-    public var pokemon: GamePokemon
-    public let createdAt: Date
-}
-
-public struct BattleState: Codable, Equatable, Sendable {
-    public var gym: GymChallenge?
-    public var weather: BattleWeatherState?
-    public var opponentPolicy: String?
-    public var rulesVersion: String?
-    public var playerStages: [String: Int]?
-    public var opponentStages: [String: Int]?
-    public var playerConditions: [String: Int]?
-    public var opponentConditions: [String: Int]?
-    public var wild: GamePokemon
-    public var log: String
-    public var captureAttempts: Int
-
-    public init(wild: GamePokemon, log: String, captureAttempts: Int = 0) {
-        self.wild = wild
-        self.log = log
-        self.captureAttempts = captureAttempts
-        rulesVersion = nil; playerStages = nil; opponentStages = nil; playerConditions = nil; opponentConditions = nil
-    }
-
-    private enum CodingKeys: String, CodingKey { case wild, log, captureAttempts, rulesVersion, playerStages, opponentStages, playerConditions, opponentConditions, weather, opponentPolicy, gym }
-
-    public init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        wild = try values.decode(GamePokemon.self, forKey: .wild)
-        log = try values.decode(String.self, forKey: .log)
-        captureAttempts = try values.decodeIfPresent(Int.self, forKey: .captureAttempts) ?? 0
-        rulesVersion = try values.decodeIfPresent(String.self, forKey: .rulesVersion)
-        playerStages = try values.decodeIfPresent([String: Int].self, forKey: .playerStages)
-        opponentStages = try values.decodeIfPresent([String: Int].self, forKey: .opponentStages)
-        playerConditions = try values.decodeIfPresent([String: Int].self, forKey: .playerConditions)
-        opponentConditions = try values.decodeIfPresent([String: Int].self, forKey: .opponentConditions)
-        gym = try values.decodeIfPresent(GymChallenge.self, forKey: .gym)
-        weather = try values.decodeIfPresent(BattleWeatherState.self, forKey: .weather)
-        opponentPolicy = try values.decodeIfPresent(String.self, forKey: .opponentPolicy)
-    }
-}
-
 public struct TrainerGame: Codable, Equatable, Sendable {
     public private(set) var serverAuthority = false
     public private(set) var activitySyncVersion = 0
@@ -486,22 +310,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public mutating func useItem(_ item: InventoryItem, moveSlot: Int? = nil, now: Date = Date()) -> Bool {
         if battle != nil { return useBattleItem(item, moveSlot: moveSlot, now: now) }
         guard let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return false }
-        if let healingAmount = item.healingAmount {
-            guard pokemon[index].hp < pokemon[index].maxHP, inventory.consume(item) else { return false }
-            let amount = healingAmount == .max ? pokemon[index].maxHP : healingAmount
-            pokemon[index].hp = min(pokemon[index].maxHP, pokemon[index].hp + amount)
-            message = "Used \(item.displayName)."
-            return true
-        }
-        if let restoreAmount = item.ppRestoreAmount {
-            guard let slot = resolvedMoveSlot(moveSlot, for: index), inventory.consume(item) else { return false }
-            let amount = restoreAmount == .max ? pokemon[index].moves[slot].maxPP : restoreAmount
-            pokemon[index].moves[slot].pp = min(pokemon[index].moves[slot].maxPP, pokemon[index].moves[slot].pp + amount)
-            message = "Used \(item.displayName)."
-            return true
-        }
-        if let status = pokemon[index].status, item.cures(status), inventory.consume(item) {
-            pokemon[index].status = nil
+        if applyRecoveryItem(item, to: index, moveSlot: moveSlot) {
             message = "Used \(item.displayName)."
             return true
         }
@@ -517,23 +326,10 @@ public struct TrainerGame: Codable, Equatable, Sendable {
 
     @discardableResult
     public mutating func useBattleItem(_ item: InventoryItem, moveSlot: Int? = nil, now: Date = Date()) -> Bool {
-        guard var battle, battle.wild.hp > 0, let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return false }
-        if let healingAmount = item.healingAmount {
-            guard pokemon[index].hp < pokemon[index].maxHP, inventory.consume(item) else { return false }
-            let amount = healingAmount == .max ? pokemon[index].maxHP : healingAmount
-            pokemon[index].hp = min(pokemon[index].maxHP, pokemon[index].hp + amount)
-            battle.log = "Used \(item.displayName)!"
-        } else if let restoreAmount = item.ppRestoreAmount {
-            guard let slot = resolvedMoveSlot(moveSlot, for: index), inventory.consume(item) else { return false }
-            let amount = restoreAmount == .max ? pokemon[index].moves[slot].maxPP : restoreAmount
-            pokemon[index].moves[slot].pp = min(pokemon[index].moves[slot].maxPP, pokemon[index].moves[slot].pp + amount)
-            battle.log = "Used \(item.displayName)!"
-        } else if let status = pokemon[index].status, item.cures(status), inventory.consume(item) {
-            pokemon[index].status = nil
-            battle.log = "Used \(item.displayName)!"
-        } else {
-            return false
-        }
+        guard var battle, battle.wild.hp > 0,
+              let index = pokemon.firstIndex(where: { $0.id == activeID }),
+              applyRecoveryItem(item, to: index, moveSlot: moveSlot) else { return false }
+        battle.log = "Used \(item.displayName)!"
         if resolveOpponentTurn(&battle, activeIndex: index, now: now) { return true }
         self.battle = battle
         return true
@@ -564,6 +360,26 @@ public struct TrainerGame: Codable, Equatable, Sendable {
 
     public mutating func usePotion() { _ = useItem(.potion) }
     public mutating func useEther() { _ = useItem(.ether) }
+
+    private mutating func applyRecoveryItem(_ item: InventoryItem, to index: Int, moveSlot: Int?) -> Bool {
+        if let healingAmount = item.healingAmount {
+            guard pokemon[index].hp < pokemon[index].maxHP, inventory.consume(item) else { return false }
+            let amount = healingAmount == .max ? pokemon[index].maxHP : healingAmount
+            pokemon[index].hp = min(pokemon[index].maxHP, pokemon[index].hp + amount)
+            return true
+        }
+        if let restoreAmount = item.ppRestoreAmount {
+            guard let slot = resolvedMoveSlot(moveSlot, for: index), inventory.consume(item) else { return false }
+            let amount = restoreAmount == .max ? pokemon[index].moves[slot].maxPP : restoreAmount
+            pokemon[index].moves[slot].pp = min(pokemon[index].moves[slot].maxPP, pokemon[index].moves[slot].pp + amount)
+            return true
+        }
+        if let status = pokemon[index].status, item.cures(status), inventory.consume(item) {
+            pokemon[index].status = nil
+            return true
+        }
+        return false
+    }
 
     private func resolvedMoveSlot(_ requestedSlot: Int?, for pokemonIndex: Int) -> Int? {
         if let requestedSlot, pokemon[pokemonIndex].moves.indices.contains(requestedSlot),
