@@ -24,3 +24,10 @@
 - [게임 알림 동작과 검증 경계](operations/game-notifications.md)
 - [배틀 신청 정책](domain/battle/invitations.md)
 - [상대 포켓몬 기술 선택 정책](domain/battle/opponent-move-selection.md)
+- [HGSS 특성 정책](domain/battle/abilities.md) · [특성 구현 스펙](specs/2026-11-06-battle-abilities.md)
+
+- [Desktop 동행 성장](specs/2026-11-06-desktop-companion-growth.md)
+
+- [관동 8체육관·배지별 야생 출현](domain/battle/kanto-gyms-and-encounters.md)
+
+- [잦은 야생 조우와 Desktop 연동](specs/2026-11-06-frequent-wild-encounters.md)

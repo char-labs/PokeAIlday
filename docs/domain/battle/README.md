@@ -18,3 +18,9 @@
 - [사용자 배틀 신청: 현재 구현 범위와 정책](invitations.md)
 - [실전 PvP: 서버 판정, 세션 복구와 장애 보상](pvp.md)
 - [상대 기술 선택: 상성 반영 예상 피해](opponent-move-selection.md)
+
+- [HGSS 특성: 데이터, 무효·흡수·급소 방지와 호환성](abilities.md)
+
+- [관동 8체육관·검증된 배지·야생 출현](kanto-gyms-and-encounters.md)
+
+- [관장 이미지·VS·투척·결과 표시 명세](../../specs/2026-11-06-gym-leader-presentation.md)

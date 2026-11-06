@@ -1,5 +1,7 @@
 # 다기기 활동 합산과 하나의 게임 상태
 
+> 부분 대체 (2026-11-06): 조우 임계값과 출현 쿨다운은 [잦은 야생 조우 v6](2026-11-06-frequent-wild-encounters.md)를 따른다. 아래 수치는 이전 구현 이력이며 성장 원장·멱등성·epoch 경계는 유지한다.
+
 Status: Approved — 2026-11-05 사용자가 앞선 기술·UX 제안의 스펙 작성 및 구현을 승인했다. 별도 관리 UI를 늘리지 않는 추가 지시를 포함한다.
 
 Verification: Verified — `make check`, API 99개·macOS 87개 테스트와 최종 앱 빌드 통과. 실제 두 Mac 수동 검증·배포는 수행하지 않았다. [부하·정합성·동시성 결과](../operations/2026-11-05-multi-device-validation.md).

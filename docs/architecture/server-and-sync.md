@@ -23,8 +23,8 @@ JPA aggregate는 공통 `BaseEntity`에서 생성·수정 시각과 `deleted_at`
 기존 `processedTokens`는 활성화 후 공유 활동 기준점으로 사용하지 않는다.
 
 계정의 조우 충전 회차는 완료 시 폐쇄된다. 닫힌 회차나 회차 미확인 상태의 늦은 활동은
-성장에만 반영한다. 조우는 계정당 하나이며 활성화된 게임의 출현 조건은 새 활동 75크레딧이다.
-조우 쿨다운은 제거하되 무료 회복 쿨다운은 유지한다. 활성화 이전 레거시 세이브에는 이전 정책이 남는다.
+성장에만 반영한다. 조우는 계정당 하나이며 현재 v6 출현 조건은 CLI 새 활동 25 credit 또는 Desktop 인정 활동 180초 상당의 혼합 진행률이다.
+조우 종료 후 최소 180초 간격을 적용하며 무료 회복 쿨다운 1200초와 분리한다. 기존 불변 카탈로그와 진행 중 조우는 보존한다.
 
 배틀 조작 기기와 증가하는 권한 세대 번호를 세이브 JSON에 보관한다. 다른 Mac에서 이어받으면
 이전 기기의 늦은 공격을 거부한다. 최신 상태 전달은 기존 2초 루프의 polling이며 WebSocket은 구현 범위가 아니다.
@@ -137,4 +137,18 @@ macOS `GameNotifications` observes committed shared game states, not optimistic 
 
 ## Opponent move policy
 
-New server battles pin `expected-damage-v1`; older battles with no policy retain legacy random selection. The pure `battle :: api` move selector scores owned supported PP-available moves with the shared damage, hit-count and accuracy rules. Selection does not mutate battle state and command receipts bypass reselection. Optional `SaveBattle.opponentPolicy` is retained by the macOS model; existing server-owned battle validation rejects client policy changes or omission. The current execution path is wild battle; the gym flow remains future work. See [opponent selection policy](../domain/battle/opponent-move-selection.md).
+New server battles pin `expected-damage-v1`; older battles with no policy retain legacy random selection. The pure `battle :: api` move selector scores owned supported PP-available moves with the shared damage, hit-count and accuracy rules. Selection does not mutate battle state and command receipts bypass reselection. Optional `SaveBattle.opponentPolicy` is retained by the macOS model; existing server-owned battle validation rejects client policy changes or omission. Wild battles and the implemented sequential gym challenges share this execution path. See [opponent selection policy](../domain/battle/opponent-move-selection.md).
+
+## 서버 소유 특성
+
+[HGSS 특성](../domain/battle/abilities.md)은 세이브의 typed `SaveAbility`로 영속화된다. 기존 개체 배정·진화 슬롯 대응·포획 보존은 기존 명령/활동/세이브 트랜잭션과 소유자 잠금 안에서 수행한다. 신규 v3 전투와 PvP만 공통 특성 엔진을 활성화하며 과거 전투 스냅샷과 영수증은 유지한다.
+
+## Desktop 동행 활동
+
+`POST /v1/game/activity/desktop`은 인증된 기기에서 provider·활동 초·eventId와 선택적 조우 epochId를 받는다. 대화나 입력 내용은 받지 않는다. `desktop_activity`의 계정별 UTC 일일 합계·부분 시간·연속 기기/시각·최근 CLI 시각을 기존 세이브 잠금 안에서 jOOQ로 갱신한다. XP가 발생하면 기존 성장 서비스/JPA 세이브 및 명령 영수증과 같은 트랜잭션에 저장한다. 최초/오프라인/절전 간격을 보상하지 않는다. 이 카운터는 게임 초기화로 일일 상한을 우회하지 않도록 유지한다. 현재 일반 명령 영수증과 동일한 보존 정책을 사용하며 heartbeat는 최대 15초에 한 번 보낸다.
+
+관동 관장전은 기존 게임 명령과 계정 잠금·receipt를 재사용한다. `gymProgress`는 서버가 검증한 순차 승리이며 이전 표시용 배지 목록과 분리한다. 관장전 상대 큐와 교대 상태는 `battle.gym`, 최초 포획 이력과 전설 보장 카운터는 게임 JSON에 저장한다. 별도 체육관 DB 테이블은 추가하지 않는다. [현재 계약·정책](../domain/battle/kanto-gyms-and-encounters.md).
+
+### 공통 야생 조우 진행
+
+`EncounterActivityService`가 CLI의 신규 credit와 Desktop의 서버 인정 초를 같은 `EncounterProgressPolicy`에 전달한다. typed 세이브의 `encounterXP`, `encounterProgressRemainder`, `encounterProgressVersion`에 정수/분수/카탈로그 버전을 보존한다. `DesktopActivityDecision.acceptedSeconds`는 성장 XP의 일일 상한과 독립적이다. 유효 epoch 및 활동 확인, 계정 잠금, 기존 receipt 트랜잭션 안에서 하나의 조우만 생성한다. Desktop 클라이언트는 epoch 전환 시 관측 기준점을 지워 이전 활동을 다음 조우에 소급하지 않는다.
