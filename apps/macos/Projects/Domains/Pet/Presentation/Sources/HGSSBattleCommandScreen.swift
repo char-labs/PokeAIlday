@@ -235,7 +235,7 @@ struct HGSSBattleCommandScreen: View {
                 .font(HGSS.text())
                 .frame(width: 232, height: 112)
                 .background(Color(white: 0.86))
-                .overlay { HGSSCommandFrame().stroke(Color(white: 0.60), lineWidth: 2) }
+                .overlay { HGSSFrame(radius: HGSS.Radius.control, insetAmount: 2).stroke(Color(white: 0.60), lineWidth: 2) }
                 .accessibilityLabel("기술 없음")
         }
     }
@@ -282,26 +282,6 @@ struct HGSSBattleCommandScreen: View {
     }
 }
 
-/// Sharp stepped corners and separated light/dark bands reproduce the original touch targets.
-private struct HGSSCommandFrame: Shape {
-    func path(in rect: CGRect) -> Path {
-        let r = rect.insetBy(dx: 2, dy: 2)
-        let cut: CGFloat = 8
-        var path = Path()
-        path.move(to: CGPoint(x: r.minX + cut, y: r.minY))
-        path.addLines([
-            CGPoint(x: r.maxX - cut, y: r.minY), CGPoint(x: r.maxX - cut, y: r.minY + 4),
-            CGPoint(x: r.maxX, y: r.minY + 4), CGPoint(x: r.maxX, y: r.maxY - 4),
-            CGPoint(x: r.maxX - cut, y: r.maxY - 4), CGPoint(x: r.maxX - cut, y: r.maxY),
-            CGPoint(x: r.minX + cut, y: r.maxY), CGPoint(x: r.minX + cut, y: r.maxY - 4),
-            CGPoint(x: r.minX, y: r.maxY - 4), CGPoint(x: r.minX, y: r.minY + 4),
-            CGPoint(x: r.minX + cut, y: r.minY + 4)
-        ])
-        path.closeSubpath()
-        return path
-    }
-}
-
 private struct HGSSCommandButtonStyle: ButtonStyle {
     let color: Color
     var selected = false
@@ -319,17 +299,17 @@ private struct HGSSCommandButtonStyle: ButtonStyle {
                         .padding(.top, 28)
                     Color.white.opacity(0.26).frame(height: 8).padding(.horizontal, 8).padding(.top, 4)
                 }
-                .clipShape(HGSSCommandFrame())
+                .clipShape(HGSSFrame(radius: HGSS.Radius.control, insetAmount: 2))
             }
-            .overlay { HGSSCommandFrame().stroke(Color(white: 0.25), lineWidth: 4) }
-            .overlay { HGSSCommandFrame().stroke(Color.white.opacity(0.7), lineWidth: 2).padding(6) }
+            .overlay { HGSSFrame(radius: HGSS.Radius.control, insetAmount: 2).stroke(Color(white: 0.25), lineWidth: 4) }
+            .overlay { HGSSFrame(radius: HGSS.Radius.control, insetAmount: 2).stroke(Color.white.opacity(0.7), lineWidth: 2).padding(6) }
             .overlay {
                 if selected && isEnabled {
-                    HGSSCommandFrame().stroke(Color.white, lineWidth: 4).padding(10)
+                    HGSSFrame(radius: HGSS.Radius.control, insetAmount: 2).stroke(Color.white, lineWidth: 4).padding(10)
                 }
             }
             .offset(y: configuration.isPressed && isEnabled ? 2 : 0)
-            .contentShape(HGSSCommandFrame())
+            .contentShape(Rectangle())
     }
 }
 

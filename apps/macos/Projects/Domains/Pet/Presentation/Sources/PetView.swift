@@ -270,8 +270,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             .foregroundStyle(.black)
             .padding(.horizontal, 7)
             .padding(.vertical, 5)
-            .background(.white, in: RoundedRectangle(cornerRadius: 4))
-            .overlay { RoundedRectangle(cornerRadius: 4).stroke(.black, lineWidth: 2) }
+            .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
+            .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(.black, lineWidth: 2) }
             .shadow(color: .black.opacity(0.35), radius: 0, x: 2, y: 2)
             .accessibilityLabel("진화할 수 있습니다")
     }
@@ -283,11 +283,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private var encounterAlert: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 3)
+            HGSSFrame(radius: HGSS.Radius.panel)
                 .fill(.white)
                 .frame(width: 28, height: 27)
                 .overlay {
-                    RoundedRectangle(cornerRadius: 3).stroke(.black, lineWidth: 2)
+                    HGSSFrame(radius: HGSS.Radius.panel).stroke(.black, lineWidth: 2)
                 }
             Text("!")
                 .font(.system(size: 21, weight: .black, design: .monospaced))
@@ -482,8 +482,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
         }
         .padding(usesItemCanvas || usesPartyCanvas || usesSummaryCanvas || usesBattleCanvas || usesStarterCanvas ? 0 : 4)
-        .background(HGSS.aqua)
-        .overlay { Rectangle().stroke(HGSS.slate, lineWidth: 2) }
+        .background(HGSS.aqua, in: HGSSFrame(radius: HGSS.Radius.panel))
+        .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.slate, lineWidth: 2) }
         .font(HGSS.font(16))
         .buttonStyle(HGSSButtonStyle())
         .environment(\.colorScheme, .light)
@@ -1173,7 +1173,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 if flashesWhite { Color.white }
             }
             .frame(height: 155)
-            .clipShape(RoundedRectangle(cornerRadius: 3))
+            .clipShape(HGSSFrame(radius: HGSS.Radius.panel))
             Button("진화 취소  ⌘C") { cancelEvolution() }
                 .keyboardShortcut("c", modifiers: .command)
         }
@@ -1210,7 +1210,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 }
             }
             .frame(height: 155)
-            .clipShape(RoundedRectangle(cornerRadius: 3))
+            .clipShape(HGSSFrame(radius: HGSS.Radius.panel))
             Text("\(PokemonDisplayName.name(for: name))으로 진화했습니다!")
                 .font(.system(size: 12, weight: .bold, design: .monospaced))
                 .foregroundStyle(.black)

@@ -152,8 +152,8 @@ struct StarterBriefcaseView: View {
         .foregroundStyle(HGSS.ink)
         .padding(.horizontal, 20)
         .frame(width: 504, height: 92, alignment: .leading)
-        .background(Color(red: 1, green: 0.99, blue: 0.91))
-        .overlay { Rectangle().strokeBorder(HGSS.ink, lineWidth: 2) }
+        .background(Color(red: 1, green: 0.99, blue: 0.91), in: HGSSFrame(radius: HGSS.Radius.panel, insetAmount: 0))
+        .overlay { HGSSFrame(radius: HGSS.Radius.panel, insetAmount: 0).strokeBorder(HGSS.ink, lineWidth: 2) }
         .padding(4)
         .background(HGSS.slate)
     }

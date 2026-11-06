@@ -63,8 +63,8 @@ struct HGSSItemBrowser: View {
             }
             .padding(.horizontal, HGSS.Metrics.inset)
             .frame(height: HGSS.Metrics.itemHeader)
-            .background(money == nil ? HGSS.paper : HGSS.slate)
-            .overlay { if money != nil { Rectangle().stroke(HGSS.ink, lineWidth: 2) } }
+            .background(money == nil ? HGSS.paper : HGSS.slate, in: HGSSFrame(radius: HGSS.Radius.panel))
+            .overlay { if money != nil { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.ink, lineWidth: 2) } }
 
             Spacer().frame(height: HGSS.Metrics.gap)
 

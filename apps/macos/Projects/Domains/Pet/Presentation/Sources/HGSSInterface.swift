@@ -3,6 +3,12 @@ import SwiftUI
 enum HGSS {
     /// One DS logical pixel occupies two macOS points, independent of Retina backing scale.
     static func ds(_ pixels: CGFloat) -> CGFloat { pixels * 2 }
+    enum Radius {
+        static let control: CGFloat = ds(2)
+        static let panel: CGFloat = ds(2)
+        static let shell: CGFloat = ds(4)
+        static let bar: CGFloat = ds(1)
+    }
     enum Metrics {
         static let canvas = CGSize(width: ds(256), height: ds(192))
         static let inset = ds(2)
@@ -51,12 +57,6 @@ extension EnvironmentValues {
     }
 }
 
-struct HGSSFrame: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path(rect.insetBy(dx: 1, dy: 1))
-    }
-}
-
 struct HGSSButtonStyle: ButtonStyle {
     var selected = false
     @Environment(\.isEnabled) private var isEnabled
@@ -100,9 +100,10 @@ struct HGSSHPBar: View {
                 }
             }
             .frame(height: 10)
+            .clipShape(HGSSFrame(radius: HGSS.Radius.bar, insetAmount: 0))
         }
         .padding(.horizontal, 4).padding(.vertical, 2)
-        .background(HGSS.ink)
+        .background(HGSS.ink, in: HGSSFrame(radius: HGSS.Radius.bar, insetAmount: 0))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("체력 \(current), 최대 \(maximum)")
     }
@@ -134,7 +135,7 @@ struct HGSSPromptBar: View {
             Text(text).font(HGSS.text(.secondary)).foregroundStyle(HGSS.ink)
                 .frame(maxWidth: .infinity, minHeight: HGSS.ds(22), alignment: .leading)
                 .padding(.horizontal, HGSS.Metrics.gap)
-                .background(.white)
+                .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
                 .overlay { HGSSFrame().stroke(Color(red: 0.91, green: 0.64, blue: 0.03), lineWidth: 4) }
             Button("돌아가기", action: onBack).buttonStyle(HGSSButtonStyle())
         }

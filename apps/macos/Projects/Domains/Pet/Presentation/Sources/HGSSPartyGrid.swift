@@ -42,12 +42,13 @@ struct HGSSPartyCard<Sprite: View>: View {
                 .frame(width: 142, alignment: .leading).offset(x: 92, y: 20)
             Text("?").font(HGSS.font(14)).foregroundStyle(HGSS.slate)
                 .offset(x: 234, y: 16).accessibilityLabel("성별 미상")
-            Rectangle().fill(Color(red: 0.12, green: 0.20, blue: 0.15))
+            HGSSFrame(radius: HGSS.Radius.bar, insetAmount: 0).fill(Color(red: 0.12, green: 0.20, blue: 0.15))
                 .frame(width: 100, height: 8).offset(x: 126, y: 52)
             Rectangle().fill(ratio <= 0.2 ? Color.red : ratio <= 0.5 ? Color.yellow : Color(red: 0, green: 0.95, blue: 0.12))
                 .frame(width: floor(50 * ratio) * 2, height: 8)
                 .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.35)).frame(height: 2) }
                 .overlay(alignment: .bottom) { Rectangle().fill(.black.opacity(0.25)).frame(height: 2) }
+                .clipShape(HGSSFrame(radius: HGSS.Radius.bar, insetAmount: 0))
                 .offset(x: 126, y: 52)
             HStack(spacing: 0) {
                 HGSSPartyArtwork(name: "party-number-level").frame(width: 32, height: 16)

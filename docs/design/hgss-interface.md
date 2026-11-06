@@ -32,6 +32,19 @@ Production tokens live in `HGSSInterface.swift`. `HGSS.ds(n)` maps a DS logical 
 
 The item-screen vertical budget is exactly `2 + 32 + 4 + 116 + 8 + 28 + 2 = 192`. These screens own their full canvas. Do not place another common header, scroll container or footer around them. The summary also owns its full canvas and its return action. The party screen omits the common header so six cards fit above its prompt.
 
+## Small pixel corners
+
+The approved [pixel-corner refinement](../specs/2026-11-06-pixel-corners.md) uses `HGSS.Radius` and `HGSSFrame` for shared fills, outlines and masks. Values are internal points before the existing display scale:
+
+| Role | Token | Radius |
+| --- | --- | ---: |
+| Buttons, selected rows, item slots | control | 4pt |
+| Information panels, dialogue | panel | 4pt |
+| Game-panel outer bezel | shell | 8pt |
+| HP, EXP, download progress | bar | 2pt |
+
+Corners use 2pt orthogonal steps rather than smooth arcs. Preserve dimensions, rectangular button hit areas and visible selection outlines. Original party artwork, Pokémon/item sprites and asymmetric battle HUD silhouettes are exceptions: retain their authored shapes. These small corners are a product adaptation, not a claim of ROM pixel equality.
+
 ## Typography and pixels
 
 - Body/item names: Galmuri11-Regular 22pt (11×2).

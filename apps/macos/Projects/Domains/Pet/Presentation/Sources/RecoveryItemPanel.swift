@@ -44,8 +44,8 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
                                 .foregroundStyle(Color.black)
                                 .background(selectedPokemonID == pokemon.id && option.canUse
                                     ? Color(red: 0.80, green: 0.93, blue: 0.81)
-                                    : Color(red: 0.96, green: 0.96, blue: 0.86))
-                                .overlay { Rectangle().stroke(selectedPokemonID == pokemon.id && option.canUse ? Color.green : Color.black, lineWidth: 2) }
+                                    : Color(red: 0.96, green: 0.96, blue: 0.86), in: HGSSFrame(radius: HGSS.Radius.panel))
+                                .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(selectedPokemonID == pokemon.id && option.canUse ? Color.green : Color.black, lineWidth: 2) }
                             }
                             .buttonStyle(.plain)
                             .disabled(!option.canUse)
@@ -87,8 +87,8 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
         .font(.system(size: 11, design: .monospaced))
         .padding(8)
         .foregroundStyle(.black)
-        .background(Color(red: 0.96, green: 0.96, blue: 0.86))
-        .overlay { Rectangle().stroke(.black, lineWidth: 2) }
+        .background(Color(red: 0.96, green: 0.96, blue: 0.86), in: HGSSFrame(radius: HGSS.Radius.panel))
+        .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(.black, lineWidth: 2) }
         .task(id: item.rawValue) { await store.loadRecoveryOptions(for: item) }
     }
 

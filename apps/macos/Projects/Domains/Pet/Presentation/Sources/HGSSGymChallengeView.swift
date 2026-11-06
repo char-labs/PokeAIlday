@@ -56,8 +56,8 @@ struct HGSSGymChallengeView: View {
                             .font(HGSS.font(12)).foregroundStyle(HGSS.slate)
                     }
                     .frame(maxWidth: .infinity, minHeight: 66)
-                    .background(cleared ? HGSS.ballGold.opacity(0.15) : HGSS.paper)
-                    .overlay { Rectangle().stroke(HGSS.slate, lineWidth: 2) }
+                    .background(cleared ? HGSS.ballGold.opacity(0.15) : HGSS.paper, in: HGSSFrame(radius: HGSS.Radius.panel))
+                    .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.slate, lineWidth: 2) }
                     .accessibilityElement(children: .combine)
                 }
             }

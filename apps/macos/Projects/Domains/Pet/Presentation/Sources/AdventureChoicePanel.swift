@@ -56,8 +56,8 @@ struct AdventureChoicePanel: View {
         .padding(20)
         .frame(width: 512, height: 384)
         .foregroundStyle(HGSS.ink)
-        .background(HGSS.paper)
-        .overlay { Rectangle().strokeBorder(HGSS.ink, lineWidth: 4) }
+        .background(HGSS.paper, in: HGSSFrame(radius: HGSS.Radius.panel, insetAmount: 0))
+        .overlay { HGSSFrame(radius: HGSS.Radius.panel, insetAmount: 0).strokeBorder(HGSS.ink, lineWidth: 4) }
         .gameKeyboard(priority: 260) { key in
             if key == .cancel || key == .back {
                 if let action = actions.last, action.id == "dismiss", action.enabled { action.perform() }

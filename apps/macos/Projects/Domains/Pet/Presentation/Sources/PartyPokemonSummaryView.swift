@@ -135,7 +135,8 @@ struct PartyPokemonSummaryView: View {
                     let move = pokemon.moves[slot]
                     Button { moveCursor = slot; inspectedMove = move } label: {
                         tableRow(MoveDisplayName.name(for: move), "\(move.pp)/\(move.maxPP)  ▶")
-                            .overlay { Rectangle().stroke(moveCursor == slot ? HGSS.selection : .clear, lineWidth: 2) }
+                            .clipShape(HGSSFrame(radius: HGSS.Radius.control))
+                            .overlay { HGSSFrame(radius: HGSS.Radius.control).stroke(moveCursor == slot ? HGSS.selection : .clear, lineWidth: 2) }
                     }.buttonStyle(.plain)
                 }
             }

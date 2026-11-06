@@ -55,7 +55,8 @@ struct HGSSBattleHUD: View {
                         context.fill(Path(CGRect(x: 2, y: 2, width: width, height: 2)), with: .color(Color(red: 128 / 255, green: 208 / 255, blue: 248 / 255)))
                     }
                 }
-                .frame(width: 196, height: 8).offset(x: 44, y: 80)
+                .frame(width: 196, height: 8)
+                .clipShape(HGSSFrame(radius: HGSS.Radius.bar, insetAmount: 0)).offset(x: 44, y: 80)
             }
         }
         .foregroundStyle(outline)
@@ -85,6 +86,7 @@ struct HGSSBattleHUD: View {
                 .frame(width: 30, height: 16)
         }
         .frame(width: 134, height: 16)
+        .clipShape(HGSSFrame(radius: HGSS.Radius.bar, insetAmount: 0))
     }
 
     private var healthColor: Color {
@@ -125,7 +127,7 @@ struct HGSSBattleMessageBox: View {
                     (CGRect(x: 6, y: 6, width: 500, height: 84), Color(red: 248 / 255, green: 216 / 255, blue: 96 / 255)),
                     (CGRect(x: 10, y: 10, width: 492, height: 76), Color.white),
                 ] {
-                    context.fill(Path(rect), with: .color(color))
+                    context.fill(HGSSFrame(radius: HGSS.Radius.panel, insetAmount: 0).path(in: rect), with: .color(color))
                 }
             }
             Text(text).font(HGSS.text()).foregroundStyle(HGSS.ink)

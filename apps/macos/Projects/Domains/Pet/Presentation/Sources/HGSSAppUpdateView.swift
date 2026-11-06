@@ -29,7 +29,8 @@ struct HGSSAppUpdateView: View {
                             if let progress = state.progress {
                                 Rectangle().fill(HGSS.green).frame(width: (geometry.size.width * progress / 2).rounded(.down) * 2)
                             }
-                        }.overlay { Rectangle().stroke(HGSS.ink, lineWidth: 2) }
+                        }.clipShape(HGSSFrame(radius: HGSS.Radius.bar, insetAmount: 0))
+                        .overlay { HGSSFrame(radius: HGSS.Radius.bar, insetAmount: 0).strokeBorder(HGSS.ink, lineWidth: 2) }
                     }.frame(height: 18)
                     Text(progressText).font(HGSS.font(16)).monospacedDigit()
                 }

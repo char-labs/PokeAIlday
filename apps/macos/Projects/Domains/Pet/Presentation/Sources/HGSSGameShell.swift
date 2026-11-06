@@ -24,11 +24,11 @@ struct HGSSGameShell<Content: View>: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            HGSSFrame().fill(Color.black.opacity(0.32))
+            HGSSFrame(radius: HGSS.Radius.shell).fill(Color.black.opacity(0.32))
                 .frame(width: 528, height: canvasHeight + 44).offset(x: 4, y: 4)
-            HGSSFrame().fill(bezel).frame(width: 528, height: canvasHeight + 44)
-                .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
-                .overlay { HGSSFrame().stroke(HGSS.aqua.opacity(0.55), lineWidth: 2).padding(4) }
+            HGSSFrame(radius: HGSS.Radius.shell).fill(bezel).frame(width: 528, height: canvasHeight + 44)
+                .overlay { HGSSFrame(radius: HGSS.Radius.shell).stroke(HGSS.ink, lineWidth: 2) }
+                .overlay { HGSSFrame(radius: HGSS.Radius.shell).stroke(HGSS.aqua.opacity(0.55), lineWidth: 2).padding(4) }
             HStack(spacing: 8) {
                 HGSSBallMark(pixelScale: 2).frame(width: 20, height: 20)
                     .accessibilityHidden(true)
@@ -64,7 +64,8 @@ struct HGSSGameShell<Content: View>: View {
             }
             .frame(width: 512, height: 28)
             .offset(x: 8, y: 8)
-            content.frame(width: 512, height: canvasHeight).clipped()
+            content.frame(width: 512, height: canvasHeight)
+                .clipShape(HGSSFrame(radius: HGSS.Radius.panel, insetAmount: 0))
                 .offset(x: 8, y: 36)
             if showsKeyboardHelp {
                 HGSSKeyboardHelp(onClose: { showsKeyboardHelp = false }).offset(x: 8, y: 36)
@@ -89,7 +90,7 @@ private struct PixelCloseButtonStyle: ButtonStyle {
     @State private var isHovered = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(configuration.isPressed ? HGSS.coral : isHovered ? HGSS.darkGreen : .clear)
+            .background(configuration.isPressed ? HGSS.coral : isHovered ? HGSS.darkGreen : .clear, in: HGSSFrame())
             .overlay { HGSSFrame().stroke(HGSS.aqua.opacity(isHovered ? 1 : 0.4), lineWidth: 2) }
             .offset(y: configuration.isPressed ? 2 : 0)
             .onHover { isHovered = $0 }
