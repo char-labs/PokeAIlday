@@ -24,8 +24,9 @@ struct HGSSItemBrowser: View {
     let action: (InventoryItem) -> Void
     @State private var page = 0
     @State private var selectedID: InventoryItem?
-    @State private var showsAction = false
+    @State var showsAction = false
     @State private var dismissNotice: String?
+    @State private var actionNavigation = ItemActionNavigation()
 
     private var pageCount: Int { max(1, (entries.count + 5) / 6) }
     private var currentPage: Int { min(page, pageCount - 1) }
@@ -99,21 +100,27 @@ struct HGSSItemBrowser: View {
         .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height)
         .foregroundStyle(HGSS.ink)
         .background(money == nil ? pocketColor : HGSS.shopBlue)
+        .disabled(actionVisible && !entries.isEmpty)
+        .accessibilityHidden(actionVisible && !entries.isEmpty)
         .overlay(alignment: .bottom) {
-            if showsAction || entries.isEmpty || (notice != nil && notice != dismissNotice) {
+            if actionVisible {
               VStack(alignment: .leading, spacing: HGSS.Metrics.gap) {
                 if let selected {
                     HStack {
                         HGSSResourceSprite(name: selected.item.hgssSpriteName, size: 60)
                         Text(selected.item.displayName).font(HGSS.text())
                     }
-                    Text(notice ?? selected.explanation).font(HGSS.text(.secondary))
+                    Text(activeNotice ?? selected.explanation).font(HGSS.text(.secondary))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack {
-                        Button("취소") { showsAction = false; dismissNotice = notice }
+                        Button("취소", action: dismissAction)
+                            .buttonStyle(HGSSButtonStyle(selected: actionNavigation.index == 0))
+                            .accessibilityValue(actionNavigation.index == 0 ? "선택됨" : "")
                         Spacer()
                         Button(selected.actionTitle) { action(selected.item) }
+                            .buttonStyle(HGSSButtonStyle(selected: actionNavigation.index == 1))
+                            .accessibilityValue(actionNavigation.index == 1 ? "선택됨" : "")
                             .disabled(!selected.canAct)
                     }
                 } else {
@@ -121,10 +128,17 @@ struct HGSSItemBrowser: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     HStack {
                         Button("돌아가기", action: onCancel)
+                            .buttonStyle(HGSSButtonStyle(selected: actionNavigation.index == 0))
+                            .accessibilityValue(actionNavigation.index == 0 ? "선택됨" : "")
                         Spacer()
-                        if let emptyAction { Button("상점으로", action: emptyAction) }
+                        if let emptyAction {
+                            Button("상점으로", action: emptyAction)
+                                .buttonStyle(HGSSButtonStyle(selected: actionNavigation.index == 1))
+                                .accessibilityValue(actionNavigation.index == 1 ? "선택됨" : "")
+                        }
                     }
                 }
+                Text("← → 선택 · Enter 확인 · Esc 돌아가기").font(HGSS.font(12))
               }
               .padding(12).frame(width: HGSS.Metrics.canvas.width - 16)
               .background(HGSSFrame().fill(.white))
@@ -135,35 +149,50 @@ struct HGSSItemBrowser: View {
             }
         }
         .gameKeyboard(priority: 20, handle: handleKey)
-        .onChange(of: category) { _, _ in page = 0; selectedID = nil; showsAction = false }
+        .onAppear { actionNavigation.reset(hasAction: selected != nil || emptyAction != nil) }
+        .onChange(of: actionVisible) { _, visible in
+            if visible { actionNavigation.reset(hasAction: selected != nil || emptyAction != nil) }
+        }
+        .onChange(of: category) { _, _ in page = 0; selectedID = nil; showsAction = false; dismissNotice = notice }
         .onChange(of: entries.map(\.id)) { _, _ in
             page = min(page, pageCount - 1)
             if !visible.contains(where: { $0.id == selectedID }) { selectedID = nil; showsAction = false }
         }
     }
 
-    private var actionVisible: Bool {
-        showsAction || entries.isEmpty || (notice != nil && notice != dismissNotice)
+    private var activeNotice: String? { notice == dismissNotice ? nil : notice }
+
+    private var actionVisible: Bool { showsAction || entries.isEmpty || activeNotice != nil }
+
+    private func dismissAction() {
+        if entries.isEmpty { onCancel() }
+        else { showsAction = false; dismissNotice = notice }
+    }
+
+    private func changePocket(backwards: Bool) -> Bool {
+        guard money == nil, let index = categories.firstIndex(of: category), !categories.isEmpty else { return false }
+        category = categories[(index + (backwards ? categories.count - 1 : 1)) % categories.count]
+        return true
     }
 
     private func handleKey(_ key: GameKey) -> Bool {
-        if key == .cancel || key == .back {
-            if actionVisible, !entries.isEmpty { showsAction = false; dismissNotice = notice }
-            else { onCancel() }
-            return true
-        }
-        if key == .confirm {
-            if actionVisible {
-                if let selected, selected.canAct { action(selected.item) }
-            } else if selected != nil { showsAction = true }
-            return true
-        }
         if actionVisible {
-            // Keep focus in the action overlay; never move the selection behind it.
-            switch key {
-            case .up, .down, .left, .right, .number: return true
-            default: return false
+            // Empty pockets remain explorable; a real item confirmation owns all other input.
+            if entries.isEmpty, case .pocket(let backwards) = key { return changePocket(backwards: backwards) }
+            let hasAction = selected != nil || emptyAction != nil
+            switch actionNavigation.handle(key, hasAction: hasAction, canAct: selected?.canAct ?? (emptyAction != nil)) {
+            case .dismiss: dismissAction()
+            case .activate:
+                if let selected { action(selected.item) } else { emptyAction?() }
+            case .help: return false
+            case .consumed: break
             }
+            return true
+        }
+        if key == .cancel || key == .back { onCancel(); return true }
+        if key == .confirm {
+            if selected != nil { showsAction = true; actionNavigation.reset(hasAction: true) }
+            return true
         }
         switch key {
         case .up, .down, .left, .right, .number:
@@ -173,8 +202,7 @@ struct HGSSItemBrowser: View {
         case .previousPage: changePage(-1)
         case .nextPage: changePage(1)
         case .pocket(let backwards):
-            guard money == nil, let index = categories.firstIndex(of: category), !categories.isEmpty else { return false }
-            category = categories[(index + (backwards ? categories.count - 1 : 1)) % categories.count]
+            return changePocket(backwards: backwards)
         default: return false
         }
         return true
@@ -182,7 +210,10 @@ struct HGSSItemBrowser: View {
 
     private func slot(_ entry: Entry) -> some View {
         let isSelected = selected?.id == entry.id
-        return Button { selectedID = entry.id; showsAction = true } label: {
+        return Button {
+            selectedID = entry.id; dismissNotice = notice; showsAction = true
+            actionNavigation.reset(hasAction: true)
+        } label: {
             HStack(spacing: 4) {
                 HGSSResourceSprite(name: entry.item.hgssSpriteName, size: 60)
                 VStack(alignment: .leading, spacing: 2) {

@@ -205,6 +205,27 @@ struct HGSSVisualAuditTests {
         }
         #expect(CGImageDestinationFinalize(destination))
     }
+    @Test func itemConfirmationAndEmptyActionsFitTheDSCanvas() throws {
+        let bundle = try resources()
+        for enabled in [true, false] {
+            let view = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.medicine),
+                entries: [.init(item: .hyperPotion, detail: "¥1200", explanation: "보유 ×2 · 배지 3 / Lv.20",
+                    actionTitle: enabled ? "1개 구입" : "잠김", canAct: enabled)],
+                money: 3000, notice: nil, emptyMessage: "상품이 없습니다.", emptyAction: nil,
+                onCancel: {}, action: { _ in }, showsAction: true)
+                .environment(\.hgssAssetBundle, bundle)
+            try render(view, name: enabled ? "item-confirmation" : "item-confirmation-disabled")
+        }
+        for hasShop in [true, false] {
+            let view = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.medicine),
+                entries: [], money: hasShop ? nil : 0, notice: nil,
+                emptyMessage: "이 포켓에는 도구가 없습니다. 다른 포켓을 확인하거나 상점에서 구입하세요.",
+                emptyAction: hasShop ? {} : nil, onCancel: {}, action: { _ in })
+                .environment(\.hgssAssetBundle, bundle)
+            try render(view, name: hasShop ? "item-empty-bag" : "item-empty-shop")
+        }
+    }
+
     @Test func itemScreensFitTheDSCanvas() throws {
         let bundle = try resources()
         let items: [InventoryItem] = [.potion, .superPotion, .hyperPotion, .maxPotion, .antidote, .iceHeal]
