@@ -6,12 +6,21 @@ its future static landing page, and a server foundation for later releases.
 
 The macOS app reads only local token-count fields from Claude Code and Codex
 CLI session logs. It does not upload, store, or display prompt/response
-content. Desktop companion activity can separately earn capped XP while online;
+content. Desktop companion activity can separately earn capped XP locally;
 conversation tokens in Claude Desktop and ChatGPT consumer apps are not
 automatically measured or converted into XP. Recursive session scanning
 includes independently logged Claude Code/Codex CLI subagents and parallel
 sessions, while each file is incrementally read to prevent rereading the same
 records.
+
+## v0.1.0 local single-player
+
+The current macOS build starts one separate local adventure without an API or database.
+GitHub sign-in, online PvP, device synchronization and online update checks are hidden/disabled;
+their source and existing online saves are retained. The Save/Settings screen exports and restores
+local backups. Local records are never automatically uploaded or merged with an online save.
+See [local rules and limitations](docs/domain/local-single-player.md). A locally built app is not
+a signed/notarized public release.
 
 ## Game controls
 
@@ -31,8 +40,7 @@ the evolved species' level-up move.
 
 The current domain rule set includes the requested example: Charmeleon can
 evolve into Charizard at level 36, and accepting that evolution learns Wing
-Attack. Token-to-experience conversion is intentionally not set yet, so no
-arbitrary XP rate is applied.
+Attack. CLI growth uses an increasing token cost per XP (`1,000 × level² / 25`, starting at level 5), with no daily CLI cap. Desktop activity earns 1 XP per accepted minute, capped at 60 XP per UTC day.
 
 ## Repository structure
 

@@ -1,5 +1,24 @@
 # macOS 상태·표시·자원 수명
 
+## v0.1.0 로컬 전용 실행 (2026-11-06)
+
+`TokenUsageStore.isLocalOnly`는 현재 true다. 온라인 코드는 보존하되 `GameSyncClient`를
+지연 생성하고 로컬 실행에서는 초기화하지 않는다. OAuth, outbox, 공유 활동, PvP polling,
+서버 정책 다운로드와 자동 업데이트 API도 실행하지 않는다. 계정 화면 대신 저장·설정을 표시한다.
+
+별도 `Application Support/PokeAIlday/local-v1/game.json`을 사용한다. 기존 UserDefaults의
+`trainer-game`, 키체인, outbox와 서버 저장은 읽거나 변경하지 않는다. 개발/QA 번들 ID는
+별도 폴더를 쓴다. `LocalGameSaveStore`는 버전 검증, 원자적 쓰기와 직전 정상본 백업을 맡는다.
+명령은 게임 복사본에 적용하고 저장 성공 후 UI에 발행한다. 실패 시 원본 상태를 유지한다.
+
+백업 내보내기/불러오기를 제공한다. 복원은 확인 후 적용하고 이전 원본을
+`before-restore-<UUID>` 파일로 보존한다. 손상된 JSON은 정상 백업으로 복구하지만
+미지원 버전/온라인 저장을 자동 변환하지 않는다. CLI 기준점은 가져온 Mac의 값을 재사용하지 않는다.
+
+[승인 명세](../specs/2026-11-06-local-single-player-v010.md),
+[로컬 규칙과 범위](../domain/local-single-player.md)를 따른다.
+
+
 ## 책임
 
 - `PetView`는 펫·패널 탐색과 표시 연출을 조합한다. 표시 계약은

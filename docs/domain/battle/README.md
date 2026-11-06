@@ -1,5 +1,12 @@
 # 전투 도메인
 
+## 로컬 v0.1.0
+
+현재 macOS 앱은 Swift `LocalCombat`과 저장된 난수 상태로 싱글플레이 결과를 판정한다.
+아래 Kotlin 서버 권위/PvP 원칙은 보존된 온라인 구현에 해당한다. 두 엔진의 완전한 동등성을
+주장하지 않는다. 로컬 지원 기술·제약과 데이터 버전은 [로컬 정책](../local-single-player.md)을 따른다.
+
+
 전투는 HGSS 기반의 기술, 능력치, 타입, PP, 상태 이상, 포획 규칙을 사용한다. 원작 규칙과 PokeAIlday 제품 규칙의 경계, 외부 검증 근거, 현재 구현 차이는 [HGSS 확률·규칙 정책](hgss-probability-policy.md)에 정리한다. 현재 데이터화 범위와 남은 작업은 [정책·백로그](../../PRODUCT_POLICY_BACKLOG.md)를 따른다.
 
 ## 공통 원칙
