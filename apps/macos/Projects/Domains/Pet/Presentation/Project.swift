@@ -21,7 +21,7 @@ let project = Project(
             bundleId: "com.pokeailday.macos.pet-presentation-tests",
             deploymentTargets: .macOS("14.0"),
             sources: ["Tests/**"],
-            resources: ["../../../App/Resources/Fonts/**", "../../../App/Resources/ItemSprites/**", "../../../App/Resources/BattleSprites/**", "../../../App/Resources/MenuUIIcons/**", "../../../App/Resources/PartyUI/**", "../../../App/Resources/PokemonMenuIcons/menu-1.png",
+            resources: ["../../../App/Resources/TrainerSprites/**", "../../../App/Resources/Fonts/**", "../../../App/Resources/ItemSprites/**", "../../../App/Resources/BattleSprites/**", "../../../App/Resources/MenuUIIcons/**", "../../../App/Resources/PartyUI/**", "../../../App/Resources/PokemonMenuIcons/menu-1.png",
                         "../../../App/Resources/BattleAnimationCatalog.json",
                         "../../../App/Resources/PokemonSprites/1.png", "../../../App/Resources/PokemonSprites/1.json"],
             dependencies: [.target(name: "PetPresentation")]

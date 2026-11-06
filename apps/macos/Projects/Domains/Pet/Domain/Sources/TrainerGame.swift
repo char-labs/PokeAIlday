@@ -19,6 +19,7 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
     }
     public var serverStats: ServerStats?
     public var learning: MoveLearningState?
+    public var ability: GameAbility?
     public let id: UUID
     public var progression: PetProgression
     public var hp: Int
@@ -41,6 +42,7 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
         status = nil
         serverStats = nil
         learning = nil
+        ability = nil
         reconcileLocalMoves()
     }
 
@@ -66,7 +68,7 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
                                     species: dex, processed: processed, pending: pending)
     }
 
-    private enum CodingKeys: String, CodingKey { case id, progression, hp, moves, status, serverStats, learning }
+    private enum CodingKeys: String, CodingKey { case id, progression, hp, moves, status, serverStats, learning, ability }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -77,6 +79,7 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
         status = try values.decodeIfPresent(BattleStatus.self, forKey: .status)
         serverStats = try values.decodeIfPresent(ServerStats.self, forKey: .serverStats)
         learning = try values.decodeIfPresent(MoveLearningState.self, forKey: .learning)
+        ability = try values.decodeIfPresent(GameAbility.self, forKey: .ability)
     }
 }
 
@@ -136,6 +139,7 @@ public struct WildEncounter: Codable, Equatable, Sendable {
 }
 
 public struct BattleState: Codable, Equatable, Sendable {
+    public var gym: GymChallenge?
     public var weather: BattleWeatherState?
     public var opponentPolicy: String?
     public var rulesVersion: String?
@@ -154,7 +158,7 @@ public struct BattleState: Codable, Equatable, Sendable {
         rulesVersion = nil; playerStages = nil; opponentStages = nil; playerConditions = nil; opponentConditions = nil
     }
 
-    private enum CodingKeys: String, CodingKey { case wild, log, captureAttempts, rulesVersion, playerStages, opponentStages, playerConditions, opponentConditions, weather, opponentPolicy }
+    private enum CodingKeys: String, CodingKey { case wild, log, captureAttempts, rulesVersion, playerStages, opponentStages, playerConditions, opponentConditions, weather, opponentPolicy, gym }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -166,6 +170,7 @@ public struct BattleState: Codable, Equatable, Sendable {
         opponentStages = try values.decodeIfPresent([String: Int].self, forKey: .opponentStages)
         playerConditions = try values.decodeIfPresent([String: Int].self, forKey: .playerConditions)
         opponentConditions = try values.decodeIfPresent([String: Int].self, forKey: .opponentConditions)
+        gym = try values.decodeIfPresent(GymChallenge.self, forKey: .gym)
         weather = try values.decodeIfPresent(BattleWeatherState.self, forKey: .weather)
         opponentPolicy = try values.decodeIfPresent(String.self, forKey: .opponentPolicy)
     }
@@ -186,9 +191,14 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public private(set) var money = 3_000
     public private(set) var inventory = Inventory(stacks: [.pokeBall: 5, .potion: 2, .ether: 1])
     public private(set) var earnedGymBadges: [EarnedGymBadge] = []
+    public private(set) var gymProgress: GymProgress?
+    public private(set) var caughtSpecies: [Int] = []
+    public private(set) var legendaryEncounterCount = 0
     public private(set) var lastFreeRestAt: Date?
     public private(set) var processedTokens = -1
     public private(set) var encounterXP = 0
+    public private(set) var encounterProgressRemainder = 0
+    public private(set) var encounterProgressVersion: String?
     public private(set) var pendingEncounter: WildEncounter?
     public private(set) var battle: BattleState?
     public private(set) var lastResolvedAt: Date?
@@ -200,6 +210,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         case serverAuthority
         case activitySyncVersion, encounterEpochId, activityRemainder, battleControlDeviceId, battleControlGeneration, encounterNotificationClaimed
         case pokemon, pendingCapturedPokemon, activeID, money, inventory, balls, potions, ethers, earnedGymBadges, lastFreeRestAt
+        case gymProgress, caughtSpecies, legendaryEncounterCount
+        case encounterProgressRemainder, encounterProgressVersion
         case processedTokens, encounterXP, pendingEncounter, battle, lastResolvedAt, message
     }
 
@@ -225,9 +237,14 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             .ether: legacyEthers,
         ])
         earnedGymBadges = try values.decodeIfPresent([EarnedGymBadge].self, forKey: .earnedGymBadges) ?? []
+        gymProgress = try values.decodeIfPresent(GymProgress.self, forKey: .gymProgress)
+        caughtSpecies = try values.decodeIfPresent([Int].self, forKey: .caughtSpecies) ?? []
+        legendaryEncounterCount = try values.decodeIfPresent(Int.self, forKey: .legendaryEncounterCount) ?? 0
         lastFreeRestAt = try values.decodeIfPresent(Date.self, forKey: .lastFreeRestAt)
         processedTokens = try values.decode(Int.self, forKey: .processedTokens)
         encounterXP = try values.decode(Int.self, forKey: .encounterXP)
+        encounterProgressRemainder = try values.decodeIfPresent(Int.self, forKey: .encounterProgressRemainder) ?? 0
+        encounterProgressVersion = try values.decodeIfPresent(String.self, forKey: .encounterProgressVersion)
         pendingEncounter = try values.decodeIfPresent(WildEncounter.self, forKey: .pendingEncounter)
         battle = try values.decodeIfPresent(BattleState.self, forKey: .battle)
         lastResolvedAt = try values.decodeIfPresent(Date.self, forKey: .lastResolvedAt)
@@ -251,9 +268,14 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         try values.encode(money, forKey: .money)
         try values.encode(inventory, forKey: .inventory)
         try values.encode(earnedGymBadges, forKey: .earnedGymBadges)
+        try values.encodeIfPresent(gymProgress, forKey: .gymProgress)
+        try values.encode(caughtSpecies, forKey: .caughtSpecies)
+        try values.encode(legendaryEncounterCount, forKey: .legendaryEncounterCount)
         try values.encodeIfPresent(lastFreeRestAt, forKey: .lastFreeRestAt)
         try values.encode(processedTokens, forKey: .processedTokens)
         try values.encode(encounterXP, forKey: .encounterXP)
+        try values.encode(encounterProgressRemainder, forKey: .encounterProgressRemainder)
+        try values.encodeIfPresent(encounterProgressVersion, forKey: .encounterProgressVersion)
         try values.encodeIfPresent(pendingEncounter, forKey: .pendingEncounter)
         try values.encodeIfPresent(battle, forKey: .battle)
         try values.encodeIfPresent(lastResolvedAt, forKey: .lastResolvedAt)
@@ -274,7 +296,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         pendingCapturedPokemon != nil || pokemon.count > maximumPokemonCount
     }
 
-    public var gymBadgeTier: Int { earnedGymBadges.count }
+    public var verifiedGymBadgeTier: Int { gymProgress?.verifiedTier ?? 0 }
+    public var gymBadgeTier: Int { serverAuthority ? verifiedGymBadgeTier : earnedGymBadges.count }
     public var balls: Int { inventory.quantity(of: .pokeBall) }
     public var potions: Int { inventory.quantity(of: .potion) }
     public var ethers: Int { inventory.quantity(of: .ether) }
@@ -339,9 +362,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
               lastResolvedAt.map({ now.timeIntervalSince($0) >= 1_200 }) ?? true,
               let active else { return false }
         encounterXP = 0
-        let ordinaryDex = KantoSpecies.catalog.filter { ![144, 145, 146, 150, 151].contains($0.dexNumber) }
-        let dex = ordinaryDex[(processedTokens / 7_500) % ordinaryDex.count].dexNumber
-        guard let species = KantoSpecies.species(dexNumber: dex) else { return false }
+        let species = LocalWildEncounterPolicy.species(for: Int.random(in: 0..<LocalWildEncounterPolicy.totalWeight))
         pendingEncounter = WildEncounter(pokemon: GamePokemon(species: species.name, level: max(2, active.progression.profile.level - 1)), createdAt: now)
         message = "Wild \(species.name) appeared!"
         return true
@@ -521,7 +542,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     /// Battle resolution adapter for a future local or server-authoritative gym battle.
     @discardableResult
     public mutating func applyGymBattleResult(_ result: GymBattleResult) -> Bool {
-        guard result.outcome == .victory,
+        guard !serverAuthority, result.outcome == .victory,
               let expected = GymBadge.next(after: earnedGymBadges.count), expected == result.badge else { return false }
         earnedGymBadges.append(EarnedGymBadge(badge: result.badge, earnedAt: result.resolvedAt))
         message = "Earned the \(result.badge.displayName)!"

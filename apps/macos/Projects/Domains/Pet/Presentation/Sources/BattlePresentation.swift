@@ -7,10 +7,12 @@ public struct BattlePresentation: Codable, Sendable, Identifiable {
     public let opponent: GamePokemon
     public let events: [BattleVisualEvent]
     public let initialWeather: BattleWeatherState?
+    public let gymId: String?
 
-    public init(id: UUID, player: GamePokemon, opponent: GamePokemon, events: [BattleVisualEvent], initialWeather: BattleWeatherState? = nil) {
+    public init(id: UUID, player: GamePokemon, opponent: GamePokemon, events: [BattleVisualEvent], initialWeather: BattleWeatherState? = nil, gymId: String? = nil) {
         self.id = id; self.player = player; self.opponent = opponent; self.events = events
         self.initialWeather = initialWeather
+        self.gymId = gymId
     }
 
     public var isPlayable: Bool {
@@ -28,7 +30,9 @@ public struct BattlePresentation: Codable, Sendable, Identifiable {
         }
         if event.kind == "weather-damage",
            (!["sandstorm", "hail"].contains(event.weather ?? "") || event.hpAfter > event.hpBefore) { return false }
-        return ["move", "capture", "recovery", "faint", "stat", "status", "weather-damage"].contains(event.kind)
+        if event.kind == "ability", event.abilityId.map({ $0 > 0 }) != true || event.abilityName?.isEmpty != false ||
+            !["IMMUNE", "HEAL", "BOOST", "CRITICAL_BLOCK", "WEATHER_HEAL", "WEATHER_DAMAGE"].contains(event.abilityAction ?? "") { return false }
+        return ["ability", "move", "capture", "recovery", "faint", "stat", "status", "weather-damage"].contains(event.kind)
             && ["player", "opponent"].contains(event.side)
             && event.maxHP > 0 && (0...event.maxHP).contains(event.hpBefore) && (0...event.maxHP).contains(event.hpAfter)
             && (event.kind != "capture" || (event.shakes.map { (0...4).contains($0) } == true && event.caught == (event.shakes == 4)))
@@ -52,15 +56,19 @@ public struct BattleVisualEvent: Codable, Sendable {
     public let stages: Int?
     public let weather: String?
     public let weatherTurns: Int?
+    public let abilityId: Int?
+    public let abilityName: String?
+    public let abilityAction: String?
     public init(kind: String, side: String, hpBefore: Int, hpAfter: Int, maxHP: Int,
                 move: String? = nil, shakes: Int? = nil, caught: Bool? = nil,
                 message: String? = nil, effectiveness: Int? = nil, critical: Bool? = nil, missed: Bool? = nil,
-                stat: String? = nil, stages: Int? = nil, weather: String? = nil, weatherTurns: Int? = nil) {
+                stat: String? = nil, stages: Int? = nil, weather: String? = nil, weatherTurns: Int? = nil, abilityId: Int? = nil, abilityName: String? = nil, abilityAction: String? = nil) {
         self.kind = kind; self.side = side; self.hpBefore = hpBefore; self.hpAfter = hpAfter
         self.maxHP = maxHP; self.move = move; self.shakes = shakes; self.caught = caught
         self.message = message; self.effectiveness = effectiveness; self.critical = critical; self.missed = missed
         self.stat = stat; self.stages = stages
         self.weather = weather; self.weatherTurns = weatherTurns
+        self.abilityId = abilityId; self.abilityName = abilityName; self.abilityAction = abilityAction
     }
 }
 

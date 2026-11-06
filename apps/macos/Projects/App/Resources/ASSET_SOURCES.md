@@ -68,3 +68,12 @@ Original Pokémon graphics belong to their respective rights holders.
 `files/graphic/font/font_00000005.bin`에서 추출한 원본 숫자·Lv.·슬래시.
 `message_printer.c` 및 `party_context_menu.c`의 글리프 오프셋·정렬·팔레트를 따른다.
 추출은 `scripts/import-hgss-party-ui.py`, 원본 해시는 `party-ui-manifest.json`에 기록한다.
+
+## HGSS gym-leader sprites
+
+- `TrainerSprites/{boulder,cascade,thunder,rainbow,soul,marsh,volcano,earth}.png`: eight unmodified canonical HGSS trainer PNGs from [smogon/sprites](https://github.com/smogon/sprites/tree/d98f9e5b35e23500bdffdd1237d5482bdee9be49/src/_uncategorized/canonical/trainers/gen4/heartgold-soulsilver), pinned revision `d98f9e5b35e23500bdffdd1237d5482bdee9be49`.
+- Mapping: Brock / Misty / Lt. Surge / Erika / Koga / Sabrina / Blaine / Giovanni. The roster follows this project's approved Generation I gym order; Koga uses his HGSS Elite Four sprite and Giovanni uses his HGSS event sprite. Neither is replaced with HGSS Janine or Blue.
+- These are **static single-frame PNGs**, not the animated trainer APNGs catalogued by Bulbagarden Archives. The upstream transparent cropped canvases are preserved: 46×52, 52×74, 68×80, 48×78, 76×68, 54×78, 36×80 and 42×80 pixels in the mapping order. Render intrinsic pixels at integer scale with nearest-neighbor sampling; do not stretch every trainer to one size.
+- `TrainerSprites/hgss-trainer-sprites-manifest.json` records source paths/URLs, pinned revision, SHA-256, bytes, dimensions and frame count. `python3 scripts/import-hgss-trainer-sprites.py` verifies all eight files offline, including PNG chunk CRCs and exact trainer coverage. `--download` intentionally re-imports the pinned original files; the app performs no runtime download.
+- VS composition, character movement, ball trajectory and result transitions are app-authored presentation using these images. No original VS portrait, separate throwing/victory/defeat pose sheet, ROM animation script or sound is imported by this pack. Do not present those authored transitions as frame-exact HGSS animation.
+- Original Pokémon artwork retains its rights holders' rights; this import does not establish a redistribution license and is outside the project MIT grant.

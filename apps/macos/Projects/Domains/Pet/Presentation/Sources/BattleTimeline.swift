@@ -52,7 +52,7 @@ struct BattleTimeline {
         if reducedMotion { return 8 }
         switch event.kind {
         case "capture": return 18 + min(3, event.shakes ?? 0) * 12 + 18
-        case "faint", "recovery", "stat": return 30
+        case "faint", "recovery", "stat", "ability": return 30
         case "status": return 20
         case "weather-start", "weather-tick", "weather-end", "weather-damage": return 36
         default: return profile(event).duration
@@ -102,6 +102,18 @@ struct BattleTimeline {
                 }
                 result.message = localized
             }
+            if event.kind == "ability", let name = event.abilityName {
+                let detail: String
+                switch event.abilityAction {
+                case "HEAL": detail = event.hpAfter > event.hpBefore ? "공격을 흡수해 HP를 회복했다!" : "공격을 흡수했다!"
+                case "BOOST": detail = "불꽃의 힘이 강해졌다!"
+                case "CRITICAL_BLOCK": detail = "급소를 보호했다!"
+                case "WEATHER_HEAL": detail = "비를 맞아 HP를 회복했다!"
+                case "WEATHER_DAMAGE": detail = "강한 햇살 때문에 피해를 입었다!"
+                default: detail = "공격이 통하지 않았다!"
+                }
+                result.message = "\(actor)의 \(name)! \(detail)"
+            }
             if event.critical == true { result.message += " 급소에 맞았다!" }
             var hpProgress = progress
             let weatherMove = ["Sunny Day", "Rain Dance", "Sandstorm", "Hail", "쾌청", "비바라기", "모래바람", "싸라기눈"].contains(event.move ?? "")
@@ -134,6 +146,7 @@ struct BattleTimeline {
                 }
             } else if !completed && !reducedMotion {
                 result.effect = weatherMove ? "" : event.kind; result.effectProgress = progress
+                if event.kind == "ability" { result.effect = "" }
                 if event.kind == "weather-damage" {
                     // Residual damage has no attacking actor or invented hit. HP comes only from the receipt.
                     result.effect = ""

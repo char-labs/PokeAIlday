@@ -9,6 +9,7 @@ struct HGSSBattleScene: View {
     var mode: HGSSBattleMode = .wild
     var partyCount: Int? = nil
     var bundle: Bundle = .main
+    var leaderFrame: GymLeaderFrame? = nil
     @Environment(\.hgssAssetBundle) private var environmentBundle
     private let playerPoint = HGSSBattleLayout.playerTarget
     private let opponentPoint = HGSSBattleLayout.opponentTarget
@@ -51,16 +52,22 @@ struct HGSSBattleScene: View {
             }
             pokemon(frame.opponent, back: false, x: opponentPoint.x + frame.opponentX,
                     baseline: HGSSBattleLayout.opponentBaseline + frame.opponentY)
-                .opacity(frame.opponentOpacity)
+                .opacity(leaderFrame?.pokemonVisible == false ? 0 : frame.opponentOpacity)
             pokemon(frame.player, back: true, x: playerPoint.x + frame.playerX,
                     baseline: HGSSBattleLayout.playerBaseline + frame.playerY)
-                .opacity(frame.playerOpacity)
+                .opacity(leaderFrame?.pokemonVisible == false ? 0 : frame.playerOpacity)
             HGSSBattleWeatherOverlay(weather: frame.weather, tick: frame.spriteTick, reducedMotion: !frame.weatherMotion)
             HGSSBattleHUD(pokemon: frame.opponent, isPlayer: false)
                 .offset(x: HGSSBattleLayout.opponentHUD.minX + frame.opponentHUDX, y: HGSSBattleLayout.opponentHUD.minY)
+                .opacity(leaderFrame?.pokemonVisible == false ? 0 : 1)
             HGSSBattleHUD(pokemon: frame.player, isPlayer: true)
                 .offset(x: HGSSBattleLayout.playerHUD.minX + frame.playerHUDX, y: HGSSBattleLayout.playerHUD.minY)
+                .opacity(leaderFrame?.pokemonVisible == false ? 0 : 1)
             effects
+            if let leaderFrame {
+                HGSSGymLeaderOverlay(frame: leaderFrame,
+                    bundle: bundle.bundleURL == Bundle.main.bundleURL ? environmentBundle : bundle)
+            }
         }
         .frame(width: 512, height: 288)
         .clipped()

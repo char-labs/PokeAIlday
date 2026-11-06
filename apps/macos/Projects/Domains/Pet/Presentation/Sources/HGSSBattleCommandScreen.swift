@@ -9,6 +9,8 @@ struct HGSSBattleCommandScreen: View {
 
     let mode: Mode
     var moves: [GameMove] = []
+    var struggleAvailable: Bool? = nil
+    var trainerBattle = false
     var selectedIndex = 0
     var partyCount = 1
     /// Wild battles have no opponent party row. Supply a count only for a known trainer party.
@@ -17,6 +19,9 @@ struct HGSSBattleCommandScreen: View {
     var canFight = true
     var canRun = true
     var runDisabledReason: String? = nil
+    var runTitle = "도망"
+    var partyHelp = "포켓몬의 정보를 확인합니다. 배틀 중 교대는 지원하지 않습니다"
+    var unavailableMoveReason: String? = nil
     var message: String? = nil
     var onFight: () -> Void = {}
     var onBag: () -> Void = {}
@@ -98,11 +103,11 @@ struct HGSSBattleCommandScreen: View {
 
             HStack(spacing: 12) {
                 actionButton("가방", color: yellow, index: 1, enabled: mode == .main, action: onBag)
-                actionButton("도망", color: blue, index: mode == .pendingEncounter ? 1 : 2,
+                actionButton(runTitle, color: blue, index: mode == .pendingEncounter ? 1 : 2,
                     enabled: (mode == .main || mode == .pendingEncounter) && canRun, action: onRun)
-                    .help(canRun ? "배틀에서 도망을 시도합니다" : runDisabledReason ?? "현재 배틀에서는 도망칠 수 없습니다")
+                    .help(canRun ? (runTitle == "포기" ? "관장전을 포기하고 패배로 종료합니다" : "배틀에서 도망을 시도합니다") : runDisabledReason ?? "현재 배틀에서는 도망칠 수 없습니다")
                 actionButton("포켓몬", color: green, index: 3, enabled: mode == .main, action: onParty)
-                    .help("포켓몬의 정보를 확인합니다. 배틀 중 교대는 지원하지 않습니다")
+                    .help(partyHelp)
             }
             .frame(width: 480, height: 76)
             .offset(x: 16, y: 270)
@@ -151,6 +156,10 @@ struct HGSSBattleCommandScreen: View {
         }
     }
 
+    private func isExecutable(_ move: GameMove) -> Bool { trainerBattle ? GymMoveEligibility.isExecutable(move) : move.supported != false }
+
+    private var offersStruggle: Bool { struggleAvailable ?? (!moves.isEmpty && moves.allSatisfy { $0.pp <= 0 }) }
+
     private func primaryAction() {
         switch mode {
         case .main: onFight()
@@ -174,7 +183,7 @@ struct HGSSBattleCommandScreen: View {
             .frame(width: 480, height: 236)
 
             HStack(spacing: 12) {
-                if !moves.isEmpty && moves.allSatisfy({ $0.pp <= 0 }) {
+                if offersStruggle {
                     Button { onMove(-1) } label: {
                         Text("발버둥").font(HGSS.text()).frame(maxWidth: .infinity, minHeight: 52)
                     }
@@ -190,7 +199,7 @@ struct HGSSBattleCommandScreen: View {
                     Text("취소").font(HGSS.text()).frame(width: 132, height: 52)
                 }
                     .buttonStyle(HGSSCommandButtonStyle(color: blue,
-                        selected: selectedIndex == moves.count + (moves.allSatisfy({ $0.pp <= 0 }) ? 1 : 0)))
+                        selected: selectedIndex == moves.count + (offersStruggle ? 1 : 0)))
             }
             .frame(width: 480, height: 68)
         }
@@ -219,8 +228,8 @@ struct HGSSBattleCommandScreen: View {
                 .frame(width: 232, height: 112)
             }
             .buttonStyle(HGSSCommandButtonStyle(color: typeColor(move.type), selected: selectedIndex == index, darkLettering: true))
-            .disabled(!canAct || !canFight || move.pp <= 0 || move.supported == false)
-            .help(move.supported == false ? "이 기술의 특수 규칙은 아직 지원하지 않습니다" : move.pp <= 0 ? "PP가 부족합니다" : MoveDisplayName.name(for: move))
+            .disabled(!canAct || !canFight || move.pp <= 0 || !isExecutable(move))
+            .help(!isExecutable(move) ? unavailableMoveReason ?? "이 기술의 특수 규칙은 아직 지원하지 않습니다" : move.pp <= 0 ? "PP가 부족합니다" : MoveDisplayName.name(for: move))
         } else {
             Text("—")
                 .font(HGSS.text())
@@ -235,7 +244,7 @@ struct HGSSBattleCommandScreen: View {
         if let message, !message.isEmpty { return message }
         guard moves.indices.contains(selectedIndex) else { return "B · Esc 취소" }
         let move = moves[selectedIndex]
-        if move.supported == false { return "이 기술의 특수 규칙은 아직 지원하지 않습니다" }
+        if !isExecutable(move) { return unavailableMoveReason ?? "이 기술의 특수 규칙은 아직 지원하지 않습니다" }
         if move.pp <= 0 { return "PP가 부족합니다" }
         return "\(typeName(move.type)) · B / Esc 취소"
     }

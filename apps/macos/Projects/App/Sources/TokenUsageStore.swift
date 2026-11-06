@@ -28,6 +28,7 @@ final class TokenUsageStore: TokenUsageViewState {
         accountOperationInFlight = true
         defer { accountOperationInFlight = false }
         do {
+            desktopActivity.reset()
             try activityOutbox?.suspendCollection()
             try await syncClient.endAccountSession(deletingAccount: deletingAccount)
             if deletingAccount {
@@ -51,6 +52,10 @@ final class TokenUsageStore: TokenUsageViewState {
     @Published private(set) var recoveryOptions: RecoveryItemOptions?
     @Published private(set) var isLoadingRecoveryOptions = false
     @Published private(set) var recoveryMessage: String?
+    func acknowledgeGymEntrance(_ id: UUID) {
+        if gymEntranceOpponentID == id { gymEntranceOpponentID = nil }
+    }
+    @Published private(set) var gymEntranceOpponentID: UUID?
     @Published private(set) var battlePresentation: BattlePresentation?
     @Published private(set) var battleFeedback: String?
     private var battlePresentationGate = BattlePlaybackGate()
@@ -97,6 +102,7 @@ final class TokenUsageStore: TokenUsageViewState {
     private var notificationTask: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
     private var activityWindow = AgentActivityWindow()
+    private let desktopActivity = DesktopActivityMonitor()
     private var hasEstablishedTokenBaseline = false
     private var refreshCount = 0
     private var activityOutbox: ActivityOutbox?
@@ -168,6 +174,9 @@ final class TokenUsageStore: TokenUsageViewState {
         game.chooseActive(id); save()
     }
     func startBattle() { performGameCommand("startBattle") }
+    func startGym(_ badge: GymBadge) { performGameCommand("startGym", item: badge.rawValue) }
+    func switchGym(to id: UUID) { performGameCommand("switchGym", pokemonID: id) }
+    func forfeitGym() { performGameCommand("forfeitGym") }
     func runAway() {
         performGameCommand("runAway")
 
@@ -266,7 +275,7 @@ final class TokenUsageStore: TokenUsageViewState {
 
     private func refreshGamePolicy() async {
         if let catalog = try? await syncClient.fetchWildCatalog() {
-            encounterPolicy = (catalog.rules.encounterXP, TimeInterval(catalog.rules.cooldownSeconds))
+            encounterPolicy = (catalog.rules.encounterXP, TimeInterval(catalog.rules.encounterCooldownSeconds ?? catalog.rules.cooldownSeconds))
             serverStoreOffers = (catalog.rules.balls + catalog.rules.items).compactMap { offer in
                 guard let item = InventoryItem(rawValue: offer.id) else { return nil }
                 return StoreOffer(item: item, price: offer.price, requiredBadgeTier: offer.requiredBadges, requiredPetLevel: offer.requiredLevel)
@@ -312,10 +321,12 @@ final class TokenUsageStore: TokenUsageViewState {
 
     private func apply(observation: TokenUsageObservation, observedEpochId: String?) {
         guard !preparingAppUpdate else { return }
+        desktopActivity.observe(cliObserved: observation.newlyObservedTokens > 0,
+            enabled: !appUpdateBlocked && game.battle == nil && pvpBattle?.isActive != true)
         latestActivitySources = observation.activitySources
         if game.activitySyncVersion == 1 {
             activityWindow.record(newlyObservedTokens: observation.newlyObservedTokens)
-            isAgentActive = activityWindow.isActive()
+            isAgentActive = activityWindow.isActive() || desktopActivity.isActive
             if syncClient.isSignedIn, !accountOperationInFlight, !syncClient.hasPendingConflict, let accountId = syncClient.accountIdentifier {
                 do {
                     guard let activityOutbox else { activityQueueFailure = true; refreshSyncPresentation(); return }
@@ -339,12 +350,12 @@ final class TokenUsageStore: TokenUsageViewState {
             save()
             UserDefaults.standard.set(true, forKey: "tokenGrowthPolicyV2")
         }
-        isAgentActive = activityWindow.isActive()
+        isAgentActive = activityWindow.isActive() || desktopActivity.isActive
 
         let previousGame = game
         _ = game.applyTokens(observation.snapshot.totalTokens, createsLocalEncounter: false)
         if game.serverAuthority, isSignedIn, !hasSyncConflict, game.battle == nil,
-           game.pokemon.contains(where: \.needsLearningRefresh), Date() >= nextLearningRefresh {
+           game.pokemon.contains(where: { $0.needsLearningRefresh || $0.ability == nil }), Date() >= nextLearningRefresh {
             nextLearningRefresh = Date().addingTimeInterval(30)
             persistLocally()
             performGameCommand("refreshLearning")
@@ -417,7 +428,7 @@ final class TokenUsageStore: TokenUsageViewState {
     private func performGameCommand(_ action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil) {
         guard pvpBattle?.isActive != true else { pvpMessage = "통신대전이 끝난 뒤 변경할 수 있습니다."; return }
         guard !preparingAppUpdate, !appUpdateBlocked, !accountOperationInFlight, !gameCommandInFlight else { return }
-        if battleControlledElsewhere, ["strike", "capture", "useItem", "runAway"].contains(action) {
+        if battleControlledElsewhere, ["strike", "capture", "useItem", "runAway", "switchGym", "forfeitGym"].contains(action) {
             battleFeedback = "다른 기기에서 배틀 중입니다. 이 Mac에서 이어하기를 선택해 주세요"
             return
         }
@@ -431,6 +442,7 @@ final class TokenUsageStore: TokenUsageViewState {
                 let data = try await syncClient.gameCommand(id: UUID(), action: action, item: item, pokemonID: pokemonID, moveSlot: moveSlot,
                     controlGeneration: game.activitySyncVersion == 1 ? game.battleControlGeneration : nil)
                 try adoptSharedState(data)
+                gymEntranceOpponentID = action == "startGym" && !syncClient.commandWasSuperseded ? game.battle?.wild.id : nil
                 syncClient.markSynced(state: try JSONEncoder().encode(game))
                 if let presentation = syncClient.latestBattlePresentation, battlePresentationGate.claim(presentation.id) {
                     battlePresentation = presentation
@@ -481,6 +493,10 @@ final class TokenUsageStore: TokenUsageViewState {
                 try activityOutbox?.acknowledge(accountId: accountId, batchId: batch.batchId)
                 updateActivityPreview(accountId: accountId)
             }
+            if !gameCommandInFlight, let heartbeat = desktopActivity.heartbeat() {
+                let state = try await syncClient.uploadDesktopActivity(provider: heartbeat.provider, seconds: heartbeat.seconds, epochId: game.encounterEpochId)
+                try adoptSharedState(state)
+            }
             if let state = try await syncClient.pollGameSave(), !gameCommandInFlight {
                 try adoptSharedState(state)
             }
@@ -488,6 +504,7 @@ final class TokenUsageStore: TokenUsageViewState {
                 performGameCommand("claimEncounterNotification")
             }
         } catch {
+            desktopActivity.reset()
             syncClient.reportActivitySyncFailure()
         }
     }
@@ -496,6 +513,7 @@ final class TokenUsageStore: TokenUsageViewState {
         let previousEncounterID = game.pendingEncounter?.pokemon.id
         game = try JSONDecoder().decode(TrainerGame.self, from: state)
         if confirmedEncounterEpoch != game.encounterEpochId {
+            desktopActivity.reset()
             confirmedEncounterEpoch = game.encounterEpochId
             epochBoundaryPending = true
         }

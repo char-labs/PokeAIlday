@@ -48,3 +48,11 @@ Third-party dependencies retain their own licenses. Package manifests and lockfi
 
 macOS app update framework: https://github.com/sparkle-project/Sparkle (pinned exact version).
 Copyright Sparkle contributors. License and bundled dependency notices: [Sparkle license](licenses/Sparkle-LICENSE.txt).
+
+## HGSS gym-leader images from Smogon sprites
+
+- Files: `apps/macos/Projects/App/Resources/TrainerSprites/{boulder,cascade,thunder,rainbow,soul,marsh,volcano,earth}.png`.
+- [Pinned canonical HGSS source](https://github.com/smogon/sprites/tree/d98f9e5b35e23500bdffdd1237d5482bdee9be49/src/_uncategorized/canonical/trainers/gen4/heartgold-soulsilver), revision `d98f9e5b35e23500bdffdd1237d5482bdee9be49`.
+- Eight original game trainer sprites are imported unmodified from the upstream canonical directory, with upstream transparent cropped canvases retained. The [trainer manifest](apps/macos/Projects/App/Resources/TrainerSprites/hgss-trainer-sprites-manifest.json) records exact source paths, hashes, dimensions and single-frame PNG metadata. The [verification/import script](scripts/import-hgss-trainer-sprites.py) defaults to offline validation.
+- The original Pokémon artwork remains the property of its respective rights holders. Neither the upstream repository location nor this project's MIT license establishes permission to redistribute that artwork. These files are excluded from the project MIT grant.
+- The imported files contain no separate VS portrait or original throw/victory/defeat animation frames. The application's VS composition and movement/result transitions are original presentation code using these static images.

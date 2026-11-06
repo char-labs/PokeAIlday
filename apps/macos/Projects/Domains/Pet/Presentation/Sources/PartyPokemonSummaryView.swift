@@ -120,6 +120,7 @@ struct PartyPokemonSummaryView: View {
             switch page {
             case .condition:
                 tableRow("성격", pokemon.serverStats?.nature ?? "기록 없음")
+                tableRow("특성", pokemon.ability?.summary ?? "기록 없음")
                 tableRow("상태", pokemon.hp == 0 ? "기절" : pokemon.status?.displayName ?? "정상")
                 tableRow("HP", "\(pokemon.hp)/\(pokemon.maxHP)")
                 HGSSHPBar(current: pokemon.hp, maximum: pokemon.maxHP).padding(6)

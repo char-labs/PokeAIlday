@@ -52,6 +52,7 @@ struct WildCatalogPayload: Decodable {
         let items: [Offer]
         let encounterXP: Int
         let cooldownSeconds: Int
+        let encounterCooldownSeconds: Int?
     }
     struct Offer: Decodable {
         let id: String
@@ -490,6 +491,20 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         let state = try acceptServerSave(result)
         setSyncMessage("활동 합산 완료")
         return state
+    }
+
+    func uploadDesktopActivity(provider: String, seconds: Int, epochId: String?) async throws -> Data {
+        guard activitySyncEnabled, !syncInFlight, !accountOperationInFlight, !hasConflict else { throw SyncError.invalidResponse }
+        syncInFlight = true
+        stateRevision += 1
+        defer { syncInFlight = false }
+        try await refreshSessionIfNeeded()
+        guard let token = Keychain.read(key: sessionKey) else { throw SyncError.http(401) }
+        struct Observation: Encodable { let eventId: UUID; let provider: String; let activeSeconds: Int; let epochId: String? }
+        let payload = Observation(eventId: UUID(), provider: provider, activeSeconds: seconds, epochId: epochId)
+        let result: GameSavePayload = try await request(path: "/v1/game/activity/desktop", method: "POST",
+            rawBody: JSONEncoder().encode(payload), token: token)
+        return try acceptServerSave(result)
     }
 
     /// A request that started before a command/account transition may not replace its result.

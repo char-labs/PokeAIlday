@@ -14,27 +14,27 @@ public enum GymBadge: String, CaseIterable, Codable, Sendable, Identifiable {
 
     public var displayName: String {
         switch self {
-        case .boulder: "Boulder Badge"
-        case .cascade: "Cascade Badge"
-        case .thunder: "Thunder Badge"
-        case .rainbow: "Rainbow Badge"
-        case .soul: "Soul Badge"
-        case .marsh: "Marsh Badge"
-        case .volcano: "Volcano Badge"
-        case .earth: "Earth Badge"
+        case .boulder: "그레이배지"
+        case .cascade: "블루배지"
+        case .thunder: "오렌지배지"
+        case .rainbow: "레인보우배지"
+        case .soul: "핑크배지"
+        case .marsh: "골드배지"
+        case .volcano: "크림슨배지"
+        case .earth: "그린배지"
         }
     }
 
     public var leaderName: String {
         switch self {
-        case .boulder: "Brock"
-        case .cascade: "Misty"
-        case .thunder: "Lt. Surge"
-        case .rainbow: "Erika"
-        case .soul: "Koga"
-        case .marsh: "Sabrina"
-        case .volcano: "Blaine"
-        case .earth: "Giovanni"
+        case .boulder: "웅"
+        case .cascade: "이슬"
+        case .thunder: "마티스"
+        case .rainbow: "민화"
+        case .soul: "독수"
+        case .marsh: "초련"
+        case .volcano: "강연"
+        case .earth: "비주기"
         }
     }
 

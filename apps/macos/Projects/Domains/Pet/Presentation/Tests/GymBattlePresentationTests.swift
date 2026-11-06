@@ -1,0 +1,92 @@
+import AppKit
+import CoreText
+import PetDomain
+import SwiftUI
+import Testing
+@testable import PetPresentation
+
+private final class GymFixtureResources: NSObject {}
+
+@MainActor
+@Suite(.serialized)
+struct GymBattlePresentationTests {
+    @Test func terminalReceiptPreservesTrainerIdentityWithoutAnActiveBattle() throws {
+        let player = try HGSSBattleFixture.pokemon("Bulbasaur", level: 16, moves: ["Vine Whip"])
+        let opponent = try HGSSBattleFixture.pokemon("Onix", level: 14, moves: ["Rock Throw"])
+        let receipt = BattlePresentation(id: UUID(), player: player, opponent: opponent, events: [
+            .init(kind: "move", side: "player", hpBefore: opponent.hp, hpAfter: 0, maxHP: opponent.maxHP, move: "Vine Whip"),
+            .init(kind: "faint", side: "opponent", hpBefore: 0, hpAfter: 0, maxHP: opponent.maxHP),
+        ], gymId: "boulder")
+        let restored = try JSONDecoder().decode(BattlePresentation.self, from: JSONEncoder().encode(receipt))
+        #expect(restored.gymId == "boulder")
+        #expect(restored.isPlayable)
+        let timeline = BattleTimeline(restored, catalog: BattleAnimationCatalog.load(), reducedMotion: true)
+        #expect(timeline.frame(at: timeline.totalFrames).opponent.hp == 0)
+        #expect(timeline.frame(at: timeline.totalFrames).opponent.id == opponent.id)
+    }
+
+    @Test func nextGymCaseAndForcedSwitchFitTheirExistingSurfaces() throws {
+        let bundle = try resources()
+        var game = TrainerGame()
+        game.chooseStarter("Bulbasaur")
+        let caseImage = try capture(HGSSGymChallengeView(game: game, signedIn: true, busy: false, onStart: { _ in })
+            .padding(10).frame(width: 512, height: 640, alignment: .top)
+            .background(HGSS.paper).environment(\.hgssAssetBundle, bundle))
+        #expect(caseImage.width == 512 && caseImage.height == 640)
+        try write(caseImage, name: "gym-next-brock")
+        var fainted = GamePokemon(species: "Bulbasaur", level: 16)
+        fainted.hp = 0
+        let members = [fainted, GamePokemon(species: "Pikachu", level: 18), GamePokemon(species: "Oddish", level: 14)]
+        let picker = HGSSGymPartyPicker(pokemon: members, activeID: fainted.id, selectedIndex: 1,
+            forced: true, busy: false, sprite: { _ in nil }, onSwitch: { _ in }, onCancel: {}, onForfeit: {})
+            .environment(\.hgssAssetBundle, bundle)
+        let partyImage = try capture(picker)
+        #expect(partyImage.width == 512 && partyImage.height == 384)
+        try write(partyImage, name: "gym-forced-switch")
+    }
+
+    @Test func trainerBattleKeepsTheTwoScreenLayoutAndUsesForfeitInsteadOfCaptureOrEscape() throws {
+        let bundle = try resources()
+        let player = try HGSSBattleFixture.pokemon("Bulbasaur", level: 16, moves: ["Vine Whip"])
+        let opponent = try HGSSBattleFixture.pokemon("Geodude", level: 12, moves: ["Rock Throw"])
+        var frame = BattleAnimationFrame(player: player, opponent: opponent)
+        frame.message = "웅이 꼬마돌을 내보냈다!"
+        let view = VStack(spacing: 0) {
+            HGSSBattleScene(frame: frame, sprite: { _ in nil }, mode: .trainer, partyCount: 3, bundle: bundle)
+            HGSSBattleCommandScreen(mode: .main, moves: player.moves, partyCount: 3,
+                opponentPartyCount: 2, canRun: true, runTitle: "포기", partyHelp: "포켓몬을 교대합니다.")
+        }
+        .frame(width: 512, height: 768)
+        .environment(\.hgssAssetBundle, bundle)
+        let image = try capture(view)
+        #expect(image.width == 512 && image.height == 768)
+        try write(image, name: "gym-brock-battle")
+    }
+
+    private func resources() throws -> Bundle {
+        let bundle = Bundle(for: GymFixtureResources.self)
+        for name in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
+            let url = try #require(bundle.url(forResource: name, withExtension: "ttf"))
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        return bundle
+    }
+
+    private func capture<V: View>(_ view: V) throws -> CGImage {
+        let renderer = ImageRenderer(content: view.environment(\.colorScheme, .light))
+        renderer.scale = 1
+        return try #require(renderer.cgImage)
+    }
+
+    private func write(_ image: CGImage, name: String) throws {
+        var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) {
+            guard root.path != "/" else { throw CocoaError(.fileNoSuchFile) }
+            root.deleteLastPathComponent()
+        }
+        let directory = root.appendingPathComponent("docs/generated/hgss-audit", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let data = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+        try data.write(to: directory.appendingPathComponent("\(name).png"))
+    }
+}
