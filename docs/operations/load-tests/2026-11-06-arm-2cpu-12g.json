@@ -1,0 +1,697 @@
+{
+  "baseline_60s": {
+    "run_id": "20261106T082704Z-bfcaf3",
+    "kind": "local ARM simulation, not Oracle measurement",
+    "shared_cpu_set": "0,1",
+    "api_memory_gib": 8,
+    "database_memory_gib": 4,
+    "api_heap_max_gib": 4,
+    "images": {
+      "eclipse-temurin:25-jdk": "sha256:e787e08ef76f4c16866108cd7f9fcd96a68eef3ac6cc76866897d4d02d5a2262",
+      "postgres:18-alpine": "sha256:d3e1620b530c944afa6e887d22eb899824da68e19c52024bf98f5220c88a65b2"
+    },
+    "artifact_sha256": "f985032b2ce417018ea40c6aa9bcc3508000e7d86774b57bb1aca34929d69f66",
+    "stages": [
+      {
+        "players": 50,
+        "battles": 25,
+        "duration_seconds": 60,
+        "elapsed_seconds": 59.968896666,
+        "requests_per_second": 31.683090829270252,
+        "latency": {
+          "poll": {
+            "count": 1500,
+            "p50_ms": 11.681457999999111,
+            "p95_ms": 57.37325000000055,
+            "p99_ms": 113.08487500000047,
+            "max_ms": 183.53699999999662
+          },
+          "action": {
+            "count": 400,
+            "p50_ms": 18.534707999999227,
+            "p95_ms": 160.25637499999993,
+            "p99_ms": 270.40758300000016,
+            "max_ms": 379.471375000001
+          }
+        },
+        "error_rate": 0,
+        "target_poll_count": 1500,
+        "slo_passed": true,
+        "poll_target_met": true,
+        "status_counts": {
+          "200": 1900
+        },
+        "failures": {},
+        "schedule_lag": {
+          "count": 1500,
+          "p50_ms": 0.20479100000011385,
+          "p95_ms": 1.5262080000002243,
+          "p99_ms": 5.824790999999095,
+          "max_ms": 34.13500000000204
+        },
+        "generator": {
+          "node": "v24.18.0",
+          "cpu_seconds": 1.720721,
+          "event_loop_p99_ms": 15.122431,
+          "event_loop_max_ms": 46.956543
+        },
+        "final_state": {
+          "battles": 25,
+          "active": 25,
+          "min_turn": 9,
+          "max_turn": 9
+        },
+        "constraints": {
+          "api": {
+            "cpuset": "0,1",
+            "memory_bytes": 8589934592,
+            "memory_swap_bytes": 8589934592,
+            "actual": {
+              "usage_usec": 16099700,
+              "user_usec": 15416533,
+              "system_usec": 683167,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 981016576,
+              "memory_limit": 8589934592,
+              "memory_peak": 1448779776,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            }
+          },
+          "database": {
+            "cpuset": "0,1",
+            "memory_bytes": 4294967296,
+            "memory_swap_bytes": 4294967296,
+            "actual": {
+              "usage_usec": 1416012,
+              "user_usec": 599986,
+              "system_usec": 816025,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 127348736,
+              "memory_limit": 4294967296,
+              "memory_peak": 143540224,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            }
+          }
+        },
+        "resources": {
+          "window_seconds_including_warmup": 61.102204750000006,
+          "mean_cpu_cores": {
+            "api": 0.42721854484309746,
+            "database": 0.0735733353386074
+          },
+          "end": {
+            "api": {
+              "usage_usec": 42811389,
+              "user_usec": 40744867,
+              "system_usec": 2066521,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 1038360576,
+              "memory_limit": 8589934592,
+              "memory_peak": 1448779776,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            },
+            "database": {
+              "usage_usec": 5932474,
+              "user_usec": 2940867,
+              "system_usec": 2991607,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 65867776,
+              "memory_limit": 4294967296,
+              "memory_peak": 143540224,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            }
+          }
+        },
+        "passed": true
+      },
+      {
+        "players": 100,
+        "battles": 50,
+        "duration_seconds": 60,
+        "elapsed_seconds": 59.985446583000005,
+        "requests_per_second": 63.48206468265579,
+        "latency": {
+          "poll": {
+            "count": 3000,
+            "p50_ms": 7.722750000000815,
+            "p95_ms": 94.55820799999492,
+            "p99_ms": 249.780667,
+            "max_ms": 611.6374159999996
+          },
+          "action": {
+            "count": 808,
+            "p50_ms": 14.844625000001543,
+            "p95_ms": 281.56216600000016,
+            "p99_ms": 423.6979999999985,
+            "max_ms": 621.9164170000004
+          }
+        },
+        "error_rate": 0,
+        "target_poll_count": 3000,
+        "slo_passed": true,
+        "poll_target_met": true,
+        "status_counts": {
+          "200": 3808
+        },
+        "failures": {},
+        "schedule_lag": {
+          "count": 3000,
+          "p50_ms": 0.2147499999991851,
+          "p95_ms": 1.3655829999997877,
+          "p99_ms": 4.210957999999664,
+          "max_ms": 12.427167000001646
+        },
+        "generator": {
+          "node": "v24.18.0",
+          "cpu_seconds": 2.903189,
+          "event_loop_p99_ms": 15.089663,
+          "event_loop_max_ms": 28.966911
+        },
+        "final_state": {
+          "battles": 50,
+          "active": 50,
+          "min_turn": 9,
+          "max_turn": 9
+        },
+        "constraints": {
+          "api": {
+            "cpuset": "0,1",
+            "memory_bytes": 8589934592,
+            "memory_swap_bytes": 8589934592,
+            "actual": {
+              "usage_usec": 18257888,
+              "user_usec": 17403094,
+              "system_usec": 854793,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 1040179200,
+              "memory_limit": 8589934592,
+              "memory_peak": 1494249472,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            }
+          },
+          "database": {
+            "cpuset": "0,1",
+            "memory_bytes": 4294967296,
+            "memory_swap_bytes": 4294967296,
+            "actual": {
+              "usage_usec": 1543465,
+              "user_usec": 724029,
+              "system_usec": 819435,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 123953152,
+              "memory_limit": 4294967296,
+              "memory_peak": 142716928,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            }
+          }
+        },
+        "resources": {
+          "window_seconds_including_warmup": 61.840755874999985,
+          "mean_cpu_cores": {
+            "api": 0.5341342215604025,
+            "database": 0.10640714051589042
+          },
+          "end": {
+            "api": {
+              "usage_usec": 51740463,
+              "user_usec": 48893228,
+              "system_usec": 2847235,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 1024364544,
+              "memory_limit": 8589934592,
+              "memory_peak": 1494249472,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            },
+            "database": {
+              "usage_usec": 8133583,
+              "user_usec": 4165853,
+              "system_usec": 3967730,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 66342912,
+              "memory_limit": 4294967296,
+              "memory_peak": 142716928,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            }
+          }
+        },
+        "passed": true
+      },
+      {
+        "players": 150,
+        "battles": 75,
+        "duration_seconds": 60,
+        "elapsed_seconds": 59.995968208,
+        "requests_per_second": 95.20639753986583,
+        "latency": {
+          "poll": {
+            "count": 4500,
+            "p50_ms": 6.876374999999825,
+            "p95_ms": 344.4331250000032,
+            "p99_ms": 1240.195249999997,
+            "max_ms": 2798.1831669999992
+          },
+          "action": {
+            "count": 1212,
+            "p50_ms": 20.917457999999897,
+            "p95_ms": 650.6123750000006,
+            "p99_ms": 1351.3321670000005,
+            "max_ms": 2748.292666000001
+          }
+        },
+        "error_rate": 0,
+        "target_poll_count": 4500,
+        "slo_passed": false,
+        "poll_target_met": true,
+        "status_counts": {
+          "200": 5712
+        },
+        "failures": {},
+        "schedule_lag": {
+          "count": 4500,
+          "p50_ms": 0.06608299999788869,
+          "p95_ms": 2.578208333332441,
+          "p99_ms": 21.56837433333203,
+          "max_ms": 958.9961249999978
+        },
+        "generator": {
+          "node": "v24.18.0",
+          "cpu_seconds": 3.790835,
+          "event_loop_p99_ms": 16.809983,
+          "event_loop_max_ms": 54.001663
+        },
+        "final_state": {
+          "battles": 75,
+          "active": 75,
+          "min_turn": 9,
+          "max_turn": 9
+        },
+        "constraints": {
+          "api": {
+            "cpuset": "0,1",
+            "memory_bytes": 8589934592,
+            "memory_swap_bytes": 8589934592,
+            "actual": {
+              "usage_usec": 18151822,
+              "user_usec": 17343083,
+              "system_usec": 808739,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 1034043392,
+              "memory_limit": 8589934592,
+              "memory_peak": 1450999808,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            }
+          },
+          "database": {
+            "cpuset": "0,1",
+            "memory_bytes": 4294967296,
+            "memory_swap_bytes": 4294967296,
+            "actual": {
+              "usage_usec": 1440924,
+              "user_usec": 638475,
+              "system_usec": 802449,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 123973632,
+              "memory_limit": 4294967296,
+              "memory_peak": 139272192,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            }
+          }
+        },
+        "resources": {
+          "window_seconds_including_warmup": 61.088598417000014,
+          "mean_cpu_cores": {
+            "api": 0.6718672725118252,
+            "database": 0.15875502550900172
+          },
+          "end": {
+            "api": {
+              "usage_usec": 59594479,
+              "user_usec": 55973117,
+              "system_usec": 3621362,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 1048866816,
+              "memory_limit": 8589934592,
+              "memory_peak": 1450999808,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            },
+            "database": {
+              "usage_usec": 11147694,
+              "user_usec": 5710693,
+              "system_usec": 5437000,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 81625088,
+              "memory_limit": 4294967296,
+              "memory_peak": 159113216,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            }
+          }
+        },
+        "passed": false
+      },
+      {
+        "players": 200,
+        "battles": 100,
+        "duration_seconds": 60,
+        "elapsed_seconds": 59.996282709,
+        "requests_per_second": 126.70785016585084,
+        "latency": {
+          "poll": {
+            "count": 6000,
+            "p50_ms": 5.608457999995153,
+            "p95_ms": 366.9851669999998,
+            "p99_ms": 1051.531958,
+            "max_ms": 2568.648833
+          },
+          "action": {
+            "count": 1602,
+            "p50_ms": 16.979166999997688,
+            "p95_ms": 616.1919580000001,
+            "p99_ms": 1556.722875,
+            "max_ms": 2553.513042
+          }
+        },
+        "error_rate": 0,
+        "target_poll_count": 6000,
+        "slo_passed": false,
+        "poll_target_met": true,
+        "status_counts": {
+          "200": 7602
+        },
+        "failures": {},
+        "schedule_lag": {
+          "count": 6000,
+          "p50_ms": 0,
+          "p95_ms": 2.5926670000008016,
+          "p99_ms": 49.56062500000007,
+          "max_ms": 827.901417
+        },
+        "generator": {
+          "node": "v24.18.0",
+          "cpu_seconds": 3.487594,
+          "event_loop_p99_ms": 16.097279,
+          "event_loop_max_ms": 189.136895
+        },
+        "final_state": {
+          "battles": 100,
+          "active": 100,
+          "min_turn": 9,
+          "max_turn": 9
+        },
+        "constraints": {
+          "api": {
+            "cpuset": "0,1",
+            "memory_bytes": 8589934592,
+            "memory_swap_bytes": 8589934592,
+            "actual": {
+              "usage_usec": 17773923,
+              "user_usec": 16844298,
+              "system_usec": 929625,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 1038049280,
+              "memory_limit": 8589934592,
+              "memory_peak": 1463922688,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            }
+          },
+          "database": {
+            "cpuset": "0,1",
+            "memory_bytes": 4294967296,
+            "memory_swap_bytes": 4294967296,
+            "actual": {
+              "usage_usec": 2260634,
+              "user_usec": 1014116,
+              "system_usec": 1246518,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 68558848,
+              "memory_limit": 4294967296,
+              "memory_peak": 116183040,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            }
+          }
+        },
+        "resources": {
+          "window_seconds_including_warmup": 61.38552637499998,
+          "mean_cpu_cores": {
+            "api": 0.6801149141404591,
+            "database": 0.17520941230179363
+          },
+          "end": {
+            "api": {
+              "usage_usec": 59824789,
+              "user_usec": 55989225,
+              "system_usec": 3835563,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 1090142208,
+              "memory_limit": 8589934592,
+              "memory_peak": 1463922688,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            },
+            "database": {
+              "usage_usec": 13029480,
+              "user_usec": 6713880,
+              "system_usec": 6315599,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 91131904,
+              "memory_limit": 4294967296,
+              "memory_peak": 116183040,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            }
+          }
+        },
+        "passed": false
+      },
+      {
+        "players": 300,
+        "battles": 150,
+        "duration_seconds": 60,
+        "elapsed_seconds": 59.996293167,
+        "requests_per_second": 190.12841290458655,
+        "latency": {
+          "poll": {
+            "count": 9000,
+            "p50_ms": 4.528459000001021,
+            "p95_ms": 624.7582499999999,
+            "p99_ms": 1646.2448329999997,
+            "max_ms": 4272.503541
+          },
+          "action": {
+            "count": 2407,
+            "p50_ms": 16.74079199999869,
+            "p95_ms": 1103.201959,
+            "p99_ms": 2436.1222080000002,
+            "max_ms": 4262.246125
+          }
+        },
+        "error_rate": 0,
+        "target_poll_count": 9000,
+        "slo_passed": false,
+        "poll_target_met": true,
+        "status_counts": {
+          "200": 11407
+        },
+        "failures": {},
+        "schedule_lag": {
+          "count": 9000,
+          "p50_ms": 0.09083400000235997,
+          "p95_ms": 2.9342506666653208,
+          "p99_ms": 761.110708666667,
+          "max_ms": 3195.262417
+        },
+        "generator": {
+          "node": "v24.18.0",
+          "cpu_seconds": 4.56988,
+          "event_loop_p99_ms": 15.384575,
+          "event_loop_max_ms": 33.783807
+        },
+        "final_state": {
+          "battles": 150,
+          "active": 150,
+          "min_turn": 9,
+          "max_turn": 10
+        },
+        "constraints": {
+          "api": {
+            "cpuset": "0,1",
+            "memory_bytes": 8589934592,
+            "memory_swap_bytes": 8589934592,
+            "actual": {
+              "usage_usec": 18954248,
+              "user_usec": 18006588,
+              "system_usec": 947659,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 1044275200,
+              "memory_limit": 8589934592,
+              "memory_peak": 1474359296,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            }
+          },
+          "database": {
+            "cpuset": "0,1",
+            "memory_bytes": 4294967296,
+            "memory_swap_bytes": 4294967296,
+            "actual": {
+              "usage_usec": 2172537,
+              "user_usec": 989483,
+              "system_usec": 1183054,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 96399360,
+              "memory_limit": 4294967296,
+              "memory_peak": 111386624,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            }
+          }
+        },
+        "resources": {
+          "window_seconds_including_warmup": 61.754434917000026,
+          "mean_cpu_cores": {
+            "api": 0.7555832558862111,
+            "database": 0.21407361297643004
+          },
+          "end": {
+            "api": {
+              "usage_usec": 65696379,
+              "user_usec": 61275862,
+              "system_usec": 4420517,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 1064673280,
+              "memory_limit": 8589934592,
+              "memory_peak": 1474359296,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            },
+            "database": {
+              "usage_usec": 15400657,
+              "user_usec": 8185461,
+              "system_usec": 7215195,
+              "nice_usec": 0,
+              "nr_periods": 0,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0,
+              "memory_current": 90185728,
+              "memory_limit": 4294967296,
+              "memory_peak": 135180288,
+              "swap_limit": 0,
+              "effective_cpus": "0-1"
+            }
+          }
+        },
+        "passed": false
+      }
+    ]
+  }
+}

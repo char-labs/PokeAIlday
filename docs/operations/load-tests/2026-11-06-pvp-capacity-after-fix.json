@@ -1,0 +1,306 @@
+{
+  "environment": "Local Apple M3 Pro, 11 logical CPUs, 36 GiB; API and client share 2 GiB JVM; PostgreSQL 18 Docker",
+  "stages": [
+    {
+      "players": 50,
+      "battles": 25,
+      "elapsed_seconds": 59.9742185,
+      "requests_per_second": 31.696953250003585,
+      "latency": {
+        "poll": {
+          "count": 1500,
+          "p50_ms": 8.216791,
+          "p95_ms": 60.804875,
+          "p99_ms": 104.789375,
+          "max_ms": 213.326708
+        },
+        "action": {
+          "count": 401,
+          "p50_ms": 22.322167,
+          "p95_ms": 193.186833,
+          "p99_ms": 244.585292,
+          "max_ms": 300.052459
+        }
+      },
+      "error_rate": 0.0,
+      "slo_passed": true,
+      "target_poll_count": 1500,
+      "duration_seconds": 60,
+      "available_processors": 11,
+      "final_statuses": {
+        "ACTIVE": 25
+      },
+      "minimum_turn": 9,
+      "maximum_turn": 9,
+      "status_counts": {
+        "200": 1901
+      },
+      "failures": {},
+      "schedule_lag": {
+        "count": 1500,
+        "p50_ms": 4.103583,
+        "p95_ms": 8.070208,
+        "p99_ms": 17.511916,
+        "max_ms": 117.077166
+      }
+    },
+    {
+      "players": 100,
+      "battles": 50,
+      "elapsed_seconds": 59.991588833,
+      "requests_per_second": 63.34221303219939,
+      "latency": {
+        "poll": {
+          "count": 3000,
+          "p50_ms": 6.889625,
+          "p95_ms": 61.768208,
+          "p99_ms": 92.002125,
+          "max_ms": 186.105709
+        },
+        "action": {
+          "count": 800,
+          "p50_ms": 18.173958,
+          "p95_ms": 152.714167,
+          "p99_ms": 222.456041,
+          "max_ms": 293.872792
+        }
+      },
+      "error_rate": 0.0,
+      "slo_passed": true,
+      "target_poll_count": 3000,
+      "duration_seconds": 60,
+      "available_processors": 11,
+      "final_statuses": {
+        "ACTIVE": 50
+      },
+      "minimum_turn": 9,
+      "maximum_turn": 9,
+      "status_counts": {
+        "200": 3800
+      },
+      "failures": {},
+      "schedule_lag": {
+        "count": 3000,
+        "p50_ms": 2.536166,
+        "p95_ms": 8.514333,
+        "p99_ms": 16.99775,
+        "max_ms": 110.801208
+      }
+    },
+    {
+      "players": 150,
+      "battles": 75,
+      "elapsed_seconds": 59.997024625,
+      "requests_per_second": 95.13805118965097,
+      "latency": {
+        "poll": {
+          "count": 4500,
+          "p50_ms": 5.761084,
+          "p95_ms": 65.421458,
+          "p99_ms": 160.407542,
+          "max_ms": 924.34625
+        },
+        "action": {
+          "count": 1208,
+          "p50_ms": 13.280125,
+          "p95_ms": 187.924792,
+          "p99_ms": 434.628583,
+          "max_ms": 578.443875
+        }
+      },
+      "error_rate": 0.0,
+      "slo_passed": true,
+      "target_poll_count": 4500,
+      "duration_seconds": 60,
+      "available_processors": 11,
+      "final_statuses": {
+        "ACTIVE": 75
+      },
+      "minimum_turn": 9,
+      "maximum_turn": 9,
+      "status_counts": {
+        "200": 5708
+      },
+      "failures": {},
+      "schedule_lag": {
+        "count": 4500,
+        "p50_ms": 1.578708,
+        "p95_ms": 7.734,
+        "p99_ms": 18.508959,
+        "max_ms": 118.389584
+      }
+    },
+    {
+      "players": 200,
+      "battles": 100,
+      "elapsed_seconds": 59.994966459,
+      "requests_per_second": 127.56070136700534,
+      "latency": {
+        "poll": {
+          "count": 6000,
+          "p50_ms": 5.241042,
+          "p95_ms": 81.664625,
+          "p99_ms": 300.691,
+          "max_ms": 1310.534375
+        },
+        "action": {
+          "count": 1653,
+          "p50_ms": 10.376333,
+          "p95_ms": 229.438417,
+          "p99_ms": 499.857917,
+          "max_ms": 1097.27625
+        }
+      },
+      "error_rate": 0.0,
+      "slo_passed": true,
+      "target_poll_count": 6000,
+      "duration_seconds": 60,
+      "available_processors": 11,
+      "final_statuses": {
+        "ACTIVE": 100
+      },
+      "minimum_turn": 9,
+      "maximum_turn": 10,
+      "status_counts": {
+        "200": 7653
+      },
+      "failures": {},
+      "schedule_lag": {
+        "count": 6000,
+        "p50_ms": 1.016917,
+        "p95_ms": 6.092334,
+        "p99_ms": 14.528709,
+        "max_ms": 66.578584
+      }
+    },
+    {
+      "players": 300,
+      "battles": 150,
+      "elapsed_seconds": 59.999701416,
+      "requests_per_second": 190.41761426088226,
+      "latency": {
+        "poll": {
+          "count": 9000,
+          "p50_ms": 4.365917,
+          "p95_ms": 102.14625,
+          "p99_ms": 305.214333,
+          "max_ms": 855.076584
+        },
+        "action": {
+          "count": 2425,
+          "p50_ms": 9.07525,
+          "p95_ms": 223.576792,
+          "p99_ms": 456.3,
+          "max_ms": 820.626667
+        }
+      },
+      "error_rate": 0.0,
+      "slo_passed": true,
+      "target_poll_count": 9000,
+      "duration_seconds": 60,
+      "available_processors": 11,
+      "final_statuses": {
+        "ACTIVE": 150
+      },
+      "minimum_turn": 9,
+      "maximum_turn": 10,
+      "status_counts": {
+        "200": 11425
+      },
+      "failures": {},
+      "schedule_lag": {
+        "count": 9000,
+        "p50_ms": 0.626,
+        "p95_ms": 6.697417,
+        "p99_ms": 16.224792,
+        "max_ms": 143.178833
+      }
+    }
+  ],
+  "diagnostic_1000_users_10s": {
+    "players": 1000,
+    "battles": 500,
+    "elapsed_seconds": 10.001920709,
+    "requests_per_second": 674.9703578358972,
+    "latency": {
+      "poll": {
+        "count": 5000,
+        "p50_ms": 60.9705,
+        "p95_ms": 1373.813292,
+        "p99_ms": 2000.652,
+        "max_ms": 2585.648083
+      },
+      "action": {
+        "count": 1751,
+        "p50_ms": 107.60825,
+        "p95_ms": 1591.435542,
+        "p99_ms": 2121.21875,
+        "max_ms": 2652.446709
+      }
+    },
+    "error_rate": 0.0,
+    "slo_passed": false,
+    "target_poll_count": 5000,
+    "duration_seconds": 10,
+    "available_processors": 11,
+    "final_statuses": {
+      "ACTIVE": 500
+    },
+    "minimum_turn": 2,
+    "maximum_turn": 3,
+    "status_counts": {
+      "200": 6751
+    },
+    "failures": {},
+    "schedule_lag": {
+      "count": 5000,
+      "p50_ms": 0.340875,
+      "p95_ms": 74.849084,
+      "p99_ms": 528.601292,
+      "max_ms": 1064.693709
+    }
+  },
+  "comparison_1000_users_60s": {
+    "players": 1000,
+    "battles": 500,
+    "elapsed_seconds": 60.000776125,
+    "requests_per_second": 633.6084706770949,
+    "latency": {
+      "poll": {
+        "count": 30000,
+        "p50_ms": 2.314625,
+        "p95_ms": 737.852958,
+        "p99_ms": 1390.17475,
+        "max_ms": 3833.303209
+      },
+      "action": {
+        "count": 8017,
+        "p50_ms": 14.606208,
+        "p95_ms": 884.854125,
+        "p99_ms": 1562.976167,
+        "max_ms": 3635.937833
+      }
+    },
+    "error_rate": 0.0,
+    "slo_passed": false,
+    "target_poll_count": 30000,
+    "duration_seconds": 60,
+    "available_processors": 11,
+    "final_statuses": {
+      "ACTIVE": 500
+    },
+    "minimum_turn": 9,
+    "maximum_turn": 9,
+    "status_counts": {
+      "200": 38017
+    },
+    "failures": {},
+    "schedule_lag": {
+      "count": 30000,
+      "p50_ms": 0.173375,
+      "p95_ms": 7.975166,
+      "p99_ms": 194.950375,
+      "max_ms": 2084.358916
+    }
+  }
+}

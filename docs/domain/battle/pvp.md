@@ -32,3 +32,6 @@ Pokerogue의 [배틀 시드 관리](https://github.com/pagefaultgames/pokerogue/
 운영: [실패와 보상](../../operations/pvp-recovery.md).
 
 신규 v3 경기의 특성은 [HGSS 특성 정책](abilities.md)을 따른다. 참가 시 확정한 서버 특성을 공통 전투 엔진에 전달하고 턴 결과와 함께 보존한다. 기존 특성 없는 경기 스냅샷에는 중간에 특성 효과를 추가하지 않는다.
+
+부하 측정: [1,000명·500개 배틀 로컬 시험](../../operations/load-tests/2026-11-06-pvp-1000.md).
+해당 최초 시험은 연결 풀 대기와 요청 시간 초과로 실패했다. 이후 OSIV 연결 점유 수정과 단계별 결과는 [수정 후 로컬 용량 검증](../../operations/load-tests/2026-11-06-pvp-capacity-after-fix.md)을 따른다. 운영 수용량 검증 완료를 의미하지 않는다.

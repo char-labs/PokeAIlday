@@ -1,0 +1,37 @@
+{
+  "players" : 1000,
+  "battles" : 500,
+  "elapsed_seconds" : 61.999684417,
+  "requests_per_second" : 32.62919834226291,
+  "latency" : {
+    "poll" : {
+      "count" : 1984,
+      "p50_ms" : 30000.623125,
+      "p95_ms" : 30022.985875,
+      "p99_ms" : 30132.499792,
+      "max_ms" : 30198.796334
+    },
+    "action" : {
+      "count" : 39,
+      "p50_ms" : 30001.249209,
+      "p95_ms" : 30003.829833,
+      "p99_ms" : 30003.972666,
+      "max_ms" : 30003.972666
+    }
+  },
+  "status_counts" : {
+    "200" : 39,
+    "0" : 1984
+  },
+  "failures" : {
+    "action HttpTimeoutException" : 39,
+    "poll HttpTimeoutException" : 1945
+  },
+  "schedule_lag" : {
+    "count" : 1984,
+    "p50_ms" : 1.816875,
+    "p95_ms" : 28021.379208,
+    "p99_ms" : 28132.643917,
+    "max_ms" : 28198.964792
+  }
+}

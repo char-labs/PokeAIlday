@@ -8,6 +8,8 @@ Spring Boot 서버는 GitHub 인증, 기기 세션, 활동 크레딧 중복 제�
 
 JPA aggregate는 공통 `BaseEntity`에서 생성·수정 시각과 `deleted_at` timestamp soft delete를 상속한다. ID와 `@Version`은 엔터티별로 선언한다. 엔터티 간 관계는 객체 참조 대신 ID 컬럼으로 저장하고, 조회는 `DSLContext`로 필요한 열만 join/projection한다. 데이터베이스 FK와 cascade는 사용하지 않으므로 use case가 참조의 존재·소유권을 검증하고 삭제 시 관련 데이터 생명주기를 명시적으로 처리한다. jOOQ 조회는 soft-deleted aggregate를 직접 제외한다.
 
+JPA Open Session in View는 비활성화한다. HTTP 응답은 DTO로 구성하며, 트랜잭션이 끝난 Hibernate 연결을 요청 종료까지 보유한 채 후속 jOOQ 조회용 연결을 기다리지 않게 한다. 관련 회귀와 부하 근거는 [PvP 용량 검증](../specs/2026-11-06-pvp-load-capacity.md)을 따른다.
+
 ## 동기화 원칙
 
 ### 다기기 활동 동기화 (2026-11-05)

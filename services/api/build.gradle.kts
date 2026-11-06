@@ -83,6 +83,14 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    val pvpLoadTest = providers.environmentVariable("PVP_LOAD_TEST").orNull == "true"
+    val pvpLoadSeed = providers.environmentVariable("PVP_LOAD_SEED").orNull == "true"
+    inputs.property("pvpLoadTest", pvpLoadTest)
+    inputs.property("pvpLoadSeed", pvpLoadSeed)
+    if (pvpLoadTest || pvpLoadSeed) {
+        maxHeapSize = "2g"
+        outputs.upToDateWhen { false }
+    }
 }
 
 sourceSets {
