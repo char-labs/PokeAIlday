@@ -217,30 +217,31 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         autoreleasepool {
             guard !line.isEmpty,
                   let record = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return 0 }
-            recordActivity(record, provider: provider, extractor: extractor, file: &file)
-            if record["type"] as? String == "event_msg",
-               let payload = record["payload"] as? [String: Any],
-               payload["type"] as? String == "token_count",
-               let info = payload["info"] as? [String: Any],
-               let usage = info["total_token_usage"] as? [String: Any] {
-                let cumulative = max(0, numericValue(named: "input_tokens", in: usage) - numericValue(named: "cached_input_tokens", in: usage))
+            let payload = record["payload"] as? [String: Any] ?? [:]
+            let cumulativeUsage = record["type"] as? String == "event_msg" && payload["type"] as? String == "token_count"
+                ? (payload["info"] as? [String: Any])?["total_token_usage"] as? [String: Any] : nil
+            let cumulative = cumulativeUsage.map { usage in
+                max(0, numericValue(named: "input_tokens", in: usage) - numericValue(named: "cached_input_tokens", in: usage))
                     + numericValue(named: "output_tokens", in: usage)
+            }
+            let total = cumulative ?? extractor(record)
+            recordActivity(record, provider: provider, total: max(0, total), cumulative: cumulative != nil, file: &file)
+            if let cumulative {
                 let delta = max(0, cumulative - file.codexCumulativeTokens)
                 file.codexCumulativeTokens = max(file.codexCumulativeTokens, cumulative)
                 return delta
             }
             if record["type"] as? String == "assistant",
                let message = record["message"] as? [String: Any], let id = message["id"] as? String {
-                let total = extractor(record)
                 let previous = file.claudeMessageTokens[id] ?? 0
                 file.claudeMessageTokens[id] = max(previous, total)
                 return max(0, total - previous)
             }
-            return extractor(record)
+            return total
         }
     }
 
-    private func recordActivity(_ record: [String: Any], provider: String, extractor: ([String: Any]) -> Int, file: inout CachedFile) {
+    private func recordActivity(_ record: [String: Any], provider: String, total: Int, cumulative: Bool, file: inout CachedFile) {
         let payload = record["payload"] as? [String: Any] ?? [:]
         if provider == "codex", record["type"] as? String == "session_meta", let id = payload["id"] as? String {
             file.activitySessionId = id
@@ -265,17 +266,10 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
             .map { String(format: "%02x", $0) }.joined()
         var source = file.activitySources[key] ?? SourceTotals()
         if provider == "claude", record["type"] as? String == "assistant", let messageId {
-            let total = max(0, extractor(record))
             source.individualTokens[messageId] = max(source.individualTokens[messageId] ?? 0, total)
-        } else if provider == "codex", record["type"] as? String == "event_msg",
-                  payload["type"] as? String == "token_count",
-                  let info = payload["info"] as? [String: Any],
-                  let usage = info["total_token_usage"] as? [String: Any] {
-            let total = max(0, numericValue(named: "input_tokens", in: usage) - numericValue(named: "cached_input_tokens", in: usage))
-                + numericValue(named: "output_tokens", in: usage)
+        } else if provider == "codex", cumulative {
             source.cumulativeTokens = max(source.cumulativeTokens, total)
         } else if provider == "codex", let eventId = record["id"] as? String ?? record["timestamp"] as? String {
-            let total = max(0, extractor(record))
             guard total > 0 else { return }
             source.individualTokens[eventId] = max(source.individualTokens[eventId] ?? 0, total)
         } else {

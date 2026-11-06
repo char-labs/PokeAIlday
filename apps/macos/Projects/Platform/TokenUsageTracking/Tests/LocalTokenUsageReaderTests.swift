@@ -3,6 +3,31 @@ import Testing
 @testable import TokenUsageTracking
 
 struct LocalTokenUsageReaderTests {
+    @Test func largeUnfinishedRecordIsCompletedWithoutDiscardingUsageOrReplayingBytes() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appending(path: "large.jsonl")
+        let prefix = #"{"type":"assistant","sessionId":"large","message":{"id":"message","content":""#
+        let partial = Data((prefix + String(repeating: "x", count: 8 * 1_024 * 1_024)).utf8)
+        try partial.write(to: file)
+        let reader = LocalTokenUsageReader(claudeRoot: root, codexRoot: root.appending(path: "none"))
+        #expect(reader.readSnapshot().claudeTokens == 0)
+        #expect(reader.readSnapshot().claudeTokens == 0)
+        #expect(reader.bytesRead == partial.count)
+        let suffix = Data(#"","usage":{"input_tokens":100,"output_tokens":25}}}"#.utf8)
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: suffix)
+        try handle.write(contentsOf: Data([10]))
+        try handle.close()
+        let completed = reader.readObservation()
+        #expect(completed.snapshot.claudeTokens == 125)
+        #expect(completed.activitySources.first?.totalCredits == 1)
+        #expect(reader.bytesRead == partial.count + suffix.count + 1)
+        #expect(reader.readObservation().newlyObservedTokens == 0)
+    }
+
     @Test func codexCumulativeEventsExcludeCacheAndRepeatedSnapshots() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
