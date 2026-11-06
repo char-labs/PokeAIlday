@@ -1,0 +1,169 @@
+import Foundation
+
+/// Battle-local effects live in Codable BattleState conditions, never in permanent Pokemon stats.
+enum LocalMoveEffects {
+    static func prepare(_ conditions: inout [String: Int]) {
+        for key in ["protect", "endure", "flinch", "acted", "damage-this-turn"] { conditions.removeValue(forKey: key) }
+    }
+
+    static func canAct(_ pet: inout GamePokemon, conditions: inout [String: Int], random: inout LocalBattleRandom, logs: inout [String]) -> Bool {
+        let name = PokemonDisplayName.name(for: pet.name)
+        conditions["acted"] = 1
+        if conditions.removeValue(forKey: "recharge") != nil { logs.append("\(name)은 반동으로 움직일 수 없다!"); return false }
+        if conditions["flinch"] != nil { logs.append("\(name)은 풀이 죽어서 움직일 수 없다!"); return false }
+        if pet.status == .sleep {
+            let turns = conditions["sleep"] ?? (2 + random.next(4))
+            let decrement = pet.ability?.identifier == "early-bird" ? 2 : 1
+            if turns > decrement { conditions["sleep"] = turns - decrement; logs.append("\(name)은 잠들어 있다!"); return false }
+            pet.status = nil; conditions.removeValue(forKey: "sleep")
+        } else { conditions.removeValue(forKey: "sleep") }
+        if pet.status == .freeze {
+            guard random.next(5) == 0 else { logs.append("\(name)은 얼어붙어 있다!"); return false }
+            pet.status = nil
+        }
+        if pet.status == .paralysis && pet.ability?.identifier != "magic-guard" && random.next(4) == 0 { logs.append("\(name)은 몸이 저려서 움직일 수 없다!"); return false }
+        if conditions["infatuation"] != nil, pet.ability?.identifier != "oblivious", random.next(2) == 0 { logs.append("\(name)은 사랑에 빠져 움직일 수 없다!"); return false }
+        if let turns = conditions["confusion"] {
+            if turns <= 1 { conditions.removeValue(forKey: "confusion") }
+            else {
+                conditions["confusion"] = turns - 1
+                if random.next(2) == 0 {
+                    let attack = pet.serverStats?.values[1] ?? 10, defense = pet.serverStats?.values[2] ?? 10
+                    let damage = max(1, ((2 * pet.progression.profile.level / 5 + 2) * 40 * attack / max(1, defense) / 50 + 2) * (85 + random.next(16)) / 100)
+                    pet.hp = max(0, pet.hp - damage)
+                    logs.append("\(name)은 혼란으로 자신을 공격했다!"); return false
+                }
+            }
+        }
+        return true
+    }
+
+    /// Returns true when the effect fully resolves the move without the normal damage path.
+    static func apply(_ rule: LocalBattleCatalog.Move, user: inout GamePokemon, target: inout GamePokemon,
+                      own: inout [String: Int], other: inout [String: Int], ownStages: inout [String: Int], otherStages: inout [String: Int],
+                      random: inout LocalBattleRandom, logs: inout [String]) -> Bool {
+        func failed() { logs.append("그러나 실패했다!") }
+        switch rule.handler {
+        case "leech-seed":
+            if LocalBattleCatalog.types(target).contains("grass") || other["leech-seed"] != nil { failed() }
+            else { other["leech-seed"] = 1; logs.append("\(PokemonDisplayName.name(for: target.name))에게 씨가 심어졌다!") }
+        case "light-screen", "reflect":
+            if own[rule.handler] != nil { failed() }
+            else { own[rule.handler] = 5; logs.append(rule.handler == "reflect" ? "리플렉터로 물리 공격에 강해졌다!" : "빛의장막으로 특수 공격에 강해졌다!") }
+        case "focus-energy":
+            if own["focus-energy"] != nil { failed() } else { own["focus-energy"] = 2; logs.append("급소를 노리기 시작했다!") }
+        case "ingrain", "aqua-ring":
+            if own[rule.handler] != nil { failed() }
+            else { own[rule.handler] = 1; logs.append(rule.handler == "ingrain" ? "뿌리를 박았다!" : "물의 고리로 몸을 감쌌다!") }
+        case "protect", "endure":
+            let streak = min(8, own["protection-streak", default: 0])
+            if random.next(1 << streak) != 0 { own["protection-streak"] = 0; failed() }
+            else { own[rule.handler] = 1; own["protection-streak"] = streak + 1; logs.append(rule.handler == "protect" ? "방어 태세를 취했다!" : "공격을 버틸 태세를 취했다!") }
+        case "refresh":
+            if [.poison, .burn, .paralysis].contains(user.status) { user.status = nil; own.removeValue(forKey: "toxic"); logs.append("상태이상이 회복되었다!") } else { failed() }
+        case "copy-stages": ownStages = otherStages; logs.append("능력치 변화를 복사했다!")
+        case "swap-offense", "swap-defense":
+            for key in rule.handler == "swap-offense" ? ["attack", "special-attack"] : ["defense", "special-defense"] {
+                let previous = ownStages[key, default: 0]
+                ownStages[key] = otherStages[key, default: 0]; otherStages[key] = previous
+            }
+            logs.append("능력치 변화를 교환했다!")
+        case "stockpile":
+            guard own["stockpile", default: 0] < 3 else { failed(); return true }
+            own["stockpile", default: 0] += 1
+            for key in ["defense", "special-defense"] {
+                let before = ownStages[key, default: 0]
+                ownStages[key] = min(6, before + 1)
+                own["stockpile-\(key)", default: 0] += ownStages[key, default: 0] - before
+            }
+            logs.append("힘을 비축했다!")
+        case "swallow":
+            guard let count = own["stockpile"], count > 0, user.hp < user.maxHP else { failed(); return true }
+            user.hp = min(user.maxHP, user.hp + max(1, user.maxHP / (count == 3 ? 1 : count == 2 ? 2 : 4)))
+            clearStockpile(conditions: &own, stages: &ownStages)
+            logs.append("비축한 힘으로 HP를 회복했다!")
+        default: return false
+        }
+        return true
+    }
+
+    static func clearStockpile(conditions: inout [String: Int], stages: inout [String: Int]) {
+        for key in ["defense", "special-defense"] {
+            stages[key] = max(-6, stages[key, default: 0] - conditions.removeValue(forKey: "stockpile-\(key)", default: 0))
+        }
+        conditions.removeValue(forKey: "stockpile")
+    }
+
+    static func residual(_ pet: inout GamePokemon, recipient: inout GamePokemon, conditions: inout [String: Int], logs: inout [String]) {
+        let name = PokemonDisplayName.name(for: pet.name)
+        if pet.status != .poison { conditions.removeValue(forKey: "toxic") }
+        if pet.hp > 0, conditions["leech-seed"] != nil, recipient.hp > 0, pet.ability?.identifier != "magic-guard" {
+            let damage = min(pet.hp, max(1, pet.maxHP / 8)); pet.hp -= damage
+            if pet.ability?.identifier == "liquid-ooze" { recipient.hp = max(0, recipient.hp - damage) }
+            else { recipient.hp = min(recipient.maxHP, recipient.hp + damage) }
+            logs.append("\(name)은 씨뿌리기로 체력을 빼앗겼다!")
+        }
+        if pet.hp > 0, pet.status == .poison || pet.status == .burn, pet.ability?.identifier != "magic-guard" {
+            let count = conditions["toxic"]
+            let damage = pet.status == .poison && count != nil ? max(1, pet.maxHP * count! / 16) : max(1, pet.maxHP / 8)
+            pet.hp = max(0, pet.hp - damage)
+            if let count { conditions["toxic"] = min(15, count + 1) }
+            logs.append("\(name)은 상태이상으로 상처를 입었다!")
+        }
+        if pet.hp > 0 {
+            for key in ["aqua-ring", "ingrain"] where conditions[key] != nil && pet.hp < pet.maxHP {
+                pet.hp = min(pet.maxHP, pet.hp + max(1, pet.maxHP / 16)); logs.append("\(name)의 HP가 회복되었다!")
+            }
+            if conditions["trap", default: 0] > 0, recipient.hp > 0 {
+                pet.hp = max(0, pet.hp - max(1, pet.maxHP / 16)); logs.append("\(name)은 조여 오는 공격에 상처를 입었다!")
+            } else { conditions.removeValue(forKey: "trap") }
+        }
+        for key in ["light-screen", "reflect", "charge", "trap"] {
+            if let count = conditions[key] {
+                if count <= 1 { conditions.removeValue(forKey: key) } else { conditions[key] = count - 1 }
+            }
+        }
+    }
+
+    static func weatherResidual(player: inout GamePokemon, opponent: inout GamePokemon, weather: inout BattleWeatherState?, gymID: String?, logs: inout [String], onStep: (LocalBattleStep) -> Void) {
+        guard let current = weather else { return }
+        if LocalAbilityEffects.weather(weather, player, opponent) == nil {
+            weather = current.remainingTurns > 1 ? BattleWeatherState(kind: current.kind, remainingTurns: current.remainingTurns - 1) : nil
+            return
+        }
+        if ["rain", "sun"].contains(current.kind) {
+            func drySkin(_ pet: inout GamePokemon) -> String? {
+                guard pet.hp > 0, pet.ability?.identifier == "dry-skin" else { return nil }
+                if current.kind == "rain" {
+                    guard pet.hp < pet.maxHP else { return nil }
+                    pet.hp = min(pet.maxHP, pet.hp + max(1, pet.maxHP / 8))
+                    return "\(PokemonDisplayName.name(for: pet.name))은 건조피부로 HP를 회복했다!"
+                }
+                pet.hp = max(0, pet.hp - max(1, pet.maxHP / 8))
+                return "\(PokemonDisplayName.name(for: pet.name))은 건조피부로 상처를 입었다!"
+            }
+            if let message = drySkin(&player) { logs.append(message); onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID)) }
+            if let message = drySkin(&opponent) { logs.append(message); onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID)) }
+        }
+        if ["sandstorm", "hail"].contains(current.kind) {
+            func hurt(_ pet: inout GamePokemon) -> String? {
+                let immune = current.kind == "hail" ? ["ice"] : ["rock", "ground", "steel"]
+                guard pet.hp > 0, !LocalBattleCatalog.types(pet).contains(where: immune.contains), pet.ability?.identifier != "magic-guard", !(current.kind == "sandstorm" && pet.ability?.identifier == "sand-veil") else { return nil }
+                pet.hp = max(0, pet.hp - max(1, pet.maxHP / 16))
+                return "\(PokemonDisplayName.name(for: pet.name))은 \(current.displayName)으로 상처를 입었다!"
+            }
+            if let message = hurt(&player) { logs.append(message); onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID)) }
+            if let message = hurt(&opponent) { logs.append(message); onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID)) }
+        }
+        weather = current.remainingTurns > 1 ? BattleWeatherState(kind: current.kind, remainingTurns: current.remainingTurns - 1) : nil
+    }
+
+    /// Screens belong to a side; volatile effects belong to the departing Pokemon.
+    static func afterSwitch(_ conditions: [String: Int]?) -> [String: Int] {
+        (conditions ?? [:]).filter { ["light-screen", "reflect"].contains($0.key) }
+    }
+}
+
+private extension Dictionary where Key == String, Value == Int {
+    mutating func removeValue(forKey key: String, default fallback: Int) -> Int { removeValue(forKey: key) ?? fallback }
+}

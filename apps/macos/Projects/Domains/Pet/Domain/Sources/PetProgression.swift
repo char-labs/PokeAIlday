@@ -69,6 +69,15 @@ public struct PetProgression: Codable, Equatable, Sendable {
         return events
     }
 
+    /// Desktop activity is a separate, bounded reward, never reported as measured tokens.
+    mutating func applyLocalExperience(_ amount: Int) {
+        guard amount > 0, profile.level < 100 else { return }
+        profile = PetProfile(speciesName: profile.speciesName, level: profile.level,
+                             experience: min(10_000, profile.experience + amount))
+        enqueueLevelUps(through: min(100, profile.experience / 100))
+        _ = advanceUntilDecision()
+    }
+
     public mutating func enqueueLevelUps(through targetLevel: Int) {
         guard targetLevel > profile.level else { return }
 

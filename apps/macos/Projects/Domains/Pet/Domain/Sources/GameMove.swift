@@ -3,7 +3,7 @@ public struct GameMove: Codable, Equatable, Sendable {
     public let displayName: String?
     public let type: String?
     public let damageClass: String?
-    public let supported: Bool?
+    public private(set) var supported: Bool?
     public let name: String
     public let power: Int
     public var pp: Int
@@ -37,6 +37,8 @@ public struct GameMove: Codable, Equatable, Sendable {
         damageClass = try values.decodeIfPresent(String.self, forKey: .damageClass)
         supported = try values.decodeIfPresent(Bool.self, forKey: .supported)
     }
+
+    mutating func applyLocalSupport() { supported = LocalCombat.executable(self) }
 
     public mutating func applyPPUp() -> Bool {
         guard ppUps < 3 else { return false }

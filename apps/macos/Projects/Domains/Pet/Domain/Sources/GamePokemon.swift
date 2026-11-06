@@ -12,6 +12,15 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
     public var serverStats: ServerStats?
     public var learning: MoveLearningState?
     public var ability: GameAbility?
+    public var heldItem: String?
+    public var heldItemDisplayName: String? { heldItem.map { LocalBattleCatalog.abilityMetadata.itemNames[$0] ?? "도구" } }
+    public var gender: PokemonGender {
+        let dex = KantoSpecies.species(named: name)?.dexNumber ?? 0
+        let rate = LocalBattleCatalog.abilityMetadata.genderRates[String(dex)] ?? -1
+        guard rate >= 0 else { return .genderless }
+        let value = Int(id.uuid.15)
+        return value < rate * 32 ? .female : .male
+    }
     public let id: UUID
     public var progression: PetProgression
     public var hp: Int
@@ -39,7 +48,7 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
     }
 
     mutating func reconcileLocalMoves() {
-        guard serverStats == nil,
+        guard serverStats == nil || serverStats?.catalogVersion == "local-v1",
               let dex = KantoSpecies.species(named: name)?.dexNumber,
               let species = LocalMoveCatalog.data.species.first(where: { $0.dexNumber == dex }) else { return }
         let eligible = species.learnset.filter { $0.level <= progression.profile.level }.map(\.moveId)
@@ -56,9 +65,15 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
                 pending.append(move)
             }
         }
+        if serverStats?.catalogVersion == "local-v1" {
+            for index in moves.indices { moves[index].applyLocalSupport() }
+            for index in pending.indices { pending[index].applyLocalSupport() }
+        }
         learning = MoveLearningState(catalogVersion: "hgss-local-v1", level: progression.profile.level,
                                     species: dex, processed: processed, pending: pending)
     }
 
 
 }
+
+public enum PokemonGender: String, Codable, Sendable { case male, female, genderless }

@@ -1,4 +1,5 @@
 public struct BattleState: Codable, Equatable, Sendable {
+    public var localRandomState: UInt64?
     public var gym: GymChallenge?
     public var weather: BattleWeatherState?
     public var opponentPolicy: String?
@@ -18,10 +19,11 @@ public struct BattleState: Codable, Equatable, Sendable {
         rulesVersion = nil; playerStages = nil; opponentStages = nil; playerConditions = nil; opponentConditions = nil
     }
 
-    private enum CodingKeys: String, CodingKey { case wild, log, captureAttempts, rulesVersion, playerStages, opponentStages, playerConditions, opponentConditions, weather, opponentPolicy, gym }
+    private enum CodingKeys: String, CodingKey { case localRandomState, wild, log, captureAttempts, rulesVersion, playerStages, opponentStages, playerConditions, opponentConditions, weather, opponentPolicy, gym }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
+        localRandomState = try values.decodeIfPresent(UInt64.self, forKey: .localRandomState)
         wild = try values.decode(GamePokemon.self, forKey: .wild)
         log = try values.decode(String.self, forKey: .log)
         captureAttempts = try values.decodeIfPresent(Int.self, forKey: .captureAttempts) ?? 0

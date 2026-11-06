@@ -9,7 +9,8 @@ let project = Project(
             product: .framework,
             bundleId: "com.pokeailday.macos.pet-domain",
             deploymentTargets: .macOS("14.0"),
-            sources: ["Sources/**"]
+            sources: ["Sources/**"],
+            resources: ["Resources/**"]
         ),
         .target(
             name: "PetDomainTests",
