@@ -31,3 +31,6 @@
 - [관동 8체육관·배지별 야생 출현](domain/battle/kanto-gyms-and-encounters.md)
 
 - [잦은 야생 조우와 Desktop 연동](specs/2026-11-06-frequent-wild-encounters.md)
+
+- [스타팅 가방 선택 화면](specs/2026-11-06-starter-briefcase.md)
+- [첫 포켓몬 선택 이후 UX 후속 작업](plans/2026-11-06-first-pokemon-ux-follow-up.md)
