@@ -4,7 +4,7 @@ export DEVELOPER_DIR
 
 .DEFAULT_GOAL := help
 
-.PHONY: help web-build contract-lint api-lint api-test api-load-test api-load-constrained macos-test layout-check check harness-setup
+.PHONY: help web-build contract-lint api-lint api-test api-load-test api-load-constrained api-load-k6 macos-test layout-check check harness-setup
 
 help:
 	@printf '%s\n' 'PokeAIlday monorepo commands:' \
@@ -13,6 +13,7 @@ help:
 		'  make api-test      Run the Kotlin API test suite' \
 		'  make api-load-test Run isolated 1000-player PvP HTTP load test' \
 		'  make api-load-constrained Run ARM 2 CPU / 12 GiB simulation' \
+		'  make api-load-k6   Run the same isolated environment using k6' \
 		'  make api-lint      Check Kotlin style without modifying sources' \
 		'  make macos-test    Generate and test the macOS workspace' \
 		'  make layout-check  Validate monorepo boundaries' \
@@ -36,6 +37,9 @@ api-load-test:
 
 api-load-constrained:
 	python3 scripts/load/run-constrained.py
+
+api-load-k6:
+	PVP_LOAD_DRIVER=k6 python3 scripts/load/run-constrained.py
 
 api-lint:
 	./services/api/gradlew -p services/api ktlintCheck

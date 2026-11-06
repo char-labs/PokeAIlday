@@ -4,6 +4,7 @@ import datetime
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -16,6 +17,10 @@ RUNTIME_IMAGE = "eclipse-temurin:25-jdk"
 DB_IMAGE = "postgres:18-alpine"
 STAGES = [int(value) for value in os.environ.get("PVP_LOAD_STAGES", "50,100,150,200,300").split(",")]
 SECONDS = int(os.environ.get("PVP_LOAD_SECONDS", "60"))
+DRIVER = os.environ.get("PVP_LOAD_DRIVER", "node")
+assert DRIVER in ("node", "k6")
+assert shutil.which(DRIVER), f"Install {DRIVER} on the host before running this driver"
+GENERATOR_FILE = "pvp-k6.js" if DRIVER == "k6" else "pvp-client.mjs"
 assert STAGES and all(2 <= count <= 1000 and count % 2 == 0 for count in STAGES)
 assert 2 <= SECONDS <= 240 and SECONDS % 2 == 0
 RUN_ID = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
@@ -98,9 +103,9 @@ jars = [p for p in (ROOT / "services/api/build/libs").glob("*.jar") if not p.nam
 assert len(jars) == 1, "Expected exactly one Spring Boot artifact"
 jar = jars[0].resolve()
 summary = {"run_id": RUN_ID, "kind": "local ARM simulation, not Oracle measurement", "shared_cpu_set": "0,1",
-           "api_memory_gib": 8, "database_memory_gib": 4, "api_heap_max_gib": 4, "images": images,
+           "driver": DRIVER, "api_memory_gib": 8, "database_memory_gib": 4, "api_heap_max_gib": 4, "images": images,
            "artifact_sha256": hashlib.sha256(jar.read_bytes()).hexdigest(),
-           "generator_sha256": hashlib.sha256((ROOT / "scripts/load/pvp-client.mjs").read_bytes()).hexdigest(), "stages": []}
+           "generator_sha256": hashlib.sha256((ROOT / "scripts/load" / GENERATOR_FILE).read_bytes()).hexdigest(), "stages": []}
 
 for users in STAGES:
     network = f"pvp-load-{uuid.uuid4().hex[:12]}"
@@ -141,19 +146,29 @@ for users in STAGES:
             before = {"api": cgroup(api), "database": cgroup(db)}
             window_start = time.monotonic()
             print(f"{users} users: measuring {SECONDS}s on shared 2 CPUs / 12 GiB", flush=True)
-            command(["node", "scripts/load/pvp-client.mjs", base, str(fixture), str(SECONDS), str(stage_dir / "http.json")],
-                    log=stage_dir / "client.log", timeout=SECONDS + 90)
+            if DRIVER == "node":
+                generator = command(["node", "scripts/load/pvp-client.mjs", base, str(fixture), str(SECONDS), str(stage_dir / "http.json")],
+                                    log=stage_dir / "client.log", timeout=SECONDS + 90)
+            else:
+                k6env = dict(os.environ, PVP_LOAD_BASE_URL=base, PVP_LOAD_FIXTURE=str(fixture),
+                             PVP_LOAD_SECONDS=str(SECONDS), PVP_LOAD_RESULT=str(stage_dir / "http.json"))
+                generator = command(["k6", "run", "--no-usage-report", "scripts/load/pvp-k6.js"], env=k6env,
+                                    log=stage_dir / "client.log", check=False, timeout=SECONDS + 90)
+                if not (stage_dir / "http.json").exists():
+                    raise RuntimeError(f"k6 did not write results; inspect {stage_dir / 'client.log'}")
             after = {"api": cgroup(api), "database": cgroup(db)}
             window_seconds = time.monotonic() - window_start
             result = json.loads((stage_dir / "http.json").read_text())
             sql = "SELECT json_build_object('battles',count(*),'active',count(*) FILTER (WHERE status='ACTIVE'),'min_turn',min((state->>'turn')::int),'max_turn',max((state->>'turn')::int)) FROM pvp_matches"
             result["final_state"] = json.loads(docker("exec", db, "psql", "-U", "pvp_load_test", "-d", "pvp_load_test", "-At", "-c", sql))
             result["constraints"] = limits
+            result["driver"] = DRIVER
+            result["generator_exit_code"] = generator.returncode
             result["resources"] = {"window_seconds_including_warmup": window_seconds,
                 "mean_cpu_cores": {key: (after[key]["usage_usec"] - before[key]["usage_usec"]) / 1e6 / window_seconds for key in after},
                 "end": after}
             final = result["final_state"]
-            result["passed"] = (result["slo_passed"] and result.get("window_slo_passed", True) and result["poll_target_met"] and not result["failures"]
+            result["passed"] = (generator.returncode == 0 and result["slo_passed"] and result.get("window_slo_passed", True) and result["poll_target_met"] and not result["failures"]
                                 and final["battles"] == users // 2 and final["active"] == users // 2 and final["min_turn"] >= 2)
             summary["stages"].append(result)
             (stage_dir / "result.json").write_text(json.dumps(result, indent=2) + "\n")
