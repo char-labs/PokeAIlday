@@ -39,14 +39,13 @@ struct HGSSBattleHUD: View {
                         .foregroundStyle(pokemon.gender == .female ? Color(red: 0.90, green: 0.36, blue: 0.30) : Color(red: 0.30, green: 0.46, blue: 0.78))
                         .frame(width: 16)
                 }
-                HStack(alignment: .bottom, spacing: 2) {
-                    Text("Lv")
-                        .font(HGSS.font(16, bold: true))
-                        .shadow(color: Color(white: 0.65), radius: 0, x: 1, y: 1)
+                HStack(spacing: 0) {
+                    HGSSPartyArtwork(name: "party-number-level")
+                        .frame(width: 32, height: 16)
                     HGSSPartyNumber(value: pokemon.progression.profile.level)
-                        .scaleEffect(1.125, anchor: .trailing)
-                        .colorInvert().colorMultiply(Color(white: 0.65))
                 }
+                .colorInvert().colorMultiply(Color(white: 0.65))
+                .scaleEffect(1.125, anchor: .trailing)
                 .frame(width: 76, height: 24, alignment: .trailing)
 
             }
