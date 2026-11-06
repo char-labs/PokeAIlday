@@ -1,12 +1,13 @@
 # PokeAIlday
 
 PokeAIlday is an unofficial, non-commercial macOS Pokémon fan pet for Claude
-and GPT token activity. It is a monorepo containing the local-first macOS app,
+and ChatGPT users, reacting to AI work and growing through token and companion activity. It is a monorepo containing the local-first macOS app,
 its future static landing page, and a server foundation for later releases.
 
 The macOS app reads only local token-count fields from Claude Code and Codex
 CLI session logs. It does not upload, store, or display prompt/response
-content. Claude Desktop and ChatGPT consumer-app conversations are not
+content. Desktop companion activity can separately earn capped XP while online;
+conversation tokens in Claude Desktop and ChatGPT consumer apps are not
 automatically measured or converted into XP. Recursive session scanning
 includes independently logged Claude Code/Codex CLI subagents and parallel
 sessions, while each file is incrementally read to prevent rereading the same

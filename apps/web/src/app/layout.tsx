@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "PokeAIlday",
-  description: "개발자의 AI 토큰 활동을 경험치로 바꾸는 macOS 데스크톱 펫",
+  description: "AI와 함께하는 작업에 반응하고 성장하는 macOS 데스크톱 펫",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
