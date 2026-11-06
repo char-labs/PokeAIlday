@@ -9,9 +9,9 @@ final class DesktopActivityMonitor {
     private var lastProvider: String?
     private var sessionAvailable = true
     private var observers: [NSObjectProtocol] = []
+    private let center = NSWorkspace.shared.notificationCenter
 
     init() {
-        let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.screensDidSleepNotification, NSWorkspace.willSleepNotification] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 Task { @MainActor in self?.sessionAvailable = false; self?.reset() }
@@ -23,6 +23,8 @@ final class DesktopActivityMonitor {
             })
         }
     }
+    deinit { for observer in observers { center.removeObserver(observer) } }
+
     var isActive: Bool { tracker.isActive }
 
     func observe(cliObserved: Bool, enabled: Bool) {

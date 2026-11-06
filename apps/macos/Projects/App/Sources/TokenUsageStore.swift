@@ -12,6 +12,22 @@ final class TokenUsageStore: TokenUsageViewState {
     @Published private(set) var isSignedIn: Bool
     @Published private(set) var hasSyncConflict: Bool
     @Published private(set) var syncStatus: String?
+    @Published private(set) var connectionPhase: GameConnectionPhase = .local
+    @Published private(set) var connectionIssue: String?
+    @Published private var guidePokemonID: UUID?
+    private static let guideKey = "first-pokemon-guide-id"
+    private var connectionRetryInFlight = false
+    var firstPokemonGuide: String? { game.pokemon.first { $0.id == guidePokemonID }?.name }
+    var canChooseStarter: Bool {
+        AdventureOnboardingPolicy.canStart(hasPokemon: !game.pokemon.isEmpty,
+            busy: accountOperationInFlight || gameCommandInFlight || appUpdateBlocked || preparingAppUpdate,
+            conflict: hasSyncConflict, requiresReview: isSignedIn && syncClient.requiresSaveReview)
+    }
+    func dismissFirstPokemonGuide() {
+        guidePokemonID = nil
+        defaults.removeObject(forKey: Self.guideKey)
+    }
+    func dismissConnectionIssue() { connectionIssue = nil }
     @Published private(set) var deviceSessions: [DeviceSessionSummary] = []
     @Published private(set) var rosterMaximumPokemonCount = TrainerGame.maximumPokemonCount
     @Published private(set) var isAgentActive = false
@@ -76,6 +92,7 @@ final class TokenUsageStore: TokenUsageViewState {
     private var recoveryRequestID = UUID()
     private var encounterPolicy: (xp: Int, cooldown: TimeInterval)?
     private let reader = LocalTokenUsageReader()
+    private let tokenScan = TokenUsageScan()
     private let defaults: UserDefaults
     private let syncClient = GameSyncClient.shared
     private var preparingAppUpdate = false
@@ -118,10 +135,12 @@ final class TokenUsageStore: TokenUsageViewState {
         self.defaults = defaults
         let loadedGame = defaults.data(forKey: Self.gameKey).flatMap { try? JSONDecoder().decode(TrainerGame.self, from: $0) } ?? TrainerGame()
         game = loadedGame
+        guidePokemonID = AdventureOnboardingPolicy.guideID(storedID: defaults.string(forKey: Self.guideKey), ownedIDs: loadedGame.pokemon.map(\.id))
         sharedAuthoritativeGame = loadedGame.activitySyncVersion == 1 ? loadedGame : nil
         isSignedIn = syncClient.isSignedIn
         hasSyncConflict = syncClient.hasPendingConflict
         syncStatus = syncClient.syncMessage
+        connectionPhase = hasSyncConflict ? .conflict : syncClient.connectionPhase
         do {
             let directory = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
                 .appendingPathComponent("PokeAIlday", isDirectory: true)
@@ -132,6 +151,8 @@ final class TokenUsageStore: TokenUsageViewState {
             syncStatus = "활동 전송 큐를 열지 못했습니다. 저장 공간과 접근 권한을 확인해 주세요"
         }
     }
+
+    deinit { refreshTask?.cancel(); notificationTask?.cancel() }
 
     func start() {
         guard refreshTask == nil else { return }
@@ -165,8 +186,13 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     func chooseStarter(_ species: String) {
-        guard !preparingAppUpdate, !appUpdateBlocked else { return }
-        game.chooseStarter(species); save(); refresh()
+        guard canChooseStarter else { return }
+        game.chooseStarter(species)
+        if let pokemon = game.active {
+            guidePokemonID = pokemon.id
+            defaults.set(pokemon.id.uuidString, forKey: Self.guideKey)
+        }
+        save(); refresh()
     }
     func chooseActive(_ id: UUID) {
         guard !preparingAppUpdate, !appUpdateBlocked else { return }
@@ -227,6 +253,8 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     func resolveSyncConflict(useServer: Bool) {
+        guard !accountOperationInFlight, !gameCommandInFlight, !appUpdateBlocked,
+              useServer || !game.pokemon.isEmpty else { return }
         if let data = syncClient.resolveConflict(useServer: useServer),
            let remoteGame = try? JSONDecoder().decode(TrainerGame.self, from: data) {
             game = remoteGame
@@ -249,8 +277,10 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     func signInAndSync() async {
-        guard !accountOperationInFlight, !gameCommandInFlight else { return }
+        guard !accountOperationInFlight, !gameCommandInFlight, !appUpdateBlocked, !preparingAppUpdate else { return }
         accountOperationInFlight = true
+        connectionPhase = .checking
+        connectionIssue = nil
         defer { accountOperationInFlight = false; refreshSyncPresentation() }
         do {
             await refreshGamePolicy()
@@ -261,7 +291,7 @@ final class TokenUsageStore: TokenUsageViewState {
                     sharedAuthoritativeGame = serverGame.activitySyncVersion == 1 ? serverGame : nil
                     persistLocally()
                 }
-            } else if !syncClient.hasPendingConflict {
+            } else if !syncClient.hasPendingConflict, !game.pokemon.isEmpty {
                 let local = try JSONEncoder().encode(game)
                 await syncClient.sync(state: local)
             }
@@ -270,7 +300,36 @@ final class TokenUsageStore: TokenUsageViewState {
         } catch {
             syncClient.reportSignInFailure()
             refreshSyncPresentation()
+            connectionIssue = syncStatus
         }
+    }
+
+    func restoreAdventure() async {
+        guard !accountOperationInFlight, !gameCommandInFlight, !appUpdateBlocked, !preparingAppUpdate else { return }
+        accountOperationInFlight = true
+        connectionPhase = .checking
+        connectionIssue = nil
+        defer { accountOperationInFlight = false; refreshSyncPresentation() }
+        do {
+            if syncClient.isSignedIn { _ = try await syncClient.inspectExistingSave() }
+            else { _ = try await syncClient.signIn(localState: JSONEncoder().encode(game)) }
+        } catch {
+            syncClient.reportSignInFailure()
+            connectionIssue = syncClient.syncMessage
+        }
+    }
+
+    func retryConnection() async {
+        guard !connectionRetryInFlight, !accountOperationInFlight, !gameCommandInFlight, !appUpdateBlocked, !preparingAppUpdate else { return }
+        connectionRetryInFlight = true
+        defer { connectionRetryInFlight = false }
+        connectionIssue = nil
+        if !isSignedIn { await signInAndSync(); return }
+        if syncClient.requiresSaveReview || game.pokemon.isEmpty { await restoreAdventure(); return }
+        guard !hasSyncConflict else { return }
+        connectionPhase = .checking
+        await retryGameSaveSync()
+        refreshSyncPresentation()
     }
 
     private func refreshGamePolicy() async {
@@ -309,13 +368,13 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func refresh() {
+        guard !preparingAppUpdate, !tokenScan.isRunning else { return }
         let reader = reader
         // A scan spanning an unconfirmed/new epoch can award growth, never a new encounter.
         let observedEpochId = epochBoundaryPending ? nil : confirmedEncounterEpoch
         epochBoundaryPending = false
-        Task.detached { [weak self] in
-            let observation = reader.readObservation()
-            await self?.apply(observation: observation, observedEpochId: observedEpochId)
+        tokenScan.request(read: { reader.readObservation() }) { [weak self] observation in
+            self?.apply(observation: observation, observedEpochId: observedEpochId)
         }
     }
 
@@ -373,6 +432,7 @@ final class TokenUsageStore: TokenUsageViewState {
     func prepareForAppUpdate() async throws {
         preparingAppUpdate = true
         refreshTask?.cancel(); refreshTask = nil
+        tokenScan.cancel()
         let deadline = Date().addingTimeInterval(10)
         while gameCommandInFlight || activitySyncInFlight || accountOperationInFlight || invitationBusy {
             guard Date() < deadline else { throw AppUpdateFailure.localSaveFailed }
@@ -391,8 +451,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func save() {
-        guard let data = try? JSONEncoder().encode(sharedAuthoritativeGame ?? game) else { return }
-        defaults.set(data, forKey: Self.gameKey)
+        guard let data = persistLocally(), !game.pokemon.isEmpty else { return }
         Task {
             guard !appUpdateBlocked, !preparingAppUpdate, game.activitySyncVersion != 1, syncClient.isSignedIn, !accountOperationInFlight, !gameCommandInFlight, !syncClient.hasPendingGameCommand else { return }
             await syncClient.sync(state: data)
@@ -401,7 +460,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func retryGameSaveSync() async {
-        guard !appUpdateBlocked, !preparingAppUpdate else { return }
+        guard !appUpdateBlocked, !preparingAppUpdate, !game.pokemon.isEmpty, !syncClient.requiresSaveReview else { return }
         if game.activitySyncVersion == 1 { await refreshSharedActivity(); return }
         guard !accountOperationInFlight, !gameCommandInFlight, !syncClient.hasPendingGameCommand, syncClient.isSignedIn, !syncClient.hasPendingConflict,
               let data = try? JSONEncoder().encode(game) else { return }
@@ -417,12 +476,19 @@ final class TokenUsageStore: TokenUsageViewState {
             pvpBattle = nil; pvpMessage = nil; dismissedPvpID = nil
         }
         hasSyncConflict = syncClient.hasPendingConflict
+        connectionPhase = activityQueueFailure ? .pending : hasSyncConflict ? .conflict :
+            (syncClient.requiresSaveReview ? .needsReview : (!isSignedIn ? .local : syncClient.connectionPhase))
+        if AdventureOnboardingPolicy.guideID(storedID: guidePokemonID?.uuidString, ownedIDs: game.pokemon.map(\.id)) == nil {
+            dismissFirstPokemonGuide()
+        }
         syncStatus = activityQueueFailure ? "활동 전송 큐를 저장하지 못했습니다. 저장 공간과 접근 권한을 확인해 주세요" : syncClient.syncMessage
     }
 
-    private func persistLocally() {
-        guard let data = try? JSONEncoder().encode(sharedAuthoritativeGame ?? game) else { return }
+    @discardableResult
+    private func persistLocally() -> Data? {
+        guard let data = try? JSONEncoder().encode(sharedAuthoritativeGame ?? game) else { return nil }
         defaults.set(data, forKey: Self.gameKey)
+        return data
     }
 
     private func performGameCommand(_ action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil) {
@@ -432,7 +498,16 @@ final class TokenUsageStore: TokenUsageViewState {
             battleFeedback = "다른 기기에서 배틀 중입니다. 이 Mac에서 이어하기를 선택해 주세요"
             return
         }
-        guard syncClient.isSignedIn else { syncStatus = "야생 조우와 상점 이용을 위해 GitHub 로그인이 필요합니다"; return }
+        connectionIssue = nil
+        guard syncClient.isSignedIn else {
+            syncStatus = "야생 조우와 상점 이용을 위해 GitHub 로그인이 필요합니다"
+            connectionIssue = syncStatus
+            return
+        }
+        guard !syncClient.requiresSaveReview, !hasSyncConflict else {
+            connectionIssue = "기존 모험과 저장본을 먼저 확인해 주세요"
+            return
+        }
         gameCommandInFlight = true
         battleFeedback = nil
         Task {
@@ -462,6 +537,7 @@ final class TokenUsageStore: TokenUsageViewState {
                 refreshSyncPresentation()
                 syncStatus = game.activitySyncVersion == 1 ? "서버 요청 대기 중 · 연결을 확인한 뒤 다시 시도해 주세요" : "서버 요청을 완료하지 못했습니다. 연결과 저장본을 확인해 주세요"
                 battleFeedback = GameSyncClient.commandFeedback(for: error)
+                connectionIssue = battleFeedback
                 if action == "useItem" {
                     recoveryMessage = "도구 사용을 확인하지 못했습니다. 상태가 바뀌었을 수 있으니 사용 가능 여부를 다시 확인해 주세요."
                 }
@@ -470,7 +546,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func refreshSharedActivity() async {
-        guard !appUpdateBlocked, !preparingAppUpdate else { return }
+        guard !appUpdateBlocked, !preparingAppUpdate, !game.pokemon.isEmpty, !syncClient.requiresSaveReview else { return }
         guard pvpBattle?.isActive != true else { return }
         guard activityOutbox != nil else { activityQueueFailure = true; refreshSyncPresentation(); return }
         guard !activitySyncInFlight, !accountOperationInFlight, !gameCommandInFlight,

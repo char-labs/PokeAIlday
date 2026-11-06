@@ -2,124 +2,6 @@ import AppKit
 import PetDomain
 import SwiftUI
 
-public struct DeviceSessionSummary: Identifiable {
-    public let id: UUID
-    public let deviceName: String
-    public let lastSeenAt: Date
-
-    public init(id: UUID, deviceName: String, lastSeenAt: Date) {
-        self.id = id
-        self.deviceName = deviceName
-        self.lastSeenAt = lastSeenAt
-    }
-}
-
-@MainActor
-public protocol TokenUsageViewState: ObservableObject {
-    var notificationStatus: String { get }
-    var notificationRoute: GameNotificationRoute? { get }
-    var notificationMessage: String? { get }
-    var battleInvitations: [BattleInvitation] { get }
-    var invitationOwnerID: UUID? { get }
-    var invitationBusy: Bool { get }
-    var invitationMessage: String? { get }
-    var pvpBattle: PvpBattle? { get }
-    var pvpBusy: Bool { get }
-    var pvpMessage: String? { get }
-    func refreshPvpBattle() async
-    func submitPvpAction(_ action: PvpAction) async
-    func dismissPvpBattle()
-    func refreshNotificationPermission(request: Bool) async
-    func openNotificationSettings()
-    func refreshBattleInvitations(force: Bool) async
-    func sendBattleInvitation(to recipient: UUID) async
-    func respondBattleInvitation(_ id: UUID, status: BattleInvitation.Status) async
-    var game: TrainerGame { get }
-    var isSignedIn: Bool { get }
-    var hasSyncConflict: Bool { get }
-    var syncStatus: String? { get }
-    var deviceSessions: [DeviceSessionSummary] { get }
-    var rosterMaximumPokemonCount: Int { get }
-    var isAgentActive: Bool { get }
-    var accountOperationInFlight: Bool { get }
-    var accountMessage: String? { get }
-    func endAccountSession(deletingAccount: Bool) async
-    var serverStoreOffers: [StoreOffer] { get }
-    var gameCommandInFlight: Bool { get }
-    var recoveryOptions: RecoveryItemOptions? { get }
-    var isLoadingRecoveryOptions: Bool { get }
-    var recoveryMessage: String? { get }
-    var gymEntranceOpponentID: UUID? { get }
-    func acknowledgeGymEntrance(_ id: UUID)
-    var battlePresentation: BattlePresentation? { get }
-    var battleFeedback: String? { get }
-    var battleControlledElsewhere: Bool { get }
-    func takeBattleControl()
-    func acknowledgeBattlePresentation(_ id: UUID)
-    func refreshLearnedMoves()
-    func chooseLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int)
-    func signInAndSync() async
-    func refreshDeviceSessions() async
-    func revokeDeviceSession(_ id: UUID) async
-    func resolveSyncConflict(useServer: Bool)
-    func resolveRosterRelease(releasing id: UUID)
-    func chooseStarter(_ species: String)
-    func chooseActive(_ id: UUID)
-    func startBattle()
-    func startGym(_ badge: GymBadge)
-    func switchGym(to id: UUID)
-    func forfeitGym()
-    func runAway()
-    func useMove(at slot: Int)
-    func resolveVictory(capture: Bool)
-    func purchase(_ item: InventoryItem)
-    func useItem(_ item: InventoryItem, moveSlot: Int?)
-    func useItem(_ item: InventoryItem, on pokemonID: UUID, moveSlot: Int?)
-    func loadRecoveryOptions(for item: InventoryItem) async
-    func throwBall(_ ball: InventoryItem)
-    func usePotion()
-    func useEther()
-    func freeRest()
-    func acceptPendingEvolution()
-    func cancelPendingEvolution()
-}
-
-public extension TokenUsageViewState {
-    var gymEntranceOpponentID: UUID? { nil }
-    func acknowledgeGymEntrance(_ id: UUID) {}
-    func startGym(_ badge: GymBadge) {}
-    func switchGym(to id: UUID) {}
-    func forfeitGym() {}
-    var notificationStatus: String { "알림 설정을 확인해 주세요." }
-    var notificationRoute: GameNotificationRoute? { nil }
-    var notificationMessage: String? { nil }
-    var battleInvitations: [BattleInvitation] { [] }
-    var invitationOwnerID: UUID? { nil }
-    var invitationBusy: Bool { false }
-    var invitationMessage: String? { nil }
-    var pvpBattle: PvpBattle? { nil }
-    var pvpBusy: Bool { false }
-    var pvpMessage: String? { nil }
-    func refreshPvpBattle() async {}
-    func submitPvpAction(_ action: PvpAction) async {}
-    func dismissPvpBattle() {}
-    func refreshNotificationPermission(request: Bool) async {}
-    func openNotificationSettings() {}
-    func refreshBattleInvitations(force: Bool) async {}
-    func sendBattleInvitation(to recipient: UUID) async {}
-    func respondBattleInvitation(_ id: UUID, status: BattleInvitation.Status) async {}
-}
-
-public struct SpriteDisplayMetrics {
-    public let size: CGSize
-    public let opaquePixels: Int
-
-    public init(size: CGSize, opaquePixels: Int) {
-        self.size = size
-        self.opaquePixels = opaquePixels
-    }
-}
-
 private enum PopoverDestination: String, CaseIterable, Identifiable {
     case party, battle, bag, store, badges, account
 
@@ -175,13 +57,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var showsPartySummary = false
     @State private var selectedRecoveryItem: InventoryItem?
     @State private var bagRecoveryOnly = false
-    @State private var showsDeviceSessions = false
+    @State private var accountPanel = AccountPanelState()
     @State private var showsBattleInvitations = false
     @State private var notificationLearningTarget: UUID?
     @State private var notificationEvolutionTarget: UUID?
     @State private var routeMessage: String?
-    @State private var isSigningIn = false
-    @State private var accountConfirmation: Bool?
+    @State private var startsNewAdventure = false
+    @State private var showsConnectionPanel = false
+    @State private var restoreAttempted = false
     @State private var rosterReleaseChoice: UUID?
     @State private var showsGymForfeitConfirmation = false
     @State private var storeCategory: InventoryCategory = .balls
@@ -227,7 +110,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         self.spriteMetrics = spriteMetrics
     }
 
-    public var body: some View {
+    private var petSurface: some View {
         Button {
             showsStatus.toggle()
         } label: {
@@ -285,20 +168,36 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 }
                 .onEnded { _ in dragTracker.reset() }
         )
-        .pixelGamePanel(isPresented: $showsStatus, dualScreen: usesBattleCanvas && !updateState.visible && !updateState.blocksGameplay) {
+        .pixelGamePanel(isPresented: $showsStatus, dualScreen: usesBattleCanvas && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay) {
             Group {
                 if updateState.visible || updateState.blocksGameplay {
                     HGSSAppUpdateView(state: updateState, onInstall: onInstallUpdate, onRetry: { onCheckUpdates(true) },
                                       onLater: onDismissUpdate, onCancel: onCancelUpdate)
+                } else if showsConnectionPanel {
+                    connectionPanel
+                } else if destination == .party, !showsMainMenu, store.game.pokemon.isEmpty, !startsNewAdventure {
+                    adventureEntry
+                } else if destination == .party, !showsMainMenu, let pokemon = store.firstPokemonGuide {
+                    firstPokemonGuide(pokemon)
                 } else {
                     statusContent
                         .disabled(store.gameCommandInFlight || store.accountOperationInFlight)
                 }
             }
-            .frame(width: 512, height: usesBattleCanvas && !updateState.visible && !updateState.blocksGameplay ? 768 : 384)
+            .frame(width: 512, height: usesBattleCanvas && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay ? 768 : 384)
         }
+    }
+
+    public var body: some View {
+        petSurface
         .onAppear {
             if store.game.active == nil { showsStatus = true }
+        }
+        .onChange(of: store.connectionIssue) { _, issue in
+            if issue != nil { showsConnectionPanel = true; showsStatus = true }
+        }
+        .onChange(of: store.connectionPhase) { previous, phase in
+            if showsStatus, phase.needsAttention, previous != phase { showsConnectionPanel = true }
         }
         .task(id: battlePlaybackKey) { await playBattlePresentation() }
         .task(id: battleEntranceKey) { await playBattleEntrance() }
@@ -308,6 +207,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in battleSurfaceAvailable = true }
         .onChange(of: store.game.active?.id) { _, id in
             if id == nil {
+                startsNewAdventure = false
+                restoreAttempted = false
                 evolutionTask?.cancel()
                 removeEvolutionKeyMonitor()
                 isEvolving = false
@@ -886,11 +787,58 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private var starterSelection: some View {
         StarterBriefcaseView { species in
-            guard store.game.pokemon.isEmpty, !store.gameCommandInFlight,
+            guard store.canChooseStarter, store.game.pokemon.isEmpty, !store.gameCommandInFlight,
                   !store.accountOperationInFlight, !updateState.blocksGameplay else { return false }
             store.chooseStarter(species)
             return !store.game.pokemon.isEmpty
         }
+    }
+
+    private var adventureEntry: some View {
+        AdventureChoicePanel(title: "모험을 시작할까요?",
+            message: "처음이라면 새 모험을 시작하세요.\n다른 Mac의 모험은 GitHub 계정으로 불러올 수 있어요.",
+            detail: restoreAttempted || store.connectionPhase.needsAttention ? store.syncStatus : nil,
+            busy: store.accountOperationInFlight,
+            actions: [
+                .init(id: "new", title: "새 모험", enabled: store.canChooseStarter) { startsNewAdventure = true },
+                .init(id: "restore", title: "기존 모험 불러오기") {
+                    if store.hasSyncConflict { navigate(to: .account); return }
+                    Task {
+                        await store.restoreAdventure()
+                        restoreAttempted = true
+                        if store.hasSyncConflict { navigate(to: .account) }
+                    }
+                },
+                .init(id: "dismiss", title: "나중에") { showsStatus = false }
+            ])
+    }
+
+    private func firstPokemonGuide(_ species: String) -> some View {
+        AdventureChoicePanel(title: "\(PokemonDisplayName.name(for: species))를 선택했어요!",
+            message: "CLI: Claude Code·Codex 로컬 토큰으로 성장해요.\nDesktop: 로그인·온라인 중 앱 활동으로 성장해요. 대화 토큰은 측정하지 않아요.",
+            detail: store.connectionPhase.title + (store.isSignedIn ? " · AI 작업을 시작해 보세요." : " · 로그인하면 온라인 모험을 이어갈 수 있어요."),
+            pokemon: species, busy: store.accountOperationInFlight,
+            actions: [
+                .init(id: "connect", title: store.isSignedIn ? "연결 상태 확인" : "GitHub 연결하기") {
+                    if store.isSignedIn { showsConnectionPanel = true }
+                    else { Task { await store.signInAndSync() } }
+                },
+                .init(id: "dismiss", title: store.isSignedIn ? "모험 시작" : "나중에") { store.dismissFirstPokemonGuide() }
+            ])
+    }
+
+    private var connectionPanel: some View {
+        AdventureChoicePanel(title: store.connectionPhase.title,
+            message: store.connectionIssue ?? store.syncStatus ?? "연결과 저장 상태를 확인할 수 있어요.",
+            detail: "다시 확인은 저장 상태만 확인해요. 구매나 배틀 행동을 새로 실행하지 않아요.",
+            busy: store.accountOperationInFlight || store.connectionPhase == .checking,
+            actions: [
+                .init(id: "account", title: store.hasSyncConflict ? "저장본 선택하기" : "계정 화면") {
+                    showsConnectionPanel = false; store.dismissConnectionIssue(); navigate(to: .account)
+                },
+                .init(id: "retry", title: "다시 확인", enabled: !store.hasSyncConflict) { Task { await store.retryConnection() } },
+                .init(id: "dismiss", title: "닫기") { showsConnectionPanel = false; store.dismissConnectionIssue() }
+            ])
     }
 
     @ViewBuilder
@@ -1112,77 +1060,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var accountContent: some View {
-        ScrollView {
-        VStack(alignment: .leading, spacing: 10) {
-            Button("업데이트 확인") { onCheckUpdates(true) }
-            Text(store.notificationStatus).font(HGSS.font(14)).fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Button("알림 허용") { Task { await store.refreshNotificationPermission(request: true) } }
-                Button("알림 설정") { store.openNotificationSettings() }
-                if store.isSignedIn {
-                    Button("배틀 신청") { showsBattleInvitations = true; Task { await store.refreshBattleInvitations(force: true) } }
-                }
-            }
-            if let message = store.notificationMessage { Text(message).font(HGSS.font(14)) }
-            Text(store.isSignedIn ? "계정 연결됨" : "계정 연결")
-                .font(HGSS.font(18, bold: true))
-            Text(store.isSignedIn ? "GitHub · 포켓몬과 저장 데이터를 동기화합니다." : "로그인하고 다른 기기에서도 모험을 이어가세요.")
-                .font(HGSS.font(14)).foregroundStyle(HGSS.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            if !store.isSignedIn {
-                ProviderLoginButton(providerName: "GitHub", isLoading: isSigningIn, action: {
-                    isSigningIn = true
-                    Task {
-                        await store.signInAndSync()
-                        isSigningIn = false
-                    }
-                }, icon: { PixelGitHubIcon() })
-            } else {
-                HStack(spacing: 8) {
-                    PixelGitHubIcon().frame(width: 24, height: 24)
-                    Text("GitHub 연결됨").font(HGSS.font(14))
-                }
-                .padding(8).background(HGSS.darkGreen).foregroundStyle(.white)
-            }
-            if let syncStatus = store.syncStatus { Text(syncStatus).font(HGSS.font(14)).foregroundStyle(.secondary) }
-            if let message = store.accountMessage { Text(message).font(HGSS.font(14)).fixedSize(horizontal: false, vertical: true) }
-            if store.hasSyncConflict {
-                Text("다른 기기에서 저장이 변경되었습니다").font(.caption.weight(.semibold))
-                HStack { Button("이 기기 저장 사용") { store.resolveSyncConflict(useServer: false) }; Button("서버 저장 사용") { store.resolveSyncConflict(useServer: true) } }
-            }
-            if store.isSignedIn {
-                HStack {
-                    Button("로그아웃") { accountConfirmation = false }
-                    Button("회원탈퇴", role: .destructive) { accountConfirmation = true }
-                }
-                .disabled(store.accountOperationInFlight || store.gameCommandInFlight)
-                if store.accountOperationInFlight { ProgressView("처리 중…") }
-                Button(showsDeviceSessions ? "기기 목록 닫기" : "연결된 기기 관리") {
-                    showsDeviceSessions.toggle()
-                    if showsDeviceSessions { Task { await store.refreshDeviceSessions() } }
-                }
-                if showsDeviceSessions {
-                    ForEach(store.deviceSessions) { device in
-                        HStack { Text(device.deviceName).font(HGSS.font(14)); Spacer(); Button("해제") { Task { await store.revokeDeviceSession(device.id) } }.font(HGSS.font(14)) }
-                    }
-                }
-            }
-        }
-        }
-        .confirmationDialog(accountConfirmation == true ? "회원탈퇴하시겠습니까?" : "로그아웃하시겠습니까?",
-            isPresented: Binding(get: { accountConfirmation != nil }, set: { if !$0 { accountConfirmation = nil } }),
-            titleVisibility: .visible) {
-                Button(accountConfirmation == true ? "계정과 저장 데이터 삭제" : "로그아웃", role: .destructive) {
-                    let deleting = accountConfirmation == true
-                    accountConfirmation = nil
-                    Task { await store.endAccountSession(deletingAccount: deleting) }
-                }
-                Button("취소", role: .cancel) { accountConfirmation = nil }
-            } message: {
-                Text(accountConfirmation == true
-                    ? "서버 계정·저장·모든 기기 인증이 삭제됩니다. 이 Mac의 펫도 초기화됩니다. 다른 기기의 로컬 파일은 남을 수 있습니다. GitHub 계정은 삭제되지 않습니다."
-                    : "이 기기의 동기화를 해제합니다. 펫과 진행 상태는 이 Mac에 남습니다.")
-            }
+        AccountPanel(store: store, state: $accountPanel, onCheckUpdates: onCheckUpdates,
+            onInvitations: { showsBattleInvitations = true })
     }
 
     private var rosterReleaseDialogTitle: String {
@@ -1259,105 +1138,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
     }
 
-    private var battleBagContent: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("가방 · 사용하면 상대 턴이 진행됩니다")
-                .font(HGSS.font(14, bold: true))
-            ForEach(store.game.inventory.items(in: .balls)) { ball in
-                Button("\(ball.displayName) ×\(store.game.inventory.quantity(of: ball))") { store.throwBall(ball) }
-            }
-            ForEach(store.game.inventory.items(in: .medicine)) { item in
-                Button("\(item.displayName) ×\(store.game.inventory.quantity(of: item))") { selectedRecoveryItem = item }
-            }
-            ForEach(store.game.inventory.items(in: .pp)) { item in
-                if item != .ppUp {
-                    Button("\(item.displayName) ×\(store.game.inventory.quantity(of: item))") { selectedRecoveryItem = item }
-                }
-            }
-        }
-    }
-
     private func recoverySelection(_ item: InventoryItem) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(item.displayName).fontWeight(.bold)
-                Text("×\(store.game.inventory.quantity(of: item))").monospacedDigit()
-                Spacer()
-                Button("돌아가기") { selectedRecoveryItem = nil }
-            }
-            Text("어느 포켓몬에게 사용할까요?").fontWeight(.semibold)
-            if store.game.battle != nil {
-                Text("사용하면 상대의 턴이 진행됩니다.").font(HGSS.font(14))
-            }
-            if store.isLoadingRecoveryOptions {
-                ProgressView("사용할 수 있는 대상을 확인하고 있습니다")
-            }
-            if let options = store.recoveryOptions, options.item == item.rawValue {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
-                    ForEach(store.game.pokemon) { pokemon in
-                        if let option = options.targets.first(where: { $0.pokemonId == pokemon.id }) {
-                            Button { selectedPartyID = pokemon.id } label: {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    HStack {
-                                        spriteView(pokemon.name, size: 28, maxWidth: 32)
-                                        Text(PokemonDisplayName.name(for: pokemon.name)).fontWeight(.bold).lineLimit(1)
-                                    }
-                                    Text("HP \(pokemon.hp)/\(pokemon.maxHP) · \(pokemon.hp == 0 ? "기절" : pokemon.status?.displayName ?? "정상")")
-                                        .monospacedDigit()
-                                    Text(RecoveryReason.description(option.reason))
-                                        .font(.system(size: 10)).fixedSize(horizontal: false, vertical: true)
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-                                .padding(6)
-                                .foregroundStyle(Color.black)
-                                .background(selectedPartyID == pokemon.id && option.canUse
-                                    ? Color(red: 0.80, green: 0.93, blue: 0.81)
-                                    : Color(red: 0.96, green: 0.96, blue: 0.86))
-                                .overlay { Rectangle().stroke(selectedPartyID == pokemon.id && option.canUse ? Color.green : Color.black, lineWidth: 2) }
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(!option.canUse)
-                            .help(RecoveryReason.description(option.reason))
-                            .accessibilityLabel("\(pokemon.name), \(RecoveryReason.description(option.reason))")
-                        }
-                    }
-                }
-                if let target = options.targets.first(where: { $0.pokemonId == selectedPartyID }), target.canUse,
-                   let pokemon = store.game.pokemon.first(where: { $0.id == target.pokemonId }) {
-                    if target.moves.isEmpty {
-                        Button("\(pokemon.name)에게 \(item.displayName) 사용") {
-                            useRecovery(item, pokemonID: target.pokemonId, moveSlot: nil)
-                        }
-                    } else {
-                        Text("\(pokemon.name)의 기술을 선택하세요").fontWeight(.bold)
-                        ForEach(target.moves, id: \.slot) { move in
-                            HStack {
-                                    Text("\(MoveDisplayName.name(for: move.name)) · PP \(move.pp)/\(move.maxPP)").monospacedDigit()
-                                Spacer()
-                                if !move.canUse { Text(RecoveryReason.description(move.reason)).font(HGSS.font(14)) }
-                                Button("사용") { useRecovery(item, pokemonID: target.pokemonId, moveSlot: move.slot) }
-                                    .disabled(!move.canUse)
-                                    .accessibilityLabel("\(pokemon.name)의 \(MoveDisplayName.name(for: move.name))에 \(item.displayName) 사용")
-                            }
-                        }
-                    }
-                }
-                if !options.targets.contains(where: \.canUse) {
-                    Text("이 도구를 사용할 수 있는 포켓몬이 없습니다.")
-                        .font(HGSS.font(14)).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Button("사용 가능 여부 다시 확인") {
-                Task { await store.loadRecoveryOptions(for: item) }
-            }
-            .disabled(store.isLoadingRecoveryOptions)
-        }
-        .font(.system(size: 11, design: .monospaced))
-        .padding(8)
-        .foregroundStyle(.black)
-        .background(Color(red: 0.96, green: 0.96, blue: 0.86))
-        .overlay { Rectangle().stroke(.black, lineWidth: 2) }
-        .task(id: item.rawValue) { await store.loadRecoveryOptions(for: item) }
+        RecoveryItemPanel(store: store, item: item, selectedPokemonID: $selectedPartyID,
+            sprite: { spriteView($0, size: 28, maxWidth: 32) }, onBack: { selectedRecoveryItem = nil },
+            onUse: { useRecovery(item, pokemonID: $0, moveSlot: $1) })
     }
 
     private func evolutionScene(_ evolution: PendingEvolution) -> some View {
@@ -1509,37 +1293,6 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private func removeEvolutionKeyMonitor() {
         if let evolutionKeyMonitor { NSEvent.removeMonitor(evolutionKeyMonitor) }
         evolutionKeyMonitor = nil
-    }
-}
-
-enum EvolutionSpriteSizing {
-    static func scale(
-        for speciesName: String,
-        canvas: CGSize,
-        metrics: (String) -> SpriteDisplayMetrics?
-    ) -> CGFloat {
-        guard let species = KantoSpecies.species(named: speciesName),
-              let evolution = species.evolution,
-              let evolved = KantoSpecies.species(dexNumber: evolution.targetDexNumber),
-              let source = metrics(speciesName),
-              let target = metrics(evolved.name),
-              let sourceAreas = fittedAreas(source, in: canvas),
-              let targetAreas = fittedAreas(target, in: canvas) else { return 1 }
-
-        let evolvedScale = scale(for: evolved.name, canvas: canvas, metrics: metrics)
-        let targetFactor = evolvedScale * evolvedScale / 1.10
-        return min(
-            1,
-            sqrt(targetAreas.frame * targetFactor / sourceAreas.frame),
-            sqrt(targetAreas.opaque * targetFactor / sourceAreas.opaque)
-        )
-    }
-
-    private static func fittedAreas(_ metrics: SpriteDisplayMetrics, in canvas: CGSize) -> (frame: CGFloat, opaque: CGFloat)? {
-        let size = metrics.size
-        guard size.width > 0, size.height > 0, metrics.opaquePixels > 0 else { return nil }
-        let fit = min(canvas.width / size.width, canvas.height / size.height)
-        return (size.width * size.height * fit * fit, CGFloat(metrics.opaquePixels) * fit * fit)
     }
 }
 

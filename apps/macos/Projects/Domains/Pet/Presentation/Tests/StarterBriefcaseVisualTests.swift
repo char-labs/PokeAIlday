@@ -9,6 +9,37 @@ private final class StarterFixtureResources: NSObject {}
 @MainActor
 @Suite(.serialized)
 struct StarterBriefcaseVisualTests {
+    @Test func onboardingEntryWelcomeAndConnectionFitDSCanvas() throws {
+        let bundle = Bundle(for: StarterFixtureResources.self)
+        for name in ["Galmuri11", "Galmuri9"] {
+            let url = try #require(bundle.url(forResource: name, withExtension: "ttf"))
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        let actions: [AdventureChoicePanel.Action] = [
+            .init(id: "new", title: "새 모험") {},
+            .init(id: "restore", title: "기존 모험 불러오기") {},
+            .init(id: "dismiss", title: "나중에") {}
+        ]
+        try capture(AdventureChoicePanel(title: "모험을 시작할까요?",
+            message: "처음이라면 새 모험을 시작하세요.\n다른 Mac의 모험은 GitHub 계정으로 불러올 수 있어요.", actions: actions), name: "onboarding-entry")
+        try capture(AdventureChoicePanel(title: "이상해씨를 선택했어요!",
+            message: "CLI: Claude Code·Codex 로컬 토큰으로 성장해요.\nDesktop: 로그인·온라인 중 앱 활동으로 성장해요. 대화 토큰은 측정하지 않아요.",
+            detail: "이 Mac에 저장됨 · 로그인하면 온라인 모험을 이어갈 수 있어요.", pokemon: "Bulbasaur",
+            actions: [.init(id: "connect", title: "GitHub 연결하기") {}, .init(id: "dismiss", title: "나중에") {}])
+            .environment(\.hgssAssetBundle, bundle), name: "onboarding-welcome")
+        for phase in [GameConnectionPhase.pending, .conflict, .needsReview] {
+            try capture(AdventureChoicePanel(title: phase.title, message: "기존 모험과 저장본을 먼저 확인해 주세요",
+                detail: "다시 확인은 저장 상태만 확인해요. 구매나 배틀 행동을 새로 실행하지 않아요.",
+                actions: [.init(id: "account", title: "저장본 선택하기") {}, .init(id: "retry", title: "다시 확인", enabled: phase != .conflict) {}, .init(id: "dismiss", title: "닫기") {}]),
+                name: "onboarding-\(phase.rawValue)")
+        }
+        var preview = StarterSelectionState()
+        preview.preview(at: 0)
+        preview.moveConfirmation(to: 1)
+        try capture(StarterBriefcaseView(initialState: preview, snapshotElapsed: 0,
+            sprite: { HGSSBattleSpriteStore.image(name: $0, back: false, bundle: bundle) }, onChoose: { _ in false }), name: "starter-confirm-back")
+    }
+
     @Test func rendersEachChoiceAndConfirmationWithRealBundledPokemon() throws {
         let bundle = Bundle(for: StarterFixtureResources.self)
         for name in ["Galmuri11", "Galmuri9"] {

@@ -42,6 +42,8 @@ struct HGSSBattleSpriteStoreTests {
                 let url = try #require(resources.url(forResource: name, withExtension: "png"))
                 let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
                 let first = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+                let cached = try #require(SpriteAnimation.load(name: name, directory: "BattleSprites", bundle: resources))
+                #expect(cached.image(tick: 0).size == NSSize(width: first.width, height: first.height))
                 if role == "front-animated" {
                     #expect(CGImageSourceGetCount(source) > 1)
                     for index in 0..<CGImageSourceGetCount(source) {

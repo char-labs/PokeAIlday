@@ -50,6 +50,19 @@ let project = Project(
                 "POKEAILDAY_UPDATES_ENABLED": "NO", "POKEAILDAY_UPDATE_FEED_URL": "",
                 "POKEAILDAY_UPDATE_PUBLIC_KEY": "", "POKEAILDAY_UPDATE_ARTIFACT_HOSTS": ""
             ])
+        ),
+        .target(
+            name: "GameSyncClientTests",
+            destinations: .macOS,
+            product: .unitTests,
+            bundleId: "com.pokeailday.macos.sync-client-tests",
+            deploymentTargets: .macOS("14.0"),
+            sources: ["Sources/GameSyncClient.swift", "Sources/PendingPvpAction.swift", "Sources/PokemonSpriteLoader.swift", "Sources/GameSyncPayloads.swift", "Sources/JSONValue.swift", "Sources/Keychain.swift", "Tests/**"],
+            dependencies: [
+                .project(target: "AppUpdates", path: "../Platform/AppUpdates"),
+                .project(target: "PetDomain", path: "../Domains/Pet/Domain"),
+                .project(target: "PetPresentation", path: "../Domains/Pet/Presentation")
+            ]
         )
     ]
 )

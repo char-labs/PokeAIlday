@@ -5,13 +5,34 @@ import PetPresentation
 
 @MainActor
 final class PokemonSpriteLoader {
+    private let bundle: Bundle
+    init(bundle: Bundle = .main) { self.bundle = bundle }
     func menuIcon(for name: String) -> NSImage? {
-        guard let number = KantoSpecies.species(named: name)?.dexNumber,
-              let url = Bundle.main.url(forResource: "menu-\(number)", withExtension: "png", subdirectory: "PokemonMenuIcons")
-                ?? Bundle.main.url(forResource: "menu-\(number)", withExtension: "png") else { return nil }
-        return NSImage(contentsOf: url)
+        guard let number = KantoSpecies.species(named: name)?.dexNumber else { return nil }
+        let key = NSNumber(value: number)
+        if let image = icons.object(forKey: key) { return image }
+        guard let url = bundle.url(forResource: "menu-\(number)", withExtension: "png", subdirectory: "PokemonMenuIcons")
+                ?? bundle.url(forResource: "menu-\(number)", withExtension: "png") else { return nil }
+        guard let image = NSImage(contentsOf: url) else { return nil }
+        icons.setObject(image, forKey: key)
+        return image
     }
-    private var cache: [Int: (image: NSImage, metrics: SpriteDisplayMetrics)] = [:]
+    private final class Sprite {
+        let image: NSImage
+        let metrics: SpriteDisplayMetrics
+        init(image: NSImage, metrics: SpriteDisplayMetrics) { self.image = image; self.metrics = metrics }
+    }
+    private let cache: NSCache<NSNumber, Sprite> = {
+        let cache = NSCache<NSNumber, Sprite>()
+        cache.countLimit = 16
+        cache.totalCostLimit = 8 * 1_024 * 1_024
+        return cache
+    }()
+    private let icons: NSCache<NSNumber, NSImage> = {
+        let cache = NSCache<NSNumber, NSImage>()
+        cache.countLimit = 32
+        return cache
+    }()
 
     func image(for speciesName: String) -> NSImage? {
         load(speciesName)?.image
@@ -21,51 +42,47 @@ final class PokemonSpriteLoader {
         load(speciesName)?.metrics
     }
 
-    private func load(_ speciesName: String) -> (image: NSImage, metrics: SpriteDisplayMetrics)? {
+    private func load(_ speciesName: String) -> Sprite? {
         guard let dexNumber = KantoSpecies.species(named: speciesName)?.dexNumber else { return nil }
-        if let cached = cache[dexNumber] { return cached }
+        let key = NSNumber(value: dexNumber)
+        if let cached = cache.object(forKey: key) { return cached }
         let name = String(dexNumber)
-        guard let png = Bundle.main.url(forResource: name, withExtension: "png"),
-              let json = Bundle.main.url(forResource: name, withExtension: "json"),
+        guard let png = bundle.url(forResource: name, withExtension: "png"),
+              let json = bundle.url(forResource: name, withExtension: "json"),
               let data = try? Data(contentsOf: json),
               let sheet = try? JSONDecoder().decode(SpriteSheet.self, from: data),
               let frame = sheet.textures?.first?.frames.first?.frame ?? sheet.frames?.first?.frame,
               let source = NSImage(contentsOf: png),
               let sourceCG = source.cgImage(forProposedRect: nil, context: nil, hints: nil),
-              let cropped = sourceCG.cropping(to: CGRect(x: frame.x, y: frame.y, width: frame.w, height: frame.h)) else {
+              let cropped = sourceCG.cropping(to: CGRect(x: frame.x, y: frame.y, width: frame.w, height: frame.h)),
+              let (pixels, opaquePixels) = copyFrame(cropped) else {
             return nil
         }
-        let image = NSImage(cgImage: cropped, size: NSSize(width: frame.w, height: frame.h))
+        let image = NSImage(cgImage: pixels, size: NSSize(width: frame.w, height: frame.h))
         let metrics = SpriteDisplayMetrics(
             size: image.size,
-            opaquePixels: opaquePixelCount(in: cropped) ?? frame.w * frame.h
+            opaquePixels: opaquePixels
         )
-        let loaded = (image: image, metrics: metrics)
-        cache[dexNumber] = loaded
+        let loaded = Sprite(image: image, metrics: metrics)
+        cache.setObject(loaded, forKey: key, cost: pixels.bytesPerRow * pixels.height)
         return loaded
     }
 
-    private func opaquePixelCount(in image: CGImage) -> Int? {
+    // The cached frame owns only its pixels, independent of the source sheet.
+    private func copyFrame(_ image: CGImage) -> (CGImage, Int)? {
         let width = image.width
         let height = image.height
         let bytesPerRow = width * 4
-        var pixels = [UInt8](repeating: 0, count: bytesPerRow * height)
-        return pixels.withUnsafeMutableBytes { bytes in
-            guard let context = CGContext(
-                data: bytes.baseAddress,
-                width: width,
-                height: height,
-                bitsPerComponent: 8,
-                bytesPerRow: bytesPerRow,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ) else { return nil }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-            let channel = bytes.bindMemory(to: UInt8.self)
-            return stride(from: 3, to: channel.count, by: 4).reduce(0) { count, index in
-                count + (channel[index] > 0 ? 1 : 0)
-            }
+        let colorSpace = image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpaceCreateDeviceRGB()
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+            bytesPerRow: bytesPerRow, space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), let data = context.data else { return nil }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let channel = data.assumingMemoryBound(to: UInt8.self)
+        let opaquePixels = stride(from: 3, to: bytesPerRow * height, by: 4).reduce(0) { count, index in
+            count + (channel[index] > 0 ? 1 : 0)
         }
+        return context.makeImage().map { ($0, opaquePixels) }
     }
 }
 

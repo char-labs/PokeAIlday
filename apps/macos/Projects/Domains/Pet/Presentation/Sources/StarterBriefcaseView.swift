@@ -109,12 +109,16 @@ struct StarterBriefcaseView: View {
                 }
             } else {
                 HStack(spacing: 12) {
-                    Button("함께하기") { confirm() }
-                        .buttonStyle(HGSSButtonStyle(selected: true))
+                    Button("함께하기") { selection.moveConfirmation(to: 0); confirm() }
+                        .buttonStyle(HGSSButtonStyle(selected: selection.confirmationIndex == 0))
+                        .accessibilityValue(selection.confirmationIndex == 0 ? "선택됨" : "")
                         .disabled(selection.phase == .submitting)
                     Button("다시 고르기") { selection.back(); failure = nil }
-                        .buttonStyle(HGSSButtonStyle())
+                        .buttonStyle(HGSSButtonStyle(selected: selection.confirmationIndex == 1))
+                        .accessibilityValue(selection.confirmationIndex == 1 ? "선택됨" : "")
                         .disabled(selection.phase == .submitting)
+                    Spacer(minLength: 0)
+                    Text("Esc/B 취소").font(HGSS.font(12))
                 }
                 .font(HGSS.text(.secondary))
             }
@@ -140,12 +144,17 @@ struct StarterBriefcaseView: View {
         if selection.phase == .submitting { return key == .confirm }
         if key == .confirm {
             if selection.phase == .choosing { selection.preview(at: ProcessInfo.processInfo.systemUptime) }
+            else if selection.confirmationIndex == 1 { selection.back(); failure = nil }
             else { confirm() }
             return true
         }
         if key == .cancel || key == .back, selection.phase == .preview {
             selection.back(); failure = nil
             return true
+        }
+        if selection.phase == .preview {
+            if key == .left { selection.moveConfirmation(to: 0); return true }
+            if key == .right { selection.moveConfirmation(to: 1); return true }
         }
         if selection.phase == .choosing {
             switch key {

@@ -3,109 +3,8 @@ import AppKit
 import CryptoKit
 import AppUpdates
 import Foundation
-import Security
 import PetDomain
 import PetPresentation
-
-struct DeviceSessionPayload: Decodable {
-    let token: String
-    let expiresAt: Date
-    let userId: UUID
-}
-
-struct GameSavePayload: Codable {
-    let version: Int64
-    let schemaVersion: Int
-    let state: JSONValue
-    let updatedAt: Date
-    let presentation: BattlePresentation?
-    private enum CodingKeys: String, CodingKey { case version, schemaVersion, state, updatedAt, presentation }
-    init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        version = try values.decode(Int64.self, forKey: .version)
-        schemaVersion = try values.decode(Int.self, forKey: .schemaVersion)
-        state = try values.decode(JSONValue.self, forKey: .state)
-        updatedAt = try values.decode(Date.self, forKey: .updatedAt)
-        presentation = try? values.decodeIfPresent(BattlePresentation.self, forKey: .presentation)
-    }
-}
-
-struct DeviceInfoPayload: Decodable {
-    let deviceId: UUID
-    let deviceName: String
-    let createdAt: Date
-    let lastSeenAt: Date
-}
-
-struct GamePolicyPayload: Decodable {
-    struct Roster: Decodable {
-        let maximumPokemonCount: Int
-    }
-
-    let policyVersion: Int
-    let roster: Roster
-}
-
-struct WildCatalogPayload: Decodable {
-    struct Rules: Decodable {
-        let balls: [Offer]
-        let items: [Offer]
-        let encounterXP: Int
-        let cooldownSeconds: Int
-        let encounterCooldownSeconds: Int?
-    }
-    struct Offer: Decodable {
-        let id: String
-        let name: String
-        let price: Int
-        let requiredBadges: Int
-        let requiredLevel: Int
-    }
-    let version: String
-    let rules: Rules
-}
-
-indirect enum JSONValue: Codable {
-    case object([String: JSONValue])
-    case array([JSONValue])
-    case string(String)
-    case number(Double)
-    case bool(Bool)
-    case null
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if container.decodeNil() { self = .null }
-        else if let value = try? container.decode(Bool.self) { self = .bool(value) }
-        else if let value = try? container.decode(Double.self) { self = .number(value) }
-        else if let value = try? container.decode(String.self) { self = .string(value) }
-        else if let value = try? container.decode([JSONValue].self) { self = .array(value) }
-        else { self = .object(try container.decode([String: JSONValue].self)) }
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        switch self {
-        case .object(let values): try container.encode(values)
-        case .array(let values): try container.encode(values)
-        case .string(let value): try container.encode(value)
-        case .number(let value): try container.encode(value)
-        case .bool(let value): try container.encode(value)
-        case .null: try container.encodeNil()
-        }
-    }
-
-    var foundationValue: Any {
-        switch self {
-        case .object(let values): values.mapValues(\.foundationValue)
-        case .array(let values): values.map(\.foundationValue)
-        case .string(let value): value
-        case .number(let value): value
-        case .bool(let value): value
-        case .null: NSNull()
-        }
-    }
-}
 
 @MainActor
 final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProviding {
@@ -115,8 +14,9 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
             ?? Bundle.main.object(forInfoDictionaryKey: "PokeAIldayAPIBaseURL") as? String
             ?? "https://api.pokeailday.example"
     )!
-    private let defaults = UserDefaults.standard
-    private let sessionKey = "pokeailday.device-session"
+    private let defaults: UserDefaults
+    private let transport: URLSession
+    private let sessionKey: String
     private let versionKey = "pokeailday.game-save-version"
     private let sessionExpiryKey = "pokeailday.device-session-expiry"
     private var sessionRefreshTask: Task<Void, Error>?
@@ -139,17 +39,26 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     private(set) var isSignedIn = false
     private(set) var hasConflict = false
     private(set) var syncMessage: String?
+    private(set) var connectionPhase: GameConnectionPhase = .local
+    private let reviewRequiredKey = "pokeailday.restore-review-required"
+    var requiresSaveReview: Bool { defaults.bool(forKey: reviewRequiredKey) }
 
-    private override init() {
+    init(defaults: UserDefaults = .standard, transport: URLSession = .shared, sessionKey: String = "pokeailday.device-session") {
+        self.defaults = defaults
+        self.transport = transport
+        self.sessionKey = sessionKey
         super.init()
         isSignedIn = Keychain.read(key: sessionKey) != nil && (defaults.object(forKey: sessionExpiryKey) as? Date ?? .distantPast) > Date()
         hasConflict = defaults.data(forKey: conflictKey) != nil
         syncMessage = defaults.string(forKey: syncMessageKey)
+        connectionPhase = requiresSaveReview ? .needsReview : (hasConflict ? .conflict : (isSignedIn ? .pending : .local))
     }
 
     func signIn(localState: Data) async throws -> Data? {
         guard !accountOperationInFlight else { throw SyncError.invalidResponse }
         accountOperationInFlight = true
+        defaults.set(true, forKey: reviewRequiredKey)
+        connectionPhase = .checking
         stateRevision += 1
         defer { accountOperationInFlight = false }
         while syncInFlight { try await Task.sleep(for: .milliseconds(50)) }
@@ -164,7 +73,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         guard let code = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value else {
             throw SyncError.invalidCallback
         }
-        let session: DeviceSessionPayload = try await request(path: "/v1/auth/session/exchange", method: "POST", body: ["code": code], token: nil)
+        let session: DeviceSessionPayload = try await request(path: "/v1/auth/session/exchange", method: "POST", rawBody: JSONEncoder().encode(["code": code]), token: nil)
         if accountIdentifier != session.userId {
             for key in [versionKey, syncedHashKey, pendingCommandKey, conflictKey, activityEnabledKey] {
                 defaults.removeObject(forKey: key)
@@ -177,24 +86,40 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         try Keychain.write(session.token, key: sessionKey)
         defaults.set(session.expiresAt, forKey: sessionExpiryKey)
         isSignedIn = true
+        _ = try await inspectExistingSave()
+        return nil
+    }
+
+    /// Read-only restoration probe. A failed GET must never enable a blank-save upload.
+    func inspectExistingSave() async throws -> Bool {
+        stateRevision += 1
+        defaults.set(true, forKey: reviewRequiredKey)
+        connectionPhase = .checking
+        while syncInFlight { try await Task.sleep(for: .milliseconds(50)) }
         let serverSave: GameSavePayload? = try await requestOptional(path: "/v1/game-save", method: "GET")
         if let serverSave {
             defaults.set(serverSave.version, forKey: versionKey)
             let snapshot = try JSONEncoder.syncEncoder.encode(serverSave)
             defaults.set(snapshot, forKey: conflictKey)
             hasConflict = true
+            connectionPhase = .conflict
+            defaults.removeObject(forKey: reviewRequiredKey)
             setSyncMessage("다른 기기 저장본과 비교해 사용할 저장본을 선택해 주세요")
-            return nil
+            return true
         }
-        return nil
+        connectionPhase = .local
+        defaults.removeObject(forKey: reviewRequiredKey)
+        setSyncMessage("저장된 모험이 없습니다. 새 모험을 시작해 주세요")
+        return false
     }
 
     func sync(state: Data) async {
-        guard !activitySyncEnabled else { return }
+        guard !activitySyncEnabled, !requiresSaveReview else { return }
         let fingerprint = Self.fingerprint(state)
         guard !accountOperationInFlight, !hasConflict, !syncInFlight,
               defaults.string(forKey: syncedHashKey) != fingerprint else { return }
         syncInFlight = true
+        connectionPhase = .pending
         defer { syncInFlight = false }
         do {
             try await refreshSessionIfNeeded()
@@ -208,6 +133,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
             let result: GameSavePayload = try await request(path: "/v1/game-save", method: "PUT", rawBody: data, token: token)
             defaults.set(result.version, forKey: versionKey)
             defaults.set(fingerprint, forKey: syncedHashKey)
+            connectionPhase = .connected
             setSyncMessage("동기화 완료")
         } catch SyncError.conflict(let current) {
             if let save = try? JSONDecoder.syncDecoder.decode(GameSavePayload.self, from: current),
@@ -240,9 +166,10 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         defaults.removeObject(forKey: conflictKey)
         defaults.removeObject(forKey: "pokeailday.pre-sync-local-save")
         hasConflict = false
+        connectionPhase = .pending
         setSyncMessage("동기화 대기 중")
         if useServer, let save = try? JSONDecoder.syncDecoder.decode(GameSavePayload.self, from: data) {
-            return try? JSONSerialization.data(withJSONObject: save.state.foundationValue)
+            return try? save.state.encodedContainer()
         }
         Task { await sync(state: defaults.data(forKey: "trainer-game") ?? Data()) }
         return nil
@@ -255,7 +182,8 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     }
 
     func reportSignInFailure() {
-        setSyncMessage("GitHub 로그인에 실패했습니다. 연결 설정을 확인해 주세요")
+        connectionPhase = .needsReview
+        setSyncMessage("계정 연결 또는 저장 확인에 실패했습니다. 연결 상태를 확인하고 다시 시도해 주세요")
     }
 
     func reportDeviceSessionFailure() {
@@ -264,7 +192,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
 
     func fetchBattleInvitations() async throws -> InvitationInbox {
         try await refreshSessionIfNeeded()
-        return try await request(path: "/v1/battle-invitations", method: "GET", body: nil, token: Keychain.read(key: sessionKey))
+        return try await request(path: "/v1/battle-invitations", method: "GET", rawBody: nil, token: Keychain.read(key: sessionKey))
     }
     func fetchPvpBattle() async throws -> PvpBattle? {
         try await refreshSessionIfNeeded()
@@ -301,26 +229,26 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     func sendBattleInvitation(to recipient: UUID, requestID: UUID) async throws -> BattleInvitation {
         try await refreshSessionIfNeeded()
         return try await request(path: "/v1/battle-invitations", method: "POST",
-            body: ["recipientId": recipient.uuidString, "requestId": requestID.uuidString], token: Keychain.read(key: sessionKey))
+            rawBody: JSONEncoder().encode(["recipientId": recipient.uuidString, "requestId": requestID.uuidString]), token: Keychain.read(key: sessionKey))
     }
     func respondBattleInvitation(_ id: UUID, status: BattleInvitation.Status) async throws -> BattleInvitation {
         try await refreshSessionIfNeeded()
         return try await request(path: "/v1/battle-invitations/\(id.uuidString)/response", method: "POST",
-            body: ["status": status.rawValue], token: Keychain.read(key: sessionKey))
+            rawBody: JSONEncoder().encode(["status": status.rawValue]), token: Keychain.read(key: sessionKey))
     }
 
     func fetchDeviceSessions() async throws -> [DeviceInfoPayload] {
         try await refreshSessionIfNeeded()
         guard let token = Keychain.read(key: sessionKey) else { throw SyncError.http(401) }
-        return try await request(path: "/v1/auth/sessions", method: "GET", body: nil, token: token)
+        return try await request(path: "/v1/auth/sessions", method: "GET", rawBody: nil, token: token)
     }
 
     func fetchGamePolicy() async throws -> GamePolicyPayload {
-        try await request(path: "/v1/game-policy", method: "GET", body: nil, token: nil)
+        try await request(path: "/v1/game-policy", method: "GET", rawBody: nil, token: nil)
     }
 
     func fetchWildCatalog() async throws -> WildCatalogPayload {
-        try await request(path: "/v1/store/catalog", method: "GET", body: nil, token: nil)
+        try await request(path: "/v1/store/catalog", method: "GET", rawBody: nil, token: nil)
     }
 
     func recoveryOptions(item: String, state: Data) async throws -> RecoveryItemOptions {
@@ -333,6 +261,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     }
 
     func gameCommand(id: UUID, action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil, controlGeneration: Int64? = nil) async throws -> Data {
+        guard !requiresSaveReview else { throw SyncError.invalidResponse }
         latestBattlePresentation = nil
         commandWasSuperseded = false
         guard !syncInFlight, !hasConflict else { throw SyncError.invalidResponse }
@@ -394,6 +323,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     }
 
     func prepareGameCommand(state: Data) async throws {
+        guard !requiresSaveReview else { throw SyncError.invalidResponse }
         while syncInFlight { try await Task.sleep(for: .milliseconds(50)) }
         if hasPendingGameCommand { return }
         if activitySyncEnabled {
@@ -409,13 +339,9 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     func revokeDeviceSession(_ id: UUID) async throws {
         try await refreshSessionIfNeeded()
         guard let token = Keychain.read(key: sessionKey) else { throw SyncError.http(401) }
-        var request = URLRequest(url: baseURL.appending(path: "/v1/auth/sessions/\(id.uuidString)"))
-        request.httpMethod = "DELETE"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let (_, response) = try await URLSession.shared.data(for: request)
-        guard let response = response as? HTTPURLResponse else { throw SyncError.invalidResponse }
-        if response.statusCode == 401 { clearSessionCredentials() }
-        guard response.statusCode == 204 else { throw SyncError.http(response.statusCode) }
+        let status = try await delete(path: "/v1/auth/sessions/\(id.uuidString)", token: token)
+        if status == 401 { clearSessionCredentials() }
+        guard status == 204 else { throw SyncError.http(status) }
         if id == deviceIdentifier {
             Keychain.delete(key: sessionKey)
             defaults.removeObject(forKey: sessionExpiryKey)
@@ -432,21 +358,18 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         try await refreshSessionIfNeeded()
         guard let token = Keychain.read(key: sessionKey) else { throw SyncError.http(401) }
         let path = deletingAccount ? "/v1/auth/account" : "/v1/auth/sessions"
-        var request = URLRequest(url: baseURL.appending(path: path))
-        request.httpMethod = "DELETE"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let (_, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw SyncError.invalidResponse }
-        guard http.statusCode == 204 || (!deletingAccount && http.statusCode == 401) else { throw SyncError.http(http.statusCode) }
+        let status = try await delete(path: path, token: token)
+        guard status == 204 || (!deletingAccount && status == 401) else { throw SyncError.http(status) }
         if deletingAccount, let pvpOwner { defaults.removeObject(forKey: "pokeailday.pvp-pending.\(pvpOwner.uuidString)") }
         clearSessionCredentials()
-        for key in [versionKey, conflictKey, syncedHashKey, pendingCommandKey, "pokeailday.pre-sync-local-save"] {
+        for key in [versionKey, conflictKey, syncedHashKey, pendingCommandKey, reviewRequiredKey, "pokeailday.pre-sync-local-save"] {
             defaults.removeObject(forKey: key)
         }
         latestBattlePresentation = nil
         latestAuthoritativeState = nil
         defaults.removeObject(forKey: activityEnabledKey)
         hasConflict = false
+        connectionPhase = .local
         setSyncMessage(deletingAccount ? "회원탈퇴가 완료되었습니다." : "로그아웃했습니다. 이 Mac의 펫은 유지됩니다.")
     }
 
@@ -464,7 +387,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
 
     /// Activation is retriable, but never re-uploads an activated save snapshot.
     func activateActivitySync(state: Data) async throws -> Data {
-        guard !hasConflict, !accountOperationInFlight else { throw SyncError.invalidResponse }
+        guard !hasConflict, !accountOperationInFlight, !requiresSaveReview else { throw SyncError.invalidResponse }
         if !activitySyncEnabled { await sync(state: state) }
         if activitySyncEnabled, let latestAuthoritativeState { return latestAuthoritativeState }
         guard !syncInFlight, !hasConflict else { throw SyncError.invalidResponse }
@@ -473,7 +396,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         defer { syncInFlight = false }
         try await refreshSessionIfNeeded()
         guard let token = Keychain.read(key: sessionKey) else { throw SyncError.http(401) }
-        let result: GameSavePayload = try await request(path: "/v1/game/activity/activate", method: "POST", body: nil, token: token)
+        let result: GameSavePayload = try await request(path: "/v1/game/activity/activate", method: "POST", rawBody: nil, token: token)
         let accepted = try acceptServerSave(result)
         defaults.set(true, forKey: activityEnabledKey)
         setSyncMessage("활동 합산 연결됨")
@@ -514,6 +437,10 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         let account = accountIdentifier
         try await refreshSessionIfNeeded()
         let result: GameSavePayload? = try await requestOptional(path: "/v1/game-save", method: "GET")
+        if result != nil, revision == stateRevision, account == accountIdentifier, !syncInFlight, !accountOperationInFlight {
+            connectionPhase = .connected
+            setSyncMessage("연결을 확인했습니다")
+        }
         guard let result, revision == stateRevision, account == accountIdentifier,
               !syncInFlight, !accountOperationInFlight,
               result.version > (defaults.object(forKey: versionKey) as? Int64 ?? 0) || latestAuthoritativeState == nil else { return nil }
@@ -521,6 +448,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     }
 
     func reportActivitySyncFailure() {
+        connectionPhase = .pending
         setSyncMessage("활동 전송 대기 중 · 연결 복구 후 자동 재시도")
     }
 
@@ -536,13 +464,14 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
            result.version > expectedVersion.int64Value {
             defaults.removeObject(forKey: pendingCommandKey)
         }
-        let state = try JSONSerialization.data(withJSONObject: result.state.foundationValue)
+        let state = try result.state.encodedContainer()
         if let game = try? JSONDecoder().decode(TrainerGame.self, from: state) {
             defaults.set(game.activitySyncVersion == 1, forKey: activityEnabledKey)
         }
         defaults.set(result.version, forKey: versionKey)
         latestAuthoritativeState = state
         markSynced(state: state)
+        connectionPhase = .connected
         return state
     }
 
@@ -567,7 +496,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         }
         guard expiresAt.timeIntervalSinceNow < 7 * 24 * 60 * 60 || accountIdentifier == nil else { return }
         let task = Task { @MainActor in
-            let payload: DeviceSessionPayload = try await request(path: "/v1/auth/session/refresh", method: "POST", body: nil, token: token)
+            let payload: DeviceSessionPayload = try await request(path: "/v1/auth/session/refresh", method: "POST", rawBody: nil, token: token)
             guard Keychain.read(key: sessionKey) == token else { throw SyncError.http(401) }
             try Keychain.write(payload.token, key: sessionKey)
             defaults.set(payload.expiresAt, forKey: sessionExpiryKey)
@@ -590,7 +519,8 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
     }
 
     private func authorize(url: URL) async throws -> URL {
-        try await withCheckedThrowingContinuation { continuation in
+        defer { authSession = nil }
+        return try await withCheckedThrowingContinuation { continuation in
             let session = ASWebAuthenticationSession(url: url, callbackURLScheme: "pokeailday") { callback, error in
                 if let error { continuation.resume(throwing: error) }
                 else if let callback { continuation.resume(returning: callback) }
@@ -603,23 +533,40 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         }
     }
 
-    private func request<T: Decodable>(path: String, method: String, body: [String: String]?, token: String?) async throws -> T {
-        let raw = try body.map { try JSONSerialization.data(withJSONObject: $0) }
-        return try await request(path: path, method: method, rawBody: raw, token: token)
+    private func delete(path: String, token: String) async throws -> Int {
+        var request = URLRequest(url: baseURL.appending(path: path))
+        request.httpMethod = "DELETE"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (_, response) = try await transport.data(for: request)
+        guard let response = response as? HTTPURLResponse else { throw SyncError.invalidResponse }
+        return response.statusCode
     }
 
     private func request<T: Decodable>(path: String, method: String, rawBody: Data?, token: String?, queryItems: [URLQueryItem] = []) async throws -> T {
+        guard let data = try await send(path: path, method: method, rawBody: rawBody, token: token, queryItems: queryItems) else {
+            throw SyncError.invalidResponse
+        }
+        return try JSONDecoder.syncDecoder.decode(T.self, from: data)
+    }
+
+    private func requestOptional<T: Decodable>(path: String, method: String) async throws -> T? {
+        try await send(path: path, method: method, rawBody: nil, token: Keychain.read(key: sessionKey), allowsMissing: true)
+            .map { try JSONDecoder.syncDecoder.decode(T.self, from: $0) }
+    }
+
+    private func send(path: String, method: String, rawBody: Data?, token: String?, queryItems: [URLQueryItem] = [], allowsMissing: Bool = false) async throws -> Data? {
         var components = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false)!
         if !queryItems.isEmpty { components.queryItems = queryItems }
         var request = URLRequest(url: components.url!)
         request.httpMethod = method
         request.httpBody = rawBody
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if !allowsMissing { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         AppUpdateIdentity.current.apply(to: &request)
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await transport.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw SyncError.invalidResponse }
-        if response.statusCode == 409 {
+        if allowsMissing, response.statusCode == 404 || response.statusCode == 204 { return nil }
+        if !allowsMissing, response.statusCode == 409 {
             let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any]
             guard let value = envelope?["current"], JSONSerialization.isValidJSONObject(value) else { throw SyncError.http(409) }
             let current = try JSONSerialization.data(withJSONObject: value)
@@ -628,22 +575,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         if response.statusCode == 401, let token, Keychain.read(key: sessionKey) == token { clearSessionCredentials() }
         if response.statusCode == 426 { NotificationCenter.default.post(name: AppUpdateCoordinator.requiredNotification, object: data) }
         guard (200..<300).contains(response.statusCode) else { throw SyncError.http(response.statusCode) }
-        return try JSONDecoder.syncDecoder.decode(T.self, from: data)
-    }
-
-    private func requestOptional<T: Decodable>(path: String, method: String) async throws -> T? {
-        var request = URLRequest(url: baseURL.appending(path: path))
-        request.httpMethod = method
-        let token = Keychain.read(key: sessionKey)
-        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        AppUpdateIdentity.current.apply(to: &request)
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let response = response as? HTTPURLResponse else { throw SyncError.invalidResponse }
-        if response.statusCode == 404 || response.statusCode == 204 { return nil }
-        if response.statusCode == 401, let token, Keychain.read(key: sessionKey) == token { clearSessionCredentials() }
-        if response.statusCode == 426 { NotificationCenter.default.post(name: AppUpdateCoordinator.requiredNotification, object: data) }
-        guard (200..<300).contains(response.statusCode) else { throw SyncError.http(response.statusCode) }
-        return try JSONDecoder.syncDecoder.decode(T.self, from: data)
+        return data
     }
 }
 
@@ -653,33 +585,6 @@ private enum SyncError: Error {
     case http(Int)
     case conflict(Data)
     case pendingCommand
-}
-
-private enum Keychain {
-    static func read(key: String) -> String? {
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.pokeailday.macos", kSecAttrAccount as String: key, kSecReturnData as String: true]
-        var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
-    }
-
-    static func write(_ value: String, key: String) throws {
-        let data = Data(value.utf8)
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.pokeailday.macos", kSecAttrAccount as String: key]
-        let update = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-        if update == errSecItemNotFound {
-            var insert = query
-            insert[kSecValueData as String] = data
-            let status = SecItemAdd(insert as CFDictionary, nil)
-            guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
-        } else if update != errSecSuccess { throw NSError(domain: NSOSStatusErrorDomain, code: Int(update)) }
-    }
-
-    static func delete(key: String) {
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.pokeailday.macos", kSecAttrAccount as String: key]
-        SecItemDelete(query as CFDictionary)
-    }
 }
 
 private extension JSONDecoder {

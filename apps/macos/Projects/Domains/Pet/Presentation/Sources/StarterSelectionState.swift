@@ -17,6 +17,7 @@ struct StarterSelectionState: Equatable {
     private(set) var index = 0
     private(set) var phase: Phase = .choosing
     private(set) var previewedAt: TimeInterval = 0
+    private(set) var confirmationIndex = 0
     var candidate: Candidate { Self.candidates[index] }
 
     mutating func move(to index: Int) {
@@ -26,11 +27,16 @@ struct StarterSelectionState: Equatable {
     mutating func preview(at time: TimeInterval) {
         guard phase == .choosing else { return }
         phase = .preview
+        confirmationIndex = 0
         previewedAt = time
     }
     mutating func back() {
         guard phase == .preview else { return }
         phase = .choosing
+    }
+    mutating func moveConfirmation(to index: Int) {
+        guard phase == .preview else { return }
+        confirmationIndex = min(1, max(0, index))
     }
     mutating func confirm(at time: TimeInterval) -> String? {
         // Separate deliberate confirmation from a double click/second Enter.
