@@ -143,6 +143,14 @@ New server battles pin `expected-damage-v1`; older battles with no policy retain
 
 [HGSS 특성](../domain/battle/abilities.md)은 세이브의 typed `SaveAbility`로 영속화된다. 기존 개체 배정·진화 슬롯 대응·포획 보존은 기존 명령/활동/세이브 트랜잭션과 소유자 잠금 안에서 수행한다. 신규 v3 전투와 PvP만 공통 특성 엔진을 활성화하며 과거 전투 스냅샷과 영수증은 유지한다.
 
+## 첫 실행과 저장 복원 확인
+
+macOS의 첫 포켓몬 진입은 새 모험과 기존 모험 불러오기를 분리한다. `GameSyncClient.inspectExistingSave`는 기존 인증 또는 로그인 후 GET으로 저장 존재 여부를 확인하고 서버 저장이 있으면 기존 충돌 선택 절차를 사용한다. 확인 전·확인 실패 상태는 로컬 `pokeailday.restore-review-required`에 보존하며 서버 쓰기와 활동 활성화를 막는다. 성공한 확인 또는 명시적 로그아웃/탈퇴 시 해당 게이트를 해제한다. 미로그인 새 로컬 모험은 가능하지만 다음 로그인에서 서버 확인을 다시 거쳐야 한다.
+
+빈 파티의 로컬 토큰 기준점은 로컬에 저장할 수 있으나 서버로 업로드하지 않는다. 확인 중 생성 차단, 초기화된 빈 저장으로 기존 저장을 덮어쓰는 UI 차단, 기존 서버 권한/충돌 선택 규칙을 함께 적용한다. 연결 상태는 `GameConnectionPhase`로 표시하고 현재 패널의 다시 확인은 저장·연결 확인에 한정한다. 알 수 없는 결과의 게임 명령을 새 ID로 재발행하지 않는다.
+
+획득 안내 대상 개체 UUID는 로컬 `first-pokemon-guide-id`로 보관한다. 완료/나중에 선택 또는 해당 개체가 없는 저장본으로 복원되면 폐기한다. 이는 클라이언트 안내 상태이며 게임 JSON/API에는 추가하지 않는다. [온보딩 스펙](../specs/2026-11-06-first-pokemon-onboarding.md).
+
 ## Desktop 동행 활동
 
 `POST /v1/game/activity/desktop`은 인증된 기기에서 provider·활동 초·eventId와 선택적 조우 epochId를 받는다. 대화나 입력 내용은 받지 않는다. `desktop_activity`의 계정별 UTC 일일 합계·부분 시간·연속 기기/시각·최근 CLI 시각을 기존 세이브 잠금 안에서 jOOQ로 갱신한다. XP가 발생하면 기존 성장 서비스/JPA 세이브 및 명령 영수증과 같은 트랜잭션에 저장한다. 최초/오프라인/절전 간격을 보상하지 않는다. 이 카운터는 게임 초기화로 일일 상한을 우회하지 않도록 유지한다. 현재 일반 명령 영수증과 동일한 보존 정책을 사용하며 heartbeat는 최대 15초에 한 번 보낸다.

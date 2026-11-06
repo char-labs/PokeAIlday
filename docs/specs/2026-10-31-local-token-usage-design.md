@@ -58,6 +58,11 @@ offline and keeps all conversation content on the machine.
 - `PokeAIlday` composes the reader in an observable store.
 - `PetPresentation` displays the snapshot but knows nothing about file paths.
 
+The app owns one scan through `TokenUsageScan`. A two-second refresh while a
+read is still running is skipped; cancellation suppresses delivery but retains
+ownership until the blocking read finishes. No line-size cutoff is added.
+See [runtime and memory boundaries](../architecture/macos-runtime.md).
+
 ## Non-goals
 
 - OAuth, server quota, pricing, token-cost calculations, user accounts, XP

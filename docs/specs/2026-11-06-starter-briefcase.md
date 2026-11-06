@@ -5,6 +5,8 @@
 > Last verified against code: 2026-11-06
 > Related plan: [구현 계획](../plans/2026-11-06-starter-briefcase.md)
 
+> 첫 진입·선택 후 안내·확인창 키보드 포커스는 [P1 온보딩 스펙](2026-11-06-first-pokemon-onboarding.md)으로 확장했다. 가방 그림과 볼 모션은 이 문서의 기존 정책을 유지한다.
+
 ## Intent
 
 현재 첫 파티 선택의 일반 버튼·아이콘 구성을 가방 속 몬스터볼 세 개를 탐색하는 첫 만남 경험으로 교체한다. 기존 DS 팝오버·도트 글꼴·키보드 조작 체계를 유지한다.
