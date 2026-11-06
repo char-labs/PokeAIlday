@@ -17,7 +17,7 @@ const party = [
     id: "007",
     name: "꼬부기",
     type: "물",
-    text: "세수 한 번 하고 다시 해보자!",
+    text: "세수 한 번 하고 다시 작업해보자!",
   },
   {
     id: "025",
@@ -44,7 +44,7 @@ export default function PartyPreview() {
   return (
     <div className="game-window">
       <div className="game-title">
-        <span>동료를 만나보세요</span>
+        <span>포켓몬을 만나보세요</span>
         <span>WEB PREVIEW</span>
       </div>
       <div className="game-field">
