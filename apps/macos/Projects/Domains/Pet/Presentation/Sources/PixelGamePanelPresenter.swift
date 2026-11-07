@@ -57,14 +57,23 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 hide()
                 return
             }
-            let available = parent.screen?.visibleFrame.size ?? NSScreen.main?.visibleFrame.size ?? CGSize(width: 1440, height: 900)
-            let scale = dualScreen ? HGSSBattlePanelMetrics.scale(visibleSize: available) : 0.625
+            guard let anchor else { return }
+            let rect = parent.convertToScreen(anchor.convert(anchor.bounds, to: nil))
+            let screen = NSScreen.screens.max { a, b in
+                let x = a.frame.intersection(rect), y = b.frame.intersection(rect)
+                return (x.isNull ? 0 : x.width * x.height) < (y.isNull ? 0 : y.width * y.height)
+            } ?? parent.screen ?? NSScreen.main
+            guard let screen else { return }
+            let scale = dualScreen ? HGSSBattlePanelMetrics.scale(visibleSize: screen.visibleFrame.size) : 0.625
+            let metrics = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: scale)
             let view = AnyView(HGSSGameShell(onClose: { [weak self] in self?.dismiss() },
                                            dualScreen: dualScreen, displayScale: scale) { content })
             if let host { host.rootView = view }
             else {
                 let panel = PixelGamePanel()
                 let host = NSHostingView(rootView: view)
+                // The shell owns window dimensions; stale content ideals must not resize it.
+                host.sizingOptions = []
                 host.autoresizingMask = [.width, .height]
                 panel.contentView = host
                 panel.setAccessibilityLabel("PokeAIlday 펫 화면")
@@ -77,35 +86,21 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 panel.parent?.removeChildWindow(panel)
                 parent.addChildWindow(panel, ordered: .above)
             }
-            position()
+            let frame = PixelPanelPlacement.frame(anchor: rect, size: metrics.size, visibleFrame: screen.visibleFrame)
+            if panel.frame != frame { panel.setFrame(frame, display: false) }
+            host?.setFrameSize(metrics.size)
+            host?.layoutSubtreeIfNeeded()
             if !wasVisible {
                 installMonitors(parent: parent)
                 panel.makeKeyAndOrderFront(nil)
             }
         }
 
-        private func position() {
-            guard let anchor, let parent = anchor.window, let panel else { return }
-            let rect = parent.convertToScreen(anchor.convert(anchor.bounds, to: nil))
-            let screen = NSScreen.screens.max { a, b in
-                let x = a.frame.intersection(rect), y = b.frame.intersection(rect)
-                return (x.isNull ? 0 : x.width * x.height) < (y.isNull ? 0 : y.width * y.height)
-            } ?? parent.screen ?? NSScreen.main
-            guard let screen else { return }
-            let scale = dualScreen ? HGSSBattlePanelMetrics.scale(visibleSize: screen.visibleFrame.size) : 0.625
-            host?.rootView = AnyView(HGSSGameShell(onClose: { [weak self] in self?.dismiss() },
-                                                 dualScreen: dualScreen, displayScale: scale) { content })
-            let size = dualScreen
-                ? HGSSBattlePanelMetrics.size(scale: HGSSBattlePanelMetrics.scale(visibleSize: screen.visibleFrame.size))
-                : HGSSGameShell<AnyView>.size
-            panel.setFrame(PixelPanelPlacement.frame(anchor: rect, size: size,
-                                                     visibleFrame: screen.visibleFrame), display: true)
-        }
-
         private func installMonitors(parent: NSWindow) {
             removeMonitors()
             localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown]) { [weak self] event in
                 guard let self else { return event }
+                if NSApp.modalWindow != nil { return event }
                 if event.type == .keyDown {
                     guard event.window === self.panel || event.window === parent else { return event }
                     if GameKeyboardRouter.isTextInput(event.window?.firstResponder) { return event }
@@ -119,17 +114,19 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                     let point = anchor.convert(event.locationInWindow, from: nil)
                     if anchor.bounds.contains(point) { return event }
                 }
-                self.dismiss()
+                if !self.dualScreen { self.dismiss() }
                 return event
             }
             globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
-                self?.dismiss()
+                guard NSApp.modalWindow == nil else { return }
+                guard let self, !self.dualScreen else { return }
+                self.dismiss()
             }
             let center = NotificationCenter.default
             for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification] {
-                observe(center, name: name, object: parent) { [weak self] in self?.position() }
+                observe(center, name: name, object: parent) { [weak self] in self?.synchronize() }
             }
-            observe(center, name: NSApplication.didChangeScreenParametersNotification) { [weak self] in self?.position() }
+            observe(center, name: NSApplication.didChangeScreenParametersNotification) { [weak self] in self?.synchronize() }
             observe(center, name: NSApplication.didHideNotification) { [weak self] in self?.dismiss() }
             observe(center, name: NSWindow.willCloseNotification, object: parent) { [weak self] in self?.dismiss() }
             observe(NSWorkspace.shared.notificationCenter, name: NSWorkspace.willSleepNotification) { [weak self] in self?.dismiss() }

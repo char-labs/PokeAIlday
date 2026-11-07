@@ -50,7 +50,7 @@ public extension RecoveryItemOptions {
                 return RecoveryMoveOption(slot: slot, name: MoveDisplayName.name(for: move), pp: move.pp, maxPP: move.maxPP, canUse: reason == nil, reason: reason)
             }
             let reason = !stock ? "NO_STOCK" : item.category == .pp ? (moves.contains { $0.canUse } ? nil : "NO_ELIGIBLE_MOVE") : pet.localRecoveryReason(item)
-            return RecoveryTargetOption(pokemonId: pet.id, canUse: reason == nil, reason: reason, moves: moves)
+            return RecoveryTargetOption(pokemonId: pet.id, canUse: reason == nil, reason: reason, moves: item.category == .pp ? moves : [])
         })
     }
 }

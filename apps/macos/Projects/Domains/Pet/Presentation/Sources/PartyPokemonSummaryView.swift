@@ -10,6 +10,8 @@ struct PartyPokemonSummaryView: View {
     let onHeal: () -> Void
     let onChooseActive: () -> Void
     let canChooseActive: Bool
+    var onEvolve: (() -> Void)? = nil
+    var spriteScale: CGFloat = 1
     var onLearn: ((Int, Int) -> Void)? = nil
     var learningFeedback: String? = nil
     @State private var hidesLearning = false
@@ -49,7 +51,7 @@ struct PartyPokemonSummaryView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let sprite {
                     Image(nsImage: sprite).resizable().interpolation(.none).scaledToFit()
-                        .frame(width: 102, height: 102).accessibilityHidden(true)
+                        .frame(maxWidth: 160, maxHeight: 160).layoutPriority(-1).scaleEffect(spriteScale).accessibilityHidden(true)
                 }
                 if pokemon.hp == 0 {
                     Text("기절").font(HGSS.font(16))
@@ -63,13 +65,17 @@ struct PartyPokemonSummaryView: View {
               .frame(width: HGSS.ds(100))
               .foregroundStyle(HGSS.ink)
             }
-            Spacer(minLength: 0)
+            .frame(maxHeight: .infinity, alignment: .top)
             HStack {
                 Button("포켓몬으로") { onBack() }
                 Spacer()
                 Button("회복 도구") { onHeal() }
-                Button(isActive ? "현재 대표 펫" : "대표 펫으로 변경") { onChooseActive() }
-                    .disabled(isActive || !canChooseActive)
+                if let onEvolve {
+                    Button("진화 시작", action: onEvolve).disabled(!canChooseActive)
+                } else {
+                    Button(isActive ? "현재 대표 펫" : "대표 펫으로 변경") { onChooseActive() }
+                        .disabled(isActive || !canChooseActive)
+                }
             }
         }
         .padding(6)
@@ -147,13 +153,19 @@ struct PartyPokemonSummaryView: View {
             if page == .condition {
                 HStack(spacing: 6) {
                     Text("EXP").font(HGSS.font(12)).foregroundStyle(HGSS.ink)
-                    ProgressView(value: experienceProgress)
-                        .tint(Color(red: 0.15, green: 0.55, blue: 1))
-                        .accessibilityLabel("다음 레벨까지 경험치")
+                    Canvas { context, size in
+                        context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(HGSS.slate.opacity(0.25)))
+                        let width = floor(size.width * experienceProgress / 2) * 2
+                        context.fill(Path(CGRect(x: 0, y: 0, width: width, height: size.height)), with: .color(Color(red: 48 / 255, green: 112 / 255, blue: 224 / 255)))
+                        context.fill(Path(CGRect(x: 0, y: 0, width: width, height: 2)), with: .color(Color(red: 128 / 255, green: 184 / 255, blue: 248 / 255)))
+                    }
+                    .frame(height: 8)
+                    .accessibilityLabel("다음 레벨까지 경험치")
+                    .accessibilityValue("\(Int(experienceProgress * 100))퍼센트")
                 }
                 .padding(6).background(.white)
             } else {
-            Text(page == .stats ? "개체값: " + (pokemon.serverStats?.ivs.map(String.init).joined(separator: "/") ?? "기록 없음") : "↑↓ 선택 · Enter 설명 · ←→ 탭")
+            Text(page == .stats ? "개체값: " + (pokemon.serverStats?.ivs.map(String.init).joined(separator: "/") ?? "기록 없음") : "↑↓ 기술 · Enter 설명")
                 .font(HGSS.text(.secondary)).foregroundStyle(HGSS.ink)
                 .padding(6).frame(maxWidth: .infinity, alignment: .leading)
                 .background(.white)

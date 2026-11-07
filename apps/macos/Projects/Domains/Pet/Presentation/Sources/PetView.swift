@@ -68,6 +68,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var restoreAttempted = false
     @State private var rosterReleaseChoice: UUID?
     @State private var showsGymForfeitConfirmation = false
+    @State private var showsRestoreConfirmation = false
+    @State private var confirmationCursor = 0
     @State private var storeCategory: InventoryCategory = .balls
     @State private var bagCategory: InventoryCategory = .medicine
     @State private var localPlaybackFrame: BattleAnimationFrame?
@@ -82,7 +84,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var menuCursor = 0
     @State private var battleCursor = 0
     @State private var shopNotice: String?
-    @State private var learnedMoveNotice: String?
+    @State private var learnedMoveNotice: [String] = []
     @State private var deferredLearningID: Int?
     @State private var evolutionTask: Task<Void, Never>?
     @State private var evolutionKeyMonitor: Any?
@@ -197,6 +199,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .onAppear {
             if store.game.active == nil { showsStatus = true }
         }
+        .onChange(of: store.game.pokemon) { old, current in
+            for pokemon in current where pokemon.id != store.game.activeID {
+                if let previous = old.first(where: { $0.id == pokemon.id }), previous.moves != pokemon.moves {
+                    showLearnedMoveNotice(previous: previous.moves, current: pokemon.moves, pokemonName: pokemon.name)
+                }
+            }
+        }
         .onChange(of: store.connectionIssue) { _, issue in
             if issue != nil { showsConnectionPanel = true; showsStatus = true }
         }
@@ -227,7 +236,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 isEvolving = false
                 completedEvolutionName = nil
                 showsPetCompletionEffect = false
-                learnedMoveNotice = nil
+                learnedMoveNotice = []
                 destination = .party
                 showsPartySummary = false
                 selectedRecoveryItem = nil
@@ -244,8 +253,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 showsStatus = true
             }
         }
-        .onChange(of: store.game.active?.moves) { old, new in
-            showLearnedMoveNotice(previous: old, current: new)
+        .onChange(of: store.game.active) { old, new in
+            guard let old, let new, old.id == new.id, old.learning?.pending.isEmpty == false else { return }
+            showLearnedMoveNotice(previous: old.moves, current: new.moves)
         }
         .onAppear { if let route = store.notificationRoute { applyNotificationRoute(route) } }
         .onChange(of: store.notificationMessage) { _, message in
@@ -314,13 +324,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private func spriteView(_ name: String, size: CGFloat, maxWidth: CGFloat? = nil) -> some View {
         if let image = sprite(name) {
             let width = maxWidth ?? size
-            let scale = maxWidth.map { maxWidth in
-                EvolutionSpriteSizing.scale(for: name, canvas: CGSize(width: maxWidth, height: size)) {
-                    spriteMetrics($0) ?? sprite($0).map { image in
-                        SpriteDisplayMetrics(size: image.size, opaquePixels: Int(image.size.width * image.size.height))
-                    }
-                }
-            } ?? 1
+            let scale = spriteScale(name, width: width, height: size)
             Image(nsImage: image)
                 .interpolation(.none)
                 .resizable()
@@ -334,25 +338,31 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
     }
 
-    private func desktopPetSprite(_ name: String) -> some View {
-        let isDancing = store.isAgentActive && !reduceMotion
-        return Group {
-            if let image = sprite(name) {
-                Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
-            } else {
-                Text(String(name.prefix(1)))
+    private func spriteScale(_ name: String, width: CGFloat, height: CGFloat) -> CGFloat {
+        EvolutionSpriteSizing.scale(for: name, canvas: CGSize(width: width, height: height)) {
+            spriteMetrics($0) ?? sprite($0).map {
+                SpriteDisplayMetrics(size: $0.size, opaquePixels: Int($0.size.width * $0.size.height))
             }
         }
-            .frame(width: 88, height: 80)
-            .offset(y: 8)
-            .offset(y: isDancing ? -6 : 0)
-            .rotationEffect(.degrees(isDancing ? 4 : 0))
-            .animation(
-                isDancing
-                    ? .easeInOut(duration: 0.18).repeatForever(autoreverses: true)
-                    : .easeOut(duration: 0.16),
-                value: isDancing
-            )
+    }
+
+    private func desktopPetSprite(_ name: String) -> some View {
+        let dancing = store.isAgentActive && !reduceMotion
+        return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !dancing)) { context in
+            let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.36) / 0.36
+            let bounce = dancing ? (1 - cos(phase * 2 * .pi)) / 2 : 0
+            Group {
+                if sprite(name) != nil {
+                    spriteView(name, size: PetSurfaceMetrics.spriteCanvas.height, maxWidth: PetSurfaceMetrics.spriteCanvas.width)
+                } else {
+                    Text(String(name.prefix(1)))
+                }
+            }
+            .frame(width: PetSurfaceMetrics.spriteCanvas.width, height: PetSurfaceMetrics.spriteCanvas.height)
+            .offset(y: 8 - bounce * 6)
+            .rotationEffect(.degrees(bounce * 4))
+            .transaction { $0.animation = nil }
+        }
     }
 
     private var popoverPrompt: String {
@@ -391,7 +401,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private func menuTitle(_ destination: PopoverDestination) -> String {
         if store.isLocalOnly && destination == .account { return "저장·설정" }
-        if store.isLocalOnly && destination == .battle { return "야생 배틀" }
+        if store.isLocalOnly && destination == .battle { return "배틀" }
         return destination.title
     }
 
@@ -402,11 +412,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             } else if let completedEvolutionName {
                 evolutionCompletionScene(completedEvolutionName)
             } else {
-            if store.game.active?.progression.pendingEvolution != nil && !usesBattleCanvas {
+            if store.game.active?.progression.pendingEvolution != nil && showsMainMenu {
                 Button("진화 시작") { startEvolution() }
                     .disabled(store.game.battle != nil || store.gameCommandInFlight)
             }
-            if !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas {
+            if selectedRecoveryItem == nil && !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas {
             HStack {
                 HStack(spacing: 8) {
                     HGSSMenuIcon(resource: showsMainMenu ? PopoverDestination.allCases[menuCursor].icon : destination.icon)
@@ -438,6 +448,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
               }
               .padding(12)
               Spacer(minLength: 0)
+            } else if let item = selectedRecoveryItem, !usesBattleCanvas {
+                recoverySelection(item).frame(width: 512, height: 384)
             } else if usesSummaryCanvas {
                 partyContent
             } else if usesStarterCanvas {
@@ -485,7 +497,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             }
-            if !usesItemCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas {
+            if selectedRecoveryItem == nil && !usesItemCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas {
             HGSSPromptBar(text: popoverPrompt) {
                     if selectedRecoveryItem != nil { selectedRecoveryItem = nil }
                     else if showsPartySummary { showsPartySummary = false }
@@ -495,7 +507,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
             }
         }
-        .padding(usesItemCanvas || usesPartyCanvas || usesSummaryCanvas || usesBattleCanvas || usesStarterCanvas ? 0 : 4)
+        .padding(selectedRecoveryItem != nil || usesItemCanvas || usesPartyCanvas || usesSummaryCanvas || usesBattleCanvas || usesStarterCanvas ? 0 : 4)
         .background(HGSS.aqua, in: HGSSFrame(radius: HGSS.Radius.panel))
         .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.slate, lineWidth: 2) }
         .font(HGSS.font(16))
@@ -518,20 +530,24 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             } else if let message = routeMessage {
                 VStack(spacing: 12) { Text(message).font(HGSS.text()); Button("확인") { routeMessage = nil } }
                     .padding(20).frame(width: 440).background(HGSS.paper)
-            } else if store.game.battle == nil, !isEvolving,
+            } else if let message = learnedMoveNotice.first {
+                Button { learnedMoveNotice.removeFirst() } label: {
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        HGSSBattleMessageBox(text: message).frame(width: 512, height: 96)
+                    }.frame(width: 512, height: 384).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .gameKeyboard(priority: 80) { key in
+                    if key == .confirm || key == .cancel || key == .back { learnedMoveNotice.removeFirst() }
+                    return true
+                }
+            } else if store.game.battle == nil, !isEvolving, !usesSummaryCanvas,
                let pet = store.game.pokemon.first(where: { $0.id == notificationLearningTarget && $0.learning?.pending.first != nil }) ?? store.game.pokemon.first(where: { $0.learning?.pending.first != nil }),
                let move = pet.learning?.pending.first, move.moveId != deferredLearningID {
                 MoveLearningPanel(pokemon: pet, move: move,
                     onLearn: { id, slot in store.chooseLearnedMove(pokemonID: pet.id, moveID: id, replacing: slot) },
                     onLater: { deferredLearningID = move.moveId }, feedback: store.battleFeedback)
-            } else if let learnedMoveNotice {
-                VStack(spacing: 16) {
-                    Text(learnedMoveNotice).font(HGSS.text())
-                    Button("확인") { self.learnedMoveNotice = nil }
-                }
-                .padding(20).frame(width: 440)
-                .background(HGSSFrame().fill(HGSS.paper))
-                .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
             }
         }
         .gameKeyboard(handle: handleGameKey)
@@ -543,11 +559,41 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             battleCursor = 0
             if next == .party, selectedPartyID == nil { selectedPartyID = store.game.activeID }
         }
-        .confirmationDialog("관장전을 포기하시겠습니까?", isPresented: $showsGymForfeitConfirmation, titleVisibility: .visible) {
-            Button("포기하고 패배 처리", role: .destructive) { store.forfeitGym(); battleMenu = "main" }
-            Button("계속 싸운다", role: .cancel) {}
-        } message: {
-            Text("배지는 지급되지 않습니다. 회복 후 같은 관장에게 다시 도전할 수 있습니다.")
+        .overlay {
+            if showsGymForfeitConfirmation {
+                VStack(spacing: 18) {
+                    Text("관장전을 포기하시겠습니까?").font(HGSS.font(22))
+                    Text("배지는 지급되지 않습니다.").font(HGSS.font(18))
+                    HStack {
+                        Button("계속 싸운다") { showsGymForfeitConfirmation = false }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 0))
+                        Button("포기한다") {
+                            showsGymForfeitConfirmation = false
+                            store.forfeitGym(); battleMenu = "main"; destination = .badges
+                        }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 1))
+                    }
+                }.padding(24).background(HGSS.paper)
+                    .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+                    .buttonStyle(HGSSButtonStyle())
+                    .gameKeyboard(priority: 80) { key in
+                        handleConfirmationKey(key, restore: false)
+                    }
+            } else if showsRestoreConfirmation {
+                VStack(spacing: 18) {
+                    Text("백업으로 모험을 복원할까요?")
+                        .font(HGSS.font(22))
+                    Text("선택한 백업으로 교체합니다. 현재 모험은 직전 백업으로 보존됩니다.")
+                        .font(HGSS.font(18)).fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Button("취소") { showsRestoreConfirmation = false }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 0))
+                        Button("파일 선택") { showsRestoreConfirmation = false; store.importLocalSave() }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 1))
+                    }
+                }.padding(24).frame(width: 440).background(HGSS.paper)
+                    .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+                    .buttonStyle(HGSSButtonStyle())
+                    .gameKeyboard(priority: 80) { key in
+                        handleConfirmationKey(key, restore: true)
+                    }
+            }
         }
         .confirmationDialog(
             rosterReleaseDialogTitle,
@@ -600,14 +646,29 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
     }
 
-    private func showLearnedMoveNotice(previous: [GameMove]?, current: [GameMove]?) {
-        guard let previous, let current, let pet = store.game.active else { return }
+    private func handleConfirmationKey(_ key: GameKey, restore: Bool) -> Bool {
+        switch key {
+        case .left, .up: confirmationCursor = 0
+        case .right, .down: confirmationCursor = 1
+        case .cancel, .back:
+            showsRestoreConfirmation = false; showsGymForfeitConfirmation = false
+        case .confirm:
+            showsRestoreConfirmation = false; showsGymForfeitConfirmation = false
+            if confirmationCursor == 1 {
+                if restore { store.importLocalSave() }
+                else { store.forfeitGym(); battleMenu = "main"; destination = .badges }
+            }
+        default: break
+        }
+        return true
+    }
+
+    private func showLearnedMoveNotice(previous: [GameMove]?, current: [GameMove]?, pokemonName: String? = nil) {
+        guard let previous, let current, let name = pokemonName ?? store.game.active?.name else { return }
         let previousNames = Set(previous.map(\.name))
         let added = current.filter { !previousNames.contains($0.name) }
         guard !added.isEmpty else { return }
-        let pokemon = LearningText.subject(PokemonDisplayName.name(for: pet.name))
-        let moves = added.map { MoveDisplayName.name(for: $0) }.joined(separator: ", ")
-        learnedMoveNotice = "\(pokemon) 새로\n\(LearningText.object(moves)) 배웠다!"
+        learnedMoveNotice = MoveLearningReceipt.messages(pokemon: PokemonDisplayName.name(for: name), previous: previous, current: current)
         showsStatus = true
     }
 
@@ -673,8 +734,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
             return true
         }
-        if destination == .battle, isGymBattle,
-           battleMenu == "party" || store.game.battle?.gym?.awaitingSwitch == true {
+        if destination == .battle, (isGymBattle || store.isLocalOnly),
+           battleMenu == "party" || store.game.battle?.awaitsPlayerSwitch == true {
             guard !isBattlePlaying else { return true }
             let members = store.game.pokemon
             let selectable = members.indices.filter { members[$0].hp > 0 && members[$0].id != store.game.activeID }
@@ -712,7 +773,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                         case .down: next = current == 0 ? 2 : current
                         default: next = GameGridNavigation.move(key, index: current, count: 4)
                         }
-                        if enabledBattleSlots(pet).contains(next) { battleCursor = next }
+                        let enabled = enabledBattleSlots(pet)
+                        if enabled.contains(next) { battleCursor = next }
+                        else if key == .left || key == .right {
+                            let lower = enabled.filter { $0 > 0 }
+                            battleCursor = GameListNavigation.move(key, index: current, selectable: lower)
+                        } else if key == .down, let lower = enabled.first(where: { $0 > 0 }) {
+                            battleCursor = lower
+                        }
                     } else {
                         battleCursor = GameGridNavigation.move(key, index: selectedBattleSlot(pet), count: battleOptionCount(pet),
                                                                selectable: enabledBattleSlots(pet))
@@ -725,22 +793,28 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         return false
     }
 
+    private func battleAvailableMoves(_ pet: GamePokemon) -> [GameMove] {
+        guard store.isLocalOnly, let battle = store.game.battle else { return pet.moves }
+        return LocalBattleMoveAvailability.moves(pokemon:pet,opponent:battle.wild,
+            conditions:battle.playerConditions ?? [:],opponentConditions:battle.opponentConditions ?? [:])
+    }
+
     private func canUseBattleStruggle(_ pet: GamePokemon) -> Bool {
-        (store.isLocalOnly || isGymBattle) ? GymMoveEligibility.canUseStruggle(pet.moves) : pet.moves.allSatisfy { $0.pp == 0 }
+        (store.isLocalOnly || isGymBattle) ? GymMoveEligibility.canUseStruggle(battleAvailableMoves(pet)) : battleAvailableMoves(pet).allSatisfy { $0.pp == 0 }
     }
 
     private func battleOptionCount(_ pet: GamePokemon) -> Int {
         if store.battleControlledElsewhere { return 1 }
         if store.game.pendingEncounter != nil { return 2 }
-        return battleMenu == "moves" ? pet.moves.count + (canUseBattleStruggle(pet) ? 2 : 1) : 4
+        return battleMenu == "moves" ? battleAvailableMoves(pet).count + (canUseBattleStruggle(pet) ? 2 : 1) : 4
     }
 
     private func enabledBattleSlots(_ pet: GamePokemon) -> [Int] {
         if store.battleControlledElsewhere { return [0] }
         if store.game.pendingEncounter != nil { return [0, 1] }
         if battleMenu == "moves" {
-            var slots = pet.moves.indices.filter { pet.hp > 0 && pet.moves[$0].pp > 0 && (isGymBattle ? GymMoveEligibility.isExecutable(pet.moves[$0]) : pet.moves[$0].supported != false) }
-            if canUseBattleStruggle(pet), pet.hp > 0 { slots.append(pet.moves.count) }
+            var slots = battleAvailableMoves(pet).indices.filter { pet.hp > 0 && battleAvailableMoves(pet)[$0].pp > 0 && (isGymBattle ? GymMoveEligibility.isExecutable(battleAvailableMoves(pet)[$0]) : battleAvailableMoves(pet)[$0].supported != false) }
+            if canUseBattleStruggle(pet), pet.hp > 0 { slots.append(battleAvailableMoves(pet).count) }
             slots.append(battleOptionCount(pet) - 1) // Returning never executes a move.
             return slots
         }
@@ -761,7 +835,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         if store.game.pendingEncounter != nil {
             if index == 0 { battleMenu = "main"; store.startBattle() } else { store.runAway() }
         } else if battleMenu == "moves" {
-            if index < pet.moves.count { store.useMove(at: index) }
+            if index < battleAvailableMoves(pet).count { store.useMove(at: index) }
             else if index == battleOptionCount(pet) - 1 { battleMenu = "main"; battleCursor = 0 }
             else { store.useMove(at: -1) }
         } else {
@@ -769,7 +843,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             case 0: battleMenu = "moves"; battleCursor = 0
             case 1: battleMenu = "bag"
             case 2:
-                if isGymBattle { showsGymForfeitConfirmation = true }
+                if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true }
                 else if store.isLocalOnly || store.game.activitySyncVersion == 1 { store.runAway() }
             case 3:
                 if isGymBattle { battleMenu = "party"; battleCursor = 0 } else { destination = .party }
@@ -781,12 +855,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private var partyContent: some View {
       Group {
         if showsPartySummary, let selected = store.game.pokemon.first(where: { $0.id == selectedPartyID }) {
-            PartyPokemonSummaryView(pokemon: selected, sprite: sprite(selected.name),
+            PartyPokemonSummaryView(pokemon: selected, sprite: HGSSBattleSpriteStore.image(name: selected.name, back: false) ?? sprite(selected.name),
                 isActive: selected.id == store.game.activeID,
                 onBack: { showsPartySummary = false },
                 onHeal: { bagRecoveryOnly = true; destination = .bag },
                 onChooseActive: { store.chooseActive(selected.id) },
                 canChooseActive: store.game.battle == nil,
+                onEvolve: selected.id == store.game.activeID && selected.progression.pendingEvolution != nil ? { startEvolution() } : nil,
                 onLearn: { moveID, slot in store.chooseLearnedMove(pokemonID: selected.id, moveID: moveID, replacing: slot) },
                 learningFeedback: store.battleFeedback)
         } else {
@@ -838,9 +913,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             onCandidateChange: { starterCandidate.move(to: $0) }) { species in
             guard store.canChooseStarter, store.game.pokemon.isEmpty, !store.gameCommandInFlight,
                   !store.accountOperationInFlight, !updateState.blocksGameplay else { return false }
-            store.chooseStarter(species)
-            if !store.game.pokemon.isEmpty { starterCandidate = StarterSelectionState() }
-            return !store.game.pokemon.isEmpty
+            Task { await store.prepareStarter(species) }
+            return true
         }
     }
 
@@ -848,7 +922,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         if store.isLocalOnly {
             AdventureChoicePanel(title: "모험을 시작할까요?", message: "함께 모험할 첫 포켓몬을 골라 주세요.",
                 actions: [.init(id: "new", title: "새 모험", enabled: store.canChooseStarter) { startsNewAdventure = true },
-                          .init(id: "backup", title: "백업 불러오기") { store.importLocalSave() },
+                          // Manual backup UI is reserved for a later release.
+                          // .init(id: "backup", title: "백업 불러오기") { confirmationCursor = 0; showsRestoreConfirmation = true },
                           .init(id: "dismiss", title: "나중에") { showsStatus = false }])
         } else {
         // Online onboarding is retained but hidden in local v0.1.0.
@@ -873,11 +948,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     @ViewBuilder private func firstPokemonGuide(_ species: String) -> some View {
         if store.isLocalOnly {
-            AdventureChoicePanel(title: "\(PokemonDisplayName.name(for: species))를 선택했어요!",
+            AdventureChoicePanel(title: "\(LearningText.object(PokemonDisplayName.name(for: species))) 선택했어요!",
                 message: "Claude Code·Codex의 로컬 토큰으로 성장해요.\nClaude·ChatGPT 앱 활동도 성장에 반영해요. 대화 내용이나 앱의 토큰은 수집하지 않아요.",
                 pokemon: species, actions: [.init(id: "start", title: "모험 시작") { store.dismissFirstPokemonGuide() }])
         } else {
-        AdventureChoicePanel(title: "\(PokemonDisplayName.name(for: species))를 선택했어요!",
+        AdventureChoicePanel(title: "\(LearningText.object(PokemonDisplayName.name(for: species))) 선택했어요!",
             message: "CLI: Claude Code·Codex 로컬 토큰으로 성장해요.\nDesktop: 로그인·온라인 중 앱 활동으로 성장해요. 대화 토큰은 측정하지 않아요.",
             detail: store.connectionPhase.title + (store.isSignedIn ? " · AI 작업을 시작해 보세요." : " · 로그인하면 온라인 모험을 이어갈 수 있어요."),
             pokemon: species, busy: store.accountOperationInFlight,
@@ -894,7 +969,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @ViewBuilder private var connectionPanel: some View {
         if store.isLocalOnly {
             AdventureChoicePanel(title: "로컬 저장", message: store.connectionIssue ?? "이 Mac에 모험을 저장합니다.",
-                actions: [.init(id: "close", title: "닫기") { showsConnectionPanel = false; store.dismissConnectionIssue() }])
+                actions: [
+                    .init(id: "retry", title: "저장 다시 확인") { store.retryLocalSave() },
+                    .init(id: "close", title: "닫기") { showsConnectionPanel = false; store.dismissConnectionIssue() }
+                ])
         } else {
         AdventureChoicePanel(title: store.connectionPhase.title,
             message: store.connectionIssue ?? store.syncStatus ?? "연결과 저장 상태를 확인할 수 있어요.",
@@ -915,7 +993,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         if store.game.requiresRosterCapacityResolution(maximumPokemonCount: store.rosterMaximumPokemonCount) {
             Divider()
             if let pending = store.game.pendingCapturedPokemon {
-                Text("새로 잡은 \(PokemonDisplayName.name(for: pending.name))을 보관하려면 한 마리를 놓아주세요")
+                Text("새로 잡은 \(LearningText.object(PokemonDisplayName.name(for: pending.name))) 보관하려면 한 마리를 놓아주세요")
                     .font(HGSS.font(14, bold: true))
                 HStack {
                     Button("새 포켓몬 놓아주기", role: .destructive) { rosterReleaseChoice = pending.id }
@@ -1049,7 +1127,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     }
                 if let item = selectedRecoveryItem {
                     recoverySelection(item).frame(width: 512, height: 384)
-                } else if isGymBattle && (battleMenu == "party" || store.game.battle?.gym?.awaitingSwitch == true), !isBattlePlaying, !store.battleControlledElsewhere {
+                } else if (isGymBattle || store.isLocalOnly) && (battleMenu == "party" || store.game.battle?.awaitsPlayerSwitch == true), !isBattlePlaying, !store.battleControlledElsewhere {
                     gymPartyPicker
                 } else if battleMenu == "bag", !isBattlePlaying, store.game.battle != nil, !store.battleControlledElsewhere {
                     battleInventory
@@ -1062,10 +1140,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         } else {
             VStack(spacing: 20) {
                 Spacer()
-                if let pet = store.game.active, let image = sprite(pet.name) {
-                    Image(nsImage: image)
-                        .resizable().interpolation(.none).scaledToFit()
-                        .frame(width: 112, height: 112)
+                if let pet = store.game.active, sprite(pet.name) != nil {
+                    spriteView(pet.name, size: 112, maxWidth: 112)
                         .accessibilityLabel(PokemonDisplayName.name(for: pet.name))
                 }
                 Text("다음 만남을 기다리고 있어요")
@@ -1092,33 +1168,132 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @MainActor private func playLocalDamage() async {
         localPlaybackFrame = nil
         localPlaybackBusy = false
-        guard let step = store.localBattleSteps.first,
-              let playerHP = step.initialPlayerHP, let opponentHP = step.initialOpponentHP,
-              step.move != nil || playerHP != step.player.hp || opponentHP != step.opponent.hp else { return }
+        guard let step = store.localBattleSteps.first else { return }
+        let animatedMove = step.playsMoveAnimation ? step.move : nil
+        if let isPlayer = step.faintedSideIsPlayer {
+            localPlaybackBusy = true
+            defer { localPlaybackFrame = nil; localPlaybackBusy = false }
+            for tick in 0...30 {
+                guard !Task.isCancelled else { return }
+                localPlaybackFrame = LocalFaintFeedback.frame(player: step.player, opponent: step.opponent,
+                    message: step.message, isPlayer: isPlayer, tick: tick, reducedMotion: reduceMotion)
+                do { try await Task.sleep(for: .milliseconds(17)) } catch { return }
+            }
+            return
+        }
+        if let change = step.statChange, change.amount != 0 {
+            localPlaybackBusy = true
+            defer { localPlaybackFrame = nil; localPlaybackBusy = false }
+            let direction: HGSSStatStageEffects.Direction = change.amount > 0 ? .increase : .decrease
+            let timeline = HGSSStatStageEffects.timeline(direction: direction)
+            let statClock = ContinuousClock()
+            let statStart = statClock.now
+            for tick in 0..<timeline.duration {
+                guard !Task.isCancelled else { return }
+                var frame = BattleAnimationFrame(player: step.player, opponent: step.opponent)
+                frame.message = step.message
+                frame.statStage = .init(isPlayer: change.isPlayer, direction: direction, frame: reduceMotion ? 18 : tick)
+                frame.weatherMotion = !reduceMotion
+                localPlaybackFrame = frame
+                do { try await statClock.sleep(until:statStart.advanced(by:.nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
+            }
+            return
+        }
+        if let award = step.experienceAward {
+            guard !reduceMotion, award.pokemonID == step.player.id,
+                  award.finalNormalizedExperience > award.initialNormalizedExperience else { return }
+            localPlaybackBusy = true
+            defer { localPlaybackFrame = nil; localPlaybackBusy = false }
+            let timeline = BattleExperienceTimeline(initial: award.initialNormalizedExperience, final: award.finalNormalizedExperience)
+            for tick in 0...timeline.duration {
+                guard !Task.isCancelled else { return }
+                var frame = BattleAnimationFrame(player: step.player, opponent: step.opponent)
+                frame.message = step.message
+                frame.playerExperienceFraction = timeline.fraction(at: tick)
+                if step.opponent.hp == 0 { frame.opponentOpacity = 0 }
+                localPlaybackFrame = frame
+                do { try await Task.sleep(for: .milliseconds(17)) } catch { return }
+            }
+            return
+        }
+        guard let playerHP = step.initialPlayerHP, let opponentHP = step.initialOpponentHP,
+              animatedMove != nil || playerHP != step.player.hp || opponentHP != step.opponent.hp else { return }
         localPlaybackBusy = true
         defer { localPlaybackFrame = nil; localPlaybackBusy = false }
         // Announce the move first, then scroll HP. This never changes the committed battle result.
-        for tick in 0...48 {
+        let original = animatedMove?.moveId.flatMap {
+            HGSSOriginalMovePlayback.cached(moveID: $0, actorIsPlayer: step.playerActs, animationVariant: step.animationVariant,
+                actorFootDistanceDS: HGSSPokemonPictureMetadata.footDistance(pokemon: step.playerActs ? step.player : step.opponent, back: step.playerActs),
+                targetFootDistanceDS: HGSSPokemonPictureMetadata.footDistance(pokemon: step.playerActs ? step.opponent : step.player, back: !step.playerActs),
+                movePower: animatedMove?.power,
+                actorPicturePoint: HGSSPokemonPictureMetadata.picturePoint(pokemon: step.playerActs ? step.player : step.opponent, back: step.playerActs),
+                targetPicturePoint: HGSSPokemonPictureMetadata.picturePoint(pokemon: step.playerActs ? step.opponent : step.player, back: !step.playerActs),
+                actorShadowHeightDS: HGSSPokemonPictureMetadata.shadowHeight(pokemon: step.playerActs ? step.player : step.opponent, back: step.playerActs),
+                targetShadowHeightDS: HGSSPokemonPictureMetadata.shadowHeight(pokemon: step.playerActs ? step.opponent : step.player, back: !step.playerActs),
+                actorDex: KantoSpecies.species(named:(step.playerActs ? step.player : step.opponent).battleAppearanceName)?.dexNumber,
+                targetDex: KantoSpecies.species(named:(step.playerActs ? step.opponent : step.player).battleAppearanceName)?.dexNumber)
+        }
+        if let original {
+            let candidates = [original.motion.frames.firstIndex(where: { !$0.isEmpty }), original.motion.frames.indices.max(by: { original.motion.frames[$0].count < original.motion.frames[$1].count })].compactMap { $0 }
+            for tick in Set(candidates) {
+                HGSSParticleCompositor.prewarm(samples: original.samples(at: tick), programs: original.programs,
+                    projection: { original.projection(for: $0, at: tick) }, bundle: .main)
+            }
+        }
+        let effectFrames = original.map { $0.duration } ?? (animatedMove == nil ? 0 : 24)
+        let windup = original == nil && animatedMove != nil ? 6 : 0
+        let playbackClock = ContinuousClock()
+        let playbackStart = playbackClock.now
+        let tickNanoseconds: Int64 = original == nil ? 33_333_333 : 16_666_667
+        for tick in 0...(windup + effectFrames + 18) {
             guard !Task.isCancelled else { return }
             var frame = BattleAnimationFrame(player: step.player, opponent: step.opponent)
-            let progress = min(1, max(0, Double(tick - 30) / 18))
+            let progress = min(1, max(0, Double(tick - windup - effectFrames) / 18))
             frame.player.hp = playerHP + Int(Double(step.player.hp - playerHP) * progress)
             frame.opponent.hp = opponentHP + Int(Double(step.opponent.hp - opponentHP) * progress)
             frame.message = step.message
-            if let move = step.move, (6..<30).contains(tick) {
+            if tick < windup + effectFrames {
+                if let before = step.initialPlayerSubstitute { frame.player.battleSubstitute = before }
+                if let before = step.initialOpponentSubstitute { frame.opponent.battleSubstitute = before }
+            }
+            if let move = animatedMove, (windup..<(windup + effectFrames)).contains(tick) {
                 frame.target = step.playerActs ? "opponent" : "player"
                 frame.move = move.name
-                frame.effectProgress = Double(tick - 6) / 24
+                frame.effectProgress = Double(tick - windup) / Double(effectFrames)
+                if let original {
+                    frame.originalMoveID = move.moveId
+                    frame.originalPlayerActs = step.playerActs
+                    frame.originalAnimationVariant = step.animationVariant
+                    frame.originalMovePower = move.power
+                    frame.originalFrame = reduceMotion ? original.duration / 2 : tick - windup
+                    let visual = original.visualFrame(at: frame.originalFrame!, reducedMotion: reduceMotion)
+                    frame.originalVisuals = visual
+                    if step.playerActs {
+                        frame.playerX = visual.actorOffset.x; frame.playerY = visual.actorOffset.y
+                        frame.opponentX = visual.targetOffset.x; frame.opponentY = visual.targetOffset.y
+                    } else {
+                        frame.opponentX = visual.actorOffset.x; frame.opponentY = visual.actorOffset.y
+                        frame.playerX = visual.targetOffset.x; frame.playerY = visual.targetOffset.y
+                    }
+                }
+                frame.weatherMotion = !reduceMotion
                 let effects = ["fire": "flame", "water": "water", "electric": "electric", "grass": "leaf", "ice": "ice", "psychic": "psychic", "ghost": "psychic", "dark": "psychic", "poison": "psychic", "flying": "wing", "dragon": "flame", "bug": "leaf", "ground": "impact", "rock": "impact", "steel": "impact", "fighting": "impact", "normal": "impact"]
                 frame.effect = effects[move.type?.lowercased() ?? ""] ?? "impact"
-                if !reduceMotion {
+                if move.damageClass == "status" {
+                    frame.effect = "psychic"
+                    if ["Recover", "Rest", "Synthesis", "Moonlight", "Morning Sun", "Soft-Boiled", "Milk Drink", "Slack Off"].contains(move.name) {
+                        frame.effect = "recovery"
+                        frame.target = step.playerActs ? "player" : "opponent"
+                    }
+                }
+                if original == nil, !reduceMotion, move.damageClass != "status" {
                     let displacement = CGFloat(sin(frame.effectProgress * .pi) * 12)
                     if step.playerActs { frame.playerX = displacement }
                     else { frame.opponentX = -displacement }
                 }
             }
             localPlaybackFrame = frame
-            do { try await Task.sleep(for: .milliseconds(33)) } catch { return }
+            do { try await playbackClock.sleep(until: playbackStart.advanced(by: .nanoseconds(Int64(tick + 1) * tickNanoseconds))) } catch { return }
         }
     }
 
@@ -1126,6 +1301,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         guard let step = store.localBattleSteps.first else { return nil }
         var frame = BattleAnimationFrame(player: step.player, opponent: step.opponent)
         frame.message = step.message
+        if step.player.hp == 0 { frame.playerOpacity = 0 }
+        if step.opponent.hp == 0 { frame.opponentOpacity = 0 }
         return frame
     }
 
@@ -1141,7 +1318,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         if let feedback = store.battleFeedback { return MoveDisplayName.localizeKnownNames(in: feedback) }
         if store.battleControlledElsewhere { return "다른 기기에서 배틀 중입니다." }
         if store.isLocalOnly, store.game.battle != nil, let pet = store.game.active {
-            return "\(PokemonDisplayName.name(for: pet.name))는 무엇을 할까?"
+            return "\(LearningText.subject(PokemonDisplayName.name(for: pet.name))) 무엇을 할까?"
         }
         if store.game.battle != nil { return MoveDisplayName.localizeKnownNames(in: store.game.battle?.log ?? "다음 행동을 선택해 주세요.") }
         return "야생 포켓몬이 나타났다!"
@@ -1153,19 +1330,19 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             store.battleControlledElsewhere ? .takeover :
             store.game.pendingEncounter != nil ? .pendingEncounter : battleMenu == "moves" ? .moves : .main
         return HGSSBattleCommandScreen(
-            mode: mode, moves: pet.moves,
-            struggleAvailable: (store.isLocalOnly || isGymBattle) ? GymMoveEligibility.canUseStruggle(pet.moves) : nil, trainerBattle: isGymBattle, selectedIndex: selectedBattleSlot(pet),
+            mode: mode, moves: battleAvailableMoves(pet),
+            struggleAvailable: (store.isLocalOnly || isGymBattle) ? GymMoveEligibility.canUseStruggle(battleAvailableMoves(pet)) : nil, trainerBattle: isGymBattle, selectedIndex: selectedBattleSlot(pet),
             partyCount: store.game.pokemon.count, opponentPartyCount: store.game.battle?.gym?.remainingCount,
-            canAct: !waiting, canFight: pet.hp > 0 && store.game.battle?.gym?.awaitingSwitch != true,
+            canAct: !waiting, canFight: pet.hp > 0 && store.game.battle?.awaitsPlayerSwitch != true,
             canRun: store.isLocalOnly || isGymBattle || store.game.activitySyncVersion == 1 || store.game.pendingEncounter != nil,
             runDisabledReason: "지금은 도망칠 수 없습니다.",
             runTitle: isGymBattle ? "포기" : "도망",
-            partyHelp: isGymBattle ? "포켓몬을 교대합니다. 자발 교대는 상대 턴을 소비합니다." : "포켓몬 정보를 확인합니다.",
-            unavailableMoveReason: isGymBattle ? "이 기술은 현재 관장전에서 사용할 수 없습니다." : nil,
+            partyHelp: (isGymBattle || store.isLocalOnly) ? "포켓몬을 교대합니다. 자발 교대는 상대 턴을 소비합니다." : "포켓몬 정보를 확인합니다.",
+            unavailableMoveReason: store.isLocalOnly ? "지금은 이 기술을 사용할 수 없습니다." : isGymBattle ? "이 기술은 현재 관장전에서 사용할 수 없습니다." : nil,
             message: !store.localBattleSteps.isEmpty ? "대화창 클릭 · Enter 다음" : isBattlePlaying ? "잠시 기다려 주세요" : nil,
             onFight: { battleMenu = "moves"; battleCursor = 0 },
             onBag: { battleMenu = "bag" },
-            onRun: { if isGymBattle { showsGymForfeitConfirmation = true } else { store.runAway() } },
+            onRun: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { store.runAway() } },
             onParty: { if isGymBattle { battleMenu = "party"; battleCursor = 0 } else { destination = .party } },
             onStart: { battleMenu = "main"; store.startBattle() }, onTakeControl: { store.takeBattleControl() },
             onMove: { store.useMove(at: $0) },
@@ -1179,11 +1356,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private var gymPartyPicker: some View {
         HGSSGymPartyPicker(pokemon: store.game.pokemon, activeID: store.game.activeID,
-            selectedIndex: battleCursor, forced: store.game.battle?.gym?.awaitingSwitch == true,
+            selectedIndex: battleCursor, forced: store.game.battle?.awaitsPlayerSwitch == true,
             busy: store.gameCommandInFlight, sprite: sprite,
             onSwitch: { id in store.switchGym(to: id); battleMenu = "main"; battleCursor = 0 },
             onCancel: { battleMenu = "main"; battleCursor = 0 },
-            onForfeit: { showsGymForfeitConfirmation = true })
+            onForfeit: { confirmationCursor = 0; showsGymForfeitConfirmation = true })
     }
 
     private var battleInventory: some View {
@@ -1209,9 +1386,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         if store.isLocalOnly {
             VStack(alignment: .leading, spacing: 16) {
                 Text("이 Mac의 모험").font(HGSS.font(18, bold: true))
-                Text("모험은 자동으로 저장됩니다. 백업 파일로 보관하거나 복원할 수 있어요.").font(HGSS.font(14))
-                Button("백업 내보내기") { store.exportLocalSave() }
-                Button("백업 불러오기") { store.importLocalSave() }
+                Text("모험은 이 Mac에 자동으로 저장됩니다.").font(HGSS.font(14))
+                // Manual backup UI is reserved for a later release.
+                // Button("백업 내보내기") { store.exportLocalSave() }
+                // Button("백업 불러오기") { confirmationCursor = 0; showsRestoreConfirmation = true }
                 Text(store.notificationStatus).font(HGSS.font(14))
                 Button("알림 설정") { store.openNotificationSettings() }
                 if let message = store.accountMessage { Text(message).font(HGSS.font(14)) }
@@ -1227,10 +1405,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private var rosterReleaseDialogTitle: String {
         guard let id = rosterReleaseChoice else { return "포켓몬 놓아주기" }
         if let pending = store.game.pendingCapturedPokemon, id == pending.id {
-            return "새로 잡은 \(PokemonDisplayName.name(for: pending.name))을 놓아줄까요?"
+            return "새로 잡은 \(LearningText.object(PokemonDisplayName.name(for: pending.name))) 놓아줄까요?"
         }
         let name = store.game.pokemon.first(where: { $0.id == id })?.name ?? "포켓몬"
-        return "\(PokemonDisplayName.name(for: name))을 놓아줄까요?"
+        return "\(LearningText.object(PokemonDisplayName.name(for: name))) 놓아줄까요?"
     }
 
     private var rosterReleaseActionTitle: String {
@@ -1258,7 +1436,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             entries: offers.map { offer in
                 let unlocked = offer.isUnlocked(badgeTier: store.game.gymBadgeTier, petLevel: level)
                 return .init(item: offer.item, detail: "¥\(offer.price)",
-                    explanation: "보유 ×\(store.game.inventory.quantity(of: offer.item)) · 배지 \(offer.requiredBadgeTier) / Lv.\(offer.requiredPetLevel)",
+                    explanation: "보유 ×\(store.game.inventory.quantity(of: offer.item)) · 구입 조건: 배지 \(offer.requiredBadgeTier)개, Lv.\(offer.requiredPetLevel)",
                     actionTitle: unlocked ? "1개 구입" : "잠김", canAct: unlocked && !store.gameCommandInFlight)
             },
             money: store.game.money, notice: shopNotice,
@@ -1367,7 +1545,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
             .frame(height: 155)
             .clipShape(HGSSFrame(radius: HGSS.Radius.panel))
-            Text("\(PokemonDisplayName.name(for: name))으로 진화했습니다!")
+            Text("\(LearningText.direction(PokemonDisplayName.name(for: name))) 진화했습니다!")
                 .font(.system(size: 12, weight: .bold, design: .monospaced))
                 .foregroundStyle(.black)
             Button("확인") {

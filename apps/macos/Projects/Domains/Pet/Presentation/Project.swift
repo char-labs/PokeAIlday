@@ -22,8 +22,8 @@ let project = Project(
             deploymentTargets: .macOS("14.0"),
             sources: ["Tests/**"],
             resources: ["../../../App/Resources/TrainerSprites/**", "../../../App/Resources/Fonts/**", "../../../App/Resources/ItemSprites/**", "../../../App/Resources/BattleSprites/**", "../../../App/Resources/MenuUIIcons/**", "../../../App/Resources/PartyUI/**", "../../../App/Resources/PokemonMenuIcons/menu-1.png",
-                        "../../../App/Resources/BattleAnimationCatalog.json",
-                        "../../../App/Resources/PokemonSprites/1.png", "../../../App/Resources/PokemonSprites/1.json"],
+                        "../../../App/Resources/BattleAnimationCatalog.json", "../../../App/Resources/HGSSMoveEffects/**", "../../../App/Resources/HGSSMoveSprites/**", "../../../App/Resources/HGSSMoveTiming.json", "../../../App/Resources/HGSSBattleBackgrounds/**", "../../../App/Resources/HGSSSummaryArtwork/**", "../../../App/Resources/HGSSPictureEffects/**", "../../../App/Resources/HGSSPokemonPictureMetadata/**", "../../../App/Resources/HGSSNativeWindowArtwork/**", "../../../App/Resources/HGSSBattlefieldArtwork/**", "../../../App/Resources/HGSSMovePresentationFlags.json",
+                        "../../../App/Resources/PokemonSprites/**"],
             dependencies: [.target(name: "PetPresentation")]
         )
     ]

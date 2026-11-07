@@ -1,0 +1,187 @@
+import AppKit
+
+/// Native2D BLDALPHA rendering: coefficients are independent, so A+B may exceed16.
+/// Alpha is palette visibility, not a substitute for the OBJ/BG blend coefficients.
+@MainActor
+struct HGSSSpritePlaneCompositor {
+    struct Command {
+        let image: NSImage
+        /// TL,TR,BR,BL in the512×384 app canvas; source OBJ transforms are affine.
+        let corners: [CGPoint]
+        let alphaA: Int
+        let alphaB: Int
+        /// Native DS dimensions (MOSAIC nibble+1), only when OBJ mosaic is enabled.
+        var mosaicSize: CGSize? = nil
+        var bgPriority: Int = 1
+    }
+
+    /// GPU2D keeps the3D BG'sRGB6 channels; OBJ'sRGB5 channels enter as(value<<1).
+    static func blend(source: Int, destination: Int, alphaA: Int, alphaB: Int) -> Int {
+        let a = min(16, max(0, alphaA)), b = min(16, max(0, alphaB))
+        return min(63, (source * a + destination * b + 8) >> 4)
+    }
+
+    /// CPU bitmap is nativeDS256×192; NSImage's logical size provides nearest2× presentation.
+    /// Commands are back-to-front. Hardware selects one OBJ pixel before mixing
+    /// it with BG; lower OBJ pixels never become a translucent OBJ's target.
+    /// Front-plane occluders can reserve pixels while composing a behind-BG batch.
+    static func render(base: NSImage, commands: [Command], occludingCommands: [Command] = []) -> NSImage? {
+        guard let background = Bitmap(base, width: 256, height: 192) else { return nil }
+        let objects = objectPixels(commands)
+        let occluders = occludingCommands.isEmpty ? [] : objectPixels(occludingCommands)
+        var output = background.bytes
+        for index in objects.indices {
+            let pixel = objects[index]
+            guard pixel.visible, occluders.isEmpty || !occluders[index].visible else { continue }
+            let to = index * 4
+            for channel in 0..<3 {
+                let source = channel == 0 ? pixel.red : channel == 1 ? pixel.green : pixel.blue
+                let destination = (Int(background.bytes[to + channel]) * 63 + 127) / 255
+                let result = blend(source: source, destination: destination, alphaA: pixel.alphaA, alphaB: pixel.alphaB)
+                output[to + channel] = UInt8((result * 255 + 31) / 63)
+            }
+            output[to + 3] = 255
+        }
+        return image(output)
+    }
+
+    /// OBJ-window masks union palette visibility, do not compete with normal OBJ
+    /// priority, and do not receive OBJ mosaic (GPU2D DrawSprites' iswin branch).
+    static func objectWindowMask(commands: [Command]) -> NSImage? {
+        guard !commands.isEmpty else { return nil }
+        var mask = [UInt8](repeating: 0, count: 256 * 192 * 4)
+        for var command in commands {
+            command.mosaicSize = nil
+            visitPixels(command) { to, texture, from in
+                guard texture[from + 3] > 0 else { return }
+                mask[to] = 255; mask[to + 1] = 255; mask[to + 2] = 255; mask[to + 3] = 255
+            }
+        }
+        return image(mask)
+    }
+
+    static func applyWindowMask(image source: NSImage, mask: NSImage, inside: Bool) -> NSImage? {
+        guard let source = Bitmap(source, width: 256, height: 192),
+              let mask = Bitmap(mask, width: 256, height: 192) else { return nil }
+        var pixels = source.bytes
+        for offset in stride(from: 0, to: pixels.count, by: 4) {
+            let covered = mask.bytes[offset + 3] > 0
+            if covered != inside {
+                pixels[offset] = 0; pixels[offset + 1] = 0; pixels[offset + 2] = 0; pixels[offset + 3] = 0
+            }
+        }
+        return image(pixels)
+    }
+
+    private struct ObjectPixel {
+        var red = 0, green = 0, blue = 0
+        var alphaA = 16, alphaB = 0
+        var visible = false
+        var mosaic = false
+        var priority = 3
+    }
+    private static func objectPixels(_ commands: [Command]) -> [ObjectPixel] {
+        var pixels = [ObjectPixel](repeating: ObjectPixel(), count: 256 * 192)
+        for command in commands.reversed() {
+            visitPixels(command) { to, texture, from in
+                let index = to / 4
+                guard !pixels[index].visible || command.bgPriority < pixels[index].priority else { return }
+                // Transparent texels inside an OAM bounding box retain its mosaic
+                // flag; the horizontal latch can extend a preceding opaque texel.
+                pixels[index] = ObjectPixel(red: ((Int(texture[from]) * 31 + 127) / 255) << 1,
+                    green: ((Int(texture[from + 1]) * 31 + 127) / 255) << 1,
+                    blue: ((Int(texture[from + 2]) * 31 + 127) / 255) << 1,
+                    alphaA: command.alphaA, alphaB: command.alphaB, visible: texture[from + 3] > 0,
+                    mosaic: command.mosaicSize != nil, priority: command.bgPriority)
+            }
+        }
+        guard let size = commands.compactMap(\.mosaicSize).first else { return pixels }
+        let width = max(1, min(16, Int(size.width)))
+        guard width > 1 else { return pixels }
+        for y in 0..<192 {
+            var latch = ObjectPixel()
+            for x in 0..<256 {
+                let index = y * 256 + x, current = pixels[index]
+                // GPU2D ApplySpriteMosaicX: screen-aligned counter, with a fresh
+                // latch at a mosaic/non-mosaic boundary or a nearer BG priority.
+                if x % width == 0 || !current.mosaic || !latch.mosaic || current.priority < latch.priority {
+                    latch = current
+                }
+                pixels[index] = latch
+            }
+        }
+        return pixels
+    }
+
+    private static func visitPixels(_ command: Command, body: (Int, [UInt8], Int) -> Void) {
+        guard command.corners.count == 4, let texture = Bitmap(command.image) else { return }
+        let origin = command.corners[0], right = command.corners[1], bottom = command.corners[3]
+        let ax = (right.x - origin.x) / 2, ay = (right.y - origin.y) / 2
+        let bx = (bottom.x - origin.x) / 2, by = (bottom.y - origin.y) / 2
+        let determinant = ax * by - ay * bx
+        guard determinant != 0 else { return }
+        let x0 = max(0, Int(floor(command.corners.map(\.x).min()! / 2)))
+        let x1 = min(256, Int(ceil(command.corners.map(\.x).max()! / 2)))
+        let objectTop = Int(floor(command.corners.map(\.y).min()! / 2))
+        let y0 = max(0, objectTop)
+        let y1 = min(192, Int(ceil(command.corners.map(\.y).max()! / 2)))
+        guard x1 > x0, y1 > y0 else { return }
+        for y in y0..<y1 { for x in x0..<x1 {
+            let sampleY: Int
+            if let size = command.mosaicSize {
+                let height = max(1, min(16, Int(size.height)))
+                // OBJMosaicLine is screen-aligned. If it precedes this object's
+                // top, source DrawSprites clamps its local row to0.
+                sampleY = max(objectTop, y - y % height)
+            } else { sampleY = y }
+            let dx = Double(x) + 0.5 - origin.x / 2, dy = Double(sampleY) + 0.5 - origin.y / 2
+            let u = (dx * by - dy * bx) / determinant
+            let v = (ax * dy - ay * dx) / determinant
+            guard u >= 0, u < 1, v >= 0, v < 1 else { continue }
+            let sx = min(texture.width - 1, Int(u * Double(texture.width)))
+            let sy = min(texture.height - 1, Int(v * Double(texture.height)))
+            let from = (sy * texture.width + sx) * 4, to = (y * 256 + x) * 4
+            body(to, texture.bytes, from)
+        } }
+    }
+
+    private struct Bitmap {
+        let width: Int, height: Int
+        let bytes: [UInt8]
+        init?(_ image: NSImage, width targetWidth: Int? = nil, height targetHeight: Int? = nil) {
+            guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+            let w = targetWidth ?? cg.width, h = targetHeight ?? cg.height
+            width = w; height = h
+            var data = [UInt8](repeating: 0, count: w * h * 4)
+            let info = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
+            let decoded = data.withUnsafeMutableBytes { bytes -> Bool in
+                guard let context = CGContext(data: bytes.baseAddress, width: w, height: h,
+                    bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: info) else { return false }
+                context.interpolationQuality = .none
+                context.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+                return true
+            }
+            guard decoded else { return nil }
+            for offset in stride(from: 0, to: data.count, by: 4) {
+                let alpha = Int(data[offset + 3])
+                if alpha > 0 && alpha < 255 {
+                    for c in 0..<3 { data[offset + c] = UInt8(min(255, (Int(data[offset + c]) * 255 + alpha / 2) / alpha)) }
+                }
+            }
+            bytes = data
+        }
+    }
+
+    private static func image(_ pixels: [UInt8]) -> NSImage? {
+        var bytes = pixels
+        for offset in stride(from: 0, to: bytes.count, by: 4) {
+            let alpha = Int(bytes[offset + 3])
+            for c in 0..<3 { bytes[offset + c] = UInt8((Int(bytes[offset + c]) * alpha + 127) / 255) }
+        }
+        guard let provider = CGDataProvider(data: Data(bytes) as CFData),
+              let cg = CGImage(width: 256, height: 192, bitsPerComponent: 8, bitsPerPixel: 32,
+                bytesPerRow: 1024, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent) else { return nil }
+        return NSImage(cgImage: cg, size: CGSize(width: 512, height: 384))
+    }
+}

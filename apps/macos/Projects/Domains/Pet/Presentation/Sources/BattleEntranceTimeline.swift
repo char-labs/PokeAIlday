@@ -14,12 +14,7 @@ struct BattleEntranceTimeline {
         let tick = min(totalFrames, max(0, requested))
         var result = BattleAnimationFrame(player: player, opponent: opponent)
         let opponentName = PokemonDisplayName.name(for: opponent.name)
-        if let value = opponentName.unicodeScalars.last?.value, (0xAC00...0xD7A3).contains(value) {
-            let particle = (value - 0xAC00) % 28 == 0 ? "가" : "이"
-            result.message = "\(mode.introductionPrefix) \(opponentName)\(particle) 나타났다!"
-        } else {
-            result.message = "\(mode.introductionPrefix) \(opponentName) 등장!"
-        }
+        result.message = "\(mode.introductionPrefix) \(LearningText.nominative(opponentName)) 나타났다!"
         result.spriteTick = reducedMotion ? 0 : tick
         guard !reducedMotion else { return result }
         let opponentProgress = min(1, Double(tick) / 24)

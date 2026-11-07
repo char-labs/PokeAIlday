@@ -39,6 +39,20 @@ struct GameKeyboardTests {
         #expect(GameGridNavigation.move(.right, index: 0, count: 4, selectable: [0]) == 0)
     }
 
+    @Test func listsWrapAndSkipUnavailableEntriesInEveryDirection() {
+        for key in [GameKey.down, .right] {
+            #expect(GameListNavigation.move(key, index: 0, selectable: [0, 2, 3]) == 2)
+            #expect(GameListNavigation.move(key, index: 3, selectable: [0, 2, 3]) == 0)
+        }
+        for key in [GameKey.up, .left] {
+            #expect(GameListNavigation.move(key, index: 0, selectable: [0, 2, 3]) == 3)
+        }
+        #expect(GameListNavigation.move(.down, index: 1, selectable: [2, 3]) == 2)
+        #expect(GameListNavigation.move(.right, index: 2, selectable: [2]) == 2)
+        #expect(GameListNavigation.move(.down, index: 2, selectable: []) == 2)
+        #expect(GameListNavigation.move(.number(2), index: 0, selectable: [0, 2]) == 0)
+    }
+
     @MainActor @Test func overlayOwnsInputBeforeTheUnderlyingScreen() {
         let router = GameKeyboardRouter()
         var events: [String] = []

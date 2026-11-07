@@ -1,0 +1,71 @@
+import CoreGraphics
+import Testing
+@testable import PetPresentation
+
+struct MoveLearningFlowTests {
+    @Test func dialogueAndAnswersLeaveTheExistingScreenVisible() {
+        #expect(MoveLearningLayout.dialog == CGRect(x: 0, y: 288, width: 512, height: 96))
+        #expect(MoveLearningLayout.answers.maxY < MoveLearningLayout.dialog.minY)
+        #expect(MoveLearningLayout.answers.maxX <= MoveLearningLayout.canvas.width)
+    }
+    @Test func replacementRowsFollowOriginalSummaryMap10() {
+        // Original DS artwork: x8..142, y24..184; five rows32px high.
+        #expect(MoveLearningLayout.row(0) == CGRect(x: 16, y: 48, width: 268, height: 64))
+        #expect(MoveLearningLayout.row(4).maxY == 368)
+        let canvas = CGRect(origin: .zero, size: MoveLearningLayout.canvas)
+        for slot in 0..<5 { #expect(canvas.contains(MoveLearningLayout.row(slot))) }
+        #expect(!MoveLearningLayout.nameplate.intersects(MoveLearningLayout.row(0)))
+    }
+
+    @Test func fullMovesUseSeparateDialoguePagesBeforeReplacement() {
+        var flow = MoveLearningFlow()
+        #expect(flow.handle(.confirm, moveCount: 4) == nil)
+        #expect(flow.phase == .capacity)
+        #expect(flow.handle(.confirm, moveCount: 4) == nil)
+        #expect(flow.phase == .offer)
+        #expect(flow.handle(.up, moveCount: 4) == nil)
+        #expect(flow.handle(.confirm, moveCount: 4) == nil)
+        #expect(flow.phase == .replacement)
+    }
+    @Test func replacementListUsesAllDirectionsAndRequiresExplicitConfirmation() {
+        var flow = MoveLearningFlow(phase: .replacement)
+        _ = flow.handle(.left, moveCount: 4)
+        #expect(flow.selectedSlot == 4)
+        _ = flow.handle(.right, moveCount: 4)
+        #expect(flow.selectedSlot == 0)
+        _ = flow.handle(.number(3), moveCount: 4)
+        #expect(flow.selectedSlot == 2)
+        #expect(flow.handle(.confirm, moveCount: 4) == nil)
+        #expect(flow.phase == .confirmForget(2))
+        #expect(flow.selectsYes == false)
+        _ = flow.handle(.left, moveCount: 4)
+        #expect(flow.handle(.confirm, moveCount: 4) == .learn(2))
+    }
+    @Test func cancelPreservesPendingMoveAndDoesNotDiscardIt() {
+        var flow = MoveLearningFlow()
+        #expect(flow.handle(.cancel, moveCount: 4) == .later)
+        flow.phase = .replacement
+        #expect(flow.handle(.cancel, moveCount: 4) == nil)
+        #expect(flow.phase == .offer)
+        flow.phase = .confirmForget(1)
+        #expect(flow.handle(.back, moveCount: 4) == nil)
+        #expect(flow.phase == .replacement)
+    }
+    @Test func giveUpAndEmptySlotUseExistingCallbackSlotContract() {
+        var flow = MoveLearningFlow(phase: .offer)
+        #expect(flow.answer(true, moveCount: 3) == .learn(3))
+        flow.phase = .offer
+        #expect(flow.answer(false, moveCount: 4) == nil)
+        #expect(flow.phase == .confirmGiveUp)
+        #expect(flow.answer(true, moveCount: 4) == .learn(-1))
+        flow.phase = .confirmGiveUp
+        #expect(flow.answer(false, moveCount: 4) == nil)
+        #expect(flow.phase == .offer)
+    }
+
+
+
+
+
+
+}

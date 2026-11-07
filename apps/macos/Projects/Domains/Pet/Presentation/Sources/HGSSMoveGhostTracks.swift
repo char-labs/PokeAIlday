@@ -1,0 +1,96 @@
+import AppKit
+import Foundation
+
+/// Original native tasks7/22 use copied Pokémon cells, not generic particle sprites.
+enum HGSSMoveGhostTracks {
+    struct Ghost: Equatable {
+        var offset = CGPoint.zero // App pixels (DS×2).
+        var scale = CGSize(width: 1, height: 1)
+        var opacity = 1.0
+        var paletteTone: Int?
+        var blendAlphaA: Int?
+        var blendAlphaB: Int?
+    }
+    struct Frame {
+        var ghosts: [Ghost] = []
+        var actorHidden = false
+        var completed = false
+    }
+    static func duration(taskID: Int) -> Int? {
+        switch taskID { case 7: return 89; case 22: return 71; default: return nil }
+    }
+    static func frame(taskID: Int, at tick: Int, actorIsPlayer: Bool = true) -> Frame? {
+        guard let duration = duration(taskID: taskID), tick >= 0 else { return nil }
+        guard tick < duration else { return Frame(completed: true) }
+        if taskID == 7 {
+            if tick == 88 { return Frame() } // Cleanup callback deletes the four copies.
+            let fast = [7, 6, 6, 5, 5, 4, 4, 3, 3], slow = [10, 9, 9, 8, 8, 7, 7, 6, 6]
+            var age = tick, cycle = 0
+            while cycle < 9, age >= slow[cycle] + 1 { age -= slow[cycle] + 1; cycle += 1 }
+            var ghosts: [Ghost] = []
+            for index in 0..<4 {
+                let tone = (index < 2) == actorIsPlayer ? 128 : 196
+                let amount: Double
+                let distance: Double
+                if cycle < 9 {
+                    let count = index < 2 ? fast[cycle] : slow[cycle]
+                    let phase = Double(min(count, age + 1)) / Double(count)
+                    distance = (cycle % 2 == 0 ? phase : 1 - phase) * 64
+                    amount = 0.5
+                } else {
+                    distance = 64
+                    amount = Double(max(0, 7 - age)) / 16
+                }
+                ghosts.append(Ghost(offset: CGPoint(x: (index % 2 == 0 ? -1 : 1) * distance, y: 0),
+                    opacity: amount, paletteTone: tone,
+                    blendAlphaA: cycle < 9 ? 8 : max(0, 7 - age),
+                    blendAlphaB: cycle < 9 ? 6 : min(15, 7 + age)))
+            }
+            return Frame(ghosts: ghosts)
+        }
+        // 28834: hide, three delayed shrinks, repeat3groups, restore, show.
+        if tick == 70 { return Frame() }
+        var ghosts: [Ghost] = []
+        if tick < 63 {
+            let local = tick % 21
+            for delay in [2, 7, 13] {
+                let step = min(5, max(0, local - delay))
+                let scale = Double(256 + ((12 - 256) * step) / 5) / 256
+                ghosts.append(Ghost(scale: CGSize(width: scale, height: scale), opacity: 0.75, blendAlphaA: 12, blendAlphaB: 6))
+            }
+        } else {
+            let step = min(5, max(0, tick - 63))
+            let scale = Double(12 + ((256 - 12) * step) / 5) / 256
+            ghosts = Array(repeating: Ghost(scale: CGSize(width: scale, height: scale)), count: 3)
+        }
+        return Frame(ghosts: ghosts, actorHidden: true)
+    }
+}
+
+@MainActor
+final class HGSSGhostPalette {
+    static let shared = HGSSGhostPalette()
+    private final class Entry: NSObject {
+        let source: NSImage
+        let image: NSImage
+        init(source: NSImage,image: NSImage) { self.source = source; self.image = image }
+    }
+    private let images: NSCache<NSString, Entry> = {
+        let result = NSCache<NSString, Entry>(); result.countLimit = 24; return result
+    }()
+    func image(_ source: NSImage, tone: Int) -> NSImage {
+        let key = "\(ObjectIdentifier(source)):\(tone)" as NSString
+        if let image = images.object(forKey: key) { return image.image }
+        guard let data = source.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data) else { return source }
+        for y in 0..<bitmap.pixelsHigh { for x in 0..<bitmap.pixelsWide {
+            guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB), color.alphaComponent > 0 else { continue }
+            let r = Int((color.redComponent * 31).rounded()), g = Int((color.greenComponent * 31).rounded()), b = Int((color.blueComponent * 31).rounded())
+            let gray = (((76 * r + 151 * g + 29 * b) >> 8) * tone) >> 8
+            let value = Double(gray) / 31
+            bitmap.setColor(NSColor(deviceRed: value, green: value, blue: value, alpha: color.alphaComponent), atX: x, y: y)
+        } }
+        let image = NSImage(size: source.size); image.addRepresentation(bitmap)
+        images.setObject(Entry(source:source,image:image), forKey:key)
+        return image
+    }
+}

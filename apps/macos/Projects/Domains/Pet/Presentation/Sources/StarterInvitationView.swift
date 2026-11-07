@@ -1,8 +1,10 @@
 import SwiftUI
 
 public enum PetSurfaceMetrics {
+    public static let spriteCanvas = CGSize(width: 120, height: 112)
+
     public static func size(hasPokemon: Bool) -> CGSize {
-        hasPokemon ? CGSize(width: 112, height: 112) : CGSize(width: 180, height: 136)
+        hasPokemon ? CGSize(width: 144, height: 144) : CGSize(width: 180, height: 136)
     }
 }
 

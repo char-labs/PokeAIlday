@@ -7,18 +7,21 @@ enum EvolutionSpriteSizing {
         canvas: CGSize,
         metrics: (String) -> SpriteDisplayMetrics?
     ) -> CGFloat {
+        guard let source = metrics(speciesName),
+              let sourceAreas = fittedAreas(source, in: canvas) else { return 1 }
+        // Preserve sprite pixel proportions instead of enlarging every species to fill its box.
+        let fit = min(canvas.width / source.size.width, canvas.height / source.size.height)
+        let nativeScale = min(1, min(canvas.width, canvas.height) / 96 / fit)
         guard let species = KantoSpecies.species(named: speciesName),
               let evolution = species.evolution,
               let evolved = KantoSpecies.species(dexNumber: evolution.targetDexNumber),
-              let source = metrics(speciesName),
               let target = metrics(evolved.name),
-              let sourceAreas = fittedAreas(source, in: canvas),
-              let targetAreas = fittedAreas(target, in: canvas) else { return 1 }
+              let targetAreas = fittedAreas(target, in: canvas) else { return nativeScale }
 
         let evolvedScale = scale(for: evolved.name, canvas: canvas, metrics: metrics)
         let targetFactor = evolvedScale * evolvedScale / 1.10
         return min(
-            1,
+            nativeScale,
             sqrt(targetAreas.frame * targetFactor / sourceAreas.frame),
             sqrt(targetAreas.opaque * targetFactor / sourceAreas.opaque)
         )

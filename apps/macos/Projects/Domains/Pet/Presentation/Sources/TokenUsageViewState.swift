@@ -20,6 +20,7 @@ public protocol TokenUsageViewState: ObservableObject {
     func advanceLocalBattleDialogue()
     var isLocalOnly: Bool { get }
     func exportLocalSave()
+    func retryLocalSave()
     func importLocalSave()
     var notificationStatus: String { get }
     var notificationRoute: GameNotificationRoute? { get }
@@ -76,6 +77,7 @@ public protocol TokenUsageViewState: ObservableObject {
     func revokeDeviceSession(_ id: UUID) async
     func resolveSyncConflict(useServer: Bool)
     func resolveRosterRelease(releasing id: UUID)
+    func prepareStarter(_ species: String) async
     func chooseStarter(_ species: String)
     func chooseActive(_ id: UUID)
     func startBattle()
@@ -98,10 +100,12 @@ public protocol TokenUsageViewState: ObservableObject {
 }
 
 public extension TokenUsageViewState {
+    func prepareStarter(_ species: String) async { chooseStarter(species) }
     var localBattleSteps: [LocalBattleStep] { [] }
     func advanceLocalBattleDialogue() {}
     var isLocalOnly: Bool { false }
     func exportLocalSave() {}
+    func retryLocalSave() {}
     func importLocalSave() {}
     var connectionPhase: GameConnectionPhase { hasSyncConflict ? .conflict : (isSignedIn ? .connected : .local) }
     var connectionIssue: String? { nil }

@@ -6,6 +6,25 @@ import TokenUsageTracking
 
 @MainActor
 struct LocalGameRuntimeTests {
+    @Test func preparedStarterIsSavedOnceAndFinishesBusyState() async throws {
+        let suite = "prepared-starter-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: url,
+            notificationTransport: LocalTestNotificationTransport(),
+            reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")))
+        await store.prepareStarter("Charmander")
+        let id = store.game.activeID
+        #expect(store.game.active?.name == "Charmander")
+        #expect(store.game.active?.progression.profile.level == 5)
+        #expect(!store.gameCommandInFlight)
+        await store.prepareStarter("Squirtle")
+        #expect(store.game.activeID == id)
+        #expect(FileManager.default.fileExists(atPath: url.path))
+    }
+
     @Test func gymVictoryAndBadgeAreSeparateDialoguePages() throws {
         let suite = "local-gym-dialogue-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -95,7 +114,18 @@ struct LocalGameRuntimeTests {
         #expect(store.game.pokemon.isEmpty)
         #expect(store.connectionIssue != nil)
         #expect(store.game.money == 3_000)
+        try FileManager.default.removeItem(at: folder)
+        store.retryLocalSave()
+        #expect(store.connectionIssue == nil)
+        #expect(store.game.pokemon.isEmpty)
+        #expect(store.game.money == 3_000)
+        store.chooseStarter("Squirtle")
+        #expect(store.game.active?.name == "Squirtle")
     }
+
+
+
+
 }
 
 @MainActor

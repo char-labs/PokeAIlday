@@ -1,24 +1,34 @@
 import SwiftUI
 
+/// One measurement is shared by the SwiftUI shell and its native panel.
+struct HGSSGameShellMetrics {
+    let dualScreen: Bool
+    let displayScale: CGFloat
+
+    init(dualScreen: Bool, displayScale: CGFloat = 0.625) {
+        self.dualScreen = dualScreen
+        self.displayScale = dualScreen ? (displayScale >= 1 ? 1 : 0.5) : displayScale
+    }
+    var canvas: CGSize { CGSize(width: 512, height: dualScreen ? 768 : 384) }
+    var unscaledSize: CGSize { CGSize(width: 532, height: canvas.height + 48) }
+    var size: CGSize { CGSize(width: unscaledSize.width * displayScale, height: unscaledSize.height * displayScale) }
+    var contentRect: CGRect { CGRect(origin: CGPoint(x: 8, y: 36), size: canvas) }
+}
+
 /// Custom chrome surrounds, but never shrinks, the DS canvas.
 struct HGSSGameShell<Content: View>: View {
-    static var size: CGSize { CGSize(width: 332.5, height: 270) }
+    static var size: CGSize { HGSSGameShellMetrics(dualScreen: false).size }
     @State private var showsKeyboardHelp = false
     private let content: Content
     private let onClose: () -> Void
-    private let dualScreen: Bool
-    private let displayScale: CGFloat
-    private var canvasHeight: CGFloat { dualScreen ? 768 : 384 }
-    private var renderedSize: CGSize {
-        dualScreen ? HGSSBattlePanelMetrics.size(scale: displayScale) : Self.size
-    }
+    private let metrics: HGSSGameShellMetrics
+    private var canvasHeight: CGFloat { metrics.canvas.height }
     private let bezel = Color(red: 0.08, green: 0.29, blue: 0.30)
 
     init(onClose: @escaping () -> Void, dualScreen: Bool = false, displayScale: CGFloat = 0.625,
          @ViewBuilder content: () -> Content) {
         self.onClose = onClose
-        self.dualScreen = dualScreen
-        self.displayScale = dualScreen ? (displayScale >= 1 ? 1 : 0.5) : displayScale
+        metrics = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: displayScale)
         self.content = content()
     }
 
@@ -64,16 +74,16 @@ struct HGSSGameShell<Content: View>: View {
             }
             .frame(width: 512, height: 28)
             .offset(x: 8, y: 8)
-            content.frame(width: 512, height: canvasHeight)
+            content.frame(width: metrics.canvas.width, height: canvasHeight, alignment: .topLeading)
                 .clipShape(HGSSFrame(radius: HGSS.Radius.panel, insetAmount: 0))
                 .offset(x: 8, y: 36)
             if showsKeyboardHelp {
                 HGSSKeyboardHelp(onClose: { showsKeyboardHelp = false }).offset(x: 8, y: 36)
             }
         }
-        .frame(width: 532, height: canvasHeight + 48, alignment: .topLeading)
-        .scaleEffect(displayScale, anchor: .topLeading)
-        .frame(width: renderedSize.width, height: renderedSize.height, alignment: .topLeading)
+        .frame(width: metrics.unscaledSize.width, height: metrics.unscaledSize.height, alignment: .topLeading)
+        .scaleEffect(metrics.displayScale, anchor: .topLeading)
+        .frame(width: metrics.size.width, height: metrics.size.height, alignment: .topLeading)
         .environment(\.colorScheme, .light)
         .gameKeyboard(priority: 300) { key in
             if key == .help { showsKeyboardHelp.toggle(); return true }

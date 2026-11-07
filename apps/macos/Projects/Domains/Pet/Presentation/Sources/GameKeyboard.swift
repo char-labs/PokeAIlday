@@ -26,6 +26,20 @@ enum GameKey: Equatable {
     }
 }
 
+struct GameListNavigation {
+    static func move(_ key: GameKey, index: Int, selectable: [Int]) -> Int {
+        let available = Array(Set(selectable)).sorted()
+        guard let first = available.first else { return index }
+        if case .number(let number) = key { return available.contains(number - 1) ? number - 1 : index }
+        guard let position = available.firstIndex(of: index) else { return first }
+        switch key {
+        case .left, .up: return available[(position + available.count - 1) % available.count]
+        case .right, .down: return available[(position + 1) % available.count]
+        default: return index
+        }
+    }
+}
+
 struct GameGridNavigation {
     static func move(_ key: GameKey, index: Int, count: Int, columns: Int = 2, selectable: [Int]? = nil) -> Int {
         guard count > 0, columns > 0 else { return 0 }

@@ -47,4 +47,15 @@ struct HGSSBattleLayoutTests {
         pokemon.progression = PetProgression(profile: PetProfile(speciesName: "Venusaur", level: 100, experience: 10000))
         #expect(HGSSBattleHUDMetrics.experiencePixels(pokemon) == 0)
     }
+    @Test func battleExperienceRemainsVisibleWhileEvolutionWaits() {
+        var pokemon = GamePokemon(species: "Bulbasaur", level: 15)
+        pokemon.progression.enqueueLevelUps(through: 16)
+        _ = pokemon.progression.advanceUntilDecision()
+        _ = pokemon.grantBattleExperience(amount: 100)
+        #expect(pokemon.progression.pendingEvolution != nil)
+        let expected = min(1, max(0, Double(pokemon.progression.profile.experience - pokemon.progression.profile.level * 100) / 100))
+        #expect(HGSSBattleHUDMetrics.experienceFraction(pokemon) == expected)
+        #expect(expected < 1)
+    }
+
 }

@@ -8,6 +8,17 @@ public struct HGSSBattleSpriteStore {
         let cache = NSCache<NSImage, NSNumber>(); cache.countLimit = 512; return cache
     }()
 
+    private static let pictures: NSCache<NSString, NSImage> = {
+        let result = NSCache<NSString, NSImage>(); result.countLimit = 8; return result
+    }()
+    static func picture(named name: String, bundle: Bundle) -> NSImage? {
+        let key = "\(bundle.bundlePath):\(name)" as NSString
+        if let hit = pictures.object(forKey: key) { return hit }
+        guard let url = bundle.url(forResource: name, withExtension: "png", subdirectory: "HGSSPictureEffects")
+            ?? bundle.url(forResource: name, withExtension: "png"), let image = NSImage(contentsOf: url) else { return nil }
+        pictures.setObject(image, forKey: key); return image
+    }
+
     /// Anchor visible pixels, not transparent padding in the original canvas.
     static func footRow(_ image: NSImage) -> CGFloat {
         if let cached = footRows.object(forKey: image) { return CGFloat(cached.doubleValue) }

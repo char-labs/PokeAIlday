@@ -1,4 +1,5 @@
 import Foundation
+import PetDomain
 
 /// App-authored choreography using unmodified HGSS sprite frames.
 struct GymLeaderFrame: Equatable {
@@ -14,8 +15,8 @@ struct GymLeaderFrame: Equatable {
 
     var message: String {
         switch phase {
-        case .vs, .introduction: "체육관 관장 \(leaderName)이 승부를 걸어왔다!"
-        case .throwBall: "\(leaderName)이 포켓몬을 내보냈다!"
+        case .vs, .introduction: "체육관 관장 \(LearningText.nominative(leaderName)) 승부를 걸어왔다!"
+        case .throwBall: "\(LearningText.nominative(leaderName)) 포켓몬을 내보냈다!"
         case .result: playerWon == true ? "체육관 관장 \(leaderName)에게 이겼다!" : "체육관 관장 \(leaderName)에게 패배했다."
         case .finished: ""
         }

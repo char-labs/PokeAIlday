@@ -116,10 +116,32 @@ final class TokenUsageStore: TokenUsageViewState {
         guard next != game else { return }
         do {
             try localSave.save(next)
+            connectionIssue = nil
             game = next
             observeGrowthNotifications(next)
         } catch {
             connectionIssue = "모험을 저장하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인해 주세요. 변경은 적용하지 않았습니다."
+        }
+    }
+
+    func retryLocalSave() {
+        guard isLocalOnly, !gameCommandInFlight, let localSave else { return }
+        do {
+            if localSaveBlocked {
+                guard let loaded = try localSave.load() else {
+                    connectionIssue = "저장본을 찾지 못했습니다. 저장 폴더를 확인한 뒤 다시 시도해 주세요."
+                    return
+                }
+                try localSave.save(loaded.snapshot.game)
+                game = loaded.snapshot.game
+                localSaveBlocked = false
+            } else {
+                try localSave.save(game)
+            }
+            connectionIssue = nil
+            accountMessage = "모험을 안전하게 저장했습니다."
+        } catch {
+            connectionIssue = "저장 상태를 확인하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인한 뒤 다시 시도해 주세요."
         }
     }
 
@@ -141,11 +163,6 @@ final class TokenUsageStore: TokenUsageViewState {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             var restored = try localSave.decode(Data(contentsOf: url)).game
-            let confirmation = NSAlert()
-            confirmation.messageText = "이 백업으로 현재 로컬 모험을 교체할까요?"
-            confirmation.informativeText = "현재 모험은 직전 백업으로 보존됩니다. 온라인 저장은 변경하지 않습니다."
-            confirmation.addButton(withTitle: "복원"); confirmation.addButton(withTitle: "취소")
-            guard confirmation.runModal() == .alertFirstButtonReturn else { return }
             // The imported Mac's token counter is not this Mac's counter.
             restored.establishTokenBaseline(reader.readObservation().snapshot.totalTokens, resetsGrowth: false)
             try localSave.restore(restored)
@@ -213,12 +230,19 @@ final class TokenUsageStore: TokenUsageViewState {
                 if let loaded = try store.load() {
                     game = loaded.snapshot.game
                     game.performLocalCommand("refreshLearning")
-                    if loaded.recoveredFromBackup { connectionIssue = "저장 파일을 읽지 못해 직전 정상 백업을 불러왔습니다." }
+                    if loaded.recoveredFromBackup { connectionIssue = "저장 파일을 읽지 못해 직전 정상 저장본을 자동으로 복구했습니다." }
                 }
                 guidePokemonID = AdventureOnboardingPolicy.guideID(storedID: defaults.string(forKey: "local-first-pokemon-guide-id"), ownedIDs: game.pokemon.map(\.id))
             } catch {
                 localSaveBlocked = true
-                connectionIssue = "로컬 저장을 열지 못했습니다. 원본을 보존했습니다. 저장 폴더와 백업을 확인해 주세요."
+                switch error {
+                case LocalGameSaveStore.Failure.unsupportedVersion:
+                    connectionIssue = "더 새로운 앱에서 만든 저장본입니다. 최신 앱으로 열어 주세요. 원본은 보존했습니다."
+                case LocalGameSaveStore.Failure.onlineSave:
+                    connectionIssue = "온라인 저장본은 로컬 모험으로 열 수 없습니다. 원본은 보존했습니다."
+                default:
+                    connectionIssue = "로컬 저장을 열지 못했습니다. 원본을 보존했습니다. 저장 폴더와 접근 권한을 확인한 뒤 다시 시도해 주세요."
+                }
             }
             return
         }
@@ -287,6 +311,22 @@ final class TokenUsageStore: TokenUsageViewState {
         }
     }
 
+    func prepareStarter(_ species: String) async {
+        guard canChooseStarter else { return }
+        guard isLocalOnly else { chooseStarter(species); return }
+        gameCommandInFlight = true
+        defer { gameCommandInFlight = false }
+        let reader = reader
+        let baseline = await Task.detached(priority: .userInitiated) {
+            reader.readObservation().snapshot.totalTokens
+        }.value
+        guard game.pokemon.isEmpty else { return }
+        changeLocal { $0.chooseLocalStarter(species, tokenBaseline: baseline) }
+        guidePokemonID = game.activeID
+        defaults.set(game.activeID?.uuidString, forKey: "local-first-pokemon-guide-id")
+        refresh()
+    }
+
     func chooseStarter(_ species: String) {
         guard canChooseStarter else { return }
         if isLocalOnly {
@@ -334,6 +374,7 @@ final class TokenUsageStore: TokenUsageViewState {
 
     func loadRecoveryOptions(for item: InventoryItem) async {
         if isLocalOnly {
+            if recoveryOptions?.item != item.rawValue { recoveryMessage = nil }
             recoveryOptions = RecoveryItemOptions.local(item: item, game: game)
             return
         }
@@ -652,7 +693,7 @@ final class TokenUsageStore: TokenUsageViewState {
                    (game.battle == nil || game.battle?.wild.id != oldOpponent.id),
                    ["strike", "capture", "useItem"].contains(action) {
                     let opponent = steps.last?.opponent ?? oldOpponent
-                    for page in game.message.split(separator: "\n") {
+                    for page in game.message.split(separator: "\n") where !steps.contains(where: { $0.message == String(page) }) {
                         steps.append(.init(player: player, opponent: opponent,
                                            message: String(page), gymID: before.battle?.gym?.gymId))
                     }

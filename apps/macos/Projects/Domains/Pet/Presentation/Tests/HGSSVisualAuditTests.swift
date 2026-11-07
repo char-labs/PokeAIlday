@@ -254,6 +254,25 @@ struct HGSSVisualAuditTests {
         try render(view, name: "summary-stats")
     }
 
+    @Test func everySummaryPageKeepsEvolutionFooterAndMetadataInsideCanvas() throws {
+        let bundle = try resources()
+        var pokemon = GamePokemon(species: "Bulbasaur", level: 16)
+        pokemon.status = .poison; pokemon.heldItem = "oran-berry"
+        let sprite = try #require(HGSSBattleSpriteStore.image(name: pokemon.name, back: false, bundle: bundle))
+        for page in PartyPokemonSummaryView.SummaryPage.allCases {
+            let view = PartyPokemonSummaryView(pokemon: pokemon, sprite: sprite, isActive: true,
+                onBack: {}, onHeal: {}, onChooseActive: {}, canChooseActive: true, onEvolve: {}, page: page)
+                .environment(\.hgssAssetBundle, bundle)
+            let image = try render(view, name: "summary-evolution-\(page.rawValue)")
+            let bitmap = NSBitmapImageRep(cgImage: image)
+            var footerBlue = 0
+            for y in 344..<380 { for x in 0..<512 {
+                if let c = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB), c.blueComponent > c.redComponent + 0.15 { footerBlue += 1 }
+            } }
+            #expect(footerBlue > 1000, "Summary footer disappeared on \(page.rawValue)")
+        }
+    }
+
     @Test func fullPartyFitsWithoutCompressingSlots() throws {
         let bundle = try resources()
         let iconURL = try #require(bundle.url(forResource: "menu-1", withExtension: "png"))

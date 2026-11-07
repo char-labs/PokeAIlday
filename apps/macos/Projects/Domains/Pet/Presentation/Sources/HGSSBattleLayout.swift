@@ -41,7 +41,8 @@ enum HGSSBattleHUDMetrics {
     static func experienceFraction(_ pokemon: GamePokemon) -> Double {
         let progression = pokemon.progression
         guard progression.profile.level < 100 else { return 0 }
-        if progression.pendingEvolution != nil { return 1 }
+        if progression.pendingEvolution != nil,
+           progression.battleExperienceProgress?.snapshotNormalizedExperience != progression.profile.experience { return 1 }
         return min(1, max(0, Double(progression.profile.experience - progression.profile.level * 100) / 100))
     }
 

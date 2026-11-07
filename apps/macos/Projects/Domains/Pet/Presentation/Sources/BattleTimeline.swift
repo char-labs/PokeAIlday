@@ -24,11 +24,25 @@ struct BattleAnimationCatalog: Decodable {
 }
 
 struct BattleAnimationFrame {
+    struct StatStage {
+        let isPlayer: Bool
+        let direction: HGSSStatStageEffects.Direction
+        let frame: Int
+    }
+    var statStage: StatStage?
+    var playerExperienceFraction: Double?
+
     var player: GamePokemon
     var opponent: GamePokemon
     var playerX: CGFloat = 0, playerY: CGFloat = 0, opponentX: CGFloat = 0, opponentY: CGFloat = 0
     var playerOpacity = 1.0, opponentOpacity = 1.0
     var effect = "", target = "opponent", move = "", message = ""
+    var originalMoveID: Int?
+    var originalPlayerActs: Bool?
+    var originalAnimationVariant = 0
+    var originalMovePower: Int?
+    var originalFrame: Int?
+    var originalVisuals: HGSSMoveTaskVisuals.Frame?
     var effectProgress = 0.0
     var captureShakeFrames = 0
     var statDelta = 0
@@ -92,9 +106,9 @@ struct BattleTimeline {
             let technique = actorPokemon.moves.first { $0.name == event.move }.map { MoveDisplayName.name(for: $0) }
                 ?? MoveDisplayName.name(for: event.move ?? "")
             result.message = event.kind == "move" ? "\(actor)의 \(technique)!" :
-                event.kind == "faint" ? "\(actor)은 쓰러졌다!" :
-                event.kind == "weather-damage" ? "\(actor)은 \(result.weather?.displayName ?? "날씨") 때문에 피해를 입었다!" :
-                event.kind == "capture" ? (completed ? (event.caught == true ? "포켓몬을 잡았다!" : "포켓몬이 볼에서 나왔다!") : "\(InventoryItem(rawValue: event.move ?? "")?.displayName ?? "볼")을 던졌다!") : "\(actor)에게 도구를 사용했다!"
+                event.kind == "faint" ? "\(LearningText.subject(actor)) 쓰러졌다!" :
+                event.kind == "weather-damage" ? "\(LearningText.subject(actor)) \(result.weather?.displayName ?? "날씨") 때문에 피해를 입었다!" :
+                event.kind == "capture" ? (completed ? (event.caught == true ? "포켓몬을 잡았다!" : "포켓몬이 볼에서 나왔다!") : "\(LearningText.object(InventoryItem(rawValue: event.move ?? "")?.displayName ?? "볼")) 던졌다!") : "\(actor)에게 도구를 사용했다!"
             if let message = event.message {
                 var localized = MoveDisplayName.localizeKnownNames(in: message)
                 if event.kind == "move", let raw = event.move, !raw.isEmpty {

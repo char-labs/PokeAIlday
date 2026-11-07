@@ -5,6 +5,7 @@ struct HGSSBattleHUD: View {
     let pokemon: GamePokemon
     let isPlayer: Bool
     var languageOverride: String? = nil
+    var experienceFractionOverride: Double? = nil
     @AppStorage("battle-display-language") private var language = "ko"
     private var english: Bool { (languageOverride ?? language) == "en" }
     private var displayName: String { english ? pokemon.name : PokemonDisplayName.name(for: pokemon.name) }
@@ -75,7 +76,7 @@ struct HGSSBattleHUD: View {
                     context.fill(Path(CGRect(x: 4, y: 2, width: 200, height: 6)), with: .color(Color(white: 0.48)))
                     context.fill(Path(CGRect(x: 4, y: 2, width: 200, height: 2)), with: .color(Color(white: 0.70)))
                     context.fill(Path(CGRect(x: 4, y: 8, width: 200, height: 2)), with: .color(Color(white: 0.82)))
-                    let width = HGSSBattleHUDMetrics.experiencePixels(pokemon, width: 100) * 2
+                    let width = experienceFractionOverride.map { Int(floor(min(1, max(0, $0)) * 100)) * 2 } ?? HGSSBattleHUDMetrics.experiencePixels(pokemon, width: 100) * 2
                     if width > 0 {
                         context.fill(Path(CGRect(x: 4, y: 2, width: width, height: 6)), with: .color(Color(red: 48 / 255, green: 112 / 255, blue: 224 / 255)))
                         context.fill(Path(CGRect(x: 4, y: 2, width: width, height: 2)), with: .color(Color(red: 128 / 255, green: 184 / 255, blue: 248 / 255)))

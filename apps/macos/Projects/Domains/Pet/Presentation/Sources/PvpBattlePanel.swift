@@ -44,7 +44,7 @@ struct PvpBattlePanel: View {
                     } else if own.submitted {
                         Text("상대의 선택을 기다리고 있습니다. 창을 닫아도 대전은 유지됩니다.")
                     } else if let item = selectedPPItem {
-                        Text("\(item.displayName)을 사용할 기술을 골라 주세요.")
+                        Text("\(LearningText.object(item.displayName)) 사용할 기술을 골라 주세요.")
                         ForEach(Array(own.pokemon.moves.enumerated()), id: \.offset) { slot, move in
                             Button("\(MoveDisplayName.name(for: move.name))  \(move.pp)/\(move.maxPP)") {
                                 send(kind: "ITEM", slot: slot, item: item.rawValue)
