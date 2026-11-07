@@ -1062,17 +1062,29 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         localPlaybackBusy = false
         guard let step = store.localBattleSteps.first,
               let playerHP = step.initialPlayerHP, let opponentHP = step.initialOpponentHP,
-              playerHP != step.player.hp || opponentHP != step.opponent.hp else { return }
+              step.move != nil || playerHP != step.player.hp || opponentHP != step.opponent.hp else { return }
         localPlaybackBusy = true
         defer { localPlaybackFrame = nil; localPlaybackBusy = false }
         // Announce the move first, then scroll HP. This never changes the committed battle result.
-        for tick in 0...30 {
+        for tick in 0...48 {
             guard !Task.isCancelled else { return }
             var frame = BattleAnimationFrame(player: step.player, opponent: step.opponent)
-            let progress = min(1, max(0, Double(tick - 12) / 18))
+            let progress = min(1, max(0, Double(tick - 30) / 18))
             frame.player.hp = playerHP + Int(Double(step.player.hp - playerHP) * progress)
             frame.opponent.hp = opponentHP + Int(Double(step.opponent.hp - opponentHP) * progress)
             frame.message = step.message
+            if let move = step.move, (6..<30).contains(tick) {
+                frame.target = step.playerActs ? "opponent" : "player"
+                frame.move = move.name
+                frame.effectProgress = Double(tick - 6) / 24
+                let effects = ["fire": "flame", "water": "water", "electric": "electric", "grass": "leaf", "ice": "ice", "psychic": "psychic", "ghost": "psychic", "dark": "psychic", "poison": "psychic", "flying": "wing", "dragon": "flame", "bug": "leaf", "ground": "impact", "rock": "impact", "steel": "impact", "fighting": "impact", "normal": "impact"]
+                frame.effect = effects[move.type?.lowercased() ?? ""] ?? "impact"
+                if !reduceMotion {
+                    let displacement = CGFloat(sin(frame.effectProgress * .pi) * 12)
+                    if step.playerActs { frame.playerX = displacement }
+                    else { frame.opponentX = -displacement }
+                }
+            }
             localPlaybackFrame = frame
             do { try await Task.sleep(for: .milliseconds(33)) } catch { return }
         }

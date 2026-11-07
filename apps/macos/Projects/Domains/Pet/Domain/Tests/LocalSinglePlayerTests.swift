@@ -35,6 +35,11 @@ struct LocalSinglePlayerTests {
         var steps: [LocalBattleStep] = []
         LocalCombat.turn(player: &player, battle: &battle, slot: 0, onStep: { steps.append($0) })
         #expect(steps.count >= 3)
+        #expect(steps[0].move != nil)
+        #expect(steps[0].playerActs)
+        #expect(steps[1].move == nil)
+        #expect(steps[2].move != nil)
+        #expect(!steps[2].playerActs)
         #expect(steps[0].message == "꼬부기의 몸통박치기!")
         #expect(steps[1].message == "효과가 별로인 듯하다…")
         #expect(steps[2].message == "꼬마돌의 몸통박치기!")

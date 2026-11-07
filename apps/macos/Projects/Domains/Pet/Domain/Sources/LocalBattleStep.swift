@@ -8,9 +8,12 @@ public struct LocalBattleStep: Equatable, Sendable {
     public let player: GamePokemon
     public let opponent: GamePokemon
     public let message: String
+    public let move: GameMove?
+    public let playerActs: Bool
     public let gymID: String?
 
-    public init(player: GamePokemon, opponent: GamePokemon, message: String, gymID: String? = nil, initialPlayerHP: Int? = nil, initialOpponentHP: Int? = nil) {
+    public init(player: GamePokemon, opponent: GamePokemon, message: String, gymID: String? = nil, initialPlayerHP: Int? = nil, initialOpponentHP: Int? = nil, move: GameMove? = nil, playerActs: Bool = true) {
+        self.move = move; self.playerActs = playerActs
         self.initialPlayerHP = initialPlayerHP; self.initialOpponentHP = initialOpponentHP
         self.player = player; self.opponent = opponent; self.message = message; self.gymID = gymID
     }

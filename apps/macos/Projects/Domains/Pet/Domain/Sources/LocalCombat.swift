@@ -47,7 +47,8 @@ enum LocalCombat {
             }
             for (index, message) in logs.dropFirst(start).enumerated() {
                 onStep(.init(player: player, opponent: opponent, message: message, gymID: battle.gym?.gymId,
-                    initialPlayerHP: index == 0 ? initialPlayerHP : nil, initialOpponentHP: index == 0 ? initialOpponentHP : nil))
+                    initialPlayerHP: index == 0 ? initialPlayerHP : nil, initialOpponentHP: index == 0 ? initialOpponentHP : nil,
+                    move: index == 0 ? (playerActs ? slot.map { player.moves[$0] } : opponentSlot.map { opponent.moves[$0] }) : nil, playerActs: playerActs))
             }
         }
         let endStart = logs.count
@@ -84,10 +85,12 @@ enum LocalCombat {
         if !battle.log.isEmpty { onStep(.init(player: player, opponent: opponent, message: battle.log, gymID: battle.gym?.gymId)) }
         let initialPlayerHP = player.hp, initialOpponentHP = opponent.hp
         let attackStart = logs.count
-        attack(&opponent, target: &player, slot: slots.isEmpty ? nil : slots[random.next(slots.count)], ownStages: &ownStages, targetStages: &targetStages, ownConditions: &opponentConditions, targetConditions: &playerConditions, weather: &weather, random: &random, logs: &logs)
+        let selectedSlot = slots.isEmpty ? nil : slots[random.next(slots.count)]
+        attack(&opponent, target: &player, slot: selectedSlot, ownStages: &ownStages, targetStages: &targetStages, ownConditions: &opponentConditions, targetConditions: &playerConditions, weather: &weather, random: &random, logs: &logs)
         for (index, message) in logs.enumerated() {
             onStep(.init(player: player, opponent: opponent, message: message, gymID: battle.gym?.gymId,
-                initialPlayerHP: index == attackStart ? initialPlayerHP : nil, initialOpponentHP: index == attackStart ? initialOpponentHP : nil))
+                initialPlayerHP: index == attackStart ? initialPlayerHP : nil, initialOpponentHP: index == attackStart ? initialOpponentHP : nil,
+                move: index == attackStart ? selectedSlot.map { opponent.moves[$0] } : nil, playerActs: false))
         }
         let endStart = logs.count
         LocalAbilityLifecycle.endTurn(&player, conditions: &playerConditions, weather: LocalAbilityEffects.weather(weather, player, opponent), random: &random, logs: &logs)
