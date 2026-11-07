@@ -51,3 +51,7 @@ The earlier 1474-WAV export/player verification is historical only. Audio is def
 ## Pre-push verification after confirmation repair
 
 `make macos-test` completed all7 schemes:14 app runtime,2 desktop window,236 Domain,15 token tracking,400 Presentation,8 updates,5 notifications (680 registered tests; optional deferred-WAV audit skipped). Actual all467-move/two-role renderer934 receipts passed again. Log: `build/ux-review/party-learning-confirmation/pre-push-full-macos-test.log`. The staged runtime snapshot before the separate party/confirmation fix was materialized without changing the working tree and built successfully; `intermediate-runtime-build.log` records that check. Repository layout, changed-document links and whitespace checks passed. Full original-video frame parity remains outside this evidence.
+
+## CI compiler follow-up
+
+The first remote push run [42391213832](https://github.com/char-labs/pokeAIlday/actions/runs/42391213832) failed to type-check the RGB666→RGB555 optional-coalescing/bit-packing expression in `HGSSMoveBackgroundCompositor`. Split the unchanged channel conversion into explicitly typed red, green, blue and packed intermediates to bound type-inference work. Targeted compositor, palette-cycle and Foresight suites passed13 tests locally (`/tmp/poke-ci-background-typecheck-tests.log`). This is a compiler-portability change, not a new rendering rule; the preceding full7-scheme run remains recorded above.

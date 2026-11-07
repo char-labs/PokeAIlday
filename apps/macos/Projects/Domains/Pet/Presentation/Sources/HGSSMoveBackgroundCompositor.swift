@@ -116,7 +116,11 @@ import AppKit
                     if let palette { rgb5 = palette.indices.contains(value) ? palette[value] : nil }
                     else { rgb5 = pixels.palette5 ? value : nil }
                     if rgb5 != nil || fade != nil || grayscale {
-                        var raw = rgb5 ?? (((value & 63) >> 1) | (((value >> 6) & 63) >> 1) << 5 | (((value >> 12) & 63) >> 1) << 10)
+                        let red5: Int = (value & 63) >> 1
+                        let green5: Int = ((value >> 6) & 63) >> 1
+                        let blue5: Int = ((value >> 12) & 63) >> 1
+                        let packedRGB5: Int = red5 | (green5 << 5) | (blue5 << 10)
+                        var raw: Int = rgb5 ?? packedRGB5
                         if grayscale { raw = HGSSMovePaletteTracks.grayscaleRGB555(raw) }
                         if let fade { raw = HGSSSpritePalette.blend(raw,with:fade.rgb555,coefficient:fade.amount) }
                         let rgb5 = raw
