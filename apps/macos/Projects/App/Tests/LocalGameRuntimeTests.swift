@@ -35,7 +35,7 @@ struct LocalGameRuntimeTests {
             }
         }
         #expect(store.game.battle == nil)
-        #expect(Array(pages.suffix(2)) == ["웅에게 승리했다!", "그레이배지를 받았다!"])
+        #expect(Array(pages.suffix(3)) == ["웅에게 승리했다!", GymBadge.boulder.victoryDialogue, "그레이배지를 받았다!"])
         #expect(store.game.gymBadgeTier == 1)
         #expect(store.battleFeedback == nil)
     }

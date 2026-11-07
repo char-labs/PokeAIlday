@@ -718,7 +718,7 @@ extension TrainerGame {
                 battle = current
             } else {
                 if let badge = gym.badge, applyGymBattleResult(.init(badge: badge, outcome: .victory, resolvedAt: now)) {
-                    message = "\(badge.leaderName)에게 승리했다!\n\(LearningText.object(badge.displayName)) 받았다!"
+                    message = "\(badge.leaderName)에게 승리했다!\n\(badge.victoryDialogue)\n\(LearningText.object(badge.displayName)) 받았다!"
                 }
                 var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? 0)
                 for index in pokemon.indices { LocalAbilityLifecycle.pickup(&pokemon[index], random: &pickupRandom) }

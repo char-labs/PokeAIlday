@@ -38,6 +38,20 @@ public enum GymBadge: String, CaseIterable, Codable, Sendable, Identifiable {
         }
     }
 
+    /// Short localized acknowledgements; not a transcription of the Korean game script.
+    public var victoryDialogue: String {
+        switch self {
+        case .boulder: "웅: 내 단단한 방어를 이겨 냈구나. 이 배지를 받아!"
+        case .cascade: "이슬: 멋진 배틀이었어! 네 실력을 인정할게."
+        case .thunder: "마티스: 훌륭한 승부였다! 너의 실력을 증명했군!"
+        case .rainbow: "민화: 정말 훌륭하시네요. 이 배지를 받아 주세요."
+        case .soul: "독수: 나의 기술을 뛰어넘다니! 자네의 실력을 인정하지."
+        case .marsh: "초련: 네 힘은 내 예상을 뛰어넘었어. 이 배지는 네 것이야."
+        case .volcano: "강연: 뜨거운 승부였구나! 이 배지를 받아라!"
+        case .earth: "비주기: 훌륭하다. 나를 이긴 증거로 이 배지를 주지."
+        }
+    }
+
     public var symbolName: String {
         switch self {
         case .boulder: "mountain.2.fill"

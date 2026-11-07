@@ -164,7 +164,7 @@ struct LocalSinglePlayerTests {
         for _ in 0..<20 where game.battle != nil { game.performLocalCommand("strike", item: "0") }
         #expect(game.battle == nil)
         #expect(game.gymBadgeTier == 1)
-        #expect(game.message == "웅에게 승리했다!\n그레이배지를 받았다!")
+        #expect(game.message == "웅에게 승리했다!\n\(GymBadge.boulder.victoryDialogue)\n그레이배지를 받았다!")
         game.performLocalCommand("strike", item: "0")
         game.performLocalCommand("startGym", item: "boulder")
         #expect(game.gymBadgeTier == 1)
