@@ -6,23 +6,25 @@ enum LocalMoveEffects {
         for key in ["protect", "endure", "flinch", "acted", "damage-this-turn"] { conditions.removeValue(forKey: key) }
     }
 
-    static func canAct(_ pet: inout GamePokemon, conditions: inout [String: Int], random: inout LocalBattleRandom, logs: inout [String]) -> Bool {
+    static func canAct(_ pet: inout GamePokemon, conditions: inout [String: Int], random: inout LocalBattleRandom, logs: inout [String], sleepingMove: Bool = false) -> Bool {
         let name = PokemonDisplayName.name(for: pet.name)
         conditions["acted"] = 1
-        if conditions.removeValue(forKey: "recharge") != nil { logs.append("\(name)은 반동으로 움직일 수 없다!"); return false }
-        if conditions["flinch"] != nil { logs.append("\(name)은 풀이 죽어서 움직일 수 없다!"); return false }
+        if conditions.removeValue(forKey: "recharge") != nil { logs.append("\(LearningText.subject(name)) 반동으로 움직일 수 없다!"); return false }
+        if conditions["flinch"] != nil { logs.append("\(LearningText.subject(name)) 풀이 죽어서 움직일 수 없다!"); return false }
         if pet.status == .sleep {
             let turns = conditions["sleep"] ?? (2 + random.next(4))
             let decrement = pet.ability?.identifier == "early-bird" ? 2 : 1
-            if turns > decrement { conditions["sleep"] = turns - decrement; logs.append("\(name)은 잠들어 있다!"); return false }
-            pet.status = nil; conditions.removeValue(forKey: "sleep")
+            if turns > decrement {
+                conditions["sleep"] = turns - decrement
+                if !sleepingMove { logs.append("\(LearningText.subject(name)) 잠들어 있다!"); return false }
+            } else { pet.status = nil; conditions.removeValue(forKey: "sleep") }
         } else { conditions.removeValue(forKey: "sleep") }
         if pet.status == .freeze {
-            guard random.next(5) == 0 else { logs.append("\(name)은 얼어붙어 있다!"); return false }
+            guard random.next(5) == 0 else { logs.append("\(LearningText.subject(name)) 얼어붙어 있다!"); return false }
             pet.status = nil
         }
-        if pet.status == .paralysis && pet.ability?.identifier != "magic-guard" && random.next(4) == 0 { logs.append("\(name)은 몸이 저려서 움직일 수 없다!"); return false }
-        if conditions["infatuation"] != nil, pet.ability?.identifier != "oblivious", random.next(2) == 0 { logs.append("\(name)은 사랑에 빠져 움직일 수 없다!"); return false }
+        if pet.status == .paralysis && pet.ability?.identifier != "magic-guard" && random.next(4) == 0 { logs.append("\(LearningText.subject(name)) 몸이 저려서 움직일 수 없다!"); return false }
+        if conditions["infatuation"] != nil, pet.ability?.identifier != "oblivious", random.next(2) == 0 { logs.append("\(LearningText.subject(name)) 사랑에 빠져 움직일 수 없다!"); return false }
         if let turns = conditions["confusion"] {
             if turns <= 1 { conditions.removeValue(forKey: "confusion") }
             else {
@@ -31,7 +33,7 @@ enum LocalMoveEffects {
                     let attack = pet.serverStats?.values[1] ?? 10, defense = pet.serverStats?.values[2] ?? 10
                     let damage = max(1, ((2 * pet.progression.profile.level / 5 + 2) * 40 * attack / max(1, defense) / 50 + 2) * (85 + random.next(16)) / 100)
                     pet.hp = max(0, pet.hp - damage)
-                    logs.append("\(name)은 혼란으로 자신을 공격했다!"); return false
+                    logs.append("\(LearningText.subject(name)) 혼란으로 자신을 공격했다!"); return false
                 }
             }
         }
@@ -41,8 +43,8 @@ enum LocalMoveEffects {
     /// Returns true when the effect fully resolves the move without the normal damage path.
     static func apply(_ rule: LocalBattleCatalog.Move, user: inout GamePokemon, target: inout GamePokemon,
                       own: inout [String: Int], other: inout [String: Int], ownStages: inout [String: Int], otherStages: inout [String: Int],
-                      random: inout LocalBattleRandom, logs: inout [String]) -> Bool {
-        func failed() { logs.append("그러나 실패했다!") }
+                      random: inout LocalBattleRandom, logs: inout [String], onFailure: () -> Void = {}) -> Bool {
+        func failed() { onFailure(); logs.append("그러나 실패했다!") }
         switch rule.handler {
         case "leech-seed":
             if LocalBattleCatalog.types(target).contains("grass") || other["leech-seed"] != nil { failed() }
@@ -101,21 +103,21 @@ enum LocalMoveEffects {
             let damage = min(pet.hp, max(1, pet.maxHP / 8)); pet.hp -= damage
             if pet.ability?.identifier == "liquid-ooze" { recipient.hp = max(0, recipient.hp - damage) }
             else { recipient.hp = min(recipient.maxHP, recipient.hp + damage) }
-            logs.append("\(name)은 씨뿌리기로 체력을 빼앗겼다!")
+            logs.append("\(LearningText.subject(name)) 씨뿌리기로 체력을 빼앗겼다!")
         }
         if pet.hp > 0, pet.status == .poison || pet.status == .burn, pet.ability?.identifier != "magic-guard" {
             let count = conditions["toxic"]
             let damage = pet.status == .poison && count != nil ? max(1, pet.maxHP * count! / 16) : max(1, pet.maxHP / 8)
             pet.hp = max(0, pet.hp - damage)
             if let count { conditions["toxic"] = min(15, count + 1) }
-            logs.append("\(name)은 상태이상으로 상처를 입었다!")
+            logs.append("\(LearningText.subject(name)) 상태이상으로 상처를 입었다!")
         }
         if pet.hp > 0 {
             for key in ["aqua-ring", "ingrain"] where conditions[key] != nil && pet.hp < pet.maxHP {
                 pet.hp = min(pet.maxHP, pet.hp + max(1, pet.maxHP / 16)); logs.append("\(name)의 HP가 회복되었다!")
             }
             if conditions["trap", default: 0] > 0, recipient.hp > 0 {
-                pet.hp = max(0, pet.hp - max(1, pet.maxHP / 16)); logs.append("\(name)은 조여 오는 공격에 상처를 입었다!")
+                pet.hp = max(0, pet.hp - max(1, pet.maxHP / 16)); logs.append("\(LearningText.subject(name)) 조여 오는 공격에 상처를 입었다!")
             } else { conditions.removeValue(forKey: "trap") }
         }
         for key in ["light-screen", "reflect", "charge", "trap"] {
@@ -137,10 +139,10 @@ enum LocalMoveEffects {
                 if current.kind == "rain" {
                     guard pet.hp < pet.maxHP else { return nil }
                     pet.hp = min(pet.maxHP, pet.hp + max(1, pet.maxHP / 8))
-                    return "\(PokemonDisplayName.name(for: pet.name))은 건조피부로 HP를 회복했다!"
+                    return "\(LearningText.subject(PokemonDisplayName.name(for: pet.name))) 건조피부로 HP를 회복했다!"
                 }
                 pet.hp = max(0, pet.hp - max(1, pet.maxHP / 8))
-                return "\(PokemonDisplayName.name(for: pet.name))은 건조피부로 상처를 입었다!"
+                return "\(LearningText.subject(PokemonDisplayName.name(for: pet.name))) 건조피부로 상처를 입었다!"
             }
             if let message = drySkin(&player) { logs.append(message); onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID)) }
             if let message = drySkin(&opponent) { logs.append(message); onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID)) }
@@ -150,7 +152,7 @@ enum LocalMoveEffects {
                 let immune = current.kind == "hail" ? ["ice"] : ["rock", "ground", "steel"]
                 guard pet.hp > 0, !LocalBattleCatalog.types(pet).contains(where: immune.contains), pet.ability?.identifier != "magic-guard", !(current.kind == "sandstorm" && pet.ability?.identifier == "sand-veil") else { return nil }
                 pet.hp = max(0, pet.hp - max(1, pet.maxHP / 16))
-                return "\(PokemonDisplayName.name(for: pet.name))은 \(current.displayName)으로 상처를 입었다!"
+                return "\(LearningText.subject(PokemonDisplayName.name(for: pet.name))) \(LearningText.direction(current.displayName)) 상처를 입었다!"
             }
             if let message = hurt(&player) { logs.append(message); onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID)) }
             if let message = hurt(&opponent) { logs.append(message); onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID)) }
@@ -160,7 +162,7 @@ enum LocalMoveEffects {
 
     /// Screens belong to a side; volatile effects belong to the departing Pokemon.
     static func afterSwitch(_ conditions: [String: Int]?) -> [String: Int] {
-        (conditions ?? [:]).filter { ["light-screen", "reflect"].contains($0.key) }
+        LocalAdvancedControlEffects.afterSwitch(conditions)
     }
 }
 

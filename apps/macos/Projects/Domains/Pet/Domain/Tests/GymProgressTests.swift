@@ -68,13 +68,13 @@ struct GymProgressTests {
         #expect(!selected.contains(150))
     }
 
-    @Test func teleportOnlyAbraUsesContextualStruggleWithoutInventingZeroPP() throws {
+    @Test func teleportRemainsSelectableInTrainerBattleAndDoesNotInventStruggle() throws {
         let abra = GamePokemon(species: "Abra", level: 10)
         let teleport = try #require(abra.moves.first { $0.moveId == 100 })
         #expect(teleport.pp > 0)
         #expect(teleport.supported != false)
-        #expect(!GymMoveEligibility.isExecutable(teleport))
-        #expect(GymMoveEligibility.canUseStruggle(abra.moves))
+        #expect(GymMoveEligibility.isExecutable(teleport))
+        #expect(!GymMoveEligibility.canUseStruggle(abra.moves))
         #expect(abra.moves.first?.pp == teleport.pp)
         let bulbasaur = GamePokemon(species: "Bulbasaur", level: 10)
         #expect(!GymMoveEligibility.canUseStruggle(bulbasaur.moves))

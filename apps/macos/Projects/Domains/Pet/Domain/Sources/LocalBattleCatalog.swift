@@ -45,7 +45,7 @@ enum LocalBattleCatalog {
     static let battle: Battle = load("local-battle-v1")
     static let encounters: Encounters = load("local-encounters-v1")
     static let abilities: Abilities = load("local-abilities-v1")
-    static let supportedHandlers: Set<String> = ["ohko", "damage", "multi", "double", "stage", "ailment", "heal", "rest", "splash", "struggle", "fixed-20", "fixed-40", "fixed-level", "half-hp", "reset-stages", "self-faint",
+    static let supportedHandlers: Set<String> = ["advanced-support", "advanced-control", "advanced-damage", "escape", "ohko", "damage", "multi", "double", "stage", "ailment", "heal", "rest", "splash", "struggle", "fixed-20", "fixed-40", "fixed-level", "half-hp", "reset-stages", "self-faint",
         "minimize", "swagger", "stockpile", "memento", "charge", "copy-stages", "swap-offense", "swap-defense",
         "leech-seed", "light-screen", "reflect", "focus-energy", "protect", "endure", "ingrain", "aqua-ring",
         "refresh", "false-swipe", "dream-eater", "brine", "endeavor", "tri-attack", "recharge", "trap", "spit-up", "swallow", "rain", "sun", "sandstorm", "hail", "two-turn", "flail", "payback", "revenge", "wake-up-slap", "wring-out", "punishment", "trump-card"]
@@ -55,7 +55,8 @@ enum LocalBattleCatalog {
         return try! JSONDecoder().decode(T.self, from: Data(contentsOf: url))
     }
     static func types(_ pokemon: GamePokemon) -> [String] {
-        battle.species.first { $0.dexNumber == KantoSpecies.species(named: pokemon.name)?.dexNumber }?.types ?? []
+        if let types = pokemon.battleTypes { return types }
+        return battle.species.first { $0.dexNumber == KantoSpecies.species(named: pokemon.name)?.dexNumber }?.types ?? []
     }
     static func effectiveness(type: String, against pokemon: GamePokemon) -> Double {
         types(pokemon).reduce(1) { result, defense in

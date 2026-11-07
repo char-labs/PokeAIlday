@@ -1,0 +1,161 @@
+import Foundation
+
+/// HGSS single-battle support effects. Battle-local flags are persisted with the
+/// encounter; field timers and called moves are consumed by LocalCombat.
+enum LocalAdvancedSupportEffects {
+    static let moveIDs: Set<Int> = [144,160,176,266,270,271,272,277,278,293,300,312,346,355,356,357,361,366,367,380,381,382,383,388,393,415,445]
+    static let types = ["normal","fighting","flying","poison","ground","rock","bug","ghost","steel","fire","water","grass","electric","psychic","ice","dragon","dark"]
+
+    static func calledMove(id: Int, user: GamePokemon, own: [String:Int], other: [String:Int]) -> GameMove? {
+        let moveID: Int?
+        if id == 382 {
+            guard other["acted"] == nil, other["planned-damaging"] == 1 else { return nil }
+            moveID = other["encore"] ?? other["planned-move"]
+        } else if id == 383 {
+            moveID = own["last-global-move"] ?? other["last-used-move"]
+        } else { return nil }
+        guard let moveID,
+              let move = LocalMoveCatalog.data.moves.first(where: { $0.moveId == moveID }),
+              ![102,118,119,144,165,166,214,274,382,383,448].contains(moveID),
+              id != 382 || (move.damageClass != "status" && ![68,168,243,264,343,448].contains(moveID)) else { return nil }
+        return move
+    }
+
+    /// Return true when this helper owns the move, including its source failure case.
+    static func apply(id: Int, user: inout GamePokemon, target: inout GamePokemon,
+                      own: inout [String:Int], other: inout [String:Int],
+                      ownStages: inout [String:Int], otherStages: inout [String:Int],
+                      random: inout LocalBattleRandom, logs: inout [String], canReplace: Bool = true, onFailure: () -> Void = {}) -> Bool {
+        guard moveIDs.contains(id) else { return false }
+        let userName = PokemonDisplayName.name(for: user.name), targetName = PokemonDisplayName.name(for: target.name)
+        func failed() { onFailure(); logs.append("그러나 실패했다!") }
+        func ability(_ id: Int, pokemon: GamePokemon) -> GameAbility? {
+            guard let entry = LocalBattleCatalog.abilities.abilities.first(where: { $0.id == id }) else { return nil }
+            return GameAbility(catalogVersion:"local-abilities-v1",dexNumber:pokemon.serverStats?.dexNumber ?? 0,slot:0,
+                abilityId:id,identifier:entry.identifier,displayName:entry.displayName,supported:LocalAbilityEffects.supported.contains(entry.identifier))
+        }
+        switch id {
+        case 144:
+            guard own["transformed"] == nil, other["transformed"] == nil, other["substitute-hp"] == nil else { failed(); return true }
+            let hpMaximum = user.maxHP, old = user.serverStats
+            var values = target.serverStats?.values ?? [target.maxHP,10,10,10,10,target.progression.profile.level]
+            values[0] = hpMaximum
+            user.beginTemporaryBattleForm(copyAllMoves:true)
+            user.serverStats = .init(catalogVersion:old?.catalogVersion ?? "local-v1",
+                dexNumber:target.serverStats?.dexNumber ?? KantoSpecies.species(named:target.name)?.dexNumber ?? 0,
+                ivs:old?.ivs ?? [0,0,0,0,0,0],nature:old?.nature ?? "hardy",values:values,captureRate:old?.captureRate ?? 120)
+            user.battleTypes = LocalBattleCatalog.types(target); user.battleSpeciesName = target.battleAppearanceName; user.battleGender = target.battleAppearanceGender
+            user.moves = target.moves.map { original in var move = original; move.pp = min(5,move.maxPP); return move }
+            user.ability = own["ability-suppressed"] == nil ? target.ability : nil; ownStages = otherStages; own["transformed"] = 1
+            if let copied = target.ability { own["ability-override"] = copied.abilityId }
+            logs.append("\(LearningText.subject(userName)) \(targetName)의 모습으로 변신했다!")
+        case 160,176,293:
+            guard user.ability?.identifier != "multitype" else { failed(); return true }
+            let current = LocalBattleCatalog.types(user)
+            let candidates: [String]
+            if id == 160 {
+                candidates = user.moves.filter { $0.moveId != 160 }.compactMap(\.type).filter { !current.contains($0) }
+            } else if id == 176 {
+                guard let last = own["last-hit-move"], let type = LocalMoveCatalog.data.moves.first(where: { $0.moveId == last })?.type else { failed(); return true }
+                candidates = types.filter { defense in !current.contains(defense) && (LocalBattleCatalog.battle.matchups.first { $0.attack == type && $0.defense == defense }?.factor ?? 100) < 100 }
+            } else { candidates = current.contains("grass") ? [] : ["grass"] } // Current fixed GRASS terrain2.
+            guard !candidates.isEmpty else { failed(); return true }
+            user.beginTemporaryBattleForm(); user.battleTypes = [candidates[random.next(candidates.count)]]
+            logs.append("\(userName)의 타입이 바뀌었다!")
+        case 266: own["follow-me"] = 1; logs.append("\(LearningText.subject(userName)) 중심이 되었다!")
+        case 270: failed() // Source TryHelpingHand requires a live doubles partner.
+        case 271,415:
+            guard (user.heldItem != nil || target.heldItem != nil), target.ability?.identifier != "sticky-hold",
+                  user.ability?.identifier != "multitype", target.ability?.identifier != "multitype", other["substitute-hp"] == nil else { failed(); return true }
+            swap(&user.heldItem,&target.heldItem); logs.append("서로의 도구를 교환했다!")
+        case 272:
+            guard let copied = target.ability, user.ability?.abilityId != copied.abilityId,
+                  !["wonder-guard","multitype"].contains(copied.identifier), user.ability?.identifier != "multitype" else { failed(); return true }
+            user.beginTemporaryBattleForm(); user.ability = own["ability-suppressed"] == nil ? copied : nil; own["ability-override"] = copied.abilityId
+            logs.append("\(LearningText.subject(userName)) \(copied.displayName) 특성을 복사했다!")
+        case 277: own["magic-coat"] = 1; logs.append("\(LearningText.subject(userName)) 매직코트를 둘렀다!")
+        case 278:
+            guard user.heldItem == nil, let item = own["recycle-item"], let identifier = LocalAdvancedDamageEffects.itemIdentifier(item) else { failed(); return true }
+            user.heldItem = identifier; own.removeValue(forKey:"recycle-item"); logs.append("\(LearningText.subject(userName)) 도구를 되찾았다!")
+        case 300,346:
+            let key = id == 300 ? "mud-sport" : "water-sport"
+            guard own[key] == nil else { failed(); return true }
+            own[key] = 1; logs.append(id == 300 ? "전기의 위력이 약해졌다!" : "불꽃의 위력이 약해졌다!")
+        case 312:
+            guard user.status != nil || own["party-status",default:0] > 0 else { failed(); return true }
+            user.status = nil; own["party-cure"] = 1
+            own.removeValue(forKey:"sleep"); own.removeValue(forKey:"toxic-turns")
+            logs.append("\(userName)의 상태 이상이 회복되었다!")
+        case 355:
+            guard user.hp < user.maxHP else { failed(); return true }
+            user.hp = min(user.maxHP,user.hp + max(1,user.maxHP / 2))
+            own["roost"] = 1
+            logs.append("\(LearningText.subject(userName)) 체력을 회복했다!")
+        case 356:
+            guard own["gravity"] == nil && other["gravity"] == nil else { failed(); return true }
+            own["gravity"] = 5; other["gravity"] = 5
+            own.removeValue(forKey:"magnet-rise"); other.removeValue(forKey:"magnet-rise")
+            logs.append("중력이 강해졌다!")
+        case 357:
+            guard other["miracle-eye"] == nil else { failed(); return true }
+            other["miracle-eye"] = 1; logs.append("\(LearningText.object(targetName)) 꿰뚫어봤다!")
+        case 361:
+            guard canReplace else { failed(); return true }
+            own["healing-wish"] = 1; user.hp = 0
+            logs.append("\(LearningText.subject(userName)) 치유의소원을 남겼다!")
+        case 366,381:
+            let key = id == 366 ? "tailwind" : "lucky-chant"
+            guard own[key] == nil else { failed(); return true }
+            own[key] = id == 366 ? 3 : 5
+            logs.append(id == 366 ? "아군에게 순풍이 불기 시작했다!" : "아군은 급소를 보호받게 되었다!")
+        case 367:
+            let eligible = LocalBattleStatChange.stats.filter { ownStages[$0,default:0] < 6 }
+            guard !eligible.isEmpty else { failed(); return true }
+            let stat = eligible[random.next(eligible.count)], old = ownStages[stat,default:0]
+            ownStages[stat] = min(6,old + 2)
+        case 380:
+            guard other["ability-suppressed"] == nil, target.ability?.identifier != "multitype", target.ability != nil else { failed(); return true }
+            target.beginTemporaryBattleForm(); target.ability = nil; other["ability-suppressed"] = 1
+            logs.append("\(targetName)의 특성이 없어졌다!")
+        case 382,383: failed() // Called-move selection is executed by the orchestrator before this branch.
+        case 388:
+            guard !["insomnia","truant","multitype"].contains(target.ability?.identifier ?? ""), other["substitute-hp"] == nil,
+                  let insomnia = ability(15,pokemon:target) else { failed(); return true }
+            target.beginTemporaryBattleForm(); target.ability = other["ability-suppressed"] == nil ? insomnia : nil; other["ability-override"] = 15
+            if other["ability-suppressed"] == nil, target.status == .sleep { target.status = nil; other.removeValue(forKey:"sleep") }
+            logs.append("\(targetName)의 특성이 불면으로 바뀌었다!")
+        case 393:
+            guard own["magnet-rise"] == nil, own["gravity"] == nil, other["gravity"] == nil else { failed(); return true }
+            own["magnet-rise"] = 5; logs.append("\(LearningText.subject(userName)) 자력으로 떠올랐다!")
+        case 445:
+            guard user.gender != .genderless, target.gender != .genderless, user.gender != target.gender,
+                  otherStages["special-attack",default:0] > -6,
+                  !["clear-body","white-smoke"].contains(target.ability?.identifier ?? "") || user.ability?.identifier == "mold-breaker" else { failed(); return true }
+            let old = otherStages["special-attack",default:0]; otherStages["special-attack"] = max(-6,old - 2)
+        default: break
+        }
+        return true
+    }
+
+    static func grounded(_ pokemon: GamePokemon, conditions: [String:Int]) -> Bool {
+        if conditions["gravity"] != nil || conditions["ingrain"] != nil { return true }
+        if pokemon.heldItem == "iron-ball", pokemon.ability?.identifier != "klutz", conditions["embargo"] == nil { return true }
+        if conditions["magnet-rise"] != nil || pokemon.ability?.identifier == "levitate" { return false }
+        return !effectiveTypes(pokemon,conditions:conditions).contains("flying")
+    }
+    static func effectiveTypes(_ pokemon: GamePokemon, conditions: [String:Int]) -> [String] {
+        let current = LocalBattleCatalog.types(pokemon)
+        guard conditions["roost"] != nil, current.contains("flying") else { return current }
+        let grounded = current.filter { $0 != "flying" }
+        return grounded.isEmpty ? ["normal"] : grounded
+    }
+    static func prepareRound(_ conditions: inout [String:Int]) {
+        for key in ["roost","magic-coat","follow-me"] { conditions.removeValue(forKey:key) }
+    }
+    static func endTurn(_ conditions: inout [String:Int]) {
+        for key in ["gravity","tailwind","lucky-chant","magnet-rise"] {
+            if let turns = conditions[key] { if turns <= 1 { conditions.removeValue(forKey:key) } else { conditions[key] = turns - 1 } }
+        }
+        conditions.removeValue(forKey:"roost")
+    }
+}

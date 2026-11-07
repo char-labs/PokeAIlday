@@ -1,5 +1,12 @@
+import Foundation
+
 public struct BattleState: Codable, Equatable, Sendable {
+    public var pendingPlayerSwitch: String?
+    public var awaitsPlayerSwitch: Bool { pendingPlayerSwitch != nil || gym?.awaitingSwitch == true }
+    public var experienceParticipantsByOpponent: [UUID: Set<UUID>]?
     public var localRandomState: UInt64?
+    public var experienceParticipantIDs: Set<UUID>?
+    public var experienceAwardedOpponentIDs: Set<UUID>?
     public var gym: GymChallenge?
     public var weather: BattleWeatherState?
     public var opponentPolicy: String?
@@ -19,11 +26,15 @@ public struct BattleState: Codable, Equatable, Sendable {
         rulesVersion = nil; playerStages = nil; opponentStages = nil; playerConditions = nil; opponentConditions = nil
     }
 
-    private enum CodingKeys: String, CodingKey { case localRandomState, wild, log, captureAttempts, rulesVersion, playerStages, opponentStages, playerConditions, opponentConditions, weather, opponentPolicy, gym }
+    private enum CodingKeys: String, CodingKey { case pendingPlayerSwitch, experienceParticipantsByOpponent, localRandomState, experienceParticipantIDs, experienceAwardedOpponentIDs, wild, log, captureAttempts, rulesVersion, playerStages, opponentStages, playerConditions, opponentConditions, weather, opponentPolicy, gym }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
+        pendingPlayerSwitch = try values.decodeIfPresent(String.self, forKey: .pendingPlayerSwitch)
+        experienceParticipantsByOpponent = try values.decodeIfPresent([UUID: Set<UUID>].self, forKey: .experienceParticipantsByOpponent)
         localRandomState = try values.decodeIfPresent(UInt64.self, forKey: .localRandomState)
+        experienceParticipantIDs = try values.decodeIfPresent(Set<UUID>.self,forKey:.experienceParticipantIDs)
+        experienceAwardedOpponentIDs = try values.decodeIfPresent(Set<UUID>.self,forKey:.experienceAwardedOpponentIDs)
         wild = try values.decode(GamePokemon.self, forKey: .wild)
         log = try values.decode(String.self, forKey: .log)
         captureAttempts = try values.decodeIfPresent(Int.self, forKey: .captureAttempts) ?? 0

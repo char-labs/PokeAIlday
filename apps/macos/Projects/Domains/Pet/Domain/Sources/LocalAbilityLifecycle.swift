@@ -2,8 +2,7 @@ import Foundation
 
 enum LocalAbilityLifecycle {
     static func effective(_ pokemon: GamePokemon, conditions: [String: Int]) -> String? {
-        guard let copied = conditions["traced-ability"] else { return pokemon.ability?.identifier }
-        return LocalBattleCatalog.abilities.abilities.first { $0.id == copied }?.identifier
+        LocalAbilityEffects.copiedAbility(pokemon,conditions:conditions)?.identifier
     }
 
     static func entry(_ user: GamePokemon, target: GamePokemon, own: inout [String: Int], otherStages: inout [String: Int], ownStages: inout [String: Int], logs: inout [String]) {
@@ -12,7 +11,7 @@ enum LocalAbilityLifecycle {
         var ability = user.ability?.identifier
         if ability == "trace", let other = target.ability, other.identifier != "trace" {
             own["traced-ability"] = other.abilityId; ability = other.identifier
-            logs.append("\(PokemonDisplayName.name(for: user.name))은 \(other.displayName)을 트레이스했다!")
+            logs.append("\(LearningText.subject(PokemonDisplayName.name(for: user.name))) \(LearningText.object(other.displayName)) 트레이스했다!")
         }
         if ability == "intimidate", !LocalAbilityEffects.preventsDrop("attack", ability: target.ability?.identifier) {
             otherStages["attack"] = max(-6, otherStages["attack", default: 0] - 1)
@@ -28,7 +27,7 @@ enum LocalAbilityLifecycle {
             logs.append("다운로드로 능력이 올라갔다!")
         }
         if ability == "forewarn", let move = target.moves.max(by: { forewarnPower($0) < forewarnPower($1) }) {
-            logs.append("예지몽으로 \(MoveDisplayName.name(for: move))을 알아냈다!")
+            logs.append("예지몽으로 \(LearningText.object(MoveDisplayName.name(for: move))) 알아냈다!")
         }
     }
 
@@ -44,9 +43,14 @@ enum LocalAbilityLifecycle {
         return !(status == .poison && (types.contains("poison") || types.contains("steel")) || status == .burn && types.contains("fire") || status == .freeze && types.contains("ice"))
     }
 
-    static func afterHit(user: inout GamePokemon, target: inout GamePokemon, move: GameMove, targetAbility: String?, own: inout [String: Int], other: inout [String: Int], targetStages: inout [String: Int], critical: Bool, random: inout LocalBattleRandom, weather: String?, logs: inout [String]) {
+    static func afterHit(user: inout GamePokemon, target: inout GamePokemon, move: GameMove, targetAbility: String?, own: inout [String: Int], other: inout [String: Int], targetStages: inout [String: Int], critical: Bool, random: inout LocalBattleRandom, weather: String?, logs: inout [String], onStageChange: (Int, String, Int) -> Void = { _, _, _ in }) {
         if critical, target.hp > 0, targetAbility == "anger-point" {
-            targetStages["attack"] = 6; logs.append("분노의경혈로 공격이 크게 올라갔다!")
+            let before = targetStages["attack", default: 0]
+            if before < 6 {
+                targetStages["attack"] = 6
+                onStageChange(logs.count, "attack", 6 - before)
+                logs.append("분노의경혈로 공격이 크게 올라갔다!")
+            }
         }
         guard LocalBattleCatalog.abilityMetadata.contactMoves.contains(move.moveId ?? -1), user.hp > 0 else { return }
         if targetAbility == "cute-charm", target.hp > 0, user.gender != .genderless, target.gender != .genderless, user.gender != target.gender,
@@ -82,6 +86,7 @@ enum LocalAbilityLifecycle {
 
     static func trapped(_ user: GamePokemon, by target: GamePokemon) -> Bool {
         if target.hp == 0 { return false }
+        if target.ability?.identifier == "shadow-tag" { return user.ability?.identifier != "shadow-tag" }
         if target.ability?.identifier == "magnet-pull" { return LocalBattleCatalog.types(user).contains("steel") }
         if target.ability?.identifier == "arena-trap" { return !LocalBattleCatalog.types(user).contains("flying") && user.ability?.identifier != "levitate" }
         return false

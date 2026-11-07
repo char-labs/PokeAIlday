@@ -1,0 +1,1186 @@
+{
+  "sourceRepository": "https://github.com/pret/pokeheartgold",
+  "sourceCommit": "e1d5a4606640e31c44d36714ad0b5cdd9c8763fd",
+  "generation": 4,
+  "sourceFiles": [
+    {
+      "path": "files/poketool/personal/personal.json",
+      "sha256": "8efcb2a809186a8ba85eb9dd123f4d210e06444405b613f9aa04876f19567f29"
+    },
+    {
+      "path": "files/poketool/personal/growtbl.csv",
+      "sha256": "d022a2eabb9ce1e1751c5a248c980901fe4a247ec41901befea78ceae916a1ad"
+    }
+  ],
+  "species": [
+    {
+      "dexNumber": 1,
+      "baseExperienceYield": 64,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 2,
+      "baseExperienceYield": 141,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 3,
+      "baseExperienceYield": 208,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 4,
+      "baseExperienceYield": 65,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 5,
+      "baseExperienceYield": 142,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 6,
+      "baseExperienceYield": 209,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 7,
+      "baseExperienceYield": 66,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 8,
+      "baseExperienceYield": 143,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 9,
+      "baseExperienceYield": 210,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 10,
+      "baseExperienceYield": 53,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 11,
+      "baseExperienceYield": 72,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 12,
+      "baseExperienceYield": 160,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 13,
+      "baseExperienceYield": 52,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 14,
+      "baseExperienceYield": 71,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 15,
+      "baseExperienceYield": 159,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 16,
+      "baseExperienceYield": 55,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 17,
+      "baseExperienceYield": 113,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 18,
+      "baseExperienceYield": 172,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 19,
+      "baseExperienceYield": 57,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 20,
+      "baseExperienceYield": 116,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 21,
+      "baseExperienceYield": 58,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 22,
+      "baseExperienceYield": 162,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 23,
+      "baseExperienceYield": 62,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 24,
+      "baseExperienceYield": 147,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 25,
+      "baseExperienceYield": 82,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 26,
+      "baseExperienceYield": 122,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 27,
+      "baseExperienceYield": 93,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 28,
+      "baseExperienceYield": 163,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 29,
+      "baseExperienceYield": 59,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 30,
+      "baseExperienceYield": 117,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 31,
+      "baseExperienceYield": 194,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 32,
+      "baseExperienceYield": 60,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 33,
+      "baseExperienceYield": 118,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 34,
+      "baseExperienceYield": 195,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 35,
+      "baseExperienceYield": 68,
+      "growthRate": "FAST"
+    },
+    {
+      "dexNumber": 36,
+      "baseExperienceYield": 129,
+      "growthRate": "FAST"
+    },
+    {
+      "dexNumber": 37,
+      "baseExperienceYield": 63,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 38,
+      "baseExperienceYield": 178,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 39,
+      "baseExperienceYield": 76,
+      "growthRate": "FAST"
+    },
+    {
+      "dexNumber": 40,
+      "baseExperienceYield": 109,
+      "growthRate": "FAST"
+    },
+    {
+      "dexNumber": 41,
+      "baseExperienceYield": 54,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 42,
+      "baseExperienceYield": 171,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 43,
+      "baseExperienceYield": 78,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 44,
+      "baseExperienceYield": 132,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 45,
+      "baseExperienceYield": 184,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 46,
+      "baseExperienceYield": 70,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 47,
+      "baseExperienceYield": 128,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 48,
+      "baseExperienceYield": 75,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 49,
+      "baseExperienceYield": 138,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 50,
+      "baseExperienceYield": 81,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 51,
+      "baseExperienceYield": 153,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 52,
+      "baseExperienceYield": 69,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 53,
+      "baseExperienceYield": 148,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 54,
+      "baseExperienceYield": 80,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 55,
+      "baseExperienceYield": 174,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 56,
+      "baseExperienceYield": 74,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 57,
+      "baseExperienceYield": 149,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 58,
+      "baseExperienceYield": 91,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 59,
+      "baseExperienceYield": 213,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 60,
+      "baseExperienceYield": 77,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 61,
+      "baseExperienceYield": 131,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 62,
+      "baseExperienceYield": 185,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 63,
+      "baseExperienceYield": 75,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 64,
+      "baseExperienceYield": 145,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 65,
+      "baseExperienceYield": 186,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 66,
+      "baseExperienceYield": 75,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 67,
+      "baseExperienceYield": 146,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 68,
+      "baseExperienceYield": 193,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 69,
+      "baseExperienceYield": 84,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 70,
+      "baseExperienceYield": 151,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 71,
+      "baseExperienceYield": 191,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 72,
+      "baseExperienceYield": 105,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 73,
+      "baseExperienceYield": 205,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 74,
+      "baseExperienceYield": 73,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 75,
+      "baseExperienceYield": 134,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 76,
+      "baseExperienceYield": 177,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 77,
+      "baseExperienceYield": 152,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 78,
+      "baseExperienceYield": 192,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 79,
+      "baseExperienceYield": 99,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 80,
+      "baseExperienceYield": 164,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 81,
+      "baseExperienceYield": 89,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 82,
+      "baseExperienceYield": 161,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 83,
+      "baseExperienceYield": 94,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 84,
+      "baseExperienceYield": 96,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 85,
+      "baseExperienceYield": 158,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 86,
+      "baseExperienceYield": 100,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 87,
+      "baseExperienceYield": 176,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 88,
+      "baseExperienceYield": 90,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 89,
+      "baseExperienceYield": 157,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 90,
+      "baseExperienceYield": 97,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 91,
+      "baseExperienceYield": 203,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 92,
+      "baseExperienceYield": 95,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 93,
+      "baseExperienceYield": 126,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 94,
+      "baseExperienceYield": 190,
+      "growthRate": "MEDIUM_SLOW"
+    },
+    {
+      "dexNumber": 95,
+      "baseExperienceYield": 108,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 96,
+      "baseExperienceYield": 102,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 97,
+      "baseExperienceYield": 165,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 98,
+      "baseExperienceYield": 115,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 99,
+      "baseExperienceYield": 206,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 100,
+      "baseExperienceYield": 103,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 101,
+      "baseExperienceYield": 150,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 102,
+      "baseExperienceYield": 98,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 103,
+      "baseExperienceYield": 212,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 104,
+      "baseExperienceYield": 87,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 105,
+      "baseExperienceYield": 124,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 106,
+      "baseExperienceYield": 139,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 107,
+      "baseExperienceYield": 140,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 108,
+      "baseExperienceYield": 127,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 109,
+      "baseExperienceYield": 114,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 110,
+      "baseExperienceYield": 173,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 111,
+      "baseExperienceYield": 135,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 112,
+      "baseExperienceYield": 204,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 113,
+      "baseExperienceYield": 255,
+      "growthRate": "FAST"
+    },
+    {
+      "dexNumber": 114,
+      "baseExperienceYield": 166,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 115,
+      "baseExperienceYield": 175,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 116,
+      "baseExperienceYield": 83,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 117,
+      "baseExperienceYield": 155,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 118,
+      "baseExperienceYield": 111,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 119,
+      "baseExperienceYield": 170,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 120,
+      "baseExperienceYield": 106,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 121,
+      "baseExperienceYield": 207,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 122,
+      "baseExperienceYield": 136,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 123,
+      "baseExperienceYield": 187,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 124,
+      "baseExperienceYield": 137,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 125,
+      "baseExperienceYield": 156,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 126,
+      "baseExperienceYield": 167,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 127,
+      "baseExperienceYield": 200,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 128,
+      "baseExperienceYield": 211,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 129,
+      "baseExperienceYield": 20,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 130,
+      "baseExperienceYield": 214,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 131,
+      "baseExperienceYield": 219,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 132,
+      "baseExperienceYield": 61,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 133,
+      "baseExperienceYield": 92,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 134,
+      "baseExperienceYield": 196,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 135,
+      "baseExperienceYield": 197,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 136,
+      "baseExperienceYield": 198,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 137,
+      "baseExperienceYield": 130,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 138,
+      "baseExperienceYield": 99,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 139,
+      "baseExperienceYield": 199,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 140,
+      "baseExperienceYield": 99,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 141,
+      "baseExperienceYield": 199,
+      "growthRate": "MEDIUM_FAST"
+    },
+    {
+      "dexNumber": 142,
+      "baseExperienceYield": 202,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 143,
+      "baseExperienceYield": 154,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 144,
+      "baseExperienceYield": 215,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 145,
+      "baseExperienceYield": 216,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 146,
+      "baseExperienceYield": 217,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 147,
+      "baseExperienceYield": 67,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 148,
+      "baseExperienceYield": 144,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 149,
+      "baseExperienceYield": 218,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 150,
+      "baseExperienceYield": 220,
+      "growthRate": "SLOW"
+    },
+    {
+      "dexNumber": 151,
+      "baseExperienceYield": 64,
+      "growthRate": "MEDIUM_SLOW"
+    }
+  ],
+  "growthTables": {
+    "MEDIUM_FAST": [
+      0,
+      0,
+      8,
+      27,
+      64,
+      125,
+      216,
+      343,
+      512,
+      729,
+      1000,
+      1331,
+      1728,
+      2197,
+      2744,
+      3375,
+      4096,
+      4913,
+      5832,
+      6859,
+      8000,
+      9261,
+      10648,
+      12167,
+      13824,
+      15625,
+      17576,
+      19683,
+      21952,
+      24389,
+      27000,
+      29791,
+      32768,
+      35937,
+      39304,
+      42875,
+      46656,
+      50653,
+      54872,
+      59319,
+      64000,
+      68921,
+      74088,
+      79507,
+      85184,
+      91125,
+      97336,
+      103823,
+      110592,
+      117649,
+      125000,
+      132651,
+      140608,
+      148877,
+      157464,
+      166375,
+      175616,
+      185193,
+      195112,
+      205379,
+      216000,
+      226981,
+      238328,
+      250047,
+      262144,
+      274625,
+      287496,
+      300763,
+      314432,
+      328509,
+      343000,
+      357911,
+      373248,
+      389017,
+      405224,
+      421875,
+      438976,
+      456533,
+      474552,
+      493039,
+      512000,
+      531441,
+      551368,
+      571787,
+      592704,
+      614125,
+      636056,
+      658503,
+      681472,
+      704969,
+      729000,
+      753571,
+      778688,
+      804357,
+      830584,
+      857375,
+      884736,
+      912673,
+      941192,
+      970299,
+      1000000
+    ],
+    "MEDIUM_SLOW": [
+      0,
+      0,
+      9,
+      57,
+      96,
+      135,
+      179,
+      236,
+      314,
+      419,
+      560,
+      742,
+      973,
+      1261,
+      1612,
+      2035,
+      2535,
+      3120,
+      3798,
+      4575,
+      5460,
+      6458,
+      7577,
+      8825,
+      10208,
+      11735,
+      13411,
+      15244,
+      17242,
+      19411,
+      21760,
+      24294,
+      27021,
+      29949,
+      33084,
+      36435,
+      40007,
+      43808,
+      47846,
+      52127,
+      56660,
+      61450,
+      66505,
+      71833,
+      77440,
+      83335,
+      89523,
+      96012,
+      102810,
+      109923,
+      117360,
+      125126,
+      133229,
+      141677,
+      150476,
+      159635,
+      169159,
+      179056,
+      189334,
+      199999,
+      211060,
+      222522,
+      234393,
+      246681,
+      259392,
+      272535,
+      286115,
+      300140,
+      314618,
+      329555,
+      344960,
+      360838,
+      377197,
+      394045,
+      411388,
+      429235,
+      447591,
+      466464,
+      485862,
+      505791,
+      526260,
+      547274,
+      568841,
+      590969,
+      613664,
+      636935,
+      660787,
+      685228,
+      710266,
+      735907,
+      762160,
+      789030,
+      816525,
+      844653,
+      873420,
+      902835,
+      932903,
+      963632,
+      995030,
+      1027103,
+      1059860
+    ],
+    "FAST": [
+      0,
+      0,
+      6,
+      21,
+      51,
+      100,
+      172,
+      274,
+      409,
+      583,
+      800,
+      1064,
+      1382,
+      1757,
+      2195,
+      2700,
+      3276,
+      3930,
+      4665,
+      5487,
+      6400,
+      7408,
+      8518,
+      9733,
+      11059,
+      12500,
+      14060,
+      15746,
+      17561,
+      19511,
+      21600,
+      23832,
+      26214,
+      28749,
+      31443,
+      34300,
+      37324,
+      40522,
+      43897,
+      47455,
+      51200,
+      55136,
+      59270,
+      63605,
+      68147,
+      72900,
+      77868,
+      83058,
+      88473,
+      94119,
+      100000,
+      106120,
+      112486,
+      119101,
+      125971,
+      133100,
+      140492,
+      148154,
+      156089,
+      164303,
+      172800,
+      181584,
+      190662,
+      200037,
+      209715,
+      219700,
+      229996,
+      240610,
+      251545,
+      262807,
+      274400,
+      286328,
+      298598,
+      311213,
+      324179,
+      337500,
+      351180,
+      365226,
+      379641,
+      394431,
+      409600,
+      425152,
+      441094,
+      457429,
+      474163,
+      491300,
+      508844,
+      526802,
+      545177,
+      563975,
+      583200,
+      602856,
+      622950,
+      643485,
+      664467,
+      685900,
+      707788,
+      730138,
+      752953,
+      776239,
+      800000
+    ],
+    "SLOW": [
+      0,
+      0,
+      10,
+      33,
+      80,
+      156,
+      270,
+      428,
+      640,
+      911,
+      1250,
+      1663,
+      2160,
+      2746,
+      3430,
+      4218,
+      5120,
+      6141,
+      7290,
+      8573,
+      10000,
+      11576,
+      13310,
+      15208,
+      17280,
+      19531,
+      21970,
+      24603,
+      27440,
+      30486,
+      33750,
+      37238,
+      40960,
+      44921,
+      49130,
+      53593,
+      58320,
+      63316,
+      68590,
+      74148,
+      80000,
+      86151,
+      92610,
+      99383,
+      106480,
+      113906,
+      121670,
+      129778,
+      138240,
+      147061,
+      156250,
+      165813,
+      175760,
+      186096,
+      196830,
+      207968,
+      219520,
+      231491,
+      243890,
+      256723,
+      270000,
+      283726,
+      297910,
+      312558,
+      327680,
+      343281,
+      359370,
+      375953,
+      393040,
+      410636,
+      428750,
+      447388,
+      466560,
+      486271,
+      506530,
+      527343,
+      548720,
+      570666,
+      593190,
+      616298,
+      640000,
+      664301,
+      689210,
+      714733,
+      740880,
+      767656,
+      795070,
+      823128,
+      851840,
+      881211,
+      911250,
+      941963,
+      973360,
+      1005446,
+      1038230,
+      1071718,
+      1105920,
+      1140841,
+      1176490,
+      1212873,
+      1250000
+    ]
+  }
+}

@@ -24,6 +24,7 @@ public struct PetProgression: Codable, Equatable, Sendable {
     public private(set) var learnedMoves: [String]
     public private(set) var pendingEvolution: PendingEvolution?
     public private(set) var processedTokenCount: Int
+    public private(set) var battleExperienceProgress: BattleExperienceProgress?
 
     private var queuedLevelUps: [Int]
     private var suppressesEvolutionForCurrentBatch: Bool
@@ -76,6 +77,36 @@ public struct PetProgression: Codable, Equatable, Sendable {
                              experience: min(10_000, profile.experience + amount))
         enqueueLevelUps(through: min(100, profile.experience / 100))
         _ = advanceUntilDecision()
+    }
+
+    /// Battle rewards use original raw XP while retaining the product's100-point levels.
+    @discardableResult
+    public mutating func applyBattleExperience(_ amount: Int) -> Int? {
+        guard amount > 0 else { return nil }
+        settleBattleLevelUps()
+        guard profile.level < 100,
+              let result = BattleExperienceProgress.applying(amount:amount,species:profile.speciesName,
+                level:profile.level,normalizedExperience:profile.experience,previous:battleExperienceProgress) else { return nil }
+        profile = PetProfile(speciesName:profile.speciesName,level:profile.level,experience:result.normalizedExperience)
+        battleExperienceProgress = result.progress
+        enqueueLevelUps(through:result.progress.level)
+        settleBattleLevelUps()
+        return amount
+    }
+
+    /// Evolution is decided after battle; its first pending decision must not
+    /// freeze later earned level-ups, stats, or move-learning eligibility.
+    mutating func settleBattleLevelUps() {
+        enqueueLevelUps(through:min(100,profile.experience / 100))
+        while let level = queuedLevelUps.first {
+            queuedLevelUps.removeFirst()
+            profile = PetProfile(speciesName:profile.speciesName,level:level,experience:max(profile.experience,level * 100))
+            if pendingEvolution == nil, !suppressesEvolutionForCurrentBatch,
+               let evolution = evolution(for:profile.speciesName,at:level) {
+                pendingEvolution = evolution
+            }
+            _ = learnMoves(for:profile.speciesName,at:level)
+        }
     }
 
     public mutating func enqueueLevelUps(through targetLevel: Int) {

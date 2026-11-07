@@ -1,0 +1,212 @@
+import Foundation
+
+/// HGSS single-battle damage effects. Conditions are saved with the battle.
+enum LocalAdvancedDamageEffects {
+    static let moveIDs: Set<Int> = [6, 26, 37, 67, 68, 80, 99, 136, 173, 200, 205, 210, 222, 228, 233, 239, 243, 248, 250, 252, 253, 280, 360, 363, 364, 365, 372, 374, 387, 389, 450]
+    private static let rampage: Set<Int> = [37, 80, 200]
+
+    struct Item: Decodable {
+        let id: Int
+        let holdEffectParam: Int
+        let pluckEffect: Int
+        let flingEffect: Int
+        let flingPower: Int
+        let naturalGiftPower: Int
+        let naturalGiftType: String
+        let berry: Bool
+    }
+    private struct Definition: Decodable { let weights: [Int]; let items: [String: Item] }
+    private final class Anchor {}
+    private static let data: Definition = {
+        let url = Bundle(for: Anchor.self).url(forResource: "local-advanced-damage-v1", withExtension: "json")!
+        return try! JSONDecoder().decode(Definition.self, from: Data(contentsOf: url))
+    }()
+    static func item(_ identifier: String?) -> Item? { identifier.flatMap { data.items[$0] } }
+    static func itemIdentifier(_ id: Int) -> String? { data.items.first { $0.value.id == id }?.key }
+
+    static func prepareRound(_ conditions: inout [String: Int], plannedMove: GameMove?) {
+        conditions.removeValue(forKey: "last-direct-physical")
+        conditions.removeValue(forKey: "last-direct-special")
+        conditions["active-turns", default: 0] += 1
+        conditions["planned-move"] = plannedMove?.moveId ?? 165
+        conditions["planned-damaging"] = plannedMove?.damageClass == "status" ? 0 : 1
+    }
+
+    static func interrupt(_ conditions: inout [String: Int]) {
+        for key in ["locked-slot", "locked-move", "rampage-turns", "rollout-count", "uproar-turns", "fury-cutter-chain"] { conditions.removeValue(forKey: key) }
+    }
+
+    static func failure(move: GameMove, user: GamePokemon, own: [String: Int], other: [String: Int]) -> Bool {
+        switch move.moveId {
+        case 68: return own["last-direct-physical", default: 0] == 0
+        case 243: return own["last-direct-special", default: 0] == 0
+        case 173: return user.status != .sleep
+        case 248: return other["future-turns"] != nil
+        case 252: return own["active-turns", default: 1] > 1
+        case 363: return (item(user.heldItem)?.naturalGiftPower ?? 0) == 0 || user.ability?.identifier == "klutz" || own["embargo"] != nil
+        case 364: return other["protect"] == nil
+        case 374: return (item(user.heldItem)?.flingPower ?? 0) == 0 || user.ability?.identifier == "klutz" || own["embargo"] != nil
+        case 387:
+            let others = user.moves.compactMap(\.moveId).filter { $0 != 387 }
+            return others.isEmpty || others.contains { own["used-move-\($0)"] == nil }
+        case 389: return other["acted"] != nil || other["planned-damaging", default: 0] == 0
+        default: return false
+        }
+    }
+
+    static func begin(move: GameMove, slot: Int?, own: inout [String: Int], random: inout LocalBattleRandom) {
+        let id = move.moveId ?? 165
+        if id != 99 { own.removeValue(forKey: "rage") }
+        if id != 210 { own.removeValue(forKey: "fury-cutter-chain") }
+        own["last-used-move"] = id; own["last-used-slot"] = slot
+        own["used-move-\(id)"] = 1
+        if id == 99 { own["rage"] = 1 }
+        if rampage.contains(id), own["rampage-turns"] == nil { own["rampage-turns"] = 2 + random.next(2) }
+        if id == 253, own["uproar-turns"] == nil { own["uproar-turns"] = 2 + random.next(4) }
+        if id == 205 { own["rollout-count", default: 0] += 1 }
+        if id == 210 { own["fury-cutter-chain"] = min(5, own["fury-cutter-chain", default: 0] + 1) }
+        if rampage.contains(id) || id == 205 || id == 253 { own["locked-slot"] = slot; own["locked-move"] = id }
+    }
+
+    static func finish(move: GameMove, successful: Bool, user: GamePokemon, own: inout [String: Int], random: inout LocalBattleRandom, logs: inout [String]) {
+        let id = move.moveId ?? 0
+        if !successful, id == 210 { own.removeValue(forKey: "fury-cutter-chain") }
+        if id == 205, !successful || own["rollout-count", default: 0] >= 5 { interrupt(&own) }
+        for key in ["rampage-turns", "uproar-turns"] where own[key] != nil {
+            own[key, default: 0] -= 1
+            if own[key, default: 0] <= 0 {
+                own.removeValue(forKey: key); own.removeValue(forKey: "locked-slot"); own.removeValue(forKey: "locked-move")
+                if key == "rampage-turns", user.hp > 0, user.ability?.identifier != "own-tempo" {
+                    own["confusion"] = 2 + random.next(4)
+                    logs.append("\(LearningText.subject(PokemonDisplayName.name(for: user.name))) 지쳐서 혼란에 빠졌다!")
+                }
+            }
+        }
+    }
+
+    static func type(move: GameMove, user: GamePokemon) -> String {
+        move.moveId == 363 ? item(user.heldItem)?.naturalGiftType ?? "normal" : move.type ?? "normal"
+    }
+
+    static func magnitude(_ roll: Int) -> (level: Int, power: Int) {
+        let index = [5, 15, 35, 65, 85, 95, 100].firstIndex { roll < $0 }!
+        return (index + 4, [10, 30, 50, 70, 90, 110, 150][index])
+    }
+
+    static func power(move: GameMove, user: GamePokemon, target: GamePokemon, own: [String: Int], other: [String: Int], ownSpeed: Int, targetSpeed: Int, random: inout LocalBattleRandom, logs: inout [String]) -> Int {
+        switch move.moveId {
+        case 67:
+            let dex = KantoSpecies.species(named: target.battleAppearanceName)?.dexNumber ?? 0
+            let weight = data.weights.indices.contains(dex) ? data.weights[dex] : 0
+            return weight < 100 ? 20 : weight < 250 ? 40 : weight < 500 ? 60 : weight < 1_000 ? 80 : weight < 2_000 ? 100 : 120
+        case 68, 243: return 1
+        case 205: return 30 * (1 << min(4, max(0, own["rollout-count", default: 1] - 1))) * (own["defense-curl"] == nil ? 1 : 2)
+        case 210: return 10 * (1 << min(4, max(0, own["fury-cutter-chain", default: 1] - 1)))
+        case 222:
+            let result = magnitude(random.next(100))
+            logs.append("매그니튜드 \(result.level)!")
+            return result.power
+        case 228: return other["switching-out"] == nil ? move.power : move.power * 2
+        case 360: return min(150, 1 + 25 * targetSpeed / max(1, ownSpeed))
+        case 363: return item(user.heldItem)?.naturalGiftPower ?? 0
+        case 372: return other["damage-this-turn", default: 0] > 0 ? move.power * 2 : move.power
+        case 374: return item(user.heldItem)?.flingPower ?? 0
+        default: return move.power
+        }
+    }
+
+    static func fixedDamage(_ move: GameMove, own: [String: Int]) -> Int? {
+        if move.moveId == 68 { return own["last-direct-physical", default: 0] * 2 }
+        if move.moveId == 243 { return own["last-direct-special", default: 0] * 2 }
+        return nil
+    }
+
+    static func afterHit(move: GameMove, damage: Int, user: inout GamePokemon, target: inout GamePokemon, own: inout [String: Int], other: inout [String: Int], ownStages: inout [String: Int], targetStages: inout [String: Int], random: inout LocalBattleRandom, logs: inout [String]) {
+        guard damage > 0 else { return }
+        other[move.damageClass == "special" ? "last-direct-special" : "last-direct-physical"] = damage
+        if other["rage"] != nil, target.hp > 0 { targetStages["attack"] = min(6, targetStages["attack", default: 0] + 1) }
+        if move.moveId == 6 { own["pay-day-money", default: 0] += user.progression.profile.level * 5; logs.append("주위에 돈이 흩어졌다!") }
+        if move.moveId == 252, target.hp > 0, target.ability?.identifier != "inner-focus" { other["flinch"] = 1 }
+        if move.moveId == 250, target.hp > 0, other["trap"] == nil { other["trap"] = 2 + random.next(4) }
+        if [365, 450].contains(move.moveId ?? 0), let identifier = target.heldItem, let berry = item(identifier), berry.berry, target.ability?.identifier != "sticky-hold" || user.ability?.identifier == "mold-breaker" {
+            target.heldItem = nil
+            if user.ability?.identifier != "klutz", own["embargo"] == nil {
+                consumeItemEffect(berry, effect: berry.pluckEffect, on: &user, conditions: &own, stages: &ownStages, random: &random)
+            }
+            logs.append("상대의 나무열매를 먹었다!")
+        }
+    }
+
+    static func consumeItemEffect(_ item: Item, effect: Int, on pet: inout GamePokemon, conditions: inout [String: Int], stages: inout [String: Int], random: inout LocalBattleRandom) {
+        guard pet.hp > 0 else { return }
+        let statuses: [Int: BattleStatus] = [1: .paralysis, 2: .sleep, 3: .poison, 4: .burn, 5: .freeze]
+        if let status = statuses[effect], pet.status == status { pet.status = nil; conditions.removeValue(forKey: status == .poison ? "toxic" : "sleep") }
+        switch effect {
+        case 6:
+            if let slot = pet.moves.indices.max(by: { pet.moves[$0].maxPP - pet.moves[$0].pp < pet.moves[$1].maxPP - pet.moves[$1].pp }) { pet.moves[slot].pp = min(pet.moves[slot].maxPP, pet.moves[slot].pp + item.holdEffectParam) }
+        case 7: pet.hp = min(pet.maxHP, pet.hp + item.holdEffectParam)
+        case 8: conditions.removeValue(forKey: "confusion")
+        case 9: pet.status = nil; for key in ["sleep", "toxic", "confusion"] { conditions.removeValue(forKey: key) }
+        case 10: pet.hp = min(pet.maxHP, pet.hp + max(1, pet.maxHP * item.holdEffectParam / 100))
+        case 11...15:
+            pet.hp = min(pet.maxHP, pet.hp + max(1, pet.maxHP / max(1, item.holdEffectParam)))
+            let disliked: [Int: Set<String>] = [11: ["bold", "timid", "modest", "calm"], 12: ["adamant", "impish", "jolly", "careful"], 13: ["brave", "relaxed", "quiet", "sassy"], 14: ["naughty", "lax", "naive", "rash"], 15: ["lonely", "hasty", "mild", "gentle"]]
+            if disliked[effect]?.contains(pet.serverStats?.nature ?? "hardy") == true { conditions["confusion"] = 2 + random.next(4) }
+        case 16...20:
+            let key = ["attack", "defense", "speed", "special-attack", "special-defense"][effect - 16]
+            stages[key] = min(6, stages[key, default: 0] + 1)
+        case 21: conditions["focus-energy"] = 2
+        case 22:
+            let choices = ["attack", "defense", "speed", "special-attack", "special-defense"].filter { stages[$0, default: 0] < 6 }
+            if !choices.isEmpty { let key = choices[random.next(choices.count)]; stages[key] = min(6, stages[key, default: 0] + 2) }
+        case 23: conditions["micle-berry"] = 1
+        case 24: for key in LocalBattleStatChange.stats where stages[key, default: 0] < 0 { stages[key] = 0 }
+        case 25: conditions.removeValue(forKey: "infatuation")
+        case 26: if conditions["acted"] == nil, pet.ability?.identifier != "inner-focus" { conditions["flinch"] = 1 }
+        case 27...30:
+            let status: BattleStatus = effect == 27 ? .paralysis : effect == 30 ? .burn : .poison
+            if LocalAbilityLifecycle.canInflict(status, on: pet, ability: pet.ability?.identifier, weather: nil) {
+                pet.status = status; if effect == 29 { conditions["toxic"] = 1 }
+            }
+        default: break
+        }
+    }
+
+    static func delayedDamage(player: inout GamePokemon, opponent: inout GamePokemon, playerConditions: inout [String: Int], opponentConditions: inout [String: Int], playerStages: [String: Int], opponentStages: [String: Int], weather: BattleWeatherState?, random: inout LocalBattleRandom, gymID: String?, logs: inout [String], onStep: (LocalBattleStep) -> Void) {
+        let activeWeather = LocalAbilityEffects.weather(weather, player, opponent)
+        for playerSide in [true, false] {
+            let attacker = playerSide ? opponent : player
+            let attackerStages = playerSide ? opponentStages : playerStages
+            let defenderStages = playerSide ? playerStages : opponentStages
+            func hit(_ pet: inout GamePokemon, _ conditions: inout [String: Int]) -> Int {
+                guard let turns = conditions["future-turns"] else { return 0 }
+                if turns > 1 { conditions["future-turns"] = turns - 1; return 0 }
+                let damage = conditions.removeValue(forKey: "future-damage") ?? 0
+                conditions.removeValue(forKey: "future-turns")
+                guard pet.hp > 0 else { return 0 }
+                let stage = max(-6, min(6, attackerStages["accuracy", default: 0] - defenderStages["evasion", default: 0]))
+                let multiplier = stage >= 0 ? Double(3 + stage) / 3 : 3 / Double(3 - stage)
+                let compound = attacker.ability?.identifier == "compound-eyes" ? 1.3 : 1.0
+                let evasion = pet.ability?.identifier == "sand-veil" && activeWeather == "sandstorm" ? 0.8 : 1.0
+                if attacker.ability?.identifier != "no-guard", pet.ability?.identifier != "no-guard", Double(random.next(100)) >= 90 * multiplier * compound * evasion { return 2 }
+                if LocalAdvancedControlEffects.substituteDamage(damage, conditions: &conditions) == nil { pet.hp = max(0, pet.hp - damage) }
+                pet.battleSubstitute = conditions["substitute-hp"] != nil
+                return 1
+            }
+            let oldPlayer = player.hp, oldOpponent = opponent.hp
+            let oldPlayerSubstitute = player.battleSubstitute, oldOpponentSubstitute = opponent.battleSubstitute
+            let hitTarget = playerSide ? hit(&player, &playerConditions) : hit(&opponent, &opponentConditions)
+            if hitTarget != 0 {
+                let name = PokemonDisplayName.name(for: playerSide ? player.name : opponent.name)
+                let message = hitTarget == 1 ? "\(LearningText.subject(name)) 미래예지의 공격을 받았다!" : "미래예지의 공격은 빗나갔다!"
+                logs.append(message)
+                let move = hitTarget == 1 ? LocalMoveCatalog.data.moves.first { $0.moveId == 248 } : nil
+                onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID, initialPlayerHP: oldPlayer, initialOpponentHP: oldOpponent, move: move, playerActs: !playerSide, animationVariant: 1, initialPlayerSubstitute:oldPlayerSubstitute, initialOpponentSubstitute:oldOpponentSubstitute))
+            }
+        }
+    }
+
+    static func payDayMoney(_ battle: BattleState) -> Int {
+        min(65_535, (battle.playerConditions?["pay-day-money"] ?? 0) + (battle.opponentConditions?["pay-day-money"] ?? 0))
+    }
+}

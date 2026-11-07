@@ -1,6 +1,21 @@
 import Foundation
 
 public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
+    public struct TemporaryBattleForm: Codable, Equatable, Sendable {
+        var stats: ServerStats?
+        var moves: [GameMove]
+        var ability: GameAbility?
+        var types: [String]?
+        var speciesName: String?
+        var appearanceGender: PokemonGender?
+        var restoresAllMovePP: Bool
+    }
+    public var battleSubstitute: Bool?
+    public var battleTypes: [String]?
+    public var battleSpeciesName: String?
+    public var battleGender: PokemonGender?
+    public var temporaryBattleForm: TemporaryBattleForm?
+
     public struct ServerStats: Codable, Equatable, Sendable {
         public let catalogVersion: String
         public let dexNumber: Int
@@ -29,6 +44,10 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
 
     public var maxHP: Int { serverStats?.values.first ?? (20 + progression.profile.level * 2) }
     public var name: String { progression.profile.speciesName }
+    public var battleAppearanceName: String { battleSpeciesName ?? name }
+    public var battlePreviousAppearanceName: String { temporaryBattleForm?.speciesName ?? name }
+    public var battleAppearanceGender: PokemonGender { battleGender ?? gender }
+    public var battlePreviousAppearanceGender: PokemonGender { temporaryBattleForm?.appearanceGender ?? gender }
     public var needsLearningRefresh: Bool {
         guard let learning else { return true }
         return learning.level < progression.profile.level || learning.species != KantoSpecies.species(named: name)?.dexNumber
@@ -45,6 +64,91 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
         learning = nil
         ability = nil
         reconcileLocalMoves()
+    }
+
+    /// Capture once across nested Mimic/Transform/type/ability changes.
+    public mutating func beginTemporaryBattleForm(copyAllMoves: Bool = false) {
+        if temporaryBattleForm == nil {
+            temporaryBattleForm = TemporaryBattleForm(stats: serverStats, moves: moves, ability: ability,
+                types: battleTypes, speciesName: battleSpeciesName, appearanceGender: battleGender, restoresAllMovePP: copyAllMoves)
+        } else if copyAllMoves {
+            if var original = temporaryBattleForm {
+                for index in original.moves.indices where moves.indices.contains(index) && moves[index].moveId == original.moves[index].moveId {
+                    original.moves[index].pp = moves[index].pp
+                }
+                temporaryBattleForm = original
+            }
+            temporaryBattleForm?.restoresAllMovePP = true
+        }
+    }
+
+    /// Switch/end cleanup changes battle-only presentation/combat fields, never
+    /// currentHP, status, held item, identity or permanent growth/profileXP.
+    public mutating func restoreTemporaryBattleForm() {
+        battleSubstitute = nil
+        guard let original = temporaryBattleForm else {
+            battleTypes = nil; battleSpeciesName = nil; battleGender = nil; return
+        }
+        var restored = original.moves
+        if !original.restoresAllMovePP {
+            for index in restored.indices where moves.indices.contains(index) && moves[index].moveId == restored[index].moveId {
+                restored[index].pp = moves[index].pp
+            }
+        }
+        serverStats = original.stats; moves = restored; ability = original.ability
+        battleTypes = original.types; battleSpeciesName = original.speciesName; battleGender = original.appearanceGender
+        temporaryBattleForm = nil
+    }
+
+    /// Applies a local KO reward without rerolling existing IVs/nature or healing damage.
+    @discardableResult
+    public mutating func grantBattleExperience(amount: Int) -> BattleExperienceAward? {
+        guard amount > 0, hp > 0, serverStats == nil || serverStats?.catalogVersion == "local-v1" else { return nil }
+        let form = temporaryBattleForm
+        let combat = (stats:serverStats,moves:moves,ability:ability,types:battleTypes,species:battleSpeciesName,gender:battleGender)
+        if let form {
+            serverStats = form.stats
+            var originalMoves = form.moves
+            if !form.restoresAllMovePP {
+                for index in originalMoves.indices where combat.moves.indices.contains(index) && combat.moves[index].moveId == originalMoves[index].moveId {
+                    originalMoves[index].pp = combat.moves[index].pp
+                }
+            }
+            moves = originalMoves; ability = form.ability
+            battleTypes = form.types; battleSpeciesName = form.speciesName; battleGender = form.appearanceGender; temporaryBattleForm = nil
+        }
+        defer {
+            if var form {
+                let permanentMaximum = maxHP
+                form.stats = serverStats; form.moves = moves; form.ability = ability
+                if form.restoresAllMovePP {
+                    if let stats = combat.stats {
+                        var values = stats.values; values[0] = permanentMaximum
+                        serverStats = ServerStats(catalogVersion:stats.catalogVersion,dexNumber:stats.dexNumber,
+                            ivs:stats.ivs,nature:stats.nature,values:values,captureRate:stats.captureRate)
+                    }
+                }
+                moves = combat.moves; ability = combat.ability
+                battleTypes = combat.types; battleSpeciesName = combat.species; battleGender = combat.gender
+                temporaryBattleForm = form
+            }
+        }
+        let previousMaximum = maxHP
+        progression.settleBattleLevelUps()
+        let initialLevel = progression.profile.level
+        let initialExperience = progression.profile.experience
+        let awarded = progression.applyBattleExperience(amount)
+        if serverStats?.catalogVersion == "local-v1" {
+            var random = LocalBattleRandom(state:0)
+            refreshLocalStats(random:&random)
+        } else {
+            hp = min(maxHP,hp + max(0,maxHP - previousMaximum))
+            reconcileLocalMoves()
+        }
+        guard let awarded else { return nil }
+        return BattleExperienceAward(pokemonID:id,rawExperience:awarded,
+            initialNormalizedExperience:initialExperience,finalNormalizedExperience:progression.profile.experience,
+            initialLevel:initialLevel,finalLevel:progression.profile.level)
     }
 
     mutating func reconcileLocalMoves() {
@@ -65,10 +169,8 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
                 pending.append(move)
             }
         }
-        if serverStats?.catalogVersion == "local-v1" {
-            for index in moves.indices { moves[index].applyLocalSupport() }
-            for index in pending.indices { pending[index].applyLocalSupport() }
-        }
+        for index in moves.indices { moves[index].applyLocalSupport() }
+        for index in pending.indices { pending[index].applyLocalSupport() }
         learning = MoveLearningState(catalogVersion: "hgss-local-v1", level: progression.profile.level,
                                     species: dex, processed: processed, pending: pending)
     }

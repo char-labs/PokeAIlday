@@ -11,14 +11,14 @@ public struct GameMove: Codable, Equatable, Sendable {
     public let basePP: Int
     public private(set) var ppUps: Int
 
-    public init(name: String, power: Int, pp: Int, maxPP: Int) {
+    public init(name: String, power: Int, pp: Int, maxPP: Int, moveId: Int? = nil, type: String? = nil, damageClass: String? = nil) {
         self.name = name
         self.power = power
         self.pp = pp
         self.maxPP = maxPP
         basePP = maxPP
         ppUps = 0
-        moveId = nil; displayName = nil; type = nil; damageClass = nil; supported = nil
+        self.moveId = moveId; displayName = nil; self.type = type; self.damageClass = damageClass; supported = nil
     }
 
     private enum CodingKeys: String, CodingKey { case name, power, pp, maxPP, basePP, ppUps, moveId, displayName, type, damageClass, supported }
@@ -37,6 +37,8 @@ public struct GameMove: Codable, Equatable, Sendable {
         damageClass = try values.decodeIfPresent(String.self, forKey: .damageClass)
         supported = try values.decodeIfPresent(Bool.self, forKey: .supported)
     }
+
+    mutating func applyLocalBattleSupport(_ allowed: Bool) { supported = allowed && LocalCombat.executable(self) }
 
     mutating func applyLocalSupport() { supported = LocalCombat.executable(self) }
 

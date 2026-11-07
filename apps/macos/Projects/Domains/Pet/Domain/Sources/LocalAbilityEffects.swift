@@ -20,14 +20,24 @@ enum LocalAbilityEffects {
     }
 
     static func copiedAbility(_ pet: GamePokemon, conditions: [String: Int]) -> GameAbility? {
-        guard let id = conditions["traced-ability"], let entry = LocalBattleCatalog.abilities.abilities.first(where: { $0.id == id }) else { return pet.ability }
-        return GameAbility(catalogVersion: "local-abilities-v1", dexNumber: pet.serverStats?.dexNumber ?? 0, slot: 0,
-                           abilityId: id, identifier: entry.identifier, displayName: entry.displayName, supported: supported.contains(entry.identifier))
+        let ability: GameAbility?
+        if let id = conditions["ability-override"] ?? conditions["traced-ability"],
+           let entry = LocalBattleCatalog.abilities.abilities.first(where: { $0.id == id }) {
+            ability = GameAbility(catalogVersion: "local-abilities-v1", dexNumber: pet.serverStats?.dexNumber ?? 0, slot: 0,
+                abilityId: id, identifier: entry.identifier, displayName: entry.displayName, supported: supported.contains(entry.identifier))
+        } else { ability = pet.ability }
+        // GetBattlerAbility: GastroAcid never suppresses Multitype; Gravity and
+        // Ingrain suppress Levitate independently of the underlying ability field.
+        if conditions["ability-suppressed"] != nil, ability?.identifier != "multitype" { return nil }
+        if ability?.identifier == "levitate", conditions["gravity"] != nil || conditions["ingrain"] != nil { return nil }
+        return ability
     }
 
-    static func effectiveness(type: String, user: GamePokemon, target: GamePokemon) -> Double {
-        LocalBattleCatalog.types(target).reduce(1.0) { value, defense in
-            if user.ability?.identifier == "scrappy", defense == "ghost", ["normal", "fighting"].contains(type) { return value }
+    static func effectiveness(type: String, user: GamePokemon, target: GamePokemon, userConditions: [String:Int] = [:], targetConditions: [String:Int] = [:]) -> Double {
+        LocalAdvancedSupportEffects.effectiveTypes(target,conditions:targetConditions).reduce(1.0) { value, defense in
+            if user.ability?.identifier == "scrappy" || targetConditions["foresight"] != nil, defense == "ghost", ["normal", "fighting"].contains(type) { return value }
+            if type == "psychic", defense == "dark", targetConditions["miracle-eye"] != nil { return value }
+            if type == "ground", defense == "flying", LocalAdvancedSupportEffects.grounded(target,conditions:targetConditions) { return value }
             let factor = LocalBattleCatalog.battle.matchups.first { $0.attack == type && $0.defense == defense }?.factor ?? 100
             return value * Double(factor) / 100
         }
