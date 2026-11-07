@@ -192,7 +192,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
     }
 
-    public var body: some View {
+    private var battleObservedSurface: some View {
         petSurface
         .onAppear {
             if store.game.active == nil { showsStatus = true }
@@ -213,6 +213,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didUnhideNotification)) { _ in battleSurfaceAvailable = true }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)) { _ in battleSurfaceAvailable = false }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in battleSurfaceAvailable = true }
+    }
+
+    public var body: some View {
+        battleObservedSurface
         .onChange(of: store.game.active?.id) { _, id in
             starterCandidate = StarterSelectionState()
             if id == nil {
@@ -241,11 +245,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
         }
         .onChange(of: store.game.active?.moves) { old, new in
-            guard let old, let new, let pet = store.game.active else { return }
-            let added = new.filter { move in !old.contains(where: { $0.name == move.name }) }
-            guard !added.isEmpty else { return }
-            learnedMoveNotice = "\(LearningText.subject(PokemonDisplayName.name(for: pet.name))) 새로\n\(LearningText.object(added.map { MoveDisplayName.name(for: $0) }.joined(separator: ", "))) 배웠다!"
-            showsStatus = true
+            showLearnedMoveNotice(previous: old, current: new)
         }
         .onAppear { if let route = store.notificationRoute { applyNotificationRoute(route) } }
         .onChange(of: store.notificationMessage) { _, message in
@@ -598,6 +598,17 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 else { routeMessage = "이미 처리된 기술 학습 소식이에요." }
             }
         }
+    }
+
+    private func showLearnedMoveNotice(previous: [GameMove]?, current: [GameMove]?) {
+        guard let previous, let current, let pet = store.game.active else { return }
+        let previousNames = Set(previous.map(\.name))
+        let added = current.filter { !previousNames.contains($0.name) }
+        guard !added.isEmpty else { return }
+        let pokemon = LearningText.subject(PokemonDisplayName.name(for: pet.name))
+        let moves = added.map { MoveDisplayName.name(for: $0) }.joined(separator: ", ")
+        learnedMoveNotice = "\(pokemon) 새로\n\(LearningText.object(moves)) 배웠다!"
+        showsStatus = true
     }
 
     private func handleGameKey(_ key: GameKey) -> Bool {
