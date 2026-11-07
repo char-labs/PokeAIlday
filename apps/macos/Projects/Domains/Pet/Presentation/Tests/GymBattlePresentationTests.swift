@@ -38,7 +38,7 @@ struct GymBattlePresentationTests {
         fainted.hp = 0
         let members = [fainted, GamePokemon(species: "Pikachu", level: 18), GamePokemon(species: "Oddish", level: 14)]
         let picker = HGSSGymPartyPicker(pokemon: members, activeID: fainted.id, selectedIndex: 1,
-            forced: true, busy: false, sprite: { _ in nil }, onSwitch: { _ in }, onCancel: {}, onForfeit: {})
+            forced: true, busy: false, menuIcon: { _ in nil }, onSwitch: { _ in }, onCancel: {}, onForfeit: {})
             .environment(\.hgssAssetBundle, bundle)
         let partyImage = try capture(picker)
         #expect(partyImage.width == 512 && partyImage.height == 384)

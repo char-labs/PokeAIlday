@@ -10,7 +10,8 @@ struct MoveLearningFlow {
     var selectedSlot = 0
     var selectsYes = false
 
-    mutating func handle(_ key: GameKey, moveCount: Int) -> Action? {
+    mutating func handle(_ key: GameKey, moveCount: Int, busy: Bool = false) -> Action? {
+        guard !busy else { return nil }
         if key == .cancel || key == .back {
             switch phase {
             case .replacement: phase = .offer
@@ -46,8 +47,11 @@ struct MoveLearningFlow {
         return nil
     }
 
-    mutating func answer(_ yes: Bool, moveCount: Int) -> Action? {
-        defer { selectsYes = false }
+    mutating func answer(_ yes: Bool, moveCount: Int, busy: Bool = false) -> Action? {
+        guard !busy else { return nil }
+        let previousPhase = phase
+        selectsYes = yes
+        defer { if phase != previousPhase { selectsYes = false } }
         switch phase {
         case .offer:
             if yes {
@@ -82,6 +86,7 @@ struct MoveLearningPanel: View {
     let onLearn: (Int, Int) -> Void
     let onLater: () -> Void
     var feedback: String? = nil
+    var busy = false
     @State private var flow = MoveLearningFlow()
     @Environment(\.hgssAssetBundle) private var assetBundle
     private var replacementsVisible: Bool {
@@ -121,22 +126,23 @@ struct MoveLearningPanel: View {
         .frame(width: 512, height: 384, alignment: .topLeading)
         .foregroundStyle(HGSS.ink)
         .gameKeyboard(priority: 40) { key in
-            perform(flow.handle(key, moveCount: pokemon.moves.count))
+            perform(flow.handle(key, moveCount: pokemon.moves.count, busy: busy))
             return true
         }
         .onChange(of: move.moveId) { _, _ in flow = MoveLearningFlow() }
+        .onChange(of: pokemon.id) { _, _ in flow = MoveLearningFlow() }
     }
 
     private var dialogueCanvas: some View {
         ZStack(alignment: .topLeading) {
             Button {
-                perform(flow.handle(.confirm, moveCount: pokemon.moves.count))
+                perform(flow.handle(.confirm, moveCount: pokemon.moves.count, busy: busy))
             } label: {
                 Text(message).font(HGSS.font(20)).multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .padding(14)
             }
-            .buttonStyle(.plain).disabled(showsAnswers)
+            .buttonStyle(.plain).disabled(showsAnswers || busy)
             .frame(width: MoveLearningLayout.dialog.width, height: MoveLearningLayout.dialog.height)
             .background(HGSSFrame().fill(.white))
             .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
@@ -172,8 +178,8 @@ struct MoveLearningPanel: View {
                 let value = slot < pokemon.moves.count ? pokemon.moves[slot] : move
                 let rect = MoveLearningLayout.row(slot)
                 Button {
-                    if flow.selectedSlot == slot { perform(flow.handle(.confirm, moveCount: pokemon.moves.count)) }
-                    else { flow.selectedSlot = slot }
+                    if flow.selectedSlot == slot { perform(flow.handle(.confirm, moveCount: pokemon.moves.count, busy: busy)) }
+                    else if !busy { flow.selectedSlot = slot }
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(MoveDisplayName.name(for: value)).font(HGSS.font(18)).lineLimit(1)
@@ -186,7 +192,7 @@ struct MoveLearningPanel: View {
                     .padding(.horizontal, 12).frame(width: rect.width, height: rect.height)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).offset(x: rect.minX, y: rect.minY)
+                .buttonStyle(.plain).disabled(busy).offset(x: rect.minX, y: rect.minY)
                 .accessibilityAddTraits(flow.selectedSlot == slot ? .isSelected : [])
             }
             let selected = MoveLearningLayout.row(flow.selectedSlot)
@@ -211,8 +217,8 @@ struct MoveLearningPanel: View {
             }
             .frame(width: 184, height: 60, alignment: .leading).offset(x: 320, y: 60)
             replacementDetails.frame(width: 184, height: 176, alignment: .topLeading).offset(x: 320, y: 132)
-            Button("선택") { perform(flow.handle(.confirm, moveCount: pokemon.moves.count)) }
-                .buttonStyle(.plain).font(HGSS.font(16)).foregroundStyle(.white)
+            Button("선택") { perform(flow.handle(.confirm, moveCount: pokemon.moves.count, busy: busy)) }
+                .buttonStyle(.plain).disabled(busy).font(HGSS.font(16)).foregroundStyle(.white)
                 .frame(width: 184, height: 32).offset(x: 320, y: 320)
             Text("Esc · 돌아가기").font(HGSS.font(14)).offset(x: 320, y: 358)
         }
@@ -235,11 +241,11 @@ struct MoveLearningPanel: View {
 
     private func answerButton(_ title: String, yes: Bool) -> some View {
         Button {
-            perform(flow.answer(yes, moveCount: pokemon.moves.count))
+            perform(flow.answer(yes, moveCount: pokemon.moves.count, busy: busy))
         } label: {
             Text((flow.selectsYes == yes ? "▶ " : "   ") + title)
                 .font(HGSS.font(18)).frame(maxWidth: .infinity, alignment: .leading).padding(4)
-        }.buttonStyle(.plain)
+        }.buttonStyle(.plain).disabled(busy)
     }
 
     private func perform(_ action: MoveLearningFlow.Action?) {

@@ -100,6 +100,11 @@ public protocol TokenUsageViewState: ObservableObject {
 }
 
 public extension TokenUsageViewState {
+    // Match the domain learning guard and finish battle receipts before opening a decision.
+    var canPresentMoveLearning: Bool {
+        game.battle == nil && localBattleSteps.isEmpty && battlePresentation == nil && pvpBattle == nil
+    }
+
     func prepareStarter(_ species: String) async { chooseStarter(species) }
     var localBattleSteps: [LocalBattleStep] { [] }
     func advanceLocalBattleDialogue() {}

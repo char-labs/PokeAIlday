@@ -85,7 +85,7 @@ final class TokenUsageStore: TokenUsageViewState {
     private var nextLearningRefresh = Date.distantPast
     func refreshLearnedMoves() { performGameCommand("refreshLearning") }
     func chooseLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {
-        guard !preparingAppUpdate, !appUpdateBlocked else { return }
+        guard canPresentMoveLearning, !gameCommandInFlight, !preparingAppUpdate, !appUpdateBlocked else { return }
         if isLocalOnly { changeLocal { $0.chooseLocalMove(pokemonID: pokemonID, moveID: moveID, slot: slot) }; return }
         if !game.serverAuthority {
             game.chooseLocalMove(pokemonID: pokemonID, moveID: moveID, slot: slot)

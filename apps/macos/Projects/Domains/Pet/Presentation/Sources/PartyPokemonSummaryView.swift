@@ -14,6 +14,7 @@ struct PartyPokemonSummaryView: View {
     var spriteScale: CGFloat = 1
     var onLearn: ((Int, Int) -> Void)? = nil
     var learningFeedback: String? = nil
+    var learningBusy = false
     @State private var hidesLearning = false
     @State private var inspectedMove: GameMove?
     @State private var moveCursor = 0
@@ -92,7 +93,7 @@ struct PartyPokemonSummaryView: View {
         }
         .overlay {
             if !hidesLearning, let move = pokemon.learning?.pending.first, let onLearn {
-                MoveLearningPanel(pokemon: pokemon, move: move, onLearn: onLearn, onLater: { hidesLearning = true }, feedback: learningFeedback)
+                MoveLearningPanel(pokemon: pokemon, move: move, onLearn: onLearn, onLater: { hidesLearning = true }, feedback: learningFeedback, busy: learningBusy)
             }
         }
         .gameKeyboard(priority: 20) { key in

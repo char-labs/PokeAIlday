@@ -9,7 +9,7 @@ struct HGSSGymPartyPicker: View {
     let selectedIndex: Int
     let forced: Bool
     let busy: Bool
-    let sprite: (String) -> NSImage?
+    let menuIcon: (String) -> NSImage?
     let onSwitch: (UUID) -> Void
     let onCancel: () -> Void
     let onForfeit: () -> Void
@@ -25,7 +25,7 @@ struct HGSSGymPartyPicker: View {
                         HGSSPartyCard(pokemon: member, isSelected: selectedIndex == index,
                             isActive: member.id == activeID, isLead: index == 0) {
                             Group {
-                                if let image = sprite(member.name) { Image(nsImage: image).resizable().interpolation(.none).scaledToFit() }
+                                if let image = menuIcon(member.name) { Image(nsImage: image).resizable().interpolation(.none).scaledToFit() }
                                 else { Image(systemName: "questionmark.circle") }
                             }.frame(width: 64, height: 64)
                         }

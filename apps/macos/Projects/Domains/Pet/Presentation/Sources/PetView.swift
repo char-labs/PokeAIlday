@@ -542,12 +542,12 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     if key == .confirm || key == .cancel || key == .back { learnedMoveNotice.removeFirst() }
                     return true
                 }
-            } else if store.game.battle == nil, !isEvolving, !usesSummaryCanvas,
+            } else if store.canPresentMoveLearning, !isEvolving, !usesSummaryCanvas,
                let pet = store.game.pokemon.first(where: { $0.id == notificationLearningTarget && $0.learning?.pending.first != nil }) ?? store.game.pokemon.first(where: { $0.learning?.pending.first != nil }),
                let move = pet.learning?.pending.first, move.moveId != deferredLearningID {
                 MoveLearningPanel(pokemon: pet, move: move,
                     onLearn: { id, slot in store.chooseLearnedMove(pokemonID: pet.id, moveID: id, replacing: slot) },
-                    onLater: { deferredLearningID = move.moveId }, feedback: store.battleFeedback)
+                    onLater: { deferredLearningID = move.moveId }, feedback: store.isLocalOnly ? nil : store.battleFeedback, busy: store.gameCommandInFlight)
             }
         }
         .gameKeyboard(handle: handleGameKey)
@@ -846,7 +846,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true }
                 else if store.isLocalOnly || store.game.activitySyncVersion == 1 { store.runAway() }
             case 3:
-                if isGymBattle { battleMenu = "party"; battleCursor = 0 } else { destination = .party }
+                if isGymBattle || store.isLocalOnly { battleMenu = "party"; battleCursor = 0 } else { destination = .party }
             default: break
             }
         }
@@ -862,8 +862,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 onChooseActive: { store.chooseActive(selected.id) },
                 canChooseActive: store.game.battle == nil,
                 onEvolve: selected.id == store.game.activeID && selected.progression.pendingEvolution != nil ? { startEvolution() } : nil,
-                onLearn: { moveID, slot in store.chooseLearnedMove(pokemonID: selected.id, moveID: moveID, replacing: slot) },
-                learningFeedback: store.battleFeedback)
+                onLearn: store.canPresentMoveLearning ? { moveID, slot in store.chooseLearnedMove(pokemonID: selected.id, moveID: moveID, replacing: slot) } : nil,
+                learningFeedback: store.isLocalOnly ? nil : store.battleFeedback, learningBusy: store.gameCommandInFlight)
         } else {
         VStack(alignment: .leading, spacing: 6) {
             if store.game.pokemon.isEmpty {
@@ -1343,7 +1343,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             onFight: { battleMenu = "moves"; battleCursor = 0 },
             onBag: { battleMenu = "bag" },
             onRun: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { store.runAway() } },
-            onParty: { if isGymBattle { battleMenu = "party"; battleCursor = 0 } else { destination = .party } },
+            onParty: { if isGymBattle || store.isLocalOnly { battleMenu = "party"; battleCursor = 0 } else { destination = .party } },
             onStart: { battleMenu = "main"; store.startBattle() }, onTakeControl: { store.takeBattleControl() },
             onMove: { store.useMove(at: $0) },
             onCancel: {
@@ -1357,7 +1357,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private var gymPartyPicker: some View {
         HGSSGymPartyPicker(pokemon: store.game.pokemon, activeID: store.game.activeID,
             selectedIndex: battleCursor, forced: store.game.battle?.awaitsPlayerSwitch == true,
-            busy: store.gameCommandInFlight, sprite: sprite,
+            busy: store.gameCommandInFlight, menuIcon: menuIcon,
             onSwitch: { id in store.switchGym(to: id); battleMenu = "main"; battleCursor = 0 },
             onCancel: { battleMenu = "main"; battleCursor = 0 },
             onForfeit: { confirmationCursor = 0; showsGymForfeitConfirmation = true })
@@ -1478,7 +1478,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private func recoverySelection(_ item: InventoryItem) -> some View {
         RecoveryItemPanel(store: store, item: item, selectedPokemonID: $selectedPartyID,
-            sprite: { spriteView($0, size: 28, maxWidth: 32) }, onBack: { selectedRecoveryItem = nil },
+            sprite: { menuIconView($0) }, onBack: { selectedRecoveryItem = nil },
             onUse: { useRecovery(item, pokemonID: $0, moveSlot: $1) })
     }
 

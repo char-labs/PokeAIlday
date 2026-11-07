@@ -62,10 +62,43 @@ struct MoveLearningFlowTests {
         #expect(flow.answer(false, moveCount: 4) == nil)
         #expect(flow.phase == .offer)
     }
+    @Test func submittedYesDoesNotJumpBackToNoBeforeCommittedResult() {
+        for phase in [MoveLearningFlow.Phase.offer, .confirmForget(2), .confirmGiveUp] {
+            var flow = MoveLearningFlow(phase: phase)
+            let count = phase == .offer ? 3 : 4
+            let action = flow.answer(true, moveCount: count)
+            #expect(action != nil)
+            #expect(flow.selectsYes)
+            #expect(flow.phase == phase)
+        }
+    }
 
+    @Test func busyDecisionConsumesAllInputsWithoutChangingSelectionOrSendingAgain() {
+        var flow = MoveLearningFlow(phase: .confirmForget(1), selectsYes: true)
+        let before = flow
+        for key in [GameKey.confirm, .cancel, .back, .down, .right, .number(2)] {
+            #expect(flow.handle(key, moveCount: 4, busy: true) == nil)
+            #expect(flow.phase == before.phase && flow.selectsYes == before.selectsYes)
+        }
+        #expect(flow.answer(false, moveCount: 4, busy: true) == nil)
+        #expect(flow.selectsYes)
+        #expect(flow.handle(.confirm, moveCount: 4) == .learn(1))
+        #expect(flow.selectsYes)
+    }
 
-
-
-
+    @Test func newQuestionDefaultsToNoAndDeclineDoesNotCommitAReplacement() {
+        var flow = MoveLearningFlow(phase: .offer)
+        #expect(flow.answer(true, moveCount: 4) == nil)
+        #expect(flow.phase == .replacement && !flow.selectsYes)
+        _ = flow.handle(.confirm, moveCount: 4)
+        #expect(flow.phase == .confirmForget(0) && !flow.selectsYes)
+        #expect(flow.answer(false, moveCount: 4) == nil)
+        #expect(flow.phase == .replacement)
+        flow.selectedSlot = 4
+        _ = flow.handle(.confirm, moveCount: 4)
+        #expect(flow.phase == .confirmGiveUp && !flow.selectsYes)
+        #expect(flow.handle(.cancel, moveCount: 4) == nil)
+        #expect(flow.phase == .replacement)
+    }
 
 }

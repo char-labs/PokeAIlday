@@ -1,6 +1,7 @@
 import Foundation
 import PetDomain
 import GameNotifications
+import PetPresentation
 import Testing
 import TokenUsageTracking
 
@@ -48,6 +49,7 @@ struct LocalGameRuntimeTests {
         var pages: [String] = []
         for _ in 0..<20 where store.game.battle != nil {
             store.useMove(at: 0)
+            if store.game.battle == nil { #expect(!store.canPresentMoveLearning) }
             while let step = store.localBattleSteps.first {
                 pages.append(step.message)
                 store.advanceLocalBattleDialogue()
@@ -57,6 +59,7 @@ struct LocalGameRuntimeTests {
         #expect(Array(pages.suffix(3)) == ["웅에게 승리했다!", GymBadge.boulder.victoryDialogue, "그레이배지를 받았다!"])
         #expect(store.game.gymBadgeTier == 1)
         #expect(store.battleFeedback == nil)
+        #expect(store.canPresentMoveLearning)
     }
 
     @Test func battleDialogueLocksAdditionalActionsUntilRead() throws {
@@ -122,9 +125,68 @@ struct LocalGameRuntimeTests {
         store.chooseStarter("Squirtle")
         #expect(store.game.active?.name == "Squirtle")
     }
+    @Test func pendingMoveIsPreservedDuringBattleAndCanBeLearnedAfterwards() throws {
+        let suite = "learning-battle-guard-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        var game = TrainerGame()
+        game.chooseLocalStarter("Bulbasaur", seed: 9)
+        game.establishTokenBaseline(0, resetsGrowth: false)
+        _ = game.applyTokens(244_000, createsLocalEncounter: false)
+        let id = try #require(game.activeID)
+        let pending = try #require(game.active?.learning?.pending.first?.moveId)
+        let url = folder.appendingPathComponent("game.json")
+        try LocalGameSaveStore(url: url).save(game)
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: url,
+            notificationTransport: LocalTestNotificationTransport(),
+            reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")))
+        #expect(store.canPresentMoveLearning)
+        store.startGym(.boulder)
+        #expect(store.game.battle != nil && !store.canPresentMoveLearning)
+        let before = store.game
+        store.chooseLearnedMove(pokemonID: id, moveID: pending, replacing: 0)
+        #expect(store.game == before)
+        store.forfeitGym()
+        while !store.localBattleSteps.isEmpty { store.advanceLocalBattleDialogue() }
+        #expect(store.game.battle == nil && store.canPresentMoveLearning)
+        store.chooseLearnedMove(pokemonID: id, moveID: pending, replacing: 0)
+        #expect(store.game.active?.moves.contains(where: { $0.moveId == pending }) == true)
+        #expect(store.game.active?.learning?.pending.contains(where: { $0.moveId == pending }) == false)
+        let saved = try #require(try LocalGameSaveStore(url: url).load())
+        #expect(saved.snapshot.game == store.game)
+    }
 
-
-
+    @Test func failedLearningSaveKeepsPendingChoiceAndRetryCommitsOnce() throws {
+        let suite = "learning-save-failure-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        var game = TrainerGame()
+        game.chooseLocalStarter("Bulbasaur", seed: 9)
+        game.establishTokenBaseline(0, resetsGrowth: false)
+        _ = game.applyTokens(244_000, createsLocalEncounter: false)
+        let id = try #require(game.activeID)
+        let pending = try #require(game.active?.learning?.pending.first?.moveId)
+        let url = folder.appendingPathComponent("game.json")
+        try LocalGameSaveStore(url: url).save(game)
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: url,
+            notificationTransport: LocalTestNotificationTransport(),
+            reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")))
+        let before = store.game
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        store.chooseLearnedMove(pokemonID: id, moveID: pending, replacing: 0)
+        #expect(store.game == before && store.connectionIssue != nil)
+        try FileManager.default.removeItem(at: url)
+        store.retryLocalSave()
+        store.chooseLearnedMove(pokemonID: id, moveID: pending, replacing: 0)
+        #expect(store.game.active?.moves.filter { $0.moveId == pending }.count == 1)
+        #expect(store.game.active?.learning?.pending.contains(where: { $0.moveId == pending }) == false)
+        let committed = store.game
+        store.chooseLearnedMove(pokemonID: id, moveID: pending, replacing: 0)
+        #expect(store.game == committed && store.connectionIssue == nil)
+    }
 
 }
 
