@@ -77,8 +77,8 @@ final class GameKeyboardRouter {
         responder is NSTextView || responder is NSTextField || responder is NSComboBox
     }
 
-    func route(_ event: NSEvent) -> Bool {
-        guard let window = event.window, window.isKeyWindow,
+    func route(_ event: NSEvent, in targetWindow: NSWindow? = nil) -> Bool {
+        guard let window = targetWindow ?? event.window, targetWindow != nil || window.isKeyWindow,
               !Self.isTextInput(window.firstResponder),
               let key = GameKey.decode(code: event.keyCode, modifiers: event.modifierFlags) else { return false }
         let handlers = entries.values.filter { $0.view?.window === window }

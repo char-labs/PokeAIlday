@@ -107,8 +107,9 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown]) { [weak self] event in
                 guard let self else { return event }
                 if event.type == .keyDown {
+                    guard event.window === self.panel || event.window === parent else { return event }
                     if GameKeyboardRouter.isTextInput(event.window?.firstResponder) { return event }
-                    if GameKeyboardRouter.shared.route(event) { return nil }
+                    if GameKeyboardRouter.shared.route(event, in: self.panel) { return nil }
                     if event.keyCode == 53, event.window === self.panel { self.dismiss(); return nil }
                     return event
                 }

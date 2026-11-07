@@ -687,8 +687,21 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             else {
                 switch key {
                 case .up, .down, .left, .right, .number:
-                    battleCursor = GameGridNavigation.move(key, index: selectedBattleSlot(pet), count: battleOptionCount(pet),
-                                                           selectable: enabledBattleSlots(pet))
+                    if battleMenu == "main", store.game.pendingEncounter == nil, !store.battleControlledElsewhere {
+                        let current = selectedBattleSlot(pet)
+                        let next: Int
+                        switch key {
+                        case .left: next = current == 3 ? 2 : current == 2 ? 1 : current
+                        case .right: next = current == 1 ? 2 : current == 2 ? 3 : current
+                        case .up: next = 0
+                        case .down: next = current == 0 ? 2 : current
+                        default: next = GameGridNavigation.move(key, index: current, count: 4)
+                        }
+                        if enabledBattleSlots(pet).contains(next) { battleCursor = next }
+                    } else {
+                        battleCursor = GameGridNavigation.move(key, index: selectedBattleSlot(pet), count: battleOptionCount(pet),
+                                                               selectable: enabledBattleSlots(pet))
+                    }
                 default: return false
                 }
             }
