@@ -682,6 +682,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
         if destination == .battle, let pet = store.game.active {
             guard !isBattlePlaying else { return true }
+            if store.game.pendingEncounter == nil, store.game.battle == nil, key == .confirm {
+                showsMainMenu = true
+                return true
+            }
             guard store.game.pendingEncounter != nil || store.game.battle != nil else { return false }
             if key == .confirm { activateBattleSelection(pet) }
             else {
@@ -1045,8 +1049,25 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             .frame(width: 512, height: 768)
             .background(HGSS.paper)
         } else {
-            Text(store.battleFeedback ?? (store.game.message.isEmpty ? "야생 포켓몬을 기다리고 있습니다." : store.game.message))
-                .font(HGSS.text(.secondary)).padding(12)
+            VStack(spacing: 20) {
+                Spacer()
+                if let pet = store.game.active, let image = sprite(pet.name) {
+                    Image(nsImage: image)
+                        .resizable().interpolation(.none).scaledToFit()
+                        .frame(width: 112, height: 112)
+                        .accessibilityLabel(PokemonDisplayName.name(for: pet.name))
+                }
+                Text("다음 만남을 기다리고 있어요")
+                    .font(HGSS.text())
+                Text("작업을 이어가면 야생 포켓몬을 만날 수 있어요.")
+                    .font(HGSS.text(.secondary))
+                    .multilineTextAlignment(.center)
+                Spacer()
+            }
+            .foregroundStyle(Color(red: 0.10, green: 0.22, blue: 0.23))
+            .padding(24)
+            .frame(maxWidth: .infinity)
+            .frame(height: 300)
         }
     }
 
