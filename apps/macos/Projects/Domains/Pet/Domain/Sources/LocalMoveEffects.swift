@@ -110,7 +110,7 @@ enum LocalMoveEffects {
             let damage = pet.status == .poison && count != nil ? max(1, pet.maxHP * count! / 16) : max(1, pet.maxHP / 8)
             pet.hp = max(0, pet.hp - damage)
             if let count { conditions["toxic"] = min(15, count + 1) }
-            logs.append("\(LearningText.subject(name)) 상태이상으로 상처를 입었다!")
+            logs.append("\(LearningText.subject(name)) \(pet.status == .poison ? "독" : "화상")에 의해 데미지를 입었다!")
         }
         if pet.hp > 0 {
             for key in ["aqua-ring", "ingrain"] where conditions[key] != nil && pet.hp < pet.maxHP {

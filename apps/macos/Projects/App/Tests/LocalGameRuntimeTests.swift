@@ -62,6 +62,44 @@ struct LocalGameRuntimeTests {
         #expect(store.canPresentMoveLearning)
     }
 
+    @Test func repeatedPoisonDialogueReturnsToBattleAfterOneOpponentAction() throws {
+        let suite = "local-status-dialogue-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        var game = TrainerGame()
+        game.chooseLocalStarter("Bulbasaur", seed: 9)
+        var pet = try #require(game.active)
+        pet.moves = [.init(name: "Poison Powder", power: 0, pp: 35, maxPP: 35, moveId: 77, type: "poison", damageClass: "status")]
+        var foe = GamePokemon(species: "Snorlax", level: 30)
+        foe.status = .poison
+        foe.moves = [.init(name: "Splash", power: 0, pp: 40, maxPP: 40, moveId: 150, type: "normal", damageClass: "status")]
+        var battle = BattleState(wild: foe, log: "")
+        battle.playerStages = ["accuracy": 6]
+        battle.localRandomState = 1
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
+        json["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode([pet]))
+        json["battle"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(battle))
+        game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+        let url = folder.appendingPathComponent("game.json")
+        try LocalGameSaveStore(url: url).save(game)
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: LocalTestNotificationTransport(), reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")))
+        let previousPP = try #require(store.game.active?.moves.first?.pp)
+        store.useMove(at: 0)
+        var pages: [String] = []
+        while let page = store.localBattleSteps.first {
+            pages.append(page.message)
+            store.advanceLocalBattleDialogue()
+        }
+        #expect(pages.contains { $0.contains("이미 독에 걸려 있다") })
+        #expect(pages.filter { $0.contains("튀어오르기!") }.count == 1)
+        #expect(pages.contains { $0.contains("독에 의해") })
+        #expect(store.game.active?.moves.first?.pp == previousPP - 1)
+        #expect(store.game.battle != nil)
+        #expect(store.battleFeedback == nil)
+        #expect(!store.canPresentMoveLearning)
+    }
+
     @Test func battleDialogueLocksAdditionalActionsUntilRead() throws {
         let suite = "local-dialogue-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))

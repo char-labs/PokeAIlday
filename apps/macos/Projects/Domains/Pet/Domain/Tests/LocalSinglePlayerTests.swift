@@ -42,7 +42,7 @@ struct LocalSinglePlayerTests {
         #expect(!steps[2].playerActs)
         #expect(steps[0].message == "꼬부기의 몸통박치기!")
         #expect(steps[1].message == "효과가 별로인 듯하다…")
-        #expect(steps[2].message == "꼬마돌의 몸통박치기!")
+        #expect(steps[2].message == "야생 꼬마돌의 몸통박치기!")
         #expect(steps.allSatisfy { !$0.message.contains("\n") })
         #expect(steps[0].initialOpponentHP == opponent.hp)
         #expect(steps[0].initialOpponentHP! > steps[0].opponent.hp)
