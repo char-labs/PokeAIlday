@@ -249,8 +249,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
 
     @discardableResult
     public mutating func throwBall(_ ball: InventoryItem, maximumPokemonCount: Int = Self.maximumPokemonCount, now: Date = Date()) -> CaptureResolution? {
-        guard !requiresRosterCapacityResolution(maximumPokemonCount: maximumPokemonCount), ball.category == .balls, var battle, battle.wild.hp > 0,
-              inventory.consume(ball), let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return nil }
+        guard !requiresRosterCapacityResolution(maximumPokemonCount: maximumPokemonCount), ball.category == .balls, var battle, battle.wild.hp > 0, battle.gym == nil, !battle.awaitsPlayerSwitch,
+              let index = pokemon.firstIndex(where: { $0.id == activeID && $0.hp > 0 }), inventory.consume(ball) else { return nil }
         battle.captureAttempts += 1
         let resolution = CapturePolicy.resolve(
             currentHP: battle.wild.hp,
@@ -262,6 +262,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         )
         if resolution.success {
             var caught = battle.wild
+            caught.captureBall = ball
             caught.hp = caught.maxHP
             if pokemon.count < maximumPokemonCount {
                 pokemon.append(caught)
@@ -664,7 +665,7 @@ extension TrainerGame {
             LocalCombat.turn(player: &pokemon[index], battle: &current, slot: available.isEmpty ? nil : slot, onStep: onStep)
             battle = current; finishLocalTurn(now: now, onStep: onStep)
         case "capture":
-            guard var current = battle, current.gym == nil, current.wild.hp > 0,
+            guard var current = battle, current.gym == nil, current.wild.hp > 0, !current.awaitsPlayerSwitch,
                   let value = item.flatMap(InventoryItem.init(rawValue:)), value.category == .balls,
                   let index = pokemon.firstIndex(where: { $0.id == activeID && $0.hp > 0 }),
                   !requiresRosterCapacityResolution(), inventory.consume(value) else { return }
@@ -672,17 +673,26 @@ extension TrainerGame {
             let result = CapturePolicy.resolve(currentHP: current.wild.hp, maxHP: current.wild.maxHP,
                 baseCatchRate: current.wild.baseCatchRate, ball: value, status: current.wild.status,
                 seed: "\(current.localRandomState ?? seed):\(current.captureAttempts):\(value.rawValue)")
+            let outcome = CaptureDialogue.result(result, pokemon: current.wild.name)
+            onStep(.init(player: pokemon[index], opponent: current.wild, message: CaptureDialogue.use(value),
+                capture: .init(ball: value, result: result, initialPartyCount: pokemon.count)))
+            onStep(.init(player: pokemon[index], opponent: current.wild, message: outcome, opponentCaptured: result.success))
             if result.success {
+                current.wild.captureBall = value
                 current.wild.restoreTemporaryBattleForm()
                 restoreLocalBattleParty(battle)
                 if pokemon.count < Self.maximumPokemonCount { pokemon.append(current.wild) } else { pendingCapturedPokemon = current.wild }
-                if let dex = current.wild.serverStats?.dexNumber, !caughtSpecies.contains(dex) { caughtSpecies.append(dex) }
+                if let dex = current.wild.serverStats?.dexNumber, !caughtSpecies.contains(dex) {
+                    caughtSpecies.append(dex)
+                    onStep(.init(player: pokemon[index], opponent: current.wild,
+                        message: "\(PokemonDisplayName.name(for: current.wild.name))의 데이터가 새로\n포켓몬 도감에 등록됩니다!", opponentCaptured: true))
+                }
                 money += max(50, current.wild.progression.profile.level * 20)
                 var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? seed)
                 for index in pokemon.indices { LocalAbilityLifecycle.pickup(&pokemon[index], random: &pickupRandom) }
-                battle = nil; lastResolvedAt = now; message = "\(LearningText.object(PokemonDisplayName.name(for: current.wild.name))) 잡았다!"
+                battle = nil; lastResolvedAt = now; message = outcome
             } else {
-                current.log = "아쉽다! 볼에서 나와버렸다!"
+                current.log = "" // Outcome already emitted; opponentTurn must not announce it again.
                 prepareLocalBattleContext(&current)
                 LocalCombat.opponentTurn(player: &pokemon[index], battle: &current, onStep: onStep)
                 battle = current; finishLocalTurn(now: now, onStep: onStep)

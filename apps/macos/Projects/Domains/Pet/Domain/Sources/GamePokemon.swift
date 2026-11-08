@@ -28,6 +28,7 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
     public var learning: MoveLearningState?
     public var ability: GameAbility?
     public var heldItem: String?
+    public var captureBall: InventoryItem?
     public var heldItemDisplayName: String? { heldItem.map { LocalBattleCatalog.abilityMetadata.itemNames[$0] ?? "도구" } }
     public var gender: PokemonGender {
         let dex = KantoSpecies.species(named: name)?.dexNumber ?? 0

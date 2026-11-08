@@ -1108,7 +1108,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 let opponent = store.localBattleSteps.first?.opponent ?? battleFrame?.opponent ?? entranceFrame?.opponent ?? store.battlePresentation?.opponent ?? store.game.battle?.wild ?? store.game.pendingEncounter?.pokemon {
             VStack(spacing: 0) {
                 HGSSBattleScene(frame: localPlaybackFrame ?? localDialogueFrame ?? battleFrame ?? entranceFrame ?? canonicalBattleFrame(player: pet, opponent: opponent),
-                    sprite: sprite, message: battleMessage, mode: isGymBattle ? .trainer : .wild, partyCount: store.game.pokemon.count, leaderFrame: gymLeaderFrame)
+                    sprite: sprite, message: battleMessage, mode: isGymBattle ? .trainer : .wild, partyCount: displayedBattlePartyCount, leaderFrame: gymLeaderFrame)
                     .overlay(alignment: .bottomTrailing) {
                         if !store.localBattleSteps.isEmpty {
                             Button { store.advanceLocalBattleDialogue() } label: {
@@ -1169,6 +1169,20 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         localPlaybackFrame = nil
         localPlaybackBusy = false
         guard let step = store.localBattleSteps.first else { return }
+        if let capture = step.capture {
+            localPlaybackBusy = true
+            defer { localPlaybackFrame = nil; localPlaybackBusy = false }
+            let timeline = HGSSCaptureTimeline(attempt: capture, reducedMotion: reduceMotion)
+            let clock = ContinuousClock()
+            let start = clock.now
+            for tick in 0...timeline.duration {
+                guard !Task.isCancelled else { return }
+                localPlaybackFrame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
+                do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
+            }
+            if store.localBattleSteps.first?.id == step.id { store.advanceLocalBattleDialogue() }
+            return
+        }
         let animatedMove = step.playsMoveAnimation ? step.move : nil
         if let isPlayer = step.faintedSideIsPlayer {
             localPlaybackBusy = true
@@ -1297,10 +1311,19 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
     }
 
+    private var displayedBattlePartyCount: Int {
+        store.localBattleSteps.first?.capture?.initialPartyCount ?? store.game.pokemon.count
+    }
+
     private var localDialogueFrame: BattleAnimationFrame? {
         guard let step = store.localBattleSteps.first else { return nil }
+        if let capture = step.capture {
+            let timeline = HGSSCaptureTimeline(attempt: capture, reducedMotion: reduceMotion)
+            return timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: timeline.duration)
+        }
         var frame = BattleAnimationFrame(player: step.player, opponent: step.opponent)
         frame.message = step.message
+        if step.opponentCaptured { frame.opponentOpacity = 0 }
         if step.player.hp == 0 { frame.playerOpacity = 0 }
         if step.opponent.hp == 0 { frame.opponentOpacity = 0 }
         return frame
@@ -1332,7 +1355,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         return HGSSBattleCommandScreen(
             mode: mode, moves: battleAvailableMoves(pet),
             struggleAvailable: (store.isLocalOnly || isGymBattle) ? GymMoveEligibility.canUseStruggle(battleAvailableMoves(pet)) : nil, trainerBattle: isGymBattle, selectedIndex: selectedBattleSlot(pet),
-            partyCount: store.game.pokemon.count, opponentPartyCount: store.game.battle?.gym?.remainingCount,
+            partyCount: displayedBattlePartyCount, opponentPartyCount: store.game.battle?.gym?.remainingCount,
             canAct: !waiting, canFight: pet.hp > 0 && store.game.battle?.awaitsPlayerSwitch != true,
             canRun: store.isLocalOnly || isGymBattle || store.game.activitySyncVersion == 1 || store.game.pendingEncounter != nil,
             runDisabledReason: "지금은 도망칠 수 없습니다.",
@@ -1368,7 +1391,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             entries: store.game.inventory.items(in: bagCategory).map { item in
                 .init(item: item, detail: "×\(store.game.inventory.quantity(of: item))",
                     explanation: isGymBattle && item.category == .balls ? "관장 포켓몬은 포획할 수 없습니다." : item.effectDescription,
-                    actionTitle: "사용한다", canAct: item != .ppUp && !(isGymBattle && item.category == .balls))
+                    actionTitle: "사용한다", canAct: item != .ppUp && !(item.category == .balls && (isGymBattle || store.game.battle?.awaitsPlayerSwitch == true)))
             }, money: nil, notice: nil, emptyMessage: "이 포켓에는 도구가 없습니다.", emptyAction: nil,
             onCancel: { battleMenu = "main" }) { item in
                 battleMenu = "main"

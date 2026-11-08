@@ -96,7 +96,8 @@ public enum CapturePolicy {
             return .init(success: true, shakes: 4, chance: 1, modifiedCatchValue: value, shakeThreshold: threshold, rolls: [])
         }
 
-        let rolls = (0..<4).map { deterministicRoll(seed: "\(seed):\($0)") }
+        var random = LocalBattleRandom(state: deterministicSeed(seed))
+        let rolls = (0..<4).map { _ in UInt16(random.next(65_536)) }
         let shakes = rolls.prefix { Int($0) < threshold }.count
         return .init(
             success: shakes == 4,
@@ -118,11 +119,11 @@ public enum CapturePolicy {
         }
     }
 
-    private static func deterministicRoll(seed: String) -> UInt16 {
+    private static func deterministicSeed(_ seed: String) -> UInt64 {
         let hash = seed.utf8.reduce(UInt64(1_469_598_103_934_665_603)) { value, byte in
             (value ^ UInt64(byte)) &* 1_099_511_628_211
         }
-        return UInt16(truncatingIfNeeded: hash)
+        return hash
     }
 
     private static func integerSquareRoot(_ value: Int) -> Int {

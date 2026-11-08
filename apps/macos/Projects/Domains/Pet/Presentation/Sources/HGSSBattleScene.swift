@@ -45,6 +45,7 @@ struct HGSSBattleScene: View {
     private var stage: some View {
         ZStack(alignment: .topLeading) {
             composedStage
+            if let capture = frame.capture { HGSSCaptureEffects(visual: capture, bundle: spriteBundle) }
             HGSSBattleHUD(pokemon: frame.opponent, isPlayer: false)
                 .modifier(HGSSPlaneBrightness(amount: brightness(for: 16)))
                 .offset(x: HGSSBattleLayout.opponentHUD.minX + frame.opponentHUDX, y: HGSSBattleLayout.opponentHUD.minY)
@@ -141,6 +142,7 @@ struct HGSSBattleScene: View {
     }
 
     private func originalAnchorsFeet(back: Bool) -> Bool {
+        if !back, frame.capture != nil { return false }
         let actor = frame.originalPlayerActs ?? (frame.target != "player")
         return (back == actor ? frame.originalVisuals?.actorAnchorsFeet : frame.originalVisuals?.targetAnchorsFeet) ?? true
     }
@@ -152,10 +154,13 @@ struct HGSSBattleScene: View {
 
     private func originalScale(back: Bool) -> CGSize {
         let playerActs = frame.originalPlayerActs ?? (frame.target != "player")
-        return (back == playerActs ? frame.originalVisuals?.actorScale : frame.originalVisuals?.targetScale) ?? CGSize(width: 1, height: 1)
+        let scale = (back == playerActs ? frame.originalVisuals?.actorScale : frame.originalVisuals?.targetScale) ?? CGSize(width: 1, height: 1)
+        let captureScale = back ? 1 : frame.capture?.opponentScale ?? 1
+        return CGSize(width: scale.width * captureScale, height: scale.height * captureScale)
     }
 
     private func originalTint(back: Bool) -> HGSSMoveTaskVisuals.Tint? {
+        if !back, let capture = frame.capture, capture.whiteTint > 0 { return .init(rgb555: 32767, amount: capture.whiteTint) }
         let playerActs = frame.originalPlayerActs ?? (frame.target != "player")
         return back == playerActs ? frame.originalVisuals?.actorTint : frame.originalVisuals?.targetTint
     }

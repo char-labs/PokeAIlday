@@ -5,6 +5,8 @@
 > Last verified against code: 2026-11-03
 > Related plan: `../plans/2026-11-03-hgss-capture-status-and-gym-result-implementation.md`
 
+포획 난수 생성·결과 대화·로컬 연출은 [2026-11-08 포획 수정 명세](2026-11-08-hgss-capture-playback.md)가 우선한다. 정수 공식과 상태/관장 결과의 기존 계약은 유지한다.
+
 ## Intent
 
 야생 포획은 현재의 확률 근사 대신 HGSS(4세대)의 정수 포획 절차를 사용한다. 포켓몬은
