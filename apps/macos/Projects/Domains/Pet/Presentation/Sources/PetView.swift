@@ -1169,6 +1169,21 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         localPlaybackFrame = nil
         localPlaybackBusy = false
         guard let step = store.localBattleSteps.first else { return }
+        if let transition = step.pokemonTransition {
+            localPlaybackBusy = true
+            defer { localPlaybackFrame = nil; localPlaybackBusy = false }
+            if !transition.isPlayer { enteredOpponents.insert(step.opponent.id) }
+            let timeline = HGSSSwitchTimeline(transition: transition, reducedMotion: reduceMotion)
+            let clock = ContinuousClock()
+            let start = clock.now
+            for tick in 0...timeline.duration {
+                guard !Task.isCancelled else { return }
+                localPlaybackFrame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
+                do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
+            }
+            if store.localBattleSteps.first?.id == step.id { store.advanceLocalBattleDialogue() }
+            return
+        }
         if let capture = step.capture {
             localPlaybackBusy = true
             defer { localPlaybackFrame = nil; localPlaybackBusy = false }
@@ -1317,6 +1332,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private var localDialogueFrame: BattleAnimationFrame? {
         guard let step = store.localBattleSteps.first else { return nil }
+        if let transition = step.pokemonTransition {
+            return HGSSSwitchTimeline(transition: transition, reducedMotion: reduceMotion)
+                .frame(player: step.player, opponent: step.opponent, message: step.message, at: 0)
+        }
         if let capture = step.capture {
             let timeline = HGSSCaptureTimeline(attempt: capture, reducedMotion: reduceMotion)
             return timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: timeline.duration)

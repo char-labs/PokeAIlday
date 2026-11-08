@@ -622,6 +622,11 @@ extension TrainerGame {
                 }
             }
             if let oldIndex = pokemon.firstIndex(where: { $0.id == activeID }), LocalAbilityLifecycle.effective(pokemon[oldIndex], conditions: current.playerConditions ?? [:]) == "natural-cure" { pokemon[oldIndex].status = nil }
+            if !batonPass, let outgoing = active, outgoing.hp > 0 {
+                onStep(.init(player: outgoing, opponent: current.wild,
+                    message: "잘했어! \(PokemonDisplayName.name(for: outgoing.name)), 돌아와!", gymID: current.gym?.gymId,
+                    pokemonTransition: .init(kind: .recall, isPlayer: true, ball: outgoing.captureBall ?? .pokeBall)))
+            }
             if let oldIndex = pokemon.firstIndex(where: { $0.id == activeID }) { pokemon[oldIndex].restoreTemporaryBattleForm() }
             current.opponentConditions?.removeValue(forKey: "mean-look")
             current.opponentConditions?.removeValue(forKey: "trap")
@@ -635,7 +640,7 @@ extension TrainerGame {
             if healingWish { current.playerConditions?["healing-wish"] = 1 }
             pokemon[index].battleSubstitute = current.playerConditions?["substitute-hp"] != nil
             current.log = "\(PokemonDisplayName.name(for: pokemon[index].name)), 나와라!"
-            onStep(.init(player:pokemon[index],opponent:current.wild,message:current.log,gymID:current.gym?.gymId))
+            onStep(.init(player:pokemon[index],opponent:current.wild,message:current.log,gymID:current.gym?.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: true, ball: pokemon[index].captureBall ?? .pokeBall)))
             applyLocalEntry(to:index,in:&current,onStep:onStep)
             if pokemon[index].hp > 0, !forced || batonPass && !batonOpponentActed {
                 current.log = ""
@@ -852,18 +857,26 @@ extension TrainerGame {
         if playerForced {
             let choices = pokemon.indices.filter { pokemon[$0].hp > 0 && pokemon[$0].id != activeID }
             guard !choices.isEmpty else { return false }
+            if let outgoing = active, outgoing.hp > 0 {
+                onStep(.init(player: outgoing, opponent: current.wild, message: current.log.components(separatedBy: "\n").last ?? "", gymID: current.gym?.gymId,
+                    pokemonTransition: .init(kind: .forcedExit, isPlayer: true)))
+            }
             if let old = pokemon.firstIndex(where: { $0.id == activeID }) { pokemon[old].restoreTemporaryBattleForm() }
             let next = choices[random.next(choices.count)]
             activeID = pokemon[next].id
             current.playerStages = [:]; current.playerConditions = LocalMoveEffects.afterSwitch(current.playerConditions)
             registerActiveExperienceParticipant(in: &current)
-            onStep(.init(player: pokemon[next],opponent:current.wild,message:"\(PokemonDisplayName.name(for:pokemon[next].name)), 나와라!",gymID:current.gym?.gymId))
+            onStep(.init(player: pokemon[next],opponent:current.wild,message:"\(PokemonDisplayName.name(for:pokemon[next].name)), 나와라!",gymID:current.gym?.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: true, ball: pokemon[next].captureBall ?? .pokeBall)))
             applyLocalEntry(to:next,in:&current,onStep:onStep)
         }
         if opponentForced || opponentBaton, var gym = current.gym {
             let choices = gym.remainingOpponents.indices.filter { gym.remainingOpponents[$0].hp > 0 }
             guard !choices.isEmpty else { return false }
             let index = choices[random.next(choices.count)]
+            if !opponentBaton, let active, current.wild.hp > 0 {
+                onStep(.init(player: active, opponent: current.wild, message: current.log.components(separatedBy: "\n").last ?? "", gymID: gym.gymId,
+                    pokemonTransition: .init(kind: .forcedExit, isPlayer: false)))
+            }
             current.wild.restoreTemporaryBattleForm()
             let outgoing = current.wild
             current.wild = gym.remainingOpponents.remove(at:index)
@@ -874,7 +887,7 @@ extension TrainerGame {
             registerActiveExperienceParticipant(in: &current)
             current.wild.battleSubstitute = current.opponentConditions?["substitute-hp"] != nil
             current.log = "\(LearningText.nominative(PokemonDisplayName.name(for:current.wild.name))) 나왔다!"
-            if let active { onStep(.init(player:active,opponent:current.wild,message:current.log,gymID:gym.gymId)) }
+            if let active { onStep(.init(player:active,opponent:current.wild,message:current.log,gymID:gym.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: false, ball: current.wild.captureBall ?? .pokeBall))) }
             applyLocalOpponentEntry(&current,onStep:onStep)
         }
         current.localRandomState = random.state
@@ -932,7 +945,7 @@ extension TrainerGame {
                 current.gym = gym; current.opponentStages = [:]; current.opponentConditions = LocalMoveEffects.afterSwitch(current.opponentConditions)
                 current.log = "\(LearningText.nominative(PokemonDisplayName.name(for: current.wild.name))) 나왔다!"
                 if healingWish { current.opponentConditions?["healing-wish"] = 1 }
-                onStep(.init(player:active,opponent:current.wild,message:current.log,gymID:gym.gymId))
+                onStep(.init(player:active,opponent:current.wild,message:current.log,gymID:gym.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: false, ball: current.wild.captureBall ?? .pokeBall)))
                 applyLocalOpponentEntry(&current,onStep:onStep)
                 message = current.log
                 current.gym?.awaitingSwitch = active.hp <= 0

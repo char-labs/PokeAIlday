@@ -46,6 +46,7 @@ struct HGSSBattleScene: View {
         ZStack(alignment: .topLeading) {
             composedStage
             if let capture = frame.capture { HGSSCaptureEffects(visual: capture, bundle: spriteBundle) }
+            if let transition = frame.pokemonTransition { HGSSSwitchEffects(visual: transition, bundle: spriteBundle) }
             HGSSBattleHUD(pokemon: frame.opponent, isPlayer: false)
                 .modifier(HGSSPlaneBrightness(amount: brightness(for: 16)))
                 .offset(x: HGSSBattleLayout.opponentHUD.minX + frame.opponentHUDX, y: HGSSBattleLayout.opponentHUD.minY)
@@ -143,6 +144,7 @@ struct HGSSBattleScene: View {
 
     private func originalAnchorsFeet(back: Bool) -> Bool {
         if !back, frame.capture != nil { return false }
+        if frame.pokemonTransition?.isPlayer == back { return false }
         let actor = frame.originalPlayerActs ?? (frame.target != "player")
         return (back == actor ? frame.originalVisuals?.actorAnchorsFeet : frame.originalVisuals?.targetAnchorsFeet) ?? true
     }
@@ -156,10 +158,14 @@ struct HGSSBattleScene: View {
         let playerActs = frame.originalPlayerActs ?? (frame.target != "player")
         let scale = (back == playerActs ? frame.originalVisuals?.actorScale : frame.originalVisuals?.targetScale) ?? CGSize(width: 1, height: 1)
         let captureScale = back ? 1 : frame.capture?.opponentScale ?? 1
-        return CGSize(width: scale.width * captureScale, height: scale.height * captureScale)
+        let transitionScale = frame.pokemonTransition?.isPlayer == back ? frame.pokemonTransition!.scale : 1
+        return CGSize(width: scale.width * captureScale * transitionScale, height: scale.height * captureScale * transitionScale)
     }
 
     private func originalTint(back: Bool) -> HGSSMoveTaskVisuals.Tint? {
+        if let transition = frame.pokemonTransition, transition.isPlayer == back, transition.tint > 0 {
+            return .init(rgb555: transition.kind == .recall ? 31 : 32767, amount: transition.tint)
+        }
         if !back, let capture = frame.capture, capture.whiteTint > 0 { return .init(rgb555: 32767, amount: capture.whiteTint) }
         let playerActs = frame.originalPlayerActs ?? (frame.target != "player")
         return back == playerActs ? frame.originalVisuals?.actorTint : frame.originalVisuals?.targetTint

@@ -31,6 +31,7 @@ struct BattleAnimationFrame {
     }
     var statStage: StatStage?
     var capture: HGSSCaptureTimeline.Visual?
+    var pokemonTransition: HGSSSwitchTimeline.Visual?
     var playerExperienceFraction: Double?
 
     var player: GamePokemon
