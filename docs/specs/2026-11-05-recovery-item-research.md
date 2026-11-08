@@ -1,6 +1,6 @@
 # HGSS 회복 아이템 조사
 
-Status: PP sale policy approved; revival items implementation pending
+Status: PP sale policy approved; local revival medicines implemented under the 2026-11-08 spec
 
 기력의조각은 1500원, 기절한 포켓몬을 최대 HP의 절반으로 회복한다.
 부활초는 2800원, 기절한 포켓몬을 최대 HP로 회복하지만 친밀도가 감소한다.
@@ -25,3 +25,5 @@ PP에이더(Elixir)는 모든 기술 각각 10 PP, PP맥스(Max Elixir)는 모�
 - https://bulbapedia.bulbagarden.net/wiki/Max_Ether
 - https://bulbapedia.bulbagarden.net/wiki/Elixir
 - https://bulbapedia.bulbagarden.net/wiki/Max_Elixir
+
+2026-11-08 사용자 추가 요청으로 기력의조각·부활초를 로컬 프렌들리숍에도 판매한다. 이 판매 장소와 배지 0개·Lv.5 해금은 앱 정책이며 원작 상점 재현 주장과 구분한다. 원작 가격·절반/전체 HP 부활 효과는 유지한다. 친밀도 시스템은 이번 범위에 포함하지 않는다. [구현 사양](2026-11-08-revival-items.md).

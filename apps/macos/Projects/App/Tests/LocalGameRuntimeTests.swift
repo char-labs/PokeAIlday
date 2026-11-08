@@ -188,6 +188,42 @@ struct LocalGameRuntimeTests {
         #expect(store.game == committed && store.connectionIssue == nil)
     }
 
+    @Test func buysAndUsesBothRevivalMedicinesThroughPersistedRuntime() async throws {
+        let suite = "revival-runtime-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        var game = TrainerGame()
+        game.chooseLocalStarter("Charmander", seed: 9)
+        var first = GamePokemon(species: "Pikachu", level: 20)
+        var second = GamePokemon(species: "Bulbasaur", level: 25)
+        first.hp = 0; second.hp = 0
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
+        json["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode([try #require(game.active), first, second]))
+        json["money"] = 10_000
+        let url = folder.appendingPathComponent("game.json")
+        game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+        try LocalGameSaveStore(url: url).save(game)
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: url,
+            notificationTransport: LocalTestNotificationTransport(),
+            reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")))
+        store.purchase(.revive); store.purchase(.revivalHerb)
+        #expect(store.game.money == 5_700)
+        await store.loadRecoveryOptions(for: .revive)
+        #expect(store.recoveryOptions?.targets.first { $0.pokemonId == first.id }?.canUse == true)
+        store.useItem(.revive, on: first.id, moveSlot: nil)
+        #expect(store.game.pokemon[1].hp == first.maxHP / 2)
+        #expect(store.game.inventory.quantity(of: .revive) == 0)
+        await store.loadRecoveryOptions(for: .revivalHerb)
+        #expect(store.recoveryOptions?.targets.first { $0.pokemonId == first.id }?.canUse == false)
+        #expect(store.recoveryOptions?.targets.first { $0.pokemonId == second.id }?.canUse == true)
+        store.useItem(.revivalHerb, on: second.id, moveSlot: nil)
+        #expect(store.game.pokemon[2].hp == second.maxHP)
+        #expect(store.game.inventory.quantity(of: .revivalHerb) == 0)
+        let saved = try #require(try LocalGameSaveStore(url: url).load())
+        #expect(saved.snapshot.game == store.game)
+    }
+
 }
 
 @MainActor

@@ -30,6 +30,7 @@ extension GamePokemon {
     }
 
     public func localRecoveryReason(_ item: InventoryItem, moveSlot: Int? = nil) -> String? {
+        if item.revivalHP(maximumHP: maxHP) != nil { return hp == 0 ? nil : "NOT_FAINTED" }
         if hp <= 0 { return "FAINTED" }
         if item.healingAmount != nil { return hp < maxHP ? nil : "FULL_HP" }
         if item.category == .pp {

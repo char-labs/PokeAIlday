@@ -1,0 +1,91 @@
+import Foundation
+import Testing
+@testable import PetDomain
+
+struct RevivalItemTests {
+    @Test func pricesPurchaseAndOldSaveInventoryRoundTrip() throws {
+        for (item, price) in [(InventoryItem.revive, 1_500), (.revivalHerb, 2_800)] {
+            var game = try fixture(activeHP: 0)
+            #expect(game.inventory.quantity(of: item) == 0)
+            #expect(StoreCatalog.offer(for: item)?.price == price)
+            game.performLocalCommand("purchase", item: item.rawValue)
+            #expect(game.money == 10_000 - price)
+            #expect(game.inventory.quantity(of: item) == 1)
+            let saved = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
+            #expect(saved == game)
+        }
+    }
+
+    @Test func reviveRoundsDownAndHerbFullyRestoresWithoutChangingPP() throws {
+        for (item, expected) in [(InventoryItem.revive, 49), (.revivalHerb, 99)] {
+            var game = try fixture(activeHP: 0, stock: [item: 1])
+            let beforeMoves = game.active?.moves
+            game.performLocalCommand("useItem", item: item.rawValue)
+            #expect(game.active?.hp == expected)
+            #expect(game.active?.status == nil)
+            #expect(game.active?.moves == beforeMoves)
+            #expect(game.inventory.quantity(of: item) == 0)
+            let restored = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
+            #expect(restored == game)
+        }
+        var one = try fixture(activeHP: 0, maximumHP: 1, stock: [.revive: 1])
+        one.performLocalCommand("useItem", item: "revive")
+        #expect(one.active?.hp == 1)
+    }
+
+    @Test func livingMissingStockForeignTargetAndOrdinaryPotionCannotRevive() throws {
+        for item in [InventoryItem.revive, .revivalHerb] {
+            var game = try fixture(activeHP: 10, stock: [item: 2])
+            #expect(game.active?.localRecoveryReason(item) == "NOT_FAINTED")
+            game.performLocalCommand("useItem", item: item.rawValue)
+            game.performLocalCommand("useItem", item: item.rawValue, pokemonID: UUID())
+            #expect(game.active?.hp == 10 && game.inventory.quantity(of: item) == 2)
+            var empty = try fixture(activeHP: 0)
+            empty.performLocalCommand("useItem", item: item.rawValue)
+            #expect(empty.active?.hp == 0)
+        }
+        var potion = try fixture(activeHP: 0, stock: [.potion: 1])
+        let usedPotion = potion.useItem(.potion)
+        #expect(!usedPotion)
+        #expect(potion.active?.hp == 0 && potion.inventory.quantity(of: .potion) == 1)
+    }
+
+    @Test func benchRevivalConsumesExactlyOneOpponentActionAndInvalidReuseConsumesNone() throws {
+        var game = try fixture(activeHP: 99, stock: [.revive: 2], inBattle: true)
+        let benchID = game.pokemon[1].id
+        var steps: [LocalBattleStep] = []
+        game.performLocalCommand("useItem", item: "revive", pokemonID: benchID, onStep: { steps.append($0) })
+        #expect(game.pokemon[1].hp == 50)
+        #expect(game.active?.hp == 99)
+        #expect(game.inventory.quantity(of: .revive) == 1)
+        #expect(steps.filter { !$0.playerActs && $0.move?.moveId == 150 }.count == 1)
+        let battle = game.battle
+        steps = []
+        game.performLocalCommand("useItem", item: "revive", pokemonID: benchID, onStep: { steps.append($0) })
+        #expect(game.battle == battle && steps.isEmpty)
+        #expect(game.inventory.quantity(of: .revive) == 1)
+    }
+
+    private func fixture(activeHP: Int, maximumHP: Int = 99, stock: [InventoryItem: Int] = [:], inBattle: Bool = false) throws -> TrainerGame {
+        var game = TrainerGame()
+        game.chooseLocalStarter("Bulbasaur", seed: 9)
+        var player = try #require(game.active)
+        player.serverStats = .init(catalogVersion: "local-v1", dexNumber: 1, ivs: [15, 15, 15, 15, 15, 15], nature: "hardy", values: [maximumHP, 30, 30, 30, 30, 30], captureRate: 45)
+        player.hp = activeHP
+        var bench = GamePokemon(species: "Charmander", level: 20)
+        bench.serverStats = .init(catalogVersion: "local-v1", dexNumber: 4, ivs: [15, 15, 15, 15, 15, 15], nature: "hardy", values: [101, 30, 30, 30, 30, 30], captureRate: 45)
+        bench.hp = 0
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
+        json["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode([player, bench]))
+        json["inventory"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(Inventory(stacks: stock)))
+        json["money"] = 10_000
+        if inBattle {
+            var opponent = GamePokemon(species: "Magikarp", level: 5)
+            opponent.moves = [try #require(LocalMoveCatalog.data.moves.first { $0.moveId == 150 })]
+            var battle = BattleState(wild: opponent, log: "")
+            battle.localRandomState = 7
+            json["battle"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(battle))
+        }
+        return try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+}

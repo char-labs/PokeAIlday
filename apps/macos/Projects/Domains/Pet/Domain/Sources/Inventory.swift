@@ -30,6 +30,8 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
     case awakening
     case paralyzeHeal
     case fullHeal
+    case revive
+    case revivalHerb
     case ether
     case maxEther
     case ppUp
@@ -40,7 +42,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         switch self {
         case .pokeBall, .greatBall, .ultraBall: .balls
         case .potion, .superPotion, .hyperPotion, .maxPotion,
-             .antidote, .burnHeal, .iceHeal, .awakening, .paralyzeHeal, .fullHeal: .medicine
+             .antidote, .burnHeal, .iceHeal, .awakening, .paralyzeHeal, .fullHeal, .revive, .revivalHerb: .medicine
         case .ether, .maxEther, .ppUp: .pp
         }
     }
@@ -60,9 +62,19 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .awakening: "잠깨는약"
         case .paralyzeHeal: "마비치료제"
         case .fullHeal: "만병통치제"
+        case .revive: "기력의조각"
+        case .revivalHerb: "부활초"
         case .ether: "PP에이드"
         case .maxEther: "PP회복"
         case .ppUp: "포인트업"
+        }
+    }
+
+    public func revivalHP(maximumHP: Int) -> Int? {
+        switch self {
+        case .revive: max(1, maximumHP / 2)
+        case .revivalHerb: max(1, maximumHP)
+        default: nil
         }
     }
 

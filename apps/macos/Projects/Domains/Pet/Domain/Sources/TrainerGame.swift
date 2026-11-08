@@ -386,6 +386,13 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public mutating func useEther() { _ = useItem(.ether) }
 
     private mutating func applyRecoveryItem(_ item: InventoryItem, to index: Int, moveSlot: Int?) -> Bool {
+        if let restoredHP = item.revivalHP(maximumHP: pokemon[index].maxHP) {
+            guard pokemon[index].hp == 0, inventory.consume(item) else { return false }
+            pokemon[index].hp = restoredHP
+            pokemon[index].status = nil
+            return true
+        }
+        guard pokemon[index].hp > 0 else { return false }
         if let healingAmount = item.healingAmount {
             guard pokemon[index].hp < pokemon[index].maxHP, inventory.consume(item) else { return false }
             let amount = healingAmount == .max ? pokemon[index].maxHP : healingAmount

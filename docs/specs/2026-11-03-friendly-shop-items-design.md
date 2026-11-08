@@ -2,7 +2,7 @@
 
 > Status: Implemented upstream; 정책 차이 기록
 > Owner: PokeAIlday
-> Last verified against code: 2026-11-04
+> Last verified against code: 2026-11-08
 
 ## Intent
 
@@ -11,8 +11,8 @@
 
 ## Current behavior
 
-- 상품은 `StoreCatalog.offers`의 16종이며 볼 3종, 상처약 4종, 상태이상 치료제 6종,
-  에테르 2종, PP에이드로 구성된다.
+- 상품은 `StoreCatalog.offers`의 18종이며 볼 3종, HP 회복제 4종, 상태이상 치료제 6종,
+  부활 아이템 2종, PP 회복제 2종, 포인트업 1종으로 구성된다.
 - 각 상품은 가격, 필요 배지 수, 필요 펫 레벨을 가지며 `isUnlocked`로 해금 여부를 판정한다.
 - 보유 수량은 `Inventory`가 상품별로 저장한다.
 
@@ -26,10 +26,12 @@
 
 | Statement | Kind | Evidence |
 | --- | --- | --- |
-| 상품 16종과 해금 조건이 있다. | current fact | `StoreCatalog.swift` |
+| 상품 18종과 해금 조건이 있다. | current fact | `StoreCatalog.swift` |
 | 에테르는 현재 판매된다. | current fact | `StoreCatalog.swift` |
 | 에테르를 판매에서 제외한다. | proposal | 미결정 |
 
 ## Change record
 
 - 2026-11-04: 원격 `Inventory`·`StoreCatalog` 구현에 맞춰 재작성.
+
+- 2026-11-08: 기력의조각 1,500, 부활초 2,800을 로컬 상점에 추가. 둘 다 배지 0개·Lv.5부터 판매한다. [부활 아이템 사양](2026-11-08-revival-items.md) 참조.
