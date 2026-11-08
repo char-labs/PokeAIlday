@@ -29,6 +29,7 @@ struct BattleAnimationFrame {
         let direction: HGSSStatStageEffects.Direction
         let frame: Int
     }
+    var defeatSceneWhite = 0.0, defeatDialogueWhite = 0.0, defeatBlack = 0.0
     var statStage: StatStage?
     var capture: HGSSCaptureTimeline.Visual?
     var pokemonTransition: HGSSSwitchTimeline.Visual?

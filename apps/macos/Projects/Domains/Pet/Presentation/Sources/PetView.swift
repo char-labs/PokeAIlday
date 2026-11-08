@@ -215,6 +215,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .onChange(of: store.localBattleSteps.isEmpty) { _, empty in
             if !empty { battleMenu = "main"; battleCursor = 0; entranceFrame = nil; gymLeaderFrame = nil }
         }
+        .onChange(of: store.localBattleSteps.first?.defeatStage) { previous, current in
+            if previous == .recovered, current == nil, store.localBattleSteps.isEmpty {
+                destination = .party; showsPartySummary = false; selectedPartyID = store.game.activeID
+            }
+        }
         .task(id: store.localBattleSteps.first?.id) { await playLocalDamage() }
         .task(id: battlePlaybackKey) { await playBattlePresentation() }
         .task(id: battleEntranceKey) { await playBattleEntrance() }
@@ -674,7 +679,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private func handleGameKey(_ key: GameKey) -> Bool {
         if destination == .battle, !store.localBattleSteps.isEmpty {
-            if key == .confirm, !localPlaybackBusy { store.advanceLocalBattleDialogue() }
+            let defeatDialogue = store.localBattleSteps.contains { $0.defeatStage != nil }
+            if !localPlaybackBusy, key == .confirm || defeatDialogue && (key == .cancel || key == .back) {
+                store.advanceLocalBattleDialogue()
+            }
             return true
         }
         guard !store.gameCommandInFlight, !showsGymForfeitConfirmation else { return false }
@@ -1104,6 +1112,17 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 onClose: { store.dismissPvpBattle() })
         } else if let evolution = store.game.active?.progression.pendingEvolution, isEvolving { evolutionScene(evolution) }
         else if let completedEvolutionName { evolutionCompletionScene(completedEvolutionName) }
+        else if let step = store.localBattleSteps.first, let stage = step.defeatStage, stage.isRecoveryScreen {
+            Button {
+                if !localPlaybackBusy { store.advanceLocalBattleDialogue() }
+            } label: {
+                HGSSDefeatScene(message: step.message,
+                    blackOpacity: (localPlaybackFrame ?? localDialogueFrame)?.defeatBlack ?? 0)
+            }
+            .buttonStyle(.plain)
+            .disabled(localPlaybackBusy)
+            .accessibilityLabel("\(step.message) 다음")
+        }
         else if let pet = store.localBattleSteps.first?.player ?? battleFrame?.player ?? entranceFrame?.player ?? store.battlePresentation?.player ?? store.game.active,
                 let opponent = store.localBattleSteps.first?.opponent ?? battleFrame?.opponent ?? entranceFrame?.opponent ?? store.battlePresentation?.opponent ?? store.game.battle?.wild ?? store.game.pendingEncounter?.pokemon {
             VStack(spacing: 0) {
@@ -1114,7 +1133,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                             Button { store.advanceLocalBattleDialogue() } label: {
                                 ZStack(alignment: .bottomTrailing) {
                                     Color.clear
-                                    Text("▼").font(HGSS.text(.secondary)).padding(.trailing, 24).padding(.bottom, 12)
+                                    if !localPlaybackBusy, store.localBattleSteps.first?.defeatStage == nil {
+                                        Text("▼").font(HGSS.text(.secondary)).padding(.trailing, 24).padding(.bottom, 12)
+                                    }
                                 }
                                 .frame(width: 512, height: 96)
                                 .contentShape(Rectangle())
@@ -1133,6 +1154,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     battleInventory
                 } else {
                     battleControls(pet)
+                        .overlay(Color.white.opacity((localPlaybackFrame ?? localDialogueFrame)?.defeatDialogueWhite ?? 0).allowsHitTesting(false))
                 }
             }
             .frame(width: 512, height: 768)
@@ -1169,6 +1191,20 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         localPlaybackFrame = nil
         localPlaybackBusy = false
         guard let step = store.localBattleSteps.first else { return }
+        if let stage = step.defeatStage {
+            localPlaybackBusy = true
+            defer { localPlaybackBusy = false }
+            let timeline = HGSSDefeatTimeline(stage: stage, reducedMotion: reduceMotion)
+            let clock = ContinuousClock()
+            let start = clock.now
+            for tick in 0...timeline.duration {
+                guard !Task.isCancelled else { return }
+                localPlaybackFrame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
+                do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
+            }
+            if stage.advancesAutomatically, store.localBattleSteps.first?.id == step.id { store.advanceLocalBattleDialogue() }
+            return
+        }
         if let transition = step.pokemonTransition {
             localPlaybackBusy = true
             defer { localPlaybackFrame = nil; localPlaybackBusy = false }
@@ -1332,6 +1368,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private var localDialogueFrame: BattleAnimationFrame? {
         guard let step = store.localBattleSteps.first else { return nil }
+        if let stage = step.defeatStage {
+            return HGSSDefeatTimeline(stage: stage, reducedMotion: reduceMotion)
+                .frame(player: step.player, opponent: step.opponent, message: step.message, at: 0)
+        }
         if let transition = step.pokemonTransition {
             return HGSSSwitchTimeline(transition: transition, reducedMotion: reduceMotion)
                 .frame(player: step.player, opponent: step.opponent, message: step.message, at: 0)
@@ -1381,7 +1421,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             runTitle: isGymBattle ? "포기" : "도망",
             partyHelp: (isGymBattle || store.isLocalOnly) ? "포켓몬을 교대합니다. 자발 교대는 상대 턴을 소비합니다." : "포켓몬 정보를 확인합니다.",
             unavailableMoveReason: store.isLocalOnly ? "지금은 이 기술을 사용할 수 없습니다." : isGymBattle ? "이 기술은 현재 관장전에서 사용할 수 없습니다." : nil,
-            message: !store.localBattleSteps.isEmpty ? "대화창 클릭 · Enter 다음" : isBattlePlaying ? "잠시 기다려 주세요" : nil,
+            message: localPlaybackBusy ? "잠시 기다려 주세요" : !store.localBattleSteps.isEmpty ? "대화창 클릭 · Enter 다음" : isBattlePlaying ? "잠시 기다려 주세요" : nil,
             onFight: { battleMenu = "moves"; battleCursor = 0 },
             onBag: { battleMenu = "bag" },
             onRun: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { store.runAway() } },

@@ -16,10 +16,11 @@ struct HGSSBattleScene: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            stage
+            stage.overlay(Color.white.opacity(frame.defeatSceneWhite).allowsHitTesting(false))
             HGSSBattleMessageBox(text: displayedMessage)
         }
         .frame(width: 512, height: 384)
+        .overlay(Color.white.opacity(frame.defeatDialogueWhite).allowsHitTesting(false))
         .clipped()
         .environment(\.colorScheme, .light)
         .accessibilityElement(children: .contain)

@@ -691,7 +691,7 @@ final class TokenUsageStore: TokenUsageViewState {
             if game != before {
                 if let player = game.active, let oldOpponent = before.battle?.wild,
                    (game.battle == nil || game.battle?.wild.id != oldOpponent.id),
-                   ["strike", "capture", "useItem"].contains(action) {
+                   ["strike", "capture", "useItem"].contains(action), !steps.contains(where: { $0.defeatStage != nil }) {
                     let opponent = steps.last?.opponent ?? oldOpponent
                     for page in (action == "capture" ? [game.message] : game.message.split(separator: "\n").map(String.init)) where !steps.contains(where: { $0.message == page }) {
                         steps.append(.init(player: player, opponent: opponent,

@@ -183,7 +183,7 @@ struct TrainerGameBattleExperienceTests {
         var awards: [BattleExperienceAward] = []
         game.performLocalCommand("strike", item: "0") { if let award = $0.experienceAward { awards.append(award) } }
         #expect(game.battle == nil)
-        #expect(game.message.hasPrefix("배틀에서 패배했다."))
+        #expect(game.message == "포켓몬의 체력이\n모두 회복되었다!")
         #expect(awards.isEmpty)
         #expect(game.pokemon[0].progression == active.progression)
     }

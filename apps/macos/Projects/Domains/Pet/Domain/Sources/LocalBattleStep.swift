@@ -3,6 +3,7 @@ import Foundation
 /// One readable dialogue page and the state reached by that action, before the next actor acts.
 public struct LocalBattleStep: Equatable, Sendable {
     public let id = UUID()
+    public let defeatStage: LocalDefeatStage?
     public let capture: LocalCaptureAttempt?
     public let pokemonTransition: LocalPokemonTransition?
     public let opponentCaptured: Bool
@@ -22,7 +23,8 @@ public struct LocalBattleStep: Equatable, Sendable {
     public let experienceAward: BattleExperienceAward?
     public let faintedSideIsPlayer: Bool?
 
-    public init(player: GamePokemon, opponent: GamePokemon, message: String, gymID: String? = nil, initialPlayerHP: Int? = nil, initialOpponentHP: Int? = nil, move: GameMove? = nil, playerActs: Bool = true, animationVariant: Int = 0, statChange: LocalBattleStatChange? = nil, experienceAward: BattleExperienceAward? = nil, faintedSideIsPlayer: Bool? = nil, initialPlayerSubstitute: Bool? = nil, initialOpponentSubstitute: Bool? = nil, playsMoveAnimation: Bool = true, capture: LocalCaptureAttempt? = nil, opponentCaptured: Bool = false, pokemonTransition: LocalPokemonTransition? = nil) {
+    public init(player: GamePokemon, opponent: GamePokemon, message: String, gymID: String? = nil, initialPlayerHP: Int? = nil, initialOpponentHP: Int? = nil, move: GameMove? = nil, playerActs: Bool = true, animationVariant: Int = 0, statChange: LocalBattleStatChange? = nil, experienceAward: BattleExperienceAward? = nil, faintedSideIsPlayer: Bool? = nil, initialPlayerSubstitute: Bool? = nil, initialOpponentSubstitute: Bool? = nil, playsMoveAnimation: Bool = true, capture: LocalCaptureAttempt? = nil, opponentCaptured: Bool = false, pokemonTransition: LocalPokemonTransition? = nil, defeatStage: LocalDefeatStage? = nil) {
+        self.defeatStage = defeatStage
         self.pokemonTransition = pokemonTransition
         self.capture = capture
         self.opponentCaptured = opponentCaptured

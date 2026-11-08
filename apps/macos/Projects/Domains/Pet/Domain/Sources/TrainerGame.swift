@@ -898,6 +898,44 @@ extension TrainerGame {
         return false
     }
 
+    private mutating func resolveLocalDefeat(_ current: BattleState, now: Date, onStep: (LocalBattleStep) -> Void) {
+        guard let outgoing = active else { return }
+        let gymID = current.gym?.gymId
+        func page(_ text: String, stage: LocalDefeatStage? = nil) {
+            onStep(.init(player: outgoing, opponent: current.wild, message: text, gymID: gymID, defeatStage: stage))
+        }
+        onStep(.init(player: outgoing, opponent: current.wild,
+            message: "\(LearningText.subject(PokemonDisplayName.name(for: outgoing.name))) 쓰러졌다!",
+            gymID: gymID, faintedSideIsPlayer: true))
+        page("더 이상 싸울 수 있는 포켓몬이 없다!")
+        let loss = LocalDefeatPolicy.moneyLoss(highestLevel: pokemon.map { $0.progression.profile.level }.max() ?? 1,
+            badges: gymBadgeTier, money: money)
+        money -= loss
+        if loss > 0 {
+            page(gymID == nil ? "당황해서\n¥\(LearningText.object(String(loss))) 떨어뜨렸다!" : "상금으로 ¥\(LearningText.object(String(loss))) 건네주었다!")
+        }
+        page("…… ……")
+        page("…… ……", stage: .sceneFade)
+        page("눈앞이 깜깜해졌다!", stage: .blackout)
+        page("눈앞이 깜깜해졌다!", stage: .exitFade)
+        let rescue = "상처 입고 쓰러진\n포켓몬을 보호하며\n포켓몬센터로\n서둘러 돌아왔다…"
+        page(rescue, stage: .rescue)
+        page(rescue, stage: .rescueExit)
+        restoreLocalBattleParty(current)
+        for index in pokemon.indices {
+            pokemon[index].hp = pokemon[index].maxHP
+            pokemon[index].status = nil
+            pokemon[index].battleSubstitute = false
+            for slot in pokemon[index].moves.indices { pokemon[index].moves[slot].pp = pokemon[index].moves[slot].maxPP }
+        }
+        battle = nil; pendingEncounter = nil; encounterXP = 0; encounterProgressRemainder = 0
+        lastResolvedAt = now
+        message = "포켓몬의 체력이\n모두 회복되었다!"
+        if let recovered = active {
+            onStep(.init(player: recovered, opponent: current.wild, message: message, gymID: gymID, defeatStage: .recovered))
+        }
+    }
+
     private mutating func finishLocalTurn(now: Date, onStep: (LocalBattleStep) -> Void) {
         guard var current = battle else { return }
         defer {
@@ -907,6 +945,10 @@ extension TrainerGame {
         }
         applyPartyCures(&current)
         message = current.log
+        if !pokemon.contains(where: { $0.hp > 0 }) {
+            resolveLocalDefeat(current, now: now, onStep: onStep)
+            return
+        }
         if resolveBattleReplacement(&current, now:now, onStep:onStep) { return }
         guard let active else { return }
         if current.playerConditions?["escaped"] != nil || current.opponentConditions?["escaped"] != nil {
@@ -914,23 +956,10 @@ extension TrainerGame {
             message = current.log.components(separatedBy: "\n").last ?? "무사히 도망쳤다!"
             return
         }
-        if current.gym != nil && !pokemon.contains(where: { $0.hp > 0 }) {
-            battle = nil; lastResolvedAt = now; message = "체육관 대결에서 패배했다. 회복 후 다시 도전해 주세요."
-            return
-        }
         if active.hp <= 0, current.wild.hp > 0, pokemon.contains(where: { $0.hp > 0 }) {
             current.pendingPlayerSwitch = "faint"; current.gym?.awaitingSwitch = true
             onStep(.init(player:active,opponent:current.wild,message:"\(LearningText.subject(PokemonDisplayName.name(for:active.name))) 쓰러졌다!",gymID:current.gym?.gymId,faintedSideIsPlayer:true))
             battle = current; return
-        }
-        if active.hp <= 0 && current.gym == nil && (current.wild.hp > 0 || !pokemon.contains(where: { $0.hp > 0 })) {
-            let loss = money / 10; money -= loss
-            battle = nil; lastResolvedAt = now; message = "배틀에서 패배했다. ¥\(LearningText.object(String(loss))) 잃었다."
-            for index in pokemon.indices {
-                pokemon[index].hp = pokemon[index].maxHP; pokemon[index].status = nil
-                for slot in pokemon[index].moves.indices { pokemon[index].moves[slot].pp = pokemon[index].moves[slot].maxPP }
-            }
-            return
         }
         guard current.wild.hp == 0 else {
             if current.gym != nil && active.hp <= 0 { current.gym?.awaitingSwitch = true; battle = current }
