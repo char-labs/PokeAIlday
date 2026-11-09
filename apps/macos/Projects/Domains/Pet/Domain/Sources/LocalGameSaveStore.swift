@@ -30,7 +30,7 @@ public struct LocalGameSaveStore {
         let game = snapshot.game
         let pets = game.pokemon + [game.pendingCapturedPokemon, game.pendingEncounter?.pokemon, game.battle?.wild].compactMap { $0 }
             + (game.battle?.gym?.remainingOpponents ?? [])
-        guard game.money >= 0, game.money <= 1_000_000_000, game.pokemon.count <= TrainerGame.maximumPokemonCount,
+        guard game.money >= 0, game.money <= TrainerGame.maximumMoney, game.pokemon.count <= TrainerGame.maximumPokemonCount,
               Set(game.pokemon.map(\.id)).count == game.pokemon.count,
               game.pokemon.isEmpty ? game.activeID == nil : game.pokemon.contains(where: { $0.id == game.activeID }),
               game.earnedGymBadges.count <= 8, (0...60).contains(game.localDesktopXP),

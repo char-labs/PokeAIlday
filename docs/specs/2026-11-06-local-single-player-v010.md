@@ -1,5 +1,7 @@
 # v0.1.0 로컬 싱글플레이 전환
 
+> 2026-11-09 후속 승인: 계정 연결 이후에도 싱글플레이 규칙은 로컬에 유지한다. 서버는 계정·PvP·교환·세이브/동기화를 담당한다. [책임 명세](2026-11-09-client-server-responsibilities.md)가 온라인 재도입의 목표 경계를 정한다. 현재 로컬 전용 검증 기록과 온라인 비활성은 유지하며, [상세 설계](2026-11-09-online-services-design.md)의 A/B 동기화는 미결정이다.
+
 Status: Verified — 2026-11-06 옵션 1 및 아래 명시된 로컬 v1 지원 범위
 Last verified against code: 2026-11-06 (working tree)
 

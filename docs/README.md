@@ -47,3 +47,5 @@
 - [첫 포켓몬 온보딩과 연결 상태](specs/2026-11-06-first-pokemon-onboarding.md)
 
 - [첫 포켓몬 입력·등장 연출](specs/2026-11-06-starter-interaction-polish.md) — 확인 대기, 호버, 미확정 후보 유지.
+
+- [관장전 승리 상금과 지급 대화](specs/2026-11-09-hgss-gym-prize-money.md) — 현재 파티에 HGSS 분류별 계산식 적용, 별도 지급 페이지와 원문 대조 범위.

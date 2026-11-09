@@ -12,6 +12,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public private(set) var battleControlGeneration: Int64 = 0
     public private(set) var encounterNotificationClaimed = false
     public static let maximumPokemonCount = 6
+    public static let maximumMoney = 1_000_000_000
     public private(set) var pokemon: [GamePokemon] = []
     public private(set) var pendingCapturedPokemon: GamePokemon?
     public private(set) var activeID: UUID?
@@ -985,11 +986,15 @@ extension TrainerGame {
                 if current.wild.hp == 0 || resumed { finishLocalTurn(now:now,onStep:onStep) }
             } else {
                 if let badge = gym.badge, applyGymBattleResult(.init(badge: badge, outcome: .victory, resolvedAt: now)) {
-                    message = "\(badge.leaderName)에게 승리했다!\n\(badge.victoryDialogue)\n\(LearningText.object(badge.displayName)) 받았다!"
+                    let prize = LocalGymPrizePolicy.amount(for: badge)
+                    money = min(Self.maximumMoney, money + prize)
+                    // HGSS BattleWin: trainer acknowledgement -> prize -> field badge dialogue.
+                    // Korean payout wording checked against HGSS footage; omit the absent player name.
+                    message = "\(badge.leaderName)에게 승리했다!\n\(badge.victoryDialogue)\n상금으로 \(prize)원을 손에 넣었다!\n\(LearningText.object(badge.displayName)) 받았다!"
                 }
                 var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? 0)
                 for index in pokemon.indices { LocalAbilityLifecycle.pickup(&pokemon[index], random: &pickupRandom) }
-                money += LocalAdvancedDamageEffects.payDayMoney(current)
+                money = min(Self.maximumMoney, money + LocalAdvancedDamageEffects.payDayMoney(current))
                 battle = nil; lastResolvedAt = now
             }
         } else {
