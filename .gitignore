@@ -8,6 +8,8 @@ build/
 .env
 .next/
 out/
+/.playwright-cli/
+/output/
 node_modules/
 pnpm-debug.log*
 services/api/.gradle/
