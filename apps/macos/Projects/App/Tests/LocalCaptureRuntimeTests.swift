@@ -35,12 +35,14 @@ struct LocalCaptureRuntimeTests {
             store.throwBall(.pokeBall)
             let receipt = try #require(store.localBattleSteps.first?.capture)
             #expect(receipt.result.success == success)
+            #expect(store.localBattleSteps.filter(\.fadesBattleOut).count == (success ? 1 : 0))
+            if success { #expect(store.localBattleSteps.last?.opponentCaptured == true) }
             #expect(receipt.initialPartyCount == 1)
             let committed = store.game
             store.throwBall(.pokeBall)
             #expect(store.game == committed)
             #expect(store.localBattleSteps.filter { $0.capture != nil }.count == 1)
-            #expect(store.localBattleSteps.filter { $0.message == CaptureDialogue.result(receipt.result, pokemon: "Rattata") }.count == 1)
+            #expect(store.localBattleSteps.filter { $0.message == CaptureDialogue.result(receipt.result, pokemon: "Rattata") && !$0.fadesBattleOut }.count == 1)
             #expect(store.localBattleSteps.filter { $0.move?.moveId == 150 }.count == (success ? 0 : 1))
             while !store.localBattleSteps.isEmpty { store.advanceLocalBattleDialogue() }
             #expect(store.game == committed)

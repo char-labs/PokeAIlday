@@ -18,3 +18,5 @@ Follow-up: mandatory healthy replacements such as Baton Pass use the neutral sel
 
 
 2026-11-09 entry follow-up: incoming front/back species poses and body motion now use explicit entry clocks after release (tick64), replacing the generic hop/APNG loop. Total send-out time extends beyond90 frames when needed to finish the original species tracks. Ball travel/release and HUD timing remain reconstructed as described above. Initial wild encounters and gym first entries also use the shared species playback. See [entry spec](2026-11-09-hgss-pokemon-entry-playback.md).
+
+Current user policy: [manual faint replacement](2026-11-09-manual-faint-replacement.md) supersedes the intervening automatic in-battle fallback policy. Keep the forced picker pending until a healthy member is explicitly selected. Recall/send-out choreography, out-of-battle representative fallback and voluntary/Baton choices remain unchanged.

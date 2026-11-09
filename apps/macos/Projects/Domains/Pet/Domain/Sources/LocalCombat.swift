@@ -12,6 +12,22 @@ enum LocalCombat {
         return LocalBattleCatalog.supportedHandlers.contains(rule.handler)
     }
 
+    /// Resolve the entry boundary without selecting moves, spending PP, or advancing RNG.
+    /// The persisted per-side marker also makes combat's old-save fallback idempotent.
+    static func enter(player: GamePokemon, battle: inout BattleState, startsBattle: Bool = false, onStep: (LocalBattleStep) -> Void) {
+        guard player.hp > 0, battle.wild.hp > 0 else { return }
+        var own = battle.playerConditions ?? [:], other = battle.opponentConditions ?? [:]
+        var ownStages = battle.playerStages ?? [:], otherStages = battle.opponentStages ?? [:]
+        var logs: [String] = []
+        LocalAbilityLifecycle.entry(player, target: battle.wild, own: &own, otherStages: &otherStages, ownStages: &ownStages, logs: &logs)
+        LocalAbilityLifecycle.entry(battle.wild, target: player, own: &other, otherStages: &ownStages, ownStages: &otherStages, logs: &logs)
+        battle.playerConditions = own; battle.opponentConditions = other
+        battle.playerStages = ownStages; battle.opponentStages = otherStages
+        for (index, line) in logs.enumerated() {
+            onStep(.init(player: player, opponent: battle.wild, message: line, gymID: battle.gym?.gymId, startsBattle: startsBattle && index == 0))
+        }
+    }
+
     static func turn(player: inout GamePokemon, battle: inout BattleState, slot: Int?, onStep: (LocalBattleStep) -> Void = { _ in }) {
         var random = LocalBattleRandom(state: battle.localRandomState ?? 0)
         var opponent = battle.wild

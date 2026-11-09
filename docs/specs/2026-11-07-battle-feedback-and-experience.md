@@ -20,3 +20,5 @@ Plan: [implementation](../plans/2026-11-07-battle-feedback-and-experience.md).
 Canonical documentation impact: `docs/domain/local-single-player.md`.
 
 Evidence: [QA checkpoint](../qa/2026-11-07-hgss-motion-completion.md), all575 macOS tests passed, final Release5 build and native app launch verified. Full original-game frame/audio equivalence remains outside this verified claim.
+
+Presentation follow-up: [2026-11-09 XP playback and exit](2026-11-09-battle-experience-exit.md) adds recipient HUD animation, full-rail boundary holds and a final fade without changing this reward policy.

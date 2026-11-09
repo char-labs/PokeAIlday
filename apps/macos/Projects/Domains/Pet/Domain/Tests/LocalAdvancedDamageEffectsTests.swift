@@ -123,17 +123,18 @@ struct LocalAdvancedDamageEffectsTests {
         #expect(own["fury-cutter-chain"] == nil)
     }
 
-    @Test func rampageLocksMoveAndPPThenConfusesAtCompletion() throws {
-        var player = try pokemon("Dragonite", move: 200, level: 20)
+    @Test(arguments: [37, 200]) func rampageLocksMoveAndPPThenConfusesAtCompletion(moveID: Int) throws {
+        var player = try pokemon("Dragonite", move: moveID, level: 20)
         player.moves.append(try #require(LocalMoveCatalog.data.moves.first { $0.moveId == 150 }))
         var battle = BattleState(wild: try pokemon("Snorlax", move: 150, level: 100), log: "")
         battle.localRandomState = 1
         let pp = player.moves[0].pp
         LocalCombat.turn(player: &player, battle: &battle, slot: 0)
-        #expect(battle.playerConditions?["locked-move"] == 200)
+        #expect(battle.playerConditions?["locked-move"] == moveID)
         for _ in 0..<2 where battle.playerConditions?["locked-move"] != nil {
             LocalCombat.turn(player: &player, battle: &battle, slot: 1)
-            #expect(battle.log.contains("망나뇽의 역린!"))
+            #expect(battle.playerConditions?["last-used-move"] == moveID)
+            #expect(player.moves[1].pp == player.moves[1].maxPP)
         }
         #expect(player.moves[0].pp == pp - 1)
         #expect(battle.playerConditions?["locked-move"] == nil)

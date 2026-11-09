@@ -51,7 +51,7 @@ struct LocalGameRuntimeTests {
             store.useMove(at: 0)
             if store.game.battle == nil { #expect(!store.canPresentMoveLearning) }
             while let step = store.localBattleSteps.first {
-                pages.append(step.message)
+                if !step.fadesBattleOut { pages.append(step.message) }
                 store.advanceLocalBattleDialogue()
             }
         }

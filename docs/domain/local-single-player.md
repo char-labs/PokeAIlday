@@ -196,3 +196,40 @@ HGSS sub0009/sub0091의 등장 후72프레임 대기 순서와 기존 NARC8 볼 
 추출은 고정된 원본 자료와 HGSS 명령표에 대조한 호환 인터프리터를 사용한다. 앱은 변환된 유한 프레임 데이터만 읽는다. 원작 게임 실행 영상과 전체 전환 연출의 프레임 단위 동일성을 뜻하지 않는다. [명세](../specs/2026-11-09-hgss-pokemon-entry-playback.md), [검증 범위](../qa/2026-11-09-hgss-pokemon-entry-playback.md).
 
 다단 공격의 고정2회·가변2~5회 계열은 명중 판정과 PP 소비 후 각 타격의 피해·급소와 기존 적용 가능한 타격 후 효과를 개별 계산한다. 결과는 한 대화 페이지의 `LocalBattleStep.hitSteps`에 순서대로 보관하고, 화면은 타격별 HP·분신 상태를 재생한다. 기절하거나 접촉 효과로 공격자가 잠들면 남은 타격은 중단하며, 버티기로 HP가1에 남아도 성공한 타격의 연출은 유지한다. 재생·대화 진행은 전투 난수나 PP를 다시 소비하지 않는다. [명세](../specs/2026-11-09-hgss-multi-hit-playback.md), [검증](../qa/2026-11-09-hgss-multi-hit-playback.md).
+
+### 기절 후 대기 화면과 대표 펫 표시
+
+기절 연출 뒤 대화 큐가 비거나 배틀 창을 다시 열어도 HP0인 개체의 스프라이트와 체력창은 복귀하지 않는다. 기절한 개체에 행동을 묻는 대신 쓰러졌다는 결과를 유지하고, 살아 있는 동료를 선택하면 기존 등장 연출로 이어진다. 기절 연출은 몸체 퇴장 뒤 체력창이 퇴장하며, HP0 상태의 공격/기절 연출 자체를 전역으로 숨기지 않는다.
+
+배틀 중 대표가 기절하면 자동 교대하지 않고, 기절 연출·대화 뒤 살아 있는 파티원을 사용자가 고를 때까지 기존 `faint` 교대 대기를 유지한다. 선택 화면은 기절한 개체를 비활성화하고, 마우스나 방향키·Enter로 선택한 동료만 기존 등장·특성·경험치 참여 흐름에 연결한다. 강제 교대에 상대 추가 행동·PP·날씨/잔여 효과 턴·회복을 부여하지 않는다. 등장 시 압정으로 선택한 개체도 쓰러지면 다시 사용자 선택을 기다리고, 생존자가 없으면 기존 전멸·회복 흐름을 따른다. 앱 재실행·저장 재시도도 자동 선택이나 기절/등장 연출 반복 없이 선택 대기를 보존한다. 전투가 이미 끝난 경우의 건강한 바탕화면 대표 자동 선택과 HP0 개체의 수동 대표 선택 금지는 유지한다. 선택 대기 중 바탕화면의 기절한 대표는 회색 정지 모습과 `기절` 배지를 표시하고 클릭은 유지한다. [수동 교대 명세](../specs/2026-11-09-manual-faint-replacement.md), [기절 표시 명세](../specs/2026-11-09-fainted-battle-idle.md).
+
+공격·효과 결과에서 HP0이 되어도 예정된 기절 연출 전까지는 몸체를 유지한다. 기절 페이지의 시작은 연출0프레임, 완료는 마지막 퇴장 프레임을 사용하며, 경험치·다음 대화에서 몸체나 체력창을 다시 표시하지 않는다. 기절 재생은 상대 대기17ms 누적 대신 절대60Hz 마감 시각을 따른다. 동시 KO 뒤 대표가 바뀌어도 승리 대사는 마지막 전투 스냅샷으로 표시해 새 대표가 등장 연출 없이 빈 배틀장에 나타나지 않게 한다.
+
+### Entry ability timing (2026-11-09)
+
+Local wild/gym starts and living replacements resolve entry abilities before accepting the next move. Send-out receipts precede replacement ability dialogue; initial entry dialogue waits for the entrance animation. Per-side `ability-entered` flags persist with the atomic game save, so selecting a move or reopening the app does not replay Intimidate. Old saves missing flags reconcile once on load/retry before move selection. No PP, RNG or turn is spent by that reconciliation. Combat retains an idempotent fallback for standalone/legacy callers. See [entry timing spec](../specs/2026-11-09-entry-ability-timing.md).
+
+### Experience playback and battle exit (2026-11-09)
+
+Each KO reward receipt carries its recipient snapshot. Presentation fills that recipient's HUD rail while retaining the field actor, including switched-out participants; completed level rails hold before resetting and the level display advances with the rail. Input waits for playback to finish. Final result/leader/prize/badge pages precede one automatic 24-frame black fade across both screens; intermediate gym KOs do not fade out. Successful capture, escape and forfeit share the ending fade; all-party defeat retains its existing blackout. Reduced Motion settles XP immediately and minimizes the exit fade. Playback does not modify the saved award or recalculate XP. See [XP/exit spec](../specs/2026-11-09-battle-experience-exit.md).
+
+### Fight while rampaging (2026-11-09)
+
+During a valid local rampage lock, Fight continues the locked move directly for both click and keyboard selection. Thrash, Outrage and the existing same-state Petal Dance use this path. PP0 is allowed during continuation; duration, first-use-only PP consumption and completion confusion remain domain-owned. When the lock expires or is interrupted, the normal move grid returns. See [Fight action spec](../specs/2026-11-09-rampage-fight-action.md).
+
+### Other forced Fight actions (2026-11-09)
+
+The shared forced-action policy extends Fight's click/Enter continuation to Rollout/Uproar and a valid stored two-turn attack. Recharge is a distinct action with no selected move: it performs the existing rest receipt and opponent action without player PP consumption or attack animation. Normal PP validation remains for uncommitted moves; continuations validate their stored slot/move identity and may complete at PP0. Faints, forced replacement and ended/interrupted state return to ordinary selection. See [forced action spec](../specs/2026-11-09-forced-battle-actions.md).
+
+### Desktop pet interaction and encounter alert (2026-11-09)
+
+A single exclusive drag-or-tap gesture separates pet movement from opening/closing the panel. Drag/drop never toggles it; a short click or accessibility press does. The encounter alert uses the original HGSS field texture with its outlined tail, integer scaling and transparent margins, keeping it complete on light/dark backgrounds. The main menu omits its redundant `화면으로` header action; Esc/close/footer navigation and ordinary-screen `메뉴` remain. See [desktop interaction spec](../specs/2026-11-09-pet-drag-and-alert.md).
+
+### Local wild entry before commands (2026-11-09)
+
+Entering the visible local battle surface for a healthy pending encounter plays entrance and automatically commits its start/entry abilities before enabling commands. A separate red `배틀 시작` click is no longer required for this local flow. Party/menu viewing alone does not start encounters. Interrupted previews complete on reopening; active battles and Fight do not replay entry abilities. Connection/update/hidden overlays block auto-entry and existing save failure/retry behavior remains. See [visible entry flow spec](../specs/2026-11-09-wild-entry-before-fight.md).
+
+
+### Evolution text localization (2026-11-09)
+
+진화 시작 문구의 포켓몬 이름도 `PokemonDisplayName`으로 표시한다. 진화 완료 문구와 동일하게 한국어 이름을 사용하며, 내부 종 식별자는 번역하지 않는다.

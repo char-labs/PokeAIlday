@@ -58,14 +58,19 @@ struct LocalDefeatTests {
             #expect(try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(trainer)) == saved)
         }
     }
-    @Test func healthyReserveOpensReplacementWithoutChargingOrHealing() throws {
+    @Test func healthyReserveWaitsForSelectionWithoutChargingOrHealing() throws {
         let active = try pet("Bulbasaur", hp: 1), reserve = try pet("Squirtle")
         var trainer = try game([active, reserve])
         var pages: [LocalBattleStep] = []
         trainer.performLocalCommand("strike", item: "0") { pages.append($0) }
-        #expect(trainer.battle?.awaitsPlayerSwitch == true && trainer.money == 5000)
+        #expect(trainer.battle?.awaitsPlayerSwitch == true && trainer.activeID == active.id && trainer.money == 5000)
         #expect(trainer.pokemon[0].hp == 0 && trainer.pokemon[1].hp == reserve.hp)
         #expect(pages.allSatisfy { $0.defeatStage == nil })
+        #expect(pages.compactMap(\.pokemonTransition).isEmpty)
+        trainer.performLocalCommand("switchGym", pokemonID: reserve.id) { pages.append($0) }
+        #expect(trainer.activeID == reserve.id && trainer.battle?.awaitsPlayerSwitch == false)
+        #expect(pages.compactMap(\.pokemonTransition).map(\.kind) == [.sendOut])
+        #expect(trainer.battle?.wild.moves.first?.pp == 19)
     }
     @Test func zeroMoneyOmitsFalsePaymentPage() throws {
         var trainer = try game([pet("Bulbasaur", hp: 1)], money: 0)

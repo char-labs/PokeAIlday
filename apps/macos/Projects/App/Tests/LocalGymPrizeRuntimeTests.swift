@@ -31,7 +31,8 @@ struct LocalGymPrizeRuntimeTests {
             store.useMove(at: 0)
             let committed = store.game
             #expect(committed.money == 4680 && committed.gymBadgeTier == 1 && committed.battle == nil)
-            let pages = store.localBattleSteps.map(\.message)
+            #expect(store.localBattleSteps.filter(\.fadesBattleOut).count == 1 && store.localBattleSteps.last?.fadesBattleOut == true)
+            let pages = store.localBattleSteps.filter { !$0.fadesBattleOut }.map(\.message)
             #expect(Array(pages.suffix(4)) == ["웅에게 승리했다!", GymBadge.boulder.victoryDialogue,
                 "상금으로 1680원을 손에 넣었다!", "그레이배지를 받았다!"])
             #expect(pages.filter { $0 == "상금으로 1680원을 손에 넣었다!" }.count == 1)

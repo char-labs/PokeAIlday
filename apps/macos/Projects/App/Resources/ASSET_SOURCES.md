@@ -81,3 +81,10 @@ Original Pokémon graphics belong to their respective rights holders.
 ## Starter briefcase presentation
 
 `StarterBriefcaseArtwork.swift` draws an authored fixed-view case and balls on a 256×142 logical pixel scene; this is not an imported game model or extracted Nintendo animation. The 12-step ball movement is authored in `StarterBallMotion.swift`. Interaction research used pret/pokeplatinum at revision `80c83a6f1df01bf7404b6d50979bb286ce101433`, [choose_starter_app.c](https://github.com/pret/pokeplatinum/blob/80c83a6f1df01bf7404b6d50979bb286ce101433/src/choose_starter/choose_starter_app.c): cursor stops at the left/right edges, and only the selected ball animates. The archive's model/animation headers were inspected locally but no archive, model, texture, source implementation, or sound was imported. Platinum research does not establish exact Diamond/Pearl frame equivalence. Pokemon previews reuse the existing HGSS battle sprites and their notices above.
+
+## HGSS field exclamation
+
+- `MenuUIIcons/hgss-field-exclamation.png`: original16×16 `sisen_ef` texture, NARC103(`files/a/1/0/3`), member17, pinned pret/pokeheartgold `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`.
+- Original movement75 (`EmoteExclamationMark`) routes through `MapObjectMovementCmd075_Step0` / `ov01_02200540` to `ov01_02200260`; the loader references model118, animation140 and texture17. The app uses the original raster at2×, including its original border/tail/alpha; it does not bundle the model, animation archive or audio.
+- Export: `scripts/export-hgss-field-exclamation.py` with an isolated ndspy4.2.0/Pillow tools environment. `MenuUIIcons/HGSSFieldExclamation.json` records archive/member/output hashes.
+- Sources: https://github.com/pret/pokeheartgold/blob/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd/asm/unk_02062108.s and https://github.com/pret/pokeheartgold/blob/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd/asm/overlay_01_022001E4.s .

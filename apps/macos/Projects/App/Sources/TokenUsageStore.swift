@@ -132,8 +132,14 @@ final class TokenUsageStore: TokenUsageViewState {
                     connectionIssue = "저장본을 찾지 못했습니다. 저장 폴더를 확인한 뒤 다시 시도해 주세요."
                     return
                 }
-                try localSave.save(loaded.snapshot.game)
-                game = loaded.snapshot.game
+                var resumed = loaded.snapshot.game
+                resumed.performLocalCommand("refreshLearning")
+                var steps: [LocalBattleStep] = []
+                resumed.performLocalCommand("resumeFainted", onStep: { steps.append($0) })
+                resumed.performLocalCommand("resumeEntry", onStep: { steps.append($0) })
+                try localSave.save(resumed)
+                game = resumed
+                localBattleSteps = steps
                 localSaveBlocked = false
             } else {
                 try localSave.save(game)
@@ -230,6 +236,15 @@ final class TokenUsageStore: TokenUsageViewState {
                 if let loaded = try store.load() {
                     game = loaded.snapshot.game
                     game.performLocalCommand("refreshLearning")
+                    var resumed = game
+                    var steps: [LocalBattleStep] = []
+                    resumed.performLocalCommand("resumeFainted", onStep: { steps.append($0) })
+                    resumed.performLocalCommand("resumeEntry", onStep: { steps.append($0) })
+                    if resumed != game {
+                        try store.save(resumed)
+                        game = resumed
+                        localBattleSteps = steps
+                    }
                     if loaded.recoveredFromBackup { connectionIssue = "저장 파일을 읽지 못해 직전 정상 저장본을 자동으로 복구했습니다." }
                 }
                 guidePokemonID = AdventureOnboardingPolicy.guideID(storedID: defaults.string(forKey: "local-first-pokemon-guide-id"), ownedIDs: game.pokemon.map(\.id))
@@ -693,14 +708,25 @@ final class TokenUsageStore: TokenUsageViewState {
                    (game.battle == nil || game.battle?.wild.id != oldOpponent.id),
                    ["strike", "capture", "useItem"].contains(action), !steps.contains(where: { $0.defeatStage != nil }) {
                     let opponent = steps.last?.opponent ?? oldOpponent
+                    let resultPlayer = steps.last?.player ?? player
                     for page in (action == "capture" ? [game.message] : game.message.split(separator: "\n").map(String.init)) where !steps.contains(where: { $0.message == page }) {
-                        steps.append(.init(player: player, opponent: opponent,
+                        steps.append(.init(player: resultPlayer, opponent: opponent,
                                            message: String(page), gymID: before.battle?.gym?.gymId))
                     }
                 }
+                if before.battle != nil, game.battle == nil,
+                   !steps.contains(where: { $0.defeatStage != nil }),
+                   let player = steps.last?.player ?? before.active, let opponent = steps.last?.opponent ?? before.battle?.wild {
+                    if steps.isEmpty {
+                        steps.append(.init(player: player, opponent: opponent, message: game.message, gymID: before.battle?.gym?.gymId))
+                    }
+                    steps.append(.init(player: player, opponent: opponent, message: steps.last?.message ?? game.message,
+                                       gymID: before.battle?.gym?.gymId,
+                                       opponentCaptured: steps.contains { $0.capture?.result.success == true }, fadesBattleOut: true))
+                }
                 localBattleSteps = steps
             }
-            battleFeedback = ["startBattle", "startGym", "strike", "capture", "runAway", "forfeitGym", "switchGym"].contains(action) && !game.message.isEmpty ? game.message : nil
+            battleFeedback = ["startGym", "strike", "capture", "runAway", "forfeitGym", "switchGym"].contains(action) && !game.message.isEmpty ? game.message : nil
             if action == "startGym" { gymEntranceOpponentID = game.battle?.wild.id }
             if action == "useItem", let item, let value = InventoryItem(rawValue: item) {
                 recoveryOptions = .local(item: value, game: game)

@@ -3,6 +3,11 @@ import Foundation
 /// One readable dialogue page and the state reached by that action, before the next actor acts.
 public struct LocalBattleStep: Equatable, Sendable {
     public let id = UUID()
+    /// Entry dialogue from a newly started battle must wait for its entrance animation.
+    public let fadesBattleOut: Bool
+    public let experienceRecipient: GamePokemon?
+    public let experienceDisplayLevel: Int?
+    public let startsBattle: Bool
     /// Ordered, already resolved hits on this dialogue page; children have no hitSteps.
     public let hitSteps: [LocalBattleStep]
     public let defeatStage: LocalDefeatStage?
@@ -25,7 +30,11 @@ public struct LocalBattleStep: Equatable, Sendable {
     public let experienceAward: BattleExperienceAward?
     public let faintedSideIsPlayer: Bool?
 
-    public init(player: GamePokemon, opponent: GamePokemon, message: String, gymID: String? = nil, initialPlayerHP: Int? = nil, initialOpponentHP: Int? = nil, move: GameMove? = nil, playerActs: Bool = true, animationVariant: Int = 0, statChange: LocalBattleStatChange? = nil, experienceAward: BattleExperienceAward? = nil, faintedSideIsPlayer: Bool? = nil, initialPlayerSubstitute: Bool? = nil, initialOpponentSubstitute: Bool? = nil, playsMoveAnimation: Bool = true, capture: LocalCaptureAttempt? = nil, opponentCaptured: Bool = false, pokemonTransition: LocalPokemonTransition? = nil, defeatStage: LocalDefeatStage? = nil, hitSteps: [LocalBattleStep] = []) {
+    public init(player: GamePokemon, opponent: GamePokemon, message: String, gymID: String? = nil, initialPlayerHP: Int? = nil, initialOpponentHP: Int? = nil, move: GameMove? = nil, playerActs: Bool = true, animationVariant: Int = 0, statChange: LocalBattleStatChange? = nil, experienceAward: BattleExperienceAward? = nil, faintedSideIsPlayer: Bool? = nil, initialPlayerSubstitute: Bool? = nil, initialOpponentSubstitute: Bool? = nil, playsMoveAnimation: Bool = true, capture: LocalCaptureAttempt? = nil, opponentCaptured: Bool = false, pokemonTransition: LocalPokemonTransition? = nil, defeatStage: LocalDefeatStage? = nil, startsBattle: Bool = false, fadesBattleOut: Bool = false, experienceRecipient: GamePokemon? = nil, experienceDisplayLevel: Int? = nil, hitSteps: [LocalBattleStep] = []) {
+        self.fadesBattleOut = fadesBattleOut
+        self.experienceRecipient = experienceRecipient
+        self.experienceDisplayLevel = experienceDisplayLevel
+        self.startsBattle = startsBattle
         self.hitSteps = hitSteps
         self.defeatStage = defeatStage
         self.pokemonTransition = pokemonTransition

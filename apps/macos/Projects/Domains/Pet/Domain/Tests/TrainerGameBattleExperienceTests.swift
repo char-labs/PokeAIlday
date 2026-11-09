@@ -63,6 +63,10 @@ struct TrainerGameBattleExperienceTests {
         #expect(receipts.count == 2)
         #expect(Set(receipts.compactMap { $0.experienceAward?.pokemonID }) == Set([active.id, bench.id]))
         #expect(receipts.allSatisfy { $0.player.id == active.id })
+        #expect(receipts.allSatisfy { $0.experienceRecipient?.id == $0.experienceAward?.pokemonID })
+        #expect(receipts.compactMap(\.experienceRecipient).allSatisfy { snapshot in
+            snapshot == game.pokemon.first { $0.id == snapshot.id }
+        })
         let share = BattleExperiencePolicy.share(defeatedDex: 16, level: 5, isTrainer: false, participants: 2)
         #expect(receipts.allSatisfy { $0.experienceAward?.rawExperience == share })
         #expect(game.pokemon[2].progression == fainted.progression)

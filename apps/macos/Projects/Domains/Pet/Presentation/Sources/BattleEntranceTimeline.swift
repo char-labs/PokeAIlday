@@ -16,7 +16,7 @@ struct BattleEntranceTimeline {
 
     func frame(at requested: Int) -> BattleAnimationFrame {
         let tick = min(totalFrames, max(0, requested))
-        var result = BattleAnimationFrame(player: player, opponent: opponent)
+        var result = LocalBattleIdlePresentation.frame(player: player, opponent: opponent)
         let opponentName = PokemonDisplayName.name(for: opponent.name)
         result.message = "\(mode.introductionPrefix) \(LearningText.nominative(opponentName)) 나타났다!"
         result.spriteTick = reducedMotion ? 0 : tick
@@ -27,8 +27,8 @@ struct BattleEntranceTimeline {
         result.playerX = -quantize(256 * pow(1 - playerProgress, 2))
         result.opponentEntryTick = tick >= 24 ? tick - 24 : nil
         result.playerEntryTick = tick >= 36 ? tick - 36 : nil
-        result.opponentHUDX = -quantize(256 * (1 - min(1, max(0, Double(tick - 18) / 18))))
-        result.playerHUDX = quantize(256 * (1 - min(1, max(0, Double(tick - 30) / 18))))
+        result.opponentHUDX = opponent.hp == 0 ? -256 : -quantize(256 * (1 - min(1, max(0, Double(tick - 18) / 18))))
+        result.playerHUDX = player.hp == 0 ? 256 : quantize(256 * (1 - min(1, max(0, Double(tick - 30) / 18))))
         return result
     }
 
