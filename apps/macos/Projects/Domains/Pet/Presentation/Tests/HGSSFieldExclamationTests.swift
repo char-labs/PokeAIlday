@@ -36,7 +36,9 @@ struct HGSSFieldExclamationTests {
                 let color = try #require(bitmap.colorAt(x: x, y: y))
                 if abs(color.redComponent - background.redComponent) + abs(color.greenComponent - background.greenComponent) + abs(color.blueComponent - background.blueComponent) > 0.05 {
                     changed += 1
-                    #expect((16..<72).contains(x) && (16..<72).contains(y))
+                    // The 32-point image sits inside 6-point padding at scale 2.
+                    // Source alpha margins are checked above; raster edges vary by host.
+                    #expect((12..<76).contains(x) && (12..<76).contains(y))
                 }
             } }
             #expect(changed > 300)
