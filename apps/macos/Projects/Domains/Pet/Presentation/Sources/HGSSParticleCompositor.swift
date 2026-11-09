@@ -153,6 +153,7 @@ struct HGSSParticleCompositor {
             let polygonID: Int
             let translucent: Bool
             var samplesAtPixelOrigin = false
+            var usesRotatedScanlines = false
         }
         var polygons: [Polygon] = []
         for sample in samples {
@@ -178,12 +179,15 @@ struct HGSSParticleCompositor {
                     reciprocal: reciprocal, u: vertex.uv.x * reciprocal, v: vertex.uv.y * reciprocal)
             }
             guard vertices.count == clipped.count else { continue }
-            let isHand = sample.programIndex == 413 && [2, 3].contains(sample.particle.texture)
-            if isHand {
+            let usesScanlineEndpoints = (sample.programIndex == 413 && [2, 3].contains(sample.particle.texture))
+                || (sample.programIndex == 295 && sample.particle.texture == 1)
+            let usesRotatedScanlines = sample.programIndex == 396 && sample.particle.texture == 2
+            if usesScanlineEndpoints || usesRotatedScanlines {
                 // The original scanline rounds to 1/16 pixel and starts at
                 // the ceiled horizontal edge, without a subpixel prestep.
                 for index in vertices.indices {
-                    vertices[index].x = ceil((vertices[index].x * 16).rounded() / 16)
+                    let x = (vertices[index].x * 16).rounded() / 16
+                    vertices[index].x = usesScanlineEndpoints ? ceil(x) : x
                     vertices[index].y = (vertices[index].y * 16).rounded() / 16
                 }
             }
@@ -192,7 +196,7 @@ struct HGSSParticleCompositor {
             let format = program.textureParameters.flatMap { $0.indices.contains(sample.particle.texture) ? $0[sample.particle.texture] : nil } ?? 1
             polygons.append(Polygon(vertices: vertices, texture: texture, polygonID: sample.particle.polygonID,
                 translucent: format & 15 == 1 || format & 15 == 6 || sample.particle.alpha < 1 || sample.particle.animatedAlpha < 1,
-                samplesAtPixelOrigin: isHand))
+                samplesAtPixelOrigin: usesScanlineEndpoints, usesRotatedScanlines: usesRotatedScanlines))
         }
         // The battle renderer submits PokepicManager_DrawAll after all SPL managers.
         for command in pokepics {
@@ -238,12 +242,48 @@ struct HGSSParticleCompositor {
             return ltop == rtop ? lhs.offset < rhs.offset : ltop < rtop
         }.map(\.element)
         for polygon in opaque + polygons.filter({ $0.translucent }) {
+            if polygon.usesRotatedScanlines {
+                rasterizeScanlines(polygon.vertices, texture: polygon.texture, polygonID: polygon.polygonID, buffer: &buffer)
+                continue
+            }
             for i in 1..<(polygon.vertices.count - 1) {
                 rasterize(polygon.vertices[0], polygon.vertices[i], polygon.vertices[i + 1], texture: polygon.texture,
                     polygonID: polygon.polygonID, sampleOffset: polygon.samplesAtPixelOrigin ? 0 : 0.5, buffer: &buffer)
             }
         }
         return image(buffer)
+    }
+
+    private static func rasterizeScanlines(_ vertices: [Vertex], texture: Texture, polygonID: Int,
+                                           buffer: inout [Pixel]) {
+        let firstY = max(0, Int(ceil(vertices.map(\.y).min()!)))
+        let lastY = min(192, Int(ceil(vertices.map(\.y).max()!)))
+        guard firstY < lastY else { return }
+        func interpolate(_ a: Vertex, _ b: Vertex, _ t: Double) -> Vertex {
+            Vertex(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t,
+                   reciprocal: a.reciprocal + (b.reciprocal - a.reciprocal) * t,
+                   u: a.u + (b.u - a.u) * t, v: a.v + (b.v - a.v) * t)
+        }
+        for y in firstY..<lastY {
+            let intersections = vertices.indices.compactMap { index -> Vertex? in
+                let a = vertices[index], b = vertices[(index + 1) % vertices.count]
+                guard Double(y) >= min(a.y, b.y), Double(y) < max(a.y, b.y) else { return nil }
+                return interpolate(a, b, (Double(y) - a.y) / (b.y - a.y))
+            }
+            guard let left = intersections.min(by: { $0.x < $1.x }),
+                  let right = intersections.max(by: { $0.x < $1.x }) else { continue }
+            let start = Int(ceil(left.x)), end = Int(ceil(right.x))
+            let firstX = max(0, start), lastX = min(256, end)
+            guard firstX < lastX else { continue }
+            for x in firstX..<lastX {
+                let point = interpolate(left, right, Double(x - start) / Double(end - start))
+                guard point.reciprocal != 0 else { continue }
+                let sx = min(texture.width - 1, max(0, Int(floor(point.u / point.reciprocal * Double(texture.width)))))
+                let sy = min(texture.height - 1, max(0, Int(floor(point.v / point.reciprocal * Double(texture.height)))))
+                buffer[y * 256 + x].plot(color: texture.pixels[sy * texture.width + sx],
+                    depth: Int32(point.z), polygonID: polygonID, frontFacing: true)
+            }
+        }
     }
 
     private static func rasterize(_ a: Vertex, _ b: Vertex, _ c: Vertex, texture: Texture,

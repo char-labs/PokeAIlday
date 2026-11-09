@@ -489,9 +489,12 @@ private extension HGSSBattleScene {
             let usesIntegerPose = $0.sprite ? [7, 12, 13].contains($0.id) : [5, 6, 13, 14, 19, 53].contains($0.id)
             return usesIntegerPose && $0.frame <= tick && tick < $0.frame + $0.duration
         } ?? false
-        let nativeRotationPose = receipt?.script.tasks.contains {
-            !$0.sprite && ($0.id == 9 || ($0.id == 27 && $0.arguments.first == 0))
-                && $0.frame <= tick && tick < $0.frame + $0.duration
+        let nativeRotationPose = receipt?.script.tasks.contains { task in
+            guard !task.sprite, task.frame <= tick, tick < task.frame + task.duration else { return false }
+            if task.id == 4, task.arguments.indices.contains(3) {
+                return task.arguments[3] != 0 && task.arguments[3] != 2
+            }
+            return task.id == 9 || (task.id == 27 && task.arguments.first == 0)
         } ?? false
         let affineSelectors = receipt?.script.tasks.reduce(into: 0) { selectors, task in
             if !task.sprite, task.id == 42, task.frame <= tick, tick < task.frame + task.duration {
@@ -643,7 +646,7 @@ private extension HGSSBattleScene {
                     blendAlphaA: pose.alphaA, blendAlphaB: pose.alphaB)] : []
             }
             // Lower OAM slots win ties. The compositor takes back-to-front commands.
-            if task.id == 21 { samples.reverse() }
+            if [5, 21].contains(task.id) { samples.reverse() }
             for sample in samples where sample.behindActor == behindActor {
                 guard let cell = resource.frame(at: sample.tick, sequence: sample.sequence), let original = catalog.image(for: cell, bundle: spriteBundle) else { continue }
                 var image = sample.tintRGB555.map { HGSSSpritePalette.image(original, tint: $0, amount: sample.tintAmount) } ?? original
@@ -657,8 +660,8 @@ private extension HGSSBattleScene {
                 }
                 let x = CGFloat(cell.originX * 2), y = CGFloat(cell.originY * 2), w = CGFloat(cell.width * 2), h = CGFloat(cell.height * 2)
                 let a = sample.blendAlphaA ?? Int((sample.opacity * 16).rounded()), b = sample.blendAlphaB ?? 16 - a
-                let affine: HGSSSpritePlaneCompositor.DoubleSizeAffine? = task.id == 21
-                    ? .init(center: sample.position, scale: sample.scaleX) : nil
+                let affine: HGSSSpritePlaneCompositor.DoubleSizeAffine? = [5, 21].contains(task.id)
+                    ? .init(center: sample.position, scale: sample.scaleX, scaleY: sample.scaleY) : nil
                 result.append(.init(image: image, corners: [point(x, y), point(x + w, y), point(x + w, y + h), point(x, y + h)],
                     alphaA: a, alphaB: b, doubleSizeAffine: affine))
             }

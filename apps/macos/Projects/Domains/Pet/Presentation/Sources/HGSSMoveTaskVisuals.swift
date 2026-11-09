@@ -110,8 +110,8 @@ struct HGSSMoveTaskVisuals {
                         result.actorScale.height = Double(fixed >> 12) / 256
                     }
                 }
-                if task.id == 5, (17..<21).contains(age) {
-                    result.targetOffset.x += [8.0, 0, -8, 0][age - 17]
+                if task.id == 5, (18..<22).contains(age) {
+                    result.targetOffset.x += [8.0, 0, -8, 0][age - 18]
                 }
                 if task.id == 6 {
                     let side = attackerIsPlayer ? 1.0 : -1.0
@@ -566,8 +566,9 @@ struct HGSSMoveTaskVisuals {
                     result.backgroundOffset = CGPoint(x:x,y:Double(rank) * sign * 2)
                 }
             case 29:
-                if age < 32 {
-                    let phase = age / 8, local = age % 8
+                let poseAge = age - 1
+                if (0..<32).contains(poseAge) {
+                    let phase = poseAge / 8, local = poseAge % 8
                     let from = phase % 2 == 0 ? 0 : 32, to = phase % 2 == 0 ? 32 : 0
                     let pixel: Int
                     if local == 0 { pixel = phase % 2 == 0 ? 0 : 31 }

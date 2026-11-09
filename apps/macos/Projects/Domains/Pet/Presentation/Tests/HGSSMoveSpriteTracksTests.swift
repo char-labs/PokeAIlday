@@ -90,7 +90,7 @@ struct HGSSMoveSpriteTracksTests {
         #expect(early.count == 1 && early[0].position.y == 32)
         #expect(squeezed.count == 4 && squeezed[0].scaleX == 204.0 / 256)
         #expect(squeezed[1].scaleX < 0 && squeezed[1].scaleY == 1)
-        #expect(HGSSMoveTaskVisuals.frame(tasks: [task], at: 17).targetOffset.x == 8)
+        #expect(HGSSMoveTaskVisuals.frame(tasks: [task], at: 18).targetOffset.x == 8)
     }
 
     @Test func bonemerangTravelsOutAboveAndReturnsBelowThenActorRecovers() {
@@ -420,6 +420,13 @@ struct HGSSMoveSpriteTracksTests {
         #expect(peak.targetOffset == .zero && peak.targetTint?.amount == 1)
         #expect(HGSSMoveTaskVisuals.frame(tasks:[task],at:17).targetTint?.amount == 1)
         #expect(HGSSMoveTaskVisuals.frame(tasks:[task],at:33).targetTint?.amount == 0)
+    }
+
+    @Test func returnBobsAfterItsSetupCallback() {
+        let task = HGSSMoveScript.TaskEvent(frame: 0, id: 29, arguments: [], duration: 33)
+        #expect(HGSSMoveTaskVisuals.frame(tasks: [task], at: 1).actorOffset.y == 0)
+        #expect(HGSSMoveTaskVisuals.frame(tasks: [task], at: 2).actorOffset.y == 10)
+        #expect(HGSSMoveTaskVisuals.frame(tasks: [task], at: 7).actorOffset.y == 62)
     }
 
     @Test func nativeThirtySeparatesShoveAndReturnCompletionCallbacks() {

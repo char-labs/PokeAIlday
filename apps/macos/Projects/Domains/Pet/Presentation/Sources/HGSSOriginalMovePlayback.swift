@@ -232,7 +232,7 @@ struct HGSSOriginalMovePlayback {
     }
 
     func visualFrame(at frame: Int, reducedMotion: Bool = false) -> HGSSMoveTaskVisuals.Frame {
-        let chained = sourceScriptID == 263 && !reducedMotion
+        let chained = [263, 378].contains(sourceScriptID) && !reducedMotion
         let affine = chained ? script.tasks.filter { !$0.sprite && $0.id == 42 } : []
         let tasks = chained ? script.tasks.filter { $0.sprite || $0.id != 42 } : script.tasks
         var result = HGSSMoveTaskVisuals.frame(tasks: tasks, at: frame, reducedMotion: reducedMotion,
@@ -241,10 +241,18 @@ struct HGSSOriginalMovePlayback {
             }, actorPoint: actorPicturePoint, targetPoint: targetPicturePoint, actorFootDistanceDS: actorFootDistanceDS,
                 targetFootDistanceDS: targetFootDistanceDS, movePower: movePower, actorShadowHeightDS: actorShadowHeightDS, targetShadowHeightDS: targetShadowHeightDS)
 
-        if let pose = HGSSMoveAffineTasks.chainedPose(tasks: affine, at: frame, shadowHeight: actorShadowHeightDS ?? 0) {
-            result.actorScale = pose.scale
-            result.actorOffset.y += pose.yOffset * 2
-            result.actorAnchorsFeet = false
+        let affectsTarget = sourceScriptID == 378
+        let shadowHeight = affectsTarget ? targetShadowHeightDS : actorShadowHeightDS
+        if let pose = HGSSMoveAffineTasks.chainedPose(tasks: affine, at: frame, shadowHeight: shadowHeight ?? 0) {
+            if affectsTarget {
+                result.targetScale = pose.scale
+                result.targetOffset.y += pose.yOffset * 2
+                result.targetAnchorsFeet = false
+            } else {
+                result.actorScale = pose.scale
+                result.actorOffset.y += pose.yOffset * 2
+                result.actorAnchorsFeet = false
+            }
         }
         return result
     }

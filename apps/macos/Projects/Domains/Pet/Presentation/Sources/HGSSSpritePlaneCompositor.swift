@@ -7,6 +7,7 @@ struct HGSSSpritePlaneCompositor {
     struct DoubleSizeAffine {
         let center: CGPoint
         let scale: Double
+        var scaleY: Double? = nil
     }
 
     struct Command {
@@ -126,15 +127,16 @@ struct HGSSSpritePlaneCompositor {
         if let affine = command.doubleSizeAffine {
             // DS double-size OBJ samples at integer coordinates using inverse 8.8 coefficients.
             let xCenter = Int(affine.center.x / 2), yCenter = Int(affine.center.y / 2)
-            let inverse = Int(256 / affine.scale)
+            let inverseX = Int(256 / affine.scale)
+            let inverseY = Int(256 / (affine.scaleY ?? affine.scale))
             let x0 = max(0, xCenter - texture.width), x1 = min(256, xCenter + texture.width)
             let y0 = max(0, yCenter - texture.height), y1 = min(192, yCenter + texture.height)
             guard x0 < x1, y0 < y1 else { return }
             for y in y0..<y1 {
-                let sy = texture.height / 2 + (((y - yCenter) * inverse) >> 8)
+                let sy = texture.height / 2 + (((y - yCenter) * inverseY) >> 8)
                 guard (0..<texture.height).contains(sy) else { continue }
                 for x in x0..<x1 {
-                    let sx = texture.width / 2 + (((x - xCenter) * inverse) >> 8)
+                    let sx = texture.width / 2 + (((x - xCenter) * inverseX) >> 8)
                     guard (0..<texture.width).contains(sx) else { continue }
                     body((y * 256 + x) * 4, texture.bytes, (sy * texture.width + sx) * 4, true)
                 }

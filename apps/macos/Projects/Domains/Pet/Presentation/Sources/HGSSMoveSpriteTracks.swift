@@ -108,7 +108,7 @@ enum HGSSMoveSpriteTracks {
             if phaseAge >= 0 {
                 let phase = min(3, phaseAge / 9), step = min(8, phaseAge % 9 + 1)
                 let from = phase % 2 == 0 ? 256 : 204, to = phase % 2 == 0 ? 204 : 256
-                scale = Double((from * 4096 + HGSSMoveFixedMath.increment(delta:to - from,count:8) * step) >> 12) / 256
+                scale = Double((from * 4096 + HGSSMoveFixedMath.increment(delta: to - from, count: 8) * step) >> 12) / 256
             }
             return (0..<4).compactMap { index in
                 guard age >= (index + 1) * 4 else { return nil }
