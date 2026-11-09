@@ -9,13 +9,17 @@ private final class NoticeTransport: GameNotificationTransport {
     var removed: [String] = []
     var allowed: GameNotificationPermission = .allowed
     var shouldFail = false
+    var liveIDs: Set<String> = []
+    var beforeDelivery: (() async -> Void)?
     func permission() async -> GameNotificationPermission { allowed }
     func requestPermission() async throws -> Bool { allowed = .allowed; return true }
     func deliver(_ notice: GameNotice) async throws {
         if shouldFail { throw CocoaError(.fileWriteUnknown) }
-        notices.append(notice)
+        let hook = beforeDelivery; beforeDelivery = nil
+        await hook?()
+        notices.append(notice); liveIDs.insert(notice.id)
     }
-    func remove(ids: [String]) { removed += ids }
+    func remove(ids: [String]) { removed += ids; liveIDs.subtract(ids) }
 }
 
 @MainActor
@@ -118,6 +122,56 @@ struct GameNotificationTests {
         let coordinator = GameNotificationCoordinator(transport: transport, defaults: defaults())
         await coordinator.invitations([value], accountId: account)
         #expect(transport.notices.isEmpty)
+    }
+
+    @Test func resolvedEncounterIsRemovedAndItsOpaqueRouteCannotOpenAfterRestart() async {
+        let transport = NoticeTransport(), storage = defaults(), account = UUID(), encounter = UUID()
+        let coordinator = GameNotificationCoordinator(transport: transport, defaults: storage)
+        await coordinator.encounter(id: encounter, accountId: account)
+        let notice = transport.notices[0]
+        await coordinator.observe(game: TrainerGame(), accountId: account)
+        #expect(transport.removed.contains(notice.id))
+        var opened = false
+        coordinator.onOpen = { _ in opened = true }
+        coordinator.open(notice.id)
+        #expect(!opened)
+        let restored = GameNotificationCoordinator(transport: transport, defaults: storage)
+        restored.switchAccount(account); restored.onOpen = { _ in opened = true }
+        restored.open(notice.id)
+        #expect(!opened)
+        await restored.encounter(id: encounter, accountId: account)
+        #expect(transport.notices.count == 1)
+    }
+
+    @Test func startupKeepsCurrentEncounterButRemovesSupersededOnes() async throws {
+        let transport = NoticeTransport(), storage = defaults(), account = UUID(), oldID = UUID()
+        let coordinator = GameNotificationCoordinator(transport: transport, defaults: storage)
+        var game = TrainerGame(); game.chooseStarter("Bulbasaur")
+        game.establishTokenBaseline(0, resetsGrowth: false)
+        _ = game.applyTokens(7_500)
+        let current = try #require(game.pendingEncounter?.pokemon.id)
+        await coordinator.encounter(id: oldID, accountId: account)
+        let oldNotice = transport.notices[0]
+        await coordinator.encounter(id: current, accountId: account)
+        let currentNotice = transport.notices[1]
+        let restored = GameNotificationCoordinator(transport: transport, defaults: storage)
+        await restored.observe(game: game, accountId: account)
+        #expect(transport.removed.contains(oldNotice.id))
+        #expect(!transport.removed.contains(currentNotice.id))
+        await restored.encounter(id: current, accountId: account)
+        #expect(transport.notices.count == 2)
+    }
+
+    @Test func resolutionDuringDeliveryDoesNotLeaveALateStaleNotification() async {
+        let transport = NoticeTransport(), account = UUID()
+        let coordinator = GameNotificationCoordinator(transport: transport, defaults: defaults())
+        transport.beforeDelivery = { await coordinator.observe(game: TrainerGame(), accountId: account) }
+        await coordinator.encounter(id: UUID(), accountId: account)
+        #expect(transport.notices.count == 1 && transport.liveIDs.isEmpty)
+        var opened = false
+        coordinator.onOpen = { _ in opened = true }
+        coordinator.open(transport.notices[0].id)
+        #expect(!opened)
     }
 
 }

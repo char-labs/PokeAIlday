@@ -288,7 +288,12 @@ final class TokenUsageStore: TokenUsageViewState {
         gameNotifications.onOpen = { [weak self] route in Task { await self?.openGameNotification(route) } }
         if isLocalOnly {
             gameNotifications.switchAccount(Self.localOwner)
-            Task { await refreshNotificationPermission(request: true) }
+            let initial = game
+            notificationTask = Task { [weak self] in
+                guard let self else { return }
+                await self.refreshNotificationPermission(request: true)
+                await self.gameNotifications.observe(game: initial, accountId: Self.localOwner)
+            }
             refresh()
             refreshTask = Task { [weak self] in
                 while !Task.isCancelled {
@@ -857,13 +862,16 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func showEncounterNotification(id: UUID) {
-        if isLocalOnly {
-            Task { await gameNotifications.encounter(id: id, accountId: Self.localOwner) }
-            return
+        let owner: UUID
+        if isLocalOnly { owner = Self.localOwner }
+        else {
+            guard let account = syncClient.accountIdentifier, syncClient.isSignedIn else { return }
+            owner = account
         }
-        guard let owner = syncClient.accountIdentifier, syncClient.isSignedIn else { return }
-        Task { [weak self] in
-            guard let self, self.syncClient.accountIdentifier == owner else { return }
+        let previous = notificationTask
+        notificationTask = Task { [weak self] in
+            await previous?.value
+            guard let self, self.isLocalOnly || (self.syncClient.isSignedIn && self.syncClient.accountIdentifier == owner) else { return }
             await self.gameNotifications.encounter(id: id, accountId: owner)
         }
     }

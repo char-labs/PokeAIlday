@@ -44,6 +44,10 @@ public final class GameNotificationCoordinator: ObservableObject {
     }
     public func observe(game: TrainerGame, accountId: UUID) async {
         switchAccount(accountId)
+        let encounterID = game.pendingEncounter?.pokemon.id
+        retireRoutes(keys: Set(ledger.routes.filter {
+            $0.value.kind == .encounter && $0.value.targetId != encounterID
+        }.keys))
         var signals: [String: (GameNotificationRoute.Kind, UUID, String, String)] = [:]
         for pokemon in game.pokemon {
             let name = PokemonDisplayName.name(for: pokemon.name)
@@ -58,8 +62,7 @@ public final class GameNotificationCoordinator: ObservableObject {
         }
         if !ledger.initialized { ledger.initialized = true; ledger.active = Set(signals.keys); ledger.seen.append(contentsOf: signals.keys); persist(); return }
         let removed = ledger.active.subtracting(signals.keys)
-        transport.remove(ids: removed.compactMap { ledger.routes[$0]?.id })
-        for id in removed { ledger.routes.removeValue(forKey: id) }
+        retireRoutes(keys: removed)
         // Failed deliveries remain eligible while the pending state exists.
         let old = ledger.active; ledger.active = Set(signals.keys); persist()
         for (id, signal) in signals where !old.contains(id) || !ledger.seen.contains(id) {
@@ -76,8 +79,7 @@ public final class GameNotificationCoordinator: ObservableObject {
         switchAccount(accountId)
         let pending = Set(values.filter { $0.recipientId == accountId && $0.isPending() }.map(\.id))
         let stale = ledger.routes.filter { $0.value.kind == .invitation && !pending.contains($0.value.targetId) }
-        transport.remove(ids: Array(Set(stale.values.map(\.id))))
-        for key in stale.keys { ledger.routes.removeValue(forKey: key) }
+        retireRoutes(keys: Set(stale.keys))
         persist()
         for value in values where value.recipientId == accountId && value.isPending() {
             guard account == accountId else { return }
@@ -85,6 +87,13 @@ public final class GameNotificationCoordinator: ObservableObject {
             await send(eventKey: "invitation-\(value.id)", route: .init(id: opaqueID(for: "invitation-\(value.id)"), kind: .invitation, accountId: accountId, targetId: value.id),
                 title: "도전장이 도착했어요!", body: "\(name.isEmpty ? value.senderId.uuidString : String(name.prefix(100)))님이 배틀을 신청했어요. 도전을 확인해 볼까요?")
         }
+    }
+    private func retireRoutes(keys: Set<String>) {
+        let ids = Set(keys.compactMap { ledger.routes[$0]?.id })
+        guard !ids.isEmpty else { return }
+        transport.remove(ids: Array(ids))
+        ledger.routes = ledger.routes.filter { !ids.contains($0.value.id) }
+        for key in keys { retryAfter.removeValue(forKey: key) }
     }
     private func opaqueID(for event: String) -> String { ledger.routes[event]?.id ?? UUID().uuidString }
     private func send(eventKey: String, route: GameNotificationRoute, title: String, body: String) async {
@@ -99,10 +108,12 @@ public final class GameNotificationCoordinator: ObservableObject {
         ledger.routes[eventKey] = route; ledger.routes[route.id] = route; persist()
         do {
             try await transport.deliver(GameNotice(id: route.id, title: title, body: body))
-            guard owner == account else { transport.remove(ids: [route.id]); return }
+            guard owner == account, ledger.routes[eventKey]?.id == route.id else {
+                transport.remove(ids: [route.id]); return
+            }
             ledger.seen.append(eventKey); retryAfter.removeValue(forKey: eventKey); error = nil; persist()
         } catch {
-            guard owner == account else { return }
+            guard owner == account, ledger.routes[eventKey]?.id == route.id else { return }
             self.error = "알림을 보내지 못했습니다. 게임 화면에서 대기 중인 항목을 확인해 주세요."
             retryAfter[eventKey] = Date().addingTimeInterval(60)
         }
