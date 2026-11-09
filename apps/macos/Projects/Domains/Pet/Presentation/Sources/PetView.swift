@@ -1208,9 +1208,22 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         localPlaybackFrame = nil
         localPlaybackBusy = false
         guard let step = store.localBattleSteps.first else { return }
+        if !step.hitSteps.isEmpty {
+            localPlaybackBusy = true
+            defer { localPlaybackFrame = nil; localPlaybackBusy = false }
+            for hit in step.hitSteps {
+                guard !Task.isCancelled else { return }
+                await playLocalDamageStep(hit, keepBusyBetweenHits: true)
+            }
+            return
+        }
+        await playLocalDamageStep(step)
+    }
+
+    @MainActor private func playLocalDamageStep(_ step: LocalBattleStep, keepBusyBetweenHits: Bool = false) async {
         if let stage = step.defeatStage {
             localPlaybackBusy = true
-            defer { localPlaybackBusy = false }
+            defer { localPlaybackBusy = keepBusyBetweenHits }
             let timeline = HGSSDefeatTimeline(stage: stage, reducedMotion: reduceMotion)
             let clock = ContinuousClock()
             let start = clock.now
@@ -1224,7 +1237,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
         if let transition = step.pokemonTransition {
             localPlaybackBusy = true
-            defer { localPlaybackFrame = nil; localPlaybackBusy = false }
+            defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
             if !transition.isPlayer { enteredOpponents.insert(step.opponent.id) }
             let timeline = HGSSSwitchTimeline(transition: transition, reducedMotion: reduceMotion,
                 entryDuration: HGSSPokemonEntry.shared?.duration(pokemon: transition.isPlayer ? step.player : step.opponent, back: transition.isPlayer) ?? 0)
@@ -1240,7 +1253,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
         if let capture = step.capture {
             localPlaybackBusy = true
-            defer { localPlaybackFrame = nil; localPlaybackBusy = false }
+            defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
             let timeline = HGSSCaptureTimeline(attempt: capture, reducedMotion: reduceMotion)
             let clock = ContinuousClock()
             let start = clock.now
@@ -1255,7 +1268,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         let animatedMove = step.playsMoveAnimation ? step.move : nil
         if let isPlayer = step.faintedSideIsPlayer {
             localPlaybackBusy = true
-            defer { localPlaybackFrame = nil; localPlaybackBusy = false }
+            defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
             for tick in 0...30 {
                 guard !Task.isCancelled else { return }
                 localPlaybackFrame = LocalFaintFeedback.frame(player: step.player, opponent: step.opponent,
@@ -1266,7 +1279,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
         if let change = step.statChange, change.amount != 0 {
             localPlaybackBusy = true
-            defer { localPlaybackFrame = nil; localPlaybackBusy = false }
+            defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
             let direction: HGSSStatStageEffects.Direction = change.amount > 0 ? .increase : .decrease
             let timeline = HGSSStatStageEffects.timeline(direction: direction)
             let statClock = ContinuousClock()
@@ -1286,7 +1299,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             guard !reduceMotion, award.pokemonID == step.player.id,
                   award.finalNormalizedExperience > award.initialNormalizedExperience else { return }
             localPlaybackBusy = true
-            defer { localPlaybackFrame = nil; localPlaybackBusy = false }
+            defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
             let timeline = BattleExperienceTimeline(initial: award.initialNormalizedExperience, final: award.finalNormalizedExperience)
             for tick in 0...timeline.duration {
                 guard !Task.isCancelled else { return }
@@ -1302,7 +1315,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         guard let playerHP = step.initialPlayerHP, let opponentHP = step.initialOpponentHP,
               animatedMove != nil || playerHP != step.player.hp || opponentHP != step.opponent.hp else { return }
         localPlaybackBusy = true
-        defer { localPlaybackFrame = nil; localPlaybackBusy = false }
+        defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
         // Announce the move first, then scroll HP. This never changes the committed battle result.
         let original = animatedMove?.moveId.flatMap {
             HGSSOriginalMovePlayback.cached(moveID: $0, actorIsPlayer: step.playerActs, animationVariant: step.animationVariant,
