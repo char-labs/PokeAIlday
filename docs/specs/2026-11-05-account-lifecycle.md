@@ -1,5 +1,7 @@
 # 로그아웃과 회원탈퇴
 
+> 2026-11-09 후속 설계: 계정/세션·로그아웃·회원탈퇴는 서버 책임으로 유지한다. 새 교환/등록 소유권/동기화 데이터가 도입되면 삭제 트랜잭션에 포함해야 한다. [온라인 구현 초안](2026-11-09-online-services-design.md)을 참고한다. 아래 기존 삭제/로컬 초기화 승인 정책을 이번 문서 갱신으로 변경하지 않는다.
+
 Status: Implemented; backend tests/lint/contract and macOS build passed; authenticated UI walkthrough pending
 
 - 로그아웃은 현재 기기 세션을 폐기하고 인증·동기화 메타데이터를 비운다. 펫·레벨·도구는 유지한다.

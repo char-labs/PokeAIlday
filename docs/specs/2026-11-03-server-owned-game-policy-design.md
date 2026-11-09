@@ -1,5 +1,7 @@
 # 서버 소유 게임 정책
 
+> **부분 대체 — 2026-11-09:** 서버가 성장·상점·조우·포획·NPC/관장전 정책을 최종 판정한다는 후속 목표는 [새 책임 명세](2026-11-09-client-server-responsibilities.md)를 따른다. 아래 구현/검증은 보존된 기존 경로의 이력이다. 인증·멱등성·PvP 서버 판정과 복구 등 모순되지 않는 원칙은 유지한다. [새 서버 설계 초안](2026-11-09-online-services-design.md)은 로컬 포켓몬 참가·교환·동기화 A/B를 제안하며 아직 계약/코드에 반영되지 않았다. A의 저장본 선택과 B의 동시 진행 합산 모두 미결정이다.
+
 > Status: Roster, wild stats, ball purchases and capture commands implemented; remaining progression rules staged
 > Owner: PokeAIlday
 > Last verified against code: 2026-11-03 (API compile, macOS build, OpenAPI lint)

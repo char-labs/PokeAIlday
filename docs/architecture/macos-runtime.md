@@ -1,5 +1,9 @@
 # macOS 상태·표시·자원 수명
 
+## 후속 온라인 책임 결정 (2026-11-09)
+
+현재 로컬 전용 실행은 유지한다. 향후 계정 연결 뒤에도 성장·조우·싱글플레이 전투는 클라이언트 판정이며 서버 명령으로 이관하지 않는다. 서버는 인증·세이브/동기화·PvP·교환을 맡는다. [책임 명세](../specs/2026-11-09-client-server-responsibilities.md). 동기화 A/B와 충돌 UX는 [구현 초안](../specs/2026-11-09-online-services-design.md)의 미결정 사항이다. 이 문서 갱신으로 온라인 UI/API를 활성화하지 않는다.
+
 ## v0.1.0 로컬 전용 실행 (2026-11-06)
 
 `TokenUsageStore.isLocalOnly`는 현재 true다. 온라인 코드는 보존하되 `GameSyncClient`를

@@ -1,5 +1,7 @@
 # Feature Spec: 재접속 가능한 실전 PvP와 장애 보상
 
+> **부분 대체 — 2026-11-09:** 새 온라인 참가를 서버 출생/서버 권한 개체로 제한한다는 전제는 [새 책임 명세](2026-11-09-client-server-responsibilities.md)를 따른다. 아래 구현/검증은 보존된 기존 경로의 이력이다. 인증·멱등성·PvP 서버 판정과 복구 등 모순되지 않는 원칙은 유지한다. [새 서버 설계 초안](2026-11-09-online-services-design.md)은 로컬 포켓몬 참가·교환·동기화 A/B를 제안하며 아직 계약/코드에 반영되지 않았다. A의 저장본 선택과 B의 동시 진행 합산 모두 미결정이다.
+
 > Status: Verified
 > Owner: Product owner
 > Last verified against code: 2026-11-05 (미커밋 작업본)

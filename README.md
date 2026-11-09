@@ -13,6 +13,8 @@ includes independently logged Claude Code/Codex CLI subagents and parallel
 sessions, while each file is incrementally read to prevent rereading the same
 records.
 
+The approved future boundary keeps single-player progression, encounters and battles on the client; the server handles accounts, casual PvP, trading and cloud saves/synchronization. Local Pokémon may enter casual online play. Snapshot-choice and concurrent-progress-merge synchronization remain alternatives under review. See the [responsibility spec](docs/specs/2026-11-09-client-server-responsibilities.md) and [server design draft](docs/specs/2026-11-09-online-services-design.md). This does not enable online features in the current app.
+
 ## v0.1.0 local single-player
 
 The current macOS build starts one separate local adventure without an API or database.

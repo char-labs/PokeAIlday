@@ -1,5 +1,7 @@
 # 전투 네트워킹과 복구
 
+2026-11-09 후속 책임 결정: 서버 판정은 PvP에 적용하고 야생/NPC/관장전은 클라이언트 판정으로 유지한다. 아래 기존 서버 배틀 통신 설명은 보존된 경로이며 전체 싱글플레이를 다시 서버로 이전하는 목표가 아니다. [책임 명세](../specs/2026-11-09-client-server-responsibilities.md) · [새 온라인 설계 초안](../specs/2026-11-09-online-services-design.md).
+
 > 아래는 전투 네트워크의 목표 설계다. 현재 사용자 간 기능은 HTTP 기반 [도전장 송수신](../domain/battle/invitations.md)과 앱 실행 중 polling 알림이며, PvP 전투 실행·WebSocket·APNs를 구현했다고 주장하지 않는다.
 
 ## 전송 역할
