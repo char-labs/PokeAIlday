@@ -88,3 +88,10 @@ Original Pokémon graphics belong to their respective rights holders.
 - Original movement75 (`EmoteExclamationMark`) routes through `MapObjectMovementCmd075_Step0` / `ov01_02200540` to `ov01_02200260`; the loader references model118, animation140 and texture17. The app uses the original raster at2×, including its original border/tail/alpha; it does not bundle the model, animation archive or audio.
 - Export: `scripts/export-hgss-field-exclamation.py` with an isolated ndspy4.2.0/Pillow tools environment. `MenuUIIcons/HGSSFieldExclamation.json` records archive/member/output hashes.
 - Sources: https://github.com/pret/pokeheartgold/blob/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd/asm/unk_02062108.s and https://github.com/pret/pokeheartgold/blob/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd/asm/overlay_01_022001E4.s .
+
+## HeartGold confusion common animation (2026-11-09)
+
+- Source: pret/pokeheartgold `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`, `files/a/0/6/1`, member6 (`BATTLE_ANIMATION_CONFUSED`).
+- Export: `python3 scripts/export-hgss-confusion.py`; output `HGSSMoveEffects/HGSSCommonBattleAnimations.json` records archive/member SHA256 and the exact command words/callbacks. `targetRange:16` is adapter metadata for original controller attacker==defender, not a source word.
+- Reuses already imported SPA27 emitter5 textures/parameters; no replacement artwork or new sound recordings. Source sound2001 commands are retained; product audio remains deferred.
+- Behavioral sources: `files/battledata/script/subscript/subscript_0037_Confuse.s` through `subscript_0040_SnapOutOfConfusion.s`, `BattleController_EmitPlayStatusEffect` and `include/constants/battle_subscript.h`.

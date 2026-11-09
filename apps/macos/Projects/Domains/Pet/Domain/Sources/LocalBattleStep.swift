@@ -26,11 +26,13 @@ public struct LocalBattleStep: Equatable, Sendable {
     public let playerActs: Bool
     public let animationVariant: Int
     public let gymID: String?
+    public let confusion: LocalBattleConfusion?
     public let statChange: LocalBattleStatChange?
     public let experienceAward: BattleExperienceAward?
     public let faintedSideIsPlayer: Bool?
 
-    public init(player: GamePokemon, opponent: GamePokemon, message: String, gymID: String? = nil, initialPlayerHP: Int? = nil, initialOpponentHP: Int? = nil, move: GameMove? = nil, playerActs: Bool = true, animationVariant: Int = 0, statChange: LocalBattleStatChange? = nil, experienceAward: BattleExperienceAward? = nil, faintedSideIsPlayer: Bool? = nil, initialPlayerSubstitute: Bool? = nil, initialOpponentSubstitute: Bool? = nil, playsMoveAnimation: Bool = true, capture: LocalCaptureAttempt? = nil, opponentCaptured: Bool = false, pokemonTransition: LocalPokemonTransition? = nil, defeatStage: LocalDefeatStage? = nil, startsBattle: Bool = false, fadesBattleOut: Bool = false, experienceRecipient: GamePokemon? = nil, experienceDisplayLevel: Int? = nil, hitSteps: [LocalBattleStep] = []) {
+    public init(player: GamePokemon, opponent: GamePokemon, message: String, gymID: String? = nil, initialPlayerHP: Int? = nil, initialOpponentHP: Int? = nil, move: GameMove? = nil, playerActs: Bool = true, animationVariant: Int = 0, statChange: LocalBattleStatChange? = nil, experienceAward: BattleExperienceAward? = nil, faintedSideIsPlayer: Bool? = nil, initialPlayerSubstitute: Bool? = nil, initialOpponentSubstitute: Bool? = nil, playsMoveAnimation: Bool = true, capture: LocalCaptureAttempt? = nil, opponentCaptured: Bool = false, pokemonTransition: LocalPokemonTransition? = nil, defeatStage: LocalDefeatStage? = nil, startsBattle: Bool = false, fadesBattleOut: Bool = false, experienceRecipient: GamePokemon? = nil, experienceDisplayLevel: Int? = nil, hitSteps: [LocalBattleStep] = [], confusion: LocalBattleConfusion? = nil) {
+        self.confusion = confusion
         self.fadesBattleOut = fadesBattleOut
         self.experienceRecipient = experienceRecipient
         self.experienceDisplayLevel = experienceDisplayLevel

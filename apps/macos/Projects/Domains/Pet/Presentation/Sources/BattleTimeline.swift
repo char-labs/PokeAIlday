@@ -45,6 +45,7 @@ struct BattleAnimationFrame {
     var playerX: CGFloat = 0, playerY: CGFloat = 0, opponentX: CGFloat = 0, opponentY: CGFloat = 0
     var playerOpacity = 1.0, opponentOpacity = 1.0
     var effect = "", target = "opponent", move = "", message = ""
+    var originalBattleAnimationID: Int?
     var originalMoveID: Int?
     var originalPlayerActs: Bool?
     var originalAnimationVariant = 0

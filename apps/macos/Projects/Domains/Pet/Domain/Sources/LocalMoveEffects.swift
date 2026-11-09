@@ -6,7 +6,7 @@ enum LocalMoveEffects {
         for key in ["protect", "endure", "flinch", "acted", "damage-this-turn"] { conditions.removeValue(forKey: key) }
     }
 
-    static func canAct(_ pet: inout GamePokemon, conditions: inout [String: Int], random: inout LocalBattleRandom, logs: inout [String], sleepingMove: Bool = false) -> Bool {
+    static func canAct(_ pet: inout GamePokemon, conditions: inout [String: Int], random: inout LocalBattleRandom, logs: inout [String], sleepingMove: Bool = false, onConfusion: (Int) -> Void = { _ in }) -> Bool {
         let name = PokemonDisplayName.name(for: pet.name)
         conditions["acted"] = 1
         if conditions.removeValue(forKey: "recharge") != nil { logs.append("\(LearningText.subject(name)) 반동으로 움직일 수 없다!"); return false }
@@ -26,8 +26,13 @@ enum LocalMoveEffects {
         if pet.status == .paralysis && pet.ability?.identifier != "magic-guard" && random.next(4) == 0 { logs.append("\(LearningText.subject(name)) 몸이 저려서 움직일 수 없다!"); return false }
         if conditions["infatuation"] != nil, pet.ability?.identifier != "oblivious", random.next(2) == 0 { logs.append("\(LearningText.subject(name)) 사랑에 빠져 움직일 수 없다!"); return false }
         if let turns = conditions["confusion"] {
-            if turns <= 1 { conditions.removeValue(forKey: "confusion") }
+            if turns <= 1 {
+                conditions.removeValue(forKey: "confusion")
+                logs.append("\(LearningText.subject(name)) 혼란에서 벗어났다!")
+            }
             else {
+                onConfusion(logs.count)
+                logs.append("\(LearningText.subject(name)) 혼란에 빠져 있다!")
                 conditions["confusion"] = turns - 1
                 if random.next(2) == 0 {
                     let attack = pet.serverStats?.values[1] ?? 10, defense = pet.serverStats?.values[2] ?? 10

@@ -48,7 +48,7 @@ struct HGSSOriginalMovePlayback {
     // Retain the active receipt even when larger than the opportunistic cache budget.
     private static var current: Box?
 
-    static func cached(moveID: Int, actorIsPlayer: Bool = true, animationVariant: Int = 0,
+    static func cached(moveID: Int, battleAnimationID: Int? = nil, actorIsPlayer: Bool = true, animationVariant: Int = 0,
                        actorPoint: CGPoint? = nil, targetPoint: CGPoint? = nil,
                        actorFootDistanceDS: Double? = nil, targetFootDistanceDS: Double? = nil, movePower: Int? = nil,
                        actorPicturePoint: CGPoint? = nil, targetPicturePoint: CGPoint? = nil,
@@ -56,13 +56,15 @@ struct HGSSOriginalMovePlayback {
                        actorDex: Int? = nil, targetDex: Int? = nil, bundle: Bundle = .main) -> Self? {
         let actor = actorPoint ?? (actorIsPlayer ? HGSSBattleLayout.playerTarget : HGSSBattleLayout.opponentTarget)
         let target = targetPoint ?? (actorIsPlayer ? HGSSBattleLayout.opponentTarget : HGSSBattleLayout.playerTarget)
-        let key = "\(bundle.bundlePath):\(moveID):\(actorIsPlayer):\(animationVariant):\(actor):\(target):\(String(describing: actorFootDistanceDS)):\(String(describing: targetFootDistanceDS)):\(String(describing: movePower)):\(String(describing: actorPicturePoint)):\(String(describing: targetPicturePoint)):\(String(describing: actorShadowHeightDS)):\(String(describing: targetShadowHeightDS)):\(String(describing: actorDex)):\(String(describing: targetDex))"
+        let key = "common:\(String(describing: battleAnimationID)):\(bundle.bundlePath):\(moveID):\(actorIsPlayer):\(animationVariant):\(actor):\(target):\(String(describing: actorFootDistanceDS)):\(String(describing: targetFootDistanceDS)):\(String(describing: movePower)):\(String(describing: actorPicturePoint)):\(String(describing: targetPicturePoint)):\(String(describing: actorShadowHeightDS)):\(String(describing: targetShadowHeightDS)):\(String(describing: actorDex)):\(String(describing: targetDex))"
         if let current, current.key == key { return current.value }
         if let hit = cache.object(forKey: key as NSString) { current = hit; return hit.value }
         // C01C/34C64 redirects Secret Power to Needle Arm on the app's fixed GRASS terrain2.
         let sourceScriptID = moveID == 290 ? 302 : moveID
-        guard let catalog = HGSSOriginalMoveEffects.loadCached(bundle: bundle),
-              let source = catalog.scripts?[String(sourceScriptID)] else { return nil }
+        guard let catalog = HGSSOriginalMoveEffects.loadCached(bundle: bundle) else { return nil }
+        let selectedSource = battleAnimationID.map { HGSSCommonBattleAnimations.load(bundle: bundle)?.scripts[String($0)] }
+            ?? catalog.scripts?[String(sourceScriptID)]
+        guard let source = selectedSource else { return nil }
         if spriteCatalogs[bundle.bundlePath] == nil { spriteCatalogs[bundle.bundlePath] = HGSSMoveSpriteEffects.load(bundle: bundle) }
         if backgroundCatalogs[bundle.bundlePath] == nil { backgroundCatalogs[bundle.bundlePath] = HGSSMoveBackgrounds.load(bundle: bundle) }
         if timingCatalogs[bundle.bundlePath] == nil { timingCatalogs[bundle.bundlePath] = HGSSMoveTimingCatalog.load(bundle:bundle) }

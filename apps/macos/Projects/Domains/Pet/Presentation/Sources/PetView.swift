@@ -1275,6 +1275,18 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     @MainActor private func playLocalDamageStep(_ step: LocalBattleStep, keepBusyBetweenHits: Bool = false) async {
+        if let timeline = LocalConfusionTimeline(step: step, reducedMotion: reduceMotion) {
+            localPlaybackBusy = true
+            defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
+            let clock = ContinuousClock()
+            let start = clock.now
+            for tick in 0...timeline.duration {
+                guard !Task.isCancelled else { return }
+                localPlaybackFrame = timeline.frame(at: tick)
+                do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 33_333_333))) } catch { return }
+            }
+            return
+        }
         if step.fadesBattleOut {
             localPlaybackBusy = true
             defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
@@ -1508,7 +1520,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private var battleMessage: String {
         if let gymLeaderFrame, !gymLeaderFrame.message.isEmpty { return gymLeaderFrame.message }
         if let entranceFrame { return entranceFrame.message }
-        if let step = store.localBattleSteps.first { return step.message }
+        if let step = store.localBattleSteps.first {
+            if step.confusion != nil, let frame = localPlaybackFrame { return frame.message }
+            if step.confusion?.phase == .inflicted, completedLocalBattleStepID != step.id { return "" }
+            return step.message
+        }
         if let frame = battleFrame ?? entranceFrame, !frame.message.isEmpty { return frame.message }
         if store.gameCommandInFlight { return "잠시 기다려 주세요." }
         if let feedback = store.battleFeedback { return MoveDisplayName.localizeKnownNames(in: feedback) }

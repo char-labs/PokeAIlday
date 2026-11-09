@@ -72,20 +72,21 @@ enum LocalCombat {
             let initialPlayerSubstitute = player.battleSubstitute, initialOpponentSubstitute = opponent.battleSubstitute
             var statusChanges: [Int: (isPlayer: Bool, status: BattleStatus)] = [:]
             var hpChanges: [Int: HPChange] = [:]
+            var confusionChanges: [Int: LocalBattleConfusion] = [:]
             var statChanges: [Int: LocalBattleStatChange] = [:]
             var announcements: [Int: (move: GameMove, variant: Int, playerActs: Bool)] = [:]
             var animationAllowed: [Int: Bool] = [:]
             var hitPlayback: [Int: [LocalBattleStep]] = [:]
             let recordAnnouncement: (GameMove, Int, Int, Bool) -> Void = { announcements[$1] = ($0, $2, $3) }
             if playerActs {
-                attack(&player, target: &opponent, slot: playerSlot, ownStages: &playerStages, targetStages: &opponentStages, ownConditions: &playerConditions, targetConditions: &opponentConditions, weather: &weather, random: &random, logs: &logs, onMoveAnnouncement: recordAnnouncement, onMoveAnimation: { animationAllowed[$0] = $1 }, onMoveHits: { hitPlayback[$0] = $1 }, playerActs: playerActs, canEscape: battle.gym == nil, onStatChange: { statChanges[$0] = $1 }, onStatusChange: { statusChanges[$0] = ($1, $2) }, onHPChange: { hpChanges[$0] = $1 })
+                attack(&player, target: &opponent, slot: playerSlot, ownStages: &playerStages, targetStages: &opponentStages, ownConditions: &playerConditions, targetConditions: &opponentConditions, weather: &weather, random: &random, logs: &logs, onMoveAnnouncement: recordAnnouncement, onMoveAnimation: { animationAllowed[$0] = $1 }, onMoveHits: { hitPlayback[$0] = $1 }, playerActs: playerActs, canEscape: battle.gym == nil, onStatChange: { statChanges[$0] = $1 }, onStatusChange: { statusChanges[$0] = ($1, $2) }, onHPChange: { hpChanges[$0] = $1 }, onConfusion: { confusionChanges[$0] = $1 })
             } else {
-                attack(&opponent, target: &player, slot: opponentSlot, ownStages: &opponentStages, targetStages: &playerStages, ownConditions: &opponentConditions, targetConditions: &playerConditions, weather: &weather, random: &random, logs: &logs, onMoveAnnouncement: recordAnnouncement, onMoveAnimation: { animationAllowed[$0] = $1 }, onMoveHits: { hitPlayback[$0] = $1 }, playerActs: playerActs, canEscape: battle.gym == nil, onStatChange: { statChanges[$0] = $1 }, onStatusChange: { statusChanges[$0] = ($1, $2) }, onHPChange: { hpChanges[$0] = $1 })
+                attack(&opponent, target: &player, slot: opponentSlot, ownStages: &opponentStages, targetStages: &playerStages, ownConditions: &opponentConditions, targetConditions: &playerConditions, weather: &weather, random: &random, logs: &logs, onMoveAnnouncement: recordAnnouncement, onMoveAnimation: { animationAllowed[$0] = $1 }, onMoveHits: { hitPlayback[$0] = $1 }, playerActs: playerActs, canEscape: battle.gym == nil, onStatChange: { statChanges[$0] = $1 }, onStatusChange: { statusChanges[$0] = ($1, $2) }, onHPChange: { hpChanges[$0] = $1 }, onConfusion: { confusionChanges[$0] = $1 })
             }
             let lastGlobal = playerActs ? playerConditions["last-used-move"] : opponentConditions["last-used-move"]
             playerConditions["last-global-move"] = lastGlobal; opponentConditions["last-global-move"] = lastGlobal
             emitActionSteps(player: player, opponent: opponent, logs: logs, firstIndex: start,
-                actionStart: start, announcements: announcements, animationAllowed: animationAllowed, hitPlayback: hitPlayback, statChanges: statChanges, statusChanges: statusChanges, hpChanges: hpChanges, initialPlayerStatus: initialPlayerStatus, initialOpponentStatus: initialOpponentStatus, initialPlayerHP: initialPlayerHP,
+                actionStart: start, announcements: announcements, animationAllowed: animationAllowed, hitPlayback: hitPlayback, statChanges: statChanges, statusChanges: statusChanges, hpChanges: hpChanges, confusionChanges: confusionChanges, initialPlayerStatus: initialPlayerStatus, initialOpponentStatus: initialOpponentStatus, initialPlayerHP: initialPlayerHP,
                 initialOpponentHP: initialOpponentHP, initialPlayerSubstitute:initialPlayerSubstitute, initialOpponentSubstitute:initialOpponentSubstitute, playerActs: playerActs, gymID: battle.gym?.gymId, onStep: onStep)
             if playerConditions["escaped"] != nil || opponentConditions["escaped"] != nil || playerConditions["forced-out"] != nil || opponentConditions["forced-out"] != nil || playerConditions["baton-pass"] != nil || opponentConditions["baton-pass"] != nil { break }
         }
@@ -187,6 +188,7 @@ enum LocalCombat {
         let attackStart = logs.count
         var statusChanges: [Int: (isPlayer: Bool, status: BattleStatus)] = [:]
         var hpChanges: [Int: HPChange] = [:]
+        var confusionChanges: [Int: LocalBattleConfusion] = [:]
         var statChanges: [Int: LocalBattleStatChange] = [:]
         var announcements: [Int: (move: GameMove, variant: Int, playerActs: Bool)] = [:]
         var animationAllowed: [Int: Bool] = [:]
@@ -195,15 +197,15 @@ enum LocalCombat {
             let announce: (GameMove, Int, Int, Bool) -> Void = { announcements[$1] = ($0, $2, $3) }
             if actingPlayer {
                 attack(&player, target: &opponent, slot: selectedSlot, ownStages: &targetStages, targetStages: &ownStages, ownConditions: &playerConditions, targetConditions: &opponentConditions, weather: &weather, random: &random, logs: &logs,
-                    onMoveAnnouncement: announce, onMoveAnimation: { animationAllowed[$0] = $1 }, onMoveHits: { hitPlayback[$0] = $1 }, playerActs: true, canEscape: battle.gym == nil, onStatChange: { statChanges[$0] = $1 }, onStatusChange: { statusChanges[$0] = ($1, $2) }, onHPChange: { hpChanges[$0] = $1 })
+                    onMoveAnnouncement: announce, onMoveAnimation: { animationAllowed[$0] = $1 }, onMoveHits: { hitPlayback[$0] = $1 }, playerActs: true, canEscape: battle.gym == nil, onStatChange: { statChanges[$0] = $1 }, onStatusChange: { statusChanges[$0] = ($1, $2) }, onHPChange: { hpChanges[$0] = $1 }, onConfusion: { confusionChanges[$0] = $1 })
             } else {
                 attack(&opponent, target: &player, slot: selectedSlot, ownStages: &ownStages, targetStages: &targetStages, ownConditions: &opponentConditions, targetConditions: &playerConditions, weather: &weather, random: &random, logs: &logs,
-                    onMoveAnnouncement: announce, onMoveAnimation: { animationAllowed[$0] = $1 }, onMoveHits: { hitPlayback[$0] = $1 }, playerActs: false, canEscape: battle.gym == nil, onStatChange: { statChanges[$0] = $1 }, onStatusChange: { statusChanges[$0] = ($1, $2) }, onHPChange: { hpChanges[$0] = $1 })
+                    onMoveAnnouncement: announce, onMoveAnimation: { animationAllowed[$0] = $1 }, onMoveHits: { hitPlayback[$0] = $1 }, playerActs: false, canEscape: battle.gym == nil, onStatChange: { statChanges[$0] = $1 }, onStatusChange: { statusChanges[$0] = ($1, $2) }, onHPChange: { hpChanges[$0] = $1 }, onConfusion: { confusionChanges[$0] = $1 })
             }
             let lastGlobal = actingPlayer ? playerConditions["last-used-move"] : opponentConditions["last-used-move"]
             playerConditions["last-global-move"] = lastGlobal; opponentConditions["last-global-move"] = lastGlobal
             emitActionSteps(player: player, opponent: opponent, logs: logs, firstIndex: 0,
-                actionStart: attackStart, announcements: announcements, animationAllowed: animationAllowed, hitPlayback: hitPlayback, statChanges: statChanges, statusChanges: statusChanges, hpChanges: hpChanges, initialPlayerStatus: initialPlayerStatus, initialOpponentStatus: initialOpponentStatus, initialPlayerHP: initialPlayerHP,
+                actionStart: attackStart, announcements: announcements, animationAllowed: animationAllowed, hitPlayback: hitPlayback, statChanges: statChanges, statusChanges: statusChanges, hpChanges: hpChanges, confusionChanges: confusionChanges, initialPlayerStatus: initialPlayerStatus, initialOpponentStatus: initialOpponentStatus, initialPlayerHP: initialPlayerHP,
                 initialOpponentHP: initialOpponentHP, initialPlayerSubstitute:initialPlayerSubstitute, initialOpponentSubstitute:initialOpponentSubstitute, playerActs: actingPlayer, gymID: battle.gym?.gymId, onStep: onStep)
         }
         if finishesTurn, playerConditions["escaped"] == nil && opponentConditions["escaped"] == nil && playerConditions["forced-out"] == nil && opponentConditions["forced-out"] == nil && playerConditions["baton-pass"] == nil && opponentConditions["baton-pass"] == nil {
@@ -227,7 +229,7 @@ enum LocalCombat {
     /// Attach animation only to the page actually announcing an executed move.
     /// Wake-up/ability pages before it retain the HP from before that action.
     private static func emitActionSteps(player: GamePokemon, opponent: GamePokemon,
-        logs: [String], firstIndex: Int, actionStart: Int, announcements: [Int: (move: GameMove, variant: Int, playerActs: Bool)], animationAllowed: [Int: Bool], hitPlayback: [Int: [LocalBattleStep]], statChanges: [Int: LocalBattleStatChange], statusChanges: [Int: (isPlayer: Bool, status: BattleStatus)], hpChanges: [Int: HPChange], initialPlayerStatus: BattleStatus?, initialOpponentStatus: BattleStatus?,
+        logs: [String], firstIndex: Int, actionStart: Int, announcements: [Int: (move: GameMove, variant: Int, playerActs: Bool)], animationAllowed: [Int: Bool], hitPlayback: [Int: [LocalBattleStep]], statChanges: [Int: LocalBattleStatChange], statusChanges: [Int: (isPlayer: Bool, status: BattleStatus)], hpChanges: [Int: HPChange], confusionChanges: [Int: LocalBattleConfusion], initialPlayerStatus: BattleStatus?, initialOpponentStatus: BattleStatus?,
         initialPlayerHP: Int, initialOpponentHP: Int, initialPlayerSubstitute:Bool?, initialOpponentSubstitute:Bool?, playerActs: Bool, gymID: String?,
         onStep: (LocalBattleStep) -> Void) {
         let playerStatusPage = statusChanges.keys.filter { statusChanges[$0]?.isPlayer == true }.min()
@@ -257,7 +259,7 @@ enum LocalCombat {
                 initialPlayerHP: playerHPStart,
                 initialOpponentHP: opponentHPStart,
                 move: announcements[index]?.move, playerActs: announcements[index]?.playerActs ?? playerActs,
-                animationVariant: announcements[index]?.variant ?? 0, statChange: statChanges[index],initialPlayerSubstitute:announcements[index] == nil ? nil : initialPlayerSubstitute,initialOpponentSubstitute:announcements[index] == nil ? nil : initialOpponentSubstitute, playsMoveAnimation: announcements[index] == nil ? true : animationAllowed[index] ?? false, hitSteps: hitPlayback[index] ?? []))
+                animationVariant: announcements[index]?.variant ?? 0, statChange: statChanges[index],initialPlayerSubstitute:announcements[index] == nil ? nil : initialPlayerSubstitute,initialOpponentSubstitute:announcements[index] == nil ? nil : initialOpponentSubstitute, playsMoveAnimation: announcements[index] == nil ? true : animationAllowed[index] ?? false, hitSteps: hitPlayback[index] ?? [], confusion: confusionChanges[index]))
         }
     }
 
@@ -282,7 +284,7 @@ enum LocalCombat {
             for message in logs.dropFirst(start) { onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID)) }
         }
     }
-    private static func attack(_ user: inout GamePokemon, target: inout GamePokemon, slot: Int?, ownStages: inout [String: Int], targetStages: inout [String: Int], ownConditions: inout [String: Int], targetConditions: inout [String: Int], weather: inout BattleWeatherState?, random: inout LocalBattleRandom, logs: inout [String], onMoveAnnouncement: (GameMove, Int, Int, Bool) -> Void = { _, _, _, _ in }, onMoveAnimation: (Int, Bool) -> Void = { _, _ in }, onMoveHits: (Int, [LocalBattleStep]) -> Void = { _, _ in }, playerActs: Bool = true, canEscape: Bool = true, onStatChange: (Int, LocalBattleStatChange) -> Void = { _, _ in }, onStatusChange: (Int, Bool, BattleStatus) -> Void = { _, _, _ in }, onHPChange: (Int, HPChange) -> Void = { _, _ in }, calledMove: GameMove? = nil, calledDepth: Int = 0) {
+    private static func attack(_ user: inout GamePokemon, target: inout GamePokemon, slot: Int?, ownStages: inout [String: Int], targetStages: inout [String: Int], ownConditions: inout [String: Int], targetConditions: inout [String: Int], weather: inout BattleWeatherState?, random: inout LocalBattleRandom, logs: inout [String], onMoveAnnouncement: (GameMove, Int, Int, Bool) -> Void = { _, _, _, _ in }, onMoveAnimation: (Int, Bool) -> Void = { _, _ in }, onMoveHits: (Int, [LocalBattleStep]) -> Void = { _, _ in }, playerActs: Bool = true, canEscape: Bool = true, onStatChange: (Int, LocalBattleStatChange) -> Void = { _, _ in }, onStatusChange: (Int, Bool, BattleStatus) -> Void = { _, _, _ in }, onHPChange: (Int, HPChange) -> Void = { _, _ in }, onConfusion: (Int, LocalBattleConfusion) -> Void = { _, _ in }, calledMove: GameMove? = nil, calledDepth: Int = 0) {
         user.ability = LocalAbilityEffects.copiedAbility(user,conditions:ownConditions)
         let name = LocalStatusEffect.name(user, isPlayer: playerActs, wild: canEscape)
         let targetName = LocalStatusEffect.name(target, isPlayer: !playerActs, wild: canEscape)
@@ -308,7 +310,7 @@ enum LocalCombat {
                     logs.append(change.message(pokemon: displayName))
                 }
             }
-            if let executedMove { LocalAdvancedDamageEffects.finish(move: executedMove, successful: successfulHit, user: user, own: &ownConditions, random: &random, logs: &logs) }
+            if let executedMove { LocalAdvancedDamageEffects.finish(move: executedMove, successful: successfulHit, user: user, own: &ownConditions, random: &random, logs: &logs, onConfusion: { onConfusion($0, .init(isPlayer: playerActs, phase: .inflicted)) }) }
             if let attemptedMoveIndex {
                 onMoveAnimation(attemptedMoveIndex, moveAnimationAllowed)
                 if !hitSteps.isEmpty { onMoveHits(attemptedMoveIndex, hitSteps) }
@@ -329,7 +331,14 @@ enum LocalCombat {
         if (ownConditions["uproar-turns"] != nil || targetConditions["uproar-turns"] != nil), user.ability?.identifier != "soundproof", user.status == .sleep { user.status = nil; ownConditions.removeValue(forKey: "sleep") }
         let plannedSlot = ownConditions["locked-slot"] ?? ownConditions["charging-slot"].map { $0 - 1 } ?? slot
         let sleepingMove = plannedSlot.map { user.moves.indices.contains($0) && [173, 214].contains(user.moves[$0].moveId ?? 0) } ?? false
-        guard calledMove != nil || LocalMoveEffects.canAct(&user, conditions: &ownConditions, random: &random, logs: &logs, sleepingMove: sleepingMove) else {
+        let beforeActionHP = user.hp
+        let canAct = calledMove != nil || LocalMoveEffects.canAct(&user, conditions: &ownConditions, random: &random, logs: &logs, sleepingMove: sleepingMove,
+            onConfusion: { onConfusion($0, .init(isPlayer: playerActs, phase: .active)) })
+        if user.hp != beforeActionHP {
+            onHPChange(logs.count - 1, .init(isPlayer: playerActs, before: beforeActionHP, after: user.hp))
+            onConfusion(logs.count - 1, .init(isPlayer: playerActs, phase: .selfHit))
+        }
+        guard canAct else {
             LocalAdvancedDamageEffects.interrupt(&ownConditions)
             ownConditions.removeValue(forKey: "charging-slot"); ownConditions.removeValue(forKey: "charging-move")
             ownConditions["protection-streak"] = 0
@@ -374,7 +383,7 @@ enum LocalCombat {
             moveAnimationAllowed = true
             if move.moveId == 382 { chosen = GameMove(name:chosen.name,power:chosen.power * 3 / 2,pp:chosen.pp,maxPP:chosen.maxPP,moveId:chosen.moveId,type:chosen.type,damageClass:chosen.damageClass) }
             forwarded = true
-            attack(&user,target:&target,slot:nil,ownStages:&ownStages,targetStages:&targetStages,ownConditions:&ownConditions,targetConditions:&targetConditions,weather:&weather,random:&random,logs:&logs,onMoveAnnouncement:onMoveAnnouncement,onMoveAnimation:onMoveAnimation,onMoveHits:onMoveHits,playerActs:playerActs,canEscape:canEscape,onStatChange:onStatChange,onStatusChange:onStatusChange,onHPChange:onHPChange,calledMove:chosen,calledDepth:calledDepth + 1)
+            attack(&user,target:&target,slot:nil,ownStages:&ownStages,targetStages:&targetStages,ownConditions:&ownConditions,targetConditions:&targetConditions,weather:&weather,random:&random,logs:&logs,onMoveAnnouncement:onMoveAnnouncement,onMoveAnimation:onMoveAnimation,onMoveHits:onMoveHits,playerActs:playerActs,canEscape:canEscape,onStatChange:onStatChange,onStatusChange:onStatusChange,onHPChange:onHPChange,onConfusion:onConfusion,calledMove:chosen,calledDepth:calledDepth + 1)
             return
         }
 
@@ -384,7 +393,7 @@ enum LocalCombat {
         if calledDepth < 4, targetConditions["magic-coat"] != nil, LocalBattleMoveFlags.reflectable(move.moveId ?? 0) {
             logs.append("매직코트로 기술을 되받아쳤다!")
             forwarded = true
-            attack(&target,target:&user,slot:nil,ownStages:&targetStages,targetStages:&ownStages,ownConditions:&targetConditions,targetConditions:&ownConditions,weather:&weather,random:&random,logs:&logs,onMoveAnnouncement:onMoveAnnouncement,onMoveAnimation:onMoveAnimation,onMoveHits:onMoveHits,playerActs:!playerActs,canEscape:canEscape,onStatChange:onStatChange,onStatusChange:onStatusChange,onHPChange:onHPChange,calledMove:move,calledDepth:calledDepth + 1)
+            attack(&target,target:&user,slot:nil,ownStages:&targetStages,targetStages:&ownStages,ownConditions:&targetConditions,targetConditions:&ownConditions,weather:&weather,random:&random,logs:&logs,onMoveAnnouncement:onMoveAnnouncement,onMoveAnimation:onMoveAnimation,onMoveHits:onMoveHits,playerActs:!playerActs,canEscape:canEscape,onStatChange:onStatChange,onStatusChange:onStatusChange,onHPChange:onHPChange,onConfusion:onConfusion,calledMove:move,calledDepth:calledDepth + 1)
             return
         }
         if targetAbility == "soundproof", LocalBattleCatalog.abilities.soundMoves.contains(move.moveId ?? -1) {
@@ -510,7 +519,10 @@ enum LocalCombat {
                 logs.append(rejection); return
             }
             moveAnimationAllowed = true
-            if ailment == "confusion" { targetConditions["confusion"] = 2 + random.next(4) }
+            if ailment == "confusion" {
+                targetConditions["confusion"] = 2 + random.next(4)
+                onConfusion(logs.count, .init(isPlayer: !playerActs, phase: .inflicted))
+            }
             else if let status = BattleStatus(rawValue: ailment) {
                 target.status = status
                 if status == .sleep { targetConditions["sleep"] = 2 + random.next(4) }
@@ -647,9 +659,19 @@ enum LocalCombat {
                 if !hitSubstitute { targetConditions["damage-this-turn", default: 0] += damage }
                 if move.moveId == 229, damage > 0 { LocalAdvancedControlEffects.rapidSpin(conditions:&ownConditions) }
                 successfulHit = damage > 0
+                let userWasConfused = ownConditions["confusion"] != nil
+                let targetWasConfused = targetConditions["confusion"] != nil
                 if !hitSubstitute { LocalAdvancedDamageEffects.afterHit(move: move, damage: damage, user: &user, target: &target, own: &ownConditions, other: &targetConditions, ownStages: &ownStages, targetStages: &targetStages, random: &random, logs: &logs) }
                 else if move.moveId == 6, damage > 0 { ownConditions["pay-day-money",default:0] += user.progression.profile.level * 5; logs.append("주위에 돈이 흩어졌다!") }
                 if !hitSubstitute, move.moveId == 374, damage > 0, let launchedItem { LocalAdvancedDamageEffects.consumeItemEffect(launchedItem, effect: launchedItem.flingEffect, on: &target, conditions: &targetConditions, stages: &targetStages, random: &random) }
+                if !userWasConfused, ownConditions["confusion"] != nil {
+                    onConfusion(logs.count, .init(isPlayer: playerActs, phase: .inflicted))
+                    logs.append(LocalStatusEffect.inflicted("confusion", name: name))
+                }
+                if !targetWasConfused, targetConditions["confusion"] != nil {
+                    onConfusion(logs.count, .init(isPlayer: !playerActs, phase: .inflicted))
+                    logs.append(LocalStatusEffect.inflicted("confusion", name: targetName))
+                }
                 contactReaction = !hitSubstitute && damage > 0 ? (move, critical > 1) : nil
                 if !hitSubstitute, handler == "wake-up-slap", damage > 0, target.status == .sleep { target.status = nil; targetConditions.removeValue(forKey: "sleep") }
                 if critical > 1 { logs.append("급소에 맞았다!") }
@@ -755,7 +777,9 @@ enum LocalCombat {
             if !hitSubstitute, !blocksSecondary, targetConditions["safeguard"] == nil, targetAbility != "own-tempo", rule.ailment == "confusion", target.hp > 0, targetConditions["confusion"] == nil,
                random.next(100) < LocalAbilityEffects.effectChance(rule.ailmentChance == 0 ? 100 : rule.ailmentChance, user: user) {
                 moveAnimationAllowed = true
-                targetConditions["confusion"] = 2 + random.next(4); logs.append(LocalStatusEffect.inflicted("confusion", name: targetName))
+                targetConditions["confusion"] = 2 + random.next(4)
+                onConfusion(logs.count, .init(isPlayer: !playerActs, phase: .inflicted))
+                logs.append(LocalStatusEffect.inflicted("confusion", name: targetName))
             }
             if !hitSubstitute, !blocksSecondary, targetConditions["safeguard"] == nil, target.hp > 0, target.status == nil, effectiveness > 0,
                let ailment = rule.ailment, let status = BattleStatus(rawValue: ailment),

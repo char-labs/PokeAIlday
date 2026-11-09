@@ -92,6 +92,9 @@ The fresh-corpus pass corrected palette-transition scroll and velocity timing, n
 
 Aqua Jet places its bounded emitters at their constructor positions along the attack path. Minimize uses the native copied sprite center, scale and OBJ sampling. Drill Peck and Tickle apply their picture motion after the native task starts running. [Frame comparison](../qa/2026-11-09-hgss-frame-parity.md#aqua-jet-minimize-drill-peck-and-tickle-follow-up)
 
+### 혼란 공통 애니메이션
+
+기술93(염동력) 애니메이션과 혼란 상태 연출은 별개다. 상태 연출은 고정 HGSS 소스의 공통 스크립트6, SPA27 emitter5 및 원본 콜백을 사용한다. 혼란 부여·행동 판정·자해·해제는 sub0037–0040 순서를 따른다. 원본 효과음2001 반복 명령은 재생 스크립트에 보존하지만, 기존 제품의 오디오 보류 정책을 바꾸거나 WAV를 번들에 추가하지 않는다. 원작 전체 화면·실시간 프레임 일치를 검증했다는 의미는 아니다. [혼란 연출 명세](../specs/2026-11-09-confusion-feedback.md).
 
 Spit Up and Torment use the native callback phase and integer bounds for Pokepic scaling. Palette task 34 begins with its zero coefficient. Quick Attack and other users of its orbit task use the native OBJ copy timing and blend coefficients. [Frame comparison](../qa/2026-11-09-hgss-frame-parity.md#spit-up-torment-flame-wheel-and-quick-attack-follow-up)
 

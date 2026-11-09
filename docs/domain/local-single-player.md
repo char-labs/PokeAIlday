@@ -229,6 +229,9 @@ A single exclusive drag-or-tap gesture separates pet movement from opening/closi
 
 Entering the visible local battle surface for a healthy pending encounter plays entrance and automatically commits its start/entry abilities before enabling commands. A separate red `배틀 시작` click is no longer required for this local flow. Party/menu viewing alone does not start encounters. Interrupted previews complete on reopening; active battles and Fight do not replay entry abilities. Connection/update/hidden overlays block auto-entry and existing save failure/retry behavior remains. See [visible entry flow spec](../specs/2026-11-09-wild-entry-before-fight.md).
 
+### 혼란 상태 연출 (2026-11-09)
+
+로컬 전투는 HGSS 공통 애니메이션6(files/a/0/6/1 member6)의 노란 오리 파티클을 기존 원본 재생기로 표시한다. 혼란 부여는 연출→부여 메시지, 행동 시에는 혼란 메시지→연출→기술 또는 자해 메시지→피격 점멸→HP 감소 순서다. 아군과 상대 모두 해당 개체를 기준으로 표시하고, 역린/난동 종료도 부여 연출을 사용한다. 해제·재부여 실패에는 이 효과를 재생하지 않는다. 표시 정보는 일시적인 행동 결과로 전달하며 저장 형식과 혼란 확률/피해는 유지한다. 동작 줄이기는 고정 프레임을 짧게 표시한다. [명세와 원작 근거](../specs/2026-11-09-confusion-feedback.md), [검증 범위](../qa/2026-11-09-confusion-feedback.md).
 
 ### Evolution text localization (2026-11-09)
 

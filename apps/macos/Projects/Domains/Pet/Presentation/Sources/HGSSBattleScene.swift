@@ -278,8 +278,8 @@ struct HGSSBattleScene: View {
 
     @ViewBuilder private var effects: some View {
         let assetBundle = bundle.bundleURL == Bundle.main.bundleURL ? environmentBundle : bundle
-        if let moveID = frame.originalMoveID,
-           HGSSOriginalMoveEffects.loadCached(bundle: assetBundle)?.scripts?[String(moveID)] != nil {
+        if let moveID = frame.originalMoveID ?? frame.originalBattleAnimationID.map({ _ in 0 }),
+           nativeReceipt != nil {
             let playerActs = frame.originalPlayerActs ?? (frame.target != "player")
             HGSSOriginalParticleOverlay(progress: frame.effectProgress, source: originalEffectSource,
                 target: playerActs ? opponentPoint : playerPoint, reducedMotion: !frame.weatherMotion,
@@ -428,8 +428,8 @@ private extension HGSSBattleScene {
         return frame.originalMovePower ?? actor.moves.first(where: { $0.moveId == frame.originalMoveID })?.power
     }
     var nativeReceipt: HGSSOriginalMovePlayback? {
-        frame.originalMoveID.flatMap { HGSSOriginalMovePlayback.cached(moveID: $0,
-            actorIsPlayer: frame.originalPlayerActs ?? true, animationVariant: frame.originalAnimationVariant,
+        (frame.originalMoveID ?? frame.originalBattleAnimationID.map { _ in 0 }).flatMap { HGSSOriginalMovePlayback.cached(moveID: $0,
+            battleAnimationID: frame.originalBattleAnimationID, actorIsPlayer: frame.originalPlayerActs ?? true, animationVariant: frame.originalAnimationVariant,
             actorFootDistanceDS: actorFootDistanceDS, targetFootDistanceDS: targetFootDistanceDS, movePower: nativeMovePower, actorPicturePoint: actorPicturePoint, targetPicturePoint: targetPicturePoint, actorShadowHeightDS: actorShadowHeightDS, targetShadowHeightDS: targetShadowHeightDS, actorDex: KantoSpecies.species(named:(frame.originalPlayerActs == false ? frame.opponent : frame.player).battleAppearanceName)?.dexNumber, targetDex: KantoSpecies.species(named:(frame.originalPlayerActs == false ? frame.player : frame.opponent).battleAppearanceName)?.dexNumber, bundle: spriteBundle) }
     }
     func brightness(for planes: Int) -> Double {

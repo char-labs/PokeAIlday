@@ -68,7 +68,7 @@ enum LocalAdvancedDamageEffects {
         if rampage.contains(id) || id == 205 || id == 253 { own["locked-slot"] = slot; own["locked-move"] = id }
     }
 
-    static func finish(move: GameMove, successful: Bool, user: GamePokemon, own: inout [String: Int], random: inout LocalBattleRandom, logs: inout [String]) {
+    static func finish(move: GameMove, successful: Bool, user: GamePokemon, own: inout [String: Int], random: inout LocalBattleRandom, logs: inout [String], onConfusion: (Int) -> Void = { _ in }) {
         let id = move.moveId ?? 0
         if !successful, id == 210 { own.removeValue(forKey: "fury-cutter-chain") }
         if id == 205, !successful || own["rollout-count", default: 0] >= 5 { interrupt(&own) }
@@ -78,6 +78,7 @@ enum LocalAdvancedDamageEffects {
                 own.removeValue(forKey: key); own.removeValue(forKey: "locked-slot"); own.removeValue(forKey: "locked-move")
                 if key == "rampage-turns", user.hp > 0, user.ability?.identifier != "own-tempo" {
                     own["confusion"] = 2 + random.next(4)
+                    onConfusion(logs.count)
                     logs.append("\(LearningText.subject(PokemonDisplayName.name(for: user.name))) 지쳐서 혼란에 빠졌다!")
                 }
             }
