@@ -16,7 +16,7 @@ struct HGSSNativeBackgroundSampler {
             let info = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
             let decoded = bytes.withUnsafeMutableBytes { buffer -> Bool in
                 guard let context = CGContext(data: buffer.baseAddress, width: w, height: h,
-                    bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: info) else { return false }
+                    bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info) else { return false }
                 context.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
                 return true
             }
@@ -97,7 +97,7 @@ struct HGSSNativeBackgroundSampler {
     private static func outputImage(_ bytes: [UInt8]) -> NSImage? {
         guard let provider = CGDataProvider(data: Data(bytes) as CFData),
               let cg = CGImage(width: 256, height: 192, bitsPerComponent: 8, bitsPerPixel: 32,
-                bytesPerRow: 1024, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                bytesPerRow: 1024, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                 provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent) else { return nil }
         return NSImage(cgImage: cg, size: CGSize(width: 512, height: 384))
     }

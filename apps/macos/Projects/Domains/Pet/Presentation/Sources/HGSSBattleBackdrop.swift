@@ -91,7 +91,7 @@ struct HGSSBattleBackdrop: View {
 
     @MainActor private static func canvas() -> CGContext? {
         CGContext(data: nil, width: 256, height: 192, bitsPerComponent: 8, bytesPerRow: 256 * 4,
-                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
     }
     @MainActor private static func output(_ context: CGContext) -> NSImage? {
         context.makeImage().map { NSImage(cgImage: $0, size: CGSize(width: 512, height: 384)) }

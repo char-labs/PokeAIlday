@@ -270,7 +270,7 @@ struct HGSSParticleCompositor {
         }
         guard let provider = CGDataProvider(data: Data(rgba) as CFData),
               let cg = CGImage(width: 256, height: 192, bitsPerComponent: 8, bitsPerPixel: 32,
-                bytesPerRow: 1024, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                bytesPerRow: 1024, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                 provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent) else { return nil }
         return NSImage(cgImage: cg, size: CGSize(width: 512, height: 384))
     }

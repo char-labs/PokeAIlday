@@ -36,15 +36,33 @@ struct HGSSMovePaletteTracksTests {
     }
     @MainActor @Test func native74ImageConversionKeepsFiveBitLumaAlphaAndCacheIdentity() throws {
         let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:1,pixelsHigh:1,bitsPerSample:8,
-            samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0))
-        bitmap.setColor(NSColor(deviceRed:1,green:0,blue:0,alpha:0.5),atX:0,y:0)
-        let image = NSImage(size:NSSize(width:1,height:1)); image.addRepresentation(bitmap)
+            samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bitmapFormat:.alphaNonpremultiplied,bytesPerRow:0,bitsPerPixel:0))
+        var input: [UInt] = [255, 0, 0, 128]
+        bitmap.setPixel(&input, atX: 0, y: 0)
+        let image = NSImage(size:NSSize(width:1,height:1)); image.addRepresentation(try #require(bitmap.retagging(with: .sRGB)))
         let converted = HGSSSpritePalette.grayscale(image)
         let cg = try #require(converted.cgImage(forProposedRect:nil,context:nil,hints:nil))
-        let color = try #require(NSBitmapImageRep(cgImage:cg).colorAt(x:0,y:0)?.usingColorSpace(.deviceRGB))
-        #expect(abs(Double(color.redComponent) - 9.0 / 31) < 0.01)
-        #expect(abs(Double(color.alphaComponent) - 0.5) < 0.01)
+        var pixel = [UInt](repeating: 0, count: 4)
+        NSBitmapImageRep(cgImage: cg).getPixel(&pixel, atX: 0, y: 0)
+        #expect(abs(Int(pixel[0]) - 74) <= 1)
+        #expect(abs(Int(pixel[3]) - 128) <= 1)
         #expect(HGSSSpritePalette.grayscale(image) === converted)
+    }
+    @MainActor @Test func paletteImagesKeepAnExplicitSRGBProfile() throws {
+        let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1, pixelsHigh: 1,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        var input: [UInt] = [58, 230, 197, 255]
+        bitmap.setPixel(&input, atX: 0, y: 0)
+        let image = NSImage(size: NSSize(width: 1, height: 1)); image.addRepresentation(try #require(bitmap.retagging(with: .sRGB)))
+        let faded = HGSSSpritePalette.image(image, tint: 0, amount: 0.75)
+        let cg = try #require(faded.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        #expect(cg.colorSpace?.name == CGColorSpace.sRGB)
+        var pixel = [UInt](repeating: 0, count: 4)
+        NSBitmapImageRep(cgImage: cg).getPixel(&pixel, atX: 0, y: 0)
+        for (actual, expected) in zip(pixel.prefix(3), [8, 58, 49]) {
+            #expect(abs(Int(actual) - expected) <= 1)
+        }
     }
     @Test func native74UsesOriginalFiveBitLumaWeights() {
         #expect(HGSSMovePaletteTracks.grayscaleRGB555(31) == (9 | (9 << 5) | (9 << 10)))

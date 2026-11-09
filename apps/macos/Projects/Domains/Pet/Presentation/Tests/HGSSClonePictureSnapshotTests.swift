@@ -73,8 +73,9 @@ struct HGSSClonePictureSnapshotTests {
                     if move == 272 && tick == 25 {
                         #expect(visual.backgroundPaletteFades.last { $0.affects(bank: 0) }?.amount == 12)
                         let background = try #require(scene.normalBackgroundImage?.cgImage(forProposedRect: nil, context: nil, hints: nil))
-                        let sky = try #require(NSBitmapImageRep(cgImage: background).colorAt(x: 120, y: 20)?.usingColorSpace(.deviceRGB))
-                        #expect(sky.greenComponent < 0.25)
+                        var backgroundPixel = [UInt](repeating: 0, count: 4)
+                        try referencePixels(background).getPixel(&backgroundPixel, atX: 120, y: 20)
+                        #expect(backgroundPixel[1] < 64)
                     }
                     let cg = try #require(ImageRenderer(content: scene.environment(\.hgssAssetBundle, bundle)).cgImage)
                     if move == 272 && tick == 25 {
@@ -82,7 +83,7 @@ struct HGSSClonePictureSnapshotTests {
                         var sky = [UInt](repeating: 0, count: 4)
                         pixels.getPixel(&sky, atX: 240, y: 40)
                         // Original reference channels are sRGB; renderer output profiles vary by host.
-                        #expect(abs(Int(sky[0]) - 8) <= 2)
+                        #expect(abs(Int(sky[0]) - 8) <= 2, "Rendered sky: \(sky), profile: \(String(describing: cg.colorSpace))")
                         #expect(abs(Int(sky[1]) - 56) <= 2)
                         #expect(abs(Int(sky[2]) - 49) <= 2)
                         // Original Role Play frame1791: relocated BG3 platform at(240,91).

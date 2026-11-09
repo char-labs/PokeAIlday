@@ -17,20 +17,34 @@ import AppKit
             return result | ((base + (((end - base) * amount) >> 4)) << shift)
         }
     }
+    // NSBitmapImageRep.colorAt reinterprets tagged RGB channels through NSColor.
+    // Read normalized sRGB samples directly before the native five-bit operation.
+    private static func rgb555(_ source: NSBitmapImageRep, x: Int, y: Int) -> (Int, UInt) {
+        var pixel = [UInt](repeating: 0, count: source.samplesPerPixel)
+        source.getPixel(&pixel, atX: x, y: y)
+        let first = source.hasAlpha && source.bitmapFormat.contains(.alphaFirst) ? 1 : 0
+        let alpha = source.hasAlpha ? pixel[first == 1 ? 0 : 3] : 255
+        let divisor = source.hasAlpha && !source.bitmapFormat.contains(.alphaNonpremultiplied) ? max(1, alpha) : 255
+        let value = (0..<3).reduce(0) { result, channel in
+            let component = min(31, Int((Double(pixel[first + channel]) * 31 / Double(divisor)).rounded()))
+            return result | (component << (channel * 5))
+        }
+        return (value, alpha)
+    }
     static func grayscale(_ image: NSImage) -> NSImage {
         let key = "grayscale:\(ObjectIdentifier(image))" as NSString
         if let cached = cache.object(forKey: key) { return cached.tinted }
         guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return image }
-        let source = NSBitmapImageRep(cgImage: cg)
+        guard let source = NSBitmapImageRep(cgImage: cg).converting(to: .sRGB, renderingIntent: .default) else { return image }
         guard let output = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: cg.width, pixelsHigh: cg.height,
-            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return image }
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bitmapFormat: .alphaNonpremultiplied, bytesPerRow: 0, bitsPerPixel: 0) else { return image }
         for y in 0..<cg.height { for x in 0..<cg.width {
-            guard let color = source.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
-            let raw = Int((color.redComponent * 31).rounded()) | (Int((color.greenComponent * 31).rounded()) << 5) | (Int((color.blueComponent * 31).rounded()) << 10)
+            let (raw, alpha) = rgb555(source, x: x, y: y)
             let gray = CGFloat(HGSSMovePaletteTracks.grayscaleRGB555(raw) & 31) / 31
-            output.setColor(NSColor(deviceRed: gray, green: gray, blue: gray, alpha: color.alphaComponent), atX: x, y: y)
+            var pixel = [UInt((gray * 255).rounded()), UInt((gray * 255).rounded()), UInt((gray * 255).rounded()), alpha]
+            output.setPixel(&pixel, atX: x, y: y)
         } }
-        let result = NSImage(size: image.size); result.addRepresentation(output)
+        let result = NSImage(size: image.size); result.addRepresentation(output.retagging(with: .sRGB) ?? output)
         cache.setObject(Entry(source: image, tinted: result), forKey: key, cost: cg.width * cg.height * 4)
         return result
     }
@@ -41,17 +55,17 @@ import AppKit
         let key = "\(ObjectIdentifier(image)):\(tint):\(coefficient)" as NSString
         if let cached = cache.object(forKey: key) { return cached.tinted }
         guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return image }
-        let source = NSBitmapImageRep(cgImage: cg)
+        guard let source = NSBitmapImageRep(cgImage: cg).converting(to: .sRGB, renderingIntent: .default) else { return image }
         guard let output = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: cg.width, pixelsHigh: cg.height,
-            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return image }
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bitmapFormat: .alphaNonpremultiplied, bytesPerRow: 0, bitsPerPixel: 0) else { return image }
         for y in 0..<cg.height { for x in 0..<cg.width {
-            guard let c = source.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
-            let raw = Int((c.redComponent * 31).rounded()) | (Int((c.greenComponent * 31).rounded()) << 5) | (Int((c.blueComponent * 31).rounded()) << 10)
+            let (raw, alpha) = rgb555(source, x: x, y: y)
             let value = blend(raw, with: tint, coefficient: coefficient)
-            output.setColor(NSColor(deviceRed: CGFloat(value & 31) / 31, green: CGFloat((value >> 5) & 31) / 31,
-                blue: CGFloat((value >> 10) & 31) / 31, alpha: c.alphaComponent), atX: x, y: y)
+            var pixel = [0, 5, 10].map { UInt((Double((value >> $0) & 31) * 255 / 31).rounded()) }
+            pixel.append(alpha)
+            output.setPixel(&pixel, atX: x, y: y)
         } }
-        let result = NSImage(size: image.size); result.addRepresentation(output)
+        let result = NSImage(size: image.size); result.addRepresentation(output.retagging(with: .sRGB) ?? output)
         cache.setObject(Entry(source: image, tinted: result), forKey: key, cost: cg.width * cg.height * 4)
         return result
     }
