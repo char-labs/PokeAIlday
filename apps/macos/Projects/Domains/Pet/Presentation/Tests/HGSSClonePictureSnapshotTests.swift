@@ -68,29 +68,33 @@ struct HGSSClonePictureSnapshotTests {
                         frame.opponentOpacity = visual.actorOpacity; frame.playerOpacity = visual.targetOpacity
                     }
                     let scene = HGSSBattleScene(frame: frame, sprite: { _ in nil }, bundle: bundle)
-                    // Original capture roleplay-1791: BG colour57,230,197 becomes8,56,49
-                    // while the copied picture is visible; native33 holds coefficient12.
-                    if move == 272 && tick == 25 {
-                        #expect(visual.backgroundPaletteFades.last { $0.affects(bank: 0) }?.amount == 12)
-                        let background = try #require(scene.normalBackgroundImage?.cgImage(forProposedRect: nil, context: nil, hints: nil))
-                        var backgroundPixel = [UInt](repeating: 0, count: 4)
-                        try referencePixels(background).getPixel(&backgroundPixel, atX: 120, y: 20)
-                        #expect(backgroundPixel[1] < 64)
-                    }
                     let cg = try #require(ImageRenderer(content: scene.environment(\.hgssAssetBundle, bundle)).cgImage)
                     if move == 272 && tick == 25 {
+                        #expect(visual.backgroundPaletteFades.last { $0.affects(bank: 0) }?.amount == 12)
+                        let image = try #require(scene.normalBackgroundImage)
+                        let background = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+                        let native = try referencePixels(background)
                         let pixels = try referencePixels(cg)
-                        var sky = [UInt](repeating: 0, count: 4)
-                        pixels.getPixel(&sky, atX: 240, y: 40)
-                        // Original reference channels are sRGB; renderer output profiles vary by host.
-                        #expect(abs(Int(sky[0]) - 8) <= 2, "Rendered sky: \(sky), profile: \(String(describing: cg.colorSpace))")
-                        #expect(abs(Int(sky[1]) - 56) <= 2)
-                        #expect(abs(Int(sky[2]) - 49) <= 2)
-                        // Original Role Play frame1791: relocated BG3 platform at(240,91).
-                        var platform = [UInt](repeating: 0, count: 4)
-                        pixels.getPixel(&platform, atX: 480, y: 182)
-                        for (actual, expected) in zip(platform.prefix(3), [24, 48, 32]) {
-                            #expect(abs(Int(actual) - expected) <= 2)
+                        // Apply the host's SwiftUI colour conversion to the control too.
+                        // macOS 26 and 27 encode these dark channels differently.
+                        let control = try #require(ImageRenderer(content: Image(nsImage: image)
+                            .resizable().interpolation(.none).frame(width: 512, height: 384)).cgImage)
+                        let reference = try referencePixels(control)
+                        for (point, expected) in [(CGPoint(x: 120, y: 20), [8, 56, 49]),
+                                                  (CGPoint(x: 240, y: 91), [24, 48, 32])] {
+                            var source = [UInt](repeating: 0, count: 4)
+                            native.getPixel(&source, atX: Int(point.x), y: Int(point.y))
+                            // Original Role Play frame1791: check native RGB555 output strictly.
+                            for (actual, channel) in zip(source.prefix(3), expected) {
+                                #expect(abs(Int(actual) - channel) <= 2)
+                            }
+                            var rendered = [UInt](repeating: 0, count: 4)
+                            var baseline = [UInt](repeating: 0, count: 4)
+                            pixels.getPixel(&rendered, atX: Int(point.x) * 2, y: Int(point.y) * 2)
+                            reference.getPixel(&baseline, atX: Int(point.x) * 2, y: Int(point.y) * 2)
+                            for (actual, channel) in zip(rendered.prefix(3), baseline.prefix(3)) {
+                                #expect(abs(Int(actual) - Int(channel)) <= 2, "Scene: \(rendered), control: \(baseline), native: \(source)")
+                            }
                         }
                     }
                     let png = try #require(NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]))
