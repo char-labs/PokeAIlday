@@ -7,6 +7,154 @@ import Testing
 private final class ClonePictureSnapshotResources: NSObject {}
 @MainActor
 struct HGSSClonePictureSnapshotTests {
+    @Test func minimizeHidesTheOriginalPictureInTheRenderedScene() throws {
+        let bundle = Bundle(for: ClonePictureSnapshotResources.self)
+        let receipt = try #require(HGSSOriginalMovePlayback.cached(moveID: 107, bundle: bundle))
+        var frame = BattleAnimationFrame(player: GamePokemon(species: "Charizard", level: 42), opponent: GamePokemon(species: "Venusaur", level: 100))
+        frame.originalMoveID = 107; frame.originalPlayerActs = true; frame.originalFrame = 17
+        frame.originalVisuals = receipt.visualFrame(at: 17)
+        #expect(frame.originalVisuals?.actorOpacity == 0)
+        let scene = HGSSBattleScene(frame: frame, sprite: { _ in nil }, bundle: bundle)
+        #expect(!scene.nativePokepicCommands.contains { $0.polygonID == 0 })
+        let renderer = ImageRenderer(content: scene.environment(\.hgssAssetBundle, bundle)); renderer.scale = 0.5
+        let cg = try #require(renderer.cgImage)
+        var pixel = [UInt](repeating: 0, count: 4)
+        NSBitmapImageRep(cgImage: cg).getPixel(&pixel, atX: 75, y: 96)
+        // Original aligned frame1365: the hidden full-size picture exposes BG3 here.
+        for (actual, expected) in zip(pixel.prefix(3), [172, 238, 139]) {
+            #expect(abs(Int(actual) - expected) <= 2)
+        }
+    }
+
+    @Test func originalReferenceCasesRenderWithPersistentRolePlayBackgroundFade() throws {
+        let bundle = Bundle(for: ClonePictureSnapshotResources.self)
+        let player = GamePokemon(species: "Charizard", level: 42)
+        let opponent = GamePokemon(species: "Venusaur", level: 100)
+        let folder = URL(fileURLWithPath: "/tmp/hgss-original-reference-app")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for move in [104, 107, 193, 272] {
+            for playerActs in [true, false] {
+                let receipt = try #require(HGSSOriginalMovePlayback.cached(moveID: move, actorIsPlayer: playerActs, bundle: bundle))
+                for tick in stride(from: 0, through: min(120, receipt.duration), by: 5) {
+                    var frame = BattleAnimationFrame(player: player, opponent: opponent)
+                    frame.originalMoveID = move; frame.originalPlayerActs = playerActs; frame.originalFrame = tick
+                    let visual = receipt.visualFrame(at: tick)
+                    frame.originalVisuals = visual
+                    if playerActs {
+                        frame.playerX = visual.actorOffset.x; frame.playerY = visual.actorOffset.y
+                        frame.opponentX = visual.targetOffset.x; frame.opponentY = visual.targetOffset.y
+                        frame.playerOpacity = visual.actorOpacity; frame.opponentOpacity = visual.targetOpacity
+                    } else {
+                        frame.opponentX = visual.actorOffset.x; frame.opponentY = visual.actorOffset.y
+                        frame.playerX = visual.targetOffset.x; frame.playerY = visual.targetOffset.y
+                        frame.opponentOpacity = visual.actorOpacity; frame.playerOpacity = visual.targetOpacity
+                    }
+                    let scene = HGSSBattleScene(frame: frame, sprite: { _ in nil }, bundle: bundle)
+                    // Original capture roleplay-1791: BG colour57,230,197 becomes8,56,49
+                    // while the copied picture is visible; native33 holds coefficient12.
+                    if move == 272 && tick == 25 {
+                        #expect(visual.backgroundPaletteFades.last { $0.affects(bank: 0) }?.amount == 12)
+                        let background = try #require(scene.normalBackgroundImage?.cgImage(forProposedRect: nil, context: nil, hints: nil))
+                        let sky = try #require(NSBitmapImageRep(cgImage: background).colorAt(x: 120, y: 20)?.usingColorSpace(.deviceRGB))
+                        #expect(sky.greenComponent < 0.25)
+                    }
+                    let cg = try #require(ImageRenderer(content: scene.environment(\.hgssAssetBundle, bundle)).cgImage)
+                    if move == 272 && tick == 25 {
+                        var sky = [UInt](repeating: 0, count: 4)
+                        NSBitmapImageRep(cgImage: cg).getPixel(&sky, atX: 240, y: 40)
+                        // Compare encoded channels, avoiding NSColor's device/sRGB conversion.
+                        #expect(abs(Int(sky[0]) - 8) <= 2)
+                        #expect(abs(Int(sky[1]) - 56) <= 2)
+                        #expect(abs(Int(sky[2]) - 49) <= 2)
+                        // Original Role Play frame1791: relocated BG3 platform at(240,91).
+                        var platform = [UInt](repeating: 0, count: 4)
+                        NSBitmapImageRep(cgImage: cg).getPixel(&platform, atX: 480, y: 182)
+                        for (actual, expected) in zip(platform.prefix(3), [24, 48, 32]) {
+                            #expect(abs(Int(actual) - expected) <= 2)
+                        }
+                    }
+                    let png = try #require(NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]))
+                    try png.write(to: folder.appendingPathComponent("move-\(move)-\(playerActs ? "player" : "opponent")-\(tick).png"))
+                }
+            }
+        }
+    }
+
+    @Test func doubleTeamAndMinimizeCopyTheTransformedActorOnBothSides() throws {
+        let bundle = Bundle(for: ClonePictureSnapshotResources.self)
+        var actor = GamePokemon(species: "Bulbasaur", level: 42)
+        actor.beginTemporaryBattleForm(copyAllMoves: true)
+        actor.battleSpeciesName = "Venusaur"
+        let target = GamePokemon(species: "Charizard", level: 42)
+        let folder = URL(fileURLWithPath: "/tmp/hgss-visual-audit")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for move in [104, 107] {
+            for playerActs in [true, false] {
+                let receipt = try #require(HGSSOriginalMovePlayback.cached(moveID: move, actorIsPlayer: playerActs, bundle: bundle))
+                let task = try #require(receipt.script.tasks.first { !$0.sprite && [7, 22].contains($0.id) })
+                var frame = BattleAnimationFrame(player: playerActs ? actor : target, opponent: playerActs ? target : actor)
+                let tick = task.frame + (move == 104 ? 5 : 10)
+                let visual = receipt.visualFrame(at: tick)
+                frame.originalMoveID = move; frame.originalPlayerActs = playerActs; frame.originalFrame = tick
+                frame.originalVisuals = visual
+                if playerActs { frame.playerOpacity = visual.actorOpacity; frame.opponentOpacity = visual.targetOpacity }
+                else { frame.opponentOpacity = visual.actorOpacity; frame.playerOpacity = visual.targetOpacity }
+                let scene = HGSSBattleScene(frame: frame, sprite: { _ in nil }, bundle: bundle)
+                let copies = scene.ghostCommands
+                #expect(!copies.isEmpty)
+                let expected = try #require(HGSSBattleSpriteStore.image(name: "Venusaur", back: playerActs, bundle: bundle))
+                let ghosts = try #require(frame.originalVisuals?.ghosts)
+                #expect(copies.count == ghosts.count)
+                for (copy, ghost) in zip(copies, ghosts) {
+                    let tinted = ghost.paletteTone.map { HGSSGhostPalette.shared.image(expected, tone: $0) } ?? expected
+                    #expect(copy.image.tiffRepresentation == tinted.tiffRepresentation)
+                }
+                let cg = try #require(ImageRenderer(content: scene.environment(\.hgssAssetBundle, bundle)).cgImage)
+                let png = try #require(NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]))
+                try png.write(to: folder.appendingPathComponent("move-\(move)-\(playerActs ? "player" : "opponent")-transformed.png"))
+            }
+        }
+    }
+
+    @Test func rolePlayUsesTemporaryGenderForTheCopiedPicture() throws {
+        let bundle = Bundle(for: ClonePictureSnapshotResources.self)
+        var target = GamePokemon(species: "Rhyhorn", level: 42, id: UUID(uuidString: "00000000-0000-0000-0000-0000000000FF")!)
+        #expect(target.gender == .male)
+        target.battleGender = .female
+        let receipt = try #require(HGSSOriginalMovePlayback.cached(moveID: 272, bundle: bundle))
+        let scene = HGSSBattleScene(frame: .init(player: GamePokemon(species: "Charizard", level: 42), opponent: target), sprite: { _ in nil }, bundle: bundle)
+        // Original NARC5: female back offset17, male14.
+        #expect(scene.cloneContext(receipt, at: 0, bundle: bundle).targetActorFacingYOffsetDS == 17)
+    }
+
+    @Test func rolePlayCopyUsesDisplayedSpeciesHeightOnBothSides() throws {
+        let bundle = Bundle(for: ClonePictureSnapshotResources.self)
+        let metadata = try #require(HGSSPokemonPictureMetadata.loadCached(bundle: bundle))
+        let actor = GamePokemon(species: "Charizard", level: 42)
+        var target = GamePokemon(species: "Bulbasaur", level: 42)
+        target.beginTemporaryBattleForm(copyAllMoves: true)
+        target.battleSpeciesName = "Venusaur"
+        target.battleGender = .female
+        for playerActs in [true, false] {
+            let receipt = try #require(HGSSOriginalMovePlayback.cached(moveID: 272, actorIsPlayer: playerActs, bundle: bundle))
+            var frame = BattleAnimationFrame(player: playerActs ? actor : target, opponent: playerActs ? target : actor)
+            let scene = HGSSBattleScene(frame: frame, sprite: { _ in nil }, bundle: bundle)
+            let context = scene.cloneContext(receipt, at: 0, bundle: bundle)
+            let expected = try #require(metadata.record(speciesID: 3)?.spriteYOffset(back: playerActs, female: true))
+            #expect(context.targetActorFacingYOffsetDS == expected)
+            #expect(context.targetActorFacingYOffsetDS != metadata.record(speciesID: 1)?.spriteYOffset(back: playerActs, female: target.gender == .female))
+            let task = try #require(receipt.script.tasks.first { !$0.sprite && $0.id == 70 })
+            frame.originalMoveID = 272; frame.originalPlayerActs = playerActs; frame.originalFrame = task.frame + 5
+            frame.originalVisuals = receipt.visualFrame(at: task.frame + 5)
+            let rendered = HGSSBattleScene(frame: frame, sprite: { _ in nil }, bundle: bundle)
+            let cg = try #require(ImageRenderer(content: rendered.environment(\.hgssAssetBundle, bundle)).cgImage)
+            let png = try #require(NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]))
+            let folder = URL(fileURLWithPath: "/tmp/hgss-visual-audit")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try png.write(to: folder.appendingPathComponent("move-272-\(playerActs ? "player" : "opponent")-transformed.png"))
+        }
+    }
+
     @Test func transformSecondCopyUsesPushedTargetPictureAndFirstCopyStaysOriginal() throws {
         let bundle = Bundle(for: ClonePictureSnapshotResources.self)
         let player = GamePokemon(species: "Charizard", level: 42), opponent = GamePokemon(species: "Venusaur", level: 100)
@@ -54,7 +202,10 @@ struct HGSSClonePictureSnapshotTests {
         #expect(scene.clonePictureImage(sample(first),receipt:receipt)?.tiffRepresentation == oldArt.tiffRepresentation)
         #expect(scene.clonePictureImage(sample(second),receipt:receipt)?.tiffRepresentation == targetArt.tiffRepresentation)
         let idle = HGSSBattleScene(frame:.init(player:player,opponent:opponent),sprite:{ _ in nil },bundle:bundle)
-        #expect(idle.displayImage(player,back:true,tick:0,bundle:bundle)?.tiffRepresentation == targetArt.tiffRepresentation)
+        var expectedIdlePokemon = GamePokemon(species: "Venusaur", level: 42)
+        expectedIdlePokemon.battleGender = player.battleAppearanceGender
+        let expectedIdle = HGSSPokemonEntry.image(pokemon: expectedIdlePokemon, back: true, tick: nil, bundle: bundle) ?? targetArt
+        #expect(idle.displayImage(player,back:true,tick:0,bundle:bundle)?.tiffRepresentation == expectedIdle.tiffRepresentation)
         #expect(player.name == "Charizard")
         let owner = try #require(receipt.script.tasks.first { !$0.sprite && $0.id == 69 })
         frame.originalFrame = owner.frame + 5; frame.originalVisuals = receipt.visualFrame(at: owner.frame + 5)

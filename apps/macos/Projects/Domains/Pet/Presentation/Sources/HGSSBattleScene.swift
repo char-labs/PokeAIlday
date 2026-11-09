@@ -108,14 +108,14 @@ struct HGSSBattleScene: View {
         return playerActs ? playerPoint : opponentPoint
     }
 
-    private var ghostCommands: [HGSSSpritePlaneCompositor.Command] {
+    var ghostCommands: [HGSSSpritePlaneCompositor.Command] {
         let assetBundle = bundle.bundleURL == Bundle.main.bundleURL ? environmentBundle : bundle
         let playerActs = frame.originalPlayerActs ?? true
         let actor = playerActs ? frame.player : frame.opponent
         let point = playerActs ? playerPoint : opponentPoint
         let baseline = playerActs ? HGSSBattleLayout.playerBaseline : HGSSBattleLayout.opponentBaseline
         guard let ghosts = frame.originalVisuals?.ghosts,
-              let source = HGSSBattleSpriteStore.image(name: actor.name, back: playerActs, bundle: assetBundle) else { return [] }
+              let source = HGSSBattleSpriteStore.image(name: actor.battleAppearanceName, back: playerActs, bundle: assetBundle) else { return [] }
         return ghosts.compactMap { ghost in
             guard ghost.blendAlphaA != nil || ghost.opacity > 0 else { return nil }
             var image = ghost.paletteTone.map { HGSSGhostPalette.shared.image(source, tone: $0) } ?? source
@@ -236,7 +236,7 @@ struct HGSSBattleScene: View {
         return pictureImage(choice, receipt: receipt)
     }
 
-    private func cloneContext(_ receipt: HGSSOriginalMovePlayback, at tick: Int, bundle: Bundle) -> HGSSMoveCloneTracks.Context {
+    func cloneContext(_ receipt: HGSSOriginalMovePlayback, at tick: Int, bundle: Bundle) -> HGSSMoveCloneTracks.Context {
         let visual = receipt.visualFrame(at: tick)
         func pose(player: Bool, offset: CGPoint, opacity: Double) -> HGSSMoveCloneTracks.Pose {
             var pokemon = player ? frame.player : frame.opponent
@@ -258,7 +258,10 @@ struct HGSSBattleScene: View {
         let actor = pose(player: receipt.actorIsPlayer, offset: visual.actorOffset, opacity: visual.actorOpacity)
         let target = receipt.targetIsActor ? actor : pose(player: !receipt.actorIsPlayer, offset: visual.targetOffset, opacity: visual.targetOpacity)
         let targetPokemon = receipt.targetIsActor ? (receipt.actorIsPlayer ? frame.player : frame.opponent) : (receipt.actorIsPlayer ? frame.opponent : frame.player)
-        let targetFacing = KantoSpecies.species(named:targetPokemon.name).flatMap { HGSSPokemonPictureMetadata.loadCached(bundle:bundle)?.record(speciesID:$0.dexNumber)?.spriteYOffset(back:receipt.actorIsPlayer,female:targetPokemon.gender == .female) }
+        let targetFacing = KantoSpecies.species(named:targetPokemon.battleAppearanceName).flatMap {
+            HGSSPokemonPictureMetadata.loadCached(bundle:bundle)?.record(speciesID:$0.dexNumber)?
+                .spriteYOffset(back:receipt.actorIsPlayer,female:targetPokemon.battleAppearanceGender == .female)
+        }
         return .init(actorIsPlayer: receipt.actorIsPlayer, actor: actor, target: target, targetIsActor: receipt.targetIsActor,targetActorFacingYOffsetDS:targetFacing)
     }
 
@@ -433,7 +436,7 @@ private extension HGSSBattleScene {
         if let fade = paletteFade(bank:bank) { image = HGSSSpritePalette.image(image,tint:fade.rgb555,amount:Double(fade.amount) / 16) }
         return image
     }
-    var normalBackgroundImage: NSImage? {
+    internal var normalBackgroundImage: NSImage? {
         let offset = frame.originalVisuals?.backgroundOffset ?? .zero
         if offset != .zero, let texture = HGSSBattleBackdrop.texture(bundle:spriteBundle) {
             return HGSSNativeBackgroundSampler.sample(image:backgroundPalette(texture,bank:0),scrollDS:CGPoint(x:offset.x / 2,y:offset.y / 2))
@@ -455,29 +458,7 @@ private extension HGSSBattleScene {
         .modifier(HGSSPlaneBrightness(amount: brightness(for: 4 | 8 | 32)))
     }
     var backgroundStage: some View {
-        ZStack(alignment:.topLeading) {
-            backgroundPixels
-            if let image = platformImage {
-                Image(nsImage:image).resizable().interpolation(.none).frame(width:512,height:384)
-            }
-        }.frame(width:512,height:384)
-    }
-    var sourceBackgroundSample: HGSSMoveBackgrounds.Sample? {
-        guard let receipt = nativeReceipt else { return nil }
-        return receipt.backgroundCatalog?.sample(events:receipt.script.backgrounds,at:frame.originalFrame ?? 0,
-            actorIsPlayer:receipt.actorIsPlayer,targetIsActor:receipt.targetIsActor)
-    }
-    var platformImage: NSImage? {
-        sourceBackgroundSample.map { $0.alpha != nil && $0.foregroundLayer == 2 } == true ? nil : rawPlatformImage
-    }
-    var rawPlatformImage: NSImage? {
-        guard var image = HGSSBattleBackdrop.platformsImage(bundle:spriteBundle) else { return nil }
-        let light = brightness(for:16)
-        if light != 0 { image = HGSSSpritePalette.image(image,tint:light > 0 ? 32767 : 0,amount:abs(light)) }
-        if superpowerSample?.windowEnabled == true, let mask = objectWindowMask {
-            image = HGSSSpritePlaneCompositor.applyWindowMask(image:image,mask:mask,inside:false) ?? image
-        }
-        return image
+        backgroundPixels
     }
     @ViewBuilder var backgroundWithSprites: some View {
         if let image = nativeBackgroundImage ?? compose(backgroundStage, behindActor: true) {
@@ -488,7 +469,7 @@ private extension HGSSBattleScene {
         displayImage(frame.player, back: true, tick: frame.spriteTick, bundle: spriteBundle) != nil
             && displayImage(frame.opponent, back: false, tick: frame.spriteTick, bundle: spriteBundle) != nil
     }
-    var nativePokepicCommands: [HGSSParticleCompositor.PokepicCommand] {
+    internal var nativePokepicCommands: [HGSSParticleCompositor.PokepicCommand] {
         guard usesNativePokepics, leaderFrame?.pokemonVisible != false else { return [] }
         var commands: [HGSSParticleCompositor.PokepicCommand] = []
         // Native PokepicManager slot order: player0 then opponent1.
@@ -633,7 +614,7 @@ private extension HGSSBattleScene {
         var sample = input
         let offset = frame.originalVisuals?.backgroundOffset ?? .zero
         sample.scroll.x += offset.x; sample.scroll.y += offset.y
-        return HGSSMoveBackgroundCompositor.render(sample:sample,base:base,bundle:spriteBundle,raster:raster,platforms:sample.alpha != nil && sample.foregroundLayer == 2 ? rawPlatformImage : nil,
+        return HGSSMoveBackgroundCompositor.render(sample:sample,base:base,bundle:spriteBundle,raster:raster,
             foregroundFade:paletteFade(bank:sample.resource == nil ? 0 : 9),underlayFade:paletteFade(bank:sample.underlayResource == nil ? 0 : 9),
             foregroundGrayscale:sample.resource == nil && frame.originalVisuals?.backgroundPaletteGrayscale == true,
             underlayGrayscale:sample.underlayResource == nil && frame.originalVisuals?.backgroundPaletteGrayscale == true)
@@ -724,7 +705,6 @@ private extension HGSSBattleScene {
         if let mask = objectWindowMask, let black,
            let clipped = HGSSSpritePlaneCompositor.applyWindowMask(image:base,mask:mask,inside:false) { base = merge(BG2Layer(image:clipped,a:16,b:0),over:black) ?? base }
         if !layer.front && layer.priority >= 3 { base = merge(layer,over:base) ?? base }
-        if let platform = platformImage { base = merge(BG2Layer(image:platform,a:16,b:0),over:base) ?? base }
         if !layer.front && layer.priority == 2 { base = merge(layer,over:base) ?? base }
         let behind = spriteCommands(behindActor:true) + cloneCommands(behindParticles:true)
         if !behind.isEmpty { base = HGSSSpritePlaneCompositor.render(base:base,commands:behind,

@@ -114,7 +114,7 @@ struct HGSSMoveBackgrounds: Decodable {
         if motion.palette != nil && cycle == nil { notes.append("Missing original background palette-cycle assets") }
         let indexImages = cycle?.indexImages ?? []
         return Sample(resource: resource, variant: flipped ? 1 : 0,
-            tint: (event?.variables[4, default: 0] ?? 0) == 0 ? 0 : 32767,
+            tint: UInt8(truncatingIfNeeded: event?.variables[4, default: 0] ?? 0) == 0 ? 0 : 32767,
             tintAmount: tintAmount, scroll: motion.scroll, underlayResource: underlay,
             underlayVariant: underlayVariant,
             foregroundLayer: returning && kind == 0 && alpha != nil ? 2 : 3,

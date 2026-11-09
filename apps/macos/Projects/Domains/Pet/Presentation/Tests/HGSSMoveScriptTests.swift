@@ -7,6 +7,43 @@ private final class MoveScriptResources: NSObject {}
 
 @MainActor
 struct HGSSMoveScriptTests {
+    @Test func nativeTaskArgumentsReplaceSharedRegistersForFollowingBackgrounds() throws {
+        let source = HGSSMoveScript(words: [], commands: [
+            .init(offset: 0, opcode: 12, arguments: [8, 99], callback: [], nextOffset: 3),
+            .init(offset: 3, opcode: 45, arguments: [33, 5, 0, 1, 0, 12, 32767], callback: [], nextOffset: 11),
+            .init(offset: 11, opcode: 18, arguments: [22, 1], callback: [], nextOffset: 14),
+            .init(offset: 14, opcode: 4, arguments: [], callback: [], nextOffset: 15)
+        ], diagnostics: [], targetRange: nil)
+        let event = try #require(source.playback(programs: [:]).backgrounds.first)
+        #expect(event.variables[4] == 32767)
+        #expect(event.variables[8, default: 0] == 0)
+        let c = try catalog()
+        let fireBlast = try #require(c.scripts["126"])
+        #expect(fireBlast.playback(programs: c.programs).backgrounds.last?.variables[4] == 264)
+    }
+
+    @Test func arcingEmitterBeginsAtItsUnmodifiedSourcePosition() throws {
+        let task = HGSSMoveScript.TaskEvent(frame: 4, id: 66, arguments: [0, 0, 0, 0, 10, 64], duration: 11)
+        let actor = HGSSParticleSimulation.Vector(x: -10320, y: -6364, z: 64)
+        let target = HGSSParticleSimulation.Vector(x: 10320, y: 2924, z: -5248)
+        //22338 initializes arc position tozero; no cosine update runs at construction.
+        #expect(try #require(task.emitterPosition(at: 4, actor: actor, target: target)).y == actor.y)
+    }
+
+    @Test func commandTraceRetainsRepeatedOffsetsAndLogicalDelayTicks() {
+        let script = HGSSMoveScript(words: [2, 2, 0, 3, 3, 4], commands: [
+            .init(offset: 0, opcode: 2, arguments: [2], callback: [], nextOffset: 2),
+            .init(offset: 2, opcode: 0, arguments: [3], callback: [], nextOffset: 4),
+            .init(offset: 4, opcode: 3, arguments: [], callback: [], nextOffset: 5),
+            .init(offset: 5, opcode: 4, arguments: [], callback: [], nextOffset: 6)
+        ], diagnostics: [], targetRange: nil)
+        let result = script.playback(programs: [:])
+        #expect(result.completed && result.duration == 10)
+        #expect(result.commandFrames[2] == [0, 5])
+        #expect(result.commandFrames[4] == [5, 10])
+        #expect(result.commandFrames[5] == [10])
+    }
+
     private struct Catalog: Decodable {
         let scripts: [String: HGSSMoveScript]
         let programs: [String: HGSSOriginalMoveEffects.Program]

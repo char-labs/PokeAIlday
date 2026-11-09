@@ -55,3 +55,5 @@ The earlier 1474-WAV export/player verification is historical only. Audio is def
 ## CI compiler follow-up
 
 The first remote push run [42391213832](https://github.com/char-labs/pokeAIlday/actions/runs/42391213832) failed to type-check the RGB666→RGB555 optional-coalescing/bit-packing expression in `HGSSMoveBackgroundCompositor`. Split the unchanged channel conversion into explicitly typed red, green, blue and packed intermediates to bound type-inference work. Targeted compositor, palette-cycle and Foresight suites passed13 tests locally (`/tmp/poke-ci-background-typecheck-tests.log`). This is a compiler-portability change, not a new rendering rule; the preceding full7-scheme run remains recorded above.
+
+2026-11-09 correction: the platform-OBJ priority assumption above describes the earlier model. Pinned `BattleSystem_SetBackground` and original captures establish that post-intro platforms are relocated into BG3. The [continued original-frame audit](2026-11-09-original-frame-reference.md) records the corrected exporter/render path and its regression evidence.

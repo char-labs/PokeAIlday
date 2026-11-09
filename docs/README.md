@@ -48,4 +48,6 @@
 
 - [첫 포켓몬 입력·등장 연출](specs/2026-11-06-starter-interaction-polish.md) — 확인 대기, 호버, 미확정 후보 유지.
 
+- [HGSS 전체 타임라인 입자·프레임 비교](qa/2026-11-09-hgss-frame-parity.md) — 관측 상태 일치와 화면 픽셀 일치의 검증 경계.
+
 - [관장전 승리 상금과 지급 대화](specs/2026-11-09-hgss-gym-prize-money.md) — 현재 파티에 HGSS 분류별 계산식 적용, 별도 지급 페이지와 원문 대조 범위.

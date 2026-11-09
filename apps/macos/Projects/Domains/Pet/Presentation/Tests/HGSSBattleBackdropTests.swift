@@ -26,11 +26,12 @@ struct HGSSBattleBackdropTests {
         #expect(try pixel(image, x: 255, y: 191) == [0, 0, 0, 255])
         #expect(HGSSBattleBackdrop.image(bundle: bundle) === image)
     }
-    @MainActor @Test func backgroundAndObjectPlatformsRemainIndependentHardwarePlanes() throws {
+    @MainActor @Test func battleBackgroundContainsRelocatedPlatformsAndRetainsIntroObjectArtwork() throws {
         let bundle = Bundle(for: BattleBackdropResources.self)
         let background = try #require(HGSSBattleBackdrop.backgroundImage(bundle: bundle))
         let platforms = try #require(HGSSBattleBackdrop.platformsImage(bundle: bundle))
-        #expect(try pixel(background, x: 192, y: 88) == [197, 255, 140, 255])
+        // BattleSystem_SetBackground relocates OBJ texels into BG3 before move playback.
+        #expect(try pixel(background, x: 192, y: 88) == [74, 189, 107, 255])
         #expect(try pixel(platforms, x: 192, y: 88) == [74, 189, 107, 255])
         #expect(try pixel(platforms, x: 64, y: 136) == [99, 214, 132, 255])
         #expect(try pixel(platforms, x: 0, y: 0) == [0, 0, 0, 0])

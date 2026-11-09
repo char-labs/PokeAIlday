@@ -1340,7 +1340,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         let windup = original == nil && animatedMove != nil ? 6 : 0
         let playbackClock = ContinuousClock()
         let playbackStart = playbackClock.now
-        let tickNanoseconds: Int64 = original == nil ? 33_333_333 : 16_666_667
+        // Original main-loop tasks advance every two DS VBlanks (nominal30Hz).
+        // Reference Role Play palette callbacks confirm four display frames per delay1 step.
+        let tickNanoseconds: Int64 = 33_333_333
         for tick in 0...(windup + effectFrames + 18) {
             guard !Task.isCancelled else { return }
             var frame = BattleAnimationFrame(player: step.player, opponent: step.opponent)

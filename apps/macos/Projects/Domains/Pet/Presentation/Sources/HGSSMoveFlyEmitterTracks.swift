@@ -15,7 +15,8 @@ enum HGSSMoveFlyEmitterTracks {
         //then262E8 restores the other endpoint's X, leaving a vertical line.
         let from = args[2] == 0 ? 156 : selectedY
         let to = args[2] == 0 ? selectedY : 156
-        let advance = max(0,age - max(0,args[4]) + 1)
+        //262E8 only applies explicit presteps;260F8 consumes the delay before advancing.
+        let advance = max(0,age - max(0,args[4]))
         //A nonzero low16 range sets1c=end+1 in the constructor;260F8's
         //range gate therefore leaves the constructor placement untouched.
         let updates = min(count,presteps + ((end == 0 || end == 255) ? advance : 0))

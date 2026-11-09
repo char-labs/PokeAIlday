@@ -14,7 +14,7 @@ import AppKit
         let amount = max(0, min(16, coefficient))
         return [0, 5, 10].reduce(0) { result, shift in
             let base = (color >> shift) & 31, end = (target >> shift) & 31
-            return result | ((base + ((end - base) * amount >> 4)) << shift)
+            return result | ((base + (((end - base) * amount) >> 4)) << shift)
         }
     }
     static func grayscale(_ image: NSImage) -> NSImage {

@@ -3,6 +3,12 @@ import Testing
 @testable import PetPresentation
 
 struct HGSSMovePaletteTracksTests {
+    @MainActor @Test func intermediatePaletteCoefficientsMultiplyBeforeShifting() {
+        // Original Role Play: RGB555(7,28,24), black coefficient12 -> (1,7,6).
+        let sky = 7 | (28 << 5) | (24 << 10)
+        #expect(HGSSSpritePalette.blend(sky, with: 0, coefficient: 12) == (1 | (7 << 5) | (6 << 10)))
+        #expect(HGSSSpritePalette.blend(0, with: 32767, coefficient: 8) == (15 | (15 << 5) | (15 << 10)))
+    }
     @Test func native33KeepsPaletteBanksSeparateAndStartsAtOriginalColour() throws {
         let normal = try #require(HGSSMovePaletteTracks.sample33(args: [0, 1, 0, 12, 0], at: 0))
         #expect(normal.bankMask == 0xff && normal.amount == 0)

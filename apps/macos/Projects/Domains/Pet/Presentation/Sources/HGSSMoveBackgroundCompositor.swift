@@ -58,20 +58,8 @@ import AppKit
         }
         return result
     }
-    /// OBJ priority3 wins ties with BG3/BG2 priority3. Returning E0B4 instead
-    /// promotes BG2 to priority1, but OBJ is not in BLDALPHA's second-target mask8.
-    static func compositePixel(foreground: Int?, underlay: Int?, platform: Int?,
-                               sample: HGSSMoveBackgrounds.Sample) -> Int? {
-        guard let platform else {
-            return sample.alpha.map { blendRGB6(foreground:foreground,underlay:underlay,alpha:$0) } ?? foreground
-        }
-        if sample.alpha != nil && sample.foregroundLayer == 2 {
-            return foreground ?? platform
-        }
-        return platform
-    }
     static func render(sample: HGSSMoveBackgrounds.Sample, base: NSImage, bundle: Bundle,
-                       raster: [CGPoint]? = nil, platforms: NSImage? = nil, foregroundFade: HGSSMovePaletteTracks.Sample? = nil,
+                       raster: [CGPoint]? = nil, foregroundFade: HGSSMovePaletteTracks.Sample? = nil,
                        underlayFade: HGSSMovePaletteTracks.Sample? = nil, foregroundGrayscale: Bool = false, underlayGrayscale: Bool = false) -> NSImage? {
         func pixels(_ resource: HGSSMoveBackgrounds.Resource?, variant: Int, indexImage: String? = nil) -> Pixels? {
             if let indexImage {
@@ -92,13 +80,6 @@ import AppKit
             cache.setObject(result, forKey: key, cost: result.width * result.height * 8); return result
         }
         guard let foreground = pixels(sample.resource, variant: sample.variant, indexImage: sample.paletteOverride == nil ? nil : sample.paletteIndexImage), let underlay = pixels(sample.underlayResource, variant: sample.underlayVariant, indexImage: sample.underlayPaletteOverride == nil ? nil : sample.underlayPaletteIndexImage) else { return nil }
-        let platformPixels: Pixels? = platforms.flatMap { image in
-            let key = "platform:\(ObjectIdentifier(image))" as NSString
-            if let hit = cache.object(forKey:key) { return hit }
-            guard let value = Pixels(image) else { return nil }
-            cache.setObject(value,forKey:key,cost:value.width * value.height * 8)
-            return value
-        }
         let width = 256, height = 192
         var output = [UInt8](repeating: 0, count: width * height * 4)
         for y in 0..<height {
@@ -134,7 +115,7 @@ import AppKit
                         var faded = 0
                         for shift in [0, 6, 12] {
                             let source = (value >> shift) & 63, to = (target >> shift) & 63
-                            faded |= (source + ((to - source) * coefficient >> 4)) << shift
+                            faded |= (source + (((to - source) * coefficient) >> 4)) << shift
                         }
                         return faded
                     }
@@ -142,10 +123,7 @@ import AppKit
                 }
                 let a = color(foreground, offset: foregroundOffset, palette: sample.paletteOverride,fade:foregroundFade,grayscale:foregroundGrayscale)
                 let b = color(underlay, offset: underlayOffset, palette: sample.underlayPaletteOverride,fade:underlayFade,grayscale:underlayGrayscale)
-                let platform = platformPixels.flatMap { pixels in
-                    pixels.at(x:x * pixels.width / width,y:y * pixels.height / height).map { expandRGB555($0) }
-                }
-                guard let color = compositePixel(foreground:a,underlay:b,platform:platform,sample:sample) else { continue }
+                guard let color = sample.alpha.map({ blendRGB6(foreground:a,underlay:b,alpha:$0) }) ?? a else { continue }
                 let i = (y * width + x) * 4
                 output[i] = UInt8(((color & 63) * 255 + 31) / 63); output[i + 1] = UInt8((((color >> 6) & 63) * 255 + 31) / 63)
                 output[i + 2] = UInt8((((color >> 12) & 63) * 255 + 31) / 63); output[i + 3] = 255

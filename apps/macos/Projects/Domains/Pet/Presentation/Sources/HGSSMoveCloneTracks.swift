@@ -274,6 +274,11 @@ struct HGSSMoveCloneTracks {
             advance(to: event.frame)
             let args = event.args
             if event.nativeTask {
+                if event.opcode == 7 || event.opcode == 22 {
+                    // GhostTracks renders these same source slots; do not also submit static copies.
+                    for slot in 0..<(event.opcode == 7 ? 4 : 3) { clones.removeValue(forKey: slot) }
+                    continue
+                }
                 if event.opcode == 36 {
                     for slot in HGSSMoveManagedShakeTracks.slots(args:args) {
                         guard var clone = clones[slot] else { continue }

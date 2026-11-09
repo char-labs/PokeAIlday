@@ -9,7 +9,139 @@ private final class NativePlaybackResources: NSObject {}
 
 @MainActor
 struct HGSSOriginalMovePlaybackTests {
+    @Test func supersonicReturnsItsPaletteWhenItsTravelEmitterActuallyFinishes() throws {
+        let receipt = try #require(HGSSOriginalMovePlayback.cached(moveID: 48, bundle: bundle))
+        let restoring = try #require(receipt.script.tasks.first { $0.id == 33 && $0.arguments[2] == 12 })
+        #expect(restoring.frame == 55)
+    }
+
     private var bundle: Bundle { Bundle(for: NativePlaybackResources.self) }
+
+    @Test func orbitingEmitterDeletesBeforeUpdatingItsCompletedOrbit() throws {
+        for side in [true, false] {
+            let receipt = try #require(HGSSOriginalMovePlayback.cached(moveID: 463, actorIsPlayer: side, bundle: bundle))
+            //26698 advances the interpolation once during construction. Native seed1
+            //has232 drawn particles at tick72 after the first completed emitter deletion.
+            #expect(receipt.motion.frames[72].count == 232)
+        }
+    }
+
+    @Test func orbitingEmitterPreservesCreationDepthWhenItsCenterChangesSides() throws {
+        for side in [true, false] {
+            let receipt = try #require(HGSSOriginalMovePlayback.cached(moveID: 463, actorIsPlayer: side, bundle: bundle))
+            let first = try #require(receipt.motion.frames[32].first)
+            //26698/26628 write emitter X/Y only. The target-centered orbit does not change Z.
+            #expect(first.emitterPosition.z == (side ? 64 : -5248))
+        }
+    }
+
+    @Test func bulletSeedDeletesTravelEmittersBeforeTheirFinalParticleUpdate() throws {
+        let receipt = try #require(HGSSOriginalMovePlayback.cached(moveID: 331, bundle: bundle))
+        // Pinned original SPL seed1 trace: tick18 has consumed146 RNG steps;
+        // the oldest travel particle is deleted by task65 before alpha animation.
+        var expected: UInt32 = 1
+        for _ in 0..<146 { expected = expected &* 0x5eedf715 &+ 0x1b0cb173 }
+        #expect(receipt.motion.randomStates[18] == expected)
+        let newestSeed = try #require(receipt.motion.frames[20].first)
+        #expect(newestSeed.particle.rotation == 33965)
+    }
+
+    @Test func secretPowerSelectsTheOriginalGrassScriptWithoutReplacingMovePower() throws {
+        let player = GamePokemon(species: "Charizard", level: 42, id: UUID(uuidString: "00000000-0000-0000-0000-0000000000FF")!)
+        let opponent = GamePokemon(species: "Venusaur", level: 100, id: UUID(uuidString: "00000000-0000-0000-0000-0000000001FF")!)
+        let folder = URL(fileURLWithPath: "/tmp/hgss-secret-power-reference")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var records: [[String: Any]] = []
+        for playerActs in [true, false] {
+            let actor = playerActs ? player : opponent, target = playerActs ? opponent : player
+            let secret = try #require(HGSSOriginalMovePlayback.cached(moveID: 290, actorIsPlayer: playerActs,
+                actorFootDistanceDS: HGSSPokemonPictureMetadata.footDistance(pokemon: actor, back: playerActs, bundle: bundle),
+                targetFootDistanceDS: HGSSPokemonPictureMetadata.footDistance(pokemon: target, back: !playerActs, bundle: bundle), movePower: 70,
+                actorPicturePoint: HGSSPokemonPictureMetadata.picturePoint(pokemon: actor, back: playerActs, bundle: bundle),
+                targetPicturePoint: HGSSPokemonPictureMetadata.picturePoint(pokemon: target, back: !playerActs, bundle: bundle),
+                actorShadowHeightDS: HGSSPokemonPictureMetadata.shadowHeight(pokemon: actor, back: playerActs, bundle: bundle),
+                targetShadowHeightDS: HGSSPokemonPictureMetadata.shadowHeight(pokemon: target, back: !playerActs, bundle: bundle),
+                actorDex: playerActs ? 6 : 3, targetDex: playerActs ? 3 : 6, bundle: bundle))
+            let needle = try #require(HGSSOriginalMovePlayback.cached(moveID: 302, actorIsPlayer: playerActs, bundle: bundle))
+            #expect(secret.sourceScriptID == 302 && secret.movePower == 70)
+            #expect(secret.script.emitters.map(\.resourceIndex) == needle.script.emitters.map(\.resourceIndex))
+            #expect(secret.script.commandFrames == needle.script.commandFrames)
+            let peak = secret.motion.frames.indices.max { secret.motion.frames[$0].count < secret.motion.frames[$1].count } ?? 0
+            var samples: [[String: Any]] = []
+            for tick in Set([secret.duration / 4, secret.duration / 2, peak]).sorted() {
+                var frame = BattleAnimationFrame(player: player, opponent: opponent)
+                frame.originalMoveID = 290; frame.originalPlayerActs = playerActs; frame.originalFrame = tick; frame.originalMovePower = 70
+                let visual = secret.visualFrame(at: tick); frame.originalVisuals = visual
+                if playerActs {
+                    frame.playerX = visual.actorOffset.x; frame.playerY = visual.actorOffset.y
+                    frame.opponentX = visual.targetOffset.x; frame.opponentY = visual.targetOffset.y
+                } else {
+                    frame.opponentX = visual.actorOffset.x; frame.opponentY = visual.actorOffset.y
+                    frame.playerX = visual.targetOffset.x; frame.playerY = visual.targetOffset.y
+                }
+                let renderer = ImageRenderer(content: HGSSBattleScene(frame: frame, sprite: { _ in nil }, bundle: bundle).environment(\.hgssAssetBundle, bundle))
+                renderer.scale = 0.5
+                let cg = try #require(renderer.cgImage)
+                let name = "move-290-\(playerActs ? "player" : "opponent")-\(tick)-grass.png"
+                try #require(NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])).write(to: folder.appendingPathComponent(name))
+                samples.append(["tick": tick, "file": name])
+            }
+            records.append(["move": 290, "playerActs": playerActs, "variant": 0, "sourceScriptID": secret.sourceScriptID,
+                "duration": secret.duration, "renderedFrames": samples,
+                "commandFrames": Dictionary(uniqueKeysWithValues: secret.script.commandFrames.map { (String($0.key), $0.value) }),
+                "evidence": "post-fix GRASS renderer; not battle outcome parity"])
+        }
+        try JSONSerialization.data(withJSONObject: records, options: [.prettyPrinted, .sortedKeys]).write(to: folder.appendingPathComponent("manifest.json"))
+    }
+
+    @Test func confusionUsesTheFirstStoredPaletteOnBothSides() throws {
+        let player = GamePokemon(species: "Charizard", level: 42, id: UUID(uuidString: "00000000-0000-0000-0000-0000000000FF")!)
+        let opponent = GamePokemon(species: "Venusaur", level: 100, id: UUID(uuidString: "00000000-0000-0000-0000-0000000001FF")!)
+        let folder = URL(fileURLWithPath: "/tmp/hgss-confusion-reference")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var records: [[String: Any]] = []
+        for playerActs in [true, false] {
+            let actor = playerActs ? player : opponent, target = playerActs ? opponent : player
+            let secret = try #require(HGSSOriginalMovePlayback.cached(moveID: 93, actorIsPlayer: playerActs,
+                actorFootDistanceDS: HGSSPokemonPictureMetadata.footDistance(pokemon: actor, back: playerActs, bundle: bundle),
+                targetFootDistanceDS: HGSSPokemonPictureMetadata.footDistance(pokemon: target, back: !playerActs, bundle: bundle), movePower: 50,
+                actorPicturePoint: HGSSPokemonPictureMetadata.picturePoint(pokemon: actor, back: playerActs, bundle: bundle),
+                targetPicturePoint: HGSSPokemonPictureMetadata.picturePoint(pokemon: target, back: !playerActs, bundle: bundle),
+                actorShadowHeightDS: HGSSPokemonPictureMetadata.shadowHeight(pokemon: actor, back: playerActs, bundle: bundle),
+                targetShadowHeightDS: HGSSPokemonPictureMetadata.shadowHeight(pokemon: target, back: !playerActs, bundle: bundle),
+                actorDex: playerActs ? 6 : 3, targetDex: playerActs ? 3 : 6, bundle: bundle))
+            let peak = secret.motion.frames.indices.max { secret.motion.frames[$0].count < secret.motion.frames[$1].count } ?? 0
+            var samples: [[String: Any]] = []
+            for tick in Set([secret.duration / 4, secret.duration / 2, peak]).sorted() {
+                var frame = BattleAnimationFrame(player: player, opponent: opponent)
+                frame.originalMoveID = 93; frame.originalPlayerActs = playerActs; frame.originalFrame = tick; frame.originalMovePower = 50
+                let visual = secret.visualFrame(at: tick); frame.originalVisuals = visual
+                if playerActs {
+                    frame.playerX = visual.actorOffset.x; frame.playerY = visual.actorOffset.y
+                    frame.opponentX = visual.targetOffset.x; frame.opponentY = visual.targetOffset.y
+                } else {
+                    frame.opponentX = visual.actorOffset.x; frame.opponentY = visual.actorOffset.y
+                    frame.playerX = visual.targetOffset.x; frame.playerY = visual.targetOffset.y
+                }
+                let renderer = ImageRenderer(content: HGSSBattleScene(frame: frame, sprite: { _ in nil }, bundle: bundle).environment(\.hgssAssetBundle, bundle))
+                renderer.scale = 0.5
+                let cg = try #require(renderer.cgImage)
+                if tick == secret.duration / 2 {
+                    var pixel = [UInt](repeating: 0, count: 4)
+                    NSBitmapImageRep(cgImage: cg).getPixel(&pixel, atX: 128, y: 20)
+                    #expect(pixel.prefix(3).allSatisfy { $0 < 40 })
+                }
+                let name = "move-93-\(playerActs ? "player" : "opponent")-\(tick)-first16.png"
+                try #require(NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])).write(to: folder.appendingPathComponent(name))
+                samples.append(["tick": tick, "file": name])
+            }
+            records.append(["move": 93, "playerActs": playerActs, "variant": 0, "sourceScriptID": secret.sourceScriptID,
+                "duration": secret.duration, "renderedFrames": samples,
+                "commandFrames": Dictionary(uniqueKeysWithValues: secret.script.commandFrames.map { (String($0.key), $0.value) }),
+                "evidence": "post-fix first-stored-palette renderer; not battle outcome parity"])
+        }
+        try JSONSerialization.data(withJSONObject: records, options: [.prettyPrinted, .sortedKeys]).write(to: folder.appendingPathComponent("manifest.json"))
+    }
 
     @Test func allMoveScriptsProduceReceiptsForBothSidesAndReportActualGaps() throws {
         var results: [[String: Any]] = []
@@ -26,8 +158,11 @@ struct HGSSOriginalMovePlaybackTests {
                         actorPicturePoint:HGSSPokemonPictureMetadata.picturePoint(pokemon:actorIsPlayer ? player : opponent,back:actorIsPlayer,bundle:bundle),
                         targetPicturePoint:HGSSPokemonPictureMetadata.picturePoint(pokemon:actorIsPlayer ? opponent : player,back:!actorIsPlayer,bundle:bundle),
                         actorShadowHeightDS:HGSSPokemonPictureMetadata.shadowHeight(pokemon:actorIsPlayer ? player : opponent,back:actorIsPlayer,bundle:bundle),
-                        targetShadowHeightDS:HGSSPokemonPictureMetadata.shadowHeight(pokemon:actorIsPlayer ? opponent : player,back:!actorIsPlayer,bundle:bundle),bundle:bundle))
-                    #expect(!playback.diagnostics.contains { $0.hasPrefix("Unimplemented visual task") }, "Missing native move \(id) on player side \(actorIsPlayer)")
+                        targetShadowHeightDS:HGSSPokemonPictureMetadata.shadowHeight(pokemon:actorIsPlayer ? opponent : player,back:!actorIsPlayer,bundle:bundle),
+                        actorDex: KantoSpecies.species(named: actorIsPlayer ? player.name : opponent.name)?.dexNumber,
+                        targetDex: KantoSpecies.species(named: actorIsPlayer ? opponent.name : player.name)?.dexNumber, bundle:bundle))
+                    #expect(!playback.diagnostics.contains { $0.hasPrefix("Unimplemented") || $0.contains(" is unsupported") },
+                        "Missing move \(id), variant \(variant), player side \(actorIsPlayer): \(playback.diagnostics)")
                     #expect(playback.script.completed, "Move \(id), variant \(variant) did not finish decoding")
                     #expect(playback.duration > 0 && playback.duration < 7200)
                     #expect(playback.motion.frames.joined().allSatisfy { sample in

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Rasterize original HGSS NARC7 text BG tilemaps without replacing their artwork."""
 import hashlib
+import argparse
 import json
 import re
 import runpy
@@ -36,11 +37,11 @@ def raster(char, banks, scr):
             # Text backgrounds store 32x32-tile screen blocks, not a linear 64-tile row.
             block = (ty // 32) * (width // 256) + tx // 32
             entry = entries[block * 1024 + (ty % 32) * 32 + tx % 32]
-            tile, bank = entry & 1023, entry >> 12
+            tile = entry & 1023
             assert tile * 32 + 32 <= len(char['data'])
             # Loader copies just one palette (32 bytes) into hardware bank9.
             # BG maps may use bank9 while the original NCLR bank is numbered0.
-            colors = banks.get(bank, next(iter(banks.values())))
+            colors = next(iter(banks.values()))
             for y in range(8):
                 for x in range(8):
                     sx, sy = (7-x if entry & 1024 else x), (7-y if entry & 2048 else y)
@@ -52,6 +53,14 @@ def raster(char, banks, scr):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--self-test', action='store_true')
+    if parser.parse_args().self_test:
+        image = raster(dict(depth=4, data=bytes([0x11]) * 32),
+                       {0: [0, 31] + [0] * 14, 9: [0, 31 << 5] + [0] * 14}, (8, 8, [0x9000]))
+        assert image.getpixel((0, 0)) == (255, 0, 0, 255)
+        print('First stored palette / hardware bank9 self-test PASS')
+        return
     CACHE.mkdir(parents=True, exist_ok=True); OUT.mkdir(parents=True, exist_ok=True)
     path = CACHE / 'background-7.narc'
     if not path.exists(): path.write_bytes(urlopen(f'https://raw.githubusercontent.com/pret/pokeheartgold/{PIN}/files/a/0/0/7').read())
@@ -78,7 +87,8 @@ def main():
             image.save(OUT/f'{name}.png')
             variants.append(dict(image=name,width=image.width,height=image.height,screenID=scrid))
         resources[str(group)] = dict(characterID=charid,paletteID=palid,variants=variants)
-    result=dict(version=1,sourceCommit=PIN,sourceSHA256=hashlib.sha256(data).hexdigest(),archiveCount=len(members),resources=resources,moves=moves,diagnostics=diagnostics)
+    result=dict(version=1,sourceCommit=PIN,sourceSHA256=hashlib.sha256(data).hexdigest(),archiveCount=len(members),resources=resources,moves=moves,diagnostics=diagnostics,
+                paletteLoad=dict(sourceColorOffset=0,colorCount=16,destinationBank=9))
     (OUT/'HGSSMoveBackgrounds.json').write_text(json.dumps(result,ensure_ascii=False,separators=(',',':'))+'\n')
     print(f'Exported {len(resources)} background groups / {sum(len(r["variants"]) for r in resources.values())} original tilemaps for {len(moves)} scripts')
 

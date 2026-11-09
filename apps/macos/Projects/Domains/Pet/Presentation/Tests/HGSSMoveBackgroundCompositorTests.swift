@@ -4,6 +4,24 @@ import Testing
 
 @MainActor
 struct HGSSMoveBackgroundCompositorTests {
+    @Test func transitionColorUsesTheNativeByteRegister() throws {
+        let catalog = HGSSMoveBackgrounds(version: 1, sourceCommit: "fixture", resources: [:])
+        for (value, expected) in [(256, 0), (264, 32767)] {
+            let event = HGSSMoveScript.BackgroundEvent(frame: 0, opcode: 18, arguments: [22, 1], variables: [4: value])
+            let sample = try #require(catalog.sample(events: [event], at: 0, actorIsPlayer: true, targetIsActor: false))
+            #expect(sample.tint == expected)
+        }
+    }
+
+    @Test func intermediateTintAlsoDarkensTheRGB6BackdropPath() throws {
+        let base = try image([57, 230, 197, 255], width: 1)
+        let sample = HGSSMoveBackgrounds.Sample(resource: nil, variant: 0, tint: 0, tintAmount: 0.75, scroll: .zero)
+        let rendered = try #require(HGSSMoveBackgroundCompositor.render(sample: sample, base: base, bundle: .main))
+        let value = try pixel(rendered, x: 0)
+        #expect(value[0] < 20 && value[1] < 65 && value[2] < 60)
+        #expect(value[3] == 255)
+    }
+
     private func image(_ pixels: [UInt8], width: Int, height: Int = 1) throws -> NSImage {
         let provider = try #require(CGDataProvider(data: Data(pixels) as CFData))
         let cg = try #require(CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
@@ -35,38 +53,26 @@ struct HGSSMoveBackgroundCompositorTests {
         .init(characterID: 0, paletteID: 0, variants: [.init(image: name, width: width, height: 1, screenID: 0)])
     }
 
-    @Test func returningPriorityOneBg2OccludesPlatformsWithoutBlendingUnselectedObj() {
-        var sample = HGSSMoveBackgrounds.Sample(resource:nil,variant:0,tint:0,tintAmount:0,scroll:.zero)
+    @Test func replacementAndReturnBlendTheRelocatedPlatformAsPartOfBG3() throws {
+        // Red is a relocated platform texel, blue the adjacent original BG3 texel.
+        let base = try image([255,0,0,255, 0,0,255,255], width: 2)
+        let effect = try image([0,255,0,255, 0,255,0,255], width: 2)
+        let (assets, _) = try bundle(image: effect, name: "replacement")
+        let replacement = resource("replacement")
+        var sample = HGSSMoveBackgrounds.Sample(resource: replacement, variant: 0, tint: 0, tintAmount: 0, scroll: .zero)
+        sample.alpha = .init(foreground: 8, underlay: 8, complete: false)
+        let entering = try #require(HGSSMoveBackgroundCompositor.render(sample: sample, base: base, bundle: assets))
+        let platform = try pixel(entering, x: 0), field = try pixel(entering, x: 1)
+        #expect((120...130).contains(platform[0]) && (120...130).contains(platform[1]) && platform[2] == 0)
+        #expect(field[0] == 0 && (120...130).contains(field[1]) && (120...130).contains(field[2]))
+        sample = .init(resource: nil, variant: 0, tint: 0, tintAmount: 0, scroll: .zero,
+                       underlayResource: replacement, alpha: .init(foreground: 8, underlay: 8, complete: false))
         sample.foregroundLayer = 2; sample.underlayLayer = 3
-        sample.alpha = .init(foreground:8,underlay:8,complete:false)
-        // E0B4 selects BG2(priority1) then OBJ(priority3), not underlying BG3.
-        // OBJ is absent from second target8, so the BG2 pixel remains unblended.
-        #expect(HGSSMoveBackgroundCompositor.compositePixel(foreground:62,underlay:62 << 6,
-            platform:62 << 12,sample:sample) == 62)
-        #expect(HGSSMoveBackgroundCompositor.compositePixel(foreground:nil,underlay:62 << 6,
-            platform:62 << 12,sample:sample) == 62 << 12)
-        let expected = HGSSMoveBackgroundCompositor.blendRGB6(foreground:62,underlay:62 << 6,alpha:sample.alpha!)
-        #expect(HGSSMoveBackgroundCompositor.compositePixel(foreground:62,underlay:62 << 6,
-            platform:nil,sample:sample) == expected)
-        sample.foregroundLayer = 3; sample.underlayLayer = 2
-        #expect(HGSSMoveBackgroundCompositor.compositePixel(foreground:62,underlay:62 << 6,
-            platform:62 << 12,sample:sample) == 62 << 12)
-        sample.alpha = nil
-        #expect(HGSSMoveBackgroundCompositor.compositePixel(foreground:62,underlay:nil,
-            platform:62 << 12,sample:sample) == 62 << 12)
-    }
-
-    @Test func platformInputParticipatesInNativeBackgroundPlaneSelection() throws {
-        let base = try image([0,0,255,255],width:1)
-        let platform = try image([255,0,0,255],width:1)
-        var sample = HGSSMoveBackgrounds.Sample(resource:nil,variant:0,tint:0,tintAmount:0,scroll:.zero)
-        sample.foregroundLayer = 2; sample.underlayLayer = 3
-        sample.alpha = .init(foreground:8,underlay:8,complete:false)
-        let returning = try #require(HGSSMoveBackgroundCompositor.render(sample:sample,base:base,bundle:.main,platforms:platform))
-        #expect(try pixel(returning,x:0) == [0,0,255,255])
-        sample.alpha = nil; sample.foregroundLayer = 3
-        let steady = try #require(HGSSMoveBackgroundCompositor.render(sample:sample,base:base,bundle:.main,platforms:platform))
-        #expect(try pixel(steady,x:0) == [251,0,0,255])
+        let returning = try #require(HGSSMoveBackgroundCompositor.render(sample: sample, base: base, bundle: assets))
+        #expect(try pixel(returning, x: 0) == platform)
+        sample = .init(resource: replacement, variant: 0, tint: 0, tintAmount: 0, scroll: .zero)
+        let steady = try #require(HGSSMoveBackgroundCompositor.render(sample: sample, base: base, bundle: assets))
+        #expect(try pixel(steady, x: 0) == [0,251,0,255])
     }
 
     @Test func blendRetainsOddRGB6AndIndependentCoefficients() {

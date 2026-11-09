@@ -66,3 +66,16 @@ macOS는 레벨·진화 변경을 감지해 `refreshLearning` 명령을 요청�
 클라이언트는 서버 receipt의 상성·급소·명중 실패·랭크 변화 이벤트를 그대로 재생한다. 빗나가거나 무효인 공격에 타격 이펙트를 만들지 않는다. 랭크 변화에는 상승/하락 이펙트와 실제 변화량을 표시한다.
 
 참고: [PokéAPI 문서](https://pokeapi.co/docs/v2), [고정 CSV 원본](https://github.com/PokeAPI/pokeapi/tree/e5b79b2e15d7c50735a945936afd4cd1cfd94eae/data/v2/csv), [Smogon 4세대 계산 구현](https://github.com/smogon/damage-calc/blob/master/calc/src/mechanics/gen4.ts), [원본 배틀 스크립트](https://github.com/pret/pokeheartgold/tree/master/files/battledata/script).
+
+[원작 프레임 비교 후속](../qa/2026-11-09-original-frame-reference.md): 해시가 일치하는 원본 빌드와 별도 초기화 도구로 네 기술의 양쪽 방향 7,200프레임을 확보했다. 역할의 원작 배경 픽셀에서 드러난 중간 팔레트 계수의 Swift 연산 우선순위 오류를 수정했다. 전체467개 기술·변형·결과의 프레임 일치는 아직 미검증이다.
+
+원작 기술 스크립트의 재생은 두 VBlank당 한 메인 태스크 틱인 명목30Hz에 맞춘다. 원작 역할 팔레트 캡처의 네 화면 프레임 간격과 메인 루프 대기 순서로 확인했으며, 과거60Hz 재생 경로를 수정한다. 전투 결과·스크립트 프레임 번호·교체/등장 시계는 바꾸지 않는다.
+
+Original-reference corrections: post-intro platforms are pixels in BG3, so they share its palette/scroll/replacement path. Animated native ghost tracks own Double Team/Minimize clone slots. Secret Power uses original grass-field script302 with its own move power. Move-background palette loading copies the first16 stored colours into bank9, including Confusion's dark group20 palette. [Expanded reference evidence](../qa/2026-11-09-original-frame-reference.md) covers978 renderer contexts; full combat-outcome and pixel parity remain unverified.
+
+Selected [actual combat-outcome verification](../qa/2026-11-09-hgss-combat-outcome-reference.md) confirms miss/type-immunity animation gating. That audit initially demonstrated aggregated multi-hit damage. The [per-hit correction](../specs/2026-11-09-hgss-multi-hit-playback.md) now resolves independent hit damage and records ordered per-hit HP/substitute states on one dialogue page; PP and move-finish bookkeeping occur once. Presentation replays the immutable hit steps and stops at KO; Endure still records zero-HP-delta hits. Matched presentation RNG and separate display-phase hypotheses reduce selected particle differences but do not establish full frame parity.
+
+
+[전체 타임라인 입자·타이밍 검증](../qa/2026-11-09-hgss-frame-parity.md): SE 대기 시간의60→30Hz 단위 변환, 이동 방출기의 종료 순서, 곡선 시작 좌표, 회전 깊이·종료와 공중날기 초기 이동을 보정했다. 선정 장면의 모든 틱을 비교하며, 전체467개 기술의 픽셀 일치와 정확한 소리·울음 종료 시점은 여전히 검증 중이다.
+
+후속 보정은 네이티브 태스크의 공용 인자 레지스터 덮어쓰기와 실제 방출기 종료에 따른 대기를 재현한다. 초음파·화염방사·마그마스톰의 배경 복귀 시점, 불대문자의 흰색 복귀를 수정했다. 원본 시트554개는 ROM 픽셀과 일치하며, 남은 가장자리·그래픽 평면 지연과 정확한 SE/울음 대기 시간은 [동일 QA 기록](../qa/2026-11-09-hgss-frame-parity.md)의 미완료 항목으로 유지한다.

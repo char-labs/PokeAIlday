@@ -14,13 +14,18 @@ struct HGSSAllMoveRendererSmokeTests {
         let bundle = Bundle(for: AllMoveRendererResources.self)
         let folder = URL(fileURLWithPath: "/tmp/hgss-all-move-renderer-smoke", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let player = GamePokemon(species: "Charizard", level: 42), opponent = GamePokemon(species: "Venusaur", level: 100)
+        let player = GamePokemon(species: "Charizard", level: 42, id: UUID(uuidString: "00000000-0000-0000-0000-0000000000FF")!)
+        let opponent = GamePokemon(species: "Venusaur", level: 100, id: UUID(uuidString: "00000000-0000-0000-0000-0000000001FF")!)
         let baseline = try render(BattleAnimationFrame(player: player, opponent: opponent), bundle: bundle).pixels
+        let catalog = try #require(HGSSOriginalMoveEffects.loadCached(bundle: bundle))
+        let branchingMoves = Set((catalog.scripts ?? [:]).filter { $0.value.commands.contains { [13, 14].contains($0.opcode) } }.keys)
         var manifest: [[String: Any]] = []
         for id in 1...467 {
-            for playerActs in [true, false] {
+            let variants = branchingMoves.contains(String(id)) ? [0, 1] : [0]
+            let contexts = [true, false].flatMap { side in variants.map { (side, $0) } }
+            for (playerActs, variant) in contexts {
                 let actor = playerActs ? player : opponent, target = playerActs ? opponent : player
-                let receipt = try #require(HGSSOriginalMovePlayback.cached(moveID: id, actorIsPlayer: playerActs,
+                let receipt = try #require(HGSSOriginalMovePlayback.cached(moveID: id, actorIsPlayer: playerActs, animationVariant: variant,
                     actorFootDistanceDS: HGSSPokemonPictureMetadata.footDistance(pokemon: actor, back: playerActs, bundle: bundle),
                     targetFootDistanceDS: HGSSPokemonPictureMetadata.footDistance(pokemon: target, back: !playerActs, bundle: bundle),
                     actorPicturePoint: HGSSPokemonPictureMetadata.picturePoint(pokemon: actor, back: playerActs, bundle: bundle),
@@ -56,6 +61,7 @@ struct HGSSAllMoveRendererSmokeTests {
                 for tick in Set(ticks).sorted() {
                     var frame = BattleAnimationFrame(player: player, opponent: opponent)
                     frame.originalMoveID = id; frame.originalPlayerActs = playerActs; frame.originalFrame = tick
+                    frame.originalAnimationVariant = variant
                     let visual = receipt.visualFrame(at: tick)
                     frame.originalVisuals = visual
                     if playerActs {
@@ -72,7 +78,8 @@ struct HGSSAllMoveRendererSmokeTests {
                         let offset = pixel * 4
                         if result.pixels[offset..<offset + 4] != baseline[offset..<offset + 4] { changed += 1 }
                     }
-                    let name = "move-\(id)-\(playerActs ? "player" : "opponent")-\(tick).png"
+                    let suffix = variant == 0 ? "" : "-v\(variant)"
+                    let name = "move-\(id)-\(playerActs ? "player" : "opponent")-\(tick)\(suffix).png"
                     try #require(result.bitmap.representation(using: .png, properties: [:])).write(to: folder.appendingPathComponent(name))
                     let live = receipt.samples(at: tick).filter { $0.particle.opacity > 0 }
                     let projected = live.compactMap { sample in receipt.projection(for: sample, at: tick).project(sample.particle.emitterPosition + sample.particle.position) }
@@ -80,7 +87,10 @@ struct HGSSAllMoveRendererSmokeTests {
                     records.append(["tick": tick, "changedStagePixels": changed, "particleCount": receipt.samples(at: tick).count,
                         "positiveAlphaParticles": live.count, "particleCentersInsideStage": inside.count, "file": name])
                 }
-                manifest.append(["move": id, "playerActs": playerActs, "variant": 0, "duration": receipt.duration,
+                manifest.append(["move": id, "playerActs": playerActs, "variant": variant, "duration": receipt.duration,
+                    "sourceScriptID": receipt.sourceScriptID,
+                    "playerGender": player.gender.rawValue, "opponentGender": opponent.gender.rawValue,
+                    "commandFrames": Dictionary(uniqueKeysWithValues: receipt.script.commandFrames.map { (String($0.key), $0.value) }),
                     "renderedFrames": records, "diagnostics": receipt.diagnostics,
                     "evidence": "actual-scene-renderer-smoke; not combat E2E or original-video parity"])
                 // Persist after every move so an interruption still leaves reviewable evidence.
@@ -88,7 +98,7 @@ struct HGSSAllMoveRendererSmokeTests {
                     .write(to: folder.appendingPathComponent("manifest.json"), options: .atomic)
             }
         }
-        #expect(manifest.count == 934)
+        #expect(manifest.count == 934 + branchingMoves.count * 2)
     }
 
     private func render(_ frame: BattleAnimationFrame, bundle: Bundle) throws -> (bitmap: NSBitmapImageRep, pixels: [UInt8]) {

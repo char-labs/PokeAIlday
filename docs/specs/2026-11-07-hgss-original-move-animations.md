@@ -57,3 +57,30 @@
 ## Audio deferred — 2026-11-08 user decision
 
 Audio playback is outside the current release scope. Do not bundle WAV/SDAT files in the app or DMG. Preserve the exporter and dormant playback code for future work; generated clips live only in ignored `build/hgss-deferred-audio`. The shipping `HGSSMoveTiming.json` retains script wait lengths without audio playback. This decision supersedes earlier audio completion checklist items.
+
+## 2026-11-09 현행 검사
+
+[후속 검사](../qa/2026-11-09-battle-follow-ups.md): 1,868개 문맥에서 모든 미구현/미지원 명령 진단을 검사하고 양측467개 기술을 실제 렌더링했다. 네이티브/2D/래스터/윈도·깊이/polygonID 경로의 과거 미이식 목록은 현재 코드와 구분한다. 팔레트·전환·일부 순서의 원작 프레임 검증과 전체 원작 영상 대조는 남아 있으며, 음향 보류는 유지한다.
+
+2026-11-09 추가 점검은 기존 승인된 원작 연출 범위에서 진행한다. 역할놀이의 복제 위치는 복제되는 외형의 종·성별 높이 정보와 일치해야 하며, 원래 개체 이름과 임시 외형을 혼동하지 않는다. 전투 결과와 저장·난수는 바꾸지 않는다. 팔레트·전환의 소스 상태 검사와 원작 영상 프레임 대조 증거는 구분한다.
+
+같은 임시 외형 일관성은 분신·작아지기의 복제 스프라이트에도 적용한다. 본체의 표시 외형과 잔상의 원본 그림이 다른 종으로 갈라지지 않도록 한다.
+
+[2026-11-09 추가 시각 점검](../qa/2026-11-09-move-visual-audit.md)에 임시 외형 복제 오류의 재현·수정 및 원작 프레임 비교의 남은 조건을 기록한다.
+
+[원작 프레임 비교 후속](../qa/2026-11-09-original-frame-reference.md): 해시가 일치하는 원본 빌드와 별도 초기화 도구로 네 기술의 양쪽 방향 7,200프레임을 확보했다. 역할의 원작 배경 픽셀에서 드러난 중간 팔레트 계수의 Swift 연산 우선순위 오류를 수정했다. 전체467개 기술·변형·결과의 프레임 일치는 아직 미검증이다.
+
+원작 기술 스크립트의 재생은 두 VBlank당 한 메인 태스크 틱인 명목30Hz에 맞춘다. 원작 역할 팔레트 캡처의 네 화면 프레임 간격과 메인 루프 대기 순서로 확인했으며, 과거60Hz 재생 경로를 수정한다. 전투 결과·스크립트 프레임 번호·교체/등장 시계는 바꾸지 않는다.
+
+### Additional observed reference evidence
+
+The [expanded original-reference audit](../qa/2026-11-09-original-frame-reference.md) covers978 controlled renderer contexts. Shared rendering now follows original post-intro BG3 platform relocation, native ghost-slot ownership, grass-field Secret Power script selection and first-stored16-colour move-background palette loading. These corrections implement existing original-animation intent. Controlled renderer coverage does not close full pixel or battle-outcome acceptance.
+
+The [actual combat-outcome audit](../qa/2026-11-09-hgss-combat-outcome-reference.md) observes agreement for selected miss/type-immunity gating and a confirmed failure for per-hit multi-hit presentation. The all-outcome acceptance checkbox remains open. This is observed implementation evidence, not a relaxation of approved original-behavior intent.
+
+The later [per-hit receipt correction](2026-11-09-hgss-multi-hit-playback.md) addresses that demonstrated fixed-two/variable aggregation failure with immutable per-hit state and one dialogue page. [Correction evidence](../qa/2026-11-09-hgss-multi-hit-playback.md) separates automated hit sequencing and native UI checks from still-open original pixel/timing parity.
+
+
+[전체 타임라인 입자·타이밍 검증](../qa/2026-11-09-hgss-frame-parity.md): SE 대기 시간의60→30Hz 단위 변환, 이동 방출기의 종료 순서, 곡선 시작 좌표, 회전 깊이·종료와 공중날기 초기 이동을 보정했다. 선정 장면의 모든 틱을 비교하며, 전체467개 기술의 픽셀 일치와 정확한 소리·울음 종료 시점은 여전히 검증 중이다.
+
+후속 보정은 네이티브 태스크의 공용 인자 레지스터 덮어쓰기와 실제 방출기 종료에 따른 대기를 재현한다. 초음파·화염방사·마그마스톰의 배경 복귀 시점, 불대문자의 흰색 복귀를 수정했다. 원본 시트554개는 ROM 픽셀과 일치하며, 남은 가장자리·그래픽 평면 지연과 정확한 SE/울음 대기 시간은 [동일 QA 기록](../qa/2026-11-09-hgss-frame-parity.md)의 미완료 항목으로 유지한다.

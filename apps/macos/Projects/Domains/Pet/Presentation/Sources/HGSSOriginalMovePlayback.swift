@@ -26,6 +26,7 @@ struct HGSSOriginalMovePlayback {
     let actorFootDistanceDS: Double?
     let targetFootDistanceDS: Double?
     let movePower: Int?
+    let sourceScriptID: Int
     let diagnostics: [String]
     private let cameraTracks: [String: [CameraEvent]]
     var duration: Int { max(1, script.duration, motion.duration) }
@@ -58,12 +59,14 @@ struct HGSSOriginalMovePlayback {
         let key = "\(bundle.bundlePath):\(moveID):\(actorIsPlayer):\(animationVariant):\(actor):\(target):\(String(describing: actorFootDistanceDS)):\(String(describing: targetFootDistanceDS)):\(String(describing: movePower)):\(String(describing: actorPicturePoint)):\(String(describing: targetPicturePoint)):\(String(describing: actorShadowHeightDS)):\(String(describing: targetShadowHeightDS)):\(String(describing: actorDex)):\(String(describing: targetDex))"
         if let current, current.key == key { return current.value }
         if let hit = cache.object(forKey: key as NSString) { current = hit; return hit.value }
+        // C01C/34C64 redirects Secret Power to Needle Arm on the app's fixed GRASS terrain2.
+        let sourceScriptID = moveID == 290 ? 302 : moveID
         guard let catalog = HGSSOriginalMoveEffects.loadCached(bundle: bundle),
-              let source = catalog.scripts?[String(moveID)] else { return nil }
+              let source = catalog.scripts?[String(sourceScriptID)] else { return nil }
         if spriteCatalogs[bundle.bundlePath] == nil { spriteCatalogs[bundle.bundlePath] = HGSSMoveSpriteEffects.load(bundle: bundle) }
         if backgroundCatalogs[bundle.bundlePath] == nil { backgroundCatalogs[bundle.bundlePath] = HGSSMoveBackgrounds.load(bundle: bundle) }
         if timingCatalogs[bundle.bundlePath] == nil { timingCatalogs[bundle.bundlePath] = HGSSMoveTimingCatalog.load(bundle:bundle) }
-        let value = Self(source: source, catalog: catalog, spriteCatalog: spriteCatalogs[bundle.bundlePath], backgroundCatalog: backgroundCatalogs[bundle.bundlePath],
+        let value = Self(source: source, sourceScriptID: sourceScriptID, catalog: catalog, spriteCatalog: spriteCatalogs[bundle.bundlePath], backgroundCatalog: backgroundCatalogs[bundle.bundlePath],
             actorIsPlayer: actorIsPlayer, animationVariant: animationVariant,
             actorPoint: actor, targetPoint: source.targetsActor ? actor : target,
             actorFootDistanceDS: actorFootDistanceDS, targetFootDistanceDS: source.targetsActor ? actorFootDistanceDS : targetFootDistanceDS, movePower: movePower,
@@ -76,15 +79,17 @@ struct HGSSOriginalMovePlayback {
         return value
     }
 
-    private init(source: HGSSMoveScript, catalog: HGSSOriginalMoveEffects, spriteCatalog: HGSSMoveSpriteEffects?, backgroundCatalog: HGSSMoveBackgrounds?,
+    private init(source: HGSSMoveScript, sourceScriptID: Int, catalog: HGSSOriginalMoveEffects, spriteCatalog: HGSSMoveSpriteEffects?, backgroundCatalog: HGSSMoveBackgrounds?,
                  actorIsPlayer: Bool, animationVariant: Int, actorPoint: CGPoint, targetPoint: CGPoint,
                  actorFootDistanceDS: Double?, targetFootDistanceDS: Double?, movePower: Int?, actorPicturePoint: CGPoint, targetPicturePoint: CGPoint, actorShadowHeightDS: Int?, targetShadowHeightDS: Int?, actorDex: Int?, targetDex: Int?, timingCatalog: HGSSMoveTimingCatalog?) {
         self.actorDex = actorDex; self.targetDex = targetDex
+        self.sourceScriptID = sourceScriptID
         self.actorShadowHeightDS = actorShadowHeightDS; self.targetShadowHeightDS = targetShadowHeightDS
         self.actorPicturePoint = actorPicturePoint; self.targetPicturePoint = targetPicturePoint
         self.actorFootDistanceDS = actorFootDistanceDS; self.targetFootDistanceDS = targetFootDistanceDS; self.movePower = movePower
         self.spriteCatalog = spriteCatalog; self.backgroundCatalog = backgroundCatalog; targetIsActor = source.targetsActor
         self.actorPoint = actorPoint; self.targetPoint = targetPoint; self.actorIsPlayer = actorIsPlayer
+        let programs = Dictionary(uniqueKeysWithValues: catalog.programs.compactMap { key, value in Int(key).map { ($0, value) } })
         let script = source.playback(programs: catalog.programs,
             context: HGSSMoveScript.Context(attackerIsPlayer: actorIsPlayer, animationFlags: animationVariant,
                 targetIsActor: source.targetsActor, actorFootDistanceDS: actorFootDistanceDS, targetFootDistanceDS: targetFootDistanceDS), spriteDuration: { task in
@@ -97,9 +102,11 @@ struct HGSSOriginalMovePlayback {
                     guard let actorDex else { return nil }
                     return timing.cryDuration(dex: actorDex, mode: mode)
                 }
+            }, particleCompletion: { prefix in
+                Self.simulate(script: prefix, programs: programs, actorIsPlayer: actorIsPlayer,
+                    targetIsActor: source.targetsActor).motion.emitterEndFrames
             })
         self.script = script
-        let programs = Dictionary(uniqueKeysWithValues: catalog.programs.compactMap { key, value in Int(key).map { ($0, value) } })
         self.programs = programs
         var notes = script.diagnostics
         for task in script.tasks where [15, 28].contains(task.id) {
@@ -115,6 +122,15 @@ struct HGSSOriginalMovePlayback {
         if script.clones.contains(where: { $0.opcode == 58 && !$0.nativeTask }) {
             notes.append("Pokémon clone palette snapshot not frame-validated")
         }
+        let rendered = Self.simulate(script: script, programs: programs, actorIsPlayer: actorIsPlayer, targetIsActor: source.targetsActor)
+        motion = rendered.motion
+        cameraTracks = rendered.tracks
+        diagnostics = Array(Set(notes + rendered.notes + rendered.motion.diagnostics)).sorted()
+    }
+
+    private static func simulate(script: HGSSMoveScript.Playback, programs: [Int: HGSSOriginalMoveEffects.Program],
+                                 actorIsPlayer: Bool, targetIsActor: Bool) -> (motion: HGSSParticleSimulation.Timeline, tracks: [String: [CameraEvent]], notes: [String]) {
+        var notes: [String] = []
         var cameras: [String: HGSSParticleCamera.State] = [:]
         var tracks: [String: [CameraEvent]] = [:]
         let instances = script.emitters.map { event in
@@ -128,7 +144,7 @@ struct HGSSOriginalMovePlayback {
             guard let program = programs[event.resourceIndex], program.emitters.indices.contains(event.emitterIndex) else { return }
             let emitter = program.emitters[event.emitterIndex]
             let projection = HGSSParticleProjection(perspective: event.projectionType == 0)
-            let actorRole = actorIsPlayer ? 0 : 1, targetRole = source.targetsActor ? actorRole : (actorIsPlayer ? 1 : 0)
+            let actorRole = actorIsPlayer ? 0 : 1, targetRole = targetIsActor ? actorRole : (actorIsPlayer ? 1 : 0)
             //31B90 copies absolute SPL table positions. The independently animated
             //2D Pokepic and its NARC height must not shift SPA anchors or camera look-at.
             guard let actor = projection.variantPosition(role: actorRole, variant: 0),
@@ -172,17 +188,21 @@ struct HGSSOriginalMovePlayback {
                 tracks[manager, default: []].append(CameraEvent(frame: event.frame, camera: camera))
             }
             for task in script.tasks where task.emitterEventIndex == index {
+                if [65, 66, 72, 73].contains(task.id),
+                   let duration = HGSSMoveScript.taskDuration(id: task.id, arguments: task.arguments),
+                   //26698 advances the orbit once during construction, before its first callback.
+                   event.frame + localFrame >= task.frame + duration - (task.id == 72 ? 1 : 0) {
+                    state.deleteAtOldestParticleEnd = true
+                }
                 if let position = task.emitterPosition(at: event.frame + localFrame,
                     actor: actor, target: target, attackerIsPlayer: actorIsPlayer) {
                     let previousZ = state.position.z
                     state.position = position + HGSSParticleSimulation.Vector(emitter.basePosition)
-                    if task.id == 73 { state.position.z = previousZ }
+                    if task.id == 72 || task.id == 73 { state.position.z = previousZ }
                 }
             }
         }
-        self.motion = motion
-        cameraTracks = tracks
-        diagnostics = Array(Set(notes + motion.diagnostics)).sorted()
+        return (motion, tracks, notes)
     }
 
     /// Managed sprites use21F80/31A20 fixed coordinates or31FA0 raw Pokepic

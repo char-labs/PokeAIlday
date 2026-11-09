@@ -32,11 +32,11 @@ struct HGSSBattleBackdrop: View {
         }
     }
     @MainActor private static var textures: [String: NSImage] = [:]
-    @MainActor private static var viewports: [String: NSImage] = [:]
     @MainActor private static var backgrounds: [String: NSImage] = [:]
     @MainActor private static var platforms: [String: NSImage] = [:]
 
-    /// Original GENERAL BG3, NARC7 character3/screen2/palette176. This app has
+    /// Post-intro GENERAL BG3, including BattleSystem_SetBackground's relocated platforms.
+    /// NARC7 character3/screen2/palette176 plus NARC8 terrain pixels/palette bank7. This app has
     /// no overworld time policy, so the source day palette is deliberately fixed.
     @MainActor static func texture(bundle: Bundle = .main) -> NSImage? {
         if let image = textures[bundle.bundlePath] { return image }
@@ -47,7 +47,7 @@ struct HGSSBattleBackdrop: View {
         return image
     }
 
-    /// BG3+backdrop only: palette effects and scrolling must not modify platform OBJs.
+    /// The original moves platform texels into BG3 before move playback.
     @MainActor static func backgroundImage(bundle: Bundle = .main) -> NSImage? {
         if let image = backgrounds[bundle.bundlePath] { return image }
         guard let texture = texture(bundle: bundle),
@@ -62,13 +62,12 @@ struct HGSSBattleBackdrop: View {
         return image
     }
 
-    /// Transparent native OBJ plane, independent from BG3 colour effects/window masks.
+    /// Original intro OBJ artwork; post-intro move playback uses the relocated BG3 texture.
     @MainActor static func platformsImage(bundle: Bundle = .main) -> NSImage? {
         if let image = platforms[bundle.bundlePath] { return image }
         guard let context = canvas() else { return nil }
         // Original GRASS terrain2 platform OBJs: NARC8 character127/130,
-        // cells128/131, palette1. They are separate from BG3 and therefore
-        // deliberately absent from texture(bundle:) used by native55/56.
+        // cells128/131, palette1. The exporter also relocates these into the BG3 texture.
         context.interpolationQuality = .none
         for (name, rect) in [
             ("platform-grass-opponent-0", CGRect(x: 128, y: 56, width: 128, height: 64)),
@@ -87,16 +86,7 @@ struct HGSSBattleBackdrop: View {
     }
 
     @MainActor static func image(bundle: Bundle = .main) -> NSImage? {
-        if let image = viewports[bundle.bundlePath] { return image }
-        guard let background = backgroundImage(bundle: bundle), let platforms = platformsImage(bundle: bundle),
-              let context = canvas() else { return nil }
-        for image in [background, platforms] {
-            guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
-            context.draw(cg, in: CGRect(x: 0, y: 0, width: 256, height: 192))
-        }
-        guard let image = output(context) else { return nil }
-        viewports[bundle.bundlePath] = image
-        return image
+        backgroundImage(bundle: bundle)
     }
 
     @MainActor private static func canvas() -> CGContext? {

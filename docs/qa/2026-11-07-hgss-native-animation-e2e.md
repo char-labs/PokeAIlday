@@ -70,3 +70,7 @@ Latest Release build passed (`/tmp/hgss-native-final-release.log`), installed to
 Remaining: native/sprite tasks still diagnosed, background raster/window masks, specialized clone movement, sound synchronization, DS per-fragment depth/polygonID suppression, comprehensive original-video frame comparisons. No claim of full original parity.
 
 Final follow-up: PetPresentation188 tests/37suites passed (`/tmp/hgss-followup-verified-tests.log`); Release build passed (`/tmp/hgss-followup-verified-release.log`), signature verified and real app relaunched from `~/Applications/PokeAIlday.app`. Final startup capture: `build/ux-review/hgss-native-followup/05-final-real-app.png`. Current real save retained.
+
+## 2026-11-09 follow-up
+
+[Current follow-up evidence](2026-11-09-battle-follow-ups.md) supersedes the old native blockers/coverage gaps and historical missing-task lists where explicitly stated. Original-frame parity remains unclaimed.

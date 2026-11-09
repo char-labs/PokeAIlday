@@ -123,6 +123,7 @@ struct HGSSParticleSimulation {
         var scale: Double
         var particleLife: Int
         var terminated = false
+        var deleteAtOldestParticleEnd = false
         var behaviorParameters: [Int: [Int]] = [:]
         var behaviorTargets: [Int: Vector] = [:]
     }
@@ -140,6 +141,8 @@ struct HGSSParticleSimulation {
         let frames: [[Sample]]
         let exhaustedPool: Bool
         var diagnostics: [String] = []
+        var randomStates: [UInt32] = []
+        var emitterEndFrames: [Int: Int] = [:]
         var duration: Int { max(0, frames.count - 1) }
     }
     private struct Runtime {
@@ -309,7 +312,9 @@ struct HGSSParticleSimulation {
             return runtime.instance.destroyFrame.map { min(tail, $0) } ?? tail
         }.max() ?? 0
         var frames = Array(repeating: [Sample](), count: duration + 1)
+        var randomStates: [UInt32] = []
         var random = Random(state: seed)
+        var emitterEndFrames: [Int: Int] = [:]
         var exhausted = false
         var liveCounts: [ManagerKey: Int] = [:]
         var polygonIDs: [ManagerKey: Int] = [:]
@@ -335,12 +340,14 @@ struct HGSSParticleSimulation {
                 runtimes[index].particles = []
                 runtimes[index].children = []
                 runtimes[index].finished = true
+                emitterEndFrames[runtimes[index].instanceIndex] = frame
             }
             for index in runtimes.indices where runtimes[index].instance.startFrame == frame && !runtimes[index].finished {
                 let slot = runtimes[index].instance.managerSlot
                 let generation = runtimes[index].instance.managerGeneration
                 if runtimes.filter({ $0.instance.managerSlot == slot && $0.instance.managerGeneration == generation && $0.created && !$0.finished }).count == 20 {
                     runtimes[index].discarded = true
+                    emitterEndFrames[runtimes[index].instanceIndex] = frame
                     diagnostics.append("Shared emitter pool exhausted (limit 20) in slot \(slot) for instance \(runtimes[index].instanceIndex)")
                 } else {
                     runtimes[index].created = true
@@ -358,6 +365,15 @@ struct HGSSParticleSimulation {
                 let slot = instance.managerSlot
                 let manager = ManagerKey(slot: slot, generation: instance.managerGeneration)
                 if let stop = instance.stopFrame, frame >= stop { runtime.state.terminated = true }
+                //260DC/260F8 delete the whole emitter before this update when the oldest
+                //parent reaches its lifetime, including any younger parents/children.
+                if runtime.state.deleteAtOldestParticleEnd, let oldest = runtime.particles.last, oldest.age == oldest.life {
+                    liveCounts[manager, default: 0] -= runtime.particles.count + runtime.children.count
+                    runtime.particles = []; runtime.children = []; runtime.finished = true
+                    runtimes[runtimeIndex] = runtime
+                    emitterEndFrames[runtime.instanceIndex] = frame
+                    continue
+                }
                 let age = localFrame - emitter.delay
                 if age >= 0, (emitter.life == 0 || age < emitter.life), !runtime.state.terminated,
                    age % max(1, emitter.interval) == 0 {
@@ -420,7 +436,9 @@ struct HGSSParticleSimulation {
                 let automatic = emitter.flags & (1 << 14) != 0 && emitter.life != 0 && age + 1 > emitter.life
                 if (runtime.state.terminated || automatic), parents.isEmpty && children.isEmpty { runtime.finished = true }
                 runtimes[runtimeIndex] = runtime
+                if runtime.finished { emitterEndFrames[runtime.instanceIndex] = frame }
             }
+            randomStates.append(random.state)
             // Default SPL reverse drawing order follows the newest-first emitter list.
             for runtimeIndex in drawOrder {
                 let runtime = runtimes[runtimeIndex], emitter = runtime.emitter
@@ -432,7 +450,12 @@ struct HGSSParticleSimulation {
         }
         for slot in saturatedSlots.sorted() { diagnostics.append("Shared particle pool exhausted (limit \(particleLimit)) in slot \(slot)") }
         if liveCounts.values.contains(where: { $0 > 0 }) { diagnostics.append("Particle lifetime exceeds simulated timeline; callback lifetime override needs a later script stop") }
-        return Timeline(frames: frames, exhaustedPool: exhausted, diagnostics: diagnostics)
+        if emitterEndFrames.count == runtimes.count, let end = emitterEndFrames.values.max(), end < duration {
+            frames = Array(frames.prefix(end + 1))
+            randomStates = Array(randomStates.prefix(end + 1))
+        }
+        return Timeline(frames: frames, exhaustedPool: exhausted, diagnostics: diagnostics, randomStates: randomStates,
+                        emitterEndFrames: emitterEndFrames)
     }
 
     private static func emit(_ emitter: HGSSOriginalMoveEffects.Emitter, state: EmitterState, index: Int, count: Int, random: inout Random) -> Particle {
