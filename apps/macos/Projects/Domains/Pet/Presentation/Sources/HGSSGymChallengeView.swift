@@ -2,7 +2,7 @@ import AppKit
 import PetDomain
 import SwiftUI
 
-/// Extends the existing badge case with its next, sequential challenge.
+/// The badge case shows collection progress and one sequential challenge.
 struct HGSSGymChallengeView: View {
     let game: TrainerGame
     let signedIn: Bool
@@ -15,56 +15,91 @@ struct HGSSGymChallengeView: View {
     private var next: GymBadge? { GymBadge.next(after: tier) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("관동 체육관 · 배지 케이스").font(HGSS.font(18, bold: true))
+                Text("관동 배지").font(HGSS.font(18, bold: true))
                 Spacer()
-                Text("\(tier)/8").font(HGSS.font(16))
+                Text("\(tier)/8").font(HGSS.font(16)).monospacedDigit()
+                    .accessibilityLabel("배지 8개 중 \(tier)개 획득")
             }
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 4) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
                 ForEach(Array(GymBadge.allCases.enumerated()), id: \.element) { index, badge in
-                    let cleared = index < tier
-                    VStack(spacing: 4) {
-                        Text("\(index + 1). \(badge.leaderName) · \(badge.displayName)").font(HGSS.font(14))
-                        Text(cleared ? "클리어" : index == tier ? "다음 도전" : "앞선 체육관 클리어 필요")
-                            .font(HGSS.font(12)).foregroundStyle(HGSS.slate)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 32)
-                    .background(cleared ? HGSS.ballGold.opacity(0.15) : HGSS.paper, in: HGSSFrame(radius: HGSS.Radius.panel))
-                    .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.slate, lineWidth: 2) }
-                    .accessibilityElement(children: .combine)
+                    badgeSlot(badge, index: index)
                 }
             }
+            .padding(8)
+            .background(HGSS.paper.opacity(0.8), in: HGSSFrame(radius: HGSS.Radius.panel))
+            .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.slate, lineWidth: 2) }
             if let next {
                 let party = GymLeaderParty.party(for: next)
-                HStack(alignment: .center, spacing: 12) {
+                HStack(spacing: 10) {
                     if let image = HGSSGymLeaderSpriteStore.image(gymId: next.rawValue, tick: 0, bundle: assetBundle) {
                         Image(nsImage: image).resizable().interpolation(.none)
                             .scaledToFit().frame(width: 36, height: 48)
                             .accessibilityLabel("\(next.leaderName) 관장")
                     }
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("다음 도전: \(party.city) \(next.leaderName)").font(HGSS.font(18))
-                        Text(party.members.map { "\(PokemonDisplayName.name(for: $0.species)) Lv.\($0.level)" }.joined(separator: " · "))
-                            .font(HGSS.font(14)).fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("\(next.leaderName) · \(party.city)").font(HGSS.font(18, bold: true))
+                        Text(party.members.map { "\(PokemonDisplayName.name(for: $0.species)) \($0.level)" }.joined(separator: " · "))
+                            .font(HGSS.font(12)).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(party.members.map { "\(PokemonDisplayName.name(for: $0.species)) 레벨 \($0.level)" }.joined(separator: ", "))
                     }
+                    Spacer(minLength: 0)
+                    Button("도전") { onStart(next) }
+                        .buttonStyle(HGSSButtonStyle(selected: true))
+                        .fixedSize(horizontal: true, vertical: false)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(!canChallenge)
+                        .accessibilityLabel("\(next.leaderName)에게 도전")
                 }
                 if !canChallenge { Text(challengeHint).font(HGSS.font(14)).foregroundStyle(HGSS.ink) }
-                Button("\(next.leaderName)에게 도전") { onStart(next) }
-                    .buttonStyle(HGSSButtonStyle(selected: true))
-                    .fixedSize(horizontal: true, vertical: false)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!canChallenge)
             } else {
-                Text("관동 8개 체육관을 모두 클리어했습니다.").font(HGSS.font(18))
+                Text("관동 배지 완성!").font(HGSS.font(18, bold: true))
             }
-            if let feedback { Text(feedback).font(HGSS.font(14)).foregroundStyle(HGSS.slate) }
+            if let feedback, !feedback.isEmpty { Text(feedback).font(HGSS.font(14)).foregroundStyle(HGSS.ink) }
             if game.earnedGymBadges.count > tier {
-                Text("이전 로컬 배지 기록은 보존되며 서버 체육관 승리로 해금 진행을 확인합니다.")
-                    .font(HGSS.font(12)).foregroundStyle(HGSS.slate)
+                Text("이전 배지 기록 보관 중").font(HGSS.font(12)).foregroundStyle(HGSS.ink)
+                    .help("이전 로컬 배지 기록은 보존되며 서버 체육관 승리로 해금 진행을 확인합니다.")
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private func badgeSlot(_ badge: GymBadge, index: Int) -> some View {
+        let earned = index < tier
+        let upcoming = index == tier
+        let state = earned ? "획득" : upcoming ? "도전 가능" : "잠김, 앞선 관장 승리 필요"
+        return VStack(spacing: 4) {
+            Group {
+                if let url = assetBundle.url(forResource: "gym-badge-\(badge.rawValue)", withExtension: "png"),
+                   let image = NSImage(contentsOf: url) {
+                    Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
+                } else {
+                    Image(systemName: badge.symbolName).resizable().scaledToFit()
+                }
+            }
+            .frame(width: 32, height: 32)
+            .saturation(earned || upcoming ? 1 : 0)
+            .opacity(earned || upcoming ? 1 : 0.35)
+            .overlay(alignment: .bottomTrailing) {
+                if earned || !upcoming {
+                    Image(systemName: earned ? "checkmark.circle.fill" : "lock.fill")
+                        .font(.system(size: 11, weight: .bold)).foregroundStyle(HGSS.ink)
+                        .padding(2).background(HGSS.paper, in: HGSSFrame(radius: 2))
+                        .offset(x: 9, y: 2)
+                }
+            }
+            Text(badge.displayName.replacingOccurrences(of: "배지", with: ""))
+                .font(HGSS.font(12)).foregroundStyle(HGSS.ink).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .background(upcoming ? HGSS.ballGold.opacity(0.22) : .clear, in: HGSSFrame(radius: HGSS.Radius.panel))
+        .overlay {
+            if upcoming { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.ink, lineWidth: 2) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(badge.displayName), \(badge.leaderName), \(state)")
+        .help("\(badge.displayName) · \(badge.leaderName) · \(state)")
     }
 
     private var canChallenge: Bool {
@@ -75,12 +110,11 @@ struct HGSSGymChallengeView: View {
     }
 
     private var challengeHint: String {
-        if !signedIn { return "GitHub 로그인 후 서버 체육관에 도전할 수 있습니다." }
-        if game.battle != nil || game.pendingEncounter != nil || game.pendingCapturedPokemon != nil { return "현재 조우와 포획 후 정리를 먼저 마쳐 주세요." }
-        if (game.active?.hp ?? 0) <= 0 { return "대표 포켓몬을 먼저 회복해 주세요." }
-        if let pet = game.active, GymMoveEligibility.canUseStruggle(pet.moves) {
-            return "이 관장전에서 쓸 수 있는 기술의 PP가 없어 발버둥으로 싸웁니다."
-        }
-        return "앞선 관장부터 순서대로 도전합니다. 패배 후 같은 관장에 재도전할 수 있습니다."
+        if !signedIn { return "로그인이 필요해요." }
+        if busy { return "처리 중…" }
+        if game.battle != nil || game.pendingEncounter != nil || game.pendingCapturedPokemon != nil { return "진행 중인 조우를 먼저 마쳐 주세요." }
+        if game.active == nil { return "대표 포켓몬을 선택해 주세요." }
+        if (game.active?.hp ?? 0) <= 0 { return "포켓몬을 먼저 회복해 주세요." }
+        return "사용할 수 있는 기술이 필요해요."
     }
 }

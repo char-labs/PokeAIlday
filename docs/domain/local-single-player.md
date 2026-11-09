@@ -236,3 +236,7 @@ Entering the visible local battle surface for a healthy pending encounter plays 
 ### Evolution text localization (2026-11-09)
 
 진화 시작 문구의 포켓몬 이름도 `PokemonDisplayName`으로 표시한다. 진화 완료 문구와 동일하게 한국어 이름을 사용하며, 내부 종 식별자는 번역하지 않는다.
+
+### 배지 케이스 표시 (2026-11-09)
+
+배지 케이스는 관동 배지 8개를4×2 아이콘으로 표시한다. 획득한 배지는 컬러/체크, 다음 도전은 강조 테두리, 이후 배지는 회색/잠금으로 구분한다. 이름·관장·해금 조건은 접근성 설명과 도움말에도 유지한다. 다음 관장과 상대 파티를 한 번 표시하고 `도전`으로 시작하며 기존 순차 해금·도전 조건은 그대로다. 반복 잠금 문구와 긴 설명은 제거했다. [화면 정리 명세](../specs/2026-11-09-badge-case-simplification.md).

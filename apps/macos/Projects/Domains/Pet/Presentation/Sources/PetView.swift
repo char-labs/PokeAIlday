@@ -376,7 +376,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         case .store: return "어떤 도구를 구입할까요?"
         case .bag: return "사용할 도구를 선택해 주세요."
         case .battle: return "다음 행동을 선택해 주세요."
-        case .badges: return "모은 배지를 확인해 주세요."
+        case .badges: return "배지를 모아 보세요."
         case .account: return store.isLocalOnly ? "모험을 안전하게 보관하세요." : "연결 상태를 확인해 주세요."
         }
     }
