@@ -13,3 +13,8 @@ Sources: pret/pokeheartgold e1d5a4606640e31c44d36714ad0b5cdd9c8763fd sub0009 Swi
 Verify domain variants, order before hazards/entry effects, forms/Pursuit, no extra turn/stock, save failure, pure timeline phases, reduced motion, renderer actor sides and ball variants. Build and native isolated voluntary/fainted replacement E2E; save screenshots and update current knowledge. Initial wild encounter entrance remains the existing scene transition; no initial-encounter rewrite or trainer portrait animation.
 
 Implementation and scoped verification evidence: [QA](../qa/2026-11-09-hgss-switch-animation.md). Original-frame equivalence remains unclaimed.
+
+Follow-up: mandatory healthy replacements such as Baton Pass use the neutral selection prompt; only an actually fainted active Pokemon gets the fainted-replacement prompt. [Expanded native coverage](../qa/2026-11-09-battle-follow-ups.md) includes Baton Pass, gym Roar and gym opponent replacement.
+
+
+2026-11-09 entry follow-up: incoming front/back species poses and body motion now use explicit entry clocks after release (tick64), replacing the generic hop/APNG loop. Total send-out time extends beyond90 frames when needed to finish the original species tracks. Ball travel/release and HUD timing remain reconstructed as described above. Initial wild encounters and gym first entries also use the shared species playback. See [entry spec](2026-11-09-hgss-pokemon-entry-playback.md).

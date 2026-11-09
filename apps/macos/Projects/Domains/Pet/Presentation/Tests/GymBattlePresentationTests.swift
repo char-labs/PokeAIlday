@@ -10,6 +10,19 @@ private final class GymFixtureResources: NSObject {}
 @MainActor
 @Suite(.serialized)
 struct GymBattlePresentationTests {
+    @Test func healthyBatonPassReplacementDoesNotClaimTheActorFainted() {
+        var active = GamePokemon(species: "Bulbasaur", level: 30)
+        let reserve = GamePokemon(species: "Squirtle", level: 30)
+        func picker(forced: Bool) -> HGSSGymPartyPicker {
+            HGSSGymPartyPicker(pokemon: [active, reserve], activeID: active.id, selectedIndex: 1,
+                forced: forced, busy: false, menuIcon: { _ in nil }, onSwitch: { _ in }, onCancel: {}, onForfeit: {})
+        }
+        #expect(picker(forced: true).selectionPrompt == "교대할 포켓몬을 선택하세요")
+        active.hp = 0
+        #expect(picker(forced: true).selectionPrompt == "기절한 포켓몬을 교대해 주세요")
+        #expect(picker(forced: false).selectionPrompt == "교대할 포켓몬을 선택하세요")
+    }
+
     @Test func terminalReceiptPreservesTrainerIdentityWithoutAnActiveBattle() throws {
         let player = try HGSSBattleFixture.pokemon("Bulbasaur", level: 16, moves: ["Vine Whip"])
         let opponent = try HGSSBattleFixture.pokemon("Onix", level: 14, moves: ["Rock Throw"])

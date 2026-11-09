@@ -32,3 +32,7 @@ Orca Computer Use reported `permission_denied` / visible window but no AX window
 Full `make macos-test` passed all7 schemes:734 tests, including412 presentation tests and467 moves rendered for both actors. Final copy/input changes rechecked with7 defeat-domain and3 presentation tests; later healed-party routing compiled and its3 presentation tests passed. Logs `/tmp/blackout-full-macos.log`, `/tmp/blackout-final-domain.log`, `/tmp/blackout-route-presentation.log`.
 
 Final Release `/tmp/blackout-route-release.log` succeeded. Installed `~/Applications/PokeAIlday.app`, executable and PetDomain framework SHA256 match Release products, deep strict codesign verification passed. Process38435 launched. Final QA retry after XCTest exited still reported AX window lookup failure.
+
+## 2026-11-09 follow-up
+
+[Current follow-up evidence](2026-11-09-battle-follow-ups.md) supersedes the old native blockers/coverage gaps and historical missing-task lists where explicitly stated. Original-frame parity remains unclaimed.

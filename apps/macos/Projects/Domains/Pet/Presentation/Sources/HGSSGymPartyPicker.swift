@@ -14,9 +14,14 @@ struct HGSSGymPartyPicker: View {
     let onCancel: () -> Void
     let onForfeit: () -> Void
 
+    var selectionPrompt: String {
+        forced && pokemon.first(where: { $0.id == activeID })?.hp == 0
+            ? "기절한 포켓몬을 교대해 주세요" : "교대할 포켓몬을 선택하세요"
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            Text(forced ? "기절한 포켓몬을 교대해 주세요" : "교대할 포켓몬을 선택하세요")
+            Text(selectionPrompt)
                 .font(HGSS.font(18)).frame(height: 32)
             HGSSPartyGrid(maximum: 6) { index in
                 if pokemon.indices.contains(index) {

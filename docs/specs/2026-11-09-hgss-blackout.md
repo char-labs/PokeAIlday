@@ -1,6 +1,6 @@
 # HGSS local party defeat and recovery
 
-Status: Approved by user's request to research and implement original-style total-party defeat.
+Status: Verified within the documented local-app scope on2026-11-09; approved by user's request to research and implement original-style total-party defeat.
 
 Observed: wild defeat silently restores party with a 10% money loss, gym defeat leaves party fainted. Neither emits final faint/defeat pages, a blackout transition, or a recovery flow. Preserve unrelated uncommitted changes.
 
@@ -16,4 +16,6 @@ App adaptation: no field world/player-name profile/last-center warp exists. Use 
 
 Pinned pret/pokeheartgold e1d5a4606640e31c44d36714ad0b5cdd9c8763fd: sub0005 BattleLose messages36/34/35/38/37, commandDF→battle IO67→ov12_02260D84, CalcMoneyLoss in battle_system.c, Task_Blackout in blackout.c. Validate wild/gym/recoil/entry-hazard/simultaneous KO, healthy reserve, loss caps, restoration, no duplicate commands/save failures; timeline stages/rendered pixels; isolated native wild/gym E2E, fresh build and screenshots. Original palette order/timing is implemented in current renderer; not a complete original overworld engine.
 
-Implementation complete with automated/render evidence in [QA](../qa/2026-11-09-hgss-blackout.md). Native click-through E2E remains unverified due window/AX lookup failure; this spec is not marked fully Verified.
+Implementation complete with automated/render evidence in [QA](../qa/2026-11-09-hgss-blackout.md). The initial run lacked native click-through evidence due window/AX lookup failure; the follow-up below supersedes that limitation.
+
+2026-11-09 follow-up status: Verified within the documented local-app scope. Native wild/gym defeat and recovery plus gym retry now observed in an isolated Debug profile. [Evidence and limits](../qa/2026-11-09-battle-follow-ups.md) supersede the earlier native-window blocker; wild re-encounter is not separately exercised.

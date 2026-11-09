@@ -18,3 +18,7 @@ Scope: [spec](../specs/2026-11-09-hgss-switch-animation.md), local macOS build.
 ## Source and limits
 
 Pinned pret/pokeheartgold `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`: sub0009 SwitchMon, sub0091 ForceSwitchOrFlee, sub0114 BatonPass. Source sequences reviewed; original NARC8 ball cells reused. Travel/scaling/flash are reconstructed in the native renderer; not an exact overlay07 task interpreter. No audio. Korean recall text is localized intent, not certified Korean ROM transcription. Initial encounter entry and trainer portrait throw animation are outside this slice. Gym replacement/forced switch/Baton Pass are wired and covered by domain regression plus both-side timeline renders, but not separately exercised through native UI in this run.
+
+## 2026-11-09 follow-up
+
+[Current follow-up evidence](2026-11-09-battle-follow-ups.md) supersedes the old native blockers/coverage gaps and historical missing-task lists where explicitly stated. Original-frame parity remains unclaimed.
