@@ -303,3 +303,24 @@ The final arm64 Release comparison covered 467 moves, 934 default-variant contex
 | Force Palm (395) | Snap the hand quad to the original scanline's horizontal endpoints and sample at pixel origins. The native particle positions already matched. | 14.98 → 4.66 | 118 |
 
 The five changes were compared on both sides against the completed OrbStack corpus. Reports are `nextfive-face2-184-verified`, `nextfive-flail2-175-verified`, `nextfive-psywave2-149-verified`, `nextfive-psywave2-165-verified`, and `nextfive-palm2-395-verified`.
+
+The final arm64 Release comparison covered 467 moves, 934 default-variant contexts, and 78,505 frames. No frames were missing and no script opcodes differed. Mean RMS fell from 6.007 to 5.909. Nine moves improved and none increased. All 68 focused Xcode tests passed. The final ranking and change report are `nextfive-final-ranking.json` and `nextfive-final-delta-summary.json`.
+
+## Magic Coat, Wring Out, Constrict, Skull Bash, and Return follow-up
+
+| Move | Source correction | Mean RMS before and after | Samples |
+| --- | --- | ---: | ---: |
+| Magic Coat (277) | Use native scanline endpoints for the mirror texture. | 14.75 → 5.37 | 136 |
+| Wring Out (378) | Preserve the preceding affine callback's write and sample rotating hands along their scanlines. | 14.27 → 13.16 | 156 |
+| Constrict (132) | Use signed inverse OBJ scale and lower OAM slot priority for the coils. Delay the target shake by one tick. | 13.75 → 2.44 | 120 |
+| Skull Bash (130) | Keep the native rotation angles and use the native Pokepic rotation raster for the charging actor. | 13.53 → 8.68 | 154 |
+
+The targeted reports are `currentfive-coat-277-verified`, `currentfive-grip3-378-verified`, `currentfive-constrict2-132-verified`, and `currentfive-skull-130-verified`. Both actor sides were compared against the OrbStack original.
+
+Return (216) leaves the first callback for setup before publishing each vertical movement leg. Both sides measured 13.50 → 2.40 RMS across 126 frames in `currentfive-return-216-verified`.
+
+The final Release comparison covered 467 moves, 934 default-variant contexts and 78,505 frames. No frame gaps or script-opcode mismatches were found. Mean RMS fell from 5.909 to 5.846. Five moves improved and none increased. All 70 focused Xcode tests passed. Final artifacts are `currentfive-final-ranking.json` and `currentfive-final-delta-summary.json`.
+
+## Commit handoff validation on November 10
+
+The focused local run covered 85 tests across affine tracks, sprite tracks, original playback, particle compositing, sprite-plane compositing, and renderer canaries. The 84 non-canary tests passed. `HGSSNativeRendererCanaryTests` reported 60 HUD comparison issues, reproduced unchanged on the preceding `371e183` commit in a detached worktree. This local canary failure is not counted as passing evidence for the follow-up corrections.
