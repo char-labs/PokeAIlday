@@ -7,6 +7,24 @@ import Testing
 private final class ClonePictureSnapshotResources: NSObject {}
 @MainActor
 struct HGSSClonePictureSnapshotTests {
+    private func referencePixels(_ image: CGImage) throws -> NSBitmapImageRep {
+        try #require(NSBitmapImageRep(cgImage: image).converting(to: .sRGB, renderingIntent: .default))
+    }
+
+    @Test func referencePixelsConvertTaggedColorsBeforeComparingChannels() throws {
+        let colorSpace = try #require(NSColorSpace.displayP3.cgColorSpace)
+        let context = try #require(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(NSColor(srgbRed: 8.0 / 255, green: 56.0 / 255, blue: 49.0 / 255, alpha: 1).cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+        let cg = try #require(context.makeImage())
+        var pixel = [UInt](repeating: 0, count: 4)
+        try referencePixels(cg).getPixel(&pixel, atX: 0, y: 0)
+        for (actual, expected) in zip(pixel.prefix(3), [8, 56, 49]) {
+            #expect(abs(Int(actual) - expected) <= 2)
+        }
+    }
+
     @Test func minimizeHidesTheOriginalPictureInTheRenderedScene() throws {
         let bundle = Bundle(for: ClonePictureSnapshotResources.self)
         let receipt = try #require(HGSSOriginalMovePlayback.cached(moveID: 107, bundle: bundle))
@@ -60,15 +78,16 @@ struct HGSSClonePictureSnapshotTests {
                     }
                     let cg = try #require(ImageRenderer(content: scene.environment(\.hgssAssetBundle, bundle)).cgImage)
                     if move == 272 && tick == 25 {
+                        let pixels = try referencePixels(cg)
                         var sky = [UInt](repeating: 0, count: 4)
-                        NSBitmapImageRep(cgImage: cg).getPixel(&sky, atX: 240, y: 40)
-                        // Compare encoded channels, avoiding NSColor's device/sRGB conversion.
+                        pixels.getPixel(&sky, atX: 240, y: 40)
+                        // Original reference channels are sRGB; renderer output profiles vary by host.
                         #expect(abs(Int(sky[0]) - 8) <= 2)
                         #expect(abs(Int(sky[1]) - 56) <= 2)
                         #expect(abs(Int(sky[2]) - 49) <= 2)
                         // Original Role Play frame1791: relocated BG3 platform at(240,91).
                         var platform = [UInt](repeating: 0, count: 4)
-                        NSBitmapImageRep(cgImage: cg).getPixel(&platform, atX: 480, y: 182)
+                        pixels.getPixel(&platform, atX: 480, y: 182)
                         for (actual, expected) in zip(platform.prefix(3), [24, 48, 32]) {
                             #expect(abs(Int(actual) - expected) <= 2)
                         }

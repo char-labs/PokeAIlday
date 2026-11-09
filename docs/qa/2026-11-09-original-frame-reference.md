@@ -92,3 +92,7 @@ Final first16-palette validation:24 tests in3 suites passed (`/tmp/hgss-first16-
 
 
 [전체 타임라인 입자·타이밍 검증](2026-11-09-hgss-frame-parity.md): SE 대기 시간의60→30Hz 단위 변환, 이동 방출기의 종료 순서, 곡선 시작 좌표, 회전 깊이·종료와 공중날기 초기 이동을 보정했다. 선정 장면의 모든 틱을 비교하며, 전체467개 기술의 픽셀 일치와 정확한 소리·울음 종료 시점은 여전히 검증 중이다.
+
+## CI snapshot colour-space follow-up
+
+The main-branch CI run42584168935 failed both Role Play side samples at the rendered sky's red channel (difference4, tolerance2), while the same seven-test suite passed locally. Snapshot comparisons now convert the tagged renderer output to sRGB before reading channels; the original per-channel tolerance remains2. A synthetic Display P3 regression demonstrates why raw encoded bytes are not a portable reference: the sRGB colour(8,56,49) encodes as(24,55,49) in P3 and converts back to(8,56,49). This is test normalization, not a change to palette arithmetic or a new frame-parity claim. CI confirmation is required because the hosted discrepancy was not reproduced locally.
