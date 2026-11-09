@@ -35,15 +35,15 @@ enum HGSSMoveSpriteTracks {
         case 9: return 83
         case 13:
             guard let sequenceDuration else { return nil }
-            return max(1, sequenceDuration(0)) + max(1, sequenceDuration(1)) + 20
+            return batonOpeningTicks(sequenceDuration(0)) + max(1, sequenceDuration(1)) + 20
         case 15: return 53
         case 10: return 24
-        case 11: return max(52 + max(1, animationDuration), 98) + 11
+        case 11: return meanLookFadeOut(animationDuration: animationDuration) + 12
         case 12:
             let frames = max(0, (animationDuration - 55 + 1) / 2)
             return 6 * (max(9, frames) + 1) + 22 + frames + 2
         case 17: return task.arguments.count >= 4 ? max(1, task.arguments[2]) + 1 : nil
-        case 18: return max(max(1, animationDuration) + 1, 11) + 10
+        case 18: return fakeOutFadeOut(animationDuration: animationDuration) + 11
         case 19: return 61
         case 20: return 57
         case 21: return assistFrames(seed: seed).count
@@ -116,10 +116,9 @@ enum HGSSMoveSpriteTracks {
                     tick: max(0, age - (index + 1) * 4), scaleX: scale * (index % 2 == 1 ? -1 : 1))
             }
         case 6:
-            guard age < 29 else { return [] }
-            guard age >= 8 else { return [Sample(position: target)] }
+            guard (8..<29).contains(age) else { return [] }
             let returning = age >= 19
-            let step = returning ? min(10, age - 18) : min(10, age - 7)
+            let step = returning ? age - 18 : min(10, age - 7)
             let start = returning ? target : actor, end = returning ? actor : target
             func coordinate(_ a: Double, _ b: Double) -> Double {
                 let from = Int(a / 2), to = Int(b / 2)
@@ -139,7 +138,7 @@ enum HGSSMoveSpriteTracks {
             let dy = (HGSSMoveFixedMath.increment(delta:rise,count:32) * step) >> 12
             let alpha = age <= 32 ? 1 : max(0, 1 - Double(age - 32) / 8)
             return [Sample(position: .init(x: actor.x + side * 64, y: actor.y + Double(dy) * 2),
-                tick: age, scaleX: scale, scaleY: scale, opacity: alpha,
+                tick: age * 2, scaleX: scale, scaleY: scale, opacity: alpha,
                 blendAlphaA: age <= 32 ? 31 : max(0, 16 - (age - 32) * 2),
                 blendAlphaB: age <= 32 ? 26 : min(16, 14 + (age - 32) / 4))]
         case 8:
@@ -160,7 +159,7 @@ enum HGSSMoveSpriteTracks {
             return [Sample(position: .init(x: target.x + Double(x) * 2, y: target.y + Double(y) * 2),
                 sequence: age >= 43 ? 1 : 0, tick: max(0, age - 43), blendAlphaA: 31, blendAlphaB: 26)]
         case 11:
-            let fadeOut = max(52 + max(1, animationDuration), 98)
+            let fadeOut = meanLookFadeOut(animationDuration: animationDuration)
             guard age < fadeOut + 10 else { return [] }
             let scale = age < 51 ? meanLookIntro[age].scale : 1
             let alpha: Double
@@ -168,7 +167,7 @@ enum HGSSMoveSpriteTracks {
             else if age < 56 { alpha = Double(min(4, age - 51)) / 4 }
             else if age <= fadeOut { alpha = 1 }
             else { alpha = max(0, 1 - Double(age - fadeOut) / 8) }
-            return [Sample(position: target, tick: age < 51 ? 62 : age - 51,
+            return [Sample(position: target, tick: age < 51 ? 62 : (age - 51) * 2,
                 scaleX: scale, scaleY: scale, opacity: alpha,
                 blendAlphaA: Int(alpha * 16),
                 blendAlphaB: age < 51 ? meanLookIntro[age].beta : 16 - Int(alpha * 16))]
@@ -191,10 +190,10 @@ enum HGSSMoveSpriteTracks {
             }
         case 13:
             guard let sequenceDuration else { return [] }
-            let first = max(1, sequenceDuration(0)), second = max(1, sequenceDuration(1))
-            let change = first + 9, departure = change + second
+            let first = batonOpeningTicks(sequenceDuration(0)), second = max(1, sequenceDuration(1))
+            let change = first + 10, departure = change + second
             let sequence = age >= change ? 1 : 0
-            let tick = sequence == 0 ? min(age, first - 1) : min(age - change, second - 1)
+            let tick = sequence == 0 ? min(age * 2, max(0, sequenceDuration(0) - 1)) : min(age - change, second - 1)
             var y = actor.y
             if age > departure {
                 let step = min(8, age - departure)
@@ -249,13 +248,13 @@ enum HGSSMoveSpriteTracks {
                                           y: linear(actor.y, target.y + Double(args[1]) * 2 * side) + arc),
                            tick: age + 2, rotation: Double(rotationIndex) * 360 / 65536)]
         case 18:
-            let outStart = max(max(1, animationDuration) + 1, 11)
+            let outStart = fakeOutFadeOut(animationDuration: animationDuration)
             let alpha: Double
             if age <= 1 { alpha = 0 }
             else if age < 10 { alpha = min(1, Double(age - 1) / 8) }
             else if age < outStart { alpha = 1 }
             else { alpha = max(0, 1 - Double(age - outStart) / 8) }
-            return [Sample(position: target, tick: age, opacity: alpha)]
+            return [Sample(position: target, tick: age * 2, opacity: alpha)]
         case 19:
             let alpha = age <= 44 ? Double(min(15, age + 1)) / 16 : max(0, Double(59 - age) / 16)
             return [Sample(position: .init(x: 256, y: 160), sequence: attackerIsPlayer ? 0 : 1,
@@ -460,11 +459,24 @@ enum HGSSMoveSpriteTracks {
         return result
     }
 
+    static func batonOpeningTicks(_ duration: Int) -> Int {
+        max(1, (duration + 1) / 2)
+    }
+
     static func tormentStarts(animationDuration: Int) -> [Int] {
         let phase = max(9, max(0, (animationDuration - 55 + 1) / 2))
         var starts = [0]
         for index in 0..<5 { starts.append(starts[index] + phase + (index < 2 ? 10 : 2)) }
         return starts
+    }
+
+    private static func meanLookFadeOut(animationDuration: Int) -> Int {
+        // The native managed sprite advances the NANR by two ticks per callback.
+        max(52 + max(1, (animationDuration + 1) / 2), 98)
+    }
+
+    private static func fakeOutFadeOut(animationDuration: Int) -> Int {
+        max((animationDuration + 1) / 2 + 1, 11)
     }
 
     private static let meanLookIntro: [(scale: Double, alpha: Double, beta: Int)] = {
@@ -570,7 +582,8 @@ enum HGSSMoveSpriteTracks {
             case 3:
                 result.append([]); controller = 4; continue
             default:
-                result.append([]); return result
+                // The move VM checks the task count before this controller releases it.
+                result.append(contentsOf: [[], []]); return result
             }
             result.append(paws.filter(\.visible).map {
                 Sample(position: .init(x: Double($0.x) * 2, y: Double($0.y) * 2),

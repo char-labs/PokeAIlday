@@ -180,6 +180,17 @@ struct HGSSMoveScriptTests {
         #expect(task.emitterPosition(at: 10, actor: start, target: end)?.x == 0)
         #expect(task.emitterPosition(at: 15, actor: start, target: end)?.x == 8600)
         #expect(task.emitterPosition(at: 20, actor: start, target: end)?.x == 17200)
+        let burst = HGSSMoveScript.TaskEvent(frame: 10, id: 65,
+            arguments: [0, 0, 0, 0, 8, 64, 0, (5 << 16) | 6], duration: 9)
+        let destination = HGSSParticleSimulation.Vector(x: 80 * 172, y: 40 * 172)
+        let initialBurst = try #require(burst.emitterPosition(at: 10, actor: start, target: destination))
+        let heldBurst = try #require(burst.emitterPosition(at: 17, actor: start, target: destination))
+        #expect(initialBurst.x == Double(50 * 172))
+        #expect(heldBurst.x == Double(50 * 172))
+        let wave = HGSSMoveScript.TaskEvent(frame: 0, id: 65,
+            arguments: [0, 0, 0, 0, 19, 64, 0, 0, 1], duration: 22)
+        #expect(wave.emitterPosition(at: 1, actor: .init(), target: .init())?.y == 1261)
+        #expect(wave.emitterPosition(at: 20, actor: .init(), target: .init())?.y == 0)
         let arc = HGSSMoveScript.TaskEvent(frame: 0, id: 66,
             arguments: [0, 0, 0, 0, 10, 20, 0, 0, 0], duration: 11)
         #expect((arc.emitterPosition(at: 5, actor: start, target: end)?.y ?? 0) > 4300)

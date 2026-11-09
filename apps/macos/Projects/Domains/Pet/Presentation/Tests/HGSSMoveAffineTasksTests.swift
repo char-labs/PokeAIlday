@@ -6,16 +6,16 @@ struct HGSSMoveAffineTasksTests {
     @Test func splashReplaysThreeSourceSquashStretchCycles() throws {
         #expect(HGSSMoveAffineTasks.duration(id: 19, args: []) == 66)
         let first = try #require(HGSSMoveAffineTasks.sample(id: 19, args: [], at: 0))
-        let squash = try #require(HGSSMoveAffineTasks.sample(id: 19, args: [], at: 5))
-        let stretch = try #require(HGSSMoveAffineTasks.sample(id: 19, args: [], at: 12))
+        let squash = try #require(HGSSMoveAffineTasks.sample(id: 19, args: [], at: 6))
+        let stretch = try #require(HGSSMoveAffineTasks.sample(id: 19, args: [], at: 13))
         #expect(first.scale == CGSize(width: 1, height: 1))
         #expect(squash.scale.width > 1 && squash.scale.height < 1)
         #expect(squash.yOffset == 15) // Originalfx12 truncation, not a rounded16.
         #expect(stretch.scale.height > 1)
-        #expect(HGSSMoveAffineTasks.sample(id: 19, args: [], at: 27)?.scale == squash.scale)
-        #expect(HGSSMoveAffineTasks.sample(id: 19, args: [], at: 49)?.scale == squash.scale)
-        #expect(HGSSMoveAffineTasks.sample(id: 19, args: [], at: 65)?.scale == first.scale)
-        #expect(HGSSMoveAffineTasks.sample(id: 19, args: [], at: 66) == nil)
+        #expect(HGSSMoveAffineTasks.sample(id: 19, args: [], at: 28)?.scale == squash.scale)
+        #expect(HGSSMoveAffineTasks.sample(id: 19, args: [], at: 50)?.scale == squash.scale)
+        #expect(HGSSMoveAffineTasks.sample(id: 19, args: [], at: 66)?.scale == first.scale)
+        #expect(HGSSMoveAffineTasks.sample(id: 19, args: [], at: 67) == nil)
     }
 
     @Test func affineUsesSourceFirstUpdateAndPackedDurations() throws {

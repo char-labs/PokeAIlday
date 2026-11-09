@@ -28,7 +28,7 @@ struct HGSSMoveScript: Decodable {
         let resourceIndex: Int
         let emitterIndex: Int
         let slot: Int
-        let frame: Int
+        var frame: Int
         let positionMode: Int
         let projectionType: Int
         let mirrorY: Bool
@@ -37,7 +37,7 @@ struct HGSSMoveScript: Decodable {
         var managerGeneration = 0
     }
     struct TaskEvent {
-        let frame: Int
+        var frame: Int
         let id: Int
         let arguments: [Int]
         let duration: Int
@@ -78,10 +78,13 @@ struct HGSSMoveScript: Decodable {
             }
             guard (id == 65 || id == 66), arguments.count >= 9 else { return nil }
             let count = max(1, arguments[4]), packed = UInt32(truncatingIfNeeded: arguments[7])
-            // Non-default packed ranges require the source callback's update gate, not a guessed count override.
-            if packed & 65535 != 0 { return nil }
+            let lastWrite = packed & 65535
             let previousSteps = Int(packed >> 16)
-            let step = min(count, previousSteps + max(0, age - (id == 65 ? max(0, arguments[3]) : 0)))
+            // Task 65 publishes the initial step in its constructor. A bounded
+            // range starts the callback's write counter past its final write.
+            let holdsInitialPosition = id == 65 && lastWrite != 0 && lastWrite != 255
+            let elapsedSteps = holdsInitialPosition ? 0 : max(0, age - (id == 65 ? max(0, arguments[3]) : 0))
+            let step = min(count, previousSteps + elapsedSteps)
             let start = arguments[6] == 1 ? target : actor
             let end = arguments[6] == 1 ? actor : target
             let sign = attackerIsPlayer ? 1 : -1
@@ -91,7 +94,15 @@ struct HGSSMoveScript: Decodable {
                 let angle = 0x3fff + ((0xbfff - 0x3fff) / count) * step
                 y += Int(floor(-Double(arguments[5]) * trig(angle, cosine: true)))
             }
-            return .init(x: Double(x * 172), y: Double(y * 172), z: start.z)
+            let wave: Double
+            if id == 65, arguments[8] != 0 {
+                // 260F8 adds GF_SinDeg directly in SPL units after the linear DS position.
+                let degrees = ((360 / count) * elapsedSteps) % 360
+                wave = HGSSParticleSimulation.sine(degrees * 65536 / 360)
+            } else {
+                wave = 0
+            }
+            return .init(x: Double(x * 172), y: Double(y * 172) + wave, z: start.z)
         }
     }
     struct BackgroundEvent {
@@ -129,7 +140,8 @@ struct HGSSMoveScript: Decodable {
     func playback(programs: [String: HGSSOriginalMoveEffects.Program], context: Context = .init(),
                   spriteDuration: ((TaskEvent) -> Int?)? = nil,
                   backgroundTiming: ((BackgroundEvent, Int) -> Int?)? = nil,
-                  soundDuration: ((Int) -> Int?)? = nil, cryDuration: ((Int) -> Int?)? = nil,
+                  soundDuration: ((Int) -> Int?)? = nil, soundPlayer: ((Int) -> Int?)? = nil,
+                  cryDuration: ((Int) -> Int?)? = nil,
                   particleCompletion: ((Playback) -> [Int: Int])? = nil) -> Playback {
         var context = context
         if targetsActor { context.targetIsActor = true }
@@ -138,7 +150,7 @@ struct HGSSMoveScript: Decodable {
         var offset = 0, frame = 0, steps = 0
         var generations: [Int: Int] = [:]
         result.soundTimingResolved = soundDuration != nil || cryDuration != nil
-        var soundVoices: [Int: [(start: Int, end: Int)]] = [:]
+        var soundActions: [HGSSMoveSoundTimeline.Action] = []
         var soundTaskEnd = 0, cryEnd = 0
         var handles: [Int: Int] = [:]
         var slots: [Int: Int] = [:], projection: [Int: Int] = [:], mirrors: [Int: Bool] = [:]
@@ -154,7 +166,7 @@ struct HGSSMoveScript: Decodable {
             let end = event.frame + emitter.delay + emitter.life + emitter.particleLife + (emitter.child?[3] ?? 0) + 2
             return min(event.stopFrame ?? end, end)
         }
-        func completion() -> (emitters: Int, tasks: Int) {
+        func completion(waitForTaskRetirement: Bool = false) -> (emitters: Int, tasks: Int) {
             // Only already-issued commands participate: future spawns cannot delay this wait.
             let ends = particleCompletion?(result) ?? [:]
             // VM1100 precedes same-priority native tasks and the SPL update in this queue pass.
@@ -163,7 +175,15 @@ struct HGSSMoveScript: Decodable {
             }.max() ?? frame
             let taskEnd = result.tasks.map { task -> Int in
                 guard let linked = task.emitterEventIndex, let end = ends[linked],
-                      let travel = Self.taskDuration(id: task.id, arguments: task.arguments) else { return task.frame + task.duration }
+                      let travel = Self.taskDuration(id: task.id, arguments: task.arguments) else {
+                    let end = task.frame + task.duration
+                    guard waitForTaskRetirement, !task.sprite, task.duration > 0 else { return end }
+                    // The VM observes these tasks' final callbacks on the next pass.
+                    // The native palette constructor skips partner selectors in singles.
+                    let hasPaletteTarget = context.doubleBattle || ![4, 16].contains(task.arguments.first ?? 0)
+                    let observesRetirement = [4, 5, 6, 10, 11, 13, 15, 19, 30, 36, 50, 51, 60].contains(task.id) || (task.id == 34 && hasPaletteTarget)
+                    return end + (observesRetirement ? 1 : 0)
+                }
                 return max(task.frame + travel, end + 1)
             }.max() ?? frame
             return (emitterEnd, taskEnd)
@@ -175,22 +195,33 @@ struct HGSSMoveScript: Decodable {
                 guard let id = action.soundID else { continue }
                 if action.kind == .play {
                     guard let length = soundDuration(id), length >= 0 else { note("Original sound duration missing for\(id)"); continue }
-                    let end = length == Int.max ? Int.max : action.frame + length
-                    soundVoices[id,default:[]].append((action.frame,end))
-                } else if action.kind == .stop {
-                    var voices = soundVoices[id] ?? []
-                    for index in voices.indices where voices[index].start <= event.frame {
-                        voices[index].end = min(voices[index].end,event.frame)
-                    }
-                    soundVoices[id] = voices
                 }
+                if action.kind == .play || action.kind == .stop { soundActions.append(action) }
             }
             if [24,25,26,35,36].contains(event.opcode) {
                 let helpers = timeline.actions.filter { $0.queuePriority == 1 }
                 soundTaskEnd = max(soundTaskEnd,(helpers.map(\.frame).max() ?? event.frame) + 1)
             }
         }
-        func latestSoundEnd() -> Int { soundVoices.values.flatMap { $0 }.map(\.end).max() ?? 0 }
+        func latestSoundEnd() -> Int {
+            guard let soundDuration else { return 0 }
+            var voices: [(id: Int, player: Int?, end: Int)] = []
+            let ordered = soundActions.enumerated().sorted {
+                ($0.element.frame, $0.element.queuePriority, $0.offset) < ($1.element.frame, $1.element.queuePriority, $1.offset)
+            }
+            for (_, action) in ordered {
+                guard let id = action.soundID else { continue }
+                if action.kind == .stop {
+                    voices.removeAll { $0.id == id }
+                } else if let length = soundDuration(id) {
+                    let player = soundPlayer?(id)
+                    // The original battle SE players each have one sequence slot.
+                    voices.removeAll { $0.end <= action.frame || (player != nil && $0.player == player) }
+                    voices.append((id, player, length == Int.max ? Int.max : action.frame + length))
+                }
+            }
+            return voices.map(\.end).max() ?? 0
+        }
         while steps < 20000, frame <= 3600 {
             guard let command = instructions[offset] else { note("Invalid script target at word \(offset)"); break }
             result.commandFrames[offset, default: []].append(frame)
@@ -201,7 +232,7 @@ struct HGSSMoveScript: Decodable {
             case 0:
                 // BE20 consumes the requested delay, switches back, then BE44 executes next frame.
                 frame += max(0, args[0] & 255) + 2
-            case 1: frame = max(frame, completion().tasks)
+            case 1: frame = max(frame, completion(waitForTaskRetirement: true).tasks)
             case 2: loops.append((offset, args[0] & 255))
             case 3:
                 guard let loop = loops.popLast() else { note("Loop end without start"); continue }
@@ -237,8 +268,8 @@ struct HGSSMoveScript: Decodable {
                     frame = max(frame, event.frame + timing)
                 } else { note("Unimplemented background transition wait \(command.opcode)") }
             case 85:
+                // D374 starts the brightness task and immediately returns to the script.
                 result.backgrounds.append(BackgroundEvent(frame: frame, opcode: 85, arguments: args, variables: variables))
-                frame += HGSSMoveScreenTracks.duration85(argument: args[0])
             case 34:
                 let targetIsPlayer = context.targetIsActor ? context.attackerIsPlayer : !context.attackerIsPlayer
                 let group = context.contest ? args[2] : args[targetIsPlayer ? 1 : 0]
@@ -254,7 +285,10 @@ struct HGSSMoveScript: Decodable {
                 variables = Dictionary(uniqueKeysWithValues: values.prefix(10).enumerated().map { ($0.offset, $0.element) })
                 if id == 71 { result.pictures += HGSSMoveSnatchTracks.pictureEvents(startFrame: frame, args: values, targetIsActor: context.targetIsActor) }
                 let linked = [65, 66, 72, 73].contains(id) ? handles[values.first ?? 0] : nil
-                if ([7, 8, 11, 17, 22, 23, 26, 32, 35, 38, 55, 56, 58, 59, 63, 69, 70, 75].contains(id) || (80...83).contains(id)) { result.clones.append(.init(frame: frame, opcode: id, args: values, nativeTask: true)) }
+                if ([7, 8, 11, 17, 22, 23, 26, 32, 35, 38, 55, 56, 58, 59, 63, 69, 70, 75].contains(id) || (80...83).contains(id)
+                    || (id == 36 && !HGSSMoveManagedShakeTracks.slots(args: values).isEmpty)) {
+                    result.clones.append(.init(frame: frame, opcode: id, args: values, nativeTask: true))
+                }
                 var duration = id == 45 ? HGSSMoveMuddyWaterTracks.duration(taskID:id,args:values,attackerIsPlayer:context.attackerIsPlayer,contest:context.contest) : id == 44 ? HGSSMoveSurfTracks.duration(taskID:id,args:values,attackerIsPlayer:context.attackerIsPlayer,contest:context.contest) : id == 67
                     ? HGSSMoveCropTracks.duration(taskID: id, args: values, sourceFootDistanceDS: values.first == 2 ? context.actorFootDistanceDS : context.targetFootDistanceDS)
                     : Self.taskDuration(id: id, arguments: values)
@@ -388,7 +422,7 @@ struct HGSSMoveScript: Decodable {
         case 76: return HGSSMoveRasterTracks.duration(taskID: id, args: arguments)
         case 74: return 0 // Immediate palette-buffer operations.
         case 60:
-            return arguments.count >= 3 ? max(0, arguments[2]) + 1 : nil
+            return arguments.count >= 3 ? max(0, arguments[1]) * max(0, arguments[2]) + 1 : nil
         case 65:
             return arguments.count >= 5 ? max(0, arguments[3]) + max(0, arguments[4]) + 1 : nil
         case 66:

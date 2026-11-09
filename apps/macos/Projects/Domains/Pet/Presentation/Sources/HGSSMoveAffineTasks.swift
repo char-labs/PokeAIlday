@@ -10,6 +10,7 @@ enum HGSSMoveAffineTasks {
         var hidden: Bool?
         var selector = 2
         var anchorsFeet = true
+        var footAnchorScale: Double? = nil
         var tintRGB555: Int?
         var tintAmount = 0.0
     }
@@ -26,8 +27,36 @@ enum HGSSMoveAffineTasks {
             return Sample(hidden: args[1] != 0, selector: args[0])
         }
         guard let frames = timeline(id: id, args: args) else { return nil }
-        if frames.indices.contains(tick) { return frames[tick] }
+        let startsOnCallback = [5, 6, 19, 53].contains(id)
+        if startsOnCallback, tick == 0 { return Sample() }
+        let poseTick = startsOnCallback ? tick - 1 : tick
+        if frames.indices.contains(poseTick) { return frames[poseTick] }
         return id == 53 || id == 5 ? frames.last : nil
+    }
+
+    static func chainedPose(tasks: [HGSSMoveScript.TaskEvent], at frame: Int, shadowHeight: Int) -> Sample? {
+        typealias Track = (start: Int, originY: Double, frames: [Sample])
+        var previous: Track?
+        func pose(_ track: Track, at tick: Int) -> Sample {
+            let index = min(max(0, tick - track.start), track.frames.count - 1)
+            var sample = track.frames[index]
+            let scale = track.frames[...index].last { $0.footAnchorScale != nil }?.footAnchorScale ?? 1
+            let correction = Int(floor(2 * Double(24 - shadowHeight) * (1 - scale) + 0.5)) / 2
+            sample.yOffset = track.originY + Double(correction)
+            sample.anchorsFeet = false
+            return sample
+        }
+        for task in tasks where task.frame <= frame {
+            guard let samples = affine(task.arguments), !samples.isEmpty else { continue }
+            // A new constructor snapshots the preceding display pose. An older
+            // queued callback can still publish its final sample on this tick.
+            if let previous, frame == task.frame, frame - previous.start < previous.frames.count {
+                return pose(previous, at: frame)
+            }
+            let originY = previous.map { pose($0, at: task.frame - 1).yOffset } ?? 0
+            previous = (task.frame, originY, samples)
+        }
+        return previous.map { pose($0, at: frame) }
     }
 
     private struct Interpolation {
@@ -212,7 +241,7 @@ enum HGSSMoveAffineTasks {
             Interpolation(x0: converted(reverse ? 2 : 1), x1: converted(reverse ? 1 : 2),
                 y0: converted(reverse ? 4 : 3), y1: converted(reverse ? 3 : 4), count: reverse ? backward : outward)
         }
-        var result: [Sample] = [], visible = Sample(selector: args[0])
+        var result: [Sample] = [], visible = Sample(selector: args[0], footAnchorScale: 1)
         var state = 0, remaining = repeats, wait = hold
         var scale = interpolation(reverse: false)
         while result.count < 4096 {
@@ -225,7 +254,11 @@ enum HGSSMoveAffineTasks {
                 visible.scale = scale.scale; visible.anchorsFeet = false
                 state = 1
             case 1:
-                if scale.step() { visible.scale = scale.scale; visible.anchorsFeet = true }
+                if scale.step() {
+                    visible.scale = scale.scale
+                    visible.anchorsFeet = true
+                    visible.footAnchorScale = visible.scale.height
+                }
                 else { state = 2 }
             case 2:
                 if wait > 0 { wait -= 1 }
@@ -236,7 +269,11 @@ enum HGSSMoveAffineTasks {
                     state = 4
                 }
             case 4:
-                if scale.step() { visible.scale = scale.scale; visible.anchorsFeet = true }
+                if scale.step() {
+                    visible.scale = scale.scale
+                    visible.anchorsFeet = true
+                    visible.footAnchorScale = visible.scale.height
+                }
                 else {
                     remaining -= 1
                     if remaining > 0 { state = 0; wait = hold }

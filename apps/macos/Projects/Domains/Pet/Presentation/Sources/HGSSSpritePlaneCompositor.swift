@@ -4,6 +4,11 @@ import AppKit
 /// Alpha is palette visibility, not a substitute for the OBJ/BG blend coefficients.
 @MainActor
 struct HGSSSpritePlaneCompositor {
+    struct DoubleSizeAffine {
+        let center: CGPoint
+        let scale: Double
+    }
+
     struct Command {
         let image: NSImage
         /// TL,TR,BR,BL in the512×384 app canvas; source OBJ transforms are affine.
@@ -13,6 +18,7 @@ struct HGSSSpritePlaneCompositor {
         /// Native DS dimensions (MOSAIC nibble+1), only when OBJ mosaic is enabled.
         var mosaicSize: CGSize? = nil
         var bgPriority: Int = 1
+        var doubleSizeAffine: DoubleSizeAffine? = nil
     }
 
     /// GPU2D keeps the3D BG'sRGB6 channels; OBJ'sRGB5 channels enter as(value<<1).
@@ -52,7 +58,7 @@ struct HGSSSpritePlaneCompositor {
         var mask = [UInt8](repeating: 0, count: 256 * 192 * 4)
         for var command in commands {
             command.mosaicSize = nil
-            visitPixels(command) { to, texture, from in
+            visitPixels(command) { to, texture, from, _ in
                 guard texture[from + 3] > 0 else { return }
                 mask[to] = 255; mask[to + 1] = 255; mask[to + 2] = 255; mask[to + 3] = 255
             }
@@ -78,26 +84,25 @@ struct HGSSSpritePlaneCompositor {
         var alphaA = 16, alphaB = 0
         var visible = false
         var mosaic = false
+        var sourceVisible = true
         var priority = 3
     }
     private static func objectPixels(_ commands: [Command]) -> [ObjectPixel] {
         var pixels = [ObjectPixel](repeating: ObjectPixel(), count: 256 * 192)
         for command in commands.reversed() {
-            visitPixels(command) { to, texture, from in
+            visitPixels(command) { to, texture, from, sourceVisible in
                 let index = to / 4
                 guard !pixels[index].visible || command.bgPriority < pixels[index].priority else { return }
-                // Transparent texels inside an OAM bounding box retain its mosaic
-                // flag; the horizontal latch can extend a preceding opaque texel.
+                // Transparent texels still participate in the horizontal latch.
                 pixels[index] = ObjectPixel(red: ((Int(texture[from]) * 31 + 127) / 255) << 1,
                     green: ((Int(texture[from + 1]) * 31 + 127) / 255) << 1,
                     blue: ((Int(texture[from + 2]) * 31 + 127) / 255) << 1,
                     alphaA: command.alphaA, alphaB: command.alphaB, visible: texture[from + 3] > 0,
-                    mosaic: command.mosaicSize != nil, priority: command.bgPriority)
+                    mosaic: command.mosaicSize != nil, sourceVisible: sourceVisible, priority: command.bgPriority)
             }
         }
         guard let size = commands.compactMap(\.mosaicSize).first else { return pixels }
         let width = max(1, min(16, Int(size.width)))
-        guard width > 1 else { return pixels }
         for y in 0..<192 {
             var latch = ObjectPixel()
             for x in 0..<256 {
@@ -108,13 +113,34 @@ struct HGSSSpritePlaneCompositor {
                     latch = current
                 }
                 pixels[index] = latch
+                // The original raster keeps the destination transparent when its
+                // unmosaicked texel never wrote an OBJ priority.
+                if current.mosaic && !current.sourceVisible { pixels[index].visible = false }
             }
         }
         return pixels
     }
 
-    private static func visitPixels(_ command: Command, body: (Int, [UInt8], Int) -> Void) {
+    private static func visitPixels(_ command: Command, body: (Int, [UInt8], Int, Bool) -> Void) {
         guard command.corners.count == 4, let texture = Bitmap(command.image) else { return }
+        if let affine = command.doubleSizeAffine {
+            // DS double-size OBJ samples at integer coordinates using inverse 8.8 coefficients.
+            let xCenter = Int(affine.center.x / 2), yCenter = Int(affine.center.y / 2)
+            let inverse = Int(256 / affine.scale)
+            let x0 = max(0, xCenter - texture.width), x1 = min(256, xCenter + texture.width)
+            let y0 = max(0, yCenter - texture.height), y1 = min(192, yCenter + texture.height)
+            guard x0 < x1, y0 < y1 else { return }
+            for y in y0..<y1 {
+                let sy = texture.height / 2 + (((y - yCenter) * inverse) >> 8)
+                guard (0..<texture.height).contains(sy) else { continue }
+                for x in x0..<x1 {
+                    let sx = texture.width / 2 + (((x - xCenter) * inverse) >> 8)
+                    guard (0..<texture.width).contains(sx) else { continue }
+                    body((y * 256 + x) * 4, texture.bytes, (sy * texture.width + sx) * 4, true)
+                }
+            }
+            return
+        }
         let origin = command.corners[0], right = command.corners[1], bottom = command.corners[3]
         let ax = (right.x - origin.x) / 2, ay = (right.y - origin.y) / 2
         let bx = (bottom.x - origin.x) / 2, by = (bottom.y - origin.y) / 2
@@ -141,7 +167,21 @@ struct HGSSSpritePlaneCompositor {
             let sx = min(texture.width - 1, Int(u * Double(texture.width)))
             let sy = min(texture.height - 1, Int(v * Double(texture.height)))
             let from = (sy * texture.width + sx) * 4, to = (y * 256 + x) * 4
-            body(to, texture.bytes, from)
+            var sourceVisible = true
+            if sampleY != y {
+                let originalDY = Double(y) + 0.5 - origin.y / 2
+                let originalU = (dx * by - originalDY * bx) / determinant
+                let originalV = (ax * originalDY - ay * dx) / determinant
+                sourceVisible = false
+                if (0..<1).contains(originalU), (0..<1).contains(originalV) {
+                    let originalX = min(texture.width - 1, Int(originalU * Double(texture.width)))
+                    let originalY = min(texture.height - 1, Int(originalV * Double(texture.height)))
+                    sourceVisible = texture.bytes[(originalY * texture.width + originalX) * 4 + 3] > 0
+                }
+            } else if command.mosaicSize != nil {
+                sourceVisible = texture.bytes[from + 3] > 0
+            }
+            body(to, texture.bytes, from, sourceVisible)
         } }
     }
 

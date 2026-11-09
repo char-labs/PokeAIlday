@@ -42,6 +42,13 @@ struct HGSSParticleSimulationTests {
         #expect(Motion.cosine(0) == 4096 && Motion.sine(16384) == 4096)
     }
 
+    @Test func rockSlideCylinderUsesNativeRandomStateAfterFirstEmission() throws {
+        let receipt = try #require(HGSSOriginalMovePlayback.cached(moveID: 157, actorIsPlayer: true,
+            bundle: Bundle(for: MotionResources.self)))
+        // Seed 1 advanced twelve draws at the first birth in the pinned original.
+        #expect(receipt.motion.randomStates[4] == 823_666_669)
+    }
+
     @Test func selectedEmitterStartsAtScriptFrameAndUsesNativeVelocity() throws {
         let emitter = try fixture(["delay": 3])
         let program = HGSSOriginalMoveEffects.Program(textures: ["fixture"], emitters: [emitter, emitter])

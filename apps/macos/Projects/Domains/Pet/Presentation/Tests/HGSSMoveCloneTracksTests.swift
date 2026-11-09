@@ -31,10 +31,10 @@ struct HGSSMoveCloneTracksTests {
                       .init(frame: 0, opcode: 69, args: [0, 1, 0, 0], nativeTask: true),
                       .init(frame: 5, opcode: 69, args: [1, -1, 15, 15], nativeTask: true)]
         let first = Tracks.sample(events: events, at: 0, context: context).samples
-        #expect(first[0].mosaicSize == CGSize(width: 2, height: 2))
+        #expect(first[0].mosaicSize == CGSize(width: 3, height: 3))
         #expect(first[1].mosaicSize == nil)
         let replaced = Tracks.sample(events: events, at: 5, context: context).samples
-        #expect(replaced.allSatisfy { $0.mosaicSize == CGSize(width: 15, height: 15) })
+        #expect(replaced.allSatisfy { $0.mosaicSize == CGSize(width: 14, height: 14) })
         #expect(Tracks.sample(events: events, at: 30, context: context).samples.allSatisfy { $0.mosaicSize == CGSize(width: 1, height: 1) })
     }
 
@@ -173,17 +173,25 @@ struct HGSSMoveCloneTracksTests {
         let events = [Tracks.Event(frame:0,opcode:58,args:[0,0,0,4]),
                       .init(frame:0,opcode:58,args:[1,0,1,5]),
                       .init(frame:1,opcode:36,args:[3,2,2,1,520],nativeTask:true)]
-        let first = Tracks.sample(events:events,at:2,context:context).samples
+        let first = Tracks.sample(events:events,at:3,context:context).samples
         #expect(first[0].center == CGPoint(x:context.actor.center.x + 6,y:context.actor.center.y + 4))
         #expect(first[0].animationTick == 1 && first[1].center == context.target.center)
-        let held = Tracks.sample(events:events,at:3,context:context).samples[0]
+        let held = Tracks.sample(events:events,at:4,context:context).samples[0]
         #expect(held.center == first[0].center && held.animationTick == 2)
-        let negative = Tracks.sample(events:events,at:6,context:context).samples[0]
+        let negative = Tracks.sample(events:events,at:7,context:context).samples[0]
         #expect(negative.center.x == context.actor.center.x - 6 && negative.animationTick == 5)
-        let finish = Tracks.sample(events:events,at:9,context:context).samples[0]
+        let finish = Tracks.sample(events:events,at:10,context:context).samples[0]
         #expect(finish.center == context.actor.center && finish.animationTick == 7)
         #expect(HGSSMoveManagedShakeTracks.slots(args:[3,2,1,1,526]) == [0,1,2])
         #expect(HGSSMoveManagedShakeTracks.slots(args:[3,2,1,1,770]).isEmpty)
+    }
+
+    @Test func overlappingManagedShakesSubmitBothPosesForTheSamePackedSlot() {
+        let events = [Tracks.Event(frame: 0, opcode: 58, args: [0, 0, 0, 4]),
+                      .init(frame: 0, opcode: 36, args: [-20, 0, 1, 10, 514], nativeTask: true),
+                      .init(frame: 0, opcode: 36, args: [20, 0, 1, 10, 516], nativeTask: true)]
+        let draws = Tracks.sample(events: events, at: 2, context: context).samples
+        #expect(draws.map(\.center.x) == [context.actor.center.x - 40, context.actor.center.x + 40])
     }
 
 }

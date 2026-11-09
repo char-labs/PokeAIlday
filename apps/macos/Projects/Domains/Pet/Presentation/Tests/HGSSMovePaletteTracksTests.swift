@@ -34,6 +34,15 @@ struct HGSSMovePaletteTracksTests {
         #expect(active.backgroundPaletteGrayscale && active.actorTint == nil && active.targetTint == nil)
         #expect(!HGSSMoveTaskVisuals.frame(tasks: tasks, at: 8).backgroundPaletteGrayscale)
     }
+    @Test func native34FixedRoleStillTintsOtherPictureForASelfTargetingMove() {
+        let task = HGSSMoveScript.TaskEvent(frame: 0, id: 34, arguments: [0x808, 0, 1, 0, 16, 60], duration: 96)
+        let playerActs = HGSSMoveTaskVisuals.frame(tasks: [task], at: 17, attackerIsPlayer: true, targetIsActor: true)
+        #expect(playerActs.actorTint == nil)
+        #expect(playerActs.targetTint?.amount == 1)
+        let opponentActs = HGSSMoveTaskVisuals.frame(tasks: [task], at: 17, attackerIsPlayer: false, targetIsActor: true)
+        #expect(opponentActs.actorTint?.amount == 1)
+        #expect(opponentActs.targetTint == nil)
+    }
     @MainActor @Test func native74ImageConversionKeepsFiveBitLumaAlphaAndCacheIdentity() throws {
         let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:1,pixelsHigh:1,bitsPerSample:8,
             samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bitmapFormat:.alphaNonpremultiplied,bytesPerRow:0,bitsPerPixel:0))

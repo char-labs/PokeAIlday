@@ -35,6 +35,9 @@ struct BattleAnimationFrame {
     var playerEntryTick: Int?
     var opponentEntryTick: Int?
     var pokemonTransition: HGSSSwitchTimeline.Visual?
+    var battleExitOpacity = 0.0
+    var playerHUDPokemon: GamePokemon?
+    var playerLevelOverride: Int?
     var playerExperienceFraction: Double?
 
     var player: GamePokemon

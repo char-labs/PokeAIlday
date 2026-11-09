@@ -34,6 +34,11 @@ struct HGSSParticleCallbackTests {
             actorIsPlayer: false, actorVariants: [1: mouth])
         let reverse = Callback.configure(emitter: emitter, blocks: [[0, 2, 6, 1, 0, 0]], context: opponent, state: state(emitter))
         #expect(reverse.state.axis == .init(x: -4228, y: -2728, z: 1532))
+        let selfTarget = Callback.Context(actorWorld: context.actorWorld, targetWorld: context.actorWorld,
+            actorIsPlayer: true, targetIsActor: true, actorVariants: [1: mouth])
+        let howl = Callback.configure(emitter: emitter, blocks: [[0, 2, 6, 1, 0, 0]], context: selfTarget, state: state(emitter))
+        #expect(howl.state.axis == .init())
+
     }
 
     @Test func directOffsetsAreSignedAndMirrorBothAxesWithoutFlippingDepth() throws {

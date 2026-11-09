@@ -55,6 +55,11 @@ struct HGSSMoveCloneTracks {
         let samples: [Sample]
         let diagnostics: [String]
     }
+    private struct ManagedShake {
+        let event: Event
+        let origin: CGPoint
+        let animationTick: Int
+    }
     private struct Clone {
         var sample: Sample
         var follows: Bool
@@ -71,9 +76,8 @@ struct HGSSMoveCloneTracks {
         var mosaicEnabled = false
         var specialEvent: Event?
         var specialOrigin: CGPoint?
-        var shakeEvent: Event?
-        var shakeOrigin: CGPoint?
-        var shakeTickBase = 0
+        var shakes: [ManagedShake] = []
+        var additionalShakeDraws: [Sample] = []
     }
 
     /// Task75 ticks or runs its seeded sinking/window subtype. Counter is u8 in the source.
@@ -227,13 +231,20 @@ struct HGSSMoveCloneTracks {
                     clone.sample.blendAlphaA = orbit.blendAlphaA; clone.sample.blendAlphaB = orbit.blendAlphaB
                 }
                 if let start = clone.distortionStart {
-                    let distortion = HGSSMoveCloneDistortion.frame(at: time - start)
+                    // The constructor prepares the copy. The next callback publishes it.
+                    if time <= start + 1 { clone.sample.visible = time > start }
+                    let distortion = HGSSMoveCloneDistortion.frame(at: time - start - 1)
                     clone.sample.scale = distortion.scale
                     let origin = pose(clone.sample.source, at: start).center
                     clone.sample.center = CGPoint(x: origin.x + distortion.offset.x, y: origin.y + distortion.offset.y)
                     clone.sample.blendAlphaA = distortion.alphaA; clone.sample.blendAlphaB = distortion.alphaB
                 }
                 if let event = clone.affineEvent {
+                    let age = time - event.frame
+                    if let duration = HGSSMoveManagedTasks.duration(taskID: 35, args: event.args), age >= duration {
+                        // The native task no longer submits its managed copy after retirement.
+                        clone.sample.visible = false
+                    }
                     let source: Source = event.args[0] == 0 ? .actor : .target
                     let origin = pose(source, at: event.frame)
                     if let affine = HGSSMoveManagedTasks.frame(taskID: 35, args: event.args, at: time - event.frame, sourceFootDistanceDS: origin.footDistanceDS) {
@@ -247,8 +258,9 @@ struct HGSSMoveCloneTracks {
                    let palette = HGSSMoveManagedTasks.frame(taskID: 63, args: event.args, at: time - event.frame) {
                     clone.sample.tintRGB555 = palette.tintRGB555; clone.sample.tintAmount = palette.tintAmount
                 }
+                // The first queued update follows the constructor before OBJ is displayed.
                 if clone.mosaicEnabled, let event = mosaicEvent,
-                   let mosaic = HGSSMoveMosaicTracks.sample(taskID: 69, args: event.args, at: time - event.frame) {
+                   let mosaic = HGSSMoveMosaicTracks.sample(taskID: 69, args: event.args, at: time - event.frame + 1) {
                     clone.sample.mosaicSize = CGSize(width: mosaic.width, height: mosaic.height)
                 }
                 if let event = clone.windowEvent,
@@ -256,11 +268,18 @@ struct HGSSMoveCloneTracks {
                     if window.clonesHidden { clone.sample.visible = false }
                     clone.sample.animationTick = window.animationTick
                 }
-                if let event = clone.shakeEvent, let origin = clone.shakeOrigin,
-                   let shake = HGSSMoveManagedShakeTracks.sample(args:event.args,at:time - event.frame) {
-                    clone.sample.center = CGPoint(x:origin.x + shake.offset.x,y:origin.y + shake.offset.y)
-                    clone.sample.animationTick = clone.shakeTickBase + shake.animationTicks
+                clone.additionalShakeDraws.removeAll(keepingCapacity: true)
+                var drewShake = false
+                for state in clone.shakes {
+                    let age = time - state.event.frame
+                    guard let shake = HGSSMoveManagedShakeTracks.sample(args: state.event.args, at: age) else { continue }
+                    // Each native callback submits its own pose even when both use the same packed slot.
+                    if drewShake, clone.sample.visible { clone.additionalShakeDraws.append(clone.sample) }
+                    clone.sample.center = CGPoint(x: state.origin.x + shake.offset.x, y: state.origin.y + shake.offset.y)
+                    clone.sample.animationTick = state.animationTick + shake.animationTicks
+                    drewShake = true
                 }
+                if !drewShake, let last = clone.shakes.last, time > last.event.frame { clone.sample.center = last.origin }
                 if let end = clone.hideFrame, time >= end {
                     clone.sample.visible = false
                     clone.taskStart = nil; clone.hideFrame = nil
@@ -282,9 +301,8 @@ struct HGSSMoveCloneTracks {
                 if event.opcode == 36 {
                     for slot in HGSSMoveManagedShakeTracks.slots(args:args) {
                         guard var clone = clones[slot] else { continue }
-                        clone.shakeOrigin = clone.sample.center
-                        clone.shakeTickBase = clone.sample.animationTick
-                        clone.shakeEvent = event
+                        clone.shakes.append(.init(event: event, origin: clone.sample.center,
+                            animationTick: clone.sample.animationTick))
                         clones[slot] = clone
                     }
                     advance(to:event.frame); continue
@@ -414,6 +432,7 @@ struct HGSSMoveCloneTracks {
             }
         }
         advance(to: frame)
-        return Receipt(samples: clones.values.map(\.sample).sorted { $0.slot < $1.slot }, diagnostics: Array(Set(notes)).sorted())
+        return Receipt(samples: clones.values.flatMap { $0.additionalShakeDraws + [$0.sample] }
+            .sorted { $0.slot < $1.slot }, diagnostics: Array(Set(notes)).sorted())
     }
 }

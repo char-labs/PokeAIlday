@@ -4,14 +4,16 @@ import Testing
 
 struct HGSSMoveRasterTracksTests {
     @Test func native76RetainsSourceAmplitudePhaseAndLineRange() throws {
-        let first = try #require(HGSSMoveRasterTracks.sample(taskID: 76, args: [30], at: 1))
+        #expect(HGSSMoveRasterTracks.sample(taskID: 76, args: [30], at: 1)?.active == false)
+        let first = try #require(HGSSMoveRasterTracks.sample(taskID: 76, args: [30], at: 2))
         #expect(first.layer == 3 && first.active)
         #expect(first.offsets[0] == .zero)
-        #expect(first.offsets[48].x == 64) // Nitro sine quantisation reaches4096 near90°.
-        #expect(first.offsets[144].x == -64)
+        #expect(first.offsets[49].x == 64) // Nitro sine quantisation reaches4096 near90°.
+        #expect(first.offsets[145].x == -64)
         #expect(first.offsets[161] == .zero)
-        let next = try #require(HGSSMoveRasterTracks.sample(taskID: 76, args: [30], at: 2))
-        #expect(next.offsets[0] == first.offsets[2])
+        let next = try #require(HGSSMoveRasterTracks.sample(taskID: 76, args: [30], at: 3))
+        #expect(next.offsets[0] == .zero)
+        #expect(next.offsets[1] == first.offsets[3])
         #expect(HGSSMoveRasterTracks.duration(taskID: 76, args: [30]) == 31)
         #expect(HGSSMoveRasterTracks.sample(taskID: 76, args: [30], at: 30)?.active == false)
         #expect(HGSSMoveRasterTracks.sample(taskID: 76, args: [30], at: 31) == nil)

@@ -73,9 +73,30 @@ macOS는 레벨·진화 변경을 감지해 `refreshLearning` 명령을 요청�
 
 Original-reference corrections: post-intro platforms are pixels in BG3, so they share its palette/scroll/replacement path. Animated native ghost tracks own Double Team/Minimize clone slots. Secret Power uses original grass-field script302 with its own move power. Move-background palette loading copies the first16 stored colours into bank9, including Confusion's dark group20 palette. [Expanded reference evidence](../qa/2026-11-09-original-frame-reference.md) covers978 renderer contexts; full combat-outcome and pixel parity remain unverified.
 
-Selected [actual combat-outcome verification](../qa/2026-11-09-hgss-combat-outcome-reference.md) confirms miss/type-immunity animation gating. That audit initially demonstrated aggregated multi-hit damage. The [per-hit correction](../specs/2026-11-09-hgss-multi-hit-playback.md) now resolves independent hit damage and records ordered per-hit HP/substitute states on one dialogue page; PP and move-finish bookkeeping occur once. Presentation replays the immutable hit steps and stops at KO; Endure still records zero-HP-delta hits. Matched presentation RNG and separate display-phase hypotheses reduce selected particle differences but do not establish full frame parity.
+Selected [actual combat-outcome verification](../qa/2026-11-09-hgss-combat-outcome-reference.md) confirms miss/type-immunity animation gating. That audit initially demonstrated aggregated multi-hit damage. The [per-hit correction](../specs/2026-11-09-hgss-multi-hit-playback.md) now resolves independent hit damage and records ordered per-hit HP/substitute states on one dialogue page; PP and move-finish bookkeeping occur once. Presentation replays the immutable hit steps and stops at KO; Endure still records zero-HP-delta hits. Animated playback presents SPL particles and move OBJ sprites one main tick after their sampled state. The delay comes from comparing selected native background, particle and OBJ sequences with matched presentation RNG. [Frame comparison](../qa/2026-11-09-hgss-frame-parity.md#display-timing-by-layer)
 
 
 [전체 타임라인 입자·타이밍 검증](../qa/2026-11-09-hgss-frame-parity.md): SE 대기 시간의60→30Hz 단위 변환, 이동 방출기의 종료 순서, 곡선 시작 좌표, 회전 깊이·종료와 공중날기 초기 이동을 보정했다. 선정 장면의 모든 틱을 비교하며, 전체467개 기술의 픽셀 일치와 정확한 소리·울음 종료 시점은 여전히 검증 중이다.
 
 후속 보정은 네이티브 태스크의 공용 인자 레지스터 덮어쓰기와 실제 방출기 종료에 따른 대기를 재현한다. 초음파·화염방사·마그마스톰의 배경 복귀 시점, 불대문자의 흰색 복귀를 수정했다. 원본 시트554개는 ROM 픽셀과 일치하며, 남은 가장자리·그래픽 평면 지연과 정확한 SE/울음 대기 시간은 [동일 QA 기록](../qa/2026-11-09-hgss-frame-parity.md)의 미완료 항목으로 유지한다.
+
+Megahorn and Iron Tail run the original brightness task alongside their script commands. Giga Impact uses the original BG5 palette cycle. Assist's paws use integer OBJ sampling and the original overlap priority. [Frame comparison](../qa/2026-11-09-hgss-frame-parity.md#megahorn-giga-impact-and-assist-follow-up)
+
+Megahorn presents the preceding native lunge pose and accumulates the target shake offsets. Palette-based background returns start the reverse fade in the same callback that restores the stage. [Original frame verification](../qa/2026-11-09-hgss-frame-parity.md#lunge-and-return-fade-follow-up)
+
+The ranked frame pass corrected native task retirement, picture and background display timing, five-bit palettes, OBJ mosaic, integer Pokepic bounds, and random draws for cylinder particles. [Full Release comparison and residual ranking](../qa/2026-11-09-hgss-frame-parity.md#full-release-rerun-and-ranked-fixes)
+
+The native rotation and orbit waits observe task retirement on the following VM pass. Psychic displays HBlank scroll writes on the next scanline and publishes its distorted copy on the callback after construction. [Original frame verification](../qa/2026-11-09-hgss-frame-parity.md#double-edge-psychic-and-skull-bash-follow-up)
+
+The fresh-corpus pass corrected palette-transition scroll and velocity timing, native affine display and retirement, and repeated managed-copy draw submissions. [Fresh OrbStack comparison](../qa/2026-11-09-hgss-frame-parity.md#fresh-orbstack-corpus-comparison-and-ranked-fixes)
+
+Aqua Jet places its bounded emitters at their constructor positions along the attack path. Minimize uses the native copied sprite center, scale and OBJ sampling. Drill Peck and Tickle apply their picture motion after the native task starts running. [Frame comparison](../qa/2026-11-09-hgss-frame-parity.md#aqua-jet-minimize-drill-peck-and-tickle-follow-up)
+
+
+Spit Up and Torment use the native callback phase and integer bounds for Pokepic scaling. Palette task 34 begins with its zero coefficient. Quick Attack and other users of its orbit task use the native OBJ copy timing and blend coefficients. [Frame comparison](../qa/2026-11-09-hgss-frame-parity.md#spit-up-torment-flame-wheel-and-quick-attack-follow-up)
+
+Bonemerang uses the original OBJ travel windows and displays the actor recoil after its callback. Double Team anchors managed copies to the native body center. Native blink cleanup restores picture visibility after Extreme Speed, and self-targeted emitter callbacks use their own axis table entries. [Frame comparison](../qa/2026-11-09-hgss-frame-parity.md#bonemerang-double-team-extreme-speed-and-howl-follow-up)
+
+Active background palette cycles can overwrite native flash fades. Brave Bird's projectile and impact use the measured display phase, Meditate and Facade follow native affine writes, and Baton Pass runs the ball's opening animation at its source speed. The palette reverse ramp and Disable copy retirement are checked against the original frames. [Frame comparison](../qa/2026-11-09-hgss-frame-parity.md#thunder-brave-bird-meditate-baton-pass-and-facade-follow-up)
+
+Scary Face advances its face animation at the original rate. Flail and Struggle reuse the native Pokepic rotation raster, Psywave restores the native travelling emitter's sine offset, and Force Palm reproduces the hand sprite's scanline sampling. [Frame comparison](../qa/2026-11-09-hgss-frame-parity.md#scary-face-flail-psywave-struggle-and-force-palm-follow-up)

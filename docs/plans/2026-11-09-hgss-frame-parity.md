@@ -16,3 +16,12 @@ Remaining acceptance: three unresolved state-tick mismatches, BG return/fade and
 - [x] Compare palette/return timelines and state captures again, then run presentation regressions and record remaining rasterization/wait gaps.
 
 Continued evidence: shared native argument registers and causal waits corrected;554 picture sheets match canonical ROM pixels. Three state mismatches are proven busy native queue snapshots, not certified completed ticks. Exact SE/cry spans, rasterizer edge/plane phase and all467 full-timeline pixel acceptance remain open.
+
+## Full default-variant audit
+
+- [x] Rebuild the controlled OrbStack reference and clear menu-only picture motion before direct playback.
+- [x] Measure display timing by layer, verify the Flail rotation callback order, and apply the measured SE and Kanto cry timing.
+- [x] Compare all 467 default-variant moves on both sides. All 934 contexts and 78,747 app ticks have comparison evidence.
+- [ ] Resolve remaining pixel differences, including the Megahorn backdrop, Giga Impact and Assist. Verify alternate variants separately.
+
+[Full comparison and residuals](../qa/2026-11-09-hgss-frame-parity.md#full-default-variant-comparison-result)

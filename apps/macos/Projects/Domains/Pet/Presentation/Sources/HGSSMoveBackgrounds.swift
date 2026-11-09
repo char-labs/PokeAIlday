@@ -31,6 +31,7 @@ struct HGSSMoveBackgrounds: Decodable {
         var paletteIndexImage: String? = nil
         var underlayPaletteOverride: [Int]? = nil
         var underlayPaletteIndexImage: String? = nil
+        var paletteCycleActive = false
     }
     let version: Int
     let sourceCommit: String
@@ -123,7 +124,8 @@ struct HGSSMoveBackgrounds: Decodable {
             paletteOverride: resource != nil ? colors : nil,
             paletteIndexImage: resource != nil && indexImages.indices.contains(flipped ? 1 : 0) ? indexImages[flipped ? 1 : 0] : nil,
             underlayPaletteOverride: underlay != nil ? colors : nil,
-            underlayPaletteIndexImage: underlay != nil && indexImages.indices.contains(underlayVariant) ? indexImages[underlayVariant] : nil)
+            underlayPaletteIndexImage: underlay != nil && indexImages.indices.contains(underlayVariant) ? indexImages[underlayVariant] : nil,
+            paletteCycleActive: colors != nil && (motion.palette?.stop.map { frame < $0 } ?? true))
     }
 
     private static func motion(events: [HGSSMoveScript.BackgroundEvent], at frame: Int,
@@ -132,7 +134,10 @@ struct HGSSMoveBackgrounds: Decodable {
         var scrollStart: Int?, bandStart: Int?, bandMirror = false
         var paletteState: (group: Int, start: Int, stop: Int?)?
         for tick in 0...max(0, min(frame, 3600)) {
-            for event in events where event.frame == tick && event.opcode == 17 && event.arguments.count == 2 {
+            for event in events where event.opcode == 17 && event.arguments.count == 2 {
+                // The displayed scroll step already uses a velocity written on this VM tick.
+                let displayTick = event.arguments[0] < 2 ? max(0, event.frame - 1) : event.frame
+                guard displayTick == tick else { continue }
                 let value = Int(Int16(truncatingIfNeeded: event.arguments[1]))
                 switch event.arguments[0] {
                 case 0: vx = value
@@ -153,7 +158,8 @@ struct HGSSMoveBackgrounds: Decodable {
                     let sign = mirror ? -1 : 1
                     vx = event.variables[0, default: 0] * sign; vy = event.variables[1, default: 0] * sign
                     x = event.variables[2, default: 0] * sign; y = event.variables[3, default: 0] * sign
-                    scrollStart = tick
+                    // Palette transitions publish their first scroll step with the swap.
+                    scrollStart = tick + (configuration.transitionType == 1 && event.opcode != 18 ? 0 : 1)
                 }
                 if flags & 32 != 0 { bandStart = tick; bandMirror = mirror }
                 if flags & 128 != 0 { paletteState = (event.id, tick, nil) }
@@ -171,7 +177,7 @@ struct HGSSMoveBackgrounds: Decodable {
                     if config.transitionType != 2 { actualX = 0; actualY = 0 }
                 }
             }
-            if let start = scrollStart, tick > start {
+            if let start = scrollStart, tick >= start {
                 x = Int(Int16(truncatingIfNeeded: x + vx)); y = Int(Int16(truncatingIfNeeded: y + vy))
                 if vx != 0 { actualX = x }
                 if vy != 0 { actualY = y }

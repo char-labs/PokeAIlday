@@ -8,6 +8,7 @@ struct HGSSMovePaletteTracks {
         let rgb555: Int
         let amount: Int
         let completed: Bool
+        var yieldsToPaletteCycle = false
         func affects(bank: Int) -> Bool { (0..<16).contains(bank) && bankMask & (1 << bank) != 0 }
     }
     static func duration33(args: [Int]) -> Int? {
@@ -27,7 +28,7 @@ struct HGSSMovePaletteTracks {
         let moved = min(abs(end - start), advances * step)
         let mask = args[0] == 0 ? normalBankMask & 65535 : 1 << (args[0] == 1 ? 8 : 9)
         return Sample(bankMask: mask, rgb555: args[4] & 32767,
-                      amount: start + (end >= start ? moved : -moved), completed: age >= duration - 1)
+                      amount: start + (end >= start ? moved : -moved), completed: age >= duration - 1, yieldsToPaletteCycle: age == 0 || age >= duration)
     }
 
     /// Native74 nonzero: grayscale the CURRENT faded mainBG colours0…127.

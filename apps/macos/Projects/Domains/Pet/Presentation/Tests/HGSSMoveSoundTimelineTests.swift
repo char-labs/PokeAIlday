@@ -42,9 +42,13 @@ struct HGSSMoveSoundTimelineTests {
         #expect(timing.soundFrames.count == 266)
         #expect(timing.cryFrames.count == 151)
         #expect(timing.cryVariantFrames.count == 1057)
-        #expect(timing.soundDuration(id: 2058) == 53)
-        #expect(timing.soundDuration(id: 2059) == 46)
-        #expect(timing.cryDuration(dex: 1, mode: 7) == 11)
+        #expect(timing.soundDuration(id: 1936) == 29)
+        #expect(timing.soundDuration(id: 1938) == 97)
+        #expect(timing.soundDuration(id: 2058) == 36)
+        #expect(timing.soundDuration(id: 2059) == 36)
+        #expect(timing.cryDuration(dex: 1, mode: 7) == 12)
+        #expect(timing.cryDuration(dex: 16, mode: 7) == 8)
+        #expect(timing.cryDuration(dex: 124, mode: 8) == 61)
         #expect(timing.soundFrames.values.allSatisfy { $0 == -1 || $0 > 0 })
         #expect(bundle.url(forResource: "HGSSMoveAudio", withExtension: "json") == nil)
         #expect(bundle.url(forResource: "sound-2059", withExtension: "wav", subdirectory: "HGSSMoveAudio") == nil)
@@ -128,7 +132,13 @@ struct HGSSMoveSoundTimelineTests {
                     let result = script.playback(programs:catalog.programs,
                         context:.init(attackerIsPlayer:player,animationFlags:phase),
                         soundDuration:{ timing.soundDuration(id: $0) },
+                        soundPlayer:{ timing.soundPlayer(id: $0) },
                         cryDuration:{ timing.cryDuration(dex: 6, mode: $0) })
+                    if id == "45" {
+                        // Growl starts its second cry at tick 18 and exits the wait at tick 48.
+                        #expect(result.commandFrames[60] == [18])
+                        #expect(result.commandFrames[87] == [48])
+                    }
                     let errors = result.diagnostics.filter {
                         $0.hasPrefix("Original sound duration missing") || $0.hasPrefix("Original cry duration missing") || $0.hasPrefix("Source sound wait requires")
                     }
@@ -136,6 +146,18 @@ struct HGSSMoveSoundTimelineTests {
                 }
             }
         }
+    }
+
+    @Test func aNewSequenceReplacesTheLoopOnItsOwnSEPlayer() {
+        let script = HGSSMoveScript(words: [], commands: [
+            .init(offset:0,opcode:22,arguments:[2122,0],callback:[],nextOffset:3),
+            .init(offset:3,opcode:0,arguments:[3],callback:[],nextOffset:5),
+            .init(offset:5,opcode:22,arguments:[2119,0],callback:[],nextOffset:8),
+            .init(offset:8,opcode:4,arguments:[],callback:[],nextOffset:9),
+        ], diagnostics: [], targetRange: nil)
+        let duration: (Int) -> Int? = { $0 == 2122 ? Int.max : 7 }
+        #expect(script.playback(programs:[:],soundDuration:duration,soundPlayer:{ _ in 3 }).duration == 12)
+        #expect(script.playback(programs:[:],soundDuration:duration,soundPlayer:{ $0 == 2122 ? 3 : 4 }).duration == 96)
     }
 
 }

@@ -12,6 +12,8 @@ struct HGSSMoveLungeTracks {
     }
     static func frame(taskID: Int, at age: Int, attackerIsPlayer: Bool) -> Pose? {
         guard let duration = duration(taskID: taskID), age >= 0, age < duration else { return nil }
+        // The Pokepic buffer presents the task's preceding pose.
+        let poseAge = age - 1
         let actor = taskID == 47
         let sign = (actor ? attackerIsPlayer : !attackerIsPlayer) ? 1 : -1
         func point(_ x: Int, _ y: Int) -> CGPoint { CGPoint(x: x * 2, y: y * 2) }
@@ -22,20 +24,23 @@ struct HGSSMoveLungeTracks {
         let shake = [4, 0, -4, 0]
         var offset = CGPoint.zero
         if actor {
-            switch age {
-            case 1...16: offset = point(shake[(age - 1) % 4], 0)
-            case 18...21: offset = point(line(0, 40 * sign, age - 17), line(0, -7 * sign, age - 17))
+            switch poseAge {
+            case 1...16: offset = point(shake[(poseAge - 1) % 4], 0)
+            case 18...21: offset = point(line(0, 40 * sign, poseAge - 17), line(0, -7 * sign, poseAge - 17))
             case 22...31: offset = point(40 * sign, -7 * sign)
-            case 32...35: offset = point(line(40 * sign, 0, age - 31), line(-7 * sign, 0, age - 31))
+            case 32...35: offset = point(line(40 * sign, 0, poseAge - 31), line(-7 * sign, 0, poseAge - 31))
             default: break
             }
         } else {
-            switch age {
-            case 1...4: offset = point(line(0, -40 * sign, age), line(0, 16 * sign, age))
+            switch poseAge {
+            case 1...4: offset = point(line(0, -40 * sign, poseAge), line(0, 16 * sign, poseAge))
             case 5: offset = point(-40 * sign, 16 * sign)
-            case 6...21: offset = point(-40 * sign + shake[(age - 6) % 4], 16 * sign)
+            case 6...21:
+                // 30C7C reads the previous Pokepic position before the next shake delta.
+                let shakeOffset = [4, 4, 0, 0][(poseAge - 6) % 4]
+                offset = point(-40 * sign + shakeOffset, 16 * sign)
             case 22: offset = point(-40 * sign, 16 * sign)
-            case 23...26: offset = point(line(-40 * sign, 0, age - 22), line(16 * sign, 0, age - 22))
+            case 23...26: offset = point(line(-40 * sign, 0, poseAge - 22), line(16 * sign, 0, poseAge - 22))
             default: break
             }
         }

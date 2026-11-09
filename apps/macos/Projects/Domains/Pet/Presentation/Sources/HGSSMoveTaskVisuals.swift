@@ -40,7 +40,7 @@ struct HGSSMoveTaskVisuals {
     static func duration(taskID: Int, args: [Int]) -> Int? {
         if let duration = HGSSMoveLungeTracks.duration(taskID:taskID) { return duration }
         switch taskID {
-        case 8: return 15
+        case 8: return 16
         case 71: return args.first == 2 ? HGSSMoveSnatchTracks.duration : nil
         case 79: return HGSSMoveNightmareTracks.duration(taskID:79)
         case 9: return 58
@@ -62,13 +62,13 @@ struct HGSSMoveTaskVisuals {
         case 18: return 36
         case 23: return 84
         case 26: return args.isEmpty ? nil : 22
-        case 24: return 178
-        case 28: return 43
+        case 24: return 180
+        case 28: return 44
         case 29: return 33
         case 30: return 90
         case 25: return 34
         case 27:
-            if (args.first ?? 0) == 0 { return 43 }
+            if (args.first ?? 0) == 0 { return flailAngles.count }
             guard args.count >= 5 else { return nil }
             let actions = max(0,args[4]) * 4
             return actions == 0 ? 3 : (actions - 1) * max(1,args[3]) + 4
@@ -96,6 +96,7 @@ struct HGSSMoveTaskVisuals {
     static func frame(tasks: [HGSSMoveScript.TaskEvent], at frame: Int, reducedMotion: Bool = false, attackerIsPlayer: Bool = true, targetIsActor: Bool = false, spriteSequenceDuration: ((HGSSMoveScript.TaskEvent, Int) -> Int?)? = nil, actorPoint: CGPoint? = nil, targetPoint: CGPoint? = nil, actorFootDistanceDS: Double? = nil, targetFootDistanceDS: Double? = nil, movePower: Int? = nil, actorShadowHeightDS: Int? = nil, targetShadowHeightDS: Int? = nil) -> Frame {
         guard !reducedMotion else { return Frame() }
         var result = Frame()
+        var nonTargetTint: Tint?
         for (taskIndex, task) in tasks.enumerated() where task.frame <= frame {
             let age = frame - task.frame
             let args = task.arguments
@@ -115,13 +116,14 @@ struct HGSSMoveTaskVisuals {
                 if task.id == 6 {
                     let side = attackerIsPlayer ? 1.0 : -1.0
                     let displacement: Double
-                    switch age {
-                    case 0..<4: displacement = -16 * Double(age + 1) / 4
+                    let poseAge = age - 1
+                    switch poseAge {
+                    case 0..<4: displacement = -16 * Double(poseAge + 1) / 4
                     case 4: displacement = -16
-                    case 5..<7: displacement = -16 + 16 * Double(age - 4) / 2
-                    case 30..<34: displacement = -32 * Double(age - 29) / 4
+                    case 5..<7: displacement = -16 + 16 * Double(poseAge - 4) / 2
+                    case 30..<34: displacement = -32 * Double(poseAge - 29) / 4
                     case 34: displacement = -32
-                    case 35..<39: displacement = -32 + 32 * Double(age - 34) / 4
+                    case 35..<39: displacement = -32 + 32 * Double(poseAge - 34) / 4
                     default: displacement = 0
                     }
                     result.actorOffset.x += displacement * side * 2
@@ -140,8 +142,9 @@ struct HGSSMoveTaskVisuals {
                 }
                 if task.id == 12, let duration = spriteSequenceDuration?(task, 0) {
                     let starts = HGSSMoveSpriteTracks.tormentStarts(animationDuration: duration)
-                    if let start = starts.last(where: { $0 <= age }), (1...8).contains(age - start) {
-                        let local = age - start
+                    let poseAge = age - 1
+                    if let start = starts.last(where: { $0 <= poseAge }), (1...8).contains(poseAge - start) {
+                        let local = poseAge - start
                         let phase = min(2, (local - 1) / 3), step = min(2, (local - 1) % 3 + 1)
                         let values = [[10,9,10,8],[9,11,8,15],[11,10,15,10]][phase]
                         func scale(_ a: Int, _ b: Int) -> Double {
@@ -152,10 +155,20 @@ struct HGSSMoveTaskVisuals {
                     }
                 }
                 if task.id == 13, let first = spriteSequenceDuration?(task, 0), first > 0 {
-                    let shrink = age - first
+                    let shrink = age - HGSSMoveSpriteTracks.batonOpeningTicks(first) - 1
                     if shrink > 0, shrink < 9 {
                         let value = (256 * 4096 - (256 * 4096 / 8) * shrink) >> 12
                         result.actorScale = CGSize(width: Double(value) / 256, height: Double(value) / 256)
+                        result.actorAnchorsFeet = false
+                        if let actorPoint {
+                            let ball = attackerIsPlayer ? CGPoint(x: 128, y: 224) : CGPoint(x: 384, y: 96)
+                            func movement(_ from: CGFloat, _ to: CGFloat) -> CGFloat {
+                                let delta = Int((to - from) / 2)
+                                return CGFloat((HGSSMoveFixedMath.increment(delta: delta, count: 8) * shrink) >> 12) * 2
+                            }
+                            result.actorOffset.x += movement(actorPoint.x, ball.x)
+                            result.actorOffset.y += movement(actorPoint.y, ball.y)
+                        }
                     } else if shrink >= 9 {
                         result.actorOpacity = 0
                     }
@@ -164,10 +177,10 @@ struct HGSSMoveTaskVisuals {
                     let tint = Tint(rgb555: 32767, amount: Double(foresight.targetWhite) / 16)
                     if targetIsActor { result.actorTint = tint } else { result.targetTint = tint }
                 }
-                if task.id == 7, age < 26 {
+                if task.id == 7, (1...26).contains(age) {
                     // Sprite task2DBD8 stretches only the actor's affine-height attribute.
-                    let tick = age < 13 ? age + 1 : age - 12
-                    let start = age < 13 ? 256 : 384, end = age < 13 ? 384 : 256
+                    let tick = age <= 13 ? age : age - 13
+                    let start = age <= 13 ? 256 : 384, end = age <= 13 ? 384 : 256
                     let value = (start * 4096 + HGSSMoveFixedMath.increment(delta:end - start,count:12) * min(12, tick)) >> 12
                     result.actorScale.height = Double(value) / 256
                     result.actorAnchorsFeet = false
@@ -256,12 +269,21 @@ struct HGSSMoveTaskVisuals {
                 if affine.selector & 2 != 0 {
                     result.actorScale = affine.scale; result.actorOffset.x += affine.xOffset * 2; result.actorOffset.y += affine.yOffset * 2
                     result.actorAnchorsFeet = affine.anchorsFeet
+                    if let scale = affine.footAnchorScale {
+                        // Task 42 anchors to the native shadow height plus 16.
+                        result.actorOffset.y += Self.footCorrection(distance: Double(24 - (actorShadowHeightDS ?? 0)), scale: scale) * 2
+                        result.actorAnchorsFeet = false
+                    }
                     if let color = affine.tintRGB555 { result.actorTint = Tint(rgb555:color,amount:affine.tintAmount) }
                     if let hidden = affine.hidden { result.actorOpacity = hidden ? 0 : 1 }
                 }
                 if affine.selector & 8 != 0 {
                     result.targetScale = affine.scale; result.targetOffset.x += affine.xOffset * 2; result.targetOffset.y += affine.yOffset * 2
                     result.targetAnchorsFeet = affine.anchorsFeet
+                    if let scale = affine.footAnchorScale {
+                        result.targetOffset.y += Self.footCorrection(distance: Double(24 - (targetShadowHeightDS ?? 0)), scale: scale) * 2
+                        result.targetAnchorsFeet = false
+                    }
                     if let color = affine.tintRGB555 { result.targetTint = Tint(rgb555:color,amount:affine.tintAmount) }
                     if let hidden = affine.hidden { result.targetOpacity = hidden ? 0 : 1 }
                 }
@@ -275,15 +297,16 @@ struct HGSSMoveTaskVisuals {
                 let side = selectedPlayer ? 1 : -1, count = args[2]
                 let firstIncrement = Int(floor(Double(args[1] - args[0]) / Double(count))) * side
                 let peak = args[0] + firstIncrement * count
+                let poseAge = age - 1
                 var angle = 0
-                if age < count { angle = args[0] + firstIncrement * (age + 1) }
-                else if age == count { angle = peak }
-                else if age <= count * 2 + 1 {
+                if (0..<count).contains(poseAge) { angle = args[0] + firstIncrement * (poseAge + 1) }
+                else if poseAge == count { angle = peak }
+                else if poseAge > count, poseAge <= count * 2 + 1 {
                     let increment = Int(floor(Double(args[0] - peak) / Double(count)))
-                    angle = peak + increment * min(count,age - count)
+                    angle = peak + increment * min(count,poseAge - count)
                 }
                 var pivot = CGPoint.zero
-                if age < count * 2 + 2 {
+                if age < count * 2 + 3 {
                     if selector == 1, args.count >= 6 { pivot = CGPoint(x:args[4] * 2,y:args[5] * 2) }
                     else { pivot = CGPoint(x:40 * side * (selector == 2 ? -1 : 1) * 2,y:80) }
                 }
@@ -291,43 +314,46 @@ struct HGSSMoveTaskVisuals {
                 if actorSelected { result.actorRotation = degrees; result.actorPivot = pivot }
                 else { result.targetRotation = degrees; result.targetPivot = pivot }
             case 8:
-                if age < 14 {
-                    let angle = ((65535 / 8) * min(8,age + 1)) & 65535
+                if (1...15).contains(age) {
+                    let angle = ((65535 / 8) * min(8, age)) & 65535
                     let side = attackerIsPlayer ? 1.0 : -1.0
                     result.actorOffset.x += floor(HGSSParticleSimulation.sine(angle) * 32 * side / 4096) * 2
                     result.actorOffset.y += (8 + floor(HGSSParticleSimulation.cosine(angle) * -8 / 4096)) * 2
                 }
             case 9:
+                let poseAge = age - 1
+                guard poseAge >= 0 else { continue }
                 let side = attackerIsPlayer ? 1 : -1
                 let outwardIncrement = HGSSMoveFixedMath.increment(delta:-32,count:3) * side
                 let peakX = (outwardIncrement * 3) >> 12
                 var x = peakX
-                if age < 3 { x = (outwardIncrement * (age + 1)) >> 12 }
-                else if age >= 16 {
-                    x = (peakX * 4096 + HGSSMoveFixedMath.increment(delta:-peakX,count:2) * min(2,age - 15)) >> 12
+                if poseAge < 3 { x = (outwardIncrement * (poseAge + 1)) >> 12 }
+                else if poseAge >= 16 {
+                    x = (peakX * 4096 + HGSSMoveFixedMath.increment(delta:-peakX,count:2) * min(2,poseAge - 15)) >> 12
                 }
                 let angle: Int
-                if age < 4 { angle = 0 }
-                else if age < 12 { angle = 455 * side * (age - 3) }
-                else if age < 52 { angle = 3640 * side }
-                else { angle = 3640 * side - 910 * side * min(4,age - 51) }
+                if poseAge < 4 { angle = 0 }
+                else if poseAge < 12 { angle = 455 * side * (poseAge - 3) }
+                else if poseAge < 52 { angle = 3640 * side }
+                else { angle = 3640 * side - 910 * side * min(4,poseAge - 51) }
                 result.actorOffset.x += Double(x) * 2
                 result.actorRotation = Double(angle) * 360 / 65536
                 result.actorPivot = CGPoint(x:-80 * side,y:80)
             case 10:
                 guard args.count >= 3, args[0] > 0, args[1] > 0 else { continue }
                 let count = args[0] * args[1]
-                if age < count {
-                    let angle = ((65535 / args[1]) * (age + 1)) & 65535
-                    let x = floor(HGSSParticleSimulation.sine(angle) * 32 / 4096) * (args[2] & (2 | 4) != 0 ? -1 : 1)
+                if (1...count).contains(age) {
+                    let angle = ((65535 / args[1]) * age) & 65535
+                    let amplitude: Double = args[2] & (2 | 4) != 0 ? -32 : 32
+                    let x = floor(HGSSParticleSimulation.sine(angle) * amplitude / 4096)
                     let y = 8 + floor(HGSSParticleSimulation.cosine(angle) * -8 / 4096)
                     addOffset(x:x * 2,y:y * 2,selector:args[2],to:&result)
-                } else {
+                } else if age > count {
                     if args[2] & 2 != 0 { result.actorRotation = 0 }
                     if args[2] & 8 != 0 { result.targetRotation = 0 }
                 }
             case 11:
-                if age < 12 { result.targetOffset.x += [4.0,0,-4,0][age % 4] }
+                if (1...12).contains(age) { result.targetOffset.x += [4.0,0,-4,0][(age - 1) % 4] }
             case 55:
                 if let sample = HGSSMoveHyperVoiceTracks.sample(taskID:55,at:age) {
                     result.actorOpacity = sample.actorHidden ? 0 : 1
@@ -387,18 +413,18 @@ struct HGSSMoveTaskVisuals {
                 //then independent eight-update returns. Completion callbacks
                 //initialize the next interpolation without advancing it.
                 let side = attackerIsPlayer ? 1.0 : -1.0
-                if (1...64).contains(age) {
-                    let xAngle = (1023 * age) & 65535
-                    let yAngle = xAngle
-                    let x = floor((HGSSParticleSimulation.sine(xAngle) * 131072 + 2048) / 4096 / 4096)
-                    let y = floor((HGSSParticleSimulation.cosine(yAngle) * -32768 + 2048) / 4096 / 4096)
-                    result.actorOffset = CGPoint(x:x * side * 2,y:(y + 8) * 2)
-                } else if age >= 65 && age < 79 {
-                    let x = age < 71 ? Double(min(2,age - 64) * 16) : Double(32 - (age - 70) * 4)
+                let poseAge = age - 1
+                if (1...64).contains(poseAge) {
+                    let angle = (1023 * poseAge) & 65535
+                    let x = floor((HGSSParticleSimulation.sine(angle) * 131072 * side + 2048) / 4096 / 4096)
+                    let y = floor((HGSSParticleSimulation.cosine(angle) * -32768 + 2048) / 4096 / 4096)
+                    result.actorOffset = CGPoint(x:x * 2,y:(y + 8) * 2)
+                } else if poseAge >= 65 && poseAge < 79 {
+                    let x = poseAge < 71 ? Double(min(2,poseAge - 64) * 16) : Double(32 - (poseAge - 70) * 4)
                     result.actorOffset.x += x * side * 2
                 }
-                if age >= 68 && age < 88 {
-                    let x = age < 80 ? Double(min(2,age - 67) * 16) : Double(32 - (age - 79) * 4)
+                if poseAge >= 68 && poseAge < 88 {
+                    let x = poseAge < 80 ? Double(min(2,poseAge - 67) * 16) : Double(32 - (poseAge - 79) * 4)
                     result.targetOffset.x += x * side * 2
                 }
             case 23:
@@ -410,17 +436,29 @@ struct HGSSMoveTaskVisuals {
                 let amount = age <= 16 ? age : max(0,33 - age)
                 result.targetTint = Tint(rgb555:0,amount:Double(min(16,amount)) / 16)
             case 13:
-                guard age < 32 else { continue }
-                let phase = age / 8, t = min(1, Double(age % 8) / 6)
-                let scale = phase % 2 == 0 ? 1 + 0.15 * t : 1.15 - 0.15 * t
+                guard (1...32).contains(age) else { continue }
+                let expanding = (age - 1) / 8 % 2 == 0
+                let step = min(6, (age - 1) % 8)
+                let up = HGSSMoveFixedMath.increment(delta: 38, count: 6)
+                let down = HGSSMoveFixedMath.increment(delta: -38, count: 6)
+                // Setup starts the palette fade but leaves the previous scale in place.
+                let fixedScale = expanding || step == 0
+                    ? (256 * 4096 + up * (expanding ? step : 6)) >> 12
+                    : (294 * 4096 + down * step) >> 12
+                let scale = Double(fixedScale) / 256
                 result.actorScale = CGSize(width: scale, height: scale)
-                result.actorTint = Tint(rgb555: 32767, amount: (phase % 2 == 0 ? 6 * t : 6 * (1 - t)) / 16)
+                result.actorAnchorsFeet = false
+                result.actorTint = Tint(rgb555: 32767, amount: Double(expanding ? step : 6 - step) / 16)
             case 14:
-                guard age < 30 else { continue }
-                let phase = min(2, age / 10), t = min(1, Double(age % 10) / 8)
-                let values = [(1.0, 1.5, 1.0, 0.5), (1.5, 0.5, 0.5, 1.5), (0.5, 1.0, 1.5, 1.0)][phase]
-                result.actorScale = CGSize(width: values.0 + (values.1 - values.0) * t,
-                    height: values.2 + (values.3 - values.2) * t)
+                guard (1...30).contains(age) else { continue }
+                let phase = (age - 1) / 10
+                let step = min(8, (age - 1) % 10)
+                let values = [[256, 384, 256, 128], [384, 128, 128, 384], [128, 256, 384, 256]][phase]
+                func scale(_ from: Int, _ to: Int) -> Double {
+                    let increment = HGSSMoveFixedMath.increment(delta: to - from, count: 8)
+                    return Double((from * 4096 + increment * step) >> 12) / 256
+                }
+                result.actorScale = CGSize(width: scale(values[0], values[1]), height: scale(values[2], values[3]))
             case 15:
                 let distance = actorFootDistanceDS ?? 40
                 if actorFootDistanceDS == nil { result.diagnostics.append("Teleport uses source default foot offset; species FAA0 unavailable") }
@@ -461,28 +499,38 @@ struct HGSSMoveTaskVisuals {
                 result.actorTint = Tint(rgb555: 0, amount: Double(black) / 16)
                 result.backgroundTint = Tint(rgb555: 32767, amount: Double(white) / 16)
             case 60:
-                guard args.count >= 3, age < args[2], args[2] > 0 else { continue }
-                let angle = ((age + 1) * 65535) / args[2]
-                let x = HGSSParticleSimulation.sine(angle * args[1]) / 4096 * 32
-                let y = 16 - HGSSParticleSimulation.cosine(angle) / 4096 * 8
-                addOffset(x: x, y: y, selector: args[0], to: &result)
+                guard args.count >= 3, args[1] > 0, args[2] > 0,
+                      age > 0, age <= args[1] * args[2] else { continue }
+                let angle = ((65535 / args[2]) * age) & 65535
+                let x = floor(HGSSParticleSimulation.sine(angle) * 16 / 4096)
+                let y = 8 + floor(-HGSSParticleSimulation.cosine(angle) * 4 / 4096)
+                addOffset(x: x * 2, y: y * 2, selector: args[0], to: &result)
             case 24:
-                if age < 9 {
-                    result.backgroundTint = Tint(rgb555:0,amount:Double(min(10,((age + 1) / 2) * 2)) / 16)
-                } else if age < 177 {
-                    let phase = min(7,(age - 9) / 21), local = (age - 9) % 21
-                    let sign = local < 20 ? [1.0,0,-1,0][local % 4] : 0
-                    let x = Double([12,10,8,6,4,2,1,0][phase]) * sign * 2
-                    result.actorOffset.x += x; result.targetOffset.x += x
-                    result.backgroundOffset.x = x
-                    result.backgroundTint = Tint(rgb555:phase % 2 == 0 ? 0 : 32767,amount:local < 2 ? 10.0 / 16 : 0)
+                func shakeX(at phaseAge: Int) -> Double {
+                    guard (0..<168).contains(phaseAge), phaseAge % 21 < 20 else { return 0 }
+                    let amplitude = [12, 10, 8, 6, 4, 2, 1, 0][phaseAge / 21]
+                    return Double(amplitude * [1, 0, -1, 0][(phaseAge % 21) % 4] * 2)
+                }
+                // The BG scroll register is visible one tick before the Pokepic pose.
+                result.backgroundOffset.x = shakeX(at: age - 10)
+                let pictureX = shakeX(at: age - 11)
+                result.actorOffset.x += pictureX
+                result.targetOffset.x += pictureX
+                let phaseAge = max(0, age - 10)
+                let amount = age < 11 ? min(10, (age / 2) * 2)
+                    : phaseAge < 168 && (1...2).contains(phaseAge % 21) ? 10 : 0
+                if amount > 0 {
+                    let color = (phaseAge / 21) % 2 == 0 ? 0 : 32767
+                    result.backgroundPaletteFades.append(.init(bankMask: 0xff, rgb555: color, amount: amount, completed: false))
                 }
             case 25:
+                let poseAge = age - 1
+                guard poseAge >= 0 else { continue }
                 let actorSelected = (args.first ?? 0) == 0
-                let cycle = min(3,age / 8), local = age % 8
+                let cycle = min(3,poseAge / 8), local = poseAge % 8
                 let sign = (attackerIsPlayer ? 1.0 : -1.0) * (cycle % 2 == 0 ? 1 : -1)
-                let angle = age < 32 ? Double([910,1820,2730,2730,1820,910,0,0][local]) * sign * 360 / 65536 : 0
-                let bob = age < 32 ? Double([0,1,2,2,1,0,0,0][local]) * 2 : 0
+                let angle = poseAge < 32 ? Double([910,1820,2730,2730,1820,910,0,0][local]) * sign * 360 / 65536 : 0
+                let bob = poseAge < 32 ? Double([0,1,2,2,1,0,0,0][local]) * 2 : 0
                 let pivot = CGPoint(x:-sign * 32,y:100)
                 if actorSelected {
                     result.actorRotation = angle; result.actorPivot = pivot; result.actorOffset.y += bob
@@ -492,13 +540,14 @@ struct HGSSMoveTaskVisuals {
             case 27:
                 result.actorPivot.y = 200
                 if (args.first ?? 0) == 0 {
-                    result.actorRotation = Double(Self.flailAngles[min(age,42)]) * 360 / 65536
+                    result.actorRotation = Double(Self.flailAngles[min(age,Self.flailAngles.count - 1)]) * 360 / 65536
                 } else if args.count >= 5 {
+                    let poseAge = age - 1
                     let interval = max(1,args[3]), actions = max(0,args[4]) * 4
                     let last = actions > 0 ? 1 + (actions - 1) * interval : 0
                     var x = 0, y = 0
-                    if min(age,last) >= 1 {
-                        for tick in 1...min(age,last) {
+                    if min(poseAge,last) >= 1 {
+                        for tick in 1...min(poseAge,last) {
                             let sign = [1,0,-1,0][((tick - 1) / interval) % 4]
                             x += args[1] * sign; y += args[2] * sign
                         }
@@ -509,8 +558,9 @@ struct HGSSMoveTaskVisuals {
                 let ranks = [30:1,50:2,70:3,90:4,110:5,150:6]
                 let rank = ranks[movePower ?? 0] ?? 0
                 if movePower == nil { result.diagnostics.append("Magnitude uses source default power; animation packet power unavailable") }
-                if (1...40).contains(age) {
-                    let sign = [1.0,0,-1,0][(age - 1) % 4]
+                if (2...41).contains(age) {
+                    // The initial callback configures the shake without moving either plane.
+                    let sign = [1.0,0,-1,0][(age - 2) % 4]
                     let x = Double(rank + 2) * sign * 2
                     result.actorOffset.x += x; result.targetOffset.x += x
                     result.backgroundOffset = CGPoint(x:x,y:Double(rank) * sign * 2)
@@ -525,9 +575,13 @@ struct HGSSMoveTaskVisuals {
                     result.actorOffset.y += Double(pixel) * 2
                 }
             case 50:
-                guard args.count >= 2, let duration = duration(taskID:50,args:args), age < duration else { continue }
-                let toggles = min(max(0,args[0]) * 2, (age + 1) / (max(0,args[1]) + 1))
-                result.actorOpacity = toggles % 2 == 0 ? 1 : 0
+                guard args.count >= 2, let duration = duration(taskID: 50, args: args) else { continue }
+                if age >= duration {
+                    result.actorOpacity = 1
+                } else {
+                    let toggles = min(max(0, args[0]) * 2, age / (max(0, args[1]) + 1))
+                    if toggles % 2 != 0 { result.actorOpacity = 1 - result.actorOpacity }
+                }
             case 51:
                 guard args.count >= 3 else { continue }
                 let count = max(1,args[0] & 65535), step = min(count,age)
@@ -577,7 +631,8 @@ struct HGSSMoveTaskVisuals {
                 let cycle = 4 * interval * cycles + 1
                 guard age < cycle * repeats else { continue }
                 let local = age % cycle
-                let sign = local < cycle - 1 ? [1.0, 0, -1, 0][local / interval % 4] : 0
+                // The original skips writes for zero steps, holding the prior offset.
+                let sign = local < cycle - 1 ? [1.0, 1, -1, -1][local / interval % 4] : 0
                 let offset = CGPoint(x:Double(args[0]) * sign * 2,y:Double(args[1]) * sign * 2)
                 if args.count > 5 && args[5] != 0 { result.bg2Offset = offset }
                 else { result.backgroundOffset = offset }
@@ -585,13 +640,15 @@ struct HGSSMoveTaskVisuals {
                 guard args.count >= 5 else { continue }
                 let interval = max(1,args[2]), actions = max(0,args[3]) * 4
                 let last = actions > 0 ? 1 + (actions - 1) * interval : 0
-                guard age >= 1, age <= last else { continue }
-                let sign = [1.0,0,-1,0][((age - 1) / interval) % 4]
-                if args[4] & 256 != 0 {
+                if args[4] & 256 != 0, age >= 2, age <= last + 1 {
+                    let sign = [1.0, 0, -1, 0][((age - 2) / interval) % 4]
                     addOffset(x:Double(args[0]) * sign * 2,y:Double(args[1]) * sign * 2,
                         selector:args[4],to:&result)
                 }
-                if args[4] & 1024 != 0 { result.backgroundOffset.x += Double(args[0]) * sign * 2 }
+                if args[4] & 1024 != 0, age >= 1, age <= last {
+                    let sign = [1.0, 0, -1, 0][((age - 1) / interval) % 4]
+                    result.backgroundOffset.x += Double(args[0]) * sign * 2
+                }
             case 74:
                 // Native74 edits mainBG colours0...127; the paired zero restores originals.
                 if let mode = args.first { result.backgroundPaletteGrayscale = mode != 0 }
@@ -601,24 +658,36 @@ struct HGSSMoveTaskVisuals {
                 }
             case 34:
                 guard args.count >= 5 else { continue }
+                let tintAge = age - 1
+                guard tintAge >= 0 else { continue }
                 // Source24008: framesPer precedes repeatCount. A zero delay is valid.
                 let delay = max(0, args[1]) + 1, repeats = max(1, args[2])
                 let peak = max(0, min(16, args[4]))
                 let hold = args.count > 5 ? max(0, args[5]) : 0
                 let fade = (peak + 1) * delay
                 let cycle = fade * 2 + 2
-                guard age < cycle * repeats + hold else { continue }
+                guard tintAge < cycle * repeats + hold else { continue }
                 // Source23FAA consumes the hold counter once; subsequent cycles have no hold.
                 let firstCycle = cycle + hold
-                let local = age < firstCycle ? age : (age - firstCycle) % cycle
-                let localHold = age < firstCycle ? hold : 0
-                let amount: Int
-                if local <= fade { amount = min(peak, local / delay) }
-                else if local < fade + localHold + 1 { amount = peak }
-                else { amount = max(0, peak - (local - fade - localHold - 1) / delay) }
+                let local = tintAge < firstCycle ? tintAge : (tintAge - firstCycle) % cycle
+                let localHold = tintAge < firstCycle ? hold : 0
+                // Pokepic clears the forward fade when it writes the peak.
+                // Two task callbacks observe completion and start the reverse.
+                let reverseStart = peak * delay + localHold + 2
+                let amount = local < reverseStart ? min(peak, local / delay)
+                    : max(0, peak - (local - reverseStart) / delay)
                 let tint = Tint(rgb555: args[3], amount: Double(amount) / 16)
-                if args[0] & 2 != 0 { result.actorTint = tint }
-                if args[0] & 8 != 0 { result.targetTint = tint }
+                switch args[0] {
+                case 2: result.actorTint = tint
+                case 8: result.targetTint = tint
+                case 0x802, 0x804, 0x808, 0x810:
+                    // Fixed roles in singles. Missing partner roles fall back to slot 0.
+                    let selectsPlayer = args[0] != 0x808
+                    if selectsPlayer == attackerIsPlayer { result.actorTint = tint }
+                    else if targetIsActor { nonTargetTint = tint }
+                    else { result.targetTint = tint }
+                default: break
+                }
             default: break
             }
         }
@@ -644,6 +713,7 @@ struct HGSSMoveTaskVisuals {
             if result.targetPivot != .zero { result.actorPivot = result.targetPivot; result.targetPivot = .zero }
             result.actorTint = result.targetTint ?? result.actorTint; result.targetTint = nil
         }
+        if let nonTargetTint { result.targetTint = nonTargetTint }
         return result
     }
 
@@ -653,10 +723,10 @@ struct HGSSMoveTaskVisuals {
     }
 
     private static let flailAngles: [Int] = {
-        var result: [Int] = [], last = 0
+        var result: [Int] = [0], last = 0
         for (amplitude,count) in [(3640,3),(2730,3),(1820,2),(910,2),(0,1)] {
             for reverse in [false,true] {
-                result.append(last) // Initialization callback does not write rotation.
+                // ov07_02228E70 initializes the leg and applies its first step in the same callback.
                 let from = reverse ? amplitude : -amplitude, to = reverse ? -amplitude : amplitude
                 let increment = Int(floor(Double(to - from) / Double(count)))
                 for step in 1...count { last = from + increment * step; result.append(last) }

@@ -463,8 +463,8 @@ struct HGSSParticleSimulation {
         let position = initialPosition(emitter, index: index, count: count, random: &random, state: state, captureRadial: { cylinderRadial = $0 })
         let magnitude = random.scaled(Double(emitter.velocityPosition), attenuation: emitter.attenuation[2], double: true)
         let axisMagnitude = random.scaled(Double(emitter.velocityAxis), attenuation: emitter.attenuation[2], double: true)
-        var direction = position == Vector() ? random.direction() : position.normalized
-        if let cylinderRadial { direction = cylinderRadial.normalized }
+        // Cylinders use their radial direction even when their sampled position is zero.
+        let direction = cylinderRadial?.normalized ?? (position == Vector() ? random.direction() : position.normalized)
         let velocity = direction.fxMultiplied(by: magnitude) + state.axis.fxMultiplied(by: axisMagnitude) + state.particleVelocity
         let scale = random.scaled(state.scale * 4096, attenuation: emitter.attenuation[0], double: true) / 4096
         var color = emitter.color

@@ -10,6 +10,7 @@ struct HGSSParticleCallback {
         let actorWorld: Vector
         let targetWorld: Vector
         let actorIsPlayer: Bool
+        var targetIsActor = false
         var actorVariants: [Int: Vector] = [:]
         var targetVariants: [Int: Vector] = [:]
     }
@@ -92,7 +93,10 @@ struct HGSSParticleCallback {
         state.position = base + origin
         switch config[3] {
         case 0: break
-        case 1, 2, 4, 5: state.axis = Vector(axisTables[1]![firstIsPlayer ? 0 : 1])
+        case 1, 2:
+            // 35CE0 is indexed by both roles. Its same-role entries are zero.
+            state.axis = context.targetIsActor ? .init() : Vector(axisTables[1]![firstIsPlayer ? 0 : 1])
+        case 4, 5: state.axis = Vector(axisTables[1]![firstIsPlayer ? 0 : 1])
         case 3: state.axis = .init(x: -800, y: 1200, z: 500)
         case 6, 7:
             let row = axisConstants

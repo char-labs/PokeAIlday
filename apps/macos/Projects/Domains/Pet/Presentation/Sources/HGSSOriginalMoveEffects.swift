@@ -172,8 +172,10 @@ struct HGSSOriginalParticleOverlay: View {
             if let receipt {
                 let requested = tick ?? Int(progress * Double(receipt.duration))
                 let frame = reducedMotion ? receipt.duration / 2 : requested
-                if drawsParticles, let plane = HGSSParticleCompositor.render(samples: receipt.samples(at: frame), programs: receipt.programs,
-                    projection: { receipt.projection(for: $0, at: frame) }, pokepics: pokepics, bundle: bundle) {
+                // The presented SPL buffer trails the background palette by one main tick.
+                let particleFrame = reducedMotion ? frame : frame - 1
+                if drawsParticles, let plane = HGSSParticleCompositor.render(samples: receipt.samples(at: particleFrame), programs: receipt.programs,
+                    projection: { receipt.projection(for: $0, at: particleFrame) }, pokepics: pokepics, bundle: bundle) {
                     let visible = bg0WindowMask.flatMap { HGSSSpritePlaneCompositor.applyWindowMask(image:plane,mask:$0,inside:false) } ?? plane
                     context.draw(Image(nsImage: visible).interpolation(.none), in: CGRect(x: 0, y: 0, width: 512, height: 384))
                 }

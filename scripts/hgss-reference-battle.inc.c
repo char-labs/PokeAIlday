@@ -6,11 +6,14 @@
 #include "battle/battle_controller.h"
 #include "battle/battle_system.h"
 #include "battle/battle_022378C0.h"
+#include "battle/battle_02261FD4.h"
 #include "constants/maps.h"
+#include "constants/sndseq.h"
 #include "launch_application.h"
 #include "options.h"
 #include "pokemon.h"
 #include "player_data.h"
+#include "sound.h"
 
 extern void ov12_0225A914(BattleSystem *, OpponentData *, MoveAnimation *);
 
@@ -47,6 +50,7 @@ typedef struct HGSSReferenceState {
     OverlayManager *child;
     BattleSetup *setup;
     BagCursor *bagCursor;
+    BOOL battleSoundLoaded;
 } HGSSReferenceState;
 
 static BOOL HGSSReference_Init(OverlayManager *manager, int *state) {
@@ -93,6 +97,11 @@ static BOOL HGSSReference_Run(OverlayManager *manager, int *state) {
         if (data->child->exec_state == 2 && data->child->proc_state == 9) {
             BattleSystem *system = OverlayManager_GetData(data->child);
             if (system != NULL && system->ctx != NULL) {
+                // Direct overlay startup bypasses the battle scene's sound group load.
+                if (!data->battleSoundLoaded) {
+                    data->battleSoundLoaded = GF_Snd_LoadGroup(GROUP_SE_BATTLE);
+                    GF_ASSERT(data->battleSoundLoaded);
+                }
                 BattleContext *context = system->ctx;
                 int i;
                 gHGSSReferenceControl.context = (u32)context;
@@ -103,6 +112,8 @@ static BOOL HGSSReference_Run(OverlayManager *manager, int *state) {
                 if (gHGSSReferenceControl.command == 2 && gHGSSReferenceControl.requestMove >= 1 && gHGSSReferenceControl.requestMove <= 467
                     && gHGSSReferenceControl.requestActor <= 1 && *(u32 *)gHGSSReferenceControl.animationActiveAddress == 0) {
                     int actor = gHGSSReferenceControl.requestActor;
+                    // Direct playback bypasses the menu exit that clears the selection bob.
+                    ov12_02262014(system->opponentData[0]);
                     // Menu idle uses overlay10; source move playback switches back to overlay7.
                     if (system->unk2445 != 0) ov12_02237ED0(system, 0);
                     context->unk_2164 = gHGSSReferenceControl.requestVariant;

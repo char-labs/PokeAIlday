@@ -128,7 +128,7 @@ static uint32_t read_ram(const unsigned char *ram, size_t size, uint32_t address
 static bool ram_span(size_t size, uint32_t address, size_t count) {
     return address >= 0x02000000 && count <= size && address - 0x02000000 <= size - count;
 }
-static void particle_trace(FILE *trace, const unsigned char *ram, size_t size, uint32_t root, uint32_t control) {
+static void particle_trace(FILE *trace, const unsigned char *ram, size_t size, uint32_t root, uint32_t control, uint32_t rng_address) {
     if (!read_ram(ram, size, root + 0x10)) return;
     uint32_t context = read_ram(ram, size, root + 0xc0);
     if (!ram_span(size, context, 0x5c)) return;
@@ -152,7 +152,7 @@ static void particle_trace(FILE *trace, const unsigned char *ram, size_t size, u
                     uint32_t age_life = read_ram(ram, size, particle + 0x24);
                     uint32_t texture_visibility = read_ram(ram, size, particle + 0x2c);
                     fprintf(trace, "%" PRIu64 ",%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u", frame,
-                        read_ram(ram, size, control + 0x24), read_ram(ram, size, 0x021d4718), slot, manager, emitter,
+                        read_ram(ram, size, control + 0x24), read_ram(ram, size, rng_address), slot, manager, emitter,
                         (resource - resource_base) / 32, read_ram(ram, size, emitter + 0x4c) & 65535,
                         read_ram(ram, size, emitter + 0x24), emitter_order - 1, child, seen - 1,
                         age_life >> 16, age_life & 65535);
@@ -271,7 +271,10 @@ int main(int argc, char **argv) {
             uint64_t sound_start_frame = 0, sound_end_frame = 0;
             uint32_t sound_start_tick = 0, sound_end_tick = 0;
             FILE *particles = NULL;
+            const char *rng_pointer = getenv("HGSS_REFERENCE_PARTICLE_RNG");
+            uint32_t rng_address = rng_pointer ? (uint32_t)strtoul(rng_pointer, NULL, 0) : 0x021d4718;
             if (getenv("HGSS_REFERENCE_PARTICLE_TRACE")) {
+                assert(ram_span(size, rng_address, 4));
                 char particle_name[160]; snprintf(particle_name, sizeof(particle_name), "%s-particles", name);
                 path(file, sizeof(file), particle_name, ".csv"); particles = fopen(file, "w"); assert(particles);
                 fputs("frame,mainTick,rng,slot,manager,emitter,resource,emitterAge,emitterState,emitterOrder,child,particleOrder,age,life,x,y,z,vx,vy,vz,scale,rotation,texture,color,visibility,emitterX,emitterY,emitterZ\n", particles);
@@ -319,7 +322,7 @@ int main(int argc, char **argv) {
                     if (playing && !sound_started) { sound_started = true; sound_start_frame = frame; sound_start_tick = tick; }
                     if (sound_started && !playing) { sound_end_frame = frame; sound_end_tick = tick; completed = true; break; }
                 }
-                if (particles) particle_trace(particles, ram, size, root, control);
+                if (particles) particle_trace(particles, ram, size, root, control, rng_address);
                 if (background) background_trace(background, ram, size, root, control);
                 if (active) started = true;
                 if (started && !sound_probe) {

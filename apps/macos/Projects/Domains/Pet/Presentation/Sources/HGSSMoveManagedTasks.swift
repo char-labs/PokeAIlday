@@ -19,7 +19,7 @@ enum HGSSMoveManagedTasks {
 
     static func duration(taskID: Int, args: [Int]) -> Int? {
         switch taskID {
-        case 8: return 15
+        case 8: return 16
         case 17: return 52
         case 23: return 84
         case 26: return args.isEmpty ? nil : 22
@@ -94,14 +94,14 @@ enum HGSSMoveManagedTasks {
         }
         if taskID == 8 {
             return (0..<2).map { slot in
-                let local = tick - (slot == 0 ? 2 : 4)
+                let local = tick - (slot == 0 ? 3 : 6)
                 guard (0..<10).contains(local) else { return Pose(slot:slot,sourceActor:true,hidden:true) }
                 let angle = ((65535 / 10) * (local + 1)) & 65535
                 let side = attackerIsPlayer ? 1.0 : -1.0
                 let x = floor(HGSSParticleSimulation.sine(angle) * 32 * side / 4096)
                 let y = 8 + floor(HGSSParticleSimulation.cosine(angle) * -8 / 4096)
                 return Pose(slot:slot,sourceActor:true,hidden:false,offset:CGPoint(x:x * 2,y:y * 2),
-                    blendAlphaA:31,blendAlphaB:31)
+                    blendAlphaA:16,blendAlphaB:5)
             }
         }
         return frame(taskID:taskID,args:args,at:tick,sourceFootDistanceDS:sourceFootDistanceDS).map { [$0] } ?? []

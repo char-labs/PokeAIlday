@@ -52,7 +52,7 @@ struct HGSSBattleScene: View {
                 .modifier(HGSSPlaneBrightness(amount: brightness(for: 16)))
                 .offset(x: HGSSBattleLayout.opponentHUD.minX + frame.opponentHUDX, y: HGSSBattleLayout.opponentHUD.minY)
                 .opacity(leaderFrame?.pokemonVisible == false || hidesMoveHUD ? 0 : 1)
-            HGSSBattleHUD(pokemon: frame.player, isPlayer: true, experienceFractionOverride: frame.playerExperienceFraction)
+            HGSSBattleHUD(pokemon: frame.playerHUDPokemon ?? frame.player, isPlayer: true, experienceFractionOverride: frame.playerExperienceFraction, levelOverride: frame.playerLevelOverride)
                 .modifier(HGSSPlaneBrightness(amount: brightness(for: 16)))
                 .offset(x: HGSSBattleLayout.playerHUD.minX + frame.playerHUDX, y: HGSSBattleLayout.playerHUD.minY)
                 .opacity(leaderFrame?.pokemonVisible == false || hidesMoveHUD ? 0 : 1)
@@ -123,13 +123,24 @@ struct HGSSBattleScene: View {
             if light != 0 { image = HGSSSpritePalette.image(image, tint: light > 0 ? 32767 : 0, amount: abs(light)) }
             let w = image.size.width * 2, h = image.size.height * 2
             let foot = HGSSBattleSpriteStore.footRow(image) * 2
-            let center = CGPoint(x: point.x + ghost.offset.x, y: baseline - foot + h / 2 + ghost.offset.y)
-            let anchorY = foot - h / 2
+            let center: CGPoint
+            let anchorY: CGFloat
+            if ghost.usesNativeFootCorrection, let distance = actorFootDistanceDS,
+               let body = HGSSPokemonPictureMetadata.bodyCenter(pokemon: actor, back: playerActs, bundle: assetBundle) {
+                let delta = Int(distance) - (Int(distance * ghost.scale.height * 256) >> 8)
+                center = CGPoint(x: point.x + ghost.offset.x,
+                                 y: body.y + CGFloat(delta * 2) + ghost.offset.y)
+                anchorY = 0
+            } else {
+                center = CGPoint(x: point.x + ghost.offset.x, y: baseline - foot + h / 2 + ghost.offset.y)
+                anchorY = foot - h / 2
+            }
             func corner(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
                 CGPoint(x: center.x + x * ghost.scale.width, y: center.y + (y - anchorY) * ghost.scale.height + anchorY)
             }
             return .init(image: image, corners: [corner(-w / 2, -h / 2), corner(w / 2, -h / 2),
-                corner(w / 2, h / 2), corner(-w / 2, h / 2)], alphaA: ghost.blendAlphaA ?? 16, alphaB: ghost.blendAlphaB ?? 0)
+                corner(w / 2, h / 2), corner(-w / 2, h / 2)], alphaA: ghost.blendAlphaA ?? 16, alphaB: ghost.blendAlphaB ?? 0,
+                doubleSizeAffine: ghost.usesNativeFootCorrection ? .init(center: center, scale: ghost.scale.height) : nil)
         }
     }
 
@@ -472,6 +483,21 @@ private extension HGSSBattleScene {
     internal var nativePokepicCommands: [HGSSParticleCompositor.PokepicCommand] {
         guard usesNativePokepics, leaderFrame?.pokemonVisible != false else { return [] }
         var commands: [HGSSParticleCompositor.PokepicCommand] = []
+        let receipt = nativeReceipt
+        let tick = frame.originalFrame ?? 0
+        let integerActorPose = receipt?.script.tasks.contains {
+            let usesIntegerPose = $0.sprite ? [7, 12, 13].contains($0.id) : [5, 6, 13, 14, 19, 53].contains($0.id)
+            return usesIntegerPose && $0.frame <= tick && tick < $0.frame + $0.duration
+        } ?? false
+        let nativeRotationPose = receipt?.script.tasks.contains {
+            !$0.sprite && ($0.id == 9 || ($0.id == 27 && $0.arguments.first == 0))
+                && $0.frame <= tick && tick < $0.frame + $0.duration
+        } ?? false
+        let affineSelectors = receipt?.script.tasks.reduce(into: 0) { selectors, task in
+            if !task.sprite, task.id == 42, task.frame <= tick, tick < task.frame + task.duration {
+                selectors |= task.arguments.first ?? 0
+            }
+        } ?? 0
         // Native PokepicManager slot order: player0 then opponent1.
         for back in [true, false] {
             let pokemon = back ? frame.player : frame.opponent
@@ -492,14 +518,20 @@ private extension HGSSBattleScene {
             let crop = back == actor ? frame.originalVisuals?.actorCrop : frame.originalVisuals?.targetCrop
             let scale = crop == nil ? originalScale(back: back) : CGSize(width:1,height:1)
             let scaleY = crop == nil && originalAnchorsFeet(back: back) ? foot - height / 2 : 0
-            let angle = originalRotation(back: back) * .pi / 180
+            let rotation = originalRotation(back: back)
+            let angle = rotation * .pi / 180
+            let nativeRotation = back == actor && nativeRotationPose
+            let angleIndex = Int((rotation * 65536 / 360).rounded())
+            let sine = nativeRotation ? HGSSParticleSimulation.sine(angleIndex) / 4096 : sin(angle)
+            let cosine = nativeRotation ? HGSSParticleSimulation.cosine(angleIndex) / 4096 : cos(angle)
             let sourcePivot = (back == actor ? frame.originalVisuals?.actorPivot : frame.originalVisuals?.targetPivot) ?? .zero
-            let pivot = CGPoint(x: sourcePivot.x + CGFloat(entrySample(back: back).pivotX * 2), y: sourcePivot.y)
+            let shadow = nativeRotation && !back ? actorShadowHeightDS ?? 0 : 0
+            let pivot = CGPoint(x: sourcePivot.x + CGFloat(entrySample(back: back).pivotX * 2), y: sourcePivot.y + CGFloat(shadow * 2))
             func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
                 let sx = x * scale.width, sy = (y - scaleY) * scale.height + scaleY
                 let dx = sx - pivot.x, dy = sy - pivot.y
-                return CGPoint(x: center.x + pivot.x + dx * cos(angle) - dy * sin(angle),
-                    y: center.y + pivot.y + dx * sin(angle) + dy * cos(angle))
+                return CGPoint(x: center.x + pivot.x + dx * cosine - dy * sine,
+                    y: center.y + pivot.y + dx * sine + dy * cosine)
             }
             var rect = CGRect(x: 0, y: 0, width: width / 2, height: height / 2)
             if let crop {
@@ -510,9 +542,25 @@ private extension HGSSBattleScene {
                 image = NSImage(cgImage: clipped, size: rect.size)
             }
             let x0 = -width / 2 + rect.minX * 2, y0 = -height / 2 + rect.minY * 2
-            commands.append(.init(image: image, corners: [point(x0, y0), point(x0 + rect.width * 2, y0),
-                point(x0 + rect.width * 2, y0 + rect.height * 2), point(x0, y0 + rect.height * 2)], z: (back == actor ? frame.originalVisuals?.actorZ : frame.originalVisuals?.targetZ) ?? (back ? -512 : -640),
-                polygonID: back ? 0 : 1, alpha: alpha))
+            let selfTarget = receipt?.targetIsActor == true
+            let selectedByAffine = back == actor ? affineSelectors & 2 != 0 || (selfTarget && affineSelectors & 8 != 0)
+                : !selfTarget && affineSelectors & 8 != 0
+            let integerQuad = crop == nil && angle == 0
+                && (selectedByAffine || (back == actor && integerActorPose))
+            let corners: [CGPoint]
+            if integerQuad {
+                let w = Int(rect.width * scale.width), h = Int(rect.height * scale.height)
+                let left = center.x - Double(w / 2) * 2, top = center.y - Double(h / 2) * 2
+                let right = left + Double(w) * 2, bottom = top + Double(h) * 2
+                corners = [.init(x: left, y: top), .init(x: right, y: top),
+                           .init(x: right, y: bottom), .init(x: left, y: bottom)]
+            } else {
+                corners = [point(x0, y0), point(x0 + rect.width * 2, y0),
+                           point(x0 + rect.width * 2, y0 + rect.height * 2), point(x0, y0 + rect.height * 2)]
+            }
+            commands.append(.init(image: image, corners: corners,
+                z: (back == actor ? frame.originalVisuals?.actorZ : frame.originalVisuals?.targetZ) ?? (back ? -512 : -640),
+                polygonID: back ? 0 : 1, alpha: alpha, samplesAtPixelOrigin: integerQuad || nativeRotation))
             // ov12_022612A4 leaves back-picture shadow.palSlot=0. Only front
             // pictures receive the source species shadow palette/size/alignment.
             if !back, crop == nil, let species = KantoSpecies.species(named: pokemon.battleAppearanceName),
@@ -578,7 +626,9 @@ private extension HGSSBattleScene {
     }
     func spriteCommands(behindActor: Bool) -> [HGSSSpritePlaneCompositor.Command] {
         guard let receipt = nativeReceipt, let catalog = receipt.spriteCatalog else { return [] }
-        let tick = frame.originalFrame ?? 0
+        // The OBJ transfer reaches the display one main tick after the background palette.
+        let tick = (frame.originalFrame ?? 0) - (frame.weatherMotion ? 1 : 0)
+        guard tick >= 0 else { return [] }
         var result: [HGSSSpritePlaneCompositor.Command] = []
         for task in receipt.script.tasks where task.sprite {
             guard let resource = catalog.resource(for: task.spriteResources) else { continue }
@@ -592,6 +642,8 @@ private extension HGSSBattleScene {
                     scaleX: pose.scale.width, scaleY: pose.scale.height, behindActor: pose.bgPriorityOffset != nil,
                     blendAlphaA: pose.alphaA, blendAlphaB: pose.alphaB)] : []
             }
+            // Lower OAM slots win ties. The compositor takes back-to-front commands.
+            if task.id == 21 { samples.reverse() }
             for sample in samples where sample.behindActor == behindActor {
                 guard let cell = resource.frame(at: sample.tick, sequence: sample.sequence), let original = catalog.image(for: cell, bundle: spriteBundle) else { continue }
                 var image = sample.tintRGB555.map { HGSSSpritePalette.image(original, tint: $0, amount: sample.tintAmount) } ?? original
@@ -605,7 +657,10 @@ private extension HGSSBattleScene {
                 }
                 let x = CGFloat(cell.originX * 2), y = CGFloat(cell.originY * 2), w = CGFloat(cell.width * 2), h = CGFloat(cell.height * 2)
                 let a = sample.blendAlphaA ?? Int((sample.opacity * 16).rounded()), b = sample.blendAlphaB ?? 16 - a
-                result.append(.init(image: image, corners: [point(x, y), point(x + w, y), point(x + w, y + h), point(x, y + h)], alphaA: a, alphaB: b))
+                let affine: HGSSSpritePlaneCompositor.DoubleSizeAffine? = task.id == 21
+                    ? .init(center: sample.position, scale: sample.scaleX) : nil
+                result.append(.init(image: image, corners: [point(x, y), point(x + w, y), point(x + w, y + h), point(x, y + h)],
+                    alphaA: a, alphaB: b, doubleSizeAffine: affine))
             }
         }
         return result
@@ -614,8 +669,13 @@ private extension HGSSBattleScene {
         var sample = input
         let offset = frame.originalVisuals?.backgroundOffset ?? .zero
         sample.scroll.x += offset.x; sample.scroll.y += offset.y
+        func fade(for resource: HGSSMoveBackgrounds.Resource?) -> HGSSMovePaletteTracks.Sample? {
+            let fade = paletteFade(bank: resource == nil ? 0 : 9)
+            if resource != nil, sample.paletteCycleActive, fade?.yieldsToPaletteCycle == true { return nil }
+            return fade
+        }
         return HGSSMoveBackgroundCompositor.render(sample:sample,base:base,bundle:spriteBundle,raster:raster,
-            foregroundFade:paletteFade(bank:sample.resource == nil ? 0 : 9),underlayFade:paletteFade(bank:sample.underlayResource == nil ? 0 : 9),
+            foregroundFade:fade(for: sample.resource),underlayFade:fade(for: sample.underlayResource),
             foregroundGrayscale:sample.resource == nil && frame.originalVisuals?.backgroundPaletteGrayscale == true,
             underlayGrayscale:sample.underlayResource == nil && frame.originalVisuals?.backgroundPaletteGrayscale == true)
     }
@@ -696,10 +756,15 @@ private extension HGSSBattleScene {
               var base = raster(backgroundPixels) else { return nil }
         let black = raster(Color.black.frame(width:512,height:384))
         if let iris = irisSample {
-            if iris.paletteAmount > 0 { base = HGSSSpritePalette.image(base,tint:32767,amount:Double(iris.paletteAmount) / 16) }
+            let amount = Double(iris.paletteAmount) / 16
+            if iris.paletteAmount > 0 { base = HGSSSpritePalette.image(base,tint:32767,amount:amount) }
             if iris.windowEnabled, let black {
                 let mask = HGSSNativeBackgroundSampler.rectangleMask(left:iris.left,right:iris.right,top:iris.top,bottom:iris.bottom)
-                if let clipped = HGSSSpritePlaneCompositor.applyWindowMask(image:base,mask:mask,inside:true) { base = merge(BG2Layer(image:clipped,a:16,b:0),over:black) ?? base }
+                // WIN0 hides BG3 outside the rectangle, exposing the same faded palette's backdrop.
+                let backdrop = HGSSSpritePalette.image(black,tint:32767,amount:amount)
+                if let clipped = HGSSSpritePlaneCompositor.applyWindowMask(image:base,mask:mask,inside:true) {
+                    base = merge(BG2Layer(image:clipped,a:16,b:0),over:backdrop) ?? base
+                }
             }
         }
         if let mask = objectWindowMask, let black,

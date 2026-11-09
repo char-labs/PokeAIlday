@@ -17,11 +17,12 @@ struct HGSSMoveRasterTracks {
     static func sample(taskID: Int, args: [Int], at frame: Int) -> Sample? {
         guard let duration = duration(taskID: taskID, args: args), (0..<duration).contains(frame) else { return nil }
         var offsets = Array(repeating: CGPoint.zero, count: 192)
-        guard frame > 0, frame < duration - 1 else { return Sample(layer: 3, offsets: offsets, active: false) }
-        // 0x155 angle units per line; original phase accumulator advances200/100.
-        let phase = ((frame - 1) * 200 % 19200) / 100
-        for row in 0...160 {
-            let index = (phase + row) % 192
+        guard frame >= 2, frame < duration - 1 else { return Sample(layer: 3, offsets: offsets, active: false) }
+        // The first table becomes visible on the next frame. HBlank writes
+        // after a scanline, so its value is visible on the following line.
+        let phase = ((frame - 2) * 2) % 192
+        for row in 1...160 {
+            let index = (phase + row - 1) % 192
             let sine = HGSSParticleSimulation.sine((index * 341) & 65535)
             // Source14C60 rounds fx12, then arithmetic-shifts another12bits.
             let value = floor((sine * 131072 + 2048) / 16777216)

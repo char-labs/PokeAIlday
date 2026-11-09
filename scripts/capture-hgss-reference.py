@@ -59,14 +59,18 @@ def main():
                     player=dict(species=6, level=42, personality=255, gender='male'),
                     opponent=dict(species=3, level=100, personality=255, gender='male'), cases=[])
     manifest['frontendSHA256'] = hashlib.sha256(args.frontend.read_bytes()).hexdigest()
-    manifest['observation'] = {key: os.environ[key] for key in [
+    env = os.environ.copy()
+    if args.particle_seed_address is not None:
+        env['HGSS_REFERENCE_PARTICLE_RNG'] = hex(args.particle_seed_address)
+    manifest['observation'] = {key: env[key] for key in [
         'HGSS_REFERENCE_PARTICLE_TRACE', 'HGSS_REFERENCE_BACKGROUND_TRACE',
-        'HGSS_REFERENCE_MAIN_QUEUE_POINTER', 'HGSS_REFERENCE_SOUND_COUNTS'] if key in os.environ}
+        'HGSS_REFERENCE_MAIN_QUEUE_POINTER', 'HGSS_REFERENCE_SOUND_COUNTS',
+        'HGSS_REFERENCE_PARTICLE_RNG'] if key in env}
     if args.particle_seed is not None:
         manifest['particleSeedSetup'] = dict(address=hex(args.particle_seed_address), value=args.particle_seed, scope='SPL presentation RNG only; symbol must match fixture ELF')
     with (args.output / 'frontend.log').open('w') as log:
         process = subprocess.Popen([str(args.frontend.resolve()), str(args.core.resolve()), str(args.rom.resolve()), str(args.output.resolve())],
-                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, env=env)
         def read_until(prefix):
             lines = []
             while True:

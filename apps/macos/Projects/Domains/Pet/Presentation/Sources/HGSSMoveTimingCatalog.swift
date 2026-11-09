@@ -4,6 +4,7 @@ import Foundation
 struct HGSSMoveTimingCatalog: Decodable {
     let sourceCommit: String
     let soundFrames: [String: Int]
+    let soundPlayers: [String: Int]?
     let cryFrames: [String: Int]
     let cryVariantFrames: [String: Int]
 
@@ -14,11 +15,16 @@ struct HGSSMoveTimingCatalog: Decodable {
     }
 
     func soundDuration(id: Int) -> Int? {
-        // Exported PCM lengths use60 video frames/sec; the script task runs at30Hz.
+        // Native SE spans count display frames. The script task advances every two frames.
         soundFrames[String(id)].map { $0 < 0 ? Int.max : ($0 + 1) / 2 }
     }
 
+    func soundPlayer(id: Int) -> Int? {
+        soundPlayers?[String(id)]
+    }
+
     func cryDuration(dex: Int, mode: Int) -> Int? {
+        // Cry spans include startup and the wait callback's observation tick.
         mode == 0 ? cryFrames[String(dex)] : cryVariantFrames["\(dex):\(mode)"]
     }
 }

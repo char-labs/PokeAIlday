@@ -30,9 +30,9 @@ struct HGSSMoveIrisTracks {
             left = 127 - value; right = 128 + value
         }
         let amount: Int
-        if age < 8 { amount = 0 }
-        else if age < 18 { amount = min(16, (age - 8) * 2) }
-        else { amount = max(0, 16 - (age - 18) * 2) }
+        if age < 9 { amount = 0 }
+        else if age < 20 { amount = min(16, (age - 9) * 2) }
+        else { amount = max(0, 16 - (age - 19) * 2) }
         return Sample(windowEnabled: enabled, left: left, right: right, paletteAmount: amount, completed: age >= 28)
     }
 }

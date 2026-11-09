@@ -195,6 +195,10 @@ def main():
     for clips, frames in [('sounds','soundFrames'),('cries','cryFrames'),('cryVariants','cryVariantFrames')]:
         timing[frames] = {key: -1 if clip['loop'] else math.ceil(clip['duration'] * 60)
                           for key, clip in definition[clips].items()}
+    measured = json.loads(Path(__file__).with_name('hgss-measured-move-timing.json').read_text())
+    for frames in ('soundFrames', 'cryFrames', 'cryVariantFrames'):
+        timing[frames].update(measured[frames])
+    timing['soundPlayers'] = measured['soundPlayers']
     (ROOT/'apps/macos/Projects/App/Resources/HGSSMoveTiming.json').write_text(json.dumps(timing,separators=(',',':'))+'\n')
     print(f'Rendered {len(results)-len(failures)}/{len(results)}; failures {len(failures)}',flush=True)
     if failures: raise SystemExit(1)

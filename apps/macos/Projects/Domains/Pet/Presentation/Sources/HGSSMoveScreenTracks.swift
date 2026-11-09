@@ -58,7 +58,7 @@ struct HGSSMoveScreenTracks {
         }
     }
 
-    /// Includes the creation frame and the callback which releases the script.
+    /// Includes the creation frame and the callback which restores blend registers.
     /// New4097-priority tasks are skipped during the creation queue pass; the
     /// global VBlank brightness step still runs on that frame (sys_task.c).
     static func duration85(argument: Int) -> Int {
@@ -185,12 +185,11 @@ struct HGSSMoveScreenTracks {
         guard (0..<duration).contains(age) else { return nil }
         let p = palette1Parameters(speed: speed)
         let swap = palette1SwapFrame(speed: speed, returning: returning)
-        let reverseStart = swap + (returning ? 1 : 0)
         func progress(since start: Int) -> Int {
             let elapsed = age - start
             return elapsed < 1 ? 0 : min(16, (1 + (elapsed - 1) / p.interval) * p.step)
         }
-        let amount = age < swap ? progress(since: 1) : 16 - progress(since: reverseStart)
+        let amount = age < swap ? progress(since: 1) : 16 - progress(since: swap)
         return PaletteTransitionSample(amount: amount, swapped: age >= swap, completed: age == duration - 1)
     }
     static func palette1SwapFrame(speed: Int, returning: Bool) -> Int {
@@ -201,6 +200,6 @@ struct HGSSMoveScreenTracks {
         let p = palette1Parameters(speed: speed)
         // Palette task priorityUInt32(-2) runs AFTER transition1100. ForceBegin
         // applies the start immediately; the next callback observes completion.
-        return 6 + 2 * (p.updates - 1) * p.interval + (returning ? 1 : 0)
+        return 6 + 2 * (p.updates - 1) * p.interval
     }
 }

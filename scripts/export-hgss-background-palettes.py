@@ -16,7 +16,7 @@ CACHE = ROOT / 'build/hgss-original-animations'
 OUT = ROOT / 'apps/macos/Projects/App/Resources/HGSSBattleBackgrounds'
 PIN = SPRITES['PIN']
 # overlay07 E9D4's background-group dispatch.
-CONTROLLERS = {0:0,1:0,3:0,4:2,19:4,53:6,52:8,22:10,58:12,28:14,29:16,17:18,14:20,2:22,11:24,57:26,7:28,44:30}
+CONTROLLERS = {0:0,1:0,3:0,4:2,5:0,19:4,53:6,52:8,22:10,58:12,28:14,29:16,17:18,14:20,2:22,11:24,57:26,7:28,44:30}
 
 
 def indexed(char, scr):

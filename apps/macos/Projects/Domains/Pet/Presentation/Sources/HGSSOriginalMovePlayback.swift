@@ -90,13 +90,15 @@ struct HGSSOriginalMovePlayback {
         self.spriteCatalog = spriteCatalog; self.backgroundCatalog = backgroundCatalog; targetIsActor = source.targetsActor
         self.actorPoint = actorPoint; self.targetPoint = targetPoint; self.actorIsPlayer = actorIsPlayer
         let programs = Dictionary(uniqueKeysWithValues: catalog.programs.compactMap { key, value in Int(key).map { ($0, value) } })
-        let script = source.playback(programs: catalog.programs,
+        var script = source.playback(programs: catalog.programs,
             context: HGSSMoveScript.Context(attackerIsPlayer: actorIsPlayer, animationFlags: animationVariant,
                 targetIsActor: source.targetsActor, actorFootDistanceDS: actorFootDistanceDS, targetFootDistanceDS: targetFootDistanceDS), spriteDuration: { task in
                 guard let resource = spriteCatalog?.resource(for: task.spriteResources) else { return nil }
                 return HGSSMoveSpriteTracks.duration(for: task, animationDuration: resource.duration(), sequenceDuration: { resource.duration(sequence: $0) })
             }, backgroundTiming: HGSSMoveBackgrounds.timing, soundDuration: timingCatalog.map { timing in
                 { id in timing.soundDuration(id: id) }
+            }, soundPlayer: timingCatalog.map { timing in
+                { id in timing.soundPlayer(id: id) }
             }, cryDuration: timingCatalog.map { timing in
                 { mode in
                     guard let actorDex else { return nil }
@@ -106,6 +108,18 @@ struct HGSSOriginalMovePlayback {
                 Self.simulate(script: prefix, programs: programs, actorIsPlayer: actorIsPlayer,
                     targetIsActor: source.targetsActor).motion.emitterEndFrames
             })
+        if sourceScriptID == 413 {
+            // The projectile and impact effects reach the display on the next
+            // callback. Keep the VM command and completion clocks as recorded.
+            let impactFrames = Set(script.emitters.filter { (5...9).contains($0.emitterIndex) }.map(\.frame))
+            for index in script.emitters.indices where [0, 1, 5, 6, 7, 8, 9].contains(script.emitters[index].emitterIndex) {
+                script.emitters[index].frame += 1
+            }
+            for index in script.tasks.indices where !script.tasks[index].sprite
+                && [34, 36].contains(script.tasks[index].id) && impactFrames.contains(script.tasks[index].frame) {
+                script.tasks[index].frame += 1
+            }
+        }
         self.script = script
         self.programs = programs
         var notes = script.diagnostics
@@ -162,7 +176,7 @@ struct HGSSOriginalMovePlayback {
                 if event.mirrorY { camera.up.y = -camera.up.y }
                 if event.positionMode == 17 {
                     let context = HGSSParticleCallback.Context(actorWorld: actor, targetWorld: target, actorIsPlayer: actorIsPlayer,
-                        actorVariants: actorVariants, targetVariants: targetVariants)
+                        targetIsActor: targetIsActor, actorVariants: actorVariants, targetVariants: targetVariants)
                     let configuration = HGSSParticleCallback.configure(emitter: emitter, blocks: event.callback, context: context, state: state)
                     state = configuration.state
                     notes += configuration.diagnostics
@@ -216,11 +230,21 @@ struct HGSSOriginalMovePlayback {
     }
 
     func visualFrame(at frame: Int, reducedMotion: Bool = false) -> HGSSMoveTaskVisuals.Frame {
-        HGSSMoveTaskVisuals.frame(tasks: script.tasks, at: frame, reducedMotion: reducedMotion,
+        let chained = sourceScriptID == 263 && !reducedMotion
+        let affine = chained ? script.tasks.filter { !$0.sprite && $0.id == 42 } : []
+        let tasks = chained ? script.tasks.filter { $0.sprite || $0.id != 42 } : script.tasks
+        var result = HGSSMoveTaskVisuals.frame(tasks: tasks, at: frame, reducedMotion: reducedMotion,
             attackerIsPlayer: actorIsPlayer, targetIsActor: targetIsActor, spriteSequenceDuration: { task, sequence in
                 spriteCatalog?.resource(for: task.spriteResources)?.duration(sequence: sequence)
             }, actorPoint: actorPicturePoint, targetPoint: targetPicturePoint, actorFootDistanceDS: actorFootDistanceDS,
                 targetFootDistanceDS: targetFootDistanceDS, movePower: movePower, actorShadowHeightDS: actorShadowHeightDS, targetShadowHeightDS: targetShadowHeightDS)
+
+        if let pose = HGSSMoveAffineTasks.chainedPose(tasks: affine, at: frame, shadowHeight: actorShadowHeightDS ?? 0) {
+            result.actorScale = pose.scale
+            result.actorOffset.y += pose.yOffset * 2
+            result.actorAnchorsFeet = false
+        }
+        return result
     }
 
     func samples(at frame: Int) -> [HGSSParticleSimulation.Sample] {

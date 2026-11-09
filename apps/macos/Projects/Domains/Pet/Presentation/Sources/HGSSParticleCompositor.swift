@@ -12,6 +12,7 @@ struct HGSSParticleCompositor {
         let z: Int
         let polygonID: Int
         var alpha: Int = 31
+        var samplesAtPixelOrigin = false
     }
 
     /// NNS_G2dSetupSoftwareSpriteCamera: ortho[-1024,+1024],scaleW1024.
@@ -151,6 +152,7 @@ struct HGSSParticleCompositor {
             let texture: Texture
             let polygonID: Int
             let translucent: Bool
+            var samplesAtPixelOrigin = false
         }
         var polygons: [Polygon] = []
         for sample in samples {
@@ -169,18 +171,28 @@ struct HGSSParticleCompositor {
             guard clipped.count >= 3 else { continue }
             let depth = DepthTransform(near: camera.clipDepths.lowerBound, far: camera.clipDepths.upperBound,
                 perspective: camera.isPerspective)
-            let vertices = clipped.compactMap { vertex -> Vertex? in
+            var vertices = clipped.compactMap { vertex -> Vertex? in
                 guard let point = camera.projectView(vertex.position) else { return nil }
                 let reciprocal = camera.isPerspective ? 1 / -vertex.position.z : 1
                 return Vertex(x: point.x / 2, y: point.y / 2, z: Double(depth.project(vertex.position.z)),
                     reciprocal: reciprocal, u: vertex.uv.x * reciprocal, v: vertex.uv.y * reciprocal)
             }
             guard vertices.count == clipped.count else { continue }
+            let isHand = sample.programIndex == 413 && [2, 3].contains(sample.particle.texture)
+            if isHand {
+                // The original scanline rounds to 1/16 pixel and starts at
+                // the ceiled horizontal edge, without a subpixel prestep.
+                for index in vertices.indices {
+                    vertices[index].x = ceil((vertices[index].x * 16).rounded() / 16)
+                    vertices[index].y = (vertices[index].y * 16).rounded() / 16
+                }
+            }
             // A3I5/A5I3 classify the entire polygon as translucent, including
             // texels whose sampled alpha is31 (DS geometry engine texfmt1/6).
             let format = program.textureParameters.flatMap { $0.indices.contains(sample.particle.texture) ? $0[sample.particle.texture] : nil } ?? 1
             polygons.append(Polygon(vertices: vertices, texture: texture, polygonID: sample.particle.polygonID,
-                translucent: format & 15 == 1 || format & 15 == 6 || sample.particle.alpha < 1 || sample.particle.animatedAlpha < 1))
+                translucent: format & 15 == 1 || format & 15 == 6 || sample.particle.alpha < 1 || sample.particle.animatedAlpha < 1,
+                samplesAtPixelOrigin: isHand))
         }
         // The battle renderer submits PokepicManager_DrawAll after all SPL managers.
         for command in pokepics {
@@ -196,7 +208,19 @@ struct HGSSParticleCompositor {
                     cost: entries.alphas.values.reduce(0) { $0 + $1.pixels.count * 4 })
             }
             let z = Double(pokepicDepth(z: command.z))
-            let uv = [CGPoint(x: 0, y: 0), .init(x: 1, y: 0), .init(x: 1, y: 1), .init(x: 0, y: 1)]
+            let offset: CGPoint
+            if command.samplesAtPixelOrigin {
+                let origin = command.corners[0]
+                let right = CGPoint(x: command.corners[1].x - origin.x, y: command.corners[1].y - origin.y)
+                let down = CGPoint(x: command.corners[3].x - origin.x, y: command.corners[3].y - origin.y)
+                let determinant = right.x * down.y - right.y * down.x
+                guard determinant > 0 else { continue }
+                // Convert the half-pixel screen offset to the quad's texture axes.
+                offset = CGPoint(x: (down.x - down.y) / determinant + 1e-9,
+                                 y: (right.y - right.x) / determinant + 1e-9)
+            } else { offset = .zero }
+            let uv = [offset, .init(x: 1 + offset.x, y: offset.y), .init(x: 1 + offset.x, y: 1 + offset.y),
+                      .init(x: offset.x, y: 1 + offset.y)]
             let vertices = zip(command.corners, uv).map {
                 Vertex(x: $0.x / 2, y: $0.y / 2, z: z, reciprocal: 1, u: $1.x, v: $1.y)
             }
@@ -216,14 +240,14 @@ struct HGSSParticleCompositor {
         for polygon in opaque + polygons.filter({ $0.translucent }) {
             for i in 1..<(polygon.vertices.count - 1) {
                 rasterize(polygon.vertices[0], polygon.vertices[i], polygon.vertices[i + 1], texture: polygon.texture,
-                    polygonID: polygon.polygonID, buffer: &buffer)
+                    polygonID: polygon.polygonID, sampleOffset: polygon.samplesAtPixelOrigin ? 0 : 0.5, buffer: &buffer)
             }
         }
         return image(buffer)
     }
 
     private static func rasterize(_ a: Vertex, _ b: Vertex, _ c: Vertex, texture: Texture,
-                                  polygonID: Int, buffer: inout [Pixel]) {
+                                  polygonID: Int, sampleOffset: Double, buffer: inout [Pixel]) {
         let determinant = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y)
         guard determinant != 0 else { return }
         let x0 = max(0, Int(floor(min(a.x, b.x, c.x)))), x1 = min(256, Int(ceil(max(a.x, b.x, c.x))))
@@ -231,12 +255,12 @@ struct HGSSParticleCompositor {
         guard x1 > x0, y1 > y0 else { return }
         let ux = (b.y - c.y) / determinant, uy = (c.x - b.x) / determinant
         let vx = (c.y - a.y) / determinant, vy = (a.x - c.x) / determinant
-        let u0 = ux * (Double(x0) + 0.5 - c.x), v0 = vx * (Double(x0) + 0.5 - c.x)
+        let u0 = ux * (Double(x0) + sampleOffset - c.x), v0 = vx * (Double(x0) + sampleOffset - c.x)
         // DS screen Y points down: the source XY billboard's clockwise winding is front-facing.
         let frontFacing = determinant > 0
         for y in y0..<y1 {
-            var u = u0 + uy * (Double(y) + 0.5 - c.y)
-            var v = v0 + vy * (Double(y) + 0.5 - c.y)
+            var u = u0 + uy * (Double(y) + sampleOffset - c.y)
+            var v = v0 + vy * (Double(y) + sampleOffset - c.y)
             for x in x0..<x1 {
                 let w = 1 - u - v
                 if u >= 0 && v >= 0 && w >= 0 {

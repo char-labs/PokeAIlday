@@ -2,17 +2,27 @@ import Testing
 @testable import PetPresentation
 
 struct HGSSMoveScreenTracksTests {
+    @Test func brightnessTaskDoesNotSuspendTheMoveScript() {
+        let script = HGSSMoveScript(words: [85, 12, 4], commands: [
+            .init(offset: 0, opcode: 85, arguments: [12], callback: [], nextOffset: 2),
+            .init(offset: 2, opcode: 4, arguments: [], callback: [], nextOffset: 3),
+        ], diagnostics: [], targetRange: nil)
+        let playback = script.playback(programs: [:])
+        #expect(playback.backgrounds.first?.frame == 0)
+        #expect(playback.commandFrames[2] == [0])
+    }
+
     @Test func originalPaletteTaskOrderingControlsSwapAndReleaseFrames() {
         #expect(HGSSMoveScreenTracks.palette1Duration(speed: 0, returning: false) == 20)
-        #expect(HGSSMoveScreenTracks.palette1Duration(speed: 0, returning: true) == 21)
+        #expect(HGSSMoveScreenTracks.palette1Duration(speed: 0, returning: true) == 20)
         #expect(HGSSMoveScreenTracks.palette1SwapFrame(speed: 0, returning: false) == 10)
         #expect(HGSSMoveScreenTracks.palette1(speed: 0, returning: false, at: 1)?.amount == 0)
         #expect(HGSSMoveScreenTracks.palette1(speed: 0, returning: false, at: 2)?.amount == 2)
         #expect(HGSSMoveScreenTracks.palette1(speed: 0, returning: false, at: 9)?.amount == 16)
         #expect(HGSSMoveScreenTracks.palette1(speed: 0, returning: false, at: 10)?.swapped == true)
         #expect(HGSSMoveScreenTracks.palette1(speed: 0, returning: false, at: 11)?.amount == 14)
-        #expect(HGSSMoveScreenTracks.palette1(speed: 0, returning: true, at: 11)?.amount == 16)
-        #expect(HGSSMoveScreenTracks.palette1(speed: 0, returning: true, at: 12)?.amount == 14)
+        #expect(HGSSMoveScreenTracks.palette1(speed: 0, returning: true, at: 10)?.amount == 16)
+        #expect(HGSSMoveScreenTracks.palette1(speed: 0, returning: true, at: 11)?.amount == 14)
         #expect(HGSSMoveScreenTracks.palette1Duration(speed: -2, returning: false) == 12)
         #expect(HGSSMoveScreenTracks.palette1Duration(speed: 2, returning: false) == 48)
     }

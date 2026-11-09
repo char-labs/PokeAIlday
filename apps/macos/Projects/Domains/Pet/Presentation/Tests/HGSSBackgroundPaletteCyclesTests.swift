@@ -9,7 +9,9 @@ struct HGSSBackgroundPaletteCyclesTests {
     @Test func everyOriginalControllerAndIndexImageLoads() throws {
         let bundle = Bundle(for: BackgroundPaletteResources.self)
         let catalog = try #require(HGSSBackgroundPaletteCycles.load(bundle: bundle))
-        #expect(catalog.cycles.count == 18)
+        #expect(catalog.cycles.count == 19)
+        #expect(catalog.cycles["5"]?.controllerID == 0)
+        #expect(catalog.cycles["5"]?.paletteID == 1)
         for cycle in catalog.cycles.values {
             #expect(cycle.sequence.count == cycle.durations.count)
             #expect(cycle.palettes.allSatisfy { $0.count == 16 })

@@ -2,7 +2,21 @@ import AppKit
 import SwiftUI
 import PetDomain
 @testable import PetPresentation
-precondition([3,4].contains(CommandLine.arguments.count), "Usage: render TEST_BUNDLE NEW_OUTPUT_DIRECTORY [MOVE:VARIANT]")
+precondition([3,4].contains(CommandLine.arguments.count), "Usage: render TEST_BUNDLE NEW_OUTPUT_DIRECTORY [MOVE:VARIANT|all]")
+let contexts: [(Int, Int)]
+switch CommandLine.arguments.dropFirst(3).first {
+case nil:
+    contexts = [19,24,42,48,51,53,93,126,307,331,463].map { ($0, 0) } + [(19, 1)]
+case "all":
+    contexts = (1...467).map { ($0, 0) }
+case let selection?:
+    let values = selection.split(separator: ":", omittingEmptySubsequences: false)
+    guard values.count == 2, let move = Int(values[0]), let variant = Int(values[1]),
+          (1...467).contains(move), (0...1).contains(variant) else {
+        fatalError("Expected a move ID in 1...467 and a variant in 0...1")
+    }
+    contexts = [(move, variant)]
+}
 let root=URL(fileURLWithPath:CommandLine.arguments[2],isDirectory:true)
 let bundle=Bundle(path:CommandLine.arguments[1])!
 try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
@@ -11,8 +25,7 @@ MainActor.assumeIsolated {
  let player=GamePokemon(species:"Charizard",level:42,id:UUID(uuidString:"00000000-0000-0000-0000-0000000000FF")!)
  let opponent=GamePokemon(species:"Venusaur",level:100,id:UUID(uuidString:"00000000-0000-0000-0000-0000000001FF")!)
  var manifest:[[String:Any]]=[]
- let contexts = [19,24,42,48,51,53,93,126,307,331,463].map({ ($0, 0) }) + [(19, 1)]
- for (move, variant) in contexts where CommandLine.arguments.count == 3 || CommandLine.arguments[3] == "\(move):\(variant)" {for side in [true,false] {
+ for (move, variant) in contexts {for side in [true,false] {
   let actor=side ? player:opponent,target=side ? opponent:player
   let receipt=HGSSOriginalMovePlayback.cached(moveID:move,actorIsPlayer:side,animationVariant:variant,
    actorFootDistanceDS:HGSSPokemonPictureMetadata.footDistance(pokemon:actor,back:side,bundle:bundle),
@@ -21,10 +34,17 @@ MainActor.assumeIsolated {
    targetPicturePoint:HGSSPokemonPictureMetadata.picturePoint(pokemon:target,back:!side,bundle:bundle),
    actorShadowHeightDS:HGSSPokemonPictureMetadata.shadowHeight(pokemon:actor,back:side,bundle:bundle),
    targetShadowHeightDS:HGSSPokemonPictureMetadata.shadowHeight(pokemon:target,back:!side,bundle:bundle),actorDex:side ? 6:3,targetDex:side ? 3:6,bundle:bundle)!
+  // The app plays Transform with the committed post-action appearance.
+  var displayActor = actor
+  if move == 144 {
+   displayActor.beginTemporaryBattleForm(copyAllMoves: true)
+   displayActor.battleSpeciesName = target.battleAppearanceName
+   displayActor.battleGender = target.battleAppearanceGender
+  }
   var samples:[[String:Any]]=[]
   for tick in 0...receipt.duration {
    autoreleasepool {
-    var frame=BattleAnimationFrame(player:player,opponent:opponent)
+    var frame=BattleAnimationFrame(player:side ? displayActor : player,opponent:side ? opponent : displayActor)
     frame.originalAnimationVariant=variant;frame.originalMoveID=move;frame.originalPlayerActs=side;frame.originalFrame=tick
     let visual=receipt.visualFrame(at:tick);frame.originalVisuals=visual
     if side {frame.playerX=visual.actorOffset.x;frame.playerY=visual.actorOffset.y;frame.opponentX=visual.targetOffset.x;frame.opponentY=visual.targetOffset.y}

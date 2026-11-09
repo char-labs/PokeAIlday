@@ -89,7 +89,7 @@ struct HGSSSpritePlaneCompositorTests {
         #expect(try pixel(result, x: 1, y: 0) == [0, 255, 0, 255])
     }
 
-    @Test func horizontalMosaicUsesScreenPhaseAndRepeatsAcrossTransparentPaletteTexels() throws {
+    @Test func horizontalMosaicUsesScreenPhaseAndKeepsTransparentDestinationTexels() throws {
         let background = try image([0, 0, 0, 255], width: 1, height: 1)
         let sprite = try image([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255], width: 4, height: 1)
         let offset = [CGPoint(x: 2, y: 0), .init(x: 10, y: 0), .init(x: 10, y: 2), .init(x: 2, y: 2)]
@@ -103,7 +103,7 @@ struct HGSSSpritePlaneCompositorTests {
         let repeated = try #require(HGSSSpritePlaneCompositor.render(base: background,
             commands: [.init(image: transparent, corners: [.zero, .init(x: 8, y: 0), .init(x: 8, y: 2), .init(x: 0, y: 2)],
                 alphaA: 16, alphaB: 0, mosaicSize: .init(width: 2, height: 1))]))
-        #expect(try pixel(repeated, x: 1, y: 0) == [251, 0, 0, 255])
+        #expect(try pixel(repeated, x: 1, y: 0) == [0, 0, 0, 255])
     }
 
     @Test func verticalMosaicClampsTheFirstLatchedRowAtTheObjectTop() throws {

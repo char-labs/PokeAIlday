@@ -6,6 +6,7 @@ struct HGSSBattleHUD: View {
     let isPlayer: Bool
     var languageOverride: String? = nil
     var experienceFractionOverride: Double? = nil
+    var levelOverride: Int? = nil
     @AppStorage("battle-display-language") private var language = "ko"
     private var english: Bool { (languageOverride ?? language) == "en" }
     private var displayName: String { english ? pokemon.name : PokemonDisplayName.name(for: pokemon.name) }
@@ -43,7 +44,7 @@ struct HGSSBattleHUD: View {
                 HStack(spacing: 0) {
                     HGSSPartyArtwork(name: "party-number-level")
                         .frame(width: 32, height: 16)
-                    HGSSPartyNumber(value: pokemon.progression.profile.level)
+                    HGSSPartyNumber(value: levelOverride ?? pokemon.progression.profile.level)
                 }
                 .colorInvert().colorMultiply(Color(white: 0.65))
                 .scaleEffect(1.125, anchor: .trailing)

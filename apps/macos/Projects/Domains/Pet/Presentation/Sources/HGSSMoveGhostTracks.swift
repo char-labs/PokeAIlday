@@ -10,6 +10,7 @@ enum HGSSMoveGhostTracks {
         var paletteTone: Int?
         var blendAlphaA: Int?
         var blendAlphaB: Int?
+        var usesNativeFootCorrection = false
     }
     struct Frame {
         var ghosts: [Ghost] = []
@@ -23,45 +24,48 @@ enum HGSSMoveGhostTracks {
         guard let duration = duration(taskID: taskID), tick >= 0 else { return nil }
         guard tick < duration else { return Frame(completed: true) }
         if taskID == 7 {
-            if tick == 88 { return Frame() } // Cleanup callback deletes the four copies.
+            if tick == 0 || tick == 88 { return Frame() }
             let fast = [7, 6, 6, 5, 5, 4, 4, 3, 3], slow = [10, 9, 9, 8, 8, 7, 7, 6, 6]
-            var age = tick, cycle = 0
+            var age = tick - 1, cycle = 0
             while cycle < 9, age >= slow[cycle] + 1 { age -= slow[cycle] + 1; cycle += 1 }
             var ghosts: [Ghost] = []
             for index in 0..<4 {
                 let tone = (index < 2) == actorIsPlayer ? 128 : 196
                 let amount: Double
-                let distance: Double
+                let x: Int
+                let endpoint = index % 2 == 0 ? -32 : 32
                 if cycle < 9 {
                     let count = index < 2 ? fast[cycle] : slow[cycle]
-                    let phase = Double(min(count, age + 1)) / Double(count)
-                    distance = (cycle % 2 == 0 ? phase : 1 - phase) * 64
+                    let from = cycle % 2 == 0 ? 0 : endpoint
+                    let to = cycle % 2 == 0 ? endpoint : 0
+                    let increment = HGSSMoveFixedMath.increment(delta: to - from, count: count)
+                    x = (from * 4096 + increment * min(count, age + 1)) >> 12
                     amount = 0.5
                 } else {
-                    distance = 64
+                    x = endpoint
                     amount = Double(max(0, 7 - age)) / 16
                 }
-                ghosts.append(Ghost(offset: CGPoint(x: (index % 2 == 0 ? -1 : 1) * distance, y: 0),
+                ghosts.append(Ghost(offset: CGPoint(x: x * 2, y: 0),
                     opacity: amount, paletteTone: tone,
                     blendAlphaA: cycle < 9 ? 8 : max(0, 7 - age),
-                    blendAlphaB: cycle < 9 ? 6 : min(15, 7 + age)))
+                    blendAlphaB: cycle < 9 ? 6 : min(15, 7 + age), usesNativeFootCorrection: true))
             }
             return Frame(ghosts: ghosts)
         }
         // 28834: hide, three delayed shrinks, repeat3groups, restore, show.
-        if tick == 70 { return Frame() }
+        if tick == 0 || tick == 70 { return Frame() }
         var ghosts: [Ghost] = []
         if tick < 63 {
             let local = tick % 21
             for delay in [2, 7, 13] {
-                let step = min(5, max(0, local - delay))
+                let step = min(5, max(0, local - delay - 1))
                 let scale = Double(256 + ((12 - 256) * step) / 5) / 256
-                ghosts.append(Ghost(scale: CGSize(width: scale, height: scale), opacity: 0.75, blendAlphaA: 12, blendAlphaB: 6))
+                ghosts.append(Ghost(scale: CGSize(width: scale, height: scale), opacity: 0.75, blendAlphaA: 12, blendAlphaB: 6, usesNativeFootCorrection: true))
             }
         } else {
-            let step = min(5, max(0, tick - 63))
+            let step = min(5, max(0, tick - 64))
             let scale = Double(12 + ((256 - 12) * step) / 5) / 256
-            ghosts = Array(repeating: Ghost(scale: CGSize(width: scale, height: scale)), count: 3)
+            ghosts = Array(repeating: Ghost(scale: CGSize(width: scale, height: scale), usesNativeFootCorrection: true), count: 3)
         }
         return Frame(ghosts: ghosts, actorHidden: true)
     }

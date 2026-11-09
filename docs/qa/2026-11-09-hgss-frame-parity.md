@@ -95,3 +95,211 @@ The frontend's optional `soundprobe` runs the original play-SE22/end4 handlers i
 Final byte-width regression failed once before its one-line fix (`/tmp/hgss-background-byte-red.log`:256 must truncate to0,264 remains nonzero). After the fix, **36 tests in3 suites passed** (`/tmp/hgss-causal-final-targeted.log`), covering backgrounds, script registers/waits and complete playback. The433-test broad run and978-context renderer run above precede only this byte-selector correction; the selected24 report contexts have the same zero/nonzero selector under both widths. No all-scheme or new native-app wall-clock pass is implied. Queue observation value2 explicitly means “not configured”; only0/1 is interpreted as observed idle/running.
 
 Final tooling checks: frontend compiled with `-O2 -Wall -Wextra -Werror`, pixel-format/stride self-test passed, and an ordinary original Double Kick capture completed with85 PNGs using the final observer/manifest code (`captures/frontend-causal-final-e2e`, `/tmp/hgss-causal-frontend-e2e.log`). Additional palette/queue captures passed checksums for8 cases and2,944 PNGs. Selected24-context byte-selector equivalence was checked over20 BG events, preserving the current full-timeline measurements after the final selector-width fix. Python compilation, comparator self-test, documentation links, layout and whitespace checks passed. The isolated reference container is stopped after retaining the evidence.
+
+## Display timing by layer
+
+Rebuilt the canonical and controlled reference ROMs in the OrbStack Debian 12 amd64 container. Their SHA-1 values match the earlier reference identities. The fresh software core uses the same DeSmuME source revision and has SHA-256 `4642e696d50044fb115f07717b8b98af7d2c5d11fb000f43d3156e64dd97fc3e`. The rebuilt core has a different binary hash from the earlier diagnostic core. The canonical boot and frontend self-test passed.
+
+Captured 2,504 native video frames for Supersonic, Flamethrower, Confusion and Foresight on both sides with SPL seed 1. Retaining both native video frames per main tick exposed different presentation timing. At the last video frame of each main tick, Supersonic's background fade and Confusion's background best match the app at offset +1. The Flamethrower particle region and the Foresight lens before the flash best match at +2 on both sides. The first video frame of the next main tick can show the same pixels. Supersonic's player-side particle region also favors +2. The corresponding opponent-side region did not contain measurable particle motion.
+
+The app samples SPL particles and their projection, and move OBJ sprites, one main tick earlier when rendering animated playback. This delays their visible changes relative to the background. The comparison keeps offset +1 fixed for the whole scene. Across the same 870 app ticks and eight contexts, with no missing frames or source-opcode mismatches, mean per-frame channel RMS improved from 17.525 to 15.304. The selected `HGSSOriginalMovePlaybackTests` and `HGSSClonePictureSnapshotTests` passed 22 tests. Baseline and corrected comparisons, full frames and manifests are under ignored `build/hgss-frame-reference/`.
+
+A static baseline crop also exposed a one-pixel vertical difference in the player Charizard. Comparing the crop with the app image shifted down one pixel lowers mean channel error from 14.945 to 3.247. The opponent Venusaur crop already favors zero shift. This crop measurement alone cannot distinguish an incorrect player position from viewport or texel sampling and does not establish a common coordinate correction.
+
+The static shift is specific to the saved pre-move frame. A read-only fixture probe observed player and opponent logical picture centers (64,113) and (192,56), Y offsets 0/0 and shadow heights 0/−1. The app's metadata gives the same centers after applying the shadow height. During Supersonic's first eight captured video frames (1327–1334), the Charizard crop matches best at zero shift, with mean channel error 0.88. A DeSmuME shader trace at (84,76) and (84,77) after restoring the base state sampled player atlas coordinates (60,3) and (60,4), producing black and orange respectively. Applying a permanent one-pixel player offset would break those matching frames. Animated, scaled and rotated edges remain open.
+
+The Fly descent trace identified the cause of the intermittent one-pixel edge shift. The original menu's `ov12_0226203C` task writes a −1, 0 or +1 picture Y offset. A normal menu exit calls `ov12_02262014` to clear that task and offset. The controlled fixture now calls the same function before invoking the animation task. Its new SHA-1 is `9b1ddb931f91b943c4e3104aec6440016704801a`. With the new reference, all 88 player-side Fly ticks favor zero vertical shift in the Charizard crop, up from 51. Mean crop channel error falls from 10.398 to 5.784. Both directions completed and all 176 app ticks were measured. Rotating Flail still differs during its active rotation, so this rules out the menu motion in the tested cases and leaves rotated rasterization open.
+
+Replaying the eight timing contexts against the revised fixture preserved the improvement. At fixed offset +1 the same 870 app ticks had mean RMS 12.067 before the app timing change and 9.188 after it. Reports are `menu-exit-before/comparison.json`, `menu-exit-after/comparison.json` and `menu-exit-fly-lag1/comparison.json` under the ignored QA directory.
+
+## SE start and completion
+
+On a fresh boot of the controlled fixture, direct `PlaySE(1936)` returned 0 and the voice never became active. The control SE 1502 started and ended in the same boot. Loading the original `GROUP_SE_BATTLE` succeeded and changed SE 1936 to a successful start with 29 active main ticks. SE 1938, 2058 and 2059 then completed with 97, 36 and 36 active main ticks. The fixture now loads that group once when the battle scene becomes ready.
+
+The RAM-only play-SE probe independently measured 58, 194, 72 and 72 active display frames after a save and restore. The sound-group fixture SHA-1 is `44c65e6b65e619c1c0ee653c3125236bb6bcfcc9`. Its rebuilt ELF places the NNS player count at `0x021e014c` and SPL RNG at `0x021d4738`. The manifest records the measured build and the frontend now observes the same RNG address used for seeding. The four measured lengths replace waveform-derived estimates in the timing catalog and its exporter. Other sound IDs and cry modes retain their prior values pending native measurements.
+
+## Cry wait measurement
+
+The diagnostic fixture `7ad94f5b8f93acd7082e048e28f900d006e9d3b5` samples the original `IsCryFinished` return value in the battle loop during the unmodified move scripts. Its nonzero result tracks an active wave-out or one or more active sequence players. Both actor directions were observed for Growl, Roar, Hyper Voice, Howl and Chatter. The command-to-inactive spans include startup and are stored in main ticks for the tested male Charizard and Venusaur. The measured mode/tick pairs are 0/29, 3/29, 4/16, 6/31, 7/12, 8/28, 9/14 and 10/30. Growl's second cry starts at tick 18 and the native script reaches its end command at tick 48. The old app values put those at ticks 17 and 74. Raw traces are under `build/hgss-frame-reference/cry-active/`. The other species still use the earlier estimates.
+
+## Rotation task and full comparison
+
+The Flail quad trace showed that rotation interpolation drifted over successive legs. In `ov07_02228E70`, each initialization falls through to apply the first step in the same callback. The app had inserted a hold at every leg. The corrected task retains the first display tick and each leg's completion callback, and the subsequent script command now starts at tick 38 after the rotation task begun at tick 4. For player Flail ticks 5–36, mean channel error in the picture crop fell from 33.583 to 9.105. The residual includes projected-corner and scan conversion differences.
+
+The full-frame app probe now accepts any `MOVE:VARIANT` and `all` for the 467 default-variant moves on both sides. The first full-range shard snapshot measured 1,216 app ticks across 23 completed native contexts with no gaps. Full comparison retains the captured traces and reports differences at a fixed +1 main tick alignment. The 467-move renderer smoke test completed separately from the original frame comparison.
+
+The full sound batch measured every finite SE in the catalog, 263 of 263, with active spans from 8 to 290 display frames. Three looping entries retain their stop-dependent duration. The cry batch called the original `PlayCryEx` and observed `IsCryFinished` for all 1,208 Kanto species/mode pairs. It recorded no missing transitions. Timed cry stops take one additional main tick when called from the animation task. Short cries that finish before the timer keep the directly measured length. This was checked through the original scripts with Charizard, Venusaur, Pidgey, Metapod and Jynx. The app and asset exporter now use the same measured values. `scripts/hgss-measured-move-timing.json` carries the source hashes and values.
+
+## Full default-variant comparison result
+
+The OrbStack run captured 271,814 native images for all 467 moves on both sides. The final app manifest contains 934 contexts and 78,747 sampled ticks. Every sample has a corresponding reference image at fixed last-display-frame offset +1. All 934 native runs completed. The audit found zero missing images, missing contexts or source-opcode mismatches. The final app export reuses PNGs only when the source script and all command ticks match, and the final timeline still requests that tick. The final pass reused 78,741 PNGs from the optimized build and rendered six additional PNGs.
+
+Leaf Storm was the last coverage gap. The reference count trace shows SE 2122 and subsequent repeated SE 2119 use one occupied player, then release it at tick 97. The SDAT gives both sequences the same priority and the same one-slot SE player. The app now replaces the earlier sequence when the new one starts on that player. It processes scheduled and explicit stop actions in time order. Leaf Storm's final app timeline is 126 ticks on either side, and the complete comparison has no capture gaps.
+
+Mean per-frame channel RMS across the masked stage is 11.148, with median 6.000. Eleven frames matched exactly in that mask. The largest context means include Megahorn, Giga Impact and Assist. Megahorn still shows a diagonal background where the reference is already black at one sampled tick. This run covers the default animation variant on either side in the controlled Charizard/Venusaur battle. Pixel parity, alternate branches, HUD/dialogue and natural combat outcomes have separate acceptance criteria.
+
+Reports are in `build/hgss-frame-reference/verified-comparison-*/comparison.json`. The final Swift checks passed 52 sound and sprite-track tests. `git diff --check`, the reference frontend self-test and timing catalog consistency checks passed. The root layout check stops at the pre-existing root `Projects` directory, which the layout script expects to be absent.
+
+## Megahorn, Giga Impact and Assist follow-up
+
+Megahorn opcode 85 creates a priority-4097 brightness task and continues the animation VM in the same tick. The app had inserted the full 13-tick brightness lifetime into the command clock. Removing that wait reduced the two-sided mean stage RMS from 69.23 to 27.22 across 160 measured app ticks. Iron Tail, the other opcode-85 user, fell from 12.38 to 7.75. The brightness callback still restores the blend registers on completion.
+
+Giga Impact uses background group 5 with palette cycling enabled. The original overlay dispatch selects controller 0 and palette 1. The exporter had skipped this group, leaving the base magenta palette active. The generated controller entry and three index images restored the cycle. The two-sided mean stage RMS fell from 50.53 to 9.40 across 184 measured app ticks. The original and app still show differences in the return fade.
+
+Assist uses a separate linear-congruential RNG for its paw sprites. The original comparison seeded SPL only. The same-fixture reference was recaptured with the Assist RNG seeded to the app's presentation seed 0. The instrumented trace confirms 48 constructor draws and 12 flight draws. With this reference, the unchanged app's mean stage RMS is 6.457, compared with 48.026 on the unmatched seed. These two figures compare different reference captures.
+
+The seed address is `0x021d1928` in the pinned sound-group fixture. Integer OAM coordinates, 8.8 affine sampling and the original overlap priority reduced the matched-seed RMS to 1.722. The app now executes the final script command at tick 51, matching the original. The final comparison covered 104 ticks across both sides.
+
+The three follow-up reports are in `build/hgss-frame-reference/{megahorn-verified,giga-verified,assist-final-verified}/comparison.json`. All 448 sampled ticks had reference images. The app release library built successfully. The targeted XCTest run stopped during compilation at the extra `experienceDisplayLevel` argument in the separate `BattleExperienceExitTests.swift` changes.
+
+## Lunge and return fade follow-up
+
+Megahorn is the only script that uses tasks 47 and 48. The Pokepic buffer presents their preceding pose. Both sides of the original show the first windup motion at tick 6, the first forward lunge at tick 23 and the first target displacement at tick 25. The target shake offsets accumulate against the current X, producing the repeating offsets [4, 4, 0, 0] relative to the knockback position. The app now follows those timings and offsets without extending the script waits.
+
+Fresh OrbStack captures use the pinned sound-group fixture and SPL seed 1, matched to the app. The Megahorn comparison at fixed display offset +1 measured 160 ticks with no missing frames. Whole-stage mean RMS went from 27.22 to 14.15. The Release library built and both isolated lunge tests passed. The Xcode test target was blocked by a separate `LocalBattleFightPolicyTests.swift` compile error involving `forcedAction`. The report is in `build/hgss-frame-reference/lunge-seeded-fixed/comparison.json`.
+
+For Giga Impact, `ov07_0221E3B8` restores the battle background and starts the reverse palette fade in the same callback. The app now follows that ordering. The script ends at tick 90 on both sides, matching the original. Over the 182 ticks common to both app runs, mean stage RMS fell from 9.48 to 8.16, with no gaps or opcode mismatches. In the return background region (native x137..<190, y0..<12, app ticks 81–88), mean absolute channel difference fell from 20.23 to 2.03 on each side. Reports are in `build/hgss-frame-reference/fade-seeded-{baseline,shipped}/comparison.json`.
+
+The shared transition exposed that the app was releasing the script wait one tick early for the native shake task 11 and the palette task 34. The VM now observes those task completions on the next pass. Task 34 partner selectors keep their existing timing when the native constructor skips them in singles.
+
+The final release build limited the retirement offset to opcode 1. All 22 targeted Xcode tests passed. The final cross-check measured Megahorn at 12.79 RMS over 158 ticks after its return fade also shortened by one tick. Assist stayed at 1.72 RMS over 104 ticks with the matched original seed. These reports are in `build/hgss-frame-reference/fade-shipped-crosscheck-{224,274}/comparison.json`.
+
+## Full Release rerun and ranked fixes
+
+The fresh arm64 Release export rendered 78,687 frames across 934 default-variant contexts for all 467 moves. The comparator used the pinned OrbStack originals at display offset +1 and the separately matched Assist LCG reference. It found no missing contexts, frames or script-opcode mismatches. The masked stage mean RMS was 10.742. Baseline reports and ranking are under `build/hgss-frame-reference/all-final-comparison-*/` and `all-final-ranking.json`.
+
+Each priority move was exported from the patched app and compared to a fresh seeded OrbStack capture. Shared task changes also went through canary comparisons.
+
+| Move | Original behavior restored | Mean stage RMS before and after |
+| --- | --- | ---: |
+| Cosmic Power (322) | Task 34 resolves fixed roles against physical slots even when the move targets its user. In singles, missing partner roles fall back to slot 0. | 39.55 → 9.39 |
+| Earthquake (89) | The main BG palette uses five-bit blending. Scroll leads Pokepic motion by one tick, and the script ends at tick 184. | 38.64 → 2.85 over the shared ticks |
+| Magnitude (222) | Task 28 configures the shake on its initial callback. The first move appears at tick 2 and the script ends at tick 44. | 38.40 → 12.08 over the shared ticks |
+| Submission (66) | The Pokepic orbit starts on its next displayed pose and signs the horizontal amplitude before rounding. | 38.07 → 3.41 |
+| Transform (144) | OBJ mosaic displays the next register update while retaining the original destination texel's transparency. The probe now supplies the committed transformed appearance used by the app. | 36.67 → 4.15, including the probe correction |
+| Mean Look (212) | The managed eye advances two animation ticks per callback. The script now ends at tick 150. | 16.14 → 5.20 over the shared ticks |
+| Thrash (37) | The orbit uses signed integer offsets at half amplitude. The Pokepic shake displays one tick after its update, and opcode 1 observes task 36 retirement on the next pass. | 34.67 → 6.36 across the measured runs |
+
+The patch reports are under `build/hgss-frame-reference/final-*-verified/`. The initial and final comparison scopes are controlled Charizard/Venusaur renderer fixtures, with masked HUD and dialogue.
+
+Extreme Speed's shared native callbacks were retiring one queue pass before opcode 1 observed them. The script now ends at native tick 172. Its RMS fell from 33.49 to 15.65 before the subsequent shared blink correction. Double Team's native blink starts on the callback after construction and the task retires at tick 101, allowing the script to end at tick 102. Bulk Up presents the preceding Pokepic pose and rasterizes the original integer quad, including integer texture sampling. Its RMS fell from 31.99 to 4.49 and the script ends at tick 42.
+
+The post-patch full Release run covered 78,629 samples and all 934 contexts without gaps, at mean stage RMS 8.005. Double Team reached 17.43 RMS after delaying the first clone pose and blink. The largest mean increase in that run was move 255, from 16.88 to 18.11. Reports are under `all-reranked-comparison-*/` and `all-reranked-ranking.json` in the QA output.
+
+Rock Slide (157), the largest residual in that run, exposed a random stream error. Native cylinder emission selects its radial direction first, including at zero radius and length. The app previously consumed three random draws for a generic zero-position direction and then discarded it. The correction matched the original RNG state on every occupied tick on both sides and reduced RMS from 30.60 to 12.68. Fifteen of the seventeen observed particle fields matched throughout. Fixed-point Y position and Y velocity still differ. The fresh pixel and state reports are `final-rockslide-157-verified/comparison.json` and `rock-slide-fixed-particle-diff.json`.
+
+Fake Out (252) fades the palette backdrop outside WIN0 along with the visible stage and advances its hand sprite two NANR ticks per callback. The script now ends at native tick 62. Mean RMS on the shared 126 samples fell from 29.93 to 8.74. Howl (336) uses the native shadow-height anchor for task 42, retains the anchor through the reverse interpolation setup, and draws the integer Pokepic quad. Both sides measured 27.56 → 16.69 RMS across 98 samples. All seven sampled consumers of the shared affine path improved. Their fresh target reports are `final-fakeout-hands-252-verified/comparison.json` and `final-howl-336-fresh-verified/comparison.json`.
+
+Vital Throw (233) initializes the orbit on its first callback, applies the side sign before fixed-point rounding, and releases opcode 1 at native tick 95. A final fresh export of its two contexts reduced mean RMS from 25.79 to 2.12. The changed task occurs only in script 233. The final aggregate substitutes this targeted report into the preceding full Release comparison. It covers all 467 moves, 934 contexts and 78,541 frames without gaps, at mean stage RMS 7.422 versus 10.742 at the start of the pass. The highest remaining context-averaged move is Double-Edge (38) at 25.62, followed by Psychic (94) at 24.83 and Skull Bash (130) at 24.26. The largest measured increase is move 255 at +1.23 RMS. See `all-complete-ranking.json` and `all-complete-rank-deltas.json`.
+
+The related Release test run passed 125 tests. The final Vital Throw-only implementation change was then checked by 14 targeted tests, both fresh native contexts, and the comparator self-test. The full comparison used the pinned OrbStack corpus and the matched Assist RNG capture. The separate full fresh recapture was still running at the handoff, with 708 contexts captured and 699 exact raw hashes. The audit distinguishes logical-frame matches from RNG-dependent cases.
+
+## Double-Edge, Psychic and Skull Bash follow-up
+
+Double-Edge (38) waits one more VM pass for each of two native task 60 callbacks to retire. The stage return and script end now align with the original, with the end at tick 75. Mean stage RMS fell from 25.62 to 5.32 across 152 post-fix samples. The five other task 60 consumers were unchanged or improved in the frame comparison.
+
+Psychic (94) displays the first HBlank table a tick later and applies each value to the next scanline. This reduced mean stage RMS from 24.83 to 14.57. The native task 11 clone and its accompanying shake now start on the first later callback. The resulting RMS is 8.32 over 150 samples.
+
+Skull Bash (130) sets the pivot in the constructor and begins applying rotation on the next callback. The VM observes native task 4 retirement on the next pass. The second repeat now starts at tick 40 and the script ends at tick 76, matching both original contexts. Mean stage RMS fell from 24.26 to 13.53 over 154 post-fix samples. The six comparisons for other users of the native rotation, raster and shake paths showed no increase in mean RMS.
+
+Each priority move was compared on both sides to a fresh seeded OrbStack capture. The final reports are `next-doubleedge-38-verified`, `next-psychic-copy-94-verified` and `next-skullbash-130-verified` in the QA output. They cover 456 samples with no missing frames or opcode mismatches.
+
+The full OrbStack recapture completed all 934 default-variant contexts across 467 moves. All four capture processes exited successfully and wrote 271,806 screenshots. The audit records 922 raw matches and seven further matches after selecting the last display image per logical tick. The remaining five contexts use separate RNG state in Assist, Ingrain or Dark Void. The four final manifests and `final-recapture-audit.json` are in `build/hgss-frame-reference/`.
+
+## Fresh OrbStack corpus comparison and ranked fixes
+
+A fresh arm64 Release export covered all 467 default-variant moves, both sides, in 78,555 samples. All 934 new OrbStack cases completed and the frame comparison had no gaps or script-opcode mismatches. The raw capture measured mean stage RMS 7.306. Assist measured 47.15 against the raw corpus because its paws use a separate RNG. A new OrbStack capture with matching Assist LCG seed 0 measured 1.72. The matched-seed ranking retained the other 932 fresh corpus cases and measured mean RMS 7.246. The reports and rankings are `latest-round-comparison-*/`, `latest-round-raw-ranking.json`, and `latest-round-seeded-ranking.json`.
+
+| Move | Source behavior restored | Mean stage RMS before and after |
+| --- | --- | ---: |
+| Splash (150) | Task 19 begins updating on its first later callback. The actor uses the original integer quad, and the VM sees the task retire before ending at tick 71. | 23.85 → 4.99 |
+| Leaf Storm (437) | The first palette-transition scroll step is visible with the swap. Task 68 holds the preceding register value when the helper yields zero. | 23.68 → 6.19 |
+| Growth (74) | Task 13 uses the original integer palette coefficients and FX12 scale increments. The previous pose survives each setup callback and the script ends at tick 34. | 23.64 → 1.98 |
+| Strength (70) | Task 5 starts geometry and palette updates one tick later. Both waits observe retirement and the script ends at tick 125. The actor uses the integer Pokepic quad. | 23.44 → 4.00 |
+| Waterfall (127) | Shared palette scroll correction. | 22.83 → 5.13 |
+| Seismic Toss (69) | Shared palette scroll correction plus velocity writes visible on the matching display tick. The intermediate scroll-only change increased RMS to 28.16 before the velocity write correction. | 22.13 → 6.30 |
+
+Each correction was compared against both sides of the new OrbStack corpus before proceeding. Related Move 353 improved from 17.04 to 2.40, and Submission was unchanged in the Strength check.
+
+Odor Sleuth (316) now routes the managed shake through clone rendering. Each native callback can submit its own pose for the same packed slot, including the two concurrent callbacks in this move. The first callback initializes the motion. RMS fell from 21.53 to 11.91. Frenzy Plant (338) improved from 20.70 to 11.10 through the shared palette scroll correction. Both were verified on both sides against the fresh OrbStack corpus.
+
+The final arm64 Release export was compared again across all 467 moves and 934 contexts, with 78,563 samples and no missing frames or script-opcode mismatches. Mean stage RMS fell from 7.246 to 6.518 with the matched Assist seed (raw corpus: 7.306 to 6.578). No move's mean RMS increased. The largest residuals were Aqua Jet (19.84), Minimize (19.56), Drill Peck (19.01), and Tickle (18.71). The final ranking and deltas are in `latest-postfix-ranking.json` and `latest-postfix-deltas.json`. All 89 focused Xcode tests passed.
+
+## Aqua Jet, Minimize, Drill Peck, and Tickle follow-up
+
+The follow-up reuses the same completed OrbStack native frames and fixed display offset as the previous ranking. Aqua Jet (453) now places its nine moving-water emitters at the constructor's three positions along the path. The bounded write counter keeps each burst at its initial position. Its RMS fell from 19.84 to 10.99 over 112 samples on both sides.
+
+Minimize (107) now displays its copied sprites at the original body center with the original scale-dependent foot correction. The double-size OBJ renderer samples the copies, and the hide, shrink and restore phases use the native callback timing. RMS fell from 19.56 to 6.76 over 144 samples on both sides.
+
+Drill Peck (65) starts retreat and rotation on the first native callback. Its Pokepic transform uses the original fixed-point sine and cosine, the raw-picture pivot, and screen pixel-origin sampling. The timing-only pass measured 15.49. With the transform correction, RMS fell from 19.01 to 10.56 over 154 samples on both sides.
+
+Tickle (321) begins each wobble after the constructor, with its native one-tick callback delay. RMS fell from 18.71 to 12.26 over 106 samples on both sides. The other three users of the wobble task (204, 213 and 445) also improved when compared to the same original corpus. All four priority-move reports had no missing samples or opcode differences.
+
+The final arm64 Release comparison covered all 467 moves, 934 default-variant contexts and 78,563 samples. No frame gaps or script-opcode mismatches were found. With Assist seed matching held constant, mean RMS fell from 6.518 to 6.431. Seven moves improved and the others had unchanged mean RMS. The final reports are `priority-four-final-comparison-*/comparison.json`, `priority-four-final-ranking.json`, and `priority-four-final-deltas.json`. All 39 focused Xcode tests passed.
+
+## Spit Up, Torment, Flame Wheel, and Quick Attack follow-up
+
+This pass follows the requested move names. Flame Wheel is move 172. The previous ranking's third entry, move 155, is Bonemerang.
+
+| Move | Source correction | RMS before and after | Samples |
+| --- | --- | ---: | ---: |
+| Spit Up (255) | The native scale begins on the callback and the actor uses the integer Pokepic quad. | 18.11 → 9.92 | 158 |
+| Torment (259) | The Pokepic stretch begins after the sprite callback initializes the thought cloud. The actor uses the integer quad. The later native tint correction also improves the target palette. | 18.01 → 7.67 | 252 |
+| Flame Wheel (172) | The first native palette callback initializes the fade at zero. The next callback advances the color. | 5.60 → 5.30 | 184 |
+| Quick Attack (98) | The actor orbit begins on the first callback, OBJ copies appear at display ages 3 and 6, and their native blend coefficients are clamped to 16/5. | 17.50 → 8.72 | 88 |
+
+Each change was checked on both sides against the completed OrbStack frames before moving to the next. The three other native orbit users (27, 97 and 332) improved as well.
+
+The final arm64 Release comparison covered 467 moves, 934 default-variant contexts and 78,563 samples without frame gaps or script-opcode mismatches. Mean RMS fell from 6.431 to 6.229 using the same matched Assist seed. Of the 467 moves, 149 improved and six increased. The largest increase was Stockpile (254), from 3.810 to 4.296. The other increases were 342 (+0.220), 209 (+0.155), 195 (+0.153), 50 (+0.140) and 305 (+0.132). The final reports are `ranked-next-final-ranking.json`, `ranked-next-final-deltas.json`, and `ranked-next-final-delta-summary.json`. All 83 focused Xcode tests passed.
+
+## Bonemerang, Double Team, Extreme Speed, and Howl follow-up
+
+| Move | Source correction | RMS before and after | Samples |
+| --- | --- | ---: | ---: |
+| Bonemerang (155) | Publish recoil on the next tick and only draw the bone during its original outbound and return paths. | 17.66 → 5.83 | 92 |
+| Double Team (104) | Anchor the four copies to the native body center and use signed FX12 travel and integer OBJ sampling. | 17.43 → 7.38 | 206 |
+| Extreme Speed (245) | Toggle the existing picture visibility and retain the visible state after blink cleanup. | 17.28 → 8.72 | 346 |
+| Howl (336) | Read the same-role entry of the native emitter axis table for self-targeting callbacks. The self-target OrbStack RAM probe confirmed the zero axis and matching particle positions, velocities and RNG state. | 16.69 → 8.61 | 98 |
+
+Each change was verified separately against both actor sides in the completed OrbStack corpus. Shared visibility callers 104 and 467 retained their scores. Shared particle callers 176 and 379 improved and stayed unchanged respectively.
+
+The six prior regressions retained identical command frames and sample counts. For 254, 342, 209, 195 and 305, task 34's delayed return ramp leaves excess tint. Stockpile (254) differs at every other sample from tick 41 through 71 on both sides. Disable (50) shows the increase in the target region at ticks 44 through 51, where the returning tint and native 35/63 copies overlap. That comparison isolates the affected region and the palette timing change, but does not establish how much of the remaining discrepancy comes from copy compositing.
+
+The final Release comparison covered 467 moves, 934 default-variant contexts and 78,563 samples with no frame gaps or opcode mismatches. Mean RMS fell from 6.229 to 6.132 against the same native references, including matched Assist. Five moves improved and none increased from the previous build. The six earlier regressions were investigated separately and their palette path was not modified in this pass. All 64 focused Xcode tests passed. The final ranking and deltas are in `quartet-final-ranking.json` and `quartet-final-delta-summary.json`.
+
+## Thunder, Brave Bird, Meditate, Baton Pass, and Facade follow-up
+
+| Move | Source correction | RMS before and after | Samples after |
+| --- | --- | ---: | ---: |
+| Thunder (87) | Let the active background palette cycle replace the flash bank before and after the active fade. | 16.05 → 4.57 | 168 |
+| Brave Bird (413) | Publish the projectile and impact group one tick later, as observed in native particle and picture state. The script command timestamps are preserved. | 15.70 → 8.71 | 230 |
+| Meditate (96) | Use the three native FX12 scale ramps, first-callback setup and integer picture quad. | 15.65 → 6.04 | 116 |
+| Baton Pass (226) | Advance the opening ball animation twice per callback, keep the closing sequence at normal speed and pull the picture into the ball. | 15.64 → 3.05 | 216 |
+| Facade (263) | Snapshot the previous picture Y for each affine task and preserve the old callback's write when its final scale overlaps the next constructor. | 15.58 → 6.00 | 146 |
+
+The moves were compared in this order against both actor sides in the completed OrbStack corpus. Baton Pass's shorter source clock removed 58 rendered samples from the two timelines.
+
+The task 34 reverse ramp now starts from the original callback after the peak, leaving the forward and VM clocks unchanged. The two-tick fade users previously identified as regressions all beat their pre-regression RMS again. Disable uses the one-tick fade, which already matched native after its copy disappeared. Its managed affine copy now stops drawing when task 35 retires, with Extrasensory (326) unchanged in the shared-path check.
+
+| Prior regression | RMS before and after this pass |
+| --- | ---: |
+| Stockpile (254) | 4.30 → 3.61 |
+| Poison Tail (342) | 6.07 → 5.81 |
+| Spark (209) | 10.07 → 9.88 |
+| Perish Song (195) | 9.31 → 9.14 |
+| Disable (50) | 6.46 → 4.48 |
+| Poison Fang (305) | 8.55 → 8.38 |
+
+The final arm64 Release comparison covered 467 moves, 934 default-variant contexts and 78,505 samples. There were no frame gaps or script-opcode mismatches. Mean RMS was 6.132 before and 6.007 after. All eleven requested moves improved and no move regressed. The six earlier regressions also finished below their pre-regression scores. All 87 focused Xcode tests passed. Final artifacts are `topfive-final-ranking.json` and `topfive-final-delta-summary.json`.
+
+## Scary Face, Flail, Psywave, Struggle, and Force Palm follow-up
+
+| Move | Source correction | Mean RMS before and after | Samples |
+| --- | --- | ---: | ---: |
+| Scary Face (184) | Advance the face NANR twice per main tick and delay the actor stretch until its first callback. | 15.54 → 7.58 | 142 |
+| Flail (175) | Use the native fixed-point rotation and pixel-origin sample, and defer the target shake until its initialized callback. | 15.37 → 8.03 | 124 |
+| Psywave (149) | Add the task 65 world-space sine displacement with integer 360/count increments, including after linear travel finishes. OrbStack emitter RAM confirms the phase. | 15.25 → 4.54 | 166 |
+| Struggle (165) | Use the same native rotation raster as Flail. Native RAM confirmed that the existing rotation angle sequence already matched. | 15.05 → 9.15 | 78 |
+| Force Palm (395) | Snap the hand quad to the original scanline's horizontal endpoints and sample at pixel origins. The native particle positions already matched. | 14.98 → 4.66 | 118 |
+
+The five changes were compared on both sides against the completed OrbStack corpus. Reports are `nextfive-face2-184-verified`, `nextfive-flail2-175-verified`, `nextfive-psywave2-149-verified`, `nextfive-psywave2-165-verified`, and `nextfive-palm2-395-verified`.
