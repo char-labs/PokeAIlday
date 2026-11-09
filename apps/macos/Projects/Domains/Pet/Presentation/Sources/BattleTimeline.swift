@@ -32,6 +32,8 @@ struct BattleAnimationFrame {
     var defeatSceneWhite = 0.0, defeatDialogueWhite = 0.0, defeatBlack = 0.0
     var statStage: StatStage?
     var capture: HGSSCaptureTimeline.Visual?
+    var playerEntryTick: Int?
+    var opponentEntryTick: Int?
     var pokemonTransition: HGSSSwitchTimeline.Visual?
     var playerExperienceFraction: Double?
 

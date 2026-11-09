@@ -18,9 +18,10 @@ struct HGSSSwitchTimeline {
     }
     let transition: LocalPokemonTransition
     var reducedMotion = false
+    var entryDuration = 0
     var duration: Int {
         if reducedMotion { return transition.kind == .sendOut ? 18 : 12 }
-        return transition.kind == .sendOut ? 90 : transition.kind == .recall ? 48 : 24
+        return transition.kind == .sendOut ? max(90, 64 + entryDuration) : transition.kind == .recall ? 48 : 24
     }
 
     func frame(player: GamePokemon, opponent: GamePokemon, message: String, at requested: Int) -> BattleAnimationFrame {
@@ -33,7 +34,7 @@ struct HGSSSwitchTimeline {
         result.message = message
         if player.hp == 0 { result.playerOpacity = 0 }
         if opponent.hp == 0 { result.opponentOpacity = 0 }
-        var opacity = 1.0, hud = 0.0, offset = 0.0, hop = 0.0
+        var opacity = 1.0, hud = 0.0, offset = 0.0
         let progress = Double(tick) / Double(duration)
         switch transition.kind {
         case .recall:
@@ -69,7 +70,10 @@ struct HGSSSwitchTimeline {
             }
             visual.flash = reducedMotion ? 0 : sin(release * .pi) * 0.8
             hud = reducedMotion ? (tick < 12 ? 1 : 0) : 1 - min(1, max(0, Double(tick - 72) / 18))
-            if !reducedMotion, (64..<72).contains(tick) { hop = -sin(Double(tick - 64) / 8 * .pi) * 6 }
+            if !reducedMotion, tick >= 64 {
+                if side { result.playerEntryTick = tick - 64 }
+                else { result.opponentEntryTick = tick - 64 }
+            }
             result.spriteTick = reducedMotion ? 0 : max(0, tick - 40)
         }
         let hudOffset = HGSSBattleLayout.pixel(CGFloat(hud * (side ? 256 : -256)))
@@ -77,12 +81,12 @@ struct HGSSSwitchTimeline {
             result.playerOpacity = opacity
             result.playerHUDX = hudOffset
             result.playerX = HGSSBattleLayout.pixel(CGFloat(offset))
-            result.playerY = HGSSBattleLayout.pixel(CGFloat(hop))
+            result.playerY = HGSSBattleLayout.pixel(CGFloat(0))
         } else {
             result.opponentOpacity = opacity
             result.opponentHUDX = hudOffset
             result.opponentX = HGSSBattleLayout.pixel(CGFloat(offset))
-            result.opponentY = HGSSBattleLayout.pixel(CGFloat(hop))
+            result.opponentY = HGSSBattleLayout.pixel(CGFloat(0))
         }
         result.pokemonTransition = visual
         return result

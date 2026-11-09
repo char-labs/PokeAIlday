@@ -13,11 +13,19 @@ struct HGSSBattleSpriteStoreTests {
         let back = try #require(HGSSBattleSpriteStore.image(name: "Charizard", back: true, bundle: resources))
         let front = try #require(HGSSBattleSpriteStore.image(name: "Charizard", back: false, bundle: resources))
         #expect(back.size == NSSize(width: 80, height: 80))
-        #expect(front.size == NSSize(width: 84, height: 84))
+        #expect(front.size == NSSize(width: 80, height: 80))
         #expect(front.tiffRepresentation != back.tiffRepresentation)
         #expect(HGSSBattleSpriteStore.image(name: "Missing species", back: false, bundle: resources) == nil)
         let repeatFrame = HGSSBattleSpriteStore.image(name: "Charizard", back: false, tick: 0, bundle: resources)
         #expect(repeatFrame?.tiffRepresentation == front.tiffRepresentation)
+    }
+
+    @Test func battleTicksDoNotRestartEntryAnimation() throws {
+        let base = try #require(HGSSBattleSpriteStore.image(name: "Mewtwo", back: false, tick: 0, bundle: resources))
+        for tick in [12, 30, 54, 120, 600] {
+            let image = try #require(HGSSBattleSpriteStore.image(name: "Mewtwo", back: false, tick: tick, bundle: resources))
+            #expect(image.tiffRepresentation == base.tiffRepresentation)
+        }
     }
 
     @Test func visibleFeetIgnoreOriginalTransparentCanvasPadding() throws {

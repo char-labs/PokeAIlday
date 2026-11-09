@@ -75,6 +75,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var localPlaybackFrame: BattleAnimationFrame?
     @State private var localPlaybackBusy = false
     @State private var battleFrame: BattleAnimationFrame?
+    @State private var entrancePlaybackID: UUID?
     @State private var entranceFrame: BattleAnimationFrame?
     @State private var gymLeaderFrame: GymLeaderFrame?
     @State private var enteredOpponents = Set<UUID>()
@@ -1038,9 +1039,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
               enteredOpponents.insert(opponent.id).inserted else { return }
         let timeline = BattleEntranceTimeline(player: player, opponent: opponent, reducedMotion: reduceMotion,
             mode: isGymBattle ? .trainer : .wild)
+        let playbackID = UUID()
+        entrancePlaybackID = playbackID
         defer {
-            entranceFrame = nil; gymLeaderFrame = nil
-            store.acknowledgeGymEntrance(opponent.id)
+            if entrancePlaybackID == playbackID {
+                entranceFrame = nil; gymLeaderFrame = nil
+                entrancePlaybackID = nil
+                store.acknowledgeGymEntrance(opponent.id)
+            }
         }
         if store.gymEntranceOpponentID == opponent.id, let badge = store.game.battle?.gym?.badge {
             let leader = GymLeaderTimeline(gymId: badge.rawValue, leaderName: badge.leaderName, reducedMotion: reduceMotion)
@@ -1053,6 +1059,17 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 }
             } catch { return }
             gymLeaderFrame = nil
+            let duration = reduceMotion ? 0 : max(HGSSPokemonEntry.shared?.duration(pokemon: player, back: true) ?? 0,
+                HGSSPokemonEntry.shared?.duration(pokemon: opponent, back: false) ?? 0)
+            do {
+                for tick in 0...duration {
+                    try Task.checkCancellation()
+                    var value = canonicalBattleFrame(player: player, opponent: opponent)
+                    if !reduceMotion { value.playerEntryTick = tick; value.opponentEntryTick = tick }
+                    entranceFrame = value
+                    try await Task.sleep(for: .nanoseconds(16_666_667))
+                }
+            } catch { return }
             return
         }
         do {
@@ -1209,7 +1226,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             localPlaybackBusy = true
             defer { localPlaybackFrame = nil; localPlaybackBusy = false }
             if !transition.isPlayer { enteredOpponents.insert(step.opponent.id) }
-            let timeline = HGSSSwitchTimeline(transition: transition, reducedMotion: reduceMotion)
+            let timeline = HGSSSwitchTimeline(transition: transition, reducedMotion: reduceMotion,
+                entryDuration: HGSSPokemonEntry.shared?.duration(pokemon: transition.isPlayer ? step.player : step.opponent, back: transition.isPlayer) ?? 0)
             let clock = ContinuousClock()
             let start = clock.now
             for tick in 0...timeline.duration {
@@ -1373,7 +1391,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 .frame(player: step.player, opponent: step.opponent, message: step.message, at: 0)
         }
         if let transition = step.pokemonTransition {
-            return HGSSSwitchTimeline(transition: transition, reducedMotion: reduceMotion)
+            return HGSSSwitchTimeline(transition: transition, reducedMotion: reduceMotion,
+                entryDuration: HGSSPokemonEntry.shared?.duration(pokemon: transition.isPlayer ? step.player : step.opponent, back: transition.isPlayer) ?? 0)
                 .frame(player: step.player, opponent: step.opponent, message: step.message, at: 0)
         }
         if let capture = step.capture {

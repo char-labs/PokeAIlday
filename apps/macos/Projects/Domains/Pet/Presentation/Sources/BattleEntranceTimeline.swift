@@ -8,7 +8,11 @@ struct BattleEntranceTimeline {
     let reducedMotion: Bool
     var mode: HGSSBattleMode = .wild
 
-    var totalFrames: Int { reducedMotion ? 8 : 54 }
+    var entryCatalog: HGSSPokemonEntry? = .shared
+    var totalFrames: Int {
+        reducedMotion ? 8 : max(54, max(24 + (entryCatalog?.duration(pokemon: opponent, back: false) ?? 0),
+            36 + (entryCatalog?.duration(pokemon: player, back: true) ?? 0)))
+    }
 
     func frame(at requested: Int) -> BattleAnimationFrame {
         let tick = min(totalFrames, max(0, requested))
@@ -21,12 +25,8 @@ struct BattleEntranceTimeline {
         let playerProgress = min(1, max(0, Double(tick - 12) / 24))
         result.opponentX = quantize(256 * pow(1 - opponentProgress, 2))
         result.playerX = -quantize(256 * pow(1 - playerProgress, 2))
-        if (24..<42).contains(tick) {
-            result.opponentY = -quantize(abs(sin(Double(tick - 24) / 18 * .pi * 2)) * 8)
-        }
-        if (36..<50).contains(tick) {
-            result.playerY = -quantize(sin(Double(tick - 36) / 14 * .pi) * 6)
-        }
+        result.opponentEntryTick = tick >= 24 ? tick - 24 : nil
+        result.playerEntryTick = tick >= 36 ? tick - 36 : nil
         result.opponentHUDX = -quantize(256 * (1 - min(1, max(0, Double(tick - 18) / 18))))
         result.playerHUDX = quantize(256 * (1 - min(1, max(0, Double(tick - 30) / 18))))
         return result

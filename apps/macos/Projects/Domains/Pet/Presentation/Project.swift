@@ -21,7 +21,7 @@ let project = Project(
             bundleId: "com.pokeailday.macos.pet-presentation-tests",
             deploymentTargets: .macOS("14.0"),
             sources: ["Tests/**"],
-            resources: ["../../../App/Resources/CaptureBalls/**", "../../../App/Resources/TrainerSprites/**", "../../../App/Resources/Fonts/**", "../../../App/Resources/ItemSprites/**", "../../../App/Resources/BattleSprites/**", "../../../App/Resources/MenuUIIcons/**", "../../../App/Resources/PartyUI/**", "../../../App/Resources/PokemonMenuIcons/menu-1.png",
+            resources: ["../../../App/Resources/HGSSPokemonEntry/**", "../../../App/Resources/CaptureBalls/**", "../../../App/Resources/TrainerSprites/**", "../../../App/Resources/Fonts/**", "../../../App/Resources/ItemSprites/**", "../../../App/Resources/BattleSprites/**", "../../../App/Resources/MenuUIIcons/**", "../../../App/Resources/PartyUI/**", "../../../App/Resources/PokemonMenuIcons/menu-1.png",
                         "../../../App/Resources/BattleAnimationCatalog.json", "../../../App/Resources/HGSSMoveEffects/**", "../../../App/Resources/HGSSMoveSprites/**", "../../../App/Resources/HGSSMoveTiming.json", "../../../App/Resources/HGSSBattleBackgrounds/**", "../../../App/Resources/HGSSSummaryArtwork/**", "../../../App/Resources/HGSSPictureEffects/**", "../../../App/Resources/HGSSPokemonPictureMetadata/**", "../../../App/Resources/HGSSNativeWindowArtwork/**", "../../../App/Resources/HGSSBattlefieldArtwork/**", "../../../App/Resources/HGSSMovePresentationFlags.json",
                         "../../../App/Resources/PokemonSprites/**"],
             dependencies: [.target(name: "PetPresentation")]

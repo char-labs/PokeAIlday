@@ -83,7 +83,7 @@ struct HGSSBattleScene: View {
                     anchor: UnitPoint(x: 0.5, y: originalAnchorsFeet(back: back) ? HGSSBattleSpriteStore.footRow(image) / image.size.height : 0.5))
                 .rotationEffect(.degrees(originalRotation(back: back)), anchor: originalRotationAnchor(back: back, width: width, height: height))
                 .opacity(originalOpacity(back: back))
-                .position(x: HGSSBattleLayout.pixel(x), y: HGSSBattleLayout.pixel(baseline - HGSSBattleSpriteStore.footRow(image) * 2 + height / 2))
+                .position(x: HGSSBattleLayout.pixel(x + CGFloat(entrySample(back: back).x * 2)), y: HGSSBattleLayout.pixel(baseline - HGSSBattleSpriteStore.footRow(image) * 2 + height / 2 + CGFloat(entrySample(back: back).y * 2)))
         } else {
             VStack(spacing: 0) {
                 Canvas { context, _ in
@@ -133,17 +133,25 @@ struct HGSSBattleScene: View {
         }
     }
 
+    private func entrySample(back: Bool) -> HGSSPokemonEntry.Sample {
+        let pokemon = back ? frame.player : frame.opponent
+        guard pokemon.battleSubstitute != true else { return .init() }
+        return HGSSPokemonEntry.sample(pokemon: pokemon, back: back,
+            tick: back ? frame.playerEntryTick : frame.opponentEntryTick, bundle: spriteBundle)
+    }
+
     private func originalRotation(back: Bool) -> Double {
         let actor = frame.originalPlayerActs ?? true
-        return (back == actor ? frame.originalVisuals?.actorRotation : frame.originalVisuals?.targetRotation) ?? 0
+        return ((back == actor ? frame.originalVisuals?.actorRotation : frame.originalVisuals?.targetRotation) ?? 0) + entrySample(back: back).rotation
     }
     private func originalRotationAnchor(back: Bool, width: CGFloat, height: CGFloat) -> UnitPoint {
         let actor = frame.originalPlayerActs ?? true
         let pivot = (back == actor ? frame.originalVisuals?.actorPivot : frame.originalVisuals?.targetPivot) ?? .zero
-        return UnitPoint(x: 0.5 + pivot.x / width, y: 0.5 + pivot.y / height)
+        return UnitPoint(x: 0.5 + (pivot.x + CGFloat(entrySample(back: back).pivotX * 2)) / width, y: 0.5 + pivot.y / height)
     }
 
     private func originalAnchorsFeet(back: Bool) -> Bool {
+        if (back ? frame.playerEntryTick : frame.opponentEntryTick) != nil { return false }
         if !back, frame.capture != nil { return false }
         if frame.pokemonTransition?.isPlayer == back { return false }
         let actor = frame.originalPlayerActs ?? (frame.target != "player")
@@ -160,10 +168,14 @@ struct HGSSBattleScene: View {
         let scale = (back == playerActs ? frame.originalVisuals?.actorScale : frame.originalVisuals?.targetScale) ?? CGSize(width: 1, height: 1)
         let captureScale = back ? 1 : frame.capture?.opponentScale ?? 1
         let transitionScale = frame.pokemonTransition?.isPlayer == back ? frame.pokemonTransition!.scale : 1
-        return CGSize(width: scale.width * captureScale * transitionScale, height: scale.height * captureScale * transitionScale)
+        let entry = entrySample(back: back)
+        return CGSize(width: scale.width * captureScale * transitionScale * entry.scaleX,
+            height: scale.height * captureScale * transitionScale * entry.scaleY)
     }
 
     private func originalTint(back: Bool) -> HGSSMoveTaskVisuals.Tint? {
+        let entry = entrySample(back: back)
+        if entry.tint > 0 { return .init(rgb555: entry.color, amount: Double(entry.tint) / 16) }
         if let transition = frame.pokemonTransition, transition.isPlayer == back, transition.tint > 0 {
             return .init(rgb555: transition.kind == .recall ? 31 : 32767, amount: transition.tint)
         }
@@ -492,13 +504,16 @@ private extension HGSSBattleScene {
             let baseline = back ? HGSSBattleLayout.playerBaseline + frame.playerY : HGSSBattleLayout.opponentBaseline + frame.opponentY
             let foot = HGSSBattleSpriteStore.footRow(image) * 2
             let sourceY = HGSSPokemonPictureMetadata.bodyCenter(pokemon: pokemon, back: back, bundle: spriteBundle)?.y ?? (baseline - (back ? frame.playerY : frame.opponentY) - foot + height / 2)
-            let center = CGPoint(x: HGSSBattleLayout.pixel(x), y: sourceY + (back ? frame.playerY : frame.opponentY))
+            let entry = entrySample(back: back)
+            let center = CGPoint(x: HGSSBattleLayout.pixel(x + CGFloat(entry.x * 2)),
+                y: sourceY + (back ? frame.playerY : frame.opponentY) + CGFloat(entry.y * 2))
             let actor = frame.originalPlayerActs ?? true
             let crop = back == actor ? frame.originalVisuals?.actorCrop : frame.originalVisuals?.targetCrop
             let scale = crop == nil ? originalScale(back: back) : CGSize(width:1,height:1)
             let scaleY = crop == nil && originalAnchorsFeet(back: back) ? foot - height / 2 : 0
             let angle = originalRotation(back: back) * .pi / 180
-            let pivot = (back == actor ? frame.originalVisuals?.actorPivot : frame.originalVisuals?.targetPivot) ?? .zero
+            let sourcePivot = (back == actor ? frame.originalVisuals?.actorPivot : frame.originalVisuals?.targetPivot) ?? .zero
+            let pivot = CGPoint(x: sourcePivot.x + CGFloat(entrySample(back: back).pivotX * 2), y: sourcePivot.y)
             func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
                 let sx = x * scale.width, sy = (y - scaleY) * scale.height + scaleY
                 let dx = sx - pivot.x, dy = sy - pivot.y
@@ -802,7 +817,10 @@ private extension HGSSBattleScene {
         if pokemon.battleSubstitute == true {
             return HGSSBattleSpriteStore.picture(named:back ? "substitute-back" : "substitute-front",bundle:bundle)
         }
-        return HGSSBattleSpriteStore.image(name: pokemon.battleAppearanceName, back: back, tick: tick, bundle: bundle) ?? (back ? nil : sprite(pokemon.battleAppearanceName))
+        return HGSSPokemonEntry.image(pokemon: pokemon, back: back,
+            tick: back ? frame.playerEntryTick : frame.opponentEntryTick, bundle: bundle)
+            ?? HGSSBattleSpriteStore.image(name: pokemon.battleAppearanceName, back: back, tick: 0, bundle: bundle)
+            ?? (back ? nil : sprite(pokemon.battleAppearanceName))
     }
 
 }
