@@ -517,7 +517,11 @@ private extension HGSSBattleScene {
             let x = (back ? playerPoint.x + frame.playerX : opponentPoint.x + frame.opponentX)
             let baseline = back ? HGSSBattleLayout.playerBaseline + frame.playerY : HGSSBattleLayout.opponentBaseline + frame.opponentY
             let foot = HGSSBattleSpriteStore.footRow(image) * 2
-            let sourceY = HGSSPokemonPictureMetadata.bodyCenter(pokemon: pokemon, back: back, bundle: spriteBundle)?.y ?? (baseline - (back ? frame.playerY : frame.opponentY) - foot + height / 2)
+            // The substitute doll carries its own picture offsets (back 16, front 24, no
+            // shadow height), measured on the reference capture.
+            let doll = displaysSubstitute(pokemon, back: back)
+            let sourceY = doll ? CGFloat(back ? 256 : 148)
+                : HGSSPokemonPictureMetadata.bodyCenter(pokemon: pokemon, back: back, bundle: spriteBundle)?.y ?? (baseline - (back ? frame.playerY : frame.opponentY) - foot + height / 2)
             let entry = entrySample(back: back)
             let center = CGPoint(x: HGSSBattleLayout.pixel(x + CGFloat(entry.x * 2)),
                 y: sourceY + (back ? frame.playerY : frame.opponentY) + CGFloat(entry.y * 2))
@@ -572,14 +576,23 @@ private extension HGSSBattleScene {
                 polygonID: back ? 0 : 1, alpha: alpha))
             // ov12_022612A4 leaves back-picture shadow.palSlot=0. Only front
             // pictures receive the source species shadow palette/size/alignment.
-            if !back, crop == nil, !hidesShadow, let species = KantoSpecies.species(named: pokemon.battleAppearanceName),
+            if doll {
+                // Its small shadow stays on the ground while the picture moves vertically.
+                if !back, crop == nil, !hidesShadow, let shadow = HGSSPokepicShadowAtlas.image(size: 1, bundle: spriteBundle) {
+                    let shadowY = sourceY + 24
+                    commands.append(.init(image: shadow, corners: [.init(x: center.x - 64, y: shadowY - 16),
+                        .init(x: center.x + 64, y: shadowY - 16), .init(x: center.x + 64, y: shadowY + 16),
+                        .init(x: center.x - 64, y: shadowY + 16)], z: -1000, polygonID: 1, alpha: alpha))
+                }
+            } else if !back, crop == nil, !hidesShadow, let species = KantoSpecies.species(named: pokemon.battleAppearanceName),
                let record = HGSSPokemonPictureMetadata.loadCached(bundle: spriteBundle)?.record(speciesID: species.dexNumber),
                let size = record.shadowSize, let yOffset = record.spriteYOffset(back: false, female: pokemon.gender == .female),
                let shadow = HGSSPokepicShadowAtlas.image(size: size, bundle: spriteBundle) {
                 let shadowX = center.x + CGFloat(record.shadowXOffset * 2)
-                let shadowY = center.y + CGFloat((36 - yOffset + record.shadowHeight) * 2)
-                let w = floor(64 * scale.width) * 2, h = floor(16 * scale.height) * 2
-                // PokepicManager resets its position matrix before drawing the shadow.
+                // The battle controller clears the shadow's Y-follow and affine requests once
+                // the picture has entered, so it stays on the ground at 64x16 and only tracks X.
+                let shadowY = sourceY + CGFloat((entry.y + 36 - yOffset + record.shadowHeight) * 2)
+                let w: CGFloat = 128, h: CGFloat = 32
                 commands.append(.init(image: shadow, corners: [.init(x: shadowX - w / 2, y: shadowY - h / 2),
                     .init(x: shadowX + w / 2, y: shadowY - h / 2), .init(x: shadowX + w / 2, y: shadowY + h / 2),
                     .init(x: shadowX - w / 2, y: shadowY + h / 2)], z: -1000, polygonID: 1, alpha: alpha))
@@ -863,6 +876,15 @@ private extension HGSSBattleScene {
         // actor choice before opcode68 must still show its captured pre-form art.
         let actorName = frame.originalMoveID == 144 ? actor.battlePreviousAppearanceName : actor.battleAppearanceName
         return HGSSBattleSpriteStore.image(name: choice.source == .actor ? actorName : target.battleAppearanceName, back: choice.back, tick: tick, bundle: spriteBundle)
+    }
+    private func displaysSubstitute(_ pokemon: GamePokemon, back: Bool) -> Bool {
+        guard let receipt = nativeReceipt, back == receipt.actorIsPlayer, let choice = pictureFrame?.actor else {
+            return pokemon.battleSubstitute == true
+        }
+        if choice.source == .substitute { return true }
+        let actor = receipt.actorIsPlayer ? frame.player : frame.opponent
+        let target = receipt.targetIsActor ? actor : (receipt.actorIsPlayer ? frame.opponent : frame.player)
+        return choice.source == .target && !receipt.targetIsActor && target.battleSubstitute == true
     }
     internal func displayImage(_ pokemon: GamePokemon, back: Bool, tick: Int, bundle: Bundle) -> NSImage? {
         if let receipt = nativeReceipt, back == receipt.actorIsPlayer, let state = pictureFrame {

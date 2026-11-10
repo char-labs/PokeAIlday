@@ -280,11 +280,10 @@ struct HGSSParticleCompositor {
     /// truncated to 1/16 pixel; texture coordinates accumulate in single precision.
     private static func rasterizeScanlines(_ vertices: [Vertex], texture: Texture, polygonID: Int,
                                            buffer: inout [Pixel]) {
-        let count = vertices.count
-        guard count >= 3 else { return }
+        guard vertices.count >= 3 else { return }
         // DS screen Y points down: the source XY billboard's clockwise winding is front-facing.
-        let area = (0..<count).reduce(0.0) { sum, index in
-            let a = vertices[index], b = vertices[(index + 1) % count]
+        let area = vertices.indices.reduce(0.0) { sum, index in
+            let a = vertices[index], b = vertices[(index + 1) % vertices.count]
             return sum + a.x * b.y - b.x * a.y
         }
         guard area != 0 else { return }
@@ -293,6 +292,9 @@ struct HGSSParticleCompositor {
                 u: Float($0.u * Double(texture.width)), v: Float($0.v * Double(texture.height)),
                 reciprocal: Float($0.reciprocal), z: $0.z)
         }
+        points = clippedToViewport(points)
+        guard points.count >= 3 else { return }
+        let count = points.count
         // Increasing indices follow the right-hand chain from the top vertex.
         if area < 0 { points.reverse() }
         var rotations = 0
@@ -320,6 +322,43 @@ struct HGSSParticleCompositor {
             if leftDone { left = ReferenceEdge(top: points[leftIndex % count], bottom: points[leftIndex - 1]) }
             if rightDone { right = ReferenceEdge(top: points[rightIndex], bottom: points[rightIndex + 1]) }
         }
+    }
+
+    /// The geometry engine clips a polygon to the viewport before rasterizing it, so an
+    /// off-screen vertex is replaced by one on the screen edge whose texture coordinates were
+    /// interpolated once in single precision. Walking from the unclipped vertex instead
+    /// accumulates a different rounding and moves texel row boundaries.
+    private static func clippedToViewport(_ points: [ReferenceEdge.Point]) -> [ReferenceEdge.Point] {
+        var result = points
+        // Reference clipper order: left, right, bottom, top.
+        for (vertical, limit, keepsBelow) in [(false, 0, false), (false, 256 * 16, true), (true, 192 * 16, true), (true, 0, false)] {
+            func coordinate(_ point: ReferenceEdge.Point) -> Int { vertical ? point.y : point.x }
+            func inside(_ point: ReferenceEdge.Point) -> Bool { keepsBelow ? coordinate(point) <= limit : coordinate(point) >= limit }
+            guard !result.allSatisfy(inside) else { continue }
+            func intersection(inside a: ReferenceEdge.Point, outside b: ReferenceEdge.Point) -> ReferenceEdge.Point {
+                let distance = Float(coordinate(a) - limit)
+                let t = distance / (distance - Float(coordinate(b) - limit))
+                func mix(_ from: Float, _ to: Float) -> Float { from + t * (to - from) }
+                var point = ReferenceEdge.Point(x: Int(mix(Float(a.x), Float(b.x))), y: Int(mix(Float(a.y), Float(b.y))),
+                    u: mix(a.u, b.u), v: mix(a.v, b.v), reciprocal: mix(a.reciprocal, b.reciprocal),
+                    z: a.z + Double(t) * (b.z - a.z))
+                if vertical { point.y = limit } else { point.x = limit }
+                return point
+            }
+            var clipped: [ReferenceEdge.Point] = []
+            for index in result.indices {
+                let previous = result[(index + result.count - 1) % result.count], current = result[index]
+                switch (inside(previous), inside(current)) {
+                case (true, true): clipped.append(current)
+                case (true, false): clipped.append(intersection(inside: previous, outside: current))
+                case (false, true): clipped.append(intersection(inside: current, outside: previous)); clipped.append(current)
+                case (false, false): break
+                }
+            }
+            result = clipped
+            guard result.count >= 3 else { return [] }
+        }
+        return result
     }
 
     private static func drawScanline(left: ReferenceEdge, right: ReferenceEdge, texture: Texture, polygonID: Int,
