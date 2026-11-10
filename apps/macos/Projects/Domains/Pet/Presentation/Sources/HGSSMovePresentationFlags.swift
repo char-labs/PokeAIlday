@@ -22,4 +22,9 @@ struct HGSSMovePresentationFlags {
         guard (1...467).contains(moveID), let catalog = load(bundle:bundle) else { return false }
         return catalog.flags[moveID] & 0x40 == 0
     }
+    /// The same attribute byte's bit 0x80 removes the Pokepic shadows for the whole animation.
+    static func hidesShadow(moveID: Int, bundle: Bundle = .main) -> Bool {
+        guard (1...467).contains(moveID), let catalog = load(bundle:bundle) else { return false }
+        return catalog.flags[moveID] & 0x80 != 0
+    }
 }

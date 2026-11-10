@@ -27,4 +27,14 @@ struct HGSSMovePresentationFlagsTests {
         #expect(!HGSSMovePresentationFlags.hidesHUD(moveID: 0, bundle: bundle))
         #expect(!HGSSMovePresentationFlags.hidesHUD(moveID: 468, bundle: bundle))
     }
+
+    @Test func attributeNineShadowBitMatchesTheMovesWithoutReferenceShadows() throws {
+        let bundle = Bundle(for: MovePresentationResources.self)
+        let catalog = try #require(HGSSMovePresentationFlags.load(bundle: bundle))
+        let hidden = (1...467).filter { HGSSMovePresentationFlags.hidesShadow(moveID: $0, bundle: bundle) }
+        #expect(hidden == (1...467).filter { catalog.flags[$0] & 0x80 != 0 })
+        #expect(hidden.count == 53)
+        #expect(!HGSSMovePresentationFlags.hidesShadow(moveID: 0, bundle: bundle))
+        #expect(!HGSSMovePresentationFlags.hidesShadow(moveID: 468, bundle: bundle))
+    }
 }

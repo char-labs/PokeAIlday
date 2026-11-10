@@ -501,6 +501,7 @@ private extension HGSSBattleScene {
                 selectors |= task.arguments.first ?? 0
             }
         } ?? 0
+        let hidesShadow = frame.originalMoveID.map { HGSSMovePresentationFlags.hidesShadow(moveID: $0, bundle: spriteBundle) } ?? false
         // Native PokepicManager slot order: player0 then opponent1.
         for back in [true, false] {
             let pokemon = back ? frame.player : frame.opponent
@@ -568,7 +569,7 @@ private extension HGSSBattleScene {
                 polygonID: back ? 0 : 1, alpha: alpha))
             // ov12_022612A4 leaves back-picture shadow.palSlot=0. Only front
             // pictures receive the source species shadow palette/size/alignment.
-            if !back, crop == nil, let species = KantoSpecies.species(named: pokemon.battleAppearanceName),
+            if !back, crop == nil, !hidesShadow, let species = KantoSpecies.species(named: pokemon.battleAppearanceName),
                let record = HGSSPokemonPictureMetadata.loadCached(bundle: spriteBundle)?.record(speciesID: species.dexNumber),
                let size = record.shadowSize, let yOffset = record.spriteYOffset(back: false, female: pokemon.gender == .female),
                let shadow = HGSSPokepicShadowAtlas.image(size: size, bundle: spriteBundle) {
