@@ -58,9 +58,17 @@ enum HGSSMoveSpriteTracks {
 
     static func samples(for task: HGSSMoveScript.TaskEvent, at frame: Int,
                         actor: CGPoint, target: CGPoint, attackerIsPlayer: Bool = true,
-                        animationDuration: Int, sequenceDuration: ((Int) -> Int)? = nil, seed: UInt32 = 0, reversed: Bool = false) -> [Sample] {
+                        animationDuration: Int, sequenceDuration: ((Int) -> Int)? = nil, seed: UInt32 = 0, reversed: Bool = false,
+                        siblings: [HGSSMoveScript.TaskEvent] = []) -> [Sample] {
         let age = frame - task.frame
-        guard task.sprite, age >= 0, task.stopFrame.map({ frame < $0 }) ?? true else { return [] }
+        // Every icicle callback redraws all icicle actors, so a newer icicle shows once more at
+        // its previous pose while an older icicle task is still running (move 333 capture).
+        let olderIcicleDraws = task.id == 17 && siblings.contains { other in
+            guard other.sprite, other.id == 17, other.frame < task.frame, other.arguments.count >= 4 else { return false }
+            let otherAge = frame - other.frame
+            return otherAge >= 0 && otherAge <= max(1, other.arguments[2]) - 2
+        }
+        guard task.sprite, age >= (olderIcicleDraws ? -1 : 0), task.stopFrame.map({ frame < $0 }) ?? true else { return [] }
         if task.id == -1 {
             return [Sample(position: target, tick: age)]
         }
@@ -92,7 +100,7 @@ enum HGSSMoveSpriteTracks {
             else { fixedScale = (256 * 4096 - (231 * 4096 / 8) * min(8,age - 38)) >> 12 }
             let scale = Double(fixedScale) / 256
             let start = attackerIsPlayer ? -184 : 0, peak = attackerIsPlayer ? -7284 : 7280
-            var angle = start
+            var angle = 0 // No rotation is written before the first swing.
             if age >= 9 {
                 let phase = min(29,age - 9), leg = phase / 5, step = min(4,phase % 5 + 1)
                 let from = leg % 2 == 0 ? start : peak, to = leg % 2 == 0 ? peak : start
@@ -127,7 +135,7 @@ enum HGSSMoveSpriteTracks {
             let angle = (0x3fff + ((0xbfff - 0x3fff) / 10) * step) & 65535
             let radians = Double(angle >> 4) * 2 * .pi / 4096
             let arc = floor(cos(radians) * (returning ? -32 : 32)) * 2
-            return [Sample(position: .init(x: coordinate(start.x, end.x), y: coordinate(start.y, end.y) + arc), tick: age - 8)]
+            return [Sample(position: .init(x: coordinate(start.x, end.x), y: coordinate(start.y, end.y) + arc), tick: (age - 8) * 2)]
         case 7:
             guard age < 41 else { return [] }
             let step = min(32, age + 1)
@@ -167,7 +175,7 @@ enum HGSSMoveSpriteTracks {
             let scale = age < 51 ? meanLookIntro[age].scale : 1
             let alpha: Double
             if age < 51 { alpha = meanLookIntro[age].alpha }
-            else if age < 56 { alpha = Double(min(4, age - 51)) / 4 }
+            else if age < 56 { alpha = Double(min(4, age - 50)) / 4 }
             else if age <= fadeOut { alpha = 1 }
             else { alpha = max(0, 1 - Double(age - fadeOut) / 8) }
             return [Sample(position: target, tick: age < 51 ? 62 : (age - 51) * 2,
@@ -215,42 +223,49 @@ enum HGSSMoveSpriteTracks {
             }
             return (0..<6).map { index in
                 let angle = (index * 0x2aaa + (0x7fff / 48) * min(48, age + 1)) & 65535
-                let x = floor(HGSSParticleSimulation.sine(angle) * 50 / 4096) * 2
-                let y = floor(HGSSParticleSimulation.sine(angle * 5) * 10 * side / 4096) * 2
-                return Sample(position: .init(x: actor.x + x, y: actor.y + y), tick: age, opacity: alpha, behindActor: !(0x3fff...0xbf49).contains(angle),
+                let x = floor(HGSSParticleSimulation.sine(angle) * 50 * side / 4096) * 2
+                let y = floor(HGSSParticleSimulation.sine(angle * 5) * 10 / 4096) * 2
+                return Sample(position: .init(x: actor.x + x, y: actor.y + y), tick: age * 2, opacity: alpha, behindActor: !(0x3fff...0xbf49).contains(angle),
                     blendAlphaA: Int(alpha * 16),
                     blendAlphaB: age <= 11 ? max(0,(15 * 4096 - 6144 * min(10,age)) >> 12)
                         : age < 41 ? 0 : min(15,(6144 * (age - 40)) >> 12))
             }
         case 10:
             // Angry mark: two pop cycles around the defender, 4-frame expansion + 2-frame settling.
-            let second = age >= 14
-            let local = second ? age - 14 : age - 1
+            let second = age >= 13
+            let local = second ? age - 13 : age
             guard local >= 0, local < 8 else { return [] }
-            let scale: Double
-            if local <= 4 { scale = 1 + Double(local) * 0.1 }
-            else { scale = 1.4 - Double(local - 5) * 0.1 }
+            // 8.8 interpolation in ov07_02222508.
+            let scale = Double([256, 281, 307, 332, 358, 358, 332, 307][local]) / 256
             return [Sample(position: .init(x: target.x + (second ? -48 : 48) * side,
                                           y: target.y - (second ? 48 : 32)),
                            tick: 0, scaleX: scale, scaleY: scale)]
         case 17:
             // The OBJ shows each callback's pose one display frame ahead of the callback count.
-            let args = task.arguments, count = max(1, args[2]), age = age + 1
-            let step = min(count, age + 1)
-            func linear(_ a: Double, _ b: Double) -> Double {
-                let from = Int(a / 2), to = Int(b / 2)
-                let delta = HGSSMoveFixedMath.increment(delta:to - from,count:count)
-                return floor(Double(from * 4096 + delta * step) / 4096) * 2
+            let args = task.arguments, count = max(1, args[2])
+            func pose(_ callbackAge: Int) -> Sample {
+                let age = callbackAge + 1
+                let step = min(count, age + 1)
+                func linear(_ a: Double, _ b: Double) -> Double {
+                    let from = Int(a / 2), to = Int(b / 2)
+                    let delta = HGSSMoveFixedMath.increment(delta:to - from,count:count)
+                    return floor(Double(from * 4096 + delta * step) / 4096) * 2
+                }
+                let angle = (0x3fff + ((0xbfff - 0x3fff) / count) * step) & 65535
+                let radians = Double(angle >> 4) * 2 * .pi / 4096
+                let arc = floor(cos(radians) * Double(args[3])) * 2
+                let rotationStart = attackerIsPlayer ? 0x0e38 : -0x3fff
+                let rotationEnd = attackerIsPlayer ? 0x5c71 : -0x5c71
+                let rotationIndex = rotationStart + (HGSSMoveFixedMath.increment(delta:rotationEnd - rotationStart,count:10) >> 12) * min(10, age)
+                return Sample(position: .init(x: linear(actor.x, target.x + Double(args[0]) * 2 * side),
+                                              y: linear(actor.y, target.y + Double(args[1]) * 2 * side) + arc),
+                              tick: age + 1, rotation: Double(rotationIndex) * 360 / 65536)
             }
-            let angle = (0x3fff + ((0xbfff - 0x3fff) / count) * step) & 65535
-            let radians = Double(angle >> 4) * 2 * .pi / 4096
-            let arc = floor(cos(radians) * Double(args[3])) * 2
-            let rotationStart = attackerIsPlayer ? 0x0e38 : -0x3fff
-            let rotationEnd = attackerIsPlayer ? 0x5c71 : -0x5c71
-            let rotationIndex = rotationStart + (HGSSMoveFixedMath.increment(delta:rotationEnd - rotationStart,count:10) >> 12) * min(10, age)
-            return [Sample(position: .init(x: linear(actor.x, target.x + Double(args[0]) * 2 * side),
-                                          y: linear(actor.y, target.y + Double(args[1]) * 2 * side) + arc),
-                           tick: age + 1, rotation: Double(rotationIndex) * 360 / 65536)]
+            var result: [Sample] = []
+            // The final callback removes the actor without drawing it.
+            if age >= 0, age < count - 1 { result.append(pose(age)) }
+            if olderIcicleDraws { result.append(pose(max(-1, age - 1))) }
+            return result
         case 18:
             let outStart = fakeOutFadeOut(animationDuration: animationDuration)
             let alpha: Double
@@ -339,9 +354,10 @@ enum HGSSMoveSpriteTracks {
             }
         case 26:
             let pose = swallowFrames[age]
+            // The capture draws the leftward pass behind the picture.
             return [Sample(position: .init(x: target.x + pose.x * 2, y: target.y + 24),
                 sequence: attackerIsPlayer ? 0 : 1, tick: age + 1,
-                rotation: pose.angle * 360 / 65536, pivot: .init(x: -16, y: 32))]
+                rotation: pose.angle * 360 / 65536, pivot: .init(x: -16, y: 32), behindActor: (10...30).contains(age))]
         case 25:
             guard task.arguments.count >= 2 else { return [] }
             return [Sample(position: .init(x: target.x + Double(task.arguments[0]) * 2,
@@ -492,8 +508,9 @@ enum HGSSMoveSpriteTracks {
             let count = time / 100, a = ((upper / 100) * 256) / 10, b = ((lower / 100) * 256) / 10
             let start = result.count
             var last = Double(a) / 256
-            func append(_ scale: Double) {
-                let tick = min(count * 2, result.count - start)
+            func append(_ scale: Double, restart: Bool = false) {
+                // The alpha subtask runs one callback ahead of the scale pulse and restarts on the pulse's last callback.
+                let tick = restart ? 0 : min(count * 2, result.count - start + 1)
                 let fixed = 16 * 4096 - (6 * 4096 / (count * 2)) * tick
                 let beta = ((6 * 4096 / (count * 2)) * tick) >> 12
                 result.append((scale, Double(fixed >> 12) / 16, beta))
@@ -506,7 +523,7 @@ enum HGSSMoveSpriteTracks {
                 }
                 append(last) // Scale interpolator's separate completion callback.
             }
-            append(last) // Subtask alpha completion observed by the outer pulse callback.
+            append(last, restart: true) // Subtask alpha completion observed by the outer pulse callback.
             time -= time / 3; upper -= upper / 3; lower -= lower / 3
         }
         return result

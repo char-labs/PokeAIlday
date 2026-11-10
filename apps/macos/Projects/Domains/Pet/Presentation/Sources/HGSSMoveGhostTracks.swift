@@ -24,31 +24,28 @@ enum HGSSMoveGhostTracks {
         guard let duration = duration(taskID: taskID), tick >= 0 else { return nil }
         guard tick < duration else { return Frame(completed: true) }
         if taskID == 7 {
-            if tick == 0 || tick == 88 { return Frame() }
+            if tick == 0 { return Frame() }
             let fast = [7, 6, 6, 5, 5, 4, 4, 3, 3], slow = [10, 9, 9, 8, 8, 7, 7, 6, 6]
             var age = tick - 1, cycle = 0
             while cycle < 9, age >= slow[cycle] + 1 { age -= slow[cycle] + 1; cycle += 1 }
+            // The capture starts the 7/7 fade on the last tick of the ninth sweep.
+            let fade = tick - 79
+            let alphaA = fade < 0 ? 8 : max(0, 7 - fade), alphaB = fade < 0 ? 6 : min(15, 7 + fade)
             var ghosts: [Ghost] = []
             for index in 0..<4 {
                 let tone = index < 2 ? 196 : 128
-                let amount: Double
-                let x: Int
                 let endpoint = index % 2 == 0 ? -32 : 32
-                if cycle < 9 {
-                    let count = index < 2 ? fast[cycle] : slow[cycle]
-                    let from = cycle % 2 == 0 ? 0 : endpoint
-                    let to = cycle % 2 == 0 ? endpoint : 0
-                    let increment = HGSSMoveFixedMath.increment(delta: to - from, count: count)
-                    x = (from * 4096 + increment * min(count, age + 1)) >> 12
-                    amount = 0.5
-                } else {
-                    x = endpoint
-                    amount = Double(max(0, 7 - age)) / 16
-                }
+                // On the player's side the darker front pair is the fast one; the foe's side keeps the
+                // lighter pair fast. The last sweep's fixed-point end stays while fading.
+                let sweep = min(cycle, 8)
+                let count = (index < 2) == actorIsPlayer ? slow[sweep] : fast[sweep]
+                let from = sweep % 2 == 0 ? 0 : endpoint
+                let to = sweep % 2 == 0 ? endpoint : 0
+                let increment = HGSSMoveFixedMath.increment(delta: to - from, count: count)
+                let x = (from * 4096 + increment * (cycle < 9 ? min(count, age + 1) : count)) >> 12
                 ghosts.append(Ghost(offset: CGPoint(x: x * 2, y: 0),
-                    opacity: amount, paletteTone: tone,
-                    blendAlphaA: cycle < 9 ? 8 : max(0, 7 - age),
-                    blendAlphaB: cycle < 9 ? 6 : min(15, 7 + age), usesNativeFootCorrection: true))
+                    opacity: Double(alphaA) / 16, paletteTone: tone,
+                    blendAlphaA: alphaA, blendAlphaB: alphaB, usesNativeFootCorrection: true))
             }
             return Frame(ghosts: ghosts)
         }
@@ -60,12 +57,12 @@ enum HGSSMoveGhostTracks {
             // The earliest copy is composited in front (commands are back-to-front).
             for delay in [13, 7, 2] {
                 let step = min(5, max(0, local - delay - 1))
-                let scale = Double(256 + ((12 - 256) * step) / 5) / 256
+                let scale = Double(256 - (244 * step * 2 + 5) / 10) / 256
                 ghosts.append(Ghost(scale: CGSize(width: scale, height: scale), opacity: 0.75, blendAlphaA: 12, blendAlphaB: 6, usesNativeFootCorrection: true))
             }
         } else {
             let step = min(5, max(0, tick - 64))
-            let scale = Double(12 + ((256 - 12) * step) / 5) / 256
+            let scale = Double(12 + (244 * step * 2 + 5) / 10) / 256
             ghosts = Array(repeating: Ghost(scale: CGSize(width: scale, height: scale), usesNativeFootCorrection: true), count: 3)
         }
         return Frame(ghosts: ghosts, actorHidden: true)

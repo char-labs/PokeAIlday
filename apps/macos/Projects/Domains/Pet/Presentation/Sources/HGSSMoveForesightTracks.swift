@@ -14,14 +14,14 @@ enum HGSSMoveForesightTracks {
     }
     static func frame(at age: Int) -> Frame? {
         guard (0..<duration).contains(age) else { return nil }
-        let segments = [(40,40),(0,-80),(-80,80),(0,-80),(80,80),(0,-40)]
+        let segments = [(40,40),(0,-80),(-80,80),(0,-80),(80,80),(-40,-40)]
         let segment = min(5, age / 14), local = age % 14
         var x = 0, y = 0
         for index in 0..<segment { x += segments[index].0; y += segments[index].1 }
         let step = age >= 84 ? 8 : min(8, max(0, local - 4))
         x += segments[segment].0 * step / 8; y += segments[segment].1 * step / 8
-        let fadeStep = max(0, min(16, age - 83))
-        let white = age < 83 ? 0 : age < 94 ? min(10, age - 83) : max(0, 10 - (age - 94))
+        let fadeStep = max(0, min(16, age - 82))
+        let white = age < 84 ? 0 : age < 95 ? min(10, age - 84) : max(0, 10 - (age - 95))
         return Frame(offset: CGPoint(x: x * 2, y: y * 2), spriteVisible: age < 100,
             alphaA: age < 83 ? nil : 16 - fadeStep, alphaB: age < 83 ? nil : fadeStep, targetWhite: white)
     }

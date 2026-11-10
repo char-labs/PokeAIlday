@@ -8,6 +8,11 @@ struct HGSSSpritePlaneCompositor {
         let center: CGPoint
         let scale: Double
         var scaleY: Double? = nil
+        /// NNS rotate/scale about an affine translation: 16-bit angle; pivot and OBJ-centre
+        /// offset from the cell origin in app (2x) pixels.
+        var rotation: Int? = nil
+        var pivot: CGPoint = .zero
+        var objectOffset: CGPoint = .zero
     }
 
     struct Command {
@@ -142,6 +147,33 @@ struct HGSSSpritePlaneCompositor {
 
     private static func visitPixels(_ command: Command, body: (Int, [UInt8], Int, Bool) -> Void) {
         guard command.corners.count == 4, let texture = Bitmap(command.image) else { return }
+        if let affine = command.doubleSizeAffine, let rotation = affine.rotation {
+            // NNS: translate(position + pivot) · rotate · scale · translate(-pivot). The OBJ centre is
+            // floored to a pixel; the double-size OBJ samples through the inverse matrix in 8.8.
+            func floorDiv(_ a: Int, _ b: Int) -> Int { let q = a / b; return a % b != 0 && (a < 0) != (b < 0) ? q - 1 : q }
+            let radians = Double((rotation & 0xffff) >> 4) * 2 * .pi / 4096
+            let sine = Int((sin(radians) * 4096).rounded()), cosine = Int((cos(radians) * 4096).rounded())
+            let scale = Int(affine.scale * 4096)
+            let pa = floorDiv(cosine * 4096, scale) >> 4, pb = floorDiv(sine * 4096, scale) >> 4
+            let pc = floorDiv(-sine * 4096, scale) >> 4, pd = pa
+            let m00 = (cosine * scale) >> 12, m01 = (-sine * scale) >> 12, m10 = (sine * scale) >> 12, m11 = m00
+            let pivotX = Int((affine.pivot.x / 2).rounded(.down)), pivotY = Int((affine.pivot.y / 2).rounded(.down))
+            let vx = Int((affine.objectOffset.x / 2).rounded(.down)) - pivotX
+            let vy = Int((affine.objectOffset.y / 2).rounded(.down)) - pivotY
+            let centerX = ((Int((affine.center.x / 2).rounded(.down)) + pivotX) * 4096 + m00 * vx + m01 * vy) >> 12
+            let centerY = ((Int((affine.center.y / 2).rounded(.down)) + pivotY) * 4096 + m10 * vx + m11 * vy) >> 12
+            let width = texture.width, height = texture.height
+            let x0 = max(0, centerX - width), x1 = min(256, centerX + width)
+            let y0 = max(0, centerY - height), y1 = min(192, centerY + height)
+            guard x0 < x1, y0 < y1 else { return }
+            for y in y0..<y1 { for x in x0..<x1 {
+                let dx = x - centerX, dy = y - centerY
+                let sx = width / 2 + ((pa * dx + pb * dy) >> 8), sy = height / 2 + ((pc * dx + pd * dy) >> 8)
+                guard (0..<width).contains(sx), (0..<height).contains(sy) else { continue }
+                body((y * 256 + x) * 4, texture.bytes, (sy * width + sx) * 4, true)
+            } }
+            return
+        }
         if let affine = command.doubleSizeAffine {
             // DS double-size OBJ samples at integer coordinates using inverse 8.8 coefficients.
             let xCenter = Int(affine.center.x / 2), yCenter = Int(affine.center.y / 2)

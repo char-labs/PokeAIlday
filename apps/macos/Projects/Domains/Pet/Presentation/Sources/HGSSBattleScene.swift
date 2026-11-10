@@ -118,7 +118,7 @@ struct HGSSBattleScene: View {
               let source = HGSSBattleSpriteStore.image(name: actor.battleAppearanceName, back: playerActs, bundle: assetBundle) else { return [] }
         return ghosts.compactMap { ghost in
             guard ghost.blendAlphaA != nil || ghost.opacity > 0 else { return nil }
-            var image = ghost.paletteTone.map { HGSSGhostPalette.shared.image(source, tone: $0) } ?? source
+            var image = ghost.paletteTone.map { HGSSSpritePalette.tone(source, tone: $0) } ?? source
             let light = brightness(for: 16)
             if light != 0 { image = HGSSSpritePalette.image(image, tint: light > 0 ? 32767 : 0, amount: abs(light)) }
             let w = image.size.width * 2, h = image.size.height * 2
@@ -127,7 +127,7 @@ struct HGSSBattleScene: View {
             let anchorY: CGFloat
             if ghost.usesNativeFootCorrection, let distance = actorFootDistanceDS,
                let body = HGSSPokemonPictureMetadata.bodyCenter(pokemon: actor, back: playerActs, bundle: assetBundle) {
-                let delta = Int(distance) - (Int(distance * ghost.scale.height * 256) >> 8)
+                let delta = Int(floor(2 * distance * (1 - ghost.scale.height) + 0.5)) / 2
                 center = CGPoint(x: point.x + ghost.offset.x,
                                  y: body.y + CGFloat(delta * 2) + ghost.offset.y)
                 anchorY = 0
@@ -510,6 +510,10 @@ private extension HGSSBattleScene {
             let pokemon = back ? frame.player : frame.opponent
             guard var image = displayImage(pokemon, back: back, tick: frame.spriteTick, bundle: spriteBundle) else { continue }
             if let tint = originalTint(back: back) { image = HGSSSpritePalette.image(image, tint: tint.rgb555, amount: tint.amount) }
+            // A Pokepic palette fade blends the picture's shadow palette with the same colour.
+            func faded(_ shadow: NSImage) -> NSImage {
+                originalTint(back: back).map { HGSSSpritePalette.image(shadow, tint: $0.rgb555, amount: $0.amount) } ?? shadow
+            }
             let opacity = originalOpacity(back: back) * (back ? frame.playerOpacity : frame.opponentOpacity)
             let alpha = min(31, max(0, Int((opacity * 31).rounded())))
             guard alpha > 0 else { continue }
@@ -580,7 +584,7 @@ private extension HGSSBattleScene {
                 // Its small shadow stays on the ground while the picture moves vertically.
                 if !back, crop == nil, !hidesShadow, let shadow = HGSSPokepicShadowAtlas.image(size: 1, bundle: spriteBundle) {
                     let shadowY = sourceY + 24
-                    commands.append(.init(image: shadow, corners: [.init(x: center.x - 64, y: shadowY - 16),
+                    commands.append(.init(image: faded(shadow), corners: [.init(x: center.x - 64, y: shadowY - 16),
                         .init(x: center.x + 64, y: shadowY - 16), .init(x: center.x + 64, y: shadowY + 16),
                         .init(x: center.x - 64, y: shadowY + 16)], z: -1000, polygonID: 1, alpha: alpha))
                 }
@@ -593,7 +597,7 @@ private extension HGSSBattleScene {
                 // the picture has entered, so it stays on the ground at 64x16 and only tracks X.
                 let shadowY = sourceY + CGFloat((entry.y + 36 - yOffset + record.shadowHeight) * 2)
                 let w: CGFloat = 128, h: CGFloat = 32
-                commands.append(.init(image: shadow, corners: [.init(x: shadowX - w / 2, y: shadowY - h / 2),
+                commands.append(.init(image: faded(shadow), corners: [.init(x: shadowX - w / 2, y: shadowY - h / 2),
                     .init(x: shadowX + w / 2, y: shadowY - h / 2), .init(x: shadowX + w / 2, y: shadowY + h / 2),
                     .init(x: shadowX - w / 2, y: shadowY + h / 2)], z: -1000, polygonID: 1, alpha: alpha))
             }
@@ -656,7 +660,8 @@ private extension HGSSBattleScene {
             guard let resource = catalog.resource(for: task.spriteResources) else { continue }
             let points = receipt.spritePoints(taskID:task.id)
             var samples = HGSSMoveSpriteTracks.samples(for: task, at: tick, actor: points.actor, target: points.target,
-                attackerIsPlayer: receipt.actorIsPlayer, animationDuration: resource.duration(), sequenceDuration: { resource.duration(sequence: $0) })
+                attackerIsPlayer: receipt.actorIsPlayer, animationDuration: resource.duration(), sequenceDuration: { resource.duration(sequence: $0) },
+                siblings: receipt.script.tasks)
             if task.id == -1,
                let native = receipt.script.tasks.last(where: { !$0.sprite && $0.id == 49 && $0.frame >= task.frame && $0.frame <= tick }),
                let pose = HGSSMoveAssetNativeTasks.frames(task: native, at: tick, attackerIsPlayer: receipt.actorIsPlayer).first(where: { $0.slot == task.spriteSlot }) {
@@ -665,7 +670,7 @@ private extension HGSSBattleScene {
                     blendAlphaA: pose.alphaA, blendAlphaB: pose.alphaB)] : []
             }
             // Lower OAM slots win ties. The compositor takes back-to-front commands.
-            if [5, 21].contains(task.id) { samples.reverse() }
+            if [5, 12, 21].contains(task.id) { samples.reverse() }
             for sample in samples where sample.behindActor == behindActor {
                 guard let cell = resource.frame(at: sample.tick, sequence: sample.sequence), let original = catalog.image(for: cell, bundle: spriteBundle) else { continue }
                 var image = sample.tintRGB555.map { HGSSSpritePalette.image(original, tint: $0, amount: sample.tintAmount) } ?? original
@@ -679,8 +684,12 @@ private extension HGSSBattleScene {
                 }
                 let x = CGFloat(cell.originX * 2), y = CGFloat(cell.originY * 2), w = CGFloat(cell.width * 2), h = CGFloat(cell.height * 2)
                 let a = sample.blendAlphaA ?? Int((sample.opacity * 16).rounded()), b = sample.blendAlphaB ?? 16 - a
-                let affine: HGSSSpritePlaneCompositor.DoubleSizeAffine? = [5, 21].contains(task.id)
-                    ? .init(center: sample.position, scale: sample.scaleX, scaleY: sample.scaleY) : nil
+                let exactAffine = [4, 10, 26].contains(task.id) && (sample.rotation != 0 || sample.scaleX != 1)
+                let affine: HGSSSpritePlaneCompositor.DoubleSizeAffine? = [1, 5, 11, 21].contains(task.id)
+                    ? .init(center: sample.position, scale: sample.scaleX, scaleY: sample.scaleY)
+                    : exactAffine ? .init(center: sample.position, scale: sample.scaleX,
+                        rotation: Int((sample.rotation * 65536 / 360).rounded()), pivot: sample.pivot,
+                        objectOffset: CGPoint(x: x + w / 2, y: y + h / 2)) : nil
                 result.append(.init(image: image, corners: [point(x, y), point(x + w, y), point(x + w, y + h), point(x, y + h)],
                     alphaA: a, alphaB: b, doubleSizeAffine: affine))
             }

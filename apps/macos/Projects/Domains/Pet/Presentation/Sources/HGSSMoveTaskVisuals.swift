@@ -139,8 +139,8 @@ struct HGSSMoveTaskVisuals {
                     let tint = Tint(rgb555: 32767, amount: Double(battler) / 16)
                     result.actorTint = tint; result.targetTint = tint
                 }
-                if task.id == 11, (82..<98).contains(age) {
-                    result.screenBrightness = Double(age < 90 ? (age - 81) * 2 : max(0, 14 - (age - 90) * 2))
+                if task.id == 11, (83..<99).contains(age) {
+                    result.screenBrightness = Double(age < 91 ? (age - 82) * 2 : max(0, 14 - (age - 91) * 2))
                     result.screenBrightnessPlanes = 0xD
                 }
                 if task.id == 12, let duration = spriteSequenceDuration?(task, 0) {
@@ -362,7 +362,7 @@ struct HGSSMoveTaskVisuals {
                     result.actorOpacity = sample.actorHidden ? 0 : 1
                 }
             case 59:
-                // The 3D Pokepic shows each callback's position one frame after the OBJ copies.
+                // The picture and its OBJ copies both show each callback's position one frame late.
                 if let sample = HGSSMoveTailGlowTracks.frame(at:min(age - 1,HGSSMoveTailGlowTracks.duration - 1)) {
                     result.actorOffset.x += sample.actorOffset.x; result.actorOffset.y += sample.actorOffset.y
                 }
@@ -603,7 +603,7 @@ struct HGSSMoveTaskVisuals {
                 }
             case 51:
                 guard args.count >= 3 else { continue }
-                let count = max(1,args[0] & 65535), step = min(count,age)
+                let count = max(1,args[0] & 65535), step = min(count,max(0,age - 1)) // First move shows a frame after creation.
                 let actorSelected = args[2] & 2 != 0
                 let sign = (actorSelected ? attackerIsPlayer : !attackerIsPlayer) ? 1 : -1
                 let delta = Int(Int16(truncatingIfNeeded: args[1])) * sign
@@ -664,6 +664,22 @@ struct HGSSMoveTaskVisuals {
                     let sign = [1.0, 0, -1, 0][((age - 2) / interval) % 4]
                     addOffset(x:Double(args[0]) * sign * 2,y:Double(args[1]) * sign * 2,
                         selector:args[4],to:&result)
+                }
+                // The constructor reads the picture position as its base. If an earlier shake of
+                // the same pictures is still displaced then, that displacement stays in the base
+                // and is what this task restores when it ends. An earlier shake that outlives this
+                // one keeps writing its own base, so nothing remains (move 85).
+                if args[4] & 256 != 0, age >= 2 {
+                    for other in tasks where !other.sprite && other.id == 36 && other.frame < task.frame
+                        && other.arguments.count >= 5 && other.arguments[4] == args[4] {
+                        let otherInterval = max(1,other.arguments[2]), otherActions = max(0,other.arguments[3]) * 4
+                        let otherLast = otherActions > 0 ? 1 + (otherActions - 1) * otherInterval : 0
+                        let otherAge = task.frame - 1 - other.frame
+                        guard otherAge >= 2, otherAge <= otherLast + 1, other.frame + otherLast <= task.frame + last else { continue }
+                        let sign = [1.0, 0, -1, 0][((otherAge - 2) / otherInterval) % 4]
+                        addOffset(x:Double(other.arguments[0]) * sign * 2,y:Double(other.arguments[1]) * sign * 2,
+                            selector:args[4],to:&result)
+                    }
                 }
                 if args[4] & 1024 != 0, age >= 1, age <= last {
                     let sign = [1.0, 0, -1, 0][((age - 1) / interval) % 4]

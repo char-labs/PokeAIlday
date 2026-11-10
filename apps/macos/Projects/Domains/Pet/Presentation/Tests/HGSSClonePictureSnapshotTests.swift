@@ -130,7 +130,7 @@ struct HGSSClonePictureSnapshotTests {
                 let ghosts = try #require(frame.originalVisuals?.ghosts)
                 #expect(copies.count == ghosts.count)
                 for (copy, ghost) in zip(copies, ghosts) {
-                    let tinted = ghost.paletteTone.map { HGSSGhostPalette.shared.image(expected, tone: $0) } ?? expected
+                    let tinted = ghost.paletteTone.map { HGSSSpritePalette.tone(expected, tone: $0) } ?? expected
                     #expect(copy.image.tiffRepresentation == tinted.tiffRepresentation)
                 }
                 let cg = try #require(ImageRenderer(content: scene.environment(\.hgssAssetBundle, bundle)).cgImage)

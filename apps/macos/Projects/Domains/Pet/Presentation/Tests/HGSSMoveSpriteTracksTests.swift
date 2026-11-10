@@ -72,6 +72,11 @@ struct HGSSMoveSpriteTracksTests {
         #expect(first[0].position == CGPoint(x: 310, y: 124))
         #expect(rotate[0].position.y == 124 && rotate[0].rotation > 0)
         #expect(HGSSMoveSpriteTracks.duration(for: task, animationDuration: 1) == 72)
+        // Move 266's capture hides the leftward pass behind the picture.
+        func behind(_ age: Int) -> Bool {
+            HGSSMoveSpriteTracks.samples(for: task, at: age, actor: .zero, target: target, animationDuration: 1)[0].behindActor
+        }
+        #expect(!behind(9) && behind(10) && behind(30) && !behind(31))
     }
 
     @Test func scaryFaceGrowsBesideActorAndStretchesOnlyActorHeight() {
@@ -106,7 +111,7 @@ struct HGSSMoveSpriteTracksTests {
         let returning = HGSSMoveSpriteTracks.samples(for: task, at: 23, actor: actor, target: target, animationDuration: 1)
         #expect(outward[0].position.y < 150 && returning[0].position.y > 150)
         #expect(HGSSMoveSpriteTracks.samples(for: task, at: 7, actor: actor, target: target, animationDuration: 1).isEmpty)
-        #expect(outward[0].tick == 4)
+        #expect(outward[0].tick == 8) // Two cell frames per tick on the move 155 capture.
         #expect(HGSSMoveTaskVisuals.frame(tasks: [task], at: 4).actorOffset.x == -32)
         #expect(HGSSMoveTaskVisuals.frame(tasks: [task], at: 39).actorOffset.x == 0)
         #expect(HGSSMoveSpriteTracks.samples(for: task, at: 29, actor: actor, target: target, animationDuration: 1).isEmpty)
@@ -120,7 +125,7 @@ struct HGSSMoveSpriteTracksTests {
         let finish = HGSSMoveSpriteTracks.samples(for: task, at: 83, actor: .zero, target: target, animationDuration: 1)
         #expect(waiting[0].position == target)
         #expect(firstCorner[0].position == CGPoint(x: 380, y: 180))
-        #expect(finish[0].position == CGPoint(x: 380, y: 100)) // Source deltas end40DS pixels to the right.
+        #expect(finish[0].position == CGPoint(x: 300, y: 100)) // The move 193 capture ends back on the target.
         #expect(HGSSMoveTaskVisuals.frame(tasks: [task], at: 94).targetTint?.amount == 10.0 / 16)
     }
 
@@ -131,7 +136,12 @@ struct HGSSMoveSpriteTracksTests {
         #expect(samples.count == 6)
         #expect(Set(samples.map { $0.position.x }).count > 1)
         #expect(samples.contains { $0.behindActor } && samples.contains { !$0.behindActor })
-        #expect(samples.allSatisfy { $0.tick == 10 && abs($0.position.x - 100) <= 100 })
+        // The flame cell animation advances two ticks per frame.
+        #expect(samples.allSatisfy { $0.tick == 20 && abs($0.position.x - 100) <= 100 })
+        // An opposing user mirrors the orbit horizontally and keeps its vertical phase.
+        let mirrored = HGSSMoveSpriteTracks.samples(for: task, at: 10,
+            actor: CGPoint(x: 100, y: 200), target: .zero, attackerIsPlayer: false, animationDuration: 1)
+        #expect(zip(samples, mirrored).allSatisfy { abs(($0.position.x - 100) + ($1.position.x - 100)) <= 2 && $0.position.y == $1.position.y })
         #expect(HGSSMoveSpriteTracks.duration(for: task, animationDuration: 1) == 53)
     }
 
@@ -228,9 +238,9 @@ struct HGSSMoveSpriteTracksTests {
         let pulse = HGSSMoveSpriteTracks.samples(for: task, at: 0, actor: .zero, target: .zero, animationDuration: 120)
         #expect(pulse[0].scaleX == 1.375 && pulse[0].tick == 62)
         let open = HGSSMoveSpriteTracks.samples(for: task, at: 52, actor: .zero, target: .zero, animationDuration: 120)
-        #expect(open[0].tick == 2 && open[0].opacity == 0.25)
+        #expect(open[0].tick == 2 && open[0].opacity == 0.5)
         #expect(HGSSMoveSpriteTracks.duration(for: task, animationDuration: 120) == 124)
-        let flash = HGSSMoveTaskVisuals.frame(tasks: [task], at: 89)
+        let flash = HGSSMoveTaskVisuals.frame(tasks: [task], at: 90)
         #expect(flash.screenBrightness == 16 && flash.screenBrightnessPlanes == 0xD)
         #expect(flash.actorTint == nil)
     }
@@ -288,7 +298,8 @@ struct HGSSMoveSpriteTracksTests {
         let move = HGSSMoveScript.TaskEvent(frame:0,id:51,arguments:[3,8,264],duration:6)
         #expect(HGSSMoveTaskVisuals.duration(taskID:51,args:[3,8,264]) == 6)
         #expect(HGSSMoveTaskVisuals.frame(tasks:[move],at:0).targetOffset.x == 0)
-        #expect(HGSSMoveTaskVisuals.frame(tasks:[move],at:1).targetOffset.x == -6)
+        #expect(HGSSMoveTaskVisuals.frame(tasks:[move],at:1).targetOffset.x == 0)
+        #expect(HGSSMoveTaskVisuals.frame(tasks:[move],at:2).targetOffset.x == -6)
         #expect(HGSSMoveTaskVisuals.frame(tasks:[move],at:8).targetOffset.x == -18)
     }
 
@@ -337,6 +348,14 @@ struct HGSSMoveSpriteTracksTests {
         #expect(first.actorOffset.x == 4 && first.targetOffset.x == 4)
         #expect(HGSSMoveTaskVisuals.frame(tasks:[shake],at:8).actorOffset.x == -4)
         #expect(HGSSMoveTaskVisuals.frame(tasks:[shake],at:11).actorOffset == .zero)
+        // Move 223: a shake created while an earlier one is displaced keeps that displacement as its base.
+        let earlier = HGSSMoveScript.TaskEvent(frame:0,id:36,arguments:[1,0,1,2,264],duration:10)
+        let later = HGSSMoveScript.TaskEvent(frame:5,id:36,arguments:[4,0,1,1,264],duration:6)
+        let base = HGSSMoveTaskVisuals.frame(tasks:[earlier],at:4).targetOffset.x
+        #expect(base != 0)
+        #expect(HGSSMoveTaskVisuals.frame(tasks:[earlier, later],at:7).targetOffset.x
+            == HGSSMoveTaskVisuals.frame(tasks:[later],at:7).targetOffset.x + base)
+        #expect(HGSSMoveTaskVisuals.frame(tasks:[earlier, later],at:30).targetOffset.x == base)
         let clone = HGSSMoveScript.TaskEvent(frame:0,id:36,arguments:[2,0,3,1,514],duration:13)
         #expect(HGSSMoveTaskVisuals.frame(tasks:[clone],at:1).actorOffset == .zero)
     }

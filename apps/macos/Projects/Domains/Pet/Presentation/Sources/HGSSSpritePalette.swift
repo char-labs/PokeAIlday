@@ -31,6 +31,25 @@ import AppKit
         }
         return (value, alpha)
     }
+    /// TintPalette_CustomTone with one tone for all channels.
+    static func tone(_ image: NSImage, tone: Int) -> NSImage {
+        let key = "tone:\(ObjectIdentifier(image)):\(tone)" as NSString
+        if let cached = cache.object(forKey: key) { return cached.tinted }
+        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return image }
+        guard let source = NSBitmapImageRep(cgImage: cg).converting(to: .sRGB, renderingIntent: .default) else { return image }
+        guard let output = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: cg.width, pixelsHigh: cg.height,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bitmapFormat: .alphaNonpremultiplied, bytesPerRow: 0, bitsPerPixel: 0) else { return image }
+        for y in 0..<cg.height { for x in 0..<cg.width {
+            let (raw, alpha) = rgb555(source, x: x, y: y)
+            let gray = (76 * (raw & 31) + 151 * ((raw >> 5) & 31) + 29 * ((raw >> 10) & 31)) >> 8
+            let value = UInt((Double(min(31, (gray * tone) >> 8)) * 255 / 31).rounded())
+            var pixel = [value, value, value, alpha]
+            output.setPixel(&pixel, atX: x, y: y)
+        } }
+        let result = NSImage(size: image.size); result.addRepresentation(output.retagging(with: .sRGB) ?? output)
+        cache.setObject(Entry(source: image, tinted: result), forKey: key, cost: cg.width * cg.height * 4)
+        return result
+    }
     static func grayscale(_ image: NSImage) -> NSImage {
         let key = "grayscale:\(ObjectIdentifier(image))" as NSString
         if let cached = cache.object(forKey: key) { return cached.tinted }
