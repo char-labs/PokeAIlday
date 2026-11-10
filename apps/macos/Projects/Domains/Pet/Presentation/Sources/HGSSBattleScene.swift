@@ -766,12 +766,12 @@ private extension HGSSBattleScene {
                 // WIN0 hides BG3 outside the rectangle, exposing the same faded palette's backdrop.
                 let backdrop = HGSSSpritePalette.image(black,tint:32767,amount:amount)
                 if let clipped = HGSSSpritePlaneCompositor.applyWindowMask(image:base,mask:mask,inside:true) {
-                    base = merge(BG2Layer(image:clipped,a:16,b:0),over:backdrop) ?? base
+                    base = HGSSSpritePlaneCompositor.overlay(clipped,over:backdrop) ?? base
                 }
             }
         }
         if let mask = objectWindowMask, let black,
-           let clipped = HGSSSpritePlaneCompositor.applyWindowMask(image:base,mask:mask,inside:false) { base = merge(BG2Layer(image:clipped,a:16,b:0),over:black) ?? base }
+           let clipped = HGSSSpritePlaneCompositor.applyWindowMask(image:base,mask:mask,inside:false) { base = HGSSSpritePlaneCompositor.overlay(clipped,over:black) ?? base }
         if !layer.front && layer.priority >= 3 { base = merge(layer,over:base) ?? base }
         if !layer.front && layer.priority == 2 { base = merge(layer,over:base) ?? base }
         let behind = spriteCommands(behindActor:true) + cloneCommands(behindParticles:true)

@@ -154,4 +154,14 @@ struct HGSSSpritePlaneCompositorTests {
         #expect(try pixel(outside, x: 1, y: 0) == [0, 255, 0, 255])
     }
 
+    @Test func backgroundOverlayKeepsWindowedPixelsOutOfTheOBJQuantizer() throws {
+        let backdrop = try image([0, 0, 0, 255], width: 1, height: 1)
+        var pixels = [UInt8](repeating: 0, count: 256 * 192 * 4)
+        pixels.replaceSubrange(0..<4, with: [82, 239, 222, 255])
+        let clipped = try image(pixels, width: 256, height: 192)
+        let result = try #require(HGSSSpritePlaneCompositor.overlay(clipped, over: backdrop))
+        #expect(try pixel(result, x: 0, y: 0) == [82, 239, 222, 255])
+        #expect(try pixel(result, x: 1, y: 0) == [0, 0, 0, 255])
+        #expect(result.size == CGSize(width: 512, height: 384))
+    }
 }

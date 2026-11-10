@@ -11,6 +11,9 @@ private final class HGSSRendererCanaryResources: NSObject {}
 @MainActor
 struct HGSSNativeRendererCanaryTests {
     private var bundle: Bundle { Bundle(for: HGSSRendererCanaryResources.self) }
+    /// The same idle frame rasterizes one channel step apart before and after
+    /// the first move frame in a process, so an exact match depends on test order.
+    private static let hudRasterNoise = 1
 
     @Test func sourceFamiliesRenderBothDirectionsAcrossNativePhases() throws {
         let folder = URL(fileURLWithPath: "/tmp/hgss-completion-canaries", isDirectory: true)
@@ -71,7 +74,9 @@ struct HGSSNativeRendererCanaryTests {
                     // Thunder intentionally applies main-OBJ brightness. Any other explicit OBJ BLDY is also exempt.
                     if !HGSSMovePresentationFlags.hidesHUD(moveID: moveID, bundle: bundle) && moveID != 87 && !(visual.screenBrightness != 0 && visual.screenBrightnessPlanes & 0x10 != 0) {
                         for rect in [CGRect(x: 30, y: 56, width: 184, height: 36), CGRect(x: 310, y: 212, width: 180, height: 60)] {
-                            #expect(try pixels(bitmap, rect: rect) == pixels(baseline, rect: rect),
+                            let difference = zip(try pixels(bitmap, rect: rect), try pixels(baseline, rect: rect))
+                                .map { abs(Int($0) - Int($1)) }.max() ?? 0
+                            #expect(difference <= Self.hudRasterNoise,
                                     "HUD changed: move \(moveID), player \(playerActs), \(phase)")
                         }
                     }

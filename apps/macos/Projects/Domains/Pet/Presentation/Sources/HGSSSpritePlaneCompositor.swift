@@ -80,6 +80,18 @@ struct HGSSSpritePlaneCompositor {
         return image(pixels)
     }
 
+    /// Window clipping selects whole BG pixels. They are already final screen
+    /// colors, so they bypass the OBJ RGB5 blend path used by `render`.
+    static func overlay(_ top: NSImage, over base: NSImage) -> NSImage? {
+        guard let top = Bitmap(top, width: 256, height: 192),
+              let base = Bitmap(base, width: 256, height: 192) else { return nil }
+        var pixels = base.bytes
+        for offset in stride(from: 0, to: pixels.count, by: 4) where top.bytes[offset + 3] > 0 {
+            pixels.replaceSubrange(offset..<offset + 4, with: top.bytes[offset..<offset + 4])
+        }
+        return image(pixels)
+    }
+
     private struct ObjectPixel {
         var red = 0, green = 0, blue = 0
         var alphaA = 16, alphaB = 0
