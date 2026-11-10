@@ -324,3 +324,91 @@ The final Release comparison covered 467 moves, 934 default-variant contexts and
 ## Commit handoff validation on November 10
 
 The focused local run covered 85 tests across affine tracks, sprite tracks, original playback, particle compositing, sprite-plane compositing, and renderer canaries. The 84 non-canary tests passed. `HGSSNativeRendererCanaryTests` reported 60 HUD comparison issues, reproduced unchanged on the preceding `371e183` commit in a detached worktree. This local canary failure is not counted as passing evidence for the follow-up corrections.
+
+## Canary order dependence and window background follow-up
+
+`HGSSNativeRendererCanaryTests` failed alone with 60 HUD issues and passed inside the full suite. An idle frame rendered before the first move frame of a process differs by one channel step from the same idle frame rendered afterwards, at fewer than 30 sampled HUD pixels. The later idle frame matches the move frames exactly. The canary now accepts one channel step in its HUD comparison. The SwiftUI state behind that step was not identified; `NSApplication` creation and font registration were ruled out.
+
+The same investigation found that iris and OBJ-window frames passed the unclipped background through the OBJ RGB5 blend path, darkening it by about 1.6% (239 → 235). The clipped background is now copied without requantization. Seven scripts reach that path: 106, 231, 232, 252, 276, 293 and 334.
+
+Those seven moves were exported before and after the change from Debug builds and compared on both sides against the November 9 `renderer-v0-aligned` capture at display offset +1. This capture predates the seeded corpus used in the sections above, so the absolute values are not comparable with them.
+
+| Move | Samples | Mean stage RMS before and after |
+| --- | ---: | ---: |
+| 106 | 84 | 11.634 → 11.362 |
+| 231 | 148 | 15.642 → 15.461 |
+| 232 | 162 | 17.496 → 17.300 |
+| 252 | 126 | 15.050 → 14.999 |
+| 276 | 224 | 22.680 → 22.679 |
+| 293 | 312 | 10.596 → 10.248 |
+| 334 | 124 | 10.802 → 10.538 |
+
+No samples were missing and no script opcodes differed. Of the 1,180 samples, 519 improved and 107 increased, the largest increase being 0.088 RMS. Reports are in `build/hgss-frame-reference/window-overlay-ab/`. The other 460 moves do not execute the changed code and were not re-exported.
+
+The canary passed alone, and the full PetPresentation run passed 466 tests in 98 suites.
+
+## Rebuilt seeded corpus and full comparison on November 10
+
+The earlier seeded captures and ranking files were no longer on the working machine. The fixture ROM was rebuilt in the `pokeailday-hgss-reference-fast` container from pret/pokeheartgold `e1d5a460` with the committed `scripts/hgss-reference-battle.inc.c`. Its SHA-1 is `44c65e6b65e619c1c0ee653c3125236bb6bcfcc9`, equal to the recorded sound-group fixture. The rebuilt ELF places `gSPLRandomState` at `0x021d4738` and `gHGSSReferenceControl` at `0x0210ec80`. The core SHA-256 still begins `2bdaaab1`.
+
+All 467 default-variant moves were captured on both sides with SPL seed 1, `--tail-frames 120 --max-frames 2400` and the JIT CPU. All 934 cases started and completed. Assist was captured separately with its LCG at `0x021d1928` seeded to 0.
+
+The arm64 Release export of the current tree rendered 78,505 frames across 934 contexts. Comparison at display offset +1 found no missing frames and no script-opcode mismatches. Mean stage RMS is 5.911 against the SPL-seeded corpus and 5.841 with the matched Assist capture, compared with 5.846 recorded for the preceding build. Assist measured 1.722, Wring Out 13.16, Skull Bash 8.68 and Return 2.40, equal to their recorded values.
+
+The largest context-averaged residuals are Bite (44) at 13.23, Wring Out (378) at 13.16, Swagger (207) at 13.14, Acupressure (367) at 13.02 and Acid Armor (151) at 13.02. Thirty-five moves remain above 10 RMS and 36 are below 3.
+
+Captures are in `build/hgss-frame-reference/captures/seeded-20261110-*`, the app export in `release-app-20261110`, and the reports in `seeded-20261110-comparison-*` and `seeded-20261110-ranking.json`.
+
+## Scanline rasterizer port and display-frame timing follow-up
+
+All work in this section was measured against the seeded November 10 corpus with the same Release export and display offset +1. Each checkpoint re-exported and compared all 467 moves on both sides. No checkpoint had missing frames or script-opcode mismatches.
+
+| Checkpoint | Change | Sample mean RMS | Moves above 10 | Moves below 3 |
+| --- | --- | ---: | ---: | ---: |
+| `seeded-20261110` | Baseline of the previous section | 5.841 | 35 | 36 |
+| `scan1` | Particle polygons use a scanline rasterizer | 3.572 | 20 | 302 |
+| `port3` | Every polygon uses the scanline path; unscaled Pokepic quads are drawn at integer positions | 3.216 | 16 | 353 |
+| `c1` | Display-frame timing of OBJ-window, fade and clone tasks | 3.135 | 14 | 356 |
+| `c2` | Display-frame timing of shake, squash, Teleport, Roar and native task 32 | 3.038 | 9 | 360 |
+| `c3` | Task 34 cycle length, shadow flag, task 8 trail start | 2.988 | 9 | 365 |
+
+Against the baseline, 439 moves improved by more than 0.05 RMS and none increased by more than 0.05. The comparison floor of the RGB565 capture is about 2 RMS.
+
+The rasterizer change removed the triangle sampler and its per-polygon switches from `HGSSParticleCompositor`. `PokepicManager_DrawAll` in the pret source draws an integer quad of width `(80 * affineWidth) >> 8` centred on the picture, so `HGSSBattleScene` now draws unrotated, uncropped pictures at integer positions.
+
+The timing changes share one observation from the captures: a Pokepic attribute write and most clone poses reach the display one frame after the task callback that makes them, the constructor callback shows nothing, and a BG scroll write reaches the display one frame before the Pokepic quads of the same callback.
+
+| Area | Change | Moves and mean stage RMS before → after |
+| --- | --- | --- |
+| OBJ-window tracks | First callback shows nothing; duration 37 → 38 | 232: 11.55 → 2.53, 231: 7.27 → 3.29, 106: 2.93 → 2.08, 334: 2.58 → 2.01 |
+| Native task 16 and 23 | Fade and hide ages follow the next display frame; task 23 lasts 85 callbacks | 148: 6.27 → 2.02, 185: 8.49 → 2.65 |
+| Managed tasks 17 and 23 | Clone is hidden on the constructor callback; task 23 x uses the fixed-point rounding of the source | 101: 12.92 → 9.26, 271: 6.41 → 3.32 |
+| Clone draw order | Additional shake draws are submitted in reverse order behind the last pose | 316: 11.91 → 1.62 |
+| Native task 28 | Magnitude BG offset leads the picture offset by one frame | 222: 11.85 → 1.83 |
+| Native task 18 | Night Shade target shake holds a ±2 px side offset between and after the ±8 px steps | 101 (included above) |
+| Sprite task 3, native 15, 61 | Squash, Teleport and Roar poses follow the next display frame | 57: 11.80 → 3.91, 330: 10.85 → 3.67, 100: 6.75 → 2.22, 46: 9.92 → 3.09, 18: 4.86 → 1.84 |
+| Native task 32 | The `HGSSMoveDestinyBondTracks` copies follow the next display frame; the target copy starts 64 px above and descends 8 px per frame | 262: 10.23 → 3.95 |
+| Native task 34 | One cycle is `peak * delay * 2 + 4` callbacks | 209: 9.30 → 1.86 |
+| Native task 8 | The second trail copy starts on callback 5 instead of 6 | 98: 7.16 → 2.21, 27: 6.63 → 2.27 |
+| Native task 37 and 49 | Extrasensory warp starts on the frame after its callback (56 callbacks); task 49 lasts 33 | 326 remains at 11.59 |
+
+Bit `0x80` of the move attribute byte that already supplies the HUD flag hides both Pokepic shadows. The 53 moves with that bit are the moves whose reference captures show no shadow. The foe shadow lies inside the masked HUD rectangle, so this change does not move the stage RMS; a box difference over the shadow area of one affected frame fell from 79 to 2.
+
+Between `c2` and `c3` two moves increased, both by 0.02 RMS: 254 (2.58 → 2.60) and 342 (2.39 → 2.41). Their cause was not investigated.
+
+### Residuals above 10 RMS after `c3`
+
+| Move | Mean stage RMS | Status |
+| --- | ---: | --- |
+| Role Play (272) | 12.28 | Native task 70 timing and opacity are not matched. |
+| Acid Armor (151) | 12.02 | Not investigated in this pass. |
+| Extrasensory (326) | 11.59 | A steady difference of about 21 RMS remains in the warped rows. |
+| Outrage (200) | 11.14 | Actor copies should be drawn behind the 3D particles. |
+| Frenzy Plant (338) | 11.02 | The background return transition appears one frame later than in the capture; the cause is unresolved. |
+| Substitute (164), Grudge (288), Aqua Jet (453), Megahorn (224) | 10.21–10.57 | Not investigated in this pass. |
+
+Scaled OBJ copies such as the 1.4× Night Shade clone (101, 9.26) still differ. Drawing the clone as one double-size affine OBJ raised the residual from 13 to 20 and was reverted; the original probably transforms each OAM cell separately.
+
+Exports and reports are `app-c1`…`app-c3`, `cmp-c*-*` and `c*-ranking.json` under `build/hgss-frame-reference/`.
+
+The Debug PetPresentation run of the final tree passed 468 tests in 98 suites. Its first run after the timing changes reported 36 issues in 17 tests whose expectations encoded the previous callback ages, durations, copy direction and draw order; those expectations were moved to the measured behaviour. New tests cover the shadow flag and the task 8 trail start.
