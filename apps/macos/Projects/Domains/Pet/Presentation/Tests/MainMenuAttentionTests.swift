@@ -1,0 +1,77 @@
+import AppKit
+import CoreText
+import Foundation
+import SwiftUI
+import Testing
+@testable import PetDomain
+@testable import PetPresentation
+
+@MainActor
+struct MainMenuAttentionTests {
+    private final class Resources: NSObject {}
+    private func game(encounter: Bool = false, learning: Bool = false, evolution: Bool = false, battle: Bool = false) throws -> TrainerGame {
+        var base = TrainerGame(); base.chooseLocalStarter("Bulbasaur", seed: 1)
+        var pet = try #require(base.active)
+        if learning {
+            pet.learning = MoveLearningState(catalogVersion: "hgss-local-v1", level: 7, species: 1, processed: [],
+                pending: [GameMove(name: "Leech Seed", power: 0, pp: 10, maxPP: 10, moveId: 73)])
+        }
+        if evolution { pet.progression.applyLocalExperience(1100) }
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(base)) as? [String: Any])
+        json["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode([pet]))
+        let foe = GamePokemon(species: "Rattata", level: 5)
+        if encounter { json["pendingEncounter"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(WildEncounter(pokemon: foe, createdAt: Date(timeIntervalSince1970: 1_000)))) }
+        if battle { json["battle"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(BattleState(wild: foe, log: ""))) }
+        return try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    @Test func idleAndResolvedStatesHaveNoStaleBadges() throws {
+        let idle = MainMenuAttention(game: try game())
+        #expect(idle.battleBadge == nil && idle.pokemonBadges.isEmpty)
+        #expect(idle.prompt == "무엇을 할까요?")
+        var active = try game(encounter: true, learning: true)
+        let before = MainMenuAttention(game: active)
+        #expect(before.battleBadge == "새 출현" && before.learningCount == 1)
+        #expect(before.prompt == "야생 출현 · 배울 기술 1개")
+        let pet = try #require(active.active)
+        active.chooseLocalMove(pokemonID: pet.id, moveID: 73, slot: 0)
+        #expect(MainMenuAttention(game: active).learningCount == 0)
+        #expect(MainMenuAttention(game: active).battleBadge == "새 출현")
+        active.runAway()
+        #expect(MainMenuAttention(game: active).battleBadge == nil)
+    }
+
+    @Test func battleLearningPointsToBattleAndDoesNotDoubleCountThePokemonBadge() throws {
+        let active = try game(learning: true)
+        let pet = try #require(active.active)
+        let move = try #require(pet.learning?.pending.first)
+        let step = LocalBattleStep(player: pet, opponent: GamePokemon(species: "Rattata"), message: "",
+            experienceRecipient: pet, learningMove: move)
+        let attention = MainMenuAttention(game: active, steps: [step])
+        #expect(attention.battleBadge == "기술 습득")
+        #expect(attention.learningCount == 0 && attention.learningTarget == nil)
+        #expect(attention.prompt == "배틀 기술 습득")
+        #expect(MainMenuAttention(game: try game(battle: true)).battleBadge == "진행 중")
+    }
+
+    @Test func learningAndEvolutionBadgesFitTheExistingMenuRow() throws {
+        let attention = MainMenuAttention(game: try game(encounter: true, learning: true, evolution: true))
+        #expect(attention.evolutionCount == 1)
+        #expect(attention.pokemonBadges == ["기술 1", "진화"])
+        let bundle = Bundle(for: Resources.self)
+        for font in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
+            let url = try #require(bundle.url(forResource: font, withExtension: "ttf"))
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        let view = VStack(spacing: 8) {
+            HGSSMenuButtonLabel(title: "포켓몬", icon: "hgss-menu-pokemon", notices: attention.pokemonBadges)
+            HGSSMenuButtonLabel(title: "배틀", icon: "hgss-menu-battle", notices: [attention.battleBadge!])
+        }.foregroundStyle(.white).padding(6).frame(width: 240)
+            .background(Color(red: 0.08, green: 0.68, blue: 0.39)).environment(\.hgssAssetBundle, bundle)
+        let renderer = ImageRenderer(content: view); renderer.scale = 2
+        let image = try #require(renderer.cgImage)
+        #expect(image.width == 480 && image.height == 168)
+        let file = URL(fileURLWithPath: "/tmp/pokeailday-menu-attention.png")
+        try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])).write(to: file)
+    }
+}

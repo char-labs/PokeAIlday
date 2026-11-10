@@ -368,8 +368,21 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
     }
 
+    private var menuAttention: MainMenuAttention {
+        MainMenuAttention(game: store.game, steps: store.localBattleSteps,
+            hasRemoteBattle: store.pvpBattle != nil || store.battlePresentation != nil)
+    }
+
+    private func menuNotices(_ item: PopoverDestination) -> [String] {
+        switch item {
+        case .battle: return menuAttention.battleBadge.map { [$0] } ?? []
+        case .party: return menuAttention.pokemonBadges
+        default: return []
+        }
+    }
+
     private var popoverPrompt: String {
-        if showsMainMenu { return "무엇을 할까요?" }
+        if showsMainMenu { return menuAttention.prompt }
         if selectedRecoveryItem != nil { return store.recoveryMessage ?? "어느 포켓몬에게 사용할까요?" }
         switch destination {
         case .party: return showsPartySummary ? "포켓몬의 상태를 확인해 주세요." : "포켓몬을 선택해 주세요."
@@ -440,7 +453,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                         bagRecoveryOnly = false
                         navigate(to: item)
                     } label: {
-                        HGSSMenuButtonLabel(title: menuTitle(item), icon: item.icon)
+                        HGSSMenuButtonLabel(title: menuTitle(item), icon: item.icon, notices: menuNotices(item))
                         .pixelPanel(fill: PopoverDestination.allCases[menuCursor] == item ? Color(red: 0.04, green: 0.48, blue: 0.29) : Color(red: 0.08, green: 0.68, blue: 0.39), lineWidth: 1)
                         .contentShape(Rectangle())
                     }
@@ -547,7 +560,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     if key == .confirm || key == .cancel || key == .back { learnedMoveNotice.removeFirst() }
                     return true
                 }
-            } else if store.canPresentMoveLearning, !isEvolving, !usesSummaryCanvas,
+            } else if destination == .party, store.canPresentMoveLearning, !showsMainMenu, !isEvolving, !usesSummaryCanvas,
                let pet = store.game.pokemon.first(where: { $0.id == notificationLearningTarget && $0.learning?.pending.first != nil }) ?? store.game.pokemon.first(where: { $0.learning?.pending.first != nil }),
                let move = pet.learning?.pending.first, move.moveId != deferredLearningID {
                 MoveLearningPanel(pokemon: pet, move: move,
@@ -617,6 +630,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private func navigate(to target: PopoverDestination) {
+        if target == .party, let learner = menuAttention.learningTarget {
+            deferredLearningID = nil
+            notificationLearningTarget = learner.id
+        }
         menuCursor = PopoverDestination.allCases.firstIndex(of: target) ?? 0
         selectedRecoveryItem = nil
         showsPartySummary = false
@@ -1048,7 +1065,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         if showsConnectionPanel || updateState.visible || updateState.blocksGameplay || routeMessage != nil || !learnedMoveNotice.isEmpty { return true }
         if let id = notificationEvolutionTarget,
            store.game.pokemon.contains(where: { $0.id == id && $0.progression.pendingEvolution != nil }) { return true }
-        guard store.canPresentMoveLearning, !isEvolving, !usesSummaryCanvas else { return false }
+        guard destination == .party, store.canPresentMoveLearning, !isEvolving, !usesSummaryCanvas else { return false }
         let pet = store.game.pokemon.first(where: { $0.id == notificationLearningTarget && $0.learning?.pending.first != nil })
             ?? store.game.pokemon.first(where: { $0.learning?.pending.first != nil })
         guard let move = pet?.learning?.pending.first else { return false }
