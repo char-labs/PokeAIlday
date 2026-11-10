@@ -9,8 +9,8 @@ struct HGSSBattleBackdropTests {
         let image = try #require(HGSSBattleBackdrop.texture(bundle: bundle))
         let cg = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
         #expect(cg.width == 512 && cg.height == 256)
-        #expect(try pixel(image, x: 0, y: 0) == [66, 239, 255, 255])
-        #expect(try pixel(image, x: 128, y: 128) == [115, 222, 107, 255])
+        #expect(try pixel(image, x: 0, y: 0) == [65, 238, 255, 255])
+        #expect(try pixel(image, x: 128, y: 128) == [115, 222, 106, 255])
         #expect(try pixel(image, x: 255, y: 191)[3] == 0)
         #expect(HGSSBattleBackdrop.texture(bundle: bundle) === image)
     }
@@ -20,9 +20,9 @@ struct HGSSBattleBackdropTests {
         let cg = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
         #expect(cg.width == 256 && cg.height == 192)
         #expect(image.size == CGSize(width: 512, height: 384))
-        #expect(try pixel(image, x: 192, y: 88) == [74, 189, 107, 255])
-        #expect(try pixel(image, x: 64, y: 136) == [99, 214, 132, 255])
-        #expect(try pixel(image, x: 64, y: 150) == [74, 189, 107, 255])
+        #expect(try pixel(image, x: 192, y: 88) == [74, 190, 106, 255])
+        #expect(try pixel(image, x: 64, y: 136) == [98, 214, 131, 255])
+        #expect(try pixel(image, x: 64, y: 150) == [74, 190, 106, 255])
         #expect(try pixel(image, x: 255, y: 191) == [0, 0, 0, 255])
         #expect(HGSSBattleBackdrop.image(bundle: bundle) === image)
     }
@@ -31,7 +31,7 @@ struct HGSSBattleBackdropTests {
         let background = try #require(HGSSBattleBackdrop.backgroundImage(bundle: bundle))
         let platforms = try #require(HGSSBattleBackdrop.platformsImage(bundle: bundle))
         // BattleSystem_SetBackground relocates OBJ texels into BG3 before move playback.
-        #expect(try pixel(background, x: 192, y: 88) == [74, 189, 107, 255])
+        #expect(try pixel(background, x: 192, y: 88) == [74, 190, 106, 255])
         #expect(try pixel(platforms, x: 192, y: 88) == [74, 189, 107, 255])
         #expect(try pixel(platforms, x: 64, y: 136) == [99, 214, 132, 255])
         #expect(try pixel(platforms, x: 0, y: 0) == [0, 0, 0, 0])

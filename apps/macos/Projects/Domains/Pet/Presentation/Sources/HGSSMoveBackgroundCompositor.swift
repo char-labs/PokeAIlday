@@ -53,8 +53,10 @@ import AppKit
         guard let underlay else { return foreground }
         var result = 0
         for shift in [0, 6, 12] {
-            result |= HGSSSpritePlaneCompositor.blend(source: (foreground >> shift) & 63,
-                destination: (underlay >> shift) & 63, alphaA: alpha.foreground, alphaB: alpha.underlay) << shift
+            // The hardware blends 5-bit channels and truncates (move 433 capture).
+            let source = ((foreground >> shift) & 63) >> 1, destination = ((underlay >> shift) & 63) >> 1
+            let a = min(16, max(0, alpha.foreground)), b = min(16, max(0, alpha.underlay))
+            result |= (min(31, (source * a + destination * b) >> 4) << 1) << shift
         }
         return result
     }
@@ -112,13 +114,10 @@ import AppKit
                     }
                     if palette != nil { return nil }
                     if sample.tintAmount > 0 {
-                        let target = expandRGB555(sample.tint), coefficient = min(16, max(0, Int((sample.tintAmount * 16).rounded())))
-                        var faded = 0
-                        for shift in [0, 6, 12] {
-                            let source = (value >> shift) & 63, to = (target >> shift) & 63
-                            faded |= (source + (((to - source) * coefficient) >> 4)) << shift
-                        }
-                        return faded
+                        // The palette fade works on five-bit colours (move 224 capture).
+                        let packed = ((value & 63) >> 1) | ((((value >> 6) & 63) >> 1) << 5) | ((((value >> 12) & 63) >> 1) << 10)
+                        return expandRGB555(HGSSSpritePalette.blend(packed, with: sample.tint,
+                            coefficient: Int((sample.tintAmount * 16).rounded())))
                     }
                     return value
                 }
@@ -126,8 +125,10 @@ import AppKit
                 let b = color(underlay, offset: underlayOffset, palette: sample.underlayPaletteOverride,fade:underlayFade,grayscale:underlayGrayscale)
                 guard let color = sample.alpha.map({ blendRGB6(foreground:a,underlay:b,alpha:$0) }) ?? a else { continue }
                 let i = (y * width + x) * 4
-                output[i] = UInt8(((color & 63) * 255 + 31) / 63); output[i + 1] = UInt8((((color >> 6) & 63) * 255 + 31) / 63)
-                output[i + 2] = UInt8((((color >> 12) & 63) * 255 + 31) / 63); output[i + 3] = 255
+                // The capture is RGB565: red/blue keep five bits, green six with the top bit replicated.
+                let green = (color >> 6) & 63
+                output[i] = UInt8(((color & 63) >> 1) * 255 / 31); output[i + 1] = UInt8((green | (green >> 5)) * 255 / 63)
+                output[i + 2] = UInt8((((color >> 12) & 63) >> 1) * 255 / 31); output[i + 3] = 255
             }
         }
         guard let provider = CGDataProvider(data: Data(output) as CFData), let cg = CGImage(width: width, height: height,

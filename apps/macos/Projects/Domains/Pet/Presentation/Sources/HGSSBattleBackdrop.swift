@@ -42,7 +42,8 @@ struct HGSSBattleBackdrop: View {
         if let image = textures[bundle.bundlePath] { return image }
         guard let url = bundle.url(forResource: "battlefield-general-0", withExtension: "png", subdirectory: "HGSSBattlefieldArtwork")
                 ?? bundle.url(forResource: "battlefield-general-0", withExtension: "png"),
-              let image = NSImage(contentsOf: url) else { return nil }
+              let artwork = NSImage(contentsOf: url) else { return nil }
+        let image = HGSSSpritePalette.display(artwork)
         textures[bundle.bundlePath] = image
         return image
     }

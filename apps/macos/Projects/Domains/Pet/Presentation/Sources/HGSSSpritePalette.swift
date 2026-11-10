@@ -31,6 +31,48 @@ import AppKit
         }
         return (value, alpha)
     }
+    /// The captured display widens a five-bit channel by truncation, green through six bits
+    /// with its top bit repeated: 23 shows as 189 red or blue and 190 green.
+    static func display(_ value: Int, green: Bool) -> UInt {
+        UInt(green ? ((value << 1) | (value >> 4)) * 255 / 63 : value * 255 / 31)
+    }
+    static func displayPixel(_ rgb555: Int, alpha: UInt) -> [UInt] {
+        [display(rgb555 & 31, green: false), display((rgb555 >> 5) & 31, green: true), display((rgb555 >> 10) & 31, green: false), alpha]
+    }
+    /// Re-encodes artwork exported with rounded five-bit channels to the display levels.
+    static func display(_ image: NSImage) -> NSImage {
+        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return image }
+        guard let source = NSBitmapImageRep(cgImage: cg).converting(to: .sRGB, renderingIntent: .default) else { return image }
+        guard let output = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: cg.width, pixelsHigh: cg.height,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bitmapFormat: .alphaNonpremultiplied, bytesPerRow: 0, bitsPerPixel: 0) else { return image }
+        for y in 0..<cg.height { for x in 0..<cg.width {
+            let (raw, alpha) = rgb555(source, x: x, y: y)
+            var pixel = displayPixel(raw, alpha: alpha)
+            output.setPixel(&pixel, atX: x, y: y)
+        } }
+        let result = NSImage(size: image.size); result.addRepresentation(output.retagging(with: .sRGB) ?? output)
+        return result
+    }
+    /// Master brightness on a 256×192 plane: colour + ((31 − colour) × coefficient >> 4) upwards,
+    /// colour − (colour × coefficient >> 4) downwards, as the move 224 and 231 captures show.
+    static func brightness(_ image: NSImage, coefficient: Int) -> NSImage {
+        guard coefficient != 0, let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return image }
+        guard let source = NSBitmapImageRep(cgImage: cg).converting(to: .sRGB, renderingIntent: .default) else { return image }
+        guard let output = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: cg.width, pixelsHigh: cg.height,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bitmapFormat: .alphaNonpremultiplied, bytesPerRow: 0, bitsPerPixel: 0) else { return image }
+        let amount = min(16, abs(coefficient))
+        for y in 0..<cg.height { for x in 0..<cg.width {
+            let (raw, alpha) = rgb555(source, x: x, y: y)
+            let value = [0, 5, 10].reduce(0) { result, shift in
+                let channel = (raw >> shift) & 31
+                return result | ((coefficient > 0 ? channel + (((31 - channel) * amount) >> 4) : channel - ((channel * amount) >> 4)) << shift)
+            }
+            var pixel = displayPixel(value, alpha: alpha)
+            output.setPixel(&pixel, atX: x, y: y)
+        } }
+        let result = NSImage(size: image.size); result.addRepresentation(output.retagging(with: .sRGB) ?? output)
+        return result
+    }
     /// TintPalette_CustomTone with one tone for all channels.
     static func tone(_ image: NSImage, tone: Int) -> NSImage {
         let key = "tone:\(ObjectIdentifier(image)):\(tone)" as NSString
@@ -42,8 +84,8 @@ import AppKit
         for y in 0..<cg.height { for x in 0..<cg.width {
             let (raw, alpha) = rgb555(source, x: x, y: y)
             let gray = (76 * (raw & 31) + 151 * ((raw >> 5) & 31) + 29 * ((raw >> 10) & 31)) >> 8
-            let value = UInt((Double(min(31, (gray * tone) >> 8)) * 255 / 31).rounded())
-            var pixel = [value, value, value, alpha]
+            let value = min(31, (gray * tone) >> 8)
+            var pixel = displayPixel(value | (value << 5) | (value << 10), alpha: alpha)
             output.setPixel(&pixel, atX: x, y: y)
         } }
         let result = NSImage(size: image.size); result.addRepresentation(output.retagging(with: .sRGB) ?? output)
@@ -59,8 +101,8 @@ import AppKit
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bitmapFormat: .alphaNonpremultiplied, bytesPerRow: 0, bitsPerPixel: 0) else { return image }
         for y in 0..<cg.height { for x in 0..<cg.width {
             let (raw, alpha) = rgb555(source, x: x, y: y)
-            let gray = CGFloat(HGSSMovePaletteTracks.grayscaleRGB555(raw) & 31) / 31
-            var pixel = [UInt((gray * 255).rounded()), UInt((gray * 255).rounded()), UInt((gray * 255).rounded()), alpha]
+            let gray = HGSSMovePaletteTracks.grayscaleRGB555(raw) & 31
+            var pixel = displayPixel(gray | (gray << 5) | (gray << 10), alpha: alpha)
             output.setPixel(&pixel, atX: x, y: y)
         } }
         let result = NSImage(size: image.size); result.addRepresentation(output.retagging(with: .sRGB) ?? output)
@@ -80,8 +122,7 @@ import AppKit
         for y in 0..<cg.height { for x in 0..<cg.width {
             let (raw, alpha) = rgb555(source, x: x, y: y)
             let value = blend(raw, with: tint, coefficient: coefficient)
-            var pixel = [0, 5, 10].map { UInt((Double((value >> $0) & 31) * 255 / 31).rounded()) }
-            pixel.append(alpha)
+            var pixel = displayPixel(value, alpha: alpha)
             output.setPixel(&pixel, atX: x, y: y)
         } }
         let result = NSImage(size: image.size); result.addRepresentation(output.retagging(with: .sRGB) ?? output)

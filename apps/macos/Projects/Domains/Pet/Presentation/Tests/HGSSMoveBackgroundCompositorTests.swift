@@ -72,14 +72,14 @@ struct HGSSMoveBackgroundCompositorTests {
         #expect(try pixel(returning, x: 0) == platform)
         sample = .init(resource: replacement, variant: 0, tint: 0, tintAmount: 0, scroll: .zero)
         let steady = try #require(HGSSMoveBackgroundCompositor.render(sample: sample, base: base, bundle: assets))
-        #expect(try pixel(steady, x: 0) == [0,251,0,255])
+        #expect(try pixel(steady, x: 0) == [0,255,0,255])
     }
 
-    @Test func blendRetainsOddRGB6AndIndependentCoefficients() {
-        let alpha = HGSSMoveScreenTracks.AlphaSample(foreground: 8, underlay: 0, complete: false)
-        #expect(HGSSMoveBackgroundCompositor.blendRGB6(foreground: 1, underlay: 0, alpha: alpha) == 1)
+    @Test func blendTruncatesFiveBitChannelsWithIndependentCoefficients() {
+        let alpha = HGSSMoveScreenTracks.AlphaSample(foreground: 1, underlay: 16, complete: false)
+        #expect(HGSSMoveBackgroundCompositor.blendRGB6(foreground: 30, underlay: 28, alpha: alpha) == 28)
         let full = HGSSMoveScreenTracks.AlphaSample(foreground: 31, underlay: 31, complete: false)
-        #expect(HGSSMoveBackgroundCompositor.blendRGB6(foreground: 62, underlay: 63, alpha: full) == 63)
+        #expect(HGSSMoveBackgroundCompositor.blendRGB6(foreground: 62, underlay: 63, alpha: full) == 62)
         #expect(HGSSMoveBackgroundCompositor.expandRGB555(32767) == (62 | (62 << 6) | (62 << 12)))
     }
     @Test func paletteFadeAppliesBeforeMixingOnlyItsSelectedBankLayer() throws {
@@ -88,14 +88,14 @@ struct HGSSMoveBackgroundCompositorTests {
         sample.alpha = .init(foreground:8,underlay:8,complete:false)
         let fade = HGSSMovePaletteTracks.Sample(bankMask:1 << 9,rgb555:32767,amount:16,completed:true)
         let result = try #require(HGSSMoveBackgroundCompositor.render(sample:sample,base:blue,bundle:.main,foregroundFade:fade))
-        #expect(try pixel(result,x:0) == [125,125,255,255])
+        #expect(try pixel(result,x:0) == [123,121,255,255])
     }
 
-    @Test func fullBaseSixBitChannelsSurviveRenderer() throws {
-        let base = try image([4, 0, 0, 255], width: 1)
+    @Test func fullBaseFiveBitChannelsSurviveRenderer() throws {
+        let base = try image([8, 0, 0, 255], width: 1)
         let sample = HGSSMoveBackgrounds.Sample(resource: nil, variant: 0, tint: 0, tintAmount: 0, scroll: .zero)
         let result = try #require(HGSSMoveBackgroundCompositor.render(sample: sample, base: base, bundle: .main))
-        #expect(try pixel(result, x: 0) == [4, 0, 0, 255])
+        #expect(try pixel(result, x: 0) == [8, 0, 0, 255])
         #expect(result.size == CGSize(width: 512, height: 384))
     }
     @Test func indexPaletteIdentityAndTransparentZeroArePreserved() throws {
@@ -108,7 +108,7 @@ struct HGSSMoveBackgroundCompositorTests {
         sample.alpha = .init(foreground: 16, underlay: 0, complete: true)
         let result = try #require(HGSSMoveBackgroundCompositor.render(sample: sample, base: base, bundle: bundle))
         #expect(try pixel(result, x: 0) == [0, 255, 0, 255])
-        #expect(try pixel(result, x: 1) == [251, 0, 0, 255])
+        #expect(try pixel(result, x: 1) == [255, 0, 0, 255])
     }
     @Test func rasterOffsetsFollowHardwareBG3WhenLogicalLayerOrderChanges() throws {
         let stripes = try image([255, 0, 0, 255, 0, 0, 255, 255], width: 2)
@@ -118,13 +118,13 @@ struct HGSSMoveBackgroundCompositorTests {
         var sample = HGSSMoveBackgrounds.Sample(resource: resource("stripes"), variant: 0, tint: 0, tintAmount: 0, scroll: .zero)
         var offsets = Array(repeating: CGPoint.zero, count: 192); offsets[0].x = 2
         let entry = try #require(HGSSMoveBackgroundCompositor.render(sample: sample, base: base, bundle: bundle, raster: offsets))
-        #expect(try pixel(entry, x: 0) == [0, 0, 251, 255])
-        #expect(try pixel(entry, x: 0, y: 1) == [251, 0, 0, 255])
+        #expect(try pixel(entry, x: 0) == [0, 0, 255, 255])
+        #expect(try pixel(entry, x: 0, y: 1) == [255, 0, 0, 255])
         var reverse = HGSSMoveBackgrounds.Sample(resource: nil, variant: 0, tint: 0, tintAmount: 0, scroll: .zero)
         reverse.underlayResource = resource("stripes")
         reverse.foregroundLayer = 2; reverse.underlayLayer = 3
         reverse.alpha = .init(foreground: 0, underlay: 16, complete: false)
         let returning = try #require(HGSSMoveBackgroundCompositor.render(sample: reverse, base: base, bundle: bundle, raster: offsets))
-        #expect(try pixel(returning, x: 0) == [0, 0, 251, 255])
+        #expect(try pixel(returning, x: 0) == [0, 0, 255, 255])
     }
 }

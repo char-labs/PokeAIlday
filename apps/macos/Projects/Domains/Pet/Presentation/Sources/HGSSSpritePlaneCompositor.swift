@@ -13,6 +13,10 @@ struct HGSSSpritePlaneCompositor {
         var rotation: Int? = nil
         var pivot: CGPoint = .zero
         var objectOffset: CGPoint = .zero
+        /// Multi-OBJ cell: the cell origin and each OBJ's rectangle in texture pixels. `rows` are the
+        /// texture rows that OBJ owns where the exported cell image overlaps another OBJ.
+        var cellOrigin: (x: Int, y: Int)? = nil
+        var objects: [(x: Int, y: Int, width: Int, height: Int, rows: Range<Int>)] = []
     }
 
     struct Command {
@@ -48,9 +52,12 @@ struct HGSSSpritePlaneCompositor {
             let to = index * 4
             for channel in 0..<3 {
                 let source = channel == 0 ? pixel.red : channel == 1 ? pixel.green : pixel.blue
-                let destination = (Int(background.bytes[to + channel]) * 63 + 127) / 255
-                let result = blend(source: source, destination: destination, alphaA: pixel.alphaA, alphaB: pixel.alphaB)
-                output[to + channel] = UInt8((result * 255 + 31) / 63)
+                // The display blends 5-bit channels and truncates (measured on the move 180 capture);
+                // green is widened to 6 bits by repeating its top bit.
+                let destination = (Int(background.bytes[to + channel]) * 31 + 127) / 255
+                let a = min(16, max(0, pixel.alphaA)), b = min(16, max(0, pixel.alphaB))
+                let result = min(31, ((source >> 1) * a + destination * b) >> 4)
+                output[to + channel] = UInt8(channel == 1 ? ((result << 1) | (result >> 4)) * 255 / 63 : result * 255 / 31)
             }
             output[to + 3] = 255
         }
@@ -70,6 +77,15 @@ struct HGSSSpritePlaneCompositor {
             }
         }
         return image(mask)
+    }
+
+    /// Straight RGBA bytes of a 256×192 screen image.
+    static func pixels(_ image: NSImage) -> [UInt8]? { Bitmap(image, width: 256, height: 192)?.bytes }
+
+    /// Per-pixel coverage of a 256×192 layer image.
+    static func coverage(_ image: NSImage) -> [Bool]? {
+        guard let bitmap = Bitmap(image, width: 256, height: 192) else { return nil }
+        return stride(from: 3, to: bitmap.bytes.count, by: 4).map { bitmap.bytes[$0] > 0 }
     }
 
     static func applyWindowMask(image source: NSImage, mask: NSImage, inside: Bool) -> NSImage? {
@@ -180,18 +196,23 @@ struct HGSSSpritePlaneCompositor {
             let inverseX = Int(256 / affine.scale)
             let inverseY = Int(256 / (affine.scaleY ?? affine.scale))
             // NNS transforms each OBJ's centre by the cell matrix and floors it to a pixel.
-            let pieces = texture.width == 80 && texture.height == 80 ? pokepicCopyCell
-                : [(x: 0, y: 0, width: texture.width, height: texture.height)]
+            let whole = 0..<texture.height
+            let pieces = !affine.objects.isEmpty ? affine.objects
+                : texture.width == 80 && texture.height == 80 ? pokepicCopyCell.map { (x: $0.x, y: $0.y, width: $0.width, height: $0.height, rows: whole) }
+                : [(x: 0, y: 0, width: texture.width, height: texture.height, rows: whole)]
+            let origin = affine.cellOrigin ?? (x: texture.width / 2, y: texture.height / 2)
             let scaleX = Int(affine.scale * 4096), scaleY = Int((affine.scaleY ?? affine.scale) * 4096)
+            let pivotX = Int((affine.pivot.x / 2).rounded(.down)), pivotY = Int((affine.pivot.y / 2).rounded(.down))
             for piece in pieces {
-                let pieceX = xCenter + (((piece.x + piece.width / 2 - texture.width / 2) * scaleX) >> 12)
-                let pieceY = yCenter + (((piece.y + piece.height / 2 - texture.height / 2) * scaleY) >> 12)
+                // The cell matrix scales about the pivot; each OBJ centre is floored after the transform.
+                let pieceX = ((xCenter + pivotX) * 4096 + (piece.x + piece.width / 2 - origin.x - pivotX) * scaleX) >> 12
+                let pieceY = ((yCenter + pivotY) * 4096 + (piece.y + piece.height / 2 - origin.y - pivotY) * scaleY) >> 12
                 let x0 = max(0, pieceX - piece.width), x1 = min(256, pieceX + piece.width)
                 let y0 = max(0, pieceY - piece.height), y1 = min(192, pieceY + piece.height)
                 guard x0 < x1, y0 < y1 else { continue }
                 for y in y0..<y1 {
                     let sy = piece.height / 2 + (((y - pieceY) * inverseY) >> 8)
-                    guard (0..<piece.height).contains(sy) else { continue }
+                    guard (0..<piece.height).contains(sy), piece.rows.contains(piece.y + sy) else { continue }
                     for x in x0..<x1 {
                         let sx = piece.width / 2 + (((x - pieceX) * inverseX) >> 8)
                         guard (0..<piece.width).contains(sx) else { continue }

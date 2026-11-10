@@ -32,6 +32,9 @@ struct HGSSMoveBackgrounds: Decodable {
         var underlayPaletteOverride: [Int]? = nil
         var underlayPaletteIndexImage: String? = nil
         var paletteCycleActive = false
+        /// The scroll task rewrites this BG3 axis every frame, replacing other writers' offsets.
+        var scrollWritesX = false
+        var scrollWritesY = false
     }
     let version: Int
     let sourceCommit: String
@@ -96,7 +99,8 @@ struct HGSSMoveBackgrounds: Decodable {
             // The capture shows each coefficient update one display frame earlier than the VM clock.
             alpha = HGSSMoveScreenTracks.alpha0(configuration: configuration, at: elapsed + 1, returning: returning)
             underlay = returning ? oldResource : nil
-            if !returning && elapsed < 2 { resource = nil }
+            // The new tilemap is not loaded yet, so nothing is blended (move 433 capture).
+            if !returning && elapsed < 2 { resource = nil; alpha = nil }
             let completion = HGSSMoveScreenTracks.alpha0Completion(configuration: configuration, returning: returning)
             if returning && elapsed >= completion + 1 { alpha = nil; underlay = nil }
         } else if kind == 1 {
@@ -129,12 +133,14 @@ struct HGSSMoveBackgrounds: Decodable {
             paletteIndexImage: resource != nil && indexImages.indices.contains(flipped ? 1 : 0) ? indexImages[flipped ? 1 : 0] : nil,
             underlayPaletteOverride: underlay != nil ? colors : nil,
             underlayPaletteIndexImage: underlay != nil && indexImages.indices.contains(underlayVariant) ? indexImages[underlayVariant] : nil,
-            paletteCycleActive: colors != nil && (motion.palette?.stop.map { frame < $0 } ?? true))
+            paletteCycleActive: colors != nil && (motion.palette?.stop.map { frame < $0 } ?? true),
+            scrollWritesX: motion.writes.x, scrollWritesY: motion.writes.y)
     }
 
     private static func motion(events: [HGSSMoveScript.BackgroundEvent], at frame: Int,
-                               actorIsPlayer: Bool, targetIsActor: Bool) -> (scroll: CGPoint, offsets: [CGPoint]?, notes: [String], palette: (group: Int, start: Int, stop: Int?)?) {
+                               actorIsPlayer: Bool, targetIsActor: Bool) -> (scroll: CGPoint, offsets: [CGPoint]?, notes: [String], palette: (group: Int, start: Int, stop: Int?)?, writes: (x: Bool, y: Bool)) {
         var x = 0, y = 0, vx = 0, vy = 0, actualX = 0, actualY = 0
+        var writes = (x: false, y: false)
         var scrollStart: Int?, bandStart: Int?, bandMirror = false
         var paletteState: (group: Int, start: Int, stop: Int?)?
         for tick in 0...max(0, min(frame, 3600)) {
@@ -181,15 +187,17 @@ struct HGSSMoveBackgrounds: Decodable {
                     if config.transitionType != 2 { actualX = 0; actualY = 0 }
                 }
             }
+            writes = (false, false)
             if let start = scrollStart, tick >= start {
                 x = Int(Int16(truncatingIfNeeded: x + vx)); y = Int(Int16(truncatingIfNeeded: y + vy))
                 if vx != 0 { actualX = x }
                 if vy != 0 { actualY = y }
+                writes = (vx != 0, vy != 0)
             }
         }
         return (CGPoint(x: actualX * 2, y: actualY * 2),
             bandStart.map { HGSSMoveRasterTracks.bands(at: frame - $0 - 1, mirrored: bandMirror) },
-            [], paletteState)
+            [], paletteState, writes)
     }
 
 }

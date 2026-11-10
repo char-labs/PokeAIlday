@@ -69,7 +69,7 @@ struct HGSSMovePaletteTracksTests {
         #expect(cg.colorSpace?.name == CGColorSpace.sRGB)
         var pixel = [UInt](repeating: 0, count: 4)
         NSBitmapImageRep(cgImage: cg).getPixel(&pixel, atX: 0, y: 0)
-        for (actual, expected) in zip(pixel.prefix(3), [8, 58, 49]) {
+        for (actual, expected) in zip(pixel.prefix(3), [8, 56, 49]) {
             #expect(abs(Int(actual) - expected) <= 1)
         }
     }

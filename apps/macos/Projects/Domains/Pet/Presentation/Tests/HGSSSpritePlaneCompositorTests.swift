@@ -27,13 +27,14 @@ struct HGSSSpritePlaneCompositorTests {
         #expect(HGSSSpritePlaneCompositor.blend(source: 0, destination: 63, alphaA: 0, alphaB: 31) == 63)
     }
 
-    @Test func oddSixBitBackgroundChannelsAndHalfStepRoundingAreRetained() throws {
+    @Test func fiveBitBackgroundChannelsAreRetained() throws {
         #expect(HGSSSpritePlaneCompositor.blend(source: 1, destination: 0, alphaA: 8, alphaB: 0) == 1)
-        let background = try image([4, 0, 0, 255], width: 1, height: 1)
+        // The display keeps 5 bits per channel: 8 is one 5-bit step.
+        let background = try image([8, 0, 0, 255], width: 1, height: 1)
         let black = try image([0, 0, 0, 255], width: 1, height: 1)
         let result = try #require(HGSSSpritePlaneCompositor.render(base: background,
             commands: [.init(image: black, corners: quad, alphaA: 0, alphaB: 16)]))
-        #expect(try pixel(result, x: 0, y: 0) == [4, 0, 0, 255])
+        #expect(try pixel(result, x: 0, y: 0) == [8, 0, 0, 255])
     }
 
     @Test func transparentTexelsSkipAndKinesisCoefficientsPreserveFullBackgroundChannel() throws {
@@ -42,7 +43,7 @@ struct HGSSSpritePlaneCompositorTests {
         let result = try #require(HGSSSpritePlaneCompositor.render(base: background,
             commands: [.init(image: sprite, corners: quad, alphaA: 15, alphaB: 16)]))
         #expect(try pixel(result, x: 0, y: 0) == [0, 255, 0, 255])
-        #expect(try pixel(result, x: 1, y: 0) == [235, 255, 0, 255])
+        #expect(try pixel(result, x: 1, y: 0) == [238, 255, 0, 255]) // (31 * 15) >> 4 = 29
         #expect(result.size == CGSize(width: 512, height: 384))
     }
 
@@ -52,7 +53,7 @@ struct HGSSSpritePlaneCompositorTests {
         let mirror = [CGPoint(x: 4, y: 0), .init(x: 0, y: 0), .init(x: 0, y: 4), .init(x: 4, y: 4)]
         let result = try #require(HGSSSpritePlaneCompositor.render(base: background,
             commands: [.init(image: sprite, corners: mirror, alphaA: 16, alphaB: 0)]))
-        #expect(try pixel(result, x: 0, y: 0) == [251, 0, 0, 255])
+        #expect(try pixel(result, x: 0, y: 0) == [255, 0, 0, 255])
         #expect(try pixel(result, x: 1, y: 0) == [0, 255, 0, 255])
     }
 
@@ -64,7 +65,7 @@ struct HGSSSpritePlaneCompositorTests {
             .init(image: red, corners: quad, alphaA: 8, alphaB: 16),
             .init(image: blue, corners: quad, alphaA: 8, alphaB: 8)
         ]))
-        #expect(try pixel(result, x: 0, y: 0) == [0, 130, 125, 255])
+        #expect(try pixel(result, x: 0, y: 0) == [0, 121, 123, 255]) // (31 * 8) >> 4 = 15 in both channels
     }
     @Test func transparentTopOBJRevealsLowerOBJWithoutCumulativeBlend() throws {
         let background = try image([0, 255, 0, 255], width: 1, height: 1)
@@ -74,8 +75,8 @@ struct HGSSSpritePlaneCompositorTests {
             .init(image: red, corners: quad, alphaA: 16, alphaB: 0),
             .init(image: top, corners: quad, alphaA: 8, alphaB: 16)
         ]))
-        #expect(try pixel(result, x: 0, y: 0) == [251, 0, 0, 255])
-        #expect(try pixel(result, x: 1, y: 0) == [0, 255, 125, 255])
+        #expect(try pixel(result, x: 0, y: 0) == [255, 0, 0, 255])
+        #expect(try pixel(result, x: 1, y: 0) == [0, 255, 123, 255])
     }
 
     @Test func frontOBJMaskPreventsBehindOBJFromLeakingIntoBlendTarget() throws {
@@ -85,7 +86,7 @@ struct HGSSSpritePlaneCompositorTests {
         let result = try #require(HGSSSpritePlaneCompositor.render(base: background,
             commands: [.init(image: red, corners: quad, alphaA: 16, alphaB: 0)],
             occludingCommands: [.init(image: top, corners: quad, alphaA: 8, alphaB: 16)]))
-        #expect(try pixel(result, x: 0, y: 0) == [251, 0, 0, 255])
+        #expect(try pixel(result, x: 0, y: 0) == [255, 0, 0, 255])
         #expect(try pixel(result, x: 1, y: 0) == [0, 255, 0, 255])
     }
 
@@ -95,10 +96,10 @@ struct HGSSSpritePlaneCompositorTests {
         let offset = [CGPoint(x: 2, y: 0), .init(x: 10, y: 0), .init(x: 10, y: 2), .init(x: 2, y: 2)]
         let shifted = try #require(HGSSSpritePlaneCompositor.render(base: background,
             commands: [.init(image: sprite, corners: offset, alphaA: 16, alphaB: 0, mosaicSize: .init(width: 3, height: 1))]))
-        #expect(try pixel(shifted, x: 1, y: 0) == [251, 0, 0, 255])
-        #expect(try pixel(shifted, x: 2, y: 0) == [251, 0, 0, 255])
-        #expect(try pixel(shifted, x: 3, y: 0) == [0, 0, 251, 255])
-        #expect(try pixel(shifted, x: 4, y: 0) == [0, 0, 251, 255])
+        #expect(try pixel(shifted, x: 1, y: 0) == [255, 0, 0, 255])
+        #expect(try pixel(shifted, x: 2, y: 0) == [255, 0, 0, 255])
+        #expect(try pixel(shifted, x: 3, y: 0) == [0, 0, 255, 255])
+        #expect(try pixel(shifted, x: 4, y: 0) == [0, 0, 255, 255])
         let transparent = try image([255, 0, 0, 255, 0, 0, 0, 0, 0, 255, 0, 255, 255, 255, 255, 255], width: 4, height: 1)
         let repeated = try #require(HGSSSpritePlaneCompositor.render(base: background,
             commands: [.init(image: transparent, corners: [.zero, .init(x: 8, y: 0), .init(x: 8, y: 2), .init(x: 0, y: 2)],
@@ -112,9 +113,9 @@ struct HGSSSpritePlaneCompositorTests {
         let shifted = [CGPoint(x: 0, y: 2), .init(x: 2, y: 2), .init(x: 2, y: 10), .init(x: 0, y: 10)]
         let result = try #require(HGSSSpritePlaneCompositor.render(base: background,
             commands: [.init(image: sprite, corners: shifted, alphaA: 16, alphaB: 0, mosaicSize: .init(width: 1, height: 3))]))
-        #expect(try pixel(result, x: 0, y: 1) == [251, 0, 0, 255])
-        #expect(try pixel(result, x: 0, y: 2) == [251, 0, 0, 255])
-        #expect(try pixel(result, x: 0, y: 3) == [0, 0, 251, 255])
+        #expect(try pixel(result, x: 0, y: 1) == [255, 0, 0, 255])
+        #expect(try pixel(result, x: 0, y: 2) == [255, 0, 0, 255])
+        #expect(try pixel(result, x: 0, y: 3) == [0, 0, 255, 255])
     }
 
     @Test func nearerPriorityAndNonMosaicPixelsResetHorizontalLatch() throws {
@@ -128,13 +129,13 @@ struct HGSSSpritePlaneCompositorTests {
             .init(image: red, corners: full, alphaA: 16, alphaB: 0, mosaicSize: mosaic, bgPriority: 2),
             .init(image: blue, corners: one, alphaA: 16, alphaB: 0, mosaicSize: mosaic, bgPriority: 1)
         ]))
-        #expect(try pixel(priority, x: 1, y: 0) == [0, 0, 251, 255])
-        #expect(try pixel(priority, x: 2, y: 0) == [0, 0, 251, 255])
+        #expect(try pixel(priority, x: 1, y: 0) == [0, 0, 255, 255])
+        #expect(try pixel(priority, x: 2, y: 0) == [0, 0, 255, 255])
         let normal = try #require(HGSSSpritePlaneCompositor.render(base: background, commands: [
             .init(image: red, corners: full, alphaA: 16, alphaB: 0, mosaicSize: mosaic),
             .init(image: blue, corners: one, alphaA: 16, alphaB: 0)
         ]))
-        #expect(try pixel(normal, x: 2, y: 0) == [251, 0, 0, 255])
+        #expect(try pixel(normal, x: 2, y: 0) == [255, 0, 0, 255])
     }
 
     @Test func objectWindowsUnionVisibleTexelsIgnoreMosaicAndHardClipBothSides() throws {

@@ -65,21 +65,23 @@ struct HGSSMoveScreenTracks {
         brightnessFrames(argument: argument).count
     }
 
-    static func brightness85(argument: Int, at frame: Int) -> BrightnessSample? {
+    /// `lateStepFrame` is the frame whose second VBlank step reaches the display one frame late.
+    static func brightness85(argument: Int, at frame: Int, lateStepFrame: Int? = nil) -> BrightnessSample? {
         guard frame >= 0 else { return nil }
-        let frames = brightnessFrames(argument: argument)
+        let frames = brightnessFrames(argument: argument, lateStepFrame: lateStepFrame)
         return frames.indices.contains(frame) ? frames[frame] : nil
     }
 
-    private static func brightnessFrames(argument: Int) -> [BrightnessSample] {
+    private static func brightnessFrames(argument: Int, lateStepFrame: Int? = nil) -> [BrightnessSample] {
         let count = Int(UInt8(truncatingIfNeeded: argument))
         var brightness = Brightness(count: count), returning = false
         var frames: [BrightnessSample] = []
         // Measured on the reference capture (count 6: 5, 10, 16, 11, 6, 0): every frame,
         // including the creation frame, advances two steps, and the peak is displayed
         // before the transition reverses.
-        for _ in 0..<520 {
-            brightness.step(); brightness.step()
+        for index in 0..<520 {
+            let steps = index == lateStepFrame ? 1 : lateStepFrame.map { index == $0 + 1 } == true ? 3 : 2
+            for _ in 0..<steps { brightness.step() }
             let completed = !brightness.active && returning
             frames.append(BrightnessSample(value: brightness.current, planeMask: 0x3c, screenMask: 1, completed: completed))
             if completed { break }
