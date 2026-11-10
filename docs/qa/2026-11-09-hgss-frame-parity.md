@@ -497,3 +497,39 @@ Diagnosis for the moves from 259 down to 144 in the `c7` ranking was done by fiv
 Exports and reports are `app-c7`…`app-c9`, `cmp-c*-*` and `c*-ranking.json` under `build/hgss-frame-reference/`.
 
 The Debug PetPresentation run of the final tree passed 469 tests in 98 suites. The run before the expectations were updated reported 26 issues in 6 suites that encoded the previous ticks, positions, copy speeds, tone images and the alpha / 31 weight; they now assert the measured values.
+
+## Display levels, integer blends, fixed-point particle vertices and timing follow-up
+
+Runs `c10`–`c14` use the same 467-move seeded corpus. Mean of per-move mean stage RMS: `c9` 2.364 → `c10` 1.337 → `c11` 1.139 → `c12` 0.904 → `c13` 0.432 → `c14` 0.104 (mean over all samples: 1.437 → 1.186 → 0.922 → 0.442 → 0.106). No run regressed a move by more than 0.03 against the run before it. In `c14` 315 moves are below 0.05, 438 below 0.5, 463 below 1.0, and the largest is 144 at 1.90. This section supersedes "Residuals after `c9`".
+
+| Area | Finding | Result (mean stage RMS, `c10` → `c14`) |
+| --- | --- | --- |
+| Display levels | The capture shows five-bit colour as R/B `floor(c × 255 / 31)` and G `floor(((g << 1) \| (g >> 4)) × 255 / 63)`. The 3D plane, sprite plane, move background compositor, base backdrop texture and the palette tint, tone and grayscale outputs now emit these levels; blends truncate at five bits. | idle frames 0.57 → 0.00; 1: 0.68 → 0.00, 396: 2.67 → 0.00 |
+| 3D over 2D | A translucent BG0 pixel is resolved against the 2D screen beneath it as `(source6 × (alpha + 1) + target5 × 2 × (31 − alpha)) >> 6` instead of a Core Graphics composite. BG0 does not blend over the Surf wave (BG2) or over OBJ copies drawn beneath it. | 466: 3.40 → 0.00, 257: 3.23 → 0.00, 318: 3.04 → 0.00, 325: 2.14 → 0.00 |
+| Master brightness and palette fades | Brightness is `c + ((31 − c) × b >> 4)` on the five-bit plane; base palette fades use `base + ((end − base) × c >> 4)`; the backdrop colour revealed by a background shake takes the bank 0 fade. Kind 0 background alpha blends truncate. | 433: 2.84 → 0.00, 224: 2.67 → 0.01, 414: 2.57 → 0.02 |
+| Particle vertices | Projection uses the SDK fixed-point matrices, a float32 six-plane clip and a truncated 1/16-pixel viewport transform; polygon draw types use element-wise truncated matrix products and 1/64 vertex quantisation. | 246: 1.97 → 0.47, 329: 2.28 → 0.00, 80: 1.86 → 0.13 |
+| Polygon IDs | The counter is a six-bit field, so after the first lap it cycles through all 64 values rather than 6…63. | 345: 2.56 → 0.40 |
+| Particle managers and task emitters | Managers update and draw in load order. Tasks 65 and 66 write emitter x and y only and keep z; the arc offset's last value keeps accumulating after arrival; an emitter deleted by a task callback is not drawn on that frame; task 65 pre-steps shorten the emitter life; the magnet callback subtracts the origin's x and y only. | 285: 3.24 → 0.00, 384: 3.18 → 0.00, 463: 3.19 → 0.12 |
+| Pokepic polygons | Front pictures start at atlas V = 80; rotated pictures (task 4 selectors 0 and 2, task 25) use the FX sine table path; foot anchoring uses the exact fixed-point scale. | 321: 4.36 → 0.00, 213: 3.43 → 0.27 |
+| OBJ affine raster | Sprite task 7 faces are several 64×64 OBJ with their own floored centres and owned rows; clone copies with a pivot use the double-size path; sprite tasks 1 and 20 draw lower OAM indices on top. | 184: 4.59 → 0.97, 262: 2.55 → 0.02, 81: 3.05 → 0.16 |
+| Overlapping tasks | A later task 36 shake overrides an earlier one and uses the displacement at its creation as base; of overlapping task 68 shakes only the most recent write shows; a scrolling background axis ignores the task 68 offset. | 69: 2.57 → 0.07, 317: 1.56 → 0.29 |
+| One-tick timing | Dig sinks one tick later (91); sprite task 3 appears and fades one step earlier and lasts one tick longer (271, 415); Mimic starts one tick later and scales both axes (102); Baton Pass ball (226), sprite end frames for tasks 1, 13, 19, 22, 25 (306, 232, 337, 265), task 8 last tick (27, 97, 98, 332), task 49 and task 23 blend alpha leads (57, 330, 185), sprite task 15 fade (288), Frenzy Plant first vine (338), Acid Armor creation frame (151), Destiny Bond fade (262), player-side Dark Void sink (464), scroll hold before an opcode 56 load (413, 461). | 271: 2.20 → 0.00, 102: 2.00 → 0.00, 226: 1.81 → 0.00, 306: 1.70 → 0.00, 338: 2.78 → 0.09, 91: 2.55 → 0.11 |
+| Captured random seed | The player's Dark Void and Ingrain roots draw from the game LCG; the capture's state at that point is `0x02B32A14` (low 24 bits fixed by the boot path). | 464: 3.42 → 0.58 |
+
+### Residuals after `c14`
+
+| Move | Mean stage RMS | Status |
+| --- | ---: | --- |
+| 144 | 1.90 | DeSmuME's OBJ mosaic approximation keeps latched colours from previous blocks and frames (`_MosaicSpriteLinePixel`). This is an emulator artefact and is not reproduced. |
+| Moves with A3I5 particle textures (417 0.67, 349 0.62, 246 0.47 and others) | ≤ 0.7 | The reference core expands three-bit alpha with the table 0, 4, 8, 13, 17, 22, 26, 31; the app keeps the hardware formula `(a << 2) + (a >> 1)`. A scratch build with the core's table matched these moves at 0.00. Not applied because it follows the emulator, not the hardware. |
+| 151 | 1.30 | Particle state matches the trace on every frame; where the large bubble overlaps others the capture is denser. Cause not established. |
+| 275 | 1.17 | Player-side lower-left area on ticks 43–57, 71–76, 91–96, 111–115. Not diagnosed. |
+| 132, 184, 57, 134, 107, 166, 270 tick 37, 245 tick 39 | ≤ 1.1 | Single-frame or short differences with no established cause. |
+| 338 and 413 tick 23 | — | The capture repeats the previous picture on the first display frame of that tick; the second display frame matches the app at 0.0. This is the comparator's frame choice. |
+| 274 | excluded | The Assist body calls another move; the separate `assist` comparison is authoritative. |
+
+Diagnosis for rounds two to five was done by parallel read-only agents on fixed run data (`c9`, `c10`, `c12`, `c13`); every proposed patch was then applied to the single build tree and A/B-compared before the next full run. One proposal was reversed after the A/B (the Dig step was one tick late, not early), and one (skipping polygon IDs for dying particles) was replaced by the six-bit wrap once a reference particle trace contradicted it.
+
+`HGSSBattleBackdrop.platformsImage` has no caller in Sources and was left at its exported levels.
+
+Exports and reports are `app-c10`…`app-c14`, `cmp-c*-*` and `c*-ranking.json` under `build/hgss-frame-reference/`.
