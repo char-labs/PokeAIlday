@@ -99,6 +99,20 @@ struct HGSSMoveCloneTracks {
         return max(1, args[1])
     }
 
+    /// Native tasks whose callback calls SpriteSystem_DrawSprites on the copy manager
+    /// (root+0x138). Singles has no other pump (DAF4 creates one only in doubles), so
+    /// a copy reaches OAM only while one of these tasks runs.
+    private static let drawingTasks: Set<Int> = [7, 8, 11, 17, 21, 22, 23, 26, 32, 35, 38, 39, 55, 58, 59,
+                                                 69, 70, 75, 78, 80, 81, 82, 83]
+    static func isDrawn(tasks: [HGSSMoveScript.TaskEvent], at frame: Int) -> Bool {
+        tasks.contains { task in
+            guard !task.sprite, frame >= task.frame, frame <= task.frame + task.duration else { return false }
+            // 3240 draws the copies only in its copy mode (selector bit 0x200).
+            return drawingTasks.contains(task.id)
+                || (task.id == 36 && !HGSSMoveManagedShakeTracks.slots(args: task.arguments).isEmpty)
+        }
+    }
+
     static func sample(events: [Event], at frame: Int, context: Context,
                        poseAtFrame: ((Int) -> Context)? = nil) -> Receipt {
         var clones: [Int: Clone] = [:], notes: [String] = []
@@ -125,9 +139,6 @@ struct HGSSMoveCloneTracks {
                         }
                     case 59:
                         clone.sample.blendAlphaA = 8; clone.sample.blendAlphaB = 8
-                    case 70:
-                        let step = min(15,age + 1)
-                        clone.sample.blendAlphaA = step; clone.sample.blendAlphaB = 15 - step
                     default: break
                     }
                 }
@@ -232,7 +243,7 @@ struct HGSSMoveCloneTracks {
                 }
                 if let start = clone.distortionStart {
                     // The constructor prepares the copy. The next callback publishes it.
-                    if time <= start + 1 { clone.sample.visible = time > start }
+                    if time < start + 14 { clone.sample.visible = time > start }
                     let distortion = HGSSMoveCloneDistortion.frame(at: time - start - 1)
                     clone.sample.scale = distortion.scale
                     let origin = pose(clone.sample.source, at: start).center
@@ -241,9 +252,9 @@ struct HGSSMoveCloneTracks {
                 }
                 if let event = clone.affineEvent {
                     let age = time - event.frame
-                    if let duration = HGSSMoveManagedTasks.duration(taskID: 35, args: event.args), age >= duration {
-                        // The native task no longer submits its managed copy after retirement.
-                        clone.sample.visible = false
+                    if let duration = HGSSMoveManagedTasks.duration(taskID: 35, args: event.args), age < duration {
+                        // The constructor does not submit the copy; `isDrawn` covers retirement.
+                        clone.sample.visible = age > 0
                     }
                     let source: Source = event.args[0] == 0 ? .actor : .target
                     let origin = pose(source, at: event.frame)

@@ -194,4 +194,14 @@ struct HGSSMoveCloneTracksTests {
         #expect(draws.map(\.center.x) == [context.actor.center.x + 40, context.actor.center.x - 40])
     }
 
+    @Test func copyIsOnlyDrawnWhileADrawingNativeTaskRuns() {
+        // Only callbacks that push the copy sprite manager to OAM show the copy in singles.
+        let drawing = HGSSMoveScript.TaskEvent(frame: 10, id: 35, arguments: [], duration: 5)
+        let silent = HGSSMoveScript.TaskEvent(frame: 0, id: 40, arguments: [], duration: 100)
+        let sprite = HGSSMoveScript.TaskEvent(frame: 0, id: 35, arguments: [], duration: 100, sprite: true)
+        #expect(!Tracks.isDrawn(tasks: [drawing, silent, sprite], at: 9))
+        #expect(Tracks.isDrawn(tasks: [drawing, silent, sprite], at: 10))
+        #expect(Tracks.isDrawn(tasks: [drawing, silent, sprite], at: 15))
+        #expect(!Tracks.isDrawn(tasks: [drawing, silent, sprite], at: 16))
+    }
 }

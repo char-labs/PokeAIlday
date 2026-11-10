@@ -134,6 +134,12 @@ struct HGSSSpritePlaneCompositor {
         return pixels
     }
 
+    /// The 80x80 Pokepic copy cell (a/0/0/8 member 77): six OBJs, in OAM order.
+    private static let pokepicCopyCell = [
+        (x: 0, y: 0, width: 64, height: 64), (x: 64, y: 0, width: 16, height: 32), (x: 64, y: 32, width: 16, height: 32),
+        (x: 0, y: 64, width: 32, height: 16), (x: 32, y: 64, width: 32, height: 16), (x: 64, y: 64, width: 16, height: 16)
+    ]
+
     private static func visitPixels(_ command: Command, body: (Int, [UInt8], Int, Bool) -> Void) {
         guard command.corners.count == 4, let texture = Bitmap(command.image) else { return }
         if let affine = command.doubleSizeAffine {
@@ -141,16 +147,24 @@ struct HGSSSpritePlaneCompositor {
             let xCenter = Int(affine.center.x / 2), yCenter = Int(affine.center.y / 2)
             let inverseX = Int(256 / affine.scale)
             let inverseY = Int(256 / (affine.scaleY ?? affine.scale))
-            let x0 = max(0, xCenter - texture.width), x1 = min(256, xCenter + texture.width)
-            let y0 = max(0, yCenter - texture.height), y1 = min(192, yCenter + texture.height)
-            guard x0 < x1, y0 < y1 else { return }
-            for y in y0..<y1 {
-                let sy = texture.height / 2 + (((y - yCenter) * inverseY) >> 8)
-                guard (0..<texture.height).contains(sy) else { continue }
-                for x in x0..<x1 {
-                    let sx = texture.width / 2 + (((x - xCenter) * inverseX) >> 8)
-                    guard (0..<texture.width).contains(sx) else { continue }
-                    body((y * 256 + x) * 4, texture.bytes, (sy * texture.width + sx) * 4, true)
+            // NNS transforms each OBJ's centre by the cell matrix and floors it to a pixel.
+            let pieces = texture.width == 80 && texture.height == 80 ? pokepicCopyCell
+                : [(x: 0, y: 0, width: texture.width, height: texture.height)]
+            let scaleX = Int(affine.scale * 4096), scaleY = Int((affine.scaleY ?? affine.scale) * 4096)
+            for piece in pieces {
+                let pieceX = xCenter + (((piece.x + piece.width / 2 - texture.width / 2) * scaleX) >> 12)
+                let pieceY = yCenter + (((piece.y + piece.height / 2 - texture.height / 2) * scaleY) >> 12)
+                let x0 = max(0, pieceX - piece.width), x1 = min(256, pieceX + piece.width)
+                let y0 = max(0, pieceY - piece.height), y1 = min(192, pieceY + piece.height)
+                guard x0 < x1, y0 < y1 else { continue }
+                for y in y0..<y1 {
+                    let sy = piece.height / 2 + (((y - pieceY) * inverseY) >> 8)
+                    guard (0..<piece.height).contains(sy) else { continue }
+                    for x in x0..<x1 {
+                        let sx = piece.width / 2 + (((x - pieceX) * inverseX) >> 8)
+                        guard (0..<piece.width).contains(sx) else { continue }
+                        body((y * 256 + x) * 4, texture.bytes, ((piece.y + sy) * texture.width + piece.x + sx) * 4, true)
+                    }
                 }
             }
             return

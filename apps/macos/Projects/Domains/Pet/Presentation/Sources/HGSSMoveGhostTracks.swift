@@ -30,7 +30,7 @@ enum HGSSMoveGhostTracks {
             while cycle < 9, age >= slow[cycle] + 1 { age -= slow[cycle] + 1; cycle += 1 }
             var ghosts: [Ghost] = []
             for index in 0..<4 {
-                let tone = (index < 2) == actorIsPlayer ? 128 : 196
+                let tone = index < 2 ? 196 : 128
                 let amount: Double
                 let x: Int
                 let endpoint = index % 2 == 0 ? -32 : 32
@@ -57,7 +57,8 @@ enum HGSSMoveGhostTracks {
         var ghosts: [Ghost] = []
         if tick < 63 {
             let local = tick % 21
-            for delay in [2, 7, 13] {
+            // The earliest copy is composited in front (commands are back-to-front).
+            for delay in [13, 7, 2] {
                 let step = min(5, max(0, local - delay - 1))
                 let scale = Double(256 + ((12 - 256) * step) / 5) / 256
                 ghosts.append(Ghost(scale: CGSize(width: scale, height: scale), opacity: 0.75, blendAlphaA: 12, blendAlphaB: 6, usesNativeFootCorrection: true))

@@ -212,6 +212,7 @@ struct HGSSBattleScene: View {
         let assetBundle = bundle.bundleURL == Bundle.main.bundleURL ? environmentBundle : bundle
         guard let receipt = nativeReceipt else { return [] }
         let tick = frame.originalFrame ?? 0
+        guard HGSSMoveCloneTracks.isDrawn(tasks: receipt.script.tasks, at: tick) else { return [] }
         let context = cloneContext(receipt, at: tick, bundle: assetBundle)
         let samples = HGSSMoveCloneTracks.sample(events: receipt.script.clones, at: tick, context: context,
             poseAtFrame: { cloneContext(receipt, at: $0, bundle: assetBundle) }).samples
@@ -229,7 +230,9 @@ struct HGSSBattleScene: View {
                     y:clone.center.y + clone.pivot.y + (y - clone.pivot.y) * clone.scale.height)
             }
             return .init(image: image, corners: [point(-w,-h),point(w,-h),point(w,h),point(-w,h)],
-                alphaA: clone.blendAlphaA ?? 16, alphaB: clone.blendAlphaB ?? 0, mosaicSize: clone.mosaicSize, bgPriority: clone.bgPriority)
+                alphaA: clone.blendAlphaA ?? 16, alphaB: clone.blendAlphaB ?? 0, mosaicSize: clone.mosaicSize, bgPriority: clone.bgPriority,
+                doubleSizeAffine: clone.scale != CGSize(width: 1, height: 1) && clone.pivot == .zero && clone.mosaicSize == nil
+                    ? .init(center: clone.center, scale: clone.scale.width, scaleY: clone.scale.height) : nil)
         }
     }
 

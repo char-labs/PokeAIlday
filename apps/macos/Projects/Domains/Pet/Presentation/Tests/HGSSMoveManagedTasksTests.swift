@@ -5,11 +5,11 @@ import Testing
 struct HGSSMoveManagedTasksTests {
     @Test func affineCloneUsesUniformScalePackedDurationsAndSourceFootDistance() {
         let args = [1,8,10,12,10,1,589833,0]
-        #expect(HGSSMoveManagedTasks.duration(taskID:35,args:args) == 23)
+        #expect(HGSSMoveManagedTasks.duration(taskID:35,args:args) == 24)
         let first = HGSSMoveManagedTasks.frame(taskID:35,args:args,at:0,sourceFootDistanceDS:30)
         #expect(first?.slot == 0 && first?.sourceActor == false)
         #expect(first?.scale == CGSize(width:1,height:1) && first?.offset == nil)
-        let peak = HGSSMoveManagedTasks.frame(taskID:35,args:args,at:9,sourceFootDistanceDS:30)
+        let peak = HGSSMoveManagedTasks.frame(taskID:35,args:args,at:10,sourceFootDistanceDS:30)
         #expect(peak?.scale?.width == 307.0 / 256)
         #expect(peak?.offset == CGPoint(x:0,y:-12))
         #expect(peak?.blendAlphaA == 8 && peak?.blendAlphaB == 8)
@@ -71,7 +71,8 @@ struct HGSSMoveManagedTasksTests {
         #expect(first.sourceActor == false && first.offset == CGPoint(x:4,y:-2))
         let end = HGSSMoveManagedTasks.frames(taskID:26,args:[1],at:20)[0]
         #expect(end.sourceActor == true && end.offset == CGPoint(x:-80,y:40))
-        #expect(end.blendAlphaA == 30 && end.blendAlphaB == 0)
+        // The copy fades out against the second target.
+        #expect(end.blendAlphaA == 0 && end.blendAlphaB == 30)
     }
 
 }

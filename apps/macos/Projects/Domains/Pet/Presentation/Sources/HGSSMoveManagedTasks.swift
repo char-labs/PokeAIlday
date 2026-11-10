@@ -28,7 +28,7 @@ enum HGSSMoveManagedTasks {
             let packed = UInt32(truncatingIfNeeded:args[6])
             let outward = Int(packed >> 16), backward = Int(packed & 65535)
             guard outward > 0, backward > 0 else { return nil }
-            return max(1,args[5]) * (outward + backward + 4) + 1
+            return max(1,args[5]) * (outward + backward + 4) + 2
         case 63:
             guard args.count >= 6 else { return nil }
             let delta = abs((args[4] & 255) - (args[3] & 255))
@@ -60,7 +60,7 @@ enum HGSSMoveManagedTasks {
             let other = (31 * 4096 + HGSSMoveFixedMath.increment(delta:-31,count:15) * alphaStep) >> 12
             return [Pose(slot:0,sourceActor:sourceActor,
                 offset:CGPoint(x:Double(xFixed >> 12) * 2,y:Double(yFixed >> 12) * 2),
-                blendAlphaA:alpha,blendAlphaB:max(0,other))]
+                blendAlphaA:max(0,other),blendAlphaB:alpha)]
         }
         // The reference capture first shows these copies one frame after the
         // constructor, and every later update keeps that one-frame display lag.
@@ -131,7 +131,8 @@ enum HGSSMoveManagedTasks {
         var state = 0, repeats = max(1,args[5]), fixed = from * 4096, increment = 0, remaining = 0
         var pose = Pose(slot:args[7],sourceActor:args[0] == 0,
             blendAlphaA:args[1],blendAlphaB:16 - args[1])
-        for _ in 0...min(tick,duration - 1) {
+        // The managed sprite shows each affine update one frame after its callback.
+        for _ in 0...min(max(0,tick - 1),duration - 2) {
             switch state {
             case 0:
                 fixed = from * 4096; increment = HGSSMoveFixedMath.increment(delta:to - from,count:outward); remaining = outward
