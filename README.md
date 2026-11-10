@@ -56,6 +56,8 @@ Attack. CLI growth uses an increasing token cost per XP (`1,000 × level² / 25`
 
 ## Development
 
+새로 합류한 개발자는 [온보딩 안내](docs/guides/developer-onboarding.md)에서 제품과 현재 구현 범위, 개발 시작 방법을 확인할 수 있습니다.
+
 Copy `.env.example` to `.env` before starting the local PostgreSQL service.
 
 ```zsh
