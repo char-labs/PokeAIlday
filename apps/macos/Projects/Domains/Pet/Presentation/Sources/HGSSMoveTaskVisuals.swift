@@ -133,9 +133,9 @@ struct HGSSMoveTaskVisuals {
                 }
                 if task.id == 9, (52..<58).contains(age) {
                     // Source BeginPaletteFade(-8) steps by10 and applies its start immediately.
-                    let background = [0,10,16,6,0,0][age - 52]
+                    let background = [0,0,10,16,16,6][age - 52]
                     result.backgroundTint = Tint(rgb555: 32767, amount: Double(background) / 16)
-                    let battler = [0,14,2,2,1,0][age - 52]
+                    let battler = [0,14,15,16,2,1][age - 52]
                     let tint = Tint(rgb555: 32767, amount: Double(battler) / 16)
                     result.actorTint = tint; result.targetTint = tint
                 }
@@ -362,7 +362,8 @@ struct HGSSMoveTaskVisuals {
                     result.actorOpacity = sample.actorHidden ? 0 : 1
                 }
             case 59:
-                if let sample = HGSSMoveTailGlowTracks.frame(at:min(age,HGSSMoveTailGlowTracks.duration - 1)) {
+                // The 3D Pokepic shows each callback's position one frame after the OBJ copies.
+                if let sample = HGSSMoveTailGlowTracks.frame(at:min(age - 1,HGSSMoveTailGlowTracks.duration - 1)) {
                     result.actorOffset.x += sample.actorOffset.x; result.actorOffset.y += sample.actorOffset.y
                 }
             case 77:
@@ -389,7 +390,9 @@ struct HGSSMoveTaskVisuals {
                     else { result.targetOffset.x += sample.offset.x }
                 }
             case 43:
-                guard age < 9 else { continue }
+                // The 3D Pokepic shows each callback's squash one frame later.
+                let age = age - 1
+                guard age >= 0, age < 9 else { continue }
                 let outward = age < 5
                 let count = outward ? 4 : 3
                 let steps = outward ? min(4,age + 1) : min(3,age - 4)

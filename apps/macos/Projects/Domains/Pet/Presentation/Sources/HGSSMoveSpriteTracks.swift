@@ -42,7 +42,7 @@ enum HGSSMoveSpriteTracks {
         case 12:
             let frames = max(0, (animationDuration - 55 + 1) / 2)
             return 6 * (max(9, frames) + 1) + 22 + frames + 2
-        case 17: return task.arguments.count >= 4 ? max(1, task.arguments[2]) + 1 : nil
+        case 17: return task.arguments.count >= 4 ? max(1, task.arguments[2]) : nil
         case 18: return fakeOutFadeOut(animationDuration: animationDuration) + 11
         case 19: return 61
         case 20: return 57
@@ -129,26 +129,29 @@ enum HGSSMoveSpriteTracks {
             let arc = floor(cos(radians) * (returning ? -32 : 32)) * 2
             return [Sample(position: .init(x: coordinate(start.x, end.x), y: coordinate(start.y, end.y) + arc), tick: age - 8)]
         case 7:
-            guard age < 42 else { return [] }
+            guard age < 41 else { return [] }
             let step = min(32, age + 1)
             // Source converts .5→1.2 into fx8 before the 32-update interpolation.
             let from = 128, to = 307
             let scale = Double((from * 4096 + HGSSMoveFixedMath.increment(delta:to - from,count:32) * step) >> 12) / 256
             let rise = attackerIsPlayer ? -24 : 8
             let dy = (HGSSMoveFixedMath.increment(delta:rise,count:32) * step) >> 12
-            let alpha = age <= 32 ? 1 : max(0, 1 - Double(age - 32) / 8)
+            // The fade-out shows one frame ahead of the callback count on the reference capture.
+            let fade = age - 31
+            let alpha = fade <= 0 ? 1 : max(0, 1 - Double(fade) / 8)
             return [Sample(position: .init(x: actor.x + side * 64, y: actor.y + Double(dy) * 2),
                 tick: age * 2, scaleX: scale, scaleY: scale, opacity: alpha,
-                blendAlphaA: age <= 32 ? 31 : max(0, 16 - (age - 32) * 2),
-                blendAlphaB: age <= 32 ? 26 : min(16, 14 + (age - 32) / 4))]
+                blendAlphaA: fade <= 0 ? 31 : max(0, 16 - fade * 2),
+                blendAlphaB: fade <= 0 ? 26 : min(16, 14 + fade / 4))]
         case 8:
             guard let frame = HGSSMoveForesightTracks.frame(at: age), frame.spriteVisible else { return [] }
             return [Sample(position: CGPoint(x: target.x + frame.offset.x, y: target.y + frame.offset.y),
                 opacity: frame.alphaA.map { Double($0) / 16 } ?? 1,
                 blendAlphaA: frame.alphaA, blendAlphaB: frame.alphaB)]
         case 9:
-            guard age < 82 else { return [] }
-            if age >= 61, age < 81, ((age - 61) / 5) % 2 == 0 { return [] }
+            // Blink phase and the locked-on sequence start are measured on the reference capture.
+            guard age < 83 else { return [] }
+            if age >= 63, age < 83, ((age - 63) / 5) % 2 == 0 { return [] }
             let starts = [18,25,32,39]
             let deltas = [(80,80),(0,-80),(-80,80),(40,-40)]
             var x = -40, y = -40
@@ -157,7 +160,7 @@ enum HGSSMoveSpriteTracks {
                 x += deltas[index].0 * step / 4; y += deltas[index].1 * step / 4
             }
             return [Sample(position: .init(x: target.x + Double(x) * 2, y: target.y + Double(y) * 2),
-                sequence: age >= 43 ? 1 : 0, tick: max(0, age - 43), blendAlphaA: 31, blendAlphaB: 26)]
+                sequence: age >= 43 ? 1 : 0, tick: max(0, age - 43) * 2, blendAlphaA: 31, blendAlphaB: 26)]
         case 11:
             let fadeOut = meanLookFadeOut(animationDuration: animationDuration)
             guard age < fadeOut + 10 else { return [] }
@@ -231,7 +234,8 @@ enum HGSSMoveSpriteTracks {
                                           y: target.y - (second ? 48 : 32)),
                            tick: 0, scaleX: scale, scaleY: scale)]
         case 17:
-            let args = task.arguments, count = max(1, args[2])
+            // The OBJ shows each callback's pose one display frame ahead of the callback count.
+            let args = task.arguments, count = max(1, args[2]), age = age + 1
             let step = min(count, age + 1)
             func linear(_ a: Double, _ b: Double) -> Double {
                 let from = Int(a / 2), to = Int(b / 2)
@@ -246,14 +250,15 @@ enum HGSSMoveSpriteTracks {
             let rotationIndex = rotationStart + (HGSSMoveFixedMath.increment(delta:rotationEnd - rotationStart,count:10) >> 12) * min(10, age)
             return [Sample(position: .init(x: linear(actor.x, target.x + Double(args[0]) * 2 * side),
                                           y: linear(actor.y, target.y + Double(args[1]) * 2 * side) + arc),
-                           tick: age + 2, rotation: Double(rotationIndex) * 360 / 65536)]
+                           tick: age + 1, rotation: Double(rotationIndex) * 360 / 65536)]
         case 18:
             let outStart = fakeOutFadeOut(animationDuration: animationDuration)
             let alpha: Double
-            if age <= 1 { alpha = 0 }
-            else if age < 10 { alpha = min(1, Double(age - 1) / 8) }
-            else if age < outStart { alpha = 1 }
-            else { alpha = max(0, 1 - Double(age - outStart) / 8) }
+            // Measured on the reference capture: both ramps lead the callback count by two frames.
+            if age < 1 { alpha = 0 }
+            else if age < 8 { alpha = min(1, Double(age + 1) / 8) }
+            else if age < outStart - 2 { alpha = 1 }
+            else { alpha = max(0, 1 - Double(age + 2 - outStart) / 8) }
             return [Sample(position: target, tick: age * 2, opacity: alpha)]
         case 19:
             let alpha = age <= 44 ? Double(min(15, age + 1)) / 16 : max(0, Double(59 - age) / 16)
@@ -327,9 +332,10 @@ enum HGSSMoveSpriteTracks {
                 let counter = initialCounter + age + 1
                 guard counter < 160 else { return nil }
                 let step = (index + (attackerIsPlayer ? 1 : 2)) * 2
-                return Sample(position: .init(x: coordinate(actor.x, target.x, step: step),
-                    y: coordinate(actor.y, target.y, step: step)),
-                    tick: max(0, counter - 31), scaleX: index % 2 == 1 ? -1 : 1)
+                let x = coordinate(actor.x, target.x, step: step), y = coordinate(actor.y, target.y, step: step)
+                // The reference capture draws the roots on the player's half behind the back picture.
+                return Sample(position: .init(x: x, y: y),
+                    tick: max(0, counter - 31), scaleX: index % 2 == 1 ? -1 : 1, behindActor: y >= 160 && x <= 256)
             }
         case 26:
             let pose = swallowFrames[age]

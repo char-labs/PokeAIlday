@@ -29,7 +29,7 @@ struct HGSSMoveTailGlowTracksTests {
         #expect(!hidden.clone0Visible)
         #expect(near.clone0Center.x == 64)
         #expect(near.clone0Center.y == 234)
-        let end = try #require(HGSSMoveRolePlayTracks.frame(at: 35, actorIsPlayer: false, actorCenter: .init(x: 384, y: 100), targetActorFacingYOffsetDS: 0))
+        let end = try #require(HGSSMoveRolePlayTracks.frame(at: 36, actorIsPlayer: false, actorCenter: .init(x: 384, y: 100), targetActorFacingYOffsetDS: 0))
         #expect(end.clone2PaletteAmount == 0)
         #expect(end.clone0Center.x == 448)
         #expect(end.clone0BGPriority == 2)

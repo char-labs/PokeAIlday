@@ -19,7 +19,9 @@ struct HGSSMoveExtrasensoryTracks {
         guard taskID == 37, age >= 1, targetCenterDS.y.isFinite else { return nil }
         let age = age - 1
         var offsets = [Int](repeating: 0, count: 192)
-        let active = age < 54
+        // The last callback's rows are never shown: the next callback clears BG2 at once,
+        // while the restored Pokepic appears one frame later.
+        let active = age < 53
         if active {
             let stage = age / 18, baseline = Int(targetCenterDS.y), top = baseline - 40
             let first = max(0, top - 8), end = min(192, top + 88)
@@ -32,10 +34,10 @@ struct HGSSMoveExtrasensoryTracks {
                     let sine = Int(HGSSParticleSimulation.sine(angle))
                     let wave = (sine * bandAmplitude + 2048) >> 24
                     let slope = ((row - baseline) * shear) / 10
-                    offsets[(row + 191) % 192] = wave + slope
+                    offsets[row] = wave + slope
                 }
             }
         }
-        return Sample(scanlineXDS: offsets, targetHidden: active && !targetUsesSubstitute, completed: !active)
+        return Sample(scanlineXDS: offsets, targetHidden: age < 54 && !targetUsesSubstitute, completed: !active)
     }
 }

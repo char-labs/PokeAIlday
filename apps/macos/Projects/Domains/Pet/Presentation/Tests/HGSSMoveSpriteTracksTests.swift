@@ -21,7 +21,10 @@ struct HGSSMoveSpriteTracksTests {
         #expect(samples.count == 1)
         #expect(samples[0].position.y < 145)
         #expect(samples[0].rotation != 0)
-        #expect(HGSSMoveSpriteTracks.duration(for: task, animationDuration: 100) == 11)
+        // The OBJ leads the callback count by one frame, so the last pose is callback 9.
+        #expect(HGSSMoveSpriteTracks.duration(for: task, animationDuration: 100) == 10)
+        #expect(HGSSMoveSpriteTracks.samples(for: task, at: 10, actor: .init(x: 100, y: 200),
+            target: .init(x: 300, y: 100), animationDuration: 1).isEmpty)
     }
 
     @Test func angryMarkPopsOnBothSidesWithSourceHold() {
@@ -77,7 +80,10 @@ struct HGSSMoveSpriteTracksTests {
         let face = HGSSMoveSpriteTracks.samples(for: task, at: 31, actor: actor, target: .zero, animationDuration: 1)
         #expect(face[0].position == CGPoint(x: 164, y: 152))
         #expect(face[0].scaleY == 307.0 / 256)
-        #expect(face[0].tick == 62)
+        #expect(face[0].tick == 62 && face[0].opacity == 1)
+        // The fade-out starts one frame ahead of the callback count.
+        #expect(HGSSMoveSpriteTracks.samples(for: task, at: 32, actor: actor, target: .zero, animationDuration: 1)[0].opacity == 7.0 / 8)
+        #expect(HGSSMoveSpriteTracks.samples(for: task, at: 41, actor: actor, target: .zero, animationDuration: 1).isEmpty)
         let stretch = HGSSMoveTaskVisuals.frame(tasks: [task], at: 12)
         #expect(stretch.actorScale.height == 1.5) // SDK FX_Div rounds the fx12 increment.
         #expect(stretch.actorScale.width == 1 && stretch.targetScale.height == 1)
@@ -137,10 +143,18 @@ struct HGSSMoveSpriteTracksTests {
         let lock = HGSSMoveSpriteTracks.samples(for: task, at: 44, actor: .zero, target: target, animationDuration: 1)
         #expect(wait[0].position == CGPoint(x: 220, y: 20))
         #expect(first[0].position == CGPoint(x: 380, y: 180))
-        #expect(lock[0].position == target && lock[0].sequence == 1 && lock[0].tick == 1)
-        #expect(HGSSMoveSpriteTracks.samples(for: task, at: 61, actor: .zero, target: target, animationDuration: 1).isEmpty)
-        #expect(!HGSSMoveSpriteTracks.samples(for: task, at: 66, actor: .zero, target: target, animationDuration: 1).isEmpty)
-        #expect(HGSSMoveTaskVisuals.frame(tasks: [task], at: 54).backgroundTint?.amount == 1)
+        // The locked sequence advances two animation ticks per frame.
+        #expect(lock[0].position == target && lock[0].sequence == 1 && lock[0].tick == 2)
+        #expect(!HGSSMoveSpriteTracks.samples(for: task, at: 62, actor: .zero, target: target, animationDuration: 1).isEmpty)
+        #expect(HGSSMoveSpriteTracks.samples(for: task, at: 63, actor: .zero, target: target, animationDuration: 1).isEmpty)
+        #expect(HGSSMoveSpriteTracks.samples(for: task, at: 67, actor: .zero, target: target, animationDuration: 1).isEmpty)
+        #expect(!HGSSMoveSpriteTracks.samples(for: task, at: 68, actor: .zero, target: target, animationDuration: 1).isEmpty)
+        #expect(!HGSSMoveSpriteTracks.samples(for: task, at: 82, actor: .zero, target: target, animationDuration: 1).isEmpty)
+        // Measured white blend: the background peaks one frame after the battlers.
+        #expect(HGSSMoveTaskVisuals.frame(tasks: [task], at: 53).backgroundTint?.amount == 0)
+        #expect(HGSSMoveTaskVisuals.frame(tasks: [task], at: 53).actorTint?.amount == 14.0 / 16)
+        #expect(HGSSMoveTaskVisuals.frame(tasks: [task], at: 55).backgroundTint?.amount == 1)
+        #expect(HGSSMoveTaskVisuals.frame(tasks: [task], at: 55).actorTint?.amount == 1)
     }
 
     @Test func batonPassUsesBothOriginalSequenceDurationsThenShrinksAndDeparts() {
@@ -475,22 +489,24 @@ struct HGSSMoveSpriteTracksTests {
     @Test func fakeOutImmediatelyStretchesTargetThenReturnsWithSourceFootCorrection() {
         #expect(HGSSMoveTaskVisuals.duration(taskID:43,args:[]) == 10)
         let task = HGSSMoveScript.TaskEvent(frame:0,id:43,arguments:[],duration:10)
-        let peak = HGSSMoveTaskVisuals.frame(tasks:[task],at:3,targetFootDistanceDS:30)
+        // The 3D Pokepic shows each callback's squash one frame later.
+        #expect(HGSSMoveTaskVisuals.frame(tasks:[task],at:0,targetFootDistanceDS:30).targetScale == CGSize(width:1,height:1))
+        let peak = HGSSMoveTaskVisuals.frame(tasks:[task],at:4,targetFootDistanceDS:30)
         #expect(peak.targetScale == CGSize(width:179.0 / 256,height:3))
         #expect(peak.targetOffset == CGPoint(x:0,y:-120) && !peak.targetAnchorsFeet)
-        let reverse = HGSSMoveTaskVisuals.frame(tasks:[task],at:5,targetFootDistanceDS:30)
+        let reverse = HGSSMoveTaskVisuals.frame(tasks:[task],at:6,targetFootDistanceDS:30)
         #expect(reverse.targetScale.height < 3 && reverse.targetScale.height > 2)
-        let clean = HGSSMoveTaskVisuals.frame(tasks:[task],at:9,targetFootDistanceDS:30)
+        let clean = HGSSMoveTaskVisuals.frame(tasks:[task],at:10,targetFootDistanceDS:30)
         #expect(clean.targetScale == CGSize(width:1,height:1) && clean.targetOffset == .zero)
     }
 
     @Test func newHelperBodyTracksPreserveEndpointsAndSourceDurations() {
         #expect(HGSSMoveTaskVisuals.duration(taskID:56,args:[]) == 2)
         #expect(HGSSMoveTaskVisuals.duration(taskID:59,args:[]) == 22)
-        #expect(HGSSMoveTaskVisuals.duration(taskID:70,args:[]) == 36)
+        #expect(HGSSMoveTaskVisuals.duration(taskID:70,args:[]) == 38)
         #expect(HGSSMoveTaskVisuals.duration(taskID:77,args:[0,2,3]) == 5)
         let glow = HGSSMoveScript.TaskEvent(frame:0,id:59,arguments:[],duration:22)
-        #expect(HGSSMoveTaskVisuals.frame(tasks:[glow],at:3).actorOffset.x == 96)
+        #expect(HGSSMoveTaskVisuals.frame(tasks:[glow],at:4).actorOffset.x == 96)
         #expect(HGSSMoveTaskVisuals.frame(tasks:[glow],at:100).actorOffset.x == 0)
         let baton = HGSSMoveScript.TaskEvent(frame:0,id:77,arguments:[0,2,3],duration:5)
         let initial = HGSSMoveTaskVisuals.frame(tasks:[baton],at:0,actorPoint:CGPoint(x:128,y:224))

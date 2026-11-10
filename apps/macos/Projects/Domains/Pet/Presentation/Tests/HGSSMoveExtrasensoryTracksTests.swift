@@ -20,6 +20,7 @@ struct HGSSMoveExtrasensoryTracksTests {
     @Test func clippedTopRowsWrapHBlankWriteAndSubstituteVisibility() throws {
         let frame = try #require(HGSSMoveExtrasensoryTracks.sample(taskID: 37, at: 1, targetCenterDS: CGPoint(x: 192, y: 32), targetUsesSubstitute: true))
         #expect(!frame.targetHidden)
-        #expect(frame.scanlineXDS[191] != 0)
+        #expect(frame.scanlineXDS[0] != 0 && frame.scanlineXDS[79] != 0)
+        #expect(frame.scanlineXDS[80...].allSatisfy { $0 == 0 })
     }
 }

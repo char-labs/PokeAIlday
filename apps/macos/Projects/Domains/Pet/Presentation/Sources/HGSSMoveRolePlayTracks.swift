@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// Native70:0222B640/0222B4E0 and palette task02222E74.
 struct HGSSMoveRolePlayTracks {
-    static let duration = 36
+    static let duration = 38
     struct Frame: Equatable {
         let clone0Visible: Bool
         let clone0Scale: CGSize
@@ -27,8 +27,10 @@ struct HGSSMoveRolePlayTracks {
         let x = actorCenter.x - CGFloat(32 * actorSign * 2)
         let y = ((actorIsPlayer ? 112 : 48) + targetActorFacingYOffsetDS) * 2
         let alpha = min(15, age + 1)
-        let fade0 = min(15, age)
-        let fade2 = age < 20 ? min(15, age) : max(0, 15 - (age - 20))
+        // Measured on the reference capture: both palette fades reach the display one
+        // frame after their callback, and the return fade starts at callback 22.
+        let fade0 = min(15, max(0, age - 1))
+        let fade2 = age < 22 ? fade0 : max(0, 15 - (age - 21))
         // FB78 is a literal zero in the pinned source, so X never mirrors here.
         return Frame(clone0Visible: age < 19, clone0Scale: CGSize(width: Double(sx), height: Double(sy)),
                      clone0Center: CGPoint(x: x, y: CGFloat(y)), clone0PaletteAmount: fade0,

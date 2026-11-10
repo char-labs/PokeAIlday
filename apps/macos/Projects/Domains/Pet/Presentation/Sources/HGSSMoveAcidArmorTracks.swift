@@ -27,37 +27,41 @@ enum HGSSMoveAcidArmorTracks {
         var xs = Array(repeating:-left,count:192)
         var ys = Array(repeating:-top,count:192)
         let side = attackerIsPlayer ? 1 : -1
-        if age <= 41, first <= last {
-            //C870 runs once directly in the constructor. Its read/modify/write
-            //uses the previous scanline slot, wrapping row0 to row191.
+        // The constructor's scanline writes are not latched for its own frame.
+        if (1...41).contains(age), first <= last {
+            // C870 runs once directly in the constructor. It writes row r to
+            // buffer slot r - 1, and the HBlank DMA applies slot i to line i + 1.
             let updates = min(24,age + 1)
             let x = (HGSSMoveFixedMath.increment(delta:80 * side,count:24) * updates) >> 12
             let y = (HGSSMoveFixedMath.increment(delta:40,count:24) * updates) >> 12
             for row in first...last {
-                let destination = (row + 191) % 192
-                xs[destination] = -left - ((first + 40 - row) * x) / 100
-                ys[destination] = -top - ((last - row) * y) / 100
+                xs[row] = -left - ((first + 40 - row) * x) / 100
+                ys[row] = -top - ((last - row) * y) / 100
             }
-            //14CBC executes after the native owner (owner priority+1).
-            //14C60 precomputes a192-entry sine table, using FX_Mul rounding
-            //followed by the source arithmetic integer conversion.
-            let phase = ((age * 80) % 19200) / 100
-            for row in first...last {
+            // sub_02014CBC executes after the native owner (owner priority+1) and
+            // adds its 192-entry sine table to slots first...last. sub_02014C60
+            // precomputes the table with FX_Mul rounding followed by the source
+            // arithmetic integer conversion.
+            // Its first run is one frame after the owner's constructor.
+            let phase = (((age - 1) * 80) % 19200) / 100
+            for row in first...min(last,190) {
                 let index = (phase + row - first) % 192
                 let angle = (index * 910) & 65535
                 let wave = Int(floor((HGSSParticleSimulation.sine(angle) * Double(side * 32768) + 2048) / 4096 / 4096))
-                xs[row] += wave
+                xs[row + 1] += wave
             }
         }
         let a: Int, b: Int
-        if age <= 24 { a = 31; b = 0 }
-        else if age <= 41 {
-            let n = min(16,age - 24)
+        // BLDALPHA is a direct register write; it leads the latched scanline buffer by one frame.
+        let blendAge = age + 1
+        if blendAge <= 24 { a = 31; b = 0 }
+        else if blendAge <= 41 {
+            let n = min(16,blendAge - 24)
             a = max(0,(31 * 4096 + HGSSMoveFixedMath.increment(delta:-31,count:16) * n) >> 12)
             b = (HGSSMoveFixedMath.increment(delta:31,count:16) * n) >> 12
-        } else if age <= 50 { a = 0; b = 31 }
+        } else if blendAge <= 50 { a = 0; b = 31 }
         else {
-            let n = min(16,age - 50)
+            let n = min(16,blendAge - 50)
             a = (HGSSMoveFixedMath.increment(delta:31,count:16) * n) >> 12
             b = max(0,(31 * 4096 + HGSSMoveFixedMath.increment(delta:-31,count:16) * n) >> 12)
         }

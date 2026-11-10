@@ -177,11 +177,13 @@ struct HGSSMoveScript: Decodable {
                 guard let linked = task.emitterEventIndex, let end = ends[linked],
                       let travel = Self.taskDuration(id: task.id, arguments: task.arguments) else {
                     let end = task.frame + task.duration
+                    // Frenzy Plant's root sprite task is also observed one pass late.
+                    if waitForTaskRetirement, task.sprite, [7, 24].contains(task.id), task.duration > 0 { return end + 1 }
                     guard waitForTaskRetirement, !task.sprite, task.duration > 0 else { return end }
                     // The VM observes these tasks' final callbacks on the next pass.
                     // The native palette constructor skips partner selectors in singles.
                     let hasPaletteTarget = context.doubleBattle || ![4, 16].contains(task.arguments.first ?? 0)
-                    let observesRetirement = [4, 5, 6, 10, 11, 13, 15, 19, 30, 36, 50, 51, 60].contains(task.id) || (task.id == 34 && hasPaletteTarget)
+                    let observesRetirement = [4, 5, 6, 10, 11, 13, 15, 19, 30, 36, 50, 51, 53, 60, 68].contains(task.id) || (task.id == 34 && hasPaletteTarget)
                     return end + (observesRetirement ? 1 : 0)
                 }
                 return max(task.frame + travel, end + 1)
