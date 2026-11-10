@@ -178,12 +178,12 @@ struct HGSSMoveScript: Decodable {
                       let travel = Self.taskDuration(id: task.id, arguments: task.arguments) else {
                     let end = task.frame + task.duration
                     // Frenzy Plant's root sprite task is also observed one pass late.
-                    if waitForTaskRetirement, task.sprite, [7, 24].contains(task.id), task.duration > 0 { return end + 1 }
+                    if waitForTaskRetirement, task.sprite, [1, 7, 12, 19, 24].contains(task.id), task.duration > 0 { return end + 1 }
                     guard waitForTaskRetirement, !task.sprite, task.duration > 0 else { return end }
                     // The VM observes these tasks' final callbacks on the next pass.
                     // The native palette constructor skips partner selectors in singles.
                     let hasPaletteTarget = context.doubleBattle || ![4, 16].contains(task.arguments.first ?? 0)
-                    let observesRetirement = [4, 5, 6, 10, 11, 13, 15, 19, 30, 36, 50, 51, 53, 60, 68].contains(task.id) || (task.id == 34 && hasPaletteTarget)
+                    let observesRetirement = [4, 5, 6, 10, 11, 13, 14, 15, 19, 20, 30, 31, 36, 50, 51, 53, 60, 68].contains(task.id) || (task.id == 34 && hasPaletteTarget)
                     return end + (observesRetirement ? 1 : 0)
                 }
                 return max(task.frame + travel, end + 1)
@@ -450,7 +450,8 @@ struct HGSSMoveScript: Decodable {
             guard !arguments.isEmpty else { return nil }
             return max(0, arguments[0] & 65535) + 2
         case 78:
-            return arguments.first == 0 ? 3 : max(0, arguments.first ?? 3)
+            // Move 425's capture resumes one frame after the requested count.
+            return arguments.first == 0 ? 3 : max(0, arguments.first ?? 2) + 1
         default:
             return HGSSMoveTaskVisuals.duration(taskID: id, args: arguments)
                 ?? HGSSMoveAffineTasks.duration(id: id, args: arguments)

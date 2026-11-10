@@ -93,11 +93,12 @@ struct HGSSMoveBackgrounds: Decodable {
         var alpha: HGSSMoveScreenTracks.AlphaSample?
         var tintAmount = 0.0
         if kind == 0, let event, let configuration = Self.configuration(event) {
-            alpha = HGSSMoveScreenTracks.alpha0(configuration: configuration, at: elapsed, returning: returning)
+            // The capture shows each coefficient update one display frame earlier than the VM clock.
+            alpha = HGSSMoveScreenTracks.alpha0(configuration: configuration, at: elapsed + 1, returning: returning)
             underlay = returning ? oldResource : nil
             if !returning && elapsed < 2 { resource = nil }
             let completion = HGSSMoveScreenTracks.alpha0Completion(configuration: configuration, returning: returning)
-            if returning && elapsed >= completion + 2 { alpha = nil; underlay = nil }
+            if returning && elapsed >= completion + 1 { alpha = nil; underlay = nil }
         } else if kind == 1 {
             if let event, let config = Self.configuration(event),
                let transition = HGSSMoveScreenTracks.palette1(speed: returning ? config.fadeOutSpeed : config.fadeInSpeed, returning: returning, at: elapsed) {
@@ -107,7 +108,10 @@ struct HGSSMoveBackgrounds: Decodable {
         }
         let setting = event?.variables[7, default: 0] ?? 0
         let flipped = Self.mirrored(setting: setting, actorIsPlayer: actorIsPlayer, targetIsActor: targetIsActor)
-        let motion = Self.motion(events: started, at: frame, actorIsPlayer: actorIsPlayer, targetIsActor: targetIsActor)
+        // A velocity written on VM tick n already moves the step displayed on tick n-1 (see motion()).
+        let motionEvents = events.filter { $0.frame <= frame
+            || ($0.opcode == 17 && $0.arguments.count == 2 && $0.arguments[0] < 2 && $0.frame - 1 <= frame) }
+        let motion = Self.motion(events: motionEvents, at: frame, actorIsPlayer: actorIsPlayer, targetIsActor: targetIsActor)
         let cycle = motion.palette.flatMap { paletteCatalog?.cycles[String($0.group)] }
         let colors = motion.palette.flatMap { state in cycle?.palette(at: (state.stop.map { min(frame, $0 - 1) } ?? frame) - state.start) }
         let underlayVariant = Self.mirrored(setting: prior?.variables[7, default: 0] ?? 0, actorIsPlayer: actorIsPlayer, targetIsActor: targetIsActor) ? 1 : 0

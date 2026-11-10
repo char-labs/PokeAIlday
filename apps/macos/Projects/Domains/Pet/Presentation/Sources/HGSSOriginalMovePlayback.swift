@@ -92,7 +92,7 @@ struct HGSSOriginalMovePlayback {
         self.spriteCatalog = spriteCatalog; self.backgroundCatalog = backgroundCatalog; targetIsActor = source.targetsActor
         self.actorPoint = actorPoint; self.targetPoint = targetPoint; self.actorIsPlayer = actorIsPlayer
         let programs = Dictionary(uniqueKeysWithValues: catalog.programs.compactMap { key, value in Int(key).map { ($0, value) } })
-        var script = source.playback(programs: catalog.programs,
+        let script = source.playback(programs: catalog.programs,
             context: HGSSMoveScript.Context(attackerIsPlayer: actorIsPlayer, animationFlags: animationVariant,
                 targetIsActor: source.targetsActor, actorFootDistanceDS: actorFootDistanceDS, targetFootDistanceDS: targetFootDistanceDS), spriteDuration: { task in
                 guard let resource = spriteCatalog?.resource(for: task.spriteResources) else { return nil }
@@ -110,18 +110,6 @@ struct HGSSOriginalMovePlayback {
                 Self.simulate(script: prefix, programs: programs, actorIsPlayer: actorIsPlayer,
                     targetIsActor: source.targetsActor).motion.emitterEndFrames
             })
-        if sourceScriptID == 413 {
-            // The projectile and impact effects reach the display on the next
-            // callback. Keep the VM command and completion clocks as recorded.
-            let impactFrames = Set(script.emitters.filter { (5...9).contains($0.emitterIndex) }.map(\.frame))
-            for index in script.emitters.indices where [0, 1, 5, 6, 7, 8, 9].contains(script.emitters[index].emitterIndex) {
-                script.emitters[index].frame += 1
-            }
-            for index in script.tasks.indices where !script.tasks[index].sprite
-                && [34, 36].contains(script.tasks[index].id) && impactFrames.contains(script.tasks[index].frame) {
-                script.tasks[index].frame += 1
-            }
-        }
         self.script = script
         self.programs = programs
         var notes = script.diagnostics

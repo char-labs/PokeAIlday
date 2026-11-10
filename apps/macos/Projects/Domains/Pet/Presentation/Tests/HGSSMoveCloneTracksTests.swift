@@ -42,11 +42,13 @@ struct HGSSMoveCloneTracksTests {
         let events = [Tracks.Event(frame: 0, opcode: 58, args: [0, 0, 0, 0]),
                       .init(frame: 0, opcode: 58, args: [1, 0, 1, 0]),
                       .init(frame: 2, opcode: 38, args: [1, 16, 0, 7, 15, 4], nativeTask: true)]
-        #expect(Tracks.duration(taskID: 38, args: events[2].args) == 5)
+        #expect(Tracks.duration(taskID: 38, args: events[2].args) == 6)
         let first = Tracks.sample(events: events, at: 2, context: context).samples
         #expect(first[0].blendAlphaA == 16 && first[0].blendAlphaB == 7)
         #expect(first[1].blendAlphaA == nil)
-        let middle = try #require(Tracks.sample(events: events, at: 4, context: context).samples.first)
+        // Measured on the move 413 capture: the creation frame shows the start value and
+        // every later frame is one step ahead of its age.
+        let middle = try #require(Tracks.sample(events: events, at: 3, context: context).samples.first)
         #expect(middle.blendAlphaA == 8 && middle.blendAlphaB == 11)
         let end = try #require(Tracks.sample(events: events, at: 40, context: context).samples.first)
         #expect(end.blendAlphaA == 0 && end.blendAlphaB == 15)
@@ -124,7 +126,7 @@ struct HGSSMoveCloneTracksTests {
         let events = [Tracks.Event(frame:0,opcode:58,args:[0,0,0,2]),
                       .init(frame:0,opcode:58,args:[0,0,1,3]),
                       .init(frame:2,opcode:59,args:[],nativeTask:true)]
-        let samples = Tracks.sample(events:events,at:8,context:context).samples
+        let samples = Tracks.sample(events:events,at:9,context:context).samples
         #expect(samples[0].center.x == context.actor.center.x + 96)
         #expect(samples[1].center.x < samples[0].center.x)
         #expect(samples.allSatisfy { $0.paletteTone == 196 && $0.bgPriority == 2 })

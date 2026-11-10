@@ -91,7 +91,7 @@ struct HGSSMoveCloneTracks {
         default: break
         }
         if [17, 23, 26, 35, 63].contains(taskID) { return HGSSMoveManagedTasks.duration(taskID: taskID, args: args) }
-        if taskID == 38 { return args.count >= 6 ? max(0, args[5] & 65535) + 1 : nil }
+        if taskID == 38 { return args.count >= 6 ? max(0, args[5] & 65535) + 2 : nil }
         if taskID == 75, (args.dropFirst(5).first ?? 0) != 0 { return HGSSMoveDarkVoidTracks.duration(args:args) }
         guard taskID == 75, args.count >= 5 else { return nil }
         if args[4] == 2 || args[4] == 3 { return 0 } // Doubles-only copies are hidden in singles.
@@ -148,7 +148,8 @@ struct HGSSMoveCloneTracks {
                 }
                 if clone.translucent, let event = alphaEvent, ![17, 23, 26, 32, 55, 59, 70].contains(event.opcode) {
                     let a = event.args, steps = event.opcode == 35 ? 0 : max(0, a[5] & 65535)
-                    let age = min(steps, max(0, time - event.frame))
+                    // Task 38 steps on the frame it is created; the display shows that from the next frame.
+                    let age = min(steps, max(0, time - event.frame) + (event.opcode == 38 && time > event.frame ? 1 : 0))
                     func coefficient(_ start: Int, _ end: Int) -> Int {
                         guard steps > 0 else { return max(0, start) }
                         let delta = HGSSMoveFixedMath.increment(delta: end - start, count: steps)
@@ -187,7 +188,7 @@ struct HGSSMoveCloneTracks {
                             clone.sample.scale = value.cloneScale
                         }
                     case 59:
-                        if let value = HGSSMoveTailGlowTracks.frame(at:min(age,HGSSMoveTailGlowTracks.duration - 1)), value.cloneOffsets.indices.contains(slot) {
+                        if let value = HGSSMoveTailGlowTracks.frame(at:min(max(0,age - 1),HGSSMoveTailGlowTracks.duration - 1)), value.cloneOffsets.indices.contains(slot) {
                             let origin = pose(clone.sample.source,at:event.frame).center, offset = value.cloneOffsets[slot]
                             clone.sample.center = CGPoint(x:origin.x + offset.x,y:origin.y + offset.y)
                             clone.sample.paletteTone = value.paletteTone; clone.sample.bgPriority = value.bgPriority
@@ -274,6 +275,10 @@ struct HGSSMoveCloneTracks {
                    let mosaic = HGSSMoveMosaicTracks.sample(taskID: 69, args: event.args, at: time - event.frame + 1) {
                     clone.sample.mosaicSize = CGSize(width: mosaic.width, height: mosaic.height)
                 }
+                // The rising task's cleanup frame is captured without the copy (move 144).
+                if clone.mosaicEnabled, let event = mosaicEvent, Int(Int16(truncatingIfNeeded: event.args[1])) > 0,
+                   let duration = HGSSMoveMosaicTracks.duration(taskID: 69, args: event.args),
+                   time - event.frame + 1 == duration { clone.sample.visible = false }
                 if let event = clone.windowEvent,
                    let window = HGSSMoveObjectWindowTracks.sample(taskID:event.opcode,args:event.args,at:time - event.frame) {
                     if window.clonesHidden { clone.sample.visible = false }
