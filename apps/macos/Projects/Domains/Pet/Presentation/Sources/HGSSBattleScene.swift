@@ -548,8 +548,10 @@ private extension HGSSBattleScene {
             let selfTarget = receipt?.targetIsActor == true
             let selectedByAffine = back == actor ? affineSelectors & 2 != 0 || (selfTarget && affineSelectors & 8 != 0)
                 : !selfTarget && affineSelectors & 8 != 0
+            // PokepicManager_DrawAll always submits an integer quad: (80 * affine) >> 8
+            // wide and tall, starting at centre - size / 2.
             let integerQuad = crop == nil && angle == 0
-                && (selectedByAffine || (back == actor && integerActorPose))
+                && (scaleY == 0 || selectedByAffine || (back == actor && integerActorPose))
             let corners: [CGPoint]
             if integerQuad {
                 let w = Int(rect.width * scale.width), h = Int(rect.height * scale.height)
@@ -563,7 +565,7 @@ private extension HGSSBattleScene {
             }
             commands.append(.init(image: image, corners: corners,
                 z: (back == actor ? frame.originalVisuals?.actorZ : frame.originalVisuals?.targetZ) ?? (back ? -512 : -640),
-                polygonID: back ? 0 : 1, alpha: alpha, samplesAtPixelOrigin: integerQuad || nativeRotation))
+                polygonID: back ? 0 : 1, alpha: alpha))
             // ov12_022612A4 leaves back-picture shadow.palSlot=0. Only front
             // pictures receive the source species shadow palette/size/alignment.
             if !back, crop == nil, let species = KantoSpecies.species(named: pokemon.battleAppearanceName),

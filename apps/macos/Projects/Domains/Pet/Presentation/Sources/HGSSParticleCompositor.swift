@@ -12,7 +12,6 @@ struct HGSSParticleCompositor {
         let z: Int
         let polygonID: Int
         var alpha: Int = 31
-        var samplesAtPixelOrigin = false
     }
 
     /// NNS_G2dSetupSoftwareSpriteCamera: ortho[-1024,+1024],scaleW1024.
@@ -152,8 +151,6 @@ struct HGSSParticleCompositor {
             let texture: Texture
             let polygonID: Int
             let translucent: Bool
-            var samplesAtPixelOrigin = false
-            var usesRotatedScanlines = false
         }
         var polygons: [Polygon] = []
         for sample in samples {
@@ -172,31 +169,18 @@ struct HGSSParticleCompositor {
             guard clipped.count >= 3 else { continue }
             let depth = DepthTransform(near: camera.clipDepths.lowerBound, far: camera.clipDepths.upperBound,
                 perspective: camera.isPerspective)
-            var vertices = clipped.compactMap { vertex -> Vertex? in
+            let vertices = clipped.compactMap { vertex -> Vertex? in
                 guard let point = camera.projectView(vertex.position) else { return nil }
                 let reciprocal = camera.isPerspective ? 1 / -vertex.position.z : 1
                 return Vertex(x: point.x / 2, y: point.y / 2, z: Double(depth.project(vertex.position.z)),
                     reciprocal: reciprocal, u: vertex.uv.x * reciprocal, v: vertex.uv.y * reciprocal)
             }
             guard vertices.count == clipped.count else { continue }
-            let usesScanlineEndpoints = (sample.programIndex == 413 && [2, 3].contains(sample.particle.texture))
-                || (sample.programIndex == 295 && sample.particle.texture == 1)
-            let usesRotatedScanlines = sample.programIndex == 396 && sample.particle.texture == 2
-            if usesScanlineEndpoints || usesRotatedScanlines {
-                // The original scanline rounds to 1/16 pixel and starts at
-                // the ceiled horizontal edge, without a subpixel prestep.
-                for index in vertices.indices {
-                    let x = (vertices[index].x * 16).rounded() / 16
-                    vertices[index].x = usesScanlineEndpoints ? ceil(x) : x
-                    vertices[index].y = (vertices[index].y * 16).rounded() / 16
-                }
-            }
             // A3I5/A5I3 classify the entire polygon as translucent, including
             // texels whose sampled alpha is31 (DS geometry engine texfmt1/6).
             let format = program.textureParameters.flatMap { $0.indices.contains(sample.particle.texture) ? $0[sample.particle.texture] : nil } ?? 1
             polygons.append(Polygon(vertices: vertices, texture: texture, polygonID: sample.particle.polygonID,
-                translucent: format & 15 == 1 || format & 15 == 6 || sample.particle.alpha < 1 || sample.particle.animatedAlpha < 1,
-                samplesAtPixelOrigin: usesScanlineEndpoints, usesRotatedScanlines: usesRotatedScanlines))
+                translucent: format & 15 == 1 || format & 15 == 6 || sample.particle.alpha < 1 || sample.particle.animatedAlpha < 1))
         }
         // The battle renderer submits PokepicManager_DrawAll after all SPL managers.
         for command in pokepics {
@@ -212,19 +196,7 @@ struct HGSSParticleCompositor {
                     cost: entries.alphas.values.reduce(0) { $0 + $1.pixels.count * 4 })
             }
             let z = Double(pokepicDepth(z: command.z))
-            let offset: CGPoint
-            if command.samplesAtPixelOrigin {
-                let origin = command.corners[0]
-                let right = CGPoint(x: command.corners[1].x - origin.x, y: command.corners[1].y - origin.y)
-                let down = CGPoint(x: command.corners[3].x - origin.x, y: command.corners[3].y - origin.y)
-                let determinant = right.x * down.y - right.y * down.x
-                guard determinant > 0 else { continue }
-                // Convert the half-pixel screen offset to the quad's texture axes.
-                offset = CGPoint(x: (down.x - down.y) / determinant + 1e-9,
-                                 y: (right.y - right.x) / determinant + 1e-9)
-            } else { offset = .zero }
-            let uv = [offset, .init(x: 1 + offset.x, y: offset.y), .init(x: 1 + offset.x, y: 1 + offset.y),
-                      .init(x: offset.x, y: 1 + offset.y)]
+            let uv = [CGPoint.zero, .init(x: 1, y: 0), .init(x: 1, y: 1), .init(x: 0, y: 1)]
             let vertices = zip(command.corners, uv).map {
                 Vertex(x: $0.x / 2, y: $0.y / 2, z: z, reciprocal: 1, u: $1.x, v: $1.y)
             }
@@ -242,81 +214,138 @@ struct HGSSParticleCompositor {
             return ltop == rtop ? lhs.offset < rhs.offset : ltop < rtop
         }.map(\.element)
         for polygon in opaque + polygons.filter({ $0.translucent }) {
-            if polygon.usesRotatedScanlines {
-                rasterizeScanlines(polygon.vertices, texture: polygon.texture, polygonID: polygon.polygonID, buffer: &buffer)
-                continue
-            }
-            for i in 1..<(polygon.vertices.count - 1) {
-                rasterize(polygon.vertices[0], polygon.vertices[i], polygon.vertices[i + 1], texture: polygon.texture,
-                    polygonID: polygon.polygonID, sampleOffset: polygon.samplesAtPixelOrigin ? 0 : 0.5, buffer: &buffer)
-            }
+            rasterizeScanlines(polygon.vertices, texture: polygon.texture, polygonID: polygon.polygonID, buffer: &buffer)
         }
         return image(buffer)
     }
 
-    private static func rasterizeScanlines(_ vertices: [Vertex], texture: Texture, polygonID: Int,
-                                           buffer: inout [Pixel]) {
-        let firstY = max(0, Int(ceil(vertices.map(\.y).min()!)))
-        let lastY = min(192, Int(ceil(vertices.map(\.y).max()!)))
-        guard firstY < lastY else { return }
-        func interpolate(_ a: Vertex, _ b: Vertex, _ t: Double) -> Vertex {
-            Vertex(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t,
-                   reciprocal: a.reciprocal + (b.reciprocal - a.reciprocal) * t,
-                   u: a.u + (b.u - a.u) * t, v: a.v + (b.v - a.v) * t)
+    /// One polygon edge of the reference rasterizer: 28.4 fixed-point X DDA and
+    /// single-precision interpolants stepped once per scanline, without an X prestep.
+    private struct ReferenceEdge {
+        var x = 0, xStep = 0, numerator = 0, denominator = 1, errorTerm = 0
+        var y = 0, height = 0
+        var u: Float = 0, v: Float = 0, reciprocal: Float = 0
+        var uStep: Float = 0, vStep: Float = 0, reciprocalStep: Float = 0
+        var z = 0.0, zStep = 0.0
+
+        struct Point {
+            var x: Int, y: Int // 28.4 fixed point
+            var u: Float, v: Float, reciprocal: Float
+            var z: Double
         }
-        for y in firstY..<lastY {
-            let intersections = vertices.indices.compactMap { index -> Vertex? in
-                let a = vertices[index], b = vertices[(index + 1) % vertices.count]
-                guard Double(y) >= min(a.y, b.y), Double(y) < max(a.y, b.y) else { return nil }
-                return interpolate(a, b, (Double(y) - a.y) / (b.y - a.y))
+
+        private static func ceiling(_ value: Int) -> Int { Int((Double(value) / 16).rounded(.up)) }
+        private static func floorDivMod(_ numerator: Int, _ denominator: Int) -> (Int, Int) {
+            var quotient = numerator / denominator, remainder = numerator % denominator
+            if remainder < 0 { quotient -= 1; remainder += denominator }
+            return (quotient, remainder)
+        }
+
+        init(top: Point, bottom: Point) {
+            y = Self.ceiling(top.y)
+            height = Self.ceiling(bottom.y) - y
+            x = Self.ceiling(top.x)
+            let width = Self.ceiling(bottom.x) - x
+            guard height != 0 || width != 0 else {
+                xStep = 1; u = top.u; v = top.v; reciprocal = top.reciprocal; z = top.z
+                return
             }
-            guard let left = intersections.min(by: { $0.x < $1.x }),
-                  let right = intersections.max(by: { $0.x < $1.x }) else { continue }
-            let start = Int(ceil(left.x)), end = Int(ceil(right.x))
-            let firstX = max(0, start), lastX = min(256, end)
-            guard firstX < lastX else { continue }
-            for x in firstX..<lastX {
-                let point = interpolate(left, right, Double(x - start) / Double(end - start))
-                guard point.reciprocal != 0 else { continue }
-                let sx = min(texture.width - 1, max(0, Int(floor(point.u / point.reciprocal * Double(texture.width)))))
-                let sy = min(texture.height - 1, max(0, Int(floor(point.v / point.reciprocal * Double(texture.height)))))
-                buffer[y * 256 + x].plot(color: texture.pixels[sy * texture.width + sx],
-                    depth: Int32(point.z), polygonID: polygonID, frontFacing: true)
+            var dN = bottom.y - top.y
+            let dM = bottom.x - top.x
+            if dN != 0 {
+                (x, errorTerm) = Self.floorDivMod(dM * 16 * y - dM * top.y + dN * top.x - 1 + dN * 16, dN * 16)
+                (xStep, numerator) = Self.floorDivMod(dM * 16, dN * 16)
+                denominator = dN * 16
+            } else {
+                xStep = width; dN = 1
             }
+            let prestep = Float(y * 16 - top.y) / 16
+            let dy = 1 / (Float(dN) / 16)
+            uStep = dy * (bottom.u - top.u); u = top.u + prestep * uStep
+            vStep = dy * (bottom.v - top.v); v = top.v + prestep * vStep
+            reciprocalStep = dy * (bottom.reciprocal - top.reciprocal)
+            reciprocal = top.reciprocal + prestep * reciprocalStep
+            zStep = Double(dy) * (bottom.z - top.z); z = top.z + Double(prestep) * zStep
+        }
+
+        mutating func step() {
+            x += xStep; y += 1; height -= 1
+            u += uStep; v += vStep; reciprocal += reciprocalStep; z += zStep
+            errorTerm += numerator
+            if errorTerm >= denominator { x += 1; errorTerm -= denominator }
         }
     }
 
-    private static func rasterize(_ a: Vertex, _ b: Vertex, _ c: Vertex, texture: Texture,
-                                  polygonID: Int, sampleOffset: Double, buffer: inout [Pixel]) {
-        let determinant = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y)
-        guard determinant != 0 else { return }
-        let x0 = max(0, Int(floor(min(a.x, b.x, c.x)))), x1 = min(256, Int(ceil(max(a.x, b.x, c.x))))
-        let y0 = max(0, Int(floor(min(a.y, b.y, c.y)))), y1 = min(192, Int(ceil(max(a.y, b.y, c.y))))
-        guard x1 > x0, y1 > y0 else { return }
-        let ux = (b.y - c.y) / determinant, uy = (c.x - b.x) / determinant
-        let vx = (c.y - a.y) / determinant, vy = (a.x - c.x) / determinant
-        let u0 = ux * (Double(x0) + sampleOffset - c.x), v0 = vx * (Double(x0) + sampleOffset - c.x)
+    /// Port of the pinned reference core's convex polygon walk. Vertices are
+    /// truncated to 1/16 pixel; texture coordinates accumulate in single precision.
+    private static func rasterizeScanlines(_ vertices: [Vertex], texture: Texture, polygonID: Int,
+                                           buffer: inout [Pixel]) {
+        let count = vertices.count
+        guard count >= 3 else { return }
         // DS screen Y points down: the source XY billboard's clockwise winding is front-facing.
-        let frontFacing = determinant > 0
-        for y in y0..<y1 {
-            var u = u0 + uy * (Double(y) + sampleOffset - c.y)
-            var v = v0 + vy * (Double(y) + sampleOffset - c.y)
-            for x in x0..<x1 {
-                let w = 1 - u - v
-                if u >= 0 && v >= 0 && w >= 0 {
-                    let reciprocal = u * a.reciprocal + v * b.reciprocal + w * c.reciprocal
-                    if reciprocal != 0 {
-                        let tu = (u * a.u + v * b.u + w * c.u) / reciprocal
-                        let tv = (u * a.v + v * b.v + w * c.v) / reciprocal
-                        let sx = min(texture.width - 1, max(0, Int(floor(tu * Double(texture.width)))))
-                        let sy = min(texture.height - 1, max(0, Int(floor(tv * Double(texture.height)))))
-                        let color = texture.pixels[sy * texture.width + sx]
-                        let z = Int32((u * a.z + v * b.z + w * c.z).rounded(.towardZero))
-                        buffer[y * 256 + x].plot(color: color, depth: z, polygonID: polygonID, frontFacing: frontFacing)
-                    }
-                }
-                u += ux; v += vx
+        let area = (0..<count).reduce(0.0) { sum, index in
+            let a = vertices[index], b = vertices[(index + 1) % count]
+            return sum + a.x * b.y - b.x * a.y
+        }
+        guard area != 0 else { return }
+        var points = vertices.map {
+            ReferenceEdge.Point(x: Int(Float($0.x) * 16), y: Int(Float($0.y) * 16),
+                u: Float($0.u * Double(texture.width)), v: Float($0.v * Double(texture.height)),
+                reciprocal: Float($0.reciprocal), z: $0.z)
+        }
+        // Increasing indices follow the right-hand chain from the top vertex.
+        if area < 0 { points.reverse() }
+        var rotations = 0
+        while points.dropFirst().contains(where: { $0.y < points[0].y }), rotations < count {
+            points.append(points.removeFirst()); rotations += 1
+        }
+        rotations = 0
+        while points[0].y == points[1].y, points[0].x > points[1].x, rotations < count {
+            points.append(points.removeFirst()); rotations += 1
+        }
+        var leftIndex = count, rightIndex = 0
+        var left = ReferenceEdge(top: points[0], bottom: points[count - 1])
+        var right = ReferenceEdge(top: points[0], bottom: points[1])
+        while true {
+            for _ in 0..<max(0, min(left.height, right.height)) {
+                drawScanline(left: left, right: right, texture: texture, polygonID: polygonID,
+                    frontFacing: area > 0, buffer: &buffer)
+                left.step(); right.step()
             }
+            let rightDone = right.height <= 0, leftDone = left.height <= 0
+            guard rightDone || leftDone else { return }
+            if rightDone { rightIndex += 1 }
+            if leftDone { leftIndex -= 1 }
+            guard leftIndex > rightIndex + 1 else { return }
+            if leftDone { left = ReferenceEdge(top: points[leftIndex % count], bottom: points[leftIndex - 1]) }
+            if rightDone { right = ReferenceEdge(top: points[rightIndex], bottom: points[rightIndex + 1]) }
+        }
+    }
+
+    private static func drawScanline(left: ReferenceEdge, right: ReferenceEdge, texture: Texture, polygonID: Int,
+                                     frontFacing: Bool, buffer: inout [Pixel]) {
+        guard (0..<192).contains(left.y) else { return }
+        var x = left.x, width = right.x - left.x
+        guard width > 0 else { return }
+        let inverseWidth = 1 / Float(width)
+        let du = (right.u - left.u) * inverseWidth, dv = (right.v - left.v) * inverseWidth
+        let dr = (right.reciprocal - left.reciprocal) * inverseWidth
+        let dz = (right.z - left.z) / Double(width)
+        var u = left.u, v = left.v, reciprocal = left.reciprocal, z = left.z
+        if x < 0 {
+            let skipped = Float(-x)
+            u += du * skipped; v += dv * skipped; reciprocal += dr * skipped; z += dz * Double(-x)
+            width += x; x = 0
+        }
+        width = min(width, 256 - x)
+        while width > 0 {
+            let w = 1 / reciprocal
+            let sx = min(texture.width - 1, max(0, Int((u * w).rounded(.down))))
+            let sy = min(texture.height - 1, max(0, Int((v * w).rounded(.down))))
+            buffer[left.y * 256 + x].plot(color: texture.pixels[sy * texture.width + sx],
+                depth: Int32(z.rounded(.towardZero)), polygonID: polygonID, frontFacing: frontFacing)
+            x += 1; width -= 1
+            u += du; v += dv; reciprocal += dr; z += dz
         }
     }
 
