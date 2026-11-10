@@ -412,3 +412,43 @@ Scaled OBJ copies such as the 1.4× Night Shade clone (101, 9.26) still differ. 
 Exports and reports are `app-c1`…`app-c3`, `cmp-c*-*` and `c*-ranking.json` under `build/hgss-frame-reference/`.
 
 The Debug PetPresentation run of the final tree passed 468 tests in 98 suites. Its first run after the timing changes reported 36 issues in 17 tests whose expectations encoded the previous callback ages, durations, copy direction and draw order; those expectations were moved to the measured behaviour. New tests cover the shadow flag and the task 8 trail start.
+
+## Clone draw gate, per-cell OBJ affine and display-frame timing follow-up
+
+Runs `c4`…`c6` compare all 467 moves (934 cases, 78,525 samples, no gaps or opcode mismatches) after each group of changes. Mean stage RMS went 2.876 (`c4`) → 2.784 (`c5`) → 2.665 (`c6`). Between `c5` and `c6`, 240 moves improved and 6 increased, the largest by 0.06 (400: 2.49 → 2.55). Three moves remain above 10 RMS.
+
+| Area | Evidence | Result |
+| --- | --- | --- |
+| Pokémon-copy OBJ draw gate | In singles the copy sprite manager is only pushed to OAM by native tasks whose callbacks draw it: 7, 8, 11, 17, 21–23, 26, 32, 35, 38, 39, 55, 58, 59, 69, 70, 75, 78, 80–83, and 36 with selector bit `0x200`. The copy is not drawn on other ticks. | 200: 11.14 → 3.03 |
+| Scaled copy OBJ | The 80x80 copy cell (`a/0/0/8` member 77) is six OBJs; each is transformed about its own centre, which is offset from the cell centre by `floor(offset * scale)`. | 101: 9.26 → 2.84, 93: 8.13 → 2.19, 94: 8.12 → 2.57, 97: 5.91 → 2.78, 248: 4.80 → 1.92 |
+| Native tasks 11, 26, 35 | The copy stays visible through task 11's distortion and task 35's affine event after its first callback; task 26 fades the copy out. | 325: 7.82 → 4.47, 50: 3.35 → 2.38, 171: 5.88 → 3.97 |
+| Native tasks 43, 59 | The 3D Pokepic shows each callback's pose one frame later than the OBJ plane. | included in 252 and 107 below |
+| Ghost copies | Task 7 uses tone 196 for the first two copies on both sides; task 22 draws its earliest copy in front. | 104: 7.38 → 5.35, 107: 6.36 → 5.13 |
+| Script waits | Opcode 1 waits one more callback for native tasks 53 and 68 and sprite tasks 7 and 24 to retire. | 457: 7.07 → 2.96, 255: 8.08 → 2.31, 460: 5.89 → 3.52, 338: 4.78 → 3.35 |
+| Role Play, Acid Armor, Extrasensory | Task 70 lasts 38 callbacks; the Acid Armor and Extrasensory row tables follow the captured scanline mapping. | 272, 151 and 326 are no longer above 10 |
+| Substitute doll | The doll uses its own picture offsets (back 16, front 24) and a small ground shadow. | 164 is no longer above 10 |
+| Fake Out hands (sprite task 18) | Both alpha ramps lead the callback count by two frames. | 252: 8.03 → 2.23 |
+| Foe shadow | The battle controller clears the shadow's Y-follow and affine requests after the picture enters (`Pokepic_SetAttr` 0x2c and 0x2d = 0), so the shadow stays 64x16 on the ground and only tracks X. | visible in 252 frames 31–36 |
+| Viewport clipping | Polygons are clipped to the 256x192 viewport before the scanline walk, with texture coordinates interpolated once in single precision. | 63: 3.08 → 2.75, 153: 3.53 → 3.28, 126: 2.92 → 2.78 |
+| Lock-On (sprite task 9) | Measured per-frame white blend: background 0, 0, 10, 16, 16, 6 and battlers 0, 14, 15, 16, 2, 1 sixteenths from callback 52; the blink starts at callback 63; the locked sequence advances two animation ticks per frame. | 199: 9.32 → 1.83 |
+| Scary Face (sprite task 7) | The fade-out starts one frame earlier, and the script waits one more callback for the sprite to retire. | 184: 7.51 → 5.47 |
+| Icicle Spear (sprite task 17) | The OBJ pose leads the callback count by one frame. | 333: 8.27 → 5.77 |
+
+The Lock-On, Scary Face and Icicle Spear rows were measured per move after `c6` and are not part of a full run.
+
+### Residuals after `c6`
+
+| Move | Mean stage RMS | Status |
+| --- | ---: | --- |
+| Grudge (288) | 10.55 | Not resolved. |
+| Aqua Jet (453) | 10.36 | Not resolved. |
+| Megahorn (224) | 10.20 | Not resolved. |
+| Move 223 | 8.94 | Not investigated. |
+| Move 413 | 8.03 | The emitter wait ends one tick earlier than in the capture. |
+| Icicle Spear (333) | 5.77 | The second and third icicles follow a different path between launch and hit. |
+
+When a scaled foe Pokepic extends above the screen (Fake Out frames 31–36), one texel row in three differs in the top 20 rows. The clipped vertex's texture coordinate would have to reproduce the reference core's single-precision clip arithmetic exactly; this was not attempted.
+
+Exports and reports are `app-c4`…`app-c6`, `cmp-c*-*` and `c*-ranking.json` under `build/hgss-frame-reference/`.
+
+The Debug PetPresentation run of the final tree passed 469 tests in 98 suites. The run before the expectations were updated reported 14 issues in 8 tests that encoded the previous durations, callback ages, copy order and fade direction; they now assert the measured behaviour. A new test covers the copy draw gate.
