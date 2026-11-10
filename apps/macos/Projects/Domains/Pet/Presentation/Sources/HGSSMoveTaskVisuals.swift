@@ -180,7 +180,7 @@ struct HGSSMoveTaskVisuals {
                     let tint = Tint(rgb555: 32767, amount: Double(foresight.targetWhite) / 16)
                     if targetIsActor { result.actorTint = tint } else { result.targetTint = tint }
                 }
-                if task.id == 7, (1...26).contains(age) {
+                if task.id == 7, (1...25).contains(age) {
                     // Sprite task2DBD8 stretches only the actor's affine-height attribute.
                     let tick = age <= 13 ? age : age - 13
                     let start = age <= 13 ? 256 : 384, end = age <= 13 ? 384 : 256
@@ -268,6 +268,12 @@ struct HGSSMoveTaskVisuals {
                 result.actorZ = snatch.actorZ
                 continue
             }
+            // A task-42 cleanup callback that runs on the frame a newer task 42 is created writes the
+            // rest pose after the constructor's first step (move 379 capture).
+            if task.id == 42, age == 0, tasks.prefix(taskIndex).contains(where: { other in
+                !other.sprite && other.id == 42 && other.arguments.first == args.first
+                    && HGSSMoveAffineTasks.duration(id: 42, args: other.arguments).map { other.frame + $0 - 1 == frame } == true
+            }) { continue }
             if let affine = HGSSMoveAffineTasks.sample(id: task.id, args: args, at: age) {
                 if affine.selector & 2 != 0 {
                     result.actorScale = affine.scale; result.actorOffset.x += affine.xOffset * 2; result.actorOffset.y += affine.yOffset * 2
@@ -317,7 +323,8 @@ struct HGSSMoveTaskVisuals {
                 if actorSelected { result.actorRotation = degrees; result.actorPivot = pivot }
                 else { result.targetRotation = degrees; result.targetPivot = pivot }
             case 8:
-                if (1...15).contains(age) {
+                // The picture is back at its base on the last callback tick (move 27, 97, 98 and 332 captures).
+                if (1...14).contains(age) {
                     let angle = ((65535 / 8) * min(8, age)) & 65535
                     let side = attackerIsPlayer ? 1.0 : -1.0
                     result.actorOffset.x += floor(HGSSParticleSimulation.sine(angle) * 32 * side / 4096) * 2
@@ -653,6 +660,24 @@ struct HGSSMoveTaskVisuals {
                 let local = age % cycle
                 // The original skips writes for zero steps, holding the prior offset.
                 let sign = local < cycle - 1 ? [1.0, 1, -1, -1][local / interval % 4] : 0
+                // The steps run +, 0, −, 0 and only the non-zero ones and the final reset write the
+                // scroll, so among overlapping shakes the most recent write stays on screen (move 317).
+                func lastWrite(_ other: HGSSMoveScript.TaskEvent) -> Int? {
+                    let a = other.arguments
+                    guard !other.sprite, other.id == 68, a.count >= 4, other.frame <= frame,
+                          (a.count > 5 && a[5] != 0) == (args.count > 5 && args[5] != 0) else { return nil }
+                    let interval = max(1, a[2]), cycle = 4 * interval * max(0, a[3]) + 1
+                    let total = cycle * (a.count > 4 ? max(0, a[4]) + 1 : 1), age = frame - other.frame
+                    guard age < total else { return other.frame + total - 1 }
+                    let local = age % cycle
+                    return local < cycle - 1 && local / interval % 2 == 1 ? frame - local % interval - 1 : frame
+                }
+                let written = lastWrite(task) ?? frame
+                let overwritten = tasks.enumerated().contains { index, other in
+                    guard index != taskIndex, let otherWrite = lastWrite(other) else { return false }
+                    return otherWrite > written || (otherWrite == written && index > taskIndex)
+                }
+                if overwritten { continue }
                 let offset = CGPoint(x:Double(args[0]) * sign * 2,y:Double(args[1]) * sign * 2)
                 if args.count > 5 && args[5] != 0 { result.bg2Offset = offset }
                 else { result.backgroundOffset = offset }
@@ -660,7 +685,16 @@ struct HGSSMoveTaskVisuals {
                 guard args.count >= 5 else { continue }
                 let interval = max(1,args[2]), actions = max(0,args[3]) * 4
                 let last = actions > 0 ? 1 + (actions - 1) * interval : 0
-                if args[4] & 256 != 0, age >= 2, age <= last + 1 {
+                // Shakes of the same pictures each write their base plus their own offset in creation
+                // order, so while a later one is writing, its value replaces this one (moves 49, 85).
+                let overwritten = tasks.contains { other in
+                    guard !other.sprite, other.id == 36, other.frame > task.frame, other.arguments.count >= 5,
+                          other.arguments[4] == args[4] else { return false }
+                    let otherActions = max(0,other.arguments[3]) * 4
+                    let otherLast = otherActions > 0 ? 1 + (otherActions - 1) * max(1,other.arguments[2]) : 0
+                    return frame - other.frame >= 2 && frame - other.frame <= otherLast + 1
+                }
+                if args[4] & 256 != 0, age >= 2, age <= last + 1, !overwritten {
                     let sign = [1.0, 0, -1, 0][((age - 2) / interval) % 4]
                     addOffset(x:Double(args[0]) * sign * 2,y:Double(args[1]) * sign * 2,
                         selector:args[4],to:&result)
@@ -668,14 +702,14 @@ struct HGSSMoveTaskVisuals {
                 // The constructor reads the picture position as its base. If an earlier shake of
                 // the same pictures is still displaced then, that displacement stays in the base
                 // and is what this task restores when it ends. An earlier shake that outlives this
-                // one keeps writing its own base, so nothing remains (move 85).
-                if args[4] & 256 != 0, age >= 2 {
+                // one writes its own base again once this one stops, so nothing remains (move 85).
+                if args[4] & 256 != 0, age >= 2, !overwritten {
                     for other in tasks where !other.sprite && other.id == 36 && other.frame < task.frame
                         && other.arguments.count >= 5 && other.arguments[4] == args[4] {
                         let otherInterval = max(1,other.arguments[2]), otherActions = max(0,other.arguments[3]) * 4
                         let otherLast = otherActions > 0 ? 1 + (otherActions - 1) * otherInterval : 0
                         let otherAge = task.frame - 1 - other.frame
-                        guard otherAge >= 2, otherAge <= otherLast + 1, other.frame + otherLast <= task.frame + last else { continue }
+                        guard otherAge >= 2, otherAge <= otherLast + 1, other.frame + otherLast <= task.frame + last || age <= last + 1 else { continue }
                         let sign = [1.0, 0, -1, 0][((otherAge - 2) / otherInterval) % 4]
                         addOffset(x:Double(other.arguments[0]) * sign * 2,y:Double(other.arguments[1]) * sign * 2,
                             selector:args[4],to:&result)

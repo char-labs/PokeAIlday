@@ -160,6 +160,9 @@ struct HGSSOriginalParticleOverlay: View {
     var actorShadowHeightDS: Int? = nil
     var targetShadowHeightDS: Int? = nil
     var bg0WindowMask: NSImage? = nil
+    var bg0UnblendedMask: NSImage? = nil
+    var bg0UnblendedObjectMask: NSImage? = nil
+    var bg0Underlay: NSImage? = nil
     var originalPlayback: HGSSOriginalMovePlayback? = nil
 
     var body: some View {
@@ -175,11 +178,22 @@ struct HGSSOriginalParticleOverlay: View {
                 // The presented SPL buffer trails the background palette by one main tick.
                 let particleFrame = reducedMotion ? frame : frame - 1
                 let brightnessEvent = receipt.script.backgrounds.last { $0.opcode == 85 && $0.frame <= frame }
-                let unblended = brightnessEvent.flatMap { event in
+                let brightnessUnblended = brightnessEvent.flatMap { event in
                     event.arguments.first.flatMap { HGSSMoveScreenTracks.brightness85(argument: $0, at: frame - event.frame) }
                 }.map { !$0.completed } ?? false
-                if drawsParticles, let plane = HGSSParticleCompositor.render(samples: receipt.samples(at: particleFrame), programs: receipt.programs,
-                    projection: { receipt.projection(for: $0, at: particleFrame) }, pokepics: pokepics, unblended: unblended, bundle: bundle) {
+                // Tasks 44 and 45 select BG2 alone as the first blend target until their cleanup frame.
+                // BG0 still blends with BG3 above the wave but replaces the BG2 wave pixels beneath it
+                // (move 57 and 330 captures).
+                let waveUnblended = receipt.script.tasks.contains {
+                    !$0.sprite && [44, 45].contains($0.id) && $0.frame <= frame && frame < $0.frame + $0.duration - 1
+                }
+                let waveMask = waveUnblended ? bg0UnblendedMask.flatMap { HGSSSpritePlaneCompositor.coverage($0) } : nil
+                let objectMask = bg0UnblendedObjectMask.flatMap { HGSSSpritePlaneCompositor.coverage($0) }
+                let unblendedMask = waveMask.map { wave in objectMask.map { zip(wave, $0).map { $0 || $1 } } ?? wave } ?? objectMask
+                let unblended = brightnessUnblended
+                if drawsParticles, let plane = HGSSParticleCompositor.render(samples: receipt.presentedSamples(at: particleFrame), programs: receipt.programs,
+                    projection: { receipt.projection(for: $0, at: particleFrame) }, pokepics: pokepics, unblended: unblended, unblendedMask: unblendedMask,
+                    underlay: bg0Underlay.flatMap { HGSSSpritePlaneCompositor.pixels($0) }, bundle: bundle) {
                     let visible = bg0WindowMask.flatMap { HGSSSpritePlaneCompositor.applyWindowMask(image:plane,mask:$0,inside:false) } ?? plane
                     context.draw(Image(nsImage: visible).interpolation(.none), in: CGRect(x: 0, y: 0, width: 512, height: 384))
                 }

@@ -35,6 +35,7 @@ struct HGSSMoveScript: Decodable {
         let callback: [[Int]]
         var stopFrame: Int?
         var managerGeneration = 0
+        var managerOrder = 0
     }
     struct TaskEvent {
         var frame: Int
@@ -92,7 +93,9 @@ struct HGSSMoveScript: Decodable {
             var y = linear(pixel(start.y), pixel(end.y) + arguments[2] * sign, count: count, step: step)
             if id == 66, step > 0 {
                 let angle = 0x3fff + ((0xbfff - 0x3fff) / count) * step
-                y += Int(floor(-Double(arguments[5]) * trig(angle, cosine: true)))
+                //22384 re-adds the final arc offset every call once the linear walk stops rewriting y.
+                let repeats = 1 + max(0, previousSteps + elapsedSteps - count)
+                y += Int(floor(-Double(arguments[5]) * trig(angle, cosine: true))) * repeats
             }
             let wave: Double
             if id == 65, arguments[8] != 0 {
@@ -149,6 +152,7 @@ struct HGSSMoveScript: Decodable {
         var result = Playback(diagnostics: diagnostics)
         var offset = 0, frame = 0, steps = 0
         var generations: [Int: Int] = [:]
+        var managerOrders: [Int: Int] = [:]
         result.soundTimingResolved = soundDuration != nil || cryDuration != nil
         var soundActions: [HGSSMoveSoundTimeline.Action] = []
         var soundTaskEnd = 0, cryEnd = 0
@@ -323,18 +327,23 @@ struct HGSSMoveScript: Decodable {
                 result.emitters.append(EmitterEvent(resourceIndex: resource, emitterIndex: emitterIndex,
                     slot: slot, frame: frame, positionMode: mode,
                     projectionType: projection[slot, default: 1], mirrorY: mirrors[slot, default: false],
-                    callback: command.callback, managerGeneration: generations[slot, default: 0]))
+                    callback: command.callback, managerGeneration: generations[slot, default: 0],
+                    managerOrder: managerOrders[slot, default: 0]))
                 handles[command.opcode == 47 ? args[1] : 0] = result.emitters.count - 1
             case 50: frame = max(frame, completion().emitters)
             case 51:
                 slots[args[0]] = args[1]
                 generations[args[0], default: 0] += 1
+                // sub_02014DB4 takes the first free of 16 global entries; 02015460 updates them in that order.
+                managerOrders.removeValue(forKey: args[0])
+                managerOrders[args[0]] = (0..<16).first { !managerOrders.values.contains($0) } ?? 0
                 frame += 4 // Source CF54 sets BE20 delay=2.
             case 53:
                 for index in result.emitters.indices where result.emitters[index].slot == args[0] && result.emitters[index].stopFrame == nil {
                     result.emitters[index].stopFrame = frame
                 }
                 slots.removeValue(forKey: args[0])
+                managerOrders.removeValue(forKey: args[0])
             case 62: projection[args[0]] = args[1] & 255
             case 63: mirrors[args[0]] = args[1] != 0
             case 64:

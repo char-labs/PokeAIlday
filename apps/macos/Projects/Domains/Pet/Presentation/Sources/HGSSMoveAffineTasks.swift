@@ -79,6 +79,8 @@ enum HGSSMoveAffineTasks {
         }
         var scale: CGSize { CGSize(width: Double(x >> 12) / 256, height: Double(y >> 12) / 256) }
         var pixelY: Double { Double(y >> 12) }
+        /// The foot correction reads the interpolator's fx accumulator, not the truncated scale.
+        var exactScaleY: Double { Double(y) / 4096 / 256 }
     }
 
     private static func timeline(id: Int, args: [Int]) -> [Sample]? {
@@ -257,7 +259,7 @@ enum HGSSMoveAffineTasks {
                 if scale.step() {
                     visible.scale = scale.scale
                     visible.anchorsFeet = true
-                    visible.footAnchorScale = visible.scale.height
+                    visible.footAnchorScale = scale.exactScaleY
                 }
                 else { state = 2 }
             case 2:
@@ -272,7 +274,7 @@ enum HGSSMoveAffineTasks {
                 if scale.step() {
                     visible.scale = scale.scale
                     visible.anchorsFeet = true
-                    visible.footAnchorScale = visible.scale.height
+                    visible.footAnchorScale = scale.exactScaleY
                 }
                 else {
                     remaining -= 1

@@ -21,18 +21,20 @@ struct HGSSMoveDestinyBondTracks {
     static func duration(taskID: Int) -> Int? { taskID == 32 ? 51 : nil }
     static func frames(taskID: Int, at age: Int, actorFootDistanceDS: Double?, actorShadowHeightDS: Int) -> [SlotPose]? {
         guard taskID == 32, age >= 0, let distance = actorFootDistanceDS, distance.isFinite else { return nil }
-        // The reference capture shows every copy pose one frame after its callback.
+        // The reference capture shows every copy pose one frame after its callback;
+        // the blend register is not delayed (fade-out steps on ticks 41...48).
+        let alphaAge = age
         let age = max(0, age - 1)
         func fixed(_ from: Int, _ to: Int, count: Int, step: Int) -> Int {
             from * 4096 + HGSSMoveFixedMath.increment(delta: to - from, count: count) * step
         }
         let a: Int, b: Int
-        if age == 0 { a = 0; b = 16 }
-        else if age < 41 {
-            let step = min(8, age)
+        if alphaAge == 0 { a = 0; b = 16 }
+        else if alphaAge < 41 {
+            let step = min(8, alphaAge)
             a = fixed(0, 8, count: 8, step: step) >> 12; b = fixed(16, 8, count: 8, step: step) >> 12
         } else {
-            let step = min(8, age - 40)
+            let step = min(8, alphaAge - 40)
             a = fixed(8, 0, count: 8, step: step) >> 12; b = fixed(8, 16, count: 8, step: step) >> 12
         }
         var actorX = 256, actorY = 256 * 4096, targetX = 256, targetY = 256, targetOffset = 0
@@ -57,10 +59,10 @@ struct HGSSMoveDestinyBondTracks {
         let correction = Int(floor(2 * distance * (1 - Double(actorY) / 4096 / 256) + 0.5)) / 2
         return (0...3).map { slot in
             let actor = slot == 0
-            return SlotPose(slot: slot, visible: actor ? (9..<21).contains(age) : slot == 1 && (24..<46).contains(age),
+            return SlotPose(slot: slot, visible: actor ? (9..<21).contains(age) : slot == 1 && (24..<47).contains(age),
                             scale: CGSize(width: Double(actor ? actorX : targetX) / 256,
                                           height: Double(actor ? actorY >> 12 : targetY) / 256),
-                            offsetDS: actor ? CGPoint(x: 0, y: age >= 10 ? correction + actorShadowHeightDS : 0) : CGPoint(x: 0, y: targetOffset),
+                            offsetDS: actor ? CGPoint(x: 0, y: age >= 10 ? correction : 0) : CGPoint(x: 0, y: targetOffset),
                             pivotDS: slot == 1 ? CGPoint(x: 0, y: 40) : .zero,
                             paletteBlackAmount: actor ? (age >= 9 ? 8 : 0) : slot == 1 && age >= 24 ? 8 : 0,
                             alphaA: a, alphaB: b)

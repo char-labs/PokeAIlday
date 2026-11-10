@@ -45,7 +45,7 @@ struct HGSSMoveSpriteTracksTests {
         #expect(first.count == 8)
         #expect(first[0].position == CGPoint(x: 40, y: 20))
         #expect(first[7].position == CGPoint(x: 320, y: 160))
-        #expect(first[0].tick == 2 && first[7].tick == 0)
+        #expect(first[0].tick == 1 && first[7].tick == 0)
         let later = HGSSMoveSpriteTracks.samples(for: task, at: 30, actor: .zero,
             target: .init(x: 400, y: 200), animationDuration: 4)
         #expect(later[0].position == first[0].position)
@@ -258,7 +258,7 @@ struct HGSSMoveSpriteTracksTests {
     }
 
     @Test func trickUsesOriginalItemsDescentAndFiveExchangeArcs() {
-        let task = HGSSMoveScript.TaskEvent(frame: 0, id: 3, arguments: [2], duration: 119, sprite: true)
+        let task = HGSSMoveScript.TaskEvent(frame: 0, id: 3, arguments: [2], duration: 120, sprite: true)
         let visible = HGSSMoveSpriteTracks.samples(for: task, at: 48, actor: .zero, target: .zero, animationDuration: 1)
         #expect(visible[0].position == CGPoint(x:200,y:212) && visible[1].position == CGPoint(x:360,y:182))
         #expect(visible[0].opacity == 1 && visible[0].tick == 2)
@@ -266,7 +266,7 @@ struct HGSSMoveSpriteTracksTests {
         let swap = HGSSMoveSpriteTracks.samples(for: task, at: 60, actor: .zero, target: .zero, animationDuration: 1)
         #expect(swap[0].position.x == 360 && swap[1].position.x == 200)
         #expect(HGSSMoveTaskVisuals.frame(tasks: [task], at: 9).actorScale.height == 179.0 / 256)
-        #expect(HGSSMoveSpriteTracks.duration(for: task, animationDuration: 1) == 119)
+        #expect(HGSSMoveSpriteTracks.duration(for: task, animationDuration: 1) == 120)
     }
 
     @Test func kinesisRunsSourceEllipsesStaggerAndIndependentBlendWeights() {
@@ -424,7 +424,7 @@ struct HGSSMoveSpriteTracksTests {
 
     @Test func digCropCarriesSourceTextureRectAndBodyTranslation() {
         let task = HGSSMoveScript.TaskEvent(frame:0,id:67,arguments:[2,0,0,8,10],duration:91)
-        let crop = HGSSMoveTaskVisuals.frame(tasks:[task],at:9,actorFootDistanceDS:30)
+        let crop = HGSSMoveTaskVisuals.frame(tasks:[task],at:10,actorFootDistanceDS:30)
         #expect(crop.actorCrop == CGRect(x:0,y:0,width:80,height:62))
         #expect(crop.actorOffset.y == 16 && !crop.actorAnchorsFeet)
         #expect(crop.actorScale == CGSize(width:1,height:1))

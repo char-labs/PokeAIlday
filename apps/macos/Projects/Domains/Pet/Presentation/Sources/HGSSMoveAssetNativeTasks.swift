@@ -38,12 +38,17 @@ struct HGSSMoveAssetNativeTasks {
             let steps = min(12, age)
             x = affine(256, 60 * 256 / 100, steps: steps)
             y = affine(5 * 256 / 100, 150 * 256 / 100, steps: steps)
-            alphaA = steps; alphaB = 31 - steps
+            // The blend register leads the OBJ affine by one callback (move 57 capture, ticks 6–16).
+            alphaA = min(12, age + 1); alphaB = 31 - alphaA
         }
         if age >= 18 {
             let steps = min(12, age - 17)
             x = affine(60 * 256 / 100, 150 * 256 / 100, steps: steps)
             y = affine(150 * 256 / 100, 10 * 256 / 100, steps: steps)
+        }
+        if age >= 17 {
+            // The fade-out starts one callback before the second affine pass (ticks 22–33).
+            let steps = min(12, age - 16)
             alphaA = max(0, 12 - steps); alphaB = min(31, 19 + steps)
         }
         //22674 uses literal16, hence distance24; fixed-point half-pixel rounding.

@@ -6,7 +6,7 @@ struct HGSSMoveHyperVoiceTracksTests {
         func frame(_ age: Int) throws -> HGSSMoveHyperVoiceTracks.Sample { try #require(HGSSMoveHyperVoiceTracks.sample(taskID: 55, at: age)) }
         #expect(try frame(0).alphaA == 15 && frame(0).alphaB == 2)
         #expect(try frame(15).alphaA == 2 && frame(15).alphaB == 16)
-        #expect(try !frame(16).rasterActive && frame(17).rasterActive)
+        #expect(try !frame(17).rasterActive && frame(18).rasterActive)
         #expect(try frame(135).rasterActive && !frame(136).rasterActive)
         #expect(try frame(152).alphaA == 16 && frame(152).alphaB == 2)
         #expect(try frame(152).actorHidden && !frame(153).actorHidden)

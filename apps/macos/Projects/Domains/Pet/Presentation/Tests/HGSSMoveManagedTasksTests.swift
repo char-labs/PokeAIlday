@@ -68,9 +68,9 @@ struct HGSSMoveManagedTasksTests {
     @Test func nativeTwentySixSelectsPictureAndRetainsSourceLineEndpoint() {
         #expect(HGSSMoveManagedTasks.duration(taskID:26,args:[0]) == 22)
         let first = HGSSMoveManagedTasks.frames(taskID:26,args:[0],at:0)[0]
-        #expect(first.sourceActor == false && first.offset == CGPoint(x:4,y:-2))
+        #expect(first.sourceActor == false && first.offset == .zero)
         let end = HGSSMoveManagedTasks.frames(taskID:26,args:[1],at:20)[0]
-        #expect(end.sourceActor == true && end.offset == CGPoint(x:-80,y:40))
+        #expect(end.sourceActor == true && end.offset == CGPoint(x:-40,y:40))
         // The copy fades out against the second target.
         #expect(end.blendAlphaA == 0 && end.blendAlphaB == 30)
     }

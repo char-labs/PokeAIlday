@@ -39,7 +39,7 @@ struct HGSSMoveSpiteTracks {
             let first = max(0, Int(targetCenterDS.y) - 40), last = min(191, Int(targetCenterDS.y) + 40)
             if first <= last {
                 for row in first...last {
-                    let index = (row - first + age) % 192
+                    let index = (row - first + age + 190) % 192
                     let sine = Int(HGSSParticleSimulation.sine((0x38e * index) & 65535))
                     offsets[row] = (sine * (5 << 12) + 2048) >> 24
                 }

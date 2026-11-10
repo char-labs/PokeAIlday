@@ -141,7 +141,8 @@ struct HGSSParticleCallback {
                 default: break
                 }
                 // Gravity's direct mode returns before the relative-origin subtraction in217B4.
-                if kind != 24 || command != 1 { value = value - origin }
+                if kind == 26 { value = .init(x: value.x - origin.x, y: value.y - origin.y, z: value.z) }
+                else if kind != 24 || command != 1 { value = value - origin }
                 for (offset, component) in [value.x, value.y, value.z].enumerated() {
                     behavior[offset + 1] = kind == 24 ? Int(Int16(truncatingIfNeeded: Int(component))) : Int(component)
                 }

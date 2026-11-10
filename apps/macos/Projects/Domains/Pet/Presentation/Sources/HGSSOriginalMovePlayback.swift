@@ -139,7 +139,7 @@ struct HGSSOriginalMovePlayback {
         var tracks: [String: [CameraEvent]] = [:]
         let instances = script.emitters.map { event in
             HGSSParticleSimulation.EmitterInstance(programIndex: event.resourceIndex, managerSlot: event.slot,
-                managerGeneration: event.managerGeneration, emitterIndex: event.emitterIndex, startFrame: event.frame,
+                managerGeneration: event.managerGeneration, managerOrder: event.managerOrder, emitterIndex: event.emitterIndex, startFrame: event.frame,
                 positionMode: event.positionMode, destroyFrame: event.stopFrame)
         }
         let motion = HGSSParticleSimulation.simulate(programs: programs, instances: instances) { index, localFrame, state in
@@ -195,14 +195,15 @@ struct HGSSOriginalMovePlayback {
                 if [65, 66, 72, 73].contains(task.id),
                    let duration = HGSSMoveScript.taskDuration(id: task.id, arguments: task.arguments),
                    //26698 advances the orbit once during construction, before its first callback.
-                   event.frame + localFrame >= task.frame + duration - (task.id == 72 ? 1 : 0) {
+                   event.frame + localFrame >= task.frame + duration - (task.id == 72 ? 1 : 0) - (task.id == 65 && task.arguments.count > 7 ? min(max(0, task.arguments[4]), (task.arguments[7] >> 16) & 0xffff) : 0) {
                     state.deleteAtOldestParticleEnd = true
                 }
                 if let position = task.emitterPosition(at: event.frame + localFrame,
                     actor: actor, target: target, attackerIsPlayer: actorIsPlayer) {
                     let previousZ = state.position.z
                     state.position = position + HGSSParticleSimulation.Vector(emitter.basePosition)
-                    if task.id == 72 || task.id == 73 { state.position.z = previousZ }
+                    //260F8/2647C/26698 write only emitter x/y; z stays as placed at creation.
+                    state.position.z = previousZ
                 }
             }
         }
@@ -248,6 +249,14 @@ struct HGSSOriginalMovePlayback {
     func samples(at frame: Int) -> [HGSSParticleSimulation.Sample] {
         guard motion.frames.indices.contains(frame) else { return [] }
         return motion.frames[frame]
+    }
+
+    /// The task callback deletes its emitter before the SPL draw that presents `frame`,
+    /// so the one-tick-late buffer never shows that emitter's last simulated state.
+    func presentedSamples(at frame: Int) -> [HGSSParticleSimulation.Sample] {
+        let deletions = motion.taskDeletionFrames
+        guard !deletions.isEmpty else { return samples(at: frame) }
+        return samples(at: frame).filter { deletions[$0.instanceIndex] != frame + 1 }
     }
 
     func projection(for sample: HGSSParticleSimulation.Sample, at frame: Int) -> HGSSParticleProjection {

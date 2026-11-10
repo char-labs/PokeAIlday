@@ -26,7 +26,7 @@ enum HGSSMoveSpriteTracks {
         case -2, -1: return 0
         case 1: return 117
         case 2: return kinesisFrames(actor: .zero, attackerIsPlayer: true, animationDuration: animationDuration).count
-        case 3: return 119
+        case 3: return 120
         case 4: return 49
         case 5: return 59
         case 6: return 41
@@ -55,6 +55,10 @@ enum HGSSMoveSpriteTracks {
         default: return nil
         }
     }
+
+    /// The game LCG state both move 275 captures hold when the root task starts; it gives the root
+    /// counters 8, 12 and 15 (the same state as the player-side Dark Void capture).
+    static let capturedIngrainSeed: UInt32 = 0x02B32A14
 
     static func samples(for task: HGSSMoveScript.TaskEvent, at frame: Int,
                         actor: CGPoint, target: CGPoint, attackerIsPlayer: Bool = true,
@@ -202,7 +206,9 @@ enum HGSSMoveSpriteTracks {
         case 13:
             guard let sequenceDuration else { return [] }
             let first = batonOpeningTicks(sequenceDuration(0)), second = max(1, sequenceDuration(1))
-            let change = first + 10, departure = change + second
+            // The capture changes sequence, departs and disappears one tick before the callback count.
+            guard age < first + second + 19 else { return [] }
+            let change = first + 9, departure = change + second
             let sequence = age >= change ? 1 : 0
             let tick = sequence == 0 ? min(age * 2, max(0, sequenceDuration(0) - 1)) : min(age - change, second - 1)
             var y = actor.y
@@ -215,10 +221,12 @@ enum HGSSMoveSpriteTracks {
         case 15:
             guard age < 52 else { return [] }
             let alpha: Double
-            if age <= 11 { alpha = Double(min(16, 1 + 15 * age / 10)) / 16 }
-            else if age < 41 { alpha = 1 }
+            // The blend registers run one callback ahead of the orbit pose (move 288 capture).
+            let fade = age + 1
+            if fade <= 11 { alpha = Double(min(16, 1 + 15 * fade / 10)) / 16 }
+            else if fade < 41 { alpha = 1 }
             else {
-                let fixedAlpha = 16 * 4096 - (15 * 4096 / 10) * (age - 40)
+                let fixedAlpha = 16 * 4096 - (15 * 4096 / 10) * (fade - 40)
                 alpha = Double(max(1, fixedAlpha >> 12)) / 16
             }
             return (0..<6).map { index in
@@ -227,8 +235,8 @@ enum HGSSMoveSpriteTracks {
                 let y = floor(HGSSParticleSimulation.sine(angle * 5) * 10 / 4096) * 2
                 return Sample(position: .init(x: actor.x + x, y: actor.y + y), tick: age * 2, opacity: alpha, behindActor: !(0x3fff...0xbf49).contains(angle),
                     blendAlphaA: Int(alpha * 16),
-                    blendAlphaB: age <= 11 ? max(0,(15 * 4096 - 6144 * min(10,age)) >> 12)
-                        : age < 41 ? 0 : min(15,(6144 * (age - 40)) >> 12))
+                    blendAlphaB: fade <= 11 ? max(0,(15 * 4096 - 6144 * min(10,fade)) >> 12)
+                        : fade < 41 ? 0 : min(15,(6144 * (fade - 40)) >> 12))
             }
         case 10:
             // Angry mark: two pop cycles around the defender, 4-frame expansion + 2-frame settling.
@@ -350,7 +358,7 @@ enum HGSSMoveSpriteTracks {
                 let x = coordinate(actor.x, target.x, step: step), y = coordinate(actor.y, target.y, step: step)
                 // The reference capture draws the roots on the player's half behind the back picture.
                 return Sample(position: .init(x: x, y: y),
-                    tick: max(0, counter - 31), scaleX: index % 2 == 1 ? -1 : 1, behindActor: y >= 160 && x <= 256)
+                    tick: max(0, min(counter - 31, age + 1)), scaleX: index % 2 == 1 ? -1 : 1, behindActor: y >= 160 && x < 256)
             }
         case 26:
             let pose = swallowFrames[age]
@@ -451,7 +459,7 @@ enum HGSSMoveSpriteTracks {
         var positions = [CGPoint(x:reversed ? 160 : 100,y:54),CGPoint(x:reversed ? 80 : 180,y:39)]
         var starts = positions, result: [[Sample]] = []
         let signs = [(1,-1),(-1,1),(1,-1),(1,-1),(1,-1)]
-        for age in 0..<119 {
+        for age in 0..<120 {
             if (21...46).contains(age) {
                 positions[0].y += 2; positions[1].y += 2
             }
@@ -471,8 +479,10 @@ enum HGSSMoveSpriteTracks {
                     }
                 }
             }
-            guard age < 118 else { result.append([]); continue }
-            let alpha = age < 48 ? 0 : age < 110 ? 1 : max(0, Double(117 - age) / 8)
+            guard age < 117 else { result.append([]); continue }
+            // The capture shows the items one tick before the first exchange wait ends and starts the
+            // fade on the tick after the last arc; the task itself retires one tick later (moves 271, 415).
+            let alpha = age < 47 ? 0 : age < 109 ? 1 : max(0, Double(116 - age) / 8)
             result.append(positions.map {
                 Sample(position: .init(x:$0.x * 2,y:$0.y * 2), tick: max(0,age - 46), opacity: alpha,
                     behindActor: $0.y >= 80 && $0.x <= 128)

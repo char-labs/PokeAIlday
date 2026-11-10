@@ -357,6 +357,28 @@ struct HGSSParticleProjection {
     }
 
     var clipDepths: ClosedRange<Double> { activeCamera.near...activeCamera.far }
+    /// X and Y coefficients of the 20.12 projection matrix Camera_ApplyPerspectiveType loads:
+    /// MTX_Perspective(sin, cos, FX32_CONST(4 / 3), ...) or MTX_Ortho(±tan × distance, ...).
+    var fixedProjectionScale: (x: Int64, y: Int64) {
+        let state = activeCamera
+        let sin = Int64(HGSSParticleSimulation.sine(state.perspectiveAngle))
+        let cos = Int64(HGSSParticleSimulation.cosine(state.perspectiveAngle))
+        // FX_Div: the hardware divider's truncated 64/32 quotient, rounded to 20.12.
+        func divide(_ numerator: Int64, _ denominator: Int64) -> Int64 {
+            denominator == 0 ? 0 : (((numerator << 32) / denominator) + 0x80000) >> 20
+        }
+        func multiply(_ a: Int64, _ b: Int64) -> Int64 { (a * b + 0x800) >> 12 }
+        let aspect: Int64 = 5461
+        if usesPerspective {
+            let oneTan = divide(cos, sin)
+            return (divide(oneTan, aspect), oneTan)
+        }
+        let y = multiply(divide(sin, cos), Int64(state.distance)), x = multiply(y, aspect)
+        guard x != 0, y != 0 else { return (0, 0) }
+        // FX_Mul32x64c(FX32_ONE * 2, FX_InvFx64c(r - l)).
+        func inverseSpan(_ span: Int64) -> Int64 { (((Int64(4096) << 32) / span) * 8192 + 0x8000_0000) >> 32 }
+        return (inverseSpan(2 * x), inverseSpan(2 * y))
+    }
     var isPerspective: Bool { usesPerspective }
 
     func viewQuad(position: Vector, velocity: Vector = .init(), baseScale: Double,
@@ -380,8 +402,9 @@ struct HGSSParticleProjection {
             rawScaleY = multiply(rawScaleY, rawAnimation)
         }
         let scaleX = rawScaleX / Self.fixedOne, scaleY = rawScaleY / Self.fixedOne
-        let dx = Double(polygonOffset[0]) / Self.fixedOne
-        let dy = Double(polygonOffset[1]) / Self.fixedOne
+        // G3_Vtx10 keeps ten bits per coordinate, so the polygon offset moves in 1/64 unit steps.
+        let dx = Double((polygonOffset[0] >> 6) << 6) / Self.fixedOne
+        let dy = Double((polygonOffset[1] >> 6) << 6) / Self.fixedOne
         let corners = [(-1.0, 1.0), (1, 1), (1, -1), (-1, -1)]
         let c = HGSSParticleSimulation.cosine(Int(rotation)) / Self.fixedOne
         let s = HGSSParticleSimulation.sine(Int(rotation)) / Self.fixedOne
@@ -406,46 +429,56 @@ struct HGSSParticleProjection {
                                 y: multiply(direction.y, rawScaleX) * (x + dx)
                                     + multiply(direction.x, length) * (y + dy))
             case 2, 3, 4:
-                let local: Vector
-                if referencePlane == 0 {
-                    local = Vector(x: (x + dx) * (isChild ? 1 : scaleX) * Self.fixedOne,
-                                   y: (y + dy) * (isChild ? 1 : scaleY) * Self.fixedOne)
-                } else {
-                    local = Vector(x: (x + dx) * (isChild ? 1 : scaleX) * Self.fixedOne,
-                                   z: (y + dy) * (isChild ? 1 : scaleY) * Self.fixedOne)
+                // SPLDraw_Polygon and SPLDraw_DirectionalPolygon hand the geometry engine 20.12
+                // matrices; every product below is the truncating (sum >> 12) of MTX_Concat43, of
+                // the engine's matrix multiply and of its vertex transform.
+                guard let basis = activeCamera.basis else { return nil }
+                typealias Matrix = [[Int64]]
+                func concat(_ a: Matrix, _ b: Matrix) -> Matrix {
+                    a.map { row in (0..<3).map { column in (row[0] * b[0][column] + row[1] * b[1][column] + row[2] * b[2][column]) >> 12 } }
                 }
-                let rotated: Vector
+                func row(_ vector: Vector) -> [Int64] { [Int64(vector.x), Int64(vector.y), Int64(vector.z)] }
+                func fixed(_ a: Int64, _ b: Int64) -> Int64 { (a * b + 2048) >> 12 }
+                let sine = Int64(HGSSParticleSimulation.sine(Int(rotation))), cosine = Int64(HGSSParticleSimulation.cosine(Int(rotation)))
+                var rotationMatrix: Matrix
                 if polygonRotationAxis == 0 {
-                    rotated = Vector(x: local.x * c + local.z * s,
-                                     y: local.y, z: -local.x * s + local.z * c)
+                    rotationMatrix = [[cosine, 0, -sine], [0, 4096, 0], [sine, 0, cosine]]
                 } else {
-                    // SPLUtil_RotateXYZ's equal-axis rotation matrix.
-                    // FX32_CONST(1/3)=1365, FX32_SQRT1_3=2365.
-                    let common = multiply(Self.fixedOne - c * Self.fixedOne, 1365)
-                    let sinePart = multiply(s * Self.fixedOne, 2365)
-                    let minus = (common + sinePart) / Self.fixedOne
-                    let plus = (common - sinePart) / Self.fixedOne
-                    let diagonal = common / Self.fixedOne + c
-                    rotated = Vector(x: diagonal * local.x + minus * local.y + plus * local.z,
-                        y: plus * local.x + diagonal * local.y + minus * local.z,
-                        z: minus * local.x + plus * local.y + diagonal * local.z)
+                    // SPLUtil_RotateXYZ: FX32_CONST(1 / 3) = 1365, FX32_SQRT1_3 = 2365.
+                    let common = fixed(4096 - cosine, 1365), sinePart = fixed(sine, 2365)
+                    let minus = common + sinePart, plus = common - sinePart, diagonal = common + cosine
+                    rotationMatrix = [[diagonal, plus, minus], [minus, diagonal, plus], [plus, minus, diagonal]]
                 }
-                func applyChildScale(_ vector: Vector) -> Vector {
-                    isChild ? .init(x: vector.x * scaleX, y: vector.y * scaleY, z: vector.z * scaleY) : vector
-                }
-                if drawType == 2 { offset = applyChildScale(rotated) }
-                else {
+                if drawType != 2 {
                     let unit: Vector
                     if faceEmitter { unit = (localPosition ?? position).normalized.multiplied(by: -1) }
                     else { unit = velocity.normalized }
                     guard unit != Vector() else { return nil }
-                    let axis = abs(unit.y) > Self.fixedOne * 0.8 ? Vector(x: Self.fixedOne) : Vector(y: Self.fixedOne)
-                    let first = unit.cross(axis), second = unit.cross(first)
+                    // VEC_DotProduct with (0, 1, 0) compared against FX32_CONST(0.8) = 3277.
+                    let axis = abs(unit.y) > 3277 ? Vector(x: Self.fixedOne) : Vector(y: Self.fixedOne)
                     // These cross products are deliberately not normalised in SPL.
-                    offset = applyChildScale(Vector(x: (first.x * rotated.x + unit.x * rotated.y + second.x * rotated.z) / Self.fixedOne,
-                        y: (first.y * rotated.x + unit.y * rotated.y + second.y * rotated.z) / Self.fixedOne,
-                        z: (first.z * rotated.x + unit.z * rotated.y + second.z * rotated.z) / Self.fixedOne))
+                    let first = unit.cross(axis), second = unit.cross(first)
+                    rotationMatrix = concat(rotationMatrix, [row(first), row(unit), row(second)])
                 }
+                let scales = [Int64(rawScaleX), Int64(rawScaleY), Int64(rawScaleY)]
+                let load: Matrix = isChild
+                    ? rotationMatrix.map { row in (0..<3).map { (row[$0] * scales[$0]) >> 12 } }
+                    : (0..<3).map { index in rotationMatrix[index].map { (scales[index] * $0) >> 12 } }
+                let viewMatrix: Matrix = [[Int64(basis.right.x), Int64(basis.up.x), Int64(basis.look.x)],
+                    [Int64(basis.right.y), Int64(basis.up.y), Int64(basis.look.y)],
+                    [Int64(basis.right.z), Int64(basis.up.z), Int64(basis.look.z)]]
+                let model = concat(load, viewMatrix)
+                let world = useViewSpace ? position - emitterBasePosition : position
+                var translation = concat([row(world)], viewMatrix)[0]
+                let viewTranslation = row(useViewSpace ? basis.translation + emitterBasePosition : basis.translation)
+                for index in 0..<3 { translation[index] += viewTranslation[index] }
+                // G3_Vtx10 keeps ten bits per coordinate: 1/64 unit steps.
+                func vertexCoordinate(_ corner: Double, _ offset: Int) -> Int64 { ((Int64(corner) * 4096 + Int64(offset)) >> 6) << 6 }
+                let vx = vertexCoordinate(x, polygonOffset[0]), vOther = vertexCoordinate(y, polygonOffset[1])
+                let vy = referencePlane == 0 ? vOther : 0, vz = referencePlane == 0 ? 0 : vOther
+                let transformed = (0..<3).map { ((vx * model[0][$0] + vy * model[1][$0] + vz * model[2][$0]) >> 12) + translation[$0] }
+                points.append(Vector(x: Double(transformed[0]), y: Double(transformed[1]), z: Double(transformed[2])))
+                continue
             default:
                 offset = Vector(x: multiply(c * Self.fixedOne, rawScaleX) * (x + dx)
                                     + multiply(-s * Self.fixedOne, rawScaleY) * (y + dy),
@@ -453,13 +486,9 @@ struct HGSSParticleProjection {
                                     + multiply(c * Self.fixedOne, rawScaleY) * (y + dy))
             }
             guard let basis = activeCamera.basis else { return nil }
-            let view: Vector
-            if drawType == 0 || drawType == 1 {
-                let center = useViewSpace ? basis.toView(position - emitterBasePosition) + emitterBasePosition : basis.toView(position)
-                view = center + offset
-            } else if useViewSpace {
-                view = basis.toView(position + offset - emitterBasePosition) + emitterBasePosition
-            } else { view = basis.toView(position + offset) }
+            let center = useViewSpace ? basis.toView(position - emitterBasePosition) + emitterBasePosition : basis.toView(position)
+            // The engine's vertex transform truncates the summed products.
+            let view = center + Vector(x: floor(offset.x), y: floor(offset.y), z: floor(offset.z))
             guard view.x.isFinite, view.y.isFinite, view.z.isFinite else { return nil }
             points.append(view)
         }

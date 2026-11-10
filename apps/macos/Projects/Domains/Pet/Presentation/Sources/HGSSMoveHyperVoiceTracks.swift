@@ -36,11 +36,11 @@ struct HGSSMoveHyperVoiceTracks {
             let steps = min(16, age - 136)
             a = alpha(2, 16, steps: steps); b = alpha(16, 2, steps: steps)
         }
-        let raster = (17..<136).contains(age)
+        let raster = (18..<136).contains(age)
         var rows = [Int](repeating: 0, count: 192)
         if raster {
             for line in 0...160 {
-                let index = (line + (age - 17) * 2) % 192
+                let index = (line + 191 + (age - 18) * 2) % 192
                 let sine = Int(HGSSParticleSimulation.sine((364 * index) & 65535))
                 rows[line] = (sine * (12 << 12) + 2048) >> 24
             }

@@ -76,13 +76,13 @@ struct HGSSParticleSimulationTests {
         #expect(timeline.frames[2].map(\.particle.polygonID) == [6])
     }
 
-    @Test func polygonIDsWrapAt63AndFixedIDsDoNotAdvanceTheCounter() throws {
+    @Test func polygonIDsWrapThroughZeroAndFixedIDsDoNotAdvanceTheCounter() throws {
         let emitter = try fixture(["life": 1, "particleLife": 8, "emissionCount": 60])
         let fixed = try fixture(["life": 1, "flags": (1 << 14) | (1 << 30)])
         let program = HGSSOriginalMoveEffects.Program(textures: ["fixture"], emitters: [emitter, fixed])
         let timeline = Motion.simulate(program, instances: [.init(emitterIndex: 0), .init(emitterIndex: 1)])
         #expect(timeline.frames[0].first?.particle.polygonID == 5)
-        #expect(timeline.frames[0].dropFirst().map(\.particle.polygonID) == Array(6...63) + [6, 7])
+        #expect(timeline.frames[0].dropFirst().map(\.particle.polygonID) == Array(6...63) + [0, 1])
     }
 
     @Test func defaultManagerDrawsNewestEmitterBeforeOlderEmitters() throws {

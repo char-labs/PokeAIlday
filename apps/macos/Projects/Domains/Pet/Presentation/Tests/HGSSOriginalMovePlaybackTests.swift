@@ -288,7 +288,7 @@ struct HGSSOriginalMovePlaybackTests {
         base.originalMoveID = 91; base.originalPlayerActs = true; base.originalFrame = 0
         let reference = try render(base)
         var cropped = base
-        cropped.originalMoveID = 91; cropped.originalPlayerActs = true; cropped.originalFrame = task.frame + 39
+        cropped.originalMoveID = 91; cropped.originalPlayerActs = true; cropped.originalFrame = task.frame + 40
         let visual = receipt.visualFrame(at: cropped.originalFrame!)
         #expect(visual.actorCrop?.height == 30)
         cropped.originalVisuals = visual; cropped.playerX = visual.actorOffset.x; cropped.playerY = visual.actorOffset.y

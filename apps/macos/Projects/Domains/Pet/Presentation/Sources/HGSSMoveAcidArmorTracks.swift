@@ -27,8 +27,8 @@ enum HGSSMoveAcidArmorTracks {
         var xs = Array(repeating:-left,count:192)
         var ys = Array(repeating:-top,count:192)
         let side = attackerIsPlayer ? 1 : -1
-        // The constructor's scanline writes are not latched for its own frame.
-        if (1...41).contains(age), first <= last {
+        // The constructor's own scanline writes already reach the display (move 151 capture).
+        if (0...41).contains(age), first <= last {
             // C870 runs once directly in the constructor. It writes row r to
             // buffer slot r - 1, and the HBlank DMA applies slot i to line i + 1.
             let updates = min(24,age + 1)
@@ -44,7 +44,7 @@ enum HGSSMoveAcidArmorTracks {
             // arithmetic integer conversion.
             // Its first run is one frame after the owner's constructor.
             let phase = (((age - 1) * 80) % 19200) / 100
-            for row in first...min(last,190) {
+            for row in first...min(last,190) where age >= 1 {
                 let index = (phase + row - first) % 192
                 let angle = (index * 910) & 65535
                 let wave = Int(floor((HGSSParticleSimulation.sine(angle) * Double(side * 32768) + 2048) / 4096 / 4096))

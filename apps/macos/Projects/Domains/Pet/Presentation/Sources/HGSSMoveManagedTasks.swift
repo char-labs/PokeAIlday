@@ -52,10 +52,10 @@ enum HGSSMoveManagedTasks {
             let sourceActor = selector != 0
             let player = sourceActor ? attackerIsPlayer : !attackerIsPlayer
             let side = player ? 1 : -1
-            let step = min(20,tick + 1)
-            let xFixed = HGSSMoveFixedMath.increment(delta:-40 * side,count:20) * step
+            let step = min(20,tick) // Measured on the move 171 capture: the first move shows a frame later.
+            let xFixed = HGSSMoveFixedMath.increment(delta:-20 * side,count:20) * step
             let yFixed = HGSSMoveFixedMath.increment(delta:20 * side,count:20) * step
-            let alphaStep = min(15,tick + 1)
+            let alphaStep = min(15,tick)
             let alpha = (HGSSMoveFixedMath.increment(delta:31,count:15) * alphaStep) >> 12
             let other = (31 * 4096 + HGSSMoveFixedMath.increment(delta:-31,count:15) * alphaStep) >> 12
             return [Pose(slot:0,sourceActor:sourceActor,
@@ -75,11 +75,15 @@ enum HGSSMoveManagedTasks {
             // The side-signed amplitude is multiplied before the fixed-point floor.
             let x = floor((HGSSParticleSimulation.sine(angle) * 131072 * side + 2048) / 4096 / 4096)
             let y = floor((HGSSParticleSimulation.cosine(angle) * -32768 + 2048) / 4096 / 4096)
+            // The blend register is not behind the one-frame display lag of the copy: the capture
+            // steps it on ticks 17, 19, … and 68, 70, … for a task created at 17 (move 185).
+            let alphaTick = tick + 1
             let alpha: Int
-            if tick < 32 { alpha = max(0,(16 * 4096 + HGSSMoveFixedMath.increment(delta:-16,count:32) * (tick + 1)) >> 12) }
-            else if tick < 50 { alpha = 0 }
-            else { alpha = min(16,((tick - 49) * 2048) >> 12) }
-            return [Pose(slot:0,hidden:false,offset:CGPoint(x:x * 2,y:(8 + y) * 2),
+            if alphaTick < 32 { alpha = max(0,(16 * 4096 + HGSSMoveFixedMath.increment(delta:-16,count:32) * (alphaTick + 1)) >> 12) }
+            else if alphaTick < 50 { alpha = 0 }
+            else { alpha = min(16,((alphaTick - 49) * 2048) >> 12) }
+            // The copy is gone on the last callback frame (player-side tick 101).
+            return [Pose(slot:0,hidden:tick >= 83,offset:CGPoint(x:x * 2,y:(8 + y) * 2),
                 blendAlphaA:alpha,blendAlphaB:16 - alpha)]
         }
         if taskID == 17 {

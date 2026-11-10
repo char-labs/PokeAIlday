@@ -6,12 +6,12 @@ struct HGSSMoveCropTracksTests {
     @Test func dig91SinksAtTenCallbackIntervalsThenRestoresCropMode() throws {
         let args = [2, 0, 0, 8, 10]
         #expect(HGSSMoveCropTracks.duration(taskID: 67, args: args, sourceFootDistanceDS: 22) == 81)
-        let before = try #require(HGSSMoveCropTracks.sample(taskID: 67, args: args, at: 8, sourceFootDistanceDS: 22))
+        let before = try #require(HGSSMoveCropTracks.sample(taskID: 67, args: args, at: 9, sourceFootDistanceDS: 22))
         #expect(before.sourceRectDS == CGRect(x: 0, y: 0, width: 80, height: 62))
-        let first = try #require(HGSSMoveCropTracks.sample(taskID: 67, args: args, at: 9, sourceFootDistanceDS: 22))
+        let first = try #require(HGSSMoveCropTracks.sample(taskID: 67, args: args, at: 10, sourceFootDistanceDS: 22))
         #expect(first.bodyYOffsetDS == 8 && first.sourceRectDS?.height == 54 && first.hidesShadow)
         let last = try #require(HGSSMoveCropTracks.sample(taskID: 67, args: args, at: 79, sourceFootDistanceDS: 22))
-        #expect(last.bodyYOffsetDS == 64 && last.sourceRectDS?.height == 0)
+        #expect(last.bodyYOffsetDS == 56 && last.sourceRectDS?.height == 6)
         let cleanup = try #require(HGSSMoveCropTracks.sample(taskID: 67, args: args, at: 80, sourceFootDistanceDS: 22))
         #expect(!cleanup.active && cleanup.sourceRectDS == nil && cleanup.restoresAffine)
     }

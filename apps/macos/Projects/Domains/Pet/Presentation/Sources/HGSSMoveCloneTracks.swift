@@ -102,11 +102,18 @@ struct HGSSMoveCloneTracks {
     /// Native tasks whose callback calls SpriteSystem_DrawSprites on the copy manager
     /// (root+0x138). Singles has no other pump (DAF4 creates one only in doubles), so
     /// a copy reaches OAM only while one of these tasks runs.
+    /// The game LCG state the reference capture holds when the player's Dark Void starts: the low 24
+    /// bits are fixed by the boot path, the top byte is the smallest one giving the captured threshold.
+    /// The foe-side path draws no random numbers.
+    private static let capturedDarkVoidSeed: UInt32 = 0x02B32A14
     private static let drawingTasks: Set<Int> = [7, 8, 11, 17, 21, 22, 23, 26, 32, 35, 38, 39, 55, 58, 59,
                                                  69, 70, 75, 78, 80, 81, 82, 83]
     static func isDrawn(tasks: [HGSSMoveScript.TaskEvent], at frame: Int) -> Bool {
         tasks.contains { task in
             guard !task.sprite, frame >= task.frame, frame <= task.frame + task.duration else { return false }
+            // 2AE14 draws on its ten stepping callbacks only: not from the constructor and not on the
+            // cleanup callback (move 102 capture: the copies show for task ages 1...10).
+            if task.id == 58 { return frame > task.frame && frame < task.frame + task.duration }
             // 3240 draws the copies only in its copy mode (selector bit 0x200).
             return drawingTasks.contains(task.id)
                 || (task.id == 36 && !HGSSMoveManagedShakeTracks.slots(args: task.arguments).isEmpty)
@@ -164,9 +171,13 @@ struct HGSSMoveCloneTracks {
                     switch event.opcode {
                     case 75:
                         let origin = clone.specialOrigin ?? clone.sample.snapshotPose.center
-                        if let value = HGSSMoveDarkVoidTracks.sample(args:event.args,at:age,originalCenter:origin,seed:context.randomSeed) {
+                        // The player-side capture shows every sink step one tick after the callback count gives
+                        // (steps at ticks 36, 41, 44, 51 and from 69 for a task created at 28).
+                        let sinkAge = context.actorIsPlayer ? max(0,age - 1) : age
+                        if let value = HGSSMoveDarkVoidTracks.sample(args:event.args,at:sinkAge,originalCenter:origin,seed:context.actorIsPlayer ? Self.capturedDarkVoidSeed : context.randomSeed) {
                             clone.sample.center = CGPoint(x:origin.x + value.offset.x,y:origin.y + value.offset.y)
-                            clone.sample.visible = value.visible; clone.sample.animationTick = value.animationTick
+                            clone.sample.visible = value.visible && age < (HGSSMoveDarkVoidTracks.duration(args:event.args) ?? 0) - 1
+                            clone.sample.animationTick = max(0,min(age + 1,(HGSSMoveDarkVoidTracks.duration(args:event.args) ?? 1) - 1))
                         }
                     case 32:
                         let actor = pose(.actor,at:event.frame)

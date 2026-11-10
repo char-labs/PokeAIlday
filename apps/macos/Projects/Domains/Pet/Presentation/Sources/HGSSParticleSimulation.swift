@@ -100,6 +100,8 @@ struct HGSSParticleSimulation {
         var programIndex: Int = 0
         var managerSlot: Int = 0
         var managerGeneration: Int = 0
+        /// Global particle-system index (first free of 16 at load); update and draw walk it ascending.
+        var managerOrder: Int = 0
         var emitterIndex: Int
         var startFrame: Int = 0
         var positionMode: Int = 0
@@ -143,6 +145,8 @@ struct HGSSParticleSimulation {
         var diagnostics: [String] = []
         var randomStates: [UInt32] = []
         var emitterEndFrames: [Int: Int] = [:]
+        /// Emitters removed by a 65/66/72/73 task callback, keyed by instance index.
+        var taskDeletionFrames: [Int: Int] = [:]
         var duration: Int { max(0, frames.count - 1) }
     }
     private struct Runtime {
@@ -315,6 +319,7 @@ struct HGSSParticleSimulation {
         var randomStates: [UInt32] = []
         var random = Random(state: seed)
         var emitterEndFrames: [Int: Int] = [:]
+        var taskDeletionFrames: [Int: Int] = [:]
         var exhausted = false
         var liveCounts: [ManagerKey: Int] = [:]
         var polygonIDs: [ManagerKey: Int] = [:]
@@ -323,6 +328,7 @@ struct HGSSParticleSimulation {
         // Newly-created emitters are inserted at the manager list's front.
         let order = runtimes.indices.sorted {
             let a = runtimes[$0], b = runtimes[$1]
+            if a.instance.managerOrder != b.instance.managerOrder { return a.instance.managerOrder < b.instance.managerOrder }
             if a.instance.managerSlot != b.instance.managerSlot { return a.instance.managerSlot < b.instance.managerSlot }
             if a.instance.managerGeneration != b.instance.managerGeneration { return a.instance.managerGeneration < b.instance.managerGeneration }
             return a.instance.startFrame == b.instance.startFrame ? a.instanceIndex > b.instanceIndex : a.instance.startFrame > b.instance.startFrame
@@ -372,6 +378,7 @@ struct HGSSParticleSimulation {
                     runtime.particles = []; runtime.children = []; runtime.finished = true
                     runtimes[runtimeIndex] = runtime
                     emitterEndFrames[runtime.instanceIndex] = frame
+                    taskDeletionFrames[runtime.instanceIndex] = frame
                     continue
                 }
                 let age = localFrame - emitter.delay
@@ -403,10 +410,13 @@ struct HGSSParticleSimulation {
                             }
                         }
                     }
+                    // SPLManager's `current` is a 6-bit field compared against max 63, so it never exceeds
+                    // max: after 63 it overflows to 0 and runs through all 64 IDs instead of returning to
+                    // min 6. A particle that dies in this update still takes its ID first (reference trace).
                     if emitter.flags & (1 << 30) != 0 { particle.polygonID = 5 }
                     else {
                         particle.polygonID = polygonIDs[manager, default: 6]
-                        polygonIDs[manager] = particle.polygonID == 63 ? 6 : particle.polygonID + 1
+                        polygonIDs[manager] = (particle.polygonID + 1) & 63
                     }
                     particle.age += 1
                     if particle.age <= particle.life { parents.append(particle) } else { liveCounts[manager, default: 0] -= 1 }
@@ -427,7 +437,7 @@ struct HGSSParticleSimulation {
                     if emitter.flags & (1 << 31) != 0 { particle.polygonID = 5 }
                     else {
                         particle.polygonID = polygonIDs[manager, default: 6]
-                        polygonIDs[manager] = particle.polygonID == 63 ? 6 : particle.polygonID + 1
+                        polygonIDs[manager] = (particle.polygonID + 1) & 63
                     }
                     particle.age += 1
                     if particle.age <= particle.life { children.append(particle) } else { liveCounts[manager, default: 0] -= 1 }
@@ -455,7 +465,7 @@ struct HGSSParticleSimulation {
             randomStates = Array(randomStates.prefix(end + 1))
         }
         return Timeline(frames: frames, exhaustedPool: exhausted, diagnostics: diagnostics, randomStates: randomStates,
-                        emitterEndFrames: emitterEndFrames)
+                        emitterEndFrames: emitterEndFrames, taskDeletionFrames: taskDeletionFrames)
     }
 
     private static func emit(_ emitter: HGSSOriginalMoveEffects.Emitter, state: EmitterState, index: Int, count: Int, random: inout Random) -> Particle {
