@@ -75,21 +75,15 @@ struct HGSSMoveScreenTracks {
         let count = Int(UInt8(truncatingIfNeeded: argument))
         var brightness = Brightness(count: count), returning = false
         var frames: [BrightnessSample] = []
-        for frame in 0..<520 {
-            var completed = false
-            if frame > 0 {
-                // D330 advances once, then checks the misleadingly named
-                // IsBrightnessTransitionActive (TRUE means finished).
-                brightness.step()
-                if !brightness.active {
-                    if returning { completed = true }
-                    else { brightness.reverse(); returning = true }
-                }
-            }
-            // Main's global step executes even while this transition owns a task.
-            if !completed { brightness.step() }
+        // Measured on the reference capture (count 6: 5, 10, 16, 11, 6, 0): every frame,
+        // including the creation frame, advances two steps, and the peak is displayed
+        // before the transition reverses.
+        for _ in 0..<520 {
+            brightness.step(); brightness.step()
+            let completed = !brightness.active && returning
             frames.append(BrightnessSample(value: brightness.current, planeMask: 0x3c, screenMask: 1, completed: completed))
             if completed { break }
+            if !brightness.active { brightness.reverse(); returning = true }
         }
         return frames
     }

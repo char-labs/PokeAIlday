@@ -29,15 +29,17 @@ struct HGSSMoveScreenTracksTests {
 
     @Test func brightnessUsesSourceIntegerFractionAndBothFrameSteps() throws {
         let first = try #require(HGSSMoveScreenTracks.brightness85(argument: 16, at: 0))
-        #expect(first.value == 1)
-        #expect(HGSSMoveScreenTracks.brightness85(argument: 16, at: 1)?.value == 3)
-        #expect(HGSSMoveScreenTracks.brightness85(argument: 16, at: 7)?.value == 15)
-        #expect(HGSSMoveScreenTracks.brightness85(argument: 16, at: 8)?.value == 15)
-        #expect(HGSSMoveScreenTracks.duration85(argument: 16) == 17)
-        #expect(HGSSMoveScreenTracks.brightness85(argument: 16, at: 16)?.completed == true)
-        #expect(HGSSMoveScreenTracks.brightness85(argument: 16, at: 17) == nil)
-        #expect(HGSSMoveScreenTracks.brightness85(argument: 10, at: 0)?.value == 1)
-        #expect(HGSSMoveScreenTracks.brightness85(argument: 10, at: 1)?.value == 4)
+        // Two steps on every frame, including the creation frame; the peak is displayed.
+        #expect(first.value == 2)
+        #expect(HGSSMoveScreenTracks.brightness85(argument: 16, at: 1)?.value == 4)
+        #expect(HGSSMoveScreenTracks.brightness85(argument: 16, at: 7)?.value == 16)
+        #expect(HGSSMoveScreenTracks.brightness85(argument: 16, at: 8)?.value == 14)
+        #expect(HGSSMoveScreenTracks.duration85(argument: 16) == 16)
+        #expect(HGSSMoveScreenTracks.brightness85(argument: 16, at: 15)?.completed == true)
+        #expect(HGSSMoveScreenTracks.brightness85(argument: 16, at: 16) == nil)
+        // Measured on the move 231 capture (count 6).
+        #expect((0..<6).map { HGSSMoveScreenTracks.brightness85(argument: 6, at: $0)?.value } == [5, 10, 16, 11, 6, 0])
+        #expect((0..<12).map { HGSSMoveScreenTracks.brightness85(argument: 12, at: $0)?.value } == [2, 5, 8, 10, 13, 16, 14, 11, 8, 6, 3, 0])
     }
     @Test func brightnessAffectsOnlySourceSelectedPlanes() throws {
         let sample = try #require(HGSSMoveScreenTracks.brightness85(argument: 4, at: 0))
@@ -48,7 +50,7 @@ struct HGSSMoveScreenTracksTests {
         #expect(sample.affects(plane: 16) && sample.affects(plane: 32)) // OBJ/backdrop.
     }
     @Test func brightnessByteDurationAndZeroLifecycleAreBounded() {
-        #expect(HGSSMoveScreenTracks.duration85(argument: 0) == 3)
+        #expect(HGSSMoveScreenTracks.duration85(argument: 0) == 2)
         #expect(HGSSMoveScreenTracks.brightness85(argument: 0, at: 1)?.value == 0)
         #expect(HGSSMoveScreenTracks.duration85(argument: 260) == HGSSMoveScreenTracks.duration85(argument: 4))
         for argument in [0, 1, 3, 4, 10, 16, 255] {

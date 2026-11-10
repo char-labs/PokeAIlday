@@ -143,7 +143,7 @@ struct HGSSParticleCompositor {
 
     static func render(samples: [HGSSParticleSimulation.Sample], programs: [Int: HGSSOriginalMoveEffects.Program],
                        projection: (HGSSParticleSimulation.Sample) -> HGSSParticleProjection,
-                       pokepics: [PokepicCommand] = [], bundle: Bundle) -> NSImage? {
+                       pokepics: [PokepicCommand] = [], unblended: Bool = false, bundle: Bundle) -> NSImage? {
         guard !samples.isEmpty || !pokepics.isEmpty else { return nil }
         var buffer = [Pixel](repeating: Pixel(), count: 256 * 192)
         struct Polygon {
@@ -216,7 +216,7 @@ struct HGSSParticleCompositor {
         for polygon in opaque + polygons.filter({ $0.translucent }) {
             rasterizeScanlines(polygon.vertices, texture: polygon.texture, polygonID: polygon.polygonID, buffer: &buffer)
         }
-        return image(buffer)
+        return image(buffer, unblended: unblended)
     }
 
     /// One polygon edge of the reference rasterizer: 28.4 fixed-point X DDA and
@@ -388,17 +388,21 @@ struct HGSSParticleCompositor {
         }
     }
 
-    private static func image(_ pixels: [Pixel]) -> NSImage? {
+    /// While BLDCNT is in a brightness mode BG0 is not a blend target, so a translucent 3D
+    /// pixel replaces the layer beneath it instead of blending with it.
+    private static func image(_ pixels: [Pixel], unblended: Bool) -> NSImage? {
         var rgba = [UInt8](repeating: 0, count: pixels.count * 4)
         for (index, pixel) in pixels.enumerated() {
             let color = pixel.color
-            let alpha = Int(color >> 24)
+            let alpha = unblended && color >> 24 != 0 ? 31 : Int(color >> 24)
+            // BG0 blends over the 2D layers with (alpha + 1) / 32, as measured on the move 466 capture.
+            let weight = alpha == 0 ? 0 : alpha + 1
             for (channel, shift) in [0, 8, 16].enumerated() {
                 let component = Int((color >> shift) & 63)
                 // CGImage stores premultipliedRGBA; DS's color itself remains straight.
-                rgba[index * 4 + channel] = UInt8((component * 255 * alpha + 976) / (63 * 31))
+                rgba[index * 4 + channel] = UInt8((component * 255 * weight + 1008) / (63 * 32))
             }
-            rgba[index * 4 + 3] = UInt8((alpha * 255 + 15) / 31)
+            rgba[index * 4 + 3] = UInt8((weight * 255 + 16) / 32)
         }
         guard let provider = CGDataProvider(data: Data(rgba) as CFData),
               let cg = CGImage(width: 256, height: 192, bitsPerComponent: 8, bitsPerPixel: 32,

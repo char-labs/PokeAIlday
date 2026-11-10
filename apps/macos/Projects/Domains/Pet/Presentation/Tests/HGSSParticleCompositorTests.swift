@@ -118,7 +118,7 @@ struct HGSSParticleCompositorTests {
         let result = try #require(HGSSParticleCompositor.render(samples: [], programs: [:], projection: { _ in .init() },
             pokepics: [.init(image: red, corners: quad, z: -512, polygonID: 0, alpha: 15)], bundle: .main))
         let rgba = try pixel(result, x: 0, y: 0)
-        #expect(rgba[3] == 123)
+        #expect(rgba[3] == 128) // BG0 over 2D weighs (alpha + 1) / 32.
     }
 
     @Test func particleAndPokepicDepthTestAcrossTheirDifferentProjectionMatrices() throws {

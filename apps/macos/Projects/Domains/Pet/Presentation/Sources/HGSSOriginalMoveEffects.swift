@@ -174,8 +174,12 @@ struct HGSSOriginalParticleOverlay: View {
                 let frame = reducedMotion ? receipt.duration / 2 : requested
                 // The presented SPL buffer trails the background palette by one main tick.
                 let particleFrame = reducedMotion ? frame : frame - 1
+                let brightnessEvent = receipt.script.backgrounds.last { $0.opcode == 85 && $0.frame <= frame }
+                let unblended = brightnessEvent.flatMap { event in
+                    event.arguments.first.flatMap { HGSSMoveScreenTracks.brightness85(argument: $0, at: frame - event.frame) }
+                }.map { !$0.completed } ?? false
                 if drawsParticles, let plane = HGSSParticleCompositor.render(samples: receipt.samples(at: particleFrame), programs: receipt.programs,
-                    projection: { receipt.projection(for: $0, at: particleFrame) }, pokepics: pokepics, bundle: bundle) {
+                    projection: { receipt.projection(for: $0, at: particleFrame) }, pokepics: pokepics, unblended: unblended, bundle: bundle) {
                     let visible = bg0WindowMask.flatMap { HGSSSpritePlaneCompositor.applyWindowMask(image:plane,mask:$0,inside:false) } ?? plane
                     context.draw(Image(nsImage: visible).interpolation(.none), in: CGRect(x: 0, y: 0, width: 512, height: 384))
                 }
@@ -185,7 +189,8 @@ struct HGSSOriginalParticleOverlay: View {
                         let points = receipt.spritePoints(taskID:task.id)
                         let samples = HGSSMoveSpriteTracks.samples(for: task, at: frame,
                             actor: points.actor, target: points.target,
-                            attackerIsPlayer: receipt.actorIsPlayer, animationDuration: resource.duration(), sequenceDuration: { resource.duration(sequence: $0) })
+                            attackerIsPlayer: receipt.actorIsPlayer, animationDuration: resource.duration(), sequenceDuration: { resource.duration(sequence: $0) },
+                            siblings: receipt.script.tasks)
                         for sample in samples where spriteBehindActor.map({ $0 == sample.behindActor }) ?? true {
                             guard let cell = resource.frame(at: sample.tick, sequence: sample.sequence),
                                   let originalImage = catalog.image(for: cell, bundle: bundle) else { continue }
