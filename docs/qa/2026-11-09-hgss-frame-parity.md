@@ -452,3 +452,48 @@ When a scaled foe Pokepic extends above the screen (Fake Out frames 31–36), on
 Exports and reports are `app-c4`…`app-c6`, `cmp-c*-*` and `c*-ranking.json` under `build/hgss-frame-reference/`.
 
 The Debug PetPresentation run of the final tree passed 469 tests in 98 suites. The run before the expectations were updated reported 14 issues in 8 tests that encoded the previous durations, callback ages, copy order and fade direction; they now assert the measured behaviour. A new test covers the copy draw gate.
+
+## Shadow fade, brightness task, OBJ affine raster and wait retirement follow-up
+
+Runs `c7`, `c8` and `c9` use the same 467-move seeded corpus. Mean stage RMS over all samples: `c6` 2.665 → `c7` 2.605 → `c8` 2.589 → `c9` 2.450 (mean of per-move means: `c8` 2.492 → `c9` 2.364). `c9` has one move above 10 (453).
+
+| Area | Finding | Result (mean stage RMS) |
+| --- | --- | --- |
+| Grudge (sprite task 15) | The orbit X is mirrored by side and floored after mirroring; Y is not mirrored; the cell animation advances two ticks per frame. | 288: 10.55 → 2.90 |
+| Pokepic shadow | The Pokepic palette fade also blends the shadow palette (`pokepic.c` 1254–1256). | visible in 199 |
+| Opcode 85 brightness | The task advances two steps on every frame including the one it is created on, shows the peak, then reverses (count 6: 5, 10, 16, 11, 6, 0). While it runs BG0 is not a blend target, so translucent 3D pixels are opaque. | 231: 3.23 → 2.36, 199: → 1.83 |
+| Background filler tiles | Tilemap entries outside palette bank 9 are filler and appear black in the captures; both exporters and the compositor now treat them so. | 224: 10.20 → 3.36 |
+| Overlapping shakes (task 36) | A shake reads the picture position as its base when created. If an earlier shake that ends no later is displaced on the previous frame, that displacement stays in the base. | 223: 8.94 → 2.16 (85 unchanged at 2.29) |
+| Clone alpha (task 38) | The task steps on its creation frame, the display shows that from the next frame, and the task retires one callback later. This replaces the per-move emitter offset for 413. | 413: 8.03 → 2.96 |
+| Script waits | Opcode 1 also waits one more callback for native tasks 14, 20 and 31 and sprite tasks 1, 12 and 19; task 78 with a count lasts count + 1. | 425: 5.89 → 1.92, 96: 4.88 → 2.95, 180: 5.81 → 4.84, 269: 3.18 → 1.98 |
+| Rotated and scaled OBJ | Sprite tasks 4, 10 and 26 are rastered like the hardware: floored OBJ centre, 8.8 inverse matrix from the FX sine table, integer sampling. Tasks 1 and 11 use the existing double-size path. Task 4 writes no rotation before its first swing. | 118: 5.96 → 1.85, 266: 6.51 → 1.83, 81: 5.35 → 3.59 |
+| Follow Me (sprite task 26) | The leftward pass is drawn behind the picture. | included in 266 |
+| Anger mark and speech bubbles | Sprite task 10 uses the 8.8 scale table 256, 281, 307, 332, 358, 358, 332, 307 with no start delay; sprite task 12 draws lower indices on top. | 259: 7.32 → 2.94, 207: 4.87 → 3.32 |
+| Bonemerang (sprite task 6) | The bone cell animation advances two frames per tick. | 155: 5.78 → 1.92 |
+| Double Team and Minimize | Task 7: on the player's side the darker pair is the fast one, the 7/7 fade starts on the last tick of the ninth sweep and holds the sweep's end position; tones are computed from the raw RGB555 values. Task 22: scale steps are rounded and the foot correction uses the doubled distance. | 104: 5.35 → 2.74, 107: 5.13 → 2.34 |
+| Mean Look (sprite task 11) | The white flash is one frame later; the alpha pulse runs one callback ahead of the scale pulse; the post-intro ramp is one step earlier. | 212: 5.20 → 2.36 |
+| Foresight (sprite task 8) | The last leg moves (−40, −40); the sprite fade starts one frame earlier and the target's white blend one frame later. | 193: 4.19 → 1.81 |
+| Tail Glow copies (task 59) | The OBJ copies show each callback's position one frame late, like the picture. | 325: 4.47 → 3.13 |
+| Mosaic (task 69) | The rising task's cleanup frame is captured without the copy. | 144: 4.15 → 3.11 |
+| Background scroll and alpha | An opcode 17 velocity already moves the step displayed one tick earlier; kind 0 alpha transitions show each coefficient one frame earlier. | 69: 4.69 → 3.40, 433: 4.69 → 3.39 |
+| Extreme Speed (task 51) | The first move shows one frame after creation. | 245: 6.75 → 6.09 |
+| Icicle Spear (sprite task 17) | The final callback does not draw; a newer icicle is drawn once more at its previous pose while an older one is running. | 333: 5.77 → 5.10 |
+| 3D over 2D blend | BG0 blends with weight (alpha + 1) / 32, measured exactly on six channels of move 466. | 466: 5.51 → 4.30 |
+
+The blend weight changes every move with translucent particles. Between `c8` and `c9`, 143 moves improved by more than 0.03 and 67 regressed by more than 0.03; the largest regression is 318 (2.66 → 3.36), where the app was already brighter than the capture on accumulated bright particles. The 5-bit truncation of the hardware blend is not reproduced by the Core Graphics composite.
+
+### Residuals after `c9`
+
+| Move | Mean stage RMS | Status |
+| --- | ---: | --- |
+| 453, 283, 114, 138, part of 245 | 10.43, 7.18, 3.64, 4.29, 6.09 | Particle positions depend on the random stream and differ from the capture. Not resolved. |
+| 293 | 6.30 | The capture includes the HUD; the remaining difference is at the translucent attacker's feet. Not investigated further. |
+| 184, 321, 356, foe side of 96 and 207 | 5.47, 5.09, 3.71 | Texel-row sampling of scaled or rotated Pokepic polygons, the same class as the viewport-clip rows above. Not resolved. |
+| 333 | 5.10 | The repeated icicle's rotation and draw order are estimated. |
+| 180 | 4.84 | Ticks 59–100 not investigated. |
+
+Diagnosis for the moves from 259 down to 144 in the `c7` ranking was done by five parallel read-only agents on the fixed `c7` data; every proposed change was then applied and A/B-compared one at a time on the single build tree.
+
+Exports and reports are `app-c7`…`app-c9`, `cmp-c*-*` and `c*-ranking.json` under `build/hgss-frame-reference/`.
+
+The Debug PetPresentation run of the final tree passed 469 tests in 98 suites. The run before the expectations were updated reported 26 issues in 6 suites that encoded the previous ticks, positions, copy speeds, tone images and the alpha / 31 weight; they now assert the measured values.
