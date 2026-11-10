@@ -241,7 +241,7 @@ struct HGSSMoveSpriteTracksTests {
         #expect(visible[0].behindActor && !visible[1].behindActor)
         let swap = HGSSMoveSpriteTracks.samples(for: task, at: 60, actor: .zero, target: .zero, animationDuration: 1)
         #expect(swap[0].position.x == 360 && swap[1].position.x == 200)
-        #expect(HGSSMoveTaskVisuals.frame(tasks: [task], at: 8).actorScale.height == 179.0 / 256)
+        #expect(HGSSMoveTaskVisuals.frame(tasks: [task], at: 9).actorScale.height == 179.0 / 256)
         #expect(HGSSMoveSpriteTracks.duration(for: task, animationDuration: 1) == 119)
     }
 
@@ -283,7 +283,8 @@ struct HGSSMoveSpriteTracksTests {
         let reset = HGSSMoveScript.TaskEvent(frame:4,id:62,arguments:[8],duration:0)
         let actor = CGPoint(x:128,y:224), target = CGPoint(x:384,y:96)
         #expect(HGSSMoveTaskVisuals.duration(taskID:61,args:[8,2]) == 4)
-        let first = HGSSMoveTaskVisuals.frame(tasks:[exit],at:0,actorPoint:actor,targetPoint:target)
+        #expect(HGSSMoveTaskVisuals.frame(tasks:[exit],at:0,actorPoint:actor,targetPoint:target).targetOffset.x == 0)
+        let first = HGSSMoveTaskVisuals.frame(tasks:[exit],at:1,actorPoint:actor,targetPoint:target)
         #expect(first.targetOffset.x == 144)
         #expect(HGSSMoveTaskVisuals.frame(tasks:[exit],at:3,actorPoint:actor,targetPoint:target).targetOffset.x == 288)
         #expect(HGSSMoveTaskVisuals.frame(tasks:[exit,reset],at:4,actorPoint:actor,targetPoint:target).targetOffset == .zero)
@@ -367,11 +368,11 @@ struct HGSSMoveSpriteTracksTests {
         let task = HGSSMoveScript.TaskEvent(frame:0,id:15,arguments:[],duration:27)
         let actor = CGPoint(x:128,y:224)
         #expect(HGSSMoveTaskVisuals.duration(taskID:15,args:[]) == 27)
-        let stretch = HGSSMoveTaskVisuals.frame(tasks:[task],at:10,actorPoint:actor,actorFootDistanceDS:30)
+        let stretch = HGSSMoveTaskVisuals.frame(tasks:[task],at:11,actorPoint:actor,actorFootDistanceDS:30)
         #expect(stretch.actorScale.height == 459.0 / 256 && stretch.actorOffset.y == -48)
         #expect(!stretch.actorAnchorsFeet && stretch.diagnostics.isEmpty)
-        #expect(HGSSMoveTaskVisuals.frame(tasks:[task],at:17,actorPoint:actor,actorFootDistanceDS:30).actorOffset.y == -226)
-        #expect(HGSSMoveTaskVisuals.frame(tasks:[task],at:26,actorPoint:actor,actorFootDistanceDS:30).actorOpacity == 0)
+        #expect(HGSSMoveTaskVisuals.frame(tasks:[task],at:18,actorPoint:actor,actorFootDistanceDS:30).actorOffset.y == -226)
+        #expect(HGSSMoveTaskVisuals.frame(tasks:[task],at:27,actorPoint:actor,actorFootDistanceDS:30).actorOpacity == 0)
         #expect(!HGSSMoveTaskVisuals.frame(tasks:[task],at:10).diagnostics.isEmpty)
     }
 
@@ -380,9 +381,11 @@ struct HGSSMoveSpriteTracksTests {
         #expect(HGSSMoveTaskVisuals.frame(tasks:[task],at:1,movePower:70).actorOffset == .zero)
         let power70 = HGSSMoveTaskVisuals.frame(tasks:[task],at:2,movePower:70)
         #expect(power70.actorOffset.x == 10 && power70.targetOffset.x == 10)
-        #expect(power70.backgroundOffset == CGPoint(x:10,y:6))
+        // The BG scroll reaches the display one frame before the Pokepic quads.
+        #expect(HGSSMoveTaskVisuals.frame(tasks:[task],at:1,movePower:70).backgroundOffset == CGPoint(x:10,y:6))
+        #expect(power70.backgroundOffset == .zero)
         #expect(power70.diagnostics.isEmpty)
-        let missing = HGSSMoveTaskVisuals.frame(tasks:[task],at:2)
+        let missing = HGSSMoveTaskVisuals.frame(tasks:[task],at:1)
         #expect(missing.backgroundOffset == CGPoint(x:4,y:0) && !missing.diagnostics.isEmpty)
     }
 
@@ -414,10 +417,11 @@ struct HGSSMoveSpriteTracksTests {
         #expect(HGSSMoveTaskVisuals.duration(taskID:18,args:[]) == 36)
         let task = HGSSMoveScript.TaskEvent(frame:0,id:18,arguments:[],duration:36)
         let start = HGSSMoveTaskVisuals.frame(tasks:[task],at:0)
-        #expect(start.targetOffset.x == 8 && start.targetTint?.amount == 0)
-        #expect(HGSSMoveTaskVisuals.frame(tasks:[task],at:2).targetOffset.x == -8)
+        #expect(start.targetOffset == .zero && start.targetTint?.amount == 0)
+        #expect(HGSSMoveTaskVisuals.frame(tasks:[task],at:1).targetOffset.x == 8)
+        #expect(HGSSMoveTaskVisuals.frame(tasks:[task],at:3).targetOffset.x == -8)
         let peak = HGSSMoveTaskVisuals.frame(tasks:[task],at:16)
-        #expect(peak.targetOffset == .zero && peak.targetTint?.amount == 1)
+        #expect(peak.targetOffset.x == -2 && peak.targetTint?.amount == 1)
         #expect(HGSSMoveTaskVisuals.frame(tasks:[task],at:17).targetTint?.amount == 1)
         #expect(HGSSMoveTaskVisuals.frame(tasks:[task],at:33).targetTint?.amount == 0)
     }
@@ -509,12 +513,12 @@ struct HGSSMoveSpriteTracksTests {
         #expect(alias.actorOffset == CGPoint(x:4,y:2) && alias.targetOffset == .zero)
     }
     @Test func extrasensoryHidesOnlyThePictureCopiedToBackground() {
-        let task = HGSSMoveScript.TaskEvent(frame:0,id:37,arguments:[],duration:55)
-        let hidden = HGSSMoveTaskVisuals.frame(tasks:[task],at:53,targetPoint:CGPoint(x:384,y:96),targetShadowHeightDS:16)
+        let task = HGSSMoveScript.TaskEvent(frame:0,id:37,arguments:[],duration:56)
+        let hidden = HGSSMoveTaskVisuals.frame(tasks:[task],at:54,targetPoint:CGPoint(x:384,y:96),targetShadowHeightDS:16)
         #expect(hidden.targetOpacity == 0 && hidden.actorOpacity == 1)
-        let restored = HGSSMoveTaskVisuals.frame(tasks:[task],at:54,targetPoint:CGPoint(x:384,y:96),targetShadowHeightDS:16)
+        let restored = HGSSMoveTaskVisuals.frame(tasks:[task],at:55,targetPoint:CGPoint(x:384,y:96),targetShadowHeightDS:16)
         #expect(restored.targetOpacity == 1)
-        let alias = HGSSMoveTaskVisuals.frame(tasks:[task],at:0,targetIsActor:true,actorPoint:CGPoint(x:128,y:224),actorShadowHeightDS:18)
+        let alias = HGSSMoveTaskVisuals.frame(tasks:[task],at:1,targetIsActor:true,actorPoint:CGPoint(x:128,y:224),actorShadowHeightDS:18)
         #expect(alias.actorOpacity == 0 && alias.targetOpacity == 1)
         #expect(HGSSMoveTaskVisuals.frame(tasks:[task],at:0).diagnostics.contains { $0.contains("Extrasensory requires") })
     }

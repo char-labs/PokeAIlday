@@ -111,13 +111,13 @@ struct HGSSMoveCloneTracksTests {
         let events = [Tracks.Event(frame:0,opcode:58,args:[0,0,0,7]),
                       .init(frame:0,opcode:58,args:[1,0,1,8]),
                       .init(frame:1,opcode:32,args:[],nativeTask:true)]
-        let result = Tracks.sample(events:events,at:25,context:context)
+        let result = Tracks.sample(events:events,at:26,context:context)
         #expect(result.diagnostics.isEmpty)
         #expect(result.samples[0].resourceIndex == 7 && result.samples[0].source == .actor)
         #expect(result.samples[1].resourceIndex == 8 && result.samples[1].source == .target)
         #expect(result.samples[0].visible == false && result.samples[1].visible)
         #expect(result.samples[1].pivot == CGPoint(x:0,y:80))
-        #expect(result.samples[1].center.y == context.target.center.y - 16)
+        #expect(result.samples[1].center.y == context.target.center.y - 112)
         #expect(result.samples.allSatisfy { $0.blendAlphaA == 8 && $0.blendAlphaB == 8 })
     }
     @Test func tailGlowMovesExistingCopiesAndTintsTheirSharedPalette() {
@@ -191,7 +191,7 @@ struct HGSSMoveCloneTracksTests {
                       .init(frame: 0, opcode: 36, args: [-20, 0, 1, 10, 514], nativeTask: true),
                       .init(frame: 0, opcode: 36, args: [20, 0, 1, 10, 516], nativeTask: true)]
         let draws = Tracks.sample(events: events, at: 2, context: context).samples
-        #expect(draws.map(\.center.x) == [context.actor.center.x - 40, context.actor.center.x + 40])
+        #expect(draws.map(\.center.x) == [context.actor.center.x + 40, context.actor.center.x - 40])
     }
 
 }

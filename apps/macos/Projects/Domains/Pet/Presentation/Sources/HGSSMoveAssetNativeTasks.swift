@@ -18,7 +18,7 @@ struct HGSSMoveAssetNativeTasks {
         let affineOverwriteMode = 2
         let translucent = true
     }
-    static func duration(taskID: Int, args: [Int]) -> Int? { taskID == 49 ? 32 : nil }
+    static func duration(taskID: Int, args: [Int]) -> Int? { taskID == 49 ? 33 : nil }
 
     static func frames(task: HGSSMoveScript.TaskEvent, at frame: Int, attackerIsPlayer: Bool) -> [SlotPose] {
         guard !task.sprite else { return [] }

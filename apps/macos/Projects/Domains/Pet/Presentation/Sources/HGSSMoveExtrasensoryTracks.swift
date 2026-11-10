@@ -12,9 +12,12 @@ struct HGSSMoveExtrasensoryTracks {
         let backgroundPriority = 1
         let wrapDS = 512
     }
-    static func duration(taskID: Int) -> Int? { taskID == 37 ? 55 : nil }
+    static func duration(taskID: Int) -> Int? { taskID == 37 ? 56 : nil }
     static func sample(taskID: Int, at age: Int, targetCenterDS: CGPoint, targetUsesSubstitute: Bool = false) -> Sample? {
-        guard taskID == 37, age >= 0, targetCenterDS.y.isFinite else { return nil }
+        // The constructor tick is not displayed; the reference capture shows every
+        // stage, including the first, one frame after the task-relative age.
+        guard taskID == 37, age >= 1, targetCenterDS.y.isFinite else { return nil }
+        let age = age - 1
         var offsets = [Int](repeating: 0, count: 192)
         let active = age < 54
         if active {

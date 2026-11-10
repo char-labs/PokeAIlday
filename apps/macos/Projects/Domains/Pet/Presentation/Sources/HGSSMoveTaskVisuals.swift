@@ -60,7 +60,7 @@ struct HGSSMoveTaskVisuals {
         case 77: return HGSSMoveBatonPassTracks.duration(args:args)
         case 15: return 27
         case 18: return 36
-        case 23: return 84
+        case 23: return 85
         case 26: return args.isEmpty ? nil : 22
         case 24: return 180
         case 28: return 44
@@ -103,8 +103,11 @@ struct HGSSMoveTaskVisuals {
             if task.sprite {
                 if task.id == 3 {
                     let phases = [(0,8,100,70),(10,3,70,120),(15,3,120,100)]
-                    if let phase = phases.last(where: { $0.0 < age }), age <= phase.0 + phase.1 + 1 {
-                        let step = min(phase.1, age - phase.0)
+                    // The reference capture shows each step one frame after its
+                    // callback and holds a finished phase until the next one starts.
+                    let poseAge = age - 1
+                    if let phase = phases.last(where: { $0.0 < poseAge }) {
+                        let step = min(phase.1, poseAge - phase.0)
                         let from = phase.2 * 256 / 100, to = phase.3 * 256 / 100
                         let fixed = from * 4096 + HGSSMoveFixedMath.increment(delta:to - from,count:phase.1) * step
                         result.actorScale.height = Double(fixed >> 12) / 256
@@ -428,11 +431,15 @@ struct HGSSMoveTaskVisuals {
                     result.targetOffset.x += x * side * 2
                 }
             case 23:
-                result.actorOpacity = age < 82 ? 0 : 1
+                result.actorOpacity = (1..<82).contains(age) ? 0 : 1
             case 18:
                 //CEC0/CCBC: constructor starts the Pokepic black fade. Palette
                 //buffering samples both endpoints after each main callback.
-                if age < 16 { result.targetOffset.x += [8.0,0,-8,0][age % 4] }
+                // Measured on the reference capture: the shake starts one frame after
+                // the constructor, its rest frames sit one DS pixel off-centre toward the
+                // attacker's facing, and the last one is held until the fade restores.
+                let side = attackerIsPlayer ? 2.0 : -2.0
+                if (1...33).contains(age) { result.targetOffset.x += age <= 16 ? [8.0,side,-8,-side][(age - 1) % 4] : -side }
                 let amount = age <= 16 ? age : max(0,33 - age)
                 result.targetTint = Tint(rgb555:0,amount:Double(min(16,amount)) / 16)
             case 13:
@@ -465,6 +472,8 @@ struct HGSSMoveTaskVisuals {
                 let origin = actorPoint?.y ?? (attackerIsPlayer ? 224 : 96)
                 if actorPoint == nil { result.diagnostics.append("Teleport uses canonical source battler Y; presentation anchor unavailable") }
                 result.actorAnchorsFeet = false
+                // Pokepic attribute writes are drawn by the next 3D frame.
+                let age = age - 1
                 if age >= 26 {
                     result.actorOpacity = 0; result.actorScale = CGSize(width:1,height:1)
                 } else {
@@ -491,11 +500,13 @@ struct HGSSMoveTaskVisuals {
                     }
                 }
             case 16:
-                guard age < 44 else { continue }
+                // The constructor tick leaves both palettes untouched in the reference capture.
+                let fadeAge = age - 1
+                guard fadeAge >= 0, age < 44 else { continue }
                 let black: Int, white: Int
-                if age < 17 { black = min(16, age); white = min(16, age * 4) }
-                else if age < 24 { black = 16; white = 16 }
-                else { black = max(0, 16 - (age - 24)); white = max(0, 16 - (age - 24) * 4) }
+                if fadeAge < 17 { black = min(16, fadeAge); white = min(16, fadeAge * 4) }
+                else if fadeAge < 24 { black = 16; white = 16 }
+                else { black = max(0, 16 - (fadeAge - 24)); white = max(0, 16 - (fadeAge - 24) * 4) }
                 result.actorTint = Tint(rgb555: 0, amount: Double(black) / 16)
                 result.backgroundTint = Tint(rgb555: 32767, amount: Double(white) / 16)
             case 60:
@@ -563,7 +574,11 @@ struct HGSSMoveTaskVisuals {
                     let sign = [1.0,0,-1,0][(age - 2) % 4]
                     let x = Double(rank + 2) * sign * 2
                     result.actorOffset.x += x; result.targetOffset.x += x
-                    result.backgroundOffset = CGPoint(x:x,y:Double(rank) * sign * 2)
+                }
+                if (1...40).contains(age) {
+                    // The BG scroll reaches the display one frame before the Pokepic quads.
+                    let sign = [1.0,0,-1,0][(age - 1) % 4]
+                    result.backgroundOffset = CGPoint(x:Double(rank + 2) * sign * 2,y:Double(rank) * sign * 2)
                 }
             case 29:
                 let poseAge = age - 1
@@ -602,7 +617,8 @@ struct HGSSMoveTaskVisuals {
                 let prior = actorSelected ? before.actorOffset.x : before.targetOffset.x
                 let player = actorSelected ? attackerIsPlayer : !attackerIsPlayer
                 let from = Int((origin.x + prior) / 2), to = player ? -80 : 336
-                let count = max(1,args[1] & 65535), step = min(count,age + 1)
+                // Pokepic attribute writes are drawn by the next 3D frame.
+                let count = max(1,args[1] & 65535), step = min(count,age)
                 let pixel = (from * 4096 + HGSSMoveFixedMath.increment(delta:to - from,count:count) * step) >> 12
                 if actorSelected { result.actorOffset.x = Double(pixel) * 2 - origin.x }
                 else if args[0] & 8 != 0 { result.targetOffset.x = Double(pixel) * 2 - origin.x }
@@ -665,8 +681,7 @@ struct HGSSMoveTaskVisuals {
                 let delay = max(0, args[1]) + 1, repeats = max(1, args[2])
                 let peak = max(0, min(16, args[4]))
                 let hold = args.count > 5 ? max(0, args[5]) : 0
-                let fade = (peak + 1) * delay
-                let cycle = fade * 2 + 2
+                let cycle = peak * delay * 2 + 4
                 guard tintAge < cycle * repeats + hold else { continue }
                 // Source23FAA consumes the hold counter once; subsequent cycles have no hold.
                 let firstCycle = cycle + hold

@@ -45,10 +45,12 @@ struct HGSSMoveObjectWindowTracks {
     }
     static func duration(taskID: Int, args: [Int]) -> Int? {
         guard (80...83).contains(taskID), args.count >= 2, (0...3).contains(args[0]), args[1] == 0 || args[1] == 1 else { return nil }
-        return 37
+        return 38
     }
+    /// The constructor's window, BG2 and clone writes reach the display one
+    /// frame later; the reference capture still shows the plain picture at age 0.
     static func sample(taskID: Int, args: [Int], at age: Int) -> Sample? {
-        guard age >= 0, duration(taskID: taskID, args: args) != nil else { return nil }
+        guard age >= 1, duration(taskID: taskID, args: args) != nil else { return nil }
         let velocity = taskID == 83 ? -6 : taskID == 81 ? -3 : 3
         let cleanup = age >= 36, fade = min(12, max(0, age - 23))
         return Sample(artworkGroup: args[0], scrollDS: cleanup ? .zero : CGPoint(x: 0, y: velocity * (age + 1)),

@@ -21,6 +21,8 @@ struct HGSSMoveDestinyBondTracks {
     static func duration(taskID: Int) -> Int? { taskID == 32 ? 51 : nil }
     static func frames(taskID: Int, at age: Int, actorFootDistanceDS: Double?, actorShadowHeightDS: Int) -> [SlotPose]? {
         guard taskID == 32, age >= 0, let distance = actorFootDistanceDS, distance.isFinite else { return nil }
+        // The reference capture shows every copy pose one frame after its callback.
+        let age = max(0, age - 1)
         func fixed(_ from: Int, _ to: Int, count: Int, step: Int) -> Int {
             from * 4096 + HGSSMoveFixedMath.increment(delta: to - from, count: count) * step
         }
@@ -43,7 +45,9 @@ struct HGSSMoveDestinyBondTracks {
         }
         if age >= 24 {
             targetX = 51; targetY = 512
-            targetOffset = -8 * min(8, age - 23)
+            // Measured on the reference capture: the copy starts 64 px above the
+            // target and descends 8 px per frame until it rests on the target.
+            targetOffset = -64 + 8 * min(8, age - 23)
         }
         if age >= 32 {
             let step = min(8, age - 31)
@@ -53,7 +57,7 @@ struct HGSSMoveDestinyBondTracks {
         let correction = Int(floor(2 * distance * (1 - Double(actorY) / 4096 / 256) + 0.5)) / 2
         return (0...3).map { slot in
             let actor = slot == 0
-            return SlotPose(slot: slot, visible: actor ? (9..<21).contains(age) : slot == 1 && age >= 24,
+            return SlotPose(slot: slot, visible: actor ? (9..<21).contains(age) : slot == 1 && (24..<46).contains(age),
                             scale: CGSize(width: Double(actor ? actorX : targetX) / 256,
                                           height: Double(actor ? actorY >> 12 : targetY) / 256),
                             offsetDS: actor ? CGPoint(x: 0, y: age >= 10 ? correction + actorShadowHeightDS : 0) : CGPoint(x: 0, y: targetOffset),

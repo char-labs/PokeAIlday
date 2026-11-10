@@ -432,7 +432,14 @@ struct HGSSMoveCloneTracks {
             }
         }
         advance(to: frame)
-        return Receipt(samples: clones.values.flatMap { $0.additionalShakeDraws + [$0.sample] }
+        // Reference capture (Odor Sleuth): a pose submitted by an earlier callback
+        // is composited in front of every copy, the last pose behind the other copies.
+        return Receipt(samples: clones.values.flatMap { clone -> [Sample] in
+            guard !clone.additionalShakeDraws.isEmpty else { return [clone.sample] }
+            var last = clone.sample
+            last.drawPriority += 1
+            return [last] + clone.additionalShakeDraws.reversed()
+        }
             .sorted { $0.slot < $1.slot }, diagnostics: Array(Set(notes)).sorted())
     }
 }

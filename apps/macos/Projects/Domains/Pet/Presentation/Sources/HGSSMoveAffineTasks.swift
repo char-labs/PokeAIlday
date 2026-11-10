@@ -27,7 +27,7 @@ enum HGSSMoveAffineTasks {
             return Sample(hidden: args[1] != 0, selector: args[0])
         }
         guard let frames = timeline(id: id, args: args) else { return nil }
-        let startsOnCallback = [5, 6, 19, 53].contains(id)
+        let startsOnCallback = [5, 6, 19, 31, 53].contains(id)
         if startsOnCallback, tick == 0 { return Sample() }
         let poseTick = startsOnCallback ? tick - 1 : tick
         if frames.indices.contains(poseTick) { return frames[poseTick] }

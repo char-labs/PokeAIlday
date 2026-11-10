@@ -21,7 +21,7 @@ enum HGSSMoveManagedTasks {
         switch taskID {
         case 8: return 16
         case 17: return 52
-        case 23: return 84
+        case 23: return 85
         case 26: return args.isEmpty ? nil : 22
         case 35:
             guard args.count >= 8, args[4] != 0 else { return nil }
@@ -62,19 +62,24 @@ enum HGSSMoveManagedTasks {
                 offset:CGPoint(x:Double(xFixed >> 12) * 2,y:Double(yFixed >> 12) * 2),
                 blendAlphaA:alpha,blendAlphaB:max(0,other))]
         }
+        // The reference capture first shows these copies one frame after the
+        // constructor, and every later update keeps that one-frame display lag.
+        if (taskID == 17 || taskID == 23) && tick == 0 { return [Pose(slot:0,hidden:true)] }
+        let tick = taskID == 17 || taskID == 23 ? tick - 1 : tick
         if taskID == 23 {
             //DB14: two loops of the16-update ellipse; the independent
             //priority0 alpha helper runs before the native owner.
             let step = min(32,tick + 1)
             let angle = ((65535 / 16) * step) & 65535
             let side = attackerIsPlayer ? 1.0 : -1.0
-            let x = floor((HGSSParticleSimulation.sine(angle) * 131072 + 2048) / 4096 / 4096)
+            // The side-signed amplitude is multiplied before the fixed-point floor.
+            let x = floor((HGSSParticleSimulation.sine(angle) * 131072 * side + 2048) / 4096 / 4096)
             let y = floor((HGSSParticleSimulation.cosine(angle) * -32768 + 2048) / 4096 / 4096)
             let alpha: Int
             if tick < 32 { alpha = max(0,(16 * 4096 + HGSSMoveFixedMath.increment(delta:-16,count:32) * (tick + 1)) >> 12) }
             else if tick < 50 { alpha = 0 }
             else { alpha = min(16,((tick - 49) * 2048) >> 12) }
-            return [Pose(slot:0,hidden:false,offset:CGPoint(x:x * side * 2,y:(8 + y) * 2),
+            return [Pose(slot:0,hidden:false,offset:CGPoint(x:x * 2,y:(8 + y) * 2),
                 blendAlphaA:alpha,blendAlphaB:16 - alpha)]
         }
         if taskID == 17 {
@@ -94,7 +99,7 @@ enum HGSSMoveManagedTasks {
         }
         if taskID == 8 {
             return (0..<2).map { slot in
-                let local = tick - (slot == 0 ? 3 : 6)
+                let local = tick - (slot == 0 ? 3 : 5)
                 guard (0..<10).contains(local) else { return Pose(slot:slot,sourceActor:true,hidden:true) }
                 let angle = ((65535 / 10) * (local + 1)) & 65535
                 let side = attackerIsPlayer ? 1.0 : -1.0

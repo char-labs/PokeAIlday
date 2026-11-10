@@ -30,26 +30,38 @@ struct HGSSMoveManagedTasksTests {
     }
     @Test func nightShadeCloneRetainsLiteralScaleUntilItsDelayedAffinePhase() {
         #expect(HGSSMoveManagedTasks.duration(taskID:17,args:[]) == 52)
-        let first = HGSSMoveManagedTasks.frames(taskID:17,args:[],at:0)[0]
+        // Clone poses reach the display one frame after their callback.
+        #expect(HGSSMoveManagedTasks.frames(taskID:17,args:[],at:0)[0].hidden == true)
+        let first = HGSSMoveManagedTasks.frames(taskID:17,args:[],at:1)[0]
         #expect(first.slot == 0 && first.scale?.width == CGFloat(Float(bitPattern:0x3fb33333)))
         #expect(first.blendAlphaA == 2 && first.blendAlphaB == 29)
-        let hold = HGSSMoveManagedTasks.frames(taskID:17,args:[],at:41)[0]
+        let hold = HGSSMoveManagedTasks.frames(taskID:17,args:[],at:42)[0]
         #expect(hold.scale == first.scale && hold.blendAlphaA == 16 && hold.blendAlphaB == 15)
-        let shrink = HGSSMoveManagedTasks.frames(taskID:17,args:[],at:42,reversed:true)[0]
+        let shrink = HGSSMoveManagedTasks.frames(taskID:17,args:[],at:43,reversed:true)[0]
         #expect(shrink.scale == CGSize(width:-345.0 / 256,height:345.0 / 256))
-        #expect(HGSSMoveManagedTasks.frames(taskID:17,args:[],at:49)[0].scale == CGSize(width:1,height:1))
-        #expect(HGSSMoveManagedTasks.frames(taskID:17,args:[],at:49)[0].hidden == false)
-        #expect(HGSSMoveManagedTasks.frames(taskID:17,args:[],at:50)[0].hidden == true)
+        #expect(HGSSMoveManagedTasks.frames(taskID:17,args:[],at:50)[0].scale == CGSize(width:1,height:1))
+        #expect(HGSSMoveManagedTasks.frames(taskID:17,args:[],at:50)[0].hidden == false)
+        #expect(HGSSMoveManagedTasks.frames(taskID:17,args:[],at:51)[0].hidden == true)
+    }
+
+    @Test func quickAttackTrailCopiesStartTwoFramesApart() {
+        func hidden(_ tick: Int) -> [Bool] { HGSSMoveManagedTasks.frames(taskID:8,args:[],at:tick).map { $0.hidden == true } }
+        #expect(hidden(2) == [true,true])
+        #expect(hidden(3) == [false,true] && hidden(4) == [false,true])
+        #expect(hidden(5) == [false,false])
+        #expect(hidden(12) == [false,false] && hidden(13) == [true,false])
+        #expect(hidden(14) == [true,false] && hidden(15) == [true,true])
     }
 
     @Test func nativeTwentyThreeRunsTwoLoopsAndIndependentAlphaOutAndBack() {
-        #expect(HGSSMoveManagedTasks.duration(taskID:23,args:[]) == 84)
-        let first = HGSSMoveManagedTasks.frames(taskID:23,args:[],at:0)[0]
+        #expect(HGSSMoveManagedTasks.duration(taskID:23,args:[]) == 85)
+        #expect(HGSSMoveManagedTasks.frames(taskID:23,args:[],at:0)[0].hidden == true)
+        let first = HGSSMoveManagedTasks.frames(taskID:23,args:[],at:1)[0]
         #expect(first.blendAlphaA == 15 && first.blendAlphaB == 1)
         #expect(HGSSMoveManagedTasks.frames(taskID:23,args:[],at:31)[0].blendAlphaA == 0)
         #expect(HGSSMoveManagedTasks.frames(taskID:23,args:[],at:49)[0].blendAlphaA == 0)
         #expect(HGSSMoveManagedTasks.frames(taskID:23,args:[],at:50)[0].blendAlphaA == 0)
-        #expect(HGSSMoveManagedTasks.frames(taskID:23,args:[],at:81)[0].blendAlphaA == 16)
+        #expect(HGSSMoveManagedTasks.frames(taskID:23,args:[],at:82)[0].blendAlphaA == 16)
         #expect(HGSSMoveManagedTasks.frames(taskID:23,args:[],at:82)[0].hidden == false)
     }
 

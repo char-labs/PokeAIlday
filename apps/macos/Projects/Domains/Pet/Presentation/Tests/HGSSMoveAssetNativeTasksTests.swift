@@ -25,7 +25,7 @@ struct HGSSMoveAssetNativeTasksTests {
         #expect(pose(18).scale != pose(17).scale)
         #expect(pose(29).alphaA == 0 && pose(29).alphaB == 31)
         #expect(pose(30).visible && !pose(31).visible)
-        #expect(HGSSMoveAssetNativeTasks.duration(taskID: 49, args: []) == 32)
+        #expect(HGSSMoveAssetNativeTasks.duration(taskID: 49, args: []) == 33)
         #expect(HGSSMoveAssetNativeTasks.duration(taskID: 48, args: []) == nil)
     }
 }

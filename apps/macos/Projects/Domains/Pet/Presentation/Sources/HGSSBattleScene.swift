@@ -486,7 +486,7 @@ private extension HGSSBattleScene {
         let receipt = nativeReceipt
         let tick = frame.originalFrame ?? 0
         let integerActorPose = receipt?.script.tasks.contains {
-            let usesIntegerPose = $0.sprite ? [7, 12, 13].contains($0.id) : [5, 6, 13, 14, 19, 53].contains($0.id)
+            let usesIntegerPose = $0.sprite ? [7, 12, 13].contains($0.id) : [5, 6, 13, 14, 19, 31, 53].contains($0.id)
             return usesIntegerPose && $0.frame <= tick && tick < $0.frame + $0.duration
         } ?? false
         let nativeRotationPose = receipt?.script.tasks.contains { task in

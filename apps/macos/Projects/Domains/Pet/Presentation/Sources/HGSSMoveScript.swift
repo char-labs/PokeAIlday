@@ -436,7 +436,9 @@ struct HGSSMoveScript: Decodable {
             guard arguments.count >= 5 else { return nil }
             let hold = arguments.count > 5 ? max(0, arguments[5]) : 0
             //24008: delay=args1, repeats=args2; the hold counter is consumed once, not reset.
-            return max(1, arguments[2]) * (2 * ((abs(arguments[4]) + 1) * (max(0, arguments[1]) + 1)) + 2) + hold + 1
+            // Each direction takes peak steps of delay+1 frames plus two completion
+            // callbacks (Spark's delay-1 cycle lasts 44 frames in the reference capture).
+            return max(1, arguments[2]) * (2 * abs(arguments[4]) * (max(0, arguments[1]) + 1) + 4) + hold + 1
         case 68:
             guard arguments.count >= 4 else { return nil }
             let repeats = arguments.count > 4 ? max(0, arguments[4]) + 1 : 1
