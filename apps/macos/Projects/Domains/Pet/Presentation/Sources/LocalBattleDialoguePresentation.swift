@@ -27,6 +27,7 @@ enum LocalBattleDialoguePresentation {
         frame.message = step.message
         frame.playerHUDPokemon = step.experienceRecipient
         frame.playerLevelOverride = step.experienceDisplayLevel
+        if step.experienceDisplayLevel != nil { frame.playerExperienceFraction = 0 }
         if let recipient = step.experienceRecipient, recipient.hp > 0 { frame.playerHUDX = 0 }
         if pendingFaints.contains(player.id) { frame.playerOpacity = 1; frame.playerHUDX = 0 }
         if pendingFaints.contains(opponent.id) { frame.opponentOpacity = 1; frame.opponentHUDX = 0 }

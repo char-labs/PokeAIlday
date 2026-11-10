@@ -40,9 +40,15 @@ struct LocalBattleExitRuntimeTests {
             let committed = store.game
             store.useMove(at: 0)
             #expect(store.game == committed)
-            while !store.localBattleSteps.isEmpty { store.advanceLocalBattleDialogue() }
-            #expect(store.game == committed)
-            #expect(try LocalGameSaveStore(url: url).load()?.snapshot.game == committed)
+            var expected = committed
+            for pet in committed.pokemon {
+                for move in pet.learning?.pending ?? [] {
+                    if let moveID = move.moveId { expected.chooseLocalMove(pokemonID: pet.id, moveID: moveID, slot: -1, afterDefeating: foe.id) }
+                }
+            }
+            for _ in 0..<500 where !store.localBattleSteps.isEmpty { advanceLocalBattleTestReceipt(store) }
+            #expect(store.game == expected)
+            #expect(try LocalGameSaveStore(url: url).load()?.snapshot.game == expected)
         }
     }
 }

@@ -94,7 +94,7 @@ struct TrainerGameBattleExperienceTests {
         var game = try game(roster: [active, bench], battle: battle)
         var firstSteps: [LocalBattleStep] = []
         game.performLocalCommand("strike", item: "0") { firstSteps.append($0) }
-        #expect(firstSteps.filter { $0.experienceAward != nil }.count == 2)
+        #expect(firstSteps.filter { ($0.experienceAward?.rawExperience ?? 0) > 0 }.count == 2)
         #expect(firstSteps.compactMap(\.experienceAward).allSatisfy { $0.rawExperience == BattleExperiencePolicy.share(defeatedDex: 16, level: 5, isTrainer: true, participants: 2) })
         #expect(game.battle?.wild.id == second.id)
         #expect(game.battle?.experienceParticipantIDs == Set([active.id]))
@@ -103,7 +103,7 @@ struct TrainerGameBattleExperienceTests {
         var secondSteps: [LocalBattleStep] = []
         game.performLocalCommand("strike", item: "0") { secondSteps.append($0) }
         let receipt = try #require(secondSteps.compactMap(\.experienceAward).first)
-        #expect(secondSteps.compactMap(\.experienceAward).count == 1)
+        #expect(secondSteps.compactMap(\.experienceAward).filter { $0.rawExperience > 0 }.count == 1)
         #expect(receipt.pokemonID == active.id)
         #expect(receipt.rawExperience == BattleExperiencePolicy.share(defeatedDex: 19, level: 5, isTrainer: true, participants: 1))
         #expect(game.pokemon[1].progression == benchAfterFirst.progression)
@@ -167,14 +167,60 @@ struct TrainerGameBattleExperienceTests {
         let receiptIndex = try #require(steps.firstIndex { $0.experienceAward != nil })
         let award = try #require(steps[receiptIndex].experienceAward)
         #expect(award.finalLevel > award.initialLevel)
-        let levelPages = Array(steps.dropFirst(receiptIndex + 1))
-        #expect(levelPages.count == award.finalLevel - award.initialLevel)
+        let levelPages = steps.filter { $0.experienceDisplayLevel != nil && $0.levelUp == nil && $0.learningMove == nil }
+        #expect(levelPages.count == game.pokemon[0].progression.profile.level - award.initialLevel)
         for (offset, page) in levelPages.enumerated() {
             let level = award.initialLevel + offset + 1
-            #expect(page.message == "이상해씨는 레벨 \(LearningText.nominative(String(level))) 되었다!")
+            #expect(page.message == "이상해씨는\n레벨 \(LearningText.nominative(String(level))) 되었다!")
             #expect(page.experienceAward == nil)
         }
         #expect(game.message == "야생 포켓몬과의 배틀에서 승리했다!")
+    }
+
+    @Test func statAndLearningReceiptsStayBetweenTheirLevelAndTheNextExperienceSegment() throws {
+        let active = pokemon("Bulbasaur")
+        var battle = BattleState(wild: foe(level: 100), log: "")
+        battle.localRandomState = 1
+        var game = try game(roster: [active], battle: battle)
+        var steps: [LocalBattleStep] = []
+        game.performLocalCommand("strike", item: "0") { steps.append($0) }
+        let levels = steps.indices.filter { steps[$0].experienceDisplayLevel != nil && steps[$0].levelUp == nil && steps[$0].learningMove == nil }
+        #expect(levels.count > 1)
+        for index in levels {
+            let delta = try #require(steps[index + 1].levelUp)
+            let totals = try #require(steps[index + 2].levelUp)
+            #expect(!delta.showsTotals && totals.showsTotals)
+            #expect(delta.values.count == 6 && totals.values.count == 6)
+            #expect(delta.values.allSatisfy { $0 >= 0 })
+            #expect(steps[index + 1].experienceDisplayLevel == steps[index].experienceDisplayLevel)
+            let recipient = try #require(steps[index].experienceRecipient)
+            #expect(recipient.progression.profile.level == steps[index].experienceDisplayLevel)
+            #expect(recipient.maxHP == totals.values.first)
+            #expect(recipient.hp <= game.pokemon[0].hp)
+        }
+        let prompts = steps.filter { $0.learningMove != nil }
+        #expect(!prompts.isEmpty)
+        #expect(prompts.allSatisfy { $0.experienceRecipient?.id == active.id && $0.opponent.hp == 0 })
+        #expect(steps.filter { $0.message.contains("경험치를 얻었다") }.count == 1)
+    }
+
+    @Test func ordinaryLearningCannotModifyAnOngoingBattleAndRewardLearningRequiresTheDefeatedID() throws {
+        let active = pokemon("Bulbasaur")
+        let first = foe(level: 100)
+        var battle = BattleState(wild: first, log: "")
+        battle.localRandomState = 1
+        battle.gym = GymChallenge(gymId: "boulder", remainingOpponents: [foe(level: 12)], opponentCount: 2)
+        var game = try game(roster: [active], battle: battle)
+        game.performLocalCommand("strike", item: "0")
+        let pending = try #require(game.pokemon[0].learning?.pending.first?.moveId)
+        let before = game
+        game.chooseLocalMove(pokemonID: active.id, moveID: pending, slot: 0)
+        #expect(game == before)
+        game.chooseLocalMove(pokemonID: active.id, moveID: pending, slot: 0, afterDefeating: UUID())
+        #expect(game == before)
+        game.chooseLocalMove(pokemonID: active.id, moveID: pending, slot: 0, afterDefeating: first.id)
+        #expect(game.pokemon[0].moves.contains { $0.moveId == pending })
+        #expect(game.battle == before.battle)
     }
 
     @Test func losingBattleDoesNotGrantExperience() throws {

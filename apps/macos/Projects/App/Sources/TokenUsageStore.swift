@@ -76,9 +76,39 @@ final class TokenUsageStore: TokenUsageViewState {
     @Published private(set) var battlePresentation: BattlePresentation?
     @Published private(set) var localBattleSteps: [LocalBattleStep] = []
     func advanceLocalBattleDialogue() {
-        guard !localBattleSteps.isEmpty else { return }
+        guard !localBattleSteps.isEmpty, localBattleSteps.first?.learningMove == nil else { return }
         localBattleSteps.removeFirst()
         if localBattleSteps.isEmpty { battleFeedback = nil }
+    }
+    func chooseBattleLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {
+        guard isLocalOnly, !localSaveBlocked, !preparingAppUpdate, !appUpdateBlocked, !gameCommandInFlight,
+              let step = localBattleSteps.first, let learningMove = step.learningMove, learningMove.moveId == moveID,
+              step.experienceRecipient?.id == pokemonID, let localSave,
+              let previous = game.pokemon.first(where: { $0.id == pokemonID }) else { return }
+        var next = game
+        next.chooseLocalMove(pokemonID: pokemonID, moveID: moveID, slot: slot, afterDefeating: step.opponent.id)
+        guard next != game, var updated = next.pokemon.first(where: { $0.id == pokemonID }) else { return }
+        do {
+            try localSave.save(next)
+            var original = previous
+            original.restoreTemporaryBattleForm(); updated.restoreTemporaryBattleForm()
+            let pages = slot == -1
+                ? ["\(LearningText.subject(PokemonDisplayName.name(for: updated.name)))\n\(LearningText.object(MoveDisplayName.name(for: learningMove))) 배우지 않았다!"]
+                : MoveLearningReceipt.messages(pokemon: PokemonDisplayName.name(for: updated.name), previous: original.moves, current: updated.moves)
+            // Keep the choice visible until saving succeeds; only then publish result pages.
+            var displayedRecipient = step.experienceRecipient ?? updated
+            displayedRecipient.moves = updated.moves
+            displayedRecipient.learning = updated.learning
+            let receipts = pages.map { message in
+                LocalBattleStep(player: step.player, opponent: step.opponent, message: message, gymID: step.gymID,
+                    experienceRecipient: displayedRecipient, experienceDisplayLevel: step.experienceDisplayLevel)
+            }
+            localBattleSteps.replaceSubrange(0...0, with: receipts)
+            game = next
+            connectionIssue = nil
+        } catch {
+            connectionIssue = "기술 선택을 저장하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인한 뒤 다시 시도해 주세요."
+        }
     }
     @Published private(set) var battleFeedback: String?
     private var battlePresentationGate = BattlePlaybackGate()

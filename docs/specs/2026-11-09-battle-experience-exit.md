@@ -19,3 +19,7 @@ Experience is the focal feedback: linear rail movement, 36–90 frames per level
 Current implementation animates only the active participant with a modulo rail and no ending transition. Read [existing XP policy](2026-11-07-battle-feedback-and-experience.md). Plan: [implementation](../plans/2026-11-09-battle-experience-exit.md). Canonical impact: `docs/domain/local-single-player.md`.
 
 Evidence: [QA report](../qa/2026-11-09-battle-experience-exit.md); all acceptance criteria covered by focused tests and isolated native playback. Final Release succeeded alongside the rampage follow-up.
+
+## November 10 learning checkpoint refinement
+
+The per-level XP rail now pauses for level/stat pages and move learning before continuing the remainder. These blocking learning receipts precede the existing result and exit. See [battle learning](2026-11-10-battle-move-learning.md).

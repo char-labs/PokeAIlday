@@ -46,7 +46,7 @@ struct LocalDefeatRuntimeTests {
             #expect(!store.localBattleSteps.contains { $0.message == "모두 회복되었다!" })
             store.useMove(at: 0)
             #expect(store.game == committed)
-            while !store.localBattleSteps.isEmpty { store.advanceLocalBattleDialogue() }
+            for _ in 0..<500 where !store.localBattleSteps.isEmpty { advanceLocalBattleTestReceipt(store) }
             #expect(store.game == committed)
             #expect(try LocalGameSaveStore(url: url).load()?.snapshot.game == committed)
         }

@@ -4,8 +4,9 @@ import SwiftUI
 
 /// HGSS battle_command.c6317–6405: dialogue, Yes/No, move summary, give-up confirmation.
 struct MoveLearningFlow {
-    enum Phase: Equatable { case invitation, capacity, offer, replacement, confirmForget(Int), confirmGiveUp }
+    enum Phase: Equatable { case invitation, capacity, offer, replacement, confirmForget(Int), confirmGiveUp, cancelled }
     enum Action: Equatable { case learn(Int), later }
+    var inBattle = false
     var phase: Phase = .invitation
     var selectedSlot = 0
     var selectsYes = false
@@ -13,6 +14,18 @@ struct MoveLearningFlow {
     mutating func handle(_ key: GameKey, moveCount: Int, busy: Bool = false) -> Action? {
         guard !busy else { return nil }
         if key == .cancel || key == .back {
+            if inBattle {
+                switch phase {
+                case .replacement, .offer: phase = .cancelled
+                case .confirmGiveUp: phase = .invitation
+                case .invitation: phase = .capacity
+                case .capacity: phase = .offer
+                case .cancelled: phase = .confirmGiveUp
+                case .confirmForget: phase = .replacement
+                }
+                selectsYes = false
+                return nil
+            }
             switch phase {
             case .replacement: phase = .offer
             case .confirmForget: phase = .replacement
@@ -28,7 +41,10 @@ struct MoveLearningFlow {
             case .up, .left, .down, .right, .number:
                 selectedSlot = GameListNavigation.move(key, index: selectedSlot, selectable: Array(0...moveCount))
             case .confirm:
-                phase = selectedSlot < moveCount ? .confirmForget(selectedSlot) : .confirmGiveUp
+                if inBattle {
+                    if selectedSlot < moveCount { return .learn(selectedSlot) }
+                    phase = .cancelled
+                } else { phase = selectedSlot < moveCount ? .confirmForget(selectedSlot) : .confirmGiveUp }
                 selectsYes = false
             default: break
             }
@@ -43,6 +59,8 @@ struct MoveLearningFlow {
             if key == .confirm { phase = moveCount >= 4 ? .capacity : .offer }
         case .capacity:
             if key == .confirm { phase = .offer }
+        case .cancelled:
+            if key == .confirm { phase = .confirmGiveUp }
         }
         return nil
     }
@@ -57,13 +75,13 @@ struct MoveLearningFlow {
             if yes {
                 if moveCount < 4 { return .learn(moveCount) }
                 phase = .replacement
-            } else { phase = .confirmGiveUp }
+            } else { phase = inBattle ? .cancelled : .confirmGiveUp }
         case .confirmForget(let slot):
             if yes { return .learn(slot) }
             phase = .replacement
         case .confirmGiveUp:
             if yes { return .learn(-1) }
-            phase = .offer
+            phase = inBattle ? .invitation : .offer
         default: break
         }
         return nil
@@ -87,7 +105,9 @@ struct MoveLearningPanel: View {
     let onLater: () -> Void
     var feedback: String? = nil
     var busy = false
-    @State private var flow = MoveLearningFlow()
+    var inBattle = false
+    var levelOverride: Int? = nil
+    @State var flow = MoveLearningFlow()
     @Environment(\.hgssAssetBundle) private var assetBundle
     private var replacementsVisible: Bool {
         if case .replacement = flow.phase { return true }
@@ -113,6 +133,7 @@ struct MoveLearningPanel: View {
         case .replacement: return "어느 기술을 잊게 하겠습니까?"
         case .confirmForget(let slot):
             return "\(LearningText.object(MoveDisplayName.name(for: pokemon.moves[slot])))\n잊게 하겠습니까?"
+        case .cancelled: return "그럼..."
         case .confirmGiveUp:
             return "\(LearningText.object(MoveDisplayName.name(for: move)))\n배우는 것을 포기하겠습니까?"
         }
@@ -129,8 +150,15 @@ struct MoveLearningPanel: View {
             perform(flow.handle(key, moveCount: pokemon.moves.count, busy: busy))
             return true
         }
-        .onChange(of: move.moveId) { _, _ in flow = MoveLearningFlow() }
-        .onChange(of: pokemon.id) { _, _ in flow = MoveLearningFlow() }
+        .onAppear {
+            flow.inBattle = inBattle
+            if inBattle && pokemon.moves.count < 4, let id = move.moveId { onLearn(id, pokemon.moves.count) }
+        }
+        .onChange(of: move.moveId) { _, _ in
+            flow = MoveLearningFlow(inBattle: inBattle)
+            if inBattle && pokemon.moves.count < 4, let id = move.moveId { onLearn(id, pokemon.moves.count) }
+        }
+        .onChange(of: pokemon.id) { _, _ in flow = MoveLearningFlow(inBattle: inBattle) }
     }
 
     private var dialogueCanvas: some View {
@@ -213,7 +241,7 @@ struct MoveLearningPanel: View {
             .allowsHitTesting(false).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(PokemonDisplayName.name(for: pokemon.name)).font(HGSS.font(18)).lineLimit(1)
-                Text("Lv.\(pokemon.progression.profile.level)").font(HGSS.font(16))
+                Text("Lv.\(levelOverride ?? pokemon.progression.profile.level)").font(HGSS.font(16))
             }
             .frame(width: 184, height: 60, alignment: .leading).offset(x: 320, y: 60)
             replacementDetails.frame(width: 184, height: 176, alignment: .topLeading).offset(x: 320, y: 132)

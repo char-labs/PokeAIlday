@@ -44,7 +44,7 @@ struct LocalCaptureRuntimeTests {
             #expect(store.localBattleSteps.filter { $0.capture != nil }.count == 1)
             #expect(store.localBattleSteps.filter { $0.message == CaptureDialogue.result(receipt.result, pokemon: "Rattata") && !$0.fadesBattleOut }.count == 1)
             #expect(store.localBattleSteps.filter { $0.move?.moveId == 150 }.count == (success ? 0 : 1))
-            while !store.localBattleSteps.isEmpty { store.advanceLocalBattleDialogue() }
+            for _ in 0..<500 where !store.localBattleSteps.isEmpty { advanceLocalBattleTestReceipt(store) }
             #expect(store.game == committed)
             #expect(store.game.inventory.quantity(of: .pokeBall) == balls - 1)
             #expect((store.game.battle == nil) == success)

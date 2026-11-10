@@ -631,6 +631,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         guard !updateState.blocksGameplay else { return }
         showsMainMenu = false; selectedRecoveryItem = nil; routeMessage = nil
         notificationLearningTarget = nil; notificationEvolutionTarget = nil
+        if route.kind == .learning, store.localBattleSteps.contains(where: { $0.learningMove != nil }) {
+            destination = .battle
+            showsPartySummary = false
+            return
+        }
         switch route.kind {
         case .encounter:
             destination = .battle
@@ -669,6 +674,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private func showLearnedMoveNotice(previous: [GameMove]?, current: [GameMove]?, pokemonName: String? = nil) {
+        guard store.localBattleSteps.isEmpty else { return }
         guard let previous, let current, let name = pokemonName ?? store.game.active?.name else { return }
         let previousNames = Set(previous.map(\.name))
         let added = current.filter { !previousNames.contains($0.name) }
@@ -1184,7 +1190,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                             Button { store.advanceLocalBattleDialogue() } label: {
                                 ZStack(alignment: .bottomTrailing) {
                                     Color.clear
-                                    if !localPlaybackBusy, store.localBattleSteps.first?.defeatStage == nil {
+                                    if !localPlaybackBusy, store.localBattleSteps.first?.defeatStage == nil, store.localBattleSteps.first?.learningMove == nil {
                                         Text("▼").font(HGSS.text(.secondary)).padding(.trailing, 24).padding(.bottom, 12)
                                     }
                                 }
@@ -1192,11 +1198,29 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .disabled(localPlaybackBusy)
+                            .disabled(localPlaybackBusy || store.localBattleSteps.first?.learningMove != nil)
                             .accessibilityLabel("다음 배틀 대화")
                             .help("클릭 또는 Enter로 다음 대화")
                         }
                     }
+                .overlay(alignment: .topTrailing) {
+                    if let summary = store.localBattleSteps.first?.levelUp {
+                        HGSSLevelUpStats(summary: summary).padding(.top, 64).padding(.trailing, 8)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .overlay {
+                    if let step = store.localBattleSteps.first, let move = step.learningMove,
+                       let recipientID = step.experienceRecipient?.id,
+                       let recipient = store.game.pokemon.first(where: { $0.id == recipientID }) {
+                        // Transform/Mimic battle moves are not the permanent moves being learned.
+                        let permanent = permanentLearningPokemon(recipient)
+                        MoveLearningPanel(pokemon: permanent, move: move,
+                            onLearn: { id, slot in store.chooseBattleLearnedMove(pokemonID: recipientID, moveID: id, replacing: slot) },
+                            onLater: {}, busy: store.gameCommandInFlight, inBattle: true, levelOverride: step.experienceDisplayLevel)
+                            .id("\(recipientID)-\(move.moveId ?? 0)")
+                    }
+                }
                 if let item = selectedRecoveryItem {
                     recoverySelection(item).frame(width: 512, height: 384)
                 } else if (isGymBattle || store.isLocalOnly) && (battleMenu == "party" || store.game.battle?.awaitsPlayerSwitch == true), !isBattlePlaying, !store.battleControlledElsewhere {
@@ -1230,6 +1254,12 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             .frame(maxWidth: .infinity)
             .frame(height: 300)
         }
+    }
+
+    private func permanentLearningPokemon(_ pokemon: GamePokemon) -> GamePokemon {
+        var result = pokemon
+        result.restoreTemporaryBattleForm()
+        return result
     }
 
     private func canonicalBattleFrame(player: GamePokemon, opponent: GamePokemon) -> BattleAnimationFrame {

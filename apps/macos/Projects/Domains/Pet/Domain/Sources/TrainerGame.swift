@@ -456,16 +456,22 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         message = "Rested and restored HP/PP."
     }
 
-    public mutating func chooseLocalMove(pokemonID: UUID, moveID: Int, slot: Int) {
-        guard !serverAuthority, battle == nil,
+    public mutating func chooseLocalMove(pokemonID: UUID, moveID: Int, slot: Int, afterDefeating opponentID: UUID? = nil) {
+        guard !serverAuthority, battle == nil || opponentID.map { battle?.experienceAwardedOpponentIDs?.contains($0) == true } == true,
               let index = pokemon.firstIndex(where: { $0.id == pokemonID }),
               let state = pokemon[index].learning,
               let move = state.pending.first, move.moveId == moveID else { return }
+        guard slot >= -1 else { return }
+        var known = pokemon[index].temporaryBattleForm?.moves ?? pokemon[index].moves
         if slot >= 0 {
-            if pokemon[index].moves.count < 4 { pokemon[index].moves.append(move) }
-            else if pokemon[index].moves.indices.contains(slot) { pokemon[index].moves[slot] = move }
+            if known.count < 4 { known.append(move) }
+            else if known.indices.contains(slot) { known[slot] = move }
             else { return }
         }
+        if var form = pokemon[index].temporaryBattleForm {
+            form.moves = known
+            pokemon[index].temporaryBattleForm = form
+        } else { pokemon[index].moves = known }
         pokemon[index].learning = MoveLearningState(catalogVersion: state.catalogVersion, level: state.level,
             species: state.species, processed: state.processed + [moveID], pending: Array(state.pending.dropFirst()))
     }
@@ -855,13 +861,60 @@ extension TrainerGame {
         guard let dex = battle.wild.serverStats?.dexNumber ?? KantoSpecies.species(named: battle.wild.name)?.dexNumber else { return }
         let amount = BattleExperiencePolicy.share(defeatedDex: dex, level: battle.wild.progression.profile.level, isTrainer: battle.gym != nil, participants: participants.count)
         for index in participants {
+            var initialRecipient = pokemon[index]
+            initialRecipient.restoreTemporaryBattleForm()
             guard let award = pokemon[index].grantBattleExperience(amount: amount), let displayedActive = self.active else { continue }
             let name = PokemonDisplayName.name(for: pokemon[index].name)
-            onStep(.init(player: displayedActive, opponent: battle.wild, message: "\(LearningText.subject(name)) \(award.rawExperience)의 경험치를 얻었다!", gymID: battle.gym?.gymId, experienceAward: award, experienceRecipient: pokemon[index]))
+            func recipient(at level: Int, experience: Int) -> GamePokemon {
+                var snapshot = pokemon[index]
+                snapshot.restoreTemporaryBattleForm()
+                let values = LocalBattleLevelUp(pokemon: snapshot, level: level, showsTotals: true).values
+                if snapshot.progression.profile.level != level || snapshot.progression.profile.experience != experience {
+                    snapshot.progression = PetProgression(profile: PetProfile(speciesName: snapshot.name, level: level, experience: experience))
+                }
+                if let stats = snapshot.serverStats, values.count == 6 {
+                    snapshot.serverStats = GamePokemon.ServerStats(catalogVersion: stats.catalogVersion, dexNumber: stats.dexNumber,
+                        ivs: stats.ivs, nature: stats.nature, values: values, captureRate: stats.captureRate)
+                    snapshot.hp = min(snapshot.maxHP, initialRecipient.hp + max(0, snapshot.maxHP - initialRecipient.maxHP))
+                }
+                return snapshot
+            }
+            var previousExperience = award.initialNormalizedExperience
+            var previousLevel = award.initialLevel
+            var announced = false
+            var emittedMoves = Set<Int>()
+            func experiencePage(through experience: Int, level: Int) {
+                let segment = BattleExperienceAward(pokemonID: award.pokemonID, rawExperience: announced ? 0 : award.rawExperience,
+                    initialNormalizedExperience: previousExperience, finalNormalizedExperience: experience,
+                    initialLevel: previousLevel, finalLevel: level)
+                let message = announced ? "" : "\(LearningText.subject(name))\n\(award.rawExperience)의 경험치를 얻었다!"
+                onStep(.init(player: displayedActive, opponent: battle.wild, message: message, gymID: battle.gym?.gymId,
+                    experienceAward: segment, experienceRecipient: recipient(at: level, experience: experience)))
+                announced = true; previousExperience = experience; previousLevel = level
+            }
             if award.finalLevel > award.initialLevel {
                 for level in (award.initialLevel + 1)...award.finalLevel {
-                    onStep(.init(player: displayedActive, opponent: battle.wild, message: "\(LearningText.subject(name)) 레벨 \(LearningText.nominative(String(level))) 되었다!", gymID: battle.gym?.gymId, experienceRecipient: pokemon[index], experienceDisplayLevel: level))
+                    experiencePage(through: level * 100, level: level)
+                    let message = "\(LearningText.subject(name))\n레벨 \(LearningText.nominative(String(level))) 되었다!"
+                    onStep(.init(player: displayedActive, opponent: battle.wild, message: message, gymID: battle.gym?.gymId,
+                        experienceRecipient: recipient(at: level, experience: level * 100), experienceDisplayLevel: level))
+                    for totals in [false, true] {
+                        onStep(.init(player: displayedActive, opponent: battle.wild, message: message, gymID: battle.gym?.gymId,
+                            experienceRecipient: recipient(at: level, experience: level * 100), experienceDisplayLevel: level,
+                            levelUp: LocalBattleLevelUp(pokemon: pokemon[index], level: level, showsTotals: totals)))
+                    }
+                    let learnset = LocalMoveCatalog.data.species.first { $0.dexNumber == pokemon[index].learning?.species }?.learnset ?? []
+                    for move in pokemon[index].learning?.pending ?? [] {
+                        guard let id = move.moveId, !emittedMoves.contains(id),
+                              learnset.first(where: { $0.moveId == id })?.level ?? 0 <= level else { continue }
+                        emittedMoves.insert(id)
+                        onStep(.init(player: displayedActive, opponent: battle.wild, message: LearningText.invitation(pokemon: name, move: MoveDisplayName.name(for: move)),
+                            gymID: battle.gym?.gymId, experienceRecipient: recipient(at: level, experience: level * 100), experienceDisplayLevel: level, learningMove: move))
+                    }
                 }
+            }
+            if !announced || previousExperience < award.finalNormalizedExperience {
+                experiencePage(through: award.finalNormalizedExperience, level: award.finalLevel)
             }
         }
     }

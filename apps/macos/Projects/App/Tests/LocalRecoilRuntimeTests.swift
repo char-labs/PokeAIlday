@@ -42,7 +42,7 @@ struct LocalRecoilRuntimeTests {
         #expect(store.localBattleSteps.filter { $0.move?.moveId == 150 }.count == 1)
         store.useMove(at: 0)
         #expect(store.game == committed)
-        while !store.localBattleSteps.isEmpty { store.advanceLocalBattleDialogue() }
+        for _ in 0..<500 where !store.localBattleSteps.isEmpty { advanceLocalBattleTestReceipt(store) }
         #expect(store.game == committed)
         #expect(store.game.active?.moves.first?.pp == 19)
         #expect(try LocalGameSaveStore(url: url).load()?.snapshot.game == committed)
@@ -76,7 +76,7 @@ struct LocalRecoilRuntimeTests {
         #expect(hit.hitSteps.count == (moveID == 24 ? 2 : 5))
         let committed = store.game
         store.useMove(at: 0); #expect(store.game == committed)
-        while !store.localBattleSteps.isEmpty { store.advanceLocalBattleDialogue() }
+        for _ in 0..<500 where !store.localBattleSteps.isEmpty { advanceLocalBattleTestReceipt(store) }
         #expect(store.game == committed && store.game.active?.moves.first?.pp == pet.moves[0].pp - 1)
         #expect(try LocalGameSaveStore(url: url).load()?.snapshot.game == committed)
     }

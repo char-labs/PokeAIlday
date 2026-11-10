@@ -38,7 +38,7 @@ struct LocalGymPrizeRuntimeTests {
             #expect(pages.filter { $0 == "상금으로 1680원을 손에 넣었다!" }.count == 1)
             store.useMove(at: 0)
             #expect(store.game == committed)
-            while !store.localBattleSteps.isEmpty { store.advanceLocalBattleDialogue() }
+            for _ in 0..<500 where !store.localBattleSteps.isEmpty { advanceLocalBattleTestReceipt(store) }
             #expect(store.game == committed)
             store.useMove(at: 0)
             #expect(store.game.money == committed.money && store.game.gymBadgeTier == 1)

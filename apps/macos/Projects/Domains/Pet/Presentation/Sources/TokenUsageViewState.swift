@@ -18,6 +18,7 @@ public struct DeviceSessionSummary: Identifiable {
 public protocol TokenUsageViewState: ObservableObject {
     var localBattleSteps: [LocalBattleStep] { get }
     func advanceLocalBattleDialogue()
+    func chooseBattleLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int)
     var isLocalOnly: Bool { get }
     func exportLocalSave()
     func retryLocalSave()
@@ -108,6 +109,7 @@ public extension TokenUsageViewState {
     func prepareStarter(_ species: String) async { chooseStarter(species) }
     var localBattleSteps: [LocalBattleStep] { [] }
     func advanceLocalBattleDialogue() {}
+    func chooseBattleLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {}
     var isLocalOnly: Bool { false }
     func exportLocalSave() {}
     func retryLocalSave() {}

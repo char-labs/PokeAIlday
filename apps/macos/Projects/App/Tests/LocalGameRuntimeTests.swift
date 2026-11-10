@@ -50,9 +50,10 @@ struct LocalGameRuntimeTests {
         for _ in 0..<20 where store.game.battle != nil {
             store.useMove(at: 0)
             if store.game.battle == nil { #expect(!store.canPresentMoveLearning) }
-            while let step = store.localBattleSteps.first {
+            for _ in 0..<500 {
+                guard let step = store.localBattleSteps.first else { break }
                 if !step.fadesBattleOut { pages.append(step.message) }
-                store.advanceLocalBattleDialogue()
+                advanceLocalBattleTestReceipt(store)
             }
         }
         #expect(store.game.battle == nil)
@@ -88,9 +89,10 @@ struct LocalGameRuntimeTests {
         let previousPP = try #require(store.game.active?.moves.first?.pp)
         store.useMove(at: 0)
         var pages: [String] = []
-        while let page = store.localBattleSteps.first {
+        for _ in 0..<500 {
+            guard let page = store.localBattleSteps.first else { break }
             pages.append(page.message)
-            store.advanceLocalBattleDialogue()
+            advanceLocalBattleTestReceipt(store)
         }
         #expect(pages.contains { $0.contains("이미 독에 걸려 있다") })
         #expect(pages.filter { $0.contains("튀어오르기!") }.count == 1)
@@ -115,7 +117,7 @@ struct LocalGameRuntimeTests {
         store.useMove(at: 0)
         store.purchase(.potion)
         #expect(store.game == committed)
-        while !store.localBattleSteps.isEmpty { store.advanceLocalBattleDialogue() }
+        for _ in 0..<500 where !store.localBattleSteps.isEmpty { advanceLocalBattleTestReceipt(store) }
         #expect(store.battleFeedback == nil)
     }
     @Test func separateProfileKeepsOnlineDataAndRestarts() async throws {
@@ -187,7 +189,7 @@ struct LocalGameRuntimeTests {
         store.chooseLearnedMove(pokemonID: id, moveID: pending, replacing: 0)
         #expect(store.game == before)
         store.forfeitGym()
-        while !store.localBattleSteps.isEmpty { store.advanceLocalBattleDialogue() }
+        for _ in 0..<500 where !store.localBattleSteps.isEmpty { advanceLocalBattleTestReceipt(store) }
         #expect(store.game.battle == nil && store.canPresentMoveLearning)
         store.chooseLearnedMove(pokemonID: id, moveID: pending, replacing: 0)
         #expect(store.game.active?.moves.contains(where: { $0.moveId == pending }) == true)

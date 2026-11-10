@@ -1,8 +1,8 @@
 import PetDomain
 
 /// Completion pages are produced from the committed move change, never a button intent.
-enum MoveLearningReceipt {
-    static func messages(pokemon: String, previous: [GameMove], current: [GameMove]) -> [String] {
+public enum MoveLearningReceipt {
+    public static func messages(pokemon: String, previous: [GameMove], current: [GameMove]) -> [String] {
         let oldNames = Set(previous.map(\.name))
         let newNames = Set(current.map(\.name))
         let added = current.filter { !oldNames.contains($0.name) }

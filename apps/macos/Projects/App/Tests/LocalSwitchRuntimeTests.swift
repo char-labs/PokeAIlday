@@ -33,7 +33,7 @@ struct LocalSwitchRuntimeTests {
         #expect(transitions.compactMap(\.pokemonTransition).map(\.kind) == [.recall, .sendOut])
         store.switchGym(to: outgoing.id)
         #expect(store.game == committed)
-        while !store.localBattleSteps.isEmpty { store.advanceLocalBattleDialogue() }
+        for _ in 0..<500 where !store.localBattleSteps.isEmpty { advanceLocalBattleTestReceipt(store) }
         #expect(store.game == committed)
         #expect(try LocalGameSaveStore(url: url).load()?.snapshot.game == committed)
     }
