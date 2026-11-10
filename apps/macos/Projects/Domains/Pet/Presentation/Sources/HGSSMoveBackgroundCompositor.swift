@@ -94,7 +94,8 @@ import AppKit
                 func color(_ pixels: Pixels, offset: (Int, Int), palette: [Int]?, fade: HGSSMovePaletteTracks.Sample?, grayscale: Bool) -> Int? {
                     guard let value = pixels.at(x: x + offset.0, y: y + offset.1) else { return nil }
                     let rgb5: Int?
-                    if let palette { rgb5 = palette.indices.contains(value) ? palette[value] : nil }
+                    // Index 255 marks filler tilemap entries, which the capture shows black.
+                    if let palette { rgb5 = value == 255 ? 0 : palette.indices.contains(value) ? palette[value] : nil }
                     else { rgb5 = pixels.palette5 ? value : nil }
                     if rgb5 != nil || fade != nil || grayscale {
                         let red5: Int = (value & 63) >> 1

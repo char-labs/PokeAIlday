@@ -31,6 +31,8 @@ def indexed(char, scr):
             sy=7-y%8 if entry&2048 else y%8
             byte=char['data'][(entry&1023)*32+sy*4+sx//2]
             index=byte>>(4*(sx%2))&15
+            # Filler entries select bank0, which the loader never fills: mark them 255 (black).
+            if index and entry>>12!=9: index=255
             pixels[x,y]=(index,index,index,255 if index else 0)
     return image
 

@@ -47,7 +47,9 @@ def raster(char, banks, scr):
                     sx, sy = (7-x if entry & 1024 else x), (7-y if entry & 2048 else y)
                     byte = char['data'][tile*32 + sy*4 + sx//2]
                     index = (byte >> (4*(sx%2))) & 15
-                    c = colors[index]
+                    # Filler entries outside the artwork select bank0, which the loader never
+                    # fills; the reference capture shows them black.
+                    c = colors[index] if entry >> 12 == 9 else 0
                     pixels[tx*8+x, ty*8+y] = tuple(round(((c >> shift) & 31)*255/31) for shift in (0,5,10)) + (255 if index else 0,)
     return image
 
