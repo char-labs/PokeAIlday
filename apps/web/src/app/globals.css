@@ -1251,6 +1251,7 @@ nav a:hover {
   }
   .support-table tbody th,
   .support-table tbody td {
+    width: 100%;
     border: 0;
     padding: 0;
     font-size: 13px;
@@ -1325,4 +1326,90 @@ h3,
 .party-picker span,
 .faq summary {
   font-weight: 700;
+}
+
+/* Keep language and download choices together in the existing pixel header. */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+.header-actions .download-menu {
+  margin-left: 0;
+}
+.language-switcher {
+  position: relative;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.language-switcher > .button {
+  min-height: 44px;
+  margin-left: 0;
+  gap: 12px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+}
+.language-options {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 12px);
+  width: 160px;
+  padding: 6px;
+  border: 2px solid var(--ink);
+  background: var(--panel);
+  box-shadow: 4px 4px 0 #c7c9af;
+  z-index: 5;
+}
+.language-options[hidden] {
+  display: none;
+}
+.language-options a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+.language-options a[aria-current="page"] {
+  background: var(--accent);
+  color: #fffdf0;
+}
+.language-options a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.language-switcher button:focus-visible,
+.language-options a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+@media (max-width: 900px) {
+  .site-header {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-block: 18px;
+  }
+  .site-header nav {
+    order: 3;
+    width: 100%;
+  }
+}
+@media (max-width: 520px) {
+  .site-header .brand {
+    flex-basis: 100%;
+  }
+  .header-actions {
+    width: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+  }
+  .language-switcher {
+    font-size: 12px;
+  }
+  .language-options {
+    left: 0;
+    right: auto;
+  }
 }

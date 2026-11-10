@@ -2,7 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export default function DownloadMenu() {
+import type { SiteCopy } from "./messages";
+
+export default function DownloadMenu({
+  labels,
+}: {
+  labels: SiteCopy["downloadMenu"];
+}) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -38,7 +44,7 @@ export default function DownloadMenu() {
         aria-controls="download-platforms"
         onClick={() => setOpen(!open)}
       >
-        다운로드
+        {labels.button}
         <svg width="10" height="7" viewBox="0 0 10 7" aria-hidden="true">
           <path d="M0 0h10L5 7z" fill="currentColor" />
         </svg>
@@ -50,7 +56,7 @@ export default function DownloadMenu() {
       >
         <a href="#download" onClick={() => setOpen(false)}>
           <span>macOS (Apple Silicon)</span>
-          <small>배포 상태 확인</small>
+          <small>{labels.status}</small>
         </a>
       </div>
     </div>
