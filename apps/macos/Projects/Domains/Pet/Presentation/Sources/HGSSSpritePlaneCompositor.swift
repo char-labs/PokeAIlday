@@ -193,8 +193,12 @@ struct HGSSSpritePlaneCompositor {
         if let affine = command.doubleSizeAffine {
             // DS double-size OBJ samples at integer coordinates using inverse 8.8 coefficients.
             let xCenter = Int(affine.center.x / 2), yCenter = Int(affine.center.y / 2)
-            let inverseX = Int(256 / affine.scale)
-            let inverseY = Int(256 / (affine.scaleY ?? affine.scale))
+            // FX_Inv rounds the 20.12 reciprocal before it is narrowed to 8.8 (move 132 capture).
+            func inverse(_ scale: Double) -> Int {
+                Int((Double(4096 * 4096) / Double(Int(scale * 4096))).rounded()) >> 4
+            }
+            let inverseX = inverse(affine.scale)
+            let inverseY = inverse(affine.scaleY ?? affine.scale)
             // NNS transforms each OBJ's centre by the cell matrix and floors it to a pixel.
             let whole = 0..<texture.height
             let pieces = !affine.objects.isEmpty ? affine.objects
