@@ -1,6 +1,8 @@
 # 로컬 기술 효과 구현과 지원 판정
 
-상태: 구현 중. 사용자 요청: 씨뿌리기 및 다른 unsupported 기술의 원인 분석과 실제 지원 구현.
+상태: Superseded — 아래 결과의 남은 96개는 [전체 기술 완성](2026-11-07-all-move-completion.md)에서 구현됐다. 2026-11-11 `scripts/audit-local-move-support.py` 재실행 결과 371/371 실행 가능, 미구현 0개이며 [전수 현황](../domain/local-move-support.md)과 일치한다. 아래 수치는 당시 기록이다.
+
+원래 상태: 구현 중. 사용자 요청: 씨뿌리기 및 다른 unsupported 기술의 원인 분석과 실제 지원 구현.
 
 기준: HGSS 관동 레벨업 카탈로그 371개. 기존 로컬 실행 허용은 215개, 실행 불가는 156개(카탈로그 unsupported 146 + 서버 전용 핸들러 10). 원본 카탈로그 생성기는 effectId의 허용 목록에서 빠진 효과를 unsupported로 생성한다. Swift는 서버 허용 목록도 일부만 구현했다.
 
