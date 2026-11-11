@@ -230,10 +230,13 @@ enum HGSSMoveSpriteTracks {
                 let fixedAlpha = 16 * 4096 - (15 * 4096 / 10) * (fade - 40)
                 alpha = Double(max(1, fixedAlpha >> 12)) / 16
             }
+            // ov07_0222FBEC/0222FC44: the side sign scales the angular speed and the y amplitude,
+            // so the opponent's flames keep the index*0x2AAA phases and orbit backwards.
+            let speed = (0x7fff / 48) * Int(side)
             return (0..<6).map { index in
-                let angle = (index * 0x2aaa + (0x7fff / 48) * min(48, age + 1)) & 65535
-                let x = floor(HGSSParticleSimulation.sine(angle) * 50 * side / 4096) * 2
-                let y = floor(HGSSParticleSimulation.sine(angle * 5) * 10 / 4096) * 2
+                let angle = (index * 0x2aaa + speed * min(48, age + 1)) & 65535
+                let x = floor(HGSSParticleSimulation.sine(angle) * 50 / 4096) * 2
+                let y = floor(HGSSParticleSimulation.sine(angle * 5) * 10 * side / 4096) * 2
                 return Sample(position: .init(x: actor.x + x, y: actor.y + y), tick: age * 2, opacity: alpha, behindActor: !(0x3fff...0xbf49).contains(angle),
                     blendAlphaA: Int(alpha * 16),
                     blendAlphaB: fade <= 11 ? max(0,(15 * 4096 - 6144 * min(10,fade)) >> 12)
@@ -281,13 +284,13 @@ enum HGSSMoveSpriteTracks {
             let outStart = fakeOutFadeOut(animationDuration: animationDuration)
             let alpha: Double
             // Measured on the reference capture: both ramps lead the callback count by two frames.
-            if age < 1 { alpha = 0 }
-            else if age < 8 { alpha = min(1, Double(age + 1) / 8) }
+            if age < 8 { alpha = min(1, Double(age + 1) / 8) }
             else if age < outStart - 2 { alpha = 1 }
             else { alpha = max(0, 1 - Double(age + 2 - outStart) / 8) }
             return [Sample(position: target, tick: age * 2, opacity: alpha)]
         case 19:
-            let alpha = age <= 44 ? Double(min(15, age + 1)) / 16 : max(0, Double(59 - age) / 16)
+            // The fade-out's first step lands one callback before the peak hold ends (move 269, tick 49).
+            let alpha = age <= 43 ? Double(min(15, age + 2)) / 16 : max(0, Double(58 - age) / 16)
             return [Sample(position: .init(x: 256, y: 160), sequence: attackerIsPlayer ? 0 : 1,
                            tick: age + 1, opacity: alpha, blendAlphaA: Int(alpha * 16), blendAlphaB: 15 - Int(alpha * 16))]
         case 20:
@@ -303,13 +306,19 @@ enum HGSSMoveSpriteTracks {
             let alpha = age < 15 ? Double(min(15, age + 2)) / 16 : Double(max(0, 15 - max(0, age - 39))) / 16
             let tick = age < 40 ? 2 * age + 1 : age + 40
             return indices.enumerated().map { hand, index in
-                let from = phase == 3 ? CGPoint(x: hand == 0 ? 120 : 136, y:80) : originals[index]
                 let to = destinations[hand], count = counts[phase]
-                func coordinate(_ a: Double, _ b: Double) -> Double {
-                    let value = Int(a) * 4096 + HGSSMoveFixedMath.increment(delta:Int(b - a),count:count) * step
+                // The last pair keeps the fixed-point position the third pair ended on: 180 -> 120 in
+                // five steps lands on 135.999, so the right hand starts one pixel left (move 270, tick 37).
+                let from = phase == 3 ? CGPoint(x: hand == 0 ? 120 : 136, y:80) : originals[index]
+                func coordinate(_ a: Double, _ b: Double, _ source: Double) -> Double {
+                    let origin = phase == 3
+                        ? Int(source) * 4096 + HGSSMoveFixedMath.increment(delta: Int(a - source), count: 5) * 5
+                        : Int(a) * 4096
+                    let value = origin + HGSSMoveFixedMath.increment(delta:Int(b - a),count:count) * step
                     return Double(value >> 12) * 2
                 }
-                return Sample(position: .init(x: coordinate(from.x,to.x), y: coordinate(from.y,to.y)),
+                let source = originals[phase == 3 ? 4 + hand : index]
+                return Sample(position: .init(x: coordinate(from.x,to.x,source.x), y: coordinate(from.y,to.y,source.y)),
                     sequence: [0,0,1,1,2,3][index], tick: tick + (age < 40 ? 8 : 0),
                     scaleX: index == 0 || index == 3 ? -1 : 1, opacity: alpha,
                     blendAlphaA: Int(alpha * 16), blendAlphaB: 15 - Int(alpha * 16))
@@ -337,13 +346,16 @@ enum HGSSMoveSpriteTracks {
             } else { tint = 0 }
             let offsets = [CGPoint(x:-32,y:0),CGPoint(x:40,y:4),CGPoint(x:32,y:0),CGPoint(x:-40,y:4)]
             let baseY = attackerIsPlayer ? 140.0 : 84.0
-            let alpha = age < 109 ? 1 : Double(max(0, 123 - age)) / 16
+            // The first fade step is already EVA 13 and the last drawn frame (age 122) uses
+            // EVA 0 / EVB 15 (move 275 capture, ticks 114–127).
+            let fade = max(0, 122 - age)
+            let alpha = age < 109 ? 1 : Double(fade) / 16
             return (0..<4).map { index in
                 Sample(position: .init(x: actor.x + offsets[index].x * 2, y: (baseY + offsets[index].y) * 2),
                     tick: max(0, counters[index] + age - 18), scaleX: index == 1 || index == 2 ? -1 : 1,
                     opacity: alpha, tintRGB555: 32767, tintAmount: tint,
-                    blendAlphaA: age >= 109 ? max(0, 123 - age) : nil,
-                    blendAlphaB: age >= 109 ? 15 - max(0, 123 - age) : nil)
+                    blendAlphaA: age >= 109 ? fade : nil,
+                    blendAlphaB: age >= 109 ? 15 - fade : nil)
             }
         case 24:
             // Frenzy Plant: constructor samples the actor→defender line every second
@@ -413,7 +425,21 @@ enum HGSSMoveSpriteTracks {
         }
         var orbits = [Orbit(active:true,visible:true,position:actor),Orbit(position:actor),Orbit(position:actor)]
         var stage = 0, alpha = 0, spawnWait = 8, spawned = 0, tick = 0
-        var rootBlend = true, registerA = 0, registerB = 31, result: [[Sample]] = []
+        var rootBlend = true, registerA = 0, registerB = 31
+        var frames: [(orbits: [Orbit], tick: Int, rootBlend: Bool, a: Int, b: Int)] = []
+        // The blend registers show one callback ahead of the OBJ positions (move 134 fades).
+        func samples() -> [[Sample]] {
+            frames.indices.map { index in
+                let frame = frames[index], blend = frames[min(index + 1, frames.count - 1)]
+                return frame.orbits.enumerated().compactMap { orbitIndex, orbit in
+                    guard orbit.visible else { return nil }
+                    let blended = orbitIndex != 0 || frame.rootBlend
+                    return Sample(position:orbit.position,tick:orbitIndex == 0 ? frame.tick : 0,
+                        opacity:blended ? Double(min(16,blend.a)) / 16 : 1,
+                        blendAlphaA:blended ? blend.a : nil,blendAlphaB:blended ? blend.b : nil)
+                }
+            }
+        }
         for _ in 0..<512 {
             switch stage {
             case 0:
@@ -442,18 +468,11 @@ enum HGSSMoveSpriteTracks {
                 alpha -= 1; registerA = alpha; registerB = 31 - alpha
                 if alpha <= 0 { stage = 6 }
             default:
-                result.append([]); return result
+                return samples() + [[]]
             }
-            result.append(orbits.enumerated().compactMap { index, orbit in
-                guard orbit.visible else { return nil }
-                let blended = index != 0 || rootBlend
-                let a = registerA, b = registerB
-                return Sample(position:orbit.position,tick:index == 0 ? tick : 0,
-                    opacity:blended ? Double(min(16,a)) / 16 : 1,
-                    blendAlphaA:blended ? a : nil,blendAlphaB:blended ? b : nil)
-            })
+            frames.append((orbits, tick, rootBlend, registerA, registerB))
         }
-        return result
+        return samples()
     }
 
     private static let trickFrames = makeTrickFrames(reversed: false)

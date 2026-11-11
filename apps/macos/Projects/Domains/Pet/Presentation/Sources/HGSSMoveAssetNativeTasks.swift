@@ -28,31 +28,36 @@ struct HGSSMoveAssetNativeTasks {
         guard taskID == 49, age >= 0 else { return [] }
         let selected = attackerIsPlayer ? 0 : 1
         let base = attackerIsPlayer ? CGPoint(x: 152, y: 240) : CGPoint(x: 288, y: 128)
-        var x = 256, y = 256, alphaA = 0, alphaB = 31
-        func affine(_ from: Int, _ to: Int, steps: Int) -> Int {
+        // The creation callback already applies the interpolators' start values and the first
+        // blend step (move 57 and 330 captures, tick 5).
+        var x = 256, y = 5 * 256 / 100, yAccumulator = 5 * 256 / 100 * 4096, alphaA = 1, alphaB = 30
+        func accumulator(_ from: Int, _ to: Int, steps: Int) -> Int {
             // FX_Div: signed fixed-point division with the SDK's final rounding bit.
-            let delta = HGSSMoveFixedMath.increment(delta: to - from, count: 12)
-            return (from * 4096 + delta * steps) >> 12
+            from * 4096 + HGSSMoveFixedMath.increment(delta: to - from, count: 12) * steps
         }
+        func affine(_ from: Int, _ to: Int, steps: Int) -> Int { accumulator(from, to, steps: steps) >> 12 }
         if age >= 1 {
             let steps = min(12, age)
             x = affine(256, 60 * 256 / 100, steps: steps)
-            y = affine(5 * 256 / 100, 150 * 256 / 100, steps: steps)
+            yAccumulator = accumulator(5 * 256 / 100, 150 * 256 / 100, steps: steps)
+            y = yAccumulator >> 12
             // The blend register leads the OBJ affine by one callback (move 57 capture, ticks 6–16).
             alphaA = min(12, age + 1); alphaB = 31 - alphaA
         }
         if age >= 18 {
             let steps = min(12, age - 17)
             x = affine(60 * 256 / 100, 150 * 256 / 100, steps: steps)
-            y = affine(150 * 256 / 100, 10 * 256 / 100, steps: steps)
+            yAccumulator = accumulator(150 * 256 / 100, 10 * 256 / 100, steps: steps)
+            y = yAccumulator >> 12
         }
         if age >= 17 {
             // The fade-out starts one callback before the second affine pass (ticks 22–33).
             let steps = min(12, age - 16)
             alphaA = max(0, 12 - steps); alphaB = min(31, 19 + steps)
         }
-        //22674 uses literal16, hence distance24; fixed-point half-pixel rounding.
-        let correctionDS = Int(floor(48 * (1 - Double(y) / 256) + 0.5)) / 2
+        //22674 uses literal16, hence distance24; fixed-point half-pixel rounding. It reads the
+        // interpolator's fx accumulator, not the truncated 8.8 scale (move 57 and 330 captures, age 21).
+        let correctionDS = Int(floor(48 * (1 - Double(yAccumulator) / 4096 / 256) + 0.5)) / 2
         let position = CGPoint(x: base.x, y: base.y + Double(correctionDS * 2))
         return (0...1).map { slot in
             SlotPose(slot: slot, position: position, sequence: selected == 0 ? 0 : 1,

@@ -138,10 +138,15 @@ struct HGSSMoveSpriteTracksTests {
         #expect(samples.contains { $0.behindActor } && samples.contains { !$0.behindActor })
         // The flame cell animation advances two ticks per frame.
         #expect(samples.allSatisfy { $0.tick == 20 && abs($0.position.x - 100) <= 100 })
-        // An opposing user mirrors the orbit horizontally and keeps its vertical phase.
+        // An opposing user runs the orbit backwards from the same phases, so flame i mirrors the
+        // player's flame (6 - i) horizontally and keeps its vertical phase (within the 4-unit
+        // phase rounding of 6 * 0x2AAA).
         let mirrored = HGSSMoveSpriteTracks.samples(for: task, at: 10,
             actor: CGPoint(x: 100, y: 200), target: .zero, attackerIsPlayer: false, animationDuration: 1)
-        #expect(zip(samples, mirrored).allSatisfy { abs(($0.position.x - 100) + ($1.position.x - 100)) <= 2 && $0.position.y == $1.position.y })
+        #expect((0..<6).allSatisfy { index in
+            let player = samples[index].position, opponent = mirrored[(6 - index) % 6].position
+            return abs((player.x - 100) + (opponent.x - 100)) <= 2 && abs(player.y - opponent.y) <= 2
+        })
         #expect(HGSSMoveSpriteTracks.duration(for: task, animationDuration: 1) == 53)
     }
 
@@ -281,7 +286,7 @@ struct HGSSMoveSpriteTracksTests {
         let animation = HGSSMoveSpriteTracks.samples(for: task, at: 81, actor: actor, target: .zero, animationDuration: 96)
         #expect(animation.count == 1 && animation[0].tick == 1)
         let transition = HGSSMoveSpriteTracks.samples(for: task, at: 176, actor: actor, target: .zero, animationDuration: 96)
-        #expect(transition[0].blendAlphaA == 31 && transition[0].blendAlphaB == 31)
+        #expect(transition[0].blendAlphaA == 30 && transition[0].blendAlphaB == 1)
     }
 
     @Test func nativeBlinkAndTranslationRespectSourceCallbackClocks() {
@@ -486,10 +491,10 @@ struct HGSSMoveSpriteTracksTests {
         #expect(HGSSMoveTaskVisuals.duration(taskID:79,args:[]) == 158)
         let missing = HGSSMoveTaskVisuals.frame(tasks:[task],at:0)
         #expect(missing.diagnostics.contains { $0.contains("Nightmare requires") })
-        let first = HGSSMoveTaskVisuals.frame(tasks:[task],at:0,targetPoint:CGPoint(x:384,y:96),targetShadowHeightDS:16)
+        let first = HGSSMoveTaskVisuals.frame(tasks:[task],at:1,targetPoint:CGPoint(x:384,y:96),targetShadowHeightDS:16)
         #expect(first.targetCrop == CGRect(x:0,y:76,width:79,height:2))
         #expect(first.targetOpacity == 8.0 / 31 && !first.targetAnchorsFeet)
-        let same = HGSSMoveTaskVisuals.frame(tasks:[task],at:0,targetIsActor:true,actorPoint:CGPoint(x:128,y:224),actorShadowHeightDS:18)
+        let same = HGSSMoveTaskVisuals.frame(tasks:[task],at:1,targetIsActor:true,actorPoint:CGPoint(x:128,y:224),actorShadowHeightDS:18)
         #expect(same.actorCrop == first.targetCrop && same.targetCrop == nil)
         let finish = HGSSMoveTaskVisuals.frame(tasks:[task],at:157,targetPoint:CGPoint(x:384,y:96),targetShadowHeightDS:16)
         #expect(finish.targetCrop == nil && finish.targetOpacity == 1)

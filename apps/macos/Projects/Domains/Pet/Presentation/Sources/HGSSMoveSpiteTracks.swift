@@ -33,9 +33,10 @@ struct HGSSMoveSpiteTracks {
             let steps = min(24, age - 57)
             a = coefficient(8, 0, steps); b = coefficient(8, 16, steps)
         }
-        let active = age < 82
+        // The creation frame shows the blend but not yet the scanline shift (move 180 capture, tick 17).
+        let active = age < 82, shifts = age > 0
         var offsets = [Int](repeating: 0, count: 192)
-        if active {
+        if active && shifts {
             let first = max(0, Int(targetCenterDS.y) - 40), last = min(191, Int(targetCenterDS.y) + 40)
             if first <= last {
                 for row in first...last {

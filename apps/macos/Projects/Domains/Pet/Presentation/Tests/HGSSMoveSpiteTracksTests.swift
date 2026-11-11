@@ -4,7 +4,10 @@ import Testing
 
 struct HGSSMoveSpiteTracksTests {
     @Test func spite180DistortsOnlyOriginalTargetRowsOnBG2() throws {
-        let frame = try #require(HGSSMoveSpiteTracks.sample(taskID: 20, at: 0, targetCenterDS: CGPoint(x: 192, y: 48)))
+        let creation = try #require(HGSSMoveSpiteTracks.sample(taskID: 20, at: 0, targetCenterDS: CGPoint(x: 192, y: 48)))
+        // The capture shows the creation frame unshifted (move 180, tick 17).
+        #expect(creation.rasterActive && creation.scanlineXDS.allSatisfy { $0 == 0 })
+        let frame = try #require(HGSSMoveSpiteTracks.sample(taskID: 20, at: 1, targetCenterDS: CGPoint(x: 192, y: 48)))
         #expect(frame.scanlineXDS.count == 192 && frame.backgroundLayer == 2)
         #expect(frame.scanlineXDS[..<8].allSatisfy { $0 == 0 })
         #expect(frame.scanlineXDS[89...].allSatisfy { $0 == 0 })

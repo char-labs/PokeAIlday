@@ -25,8 +25,11 @@ struct HGSSMoveNightmareTracks {
         let expansion = min(78, iterations * 2 + (phase >= 2 ? phase - 1 : 0))
         let bottom = Int(targetCenterDS.y) + 40, left = Int(targetCenterDS.x) - 40
         // Each cycle's first callback changes the texture; the following three retain it.
-        let strip = min(38, age / 4)
-        let source = age < 156 ? CGRect(x: strip % 2, y: 76 - strip * 2, width: 79, height: 2) : nil
+        let strip = min(38, max(0, age - 1) / 4)
+        // The creation frame still shows the whole picture texture at the new alpha; the strip
+        // texture reaches the display from the next frame (move 166 capture, tick 4).
+        let first = age == 0
+        let source = age < 156 && !first ? CGRect(x: strip % 2, y: 76 - strip * 2, width: 79, height: 2) : nil
         return Sample(sourceRectDS: source, targetAlpha: cleanup ? originalTargetAlpha : 8, windowEnabled: !cleanup,
                       windowLeft: cleanup ? 0 : left & 255, windowRight: cleanup ? 0 : (left + 80) & 255,
                       windowTop: cleanup ? 0 : (bottom - expansion) & 255,

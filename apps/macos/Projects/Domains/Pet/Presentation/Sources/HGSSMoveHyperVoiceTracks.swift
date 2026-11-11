@@ -29,7 +29,11 @@ struct HGSSMoveHyperVoiceTracks {
             (from * 4096 + HGSSMoveFixedMath.increment(delta: to - from, count: 16) * steps) >> 12
         }
         let a: Int, b: Int
-        if age < 137 {
+        if age == 0 {
+            // The creation frame still shows the picture itself: neither the window nor the
+            // blend register has reached the display yet (move 293 tick 0).
+            a = 16; b = 0
+        } else if age < 137 {
             let steps = min(16, age + 1)
             a = alpha(16, 2, steps: steps); b = alpha(2, 16, steps: steps)
         } else {
@@ -45,8 +49,8 @@ struct HGSSMoveHyperVoiceTracks {
                 rows[line] = (sine * (12 << 12) + 2048) >> 24
             }
         }
-        return Sample(scanlineXDS: rows, alphaA: a, alphaB: b, actorHidden: age < 153,
-                      windowEnabled: age < 154, rasterActive: raster, completed: age >= 154,
+        return Sample(scanlineXDS: rows, alphaA: a, alphaB: b, actorHidden: age < 154,
+                      windowEnabled: (1..<154).contains(age), rasterActive: raster, completed: age >= 154,
                       animationTick: min(154, age + 1))
     }
 }

@@ -441,7 +441,8 @@ struct HGSSMoveTaskVisuals {
                     result.targetOffset.x += x * side * 2
                 }
             case 23:
-                result.actorOpacity = (1..<82).contains(age) ? 0 : 1
+                // The player-side picture comes back one frame later than the foe's (move 185 tick 99).
+                result.actorOpacity = (1..<(attackerIsPlayer ? 83 : 82)).contains(age) ? 0 : 1
             case 18:
                 //CEC0/CCBC: constructor starts the Pokepic black fade. Palette
                 //buffering samples both endpoints after each main callback.
