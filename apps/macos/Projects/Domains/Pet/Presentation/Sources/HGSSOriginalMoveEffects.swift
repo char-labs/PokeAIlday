@@ -103,6 +103,7 @@ private enum HGSSOriginalCatalogCache {
 @MainActor
 final class HGSSOriginalTextureCache {
     static let shared = HGSSOriginalTextureCache()
+    private static let referenceAlpha3To5 = [0, 4, 8, 13, 17, 22, 26, 31]
     private let images: NSCache<NSString, NSImage> = {
         let cache = NSCache<NSString, NSImage>(); cache.countLimit = 512; cache.totalCostLimit = 32 * 1024 * 1024; return cache
     }()
@@ -127,6 +128,11 @@ final class HGSSOriginalTextureCache {
                 repeats: repeatMask & 2 != 0, mirrors: mirrorMask & 2 != 0, negative: flipT)
             var texel = [Int](repeating: 0, count: 4)
             bitmap.getPixel(&texel, atX: sx, y: sy)
+            // The reference core widens A3I5's 3-bit alpha with its own table, one step below
+            // the (a << 2) + (a >> 1) the exported PNG carries for 2, 4 and 6.
+            if parameter.map({ $0 & 15 == 1 }) ?? false {
+                texel[3] = (Self.referenceAlpha3To5[(texel[3] * 7 + 127) / 255] * 255 + 15) / 31
+            }
             var modulated = HGSSParticleTextureSampler.modulate(texel, vertexColor: color, polygonAlpha: polygonAlpha)
             sampled.setPixel(&modulated, atX: x, y: y)
         } }
@@ -194,7 +200,9 @@ struct HGSSOriginalParticleOverlay: View {
                 let waveMask = waveUnblended || acidArmorUnblended ? bg0UnblendedMask.flatMap { HGSSSpritePlaneCompositor.coverage($0) } : nil
                 let objectMask = bg0UnblendedObjectMask.flatMap { HGSSSpritePlaneCompositor.coverage($0) }
                 let unblendedMask = waveMask.map { wave in objectMask.map { zip(wave, $0).map { $0 || $1 } } ?? wave } ?? objectMask
-                let unblended = brightnessUnblended
+                // The script's end clears BLDCNT before the last SPL buffer leaves the screen, so its
+                // particles replace the 2D layers on that frame (move 292 capture).
+                let unblended = brightnessUnblended || frame >= receipt.duration
                 if drawsParticles, let plane = HGSSParticleCompositor.render(samples: receipt.presentedSamples(at: particleFrame), programs: receipt.programs,
                     projection: { receipt.projection(for: $0, at: particleFrame) }, pokepics: pokepics, unblended: unblended, unblendedMask: unblendedMask,
                     underlay: bg0Underlay.flatMap { HGSSSpritePlaneCompositor.pixels($0) }, brightness: bg0Brightness, bundle: bundle) {

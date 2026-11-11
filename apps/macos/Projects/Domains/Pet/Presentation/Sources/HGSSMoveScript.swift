@@ -170,12 +170,12 @@ struct HGSSMoveScript: Decodable {
             let end = event.frame + emitter.delay + emitter.life + emitter.particleLife + (emitter.child?[3] ?? 0) + 2
             return min(event.stopFrame ?? end, end)
         }
-        func completion(waitForTaskRetirement: Bool = false) -> (emitters: Int, tasks: Int) {
+        func completion(waitForTaskRetirement: Bool = false, emitterObservationLag: Int = 1) -> (emitters: Int, tasks: Int) {
             // Only already-issued commands participate: future spawns cannot delay this wait.
             let ends = particleCompletion?(result) ?? [:]
             // VM1100 precedes same-priority native tasks and the SPL update in this queue pass.
             let emitterEnd = result.emitters.enumerated().map { index, event in
-                ends[index].map { $0 + (event.stopFrame == nil ? 1 : 0) } ?? endFrame(event)
+                ends[index].map { $0 + (event.stopFrame == nil ? emitterObservationLag : 0) } ?? endFrame(event)
             }.max() ?? frame
             let taskEnd = result.tasks.map { task -> Int in
                 guard let linked = task.emitterEventIndex, let end = ends[linked],
@@ -187,7 +187,7 @@ struct HGSSMoveScript: Decodable {
                     // The VM observes these tasks' final callbacks on the next pass.
                     // The native palette constructor skips partner selectors in singles.
                     let hasPaletteTarget = context.doubleBattle || ![4, 16].contains(task.arguments.first ?? 0)
-                    let observesRetirement = [4, 5, 6, 10, 11, 13, 14, 15, 19, 20, 30, 31, 36, 50, 51, 53, 60, 68].contains(task.id) || (task.id == 34 && hasPaletteTarget)
+                    let observesRetirement = [4, 5, 6, 10, 11, 13, 14, 15, 19, 20, 30, 31, 36, 50, 51, 53, 55, 60, 68].contains(task.id) || (task.id == 34 && hasPaletteTarget)
                     return end + (observesRetirement ? 1 : 0)
                 }
                 return max(task.frame + travel, end + 1)
@@ -245,7 +245,8 @@ struct HGSSMoveScript: Decodable {
                 if loop.remaining > 1 { loops.append((loop.start, loop.remaining - 1)); offset = loop.start }
             case 4:
                 result.completed = true
-                let end = completion()
+                // The end command sees a retired emitter in the same pass, unlike opcode 50 (move 292 capture).
+                let end = completion(emitterObservationLag: 0)
                 let visualEnd = max(frame, end.emitters, end.tasks)
                 if soundDuration != nil {
                     let tasksFinished = max(visualEnd,soundTaskEnd)

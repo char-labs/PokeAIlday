@@ -193,15 +193,30 @@ struct HGSSParticleSimulation {
         shared[resourceKey(runtime)] = BehaviorState(parameters: runtime.state.behaviorParameters, targets: runtime.state.behaviorTargets)
     }
 
+    /// SPLEmitter_ComputeOrthogonalAxes: the up vector (or X when the axis is vertical) crossed with the
+    /// axis using one rounded FX_MUL per product; the second axis uses the first before either is normalised.
+    static func orthogonalAxes(_ axis: Vector) -> (Vector, Vector) {
+        func mul(_ a: Double, _ b: Double) -> Double { fixedMultiply(a, b) }
+        var up = Vector(y: 4096)
+        let dot = up.dot(axis)
+        if dot == 4096 || dot == -4096 { up = Vector(x: 4096) }
+        let first = Vector(x: mul(axis.y, up.z) - mul(axis.z, up.y), y: mul(axis.z, up.x) - mul(axis.x, up.z),
+            z: mul(axis.x, up.y) - mul(axis.y, up.x))
+        let second = Vector(x: mul(axis.y, first.z) - mul(axis.z, first.y), y: mul(axis.z, first.x) - mul(axis.x, first.z),
+            z: mul(axis.x, first.y) - mul(axis.y, first.x))
+        return (first.normalized, second.normalized)
+    }
+
     static func initialPosition(_ emitter: HGSSOriginalMoveEffects.Emitter, index: Int, count: Int, random: inout Random, state: EmitterState? = nil, captureRadial: ((Vector) -> Void)? = nil) -> Vector {
         let type = emitter.flags & 15
         let radius = state?.radius ?? Double(emitter.radius), length = state?.length ?? Double(emitter.length)
         let axisKind = (emitter.flags >> 6) & 3
         let axis = [Vector(x: 0, y: 0, z: 4096), Vector(x: 0, y: 4096, z: 0), Vector(x: 4096), (state?.axis ?? Vector(emitter.axis)).normalized][axisKind]
-        let up = abs(axis.y) == 4096 ? Vector(x: 4096) : Vector(y: 4096)
-        let a = axis.cross(up).normalized, b = axis.cross(a).normalized
+        let (a, b) = orthogonalAxes(axis)
+        // SPLUtil_TiltCoordinates tilts with the normalised cross product of the two axes, not the axis.
+        let normal = a.cross(b).normalized
         func tilt(_ p: Vector) -> Vector {
-            a.fxMultiplied(by: p.x) + b.fxMultiplied(by: p.y) + axis.fxMultiplied(by: p.z)
+            a.fxMultiplied(by: p.x) + b.fxMultiplied(by: p.y) + normal.fxMultiplied(by: p.z)
         }
         switch type {
         case 1: return random.direction().fxMultiplied(by: radius)
@@ -221,7 +236,9 @@ struct HGSSParticleSimulation {
             return tilt(p)
         case 4, 8, 9:
             var p = random.direction()
-            if (type == 8 && p.dot(axis) <= 0) || (type == 9 && p.dot(axis) < 0) { p = p.multiplied(by: -1) }
+            // The hemisphere side is tested against the unnormalised cross product of the two axes.
+            let up = a.cross(b)
+            if (type == 8 && p.dot(up) <= 0) || (type == 9 && p.dot(up) < 0) { p = p.multiplied(by: -1) }
             p = p.fxMultiplied(by: radius)
             if type == 4 {
                 p.x = fixedMultiply(p.x, random.range(4096))

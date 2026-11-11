@@ -47,6 +47,17 @@ struct HGSSParticleCompositorTests {
         #expect(pixel.color != once)
     }
 
+    @Test func opaqueFragmentKeepsTheLastTranslucentPolygonID() {
+        var pixel = Pixel()
+        let translucentRed: UInt32 = 63 | (15 << 24)
+        _ = pixel.plot(color: translucentRed, depth: 300, polygonID: 3)
+        _ = pixel.plot(color: blue, depth: 200, polygonID: 52)
+        #expect(pixel.opaqueID == 52 && pixel.translucentID == 3)
+        // Move 217 tick 36: the reference rejects polygon 3 again over the opaque fragment.
+        let plotted = pixel.plot(color: translucentRed, depth: 100, polygonID: 3)
+        #expect(!plotted && pixel.color == blue)
+    }
+
     @Test func nativeBlendUsesAlphaPlusOneAndMaximumAlpha() {
         var pixel = Pixel()
         _ = pixel.plot(color: (63 << 16) | (8 << 24), depth: 200, polygonID: 6)

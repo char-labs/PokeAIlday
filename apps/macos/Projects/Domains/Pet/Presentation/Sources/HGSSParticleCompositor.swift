@@ -41,7 +41,8 @@ struct HGSSParticleCompositor {
                 color = source
                 depth = z
                 opaqueID = polygonID
-                translucentID = -1
+                // An opaque write keeps the last translucent polygon ID, so a later translucent
+                // fragment with that ID is still rejected (DeSmuME rasterizer; move 217 tick 36).
                 lastWasTranslucent = false
             } else {
                 guard translucentID != polygonID else { return false }
@@ -201,9 +202,11 @@ struct HGSSParticleCompositor {
             let vertices = zip(command.corners, uv).map {
                 Vertex(x: $0.x / 2, y: $0.y / 2, z: z, reciprocal: 1, u: $1.x, v: $1.y)
             }
-            // A picture that leaves the viewport is clipped in clip space by the geometry engine.
-            let offscreen = vertices.contains { $0.x < 0 || $0.x > 256 || $0.y < 0 || $0.y > 192 }
-            let points = offscreen ? pokepicReferencePoints(vertices, texture: texture, atlasOrigin: command.atlasOrigin) : nil
+            // Every picture goes through the geometry engine: the inexact OrthoW Y scale (-43691) and the
+            // 1/16-pixel viewport truncation move single texel picks even when it stays on screen (move 165
+            // ticks 22–23), and one that leaves the viewport is also clipped in clip space.
+            let points: [ReferenceEdge.Point]? = pokepicReferencePoints(vertices, clipZ: Float(-command.z), texture: texture,
+                atlasOrigin: command.atlasOrigin)
             polygons.append(Polygon(vertices: vertices, texture: texture, polygonID: command.polygonID,
                 translucent: command.alpha < 31, atlasOrigin: command.atlasOrigin, points: points))
         }
@@ -228,16 +231,16 @@ struct HGSSParticleCompositor {
     /// NNS_G2dSetupSoftwareSpriteCamera's projection (G3_OrthoW 0…192, 0…256, scaleW 1024) applied to
     /// a picture's screen-space corners, then the reference core's single-precision clip against the
     /// four screen edges and its viewport transform truncated to 1/16 pixel.
-    private static func pokepicReferencePoints(_ vertices: [Vertex], texture: Texture,
+    private static func pokepicReferencePoints(_ vertices: [Vertex], clipZ: Float, texture: Texture,
                                                atlasOrigin: (u: Int, v: Int)) -> [ReferenceEdge.Point] {
-        struct Clip { var c: [Float]; var u: Float; var v: Float; var z: Double }
+        struct Clip { var c: [Float]; var u: Float; var v: Float }
         let w: Float = 1024
         var polygon = vertices.map { vertex -> Clip in
             let x = Int64((vertex.x * 4096).rounded()), y = Int64((vertex.y * 4096).rounded())
             let clipX = ((x * 32768) >> 12) - 4_194_304, clipY = ((y * -43691) >> 12) + 4_194_304
             return Clip(c: [Float(clipX) / 4096, Float(clipY) / 4096, w],
                 u: Float(vertex.u * Double(texture.width)) + Float(atlasOrigin.u),
-                v: Float(vertex.v * Double(texture.height)) + Float(atlasOrigin.v), z: vertex.z)
+                v: Float(vertex.v * Double(texture.height)) + Float(atlasOrigin.v))
         }
         for (axis, sign) in [(0, Float(-1)), (0, 1), (1, -1), (1, 1)] {
             func outside(_ p: Clip) -> Bool { sign < 0 ? p.c[axis] < -p.c[2] : p.c[axis] > p.c[2] }
@@ -246,7 +249,7 @@ struct HGSSParticleCompositor {
                 let wa = sign < 0 ? -a.c[2] : a.c[2], wb = sign < 0 ? -b.c[2] : b.c[2]
                 let t = (a.c[axis] - wa) / ((wb - wa) - (b.c[axis] - a.c[axis]))
                 func mix(_ from: Float, _ to: Float) -> Float { from + (to - from) * t }
-                var result = Clip(c: (0..<3).map { mix(a.c[$0], b.c[$0]) }, u: mix(a.u, b.u), v: mix(a.v, b.v), z: a.z)
+                var result = Clip(c: (0..<3).map { mix(a.c[$0], b.c[$0]) }, u: mix(a.u, b.u), v: mix(a.v, b.v))
                 result.c[axis] = sign < 0 ? -result.c[2] : result.c[2]
                 return result
             }
@@ -266,7 +269,8 @@ struct HGSSParticleCompositor {
         return polygon.map { p in
             let x = (p.c[0] + p.c[2]) / (2 * p.c[2]) * 256
             let y = 192 - (p.c[1] + p.c[2]) / (2 * p.c[2]) * 192
-            return ReferenceEdge.Point(x: Int(16 * x), y: Int(16 * y), u: p.u / p.c[2], v: p.v / p.c[2], reciprocal: 1 / p.c[2], z: p.z)
+            return ReferenceEdge.Point(x: Int(16 * x), y: Int(16 * y), u: p.u / p.c[2], v: p.v / p.c[2], reciprocal: 1 / p.c[2],
+                z: (clipZ + p.c[2]) / (2 * p.c[2]))
         }
     }
 
@@ -275,14 +279,13 @@ struct HGSSParticleCompositor {
     /// far), divide and viewport transform, truncated to 1/16 pixel.
     private static func referencePoints(view: [HGSSParticleSimulation.Vector], scale: (x: Int64, y: Int64),
                                         depth: DepthTransform, textureWidth: Int, textureHeight: Int) -> [ReferenceEdge.Point] {
-        struct Clip { var c: [Float]; var u: Float; var v: Float; var z: Double }
+        struct Clip { var c: [Float]; var u: Float; var v: Float }
         let uv: [(Float, Float)] = [(0, 0), (1, 0), (1, 1), (0, 1)]
         var polygon = zip(view, uv).map { position, uv -> Clip in
             let x = Int64(position.x.rounded(.down)), y = Int64(position.y.rounded(.down)), z = Int64(position.z.rounded(.down))
             let w = depth.perspective ? -z : 4096
             let clip = [(x * scale.x) >> 12, (y * scale.y) >> 12, ((z * depth.zz) >> 12) + depth.zw, w]
-            return Clip(c: clip.map { Float($0) / 4096 }, u: uv.0 * Float(textureWidth), v: uv.1 * Float(textureHeight),
-                z: Double(depth.project(position.z)))
+            return Clip(c: clip.map { Float($0) / 4096 }, u: uv.0 * Float(textureWidth), v: uv.1 * Float(textureHeight))
         }
         for (axis, sign) in [(0, Float(-1)), (0, 1), (1, -1), (1, 1), (2, -1), (2, 1)] {
             func outside(_ p: Clip) -> Bool { sign < 0 ? p.c[axis] < -p.c[3] : p.c[axis] > p.c[3] }
@@ -291,8 +294,7 @@ struct HGSSParticleCompositor {
                 let wa = sign < 0 ? -a.c[3] : a.c[3], wb = sign < 0 ? -b.c[3] : b.c[3]
                 let t = (a.c[axis] - wa) / ((wb - wa) - (b.c[axis] - a.c[axis]))
                 func mix(_ from: Float, _ to: Float) -> Float { from + (to - from) * t }
-                var result = Clip(c: (0..<4).map { mix(a.c[$0], b.c[$0]) }, u: mix(a.u, b.u), v: mix(a.v, b.v),
-                    z: a.z + (b.z - a.z) * Double(t))
+                var result = Clip(c: (0..<4).map { mix(a.c[$0], b.c[$0]) }, u: mix(a.u, b.u), v: mix(a.v, b.v))
                 result.c[axis] = sign < 0 ? -result.c[3] : result.c[3]
                 return result
             }
@@ -313,7 +315,8 @@ struct HGSSParticleCompositor {
             let w: Float = p.c[3] != 0 ? p.c[3] : 0.00000001
             let x = (p.c[0] + w) / (2 * w) * 256
             let y = 192 - (p.c[1] + w) / (2 * w) * 192
-            return ReferenceEdge.Point(x: Int(16 * x), y: Int(16 * y), u: p.u / w, v: p.v / w, reciprocal: 1 / w, z: p.z)
+            return ReferenceEdge.Point(x: Int(16 * x), y: Int(16 * y), u: p.u / w, v: p.v / w, reciprocal: 1 / w,
+                z: (p.c[2] + w) / (2 * w))
         }
     }
 
@@ -324,12 +327,12 @@ struct HGSSParticleCompositor {
         var y = 0, height = 0
         var u: Float = 0, v: Float = 0, reciprocal: Float = 0
         var uStep: Float = 0, vStep: Float = 0, reciprocalStep: Float = 0
-        var z = 0.0, zStep = 0.0
+        var z: Float = 0, zStep: Float = 0
 
         struct Point {
             var x: Int, y: Int // 28.4 fixed point
             var u: Float, v: Float, reciprocal: Float
-            var z: Double
+            var z: Float // viewport depth 0…1, interpolated linearly in screen space
         }
 
         private static func ceiling(_ value: Int) -> Int { Int((Double(value) / 16).rounded(.up)) }
@@ -363,7 +366,7 @@ struct HGSSParticleCompositor {
             vStep = dy * (bottom.v - top.v); v = top.v + prestep * vStep
             reciprocalStep = dy * (bottom.reciprocal - top.reciprocal)
             reciprocal = top.reciprocal + prestep * reciprocalStep
-            zStep = Double(dy) * (bottom.z - top.z); z = top.z + Double(prestep) * zStep
+            zStep = dy * (bottom.z - top.z); z = top.z + prestep * zStep
         }
 
         mutating func step() {
@@ -401,7 +404,7 @@ struct HGSSParticleCompositor {
                 ReferenceEdge.Point(x: Int(Float($0.x) * 16), y: Int(Float($0.y) * 16),
                     u: Float($0.u * Double(texture.width)) + Float(atlasOrigin.u),
                     v: Float($0.v * Double(texture.height)) + Float(atlasOrigin.v),
-                    reciprocal: Float($0.reciprocal), z: $0.z)
+                    reciprocal: Float($0.reciprocal), z: Float($0.z))
             }
             points = clippedToViewport(points)
         }
@@ -453,7 +456,7 @@ struct HGSSParticleCompositor {
                 func mix(_ from: Float, _ to: Float) -> Float { from + t * (to - from) }
                 var point = ReferenceEdge.Point(x: Int(mix(Float(a.x), Float(b.x))), y: Int(mix(Float(a.y), Float(b.y))),
                     u: mix(a.u, b.u), v: mix(a.v, b.v), reciprocal: mix(a.reciprocal, b.reciprocal),
-                    z: a.z + Double(t) * (b.z - a.z))
+                    z: a.z + t * (b.z - a.z))
                 if vertical { point.y = limit } else { point.x = limit }
                 return point
             }
@@ -473,6 +476,16 @@ struct HGSSParticleCompositor {
         return result
     }
 
+    /// The reference core's Z-buffer value: the single-precision viewport depth scaled by 0x3FFFFF,
+    /// truncated and shifted into 24 bits. It differs from the hardware's
+    /// ((clipZ × 0x4000 / w) + 0x3FFF) × 0x200 in its low bits and, for a clipped vertex, in
+    /// interpolating clip Z rather than viewport Z (move 239's band behind the target picture).
+    private static func referenceDepth(_ z: Float) -> Int32 {
+        let scaled = z * 4_194_303
+        guard scaled > -1 else { return .max }
+        return Int32(min(Float(Int32.max >> 2), scaled.rounded(.towardZero))) << 2
+    }
+
     private static func drawScanline(left: ReferenceEdge, right: ReferenceEdge, texture: Texture, polygonID: Int,
                                      atlasOrigin: (u: Int, v: Int),
                                      frontFacing: Bool, buffer: inout [Pixel]) {
@@ -482,11 +495,11 @@ struct HGSSParticleCompositor {
         let inverseWidth = 1 / Float(width)
         let du = (right.u - left.u) * inverseWidth, dv = (right.v - left.v) * inverseWidth
         let dr = (right.reciprocal - left.reciprocal) * inverseWidth
-        let dz = (right.z - left.z) / Double(width)
+        let dz = (right.z - left.z) * inverseWidth
         var u = left.u, v = left.v, reciprocal = left.reciprocal, z = left.z
         if x < 0 {
             let skipped = Float(-x)
-            u += du * skipped; v += dv * skipped; reciprocal += dr * skipped; z += dz * Double(-x)
+            u += du * skipped; v += dv * skipped; reciprocal += dr * skipped; z += dz * skipped
             width += x; x = 0
         }
         width = min(width, 256 - x)
@@ -495,7 +508,7 @@ struct HGSSParticleCompositor {
             let sx = min(texture.width - 1, max(0, Int((u * w).rounded(.down)) - atlasOrigin.u))
             let sy = min(texture.height - 1, max(0, Int((v * w).rounded(.down)) - atlasOrigin.v))
             buffer[left.y * 256 + x].plot(color: texture.pixels[sy * texture.width + sx],
-                depth: Int32(z.rounded(.towardZero)), polygonID: polygonID, frontFacing: frontFacing)
+                depth: referenceDepth(z), polygonID: polygonID, frontFacing: frontFacing)
             x += 1; width -= 1
             u += du; v += dv; reciprocal += dr; z += dz
         }
