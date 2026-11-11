@@ -28,7 +28,7 @@ enum HGSSMoveAcidArmorTracks {
         var ys = Array(repeating:-top,count:192)
         let side = attackerIsPlayer ? 1 : -1
         // The constructor's own scanline writes already reach the display (move 151 capture).
-        if (0...41).contains(age), first <= last {
+        if (0...40).contains(age), first <= last {
             // C870 runs once directly in the constructor. It writes row r to
             // buffer slot r - 1, and the HBlank DMA applies slot i to line i + 1.
             let updates = min(24,age + 1)

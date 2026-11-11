@@ -84,7 +84,7 @@ enum HGSSMoveSpriteTracks {
             let counter = age + 1
             let scaleStep = min(10,max(0,age - 45))
             let scaleX = Double((256 * 4096 + HGSSMoveFixedMath.increment(delta:153 - 256,count:10) * scaleStep) >> 12) / 256
-            let alpha = age < 101 ? 15.0 / 16 : max(0, Double(115 - age) / 16)
+            let alpha = age < 100 ? 15.0 / 16 : max(0, Double(114 - age) / 16)
             return (0..<3).compactMap { index in
                 let visible = age >= 44 || (counter >= starts[index] && ((counter - starts[index] + 1) / periods[index]) % 2 == 1)
                 guard visible else { return nil }
@@ -137,8 +137,8 @@ enum HGSSMoveSpriteTracks {
                 return Double((from * 4096 + HGSSMoveFixedMath.increment(delta:to - from,count:10) * step) >> 12) * 2
             }
             let angle = (0x3fff + ((0xbfff - 0x3fff) / 10) * step) & 65535
-            let radians = Double(angle >> 4) * 2 * .pi / 4096
-            let arc = floor(cos(radians) * (returning ? -32 : 32)) * 2
+            // The FX cosine table holds −4096 at the turning point, where the float cosine falls just short (move 155 tick 28).
+            let arc = floor(HGSSParticleSimulation.cosine(angle) * (returning ? -32 : 32) / 4096) * 2
             return [Sample(position: .init(x: coordinate(start.x, end.x), y: coordinate(start.y, end.y) + arc), tick: (age - 8) * 2)]
         case 7:
             guard age < 41 else { return [] }
@@ -180,8 +180,9 @@ enum HGSSMoveSpriteTracks {
             let alpha: Double
             if age < 51 { alpha = meanLookIntro[age].alpha }
             else if age < 56 { alpha = Double(min(4, age - 50)) / 4 }
-            else if age <= fadeOut { alpha = 1 }
-            else { alpha = max(0, 1 - Double(age - fadeOut) / 8) }
+            else if age < fadeOut { alpha = 1 }
+            // The fade-out register leads the cell by one callback (move 212 ticks 126–133).
+            else { alpha = max(0, 1 - Double(age - fadeOut + 1) / 8) }
             return [Sample(position: target, tick: age < 51 ? 62 : (age - 51) * 2,
                 scaleX: scale, scaleY: scale, opacity: alpha,
                 blendAlphaA: Int(alpha * 16),
@@ -244,7 +245,9 @@ enum HGSSMoveSpriteTracks {
             let local = second ? age - 13 : age
             guard local >= 0, local < 8 else { return [] }
             // 8.8 interpolation in ov07_02222508.
-            let scale = Double([256, 281, 307, 332, 358, 358, 332, 307][local]) / 256
+            // The second pop moves the OBJ before its affine is rewritten, so its first frame still
+            // carries the first pop's last scale (moves 207, 259 and 269 captures).
+            let scale = Double(second && local == 0 ? 307 : [256, 281, 307, 332, 358, 358, 332, 307][local]) / 256
             return [Sample(position: .init(x: target.x + (second ? -48 : 48) * side,
                                           y: target.y - (second ? 48 : 32)),
                            tick: 0, scaleX: scale, scaleY: scale)]
@@ -297,7 +300,7 @@ enum HGSSMoveSpriteTracks {
             let destinations = phase == 3 ? [CGPoint(x:88,y:80),CGPoint(x:168,y:80)]
                 : [CGPoint(x:120,y:80),CGPoint(x:136,y:80)]
             let step = min(counts[phase], max(0, age - starts[phase]))
-            let alpha = age < 15 ? Double(age + 1) / 16 : Double(max(0, 15 - max(0, age - 40))) / 16
+            let alpha = age < 15 ? Double(min(15, age + 2)) / 16 : Double(max(0, 15 - max(0, age - 39))) / 16
             let tick = age < 40 ? 2 * age + 1 : age + 40
             return indices.enumerated().map { hand, index in
                 let from = phase == 3 ? CGPoint(x: hand == 0 ? 120 : 136, y:80) : originals[index]
@@ -307,7 +310,7 @@ enum HGSSMoveSpriteTracks {
                     return Double(value >> 12) * 2
                 }
                 return Sample(position: .init(x: coordinate(from.x,to.x), y: coordinate(from.y,to.y)),
-                    sequence: [0,0,1,1,2,3][index], tick: tick,
+                    sequence: [0,0,1,1,2,3][index], tick: tick + (age < 40 ? 8 : 0),
                     scaleX: index == 0 || index == 3 ? -1 : 1, opacity: alpha,
                     blendAlphaA: Int(alpha * 16), blendAlphaB: 15 - Int(alpha * 16))
             }

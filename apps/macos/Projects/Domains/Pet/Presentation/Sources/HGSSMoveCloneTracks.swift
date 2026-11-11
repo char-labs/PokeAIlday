@@ -114,6 +114,9 @@ struct HGSSMoveCloneTracks {
             // 2AE14 draws on its ten stepping callbacks only: not from the constructor and not on the
             // cleanup callback (move 102 capture: the copies show for task ages 1...10).
             if task.id == 58 { return frame > task.frame && frame < task.frame + task.duration }
+            // The managed affine task does not draw on its cleanup callback either: the tinted copy of
+            // move 50 is gone on that frame and the picture shows with its own palette fade.
+            if task.id == 35 { return frame < task.frame + task.duration - 1 }
             // 3240 draws the copies only in its copy mode (selector bit 0x200).
             return drawingTasks.contains(task.id)
                 || (task.id == 36 && !HGSSMoveManagedShakeTracks.slots(args: task.arguments).isEmpty)

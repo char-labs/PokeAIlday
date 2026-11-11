@@ -53,6 +53,20 @@ import AppKit
         let result = NSImage(size: image.size); result.addRepresentation(output.retagging(with: .sRGB) ?? output)
         return result
     }
+    /// Palette fade of a freshly rastered plane towards one colour; not cached because the plane changes every frame.
+    static func fade(_ image: NSImage, to target: Int, coefficient: Int) -> NSImage {
+        guard coefficient > 0, let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return image }
+        guard let source = NSBitmapImageRep(cgImage: cg).converting(to: .sRGB, renderingIntent: .default) else { return image }
+        guard let output = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: cg.width, pixelsHigh: cg.height,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bitmapFormat: .alphaNonpremultiplied, bytesPerRow: 0, bitsPerPixel: 0) else { return image }
+        for y in 0..<cg.height { for x in 0..<cg.width {
+            let (raw, alpha) = rgb555(source, x: x, y: y)
+            var pixel = displayPixel(blend(raw, with: target, coefficient: coefficient), alpha: alpha)
+            output.setPixel(&pixel, atX: x, y: y)
+        } }
+        let result = NSImage(size: image.size); result.addRepresentation(output.retagging(with: .sRGB) ?? output)
+        return result
+    }
     /// Master brightness on a 256×192 plane: colour + ((31 − colour) × coefficient >> 4) upwards,
     /// colour − (colour × coefficient >> 4) downwards, as the move 224 and 231 captures show.
     static func brightness(_ image: NSImage, coefficient: Int) -> NSImage {

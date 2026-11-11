@@ -127,7 +127,7 @@ struct HGSSBattleScene: View {
             let anchorY: CGFloat
             if ghost.usesNativeFootCorrection, let distance = actorFootDistanceDS,
                let body = HGSSPokemonPictureMetadata.bodyCenter(pokemon: actor, back: playerActs, bundle: assetBundle) {
-                let delta = Int(floor(2 * distance * (1 - ghost.scale.height) + 0.5)) / 2
+                let delta = Int(floor(2 * distance * (1 - (ghost.footScale ?? ghost.scale.height)) + 0.5)) / 2
                 center = CGPoint(x: point.x + ghost.offset.x,
                                  y: body.y + CGFloat(delta * 2) + ghost.offset.y)
                 anchorY = 0
@@ -292,7 +292,7 @@ struct HGSSBattleScene: View {
                 target: playerActs ? opponentPoint : playerPoint, reducedMotion: !frame.weatherMotion,
                 moveID: moveID, actorIsPlayer: playerActs, animationVariant: frame.originalAnimationVariant, tick: frame.originalFrame, bundle: assetBundle, drawsSprites: false,
                 pokepics: usesNativePokepics ? nativePokepicCommands : [],
-                actorFootDistanceDS: actorFootDistanceDS, targetFootDistanceDS: targetFootDistanceDS, movePower: nativeMovePower, actorPicturePoint: actorPicturePoint, targetPicturePoint: targetPicturePoint, actorShadowHeightDS: actorShadowHeightDS, targetShadowHeightDS: targetShadowHeightDS, bg0WindowMask: bg0WindowMask, bg0UnblendedMask: bg0UnblendedMask, bg0UnblendedObjectMask: bg0UnblendedObjectMask, bg0Underlay: bg0Underlay, originalPlayback: nativeReceipt)
+                actorFootDistanceDS: actorFootDistanceDS, targetFootDistanceDS: targetFootDistanceDS, movePower: nativeMovePower, actorPicturePoint: actorPicturePoint, targetPicturePoint: targetPicturePoint, actorShadowHeightDS: actorShadowHeightDS, targetShadowHeightDS: targetShadowHeightDS, bg0WindowMask: bg0WindowMask, bg0UnblendedMask: bg0UnblendedMask, bg0UnblendedObjectMask: bg0UnblendedObjectMask, bg0Underlay: bg0Underlay, bg0Brightness: Int((brightness(for: 1) * 16).rounded()), originalPlayback: nativeReceipt)
         } else {
             ZStack(alignment: .topLeading) {
                 if usesNativePokepics {
@@ -471,8 +471,11 @@ private extension HGSSBattleScene {
     /// BG2, BG3 and the backdrop under the master brightness, resolved in five-bit levels.
     @ViewBuilder var backgroundPixels: some View {
         let coefficient = Int((brightness(for: 4 | 8 | 32) * 16).rounded())
-        if coefficient != 0, let image = raster(backgroundLayers) {
-            Image(nsImage: HGSSSpritePalette.brightness(image, coefficient: coefficient)).resizable().interpolation(.none).frame(width: 512, height: 384)
+        // A native background palette fade is base + ((end − base) × c >> 4) on five-bit colours (move 148 capture).
+        let tint = frame.originalVisuals?.backgroundTint.flatMap { $0.amount > 0 ? $0 : nil }
+        if coefficient != 0 || tint != nil, let image = raster(backgroundLayers) {
+            let faded = tint.map { HGSSSpritePalette.fade(image, to: $0.rgb555, coefficient: Int(($0.amount * 16).rounded())) } ?? image
+            Image(nsImage: HGSSSpritePalette.brightness(faded, coefficient: coefficient)).resizable().interpolation(.none).frame(width: 512, height: 384)
         } else { backgroundLayers }
     }
     var backgroundLayers: some View {
@@ -482,9 +485,6 @@ private extension HGSSBattleScene {
                 Image(nsImage:image).resizable().interpolation(.none).frame(width:512,height:384)
             } else { HGSSBattleBackdrop(bundle:spriteBundle) }
             sourceBackground
-            if let tint = frame.originalVisuals?.backgroundTint {
-                Rectangle().fill(tintColor(tint).opacity(tint.amount)).frame(width: 512, height: 384)
-            }
         }
         .frame(width: 512, height: 384)
     }
@@ -642,7 +642,8 @@ private extension HGSSBattleScene {
                 .opacity(leaderFrame?.pokemonVisible == false ? 0 : frame.playerOpacity).modifier(HGSSPlaneBrightness(amount: brightness(for: 1)))
             }
             HGSSBattleWeatherOverlay(weather: frame.weather, tick: frame.spriteTick, reducedMotion: !frame.weatherMotion)
-            effects.modifier(HGSSPlaneBrightness(amount: brightness(for: 1)))
+            // The native BG0 plane applies its brightness in five-bit levels itself.
+            effects.modifier(HGSSPlaneBrightness(amount: nativeReceipt != nil && (frame.originalMoveID != nil || frame.originalBattleAnimationID != nil) ? 0 : brightness(for: 1)))
             statStageOverlay
         }.frame(width: 512, height: 384)
     }
@@ -699,6 +700,11 @@ private extension HGSSBattleScene {
             }
             // Lower OAM slots win ties. The compositor takes back-to-front commands.
             if [1, 5, 12, 20, 21].contains(task.id) { samples.reverse() }
+            // Ingrain roots: the y+0 pair covers the y+4 pair on the player side and the reverse on
+            // the opponent side (move 275 captures).
+            if task.id == 23, samples.count == 4 {
+                samples = (receipt.actorIsPlayer ? [3, 1, 2, 0] : [0, 2, 3, 1]).map { samples[$0] }
+            }
             for sample in samples where sample.behindActor == behindActor {
                 guard let cell = resource.frame(at: sample.tick, sequence: sample.sequence), let original = catalog.image(for: cell, bundle: spriteBundle) else { continue }
                 var image = sample.tintRGB555.map { HGSSSpritePalette.image(original, tint: $0, amount: sample.tintAmount) } ?? original
@@ -811,9 +817,9 @@ private extension HGSSBattleScene {
         guard usesNativePokepics, frame.weather == nil else { return nil }
         return nativeBackgroundImage ?? compose(backgroundStage, behindActor: true) ?? raster(backgroundStage)
     }
-    /// The Surf and Muddy Water BG2 wave: BG0 pixels over it are not blended.
+    /// The Surf and Muddy Water BG2 wave and the Acid Armor BG2 picture: BG0 pixels over them are not blended.
     var bg0UnblendedMask: NSImage? {
-        guard activeTask(44) != nil || activeTask(45) != nil, let layer = nativeBG2Layer, !layer.front else { return nil }
+        guard activeTask(44) != nil || activeTask(45) != nil || activeTask(12) != nil, let layer = nativeBG2Layer, !layer.front else { return nil }
         return layer.image
     }
     /// Pokémon-copy OBJs beneath BG0 are not a second blend target, so a translucent BG0 pixel

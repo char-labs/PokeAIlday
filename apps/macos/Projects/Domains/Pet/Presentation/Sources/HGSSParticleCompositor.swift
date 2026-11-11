@@ -146,7 +146,7 @@ struct HGSSParticleCompositor {
 
     static func render(samples: [HGSSParticleSimulation.Sample], programs: [Int: HGSSOriginalMoveEffects.Program],
                        projection: (HGSSParticleSimulation.Sample) -> HGSSParticleProjection,
-                       pokepics: [PokepicCommand] = [], unblended: Bool = false, unblendedMask: [Bool]? = nil, underlay: [UInt8]? = nil, bundle: Bundle) -> NSImage? {
+                       pokepics: [PokepicCommand] = [], unblended: Bool = false, unblendedMask: [Bool]? = nil, underlay: [UInt8]? = nil, brightness: Int = 0, bundle: Bundle) -> NSImage? {
         guard !samples.isEmpty || !pokepics.isEmpty else { return nil }
         var buffer = [Pixel](repeating: Pixel(), count: 256 * 192)
         struct Polygon {
@@ -201,8 +201,11 @@ struct HGSSParticleCompositor {
             let vertices = zip(command.corners, uv).map {
                 Vertex(x: $0.x / 2, y: $0.y / 2, z: z, reciprocal: 1, u: $1.x, v: $1.y)
             }
+            // A picture that leaves the viewport is clipped in clip space by the geometry engine.
+            let offscreen = vertices.contains { $0.x < 0 || $0.x > 256 || $0.y < 0 || $0.y > 192 }
+            let points = offscreen ? pokepicReferencePoints(vertices, texture: texture, atlasOrigin: command.atlasOrigin) : nil
             polygons.append(Polygon(vertices: vertices, texture: texture, polygonID: command.polygonID,
-                translucent: command.alpha < 31, atlasOrigin: command.atlasOrigin))
+                translucent: command.alpha < 31, atlasOrigin: command.atlasOrigin, points: points))
         }
         // Manual sorting preserves translucent submission order, but the DS
         // ALWAYS renders opaque polygons first (geometry-engine FLUSH bit0).
@@ -219,7 +222,52 @@ struct HGSSParticleCompositor {
             rasterizeScanlines(polygon.vertices, points: polygon.points, texture: polygon.texture, polygonID: polygon.polygonID,
                 atlasOrigin: polygon.atlasOrigin, buffer: &buffer)
         }
-        return image(buffer, unblended: unblended, unblendedMask: unblendedMask, underlay: underlay)
+        return image(buffer, unblended: unblended, unblendedMask: unblendedMask, underlay: underlay, brightness: brightness)
+    }
+
+    /// NNS_G2dSetupSoftwareSpriteCamera's projection (G3_OrthoW 0…192, 0…256, scaleW 1024) applied to
+    /// a picture's screen-space corners, then the reference core's single-precision clip against the
+    /// four screen edges and its viewport transform truncated to 1/16 pixel.
+    private static func pokepicReferencePoints(_ vertices: [Vertex], texture: Texture,
+                                               atlasOrigin: (u: Int, v: Int)) -> [ReferenceEdge.Point] {
+        struct Clip { var c: [Float]; var u: Float; var v: Float; var z: Double }
+        let w: Float = 1024
+        var polygon = vertices.map { vertex -> Clip in
+            let x = Int64((vertex.x * 4096).rounded()), y = Int64((vertex.y * 4096).rounded())
+            let clipX = ((x * 32768) >> 12) - 4_194_304, clipY = ((y * -43691) >> 12) + 4_194_304
+            return Clip(c: [Float(clipX) / 4096, Float(clipY) / 4096, w],
+                u: Float(vertex.u * Double(texture.width)) + Float(atlasOrigin.u),
+                v: Float(vertex.v * Double(texture.height)) + Float(atlasOrigin.v), z: vertex.z)
+        }
+        for (axis, sign) in [(0, Float(-1)), (0, 1), (1, -1), (1, 1)] {
+            func outside(_ p: Clip) -> Bool { sign < 0 ? p.c[axis] < -p.c[2] : p.c[axis] > p.c[2] }
+            guard polygon.contains(where: outside) else { continue }
+            func intersection(inside a: Clip, outside b: Clip) -> Clip {
+                let wa = sign < 0 ? -a.c[2] : a.c[2], wb = sign < 0 ? -b.c[2] : b.c[2]
+                let t = (a.c[axis] - wa) / ((wb - wa) - (b.c[axis] - a.c[axis]))
+                func mix(_ from: Float, _ to: Float) -> Float { from + (to - from) * t }
+                var result = Clip(c: (0..<3).map { mix(a.c[$0], b.c[$0]) }, u: mix(a.u, b.u), v: mix(a.v, b.v), z: a.z)
+                result.c[axis] = sign < 0 ? -result.c[2] : result.c[2]
+                return result
+            }
+            var clipped: [Clip] = []
+            for index in polygon.indices {
+                let from = polygon[index], to = polygon[(index + 1) % polygon.count]
+                switch (outside(from), outside(to)) {
+                case (false, false): clipped.append(to)
+                case (false, true): clipped.append(intersection(inside: from, outside: to))
+                case (true, false): clipped.append(intersection(inside: to, outside: from)); clipped.append(to)
+                case (true, true): break
+                }
+            }
+            polygon = clipped
+            guard polygon.count >= 3 else { return [] }
+        }
+        return polygon.map { p in
+            let x = (p.c[0] + p.c[2]) / (2 * p.c[2]) * 256
+            let y = 192 - (p.c[1] + p.c[2]) / (2 * p.c[2]) * 192
+            return ReferenceEdge.Point(x: Int(16 * x), y: Int(16 * y), u: p.u / p.c[2], v: p.v / p.c[2], reciprocal: 1 / p.c[2], z: p.z)
+        }
     }
 
     /// The reference geometry path after the position matrix: the 20.12 projection multiply with a
@@ -458,8 +506,12 @@ struct HGSSParticleCompositor {
     /// `unblendedMask` marks the pixels whose layer beneath is not a second blend target.
     /// `underlay` is the 256×192 RGBA 2D screen beneath BG0. With it a translucent pixel is resolved
     /// like the hardware, (source6 × (alpha + 1) + target5 × 2 × (31 − alpha)) >> 6, and written opaque.
-    private static func image(_ pixels: [Pixel], unblended: Bool, unblendedMask: [Bool]? = nil, underlay: [UInt8]? = nil) -> NSImage? {
+    /// `brightness` is the BLDY coefficient of the plane, −16…16: colour + ((31 − colour) × b >> 4)
+    /// upwards and colour − (colour × b >> 4) downwards on the five-bit result (move 212 capture).
+    private static func image(_ pixels: [Pixel], unblended: Bool, unblendedMask: [Bool]? = nil, underlay: [UInt8]? = nil, brightness: Int = 0) -> NSImage? {
         var rgba = [UInt8](repeating: 0, count: pixels.count * 4)
+        let amount = min(16, abs(brightness))
+        func lit(_ c5: Int) -> Int { brightness > 0 ? c5 + (((31 - c5) * amount) >> 4) : brightness < 0 ? c5 - ((c5 * amount) >> 4) : c5 }
         for (index, pixel) in pixels.enumerated() {
             let color = pixel.color
             let opaque = unblended || (unblendedMask.map { $0.indices.contains(index) && $0[index] } ?? false)
@@ -469,7 +521,7 @@ struct HGSSParticleCompositor {
             if let underlay, underlay.count == pixels.count * 4, alpha > 0, alpha < 31 {
                 for (channel, shift) in [0, 8, 16].enumerated() {
                     let target = (Int(underlay[index * 4 + channel]) * 31 + 127) / 255
-                    let c5 = (Int((color >> shift) & 63) * weight + (target << 1) * (32 - weight)) >> 6
+                    let c5 = lit((Int((color >> shift) & 63) * weight + (target << 1) * (32 - weight)) >> 6)
                     rgba[index * 4 + channel] = UInt8(channel == 1 ? ((c5 << 1) | (c5 >> 4)) * 255 / 63 : c5 * 255 / 31)
                 }
                 rgba[index * 4 + 3] = 255
@@ -479,7 +531,7 @@ struct HGSSParticleCompositor {
                 let component = Int((color >> shift) & 63)
                 // CGImage stores premultipliedRGBA; DS's color itself remains straight.
                 // The display is 5 bits per channel; green is widened to 6 by repeating its top bit.
-                let c5 = component >> 1
+                let c5 = lit(component >> 1)
                 let value = channel == 1 ? ((c5 << 1) | (c5 >> 4)) * 255 / 63 : c5 * 255 / 31
                 rgba[index * 4 + channel] = UInt8((value * weight + 16) / 32)
             }

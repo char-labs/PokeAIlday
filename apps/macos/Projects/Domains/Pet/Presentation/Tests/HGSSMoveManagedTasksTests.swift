@@ -34,7 +34,7 @@ struct HGSSMoveManagedTasksTests {
         #expect(HGSSMoveManagedTasks.frames(taskID:17,args:[],at:0)[0].hidden == true)
         let first = HGSSMoveManagedTasks.frames(taskID:17,args:[],at:1)[0]
         #expect(first.slot == 0 && first.scale?.width == CGFloat(Float(bitPattern:0x3fb33333)))
-        #expect(first.blendAlphaA == 2 && first.blendAlphaB == 29)
+        #expect(first.blendAlphaA == 4 && first.blendAlphaB == 27)
         let hold = HGSSMoveManagedTasks.frames(taskID:17,args:[],at:42)[0]
         #expect(hold.scale == first.scale && hold.blendAlphaA == 16 && hold.blendAlphaB == 15)
         let shrink = HGSSMoveManagedTasks.frames(taskID:17,args:[],at:43,reversed:true)[0]
@@ -55,7 +55,8 @@ struct HGSSMoveManagedTasksTests {
 
     @Test func nativeTwentyThreeRunsTwoLoopsAndIndependentAlphaOutAndBack() {
         #expect(HGSSMoveManagedTasks.duration(taskID:23,args:[]) == 85)
-        #expect(HGSSMoveManagedTasks.frames(taskID:23,args:[],at:0)[0].hidden == true)
+        let created = HGSSMoveManagedTasks.frames(taskID:23,args:[],at:0)[0]
+        #expect(created.hidden != true && created.blendAlphaA == 15 && created.blendAlphaB == 0)
         let first = HGSSMoveManagedTasks.frames(taskID:23,args:[],at:1)[0]
         #expect(first.blendAlphaA == 15 && first.blendAlphaB == 1)
         #expect(HGSSMoveManagedTasks.frames(taskID:23,args:[],at:31)[0].blendAlphaA == 0)

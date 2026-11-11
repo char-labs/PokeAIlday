@@ -489,12 +489,16 @@ struct HGSSMoveTaskVisuals {
                 } else {
                     let step = min(10,max(0,age))
                     let xScale = Double((256 * 4096 + HGSSMoveFixedMath.increment(delta:25 - 256,count:10) * step) >> 12) / 256
-                    let initialHeight = Double((256 * 4096 + HGSSMoveFixedMath.increment(delta:460 - 256,count:10) * step) >> 12) / 256
+                    let heightFX = 256 * 4096 + HGSSMoveFixedMath.increment(delta:460 - 256,count:10) * step
+                    let initialHeight = Double(heightFX >> 12) / 256
+                    // ov07_02222674 reads the interpolator's fx accumulator, not the truncated scale.
+                    let exactHeight = Double(heightFX) / 4096 / 256
+                    let finalHeight = Double(256 * 4096 + HGSSMoveFixedMath.increment(delta:460 - 256,count:10) * 10) / 4096 / 256
                     result.actorScale = CGSize(width:xScale,height:initialHeight)
                     if age <= 11 {
-                        result.actorOffset.y += Self.footCorrection(distance:distance,scale:initialHeight) * 2
+                        result.actorOffset.y += Self.footCorrection(distance:distance,scale:exactHeight) * 2
                     } else if age < 20 {
-                        let from = Int(origin / 2 + Self.footCorrection(distance:distance,scale:459.0 / 256))
+                        let from = Int(origin / 2 + Self.footCorrection(distance:distance,scale:finalHeight))
                         let count = min(5,max(0,age - 12))
                         let y = (from * 4096 + HGSSMoveFixedMath.increment(delta:-from,count:5) * count) >> 12
                         result.actorOffset.y = Double(y) * 2 - origin
@@ -503,7 +507,7 @@ struct HGSSMoveTaskVisuals {
                         let height = Double((460 * 4096 + HGSSMoveFixedMath.increment(delta:-460,count:5) * count) >> 12) / 256
                         result.actorScale = CGSize(width:25.0 / 256,height:height)
                         let sourceYOffset = 40 - distance
-                        let departure = Int(origin / 2 + Self.footCorrection(distance:distance,scale:459.0 / 256))
+                        let departure = Int(origin / 2 + Self.footCorrection(distance:distance,scale:finalHeight))
                         let arrival = (departure * 4096 + HGSSMoveFixedMath.increment(delta:-departure,count:5) * 5) >> 12
                         let y = Double(arrival) - sourceYOffset - Self.footCorrection(distance:distance,scale:height)
                         result.actorOffset.y = y * 2 - origin

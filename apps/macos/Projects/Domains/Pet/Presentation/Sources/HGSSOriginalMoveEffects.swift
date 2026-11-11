@@ -163,6 +163,7 @@ struct HGSSOriginalParticleOverlay: View {
     var bg0UnblendedMask: NSImage? = nil
     var bg0UnblendedObjectMask: NSImage? = nil
     var bg0Underlay: NSImage? = nil
+    var bg0Brightness = 0
     var originalPlayback: HGSSOriginalMovePlayback? = nil
 
     var body: some View {
@@ -187,13 +188,16 @@ struct HGSSOriginalParticleOverlay: View {
                 let waveUnblended = receipt.script.tasks.contains {
                     !$0.sprite && [44, 45].contains($0.id) && $0.frame <= frame && frame < $0.frame + $0.duration - 1
                 }
-                let waveMask = waveUnblended ? bg0UnblendedMask.flatMap { HGSSSpritePlaneCompositor.coverage($0) } : nil
+                // Task 12 keeps the Acid Armor picture on BG2 the same way for as long as its layer exists
+                // (move 151 capture); `bg0UnblendedMask` is nil outside that window.
+                let acidArmorUnblended = receipt.script.tasks.contains { !$0.sprite && $0.id == 12 }
+                let waveMask = waveUnblended || acidArmorUnblended ? bg0UnblendedMask.flatMap { HGSSSpritePlaneCompositor.coverage($0) } : nil
                 let objectMask = bg0UnblendedObjectMask.flatMap { HGSSSpritePlaneCompositor.coverage($0) }
                 let unblendedMask = waveMask.map { wave in objectMask.map { zip(wave, $0).map { $0 || $1 } } ?? wave } ?? objectMask
                 let unblended = brightnessUnblended
                 if drawsParticles, let plane = HGSSParticleCompositor.render(samples: receipt.presentedSamples(at: particleFrame), programs: receipt.programs,
                     projection: { receipt.projection(for: $0, at: particleFrame) }, pokepics: pokepics, unblended: unblended, unblendedMask: unblendedMask,
-                    underlay: bg0Underlay.flatMap { HGSSSpritePlaneCompositor.pixels($0) }, bundle: bundle) {
+                    underlay: bg0Underlay.flatMap { HGSSSpritePlaneCompositor.pixels($0) }, brightness: bg0Brightness, bundle: bundle) {
                     let visible = bg0WindowMask.flatMap { HGSSSpritePlaneCompositor.applyWindowMask(image:plane,mask:$0,inside:false) } ?? plane
                     context.draw(Image(nsImage: visible).interpolation(.none), in: CGRect(x: 0, y: 0, width: 512, height: 384))
                 }

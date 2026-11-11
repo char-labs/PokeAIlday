@@ -194,12 +194,12 @@ struct HGSSMoveSpriteTracksTests {
         let initial = HGSSMoveSpriteTracks.samples(for: task, at: 0, actor: .zero, target: .zero, animationDuration: 1)
         #expect(initial[0].position == CGPoint(x: 160, y: 100))
         #expect(initial[1].position == CGPoint(x: 360, y: 200))
-        #expect(initial[0].tick == 1 && initial[0].opacity == 1.0 / 16)
+        #expect(initial[0].tick == 9 && initial[0].opacity == 2.0 / 16)
         #expect(HGSSMoveSpriteTracks.samples(for: task, at: 21, actor: .zero, target: .zero, animationDuration: 1).isEmpty)
         let final = HGSSMoveSpriteTracks.samples(for: task, at: 39, actor: .zero, target: .zero, animationDuration: 1)
         #expect(final[0].position == CGPoint(x: 174, y: 160))
         #expect(final[1].position == CGPoint(x: 336, y: 160))
-        #expect(final[0].sequence == 2 && final[1].sequence == 3 && final[0].tick == 79)
+        #expect(final[0].sequence == 2 && final[1].sequence == 3 && final[0].tick == 87)
     }
 
     @Test func ingrainUsesSourceGroundRootsPalettePulseAndSeededStagger() {

@@ -203,7 +203,7 @@ struct HGSSMoveCloneTracksTests {
         let sprite = HGSSMoveScript.TaskEvent(frame: 0, id: 35, arguments: [], duration: 100, sprite: true)
         #expect(!Tracks.isDrawn(tasks: [drawing, silent, sprite], at: 9))
         #expect(Tracks.isDrawn(tasks: [drawing, silent, sprite], at: 10))
-        #expect(Tracks.isDrawn(tasks: [drawing, silent, sprite], at: 15))
-        #expect(!Tracks.isDrawn(tasks: [drawing, silent, sprite], at: 16))
+        #expect(Tracks.isDrawn(tasks: [drawing, silent, sprite], at: 13))
+        #expect(!Tracks.isDrawn(tasks: [drawing, silent, sprite], at: 14))
     }
 }

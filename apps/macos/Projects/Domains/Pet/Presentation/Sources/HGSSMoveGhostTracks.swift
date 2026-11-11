@@ -11,6 +11,8 @@ enum HGSSMoveGhostTracks {
         var blendAlphaA: Int?
         var blendAlphaB: Int?
         var usesNativeFootCorrection = false
+        /// The interpolator's fx accumulator as a scale; ov07_02222674 reads it for the foot correction.
+        var footScale: Double? = nil
     }
     struct Frame {
         var ghosts: [Ghost] = []
@@ -57,13 +59,18 @@ enum HGSSMoveGhostTracks {
             // The earliest copy is composited in front (commands are back-to-front).
             for delay in [13, 7, 2] {
                 let step = min(5, max(0, local - delay - 1))
-                let scale = Double(256 - (244 * step * 2 + 5) / 10) / 256
-                ghosts.append(Ghost(scale: CGSize(width: scale, height: scale), opacity: 0.75, blendAlphaA: 12, blendAlphaB: 6, usesNativeFootCorrection: true))
+                // ov07_0222260C truncates the 8.8 scale from the fx accumulator.
+                let accumulator = 256 * 4096 + HGSSMoveFixedMath.increment(delta: 12 - 256, count: 5) * step
+                let scale = Double(accumulator >> 12) / 256
+                ghosts.append(Ghost(scale: CGSize(width: scale, height: scale), opacity: 0.75, blendAlphaA: 12, blendAlphaB: 6,
+                    usesNativeFootCorrection: true, footScale: Double(accumulator) / 4096 / 256))
             }
         } else {
             let step = min(5, max(0, tick - 64))
-            let scale = Double(12 + (244 * step * 2 + 5) / 10) / 256
-            ghosts = Array(repeating: Ghost(scale: CGSize(width: scale, height: scale), usesNativeFootCorrection: true), count: 3)
+            let accumulator = 12 * 4096 + HGSSMoveFixedMath.increment(delta: 256 - 12, count: 5) * step
+            let scale = Double(accumulator >> 12) / 256
+            ghosts = Array(repeating: Ghost(scale: CGSize(width: scale, height: scale), usesNativeFootCorrection: true,
+                footScale: Double(accumulator) / 4096 / 256), count: 3)
         }
         return Frame(ghosts: ghosts, actorHidden: true)
     }

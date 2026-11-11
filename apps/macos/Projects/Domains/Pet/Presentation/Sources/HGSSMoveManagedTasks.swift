@@ -55,7 +55,9 @@ enum HGSSMoveManagedTasks {
             let step = min(20,tick) // Measured on the move 171 capture: the first move shows a frame later.
             let xFixed = HGSSMoveFixedMath.increment(delta:-20 * side,count:20) * step
             let yFixed = HGSSMoveFixedMath.increment(delta:20 * side,count:20) * step
-            let alphaStep = min(15,tick)
+            // After the creation frame the blend register leads the displayed position by one
+            // callback (move 171 ticks 68–81).
+            let alphaStep = tick == 0 ? 0 : min(15,tick + 1)
             let alpha = (HGSSMoveFixedMath.increment(delta:31,count:15) * alphaStep) >> 12
             let other = (31 * 4096 + HGSSMoveFixedMath.increment(delta:-31,count:15) * alphaStep) >> 12
             return [Pose(slot:0,sourceActor:sourceActor,
@@ -64,7 +66,10 @@ enum HGSSMoveManagedTasks {
         }
         // The reference capture first shows these copies one frame after the
         // constructor, and every later update keeps that one-frame display lag.
-        if (taskID == 17 || taskID == 23) && tick == 0 { return [Pose(slot:0,hidden:true)] }
+        // Task 23's blend register is already written on the creation frame: the copy shows at the
+        // picture's place with 15/0 (move 185 tick 17).
+        if taskID == 23 && tick == 0 { return [Pose(slot:0,blendAlphaA:15,blendAlphaB:0)] }
+        if taskID == 17 && tick == 0 { return [Pose(slot:0,hidden:true)] }
         let tick = taskID == 17 || taskID == 23 ? tick - 1 : tick
         if taskID == 23 {
             //DB14: two loops of the16-update ellipse; the independent
@@ -83,13 +88,19 @@ enum HGSSMoveManagedTasks {
             else if alphaTick < 50 { alpha = 0 }
             else { alpha = min(16,((alphaTick - 49) * 2048) >> 12) }
             // The copy is gone on the last callback frame (player-side tick 101).
+            // The second coefficient is its own fixed-point ramp, so the pair sums to 15 on every
+            // other frame (move 185 ticks 19…47 and 67…97).
+            let other: Int
+            if alphaTick < 32 { other = min(16,(HGSSMoveFixedMath.increment(delta:16,count:32) * (alphaTick + 1)) >> 12) }
+            else if alphaTick < 50 { other = 16 }
+            else { other = max(0,(16 * 4096 - (alphaTick - 49) * 2048) >> 12) }
             return [Pose(slot:0,hidden:tick >= 83,offset:CGPoint(x:x * 2,y:(8 + y) * 2),
-                blendAlphaA:alpha,blendAlphaB:16 - alpha)]
+                blendAlphaA:alpha,blendAlphaB:other)]
         }
         if taskID == 17 {
             //CE10 starts with literal Float(1.4), then CBFC waits for the
             //alpha helper and 33 hold callbacks before advancing22508.
-            let alpha = min(16, (tick + 1) * 2)
+            let alpha = min(16, (tick + 2) * 2)
             let steps = min(8,max(0,tick - 41))
             let scale: Double
             if steps == 0 { scale = Double(Float(bitPattern:0x3fb33333)) }
@@ -124,7 +135,9 @@ enum HGSSMoveManagedTasks {
             let start = args[3] & 255, end = args[4] & 255
             let interval = max(1,Int(Int8(truncatingIfNeeded:args[1])))
             let step = abs(Int(Int8(truncatingIfNeeded:args[2])))
-            let amount = min(abs(end - start),(tick / interval) * step)
+            // A zero interval argument reaches its first step one callback later (move 92 capture).
+            let firstStepDelay = Int(Int8(truncatingIfNeeded:args[1])) == 0 ? 1 : 0
+            let amount = min(abs(end - start),(max(0,tick - firstStepDelay) / interval) * step)
             let value = start + (end >= start ? amount : -amount)
             return Pose(selector:args[0],tintRGB555:args[5] & 32767,tintAmount:Double(value) / 16)
         }
