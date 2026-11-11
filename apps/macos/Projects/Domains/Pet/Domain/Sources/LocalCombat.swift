@@ -49,11 +49,10 @@ enum LocalCombat {
             guard let index else { return 0 }
             return LocalBattleCatalog.battle.moves.first { $0.id == pet.moves[index].moveId }?.priority ?? 0
         }
-        func speed(_ pet: GamePokemon, _ stages: [String: Int]) -> Double {
-            Double(pet.serverStats?.values.last ?? pet.progression.profile.level) * stage(stages["speed", default: 0]) * (pet.status == .paralysis ? 0.25 : 1) * LocalAbilityEffects.speedMultiplier(pet, weather: LocalAbilityEffects.weather(weather, player, opponent))
-        }
+        let speedWeather = LocalAbilityEffects.weather(weather, player, opponent)
         let p = priority(player, playerSlot), o = priority(opponent, opponentSlot)
-        let ps = speed(player, playerStages) * (playerConditions["tailwind"] == nil ? 1 : 2), os = speed(opponent, opponentStages) * (opponentConditions["tailwind"] == nil ? 1 : 2)
+        let ps = speed(player, stages: playerStages, conditions: playerConditions, weather: speedWeather)
+        let os = speed(opponent, stages: opponentStages, conditions: opponentConditions, weather: speedWeather)
         let playerFirst = p != o ? p > o : ps != os ? ps > os : random.next(2) == 0
         LocalMoveEffects.prepare(&playerConditions); LocalMoveEffects.prepare(&opponentConditions)
         LocalAdvancedSupportEffects.prepareRound(&playerConditions); LocalAdvancedSupportEffects.prepareRound(&opponentConditions)
@@ -91,12 +90,13 @@ enum LocalCombat {
             if playerConditions["escaped"] != nil || opponentConditions["escaped"] != nil || playerConditions["forced-out"] != nil || opponentConditions["forced-out"] != nil || playerConditions["baton-pass"] != nil || opponentConditions["baton-pass"] != nil { break }
         }
         if playerConditions["escaped"] == nil && opponentConditions["escaped"] == nil && playerConditions["forced-out"] == nil && opponentConditions["forced-out"] == nil && playerConditions["baton-pass"] == nil && opponentConditions["baton-pass"] == nil {
+            // Field conditions (weather) resolve before per-battler conditions, as in the original UFC/UMC order.
+            LocalMoveEffects.weatherResidual(player: &player, opponent: &opponent, weather: &weather, gymID: battle.gym?.gymId, playerFirst: ps >= os, logs: &logs, onStep: onStep)
             let endStart = logs.count
             LocalAbilityLifecycle.endTurn(&player, conditions: &playerConditions, weather: LocalAbilityEffects.weather(weather, player, opponent), random: &random, logs: &logs)
             LocalAbilityLifecycle.endTurn(&opponent, conditions: &opponentConditions, weather: LocalAbilityEffects.weather(weather, player, opponent), random: &random, logs: &logs)
             for message in logs.dropFirst(endStart) { onStep(.init(player: player, opponent: opponent, message: message, gymID: battle.gym?.gymId)) }
             residualSteps(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions, weather: weather, random: &random, gymID: battle.gym?.gymId, logs: &logs, onStep: onStep)
-            LocalMoveEffects.weatherResidual(player: &player, opponent: &opponent, weather: &weather, gymID: battle.gym?.gymId, logs: &logs, onStep: onStep)
             LocalAdvancedDamageEffects.delayedDamage(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions, playerStages: playerStages, opponentStages: opponentStages, weather: weather, random: &random, gymID: battle.gym?.gymId, logs: &logs, onStep: onStep)
         }
         player.ability = originalPlayerAbility; opponent.ability = originalOpponentAbility
@@ -209,12 +209,15 @@ enum LocalCombat {
                 initialOpponentHP: initialOpponentHP, initialPlayerSubstitute:initialPlayerSubstitute, initialOpponentSubstitute:initialOpponentSubstitute, playerActs: actingPlayer, gymID: battle.gym?.gymId, onStep: onStep)
         }
         if finishesTurn, playerConditions["escaped"] == nil && opponentConditions["escaped"] == nil && playerConditions["forced-out"] == nil && opponentConditions["forced-out"] == nil && playerConditions["baton-pass"] == nil && opponentConditions["baton-pass"] == nil {
+            let speedWeather = LocalAbilityEffects.weather(weather, player, opponent)
+            let playerFirst = speed(player, stages: targetStages, conditions: playerConditions, weather: speedWeather)
+                >= speed(opponent, stages: ownStages, conditions: opponentConditions, weather: speedWeather)
+            LocalMoveEffects.weatherResidual(player: &player, opponent: &opponent, weather: &weather, gymID: battle.gym?.gymId, playerFirst: playerFirst, logs: &logs, onStep: onStep)
             let endStart = logs.count
             LocalAbilityLifecycle.endTurn(&player, conditions: &playerConditions, weather: LocalAbilityEffects.weather(weather, player, opponent), random: &random, logs: &logs)
             LocalAbilityLifecycle.endTurn(&opponent, conditions: &opponentConditions, weather: LocalAbilityEffects.weather(weather, player, opponent), random: &random, logs: &logs)
             for message in logs.dropFirst(endStart) { onStep(.init(player: player, opponent: opponent, message: message, gymID: battle.gym?.gymId)) }
             residualSteps(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions, weather: weather, random: &random, gymID: battle.gym?.gymId, logs: &logs, onStep: onStep)
-            LocalMoveEffects.weatherResidual(player: &player, opponent: &opponent, weather: &weather, gymID: battle.gym?.gymId, logs: &logs, onStep: onStep)
             LocalAdvancedDamageEffects.delayedDamage(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions, playerStages: targetStages, opponentStages: ownStages, weather: weather, random: &random, gymID: battle.gym?.gymId, logs: &logs, onStep: onStep)
         }
         player.ability = originalPlayerAbility; opponent.ability = originalOpponentAbility
@@ -261,6 +264,12 @@ enum LocalCombat {
                 move: announcements[index]?.move, playerActs: announcements[index]?.playerActs ?? playerActs,
                 animationVariant: announcements[index]?.variant ?? 0, statChange: statChanges[index],initialPlayerSubstitute:announcements[index] == nil ? nil : initialPlayerSubstitute,initialOpponentSubstitute:announcements[index] == nil ? nil : initialOpponentSubstitute, playsMoveAnimation: announcements[index] == nil ? true : animationAllowed[index] ?? false, hitSteps: hitPlayback[index] ?? [], confusion: confusionChanges[index]))
         }
+    }
+
+    /// Turn-order speed: stat stage, paralysis, weather abilities and Tailwind.
+    private static func speed(_ pet: GamePokemon, stages: [String: Int], conditions: [String: Int], weather: String?) -> Double {
+        Double(pet.serverStats?.values.last ?? pet.progression.profile.level) * stage(stages["speed", default: 0]) * (pet.status == .paralysis ? 0.25 : 1)
+            * LocalAbilityEffects.speedMultiplier(pet, weather: weather) * (conditions["tailwind"] == nil ? 1 : 2)
     }
 
     private static func stage(_ value: Int) -> Double {
@@ -423,7 +432,7 @@ enum LocalCombat {
         if handler == "spit-up", ownConditions["stockpile", default: 0] == 0 { logs.append("그러나 실패했다!"); return }
         if ["rain", "sun", "sandstorm", "hail"].contains(handler) {
             if activeWeather == handler { logs.append("그러나 실패했다!") }
-            else { moveAnimationAllowed = true; weather = BattleWeatherState(kind: handler, remainingTurns: 5); logs.append("날씨가 바뀌었다!") }
+            else { moveAnimationAllowed = true; weather = BattleWeatherState(kind: handler, remainingTurns: 5); logs.append(WeatherDialogue.starts(handler)) }
             return
         }
         if handler == "two-turn", chargingSlot == nil, !(move.moveId == 76 && activeWeather == "sun"), let selectedSlot {

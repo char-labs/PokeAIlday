@@ -27,6 +27,10 @@ struct LocalConfusionTimeline {
     // WaitButtonABTime30 uses VBlanks; the animation main queue runs at30Hz.
     var leadIn: Int { reducedMotion || feedback.phase == .inflicted ? 0 : 15 }
     static let blinkDuration = 17
+    /// ov12_0225FF80 (UpdateHp FlickerMon): six toggles with a two-tick delay; restore on callback16.
+    static func flickerOpacity(age: Int) -> Double? {
+        (0..<blinkDuration - 1).contains(age) ? ((age / 3) % 2 == 0 ? 0 : 1) : nil
+    }
     var duration: Int {
         if reducedMotion { return 8 }
         return leadIn + (feedback.phase == .selfHit ? Self.blinkDuration + 18 : playback?.duration ?? 0)
@@ -45,10 +49,7 @@ struct LocalConfusionTimeline {
                 : min(1, max(0, Double(tick - hpStart) / 18))
             frame.player.hp += Int(Double(step.player.hp - frame.player.hp) * progress)
             frame.opponent.hp += Int(Double(step.opponent.hp - frame.opponent.hp) * progress)
-            let age = tick - leadIn
-            // ov12_0225FF80: six toggles with a two-tick delay; restore on callback16.
-            if !reducedMotion, (0..<Self.blinkDuration - 1).contains(age) {
-                let opacity = (age / 3) % 2 == 0 ? 0.0 : 1.0
+            if !reducedMotion, let opacity = Self.flickerOpacity(age: tick - leadIn) {
                 if feedback.isPlayer { frame.playerOpacity = opacity } else { frame.opponentOpacity = opacity }
             }
         } else if tick >= leadIn, tick < duration, let playback {

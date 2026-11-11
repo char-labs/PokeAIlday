@@ -96,6 +96,12 @@ Original Pokémon graphics belong to their respective rights holders.
 - Reuses already imported SPA27 emitter5 textures/parameters; no replacement artwork or new sound recordings. Source sound2001 commands are retained; product audio remains deferred.
 - Behavioral sources: `files/battledata/script/subscript/subscript_0037_Confuse.s` through `subscript_0040_SnapOutOfConfusion.s`, `BattleController_EmitPlayStatusEffect` and `include/constants/battle_subscript.h`.
 
+## HeartGold weather common animations (2026-11-11)
+
+- Source: the same archive `files/a/0/6/1`, members19 (rain), 20 (hail), 21 (sandstorm), 22 (sun), selected by `UFC_STATE_*` tempData in `src/battle/battle_controller_player.c`.
+- Export: `python3 scripts/export-hgss-confusion.py` writes all common scripts; `memberSHA256s` records each member. `targetRange:16` follows `PlayBattleAnimationFromVar` → `EmitPlayStatusEffect` (attacker==defender, player battler).
+- Reuses the already imported SPA258/276/220/259 particles of the matching weather moves; no replacement artwork. The former hand-drawn weather overlay was removed.
+
 ## Compact badge case artwork (2026-11-09)
 
 Eight Kanto badge illustrations from [PokeAPI/sprites](https://github.com/PokeAPI/sprites/tree/1b3b7c0a538dd2226ae08d0d2f8955125075bbd4/sprites/badges), pinned commit `1b3b7c0a538dd2226ae08d0d2f8955125075bbd4`, numbered1–8. These are badge illustrations, not claimed HGSS-native sprite exports. Original PNGs are preserved; runtime scales them to32points. `MenuUIIcons/GymBadgeIcons.json` records source IDs, dimensions and SHA256. Reproduce with `python3 scripts/import-gym-badge-icons.py`.

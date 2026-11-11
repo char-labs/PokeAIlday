@@ -697,7 +697,6 @@ private extension HGSSBattleScene {
             pokemon(frame.player, back: true, x: playerPoint.x + frame.playerX, baseline: HGSSBattleLayout.playerBaseline + frame.playerY)
                 .opacity(leaderFrame?.pokemonVisible == false ? 0 : frame.playerOpacity).modifier(HGSSPlaneBrightness(amount: brightness(for: 1)))
             }
-            HGSSBattleWeatherOverlay(weather: frame.weather, tick: frame.spriteTick, reducedMotion: !frame.weatherMotion)
             // The native BG0 plane applies its brightness in five-bit levels itself.
             effects.modifier(HGSSPlaneBrightness(amount: nativeReceipt != nil && (frame.originalMoveID != nil || frame.originalBattleAnimationID != nil) ? 0 : brightness(for: 1)))
             statStageOverlay
@@ -882,7 +881,7 @@ private extension HGSSBattleScene {
     var bg0WindowMask: NSImage? { objectWindowSample?.windowEnabled == true ? objectWindowMask : nil }
     /// The 2D screen beneath BG0. Only valid while the Pokémon are drawn inside the BG0 plane.
     var bg0Underlay: NSImage? {
-        guard usesNativePokepics, frame.weather == nil else { return nil }
+        guard usesNativePokepics else { return nil }
         return nativeBackgroundImage ?? compose(backgroundStage, behindActor: true) ?? raster(backgroundStage)
     }
     /// The Surf and Muddy Water BG2 wave and the Acid Armor BG2 picture: BG0 pixels over them are not blended.

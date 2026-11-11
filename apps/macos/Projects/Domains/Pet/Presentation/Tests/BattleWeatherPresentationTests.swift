@@ -53,21 +53,10 @@ struct BattleWeatherPresentationTests {
         for tick in 0..<normal.duration(events[0]) { #expect(normal.frame(at: tick).effect.isEmpty) }
     }
 
-    @Test func invalidMetadataIsRejectedAndWeatherParticlesStayOnDSGrid() {
+    @Test func invalidWeatherMetadataIsRejected() {
         let invalid = BattlePresentation(id: UUID(), player: player, opponent: opponent, events: [
             .init(kind: "weather-tick", side: "field", hpBefore: 0, hpAfter: 0, maxHP: 0, weather: "snow", weatherTurns: 5),
         ])
         #expect(!invalid.isPlayable)
-        for kind in ["sun", "rain", "sandstorm", "hail"] {
-            #expect(HGSSBattleWeatherOverlay.particles(kind: kind, tick: 60, reducedMotion: true).isEmpty)
-            let first = HGSSBattleWeatherOverlay.particles(kind: kind, tick: 0, reducedMotion: false)
-            let later = HGSSBattleWeatherOverlay.particles(kind: kind, tick: 30, reducedMotion: false)
-            #expect(!first.isEmpty && first != later)
-            for rect in later {
-                for value in [rect.minX, rect.minY, rect.width, rect.height] {
-                    #expect(value.truncatingRemainder(dividingBy: 2) == 0)
-                }
-            }
-        }
     }
 }

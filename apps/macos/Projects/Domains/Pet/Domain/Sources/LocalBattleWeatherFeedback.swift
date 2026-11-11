@@ -1,0 +1,30 @@
+/// End-of-turn weather page from the original UFC weather states. Transient; never persisted.
+public struct LocalBattleWeatherFeedback: Equatable, Sendable {
+    public enum Phase: Equatable, Sendable {
+        /// WeatherContinue: prepared message, then the common weather animation.
+        case continues
+        /// Residual damage: message, wait, then UpdateHp flicker on the hurt battler.
+        case damage(isPlayer: Bool)
+        /// Raining/Sandstorm/Sun/HailEnd: message only.
+        case ends
+    }
+
+    public let kind: String
+    public let phase: Phase
+
+    public init(kind: String, phase: Phase) {
+        self.kind = kind
+        self.phase = phase
+    }
+
+    /// battle_controller_player.c UFC_STATE_* tempData.
+    public var battleAnimationID: Int? {
+        switch kind {
+        case "rain": return 19
+        case "hail": return 20
+        case "sandstorm": return 21
+        case "sun": return 22
+        default: return nil
+        }
+    }
+}

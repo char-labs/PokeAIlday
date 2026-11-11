@@ -132,37 +132,51 @@ enum LocalMoveEffects {
         }
     }
 
-    static func weatherResidual(player: inout GamePokemon, opponent: inout GamePokemon, weather: inout BattleWeatherState?, gymID: String?, logs: inout [String], onStep: (LocalBattleStep) -> Void) {
+    /// UFC weather state: `--weatherTurns == 0` ends without residual effects; otherwise WeatherContinue
+    /// shows its message and animation, then applies effects in speed order (cloud-nine suppresses only effects).
+    static func weatherResidual(player: inout GamePokemon, opponent: inout GamePokemon, weather: inout BattleWeatherState?, gymID: String?, playerFirst: Bool = true, logs: inout [String], onStep: (LocalBattleStep) -> Void) {
         guard let current = weather else { return }
-        if LocalAbilityEffects.weather(weather, player, opponent) == nil {
-            weather = current.remainingTurns > 1 ? BattleWeatherState(kind: current.kind, remainingTurns: current.remainingTurns - 1) : nil
+        guard current.remainingTurns > 1 else {
+            weather = nil
+            let message = WeatherDialogue.ends(current.kind)
+            logs.append(message)
+            onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID, weather: .init(kind: current.kind, phase: .ends)))
             return
         }
-        if ["rain", "sun"].contains(current.kind) {
-            func drySkin(_ pet: inout GamePokemon) -> String? {
-                guard pet.hp > 0, pet.ability?.identifier == "dry-skin" else { return nil }
-                if current.kind == "rain" {
-                    guard pet.hp < pet.maxHP else { return nil }
-                    pet.hp = min(pet.maxHP, pet.hp + max(1, pet.maxHP / 8))
-                    return "\(LearningText.subject(PokemonDisplayName.name(for: pet.name))) 건조피부로 HP를 회복했다!"
-                }
-                pet.hp = max(0, pet.hp - max(1, pet.maxHP / 8))
-                return "\(LearningText.subject(PokemonDisplayName.name(for: pet.name))) 건조피부로 상처를 입었다!"
-            }
-            if let message = drySkin(&player) { logs.append(message); onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID)) }
-            if let message = drySkin(&opponent) { logs.append(message); onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID)) }
+        weather = BattleWeatherState(kind: current.kind, remainingTurns: current.remainingTurns - 1)
+        let message = WeatherDialogue.continues(current.kind)
+        logs.append(message)
+        onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID, weather: .init(kind: current.kind, phase: .continues)))
+        guard LocalAbilityEffects.weather(current, player, opponent) != nil else { return }
+        for isPlayer in playerFirst ? [true, false] : [false, true] {
+            let playerHP = player.hp, opponentHP = opponent.hp
+            let effect = isPlayer ? weatherEffect(&player, kind: current.kind) : weatherEffect(&opponent, kind: current.kind)
+            guard let effect else { continue }
+            let hurt = isPlayer ? player.hp < playerHP : opponent.hp < opponentHP
+            logs.append(effect)
+            onStep(.init(player: player, opponent: opponent, message: effect, gymID: gymID, initialPlayerHP: playerHP, initialOpponentHP: opponentHP,
+                weather: hurt ? .init(kind: current.kind, phase: .damage(isPlayer: isPlayer)) : nil))
         }
-        if ["sandstorm", "hail"].contains(current.kind) {
-            func hurt(_ pet: inout GamePokemon) -> String? {
-                let immune = current.kind == "hail" ? ["ice"] : ["rock", "ground", "steel"]
-                guard pet.hp > 0, !LocalBattleCatalog.types(pet).contains(where: immune.contains), pet.ability?.identifier != "magic-guard", !(current.kind == "sandstorm" && pet.ability?.identifier == "sand-veil") else { return nil }
-                pet.hp = max(0, pet.hp - max(1, pet.maxHP / 16))
-                return "\(LearningText.subject(PokemonDisplayName.name(for: pet.name))) \(LearningText.direction(current.displayName)) 상처를 입었다!"
+    }
+
+    private static func weatherEffect(_ pet: inout GamePokemon, kind: String) -> String? {
+        guard pet.hp > 0 else { return nil }
+        let name = PokemonDisplayName.name(for: pet.name)
+        if ["rain", "sun"].contains(kind) {
+            guard pet.ability?.identifier == "dry-skin" else { return nil }
+            if kind == "rain" {
+                guard pet.hp < pet.maxHP else { return nil }
+                pet.hp = min(pet.maxHP, pet.hp + max(1, pet.maxHP / 8))
+                return "\(LearningText.subject(name)) 건조피부로 HP를 회복했다!"
             }
-            if let message = hurt(&player) { logs.append(message); onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID)) }
-            if let message = hurt(&opponent) { logs.append(message); onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID)) }
+            pet.hp = max(0, pet.hp - max(1, pet.maxHP / 8))
+            return "\(LearningText.subject(name)) 건조피부로 상처를 입었다!"
         }
-        weather = current.remainingTurns > 1 ? BattleWeatherState(kind: current.kind, remainingTurns: current.remainingTurns - 1) : nil
+        let immune = kind == "hail" ? ["ice"] : ["rock", "ground", "steel"]
+        guard !LocalBattleCatalog.types(pet).contains(where: immune.contains), pet.ability?.identifier != "magic-guard",
+              !(kind == "sandstorm" && pet.ability?.identifier == "sand-veil") else { return nil }
+        pet.hp = max(0, pet.hp - max(1, pet.maxHP / 16))
+        return WeatherDialogue.buffets(kind, pokemon: name)
     }
 
     /// Screens belong to a side; volatile effects belong to the departing Pokemon.
