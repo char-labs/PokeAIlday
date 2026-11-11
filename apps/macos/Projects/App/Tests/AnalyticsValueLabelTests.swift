@@ -1,0 +1,27 @@
+import PetDomain
+import PetPresentation
+import Testing
+
+struct AnalyticsValueLabelTests {
+    private func isLabeled(_ property: String, _ value: String) -> Bool {
+        AnalyticsValueLabel.korean(property: property, value: value) != value
+    }
+
+    @Test func everyCodeTheAppSendsHasAKoreanLabel() {
+        let commands = ["startBattle", "strike", "capture", "runAway", "switchGym", "resolveVictory", "useItem",
+                        "purchase", "rest", "chooseActive", "release", "startGym", "forfeitGym",
+                        "learnMove", "acceptEvolution", "cancelEvolution"]
+        #expect(commands.allSatisfy { isLabeled("command", $0) })
+        #expect(AnalyticsSurface.allCases.allSatisfy { isLabeled("surface", $0.rawValue) && isLabeled("panel", $0.rawValue) })
+        #expect(["won", "lost", "captured", "fled", "forfeited"].allSatisfy { isLabeled("outcome", $0) })
+        #expect(["ok", "recoveredFromBackup", "blocked", "encodeFailed", "writeFailed", "unsupportedVersion"].allSatisfy { isLabeled("result", $0) })
+        #expect(["rejected", "timeout", "writeFailed"].allSatisfy { isLabeled("reason", $0) })
+        #expect([AnalyticsProfile.Origin.newAdventure, .existingSave].allSatisfy { isLabeled("profileOrigin", $0.rawValue) })
+    }
+
+    @Test func outcomeIsShownInKoreanAndIDsAreUnchanged() {
+        #expect(AnalyticsValueLabel.korean(property: "outcome", value: "won") == "승리")
+        let id = "6F9619FF-8B86-D011-B42D-00C04FC964FF"
+        #expect(AnalyticsValueLabel.korean(property: "milestoneId", value: id) == id)
+    }
+}

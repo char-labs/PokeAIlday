@@ -1,7 +1,7 @@
 import Foundation
 
 /// The surface a display happened on. Raw values are sent as analytics properties.
-public enum AnalyticsSurface: String, Sendable {
+public enum AnalyticsSurface: String, CaseIterable, Sendable {
     case status, party, summary, battle, bag, store, badges, account, evolution
 }
 

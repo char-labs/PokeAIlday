@@ -28,7 +28,7 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
 
     private init(token: String, environment: String) {
         let options = MixpanelOptions(token: token, instanceName: Self.instanceName, trackAutomaticEvents: true,
-                                      superProperties: ["environment": environment])
+                                      superProperties: ["environment": AnalyticsValueLabel.korean(property: "environment", value: environment)])
         mixpanel = Mixpanel.initialize(options: options)
     }
 
@@ -44,10 +44,10 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
             "metricDefinitionVersion": Self.metricDefinitionVersion,
             "eventSchemaVersion": Self.eventSchemaVersion,
         ]
-        if let profileOrigin { properties["profileOrigin"] = profileOrigin.rawValue }
+        if let profileOrigin { properties["profileOrigin"] = AnalyticsValueLabel.korean(property: "profileOrigin", value: profileOrigin.rawValue) }
         for (key, value) in event.properties {
             switch value {
-            case .string(let text): properties[key] = text
+            case .string(let text): properties[key] = AnalyticsValueLabel.korean(property: key, value: text)
             case .int(let number): properties[key] = number
             case .double(let number): properties[key] = number
             case .bool(let flag): properties[key] = flag

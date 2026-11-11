@@ -1,0 +1,38 @@
+/// Korean labels for analytics property values, applied when an event leaves the app.
+/// Event and property names stay English; their Korean display names live in Mixpanel Lexicon
+/// (see the 2026-11-11 instrumentation plan). Code and tests keep using the English codes.
+enum AnalyticsValueLabel {
+    private static let commands: [String: String] = [
+        "startBattle": "전투 시작", "strike": "공격", "capture": "포획 시도", "runAway": "도망",
+        "switchGym": "교체", "resolveVictory": "승리 후 처리", "useItem": "아이템 사용",
+        "purchase": "구매", "rest": "휴식", "chooseActive": "대표 포켓몬 변경", "release": "놓아주기",
+        "startGym": "관장 도전", "forfeitGym": "관장전 포기",
+        "learnMove": "기술 배우기", "acceptEvolution": "진화 수락", "cancelEvolution": "진화 취소",
+    ]
+    private static let surfaces: [String: String] = [
+        "status": "상태", "party": "파티", "summary": "포켓몬 요약", "battle": "배틀", "bag": "가방",
+        "store": "상점", "badges": "배지", "account": "저장·설정", "evolution": "진화 연출",
+    ]
+    private static let failures: [String: String] = [
+        "encodeFailed": "인코딩 실패", "writeFailed": "쓰기 실패", "unsupportedVersion": "지원하지 않는 버전",
+    ]
+    private static let byProperty: [String: [String: String]] = [
+        "source": ["activity": "활동", "command": "명령"],
+        "kind": ["levelUp": "레벨업", "moveLearning": "기술 습득", "evolution": "진화"],
+        "battleKind": ["wild": "야생", "gym": "관장전"],
+        "outcome": ["won": "승리", "lost": "패배", "captured": "포획", "fled": "도주", "forfeited": "기권"],
+        "actionKind": ["battle": "전투", "manage": "관리", "gym": "관장", "panel": "패널 열기"],
+        "command": commands,
+        "surface": surfaces,
+        "panel": surfaces,
+        "result": failures.merging(["ok": "성공", "recoveredFromBackup": "백업에서 복구", "blocked": "열 수 없음"]) { $1 },
+        "reason": failures.merging(["rejected": "명령 거부", "timeout": "시간 초과"]) { $1 },
+        "profileOrigin": ["newAdventure": "새 모험", "existingSave": "기존 세이브"],
+        "environment": ["development": "개발", "production": "운영"],
+    ]
+
+    /// Values without a label (IDs, unknown codes) are sent unchanged.
+    static func korean(property: String, value: String) -> String {
+        byProperty[property]?[value] ?? value
+    }
+}

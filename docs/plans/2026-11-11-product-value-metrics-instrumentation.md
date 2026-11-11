@@ -85,6 +85,40 @@
 5. **전송 검증** — 오프라인 → 재연결, 재시작, 중복 재전송, 5일 초과 폐기, 큐 포화, Debug/Release 프로젝트 분리, 전투 시간 초과(입력 대기 중에는 기록하지 않음, 자동 진행 단계 30초 초과 시 한 번만 기록)를 테스트한다. 실제 payload를 캡처해 제외 데이터가 없는지 확인한다. 분석 전송이 실패하는 동안에도 게임이 계속 저장·진행되는지 확인한다.
 6. **대시보드와 검산** — 작은 가상 코호트로 합집합 활성화, 미성숙 코호트 제외, 8~14일차 창, 주간 이용일(월요일 시작, Asia/Seoul), 마일스톤 중복 제거를 검산한다. 대시보드에는 표본 수와 `metricDefinitionVersion`을 표시한다.
 
+## Mixpanel 한글 표시 (2026-11-11 사용자 결정)
+
+이벤트·속성 이름은 영어 그대로 보내고, Mixpanel Lexicon의 표시 이름(Display Name)으로 한글을 붙인다. Lexicon 표시 이름은 화면에만 적용돼 원본 데이터와 내보내기를 바꾸지 않으므로 나중에 고쳐도 데이터가 이어진다. 속성 값은 Lexicon으로 바꿀 수 없어서 앱이 한글로 보낸다. 앱 코드와 테스트는 영어 코드를 쓰고, `MixpanelAnalyticsRecorder`가 보낼 때 `AnalyticsValueLabel`로 바꾼다. ID·숫자와 표에 없는 값은 그대로 보낸다. E1의 오류 코드도 정해진 한글 값만 보낸다.
+
+Lexicon 등록 대응표(개발·운영 프로젝트 모두, 관리자 권한 필요):
+
+| 이벤트 | 표시 이름 | 이벤트 | 표시 이름 |
+| --- | --- | --- | --- |
+| `app_first_ui_opened` | 첫 화면 열림 | `battle_started` | 전투 시작 |
+| `starter_selected` | 스타팅 포켓몬 선택 | `battle_resolved` | 전투 종료 |
+| `meaningful_action` | 의미 있는 행동 | `battle_result_shown` | 전투 결과 표시 |
+| `growth_applied` | 성장 반영 | `capture_completed` | 포획 성공 |
+| `growth_feedback_shown` | 성장 표시 | `battle_blocked` | 전투 진행 불가 |
+| `milestone_created` | 마일스톤 발생 | `save_result` | 저장 결과 |
+| `milestone_shown` | 마일스톤 확인 | `startup_result` | 시작 결과 |
+| `encounter_available` | 조우 발생 | `$ae_first_open` | 첫 실행(자동) |
+| `encounter_opened` | 조우 열람 | `$ae_updated` | 앱 업데이트(자동) |
+| | | `$ae_session` | 세션(자동) |
+
+| 속성 | 표시 이름 | 속성 | 표시 이름 |
+| --- | --- | --- | --- |
+| `source` | 성장 원인 | `panel` | 패널 |
+| `levelsGained` | 오른 레벨 수 | `surface` | 표시 화면 |
+| `pokemonCount` | 포켓몬 수 | `result` | 처리 결과 |
+| `kind` | 마일스톤 종류 | `reason` | 원인 |
+| `milestoneId` | 마일스톤 ID | `count` | 건수 |
+| `encounterId` | 조우 ID | `profileOrigin` | 프로필 출처 |
+| `battleKind` | 전투 종류 | `environment` | 환경 |
+| `outcome` | 전투 결과 | `metricDefinitionVersion` | 지표 정의 버전 |
+| `actionKind` | 행동 종류 | `eventSchemaVersion` | 이벤트 스키마 버전 |
+| `command` | 명령 | | |
+
+속성 값 예: `outcome` 승리·패배·포획·도주·기권, `actionKind` 전투·관리·관장·패널 열기, `environment` 개발·운영. 전체 목록은 `AnalyticsValueLabel.swift`이고, `AnalyticsValueLabelTests`가 앱이 보내는 코드마다 한글 값이 있는지 확인한다.
+
 ## 문서 영향
 
 - 스펙 체크리스트와 상태를 단계별로 갱신하고, 계측 시작 시 `docs/domain/local-single-player.md`와 `docs/architecture/macos-runtime.md`에 분석 ID·큐 저장 위치를 적는다.

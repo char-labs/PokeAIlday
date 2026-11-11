@@ -155,6 +155,7 @@ Related plan: [계측 구현 계획](../plans/2026-11-11-product-value-metrics-i
 | SDK 자동 속성 | Mixpanel SDK 기본값 허용(기기·OS 속성, IP 기반 지역 추정 포함) | 설치 전 실제 전송 항목 캡처 검토는 유지 |
 | 자동 이벤트 | `trackAutomaticEvents = true`로 `$ae_first_open`·`$ae_updated`·`$ae_session`을 보조 지표로 수집 | 위 "의미 있는 행동"과 첫 UI 진입·재방문 계산에는 쓰지 않는다 |
 | 전투 진행 불가 | 명시적 오류 + 시간 초과. 자동 진행 단계(연출·처리 중)가 화면에 보이는 채로 30초 넘게 멈추면 `battle_blocked`(`reason: timeout`). 사용자 입력 대기는 세지 않는다 | 안정성 절의 "시간 초과 기준 별도 승인" 요구를 충족 |
+| 한글 표시 | 이벤트·속성 이름은 영어로 보내고 Mixpanel Lexicon에 한글 표시 이름을 등록한다. 속성 값(결과·명령·화면·오류 코드 등)은 앱이 한글로 보낸다 | 2026-11-11 사용자 결정. 표시 이름은 화면에만 적용돼 나중에 바꿔도 데이터가 이어진다. 대응표는 계획의 "Mixpanel 한글 표시" |
 | 전송·큐·오류 코드 | 계획의 D1, D2, D4, D5, E1, E4, E5를 제안대로 승인. D3는 스파이크 뒤 수정 승인 | 저장 성공 후 기록, Mixpanel SDK 큐 사용(건수 상한 없음, 5일 넘게 오프라인이면 그 기간 이벤트는 손실·건수 미측정), `$insert_id` 중복 제거, enum 오류 코드, US 리전, 토큰은 빌드 설정으로 주입 |
 
 출처: [Funnels](https://docs.mixpanel.com/docs/reports/funnels/funnels-overview), [Retention](https://docs.mixpanel.com/docs/reports/retention), [Flows](https://docs.mixpanel.com/docs/reports/flows), [Swift SDK](https://docs.mixpanel.com/docs/tracking-methods/sdks/swift). 도구 근거는 앞선 조사에서 확인했으며 도입 시 버전·설정을 다시 확인한다.
