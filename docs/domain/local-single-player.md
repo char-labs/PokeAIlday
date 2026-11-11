@@ -10,6 +10,7 @@
 
 별도 신규 프로필 한 개를 사용한다. 온라인 저장/계정/활동 큐는 보존하고 자동 이전하지 않는다.
 저장은 schemaVersion 1 JSON이며 직전 정상본 `.backup`, 명시적 복원 전 원본 보관을 지원한다.
+세이브에는 분석 전용 프로필(`analyticsProfile`)과 조우 연결 ID(`WildEncounter.analyticsID`)가 옵셔널로 들어간다. 게임 규칙은 이 값을 읽지 않으며 복원·백업 복구에서 유지된다. 근거는 [지표 계측 계획](../plans/2026-11-11-product-value-metrics-instrumentation.md).
 저장 실패 시 구매·도구 소비·배틀 결과를 발행하지 않는다. 로컬 데이터 편집을 막는 보안이나
 미래 온라인 기록의 신뢰성을 보장하지 않는다.
 

@@ -31,6 +31,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public private(set) var battle: BattleState?
     public private(set) var lastResolvedAt: Date?
     public private(set) var message = ""
+    public private(set) var analyticsProfile: AnalyticsProfile?
 
     public init() {}
 
@@ -42,6 +43,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         case gymProgress, caughtSpecies, legendaryEncounterCount
         case encounterProgressRemainder, encounterProgressVersion
         case processedTokens, encounterXP, pendingEncounter, battle, lastResolvedAt, message
+        case analyticsProfile
     }
 
     public init(from decoder: Decoder) throws {
@@ -81,6 +83,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         battle = try values.decodeIfPresent(BattleState.self, forKey: .battle)
         lastResolvedAt = try values.decodeIfPresent(Date.self, forKey: .lastResolvedAt)
         message = try values.decode(String.self, forKey: .message)
+        analyticsProfile = try values.decodeIfPresent(AnalyticsProfile.self, forKey: .analyticsProfile)
         encounterXP = pendingEncounter != nil || battle != nil || pendingCapturedPokemon != nil
             ? 0 : min(75, max(0, encounterXP))
     }
@@ -115,9 +118,17 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         try values.encodeIfPresent(battle, forKey: .battle)
         try values.encodeIfPresent(lastResolvedAt, forKey: .lastResolvedAt)
         try values.encode(message, forKey: .message)
+        try values.encodeIfPresent(analyticsProfile, forKey: .analyticsProfile)
     }
 
     public var active: GamePokemon? { pokemon.first { $0.id == activeID } }
+
+    /// Gives the save a stable analytics identity once; restores and backups keep it.
+    @discardableResult public mutating func assignAnalyticsProfileIfNeeded(id: UUID = UUID()) -> Bool {
+        guard analyticsProfile == nil else { return false }
+        analyticsProfile = AnalyticsProfile(id: id, origin: pokemon.isEmpty ? .newAdventure : .existingSave)
+        return true
+    }
 
     /// Display-only growth estimate. Never persist or PUT this copy as authoritative state.
     public func activityPreview(credits: Int64) -> TrainerGame {
@@ -221,7 +232,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
               let active else { return false }
         encounterXP = 0
         let species = LocalWildEncounterPolicy.species(for: Int.random(in: 0..<LocalWildEncounterPolicy.totalWeight))
-        pendingEncounter = WildEncounter(pokemon: GamePokemon(species: species.name, level: max(2, active.progression.profile.level - 1)), createdAt: now)
+        pendingEncounter = WildEncounter(pokemon: GamePokemon(species: species.name, level: max(2, active.progression.profile.level - 1)), createdAt: now, analyticsID: UUID())
         message = "야생 \(LearningText.nominative(PokemonDisplayName.name(for: species.name))) 나타났다!"
         return true
     }
@@ -573,7 +584,7 @@ extension TrainerGame {
         let synchronizedNature = active?.ability?.identifier == "synchronize" && random.next(2) == 0 ? active?.serverStats?.nature : nil
         wild.refreshLocalStats(random: &random, initialIVs: ivs, initialNature: synchronizedNature)
         legendaryEncounterCount = uncaught.isEmpty || category == "L" ? 0 : legendaryEncounterCount + 1
-        pendingEncounter = WildEncounter(pokemon: wild, createdAt: now)
+        pendingEncounter = WildEncounter(pokemon: wild, createdAt: now, analyticsID: UUID())
         encounterXP = 0; encounterProgressRemainder = 0
         message = "야생 \(LearningText.nominative(PokemonDisplayName.name(for: wild.name))) 나타났다!"
         return true
