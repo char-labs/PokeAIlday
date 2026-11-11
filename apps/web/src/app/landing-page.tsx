@@ -50,7 +50,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               </a>
             </div>
             <p className="hero-note">
-              Claude Code · Codex CLI
+              Claude Code · Codex
               <br />
               {copy.desktopSupport}
             </p>
@@ -155,7 +155,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               </thead>
               <tbody>
                 <tr>
-                  <th scope="row">Claude Code · Codex CLI</th>
+                  <th scope="row">Claude Code · Codex</th>
                   <td data-label={copy.growthColumn}>{copy.cliActivity}</td>
                   <td data-label={copy.noteColumn}>{copy.cliNote}</td>
                 </tr>

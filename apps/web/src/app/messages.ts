@@ -8,10 +8,10 @@ const ko = {
   guideLink: "사용 가이드",
   heroTitle: "내 AI 작업 공간에",
   heroAccent: "포켓몬이 찾아왔다.",
-  heroBody: "Claude Code나 Codex로 포켓몬과 함께 작업해보세요.",
+  heroBody: "Claude Code 또는 Codex로 포켓몬과 함께 작업해보세요.",
   heroCompanion: "Mac 화면에서 함께하는 데스크톱 펫, PokeAIlday.",
   viewGuide: "사용 가이드 보기 →",
-  desktopSupport: "Claude Desktop·ChatGPT 앱도 지원해요.",
+  desktopSupport: "Claude Code·Codex 작업을 확인하면 펫이 춤춰요.",
   inventoryLabel: "모험의 아이템",
   inventoryTitle: "모험 속 아이템",
   pokeBall: "몬스터볼",
@@ -30,10 +30,10 @@ const ko = {
     "쓰던 AI 도구를 그대로 쓰세요. 활동에 따라 포켓몬의 경험치를 쌓을 수 있어요.",
   tokensTitle: "쓴 토큰을 경험치로",
   tokensBody:
-    "Claude Code와 Codex CLI의 로컬 세션 로그에서 토큰 활동을 읽고 XP에 반영해요. 하위 에이전트와 병렬 세션의 활동도 합산하고 이미 읽은 기록은 다시 세지 않아요.",
-  desktopTitle: "데스크톱 앱은 사용 활동에 따라",
+    "확인된 Claude Code·Codex 작업의 유효 토큰을 XP에 반영해요. 완료 직후 기록된 마지막 사용량도 같은 작업에 포함돼요.",
+  desktopTitle: "확인된 Claude Code·Codex 작업에 반응해요",
   desktopBody:
-    "Claude Desktop과 ChatGPT 앱에서는 앱 활성·유휴 상태를 바탕으로 제한된 동행 XP를 받아요. 앱을 켜놓기만 한 시간은 계속 보상하지 않아요.",
+    "Claude Code·Codex 작업의 시작과 종료를 확인해 펫이 춤춰요. 앱을 열어 두는 것만으로 경험치가 오르지 않아요.",
   privacyTitle: "PokeAIlday는 프롬프트 내용을 수집하지 않아요.",
   privacyBody:
     "프롬프트, 응답, 소스 코드와 원시 CLI 로그는 업로드하지 않아요. 계정에 연결하면 게임 상태와 활동 크레딧을 동기화해요.",
@@ -44,9 +44,9 @@ const ko = {
   noteColumn: "알아둘 점",
   cliActivity: "로컬 토큰 활동",
   cliNote: "세션 로그의 활동을 XP로 반영",
-  desktopActivity: "앱 활성·유휴 상태에 따른 동행 활동",
+  desktopActivity: "일반 대화는 성장에 반영하지 않음",
   desktopNote:
-    "로그인과 온라인 상태가 필요해요. 요청별 토큰과 실제 답변 생성 여부는 감지하지 않아요.",
+    "일반 대화의 토큰 수나 답변 생성 상태는 감지하지 않아요.",
   guideTitle: "시작하는 방법",
   guideBody: "새 터미널 명령을 외울 필요 없어요.",
   guideRelease: "공개 릴리스가 준비되면 Mac에 앱을 설치해 시작하세요.",
@@ -58,11 +58,11 @@ const ko = {
   moveAppBody: "DMG를 열고 PokeAIlday를 응용 프로그램 폴더로 옮겨주세요.",
   openApp: "앱을 열고 평소처럼 작업하기",
   openAppBody:
-    "앱의 연결 안내를 따라 설정하세요. 계정을 연결하면 게임 상태를 동기화해요. 데스크톱 동행 활동에는 로그인과 온라인 상태가 필요해요.",
+    "PokeAIlday를 열고 Claude Code 또는 Codex에서 평소처럼 작업하세요.",
   faqTitle: "자주 묻는 질문",
   faqTokensQuestion: "Claude Desktop과 ChatGPT의 토큰도 측정하나요?",
   faqTokensAnswer:
-    "일반 대화의 요청별 토큰은 자동으로 측정하지 않아요. 앱 활성·유휴 상태에 따라 제한된 동행 XP를 받을 수 있어요. 실제로 답변을 생성했는지는 감지하지 않아요.",
+    "일반 대화는 토큰을 측정하거나 경험치로 반영하지 않아요.",
   faqPrivacyQuestion: "코드나 대화 내용이 서버로 전송되나요?",
   faqPrivacyAnswer:
     "프롬프트, 응답, 소스 코드, 원시 CLI 로그는 업로드하지 않아요. 계정에 연결하면 게임 상태와 활동 크레딧을 별도로 동기화해요.",
@@ -149,7 +149,7 @@ const en: SiteCopy = {
   heroBody: "Work alongside Pokémon with Claude Code or Codex.",
   heroCompanion: "PokeAIlday is your desktop pet companion on Mac.",
   viewGuide: "Read the guide →",
-  desktopSupport: "Also supports Claude Desktop and ChatGPT.",
+  desktopSupport: "Your pet dances during confirmed Claude Code and Codex work.",
   inventoryLabel: "Adventure items",
   inventoryTitle: "Items for the journey",
   pokeBall: "Poké Ball",
@@ -168,10 +168,10 @@ const en: SiteCopy = {
     "Keep using your usual AI tools. Your activity can earn XP for your Pokémon.",
   tokensTitle: "Turn token activity into XP",
   tokensBody:
-    "Token activity from local Claude Code and Codex CLI session logs contributes to XP. Activity from subagents and parallel sessions is included, without counting the same records twice.",
-  desktopTitle: "Desktop apps grow with your activity",
+    "Token usage from confirmed Claude Code and Codex turns contributes to XP, including final usage logged shortly after a turn ends.",
+  desktopTitle: "Your pet reacts to confirmed Claude Code and Codex work",
   desktopBody:
-    "Claude Desktop and ChatGPT earn limited companion XP based on active and idle app states. Simply leaving an app open does not keep earning rewards.",
+    "Your pet dances when it detects a Claude Code or Codex turn and stops when the turn ends. Opening an app does not earn XP.",
   privacyTitle: "PokeAIlday does not collect your prompts.",
   privacyBody:
     "Prompts, responses, source code, and raw CLI logs are not uploaded. Connecting an account syncs game state and activity credits.",
@@ -182,9 +182,9 @@ const en: SiteCopy = {
   noteColumn: "Good to know",
   cliActivity: "Local token activity",
   cliNote: "Activity in session logs contributes to XP",
-  desktopActivity: "Companion activity based on active and idle app states",
+  desktopActivity: "Regular chats do not count toward XP",
   desktopNote:
-    "Requires sign-in and an internet connection. Per-request tokens and whether a response was actually generated are not detected.",
+    "Token counts and response generation are not detected for regular chats.",
   guideTitle: "Getting started",
   guideBody: "No new terminal commands to learn.",
   guideRelease:
@@ -198,11 +198,11 @@ const en: SiteCopy = {
     "Open the DMG and drag PokeAIlday into your Applications folder.",
   openApp: "Open the app and work as usual",
   openAppBody:
-    "Follow the connection instructions in the app. Connect an account to sync game state. Desktop companion activity requires sign-in and an internet connection.",
+    "Open PokeAIlday and work as usual in Claude Code or Codex.",
   faqTitle: "Frequently asked questions",
   faqTokensQuestion: "Are tokens from Claude Desktop and ChatGPT measured too?",
   faqTokensAnswer:
-    "Per-request tokens from regular conversations are not measured automatically. You can earn limited companion XP based on active and idle app states. Whether a response was actually generated is not detected.",
+    "Tokens from regular chats are not measured and do not earn XP.",
   faqPrivacyQuestion: "Is my code or conversation sent to a server?",
   faqPrivacyAnswer:
     "Prompts, responses, source code, and raw CLI logs are not uploaded. Connecting an account separately syncs game state and activity credits.",
