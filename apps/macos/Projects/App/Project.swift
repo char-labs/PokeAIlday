@@ -30,6 +30,7 @@ let project = Project(
                 "LSApplicationCategoryType": .string("public.app-category.utilities"),
                 "PokeAIldayAPIBaseURL": .string("https://api.pokeailday.example"),
                 "PokeAIldayMixpanelToken": .string("$(POKEAILDAY_MIXPANEL_TOKEN)"),
+                "PokeAIldayMixpanelServerURL": .string("$(POKEAILDAY_MIXPANEL_SERVER_URL)"),
                 "LSUIElement": .boolean(true),
                 "CFBundleURLTypes": .array([
                     .dictionary([
@@ -67,7 +68,7 @@ let project = Project(
             product: .unitTests,
             bundleId: "com.pokeailday.macos.sync-client-tests",
             deploymentTargets: .macOS("14.0"),
-            sources: ["Sources/GameSyncClient.swift", "Sources/PendingPvpAction.swift", "Sources/PokemonSpriteLoader.swift", "Sources/GameSyncPayloads.swift", "Sources/JSONValue.swift", "Sources/Keychain.swift", "Sources/TokenUsageStore.swift", "Sources/DesktopActivityMonitor.swift", "Sources/AnalyticsEvent.swift", "Sources/AnalyticsRecorder.swift", "Sources/DisabledAnalyticsRecorder.swift", "Sources/AnalyticsTransition.swift", "Sources/AnalyticsDisplayTracker.swift", "Sources/AnalyticsValueLabel.swift", "Tests/**"],
+            sources: ["Sources/GameSyncClient.swift", "Sources/PendingPvpAction.swift", "Sources/PokemonSpriteLoader.swift", "Sources/GameSyncPayloads.swift", "Sources/JSONValue.swift", "Sources/Keychain.swift", "Sources/TokenUsageStore.swift", "Sources/DesktopActivityMonitor.swift", "Sources/AnalyticsEvent.swift", "Sources/AnalyticsRecorder.swift", "Sources/DisabledAnalyticsRecorder.swift", "Sources/AnalyticsTransition.swift", "Sources/AnalyticsDisplayTracker.swift", "Sources/AnalyticsValueLabel.swift", "Sources/AnalyticsClockCheck.swift", "Tests/**"],
             dependencies: [
                 .project(target: "TokenUsageTracking", path: "../Platform/TokenUsageTracking"),
                 .project(target: "GameNotifications", path: "../Platform/GameNotifications"),

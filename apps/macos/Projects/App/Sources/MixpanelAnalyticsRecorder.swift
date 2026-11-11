@@ -6,12 +6,15 @@ import PetDomain
 @MainActor
 final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
     static let tokenInfoKey = "PokeAIldayMixpanelToken"
-    /// The SDK stores its queue at ~/Library/Caches/<instanceName>_MPDB.sqlite, so the name must be unique.
-    private static let instanceName = "com.pokeailday.macos.analytics"
+    static let serverURLInfoKey = "PokeAIldayMixpanelServerURL"
     static let metricDefinitionVersion = 1
     static let eventSchemaVersion = 1
 
+    private static let lastEventTimeKey = "analytics-last-event-time"
+
     private let mixpanel: MixpanelInstance
+    private let defaults: UserDefaults
+    private var clockCheck: AnalyticsClockCheck
     private var profileOrigin: AnalyticsProfile.Origin?
 
     /// Returns nil when the build has no token, so the caller falls back to the disabled recorder.
@@ -20,16 +23,25 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
               !token.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
         #if DEBUG
         let environment = "development"
+        // QA builds may send to a local capture server instead of Mixpanel.
+        let serverURL = (bundle.object(forInfoDictionaryKey: serverURLInfoKey) as? String).flatMap { $0.isEmpty ? nil : $0 }
         #else
         let environment = "production"
+        let serverURL: String? = nil
         #endif
-        return MixpanelAnalyticsRecorder(token: token, environment: environment)
+        // The SDK stores its queue at ~/Library/Caches/<instanceName>_MPDB.sqlite, so the name follows the bundle:
+        // a QA build with another bundle ID keeps its own queue.
+        let instanceName = "\(bundle.bundleIdentifier ?? "com.pokeailday.macos").analytics"
+        return MixpanelAnalyticsRecorder(token: token, environment: environment, instanceName: instanceName, serverURL: serverURL)
     }
 
-    private init(token: String, environment: String) {
-        let options = MixpanelOptions(token: token, instanceName: Self.instanceName, trackAutomaticEvents: true,
-                                      superProperties: ["environment": AnalyticsValueLabel.korean(property: "environment", value: environment)])
+    private init(token: String, environment: String, instanceName: String, serverURL: String?) {
+        let options = MixpanelOptions(token: token, instanceName: instanceName, trackAutomaticEvents: true,
+                                      superProperties: ["environment": AnalyticsValueLabel.korean(property: "environment", value: environment)],
+                                      serverURL: serverURL)
         mixpanel = Mixpanel.initialize(options: options)
+        defaults = .standard
+        clockCheck = AnalyticsClockCheck(lastEventTime: defaults.object(forKey: Self.lastEventTimeKey) as? Date)
     }
 
     func identify(_ profile: AnalyticsProfile) {
@@ -44,6 +56,8 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
             "metricDefinitionVersion": Self.metricDefinitionVersion,
             "eventSchemaVersion": Self.eventSchemaVersion,
         ]
+        if clockCheck.isAnomalous(event.occurredAt) { properties["clockAnomaly"] = true }
+        defaults.set(clockCheck.lastEventTime, forKey: Self.lastEventTimeKey)
         if let profileOrigin { properties["profileOrigin"] = AnalyticsValueLabel.korean(property: "profileOrigin", value: profileOrigin.rawValue) }
         for (key, value) in event.properties {
             switch value {

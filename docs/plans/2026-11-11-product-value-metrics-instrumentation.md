@@ -82,7 +82,7 @@
    - 범위 밖: 온라인(서버 권한) 경로는 v0.1.0에서 꺼져 있어 표시 이벤트를 연결하지 않았다. 단계 없이 끝난 전투(`resolveVictory` 직접 호출)는 `battle_result_shown`이 없다.
    - 함께 고친 것: 4a의 기술 습득 마일스톤 키가 옵셔널 `moveId`를 그대로 문자열에 넣던 문제(`Optional(…)`)를 고쳤다. 아직 푸시 전이라 기존 세이브 영향은 없다.
    - 검증: `AnalyticsDisplayTrackerTests` 5개, `AnalyticsRuntimeTests` 5개 포함 GameSyncClientTests 45개 통과.
-5. **전송 검증** — 오프라인 → 재연결, 재시작, 중복 재전송, 5일 초과 폐기, 큐 포화, Debug/Release 프로젝트 분리, 전투 시간 초과(입력 대기 중에는 기록하지 않음, 자동 진행 단계 30초 초과 시 한 번만 기록)를 테스트한다. 실제 payload를 캡처해 제외 데이터가 없는지 확인한다. 분석 전송이 실패하는 동안에도 게임이 계속 저장·진행되는지 확인한다.
+5. **전송 검증** — 오프라인 → 재연결, 재시작, 중복 재전송, 5일 초과 폐기, 큐 포화, Debug/Release 프로젝트 분리, 전투 시간 초과(입력 대기 중에는 기록하지 않음, 자동 진행 단계 30초 초과 시 한 번만 기록)를 테스트한다. 실제 payload를 캡처해 제외 데이터가 없는지 확인한다. 분석 전송이 실패하는 동안에도 게임이 계속 저장·진행되는지 확인한다. **자동 확인 완료, 실기 확인 남음(2026-11-11):** 번들 ID를 바꾼 Debug 빌드와 로컬 캡처 서버(`scripts/analytics-capture-server.py`)로 오프라인 기록·재시작 후 전송·중복 없음·최초 1회·분석 실패 중 저장·한글 값·제외 데이터·Debug/Release 분리를 확인했다. D5의 `clockAnomaly`가 빠져 있어 추가했다(마지막 이벤트 시각을 UserDefaults에 두어 앱을 껐다 켜도 비교한다). 클릭이 필요한 흐름(스타터·패널·전투·패널 숨김)은 [전송 검증 기록](../qa/2026-11-11-analytics-delivery.md)의 체크리스트로 남겼다.
 6. **대시보드와 검산** — 작은 가상 코호트로 합집합 활성화, 미성숙 코호트 제외, 8~14일차 창, 주간 이용일(월요일 시작, Asia/Seoul), 마일스톤 중복 제거를 검산한다. 대시보드에는 표본 수와 `metricDefinitionVersion`을 표시한다.
 
 ## Mixpanel 한글 표시 (2026-11-11 사용자 결정)
@@ -115,7 +115,7 @@ Lexicon 등록 대응표(개발·운영 프로젝트 모두, 관리자 권한 �
 | `battleKind` | 전투 종류 | `environment` | 환경 |
 | `outcome` | 전투 결과 | `metricDefinitionVersion` | 지표 정의 버전 |
 | `actionKind` | 행동 종류 | `eventSchemaVersion` | 이벤트 스키마 버전 |
-| `command` | 명령 | | |
+| `command` | 명령 | `clockAnomaly` | 시계 역행 |
 
 속성 값 예: `outcome` 승리·패배·포획·도주·기권, `actionKind` 전투·관리·관장·패널 열기, `environment` 개발·운영. 전체 목록은 `AnalyticsValueLabel.swift`이고, `AnalyticsValueLabelTests`가 앱이 보내는 코드마다 한글 값이 있는지 확인한다.
 
