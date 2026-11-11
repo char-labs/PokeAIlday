@@ -24,3 +24,6 @@ __pycache__/
 .env.*
 !.env.example
 !.env.*.example
+
+# User-owned shared skills exposed by make claude-setup.
+/.claude/skills/

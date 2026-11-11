@@ -4,7 +4,7 @@ export DEVELOPER_DIR
 
 .DEFAULT_GOAL := help
 
-.PHONY: help web-build contract-lint api-lint api-test api-load-test api-load-constrained api-load-k6 macos-test layout-check check harness-setup
+.PHONY: help web-build contract-lint api-lint api-test api-load-test api-load-constrained api-load-k6 macos-test layout-check check harness-setup claude-setup
 
 help:
 	@printf '%s\n' 'PokeAIlday monorepo commands:' \
@@ -18,7 +18,11 @@ help:
 		'  make macos-test    Generate and test the macOS workspace' \
 		'  make layout-check  Validate monorepo boundaries' \
 		'  make check         Run all non-macOS checks' \
-		'  make harness-setup Enable local agent Git hooks'
+		'  make harness-setup Enable local agent Git hooks' \
+		'  make claude-setup  Link installed shared skills for Claude Code'
+
+claude-setup:
+	sh scripts/setup-claude-context.sh
 
 harness-setup:
 	sh scripts/setup-agent-harness.sh

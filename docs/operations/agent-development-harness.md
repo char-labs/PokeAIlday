@@ -41,6 +41,65 @@ the check remains blocking, with no baseline or ignored failures hiding violatio
 
 Agent skills, including Superpowers, can be used as optional workflow guidance. They are not project dependencies: durable specs, plans, and decisions live in the neutral `docs/specs/`, `docs/plans/`, and `docs/adr/` directories. The pre-commit hook rejects new project docs under `docs/superpowers/` and staged Markdown references to that path.
 
+## Claude Code compatibility
+
+The root `CLAUDE.md` imports `AGENTS.md` using Claude's native import syntax.
+`apps/web/CLAUDE.md` imports its sibling `AGENTS.md` for package-specific rules.
+Common rules remain in `AGENTS.md`; do not maintain a second copy in Claude files.
+This explicit bridge also works when a user-level `CLAUDE.md` prevents the default
+AGENTS.md fallback. Instructions can still be excluded by managed settings or
+minimal launch modes; the bridge does not override those controls.
+
+Expose existing local shared skills for this checkout:
+
+```sh
+make claude-setup
+```
+
+The optional setup links skill directories containing `SKILL.md` from
+`~/.agents/skills` and `~/.codex/skills` into the ignored `.claude/skills/` directory.
+Shared skills take priority when both roots contain the same name. Existing entries,
+including broken links, are preserved; inspect them manually if their target moves.
+Alias symlinks and hidden system skills are skipped. No user settings, permissions,
+plugin registrations, source skills, or existing skill entries are changed.
+Run setup again to discover newly installed skills; a new clone needs its own setup.
+No optional skill is required to build or test this repository.
+
+Claude-native user skills in `~/.claude/skills`, agents in `~/.claude/agents`, and
+enabled Claude plugins keep their existing discovery behavior. Project agents, if
+added later, belong in `.claude/agents/`. No custom project agents existed when this
+bridge was introduced, so setup does not invent agents or copy vendor definitions.
+Codex plugin caches are not scanned: reading a Codex skill does not make its tools,
+connectors, or running agents available in Claude. Install a Claude-native equivalent
+when required rather than copying an entire plugin cache.
+
+Start a new Claude Code session from the repository and check:
+
+1. `/memory`: the root `CLAUDE.md` and imported `AGENTS.md` are loaded.
+2. `/skills`: linked skills and the expected enabled Claude plugin skills appear.
+3. `/agents`: available built-in, user, project and plugin agents appear.
+4. When working on the web package, read a file there and confirm its nested instructions load.
+
+Skill links and session visibility are different checks. If a requested name is
+missing from the session summary, inspect `.claude/skills/<name>/SKILL.md` and read
+it directly when present. Large installed catalogs can have abbreviated discovery
+summaries; do not claim every linked skill was advertised or executed.
+
+On 2026-11-10, local setup created 22 valid links. A read-only Claude Code 2.1.319
+check confirmed the imported repository policy, `ponytail`, `brandkit`,
+`security-audit`, and available built-in/plugin agent descriptions. `orchestration`
+was not reported in that session's skill summary even though its link resolved;
+use the explicit-read fallback above. This check did not invoke workers, execute
+skill workflows, or prove that every external tool required by a skill is available.
+
+Agent workers must receive the relevant repository policy, scope, owned files,
+acceptance criteria, and checks. A worker's isolated context must not be assumed to
+contain its parent's conversation or to have invoked the same skills.
+
+References: [instruction imports](https://code.claude.com/docs/en/memory),
+[skill locations and symlinks](https://code.claude.com/docs/en/skills),
+[agent configuration](https://code.claude.com/docs/en/sub-agents).
+
 ## Request flow
 
 1. Classify the request as question/review, small change, multi-step behavior, visual work, or release/deployment.
