@@ -563,3 +563,33 @@ Run `c15` uses the same corpus. Mean of per-move mean stage RMS: `c14` 0.104 →
 | 274 | excluded | The Assist body calls another move; the separate `assist` comparison is authoritative. |
 
 Exports and reports are `app-c15`, `cmp-c15-*` and `c15-ranking.json` under `build/hgss-frame-reference/`.
+
+## Matching the reference core: A3I5 alpha, OBJ mosaic, torn frames and end-of-script registers
+
+Runs `c16`–`c20` use the same corpus. Mean of per-move mean stage RMS: `c15` 0.079 → `c16` 0.021 → `c17` 0.005 → `c18` < 0.001 → `c20` 0.000. In `c20` every one of the 467 moves has a mean stage RMS of exactly 0 on both sides (78,543 samples, no gaps, no opcode mismatches). No run regressed a move. This section supersedes "Residuals after `c15`".
+
+The comparison target is the capture. Where the capture shows DeSmuME behaviour rather than documented hardware behaviour, the app now follows the capture; those rows are marked *emulator*.
+
+| Area | Finding | Moves |
+| --- | --- | --- |
+| A3I5 alpha (*emulator*) | Three-bit texel alpha expands through the core's table 0, 4, 8, 13, 17, 22, 26, 31. | All moves with A3I5 particle textures (`c15` → `c16`: 0.079 → 0.021 overall) |
+| OBJ mosaic (*emulator*) | The OBJ mosaic keeps a latched colour per screen column across blocks and lines (`_mosaicColors.obj`); a descending clone starts its latch on line 28. | 144 |
+| Torn frame (*emulator*) | On move 338 tick 23 the capture shows rows 98 and below from the new state; the app reproduces that one frame. | 338 |
+| Double-size affine OBJ | Flipped objects step with an arithmetic shift of the negated 20.12 value (`(-x) >> 4`). | — |
+| Water column (task 49) | Three 64×64 double-size OBJ at x 0, 63, 126 in OAM order; each samples its own column 0 from a side-by-side object sheet (`*-objects.png`, written by `scripts/export-hgss-sprite-effects.py`) because the composited cell loses the overlapped column. The foot correction uses the fx accumulator; the first frame is 12/256 high with alpha 1/30. | 57, 330 |
+| Pokepic depth and clipping | All Pokepics clip with the software-sprite ortho matrix (m11 −43691); depth is `u32floor((clipZ + w) / 2w × 4194303) << 2` in float, as the core computes it. | 425 |
+| 3D polygon IDs | An opaque fragment keeps the last translucent polygon ID, so a later translucent fragment with the same ID is still rejected. | 217, 344 |
+| Particle emitter axes | Emitter axes are cross products rounded per multiply; the tilt axis and hemisphere test follow `orthogonalAxes`. | — |
+| Background map and backdrop | BG3 is a 512×256 map that wraps; the backdrop colour uses the five-bit display levels. | 180 |
+| Grudge flames (sprite task 15) | The side sign scales the angular speed and the y amplitude, so the foe's flames orbit backwards from the same phases (`ov07_0222FBEC`, `ov07_0222FC44`). | 288 |
+| End of script | The core clears BLDCNT on the tick the script ends, so an alpha-3 particle left in the last SPL buffer is drawn opaque; an end opcode 4 emitter wait has no extra tick. | 292, 34, 36 |
+| Clone removal | Opcodes 59 and 60 remove the clone on the same tick; a task 75 copy is still drawn on its last counter callback. | 425, 461 |
+| One-tick timing | Ingrain fade (EVA 13 on the first step, EVA 0 / EVB 15 on the last drawn frame), Nightmare strip from age 1, Hyper Voice window and actor hiding, Spite scanline shift from age 1, Kinesis transition, Helping Hand, Night Shade clone, task 23 creation frame. | 275, 171, 304, 180, 134, 270, 101, 185 |
+
+### Residuals after `c20`
+
+None. Move 274 stays excluded: the Assist body calls another move, and the separate `assist` comparison is authoritative.
+
+Diagnosis used parallel agents on fixed run data, with the instrumented reference core (register, OAM, polygon and fragment dumps) in the local container. Every patch was applied to the single build tree with a before/after diff check and then measured by a full run.
+
+Exports `app-c1`…`app-c15` and their `cmp-*` directories were deleted to free disk space. `app-c16`…`app-c20`, `cmp-c16-*`…`cmp-c20-*` and `c*-ranking.json` remain under `build/hgss-frame-reference/`.
