@@ -1304,7 +1304,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                             .allowsHitTesting(false)
                     }
                 }
-                .overlay {
+                .overlay(alignment: .top) {
                     if let step = store.localBattleSteps.first, let move = step.learningMove,
                        let recipientID = step.experienceRecipient?.id,
                        let recipient = store.game.pokemon.first(where: { $0.id == recipientID }) {
@@ -1317,6 +1317,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                             .onAppear { recordLearningShown(pokemonID: recipientID, move: move, surface: .battle) }
                     }
                 }
+                .zIndex(store.localBattleSteps.first?.learningMove == nil ? 0 : 1)
                 if let item = selectedRecoveryItem {
                     recoverySelection(item).frame(width: 512, height: 384)
                 } else if (isGymBattle || store.isLocalOnly) && (battleMenu == "party" || store.game.battle?.awaitsPlayerSwitch == true), !isBattlePlaying, !store.battleControlledElsewhere {

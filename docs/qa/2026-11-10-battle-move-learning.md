@@ -27,3 +27,7 @@ The existing ephemeral receipt queue is not serialized. Reopening retains commit
 ## Installed test build
 
 Final Debug build succeeded. The installed `~/Applications/PokeAIlday.app` executable matches the build hash, passed deep signature verification and was relaunched. The real save matched its pre-QA hash before installation. The temporary QA app was stopped, deregistered and moved to Trash.
+
+## Subsequent UI correction
+
+The earlier map10 artwork claim was incorrect. Source table `_021039B8` identifies map10 as the ribbons page and learning as maps19/18, with description pane21. The [move-learning UI repair](../specs/2026-11-11-hgss-move-learning-ui.md) supersedes those earlier visual captures and adds native replacement-keyboard and complete battle-shell coverage.

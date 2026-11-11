@@ -19,7 +19,7 @@ The user requests HeartGold-style level-up and move learning inside the battle U
 
 ## Original evidence and limits
 
-Pinned upstream `pret/pokeheartgold` at `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`: `src/battle/battle_command.c` GetExpTask states, `files/msgdata/msg/msg_0197.json` IDs 3,4,1178–1192, and existing extracted summary map10 artwork. Level-up summary has delta and total pages; move replacement commits without another Yes/No prompt. The repo contains verified English original messages, not an authenticated Korean message bank. Korean text uses the existing localized names and particle helpers; exact Korean-ROM wording, typography and audio parity must not be claimed without a Korean original capture.
+Pinned upstream `pret/pokeheartgold` at `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`: `src/battle/battle_command.c` GetExpTask states, `files/msgdata/msg/msg_0197.json` IDs 3,4,1178–1192, and the summary application source. The earlier map10 layout was found to belong to the ribbons tab and is superseded by the [correct move-screen layout](2026-11-11-hgss-move-learning-ui.md), using learning map18, top map19 and detail map21. Level-up summary has delta and total pages; move replacement commits without another Yes/No prompt. The repo contains verified English original messages, not an authenticated Korean message bank. Korean text uses the existing localized names and particle helpers; exact Korean-ROM wording, typography and audio parity must not be claimed without a Korean original capture.
 
 ## Verification
 

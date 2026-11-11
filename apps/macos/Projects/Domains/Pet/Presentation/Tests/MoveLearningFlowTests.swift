@@ -8,13 +8,16 @@ struct MoveLearningFlowTests {
         #expect(MoveLearningLayout.answers.maxY < MoveLearningLayout.dialog.minY)
         #expect(MoveLearningLayout.answers.maxX <= MoveLearningLayout.canvas.width)
     }
-    @Test func replacementRowsFollowOriginalSummaryMap10() {
-        // Original DS artwork: x8..142, y24..184; five rows32px high.
-        #expect(MoveLearningLayout.row(0) == CGRect(x: 16, y: 48, width: 268, height: 64))
+    @Test func replacementRowsFollowOriginalMoveLearningMap18() {
+        // Original DS move page: four32px rows from y8, new move at y152.
+        #expect(MoveLearningLayout.row(0) == CGRect(x: 8, y: 16, width: 248, height: 64))
         #expect(MoveLearningLayout.row(4).maxY == 368)
         let canvas = CGRect(origin: .zero, size: MoveLearningLayout.canvas)
         for slot in 0..<5 { #expect(canvas.contains(MoveLearningLayout.row(slot))) }
-        #expect(!MoveLearningLayout.nameplate.intersects(MoveLearningLayout.row(0)))
+        #expect(!MoveLearningLayout.details.intersects(MoveLearningLayout.row(0)))
+        #expect(canvas.contains(MoveLearningLayout.details))
+        #expect(canvas.contains(MoveLearningLayout.back))
+        #expect(!MoveLearningLayout.details.intersects(MoveLearningLayout.back))
     }
 
     @Test func fullMovesUseSeparateDialoguePagesBeforeReplacement() {
