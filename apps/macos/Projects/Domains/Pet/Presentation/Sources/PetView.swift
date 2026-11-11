@@ -51,6 +51,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private let spriteMetrics: (String) -> SpriteDisplayMetrics?
     @State private var dragTracker = PetDragTracker()
     @State private var showsStatus = false
+    @State private var statusOpenedByUser = false
     @State private var showsMainMenu = false
     @State private var destination: PopoverDestination = .party
     @State private var selectedPartyID: UUID?
@@ -160,7 +161,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(petAccessibilityLabel)
-        .accessibilityAction { showsStatus.toggle() }
+        .accessibilityAction { toggleStatusByUser() }
         .contextMenu {
             Button("앱 종료") { NSApp.terminate(nil) }
         }
@@ -175,7 +176,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     )
                 }
                 .onEnded { _ in dragTracker.reset() }
-                .exclusively(before: TapGesture().onEnded { showsStatus.toggle() })
+                .exclusively(before: TapGesture().onEnded { toggleStatusByUser() })
         )
         .pixelGamePanel(isPresented: $showsStatus, dualScreen: usesBattleCanvas && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay) {
             Group {
@@ -211,6 +212,20 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     showLearnedMoveNotice(previous: previous.moves, current: pokemon.moves, pokemonName: pokemon.name)
                 }
             }
+        }
+        .onChange(of: showsStatus) { _, shown in
+            guard shown else { return }
+            store.recordDisplay(.panel(.status, byUser: statusOpenedByUser))
+            statusOpenedByUser = false
+        }
+        .task(id: analyticsDisplays) {
+            for display in analyticsDisplays { store.recordDisplay(display) }
+        }
+        .task(id: battleStallKey) {
+            // Restarts whenever the phase changes; waiting for the user never sets a key.
+            guard battleStallKey != nil else { return }
+            do { try await Task.sleep(for: PetViewTiming.battleStallTimeout) } catch { return }
+            store.recordDisplay(.battleStalled)
         }
         .onChange(of: store.connectionIssue) { _, issue in
             if issue != nil { showsConnectionPanel = true; showsStatus = true }
@@ -566,6 +581,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 MoveLearningPanel(pokemon: pet, move: move,
                     onLearn: { id, slot in store.chooseLearnedMove(pokemonID: pet.id, moveID: id, replacing: slot) },
                     onLater: { deferredLearningID = move.moveId }, feedback: store.isLocalOnly ? nil : store.battleFeedback, busy: store.gameCommandInFlight)
+                .onAppear { recordLearningShown(pokemonID: pet.id, move: move, surface: .party) }
             }
         }
         .gameKeyboard(handle: handleGameKey)
@@ -629,7 +645,53 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
     }
 
+    private func recordLearningShown(pokemonID: UUID, move: GameMove, surface: AnalyticsSurface) {
+        guard let moveID = move.moveId else { return }
+        store.recordDisplay(.moveLearning(pokemonID: pokemonID, moveID: moveID, surface: surface))
+    }
+
+    /// Identifies a visible battle phase that advances without input; nil while waiting for the user.
+    private var battleStallKey: String? {
+        guard showsStatus, usesBattleCanvas,
+              localPlaybackBusy || battleFrame != nil || entranceFrame != nil else { return nil }
+        return store.localBattleSteps.first?.id.uuidString ?? "entrance"
+    }
+
+    private func toggleStatusByUser() {
+        if !showsStatus { statusOpenedByUser = true }
+        showsStatus.toggle()
+    }
+
+    private func openPartySummary(_ id: UUID) {
+        selectedPartyID = id; showsPartySummary = true
+        store.recordDisplay(.panel(.summary, byUser: true))
+    }
+
+    /// What the open panel currently shows, reported for first-display analytics.
+    private var analyticsDisplays: [AnalyticsDisplay] {
+        guard showsStatus, !showsMainMenu, !showsConnectionPanel, !updateState.visible, !updateState.blocksGameplay else { return [] }
+        if isEvolving, let active = store.game.active, active.progression.pendingEvolution != nil {
+            return [.evolution(pokemonID: active.id)]
+        }
+        switch destination {
+        case .party where selectedRecoveryItem == nil && store.firstPokemonGuide == nil:
+            if showsPartySummary, let id = selectedPartyID { return [.pokemon([id], surface: .summary)] }
+            let members = store.game.pokemon.prefix(store.rosterMaximumPokemonCount).map(\.id)
+            return members.isEmpty ? [] : [.pokemon(members, surface: .party)]
+        case .battle:
+            if let step = store.localBattleSteps.first {
+                var shown: [AnalyticsDisplay] = [.battleStep(step.id)]
+                if step.levelUp != nil, let recipient = step.experienceRecipient { shown.append(.pokemon([recipient.id], surface: .battle)) }
+                return shown
+            }
+            return store.game.pendingEncounter != nil ? [.encounter] : []
+        default:
+            return []
+        }
+    }
+
     private func navigate(to target: PopoverDestination) {
+        if let surface = AnalyticsSurface(rawValue: target.rawValue) { store.recordDisplay(.panel(surface, byUser: true)) }
         if target == .party, let learner = menuAttention.learningTarget {
             deferredLearningID = nil
             notificationLearningTarget = learner.id
@@ -754,7 +816,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 return false // StarterBriefcaseView owns exploration and deliberate confirmation.
             } else {
                 let index = members.firstIndex { $0.id == selectedPartyID } ?? 0
-                if key == .confirm { selectedPartyID = members[index].id; showsPartySummary = true }
+                if key == .confirm { openPartySummary(members[index].id) }
                 else {
                     switch key {
                     case .up, .down, .left, .right, .number:
@@ -907,7 +969,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 canChooseActive: selected.hp > 0 && store.game.battle == nil,
                 onEvolve: selected.id == store.game.activeID && selected.progression.pendingEvolution != nil ? { startEvolution() } : nil,
                 onLearn: store.canPresentMoveLearning ? { moveID, slot in store.chooseLearnedMove(pokemonID: selected.id, moveID: moveID, replacing: slot) } : nil,
-                learningFeedback: store.isLocalOnly ? nil : store.battleFeedback, learningBusy: store.gameCommandInFlight)
+                learningFeedback: store.isLocalOnly ? nil : store.battleFeedback, learningBusy: store.gameCommandInFlight,
+                onLearningShown: { move in recordLearningShown(pokemonID: selected.id, move: move, surface: .summary) })
         } else {
         VStack(alignment: .leading, spacing: 6) {
             if store.game.pokemon.isEmpty {
@@ -925,7 +988,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private func partySlot(at index: Int) -> some View {
         if store.game.pokemon.indices.contains(index) {
             let pokemon = store.game.pokemon[index]
-            Button { selectedPartyID = pokemon.id; showsPartySummary = true } label: {
+            Button { openPartySummary(pokemon.id) } label: {
                 partyCard(pokemon, isSelected: selectedPartyID == pokemon.id, isLead: index == 0)
             }
             .buttonStyle(.plain)
@@ -1236,6 +1299,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                             onLearn: { id, slot in store.chooseBattleLearnedMove(pokemonID: recipientID, moveID: id, replacing: slot) },
                             onLater: {}, busy: store.gameCommandInFlight, inBattle: true, levelOverride: step.experienceDisplayLevel)
                             .id("\(recipientID)-\(move.moveId ?? 0)")
+                            .onAppear { recordLearningShown(pokemonID: recipientID, move: move, surface: .battle) }
                     }
                 }
                 if let item = selectedRecoveryItem {
@@ -1322,6 +1386,18 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     @MainActor private func playLocalDamageStep(_ step: LocalBattleStep, keepBusyBetweenHits: Bool = false) async {
+        if let timeline = LocalWeatherTimeline(step: step, reducedMotion: reduceMotion) {
+            localPlaybackBusy = true
+            defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
+            let clock = ContinuousClock()
+            let start = clock.now
+            for tick in 0...timeline.duration {
+                guard !Task.isCancelled else { return }
+                localPlaybackFrame = timeline.frame(at: tick)
+                do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 33_333_333))) } catch { return }
+            }
+            return
+        }
         if let timeline = LocalConfusionTimeline(step: step, reducedMotion: reduceMotion) {
             localPlaybackBusy = true
             defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
@@ -1924,4 +2000,9 @@ private struct EvolutionSpiral: View {
         }
         .blur(radius: 2.5)
     }
+}
+
+private enum PetViewTiming {
+    /// Spec E2: a self-advancing battle phase visible this long without advancing counts as blocked.
+    static let battleStallTimeout = Duration.seconds(30)
 }

@@ -1,6 +1,7 @@
 import Foundation
 import GameNotifications
 import PetDomain
+import PetPresentation
 import Testing
 import TokenUsageTracking
 
@@ -54,6 +55,45 @@ struct AnalyticsRuntimeTests {
         #expect(analytics.events.map(\.name) == ["startup_result", "starter_selected"])
         #expect(analytics.events.first?.properties["result"] == .string("ok"))
         #expect(try LocalGameSaveStore(url: url).load()?.snapshot.game.active?.name == "Charmander")
+    }
+
+    @Test func firstUIIsRecordedOncePerProfileAcrossRestarts() throws {
+        let suite = "analytics-first-ui-\(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        let first = RecordingAnalytics()
+        let second = RecordingAnalytics()
+
+        let store = try makeStore(suite, url: url, analytics: first)
+        store.recordDisplay(.panel(.status, byUser: false))
+        store.recordDisplay(.panel(.status, byUser: true))
+        try makeStore(suite, url: url, analytics: second).recordDisplay(.panel(.status, byUser: true))
+
+        #expect(first.events.map(\.name) == ["startup_result", "app_first_ui_opened", "meaningful_action"])
+        #expect(first.events[2].properties["actionKind"] == .string("panel"))
+        #expect(second.events.map(\.name) == ["startup_result", "meaningful_action"])
+    }
+
+    @Test func rejectedBattleCommandIsRecordedAsBlocked() async throws {
+        let suite = "analytics-battle-blocked-\(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let analytics = RecordingAnalytics()
+        let store = try makeStore(suite, url: folder.appendingPathComponent("game.json"), analytics: analytics)
+        await store.prepareStarter("Bulbasaur")
+        store.startGym(.boulder)
+        while !store.localBattleSteps.isEmpty { store.advanceLocalBattleDialogue() }
+        let active = try #require(store.game.active)
+        #expect(store.game.battle != nil)
+
+        // Switching to the Pokémon already in battle is rejected by the domain without changing the game.
+        store.switchGym(to: active.id)
+
+        let blocked = try #require(analytics.events.last)
+        #expect(blocked.name == "battle_blocked")
+        #expect(blocked.properties["reason"] == .string("rejected"))
+        #expect(blocked.properties["command"] == .string("switchGym"))
     }
 
     @Test func failedSaveRecordsOnlyTheSaveFailure() async throws {

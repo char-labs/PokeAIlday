@@ -142,6 +142,39 @@ final class TokenUsageStore: TokenUsageViewState {
     private static let localOwner = UUID(uuidString: "DA6F4234-13BC-4F97-BC47-301001000001")!
 
     private let analytics: any AnalyticsRecorder
+    private var displayTracker = AnalyticsDisplayTracker(game: TrainerGame())
+    private static let battleCommands: Set<String> = ["strike", "capture", "runAway", "useItem", "switchGym", "forfeitGym"]
+
+    func recordDisplay(_ display: AnalyticsDisplay) {
+        guard isLocalOnly else { return }
+        let items = displayTracker.resolve(display, game: game)
+        let keys = items.compactMap { item -> String? in if case let .marker(key, _) = item { return key }; return nil }
+        let consumed = consumeAnalyticsMarkers(keys)
+        for item in items {
+            switch item {
+            case let .event(event): analytics.record(event)
+            case let .marker(key, event): if let id = consumed[key] { analytics.record(event(id)) }
+            }
+        }
+    }
+
+    /// Removes first-display markers with one save; returns only the markers that were saved as removed.
+    private func consumeAnalyticsMarkers(_ keys: [String]) -> [String: UUID] {
+        guard !keys.isEmpty, !localSaveBlocked, !preparingAppUpdate, !appUpdateBlocked, let localSave else { return [:] }
+        var next = game
+        var consumed: [String: UUID] = [:]
+        for key in keys { consumed[key] = next.consumeAnalyticsMilestone(key: key) }
+        guard !consumed.isEmpty else { return [:] }
+        do {
+            try localSave.save(next)
+            recordSaveResult(nil)
+            game = next
+            return consumed
+        } catch {
+            recordSaveResult(error)
+            return [:]
+        }
+    }
 
     private static let saveReportInterval: TimeInterval = 3_600
     private var successfulSavesSinceReport = 0
@@ -149,12 +182,15 @@ final class TokenUsageStore: TokenUsageViewState {
 
     /// `command` names a user command (nil for background activity); `steps` are the battle steps it produced.
     /// Analytics events are derived before the save, so milestone IDs persist with it, and recorded only after it succeeds.
+    private enum LocalChangeResult { case saved, unchanged, notAttempted, failed }
+
+    @discardableResult
     private func changeLocal(_ change: (inout TrainerGame) -> Void, command: String? = nil,
-                             steps: () -> [LocalBattleStep] = { [] }) {
-        guard localBattleSteps.isEmpty, !localSaveBlocked, !preparingAppUpdate, !appUpdateBlocked, let localSave else { return }
+                             steps: () -> [LocalBattleStep] = { [] }) -> LocalChangeResult {
+        guard localBattleSteps.isEmpty, !localSaveBlocked, !preparingAppUpdate, !appUpdateBlocked, let localSave else { return .notAttempted }
         var next = game
         change(&next)
-        guard next != game else { return }
+        guard next != game else { return .unchanged }
         let events = AnalyticsTransition.prepare(previous: game, next: &next, command: command, steps: steps())
         do {
             try localSave.save(next)
@@ -163,9 +199,11 @@ final class TokenUsageStore: TokenUsageViewState {
             game = next
             observeGrowthNotifications(next)
             events.forEach(analytics.record)
+            return .saved
         } catch {
             recordSaveResult(error)
             connectionIssue = "모험을 저장하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인해 주세요. 변경은 적용하지 않았습니다."
+            return .failed
         }
     }
 
@@ -317,7 +355,12 @@ final class TokenUsageStore: TokenUsageViewState {
                     if loaded.recoveredFromBackup { connectionIssue = "저장 파일을 읽지 못해 직전 정상 저장본을 자동으로 복구했습니다." }
                 }
                 // Persist the profile before the first starter so a relaunch keeps the same analytics identity.
-                if game.assignAnalyticsProfileIfNeeded() { try store.save(game) }
+                if game.assignAnalyticsProfileIfNeeded() {
+                    // Only a new adventure has a first UI still ahead of it.
+                    if game.analyticsProfile?.origin == .newAdventure { game.registerAnalyticsMilestone(key: AnalyticsTransition.firstUIKey) }
+                    try store.save(game)
+                }
+                displayTracker = AnalyticsDisplayTracker(game: game)
                 if let profile = game.analyticsProfile { self.analytics.identify(profile) }
                 self.analytics.record(AnalyticsEvent(name: "startup_result",
                     properties: ["result": .string(connectionIssue == nil ? "ok" : "recoveredFromBackup")]))
@@ -783,8 +826,13 @@ final class TokenUsageStore: TokenUsageViewState {
             guard localBattleSteps.isEmpty else { return }
             let before = game
             var steps: [LocalBattleStep] = []
-            changeLocal({ $0.performLocalCommand(action, item: item, pokemonID: pokemonID, moveSlot: moveSlot, onStep: { steps.append($0) }) },
-                        command: action, steps: { steps })
+            let result = changeLocal({ $0.performLocalCommand(action, item: item, pokemonID: pokemonID, moveSlot: moveSlot, onStep: { steps.append($0) }) },
+                                     command: action, steps: { steps })
+            // The domain rejects a battle command by leaving the game unchanged; it has no finer error cases.
+            if result == .unchanged, before.battle != nil, Self.battleCommands.contains(action) {
+                analytics.record(AnalyticsEvent(name: "battle_blocked",
+                    properties: ["reason": .string("rejected"), "command": .string(action)]))
+            }
             if game != before {
                 if let player = game.active, let oldOpponent = before.battle?.wild,
                    (game.battle == nil || game.battle?.wild.id != oldOpponent.id),
@@ -807,6 +855,13 @@ final class TokenUsageStore: TokenUsageViewState {
                                        opponentCaptured: steps.contains { $0.capture?.result.success == true }, fadesBattleOut: true))
                 }
                 localBattleSteps = steps
+                if before.battle != nil, game.battle == nil, let last = steps.last, let battle = before.battle {
+                    let captured = game.pokemon.contains { $0.id == battle.wild.id } || game.pendingCapturedPokemon?.id == battle.wild.id
+                    displayTracker.expectBattleResult(stepID: last.id, properties: [
+                        "battleKind": .string(battle.gym == nil ? "wild" : "gym"),
+                        "outcome": .string(AnalyticsTransition.outcome(command: action, steps: steps, capturedWildID: captured)),
+                    ])
+                }
             }
             battleFeedback = ["startGym", "strike", "capture", "runAway", "forfeitGym", "switchGym"].contains(action) && !game.message.isEmpty ? game.message : nil
             if action == "startGym" { gymEntranceOpponentID = game.battle?.wild.id }

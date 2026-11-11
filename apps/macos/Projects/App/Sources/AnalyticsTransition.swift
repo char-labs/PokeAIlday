@@ -18,12 +18,28 @@ enum AnalyticsTransition {
         var events: [AnalyticsEvent] = []
         if previous.pokemon.isEmpty, !next.pokemon.isEmpty { events.append(AnalyticsEvent(name: "starter_selected")) }
         events += growthEvents(previous: previous, next: &next, source: command == nil ? "activity" : "command")
-        events += encounterAndBattleEvents(previous: previous, next: next, command: command, steps: steps)
+        events += encounterAndBattleEvents(previous: previous, next: &next, command: command, steps: steps)
         if let command, let kind = actionKind(command: command, inBattle: previous.battle != nil) {
             events.append(AnalyticsEvent(name: "meaningful_action",
                                          properties: ["actionKind": .string(kind), "command": .string(command)]))
         }
         return events
+    }
+
+    /// Keys of display markers kept in the save until their first display (see `TrainerGame.analyticsMilestones`).
+    static let firstUIKey = "firstUI"
+    static func levelPrefix(_ pokemonID: UUID) -> String { "level:\(pokemonID):" }
+    static func moveKey(pokemonID: UUID, moveID: Int) -> String { "move:\(pokemonID):\(moveID)" }
+    static func evolutionPrefix(_ pokemonID: UUID) -> String { "evolution:\(pokemonID):" }
+    static func encounterKey(_ id: UUID) -> String { "encounter:\(id)" }
+
+    static func milestoneKind(key: String) -> String? {
+        switch key.prefix(while: { $0 != ":" }) {
+        case "level": return "levelUp"
+        case "move": return "moveLearning"
+        case "evolution": return "evolution"
+        default: return nil
+        }
     }
 
     static func outcome(command: String?, steps: [LocalBattleStep], capturedWildID: Bool) -> String {
@@ -53,16 +69,16 @@ enum AnalyticsTransition {
             if newProfile.level > oldProfile.level {
                 levelsGained += newProfile.level - oldProfile.level
                 for level in (oldProfile.level + 1)...newProfile.level {
-                    milestones += milestone(kind: "levelUp", key: "level:\(pet.id):\(level)", in: &next)
+                    milestones += milestone(kind: "levelUp", key: levelPrefix(pet.id) + String(level), in: &next)
                 }
             }
-            let oldMoves = Set(before.learning?.pending.map(\.moveId) ?? [])
-            for move in pet.learning?.pending ?? [] where !oldMoves.contains(move.moveId) {
-                milestones += milestone(kind: "moveLearning", key: "move:\(pet.id):\(move.moveId)", in: &next)
+            let oldMoves = Set(before.learning?.pending.compactMap(\.moveId) ?? [])
+            for moveID in pet.learning?.pending.compactMap(\.moveId) ?? [] where !oldMoves.contains(moveID) {
+                milestones += milestone(kind: "moveLearning", key: moveKey(pokemonID: pet.id, moveID: moveID), in: &next)
             }
             if let evolution = pet.progression.pendingEvolution,
                before.progression.pendingEvolution?.targetSpeciesName != evolution.targetSpeciesName {
-                milestones += milestone(kind: "evolution", key: "evolution:\(pet.id):\(evolution.targetSpeciesName)", in: &next)
+                milestones += milestone(kind: "evolution", key: evolutionPrefix(pet.id) + evolution.targetSpeciesName, in: &next)
             }
         }
         guard grownPokemon > 0 || !milestones.isEmpty else { return [] }
@@ -78,10 +94,16 @@ enum AnalyticsTransition {
                                properties: ["kind": .string(kind), "milestoneId": .string(id.uuidString)])]
     }
 
-    private static func encounterAndBattleEvents(previous: TrainerGame, next: TrainerGame, command: String?,
+    private static func encounterAndBattleEvents(previous: TrainerGame, next: inout TrainerGame, command: String?,
                                                  steps: [LocalBattleStep]) -> [AnalyticsEvent] {
         var events: [AnalyticsEvent] = []
-        if let id = next.pendingEncounter?.analyticsID, previous.pendingEncounter?.analyticsID != id {
+        let oldEncounter = previous.pendingEncounter?.analyticsID, newEncounter = next.pendingEncounter?.analyticsID
+        if let oldEncounter, oldEncounter != newEncounter {
+            // A passed encounter can no longer be opened; drop its marker so it does not crowd out milestones.
+            next.consumeAnalyticsMilestone(key: encounterKey(oldEncounter))
+        }
+        if let id = newEncounter, oldEncounter != id {
+            next.registerAnalyticsMilestone(key: encounterKey(id), id: id)
             events.append(AnalyticsEvent(name: "encounter_available", properties: ["encounterId": .string(id.uuidString)]))
         }
         if previous.battle == nil, let battle = next.battle {

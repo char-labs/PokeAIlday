@@ -13,7 +13,7 @@
 별도 `Application Support/PokeAIlday/local-v1/game.json`을 사용한다. 기존 UserDefaults의
 `trainer-game`, 키체인, outbox와 서버 저장은 읽거나 변경하지 않는다. 개발/QA 번들 ID는
 별도 폴더를 쓴다. `LocalGameSaveStore`는 버전 검증, 원자적 쓰기와 직전 정상본 백업을 맡는다.
-제품 분석은 `AnalyticsRecorder` 경계 뒤에 있다. 시작 시 세이브에 분석 프로필을 저장하고, 로컬 저장이 성공한 뒤에만 이벤트를 Mixpanel SDK 큐(`~/Library/Caches/com.pokeailday.macos.analytics_MPDB.sqlite`)에 넣는다. 프로젝트 토큰이 없는 빌드는 아무것도 보내지 않는다. 토큰 주입과 결정은 [지표 계측 계획](../plans/2026-11-11-product-value-metrics-instrumentation.md)을 따른다.
+제품 분석은 `AnalyticsRecorder` 경계 뒤에 있다. 시작 시 세이브에 분석 프로필을 저장하고, 로컬 저장이 성공한 뒤에만 이벤트를 Mixpanel SDK 큐(`~/Library/Caches/com.pokeailday.macos.analytics_MPDB.sqlite`)에 넣는다. 화면 표시 이벤트는 `PetView`가 `TokenUsageViewState.recordDisplay(_:)`로 보고하고, 최초 1회 표시는 세이브의 표시 마커를 저장으로 소비한 뒤에 기록한다. 프로젝트 토큰이 없는 빌드는 아무것도 보내지 않는다. 토큰 주입과 결정은 [지표 계측 계획](../plans/2026-11-11-product-value-metrics-instrumentation.md)을 따른다.
 명령은 게임 복사본에 적용하고 저장 성공 후 UI에 발행한다. 실패 시 원본 상태를 유지한다.
 
 백업 내보내기/불러오기를 제공한다. 복원은 확인 후 적용하고 이전 원본을

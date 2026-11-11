@@ -98,6 +98,7 @@ public protocol TokenUsageViewState: ObservableObject {
     func freeRest()
     func acceptPendingEvolution()
     func cancelPendingEvolution()
+    func recordDisplay(_ display: AnalyticsDisplay)
 }
 
 public extension TokenUsageViewState {
@@ -107,6 +108,7 @@ public extension TokenUsageViewState {
     }
 
     func prepareStarter(_ species: String) async { chooseStarter(species) }
+    func recordDisplay(_ display: AnalyticsDisplay) {}
     var localBattleSteps: [LocalBattleStep] { [] }
     func advanceLocalBattleDialogue() {}
     func chooseBattleLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {}
