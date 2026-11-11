@@ -51,11 +51,12 @@ struct AnalyticsRuntimeTests {
         await store.prepareStarter("Charmander")
         await store.prepareStarter("Squirtle")
 
-        #expect(analytics.events.map(\.name) == ["starter_selected"])
+        #expect(analytics.events.map(\.name) == ["startup_result", "starter_selected"])
+        #expect(analytics.events.first?.properties["result"] == .string("ok"))
         #expect(try LocalGameSaveStore(url: url).load()?.snapshot.game.active?.name == "Charmander")
     }
 
-    @Test func failedSaveRecordsNothing() async throws {
+    @Test func failedSaveRecordsOnlyTheSaveFailure() async throws {
         let suite = "analytics-failed-save-\(UUID())"
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
         defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
@@ -69,7 +70,9 @@ struct AnalyticsRuntimeTests {
         await store.prepareStarter("Bulbasaur")
 
         #expect(store.game.pokemon.isEmpty)
-        #expect(analytics.events.isEmpty)
+        // Only the failure itself is reported; no game event is published for the unsaved change.
+        #expect(analytics.events.map(\.name) == ["startup_result", "save_result"])
+        #expect(analytics.events.last?.properties["result"] == .string("writeFailed"))
     }
 }
 

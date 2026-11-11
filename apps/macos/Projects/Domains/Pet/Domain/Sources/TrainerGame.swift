@@ -32,6 +32,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public private(set) var lastResolvedAt: Date?
     public private(set) var message = ""
     public private(set) var analyticsProfile: AnalyticsProfile?
+    public private(set) var analyticsMilestones: [AnalyticsMilestone] = []
+    public static let maximumAnalyticsMilestones = 100
 
     public init() {}
 
@@ -43,7 +45,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         case gymProgress, caughtSpecies, legendaryEncounterCount
         case encounterProgressRemainder, encounterProgressVersion
         case processedTokens, encounterXP, pendingEncounter, battle, lastResolvedAt, message
-        case analyticsProfile
+        case analyticsProfile, analyticsMilestones
     }
 
     public init(from decoder: Decoder) throws {
@@ -84,6 +86,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         lastResolvedAt = try values.decodeIfPresent(Date.self, forKey: .lastResolvedAt)
         message = try values.decode(String.self, forKey: .message)
         analyticsProfile = try values.decodeIfPresent(AnalyticsProfile.self, forKey: .analyticsProfile)
+        analyticsMilestones = try values.decodeIfPresent([AnalyticsMilestone].self, forKey: .analyticsMilestones) ?? []
         encounterXP = pendingEncounter != nil || battle != nil || pendingCapturedPokemon != nil
             ? 0 : min(75, max(0, encounterXP))
     }
@@ -119,6 +122,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         try values.encodeIfPresent(lastResolvedAt, forKey: .lastResolvedAt)
         try values.encode(message, forKey: .message)
         try values.encodeIfPresent(analyticsProfile, forKey: .analyticsProfile)
+        if !analyticsMilestones.isEmpty { try values.encode(analyticsMilestones, forKey: .analyticsMilestones) }
     }
 
     public var active: GamePokemon? { pokemon.first { $0.id == activeID } }
@@ -128,6 +132,27 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         guard analyticsProfile == nil else { return false }
         analyticsProfile = AnalyticsProfile(id: id, origin: pokemon.isEmpty ? .newAdventure : .existingSave)
         return true
+    }
+
+    public func analyticsMilestoneID(key: String) -> UUID? {
+        analyticsMilestones.first { $0.key == key }?.id
+    }
+
+    /// Returns a new ID for a newly created milestone, or nil when the key is already tracked.
+    @discardableResult public mutating func registerAnalyticsMilestone(key: String, id: UUID = UUID()) -> UUID? {
+        guard analyticsMilestoneID(key: key) == nil else { return nil }
+        analyticsMilestones.append(AnalyticsMilestone(key: key, id: id))
+        // Unshown milestones must not grow the save without bound; the oldest are dropped.
+        if analyticsMilestones.count > Self.maximumAnalyticsMilestones {
+            analyticsMilestones.removeFirst(analyticsMilestones.count - Self.maximumAnalyticsMilestones)
+        }
+        return id
+    }
+
+    /// Returns the ID the first time a milestone is shown, then forgets it.
+    @discardableResult public mutating func consumeAnalyticsMilestone(key: String) -> UUID? {
+        guard let index = analyticsMilestones.firstIndex(where: { $0.key == key }) else { return nil }
+        return analyticsMilestones.remove(at: index).id
     }
 
     /// Display-only growth estimate. Never persist or PUT this copy as authoritative state.

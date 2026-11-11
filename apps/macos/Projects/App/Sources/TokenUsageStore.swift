@@ -90,6 +90,7 @@ final class TokenUsageStore: TokenUsageViewState {
         guard next != game, var updated = next.pokemon.first(where: { $0.id == pokemonID }) else { return }
         do {
             try localSave.save(next)
+            recordSaveResult(nil)
             var original = previous
             original.restoreTemporaryBattleForm(); updated.restoreTemporaryBattleForm()
             let pages = slot == -1
@@ -107,6 +108,7 @@ final class TokenUsageStore: TokenUsageViewState {
             game = next
             connectionIssue = nil
         } catch {
+            recordSaveResult(error)
             connectionIssue = "기술 선택을 저장하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인한 뒤 다시 시도해 주세요."
         }
     }
@@ -116,7 +118,7 @@ final class TokenUsageStore: TokenUsageViewState {
     func refreshLearnedMoves() { performGameCommand("refreshLearning") }
     func chooseLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {
         guard canPresentMoveLearning, !gameCommandInFlight, !preparingAppUpdate, !appUpdateBlocked else { return }
-        if isLocalOnly { changeLocal { $0.chooseLocalMove(pokemonID: pokemonID, moveID: moveID, slot: slot) }; return }
+        if isLocalOnly { changeLocal({ $0.chooseLocalMove(pokemonID: pokemonID, moveID: moveID, slot: slot) }, command: "learnMove"); return }
         if !game.serverAuthority {
             game.chooseLocalMove(pokemonID: pokemonID, moveID: moveID, slot: slot)
             save()
@@ -141,27 +143,53 @@ final class TokenUsageStore: TokenUsageViewState {
 
     private let analytics: any AnalyticsRecorder
 
-    /// `events` derives analytics from the committed transition and runs only after the save succeeds.
-    private func changeLocal(_ change: (inout TrainerGame) -> Void,
-                             events: (_ previous: TrainerGame, _ next: TrainerGame) -> [AnalyticsEvent] = { _, _ in [] }) {
+    private static let saveReportInterval: TimeInterval = 3_600
+    private var successfulSavesSinceReport = 0
+    private var lastSaveReport = Date()
+
+    /// `command` names a user command (nil for background activity); `steps` are the battle steps it produced.
+    /// Analytics events are derived before the save, so milestone IDs persist with it, and recorded only after it succeeds.
+    private func changeLocal(_ change: (inout TrainerGame) -> Void, command: String? = nil,
+                             steps: () -> [LocalBattleStep] = { [] }) {
         guard localBattleSteps.isEmpty, !localSaveBlocked, !preparingAppUpdate, !appUpdateBlocked, let localSave else { return }
         var next = game
         change(&next)
         guard next != game else { return }
+        let events = AnalyticsTransition.prepare(previous: game, next: &next, command: command, steps: steps())
         do {
             try localSave.save(next)
+            recordSaveResult(nil)
             connectionIssue = nil
-            let previous = game
             game = next
             observeGrowthNotifications(next)
-            events(previous, next).forEach(analytics.record)
+            events.forEach(analytics.record)
         } catch {
+            recordSaveResult(error)
             connectionIssue = "모험을 저장하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인해 주세요. 변경은 적용하지 않았습니다."
         }
     }
 
-    private static func starterEvents(previous: TrainerGame, next: TrainerGame) -> [AnalyticsEvent] {
-        previous.pokemon.isEmpty && !next.pokemon.isEmpty ? [AnalyticsEvent(name: "starter_selected")] : []
+    /// Failures are reported at once; successes are batched hourly so background saves do not flood analytics.
+    private func recordSaveResult(_ error: Error?) {
+        if let error {
+            analytics.record(AnalyticsEvent(name: "save_result",
+                properties: ["result": .string(Self.saveFailureCode(error)), "count": .int(1)]))
+            return
+        }
+        successfulSavesSinceReport += 1
+        guard Date().timeIntervalSince(lastSaveReport) >= Self.saveReportInterval else { return }
+        analytics.record(AnalyticsEvent(name: "save_result",
+            properties: ["result": .string("ok"), "count": .int(successfulSavesSinceReport)]))
+        successfulSavesSinceReport = 0
+        lastSaveReport = Date()
+    }
+
+    private static func saveFailureCode(_ error: Error) -> String {
+        switch error {
+        case LocalGameSaveStore.Failure.unsupportedVersion: return "unsupportedVersion"
+        case is LocalGameSaveStore.Failure, is EncodingError: return "encodeFailed"
+        default: return "writeFailed"
+        }
     }
 
     func retryLocalSave() {
@@ -291,9 +319,13 @@ final class TokenUsageStore: TokenUsageViewState {
                 // Persist the profile before the first starter so a relaunch keeps the same analytics identity.
                 if game.assignAnalyticsProfileIfNeeded() { try store.save(game) }
                 if let profile = game.analyticsProfile { self.analytics.identify(profile) }
+                self.analytics.record(AnalyticsEvent(name: "startup_result",
+                    properties: ["result": .string(connectionIssue == nil ? "ok" : "recoveredFromBackup")]))
                 guidePokemonID = AdventureOnboardingPolicy.guideID(storedID: defaults.string(forKey: "local-first-pokemon-guide-id"), ownedIDs: game.pokemon.map(\.id))
             } catch {
                 localSaveBlocked = true
+                self.analytics.record(AnalyticsEvent(name: "startup_result",
+                    properties: ["result": .string("blocked"), "reason": .string(Self.saveFailureCode(error))]))
                 switch error {
                 case LocalGameSaveStore.Failure.unsupportedVersion:
                     connectionIssue = "더 새로운 앱에서 만든 저장본입니다. 최신 앱으로 열어 주세요. 원본은 보존했습니다."
@@ -385,7 +417,7 @@ final class TokenUsageStore: TokenUsageViewState {
             reader.readObservation().snapshot.totalTokens
         }.value
         guard game.pokemon.isEmpty else { return }
-        changeLocal({ $0.chooseLocalStarter(species, tokenBaseline: baseline) }, events: Self.starterEvents)
+        changeLocal { $0.chooseLocalStarter(species, tokenBaseline: baseline) }
         guidePokemonID = game.activeID
         defaults.set(game.activeID?.uuidString, forKey: "local-first-pokemon-guide-id")
         refresh()
@@ -396,7 +428,7 @@ final class TokenUsageStore: TokenUsageViewState {
         if isLocalOnly {
             // Selection is the start of growth, not launch or time spent browsing starters.
             let tokenBaseline = reader.readObservation().snapshot.totalTokens
-            changeLocal({ $0.chooseLocalStarter(species, tokenBaseline: tokenBaseline) }, events: Self.starterEvents)
+            changeLocal { $0.chooseLocalStarter(species, tokenBaseline: tokenBaseline) }
             guidePokemonID = game.activeID
             defaults.set(game.activeID?.uuidString, forKey: "local-first-pokemon-guide-id")
             refresh()
@@ -411,7 +443,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
     func chooseActive(_ id: UUID) {
         guard !preparingAppUpdate, !appUpdateBlocked else { return }
-        if isLocalOnly { changeLocal { $0.chooseActive(id) }; return }
+        if isLocalOnly { changeLocal({ $0.chooseActive(id) }, command: "chooseActive"); return }
         if game.activitySyncVersion == 1 { performGameCommand("chooseActive", pokemonID: id); return }
         game.chooseActive(id); save()
     }
@@ -426,7 +458,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
     func useMove(at slot: Int) { performGameCommand("strike", item: String(slot)) }
     func resolveVictory(capture: Bool) {
-        if isLocalOnly { changeLocal { $0.resolveVictory(capture: capture) }; return }
+        if isLocalOnly { changeLocal({ $0.resolveVictory(capture: capture) }, command: "resolveVictory"); return }
         guard game.activitySyncVersion != 1 else { return }
         game.resolveVictory(capture: capture); save()
     }
@@ -463,7 +495,7 @@ final class TokenUsageStore: TokenUsageViewState {
     func freeRest() { performGameCommand("rest") }
     func acceptPendingEvolution() {
         guard !preparingAppUpdate, !appUpdateBlocked else { return }
-        if isLocalOnly { changeLocal { $0.acceptEvolution() }; return }
+        if isLocalOnly { changeLocal({ $0.acceptEvolution() }, command: "acceptEvolution"); return }
         if game.activitySyncVersion == 1 { performGameCommand("acceptEvolution"); return }
         game.acceptEvolution()
         save()
@@ -471,7 +503,7 @@ final class TokenUsageStore: TokenUsageViewState {
     }
     func cancelPendingEvolution() {
         guard !preparingAppUpdate, !appUpdateBlocked else { return }
-        if isLocalOnly { changeLocal { $0.cancelEvolution() }; return }
+        if isLocalOnly { changeLocal({ $0.cancelEvolution() }, command: "cancelEvolution"); return }
         if game.activitySyncVersion == 1 { performGameCommand("cancelEvolution"); return }
         game.cancelEvolution(); save()
     }
@@ -496,7 +528,7 @@ final class TokenUsageStore: TokenUsageViewState {
 
     func resolveRosterRelease(releasing id: UUID) {
         guard !preparingAppUpdate, !appUpdateBlocked else { return }
-        if isLocalOnly { changeLocal { $0.resolveRosterRelease(releasing: id) }; return }
+        if isLocalOnly { changeLocal({ $0.resolveRosterRelease(releasing: id) }, command: "release"); return }
         if game.serverAuthority { performGameCommand("release", pokemonID: id); return }
         game.resolveRosterRelease(releasing: id, maximumPokemonCount: rosterMaximumPokemonCount)
         save()
@@ -751,7 +783,8 @@ final class TokenUsageStore: TokenUsageViewState {
             guard localBattleSteps.isEmpty else { return }
             let before = game
             var steps: [LocalBattleStep] = []
-            changeLocal { $0.performLocalCommand(action, item: item, pokemonID: pokemonID, moveSlot: moveSlot, onStep: { steps.append($0) }) }
+            changeLocal({ $0.performLocalCommand(action, item: item, pokemonID: pokemonID, moveSlot: moveSlot, onStep: { steps.append($0) }) },
+                        command: action, steps: { steps })
             if game != before {
                 if let player = game.active, let oldOpponent = before.battle?.wild,
                    (game.battle == nil || game.battle?.wild.id != oldOpponent.id),
