@@ -533,3 +533,33 @@ Diagnosis for rounds two to five was done by parallel read-only agents on fixed 
 `HGSSBattleBackdrop.platformsImage` has no caller in Sources and was left at its exported levels.
 
 Exports and reports are `app-c10`…`app-c14`, `cmp-c*-*` and `c*-ranking.json` under `build/hgss-frame-reference/`.
+
+## Pokepic clipping, affine inverse scale, BG2 picture mask and blend timing follow-up
+
+Run `c15` uses the same corpus. Mean of per-move mean stage RMS: `c14` 0.104 → `c15` 0.079 (mean over all samples 0.106 → 0.079); 32 moves improved by more than 0.03 and none regressed. 336 moves are below 0.05, 448 below 0.5 and 466 below 1.0. The residual table below supersedes "Residuals after `c14`".
+
+| Area | Finding | Result (mean stage RMS, `c14` → `c15`) |
+| --- | --- | --- |
+| Pokepic leaving the viewport | Such polygons are clipped in clip space with the software-sprite ortho matrix and float32, not in 2D screen space. | 464: 0.58 → 0.00, 65: 0.46 → 0.00, 165: 0.48 → 0.06, 313: 0.24 → 0.03 |
+| Scale steps | Task 22 copies use the truncated accumulated 8.8 scale and the untruncated value for the foot correction; task 15 reads the interpolator's fx accumulator. | 107: 0.85 → 0.00, 245 tick 39: 10.2 → 0.8 |
+| Double-size affine OBJ | The inverse scale is the rounded 20.12 reciprocal reduced to 8.8, not a truncated division. | 132: 1.06 → 0.00 |
+| BG2 picture (native task 12) | BG0 does not blend over the Acid Armor picture on BG2; the scanline distortion ends one tick later. | 151: 1.30 → 0.00 |
+| Ingrain roots | Of each overlapping pair the y + 0 roots are on top on the player's side and the y + 4 roots on the foe's side. Fitted to both captures; no decomp basis was checked. | 275: 1.17 → 0.09 |
+| Background tint and BG0 brightness | The background tint is the truncating five-bit palette fade on the rastered plane, not an opacity overlay; BG0 brightness is applied inside the 3D resolve. | 148: 0.44 → 0.00, 212: 0.38 → 0.00, 199: 0.09 → 0.00 |
+| Blend and fade timing | Task 17 and task 26 alpha one tick earlier (101, 171); task 23 draws its creation frame and its second coefficient is an independent ramp (185); palette task 63 with interval 0 starts one callback later (92); sprite task 11 fade-out (212), sprite task 1 fade (81), sprite task 20 hand fades and animation (270), sprite task 10 second mark's first scale (207, 259), sprite task 6 arc from the FX sine table (155), task 35 copy not drawn on its cleanup callback (50). | 101: 0.57 → 0.00, 185: 0.52 → 0.01, 171: 0.41 → 0.00, 92: 0.81 → 0.00, 270: 0.65 → 0.13 |
+
+### Residuals after `c15`
+
+| Move | Mean stage RMS | Status |
+| --- | ---: | --- |
+| 144 | 1.90 | DeSmuME's OBJ mosaic approximation; an emulator artefact, not reproduced. |
+| Moves with A3I5 particle textures (51 0.74, 417 0.67, 349 0.62, 44 0.59, 157 0.57 and others) | ≤ 0.75 | Only the reference core's three-bit alpha table differs. A scratch build with that table measured 0.047 for the mean of per-move means, with 51 and 44 at 0.00. The app keeps the hardware formula. |
+| 57, 330 | 0.93, 0.56 | Edge pixels of the water column OBJ on ticks 10–26. The affine parameters of task 49 were not confirmed in the decomp. |
+| 184, 137 | 0.91, 0.72 | Single frames of sprite task 7 (184 ticks 28, 36, 42 and the fade). Cause not established. |
+| 134 | 0.91 | Sprite task 2: the spoon's flash cell differs on ticks 54–66 and the end fade is one tick late. Not verified. |
+| 166 | 0.71 | Tick 4 shows a transitional frame in the capture; ticks 20–152 differ by 2–4 every fourth tick. Cause not established. |
+| 343, 100, 269, 270 tick 37 | ≤ 0.56 | Edge pixels of rotated or scaled pictures and single-tick differences without an established cause. |
+| 338 and 413 tick 23 | — | Comparator frame choice (the capture repeats a picture on the first display frame of that tick). |
+| 274 | excluded | The Assist body calls another move; the separate `assist` comparison is authoritative. |
+
+Exports and reports are `app-c15`, `cmp-c15-*` and `c15-ranking.json` under `build/hgss-frame-reference/`.
