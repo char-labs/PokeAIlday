@@ -26,7 +26,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private var petSizeSubscription: AnyCancellable?
     private let petDragHandler = PetDragHandler()
     private lazy var spriteLoader = PokemonSpriteLoader()
-    private lazy var tokenUsageStore = TokenUsageStore()
+    private lazy var tokenUsageStore = TokenUsageStore(analytics: MixpanelAnalyticsRecorder.make())
     private lazy var updates = AppUpdateCoordinator(fetch: AppUpdateCoordinator.networkFetch(
         baseURL: URL(string: Bundle.main.object(forInfoDictionaryKey: "PokeAIldayAPIBaseURL") as? String ?? "https://api.pokeailday.example")!))
 

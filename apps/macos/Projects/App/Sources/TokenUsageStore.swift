@@ -139,7 +139,11 @@ final class TokenUsageStore: TokenUsageViewState {
     private var localSaveBlocked = false
     private static let localOwner = UUID(uuidString: "DA6F4234-13BC-4F97-BC47-301001000001")!
 
-    private func changeLocal(_ change: (inout TrainerGame) -> Void) {
+    private let analytics: any AnalyticsRecorder
+
+    /// `events` derives analytics from the committed transition and runs only after the save succeeds.
+    private func changeLocal(_ change: (inout TrainerGame) -> Void,
+                             events: (_ previous: TrainerGame, _ next: TrainerGame) -> [AnalyticsEvent] = { _, _ in [] }) {
         guard localBattleSteps.isEmpty, !localSaveBlocked, !preparingAppUpdate, !appUpdateBlocked, let localSave else { return }
         var next = game
         change(&next)
@@ -147,11 +151,17 @@ final class TokenUsageStore: TokenUsageViewState {
         do {
             try localSave.save(next)
             connectionIssue = nil
+            let previous = game
             game = next
             observeGrowthNotifications(next)
+            events(previous, next).forEach(analytics.record)
         } catch {
             connectionIssue = "모험을 저장하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인해 주세요. 변경은 적용하지 않았습니다."
         }
+    }
+
+    private static func starterEvents(previous: TrainerGame, next: TrainerGame) -> [AnalyticsEvent] {
+        previous.pokemon.isEmpty && !next.pokemon.isEmpty ? [AnalyticsEvent(name: "starter_selected")] : []
     }
 
     func retryLocalSave() {
@@ -247,8 +257,9 @@ final class TokenUsageStore: TokenUsageViewState {
     private var epochBoundaryPending = false
     private static let gameKey = "trainer-game"
 
-    init(defaults: UserDefaults = .standard, localSaveURL: URL? = nil, notificationTransport: (any GameNotificationTransport)? = nil, reader: LocalTokenUsageReader = LocalTokenUsageReader()) {
+    init(defaults: UserDefaults = .standard, localSaveURL: URL? = nil, notificationTransport: (any GameNotificationTransport)? = nil, reader: LocalTokenUsageReader = LocalTokenUsageReader(), analytics: (any AnalyticsRecorder)? = nil) {
         self.defaults = defaults
+        self.analytics = analytics ?? DisabledAnalyticsRecorder()
         self.reader = reader
         self.notificationTransport = notificationTransport ?? SystemGameNotificationTransport()
         if isLocalOnly {
@@ -277,6 +288,9 @@ final class TokenUsageStore: TokenUsageViewState {
                     }
                     if loaded.recoveredFromBackup { connectionIssue = "저장 파일을 읽지 못해 직전 정상 저장본을 자동으로 복구했습니다." }
                 }
+                // Persist the profile before the first starter so a relaunch keeps the same analytics identity.
+                if game.assignAnalyticsProfileIfNeeded() { try store.save(game) }
+                if let profile = game.analyticsProfile { self.analytics.identify(profile) }
                 guidePokemonID = AdventureOnboardingPolicy.guideID(storedID: defaults.string(forKey: "local-first-pokemon-guide-id"), ownedIDs: game.pokemon.map(\.id))
             } catch {
                 localSaveBlocked = true
@@ -371,7 +385,7 @@ final class TokenUsageStore: TokenUsageViewState {
             reader.readObservation().snapshot.totalTokens
         }.value
         guard game.pokemon.isEmpty else { return }
-        changeLocal { $0.chooseLocalStarter(species, tokenBaseline: baseline) }
+        changeLocal({ $0.chooseLocalStarter(species, tokenBaseline: baseline) }, events: Self.starterEvents)
         guidePokemonID = game.activeID
         defaults.set(game.activeID?.uuidString, forKey: "local-first-pokemon-guide-id")
         refresh()
@@ -382,7 +396,7 @@ final class TokenUsageStore: TokenUsageViewState {
         if isLocalOnly {
             // Selection is the start of growth, not launch or time spent browsing starters.
             let tokenBaseline = reader.readObservation().snapshot.totalTokens
-            changeLocal { $0.chooseLocalStarter(species, tokenBaseline: tokenBaseline) }
+            changeLocal({ $0.chooseLocalStarter(species, tokenBaseline: tokenBaseline) }, events: Self.starterEvents)
             guidePokemonID = game.activeID
             defaults.set(game.activeID?.uuidString, forKey: "local-first-pokemon-guide-id")
             refresh()

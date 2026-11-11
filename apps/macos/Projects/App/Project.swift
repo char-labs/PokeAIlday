@@ -2,7 +2,10 @@ import ProjectDescription
 
 let project = Project(
     name: "PokeAIlday",
-    packages: [.remote(url: "https://github.com/sparkle-project/Sparkle", requirement: .exact("2.10.1"))],
+    packages: [
+        .remote(url: "https://github.com/sparkle-project/Sparkle", requirement: .exact("2.10.1")),
+        .remote(url: "https://github.com/mixpanel/mixpanel-swift", requirement: .exact("7.1.0"))
+    ],
     targets: [
         .target(
             name: "PokeAIlday",
@@ -26,6 +29,7 @@ let project = Project(
                 "SUEnableSystemProfiling": .boolean(false),
                 "LSApplicationCategoryType": .string("public.app-category.utilities"),
                 "PokeAIldayAPIBaseURL": .string("https://api.pokeailday.example"),
+                "PokeAIldayMixpanelToken": .string("$(POKEAILDAY_MIXPANEL_TOKEN)"),
                 "LSUIElement": .boolean(true),
                 "CFBundleURLTypes": .array([
                     .dictionary([
@@ -38,6 +42,7 @@ let project = Project(
             resources: ["Resources/**"],
             dependencies: [
                 .package(product: "Sparkle"),
+                .package(product: "Mixpanel"),
                 .project(target: "AppUpdates", path: "../Platform/AppUpdates"),
                 .project(target: "GameNotifications", path: "../Platform/GameNotifications"),
                 .project(target: "PetDomain", path: "../Domains/Pet/Domain"),
@@ -49,6 +54,11 @@ let project = Project(
                 "CURRENT_PROJECT_VERSION": "1", "MARKETING_VERSION": "0.1.0",
                 "POKEAILDAY_UPDATES_ENABLED": "NO", "POKEAILDAY_UPDATE_FEED_URL": "",
                 "POKEAILDAY_UPDATE_PUBLIC_KEY": "", "POKEAILDAY_UPDATE_ARTIFACT_HOSTS": ""
+            ], configurations: [
+                .debug(name: .debug, settings: ["POKEAILDAY_MIXPANEL_TOKEN": "$(POKEAILDAY_MIXPANEL_TOKEN_DEBUG)"],
+                       xcconfig: "Config/Analytics.xcconfig"),
+                .release(name: .release, settings: ["POKEAILDAY_MIXPANEL_TOKEN": "$(POKEAILDAY_MIXPANEL_TOKEN_RELEASE)"],
+                         xcconfig: "Config/Analytics.xcconfig")
             ])
         ),
         .target(
@@ -57,7 +67,7 @@ let project = Project(
             product: .unitTests,
             bundleId: "com.pokeailday.macos.sync-client-tests",
             deploymentTargets: .macOS("14.0"),
-            sources: ["Sources/GameSyncClient.swift", "Sources/PendingPvpAction.swift", "Sources/PokemonSpriteLoader.swift", "Sources/GameSyncPayloads.swift", "Sources/JSONValue.swift", "Sources/Keychain.swift", "Sources/TokenUsageStore.swift", "Sources/DesktopActivityMonitor.swift", "Tests/**"],
+            sources: ["Sources/GameSyncClient.swift", "Sources/PendingPvpAction.swift", "Sources/PokemonSpriteLoader.swift", "Sources/GameSyncPayloads.swift", "Sources/JSONValue.swift", "Sources/Keychain.swift", "Sources/TokenUsageStore.swift", "Sources/DesktopActivityMonitor.swift", "Sources/AnalyticsEvent.swift", "Sources/AnalyticsRecorder.swift", "Sources/DisabledAnalyticsRecorder.swift", "Tests/**"],
             dependencies: [
                 .project(target: "TokenUsageTracking", path: "../Platform/TokenUsageTracking"),
                 .project(target: "GameNotifications", path: "../Platform/GameNotifications"),

@@ -153,6 +153,8 @@ struct LocalGameRuntimeTests {
         defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
         let store = TokenUsageStore(defaults: defaults, localSaveURL: folder.appendingPathComponent("game.json"), notificationTransport: LocalTestNotificationTransport(), reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")))
         // A file where a directory is needed deterministically fails on any permission setup.
+        // Startup already saved the analytics profile, so clear that folder first.
+        try FileManager.default.removeItem(at: folder)
         try Data("not-a-directory".utf8).write(to: folder)
         store.chooseStarter("Squirtle")
         #expect(store.game.pokemon.isEmpty)

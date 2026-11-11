@@ -1,0 +1,6 @@
+// Mixpanel project tokens are never committed. An ignored local file may define
+// POKEAILDAY_MIXPANEL_TOKEN_DEBUG / _RELEASE; without it analytics stays disabled.
+// See docs/plans/2026-11-11-product-value-metrics-instrumentation.md (E5).
+POKEAILDAY_MIXPANEL_TOKEN_DEBUG =
+POKEAILDAY_MIXPANEL_TOKEN_RELEASE =
+#include? "../../../../../build/analytics.xcconfig"
