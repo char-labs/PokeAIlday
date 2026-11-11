@@ -201,7 +201,8 @@ struct HGSSItemBrowser: View {
             return true
         }
         if key == .cancel || key == .back { onCancel(); return true }
-        if money == nil, key == .left || key == .right {
+        if key == .left || key == .right {
+            if money != nil { changePage(key == .left ? -1 : 1); return true }
             return changePocket(backwards: key == .left)
         }
         if key == .confirm {
@@ -212,7 +213,7 @@ struct HGSSItemBrowser: View {
         case .up, .down, .left, .right, .number:
             guard !visible.isEmpty else { return true }
             let index = visible.firstIndex { $0.id == selected?.id } ?? 0
-            selectedID = visible[money == nil ? GameListNavigation.move(key, index: index, selectable: Array(visible.indices)) : GameGridNavigation.move(key, index: index, count: visible.count)].id
+            selectedID = visible[GameListNavigation.move(key, index: index, selectable: Array(visible.indices))].id
         case .previousPage: changePage(-1)
         case .nextPage: changePage(1)
         case .pocket(let backwards):
@@ -253,7 +254,9 @@ struct HGSSItemBrowser: View {
     }
 
     private func changePage(_ delta: Int) {
-        page = min(max(0, currentPage + delta), pageCount - 1)
+        let next = min(max(0, currentPage + delta), pageCount - 1)
+        guard next != currentPage else { return }
+        page = next
         selectedID = nil
     }
 }

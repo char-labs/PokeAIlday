@@ -55,6 +55,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var showsMainMenu = false
     @State private var destination: PopoverDestination = .party
     @State private var selectedPartyID: UUID?
+    @State private var partyBackSelected = false
     @State private var showsPartySummary = false
     @State private var selectedRecoveryItem: InventoryItem?
     @State private var bagRecoveryOnly = false
@@ -301,6 +302,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             if visible, selectedPartyID == nil { selectedPartyID = store.game.activeID }
             if !visible {
                 selectedPartyID = nil
+                partyBackSelected = false
                 if isEvolving { cancelEvolution() }
             }
         }
@@ -531,7 +533,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
             }
             if selectedRecoveryItem == nil && !usesItemCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas {
-            HGSSPromptBar(text: popoverPrompt) {
+            HGSSPromptBar(text: popoverPrompt, backSelected: usesPartyCanvas && partyBackSelected) {
                     if selectedRecoveryItem != nil { selectedRecoveryItem = nil }
                     else if showsPartySummary { showsPartySummary = false }
                     else { showsMainMenu = true }
@@ -658,11 +660,19 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private func toggleStatusByUser() {
-        if !showsStatus { statusOpenedByUser = true }
+        if !showsStatus {
+            statusOpenedByUser = true
+            showsMainMenu = true
+            showsPartySummary = false
+            selectedRecoveryItem = nil
+            partyBackSelected = false
+            bagRecoveryOnly = false
+        }
         showsStatus.toggle()
     }
 
     private func openPartySummary(_ id: UUID) {
+        partyBackSelected = false
         selectedPartyID = id; showsPartySummary = true
         store.recordDisplay(.panel(.summary, byUser: true))
     }
@@ -699,6 +709,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         menuCursor = PopoverDestination.allCases.firstIndex(of: target) ?? 0
         selectedRecoveryItem = nil
         showsPartySummary = false
+        partyBackSelected = false
         bagRecoveryOnly = false
         battleCursor = 0
         destination = target
@@ -816,11 +827,15 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 return false // StarterBriefcaseView owns exploration and deliberate confirmation.
             } else {
                 let index = members.firstIndex { $0.id == selectedPartyID } ?? 0
-                if key == .confirm { openPartySummary(members[index].id) }
-                else {
+                if key == .confirm {
+                    if partyBackSelected { showsMainMenu = true; partyBackSelected = false }
+                    else { openPartySummary(members[index].id) }
+                } else {
                     switch key {
                     case .up, .down, .left, .right, .number:
-                        selectedPartyID = members[GameGridNavigation.move(key, index: index, count: members.count)].id
+                        let next = GamePartyNavigation.move(key, index: partyBackSelected ? members.count : index, count: members.count)
+                        partyBackSelected = next == members.count
+                        if !partyBackSelected { selectedPartyID = members[next].id }
                     default: return false
                     }
                 }
@@ -989,7 +1004,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         if store.game.pokemon.indices.contains(index) {
             let pokemon = store.game.pokemon[index]
             Button { openPartySummary(pokemon.id) } label: {
-                partyCard(pokemon, isSelected: selectedPartyID == pokemon.id, isLead: index == 0)
+                partyCard(pokemon, isSelected: !partyBackSelected && selectedPartyID == pokemon.id, isLead: index == 0)
             }
             .buttonStyle(.plain)
         } else {

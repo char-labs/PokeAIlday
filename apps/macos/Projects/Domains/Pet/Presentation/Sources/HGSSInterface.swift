@@ -129,6 +129,7 @@ struct HGSSBallMark: View {
 
 struct HGSSPromptBar: View {
     let text: String
+    var backSelected = false
     let onBack: () -> Void
     var body: some View {
         HStack(spacing: HGSS.Metrics.gap) {
@@ -137,7 +138,8 @@ struct HGSSPromptBar: View {
                 .padding(.horizontal, HGSS.Metrics.gap)
                 .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
                 .overlay { HGSSFrame().stroke(Color(red: 0.91, green: 0.64, blue: 0.03), lineWidth: 4) }
-            Button("돌아가기", action: onBack).buttonStyle(HGSSButtonStyle())
+            Button("돌아가기", action: onBack).buttonStyle(HGSSButtonStyle(selected: backSelected))
+                .accessibilityValue(backSelected ? "선택됨" : "")
         }
     }
 }

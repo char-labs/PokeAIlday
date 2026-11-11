@@ -74,6 +74,32 @@ struct GameGridNavigation {
     }
 }
 
+/// The return button follows occupied party slots; empty artwork never receives focus.
+struct GamePartyNavigation {
+    static func move(_ key: GameKey, index: Int, count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        let current = min(max(index, 0), count)
+        if case .number(let number) = key {
+            return (1...count).contains(number) ? number - 1 : current
+        }
+        if current == count {
+            switch key {
+            case .up, .left: return count - 1
+            case .down, .right: return 0
+            default: return current
+            }
+        }
+        switch key {
+        case .left: return current > 0 ? current - 1 : count
+        case .right: return current + 1
+        case .up, .down:
+            let next = GameGridNavigation.move(key, index: current, count: count)
+            return next == current ? count : next
+        default: return current
+        }
+    }
+}
+
 @MainActor
 final class GameKeyboardRouter {
     static let shared = GameKeyboardRouter()

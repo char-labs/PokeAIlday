@@ -53,6 +53,28 @@ struct GameKeyboardTests {
         #expect(GameListNavigation.move(.number(2), index: 0, selectable: [0, 2]) == 0)
     }
 
+    @Test func partyNavigationIncludesReturnAndSkipsEmptySlots() {
+        for count in 1...6 {
+            for direction in [GameKey.left, .right, .up, .down] {
+                var index = 0
+                for _ in 0...count {
+                    index = GamePartyNavigation.move(direction, index: index, count: count)
+                    if index == count { break }
+                }
+                #expect(index == count)
+            }
+            #expect(GamePartyNavigation.move(.up, index: count, count: count) == count - 1)
+            #expect(GamePartyNavigation.move(.left, index: count, count: count) == count - 1)
+            #expect(GamePartyNavigation.move(.down, index: count, count: count) == 0)
+            #expect(GamePartyNavigation.move(.right, index: count, count: count) == 0)
+            #expect(GamePartyNavigation.move(.number(1), index: count, count: count) == 0)
+        }
+        #expect(GamePartyNavigation.move(.down, index: 3, count: 5) == 4)
+        #expect(GamePartyNavigation.move(.right, index: 1, count: 5) == 2)
+        #expect(GamePartyNavigation.move(.number(6), index: 3, count: 3) == 3)
+        #expect(GamePartyNavigation.move(.down, index: 0, count: 0) == 0)
+    }
+
     @MainActor @Test func overlayOwnsInputBeforeTheUnderlyingScreen() {
         let router = GameKeyboardRouter()
         var events: [String] = []
