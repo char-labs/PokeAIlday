@@ -169,7 +169,9 @@ macOS의 첫 포켓몬 진입은 새 모험과 기존 모험 불러오기를 분
 
 획득 안내 대상 개체 UUID는 로컬 `first-pokemon-guide-id`로 보관한다. 완료/나중에 선택 또는 해당 개체가 없는 저장본으로 복원되면 폐기한다. 이는 클라이언트 안내 상태이며 게임 JSON/API에는 추가하지 않는다. [온보딩 스펙](../specs/2026-11-06-first-pokemon-onboarding.md).
 
-## Desktop 동행 활동
+## Desktop 동행 활동 (이전 클라이언트 호환)
+
+현재 macOS 앱은 전면 상태를 수집하거나 heartbeat를 보내지 않는다. 아래 서버 계약은 유지한다. [작업 반응 정책](../specs/2026-11-11-confirmed-agent-activity.md).
 
 `POST /v1/game/activity/desktop`은 인증된 기기에서 provider·활동 초·eventId와 선택적 조우 epochId를 받는다. 대화나 입력 내용은 받지 않는다. `desktop_activity`의 계정별 UTC 일일 합계·부분 시간·연속 기기/시각·최근 CLI 시각을 기존 세이브 잠금 안에서 jOOQ로 갱신한다. XP가 발생하면 기존 성장 서비스/JPA 세이브 및 명령 영수증과 같은 트랜잭션에 저장한다. 최초/오프라인/절전 간격을 보상하지 않는다. 이 카운터는 게임 초기화로 일일 상한을 우회하지 않도록 유지한다. 현재 일반 명령 영수증과 동일한 보존 정책을 사용하며 heartbeat는 최대 15초에 한 번 보낸다.
 
@@ -177,4 +179,4 @@ macOS의 첫 포켓몬 진입은 새 모험과 기존 모험 불러오기를 분
 
 ### 공통 야생 조우 진행
 
-`EncounterActivityService`가 CLI의 신규 credit와 Desktop의 서버 인정 초를 같은 `EncounterProgressPolicy`에 전달한다. typed 세이브의 `encounterXP`, `encounterProgressRemainder`, `encounterProgressVersion`에 정수/분수/카탈로그 버전을 보존한다. `DesktopActivityDecision.acceptedSeconds`는 성장 XP의 일일 상한과 독립적이다. 유효 epoch 및 활동 확인, 계정 잠금, 기존 receipt 트랜잭션 안에서 하나의 조우만 생성한다. Desktop 클라이언트는 epoch 전환 시 관측 기준점을 지워 이전 활동을 다음 조우에 소급하지 않는다.
+`EncounterActivityService`가 CLI의 신규 credit와 Desktop의 서버 인정 초를 같은 `EncounterProgressPolicy`에 전달한다. typed 세이브의 `encounterXP`, `encounterProgressRemainder`, `encounterProgressVersion`에 정수/분수/카탈로그 버전을 보존한다. `DesktopActivityDecision.acceptedSeconds`는 성장 XP의 일일 상한과 독립적이다. 유효 epoch 및 활동 확인, 계정 잠금, 기존 receipt 트랜잭션 안에서 하나의 조우만 생성한다. 이전 Desktop 활동 수집 클라이언트는 epoch 전환 시 관측 기준점을 지워 이전 활동을 다음 조우에 소급하지 않는다.

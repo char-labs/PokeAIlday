@@ -1,5 +1,7 @@
 # Agent Activity Pet Animation Design
 
+> 현재 macOS 앱의 춤과 전면 앱 기반 보상은 [2026-11-11 작업 반응 정책](2026-11-11-confirmed-agent-activity.md)을 따른다. 아래 내용은 이전 정책이며, 서버 호환 동작과 기존 저장값은 보존한다.
+
 > 2026-11-06 변경: Desktop의 활동·성장 제외 문구는 [동행 성장 설계](2026-11-06-desktop-companion-growth.md)로 대체한다. 정확한 Desktop 토큰은 미측정이며, 앱 활성·유휴 기반 춤과 제한된 활동 XP를 지원한다. 아래 기존 설계는 CLI 경로의 기준을 보존한다.
 
 ## Intent

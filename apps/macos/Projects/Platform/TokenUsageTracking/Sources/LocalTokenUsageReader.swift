@@ -16,7 +16,9 @@ public struct TokenUsageObservation: Equatable, Sendable {
 
 public final class LocalTokenUsageReader: @unchecked Sendable {
     private let claudeRoot: URL
-    private let codexRoot: URL
+    private let codexRoots: [URL]
+    private let codexActivity: AgentActivityReader
+    private let claudeActivity: AgentActivityReader
     private let lock = NSLock()
     private var cachedFiles: [URL: CachedFile] = [:]
     private var totalBytesRead = 0
@@ -77,8 +79,23 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         collectionStartedAt: Date = Date()
     ) {
         self.claudeRoot = claudeRoot
-        self.codexRoot = codexRoot
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let defaultRoot = home.appending(path: ".codex/sessions")
+        var roots = [codexRoot]
+        if codexRoot.standardizedFileURL == defaultRoot.standardizedFileURL {
+            roots.append(home.appending(path: "Library/Application Support/orca/codex-runtime-home/home/sessions"))
+        }
+        self.codexRoots = roots
+        self.codexActivity = AgentActivityReader(provider: .codex, roots: roots, collectionStartedAt: collectionStartedAt)
+        self.claudeActivity = AgentActivityReader(provider: .claude, roots: [claudeRoot], collectionStartedAt: collectionStartedAt)
         self.collectionStartedAt = collectionStartedAt
+    }
+
+    public func readAgentActivity() -> AgentActivityObservation {
+        let codex = codexActivity.read()
+        let claude = claudeActivity.read()
+        return AgentActivityObservation(isActive: codex.isActive || claude.isActive,
+            confirmedTokens: codex.confirmedTokens + min(claude.confirmedTokens, Int.max - codex.confirmedTokens))
     }
 
     public func readSnapshot() -> TokenUsageSnapshot {
@@ -90,13 +107,11 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
             baselineSourceKeys.removeAll(keepingCapacity: true)
             var seen = Set<URL>()
             let claude = tokens(in: claudeRoot, seen: &seen, provider: "claude", extractor: claudeTokens(from:))
-            var codex = tokens(in: codexRoot, seen: &seen, provider: "codex", extractor: codexTokens(from:))
-            let orcaRoot = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support/orca/codex-runtime-home/home/sessions")
-            let defaultRoot = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".codex/sessions")
-            if codexRoot.standardizedFileURL == defaultRoot.standardizedFileURL {
-                let orca = tokens(in: orcaRoot, seen: &seen, provider: "codex", extractor: codexTokens(from:))
-                codex = FileRead(totalTokens: codex.totalTokens + orca.totalTokens,
-                                 newlyObservedTokens: codex.newlyObservedTokens + orca.newlyObservedTokens)
+            var codex = FileRead(totalTokens: 0, newlyObservedTokens: 0)
+            for root in codexRoots {
+                let usage = tokens(in: root, seen: &seen, provider: "codex", extractor: codexTokens(from:))
+                codex = FileRead(totalTokens: codex.totalTokens + usage.totalTokens,
+                                 newlyObservedTokens: codex.newlyObservedTokens + usage.newlyObservedTokens)
             }
             let snapshot = TokenUsageSnapshot(
                 claudeTokens: claude.totalTokens,
@@ -205,7 +220,9 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         file.activityAgentId = incompleteFile.activityAgentId
         file.tokens += file.incompleteLineTokens
         file.modifiedAt = modifiedAt
-        if wasReplacedOrTruncated { baselineSourceKeys.formUnion(file.activitySources.keys) }
+        if wasReplacedOrTruncated {
+            baselineSourceKeys.formUnion(file.activitySources.keys)
+        }
         cachedFiles[fileURL] = file
         return FileRead(
             totalTokens: file.tokens,

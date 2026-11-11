@@ -7,6 +7,72 @@ import TokenUsageTracking
 
 @MainActor
 struct LocalGameRuntimeTests {
+    @Test func creditsFinalCodexUsageAfterThePetStopsDancing() async throws {
+        let suite = "confirmed-xp-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        let codex = folder.appendingPathComponent("codex")
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: codex, withIntermediateDirectories: true)
+        let log = codex.appendingPathComponent("session.jsonl")
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: folder.appendingPathComponent("game.json"),
+            notificationTransport: LocalTestNotificationTransport(),
+            reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: codex))
+        store.chooseStarter("Squirtle")
+        let experience = try #require(store.game.active?.progression.profile.experience)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        func event(_ payload: String) -> Data {
+            Data(("{\"type\":\"event_msg\",\"timestamp\":\"\(formatter.string(from: Date()))\",\"payload\":{\(payload)}}\n").utf8)
+        }
+        try event(#""type":"task_started","turn_id":"turn""#).write(to: log)
+        store.start()
+        for _ in 0..<60 where !store.isAgentActive { try await Task.sleep(for: .milliseconds(50)) }
+        try #require(store.isAgentActive)
+        let handle = try FileHandle(forWritingTo: log)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        try handle.write(contentsOf: event(#""type":"task_complete","turn_id":"turn""#))
+        for _ in 0..<60 where store.isAgentActive { try await Task.sleep(for: .milliseconds(50)) }
+        try #require(!store.isAgentActive)
+        #expect(store.game.active?.progression.profile.experience == experience)
+        try handle.write(contentsOf: event(#""type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"output_tokens":0},"last_token_usage":{"input_tokens":1000,"output_tokens":0}}"#))
+        for _ in 0..<60 where store.game.active?.progression.profile.experience == experience { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(!store.isAgentActive)
+        #expect(store.game.active?.progression.profile.experience == experience + 1)
+    }
+
+    @Test func dancesForCodexTurnWithoutUsageAndStopsOnCancellation() async throws {
+        let suite = "confirmed-activity-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        let codex = folder.appendingPathComponent("codex")
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: codex, withIntermediateDirectories: true)
+        let log = codex.appendingPathComponent("session.jsonl")
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: folder.appendingPathComponent("game.json"),
+            notificationTransport: LocalTestNotificationTransport(),
+            reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: codex))
+        store.chooseStarter("Squirtle")
+        let experience = try #require(store.game.active?.progression.profile.experience)
+        let timestamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(1))
+        func event(_ type: String) -> Data {
+            Data(("{\"type\":\"event_msg\",\"timestamp\":\"\(timestamp)\",\"payload\":{\"type\":\"\(type)\",\"turn_id\":\"turn-1\"}}\n").utf8)
+        }
+        try event("task_started").write(to: log)
+        store.start()
+        for _ in 0..<60 where !store.isAgentActive { try await Task.sleep(for: .milliseconds(50)) }
+        try #require(store.isAgentActive)
+        let handle = try FileHandle(forWritingTo: log)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        try handle.write(contentsOf: event("turn_aborted"))
+        for _ in 0..<60 where store.isAgentActive { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(!store.isAgentActive)
+        #expect(store.game.active?.progression.profile.experience == experience)
+        #expect(store.game.encounterXP == 0)
+    }
+
     @Test func preparedStarterIsSavedOnceAndFinishesBusyState() async throws {
         let suite = "prepared-starter-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))

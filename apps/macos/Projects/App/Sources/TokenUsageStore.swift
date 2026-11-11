@@ -45,7 +45,6 @@ final class TokenUsageStore: TokenUsageViewState {
         accountOperationInFlight = true
         defer { accountOperationInFlight = false }
         do {
-            desktopActivity.reset()
             try activityOutbox?.suspendCollection()
             try await syncClient.endAccountSession(deletingAccount: deletingAccount)
             if deletingAccount {
@@ -274,15 +273,14 @@ final class TokenUsageStore: TokenUsageViewState {
         panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            var restored = try localSave.decode(Data(contentsOf: url)).game
-            // The imported Mac's token counter is not this Mac's counter.
-            restored.establishTokenBaseline(reader.readObservation().snapshot.totalTokens, resetsGrowth: false)
+            let restored = try localSave.decode(Data(contentsOf: url)).game
+            let baseline = reader.readAgentActivity().confirmedTokens
             try localSave.restore(restored)
+            appliedAgentTokens = baseline
             localSaveBlocked = false
             connectionIssue = nil
             game = restored
             hasEstablishedTokenBaseline = true
-            desktopActivity.reset()
             dismissFirstPokemonGuide()
             accountMessage = "백업을 복원했습니다."
         } catch { accountMessage = "호환되는 로컬 백업이 아닙니다. 현재 모험은 그대로 유지했습니다." }
@@ -309,9 +307,10 @@ final class TokenUsageStore: TokenUsageViewState {
     private var sendRequests: [UUID: UUID] = [:]
     private var notificationOpenID = UUID()
     private var notificationTask: Task<Void, Never>?
+    private var appliedAgentTokens = 0
+    private var nextAgentSaveRetry = Date.distantPast
+    private var agentActivityTask: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
-    private var activityWindow = AgentActivityWindow()
-    private let desktopActivity = DesktopActivityMonitor()
     private var hasEstablishedTokenBaseline = false
     private var refreshCount = 0
     private var activityOutbox: ActivityOutbox?
@@ -399,10 +398,18 @@ final class TokenUsageStore: TokenUsageViewState {
         }
     }
 
-    deinit { refreshTask?.cancel(); notificationTask?.cancel() }
+    deinit { agentActivityTask?.cancel(); refreshTask?.cancel(); notificationTask?.cancel() }
 
     func start() {
-        guard refreshTask == nil else { return }
+        guard agentActivityTask == nil else { return }
+        let reader = reader
+        agentActivityTask = Task.detached(priority: .userInitiated) { [weak self] in
+            while !Task.isCancelled {
+                let activity = reader.readAgentActivity()
+                await self?.applyAgentActivity(activity)
+                try? await Task.sleep(for: .milliseconds(350))
+            }
+        }
         (notificationTransport as? SystemGameNotificationTransport)?.onOpen = { [weak self] id in self?.gameNotifications.open(id) }
         gameNotifications.onOpen = { [weak self] route in Task { await self?.openGameNotification(route) } }
         if isLocalOnly {
@@ -412,14 +419,6 @@ final class TokenUsageStore: TokenUsageViewState {
                 guard let self else { return }
                 await self.refreshNotificationPermission(request: true)
                 await self.gameNotifications.observe(game: initial, accountId: Self.localOwner)
-            }
-            refresh()
-            refreshTask = Task { [weak self] in
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(2))
-                    guard !Task.isCancelled else { return }
-                    self?.refresh()
-                }
             }
             return
         }
@@ -457,24 +456,24 @@ final class TokenUsageStore: TokenUsageViewState {
         defer { gameCommandInFlight = false }
         let reader = reader
         let baseline = await Task.detached(priority: .userInitiated) {
-            reader.readObservation().snapshot.totalTokens
+            reader.readAgentActivity().confirmedTokens
         }.value
         guard game.pokemon.isEmpty else { return }
-        changeLocal { $0.chooseLocalStarter(species, tokenBaseline: baseline) }
+        let result = changeLocal { $0.chooseLocalStarter(species, tokenBaseline: 0) }
+        if result == .saved { appliedAgentTokens = baseline }
         guidePokemonID = game.activeID
         defaults.set(game.activeID?.uuidString, forKey: "local-first-pokemon-guide-id")
-        refresh()
     }
 
     func chooseStarter(_ species: String) {
         guard canChooseStarter else { return }
         if isLocalOnly {
             // Selection is the start of growth, not launch or time spent browsing starters.
-            let tokenBaseline = reader.readObservation().snapshot.totalTokens
-            changeLocal { $0.chooseLocalStarter(species, tokenBaseline: tokenBaseline) }
+            let baseline = reader.readAgentActivity().confirmedTokens
+            let result = changeLocal { $0.chooseLocalStarter(species, tokenBaseline: 0) }
+            if result == .saved { appliedAgentTokens = baseline }
             guidePokemonID = game.activeID
             defaults.set(game.activeID?.uuidString, forKey: "local-first-pokemon-guide-id")
-            refresh()
             return
         }
         game.chooseStarter(species)
@@ -674,8 +673,25 @@ final class TokenUsageStore: TokenUsageViewState {
         refreshSyncPresentation()
     }
 
+    private func applyAgentActivity(_ activity: AgentActivityObservation) {
+        guard !Task.isCancelled, !preparingAppUpdate else { return }
+        if activity.isActive != isAgentActive { isAgentActive = activity.isActive }
+        guard isLocalOnly, game.activeID != nil, activity.confirmedTokens > appliedAgentTokens,
+              Date() >= nextAgentSaveRetry else { return }
+        let delta = activity.confirmedTokens - appliedAgentTokens
+        let previousEncounter = game.pendingEncounter?.pokemon.id
+        let result = changeLocal { next in
+            let baseline = max(0, next.processedTokens)
+            if next.processedTokens < 0 { next.establishTokenBaseline(baseline, resetsGrowth: false) }
+            _ = next.applyTokens(baseline + min(delta, Int.max - baseline))
+        }
+        if result == .saved || result == .unchanged { appliedAgentTokens = activity.confirmedTokens }
+        if result == .failed { nextAgentSaveRetry = Date().addingTimeInterval(2) }
+        if let id = game.pendingEncounter?.pokemon.id, id != previousEncounter { showEncounterNotification(id: id) }
+    }
+
     private func refresh() {
-        guard !preparingAppUpdate, !tokenScan.isRunning else { return }
+        guard !isLocalOnly, !preparingAppUpdate, !tokenScan.isRunning else { return }
         let reader = reader
         // A scan spanning an unconfirmed/new epoch can award growth, never a new encounter.
         let observedEpochId = epochBoundaryPending ? nil : confirmedEncounterEpoch
@@ -686,28 +702,10 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     private func apply(observation: TokenUsageObservation, observedEpochId: String?) {
-        guard !preparingAppUpdate, !localSaveBlocked, !appUpdateBlocked, localBattleSteps.isEmpty else { return }
-        desktopActivity.observe(cliObserved: observation.newlyObservedTokens > 0,
-            enabled: !appUpdateBlocked && game.battle == nil && pvpBattle?.isActive != true)
-        if isLocalOnly {
-            activityWindow.record(newlyObservedTokens: observation.newlyObservedTokens)
-            isAgentActive = activityWindow.isActive() || desktopActivity.isActive
-            let first = !hasEstablishedTokenBaseline
-            hasEstablishedTokenBaseline = true
-            let heartbeat = desktopActivity.heartbeat()
-            let oldEncounter = game.pendingEncounter?.pokemon.id
-            changeLocal { next in
-                if first && next.processedTokens < 0 { next.establishTokenBaseline(observation.snapshot.totalTokens, resetsGrowth: false) }
-                _ = next.applyTokens(observation.snapshot.totalTokens)
-                if let heartbeat { next.applyDesktopActivity(seconds: heartbeat.seconds) }
-            }
-            if let id = game.pendingEncounter?.pokemon.id, id != oldEncounter { showEncounterNotification(id: id) }
-            return
-        }
+        guard !preparingAppUpdate else { return }
+        guard !localSaveBlocked, !appUpdateBlocked, localBattleSteps.isEmpty else { return }
         latestActivitySources = observation.activitySources
         if game.activitySyncVersion == 1 {
-            activityWindow.record(newlyObservedTokens: observation.newlyObservedTokens)
-            isAgentActive = activityWindow.isActive() || desktopActivity.isActive
             if syncClient.isSignedIn, !accountOperationInFlight, !syncClient.hasPendingConflict, let accountId = syncClient.accountIdentifier {
                 do {
                     guard let activityOutbox else { activityQueueFailure = true; refreshSyncPresentation(); return }
@@ -722,16 +720,13 @@ final class TokenUsageStore: TokenUsageViewState {
             return
         }
         guard !gameCommandInFlight, !accountOperationInFlight else { return }
-        if hasEstablishedTokenBaseline {
-            activityWindow.record(newlyObservedTokens: observation.newlyObservedTokens)
-        } else {
+        if !hasEstablishedTokenBaseline {
             hasEstablishedTokenBaseline = true
             let resetsGrowth = !UserDefaults.standard.bool(forKey: "tokenGrowthPolicyV2")
             game.establishTokenBaseline(observation.snapshot.totalTokens, resetsGrowth: resetsGrowth)
             save()
             UserDefaults.standard.set(true, forKey: "tokenGrowthPolicyV2")
         }
-        isAgentActive = activityWindow.isActive() || desktopActivity.isActive
 
         let previousGame = game
         _ = game.applyTokens(observation.snapshot.totalTokens, createsLocalEncounter: false)
@@ -753,6 +748,8 @@ final class TokenUsageStore: TokenUsageViewState {
 
     func prepareForAppUpdate() async throws {
         preparingAppUpdate = true
+        isAgentActive = false
+        agentActivityTask?.cancel(); agentActivityTask = nil
         refreshTask?.cancel(); refreshTask = nil
         tokenScan.cancel()
         let deadline = Date().addingTimeInterval(10)
@@ -949,10 +946,6 @@ final class TokenUsageStore: TokenUsageViewState {
                 try activityOutbox?.acknowledge(accountId: accountId, batchId: batch.batchId)
                 updateActivityPreview(accountId: accountId)
             }
-            if !gameCommandInFlight, let heartbeat = desktopActivity.heartbeat() {
-                let state = try await syncClient.uploadDesktopActivity(provider: heartbeat.provider, seconds: heartbeat.seconds, epochId: game.encounterEpochId)
-                try adoptSharedState(state)
-            }
             if let state = try await syncClient.pollGameSave(), !gameCommandInFlight {
                 try adoptSharedState(state)
             }
@@ -960,7 +953,6 @@ final class TokenUsageStore: TokenUsageViewState {
                 performGameCommand("claimEncounterNotification")
             }
         } catch {
-            desktopActivity.reset()
             syncClient.reportActivitySyncFailure()
         }
     }
@@ -969,7 +961,6 @@ final class TokenUsageStore: TokenUsageViewState {
         let previousEncounterID = game.pendingEncounter?.pokemon.id
         game = try JSONDecoder().decode(TrainerGame.self, from: state)
         if confirmedEncounterEpoch != game.encounterEpochId {
-            desktopActivity.reset()
             confirmedEncounterEpoch = game.encounterEpochId
             epochBoundaryPending = true
         }

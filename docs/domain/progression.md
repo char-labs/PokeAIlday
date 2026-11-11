@@ -10,8 +10,6 @@
 
 세부 출처·게임 정책·미완료 항목은 [PRODUCT_POLICY_BACKLOG](../PRODUCT_POLICY_BACKLOG.md)를 따른다. 온라인 동기화는 이 규칙을 서버에서 재검증하지만, 원시 로그를 받지 않는다.
 
-## Desktop 동행 XP
+## Desktop 작업 반응
 
-[동행 성장 정책](../specs/2026-11-06-desktop-companion-growth.md)에 따라 Claude Desktop·ChatGPT 앱의 활성/유휴 신호로 별도 XP를 지급한다. 기본 60초당 1 XP, 계정당 UTC 하루 60 XP이며 토큰 성장 비용 공식을 적용하지 않는다. 기존 잔여 토큰·레벨·진화·기술 학습을 보존한다. 온라인 연속 heartbeat로만 인정하며 초기/단절/기기 변경은 기준점을 다시 잡는다. 전투 중에는 수집하지 않는다. 인정된 동행 활동 시간은 [잦은 야생 조우 정책](../specs/2026-11-06-frequent-wild-encounters.md)에 따라 조우 게이지도 올린다.
-
-CLI 양수 활동이 관측되면 동행 부분 시간을 버리고 120초 억제한다. 지연 로그의 과거 실제 작업 시간과 완전한 대응은 불가능하다. 로컬 신호를 조작 불가능한 증명으로 취급하지 않는다. 서버 설정 `pokeailday.desktop-activity.seconds-per-xp`, `daily-xp-limit`, `cli-cooldown-seconds`로 밸런스를 변경하며 기존 확정 XP는 재계산하지 않는다.
+[작업 반응 정책](../specs/2026-11-11-confirmed-agent-activity.md)에 따라 앱 전면 상태·입력 유휴 시간은 XP와 조우 진행에 반영하지 않는다. 저장된 XP와 조우 진행은 보존한다. 이전 클라이언트용 [서버 정책](../specs/2026-11-06-desktop-companion-growth.md)은 호환을 위해 유지한다.

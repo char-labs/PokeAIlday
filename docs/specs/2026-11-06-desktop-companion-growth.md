@@ -1,5 +1,7 @@
 # Desktop 동행 성장
 
+> 현재 macOS 앱의 춤과 전면 앱 기반 보상은 [2026-11-11 작업 반응 정책](2026-11-11-confirmed-agent-activity.md)을 따른다. 아래 내용은 이전 정책이며, 서버 호환 동작과 기존 저장값은 보존한다.
+
 Status: Verified (feature automated checks; repository-wide unrelated failures recorded in plan)
 Last verified against code: 2026-11-06
 

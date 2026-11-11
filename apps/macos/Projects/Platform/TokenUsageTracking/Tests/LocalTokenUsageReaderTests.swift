@@ -3,6 +3,153 @@ import Testing
 @testable import TokenUsageTracking
 
 struct LocalTokenUsageReaderTests {
+    @Test func claudeTurnSurvivesAnOversizedTranscriptRow() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let reader = LocalTokenUsageReader(claudeRoot: root, codexRoot: root.appending(path: "none"),
+            collectionStartedAt: Date().addingTimeInterval(-2))
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        let file = root.appending(path: "session.jsonl")
+        let prompt = "{\"type\":\"user\",\"timestamp\":\"\(stamp)\",\"promptId\":\"p\",\"turnOrigin\":\"sdk\"}\n"
+        let hugeRow = "{\"type\":\"attachment\",\"data\":\"" + String(repeating: "x", count: 1_300_000) + "\"}\n"
+        let reply = "{\"type\":\"assistant\",\"timestamp\":\"\(stamp)\",\"message\":{\"id\":\"reply\",\"stop_reason\":\"end_turn\",\"usage\":{\"input_tokens\":10,\"output_tokens\":20}}}\n"
+        try (prompt + hugeRow + reply).write(to: file, atomically: true, encoding: .utf8)
+        #expect(reader.readAgentActivity().isActive)
+        for _ in 0..<5 { _ = reader.readAgentActivity() }
+        let done = reader.readAgentActivity()
+        #expect(!done.isActive)
+        #expect(done.confirmedTokens == 30)
+    }
+
+    @Test func claudePromptCreditsWorkAndLateUsageWithoutRestartingDance() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appending(path: "claude.jsonl")
+        let now = Date()
+        let reader = LocalTokenUsageReader(claudeRoot: root, codexRoot: root.appending(path: "none"),
+            collectionStartedAt: now.addingTimeInterval(-60))
+        func record(_ fields: String, secondsAgo: TimeInterval) -> String {
+            let stamp = ISO8601DateFormatter().string(from: now.addingTimeInterval(-secondsAgo))
+            return "{\"timestamp\":\"\(stamp)\",\(fields)}\n"
+        }
+        func assistant(_ id: String, _ output: Int, reason: String, secondsAgo: TimeInterval) -> String {
+            record("""
+            "type":"assistant","message":{"id":"\(id)","stop_reason":"\(reason)","usage":{"input_tokens":10,"output_tokens":\(output),"cache_read_input_tokens":99999}}
+            """, secondsAgo: secondsAgo)
+        }
+        try (record(#""type":"user","promptId":"notify","turnOrigin":"task_notification","promptSource":"system""#, secondsAgo: 14)
+            + assistant("unconfirmed", 9000, reason: "end_turn", secondsAgo: 13))
+            .write(to: file, atomically: true, encoding: .utf8)
+        #expect(!reader.readAgentActivity().isActive)
+        #expect(reader.readAgentActivity().confirmedTokens == 0)
+        let handle = try FileHandle(forWritingTo: file)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        func append(_ text: String) throws { try handle.write(contentsOf: Data(text.utf8)) }
+        try append(record(#""type":"user","promptId":"work","turnOrigin":"human","promptSource":"typed""#, secondsAgo: 11))
+        #expect(reader.readAgentActivity().isActive)
+        try append(assistant("tool", 100, reason: "tool_use", secondsAgo: 10)
+            + record(#""type":"user","promptId":"work","toolUseResult":{}"#, secondsAgo: 9))
+        #expect(reader.readAgentActivity().confirmedTokens == 110)
+        #expect(reader.readAgentActivity().isActive)
+        try append(assistant("final", 200, reason: "end_turn", secondsAgo: 4))
+        #expect(!reader.readAgentActivity().isActive)
+        try append(assistant("final", 250, reason: "end_turn", secondsAgo: 3)
+            + assistant("final", 250, reason: "end_turn", secondsAgo: 2))
+        #expect(!reader.readAgentActivity().isActive)
+        #expect(reader.readAgentActivity().confirmedTokens == 370)
+    }
+
+    @Test func onlyCreditsConfirmedTurnUsageIncludingItsFinalRecord() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appending(path: "session.jsonl")
+        let now = Date()
+        let reader = LocalTokenUsageReader(claudeRoot: root.appending(path: "none"), codexRoot: root,
+            collectionStartedAt: now.addingTimeInterval(-40))
+        func event(_ fields: String, secondsAgo: TimeInterval) -> String {
+            let stamp = ISO8601DateFormatter().string(from: now.addingTimeInterval(-secondsAgo))
+            return "{\"type\":\"event_msg\",\"timestamp\":\"\(stamp)\",\"payload\":{\(fields)}}\n"
+        }
+        func usage(_ total: Int, _ last: Int, secondsAgo: TimeInterval) -> String {
+            event("""
+            "type":"token_count","info":{"total_token_usage":{"input_tokens":\(total),"output_tokens":0},"last_token_usage":{"input_tokens":\(last),"output_tokens":0}}
+            """, secondsAgo: secondsAgo)
+        }
+        let log = usage(8_000, 8_000, secondsAgo: 16)
+            + event(#""type":"task_started","turn_id":"turn""#, secondsAgo: 15)
+            + usage(9_000, 1_000, secondsAgo: 14)
+            + event(#""type":"task_complete","turn_id":"turn""#, secondsAgo: 12)
+            + usage(10_000, 1_000, secondsAgo: 10)
+            + usage(10_000, 1_000, secondsAgo: 9)
+            + usage(14_000, 4_000, secondsAgo: 1)
+        try log.write(to: file, atomically: true, encoding: .utf8)
+        let observation = reader.readAgentActivity()
+        #expect(!observation.isActive)
+        #expect(observation.confirmedTokens == 2_000)
+        #expect(reader.readAgentActivity().confirmedTokens == 2_000)
+    }
+
+    @Test func activeTurnIsReadFromRecentTailBeforeAnyUsageScan() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let reader = LocalTokenUsageReader(claudeRoot: root.appending(path: "none"), codexRoot: root)
+        let file = root.appending(path: "session.jsonl")
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let timestamp = formatter.string(from: Date())
+        let start = "{\"type\":\"event_msg\",\"timestamp\":\"\(timestamp)\",\"payload\":{\"type\":\"task_started\",\"turn_id\":\"fresh\"}}"
+        try (String(repeating: "x", count: 2_000_000) + "\n" + start).write(to: file, atomically: true, encoding: .utf8)
+        #expect(!reader.readAgentActivity().isActive)
+        let handle = try FileHandle(forWritingTo: file)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data("\n".utf8))
+        #expect(reader.readAgentActivity().isActive)
+        #expect(reader.bytesRead == 0)
+    }
+
+    @Test func codexTurnTrackingIgnoresOldOrCompletedWorkAndKeepsParallelTurns() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let now = Date()
+        let reader = LocalTokenUsageReader(claudeRoot: root.appending(path: "none"), codexRoot: root,
+            collectionStartedAt: now.addingTimeInterval(-120))
+        func event(_ kind: String, _ id: String, _ date: Date = Date()) -> String {
+            let stamp = ISO8601DateFormatter().string(from: date)
+            return "{\"type\":\"event_msg\",\"timestamp\":\"\(stamp)\",\"payload\":{\"type\":\"\(kind)\",\"turn_id\":\"\(id)\"}}\n"
+        }
+        let first = root.appending(path: "first.jsonl")
+        let second = root.appending(path: "second.jsonl")
+        try (event("task_started", "historic", now.addingTimeInterval(-130))
+            + event("task_started", "stale", now.addingTimeInterval(-90))
+            + event("task_started", "done") + event("task_complete", "done"))
+            .write(to: first, atomically: true, encoding: .utf8)
+        try #"{"type":"token_usage_record","payload":{"usage":{"total_tokens":250}}}"#
+            .write(to: second, atomically: true, encoding: .utf8)
+        let idle = reader.readObservation()
+        #expect(!reader.readAgentActivity().isActive)
+        #expect(idle.snapshot.codexTokens == 250)
+        func append(_ line: String, to file: URL) throws {
+            let handle = try FileHandle(forWritingTo: file)
+            defer { try? handle.close() }
+            try handle.seekToEnd()
+            try handle.write(contentsOf: Data(line.utf8))
+        }
+        try append(event("task_started", "one"), to: first)
+        try append("\n" + event("task_started", "two"), to: second)
+        #expect(reader.readAgentActivity().isActive)
+        try append(event("task_complete", "one"), to: first)
+        #expect(reader.readAgentActivity().isActive)
+        try append(event("turn_aborted", "two"), to: second)
+        #expect(!reader.readAgentActivity().isActive)
+    }
+
     @Test func largeUnfinishedRecordIsCompletedWithoutDiscardingUsageOrReplayingBytes() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

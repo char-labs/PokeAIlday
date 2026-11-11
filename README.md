@@ -1,17 +1,9 @@
 # PokeAIlday
 
-PokeAIlday is an unofficial, non-commercial macOS Pokémon fan pet for Claude
-and ChatGPT users, reacting to AI work and growing through token and companion activity. It is a monorepo containing the local-first macOS app,
+PokeAIlday is an unofficial, non-commercial macOS Pokémon fan pet that dances and grows with confirmed Claude Code and Codex work. It is a monorepo containing the local-first macOS app,
 its future static landing page, and a server foundation for later releases.
 
-The macOS app reads only local token-count fields from Claude Code and Codex
-CLI session logs. It does not upload, store, or display prompt/response
-content. Desktop companion activity can separately earn capped XP locally;
-conversation tokens in Claude Desktop and ChatGPT consumer apps are not
-automatically measured or converted into XP. Recursive session scanning
-includes independently logged Claude Code/Codex CLI subagents and parallel
-sessions, while each file is incrementally read to prevent rereading the same
-records.
+The macOS app reads Claude Code and Codex turn events and token counts locally. Tokens associated with a confirmed turn contribute to XP, including its final usage recorded shortly after completion. Opening Claude Desktop, ChatGPT, or Codex leaves the pet idle. Prompt and response content stays private.
 
 The approved future boundary keeps single-player progression, encounters and battles on the client; the server handles accounts, casual PvP, trading and cloud saves/synchronization. Local Pokémon may enter casual online play. Snapshot-choice and concurrent-progress-merge synchronization remain alternatives under review. See the [responsibility spec](docs/specs/2026-11-09-client-server-responsibilities.md) and [server design draft](docs/specs/2026-11-09-online-services-design.md). This does not enable online features in the current app.
 
@@ -42,7 +34,7 @@ the evolved species' level-up move.
 
 The current domain rule set includes the requested example: Charmeleon can
 evolve into Charizard at level 36, and accepting that evolution learns Wing
-Attack. CLI growth uses an increasing token cost per XP (`1,000 × level² / 25`, starting at level 5), with no daily CLI cap. Desktop activity earns 1 XP per accepted minute, capped at 60 XP per UTC day.
+Attack. CLI growth uses an increasing token cost per XP (`1,000 × level² / 25`, starting at level 5), with no daily CLI cap.
 
 ## Repository structure
 

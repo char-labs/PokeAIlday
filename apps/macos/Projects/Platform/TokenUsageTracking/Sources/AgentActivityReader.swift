@@ -1,0 +1,264 @@
+import Foundation
+
+public struct AgentActivityObservation: Sendable {
+    public let isActive: Bool
+    /// Eligible tokens observed since this reader was created.
+    public let confirmedTokens: Int
+}
+
+/// Reads recent turn events independently of the potentially large usage scan.
+final class AgentActivityReader {
+    private static let silenceLimit: TimeInterval = 60
+    private static let finalUsageGrace: TimeInterval = 5
+    private static let maximumRead = 512 * 1024
+    enum Provider { case codex, claude }
+
+    private let provider: Provider
+    private let roots: [URL]
+    private let collectionStartedAt: Date
+    private let lock = NSLock()
+    private var confirmedTokens = 0
+    private var claudeUsage: [URL: [String: Int]] = [:]
+    private var cumulativeUsage: [URL: Int] = [:]
+    private var files: [URL: Session] = [:]
+    private let preciseTimestamp: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+    private let timestamp = ISO8601DateFormatter()
+
+    private struct Session {
+        let fileNumber: UInt64
+        let size: Int
+        let modifiedAt: Date
+        var offset: Int
+        var discardingLine = false
+        var hasUnreadBytes = false
+        var turns: [String: Date] = [:]
+        var completed: [String: Date] = [:]
+    }
+
+    init(provider: Provider, roots: [URL], collectionStartedAt: Date) {
+        self.provider = provider
+        self.roots = roots
+        self.collectionStartedAt = collectionStartedAt
+    }
+
+    func read(now: Date = Date()) -> AgentActivityObservation {
+        lock.withLock {
+            let cutoff = max(collectionStartedAt, now.addingTimeInterval(-Self.silenceLimit))
+            let keys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey]
+            var recent: [URL: Session] = [:]
+            for root in roots {
+                guard let entries = FileManager.default.enumerator(at: root, includingPropertiesForKeys: Array(keys),
+                    options: [.skipsHiddenFiles]) else { continue }
+                for case let url as URL in entries where url.pathExtension == "jsonl" {
+                    guard let values = try? url.resourceValues(forKeys: keys), values.isRegularFile == true,
+                          let modifiedAt = values.contentModificationDate, modifiedAt >= cutoff else { continue }
+                    recent[url] = readSession(url, now: now)
+                }
+            }
+            files = recent
+            let isActive = recent.values.contains { session in
+                session.turns.values.contains { $0 > now.addingTimeInterval(-Self.silenceLimit) }
+            }
+            return AgentActivityObservation(isActive: isActive, confirmedTokens: confirmedTokens)
+        }
+    }
+
+    private func readSession(_ url: URL, now: Date) -> Session? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let number = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value,
+              let size = (attributes[.size] as? NSNumber)?.intValue,
+              let modifiedAt = attributes[.modificationDate] as? Date else { return nil }
+        let cached = files[url]
+        if let cached, cached.fileNumber == number, cached.size == size, cached.modifiedAt == modifiedAt,
+           !cached.hasUnreadBytes {
+            return cached
+        }
+        let previous = cached.flatMap { $0.fileNumber == number && size >= $0.size
+            && (size > $0.size || modifiedAt == $0.modifiedAt) ? $0 : nil }
+        let createdAt = attributes[.creationDate] as? Date
+        let recentFile = provider == .claude && createdAt.map { $0 >= collectionStartedAt } == true
+        let initialTail = provider == .claude ? 4 * Self.maximumRead : Self.maximumRead
+        let offset = previous?.offset ?? (recentFile ? 0 : max(0, size - initialTail))
+        var session = Session(fileNumber: number, size: size, modifiedAt: modifiedAt, offset: offset)
+        guard size > offset, let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        let count = min(size - offset, Self.maximumRead)
+        session.hasUnreadBytes = offset + count < size
+        guard (try? handle.seek(toOffset: UInt64(offset))) != nil,
+              let data = try? handle.read(upToCount: count), data.count == count else { return nil }
+
+        var start = data.startIndex
+        session.turns = previous?.turns ?? [:]
+        session.completed = previous?.completed ?? [:]
+        if previous?.discardingLine == true || (previous == nil && offset > 0) {
+            guard let newline = data.firstIndex(of: 10) else {
+                session.offset += data.count
+                session.discardingLine = true
+                return session
+            }
+            start = data.index(after: newline)
+        }
+        while let newline = data[start...].firstIndex(of: 10) {
+            let line = data[start..<newline]
+            autoreleasepool {
+                switch provider {
+                case .codex:
+                    if line.range(of: Data("\"event_msg\"".utf8)) != nil {
+                        recordCodex(line, at: url, now: now, session: &session)
+                    }
+                case .claude:
+                    if Self.claudeRowMarkers.contains(where: { line.range(of: $0) != nil }) {
+                        recordClaude(line, at: url, now: now, session: &session)
+                    }
+                }
+            }
+            start = data.index(after: newline)
+        }
+        session.completed = session.completed.filter { now.timeIntervalSince($0.value) <= Self.finalUsageGrace }
+        session.turns = session.turns.filter { now.timeIntervalSince($0.value) < Self.silenceLimit }
+        if start == data.startIndex, count == Self.maximumRead {
+            // Skip an oversized JSONL row in chunks without losing the preceding turn.
+            session.offset += count
+            session.discardingLine = true
+        } else {
+            session.offset += start
+        }
+        return session
+    }
+
+    private func recordCodex(_ line: Data, at url: URL, now: Date, session: inout Session) {
+        guard let row = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+              row["type"] as? String == "event_msg",
+              let payload = row["payload"] as? [String: Any], let kind = payload["type"] as? String else { return }
+        let id = payload["turn_id"] as? String
+        let date = (row["timestamp"] as? String).flatMap {
+            preciseTimestamp.date(from: $0) ?? timestamp.date(from: $0)
+        }
+        if kind == "task_complete" || kind == "turn_aborted" {
+            if let id, let last = session.turns.removeValue(forKey: id), kind == "task_complete",
+               let date, date >= last, date.timeIntervalSince(last) < Self.silenceLimit {
+                session.completed[id] = date
+            }
+            return
+        }
+
+        if kind == "token_count", let info = payload["info"] as? [String: Any],
+           let total = effectiveTokens(info["total_token_usage"]) {
+            let previous = cumulativeUsage[url]
+            cumulativeUsage[url] = max(previous ?? 0, total)
+            if let date, date >= collectionStartedAt, date.timeIntervalSince(now) <= 2,
+               isEligibleUsage(at: date, turnID: id, session: session) {
+                // If the previous cumulative count is outside the bounded tail, only the
+                // reported last increment can belong to this turn.
+                let delta = previous.map { max(0, total - $0) } ?? 0
+                let last = effectiveTokens(info["last_token_usage"])
+                let earned = previous == nil ? min(last ?? 0, total) : min(delta, last ?? delta)
+                confirmedTokens += min(earned, Int.max - confirmedTokens)
+            }
+        }
+
+        guard let date, date >= collectionStartedAt, date.timeIntervalSince(now) <= 2 else { return }
+        if kind == "task_started", let id, !id.isEmpty {
+            session.turns[id] = date
+        } else if let turnID = id ?? (session.turns.count == 1 ? session.turns.keys.first : nil),
+                  let last = session.turns[turnID], date >= last, date.timeIntervalSince(last) < Self.silenceLimit {
+            session.turns[turnID] = date
+        }
+    }
+
+    private func isEligibleUsage(at date: Date, turnID: String?, session: Session) -> Bool {
+        if let turnID {
+            if let started = session.turns[turnID], date >= started, date.timeIntervalSince(started) < Self.silenceLimit { return true }
+            if let completed = session.completed[turnID], date >= completed {
+                return date.timeIntervalSince(completed) <= Self.finalUsageGrace
+            }
+            return false
+        }
+        let active = session.turns.values.filter { date >= $0 && date.timeIntervalSince($0) < Self.silenceLimit }
+        if !active.isEmpty { return active.count == 1 }
+        return session.completed.values.filter { date >= $0 && date.timeIntervalSince($0) <= Self.finalUsageGrace }.count == 1
+    }
+
+    private static let claudeRowMarkers = ["user", "assistant", "system", "api-request"].map {
+        Data(("\"" + $0 + "\"").utf8)
+    }
+
+    private func recordClaude(_ line: Data, at url: URL, now: Date, session: inout Session) {
+        guard let row = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+              let kind = row["type"] as? String,
+              row["isSidechain"] as? Bool != true,
+              let text = row["timestamp"] as? String,
+              let date = preciseTimestamp.date(from: text) ?? timestamp.date(from: text),
+              date >= collectionStartedAt, date.timeIntervalSince(now) <= 2 else { return }
+
+        // A Claude transcript has one foreground turn. Tool results are also
+        // written as user rows, so require explicit prompt-origin metadata.
+        let turn = "foreground"
+        if kind == "user", row["isMeta"] as? Bool != true,
+           row["toolUseResult"] == nil, row["sourceToolAssistantUUID"] == nil,
+           let promptID = row["promptId"] as? String, !promptID.isEmpty {
+            let origin = row["turnOrigin"] as? String
+            let source = row["promptSource"] as? String
+            if source != "system", origin == "human" || origin == "sdk" || source == "typed" || source == "sdk" {
+                session.turns[turn] = date
+                session.completed.removeValue(forKey: turn)
+            }
+            return
+        }
+
+        if kind == "system", let subtype = row["subtype"] as? String,
+           subtype == "turn_duration" || (subtype == "stop_hook_summary" && row["preventedContinuation"] as? Bool != true) {
+            completeClaudeTurn(at: date, session: &session)
+            return
+        }
+
+        guard kind == "assistant" || kind == "api-request" else { return }
+        if kind == "assistant", row["isApiErrorMessage"] as? Bool == true {
+            session.turns.removeValue(forKey: turn)
+            return
+        }
+
+        if let message = row["message"] as? [String: Any], let id = message["id"] as? String,
+           !id.isEmpty, let usage = message["usage"] as? [String: Any] {
+            let input = max(0, usage["input_tokens"] as? Int ?? 0)
+            let output = max(0, usage["output_tokens"] as? Int ?? 0)
+            let total = input + min(output, Int.max - input)
+            let previous = claudeUsage[url]?[id] ?? 0
+            claudeUsage[url, default: [:]][id] = max(previous, total)
+            if isEligibleUsage(at: date, turnID: turn, session: session) {
+                let earned = max(0, total - previous)
+                confirmedTokens += min(earned, Int.max - confirmedTokens)
+            }
+            if let reason = message["stop_reason"] as? String,
+               ["end_turn", "stop_sequence", "max_tokens", "refusal"].contains(reason) {
+                completeClaudeTurn(at: date, session: &session)
+                return
+            }
+        }
+
+        if let last = session.turns[turn], date >= last, date.timeIntervalSince(last) < Self.silenceLimit {
+            session.turns[turn] = date
+        }
+    }
+
+    private func completeClaudeTurn(at date: Date, session: inout Session) {
+        let turn = "foreground"
+        if let last = session.turns[turn], date >= last {
+            session.turns.removeValue(forKey: turn)
+            if date.timeIntervalSince(last) < Self.silenceLimit { session.completed[turn] = date }
+        }
+    }
+
+    private func effectiveTokens(_ value: Any?) -> Int? {
+        guard let usage = value as? [String: Any],
+              let input = usage["input_tokens"] as? Int, input >= 0,
+              let output = usage["output_tokens"] as? Int, output >= 0 else { return nil }
+        let cached = max(0, usage["cached_input_tokens"] as? Int ?? 0)
+        let uncached = max(0, input - cached)
+        return uncached + min(output, Int.max - uncached)
+    }
+}

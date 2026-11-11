@@ -1060,7 +1060,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 pokemon: species, actions: [.init(id: "start", title: "모험 시작") { store.dismissFirstPokemonGuide() }])
         } else {
         AdventureChoicePanel(title: "\(LearningText.object(PokemonDisplayName.name(for: species))) 선택했어요!",
-            message: "CLI: Claude Code·Codex 로컬 토큰으로 성장해요.\nDesktop: 로그인·온라인 중 앱 활동으로 성장해요. 대화 토큰은 측정하지 않아요.",
+            message: "Claude Code나 Codex 작업이 확인되면 펫이 춤춰요.\n그 작업에서 사용한 토큰으로 경험치가 쌓여요.",
             detail: store.connectionPhase.title + (store.isSignedIn ? " · AI 작업을 시작해 보세요." : " · 로그인하면 온라인 모험을 이어갈 수 있어요."),
             pokemon: species, busy: store.accountOperationInFlight,
             actions: [
