@@ -24,6 +24,33 @@
 | SDK 대기열이 앱 재시작 후에도 디스크에 남는지, 대기열 상한 | **미확인** | 문서에 없음. 1단계 스파이크에서 확인 |
 | Swift SDK의 `track`이 `$insert_id` 속성을 그대로 쓰는지 | **미확인** | 문서에 없음. 1단계 스파이크에서 확인 |
 
+### mixpanel-swift 7.1.0 소스 확인 (2026-11-11, 태그 `7.1.0` 커밋 `38e63de`)
+
+1단계 스파이크 전에 소스를 읽어 확인한 내용이다. 런타임 동작은 스파이크에서 다시 확인한다.
+
+- **큐 유지:** 이벤트는 SQLite(`MPDB.swift`)에 저장된다. macOS에서는 `cachesDirectory` 아래 `<토큰>_` 접두 파일이라 재시작 후에도 남지만, OS가 캐시를 비우면 사라질 수 있다.
+- **큐 한도:** 소스에서 건수 상한이나 오래된 이벤트 삭제 로직을 찾지 못했다. 재시도 백오프는 60~600초(`Constants.swift`), 배치는 50건이다. 따라서 D3의 2,000건·5일 한도는 SDK 큐만으로는 지킬 수 없다.
+- **`$insert_id`와 `time`:** `Track.swift`에서 호출자가 넘긴 속성이 자동 속성·`time` 뒤에 병합된다. 따라서 `$insert_id`를 넣을 수 있고, `time`(밀리초)을 발생 시각으로 덮어쓸 수 있다.
+- **자동 속성:** `$os`, `$os_version`, `$app_build_number`, `$app_version_string`, `mp_lib`, `$lib_version`, `$manufacturer`, `$model`, `$screen_width`, `$screen_height`. 기기 이름이나 하드웨어 식별자는 없다.
+- **macOS 자동 이벤트:** `$ae_session`은 `NSApplication` 활성화·비활성화 알림으로 잰다(10초 이상). 이 앱은 `LSUIElement` 메뉴 막대 앱이라, 세션은 "앱 창이 포커스를 가진 시간"에 가깝고 펫이 떠 있는 시간과 다르다. `$ae_first_open`·`$ae_updated`는 실행 시 한 번 기록된다.
+
+### 1단계 스파이크 결과 (2026-11-11)
+
+스크래치패드의 독립 실행 파일(mixpanel-swift 7.1.0, 앱 코드 변경 없음)로 로컬 캡처 서버와 개발용 프로젝트에 전송해 확인했다.
+
+| 확인 항목 | 결과 |
+| --- | --- |
+| 재시작 후 큐 유지 | 확인. 오프라인(닫힌 포트)으로 기록하고 종료한 이벤트 2건이 다음 실행에서 전송됐다 |
+| `$insert_id`·`time` 지정 | 확인. 넘긴 값이 `/track/?ip=1` 요청에 그대로 실렸다 |
+| 실제 자동 속성 | `$os`, `$os_version`, `$model`(`arm64`), `$manufacturer`, `$lib_version`, `mp_lib`, `$app_version_string`, `$app_build_number`, `$screen_width`/`$screen_height`(자동 이벤트), 그리고 SDK가 만든 `$device_id`·`distinct_id`(`$device:<UUID>`) |
+| macOS 자동 이벤트 | `$ae_first_open` 기록 확인 |
+| 5일 초과 이벤트 | `strict=1`이면 `time, 6.0 days in the past (max 5.0)`로 해당 이벤트만 거부되고 나머지는 받아들여진다. SDK가 쓰는 기본 모드(`ip=1`)는 `{"status":1}`만 돌려준다. 즉 오래된 이벤트는 **오류 없이 버려지고**, SDK는 이를 알 수 없다 |
+| 큐 파일 위치 | `~/Library/Caches/<instanceName>_MPDB.sqlite`. 번들별 폴더가 아니라 캐시 폴더 루트라, `instanceName`을 번들 ID처럼 고유하게 지어야 한다 |
+
+구현 시 반영할 점:
+- 분석 ID는 SDK의 기기 ID와 별개다. 시작할 때 `identify(distinctId: analyticsId)`로 맞추고, 새 모험(프로필 리셋)에서는 `reset()` 뒤 새 ID로 다시 `identify`한다.
+- D2 기준(재시작 후 유지 + `$insert_id`)은 SDK 큐가 충족한다. 그러나 D3의 2,000건 상한과 "5일 경과 폐기 건수 기록"은 SDK 큐로는 지킬 수 없다. 이 차이는 사용자 결정이 필요하다.
+
 ## 승인된 기본값
 
 스펙의 D·E 항목이다. 2026-11-11 사용자 승인 결과를 "결정" 열에 적었고, 스펙의 "2026-11-11 결정" 표에도 옮겼다.
@@ -31,8 +58,8 @@
 | # | 항목 | 내용 | 이유 | 결정 |
 | --- | --- | --- | --- | --- |
 | D1 | 저장과 이벤트의 경계 | 세이브 저장(`localSave.save`)이 성공한 뒤에 이벤트를 큐에 넣는다. 이벤트 큐를 세이브와 같은 트랜잭션에 넣지 않는다. 저장 직후 앱이 종료되면 이벤트 일부를 잃을 수 있고, 이 손실은 측정 품질 지표로 드러낸다. | 게임 저장이 분석 때문에 실패하거나 커지지 않게 한다(스펙: 분석 실패로 게임을 막지 않음). | 승인 |
-| D2 | 큐 구현 | 1단계 스파이크에서 SDK 대기열이 재시작 후에도 남고 `$insert_id`를 지원하면 SDK 대기열을 그대로 쓴다. 둘 중 하나라도 안 되면 `local-v1/analytics-outbox.json`에 직접 큐를 두고 `/track` HTTP로 보낸다. 이때도 자동 속성은 SDK와 같은 항목만 붙인다. | 문서로 확인되지 않은 SDK 동작에 기대지 않는다. | 승인 |
-| D3 | 큐 한도 | 최대 2,000건. 발생 후 5일이 지난 이벤트는 보내지 않고 버린 뒤 개수만 센다. 큐가 가득 차면 `meaningful_action`부터 오래된 순으로 버리고, 퍼널·안정성 이벤트는 마지막까지 남긴다. 재시도는 지수 백오프로 최대 1시간 간격. | Mixpanel `/track`의 5일 한도에 맞춘다. 사용자당 하루 이벤트가 수십 건 수준이라 2,000건이면 며칠 오프라인도 견딘다. | 승인 |
+| D2 | 큐 구현 | 1단계 스파이크에서 SDK 대기열이 재시작 후에도 남고 `$insert_id`를 지원하면 SDK 대기열을 그대로 쓴다. 둘 중 하나라도 안 되면 `local-v1/analytics-outbox.json`에 직접 큐를 두고 `/track` HTTP로 보낸다. 이때도 자동 속성은 SDK와 같은 항목만 붙인다. | 문서로 확인되지 않은 SDK 동작에 기대지 않는다. | 승인 → 스파이크 결과 SDK 큐 사용 확정 (2026-11-11) |
+| D3 | 큐 한도 | Mixpanel SDK 큐(SQLite)를 그대로 쓴다. SDK에는 건수 상한이 없고 재시도 백오프는 60~600초다. 발생 후 5일이 지난 이벤트는 서버가 오류 없이 버리므로, 5일 넘게 오프라인이면 그 기간 이벤트를 잃고 손실 건수도 알 수 없다. | 스파이크에서 SDK 큐가 재시작 후 유지·`$insert_id`를 충족했다. 데스크톱 앱이 5일 넘게 오프라인일 일은 드물어, 직접 큐를 만드는 비용보다 손실 위험이 작다고 판단했다. | 수정 승인 (2026-11-11, 원안: 최대 2,000건·5일 경과 폐기 건수 기록) |
 | D4 | 이벤트 ID와 시간 | 발생 시 `eventId`(UUID)를 만들어 `$insert_id`로 보내고, 발생 시각을 `time`으로 보존한다. 재전송은 같은 값을 쓴다. | 스펙의 오프라인 재전송·중복 제거 요구. | 승인 |
 | D5 | 시계 어긋남 | v1에서는 격리하지 않는다. 직전 이벤트보다 발생 시각이 5분 넘게 거꾸로 가면 `clockAnomaly: true`를 붙인다. 미래 1시간 초과 이벤트는 Mixpanel이 거부한다. | 정밀한 격리 규칙은 실제 분포를 본 뒤 정한다. | 승인 |
 | E1 | 오류 코드 | 세 이벤트 모두 미리 정한 enum 값만 보낸다. `save_result`: `ok`, `encodeFailed`, `writeFailed`, `unsupportedVersion`, `recoveredFromBackup`. `startup_result`: `ok`, `recoveredFromBackup`, `blocked`. `battle_blocked`: 도메인이 거부한 명령의 오류 case 이름. | 자유 형식 메시지·스택 전송 금지(스펙). | 승인 |
@@ -45,7 +72,7 @@
 
 각 단계는 따로 리뷰할 수 있는 단위로 나눈다. macOS 변경은 `make macos-test`로 검증한다.
 
-1. **스파이크 (코드 머지 없음)** — mixpanel-swift를 정확한 버전으로 고정해(Sparkle과 같은 방식) 임시 빌드를 만든다. 개발 프로젝트로 보내 확인할 것: 재시작 후 큐 유지, `$insert_id` 반영, 실제 전송 payload의 자동 속성 목록, macOS에서 자동 이벤트(`$ae_*`)가 언제 발생하는지. 결과에 따라 D2의 분기를 정한다.
+1. **스파이크 (코드 머지 없음)** — mixpanel-swift를 정확한 버전으로 고정해(Sparkle과 같은 방식) 임시 빌드를 만든다. 개발 프로젝트로 보내 확인할 것: 재시작 후 큐 유지, `$insert_id` 반영, 실제 전송 payload의 자동 속성 목록, macOS에서 자동 이벤트(`$ae_*`)가 언제 발생하는지. 결과에 따라 D2의 분기를 정한다. **완료(2026-11-11):** 위 "1단계 스파이크 결과" 참고.
 2. **도메인: 분석 식별자** — `TrainerGame`에 `analyticsId`, 마일스톤·조우 연결용 UUID를 옵셔널 필드로 추가한다. schemaVersion 1 세이브는 필드 없이도 읽혀야 한다. 새 모험이면 새 ID와 리셋 표시를 만든다. 백업 복원과 직전 정상본 복구에서는 ID가 유지되는지 테스트한다.
 3. **앱: 기록기 경계** — App 모듈에 `AnalyticsRecorder` 프로토콜과 Mixpanel 어댑터, 아무것도 하지 않는 구현을 둔다. `TokenUsageStore`에서 `localSave.save`가 성공한 뒤에만 이벤트를 기록한다. 분석 오류는 삼키지 않고 로컬 진단 로그(외부 전송 없음)에 남기되, 게임 흐름은 막지 않는다.
 4. **이벤트: 1~4순위 + 안정성** — 스펙 이벤트 표의 `app_first_ui_opened`, `starter_selected`, `meaningful_action`, `growth_applied`/`growth_feedback_shown`, `milestone_created`/`milestone_shown`, `battle_started`/`battle_resolved`/`battle_result_shown`, `capture_completed`, `save_result`, `startup_result`, `battle_blocked`. `encounter_available`/`encounter_opened`는 5순위지만 모험 경로 연결에 필요하면 포함한다. 각 이벤트의 발행 지점과 중복 방지(같은 마일스톤은 최초 표시 1회)를 테스트한다.
