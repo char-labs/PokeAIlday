@@ -80,6 +80,12 @@ struct HGSSMoveSpriteEffects: Decodable {
     func image(for frame: Frame, bundle: Bundle = .main) -> NSImage? {
         HGSSMoveSpriteImageCache.shared.image(name: frame.image, bundle: bundle)
     }
+
+    /// The cell's overlapping OBJs side by side in OAM order (exporter `-objects` sheet).
+    @MainActor
+    func objectSheet(for frame: Frame, bundle: Bundle = .main) -> NSImage? {
+        HGSSMoveSpriteImageCache.shared.image(name: frame.image + "-objects", bundle: bundle)
+    }
 }
 
 @MainActor

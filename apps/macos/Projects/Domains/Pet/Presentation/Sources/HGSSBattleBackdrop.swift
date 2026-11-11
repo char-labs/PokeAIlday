@@ -34,6 +34,7 @@ struct HGSSBattleBackdrop: View {
     @MainActor private static var textures: [String: NSImage] = [:]
     @MainActor private static var backgrounds: [String: NSImage] = [:]
     @MainActor private static var platforms: [String: NSImage] = [:]
+    @MainActor private static var maps: [String: NSImage] = [:]
 
     /// Post-intro GENERAL BG3, including BattleSystem_SetBackground's relocated platforms.
     /// NARC7 character3/screen2/palette176 plus NARC8 terrain pixels/palette bank7. This app has
@@ -45,6 +46,22 @@ struct HGSSBattleBackdrop: View {
               let artwork = NSImage(contentsOf: url) else { return nil }
         let image = HGSSSpritePalette.display(artwork)
         textures[bundle.bundlePath] = image
+        return image
+    }
+
+    /// The whole 512×256 BG3 map with transparent texels black, as `backgroundImage` draws them. A
+    /// shifted BG3 wraps around this map rather than around the 256-pixel screen (move 457 capture).
+    @MainActor static func mapImage(bundle: Bundle = .main) -> NSImage? {
+        if let image = maps[bundle.bundlePath] { return image }
+        guard let texture = texture(bundle: bundle), let cg = texture.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let context = CGContext(data: nil, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.setFillColor(NSColor.black.cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        context.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        guard let made = context.makeImage() else { return nil }
+        let image = NSImage(cgImage: made, size: CGSize(width: cg.width * 2, height: cg.height * 2))
+        maps[bundle.bundlePath] = image
         return image
     }
 

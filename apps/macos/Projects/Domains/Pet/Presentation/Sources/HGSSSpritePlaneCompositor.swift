@@ -17,6 +17,11 @@ struct HGSSSpritePlaneCompositor {
         /// texture rows that OBJ owns where the exported cell image overlaps another OBJ.
         var cellOrigin: (x: Int, y: Int)? = nil
         var objects: [(x: Int, y: Int, width: Int, height: Int, rows: Range<Int>)] = []
+        /// Texture column of each object when the texture is an object sheet rather than the cell image.
+        var textureColumns: [Int] = []
+        /// Indices of `objects` whose OAM entry is flipped horizontally. NNS folds the flip into the
+        /// affine matrix, so the hardware samples the unflipped tiles with a negated column step.
+        var flippedObjects: Set<Int> = []
     }
 
     struct Command {
@@ -28,6 +33,8 @@ struct HGSSSpritePlaneCompositor {
         /// Native DS dimensions (MOSAIC nibble+1), only when OBJ mosaic is enabled.
         var mosaicSize: CGSize? = nil
         var bgPriority: Int = 1
+        /// Screen lines above this one do not show the OBJ.
+        var firstLine = 0
         var doubleSizeAffine: DoubleSizeAffine? = nil
     }
 
@@ -41,9 +48,13 @@ struct HGSSSpritePlaneCompositor {
     /// Commands are back-to-front. Hardware selects one OBJ pixel before mixing
     /// it with BG; lower OBJ pixels never become a translucent OBJ's target.
     /// Front-plane occluders can reserve pixels while composing a behind-BG batch.
-    static func render(base: NSImage, commands: [Command], occludingCommands: [Command] = []) -> NSImage? {
+    static func render(base: NSImage, commands: [Command], occludingCommands: [Command] = [],
+                       mosaicLatch: MosaicLatch? = nil) -> NSImage? {
         guard let background = Bitmap(base, width: 256, height: 192) else { return nil }
-        let objects = objectPixels(commands)
+        let objects: [ObjectPixel]
+        if var latch = mosaicLatch, commands.contains(where: { $0.mosaicSize != nil }) {
+            objects = latchedMosaic(commands, latch: &latch)
+        } else { objects = objectPixels(commands) }
         let occluders = occludingCommands.isEmpty ? [] : objectPixels(occludingCommands)
         var output = background.bytes
         for index in objects.indices {
@@ -113,7 +124,73 @@ struct HGSSSpritePlaneCompositor {
         return image(pixels)
     }
 
-    private struct ObjectPixel {
+    /// The reference core's OBJ mosaic (DeSmuME `_MosaicSpriteLinePixel`) keeps two arrays across
+    /// lines and frames: the OAM index that last wrote each column and the colour latched for each
+    /// column. A column is mosaicked only while its last writer is a mosaic OBJ, and a block copies
+    /// whatever its first column latched, even when that column has not been updated this frame.
+    struct MosaicLatch {
+        fileprivate var lastWriterIsMosaic = [Bool](repeating: false, count: 256)
+        fileprivate var colors = [ObjectPixel](repeating: ObjectPixel(), count: 256)
+        init() {}
+    }
+
+    /// The original healthboxes are OBJ that the reference core records as each column's last writer:
+    /// the foe's box on rows 18…52 left of x 128, the player's box from row 93 down to 139.
+    private static let foeBoxTops: [Int] = Array(repeating: 18, count: 108) + [19] + Array(repeating: 20, count: 8)
+        + [21, 22, 28, 34, 41, 46, 46, 47, 47, 48, 49]
+    private static let playerBoxTops: [Int] = [133, 132, 132, 131, 131, 130, 125, 116, 107, 98, 97, 96, 96, 97, 94]
+        + Array(repeating: 93, count: 113)
+    private static func healthboxWrites(x: Int, y: Int) -> Bool {
+        x < 128 ? y >= foeBoxTops[x] && y <= 52 : y >= playerBoxTops[x - 128] && y <= 139
+    }
+
+    /// Runs one displayed frame through the latch without producing an image.
+    static func advanceMosaic(_ latch: inout MosaicLatch, commands: [Command], size: CGSize) {
+        _ = latchedMosaic(commands, latch: &latch, size: size)
+    }
+
+    private static func latchedMosaic(_ commands: [Command], latch: inout MosaicLatch, size: CGSize? = nil) -> [ObjectPixel] {
+        var raw = [ObjectPixel](repeating: ObjectPixel(), count: 256 * 192)
+        for command in commands.reversed() {
+            var unsampled = command; unsampled.mosaicSize = nil
+            visitPixels(unsampled) { to, texture, from, _ in
+                let index = to / 4
+                guard index / 256 >= command.firstLine else { return }
+                guard !raw[index].visible || command.bgPriority < raw[index].priority else { return }
+                raw[index] = ObjectPixel(red: ((Int(texture[from]) * 31 + 127) / 255) << 1,
+                    green: ((Int(texture[from + 1]) * 31 + 127) / 255) << 1,
+                    blue: ((Int(texture[from + 2]) * 31 + 127) / 255) << 1,
+                    alphaA: command.alphaA, alphaB: command.alphaB, visible: texture[from + 3] > 0,
+                    mosaic: command.mosaicSize != nil, priority: command.bgPriority)
+            }
+        }
+        guard let size = size ?? commands.compactMap(\.mosaicSize).first else { return raw }
+        let width = max(1, min(16, Int(size.width))), height = max(1, min(16, Int(size.height)))
+        var pixels = raw
+        for y in 0..<192 {
+            for x in 0..<256 {
+                let pixel = raw[y * 256 + x]
+                // A healthbox OBJ wins its pixels; otherwise only an opaque texel writes the OAM index.
+                if healthboxWrites(x: x, y: y) { latch.lastWriterIsMosaic[x] = false }
+                else if pixel.visible { latch.lastWriterIsMosaic[x] = pixel.mosaic }
+            }
+            guard width > 1 || height > 1 else { continue }
+            for x in 0..<256 where latch.lastWriterIsMosaic[x] {
+                var color = raw[y * 256 + x]
+                if x % width != 0 || y % height != 0 { color = latch.colors[x - x % width] }
+                latch.colors[x] = color
+                // The latched colour replaces the line buffer, but a pixel no OBJ wrote keeps priority
+                // 0x7F and stays hidden; a transparent latch hides the pixel as well.
+                let own = raw[y * 256 + x]
+                color.visible = color.visible && own.visible
+                color.priority = own.priority
+                pixels[y * 256 + x] = color
+            }
+        }
+        return pixels
+    }
+
+    fileprivate struct ObjectPixel {
         var red = 0, green = 0, blue = 0
         var alphaA = 16, alphaB = 0
         var visible = false
@@ -198,6 +275,9 @@ struct HGSSSpritePlaneCompositor {
                 Int((Double(4096 * 4096) / Double(Int(scale * 4096))).rounded()) >> 4
             }
             let inverseX = inverse(affine.scale)
+            // A flipped OBJ gets the negated 20.12 coefficient narrowed by an arithmetic shift, so its
+            // column step is one 8.8 unit larger in magnitude (moves 137 and 184 captures).
+            let flippedInverseX = (-Int((Double(4096 * 4096) / Double(Int(affine.scale * 4096))).rounded())) >> 4
             let inverseY = inverse(affine.scaleY ?? affine.scale)
             // NNS transforms each OBJ's centre by the cell matrix and floors it to a pixel.
             let whole = 0..<texture.height
@@ -207,7 +287,9 @@ struct HGSSSpritePlaneCompositor {
             let origin = affine.cellOrigin ?? (x: texture.width / 2, y: texture.height / 2)
             let scaleX = Int(affine.scale * 4096), scaleY = Int((affine.scaleY ?? affine.scale) * 4096)
             let pivotX = Int((affine.pivot.x / 2).rounded(.down)), pivotY = Int((affine.pivot.y / 2).rounded(.down))
-            for piece in pieces {
+            for (pieceIndex, piece) in pieces.enumerated() {
+                let flipped = affine.flippedObjects.contains(pieceIndex)
+                let column = affine.textureColumns.indices.contains(pieceIndex) ? affine.textureColumns[pieceIndex] : piece.x
                 // The cell matrix scales about the pivot; each OBJ centre is floored after the transform.
                 let pieceX = ((xCenter + pivotX) * 4096 + (piece.x + piece.width / 2 - origin.x - pivotX) * scaleX) >> 12
                 let pieceY = ((yCenter + pivotY) * 4096 + (piece.y + piece.height / 2 - origin.y - pivotY) * scaleY) >> 12
@@ -218,9 +300,10 @@ struct HGSSSpritePlaneCompositor {
                     let sy = piece.height / 2 + (((y - pieceY) * inverseY) >> 8)
                     guard (0..<piece.height).contains(sy), piece.rows.contains(piece.y + sy) else { continue }
                     for x in x0..<x1 {
-                        let sx = piece.width / 2 + (((x - pieceX) * inverseX) >> 8)
-                        guard (0..<piece.width).contains(sx) else { continue }
-                        body((y * 256 + x) * 4, texture.bytes, ((piece.y + sy) * texture.width + piece.x + sx) * 4, true)
+                        let tileX = piece.width / 2 + (((x - pieceX) * (flipped ? flippedInverseX : inverseX)) >> 8)
+                        guard (0..<piece.width).contains(tileX) else { continue }
+                        let sx = flipped ? piece.width - 1 - tileX : tileX
+                        body((y * 256 + x) * 4, texture.bytes, ((piece.y + sy) * texture.width + column + sx) * 4, true)
                     }
                 }
             }

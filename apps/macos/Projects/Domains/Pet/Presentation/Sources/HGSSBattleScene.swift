@@ -16,7 +16,7 @@ struct HGSSBattleScene: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            stage.overlay(Color.white.opacity(frame.defeatSceneWhite).allowsHitTesting(false))
+            tornStage.overlay(Color.white.opacity(frame.defeatSceneWhite).allowsHitTesting(false))
             HGSSBattleMessageBox(text: displayedMessage)
         }
         .frame(width: 512, height: 384)
@@ -41,6 +41,41 @@ struct HGSSBattleScene: View {
         if let message { return message }
         if !frame.message.isEmpty { return frame.message }
         return "\(LearningText.subject(PokemonDisplayName.name(for: frame.player.name))) 무엇을 할까?"
+    }
+
+    /// Script → tick → DS screen line. In the reference capture of that tick everything above the line
+    /// still shows the previous tick: the script was still loading resources when VBlank came, so the
+    /// new OAM, BG and 3D state reached the display mid-frame (move 338 tick 23 on both sides, the only
+    /// partial frame among the 467 captures).
+    static let tornFrameLines: [Int: [Int: Int]] = [338: [23: 98]]
+
+    @ViewBuilder private var tornStage: some View {
+        if let receipt = nativeReceipt, let tick = frame.originalFrame, tick > 0,
+           let line = Self.tornFrameLines[receipt.sourceScriptID]?[tick] {
+            let previous = Self(frame: retimedFrame(receipt, to: tick - 1), sprite: sprite, message: message, mode: mode,
+                partyCount: partyCount, bundle: bundle, leaderFrame: leaderFrame)
+            ZStack(alignment: .topLeading) {
+                stage
+                previous.stage.mask(alignment: .topLeading) { Rectangle().frame(width: 512, height: CGFloat(line * 2)) }
+            }
+        } else {
+            stage
+        }
+    }
+
+    private func retimedFrame(_ receipt: HGSSOriginalMovePlayback, to tick: Int) -> BattleAnimationFrame {
+        var retimed = frame
+        let visual = receipt.visualFrame(at: tick)
+        retimed.originalFrame = tick
+        retimed.originalVisuals = visual
+        if frame.originalPlayerActs ?? true {
+            retimed.playerX = visual.actorOffset.x; retimed.playerY = visual.actorOffset.y
+            retimed.opponentX = visual.targetOffset.x; retimed.opponentY = visual.targetOffset.y
+        } else {
+            retimed.opponentX = visual.actorOffset.x; retimed.opponentY = visual.actorOffset.y
+            retimed.playerX = visual.targetOffset.x; retimed.playerY = visual.targetOffset.y
+        }
+        return retimed
     }
 
     private var stage: some View {
@@ -212,15 +247,15 @@ struct HGSSBattleScene: View {
         return HGSSMoveScreenTracks.brightness85(argument: argument, at: tick - event.frame, lateStepFrame: late)?.whiteAmount ?? 0
     }
 
-    private func cloneCommands(behindParticles: Bool, objectWindowOnly: Bool = false) -> [HGSSSpritePlaneCompositor.Command] {
+    private func cloneCommands(behindParticles: Bool?, objectWindowOnly: Bool = false, tick: Int? = nil) -> [HGSSSpritePlaneCompositor.Command] {
         let assetBundle = bundle.bundleURL == Bundle.main.bundleURL ? environmentBundle : bundle
         guard let receipt = nativeReceipt else { return [] }
-        let tick = frame.originalFrame ?? 0
+        let tick = tick ?? frame.originalFrame ?? 0
         guard HGSSMoveCloneTracks.isDrawn(tasks: receipt.script.tasks, at: tick) else { return [] }
         let context = cloneContext(receipt, at: tick, bundle: assetBundle)
         let samples = HGSSMoveCloneTracks.sample(events: receipt.script.clones, at: tick, context: context,
             poseAtFrame: { cloneContext(receipt, at: $0, bundle: assetBundle) }).samples
-            .filter { $0.visible && $0.objectWindow == objectWindowOnly && ($0.bgPriority > 1) == behindParticles }
+            .filter { clone in clone.visible && clone.objectWindow == objectWindowOnly && behindParticles.map { (clone.bgPriority > 1) == $0 } ?? true }
             .sorted { $0.drawPriority == $1.drawPriority ? $0.slot > $1.slot : $0.drawPriority > $1.drawPriority }
         return samples.compactMap { clone in
             guard var image = clonePictureImage(clone, receipt: receipt) else { return nil }
@@ -234,11 +269,31 @@ struct HGSSBattleScene: View {
                     y:clone.center.y + clone.pivot.y + (y - clone.pivot.y) * clone.scale.height)
             }
             return .init(image: image, corners: [point(-w,-h),point(w,-h),point(w,h),point(-w,h)],
-                alphaA: clone.blendAlphaA ?? 16, alphaB: clone.blendAlphaB ?? 0, mosaicSize: clone.mosaicSize, bgPriority: clone.bgPriority,
+                alphaA: clone.blendAlphaA ?? 16, alphaB: clone.blendAlphaB ?? 0, mosaicSize: clone.mosaicSize, bgPriority: clone.bgPriority, firstLine: clone.firstLine,
                 doubleSizeAffine: clone.scale != CGSize(width: 1, height: 1) && clone.mosaicSize == nil
                     ? .init(center: clone.center, scale: clone.scale.width, scaleY: clone.scale.height, pivot: clone.pivot) : nil)
         }
     }
+
+    /// OBJ mosaic state carried into this frame: every displayed frame since the first task 69 is run
+    /// through the reference core's latch (two display frames per main tick).
+    var mosaicLatch: HGSSSpritePlaneCompositor.MosaicLatch? {
+        guard let receipt = nativeReceipt, let tick = frame.originalFrame else { return nil }
+        let mosaics = receipt.script.tasks.filter { !$0.sprite && $0.id == 69 }
+        guard let start = mosaics.map(\.frame).min(), start < tick else { return nil }
+        var latch = HGSSSpritePlaneCompositor.MosaicLatch()
+        for time in start..<tick {
+            guard let task = mosaics.last(where: { $0.frame <= time }),
+                  let sample = HGSSMoveMosaicTracks.sample(taskID: 69, args: task.arguments, at: time - task.frame + 1) else { continue }
+            let commands = cloneCommands(behindParticles: nil, tick: time)
+            for _ in 0..<Self.mosaicDisplayFramesPerTick {
+                HGSSSpritePlaneCompositor.advanceMosaic(&latch, commands: commands,
+                    size: CGSize(width: sample.width, height: sample.height))
+            }
+        }
+        return latch
+    }
+    static let mosaicDisplayFramesPerTick = 2
 
     /// Opcode58 copies the current Pokepic header and original species palette.
     /// Resolve pushes at creation time, so later restore/push operations do not
@@ -465,7 +520,8 @@ private extension HGSSBattleScene {
     var backdropColor: Color {
         guard let fade = paletteFade(bank:0) else { return .black }
         let value = HGSSSpritePalette.blend(0,with:fade.rgb555,coefficient:fade.amount)
-        let channels = [0, 5, 10].map { Double((value >> $0) & 31) / 31 }
+        // The capture's display levels: RGB565 with the six-bit green replicating its top bit (moves 434 and 465).
+        let channels = [0, 5, 10].map { Double(HGSSSpritePalette.display((value >> $0) & 31, green: $0 == 5)) / 255 }
         return Color(.sRGB,red:channels[0],green:channels[1],blue:channels[2])
     }
     /// BG2, BG3 and the backdrop under the master brightness, resolved in five-bit levels.
@@ -673,7 +729,8 @@ private extension HGSSBattleScene {
         if let frontBG { base = merge(frontBG, over: base) ?? base }
         guard !commands.isEmpty else { return base }
         return HGSSSpritePlaneCompositor.render(base: base, commands: commands,
-            occludingCommands: (behindActor ? ghostCommands + cloneCommands(behindParticles: false) + spriteCommands(behindActor: false) : []) + objectLayerOccluders)
+            occludingCommands: (behindActor ? ghostCommands + cloneCommands(behindParticles: false) + spriteCommands(behindActor: false) : []) + objectLayerOccluders,
+            mosaicLatch: mosaicLatch)
     }
     func spriteCommands(behindActor: Bool) -> [HGSSSpritePlaneCompositor.Command] {
         guard let receipt = nativeReceipt, let catalog = receipt.spriteCatalog else { return [] }
@@ -699,14 +756,18 @@ private extension HGSSBattleScene {
                     blendAlphaA: pose.alphaA, blendAlphaB: pose.alphaB)] : []
             }
             // Lower OAM slots win ties. The compositor takes back-to-front commands.
-            if [1, 5, 12, 20, 21].contains(task.id) { samples.reverse() }
+            if [1, 2, 5, 12, 20, 21].contains(task.id) { samples.reverse() }
             // Ingrain roots: the y+0 pair covers the y+4 pair on the player side and the reverse on
             // the opponent side (move 275 captures).
             if task.id == 23, samples.count == 4 {
                 samples = (receipt.actorIsPlayer ? [3, 1, 2, 0] : [0, 2, 3, 1]).map { samples[$0] }
             }
             for sample in samples where sample.behindActor == behindActor {
-                guard let cell = resource.frame(at: sample.tick, sequence: sample.sequence), let original = catalog.image(for: cell, bundle: spriteBundle) else { continue }
+                guard let cell = resource.frame(at: sample.tick, sequence: sample.sequence) else { continue }
+                // Native task 49 scales its water column, so each OBJ samples its own tiles, including the
+                // column a lower-index OBJ covers in the composed cell image (move 57 and 330 captures).
+                let waterColumn = task.id == -1 && cell.width == 190
+                guard let original = waterColumn ? catalog.objectSheet(for: cell, bundle: spriteBundle) : catalog.image(for: cell, bundle: spriteBundle) else { continue }
                 var image = sample.tintRGB555.map { HGSSSpritePalette.image(original, tint: $0, amount: sample.tintAmount) } ?? original
                 let light = brightness(for: 16)
                 if light != 0 { image = HGSSSpritePalette.image(image, tint: light > 0 ? 32767 : 0, amount: abs(light)) }
@@ -724,7 +785,14 @@ private extension HGSSBattleScene {
                     (x: 0, y: 0, width: 64, height: 64, rows: 0..<(cell.height > 64 ? 46 : 64))]
                     + (cell.height > 64 ? [(x: 32, y: 35, width: 64, height: 64, rows: 46..<99)] : [])
                 let affine: HGSSSpritePlaneCompositor.DoubleSizeAffine? = task.id == 7 && cell.width == 128
-                    ? .init(center: sample.position, scale: sample.scaleX, cellOrigin: (x: -cell.originX, y: -cell.originY), objects: faceObjects)
+                    ? .init(center: sample.position, scale: sample.scaleX, cellOrigin: (x: -cell.originX, y: -cell.originY), objects: faceObjects,
+                        flippedObjects: [0])
+                    : waterColumn
+                    // Native task 49's water column: three 64x64 double-size OBJs about the cell origin.
+                    ? .init(center: sample.position, scale: sample.scaleX, scaleY: sample.scaleY,
+                        cellOrigin: (x: -cell.originX, y: -cell.originY),
+                        objects: [0, 63, 126].map { (x: $0, y: 0, width: 64, height: 64, rows: 0..<64) },
+                        textureColumns: [0, 64, 128])
                     : [1, 5, 11, 21].contains(task.id)
                     ? .init(center: sample.position, scale: sample.scaleX, scaleY: sample.scaleY)
                     : exactAffine ? .init(center: sample.position, scale: sample.scaleX,
@@ -766,14 +834,14 @@ private extension HGSSBattleScene {
         return result
     }
     @ViewBuilder var sourceBackground: some View {
-        if let receipt = nativeReceipt, let catalog = receipt.backgroundCatalog, let base = HGSSBattleBackdrop.backgroundImage(bundle:spriteBundle),
+        if let receipt = nativeReceipt, let catalog = receipt.backgroundCatalog, let base = HGSSBattleBackdrop.mapImage(bundle:spriteBundle),
            let sample = backgroundSample(receipt, catalog) {
             let raster = receipt.script.tasks.last(where: { $0.id == 76 && $0.frame <= (frame.originalFrame ?? 0) })
                 .flatMap { HGSSMoveRasterTracks.sample(taskID: $0.id, args: $0.arguments, at: (frame.originalFrame ?? 0) - $0.frame)?.offsets }
             if let image = renderBackgroundSample(sample,base:base,raster:raster) {
                 Image(nsImage: image).resizable().interpolation(.none).frame(width: 512, height: 384)
             }
-        } else if let receipt = nativeReceipt, let base = HGSSBattleBackdrop.backgroundImage(bundle:spriteBundle),
+        } else if let receipt = nativeReceipt, let base = HGSSBattleBackdrop.mapImage(bundle:spriteBundle),
                   let task = receipt.script.tasks.last(where: { $0.id == 76 && $0.frame <= (frame.originalFrame ?? 0) }),
                   let raster = HGSSMoveRasterTracks.sample(taskID: 76, args: task.arguments, at: (frame.originalFrame ?? 0) - task.frame), raster.active,
                   let image = HGSSMoveBackgroundCompositor.render(sample: .init(resource: nil, variant: 0, tint: 0, tintAmount: 0, scroll: .zero), base: base, bundle: spriteBundle, raster: raster.offsets) {
@@ -873,7 +941,8 @@ private extension HGSSBattleScene {
         if !layer.front && layer.priority == 2 { base = merge(layer,over:base) ?? base }
         let behind = spriteCommands(behindActor:true) + cloneCommands(behindParticles:true)
         if !behind.isEmpty { base = HGSSSpritePlaneCompositor.render(base:base,commands:behind,
-            occludingCommands:ghostCommands + cloneCommands(behindParticles:false) + spriteCommands(behindActor:false) + objectLayerOccluders) ?? base }
+            occludingCommands:ghostCommands + cloneCommands(behindParticles:false) + spriteCommands(behindActor:false) + objectLayerOccluders,
+            mosaicLatch:mosaicLatch) ?? base }
         if !layer.front && layer.priority <= 1 { base = merge(layer,over:base) ?? base }
         return base
     }

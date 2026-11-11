@@ -70,14 +70,15 @@ struct HGSSMoveCloneTracksTests {
         let track: (Int) -> Tracks.Context = { time in
             .init(actorIsPlayer: true, actor: .init(center: CGPoint(x: time, y: 220), back: true), target: context.target)
         }
-        #expect(Tracks.sample(events: events, at: 8, context: context, poseAtFrame: track).samples.first?.center.x == 5)
-        #expect(Tracks.sample(events: events, at: 9, context: context, poseAtFrame: track).samples.isEmpty)
+        // Script deletion reaches the same main tick's OAM, one app frame before its command frame.
+        #expect(Tracks.sample(events: events, at: 7, context: context, poseAtFrame: track).samples.first?.center.x == 5)
+        #expect(Tracks.sample(events: events, at: 8, context: context, poseAtFrame: track).samples.isEmpty)
     }
     @Test func cloneVisibilityUsesIndependentGraphAndManagerFreeIsImmediate() {
         let events = [Tracks.Event(frame: 0, opcode: 58, args: [1, 0, 4, 0]),
                       .init(frame: 1, opcode: 79, args: [0, 4, 0, 0, 0, 0, 0, 0]),
                       .init(frame: 2, opcode: 82, args: [2, 0, 4]),
-                      .init(frame: 3, opcode: 81, args: [4, 1]), .init(frame: 4, opcode: 59, args: [])]
+                      .init(frame: 3, opcode: 81, args: [4, 1]), .init(frame: 5, opcode: 59, args: [])]
         #expect(Tracks.sample(events: events, at: 1, context: context).samples.count == 1)
         #expect(Tracks.sample(events: events, at: 2, context: context).samples.first?.visible == false)
         #expect(Tracks.sample(events: events, at: 3, context: context).samples.first?.visible == true)
@@ -92,7 +93,9 @@ struct HGSSMoveCloneTracksTests {
         #expect(running?.visible == true && running?.animationTick == 2)
         #expect(running?.bgPriority == 3 && running?.drawPriority == 20)
         #expect(running?.center == context.actor.center)
-        #expect(Tracks.sample(events: events, at: 3, context: context).samples.first?.visible == false)
+        // The copy is still drawn on its last counter callback (move 461 tick 111).
+        #expect(Tracks.sample(events: events, at: 3, context: context).samples.first?.visible == true)
+        #expect(Tracks.sample(events: events, at: 4, context: context).samples.first?.visible == false)
         #expect(Tracks.duration(taskID: 75, args: [0, 3, 0, 0, 0, 1]) == 3)
         #expect(Tracks.duration(taskID: 75, args: [0, 30, 0, 0, 2]) == 0)
     }

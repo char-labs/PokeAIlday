@@ -44,6 +44,8 @@ struct HGSSMoveCloneTracks {
         var paletteTone: Int?
         var pivot = CGPoint.zero
         var mosaicSize: CGSize?
+        /// First screen line showing the copy; the reference capture shows the new copy torn this frame.
+        var firstLine = 0
         var tintRGB555: Int?
         var tintAmount = 0.0
         var scale = CGSize(width: 1, height: 1)
@@ -51,6 +53,7 @@ struct HGSSMoveCloneTracks {
         var blendAlphaA: Int?
         var blendAlphaB: Int?
     }
+    static let fallingMosaicTearLine = 28
     struct Receipt {
         let samples: [Sample]
         let diagnostics: [String]
@@ -293,6 +296,10 @@ struct HGSSMoveCloneTracks {
                 if clone.mosaicEnabled, let event = mosaicEvent, Int(Int16(truncatingIfNeeded: event.args[1])) > 0,
                    let duration = HGSSMoveMosaicTracks.duration(taskID: 69, args: event.args),
                    time - event.frame + 1 == duration { clone.sample.visible = false }
+                // A falling task's first frame is captured with the new copy only from line 28 down (move 144).
+                clone.sample.firstLine = 0
+                if clone.mosaicEnabled, let event = mosaicEvent, Int(Int16(truncatingIfNeeded: event.args[1])) < 0,
+                   time == event.frame { clone.sample.firstLine = Self.fallingMosaicTearLine }
                 if let event = clone.windowEvent,
                    let window = HGSSMoveObjectWindowTracks.sample(taskID:event.opcode,args:event.args,at:time - event.frame) {
                     if window.clonesHidden { clone.sample.visible = false }
@@ -317,7 +324,9 @@ struct HGSSMoveCloneTracks {
                 clones[slot] = clone
             }
         }
-        for (_, event) in events.enumerated().filter({ $0.element.frame <= frame }).sorted(by: {
+        // Script teardown (59/60) drops the copies before the same main tick's OAM build (move 425 capture).
+        func visibleFrame(_ event: Event) -> Int { !event.nativeTask && [59, 60].contains(event.opcode) ? event.frame - 1 : event.frame }
+        for (_, event) in events.enumerated().filter({ visibleFrame($0.element) <= frame }).sorted(by: {
             $0.element.frame == $1.element.frame ? $0.offset < $1.offset : $0.element.frame < $1.element.frame
         }) {
             advance(to: event.frame)
@@ -423,7 +432,8 @@ struct HGSSMoveCloneTracks {
                         clone.specialEvent = event; clone.specialOrigin = clone.sample.center
                     }
                     clone.taskStart = event.frame
-                    clone.hideFrame = event.frame + duration - 1
+                    // The copy is still drawn on its last counter callback (move 461 tick 111).
+                    clone.hideFrame = event.frame + duration
                 }
                 clones[args[0]] = clone
                 continue

@@ -186,6 +186,23 @@ def render_cell(objects, mapping, pixels, banks):
     return image, left, top
 
 
+def overlaps(objects):
+    return any(a['x'] < b['x'] + b['width'] and b['x'] < a['x'] + a['width']
+               and a['y'] < b['y'] + b['height'] and b['y'] < a['y'] + a['height']
+               for i, a in enumerate(objects) for b in objects[i + 1:])
+
+
+def render_object_sheet(objects, mapping, pixels, banks):
+    """Overlapping OBJs side by side in OAM order, so a scaled affine OBJ can sample texels
+    that a lower-index OBJ covers in the composed cell image (move 57 and 330 captures)."""
+    pieces = [render_cell([obj], mapping, pixels, banks)[0] for obj in objects]
+    sheet = Image.new('RGBA', (sum(p.width for p in pieces), max(p.height for p in pieces)))
+    x = 0
+    for piece in pieces:
+        sheet.paste(piece, (x, 0)); x += piece.width
+    return sheet
+
+
 def collect_templates(scripts):
     templates = defaultdict(set)
     for move, script in enumerate(scripts[1:468], 1):
@@ -230,6 +247,8 @@ def main():
                 image, left, top = render_cell(objects, mapping, pixels, banks)
                 name = f'hgss-sprite-{key}-cell-{number:03}'
                 image.save(OUT / (name + '.png'))
+                if overlaps(objects):
+                    render_object_sheet(objects, mapping, pixels, banks).save(OUT / (name + '-objects.png'))
                 rendered.append(dict(image=name, originX=left, originY=top, width=image.width, height=image.height, cell=number))
             for sequence in animations:
                 sequence['frames'] = [dict(rendered[f['cell']], duration=f['duration']) for f in sequence['frames']]
