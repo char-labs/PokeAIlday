@@ -73,7 +73,7 @@ const ko = {
   faqOfficialAnswer:
     "PokeAIlday는 비공식·비영리 팬 프로젝트예요. 광고, 유료 판매, 인앱 결제, 후원 등 어떠한 방식으로도 수익을 창출하지 않아요. 관련 상표와 저작권은 각 권리자에게 귀속됩니다.",
   downloadDmg: "macOS DMG 다운로드",
-  downloadAvailableNote: "v0.1.0 미리보기 · macOS 14 이상 · Apple Silicon",
+  downloadAvailableNote: "v0.1.0 · macOS 14 이상 · Apple Silicon 및 Intel",
   downloadTitle: "지금은 출시 준비 중이에요.",
   downloadBody: "macOS 공개 DMG를 준비하고 있어요.",
   downloadNews: "배포 소식과 개발 현황은 GitHub에서 확인하세요.",
@@ -215,7 +215,7 @@ const en: SiteCopy = {
   faqOfficialAnswer:
     "PokeAIlday is an unofficial, non-profit fan project. It generates no revenue from advertising, sales, in-app purchases, donations, or any other source. All related trademarks and copyrights belong to their respective owners.",
   downloadDmg: "Download macOS DMG",
-  downloadAvailableNote: "v0.1.0 preview · macOS 14 or later · Apple Silicon",
+  downloadAvailableNote: "v0.1.0 · macOS 14 or later · Apple Silicon and Intel",
   downloadTitle: "Getting ready for release.",
   downloadBody: "The public macOS DMG is being prepared.",
   downloadNews: "Follow release news and development on GitHub.",

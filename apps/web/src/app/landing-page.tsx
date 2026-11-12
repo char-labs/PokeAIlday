@@ -3,8 +3,8 @@ import LanguageSwitcher from "./language-switcher";
 import DownloadMenu from "./download-menu";
 import PartyPreview from "./party-preview";
 const repository = "https://github.com/char-labs/pokeAIlday";
-const previewDmgUrl =
-  "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.0/pokeAIlday-public-preview.dmg";
+const releaseDmgUrl =
+  "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.0/pokeAIlday.dmg";
 
 function Mark() {
   return <img src="/sprites/poke-ball.png" width="32" height="32" alt="" />;
@@ -12,7 +12,7 @@ function Mark() {
 
 export default function LandingPage({ locale }: { locale: Locale }) {
   const copy = messages[locale];
-  const configuredUrl = (process.env.POKEAILDAY_DMG_URL ?? previewDmgUrl).trim();
+  const configuredUrl = (process.env.POKEAILDAY_DMG_URL ?? releaseDmgUrl).trim();
   const downloadUrl =
     configuredUrl &&
     /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/(?:download\/[\w.+%-]+|latest\/download)\/[\w.+%-]+\.dmg$/.test(
