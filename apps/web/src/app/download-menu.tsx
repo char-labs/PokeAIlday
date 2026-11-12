@@ -55,7 +55,7 @@ export default function DownloadMenu({
         hidden={!open}
       >
         <a href="#download" onClick={() => setOpen(false)}>
-          <span>macOS (Apple Silicon)</span>
+          <span>macOS</span>
           <small>{labels.status}</small>
         </a>
       </div>

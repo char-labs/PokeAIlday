@@ -14,7 +14,9 @@ web
 
 ## Stack and boundaries
 
-기존 Next.js 정적 export. 공개 DMG는 아직 연결되지 않았으며 준비 상태를 명시한다. 실제 제품 화면이 아닌 조합 장면은 콘셉트로 표시한다. 커밋·배포는 요청 범위 밖이다.
+기존 Next.js 정적 export. 공개 DMG 게시 후 빌드 환경에 `POKEAILDAY_DMG_URL`을 설정한다. 한국어와 영어 다운로드 버튼은 GitHub Release의 DMG 파일에 직접 연결된다. URL을 비워 둔 빌드는 공개 준비 상태를 표시한다. 실제 제품 화면이 아닌 조합 장면은 콘셉트로 표시한다. 커밋·배포는 요청 범위 밖이다.
+
+공개 소스 스냅샷의 웹 빌드는 프로젝트가 제작한 배포용 픽셀 아트를 사용한다.
 
 ## Website languages
 

@@ -10,6 +10,14 @@ function Mark() {
 
 export default function LandingPage({ locale }: { locale: Locale }) {
   const copy = messages[locale];
+  const configuredUrl = process.env.POKEAILDAY_DMG_URL?.trim();
+  const downloadUrl =
+    configuredUrl &&
+    /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/(?:download\/[\w.+%-]+|latest\/download)\/[\w.+%-]+\.dmg$/.test(
+      configuredUrl,
+    )
+      ? configuredUrl
+      : undefined;
   const home = locale === "ko" ? "/" : "/en/";
   return (
     <>
@@ -28,7 +36,15 @@ export default function LandingPage({ locale }: { locale: Locale }) {
         </nav>
         <div className="header-actions">
           <LanguageSwitcher locale={locale} label={copy.languageLabel} />
-          <DownloadMenu labels={copy.downloadMenu} />
+          {downloadUrl ? (
+            <div className="download-menu">
+              <a className="button compact" href={downloadUrl}>
+                {copy.downloadMenu.button}
+              </a>
+            </div>
+          ) : (
+            <DownloadMenu labels={copy.downloadMenu} />
+          )}
         </div>
       </header>
       <main id="main">
@@ -175,10 +191,10 @@ export default function LandingPage({ locale }: { locale: Locale }) {
             <p>
               {copy.guideBody}
               <br />
-              {copy.guideRelease}
+              {downloadUrl ? copy.downloadAvailableNote : copy.guideRelease}
             </p>
-            <a className="text-link" href="#download">
-              {copy.releaseLink}
+            <a className="text-link" href={downloadUrl ?? "#download"}>
+              {downloadUrl ? copy.downloadDmg : copy.releaseLink}
             </a>
           </div>
           <ol>
@@ -186,7 +202,9 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               <span>01</span>
               <div>
                 <h3>{copy.getDMG}</h3>
-                <p>{copy.getDMGBody}</p>
+                <p>
+                  {downloadUrl ? copy.downloadAvailableNote : copy.getDMGBody}
+                </p>
               </div>
             </li>
             <li>
@@ -212,7 +230,12 @@ export default function LandingPage({ locale }: { locale: Locale }) {
             {[
               [copy.faqTokensQuestion, copy.faqTokensAnswer],
               [copy.faqPrivacyQuestion, copy.faqPrivacyAnswer],
-              [copy.faqInstallQuestion, copy.faqInstallAnswer],
+              [
+                copy.faqInstallQuestion,
+                downloadUrl
+                  ? copy.downloadAvailableNote
+                  : copy.faqInstallAnswer,
+              ],
               [copy.faqOfficialQuestion, copy.faqOfficialAnswer],
             ].map(([question, answer]) => (
               <details key={question}>
@@ -229,20 +252,28 @@ export default function LandingPage({ locale }: { locale: Locale }) {
         <section className="download" id="download">
           <div className="wrap download-inner">
             <div>
-              <h2>{copy.downloadTitle}</h2>
+              <h2>{downloadUrl ? copy.downloadDmg : copy.downloadTitle}</h2>
               <p>
-                {copy.downloadBody}
+                {downloadUrl ? copy.downloadAvailableNote : copy.downloadBody}
                 <br />
                 {copy.downloadNews}
               </p>
             </div>
             <div className="download-action">
-              <span className="release-status">{copy.downloadStatus}</span>
-              <a className="button" href={repository}>
-                {copy.githubDevelopment}
-                <span aria-hidden="true">↗</span>
-              </a>
-              <p>{copy.downloadNote}</p>
+              {downloadUrl ? (
+                <a className="button" href={downloadUrl}>
+                  {copy.downloadDmg}
+                </a>
+              ) : (
+                <>
+                  <span className="release-status">{copy.downloadStatus}</span>
+                  <a className="button" href={repository}>
+                    {copy.githubDevelopment}
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                  <p>{copy.downloadNote}</p>
+                </>
+              )}
             </div>
           </div>
         </section>
