@@ -5,7 +5,11 @@ import com.pokeailday.identity.application.port.IdentityRepository
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
+import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.client.RestClient
 import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.util.UriComponentsBuilder
@@ -20,11 +24,16 @@ class GitHubOAuthService(
     private val repository: IdentityRepository,
     private val mapper: ObjectMapper,
     private val properties: GitHubOAuthProperties,
+    transactionManager: PlatformTransactionManager,
 ) {
     private val clientId get() = properties.clientId
     private val clientSecret get() = properties.clientSecret
     private val callbackUrl get() = properties.callbackUrl
     private val http = RestClient.create()
+    private val admissionTransaction =
+        TransactionTemplate(transactionManager).apply {
+            isolationLevel = TransactionDefinition.ISOLATION_READ_COMMITTED
+        }
 
     fun start(
         deviceId: UUID,
@@ -36,13 +45,21 @@ class GitHubOAuthService(
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported OAuth callback URI")
         }
         val state = randomSecret()
-        repository.insertOAuthState(
-            TokenHash.sha256(state),
-            deviceId,
-            deviceName.take(120),
-            callbackUri,
-            Instant.now().plusSeconds(600),
-        )
+        admissionTransaction.executeWithoutResult {
+            // Serialize admissions across API instances before reading the shared capacity.
+            repository.lockOAuthStateAdmission()
+            repository.deleteExpiredOAuthStates()
+            if (!repository.hasOAuthStateCapacity(MAXIMUM_OAUTH_STATES)) {
+                throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many pending OAuth requests")
+            }
+            repository.insertOAuthState(
+                TokenHash.sha256(state),
+                deviceId,
+                deviceName.take(120),
+                callbackUri,
+                Instant.now().plusSeconds(600),
+            )
+        }
         val authorization =
             UriComponentsBuilder
                 .fromUriString("https://github.com/login/oauth/authorize")
@@ -55,6 +72,9 @@ class GitHubOAuthService(
                 .toUriString()
         return authorization
     }
+
+    @Scheduled(fixedDelay = 60_000)
+    fun deleteExpiredStates() = repository.deleteExpiredOAuthStates()
 
     fun callback(
         code: String,
@@ -115,4 +135,8 @@ class GitHubOAuthService(
 
     private fun randomSecret(): String =
         Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(SecureRandom()::nextBytes))
+
+    private companion object {
+        const val MAXIMUM_OAUTH_STATES = 10_000
+    }
 }

@@ -14,6 +14,7 @@ import com.pokeailday.gamesync.domain.snapshot.SavePokemon
 import com.pokeailday.gamesync.domain.snapshot.SaveProfile
 import com.pokeailday.gamesync.domain.snapshot.SaveProgression
 import com.pokeailday.gamesync.infrastructure.serialization.GameSnapshotCodec
+import com.pokeaildaytests.support.seedAccount
 import org.jooq.DSLContext
 import org.jooq.JSONB
 import org.jooq.impl.DSL.field
@@ -149,7 +150,10 @@ class EncounterProgressIntegrationTest
         private fun save(
             owner: UUID,
             state: GameSaveState,
-        ): GameSaveResponse = (saves.put(owner, SaveWriteRequest(0, 1, state)) as GameSaveWriteResult.Saved).save
+        ): GameSaveResponse {
+            dsl.seedAccount(owner)
+            return (saves.put(owner, SaveWriteRequest(0, 1, state)) as GameSaveWriteResult.Saved).save
+        }
 
         private fun command(
             owner: UUID,

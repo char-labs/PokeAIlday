@@ -20,6 +20,7 @@ import com.pokeailday.gamesync.domain.snapshot.SaveProfile
 import com.pokeailday.gamesync.domain.snapshot.SaveProgression
 import com.pokeailday.gamesync.infrastructure.serialization.GameSnapshotCodec
 import com.pokeailday.platform.events.FailedModuleEventRecovery
+import com.pokeaildaytests.support.seedAccount
 import org.awaitility.Awaitility.await
 import org.jooq.DSLContext
 import org.jooq.impl.DSL.field
@@ -81,7 +82,7 @@ class MultiDeviceActivityIntegrationTest
     ) {
         @Test
         fun `activation is idempotent and activated snapshots cannot overwrite server growth`() {
-            val owner = UUID.randomUUID()
+            val owner = dsl.seedAccount()
             val baseline = baseline()
             assertTrue(saves.put(owner, SaveWriteRequest(0, 1, baseline)) is GameSaveWriteResult.Saved)
             val active = activities.activate(owner)
@@ -106,7 +107,7 @@ class MultiDeviceActivityIntegrationTest
                     { it.encounterNotificationClaimed = true },
                 )
             for (forge in forgeries) {
-                val owner = UUID.randomUUID()
+                val owner = dsl.seedAccount()
                 val request = baseline()
                 forge(request)
                 val failure = assertThrows(ResponseStatusException::class.java) { saves.put(owner, SaveWriteRequest(0, 1, request)) }
@@ -117,7 +118,7 @@ class MultiDeviceActivityIntegrationTest
                     assertThrows(ResponseStatusException::class.java) { saves.put(owner, SaveWriteRequest(1, 1, request)) }
                 assertEquals(400, updateFailure.statusCode.value())
             }
-            val empty = UUID.randomUUID()
+            val empty = dsl.seedAccount()
             assertTrue(saves.put(empty, SaveWriteRequest(0, 1, GameSaveState())) is GameSaveWriteResult.Saved)
             assertEquals(422, assertThrows(ResponseStatusException::class.java) { activities.activate(empty) }.statusCode.value())
         }
@@ -416,6 +417,7 @@ class MultiDeviceActivityIntegrationTest
         }
 
         private fun activate(owner: UUID): GameSaveResponse {
+            dsl.seedAccount(owner)
             check(saves.put(owner, SaveWriteRequest(0, 1, baseline())) is GameSaveWriteResult.Saved)
             return activities.activate(owner)
         }

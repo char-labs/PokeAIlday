@@ -18,6 +18,8 @@ import com.pokeailday.gamesync.domain.snapshot.SaveProfile
 import com.pokeailday.gamesync.domain.snapshot.SaveProgression
 import com.pokeailday.gamesync.infrastructure.DesktopActivityRepository
 import com.pokeailday.gamesync.infrastructure.GameCommandReceiptStore
+import com.pokeaildaytests.support.seedAccount
+import org.jooq.DSLContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -55,6 +57,7 @@ class DesktopActivityIntegrationTest
         private val saves: GameSaveApplicationService,
         private val receipts: GameCommandReceiptStore,
         private val tx: TransactionTemplate,
+        private val dsl: DSLContext,
         private val catalog: WildCatalog,
     ) {
         private fun seed(owner: UUID) {
@@ -64,6 +67,7 @@ class DesktopActivityIntegrationTest
                     hp = 30,
                     progression = SaveProgression(profile = SaveProfile("Bulbasaur", 15, 1599)),
                 )
+            dsl.seedAccount(owner)
             saves.put(owner, SaveWriteRequest(0, 1, GameSaveState(activeID = pokemon.id, pokemon = mutableListOf(pokemon))))
             activities.activate(owner)
         }

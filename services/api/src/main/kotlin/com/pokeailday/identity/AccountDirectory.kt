@@ -6,4 +6,6 @@ interface AccountDirectory {
     fun profiles(ids: Set<UUID>): Map<UUID, AccountProfile>
 
     fun lockAccounts(ids: Set<UUID>)
+
+    fun lockExistingAccount(userId: UUID): Boolean
 }

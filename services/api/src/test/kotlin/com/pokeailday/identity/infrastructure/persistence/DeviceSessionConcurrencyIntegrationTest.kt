@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.HttpStatus
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.annotation.DirtiesContext
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
@@ -23,6 +24,7 @@ import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.postgresql.PostgreSQLContainer
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -37,6 +39,7 @@ class DeviceSessionConcurrencyIntegrationTest
         private val repository: JooqIdentityRepository,
         private val service: DeviceSessionService,
         transactionManager: PlatformTransactionManager,
+        private val jdbc: JdbcTemplate,
     ) {
         private val transactions = TransactionTemplate(transactionManager)
 
@@ -70,14 +73,14 @@ class DeviceSessionConcurrencyIntegrationTest
             val principal =
                 transactions.execute {
                     repository.insertSession(
-                        UUID.randomUUID(),
+                        repository.upsertGitHubUser(10001L, "concurrent-refresh"),
                         UUID.randomUUID(),
                         "Concurrent Mac",
                         TokenHash.sha256(token),
                         Instant.now().plusSeconds(600),
                     )
                     repository.authenticate(TokenHash.sha256(token))!!
-                }!!
+                }
 
             val results = concurrently { service.refresh(token, principal) }
 
@@ -86,6 +89,97 @@ class DeviceSessionConcurrencyIntegrationTest
             assertEquals(principal.userId, winner.userId)
             assertNull(repository.authenticate(TokenHash.sha256(token)))
             assertNotNull(repository.authenticate(TokenHash.sha256(winner.token)))
+        }
+
+        @Test
+        fun `account deletion waits for refresh and removes its successor`() {
+            val token = UUID.randomUUID().toString()
+            val principal =
+                transactions.execute {
+                    val owner = repository.upsertGitHubUser(10002L, "refresh-delete")
+                    repository.insertSession(
+                        owner,
+                        UUID.randomUUID(),
+                        "Concurrent Mac",
+                        TokenHash.sha256(token),
+                        Instant.now().plusSeconds(600),
+                    )
+                    repository.authenticate(TokenHash.sha256(token))!!
+                }
+            val executor = Executors.newSingleThreadExecutor()
+            val deleteBackend = ArrayBlockingQueue<Int>(1)
+            try {
+                val (successor, deletion) =
+                    transactions.execute {
+                        val rotated = service.refresh(token, principal)
+                        val pendingDelete =
+                            executor.submit {
+                                transactions.executeWithoutResult {
+                                    deleteBackend.add(jdbc.queryForObject("SELECT pg_backend_pid()", Int::class.java)!!)
+                                    repository.lockAccounts(setOf(principal.userId))
+                                    repository.deleteAccount(principal.userId)
+                                }
+                            }
+                        awaitBlockedBackend(deleteBackend)
+                        rotated to pendingDelete
+                    }
+                deletion.get(5, TimeUnit.SECONDS)
+                assertNull(service.authenticate(successor.token))
+                assertTrue(repository.profiles(setOf(principal.userId)).isEmpty())
+            } finally {
+                executor.shutdownNow()
+                check(executor.awaitTermination(5, TimeUnit.SECONDS))
+            }
+        }
+
+        @Test
+        fun `device revocation waits for refresh and revokes its successor`() {
+            val token = UUID.randomUUID().toString()
+            val secondToken = UUID.randomUUID().toString()
+            val revokerToken = UUID.randomUUID().toString()
+            val (principal, revoker) =
+                transactions.execute {
+                    val owner = repository.upsertGitHubUser(10003L, "refresh-revoke")
+                    val device = UUID.randomUUID()
+                    val expires = Instant.now().plusSeconds(600)
+                    repository.insertSession(owner, device, "Target Mac", TokenHash.sha256(token), expires)
+                    repository.insertSession(owner, device, "Target Mac", TokenHash.sha256(secondToken), expires)
+                    repository.insertSession(owner, UUID.randomUUID(), "Other Mac", TokenHash.sha256(revokerToken), expires)
+                    repository.authenticate(TokenHash.sha256(token))!! to repository.authenticate(TokenHash.sha256(revokerToken))!!
+                }
+            val executor = Executors.newSingleThreadExecutor()
+            val revokeBackend = ArrayBlockingQueue<Int>(1)
+            try {
+                val (successor, revocation) =
+                    transactions.execute {
+                        val rotated = service.refresh(token, principal)
+                        val pendingRevocation =
+                            executor.submit {
+                                transactions.executeWithoutResult {
+                                    revokeBackend.add(jdbc.queryForObject("SELECT pg_backend_pid()", Int::class.java)!!)
+                                    service.revokeDevice(revoker, principal.deviceId)
+                                }
+                            }
+                        awaitBlockedBackend(revokeBackend)
+                        rotated to pendingRevocation
+                    }
+                revocation.get(5, TimeUnit.SECONDS)
+                assertNull(service.authenticate(successor.token))
+                assertNull(service.authenticate(secondToken))
+                assertNotNull(service.authenticate(revokerToken))
+            } finally {
+                executor.shutdownNow()
+                check(executor.awaitTermination(5, TimeUnit.SECONDS))
+            }
+        }
+
+        private fun awaitBlockedBackend(backends: ArrayBlockingQueue<Int>) {
+            val backend = checkNotNull(backends.poll(5, TimeUnit.SECONDS))
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (jdbc.queryForObject("SELECT cardinality(pg_blocking_pids(?))", Int::class.java, backend) == 0) {
+                check(System.nanoTime() < deadline) { "Operation did not block on refresh" }
+                Thread.sleep(10)
+            }
         }
 
         private fun assertSingleWinner(results: List<Result<DeviceSessionResponse>>) {

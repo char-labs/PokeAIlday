@@ -8,9 +8,12 @@ import com.pokeailday.gamesync.api.request.SaveWriteRequest
 import com.pokeailday.gamesync.application.GameCommandService
 import com.pokeailday.gamesync.application.GameSaveApplicationService
 import com.pokeailday.gamesync.application.GameSaveWriteResult
+import com.pokeailday.identity.AuthenticatedDevice
+import com.pokeailday.identity.application.AccountDeletionService
 import com.pokeailday.platform.events.FailedModuleEventRecovery
 import com.pokeailday.realtime.infrastructure.persistence.JooqSaveVersionProjection
 import com.pokeaildaytests.support.saveRequest
+import com.pokeaildaytests.support.seedAccount
 import org.awaitility.Awaitility.await
 import org.jooq.DSLContext
 import org.jooq.impl.DSL.field
@@ -27,6 +30,7 @@ import org.mockito.Mockito.mockingDetails
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.http.HttpStatus
 import org.springframework.test.annotation.DirtiesContext
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
@@ -34,6 +38,7 @@ import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import org.springframework.web.server.ResponseStatusException
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.postgresql.PostgreSQLContainer
@@ -58,6 +63,7 @@ import java.util.concurrent.TimeUnit
 class SaveVersionEventIntegrationTest
     @Autowired
     constructor(
+        private val deletion: AccountDeletionService,
         private val saves: GameSaveApplicationService,
         private val commands: GameCommandService,
         private val publisher: ApplicationEventPublisher,
@@ -80,7 +86,7 @@ class SaveVersionEventIntegrationTest
 
         @Test
         fun `save commit asynchronously advances projection and completes publication`() {
-            val owner = UUID.randomUUID()
+            val owner = dsl.seedAccount()
             val result = saves.put(owner, initialSave())
             assertTrue(result is GameSaveWriteResult.Saved)
 
@@ -90,7 +96,7 @@ class SaveVersionEventIntegrationTest
 
         @Test
         fun `source rollback leaves no projection or persisted publication`() {
-            val owner = UUID.randomUUID()
+            val owner = dsl.seedAccount()
             transactions.executeWithoutResult { status ->
                 saves.put(owner, initialSave())
                 status.setRollbackOnly()
@@ -106,7 +112,7 @@ class SaveVersionEventIntegrationTest
 
         @Test
         fun `save conflict and command replay do not publish duplicate changes`() {
-            val owner = UUID.randomUUID()
+            val owner = dsl.seedAccount()
             saves.put(owner, initialSave())
             awaitSettled(owner, 1)
             assertTrue(saves.put(owner, initialSave()) is GameSaveWriteResult.Conflict)
@@ -126,7 +132,7 @@ class SaveVersionEventIntegrationTest
 
         @Test
         fun `concurrent out of order and duplicate deliveries retain highest version`() {
-            val owner = UUID.randomUUID()
+            val owner = dsl.seedAccount()
             val duplicate = GameSaveChanged(UUID.randomUUID(), owner, 3, Instant.now())
             val highest = GameSaveChanged(UUID.randomUUID(), owner, 8, Instant.now())
             val events =
@@ -178,7 +184,7 @@ class SaveVersionEventIntegrationTest
 
         @Test
         fun `failed listener publication persists and is successfully resubmitted`() {
-            val owner = UUID.randomUUID()
+            val owner = dsl.seedAccount()
             val event = GameSaveChanged(UUID.randomUUID(), owner, 4, Instant.now())
             doThrow(IllegalStateException("Injected projection failure"))
                 .doCallRealMethod()
@@ -194,6 +200,39 @@ class SaveVersionEventIntegrationTest
             recovery.resubmitFailedPublications()
             awaitSettled(owner, 4)
             assertEquals(2, deliveryCount(owner))
+        }
+
+        @Test
+        fun `initial save from previously authenticated device cannot recreate deleted account data`() {
+            val owner = dsl.seedAccount()
+            val authenticated = AuthenticatedDevice(owner, UUID.randomUUID(), UUID.randomUUID())
+            deletion.delete(authenticated)
+
+            val failure =
+                assertThrows(ResponseStatusException::class.java) {
+                    saves.put(authenticated.userId, initialSave())
+                }
+            assertEquals(HttpStatus.UNAUTHORIZED, failure.statusCode)
+            assertNull(saves.get(owner))
+            assertEquals(0, publicationCount(owner))
+        }
+
+        @Test
+        fun `delayed save event completes without restoring deleted projection`() {
+            val owner = dsl.seedAccount()
+            saves.put(owner, initialSave())
+            awaitSettled(owner, 1)
+            val delayed = GameSaveChanged(UUID.randomUUID(), owner, 1, Instant.now())
+
+            deletion.delete(AuthenticatedDevice(owner, UUID.randomUUID(), UUID.randomUUID()))
+            assertNull(projectedVersion(owner))
+
+            // Model a delivery that already holds the event after deletion purges stored publications.
+            transactions.executeWithoutResult { publisher.publishEvent(delayed) }
+            await().atMost(Duration.ofSeconds(10)).untilAsserted {
+                assertEquals(0, publicationCount(owner))
+            }
+            assertNull(projectedVersion(owner))
         }
 
         private fun initialSave(): SaveWriteRequest {

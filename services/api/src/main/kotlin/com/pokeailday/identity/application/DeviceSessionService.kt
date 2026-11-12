@@ -30,6 +30,10 @@ class DeviceSessionService(
         token: String,
         principal: AuthenticatedDevice,
     ): DeviceSessionResponse {
+        // Deletion locks the account before touching sessions.
+        if (!repository.lockExistingAccount(principal.userId)) {
+            throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
+        }
         if (!repository.revokeToken(principal.sessionId, TokenHash.sha256(token))) {
             throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         }
@@ -40,10 +44,14 @@ class DeviceSessionService(
 
     fun revoke(principal: AuthenticatedDevice) = repository.revokeSession(principal.sessionId)
 
+    @Transactional
     fun revokeDevice(
         principal: AuthenticatedDevice,
         deviceId: UUID,
     ) {
+        if (!repository.lockExistingAccount(principal.userId)) {
+            throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
+        }
         if (repository.revokeDevice(principal.userId, deviceId) == 0) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND, "No active session exists for this device")
         }

@@ -23,6 +23,7 @@ import com.pokeailday.gamesync.domain.snapshot.SaveProfile
 import com.pokeailday.gamesync.domain.snapshot.SaveProgression
 import com.pokeailday.gamesync.infrastructure.GameSaveRepository
 import com.pokeailday.gamesync.infrastructure.serialization.GameSnapshotCodec
+import com.pokeaildaytests.support.seedAccount
 import org.jooq.DSLContext
 import org.jooq.JSONB
 import org.jooq.impl.DSL.field
@@ -68,7 +69,7 @@ class GymCommandIntegrationTest
     ) {
         @Test
         fun `legacy display badges cannot skip Brock unlock the shop or forge server progression`() {
-            val owner = UUID.randomUUID()
+            val owner = dsl.seedAccount()
             val initial = baseline()
             initial.earnedGymBadges = KantoGymCatalog.gyms.map { SaveBadge(it.id, 0.0) }.toMutableList()
             seed(owner, initial)
@@ -215,7 +216,7 @@ class GymCommandIntegrationTest
 
         @Test
         fun `forbidden gym actions and forged opponent queues roll back while forfeiture permits retry`() {
-            val owner = UUID.randomUUID()
+            val owner = dsl.seedAccount()
             seed(owner, baseline())
             val current = issue(owner, requireNotNull(saves.find(owner)), "startGym", "boulder")
             val activeId = UUID.fromString(current.state.activeID)

@@ -7,6 +7,7 @@ import com.pokeailday.gamesync.domain.snapshot.GameSaveState
 import com.pokeailday.gamesync.infrastructure.GameSaveRepository
 import com.pokeailday.gamesync.infrastructure.pvp.PvpRepository
 import com.pokeailday.gamesync.infrastructure.serialization.GameSnapshotCodec
+import com.pokeailday.identity.AccountDirectory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -23,6 +24,7 @@ class GameSaveApplicationService(
     private val events: ApplicationEventPublisher,
     private val pvp: PvpRepository,
     private val abilities: PokemonAbilityService,
+    private val accounts: AccountDirectory,
 ) {
     fun get(userId: UUID): GameSaveResponse? = repository.find(userId)
 
@@ -41,6 +43,9 @@ class GameSaveApplicationService(
             codec.validate(request.state)
         } catch (failure: IllegalArgumentException) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid game save", failure)
+        }
+        if (!accounts.lockExistingAccount(userId)) {
+            throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "Account no longer exists")
         }
         repository.lock(userId)
         pvp.requireAvailable(userId)

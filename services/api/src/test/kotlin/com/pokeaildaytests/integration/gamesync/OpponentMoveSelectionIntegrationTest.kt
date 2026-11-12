@@ -20,6 +20,7 @@ import com.pokeailday.gamesync.domain.snapshot.SaveProfile
 import com.pokeailday.gamesync.domain.snapshot.SaveProgression
 import com.pokeailday.gamesync.infrastructure.GameSaveRepository
 import com.pokeailday.gamesync.infrastructure.serialization.GameSnapshotCodec
+import com.pokeaildaytests.support.seedAccount
 import org.jooq.DSLContext
 import org.jooq.JSONB
 import org.jooq.impl.DSL.field
@@ -87,7 +88,7 @@ class OpponentMoveSelectionIntegrationTest
         }
 
         @Test fun `new battle pins policy and client cannot downgrade or drop it in full save writes`() {
-            val owner = UUID.randomUUID()
+            val owner = dsl.seedAccount()
             val initial = state()
             initial.pendingEncounter = SaveEncounter(initial.battle!!.wild, 0.0)
             initial.battle = null

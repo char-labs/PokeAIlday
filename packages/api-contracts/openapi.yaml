@@ -492,6 +492,7 @@ paths:
         "302": { description: Redirects to GitHub authorization. }
         "200": { description: OAuth flow started. }
         "400": { description: Invalid device parameters. }
+        "429": { description: The shared capacity for pending OAuth attempts has been reached. }
         "503": { description: GitHub OAuth is not configured. }
   /v1/auth/github/callback:
     get:
@@ -510,7 +511,7 @@ paths:
       responses:
         "302":
           {
-            description: Redirects to the app callback URI with a one-time session code.,
+            description: Redirects to the app with a one-time session code or an invalid_state error.,
           }
         "200": { description: OAuth flow completed. }
         "400": { description: Invalid or expired OAuth state. }
@@ -630,6 +631,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/GameSave" }
+        "401": { description: Authentication is invalid or the account was deleted. }
         "409":
           description: Save version conflict; includes authoritative server snapshot.
           content:

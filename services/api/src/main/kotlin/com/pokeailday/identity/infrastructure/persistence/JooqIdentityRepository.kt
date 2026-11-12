@@ -24,6 +24,7 @@ class JooqIdentityRepository(
     private val loginCodes = table(name("login_codes"))
     private val sessions = table(name("device_sessions"))
     private val oauthStates = table(name("oauth_states"))
+    private val oauthStateAdmission = table(name("oauth_state_admission"))
     private val users = table(name("app_users"))
     private val id = field(name("id"), SQLDataType.UUID)
     private val userId = field(name("user_id"), SQLDataType.UUID)
@@ -33,6 +34,7 @@ class JooqIdentityRepository(
     private val tokenHash = field(name("token_hash"), SQLDataType.VARCHAR)
     private val stateHash = field(name("state_hash"), SQLDataType.VARCHAR)
     private val callbackUri = field(name("callback_uri"), SQLDataType.VARCHAR)
+    private val singleton = field(name("singleton"), SQLDataType.BOOLEAN)
     private val expiresAt = field(name("expires_at"), SQLDataType.INSTANT)
     private val consumedAt = field(name("consumed_at"), SQLDataType.INSTANT)
     private val revokedAt = field(name("revoked_at"), SQLDataType.INSTANT)
@@ -57,14 +59,17 @@ class JooqIdentityRepository(
 
     override fun lockAccounts(ids: Set<UUID>) {
         ids.sorted().forEach { accountId ->
-            dsl
-                .select(id)
-                .from(users)
-                .where(id.eq(accountId))
-                .forUpdate()
-                .fetch()
+            lockExistingAccount(accountId)
         }
     }
+
+    override fun lockExistingAccount(userId: UUID): Boolean =
+        dsl
+            .select(id)
+            .from(users)
+            .where(id.eq(userId))
+            .forUpdate()
+            .fetchOne() != null
 
     override fun deleteAccount(userId: UUID) {
         val devices = dsl.select(deviceId).from(sessions).where(this.userId.eq(userId))
@@ -161,6 +166,28 @@ class JooqIdentityRepository(
             .set(lastSeenAt, now)
             .where(id.eq(sessionId))
             .execute()
+    }
+
+    override fun lockOAuthStateAdmission() {
+        dsl
+            .select(singleton)
+            .from(oauthStateAdmission)
+            .forUpdate()
+            .fetchSingle()
+    }
+
+    override fun deleteExpiredOAuthStates() {
+        dsl.deleteFrom(oauthStates).where(expiresAt.le(now)).execute()
+    }
+
+    override fun hasOAuthStateCapacity(maximum: Int): Boolean {
+        val capacityThreshold =
+            dsl
+                .selectOne()
+                .from(oauthStates)
+                .limit(1)
+                .offset(maximum - 1)
+        return !dsl.fetchExists(capacityThreshold)
     }
 
     override fun insertOAuthState(

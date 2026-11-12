@@ -116,9 +116,13 @@ WebSocket·APNs 전달 보장은 추가하지 않는다. 상대 선택은 확정
 로그아웃은 현재 기기 세션을 폐기하고 로컬 펫은 유지한다. 회원탈퇴는
 `DELETE /v1/auth/account`로 서버 계정·세션·로그인 코드·세이브·명령 영수증·전투 기록을
 하나의 트랜잭션에서 삭제한다. identity의 동기 `AccountDeleting` 이벤트를 각 모듈이 처리한다.
+토큰 갱신·기기 폐기·회원탈퇴는 세션 행보다 계정 행을 먼저 잠근다. 기기 폐기가 갱신을 기다린 경우 새로 발급된 세션도 폐기한다. 탈퇴가 먼저 커밋되면 갱신은 401을 반환하고, 갱신이 먼저 커밋되면 탈퇴가 후속 세션까지 삭제한다.
 탈퇴 성공 후 요청한 Mac의 로컬 게임도 초기화한다. 다른 기기의 로컬 파일과 원본 CLI 로그,
 GitHub 계정 자체는 이 기능의 삭제 대상이 아니다. 실패 시 로컬 초기화하지 않는다.
 백업 보관본의 즉시 삭제는 보장하지 않는다. [정책](../specs/2026-11-05-account-lifecycle.md)
+
+초기 세이브 PUT과 지연 실시간 버전 이벤트도 같은 계정 행을 먼저 잠근다.
+탈퇴가 먼저 커밋된 계정의 PUT은 401로 종료되고, 지연 이벤트는 버전 프로젝션을 만들지 않고 완료된다.
 
 ### GitHub OAuth 운영 설정
 
@@ -127,6 +131,10 @@ Callback URL은 API의 `/v1/auth/github/callback`이어야 한다. 앱에는 cli
 macOS 로그인은 `ASWebAuthenticationSession`을 사용하고 `pokeailday://auth/callback`으로 복귀한다.
 릴리스 빌드의 `PokeAIldayAPIBaseURL`에는 실제 API 주소를 설정한다. 개발 중에는 `POKEAILDAY_API_URL` 환경 변수로 덮어쓸 수 있다.
 DB에는 GitHub 숫자 ID/로그인 이름, 해시된 일회용 코드와 세션만 보관하고 GitHub access token은 폐기한다.
+OAuth 시작 상태는 10분 만료이며 성공한 교환에서 한 번만 사용된다.
+시작 요청과 60초 주기 정리에서 만료 상태를 삭제한다. API 인스턴스는 DB에서
+승인을 직렬화하며, 동시에 유효한 상태가 10,000개면 신규 시작에 HTTP 429를 반환한다.
+만료된 콜백은 GitHub에 요청하지 않고 `invalid_state`로 돌아간다.
 
 ## Virtual threads and save locking
 

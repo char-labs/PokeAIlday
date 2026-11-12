@@ -6,6 +6,8 @@ import java.time.Instant
 import java.util.UUID
 
 interface IdentityRepository {
+    fun lockExistingAccount(userId: UUID): Boolean
+
     fun deleteAccount(userId: UUID)
 
     fun consumeLoginCode(hash: String): Triple<UUID, UUID, String>?
@@ -37,6 +39,12 @@ interface IdentityRepository {
     fun authenticate(hash: String): AuthenticatedDevice?
 
     fun touch(sessionId: UUID)
+
+    fun lockOAuthStateAdmission()
+
+    fun deleteExpiredOAuthStates()
+
+    fun hasOAuthStateCapacity(maximum: Int): Boolean
 
     fun insertOAuthState(
         hash: String,

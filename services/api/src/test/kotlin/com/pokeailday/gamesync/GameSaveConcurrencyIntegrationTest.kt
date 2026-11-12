@@ -6,6 +6,7 @@ import com.pokeailday.gamesync.application.GameCommandService
 import com.pokeailday.gamesync.application.GameSaveApplicationService
 import com.pokeailday.gamesync.application.GameSaveWriteResult
 import com.pokeaildaytests.support.saveRequest
+import com.pokeaildaytests.support.seedAccount
 import com.pokeaildaytests.support.toWireJson
 import org.jooq.DSLContext
 import org.jooq.impl.DSL.field
@@ -52,14 +53,14 @@ class GameSaveConcurrencyIntegrationTest
 
         @Test
         fun `concurrent first writes produce one saved result and one conflict`() {
-            val owner = UUID.randomUUID()
+            val owner = dsl.seedAccount()
             val request = saveRequest(0, 1, mapper.readTree("{\"pokemon\":[],\"money\":3000}"))
             assertWriteRace(owner, request, 1)
         }
 
         @Test
         fun `concurrent updates with the same version cannot overwrite each other`() {
-            val owner = UUID.randomUUID()
+            val owner = dsl.seedAccount()
             val state = mapper.readTree("{\"pokemon\":[],\"money\":3000}")
             assertTrue(saves.put(owner, saveRequest(0, 1, state)) is GameSaveWriteResult.Saved)
             assertWriteRace(owner, saveRequest(1, 1, state), 2)
@@ -67,7 +68,7 @@ class GameSaveConcurrencyIntegrationTest
 
         @Test
         fun `concurrent duplicate commands apply purchase once and return the same receipt`() {
-            val owner = UUID.randomUUID()
+            val owner = dsl.seedAccount()
             val pokemon = UUID.randomUUID().toString()
             val state =
                 mapper.readTree(
