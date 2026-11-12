@@ -16,6 +16,7 @@ let project = Project(
             infoPlist: .extendingDefault(with: [
                 "CFBundleVersion": .string("$(CURRENT_PROJECT_VERSION)"),
                 "CFBundleShortVersionString": .string("$(MARKETING_VERSION)"),
+                "CFBundleDisplayName": .string("PokeAIlday"),
                 "CFBundleIconFile": .string("AppIcon"),
                 "PokeAIldayUpdatesEnabled": .string("$(POKEAILDAY_UPDATES_ENABLED)"),
                 "PokeAIldayUpdateArtifactHosts": .string("$(POKEAILDAY_UPDATE_ARTIFACT_HOSTS)"),

@@ -99,7 +99,14 @@ To package an owner build locally, run `./scripts/build-dmg.sh` from
 See the [private repository preflight](docs/operations/private-repository-preflight.md)
 for configuration and publication requirements.
 
-The generated `apps/macos/build/pokeAIlday.dmg` uses ad-hoc signing.
+The generated `apps/macos/build/PokeAIlday.dmg` uses ad-hoc signing by default.
+For a notarized distribution build, install a Developer ID Application
+identity and store Apple notarization credentials with
+`xcrun notarytool store-credentials pokeailday`. Set
+`POKEAILDAY_DEVELOPER_ID` to the full certificate identity and
+`POKEAILDAY_NOTARY_PROFILE` to the Keychain profile name before running the
+same script. The script signs the app and DMG, submits the DMG to Apple, and
+validates the stapled notarization ticket.
 
 The [public source export and preview DMG procedure](docs/operations/private-repository-preflight.md#public-source-snapshot-and-dmg-preview)
 uses original replacement artwork in the macOS app and web preview.

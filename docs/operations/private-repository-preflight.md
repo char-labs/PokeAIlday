@@ -69,6 +69,49 @@ The root web and macOS build commands also restore the files. Existing files
 are accepted only when their bytes match the pinned assets. If the submodule
 changes, move any conflicting local files aside before restoring.
 
+## Developer ID signing and notarization
+
+### Account holder setup
+
+1. On the Mac that will build the DMG, sign in to Xcode with an Apple Account
+   on the enrolled Apple Developer team. In **Xcode → Settings → Accounts →
+   team → Manage Certificates → +**, create a **Developer ID Application**
+   identity. If the team already has an identity for this Mac, use that
+   certificate and its matching private key in the login Keychain. Verify that
+   `security find-identity -v -p codesigning` lists the identity.
+2. Find the Team ID in Apple Developer membership details and generate an
+   app-specific password at [Apple Account](https://account.apple.com/).
+3. Run `xcrun notarytool store-credentials pokeailday` and enter the developer
+   Apple Account, Team ID, and app-specific password in the interactive prompts.
+   Check the profile with `xcrun notarytool history --keychain-profile pokeailday`.
+   Keep the password and private key in the Keychain.
+
+See [Developer ID certificates](https://developer.apple.com/help/account/certificates/create-developer-id-certificates)
+and [Apple's notarization workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow).
+
+### Build and verify the replacement
+
+Use the exact Developer ID Application identity shown by the Keychain.
+
+```sh
+POKEAILDAY_DEVELOPER_ID='Developer ID Application: NAME (TEAMID)' \
+POKEAILDAY_NOTARY_PROFILE=pokeailday \
+zsh apps/macos/scripts/build-dmg.sh
+```
+
+The output is `apps/macos/build/PokeAIlday.dmg`. Verify the stapled ticket with
+`xcrun stapler validate` and the mounted `PokeAIlday.app` with
+`codesign --verify --deep --strict` and `spctl --assess --type execute --verbose=4`.
+Test a browser-downloaded copy in a clean macOS user profile with quarantine
+intact. Copy the app to Applications and confirm that it opens with normal
+Gatekeeper settings. Use a disposable save profile.
+
+Generate SHA-256 after stapling. Replace the DMG and checksum on
+[`PokeAIlday-downloads` v0.1.0](https://github.com/char-labs/PokeAIlday-downloads/releases/tag/v0.1.0)
+only after those checks pass. Use the new asset filename in the web download
+configuration if it changes, and verify the public link and checksum without
+GitHub authentication. The internal release is a separate target.
+
 ## Public source snapshot and DMG preview
 
 From the private checkout, export into a new directory:

@@ -8,14 +8,31 @@ DERIVED_DATA="$OUTPUT_DIRECTORY/DerivedData"
 REPOSITORY_ROOT="$PROJECT_ROOT/../.."
 MANIFEST="$REPOSITORY_ROOT/PUBLIC-SOURCE.json"
 CONFIGURATION=Release
-DMG_PATH="$OUTPUT_DIRECTORY/pokeAIlday.dmg"
+DMG_PATH="$OUTPUT_DIRECTORY/PokeAIlday.dmg"
 if [[ "${1:-}" == --public-preview ]]; then
   CONFIGURATION=Debug
-  DMG_PATH="$OUTPUT_DIRECTORY/pokeAIlday-public-preview.dmg"
+  DMG_PATH="$OUTPUT_DIRECTORY/PokeAIlday-public-preview.dmg"
   [[ -f "$MANIFEST" ]] || { print -u2 "Export the public source snapshot first."; exit 1; }
 elif (( $# != 0 )); then
   print -u2 "Usage: $0 [--public-preview]"
   exit 2
+fi
+SIGNING_IDENTITY="${POKEAILDAY_DEVELOPER_ID:--}"
+NOTARY_PROFILE="${POKEAILDAY_NOTARY_PROFILE:-}"
+BUILD_SIGNING_FLAGS=()
+PACKAGE_SIGNING_FLAGS=()
+if [[ "$SIGNING_IDENTITY" != - || -n "$NOTARY_PROFILE" ]]; then
+  if [[ "$CONFIGURATION" != Release || "$SIGNING_IDENTITY" != "Developer ID Application: "* || -z "$NOTARY_PROFILE" ]]; then
+    print -u2 "For notarized Release builds, set POKEAILDAY_DEVELOPER_ID and POKEAILDAY_NOTARY_PROFILE."
+    exit 1
+  fi
+  if ! security find-identity -v -p codesigning | grep -Fq "\"$SIGNING_IDENTITY\""; then
+    print -u2 "Developer ID Application identity is not available in the Keychain."
+    exit 1
+  fi
+  xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null
+  BUILD_SIGNING_FLAGS=(ENABLE_HARDENED_RUNTIME=YES OTHER_CODE_SIGN_FLAGS=--timestamp)
+  PACKAGE_SIGNING_FLAGS=(--options runtime --timestamp)
 fi
 if [[ -f "$MANIFEST" ]]; then
   python3 "$REPOSITORY_ROOT/scripts/export-public-source.py" verify "$REPOSITORY_ROOT"
@@ -39,7 +56,8 @@ xcodebuild \
   -configuration "$CONFIGURATION" \
   -derivedDataPath "$DERIVED_DATA" \
   CODE_SIGNING_ALLOWED=YES \
-  CODE_SIGN_IDENTITY=- \
+  CODE_SIGN_IDENTITY="$SIGNING_IDENTITY" \
+  "${BUILD_SIGNING_FLAGS[@]}" \
   build
 
 APP="$DERIVED_DATA/Build/Products/$CONFIGURATION/PokeAIlday.app"
@@ -49,20 +67,27 @@ test -f "$APP/Contents/Resources/AppIcon.icns"
 if [[ -f "$MANIFEST" ]]; then
   python3 "$REPOSITORY_ROOT/scripts/export-public-source.py" verify "$REPOSITORY_ROOT" --app "$APP"
 fi
-PACKAGED_APP="$STAGING_DIRECTORY/pokeAIlday.app"
+PACKAGED_APP="$STAGING_DIRECTORY/PokeAIlday.app"
 cp -R "$APP" "$PACKAGED_APP"
 NOTICES_DIRECTORY="$PACKAGED_APP/Contents/Resources/Notices"
 mkdir -p "$NOTICES_DIRECTORY"
 cp "$REPOSITORY_ROOT/LICENSE" "$REPOSITORY_ROOT/THIRD_PARTY_NOTICES.md" "$NOTICES_DIRECTORY/"
 cp "$REPOSITORY_ROOT/docs/operations/macos-privacy.md" "$NOTICES_DIRECTORY/PRIVACY.md"
 cp -R "$REPOSITORY_ROOT/licenses" "$NOTICES_DIRECTORY/licenses"
-codesign --force --sign - --preserve-metadata=entitlements,flags "$PACKAGED_APP"
+codesign --force --sign "$SIGNING_IDENTITY" --preserve-metadata=entitlements "${PACKAGE_SIGNING_FLAGS[@]}" "$PACKAGED_APP"
 codesign --verify --deep --strict "$PACKAGED_APP"
 hdiutil create \
-  -volname pokeAIlday \
+  -volname PokeAIlday \
   -srcfolder "$STAGING_DIRECTORY" \
   -ov \
   -format UDZO \
   "$DMG_PATH"
+
+if [[ -n "$NOTARY_PROFILE" ]]; then
+  codesign --force --sign "$SIGNING_IDENTITY" --timestamp "$DMG_PATH"
+  xcrun notarytool submit "$DMG_PATH" --keychain-profile "$NOTARY_PROFILE" --wait
+  xcrun stapler staple "$DMG_PATH"
+  xcrun stapler validate "$DMG_PATH"
+fi
 
 print "Created $DMG_PATH"
