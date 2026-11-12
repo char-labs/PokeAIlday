@@ -11,13 +11,16 @@
 서버 정책 다운로드와 자동 업데이트 API도 실행하지 않는다. 계정 화면 대신 저장·설정을 표시한다.
 
 별도 `Application Support/PokeAIlday/local-v1/game.json`을 사용한다. 기존 UserDefaults의
-`trainer-game`, 키체인, outbox와 서버 저장은 읽거나 변경하지 않는다. 개발/QA 번들 ID는
+`trainer-game`, 온라인 세션 키체인, outbox와 서버 저장은 읽거나 변경하지 않는다. 개발/QA 번들 ID는
 별도 폴더를 쓴다. `LocalGameSaveStore`는 버전 검증, 원자적 쓰기와 직전 정상본 백업을 맡는다.
+세이브와 백업은 `LocalSaveCipher`로 봉인하고, 읽을 때 합법성 검사(아이템 종류별 최대 99개 등)를 거친다.
+상세 설계와 키 운영 문서는 저장소 밖에서 관리한다.
 제품 분석은 `AnalyticsRecorder` 경계 뒤에 있다. 시작 시 세이브에 분석 프로필을 저장하고, 로컬 저장이 성공한 뒤에만 이벤트를 Mixpanel SDK 큐(`~/Library/Caches/compokeaildaymacosanalytics_MPDB.sqlite`. SDK가 번들 ID 기반 instance 이름의 점을 뺀다)에 넣는다. Debug 빌드는 `POKEAILDAY_MIXPANEL_SERVER_URL`로 전송 주소를 바꿀 수 있다([전송 검증](../qa/2026-11-11-analytics-delivery.md)). 화면 표시 이벤트는 `PetView`가 `TokenUsageViewState.recordDisplay(_:)`로 보고하고, 최초 1회 표시는 세이브의 표시 마커를 저장으로 소비한 뒤에 기록한다. 프로젝트 토큰이 없는 빌드는 아무것도 보내지 않는다. 토큰 주입과 결정은 [지표 계측 계획](../plans/2026-11-11-product-value-metrics-instrumentation.md)을 따른다.
 명령은 게임 복사본에 적용하고 저장 성공 후 UI에 발행한다. 실패 시 원본 상태를 유지한다.
 
 백업 내보내기/불러오기를 제공한다. 복원은 확인 후 적용하고 이전 원본을
-`before-restore-<UUID>` 파일로 보존한다. 손상된 JSON은 정상 백업으로 복구하지만
+`before-restore-<UUID>` 파일로 보존한다. 내보내기는 봉인된 `.pokeaildaysave`이며 평문 백업은 복원하지 않는다.
+손상되거나 인증에 실패한 저장본은 정상 백업으로 복구하지만
 미지원 버전/온라인 저장을 자동 변환하지 않는다. CLI 기준점은 가져온 Mac의 값을 재사용하지 않는다.
 
 [승인 명세](../specs/2026-11-06-local-single-player-v010.md),

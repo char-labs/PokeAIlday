@@ -92,6 +92,9 @@ xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetDomain -destination 'pla
 ./scripts/build-dmg.sh
 ```
 
+`build-dmg.sh` requires the project owner's private release tooling.
+Debug builds work without it.
+
 The generated `apps/macos/build/pokeAIlday.dmg` is unsigned and unnotarized.
 Do not distribute it publicly until it is signed and notarized with the
 project owner's Apple Developer credentials. GitHub OAuth, account sync, usage
