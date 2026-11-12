@@ -128,3 +128,9 @@ materials are excluded from the project's MIT grant and retain their respective
 rights and terms. See [third-party notices](THIRD_PARTY_NOTICES.md) for provenance,
 upstream licenses and unresolved sprite permissions. No Pokémon asset or
 trademark permission is granted by the MIT license.
+
+Assets without an explicit file- or directory-specific license notice have no
+documented reuse license in this repository. Missing copyright or licensing
+information means that information is unknown; it does not mean an asset is
+public domain or free to redistribute. See the [asset licensing policy](THIRD_PARTY_NOTICES.md#asset-licensing-status)
+before copying assets from the repository, website or app bundle.

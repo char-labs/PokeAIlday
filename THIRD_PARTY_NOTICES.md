@@ -6,6 +6,37 @@ The root [MIT license](LICENSE) applies to original PokeAIlday code and document
 
 PokeAIlday is operated as an unofficial, non-commercial fan project. This describes the project's operation; it does not add a non-commercial restriction to MIT-licensed code. No affiliation, sponsorship or endorsement by Pokémon rights holders is claimed. Neither MIT nor this notice grants permission to use or redistribute third-party Pokémon assets or trademarks.
 
+## Asset licensing status
+
+This policy covers artwork, animation, audio, fonts and associated asset metadata
+under `apps/macos/Projects/App/Resources/`, `apps/web/public/` and `private-assets/`,
+including copies packaged in the website, app or DMG. These directories contain
+mixed content; a license for one identified file or group does not license its
+siblings.
+
+- An asset without an explicit file- or directory-specific license notice has no
+  documented reuse license in this repository. Applicable notices may be recorded
+  below, in an accompanying license file or sidecar, or in an explicitly scoped
+  asset notice. Existing third-party terms remain authoritative within their scope.
+- Where copyright or licensing information is missing, treat that information as
+  unknown. This does not mean the asset has no copyright holder, is public domain,
+  or may be copied, modified or redistributed without permission. A known copyright
+  holder does not by itself establish a reuse license.
+- Source URLs, upstream repository licenses, import scripts, checksums and manifests
+  record provenance; they do not establish that an upstream distributor can grant
+  rights to third-party artwork. Likewise, inclusion in a public repository or
+  downloadable DMG does not itself grant those rights.
+- The root MIT license does not fill gaps in third-party asset permissions. Before
+  redistributing an asset, establish the applicable rights and terms and retain the
+  required notices. Unresolved permissions remain unresolved after adding this
+  notice; this is not a clearance for public distribution.
+
+The repository currently has no `REUSE.toml` files and does not claim REUSE
+compliance. [REUSE](https://reuse.software/spec/) supports explicit per-file and
+directory annotations, including `REUSE.toml` and `.license` sidecars. This policy
+also recognizes the scoped notices and bundled licenses described in this document;
+the absence of `REUSE.toml` alone does not invalidate an otherwise documented license.
+
 ## Pokémon sprites and associated frame metadata
 
 - Files: `apps/macos/Projects/App/Resources/PokemonSprites/{1...151}.png` and matching `.json` frame metadata.
