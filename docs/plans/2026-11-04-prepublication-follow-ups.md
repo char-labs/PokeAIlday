@@ -112,7 +112,7 @@ applicable, not a completed deployment check.
 - [ ] Install the release DMG on a test Mac and verify launch, existing saves,
   architecture, byte size and SHA-256. Capture results for the release notes.
 - [x] Attach the existing-artwork DMG and SHA-256 file to the
-  [private v0.1.0 draft](https://github.com/char-labs/PokeAIlday/releases/tag/untagged-961c3c71fbb3134ee978)
+  [private v0.1.0 draft in Releases](https://github.com/char-labs/PokeAIlday/releases)
   and add the prepared release notes. The attached app uses ad-hoc signing.
 - [ ] After publication is authorized, set the web build's
   `POKEAILDAY_DMG_URL` to the direct asset URL. Rebuild the static site and test
