@@ -223,7 +223,7 @@ final class TokenUsageStore: TokenUsageViewState {
 
     private static func saveFailureCode(_ error: Error) -> String {
         switch error {
-        case LocalGameSaveStore.Failure.unsupportedVersion: return "unsupportedVersion"
+        case LocalGameSaveStore.Failure.unsupportedVersion, LocalGameSaveStore.Failure.unknownSaveKey: return "unsupportedVersion"
         case is LocalGameSaveStore.Failure, is EncodingError: return "encodeFailed"
         default: return "writeFailed"
         }
@@ -257,12 +257,12 @@ final class TokenUsageStore: TokenUsageViewState {
     }
 
     func exportLocalSave() {
-        guard isLocalOnly, !localSaveBlocked else { return }
+        guard isLocalOnly, !localSaveBlocked, let localSave else { return }
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "PokeAIlday-local-backup.json"
+        panel.nameFieldStringValue = "PokeAIlday-local-backup.pokeaildaysave"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            try JSONEncoder().encode(LocalGameSaveStore.Snapshot(game: game)).write(to: url, options: .atomic)
+            try localSave.encode(game).write(to: url, options: .atomic)
             accountMessage = "백업을 내보냈습니다."
         } catch { accountMessage = "백업을 내보내지 못했습니다. 저장 위치를 확인해 주세요." }
     }
@@ -273,7 +273,7 @@ final class TokenUsageStore: TokenUsageViewState {
         panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            let restored = try localSave.decode(Data(contentsOf: url)).game
+            let restored = try localSave.decodeBackup(Data(contentsOf: url)).game
             let baseline = reader.readAgentActivity().confirmedTokens
             try localSave.restore(restored)
             appliedAgentTokens = baseline
@@ -308,6 +308,19 @@ final class TokenUsageStore: TokenUsageViewState {
     private var notificationOpenID = UUID()
     private var notificationTask: Task<Void, Never>?
     private var appliedAgentTokens = 0
+    private var migrationMarker: LegacySaveMigrationMarker?
+
+    struct LegacySaveMigrationMarker { let key: String; let allowsLegacyPlaintext: Bool; let created: Bool }
+
+    /// Keychain add-only claim: no read prompt after ad-hoc re-signing. A Keychain failure keeps migration open
+    /// rather than locking a real legacy player out of their adventure.
+    private static func claimLegacySaveMigration(profileDirectory: String) -> LegacySaveMigrationMarker {
+        let key = "local-save-sealed-v1.\(profileDirectory)"
+        guard let created = try? Keychain.addIfAbsent("1", key: key) else {
+            return LegacySaveMigrationMarker(key: key, allowsLegacyPlaintext: true, created: false)
+        }
+        return LegacySaveMigrationMarker(key: key, allowsLegacyPlaintext: created, created: created)
+    }
     private var nextAgentSaveRetry = Date.distantPast
     private var agentActivityTask: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
@@ -337,7 +350,11 @@ final class TokenUsageStore: TokenUsageViewState {
                 let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
                 let bundleID = Bundle.main.bundleIdentifier ?? "com.pokeailday.macos"
                 let profileDirectory = bundleID == "com.pokeailday.macos" ? "PokeAIlday" : bundleID
-                let store = LocalGameSaveStore(url: localSaveURL ?? support.appendingPathComponent("\(profileDirectory)/local-v1/game.json"))
+                // Plaintext saves migrate only on the first launch that claims this profile's marker; injected test URLs skip Keychain.
+                let claimedMigration = localSaveURL == nil ? Self.claimLegacySaveMigration(profileDirectory: profileDirectory) : nil
+                migrationMarker = claimedMigration
+                let store = LocalGameSaveStore(url: localSaveURL ?? support.appendingPathComponent("\(profileDirectory)/local-v1/game.json"),
+                                               cipher: LocalSaveKey.cipher, allowsLegacyPlaintext: claimedMigration?.allowsLegacyPlaintext ?? true)
                 localSave = store
                 if let loaded = try store.load() {
                     game = loaded.snapshot.game
@@ -366,10 +383,12 @@ final class TokenUsageStore: TokenUsageViewState {
                 guidePokemonID = AdventureOnboardingPolicy.guideID(storedID: defaults.string(forKey: "local-first-pokemon-guide-id"), ownedIDs: game.pokemon.map(\.id))
             } catch {
                 localSaveBlocked = true
+                // Let a later launch retry migrating a save this launch could not open.
+                if let marker = migrationMarker, marker.created { Keychain.delete(key: marker.key) }
                 self.analytics.record(AnalyticsEvent(name: "startup_result",
                     properties: ["result": .string("blocked"), "reason": .string(Self.saveFailureCode(error))]))
                 switch error {
-                case LocalGameSaveStore.Failure.unsupportedVersion:
+                case LocalGameSaveStore.Failure.unsupportedVersion, LocalGameSaveStore.Failure.unknownSaveKey:
                     connectionIssue = "더 새로운 앱에서 만든 저장본입니다. 최신 앱으로 열어 주세요. 원본은 보존했습니다."
                 case LocalGameSaveStore.Failure.onlineSave:
                     connectionIssue = "온라인 저장본은 로컬 모험으로 열 수 없습니다. 원본은 보존했습니다."

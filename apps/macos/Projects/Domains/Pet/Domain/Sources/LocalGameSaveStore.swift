@@ -1,9 +1,11 @@
 import Foundation
 
 /// A separate local profile file; never reads or rewrites the online defaults/outbox.
+/// Files are sealed with `LocalSaveCipher`; legacy plaintext is accepted only while migrating.
 public struct LocalGameSaveStore {
     public enum Failure: Error, Equatable {
         case unsupportedVersion(Int)
+        case unknownSaveKey(Int)
         case onlineSave
         case invalidGame
     }
@@ -17,34 +19,82 @@ public struct LocalGameSaveStore {
         public let recoveredFromBackup: Bool
     }
     public let url: URL
+    public let cipher: LocalSaveCipher
+    public let allowsLegacyPlaintext: Bool
     public var backupURL: URL { url.appendingPathExtension("backup") }
-    public init(url: URL) { self.url = url }
+    public init(url: URL, cipher: LocalSaveCipher = .development, allowsLegacyPlaintext: Bool = true) {
+        self.url = url
+        self.cipher = cipher
+        self.allowsLegacyPlaintext = allowsLegacyPlaintext
+    }
 
+    /// Reads a stored save: sealed envelopes always, legacy plaintext only while migration is allowed.
     public func decode(_ data: Data) throws -> Snapshot {
+        if LocalSaveCipher.isEnvelope(data) { return try validate(open(data)) }
+        guard allowsLegacyPlaintext else { throw LocalSaveCipher.Failure.malformed }
+        return try validate(data, clampingLegacyInventory: true)
+    }
+
+    /// Exported backups must be sealed; a plaintext file is never imported.
+    public func decodeBackup(_ data: Data) throws -> Snapshot {
+        guard LocalSaveCipher.isEnvelope(data) else { throw LocalSaveCipher.Failure.malformed }
+        return try validate(open(data))
+    }
+
+    public func encode(_ game: TrainerGame) throws -> Data {
+        let plaintext = try JSONEncoder().encode(Snapshot(game: game))
+        _ = try validate(plaintext)
+        return try cipher.seal(plaintext)
+    }
+
+    private func open(_ data: Data) throws -> Data {
+        do { return try cipher.open(data) }
+        catch LocalSaveCipher.Failure.unsupportedFormat(let version) { throw Failure.unsupportedVersion(version) }
+        catch LocalSaveCipher.Failure.unknownKey(let keyID) { throw Failure.unknownSaveKey(keyID) }
+    }
+
+    private func validate(_ data: Data, clampingLegacyInventory: Bool = false) throws -> Snapshot {
         // Check the envelope before decoding a potentially newer game's shape.
         struct Version: Decodable { let schemaVersion: Int }
         let version = try JSONDecoder().decode(Version.self, from: data).schemaVersion
         guard version == 1 else { throw Failure.unsupportedVersion(version) }
-        let snapshot = try JSONDecoder().decode(Snapshot.self, from: data)
+        let decoded = try JSONDecoder().decode(Snapshot.self, from: data)
+        let snapshot = clampingLegacyInventory ? Snapshot(game: decoded.game.clampingLegacyInventory()) : decoded
         guard !snapshot.game.serverAuthority, snapshot.game.activitySyncVersion == 0 else { throw Failure.onlineSave }
-        let game = snapshot.game
-        let pets = game.pokemon + [game.pendingCapturedPokemon, game.pendingEncounter?.pokemon, game.battle?.wild].compactMap { $0 }
-            + (game.battle?.gym?.remainingOpponents ?? [])
-        guard game.money >= 0, game.money <= TrainerGame.maximumMoney, game.pokemon.count <= TrainerGame.maximumPokemonCount,
-              Set(game.pokemon.map(\.id)).count == game.pokemon.count,
-              game.pokemon.isEmpty ? game.activeID == nil : game.pokemon.contains(where: { $0.id == game.activeID }),
-              game.earnedGymBadges.count <= 8, (0...60).contains(game.localDesktopXP),
-              (0..<60).contains(game.localDesktopSeconds),
-              pets.allSatisfy({ pet in
-                  (1...100).contains(pet.progression.profile.level) && KantoSpecies.species(named: pet.name) != nil &&
-                  pet.hp >= 0 && pet.hp <= pet.maxHP && pet.moves.count <= 4 &&
-                  pet.moves.allSatisfy { $0.pp >= 0 && $0.pp <= $0.maxPP && $0.maxPP > 0 && $0.maxPP <= 100 } &&
-                  (pet.serverStats.map { $0.values.count == 6 && $0.ivs.count == 6 && $0.ivs.allSatisfy { (0...31).contains($0) } && $0.values.allSatisfy { (1...1000).contains($0) } } ?? true)
-              }) else { throw Failure.invalidGame }
+        guard Self.isLegal(snapshot.game) else { throw Failure.invalidGame }
         return snapshot
     }
 
+    static func isLegal(_ game: TrainerGame) -> Bool {
+        let pets = game.pokemon + [game.pendingCapturedPokemon, game.pendingEncounter?.pokemon, game.battle?.wild].compactMap { $0 }
+            + (game.battle?.gym?.remainingOpponents ?? [])
+        let badges = game.earnedGymBadges.map(\.badge)
+        return game.money >= 0 && game.money <= TrainerGame.maximumMoney && game.pokemon.count <= TrainerGame.maximumPokemonCount
+            && Set(game.pokemon.map(\.id)).count == game.pokemon.count
+            && (game.pokemon.isEmpty ? game.activeID == nil : game.pokemon.contains(where: { $0.id == game.activeID }))
+            && badges == Array(GymBadge.allCases.prefix(badges.count))
+            && game.inventory.isWithinLimits
+            && (0...60).contains(game.localDesktopXP) && (0..<60).contains(game.localDesktopSeconds)
+            && pets.allSatisfy(isLegal)
+    }
+
+    private static func isLegal(_ pet: GamePokemon) -> Bool {
+        let profile = pet.progression.profile
+        return (1...100).contains(profile.level) && KantoSpecies.species(named: pet.name) != nil
+            // Levels never outrun normalized experience (100 per level); starters begin at Lv.5.
+            && (0...10_000).contains(profile.experience) && profile.level <= max(5, profile.experience / 100)
+            && pet.hp >= 0 && pet.hp <= pet.maxHP && pet.moves.count <= 4
+            && pet.moves.allSatisfy { $0.pp >= 0 && $0.pp <= $0.maxPP && $0.maxPP > 0 && $0.maxPP <= 100 }
+            && (pet.serverStats.map { $0.values.count == 6 && $0.ivs.count == 6 && $0.ivs.allSatisfy { (0...31).contains($0) } && $0.values.allSatisfy { (1...1000).contains($0) } } ?? true)
+    }
+
     public func load() throws -> Loaded? {
+        guard let loaded = try loadSnapshot() else { return nil }
+        try sealLegacyPlaintext()
+        return loaded
+    }
+
+    private func loadSnapshot() throws -> Loaded? {
         let exists = FileManager.default.fileExists(atPath: url.path)
         if exists {
             do { return Loaded(snapshot: try decode(Data(contentsOf: url)), recoveredFromBackup: false) }
@@ -59,31 +109,44 @@ public struct LocalGameSaveStore {
         return nil
     }
 
+    /// One-time migration: readable plaintext files are rewritten sealed; unreadable ones stay untouched.
+    private func sealLegacyPlaintext() throws {
+        guard allowsLegacyPlaintext else { return }
+        for file in [url, backupURL] where FileManager.default.fileExists(atPath: file.path) {
+            let data = try Data(contentsOf: file)
+            guard !LocalSaveCipher.isEnvelope(data), let snapshot = try? decode(data) else { continue }
+            try encode(snapshot.game).write(to: file, options: .atomic)
+        }
+    }
+
     /// Explicit restore preserves even an unreadable or newer primary for manual recovery.
     public func restore(_ game: TrainerGame) throws {
-        let data = try JSONEncoder().encode(Snapshot(game: game))
-        _ = try decode(data)
+        let data = try encode(game)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         if FileManager.default.fileExists(atPath: url.path) {
             let previous = try Data(contentsOf: url)
             let archive = url.appendingPathExtension("before-restore-\(UUID().uuidString)")
-            try previous.write(to: archive, options: .atomic)
-            if (try? decode(previous)) != nil { try previous.write(to: backupURL, options: .atomic) }
+            if let readable = try? decode(previous) {
+                let sealed = try encode(readable.game)
+                try sealed.write(to: archive, options: .atomic)
+                try sealed.write(to: backupURL, options: .atomic)
+            } else {
+                try previous.write(to: archive, options: .atomic)
+            }
         }
         try data.write(to: url, options: .atomic)
     }
 
     public func save(_ game: TrainerGame) throws {
-        let data = try JSONEncoder().encode(Snapshot(game: game))
-        _ = try decode(data)
+        let data = try encode(game)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         if FileManager.default.fileExists(atPath: url.path) {
             let previous = try Data(contentsOf: url)
             do {
-                _ = try decode(previous)
-                try previous.write(to: backupURL, options: .atomic)
+                let readable = try decode(previous)
+                try (LocalSaveCipher.isEnvelope(previous) ? previous : encode(readable.game)).write(to: backupURL, options: .atomic)
             } catch let error as Failure { throw error }
-            catch is DecodingError {
+            catch is DecodingError, is LocalSaveCipher.Failure {
                 // A recoverable corrupt primary must not overwrite the good backup.
                 _ = try decode(Data(contentsOf: backupURL))
             }

@@ -22,6 +22,15 @@ enum Keychain {
         } else if update != errSecSuccess { throw NSError(domain: NSOSStatusErrorDomain, code: Int(update)) }
     }
 
+    /// Adds an item without reading or updating an existing one. Returns false when it already exists.
+    static func addIfAbsent(_ value: String, key: String) throws -> Bool {
+        let insert: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.pokeailday.macos", kSecAttrAccount as String: key, kSecValueData as String: Data(value.utf8)]
+        let status = SecItemAdd(insert as CFDictionary, nil)
+        if status == errSecDuplicateItem { return false }
+        guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
+        return true
+    }
+
     static func delete(key: String) {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.pokeailday.macos", kSecAttrAccount as String: key]
         SecItemDelete(query as CFDictionary)

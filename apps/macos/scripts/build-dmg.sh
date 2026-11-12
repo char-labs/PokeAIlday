@@ -12,6 +12,10 @@ rm -rf "$OUTPUT_DIRECTORY"
 mkdir -p "$STAGING_DIRECTORY"
 
 cd "$PROJECT_ROOT"
+# Release must seal saves with the owner's key; the private tool is not in the repository.
+KEY_TOOL="$SCRIPT_DIRECTORY/local-save-key.swift"
+[[ -f "$KEY_TOOL" ]] || { print -u2 "Missing private release tooling: $KEY_TOOL"; exit 1; }
+swift "$KEY_TOOL" generate-source
 tuist generate --no-open
 xcodebuild \
   -workspace PokeAIlday.xcworkspace \

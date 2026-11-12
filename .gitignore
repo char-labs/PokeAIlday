@@ -2,6 +2,8 @@
 DerivedData/
 Derived/
 build/
+# Owner-only generated sources; never commit.
+apps/macos/Projects/App/Sources/Generated/
 .DS_Store
 *.xcodeproj/
 *.xcworkspace/

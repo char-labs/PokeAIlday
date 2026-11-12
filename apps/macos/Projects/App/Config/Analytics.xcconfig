@@ -7,3 +7,5 @@ POKEAILDAY_MIXPANEL_TOKEN_RELEASE =
 // (a literal "//" here would start a comment). Empty means the Mixpanel default server.
 POKEAILDAY_MIXPANEL_SERVER_URL =
 #include? "../../../../../build/analytics.xcconfig"
+// Optional owner-only build settings; never committed.
+#include? "../../../../../build/owner-build.xcconfig"
