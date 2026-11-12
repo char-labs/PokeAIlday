@@ -1788,16 +1788,19 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             categories: InventoryCategory.allCases, category: $storeCategory,
             entries: offers.map { offer in
                 let unlocked = offer.isUnlocked(badgeTier: store.game.gymBadgeTier, petLevel: level)
+                let isFull = store.isLocalOnly && store.game.inventory.quantity(of: offer.item) >= Inventory.maximumQuantity
                 return .init(item: offer.item, detail: "¥\(offer.price)",
                     explanation: "보유 ×\(store.game.inventory.quantity(of: offer.item)) · 구입 조건: 배지 \(offer.requiredBadgeTier)개, Lv.\(offer.requiredPetLevel)",
-                    actionTitle: unlocked ? "1개 구입" : "잠김", canAct: unlocked && !store.gameCommandInFlight)
+                    actionTitle: !unlocked ? "잠김" : isFull ? "최대 보유" : "1개 구입", canAct: unlocked && !isFull && !store.gameCommandInFlight)
             },
             money: store.game.money, notice: shopNotice,
             emptyMessage: "상품을 불러오지 못했습니다. 다시 시도해 주세요.",
             emptyAction: nil, onCancel: { showsMainMenu = true }
         ) { item in
             guard let offer = offers.first(where: { $0.item == item }) else { return }
-            if store.game.money < offer.price {
+            if store.isLocalOnly && store.game.inventory.quantity(of: item) >= Inventory.maximumQuantity {
+                shopNotice = "\(item.displayName)은(는) 최대 \(Inventory.maximumQuantity)개까지 가질 수 있습니다."
+            } else if store.game.money < offer.price {
                 shopNotice = "잔액이 부족합니다. 필요한 금액: ¥\(offer.price)"
             } else {
                 store.purchase(item)

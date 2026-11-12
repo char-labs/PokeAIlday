@@ -110,7 +110,16 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
 }
 
 public struct Inventory: Codable, Equatable, Sendable {
+    public static let maximumQuantity = 99
+
     private var stacks: [InventoryItem: Int]
+
+    public var isWithinLimits: Bool { stacks.values.allSatisfy { (0...Self.maximumQuantity).contains($0) } }
+
+    /// Legacy saves predate the stack limit; migration keeps their items at the cap instead of rejecting them.
+    func clampedToLimit() -> Inventory {
+        Inventory(stacks: stacks.mapValues { min($0, Self.maximumQuantity) })
+    }
 
     public init(stacks: [InventoryItem: Int] = [:]) {
         self.stacks = stacks.filter { $0.value > 0 }
@@ -133,6 +142,6 @@ public struct Inventory: Codable, Equatable, Sendable {
 
     public mutating func add(_ item: InventoryItem, count: Int = 1) {
         guard count > 0 else { return }
-        stacks[item, default: 0] += count
+        stacks[item] = min(Self.maximumQuantity, quantity(of: item) + count)
     }
 }

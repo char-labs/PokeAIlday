@@ -367,11 +367,18 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         guard let active,
               let offer = StoreCatalog.offer(for: item),
               offer.isUnlocked(badgeTier: gymBadgeTier, petLevel: active.progression.profile.level),
-              money >= offer.price else { return false }
+              money >= offer.price,
+              inventory.quantity(of: item) < Inventory.maximumQuantity else { return false }
         money -= offer.price
         inventory.add(item)
         message = "Bought \(item.displayName)!"
         return true
+    }
+
+    func clampingLegacyInventory() -> TrainerGame {
+        var game = self
+        game.inventory = inventory.clampedToLimit()
+        return game
     }
 
     public mutating func buyBall() { _ = purchase(.pokeBall) }
