@@ -147,7 +147,7 @@ C는 B보다 Claude **2.59배**, Codex **2.21배**였다. B와 C의 평가 결�
 ### 유지해야 할 것
 
 - 코드로 복원할 수 없는 승인된 제품 정책·개인정보 경계·금지 사항·미결정. 현재 도메인/아키텍처 문서와 ADR에 고유한 근거가 남아야 한다.
-- 진행 중 설계, Draft, reviewing, 미검증 수락 기준. 예: [온라인 상세 설계](../specs/2026-11-09-online-services-design.md), [PvP 개선안](../specs/2026-11-06-pvp-performance-improvements.md), [로컬 저장 암호화 검토](../specs/2026-11-12-local-save-encryption.md), [원본 프레임 비교 진행](../specs/2026-11-09-hgss-frame-parity.md). 오래되거나 길다는 이유로 버리지 않는다.
+- 진행 중 설계, Draft, reviewing, 미검증 수락 기준. 예: [온라인 상세 설계](../specs/2026-11-09-online-services-design.md), [PvP 개선안](../specs/2026-11-06-pvp-performance-improvements.md), 로컬 전용 저장 암호화 검토, [원본 프레임 비교 진행](../specs/2026-11-09-hgss-frame-parity.md). 오래되거나 길다는 이유로 버리지 않는다.
 - 원본 자산·프로토콜·ROM 대조·접근성·실제 UI 검증의 근거와 한계. QA에 보존할 가치가 있으며 일반 요약으로 대체하지 않는다.
 
 ### 우선 정리 후보
