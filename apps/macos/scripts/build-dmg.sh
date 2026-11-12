@@ -19,6 +19,8 @@ elif (( $# != 0 )); then
 fi
 if [[ -f "$MANIFEST" ]]; then
   python3 "$REPOSITORY_ROOT/scripts/export-public-source.py" verify "$REPOSITORY_ROOT"
+elif [[ -f "$REPOSITORY_ROOT/scripts/prepare-private-assets.py" ]]; then
+    python3 "$REPOSITORY_ROOT/scripts/prepare-private-assets.py"
 fi
 
 cd "$PROJECT_ROOT"

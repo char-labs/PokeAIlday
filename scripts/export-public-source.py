@@ -15,7 +15,7 @@ APP = Path("apps/macos/Projects/App/Resources")
 WEB = Path("apps/web/public/sprites")
 ICON = Path("docs/design/assets/app-icon/pixel-pokeball-v1.png")
 MANIFEST = "PUBLIC-SOURCE.json"
-BUILD_DIRECTORIES = {".git", "build", ".next", ".pnpm-store", "node_modules", ".build", "DerivedData", "output"}
+BUILD_DIRECTORIES = {".git", "build", ".next", ".pnpm-store", "node_modules", ".build", "DerivedData", "out", "output"}
 MEDIA = {".png", ".apng", ".gif", ".icns", ".ico", ".jpg", ".jpeg", ".webp", ".svg", ".wav",
          ".aiff", ".aif", ".caf", ".mp3", ".ogg", ".m4a", ".flac", ".mp4", ".mov", ".nds",
          ".sdat", ".sseq", ".swar", ".swav", ".narc", ".bin", ".zip", ".dmg", ".pdf"}
@@ -28,6 +28,8 @@ def digest(path):
 
 
 def retain(path):
+    if path in {Path(".gitmodules"), Path("private-assets"), Path("scripts/prepare-private-assets.py")}:
+        return False
     if path.is_relative_to(APP):
         return path.is_relative_to(APP / "Fonts") or path == APP / "BattleAnimationCatalog.json"
     if path.is_relative_to(WEB) or path.suffix.lower() in MEDIA:
@@ -78,6 +80,15 @@ def export_snapshot(destination):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
 
+    ignore = destination / ".gitignore"
+    lines = ignore.read_text().splitlines(keepends=True)
+    start = "# BEGIN internal asset overlay"
+    end = "# END internal asset overlay"
+    first = next((i for i, line in enumerate(lines) if line.startswith(start)), None)
+    if first is not None:
+        last = next(i for i, line in enumerate(lines) if line.rstrip() == end)
+        ignore.write_text("".join(lines[:first] + lines[last + 1:]).rstrip() + "\n")
+
     spec = importlib.util.spec_from_file_location("public_art", ROOT / "scripts/public-art.py")
     art = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(art)
@@ -102,6 +113,8 @@ def export_snapshot(destination):
 
 
 def verify(root, bundle=None):
+    if (root / "private-assets").exists() or (root / ".gitmodules").exists():
+        raise ValueError("Public source must not depend on the private asset submodule.")
     expected = json.loads((root / MANIFEST).read_text())
     actual = fingerprint(root)
     if actual != expected:

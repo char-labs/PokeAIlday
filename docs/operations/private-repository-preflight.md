@@ -54,6 +54,21 @@ deleted during this preparation.
   key, Sparkle signing private keys belong in
   a secret store or Keychain. Keep them out of the app and DMG.
 
+## Internal artwork checkout
+
+The internal source checkout pins the original artwork in the private
+`private-assets` submodule. With access to that repository, run:
+
+```sh
+git submodule update --init private-assets
+make private-assets
+```
+
+This restores the original resource paths for direct Tuist and Next.js builds.
+The root web and macOS build commands also restore the files. Existing files
+are accepted only when their bytes match the pinned assets. If the submodule
+changes, move any conflicting local files aside before restoring.
+
 ## Public source snapshot and DMG preview
 
 From the private checkout, export into a new directory:
@@ -66,7 +81,8 @@ apps/macos/scripts/build-dmg.sh --public-preview
 ```
 
 The export uses Git's tracked and non-ignored working-tree file list and has no
-Git history. It writes original pixel assets, retains the authored animation
+Git history or private submodule dependency. It writes original pixel assets,
+retains the authored animation
 catalog and licensed font files, and omits the imported artwork and ROM
 reference tooling. Review the exact exported file list and scan the snapshot
 before making the initial commit in a clean public repository. The existing

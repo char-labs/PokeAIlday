@@ -30,6 +30,14 @@ harness-setup:
 web-build:
 	pnpm --dir apps/web build
 
+ifneq ($(wildcard scripts/prepare-private-assets.py),)
+.PHONY: private-assets
+private-assets:
+	python3 scripts/prepare-private-assets.py
+
+web-build macos-test: private-assets
+endif
+
 contract-lint:
 	pnpm contract:lint
 
