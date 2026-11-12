@@ -23,3 +23,18 @@ Next.js 정적 빌드의 한국어와 영어 다운로드 버튼은 기본으로
 기본 URL `/`은 한국어, `/en/`은 영어다. 헤더 맨 오른쪽 다운로드 버튼 왼쪽의 `Language` 버튼을 누르면 `한국어`, `English` 목록이 펼쳐진다. 목록의 언어 링크로 전환하며 새로고침해도 URL의 언어를 유지한다. 브라우저 언어 감지·자동 리다이렉트는 하지 않는다. 본문, 미리보기, 다운로드 메뉴, 접근성 문구와 문서 메타데이터를 함께 번역한다. macOS 앱 언어 설정에는 영향을 주지 않는다.
 
 언어 메뉴 버튼은 한국어 페이지에서 `언어`, 영어 페이지에서 `Language`로 표시한다.
+
+## 웹 다운로드 지표
+
+빌드 시 `NEXT_PUBLIC_POKEAILDAY_MIXPANEL_TOKEN`을 설정하면 Mixpanel로 `web_page_viewed`와 `download_clicked`를 보낸다. 언어와 시각을 기록하고, 클릭에는 버튼 위치도 기록한다. 같은 브라우저 탭의 이벤트는 세션 저장소의 무작위 ID로 연결한다. 쿠키와 IP 기반 위치 추정을 사용하지 않으며, 브라우저에서 추적 금지를 켜면 이벤트를 보내지 않는다.
+
+Mixpanel Funnels에서 방문과 클릭을 순서대로 조회한다. GitHub 다운로드 수는 공개 DMG 첨부물의 `download_count`로 조회한다. 직접 링크 유입과 검증 다운로드도 이 수치에 들어갈 수 있으며, 첨부물을 교체하면 새 첨부물의 수치가 집계된다.
+
+```sh
+gh api repos/char-labs/PokeAIlday-downloads/releases/tags/v0.1.0 \
+  --jq '.assets[] | select(.name == "pokeAIlday.dmg") | .download_count'
+```
+
+운영 사이트 검증은 새 탭에서 `?qa=1`을 붙여 시작한다. 해당 탭의 방문과 클릭은 별도 세션 ID와 `traffic_type=qa`로 전송한다. 일반 방문은 `traffic_type=production`으로 전송한다. 운영 퍼널은 QA 세션을 제외한다.
+
+설치 가이드의 **PokeAIlday 열기**는 설치 후 같은 탭에서 첫 실행을 시작하는 링크다. 분석 설정이 켜져 있으면 웹 이벤트에 사용한 무작위 ID를 앱에 전달한다. Finder에서 직접 실행할 수도 있다.

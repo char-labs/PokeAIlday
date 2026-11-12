@@ -25,9 +25,31 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private var petPanel: FloatingPetPanel?
     private var petSizeSubscription: AnyCancellable?
     private lazy var spriteLoader = PokemonSpriteLoader()
-    private lazy var tokenUsageStore = TokenUsageStore(analytics: MixpanelAnalyticsRecorder.make())
+    private var firstLaunchAnalyticsID: UUID?
+    private lazy var tokenUsageStore = TokenUsageStore(
+        analytics: MixpanelAnalyticsRecorder.make(linkedQAID: firstLaunchAnalyticsID),
+        firstLaunchAnalyticsID: firstLaunchAnalyticsID,
+        isQARun: MixpanelAnalyticsRecorder.isQARun
+    )
     private lazy var updates = AppUpdateCoordinator(fetch: AppUpdateCoordinator.networkFetch(
         baseURL: URL(string: Bundle.main.object(forInfoDictionaryKey: "PokeAIldayAPIBaseURL") as? String ?? "https://api.pokeailday.example")!))
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard instanceLock == nil, firstLaunchAnalyticsID == nil else {
+            showExistingPet()
+            return
+        }
+        let trafficType = MixpanelAnalyticsRecorder.isQARun ? "qa" : "production"
+        firstLaunchAnalyticsID = urls.lazy.compactMap { url -> UUID? in
+            guard let route = URLComponents(url: url, resolvingAgainstBaseURL: false),
+                  route.scheme == "pokeailday", route.host == "onboarding", route.path.isEmpty,
+                  route.user == nil, route.password == nil, route.port == nil, route.fragment == nil,
+                  let items = route.queryItems, items.count == 2,
+                  items.first(where: { $0.name == "traffic_type" })?.value == trafficType,
+                  let value = items.first(where: { $0.name == "id" })?.value else { return nil }
+            return UUID(uuidString: value)
+        }.first
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {

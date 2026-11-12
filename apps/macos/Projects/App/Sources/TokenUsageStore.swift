@@ -335,7 +335,7 @@ final class TokenUsageStore: TokenUsageViewState {
     private var epochBoundaryPending = false
     private static let gameKey = "trainer-game"
 
-    init(defaults: UserDefaults = .standard, localSaveURL: URL? = nil, notificationTransport: (any GameNotificationTransport)? = nil, reader: LocalTokenUsageReader = LocalTokenUsageReader(), analytics: (any AnalyticsRecorder)? = nil) {
+    init(defaults: UserDefaults = .standard, localSaveURL: URL? = nil, notificationTransport: (any GameNotificationTransport)? = nil, reader: LocalTokenUsageReader = LocalTokenUsageReader(), analytics: (any AnalyticsRecorder)? = nil, firstLaunchAnalyticsID: UUID? = nil, isQARun: Bool = false) {
         self.defaults = defaults
         self.analytics = analytics ?? DisabledAnalyticsRecorder()
         self.reader = reader
@@ -349,14 +349,16 @@ final class TokenUsageStore: TokenUsageViewState {
             do {
                 let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
                 let bundleID = Bundle.main.bundleIdentifier ?? "com.pokeailday.macos"
-                let profileDirectory = bundleID == "com.pokeailday.macos" ? "PokeAIlday" : bundleID
+                let defaultProfileDirectory = bundleID == "com.pokeailday.macos" ? "PokeAIlday" : bundleID
+                let profileDirectory = isQARun ? "\(defaultProfileDirectory)-QA" : defaultProfileDirectory
                 // Plaintext saves migrate only on the first launch that claims this profile's marker; injected test URLs skip Keychain.
-                let claimedMigration = localSaveURL == nil ? Self.claimLegacySaveMigration(profileDirectory: profileDirectory) : nil
+                let claimedMigration = localSaveURL == nil && !isQARun ? Self.claimLegacySaveMigration(profileDirectory: profileDirectory) : nil
                 migrationMarker = claimedMigration
                 let store = LocalGameSaveStore(url: localSaveURL ?? support.appendingPathComponent("\(profileDirectory)/local-v1/game.json"),
                                                cipher: LocalSaveKey.cipher, allowsLegacyPlaintext: claimedMigration?.allowsLegacyPlaintext ?? true)
                 localSave = store
-                if let loaded = try store.load() {
+                let loaded = try store.load()
+                if let loaded {
                     game = loaded.snapshot.game
                     game.performLocalCommand("refreshLearning")
                     var resumed = game
@@ -371,7 +373,8 @@ final class TokenUsageStore: TokenUsageViewState {
                     if loaded.recoveredFromBackup { connectionIssue = "저장 파일을 읽지 못해 직전 정상 저장본을 자동으로 복구했습니다." }
                 }
                 // Persist the profile before the first starter so a relaunch keeps the same analytics identity.
-                if game.assignAnalyticsProfileIfNeeded() {
+                let initialAnalyticsID = loaded == nil ? firstLaunchAnalyticsID : nil
+                if game.assignAnalyticsProfileIfNeeded(id: initialAnalyticsID ?? UUID()) {
                     // Only a new adventure has a first UI still ahead of it.
                     if game.analyticsProfile?.origin == .newAdventure { game.registerAnalyticsMilestone(key: AnalyticsTransition.firstUIKey) }
                     try store.save(game)

@@ -1,5 +1,6 @@
 import { messages, type Locale } from "./messages";
 import LanguageSwitcher from "./language-switcher";
+import DownloadLink, { OpenInstalledApp, WebPageVisit } from "./download-link";
 import DownloadMenu from "./download-menu";
 import PartyPreview from "./party-preview";
 const repository = "https://github.com/char-labs/pokeAIlday";
@@ -12,7 +13,9 @@ function Mark() {
 
 export default function LandingPage({ locale }: { locale: Locale }) {
   const copy = messages[locale];
-  const configuredUrl = (process.env.POKEAILDAY_DMG_URL ?? releaseDmgUrl).trim();
+  const configuredUrl = (
+    process.env.POKEAILDAY_DMG_URL ?? releaseDmgUrl
+  ).trim();
   const downloadUrl =
     configuredUrl &&
     /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/(?:download\/[\w.+%-]+|latest\/download)\/[\w.+%-]+\.dmg$/.test(
@@ -23,6 +26,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
   const home = locale === "ko" ? "/" : "/en/";
   return (
     <>
+      <WebPageVisit locale={locale} />
       <a className="skip" href="#main">
         {copy.skip}
       </a>
@@ -40,9 +44,14 @@ export default function LandingPage({ locale }: { locale: Locale }) {
           <LanguageSwitcher locale={locale} label={copy.languageLabel} />
           {downloadUrl ? (
             <div className="download-menu">
-              <a className="button compact" href={downloadUrl}>
+              <DownloadLink
+                className="button compact"
+                href={downloadUrl}
+                locale={locale}
+                placement="header"
+              >
                 {copy.downloadMenu.button}
-              </a>
+              </DownloadLink>
             </div>
           ) : (
             <DownloadMenu labels={copy.downloadMenu} />
@@ -195,9 +204,20 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               <br />
               {downloadUrl ? copy.downloadAvailableNote : copy.guideRelease}
             </p>
-            <a className="text-link" href={downloadUrl ?? "#download"}>
-              {downloadUrl ? copy.downloadDmg : copy.releaseLink}
-            </a>
+            {downloadUrl ? (
+              <DownloadLink
+                className="text-link"
+                href={downloadUrl}
+                locale={locale}
+                placement="guide"
+              >
+                {copy.downloadDmg}
+              </DownloadLink>
+            ) : (
+              <a className="text-link" href="#download">
+                {copy.releaseLink}
+              </a>
+            )}
           </div>
           <ol>
             <li>
@@ -221,6 +241,9 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               <div>
                 <h3>{copy.openApp}</h3>
                 <p>{copy.openAppBody}</p>
+                {downloadUrl && (
+                  <OpenInstalledApp>{copy.openInstalledApp}</OpenInstalledApp>
+                )}
               </div>
             </li>
           </ol>
@@ -263,9 +286,14 @@ export default function LandingPage({ locale }: { locale: Locale }) {
             </div>
             <div className="download-action">
               {downloadUrl ? (
-                <a className="button" href={downloadUrl}>
+                <DownloadLink
+                  className="button"
+                  href={downloadUrl}
+                  locale={locale}
+                  placement="download_section"
+                >
                   {copy.downloadDmg}
-                </a>
+                </DownloadLink>
               ) : (
                 <>
                   <span className="release-status">{copy.downloadStatus}</span>

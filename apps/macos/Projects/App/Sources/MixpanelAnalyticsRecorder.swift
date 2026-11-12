@@ -9,16 +9,20 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
     static let serverURLInfoKey = "PokeAIldayMixpanelServerURL"
     static let metricDefinitionVersion = 1
     static let eventSchemaVersion = 1
+    static let isQARun = ProcessInfo.processInfo.environment["POKEAILDAY_ANALYTICS_QA"] == "1"
 
     private static let lastEventTimeKey = "analytics-last-event-time"
 
     private let mixpanel: MixpanelInstance
     private let defaults: UserDefaults
+    private let qaDistinctID: String?
+    private let linkedQAID: UUID?
+    private let lastEventTimeKey: String
     private var clockCheck: AnalyticsClockCheck
     private var profileOrigin: AnalyticsProfile.Origin?
 
     /// Returns nil when the build has no token, so the caller falls back to the disabled recorder.
-    static func make(bundle: Bundle = .main) -> MixpanelAnalyticsRecorder? {
+    static func make(bundle: Bundle = .main, linkedQAID: UUID? = nil) -> MixpanelAnalyticsRecorder? {
         guard let token = bundle.object(forInfoDictionaryKey: tokenInfoKey) as? String,
               !token.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
         #if DEBUG
@@ -32,21 +36,33 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
         // The SDK stores its queue at ~/Library/Caches/<instanceName>_MPDB.sqlite, so the name follows the bundle:
         // a QA build with another bundle ID keeps its own queue.
         let instanceName = "\(bundle.bundleIdentifier ?? "com.pokeailday.macos").analytics"
-        return MixpanelAnalyticsRecorder(token: token, environment: environment, instanceName: instanceName, serverURL: serverURL)
+        return MixpanelAnalyticsRecorder(token: token, environment: environment, instanceName: isQARun ? "\(instanceName).qa" : instanceName,
+                                         serverURL: serverURL, isQA: isQARun, linkedQAID: linkedQAID)
     }
 
-    private init(token: String, environment: String, instanceName: String, serverURL: String?) {
+    private init(token: String, environment: String, instanceName: String, serverURL: String?, isQA: Bool, linkedQAID: UUID?) {
         let options = MixpanelOptions(token: token, instanceName: instanceName, trackAutomaticEvents: true,
-                                      superProperties: ["environment": AnalyticsValueLabel.korean(property: "environment", value: environment)],
+                                      superProperties: [
+                                          "environment": AnalyticsValueLabel.korean(property: "environment", value: environment),
+                                          "traffic_type": isQA ? "qa" : environment,
+                                      ],
                                       serverURL: serverURL)
         mixpanel = Mixpanel.initialize(options: options)
         defaults = .standard
-        clockCheck = AnalyticsClockCheck(lastEventTime: defaults.object(forKey: Self.lastEventTimeKey) as? Date)
+        self.linkedQAID = isQA ? linkedQAID : nil
+        qaDistinctID = isQA ? UUID().uuidString : nil
+        lastEventTimeKey = isQA ? "\(Self.lastEventTimeKey)-qa" : Self.lastEventTimeKey
+        clockCheck = AnalyticsClockCheck(lastEventTime: defaults.object(forKey: lastEventTimeKey) as? Date)
+        if self.linkedQAID == nil, let qaDistinctID { mixpanel.identify(distinctId: qaDistinctID) }
     }
 
     func identify(_ profile: AnalyticsProfile) {
         profileOrigin = profile.origin
-        mixpanel.identify(distinctId: profile.id.uuidString)
+        if profile.id == linkedQAID || qaDistinctID == nil {
+            mixpanel.identify(distinctId: profile.id.uuidString)
+        } else if linkedQAID != nil, let qaDistinctID {
+            mixpanel.identify(distinctId: qaDistinctID)
+        }
     }
 
     func record(_ event: AnalyticsEvent) {
@@ -57,7 +73,7 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
             "eventSchemaVersion": Self.eventSchemaVersion,
         ]
         if clockCheck.isAnomalous(event.occurredAt) { properties["clockAnomaly"] = true }
-        defaults.set(clockCheck.lastEventTime, forKey: Self.lastEventTimeKey)
+        defaults.set(clockCheck.lastEventTime, forKey: lastEventTimeKey)
         if let profileOrigin { properties["profileOrigin"] = AnalyticsValueLabel.korean(property: "profileOrigin", value: profileOrigin.rawValue) }
         for (key, value) in event.properties {
             switch value {
