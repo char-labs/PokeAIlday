@@ -1,0 +1,1280 @@
+{
+  "date": "2026-11-12",
+  "approved_by": "User requested applying the spec/context cleanup recommendations",
+  "semantics": "History separation only; no deletion, state promotion, product rule change, or implied fresh feature verification",
+  "spec_count": 50,
+  "plan_count": 38,
+  "entries": [
+    {
+      "from": "docs/plans/2026-11-03-agent-activity-pet-animation.md",
+      "to": "docs/archive/plans/2026-11-03-agent-activity-pet-animation.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/progression.md",
+        "docs/domain/local-single-player.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "e313c108820605dd98c060495f3407eec7e59872f914223ad4bc842efe274946",
+      "archived_sha256": "7e1127fb84e24507dbd9f925a6cfa68d164492caeb8e04374e011d41c53a729f",
+      "body_after_link_rewrite_sha256": "300cbf5c9b48debeb293386fac6ea7a6f4ad7beb5a8884e0f4e5c0fb91243085"
+    },
+    {
+      "from": "docs/plans/2026-11-03-hgss-party-popover-implementation.md",
+      "to": "docs/archive/plans/2026-11-03-hgss-party-popover-implementation.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/guides/macos-controls.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "177f3ec22b44f980141831388fd870a815d885290142df06d38261b4f351fd36",
+      "archived_sha256": "c777ab454b0f9ca6df9d3eb547bf4ed458dbfb7548361fcf597b83891a511e62",
+      "body_after_link_rewrite_sha256": "44a29f06dee59e4415e051e4e4f96bb3a4839c1e964038a0b6e41513a36eef43"
+    },
+    {
+      "from": "docs/plans/2026-11-04-party-status-and-recovery.md",
+      "to": "docs/archive/plans/2026-11-04-party-status-and-recovery.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/guides/macos-controls.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "f5ed81bc9cd475d7c62c329759b53718ee8858d1a15f877e2c1c6840b6f2a0b5",
+      "archived_sha256": "1219817dd8d0308bd0b5778695a31a741f6a2ce9a38a7141da84b45822faeb7a",
+      "body_after_link_rewrite_sha256": "f5ed81bc9cd475d7c62c329759b53718ee8858d1a15f877e2c1c6840b6f2a0b5"
+    },
+    {
+      "from": "docs/plans/2026-11-04-server-wild-pokemon.md",
+      "to": "docs/archive/plans/2026-11-04-server-wild-pokemon.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/pokemon-catalog.md",
+        "docs/architecture/server-and-sync.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "64826c723484b19ccafaadc1bab0ea50bc308ece7a99169c608c121a21ae59fd",
+      "archived_sha256": "3e7f3ad8d711914c366a90b7736dee6b22b09906e409a32e77522577367dbd5d",
+      "body_after_link_rewrite_sha256": "64826c723484b19ccafaadc1bab0ea50bc308ece7a99169c608c121a21ae59fd"
+    },
+    {
+      "from": "docs/plans/2026-11-05-hgss-battle-reproduction.md",
+      "to": "docs/archive/plans/2026-11-05-hgss-battle-reproduction.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "3902d15966cd1e6c6d5b9bcc4902704f5528b325be3e071d949fd2dd280f16da",
+      "archived_sha256": "8314138af6a704ac2a26faa5521c827aa45b3e8cc5aa277cd057cd43f2e185fd",
+      "body_after_link_rewrite_sha256": "6f4da742426d520d98fc7c68288429979da2aa1b292bc8c99317a8aeacf3e5cf"
+    },
+    {
+      "from": "docs/plans/2026-11-05-hgss-weather.md",
+      "to": "docs/archive/plans/2026-11-05-hgss-weather.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/hgss-moves.md",
+        "docs/domain/local-single-player.md",
+        "docs/architecture/server-and-sync.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "eb02659fd829003f985ec7815e138d1f11e78b17a6ef5b20241aad9d223a7f3a",
+      "archived_sha256": "816c79c8ac2cb5f6900cdc9da642f5092ddbdf33eca8967aedceb1dcdae9947f",
+      "body_after_link_rewrite_sha256": "eb02659fd829003f985ec7815e138d1f11e78b17a6ef5b20241aad9d223a7f3a"
+    },
+    {
+      "from": "docs/plans/2026-11-05-multi-device-activity.md",
+      "to": "docs/archive/plans/2026-11-05-multi-device-activity.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/architecture/server-and-sync.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "8802b6b50bfea530c9c5366437b4127614fbdfe00d9c1216c84395630c7fc934",
+      "archived_sha256": "c0397edf8c089a19a39c055045695e86e473385090a9e22adfba1a2ac0ffb0f1",
+      "body_after_link_rewrite_sha256": "9ac9339ecfb9e408a84b44e5f3d43cff11e975e5992c5b0d832617aaa8d78fb4"
+    },
+    {
+      "from": "docs/plans/2026-11-05-pvp-durable-battle.md",
+      "to": "docs/archive/plans/2026-11-05-pvp-durable-battle.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/battle/pvp.md",
+        "docs/architecture/server-and-sync.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "e25d83d1261254720425c4cd831006445d42f620d44d97b19f97a115cf3d8871",
+      "archived_sha256": "2e9a219c41f96b5d8bb21497b0f60c4b84824d07895d59020ea8b0fdcc91a069",
+      "body_after_link_rewrite_sha256": "e25d83d1261254720425c4cd831006445d42f620d44d97b19f97a115cf3d8871"
+    },
+    {
+      "from": "docs/plans/2026-11-06-desktop-companion-growth.md",
+      "to": "docs/archive/plans/2026-11-06-desktop-companion-growth.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/progression.md",
+        "docs/domain/local-single-player.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "5bf2580b02d1feec112ee03fcc3927a68eda8854db0de994b9a7cd5ce7ce48f1",
+      "archived_sha256": "a058fc587d43730b03b2e55fa08231e84d59a594d25e731acc5adc767a8355f5",
+      "body_after_link_rewrite_sha256": "5bf2580b02d1feec112ee03fcc3927a68eda8854db0de994b9a7cd5ce7ce48f1"
+    },
+    {
+      "from": "docs/plans/2026-11-06-first-pokemon-onboarding.md",
+      "to": "docs/archive/plans/2026-11-06-first-pokemon-onboarding.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/guides/macos-controls.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "cf827fb80dc00295714768e7b13956da2d17bd75bba47a98a2b6894721fa07ad",
+      "archived_sha256": "dd7abc309360f1ae97369e772a7e42ea1df25e353dea56f856347fcf62c7776a",
+      "body_after_link_rewrite_sha256": "cf827fb80dc00295714768e7b13956da2d17bd75bba47a98a2b6894721fa07ad"
+    },
+    {
+      "from": "docs/plans/2026-11-06-frequent-wild-encounters.md",
+      "to": "docs/archive/plans/2026-11-06-frequent-wild-encounters.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/progression.md",
+        "docs/domain/local-single-player.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "0be2c4f9cc0161234c372b5972aa38183862971cd47c846adb896aa5e8c0fd46",
+      "archived_sha256": "d526acd506281ffbd631b6b1c515a81804b58e8bccce06b86b9ccba80f3b4f39",
+      "body_after_link_rewrite_sha256": "0be2c4f9cc0161234c372b5972aa38183862971cd47c846adb896aa5e8c0fd46"
+    },
+    {
+      "from": "docs/plans/2026-11-06-gym-leader-presentation.md",
+      "to": "docs/archive/plans/2026-11-06-gym-leader-presentation.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/battle/kanto-gyms-and-encounters.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "7a73680bd992b55881fda385cd33493675a6e77a3c9218452a2c06973d9b2be2",
+      "archived_sha256": "045a1f6ac6a07c25992b84c05ed7c17652a7018a457e5c8fbabc9d9cd6eb56c6",
+      "body_after_link_rewrite_sha256": "7a73680bd992b55881fda385cd33493675a6e77a3c9218452a2c06973d9b2be2"
+    },
+    {
+      "from": "docs/plans/2026-11-06-item-action-ux.md",
+      "to": "docs/archive/plans/2026-11-06-item-action-ux.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/guides/macos-controls.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "57a63f07ba6732e8033404b51fa4fdfc15300b7f1eb5823c1409a202f6227e22",
+      "archived_sha256": "ca0296d926f04ee99da52439e62157bad8069f3ca612b6e1a36f66d002f04bc2",
+      "body_after_link_rewrite_sha256": "57a63f07ba6732e8033404b51fa4fdfc15300b7f1eb5823c1409a202f6227e22"
+    },
+    {
+      "from": "docs/plans/2026-11-06-kanto-gyms-and-encounters.md",
+      "to": "docs/archive/plans/2026-11-06-kanto-gyms-and-encounters.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/battle/kanto-gyms-and-encounters.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "519854d8e2994b446f8d35e0baa460270e341207e14c03de99a57cab49a0c821",
+      "archived_sha256": "1e9739282750040bff331426f7a2e7f1200db600aef921071bad7af13db9ae20",
+      "body_after_link_rewrite_sha256": "519854d8e2994b446f8d35e0baa460270e341207e14c03de99a57cab49a0c821"
+    },
+    {
+      "from": "docs/plans/2026-11-06-local-single-player-v010.md",
+      "to": "docs/archive/plans/2026-11-06-local-single-player-v010.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "39eba0f536e8fbcc0e658be764db4321c4f86fe9b3a16a456060ef64fd07b6d6",
+      "archived_sha256": "ee9f6f5bc18741fffd9913e7b7c98c3d2aa05bbdab2d55354f245b098418b3b4",
+      "body_after_link_rewrite_sha256": "2e5329847682ffa32ac424d3c40a6f6d37b41f59e372313fa013ad9f240a3084"
+    },
+    {
+      "from": "docs/plans/2026-11-06-pixel-corners.md",
+      "to": "docs/archive/plans/2026-11-06-pixel-corners.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/guides/macos-controls.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "972b1b4bdac2cff79d4ea36ef54dabd3d06c55e7c7ef106a48c776be87e3c77f",
+      "archived_sha256": "de0016dd756fab4138461cde3a9353125e5db49a0ba8a19819eb2dbd303fea3e",
+      "body_after_link_rewrite_sha256": "972b1b4bdac2cff79d4ea36ef54dabd3d06c55e7c7ef106a48c776be87e3c77f"
+    },
+    {
+      "from": "docs/plans/2026-11-06-pvp-load-capacity.md",
+      "to": "docs/archive/plans/2026-11-06-pvp-load-capacity.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/battle/pvp.md",
+        "docs/architecture/server-and-sync.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "df9b68eb6f1426daf5c6ec6fa7256728d5f65f59c4058966d912d14881c36eff",
+      "archived_sha256": "c5581e6993008c00442c01c36094ea5b8b748734f7ab3abc9aa12afd4574755e",
+      "body_after_link_rewrite_sha256": "6b17bbafe669bbc5216eafd17834a9cba39819e794663df63836d2e8f6969186"
+    },
+    {
+      "from": "docs/plans/2026-11-06-responsibility-and-memory-refactor.md",
+      "to": "docs/archive/plans/2026-11-06-responsibility-and-memory-refactor.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/architecture/macos-runtime.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "031ecf2d17be4e48180fd285f5dc946f8bf219fa08731e9357671bd622572f4f",
+      "archived_sha256": "02ccc7f02810465fec01c31260d7804e2fcee2db8100af7e7d70f0f2eaaf4580",
+      "body_after_link_rewrite_sha256": "031ecf2d17be4e48180fd285f5dc946f8bf219fa08731e9357671bd622572f4f"
+    },
+    {
+      "from": "docs/plans/2026-11-06-starter-briefcase.md",
+      "to": "docs/archive/plans/2026-11-06-starter-briefcase.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/guides/macos-controls.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "723a3626f7458600e8cba6245502b763dac7a5ecb3374252d05b327df72cbc2c",
+      "archived_sha256": "4dfb3cbf8aa6bd6b18e8e2b98293876583c21b3c960a8e945e293a8e1d68802b",
+      "body_after_link_rewrite_sha256": "37f00f7ec5bb1725ce8734ee52712f0bcc8a2adb80041c8e902b33e841381826"
+    },
+    {
+      "from": "docs/plans/2026-11-06-starter-interaction-polish.md",
+      "to": "docs/archive/plans/2026-11-06-starter-interaction-polish.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/guides/macos-controls.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "c2ffcc4946f158b7df4a8d6d86b68b3b1b86de7922366e3e837853a1e546308d",
+      "archived_sha256": "226176c34ded8a9e05c03144c72febfdccf755023ae438e9e87e28319ee46b2c",
+      "body_after_link_rewrite_sha256": "c2ffcc4946f158b7df4a8d6d86b68b3b1b86de7922366e3e837853a1e546308d"
+    },
+    {
+      "from": "docs/plans/2026-11-07-all-move-completion.md",
+      "to": "docs/archive/plans/2026-11-07-all-move-completion.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "ccca8c22fb7330ee5429896887fd918381b46046c45b714073fc4a7b9b22d458",
+      "archived_sha256": "ba29013de377b1a54d7711a1bf11d8c3de35a824ec9afe6924521de1188fde82",
+      "body_after_link_rewrite_sha256": "85c14f90fda72652b9bff6171f2e1817c6d73c79ad716ae24f785aeaf55a65db"
+    },
+    {
+      "from": "docs/plans/2026-11-07-battle-feedback-and-experience.md",
+      "to": "docs/archive/plans/2026-11-07-battle-feedback-and-experience.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "638f0f9c63137e6f6a0a322e56323bfac6b6ef5293c9874aa5293a8196fd7933",
+      "archived_sha256": "97ce0e05df266cb605c574ebd2bbb54fa8f20ca889cad15a33d208b463c368a6",
+      "body_after_link_rewrite_sha256": "638f0f9c63137e6f6a0a322e56323bfac6b6ef5293c9874aa5293a8196fd7933"
+    },
+    {
+      "from": "docs/plans/2026-11-08-hgss-capture-playback.md",
+      "to": "docs/archive/plans/2026-11-08-hgss-capture-playback.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "d02ec369b6e5b9c47def40fac6e3bc9d646b56bd20b0bb3f260ea3d60f420616",
+      "archived_sha256": "7e241cb724f56e481a734da536ecf7f351143a7827f429291c3caef3c232249c",
+      "body_after_link_rewrite_sha256": "eac005b15582f9e3c8a279a33cbdbb8d8596920d9caba3cfcc02106de9f26999"
+    },
+    {
+      "from": "docs/plans/2026-11-08-hgss-status-dialogue.md",
+      "to": "docs/archive/plans/2026-11-08-hgss-status-dialogue.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "2f90e4d7a058382ab5a831823780bcc53065a02feb39550682eb8fa828f29cac",
+      "archived_sha256": "0763f349c7866153b4af7ba6d11c163fb05810a29293a1bf664b8292def9f824",
+      "body_after_link_rewrite_sha256": "cedc860ec5bc3b4448f97f4f4869cfb59817be6b14fe19a4e5895d384d257aa6"
+    },
+    {
+      "from": "docs/plans/2026-11-08-party-icons-and-learning-confirmation.md",
+      "to": "docs/archive/plans/2026-11-08-party-icons-and-learning-confirmation.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/guides/macos-controls.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "0a4db2afefbff835b9d032f72e7982b33e8c0fedcb7fc1467ee2a7e5e16a76e2",
+      "archived_sha256": "a6bbec89d9dba2c946c11da3dea37cc17a0cb14a6856dad2ca2d57ece413c2f5",
+      "body_after_link_rewrite_sha256": "0bc31a065903bd1a54bfb61eff1b676603a2c9ea1dd3e487d689e23115372ee6"
+    },
+    {
+      "from": "docs/plans/2026-11-08-recoil-feedback.md",
+      "to": "docs/archive/plans/2026-11-08-recoil-feedback.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "b979ca9b54a2e59759ad3b393a231def30256ee1087c30294853a5431dacb729",
+      "archived_sha256": "ba0f54ace881d48abdb0afd79b7d4b0ada3b5ee510398854872214988bc30fb4",
+      "body_after_link_rewrite_sha256": "f99ef50e0a2e0fc2764efdd06a96508c0326ab440b81683ef06ab7d90adf0c83"
+    },
+    {
+      "from": "docs/plans/2026-11-08-revival-items.md",
+      "to": "docs/archive/plans/2026-11-08-revival-items.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "493bd7be0101122e1ef8724566158610aad1b1b7505bc4b3685f2a552bcb3888",
+      "archived_sha256": "b425f8029d274b0dc0cd2186fa2d38267fee86ccb3ebf89ae040d708e7365a9d",
+      "body_after_link_rewrite_sha256": "1a5546dab340742589d856c4cf523b3970d77dba320cc945e8690e4a5aed2eb3"
+    },
+    {
+      "from": "docs/plans/2026-11-09-battle-experience-exit.md",
+      "to": "docs/archive/plans/2026-11-09-battle-experience-exit.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "dcd81c2d50baeaf0ce66532e78e34d7e26254623d724b3e9c397a7123673cfd4",
+      "archived_sha256": "7071dad69d920822487b4e62370b1301b1cc912c2149bc2873fb92a1c7bd3b6b",
+      "body_after_link_rewrite_sha256": "dcd81c2d50baeaf0ce66532e78e34d7e26254623d724b3e9c397a7123673cfd4"
+    },
+    {
+      "from": "docs/plans/2026-11-09-entry-ability-timing.md",
+      "to": "docs/archive/plans/2026-11-09-entry-ability-timing.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "7577c42810e194ff26cd24a667f0355a43a27ac2ca740535fcf94ab17c178594",
+      "archived_sha256": "fafd4091ef57684fb7f64a91901789b88cd3ab1c16698a645be90cc494f0deb7",
+      "body_after_link_rewrite_sha256": "7577c42810e194ff26cd24a667f0355a43a27ac2ca740535fcf94ab17c178594"
+    },
+    {
+      "from": "docs/plans/2026-11-09-fainted-battle-idle.md",
+      "to": "docs/archive/plans/2026-11-09-fainted-battle-idle.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "396f24426548c78599d7d4e298a78c97738c36d262499db815a0e4bdbcc936c3",
+      "archived_sha256": "55c2f7dede25e002015a1da2d5ddf91d2ec3205214daac989d480be03f8788a6",
+      "body_after_link_rewrite_sha256": "2017fdd4cf0f432cf12f9330ce0d38f01b056fe3aee1fc24dd2151c46c2b0f7f"
+    },
+    {
+      "from": "docs/plans/2026-11-09-hgss-blackout.md",
+      "to": "docs/archive/plans/2026-11-09-hgss-blackout.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "7bf7c94fa1836c763955c355d35f8545599f8b8070bc435b08ab245502ff6cc7",
+      "archived_sha256": "1e242ce8329a760ce4671d9456e9deb9d8fe3994cfb80ff4e143d10e4fddd228",
+      "body_after_link_rewrite_sha256": "77e4b29a9184e2145604107631c908bce4bc5a7cca8a06b6022ef9a06b03098f"
+    },
+    {
+      "from": "docs/plans/2026-11-09-hgss-multi-hit-playback.md",
+      "to": "docs/archive/plans/2026-11-09-hgss-multi-hit-playback.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "8dcd3e69bb5ec1f434868edf92741726da07fc0a15592bcde007c00dba45eb88",
+      "archived_sha256": "38d0a6fb72b7ac892b85d63a7c4a1a97c7688a31d008f83e7a8fc946a59bab38",
+      "body_after_link_rewrite_sha256": "e37c1ba30f01c3b9eec2a4c3fb27184e93551a53737791a5325f99b4ae77bbdd"
+    },
+    {
+      "from": "docs/plans/2026-11-09-hgss-pokemon-entry-playback.md",
+      "to": "docs/archive/plans/2026-11-09-hgss-pokemon-entry-playback.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "964b0fd4edfa6e421b6d572a64220416ba9645636bec97594996116f48fbbb3e",
+      "archived_sha256": "bceacc0e3d5bb95102dfba2728df5f3f4c2938c91d9a6088dd4f8703e9339d7a",
+      "body_after_link_rewrite_sha256": "508da142878133fbc74da5b98c85324446618a9aa176e0352f4da835a32a1073"
+    },
+    {
+      "from": "docs/plans/2026-11-09-hgss-switch-animation.md",
+      "to": "docs/archive/plans/2026-11-09-hgss-switch-animation.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "14bbc045748f92361161c099675fdd0914edd1f599d744c1d0444b5795d91178",
+      "archived_sha256": "41ca47912e9549714a31952753f63dc330b061a4b4e527713beaa1fa11229617",
+      "body_after_link_rewrite_sha256": "cc3af5fd539f6f249cf2b25d634ac0436f0673158b8f18f763b3a7ee3e57c157"
+    },
+    {
+      "from": "docs/plans/2026-11-10-battle-move-learning.md",
+      "to": "docs/archive/plans/2026-11-10-battle-move-learning.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "85070bfa360f270880fe5be99b9c4e85b5af3a964d471757ba88e93f31a65d21",
+      "archived_sha256": "c13971e8960371bd150ea4d907a329d1e3dd6885d0dbcada26e5593e30f1112d",
+      "body_after_link_rewrite_sha256": "85070bfa360f270880fe5be99b9c4e85b5af3a964d471757ba88e93f31a65d21"
+    },
+    {
+      "from": "docs/plans/2026-11-10-web-localization.md",
+      "to": "docs/archive/plans/2026-11-10-web-localization.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "apps/web/PRODUCT.md",
+        "apps/web/DESIGN.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "98f267a3decc4ffe233f34b3586f73b37e48541490d0797574e1ee021e08ff5c",
+      "archived_sha256": "4995c844d3949611e0ee62b61725f749fbb6de4fd2d38e327df21f9fce0d79a9",
+      "body_after_link_rewrite_sha256": "98f267a3decc4ffe233f34b3586f73b37e48541490d0797574e1ee021e08ff5c"
+    },
+    {
+      "from": "docs/plans/2026-11-11-hgss-move-learning-ui.md",
+      "to": "docs/archive/plans/2026-11-11-hgss-move-learning-ui.md",
+      "kind": "plan",
+      "basis": "Recorded completed checklist; scope/limits and follow-up links retained",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "a8c57c0a03a92fc3c27f129b3ce3dd97f35afd52d6499c82fb72e2f649df3755",
+      "archived_sha256": "8fc3f7d333fedf290525578d773125b286a67bb3c5acfc7f6173a2c7e2b5fc97",
+      "body_after_link_rewrite_sha256": "a8c57c0a03a92fc3c27f129b3ce3dd97f35afd52d6499c82fb72e2f649df3755"
+    },
+    {
+      "from": "docs/specs/2026-11-03-agent-activity-pet-animation-design.md",
+      "to": "docs/archive/specs/2026-11-03-agent-activity-pet-animation-design.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/progression.md",
+        "docs/domain/local-single-player.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "a66f9784dd0bb98ecf0bbef019ba566e59f917908fef95111c5838eca67fb83d",
+      "archived_sha256": "0175837319deec27ded04c46bc52d4a7249f3f0b8c1ba4a48e40d10abae1552a",
+      "body_after_link_rewrite_sha256": "a66f9784dd0bb98ecf0bbef019ba566e59f917908fef95111c5838eca67fb83d"
+    },
+    {
+      "from": "docs/specs/2026-11-03-hgss-capture-status-and-gym-result-design.md",
+      "to": "docs/archive/specs/2026-11-03-hgss-capture-status-and-gym-result-design.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/battle/hgss-probability-policy.md",
+        "docs/domain/local-single-player.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "e035b755102bd672e78ef1652dfaf3f4c3d13a26c6ce32bd6c699e236d10231a",
+      "archived_sha256": "20b3439dad8cfb0c3bf6c7f9d760333857b087e91abd7734134b1ab6ad21115c",
+      "body_after_link_rewrite_sha256": "775b66b9e8ae47faa2f239d7dcea7c2fd65fc7730220691da8d8dc2513df6642"
+    },
+    {
+      "from": "docs/specs/2026-11-04-modulith-boundary-consistency.md",
+      "to": "docs/archive/specs/2026-11-04-modulith-boundary-consistency.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/architecture/modulith.md",
+        "services/api/AGENTS.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "6a83ae62576dd15546d19c34262057c233247b0396d1d05b4fb2bf1cc8b02527",
+      "archived_sha256": "839e410acc22c01995cf376398625208e69a33a7401c68201023bf5a9e9c70f0",
+      "body_after_link_rewrite_sha256": "6a83ae62576dd15546d19c34262057c233247b0396d1d05b4fb2bf1cc8b02527"
+    },
+    {
+      "from": "docs/specs/2026-11-04-persistent-module-events.md",
+      "to": "docs/archive/specs/2026-11-04-persistent-module-events.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/operations/module-events.md",
+        "services/api/AGENTS.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "3c3caeac7337b7f01804f90ea66d3943b3719997559a19dc6da58de3ccdaaa8e",
+      "archived_sha256": "3ef29d06e20c14719a52e44b24b692c99cf0966f8c32a623563eba7af1942697",
+      "body_after_link_rewrite_sha256": "3c3caeac7337b7f01804f90ea66d3943b3719997559a19dc6da58de3ccdaaa8e"
+    },
+    {
+      "from": "docs/specs/2026-11-04-token-growth-v2.md",
+      "to": "docs/archive/specs/2026-11-04-token-growth-v2.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/progression.md",
+        "docs/domain/local-single-player.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "1a78c3352f63d8ec6bdd70d68b2add2d82e8abd9fe4f7868a3f5f5eb32c4091c",
+      "archived_sha256": "1e14a49822f02da4ed3abe7d55688531b28d76b2e13dc426870f3a855a0405cc",
+      "body_after_link_rewrite_sha256": "dc9d3ab6561f0d5f227628d373bdf5dfd29df221d051475d5300f2f756030254"
+    },
+    {
+      "from": "docs/specs/2026-11-05-game-notifications.md",
+      "to": "docs/archive/specs/2026-11-05-game-notifications.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/operations/game-notifications.md",
+        "docs/domain/battle/invitations.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "713cf6ed0ab4df7d021566c006e52486521fc5ec5714548114ece020831108f0",
+      "archived_sha256": "388ba221dc60de56e0f81b3542f73817783d45d2c20bdab58727aee75c7e9aaa",
+      "body_after_link_rewrite_sha256": "9a735e21e40fa30bcebc2b1796f28ff8a0758b5a8a2f60b1515537a7ad07606e"
+    },
+    {
+      "from": "docs/specs/2026-11-05-hgss-menu-icons.md",
+      "to": "docs/archive/specs/2026-11-05-hgss-menu-icons.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/guides/macos-controls.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "2e0243102e8e02d04859f7dafcfc63af6c80e2a4335df165e3285ca274caf5b8",
+      "archived_sha256": "a46f8a6c96931e3146c8d92f8fc713681b9bd4d6749c3b20deb0223cb2153642",
+      "body_after_link_rewrite_sha256": "2e0243102e8e02d04859f7dafcfc63af6c80e2a4335df165e3285ca274caf5b8"
+    },
+    {
+      "from": "docs/specs/2026-11-05-hgss-weather.md",
+      "to": "docs/archive/specs/2026-11-05-hgss-weather.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/hgss-moves.md",
+        "docs/domain/local-single-player.md",
+        "docs/architecture/server-and-sync.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "cf99ebafb0dcc66c95c61edbc277acfd48879279d26b1eae74dc01b1819fe46f",
+      "archived_sha256": "24291434a80909edafa46359b5a7f4d7be6bfe2015804a785f8cd6130c38e195",
+      "body_after_link_rewrite_sha256": "cf99ebafb0dcc66c95c61edbc277acfd48879279d26b1eae74dc01b1819fe46f"
+    },
+    {
+      "from": "docs/specs/2026-11-05-opponent-move-selection.md",
+      "to": "docs/archive/specs/2026-11-05-opponent-move-selection.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/battle/opponent-move-selection.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "f083a97a72686ee1b48c24ed837e07ed654ebc682613263ef42d7085d0134deb",
+      "archived_sha256": "1f2e297dc37f17ccd27866d0efdbe8151e9e8c8bd5d9820f32e98cd0664c93b2",
+      "body_after_link_rewrite_sha256": "a3194e5748e8737c33728a79cd171f7ab3360b30a02168535b34082b8e9b357c"
+    },
+    {
+      "from": "docs/specs/2026-11-05-party-icon-bounce.md",
+      "to": "docs/archive/specs/2026-11-05-party-icon-bounce.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/guides/macos-controls.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "7eb65ccf4b67710b06b641a874faadb98fad54fdf4b140187f833777aa0a42b7",
+      "archived_sha256": "e3956109050c3c9f5f3f0b437ebab57125d6098b943db959773ae32801629825",
+      "body_after_link_rewrite_sha256": "7eb65ccf4b67710b06b641a874faadb98fad54fdf4b140187f833777aa0a42b7"
+    },
+    {
+      "from": "docs/specs/2026-11-05-pvp-durable-battle.md",
+      "to": "docs/archive/specs/2026-11-05-pvp-durable-battle.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/battle/pvp.md",
+        "docs/architecture/server-and-sync.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "76e11801ff85c8974bd97166d5868010aed18388bd97e6ad928f8d118310bb5a",
+      "archived_sha256": "5bd9d60762f98336223b4bc4911b0023f7b1a8a84e41ae89f6ec9c3ee3505e07",
+      "body_after_link_rewrite_sha256": "9890b85865153d51f7d61fb7d009c5f812c0b0d4b02a263d73993bbb27aa2b1c"
+    },
+    {
+      "from": "docs/specs/2026-11-05-single-app-instance.md",
+      "to": "docs/archive/specs/2026-11-05-single-app-instance.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/architecture/macos-runtime.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "84936a991a143b87aadf259852eab83332e56a9a1fdc65faf500cc5679436f37",
+      "archived_sha256": "7a0cad1f4b964fcd7f2c76e719b040dc8d82bf278011bcd4977e2a152125ef0f",
+      "body_after_link_rewrite_sha256": "84936a991a143b87aadf259852eab83332e56a9a1fdc65faf500cc5679436f37"
+    },
+    {
+      "from": "docs/specs/2026-11-06-battle-abilities.md",
+      "to": "docs/archive/specs/2026-11-06-battle-abilities.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/battle/abilities.md",
+        "docs/domain/local-single-player.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "0a577dd092297630972be6f4e93f86de347b4c0383c95b13b297a4ece58fd35b",
+      "archived_sha256": "8e63ff52a96f8230e504ee861f0f8eb8e2863249524f0c6ae527e5e41697ef5d",
+      "body_after_link_rewrite_sha256": "8030e13cde4a0b7a1cae8655de5b3bd86feee13b9aaaa7babcdb2034fc3a0914"
+    },
+    {
+      "from": "docs/specs/2026-11-06-desktop-companion-growth.md",
+      "to": "docs/archive/specs/2026-11-06-desktop-companion-growth.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/progression.md",
+        "docs/domain/local-single-player.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "d0f0da5f5b3ad9dbad819306eb5b4a50109953f6f1471077ea2050b4452e7eb3",
+      "archived_sha256": "25b69056ae708d9334ce05a5f3e402cb55f150d01fef7fac57eb77ae1ee79acb",
+      "body_after_link_rewrite_sha256": "d0f0da5f5b3ad9dbad819306eb5b4a50109953f6f1471077ea2050b4452e7eb3"
+    },
+    {
+      "from": "docs/specs/2026-11-06-first-pokemon-onboarding.md",
+      "to": "docs/archive/specs/2026-11-06-first-pokemon-onboarding.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/guides/macos-controls.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "bbe1c2064c53f9561279515591866eb6b39230a20d76e7c78f84504469437636",
+      "archived_sha256": "49c8a31bbc4697e1f1021ffe0d120c42b0377f7ab257eabbc8cb2a8e9cd90f86",
+      "body_after_link_rewrite_sha256": "bbe1c2064c53f9561279515591866eb6b39230a20d76e7c78f84504469437636"
+    },
+    {
+      "from": "docs/specs/2026-11-06-frequent-wild-encounters.md",
+      "to": "docs/archive/specs/2026-11-06-frequent-wild-encounters.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/progression.md",
+        "docs/domain/local-single-player.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "61519e1cc2df850a293b3df9b03cc446b4a6ab6f6001ecd449f61492b99b5f69",
+      "archived_sha256": "8a9e9e2ec4210444feb7935cc899c2c51b54d70cbebcd072bc2cd402597bd2e1",
+      "body_after_link_rewrite_sha256": "61519e1cc2df850a293b3df9b03cc446b4a6ab6f6001ecd449f61492b99b5f69"
+    },
+    {
+      "from": "docs/specs/2026-11-06-gym-leader-presentation.md",
+      "to": "docs/archive/specs/2026-11-06-gym-leader-presentation.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/battle/kanto-gyms-and-encounters.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "c6ec497dec76291fecb00d663403ac36a6d5188a97244f177daef60f5ec67613",
+      "archived_sha256": "6e139f0b098ee9bafff459d47eaf88fdfe433079168437ee0ef8bf8386df74b9",
+      "body_after_link_rewrite_sha256": "c6ec497dec76291fecb00d663403ac36a6d5188a97244f177daef60f5ec67613"
+    },
+    {
+      "from": "docs/specs/2026-11-06-item-action-ux.md",
+      "to": "docs/archive/specs/2026-11-06-item-action-ux.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/guides/macos-controls.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "43e3824dcb3d81c96c5b8398469fe84156e5d3578a32135f7165cc27a53e8538",
+      "archived_sha256": "a90821c2c0781c2abf2faadc8f4d20636775d31fa8c409e98fde60e9b1dae710",
+      "body_after_link_rewrite_sha256": "43e3824dcb3d81c96c5b8398469fe84156e5d3578a32135f7165cc27a53e8538"
+    },
+    {
+      "from": "docs/specs/2026-11-06-kanto-gyms-and-encounters.md",
+      "to": "docs/archive/specs/2026-11-06-kanto-gyms-and-encounters.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/battle/kanto-gyms-and-encounters.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "28f2ddc317cb71ece4ab3bec2862d74390ee8e833f19ab85f760340933fac935",
+      "archived_sha256": "6dc4c5fed6d06bbe7c34eef608009b023bafaddf54e7f5690f9590680e85ab03",
+      "body_after_link_rewrite_sha256": "b0be2adca71346cc1a31aa420cb31065d26524c6486d2077a224ad746bf35302"
+    },
+    {
+      "from": "docs/specs/2026-11-06-local-single-player-v010.md",
+      "to": "docs/archive/specs/2026-11-06-local-single-player-v010.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "c07f18d923f4096bb8119373e2af9cc74e3e18c581d59195518cc692e164e0be",
+      "archived_sha256": "cd9884c722ed5c40a1448ad51bb9828927cdc14088d6610c1da315c5998a68e4",
+      "body_after_link_rewrite_sha256": "73853b2e59d14cfb2d0d048cb3050f248d01edcaf240a096552b1be8a1c5f4ee"
+    },
+    {
+      "from": "docs/specs/2026-11-06-pixel-corners.md",
+      "to": "docs/archive/specs/2026-11-06-pixel-corners.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/guides/macos-controls.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "c68c3f767f02ff9881e6b7eda9602fada7ea8c4ae3d28a1c14b3267b1c68540c",
+      "archived_sha256": "9d2422a0806fcc728723642b133c682616a5f8791b08c66ed31e15eecf0736a2",
+      "body_after_link_rewrite_sha256": "5785f4a142bae571c636662a0556a6ae7aab51139e30996f71905de9d300b4cb"
+    },
+    {
+      "from": "docs/specs/2026-11-06-pvp-load-capacity.md",
+      "to": "docs/archive/specs/2026-11-06-pvp-load-capacity.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/battle/pvp.md",
+        "docs/architecture/server-and-sync.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "e95c54c091cd327eccc9bce0577108c6f47a49e2bc73ad46cd728fbfd07517c4",
+      "archived_sha256": "9c8940a127acb53f38030b6c99644e93a59cd659906f179d9daa722c387b7b91",
+      "body_after_link_rewrite_sha256": "db61876bbe924ccc7c3e47a131fbc1b8d3c41f4eb1b1edaf55d4f49cf3b6a283"
+    },
+    {
+      "from": "docs/specs/2026-11-06-responsibility-and-memory-refactor.md",
+      "to": "docs/archive/specs/2026-11-06-responsibility-and-memory-refactor.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/architecture/macos-runtime.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "38fa589f6f252b0397bf833af74e670a513b7bc19dc8c684e11224f122b94cab",
+      "archived_sha256": "e8490d52331fe6bef93e9af3caaa58111dab8c40d142bd7371bf030943e6cc13",
+      "body_after_link_rewrite_sha256": "9cd249eb5bbb13affff9f5aa7da27f1952030d581a5c0f54f3c4c3869efdb4fb"
+    },
+    {
+      "from": "docs/specs/2026-11-06-starter-briefcase.md",
+      "to": "docs/archive/specs/2026-11-06-starter-briefcase.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/guides/macos-controls.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "1b8e4ab55ed07adbf34fb658eebb900e912a7561adb58635699eab376f87c695",
+      "archived_sha256": "351b6f5a2f24a20f0d2fcf9b9ee467076804a547497e727d94d838cf3a876c47",
+      "body_after_link_rewrite_sha256": "1b8e4ab55ed07adbf34fb658eebb900e912a7561adb58635699eab376f87c695"
+    },
+    {
+      "from": "docs/specs/2026-11-06-starter-interaction-polish.md",
+      "to": "docs/archive/specs/2026-11-06-starter-interaction-polish.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/guides/macos-controls.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "7e009e5f2d416aded4267f2be0843746bc9a512560f9028edf14a721d3231e49",
+      "archived_sha256": "ceb3734f48c23a08f2a0a2b3ac47fcbba1d5da28685aea3f96f7b9871b8b3496",
+      "body_after_link_rewrite_sha256": "7e009e5f2d416aded4267f2be0843746bc9a512560f9028edf14a721d3231e49"
+    },
+    {
+      "from": "docs/specs/2026-11-07-battle-feedback-and-experience.md",
+      "to": "docs/archive/specs/2026-11-07-battle-feedback-and-experience.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "edd0490d7f12eb56661723c3c68f0f758a96456a36932e92954d6dfa4878eb05",
+      "archived_sha256": "9c60800176b49b3232a6f2c11ad447b9a4962e08e2515606a71d30c9b1ff4078",
+      "body_after_link_rewrite_sha256": "6cb9efec1f7ff8b32e0976ff3b9e9c06c813ce02a35f39fea01c1391968272e5"
+    },
+    {
+      "from": "docs/specs/2026-11-07-pokemon-proportions-and-effect-review.md",
+      "to": "docs/archive/specs/2026-11-07-pokemon-proportions-and-effect-review.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "50d7fcc5431d9789d0c97ccad3b66d557bf08acb517f62d020e37353540a8cd8",
+      "archived_sha256": "cdafa49a7e65322dcbcd8976d85fd3a1a829804cc6bcf44ed1393e14b402be36",
+      "body_after_link_rewrite_sha256": "12f340076c62031b9c61cf7c8b41a77ebe7e93e9b1c0a28a0f1dca8726f1d3a2"
+    },
+    {
+      "from": "docs/specs/2026-11-08-hgss-capture-playback.md",
+      "to": "docs/archive/specs/2026-11-08-hgss-capture-playback.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "8252911b50a5f7fdcb676493053be07dbced46fb0f9f71bff265ffebb39238bb",
+      "archived_sha256": "262e510501e82ae2dd299bf5bcfd7dfc4ae9f13c576edb6ad89ec62f889f41a0",
+      "body_after_link_rewrite_sha256": "0b6f87aa3325c7c19944820eb9adca7bdace8b1bbc9feae1c6ab6163aacd3cf6"
+    },
+    {
+      "from": "docs/specs/2026-11-08-hgss-status-dialogue.md",
+      "to": "docs/archive/specs/2026-11-08-hgss-status-dialogue.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "a586af2c906429921d8a36101548faace1e0ff770247db00d1e3de91d4be7e0d",
+      "archived_sha256": "89e8f1d76e481e237e3ca9648c8135c1b99b698c5ab0d1fce5a2df7d39e2edac",
+      "body_after_link_rewrite_sha256": "433f4c326616fdc516eb7bf7406e6f3812c3896b7218b6edb15bf6e0a1069077"
+    },
+    {
+      "from": "docs/specs/2026-11-08-recoil-feedback.md",
+      "to": "docs/archive/specs/2026-11-08-recoil-feedback.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "31d6ea70c7fd4e37d5f4df1b6d47b6e4766709ad7e83cdab34a97fe98e62a53f",
+      "archived_sha256": "e52cbe507781efbb221548aa5e169bae8d97e100b812d39869fae3ea36e43fec",
+      "body_after_link_rewrite_sha256": "dde8fd216ef3053e16fee4516593672cd892d0f45dff3ddb1d8623cf1634a899"
+    },
+    {
+      "from": "docs/specs/2026-11-09-battle-experience-exit.md",
+      "to": "docs/archive/specs/2026-11-09-battle-experience-exit.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "010c3401082f98c51ebed52c927474f158c1c77787738a5893885b4ad923fa31",
+      "archived_sha256": "3fb27c7c345b67554195d62c4555d0d46375bfa8c83c53e53c38d544af9ef46a",
+      "body_after_link_rewrite_sha256": "f66c0ba33e539feae3eacd8065dcdf4f898b87f546a2b0f7ac5d38951bf0b904"
+    },
+    {
+      "from": "docs/specs/2026-11-09-confusion-feedback.md",
+      "to": "docs/archive/specs/2026-11-09-confusion-feedback.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "da35f5abcf4d65b7e692b6f275a87bcf93cb501a529865b2db90d3ad8b718503",
+      "archived_sha256": "34602da271c30ced1f909052ea66055aeaf5cda07d0ca0a88f2676c39f980a03",
+      "body_after_link_rewrite_sha256": "d187a4fd02e0e22efca14c2f69c48b8cfd92bfbd4a4939290623f3bd74b31fc0"
+    },
+    {
+      "from": "docs/specs/2026-11-09-entry-ability-timing.md",
+      "to": "docs/archive/specs/2026-11-09-entry-ability-timing.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "2cfbe7392d212a7b79f36f8891a88e22506df8e0b63ffcc619b911753d0688d1",
+      "archived_sha256": "1adda6b049132164c722f895e21a14506aa421b2fdb41630911d9b72e6139b37",
+      "body_after_link_rewrite_sha256": "541c8bd94f24575f04715a4f3dff393d4ee7bd4de5a85adeece5a1c6b33b0443"
+    },
+    {
+      "from": "docs/specs/2026-11-09-forced-battle-actions.md",
+      "to": "docs/archive/specs/2026-11-09-forced-battle-actions.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "756dfc8d360c73d6d5b6a8374b625e09174741a3e1977231fcaa1ad712b68b26",
+      "archived_sha256": "d93aa72c6dd1046096a1ef405a52f323359cb3be1ed4f20168a92a275c856318",
+      "body_after_link_rewrite_sha256": "43f4ceb7ac771ba9a18e0adb18a92c83e578c2c417468f1594c878dcaaa590ce"
+    },
+    {
+      "from": "docs/specs/2026-11-09-hgss-blackout.md",
+      "to": "docs/archive/specs/2026-11-09-hgss-blackout.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "ee60b4ecc33e4b36686ad82c8e244ac06ece4d6de18b4969e1c7b1643793ff12",
+      "archived_sha256": "a7c5465a3d980489955a68f8955239dc5a6fc370581c40a4de2cdd4e3b0974cb",
+      "body_after_link_rewrite_sha256": "8cf4eaac456e2fbd9a787dcca5ac03316d8be5f1b116363355d4cea3002917b5"
+    },
+    {
+      "from": "docs/specs/2026-11-09-hgss-pokemon-entry-playback.md",
+      "to": "docs/archive/specs/2026-11-09-hgss-pokemon-entry-playback.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "fecabc62c614c22cf480fea888c5aa49fc6cbec121ed7feff4128c7be867c522",
+      "archived_sha256": "b5a1ae3dea05488ada7e2d6c5c65f396b1775b11109b6fb49477a79922443227",
+      "body_after_link_rewrite_sha256": "348121fd9a56839bff6562f52aaa928ef6cfbb3809d5c8257c9dccacb96feb34"
+    },
+    {
+      "from": "docs/specs/2026-11-09-hgss-switch-animation.md",
+      "to": "docs/archive/specs/2026-11-09-hgss-switch-animation.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "a8139d9357e7ec1a301e05af9a1ca0922f9d364a965c1b3b44d33d8df188ceea",
+      "archived_sha256": "e795e828f3a162b2e9269d32dca30aa2fabbcc8ac189216773bb7339c053cccb",
+      "body_after_link_rewrite_sha256": "3d7b2561d97d43e7f765ee52f60add86ba9a80c30940d4c736ee237840709dd5"
+    },
+    {
+      "from": "docs/specs/2026-11-09-manual-faint-replacement.md",
+      "to": "docs/archive/specs/2026-11-09-manual-faint-replacement.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "c497d736965d8a4ba249791eb1ebf9809adc46689b41e48f87aee68415812f0f",
+      "archived_sha256": "4c6338204150fa8dffc6efbe8ecd06dc3bc35c3d34d047fd4da46a5846a8928b",
+      "body_after_link_rewrite_sha256": "e75c58f696853eaffb7903bea0f9689f9fe217ea959c45e632e6cf091805be58"
+    },
+    {
+      "from": "docs/specs/2026-11-09-pet-drag-and-alert.md",
+      "to": "docs/archive/specs/2026-11-09-pet-drag-and-alert.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "7fd0474c2068996315211682a195f9223488d3b6fecbe6d87737af6f7eef8a1b",
+      "archived_sha256": "fecd9d7b5bf40d43982e9d5ba5296e8831059b9db33a0e06d0582e6ece8145cb",
+      "body_after_link_rewrite_sha256": "10deb4f6669c93db263b34c8c1c1c98c538c6eeb095ba76e89c9d957a591cb4f"
+    },
+    {
+      "from": "docs/specs/2026-11-09-rampage-fight-action.md",
+      "to": "docs/archive/specs/2026-11-09-rampage-fight-action.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "5a47bfea1cf40e42d89c5a853dcab5fa50fc95171310390c83a58bff135265cf",
+      "archived_sha256": "c06a18dc2119d84f74f859f00a82ce550eb5932be0b4271f1e95a959c3b3b95d",
+      "body_after_link_rewrite_sha256": "081c84e489591bc60879098eaec5ef34fa53b9616209ef82ebe050b782cbc6e8"
+    },
+    {
+      "from": "docs/specs/2026-11-09-wild-entry-before-fight.md",
+      "to": "docs/archive/specs/2026-11-09-wild-entry-before-fight.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "e0d9868791911a4f70e17f0b705063ada2c7dfe0897cd17a1fb88575076b70b0",
+      "archived_sha256": "59025ac5cfc30a5639228061ca85aba5a610633b6b6595c2f46a8926baa4e080",
+      "body_after_link_rewrite_sha256": "b8e35d2713825f1694b546f949c09451963d1ad9254e6e846d3f9b723656011b"
+    },
+    {
+      "from": "docs/specs/2026-11-10-battle-move-learning.md",
+      "to": "docs/archive/specs/2026-11-10-battle-move-learning.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "b06a02f875c8f12da163670326e67f097d584bc2d9d342d3a168853f3fd9c515",
+      "archived_sha256": "046e079af59d46775c9aac72dea6c81576d41d5d14762bab13d54a135032911e",
+      "body_after_link_rewrite_sha256": "71580fde760a43d0e799409c7b79fbfe479c19aabdfecb2e83a10ee60cebea7d"
+    },
+    {
+      "from": "docs/specs/2026-11-10-menu-attention.md",
+      "to": "docs/archive/specs/2026-11-10-menu-attention.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "8a2a2704cf9a2bf0348e7a9846c8daee8014f519dcfb416109b2ee04604cdb48",
+      "archived_sha256": "42ca9c40fe234d4f2441ff0b3a5724df60148c6d1d001224395f9db29b57e583",
+      "body_after_link_rewrite_sha256": "30d3d19ef24618dcc9255fec761948c536f71d5033158d1305fa0ecce5d70e17"
+    },
+    {
+      "from": "docs/specs/2026-11-10-notification-delivery-cleanup.md",
+      "to": "docs/archive/specs/2026-11-10-notification-delivery-cleanup.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/operations/game-notifications.md",
+        "docs/domain/battle/invitations.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "4238c90ce6cf18cfe69d6dd322fadb1c44d889e4ced16a466d7534eff5048c51",
+      "archived_sha256": "7bc47e8d46679e89703db7a52d4b616f7a2095e78101e580c588e07abb85aa88",
+      "body_after_link_rewrite_sha256": "3b9f1090a2455179542d6e176d1ad4970ebec3c2667f9565f48f4f57827572de"
+    },
+    {
+      "from": "docs/specs/2026-11-10-web-localization.md",
+      "to": "docs/archive/specs/2026-11-10-web-localization.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "apps/web/PRODUCT.md",
+        "apps/web/DESIGN.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "0a3c757044fcd882882fd49597827ac9680d0692ba1b4fb14d0f1645fcd143fa",
+      "archived_sha256": "0ce6fc20d8619565d0dc040ca5a0c1e49c0652d5b1268d09624f309a794ad047",
+      "body_after_link_rewrite_sha256": "0a3c757044fcd882882fd49597827ac9680d0692ba1b4fb14d0f1645fcd143fa"
+    },
+    {
+      "from": "docs/specs/2026-11-10-wild-level-easing.md",
+      "to": "docs/archive/specs/2026-11-10-wild-level-easing.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "aa42858200987d92b4e14ebc09e5db02dbe0401f541141bfbde7f4c1c1e9ad9b",
+      "archived_sha256": "21e185d39e7683e14aef9357f7fcdcebd1a998bc539d79bd6ca5291b9a1419e3",
+      "body_after_link_rewrite_sha256": "74a0c867b7e46b0d769afaea52e42edb2b0faefc4acb373613865e9e6413a54b"
+    },
+    {
+      "from": "docs/specs/2026-11-11-confirmed-agent-activity.md",
+      "to": "docs/archive/specs/2026-11-11-confirmed-agent-activity.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/progression.md",
+        "docs/domain/local-single-player.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "87e826910beedd059c6a1157b4e1c1ba2652bd7d89ba9ef3c31c474a251655c6",
+      "archived_sha256": "b042ce975afc2ba95bea38262eb66dcae684aedd198911f2f0024751b9742791",
+      "body_after_link_rewrite_sha256": "a5ddd14ccde94ce2b5ff8bbfdd45581bedb34711a98f61b3cde1023dfcf3b19e"
+    },
+    {
+      "from": "docs/specs/2026-11-11-hgss-move-learning-ui.md",
+      "to": "docs/archive/specs/2026-11-11-hgss-move-learning-ui.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/local-single-player.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "2f87a1cd16487bba624fbbfc4ee16c36824f6b759d41bb01cdd59b6905c38f10",
+      "archived_sha256": "973e5207a9d1509c2afddbe28553a5e78731da14413406fc6b414b34e30ae2ef",
+      "body_after_link_rewrite_sha256": "2f87a1cd16487bba624fbbfc4ee16c36824f6b759d41bb01cdd59b6905c38f10"
+    },
+    {
+      "from": "docs/specs/2026-11-11-hgss-weather-presentation.md",
+      "to": "docs/archive/specs/2026-11-11-hgss-weather-presentation.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/domain/hgss-moves.md",
+        "docs/domain/local-single-player.md",
+        "docs/architecture/server-and-sync.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "190678edd96ef96bc0e437c67e23e556ab318334223aeef410c0c62c05d4b818",
+      "archived_sha256": "dd8d1d6df3773456d9a0e5f4fe2b54ff2bc88258f1e1c67c8f41651003cb3b56",
+      "body_after_link_rewrite_sha256": "f791df4eb64da0c4b2ec219689d251cb8c4708340f2c8aa09afb259a5299e7ce"
+    },
+    {
+      "from": "docs/specs/2026-11-11-shop-party-keyboard.md",
+      "to": "docs/archive/specs/2026-11-11-shop-party-keyboard.md",
+      "kind": "spec",
+      "basis": "Recorded Verified change / explicit supersession",
+      "current_contracts": [
+        "docs/guides/macos-controls.md",
+        "docs/design/hgss-interface.md"
+      ],
+      "coverage": "Current-contract entry points; detailed accepted requirements and evidence remain preserved in this original record. Missing current-contract details must be reconciled before implementation.",
+      "source_sha256": "5dbae4b6ecff0825faa3d459b9ea65b41b1a995c615d05ca9c7d4b274d929ee9",
+      "archived_sha256": "da0c1abe388d8446964bb76a14c6d90dc6784f2d7028020db41d14e7070844dc",
+      "body_after_link_rewrite_sha256": "5dbae4b6ecff0825faa3d459b9ea65b41b1a995c615d05ca9c7d4b274d929ee9"
+    },
+    {
+      "from": "docs/plans/2026-11-12-documentation-lifecycle.md",
+      "to": "docs/archive/plans/2026-11-12-documentation-lifecycle.md",
+      "kind": "plan",
+      "basis": "This user-approved cleanup completed with documentation/instruction checks",
+      "current_contracts": [
+        "docs/operations/sdd-pilot.md"
+      ],
+      "coverage": "Current documentation lifecycle and this completion receipt",
+      "source_created_in_this_change": true,
+      "source_sha256": "45482a9e4d1fd53833b3024a015e0c60a01b95904317655f7b093dbdc2fd2d06",
+      "archived_sha256": "d4dce388e5bbffdcb117dc0e9cd5ec38707ae25265e2940c1c01e5bf2a390e6e",
+      "body_after_link_rewrite_sha256": "45482a9e4d1fd53833b3024a015e0c60a01b95904317655f7b093dbdc2fd2d06"
+    }
+  ],
+  "baseline_commit": "577e40af16cb4d619b11c83dc6ba3fcb20d8688c",
+  "verification": {
+    "baseline_sources_match_git": true,
+    "historical_bodies_preserved_except_path_rewrites": true,
+    "formatting_policy": "Dated historical records retain source formatting; current contracts/indexes are formatted. All Markdown file links remain checked.",
+    "api_rules": "All extracted original API rules retained in services/api/AGENTS.md",
+    "cli_discovery": {
+      "codex": "API rules visible at startup without tools",
+      "claude": "API rules visible at startup without tools with normal setting-source discovery; disabling all sources returned unknown"
+    },
+    "feature_tests_rerun": false
+  },
+  "existing_plan_count": 37,
+  "active_reading_surface": {
+    "date": "2026-11-12",
+    "scope": "Active reading surface and instruction proxy; not observed fee savings",
+    "active_specs": {
+      "before": 112,
+      "after": 62,
+      "tokens_before": 131845,
+      "tokens_after": 82648
+    },
+    "existing_plans": {
+      "before": 77,
+      "after": 40,
+      "archived_existing": 37,
+      "archived_cleanup_record": 1
+    },
+    "root_agents_tokens": {
+      "before": 1548,
+      "after": 977
+    },
+    "preservation": {
+      "existing_git_sources": 87,
+      "archived_records": 88,
+      "hashes_and_current_routes_passed": true
+    },
+    "checks": {
+      "markdown_file_links": "make layout-check",
+      "benchmark_self_tests": true,
+      "package_instruction_discovery": "Codex and native-setting-source Claude, no tools; minimal Claude setting sources did not load instructions",
+      "feature_test_suites": "Not run: documentation/instruction changes only",
+      "heading_and_external_url_validation": "Not covered by file-link checker"
+    }
+  }
+}

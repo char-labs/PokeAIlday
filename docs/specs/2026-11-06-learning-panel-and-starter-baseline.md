@@ -1,6 +1,6 @@
 # 기술 학습 단일 패널과 스타팅 성장 기준점
 
-상태: Superseded (학습 화면) — 학습 질문·확인 흐름은 [학습 확인 수정](2026-11-08-party-icons-and-learning-confirmation.md)과 [배틀 중 기술 학습](2026-11-10-battle-move-learning.md)의 HGSS 예/아니요·요약 흐름으로 대체됐다. 현재 코드에는 학습용 네이티브 확인창과 ‘잠시 닫기’ 문구가 없고, 취소는 대기 기술을 보존한다. 스타팅 토큰 기준점 규칙은 현행이며 `LocalSinglePlayerTests.starterIgnoresTokensBeforeSelection`이 근거다(2026-11-11 코드 대조, 테스트 재실행은 안 함).
+상태: Superseded (학습 화면) — 학습 질문·확인 흐름은 [학습 확인 수정](2026-11-08-party-icons-and-learning-confirmation.md)과 [배틀 중 기술 학습](../archive/specs/2026-11-10-battle-move-learning.md)의 HGSS 예/아니요·요약 흐름으로 대체됐다. 현재 코드에는 학습용 네이티브 확인창과 ‘잠시 닫기’ 문구가 없고, 취소는 대기 기술을 보존한다. 스타팅 토큰 기준점 규칙은 현행이며 `LocalSinglePlayerTests.starterIgnoresTokensBeforeSelection`이 근거다(2026-11-11 코드 대조, 테스트 재실행은 안 함).
 
 원래 상태: 구현 중. 사용자 요청: macOS 확인창 제거, 기존 HGSS 디자인 사용, 팝업 중첩 최소화. 새 모험 직후 기술 학습 원인 조사에서 선택 전 누적 토큰 반영을 확인했다.
 

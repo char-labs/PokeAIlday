@@ -1,6 +1,6 @@
 # Fainted Pokemon after dialogue and desktop activity
 
-Status: Partially superseded: in-battle automatic replacement is replaced by [manual faint replacement](2026-11-09-manual-faint-replacement.md), approved by the subsequent user request. Other faint/desktop presentation remains verified within documented scope on 2026-11-09. Approved by user's screenshots, opponent-stutter report and explicit healthy-representative fallback request.
+Status: Partially superseded: in-battle automatic replacement is replaced by [manual faint replacement](../archive/specs/2026-11-09-manual-faint-replacement.md), approved by the subsequent user request. Other faint/desktop presentation remains verified within documented scope on 2026-11-09. Approved by user's screenshots, opponent-stutter report and explicit healthy-representative fallback request.
 
 Observed: faint receipts fade correctly, but after the queue empties canonicalBattleFrame recreates both actors/HUDs at full visibility. Reopening can also play an entrance for HP0. battleMessage defaults to an action prompt. Desktop dancing reads agent activity only, ignoring HP.
 

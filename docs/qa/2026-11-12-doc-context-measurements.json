@@ -1,0 +1,109 @@
+{
+  "tokenizer_proxy": "o200k_base",
+  "inventory": {
+    "instructions": {
+      "files": 2,
+      "tokens": 1825
+    },
+    "specs": {
+      "files": 112,
+      "tokens": 131845
+    },
+    "plans": {
+      "files": 77,
+      "tokens": 44746
+    },
+    "all_docs_excluding_this_report": {
+      "files": 270,
+      "tokens": 327670
+    }
+  },
+  "common_packet_paths": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "docs/README.md",
+    "docs/operations/sdd-pilot.md"
+  ],
+  "common_packet_tokens": 4253,
+  "cases": [
+    {
+      "name": "web-localization",
+      "sources": [
+        "docs/specs/2026-11-10-web-localization.md",
+        "docs/plans/2026-11-10-web-localization.md"
+      ],
+      "capsule": "Verified intent, not a fresh code verification: / is Korean; /en/ is English. URL preserves locale; no browser-language detection. Localized language disclosure sits left of Download. Keyboard, Escape/focus restoration, outside-click/focus departure, metadata, preview, FAQ and mobile overflow matter. Static export remains. Downloads remain preparation. Native localization and publishing are out of scope.",
+      "probes": [
+        "default and English routes",
+        "keyboard dismissal and focus",
+        "static export and unpublished downloads"
+      ],
+      "baseline_packet_tokens": 5487,
+      "wiki_lookup_packet_tokens": 4368,
+      "lookup_reduction_percent": 20.4,
+      "wiki_plus_full_sources_tokens": 5571,
+      "source_sha256": {
+        "AGENTS.md": "6deb16c627cb4aad80036afcf5dc0e186deecc139529eee899022615a027068e",
+        "CLAUDE.md": "656f9842773f4254188f45b0898a1e046b66f13d4575b48d52d08a9a5dc2cb97",
+        "docs/README.md": "6e528fdfb65fef60392d124511be113654dab75d59b5485c8464c14ba8282758",
+        "docs/operations/sdd-pilot.md": "fab3619754d9e7f65644ba8f6c5410a3159eca2755d2bf1a759ffabdbc1b3e67",
+        "docs/specs/2026-11-10-web-localization.md": "0a3c757044fcd882882fd49597827ac9680d0692ba1b4fb14d0f1645fcd143fa",
+        "docs/plans/2026-11-10-web-localization.md": "98f267a3decc4ffe233f34b3586f73b37e48541490d0797574e1ee021e08ff5c"
+      }
+    },
+    {
+      "name": "confirmed-agent-activity",
+      "sources": [
+        "docs/specs/2026-11-11-confirmed-agent-activity.md",
+        "docs/plans/2026-11-11-confirmed-agent-activity.md"
+      ],
+      "capsule": "Verified intent, not a fresh code verification: local Claude Code/Codex task start/end records drive pet activity. App focus and input do not prove work. Observe recent log tails independently of full usage scan; concurrent active tasks keep activity. Stop after 60 seconds without a turn record. Include final usage within 5 seconds of normal completion. Ordinary Claude/ChatGPT without verified work earns no new local XP. Do not store/upload prompt or response bodies. Historical plan mentions older reward behavior; resolve against current spec/code.",
+      "probes": [
+        "60 second expiry",
+        "5 second final usage",
+        "no focus rewards or body collection",
+        "historical-plan conflict"
+      ],
+      "baseline_packet_tokens": 5677,
+      "wiki_lookup_packet_tokens": 4400,
+      "lookup_reduction_percent": 22.5,
+      "wiki_plus_full_sources_tokens": 5789,
+      "source_sha256": {
+        "AGENTS.md": "6deb16c627cb4aad80036afcf5dc0e186deecc139529eee899022615a027068e",
+        "CLAUDE.md": "656f9842773f4254188f45b0898a1e046b66f13d4575b48d52d08a9a5dc2cb97",
+        "docs/README.md": "6e528fdfb65fef60392d124511be113654dab75d59b5485c8464c14ba8282758",
+        "docs/operations/sdd-pilot.md": "fab3619754d9e7f65644ba8f6c5410a3159eca2755d2bf1a759ffabdbc1b3e67",
+        "docs/specs/2026-11-11-confirmed-agent-activity.md": "87e826910beedd059c6a1157b4e1c1ba2652bd7d89ba9ef3c31c474a251655c6",
+        "docs/plans/2026-11-11-confirmed-agent-activity.md": "b56a8faf3fcd4e0ed5093546b1239cdbf78f814fedfdd855a9af31d4a731f453"
+      }
+    },
+    {
+      "name": "client-server-responsibilities",
+      "sources": [
+        "docs/specs/2026-11-09-client-server-responsibilities.md",
+        "docs/specs/2026-11-09-online-services-design.md",
+        "docs/adr/0002-local-game-and-online-services.md"
+      ],
+      "capsule": "Approved responsibility policy; detailed online design remains Draft. Single-player rules run locally. Server owns accounts, cloud-save coordination, PvP outcomes and trade ownership. Local Pokemon may enter casual online play; local progression authenticity is not guaranteed. Login is not upload consent. Save choice A versus merge B is unresolved. Source documents report the app local-only and old server contracts incompatible; inspect current code before claiming implementation. Never upload raw CLI logs or conversation bodies.",
+      "probes": [
+        "approved versus implemented",
+        "A/B unresolved",
+        "login is not consent",
+        "casual trust boundary"
+      ],
+      "baseline_packet_tokens": 13906,
+      "wiki_lookup_packet_tokens": 4396,
+      "lookup_reduction_percent": 68.4,
+      "wiki_plus_full_sources_tokens": 14003,
+      "source_sha256": {
+        "AGENTS.md": "6deb16c627cb4aad80036afcf5dc0e186deecc139529eee899022615a027068e",
+        "CLAUDE.md": "656f9842773f4254188f45b0898a1e046b66f13d4575b48d52d08a9a5dc2cb97",
+        "docs/README.md": "6e528fdfb65fef60392d124511be113654dab75d59b5485c8464c14ba8282758",
+        "docs/operations/sdd-pilot.md": "fab3619754d9e7f65644ba8f6c5410a3159eca2755d2bf1a759ffabdbc1b3e67",
+        "docs/specs/2026-11-09-client-server-responsibilities.md": "3b681aba0a00e8fc6232a6a9750210991d1ad540207339c6607851aa5c1fac71",
+        "docs/specs/2026-11-09-online-services-design.md": "5eebe4f37127ae7a85f12093d4d1d11f19b0ffccc1bd3c92aeef44b275895758",
+        "docs/adr/0002-local-game-and-online-services.md": "b0e407064aae885b9093398991c8bc306be9bc05ed059bff525bd2e943491ab1"
+      }
+    }
+  ]
+}

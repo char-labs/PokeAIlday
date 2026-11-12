@@ -5,9 +5,9 @@
 - This is an unofficial, non-commercial macOS Pokémon fan pet and a polyglot monorepo.
 - Keep token processing local. Never add prompt/response collection, telemetry, or upload of raw CLI logs without an explicit product decision.
 - Preserve the boundaries documented in `docs/architecture/monorepo.md`, `docs/architecture/server-and-sync.md`, and `docs/adr/0001-server-platform.md`.
-- Read the relevant product/design spec under `docs/specs/` and implementation plan under `docs/plans/` before changing behavior. Treat plans as historical when their work is complete; confirm current code and docs.
+- Start with the matching current domain/architecture/guide contract linked from `docs/README.md`, then affected code/tests. Read an applicable active spec/plan under `docs/specs/` or `docs/plans/` for ongoing changes. Search file names/topics first; do not preload whole directories. Read `docs/archive/` only for a missing requirement, approval provenance, regression or execution evidence.
 - Skills such as Superpowers may guide the workflow, but are optional tooling rather than project prerequisites. Keep durable project artifacts in tool-neutral repository paths (`docs/specs/`, `docs/plans/`, `docs/adr/`, and `docs/operations/`); never create or link project docs under a skill/plugin-named directory.
-- For user-visible behavior or domain-rule changes, follow `docs/operations/sdd-pilot.md`: approve a spec before implementation, and update impacted current knowledge docs in the same change. Small maintenance can use a lighter path.
+- For user-visible behavior or domain-rule changes, follow `docs/operations/sdd-pilot.md`: approve a short change spec before implementing new behavior/policy, and update impacted current contracts in the same change. Restoring already-approved behavior and small maintenance reuse the existing contract/tests without a new dated spec. Archived records retain original intent/evidence but are not a second current contract to update on every change.
 - Keep approved intent separate from observed code behavior. If they conflict, surface evidence and resolve the decision; do not silently make documentation conform to code.
 - Use native tooling through existing root Make targets when available. Do not introduce a second root orchestrator.
 
@@ -39,6 +39,6 @@ If requirements materially affect architecture, privacy, data migration, or publ
 
 - Do not claim checks passed unless they were run and passed. Report skipped checks and environmental blockers explicitly.
 - Prefer targeted checks first; use `make check` for broad non-macOS validation and `make macos-test` for macOS changes when the required tools are available.
-- Before marking a feature spec verified, check acceptance-criteria evidence, documentation impact, and internal links; update or supersede specs when later behavior changes.
+- Before marking a change Verified, check acceptance evidence, current-contract coverage and internal links. Archive a completed spec/plan only after recording where its valid intent, constraints and verification limits are retained. Do not archive unfinished or unclear work based on date alone.
 - Review `git diff` and `git diff --check` before handoff. Keep commits focused and describe the result, checks, and remaining risks.
 - For deployment, preserve the documented unsigned/unnotarized DMG boundary; never imply it is publicly distributable until signed and notarized.

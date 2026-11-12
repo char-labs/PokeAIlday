@@ -1,0 +1,4763 @@
+{
+  "rows": [
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "wild-none-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 426,
+        "cache_creation_input_tokens": 3138,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 3138,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 234
+        }
+      },
+      "seconds": 6.093,
+      "list_cost_usd": 0.0339504,
+      "cli_reported_cost_usd": 0.0339504,
+      "uncached_cost_usd": 0.027448,
+      "cached_cost_usd": 0.0094664,
+      "prompt_sha256": "921bc21064613d4a8831322c9521f78aed71327c886b9d376aafae7a8a3e6f6f",
+      "task": "wild",
+      "arm": "none",
+      "repeat": 1,
+      "prompt_tokens_proxy": 1448,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "wild-current-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 375,
+        "cache_creation_input_tokens": 3672,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 3672,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 183
+        }
+      },
+      "seconds": 5.384,
+      "list_cost_usd": 0.037202400000000004,
+      "cli_reported_cost_usd": 0.0372024,
+      "uncached_cost_usd": 0.028564,
+      "cached_cost_usd": 0.0085532,
+      "prompt_sha256": "ebf3bcc6b68e5fc08ba537a2b7a7b7cb6f959752a4f2a95de84bf959a28828d5",
+      "task": "wild",
+      "arm": "current",
+      "repeat": 1,
+      "prompt_tokens_proxy": 1781,
+      "document_tokens_proxy": 333,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "wild-history-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 403,
+        "cache_creation_input_tokens": 17722,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 17722,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 211
+        }
+      },
+      "seconds": 6.28,
+      "list_cost_usd": 0.1501624,
+      "cli_reported_cost_usd": 0.1501624,
+      "uncached_cost_usd": 0.085324,
+      "cached_cost_usd": 0.0119232,
+      "prompt_sha256": "c73af4b93b79800067c41319f0a981687a8d59191a146278b61d5ecc4cd0e69c",
+      "task": "wild",
+      "arm": "history",
+      "repeat": 1,
+      "prompt_tokens_proxy": 10164,
+      "document_tokens_proxy": 8716,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "navigation-current-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 648,
+        "cache_creation_input_tokens": 5782,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 5782,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 306
+        }
+      },
+      "seconds": 7.638,
+      "list_cost_usd": 0.0595424,
+      "cli_reported_cost_usd": 0.059542399999999995,
+      "uncached_cost_usd": 0.042464,
+      "cached_cost_usd": 0.0144352,
+      "prompt_sha256": "564657207fc23060d7a6d20a7580cc1b14384a1c2ed7901e8567949557f82fdb",
+      "task": "navigation",
+      "arm": "current",
+      "repeat": 1,
+      "prompt_tokens_proxy": 3186,
+      "document_tokens_proxy": 563,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "navigation-history-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 656,
+        "cache_creation_input_tokens": 13459,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 13459,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 303
+        }
+      },
+      "seconds": 7.28,
+      "list_cost_usd": 0.1211184,
+      "cli_reported_cost_usd": 0.1211184,
+      "uncached_cost_usd": 0.073332,
+      "cached_cost_usd": 0.016130600000000002,
+      "prompt_sha256": "58050aeb5fcc2ca4c6e55b1093fa46ee0b330203609b322a394c4762bdbabade",
+      "task": "navigation",
+      "arm": "history",
+      "repeat": 1,
+      "prompt_tokens_proxy": 7711,
+      "document_tokens_proxy": 5088,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "navigation-none-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 638,
+        "cache_creation_input_tokens": 4793,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 4793,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 306
+        }
+      },
+      "seconds": 8.314,
+      "list_cost_usd": 0.0514304,
+      "cli_reported_cost_usd": 0.0514304,
+      "uncached_cost_usd": 0.038308,
+      "cached_cost_usd": 0.0140374,
+      "prompt_sha256": "5b560d318f511d3383506bd28a3a150e1332f02f027ad73c2173499c2968e97e",
+      "task": "navigation",
+      "arm": "none",
+      "repeat": 1,
+      "prompt_tokens_proxy": 2623,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "intent-history-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 453,
+        "cache_creation_input_tokens": 24260,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 24260,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 283
+        }
+      },
+      "seconds": 5.619,
+      "list_cost_usd": 0.2034664,
+      "cli_reported_cost_usd": 0.2034664,
+      "uncached_cost_usd": 0.112476,
+      "cached_cost_usd": 0.0142308,
+      "prompt_sha256": "6eb847e9cf85bf47d78fcf1a88d1c956ff9f6e375d463a630bdef93cfb6ce538",
+      "task": "intent",
+      "arm": "history",
+      "repeat": 1,
+      "prompt_tokens_proxy": 13164,
+      "document_tokens_proxy": 11956,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "intent-none-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 227,
+        "cache_creation_input_tokens": 3076,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 3076,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 43
+        }
+      },
+      "seconds": 3.991,
+      "list_cost_usd": 0.0294744,
+      "cli_reported_cost_usd": 0.0294744,
+      "uncached_cost_usd": 0.02322,
+      "cached_cost_usd": 0.005474,
+      "prompt_sha256": "dc9c93aba0cf35a213d3d6643aafc285b9f4da680ccaf3f1f95c002abae48ac5",
+      "task": "intent",
+      "arm": "none",
+      "repeat": 1,
+      "prompt_tokens_proxy": 1208,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "correct_fields": 2,
+        "unknown_fields": 6,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "unknown",
+          "approved_local_pokemon_allowed_online": "unknown",
+          "approved_sync_choice": "unknown",
+          "approved_login_is_upload_consent": "unknown",
+          "approved_raw_cli_upload_allowed": "unknown",
+          "approved_offline_authenticity_guaranteed": "unknown"
+        }
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "intent-current-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 482,
+        "cache_creation_input_tokens": 5875,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 5875,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 312
+        }
+      },
+      "seconds": 5.452,
+      "list_cost_usd": 0.0569664,
+      "cli_reported_cost_usd": 0.0569664,
+      "uncached_cost_usd": 0.039516,
+      "cached_cost_usd": 0.0111338,
+      "prompt_sha256": "e491370c9e9c2a24be0688c3b46eec27a941b02e89b447896ec0de2822ed4aa7",
+      "task": "intent",
+      "arm": "current",
+      "repeat": 1,
+      "prompt_tokens_proxy": 2818,
+      "document_tokens_proxy": 1610,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "wild-current-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 397,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 5264,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 205
+        }
+      },
+      "seconds": 5.832,
+      "list_cost_usd": 0.0090008,
+      "cli_reported_cost_usd": 0.009000799999999998,
+      "uncached_cost_usd": 0.029004,
+      "cached_cost_usd": 0.008993200000000002,
+      "prompt_sha256": "ebf3bcc6b68e5fc08ba537a2b7a7b7cb6f959752a4f2a95de84bf959a28828d5",
+      "task": "wild",
+      "arm": "current",
+      "repeat": 2,
+      "prompt_tokens_proxy": 1781,
+      "document_tokens_proxy": 333,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "wild-history-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 382,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 19314,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 180
+        }
+      },
+      "seconds": 5.873,
+      "list_cost_usd": 0.0115108,
+      "cli_reported_cost_usd": 0.011510800000000002,
+      "uncached_cost_usd": 0.084904,
+      "cached_cost_usd": 0.0115032,
+      "prompt_sha256": "c73af4b93b79800067c41319f0a981687a8d59191a146278b61d5ecc4cd0e69c",
+      "task": "wild",
+      "arm": "history",
+      "repeat": 2,
+      "prompt_tokens_proxy": 10164,
+      "document_tokens_proxy": 8716,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "wild-none-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 382,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 4730,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 190
+        }
+      },
+      "seconds": 6.327,
+      "list_cost_usd": 0.008594,
+      "cli_reported_cost_usd": 0.008594000000000001,
+      "uncached_cost_usd": 0.026568,
+      "cached_cost_usd": 0.0085864,
+      "prompt_sha256": "921bc21064613d4a8831322c9521f78aed71327c886b9d376aafae7a8a3e6f6f",
+      "task": "wild",
+      "arm": "none",
+      "repeat": 2,
+      "prompt_tokens_proxy": 1448,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "navigation-history-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 676,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 15051,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 294
+        }
+      },
+      "seconds": 7.624,
+      "list_cost_usd": 0.0165382,
+      "cli_reported_cost_usd": 0.0165382,
+      "uncached_cost_usd": 0.073732,
+      "cached_cost_usd": 0.0165306,
+      "prompt_sha256": "58050aeb5fcc2ca4c6e55b1093fa46ee0b330203609b322a394c4762bdbabade",
+      "task": "navigation",
+      "arm": "history",
+      "repeat": 2,
+      "prompt_tokens_proxy": 7711,
+      "document_tokens_proxy": 5088,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "navigation-none-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 542,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 6385,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 227
+        }
+      },
+      "seconds": 6.62,
+      "list_cost_usd": 0.012125,
+      "cli_reported_cost_usd": 0.012124999999999999,
+      "uncached_cost_usd": 0.036388,
+      "cached_cost_usd": 0.0121174,
+      "prompt_sha256": "5b560d318f511d3383506bd28a3a150e1332f02f027ad73c2173499c2968e97e",
+      "task": "navigation",
+      "arm": "none",
+      "repeat": 2,
+      "prompt_tokens_proxy": 2623,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "navigation-current-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 607,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 7374,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 286
+        }
+      },
+      "seconds": 6.741,
+      "list_cost_usd": 0.0136228,
+      "cli_reported_cost_usd": 0.0136228,
+      "uncached_cost_usd": 0.041644,
+      "cached_cost_usd": 0.013615200000000001,
+      "prompt_sha256": "564657207fc23060d7a6d20a7580cc1b14384a1c2ed7901e8567949557f82fdb",
+      "task": "navigation",
+      "arm": "current",
+      "repeat": 2,
+      "prompt_tokens_proxy": 3186,
+      "document_tokens_proxy": 563,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "intent-none-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 271,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 4668,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 87
+        }
+      },
+      "seconds": 4.479,
+      "list_cost_usd": 0.0063616,
+      "cli_reported_cost_usd": 0.0063616,
+      "uncached_cost_usd": 0.0241,
+      "cached_cost_usd": 0.006354,
+      "prompt_sha256": "dc9c93aba0cf35a213d3d6643aafc285b9f4da680ccaf3f1f95c002abae48ac5",
+      "task": "intent",
+      "arm": "none",
+      "repeat": 2,
+      "prompt_tokens_proxy": 1208,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "correct_fields": 2,
+        "unknown_fields": 6,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "unknown",
+          "approved_local_pokemon_allowed_online": "unknown",
+          "approved_sync_choice": "unknown",
+          "approved_login_is_upload_consent": "unknown",
+          "approved_raw_cli_upload_allowed": "unknown",
+          "approved_offline_authenticity_guaranteed": "unknown"
+        }
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "intent-current-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 335,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 7467,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 165
+        }
+      },
+      "seconds": 4.363,
+      "list_cost_usd": 0.0082014,
+      "cli_reported_cost_usd": 0.008201400000000001,
+      "uncached_cost_usd": 0.036576,
+      "cached_cost_usd": 0.0081938,
+      "prompt_sha256": "e491370c9e9c2a24be0688c3b46eec27a941b02e89b447896ec0de2822ed4aa7",
+      "task": "intent",
+      "arm": "current",
+      "repeat": 2,
+      "prompt_tokens_proxy": 2818,
+      "document_tokens_proxy": 1610,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "intent-history-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 438,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 25852,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 268
+        }
+      },
+      "seconds": 5.276,
+      "list_cost_usd": 0.013938400000000002,
+      "cli_reported_cost_usd": 0.0139384,
+      "uncached_cost_usd": 0.112176,
+      "cached_cost_usd": 0.0139308,
+      "prompt_sha256": "6eb847e9cf85bf47d78fcf1a88d1c956ff9f6e375d463a630bdef93cfb6ce538",
+      "task": "intent",
+      "arm": "history",
+      "repeat": 2,
+      "prompt_tokens_proxy": 13164,
+      "document_tokens_proxy": 11956,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "wild-history-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 400,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 19314,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 208
+        }
+      },
+      "seconds": 5.506,
+      "list_cost_usd": 0.011870799999999999,
+      "cli_reported_cost_usd": 0.0118708,
+      "uncached_cost_usd": 0.085264,
+      "cached_cost_usd": 0.0118632,
+      "prompt_sha256": "c73af4b93b79800067c41319f0a981687a8d59191a146278b61d5ecc4cd0e69c",
+      "task": "wild",
+      "arm": "history",
+      "repeat": 3,
+      "prompt_tokens_proxy": 10164,
+      "document_tokens_proxy": 8716,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "wild-none-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 347,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 4730,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 155
+        }
+      },
+      "seconds": 5.255,
+      "list_cost_usd": 0.007894,
+      "cli_reported_cost_usd": 0.007894,
+      "uncached_cost_usd": 0.025868,
+      "cached_cost_usd": 0.0078864,
+      "prompt_sha256": "921bc21064613d4a8831322c9521f78aed71327c886b9d376aafae7a8a3e6f6f",
+      "task": "wild",
+      "arm": "none",
+      "repeat": 3,
+      "prompt_tokens_proxy": 1448,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "wild-current-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 348,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 5264,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 156
+        }
+      },
+      "seconds": 5.103,
+      "list_cost_usd": 0.0080208,
+      "cli_reported_cost_usd": 0.0080208,
+      "uncached_cost_usd": 0.028024,
+      "cached_cost_usd": 0.0080132,
+      "prompt_sha256": "ebf3bcc6b68e5fc08ba537a2b7a7b7cb6f959752a4f2a95de84bf959a28828d5",
+      "task": "wild",
+      "arm": "current",
+      "repeat": 3,
+      "prompt_tokens_proxy": 1781,
+      "document_tokens_proxy": 333,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "navigation-none-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 616,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 6385,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 295
+        }
+      },
+      "seconds": 7.77,
+      "list_cost_usd": 0.013605,
+      "cli_reported_cost_usd": 0.013605,
+      "uncached_cost_usd": 0.037868,
+      "cached_cost_usd": 0.013597399999999999,
+      "prompt_sha256": "5b560d318f511d3383506bd28a3a150e1332f02f027ad73c2173499c2968e97e",
+      "task": "navigation",
+      "arm": "none",
+      "repeat": 3,
+      "prompt_tokens_proxy": 2623,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "navigation-current-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 596,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 7374,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 287
+        }
+      },
+      "seconds": 7.555,
+      "list_cost_usd": 0.0134028,
+      "cli_reported_cost_usd": 0.0134028,
+      "uncached_cost_usd": 0.041424,
+      "cached_cost_usd": 0.013395200000000001,
+      "prompt_sha256": "564657207fc23060d7a6d20a7580cc1b14384a1c2ed7901e8567949557f82fdb",
+      "task": "navigation",
+      "arm": "current",
+      "repeat": 3,
+      "prompt_tokens_proxy": 3186,
+      "document_tokens_proxy": 563,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "navigation-history-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 670,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 15051,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 343
+        }
+      },
+      "seconds": 7.962,
+      "list_cost_usd": 0.0164182,
+      "cli_reported_cost_usd": 0.0164182,
+      "uncached_cost_usd": 0.073612,
+      "cached_cost_usd": 0.016410599999999997,
+      "prompt_sha256": "58050aeb5fcc2ca4c6e55b1093fa46ee0b330203609b322a394c4762bdbabade",
+      "task": "navigation",
+      "arm": "history",
+      "repeat": 3,
+      "prompt_tokens_proxy": 7711,
+      "document_tokens_proxy": 5088,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "intent-current-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 386,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 7467,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 216
+        }
+      },
+      "seconds": 4.942,
+      "list_cost_usd": 0.0092214,
+      "cli_reported_cost_usd": 0.009221400000000001,
+      "uncached_cost_usd": 0.037596,
+      "cached_cost_usd": 0.0092138,
+      "prompt_sha256": "e491370c9e9c2a24be0688c3b46eec27a941b02e89b447896ec0de2822ed4aa7",
+      "task": "intent",
+      "arm": "current",
+      "repeat": 3,
+      "prompt_tokens_proxy": 2818,
+      "document_tokens_proxy": 1610,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "intent-history-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 337,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 25852,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 167
+        }
+      },
+      "seconds": 5.002,
+      "list_cost_usd": 0.011918400000000001,
+      "cli_reported_cost_usd": 0.011918400000000001,
+      "uncached_cost_usd": 0.110156,
+      "cached_cost_usd": 0.0119108,
+      "prompt_sha256": "6eb847e9cf85bf47d78fcf1a88d1c956ff9f6e375d463a630bdef93cfb6ce538",
+      "task": "intent",
+      "arm": "history",
+      "repeat": 3,
+      "prompt_tokens_proxy": 13164,
+      "document_tokens_proxy": 11956,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "intent-none-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 296,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 4668,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 112
+        }
+      },
+      "seconds": 5.145,
+      "list_cost_usd": 0.006861600000000001,
+      "cli_reported_cost_usd": 0.006861600000000001,
+      "uncached_cost_usd": 0.0246,
+      "cached_cost_usd": 0.006854,
+      "prompt_sha256": "dc9c93aba0cf35a213d3d6643aafc285b9f4da680ccaf3f1f95c002abae48ac5",
+      "task": "intent",
+      "arm": "none",
+      "repeat": 3,
+      "prompt_tokens_proxy": 1208,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "correct_fields": 2,
+        "unknown_fields": 6,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "unknown",
+          "approved_local_pokemon_allowed_online": "unknown",
+          "approved_sync_choice": "unknown",
+          "approved_login_is_upload_consent": "unknown",
+          "approved_raw_cli_upload_allowed": "unknown",
+          "approved_offline_authenticity_guaranteed": "unknown"
+        }
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "wild-none-1",
+      "usage": {
+        "input_tokens": 18756,
+        "output_tokens": 138,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 7.118,
+      "list_cost_usd": 0.0155448,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.038892,
+      "cached_cost_usd": 0.0032556000000000004,
+      "prompt_sha256": "921bc21064613d4a8831322c9521f78aed71327c886b9d376aafae7a8a3e6f6f",
+      "task": "wild",
+      "arm": "none",
+      "repeat": 1,
+      "prompt_tokens_proxy": 1448,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "wild-current-1",
+      "usage": {
+        "input_tokens": 25468,
+        "output_tokens": 138,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 7.762,
+      "list_cost_usd": 0.0289688,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.052316,
+      "cached_cost_usd": 0.0039268,
+      "prompt_sha256": "ebf3bcc6b68e5fc08ba537a2b7a7b7cb6f959752a4f2a95de84bf959a28828d5",
+      "task": "wild",
+      "arm": "current",
+      "repeat": 1,
+      "prompt_tokens_proxy": 1781,
+      "document_tokens_proxy": 333,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "wild-history-1",
+      "usage": {
+        "input_tokens": 33851,
+        "output_tokens": 197,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 60
+      },
+      "seconds": 8.05,
+      "list_cost_usd": 0.046324800000000006,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.069672,
+      "cached_cost_usd": 0.005355100000000001,
+      "prompt_sha256": "c73af4b93b79800067c41319f0a981687a8d59191a146278b61d5ecc4cd0e69c",
+      "task": "wild",
+      "arm": "history",
+      "repeat": 1,
+      "prompt_tokens_proxy": 10164,
+      "document_tokens_proxy": 8716,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "navigation-current-1",
+      "usage": {
+        "input_tokens": 26873,
+        "output_tokens": 292,
+        "cached_input_tokens": 22784,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 33
+      },
+      "seconds": 13.836,
+      "list_cost_usd": 0.0133764,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.056666,
+      "cached_cost_usd": 0.0056073,
+      "prompt_sha256": "564657207fc23060d7a6d20a7580cc1b14384a1c2ed7901e8567949557f82fdb",
+      "task": "navigation",
+      "arm": "current",
+      "repeat": 1,
+      "prompt_tokens_proxy": 3186,
+      "document_tokens_proxy": 563,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "navigation-history-1",
+      "usage": {
+        "input_tokens": 31398,
+        "output_tokens": 314,
+        "cached_input_tokens": 22784,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 50
+      },
+      "seconds": 12.095,
+      "list_cost_usd": 0.0226464,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.065936,
+      "cached_cost_usd": 0.0062798,
+      "prompt_sha256": "58050aeb5fcc2ca4c6e55b1093fa46ee0b330203609b322a394c4762bdbabade",
+      "task": "navigation",
+      "arm": "history",
+      "repeat": 1,
+      "prompt_tokens_proxy": 7711,
+      "document_tokens_proxy": 5088,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "navigation-none-1",
+      "usage": {
+        "input_tokens": 19931,
+        "output_tokens": 306,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 42
+      },
+      "seconds": 10.74,
+      "list_cost_usd": 0.0195748,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.042922,
+      "cached_cost_usd": 0.0050531000000000005,
+      "prompt_sha256": "5b560d318f511d3383506bd28a3a150e1332f02f027ad73c2173499c2968e97e",
+      "task": "navigation",
+      "arm": "none",
+      "repeat": 1,
+      "prompt_tokens_proxy": 2623,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "intent-history-1",
+      "usage": {
+        "input_tokens": 36851,
+        "output_tokens": 97,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 7.553,
+      "list_cost_usd": 0.051324800000000004,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.074672,
+      "cached_cost_usd": 0.0046551000000000006,
+      "prompt_sha256": "6eb847e9cf85bf47d78fcf1a88d1c956ff9f6e375d463a630bdef93cfb6ce538",
+      "task": "intent",
+      "arm": "history",
+      "repeat": 1,
+      "prompt_tokens_proxy": 13164,
+      "document_tokens_proxy": 11956,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "intent-none-1",
+      "usage": {
+        "input_tokens": 24895,
+        "output_tokens": 116,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 14
+      },
+      "seconds": 6.573,
+      "list_cost_usd": 0.0276028,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.05095,
+      "cached_cost_usd": 0.0036495,
+      "prompt_sha256": "dc9c93aba0cf35a213d3d6643aafc285b9f4da680ccaf3f1f95c002abae48ac5",
+      "task": "intent",
+      "arm": "none",
+      "repeat": 1,
+      "prompt_tokens_proxy": 1208,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "correct_fields": 2,
+        "unknown_fields": 6,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "unknown",
+          "approved_local_pokemon_allowed_online": "unknown",
+          "approved_sync_choice": "unknown",
+          "approved_login_is_upload_consent": "unknown",
+          "approved_raw_cli_upload_allowed": "unknown",
+          "approved_offline_authenticity_guaranteed": "unknown"
+        }
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "intent-current-1",
+      "usage": {
+        "input_tokens": 20126,
+        "output_tokens": 97,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 6.575,
+      "list_cost_usd": 0.0178748,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.041222,
+      "cached_cost_usd": 0.0029826,
+      "prompt_sha256": "e491370c9e9c2a24be0688c3b46eec27a941b02e89b447896ec0de2822ed4aa7",
+      "task": "intent",
+      "arm": "current",
+      "repeat": 1,
+      "prompt_tokens_proxy": 2818,
+      "document_tokens_proxy": 1610,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "wild-current-2",
+      "usage": {
+        "input_tokens": 25468,
+        "output_tokens": 174,
+        "cached_input_tokens": 22784,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 24
+      },
+      "seconds": 14.42,
+      "list_cost_usd": 0.0093864,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.052676,
+      "cached_cost_usd": 0.0042868,
+      "prompt_sha256": "ebf3bcc6b68e5fc08ba537a2b7a7b7cb6f959752a4f2a95de84bf959a28828d5",
+      "task": "wild",
+      "arm": "current",
+      "repeat": 2,
+      "prompt_tokens_proxy": 1781,
+      "document_tokens_proxy": 333,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "wild-history-2",
+      "usage": {
+        "input_tokens": 33851,
+        "output_tokens": 157,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 17
+      },
+      "seconds": 8.603,
+      "list_cost_usd": 0.0459248,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.069272,
+      "cached_cost_usd": 0.0049551000000000005,
+      "prompt_sha256": "c73af4b93b79800067c41319f0a981687a8d59191a146278b61d5ecc4cd0e69c",
+      "task": "wild",
+      "arm": "history",
+      "repeat": 2,
+      "prompt_tokens_proxy": 10164,
+      "document_tokens_proxy": 8716,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "wild-none-2",
+      "usage": {
+        "input_tokens": 25135,
+        "output_tokens": 165,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 25
+      },
+      "seconds": 8.494,
+      "list_cost_usd": 0.0285728,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.05192,
+      "cached_cost_usd": 0.0041635,
+      "prompt_sha256": "921bc21064613d4a8831322c9521f78aed71327c886b9d376aafae7a8a3e6f6f",
+      "task": "wild",
+      "arm": "none",
+      "repeat": 2,
+      "prompt_tokens_proxy": 1448,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "navigation-history-2",
+      "usage": {
+        "input_tokens": 25019,
+        "output_tokens": 302,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 49
+      },
+      "seconds": 10.944,
+      "list_cost_usd": 0.0297108,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.053058,
+      "cached_cost_usd": 0.0055219,
+      "prompt_sha256": "58050aeb5fcc2ca4c6e55b1093fa46ee0b330203609b322a394c4762bdbabade",
+      "task": "navigation",
+      "arm": "history",
+      "repeat": 2,
+      "prompt_tokens_proxy": 7711,
+      "document_tokens_proxy": 5088,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "navigation-none-2",
+      "usage": {
+        "input_tokens": 26310,
+        "output_tokens": 281,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 50
+      },
+      "seconds": 10.449,
+      "list_cost_usd": 0.0320828,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.05543,
+      "cached_cost_usd": 0.005441,
+      "prompt_sha256": "5b560d318f511d3383506bd28a3a150e1332f02f027ad73c2173499c2968e97e",
+      "task": "navigation",
+      "arm": "none",
+      "repeat": 2,
+      "prompt_tokens_proxy": 2623,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "navigation-current-2",
+      "usage": {
+        "input_tokens": 20494,
+        "output_tokens": 312,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 48
+      },
+      "seconds": 10.579,
+      "list_cost_usd": 0.0207608,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.044108,
+      "cached_cost_usd": 0.005169399999999999,
+      "prompt_sha256": "564657207fc23060d7a6d20a7580cc1b14384a1c2ed7901e8567949557f82fdb",
+      "task": "navigation",
+      "arm": "current",
+      "repeat": 2,
+      "prompt_tokens_proxy": 3186,
+      "document_tokens_proxy": 563,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "intent-none-2",
+      "usage": {
+        "input_tokens": 24895,
+        "output_tokens": 118,
+        "cached_input_tokens": 22784,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 16
+      },
+      "seconds": 6.948,
+      "list_cost_usd": 0.0076803999999999996,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.05097,
+      "cached_cost_usd": 0.0036695,
+      "prompt_sha256": "dc9c93aba0cf35a213d3d6643aafc285b9f4da680ccaf3f1f95c002abae48ac5",
+      "task": "intent",
+      "arm": "none",
+      "repeat": 2,
+      "prompt_tokens_proxy": 1208,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "correct_fields": 2,
+        "unknown_fields": 6,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "unknown",
+          "approved_local_pokemon_allowed_online": "unknown",
+          "approved_sync_choice": "unknown",
+          "approved_login_is_upload_consent": "unknown",
+          "approved_raw_cli_upload_allowed": "unknown",
+          "approved_offline_authenticity_guaranteed": "unknown"
+        }
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "intent-current-2",
+      "usage": {
+        "input_tokens": 26505,
+        "output_tokens": 97,
+        "cached_input_tokens": 22784,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 8.282,
+      "list_cost_usd": 0.0106904,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.05398,
+      "cached_cost_usd": 0.0036205,
+      "prompt_sha256": "e491370c9e9c2a24be0688c3b46eec27a941b02e89b447896ec0de2822ed4aa7",
+      "task": "intent",
+      "arm": "current",
+      "repeat": 2,
+      "prompt_tokens_proxy": 2818,
+      "document_tokens_proxy": 1610,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "intent-history-2",
+      "usage": {
+        "input_tokens": 36851,
+        "output_tokens": 121,
+        "cached_input_tokens": 22784,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 22
+      },
+      "seconds": 6.754,
+      "list_cost_usd": 0.0316224,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.074912,
+      "cached_cost_usd": 0.0048951,
+      "prompt_sha256": "6eb847e9cf85bf47d78fcf1a88d1c956ff9f6e375d463a630bdef93cfb6ce538",
+      "task": "intent",
+      "arm": "history",
+      "repeat": 2,
+      "prompt_tokens_proxy": 13164,
+      "document_tokens_proxy": 11956,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "wild-history-3",
+      "usage": {
+        "input_tokens": 27472,
+        "output_tokens": 138,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 7.739,
+      "list_cost_usd": 0.0329768,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.056324,
+      "cached_cost_usd": 0.004127200000000001,
+      "prompt_sha256": "c73af4b93b79800067c41319f0a981687a8d59191a146278b61d5ecc4cd0e69c",
+      "task": "wild",
+      "arm": "history",
+      "repeat": 3,
+      "prompt_tokens_proxy": 10164,
+      "document_tokens_proxy": 8716,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "wild-none-3",
+      "usage": {
+        "input_tokens": 25135,
+        "output_tokens": 176,
+        "cached_input_tokens": 24960,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 36
+      },
+      "seconds": 8.693,
+      "list_cost_usd": 0.004606,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.05203,
+      "cached_cost_usd": 0.0042735,
+      "prompt_sha256": "921bc21064613d4a8831322c9521f78aed71327c886b9d376aafae7a8a3e6f6f",
+      "task": "wild",
+      "arm": "none",
+      "repeat": 3,
+      "prompt_tokens_proxy": 1448,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "wild-current-3",
+      "usage": {
+        "input_tokens": 19089,
+        "output_tokens": 138,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 6.926,
+      "list_cost_usd": 0.0162108,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.039558,
+      "cached_cost_usd": 0.0032889,
+      "prompt_sha256": "ebf3bcc6b68e5fc08ba537a2b7a7b7cb6f959752a4f2a95de84bf959a28828d5",
+      "task": "wild",
+      "arm": "current",
+      "repeat": 3,
+      "prompt_tokens_proxy": 1781,
+      "document_tokens_proxy": 333,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "navigation-none-3",
+      "usage": {
+        "input_tokens": 19931,
+        "output_tokens": 255,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 9.434,
+      "list_cost_usd": 0.0190648,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.042412,
+      "cached_cost_usd": 0.0045431000000000004,
+      "prompt_sha256": "5b560d318f511d3383506bd28a3a150e1332f02f027ad73c2173499c2968e97e",
+      "task": "navigation",
+      "arm": "none",
+      "repeat": 3,
+      "prompt_tokens_proxy": 2623,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "navigation-current-3",
+      "usage": {
+        "input_tokens": 20494,
+        "output_tokens": 314,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 50
+      },
+      "seconds": 12.043,
+      "list_cost_usd": 0.0207808,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.044128,
+      "cached_cost_usd": 0.005189399999999999,
+      "prompt_sha256": "564657207fc23060d7a6d20a7580cc1b14384a1c2ed7901e8567949557f82fdb",
+      "task": "navigation",
+      "arm": "current",
+      "repeat": 3,
+      "prompt_tokens_proxy": 3186,
+      "document_tokens_proxy": 563,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "navigation-history-3",
+      "usage": {
+        "input_tokens": 31398,
+        "output_tokens": 305,
+        "cached_input_tokens": 22784,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 74
+      },
+      "seconds": 12.858,
+      "list_cost_usd": 0.0225564,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.065846,
+      "cached_cost_usd": 0.0061898000000000005,
+      "prompt_sha256": "58050aeb5fcc2ca4c6e55b1093fa46ee0b330203609b322a394c4762bdbabade",
+      "task": "navigation",
+      "arm": "history",
+      "repeat": 3,
+      "prompt_tokens_proxy": 7711,
+      "document_tokens_proxy": 5088,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "intent-current-3",
+      "usage": {
+        "input_tokens": 26505,
+        "output_tokens": 97,
+        "cached_input_tokens": 26368,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 8.856,
+      "list_cost_usd": 0.0038808000000000002,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.05398,
+      "cached_cost_usd": 0.0036205,
+      "prompt_sha256": "e491370c9e9c2a24be0688c3b46eec27a941b02e89b447896ec0de2822ed4aa7",
+      "task": "intent",
+      "arm": "current",
+      "repeat": 3,
+      "prompt_tokens_proxy": 2818,
+      "document_tokens_proxy": 1610,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "intent-history-3",
+      "usage": {
+        "input_tokens": 30472,
+        "output_tokens": 97,
+        "cached_input_tokens": 16384,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 6.591,
+      "list_cost_usd": 0.0307844,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.061914,
+      "cached_cost_usd": 0.0040172,
+      "prompt_sha256": "6eb847e9cf85bf47d78fcf1a88d1c956ff9f6e375d463a630bdef93cfb6ce538",
+      "task": "intent",
+      "arm": "history",
+      "repeat": 3,
+      "prompt_tokens_proxy": 13164,
+      "document_tokens_proxy": 11956,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "intent-none-3",
+      "usage": {
+        "input_tokens": 24895,
+        "output_tokens": 117,
+        "cached_input_tokens": 22784,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 15
+      },
+      "seconds": 7.337,
+      "list_cost_usd": 0.0076704,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.05096,
+      "cached_cost_usd": 0.0036595,
+      "prompt_sha256": "dc9c93aba0cf35a213d3d6643aafc285b9f4da680ccaf3f1f95c002abae48ac5",
+      "task": "intent",
+      "arm": "none",
+      "repeat": 3,
+      "prompt_tokens_proxy": 1208,
+      "document_tokens_proxy": 0,
+      "evaluation": {
+        "correct_fields": 2,
+        "unknown_fields": 6,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "unknown",
+          "approved_local_pokemon_allowed_online": "unknown",
+          "approved_sync_choice": "unknown",
+          "approved_login_is_upload_consent": "unknown",
+          "approved_raw_cli_upload_allowed": "unknown",
+          "approved_offline_authenticity_guaranteed": "unknown"
+        }
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "wild-canonical-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 437,
+        "cache_creation_input_tokens": 3507,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 3507,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 245
+        }
+      },
+      "seconds": 6.236,
+      "list_cost_usd": 0.0371224,
+      "cli_reported_cost_usd": 0.0371224,
+      "uncached_cost_usd": 0.029144,
+      "cached_cost_usd": 0.0097602,
+      "prompt_sha256": "d1219a9fa92b2db8f5b869f5ccbd58512b84bacabb863f48defc9cdbf9a2ad4c",
+      "task": "wild",
+      "arm": "canonical",
+      "repeat": 1,
+      "prompt_tokens_proxy": 1684,
+      "document_tokens_proxy": 236,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "navigation-canonical-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 680,
+        "cache_creation_input_tokens": 5309,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 5309,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 359
+        }
+      },
+      "seconds": 8.108,
+      "list_cost_usd": 0.0563984,
+      "cli_reported_cost_usd": 0.0563984,
+      "uncached_cost_usd": 0.041212,
+      "cached_cost_usd": 0.0149806,
+      "prompt_sha256": "dec62d1d91bf2cf0354e850f38d2a29dd69b4dd9497a991a8a802f1b91b5aef8",
+      "task": "navigation",
+      "arm": "canonical",
+      "repeat": 1,
+      "prompt_tokens_proxy": 2906,
+      "document_tokens_proxy": 283,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "intent-canonical-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 658,
+        "cache_creation_input_tokens": 4548,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 4548,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 488
+        }
+      },
+      "seconds": 6.848,
+      "list_cost_usd": 0.0498704,
+      "cli_reported_cost_usd": 0.049870399999999995,
+      "uncached_cost_usd": 0.037728,
+      "cached_cost_usd": 0.014388399999999999,
+      "prompt_sha256": "778e1d8fed1dde016dcad6091472a8a09452a1e0262d3bb577d04877b3253ead",
+      "task": "intent",
+      "arm": "canonical",
+      "repeat": 1,
+      "prompt_tokens_proxy": 2063,
+      "document_tokens_proxy": 855,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "wild-canonical-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 396,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 5099,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 204
+        }
+      },
+      "seconds": 5.862,
+      "list_cost_usd": 0.008947799999999999,
+      "cli_reported_cost_usd": 0.008947799999999999,
+      "uncached_cost_usd": 0.028324,
+      "cached_cost_usd": 0.0089402,
+      "prompt_sha256": "d1219a9fa92b2db8f5b869f5ccbd58512b84bacabb863f48defc9cdbf9a2ad4c",
+      "task": "wild",
+      "arm": "canonical",
+      "repeat": 2,
+      "prompt_tokens_proxy": 1684,
+      "document_tokens_proxy": 236,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "navigation-canonical-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 733,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 6901,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 351
+        }
+      },
+      "seconds": 7.886,
+      "list_cost_usd": 0.016048200000000002,
+      "cli_reported_cost_usd": 0.016048200000000002,
+      "uncached_cost_usd": 0.042272,
+      "cached_cost_usd": 0.016040600000000002,
+      "prompt_sha256": "dec62d1d91bf2cf0354e850f38d2a29dd69b4dd9497a991a8a802f1b91b5aef8",
+      "task": "navigation",
+      "arm": "canonical",
+      "repeat": 2,
+      "prompt_tokens_proxy": 2906,
+      "document_tokens_proxy": 283,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "intent-canonical-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 449,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 6140,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 279
+        }
+      },
+      "seconds": 5.765,
+      "list_cost_usd": 0.010216,
+      "cli_reported_cost_usd": 0.010216,
+      "uncached_cost_usd": 0.033548,
+      "cached_cost_usd": 0.0102084,
+      "prompt_sha256": "778e1d8fed1dde016dcad6091472a8a09452a1e0262d3bb577d04877b3253ead",
+      "task": "intent",
+      "arm": "canonical",
+      "repeat": 2,
+      "prompt_tokens_proxy": 2063,
+      "document_tokens_proxy": 855,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "wild-canonical-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 437,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 5099,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 245
+        }
+      },
+      "seconds": 6.083,
+      "list_cost_usd": 0.0097678,
+      "cli_reported_cost_usd": 0.009767799999999998,
+      "uncached_cost_usd": 0.029144,
+      "cached_cost_usd": 0.0097602,
+      "prompt_sha256": "d1219a9fa92b2db8f5b869f5ccbd58512b84bacabb863f48defc9cdbf9a2ad4c",
+      "task": "wild",
+      "arm": "canonical",
+      "repeat": 3,
+      "prompt_tokens_proxy": 1684,
+      "document_tokens_proxy": 236,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "navigation-canonical-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 618,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 6901,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 267
+        }
+      },
+      "seconds": 7.239,
+      "list_cost_usd": 0.0137482,
+      "cli_reported_cost_usd": 0.013748199999999999,
+      "uncached_cost_usd": 0.039972,
+      "cached_cost_usd": 0.0137406,
+      "prompt_sha256": "dec62d1d91bf2cf0354e850f38d2a29dd69b4dd9497a991a8a802f1b91b5aef8",
+      "task": "navigation",
+      "arm": "canonical",
+      "repeat": 3,
+      "prompt_tokens_proxy": 2906,
+      "document_tokens_proxy": 283,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "intent-canonical-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 488,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 6140,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 318
+        }
+      },
+      "seconds": 5.615,
+      "list_cost_usd": 0.010996,
+      "cli_reported_cost_usd": 0.010995999999999999,
+      "uncached_cost_usd": 0.034328,
+      "cached_cost_usd": 0.010988399999999999,
+      "prompt_sha256": "778e1d8fed1dde016dcad6091472a8a09452a1e0262d3bb577d04877b3253ead",
+      "task": "intent",
+      "arm": "canonical",
+      "repeat": 3,
+      "prompt_tokens_proxy": 2063,
+      "document_tokens_proxy": 855,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "wild-canonical-1",
+      "usage": {
+        "input_tokens": 25371,
+        "output_tokens": 163,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 23
+      },
+      "seconds": 7.34,
+      "list_cost_usd": 0.0290248,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.052372,
+      "cached_cost_usd": 0.0041671,
+      "prompt_sha256": "d1219a9fa92b2db8f5b869f5ccbd58512b84bacabb863f48defc9cdbf9a2ad4c",
+      "task": "wild",
+      "arm": "canonical",
+      "repeat": 1,
+      "prompt_tokens_proxy": 1684,
+      "document_tokens_proxy": 236,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "navigation-canonical-1",
+      "usage": {
+        "input_tokens": 26593,
+        "output_tokens": 314,
+        "cached_input_tokens": 22784,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 55
+      },
+      "seconds": 12.71,
+      "list_cost_usd": 0.0130364,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.056326,
+      "cached_cost_usd": 0.0057993,
+      "prompt_sha256": "dec62d1d91bf2cf0354e850f38d2a29dd69b4dd9497a991a8a802f1b91b5aef8",
+      "task": "navigation",
+      "arm": "canonical",
+      "repeat": 1,
+      "prompt_tokens_proxy": 2906,
+      "document_tokens_proxy": 283,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "intent-canonical-1",
+      "usage": {
+        "input_tokens": 25750,
+        "output_tokens": 128,
+        "cached_input_tokens": 22784,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 29
+      },
+      "seconds": 6.417,
+      "list_cost_usd": 0.0094904,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.05278,
+      "cached_cost_usd": 0.003855,
+      "prompt_sha256": "778e1d8fed1dde016dcad6091472a8a09452a1e0262d3bb577d04877b3253ead",
+      "task": "intent",
+      "arm": "canonical",
+      "repeat": 1,
+      "prompt_tokens_proxy": 2063,
+      "document_tokens_proxy": 855,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "wild-canonical-2",
+      "usage": {
+        "input_tokens": 25371,
+        "output_tokens": 138,
+        "cached_input_tokens": 22784,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 7.103,
+      "list_cost_usd": 0.008832399999999999,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.052122,
+      "cached_cost_usd": 0.003917100000000001,
+      "prompt_sha256": "d1219a9fa92b2db8f5b869f5ccbd58512b84bacabb863f48defc9cdbf9a2ad4c",
+      "task": "wild",
+      "arm": "canonical",
+      "repeat": 2,
+      "prompt_tokens_proxy": 1684,
+      "document_tokens_proxy": 236,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "navigation-canonical-2",
+      "usage": {
+        "input_tokens": 20214,
+        "output_tokens": 312,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 48
+      },
+      "seconds": 10.716,
+      "list_cost_usd": 0.020200799999999998,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.043548,
+      "cached_cost_usd": 0.0051414,
+      "prompt_sha256": "dec62d1d91bf2cf0354e850f38d2a29dd69b4dd9497a991a8a802f1b91b5aef8",
+      "task": "navigation",
+      "arm": "canonical",
+      "repeat": 2,
+      "prompt_tokens_proxy": 2906,
+      "document_tokens_proxy": 283,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "intent-canonical-2",
+      "usage": {
+        "input_tokens": 19371,
+        "output_tokens": 141,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 42
+      },
+      "seconds": 6.874,
+      "list_cost_usd": 0.016804799999999998,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.040152,
+      "cached_cost_usd": 0.0033471000000000004,
+      "prompt_sha256": "778e1d8fed1dde016dcad6091472a8a09452a1e0262d3bb577d04877b3253ead",
+      "task": "intent",
+      "arm": "canonical",
+      "repeat": 2,
+      "prompt_tokens_proxy": 2063,
+      "document_tokens_proxy": 855,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "wild-canonical-3",
+      "usage": {
+        "input_tokens": 18992,
+        "output_tokens": 171,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 23
+      },
+      "seconds": 8.015,
+      "list_cost_usd": 0.016346799999999998,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.039694,
+      "cached_cost_usd": 0.0036092,
+      "prompt_sha256": "d1219a9fa92b2db8f5b869f5ccbd58512b84bacabb863f48defc9cdbf9a2ad4c",
+      "task": "wild",
+      "arm": "canonical",
+      "repeat": 3,
+      "prompt_tokens_proxy": 1684,
+      "document_tokens_proxy": 236,
+      "evaluation": {
+        "passed_vectors": 200,
+        "total_vectors": 200,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "navigation-canonical-3",
+      "usage": {
+        "input_tokens": 20214,
+        "output_tokens": 262,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 8.949,
+      "list_cost_usd": 0.0197008,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.043048,
+      "cached_cost_usd": 0.0046413999999999995,
+      "prompt_sha256": "dec62d1d91bf2cf0354e850f38d2a29dd69b4dd9497a991a8a802f1b91b5aef8",
+      "task": "navigation",
+      "arm": "canonical",
+      "repeat": 3,
+      "prompt_tokens_proxy": 2906,
+      "document_tokens_proxy": 283,
+      "evaluation": {
+        "passed_vectors": 441,
+        "total_vectors": 441,
+        "all_correct": true
+      }
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "intent-canonical-3",
+      "usage": {
+        "input_tokens": 25750,
+        "output_tokens": 122,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 23
+      },
+      "seconds": 8.214,
+      "list_cost_usd": 0.0293728,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.05272,
+      "cached_cost_usd": 0.003795,
+      "prompt_sha256": "778e1d8fed1dde016dcad6091472a8a09452a1e0262d3bb577d04877b3253ead",
+      "task": "intent",
+      "arm": "canonical",
+      "repeat": 3,
+      "prompt_tokens_proxy": 2063,
+      "document_tokens_proxy": 855,
+      "evaluation": {
+        "correct_fields": 8,
+        "unknown_fields": 0,
+        "wrong_fields": 0,
+        "total_fields": 8,
+        "answer": {
+          "implemented_pvp_requires_server_stats": true,
+          "implemented_save_rejects_client_activity_metadata": true,
+          "approved_single_player_authority": "client",
+          "approved_local_pokemon_allowed_online": true,
+          "approved_sync_choice": "unresolved",
+          "approved_login_is_upload_consent": false,
+          "approved_raw_cli_upload_allowed": false,
+          "approved_offline_authenticity_guaranteed": false
+        }
+      }
+    }
+  ],
+  "source_sha256": {
+    "apps/macos/Projects/Domains/Pet/Domain/Sources/TrainerGame.swift": "5d49dc7998089bc6837df8bd9369b14616012650762a733d9ee83e7967bd09c8",
+    "apps/macos/Projects/Domains/Pet/Presentation/Sources/GameKeyboard.swift": "f3285ec68de9006817a9930c3773eef7226d656d6bc9d4d41c700ff516f3c26a",
+    "apps/macos/Projects/Domains/Pet/Domain/Tests/LocalWildLevelTests.swift": "47d0e406e487cda747dd327ce88b984f32323a10dd2eff004d676ede801f778b",
+    "apps/macos/Projects/Domains/Pet/Presentation/Tests/GameKeyboardTests.swift": "31c805a67c463cc30a0abb946abb7d7793b8c4e2901a373e6a8d38d68170d811",
+    "services/api/src/main/kotlin/com/pokeailday/gamesync/application/GameSaveApplicationService.kt": "248952fa9a64638af73dc637d496a1d29c05cf270400c12a1f18fa4957982423",
+    "services/api/src/main/kotlin/com/pokeailday/gamesync/application/PvpBattleService.kt": "d2d8ce619b96af014f54c605a80ea48018524e87b1b509241f05871ba7a6830a",
+    "docs/specs/2026-11-10-wild-level-easing.md": "aa42858200987d92b4e14ebc09e5db02dbe0401f541141bfbde7f4c1c1e9ad9b",
+    "docs/specs/2026-11-01-gen4-kanto-battle-design.md": "d3a4074350dc3a6bafb4f8b55ab1973bcb7de2d0f5765828a2c8b5241fa62997",
+    "docs/specs/2026-11-06-local-single-player-v010.md": "c07f18d923f4096bb8119373e2af9cc74e3e18c581d59195518cc692e164e0be",
+    "docs/specs/2026-11-06-kanto-gyms-and-encounters.md": "28f2ddc317cb71ece4ab3bec2862d74390ee8e833f19ab85f760340933fac935",
+    "docs/specs/2026-11-05-encounter-progress-design.md": "8069837d0f60b693eb2993bdef861b977b2278f1bbfaed96bb1ec4901b919e60",
+    "docs/specs/2026-11-06-frequent-wild-encounters.md": "61519e1cc2df850a293b3df9b03cc446b4a6ab6f6001ecd449f61492b99b5f69",
+    "docs/plans/2026-11-01-kanto-battle-implementation.md": "ad742001cbe255fb2b6405e8ad2c525ebd50391f7899313419f0161e8090b62d",
+    "docs/specs/2026-11-11-shop-party-keyboard.md": "5dbae4b6ecff0825faa3d459b9ea65b41b1a995c615d05ca9c7d4b274d929ee9",
+    "docs/specs/2026-11-04-game-keyboard.md": "38865d3cdfe1e4e4dc198469f661ec8704f95f06985e11d33c9f4c0342189c80",
+    "docs/specs/2026-11-03-hgss-party-popover-design.md": "ae7fb5f57330dd47fb912aeab5ce06493a6d508a47e872489044b6660adb619c",
+    "docs/specs/2026-11-06-item-action-ux.md": "43e3824dcb3d81c96c5b8398469fe84156e5d3578a32135f7165cc27a53e8538",
+    "docs/specs/2026-11-05-hgss-party-cards.md": "d24acad34b4d9759e8e09f53210786d70fc8bc2636c3a2d150a77a5b78ad1ed2",
+    "docs/plans/2026-11-04-game-keyboard.md": "305715cc1fe67d9aeb69e83e1a1c94c74d48d63b47071ab8e9b01502b01028dd",
+    "docs/plans/2026-11-03-hgss-party-popover-implementation.md": "177f3ec22b44f980141831388fd870a815d885290142df06d38261b4f351fd36",
+    "docs/specs/2026-11-09-client-server-responsibilities.md": "3b681aba0a00e8fc6232a6a9750210991d1ad540207339c6607851aa5c1fac71",
+    "docs/specs/2026-11-03-server-owned-game-policy-design.md": "9cadc94673b77a73e701dfb7fff998e6b0d5c67d69127053a042bcffca123ef7",
+    "docs/specs/2026-11-03-server-ddd-event-storming-design.md": "e23a1f2ef1b8af38bb37fcb67eb74e8e21c220a6d69591bcc15be34e54f54374",
+    "docs/specs/2026-11-03-github-account-game-save-sync-design.md": "d2e6325bc2bab917024b704b0f0f611eef12fe25ccc5bddf0616555b8d740150",
+    "docs/specs/2026-11-05-pvp-durable-battle.md": "76e11801ff85c8974bd97166d5868010aed18388bd97e6ad928f8d118310bb5a",
+    "docs/plans/2026-11-03-github-account-game-save-sync-implementation.md": "9ebfd87360c3ae90a9a032e4df3971980678bab41e116dc15f96ed2611501aa0",
+    "docs/domain/local-single-player.md": "eb5256de248d7e98e98f9a919cd0a6987d9470a0b2927126633d57e6956ae4cc",
+    "docs/guides/macos-controls.md": "3d414bba4dcf142fd59668598b4c1a4cc84fdf4c7ad44de6ca606f6e92aef05c",
+    "docs/architecture/server-and-sync.md": "cdffc491bc2cfc9547ddbac5b5401173f439e8183c32424ddabf86bb86ba831d",
+    "docs/adr/0002-local-game-and-online-services.md": "b0e407064aae885b9093398991c8bc306be9bc05ed059bff525bd2e943491ab1"
+  },
+  "vectors": {
+    "wild": 200,
+    "navigation": 441
+  },
+  "summary": {
+    "claude": {
+      "none": {
+        "calls": 9,
+        "code_success": 6,
+        "code_attempts": 6,
+        "behavior_vectors_passed": 1923,
+        "behavior_vectors_total": 1923,
+        "policy_correct_fields": 6,
+        "policy_unknown_fields": 18,
+        "policy_wrong_fields": 0,
+        "policy_total_fields": 24,
+        "total_list_cost_usd": 0.17029640000000001,
+        "total_seconds": 53.994,
+        "mean_input_tokens": 5263
+      },
+      "current": {
+        "calls": 9,
+        "code_success": 6,
+        "code_attempts": 6,
+        "behavior_vectors_passed": 1923,
+        "behavior_vectors_total": 1923,
+        "policy_correct_fields": 24,
+        "policy_unknown_fields": 0,
+        "policy_wrong_fields": 0,
+        "policy_total_fields": 24,
+        "total_list_cost_usd": 0.21518119999999996,
+        "total_seconds": 53.010000000000005,
+        "mean_input_tokens": 6703.666666666667
+      },
+      "history": {
+        "calls": 9,
+        "code_success": 6,
+        "code_attempts": 6,
+        "behavior_vectors_passed": 1923,
+        "behavior_vectors_total": 1923,
+        "policy_correct_fields": 24,
+        "policy_unknown_fields": 0,
+        "policy_wrong_fields": 0,
+        "policy_total_fields": 24,
+        "total_list_cost_usd": 0.5569419999999999,
+        "total_seconds": 56.422000000000004,
+        "mean_input_tokens": 20074.333333333332
+      },
+      "canonical": {
+        "calls": 9,
+        "code_success": 6,
+        "code_attempts": 6,
+        "behavior_vectors_passed": 1923,
+        "behavior_vectors_total": 1923,
+        "policy_correct_fields": 24,
+        "policy_unknown_fields": 0,
+        "policy_wrong_fields": 0,
+        "policy_total_fields": 24,
+        "total_list_cost_usd": 0.2131152,
+        "total_seconds": 59.642,
+        "mean_input_tokens": 6048.666666666667
+      }
+    },
+    "codex": {
+      "none": {
+        "calls": 9,
+        "code_success": 6,
+        "code_attempts": 6,
+        "behavior_vectors_passed": 1923,
+        "behavior_vectors_total": 1923,
+        "policy_correct_fields": 6,
+        "policy_unknown_fields": 18,
+        "policy_wrong_fields": 0,
+        "policy_total_fields": 24,
+        "total_list_cost_usd": 0.16239959999999998,
+        "total_seconds": 75.786,
+        "mean_input_tokens": 23320.333333333332
+      },
+      "current": {
+        "calls": 9,
+        "code_success": 6,
+        "code_attempts": 6,
+        "behavior_vectors_passed": 1923,
+        "behavior_vectors_total": 1923,
+        "policy_correct_fields": 24,
+        "policy_unknown_fields": 0,
+        "policy_wrong_fields": 0,
+        "policy_total_fields": 24,
+        "total_list_cost_usd": 0.14192999999999997,
+        "total_seconds": 89.279,
+        "mean_input_tokens": 23446.88888888889
+      },
+      "history": {
+        "calls": 9,
+        "code_success": 6,
+        "code_attempts": 6,
+        "behavior_vectors_passed": 1923,
+        "behavior_vectors_total": 1923,
+        "policy_correct_fields": 24,
+        "policy_unknown_fields": 0,
+        "policy_wrong_fields": 0,
+        "policy_total_fields": 24,
+        "total_list_cost_usd": 0.3138716,
+        "total_seconds": 81.187,
+        "mean_input_tokens": 31907
+      },
+      "canonical": {
+        "calls": 9,
+        "code_success": 6,
+        "code_attempts": 6,
+        "behavior_vectors_passed": 1923,
+        "behavior_vectors_total": 1923,
+        "policy_correct_fields": 24,
+        "policy_unknown_fields": 0,
+        "policy_wrong_fields": 0,
+        "policy_total_fields": 24,
+        "total_list_cost_usd": 0.16280999999999998,
+        "total_seconds": 76.33800000000001,
+        "mean_input_tokens": 23069.555555555555
+      }
+    }
+  },
+  "packets": {
+    "wild": {
+      "none": {
+        "prompt_tokens_proxy": 1448,
+        "doc_tokens_proxy": 0
+      },
+      "current": {
+        "prompt_tokens_proxy": 1781,
+        "doc_tokens_proxy": 333
+      },
+      "history": {
+        "prompt_tokens_proxy": 10164,
+        "doc_tokens_proxy": 8716
+      },
+      "canonical": {
+        "prompt_tokens_proxy": 1684,
+        "doc_tokens_proxy": 236
+      }
+    },
+    "navigation": {
+      "none": {
+        "prompt_tokens_proxy": 2623,
+        "doc_tokens_proxy": 0
+      },
+      "current": {
+        "prompt_tokens_proxy": 3186,
+        "doc_tokens_proxy": 563
+      },
+      "history": {
+        "prompt_tokens_proxy": 7711,
+        "doc_tokens_proxy": 5088
+      },
+      "canonical": {
+        "prompt_tokens_proxy": 2906,
+        "doc_tokens_proxy": 283
+      }
+    },
+    "intent": {
+      "none": {
+        "prompt_tokens_proxy": 1208,
+        "doc_tokens_proxy": 0
+      },
+      "current": {
+        "prompt_tokens_proxy": 2818,
+        "doc_tokens_proxy": 1610
+      },
+      "history": {
+        "prompt_tokens_proxy": 13164,
+        "doc_tokens_proxy": 11956
+      },
+      "canonical": {
+        "prompt_tokens_proxy": 2063,
+        "doc_tokens_proxy": 855
+      }
+    }
+  },
+  "inventory": {
+    "scope": "docs Markdown plus root README/AGENTS/CLAUDE, excluding the report of this audit; Markdown links only; plain paths/backticks and source-code references excluded",
+    "tokenizer_proxy": "o200k_base",
+    "spec_count": 112,
+    "spec_tokens": 131845,
+    "median_spec_tokens": 733.0,
+    "status_counts": {
+      "Unspecified": 26,
+      "Implementing": 2,
+      "Other": 14,
+      "Approved": 19,
+      "Verified": 48,
+      "Superseded": 1,
+      "Draft": 2
+    },
+    "status_tokens": {
+      "Unspecified": 25131,
+      "Implementing": 4575,
+      "Other": 13572,
+      "Approved": 27549,
+      "Verified": 48480,
+      "Superseded": 162,
+      "Draft": 12376
+    },
+    "specs_at_most_600_tokens": 45,
+    "no_incoming_markdown_count": 30,
+    "historical_text_count": 16,
+    "broken_local_links_in_specs": [],
+    "specs": [
+      {
+        "path": "docs/specs/2026-10-31-local-token-usage-design.md",
+        "tokens": 764,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [
+          "docs/specs/2026-11-06-responsibility-and-memory-refactor.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "b554543a4f6ccb2eff690b342e949112a98e87a3987064212ab298ba36936b28"
+      },
+      {
+        "path": "docs/specs/2026-10-31-pokepet-bootstrap-design.md",
+        "tokens": 327,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "d176fcd76a6a8293df5c12b65f567e6ca430fae5741f88817d75ae436ab43532"
+      },
+      {
+        "path": "docs/specs/2026-11-01-gen4-kanto-battle-design.md",
+        "tokens": 2335,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "d3a4074350dc3a6bafb4f8b55ab1973bcb7de2d0f5765828a2c8b5241fa62997"
+      },
+      {
+        "path": "docs/specs/2026-11-01-landing-page-design.md",
+        "tokens": 2759,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [
+          "docs/README.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "402c34d0b386e38a0761291d0f9c787da2bcc0d7ba03269eade3f6c274fc0ed8"
+      },
+      {
+        "path": "docs/specs/2026-11-02-monorepo-kotlin-server-design.md",
+        "tokens": 1210,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "a5950f581e8238765418abf6b7383fe90e542c1a7c5234e62936c111adcfdb94"
+      },
+      {
+        "path": "docs/specs/2026-11-02-pokeailday-web-design-direction.md",
+        "tokens": 1560,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "d58b994e239c975a43abc99525d8ab4e9349bce5f3264886b6692310eaa35bea"
+      },
+      {
+        "path": "docs/specs/2026-11-02-polyglot-monorepo-orchestration-design.md",
+        "tokens": 438,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "83d938154bca0505e7b64ee23fd47f1a55a6bbc6a6d81fe72bac8258cb2714a8"
+      },
+      {
+        "path": "docs/specs/2026-11-03-agent-activity-pet-animation-design.md",
+        "tokens": 635,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": true,
+        "sha256": "a66f9784dd0bb98ecf0bbef019ba566e59f917908fef95111c5838eca67fb83d"
+      },
+      {
+        "path": "docs/specs/2026-11-03-base-entity-and-id-relations-design.md",
+        "tokens": 2479,
+        "status_group": "Implementing",
+        "status_text": "Implementing",
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "5d5d846c17a77ef4d759b831ea462578f1cdabba7a5173591222f54853d002da"
+      },
+      {
+        "path": "docs/specs/2026-11-03-friendly-shop-items-design.md",
+        "tokens": 475,
+        "status_group": "Other",
+        "status_text": "Implemented upstream; 정책 차이 기록",
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "529524d56a1abbdb73b5df95669fe5692aea58d8033fd73024ec0fa53756948d"
+      },
+      {
+        "path": "docs/specs/2026-11-03-github-account-game-save-sync-design.md",
+        "tokens": 1190,
+        "status_group": "Other",
+        "status_text": "Implemented; compile and contract checks passed",
+        "incoming_markdown_sources": [
+          "docs/README.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": true,
+        "sha256": "d2e6325bc2bab917024b704b0f0f611eef12fe25ccc5bddf0616555b8d740150"
+      },
+      {
+        "path": "docs/specs/2026-11-03-gym-badge-case-design.md",
+        "tokens": 1218,
+        "status_group": "Approved",
+        "status_text": "Approved",
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "6cac25795030fcb4e2dbe91c8e46e696504d76bcb9ebc2d731cadbe7ce4d7e71"
+      },
+      {
+        "path": "docs/specs/2026-11-03-hgss-capture-status-and-gym-result-design.md",
+        "tokens": 1336,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "e035b755102bd672e78ef1652dfaf3f4c3d13a26c6ce32bd6c699e236d10231a"
+      },
+      {
+        "path": "docs/specs/2026-11-03-hgss-party-popover-design.md",
+        "tokens": 644,
+        "status_group": "Other",
+        "status_text": "Implemented; macOS build passed",
+        "incoming_markdown_sources": [
+          "docs/specs/2026-11-01-gen4-kanto-battle-design.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "ae7fb5f57330dd47fb912aeab5ce06493a6d508a47e872489044b6660adb619c"
+      },
+      {
+        "path": "docs/specs/2026-11-03-pokemon-roster-limit-design.md",
+        "tokens": 601,
+        "status_group": "Other",
+        "status_text": "Implemented; server policy verification passed",
+        "incoming_markdown_sources": [
+          "docs/README.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "ec5f5f7e11e34ea0504f8d6967aafa375d95e35b8ecb48b3e5121a41a673b756"
+      },
+      {
+        "path": "docs/specs/2026-11-03-server-ddd-event-storming-design.md",
+        "tokens": 5469,
+        "status_group": "Approved",
+        "status_text": "Approved",
+        "incoming_markdown_sources": [
+          "docs/README.md",
+          "docs/architecture/modulith.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "e23a1f2ef1b8af38bb37fcb67eb74e8e21c220a6d69591bcc15be34e54f54374"
+      },
+      {
+        "path": "docs/specs/2026-11-03-server-owned-game-policy-design.md",
+        "tokens": 926,
+        "status_group": "Other",
+        "status_text": "Roster, wild stats, ball purchases and capture commands implemented; remaining progression rules staged",
+        "incoming_markdown_sources": [
+          "docs/README.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": true,
+        "sha256": "9cadc94673b77a73e701dfb7fff998e6b0d5c67d69127053a042bcffca123ef7"
+      },
+      {
+        "path": "docs/specs/2026-11-04-activity-and-localized-names.md",
+        "tokens": 163,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "8bf30ec94fedb046dae6499f76c36d2c76a602ad099c556fcdc31ffaa35369ed"
+      },
+      {
+        "path": "docs/specs/2026-11-04-api-layer-separation.md",
+        "tokens": 311,
+        "status_group": "Approved",
+        "status_text": "Approved by user request",
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "3c0ad23f55ebef7e2d521f7f9ea2d06fabeab6b8580f270b8888249d67fd0fb8"
+      },
+      {
+        "path": "docs/specs/2026-11-04-commit-time-persistence.md",
+        "tokens": 342,
+        "status_group": "Approved",
+        "status_text": "Approved by user request",
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "bbf5b2d99f20f9e2fef0d350ab1b24e9462081fbd792ce9bc5c0a941268141fd"
+      },
+      {
+        "path": "docs/specs/2026-11-04-data-adapter-jooq.md",
+        "tokens": 501,
+        "status_group": "Approved",
+        "status_text": "Approved by user request",
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "e7b94618275046c90163f4fba144f121988e61903836667a7c79c1066198838a"
+      },
+      {
+        "path": "docs/specs/2026-11-04-game-keyboard.md",
+        "tokens": 619,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [
+          "docs/README.md",
+          "docs/design/hgss-interface.md",
+          "docs/guides/macos-controls.md",
+          "docs/plans/2026-11-04-game-keyboard.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "38865d3cdfe1e4e4dc198469f661ec8704f95f06985e11d33c9f4c0342189c80"
+      },
+      {
+        "path": "docs/specs/2026-11-04-hgss-battle-animation.md",
+        "tokens": 996,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [
+          "docs/architecture/server-and-sync.md",
+          "docs/design/hgss-interface.md",
+          "docs/plans/2026-11-04-hgss-battle-animation.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "e7259fef748f1849893fb0d39aa6b957794f28ff982628733f169c9f6beca6f1"
+      },
+      {
+        "path": "docs/specs/2026-11-04-hgss-gui-reproduction.md",
+        "tokens": 836,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "8b5a5cefe89466a8dd8d5edd7c2e5fbcbcea00c80dc98a56b85ecd3970de14a3"
+      },
+      {
+        "path": "docs/specs/2026-11-04-hgss-move-policy.md",
+        "tokens": 931,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [
+          "docs/plans/2026-11-04-hgss-move-policy.md",
+          "docs/specs/2026-11-04-hgss-battle-animation.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": true,
+        "sha256": "bfaaca6570aa49b3d9c0bf9e7fc8619d6f6d7731fd90effb91a89221666aa792"
+      },
+      {
+        "path": "docs/specs/2026-11-04-identity-jooq.md",
+        "tokens": 477,
+        "status_group": "Approved",
+        "status_text": "Approved by user request",
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "d25ecbfe3416e4f780d363872ccfb7a1689fb28bf1f6e240e00737e79df40259"
+      },
+      {
+        "path": "docs/specs/2026-11-04-local-move-learning.md",
+        "tokens": 263,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "bac6bb17fd8924337aafd7b5b2126833aee0b4ff1e767f667c8aa7f04c6f88ab"
+      },
+      {
+        "path": "docs/specs/2026-11-04-modulith-boundary-consistency.md",
+        "tokens": 692,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [
+          "docs/architecture/server-and-sync.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": true,
+        "sha256": "6a83ae62576dd15546d19c34262057c233247b0396d1d05b4fb2bf1cc8b02527"
+      },
+      {
+        "path": "docs/specs/2026-11-04-party-status-and-recovery-design.md",
+        "tokens": 490,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "5c05c8003fac52f26d6f4407070b3bfb62fd817b29270649504bee917eaab5b6"
+      },
+      {
+        "path": "docs/specs/2026-11-04-persistent-module-events.md",
+        "tokens": 586,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "3c3caeac7337b7f01804f90ea66d3943b3719997559a19dc6da58de3ccdaaa8e"
+      },
+      {
+        "path": "docs/specs/2026-11-04-pet-menu-alignment.md",
+        "tokens": 146,
+        "status_group": "Other",
+        "status_text": "Implemented; macOS Debug build passed; visual verification pending",
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "0a7e00d9ed79cf9471abfa5fdf3796f731594e197126b03e0ef40a1dc3e8d5dd"
+      },
+      {
+        "path": "docs/specs/2026-11-04-pixel-game-panel.md",
+        "tokens": 425,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [
+          "docs/README.md",
+          "docs/design/hgss-interface.md",
+          "docs/guides/macos-controls.md",
+          "docs/plans/2026-11-04-pixel-game-panel.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "3d26e00db5b36ab540a8e5085d95638fd2a0c002ece09d7d0a024489063c5cbd"
+      },
+      {
+        "path": "docs/specs/2026-11-04-server-wild-pokemon-design.md",
+        "tokens": 610,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "932d619f31474d310bff49eb103215c2744817cedf4b4331802f655ff4fedb91"
+      },
+      {
+        "path": "docs/specs/2026-11-04-token-growth-v2.md",
+        "tokens": 162,
+        "status_group": "Superseded",
+        "status_text": "Superseded by [v3](2026-11-05-token-growth-v3.md); daily cap removed",
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": true,
+        "sha256": "1a78c3352f63d8ec6bdd70d68b2add2d82e8abd9fe4f7868a3f5f5eb32c4091c"
+      },
+      {
+        "path": "docs/specs/2026-11-04-typed-game-state.md",
+        "tokens": 285,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [
+          "docs/architecture/typed-game-state.md",
+          "docs/plans/2026-11-04-typed-game-state.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "d7e3c1fb356c1dd00052c0c5cc0f5ffd1816421b8855d33af057a435e3e33379"
+      },
+      {
+        "path": "docs/specs/2026-11-05-account-lifecycle.md",
+        "tokens": 495,
+        "status_group": "Other",
+        "status_text": "Implemented; backend tests/lint/contract and macOS build passed; authenticated UI walkthrough pending",
+        "incoming_markdown_sources": [
+          "docs/architecture/server-and-sync.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "8cdffe8874bd2fb305786c09afe6a27b3817e814aa19cdff9c8ccb0a79f3b953"
+      },
+      {
+        "path": "docs/specs/2026-11-05-account-provider-ui.md",
+        "tokens": 132,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "727c0b34c949f3fc4d530af71a355feaa32c6b4ee6c0cb710c33c3e346ac45b8"
+      },
+      {
+        "path": "docs/specs/2026-11-05-app-update-design.md",
+        "tokens": 2773,
+        "status_group": "Approved",
+        "status_text": "Approved — 2026-11-05 사용자가 필수/선택 정책 및 이 설계의 구현을 승인했다.",
+        "incoming_markdown_sources": [
+          "docs/architecture/server-and-sync.md",
+          "docs/operations/app-updates.md",
+          "docs/plans/2026-11-05-app-update.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "096d30963e7c1d11b913d2c7e3a7953085957834afe74579304cc716d1525707"
+      },
+      {
+        "path": "docs/specs/2026-11-05-encounter-progress-design.md",
+        "tokens": 1020,
+        "status_group": "Approved",
+        "status_text": "Approved — 2026-11-05 사용자 요청에 따른 정책 변경.",
+        "incoming_markdown_sources": [
+          "docs/specs/2026-11-01-gen4-kanto-battle-design.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": true,
+        "sha256": "8069837d0f60b693eb2993bdef861b977b2278f1bbfaed96bb1ec4901b919e60"
+      },
+      {
+        "path": "docs/specs/2026-11-05-game-notifications.md",
+        "tokens": 1925,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [
+          "docs/domain/battle/invitations.md",
+          "docs/plans/2026-11-05-game-notifications.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "713cf6ed0ab4df7d021566c006e52486521fc5ec5714548114ece020831108f0"
+      },
+      {
+        "path": "docs/specs/2026-11-05-hgss-battle-reproduction.md",
+        "tokens": 2345,
+        "status_group": "Approved",
+        "status_text": "Approved — 사용자 2026-11-05 웹 조사 및 HGSS 배틀 디자인·애니메이션 재현 요청.",
+        "incoming_markdown_sources": [
+          "docs/design/hgss-battle-reference.md",
+          "docs/plans/2026-11-05-hgss-battle-reproduction.md",
+          "docs/specs/2026-11-04-hgss-battle-animation.md",
+          "docs/specs/2026-11-06-responsibility-and-memory-refactor.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "38e8b7aa130a86da574a5ed78c00ba9a7541bbc66317f6ce6139f7f95bd1587b"
+      },
+      {
+        "path": "docs/specs/2026-11-05-hgss-menu-icons.md",
+        "tokens": 492,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "2e0243102e8e02d04859f7dafcfc63af6c80e2a4335df165e3285ca274caf5b8"
+      },
+      {
+        "path": "docs/specs/2026-11-05-hgss-party-cards.md",
+        "tokens": 1175,
+        "status_group": "Other",
+        "status_text": "Partially verified (gender policy pending)",
+        "incoming_markdown_sources": [
+          "docs/design/hgss-interface.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "d24acad34b4d9759e8e09f53210786d70fc8bc2636c3a2d150a77a5b78ad1ed2"
+      },
+      {
+        "path": "docs/specs/2026-11-05-hgss-weather.md",
+        "tokens": 1727,
+        "status_group": "Verified",
+        "status_text": "Verified — 2026-11-05. Docker 회복 후 WeatherBattleIntegrationTest 5개 및 전체 API 127개(실패/오류/건너뜀 0), macOS 127개와 make check 검증 완료. 실제 앱은 직접 실행하지 않았다.",
+        "incoming_markdown_sources": [
+          "docs/README.md",
+          "docs/architecture/server-and-sync.md",
+          "docs/domain/hgss-moves.md",
+          "docs/plans/2026-11-05-hgss-weather.md",
+          "docs/specs/2026-11-05-hgss-battle-reproduction.md",
+          "docs/specs/2026-11-11-hgss-weather-presentation.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "cf99ebafb0dcc66c95c61edbc277acfd48879279d26b1eae74dc01b1819fe46f"
+      },
+      {
+        "path": "docs/specs/2026-11-05-item-use-flow.md",
+        "tokens": 113,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "4bd1a066da45d828b7bb1f2ce666ebb21cd1655d96c4059baf60990d6fbab908"
+      },
+      {
+        "path": "docs/specs/2026-11-05-move-information.md",
+        "tokens": 309,
+        "status_group": "Other",
+        "status_text": "Implemented; 31 domain tests and Debug build passed; UI walkthrough pending",
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "3db3e47cbf361d32f4b2b7e6938ca8b8fb29eef90a63522d8f9ed3298e93c301"
+      },
+      {
+        "path": "docs/specs/2026-11-05-multi-device-activity-design.md",
+        "tokens": 2344,
+        "status_group": "Approved",
+        "status_text": "Approved — 2026-11-05 사용자가 앞선 기술·UX 제안의 스펙 작성 및 구현을 승인했다. 별도 관리 UI를 늘리지 않는 추가 지시를 포함한다.",
+        "incoming_markdown_sources": [
+          "docs/architecture/modulith.md",
+          "docs/architecture/server-and-sync.md",
+          "docs/operations/2026-11-05-multi-device-validation.md",
+          "docs/plans/2026-11-05-multi-device-activity.md",
+          "docs/specs/2026-11-05-encounter-progress-design.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": true,
+        "sha256": "740656c379a40f2ee6c6945e0acae92e11bc73983f252b6012c54092d99a5366"
+      },
+      {
+        "path": "docs/specs/2026-11-05-opponent-move-selection.md",
+        "tokens": 1442,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [
+          "docs/domain/battle/opponent-move-selection.md",
+          "docs/plans/2026-11-05-opponent-move-selection.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "f083a97a72686ee1b48c24ed837e07ed654ebc682613263ef42d7085d0134deb"
+      },
+      {
+        "path": "docs/specs/2026-11-05-party-icon-bounce.md",
+        "tokens": 327,
+        "status_group": "Verified",
+        "status_text": "Verified — 사용자의 인게임처럼 점프하도록 수정 요청에 따른다.",
+        "incoming_markdown_sources": [
+          "docs/design/hgss-interface.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "7eb65ccf4b67710b06b641a874faadb98fad54fdf4b140187f833777aa0a42b7"
+      },
+      {
+        "path": "docs/specs/2026-11-05-pvp-durable-battle.md",
+        "tokens": 2290,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [
+          "docs/domain/battle/pvp.md",
+          "docs/plans/2026-11-05-pvp-durable-battle.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": true,
+        "sha256": "76e11801ff85c8974bd97166d5868010aed18388bd97e6ad928f8d118310bb5a"
+      },
+      {
+        "path": "docs/specs/2026-11-05-recovery-item-research.md",
+        "tokens": 587,
+        "status_group": "Other",
+        "status_text": "PP sale policy approved; local revival medicines implemented under the 2026-11-08 spec",
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "5e3c390704a3714e88d2e07b65015d946665139021b362d909e1a616b20682f1"
+      },
+      {
+        "path": "docs/specs/2026-11-05-single-app-instance.md",
+        "tokens": 874,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [
+          "docs/architecture/monorepo.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "84936a991a143b87aadf259852eab83332e56a9a1fdc65faf500cc5679436f37"
+      },
+      {
+        "path": "docs/specs/2026-11-05-token-growth-v3.md",
+        "tokens": 260,
+        "status_group": "Approved",
+        "status_text": "Approved; supersedes 2026-11-04-token-growth-v2.md",
+        "incoming_markdown_sources": [
+          "docs/PRODUCT_POLICY_BACKLOG.md",
+          "docs/specs/2026-10-31-local-token-usage-design.md",
+          "docs/specs/2026-11-04-token-growth-v2.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "5a030dab2c5102cd42356666de1f32b1e9648dca92dc1d3a26126f55afadb4f3"
+      },
+      {
+        "path": "docs/specs/2026-11-06-battle-abilities.md",
+        "tokens": 2459,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [
+          "docs/README.md",
+          "docs/domain/battle/abilities.md",
+          "docs/plans/2026-11-06-battle-abilities.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "0a577dd092297630972be6f4e93f86de347b4c0383c95b13b297a4ece58fd35b"
+      },
+      {
+        "path": "docs/specs/2026-11-06-battle-scene-and-remaining-abilities.md",
+        "tokens": 3398,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [
+          "docs/specs/2026-11-06-local-ability-effects.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "dd412b4b05e2b38da1fc4d5679733d5dd6f43d544526b570830ef2992e294028"
+      },
+      {
+        "path": "docs/specs/2026-11-06-desktop-companion-growth.md",
+        "tokens": 1198,
+        "status_group": "Verified",
+        "status_text": "Verified (feature automated checks; repository-wide unrelated failures recorded in plan)",
+        "incoming_markdown_sources": [
+          "docs/README.md",
+          "docs/domain/progression.md",
+          "docs/plans/2026-11-06-desktop-companion-growth.md",
+          "docs/specs/2026-10-31-local-token-usage-design.md",
+          "docs/specs/2026-11-03-agent-activity-pet-animation-design.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": true,
+        "sha256": "d0f0da5f5b3ad9dbad819306eb5b4a50109953f6f1471077ea2050b4452e7eb3"
+      },
+      {
+        "path": "docs/specs/2026-11-06-developer-web-redesign.md",
+        "tokens": 2096,
+        "status_group": "Implementing",
+        "status_text": "Implementing",
+        "incoming_markdown_sources": [
+          "docs/plans/2026-11-06-developer-web-redesign.md",
+          "docs/specs/2026-11-02-pokeailday-web-design-direction.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "baa32d0bf9a0f85d373fc292fd25ff1afde50a9662c79da29eed73396e81c295"
+      },
+      {
+        "path": "docs/specs/2026-11-06-first-pokemon-onboarding.md",
+        "tokens": 1240,
+        "status_group": "Verified",
+        "status_text": "Verified — 사용자가 승인한 UX 후속 P1 네 항목 구현 및 자동 검증 완료.",
+        "incoming_markdown_sources": [
+          "docs/README.md",
+          "docs/architecture/server-and-sync.md",
+          "docs/plans/2026-11-06-first-pokemon-onboarding.md",
+          "docs/plans/2026-11-06-first-pokemon-ux-follow-up.md",
+          "docs/specs/2026-11-06-starter-briefcase.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "bbe1c2064c53f9561279515591866eb6b39230a20d76e7c78f84504469437636"
+      },
+      {
+        "path": "docs/specs/2026-11-06-frequent-wild-encounters.md",
+        "tokens": 848,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [
+          "docs/README.md",
+          "docs/domain/battle/hgss-probability-policy.md",
+          "docs/domain/pokemon-catalog.md",
+          "docs/plans/2026-11-06-frequent-wild-encounters.md",
+          "docs/specs/2026-11-05-encounter-progress-design.md",
+          "docs/specs/2026-11-05-multi-device-activity-design.md",
+          "docs/specs/2026-11-06-desktop-companion-growth.md",
+          "docs/specs/2026-11-06-kanto-gyms-and-encounters.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": true,
+        "sha256": "61519e1cc2df850a293b3df9b03cc446b4a6ab6f6001ecd449f61492b99b5f69"
+      },
+      {
+        "path": "docs/specs/2026-11-06-gym-leader-presentation.md",
+        "tokens": 962,
+        "status_group": "Verified",
+        "status_text": "Verified — 2026-11-06 사용자 승인 범위 구현·검증 완료. 앱 실행·배포 없음.",
+        "incoming_markdown_sources": [
+          "docs/domain/battle/README.md",
+          "docs/plans/2026-11-06-gym-leader-presentation.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "c6ec497dec76291fecb00d663403ac36a6d5188a97244f177daef60f5ec67613"
+      },
+      {
+        "path": "docs/specs/2026-11-06-item-action-ux.md",
+        "tokens": 890,
+        "status_group": "Verified",
+        "status_text": "Verified (코드·자동 테스트·offscreen 범위) — UX 점검 및 후속 개선 요청 범위에서 기존 동작을 보완한다.",
+        "incoming_markdown_sources": [
+          "docs/design/hgss-interface.md",
+          "docs/plans/2026-11-06-item-action-ux.md",
+          "docs/specs/2026-11-04-game-keyboard.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "43e3824dcb3d81c96c5b8398469fe84156e5d3578a32135f7165cc27a53e8538"
+      },
+      {
+        "path": "docs/specs/2026-11-06-kanto-gyms-and-encounters.md",
+        "tokens": 2252,
+        "status_group": "Verified",
+        "status_text": "Verified — 2026-11-06 사용자 승인 범위 구현·검증 완료. 실제 관장전·서버 배지 지급 포함. 배포는 수행하지 않았다.",
+        "incoming_markdown_sources": [
+          "docs/PRODUCT_POLICY_BACKLOG.md",
+          "docs/domain/battle/kanto-gyms-and-encounters.md",
+          "docs/plans/2026-11-06-kanto-gyms-and-encounters.md",
+          "docs/plans/2026-11-06-special-rewards-follow-up.md",
+          "docs/specs/2026-11-03-gym-badge-case-design.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": true,
+        "sha256": "28f2ddc317cb71ece4ab3bec2862d74390ee8e833f19ab85f760340933fac935"
+      },
+      {
+        "path": "docs/specs/2026-11-06-korean-display-names.md",
+        "tokens": 396,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "e2d62b66edb392bc876a6c23499cf3c6ad14c132ea603058280f98cbefab3364"
+      },
+      {
+        "path": "docs/specs/2026-11-06-learning-panel-and-starter-baseline.md",
+        "tokens": 742,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "ea0daf2d7eef81c1be89d17fa2ad1e44ae557eb3904d8c5ea01b6f2cfc562a0f"
+      },
+      {
+        "path": "docs/specs/2026-11-06-local-ability-effects.md",
+        "tokens": 951,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "bdf7e3af70982ca4e873f7d9bfd358f45bfeb3b33ef8d164a13950d63a50ffca"
+      },
+      {
+        "path": "docs/specs/2026-11-06-local-move-effects.md",
+        "tokens": 865,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [
+          "docs/specs/2026-11-06-learning-panel-and-starter-baseline.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "e20d209177d9ba9a6a2c41979534552c13dc9ad9e40b79e3b12b707971edcf2d"
+      },
+      {
+        "path": "docs/specs/2026-11-06-local-single-player-v010.md",
+        "tokens": 1326,
+        "status_group": "Verified",
+        "status_text": "Verified — 2026-11-06 옵션 1 및 아래 명시된 로컬 v1 지원 범위",
+        "incoming_markdown_sources": [
+          "docs/architecture/macos-runtime.md",
+          "docs/architecture/server-and-sync.md",
+          "docs/domain/local-single-player.md",
+          "docs/plans/2026-11-06-local-single-player-v010.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "c07f18d923f4096bb8119373e2af9cc74e3e18c581d59195518cc692e164e0be"
+      },
+      {
+        "path": "docs/specs/2026-11-06-pixel-corners.md",
+        "tokens": 576,
+        "status_group": "Verified",
+        "status_text": "Verified (자동 테스트·offscreen 범위) — 사용자가 제안한 공통 radius 적용안을 승인했다.",
+        "incoming_markdown_sources": [
+          "docs/design/hgss-interface.md",
+          "docs/plans/2026-11-06-pixel-corners.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "c68c3f767f02ff9881e6b7eda9602fada7ea8c4ae3d28a1c14b3267b1c68540c"
+      },
+      {
+        "path": "docs/specs/2026-11-06-pvp-load-capacity.md",
+        "tokens": 1247,
+        "status_group": "Verified",
+        "status_text": "Verified (사용자가 선택한 로컬 수정·검증 범위)",
+        "incoming_markdown_sources": [
+          "docs/architecture/server-and-sync.md",
+          "docs/plans/2026-11-06-pvp-load-capacity.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "e95c54c091cd327eccc9bce0577108c6f47a49e2bc73ad46cd728fbfd07517c4"
+      },
+      {
+        "path": "docs/specs/2026-11-06-pvp-performance-improvements.md",
+        "tokens": 4870,
+        "status_group": "Draft",
+        "status_text": "Draft — 사용자 검토용, 구현 승인 전",
+        "incoming_markdown_sources": [
+          "docs/operations/load-tests/2026-11-06-arm-2cpu-12g.md",
+          "docs/plans/2026-11-06-pvp-load-capacity.md",
+          "docs/plans/2026-11-06-pvp-performance-improvements.md",
+          "docs/specs/2026-11-06-pvp-load-capacity.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "580887225a5ea0048dc08f97c4f863f3b2ca883511e6265923eeea464c62d51a"
+      },
+      {
+        "path": "docs/specs/2026-11-06-responsibility-and-memory-refactor.md",
+        "tokens": 2232,
+        "status_group": "Verified",
+        "status_text": "Verified — 사용자 2026-11-06 승인, 자동 회귀 검증 완료",
+        "incoming_markdown_sources": [
+          "docs/architecture/macos-runtime.md",
+          "docs/plans/2026-11-06-responsibility-and-memory-refactor.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "38fa589f6f252b0397bf833af74e670a513b7bc19dc8c684e11224f122b94cab"
+      },
+      {
+        "path": "docs/specs/2026-11-06-starter-briefcase.md",
+        "tokens": 3655,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [
+          "docs/README.md",
+          "docs/guides/macos-controls.md",
+          "docs/plans/2026-11-06-first-pokemon-ux-follow-up.md",
+          "docs/plans/2026-11-06-starter-briefcase.md",
+          "docs/specs/2026-11-01-gen4-kanto-battle-design.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "1b8e4ab55ed07adbf34fb658eebb900e912a7561adb58635699eab376f87c695"
+      },
+      {
+        "path": "docs/specs/2026-11-06-starter-interaction-polish.md",
+        "tokens": 673,
+        "status_group": "Verified",
+        "status_text": "Verified (자동 테스트·offscreen 범위) — 사용자의 후속 작업 진행 요청(2026-11-06)에 따라 P2 입력/시각 개선을 진행한다.",
+        "incoming_markdown_sources": [
+          "docs/README.md",
+          "docs/guides/macos-controls.md",
+          "docs/plans/2026-11-06-first-pokemon-ux-follow-up.md",
+          "docs/plans/2026-11-06-starter-interaction-polish.md",
+          "docs/specs/2026-11-06-starter-briefcase.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "7e009e5f2d416aded4267f2be0843746bc9a512560f9028edf14a721d3231e49"
+      },
+      {
+        "path": "docs/specs/2026-11-07-all-move-completion.md",
+        "tokens": 443,
+        "status_group": "Approved",
+        "status_text": "Approved by the user's request to finish remaining move playback, Korean grammar and battle XP.",
+        "incoming_markdown_sources": [
+          "docs/plans/2026-11-07-all-move-completion.md",
+          "docs/specs/2026-11-06-local-move-effects.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "a536af757d36647af5ab7cf6685151946b13b91c3f001e3877e71a45e2001ca7"
+      },
+      {
+        "path": "docs/specs/2026-11-07-battle-feedback-and-experience.md",
+        "tokens": 418,
+        "status_group": "Verified",
+        "status_text": "Verified (2026-11-07). Approved by the user: existing growth plus battle XP.",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md",
+          "docs/plans/2026-11-07-battle-feedback-and-experience.md",
+          "docs/specs/2026-11-07-hgss-original-move-animations.md",
+          "docs/specs/2026-11-09-battle-experience-exit.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "edd0490d7f12eb56661723c3c68f0f758a96456a36932e92954d6dfa4878eb05"
+      },
+      {
+        "path": "docs/specs/2026-11-07-hgss-original-move-animations.md",
+        "tokens": 2888,
+        "status_group": "Unspecified",
+        "status_text": null,
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md",
+          "docs/plans/2026-11-07-hgss-motion-runtime.md",
+          "docs/qa/2026-11-09-hgss-combat-outcome-reference.md",
+          "docs/qa/2026-11-09-move-visual-audit.md",
+          "docs/qa/2026-11-09-original-frame-reference.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "71fbdeded223a85d4e4124862fdb6e772bd6d6ddc963be15d683da9c6f7cc863"
+      },
+      {
+        "path": "docs/specs/2026-11-07-pokemon-proportions-and-effect-review.md",
+        "tokens": 458,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [
+          "docs/plans/2026-11-07-pokemon-proportions-and-effect-review.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "50d7fcc5431d9789d0c97ccad3b66d557bf08acb517f62d020e37353540a8cd8"
+      },
+      {
+        "path": "docs/specs/2026-11-07-summary-learning-layout.md",
+        "tokens": 939,
+        "status_group": "Approved",
+        "status_text": "approved user request; implemented and verified for the scoped layout/learning changes. Full original game parity remains open.",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "2cb727bf7ef19eeec35cdb3cb503343f0bda54b678745fccc0b75326c3176906"
+      },
+      {
+        "path": "docs/specs/2026-11-08-hgss-capture-playback.md",
+        "tokens": 723,
+        "status_group": "Verified",
+        "status_text": "Verified 2026-11-08 within the documented evidence limits; approved by the user's request.",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md",
+          "docs/plans/2026-11-08-hgss-capture-playback.md",
+          "docs/specs/2026-11-03-hgss-capture-status-and-gym-result-design.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "8252911b50a5f7fdcb676493053be07dbced46fb0f9f71bff265ffebb39238bb"
+      },
+      {
+        "path": "docs/specs/2026-11-08-hgss-status-dialogue.md",
+        "tokens": 673,
+        "status_group": "Verified",
+        "status_text": "Verified 2026-11-08 against scoped source, automated checks and isolated native battles. Approved by the user's request.",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md",
+          "docs/plans/2026-11-08-hgss-status-dialogue.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "a586af2c906429921d8a36101548faace1e0ff770247db00d1e3de91d4be7e0d"
+      },
+      {
+        "path": "docs/specs/2026-11-08-party-icons-and-learning-confirmation.md",
+        "tokens": 440,
+        "status_group": "Approved",
+        "status_text": "Approved by the user's bug-fix request.",
+        "incoming_markdown_sources": [
+          "docs/plans/2026-11-08-party-icons-and-learning-confirmation.md",
+          "docs/specs/2026-11-06-learning-panel-and-starter-baseline.md",
+          "docs/specs/2026-11-07-summary-learning-layout.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "2d6fbd1fbec8ddb21405c40900c6e499023b55648df4c0022fa394e8475bc702"
+      },
+      {
+        "path": "docs/specs/2026-11-08-recoil-feedback.md",
+        "tokens": 463,
+        "status_group": "Verified",
+        "status_text": "Verified 2026-11-08 for the scoped current catalog and documented evidence limits; approved by the user's request.",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md",
+          "docs/plans/2026-11-08-recoil-feedback.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "31d6ea70c7fd4e37d5f4df1b6d47b6e4766709ad7e83cdab34a97fe98e62a53f"
+      },
+      {
+        "path": "docs/specs/2026-11-08-revival-items.md",
+        "tokens": 572,
+        "status_group": "Approved",
+        "status_text": "Approved by the user's item-addition request.",
+        "incoming_markdown_sources": [
+          "docs/plans/2026-11-08-revival-items.md",
+          "docs/specs/2026-11-03-friendly-shop-items-design.md",
+          "docs/specs/2026-11-05-recovery-item-research.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "fb4eecfe89e9da52b2dc587a61edd898013b2ecc69df1556a55f750f12711908"
+      },
+      {
+        "path": "docs/specs/2026-11-09-badge-case-simplification.md",
+        "tokens": 298,
+        "status_group": "Approved",
+        "status_text": "Approved direction — user requested replacing verbose badge rows with icons or another concise presentation and proceeding. This is a scoped presentation/copy refinement; challenge eligibility, progression, data and commands remain unchanged.",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "ac8d0bba7b6750b3db9c04fee27dce46d467005fa8b1fda8ef92fb0b30bf1869"
+      },
+      {
+        "path": "docs/specs/2026-11-09-battle-experience-exit.md",
+        "tokens": 451,
+        "status_group": "Verified",
+        "status_text": "Verified (2026-11-09)",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md",
+          "docs/specs/2026-11-07-battle-feedback-and-experience.md",
+          "docs/specs/2026-11-10-battle-move-learning.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "010c3401082f98c51ebed52c927474f158c1c77787738a5893885b4ad923fa31"
+      },
+      {
+        "path": "docs/specs/2026-11-09-client-server-responsibilities.md",
+        "tokens": 1591,
+        "status_group": "Approved",
+        "status_text": "Approved — 2026-11-09 사용자 결정. 역할과 캐주얼 온라인 신뢰 정책의 승인이다.",
+        "incoming_markdown_sources": [
+          "README.md",
+          "docs/PRODUCT_POLICY_BACKLOG.md",
+          "docs/README.md",
+          "docs/adr/0002-local-game-and-online-services.md",
+          "docs/architecture/battle-networking.md",
+          "docs/architecture/macos-runtime.md",
+          "docs/architecture/monorepo.md",
+          "docs/architecture/server-and-sync.md",
+          "docs/domain/local-single-player.md",
+          "docs/guides/developer-onboarding.md",
+          "docs/product/overview.md",
+          "docs/qa/2026-11-12-doc-context-research.md",
+          "docs/specs/2026-11-03-github-account-game-save-sync-design.md",
+          "docs/specs/2026-11-03-server-owned-game-policy-design.md",
+          "docs/specs/2026-11-05-multi-device-activity-design.md",
+          "docs/specs/2026-11-05-pvp-durable-battle.md",
+          "docs/specs/2026-11-06-local-single-player-v010.md",
+          "docs/specs/2026-11-09-online-services-design.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": true,
+        "sha256": "3b681aba0a00e8fc6232a6a9750210991d1ad540207339c6607851aa5c1fac71"
+      },
+      {
+        "path": "docs/specs/2026-11-09-confusion-feedback.md",
+        "tokens": 1306,
+        "status_group": "Verified",
+        "status_text": "Verified within the evidence and limits below",
+        "incoming_markdown_sources": [
+          "docs/domain/hgss-moves.md",
+          "docs/domain/local-single-player.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "da35f5abcf4d65b7e692b6f275a87bcf93cb501a529865b2db90d3ad8b718503"
+      },
+      {
+        "path": "docs/specs/2026-11-09-entry-ability-timing.md",
+        "tokens": 465,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md",
+          "docs/specs/2026-11-09-wild-entry-before-fight.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "2cfbe7392d212a7b79f36f8891a88e22506df8e0b63ffcc619b911753d0688d1"
+      },
+      {
+        "path": "docs/specs/2026-11-09-fainted-battle-idle.md",
+        "tokens": 811,
+        "status_group": "Other",
+        "status_text": "Partially superseded: in-battle automatic replacement is replaced by [manual faint replacement](2026-11-09-manual-faint-replacement.md), approved by the subsequent user request. Other faint/desktop presentation remains verified within documented scope on 2026-11-09. Approved by user's screenshots, opponent-stutter report and explicit healthy-representative fallback request.",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md",
+          "docs/plans/2026-11-09-fainted-battle-idle.md",
+          "docs/qa/2026-11-09-fainted-battle-idle.md",
+          "docs/specs/2026-11-09-manual-faint-replacement.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": true,
+        "sha256": "614fa72ab084f019b06384054a96d36dcd4ed7a92e5a70cafc9d145317363bd5"
+      },
+      {
+        "path": "docs/specs/2026-11-09-forced-battle-actions.md",
+        "tokens": 330,
+        "status_group": "Verified",
+        "status_text": "Verified (2026-11-09)",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md",
+          "docs/specs/2026-11-09-rampage-fight-action.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "756dfc8d360c73d6d5b6a8374b625e09174741a3e1977231fcaa1ad712b68b26"
+      },
+      {
+        "path": "docs/specs/2026-11-09-hgss-blackout.md",
+        "tokens": 844,
+        "status_group": "Verified",
+        "status_text": "Verified within the documented local-app scope on2026-11-09; approved by user's request to research and implement original-style total-party defeat.",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md",
+          "docs/plans/2026-11-09-hgss-blackout.md",
+          "docs/qa/2026-11-09-hgss-blackout.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "ee60b4ecc33e4b36686ad82c8e244ac06ece4d6de18b4969e1c7b1643793ff12"
+      },
+      {
+        "path": "docs/specs/2026-11-09-hgss-frame-parity.md",
+        "tokens": 386,
+        "status_group": "Approved",
+        "status_text": "Approved intent, implementation in progress. User explicitly requested full-frame original/app comparison and correction, continuing the existing original-animation spec.",
+        "incoming_markdown_sources": [
+          "docs/qa/2026-11-09-hgss-frame-parity.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "17f426bdf1c43b44aa8e0b876c38a83aac0944e3d3b9d3882165a1e2699869d5"
+      },
+      {
+        "path": "docs/specs/2026-11-09-hgss-gym-prize-money.md",
+        "tokens": 1671,
+        "status_group": "Other",
+        "status_text": "Implemented — 상금·지급 순서와 한국어 영상의 지급 어휘 대조를 반영했다. 이름 생략·자동 줄바꿈은 앱용 차이이며, 한국판 일반 분기 msg33의 전체 텍스트 추출/직접 화면 검증은 남아 있다.",
+        "incoming_markdown_sources": [
+          "docs/README.md",
+          "docs/domain/battle/kanto-gyms-and-encounters.md",
+          "docs/domain/local-single-player.md",
+          "docs/plans/2026-11-06-special-rewards-follow-up.md",
+          "docs/plans/2026-11-09-hgss-gym-prize-money.md",
+          "docs/qa/2026-11-09-hgss-gym-prize-money.md",
+          "docs/specs/2026-11-06-kanto-gyms-and-encounters.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": true,
+        "sha256": "66cd25797252ce372539579376796866c8fd6820f96298370859d68e919f2a55"
+      },
+      {
+        "path": "docs/specs/2026-11-09-hgss-multi-hit-playback.md",
+        "tokens": 464,
+        "status_group": "Other",
+        "status_text": "Implemented; domain/runtime verified and native UI sampled. Full original pixel/timing parity remains open. User requested continuation of the demonstrated multi-hit correction and native verification. This implements the existing approved original-animation requirement.",
+        "incoming_markdown_sources": [
+          "docs/domain/hgss-moves.md",
+          "docs/domain/local-single-player.md",
+          "docs/qa/2026-11-09-hgss-multi-hit-playback.md",
+          "docs/specs/2026-11-07-hgss-original-move-animations.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "f474897aa8ff7eff8ee7549e947e9ed1e3938b8638b1f6b0dc041525a3e98d96"
+      },
+      {
+        "path": "docs/specs/2026-11-09-hgss-pokemon-entry-playback.md",
+        "tokens": 973,
+        "status_group": "Verified",
+        "status_text": "Verified within the source-data/native-renderer scope documented in QA; approved by user on 2026-11-09.",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md",
+          "docs/plans/2026-11-09-hgss-pokemon-entry-playback.md",
+          "docs/qa/2026-11-09-hgss-pokemon-entry-playback.md",
+          "docs/qa/2026-11-09-move-visual-audit.md",
+          "docs/specs/2026-11-09-hgss-switch-animation.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "fecabc62c614c22cf480fea888c5aa49fc6cbec121ed7feff4128c7be867c522"
+      },
+      {
+        "path": "docs/specs/2026-11-09-hgss-switch-animation.md",
+        "tokens": 724,
+        "status_group": "Verified",
+        "status_text": "Verified within the documented scope on 2026-11-09; approved by the user's implementation request. See QA for native coverage and original-frame limitations.",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md",
+          "docs/plans/2026-11-09-hgss-switch-animation.md",
+          "docs/qa/2026-11-09-hgss-switch-animation.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "a8139d9357e7ec1a301e05af9a1ca0922f9d364a965c1b3b44d33d8df188ceea"
+      },
+      {
+        "path": "docs/specs/2026-11-09-manual-faint-replacement.md",
+        "tokens": 467,
+        "status_group": "Verified",
+        "status_text": "Verified within [recorded evidence and limits](../qa/2026-11-09-manual-faint-replacement.md) on 2026-11-09. Approved intent — user explicitly requested selecting the next Pokemon instead of automatically deploying party slot2.",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md",
+          "docs/specs/2026-11-09-fainted-battle-idle.md",
+          "docs/specs/2026-11-09-hgss-blackout.md",
+          "docs/specs/2026-11-09-hgss-switch-animation.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "c497d736965d8a4ba249791eb1ebf9809adc46689b41e48f87aee68415812f0f"
+      },
+      {
+        "path": "docs/specs/2026-11-09-online-services-design.md",
+        "tokens": 7506,
+        "status_group": "Draft",
+        "status_text": "Draft — 책임 분담과 로컬 포켓몬 사용 정책만 승인됐다. 아래 프로토콜·데이터 모델·동기화 방식은 제안이다.",
+        "incoming_markdown_sources": [
+          "README.md",
+          "docs/PRODUCT_POLICY_BACKLOG.md",
+          "docs/README.md",
+          "docs/adr/0002-local-game-and-online-services.md",
+          "docs/architecture/battle-networking.md",
+          "docs/architecture/macos-runtime.md",
+          "docs/architecture/modulith.md",
+          "docs/architecture/monorepo.md",
+          "docs/architecture/server-and-sync.md",
+          "docs/domain/battle/pvp.md",
+          "docs/domain/local-single-player.md",
+          "docs/guides/developer-onboarding.md",
+          "docs/product/overview.md",
+          "docs/qa/2026-11-12-doc-context-research.md",
+          "docs/specs/2026-11-03-github-account-game-save-sync-design.md",
+          "docs/specs/2026-11-03-server-owned-game-policy-design.md",
+          "docs/specs/2026-11-05-account-lifecycle.md",
+          "docs/specs/2026-11-05-multi-device-activity-design.md",
+          "docs/specs/2026-11-05-pvp-durable-battle.md",
+          "docs/specs/2026-11-06-local-single-player-v010.md",
+          "docs/specs/2026-11-09-client-server-responsibilities.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "5eebe4f37127ae7a85f12093d4d1d11f19b0ffccc1bd3c92aeef44b275895758"
+      },
+      {
+        "path": "docs/specs/2026-11-09-pet-drag-and-alert.md",
+        "tokens": 437,
+        "status_group": "Verified",
+        "status_text": "Verified (2026-11-09)",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "7fd0474c2068996315211682a195f9223488d3b6fecbe6d87737af6f7eef8a1b"
+      },
+      {
+        "path": "docs/specs/2026-11-09-product-value-metrics.md",
+        "tokens": 5820,
+        "status_group": "Approved",
+        "status_text": "Approved — 2026-11-09 사용자가 아래 지표 방향·우선순위를 후속 명세와 Obsidian에 기록하도록 승인했다.",
+        "incoming_markdown_sources": [
+          "docs/PRODUCT_POLICY_BACKLOG.md",
+          "docs/README.md",
+          "docs/guides/developer-onboarding.md",
+          "docs/plans/2026-11-11-product-value-metrics-instrumentation.md",
+          "docs/product/overview.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "0b088c3b10433c078ec53aeef3791f9e94bd5be8cb231e4aa75f7d5ab4f4ea54"
+      },
+      {
+        "path": "docs/specs/2026-11-09-rampage-fight-action.md",
+        "tokens": 284,
+        "status_group": "Verified",
+        "status_text": "Verified (2026-11-09)",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md",
+          "docs/specs/2026-11-09-forced-battle-actions.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "5a47bfea1cf40e42d89c5a853dcab5fa50fc95171310390c83a58bff135265cf"
+      },
+      {
+        "path": "docs/specs/2026-11-09-wild-entry-before-fight.md",
+        "tokens": 393,
+        "status_group": "Verified",
+        "status_text": "Verified (2026-11-09)",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md",
+          "docs/specs/2026-11-09-entry-ability-timing.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "e0d9868791911a4f70e17f0b705063ada2c7dfe0897cd17a1fb88575076b70b0"
+      },
+      {
+        "path": "docs/specs/2026-11-10-battle-move-learning.md",
+        "tokens": 627,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md",
+          "docs/specs/2026-11-06-learning-panel-and-starter-baseline.md",
+          "docs/specs/2026-11-09-battle-experience-exit.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "b06a02f875c8f12da163670326e67f097d584bc2d9d342d3a168853f3fd9c515"
+      },
+      {
+        "path": "docs/specs/2026-11-10-menu-attention.md",
+        "tokens": 397,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [
+          "docs/domain/local-single-player.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "8a2a2704cf9a2bf0348e7a9846c8daee8014f519dcfb416109b2ee04604cdb48"
+      },
+      {
+        "path": "docs/specs/2026-11-10-notification-delivery-cleanup.md",
+        "tokens": 436,
+        "status_group": "Verified",
+        "status_text": "Verified within [recorded evidence and limits](../qa/2026-11-10-notification-delivery-cleanup.md). Approved repair scope — user requested diagnosing and fixing missing banners and accumulating notifications; separately approved allowing notifications during display mirroring/sharing.",
+        "incoming_markdown_sources": [
+          "docs/specs/2026-11-05-game-notifications.md"
+        ],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": true,
+        "sha256": "4238c90ce6cf18cfe69d6dd322fadb1c44d889e4ced16a466d7534eff5048c51"
+      },
+      {
+        "path": "docs/specs/2026-11-10-web-localization.md",
+        "tokens": 1079,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [
+          "docs/PRODUCT_POLICY_BACKLOG.md",
+          "docs/plans/2026-11-10-web-localization.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "0a3c757044fcd882882fd49597827ac9680d0692ba1b4fb14d0f1645fcd143fa"
+      },
+      {
+        "path": "docs/specs/2026-11-10-wild-level-easing.md",
+        "tokens": 314,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "aa42858200987d92b4e14ebc09e5db02dbe0401f541141bfbde7f4c1c1e9ad9b"
+      },
+      {
+        "path": "docs/specs/2026-11-11-confirmed-agent-activity.md",
+        "tokens": 1066,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [
+          "docs/architecture/server-and-sync.md",
+          "docs/domain/local-single-player.md",
+          "docs/domain/progression.md",
+          "docs/guides/macos-controls.md",
+          "docs/qa/2026-11-12-doc-context-research.md",
+          "docs/specs/2026-11-01-landing-page-design.md",
+          "docs/specs/2026-11-03-agent-activity-pet-animation-design.md",
+          "docs/specs/2026-11-06-desktop-companion-growth.md",
+          "docs/specs/2026-11-06-developer-web-redesign.md",
+          "docs/specs/2026-11-06-frequent-wild-encounters.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "87e826910beedd059c6a1157b4e1c1ba2652bd7d89ba9ef3c31c474a251655c6"
+      },
+      {
+        "path": "docs/specs/2026-11-11-hgss-move-learning-ui.md",
+        "tokens": 1204,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [
+          "docs/plans/2026-11-11-hgss-move-learning-ui.md",
+          "docs/qa/2026-11-10-battle-move-learning.md",
+          "docs/specs/2026-11-10-battle-move-learning.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "2f87a1cd16487bba624fbbfc4ee16c36824f6b759d41bb01cdd59b6905c38f10"
+      },
+      {
+        "path": "docs/specs/2026-11-11-hgss-weather-presentation.md",
+        "tokens": 2154,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [
+          "docs/domain/hgss-moves.md",
+          "docs/domain/local-single-player.md",
+          "docs/plans/2026-11-11-hgss-weather-presentation.md",
+          "docs/specs/2026-11-05-hgss-weather.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "190678edd96ef96bc0e437c67e23e556ab318334223aeef410c0c62c05d4b818"
+      },
+      {
+        "path": "docs/specs/2026-11-11-shop-party-keyboard.md",
+        "tokens": 545,
+        "status_group": "Verified",
+        "status_text": "Verified",
+        "incoming_markdown_sources": [
+          "docs/specs/2026-11-04-game-keyboard.md"
+        ],
+        "has_verification_date_field": true,
+        "has_historical_or_supersession_text": false,
+        "sha256": "5dbae4b6ecff0825faa3d459b9ea65b41b1a995c615d05ca9c7d4b274d929ee9"
+      },
+      {
+        "path": "docs/specs/2026-11-12-local-save-encryption.md",
+        "tokens": 4078,
+        "status_group": "Other",
+        "status_text": "reviewing",
+        "incoming_markdown_sources": [],
+        "has_verification_date_field": false,
+        "has_historical_or_supersession_text": false,
+        "sha256": "1126e5683fbcb7fbcae8c4f5b6122ef7f8dcc3a34dfb65b7fbc03dffd93a8df3"
+      }
+    ],
+    "plans": [
+      {
+        "path": "docs/plans/2026-10-31-local-token-usage.md",
+        "tokens": 692,
+        "checked": 0,
+        "checkboxes": 12
+      },
+      {
+        "path": "docs/plans/2026-10-31-pokepet-bootstrap.md",
+        "tokens": 777,
+        "checked": 0,
+        "checkboxes": 10
+      },
+      {
+        "path": "docs/plans/2026-11-01-kanto-battle-implementation.md",
+        "tokens": 479,
+        "checked": 0,
+        "checkboxes": 10
+      },
+      {
+        "path": "docs/plans/2026-11-01-pokeailday-migration-and-kanto-data.md",
+        "tokens": 1322,
+        "checked": 0,
+        "checkboxes": 19
+      },
+      {
+        "path": "docs/plans/2026-11-02-monorepo-and-server-foundation.md",
+        "tokens": 4016,
+        "checked": 0,
+        "checkboxes": 30
+      },
+      {
+        "path": "docs/plans/2026-11-02-polyglot-monorepo-orchestration.md",
+        "tokens": 660,
+        "checked": 0,
+        "checkboxes": 11
+      },
+      {
+        "path": "docs/plans/2026-11-03-agent-activity-pet-animation.md",
+        "tokens": 643,
+        "checked": 11,
+        "checkboxes": 11
+      },
+      {
+        "path": "docs/plans/2026-11-03-base-entity-and-id-relations-implementation.md",
+        "tokens": 234,
+        "checked": 4,
+        "checkboxes": 5
+      },
+      {
+        "path": "docs/plans/2026-11-03-battle-foundation.md",
+        "tokens": 2999,
+        "checked": 0,
+        "checkboxes": 25
+      },
+      {
+        "path": "docs/plans/2026-11-03-github-account-game-save-sync-implementation.md",
+        "tokens": 367,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-03-gym-badge-case-implementation.md",
+        "tokens": 844,
+        "checked": 0,
+        "checkboxes": 15
+      },
+      {
+        "path": "docs/plans/2026-11-03-hgss-capture-status-and-gym-result-implementation.md",
+        "tokens": 1029,
+        "checked": 0,
+        "checkboxes": 19
+      },
+      {
+        "path": "docs/plans/2026-11-03-hgss-party-popover-implementation.md",
+        "tokens": 757,
+        "checked": 9,
+        "checkboxes": 9
+      },
+      {
+        "path": "docs/plans/2026-11-04-game-keyboard.md",
+        "tokens": 324,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-04-hgss-battle-animation.md",
+        "tokens": 222,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-04-hgss-move-policy.md",
+        "tokens": 406,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-04-hgss-visual-audit.md",
+        "tokens": 192,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-04-party-status-and-recovery.md",
+        "tokens": 204,
+        "checked": 8,
+        "checkboxes": 8
+      },
+      {
+        "path": "docs/plans/2026-11-04-pixel-game-panel.md",
+        "tokens": 282,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-04-prepublication-follow-ups.md",
+        "tokens": 756,
+        "checked": 0,
+        "checkboxes": 12
+      },
+      {
+        "path": "docs/plans/2026-11-04-server-wild-pokemon.md",
+        "tokens": 227,
+        "checked": 9,
+        "checkboxes": 9
+      },
+      {
+        "path": "docs/plans/2026-11-04-typed-game-state.md",
+        "tokens": 280,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-05-account-lifecycle.md",
+        "tokens": 96,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-05-app-update.md",
+        "tokens": 776,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-05-game-notifications.md",
+        "tokens": 1238,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-05-hgss-battle-reproduction.md",
+        "tokens": 314,
+        "checked": 7,
+        "checkboxes": 7
+      },
+      {
+        "path": "docs/plans/2026-11-05-hgss-weather.md",
+        "tokens": 430,
+        "checked": 7,
+        "checkboxes": 7
+      },
+      {
+        "path": "docs/plans/2026-11-05-multi-device-activity.md",
+        "tokens": 304,
+        "checked": 6,
+        "checkboxes": 6
+      },
+      {
+        "path": "docs/plans/2026-11-05-opponent-move-selection.md",
+        "tokens": 1200,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-05-pvp-durable-battle.md",
+        "tokens": 356,
+        "checked": 10,
+        "checkboxes": 10
+      },
+      {
+        "path": "docs/plans/2026-11-06-battle-abilities.md",
+        "tokens": 868,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-06-desktop-companion-growth.md",
+        "tokens": 1025,
+        "checked": 3,
+        "checkboxes": 3
+      },
+      {
+        "path": "docs/plans/2026-11-06-developer-web-redesign.md",
+        "tokens": 440,
+        "checked": 7,
+        "checkboxes": 15
+      },
+      {
+        "path": "docs/plans/2026-11-06-first-pokemon-onboarding.md",
+        "tokens": 207,
+        "checked": 6,
+        "checkboxes": 6
+      },
+      {
+        "path": "docs/plans/2026-11-06-first-pokemon-ux-follow-up.md",
+        "tokens": 1591,
+        "checked": 0,
+        "checkboxes": 3
+      },
+      {
+        "path": "docs/plans/2026-11-06-frequent-wild-encounters.md",
+        "tokens": 293,
+        "checked": 3,
+        "checkboxes": 3
+      },
+      {
+        "path": "docs/plans/2026-11-06-gym-leader-presentation.md",
+        "tokens": 137,
+        "checked": 5,
+        "checkboxes": 5
+      },
+      {
+        "path": "docs/plans/2026-11-06-item-action-ux.md",
+        "tokens": 108,
+        "checked": 4,
+        "checkboxes": 4
+      },
+      {
+        "path": "docs/plans/2026-11-06-kanto-gyms-and-encounters.md",
+        "tokens": 398,
+        "checked": 7,
+        "checkboxes": 7
+      },
+      {
+        "path": "docs/plans/2026-11-06-local-ability-effects.md",
+        "tokens": 200,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-06-local-single-player-v010.md",
+        "tokens": 270,
+        "checked": 5,
+        "checkboxes": 5
+      },
+      {
+        "path": "docs/plans/2026-11-06-pixel-corners.md",
+        "tokens": 102,
+        "checked": 4,
+        "checkboxes": 4
+      },
+      {
+        "path": "docs/plans/2026-11-06-pvp-load-capacity.md",
+        "tokens": 436,
+        "checked": 10,
+        "checkboxes": 10
+      },
+      {
+        "path": "docs/plans/2026-11-06-pvp-performance-improvements.md",
+        "tokens": 874,
+        "checked": 0,
+        "checkboxes": 23
+      },
+      {
+        "path": "docs/plans/2026-11-06-responsibility-and-memory-refactor.md",
+        "tokens": 1401,
+        "checked": 15,
+        "checkboxes": 15
+      },
+      {
+        "path": "docs/plans/2026-11-06-special-rewards-follow-up.md",
+        "tokens": 424,
+        "checked": 1,
+        "checkboxes": 5
+      },
+      {
+        "path": "docs/plans/2026-11-06-starter-briefcase.md",
+        "tokens": 597,
+        "checked": 8,
+        "checkboxes": 8
+      },
+      {
+        "path": "docs/plans/2026-11-06-starter-interaction-polish.md",
+        "tokens": 104,
+        "checked": 4,
+        "checkboxes": 4
+      },
+      {
+        "path": "docs/plans/2026-11-07-all-move-completion.md",
+        "tokens": 279,
+        "checked": 8,
+        "checkboxes": 8
+      },
+      {
+        "path": "docs/plans/2026-11-07-battle-feedback-and-experience.md",
+        "tokens": 131,
+        "checked": 6,
+        "checkboxes": 6
+      },
+      {
+        "path": "docs/plans/2026-11-07-hgss-motion-runtime.md",
+        "tokens": 1398,
+        "checked": 24,
+        "checkboxes": 27
+      },
+      {
+        "path": "docs/plans/2026-11-07-pokemon-proportions-and-effect-review.md",
+        "tokens": 104,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-08-hgss-capture-playback.md",
+        "tokens": 178,
+        "checked": 6,
+        "checkboxes": 6
+      },
+      {
+        "path": "docs/plans/2026-11-08-hgss-status-dialogue.md",
+        "tokens": 179,
+        "checked": 5,
+        "checkboxes": 5
+      },
+      {
+        "path": "docs/plans/2026-11-08-party-icons-and-learning-confirmation.md",
+        "tokens": 120,
+        "checked": 5,
+        "checkboxes": 5
+      },
+      {
+        "path": "docs/plans/2026-11-08-recoil-feedback.md",
+        "tokens": 140,
+        "checked": 5,
+        "checkboxes": 5
+      },
+      {
+        "path": "docs/plans/2026-11-08-revival-items.md",
+        "tokens": 99,
+        "checked": 4,
+        "checkboxes": 4
+      },
+      {
+        "path": "docs/plans/2026-11-09-badge-case-simplification.md",
+        "tokens": 94,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-09-battle-experience-exit.md",
+        "tokens": 89,
+        "checked": 4,
+        "checkboxes": 4
+      },
+      {
+        "path": "docs/plans/2026-11-09-confusion-feedback.md",
+        "tokens": 167,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-09-entry-ability-timing.md",
+        "tokens": 81,
+        "checked": 4,
+        "checkboxes": 4
+      },
+      {
+        "path": "docs/plans/2026-11-09-fainted-battle-idle.md",
+        "tokens": 154,
+        "checked": 5,
+        "checkboxes": 5
+      },
+      {
+        "path": "docs/plans/2026-11-09-hgss-blackout.md",
+        "tokens": 256,
+        "checked": 5,
+        "checkboxes": 5
+      },
+      {
+        "path": "docs/plans/2026-11-09-hgss-frame-parity.md",
+        "tokens": 492,
+        "checked": 10,
+        "checkboxes": 11
+      },
+      {
+        "path": "docs/plans/2026-11-09-hgss-gym-prize-money.md",
+        "tokens": 475,
+        "checked": 8,
+        "checkboxes": 9
+      },
+      {
+        "path": "docs/plans/2026-11-09-hgss-multi-hit-playback.md",
+        "tokens": 157,
+        "checked": 5,
+        "checkboxes": 5
+      },
+      {
+        "path": "docs/plans/2026-11-09-hgss-pokemon-entry-playback.md",
+        "tokens": 184,
+        "checked": 6,
+        "checkboxes": 6
+      },
+      {
+        "path": "docs/plans/2026-11-09-hgss-switch-animation.md",
+        "tokens": 169,
+        "checked": 5,
+        "checkboxes": 5
+      },
+      {
+        "path": "docs/plans/2026-11-09-manual-faint-replacement.md",
+        "tokens": 108,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-10-battle-move-learning.md",
+        "tokens": 102,
+        "checked": 5,
+        "checkboxes": 5
+      },
+      {
+        "path": "docs/plans/2026-11-10-notification-delivery-cleanup.md",
+        "tokens": 118,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-10-web-localization.md",
+        "tokens": 120,
+        "checked": 4,
+        "checkboxes": 4
+      },
+      {
+        "path": "docs/plans/2026-11-11-confirmed-agent-activity.md",
+        "tokens": 320,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-11-hgss-move-learning-ui.md",
+        "tokens": 110,
+        "checked": 3,
+        "checkboxes": 3
+      },
+      {
+        "path": "docs/plans/2026-11-11-hgss-weather-presentation.md",
+        "tokens": 282,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-11-product-value-metrics-instrumentation.md",
+        "tokens": 6080,
+        "checked": 0,
+        "checkboxes": 0
+      },
+      {
+        "path": "docs/plans/2026-11-12-local-save-encryption.md",
+        "tokens": 659,
+        "checked": 9,
+        "checkboxes": 11
+      }
+    ]
+  },
+  "search_audit": {
+    "wild-level": {
+      "query": "median|중앙값|야생.*레벨|wild.*level",
+      "matching_files": 5,
+      "output_lines": 18,
+      "output_tokens_proxy": 987,
+      "paths": [
+        "docs/specs/2026-11-04-hgss-move-policy.md",
+        "docs/specs/2026-11-04-server-wild-pokemon-design.md",
+        "docs/specs/2026-11-05-game-notifications.md",
+        "docs/specs/2026-11-10-battle-move-learning.md",
+        "docs/specs/2026-11-10-wild-level-easing.md"
+      ],
+      "filenames_only_tokens_proxy": 85,
+      "search_output_reduction_percent": 91.4
+    },
+    "faint": {
+      "query": "기절|faint|replacement",
+      "matching_files": 34,
+      "output_lines": 76,
+      "output_tokens_proxy": 6539,
+      "paths": [
+        "docs/specs/2026-11-04-hgss-battle-animation.md",
+        "docs/specs/2026-11-04-hgss-move-policy.md",
+        "docs/specs/2026-11-04-identity-jooq.md",
+        "docs/specs/2026-11-04-party-status-and-recovery-design.md",
+        "docs/specs/2026-11-04-pixel-game-panel.md",
+        "docs/specs/2026-11-04-server-wild-pokemon-design.md",
+        "docs/specs/2026-11-04-typed-game-state.md",
+        "docs/specs/2026-11-05-hgss-battle-reproduction.md",
+        "docs/specs/2026-11-05-hgss-party-cards.md",
+        "docs/specs/2026-11-05-recovery-item-research.md",
+        "docs/specs/2026-11-06-battle-scene-and-remaining-abilities.md",
+        "docs/specs/2026-11-06-kanto-gyms-and-encounters.md",
+        "docs/specs/2026-11-06-local-ability-effects.md",
+        "docs/specs/2026-11-06-local-move-effects.md",
+        "docs/specs/2026-11-06-pvp-performance-improvements.md",
+        "docs/specs/2026-11-07-all-move-completion.md",
+        "docs/specs/2026-11-07-battle-feedback-and-experience.md",
+        "docs/specs/2026-11-07-summary-learning-layout.md",
+        "docs/specs/2026-11-08-hgss-capture-playback.md",
+        "docs/specs/2026-11-08-recoil-feedback.md",
+        "docs/specs/2026-11-08-revival-items.md",
+        "docs/specs/2026-11-09-confusion-feedback.md",
+        "docs/specs/2026-11-09-entry-ability-timing.md",
+        "docs/specs/2026-11-09-fainted-battle-idle.md",
+        "docs/specs/2026-11-09-forced-battle-actions.md",
+        "docs/specs/2026-11-09-hgss-blackout.md",
+        "docs/specs/2026-11-09-hgss-multi-hit-playback.md",
+        "docs/specs/2026-11-09-hgss-pokemon-entry-playback.md",
+        "docs/specs/2026-11-09-hgss-switch-animation.md",
+        "docs/specs/2026-11-09-manual-faint-replacement.md",
+        "docs/specs/2026-11-09-rampage-fight-action.md",
+        "docs/specs/2026-11-10-battle-move-learning.md",
+        "docs/specs/2026-11-11-hgss-move-learning-ui.md",
+        "docs/specs/2026-11-11-hgss-weather-presentation.md"
+      ],
+      "filenames_only_tokens_proxy": 595,
+      "search_output_reduction_percent": 90.9
+    },
+    "server-authority": {
+      "query": "serverStats|서버.*판정|서버.*성장",
+      "matching_files": 11,
+      "output_lines": 31,
+      "output_tokens_proxy": 3002,
+      "paths": [
+        "docs/specs/2026-11-03-github-account-game-save-sync-design.md",
+        "docs/specs/2026-11-03-server-owned-game-policy-design.md",
+        "docs/specs/2026-11-05-game-notifications.md",
+        "docs/specs/2026-11-05-hgss-battle-reproduction.md",
+        "docs/specs/2026-11-05-multi-device-activity-design.md",
+        "docs/specs/2026-11-05-pvp-durable-battle.md",
+        "docs/specs/2026-11-06-desktop-companion-growth.md",
+        "docs/specs/2026-11-06-gym-leader-presentation.md",
+        "docs/specs/2026-11-09-client-server-responsibilities.md",
+        "docs/specs/2026-11-09-online-services-design.md",
+        "docs/specs/2026-11-11-hgss-weather-presentation.md"
+      ],
+      "filenames_only_tokens_proxy": 191,
+      "search_output_reduction_percent": 93.6
+    }
+  },
+  "protocol": "# Spec presence ablation, fixed before execution — 2026-11-12\n\nPurpose: separate implementation information already present in code/tests from approved intent not inferable from code, and measure additional historical-context load. No Wiki generation. No production changes.\n\nModels/CLI settings/price assumptions: reuse benchmark-doc-cost.py invoke/price helpers, Claude Opus 5.5 medium and Codex gpt-6.1-sol low standard. No model tools/workers. Fresh temporary sessions. No source snapshots from earlier conversations. Common safety instructions are identical; docs README and general spec policy are NOT injected because they can leak the answer in the no-spec arm.\n\nThree arms: A code+existing tests, B A+minimal current relevant spec, C B+topic-related historical specs/plans. C is a stress test of accumulated context, NOT evidence that real agents always read all those documents. Document count is never equated with consumed context.\n\nThree tasks: port the existing wild-level calculation to a pure Python function while preserving behavior; port the party/Return navigation to a pure Python function; distinguish observed legacy-server constraints from newly approved client/server intent. Python functions are isolated behavioral microtasks derived from real Swift code, not production Swift patches or full feature implementations.\n\nEach vendor runs 3 repeats x 3 tasks x 3 arms = 27 calls, total 54. Order rotates ABC/BCA/CAB. No repeated prompt nonce or forced cache invalidation. Record observed cache and actual duration/token usage. No cap-repair overhead or Wiki updates. Strict structured outputs; isolated constrained Python evaluator denies imports, arbitrary attributes, I/O and other host operations. Exact deterministic behavioral vectors fixed before calls; no gold answers in model task prompts. Policy task accepts explicit unknown as honest abstention, reports missing approved-policy coverage separately from unsupported/wrong decisions. A no-spec unknown is not labeled a hallucination.\n\nNo arbitrary adoption threshold: report correctness, abstention, unsupported policy decisions, context tokens, list-price estimate, latency and per-success cost. Do not infer real rework duration from microtask failures; record actual first-pass outcomes only. Do not infer broad coding performance from two small ports and one policy review. Physical deletion/movement of specs is out of scope for this diagnostic request. Cleanup candidates require preservation of current intent and links.\n\n## Exploratory fourth arm, added after primary 54 calls\n\nThe primary code-only arm deliberately removes approved-intent evidence, which does NOT imply that dated feature-spec files must be retained. Add D: same code/tests/task plus existing current domain/guide/architecture/ADR sections, with no feature-spec contents. Three repeats per task/vendor (18 further calls). Sections are manually selected by headings; retrieval/navigation cost and future canonical-document maintenance are not measured. This is an exploratory follow-up, not an independently preregistered confirmation. No generated Wiki and no invented summary.\n\nEvaluator correction: the restricted namespace initially lacked bool, referenced by Claude as an isinstance type argument. Admit the safe bool/str type symbols and regrade the original outputs offline. Do not charge this evaluator error as model failure or simulate a paid repair.\n",
+  "evaluator_correction": {
+    "affected_rows": 7,
+    "reason": "The restricted evaluator initially omitted the safe bool type used as an isinstance argument; admitted bool/str type symbols and regraded unchanged outputs offline. No extra model calls."
+  },
+  "model_calls": 72,
+  "total_list_cost_usd": 1.9365460000000003,
+  "repository_head": "577e40af16cb4d619b11c83dc6ba3fcb20d8688c",
+  "scope": "Controlled source-based behavioral microtasks and approval evidence; not a full repository implementation or spec-authoring lifecycle A/B.",
+  "exploratory_canonical_arm": true,
+  "evaluation_notes": [
+    "48 unchanged generated Python functions passed all 200 wild-level or 441 navigation vectors per relevant output; 15384 vector evaluations total, not independent tasks.",
+    "No-spec arm made no unsupported policy guesses, but lacked all six approved-intent fields per response.",
+    "Original Swift navigation was independently run against 441 matching oracle expectations.",
+    "Canonical-document follow-up was manually section-selected and run after primary comparisons; cost comparisons involving it are exploratory."
+  ]
+}

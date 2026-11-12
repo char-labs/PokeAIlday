@@ -25,7 +25,7 @@ AI와 작업하는 개발자가 PokeAIlday의 동행·성장 경험을 이해하
 ## 사실과 미확정 사항
 
 - 현재 구현: apps/web의 Next.js 정적 안내 페이지. 헤더와 다운로드 흐름 없음.
-- 현재 제품: 확인된 Claude Code·Codex 작업에 반응하고 그 작업의 로컬 토큰으로 성장한다. 일반 Claude Desktop·ChatGPT 대화는 측정하지 않는다. [작업 반응 정책](2026-11-11-confirmed-agent-activity.md).
+- 현재 제품: 확인된 Claude Code·Codex 작업에 반응하고 그 작업의 로컬 토큰으로 성장한다. 일반 Claude Desktop·ChatGPT 대화는 측정하지 않는다. [작업 반응 정책](../archive/specs/2026-11-11-confirmed-agent-activity.md).
 - 최신 아키텍처: 계정·서버 동기화 존재. 이전 랜딩 문서의 서버·계정 없음 주장은 적용하지 않는다.
 - 공개 배포: unsigned/unnotarized 개발 DMG를 공개 배포 가능한 파일로 표현하지 않는다.
 - 참조 확인: 사용자가 https://zamarrowski.github.io/claudemon/ 으로 확정. 페이지 내용과 HTML/CSS 확인: 배경 #0e0f0d, 녹색 #7fcf6a, 모노스페이스, 얇은 구분선, 작은 모서리 버튼, 픽셀 잔디와 진화 스프라이트, 실제 터미널 캡처 및 단계별 설치 안내. 브라우저 호스트 연결 불가로 렌더링 화면 비교는 미완료.

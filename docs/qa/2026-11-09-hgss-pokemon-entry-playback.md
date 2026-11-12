@@ -1,6 +1,6 @@
 # Pokemon entry playback verification
 
-Spec: [approved entry playback](../specs/2026-11-09-hgss-pokemon-entry-playback.md).
+Spec: [approved entry playback](../archive/specs/2026-11-09-hgss-pokemon-entry-playback.md).
 
 ## Source comparison
 

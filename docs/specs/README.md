@@ -1,0 +1,75 @@
+# 진행 중 변경과 적용 범위 검토
+
+[현재 계약의 주제별 경로](../README.md)를 먼저 사용한다. 아래는 진행·승인·검토 기록이지 전부 읽어야 하는 목록이 아니다. 날짜나 Approved만으로 구현 완료를 추정하지 않는다. 기존 동작 복원은 현재 계약과 테스트를 재사용한다.
+
+완료·대체 기록 50개는 [이력](../archive/specs/README.md)으로 분리했다. 부분 대체와 상태 미통일 기록은 고유한 요구·호환 범위를 잃지 않도록 아래 검토 목록에 남겼다. 정책 충돌은 승인 근거를 확인하며, 명세가 필요하면 [짧은 변경 템플릿](../spec-template.md)을 사용한다.
+
+## 명시된 승인·설계·검토 상태
+
+- [2026-11-03-base-entity-and-id-relations-design.md](2026-11-03-base-entity-and-id-relations-design.md) — Implementing
+- [2026-11-03-gym-badge-case-design.md](2026-11-03-gym-badge-case-design.md) — Approved
+- [2026-11-03-server-ddd-event-storming-design.md](2026-11-03-server-ddd-event-storming-design.md) — Approved
+- [2026-11-04-api-layer-separation.md](2026-11-04-api-layer-separation.md) — Approved by user request
+- [2026-11-04-commit-time-persistence.md](2026-11-04-commit-time-persistence.md) — Approved by user request
+- [2026-11-04-data-adapter-jooq.md](2026-11-04-data-adapter-jooq.md) — Approved by user request
+- [2026-11-04-identity-jooq.md](2026-11-04-identity-jooq.md) — Approved by user request
+- [2026-11-05-app-update-design.md](2026-11-05-app-update-design.md) — Approved — 2026-11-05 사용자가 필수/선택 정책 및 이 설계의 구현을 승인했다.
+- [2026-11-05-encounter-progress-design.md](2026-11-05-encounter-progress-design.md) — Approved — 2026-11-05 사용자 요청에 따른 정책 변경.
+- [2026-11-05-hgss-battle-reproduction.md](2026-11-05-hgss-battle-reproduction.md) — Approved — 사용자 2026-11-05 웹 조사 및 HGSS 배틀 디자인·애니메이션 재현 요청.
+- [2026-11-05-multi-device-activity-design.md](2026-11-05-multi-device-activity-design.md) — Approved — 2026-11-05 사용자가 앞선 기술·UX 제안의 스펙 작성 및 구현을 승인했다. 별도 관리 UI를 늘리지 않는 추가 지시를 포함한다.
+- [2026-11-05-token-growth-v3.md](2026-11-05-token-growth-v3.md) — Approved; supersedes 2026-11-04-token-growth-v2.md
+- [2026-11-06-developer-web-redesign.md](2026-11-06-developer-web-redesign.md) — Implementing
+- [2026-11-06-pvp-performance-improvements.md](2026-11-06-pvp-performance-improvements.md) — Draft — 사용자 검토용, 구현 승인 전
+- [2026-11-07-all-move-completion.md](2026-11-07-all-move-completion.md) — Approved by the user's request to finish remaining move playback, Korean grammar and battle XP.
+- [2026-11-07-summary-learning-layout.md](2026-11-07-summary-learning-layout.md) — approved user request; implemented and verified for the scoped layout/learning changes. Full original game parity remains open.
+- [2026-11-08-party-icons-and-learning-confirmation.md](2026-11-08-party-icons-and-learning-confirmation.md) — Approved by the user's bug-fix request.
+- [2026-11-08-revival-items.md](2026-11-08-revival-items.md) — Approved by the user's item-addition request.
+- [2026-11-09-badge-case-simplification.md](2026-11-09-badge-case-simplification.md) — Approved direction — user requested replacing verbose badge rows with icons or another concise presentation and proceeding. This is a scoped presentation/copy refinement; challenge eligibility, progression, data and commands remain unchanged.
+- [2026-11-09-client-server-responsibilities.md](2026-11-09-client-server-responsibilities.md) — Approved — 2026-11-09 사용자 결정. 역할과 캐주얼 온라인 신뢰 정책의 승인이다.
+- [2026-11-09-hgss-frame-parity.md](2026-11-09-hgss-frame-parity.md) — Approved intent, implementation in progress. User explicitly requested full-frame original/app comparison and correction, continuing the existing original-animation spec.
+- [2026-11-09-online-services-design.md](2026-11-09-online-services-design.md) — Draft — 책임 분담과 로컬 포켓몬 사용 정책만 승인됐다. 아래 프로토콜·데이터 모델·동기화 방식은 제안이다.
+- [2026-11-09-product-value-metrics.md](2026-11-09-product-value-metrics.md) — Approved — 2026-11-09 사용자가 아래 지표 방향·우선순위를 후속 명세와 Obsidian에 기록하도록 승인했다.
+- [2026-11-12-local-save-encryption.md](2026-11-12-local-save-encryption.md) — reviewing
+
+## 적용 범위·생명주기 확인 필요
+
+아래 문서는 이행 전 서버 계약, 부분 대체, 구현/검증 범위 또는 상태 미통일을 포함한다. 미구현이라고 단정하지 말고 해당 모드의 현재 계약부터 확인한다. 상태를 자동 승인/완료로 바꾸지 않는다.
+
+- [2026-10-31-local-token-usage-design.md](2026-10-31-local-token-usage-design.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-10-31-pokepet-bootstrap-design.md](2026-10-31-pokepet-bootstrap-design.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-01-gen4-kanto-battle-design.md](2026-11-01-gen4-kanto-battle-design.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-01-landing-page-design.md](2026-11-01-landing-page-design.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-02-monorepo-kotlin-server-design.md](2026-11-02-monorepo-kotlin-server-design.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-02-pokeailday-web-design-direction.md](2026-11-02-pokeailday-web-design-direction.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-02-polyglot-monorepo-orchestration-design.md](2026-11-02-polyglot-monorepo-orchestration-design.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-03-friendly-shop-items-design.md](2026-11-03-friendly-shop-items-design.md) — Implemented upstream; 정책 차이 기록
+- [2026-11-03-github-account-game-save-sync-design.md](2026-11-03-github-account-game-save-sync-design.md) — Implemented; compile and contract checks passed
+- [2026-11-03-hgss-party-popover-design.md](2026-11-03-hgss-party-popover-design.md) — Implemented; macOS build passed
+- [2026-11-03-pokemon-roster-limit-design.md](2026-11-03-pokemon-roster-limit-design.md) — Implemented; server policy verification passed
+- [2026-11-03-server-owned-game-policy-design.md](2026-11-03-server-owned-game-policy-design.md) — Roster, wild stats, ball purchases and capture commands implemented; remaining progression rules staged
+- [2026-11-04-activity-and-localized-names.md](2026-11-04-activity-and-localized-names.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-04-game-keyboard.md](2026-11-04-game-keyboard.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-04-hgss-battle-animation.md](2026-11-04-hgss-battle-animation.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-04-hgss-gui-reproduction.md](2026-11-04-hgss-gui-reproduction.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-04-hgss-move-policy.md](2026-11-04-hgss-move-policy.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-04-local-move-learning.md](2026-11-04-local-move-learning.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-04-party-status-and-recovery-design.md](2026-11-04-party-status-and-recovery-design.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-04-pet-menu-alignment.md](2026-11-04-pet-menu-alignment.md) — Implemented; macOS Debug build passed; visual verification pending
+- [2026-11-04-pixel-game-panel.md](2026-11-04-pixel-game-panel.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-04-server-wild-pokemon-design.md](2026-11-04-server-wild-pokemon-design.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-04-typed-game-state.md](2026-11-04-typed-game-state.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-05-account-lifecycle.md](2026-11-05-account-lifecycle.md) — Implemented; backend tests/lint/contract and macOS build passed; authenticated UI walkthrough pending
+- [2026-11-05-account-provider-ui.md](2026-11-05-account-provider-ui.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-05-hgss-party-cards.md](2026-11-05-hgss-party-cards.md) — Partially verified (gender policy pending)
+- [2026-11-05-item-use-flow.md](2026-11-05-item-use-flow.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-05-move-information.md](2026-11-05-move-information.md) — Implemented; 31 domain tests and Debug build passed; UI walkthrough pending
+- [2026-11-05-recovery-item-research.md](2026-11-05-recovery-item-research.md) — PP sale policy approved; local revival medicines implemented under the 2026-11-08 spec
+- [2026-11-06-battle-scene-and-remaining-abilities.md](2026-11-06-battle-scene-and-remaining-abilities.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-06-korean-display-names.md](2026-11-06-korean-display-names.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-06-learning-panel-and-starter-baseline.md](2026-11-06-learning-panel-and-starter-baseline.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-06-local-ability-effects.md](2026-11-06-local-ability-effects.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-06-local-move-effects.md](2026-11-06-local-move-effects.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-07-hgss-original-move-animations.md](2026-11-07-hgss-original-move-animations.md) — Status 표기 없음 — 원문 승인/범위 확인
+- [2026-11-09-fainted-battle-idle.md](2026-11-09-fainted-battle-idle.md) — Partially superseded: in-battle automatic replacement is replaced by manual faint replacement, approved by the subsequent user request. Other faint/desktop presentation remains verified within documented scope on 2026-11-09. Approved by user's screenshots, opponent-stutter report and explicit healthy-representative fallback request.
+- [2026-11-09-hgss-gym-prize-money.md](2026-11-09-hgss-gym-prize-money.md) — Implemented — 상금·지급 순서와 한국어 영상의 지급 어휘 대조를 반영했다. 이름 생략·자동 줄바꿈은 앱용 차이이며, 한국판 일반 분기 msg33의 전체 텍스트 추출/직접 화면 검증은 남아 있다.
+- [2026-11-09-hgss-multi-hit-playback.md](2026-11-09-hgss-multi-hit-playback.md) — Implemented; domain/runtime verified and native UI sampled. Full original pixel/timing parity remains open. User requested continuation of the demonstrated multi-hit correction and native verification. This implements the existing approved original-animation requirement.

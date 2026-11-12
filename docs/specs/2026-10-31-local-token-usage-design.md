@@ -48,7 +48,7 @@ offline and keeps all conversation content on the machine.
   snapshot and does not persist transcript content.
 - `GPT` in the UI means Codex CLI. ChatGPT consumer-app usage is out of scope.
 - Public product copy must state that Claude Desktop and ChatGPT consumer-app
-  conversation tokens are not automatically measured. Separate capped Desktop activity XP is defined in [Desktop companion growth](2026-11-06-desktop-companion-growth.md).
+  conversation tokens are not automatically measured. Separate capped Desktop activity XP is defined in [Desktop companion growth](../archive/specs/2026-11-06-desktop-companion-growth.md).
 
 ## Architecture
 

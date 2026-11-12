@@ -17,7 +17,7 @@ infra/railway
   상태·표시 책임과 캐시/스캔 수명은 [macOS 실행 구조](macos-runtime.md)를 따른다.
 - macOS 앱은 사용자별 파일 잠금으로 한 프로세스만 펫·토큰 감시를 시작한다. 앱 복사본·직접 실행도
   같은 잠금 경로를 사용한다. 중복 실행은 기존 펫 표시 요청 후 종료한다.
-  [단일 실행 정책](../specs/2026-11-05-single-app-instance.md)을 따른다.
+  [단일 실행 정책](../archive/specs/2026-11-05-single-app-instance.md)을 따른다.
 - `apps/web`은 Vercel에 독립 배포한다.
 - `services/api`는 Railway에 독립 배포한다.
 - `packages/api-contracts`의 OpenAPI가 Swift·웹·서버 통신의 유일한 계약이다.

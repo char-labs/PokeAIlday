@@ -1,52 +1,24 @@
-# Feature Spec: <name>
+# Change spec: <name>
 
-> Status: Draft | Approved | Implementing | Verified | Superseded
-> Owner: <person>
-> Last verified against code: YYYY-MM-DD (fill when status is Verified)
-> Related plan: `../plans/<date>-<slug>.md`
+Status: Draft | Approved | Implementing | Verified | Superseded
+Owner: <person>
+Approval: <request/decision and date; explicit request can supply approval>
+Current contract: <domain/architecture/guide/ADR link>
+Related plan: <only for multi-step work>
 
-## Intent
+## Change and acceptance
 
-What user problem does this solve, and why now?
+State the user problem and behavior delta. List observable acceptance criteria and the failure/permission/recovery cases that matter. State non-goals; link existing rules rather than copying them.
 
-## Scope
+## Constraints and open decisions
 
-### In scope
--
+Record privacy, compatibility/migration, accessibility and relevant boundaries. Distinguish approved intent, observed code behavior and proposals. Resolve material open decisions before implementing their slice.
 
-### Out of scope
--
+## Evidence and completion
 
-## Behavior and acceptance criteria
+- Targeted checks and acceptance evidence:
+- Verification scope/date and skipped checks:
+- Current contracts/tests/ADR/QA updated with valid intent, constraints and limits:
+- Unresolved follow-ups and their active destination:
 
-Describe observable behavior, including empty, failure, permission, and recovery cases that apply.
-
-- Given ... when ... then ...
-
-## Policies and constraints
-
-- Product/privacy policy:
-- Data/API compatibility:
-- Accessibility/platform constraints:
-
-## Evidence and decisions
-
-Separate facts confirmed in current code/docs from proposed behavior. Link relevant source files, tests, product docs, and ADRs. Record unresolved questions for the product owner; do not fill them with guesses.
-
-| Statement | Kind (current fact / decision / proposal) | Evidence or approver |
-| --- | --- | --- |
-| | | |
-
-## Documentation and wiki impact
-
-- Canonical docs to update:
-- Related index/wiki pages:
-- No documentation impact (explain why):
-
-## Verification
-
-List the commands or manual checks that prove each acceptance criterion. Include the relevant failure paths.
-
-## Change record
-
-- YYYY-MM-DD: Initial draft / implementation update / verification against code.
+Once complete, preserve this record under `docs/archive/specs/` with its related checklist and current-contract route. Do not create a dated spec for routine maintenance or restoring existing approved behavior; see [the procedure](operations/sdd-pilot.md).

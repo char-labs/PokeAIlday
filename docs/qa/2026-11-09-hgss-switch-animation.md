@@ -1,6 +1,6 @@
 # Switch playback verification
 
-Scope: [spec](../specs/2026-11-09-hgss-switch-animation.md), local macOS build.
+Scope: [spec](../archive/specs/2026-11-09-hgss-switch-animation.md), local macOS build.
 
 ## Evidence
 

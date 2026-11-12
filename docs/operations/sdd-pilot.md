@@ -1,63 +1,42 @@
-# Spec-Driven Development Pilot
+# Change specs and current contracts
 
-## Purpose
+## Reading order and authority
 
-Trial a spec-first workflow on PokeAIlday feature changes and keep the spec and project knowledge current as behavior changes. The repository is a single polyglot monorepo, so this pilot uses the existing Markdown specs, plans, architecture docs, domain docs, ADRs, and Make/CI checks. It does not introduce an automated code-to-wiki generation system.
+Use the topic routes in [docs/README](../README.md), then the affected code/tests. Current domain, architecture, guide and ADR pages hold approved intent and constraints. Read an active change spec or plan only when it applies to ongoing work. Search file names/topics before returning large content searches; do not preload a directory.
 
-## Sources of truth
+Code/tests show observed behavior, not approval. ADRs record durable rationale. When these disagree, identify both sources and resolve the decision; do not silently rewrite intent to match code. A historical verification date does not prove current behavior.
 
-- **Approved product intent and constraints:** current product/domain docs and accepted feature specs.
-- **Why a durable technical choice was made:** ADRs.
-- **What the application currently does:** source code and tests.
-- **Execution status:** implementation plan and pull request/commit history.
+## Choose the smallest useful procedure
 
-When these disagree, do not silently rewrite intent to match implementation. Report the discrepancy, identify the evidence, and update the intended source after the product owner resolves it. Completed plans are historical records, not current product specifications.
+| Work                                                                               | Required record                                                                                                |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Question, investigation, typo, dependency-only maintenance                         | Evidence/checks in the handoff; no new feature spec                                                            |
+| Restore already-approved behavior or make a small implementation-only fix          | Existing contract and targeted regression evidence; update the current contract only if its statement is wrong |
+| New user-visible behavior, domain rule, privacy, compatibility or migration choice | A short approved change spec before implementation                                                             |
+| Multi-step implementation                                                          | A focused active checklist; no separate plan for a trivial change                                              |
 
-## Pilot procedure
+A change spec records the delta, acceptance criteria, constraints, unresolved choices and current-contract impact. Reuse [the template](../spec-template.md); do not copy the project's general rules or a completed feature's entire history. An explicit user approval/request can approve the stated scope; do not ask again for the same decision. Material new decisions still require resolution before their dependent implementation.
 
-### 1. Select a pilot change
+## Implement and verify
 
-Use the next contained feature request that changes user-visible behavior or a domain rule. Pure typo fixes, dependency-only maintenance, and exploratory spikes can use a lighter flow. Avoid selecting a broad migration as the first pilot.
+1. Establish the current contract and observed code/test behavior. Read a historical source only for a missing requirement, approval provenance, regression or execution evidence.
+2. Implement the approved change in reviewable slices. Update the spec if its scope changes; resolve material changes before continuing that slice.
+3. Update affected current contracts and accurate README/user claims in the same change. Add an ADR only for a durable technical decision.
+4. Verify the acceptance criteria with targeted tests/manual evidence, review the diff and documentation links, and report skipped checks or limitations. Mark Verified only for the scope actually supported by evidence.
 
-### 2. Establish a baseline
+## Completion and history
 
-Before editing, inspect the affected implementation, tests, current product/domain docs, relevant architecture docs and ADRs. Note the current behavior and any contradiction or unknown. Do not treat an old plan as current without checking the code.
+`docs/specs/` and `docs/plans/` are the working area, not an ever-growing prerequisite reading list. Their indexes distinguish approved work, incomplete verification and records awaiting lifecycle review. Draft, reviewing, partial or unclear work must not be promoted or archived merely because of its date or a checked box.
 
-### 3. Draft and approve the spec
+After a contained change is complete:
 
-Create a dated file under `docs/specs/` using `docs/spec-template.md`. State observable behavior and acceptance criteria, applicable edge/failure cases, constraints, evidence, unresolved decisions, and documentation impact. Keep facts, approved decisions, and proposals distinct. Ask the user to resolve questions that materially alter behavior, privacy, compatibility, or architecture. Mark the spec Approved before implementation.
+- Record where its valid intent, constraints, unresolved matters, compatibility rules and verification limits are retained in current contracts/tests/ADRs/QA.
+- Move the completed change spec/plan to `docs/archive/specs/` or `docs/archive/plans/`, preserving its original text and evidence. Fix inbound and moved-document relative links and keep a receipt linking old/new locations to the current-contract route.
+- History is not a second current contract to update on every later change. Later behavior changes update current contracts and the active change spec. Add an explicit supersession pointer when needed; do not rewrite old checks as if rerun today.
+- Archival does not itself invalidate accepted requirements. If a current contract lacks a relevant detail, retrieve the preserved source before implementing and reconcile the current contract. Partial replacements may remain in the working index until their still-valid portions are accounted for.
 
-### 4. Plan and implement against the spec
+Use [archive navigation](../archive/README.md) on demand. Do not automatically load the archive or treat every archived statement as obsolete. Dated historical sources retain original formatting (the Prettier ignore is scoped to those records); archive indexes/current contracts are formatted and Markdown file links remain checked. No source deletion, automatic intent derivation, automatic approval, Wiki generation or new search service is part of this workflow.
 
-Create a matching dated plan under `docs/plans/` for multi-step work. Link it from the spec. Implement in small slices, using acceptance criteria as the checklist. If implementation reveals a spec gap or an approved behavior change, pause that slice, update the spec and plan, and get approval for material changes before continuing.
+## Evaluation and adoption
 
-### 5. Update project knowledge with the change
-
-In the same change set, update every current canonical doc whose stated behavior or architecture changed: product overview/policy, domain or architecture pages, API contract docs, operations/deployment guidance, and relevant indexes. Update README claims when externally visible capabilities change. If no project knowledge page changes, state why in the spec. Add an ADR only for a durable architectural decision; do not create one for routine implementation details.
-
-### 6. Verify behavior and documentation
-
-Run targeted checks that cover the acceptance criteria and affected packages. Review the diff against the spec and confirm:
-
-- every acceptance criterion has code/test or manual evidence;
-- no implementation behavior was introduced outside the approved scope;
-- documented current behavior matches code and tests;
-- internal links resolve and changed docs are included;
-- user-facing claims remain accurate.
-
-Mark the spec Verified and update its “Last verified against code” date only after this review. Record the checks and any skipped platform checks in the implementation handoff.
-
-### 7. Keep it fresh after merge
-
-Any later behavior change touching a Verified spec must update that spec and related knowledge pages in the same PR. When a spec is replaced, mark it Superseded and link the successor. Do not leave a current-looking spec silently stale.
-
-## Pilot evaluation
-
-After the first feature change, review whether the flow caught ambiguities before coding, whether required docs were easy to identify, and whether the verification step found discrepancies. Simplify fields that did not help; add automation only for repeated, deterministic checks. A human still approves product intent and policy.
-
-## Not in the pilot
-
-- Automatically deriving business intent from code.
-- Automatically merging AI-generated spec/wiki changes.
-- Building a separate wiki site, semantic index, bot, or PR automation before a real need is demonstrated.
-- Requiring full design docs for questions, typo fixes, or low-risk maintenance.
+The user approved this lifecycle change on 2026-11-12 after the [spec/context comparison](../qa/2026-11-12-spec-usefulness-and-cleanup.md). That evidence supports selective reading and history separation in the measured cases; it does not establish an overall development-cost saving. The original spec-first pilot's approval/privacy boundaries remain. Skills are optional; durable artifacts stay under neutral repository paths.

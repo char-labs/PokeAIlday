@@ -30,7 +30,7 @@
 Pokerogue의 [배틀 시드 관리](https://github.com/pagefaultgames/pokerogue/blob/main/src/battle.ts)는
 참고 자료다. 코드를 복사하지 않았으며 세대 규칙은 기존 HGSS 정책과 서버 엔진을 유지한다.
 
-설계: [실전 PvP](../../specs/2026-11-05-pvp-durable-battle.md).
+설계: [실전 PvP](../../archive/specs/2026-11-05-pvp-durable-battle.md).
 운영: [실패와 보상](../../operations/pvp-recovery.md).
 
 신규 v3 경기의 특성은 [HGSS 특성 정책](abilities.md)을 따른다. 참가 시 확정한 서버 특성을 공통 전투 엔진에 전달하고 턴 결과와 함께 보존한다. 기존 특성 없는 경기 스냅샷에는 중간에 특성 효과를 추가하지 않는다.

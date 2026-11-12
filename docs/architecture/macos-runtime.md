@@ -23,9 +23,8 @@
 손상되거나 인증에 실패한 저장본은 정상 백업으로 복구하지만
 미지원 버전/온라인 저장을 자동 변환하지 않는다. CLI 기준점은 가져온 Mac의 값을 재사용하지 않는다.
 
-[승인 명세](../specs/2026-11-06-local-single-player-v010.md),
+[승인 명세](../archive/specs/2026-11-06-local-single-player-v010.md),
 [로컬 규칙과 범위](../domain/local-single-player.md)를 따른다.
-
 
 ## 책임
 
@@ -83,8 +82,7 @@ RGB 원본의 색상 프로필도 유지해 반투명 픽셀의 색 변환을 �
 누락된 이미지 경로의 negative cache는 이번 통합에 포함하지 않아 누락 시 리소스 조회가 반복될 수 있다.
 현재 제공되는 151종 animated front 리소스에는 이 누락 경로가 적용되지 않는다.
 
-관련 변경과 명령 결과는 [리팩토링 스펙](../specs/2026-11-06-responsibility-and-memory-refactor.md)에 기록한다.
-
+관련 변경과 명령 결과는 [리팩토링 스펙](../archive/specs/2026-11-06-responsibility-and-memory-refactor.md)에 기록한다.
 
 [전체 타임라인 입자·타이밍 검증](../qa/2026-11-09-hgss-frame-parity.md): SE 대기 시간의60→30Hz 단위 변환, 이동 방출기의 종료 순서, 곡선 시작 좌표, 회전 깊이·종료와 공중날기 초기 이동을 보정했다. 선정 장면의 모든 틱을 비교하며, 전체467개 기술의 픽셀 일치와 정확한 소리·울음 종료 시점은 여전히 검증 중이다.
 

@@ -10,12 +10,12 @@
 
 출처: https://github.com/pret/pokeheartgold , 고정 커밋 `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`.
 
-| 리소스 | 원본 | 현재 변환 결과 |
-| --- | --- | --- |
-| 기술 스크립트 | `a/0/1/0` | 467개, 17,605개 명령 |
-| 파티클 | `a/0/2/9` | 486개 SPA 중 스크립트가 사용하는419개, 텍스처1,370개 |
-| 2D 스프라이트 | `a/0/2/2`–`a/0/2/5` | 28개 리소스 조합, NANR 순서·셀 원점·팔레트 |
-| 배틀 배경 | `a/0/0/7` | 50개 그룹, 150개 타일맵 PNG |
+| 리소스        | 원본                | 현재 변환 결과                                       |
+| ------------- | ------------------- | ---------------------------------------------------- |
+| 기술 스크립트 | `a/0/1/0`           | 467개, 17,605개 명령                                 |
+| 파티클        | `a/0/2/9`           | 486개 SPA 중 스크립트가 사용하는419개, 텍스처1,370개 |
+| 2D 스프라이트 | `a/0/2/2`–`a/0/2/5` | 28개 리소스 조합, NANR 순서·셀 원점·팔레트           |
+| 배틀 배경     | `a/0/0/7`           | 50개 그룹, 150개 타일맵 PNG                          |
 
 수집: `scripts/collect-hgss-animation-assets.py`. 변환: `scripts/export-hgss-move-effects.py`, `scripts/export-hgss-sprite-effects.py`, `scripts/export-hgss-battle-backgrounds.py`. 앱 리소스는 `Resources/HGSSMoveEffects`, `HGSSMoveSprites`, `HGSSBattleBackgrounds`에 포함한다. SPA 인덱스를 기술ID로 추정하지 않는다.
 
@@ -52,7 +52,7 @@
 
 ## 후속 렌더링과 전투 피드백
 
-불투명 포켓몬 도형을 먼저 그리고 반투명 입자 도형을 원본 제출 순서로 처리하도록 수정했다. A3I5/A5I3 텍스처는 샘플 알파가31이어도 반투명 도형 단계에 속한다. 공통 능력치 상승·하락은 원본 NARC61 스크립트12·13을 사용한다. 실제 전투 적용과 검증은 [피드백 명세](2026-11-07-battle-feedback-and-experience.md)에 기록한다. 전체 기술의 원작 영상 프레임 일치와 음향은 아직 완료로 주장하지 않는다.
+불투명 포켓몬 도형을 먼저 그리고 반투명 입자 도형을 원본 제출 순서로 처리하도록 수정했다. A3I5/A5I3 텍스처는 샘플 알파가31이어도 반투명 도형 단계에 속한다. 공통 능력치 상승·하락은 원본 NARC61 스크립트12·13을 사용한다. 실제 전투 적용과 검증은 [피드백 명세](../archive/specs/2026-11-07-battle-feedback-and-experience.md)에 기록한다. 전체 기술의 원작 영상 프레임 일치와 음향은 아직 완료로 주장하지 않는다.
 
 ## Audio deferred — 2026-11-08 user decision
 
@@ -79,7 +79,6 @@ The [expanded original-reference audit](../qa/2026-11-09-original-frame-referenc
 The [actual combat-outcome audit](../qa/2026-11-09-hgss-combat-outcome-reference.md) observes agreement for selected miss/type-immunity gating and a confirmed failure for per-hit multi-hit presentation. The all-outcome acceptance checkbox remains open. This is observed implementation evidence, not a relaxation of approved original-behavior intent.
 
 The later [per-hit receipt correction](2026-11-09-hgss-multi-hit-playback.md) addresses that demonstrated fixed-two/variable aggregation failure with immutable per-hit state and one dialogue page. [Correction evidence](../qa/2026-11-09-hgss-multi-hit-playback.md) separates automated hit sequencing and native UI checks from still-open original pixel/timing parity.
-
 
 [전체 타임라인 입자·타이밍 검증](../qa/2026-11-09-hgss-frame-parity.md): SE 대기 시간의60→30Hz 단위 변환, 이동 방출기의 종료 순서, 곡선 시작 좌표, 회전 깊이·종료와 공중날기 초기 이동을 보정했다. 선정 장면의 모든 틱을 비교하며, 전체467개 기술의 픽셀 일치와 정확한 소리·울음 종료 시점은 여전히 검증 중이다.
 

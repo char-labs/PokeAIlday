@@ -1,0 +1,4 @@
+# Preserve historical source formatting; link checks and migration hashes still apply.
+# Archive indexes and current contracts remain formatted normally.
+docs/archive/specs/20*.md
+docs/archive/plans/20*.md

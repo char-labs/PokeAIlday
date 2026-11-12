@@ -2,49 +2,14 @@
 
 This repository uses a lightweight, tool-neutral agent workflow. `AGENTS.md` is the source of truth for repository boundaries and request handling. The harness uses the existing Makefile and CI rather than introducing another build orchestrator.
 
-Independent module follow-up work uses persistent after-commit events; see
-[module event operations](module-events.md). Keep primary state/receipts atomic,
-use idempotent version-aware consumers, and verify failure recovery and rollback.
-
-External API configuration uses immutable `@ConfigurationProperties` data classes
-registered by application scanning. Inject a prefix-scoped properties object instead
-of individual `@Value` strings. Keep existing keys, defaults and validation behavior;
-override `toString()` to redact secret-bearing configuration objects.
-The staged Kotlin/Java import guard also rejects `@Value(...)` injection to prevent
-regression to string-based individual property injection.
-
-Keep each top-level Kotlin type in its own matching file, including DTOs and
-repository interfaces. Controllers and filters delegate use cases to application
-services; SQL and database clients belong in infrastructure adapters. Services
-access persistence through repository contracts. `ApiSourceArchitectureTests`
-checks type/file naming and database-client placement without requiring a DB.
-
-Kotlin and Java imports must name individual types or members. Wildcard imports
-(including Java static wildcard imports) are prohibited. The pre-commit hook
-checks the staged contents of `.kt`, `.kts`, and `.java` files and rejects wildcard
-imports without changing files. Configure IDE imports to keep explicit imports
-even when many types from the same package are referenced.
-
-`make api-lint` runs Gradle `ktlintCheck` for Kotlin sources and build scripts.
-The API CI job and `make check` include this non-mutating check. API-local
-`.editorconfig` enables the no-wildcard-imports rule and prevents IntelliJ from
-collapsing imports. Do not run `ktlintFormat` on files owned by another active
-session. Existing style violations must be reported rather than automatically
-reformatting in-progress source files. Java remains covered by the staged import
-guard, since ktlint checks Kotlin only.
-
-The Gradle plugin is pinned to 14.2.0 and ktlint to 1.8.0. Its tool configurations
-keep Kotlin 2.2.21, matching the embedded parser, independently of the application's
-Spring-managed Kotlin version. Do not remove this isolation when updating the
-application Kotlin BOM. Initial adoption exposes existing source/test style debt;
-the check remains blocking, with no baseline or ignored failures hiding violations.
+Package-specific API rules live in [services/api/AGENTS.md](../../services/api/AGENTS.md): Kotlin file/import boundaries, typed configuration, jOOQ/JPA ownership, commit-time writes and CLOSED module/event contracts. API work must read that file; macOS/web tasks do not preload it. The existing staged guards and `make api-lint` remain unchanged.
 
 Agent skills, including Superpowers, can be used as optional workflow guidance. They are not project dependencies: durable specs, plans, and decisions live in the neutral `docs/specs/`, `docs/plans/`, and `docs/adr/` directories. The pre-commit hook rejects new project docs under `docs/superpowers/` and staged Markdown references to that path.
 
 ## Claude Code compatibility
 
 The root `CLAUDE.md` imports `AGENTS.md` using Claude's native import syntax.
-`apps/web/CLAUDE.md` imports its sibling `AGENTS.md` for package-specific rules.
+`apps/web/CLAUDE.md` and `services/api/CLAUDE.md` import their sibling `AGENTS.md` files for package-specific rules.
 Common rules remain in `AGENTS.md`; do not maintain a second copy in Claude files.
 This explicit bridge also works when a user-level `CLAUDE.md` prevents the default
 AGENTS.md fallback. Instructions can still be excluded by managed settings or
@@ -78,7 +43,7 @@ Start a new Claude Code session from the repository and check:
 1. `/memory`: the root `CLAUDE.md` and imported `AGENTS.md` are loaded.
 2. `/skills`: linked skills and the expected enabled Claude plugin skills appear.
 3. `/agents`: available built-in, user, project and plugin agents appear.
-4. When working on the web package, read a file there and confirm its nested instructions load.
+4. When working in web or API, confirm the corresponding nested CLAUDE/AGENTS instructions load; check the root and package scopes separately.
 
 Skill links and session visibility are different checks. If a requested name is
 missing from the session summary, inspect `.claude/skills/<name>/SKILL.md` and read
@@ -92,6 +57,14 @@ was not reported in that session's skill summary even though its link resolved;
 use the explicit-read fallback above. This check did not invoke workers, execute
 skill workflows, or prove that every external tool required by a skill is available.
 
+On 2026-11-12, a no-tools API-directory startup probe in both Codex and
+Claude Code identified `services/api/AGENTS.md` and its `@PackageInfo`,
+`DSLContext`, commit-time JPA-write and `@ConfigurationProperties` rules.
+Claude's normal setting-source discovery was retained; a probe with all setting
+sources disabled returned unknown instead. Do not infer package-memory loading
+from minimal/custom launch modes. This proves instruction visibility in the
+checked CLI sessions, not compliance during all future edits or tool availability.
+
 Agent workers must receive the relevant repository policy, scope, owned files,
 acceptance criteria, and checks. A worker's isolated context must not be assumed to
 contain its parent's conversation or to have invoked the same skills.
@@ -103,17 +76,17 @@ References: [instruction imports](https://code.claude.com/docs/en/memory),
 ## Request flow
 
 1. Classify the request as question/review, small change, multi-step behavior, visual work, or release/deployment.
-2. Inspect the relevant code, current docs, and any matching design or implementation plan. Establish acceptance criteria before editing.
+2. Use `docs/README.md` topic routes, inspect the current contract and code/tests, then any applicable ongoing spec/plan. Read archived evidence only when a requirement or provenance is missing. Establish acceptance criteria before editing.
 3. Choose the smallest useful workflow: direct change for a narrow task; a written checklist and incremental implementation for larger work; image generation and visual inspection for raster deliverables.
 4. Use one agent by default. Delegate only when authorized or when work is genuinely independent, and assign clear ownership.
 5. Run the relevant targeted check, inspect the diff, and report evidence and limitations.
 
-For the SDD pilot, behavior and domain-rule changes follow
-[`sdd-pilot.md`](sdd-pilot.md): an approved spec is the implementation contract,
-and affected current project knowledge is updated in the same change. The spec
-template is at [`../spec-template.md`](../spec-template.md).
-The pilot verifies freshness manually during review; it does not claim that code
-alone can recover product intent.
+New behavior/policy uses a short approved change spec under
+[`sdd-pilot.md`](sdd-pilot.md). Small fixes restore the existing approved contract
+without a new dated spec. Current contracts are updated in the same change;
+completed change records live in `docs/archive/` and are read on demand.
+The template is [`../spec-template.md`](../spec-template.md). Moving history does
+not promote incomplete verification or invalidate still-applicable requirements.
 
 ## Hooks
 
@@ -133,7 +106,7 @@ git config --local --unset core.hooksPath
 
 ## Existing validation commands
 
-- `make layout-check`: repository and workspace boundaries.
+- `make layout-check`: repository/workspace boundaries and local Markdown file links (URL/heading validity and semantic freshness remain review work).
 - `make web-build`: landing page build.
 - `make contract-lint`: OpenAPI contract lint.
 - `make api-test`: Kotlin API tests.

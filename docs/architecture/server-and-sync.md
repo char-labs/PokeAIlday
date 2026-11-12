@@ -13,8 +13,7 @@
 현재 macOS 기본 빌드는 서버 없는 로컬 싱글플레이 전용이다. 아래의 OAuth·동기화·서버 명령
 설계와 구현은 후속 온라인 모드용으로 보존한다. 로컬 저장을 온라인 저장으로 자동 복사하거나
 업로드하지 않는다. 로컬 기록은 향후 온라인 경기의 신뢰 근거가 아니다.
-자세한 경계는 [macOS 런타임](macos-runtime.md)과 [로컬 명세](../specs/2026-11-06-local-single-player-v010.md)를 따른다.
-
+자세한 경계는 [macOS 런타임](macos-runtime.md)과 [로컬 명세](../archive/specs/2026-11-06-local-single-player-v010.md)를 따른다.
 
 ## 보존된 서버 구현의 책임 (이행 전)
 
@@ -24,7 +23,7 @@ Spring Boot 서버는 GitHub 인증, 기기 세션, 활동 크레딧 중복 제�
 
 JPA aggregate는 공통 `BaseEntity`에서 생성·수정 시각과 `deleted_at` timestamp soft delete를 상속한다. ID와 `@Version`은 엔터티별로 선언한다. 엔터티 간 관계는 객체 참조 대신 ID 컬럼으로 저장하고, 조회는 `DSLContext`로 필요한 열만 join/projection한다. 데이터베이스 FK와 cascade는 사용하지 않으므로 use case가 참조의 존재·소유권을 검증하고 삭제 시 관련 데이터 생명주기를 명시적으로 처리한다. jOOQ 조회는 soft-deleted aggregate를 직접 제외한다.
 
-JPA Open Session in View는 비활성화한다. HTTP 응답은 DTO로 구성하며, 트랜잭션이 끝난 Hibernate 연결을 요청 종료까지 보유한 채 후속 jOOQ 조회용 연결을 기다리지 않게 한다. 관련 회귀와 부하 근거는 [PvP 용량 검증](../specs/2026-11-06-pvp-load-capacity.md)을 따른다.
+JPA Open Session in View는 비활성화한다. HTTP 응답은 DTO로 구성하며, 트랜잭션이 끝난 Hibernate 연결을 요청 종료까지 보유한 채 후속 jOOQ 조회용 연결을 기다리지 않게 한다. 관련 회귀와 부하 근거는 [PvP 용량 검증](../archive/specs/2026-11-06-pvp-load-capacity.md)을 따른다.
 
 ## 동기화 원칙
 
@@ -137,7 +136,7 @@ Save writes and commands acquire a shared local `ReentrantLock` through `GameSav
 
 Local locks coordinate one JVM. PostgreSQL transaction advisory locks and row locks remain for first-write and cross-instance correctness, alongside version checks and command receipts. Acquisition currently happens after transaction start, so waiting requests can occupy database connections. Virtual threads do not increase database or connection-pool capacity.
 
-Historical verification: 19 focused tests passed without failures or skips (virtual-thread execution and saturation, commit/rollback lock release, initial/update save races, duplicate commands, persistence rollback, event recovery and architecture). Kotlin lint and `git diff --check` passed. Module verification now checks both production and module-scoped test sources without name-based exclusions. Cross-module integration fixtures live outside the application base package under `com.pokeaildaytests`; they do not expand production module APIs. See [boundary consistency](../specs/2026-11-04-modulith-boundary-consistency.md). No claim of a global pinning audit or load-test capacity is made by these checks.
+Historical verification: 19 focused tests passed without failures or skips (virtual-thread execution and saturation, commit/rollback lock release, initial/update save races, duplicate commands, persistence rollback, event recovery and architecture). Kotlin lint and `git diff --check` passed. Module verification now checks both production and module-scoped test sources without name-based exclusions. Cross-module integration fixtures live outside the application base package under `com.pokeaildaytests`; they do not expand production module APIs. See [boundary consistency](../archive/specs/2026-11-04-modulith-boundary-consistency.md). No claim of a global pinning audit or load-test capacity is made by these checks.
 
 ## Typed save processing
 
@@ -147,7 +146,7 @@ The versioned JSONB save is now exposed and processed as explicit Kotlin snapsho
 
 The CLOSED `distribution` module owns OS/build release metadata and minimum-supported-build policy. Its named `api` contract exposes the typed update query. Game mutation gating defaults to disabled; authentication, reads and update checks remain accessible. See [app update operations](../operations/app-updates.md) and the [approved design](../specs/2026-11-05-app-update-design.md).
 
-날씨는 기존 공유 전장 스냅샷 `battle.weather(kind, remainingTurns)`에 보관한다. 실제 턴과 같은 트랜잭션에서만 기간·HP·명령 receipt를 갱신하며 재전송은 같은 결과를 반환한다. 연출은 명령 전 `initialWeather`부터 서버의 날씨 이벤트를 재생한다. 조회·폴링은 피해를 재실행하지 않는다. [날씨 규칙](../specs/2026-11-05-hgss-weather.md).
+날씨는 기존 공유 전장 스냅샷 `battle.weather(kind, remainingTurns)`에 보관한다. 실제 턴과 같은 트랜잭션에서만 기간·HP·명령 receipt를 갱신하며 재전송은 같은 결과를 반환한다. 연출은 명령 전 `initialWeather`부터 서버의 날씨 이벤트를 재생한다. 조회·폴링은 피해를 재실행하지 않는다. [날씨 규칙](../archive/specs/2026-11-05-hgss-weather.md).
 
 ## Game notifications and battle invitations
 
@@ -167,11 +166,11 @@ macOS의 첫 포켓몬 진입은 새 모험과 기존 모험 불러오기를 분
 
 빈 파티의 로컬 토큰 기준점은 로컬에 저장할 수 있으나 서버로 업로드하지 않는다. 확인 중 생성 차단, 초기화된 빈 저장으로 기존 저장을 덮어쓰는 UI 차단, 기존 서버 권한/충돌 선택 규칙을 함께 적용한다. 연결 상태는 `GameConnectionPhase`로 표시하고 현재 패널의 다시 확인은 저장·연결 확인에 한정한다. 알 수 없는 결과의 게임 명령을 새 ID로 재발행하지 않는다.
 
-획득 안내 대상 개체 UUID는 로컬 `first-pokemon-guide-id`로 보관한다. 완료/나중에 선택 또는 해당 개체가 없는 저장본으로 복원되면 폐기한다. 이는 클라이언트 안내 상태이며 게임 JSON/API에는 추가하지 않는다. [온보딩 스펙](../specs/2026-11-06-first-pokemon-onboarding.md).
+획득 안내 대상 개체 UUID는 로컬 `first-pokemon-guide-id`로 보관한다. 완료/나중에 선택 또는 해당 개체가 없는 저장본으로 복원되면 폐기한다. 이는 클라이언트 안내 상태이며 게임 JSON/API에는 추가하지 않는다. [온보딩 스펙](../archive/specs/2026-11-06-first-pokemon-onboarding.md).
 
 ## Desktop 동행 활동 (이전 클라이언트 호환)
 
-현재 macOS 앱은 전면 상태를 수집하거나 heartbeat를 보내지 않는다. 아래 서버 계약은 유지한다. [작업 반응 정책](../specs/2026-11-11-confirmed-agent-activity.md).
+현재 macOS 앱은 전면 상태를 수집하거나 heartbeat를 보내지 않는다. 아래 서버 계약은 유지한다. [작업 반응 정책](../archive/specs/2026-11-11-confirmed-agent-activity.md).
 
 `POST /v1/game/activity/desktop`은 인증된 기기에서 provider·활동 초·eventId와 선택적 조우 epochId를 받는다. 대화나 입력 내용은 받지 않는다. `desktop_activity`의 계정별 UTC 일일 합계·부분 시간·연속 기기/시각·최근 CLI 시각을 기존 세이브 잠금 안에서 jOOQ로 갱신한다. XP가 발생하면 기존 성장 서비스/JPA 세이브 및 명령 영수증과 같은 트랜잭션에 저장한다. 최초/오프라인/절전 간격을 보상하지 않는다. 이 카운터는 게임 초기화로 일일 상한을 우회하지 않도록 유지한다. 현재 일반 명령 영수증과 동일한 보존 정책을 사용하며 heartbeat는 최대 15초에 한 번 보낸다.
 

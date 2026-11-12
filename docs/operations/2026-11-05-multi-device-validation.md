@@ -1,6 +1,6 @@
 # 다기기 활동 검증 · 2026-11-05
 
-기준: [승인 스펙](../specs/2026-11-05-multi-device-activity-design.md), [구현 계획](../plans/2026-11-05-multi-device-activity.md).
+기준: [승인 스펙](../specs/2026-11-05-multi-device-activity-design.md), [구현 계획](../archive/plans/2026-11-05-multi-device-activity.md).
 
 ## 재현
 

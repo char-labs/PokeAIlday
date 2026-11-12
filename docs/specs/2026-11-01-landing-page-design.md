@@ -1,6 +1,6 @@
 # PokeAIlday 랜딩 페이지 설계
 
-> 현재 지원 범위는 [2026-11-11 작업 반응 정책](2026-11-11-confirmed-agent-activity.md)을 따른다. 일반 Claude Desktop·ChatGPT 대화는 측정하지 않는다.
+> 현재 지원 범위는 [2026-11-11 작업 반응 정책](../archive/specs/2026-11-11-confirmed-agent-activity.md)을 따른다. 일반 Claude Desktop·ChatGPT 대화는 측정하지 않는다.
 
 ## 의도
 
@@ -82,7 +82,7 @@ Release의 DMG 자산으로 이동한다. 이 방식은 소개 페이지 배포�
 - 본문: Claude Code와 Codex CLI의 **로컬 토큰 수**만 읽고, 사용량만큼
   경험치와 성장 이벤트를 만든다는 설명
 - 지원 고지: `Claude Desktop과 ChatGPT 앱의 일반 대화는 자동 측정하거나 XP로
-  반영하지 않습니다.`
+반영하지 않습니다.`
 - 주 CTA: `macOS용 DMG 다운로드`
 - 보조 CTA: `어떻게 작동하나요`
 - CTA 아래: `v{releaseVersion} · macOS 14 이상 · Apple Silicon 및 Intel`

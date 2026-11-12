@@ -34,14 +34,14 @@ The item-screen vertical budget is exactly `2 + 32 + 4 + 116 + 8 + 28 + 2 = 192`
 
 ## Small pixel corners
 
-The approved [pixel-corner refinement](../specs/2026-11-06-pixel-corners.md) uses `HGSS.Radius` and `HGSSFrame` for shared fills, outlines and masks. Values are internal points before the existing display scale:
+The approved [pixel-corner refinement](../archive/specs/2026-11-06-pixel-corners.md) uses `HGSS.Radius` and `HGSSFrame` for shared fills, outlines and masks. Values are internal points before the existing display scale:
 
-| Role | Token | Radius |
-| --- | --- | ---: |
-| Buttons, selected rows, item slots | control | 4pt |
-| Information panels, dialogue | panel | 4pt |
-| Game-panel outer bezel | shell | 8pt |
-| HP, EXP, download progress | bar | 2pt |
+| Role                               | Token   | Radius |
+| ---------------------------------- | ------- | -----: |
+| Buttons, selected rows, item slots | control |    4pt |
+| Information panels, dialogue       | panel   |    4pt |
+| Game-panel outer bezel             | shell   |    8pt |
+| HP, EXP, download progress         | bar     |    2pt |
 
 Corners use 2pt orthogonal steps rather than smooth arcs. Preserve dimensions, rectangular button hit areas and visible selection outlines. Original party artwork, Pokémon/item sprites and asymmetric battle HUD silhouettes are exceptions: retain their authored shapes. These small corners are a product adaptation, not a claim of ROM pixel equality.
 
@@ -62,7 +62,7 @@ Party sprites occupy an 80pt left pane, preserving the reference's name/HP-bar i
 
 Party cards use a 64×64pt Pokémon image in production and offscreen fixtures. Keep the Poké Ball mark inside the card's vertical content padding; a negative vertical offset makes it overlap the top frame at that image size.
 
-The normal shop uses the original all-offer paged grid and currency header, without the previous invented category toolbar. The bag shows only the app's supported pockets; it does not advertise nonexistent mechanics. Selected slots use a red outer edge with a white inset; absent entries use dotted outlines. There is one selected slot at a time. Item action overlays own mouse and keyboard input; left/up selects cancel and right/down selects the enabled action. Empty pockets retain pocket navigation and provide a keyboard-operable shop/return action. Dismissed notices do not replace the next item description. See the [item-action UX specification](../specs/2026-11-06-item-action-ux.md). Page/pocket changes reset selection. Removed inventory entries close their action panel.
+The normal shop uses the original all-offer paged grid and currency header, without the previous invented category toolbar. The bag shows only the app's supported pockets; it does not advertise nonexistent mechanics. Selected slots use a red outer edge with a white inset; absent entries use dotted outlines. There is one selected slot at a time. Item action overlays own mouse and keyboard input; left/up selects cancel and right/down selects the enabled action. Empty pockets retain pocket navigation and provide a keyboard-operable shop/return action. Dismissed notices do not replace the next item description. See the [item-action UX specification](../archive/specs/2026-11-06-item-action-ux.md). Page/pocket changes reset selection. Removed inventory entries close their action panel.
 
 The original DS could show descriptions on its other screen. This single-screen app uses a compact selection/action overlay, preserving the full grid's reference proportions. Purchase and recovery continue through existing server commands. The app menu/close controls in the header, representative-pet actions, PP pocket split and stat IV annotations are product extensions, not original HGSS widgets.
 
@@ -117,4 +117,4 @@ HP는 50% 초과 녹색, 20% 초과 황색, 그 이하는 적색이고 0이면 �
 
 선택된 포켓몬 아이콘은 원작의 y=-3/+1 논리 픽셀 점프를 반복한다. HP 0·상태 이상·
 비선택·동작 줄이기에서는 정지한다. HP에 따라 주기는 0.4/0.6/0.8초다.
-[아이콘 점프 spec](../specs/2026-11-05-party-icon-bounce.md)을 참조한다.
+[아이콘 점프 spec](../archive/specs/2026-11-05-party-icon-bounce.md)을 참조한다.

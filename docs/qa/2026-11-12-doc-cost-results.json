@@ -1,0 +1,1849 @@
+{
+  "scope": "controlled lookup only; API list estimate, not subscription invoice",
+  "source_sha256": {
+    "AGENTS.md": "6deb16c627cb4aad80036afcf5dc0e186deecc139529eee899022615a027068e",
+    "CLAUDE.md": "656f9842773f4254188f45b0898a1e046b66f13d4575b48d52d08a9a5dc2cb97",
+    "docs/README.md": "6e528fdfb65fef60392d124511be113654dab75d59b5485c8464c14ba8282758",
+    "docs/operations/sdd-pilot.md": "fab3619754d9e7f65644ba8f6c5410a3159eca2755d2bf1a759ffabdbc1b3e67",
+    "docs/specs/2026-11-10-web-localization.md": "0a3c757044fcd882882fd49597827ac9680d0692ba1b4fb14d0f1645fcd143fa",
+    "docs/plans/2026-11-10-web-localization.md": "98f267a3decc4ffe233f34b3586f73b37e48541490d0797574e1ee021e08ff5c",
+    "docs/specs/2026-11-11-confirmed-agent-activity.md": "87e826910beedd059c6a1157b4e1c1ba2652bd7d89ba9ef3c31c474a251655c6",
+    "docs/specs/2026-11-09-client-server-responsibilities.md": "3b681aba0a00e8fc6232a6a9750210991d1ad540207339c6607851aa5c1fac71",
+    "docs/adr/0002-local-game-and-online-services.md": "b0e407064aae885b9093398991c8bc306be9bc05ed059bff525bd2e943491ab1"
+  },
+  "rows": [
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "web-compile",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 1874,
+        "cache_creation_input_tokens": 10345,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 10345,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 966
+        }
+      },
+      "seconds": 17.775,
+      "list_cost_usd": 0.12056639999999999,
+      "cli_reported_cost_usd": 0.1205664,
+      "uncached_cost_usd": 0.085236,
+      "cached_cost_usd": 0.0398678,
+      "prompt_sha256": "20e3b632d822e83930047bab87b0cd8f1b2b91509ea4643c39496909b3ed9dbb"
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "web-compile-repair",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 1940,
+        "cache_creation_input_tokens": 9208,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 9208,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 1105
+        }
+      },
+      "seconds": 16.323,
+      "list_cost_usd": 0.1127904,
+      "cli_reported_cost_usd": 0.1127904,
+      "uncached_cost_usd": 0.082008,
+      "cached_cost_usd": 0.0409604,
+      "prompt_sha256": "ef862fc5edf869224770293b892827936e19a61cb129b5cedb948d429ed72318"
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "web-update",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 1293,
+        "cache_creation_input_tokens": 11215,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 11215,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 243
+        }
+      },
+      "seconds": 14.046,
+      "list_cost_usd": 0.11590639999999999,
+      "cli_reported_cost_usd": 0.11590639999999999,
+      "uncached_cost_usd": 0.077096,
+      "cached_cost_usd": 0.0284218,
+      "prompt_sha256": "85a3f2436a97229e8662dcba78f70c8aef0b1d992bb2dc2ac363be5c93cccc5d"
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "activity-compile",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 1002,
+        "cache_creation_input_tokens": 10307,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 10307,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 70
+        }
+      },
+      "seconds": 10.541,
+      "list_cost_usd": 0.1028224,
+      "cli_reported_cost_usd": 0.10282240000000001,
+      "uncached_cost_usd": 0.067644,
+      "cached_cost_usd": 0.0224202,
+      "prompt_sha256": "13d7b1e2fd13ae78d0c8b453468fcd9682291c6c5b94769d917bbc14e1cf0056"
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "activity-compile-repair",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2512,
+        "cache_creation_input_tokens": 9232,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 9232,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 1714
+        }
+      },
+      "seconds": 22.035,
+      "list_cost_usd": 0.12442239999999999,
+      "cli_reported_cost_usd": 0.12442240000000002,
+      "uncached_cost_usd": 0.093544,
+      "cached_cost_usd": 0.0524052,
+      "prompt_sha256": "9b51eb7d6796f937923c2ef375a7e0bb5bc800adac103ac35be4b1a8bc0843ba"
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "activity-update",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 1789,
+        "cache_creation_input_tokens": 11143,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 11143,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 214
+        }
+      },
+      "seconds": 16.935,
+      "list_cost_usd": 0.12525039999999998,
+      "cli_reported_cost_usd": 0.1252504,
+      "uncached_cost_usd": 0.086728,
+      "cached_cost_usd": 0.038327400000000005,
+      "prompt_sha256": "c41dba943068e992513f780364dc8449a322fc5caa3644042dc9e48914db6df1"
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "server-compile",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 1121,
+        "cache_creation_input_tokens": 12045,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 12045,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 78
+        }
+      },
+      "seconds": 11.441,
+      "list_cost_usd": 0.11910639999999999,
+      "cli_reported_cost_usd": 0.1191064,
+      "uncached_cost_usd": 0.076976,
+      "cached_cost_usd": 0.025147799999999998,
+      "prompt_sha256": "ba17d21b5553d6b724769ed2a9f64f6efc5234d9250c84a1e1495343a857746c"
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "server-compile-repair",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2515,
+        "cache_creation_input_tokens": 9343,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 9343,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 1505
+        }
+      },
+      "seconds": 21.165,
+      "list_cost_usd": 0.1253704,
+      "cli_reported_cost_usd": 0.1253704,
+      "uncached_cost_usd": 0.094048,
+      "cached_cost_usd": 0.052487400000000003,
+      "prompt_sha256": "b35d21777f689b88a73663c62ecd4e44454c11c092c7eafcff8ea8af2a2017ec"
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "server-compile-repair-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 3817,
+        "cache_creation_input_tokens": 9329,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 9329,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 3076
+        }
+      },
+      "seconds": 30.557,
+      "list_cost_usd": 0.1512984,
+      "cli_reported_cost_usd": 0.1512984,
+      "uncached_cost_usd": 0.120032,
+      "cached_cost_usd": 0.0785246,
+      "prompt_sha256": "e4ca00a27ac680d6fec805e5d77c78230c098989269b66c7e8176591251fc8ca"
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "server-update",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 1436,
+        "cache_creation_input_tokens": 12836,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 12836,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 191
+        }
+      },
+      "seconds": 13.357,
+      "list_cost_usd": 0.1317344,
+      "cli_reported_cost_usd": 0.1317344,
+      "uncached_cost_usd": 0.08644,
+      "cached_cost_usd": 0.031606,
+      "prompt_sha256": "786ec0770a2f6bafc71bdd35e329212c42f3b4e700a1f8cfa4236ac157f832d5"
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "web-baseline-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 115,
+        "cache_creation_input_tokens": 10398,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 10398,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        }
+      },
+      "seconds": 4.668,
+      "list_cost_usd": 0.0858104,
+      "cli_reported_cost_usd": 0.0858104,
+      "uncached_cost_usd": 0.050268,
+      "cached_cost_usd": 0.004698399999999999,
+      "prompt_sha256": "6c82526e1722b62469f01a63a783ebbd01b5d17e462058788608dec3f432c88e",
+      "topic": "web",
+      "arm": "baseline",
+      "repeat": 1,
+      "correct": true
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "web-wiki-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 115,
+        "cache_creation_input_tokens": 9212,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 9212,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        }
+      },
+      "seconds": 4.827,
+      "list_cost_usd": 0.0763224,
+      "cli_reported_cost_usd": 0.0763224,
+      "uncached_cost_usd": 0.045524,
+      "cached_cost_usd": 0.004461200000000001,
+      "prompt_sha256": "1ccbd7a186fb0ca201bc8ee06bcf1731f9d080508310def3158c538ec4fa8b64",
+      "topic": "web",
+      "arm": "wiki",
+      "repeat": 1,
+      "correct": true
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "activity-wiki-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 260,
+        "cache_creation_input_tokens": 9172,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 9172,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 121
+        }
+      },
+      "seconds": 5.419,
+      "list_cost_usd": 0.0789024,
+      "cli_reported_cost_usd": 0.0789024,
+      "uncached_cost_usd": 0.048264,
+      "cached_cost_usd": 0.007353200000000001,
+      "prompt_sha256": "665dea8f4c34f6df9ab1ba7129b4b3120dac15d89a5ef1dc0f26d66093a184b9",
+      "topic": "activity",
+      "arm": "wiki",
+      "repeat": 1,
+      "correct": true
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "activity-baseline-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 134,
+        "cache_creation_input_tokens": 10356,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 10356,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        }
+      },
+      "seconds": 4.241,
+      "list_cost_usd": 0.0858544,
+      "cli_reported_cost_usd": 0.08585440000000001,
+      "uncached_cost_usd": 0.05048,
+      "cached_cost_usd": 0.00507,
+      "prompt_sha256": "37f9dd31a5043838cfaa9716a67f8c2a9f9d2c0adf2ee42e86182ee3b49c252b",
+      "topic": "activity",
+      "arm": "baseline",
+      "repeat": 1,
+      "correct": true
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "server-baseline-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 138,
+        "cache_creation_input_tokens": 12113,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 12113,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        }
+      },
+      "seconds": 3.354,
+      "list_cost_usd": 0.0999904,
+      "cli_reported_cost_usd": 0.09999040000000001,
+      "uncached_cost_usd": 0.057588,
+      "cached_cost_usd": 0.0055014,
+      "prompt_sha256": "5eabd3bca1f8131a58b42c74b39e645ca62cbb7241c8b959cf26ca211da88aa6",
+      "topic": "server",
+      "arm": "baseline",
+      "repeat": 1,
+      "correct": true
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "server-wiki-1",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 138,
+        "cache_creation_input_tokens": 9134,
+        "cache_read_input_tokens": 1592,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 9134,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        }
+      },
+      "seconds": 3.879,
+      "list_cost_usd": 0.0761584,
+      "cli_reported_cost_usd": 0.0761584,
+      "uncached_cost_usd": 0.045672,
+      "cached_cost_usd": 0.0049056,
+      "prompt_sha256": "8d80c6b85cb2c231275b18baaac717060fc4e219b2e6bf8dd2b0080e3515b05f",
+      "topic": "server",
+      "arm": "wiki",
+      "repeat": 1,
+      "correct": true
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "web-wiki-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 110,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 10804,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        }
+      },
+      "seconds": 3.443,
+      "list_cost_usd": 0.0043688,
+      "cli_reported_cost_usd": 0.004368800000000001,
+      "uncached_cost_usd": 0.045424,
+      "cached_cost_usd": 0.004361200000000001,
+      "prompt_sha256": "1ccbd7a186fb0ca201bc8ee06bcf1731f9d080508310def3158c538ec4fa8b64",
+      "topic": "web",
+      "arm": "wiki",
+      "repeat": 2,
+      "correct": true
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "web-baseline-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 115,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 11990,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        }
+      },
+      "seconds": 4.223,
+      "list_cost_usd": 0.004706,
+      "cli_reported_cost_usd": 0.004706,
+      "uncached_cost_usd": 0.050268,
+      "cached_cost_usd": 0.004698399999999999,
+      "prompt_sha256": "6c82526e1722b62469f01a63a783ebbd01b5d17e462058788608dec3f432c88e",
+      "topic": "web",
+      "arm": "baseline",
+      "repeat": 2,
+      "correct": true
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "activity-baseline-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 136,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 11948,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        }
+      },
+      "seconds": 3.399,
+      "list_cost_usd": 0.005117600000000001,
+      "cli_reported_cost_usd": 0.005117600000000001,
+      "uncached_cost_usd": 0.05052,
+      "cached_cost_usd": 0.00511,
+      "prompt_sha256": "37f9dd31a5043838cfaa9716a67f8c2a9f9d2c0adf2ee42e86182ee3b49c252b",
+      "topic": "activity",
+      "arm": "baseline",
+      "repeat": 2,
+      "correct": true
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "activity-wiki-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 232,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 10764,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 98
+        }
+      },
+      "seconds": 4.655,
+      "list_cost_usd": 0.0068008,
+      "cli_reported_cost_usd": 0.0068008,
+      "uncached_cost_usd": 0.047704,
+      "cached_cost_usd": 0.006793200000000001,
+      "prompt_sha256": "665dea8f4c34f6df9ab1ba7129b4b3120dac15d89a5ef1dc0f26d66093a184b9",
+      "topic": "activity",
+      "arm": "wiki",
+      "repeat": 2,
+      "correct": true
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "server-wiki-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 138,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 10726,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        }
+      },
+      "seconds": 3.482,
+      "list_cost_usd": 0.0049132,
+      "cli_reported_cost_usd": 0.0049131999999999995,
+      "uncached_cost_usd": 0.045672,
+      "cached_cost_usd": 0.0049056,
+      "prompt_sha256": "8d80c6b85cb2c231275b18baaac717060fc4e219b2e6bf8dd2b0080e3515b05f",
+      "topic": "server",
+      "arm": "wiki",
+      "repeat": 2,
+      "correct": true
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "server-baseline-2",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 138,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 13705,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        }
+      },
+      "seconds": 3.71,
+      "list_cost_usd": 0.005509,
+      "cli_reported_cost_usd": 0.005509,
+      "uncached_cost_usd": 0.057588,
+      "cached_cost_usd": 0.0055014,
+      "prompt_sha256": "5eabd3bca1f8131a58b42c74b39e645ca62cbb7241c8b959cf26ca211da88aa6",
+      "topic": "server",
+      "arm": "baseline",
+      "repeat": 2,
+      "correct": true
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "web-baseline-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 140,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 11990,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        }
+      },
+      "seconds": 3.823,
+      "list_cost_usd": 0.005206,
+      "cli_reported_cost_usd": 0.0052060000000000006,
+      "uncached_cost_usd": 0.050768,
+      "cached_cost_usd": 0.0051984,
+      "prompt_sha256": "6c82526e1722b62469f01a63a783ebbd01b5d17e462058788608dec3f432c88e",
+      "topic": "web",
+      "arm": "baseline",
+      "repeat": 3,
+      "correct": true
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "web-wiki-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 110,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 10804,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        }
+      },
+      "seconds": 3.586,
+      "list_cost_usd": 0.0043688,
+      "cli_reported_cost_usd": 0.004368800000000001,
+      "uncached_cost_usd": 0.045424,
+      "cached_cost_usd": 0.004361200000000001,
+      "prompt_sha256": "1ccbd7a186fb0ca201bc8ee06bcf1731f9d080508310def3158c538ec4fa8b64",
+      "topic": "web",
+      "arm": "wiki",
+      "repeat": 3,
+      "correct": true
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "activity-wiki-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 248,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 10764,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 109
+        }
+      },
+      "seconds": 4.445,
+      "list_cost_usd": 0.0071208,
+      "cli_reported_cost_usd": 0.0071208,
+      "uncached_cost_usd": 0.048024,
+      "cached_cost_usd": 0.007113200000000001,
+      "prompt_sha256": "665dea8f4c34f6df9ab1ba7129b4b3120dac15d89a5ef1dc0f26d66093a184b9",
+      "topic": "activity",
+      "arm": "wiki",
+      "repeat": 3,
+      "correct": true
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "activity-baseline-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 139,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 11948,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        }
+      },
+      "seconds": 3.536,
+      "list_cost_usd": 0.0051776,
+      "cli_reported_cost_usd": 0.005177600000000001,
+      "uncached_cost_usd": 0.05058,
+      "cached_cost_usd": 0.00517,
+      "prompt_sha256": "37f9dd31a5043838cfaa9716a67f8c2a9f9d2c0adf2ee42e86182ee3b49c252b",
+      "topic": "activity",
+      "arm": "baseline",
+      "repeat": 3,
+      "correct": true
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "server-baseline-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 143,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 13705,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        }
+      },
+      "seconds": 4.181,
+      "list_cost_usd": 0.005609,
+      "cli_reported_cost_usd": 0.005609000000000001,
+      "uncached_cost_usd": 0.057688,
+      "cached_cost_usd": 0.0056013999999999994,
+      "prompt_sha256": "5eabd3bca1f8131a58b42c74b39e645ca62cbb7241c8b959cf26ca211da88aa6",
+      "topic": "server",
+      "arm": "baseline",
+      "repeat": 3,
+      "correct": true
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "key": "server-wiki-3",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 138,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 10726,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        }
+      },
+      "seconds": 3.737,
+      "list_cost_usd": 0.0049132,
+      "cli_reported_cost_usd": 0.0049131999999999995,
+      "uncached_cost_usd": 0.045672,
+      "cached_cost_usd": 0.0049056,
+      "prompt_sha256": "8d80c6b85cb2c231275b18baaac717060fc4e219b2e6bf8dd2b0080e3515b05f",
+      "topic": "server",
+      "arm": "wiki",
+      "repeat": 3,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "web-compile",
+      "usage": {
+        "input_tokens": 29272,
+        "output_tokens": 514,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 18
+      },
+      "seconds": 15.415,
+      "list_cost_usd": 0.040336800000000006,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.063684,
+      "cached_cost_usd": 0.0080672,
+      "prompt_sha256": "20e3b632d822e83930047bab87b0cd8f1b2b91509ea4643c39496909b3ed9dbb"
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "web-update",
+      "usage": {
+        "input_tokens": 23407,
+        "output_tokens": 467,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 14.253,
+      "list_cost_usd": 0.0281368,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.051484,
+      "cached_cost_usd": 0.007010700000000001,
+      "prompt_sha256": "5e7730a7743e1c29ca101d26bcee4410f8b5d1a888a49ccc23c77a36f4e2c189"
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "activity-compile",
+      "usage": {
+        "input_tokens": 22744,
+        "output_tokens": 462,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 15.98,
+      "list_cost_usd": 0.026760799999999998,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.050108,
+      "cached_cost_usd": 0.006894399999999999,
+      "prompt_sha256": "13d7b1e2fd13ae78d0c8b453468fcd9682291c6c5b94769d917bbc14e1cf0056"
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "activity-update",
+      "usage": {
+        "input_tokens": 23227,
+        "output_tokens": 445,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 13.217,
+      "list_cost_usd": 0.0275568,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.050904,
+      "cached_cost_usd": 0.0067727,
+      "prompt_sha256": "7179916fed27e2e9bf8159507abf52836a4975c4a1a3a645fdb61a8bc59869c7"
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "server-compile",
+      "usage": {
+        "input_tokens": 23789,
+        "output_tokens": 495,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 19.757,
+      "list_cost_usd": 0.0291808,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.052528,
+      "cached_cost_usd": 0.007328899999999999,
+      "prompt_sha256": "ba17d21b5553d6b724769ed2a9f64f6efc5234d9250c84a1e1495343a857746c"
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "server-update",
+      "usage": {
+        "input_tokens": 30691,
+        "output_tokens": 450,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 26
+      },
+      "seconds": 13.623,
+      "list_cost_usd": 0.042534800000000005,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.065882,
+      "cached_cost_usd": 0.0075691000000000005,
+      "prompt_sha256": "77e6c0b72e8412b5d9a3b7451f2838f095f244706227465d1488c1b25c4cdc86"
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "web-baseline-1",
+      "usage": {
+        "input_tokens": 29307,
+        "output_tokens": 72,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 7.682,
+      "list_cost_usd": 0.035986800000000006,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.059334,
+      "cached_cost_usd": 0.0036507,
+      "prompt_sha256": "6c82526e1722b62469f01a63a783ebbd01b5d17e462058788608dec3f432c88e",
+      "topic": "web",
+      "arm": "baseline",
+      "repeat": 1,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "web-wiki-1",
+      "usage": {
+        "input_tokens": 22184,
+        "output_tokens": 89,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 15
+      },
+      "seconds": 6.246,
+      "list_cost_usd": 0.021910799999999998,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.045258,
+      "cached_cost_usd": 0.0031084,
+      "prompt_sha256": "b58c116e3d4c76fedb79c61996f3e0e9bf7b159e26b0f884d0e286ba2a37eee0",
+      "topic": "web",
+      "arm": "wiki",
+      "repeat": 1,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "activity-wiki-1",
+      "usage": {
+        "input_tokens": 28528,
+        "output_tokens": 81,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 5.077,
+      "list_cost_usd": 0.0345188,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.057866,
+      "cached_cost_usd": 0.0036628000000000003,
+      "prompt_sha256": "f7ca8332d63a82cf81ba7516308fc3ee51bc0215a0e486dd405b6d716ebe0b6b",
+      "topic": "activity",
+      "arm": "wiki",
+      "repeat": 1,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "activity-baseline-1",
+      "usage": {
+        "input_tokens": 29155,
+        "output_tokens": 95,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 12
+      },
+      "seconds": 6.307,
+      "list_cost_usd": 0.0359128,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.05926,
+      "cached_cost_usd": 0.0038655,
+      "prompt_sha256": "37f9dd31a5043838cfaa9716a67f8c2a9f9d2c0adf2ee42e86182ee3b49c252b",
+      "topic": "activity",
+      "arm": "baseline",
+      "repeat": 1,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "server-baseline-1",
+      "usage": {
+        "input_tokens": 23834,
+        "output_tokens": 109,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 6.957,
+      "list_cost_usd": 0.0254108,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.048758,
+      "cached_cost_usd": 0.0034734,
+      "prompt_sha256": "5eabd3bca1f8131a58b42c74b39e645ca62cbb7241c8b959cf26ca211da88aa6",
+      "topic": "server",
+      "arm": "baseline",
+      "repeat": 1,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "server-wiki-1",
+      "usage": {
+        "input_tokens": 28574,
+        "output_tokens": 123,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 12
+      },
+      "seconds": 7.781,
+      "list_cost_usd": 0.0350308,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.058378,
+      "cached_cost_usd": 0.0040874,
+      "prompt_sha256": "0d04e3cce19bd1fca4c57c51b15703429767a79230bbffddaca9d5cd7f74eb66",
+      "topic": "server",
+      "arm": "wiki",
+      "repeat": 1,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "web-wiki-2",
+      "usage": {
+        "input_tokens": 28563,
+        "output_tokens": 93,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 19
+      },
+      "seconds": 6.602,
+      "list_cost_usd": 0.034708800000000005,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.058056,
+      "cached_cost_usd": 0.0037863000000000003,
+      "prompt_sha256": "b58c116e3d4c76fedb79c61996f3e0e9bf7b159e26b0f884d0e286ba2a37eee0",
+      "topic": "web",
+      "arm": "wiki",
+      "repeat": 2,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "web-baseline-2",
+      "usage": {
+        "input_tokens": 29307,
+        "output_tokens": 72,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 6.498,
+      "list_cost_usd": 0.035986800000000006,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.059334,
+      "cached_cost_usd": 0.0036507,
+      "prompt_sha256": "6c82526e1722b62469f01a63a783ebbd01b5d17e462058788608dec3f432c88e",
+      "topic": "web",
+      "arm": "baseline",
+      "repeat": 2,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "activity-baseline-2",
+      "usage": {
+        "input_tokens": 22776,
+        "output_tokens": 81,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 5.429,
+      "list_cost_usd": 0.0230148,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.046362,
+      "cached_cost_usd": 0.0030876,
+      "prompt_sha256": "37f9dd31a5043838cfaa9716a67f8c2a9f9d2c0adf2ee42e86182ee3b49c252b",
+      "topic": "activity",
+      "arm": "baseline",
+      "repeat": 2,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "activity-wiki-2",
+      "usage": {
+        "input_tokens": 28528,
+        "output_tokens": 92,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 9
+      },
+      "seconds": 6.086,
+      "list_cost_usd": 0.0346288,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.057976,
+      "cached_cost_usd": 0.0037728,
+      "prompt_sha256": "f7ca8332d63a82cf81ba7516308fc3ee51bc0215a0e486dd405b6d716ebe0b6b",
+      "topic": "activity",
+      "arm": "wiki",
+      "repeat": 2,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "server-wiki-2",
+      "usage": {
+        "input_tokens": 22195,
+        "output_tokens": 109,
+        "cached_input_tokens": 16384,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 6.835,
+      "list_cost_usd": 0.0143504,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.04548,
+      "cached_cost_usd": 0.0033095,
+      "prompt_sha256": "0d04e3cce19bd1fca4c57c51b15703429767a79230bbffddaca9d5cd7f74eb66",
+      "topic": "server",
+      "arm": "wiki",
+      "repeat": 2,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "server-baseline-2",
+      "usage": {
+        "input_tokens": 30213,
+        "output_tokens": 126,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 15
+      },
+      "seconds": 7.502,
+      "list_cost_usd": 0.038338800000000006,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.061686,
+      "cached_cost_usd": 0.0042813,
+      "prompt_sha256": "5eabd3bca1f8131a58b42c74b39e645ca62cbb7241c8b959cf26ca211da88aa6",
+      "topic": "server",
+      "arm": "baseline",
+      "repeat": 2,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "web-baseline-3",
+      "usage": {
+        "input_tokens": 29307,
+        "output_tokens": 72,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 5.913,
+      "list_cost_usd": 0.035986800000000006,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.059334,
+      "cached_cost_usd": 0.0036507,
+      "prompt_sha256": "6c82526e1722b62469f01a63a783ebbd01b5d17e462058788608dec3f432c88e",
+      "topic": "web",
+      "arm": "baseline",
+      "repeat": 3,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "web-wiki-3",
+      "usage": {
+        "input_tokens": 28563,
+        "output_tokens": 102,
+        "cached_input_tokens": 22784,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 28
+      },
+      "seconds": 6.316,
+      "list_cost_usd": 0.014856399999999999,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.058146,
+      "cached_cost_usd": 0.0038763,
+      "prompt_sha256": "b58c116e3d4c76fedb79c61996f3e0e9bf7b159e26b0f884d0e286ba2a37eee0",
+      "topic": "web",
+      "arm": "wiki",
+      "repeat": 3,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "activity-wiki-3",
+      "usage": {
+        "input_tokens": 28528,
+        "output_tokens": 81,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 6.855,
+      "list_cost_usd": 0.0345188,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.057866,
+      "cached_cost_usd": 0.0036628000000000003,
+      "prompt_sha256": "f7ca8332d63a82cf81ba7516308fc3ee51bc0215a0e486dd405b6d716ebe0b6b",
+      "topic": "activity",
+      "arm": "wiki",
+      "repeat": 3,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "activity-baseline-3",
+      "usage": {
+        "input_tokens": 29155,
+        "output_tokens": 96,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 13
+      },
+      "seconds": 6.586,
+      "list_cost_usd": 0.035922800000000005,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.05927,
+      "cached_cost_usd": 0.0038755,
+      "prompt_sha256": "37f9dd31a5043838cfaa9716a67f8c2a9f9d2c0adf2ee42e86182ee3b49c252b",
+      "topic": "activity",
+      "arm": "baseline",
+      "repeat": 3,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "server-baseline-3",
+      "usage": {
+        "input_tokens": 30213,
+        "output_tokens": 109,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 6.493,
+      "list_cost_usd": 0.0381688,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.061516,
+      "cached_cost_usd": 0.0041113,
+      "prompt_sha256": "5eabd3bca1f8131a58b42c74b39e645ca62cbb7241c8b959cf26ca211da88aa6",
+      "topic": "server",
+      "arm": "baseline",
+      "repeat": 3,
+      "correct": true
+    },
+    {
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "key": "server-wiki-3",
+      "usage": {
+        "input_tokens": 22195,
+        "output_tokens": 109,
+        "cached_input_tokens": 12288,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "seconds": 6.029,
+      "list_cost_usd": 0.022132799999999998,
+      "cli_reported_cost_usd": null,
+      "uncached_cost_usd": 0.04548,
+      "cached_cost_usd": 0.0033095,
+      "prompt_sha256": "0d04e3cce19bd1fca4c57c51b15703429767a79230bbffddaca9d5cd7f74eb66",
+      "topic": "server",
+      "arm": "wiki",
+      "repeat": 3,
+      "correct": true
+    }
+  ],
+  "summary": {
+    "claude": {
+      "topics": {
+        "web": {
+          "quality": {
+            "baseline": [
+              true,
+              true,
+              true
+            ],
+            "wiki": [
+              true,
+              true,
+              true
+            ]
+          },
+          "costs": {
+            "list_cost_usd": {
+              "median": {
+                "baseline": 0.005206,
+                "wiki": 0.0043688
+              },
+              "compile_plus_update": 0.3492632,
+              "break_even_lookups": 417.1801242236026,
+              "savings_by_lookups": {
+                "1": -66.92777564348829,
+                "3": -22.202048917915228,
+                "10": -6.548044563964657,
+                "30": -2.0754718914073504,
+                "100": -0.5100714560122934
+              }
+            },
+            "uncached_cost_usd": {
+              "median": {
+                "baseline": 0.050268,
+                "wiki": 0.045424
+              },
+              "compile_plus_update": 0.24434,
+              "break_even_lookups": 50.44178364987612,
+              "savings_by_lookups": {
+                "1": -4.764382907615183,
+                "3": -1.523885308082014,
+                "10": -0.38971114824540454,
+                "30": -0.06566138829208756,
+                "100": 0.047756027691573166
+              }
+            },
+            "cached_cost_usd": {
+              "median": {
+                "baseline": 0.004698399999999999,
+                "wiki": 0.004361200000000001
+              },
+              "compile_plus_update": 0.10925,
+              "break_even_lookups": 323.9916963226587,
+              "savings_by_lookups": {
+                "1": -23.180827515750046,
+                "3": -7.679096429990352,
+                "10": -2.25349054997446,
+                "30": -0.7033174413984908,
+                "100": -0.16075685339690127
+              }
+            }
+          }
+        },
+        "activity": {
+          "quality": {
+            "baseline": [
+              true,
+              true,
+              true
+            ],
+            "wiki": [
+              true,
+              true,
+              true
+            ]
+          },
+          "costs": {
+            "list_cost_usd": {
+              "median": {
+                "baseline": 0.0051776,
+                "wiki": 0.0071208
+              },
+              "compile_plus_update": 0.35249519999999995,
+              "break_even_lookups": null,
+              "savings_by_lookups": {
+                "1": -68.45611866501852,
+                "3": -23.068912237330036,
+                "10": -7.183389987639059,
+                "30": -2.6446693448702097,
+                "100": -1.0561171199011126
+              }
+            },
+            "uncached_cost_usd": {
+              "median": {
+                "baseline": 0.05052,
+                "wiki": 0.048024
+              },
+              "compile_plus_update": 0.247916,
+              "break_even_lookups": 99.32532051282031,
+              "savings_by_lookups": {
+                "1": -4.8578780680918445,
+                "3": -1.5863552388493005,
+                "10": -0.44132224861441016,
+                "30": -0.11416996569015558,
+                "100": 0.00033333333333351867
+              }
+            },
+            "cached_cost_usd": {
+              "median": {
+                "baseline": 0.00511,
+                "wiki": 0.007113200000000001
+              },
+              "compile_plus_update": 0.1131528,
+              "break_even_lookups": null,
+              "savings_by_lookups": {
+                "1": -22.53542074363992,
+                "3": -7.773150684931508,
+                "10": -2.606356164383562,
+                "30": -1.1301291585127204,
+                "100": -0.6134497064579258
+              }
+            }
+          }
+        },
+        "server": {
+          "quality": {
+            "baseline": [
+              true,
+              true,
+              true
+            ],
+            "wiki": [
+              true,
+              true,
+              true
+            ]
+          },
+          "costs": {
+            "list_cost_usd": {
+              "median": {
+                "baseline": 0.005609,
+                "wiki": 0.0049132
+              },
+              "compile_plus_update": 0.5275096,
+              "break_even_lookups": 758.1339465363611,
+              "savings_by_lookups": {
+                "1": -93.92294526653592,
+                "3": -31.22494800023771,
+                "10": -9.280648957033339,
+                "30": -3.010849230403518,
+                "100": -0.8164193260830808
+              }
+            },
+            "uncached_cost_usd": {
+              "median": {
+                "baseline": 0.057588,
+                "wiki": 0.045672
+              },
+              "compile_plus_update": 0.377496,
+              "break_even_lookups": 31.67975830815709,
+              "savings_by_lookups": {
+                "1": -6.348197541154407,
+                "3": -1.9781204417586995,
+                "10": -0.44859345697020214,
+                "30": -0.01158574703063131,
+                "100": 0.14136695144821843
+              }
+            },
+            "cached_cost_usd": {
+              "median": {
+                "baseline": 0.0055014,
+                "wiki": 0.0049056
+              },
+              "compile_plus_update": 0.1877658,
+              "break_even_lookups": 315.1490433031221,
+              "savings_by_lookups": {
+                "1": -34.022248882102744,
+                "3": -11.268549823681246,
+                "10": -3.3047551532337227,
+                "30": -1.0293852473915734,
+                "100": -0.23300578034682107
+              }
+            }
+          }
+        }
+      },
+      "aggregate_scenarios": {
+        "list_cost_usd": {
+          "1": {
+            "baseline": 0.0159926,
+            "wiki": 1.2456707999999999,
+            "savings": -76.89044933281642
+          },
+          "3": {
+            "baseline": 0.0479778,
+            "wiki": 1.2784764,
+            "savings": -25.647249352825682
+          },
+          "10": {
+            "baseline": 0.159926,
+            "wiki": 1.3932959999999999,
+            "savings": -7.71212935982892
+          },
+          "30": {
+            "baseline": 0.47977800000000004,
+            "wiki": 1.7213519999999998,
+            "savings": -2.5878093618298457
+          },
+          "100": {
+            "baseline": 1.5992600000000001,
+            "wiki": 2.869548,
+            "savings": -0.7942973625301701
+          }
+        },
+        "uncached_cost_usd": {
+          "1": {
+            "baseline": 0.15837600000000002,
+            "wiki": 1.008872,
+            "savings": -5.370106581805324
+          },
+          "3": {
+            "baseline": 0.475128,
+            "wiki": 1.287112,
+            "savings": -1.7089794750046305
+          },
+          "10": {
+            "baseline": 1.58376,
+            "wiki": 2.260952,
+            "savings": -0.42758498762438757
+          },
+          "30": {
+            "baseline": 4.75128,
+            "wiki": 5.043352,
+            "savings": -0.061472276944317894
+          },
+          "100": {
+            "baseline": 15.837600000000002,
+            "wiki": 14.781752000000001,
+            "savings": 0.06666717179370618
+          }
+        },
+        "cached_cost_usd": {
+          "1": {
+            "baseline": 0.015309799999999998,
+            "wiki": 0.42654860000000006,
+            "savings": -26.861147761564496
+          },
+          "3": {
+            "baseline": 0.045929399999999995,
+            "wiki": 0.4593086,
+            "savings": -9.000317879179786
+          },
+          "10": {
+            "baseline": 0.15309799999999998,
+            "wiki": 0.5739686,
+            "savings": -2.749027420345139
+          },
+          "30": {
+            "baseline": 0.459294,
+            "wiki": 0.9015686000000002,
+            "savings": -0.9629444321066685
+          },
+          "100": {
+            "baseline": 1.53098,
+            "wiki": 2.0481686000000003,
+            "savings": -0.3378153862232036
+          }
+        }
+      },
+      "observed_10_lookup_savings": -7.71212935982892,
+      "observed_10_lookup_savings_excluding_repairs": -4.498883233495491,
+      "all_answers_correct": true,
+      "gate_pass": false,
+      "experiment_list_cost_usd": 1.7961172
+    },
+    "codex": {
+      "topics": {
+        "web": {
+          "quality": {
+            "baseline": [
+              true,
+              true,
+              true
+            ],
+            "wiki": [
+              true,
+              true,
+              true
+            ]
+          },
+          "costs": {
+            "list_cost_usd": {
+              "median": {
+                "baseline": 0.035986800000000006,
+                "wiki": 0.021910799999999998
+              },
+              "compile_plus_update": 0.06847360000000001,
+              "break_even_lookups": 4.864563796533104,
+              "savings_by_lookups": {
+                "1": -1.511598697300121,
+                "3": -0.24310395293088916,
+                "10": 0.20086920759834181,
+                "30": 0.327718682035265,
+                "100": 0.37211599808818807
+              }
+            },
+            "uncached_cost_usd": {
+              "median": {
+                "baseline": 0.059334,
+                "wiki": 0.058056
+              },
+              "compile_plus_update": 0.115168,
+              "break_even_lookups": 90.11580594679226,
+              "savings_by_lookups": {
+                "1": -1.9194728149121922,
+                "3": -0.6254648824170517,
+                "10": -0.17256210604375255,
+                "30": -0.043161312794238293,
+                "100": 0.002128964843091663
+              }
+            },
+            "cached_cost_usd": {
+              "median": {
+                "baseline": 0.0036507,
+                "wiki": 0.0037863000000000003
+              },
+              "compile_plus_update": 0.015077900000000002,
+              "break_even_lookups": null,
+              "savings_by_lookups": {
+                "1": -4.1672829868244445,
+                "3": -1.4138567032806493,
+                "10": -0.45015750404032073,
+                "30": -0.17481487568594134,
+                "100": -0.07844495576190869
+              }
+            }
+          }
+        },
+        "activity": {
+          "quality": {
+            "baseline": [
+              true,
+              true,
+              true
+            ],
+            "wiki": [
+              true,
+              true,
+              true
+            ]
+          },
+          "costs": {
+            "list_cost_usd": {
+              "median": {
+                "baseline": 0.0359128,
+                "wiki": 0.0345188
+              },
+              "compile_plus_update": 0.054317599999999994,
+              "break_even_lookups": 38.96527977044477,
+              "savings_by_lookups": {
+                "1": -1.4736695551446837,
+                "3": -0.46534568918788466,
+                "10": -0.11243233610300507,
+                "30": -0.011599949507325347,
+                "100": 0.023691385801162812
+              }
+            },
+            "uncached_cost_usd": {
+              "median": {
+                "baseline": 0.05926,
+                "wiki": 0.057866
+              },
+              "compile_plus_update": 0.10101199999999999,
+              "break_even_lookups": 72.4619799139168,
+              "savings_by_lookups": {
+                "1": -1.6810327370907863,
+                "3": -0.5446619417257286,
+                "10": -0.1469321633479581,
+                "30": -0.0332950838114523,
+                "100": 0.006477894026324704
+              }
+            },
+            "cached_cost_usd": {
+              "median": {
+                "baseline": 0.0038655,
+                "wiki": 0.0036628000000000003
+              },
+              "compile_plus_update": 0.0136671,
+              "break_even_lookups": 67.42525900345349,
+              "savings_by_lookups": {
+                "1": -3.483223386366576,
+                "3": -1.1261156383391544,
+                "10": -0.30112792652955633,
+                "30": -0.06541715172681428,
+                "100": 0.017081619454145547
+              }
+            }
+          }
+        },
+        "server": {
+          "quality": {
+            "baseline": [
+              true,
+              true,
+              true
+            ],
+            "wiki": [
+              true,
+              true,
+              true
+            ]
+          },
+          "costs": {
+            "list_cost_usd": {
+              "median": {
+                "baseline": 0.0381688,
+                "wiki": 0.022132799999999998
+              },
+              "compile_plus_update": 0.0717156,
+              "break_even_lookups": 4.472162634073334,
+              "savings_by_lookups": {
+                "1": -1.458772610089916,
+                "3": -0.20616838884114785,
+                "10": 0.23224308859592147,
+                "30": 0.3575035107207982,
+                "100": 0.4013446584645052
+              }
+            },
+            "uncached_cost_usd": {
+              "median": {
+                "baseline": 0.061516,
+                "wiki": 0.04548
+              },
+              "compile_plus_update": 0.11840999999999999,
+              "break_even_lookups": 7.384010975305561,
+              "savings_by_lookups": {
+                "1": -1.6641849274985367,
+                "3": -0.38094154366343735,
+                "10": 0.06819364067884781,
+                "30": 0.1965179790623578,
+                "100": 0.24143149749658632
+              }
+            },
+            "cached_cost_usd": {
+              "median": {
+                "baseline": 0.0041113,
+                "wiki": 0.0033095
+              },
+              "compile_plus_update": 0.014898,
+              "break_even_lookups": 18.580693439760537,
+              "savings_by_lookups": {
+                "1": -3.428647872935568,
+                "3": -1.0128669763821665,
+                "10": -0.16734366258847588,
+                "30": 0.07423442706686456,
+                "100": 0.15878675844623358
+              }
+            }
+          }
+        }
+      },
+      "aggregate_scenarios": {
+        "list_cost_usd": {
+          "1": {
+            "baseline": 0.11006840000000001,
+            "wiki": 0.2730692,
+            "savings": -1.4809046011389282
+          },
+          "3": {
+            "baseline": 0.33020520000000003,
+            "wiki": 0.430194,
+            "savings": -0.30280807207154825
+          },
+          "10": {
+            "baseline": 1.1006840000000002,
+            "wiki": 0.9801308,
+            "savings": 0.10952571310203496
+          },
+          "30": {
+            "baseline": 3.302052,
+            "wiki": 2.5513788,
+            "savings": 0.2273353660087727
+          },
+          "100": {
+            "baseline": 11.00684,
+            "wiki": 8.0507468,
+            "savings": 0.268568744526131
+          }
+        },
+        "uncached_cost_usd": {
+          "1": {
+            "baseline": 0.18011,
+            "wiki": 0.495992,
+            "savings": -1.753828216090167
+          },
+          "3": {
+            "baseline": 0.54033,
+            "wiki": 0.8187960000000001,
+            "savings": -0.5153628338237746
+          },
+          "10": {
+            "baseline": 1.8011,
+            "wiki": 1.94861,
+            "savings": -0.08189995003053685
+          },
+          "30": {
+            "baseline": 5.4033,
+            "wiki": 5.1766499999999995,
+            "savings": 0.04194658819610242
+          },
+          "100": {
+            "baseline": 18.011000000000003,
+            "wiki": 16.47479,
+            "savings": 0.08529287657542639
+          }
+        },
+        "cached_cost_usd": {
+          "1": {
+            "baseline": 0.0116275,
+            "wiki": 0.0544016,
+            "savings": -3.6787013545474094
+          },
+          "3": {
+            "baseline": 0.034882500000000004,
+            "wiki": 0.07591880000000001,
+            "savings": -1.1764151078621086
+          },
+          "10": {
+            "baseline": 0.116275,
+            "wiki": 0.151229,
+            "savings": -0.30061492152225333
+          },
+          "30": {
+            "baseline": 0.34882500000000005,
+            "wiki": 0.366401,
+            "savings": -0.05038629685372298
+          },
+          "100": {
+            "baseline": 1.16275,
+            "wiki": 1.119503,
+            "savings": 0.03719372178026237
+          }
+        }
+      },
+      "observed_10_lookup_savings": 0.10952571310203496,
+      "observed_10_lookup_savings_excluding_repairs": 0.10952571310203496,
+      "all_answers_correct": true,
+      "gate_pass": false,
+      "experiment_list_cost_usd": 0.7458924
+    }
+  },
+  "decision": {
+    "adopt": false,
+    "reason": "Neither vendor passes the preregistered 20% net-savings gate at ten lookups per topic; full development A/B not started.",
+    "implementation_quality_verified": false,
+    "invoice_savings_verified": false
+  },
+  "pricing": {
+    "as_of": "2026-11-12",
+    "currency": "USD",
+    "claude_opus_5_5_per_million": {
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2,
+      "cache_write_1h": 8,
+      "cache_write_5m": 5
+    },
+    "gpt_6_1_sol_standard_per_million": {
+      "uncached_input": 2,
+      "cached_input": 0.1,
+      "output": 10
+    },
+    "sources": [
+      "https://platform.claude.com/docs/en/about-claude/pricing",
+      "https://developers.openai.com/api/docs/pricing.md"
+    ]
+  },
+  "smoke": {
+    "claude_list_cost_usd": 0.0137738,
+    "codex_standard_estimate_usd": 0.0112848,
+    "included_in_treatment_comparison": false
+  },
+  "total_experiment_list_estimate_usd": 2.5670681999999996,
+  "repository_head": "577e40af16cb4d619b11c83dc6ba3fcb20d8688c"
+}

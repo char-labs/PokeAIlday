@@ -1,55 +1,35 @@
 # PokeAIlday 문서
 
-처음 합류했다면 [새 개발자 온보딩](guides/developer-onboarding.md)부터 읽는다. 앱 소개·사용 흐름·현재 구현 범위·장기 후속 작업·제약을 정리했다.
+작업 주제에 맞는 현재 계약과 코드/테스트부터 확인한다. 새 합류자는 [온보딩](guides/developer-onboarding.md)을 사용한다. spec/plan 전체나 완료 이력을 미리 읽지 않는다. 승인 의도와 실제 구현이 다르면 근거를 구분해 해결한다.
 
-## 초기 제품 가치 측정 후속 작업
+## 현재 계약 찾기
 
-- [초기 제품 가치 지표와 이벤트 분석](specs/2026-11-09-product-value-metrics.md) — 첫 가치 경험·다음 주 재방문·주간 이용일·보상 확인을 먼저 측정한다. 조우/재도전은 후속이며, 계측·Mixpanel 연동은 아직 구현하지 않았다.
+| 작업 주제                 | 먼저 읽을 현재 문서                                                                                                                                                                           |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 기본 앱·키보드·파티·도구  | [macOS 조작 가이드](guides/macos-controls.md), [HGSS 디자인](design/hgss-interface.md)                                                                                                        |
+| 작업 감지·토큰→XP         | [성장·작업 반응](domain/progression.md), [실행/스캔 수명](architecture/macos-runtime.md)                                                                                                      |
+| 로컬 전투·조우·교대·학습  | [로컬 모험](domain/local-single-player.md), [기술 지원 범위](domain/local-move-support.md), [전투 인덱스](domain/battle/README.md)                                                            |
+| 관장전·배지·야생 풀       | [체육관/출현의 모드별 범위](domain/battle/kanto-gyms-and-encounters.md)                                                                                                                       |
+| 앱/웹/API 책임과 통신     | [모노레포](architecture/monorepo.md), [서버·동기화](architecture/server-and-sync.md), [ADR-0002](adr/0002-local-game-and-online-services.md), [API 계약](../packages/api-contracts/README.md) |
+| API 구현·트랜잭션·모듈    | [API 지침](../services/api/AGENTS.md), [모듈 경계](architecture/modulith.md), [이벤트](operations/module-events.md), [typed state](architecture/typed-game-state.md)                          |
+| 웹 페이지                 | [웹 제품 계약](../apps/web/PRODUCT.md), [웹 디자인](../apps/web/DESIGN.md), [웹 지침](../apps/web/AGENTS.md)                                                                                  |
+| 제품 범위·개인정보·미결정 | [제품 개요](product/overview.md), [정책/백로그](PRODUCT_POLICY_BACKLOG.md)                                                                                                                    |
+| 운영·공개 배포            | [비공개 사전 점검](operations/private-repository-preflight.md), [앱 업데이트](operations/app-updates.md), [용량/비용](operations/capacity-and-cost.md), [Railway](../infra/railway/README.md) |
 
-## 최신 책임 결정과 온라인 설계
+문서 제목/파일명으로 후보를 좁힌 뒤 관련 절을 읽는다. 기본 로컬 앱, 보존된 서버 구현, 승인된 미래 온라인 정책을 섞지 않는다. 온라인 역할 분담은 승인됐지만 상세 구현과 동기화 A/B는 미결정이며 기본 앱은 여전히 로컬 전용이다.
 
-- [클라이언트·서버 책임 명세](specs/2026-11-09-client-server-responsibilities.md) — 승인: 싱글플레이는 클라이언트, 계정·PvP·교환·세이브/동기화는 서버. 로컬 포켓몬을 캐주얼 온라인에 사용한다.
-- [서버 구현 초안](specs/2026-11-09-online-services-design.md) — 미승인 세부 설계. 저장본 선택(A)과 동시 진행 합산(B)을 모두 검토 중이다.
-- [ADR-0002](adr/0002-local-game-and-online-services.md) — 기존 서버 이관 목표의 부분 대체. 현재 앱의 온라인 기능 활성화/구현 완료를 의미하지 않는다.
+## 진행·승인·검토 작업
 
-이 디렉터리는 제품의 현재 결정과 구현 근거의 단일 진입점이다.
+- [작업 spec 인덱스](specs/README.md) — 명시된 설계 상태와 적용 범위 검토 대상을 구분한다.
+- [진행·검토 plan 인덱스](plans/README.md) — 해당 작업 체크리스트만 확인한다.
+- [온라인 책임 명세](specs/2026-11-09-client-server-responsibilities.md) · [미승인 상세 설계](specs/2026-11-09-online-services-design.md).
+- [제품 가치 측정 명세](specs/2026-11-09-product-value-metrics.md) — 방향의 승인과 실제 계측/분석 구현 상태는 구분한다.
 
-| 영역           | 문서                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 사용 가이드    | [macOS 펫 화면·키보드 조작](guides/macos-controls.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| UI·디자인      | [HGSS 디자인 시스템](design/hgss-interface.md), [게임 패널 외곽](specs/2026-11-04-pixel-game-panel.md), [키보드 조작 스펙](specs/2026-11-04-game-keyboard.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| 제품           | [개요](product/overview.md), [정책·백로그](PRODUCT_POLICY_BACKLOG.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| 아키텍처       | [모노레포](architecture/monorepo.md), [macOS 상태·메모리](architecture/macos-runtime.md), [모듈러 모놀리스](architecture/modulith.md), [서버·동기화](architecture/server-and-sync.md), [타입 기반 게임 상태](architecture/typed-game-state.md), [서버 소유 게임 정책](specs/2026-11-03-server-owned-game-policy-design.md), [계정·세이브 동기화 스펙](specs/2026-11-03-github-account-game-save-sync-design.md), [포켓몬 보유 한도](specs/2026-11-03-pokemon-roster-limit-design.md), [전투 통신](architecture/battle-networking.md), [DDD·이벤트 스토밍 설계](specs/2026-11-03-server-ddd-event-storming-design.md) |
-| 도메인         | [XP·진행](domain/progression.md), [전투 인덱스](domain/battle/README.md), [HGSS 확률·규칙 정책](domain/battle/hgss-probability-policy.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| 운영           | [용량·비용](operations/capacity-and-cost.md), [Railway 배포](../infra/railway/README.md), [API 계약](../packages/api-contracts/README.md), [영속 모듈 이벤트](operations/module-events.md), [deprecated API 점검](operations/2026-11-04-deprecated-api-audit.md)                                                                                                                                                                                                                                                                                                                                                     |
-| 개발 절차      | [에이전트 하네스](operations/agent-development-harness.md), [SDD 시범 절차](operations/sdd-pilot.md), [기능 스펙 템플릿](spec-template.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| 공개·배포 준비 | [비공개 사전 점검](operations/private-repository-preflight.md), [후속 작업 체크리스트](plans/2026-11-04-prepublication-follow-ups.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| 결정           | [ADR-0001](adr/0001-server-platform.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| 설계 스펙      | [스펙 목록](specs/)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| 구현 계획      | [계획 목록](plans/)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+## 개발 절차와 증거
 
-기존 [랜딩 설계](specs/2026-11-01-landing-page-design.md)와 [HGSS 진화 참고](HGSS_EVOLUTION_REFERENCE.md)는 각각 웹·게임 데이터 작업의 참조 문서로 유지한다.
+- [짧은 변경 spec·현재 계약 절차](operations/sdd-pilot.md), [템플릿](spec-template.md), [에이전트 하네스](operations/agent-development-harness.md).
+- [변경·검증 이력](archive/README.md) — 승인 출처, 누락된 요구, 회귀 또는 당시 한계를 확인할 때만 연다. 보관은 요구사항 폐기가 아니다.
+- [Spec 유무·컨텍스트·정리 진단](qa/2026-11-12-spec-usefulness-and-cleanup.md), [Wiki 조회 비용 실험](qa/2026-11-12-doc-cost-decision.md) — 측정 당시 스냅샷과 한계를 보존한다. 일반 개발 비용 절감률로 해석하지 않는다.
+- [HGSS 프레임 대조 증거](qa/2026-11-09-hgss-frame-parity.md), [진행 중 원본 프레임 범위](specs/2026-11-09-hgss-frame-parity.md), [진화 자료](HGSS_EVOLUTION_REFERENCE.md).
 
-- [macOS 앱 업데이트 운영](operations/app-updates.md)
-
-- [HGSS 날씨·턴 종료 효과](specs/2026-11-05-hgss-weather.md)
-- [게임 알림 동작과 검증 경계](operations/game-notifications.md)
-- [배틀 신청 정책](domain/battle/invitations.md)
-- [상대 포켓몬 기술 선택 정책](domain/battle/opponent-move-selection.md)
-- [HGSS 특성 정책](domain/battle/abilities.md) · [특성 구현 스펙](specs/2026-11-06-battle-abilities.md)
-
-- [Desktop 동행 성장](specs/2026-11-06-desktop-companion-growth.md)
-
-- [관동 8체육관·배지별 야생 출현](domain/battle/kanto-gyms-and-encounters.md)
-
-- [잦은 야생 조우와 Desktop 연동](specs/2026-11-06-frequent-wild-encounters.md)
-
-- [스타팅 가방 선택 화면](specs/2026-11-06-starter-briefcase.md)
-- [첫 포켓몬 선택 이후 UX 후속 작업](plans/2026-11-06-first-pokemon-ux-follow-up.md)
-- [첫 포켓몬 온보딩과 연결 상태](specs/2026-11-06-first-pokemon-onboarding.md)
-
-- [첫 포켓몬 입력·등장 연출](specs/2026-11-06-starter-interaction-polish.md) — 확인 대기, 호버, 미확정 후보 유지.
-
-- [HGSS 전체 타임라인 입자·프레임 비교](qa/2026-11-09-hgss-frame-parity.md) — 관측 상태 일치와 화면 픽셀 일치의 검증 경계.
-
-- [관장전 승리 상금과 지급 대화](specs/2026-11-09-hgss-gym-prize-money.md) — 현재 파티에 HGSS 분류별 계산식 적용, 별도 지급 페이지와 원문 대조 범위.
+승인/검증이 불명확한 기록은 날짜만 보고 완료로 이동하지 않는다. 현재 계약에 없는 중요한 조건은 관련 이력에서 확인하고 계약을 보완한 뒤 구현한다.

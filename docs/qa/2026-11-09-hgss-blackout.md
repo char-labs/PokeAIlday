@@ -1,6 +1,6 @@
 # Party defeat / blackout QA
 
-[Spec](../specs/2026-11-09-hgss-blackout.md).
+[Spec](../archive/specs/2026-11-09-hgss-blackout.md).
 
 ## Source analysis
 

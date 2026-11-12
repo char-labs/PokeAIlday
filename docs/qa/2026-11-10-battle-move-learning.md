@@ -30,4 +30,4 @@ Final Debug build succeeded. The installed `~/Applications/PokeAIlday.app` execu
 
 ## Subsequent UI correction
 
-The earlier map10 artwork claim was incorrect. Source table `_021039B8` identifies map10 as the ribbons page and learning as maps19/18, with description pane21. The [move-learning UI repair](../specs/2026-11-11-hgss-move-learning-ui.md) supersedes those earlier visual captures and adds native replacement-keyboard and complete battle-shell coverage.
+The earlier map10 artwork claim was incorrect. Source table `_021039B8` identifies map10 as the ribbons page and learning as maps19/18, with description pane21. The [move-learning UI repair](../archive/specs/2026-11-11-hgss-move-learning-ui.md) supersedes those earlier visual captures and adds native replacement-keyboard and complete battle-shell coverage.

@@ -1,6 +1,6 @@
 # HGSS 특성 구현 계획
 
-승인: 사용자가 2026-11-06 기존 보유 개체도 한 번 자동 배정하는 추천 설계를 승인했다. [설계](../specs/2026-11-06-battle-abilities.md)를 따른다. 현재 checkout을 사용하며 앱 직접 실행·커밋/푸시는 하지 않는다.
+승인: 사용자가 2026-11-06 기존 보유 개체도 한 번 자동 배정하는 추천 설계를 승인했다. [설계](../archive/specs/2026-11-06-battle-abilities.md)를 따른다. 현재 checkout을 사용하며 앱 직접 실행·커밋/푸시는 하지 않는다.
 
 1. PokeAPI 고정 CSV와 과거 슬롯 이력을 처리하는 재현 가능한 importer/reference 및 새 불변 `hgss-battle-v3` migration을 추가한다. 현재 V14는 이미 PvP가 사용하므로 V15부터 사용한다. catalog typed ability/slot/sound 정보를 검증하며 v1/v2는 default empty로 읽고 보존한다.
 2. pure Battle 특성 규칙을 추가한다. 실행과 예상 피해/보조 기술 평가에 공유하고, 흡수/강화/급소 방지/틀깨기/건조피부 날씨 및 typed 발동 이벤트를 검증한다. CombatantState의 optional trait를 v3에서만 구성해 기존 전투/기존 PvP match는 비활성 상태를 유지한다.

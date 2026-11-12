@@ -6,7 +6,7 @@
 
 **Tech Stack:** Swift 6, Swift Testing, SwiftUI, Tuist macOS targets.
 
-**Spec:** `../specs/2026-11-03-hgss-capture-status-and-gym-result-design.md`
+**Spec:** `../archive/specs/2026-11-03-hgss-capture-status-and-gym-result-design.md`
 
 ## Global Constraints
 

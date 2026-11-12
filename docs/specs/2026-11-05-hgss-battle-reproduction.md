@@ -65,4 +65,4 @@ Verification: Verified — macOS 전체 99개 테스트, 앱 빌드, 리소스 4
 - 서버/DB 규칙은 변경하지 않아 API 테스트는 이번 UI 변경에서 재실행하지 않았다. UI EXP 표시는 기존 토큰 성장 값을 사용한다.
 - 생성 파일은 `docs/generated/hgss-audit/hgss-battle-main.png`, `hgss-battle-moves.png`, `hgss-battle-compact-panel.png`, `hgss-battle-reproduction.gif`다. `hgss-link-fixture.png`는 미연결 PvP 표시 예시다.
 
-2026-11-05 날씨 후속: [날씨 스펙](2026-11-05-hgss-weather.md)에 따라 기존 전장 안에 쾌청/비/모래바람/싸라기눈을 표현한다. 서버 HP·기간만 재생하며 Reduce Motion은 정적 색조로 표현한다. 새 상태 패널이나 조작 버튼은 추가하지 않는다.
+2026-11-05 날씨 후속: [날씨 스펙](../archive/specs/2026-11-05-hgss-weather.md)에 따라 기존 전장 안에 쾌청/비/모래바람/싸라기눈을 표현한다. 서버 HP·기간만 재생하며 Reduce Motion은 정적 색조로 표현한다. 새 상태 패널이나 조작 버튼은 추가하지 않는다.

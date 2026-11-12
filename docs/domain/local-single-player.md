@@ -4,7 +4,7 @@
 
 계정을 연결하더라도 성장·조우·싱글플레이 전투·포획은 로컬 판정으로 유지한다. 서버는 계정/세이브·동기화 및 캐주얼 PvP·교환을 맡는다. 로컬 포켓몬 사용은 승인됐고, 저장본 선택(A)과 동시 진행 합산(B)은 모두 검토 중이다. 현재 온라인 비활성/자동 이전 금지와 로컬 저장 격리는 그대로다. [책임 명세](../specs/2026-11-09-client-server-responsibilities.md) · [서버 구현 초안](../specs/2026-11-09-online-services-design.md).
 
-[승인 명세](../specs/2026-11-06-local-single-player-v010.md) · [실행 경계](../architecture/macos-runtime.md)
+[승인 명세](../archive/specs/2026-11-06-local-single-player-v010.md) · [실행 경계](../architecture/macos-runtime.md)
 
 ## 프로필과 데이터
 
@@ -17,7 +17,7 @@
 ## 활동과 성장
 
 - 경험치: 펫 실행 중 시작을 확인한 Claude Code·Codex 작업의 유효 토큰 증가분을 반영한다. 작업 완료 후 5초 안에 기록된 마지막 사용량을 같은 작업으로 처리한다. 스타터 선택 전 기록은 소급하지 않는다. 레벨별 XP 비용과 진화·기술 습득 규칙을 적용한다.
-- 작업 반응: [확인된 Claude Code·Codex 작업](../specs/2026-11-11-confirmed-agent-activity.md)에만 춤을 표시한다. 전면 앱·유휴 상태는 춤이나 XP에 사용하지 않는다.
+- 작업 반응: [확인된 Claude Code·Codex 작업](../archive/specs/2026-11-11-confirmed-agent-activity.md)에만 춤을 표시한다. 전면 앱·유휴 상태는 춤이나 XP에 사용하지 않는다.
 - 조우: 25 credit(2,500토큰)의 진행률. 한 조우분만 쌓고 종료 후 180초 간격을 둔다. 조우·전투·포획 정리 중에는 새 조우 진행을 적립하지 않는다.
 - 새 레벨/진화 시 원래 IV·성격을 보존하며 종족값으로 능력치를 재계산한다. 살아 있는 개체는 최대 HP 증가분을 반영한다. 기절 개체는 레벨업으로 부활하지 않는다.
 
@@ -27,7 +27,7 @@
 `local-encounters-v1`은 badge-encounters-v1, `local-abilities-v1`은 기존 HGSS 특성 참조본이다.
 런타임에 다운로드하지 않는다. 학습 기술/한국어 설명은 기존 번들 카탈로그를 유지한다.
 
-스타터 IV는 0~31 난수, 야생 레벨은 파티 중앙값 -4~0(2~100 범위, 종별 최소 레벨 적용), IV는 능력치별 중앙값 ±5에서 범위 교집합으로 추첨한다.
+스타터 IV는 0~31 난수, 야생 레벨은 전체 보유 포켓몬 레벨 중앙값 -4~0(짝수 개체 수는 가운데 두 레벨의 정수 평균, 2~100 범위로 제한 후 종별 최소 레벨 적용), IV는 능력치별 중앙값 ±5에서 범위 교집합으로 추첨한다.
 배지별 희귀도·최소 레벨·미포획 전설 보장을 적용한다. 포획은 개체 ID/IV/성격/현재 HP·PP를 보존한다.
 파티는 6마리이며 초과 포획은 명시적 놓아주기를 기다린다.
 
@@ -35,7 +35,7 @@
 기술 사용·상성·상대 행동은 각 대화 페이지로 표시하고 클릭/Enter로 넘긴다. 대화 중 다음 행동을 차단한다.
 페이지마다 행동 직후 HP/PP를 표시하며, 모든 페이지를 읽으면 명령 화면으로 돌아간다.
 앱 종료 시 이미 저장한 결과는 유지하고 읽던 대화만 다시 재생하지 않는다.
-승리 경험치로 레벨이 오르면 배틀 안에서 레벨 안내 → 능력치 증가량/현재값 → 해당 레벨 기술 습득을 처리한 뒤 다음 경험치 구간이나 상대/종료로 진행한다. 기술이 4개 미만이면 바로 배우고, 4개이면 교체/포기 확인을 마칠 때까지 배틀 대화를 막는다. 선택 저장이 성공한 뒤 완료 메시지를 표시한다. [배틀 기술 습득](../specs/2026-11-10-battle-move-learning.md).
+승리 경험치로 레벨이 오르면 배틀 안에서 레벨 안내 → 능력치 증가량/현재값 → 해당 레벨 기술 습득을 처리한 뒤 다음 경험치 구간이나 상대/종료로 진행한다. 기술이 4개 미만이면 바로 배우고, 4개이면 교체/포기 확인을 마칠 때까지 배틀 대화를 막는다. 선택 저장이 성공한 뒤 완료 메시지를 표시한다. [배틀 기술 습득](../archive/specs/2026-11-10-battle-move-learning.md).
 
 전투 시작 때 난수 상태를 만들고 턴 결과와 함께 저장한다. 저장본 재시작은 같은 난수열을 이어간다.
 스탯·타입 상성·자속·명중·우선도·스피드·급소·화상·주요 상태·능력치 랭크·PP·흡수/반동을 처리한다.
@@ -93,7 +93,7 @@ Swift 로컬 엔진은 Kotlin 서버 엔진 전체 이식본이 아니다. 기�
 
 공격 피해와 반동/흡수의 HP 표시를 별도 대화 단계로 나눠 원인을 밝힌다. 공격 안내/상성 페이지에서는 공격 전 사용자 HP를 유지하고, 반동/회복 안내에서만 해당 HP를 스크롤한다. 점프킥·무릎차기의 충돌 피해도 별도 HP 단계이며 매직가드가 막고 돌머리는 막지 않는다. 이판사판 특성은 반동 기술뿐 아니라 이 두 기술도 강화한다. 충돌 피해는 기존4세대 가상 피해 절반/상대 최대HP 절반 상한을 유지하며사용자 최대HP 절반 규칙으로 바꾸지 않는다.
 
-흡수 기술은 상대의 체력 흡수를 안내한다. 회복봉인은 회복만 막고 공격 피해는 유지하며, 해감액은 회복 대신 사용자 피해를 준다. 해감액 판정이 회복봉인보다 먼저이며 매직가드로 피해가 막히면 피해 안내도 출력하지 않는다. HP가 가득 찼을 때도 원작처럼 흡수 사실은 알린다. 한국어는 원작 메시지의 의미 번역이다. [반동 피드백 명세](../specs/2026-11-08-recoil-feedback.md).
+흡수 기술은 상대의 체력 흡수를 안내한다. 회복봉인은 회복만 막고 공격 피해는 유지하며, 해감액은 회복 대신 사용자 피해를 준다. 해감액 판정이 회복봉인보다 먼저이며 매직가드로 피해가 막히면 피해 안내도 출력하지 않는다. HP가 가득 찼을 때도 원작처럼 흡수 사실은 알린다. 한국어는 원작 메시지의 의미 번역이다. [반동 피드백 명세](../archive/specs/2026-11-08-recoil-feedback.md).
 
 ### 포획 연출과 결과
 
@@ -101,13 +101,13 @@ Swift 로컬 엔진은 Kotlin 서버 엔진 전체 이식본이 아니다. 기�
 
 로컬 포획 결과는 한 번 저장한 receipt로 던지기→열림/흡수→닫힘/낙하→흔들림→탈출 또는 잠금을 재생한다. NARC8의 원작 세 볼 NCGR/NCLR/NCER/NANR 프레임을 사용하며 성공 시 실제 흔들림은3회다. 이동·확대축소 경로와 일부 타이밍은 재구성으로 원작 overlay07의 프레임 동일성을 주장하지 않는다. 모션 감소에서는 이동·회전·섬광을 줄이고 결과를 보존한다. 연출 중 입력은 잠그고 완료 시 결과 대사로 자동 진행한다. 실패는 흔들림0~3에 맞는 대사 후 상대 행동 한 번/턴 종료/명령 선택으로, 성공은 포획 결과와 최초 종의 도감 등록 안내로 이어진다. 성공 후 상대 공격은 없고 상대 이미지는 다시 나타나지 않는다. 재입력·저장 실패에는 추가 볼 소비가 없다.
 
-한국판 영상에서 사용·0/1회 탈출·성공·등록 대사를 대조했다.2/3회 실패 대사는 원작 메시지 ID865/866의 의미 번역이며 한국판 원문 전사는 아직 미검증이다. 현재6마리 초과 시 놓아주기 정책을 유지하며 원작 PC 전송/닉네임 UI는 이번 범위에 추가하지 않았다. [포획 수정 명세](../specs/2026-11-08-hgss-capture-playback.md).
+한국판 영상에서 사용·0/1회 탈출·성공·등록 대사를 대조했다.2/3회 실패 대사는 원작 메시지 ID865/866의 의미 번역이며 한국판 원문 전사는 아직 미검증이다. 현재6마리 초과 시 놓아주기 정책을 유지하며 원작 PC 전송/닉네임 UI는 이번 범위에 추가하지 않았다. [포획 수정 명세](../archive/specs/2026-11-08-hgss-capture-playback.md).
 
 ### 상태이상 결과 대화
 
 독가루·저리가루·수면가루·도깨비불·혼란 변화기는 이미 같은 상태, 다른 주요 상태, 타입 면역, 특성, 분신, 신비의부적의 적용 불가 이유를 별도 페이지로 알린다. 실패에는 성공 연출을 재생하지 않으며 PP·상대 행동·턴 종료 처리는 그대로 진행한다. 공격 기술의 상태 부가효과가 막히면 피해는 유지하고 별도의 실패 대사는 생략한다. 상태 부여 성공과 상태 표시는 결과 페이지부터 표시한다. 독·화상 턴 종료 피해도 원인을 명시한다.
 
-HGSS 원작 스크립트의 명중/방어 판정 우선순위와 변화기 타입 판정(전기자석파 예외), 뽐내기/부추기기의 능력치 상승→혼란 순서를 대조했다. 한국어는 공개 en_US 메시지의 의미 번역이며 한국판 원문 전사는 검증되지 않았다. 범위와 근거: [상태 대화 수정 명세](../specs/2026-11-08-hgss-status-dialogue.md).
+HGSS 원작 스크립트의 명중/방어 판정 우선순위와 변화기 타입 판정(전기자석파 예외), 뽐내기/부추기기의 능력치 상승→혼란 순서를 대조했다. 한국어는 공개 en_US 메시지의 의미 번역이며 한국판 원문 전사는 검증되지 않았다. 범위와 근거: [상태 대화 수정 명세](../archive/specs/2026-11-08-hgss-status-dialogue.md).
 
 ### 관장 승리 대화
 
@@ -155,12 +155,11 @@ HUD는 원작 OAM우선순위에 맞춰3D 파티클 앞에 그린다. 솔라빔 
 
 ### 배틀 경험치와 능력 변화 피드백
 
-[승인 정책](../specs/2026-11-07-battle-feedback-and-experience.md)에 따라 기존 토큰 성장과 저장된 레벨·진행률은 유지한다. 상대 한 마리를 쓰러뜨릴 때 HGSS 종별 기본 경험치×상대 레벨÷7을 버림하고, 해당 상대와의 배틀에 등장한 살아 있는 포켓몬 수로 나눈다. 관장전은 분배 후 1.5배를 적용한다. Lv.100은 분배 인원에 포함하되 보상은 받지 않는다. 포획·도주에는 처치 보상이 없으며, 상대가 교체될 때 참여 기록을 새로 시작한다. 원본 성장곡선의 다음 레벨 경험치 구간을 기존 100단위 진행률로 변환하고 원본 XP 잔여량을 보존한다.
+[승인 정책](../archive/specs/2026-11-07-battle-feedback-and-experience.md)에 따라 기존 토큰 성장과 저장된 레벨·진행률은 유지한다. 상대 한 마리를 쓰러뜨릴 때 HGSS 종별 기본 경험치×상대 레벨÷7을 버림하고, 해당 상대와의 배틀에 등장한 살아 있는 포켓몬 수로 나눈다. 관장전은 분배 후 1.5배를 적용한다. Lv.100은 분배 인원에 포함하되 보상은 받지 않는다. 포획·도주에는 처치 보상이 없으며, 상대가 교체될 때 참여 기록을 새로 시작한다. 원본 성장곡선의 다음 레벨 경험치 구간을 기존 100단위 진행률로 변환하고 원본 XP 잔여량을 보존한다.
 
 능력 변화는 기술 사용 다음 대화에서 실제 변화량으로 표시한다. 능력치가 한계에 도달했거나 변화가 막힌 경우 성공 이펙트를 표시하지 않는다. 공통 능력 상승·하락 연출은 원본 스크립트12·13과 빨강 상승/파랑 하락 패턴을 사용한다. 기술의 반투명 도형은 DS의 불투명/반투명 렌더 단계를 구분해 원본 깊이 순서를 보존한다.
 
 야생 로컬 배틀의 포켓몬 메뉴도 교대 화면을 사용한다. 교대는 상대 행동을 소비하며, 교대 전후 개체를 해당 상대의 경험치 참여 기록에 포함한다. 처치 뒤 경험치 페이지에서는 기절한 상대 모습을 다시 표시하지 않는다. 오래된 로컬 기술 메타데이터는 현재 전투 구현 여부와 다시 동기화하며, 서버 권한 데이터는 변경하지 않는다.
-
 
 ### 전체 기술 후속 구현 (2026-11-08)
 
@@ -176,7 +175,7 @@ HUD는 원작 OAM우선순위에 맞춰3D 파티클 앞에 그린다. 솔라빔 
 
 로컬 교대는 저장이 한 번 성공한 전후 개체 스냅샷으로 회수→체력창 퇴장→볼 투척·개방→포켓몬 등장→체력창 진입을 재생한다. 상대 행동 및 등장 시 압정·특성 처리는 등장 뒤 별도 페이지로 이어진다. 기절 교대와 배턴터치는 회수를 중복 재생하지 않으며, 강제 교대는 퇴장 뒤 새 개체를 등장시킨다. 교대 거절에는 연출을 만들지 않는다. 연출 중 재입력을 차단하며 볼을 소비하거나 전투 결과를 다시 계산하지 않는다.
 
-HGSS sub0009/sub0091의 등장 후72프레임 대기 순서와 기존 NARC8 볼 셀을 사용한다. 궤적·축소·섬광은 현재 렌더러용 재구성이며 원작 overlay07과 프레임 단위 동일성을 보증하지 않는다. 모션 감소에서는 이동·섬광을 생략/축소한다. 새 포획 개체는 captureBall을 저장하고 오래된 개체는 몬스터볼로 표시한다. [교대 명세](../specs/2026-11-09-hgss-switch-animation.md).
+HGSS sub0009/sub0091의 등장 후72프레임 대기 순서와 기존 NARC8 볼 셀을 사용한다. 궤적·축소·섬광은 현재 렌더러용 재구성이며 원작 overlay07과 프레임 단위 동일성을 보증하지 않는다. 모션 감소에서는 이동·섬광을 생략/축소한다. 새 포획 개체는 captureBall을 저장하고 오래된 개체는 몬스터볼로 표시한다. [교대 명세](../archive/specs/2026-11-09-hgss-switch-animation.md).
 
 ### 전멸과 회복 복귀
 
@@ -184,18 +183,17 @@ HGSS sub0009/sub0091의 등장 후72프레임 대기 순서와 기존 NARC8 볼 
 
 임시 변신/기술을 복원한 뒤 모든 포켓몬의 HP·PP·주요 상태를 회복하고 배틀을 종료하는 결과를 한 번 저장한다. 저장 실패에는 손실·회복·대사를 공개하지 않고, 재입력/대화 재생/재실행은 손실을 추가 적용하지 않는다. 회복 대기 중에는 새 명령을 차단한다. 회복 완료를 확인하면 회복된 포켓몬 리스트로 복귀한다. 무료 휴식 쿨다운과 토큰 성장 정책은 유지한다.
 
-원작 BattleLose/DF0·DF1의 두 번에 걸친 흰색 팔레트 전환(대화창 보존 후 함께 전환)과 blackout.c의 흰 복귀 안내·8프레임 암전 흐름을 현재 패널에 적용한다. 오디오·필드/센터 이동·간호사 스프라이트는 포함하지 않는다. 플레이어 이름과 센터 위치가 없는 현재 앱용 한국어 각색이며 한국판 원문 전사나 전체 원작 필드 재현을 의미하지 않는다. [명세](../specs/2026-11-09-hgss-blackout.md).
+원작 BattleLose/DF0·DF1의 두 번에 걸친 흰색 팔레트 전환(대화창 보존 후 함께 전환)과 blackout.c의 흰 복귀 안내·8프레임 암전 흐름을 현재 패널에 적용한다. 오디오·필드/센터 이동·간호사 스프라이트는 포함하지 않는다. 플레이어 이름과 센터 위치가 없는 현재 앱용 한국어 각색이며 한국판 원문 전사나 전체 원작 필드 재현을 의미하지 않는다. [명세](../archive/specs/2026-11-09-hgss-blackout.md).
 
 2026-11-09 후속 검증: 격리 앱에서 야생/체육관 전멸·회복, 체육관 재도전, 바톤터치, 체육관 강제 교체와 상대 교체를 확인했다. 바톤터치의 건강한 교체 대상 선택에서는 기절 안내를 표시하지 않는다. [검증과 남은 원작 비교 범위](../qa/2026-11-09-battle-follow-ups.md).
 
 기술 복제 외형 후속 보정: 역할놀이의 복제 높이는 현재 표시되는 대상의 임시 종·성별을 사용하고, 분신·작아지기 잔상도 표시 외형의 그림을 사용한다. 원래 개체 이름을 변경하지 않는다. [원작 소스 점검과 회귀 근거](../qa/2026-11-09-move-visual-audit.md).
 
-
 ### 포켓몬 출현 자세와 모션
 
 관동 151종은 원본 NARC180의 앞·뒤 자세 스크립트와 NARC90 모션 데이터를 사용한다. 초기 조우·관장 첫 등장·교대 시 들어오는 쪽에만 별도 출현 시계를 부여하고, 종별 자세·모션이 모두 끝날 때까지 재생한 뒤 기본 자세로 복귀한다. 공격·날씨의 공통 프레임 값은 출현 애니메이션을 다시 시작하지 않는다. 모션 감소에서는 기본 자세를 유지하고, 원본 데이터가 없으면 기존 정지 스프라이트로 대체한다. 원본 두 자세의 80×80 캔버스와 가능한 성별 차이를 보존한다.
 
-추출은 고정된 원본 자료와 HGSS 명령표에 대조한 호환 인터프리터를 사용한다. 앱은 변환된 유한 프레임 데이터만 읽는다. 원작 게임 실행 영상과 전체 전환 연출의 프레임 단위 동일성을 뜻하지 않는다. [명세](../specs/2026-11-09-hgss-pokemon-entry-playback.md), [검증 범위](../qa/2026-11-09-hgss-pokemon-entry-playback.md).
+추출은 고정된 원본 자료와 HGSS 명령표에 대조한 호환 인터프리터를 사용한다. 앱은 변환된 유한 프레임 데이터만 읽는다. 원작 게임 실행 영상과 전체 전환 연출의 프레임 단위 동일성을 뜻하지 않는다. [명세](../archive/specs/2026-11-09-hgss-pokemon-entry-playback.md), [검증 범위](../qa/2026-11-09-hgss-pokemon-entry-playback.md).
 
 다단 공격의 고정2회·가변2~5회 계열은 명중 판정과 PP 소비 후 각 타격의 피해·급소와 기존 적용 가능한 타격 후 효과를 개별 계산한다. 결과는 한 대화 페이지의 `LocalBattleStep.hitSteps`에 순서대로 보관하고, 화면은 타격별 HP·분신 상태를 재생한다. 기절하거나 접촉 효과로 공격자가 잠들면 남은 타격은 중단하며, 버티기로 HP가1에 남아도 성공한 타격의 연출은 유지한다. 재생·대화 진행은 전투 난수나 PP를 다시 소비하지 않는다. [명세](../specs/2026-11-09-hgss-multi-hit-playback.md), [검증](../qa/2026-11-09-hgss-multi-hit-playback.md).
 
@@ -203,41 +201,41 @@ HGSS sub0009/sub0091의 등장 후72프레임 대기 순서와 기존 NARC8 볼 
 
 기절 연출 뒤 대화 큐가 비거나 배틀 창을 다시 열어도 HP0인 개체의 스프라이트와 체력창은 복귀하지 않는다. 기절한 개체에 행동을 묻는 대신 쓰러졌다는 결과를 유지하고, 살아 있는 동료를 선택하면 기존 등장 연출로 이어진다. 기절 연출은 몸체 퇴장 뒤 체력창이 퇴장하며, HP0 상태의 공격/기절 연출 자체를 전역으로 숨기지 않는다.
 
-배틀 중 대표가 기절하면 자동 교대하지 않고, 기절 연출·대화 뒤 살아 있는 파티원을 사용자가 고를 때까지 기존 `faint` 교대 대기를 유지한다. 선택 화면은 기절한 개체를 비활성화하고, 마우스나 방향키·Enter로 선택한 동료만 기존 등장·특성·경험치 참여 흐름에 연결한다. 강제 교대에 상대 추가 행동·PP·날씨/잔여 효과 턴·회복을 부여하지 않는다. 등장 시 압정으로 선택한 개체도 쓰러지면 다시 사용자 선택을 기다리고, 생존자가 없으면 기존 전멸·회복 흐름을 따른다. 앱 재실행·저장 재시도도 자동 선택이나 기절/등장 연출 반복 없이 선택 대기를 보존한다. 전투가 이미 끝난 경우의 건강한 바탕화면 대표 자동 선택과 HP0 개체의 수동 대표 선택 금지는 유지한다. 선택 대기 중 바탕화면의 기절한 대표는 회색 정지 모습과 `기절` 배지를 표시하고 클릭은 유지한다. [수동 교대 명세](../specs/2026-11-09-manual-faint-replacement.md), [기절 표시 명세](../specs/2026-11-09-fainted-battle-idle.md).
+배틀 중 대표가 기절하면 자동 교대하지 않고, 기절 연출·대화 뒤 살아 있는 파티원을 사용자가 고를 때까지 기존 `faint` 교대 대기를 유지한다. 선택 화면은 기절한 개체를 비활성화하고, 마우스나 방향키·Enter로 선택한 동료만 기존 등장·특성·경험치 참여 흐름에 연결한다. 강제 교대에 상대 추가 행동·PP·날씨/잔여 효과 턴·회복을 부여하지 않는다. 등장 시 압정으로 선택한 개체도 쓰러지면 다시 사용자 선택을 기다리고, 생존자가 없으면 기존 전멸·회복 흐름을 따른다. 앱 재실행·저장 재시도도 자동 선택이나 기절/등장 연출 반복 없이 선택 대기를 보존한다. 전투가 이미 끝난 경우의 건강한 바탕화면 대표 자동 선택과 HP0 개체의 수동 대표 선택 금지는 유지한다. 선택 대기 중 바탕화면의 기절한 대표는 회색 정지 모습과 `기절` 배지를 표시하고 클릭은 유지한다. [수동 교대 명세](../archive/specs/2026-11-09-manual-faint-replacement.md), [기절 표시 명세](../specs/2026-11-09-fainted-battle-idle.md).
 
 공격·효과 결과에서 HP0이 되어도 예정된 기절 연출 전까지는 몸체를 유지한다. 기절 페이지의 시작은 연출0프레임, 완료는 마지막 퇴장 프레임을 사용하며, 경험치·다음 대화에서 몸체나 체력창을 다시 표시하지 않는다. 기절 재생은 상대 대기17ms 누적 대신 절대60Hz 마감 시각을 따른다. 동시 KO 뒤 대표가 바뀌어도 승리 대사는 마지막 전투 스냅샷으로 표시해 새 대표가 등장 연출 없이 빈 배틀장에 나타나지 않게 한다.
 
 ### Entry ability timing (2026-11-09)
 
-Local wild/gym starts and living replacements resolve entry abilities before accepting the next move. Send-out receipts precede replacement ability dialogue; initial entry dialogue waits for the entrance animation. Per-side `ability-entered` flags persist with the atomic game save, so selecting a move or reopening the app does not replay Intimidate. Old saves missing flags reconcile once on load/retry before move selection. No PP, RNG or turn is spent by that reconciliation. Combat retains an idempotent fallback for standalone/legacy callers. See [entry timing spec](../specs/2026-11-09-entry-ability-timing.md).
+Local wild/gym starts and living replacements resolve entry abilities before accepting the next move. Send-out receipts precede replacement ability dialogue; initial entry dialogue waits for the entrance animation. Per-side `ability-entered` flags persist with the atomic game save, so selecting a move or reopening the app does not replay Intimidate. Old saves missing flags reconcile once on load/retry before move selection. No PP, RNG or turn is spent by that reconciliation. Combat retains an idempotent fallback for standalone/legacy callers. See [entry timing spec](../archive/specs/2026-11-09-entry-ability-timing.md).
 
 ### Experience playback and battle exit (2026-11-09)
 
-Each KO reward receipt carries its recipient snapshot. Presentation fills that recipient's HUD rail while retaining the field actor, including switched-out participants; completed level rails hold before resetting and the level display advances with the rail. Input waits for playback to finish. Final result/leader/prize/badge pages precede one automatic 24-frame black fade across both screens; intermediate gym KOs do not fade out. Successful capture, escape and forfeit share the ending fade; all-party defeat retains its existing blackout. Reduced Motion settles XP immediately and minimizes the exit fade. Playback does not modify the saved award or recalculate XP. See [XP/exit spec](../specs/2026-11-09-battle-experience-exit.md).
+Each KO reward receipt carries its recipient snapshot. Presentation fills that recipient's HUD rail while retaining the field actor, including switched-out participants; completed level rails hold before resetting and the level display advances with the rail. Input waits for playback to finish. Final result/leader/prize/badge pages precede one automatic 24-frame black fade across both screens; intermediate gym KOs do not fade out. Successful capture, escape and forfeit share the ending fade; all-party defeat retains its existing blackout. Reduced Motion settles XP immediately and minimizes the exit fade. Playback does not modify the saved award or recalculate XP. See [XP/exit spec](../archive/specs/2026-11-09-battle-experience-exit.md).
 
 ### Fight while rampaging (2026-11-09)
 
-During a valid local rampage lock, Fight continues the locked move directly for both click and keyboard selection. Thrash, Outrage and the existing same-state Petal Dance use this path. PP0 is allowed during continuation; duration, first-use-only PP consumption and completion confusion remain domain-owned. When the lock expires or is interrupted, the normal move grid returns. See [Fight action spec](../specs/2026-11-09-rampage-fight-action.md).
+During a valid local rampage lock, Fight continues the locked move directly for both click and keyboard selection. Thrash, Outrage and the existing same-state Petal Dance use this path. PP0 is allowed during continuation; duration, first-use-only PP consumption and completion confusion remain domain-owned. When the lock expires or is interrupted, the normal move grid returns. See [Fight action spec](../archive/specs/2026-11-09-rampage-fight-action.md).
 
 ### Other forced Fight actions (2026-11-09)
 
-The shared forced-action policy extends Fight's click/Enter continuation to Rollout/Uproar and a valid stored two-turn attack. Recharge is a distinct action with no selected move: it performs the existing rest receipt and opponent action without player PP consumption or attack animation. Normal PP validation remains for uncommitted moves; continuations validate their stored slot/move identity and may complete at PP0. Faints, forced replacement and ended/interrupted state return to ordinary selection. See [forced action spec](../specs/2026-11-09-forced-battle-actions.md).
+The shared forced-action policy extends Fight's click/Enter continuation to Rollout/Uproar and a valid stored two-turn attack. Recharge is a distinct action with no selected move: it performs the existing rest receipt and opponent action without player PP consumption or attack animation. Normal PP validation remains for uncommitted moves; continuations validate their stored slot/move identity and may complete at PP0. Faints, forced replacement and ended/interrupted state return to ordinary selection. See [forced action spec](../archive/specs/2026-11-09-forced-battle-actions.md).
 
 ### Desktop pet interaction and encounter alert (2026-11-09)
 
-A single exclusive drag-or-tap gesture separates pet movement from opening/closing the panel. Drag/drop never toggles it; a short click or accessibility press does. The encounter alert uses the original HGSS field texture with its outlined tail, integer scaling and transparent margins, keeping it complete on light/dark backgrounds. The main menu omits its redundant `화면으로` header action; Esc/close/footer navigation and ordinary-screen `메뉴` remain. See [desktop interaction spec](../specs/2026-11-09-pet-drag-and-alert.md).
+A single exclusive drag-or-tap gesture separates pet movement from opening/closing the panel. Drag/drop never toggles it; a short click or accessibility press does. The encounter alert uses the original HGSS field texture with its outlined tail, integer scaling and transparent margins, keeping it complete on light/dark backgrounds. The main menu omits its redundant `화면으로` header action; Esc/close/footer navigation and ordinary-screen `메뉴` remain. See [desktop interaction spec](../archive/specs/2026-11-09-pet-drag-and-alert.md).
 
 ### Local wild entry before commands (2026-11-09)
 
-Entering the visible local battle surface for a healthy pending encounter plays entrance and automatically commits its start/entry abilities before enabling commands. A separate red `배틀 시작` click is no longer required for this local flow. Party/menu viewing alone does not start encounters. Interrupted previews complete on reopening; active battles and Fight do not replay entry abilities. Connection/update/hidden overlays block auto-entry and existing save failure/retry behavior remains. See [visible entry flow spec](../specs/2026-11-09-wild-entry-before-fight.md).
+Entering the visible local battle surface for a healthy pending encounter plays entrance and automatically commits its start/entry abilities before enabling commands. A separate red `배틀 시작` click is no longer required for this local flow. Party/menu viewing alone does not start encounters. Interrupted previews complete on reopening; active battles and Fight do not replay entry abilities. Connection/update/hidden overlays block auto-entry and existing save failure/retry behavior remains. See [visible entry flow spec](../archive/specs/2026-11-09-wild-entry-before-fight.md).
 
 ### 혼란 상태 연출 (2026-11-09)
 
-로컬 전투는 HGSS 공통 애니메이션6(files/a/0/6/1 member6)의 노란 오리 파티클을 기존 원본 재생기로 표시한다. 혼란 부여는 연출→부여 메시지, 행동 시에는 혼란 메시지→연출→기술 또는 자해 메시지→피격 점멸→HP 감소 순서다. 아군과 상대 모두 해당 개체를 기준으로 표시하고, 역린/난동 종료도 부여 연출을 사용한다. 해제·재부여 실패에는 이 효과를 재생하지 않는다. 표시 정보는 일시적인 행동 결과로 전달하며 저장 형식과 혼란 확률/피해는 유지한다. 동작 줄이기는 고정 프레임을 짧게 표시한다. [명세와 원작 근거](../specs/2026-11-09-confusion-feedback.md), [검증 범위](../qa/2026-11-09-confusion-feedback.md).
+로컬 전투는 HGSS 공통 애니메이션6(files/a/0/6/1 member6)의 노란 오리 파티클을 기존 원본 재생기로 표시한다. 혼란 부여는 연출→부여 메시지, 행동 시에는 혼란 메시지→연출→기술 또는 자해 메시지→피격 점멸→HP 감소 순서다. 아군과 상대 모두 해당 개체를 기준으로 표시하고, 역린/난동 종료도 부여 연출을 사용한다. 해제·재부여 실패에는 이 효과를 재생하지 않는다. 표시 정보는 일시적인 행동 결과로 전달하며 저장 형식과 혼란 확률/피해는 유지한다. 동작 줄이기는 고정 프레임을 짧게 표시한다. [명세와 원작 근거](../archive/specs/2026-11-09-confusion-feedback.md), [검증 범위](../qa/2026-11-09-confusion-feedback.md).
 
 ### 날씨 턴 연출 (2026-11-11)
 
-날씨 기술 성공 페이지는 날씨별 시작 대사를 쓴다. 턴 끝 처리는 원작 UFC→UMC 순서대로 날씨를 특성 턴 종료·독/화상·씨뿌리기 등 개체별 잔여 효과보다 먼저 처리한다. 남은 턴이 1이면 피해 없이 종료 대사만 보여 주므로, 사용 턴을 포함한 5턴 동안 잔여 효과는 4회다. 그 외에는 지속 대사가 나오고 15틱 뒤 원작 공통 애니메이션(비19·싸라기눈20·모래바람21·쾌청22)을 플레이어 쪽 개체 기준으로 재생한다. 이어서 스피드 순서(동속이면 플레이어 먼저, 난수 미소비)로 피해 대사, 15틱 대기, 깜빡임, HP 감소를 보여 준다. 날씨부정은 지속 대사와 애니메이션은 유지하고 효과만 막는다. 상시 날씨 오버레이는 없으며 동작 줄이기에서는 애니메이션과 깜빡임을 생략한다. 한국어 대사는 한국판 원문과 대조하지 않았다. [명세](../specs/2026-11-11-hgss-weather-presentation.md).
+날씨 기술 성공 페이지는 날씨별 시작 대사를 쓴다. 턴 끝 처리는 원작 UFC→UMC 순서대로 날씨를 특성 턴 종료·독/화상·씨뿌리기 등 개체별 잔여 효과보다 먼저 처리한다. 남은 턴이 1이면 피해 없이 종료 대사만 보여 주므로, 사용 턴을 포함한 5턴 동안 잔여 효과는 4회다. 그 외에는 지속 대사가 나오고 15틱 뒤 원작 공통 애니메이션(비19·싸라기눈20·모래바람21·쾌청22)을 플레이어 쪽 개체 기준으로 재생한다. 이어서 스피드 순서(동속이면 플레이어 먼저, 난수 미소비)로 피해 대사, 15틱 대기, 깜빡임, HP 감소를 보여 준다. 날씨부정은 지속 대사와 애니메이션은 유지하고 효과만 막는다. 상시 날씨 오버레이는 없으며 동작 줄이기에서는 애니메이션과 깜빡임을 생략한다. 한국어 대사는 한국판 원문과 대조하지 않았다. [명세](../archive/specs/2026-11-11-hgss-weather-presentation.md).
 
 ### Evolution text localization (2026-11-09)
 
@@ -249,4 +247,4 @@ Entering the visible local battle surface for a healthy pending encounter plays 
 
 ### 메뉴 활동 알림
 
-주 메뉴의 배틀 버튼은 새 야생 출현·진행 중·배틀 기술 습득을 구분하고, 포켓몬 버튼은 배울 기술 수와 진화 대기를 표시한다. 배틀 대화 큐에 속한 기술은 포켓몬 알림에 중복 집계하지 않는다. 현재 상태에서 계산하므로 메뉴를 열었다고 지워지지 않고 실제 처리 후 사라진다. 메뉴 하단에도 대기 활동을 짧게 안내한다. 일반 기술 습득창은 포켓몬 화면에서 열리며 메뉴나 배틀 진입을 가리지 않는다. [메뉴 알림](../specs/2026-11-10-menu-attention.md).
+주 메뉴의 배틀 버튼은 새 야생 출현·진행 중·배틀 기술 습득을 구분하고, 포켓몬 버튼은 배울 기술 수와 진화 대기를 표시한다. 배틀 대화 큐에 속한 기술은 포켓몬 알림에 중복 집계하지 않는다. 현재 상태에서 계산하므로 메뉴를 열었다고 지워지지 않고 실제 처리 후 사라진다. 메뉴 하단에도 대기 활동을 짧게 안내한다. 일반 기술 습득창은 포켓몬 화면에서 열리며 메뉴나 배틀 진입을 가리지 않는다. [메뉴 알림](../archive/specs/2026-11-10-menu-attention.md).

@@ -28,7 +28,7 @@
 
 v1의 의미를 바꾸는 튜닝은 새 정책 버전을 추가하고 새 전투부터 적용한다. 카탈로그 버전과 상대 정책 버전은 별개이며 각각 전투에 고정한다. 기존 목적별 HMAC RNG 설계는 장기 목표이며 이번 구현은 전달받은 기존 RNG 및 receipt 경계를 사용한다.
 
-검증: [설계](../../specs/2026-11-05-opponent-move-selection.md), [구현·검증 기록](../../plans/2026-11-05-opponent-move-selection.md).
+검증: [설계](../../archive/specs/2026-11-05-opponent-move-selection.md), [구현·검증 기록](../../plans/2026-11-05-opponent-move-selection.md).
 
 ## 특성 인식
 

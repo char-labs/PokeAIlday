@@ -5,4 +5,4 @@
 3. Correct fractional emissions; test actual assets and representative particle visibility.
 4. Build, inspect rendered comparisons and the separate QA app; document remaining original VM limitations.
 
-Spec: [Proportions and effects](../specs/2026-11-07-pokemon-proportions-and-effect-review.md).
+Spec: [Proportions and effects](../archive/specs/2026-11-07-pokemon-proportions-and-effect-review.md).

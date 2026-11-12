@@ -1,0 +1,44 @@
+# 진행·검토 계획
+
+현재 작업에 해당하는 체크리스트만 연다. 이 목록에는 미완료·후속·상태 확인이 필요한 기록이 포함되며, 목록에 있다는 이유로 모두 진행 중이라고 단정하지 않는다. 완료가 명시된 37개 체크리스트는 [이력](../archive/plans/README.md)으로 옮겼다. [현재 계약](../README.md) · [절차](../operations/sdd-pilot.md).
+
+- [2026-10-31-local-token-usage.md](2026-10-31-local-token-usage.md) — 0/12 checked
+- [2026-10-31-pokepet-bootstrap.md](2026-10-31-pokepet-bootstrap.md) — 0/10 checked
+- [2026-11-01-kanto-battle-implementation.md](2026-11-01-kanto-battle-implementation.md) — 0/10 checked
+- [2026-11-01-pokeailday-migration-and-kanto-data.md](2026-11-01-pokeailday-migration-and-kanto-data.md) — 0/19 checked
+- [2026-11-02-monorepo-and-server-foundation.md](2026-11-02-monorepo-and-server-foundation.md) — 0/30 checked
+- [2026-11-02-polyglot-monorepo-orchestration.md](2026-11-02-polyglot-monorepo-orchestration.md) — 0/11 checked
+- [2026-11-03-base-entity-and-id-relations-implementation.md](2026-11-03-base-entity-and-id-relations-implementation.md) — 4/5 checked
+- [2026-11-03-battle-foundation.md](2026-11-03-battle-foundation.md) — 0/25 checked
+- [2026-11-03-github-account-game-save-sync-implementation.md](2026-11-03-github-account-game-save-sync-implementation.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-03-gym-badge-case-implementation.md](2026-11-03-gym-badge-case-implementation.md) — 0/15 checked
+- [2026-11-03-hgss-capture-status-and-gym-result-implementation.md](2026-11-03-hgss-capture-status-and-gym-result-implementation.md) — 0/19 checked
+- [2026-11-04-game-keyboard.md](2026-11-04-game-keyboard.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-04-hgss-battle-animation.md](2026-11-04-hgss-battle-animation.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-04-hgss-move-policy.md](2026-11-04-hgss-move-policy.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-04-hgss-visual-audit.md](2026-11-04-hgss-visual-audit.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-04-pixel-game-panel.md](2026-11-04-pixel-game-panel.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-04-prepublication-follow-ups.md](2026-11-04-prepublication-follow-ups.md) — 0/12 checked
+- [2026-11-04-typed-game-state.md](2026-11-04-typed-game-state.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-05-account-lifecycle.md](2026-11-05-account-lifecycle.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-05-app-update.md](2026-11-05-app-update.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-05-game-notifications.md](2026-11-05-game-notifications.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-05-opponent-move-selection.md](2026-11-05-opponent-move-selection.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-06-battle-abilities.md](2026-11-06-battle-abilities.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-06-developer-web-redesign.md](2026-11-06-developer-web-redesign.md) — 7/15 checked
+- [2026-11-06-first-pokemon-ux-follow-up.md](2026-11-06-first-pokemon-ux-follow-up.md) — 0/3 checked
+- [2026-11-06-local-ability-effects.md](2026-11-06-local-ability-effects.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-06-pvp-performance-improvements.md](2026-11-06-pvp-performance-improvements.md) — 0/23 checked
+- [2026-11-06-special-rewards-follow-up.md](2026-11-06-special-rewards-follow-up.md) — 1/5 checked
+- [2026-11-07-hgss-motion-runtime.md](2026-11-07-hgss-motion-runtime.md) — 24/27 checked
+- [2026-11-07-pokemon-proportions-and-effect-review.md](2026-11-07-pokemon-proportions-and-effect-review.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-09-badge-case-simplification.md](2026-11-09-badge-case-simplification.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-09-confusion-feedback.md](2026-11-09-confusion-feedback.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-09-hgss-frame-parity.md](2026-11-09-hgss-frame-parity.md) — 10/11 checked
+- [2026-11-09-hgss-gym-prize-money.md](2026-11-09-hgss-gym-prize-money.md) — 8/9 checked
+- [2026-11-09-manual-faint-replacement.md](2026-11-09-manual-faint-replacement.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-10-notification-delivery-cleanup.md](2026-11-10-notification-delivery-cleanup.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-11-confirmed-agent-activity.md](2026-11-11-confirmed-agent-activity.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-11-hgss-weather-presentation.md](2026-11-11-hgss-weather-presentation.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-11-product-value-metrics-instrumentation.md](2026-11-11-product-value-metrics-instrumentation.md) — 체크박스 상태 없음 — 원문 확인
+- [2026-11-12-local-save-encryption.md](2026-11-12-local-save-encryption.md) — 9/11 checked

@@ -13,4 +13,4 @@
 - 앱은 실행 중 약 5초 간격으로 도전장을 조회하고 실패 시 30초 뒤 재시도한다. 앱 종료 중 푸시를 보내는 APNs 서버는 없다. 수신 시 유효한 pending 요청만 OS 알림으로 안내한다.
 - 최소 앱 버전 enforcement가 켜져 있으면 신청/응답 POST는 426으로 막는다. 목록 읽기는 계속 허용한다.
 
-API 계약: [OpenAPI](../../../packages/api-contracts/openapi.yaml). 승인 범위: [게임 알림 설계](../../specs/2026-11-05-game-notifications.md).
+API 계약: [OpenAPI](../../../packages/api-contracts/openapi.yaml). 승인 범위: [게임 알림 설계](../../archive/specs/2026-11-05-game-notifications.md).

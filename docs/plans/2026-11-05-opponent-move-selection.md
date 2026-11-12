@@ -1,6 +1,6 @@
 # 상대 기술 선택 구현 계획
 
-승인: 사용자가 2026-11-05 상성 반영 예상 피해 우선 정책을 선택했다. [설계](../specs/2026-11-05-opponent-move-selection.md)를 따른다. 현재 checkout 사용, 커밋/푸시 요청 없음.
+승인: 사용자가 2026-11-05 상성 반영 예상 피해 우선 정책을 선택했다. [설계](../archive/specs/2026-11-05-opponent-move-selection.md)를 따른다. 현재 checkout 사용, 커밋/푸시 요청 없음.
 
 1. Battle API에 owned slot/PP 후보, 선택 결과 및 선택기 계약을 추가한다. 순수 도메인 선택기가 기존 damage 계산을 재사용하며 비급소 16개 피해 난수와 유효 명중률로 HP 제한 기대 피해를 평가한다. 다중 타격은 실제 2/3/4/5회 분포를 재사용해 계산한다. 테스트로 4배/2배, 저위력 약점 vs 고위력, 물리/특수·날씨·면역·고정 피해·PP·동률·불변성을 검증한다.
 2. 명중 판정과 상태이상 부여 가능 여부를 순수 helper로 분리해 실행/평가에서 공유한다. 기존 실행의 RNG 소비 조건과 순서를 유지하고 명중/날씨/상태 회귀 테스트를 실행한다.
@@ -11,19 +11,19 @@
 
 1–4 완료. 상성 반영 비급소 직접 예상 피해 우선 구현. 평균 피해를 상성으로 중복 곱하지 않으며, 다중 타격은 남은 HP로 제한한 누적 분포를 동적 계획법으로 계산한다. 유효 보조 기술의 명중률/우선도와 최종 동률 처리도 동일 비교 경계를 사용한다.
 
-| 수용 기준 | 증거 |
-| --- | --- |
-| 4배/2배 선택, 저위력 4배보다 강한 2배, HP 상한 | `OpponentMoveSelectorTest` |
-| 물리/특수·화상·단계·자속·날씨·필중·명중/회피 | 같은 테스트의 real engine 계산 비교 |
-| 면역·고정 피해·PP 소진·미지원·빈 후보 | 같은 테스트 및 실제 명령 발버둥 통합 |
-| 단일/연속 피해의 정확한 비급소 평균과 명중률 | double/multi expectation test; shared MoveHitDistribution |
-| 불변 상태와 평가 RNG 미소비·동률 재현 | throwing/counting RNG와 snapshot 비교 |
-| 기존 명중·상태·날씨 회귀 | HgssCombatEngineTest/HgssWeatherTest/WeatherTurnServiceTest |
-| 새 전투 정책 고정, strongest 4배 실행/PP 차감/receipt | `OpponentMoveSelectionIntegrationTest` (실제 PostgreSQL, 3개) |
-| 진행 중 legacy 보존, client 정책 변경/삭제 차단 | 같은 통합 테스트; 기존 GamePolicyService의 전체 battle 동일성 검사 활용 |
-| typed 저장/정책 unknown 거부 | `GameSnapshotCodecTest` |
-| macOS 저장 왕복·legacy optional/future 문자열 보존 | `OpponentPolicyCompatibilityTests` |
-| CLOSED 모듈·공개 API 경계 | 전체 API architecture suite |
+| 수용 기준                                             | 증거                                                                    |
+| ----------------------------------------------------- | ----------------------------------------------------------------------- |
+| 4배/2배 선택, 저위력 4배보다 강한 2배, HP 상한        | `OpponentMoveSelectorTest`                                              |
+| 물리/특수·화상·단계·자속·날씨·필중·명중/회피          | 같은 테스트의 real engine 계산 비교                                     |
+| 면역·고정 피해·PP 소진·미지원·빈 후보                 | 같은 테스트 및 실제 명령 발버둥 통합                                    |
+| 단일/연속 피해의 정확한 비급소 평균과 명중률          | double/multi expectation test; shared MoveHitDistribution               |
+| 불변 상태와 평가 RNG 미소비·동률 재현                 | throwing/counting RNG와 snapshot 비교                                   |
+| 기존 명중·상태·날씨 회귀                              | HgssCombatEngineTest/HgssWeatherTest/WeatherTurnServiceTest             |
+| 새 전투 정책 고정, strongest 4배 실행/PP 차감/receipt | `OpponentMoveSelectionIntegrationTest` (실제 PostgreSQL, 3개)           |
+| 진행 중 legacy 보존, client 정책 변경/삭제 차단       | 같은 통합 테스트; 기존 GamePolicyService의 전체 battle 동일성 검사 활용 |
+| typed 저장/정책 unknown 거부                          | `GameSnapshotCodecTest`                                                 |
+| macOS 저장 왕복·legacy optional/future 문자열 보존    | `OpponentPolicyCompatibilityTests`                                      |
+| CLOSED 모듈·공개 API 경계                             | 전체 API architecture suite                                             |
 
 통과한 최종 명령:
 

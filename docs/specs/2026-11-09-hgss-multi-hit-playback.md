@@ -8,6 +8,6 @@ The main dialogue page owns ordered hit playback steps; it remains one user adva
 
 Acceptance: two/five-hit sequence, variable count, HP continuity, KO truncation, substitute break, contact recoil truncation, both actor sides, PP once, miss/immunity zero hit steps; targeted and broad domain checks; native app rendering/command flow. Original per-plane/particle pixel parity remains a separate open criterion. Triple Kick has distinct accuracy rules and must not be silently treated as the fixed-two/variable families.
 
-Plan: [implementation checklist](../plans/2026-11-09-hgss-multi-hit-playback.md). Evidence baseline: [original outcome comparison](../qa/2026-11-09-hgss-combat-outcome-reference.md). Current knowledge impact: local single-player and HGSS moves docs.
+Plan: [implementation checklist](../archive/plans/2026-11-09-hgss-multi-hit-playback.md). Evidence baseline: [original outcome comparison](../qa/2026-11-09-hgss-combat-outcome-reference.md). Current knowledge impact: local single-player and HGSS moves docs.
 
 Implementation uses ordered `LocalBattleStep.hitSteps` children on one dialogue page. This is an in-memory presentation receipt only. Endure at1HP still records every successful hit, even when its HP delta is zero. Existing local combat support for abilities/items is retained; this correction does not introduce previously unsupported abilities or certify every held-item rule. The original particle wait estimator and per-plane display phase remain outside this per-hit receipt correction.

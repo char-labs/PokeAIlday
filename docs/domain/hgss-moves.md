@@ -14,20 +14,20 @@
 
 [V13](../../database/migrations/V13__hgss_weather_rules.sql)은 기존 v1을 보존하고 날씨 기술 네 가지를 지원하는 v2를 추가했다. 현재 활성 버전은 특성을 추가한 v3다. 진행 중 배틀은 기존 버전을 유지한다. 배틀 밖의 v1 학습 체크포인트는 호환되는 v2로 올리며 소유/대기 기술의 PP·순서·학습 이력은 보존한다.
 
-| 날씨 | 턴 중 보정 | 턴 끝 피해 면역 |
-| --- | --- | --- |
-| 쾌청 | 불꽃 1.5배, 물 0.5배, 번개 명중 50%, 신규 얼음 방지 | 모두 (잔여 피해 없음) |
-| 비바라기 | 물 1.5배, 불꽃 0.5배, 번개 필중 | 모두 (잔여 피해 없음) |
-| 모래바람 | 바위 타입 특수방어 1.5배 | 바위·땅·강철 |
-| 싸라기눈 | 눈보라 필중 (현대 세대 눈의 방어 보정 없음) | 얼음 |
+| 날씨     | 턴 중 보정                                          | 턴 끝 피해 면역       |
+| -------- | --------------------------------------------------- | --------------------- |
+| 쾌청     | 불꽃 1.5배, 물 0.5배, 번개 명중 50%, 신규 얼음 방지 | 모두 (잔여 피해 없음) |
+| 비바라기 | 물 1.5배, 불꽃 0.5배, 번개 필중                     | 모두 (잔여 피해 없음) |
+| 모래바람 | 바위 타입 특수방어 1.5배                            | 바위·땅·강철          |
+| 싸라기눈 | 눈보라 필중 (현대 세대 눈의 방어 보정 없음)         | 얼음                  |
 
 면역 외 대상은 `max(1, floor(최대 HP / 16))` 피해를 입는다. 복합 타입 중 한 타입만 면역이어도 피해가 없다. 날씨 회복 기술은 기본 1/2, 쾌청 2/3, 다른 날씨 1/4 회복한다. 실제 회복량은 정수 버림한다.
 
 날씨는 사용 턴을 포함해 5턴 유효하며, 4세대 순서대로 다섯 번째 턴의 공격까지 보정한 뒤 턴 종료에서 해제한다. 따라서 잔여 피해는 앞선 4회에 적용한다. 같은 날씨 재사용은 PP/턴을 쓰지만 연장하지 않으며, 다른 날씨는 교체·기간 초기화한다. 날씨 피해는 독·화상보다 먼저, 랭크·마비 반영 스피드 순서(동속 난수)로 처리한다. 현재 단일 개체 야생전에서는 첫 기절로 전투를 종료한다.
 
-남은 날씨는 기존 세이브 `battle.weather`에 저장하고 연출 영수증에는 명령 전 `initialWeather` 및 시작/유지/피해/종료 이벤트를 남긴다. 폴링·명령 재시도는 턴을 더 소비하지 않는다. 별도 날씨 테이블은 없다. 지원하는 건조피부 날씨 효과를 제외한 특성·지닌 도구·솔라빔 충전·웨더볼은 아직 구현 범위가 아니며 관련 미지원 기술을 활성화하지 않는다. [상세 스펙](../specs/2026-11-05-hgss-weather.md).
+남은 날씨는 기존 세이브 `battle.weather`에 저장하고 연출 영수증에는 명령 전 `initialWeather` 및 시작/유지/피해/종료 이벤트를 남긴다. 폴링·명령 재시도는 턴을 더 소비하지 않는다. 별도 날씨 테이블은 없다. 지원하는 건조피부 날씨 효과를 제외한 특성·지닌 도구·솔라빔 충전·웨더볼은 아직 구현 범위가 아니며 관련 미지원 기술을 활성화하지 않는다. [상세 스펙](../archive/specs/2026-11-05-hgss-weather.md).
 
-로컬 싱글플레이 화면은 상시 날씨 오버레이 없이 원작처럼 턴 끝마다 지속 대사와 공통 날씨 애니메이션을 재생한다. 시작·피해·종료 대사도 날씨별로 표시한다. 서버 판정 전투의 이벤트 문구는 아직 이 대사로 바꾸지 않았다. [날씨 연출 명세](../specs/2026-11-11-hgss-weather-presentation.md).
+로컬 싱글플레이 화면은 상시 날씨 오버레이 없이 원작처럼 턴 끝마다 지속 대사와 공통 날씨 애니메이션을 재생한다. 시작·피해·종료 대사도 날씨별로 표시한다. 서버 판정 전투의 이벤트 문구는 아직 이 대사로 바꾸지 않았다. [날씨 연출 명세](../archive/specs/2026-11-11-hgss-weather-presentation.md).
 
 ## 레벨업·학습
 
@@ -39,14 +39,14 @@ macOS는 레벨·진화 변경을 감지해 `refreshLearning` 명령을 요청�
 
 ## 상성과 피해량
 
-| 공격 / 대상 | 타입 보정 |
-| --- | ---: |
-| 바위 → 리자몽(불꽃/비행) | 4배 |
-| 물 → 뿔카노(땅/바위) | 4배 |
-| 전기 → 갸라도스(물/비행) | 4배 |
-| 풀 → 리자몽(불꽃/비행) | ¼배 |
-| 전기 → 뿔카노(땅/바위) | 무효 |
-| 고스트·악 → 강철 | ½배 (4세대) |
+| 공격 / 대상              |   타입 보정 |
+| ------------------------ | ----------: |
+| 바위 → 리자몽(불꽃/비행) |         4배 |
+| 물 → 뿔카노(땅/바위)     |         4배 |
+| 전기 → 갸라도스(물/비행) |         4배 |
+| 풀 → 리자몽(불꽃/비행)   |         ¼배 |
+| 전기 → 뿔카노(땅/바위)   |        무효 |
+| 고스트·악 → 강철         | ½배 (4세대) |
 
 4세대이므로 페어리는 없으며 삐삐는 노말 타입이다. 물리 기술은 공격/방어, 특수 기술은 특수공격/특수방어를 사용한다. 자속 1.5배, 난수 85–100%, 급소, 화상과 정수 버림을 적용한다. 화상 보정은 기본 피해의 `+2` 이전, 급소·난수·자속·두 방어 타입 보정은 이후 순서다. 무효는 최소 1 피해로 바꾸지 않는다. 고정 피해 기술은 타입 무효 여부만 확인하며 2배·4배나 급소로 고정량을 증폭하지 않는다.
 
@@ -77,7 +77,6 @@ Original-reference corrections: post-intro platforms are pixels in BG3, so they 
 
 Selected [actual combat-outcome verification](../qa/2026-11-09-hgss-combat-outcome-reference.md) confirms miss/type-immunity animation gating. That audit initially demonstrated aggregated multi-hit damage. The [per-hit correction](../specs/2026-11-09-hgss-multi-hit-playback.md) now resolves independent hit damage and records ordered per-hit HP/substitute states on one dialogue page; PP and move-finish bookkeeping occur once. Presentation replays the immutable hit steps and stops at KO; Endure still records zero-HP-delta hits. Animated playback presents SPL particles and move OBJ sprites one main tick after their sampled state. The delay comes from comparing selected native background, particle and OBJ sequences with matched presentation RNG. [Frame comparison](../qa/2026-11-09-hgss-frame-parity.md#display-timing-by-layer)
 
-
 [전체 타임라인 입자·타이밍 검증](../qa/2026-11-09-hgss-frame-parity.md): SE 대기 시간의60→30Hz 단위 변환, 이동 방출기의 종료 순서, 곡선 시작 좌표, 회전 깊이·종료와 공중날기 초기 이동을 보정했다. 선정 장면의 모든 틱을 비교하며, 전체467개 기술의 픽셀 일치와 정확한 소리·울음 종료 시점은 여전히 검증 중이다.
 
 후속 보정은 네이티브 태스크의 공용 인자 레지스터 덮어쓰기와 실제 방출기 종료에 따른 대기를 재현한다. 초음파·화염방사·마그마스톰의 배경 복귀 시점, 불대문자의 흰색 복귀를 수정했다. 원본 시트554개는 ROM 픽셀과 일치하며, 남은 가장자리·그래픽 평면 지연과 정확한 SE/울음 대기 시간은 [동일 QA 기록](../qa/2026-11-09-hgss-frame-parity.md)의 미완료 항목으로 유지한다.
@@ -96,7 +95,7 @@ Aqua Jet places its bounded emitters at their constructor positions along the at
 
 ### 혼란 공통 애니메이션
 
-기술93(염동력) 애니메이션과 혼란 상태 연출은 별개다. 상태 연출은 고정 HGSS 소스의 공통 스크립트6, SPA27 emitter5 및 원본 콜백을 사용한다. 혼란 부여·행동 판정·자해·해제는 sub0037–0040 순서를 따른다. 원본 효과음2001 반복 명령은 재생 스크립트에 보존하지만, 기존 제품의 오디오 보류 정책을 바꾸거나 WAV를 번들에 추가하지 않는다. 원작 전체 화면·실시간 프레임 일치를 검증했다는 의미는 아니다. [혼란 연출 명세](../specs/2026-11-09-confusion-feedback.md).
+기술93(염동력) 애니메이션과 혼란 상태 연출은 별개다. 상태 연출은 고정 HGSS 소스의 공통 스크립트6, SPA27 emitter5 및 원본 콜백을 사용한다. 혼란 부여·행동 판정·자해·해제는 sub0037–0040 순서를 따른다. 원본 효과음2001 반복 명령은 재생 스크립트에 보존하지만, 기존 제품의 오디오 보류 정책을 바꾸거나 WAV를 번들에 추가하지 않는다. 원작 전체 화면·실시간 프레임 일치를 검증했다는 의미는 아니다. [혼란 연출 명세](../archive/specs/2026-11-09-confusion-feedback.md).
 
 Spit Up and Torment use the native callback phase and integer bounds for Pokepic scaling. Palette task 34 begins with its zero coefficient. Quick Attack and other users of its orbit task use the native OBJ copy timing and blend coefficients. [Frame comparison](../qa/2026-11-09-hgss-frame-parity.md#spit-up-torment-flame-wheel-and-quick-attack-follow-up)
 

@@ -56,5 +56,6 @@ macos-test:
 
 layout-check:
 	sh scripts/verify-workspace.sh && sh scripts/verify-repository-layout.sh
+	python3 scripts/verify-doc-links.py
 
 check: layout-check web-build contract-lint api-lint api-test
