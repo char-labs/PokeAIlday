@@ -52,3 +52,5 @@
 - [2026-11-11-hgss-move-learning-ui.md](2026-11-11-hgss-move-learning-ui.md) — 현재 진입점: [docs/domain/local-single-player.md](../../domain/local-single-player.md), [docs/design/hgss-interface.md](../../design/hgss-interface.md)
 - [2026-11-11-hgss-weather-presentation.md](2026-11-11-hgss-weather-presentation.md) — 현재 진입점: [docs/domain/hgss-moves.md](../../domain/hgss-moves.md), [docs/domain/local-single-player.md](../../domain/local-single-player.md), [docs/architecture/server-and-sync.md](../../architecture/server-and-sync.md)
 - [2026-11-11-shop-party-keyboard.md](2026-11-11-shop-party-keyboard.md) — 현재 진입점: [docs/guides/macos-controls.md](../../guides/macos-controls.md), [docs/design/hgss-interface.md](../../design/hgss-interface.md)
+
+- [프렌들리숍 방향키 이동](2026-11-12-friendly-shop-keyboard-grid.md) — `docs/specs/2026-11-12-friendly-shop-keyboard-grid.md`에서 이동. 현재 진입점은 [macOS 조작 가이드](../../guides/macos-controls.md)와 [HGSS 디자인](../../design/hgss-interface.md).

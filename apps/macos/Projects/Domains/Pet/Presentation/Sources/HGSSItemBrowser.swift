@@ -24,6 +24,7 @@ struct HGSSItemBrowser: View {
     let action: (InventoryItem) -> Void
     @State private var page = 0
     @State private var selectedID: InventoryItem?
+    @State private var returnSelected = false
     @State var showsAction = false
     @State private var dismissNotice: String?
     @State private var purchaseCompleted = false
@@ -92,7 +93,9 @@ struct HGSSItemBrowser: View {
                     .disabled(currentPage + 1 == pageCount).accessibilityLabel("다음 페이지")
                 Spacer()
                 Button("돌아가기", action: onCancel)
-                    .buttonStyle(HGSSButtonStyle()).frame(width: HGSS.ds(62), height: HGSS.ds(22))
+                    .buttonStyle(HGSSButtonStyle(selected: returnSelected))
+                    .frame(width: HGSS.ds(62), height: HGSS.ds(22))
+                    .accessibilityAddTraits(returnSelected ? .isSelected : [])
             }
             .buttonStyle(.plain)
             .frame(height: HGSS.Metrics.itemFooter)
@@ -201,19 +204,16 @@ struct HGSSItemBrowser: View {
             return true
         }
         if key == .cancel || key == .back { onCancel(); return true }
-        if key == .left || key == .right {
-            if money != nil { changePage(key == .left ? -1 : 1); return true }
-            return changePocket(backwards: key == .left)
-        }
-        if key == .confirm {
-            if selected != nil { showsAction = true; actionNavigation.reset(hasAction: true) }
-            return true
-        }
         switch key {
+        case .confirm:
+            if returnSelected { onCancel() }
+            else if selected != nil { showsAction = true; actionNavigation.reset(hasAction: true) }
         case .up, .down, .left, .right, .number:
-            guard !visible.isEmpty else { return true }
-            let index = visible.firstIndex { $0.id == selected?.id } ?? 0
-            selectedID = visible[GameListNavigation.move(key, index: index, selectable: Array(visible.indices))].id
+            if money != nil { moveShopSelection(key) }
+            else if key == .left || key == .right { return changePocket(backwards: key == .left) }
+            else if let index = visible.firstIndex(where: { $0.id == selected?.id }) {
+                selectedID = visible[GameListNavigation.move(key, index: index, selectable: Array(visible.indices))].id
+            }
         case .previousPage: changePage(-1)
         case .nextPage: changePage(1)
         case .pocket(let backwards):
@@ -223,9 +223,31 @@ struct HGSSItemBrowser: View {
         return true
     }
 
+    private func moveShopSelection(_ key: GameKey) {
+        guard let index = visible.firstIndex(where: { $0.id == selected?.id }) else { return }
+        if case .number(let number) = key {
+            guard visible.indices.contains(number - 1) else { return }
+            selectedID = visible[number - 1].id
+            returnSelected = false
+            return
+        }
+        if returnSelected {
+            if key == .up { returnSelected = false }
+            return
+        }
+        switch key {
+        case .left where index.isMultiple(of: 2): changePage(-1)
+        case .right where !index.isMultiple(of: 2): changePage(1)
+        case .down where !visible.indices.contains(index + 2): returnSelected = true
+        default:
+            selectedID = visible[GameGridNavigation.move(key, index: index, count: visible.count)].id
+        }
+    }
+
     private func slot(_ entry: Entry) -> some View {
-        let isSelected = selected?.id == entry.id
+        let isSelected = !returnSelected && selected?.id == entry.id
         return Button {
+            returnSelected = false
             selectedID = entry.id; dismissNotice = notice; purchaseCompleted = false; showsAction = true
             actionNavigation.reset(hasAction: true)
         } label: {
@@ -258,6 +280,7 @@ struct HGSSItemBrowser: View {
         guard next != currentPage else { return }
         page = next
         selectedID = nil
+        returnSelected = false
     }
 }
 
