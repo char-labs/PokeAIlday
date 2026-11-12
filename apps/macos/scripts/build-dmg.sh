@@ -5,32 +5,53 @@ SCRIPT_DIRECTORY="${0:A:h}"
 PROJECT_ROOT="${SCRIPT_DIRECTORY:h}"
 OUTPUT_DIRECTORY="$PROJECT_ROOT/build"
 DERIVED_DATA="$OUTPUT_DIRECTORY/DerivedData"
-STAGING_DIRECTORY="$OUTPUT_DIRECTORY/dmg-staging"
+REPOSITORY_ROOT="$PROJECT_ROOT/../.."
+MANIFEST="$REPOSITORY_ROOT/PUBLIC-SOURCE.json"
+CONFIGURATION=Release
 DMG_PATH="$OUTPUT_DIRECTORY/pokeAIlday.dmg"
-
-rm -rf "$OUTPUT_DIRECTORY"
-mkdir -p "$STAGING_DIRECTORY"
+if [[ "${1:-}" == --public-preview ]]; then
+  CONFIGURATION=Debug
+  DMG_PATH="$OUTPUT_DIRECTORY/pokeAIlday-public-preview.dmg"
+  [[ -f "$MANIFEST" ]] || { print -u2 "Export the public source snapshot first."; exit 1; }
+elif (( $# != 0 )); then
+  print -u2 "Usage: $0 [--public-preview]"
+  exit 2
+fi
+if [[ -f "$MANIFEST" ]]; then
+  python3 "$REPOSITORY_ROOT/scripts/export-public-source.py" verify "$REPOSITORY_ROOT"
+fi
 
 cd "$PROJECT_ROOT"
-# Release must seal saves with the owner's key; the private tool is not in the repository.
-KEY_TOOL="$SCRIPT_DIRECTORY/local-save-key.swift"
-[[ -f "$KEY_TOOL" ]] || { print -u2 "Missing private release tooling: $KEY_TOOL"; exit 1; }
-swift "$KEY_TOOL" generate-source
+if [[ "$CONFIGURATION" == Release ]]; then
+  KEY_TOOL="$SCRIPT_DIRECTORY/local-save-key.swift"
+  [[ -f "$KEY_TOOL" ]] || { print -u2 "Missing private release tooling: $KEY_TOOL"; exit 1; }
+  swift "$KEY_TOOL" generate-source
+fi
+mkdir -p "$OUTPUT_DIRECTORY"
+STAGING_DIRECTORY=$(mktemp -d "$OUTPUT_DIRECTORY/dmg-staging.XXXXXX")
+trap 'rm -rf -- "$STAGING_DIRECTORY"' EXIT
 tuist generate --no-open
 xcodebuild \
   -workspace PokeAIlday.xcworkspace \
   -scheme PokeAIlday \
-  -configuration Release \
+  -configuration "$CONFIGURATION" \
   -derivedDataPath "$DERIVED_DATA" \
   CODE_SIGNING_ALLOWED=YES \
   CODE_SIGN_IDENTITY=- \
   build
 
-codesign --verify --deep --strict "$DERIVED_DATA/Build/Products/Release/PokeAIlday.app"
-test -f "$DERIVED_DATA/Build/Products/Release/PokeAIlday.app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle"
-test -f "$DERIVED_DATA/Build/Products/Release/PokeAIlday.app/Contents/Resources/AppIcon.icns"
-cp -R "$DERIVED_DATA/Build/Products/Release/PokeAIlday.app" "$STAGING_DIRECTORY/pokeAIlday.app"
+APP="$DERIVED_DATA/Build/Products/$CONFIGURATION/PokeAIlday.app"
+codesign --verify --deep --strict "$APP"
+test -f "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle"
+test -f "$APP/Contents/Resources/AppIcon.icns"
+if [[ -f "$MANIFEST" ]]; then
+  python3 "$REPOSITORY_ROOT/scripts/export-public-source.py" verify "$REPOSITORY_ROOT" --app "$APP"
+fi
+cp -R "$APP" "$STAGING_DIRECTORY/pokeAIlday.app"
 ln -s /Applications "$STAGING_DIRECTORY/Applications"
+cp "$REPOSITORY_ROOT/LICENSE" "$REPOSITORY_ROOT/THIRD_PARTY_NOTICES.md" "$STAGING_DIRECTORY/"
+cp "$REPOSITORY_ROOT/docs/operations/macos-privacy.md" "$STAGING_DIRECTORY/PRIVACY.md"
+cp -R "$REPOSITORY_ROOT/licenses" "$STAGING_DIRECTORY/licenses"
 hdiutil create \
   -volname pokeAIlday \
   -srcfolder "$STAGING_DIRECTORY" \

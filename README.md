@@ -13,8 +13,7 @@ The current macOS build starts one separate local adventure without an API or da
 GitHub sign-in, online PvP, device synchronization and online update checks are hidden/disabled;
 their source and existing online saves are retained. The Save/Settings screen exports and restores
 local backups. Local records are never automatically uploaded or merged with an online save.
-See [local rules and limitations](docs/domain/local-single-player.md). A locally built app is not
-a signed/notarized public release.
+See [local rules and limitations](docs/domain/local-single-player.md).
 
 ## Game controls
 
@@ -89,17 +88,21 @@ cd apps/macos
 tuist generate --no-open
 xcodebuild -workspace PokeAIlday.xcworkspace -scheme PokeAIlday -destination 'platform=macOS' build
 xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetDomain -destination 'platform=macOS' test
-./scripts/build-dmg.sh
 ```
 
-`build-dmg.sh` requires the project owner's private release tooling.
-Debug builds work without it.
+A fresh clone can build and test the Debug app without owner tooling or keys.
+The Debug save cipher is a public development key. Use a test save when running
+the Debug app alongside a build that seals saves with the owner's key.
 
-The generated `apps/macos/build/pokeAIlday.dmg` is unsigned and unnotarized.
-Do not distribute it publicly until it is signed and notarized with the
-project owner's Apple Developer credentials. GitHub OAuth, account sync, usage
-upload, online battles, and WebSocket features are intentionally not enabled
-yet.
+To package an owner build locally, run `./scripts/build-dmg.sh` from
+`apps/macos` with the owner-provided, ignored `scripts/local-save-key.swift`.
+See the [private repository preflight](docs/operations/private-repository-preflight.md)
+for configuration and publication requirements.
+
+The generated `apps/macos/build/pokeAIlday.dmg` uses ad-hoc signing.
+
+The [public source export and preview DMG procedure](docs/operations/private-repository-preflight.md#public-source-snapshot-and-dmg-preview)
+uses original replacement artwork in the macOS app and web preview.
 
 ## Development DMG
 

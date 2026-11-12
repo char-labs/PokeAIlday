@@ -73,3 +73,5 @@
 - [2026-11-09-fainted-battle-idle.md](2026-11-09-fainted-battle-idle.md) — Partially superseded: in-battle automatic replacement is replaced by manual faint replacement, approved by the subsequent user request. Other faint/desktop presentation remains verified within documented scope on 2026-11-09. Approved by user's screenshots, opponent-stutter report and explicit healthy-representative fallback request.
 - [2026-11-09-hgss-gym-prize-money.md](2026-11-09-hgss-gym-prize-money.md) — Implemented — 상금·지급 순서와 한국어 영상의 지급 어휘 대조를 반영했다. 이름 생략·자동 줄바꿈은 앱용 차이이며, 한국판 일반 분기 msg33의 전체 텍스트 추출/직접 화면 검증은 남아 있다.
 - [2026-11-09-hgss-multi-hit-playback.md](2026-11-09-hgss-multi-hit-playback.md) — Implemented; domain/runtime verified and native UI sampled. Full original pixel/timing parity remains open. User requested continuation of the demonstrated multi-hit correction and native verification. This implements the existing approved original-animation requirement.
+
+- [2026-11-12-public-release-assets.md](2026-11-12-public-release-assets.md) — implementing

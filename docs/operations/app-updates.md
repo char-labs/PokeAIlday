@@ -27,7 +27,7 @@
 
 ## 릴리스 순서
 
-1. Developer ID로 서명하고 공증한 앱을 준비한다. 현재 문서상의 unsigned/unnotarized 개발 DMG는 공개 배포 가능한 것으로 취급하지 않는다.
+1. 자동 업데이트에 사용할 배포 앱과 아카이브를 준비한다.
 2. 고정된 Sparkle 2.10.1 SDK의 `generate_appcast`로 아카이브와 enclosure 서명을 만든다. `SURequireSignedFeed=YES`, `SUVerifyUpdateBeforeExtraction=YES`를 유지한다.
 3. 아카이브 SHA-256을 계산하고 해당 item에 `pokeailday:sha256` 확장 요소를 넣는다. namespace는 `https://pokeailday.app/xml-namespaces/app-update`를 사용한다. 값은 소문자 hex 64자다. 앱은 이 signed-feed 메타데이터와 API SHA 값을 비교하고, 실제 파일의 진위는 Sparkle의 EdDSA 검증에 위임한다. 독립적인 다운로드 SHA 재계산 기능을 구현했다고 간주하지 않는다.
 4. XML을 수정한 뒤 `generate_appcast`를 다시 실행해 feed 서명을 갱신한다. SDK 공식 도움말도 수동 수정 후 재실행을 요구한다. 최종 feed에 확장 요소가 유지되고 서명이 유효한지 확인한다. 서명 이후 XML을 변경하지 않는다.

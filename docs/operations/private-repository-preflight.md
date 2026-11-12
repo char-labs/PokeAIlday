@@ -39,6 +39,43 @@ be re-established by sign-in. With no deployed API there is no server recovery p
 to rely on yet. No local preferences or Keychain entries were read, migrated or
 deleted during this preparation.
 
+## Local build inputs
+
+- Use `make macos-test` or the Debug build in the [README](../../README.md)
+  with a fresh clone. The tracked [Xcode settings](../../apps/macos/Projects/App/Config/Analytics.xcconfig)
+  leave analytics tokens empty, and the [server example](../../.env.example)
+  contains local development values.
+- Owner DMG builds use the ignored `apps/macos/scripts/local-save-key.swift`
+  and generated app sources. Keep the existing key for builds expected to read
+  owner-sealed saves. App-embedded save keys deter casual editing and are
+  extractable from the binary.
+- Mixpanel project tokens and Sparkle's verification public key are client
+  inputs. Database credentials, OAuth client secrets, the battle seed encryption
+  key, Sparkle signing private keys belong in
+  a secret store or Keychain. Keep them out of the app and DMG.
+
+## Public source snapshot and DMG preview
+
+From the private checkout, export into a new directory:
+
+```sh
+python3 scripts/export-public-source.py export output/v0.1.0-public-source
+cd output/v0.1.0-public-source
+python3 scripts/export-public-source.py verify .
+apps/macos/scripts/build-dmg.sh --public-preview
+```
+
+The export uses Git's tracked and non-ignored working-tree file list and has no
+Git history. It writes original pixel assets, retains the authored animation
+catalog and licensed font files, and omits the imported artwork and ROM
+reference tooling. Review the exact exported file list and scan the snapshot
+before making the initial commit in a clean public repository. The existing
+private repository history still contains excluded media.
+
+The preview is a Debug DMG and uses the development save key. Inspect it in a
+separate test profile. Verify packaged resources with
+`python3 scripts/export-public-source.py verify . --app /path/to/PokeAIlday.app`.
+
 ## Secret scanning
 
 Gitleaks 8.30.1 was obtained from its official release and its SHA-256 verified.

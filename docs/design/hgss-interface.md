@@ -2,6 +2,10 @@
 
 The visual authority is the referenced HeartGold/SoulSilver GUI. This document records the reusable implementation baseline and Korean-language adaptations. Menus remain single-screen; battle now uses the original upper/lower display roles. It does not certify pixel equality with a ROM capture. See the [battle reference research](hgss-battle-reference.md).
 
+The original-artwork examples describe the private reference build. The
+[public source export](../operations/private-repository-preflight.md#public-source-snapshot-and-dmg-preview)
+uses original project artwork and authored motion.
+
 ## Coordinates and spacing
 
 Main-menu buttons use the bundled HGSS menu sprites (`Resources/MenuUIIcons`) instead of SF Symbols.

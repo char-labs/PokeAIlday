@@ -1,6 +1,6 @@
 # Public repository and distribution follow-ups
 
-Status: Pending future publication/deployment decisions
+Status: v0.1.0 preparation in progress (2026-11-12)
 Owner: PokeAIlday maintainer
 Related review: [Private repository preflight](../operations/private-repository-preflight.md)
 
@@ -11,19 +11,69 @@ change, deployment, credential rotation, deletion of remote artifacts or release
 
 - [ ] Resume the owner-deferred GitHub remote review with an authorized account.
   Inspect all Actions logs/artifacts, releases/assets and retained historical
-  links. Record what was inspected and any inaccessible/expired items. Never
-  paste credentials or private log contents into public issues.
-- [ ] Resolve provenance and redistribution permission for the original numbered
-  Pokémon sprites and frame metadata identified in THIRD_PARTY_NOTICES.md. Record
-  upstream revision and applicable permissions, or choose an approved replacement
-  or asset-free distribution. Preserve attribution; notices alone do not establish
-  permission. Removing current files alone does not remove them from Git history.
+  links. Gitleaks 8.30.1 scanned the retained logs of all 74 listed executions
+  on 2026-11-12 with zero findings. At that scan GitHub listed zero current artifacts and zero releases. The private
+  v0.1.0 draft has since been created. Review retained historical links before
+  publication.
+- [x] On 2026-11-12 the owner approved excluding Pokémon-derived assets with
+  unverified redistribution rights from the public-source export. The owner
+  later selected the existing artwork for the private v0.1.0 draft DMG.
+- [x] Generate the public source and preview DMG with original project artwork
+  for pet, party, HUD, battle, menus, items, trainers, app icon and web sprites.
+  The manifest contains 865 source assets, including the licensed fonts and the
+  authored animation catalog. The export has no Git history and shares no
+  PNG or ICNS bytes with the 3,175 tracked reference images.
+- [x] Verify the preview disk image by mounting it read-only. The app resource
+  hashes, image checksum, ad-hoc app signature and bundled notices passed.
+  The arm64 Debug preview is 13,237,889 bytes with SHA-256
+  `4a4deaf5f183ad63d237e0d1887babbc91daf2d4b76693ac5954d140dc86dcbc`.
+  The exported source passed 332 PetDomain tests and the Korean and English
+  static builds contain the replacement sprites.
+- [ ] Review the final public refs, third-party catalog terms and branding.
+  Create public history from the source export. The private repository's
+  history still includes the reference assets, and the private draft DMG contains
+  them. Redistribution rights remain unverified. Desktop, party menu and wild
+  battle rendering passed in a disposable profile using the draft build.
+- [x] Verify a fresh clone ignores owner-only tooling, generated sources,
+  local build settings and signing material while allowing safe config examples.
 - [ ] Re-run Gitleaks over all reachable history and current publishable source.
   Review any new findings individually; keep the deterministic test-vector
   exception narrowly scoped. Rotate any real exposed credentials before cleanup.
+  On 2026-11-12, Gitleaks 8.30.1 scanned 208 commits and the candidate working
+  tree. Each scan flagged the same two QA token-test counts, reviewed as false
+  positives. A second pre-push scan of 208 commits and the current working tree
+  found the same two QA counts. Rerun against the actual public refs.
 - [ ] Confirm the owner still intends publication and explicitly approve the
   visibility change. Check that local recovery bundles are not included in any
   manually uploaded archive.
+
+## Security validation
+
+- [x] Reproduce and regress account deletion and device revocation racing a
+  token refresh. Both SQL fixtures reproduced a surviving successor. The server
+  now locks the live account before locking sessions for refresh, account
+  deletion and device revocation. Kotlin lint and all nine targeted tests passed
+  in an offline container, using a disposable PostgreSQL in the shared loopback
+  namespace and an interface-only Mockito proxy in the scratch test copy.
+- [x] Reproduce account deletion racing an initial save and a delayed realtime
+  projection on isolated PostgreSQL. The pre-fix initial PUT accepted a stale
+  principal, and the delayed event restored the deleted version row. Both paths
+  now take the same live-account row lock as deletion.
+- [x] Reproduce OAuth state retention through anonymous HTTP starts and an
+  expired callback in the isolated API. The pre-fix fixture left nine expired
+  rows. Added expiry reclamation and a shared 10,000 pending-state capacity.
+  The two offline PostgreSQL runs passed 59 targeted integration and
+  architecture tests. Kotlin and OpenAPI lint passed.
+- [ ] Verify native login-code binding on isolated macOS. The Apple session
+  contract binds duplicate custom-scheme callbacks to the initiating session.
+  Runtime interception and injection were untested because there was no
+  isolated macOS GUI environment.
+- [x] Isolate the developer benchmark evaluator. Its Python worker enforces CPU,
+  address-space and wall-clock limits. The Linux fixture passed a correct
+  answer, a CPU-heavy answer, a large allocation and forbidden syntax checks.
+
+The server candidates concern preserved online functionality. The default
+v0.1.0 macOS app is local-only. The developer evaluator is outside the app.
 
 ## Before first API deployment
 
@@ -54,8 +104,19 @@ applicable, not a completed deployment check.
 - [ ] Configure the real release API host when a backend exists, and validate
   login, save recovery and user-visible error states in an authorized interactive
   session. Previous checks deliberately did not launch the pet application.
-- [ ] Preserve the unsigned/unnotarized development-DMG boundary until signing
-  and notarization are actually completed and verified.
+- [ ] Verify the final bundle's analytics configuration and include a privacy
+  notice consistent with its Mixpanel events and SDK automatic collection.
+  The [packaged notice](../operations/macos-privacy.md) reflects pinned SDK
+  defaults, and the tracked config leaves tokens empty. A configured token
+  enables the SDK.
+- [ ] Install the release DMG on a test Mac and verify launch, existing saves,
+  architecture, byte size and SHA-256. Capture results for the release notes.
+- [x] Attach the existing-artwork DMG and SHA-256 file to the
+  [private v0.1.0 draft](https://github.com/char-labs/PokeAIlday/releases/tag/untagged-961c3c71fbb3134ee978)
+  and add the prepared release notes. The attached app uses ad-hoc signing.
+- [ ] After publication is authorized, set the web build's
+  `POKEAILDAY_DMG_URL` to the direct asset URL. Rebuild the static site and test
+  download while signed out.
 
 ## Evidence already recorded
 
@@ -63,5 +124,5 @@ applicable, not a completed deployment check.
 - Private visibility was confirmed; no visibility change was performed.
 - Personal-identifier cleanup and reviewed secret scans completed.
 - Post-cleanup API tests: 73 passed. macOS tests: 49 passed. App build passed.
-- Latest changes are documentation only; rerun affected checks when implementation
-  or distribution inputs change, and update this checklist with dated evidence.
+- Rerun affected checks when implementation or distribution inputs change,
+  and record the exact source and artifact reviewed for publication.

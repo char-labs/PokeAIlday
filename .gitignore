@@ -13,6 +13,7 @@ out/
 /.playwright-cli/
 /output/
 node_modules/
+.pnpm-store/
 pnpm-debug.log*
 services/api/.gradle/
 services/api/.kotlin/
@@ -29,3 +30,14 @@ __pycache__/
 
 # User-owned shared skills exposed by make claude-setup.
 /.claude/skills/
+
+# Private release tooling, signing material and local Xcode settings.
+/apps/macos/scripts/local-save-key.swift
+/docs/operations/local-save-key.md
+/docs/specs/2026-11-12-local-save-encryption.md
+/docs/plans/2026-11-12-local-save-encryption.md
+*.local.xcconfig
+*.p8
+*.p12
+*.key
+*.pem

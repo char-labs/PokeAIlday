@@ -18,7 +18,7 @@
 - [2026-11-04-hgss-move-policy.md](2026-11-04-hgss-move-policy.md) — 체크박스 상태 없음 — 원문 확인
 - [2026-11-04-hgss-visual-audit.md](2026-11-04-hgss-visual-audit.md) — 체크박스 상태 없음 — 원문 확인
 - [2026-11-04-pixel-game-panel.md](2026-11-04-pixel-game-panel.md) — 체크박스 상태 없음 — 원문 확인
-- [2026-11-04-prepublication-follow-ups.md](2026-11-04-prepublication-follow-ups.md) — 0/12 checked
+- [2026-11-04-prepublication-follow-ups.md](2026-11-04-prepublication-follow-ups.md) — v0.1.0 공개 준비 진행 중
 - [2026-11-04-typed-game-state.md](2026-11-04-typed-game-state.md) — 체크박스 상태 없음 — 원문 확인
 - [2026-11-05-account-lifecycle.md](2026-11-05-account-lifecycle.md) — 체크박스 상태 없음 — 원문 확인
 - [2026-11-05-app-update.md](2026-11-05-app-update.md) — 체크박스 상태 없음 — 원문 확인

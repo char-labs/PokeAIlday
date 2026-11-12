@@ -49,6 +49,11 @@ Third-party dependencies retain their own licenses. Package manifests and lockfi
 macOS app update framework: https://github.com/sparkle-project/Sparkle (pinned exact version).
 Copyright Sparkle contributors. License and bundled dependency notices: [Sparkle license](licenses/Sparkle-LICENSE.txt).
 
+## Mixpanel Swift 7.1.0
+
+Copyright 2022 Mixpanel, Inc. Licensed under Apache License 2.0. See the
+[license from the pinned SDK revision](licenses/Mixpanel-Swift-LICENSE.txt).
+
 ## HGSS gym-leader images from Smogon sprites
 
 - Files: `apps/macos/Projects/App/Resources/TrainerSprites/{boulder,cascade,thunder,rainbow,soul,marsh,volcano,earth}.png`.
