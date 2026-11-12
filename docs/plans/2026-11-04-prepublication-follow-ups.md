@@ -114,9 +114,34 @@ applicable, not a completed deployment check.
 - [x] Attach the existing-artwork DMG and SHA-256 file to the
   [private v0.1.0 draft in Releases](https://github.com/char-labs/PokeAIlday/releases)
   and add the prepared release notes. The attached app uses ad-hoc signing.
-- [ ] After publication is authorized, set the web build's
-  `POKEAILDAY_DMG_URL` to the direct asset URL. Rebuild the static site and test
-  download while signed out.
+- [x] Build the production static site locally with `POKEAILDAY_DMG_URL` set to
+  the [v0.1.0 DMG asset URL](https://github.com/char-labs/PokeAIlday/releases/download/v0.1.0/pokeAIlday.dmg).
+  `make web-build` passed. The Korean (`/`) and English (`/en/`) download buttons
+  point directly to that URL. The anonymous request returned HTTP 404 while
+  the repository was private and the release was a draft.
+- [x] Download both attachments from the private v0.1.0 draft using the
+  authorized `char-yb` account. GitHub's asset digests matched both downloads.
+  `shasum -a 256 -c pokeAIlday.dmg.sha256` passed. The downloaded DMG was
+  37,109,391 bytes with SHA-256
+  `ff97f586f2e9d13678fc02c2f3d1e9f88d32edbedea9e7fb42e3a21be2a793e2`.
+
+## Publication day
+
+Start this sequence after the pre-publication checks above are resolved and the
+owner approves publication. Use the approved public source and distribution DMG.
+
+1. Confirm the release target, DMG, SHA-256 attachment and release notes against
+   the approved artifacts. If the DMG was replaced, verify the new attachment
+   and its checksum.
+2. Make the approved public source repository visible and publish the
+   `v0.1.0` release on the repository that will host the DMG.
+3. While signed out, download the DMG and checksum from the final GitHub asset
+   URLs and verify them with `shasum -a 256 -c pokeAIlday.dmg.sha256`.
+4. Deploy the static web build with `POKEAILDAY_DMG_URL` set to that verified
+   direct DMG URL. If the host rebuilds the site, set the variable in its
+   production build environment. The local `.env.production` is Git-ignored.
+5. While signed out, open the deployed Korean and English pages, click each
+   download button, and confirm both return the DMG verified in step 3.
 
 ## Evidence already recorded
 
