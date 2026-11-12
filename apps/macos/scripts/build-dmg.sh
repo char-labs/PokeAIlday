@@ -49,11 +49,15 @@ test -f "$APP/Contents/Resources/AppIcon.icns"
 if [[ -f "$MANIFEST" ]]; then
   python3 "$REPOSITORY_ROOT/scripts/export-public-source.py" verify "$REPOSITORY_ROOT" --app "$APP"
 fi
-cp -R "$APP" "$STAGING_DIRECTORY/pokeAIlday.app"
-ln -s /Applications "$STAGING_DIRECTORY/Applications"
-cp "$REPOSITORY_ROOT/LICENSE" "$REPOSITORY_ROOT/THIRD_PARTY_NOTICES.md" "$STAGING_DIRECTORY/"
-cp "$REPOSITORY_ROOT/docs/operations/macos-privacy.md" "$STAGING_DIRECTORY/PRIVACY.md"
-cp -R "$REPOSITORY_ROOT/licenses" "$STAGING_DIRECTORY/licenses"
+PACKAGED_APP="$STAGING_DIRECTORY/pokeAIlday.app"
+cp -R "$APP" "$PACKAGED_APP"
+NOTICES_DIRECTORY="$PACKAGED_APP/Contents/Resources/Notices"
+mkdir -p "$NOTICES_DIRECTORY"
+cp "$REPOSITORY_ROOT/LICENSE" "$REPOSITORY_ROOT/THIRD_PARTY_NOTICES.md" "$NOTICES_DIRECTORY/"
+cp "$REPOSITORY_ROOT/docs/operations/macos-privacy.md" "$NOTICES_DIRECTORY/PRIVACY.md"
+cp -R "$REPOSITORY_ROOT/licenses" "$NOTICES_DIRECTORY/licenses"
+codesign --force --sign - --preserve-metadata=entitlements,flags "$PACKAGED_APP"
+codesign --verify --deep --strict "$PACKAGED_APP"
 hdiutil create \
   -volname pokeAIlday \
   -srcfolder "$STAGING_DIRECTORY" \
