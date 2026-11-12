@@ -24,7 +24,6 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private var instanceLock: SingleInstanceLock?
     private var petPanel: FloatingPetPanel?
     private var petSizeSubscription: AnyCancellable?
-    private let petDragHandler = PetDragHandler()
     private lazy var spriteLoader = PokemonSpriteLoader()
     private lazy var tokenUsageStore = TokenUsageStore(analytics: MixpanelAnalyticsRecorder.make())
     private lazy var updates = AppUpdateCoordinator(fetch: AppUpdateCoordinator.networkFetch(
@@ -73,10 +72,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         let panel = FloatingPetPanel(
             content: Group {
                 if tokenUsageStore.isLocalOnly {
-                    PetView(tokenUsageStore: tokenUsageStore, movePet: petDragHandler.move,
+                    PetView(tokenUsageStore: tokenUsageStore,
                             sprite: spriteLoader.image, spriteMetrics: spriteLoader.metrics, menuIcon: spriteLoader.menuIcon)
                 } else {
-                    UpdateAwarePetView(store: tokenUsageStore, updates: updates, move: petDragHandler.move,
+                    UpdateAwarePetView(store: tokenUsageStore, updates: updates,
                         sprite: spriteLoader.image, metrics: spriteLoader.metrics, menuIcon: spriteLoader.menuIcon)
                 }
             }
@@ -87,7 +86,6 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak panel] hasPokemon in
                 panel?.setContentSize(PetSurfaceMetrics.size(hasPokemon: hasPokemon))
             }
-        petDragHandler.panel = panel
         panel.orderFrontRegardless()
         petPanel = panel
     }
@@ -104,30 +102,14 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @MainActor
-private final class PetDragHandler {
-    weak var panel: NSPanel?
-
-    func move(by delta: CGSize) {
-        guard let panel else { return }
-        panel.setFrameOrigin(
-            NSPoint(
-                x: panel.frame.origin.x + delta.width,
-                y: panel.frame.origin.y + delta.height
-            )
-        )
-    }
-}
-
-@MainActor
 private struct UpdateAwarePetView: View {
     @ObservedObject var store: TokenUsageStore
     @ObservedObject var updates: AppUpdateCoordinator
-    let move: (CGSize) -> Void
     let sprite: (String) -> NSImage?
     let metrics: (String) -> SpriteDisplayMetrics?
     let menuIcon: (String) -> NSImage?
     var body: some View {
-        PetView(tokenUsageStore: store, movePet: move, sprite: sprite, spriteMetrics: metrics, menuIcon: menuIcon,
+        PetView(tokenUsageStore: store, sprite: sprite, spriteMetrics: metrics, menuIcon: menuIcon,
                 updateState: updates.state, onCheckUpdates: { force in Task { await updates.check(force: force) } },
                 onInstallUpdate: updates.install, onDismissUpdate: updates.dismiss, onCancelUpdate: updates.cancel)
             .onReceive(updates.$state) { store.setAppUpdateBlocked($0.blocksGameplay) }
