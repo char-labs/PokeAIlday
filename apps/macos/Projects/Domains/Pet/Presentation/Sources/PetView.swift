@@ -45,11 +45,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private let onInstallUpdate: () -> Void
     private let onDismissUpdate: () -> Void
     private let onCancelUpdate: () -> Void
-    private let movePet: (CGSize) -> Void
     private let sprite: (String) -> NSImage?
     private let menuIcon: (String) -> NSImage?
     private let spriteMetrics: (String) -> SpriteDisplayMetrics?
-    @State private var dragTracker = PetDragTracker()
     @State private var showsStatus = false
     @State private var statusOpenedByUser = false
     @State private var showsMainMenu = false
@@ -103,7 +101,6 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     public init(
         tokenUsageStore: UsageStore,
-        movePet: @escaping (CGSize) -> Void = { _ in },
         sprite: @escaping (String) -> NSImage? = { _ in nil },
         spriteMetrics: @escaping (String) -> SpriteDisplayMetrics? = { _ in nil },
         menuIcon: @escaping (String) -> NSImage? = { _ in nil },
@@ -114,7 +111,6 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         _store = ObservedObject(wrappedValue: tokenUsageStore)
         self.updateState = updateState; self.onCheckUpdates = onCheckUpdates
         self.onInstallUpdate = onInstallUpdate; self.onDismissUpdate = onDismissUpdate; self.onCancelUpdate = onCancelUpdate
-        self.movePet = movePet
         self.sprite = sprite
         self.menuIcon = menuIcon
         self.spriteMetrics = spriteMetrics
@@ -168,15 +164,6 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
         .gesture(
             DragGesture(minimumDistance: 5)
-                .onChanged { _ in
-                    let pointer = NSEvent.mouseLocation
-                    movePet(
-                        dragTracker.delta(
-                            for: CGSize(width: pointer.x, height: pointer.y)
-                        )
-                    )
-                }
-                .onEnded { _ in dragTracker.reset() }
                 .exclusively(before: TapGesture().onEnded { toggleStatusByUser() })
         )
         .pixelGamePanel(isPresented: $showsStatus, dualScreen: usesBattleCanvas && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay) {
