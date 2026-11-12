@@ -320,7 +320,6 @@ export default function LandingPage({ locale }: { locale: Locale }) {
           <br />
           {copy.footerRights}
         </p>
-        <a href={repository}>GitHub ↗</a>
       </footer>
     </>
   );

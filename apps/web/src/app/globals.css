@@ -83,8 +83,7 @@ nav {
   color: var(--muted);
 }
 nav a:hover,
-.text-link:hover,
-footer > a:last-child:hover {
+.text-link:hover {
   color: var(--accent);
 }
 .button {
@@ -434,10 +433,6 @@ footer p {
   color: var(--muted);
   line-height: 1.8;
 }
-footer > a:last-child {
-  margin-left: auto;
-  font-size: 13px;
-}
 @media (max-width: 1000px) {
   .wrap {
     width: calc(100% - 56px);
@@ -609,9 +604,6 @@ footer > a:last-child {
   footer p {
     order: 3;
     flex-basis: 100%;
-  }
-  footer > a:last-child {
-    margin-left: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {
