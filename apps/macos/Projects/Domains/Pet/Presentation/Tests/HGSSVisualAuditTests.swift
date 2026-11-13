@@ -329,24 +329,26 @@ struct HGSSVisualAuditTests {
         #expect(shopTitle.greenComponent < 0.4)
     }
 
-    /// English captures for manual layout review (`docs/generated/hgss-audit/en-*.png`).
-    @Test func englishScreensRenderOffscreen() throws {
+    /// Korean/English captures for manual layout review (`docs/generated/hgss-audit/{ko,en}-*.png`).
+    @Test(arguments: AppLanguage.allCases) func localizedScreensRenderOffscreen(_ language: AppLanguage) throws {
         let bundle = try resources()
-        try L10n.with(.english) {
+        let prefix = language.rawValue
+        try L10n.with(language) {
+            try renderLanguageSettings(prefix: prefix)
             var pokemon = GamePokemon(species: "Charmeleon", level: 32)
             pokemon.status = .paralysis
             let sprite = try #require(HGSSBattleSpriteStore.image(name: pokemon.name, back: false, bundle: bundle))
             for page in PartyPokemonSummaryView.SummaryPage.allCases {
                 try render(PartyPokemonSummaryView(pokemon: pokemon, sprite: sprite, isActive: true, onBack: {}, onHeal: {},
                     onChooseActive: {}, canChooseActive: true, onEvolve: {}, page: page)
-                    .environment(\.hgssAssetBundle, bundle), name: "en-summary-\(page.rawValue)")
+                    .environment(\.hgssAssetBundle, bundle), name: "\(prefix)-summary-\(page.rawValue)")
             }
             let items: [InventoryItem] = [.paralyzeHeal, .superPotion, .hyperPotion, .revivalHerb, .maxEther, .ppUp]
             try render(HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.medicine),
-                entries: items.map { .init(item: $0, detail: "$1200", explanation: $0.gameDescription ?? "",
-                    actionTitle: L10n.t("구입"), canAct: true) },
+                entries: items.map { .init(item: $0, detail: "×3", explanation: $0.effectDescription,
+                    actionTitle: L10n.t("사용한다"), canAct: true) },
                 money: 3000, notice: nil, emptyMessage: L10n.t("도구가 없습니다."), emptyAction: nil, onCancel: {}, action: { _ in })
-                .environment(\.hgssAssetBundle, bundle), name: "en-shop")
+                .environment(\.hgssAssetBundle, bundle), name: "\(prefix)-bag")
             let player = try HGSSBattleFixture.pokemon("Charmeleon", level: 32, moves: ["Smokescreen", "Dragon Rage", "Scary Face", "Fire Fang"])
             let opponent = try HGSSBattleFixture.pokemon("Butterfree", level: 30, moves: ["Confusion"])
             let catalog = try #require(BattleAnimationCatalog.load(bundle: bundle))
@@ -358,9 +360,26 @@ struct HGSSVisualAuditTests {
                 try render(VStack(spacing: 0) {
                     HGSSBattleScene(frame: frame, sprite: { _ in sprite }, bundle: bundle)
                     HGSSBattleCommandScreen(mode: mode, moves: player.moves, partyCount: 3)
-                }.background(HGSS.paper).environment(\.hgssAssetBundle, bundle), name: "en-battle-\(name)", size: CGSize(width: 512, height: 768))
+                }.background(HGSS.paper).environment(\.hgssAssetBundle, bundle), name: "\(prefix)-battle-\(name)", size: CGSize(width: 512, height: 768))
             }
-            try render(HGSSKeyboardHelp(onClose: {}), name: "en-keyboard-help")
+            try render(HGSSKeyboardHelp(onClose: {}), name: "\(prefix)-keyboard-help")
+        }
+    }
+
+    /// The local-only settings screen (as in `PetView.accountContent`) with each language choice selected.
+    private func renderLanguageSettings(prefix: String) throws {
+        for option in LanguagePreference.all {
+            let defaults = try #require(UserDefaults(suiteName: "hgss-audit-language-\(UUID().uuidString)"))
+            defaults.set(option.storedValue, forKey: LanguagePreference.storageKey)
+            try render(VStack(alignment: .leading, spacing: 16) {
+                Text(L10n.t("이 Mac의 모험")).font(HGSS.font(18, bold: true))
+                Text(L10n.t("모험은 이 Mac에 자동으로 저장됩니다.")).font(HGSS.font(14))
+                Button(L10n.t("알림 설정")) {}
+                LanguageSettingRow()
+            }
+            .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(HGSS.paper).defaultAppStorage(defaults),
+                name: "\(prefix)-settings-language-\(option.storedValue)")
         }
     }
 

@@ -43,7 +43,7 @@ Non-goals: 3번째 언어 추가, 서버·웹 응답 언어 변경, 한국어 �
   - PetDomain 345, PetPresentation 481, GameSyncClientTests 51, DesktopPetWindow 3, TokenUsageTracking 20, AppUpdates 8, GameNotifications 8개 테스트 통과. 앱 Debug 빌드 성공.
   - 수용 기준 1·5: `LocalizationTests`가 시스템 언어 해석, 저장값 왕복, 키·자리표시자 완전성, 한글 잔존, 미사용 키, 맥락 키를 검사한다.
   - 수용 기준 3·4: `EnglishBattleTextTests`가 HGSS 원문 표기와 함께, 도감 1~151번(5 간격) 야생 배틀 전 과정에서 한글이 나오지 않는지 확인한다.
-  - 수용 기준 6: `HGSSVisualAuditTests.englishScreensRenderOffscreen`이 요약 3쪽, 상점, 전투 메인·기술 선택, 키보드 도움말 화면을 English로 렌더링한다(`docs/generated/hgss-audit/en-*.png`, git 제외). 육안으로 잘림이나 넘침이 없음을 확인했다.
+  - 수용 기준 6: `HGSSVisualAuditTests.localizedScreensRenderOffscreen`이 언어 설정(시스템·한국어·English 선택 상태), 요약 3쪽, 가방, 전투 메인·기술 선택, 키보드 도움말 화면을 한국어와 English로 렌더링한다(`docs/generated/hgss-audit/{ko,en}-*.png`, git 제외). 육안으로 잘림이나 넘침이 없음을 확인했다.
 - Verification scope/date and skipped checks: 2026-11-13 오프스크린 렌더링과 단위 테스트로 확인했다. 수용 기준 2(실제 앱에서 즉시 전환할 때 열린 메뉴 위치가 유지되는지)와 macOS 알림·경고창의 English 문구는 실제 앱으로 수동 확인하지 않았다.
 - Current contracts/tests/ADR/QA updated with valid intent, constraints and limits: [macOS 조작 가이드](../guides/macos-controls.md#언어), [HGSS 디자인](../design/hgss-interface.md), [제3자 고지](../../THIRD_PARTY_NOTICES.md)
 - Unresolved follow-ups and their active destination: 한국판 HGSS 원문 대조 — 이 spec의 미결 항목
