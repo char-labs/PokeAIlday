@@ -193,6 +193,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         petSurface
         .onAppear {
             if store.game.active == nil { showsStatus = true }
+            if store.game.pokemon.isEmpty { openStarterSelection() }
             if !store.localBattleSteps.isEmpty {
                 showsStatus = true; showsMainMenu = false; destination = .battle
             }
@@ -657,8 +658,17 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             selectedRecoveryItem = nil
             partyBackSelected = false
             bagRecoveryOnly = false
+            if store.game.pokemon.isEmpty { openStarterSelection() }
         }
         showsStatus.toggle()
+    }
+
+    /// Without a Pokémon the panel opens on the starter briefcase, not the main menu. Local adventures
+    /// skip the new/restore choice; the preserved online path still asks first.
+    private func openStarterSelection() {
+        showsMainMenu = false
+        destination = .party
+        if store.isLocalOnly { startsNewAdventure = true }
     }
 
     private func openPartySummary(_ id: UUID) {
