@@ -6,8 +6,8 @@ const ko = {
   mainNavigation: "주 메뉴",
   aboutLink: "서비스 소개",
   guideLink: "사용 가이드",
-  heroTitle: "오늘의 작업에",
-  heroAccent: "포켓몬 한 마리.",
+  heroTitle: "내 AI 작업 공간에",
+  heroAccent: "포켓몬이 찾아왔다.",
   heroBody:
     "Claude Code나 Codex로 일하는 동안, 화면 한쪽에서 포켓몬이 함께해요.",
   heroCompanion: "Mac에 사는 작은 동료, PokeAIlday.",
@@ -148,8 +148,8 @@ const en: SiteCopy = {
   mainNavigation: "Main navigation",
   aboutLink: "About",
   guideLink: "Guide",
-  heroTitle: "A little company",
-  heroAccent: "for your AI work.",
+  heroTitle: "Your AI workspace,",
+  heroAccent: "now with Pokémon.",
   heroBody:
     "Put a Pokémon on your desktop while you work in Claude Code or Codex.",
   heroCompanion: "Meet PokeAIlday, your new Mac companion.",
