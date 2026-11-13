@@ -33,7 +33,7 @@
 - [2026-11-13-macos-localization.md](2026-11-13-macos-localization.md) — Implementing
 - [2026-11-13-wild-encounter-token-threshold.md](2026-11-13-wild-encounter-token-threshold.md) — Verified
 - [2026-11-13-pet-window-size-and-position.md](2026-11-13-pet-window-size-and-position.md) — Implementing
-- [2026-11-13-desktop-pet-motion-variety.md](2026-11-13-desktop-pet-motion-variety.md) — Draft — 사용자 검토용, 구현 승인 전
+- [2026-11-13-desktop-pet-motion-variety.md](2026-11-13-desktop-pet-motion-variety.md) — Approved — 2026-11-13 사용자가 권장안(대기 12fps·작업 24fps, 작업 종료 시 등장 모션 1회)을 승인했다.
 
 ## 적용 범위·생명주기 확인 필요
 
