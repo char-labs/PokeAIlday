@@ -30,3 +30,7 @@ Galmuri11 regular를 400, Galmuri11-Bold를 700으로 각각 등록한다. 제�
 헤더 맨 오른쪽에 다운로드를 두고 그 왼쪽에 `Language` 버튼을 배치한다. 버튼 아래로 `한국어`, `English` 링크가 펼쳐지며 현재 언어는 녹색 배경과 `aria-current`로 표시한다. 버튼·언어 링크는 최소 44px 터치 영역과 키보드 포커스를 제공한다. Esc·외부 클릭·포커스 이탈로 닫힌다. 좁은 모바일에서는 브랜드, 언어·다운로드, 섹션 탐색을 각각 한 행에 배치한다. 언어 목록은 왼쪽, 다운로드 목록은 오른쪽에 맞춰 화면 밖으로 벗어나지 않게 한다. 영문에서도 기존 Galmuri와 픽셀 레이아웃을 유지한다.
 
 언어 메뉴 버튼은 한국어 페이지에서 `언어`, 영어 페이지에서 `Language`로 표시한다.
+
+## Share image and icons
+
+Link previews use a 1200×630 OG/Twitter image per language (`/og-image.png`, `/en/og-image.png`): the paper background, the bold Galmuri brand with a small framed macOS-only note (`macOnlyNote`), the hero copy in a framed dialog box, and the six landing sprites on the field band. The favicon (`/icon.png`, transparent 32px) and Apple touch icon (`/apple-icon.png`, 180px on the paper colour) use the Poké Ball item sprite. All four are rendered at build time by `src/app/share-image.tsx` from `public/sprites` and the Galmuri fonts, so the internal build uses its restored sprites and the public source uses its generated replacements; no image files are committed. Sprites are drawn through SVG with nearest-neighbour scaling to keep pixels sharp. Files use `.png` paths so plain static hosting serves `image/png`, and absolute URLs use the production domain `https://pokeailday.vercel.app`.

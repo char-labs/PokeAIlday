@@ -87,6 +87,7 @@ const ko = {
   footerRights: "관련 상표와 저작권은 각 권리자에게 귀속됩니다.",
   languageLabel: "언어",
   description: "AI와 함께하는 작업에 반응하고 성장하는 macOS 데스크톱 펫",
+  macOnlyNote: "macOS 전용 앱 · macOS 14 이상",
   downloadMenu: {
     button: "다운로드",
     status: "배포 상태 확인",
@@ -231,6 +232,7 @@ const en: SiteCopy = {
   languageLabel: "Language",
   description:
     "A macOS desktop pet that responds to and grows with your AI work",
+  macOnlyNote: "macOS only · macOS 14 or later",
   downloadMenu: {
     button: "Download",
     status: "Check release status",
