@@ -1,0 +1,2640 @@
+{
+ "source": "pret/pokeheartgold@e1d5a4606640e31c44d36714ad0b5cdd9c8763fd files/msgdata/msg",
+ "species": {
+  "1": "BULBASAUR",
+  "2": "IVYSAUR",
+  "3": "VENUSAUR",
+  "4": "CHARMANDER",
+  "5": "CHARMELEON",
+  "6": "CHARIZARD",
+  "7": "SQUIRTLE",
+  "8": "WARTORTLE",
+  "9": "BLASTOISE",
+  "10": "CATERPIE",
+  "11": "METAPOD",
+  "12": "BUTTERFREE",
+  "13": "WEEDLE",
+  "14": "KAKUNA",
+  "15": "BEEDRILL",
+  "16": "PIDGEY",
+  "17": "PIDGEOTTO",
+  "18": "PIDGEOT",
+  "19": "RATTATA",
+  "20": "RATICATE",
+  "21": "SPEAROW",
+  "22": "FEAROW",
+  "23": "EKANS",
+  "24": "ARBOK",
+  "25": "PIKACHU",
+  "26": "RAICHU",
+  "27": "SANDSHREW",
+  "28": "SANDSLASH",
+  "29": "NIDORAN♀",
+  "30": "NIDORINA",
+  "31": "NIDOQUEEN",
+  "32": "NIDORAN♂",
+  "33": "NIDORINO",
+  "34": "NIDOKING",
+  "35": "CLEFAIRY",
+  "36": "CLEFABLE",
+  "37": "VULPIX",
+  "38": "NINETALES",
+  "39": "JIGGLYPUFF",
+  "40": "WIGGLYTUFF",
+  "41": "ZUBAT",
+  "42": "GOLBAT",
+  "43": "ODDISH",
+  "44": "GLOOM",
+  "45": "VILEPLUME",
+  "46": "PARAS",
+  "47": "PARASECT",
+  "48": "VENONAT",
+  "49": "VENOMOTH",
+  "50": "DIGLETT",
+  "51": "DUGTRIO",
+  "52": "MEOWTH",
+  "53": "PERSIAN",
+  "54": "PSYDUCK",
+  "55": "GOLDUCK",
+  "56": "MANKEY",
+  "57": "PRIMEAPE",
+  "58": "GROWLITHE",
+  "59": "ARCANINE",
+  "60": "POLIWAG",
+  "61": "POLIWHIRL",
+  "62": "POLIWRATH",
+  "63": "ABRA",
+  "64": "KADABRA",
+  "65": "ALAKAZAM",
+  "66": "MACHOP",
+  "67": "MACHOKE",
+  "68": "MACHAMP",
+  "69": "BELLSPROUT",
+  "70": "WEEPINBELL",
+  "71": "VICTREEBEL",
+  "72": "TENTACOOL",
+  "73": "TENTACRUEL",
+  "74": "GEODUDE",
+  "75": "GRAVELER",
+  "76": "GOLEM",
+  "77": "PONYTA",
+  "78": "RAPIDASH",
+  "79": "SLOWPOKE",
+  "80": "SLOWBRO",
+  "81": "MAGNEMITE",
+  "82": "MAGNETON",
+  "83": "FARFETCH’D",
+  "84": "DODUO",
+  "85": "DODRIO",
+  "86": "SEEL",
+  "87": "DEWGONG",
+  "88": "GRIMER",
+  "89": "MUK",
+  "90": "SHELLDER",
+  "91": "CLOYSTER",
+  "92": "GASTLY",
+  "93": "HAUNTER",
+  "94": "GENGAR",
+  "95": "ONIX",
+  "96": "DROWZEE",
+  "97": "HYPNO",
+  "98": "KRABBY",
+  "99": "KINGLER",
+  "100": "VOLTORB",
+  "101": "ELECTRODE",
+  "102": "EXEGGCUTE",
+  "103": "EXEGGUTOR",
+  "104": "CUBONE",
+  "105": "MAROWAK",
+  "106": "HITMONLEE",
+  "107": "HITMONCHAN",
+  "108": "LICKITUNG",
+  "109": "KOFFING",
+  "110": "WEEZING",
+  "111": "RHYHORN",
+  "112": "RHYDON",
+  "113": "CHANSEY",
+  "114": "TANGELA",
+  "115": "KANGASKHAN",
+  "116": "HORSEA",
+  "117": "SEADRA",
+  "118": "GOLDEEN",
+  "119": "SEAKING",
+  "120": "STARYU",
+  "121": "STARMIE",
+  "122": "MR. MIME",
+  "123": "SCYTHER",
+  "124": "JYNX",
+  "125": "ELECTABUZZ",
+  "126": "MAGMAR",
+  "127": "PINSIR",
+  "128": "TAUROS",
+  "129": "MAGIKARP",
+  "130": "GYARADOS",
+  "131": "LAPRAS",
+  "132": "DITTO",
+  "133": "EEVEE",
+  "134": "VAPOREON",
+  "135": "JOLTEON",
+  "136": "FLAREON",
+  "137": "PORYGON",
+  "138": "OMANYTE",
+  "139": "OMASTAR",
+  "140": "KABUTO",
+  "141": "KABUTOPS",
+  "142": "AERODACTYL",
+  "143": "SNORLAX",
+  "144": "ARTICUNO",
+  "145": "ZAPDOS",
+  "146": "MOLTRES",
+  "147": "DRATINI",
+  "148": "DRAGONAIR",
+  "149": "DRAGONITE",
+  "150": "MEWTWO",
+  "151": "MEW"
+ },
+ "moves": {
+  "1": {
+   "name": "Pound",
+   "description": "The foe is physically pounded with a long tail or a foreleg, etc."
+  },
+  "2": {
+   "name": "Karate Chop",
+   "description": "The foe is attacked with a sharp chop. It has a high critical-hit ratio."
+  },
+  "3": {
+   "name": "DoubleSlap",
+   "description": "The foe is slapped repeatedly, back and forth, two to five times in a row."
+  },
+  "4": {
+   "name": "Comet Punch",
+   "description": "The foe is hit with a flurry of punches that strike two to five times in a row."
+  },
+  "5": {
+   "name": "Mega Punch",
+   "description": "The foe is slugged by a punch thrown with muscle-packed power."
+  },
+  "6": {
+   "name": "Pay Day",
+   "description": "Numerous coins are hurled at the foe to inflict damage. Money is earned after battle."
+  },
+  "7": {
+   "name": "Fire Punch",
+   "description": "The foe is punched with a fiery fist. It may leave the target with a burn."
+  },
+  "8": {
+   "name": "Ice Punch",
+   "description": "The foe is punched with an icy fist. It may leave the target frozen."
+  },
+  "9": {
+   "name": "ThunderPunch",
+   "description": "The foe is punched with an electrified fist. It may leave the target with paralysis."
+  },
+  "10": {
+   "name": "Scratch",
+   "description": "Hard, pointed, and sharp claws rake the foe to inflict damage."
+  },
+  "11": {
+   "name": "ViceGrip",
+   "description": "Huge, impressive pincers grip and squeeze the foe."
+  },
+  "12": {
+   "name": "Guillotine",
+   "description": "A vicious, tearing attack with pincers. The foe will faint instantly if this attack hits."
+  },
+  "13": {
+   "name": "Razor Wind",
+   "description": "A two-turn attack. Blades of wind hit the foe on the second turn. It has a high critical-hit ratio."
+  },
+  "14": {
+   "name": "Swords Dance",
+   "description": "A frenetic dance to uplift the fighting spirit. It sharply raises the user’s Attack stat."
+  },
+  "15": {
+   "name": "Cut",
+   "description": "The foe is cut with a scythe or a claw. It can also be used to cut down thin trees."
+  },
+  "16": {
+   "name": "Gust",
+   "description": "A gust of wind is whipped up by wings and launched at the foe to inflict damage."
+  },
+  "17": {
+   "name": "Wing Attack",
+   "description": "The foe is struck with large, imposing wings spread wide to inflict damage."
+  },
+  "18": {
+   "name": "Whirlwind",
+   "description": "The foe is blown away, to be replaced by another Pokémon in its party. In the wild, the battle ends."
+  },
+  "19": {
+   "name": "Fly",
+   "description": "The user soars, then strikes on the second turn. It can also be used for flying to any familiar town."
+  },
+  "20": {
+   "name": "Bind",
+   "description": "A long body or tentacles are used to bind and squeeze the foe for two to five turns."
+  },
+  "21": {
+   "name": "Slam",
+   "description": "The foe is slammed with a long tail, vines, etc., to inflict damage."
+  },
+  "22": {
+   "name": "Vine Whip",
+   "description": "The foe is struck with slender, whiplike vines to inflict damage."
+  },
+  "23": {
+   "name": "Stomp",
+   "description": "The foe is stomped with a big foot. It may also make the target flinch."
+  },
+  "24": {
+   "name": "Double Kick",
+   "description": "The foe is quickly kicked twice in succession using both feet."
+  },
+  "25": {
+   "name": "Mega Kick",
+   "description": "The foe is attacked by a kick launched with muscle-packed power."
+  },
+  "26": {
+   "name": "Jump Kick",
+   "description": "The user jumps up high, then strikes with a kick. If the kick misses, the user hurts itself."
+  },
+  "27": {
+   "name": "Rolling Kick",
+   "description": "The user lashes out with a quick, spinning kick. It may also make the target flinch."
+  },
+  "28": {
+   "name": "Sand-Attack",
+   "description": "Sand is hurled in the foe’s face, reducing its accuracy."
+  },
+  "29": {
+   "name": "Headbutt",
+   "description": "The user attacks with its head. It may make the foe flinch. To find Pokémon, hit trees."
+  },
+  "30": {
+   "name": "Horn Attack",
+   "description": "The foe is jabbed with a sharply pointed horn to inflict damage."
+  },
+  "31": {
+   "name": "Fury Attack",
+   "description": "The foe is jabbed repeatedly with a horn or beak two to five times in a row."
+  },
+  "32": {
+   "name": "Horn Drill",
+   "description": "The foe is stabbed with a horn rotating like a drill. The foe instantly faints if it hits."
+  },
+  "33": {
+   "name": "Tackle",
+   "description": "A physical attack in which the user charges and slams into the foe with its whole body."
+  },
+  "34": {
+   "name": "Body Slam",
+   "description": "The user drops onto the foe with its full body weight. It may leave the foe paralyzed."
+  },
+  "35": {
+   "name": "Wrap",
+   "description": "A long body or vines are used to wrap and squeeze the foe for two to five turns."
+  },
+  "36": {
+   "name": "Take Down",
+   "description": "A reckless, full-body charge attack for slamming into the foe. It also damages the user a little."
+  },
+  "37": {
+   "name": "Thrash",
+   "description": "The user rampages and attacks for two to three turns. It then becomes confused, however."
+  },
+  "38": {
+   "name": "Double-Edge",
+   "description": "A reckless, life- risking tackle. It also damages the user by a fairly large amount, however."
+  },
+  "39": {
+   "name": "Tail Whip",
+   "description": "The user wags its tail cutely, making the foe less wary. The target’s Defense stat is lowered."
+  },
+  "40": {
+   "name": "Poison Sting",
+   "description": "The foe is stabbed with a poisonous barb of some sort. It may also poison the target."
+  },
+  "41": {
+   "name": "Twineedle",
+   "description": "The foe is stabbed twice by a pair of stingers. It may also poison the target."
+  },
+  "42": {
+   "name": "Pin Missile",
+   "description": "Sharp pins are shot at the foe in rapid succession. They hit two to five times in a row."
+  },
+  "43": {
+   "name": "Leer",
+   "description": "The foe is given an intimidating leer with sharp eyes. The target’s Defense stat is reduced."
+  },
+  "44": {
+   "name": "Bite",
+   "description": "The foe is bitten with viciously sharp fangs. It may make the target flinch."
+  },
+  "45": {
+   "name": "Growl",
+   "description": "The user growls in an endearing way, making the foe less wary. The target’s Attack stat is lowered."
+  },
+  "46": {
+   "name": "Roar",
+   "description": "The foe is scared off, to be replaced by another Pokémon in its party. In the wild, the battle ends."
+  },
+  "47": {
+   "name": "Sing",
+   "description": "A soothing lullaby is sung in a calming voice that puts the foe into a deep slumber."
+  },
+  "48": {
+   "name": "Supersonic",
+   "description": "The user generates odd sound waves from its body. It may confuse the target."
+  },
+  "49": {
+   "name": "SonicBoom",
+   "description": "The foe is hit with a destructive shock wave that always inflicts 20 HP damage."
+  },
+  "50": {
+   "name": "Disable",
+   "description": "For several turns, this move prevents the foe from using the move it last used."
+  },
+  "51": {
+   "name": "Acid",
+   "description": "The foe is attacked with a spray of harsh acid. It may also lower the target’s Sp. Def stat."
+  },
+  "52": {
+   "name": "Ember",
+   "description": "The foe is attacked with small flames. The target may also be left with a burn."
+  },
+  "53": {
+   "name": "Flamethrower",
+   "description": "The foe is scorched with an intense blast of fire. The target may also be left with a burn."
+  },
+  "54": {
+   "name": "Mist",
+   "description": "The user cloaks its body with a white mist that prevents any of its stats from being cut for five turns."
+  },
+  "55": {
+   "name": "Water Gun",
+   "description": "The foe is blasted with a forceful shot of water."
+  },
+  "56": {
+   "name": "Hydro Pump",
+   "description": "The foe is blasted by a huge volume of water launched under great pressure."
+  },
+  "57": {
+   "name": "Surf",
+   "description": "It swamps the entire battlefield with a giant wave. It can also be used for crossing water."
+  },
+  "58": {
+   "name": "Ice Beam",
+   "description": "The foe is struck with an icy-cold beam of energy. It may also freeze the target solid."
+  },
+  "59": {
+   "name": "Blizzard",
+   "description": "A howling blizzard is summoned to strike the foe. It may also freeze the target solid."
+  },
+  "60": {
+   "name": "Psybeam",
+   "description": "The foe is attacked with a peculiar ray. It may also leave the target confused."
+  },
+  "61": {
+   "name": "BubbleBeam",
+   "description": "A spray of bubbles is forcefully ejected at the foe. It may also lower the target’s Speed stat."
+  },
+  "62": {
+   "name": "Aurora Beam",
+   "description": "The foe is hit with a rainbow-colored beam. It may also lower the target’s Attack stat."
+  },
+  "63": {
+   "name": "Hyper Beam",
+   "description": "The foe is attacked with a powerful beam. The user must rest on the next turn to regain its energy."
+  },
+  "64": {
+   "name": "Peck",
+   "description": "The foe is jabbed with a sharply pointed beak or horn."
+  },
+  "65": {
+   "name": "Drill Peck",
+   "description": "A corkscrewing attack with the sharp beak acting as a drill."
+  },
+  "66": {
+   "name": "Submission",
+   "description": "The user grabs the foe and recklessly dives for the ground. It also hurts the user slightly."
+  },
+  "67": {
+   "name": "Low Kick",
+   "description": "A powerful low kick that makes the foe fall over. It inflicts greater damage on heavier foes."
+  },
+  "68": {
+   "name": "Counter",
+   "description": "A retaliation move that counters any physical attack, inflicting double the damage taken."
+  },
+  "69": {
+   "name": "Seismic Toss",
+   "description": "The foe is thrown using the power of gravity. It inflicts damage equal to the user’s level."
+  },
+  "70": {
+   "name": "Strength",
+   "description": "The foe is slugged with a punch thrown at maximum power. It can also be used to move boulders."
+  },
+  "71": {
+   "name": "Absorb",
+   "description": "A nutrient-draining attack. The user’s HP is restored by half the damage taken by the target."
+  },
+  "72": {
+   "name": "Mega Drain",
+   "description": "A nutrient-draining attack. The user’s HP is restored by half the damage taken by the target."
+  },
+  "73": {
+   "name": "Leech Seed",
+   "description": "A seed is planted on the foe. It steals some HP from the foe to heal the user on every turn."
+  },
+  "74": {
+   "name": "Growth",
+   "description": "The user’s body is forced to grow all at once. It raises the Sp. Atk stat."
+  },
+  "75": {
+   "name": "Razor Leaf",
+   "description": "Sharp-edged leaves are launched to slash at the foe. It has a high critical-hit ratio."
+  },
+  "76": {
+   "name": "SolarBeam",
+   "description": "A two-turn attack. The user gathers light, then blasts a bundled beam on the second turn."
+  },
+  "77": {
+   "name": "PoisonPowder",
+   "description": "A cloud of poisonous dust is scattered on the foe. It may poison the target."
+  },
+  "78": {
+   "name": "Stun Spore",
+   "description": "The user scatters a cloud of paralyzing powder. It may paralyze the target."
+  },
+  "79": {
+   "name": "Sleep Powder",
+   "description": "The user scatters a big cloud of sleep- inducing dust around the foe."
+  },
+  "80": {
+   "name": "Petal Dance",
+   "description": "The user attacks by scattering petals for two to three turns. The user then becomes confused."
+  },
+  "81": {
+   "name": "String Shot",
+   "description": "The foe is bound with silk blown from the user’s mouth. It reduces the target’s Speed stat."
+  },
+  "82": {
+   "name": "Dragon Rage",
+   "description": "The foe is stricken by a shock wave. This attack always inflicts 40 HP damage."
+  },
+  "83": {
+   "name": "Fire Spin",
+   "description": "The foe becomes trapped within a fierce vortex of fire that rages for two to five turns."
+  },
+  "84": {
+   "name": "ThunderShock",
+   "description": "A jolt of electricity is hurled at the foe to inflict damage. It may also leave the foe paralyzed."
+  },
+  "85": {
+   "name": "Thunderbolt",
+   "description": "A strong electric blast is loosed at the foe. It may also leave the foe paralyzed."
+  },
+  "86": {
+   "name": "Thunder Wave",
+   "description": "A weak electric charge is launched at the foe. It causes paralysis if it hits."
+  },
+  "87": {
+   "name": "Thunder",
+   "description": "A wicked thunderbolt is dropped on the foe to inflict damage. It may also leave the target paralyzed."
+  },
+  "88": {
+   "name": "Rock Throw",
+   "description": "The user picks up and throws a small rock at the foe to attack."
+  },
+  "89": {
+   "name": "Earthquake",
+   "description": "The user sets off an earthquake that hits all the Pokémon in the battle."
+  },
+  "90": {
+   "name": "Fissure",
+   "description": "The user opens up a fissure in the ground and drops the foe in. The target instantly faints if it hits."
+  },
+  "91": {
+   "name": "Dig",
+   "description": "The user burrows, then attacks on the second turn. It can also be used to exit dungeons."
+  },
+  "92": {
+   "name": "Toxic",
+   "description": "A move that leaves the target badly poisoned. Its poison damage worsens every turn."
+  },
+  "93": {
+   "name": "Confusion",
+   "description": "The foe is hit by a weak telekinetic force. It may also leave the foe confused."
+  },
+  "94": {
+   "name": "Psychic",
+   "description": "The foe is hit by a strong telekinetic force. It may also reduce the foe’s Sp. Def stat."
+  },
+  "95": {
+   "name": "Hypnosis",
+   "description": "The user employs hypnotic suggestion to make the target fall into a deep sleep."
+  },
+  "96": {
+   "name": "Meditate",
+   "description": "The user meditates to awaken the power deep within its body and raise its Attack stat."
+  },
+  "97": {
+   "name": "Agility",
+   "description": "The user relaxes and lightens its body to move faster. It sharply boosts the Speed stat."
+  },
+  "98": {
+   "name": "Quick Attack",
+   "description": "The user lunges at the foe at a speed that makes it almost invisible. It is sure to strike first."
+  },
+  "99": {
+   "name": "Rage",
+   "description": "While this move is in use, it gains attack power each time the user is hit in battle."
+  },
+  "100": {
+   "name": "Teleport",
+   "description": "Use it to flee from any wild Pokémon. It can also warp to the last Pokémon Center visited."
+  },
+  "101": {
+   "name": "Night Shade",
+   "description": "The user makes the foe see a mirage. It inflicts damage matching the user’s level."
+  },
+  "102": {
+   "name": "Mimic",
+   "description": "The user copies the move last used by the foe. The move can be used for the rest of the battle."
+  },
+  "103": {
+   "name": "Screech",
+   "description": "An earsplitting screech is emitted to sharply reduce the foe’s Defense stat."
+  },
+  "104": {
+   "name": "Double Team",
+   "description": "By moving rapidly, the user makes illusory copies of itself to raise its evasiveness."
+  },
+  "105": {
+   "name": "Recover",
+   "description": "A self-healing move. The user restores its own HP by up to half of its max HP."
+  },
+  "106": {
+   "name": "Harden",
+   "description": "The user stiffens all the muscles in its body to raise its Defense stat."
+  },
+  "107": {
+   "name": "Minimize",
+   "description": "The user compresses its body to make itself look smaller. The user’s evasion stat is boosted."
+  },
+  "108": {
+   "name": "SmokeScreen",
+   "description": "The user releases an obscuring cloud of smoke or ink. It reduces the foe’s accuracy."
+  },
+  "109": {
+   "name": "Confuse Ray",
+   "description": "The foe is exposed to a sinister ray that triggers confusion."
+  },
+  "110": {
+   "name": "Withdraw",
+   "description": "The user withdraws its body into its hard shell, raising its Defense stat."
+  },
+  "111": {
+   "name": "Defense Curl",
+   "description": "The user curls up to conceal weak spots and raise its Defense stat."
+  },
+  "112": {
+   "name": "Barrier",
+   "description": "The user throws up a sturdy wall that sharply raises its Defense stat."
+  },
+  "113": {
+   "name": "Light Screen",
+   "description": "A wondrous wall of light is put up to suppress damage from special attacks for five turns."
+  },
+  "114": {
+   "name": "Haze",
+   "description": "The user creates a haze that eliminates every stat change among all the Pokémon engaged in battle."
+  },
+  "115": {
+   "name": "Reflect",
+   "description": "A wondrous wall of light is put up to suppress damage from physical attacks for five turns."
+  },
+  "116": {
+   "name": "Focus Energy",
+   "description": "The user takes a deep breath and focuses to raise the critical-hit ratio of its attacks."
+  },
+  "117": {
+   "name": "Bide",
+   "description": "The user endures attacks for two turns, then strikes back to cause double the damage taken."
+  },
+  "118": {
+   "name": "Metronome",
+   "description": "The user waggles a finger and stimulates the brain into randomly using nearly any move."
+  },
+  "119": {
+   "name": "Mirror Move",
+   "description": "The user counters the foe by mimicking the move last used by the foe."
+  },
+  "120": {
+   "name": "Selfdestruct",
+   "description": "The user blows up to inflict damage on all Pokémon in battle. The user faints upon using this move."
+  },
+  "121": {
+   "name": "Egg Bomb",
+   "description": "A large egg is hurled with maximum force at the foe to inflict damage."
+  },
+  "122": {
+   "name": "Lick",
+   "description": "The foe is licked with a long tongue, causing damage. It may also paralyze the target."
+  },
+  "123": {
+   "name": "Smog",
+   "description": "The foe is attacked with a discharge of filthy gases. It may also poison the target."
+  },
+  "124": {
+   "name": "Sludge",
+   "description": "Unsanitary sludge is hurled at the foe. It may also poison the target."
+  },
+  "125": {
+   "name": "Bone Club",
+   "description": "The user clubs the foe with a bone. It may also make the target flinch."
+  },
+  "126": {
+   "name": "Fire Blast",
+   "description": "The foe is attacked with an intense blast of all-consuming fire. It may also leave the target with a burn."
+  },
+  "127": {
+   "name": "Waterfall",
+   "description": "The user charges at the foe rapidly, and may make it flinch. It can also be used to climb a waterfall."
+  },
+  "128": {
+   "name": "Clamp",
+   "description": "The foe is clamped and squeezed by the user’s very thick and sturdy shell for two to five turns."
+  },
+  "129": {
+   "name": "Swift",
+   "description": "Star-shaped rays are shot at the foe. This attack never misses."
+  },
+  "130": {
+   "name": "Skull Bash",
+   "description": "The user tucks in its head to raise its Defense in the first turn, then rams the foe on the next turn."
+  },
+  "131": {
+   "name": "Spike Cannon",
+   "description": "Sharp spikes are fired at the foe to strike two to five times in rapid succession."
+  },
+  "132": {
+   "name": "Constrict",
+   "description": "The foe is attacked with long, creeping tentacles or vines. It may also lower the target’s Speed."
+  },
+  "133": {
+   "name": "Amnesia",
+   "description": "The user temporarily empties its mind to forget its concerns. It sharply raises the user’s Sp. Def stat."
+  },
+  "134": {
+   "name": "Kinesis",
+   "description": "The user distracts the foe by bending a spoon. It may lower the target’s accuracy."
+  },
+  "135": {
+   "name": "Softboiled",
+   "description": "The user restores its own HP by up to half of its maximum HP. It may also be used to heal an ally’s HP."
+  },
+  "136": {
+   "name": "Hi Jump Kick",
+   "description": "The foe is attacked with a knee kick from a jump. If it misses, the user is hurt instead."
+  },
+  "137": {
+   "name": "Glare",
+   "description": "The user intimidates the foe with the pattern on its belly to cause paralysis."
+  },
+  "138": {
+   "name": "Dream Eater",
+   "description": "An attack that works only on a sleeping foe. It absorbs half the damage caused to heal the user’s HP."
+  },
+  "139": {
+   "name": "Poison Gas",
+   "description": "A cloud of poison gas is sprayed in the foe’s face. It may poison the target."
+  },
+  "140": {
+   "name": "Barrage",
+   "description": "Round objects are hurled at the foe to strike two to five times in a row."
+  },
+  "141": {
+   "name": "Leech Life",
+   "description": "A blood-draining attack. The user’s HP is restored by half the damage taken by the target."
+  },
+  "142": {
+   "name": "Lovely Kiss",
+   "description": "With a scary face, the user tries to force a kiss on the foe. If it succeeds, the target falls asleep."
+  },
+  "143": {
+   "name": "Sky Attack",
+   "description": "A second-turn attack move with a high critical-hit ratio. It may also make the target flinch."
+  },
+  "144": {
+   "name": "Transform",
+   "description": "The user transforms into a copy of the foe right down to having the same move set."
+  },
+  "145": {
+   "name": "Bubble",
+   "description": "A spray of countless bubbles is jetted at the foe. It may also lower the target’s Speed stat."
+  },
+  "146": {
+   "name": "Dizzy Punch",
+   "description": "The foe is hit with rhythmically launched punches that may also leave it confused."
+  },
+  "147": {
+   "name": "Spore",
+   "description": "The user scatters bursts of spores that induce sleep."
+  },
+  "148": {
+   "name": "Flash",
+   "description": "The user flashes a light that cuts the foe’s accuracy. It can also be used to illuminate caves."
+  },
+  "149": {
+   "name": "Psywave",
+   "description": "The foe is attacked with an odd, hot energy wave. The attack varies in intensity."
+  },
+  "150": {
+   "name": "Splash",
+   "description": "The user just flops and splashes around to no effect at all..."
+  },
+  "151": {
+   "name": "Acid Armor",
+   "description": "The user alters its cellular structure to liquefy itself, sharply raising its Defense stat."
+  },
+  "152": {
+   "name": "Crabhammer",
+   "description": "The foe is hammered with a large pincer. This move has a high critical-hit ratio."
+  },
+  "153": {
+   "name": "Explosion",
+   "description": "The user explodes to inflict damage on all Pokémon in battle. The user faints upon using this move."
+  },
+  "154": {
+   "name": "Fury Swipes",
+   "description": "The foe is raked with sharp claws or scythes for two to five times in quick succession."
+  },
+  "155": {
+   "name": "Bonemerang",
+   "description": "The user throws the bone it holds. The bone loops to hit the foe twice, coming and going."
+  },
+  "156": {
+   "name": "Rest",
+   "description": "The user goes to sleep for two turns. It fully restores the user’s HP and heals any status problem."
+  },
+  "157": {
+   "name": "Rock Slide",
+   "description": "Large boulders are hurled at the foe to inflict damage. It may also make the target flinch."
+  },
+  "158": {
+   "name": "Hyper Fang",
+   "description": "The user bites hard on the foe with its sharp front fangs. It may also make the target flinch."
+  },
+  "159": {
+   "name": "Sharpen",
+   "description": "The user reduces its polygon count to make itself more jagged, raising the Attack stat."
+  },
+  "160": {
+   "name": "Conversion",
+   "description": "The user changes its type to become the same type as one of its moves."
+  },
+  "161": {
+   "name": "Tri Attack",
+   "description": "The user strikes with a simultaneous three- beam attack. May also paralyze, burn, or freeze the target."
+  },
+  "162": {
+   "name": "Super Fang",
+   "description": "The user chomps hard on the foe with its sharp front fangs. It cuts the target’s HP to half."
+  },
+  "163": {
+   "name": "Slash",
+   "description": "The foe is attacked with a slash of claws, etc. It has a high critical-hit ratio."
+  },
+  "164": {
+   "name": "Substitute",
+   "description": "The user makes a copy of itself using some of its HP. The copy serves as the user’s decoy."
+  },
+  "165": {
+   "name": "Struggle",
+   "description": "An attack that is used in desperation only if the user has no PP. It also hurts the user slightly."
+  },
+  "166": {
+   "name": "Sketch",
+   "description": "It enables the user to permanently learn the move last used by the foe. Once used, Sketch disappears."
+  },
+  "167": {
+   "name": "Triple Kick",
+   "description": "A consecutive three- kick attack that becomes more powerful with each successive hit."
+  },
+  "168": {
+   "name": "Thief",
+   "description": "The user attacks and steals the foe’s held item simultaneously. It can’t steal if the user holds an item."
+  },
+  "169": {
+   "name": "Spider Web",
+   "description": "The user ensnares the foe with a thin, gooey silk so it can’t flee from battle."
+  },
+  "170": {
+   "name": "Mind Reader",
+   "description": "The user senses the foe’s movements with its mind to ensure its next attack does not miss."
+  },
+  "171": {
+   "name": "Nightmare",
+   "description": "A sleeping foe is shown a nightmare that inflicts some damage every turn."
+  },
+  "172": {
+   "name": "Flame Wheel",
+   "description": "The user cloaks itself in fire and charges at the foe. It may also leave the target with a burn."
+  },
+  "173": {
+   "name": "Snore",
+   "description": "An attack that can be used only if the user is asleep. The harsh noise may also make the foe flinch."
+  },
+  "174": {
+   "name": "Curse",
+   "description": "A move that works differently for the Ghost type than for all the other types."
+  },
+  "175": {
+   "name": "Flail",
+   "description": "The user flails about aimlessly to attack. It becomes more powerful the less HP the user has."
+  },
+  "176": {
+   "name": "Conversion 2",
+   "description": "The user changes its type to make itself resistant to the type of the attack it last took."
+  },
+  "177": {
+   "name": "Aeroblast",
+   "description": "A vortex of air is shot at the foe to inflict damage. It has a high critical-hit ratio."
+  },
+  "178": {
+   "name": "Cotton Spore",
+   "description": "The user releases cottonlike spores that cling to the foe, sharply reducing its Speed stat."
+  },
+  "179": {
+   "name": "Reversal",
+   "description": "An all-out attack that becomes more powerful the less HP the user has."
+  },
+  "180": {
+   "name": "Spite",
+   "description": "The user looses its grudge on the move last used by the foe by cutting 4 PP from it."
+  },
+  "181": {
+   "name": "Powder Snow",
+   "description": "The user attacks with a chilling gust of powdery snow. It may also freeze the target."
+  },
+  "182": {
+   "name": "Protect",
+   "description": "It enables the user to evade all attacks. Its chance of failing rises if it is used in succession."
+  },
+  "183": {
+   "name": "Mach Punch",
+   "description": "The user throws a punch at blinding speed. It is certain to strike first."
+  },
+  "184": {
+   "name": "Scary Face",
+   "description": "The user frightens the foe with a scary face to sharply reduce its Speed stat."
+  },
+  "185": {
+   "name": "Faint Attack",
+   "description": "The user draws up to the foe disarmingly, then throws a sucker punch. It hits without fail."
+  },
+  "186": {
+   "name": "Sweet Kiss",
+   "description": "The user kisses the foe with a sweet, angelic cuteness that causes confusion."
+  },
+  "187": {
+   "name": "Belly Drum",
+   "description": "The user maximizes its Attack stat in exchange for HP equal to half its max HP."
+  },
+  "188": {
+   "name": "Sludge Bomb",
+   "description": "The user attacks by hurling filthy sludge at the foe. It may also poison the target."
+  },
+  "189": {
+   "name": "Mud-Slap",
+   "description": "The user hurls mud in the foe’s face to inflict damage and lower its accuracy."
+  },
+  "190": {
+   "name": "Octazooka",
+   "description": "The user attacks by spraying ink in the foe’s face or eyes. It may also lower the target’s accuracy."
+  },
+  "191": {
+   "name": "Spikes",
+   "description": "The user lays a trap of spikes at the foe’s feet. The trap hurts foes that switch into battle."
+  },
+  "192": {
+   "name": "Zap Cannon",
+   "description": "The user fires an electric blast like a cannon to inflict damage and cause paralysis."
+  },
+  "193": {
+   "name": "Foresight",
+   "description": "Enables the user to hit a Ghost type with any type of move. It also enables the user to hit an evasive foe."
+  },
+  "194": {
+   "name": "Destiny Bond",
+   "description": "When this move is used, if the user faints, the foe that landed the knockout hit also faints."
+  },
+  "195": {
+   "name": "Perish Song",
+   "description": "Any Pokémon that hears this song faints in three turns, unless it switches out of battle."
+  },
+  "196": {
+   "name": "Icy Wind",
+   "description": "The user attacks with a gust of chilled air. It also lowers the target’s Speed stat."
+  },
+  "197": {
+   "name": "Detect",
+   "description": "It enables the user to evade all attacks. Its chance of failing rises if it is used in succession."
+  },
+  "198": {
+   "name": "Bone Rush",
+   "description": "The user strikes at the foe with a hard bone two to five times in a row."
+  },
+  "199": {
+   "name": "Lock-On",
+   "description": "The user takes sure aim at the foe. It ensures the next attack does not fail to hit the target."
+  },
+  "200": {
+   "name": "Outrage",
+   "description": "The user rampages and attacks for two to three turns. However, it then becomes confused."
+  },
+  "201": {
+   "name": "Sandstorm",
+   "description": "A five-turn sand- storm is summoned to hurt all combatant types except Rock, Ground, and Steel."
+  },
+  "202": {
+   "name": "Giga Drain",
+   "description": "A nutrient-draining attack. The user’s HP is restored by half the damage taken by the target."
+  },
+  "203": {
+   "name": "Endure",
+   "description": "The user endures any attack with at least 1 HP. Its chance of failing rises if it is used in succession."
+  },
+  "204": {
+   "name": "Charm",
+   "description": "The user charmingly stares at the foe, making it less wary. The target’s Attack is sharply lowered."
+  },
+  "205": {
+   "name": "Rollout",
+   "description": "The user continually rolls into the foe over five turns. It becomes stronger each time it hits."
+  },
+  "206": {
+   "name": "False Swipe",
+   "description": "A restrained attack that prevents the foe from fainting. The target is left with at least 1 HP."
+  },
+  "207": {
+   "name": "Swagger",
+   "description": "The user enrages the foe into confusion. However, it also sharply raises the foe’s Attack stat."
+  },
+  "208": {
+   "name": "Milk Drink",
+   "description": "The user restores its own HP by up to half of its maximum HP. It may also be used to heal an ally’s HP."
+  },
+  "209": {
+   "name": "Spark",
+   "description": "The user throws an electrically charged tackle at the foe. It may also leave the target paralyzed."
+  },
+  "210": {
+   "name": "Fury Cutter",
+   "description": "The foe is slashed with scythes or claws. Its power increases if it hits in succession."
+  },
+  "211": {
+   "name": "Steel Wing",
+   "description": "The foe is hit with wings of steel. It may also raise the user’s Defense stat."
+  },
+  "212": {
+   "name": "Mean Look",
+   "description": "The user affixes the foe with a dark, arresting look. The target becomes unable to flee."
+  },
+  "213": {
+   "name": "Attract",
+   "description": "If it is the opposite gender of the user, the foe becomes infatuated and less likely to attack."
+  },
+  "214": {
+   "name": "Sleep Talk",
+   "description": "While it is asleep, the user randomly uses one of the moves it knows."
+  },
+  "215": {
+   "name": "Heal Bell",
+   "description": "The user makes a soothing bell chime to heal the status problems of all the party Pokémon."
+  },
+  "216": {
+   "name": "Return",
+   "description": "A full-power attack that grows more powerful the more the user likes its Trainer."
+  },
+  "217": {
+   "name": "Present",
+   "description": "The user attacks by giving the foe a booby-trapped gift. It restores HP sometimes, however."
+  },
+  "218": {
+   "name": "Frustration",
+   "description": "A full-power attack that grows more powerful the less the user likes its Trainer."
+  },
+  "219": {
+   "name": "Safeguard",
+   "description": "The user creates a protective field that prevents status problems for five turns."
+  },
+  "220": {
+   "name": "Pain Split",
+   "description": "The user adds its HP to the foe’s HP, then equally shares the combined HP with the foe."
+  },
+  "221": {
+   "name": "Sacred Fire",
+   "description": "The foe is razed with a mystical fire of great intensity. It may also leave the target with a burn."
+  },
+  "222": {
+   "name": "Magnitude",
+   "description": "The user looses a ground-shaking quake affecting everyone in battle. Its power varies."
+  },
+  "223": {
+   "name": "DynamicPunch",
+   "description": "The foe is punched with the user’s full, concentrated power. It confuses the foe if it hits."
+  },
+  "224": {
+   "name": "Megahorn",
+   "description": "Using its tough and impressive horn, the user rams into the foe with no letup."
+  },
+  "225": {
+   "name": "DragonBreath",
+   "description": "The user exhales a mighty gust that inflicts damage. It may also paralyze the target."
+  },
+  "226": {
+   "name": "Baton Pass",
+   "description": "The user switches places with a party Pokémon in waiting, passing along any stat changes."
+  },
+  "227": {
+   "name": "Encore",
+   "description": "The user compels the foe to keep using only the move it last used for three to seven turns."
+  },
+  "228": {
+   "name": "Pursuit",
+   "description": "An attack move that inflicts double damage if used on a foe that is switching out of battle."
+  },
+  "229": {
+   "name": "Rapid Spin",
+   "description": "A spin attack that can also eliminate such moves as Bind, Wrap, Leech Seed, and Spikes."
+  },
+  "230": {
+   "name": "Sweet Scent",
+   "description": "A sweet scent that lowers the foe’s evasiveness. It also lures wild Pokémon if used in grass, etc."
+  },
+  "231": {
+   "name": "Iron Tail",
+   "description": "The foe is slammed with a steel-hard tail. It may also lower the target’s Defense stat."
+  },
+  "232": {
+   "name": "Metal Claw",
+   "description": "The foe is raked with steel claws. It may also raise the user’s Attack stat."
+  },
+  "233": {
+   "name": "Vital Throw",
+   "description": "The user allows the foe to attack first. In return, this throw move is guaranteed not to miss."
+  },
+  "234": {
+   "name": "Morning Sun",
+   "description": "The user restores its own HP. The amount of HP regained varies with the weather."
+  },
+  "235": {
+   "name": "Synthesis",
+   "description": "The user restores its own HP. The amount of HP regained varies with the weather."
+  },
+  "236": {
+   "name": "Moonlight",
+   "description": "The user restores its own HP. The amount of HP regained varies with the weather."
+  },
+  "237": {
+   "name": "Hidden Power",
+   "description": "A unique attack that varies in type and intensity depending on the Pokémon using it."
+  },
+  "238": {
+   "name": "Cross Chop",
+   "description": "The user delivers a double chop with its forearms crossed. It has a high critical-hit ratio."
+  },
+  "239": {
+   "name": "Twister",
+   "description": "The user whips up a vicious tornado to tear at the foe. It may also make the foe flinch."
+  },
+  "240": {
+   "name": "Rain Dance",
+   "description": "The user summons a heavy rain that falls for five turns, powering up Water- type moves."
+  },
+  "241": {
+   "name": "Sunny Day",
+   "description": "The user intensifies the sun for five turns, powering up Fire-type moves."
+  },
+  "242": {
+   "name": "Crunch",
+   "description": "The user crunches up the foe with sharp fangs. It may also lower the target’s Defense stat."
+  },
+  "243": {
+   "name": "Mirror Coat",
+   "description": "A retaliation move that counters any special attack, inflicting double the damage taken."
+  },
+  "244": {
+   "name": "Psych Up",
+   "description": "The user hypnotizes itself into copying any stat change made by the foe."
+  },
+  "245": {
+   "name": "ExtremeSpeed",
+   "description": "The user charges the foe at blinding speed. This attack always goes before any other move."
+  },
+  "246": {
+   "name": "AncientPower",
+   "description": "The user attacks with a prehistoric power. It may also raise all the user’s stats at once."
+  },
+  "247": {
+   "name": "Shadow Ball",
+   "description": "The user hurls a shadowy blob at the foe. It may also lower the foe’s Sp. Def stat."
+  },
+  "248": {
+   "name": "Future Sight",
+   "description": "Two turns after this move is used, the foe is attacked with a hunk of psychic energy."
+  },
+  "249": {
+   "name": "Rock Smash",
+   "description": "The user hits with a punch that may lower the target’s Defense. It can also smash cracked boulders."
+  },
+  "250": {
+   "name": "Whirlpool",
+   "description": "Traps the foe inside a whirlpool that lasts for two to five turns. The user can pass through whirlpools."
+  },
+  "251": {
+   "name": "Beat Up",
+   "description": "The user gets all the party Pokémon to attack the foe. The more party Pokémon, the more damage."
+  },
+  "252": {
+   "name": "Fake Out",
+   "description": "An attack that hits first and makes the target flinch. It only works the first turn the user is in battle."
+  },
+  "253": {
+   "name": "Uproar",
+   "description": "The user attacks in an uproar for two to five turns. Over that time, no one can fall asleep."
+  },
+  "254": {
+   "name": "Stockpile",
+   "description": "The user charges up power, and raises both its Defense and Sp. Def. The move can be used three times."
+  },
+  "255": {
+   "name": "Spit Up",
+   "description": "The power stored using the move Stockpile is released at once in an attack."
+  },
+  "256": {
+   "name": "Swallow",
+   "description": "The power stored using the move Stockpile is absorbed by the user to heal its HP."
+  },
+  "257": {
+   "name": "Heat Wave",
+   "description": "The user exhales a heated breath on the foe to attack. It may also leave the target with a burn."
+  },
+  "258": {
+   "name": "Hail",
+   "description": "The user summons a hailstorm lasting five turns. It damages all Pokémon except the Ice type."
+  },
+  "259": {
+   "name": "Torment",
+   "description": "The user torments and enrages the foe, making it incapable of using the same move twice in a row."
+  },
+  "260": {
+   "name": "Flatter",
+   "description": "Flattery is used to confuse the foe. However, it also raises the target’s Sp. Atk stat."
+  },
+  "261": {
+   "name": "Will-O-Wisp",
+   "description": "The user shoots a sinister, bluish white flame at the foe to inflict a burn."
+  },
+  "262": {
+   "name": "Memento",
+   "description": "The user faints upon using this move. In return, it sharply lowers the target’s Attack and Sp. Atk."
+  },
+  "263": {
+   "name": "Facade",
+   "description": "An attack move that doubles its power if the user is poisoned, paralyzed, or has a burn."
+  },
+  "264": {
+   "name": "Focus Punch",
+   "description": "The user focuses its mind before launching a punch. It will fail if the user is hit before it is used."
+  },
+  "265": {
+   "name": "SmellingSalt",
+   "description": "This attack inflicts double damage on a paralyzed foe. It also cures the foe’s paralysis, however."
+  },
+  "266": {
+   "name": "Follow Me",
+   "description": "The user draws attention to itself, making all foes take aim only at the user."
+  },
+  "267": {
+   "name": "Nature Power",
+   "description": "An attack that makes use of nature’s power. Its effects vary depending on the user’s environment."
+  },
+  "268": {
+   "name": "Charge",
+   "description": "The user boosts the power of the Electric move it uses next. It also raises the user’s Sp. Def stat."
+  },
+  "269": {
+   "name": "Taunt",
+   "description": "The foe is taunted into a rage that allows it to use only attack moves for two to four turns."
+  },
+  "270": {
+   "name": "Helping Hand",
+   "description": "A move that boosts the power of the ally’s attack in a Double Battle."
+  },
+  "271": {
+   "name": "Trick",
+   "description": "The user catches the foe off guard and swaps the foe’s held item with its own."
+  },
+  "272": {
+   "name": "Role Play",
+   "description": "The user mimics the foe completely, copying the foe’s natural ability."
+  },
+  "273": {
+   "name": "Wish",
+   "description": "A self-healing move. The user restores its own HP by up to half of its maximum HP in the next turn."
+  },
+  "274": {
+   "name": "Assist",
+   "description": "The user hurriedly and randomly uses a move among those known by other Pokémon in the party."
+  },
+  "275": {
+   "name": "Ingrain",
+   "description": "The user lays roots that restore HP on every turn. Because it is rooted, it can’t switch out."
+  },
+  "276": {
+   "name": "Superpower",
+   "description": "The user attacks the foe with great power. However, it also lowers the user’s Attack and Defense."
+  },
+  "277": {
+   "name": "Magic Coat",
+   "description": "A barrier reflects back to the foe moves like Leech Seed and moves that damage status."
+  },
+  "278": {
+   "name": "Recycle",
+   "description": "The user recycles a held item that has been used in battle so it can be used again."
+  },
+  "279": {
+   "name": "Revenge",
+   "description": "An attack move that inflicts double the damage if the user has been hurt by the foe in the same turn."
+  },
+  "280": {
+   "name": "Brick Break",
+   "description": "The user attacks with tough fists, etc. It can also break any barrier such as Light Screen and Reflect."
+  },
+  "281": {
+   "name": "Yawn",
+   "description": "The user lets loose a huge yawn that lulls the foe into falling asleep on the next turn."
+  },
+  "282": {
+   "name": "Knock Off",
+   "description": "The user slaps down the foe’s held item, preventing the item from being used during the battle."
+  },
+  "283": {
+   "name": "Endeavor",
+   "description": "An attack move that cuts down the foe’s HP to equal the user’s HP."
+  },
+  "284": {
+   "name": "Eruption",
+   "description": "The user attacks in an explosive fury. The lower the user’s HP, the less powerful this attack becomes."
+  },
+  "285": {
+   "name": "Skill Swap",
+   "description": "The user employs its psychic power to exchange abilities with the foe."
+  },
+  "286": {
+   "name": "Imprison",
+   "description": "If the foe knows any move also known by the user, the foe is prevented from using it."
+  },
+  "287": {
+   "name": "Refresh",
+   "description": "The user rests to cure itself of a poisoning, burn, or paralysis."
+  },
+  "288": {
+   "name": "Grudge",
+   "description": "If the user faints, the user’s grudge fully depletes the PP of the foe’s move that knocked it out."
+  },
+  "289": {
+   "name": "Snatch",
+   "description": "The user steals the effects of any healing or stat- changing move the foe attempts to use."
+  },
+  "290": {
+   "name": "Secret Power",
+   "description": "The user attacks with a secret power. Its added effects vary depending on the user’s environment."
+  },
+  "291": {
+   "name": "Dive",
+   "description": "A two-turn attack. The user dives underwater on the first turn, then hits on the next turn."
+  },
+  "292": {
+   "name": "Arm Thrust",
+   "description": "The user looses a flurry of open-palmed arm thrusts that hit two to five times in a row."
+  },
+  "293": {
+   "name": "Camouflage",
+   "description": "The user’s type is changed depending on its environment, such as at water’s edge, in grass, or in a cave."
+  },
+  "294": {
+   "name": "Tail Glow",
+   "description": "The user stares at flashing lights to focus its mind, sharply raising its Sp. Atk stat."
+  },
+  "295": {
+   "name": "Luster Purge",
+   "description": "The user looses a damaging burst of light. It may also reduce the target’s Sp. Def stat."
+  },
+  "296": {
+   "name": "Mist Ball",
+   "description": "A mistlike flurry of down envelops and damages the foe. It may also lower the target’s Sp. Atk."
+  },
+  "297": {
+   "name": "FeatherDance",
+   "description": "The user covers the foe with a mass of down that sharply lowers the Attack stat."
+  },
+  "298": {
+   "name": "Teeter Dance",
+   "description": "The user performs a wobbly dance that confuses all the Pokémon in battle."
+  },
+  "299": {
+   "name": "Blaze Kick",
+   "description": "The user launches a kick with a high critical-hit ratio. It may also leave the target with a burn."
+  },
+  "300": {
+   "name": "Mud Sport",
+   "description": "The user covers itself with mud. It weakens Electric- type moves while the user is in the battle."
+  },
+  "301": {
+   "name": "Ice Ball",
+   "description": "The user continually rolls into the foe over five turns. It becomes stronger each time it hits."
+  },
+  "302": {
+   "name": "Needle Arm",
+   "description": "The user attacks by wildly swinging its thorny arms. It may also make the target flinch."
+  },
+  "303": {
+   "name": "Slack Off",
+   "description": "The user slacks off, restoring its own HP by up to half of its maximum HP."
+  },
+  "304": {
+   "name": "Hyper Voice",
+   "description": "The user lets loose a horribly echoing shout with the power to inflict damage."
+  },
+  "305": {
+   "name": "Poison Fang",
+   "description": "The user bites the foe with toxic fangs. It may also leave the foe badly poisoned."
+  },
+  "306": {
+   "name": "Crush Claw",
+   "description": "The user slashes the foe with hard and sharp claws. It may also lower the target’s Defense."
+  },
+  "307": {
+   "name": "Blast Burn",
+   "description": "The foe is razed by a fiery explosion. The user must rest on the next turn, however."
+  },
+  "308": {
+   "name": "Hydro Cannon",
+   "description": "The foe is hit with a watery blast. The user must rest on the next turn, however."
+  },
+  "309": {
+   "name": "Meteor Mash",
+   "description": "The foe is hit with a hard punch fired like a meteor. It may also raise the user’s Attack."
+  },
+  "310": {
+   "name": "Astonish",
+   "description": "The user attacks the foe while shouting in a startling fashion. It may also make the target flinch."
+  },
+  "311": {
+   "name": "Weather Ball",
+   "description": "An attack move that varies in power and type depending on the weather."
+  },
+  "312": {
+   "name": "Aromatherapy",
+   "description": "The user releases a soothing scent that heals all status problems affecting the user’s party."
+  },
+  "313": {
+   "name": "Fake Tears",
+   "description": "The user feigns crying to make the foe feel flustered, sharply lowering its Sp. Def stat."
+  },
+  "314": {
+   "name": "Air Cutter",
+   "description": "The user launches razorlike wind to slash the foe. It has a high critical-hit ratio."
+  },
+  "315": {
+   "name": "Overheat",
+   "description": "The user attacks the foe at full power. The attack’s recoil sharply reduces the user’s Sp. Atk stat."
+  },
+  "316": {
+   "name": "Odor Sleuth",
+   "description": "Enables the user to hit a Ghost type with any type of move. It also enables the user to hit an evasive foe."
+  },
+  "317": {
+   "name": "Rock Tomb",
+   "description": "Boulders are hurled at the foe. It also lowers the foe’s Speed by preventing its movement."
+  },
+  "318": {
+   "name": "Silver Wind",
+   "description": "The foe is attacked with powdery scales blown by wind. It may also raise all the user’s stats."
+  },
+  "319": {
+   "name": "Metal Sound",
+   "description": "A horrible sound like scraping metal is emitted to sharply reduce the foe’s Sp. Def stat."
+  },
+  "320": {
+   "name": "GrassWhistle",
+   "description": "The user plays a pleasant melody that lulls the foe into a deep sleep."
+  },
+  "321": {
+   "name": "Tickle",
+   "description": "The user tickles the foe into laughing, reducing its Attack and Defense stats."
+  },
+  "322": {
+   "name": "Cosmic Power",
+   "description": "The user absorbs a mystical power from space to raise its Defense and Sp. Def stats."
+  },
+  "323": {
+   "name": "Water Spout",
+   "description": "The user spouts water to damage the foe. The lower the user’s HP, the less powerful it becomes."
+  },
+  "324": {
+   "name": "Signal Beam",
+   "description": "The user attacks with a sinister beam of light. It may also confuse the target."
+  },
+  "325": {
+   "name": "Shadow Punch",
+   "description": "The user throws a punch at the foe from the shadows. The punch lands without fail."
+  },
+  "326": {
+   "name": "Extrasensory",
+   "description": "The user attacks with an odd, unseeable power. It may also make the foe flinch."
+  },
+  "327": {
+   "name": "Sky Uppercut",
+   "description": "The user attacks the foe with an uppercut thrown skyward with force."
+  },
+  "328": {
+   "name": "Sand Tomb",
+   "description": "The user traps the foe inside a harshly raging sandstorm for two to five turns."
+  },
+  "329": {
+   "name": "Sheer Cold",
+   "description": "The foe is attacked with a blast of absolute-zero cold. The foe instantly faints if it hits."
+  },
+  "330": {
+   "name": "Muddy Water",
+   "description": "The user attacks by shooting out muddy water. It may also lower the foe’s accuracy."
+  },
+  "331": {
+   "name": "Bullet Seed",
+   "description": "The user forcefully shoots seeds at the foe. Two to five seeds are shot in rapid succession."
+  },
+  "332": {
+   "name": "Aerial Ace",
+   "description": "The user confounds the foe with speed, then slashes. The attack lands without fail."
+  },
+  "333": {
+   "name": "Icicle Spear",
+   "description": "The user launches sharp icicles at the foe. It strikes two to five times in a row."
+  },
+  "334": {
+   "name": "Iron Defense",
+   "description": "The user hardens its body’s surface like iron, sharply raising its Defense stat."
+  },
+  "335": {
+   "name": "Block",
+   "description": "The user blocks the foe’s way with arms spread wide to prevent escape."
+  },
+  "336": {
+   "name": "Howl",
+   "description": "The user howls loudly to raise its spirit, boosting its Attack stat."
+  },
+  "337": {
+   "name": "Dragon Claw",
+   "description": "The user slashes the foe with huge, sharp claws."
+  },
+  "338": {
+   "name": "Frenzy Plant",
+   "description": "The foe is slammed with an enormous tree. The user can’t move on the next turn."
+  },
+  "339": {
+   "name": "Bulk Up",
+   "description": "The user tenses its muscles to bulk up its body, boosting both its Attack and Defense stats."
+  },
+  "340": {
+   "name": "Bounce",
+   "description": "The user bounces up high, then drops on the foe on the second turn. It may also paralyze the foe."
+  },
+  "341": {
+   "name": "Mud Shot",
+   "description": "The user attacks by hurling a blob of mud at the foe. It also reduces the target’s Speed."
+  },
+  "342": {
+   "name": "Poison Tail",
+   "description": "An attack with a high critical-hit ratio. This tail attack may also poison the foe."
+  },
+  "343": {
+   "name": "Covet",
+   "description": "The user endearingly approaches the foe, then steals the item the foe is holding."
+  },
+  "344": {
+   "name": "Volt Tackle",
+   "description": "The user electrifies itself, then charges at the foe. It causes considerable damage to the user as well."
+  },
+  "345": {
+   "name": "Magical Leaf",
+   "description": "The user scatters curious leaves that chase the foe. This attack will not miss."
+  },
+  "346": {
+   "name": "Water Sport",
+   "description": "The user soaks itself with water. The move weakens Fire-type moves while the user is in the battle."
+  },
+  "347": {
+   "name": "Calm Mind",
+   "description": "The user quietly focuses its mind and calms its spirit to raise its Sp. Atk and Sp. Def stats."
+  },
+  "348": {
+   "name": "Leaf Blade",
+   "description": "The foe is slashed with a sharp leaf. It has a high critical-hit ratio."
+  },
+  "349": {
+   "name": "Dragon Dance",
+   "description": "The user vigorously performs a mystic, powerful dance that boosts its Attack and Speed stats."
+  },
+  "350": {
+   "name": "Rock Blast",
+   "description": "The user hurls hard rocks at the foe. Two to five rocks are launched in quick succession."
+  },
+  "351": {
+   "name": "Shock Wave",
+   "description": "The user strikes the foe with a quick jolt of electricity. This attack cannot be evaded."
+  },
+  "352": {
+   "name": "Water Pulse",
+   "description": "The user attacks the foe with a pulsing blast of water. It may also confuse the foe."
+  },
+  "353": {
+   "name": "Doom Desire",
+   "description": "Two turns after this move is used, the user blasts the foe with a concentrated bundle of light."
+  },
+  "354": {
+   "name": "Psycho Boost",
+   "description": "The user attacks the foe at full power. The attack’s recoil sharply reduces the user’s Sp. Atk stat."
+  },
+  "355": {
+   "name": "Roost",
+   "description": "The user lands and rests its body. It restores the user’s HP by up to half of its max HP."
+  },
+  "356": {
+   "name": "Gravity",
+   "description": "Gravity is intensified for five turns, making moves involving flying unusable and negating Levitation."
+  },
+  "357": {
+   "name": "Miracle Eye",
+   "description": "Enables the user to hit a Dark type with any type of move. It also enables the user to hit an evasive foe."
+  },
+  "358": {
+   "name": "Wake-Up Slap",
+   "description": "This attack inflicts high damage on a sleeping foe. It also wakes the foe up, however."
+  },
+  "359": {
+   "name": "Hammer Arm",
+   "description": "The user swings and hits with its strong and heavy fist. It lowers the user’s Speed, however."
+  },
+  "360": {
+   "name": "Gyro Ball",
+   "description": "The user tackles the foe with a high-speed spin. The slower the user, the greater the damage."
+  },
+  "361": {
+   "name": "Healing Wish",
+   "description": "The user faints. In return, the Pokémon taking its place will have its HP restored and status cured."
+  },
+  "362": {
+   "name": "Brine",
+   "description": "If the foe’s HP is down to about half, this attack will hit with double the power."
+  },
+  "363": {
+   "name": "Natural Gift",
+   "description": "The user draws power to attack by using its held Berry. The Berry determines its type and power."
+  },
+  "364": {
+   "name": "Feint",
+   "description": "An attack that hits a foe using Protect or Detect. It also lifts the effects of those moves."
+  },
+  "365": {
+   "name": "Pluck",
+   "description": "The user pecks the foe. If the foe is holding a Berry, the user plucks it and gains its effect."
+  },
+  "366": {
+   "name": "Tailwind",
+   "description": "The user whips up a turbulent whirlwind that ups the Speed of all party Pokémon for three turns."
+  },
+  "367": {
+   "name": "Acupressure",
+   "description": "The user applies pressure to stress points, sharply boosting one of its stats."
+  },
+  "368": {
+   "name": "Metal Burst",
+   "description": "The user retaliates against the foe that last inflicted damage on it with much greater power."
+  },
+  "369": {
+   "name": "U-turn",
+   "description": "After making its attack, the user rushes back to switch places with a party Pokémon in waiting."
+  },
+  "370": {
+   "name": "Close Combat",
+   "description": "The user fights the foe up close without guarding itself. It also cuts the user’s Defense and Sp. Def."
+  },
+  "371": {
+   "name": "Payback",
+   "description": "If the user can use this attack after the foe attacks, its power is doubled."
+  },
+  "372": {
+   "name": "Assurance",
+   "description": "If the foe has already taken some damage in the same turn, this attack’s power is doubled."
+  },
+  "373": {
+   "name": "Embargo",
+   "description": "It prevents the foe from using its held item. Its Trainer is also prevented from using items on it."
+  },
+  "374": {
+   "name": "Fling",
+   "description": "The user flings its held item at the foe to attack. Its power and effects depend on the item."
+  },
+  "375": {
+   "name": "Psycho Shift",
+   "description": "Using its psychic power of suggestion, the user transfers its status problems to the target."
+  },
+  "376": {
+   "name": "Trump Card",
+   "description": "The fewer PP this move has, the more power it has for attack."
+  },
+  "377": {
+   "name": "Heal Block",
+   "description": "The user prevents the foe from using any HP-recovery moves for five turns."
+  },
+  "378": {
+   "name": "Wring Out",
+   "description": "The user powerfully wrings the foe. The more HP the foe has, the greater this attack’s power."
+  },
+  "379": {
+   "name": "Power Trick",
+   "description": "The user employs its psychic power to switch its Attack with its Defense stat."
+  },
+  "380": {
+   "name": "Gastro Acid",
+   "description": "The user hurls up its stomach acids on the foe. The fluid eliminates the effect of the foe’s ability."
+  },
+  "381": {
+   "name": "Lucky Chant",
+   "description": "The user chants an incantation toward the sky, preventing the foe from landing critical hits."
+  },
+  "382": {
+   "name": "Me First",
+   "description": "The user tries to cut ahead of the foe to steal and use the foe’s intended move with greater power."
+  },
+  "383": {
+   "name": "Copycat",
+   "description": "The user mimics the move used immediately before it. The move fails if no other move has been used yet."
+  },
+  "384": {
+   "name": "Power Swap",
+   "description": "The user employs its psychic power to switch changes to its Attack and Sp. Atk with the foe."
+  },
+  "385": {
+   "name": "Guard Swap",
+   "description": "The user employs its psychic power to switch changes to its Defense and Sp. Def with the foe."
+  },
+  "386": {
+   "name": "Punishment",
+   "description": "This attack’s power increases the more the foe has powered up with stat changes."
+  },
+  "387": {
+   "name": "Last Resort",
+   "description": "This move can be used only after the user has used all the other moves it knows in the battle."
+  },
+  "388": {
+   "name": "Worry Seed",
+   "description": "A seed that causes worry is planted on the foe. It prevents sleep by making its ability Insomnia."
+  },
+  "389": {
+   "name": "Sucker Punch",
+   "description": "This move enables the user to attack first. It fails if the foe is not readying an attack, however."
+  },
+  "390": {
+   "name": "Toxic Spikes",
+   "description": "The user lays a trap of poison spikes at the foe’s feet. They poison foes that switch into battle."
+  },
+  "391": {
+   "name": "Heart Swap",
+   "description": "The user employs its psychic power to switch stat changes with the foe."
+  },
+  "392": {
+   "name": "Aqua Ring",
+   "description": "The user envelops itself in a veil made of water. It regains some HP on every turn."
+  },
+  "393": {
+   "name": "Magnet Rise",
+   "description": "The user levitates using electrically generated magnetism for five turns."
+  },
+  "394": {
+   "name": "Flare Blitz",
+   "description": "The user cloaks itself in fire and charges at the foe. The user sustains serious damage, too."
+  },
+  "395": {
+   "name": "Force Palm",
+   "description": "The foe is attacked with a shock wave. It may also leave the target paralyzed."
+  },
+  "396": {
+   "name": "Aura Sphere",
+   "description": "The user looses a blast of aura power from deep within its body. This move is certain to hit."
+  },
+  "397": {
+   "name": "Rock Polish",
+   "description": "The user polishes its body to reduce drag. It can sharply raise the Speed stat."
+  },
+  "398": {
+   "name": "Poison Jab",
+   "description": "The foe is stabbed with a tentacle or arm steeped in poison. It may also poison the foe."
+  },
+  "399": {
+   "name": "Dark Pulse",
+   "description": "The user releases a horrible aura imbued with dark thoughts. It may also make the target flinch."
+  },
+  "400": {
+   "name": "Night Slash",
+   "description": "The user slashes the foe the instant an opportunity arises. It has a high critical-hit ratio."
+  },
+  "401": {
+   "name": "Aqua Tail",
+   "description": "The user attacks by swinging its tail as if it were a vicious wave in a raging storm."
+  },
+  "402": {
+   "name": "Seed Bomb",
+   "description": "The user slams a barrage of hard- shelled seeds down on the foe from above."
+  },
+  "403": {
+   "name": "Air Slash",
+   "description": "The user attacks with a blade of air that slices even the sky. It may also make the target flinch."
+  },
+  "404": {
+   "name": "X-Scissor",
+   "description": "The user slashes at the foe by crossing its scythes or claws as if they were a pair of scissors."
+  },
+  "405": {
+   "name": "Bug Buzz",
+   "description": "The user vibrates its wings to generate a damaging sound wave. It may also lower the foe’s Sp. Def stat."
+  },
+  "406": {
+   "name": "Dragon Pulse",
+   "description": "The foe is attacked with a shock wave generated by the user’s gaping mouth."
+  },
+  "407": {
+   "name": "Dragon Rush",
+   "description": "The user tackles the foe while exhibiting overwhelming menace. It may also make the target flinch."
+  },
+  "408": {
+   "name": "Power Gem",
+   "description": "The user attacks with a ray of light that sparkles as if it were made of gemstones."
+  },
+  "409": {
+   "name": "Drain Punch",
+   "description": "An energy-draining punch. The user’s HP is restored by half the damage taken by the target."
+  },
+  "410": {
+   "name": "Vacuum Wave",
+   "description": "The user whirls its fists to send a wave of pure vacuum at the foe. This move always goes first."
+  },
+  "411": {
+   "name": "Focus Blast",
+   "description": "The user heightens its mental focus and unleashes its power. It may also lower the target’s Sp. Def."
+  },
+  "412": {
+   "name": "Energy Ball",
+   "description": "The user draws power from nature and fires it at the foe. It may also lower the target’s Sp. Def."
+  },
+  "413": {
+   "name": "Brave Bird",
+   "description": "The user tucks in its wings and charges from a low altitude. The user also takes serious damage."
+  },
+  "414": {
+   "name": "Earth Power",
+   "description": "The user makes the ground under the foe erupt with power. It may also lower the target’s Sp. Def."
+  },
+  "415": {
+   "name": "Switcheroo",
+   "description": "The user trades held items with the foe faster than the eye can follow."
+  },
+  "416": {
+   "name": "Giga Impact",
+   "description": "The user charges at the foe using every bit of its power. The user must rest on the next turn."
+  },
+  "417": {
+   "name": "Nasty Plot",
+   "description": "The user stimulates its brain by thinking bad thoughts. It sharply raises the user’s Sp. Atk."
+  },
+  "418": {
+   "name": "Bullet Punch",
+   "description": "The user strikes with a tough punch as fast as a bullet. This move always goes first."
+  },
+  "419": {
+   "name": "Avalanche",
+   "description": "An attack move that inflicts double the damage if the user has been hurt by the foe in the same turn."
+  },
+  "420": {
+   "name": "Ice Shard",
+   "description": "The user flash freezes chunks of ice and hurls them. This move always goes first."
+  },
+  "421": {
+   "name": "Shadow Claw",
+   "description": "The user slashes with a sharp claw made from shadows. It has a high critical-hit ratio."
+  },
+  "422": {
+   "name": "Thunder Fang",
+   "description": "The user bites with electrified fangs. It may also make the foe flinch or become paralyzed."
+  },
+  "423": {
+   "name": "Ice Fang",
+   "description": "The user bites with cold-infused fangs. It may also make the foe flinch or freeze."
+  },
+  "424": {
+   "name": "Fire Fang",
+   "description": "The user bites with flame-cloaked fangs. It may also make the foe flinch or sustain a burn."
+  },
+  "425": {
+   "name": "Shadow Sneak",
+   "description": "The user extends its shadow and attacks the foe from behind. This move always goes first."
+  },
+  "426": {
+   "name": "Mud Bomb",
+   "description": "The user launches a hard-packed mud ball to attack. It may also lower the target’s accuracy."
+  },
+  "427": {
+   "name": "Psycho Cut",
+   "description": "The user tears at the foe with blades formed by psychic power. It has a high critical-hit ratio."
+  },
+  "428": {
+   "name": "Zen Headbutt",
+   "description": "The user focuses its willpower to its head and rams the foe. It may also make the target flinch."
+  },
+  "429": {
+   "name": "Mirror Shot",
+   "description": "The user looses a flash of energy from its polished body. It may also lower the target’s accuracy."
+  },
+  "430": {
+   "name": "Flash Cannon",
+   "description": "The user gathers all its light energy and releases it at once. It may also lower the foe’s Sp. Def stat."
+  },
+  "431": {
+   "name": "Rock Climb",
+   "description": "A charging attack that may also leave the foe confused. It can also be used to scale rocky walls."
+  },
+  "432": {
+   "name": "Defog",
+   "description": "It reduces the foe’s evasion stat. It also removes spikes, light screens, etc."
+  },
+  "433": {
+   "name": "Trick Room",
+   "description": "The user creates a bizarre area in which slower Pokémon get to move first for five turns."
+  },
+  "434": {
+   "name": "Draco Meteor",
+   "description": "Comets are summoned down from the sky. The attack’s recoil sharply reduces the user’s Sp. Atk stat."
+  },
+  "435": {
+   "name": "Discharge",
+   "description": "A flare of electricity is loosed to strike all Pokémon in battle. It may also cause paralysis."
+  },
+  "436": {
+   "name": "Lava Plume",
+   "description": "An inferno of scarlet flames washes over all Pokémon in battle. It may also inflict burns."
+  },
+  "437": {
+   "name": "Leaf Storm",
+   "description": "A storm of sharp leaves is whipped up. The attack’s recoil sharply reduces the user’s Sp. Atk stat."
+  },
+  "438": {
+   "name": "Power Whip",
+   "description": "The user violently whirls its vines or tentacles to harshly lash the foe."
+  },
+  "439": {
+   "name": "Rock Wrecker",
+   "description": "The user launches a huge boulder at the foe to attack. It must rest on the next turn, however."
+  },
+  "440": {
+   "name": "Cross Poison",
+   "description": "A slashing attack that may also leave the target poisoned. It has a high critical-hit ratio."
+  },
+  "441": {
+   "name": "Gunk Shot",
+   "description": "The user shoots filthy garbage at the foe to attack. It may also poison the target."
+  },
+  "442": {
+   "name": "Iron Head",
+   "description": "The foe slams the target with its steel-hard head. It may also make the target flinch."
+  },
+  "443": {
+   "name": "Magnet Bomb",
+   "description": "The user launches a steel bomb that sticks to the target. This attack will not miss."
+  },
+  "444": {
+   "name": "Stone Edge",
+   "description": "The user stabs the foe with a sharpened stone. It has a high critical-hit ratio."
+  },
+  "445": {
+   "name": "Captivate",
+   "description": "If it is the opposite gender of the user, the foe is charmed into sharply lowering its Sp. Atk stat."
+  },
+  "446": {
+   "name": "Stealth Rock",
+   "description": "The user lays a trap of levitating stones around the foe. The trap hurts foes that switch into battle."
+  },
+  "447": {
+   "name": "Grass Knot",
+   "description": "The user snares the foe with grass and trips it. The heavier the foe, the greater the damage."
+  },
+  "448": {
+   "name": "Chatter",
+   "description": "The user attacks using a sound wave based on words it has learned. It may also confuse the foe."
+  },
+  "449": {
+   "name": "Judgment",
+   "description": "The user releases countless shots of light. Its type varies with the kind of Plate the user is holding."
+  },
+  "450": {
+   "name": "Bug Bite",
+   "description": "The user bites the foe. If the foe is holding a Berry, the user eats it and gains its effect."
+  },
+  "451": {
+   "name": "Charge Beam",
+   "description": "The user fires a concentrated bundle of electricity. It may also raise the user’s Sp. Atk stat."
+  },
+  "452": {
+   "name": "Wood Hammer",
+   "description": "The user slams its rugged body into the foe to attack. The user also sustains serious damage."
+  },
+  "453": {
+   "name": "Aqua Jet",
+   "description": "The user lunges at the foe at a speed that makes it almost invisible. It is sure to strike first."
+  },
+  "454": {
+   "name": "Attack Order",
+   "description": "The user calls out its underlings to pummel the foe. It has a high critical-hit ratio."
+  },
+  "455": {
+   "name": "Defend Order",
+   "description": "The user calls out its underlings to shield its body, raising its Defense and Sp. Def stats."
+  },
+  "456": {
+   "name": "Heal Order",
+   "description": "The user calls out its underlings to heal it. The user regains up to half of its max HP."
+  },
+  "457": {
+   "name": "Head Smash",
+   "description": "The user delivers a life-endangering attack at full power. The user also takes terrible damage."
+  },
+  "458": {
+   "name": "Double Hit",
+   "description": "The user slams the foe with a long tail, vines, etc. The target is hit twice in a row."
+  },
+  "459": {
+   "name": "Roar of Time",
+   "description": "The user blasts the foe with power that distorts even time. The user must rest on the next turn."
+  },
+  "460": {
+   "name": "Spacial Rend",
+   "description": "The user tears the foe along with the space around it. This move has a high critical-hit ratio."
+  },
+  "461": {
+   "name": "Lunar Dance",
+   "description": "The user faints. In return, the Pokémon taking its place will have its status and HP fully restored."
+  },
+  "462": {
+   "name": "Crush Grip",
+   "description": "The foe is crushed with great force. The attack is more powerful the more HP the foe has left."
+  },
+  "463": {
+   "name": "Magma Storm",
+   "description": "The foe becomes trapped within a maelstrom of fire that rages for two to five turns."
+  },
+  "464": {
+   "name": "Dark Void",
+   "description": "The foe is dragged into a world of total darkness that puts it to sleep."
+  },
+  "465": {
+   "name": "Seed Flare",
+   "description": "The user generates a shock wave from within its body. It may also lower the target’s Sp. Def."
+  },
+  "466": {
+   "name": "Ominous Wind",
+   "description": "The user creates a gust of repulsive wind. It may also raise all the user’s stats at once."
+  },
+  "467": {
+   "name": "Shadow Force",
+   "description": "The user disappears, then strikes the foe on the second turn. It hits even if the foe protects itself."
+  }
+ },
+ "abilities": {
+  "1": {
+   "name": "Stench",
+   "description": "The stench helps keep wild Pokémon away."
+  },
+  "2": {
+   "name": "Drizzle",
+   "description": "The Pokémon makes it rain if it appears in battle."
+  },
+  "3": {
+   "name": "Speed Boost",
+   "description": "Its Speed stat is gradually boosted."
+  },
+  "4": {
+   "name": "Battle Armor",
+   "description": "The Pokémon is protected against critical hits."
+  },
+  "5": {
+   "name": "Sturdy",
+   "description": "It is protected against 1-hit KO attacks."
+  },
+  "6": {
+   "name": "Damp",
+   "description": "Prevents combatants from self-destructing."
+  },
+  "7": {
+   "name": "Limber",
+   "description": "The Pokémon is protected from paralysis."
+  },
+  "8": {
+   "name": "Sand Veil",
+   "description": "Boosts the Pokémon’s evasion in a sandstorm."
+  },
+  "9": {
+   "name": "Static",
+   "description": "Contact with the Pokémon may cause paralysis."
+  },
+  "10": {
+   "name": "Volt Absorb",
+   "description": "Restores HP if hit by an Electric-type move."
+  },
+  "11": {
+   "name": "Water Absorb",
+   "description": "Restores HP if hit by a Water-type move."
+  },
+  "12": {
+   "name": "Oblivious",
+   "description": "Prevents it from becoming infatuated."
+  },
+  "13": {
+   "name": "Cloud Nine",
+   "description": "Eliminates the effects of weather."
+  },
+  "14": {
+   "name": "Compoundeyes",
+   "description": "The Pokémon’s accuracy is boosted."
+  },
+  "15": {
+   "name": "Insomnia",
+   "description": "Prevents the Pokémon from falling asleep."
+  },
+  "16": {
+   "name": "Color Change",
+   "description": "Changes the Pokémon’s type to the foe’s move."
+  },
+  "17": {
+   "name": "Immunity",
+   "description": "Prevents the Pokémon from getting poisoned."
+  },
+  "18": {
+   "name": "Flash Fire",
+   "description": "It powers up Fire-type moves if it’s hit by one."
+  },
+  "19": {
+   "name": "Shield Dust",
+   "description": "Blocks the added effects of attacks taken."
+  },
+  "20": {
+   "name": "Own Tempo",
+   "description": "Prevents the Pokémon from becoming confused."
+  },
+  "21": {
+   "name": "Suction Cups",
+   "description": "Negates foes’ moves that force switching out."
+  },
+  "22": {
+   "name": "Intimidate",
+   "description": "Lowers the foe’s Attack stat."
+  },
+  "23": {
+   "name": "Shadow Tag",
+   "description": "Prevents the foe from escaping."
+  },
+  "24": {
+   "name": "Rough Skin",
+   "description": "Inflicts damage to the foe on contact."
+  },
+  "25": {
+   "name": "Wonder Guard",
+   "description": "Only supereffective moves will hit."
+  },
+  "26": {
+   "name": "Levitate",
+   "description": "Gives full immunity to all Ground-type moves."
+  },
+  "27": {
+   "name": "Effect Spore",
+   "description": "Contact may paralyze, poison, or cause sleep."
+  },
+  "28": {
+   "name": "Synchronize",
+   "description": "Passes a burn, poison, or paralysis to the foe."
+  },
+  "29": {
+   "name": "Clear Body",
+   "description": "Prevents its stats from being lowered."
+  },
+  "30": {
+   "name": "Natural Cure",
+   "description": "All status problems heal when it switches out."
+  },
+  "31": {
+   "name": "Lightningrod",
+   "description": "The Pokémon draws in all Electric-type moves."
+  },
+  "32": {
+   "name": "Serene Grace",
+   "description": "Boosts the likelihood of added effects appearing."
+  },
+  "33": {
+   "name": "Swift Swim",
+   "description": "Boosts the Pokémon’s Speed in rain."
+  },
+  "34": {
+   "name": "Chlorophyll",
+   "description": "Boosts the Pokémon’s Speed in sunshine."
+  },
+  "35": {
+   "name": "Illuminate",
+   "description": "Raises the likelihood of meeting wild Pokémon."
+  },
+  "36": {
+   "name": "Trace",
+   "description": "The Pokémon copies the foe’s ability."
+  },
+  "37": {
+   "name": "Huge Power",
+   "description": "Raises the Pokémon’s Attack stat."
+  },
+  "38": {
+   "name": "Poison Point",
+   "description": "Contact with the Pokémon may poison the foe."
+  },
+  "39": {
+   "name": "Inner Focus",
+   "description": "The Pokémon is protected from flinching."
+  },
+  "40": {
+   "name": "Magma Armor",
+   "description": "Prevents the Pokémon from becoming frozen."
+  },
+  "41": {
+   "name": "Water Veil",
+   "description": "Prevents the Pokémon from getting a burn."
+  },
+  "42": {
+   "name": "Magnet Pull",
+   "description": "Prevents Steel-type Pokémon from escaping."
+  },
+  "43": {
+   "name": "Soundproof",
+   "description": "Gives full immunity to all sound-based moves."
+  },
+  "44": {
+   "name": "Rain Dish",
+   "description": "The Pokémon gradually recovers HP in rain."
+  },
+  "45": {
+   "name": "Sand Stream",
+   "description": "The Pokémon summons a sandstorm in battle."
+  },
+  "46": {
+   "name": "Pressure",
+   "description": "The Pokémon raises the foe’s PP usage."
+  },
+  "47": {
+   "name": "Thick Fat",
+   "description": "Ups resistance to Fire- and Ice-type moves."
+  },
+  "48": {
+   "name": "Early Bird",
+   "description": "The Pokémon awakens quickly from sleep."
+  },
+  "49": {
+   "name": "Flame Body",
+   "description": "Contact with the Pokémon may burn the foe."
+  },
+  "50": {
+   "name": "Run Away",
+   "description": "Enables sure getaway from wild Pokémon."
+  },
+  "51": {
+   "name": "Keen Eye",
+   "description": "Prevents the Pokémon from losing accuracy."
+  },
+  "52": {
+   "name": "Hyper Cutter",
+   "description": "Prevents the Attack stat from being lowered."
+  },
+  "53": {
+   "name": "Pickup",
+   "description": "The Pokémon may pick up items."
+  },
+  "54": {
+   "name": "Truant",
+   "description": "Pokémon can’t attack on consecutive turns."
+  },
+  "55": {
+   "name": "Hustle",
+   "description": "Boosts the Attack stat, but lowers accuracy."
+  },
+  "56": {
+   "name": "Cute Charm",
+   "description": "Contact with the Pokémon may cause infatuation."
+  },
+  "57": {
+   "name": "Plus",
+   "description": "Ups Sp. Atk if another Pokémon has Minus."
+  },
+  "58": {
+   "name": "Minus",
+   "description": "Ups Sp. Atk if another Pokémon has Plus."
+  },
+  "59": {
+   "name": "Forecast",
+   "description": "CASTFORM transforms with the weather."
+  },
+  "60": {
+   "name": "Sticky Hold",
+   "description": "Protects the Pokémon from item theft."
+  },
+  "61": {
+   "name": "Shed Skin",
+   "description": "The Pokémon may heal its own status problems."
+  },
+  "62": {
+   "name": "Guts",
+   "description": "Boosts Attack if there is a status problem."
+  },
+  "63": {
+   "name": "Marvel Scale",
+   "description": "Ups Defense if there is a status problem."
+  },
+  "64": {
+   "name": "Liquid Ooze",
+   "description": "Inflicts damage on foes using any draining move."
+  },
+  "65": {
+   "name": "Overgrow",
+   "description": "Powers up Grass-type moves in a pinch."
+  },
+  "66": {
+   "name": "Blaze",
+   "description": "Powers up Fire-type moves in a pinch."
+  },
+  "67": {
+   "name": "Torrent",
+   "description": "Powers up Water-type moves in a pinch."
+  },
+  "68": {
+   "name": "Swarm",
+   "description": "Powers up Bug-type moves in a pinch."
+  },
+  "69": {
+   "name": "Rock Head",
+   "description": "Protects the Pokémon from recoil damage."
+  },
+  "70": {
+   "name": "Drought",
+   "description": "The Pokémon makes it sunny if it is in battle."
+  },
+  "71": {
+   "name": "Arena Trap",
+   "description": "Prevents the foe from fleeing."
+  },
+  "72": {
+   "name": "Vital Spirit",
+   "description": "Prevents the Pokémon from falling asleep."
+  },
+  "73": {
+   "name": "White Smoke",
+   "description": "Prevents its stats from being lowered."
+  },
+  "74": {
+   "name": "Pure Power",
+   "description": "Boosts the power of physical attacks."
+  },
+  "75": {
+   "name": "Shell Armor",
+   "description": "The Pokémon is protected against critical hits."
+  },
+  "76": {
+   "name": "Air Lock",
+   "description": "Eliminates the effects of weather."
+  },
+  "77": {
+   "name": "Tangled Feet",
+   "description": "Raises evasion if the Pokémon is confused."
+  },
+  "78": {
+   "name": "Motor Drive",
+   "description": "Raises Speed if hit by an Electric-type move."
+  },
+  "79": {
+   "name": "Rivalry",
+   "description": "Raises Attack if the foe is of the same gender."
+  },
+  "80": {
+   "name": "Steadfast",
+   "description": "Raises Speed each time the Pokémon flinches."
+  },
+  "81": {
+   "name": "Snow Cloak",
+   "description": "Raises evasion in a hailstorm."
+  },
+  "82": {
+   "name": "Gluttony",
+   "description": "Encourages the early use of a held Berry."
+  },
+  "83": {
+   "name": "Anger Point",
+   "description": "Raises Attack upon taking a critical hit."
+  },
+  "84": {
+   "name": "Unburden",
+   "description": "Raises Speed if a held item is used."
+  },
+  "85": {
+   "name": "Heatproof",
+   "description": "Weakens the power of Fire-type moves."
+  },
+  "86": {
+   "name": "Simple",
+   "description": "The Pokémon is prone to wild stat changes."
+  },
+  "87": {
+   "name": "Dry Skin",
+   "description": "Reduces HP if it is hot. Water restores HP."
+  },
+  "88": {
+   "name": "Download",
+   "description": "Adjusts power according to the foe’s ability."
+  },
+  "89": {
+   "name": "Iron Fist",
+   "description": "Boosts the power of punching moves."
+  },
+  "90": {
+   "name": "Poison Heal",
+   "description": "Restores HP if the Pokémon is poisoned."
+  },
+  "91": {
+   "name": "Adaptability",
+   "description": "Powers up moves of the same type."
+  },
+  "92": {
+   "name": "Skill Link",
+   "description": "Increases the frequency of multi-strike moves."
+  },
+  "93": {
+   "name": "Hydration",
+   "description": "Heals status problems if it is raining."
+  },
+  "94": {
+   "name": "Solar Power",
+   "description": "Boosts Sp. Atk, but lowers HP in sunshine."
+  },
+  "95": {
+   "name": "Quick Feet",
+   "description": "Boosts Speed if there is a status problem."
+  },
+  "96": {
+   "name": "Normalize",
+   "description": "All the Pokémon’s moves become the Normal type."
+  },
+  "97": {
+   "name": "Sniper",
+   "description": "Powers up moves if they become critical hits."
+  },
+  "98": {
+   "name": "Magic Guard",
+   "description": "The Pokémon only takes damage from attacks."
+  },
+  "99": {
+   "name": "No Guard",
+   "description": "Ensures both Pokémon’s and foe’s attacks land."
+  },
+  "100": {
+   "name": "Stall",
+   "description": "The Pokémon moves after even slower foes."
+  },
+  "101": {
+   "name": "Technician",
+   "description": "Powers up the Pokémon’s weaker moves."
+  },
+  "102": {
+   "name": "Leaf Guard",
+   "description": "Prevents problems with status in sunny weather."
+  },
+  "103": {
+   "name": "Klutz",
+   "description": "The Pokémon can’t use any held items."
+  },
+  "104": {
+   "name": "Mold Breaker",
+   "description": "Moves can be used regardless of abilities."
+  },
+  "105": {
+   "name": "Super Luck",
+   "description": "Heightens the critical- hit ratios of moves."
+  },
+  "106": {
+   "name": "Aftermath",
+   "description": "Damages the foe landing the finishing hit."
+  },
+  "107": {
+   "name": "Anticipation",
+   "description": "Senses the foe’s dangerous moves."
+  },
+  "108": {
+   "name": "Forewarn",
+   "description": "Determines what moves the foe has."
+  },
+  "109": {
+   "name": "Unaware",
+   "description": "Ignores any change in ability by the foe."
+  },
+  "110": {
+   "name": "Tinted Lens",
+   "description": "Powers up “not very effective” moves."
+  },
+  "111": {
+   "name": "Filter",
+   "description": "Reduces damage from supereffective attacks."
+  },
+  "112": {
+   "name": "Slow Start",
+   "description": "Temporarily halves Attack and Speed."
+  },
+  "113": {
+   "name": "Scrappy",
+   "description": "Enables moves to hit Ghost-type foes."
+  },
+  "114": {
+   "name": "Storm Drain",
+   "description": "The Pokémon draws in all Water-type moves."
+  },
+  "115": {
+   "name": "Ice Body",
+   "description": "The Pokémon regains HP in a hailstorm."
+  },
+  "116": {
+   "name": "Solid Rock",
+   "description": "Reduces damage from supereffective attacks"
+  },
+  "117": {
+   "name": "Snow Warning",
+   "description": "The Pokémon summons a hailstorm in battle."
+  },
+  "118": {
+   "name": "Honey Gather",
+   "description": "The Pokémon may gather Honey from somewhere."
+  },
+  "119": {
+   "name": "Frisk",
+   "description": "The Pokémon can check the foe’s held item."
+  },
+  "120": {
+   "name": "Reckless",
+   "description": "Powers up moves that have recoil damage."
+  },
+  "121": {
+   "name": "Multitype",
+   "description": "Changes type to match the held Plate."
+  },
+  "122": {
+   "name": "Flower Gift",
+   "description": "Powers up party Pokémon when it is sunny."
+  },
+  "123": {
+   "name": "Bad Dreams",
+   "description": "Reduces a sleeping foe’s HP."
+  }
+ },
+ "natures": {
+  "hardy": "Hardy",
+  "lonely": "Lonely",
+  "brave": "Brave",
+  "adamant": "Adamant",
+  "naughty": "Naughty",
+  "bold": "Bold",
+  "docile": "Docile",
+  "relaxed": "Relaxed",
+  "impish": "Impish",
+  "lax": "Lax",
+  "timid": "Timid",
+  "hasty": "Hasty",
+  "serious": "Serious",
+  "jolly": "Jolly",
+  "naive": "Naive",
+  "modest": "Modest",
+  "mild": "Mild",
+  "quiet": "Quiet",
+  "bashful": "Bashful",
+  "rash": "Rash",
+  "calm": "Calm",
+  "gentle": "Gentle",
+  "sassy": "Sassy",
+  "careful": "Careful",
+  "quirky": "Quirky"
+ },
+ "types": {
+  "normal": "NORMAL",
+  "fighting": "FIGHTING",
+  "flying": "FLYING",
+  "poison": "POISON",
+  "ground": "GROUND",
+  "rock": "ROCK",
+  "bug": "BUG",
+  "ghost": "GHOST",
+  "steel": "STEEL",
+  "fire": "FIRE",
+  "water": "WATER",
+  "grass": "GRASS",
+  "electric": "ELECTRIC",
+  "psychic": "PSYCHIC",
+  "ice": "ICE",
+  "dragon": "DRAGON",
+  "dark": "DARK"
+ },
+ "items": {
+  "pokeBall": {
+   "name": "Poké Ball",
+   "description": "A device for catching wild Pokémon. It is thrown like a ball at the target. It is designed as a capsule system."
+  },
+  "greatBall": {
+   "name": "Great Ball",
+   "description": "A good, high-performance Ball that provides a higher Pokémon catch rate than a standard Poké Ball."
+  },
+  "ultraBall": {
+   "name": "Ultra Ball",
+   "description": "An ultra-performance Ball that provides a higher Pokémon catch rate than a Great Ball."
+  },
+  "potion": {
+   "name": "Potion",
+   "description": "A spray-type medicine for wounds. It restores the HP of one Pokémon by just 20 points."
+  },
+  "superPotion": {
+   "name": "Super Potion",
+   "description": "A spray-type medicine for wounds. It restores the HP of one Pokémon by 50 points."
+  },
+  "hyperPotion": {
+   "name": "Hyper Potion",
+   "description": "A spray-type medicine for wounds. It restores the HP of one Pokémon by 200 points."
+  },
+  "maxPotion": {
+   "name": "Max Potion",
+   "description": "A spray-type medicine for wounds. It completely restores the HP of a single Pokémon."
+  },
+  "antidote": {
+   "name": "Antidote",
+   "description": "A spray-type medicine. It lifts the effect of poison from one Pokémon."
+  },
+  "burnHeal": {
+   "name": "Burn Heal",
+   "description": "A spray-type medicine. It heals a single Pokémon that is suffering from a burn."
+  },
+  "iceHeal": {
+   "name": "Ice Heal",
+   "description": "A spray-type medicine. It defrosts a Pokémon that has been frozen solid."
+  },
+  "awakening": {
+   "name": "Awakening",
+   "description": "A spray-type medicine. It awakens a Pokémon from the clutches of sleep."
+  },
+  "paralyzeHeal": {
+   "name": "Parlyz Heal",
+   "description": "A spray-type medicine. It eliminates paralysis from a single Pokémon."
+  },
+  "fullHeal": {
+   "name": "Full Heal",
+   "description": "A spray-type medicine. It heals all the status problems of a single Pokémon."
+  },
+  "revive": {
+   "name": "Revive",
+   "description": "A medicine that revives a fainted Pokémon. It restores half the Pokémon’s maximum HP."
+  },
+  "revivalHerb": {
+   "name": "Revival Herb",
+   "description": "A very bitter medicinal herb. It revives a fainted Pokémon, fully restoring its HP."
+  },
+  "ether": {
+   "name": "Ether",
+   "description": "It restores the PP of a Pokémon’s selected move by a maximum of 10 points."
+  },
+  "maxEther": {
+   "name": "Max Ether",
+   "description": "It fully restores the PP of a single selected move that has been learned by the target Pokémon."
+  },
+  "ppUp": {
+   "name": "PP Up",
+   "description": "It slightly raises the maximum PP of a selected move that has been learned by the target Pokémon."
+  }
+ }
+}

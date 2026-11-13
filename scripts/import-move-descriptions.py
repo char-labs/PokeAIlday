@@ -39,6 +39,10 @@ public struct MoveInformation: Decodable, Identifiable, Sendable {
     public let pp: Int
     public let type: String
     public let damageClass: String
+    /// The Korean description, or the HGSS move description in a translated language.
+    public var localizedDescription: String {
+        GameText.isTranslated() ? GameText.move(id: id)?.description ?? description : description
+    }
     public static let catalog = try! JSONDecoder().decode([MoveInformation].self, from: Data(json.utf8))
     public static func find(_ move: GameMove) -> MoveInformation? {
         let id = move.moveId ?? LocalMoveCatalog.data.moves.first(where: { $0.name == move.name })?.moveId
