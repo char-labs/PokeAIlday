@@ -434,6 +434,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         && (hasBattleActivity || holdsBattleCanvas)
     }
 
+    private var isBattleInProgress: Bool {
+        !store.localBattleSteps.isEmpty || store.game.battle != nil || store.pvpBattle != nil || store.battlePresentation != nil
+    }
+
     private var hasBattleActivity: Bool {
         !store.localBattleSteps.isEmpty || store.pvpBattle != nil || battleFrame != nil || store.battlePresentation != nil || store.game.battle != nil || store.game.pendingEncounter != nil
     }
@@ -789,6 +793,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private func handleGameKey(_ key: GameKey) -> Bool {
+        // Esc hides the panel during a battle; the battle itself stays where it is.
+        if key == .cancel, usesBattleCanvas, isBattleInProgress {
+            showsStatus = false
+            return true
+        }
         if destination == .battle, !store.localBattleSteps.isEmpty {
             let defeatDialogue = store.localBattleSteps.contains { $0.defeatStage != nil }
             if !localPlaybackBusy, key == .confirm || defeatDialogue && (key == .cancel || key == .back) {
