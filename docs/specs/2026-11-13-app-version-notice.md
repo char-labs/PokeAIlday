@@ -1,0 +1,47 @@
+# Change spec: 앱 버전 표시와 업데이트 후 바뀐 점 안내
+
+Status: Implemented — 실제 앱 업그레이드 실행 확인은 남아 있다
+Owner: char-yb
+Approval: 2026-11-13 사용자가 "업데이트 후 바뀐 점 1회 안내 + 버전 표기" 범위의 spec 작성과 당일 구현을 요청했다. 같은 날 "서버 리소스는 지금 없다고 가정해야 한다"고 지시했다.
+Current contract: [macOS 조작 가이드](../guides/macos-controls.md) · [앱 업데이트 운영](../operations/app-updates.md)
+
+## Change and acceptance
+
+문제: 0.1.0 → 0.1.1처럼 버전이 바뀌어도 앱 안에서 사용자가 알 방법이 없다. 관측한 현재 동작은 이렇다. `Project.swift`의 `POKEAILDAY_UPDATES_ENABLED = NO`, 피드 URL은 비어 있고 API 주소는 자리표시자(`https://api.pokeailday.example`)다. 업데이트 확인은 실패해도 조용히 넘어가고, 계정 메뉴에도 버전이 보이지 않는다.
+
+변경:
+
+1. **바뀐 점 안내(1회).** 앱 번들에 버전별 바뀐 점 문구(한국어 원문 + 영어 번역)를 넣는다. 앱이 이전에 확인한 버전보다 높은 버전으로 실행되고 그 버전의 문구가 있으면, 다음에 게임 패널을 열 때 HGSS 종이 패널로 "새로워진 점"을 보여 준다. 확인(Enter/Space/Esc/클릭)하면 현재 버전을 기록하고 다시 보여 주지 않는다.
+2. **버전 표기.** 로컬 계정 메뉴에 `버전 0.1.1` 형식으로 현재 앱 버전을 표시한다.
+
+판정 규칙(`AppVersionNotice`):
+
+- 기록된 버전이 없고 모험(포켓몬)도 없음 → 새 설치. 안내 없이 현재 버전만 기록한다.
+- 기록된 버전이 없지만 모험이 있음 → 기록 기능이 없던 0.1.0에서 올라온 것으로 보고 0.1.0을 기준으로 비교한다.
+- 현재 버전이 기준보다 높고 문구가 있음 → 안내한다. 문구가 없음 → 안내 없이 기록한다.
+- 같거나 낮은 버전(재설치·다운그레이드) → 아무것도 하지 않는다.
+- 버전 비교는 점으로 나눈 숫자 비교다(`0.1.10` > `0.1.9`). 숫자가 아닌 부분은 0으로 본다.
+
+Acceptance:
+
+- 0.1.0 세이브가 있는 상태에서 0.1.1을 처음 열면 안내가 한 번 보이고, 확인 후 다시 열면 보이지 않는다.
+- 새로 설치한 사용자에게는 스타터 선택 전후 모두 안내가 보이지 않는다.
+- 배틀 화면(`usesBattleCanvas`)과 업데이트 패널이 우선한다. 안내는 그 화면이 끝난 뒤 열린 패널에서 보인다.
+- 언어 설정(한국어/영어)에 맞는 문구가 나온다.
+- 네트워크 요청과 데이터 수집을 추가하지 않는다.
+
+Non-goals: 앱 안에서 새 버전을 확인하거나 내려받기, Sparkle 활성화, 서버 정책 변경, 릴리스용 `MARKETING_VERSION` 올리기(릴리스 작업에서 한다).
+
+## Constraints and open decisions
+
+- 개인정보: 마지막으로 확인한 버전 문자열만 `UserDefaults`에 로컬 저장한다.
+- 0.1.0 사용자에게는 앱 안에서 0.1.1을 알릴 수 없다. GitHub Release와 웹 다운로드 페이지로 알린다.
+- **열린 결정(이번 범위 밖): 앱 안 새 버전 확인.** 서버가 없다는 전제에서 남는 후보는 웹(Vercel)에 정적 `latest.json`을 두고 앱이 조회하는 방식이다. GitHub Releases API는 저장소가 비공개라 쓸 수 없다. 이 방식은 로컬 전용 앱에 새 외부 요청을 추가하므로 제품 결정이 필요하다. 자동 설치(Sparkle)는 Developer ID 서명·공증 이후에 [운영 문서](../operations/app-updates.md) 절차를 따른다.
+- 0.1.1 문구는 v0.1.0 이후 macOS 커밋을 요약한 초안이다. 릴리스 전에 실제 포함 범위와 맞는지 확인한다.
+
+## Evidence and completion
+
+- Targeted checks and acceptance evidence: `AppVersionNoticeTests` 7개(새 설치 기록, 0.1.0 미기록 세이브 → 안내, 확인 후 재표시 없음, 문구 없는 버전 조용히 기록, 다운그레이드 무시, 숫자 비교, 0.1.1 문구 존재). `LocalizationTests`로 새 문구의 영어 번역과 placeholder 일치 확인. `HGSSVisualAuditTests.localizedScreensRenderOffscreen`이 `docs/generated/hgss-audit/{ko,en}-version-notice.png`를 렌더(512×384 안에 4줄 모두 표시).
+- Verification scope/date and skipped checks: 2026-11-13 PetDomain 352개, PetPresentation 484개 통과. 이후 안내 목록에서 `ScrollView`를 뺀 변경은 `HGSSVisualAuditTests` 16개로 다시 확인했다. 실제 앱에서 0.1.0 세이브 → `MARKETING_VERSION=0.1.1` 빌드로 실행하는 업그레이드 경로와 계정 화면 버전 표기는 화면으로 확인하지 않았다(릴리스 빌드에서 확인).
+- Current contracts/tests/ADR/QA updated with valid intent, constraints and limits: [macOS 조작 가이드 · 앱 업데이트](../guides/macos-controls.md), [앱 업데이트 운영](../operations/app-updates.md).
+- Unresolved follow-ups and their active destination: 앱 안 새 버전 확인(위 열린 결정).
