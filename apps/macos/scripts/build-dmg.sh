@@ -31,7 +31,7 @@ if [[ "$SIGNING_IDENTITY" != - || -n "$NOTARY_PROFILE" ]]; then
     exit 1
   fi
   xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null
-  BUILD_SIGNING_FLAGS=(ENABLE_HARDENED_RUNTIME=YES OTHER_CODE_SIGN_FLAGS=--timestamp)
+  BUILD_SIGNING_FLAGS=(ENABLE_HARDENED_RUNTIME=YES OTHER_CODE_SIGN_FLAGS=--timestamp CODE_SIGN_STYLE=Manual CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO DEVELOPMENT_TEAM="${${SIGNING_IDENTITY##*\(}%\)}")
   PACKAGE_SIGNING_FLAGS=(--options runtime --timestamp)
 fi
 if [[ -f "$MANIFEST" ]]; then
@@ -76,6 +76,13 @@ mkdir -p "$NOTICES_DIRECTORY"
 cp "$REPOSITORY_ROOT/LICENSE" "$REPOSITORY_ROOT/THIRD_PARTY_NOTICES.md" "$NOTICES_DIRECTORY/"
 cp "$REPOSITORY_ROOT/docs/operations/macos-privacy.md" "$NOTICES_DIRECTORY/PRIVACY.md"
 cp -R "$REPOSITORY_ROOT/licenses" "$NOTICES_DIRECTORY/licenses"
+if [[ -n "$NOTARY_PROFILE" ]]; then
+  SPARKLE_FRAMEWORK="$PACKAGED_APP/Contents/Frameworks/Sparkle.framework"
+  SPARKLE_VERSION="$SPARKLE_FRAMEWORK/Versions/B"
+  for item in "$SPARKLE_VERSION"/XPCServices/*.xpc "$SPARKLE_VERSION/Autoupdate" "$SPARKLE_VERSION/Updater.app" "$SPARKLE_FRAMEWORK"; do
+    codesign --force --sign "$SIGNING_IDENTITY" --preserve-metadata=entitlements "${PACKAGE_SIGNING_FLAGS[@]}" "$item"
+  done
+fi
 codesign --force --sign "$SIGNING_IDENTITY" --preserve-metadata=entitlements "${PACKAGE_SIGNING_FLAGS[@]}" "$PACKAGED_APP"
 codesign --verify --deep --strict "$PACKAGED_APP"
 hdiutil create \
