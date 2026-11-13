@@ -1,0 +1,40 @@
+import Testing
+@testable import PetDomain
+
+struct AppVersionNoticeTests {
+    private let notes: (String) -> [String]? = { $0 == "0.1.1" ? ["새 기능"] : nil }
+
+    @Test func freshInstallRecordsWithoutShowing() {
+        #expect(AppVersionNotice.decide(current: "0.1.1", lastSeen: nil, hasAdventure: false, notes: notes) == .record)
+    }
+
+    @Test func untrackedSaveIsTreatedAsUpgradeFromFirstRelease() {
+        #expect(AppVersionNotice.decide(current: "0.1.1", lastSeen: nil, hasAdventure: true, notes: notes) == .show(["새 기능"]))
+        #expect(AppVersionNotice.decide(current: "0.1.0", lastSeen: nil, hasAdventure: true, notes: notes) == .none)
+    }
+
+    @Test func showsOnlyOnceAfterAcknowledgement() {
+        #expect(AppVersionNotice.decide(current: "0.1.1", lastSeen: "0.1.0", hasAdventure: true, notes: notes) == .show(["새 기능"]))
+        #expect(AppVersionNotice.decide(current: "0.1.1", lastSeen: "0.1.1", hasAdventure: true, notes: notes) == .none)
+    }
+
+    @Test func newerVersionWithoutNotesRecordsSilently() {
+        #expect(AppVersionNotice.decide(current: "0.1.2", lastSeen: "0.1.1", hasAdventure: true, notes: notes) == .record)
+    }
+
+    @Test func downgradeDoesNothing() {
+        #expect(AppVersionNotice.decide(current: "0.1.0", lastSeen: "0.1.1", hasAdventure: true, notes: notes) == .none)
+    }
+
+    @Test func comparesVersionComponentsNumerically() {
+        #expect(AppVersionNotice.isVersion("0.1.10", newerThan: "0.1.9"))
+        #expect(AppVersionNotice.isVersion("0.2", newerThan: "0.1.9"))
+        #expect(!AppVersionNotice.isVersion("0.1", newerThan: "0.1.0"))
+        #expect(!AppVersionNotice.isVersion("0.1.0", newerThan: "0.1.0"))
+    }
+
+    @Test func bundledNotesExistForTheNextRelease() {
+        #expect(AppVersionNotice.notes(for: "0.1.1")?.isEmpty == false)
+        #expect(AppVersionNotice.notes(for: "9.9.9") == nil)
+    }
+}

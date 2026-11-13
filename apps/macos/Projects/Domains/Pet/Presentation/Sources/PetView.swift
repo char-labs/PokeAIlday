@@ -60,6 +60,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var accountPanel = AccountPanelState()
     @AppStorage(LanguagePreference.storageKey) private var languagePreference = LanguagePreference.system.storedValue
     @AppStorage(PetDisplayPreferences.petScaleKey) private var petScale = 1.0
+    @AppStorage(AppVersionNotice.lastSeenVersionKey) private var lastSeenAppVersion = ""
+    @State private var versionNoticeLines: [String] = []
     @State private var showsBattleInvitations = false
     @State private var notificationLearningTarget: UUID?
     @State private var notificationEvolutionTarget: UUID?
@@ -179,6 +181,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 if updateState.visible || updateState.blocksGameplay {
                     HGSSAppUpdateView(state: updateState, onInstall: onInstallUpdate, onRetry: { onCheckUpdates(true) },
                                       onLater: onDismissUpdate, onCancel: onCancelUpdate)
+                } else if !versionNoticeLines.isEmpty, !usesBattleCanvas {
+                    HGSSVersionNoticeView(version: HGSSVersionNoticeView.currentVersion, lines: versionNoticeLines) {
+                        lastSeenAppVersion = HGSSVersionNoticeView.currentVersion
+                        versionNoticeLines = []
+                    }
                 } else if showsConnectionPanel {
                     connectionPanel
                 } else if destination == .party, !showsMainMenu, store.game.pokemon.isEmpty, !startsNewAdventure {
@@ -287,6 +294,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             showLearnedMoveNotice(previous: old.moves, current: new.moves)
         }
         .onAppear { if let route = store.notificationRoute { applyNotificationRoute(route) } }
+        .onAppear { evaluateVersionNotice() }
         .onChange(of: store.notificationMessage) { _, message in
             if message != nil { showsStatus = true; showsMainMenu = false; destination = .account; showsBattleInvitations = false }
         }
@@ -307,6 +315,16 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 partyBackSelected = false
                 if isEvolving { cancelEvolution() }
             }
+        }
+    }
+
+    private func evaluateVersionNotice() {
+        let current = HGSSVersionNoticeView.currentVersion
+        switch AppVersionNotice.decide(current: current, lastSeen: lastSeenAppVersion.isEmpty ? nil : lastSeenAppVersion,
+                                       hasAdventure: !store.game.pokemon.isEmpty) {
+        case .none: break
+        case .record: lastSeenAppVersion = current
+        case .show(let lines): versionNoticeLines = lines
         }
     }
 
@@ -1773,6 +1791,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 Button(L10n.t("알림 설정")) { store.openNotificationSettings() }
                 if let message = store.accountMessage { Text(message).font(HGSS.font(14)) }
                 LanguageSettingRow()
+                Text(L10n.t("버전 {version}", ["version": HGSSVersionNoticeView.currentVersion])).font(HGSS.font(14))
             }
         } else {
         // GitHub, account deletion, device sessions and PvP stay hidden in local v0.1.0.

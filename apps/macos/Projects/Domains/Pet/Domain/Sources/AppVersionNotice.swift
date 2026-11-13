@@ -1,0 +1,53 @@
+import Foundation
+
+/// Decides whether to show the bundled "what's new" notes once after the app version increases.
+/// Only the last acknowledged version string is stored, locally.
+public enum AppVersionNotice {
+    public static let lastSeenVersionKey = "app-version-notice-last-seen-v1"
+    /// Saves from before this notice existed were made by 0.1.0, which never recorded a version.
+    static let untrackedVersion = "0.1.0"
+
+    public enum Decision: Equatable, Sendable {
+        case none
+        /// Store `current` without showing anything (fresh install, or no notes for this version).
+        case record
+        case show([String])
+    }
+
+    public static func decide(current: String, lastSeen: String?, hasAdventure: Bool,
+                              notes: (String) -> [String]? = notes(for:)) -> Decision {
+        guard let baseline = lastSeen ?? (hasAdventure ? untrackedVersion : nil) else { return .record }
+        guard isVersion(current, newerThan: baseline) else { return .none }
+        guard let lines = notes(current), !lines.isEmpty else { return .record }
+        return .show(lines)
+    }
+
+    /// Dotted numeric comparison; missing or non-numeric components count as 0.
+    static func isVersion(_ lhs: String, newerThan rhs: String) -> Bool {
+        let left = components(lhs), right = components(rhs)
+        for index in 0..<max(left.count, right.count) {
+            let a = index < left.count ? left[index] : 0
+            let b = index < right.count ? right[index] : 0
+            if a != b { return a > b }
+        }
+        return false
+    }
+
+    private static func components(_ version: String) -> [Int] {
+        version.split(separator: ".").map { Int($0) ?? 0 }
+    }
+
+    /// Localized notes per released version. Add an entry when bumping `MARKETING_VERSION`.
+    public static func notes(for version: String) -> [String]? {
+        switch version {
+        case "0.1.1":
+            [
+                L10n.t("영어 화면과 언어 설정을 추가했어요."),
+                L10n.t("게임 창을 옮기거나 크기를 바꿀 수 있고, ⌘+/⌘−로 포켓몬 크기를 조절할 수 있어요."),
+                L10n.t("야생 포켓몬이 너무 자주 나오지 않도록 출현 기준을 높였어요."),
+                L10n.t("포켓몬이 없을 때 가방이 바로 열리고, 빠르게 끌어도 펫 위치가 흔들리지 않아요."),
+            ]
+        default: nil
+        }
+    }
+}

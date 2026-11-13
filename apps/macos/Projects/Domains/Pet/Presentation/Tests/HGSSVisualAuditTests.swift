@@ -363,6 +363,8 @@ struct HGSSVisualAuditTests {
                 }.background(HGSS.paper).environment(\.hgssAssetBundle, bundle), name: "\(prefix)-battle-\(name)", size: CGSize(width: 512, height: 768))
             }
             try render(HGSSKeyboardHelp(onClose: {}), name: "\(prefix)-keyboard-help")
+            let notes = try #require(AppVersionNotice.notes(for: "0.1.1"))
+            try render(HGSSVersionNoticeView(version: "0.1.1", lines: notes, onDismiss: {}), name: "\(prefix)-version-notice")
         }
     }
 
