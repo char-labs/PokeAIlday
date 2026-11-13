@@ -8,7 +8,7 @@ struct HGSSGameShellMetrics {
 
     init(dualScreen: Bool, displayScale: CGFloat = 0.625) {
         self.dualScreen = dualScreen
-        self.displayScale = dualScreen ? (displayScale >= 1 ? 1 : 0.5) : displayScale
+        self.displayScale = displayScale
     }
     var canvas: CGSize { CGSize(width: 512, height: dualScreen ? 768 : 384) }
     var unscaledSize: CGSize { CGSize(width: 532, height: canvas.height + 48) }

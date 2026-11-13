@@ -103,11 +103,22 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         )
+        let petScale = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .map { _ in PetDisplayPreferences.petScale() }
+            .prepend(PetDisplayPreferences.petScale())
+            .removeDuplicates()
         petSizeSubscription = tokenUsageStore.$game
             .map { $0.active != nil }
             .removeDuplicates()
-            .sink { [weak panel] hasPokemon in
-                panel?.setContentSize(PetSurfaceMetrics.size(hasPokemon: hasPokemon))
+            .combineLatest(petScale)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak panel] hasPokemon, scale in
+                guard let panel else { return }
+                // Keep the pet's top-left corner in place while its size changes.
+                let size = PetSurfaceMetrics.size(hasPokemon: hasPokemon, scale: scale)
+                let top = panel.frame.maxY
+                panel.setContentSize(size)
+                panel.setFrameOrigin(NSPoint(x: panel.frame.minX, y: top - panel.frame.height))
             }
         panel.orderFrontRegardless()
         petPanel = panel

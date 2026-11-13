@@ -7,6 +7,13 @@ public enum PetSurfaceMetrics {
     public static func size(hasPokemon: Bool) -> CGSize {
         hasPokemon ? CGSize(width: 144, height: 144) : CGSize(width: 180, height: 136)
     }
+
+    /// The pet window size after the user's ⌘+/⌘− scale (clamped to the allowed range).
+    public static func size(hasPokemon: Bool, scale: Double) -> CGSize {
+        let base = size(hasPokemon: hasPokemon)
+        let clamped = min(max(scale, PetDisplayPreferences.petScaleRange.lowerBound), PetDisplayPreferences.petScaleRange.upperBound)
+        return CGSize(width: base.width * clamped, height: base.height * clamped)
+    }
 }
 
 struct StarterInvitationView: View {

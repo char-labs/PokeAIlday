@@ -59,6 +59,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var bagRecoveryOnly = false
     @State private var accountPanel = AccountPanelState()
     @AppStorage(LanguagePreference.storageKey) private var languagePreference = LanguagePreference.system.storedValue
+    @AppStorage(PetDisplayPreferences.petScaleKey) private var petScale = 1.0
     @State private var showsBattleInvitations = false
     @State private var notificationLearningTarget: UUID?
     @State private var notificationEvolutionTarget: UUID?
@@ -154,6 +155,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
         .frame(width: PetSurfaceMetrics.size(hasPokemon: store.game.active != nil).width,
                height: PetSurfaceMetrics.size(hasPokemon: store.game.active != nil).height)
+        .scaleEffect(PetDisplayPreferences.petScale(), anchor: .topLeading)
+        .frame(width: PetSurfaceMetrics.size(hasPokemon: store.game.active != nil, scale: petScale).width,
+               height: PetSurfaceMetrics.size(hasPokemon: store.game.active != nil, scale: petScale).height,
+               alignment: .topLeading)
         .contentShape(Rectangle())
 
         .accessibilityElement(children: .ignore)

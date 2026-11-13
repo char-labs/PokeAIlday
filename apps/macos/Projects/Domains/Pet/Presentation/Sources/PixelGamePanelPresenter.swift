@@ -49,6 +49,9 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         private var globalMonitor: Any?
         private var observers: [(NotificationCenter, NSObjectProtocol)] = []
         private var disposed = false
+        /// True while this coordinator sets the frame, so only user moves/resizes are remembered.
+        private var isApplyingFrame = false
+        private var baseScale: CGFloat = 0.625
 
         init(isPresented: Binding<Bool>) { self.isPresented = isPresented }
 
@@ -65,7 +68,12 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 return (x.isNull ? 0 : x.width * x.height) < (y.isNull ? 0 : y.width * y.height)
             } ?? parent.screen ?? NSScreen.main
             guard let screen else { return }
-            let scale = dualScreen ? HGSSBattlePanelMetrics.scale(visibleSize: screen.visibleFrame.size) : 0.625
+            let base = dualScreen ? HGSSBattlePanelMetrics.scale(visibleSize: screen.visibleFrame.size) : 0.625
+            baseScale = base
+            let unscaled = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize
+            let zoom = PetDisplayPreferences.clampedZoom(PetDisplayPreferences.panelZoom(), baseScale: base,
+                                                        unscaled: unscaled, visibleFrame: screen.visibleFrame)
+            let scale = base * zoom
             let metrics = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: scale)
             let view = AnyView(HGSSGameShell(onClose: { [weak self] in self?.dismiss() },
                                            dualScreen: dualScreen, displayScale: scale) { content })
@@ -87,8 +95,21 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 panel.parent?.removeChildWindow(panel)
                 parent.addChildWindow(panel, ordered: .above)
             }
-            let frame = PixelPanelPlacement.frame(anchor: rect, size: metrics.size, visibleFrame: screen.visibleFrame)
-            if panel.frame != frame { panel.setFrame(frame, display: false) }
+            let frame = PetDisplayPreferences.panelTopLeft().map {
+                PetDisplayPreferences.frame(topLeft: $0, size: metrics.size, visibleFrame: screen.visibleFrame)
+            } ?? PixelPanelPlacement.frame(anchor: rect, size: metrics.size, visibleFrame: screen.visibleFrame)
+            panel.contentAspectRatio = metrics.size
+            let limits = PetDisplayPreferences.panelZoomRange
+            panel.contentMinSize = NSSize(width: unscaled.width * base * limits.lowerBound, height: unscaled.height * base * limits.lowerBound)
+            panel.contentMaxSize = NSSize(width: min(unscaled.width * base * limits.upperBound, screen.visibleFrame.width),
+                                          height: min(unscaled.height * base * limits.upperBound, screen.visibleFrame.height))
+            panel.dragRegionHeight = 36 * scale
+            panel.dragRegionTrailingInset = 100 * scale
+            if panel.frame != frame && !panel.inLiveResize {
+                isApplyingFrame = true
+                panel.setFrame(frame, display: false)
+                isApplyingFrame = false
+            }
             host?.setFrameSize(metrics.size)
             host?.layoutSubtreeIfNeeded()
             if !wasVisible {
@@ -104,6 +125,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 if NSApp.modalWindow != nil { return event }
                 if event.type == .keyDown {
                     guard event.window === self.panel || event.window === parent else { return event }
+                    if let steps = PetDisplayShortcut.steps(for: event) { PetDisplayPreferences.stepPetScale(by: steps); return nil }
                     if GameKeyboardRouter.isTextInput(event.window?.firstResponder) { return event }
                     if GameKeyboardRouter.shared.route(event, in: self.panel) { return nil }
                     if event.keyCode == 53, event.window === self.panel { self.dismiss(); return nil }
@@ -127,10 +149,22 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification] {
                 observe(center, name: name, object: parent) { [weak self] in self?.synchronize() }
             }
+            if let panel {
+                for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+                    observe(center, name: name, object: panel) { [weak self] in self?.rememberUserFrame() }
+                }
+            }
             observe(center, name: NSApplication.didChangeScreenParametersNotification) { [weak self] in self?.synchronize() }
             observe(center, name: NSApplication.didHideNotification) { [weak self] in self?.dismiss() }
             observe(center, name: NSWindow.willCloseNotification, object: parent) { [weak self] in self?.dismiss() }
             observe(NSWorkspace.shared.notificationCenter, name: NSWorkspace.willSleepNotification) { [weak self] in self?.dismiss() }
+        }
+
+        private func rememberUserFrame() {
+            guard !isApplyingFrame, let panel, panel.isVisible else { return }
+            let unscaledWidth = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize.width
+            PetDisplayPreferences.savePanel(frame: panel.frame, baseScale: baseScale, unscaledWidth: unscaledWidth)
+            synchronize()
         }
 
         private func observe(_ center: NotificationCenter, name: Notification.Name, object: Any? = nil,
@@ -180,10 +214,13 @@ private final class PanelAnchorView: NSView {
 private final class PixelGamePanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+    /// The shell's title bar (minus its ? and close buttons) moves the panel.
+    var dragRegionHeight: CGFloat = 0
+    var dragRegionTrailingInset: CGFloat = 0
 
     init() {
         super.init(contentRect: NSRect(origin: .zero, size: HGSSGameShell<AnyView>.size),
-                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+                   styleMask: [.borderless, .nonactivatingPanel, .resizable], backing: .buffered, defer: false)
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
@@ -193,5 +230,18 @@ private final class PixelGamePanel: NSPanel {
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         animationBehavior = .none
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown, isInDragRegion(event.locationInWindow) {
+            performDrag(with: event)
+            return
+        }
+        super.sendEvent(event)
+    }
+
+    private func isInDragRegion(_ point: NSPoint) -> Bool {
+        let bounds = contentView?.bounds ?? .zero
+        return point.y >= bounds.maxY - dragRegionHeight && point.x < bounds.maxX - dragRegionTrailingInset
     }
 }
