@@ -1,12 +1,12 @@
 {
-  "version": "0.1.0",
-  "build": 1,
+  "version": "0.1.1",
+  "build": 2,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "첫 공개 버전입니다.",
-    "en": "The first public release."
+    "ko": "영어 지원과 언어 설정, 패널 이동·크기 조절, 배틀 중 Esc로 숨기기, 새 버전 알림을 추가했습니다.",
+    "en": "Added English and a language setting, panel move and resize, hiding the panel with Esc during a battle, and new-version notices."
   }
 }
