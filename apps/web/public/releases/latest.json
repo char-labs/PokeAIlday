@@ -1,0 +1,12 @@
+{
+  "version": "0.1.0",
+  "build": 1,
+  "downloadPage": {
+    "ko": "https://pokeailday.vercel.app/#download",
+    "en": "https://pokeailday.vercel.app/en/#download"
+  },
+  "notes": {
+    "ko": "첫 공개 버전입니다.",
+    "en": "The first public release."
+  }
+}
