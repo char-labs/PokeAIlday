@@ -86,6 +86,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var battlePlayingID: UUID?
     @State private var battlePlaybackGate = BattlePlaybackGate()
     @State private var battleMenu = "main"
+    /// After a battle ends (win or blackout) the battle surface keeps its two-screen size until the user leaves it.
+    @State private var holdsBattleCanvas = false
     @State private var menuCursor = 0
     @State private var battleCursor = 0
     @State private var shopNotice: String?
@@ -233,10 +235,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .onChange(of: store.localBattleSteps.isEmpty) { _, empty in
             if !empty { battleMenu = "main"; battleCursor = 0; entranceFrame = nil; gymLeaderFrame = nil }
         }
-        .onChange(of: store.localBattleSteps.first?.defeatStage) { previous, current in
-            if previous == .recovered, current == nil, store.localBattleSteps.isEmpty {
-                destination = .party; showsPartySummary = false; selectedPartyID = store.game.activeID
-            }
+        .onChange(of: hasBattleActivity) { _, active in
+            if active { holdsBattleCanvas = true }
+        }
+        .onChange(of: destination) { _, current in
+            if current != .battle { holdsBattleCanvas = false }
+        }
+        .onChange(of: showsMainMenu) { _, shown in
+            if shown { holdsBattleCanvas = false }
         }
         .task(id: store.localBattleSteps.first?.id) { await playLocalDamage() }
         .task(id: battlePlaybackKey) { await playBattlePresentation() }
@@ -425,7 +431,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private var usesBattleCanvas: Bool {
         !showsMainMenu && destination == .battle && !isEvolving && completedEvolutionName == nil
-        && (!store.localBattleSteps.isEmpty || store.pvpBattle != nil || battleFrame != nil || store.battlePresentation != nil || store.game.battle != nil || store.game.pendingEncounter != nil)
+        && (hasBattleActivity || holdsBattleCanvas)
+    }
+
+    private var hasBattleActivity: Bool {
+        !store.localBattleSteps.isEmpty || store.pvpBattle != nil || battleFrame != nil || store.battlePresentation != nil || store.game.battle != nil || store.game.pendingEncounter != nil
     }
 
     private func menuTitle(_ destination: PopoverDestination) -> String {
@@ -1349,12 +1359,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 Text(L10n.t("작업을 이어가면 야생 포켓몬을 만날 수 있어요."))
                     .font(HGSS.text(.secondary))
                     .multilineTextAlignment(.center)
+                if usesBattleCanvas { Button(L10n.t("메뉴")) { showsMainMenu = true } }
                 Spacer()
             }
             .foregroundStyle(Color(red: 0.10, green: 0.22, blue: 0.23))
             .padding(24)
             .frame(maxWidth: .infinity)
-            .frame(height: 300)
+            .frame(height: usesBattleCanvas ? 768 : 300)
+            .background(usesBattleCanvas ? HGSS.paper : .clear)
         }
     }
 
