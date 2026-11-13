@@ -3,8 +3,8 @@ import PetDomain
 /// Only resting/reopened scenes use this policy; hit and faint receipts own their visibility.
 enum LocalBattleIdlePresentation {
     static func message(for player: GamePokemon) -> String {
-        let name = LearningText.subject(PokemonDisplayName.name(for: player.name))
-        return player.hp > 0 ? "\(name) 무엇을 할까?" : "\(name) 쓰러졌다!"
+        let name = PokemonDisplayName.name(for: player.name)
+        return player.hp > 0 ? L10n.t("{name|은/는} 무엇을 할까?", ["name": name]) : L10n.t("{name|은/는} 쓰러졌다!", ["name": name])
     }
 
     static func frame(player: GamePokemon, opponent: GamePokemon) -> BattleAnimationFrame {

@@ -20,15 +20,15 @@ public struct AppUpdateDisplayState: Equatable, Sendable {
     public var canCancel: Bool { stage == .checking || stage == .downloading }
     public var label: String {
         switch stage {
-        case .idle, .available: policy?.decision == .osUnsupported ? "이 Mac에서는 지원 버전을 설치할 수 없습니다." : policy?.decision == .upToDate ? "최신 버전입니다." : policy?.isRequired == true ? "업데이트가 필요합니다." : "업데이트 사항이 있습니다."
-        case .checking: "업데이트를 확인하고 있습니다."
-        case .downloading: "새 버전을 내려받고 있습니다."
-        case .validating: "다운로드를 검증하고 있습니다."
-        case .extracting: "설치 파일을 준비하고 있습니다."
-        case .preparing: "게임 상태를 안전하게 저장하고 있습니다."
-        case .installing: "설치 후 앱을 다시 실행합니다."
-        case .relaunched: "새 버전으로 다시 실행했습니다."
-        case .failed: "업데이트를 진행하지 못했습니다."
+        case .idle, .available: policy?.decision == .osUnsupported ? L10n.t("이 Mac에서는 지원 버전을 설치할 수 없습니다.") : policy?.decision == .upToDate ? L10n.t("최신 버전입니다.") : policy?.isRequired == true ? L10n.t("업데이트가 필요합니다.") : L10n.t("업데이트 사항이 있습니다.")
+        case .checking: L10n.t("업데이트를 확인하고 있습니다.")
+        case .downloading: L10n.t("새 버전을 내려받고 있습니다.")
+        case .validating: L10n.t("다운로드를 검증하고 있습니다.")
+        case .extracting: L10n.t("설치 파일을 준비하고 있습니다.")
+        case .preparing: L10n.t("게임 상태를 안전하게 저장하고 있습니다.")
+        case .installing: L10n.t("설치 후 앱을 다시 실행합니다.")
+        case .relaunched: L10n.t("새 버전으로 다시 실행했습니다.")
+        case .failed: L10n.t("업데이트를 진행하지 못했습니다.")
         }
     }
     public init() {}

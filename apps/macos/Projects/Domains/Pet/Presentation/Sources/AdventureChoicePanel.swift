@@ -1,3 +1,4 @@
+import PetDomain
 import SwiftUI
 
 /// A DS-sized menu shared by entry, acquisition and recoverable connection states.
@@ -48,9 +49,9 @@ struct AdventureChoicePanel: View {
                 .font(HGSS.text(.secondary))
                 .buttonStyle(HGSSButtonStyle(selected: cursor == index))
                 .disabled((busy && action.id != "dismiss") || !action.enabled)
-                .accessibilityValue(cursor == index ? "선택됨" : "")
+                .accessibilityValue(cursor == index ? L10n.t("선택됨") : "")
             }
-            Text(busy ? "확인하고 있어요…" : "↑ ↓ 선택 · Enter 확인 · Esc 돌아가기")
+            Text(busy ? L10n.t("확인하고 있어요…") : L10n.t("↑ ↓ 선택 · Enter 확인 · Esc 돌아가기"))
                 .font(HGSS.font(14))
         }
         .padding(20)

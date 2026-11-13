@@ -19,8 +19,8 @@ struct HGSSBattleCommandScreen: View {
     var canFight = true
     var canRun = true
     var runDisabledReason: String? = nil
-    var runTitle = "도망"
-    var partyHelp = "포켓몬 정보 확인 · 교대 불가"
+    var runTitle = L10n.t("도망")
+    var partyHelp = L10n.t("포켓몬 정보 확인 · 교대 불가")
     var unavailableMoveReason: String? = nil
     var message: String? = nil
     var onFight: () -> Void = {}
@@ -52,15 +52,15 @@ struct HGSSBattleCommandScreen: View {
         .foregroundStyle(HGSS.ink)
         .environment(\.colorScheme, .light)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("배틀 명령")
+        .accessibilityLabel(L10n.t("배틀 명령"))
     }
 
     private var partyRows: some View {
         HStack {
-            partyRow(count: partyCount, label: "내 파티")
+            partyRow(count: partyCount, label: L10n.t("내 파티"))
             Spacer(minLength: 24)
             if let opponentPartyCount {
-                partyRow(count: opponentPartyCount, label: "상대 파티")
+                partyRow(count: opponentPartyCount, label: L10n.t("상대 파티"))
             }
         }
     }
@@ -79,7 +79,7 @@ struct HGSSBattleCommandScreen: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label) \(max(0, min(6, count)))마리")
+        .accessibilityLabel(L10n.t("{label} {count}마리", ["label": label, "count": "\(max(0, min(6, count)))"]))
     }
 
     private var mainCommands: some View {
@@ -102,11 +102,11 @@ struct HGSSBattleCommandScreen: View {
             .offset(x: 60, y: 68)
 
             HStack(spacing: 12) {
-                actionButton("가방", color: yellow, index: 1, enabled: mode == .main, action: onBag)
+                actionButton(L10n.t("가방"), color: yellow, index: 1, enabled: mode == .main, action: onBag)
                 actionButton(runTitle, color: blue, index: mode == .pendingEncounter ? 1 : 2,
                     enabled: (mode == .main || mode == .pendingEncounter) && canRun, action: onRun)
-                    .help(canRun ? (runTitle == "포기" ? "관장전을 포기하고 패배로 종료합니다" : "배틀에서 도망을 시도합니다") : runDisabledReason ?? "현재 배틀에서는 도망칠 수 없습니다")
-                actionButton("포켓몬", color: green, index: 3, enabled: mode == .main, action: onParty)
+                    .help(canRun ? (runTitle == L10n.t("포기") ? L10n.t("관장전을 포기하고 패배로 종료합니다") : L10n.t("배틀에서 도망을 시도합니다")) : runDisabledReason ?? L10n.t("현재 배틀에서는 도망칠 수 없습니다"))
+                actionButton(L10n.t("포켓몬"), color: green, index: 3, enabled: mode == .main, action: onParty)
                     .help(partyHelp)
             }
             .frame(width: 480, height: 76)
@@ -128,31 +128,31 @@ struct HGSSBattleCommandScreen: View {
                 .font(HGSS.text())
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .buttonStyle(HGSSCommandButtonStyle(color: color, selected: selectedIndex == index && (mode == .main || mode == .pendingEncounter), darkLettering: title == "가방"))
+        .buttonStyle(HGSSCommandButtonStyle(color: color, selected: selectedIndex == index && (mode == .main || mode == .pendingEncounter), darkLettering: title == L10n.t("가방")))
         .frame(width: 152, height: 76)
         .disabled(!canAct || !enabled)
     }
 
     private var primaryTitle: String {
         switch mode {
-        case .main: "싸운다"
-        case .moves: "기술"
-        case .pendingEncounter: "배틀 시작"
-        case .waiting: "기다리는 중"
-        case .takeover: "이 Mac에서 이어하기"
-        case .linkWaiting: "통신 대기"
+        case .main: L10n.t("싸운다")
+        case .moves: L10n.t("기술")
+        case .pendingEncounter: L10n.t("배틀 시작")
+        case .waiting: L10n.t("기다리는 중")
+        case .takeover: L10n.t("이 Mac에서 이어하기")
+        case .linkWaiting: L10n.t("통신 대기")
         }
     }
 
     private var footerText: String {
         if let message, !message.isEmpty { return message }
         switch mode {
-        case .main: return "방향키 · Enter 선택"
-        case .moves: return "사용할 기술을 선택하세요"
-        case .pendingEncounter: return "야생 포켓몬과 배틀할까요?"
-        case .waiting: return "잠시 기다려 주세요"
-        case .takeover: return "다른 기기에서 배틀 중입니다"
-        case .linkWaiting: return "통신 상대를 기다리고 있습니다"
+        case .main: return L10n.t("방향키 · Enter 선택")
+        case .moves: return L10n.t("사용할 기술을 선택하세요")
+        case .pendingEncounter: return L10n.t("야생 포켓몬과 배틀할까요?")
+        case .waiting: return L10n.t("잠시 기다려 주세요")
+        case .takeover: return L10n.t("다른 기기에서 배틀 중입니다")
+        case .linkWaiting: return L10n.t("통신 상대를 기다리고 있습니다")
         }
     }
 
@@ -185,7 +185,7 @@ struct HGSSBattleCommandScreen: View {
             HStack(spacing: 12) {
                 if offersStruggle {
                     Button { onMove(-1) } label: {
-                        Text("발버둥").font(HGSS.text()).frame(maxWidth: .infinity, minHeight: 52)
+                        Text(L10n.t("발버둥")).font(HGSS.text()).frame(maxWidth: .infinity, minHeight: 52)
                     }
                         .buttonStyle(HGSSCommandButtonStyle(color: red, selected: selectedIndex == moves.count))
                         .disabled(!canAct || !canFight)
@@ -196,7 +196,7 @@ struct HGSSBattleCommandScreen: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Button(action: onCancel) {
-                    Text("취소").font(HGSS.text()).frame(width: 132, height: 52)
+                    Text(L10n.t("취소")).font(HGSS.text()).frame(width: 132, height: 52)
                 }
                     .buttonStyle(HGSSCommandButtonStyle(color: blue,
                         selected: selectedIndex == moves.count + (offersStruggle ? 1 : 0)))
@@ -230,34 +230,29 @@ struct HGSSBattleCommandScreen: View {
             }
             .buttonStyle(HGSSCommandButtonStyle(color: typeColor(move.type), selected: selectedIndex == index, darkLettering: true))
             .disabled(!canAct || !canFight || move.pp <= 0 || !isExecutable(move))
-            .help(!isExecutable(move) ? unavailableMoveReason ?? "배틀에서 사용할 수 없는 기술입니다" : move.pp <= 0 ? "PP가 부족합니다" : MoveDisplayName.name(for: move))
+            .help(!isExecutable(move) ? unavailableMoveReason ?? L10n.t("배틀에서 사용할 수 없는 기술입니다") : move.pp <= 0 ? L10n.t("PP가 부족합니다") : MoveDisplayName.name(for: move))
         } else {
             Text("—")
                 .font(HGSS.text())
                 .frame(width: 232, height: 112)
                 .background(Color(white: 0.86))
                 .overlay { HGSSFrame(radius: HGSS.Radius.control, insetAmount: 2).stroke(Color(white: 0.60), lineWidth: 2) }
-                .accessibilityLabel("기술 없음")
+                .accessibilityLabel(L10n.t("기술 없음"))
         }
     }
 
     private var moveHelp: String {
         if let message, !message.isEmpty { return message }
-        guard moves.indices.contains(selectedIndex) else { return "B · Esc 취소" }
+        guard moves.indices.contains(selectedIndex) else { return L10n.t("B · Esc 취소") }
         let move = moves[selectedIndex]
-        if !isExecutable(move) { return unavailableMoveReason ?? "배틀에서 사용할 수 없는 기술입니다" }
-        if move.pp <= 0 { return "PP가 부족합니다" }
-        return "\(typeName(move.type)) · B / Esc 취소"
+        if !isExecutable(move) { return unavailableMoveReason ?? L10n.t("배틀에서 사용할 수 없는 기술입니다") }
+        if move.pp <= 0 { return L10n.t("PP가 부족합니다") }
+        return L10n.t("{move} · B / Esc 취소", ["move": typeName(move.type)])
     }
 
     private func typeName(_ type: String?) -> String {
-        guard let type else { return "타입 —" }
-        return [
-            "normal": "노말", "fire": "불꽃", "water": "물", "grass": "풀",
-            "electric": "전기", "ice": "얼음", "fighting": "격투", "poison": "독",
-            "ground": "땅", "flying": "비행", "psychic": "에스퍼", "bug": "벌레",
-            "rock": "바위", "ghost": "고스트", "dragon": "드래곤", "dark": "악", "steel": "강철"
-        ][type.lowercased()] ?? type
+        guard let type else { return L10n.t("타입 —") }
+        return PokemonTypeName.name(for: type) ?? type
     }
 
     private func typeColor(_ type: String?) -> Color {

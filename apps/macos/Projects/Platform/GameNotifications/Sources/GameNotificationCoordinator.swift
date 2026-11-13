@@ -34,7 +34,7 @@ public final class GameNotificationCoordinator: ObservableObject {
             do { _ = try await transport.requestPermission(); permission = await transport.permission() }
             catch {
                 let reason = error as NSError
-                self.error = "알림 권한 요청에 실패했습니다. (\(reason.domain): \(reason.code))"
+                self.error = L10n.t("알림 권한 요청에 실패했습니다. ({domain}: {code})", ["domain": "\(reason.domain)", "code": "\(reason.code)"])
             }
         }
     }
@@ -53,11 +53,11 @@ public final class GameNotificationCoordinator: ObservableObject {
             let name = PokemonDisplayName.name(for: pokemon.name)
             if let evolution = pokemon.progression.pendingEvolution {
                 let id = "evolution-\(pokemon.id)-\(evolution.targetSpeciesName)-\(evolution.level)"
-                signals[id] = (.evolution, pokemon.id, "어라? 몸이 반짝이고 있어요!", "\(LearningText.nominative(name)) 진화를 하고 싶어요! 새로운 모습이 궁금하지 않나요?")
+                signals[id] = (.evolution, pokemon.id, L10n.t("어라? 몸이 반짝이고 있어요!"), L10n.t("{name|이/가} 진화를 하고 싶어요! 새로운 모습이 궁금하지 않나요?", ["name": name]))
             }
             if let move = pokemon.learning?.pending.first {
                 let id = "learning-\(pokemon.id)-\(move.moveId.map(String.init) ?? move.name)"
-                signals[id] = (.learning, pokemon.id, "새로운 기술이 떠올랐어요!", LearningText.invitation(pokemon: name, move: MoveDisplayName.name(for: move)))
+                signals[id] = (.learning, pokemon.id, L10n.t("새로운 기술이 떠올랐어요!"), LearningText.invitation(pokemon: name, move: MoveDisplayName.name(for: move)))
             }
         }
         if !ledger.initialized { ledger.initialized = true; ledger.active = Set(signals.keys); ledger.seen.append(contentsOf: signals.keys); persist(); return }
@@ -73,7 +73,7 @@ public final class GameNotificationCoordinator: ObservableObject {
     public func encounter(id: UUID, accountId: UUID) async {
         switchAccount(accountId)
         await send(eventKey: "encounter-\(id)", route: .init(id: opaqueID(for: "encounter-\(id)"), kind: .encounter, accountId: accountId, targetId: id),
-            title: "풀숲에서 바스락…!", body: "야생 포켓몬이 나타났어요! 누가 찾아왔는지 확인해 볼까요?")
+            title: L10n.t("풀숲에서 바스락…!"), body: L10n.t("야생 포켓몬이 나타났어요! 누가 찾아왔는지 확인해 볼까요?"))
     }
     public func invitations(_ values: [BattleInvitation], accountId: UUID) async {
         switchAccount(accountId)
@@ -85,7 +85,7 @@ public final class GameNotificationCoordinator: ObservableObject {
             guard account == accountId else { return }
             let name = value.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
             await send(eventKey: "invitation-\(value.id)", route: .init(id: opaqueID(for: "invitation-\(value.id)"), kind: .invitation, accountId: accountId, targetId: value.id),
-                title: "도전장이 도착했어요!", body: "\(name.isEmpty ? value.senderId.uuidString : String(name.prefix(100)))님이 배틀을 신청했어요. 도전을 확인해 볼까요?")
+                title: L10n.t("도전장이 도착했어요!"), body: L10n.t("{prefix}님이 배틀을 신청했어요. 도전을 확인해 볼까요?", ["prefix": "\(name.isEmpty ? value.senderId.uuidString : String(name.prefix(100)))"]))
         }
     }
     private func retireRoutes(keys: Set<String>) {
@@ -114,7 +114,7 @@ public final class GameNotificationCoordinator: ObservableObject {
             ledger.seen.append(eventKey); retryAfter.removeValue(forKey: eventKey); error = nil; persist()
         } catch {
             guard owner == account, ledger.routes[eventKey]?.id == route.id else { return }
-            self.error = "알림을 보내지 못했습니다. 게임 화면에서 대기 중인 항목을 확인해 주세요."
+            self.error = L10n.t("알림을 보내지 못했습니다. 게임 화면에서 대기 중인 항목을 확인해 주세요.")
             retryAfter[eventKey] = Date().addingTimeInterval(60)
         }
     }

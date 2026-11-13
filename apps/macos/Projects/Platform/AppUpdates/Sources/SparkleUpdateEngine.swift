@@ -50,7 +50,7 @@ final class SparkleUpdateEngine: NSObject, AppUpdateEngine, SPUUserDriver, SPUUp
     func showUpdateReleaseNotes(with downloadData: SPUDownloadData) {}
     func showUpdateReleaseNotesFailedToDownloadWithError(_ error: Error) {}
     func showUpdateNotFoundWithError(_ error: Error, acknowledgement: @escaping () -> Void) {
-        callbacks?.failed("피드에 요청한 업데이트가 없습니다. 배포 정보를 다시 확인해 주세요."); acknowledgement()
+        callbacks?.failed(L10n.t("피드에 요청한 업데이트가 없습니다. 배포 정보를 다시 확인해 주세요.")); acknowledgement()
     }
     func showUpdaterError(_ error: Error, acknowledgement: @escaping () -> Void) { callbacks?.failed(error.localizedDescription); acknowledgement() }
     func showDownloadInitiated(cancellation: @escaping () -> Void) {

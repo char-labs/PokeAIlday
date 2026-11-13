@@ -22,17 +22,23 @@ struct PartyPokemonSummaryView: View {
     @State var page = SummaryPage.condition
 
     enum SummaryPage: String, CaseIterable {
-        case condition = "상태"
-        case stats = "능력치"
-        case moves = "기술"
+        case condition, stats, moves
+
+        var title: String {
+            switch self {
+            case .condition: L10n.t("상태", context: "summary-tab")
+            case .stats: L10n.t("능력치")
+            case .moves: L10n.t("기술")
+            }
+        }
     }
 
     var body: some View {
         VStack(spacing: 4) {
-            HGSSChoiceTabs(values: SummaryPage.allCases, selection: $page, title: { $0.rawValue })
+            HGSSChoiceTabs(values: SummaryPage.allCases, selection: $page, title: { $0.title })
             HStack(alignment: .top, spacing: 6) {
               VStack(alignment: .leading, spacing: 0) {
-                Text(page.rawValue).font(HGSS.font(18)).foregroundStyle(.white)
+                Text(page.title).font(HGSS.font(18)).foregroundStyle(.white)
                     .padding(.horizontal, 8).padding(.vertical, 5)
                 summaryTable
                     .padding(.leading, HGSS.ds(12))
@@ -56,12 +62,12 @@ struct PartyPokemonSummaryView: View {
                         .frame(maxWidth: 160, maxHeight: 160).layoutPriority(-1).scaleEffect(spriteScale).accessibilityHidden(true)
                 }
                 if pokemon.hp == 0 {
-                    Text("기절").font(HGSS.font(16))
+                    Text(L10n.t("기절").localizedCapitalized).font(HGSS.font(16))
                 } else if let status = pokemon.status {
-                    Text(status.displayName).font(HGSS.font(16))
+                    Text(status.displayName.localizedCapitalized).font(HGSS.font(16))
                 }
                 if let item = pokemon.heldItemDisplayName { Text(item).font(HGSS.font(12)).lineLimit(1) }
-                Text(isActive ? "대표 펫" : "보유 포켓몬").font(HGSS.font(14))
+                Text(isActive ? L10n.t("대표 펫") : L10n.t("보유 포켓몬")).font(HGSS.font(14))
                     .padding(4).background(HGSS.slate.opacity(0.35))
               }
               .frame(width: HGSS.ds(100))
@@ -69,13 +75,13 @@ struct PartyPokemonSummaryView: View {
             }
             .frame(maxHeight: .infinity, alignment: .top)
             HStack {
-                Button("포켓몬으로") { onBack() }
+                Button(L10n.t("포켓몬으로")) { onBack() }
                 Spacer()
-                Button("회복 도구") { onHeal() }
+                Button(L10n.t("회복 도구")) { onHeal() }
                 if let onEvolve {
-                    Button("진화 시작", action: onEvolve).disabled(!canChooseActive)
+                    Button(L10n.t("진화 시작"), action: onEvolve).disabled(!canChooseActive)
                 } else {
-                    Button(isActive ? "현재 대표 펫" : "대표 펫으로 변경") { onChooseActive() }
+                    Button(isActive ? L10n.t("현재 대표 펫") : L10n.t("대표 펫으로 변경")) { onChooseActive() }
                         .disabled(isActive || !canChooseActive)
                 }
             }
@@ -86,7 +92,7 @@ struct PartyPokemonSummaryView: View {
         .font(HGSS.font(16))
         .buttonStyle(HGSSButtonStyle())
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(PokemonDisplayName.name(for: pokemon.name)) 상태")
+        .accessibilityLabel(L10n.t("{pokemon} 상태", ["pokemon": PokemonDisplayName.name(for: pokemon.name)]))
         .overlay {
             if let inspectedMove {
                 MoveInformationPanel(move: inspectedMove, onClose: { self.inspectedMove = nil })
@@ -132,15 +138,15 @@ struct PartyPokemonSummaryView: View {
         VStack(alignment: .leading, spacing: 0) {
             switch page {
             case .condition:
-                tableRow("성격", NatureDisplayName.name(for: pokemon.serverStats?.nature))
-                tableRow("특성", pokemon.ability?.summary ?? "기록 없음")
-                tableRow("상태", pokemon.hp == 0 ? "기절" : pokemon.status?.displayName ?? "정상")
+                tableRow(L10n.t("성격"), NatureDisplayName.name(for: pokemon.serverStats?.nature))
+                tableRow(L10n.t("특성"), pokemon.ability?.summary ?? L10n.t("기록 없음"))
+                tableRow(L10n.t("상태"), (pokemon.hp == 0 ? L10n.t("기절") : pokemon.status?.displayName ?? L10n.t("정상")).localizedCapitalized)
                 tableRow("HP", "\(pokemon.hp)/\(pokemon.maxHP)")
                 HGSSHPBar(current: pokemon.hp, maximum: pokemon.maxHP).padding(6)
             case .stats:
                 tableRow("HP", "\(pokemon.hp)/\(pokemon.maxHP)")
                 HGSSHPBar(current: pokemon.hp, maximum: pokemon.maxHP).padding(.horizontal, 6).padding(.vertical, 2)
-                ForEach(Array(["HP", "공격", "방어", "특수공격", "특수방어", "스피드"].enumerated()).dropFirst(), id: \.offset) { index, title in
+                ForEach(Array(["HP", L10n.t("공격"), L10n.t("방어"), L10n.t("특수공격"), L10n.t("특수방어"), L10n.t("스피드")].enumerated()).dropFirst(), id: \.offset) { index, title in
                     tableRow(title, statDescription(at: index))
                 }
             case .moves:
@@ -163,12 +169,13 @@ struct PartyPokemonSummaryView: View {
                         context.fill(Path(CGRect(x: 0, y: 0, width: width, height: 2)), with: .color(Color(red: 128 / 255, green: 184 / 255, blue: 248 / 255)))
                     }
                     .frame(height: 8)
-                    .accessibilityLabel("다음 레벨까지 경험치")
-                    .accessibilityValue("\(Int(experienceProgress * 100))퍼센트")
+                    .accessibilityLabel(L10n.t("다음 레벨까지 경험치"))
+                    .accessibilityValue(L10n.t("{experienceProgress}퍼센트", ["experienceProgress": "\(Int(experienceProgress * 100))"]))
                 }
                 .padding(6).background(.white)
             } else {
-            Text(page == .stats ? "개체값: " + (pokemon.serverStats?.ivs.map(String.init).joined(separator: "/") ?? "기록 없음") : "↑↓ 기술 · Enter 설명")
+            Text(page == .stats ? L10n.t("개체값: {ivs}", ["ivs": pokemon.serverStats?.ivs.map(String.init).joined(separator: "/") ?? L10n.t("기록 없음")])
+                                : L10n.t("↑↓ 기술 · Enter 설명"))
                 .font(HGSS.text(.secondary)).foregroundStyle(HGSS.ink)
                 .padding(6).frame(maxWidth: .infinity, alignment: .leading)
                 .background(.white)

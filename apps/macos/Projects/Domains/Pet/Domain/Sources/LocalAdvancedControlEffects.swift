@@ -9,7 +9,7 @@ enum LocalAdvancedControlEffects {
                       ownStages: inout [String:Int], otherStages: inout [String:Int],
                       random: inout LocalBattleRandom, logs: inout [String], trainerBattle: Bool = false, onFailure: () -> Void = {}) -> Bool {
         let name = PokemonDisplayName.name(for: target.name)
-        func failed() { onFailure(); logs.append("그러나 실패했다!") }
+        func failed() { onFailure(); logs.append(L10n.t("그러나 실패했다!")) }
         switch id {
         case 18,46:
             guard other["ingrain"] == nil,
@@ -18,16 +18,16 @@ enum LocalAdvancedControlEffects {
             let level = user.progression.profile.level, targetLevel = target.progression.profile.level
             guard level >= targetLevel || (random.next(256) * (level + targetLevel) >> 8) + 1 > targetLevel / 4 else { failed(); return true }
             other["forced-out"] = 1
-            logs.append("\(LearningText.subject(name)) 날려졌다!")
+            logs.append(L10n.t("{name|은/는} 날려졌다!", ["name": name]))
         case 102:
             guard own["transformed"] == nil, other["substitute-hp"] == nil else { failed(); return true }
-            if mimic(user:&user,target:target,lastMove:other["last-used-move"]) { logs.append("상대의 기술을 흉내 냈다!") }
+            if mimic(user:&user,target:target,lastMove:other["last-used-move"]) { logs.append(L10n.t("상대의 기술을 흉내 냈다!")) }
             else { failed() }
         case 226:
             guard own["replacement-count",default:0] > 0 else { failed(); return true }
             own["baton-pass"] = 1
             own["baton-opponent-acted"] = other["acted",default:0]
-            logs.append("능력 변화를 이어 줄 포켓몬을 선택해 주세요.")
+            logs.append(L10n.t("능력 변화를 이어 줄 포켓몬을 선택해 주세요."))
         case 50,227:
             let key = id == 50 ? "disable" : "encore"
             guard other[key] == nil, let last = other["last-used-move"],
@@ -35,30 +35,32 @@ enum LocalAdvancedControlEffects {
                   id != 227 || ![102,119,144,165,166,227].contains(last) else { failed(); return true }
             other[key] = last
             other[key + "-turns"] = id == 50 ? 3 + random.next(4) : 3 + random.next(5)
-            logs.append("\(name)의 \(MoveDisplayName.name(for: move))\(id == 50 ? " 기술을 사용할 수 없게 되었다!" : " 기술에 앙코르가 걸렸다!")")
+            let values: KeyValuePairs<String, String> = ["pokemon": name, "move": MoveDisplayName.name(for: move)]
+            logs.append(id == 50 ? L10n.t("{pokemon}의 {move} 기술을 사용할 수 없게 되었다!", values)
+                                 : L10n.t("{pokemon}의 {move} 기술에 앙코르가 걸렸다!", values))
         case 54,219:
             let key = id == 54 ? "mist" : "safeguard"
             guard own[key] == nil else { failed(); return true }
             own[key] = 5
-            logs.append(id == 54 ? "흰안개가 능력치 하락을 막는다!" : "신비한 힘이 상태 이상을 막는다!")
+            logs.append(id == 54 ? L10n.t("흰안개가 능력치 하락을 막는다!") : L10n.t("신비한 힘이 상태 이상을 막는다!"))
         case 164:
             let cost = max(1,user.maxHP / 4)
             guard own["substitute-hp"] == nil, user.hp > cost else { failed(); return true }
             user.hp -= cost; own["substitute-hp"] = cost; user.battleSubstitute = true
             own.removeValue(forKey: "trap")
-            logs.append("\(LearningText.subject(PokemonDisplayName.name(for: user.name))) 분신을 만들었다!")
+            logs.append(L10n.t("{pokemon|은/는} 분신을 만들었다!", ["pokemon": PokemonDisplayName.name(for: user.name)]))
         case 170,199:
             guard own["lock-on"] == nil else { failed(); return true }
             own["lock-on"] = 2
-            logs.append("\(LearningText.object(name)) 조준했다!")
+            logs.append(L10n.t("{name|을/를} 조준했다!", ["name": name]))
         case 171:
             guard target.status == .sleep, other["nightmare"] == nil else { failed(); return true }
-            other["nightmare"] = 1; logs.append("\(LearningText.subject(name)) 악몽을 꾸기 시작했다!")
+            other["nightmare"] = 1; logs.append(L10n.t("{name|은/는} 악몽을 꾸기 시작했다!", ["name": name]))
         case 174:
             if LocalBattleCatalog.types(user).contains("ghost") {
                 guard other["curse"] == nil else { failed(); return true }
                 user.hp = max(0,user.hp - max(1,user.maxHP / 2)); other["curse"] = 1
-                logs.append("\(LearningText.subject(name)) 저주에 걸렸다!")
+                logs.append(L10n.t("{name|은/는} 저주에 걸렸다!", ["name": name]))
             } else {
                 guard ownStages["attack",default:0] < 6 || ownStages["defense",default:0] < 6 || ownStages["speed",default:0] > -6 else { failed(); return true }
                 ownStages["attack"] = min(6,ownStages["attack",default:0] + 1)
@@ -68,7 +70,7 @@ enum LocalAdvancedControlEffects {
         case 180:
             guard let last = other["last-used-move"], let slot = target.moves.firstIndex(where: { $0.moveId == last && $0.pp > 0 }) else { failed(); return true }
             let loss = min(4,target.moves[slot].pp); target.moves[slot].pp -= loss
-            logs.append("\(name)의 \(MoveDisplayName.name(for: target.moves[slot])) PP가 \(loss) 줄었다!")
+            logs.append(L10n.t("{name}의 {move} PP가 {loss} 줄었다!", ["name": name, "move": MoveDisplayName.name(for: target.moves[slot]), "loss": "\(loss)"]))
         case 187:
             let cost = max(1,user.maxHP / 2)
             guard user.hp > cost, ownStages["attack",default:0] < 6 else { failed(); return true }
@@ -77,33 +79,33 @@ enum LocalAdvancedControlEffects {
             let key = id == 191 ? "spikes" : "toxic-spikes", maximum = id == 191 ? 3 : 2
             guard other[key,default:0] < maximum else { failed(); return true }
             other[key,default:0] += 1
-            logs.append(id == 191 ? "상대 발밑에 압정을 뿌렸다!" : "상대 발밑에 독압정을 뿌렸다!")
+            logs.append(id == 191 ? L10n.t("상대 발밑에 압정을 뿌렸다!") : L10n.t("상대 발밑에 독압정을 뿌렸다!"))
         case 193,316:
             guard other["foresight"] == nil else { failed(); return true }
-            other["foresight"] = 1; logs.append("\(LearningText.object(name)) 꿰뚫어봤다!")
+            other["foresight"] = 1; logs.append(L10n.t("{name|을/를} 꿰뚫어봤다!", ["name": name]))
         case 194:
-            own["destiny-bond"] = 1; logs.append("상대를 길동무로 삼으려 하고 있다!")
+            own["destiny-bond"] = 1; logs.append(L10n.t("상대를 길동무로 삼으려 하고 있다!"))
         case 195:
             var affected = false
             if user.ability?.identifier != "soundproof", own["perish"] == nil { own["perish"] = 4; affected = true }
             if target.ability?.identifier != "soundproof", other["perish"] == nil { other["perish"] = 4; affected = true }
-            if affected { logs.append("노래를 들은 포켓몬은 3턴 뒤에 쓰러진다!") } else { failed() }
+            if affected { logs.append(L10n.t("노래를 들은 포켓몬은 3턴 뒤에 쓰러진다!")) } else { failed() }
         case 212,335:
             guard other["mean-look"] == nil else { failed(); return true }
-            other["mean-look"] = 1; logs.append("\(LearningText.subject(name)) 도망칠 수 없게 되었다!")
+            other["mean-look"] = 1; logs.append(L10n.t("{name|은/는} 도망칠 수 없게 되었다!", ["name": name]))
         case 269:
             guard other["taunt"] == nil else { failed(); return true }
             other["taunt"] = 3 + random.next(3)
-            logs.append("\(LearningText.subject(name)) 도발에 넘어갔다!")
+            logs.append(L10n.t("{name|은/는} 도발에 넘어갔다!", ["name": name]))
         case 281:
             guard target.status == nil, other["yawn"] == nil, other["safeguard"] == nil,
                   !["insomnia","vital-spirit"].contains(target.ability?.identifier ?? "") else { failed(); return true }
-            other["yawn"] = 2; logs.append("\(LearningText.subject(name)) 졸음에 빠졌다!")
+            other["yawn"] = 2; logs.append(L10n.t("{name|은/는} 졸음에 빠졌다!", ["name": name]))
         case 286:
             guard own["imprison"] == nil, user.moves.contains(where: { a in target.moves.contains { $0.moveId == a.moveId } }) else { failed(); return true }
-            own["imprison"] = 1; logs.append("상대의 기술을 봉인했다!")
+            own["imprison"] = 1; logs.append(L10n.t("상대의 기술을 봉인했다!"))
         case 288:
-            own["grudge"] = 1; logs.append("상대에게 원념을 품었다!")
+            own["grudge"] = 1; logs.append(L10n.t("상대에게 원념을 품었다!"))
         default: return false
         }
         return true
@@ -127,12 +129,13 @@ enum LocalAdvancedControlEffects {
         if pet.hp > 0, pet.ability?.identifier != "magic-guard" {
             for key in ["nightmare","curse"] where conditions[key] != nil {
                 pet.hp = max(0,pet.hp - max(1,pet.maxHP / 4))
-                logs.append("\(LearningText.subject(name)) \(key == "nightmare" ? "악몽" : "저주") 때문에 상처를 입었다!")
+                logs.append(key == "nightmare" ? L10n.t("{name|은/는} 악몽 때문에 상처를 입었다!", ["name": name])
+                                               : L10n.t("{name|은/는} 저주 때문에 상처를 입었다!", ["name": name]))
             }
         }
         if let count = conditions["perish"], pet.hp > 0 {
             conditions["perish"] = count - 1
-            logs.append("\(name)의 멸망의노래 카운트가 \(LearningText.nominative(String(count - 1))) 되었다!")
+            logs.append(L10n.t("{name}의 멸망의노래 카운트가 {count|이/가} 되었다!", ["name": name, "count": "\(String(count - 1))"]))
             if count <= 1 { pet.hp = 0; conditions.removeValue(forKey: "perish") }
         }
         if let count = conditions["yawn"] {
@@ -142,7 +145,7 @@ enum LocalAdvancedControlEffects {
                 if pet.hp > 0, pet.status == nil, conditions["safeguard"] == nil, !uproar || pet.ability?.identifier == "soundproof",
                    LocalAbilityLifecycle.canInflict(.sleep,on:pet,ability:pet.ability?.identifier,weather:weather) {
                     pet.status = .sleep; conditions["sleep"] = 2 + random.next(4)
-                    logs.append("\(LearningText.subject(name)) 잠들어 버렸다!")
+                    logs.append(L10n.t("{name|은/는} 잠들어 버렸다!", ["name": name]))
                 }
             }
         }
@@ -164,16 +167,16 @@ enum LocalAdvancedControlEffects {
         if let layers = side["spikes"], pet.ability?.identifier != "magic-guard" {
             let divisor = layers >= 3 ? 4 : layers == 2 ? 6 : 8
             pet.hp = max(0,pet.hp - max(1,pet.maxHP / divisor))
-            logs.append("\(LearningText.subject(name)) 압정에 찔렸다!")
+            logs.append(L10n.t("{name|은/는} 압정에 찔렸다!", ["name": name]))
         }
         guard pet.hp > 0, let layers = side["toxic-spikes"] else { return }
         let types = LocalBattleCatalog.types(pet)
-        if types.contains("poison") { side.removeValue(forKey: "toxic-spikes"); logs.append("\(LearningText.subject(name)) 독압정을 없앴다!") }
+        if types.contains("poison") { side.removeValue(forKey: "toxic-spikes"); logs.append(L10n.t("{name|은/는} 독압정을 없앴다!", ["name": name])) }
         else if pet.status == nil, !types.contains("steel"), side["safeguard"] == nil,
                 LocalAbilityLifecycle.canInflict(.poison,on:pet,ability:pet.ability?.identifier,weather:nil) {
             pet.status = .poison
             if layers >= 2 { side["toxic"] = 1 }
-            logs.append("\(LearningText.subject(name)) 독압정 때문에 독에 걸렸다!")
+            logs.append(L10n.t("{name|은/는} 독압정 때문에 독에 걸렸다!", ["name": name]))
         }
     }
 

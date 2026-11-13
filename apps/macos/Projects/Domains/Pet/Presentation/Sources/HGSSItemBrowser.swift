@@ -42,7 +42,7 @@ struct HGSSItemBrowser: View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 if let money {
-                    Text("소지금\n¥\(money)").font(HGSS.text()).foregroundStyle(.white)
+                    Text(L10n.t("소지금\n¥{money}", ["money": "\(money)"])).font(HGSS.text()).foregroundStyle(.white)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                 ForEach(categories) { pocket in
@@ -58,7 +58,7 @@ struct HGSSItemBrowser: View {
                         .overlay { HGSSFrame().stroke(category == pocket ? HGSS.ink : HGSS.slate, lineWidth: 2) }
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(pocket.displayName) 포켓")
+                    .accessibilityLabel(L10n.t("{pocket} 포켓", ["pocket": pocket.displayName]))
                     .accessibilityAddTraits(category == pocket ? .isSelected : [])
                 }
                 }
@@ -87,12 +87,12 @@ struct HGSSItemBrowser: View {
 
             HStack(spacing: 16) {
                 Button { changePage(-1) } label: { HGSSPageArrow(pointsRight: false) }
-                    .disabled(currentPage == 0).accessibilityLabel("이전 페이지")
+                    .disabled(currentPage == 0).accessibilityLabel(L10n.t("이전 페이지"))
                 Text("\(currentPage + 1) / \(pageCount)").font(HGSS.text()).foregroundStyle(.white)
                 Button { changePage(1) } label: { HGSSPageArrow(pointsRight: true) }
-                    .disabled(currentPage + 1 == pageCount).accessibilityLabel("다음 페이지")
+                    .disabled(currentPage + 1 == pageCount).accessibilityLabel(L10n.t("다음 페이지"))
                 Spacer()
-                Button("돌아가기", action: onCancel)
+                Button(L10n.t("돌아가기"), action: onCancel)
                     .buttonStyle(HGSSButtonStyle(selected: returnSelected))
                     .frame(width: HGSS.ds(62), height: HGSS.ds(22))
                     .accessibilityAddTraits(returnSelected ? .isSelected : [])
@@ -118,33 +118,33 @@ struct HGSSItemBrowser: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack {
-                        Button("취소", action: dismissAction)
+                        Button(L10n.t("취소"), action: dismissAction)
                             .buttonStyle(HGSSButtonStyle(selected: actionNavigation.index == 0))
-                            .accessibilityValue(actionNavigation.index == 0 ? "선택됨" : "")
+                            .accessibilityValue(actionNavigation.index == 0 ? L10n.t("선택됨") : "")
                         Spacer()
-                        Button(purchaseCompleted ? "확인" : selected.actionTitle) {
+                        Button(purchaseCompleted ? L10n.t("확인") : selected.actionTitle) {
                             if purchaseCompleted { dismissAction() } else { action(selected.item) }
                         }
                             .buttonStyle(HGSSButtonStyle(selected: actionNavigation.index == 1))
-                            .accessibilityValue(actionNavigation.index == 1 ? "선택됨" : "")
+                            .accessibilityValue(actionNavigation.index == 1 ? L10n.t("선택됨") : "")
                             .disabled(!selected.canAct && !purchaseCompleted)
                     }
                 } else {
                     Text(emptyMessage).font(HGSS.text(.secondary))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     HStack {
-                        Button("돌아가기", action: onCancel)
+                        Button(L10n.t("돌아가기"), action: onCancel)
                             .buttonStyle(HGSSButtonStyle(selected: actionNavigation.index == 0))
-                            .accessibilityValue(actionNavigation.index == 0 ? "선택됨" : "")
+                            .accessibilityValue(actionNavigation.index == 0 ? L10n.t("선택됨") : "")
                         Spacer()
                         if let emptyAction {
-                            Button("상점으로", action: emptyAction)
+                            Button(L10n.t("상점으로"), action: emptyAction)
                                 .buttonStyle(HGSSButtonStyle(selected: actionNavigation.index == 1))
-                                .accessibilityValue(actionNavigation.index == 1 ? "선택됨" : "")
+                                .accessibilityValue(actionNavigation.index == 1 ? L10n.t("선택됨") : "")
                         }
                     }
                 }
-                Text("← → 선택 · Enter 확인 · Esc 돌아가기").font(HGSS.font(12))
+                Text(L10n.t("← → 선택 · Enter 확인 · Esc 돌아가기")).font(HGSS.font(12))
               }
               .padding(12).frame(width: HGSS.Metrics.canvas.width - 16)
               .background(HGSSFrame().fill(.white))

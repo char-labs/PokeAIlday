@@ -33,10 +33,10 @@ public enum AppUpdateFailure: LocalizedError {
     case unconfigured, untrustedRelease, invalidResponse, localSaveFailed
     public var errorDescription: String? {
         switch self {
-        case .unconfigured: "서명된 업데이트 배포가 아직 설정되지 않았습니다."
-        case .untrustedRelease: "배포 정보가 일치하지 않거나 신뢰할 수 없습니다. 기존 앱을 유지합니다."
-        case .invalidResponse: "업데이트 서버 응답을 확인할 수 없습니다."
-        case .localSaveFailed: "게임 상태를 저장하지 못했습니다. 설치하지 않고 기존 앱을 유지합니다."
+        case .unconfigured: L10n.t("서명된 업데이트 배포가 아직 설정되지 않았습니다.")
+        case .untrustedRelease: L10n.t("배포 정보가 일치하지 않거나 신뢰할 수 없습니다. 기존 앱을 유지합니다.")
+        case .invalidResponse: L10n.t("업데이트 서버 응답을 확인할 수 없습니다.")
+        case .localSaveFailed: L10n.t("게임 상태를 저장하지 못했습니다. 설치하지 않고 기존 앱을 유지합니다.")
         }
     }
 }

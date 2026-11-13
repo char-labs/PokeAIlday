@@ -18,7 +18,7 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
     var body: some View {
         VStack(spacing: 12) {
             if moveSelection, let pet = displayed.first(where: { $0.id == selectedPokemonID }) {
-                Text("어느 기술에 사용할까요?")
+                Text(L10n.t("어느 기술에 사용할까요?"))
                     .font(HGSS.font(20))
                 ForEach(Array(pet.moves.enumerated()), id: \.offset) { slot, move in
                     Button { moveCursor = slot; apply(pet.id, slot) } label: {
@@ -49,7 +49,7 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
                     } else { Color.clear.frame(width: 256, height: 96) }
                 }
             }
-            HGSSPromptBar(text: message ?? (moveSelection ? "어느 기술에 사용할까요?" : "어느 포켓몬에게 사용할까요?")) {
+            HGSSPromptBar(text: message ?? (moveSelection ? L10n.t("어느 기술에 사용할까요?") : L10n.t("어느 포켓몬에게 사용할까요?"))) {
                 guard !animating else { return }
                 if moveSelection { moveSelection = false } else { onBack() }
             }

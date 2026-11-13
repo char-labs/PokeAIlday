@@ -18,7 +18,7 @@ struct BattleEntranceTimeline {
         let tick = min(totalFrames, max(0, requested))
         var result = LocalBattleIdlePresentation.frame(player: player, opponent: opponent)
         let opponentName = PokemonDisplayName.name(for: opponent.name)
-        result.message = "\(mode.introductionPrefix) \(LearningText.nominative(opponentName)) 나타났다!"
+        result.message = mode.introduction(of: opponentName)
         result.spriteTick = reducedMotion ? 0 : tick
         guard !reducedMotion else { return result }
         let opponentProgress = min(1, Double(tick) / 24)

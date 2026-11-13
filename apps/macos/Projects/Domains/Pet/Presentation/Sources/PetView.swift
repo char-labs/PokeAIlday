@@ -8,12 +8,12 @@ private enum PopoverDestination: String, CaseIterable, Identifiable {
     var id: Self { self }
     var title: String {
         switch self {
-        case .party: "포켓몬"
-        case .battle: "배틀"
-        case .bag: "가방"
-        case .store: "프렌들리숍"
-        case .badges: "배지"
-        case .account: "계정"
+        case .party: L10n.t("포켓몬")
+        case .battle: L10n.t("배틀")
+        case .bag: L10n.t("가방")
+        case .store: L10n.t("프렌들리숍")
+        case .badges: L10n.t("배지")
+        case .account: L10n.t("계정")
         }
     }
     var icon: String {
@@ -58,6 +58,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var selectedRecoveryItem: InventoryItem?
     @State private var bagRecoveryOnly = false
     @State private var accountPanel = AccountPanelState()
+    @AppStorage(LanguagePreference.storageKey) private var languagePreference = LanguagePreference.system.storedValue
     @State private var showsBattleInvitations = false
     @State private var notificationLearningTarget: UUID?
     @State private var notificationEvolutionTarget: UUID?
@@ -160,7 +161,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .accessibilityLabel(petAccessibilityLabel)
         .accessibilityAction { toggleStatusByUser() }
         .contextMenu {
-            Button("앱 종료") { NSApp.terminate(nil) }
+            Button(L10n.t("앱 종료")) { NSApp.terminate(nil) }
         }
         .gesture(
             DragGesture(minimumDistance: 5)
@@ -183,6 +184,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 }
             }
             .frame(width: 512, height: usesBattleCanvas && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay ? 768 : 384)
+            // Rebuild the panel in the new language; navigation state above this view is kept.
+            .id(LanguagePreference(storedValue: languagePreference).resolved())
         }
     }
 
@@ -296,7 +299,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var evolutionAlert: some View {
-        Text("오잉..?")
+        Text(L10n.t("오잉..?"))
             .font(.system(size: 11, weight: .black, design: .monospaced))
             .fixedSize()
             .foregroundStyle(.black)
@@ -305,19 +308,19 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
             .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(.black, lineWidth: 2) }
             .shadow(color: .black.opacity(0.35), radius: 0, x: 2, y: 2)
-            .accessibilityLabel("진화할 수 있습니다")
+            .accessibilityLabel(L10n.t("진화할 수 있습니다"))
     }
 
     private var petAccessibilityLabel: String {
-        guard let pet = store.game.active else { return "가방을 열어 첫 포켓몬 고르기" }
+        guard let pet = store.game.active else { return L10n.t("가방을 열어 첫 포켓몬 고르기") }
         let displayName = PokemonDisplayName.name(for: pet.name)
-        if pet.hp == 0 { return "\(displayName), 기절" }
-        return store.isAgentActive ? "AI와 함께 작업 중인 \(displayName)" : displayName
+        if pet.hp == 0 { return L10n.t("{displayName}, 기절", ["displayName": displayName]) }
+        return store.isAgentActive ? L10n.t("AI와 함께 작업 중인 {displayName}", ["displayName": displayName]) : displayName
     }
 
     private var encounterAlert: some View {
         HGSSFieldExclamation()
-            .accessibilityLabel("야생 포켓몬이 나타났습니다")
+            .accessibilityLabel(L10n.t("야생 포켓몬이 나타났습니다"))
     }
 
     @ViewBuilder
@@ -387,14 +390,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private var popoverPrompt: String {
         if showsMainMenu { return menuAttention.prompt }
-        if selectedRecoveryItem != nil { return store.recoveryMessage ?? "어느 포켓몬에게 사용할까요?" }
+        if selectedRecoveryItem != nil { return store.recoveryMessage ?? L10n.t("어느 포켓몬에게 사용할까요?") }
         switch destination {
-        case .party: return showsPartySummary ? "포켓몬의 상태를 확인해 주세요." : "포켓몬을 선택해 주세요."
-        case .store: return "어떤 도구를 구입할까요?"
-        case .bag: return "사용할 도구를 선택해 주세요."
-        case .battle: return "다음 행동을 선택해 주세요."
-        case .badges: return "배지를 모아 보세요."
-        case .account: return store.isLocalOnly ? "모험을 안전하게 보관하세요." : "연결 상태를 확인해 주세요."
+        case .party: return showsPartySummary ? L10n.t("포켓몬의 상태를 확인해 주세요.") : L10n.t("포켓몬을 선택해 주세요.")
+        case .store: return L10n.t("어떤 도구를 구입할까요?")
+        case .bag: return L10n.t("사용할 도구를 선택해 주세요.")
+        case .battle: return L10n.t("다음 행동을 선택해 주세요.")
+        case .badges: return L10n.t("배지를 모아 보세요.")
+        case .account: return store.isLocalOnly ? L10n.t("모험을 안전하게 보관하세요.") : L10n.t("연결 상태를 확인해 주세요.")
         }
     }
 
@@ -420,8 +423,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private func menuTitle(_ destination: PopoverDestination) -> String {
-        if store.isLocalOnly && destination == .account { return "저장·설정" }
-        if store.isLocalOnly && destination == .battle { return "배틀" }
+        if store.isLocalOnly && destination == .account { return L10n.t("저장·설정") }
+        if store.isLocalOnly && destination == .battle { return L10n.t("배틀") }
         return destination.title
     }
 
@@ -433,7 +436,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 evolutionCompletionScene(completedEvolutionName)
             } else {
             if store.game.active?.progression.pendingEvolution != nil && showsMainMenu {
-                Button("진화 시작") { startEvolution() }
+                Button(L10n.t("진화 시작")) { startEvolution() }
                     .disabled(store.game.battle != nil || store.gameCommandInFlight)
             }
             if selectedRecoveryItem == nil && !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas {
@@ -445,7 +448,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 }
                 Spacer()
                 if !showsMainMenu {
-                    Button("메뉴") { showsMainMenu = true }
+                    Button(L10n.t("메뉴")) { showsMainMenu = true }
                 }
             }
             .padding(.horizontal, 6)
@@ -484,7 +487,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 .overlay(alignment: .topTrailing) {
                     if !usesBattleCanvas {
                     HStack {
-                        Button("메뉴") { showsMainMenu = true }
+                        Button(L10n.t("메뉴")) { showsMainMenu = true }
                     }
                     .padding(8)
                     }
@@ -510,7 +513,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                                     onRefresh: { Task { await store.refreshBattleInvitations(force: true) } },
                                     onBack: { showsBattleInvitations = false })
                                 if store.pvpBattle != nil {
-                                    Button("통신대전으로") { destination = .battle; showsBattleInvitations = false }
+                                    Button(L10n.t("통신대전으로")) { destination = .battle; showsBattleInvitations = false }
                                 }
                             } else { accountContent }
                         }
@@ -538,19 +541,19 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .overlay {
             if let id = notificationEvolutionTarget, let pet = store.game.pokemon.first(where: { $0.id == id }), pet.progression.pendingEvolution != nil {
                 VStack(spacing: 12) {
-                    Text("\(LearningText.nominative(PokemonDisplayName.name(for: pet.name))) 진화를 하고 싶어요!").font(HGSS.text())
+                    Text(L10n.t("{pokemon|이/가} 진화를 하고 싶어요!", ["pokemon": PokemonDisplayName.name(for: pet.name)])).font(HGSS.text())
                     if pet.id == store.game.activeID {
-                        Button("진화 화면 열기") { notificationEvolutionTarget = nil; destination = .battle; startEvolution() }
+                        Button(L10n.t("진화 화면 열기")) { notificationEvolutionTarget = nil; destination = .battle; startEvolution() }
                             .disabled(store.game.battle != nil || store.gameCommandInFlight)
                     } else {
-                        Text("대표 펫으로 선택한 뒤 진화를 시작할 수 있어요.").font(HGSS.font(16))
-                        Button("대표 펫으로 변경") { store.chooseActive(pet.id) }.disabled(pet.hp == 0 || store.game.battle != nil || store.gameCommandInFlight)
+                        Text(L10n.t("대표 펫으로 선택한 뒤 진화를 시작할 수 있어요.")).font(HGSS.font(16))
+                        Button(L10n.t("대표 펫으로 변경")) { store.chooseActive(pet.id) }.disabled(pet.hp == 0 || store.game.battle != nil || store.gameCommandInFlight)
                     }
-                    Button("나중에") { notificationEvolutionTarget = nil }
+                    Button(L10n.t("나중에")) { notificationEvolutionTarget = nil }
                 }.padding(20).frame(width: 440).background(HGSS.paper)
                     .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
             } else if let message = routeMessage {
-                VStack(spacing: 12) { Text(message).font(HGSS.text()); Button("확인") { routeMessage = nil } }
+                VStack(spacing: 12) { Text(message).font(HGSS.text()); Button(L10n.t("확인")) { routeMessage = nil } }
                     .padding(20).frame(width: 440).background(HGSS.paper)
             } else if let message = learnedMoveNotice.first {
                 Button { learnedMoveNotice.removeFirst() } label: {
@@ -585,11 +588,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .overlay {
             if showsGymForfeitConfirmation {
                 VStack(spacing: 18) {
-                    Text("관장전을 포기하시겠습니까?").font(HGSS.font(22))
-                    Text("배지는 지급되지 않습니다.").font(HGSS.font(18))
+                    Text(L10n.t("관장전을 포기하시겠습니까?")).font(HGSS.font(22))
+                    Text(L10n.t("배지는 지급되지 않습니다.")).font(HGSS.font(18))
                     HStack {
-                        Button("계속 싸운다") { showsGymForfeitConfirmation = false }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 0))
-                        Button("포기한다") {
+                        Button(L10n.t("계속 싸운다")) { showsGymForfeitConfirmation = false }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 0))
+                        Button(L10n.t("포기한다")) {
                             showsGymForfeitConfirmation = false
                             store.forfeitGym(); battleMenu = "main"; destination = .badges
                         }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 1))
@@ -602,13 +605,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     }
             } else if showsRestoreConfirmation {
                 VStack(spacing: 18) {
-                    Text("백업으로 모험을 복원할까요?")
+                    Text(L10n.t("백업으로 모험을 복원할까요?"))
                         .font(HGSS.font(22))
-                    Text("선택한 백업으로 교체합니다. 현재 모험은 직전 백업으로 보존됩니다.")
+                    Text(L10n.t("선택한 백업으로 교체합니다. 현재 모험은 직전 백업으로 보존됩니다."))
                         .font(HGSS.font(18)).fixedSize(horizontal: false, vertical: true)
                     HStack {
-                        Button("취소") { showsRestoreConfirmation = false }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 0))
-                        Button("파일 선택") { showsRestoreConfirmation = false; store.importLocalSave() }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 1))
+                        Button(L10n.t("취소")) { showsRestoreConfirmation = false }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 0))
+                        Button(L10n.t("파일 선택")) { showsRestoreConfirmation = false; store.importLocalSave() }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 1))
                     }
                 }.padding(24).frame(width: 440).background(HGSS.paper)
                     .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
@@ -630,7 +633,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 if let id = rosterReleaseChoice { store.resolveRosterRelease(releasing: id) }
                 rosterReleaseChoice = nil
             }
-            Button("취소", role: .cancel) { rosterReleaseChoice = nil }
+            Button(L10n.t("취소"), role: .cancel) { rosterReleaseChoice = nil }
         }
     }
 
@@ -716,19 +719,19 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         switch route.kind {
         case .encounter:
             destination = .battle
-            if store.game.pendingEncounter?.pokemon.id != route.targetId { routeMessage = "이미 지나간 만남이에요. 현재 모험을 확인해 주세요." }
+            if store.game.pendingEncounter?.pokemon.id != route.targetId { routeMessage = L10n.t("이미 지나간 만남이에요. 현재 모험을 확인해 주세요.") }
         case .invitation:
             destination = .account; showsBattleInvitations = true
-            if !store.battleInvitations.contains(where: { $0.id == route.targetId && $0.isPending() }) { routeMessage = "이미 처리되었거나 만료된 도전장이에요." }
+            if !store.battleInvitations.contains(where: { $0.id == route.targetId && $0.isPending() }) { routeMessage = L10n.t("이미 처리되었거나 만료된 도전장이에요.") }
         case .evolution, .learning:
             destination = .party; selectedPartyID = route.targetId; showsPartySummary = true
-            guard let pet = store.game.pokemon.first(where: { $0.id == route.targetId }) else { routeMessage = "현재 파티에 없는 포켓몬이에요."; return }
+            guard let pet = store.game.pokemon.first(where: { $0.id == route.targetId }) else { routeMessage = L10n.t("현재 파티에 없는 포켓몬이에요."); return }
             if route.kind == .evolution {
                 if pet.progression.pendingEvolution != nil { notificationEvolutionTarget = pet.id }
-                else { routeMessage = "이미 처리된 진화 소식이에요." }
+                else { routeMessage = L10n.t("이미 처리된 진화 소식이에요.") }
             } else {
                 if pet.learning?.pending.isEmpty == false { deferredLearningID = nil; notificationLearningTarget = pet.id }
-                else { routeMessage = "이미 처리된 기술 학습 소식이에요." }
+                else { routeMessage = L10n.t("이미 처리된 기술 학습 소식이에요.") }
             }
         }
     }
@@ -997,7 +1000,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         } else {
             HGSSPartyArtwork(name: "party-empty")
                 .frame(width: HGSS.ds(128), height: HGSS.ds(48))
-                .accessibilityLabel("빈 포켓몬 슬롯")
+                .accessibilityLabel(L10n.t("빈 포켓몬 슬롯"))
         }
     }
 
@@ -1029,20 +1032,20 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     @ViewBuilder private var adventureEntry: some View {
         if store.isLocalOnly {
-            AdventureChoicePanel(title: "모험을 시작할까요?", message: "함께 모험할 첫 포켓몬을 골라 주세요.",
-                actions: [.init(id: "new", title: "새 모험", enabled: store.canChooseStarter) { startsNewAdventure = true },
+            AdventureChoicePanel(title: L10n.t("모험을 시작할까요?"), message: L10n.t("함께 모험할 첫 포켓몬을 골라 주세요."),
+                actions: [.init(id: "new", title: L10n.t("새 모험"), enabled: store.canChooseStarter) { startsNewAdventure = true },
                           // Manual backup UI is reserved for a later release.
                           // .init(id: "backup", title: "백업 불러오기") { confirmationCursor = 0; showsRestoreConfirmation = true },
-                          .init(id: "dismiss", title: "나중에") { showsStatus = false }])
+                          .init(id: "dismiss", title: L10n.t("나중에")) { showsStatus = false }])
         } else {
         // Online onboarding is retained but hidden in local v0.1.0.
-        AdventureChoicePanel(title: "모험을 시작할까요?",
-            message: "처음이라면 새 모험을 시작하세요.\n다른 Mac의 모험은 GitHub 계정으로 불러올 수 있어요.",
+        AdventureChoicePanel(title: L10n.t("모험을 시작할까요?"),
+            message: L10n.t("처음이라면 새 모험을 시작하세요.\n다른 Mac의 모험은 GitHub 계정으로 불러올 수 있어요."),
             detail: restoreAttempted || store.connectionPhase.needsAttention ? store.syncStatus : nil,
             busy: store.accountOperationInFlight,
             actions: [
-                .init(id: "new", title: "새 모험", enabled: store.canChooseStarter) { startsNewAdventure = true },
-                .init(id: "restore", title: "기존 모험 불러오기") {
+                .init(id: "new", title: L10n.t("새 모험"), enabled: store.canChooseStarter) { startsNewAdventure = true },
+                .init(id: "restore", title: L10n.t("기존 모험 불러오기")) {
                     if store.hasSyncConflict { navigate(to: .account); return }
                     Task {
                         await store.restoreAdventure()
@@ -1050,49 +1053,49 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                         if store.hasSyncConflict { navigate(to: .account) }
                     }
                 },
-                .init(id: "dismiss", title: "나중에") { showsStatus = false }
+                .init(id: "dismiss", title: L10n.t("나중에")) { showsStatus = false }
             ])
         }
     }
 
     @ViewBuilder private func firstPokemonGuide(_ species: String) -> some View {
         if store.isLocalOnly {
-            AdventureChoicePanel(title: "\(LearningText.object(PokemonDisplayName.name(for: species))) 선택했어요!",
-                message: "Claude Code·Codex의 로컬 토큰으로 성장해요.\nClaude·ChatGPT 앱 활동도 성장에 반영해요. 대화 내용이나 앱의 토큰은 수집하지 않아요.",
-                pokemon: species, actions: [.init(id: "start", title: "모험 시작") { store.dismissFirstPokemonGuide() }])
+            AdventureChoicePanel(title: L10n.t("{pokemon|을/를} 선택했어요!", ["pokemon": PokemonDisplayName.name(for: species)]),
+                message: L10n.t("Claude Code·Codex의 로컬 토큰으로 성장해요.\nClaude·ChatGPT 앱 활동도 성장에 반영해요. 대화 내용이나 앱의 토큰은 수집하지 않아요."),
+                pokemon: species, actions: [.init(id: "start", title: L10n.t("모험 시작")) { store.dismissFirstPokemonGuide() }])
         } else {
-        AdventureChoicePanel(title: "\(LearningText.object(PokemonDisplayName.name(for: species))) 선택했어요!",
-            message: "Claude Code나 Codex 작업이 확인되면 펫이 춤춰요.\n그 작업에서 사용한 토큰으로 경험치가 쌓여요.",
-            detail: store.connectionPhase.title + (store.isSignedIn ? " · AI 작업을 시작해 보세요." : " · 로그인하면 온라인 모험을 이어갈 수 있어요."),
+        AdventureChoicePanel(title: L10n.t("{pokemon|을/를} 선택했어요!", ["pokemon": PokemonDisplayName.name(for: species)]),
+            message: L10n.t("Claude Code나 Codex 작업이 확인되면 펫이 춤춰요.\n그 작업에서 사용한 토큰으로 경험치가 쌓여요."),
+            detail: store.connectionPhase.title + (store.isSignedIn ? L10n.t(" · AI 작업을 시작해 보세요.") : L10n.t(" · 로그인하면 온라인 모험을 이어갈 수 있어요.")),
             pokemon: species, busy: store.accountOperationInFlight,
             actions: [
-                .init(id: "connect", title: store.isSignedIn ? "연결 상태 확인" : "GitHub 연결하기") {
+                .init(id: "connect", title: store.isSignedIn ? L10n.t("연결 상태 확인") : L10n.t("GitHub 연결하기")) {
                     if store.isSignedIn { showsConnectionPanel = true }
                     else { Task { await store.signInAndSync() } }
                 },
-                .init(id: "dismiss", title: store.isSignedIn ? "모험 시작" : "나중에") { store.dismissFirstPokemonGuide() }
+                .init(id: "dismiss", title: store.isSignedIn ? L10n.t("모험 시작") : L10n.t("나중에")) { store.dismissFirstPokemonGuide() }
             ])
         }
     }
 
     @ViewBuilder private var connectionPanel: some View {
         if store.isLocalOnly {
-            AdventureChoicePanel(title: "로컬 저장", message: store.connectionIssue ?? "이 Mac에 모험을 저장합니다.",
+            AdventureChoicePanel(title: L10n.t("로컬 저장"), message: store.connectionIssue ?? L10n.t("이 Mac에 모험을 저장합니다."),
                 actions: [
-                    .init(id: "retry", title: "저장 다시 확인") { store.retryLocalSave() },
-                    .init(id: "close", title: "닫기") { showsConnectionPanel = false; store.dismissConnectionIssue() }
+                    .init(id: "retry", title: L10n.t("저장 다시 확인")) { store.retryLocalSave() },
+                    .init(id: "close", title: L10n.t("닫기")) { showsConnectionPanel = false; store.dismissConnectionIssue() }
                 ])
         } else {
         AdventureChoicePanel(title: store.connectionPhase.title,
-            message: store.connectionIssue ?? store.syncStatus ?? "연결과 저장 상태를 확인할 수 있어요.",
-            detail: "다시 확인은 저장 상태만 확인해요. 구매나 배틀 행동을 새로 실행하지 않아요.",
+            message: store.connectionIssue ?? store.syncStatus ?? L10n.t("연결과 저장 상태를 확인할 수 있어요."),
+            detail: L10n.t("다시 확인은 저장 상태만 확인해요. 구매나 배틀 행동을 새로 실행하지 않아요."),
             busy: store.accountOperationInFlight || store.connectionPhase == .checking,
             actions: [
-                .init(id: "account", title: store.hasSyncConflict ? "저장본 선택하기" : "계정 화면") {
+                .init(id: "account", title: store.hasSyncConflict ? L10n.t("저장본 선택하기") : L10n.t("계정 화면")) {
                     showsConnectionPanel = false; store.dismissConnectionIssue(); navigate(to: .account)
                 },
-                .init(id: "retry", title: "다시 확인", enabled: !store.hasSyncConflict) { Task { await store.retryConnection() } },
-                .init(id: "dismiss", title: "닫기") { showsConnectionPanel = false; store.dismissConnectionIssue() }
+                .init(id: "retry", title: L10n.t("다시 확인"), enabled: !store.hasSyncConflict) { Task { await store.retryConnection() } },
+                .init(id: "dismiss", title: L10n.t("닫기")) { showsConnectionPanel = false; store.dismissConnectionIssue() }
             ])
         }
     }
@@ -1102,20 +1105,20 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         if store.game.requiresRosterCapacityResolution(maximumPokemonCount: store.rosterMaximumPokemonCount) {
             Divider()
             if let pending = store.game.pendingCapturedPokemon {
-                Text("새로 잡은 \(LearningText.object(PokemonDisplayName.name(for: pending.name))) 보관하려면 한 마리를 놓아주세요")
+                Text(L10n.t("새로 잡은 {pokemon|을/를} 보관하려면 한 마리를 놓아주세요", ["pokemon": PokemonDisplayName.name(for: pending.name)]))
                     .font(HGSS.font(14, bold: true))
                 HStack {
-                    Button("새 포켓몬 놓아주기", role: .destructive) { rosterReleaseChoice = pending.id }
+                    Button(L10n.t("새 포켓몬 놓아주기"), role: .destructive) { rosterReleaseChoice = pending.id }
                     ForEach(store.game.pokemon) { pokemon in
-                        Button("\(PokemonDisplayName.name(for: pokemon.name)) 교체") { rosterReleaseChoice = pokemon.id }
+                        Button(L10n.t("{pokemon} 교체", ["pokemon": PokemonDisplayName.name(for: pokemon.name)])) { rosterReleaseChoice = pokemon.id }
                             .font(HGSS.font(14))
                     }
                 }
             } else {
-                Text("보유 한도를 초과했습니다. 포켓몬을 선택해 정리해 주세요.")
+                Text(L10n.t("보유 한도를 초과했습니다. 포켓몬을 선택해 정리해 주세요."))
                     .font(HGSS.font(14, bold: true))
                 ForEach(store.game.pokemon) { pokemon in
-                    Button("\(PokemonDisplayName.name(for: pokemon.name)) 놓아주기", role: .destructive) { rosterReleaseChoice = pokemon.id }
+                    Button(L10n.t("{pokemon} 놓아주기", ["pokemon": PokemonDisplayName.name(for: pokemon.name)]), role: .destructive) { rosterReleaseChoice = pokemon.id }
                         .font(HGSS.font(14))
                 }
             }
@@ -1260,7 +1263,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
             .buttonStyle(.plain)
             .disabled(localPlaybackBusy)
-            .accessibilityLabel("\(step.message) 다음")
+            .accessibilityLabel(L10n.t("{message} 다음", ["message": "\(step.message)"]))
         }
         else if let pet = store.localBattleSteps.first?.player ?? battleFrame?.player ?? entranceFrame?.player ?? store.battlePresentation?.player ?? store.game.active,
                 let opponent = store.localBattleSteps.first?.opponent ?? battleFrame?.opponent ?? entranceFrame?.opponent ?? store.battlePresentation?.opponent ?? store.game.battle?.wild ?? store.game.pendingEncounter?.pokemon {
@@ -1281,8 +1284,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                             }
                             .buttonStyle(.plain)
                             .disabled(localPlaybackBusy || store.localBattleSteps.first?.learningMove != nil)
-                            .accessibilityLabel("다음 배틀 대화")
-                            .help("클릭 또는 Enter로 다음 대화")
+                            .accessibilityLabel(L10n.t("다음 배틀 대화"))
+                            .help(L10n.t("클릭 또는 Enter로 다음 대화"))
                         }
                     }
                 .overlay(alignment: .topTrailing) {
@@ -1326,9 +1329,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     spriteView(pet.name, size: 112, maxWidth: 112)
                         .accessibilityLabel(PokemonDisplayName.name(for: pet.name))
                 }
-                Text("다음 만남을 기다리고 있어요")
+                Text(L10n.t("다음 만남을 기다리고 있어요"))
                     .font(HGSS.text())
-                Text("작업을 이어가면 야생 포켓몬을 만날 수 있어요.")
+                Text(L10n.t("작업을 이어가면 야생 포켓몬을 만날 수 있어요."))
                     .font(HGSS.text(.secondary))
                     .multilineTextAlignment(.center)
                 Spacer()
@@ -1652,14 +1655,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             return step.message
         }
         if let frame = battleFrame ?? entranceFrame, !frame.message.isEmpty { return frame.message }
-        if store.gameCommandInFlight { return "잠시 기다려 주세요." }
+        if store.gameCommandInFlight { return L10n.t("잠시 기다려 주세요.") }
         if let feedback = store.battleFeedback { return MoveDisplayName.localizeKnownNames(in: feedback) }
-        if store.battleControlledElsewhere { return "다른 기기에서 배틀 중입니다." }
+        if store.battleControlledElsewhere { return L10n.t("다른 기기에서 배틀 중입니다.") }
         if store.isLocalOnly, store.game.battle != nil, let pet = store.game.active {
             return LocalBattleIdlePresentation.message(for: pet)
         }
-        if store.game.battle != nil { return MoveDisplayName.localizeKnownNames(in: store.game.battle?.log ?? "다음 행동을 선택해 주세요.") }
-        return "야생 포켓몬이 나타났다!"
+        if store.game.battle != nil { return MoveDisplayName.localizeKnownNames(in: store.game.battle?.log ?? L10n.t("다음 행동을 선택해 주세요.")) }
+        return L10n.t("야생 포켓몬이 나타났다!")
     }
 
     private func battleControls(_ pet: GamePokemon) -> some View {
@@ -1673,11 +1676,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             partyCount: displayedBattlePartyCount, opponentPartyCount: store.game.battle?.gym?.remainingCount,
             canAct: !waiting, canFight: pet.hp > 0 && store.game.battle?.awaitsPlayerSwitch != true,
             canRun: store.isLocalOnly || isGymBattle || store.game.activitySyncVersion == 1 || store.game.pendingEncounter != nil,
-            runDisabledReason: "지금은 도망칠 수 없습니다.",
-            runTitle: isGymBattle ? "포기" : "도망",
-            partyHelp: (isGymBattle || store.isLocalOnly) ? "포켓몬을 교대합니다. 자발 교대는 상대 턴을 소비합니다." : "포켓몬 정보를 확인합니다.",
-            unavailableMoveReason: store.isLocalOnly ? "지금은 이 기술을 사용할 수 없습니다." : isGymBattle ? "이 기술은 현재 관장전에서 사용할 수 없습니다." : nil,
-            message: localPlaybackBusy ? "잠시 기다려 주세요" : !store.localBattleSteps.isEmpty ? "대화창 클릭 · Enter 다음" : isBattlePlaying ? "잠시 기다려 주세요" : nil,
+            runDisabledReason: L10n.t("지금은 도망칠 수 없습니다."),
+            runTitle: isGymBattle ? L10n.t("포기") : L10n.t("도망"),
+            partyHelp: (isGymBattle || store.isLocalOnly) ? L10n.t("포켓몬을 교대합니다. 자발 교대는 상대 턴을 소비합니다.") : L10n.t("포켓몬 정보를 확인합니다."),
+            unavailableMoveReason: store.isLocalOnly ? L10n.t("지금은 이 기술을 사용할 수 없습니다.") : isGymBattle ? L10n.t("이 기술은 현재 관장전에서 사용할 수 없습니다.") : nil,
+            message: localPlaybackBusy ? L10n.t("잠시 기다려 주세요") : !store.localBattleSteps.isEmpty ? L10n.t("대화창 클릭 · Enter 다음") : isBattlePlaying ? L10n.t("잠시 기다려 주세요") : nil,
             onFight: { selectBattleFight(pet) },
             onBag: { battleMenu = "bag" },
             onRun: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { store.runAway() } },
@@ -1707,9 +1710,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         HGSSItemBrowser(categories: InventoryCategory.allCases, category: $bagCategory,
             entries: store.game.inventory.items(in: bagCategory).map { item in
                 .init(item: item, detail: "×\(store.game.inventory.quantity(of: item))",
-                    explanation: isGymBattle && item.category == .balls ? "관장 포켓몬은 포획할 수 없습니다." : item.effectDescription,
-                    actionTitle: "사용한다", canAct: item != .ppUp && !(item.category == .balls && (isGymBattle || store.game.battle?.awaitsPlayerSwitch == true)))
-            }, money: nil, notice: nil, emptyMessage: "이 포켓에는 도구가 없습니다.", emptyAction: nil,
+                    explanation: isGymBattle && item.category == .balls ? L10n.t("관장 포켓몬은 포획할 수 없습니다.") : item.effectDescription,
+                    actionTitle: L10n.t("사용한다"), canAct: item != .ppUp && !(item.category == .balls && (isGymBattle || store.game.battle?.awaitsPlayerSwitch == true)))
+            }, money: nil, notice: nil, emptyMessage: L10n.t("이 포켓에는 도구가 없습니다."), emptyAction: nil,
             onCancel: { battleMenu = "main" }) { item in
                 battleMenu = "main"
                 if item.category == .balls { store.throwBall(item) }
@@ -1725,14 +1728,15 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @ViewBuilder private var accountContent: some View {
         if store.isLocalOnly {
             VStack(alignment: .leading, spacing: 16) {
-                Text("이 Mac의 모험").font(HGSS.font(18, bold: true))
-                Text("모험은 이 Mac에 자동으로 저장됩니다.").font(HGSS.font(14))
+                Text(L10n.t("이 Mac의 모험")).font(HGSS.font(18, bold: true))
+                Text(L10n.t("모험은 이 Mac에 자동으로 저장됩니다.")).font(HGSS.font(14))
                 // Manual backup UI is reserved for a later release.
                 // Button("백업 내보내기") { store.exportLocalSave() }
                 // Button("백업 불러오기") { confirmationCursor = 0; showsRestoreConfirmation = true }
                 Text(store.notificationStatus).font(HGSS.font(14))
-                Button("알림 설정") { store.openNotificationSettings() }
+                Button(L10n.t("알림 설정")) { store.openNotificationSettings() }
                 if let message = store.accountMessage { Text(message).font(HGSS.font(14)) }
+                LanguageSettingRow()
             }
         } else {
         // GitHub, account deletion, device sessions and PvP stay hidden in local v0.1.0.
@@ -1743,19 +1747,19 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var rosterReleaseDialogTitle: String {
-        guard let id = rosterReleaseChoice else { return "포켓몬 놓아주기" }
+        guard let id = rosterReleaseChoice else { return L10n.t("포켓몬 놓아주기") }
         if let pending = store.game.pendingCapturedPokemon, id == pending.id {
-            return "새로 잡은 \(LearningText.object(PokemonDisplayName.name(for: pending.name))) 놓아줄까요?"
+            return L10n.t("새로 잡은 {pokemon|을/를} 놓아줄까요?", ["pokemon": PokemonDisplayName.name(for: pending.name)])
         }
-        let name = store.game.pokemon.first(where: { $0.id == id })?.name ?? "포켓몬"
-        return "\(LearningText.object(PokemonDisplayName.name(for: name))) 놓아줄까요?"
+        let name = store.game.pokemon.first(where: { $0.id == id })?.name ?? L10n.t("포켓몬")
+        return L10n.t("{pokemon|을/를} 놓아줄까요?", ["pokemon": PokemonDisplayName.name(for: name)])
     }
 
     private var rosterReleaseActionTitle: String {
-        guard let id = rosterReleaseChoice else { return "놓아주기" }
-        if let pending = store.game.pendingCapturedPokemon, id == pending.id { return "새 포켓몬 놓아주기" }
-        if let pending = store.game.pendingCapturedPokemon { return "기존 포켓몬 놓아주고 \(PokemonDisplayName.name(for: pending.name)) 등록" }
-        return "포켓몬 놓아주기"
+        guard let id = rosterReleaseChoice else { return L10n.t("놓아주기") }
+        if let pending = store.game.pendingCapturedPokemon, id == pending.id { return L10n.t("새 포켓몬 놓아주기") }
+        if let pending = store.game.pendingCapturedPokemon { return L10n.t("기존 포켓몬 놓아주고 {pokemon} 등록", ["pokemon": PokemonDisplayName.name(for: pending.name)]) }
+        return L10n.t("포켓몬 놓아주기")
     }
 
     private var badgeCaseContent: some View {
@@ -1777,25 +1781,25 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 let unlocked = offer.isUnlocked(badgeTier: store.game.gymBadgeTier, petLevel: level)
                 let isFull = store.isLocalOnly && store.game.inventory.quantity(of: offer.item) >= Inventory.maximumQuantity
                 return .init(item: offer.item, detail: "¥\(offer.price)",
-                    explanation: "보유 ×\(store.game.inventory.quantity(of: offer.item)) · 구입 조건: 배지 \(offer.requiredBadgeTier)개, Lv.\(offer.requiredPetLevel)",
-                    actionTitle: !unlocked ? "잠김" : isFull ? "최대 보유" : "1개 구입", canAct: unlocked && !isFull && !store.gameCommandInFlight)
+                    explanation: L10n.t("보유 ×{quantity} · 구입 조건: 배지 {requiredBadgeTier}개, Lv.{requiredPetLevel}", ["quantity": "\(store.game.inventory.quantity(of: offer.item))", "requiredBadgeTier": "\(offer.requiredBadgeTier)", "requiredPetLevel": "\(offer.requiredPetLevel)"]),
+                    actionTitle: !unlocked ? L10n.t("잠김") : isFull ? L10n.t("최대 보유") : L10n.t("1개 구입"), canAct: unlocked && !isFull && !store.gameCommandInFlight)
             },
             money: store.game.money, notice: shopNotice,
-            emptyMessage: "상품을 불러오지 못했습니다. 다시 시도해 주세요.",
+            emptyMessage: L10n.t("상품을 불러오지 못했습니다. 다시 시도해 주세요."),
             emptyAction: nil, onCancel: { showsMainMenu = true }
         ) { item in
             guard let offer = offers.first(where: { $0.item == item }) else { return }
             if store.isLocalOnly && store.game.inventory.quantity(of: item) >= Inventory.maximumQuantity {
-                shopNotice = "\(item.displayName)은(는) 최대 \(Inventory.maximumQuantity)개까지 가질 수 있습니다."
+                shopNotice = L10n.t("{item}은(는) 최대 {maximumQuantity}개까지 가질 수 있습니다.", ["item": item.displayName, "maximumQuantity": "\(Inventory.maximumQuantity)"])
             } else if store.game.money < offer.price {
-                shopNotice = "잔액이 부족합니다. 필요한 금액: ¥\(offer.price)"
+                shopNotice = L10n.t("잔액이 부족합니다. 필요한 금액: ¥{price}", ["price": "\(offer.price)"])
             } else {
                 store.purchase(item)
-                shopNotice = store.isLocalOnly ? (store.connectionIssue ?? store.game.message) : "\(item.displayName) 구매를 요청했습니다."
+                shopNotice = store.isLocalOnly ? (store.connectionIssue ?? store.game.message) : L10n.t("{item} 구매를 요청했습니다.", ["item": item.displayName])
             }
         }
         .onChange(of: storeCategory) { _, _ in shopNotice = nil }
-        .accessibilityLabel("프렌들리숍, 보유 금액 \(store.game.money)엔")
+        .accessibilityLabel(L10n.t("프렌들리숍, 보유 금액 {money}엔", ["money": "\(store.game.money)"]))
     }
 
     private var bagContent: some View {
@@ -1808,11 +1812,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 entries: store.game.inventory.items(in: category).map { item in
                     .init(item: item, detail: "×\(store.game.inventory.quantity(of: item))",
                         explanation: item.effectDescription,
-                        actionTitle: item.category == .balls ? "배틀용" : "사용한다",
+                        actionTitle: item.category == .balls ? L10n.t("배틀용") : L10n.t("사용한다"),
                         canAct: item.category != .balls)
                 },
                 money: nil, notice: nil,
-                emptyMessage: "이 포켓에는 도구가 없습니다. 프렌들리숍에서 구입할 수 있습니다.",
+                emptyMessage: L10n.t("이 포켓에는 도구가 없습니다. 프렌들리숍에서 구입할 수 있습니다."),
                 emptyAction: { destination = .store; storeCategory = category },
                 onCancel: { showsMainMenu = true }
             ) { selectedRecoveryItem = $0 }
@@ -1827,7 +1831,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private func evolutionScene(_ evolution: PendingEvolution) -> some View {
         VStack(spacing: 12) {
-            Text("오잉..? \(PokemonDisplayName.name(for: evolution.sourceSpeciesName))의 상태가...!")
+            Text(L10n.t("오잉..? {pokemon}의 상태가...!", ["pokemon": PokemonDisplayName.name(for: evolution.sourceSpeciesName)]))
                 .font(.system(size: 12, weight: .bold, design: .monospaced))
                 .foregroundStyle(.black)
             ZStack {
@@ -1851,7 +1855,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
             .frame(height: 155)
             .clipShape(HGSSFrame(radius: HGSS.Radius.panel))
-            Button("진화 취소  ⌘C") { cancelEvolution() }
+            Button(L10n.t("진화 취소  ⌘C")) { cancelEvolution() }
                 .keyboardShortcut("c", modifiers: .command)
         }
         .padding(10)
@@ -1862,7 +1866,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private func evolutionCompletionScene(_ name: String) -> some View {
         VStack(spacing: 12) {
-            Text("축하합니다!")
+            Text(L10n.t("축하합니다!"))
                 .font(.system(size: 14, weight: .black, design: .monospaced))
                 .foregroundStyle(.black)
             ZStack {
@@ -1888,10 +1892,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
             .frame(height: 155)
             .clipShape(HGSSFrame(radius: HGSS.Radius.panel))
-            Text("\(LearningText.direction(PokemonDisplayName.name(for: name))) 진화했습니다!")
+            Text(L10n.t("{pokemon|으로/로} 진화했습니다!", ["pokemon": PokemonDisplayName.name(for: name)]))
                 .font(.system(size: 12, weight: .bold, design: .monospaced))
                 .foregroundStyle(.black)
-            Button("확인") {
+            Button(L10n.t("확인")) {
                 completedEvolutionName = nil
                 showsPetCompletionEffect = false
                 showsStatus = false

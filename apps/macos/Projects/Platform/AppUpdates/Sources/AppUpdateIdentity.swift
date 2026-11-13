@@ -1,3 +1,4 @@
+import PetDomain
 import Foundation
 
 public struct AppUpdateIdentity: Sendable {
@@ -13,7 +14,7 @@ public struct AppUpdateIdentity: Sendable {
         let architecture = "x86_64"
         #endif
         return Self(build: Int64(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0") ?? 0,
-                    version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "개발 버전",
+                    version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? L10n.t("개발 버전"),
                     osVersion: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)", architecture: architecture)
     }
     public init(build: Int64, version: String, osVersion: String, architecture: String) {

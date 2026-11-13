@@ -258,13 +258,13 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         encounterXP = 0
         let species = LocalWildEncounterPolicy.species(for: Int.random(in: 0..<LocalWildEncounterPolicy.totalWeight))
         pendingEncounter = WildEncounter(pokemon: GamePokemon(species: species.name, level: max(2, active.progression.profile.level - 1)), createdAt: now, analyticsID: UUID())
-        message = "야생 \(LearningText.nominative(PokemonDisplayName.name(for: species.name))) 나타났다!"
+        message = L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": PokemonDisplayName.name(for: species.name)])
         return true
     }
 
     public mutating func startBattle(maximumPokemonCount: Int = Self.maximumPokemonCount) {
         guard !requiresRosterCapacityResolution(maximumPokemonCount: maximumPokemonCount), let encounter = pendingEncounter else { return }
-        battle = BattleState(wild: encounter.pokemon, log: "야생 \(LearningText.nominative(PokemonDisplayName.name(for: encounter.pokemon.name))) 나타났다!")
+        battle = BattleState(wild: encounter.pokemon, log: L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": PokemonDisplayName.name(for: encounter.pokemon.name)]))
         battle?.experienceParticipantIDs = activeID.map { Set([$0]) } ?? []
         pendingEncounter = nil
     }
@@ -284,7 +284,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         let power = pokemon[index].moves[slot].power
         let damage = max(1, (2 * level / 5 + 2) * power / 50 + 2)
         battle.wild.hp = max(0, battle.wild.hp - damage)
-        battle.log = "\(PokemonDisplayName.name(for: pokemon[index].name))의 \(MoveDisplayName.name(for: pokemon[index].moves[slot]))!"
+        battle.log = L10n.t("{pokemon}의 {move}!", ["pokemon": PokemonDisplayName.name(for: pokemon[index].name), "move": MoveDisplayName.name(for: pokemon[index].moves[slot])])
         if battle.wild.hp == 0 {
             money += max(50, battle.wild.progression.profile.level * 20)
             battle.log = "Victory! The wild Pokémon fainted."
@@ -320,11 +320,11 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             self.battle = nil
             lastResolvedAt = now
             message = pokemon.count == maximumPokemonCount && pendingCapturedPokemon != nil
-                ? "\(LearningText.object(PokemonDisplayName.name(for: caught.name))) 잡았다! 함께하려면 포켓몬 한 마리를 놓아주세요."
-                : "\(LearningText.direction(ball.displayName)) \(LearningText.object(PokemonDisplayName.name(for: caught.name))) 잡았다!"
+                ? L10n.t("{pokemon|을/를} 잡았다! 함께하려면 포켓몬 한 마리를 놓아주세요.", ["pokemon": PokemonDisplayName.name(for: caught.name)])
+                : L10n.t("{ball|으로/로} {pokemon|을/를} 잡았다!", ["ball": ball.displayName, "pokemon": PokemonDisplayName.name(for: caught.name)])
             return resolution
         }
-        battle.log = "\(LearningText.nominative(ball.displayName)) \(resolution.shakes)번 흔들렸다. \(LearningText.nominative(PokemonDisplayName.name(for: battle.wild.name))) 볼에서 나왔다!"
+        battle.log = L10n.t("{ball|이/가} {shakes}번 흔들렸다. {pokemon|이/가} 볼에서 나왔다!", ["ball": ball.displayName, "shakes": "\(resolution.shakes)", "pokemon": PokemonDisplayName.name(for: battle.wild.name)])
         if resolveOpponentTurn(&battle, activeIndex: index, now: now) { return resolution }
         self.battle = battle
         return resolution
@@ -334,7 +334,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         if let pending = pendingCapturedPokemon {
             if id == pending.id {
                 pendingCapturedPokemon = nil
-                message = "새로 잡은 \(LearningText.object(PokemonDisplayName.name(for: pending.name))) 놓아주었다."
+                message = L10n.t("새로 잡은 {pokemon|을/를} 놓아주었다.", ["pokemon": PokemonDisplayName.name(for: pending.name)])
                 return
             }
             guard pokemon.count == maximumPokemonCount,
@@ -343,7 +343,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             pokemon.append(pending)
             if activeID == released.id { activeID = pending.id }
             pendingCapturedPokemon = nil
-            message = "\(LearningText.object(PokemonDisplayName.name(for: released.name))) 놓아주고 \(LearningText.comitative(PokemonDisplayName.name(for: pending.name))) 함께하기로 했다."
+            message = L10n.t("{pokemon|을/를} 놓아주고 {pokemon2|과/와} 함께하기로 했다.", ["pokemon": PokemonDisplayName.name(for: released.name), "pokemon2": PokemonDisplayName.name(for: pending.name)])
             return
         }
 
@@ -352,7 +352,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
               let index = pokemon.firstIndex(where: { $0.id == id }) else { return }
         let released = pokemon.remove(at: index)
         if activeID == released.id { activeID = pokemon.first?.id }
-        message = "\(LearningText.object(PokemonDisplayName.name(for: released.name))) 놓아주었다."
+        message = L10n.t("{pokemon|을/를} 놓아주었다.", ["pokemon": PokemonDisplayName.name(for: released.name)])
     }
 
     public mutating func resolveVictory(capture: Bool, now: Date = Date()) {
@@ -371,7 +371,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
               inventory.quantity(of: item) < Inventory.maximumQuantity else { return false }
         money -= offer.price
         inventory.add(item)
-        message = "Bought \(item.displayName)!"
+        message = L10n.t("{item|을/를} 구입했습니다.", ["item": item.displayName])
         return true
     }
 
@@ -390,7 +390,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         if battle != nil { return useBattleItem(item, moveSlot: moveSlot, now: now) }
         guard let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return false }
         if applyRecoveryItem(item, to: index, moveSlot: moveSlot) {
-            message = "\(LearningText.object(item.displayName)) 사용했다."
+            message = L10n.t("{item|을/를} 사용했다.", ["item": item.displayName])
             return true
         }
         guard item == .ppUp,
@@ -399,7 +399,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
               inventory.quantity(of: item) > 0,
               pokemon[index].moves[slot].applyPPUp() else { return false }
         _ = inventory.consume(item)
-        message = "\(MoveDisplayName.name(for: pokemon[index].moves[slot]))의 최대 PP가 늘어났다."
+        message = L10n.t("{move}의 최대 PP가 늘어났다.", ["move": MoveDisplayName.name(for: pokemon[index].moves[slot])])
         return true
     }
 
@@ -408,7 +408,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         guard var battle, battle.wild.hp > 0,
               let index = pokemon.firstIndex(where: { $0.id == activeID }),
               applyRecoveryItem(item, to: index, moveSlot: moveSlot) else { return false }
-        battle.log = "\(LearningText.object(item.displayName)) 사용했다!"
+        battle.log = L10n.t("{item|을/를} 사용했다!", ["item": item.displayName])
         if resolveOpponentTurn(&battle, activeIndex: index, now: now) { return true }
         self.battle = battle
         return true
@@ -420,7 +420,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         guard !serverAuthority, result.outcome == .victory,
               let expected = GymBadge.next(after: earnedGymBadges.count), expected == result.badge else { return false }
         earnedGymBadges.append(EarnedGymBadge(badge: result.badge, earnedAt: result.resolvedAt))
-        message = "Earned the \(result.badge.displayName)!"
+        message = L10n.t("{badge|을/를} 받았다!", ["badge": result.badge.displayName])
         return true
     }
 
@@ -532,14 +532,14 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             var random = LocalBattleRandom(state: 0)
             pokemon[index].refreshLocalStats(random: &random)
         }
-        message = "축하합니다! \(LearningText.direction(PokemonDisplayName.name(for: pokemon[index].name))) 진화했습니다!"
+        message = L10n.t("축하합니다! {pokemon|으로/로} 진화했습니다!", ["pokemon": PokemonDisplayName.name(for: pokemon[index].name)])
     }
 
     public mutating func cancelEvolution() {
         guard let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return }
         guard pokemon[index].progression.pendingEvolution != nil else { return }
         _ = pokemon[index].progression.cancelPendingEvolution()
-        message = "진화를 멈췄습니다."
+        message = L10n.t("진화를 멈췄습니다.")
     }
 }
 
@@ -618,7 +618,7 @@ extension TrainerGame {
         legendaryEncounterCount = uncaught.isEmpty || category == "L" ? 0 : legendaryEncounterCount + 1
         pendingEncounter = WildEncounter(pokemon: wild, createdAt: now, analyticsID: UUID())
         encounterXP = 0; encounterProgressRemainder = 0
-        message = "야생 \(LearningText.nominative(PokemonDisplayName.name(for: wild.name))) 나타났다!"
+        message = L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": PokemonDisplayName.name(for: wild.name)])
         return true
     }
 
@@ -632,7 +632,7 @@ extension TrainerGame {
             battle?.localRandomState = seed
             battle?.rulesVersion = "local-battle-v1"
             if let wild = battle?.wild {
-                message = "야생 \(LearningText.nominative(PokemonDisplayName.name(for: wild.name))) 나타났다!"
+                message = L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": PokemonDisplayName.name(for: wild.name)])
                 battle?.log = message
             }
             if var current = battle {
@@ -661,7 +661,7 @@ extension TrainerGame {
                 return pet
             }
             let opponent = opponents.removeFirst()
-            var next = BattleState(wild: opponent, log: "\(LearningText.comitative(badge.leaderName))의 배틀 시작!")
+            var next = BattleState(wild: opponent, log: L10n.t("{leaderName|과/와}의 배틀 시작!", ["leaderName": badge.leaderName]))
             next.gym = GymChallenge(gymId: badge.rawValue, remainingOpponents: opponents, opponentCount: opponents.count + 1)
             next.localRandomState = random.state; next.rulesVersion = "local-battle-v1"
             next.experienceParticipantIDs = activeID.map { Set([$0]) } ?? []
@@ -674,9 +674,9 @@ extension TrainerGame {
             let batonPass = current.pendingPlayerSwitch == "baton-pass"
             let batonOpponentActed = current.playerConditions?["baton-opponent-acted"] == 1
             if !forced, current.playerConditions?["ingrain"] != nil || current.playerConditions?["trap"] != nil || current.playerConditions?["mean-look"] != nil {
-                message = "지금은 교대할 수 없습니다."; return
+                message = L10n.t("지금은 교대할 수 없습니다."); return
             }
-            if !forced, let outgoing = active, LocalAbilityLifecycle.trapped(outgoing, by: current.wild) { message = "상대의 특성 때문에 교대할 수 없습니다."; return }
+            if !forced, let outgoing = active, LocalAbilityLifecycle.trapped(outgoing, by: current.wild) { message = L10n.t("상대의 특성 때문에 교대할 수 없습니다."); return }
             prepareLocalBattleContext(&current)
             var pursuitIntercepted = false
             if !forced, let oldIndex = pokemon.firstIndex(where: { $0.id == activeID }) {
@@ -689,7 +689,7 @@ extension TrainerGame {
             if let oldIndex = pokemon.firstIndex(where: { $0.id == activeID }), LocalAbilityLifecycle.effective(pokemon[oldIndex], conditions: current.playerConditions ?? [:]) == "natural-cure" { pokemon[oldIndex].status = nil }
             if !batonPass, let outgoing = active, outgoing.hp > 0 {
                 onStep(.init(player: outgoing, opponent: current.wild,
-                    message: "잘했어! \(PokemonDisplayName.name(for: outgoing.name)), 돌아와!", gymID: current.gym?.gymId,
+                    message: L10n.t("잘했어! {pokemon}, 돌아와!", ["pokemon": PokemonDisplayName.name(for: outgoing.name)]), gymID: current.gym?.gymId,
                     pokemonTransition: .init(kind: .recall, isPlayer: true, ball: outgoing.captureBall ?? .pokeBall)))
             }
             if let oldIndex = pokemon.firstIndex(where: { $0.id == activeID }) { pokemon[oldIndex].restoreTemporaryBattleForm() }
@@ -704,7 +704,7 @@ extension TrainerGame {
             current.playerConditions = batonPass ? LocalAdvancedControlEffects.afterBatonPass(current.playerConditions) : LocalMoveEffects.afterSwitch(current.playerConditions)
             if healingWish { current.playerConditions?["healing-wish"] = 1 }
             pokemon[index].battleSubstitute = current.playerConditions?["substitute-hp"] != nil
-            current.log = "\(PokemonDisplayName.name(for: pokemon[index].name)), 나와라!"
+            current.log = L10n.t("{pokemon}, 나와라!", ["pokemon": PokemonDisplayName.name(for: pokemon[index].name)])
             onStep(.init(player:pokemon[index],opponent:current.wild,message:current.log,gymID:current.gym?.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: true, ball: pokemon[index].captureBall ?? .pokeBall)))
             applyLocalEntry(to:index,in:&current,onStep:onStep)
             if pokemon[index].hp > 0, !forced || batonPass && !batonOpponentActed {
@@ -714,15 +714,15 @@ extension TrainerGame {
             }
             battle = current; finishLocalTurn(now: now, onStep: onStep)
         case "forfeitGym", "runAway":
-            if battle?.gym != nil && action == "runAway" { message = "관장전에서는 도망칠 수 없습니다."; return }
+            if battle?.gym != nil && action == "runAway" { message = L10n.t("관장전에서는 도망칠 수 없습니다."); return }
             if action == "runAway", active?.ability?.identifier != "run-away", battle?.playerConditions?["ingrain"] != nil || battle?.playerConditions?["trap"] != nil || battle?.playerConditions?["mean-look"] != nil {
-                message = "지금은 도망칠 수 없습니다."; return
+                message = L10n.t("지금은 도망칠 수 없습니다."); return
             }
-            if action == "runAway", let active, let target = battle?.wild, active.ability?.identifier != "run-away", LocalAbilityLifecycle.trapped(active, by: target) { message = "상대의 특성 때문에 도망칠 수 없습니다."; return }
+            if action == "runAway", let active, let target = battle?.wild, active.ability?.identifier != "run-away", LocalAbilityLifecycle.trapped(active, by: target) { message = L10n.t("상대의 특성 때문에 도망칠 수 없습니다."); return }
             guard battle != nil || pendingEncounter != nil else { return }
             restoreLocalBattleParty(battle)
             battle = nil; pendingEncounter = nil; encounterXP = 0; lastResolvedAt = now
-            message = action == "forfeitGym" ? "체육관 도전을 마쳤습니다." : "무사히 도망쳤다!"
+            message = action == "forfeitGym" ? L10n.t("체육관 도전을 마쳤습니다.") : L10n.t("무사히 도망쳤다!")
         case "strike":
             guard var current = battle, current.wild.hp > 0, !current.awaitsPlayerSwitch,
                   let index = pokemon.firstIndex(where: { $0.id == activeID && $0.hp > 0 }) else { return }
@@ -735,7 +735,7 @@ extension TrainerGame {
             case .recharge: slot = nil
             case nil: slot = available.isEmpty ? nil : item.flatMap(Int.init)
             }
-            if forcedAction == nil, !available.isEmpty && (slot == nil || !available.contains(slot!)) { message = "이 기술은 현재 사용할 수 없습니다."; return }
+            if forcedAction == nil, !available.isEmpty && (slot == nil || !available.contains(slot!)) { message = L10n.t("이 기술은 현재 사용할 수 없습니다."); return }
             registerActiveExperienceParticipant(in: &current)
             prepareLocalBattleContext(&current)
             LocalCombat.turn(player: &pokemon[index], battle: &current, slot: slot, onStep: onStep)
@@ -761,7 +761,7 @@ extension TrainerGame {
                 if let dex = current.wild.serverStats?.dexNumber, !caughtSpecies.contains(dex) {
                     caughtSpecies.append(dex)
                     onStep(.init(player: pokemon[index], opponent: current.wild,
-                        message: "\(PokemonDisplayName.name(for: current.wild.name))의 데이터가 새로\n포켓몬 도감에 등록됩니다!", opponentCaptured: true))
+                        message: L10n.t("{pokemon}의 데이터가 새로\n포켓몬 도감에 등록됩니다!", ["pokemon": PokemonDisplayName.name(for: current.wild.name)]), opponentCaptured: true))
                 }
                 money += max(50, current.wild.progression.profile.level * 20)
                 var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? seed)
@@ -775,18 +775,18 @@ extension TrainerGame {
             }
         case "purchase":
             guard battle == nil, let value = item.flatMap(InventoryItem.init(rawValue:)) else { return }
-            message = purchase(value) ? "\(LearningText.object(value.displayName)) 구입했습니다." : "잔액이 부족하거나 아직 구입할 수 없는 도구입니다."
+            message = purchase(value) ? L10n.t("{item|을/를} 구입했습니다.", ["item": value.displayName]) : L10n.t("잔액이 부족하거나 아직 구입할 수 없는 도구입니다.")
         case "useItem":
             guard let value = item.flatMap(InventoryItem.init(rawValue:)), value.category != .balls,
                   let index = pokemon.firstIndex(where: { $0.id == (pokemonID ?? activeID) }),
                   battle?.awaitsPlayerSwitch != true,
                   pokemon[index].localRecoveryReason(value, moveSlot: moveSlot) == nil,
-                  inventory.quantity(of: value) > 0 else { message = "사용해도 효과가 없습니다."; return }
+                  inventory.quantity(of: value) > 0 else { message = L10n.t("사용해도 효과가 없습니다."); return }
             if value == .ppUp {
                 guard battle == nil, let moveSlot, pokemon[index].moves[moveSlot].applyPPUp() else { return }
                 _ = inventory.consume(value)
             } else { guard applyRecoveryItem(value, to: index, moveSlot: moveSlot) else { return } }
-            message = "\(PokemonDisplayName.name(for: pokemon[index].name))에게 \(LearningText.object(value.displayName)) 사용했다!"
+            message = L10n.t("{pokemon}에게 {item|을/를} 사용했다!", ["pokemon": PokemonDisplayName.name(for: pokemon[index].name), "item": value.displayName])
             if var current = battle, let activeIndex = pokemon.firstIndex(where: { $0.id == activeID }) {
                 current.log = message
                 prepareLocalBattleContext(&current)
@@ -794,12 +794,12 @@ extension TrainerGame {
                 battle = current; finishLocalTurn(now: now, onStep: onStep)
             }
         case "rest":
-            guard battle == nil, lastFreeRestAt.map({ now.timeIntervalSince($0) >= 1_200 }) ?? true else { message = "아직 쉴 수 없습니다."; return }
+            guard battle == nil, lastFreeRestAt.map({ now.timeIntervalSince($0) >= 1_200 }) ?? true else { message = L10n.t("아직 쉴 수 없습니다."); return }
             for index in pokemon.indices {
                 pokemon[index].hp = pokemon[index].maxHP; pokemon[index].status = nil
                 for slot in pokemon[index].moves.indices { pokemon[index].moves[slot].pp = pokemon[index].moves[slot].maxPP }
             }
-            lastFreeRestAt = now; message = "포켓몬이 모두 건강해졌습니다!"
+            lastFreeRestAt = now; message = L10n.t("포켓몬이 모두 건강해졌습니다!")
         case "resumeEntry":
             guard var current = battle else { return }
             applyLocalEntryAbilities(&current, onStep: onStep)
@@ -836,7 +836,7 @@ extension TrainerGame {
         if pokemon[index].hp > 0, conditions.removeValue(forKey:"healing-wish") != nil {
             let before = pokemon[index].hp
             pokemon[index].hp = pokemon[index].maxHP; pokemon[index].status = nil
-            onStep(.init(player:pokemon[index],opponent:current.wild,message:"치유소원이 이루어졌다!",gymID:current.gym?.gymId,initialPlayerHP:before,initialOpponentHP:current.wild.hp))
+            onStep(.init(player:pokemon[index],opponent:current.wild,message:L10n.t("치유소원이 이루어졌다!"),gymID:current.gym?.gymId,initialPlayerHP:before,initialOpponentHP:current.wild.hp))
         }
         current.playerConditions = conditions
         applyLocalEntryAbilities(&current, onStep: onStep)
@@ -851,7 +851,7 @@ extension TrainerGame {
         if current.wild.hp > 0, conditions.removeValue(forKey:"healing-wish") != nil {
             let before = current.wild.hp
             current.wild.hp = current.wild.maxHP; current.wild.status = nil
-            onStep(.init(player:active,opponent:current.wild,message:"치유소원이 이루어졌다!",gymID:current.gym?.gymId,initialPlayerHP:active.hp,initialOpponentHP:before))
+            onStep(.init(player:active,opponent:current.wild,message:L10n.t("치유소원이 이루어졌다!"),gymID:current.gym?.gymId,initialPlayerHP:active.hp,initialOpponentHP:before))
         }
         current.opponentConditions = conditions
         applyLocalEntryAbilities(&current, onStep: onStep)
@@ -900,7 +900,7 @@ extension TrainerGame {
         let participantIDs = battle.experienceParticipantIDs ?? []
         let participants = pokemon.indices.filter { pokemon[$0].hp > 0 && participantIDs.contains(pokemon[$0].id) }
         let defeatedName = PokemonDisplayName.name(for: battle.wild.name)
-        onStep(.init(player: active, opponent: battle.wild, message: "\(LearningText.subject(defeatedName)) 쓰러졌다!", gymID: battle.gym?.gymId, faintedSideIsPlayer: false))
+        onStep(.init(player: active, opponent: battle.wild, message: L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": defeatedName]), gymID: battle.gym?.gymId, faintedSideIsPlayer: false))
         guard let dex = battle.wild.serverStats?.dexNumber ?? KantoSpecies.species(named: battle.wild.name)?.dexNumber else { return }
         let amount = BattleExperiencePolicy.share(defeatedDex: dex, level: battle.wild.progression.profile.level, isTrainer: battle.gym != nil, participants: participants.count)
         for index in participants {
@@ -930,7 +930,7 @@ extension TrainerGame {
                 let segment = BattleExperienceAward(pokemonID: award.pokemonID, rawExperience: announced ? 0 : award.rawExperience,
                     initialNormalizedExperience: previousExperience, finalNormalizedExperience: experience,
                     initialLevel: previousLevel, finalLevel: level)
-                let message = announced ? "" : "\(LearningText.subject(name))\n\(award.rawExperience)의 경험치를 얻었다!"
+                let message = announced ? "" : L10n.t("{name|은/는}\n{experience}의 경험치를 얻었다!", ["name": name, "experience": "\(award.rawExperience)"])
                 onStep(.init(player: displayedActive, opponent: battle.wild, message: message, gymID: battle.gym?.gymId,
                     experienceAward: segment, experienceRecipient: recipient(at: level, experience: experience)))
                 announced = true; previousExperience = experience; previousLevel = level
@@ -938,7 +938,7 @@ extension TrainerGame {
             if award.finalLevel > award.initialLevel {
                 for level in (award.initialLevel + 1)...award.finalLevel {
                     experiencePage(through: level * 100, level: level)
-                    let message = "\(LearningText.subject(name))\n레벨 \(LearningText.nominative(String(level))) 되었다!"
+                    let message = L10n.t("{name|은/는}\n레벨 {level|이/가} 되었다!", ["name": name, "level": "\(String(level))"])
                     onStep(.init(player: displayedActive, opponent: battle.wild, message: message, gymID: battle.gym?.gymId,
                         experienceRecipient: recipient(at: level, experience: level * 100), experienceDisplayLevel: level))
                     for totals in [false, true] {
@@ -987,7 +987,7 @@ extension TrainerGame {
         guard playerForced || opponentForced || opponentBaton else { return false }
         if current.gym == nil {
             battle = nil; lastResolvedAt = now
-            message = "배틀을 마쳤다!"; return true
+            message = L10n.t("배틀을 마쳤다!"); return true
         }
         var random = LocalBattleRandom(state: current.localRandomState ?? 0)
         if playerForced {
@@ -1002,7 +1002,7 @@ extension TrainerGame {
             activeID = pokemon[next].id
             current.playerStages = [:]; current.playerConditions = LocalMoveEffects.afterSwitch(current.playerConditions)
             registerActiveExperienceParticipant(in: &current)
-            onStep(.init(player: pokemon[next],opponent:current.wild,message:"\(PokemonDisplayName.name(for:pokemon[next].name)), 나와라!",gymID:current.gym?.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: true, ball: pokemon[next].captureBall ?? .pokeBall)))
+            onStep(.init(player: pokemon[next],opponent:current.wild,message:L10n.t("{pokemon}, 나와라!", ["pokemon": PokemonDisplayName.name(for:pokemon[next].name)]),gymID:current.gym?.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: true, ball: pokemon[next].captureBall ?? .pokeBall)))
             applyLocalEntry(to:next,in:&current,onStep:onStep)
         }
         if opponentForced || opponentBaton, var gym = current.gym {
@@ -1022,7 +1022,7 @@ extension TrainerGame {
             current.experienceParticipantIDs = current.experienceParticipantsByOpponent?[current.wild.id] ?? []
             registerActiveExperienceParticipant(in: &current)
             current.wild.battleSubstitute = current.opponentConditions?["substitute-hp"] != nil
-            current.log = "\(LearningText.nominative(PokemonDisplayName.name(for:current.wild.name))) 나왔다!"
+            current.log = L10n.t("{pokemon|이/가} 나왔다!", ["pokemon": PokemonDisplayName.name(for:current.wild.name)])
             if let active { onStep(.init(player:active,opponent:current.wild,message:current.log,gymID:gym.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: false, ball: current.wild.captureBall ?? .pokeBall))) }
             applyLocalOpponentEntry(&current,onStep:onStep)
         }
@@ -1041,20 +1041,20 @@ extension TrainerGame {
             onStep(.init(player: outgoing, opponent: current.wild, message: text, gymID: gymID, defeatStage: stage))
         }
         onStep(.init(player: outgoing, opponent: current.wild,
-            message: "\(LearningText.subject(PokemonDisplayName.name(for: outgoing.name))) 쓰러졌다!",
+            message: L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(for: outgoing.name)]),
             gymID: gymID, faintedSideIsPlayer: true))
-        page("더 이상 싸울 수 있는 포켓몬이 없다!")
+        page(L10n.t("더 이상 싸울 수 있는 포켓몬이 없다!"))
         let loss = LocalDefeatPolicy.moneyLoss(highestLevel: pokemon.map { $0.progression.profile.level }.max() ?? 1,
             badges: gymBadgeTier, money: money)
         money -= loss
         if loss > 0 {
-            page(gymID == nil ? "당황해서\n¥\(LearningText.object(String(loss))) 떨어뜨렸다!" : "상금으로 ¥\(LearningText.object(String(loss))) 건네주었다!")
+            page(gymID == nil ? L10n.t("당황해서\n¥{loss|을/를} 떨어뜨렸다!", ["loss": "\(String(loss))"]) : L10n.t("상금으로 ¥{loss|을/를} 건네주었다!", ["loss": "\(String(loss))"]))
         }
         page("…… ……")
         page("…… ……", stage: .sceneFade)
-        page("눈앞이 깜깜해졌다!", stage: .blackout)
-        page("눈앞이 깜깜해졌다!", stage: .exitFade)
-        let rescue = "상처 입고 쓰러진\n포켓몬을 보호하며\n포켓몬센터로\n서둘러 돌아왔다…"
+        page(L10n.t("눈앞이 깜깜해졌다!"), stage: .blackout)
+        page(L10n.t("눈앞이 깜깜해졌다!"), stage: .exitFade)
+        let rescue = L10n.t("상처 입고 쓰러진\n포켓몬을 보호하며\n포켓몬센터로\n서둘러 돌아왔다…")
         page(rescue, stage: .rescue)
         page(rescue, stage: .rescueExit)
         restoreLocalBattleParty(current)
@@ -1066,7 +1066,7 @@ extension TrainerGame {
         }
         battle = nil; pendingEncounter = nil; encounterXP = 0; encounterProgressRemainder = 0
         lastResolvedAt = now
-        message = "포켓몬의 체력이\n모두 회복되었다!"
+        message = L10n.t("포켓몬의 체력이\n모두 회복되었다!")
         if let recovered = active {
             onStep(.init(player: recovered, opponent: current.wild, message: message, gymID: gymID, defeatStage: .recovered))
         }
@@ -1090,11 +1090,11 @@ extension TrainerGame {
         guard let active else { return }
         if current.playerConditions?["escaped"] != nil || current.opponentConditions?["escaped"] != nil {
             battle = nil; lastResolvedAt = now
-            message = current.log.components(separatedBy: "\n").last ?? "무사히 도망쳤다!"
+            message = current.log.components(separatedBy: "\n").last ?? L10n.t("무사히 도망쳤다!")
             return
         }
         if active.hp <= 0, pokemon.contains(where: { $0.hp > 0 }) {
-            onStep(.init(player:active,opponent:current.wild,message:"\(LearningText.subject(PokemonDisplayName.name(for:active.name))) 쓰러졌다!",gymID:current.gym?.gymId,faintedSideIsPlayer:true))
+            onStep(.init(player:active,opponent:current.wild,message:L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(for:active.name)]),gymID:current.gym?.gymId,faintedSideIsPlayer:true))
             if current.wild.hp > 0 {
                 current.pendingPlayerSwitch = "faint"; current.gym?.awaitingSwitch = true
                 battle = current
@@ -1112,7 +1112,7 @@ extension TrainerGame {
                 let healingWish = current.opponentConditions?["healing-wish"] != nil
                 current.wild = gym.remainingOpponents.removeFirst()
                 current.gym = gym; current.opponentStages = [:]; current.opponentConditions = LocalMoveEffects.afterSwitch(current.opponentConditions)
-                current.log = "\(LearningText.nominative(PokemonDisplayName.name(for: current.wild.name))) 나왔다!"
+                current.log = L10n.t("{pokemon|이/가} 나왔다!", ["pokemon": PokemonDisplayName.name(for: current.wild.name)])
                 if healingWish { current.opponentConditions?["healing-wish"] = 1 }
                 onStep(.init(player:active,opponent:current.wild,message:current.log,gymID:gym.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: false, ball: current.wild.captureBall ?? .pokeBall)))
                 applyLocalOpponentEntry(&current,onStep:onStep)
@@ -1131,7 +1131,7 @@ extension TrainerGame {
                     money = min(Self.maximumMoney, money + prize)
                     // HGSS BattleWin: trainer acknowledgement -> prize -> field badge dialogue.
                     // Korean payout wording checked against HGSS footage; omit the absent player name.
-                    message = "\(badge.leaderName)에게 승리했다!\n\(badge.victoryDialogue)\n상금으로 \(prize)원을 손에 넣었다!\n\(LearningText.object(badge.displayName)) 받았다!"
+                    message = L10n.t("{leaderName}에게 승리했다!\n{victoryDialogue}\n상금으로 {prize}원을 손에 넣었다!\n{badge|을/를} 받았다!", ["leaderName": badge.leaderName, "victoryDialogue": badge.victoryDialogue, "prize": "\(prize)", "badge": badge.displayName])
                 }
                 var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? 0)
                 for index in pokemon.indices { LocalAbilityLifecycle.pickup(&pokemon[index], random: &pickupRandom) }
@@ -1143,7 +1143,7 @@ extension TrainerGame {
             money += max(50, current.wild.progression.profile.level * 20)
             var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? 0)
             for index in pokemon.indices { LocalAbilityLifecycle.pickup(&pokemon[index], random: &pickupRandom) }
-            battle = nil; lastResolvedAt = now; message = "야생 포켓몬과의 배틀에서 승리했다!"
+            battle = nil; lastResolvedAt = now; message = L10n.t("야생 포켓몬과의 배틀에서 승리했다!")
         }
     }
 }

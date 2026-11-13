@@ -27,30 +27,30 @@ struct PvpBattlePanel: View {
                     sprite: sprite, message: message, mode: .link, partyCount: 1)
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text("통신대전 · \(battle.turn)턴").font(HGSS.font(18, bold: true))
+                        Text(L10n.t("통신대전 · {turn}턴", ["turn": "\(battle.turn)"])).font(HGSS.font(18, bold: true))
                         Spacer()
                         if battle.isActive {
                             TimelineView(.periodic(from: .now, by: 1)) { context in
-                                Text("\(max(0, Int(battle.deadline.timeIntervalSince(context.date))))초")
+                                Text(L10n.t("{seconds}초", ["seconds": "\(max(0, Int(battle.deadline.timeIntervalSince(context.date))))"]))
                             }
                         }
-                        Button("새로 확인", action: onRefresh)
+                        Button(L10n.t("새로 확인"), action: onRefresh)
                     }
                     if let feedback { Text(feedback).font(HGSS.font(14)) }
                     if !battle.isActive {
-                        Text(battle.status == "VOID" ? "전투가 취소되어 아이템과 HP·PP를 복구했습니다." :
-                            battle.winner == owner ? "승리했습니다!" : battle.winner == nil ? "무승부입니다." : "패배했습니다.")
-                        Button("확인", action: onClose)
+                        Text(battle.status == "VOID" ? L10n.t("전투가 취소되어 아이템과 HP·PP를 복구했습니다.") :
+                            battle.winner == owner ? L10n.t("승리했습니다!") : battle.winner == nil ? L10n.t("무승부입니다.") : L10n.t("패배했습니다."))
+                        Button(L10n.t("확인"), action: onClose)
                     } else if own.submitted {
-                        Text("상대의 선택을 기다리고 있습니다. 창을 닫아도 대전은 유지됩니다.")
+                        Text(L10n.t("상대의 선택을 기다리고 있습니다. 창을 닫아도 대전은 유지됩니다."))
                     } else if let item = selectedPPItem {
-                        Text("\(LearningText.object(item.displayName)) 사용할 기술을 골라 주세요.")
+                        Text(L10n.t("{item|을/를} 사용할 기술을 골라 주세요.", ["item": item.displayName]))
                         ForEach(Array(own.pokemon.moves.enumerated()), id: \.offset) { slot, move in
                             Button("\(MoveDisplayName.name(for: move.name))  \(move.pp)/\(move.maxPP)") {
                                 send(kind: "ITEM", slot: slot, item: item.rawValue)
                             }.disabled(disabled || move.pp >= move.maxPP)
                         }
-                        Button("돌아가기") { selectedPPItem = nil }
+                        Button(L10n.t("돌아가기")) { selectedPPItem = nil }
                     } else if showsBag {
                         ScrollView {
                             LazyVGrid(columns: [.init(.flexible()), .init(.flexible())]) {
@@ -62,7 +62,7 @@ struct PvpBattlePanel: View {
                                 }
                             }
                         }
-                        Button("돌아가기") { showsBag = false }
+                        Button(L10n.t("돌아가기")) { showsBag = false }
                     } else {
                         LazyVGrid(columns: [.init(.flexible()), .init(.flexible())], spacing: 10) {
                             ForEach(Array(own.pokemon.moves.enumerated()), id: \.offset) { slot, move in
@@ -71,13 +71,13 @@ struct PvpBattlePanel: View {
                                 }.disabled(disabled || move.pp <= 0 || move.supported == false)
                             }
                             if own.pokemon.moves.allSatisfy({ $0.pp == 0 }) {
-                                Button("발버둥") { send(kind: "MOVE", slot: -1) }.disabled(disabled)
+                                Button(L10n.t("발버둥")) { send(kind: "MOVE", slot: -1) }.disabled(disabled)
                             }
                         }
                         HStack {
-                            Button("가방") { showsBag = true }.disabled(disabled)
+                            Button(L10n.t("가방")) { showsBag = true }.disabled(disabled)
                             Spacer()
-                            Button("기권") { confirmsForfeit = true }.disabled(disabled)
+                            Button(L10n.t("기권")) { confirmsForfeit = true }.disabled(disabled)
                         }
                     }
                     Spacer(minLength: 0)
@@ -87,13 +87,13 @@ struct PvpBattlePanel: View {
                 .buttonStyle(HGSSButtonStyle())
             }
         }
-        .confirmationDialog("기권하면 패배하며 사용한 아이템은 돌아오지 않습니다.", isPresented: $confirmsForfeit) {
-            Button("기권", role: .destructive) { send(kind: "FORFEIT") }
+        .confirmationDialog(L10n.t("기권하면 패배하며 사용한 아이템은 돌아오지 않습니다."), isPresented: $confirmsForfeit) {
+            Button(L10n.t("기권"), role: .destructive) { send(kind: "FORFEIT") }
         }
     }
     private var message: String {
-        if battle.failureCode != nil && battle.isActive { return "전투를 복구하고 있습니다. 잠시 기다려 주세요." }
-        return battle.events.last(where: { $0.message != nil })?.message ?? "포켓몬은 무엇을 할까?"
+        if battle.failureCode != nil && battle.isActive { return L10n.t("전투를 복구하고 있습니다. 잠시 기다려 주세요.") }
+        return battle.events.last(where: { $0.message != nil })?.message ?? L10n.t("포켓몬은 무엇을 할까?")
     }
     private func send(kind: String, slot: Int? = nil, item: String? = nil) {
         onAction(PvpAction(turn: battle.turn, kind: kind, moveSlot: slot, item: item))

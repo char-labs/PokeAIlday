@@ -1,3 +1,4 @@
+import PetDomain
 import SwiftUI
 
 /// One measurement is shared by the SwiftUI shell and its native panel.
@@ -45,14 +46,14 @@ struct HGSSGameShell<Content: View>: View {
                 Text("PokeAIlday").font(HGSS.font(18, bold: true))
                     .foregroundStyle(HGSS.paper)
                 Spacer(minLength: 8)
-                Text("방향키 이동 · Enter 선택").font(HGSS.font(12)).foregroundStyle(HGSS.paper)
+                Text(L10n.t("방향키 이동 · Enter 선택")).font(HGSS.font(12)).foregroundStyle(HGSS.paper)
                     .accessibilityHidden(true)
                 Button { showsKeyboardHelp.toggle() } label: {
                     Text("?").font(HGSS.font(18, bold: true)).foregroundStyle(HGSS.paper).frame(width: 28, height: 28)
                 }
                 .buttonStyle(PixelCloseButtonStyle())
-                .accessibilityLabel("키보드 조작 안내")
-                .help("키보드 안내 · ? 또는 F1")
+                .accessibilityLabel(L10n.t("키보드 조작 안내"))
+                .help(L10n.t("키보드 안내 · ? 또는 F1"))
                 Button(action: onClose) {
                     Canvas { context, size in
                         let cell: CGFloat = 2
@@ -68,8 +69,8 @@ struct HGSSGameShell<Content: View>: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PixelCloseButtonStyle())
-                .accessibilityLabel("펫 화면 닫기")
-                .help("닫기 · Esc")
+                .accessibilityLabel(L10n.t("펫 화면 닫기"))
+                .help(L10n.t("닫기 · Esc"))
                 .keyboardShortcut(.escape, modifiers: [])
             }
             .frame(width: 512, height: 28)

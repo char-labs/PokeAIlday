@@ -1,3 +1,4 @@
+import PetDomain
 import AppKit
 import SwiftUI
 
@@ -55,9 +56,9 @@ struct StarterBriefcaseView: View {
                             }
                             .position(x: StarterBriefcaseArtwork.ballCenters[index].x * 2,
                                       y: StarterBriefcaseArtwork.ballCenters[index].y * 2)
-                            .accessibilityLabel("\(candidate.name)의 몬스터볼")
-                            .accessibilityValue(selection.index == index ? "선택됨" : "")
-                            .accessibilityHint("포켓몬을 확인합니다. 아직 확정되지 않습니다.")
+                            .accessibilityLabel(L10n.t("{candidate}의 몬스터볼", ["candidate": candidate.name]))
+                            .accessibilityValue(selection.index == index ? L10n.t("선택됨") : "")
+                            .accessibilityHint(L10n.t("포켓몬을 확인합니다. 아직 확정되지 않습니다."))
                         }
                     }
                     .frame(width: 512, height: 284)
@@ -130,26 +131,26 @@ struct StarterBriefcaseView: View {
                     .foregroundStyle(Color(red: 0.78, green: 0.22, blue: 0.16))
                     .lineLimit(1)
             }
-            Text(failure ?? (selection.phase == .choosing ? "어느 포켓몬과 함께할까요?" : "이 포켓몬으로 하겠습니까?"))
+            Text(failure ?? (selection.phase == .choosing ? L10n.t("어느 포켓몬과 함께할까요?") : L10n.t("이 포켓몬으로 하겠습니까?")))
                 .font(HGSS.font(selection.phase == .choosing ? 24 : 20)).lineLimit(1).minimumScaleFactor(0.8)
             if selection.phase == .choosing {
                 HStack {
-                    Text("← → 선택   Enter 확인").font(HGSS.text(.secondary))
+                    Text(L10n.t("← → 선택   Enter 확인")).font(HGSS.text(.secondary))
                     Spacer()
                     Text("\(selection.index + 1) / 3").font(HGSS.text(.secondary))
                 }
             } else {
                 HStack(spacing: 12) {
-                    Button(selection.canConfirm(at: time) ? "함께하기" : "잠시만요") { selection.moveConfirmation(to: 0); confirm() }
+                    Button(selection.canConfirm(at: time) ? L10n.t("함께하기") : L10n.t("잠시만요")) { selection.moveConfirmation(to: 0); confirm() }
                         .buttonStyle(HGSSButtonStyle(selected: selection.confirmationIndex == 0))
-                        .accessibilityValue(selection.confirmationIndex == 0 ? "선택됨" : "")
+                        .accessibilityValue(selection.confirmationIndex == 0 ? L10n.t("선택됨") : "")
                         .disabled(!selection.canConfirm(at: time))
-                    Button("다시 고르기") { selection.back(); failure = nil }
+                    Button(L10n.t("다시 고르기")) { selection.back(); failure = nil }
                         .buttonStyle(HGSSButtonStyle(selected: selection.confirmationIndex == 1))
-                        .accessibilityValue(selection.confirmationIndex == 1 ? "선택됨" : "")
+                        .accessibilityValue(selection.confirmationIndex == 1 ? L10n.t("선택됨") : "")
                         .disabled(selection.phase == .submitting)
                     Spacer(minLength: 0)
-                    Text("Esc/B 취소").font(HGSS.font(12))
+                    Text(L10n.t("Esc/B 취소")).font(HGSS.font(12))
                 }
                 .font(HGSS.font(16))
             }
@@ -167,7 +168,7 @@ struct StarterBriefcaseView: View {
         guard let species = selection.confirm(at: ProcessInfo.processInfo.systemUptime) else { return }
         if !onChoose(species) {
             selection.rejected()
-            failure = "지금은 선택할 수 없어요. 다시 시도해 주세요."
+            failure = L10n.t("지금은 선택할 수 없어요. 다시 시도해 주세요.")
         }
     }
 

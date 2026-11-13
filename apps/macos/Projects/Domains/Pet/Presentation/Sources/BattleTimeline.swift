@@ -102,7 +102,8 @@ struct BattleTimeline {
                         result.weather = BattleWeatherState(kind: kind, remainingTurns: turns)
                     }
                 }
-                result.message = event.message ?? (event.kind == "weather-end" ? "날씨가 원래대로 돌아왔다!" : "\(result.weather?.displayName ?? "날씨")의 효과가 계속되고 있다.")
+                result.message = event.message ?? (event.kind == "weather-end" ? L10n.t("날씨가 원래대로 돌아왔다!")
+                    : L10n.t("{weather}의 효과가 계속되고 있다.", ["weather": result.weather?.displayName ?? L10n.t("날씨")]))
                 if !completed { break }
                 remaining -= count
                 continue
@@ -114,10 +115,12 @@ struct BattleTimeline {
             let actor = PokemonDisplayName.name(for: actorPokemon.name)
             let technique = actorPokemon.moves.first { $0.name == event.move }.map { MoveDisplayName.name(for: $0) }
                 ?? MoveDisplayName.name(for: event.move ?? "")
-            result.message = event.kind == "move" ? "\(actor)의 \(technique)!" :
-                event.kind == "faint" ? "\(LearningText.subject(actor)) 쓰러졌다!" :
-                event.kind == "weather-damage" ? "\(LearningText.subject(actor)) \(result.weather?.displayName ?? "날씨") 때문에 피해를 입었다!" :
-                event.kind == "capture" ? (completed ? (event.caught == true ? "포켓몬을 잡았다!" : "포켓몬이 볼에서 나왔다!") : "\(LearningText.object(InventoryItem(rawValue: event.move ?? "")?.displayName ?? "볼")) 던졌다!") : "\(actor)에게 도구를 사용했다!"
+            result.message = event.kind == "move" ? L10n.t("{actor}의 {technique}!", ["actor": "\(actor)", "technique": "\(technique)"]) :
+                event.kind == "faint" ? L10n.t("{actor|은/는} 쓰러졌다!", ["actor": "\(actor)"]) :
+                event.kind == "weather-damage" ? L10n.t("{actor|은/는} {weather} 때문에 피해를 입었다!", ["actor": actor, "weather": result.weather?.displayName ?? L10n.t("날씨")]) :
+                event.kind == "capture" ? (completed ? (event.caught == true ? L10n.t("포켓몬을 잡았다!") : L10n.t("포켓몬이 볼에서 나왔다!"))
+                    : L10n.t("{ball|을/를} 던졌다!", ["ball": InventoryItem(rawValue: event.move ?? "")?.displayName ?? L10n.t("볼")]))
+                    : L10n.t("{actor}에게 도구를 사용했다!", ["actor": actor])
             if let message = event.message {
                 var localized = MoveDisplayName.localizeKnownNames(in: message)
                 if event.kind == "move", let raw = event.move, !raw.isEmpty {
@@ -125,19 +128,20 @@ struct BattleTimeline {
                 }
                 result.message = localized
             }
-            if event.kind == "ability", let name = event.abilityName {
+            if event.kind == "ability", let serverName = event.abilityName {
+                let name = GameText.isTranslated() ? event.abilityId.flatMap { GameText.ability(id: $0)?.name } ?? serverName : serverName
                 let detail: String
                 switch event.abilityAction {
-                case "HEAL": detail = event.hpAfter > event.hpBefore ? "공격을 흡수해 HP를 회복했다!" : "공격을 흡수했다!"
-                case "BOOST": detail = "불꽃의 힘이 강해졌다!"
-                case "CRITICAL_BLOCK": detail = "급소를 보호했다!"
-                case "WEATHER_HEAL": detail = "비를 맞아 HP를 회복했다!"
-                case "WEATHER_DAMAGE": detail = "강한 햇살 때문에 피해를 입었다!"
-                default: detail = "공격이 통하지 않았다!"
+                case "HEAL": detail = event.hpAfter > event.hpBefore ? L10n.t("공격을 흡수해 HP를 회복했다!") : L10n.t("공격을 흡수했다!")
+                case "BOOST": detail = L10n.t("불꽃의 힘이 강해졌다!")
+                case "CRITICAL_BLOCK": detail = L10n.t("급소를 보호했다!")
+                case "WEATHER_HEAL": detail = L10n.t("비를 맞아 HP를 회복했다!")
+                case "WEATHER_DAMAGE": detail = L10n.t("강한 햇살 때문에 피해를 입었다!")
+                default: detail = L10n.t("공격이 통하지 않았다!")
                 }
-                result.message = "\(actor)의 \(name)! \(detail)"
+                result.message = L10n.t("{actor}의 {name}! {detail}", ["actor": "\(actor)", "name": name, "detail": "\(detail)"])
             }
-            if event.critical == true { result.message += " 급소에 맞았다!" }
+            if event.critical == true { result.message += L10n.t(" 급소에 맞았다!") }
             var hpProgress = progress
             let weatherMove = ["Sunny Day", "Rain Dance", "Sandstorm", "Hail", "쾌청", "비바라기", "모래바람", "싸라기눈"].contains(event.move ?? "")
             if event.kind == "move", !reducedMotion, !weatherMove {

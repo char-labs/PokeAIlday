@@ -14,13 +14,13 @@ public struct LocalBattleStatChange: Equatable, Sendable {
 
     static func name(_ stat: String) -> String {
         switch stat {
-        case "attack": "공격"
-        case "defense": "방어"
-        case "special-attack": "특수공격"
-        case "special-defense": "특수방어"
-        case "speed": "스피드"
-        case "accuracy": "명중률"
-        case "evasion": "회피율"
+        case "attack": L10n.t("공격")
+        case "defense": L10n.t("방어")
+        case "special-attack": L10n.t("특수공격")
+        case "special-defense": L10n.t("특수방어")
+        case "speed": L10n.t("스피드")
+        case "accuracy": L10n.t("명중률")
+        case "evasion": L10n.t("회피율")
         default: stat
         }
     }
@@ -28,8 +28,8 @@ public struct LocalBattleStatChange: Equatable, Sendable {
     func message(pokemon: String) -> String {
         let magnitude = abs(amount)
         let verb = amount > 0
-            ? (magnitude >= 3 ? "매우 크게 올라갔다!" : magnitude == 2 ? "크게 올라갔다!" : "올라갔다!")
-            : (magnitude >= 3 ? "매우 크게 떨어졌다!" : magnitude == 2 ? "크게 떨어졌다!" : "떨어졌다!")
-        return "\(pokemon)의 \(LearningText.nominative(Self.name(stat))) \(verb)"
+            ? (magnitude >= 3 ? L10n.t("매우 크게 올라갔다!") : magnitude == 2 ? L10n.t("크게 올라갔다!") : L10n.t("올라갔다!"))
+            : (magnitude >= 3 ? L10n.t("매우 크게 떨어졌다!") : magnitude == 2 ? L10n.t("크게 떨어졌다!") : L10n.t("떨어졌다!"))
+        return L10n.t("{pokemon}의 {stat|이/가} {verb}", ["pokemon": "\(pokemon)", "stat": Self.name(stat), "verb": "\(verb)"])
     }
 }

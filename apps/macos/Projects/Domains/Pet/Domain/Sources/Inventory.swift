@@ -9,8 +9,8 @@ public enum InventoryCategory: String, CaseIterable, Codable, Sendable, Identifi
 
     public var displayName: String {
         switch self {
-        case .balls: "볼"
-        case .medicine: "회복"
+        case .balls: L10n.t("볼")
+        case .medicine: L10n.t("회복")
         case .pp: "PP"
         }
     }
@@ -47,7 +47,17 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         }
     }
 
+    /// The Korean name, or the HGSS item name in a translated language.
     public var displayName: String {
+        GameText.isTranslated() ? GameText.item(rawValue)?.name ?? koreanName : koreanName
+    }
+
+    /// The original item description for translated languages (nil for the Korean source).
+    public var gameDescription: String? {
+        GameText.isTranslated() ? GameText.item(rawValue)?.description : nil
+    }
+
+    private var koreanName: String {
         switch self {
         case .pokeBall: "몬스터볼"
         case .greatBall: "슈퍼볼"

@@ -10,11 +10,11 @@ public enum BattleStatus: String, CaseIterable, Codable, Equatable, Sendable {
 
     public var displayName: String {
         switch self {
-        case .sleep: "잠듦"
-        case .freeze: "얼음"
-        case .paralysis: "마비"
-        case .burn: "화상"
-        case .poison: "독"
+        case .sleep: L10n.t("잠듦")
+        case .freeze: L10n.t("얼음")
+        case .paralysis: L10n.t("마비")
+        case .burn: L10n.t("화상")
+        case .poison: L10n.t("독")
         }
     }
 }

@@ -129,14 +129,14 @@ struct MoveLearningPanel: View {
         switch flow.phase {
         case .invitation:
             return LearningText.invitation(pokemon: PokemonDisplayName.name(for: pokemon.name), move: MoveDisplayName.name(for: move))
-        case .capacity: return "하지만 기술을 4개 알고 있으므로\n더 이상 기술을 배울 수 없다!"
-        case .offer: return pokemon.moves.count < 4 ? "새로운 기술을 배우겠습니까?" : "다른 기술을 잊게 하겠습니까?"
-        case .replacement: return "어느 기술을 잊게 하겠습니까?"
+        case .capacity: return L10n.t("하지만 기술을 4개 알고 있으므로\n더 이상 기술을 배울 수 없다!")
+        case .offer: return pokemon.moves.count < 4 ? L10n.t("새로운 기술을 배우겠습니까?") : L10n.t("다른 기술을 잊게 하겠습니까?")
+        case .replacement: return L10n.t("어느 기술을 잊게 하겠습니까?")
         case .confirmForget(let slot):
-            return "\(LearningText.object(MoveDisplayName.name(for: pokemon.moves[slot])))\n잊게 하겠습니까?"
-        case .cancelled: return "그럼..."
+            return L10n.t("{move|을/를}\n잊게 하겠습니까?", ["move": MoveDisplayName.name(for: pokemon.moves[slot])])
+        case .cancelled: return L10n.t("그럼...")
         case .confirmGiveUp:
-            return "\(LearningText.object(MoveDisplayName.name(for: move)))\n배우는 것을 포기하겠습니까?"
+            return L10n.t("{move|을/를}\n배우는 것을 포기하겠습니까?", ["move": MoveDisplayName.name(for: move)])
         }
     }
 
@@ -181,8 +181,8 @@ struct MoveLearningPanel: View {
             .offset(x: MoveLearningLayout.dialog.minX, y: MoveLearningLayout.dialog.minY)
             if showsAnswers {
                 VStack(spacing: 4) {
-                    answerButton("예", yes: true)
-                    answerButton("아니요", yes: false)
+                    answerButton(L10n.t("예"), yes: true)
+                    answerButton(L10n.t("아니요"), yes: false)
                 }
                 .padding(6)
                 .frame(width: MoveLearningLayout.answers.width, height: MoveLearningLayout.answers.height)
@@ -204,7 +204,7 @@ struct MoveLearningPanel: View {
                 .frame(width: 112, alignment: .trailing).offset(x: 168, y: 50)
             HGSSHPBar(current: pokemon.hp, maximum: pokemon.maxHP)
                 .frame(width: 144, height: 12).offset(x: 136, y: 80)
-            ForEach(Array(["공격", "방어", "특수공격", "특수방어", "스피드"].enumerated()), id: \.offset) { index, title in
+            ForEach(Array([L10n.t("공격"), L10n.t("방어"), L10n.t("특수공격"), L10n.t("특수방어"), L10n.t("스피드")].enumerated()), id: \.offset) { index, title in
                 Text(title).font(HGSS.font(18)).offset(x: 48, y: CGFloat(96 + index * 32))
                 Text(statValue(index + 1))
                     .font(HGSS.font(18)).frame(width: 64, alignment: .trailing)
@@ -220,7 +220,7 @@ struct MoveLearningPanel: View {
             }
             Text(pokemon.ability?.summary ?? "")
                 .font(HGSS.font(16)).frame(width: 272, height: 88, alignment: .topLeading).offset(x: 16, y: 274)
-            Text(pokemon.heldItemDisplayName ?? "지닌 도구 없음")
+            Text(pokemon.heldItemDisplayName ?? L10n.t("지닌 도구 없음"))
                 .font(HGSS.font(16)).frame(width: 176, alignment: .leading).offset(x: 320, y: 330)
         }
         .frame(width: 512, height: 384, alignment: .topLeading).clipped()
@@ -251,15 +251,15 @@ struct MoveLearningPanel: View {
             }
             .frame(width: selected.width, height: selected.height).offset(x: selected.minX, y: selected.minY)
             .allowsHitTesting(false).accessibilityHidden(true)
-            Text("어느 기술을\n잊게 하겠습니까?")
+            Text(L10n.t("어느 기술을\n잊게 하겠습니까?"))
                 .font(HGSS.font(16)).lineSpacing(2)
                 .frame(width: 216, height: 40, alignment: .leading).offset(x: 280, y: 18)
             replacementDetails
-            Button("돌아가기") { perform(flow.handle(.cancel, moveCount: pokemon.moves.count, busy: busy)) }
+            Button(L10n.t("돌아가기")) { perform(flow.handle(.cancel, moveCount: pokemon.moves.count, busy: busy)) }
                 .buttonStyle(.plain).disabled(busy).font(HGSS.font(18)).foregroundStyle(.white)
                 .frame(width: MoveLearningLayout.back.width, height: MoveLearningLayout.back.height)
                 .contentShape(Rectangle()).offset(x: MoveLearningLayout.back.minX, y: MoveLearningLayout.back.minY)
-                .help("Esc · 돌아가기")
+                .help(L10n.t("Esc · 돌아가기"))
         }
         .frame(width: MoveLearningLayout.canvas.width, height: MoveLearningLayout.canvas.height, alignment: .topLeading)
         .clipped()
@@ -297,19 +297,19 @@ struct MoveLearningPanel: View {
         let value = highlighted
         let info = MoveInformation.find(value)
         let category = info?.damageClass ?? "status"
-        let categoryName = category == "physical" ? "물리" : category == "special" ? "특수" : "변화"
+        let categoryName = category == "physical" ? L10n.t("물리") : category == "special" ? L10n.t("특수") : L10n.t("변화")
         return ZStack(alignment: .topLeading) {
-            Text("분류").offset(x: 288, y: 68)
+            Text(L10n.t("분류")).offset(x: 288, y: 68)
             summaryArtwork("move-category-\(category)", width: 64, height: 32)
                 .offset(x: 436, y: 64).accessibilityLabel(categoryName)
-            Text("위력").offset(x: 288, y: 100)
+            Text(L10n.t("위력")).offset(x: 288, y: 100)
             Text((info?.power ?? value.power) <= 1 ? "—" : String(info?.power ?? value.power))
                 .frame(width: 56, alignment: .trailing).offset(x: 436, y: 100)
-            Text("명중").offset(x: 288, y: 132)
+            Text(L10n.t("명중")).offset(x: 288, y: 132)
             Text(info?.accuracy.map(String.init) ?? "—")
                 .frame(width: 56, alignment: .trailing).offset(x: 436, y: 132)
             ScrollView {
-                Text(info?.description ?? "")
+                Text(info?.localizedDescription ?? "")
                     .font(HGSS.font(16)).lineSpacing(3)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -376,6 +376,6 @@ struct MoveLearningPanel: View {
         }
     }
     private func typeName(_ type: String) -> String {
-        ["normal":"노말", "fire":"불꽃", "water":"물", "grass":"풀", "electric":"전기", "ice":"얼음", "fighting":"격투", "poison":"독", "ground":"땅", "flying":"비행", "psychic":"에스퍼", "bug":"벌레", "rock":"바위", "ghost":"고스트", "dragon":"드래곤", "dark":"악", "steel":"강철"][type] ?? "—"
+        PokemonTypeName.name(for: type) ?? "—"
     }
 }

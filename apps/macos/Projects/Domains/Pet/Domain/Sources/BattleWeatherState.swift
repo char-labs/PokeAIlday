@@ -16,11 +16,11 @@ public struct BattleWeatherState: Codable, Equatable, Sendable {
 
     public var displayName: String {
         switch kind {
-        case "sun": return "쾌청"
-        case "rain": return "비"
-        case "sandstorm": return "모래바람"
-        case "hail": return "싸라기눈"
-        default: return "날씨"
+        case "sun": return L10n.t("쾌청")
+        case "rain": return L10n.t("비")
+        case "sandstorm": return L10n.t("모래바람")
+        case "hail": return L10n.t("싸라기눈")
+        default: return L10n.t("날씨")
         }
     }
 }

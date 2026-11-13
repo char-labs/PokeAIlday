@@ -1,3 +1,4 @@
+import PetDomain
 import AppKit
 import SwiftUI
 
@@ -22,7 +23,7 @@ struct HGSSGymLeaderOverlay: View {
                 }
                 Text("VS").font(HGSS.font(56, bold: true)).foregroundStyle(.white)
                     .position(x: 114, y: 112)
-                Text("체육관 관장  \(frame.leaderName)").font(HGSS.text()).foregroundStyle(HGSS.ink)
+                Text(L10n.t("체육관 관장  {leaderName}", ["leaderName": frame.leaderName])).font(HGSS.text()).foregroundStyle(HGSS.ink)
                     .frame(width: 472, alignment: .leading).position(x: 256, y: 228)
                 trainer(x: 362, baseline: 194)
             } else if frame.phase != .finished {
@@ -30,7 +31,7 @@ struct HGSSGymLeaderOverlay: View {
                     .opacity(trainerOpacity)
                 if frame.phase == .throwBall { thrownBall }
                 if frame.phase == .result {
-                    Text(frame.playerWon == true ? "\(frame.leaderName)에게 승리!" : "다음 도전을 준비하자.")
+                    Text(frame.playerWon == true ? L10n.t("{leaderName}에게 승리!", ["leaderName": frame.leaderName]) : L10n.t("다음 도전을 준비하자."))
                         .font(HGSS.text()).foregroundStyle(HGSS.ink)
                         .padding(.horizontal, 12).padding(.vertical, 6)
                         .background(HGSS.paper)

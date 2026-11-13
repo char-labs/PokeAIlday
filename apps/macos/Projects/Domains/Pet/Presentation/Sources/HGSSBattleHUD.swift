@@ -4,12 +4,11 @@ import SwiftUI
 struct HGSSBattleHUD: View {
     let pokemon: GamePokemon
     let isPlayer: Bool
-    var languageOverride: String? = nil
+    var languageOverride: AppLanguage? = nil
     var experienceFractionOverride: Double? = nil
     var levelOverride: Int? = nil
-    @AppStorage("battle-display-language") private var language = "ko"
-    private var english: Bool { (languageOverride ?? language) == "en" }
-    private var displayName: String { english ? pokemon.name : PokemonDisplayName.name(for: pokemon.name) }
+    private var language: AppLanguage { languageOverride ?? L10n.language }
+    private var displayName: String { PokemonDisplayName.name(for: pokemon.name, language: language) }
 
     private let cream = Color(white: 0.92)
     private let outline = Color(red: 64 / 255, green: 72 / 255, blue: 64 / 255)
@@ -55,7 +54,7 @@ struct HGSSBattleHUD: View {
             .offset(x: isPlayer ? 48 : 18, y: isPlayer ? 18 : 14)
             healthBar.offset(x: isPlayer ? 116 : 70, y: isPlayer ? 46 : 44)
             if pokemon.hp <= 0 || pokemon.status != nil {
-                HGSSStatusBadge(status: pokemon.status, fainted: pokemon.hp <= 0, english: english)
+                HGSSStatusBadge(status: pokemon.status, fainted: pokemon.hp <= 0, language: language)
                     .offset(x: isPlayer ? 32 : 10, y: isPlayer ? 46 : 44)
             }
             if isPlayer {
@@ -95,8 +94,9 @@ struct HGSSBattleHUD: View {
     }
 
     private var accessibilityText: String {
-        let health = isPlayer ? "체력 \(pokemon.hp), 최대 \(pokemon.maxHP)" : "체력 \(Int(Double(max(0, pokemon.hp)) / Double(max(1, pokemon.maxHP)) * 100))퍼센트"
-        return "\(PokemonDisplayName.name(for: pokemon.name)), 레벨 \(pokemon.progression.profile.level), \(health), \(pokemon.status?.displayName ?? "정상")"
+        let health = isPlayer ? L10n.t("체력 {hp}, 최대 {maxHP}", ["hp": "\(pokemon.hp)", "maxHP": "\(pokemon.maxHP)"]) : L10n.t("체력 {percent}퍼센트", ["percent": "\(Int(Double(max(0, pokemon.hp)) / Double(max(1, pokemon.maxHP)) * 100))"])
+        return L10n.t("{pokemon}, 레벨 {level}, {health}, {status}", ["pokemon": displayName, "level": "\(pokemon.progression.profile.level)",
+                                                                "health": health, "status": pokemon.status?.displayName ?? L10n.t("정상")])
     }
 
     private var healthBar: some View {
@@ -187,18 +187,18 @@ struct HGSSBattleMessageBox: View {
 struct HGSSStatusBadge: View {
     let status: BattleStatus?
     var fainted = false
-    var english = false
+    var language = L10n.language
 
+    /// Each language may supply plate abbreviations (`status-badge` context); English uses HGSS's.
     private var label: String {
-        if fainted { return english ? "FNT" : "기절" }
+        if fainted { return L10n.t("기절", in: language, context: "status-badge") }
         guard let status else { return "" }
-        if !english { return status.displayName }
-        switch status {
-        case .sleep: return "SLP"
-        case .freeze: return "FRZ"
-        case .paralysis: return "PAR"
-        case .burn: return "BRN"
-        case .poison: return "PSN"
+        return switch status {
+        case .sleep: L10n.t("잠듦", in: language, context: "status-badge")
+        case .freeze: L10n.t("얼음", in: language, context: "status-badge")
+        case .paralysis: L10n.t("마비", in: language, context: "status-badge")
+        case .burn: L10n.t("화상", in: language, context: "status-badge")
+        case .poison: L10n.t("독", in: language, context: "status-badge")
         }
     }
     private var color: Color {
@@ -221,7 +221,7 @@ struct HGSSStatusBadge: View {
                 .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.35)).frame(height: 2) }
                 .overlay(alignment: .bottom) { Rectangle().fill(.black.opacity(0.25)).frame(height: 2) }
                 .clipShape(HGSSFrame(radius: 2, insetAmount: 0))
-                .accessibilityLabel(fainted ? "기절" : status?.displayName ?? "")
+                .accessibilityLabel(fainted ? L10n.t("기절") : status?.displayName ?? "")
         }
     }
 }

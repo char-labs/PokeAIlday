@@ -11,11 +11,11 @@ enum LocalAbilityLifecycle {
         var ability = user.ability?.identifier
         if ability == "trace", let other = target.ability, other.identifier != "trace" {
             own["traced-ability"] = other.abilityId; ability = other.identifier
-            logs.append("\(LearningText.subject(PokemonDisplayName.name(for: user.name))) \(LearningText.object(other.displayName)) 트레이스했다!")
+            logs.append(L10n.t("{pokemon|은/는} {other|을/를} 트레이스했다!", ["pokemon": PokemonDisplayName.name(for: user.name), "other": other.localizedName]))
         }
         if ability == "intimidate", !LocalAbilityEffects.preventsDrop("attack", ability: target.ability?.identifier) {
             otherStages["attack"] = max(-6, otherStages["attack", default: 0] - 1)
-            logs.append("위협으로 상대의 공격이 떨어졌다!")
+            logs.append(L10n.t("위협으로 상대의 공격이 떨어졌다!"))
         }
         if ability == "download" {
             let values = target.serverStats?.values ?? [10, 10, 10, 10, 10, 10]
@@ -24,10 +24,10 @@ enum LocalAbilityLifecycle {
             let specialDefense = Double(values[4]) * factor(otherStages["special-defense", default: 0])
             let stat = defense < specialDefense ? "attack" : "special-attack"
             ownStages[stat] = min(6, ownStages[stat, default: 0] + 1)
-            logs.append("다운로드로 능력이 올라갔다!")
+            logs.append(L10n.t("다운로드로 능력이 올라갔다!"))
         }
         if ability == "forewarn", let move = target.moves.max(by: { forewarnPower($0) < forewarnPower($1) }) {
-            logs.append("예지몽으로 \(LearningText.object(MoveDisplayName.name(for: move))) 알아냈다!")
+            logs.append(L10n.t("예지몽으로 {move|을/를} 알아냈다!", ["move": MoveDisplayName.name(for: move)]))
         }
     }
 
@@ -49,13 +49,13 @@ enum LocalAbilityLifecycle {
             if before < 6 {
                 targetStages["attack"] = 6
                 onStageChange(logs.count, "attack", 6 - before)
-                logs.append("분노의경혈로 공격이 크게 올라갔다!")
+                logs.append(L10n.t("분노의경혈로 공격이 크게 올라갔다!"))
             }
         }
         guard LocalBattleCatalog.abilityMetadata.contactMoves.contains(move.moveId ?? -1), user.hp > 0 else { return }
         if targetAbility == "cute-charm", target.hp > 0, user.gender != .genderless, target.gender != .genderless, user.gender != target.gender,
            user.ability?.identifier != "oblivious", own["infatuation"] == nil, random.next(10) < 3 {
-            own["infatuation"] = 1; logs.append("헤롱헤롱바디로 상대에게 반했다!")
+            own["infatuation"] = 1; logs.append(L10n.t("헤롱헤롱바디로 상대에게 반했다!"))
         }
         let status: BattleStatus?
         switch targetAbility {
@@ -70,7 +70,7 @@ enum LocalAbilityLifecycle {
         if let status, canInflict(status, on: user, ability: user.ability?.identifier, weather: weather) {
             user.status = status
             if status == .sleep { own["sleep"] = 2 + random.next(4) }
-            logs.append("상대의 특성으로 상태 이상에 걸렸다!")
+            logs.append(L10n.t("상대의 특성으로 상태 이상에 걸렸다!"))
         }
     }
 
@@ -80,7 +80,7 @@ enum LocalAbilityLifecycle {
         if ability == "hydration" && weather == "rain" || ability == "shed-skin" && random.next(10) < 3 {
             pet.status = nil
             conditions.removeValue(forKey: "sleep"); conditions.removeValue(forKey: "toxic")
-            logs.append("\(PokemonDisplayName.name(for: pet.name))의 상태가 회복되었다!")
+            logs.append(L10n.t("{pokemon}의 상태가 회복되었다!", ["pokemon": PokemonDisplayName.name(for: pet.name)]))
         }
     }
 

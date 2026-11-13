@@ -16,7 +16,7 @@ struct HGSSGymPartyPicker: View {
 
     var selectionPrompt: String {
         forced && pokemon.first(where: { $0.id == activeID })?.hp == 0
-            ? "기절한 포켓몬을 교대해 주세요" : "교대할 포켓몬을 선택하세요"
+            ? L10n.t("기절한 포켓몬을 교대해 주세요") : L10n.t("교대할 포켓몬을 선택하세요")
     }
 
     var body: some View {
@@ -43,11 +43,11 @@ struct HGSSGymPartyPicker: View {
                 }
             }
             HStack {
-                Text(forced ? "강제 교대는 상대의 추가 공격을 받지 않습니다." : "교대하면 상대가 한 번 행동합니다.")
+                Text(forced ? L10n.t("강제 교대는 상대의 추가 공격을 받지 않습니다.") : L10n.t("교대하면 상대가 한 번 행동합니다."))
                     .font(HGSS.font(12))
                 Spacer()
-                if !forced { Button("취소", action: onCancel).disabled(busy) }
-                Button("포기", action: onForfeit).disabled(busy)
+                if !forced { Button(L10n.t("취소"), action: onCancel).disabled(busy) }
+                Button(L10n.t("포기"), action: onForfeit).disabled(busy)
             }.padding(.horizontal, 10).frame(height: 48)
         }
         .frame(width: 512, height: 384, alignment: .top)

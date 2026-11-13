@@ -1,3 +1,4 @@
+import PetDomain
 import SwiftUI
 
 enum HGSS {
@@ -105,7 +106,7 @@ struct HGSSHPBar: View {
         .padding(.horizontal, 4).padding(.vertical, 2)
         .background(HGSS.ink, in: HGSSFrame(radius: HGSS.Radius.bar, insetAmount: 0))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("체력 \(current), 최대 \(maximum)")
+        .accessibilityLabel(L10n.t("체력 {current}, 최대 {maximum}", ["current": "\(current)", "maximum": "\(maximum)"]))
     }
 }
 
@@ -138,8 +139,8 @@ struct HGSSPromptBar: View {
                 .padding(.horizontal, HGSS.Metrics.gap)
                 .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
                 .overlay { HGSSFrame().stroke(Color(red: 0.91, green: 0.64, blue: 0.03), lineWidth: 4) }
-            Button("돌아가기", action: onBack).buttonStyle(HGSSButtonStyle(selected: backSelected))
-                .accessibilityValue(backSelected ? "선택됨" : "")
+            Button(L10n.t("돌아가기"), action: onBack).buttonStyle(HGSSButtonStyle(selected: backSelected))
+                .accessibilityValue(backSelected ? L10n.t("선택됨") : "")
         }
     }
 }

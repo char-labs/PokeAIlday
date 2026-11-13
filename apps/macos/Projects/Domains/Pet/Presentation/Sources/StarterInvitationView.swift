@@ -1,3 +1,4 @@
+import PetDomain
 import SwiftUI
 
 public enum PetSurfaceMetrics {
@@ -30,7 +31,7 @@ struct StarterInvitationView: View {
                 .frame(width: 160, height: 89)
                 .shadow(color: .black.opacity(0.28 - lift * 0.02), radius: 3 + lift / 2, x: 1, y: 3 + lift)
                 .offset(y: -lift)
-            Text("첫 포켓몬 고르기")
+            Text(L10n.t("첫 포켓몬 고르기"))
                 .font(HGSS.font(14))
                 .foregroundStyle(.white)
                 .shadow(color: .black, radius: 1, x: -1, y: -1)

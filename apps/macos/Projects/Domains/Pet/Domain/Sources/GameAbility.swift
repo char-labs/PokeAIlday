@@ -13,5 +13,11 @@ public struct GameAbility: Codable, Equatable, Sendable {
         self.catalogVersion = catalogVersion; self.dexNumber = dexNumber; self.slot = slot; self.abilityId = abilityId
         self.identifier = identifier; self.displayName = displayName; self.supported = supported
     }
-    public var summary: String { supported ? displayName : "\(displayName)（효과 미지원）" }
+    /// The stored Korean name, or the HGSS name in a translated language.
+    public var localizedName: String {
+        GameText.isTranslated() ? GameText.ability(id: abilityId)?.name ?? displayName : displayName
+    }
+    public var summary: String {
+        supported ? localizedName : L10n.t("{ability}（효과 미지원）", ["ability": localizedName])
+    }
 }

@@ -129,7 +129,7 @@ public extension TokenUsageViewState {
     func startGym(_ badge: GymBadge) {}
     func switchGym(to id: UUID) {}
     func forfeitGym() {}
-    var notificationStatus: String { "알림 설정을 확인해 주세요." }
+    var notificationStatus: String { L10n.t("알림 설정을 확인해 주세요.") }
     var notificationRoute: GameNotificationRoute? { nil }
     var notificationMessage: String? { nil }
     var battleInvitations: [BattleInvitation] { [] }

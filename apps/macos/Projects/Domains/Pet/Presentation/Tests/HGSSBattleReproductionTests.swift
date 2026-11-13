@@ -47,10 +47,10 @@ struct HGSSBattleReproductionTests {
         for language in ["ko", "en"] {
             for species in ["Bulbasaur", "Victreebel", "Aerodactyl", "Nidoran♀"] {
                 let pokemon = GamePokemon(species: species, level: 100)
-                let image = try capture(HGSSBattleHUD(pokemon: pokemon, isPlayer: true, languageOverride: language).environment(\.hgssAssetBundle, bundle))
+                let image = try capture(HGSSBattleHUD(pokemon: pokemon, isPlayer: true, languageOverride: AppLanguage(rawValue: language)).environment(\.hgssAssetBundle, bundle))
                 #expect(image.width == 256 && image.height == 96)
                 try write(image, name: "battle-hud-\(language)-\(species)")
-                let opponent = try capture(HGSSBattleHUD(pokemon: pokemon, isPlayer: false, languageOverride: language).environment(\.hgssAssetBundle, bundle))
+                let opponent = try capture(HGSSBattleHUD(pokemon: pokemon, isPlayer: false, languageOverride: AppLanguage(rawValue: language)).environment(\.hgssAssetBundle, bundle))
                 #expect(opponent.width == 256 && opponent.height == 64)
                 try write(opponent, name: "battle-hud-opponent-\(language)-\(species)")
             }

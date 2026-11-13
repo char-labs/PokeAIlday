@@ -329,6 +329,41 @@ struct HGSSVisualAuditTests {
         #expect(shopTitle.greenComponent < 0.4)
     }
 
+    /// English captures for manual layout review (`docs/generated/hgss-audit/en-*.png`).
+    @Test func englishScreensRenderOffscreen() throws {
+        let bundle = try resources()
+        try L10n.with(.english) {
+            var pokemon = GamePokemon(species: "Charmeleon", level: 32)
+            pokemon.status = .paralysis
+            let sprite = try #require(HGSSBattleSpriteStore.image(name: pokemon.name, back: false, bundle: bundle))
+            for page in PartyPokemonSummaryView.SummaryPage.allCases {
+                try render(PartyPokemonSummaryView(pokemon: pokemon, sprite: sprite, isActive: true, onBack: {}, onHeal: {},
+                    onChooseActive: {}, canChooseActive: true, onEvolve: {}, page: page)
+                    .environment(\.hgssAssetBundle, bundle), name: "en-summary-\(page.rawValue)")
+            }
+            let items: [InventoryItem] = [.paralyzeHeal, .superPotion, .hyperPotion, .revivalHerb, .maxEther, .ppUp]
+            try render(HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.medicine),
+                entries: items.map { .init(item: $0, detail: "$1200", explanation: $0.gameDescription ?? "",
+                    actionTitle: L10n.t("구입"), canAct: true) },
+                money: 3000, notice: nil, emptyMessage: L10n.t("도구가 없습니다."), emptyAction: nil, onCancel: {}, action: { _ in })
+                .environment(\.hgssAssetBundle, bundle), name: "en-shop")
+            let player = try HGSSBattleFixture.pokemon("Charmeleon", level: 32, moves: ["Smokescreen", "Dragon Rage", "Scary Face", "Fire Fang"])
+            let opponent = try HGSSBattleFixture.pokemon("Butterfree", level: 30, moves: ["Confusion"])
+            let catalog = try #require(BattleAnimationCatalog.load(bundle: bundle))
+            let battle = BattlePresentation(id: UUID(), player: player, opponent: opponent, events: [
+                .init(kind: "move", side: "player", hpBefore: 60, hpAfter: 40, maxHP: 60, move: "Fire Fang"),
+            ])
+            let frame = BattleTimeline(battle, catalog: catalog, reducedMotion: false).frame(at: 30)
+            for (name, mode) in [("main", HGSSBattleCommandScreen.Mode.main), ("moves", .moves)] {
+                try render(VStack(spacing: 0) {
+                    HGSSBattleScene(frame: frame, sprite: { _ in sprite }, bundle: bundle)
+                    HGSSBattleCommandScreen(mode: mode, moves: player.moves, partyCount: 3)
+                }.background(HGSS.paper).environment(\.hgssAssetBundle, bundle), name: "en-battle-\(name)", size: CGSize(width: 512, height: 768))
+            }
+            try render(HGSSKeyboardHelp(onClose: {}), name: "en-keyboard-help")
+        }
+    }
+
     private func pokemonSprite(_ bundle: Bundle) throws -> NSImage {
         let png = try #require(bundle.url(forResource: "1", withExtension: "png"))
         let json = try #require(bundle.url(forResource: "1", withExtension: "json"))

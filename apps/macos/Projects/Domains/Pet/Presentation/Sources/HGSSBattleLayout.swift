@@ -4,8 +4,10 @@ import PetDomain
 enum HGSSBattleMode {
     case wild, trainer, link
 
-    var introductionPrefix: String {
-        self == .wild ? "야생" : "상대"
+    /// HGSS msg_0197 965 "A wild X appeared!"; trainer and link opponents are introduced by name.
+    func introduction(of opponent: String) -> String {
+        self == .wild ? L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": opponent])
+                      : L10n.t("상대 {pokemon|이/가} 나타났다!", ["pokemon": opponent])
     }
 }
 

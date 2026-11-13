@@ -43,7 +43,7 @@ struct HGSSPartyCard<Sprite: View>: View {
             Text(pokemon.gender == .female ? "♀" : pokemon.gender == .male ? "♂" : "")
                 .font(HGSS.font(18))
                 .foregroundStyle(pokemon.gender == .female ? Color.red : Color.blue)
-                .offset(x: 234, y: 16).accessibilityLabel(pokemon.gender == .female ? "암컷" : pokemon.gender == .male ? "수컷" : "성별 없음")
+                .offset(x: 234, y: 16).accessibilityLabel(pokemon.gender == .female ? L10n.t("암컷") : pokemon.gender == .male ? L10n.t("수컷") : L10n.t("성별 없음"))
             HGSSFrame(radius: HGSS.Radius.bar, insetAmount: 0).fill(Color(red: 0.12, green: 0.20, blue: 0.15))
                 .frame(width: 100, height: 8).offset(x: 126, y: 52)
             Rectangle().fill(ratio <= 0.2 ? Color.red : ratio <= 0.5 ? Color.yellow : Color(red: 0, green: 0.95, blue: 0.12))
@@ -74,7 +74,11 @@ struct HGSSPartyCard<Sprite: View>: View {
         .foregroundStyle(.white)
         .accessibilityElement(children: .ignore)
         .contentShape(Rectangle())
-        .accessibilityLabel("\(PokemonDisplayName.name(for: pokemon.name)), 레벨 \(pokemon.progression.profile.level), HP \(pokemon.hp)/\(pokemon.maxHP), \(pokemon.hp <= 0 ? "기절" : pokemon.status?.displayName ?? "정상")\(isActive ? ", 대표 포켓몬" : "")")
+        .accessibilityLabel(L10n.t("{pokemon}, 레벨 {level}, HP {hp}/{maxHP}, {status}", [
+                "pokemon": PokemonDisplayName.name(for: pokemon.name), "level": "\(pokemon.progression.profile.level)",
+                "hp": "\(pokemon.hp)", "maxHP": "\(pokemon.maxHP)",
+                "status": pokemon.hp <= 0 ? L10n.t("기절") : pokemon.status?.displayName ?? L10n.t("정상"),
+            ]) + (isActive ? L10n.t(", 대표 포켓몬") : ""))
     }
 }
 

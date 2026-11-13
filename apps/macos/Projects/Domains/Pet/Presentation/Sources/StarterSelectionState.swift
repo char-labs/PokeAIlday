@@ -1,3 +1,4 @@
+import PetDomain
 import Foundation
 
 /// Presentation only. No Pokemon is created until the final confirmation is accepted.
@@ -5,22 +6,23 @@ struct StarterSelectionState: Equatable {
     enum Phase: Equatable { case choosing, preview, submitting }
     struct Candidate: Equatable {
         let species: String
-        let name: String
-        let type: String
+        let types: [String]
         let dex: Int
+        var name: String { PokemonDisplayName.name(for: species) }
+        var type: String { types.compactMap(PokemonTypeName.name(for:)).joined(separator: " · ") }
         var classification: String {
             switch species {
-            case "Bulbasaur": "씨앗포켓몬"
-            case "Charmander": "도롱뇽포켓몬"
-            case "Squirtle": "꼬마거북포켓몬"
-            default: "포켓몬"
+            case "Bulbasaur": L10n.t("씨앗포켓몬")
+            case "Charmander": L10n.t("도롱뇽포켓몬")
+            case "Squirtle": L10n.t("꼬마거북포켓몬")
+            default: L10n.t("포켓몬")
             }
         }
     }
     static let candidates = [
-        Candidate(species: "Bulbasaur", name: "이상해씨", type: "풀 · 독", dex: 1),
-        Candidate(species: "Charmander", name: "파이리", type: "불꽃", dex: 4),
-        Candidate(species: "Squirtle", name: "꼬부기", type: "물", dex: 7)
+        Candidate(species: "Bulbasaur", types: ["grass", "poison"], dex: 1),
+        Candidate(species: "Charmander", types: ["fire"], dex: 4),
+        Candidate(species: "Squirtle", types: ["water"], dex: 7)
     ]
     private(set) var index = 0
     private(set) var phase: Phase = .choosing

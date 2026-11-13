@@ -15,9 +15,9 @@ struct GymLeaderFrame: Equatable {
 
     var message: String {
         switch phase {
-        case .vs, .introduction: "체육관 관장 \(LearningText.nominative(leaderName)) 승부를 걸어왔다!"
-        case .throwBall: "\(LearningText.nominative(leaderName)) 포켓몬을 내보냈다!"
-        case .result: playerWon == true ? "체육관 관장 \(leaderName)에게 이겼다!" : "체육관 관장 \(leaderName)에게 패배했다."
+        case .vs, .introduction: L10n.t("체육관 관장 {leaderName|이/가} 승부를 걸어왔다!", ["leaderName": leaderName])
+        case .throwBall: L10n.t("{leaderName|이/가} 포켓몬을 내보냈다!", ["leaderName": leaderName])
+        case .result: playerWon == true ? L10n.t("체육관 관장 {leaderName}에게 이겼다!", ["leaderName": leaderName]) : L10n.t("체육관 관장 {leaderName}에게 패배했다.", ["leaderName": leaderName])
         case .finished: ""
         }
     }

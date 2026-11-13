@@ -1,3 +1,4 @@
+import PetDomain
 import SwiftUI
 
 struct ProviderLoginButton<Icon: View>: View {
@@ -10,7 +11,7 @@ struct ProviderLoginButton<Icon: View>: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 icon().frame(width: 32, height: 32).accessibilityHidden(true)
-                Text(isLoading ? "연결 중…" : "\(providerName)로 계속하기")
+                Text(isLoading ? L10n.t("연결 중…") : L10n.t("{providerName}로 계속하기", ["providerName": providerName]))
                 Spacer(minLength: 4)
                 if isLoading { ProgressView().controlSize(.small) }
                 else { Text("▶").accessibilityHidden(true) }
@@ -20,7 +21,7 @@ struct ProviderLoginButton<Icon: View>: View {
         }
         .buttonStyle(HGSSButtonStyle())
         .disabled(isLoading)
-        .accessibilityLabel("\(providerName) 로그인 및 동기화")
+        .accessibilityLabel(L10n.t("{providerName} 로그인 및 동기화", ["providerName": providerName]))
     }
 }
 

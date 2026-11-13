@@ -32,15 +32,15 @@ struct HGSSBattleScene: View {
     }
 
     private var sceneLabel: String {
-        let title = mode == .link ? "연결 대전 표시" : mode == .trainer ? "트레이너 배틀" : "야생 포켓몬 배틀"
-        let party = partyCount.map { "\(title), 아군 파티 \(max(0, min(6, $0)))마리" } ?? title
-        return frame.weather?.isVisible == true ? "\(party), \(frame.weather?.displayName ?? "날씨")" : party
+        let title = mode == .link ? L10n.t("연결 대전 표시") : mode == .trainer ? L10n.t("트레이너 배틀") : L10n.t("야생 포켓몬 배틀")
+        let party = partyCount.map { L10n.t("{title}, 아군 파티 {count}마리", ["title": title, "count": "\(max(0, min(6, $0)))"]) } ?? title
+        return frame.weather?.isVisible == true ? "\(party), \(frame.weather?.displayName ?? L10n.t("날씨"))" : party
     }
 
     private var displayedMessage: String {
         if let message { return message }
         if !frame.message.isEmpty { return frame.message }
-        return "\(LearningText.subject(PokemonDisplayName.name(for: frame.player.name))) 무엇을 할까?"
+        return L10n.t("{pokemon|은/는} 무엇을 할까?", ["pokemon": PokemonDisplayName.name(for: frame.player.name)])
     }
 
     /// Script → tick → DS screen line. In the reference capture of that tick everything above the line
@@ -134,7 +134,8 @@ struct HGSSBattleScene: View {
             }
             .frame(width: 144, height: 116)
             .position(x: HGSSBattleLayout.pixel(x), y: HGSSBattleLayout.pixel(baseline - 58))
-            .accessibilityLabel("\(PokemonDisplayName.name(for: pokemon.name)), \(back ? "뒷모습" : "정면") 이미지 없음")
+            .accessibilityLabel(back ? L10n.t("{pokemon}, 뒷모습 이미지 없음", ["pokemon": PokemonDisplayName.name(for: pokemon.name)])
+                                        : L10n.t("{pokemon}, 정면 이미지 없음", ["pokemon": PokemonDisplayName.name(for: pokemon.name)]))
         }
     }
 

@@ -56,10 +56,10 @@ final class TokenUsageStore: TokenUsageViewState {
                 battlePresentation = nil
             }
             deviceSessions = []
-            accountMessage = deletingAccount ? "회원탈퇴가 완료되었습니다." : "로그아웃했습니다. 펫은 이 Mac에 남아 있습니다."
+            accountMessage = deletingAccount ? L10n.t("회원탈퇴가 완료되었습니다.") : L10n.t("로그아웃했습니다. 펫은 이 Mac에 남아 있습니다.")
             refreshSyncPresentation()
         } catch {
-            accountMessage = "처리하지 못했습니다. 서버 연결을 확인하고 다시 시도해 주세요."
+            accountMessage = L10n.t("처리하지 못했습니다. 서버 연결을 확인하고 다시 시도해 주세요.")
             refreshSyncPresentation()
         }
     }
@@ -93,7 +93,7 @@ final class TokenUsageStore: TokenUsageViewState {
             var original = previous
             original.restoreTemporaryBattleForm(); updated.restoreTemporaryBattleForm()
             let pages = slot == -1
-                ? ["\(LearningText.subject(PokemonDisplayName.name(for: updated.name)))\n\(LearningText.object(MoveDisplayName.name(for: learningMove))) 배우지 않았다!"]
+                ? [L10n.t("{pokemon|은/는}\n{move|을/를} 배우지 않았다!", ["pokemon": PokemonDisplayName.name(for: updated.name), "move": MoveDisplayName.name(for: learningMove)])]
                 : MoveLearningReceipt.messages(pokemon: PokemonDisplayName.name(for: updated.name), previous: original.moves, current: updated.moves)
             // Keep the choice visible until saving succeeds; only then publish result pages.
             var displayedRecipient = step.experienceRecipient ?? updated
@@ -108,7 +108,7 @@ final class TokenUsageStore: TokenUsageViewState {
             connectionIssue = nil
         } catch {
             recordSaveResult(error)
-            connectionIssue = "기술 선택을 저장하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인한 뒤 다시 시도해 주세요."
+            connectionIssue = L10n.t("기술 선택을 저장하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인한 뒤 다시 시도해 주세요.")
         }
     }
     @Published private(set) var battleFeedback: String?
@@ -201,7 +201,7 @@ final class TokenUsageStore: TokenUsageViewState {
             return .saved
         } catch {
             recordSaveResult(error)
-            connectionIssue = "모험을 저장하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인해 주세요. 변경은 적용하지 않았습니다."
+            connectionIssue = L10n.t("모험을 저장하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인해 주세요. 변경은 적용하지 않았습니다.")
             return .failed
         }
     }
@@ -234,7 +234,7 @@ final class TokenUsageStore: TokenUsageViewState {
         do {
             if localSaveBlocked {
                 guard let loaded = try localSave.load() else {
-                    connectionIssue = "저장본을 찾지 못했습니다. 저장 폴더를 확인한 뒤 다시 시도해 주세요."
+                    connectionIssue = L10n.t("저장본을 찾지 못했습니다. 저장 폴더를 확인한 뒤 다시 시도해 주세요.")
                     return
                 }
                 var resumed = loaded.snapshot.game
@@ -250,9 +250,9 @@ final class TokenUsageStore: TokenUsageViewState {
                 try localSave.save(game)
             }
             connectionIssue = nil
-            accountMessage = "모험을 안전하게 저장했습니다."
+            accountMessage = L10n.t("모험을 안전하게 저장했습니다.")
         } catch {
-            connectionIssue = "저장 상태를 확인하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인한 뒤 다시 시도해 주세요."
+            connectionIssue = L10n.t("저장 상태를 확인하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인한 뒤 다시 시도해 주세요.")
         }
     }
 
@@ -263,8 +263,8 @@ final class TokenUsageStore: TokenUsageViewState {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try localSave.encode(game).write(to: url, options: .atomic)
-            accountMessage = "백업을 내보냈습니다."
-        } catch { accountMessage = "백업을 내보내지 못했습니다. 저장 위치를 확인해 주세요." }
+            accountMessage = L10n.t("백업을 내보냈습니다.")
+        } catch { accountMessage = L10n.t("백업을 내보내지 못했습니다. 저장 위치를 확인해 주세요.") }
     }
 
     func importLocalSave() {
@@ -282,15 +282,15 @@ final class TokenUsageStore: TokenUsageViewState {
             game = restored
             hasEstablishedTokenBaseline = true
             dismissFirstPokemonGuide()
-            accountMessage = "백업을 복원했습니다."
-        } catch { accountMessage = "호환되는 로컬 백업이 아닙니다. 현재 모험은 그대로 유지했습니다." }
+            accountMessage = L10n.t("백업을 복원했습니다.")
+        } catch { accountMessage = L10n.t("호환되는 로컬 백업이 아닙니다. 현재 모험은 그대로 유지했습니다.") }
     }
     private var preparingAppUpdate = false
     private var appUpdateBlocked = false
     func setAppUpdateBlocked(_ blocked: Bool) { appUpdateBlocked = blocked }
     private let notificationTransport: any GameNotificationTransport
     private lazy var gameNotifications = GameNotificationCoordinator(transport: notificationTransport, defaults: defaults)
-    @Published private(set) var notificationStatus = "알림 권한 확인 중"
+    @Published private(set) var notificationStatus = L10n.t("알림 권한 확인 중")
     @Published private(set) var notificationRoute: GameNotificationRoute?
     @Published private(set) var notificationMessage: String?
     @Published private(set) var battleInvitations: [BattleInvitation] = []
@@ -344,7 +344,7 @@ final class TokenUsageStore: TokenUsageViewState {
             game = TrainerGame()
             isSignedIn = false
             hasSyncConflict = false
-            syncStatus = "이 Mac에 저장하는 모험"
+            syncStatus = L10n.t("이 Mac에 저장하는 모험")
             serverStoreOffers = StoreCatalog.offers
             do {
                 let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
@@ -370,7 +370,7 @@ final class TokenUsageStore: TokenUsageViewState {
                         game = resumed
                         localBattleSteps = steps
                     }
-                    if loaded.recoveredFromBackup { connectionIssue = "저장 파일을 읽지 못해 직전 정상 저장본을 자동으로 복구했습니다." }
+                    if loaded.recoveredFromBackup { connectionIssue = L10n.t("저장 파일을 읽지 못해 직전 정상 저장본을 자동으로 복구했습니다.") }
                 }
                 // Persist the profile before the first starter so a relaunch keeps the same analytics identity.
                 let initialAnalyticsID = loaded == nil ? firstLaunchAnalyticsID : nil
@@ -392,11 +392,11 @@ final class TokenUsageStore: TokenUsageViewState {
                     properties: ["result": .string("blocked"), "reason": .string(Self.saveFailureCode(error))]))
                 switch error {
                 case LocalGameSaveStore.Failure.unsupportedVersion, LocalGameSaveStore.Failure.unknownSaveKey:
-                    connectionIssue = "더 새로운 앱에서 만든 저장본입니다. 최신 앱으로 열어 주세요. 원본은 보존했습니다."
+                    connectionIssue = L10n.t("더 새로운 앱에서 만든 저장본입니다. 최신 앱으로 열어 주세요. 원본은 보존했습니다.")
                 case LocalGameSaveStore.Failure.onlineSave:
-                    connectionIssue = "온라인 저장본은 로컬 모험으로 열 수 없습니다. 원본은 보존했습니다."
+                    connectionIssue = L10n.t("온라인 저장본은 로컬 모험으로 열 수 없습니다. 원본은 보존했습니다.")
                 default:
-                    connectionIssue = "로컬 저장을 열지 못했습니다. 원본을 보존했습니다. 저장 폴더와 접근 권한을 확인한 뒤 다시 시도해 주세요."
+                    connectionIssue = L10n.t("로컬 저장을 열지 못했습니다. 원본을 보존했습니다. 저장 폴더와 접근 권한을 확인한 뒤 다시 시도해 주세요.")
                 }
             }
             return
@@ -416,7 +416,7 @@ final class TokenUsageStore: TokenUsageViewState {
             activityOutbox = try ActivityOutbox(fileURL: directory.appendingPathComponent("activity-outbox.json"))
         } catch {
             activityQueueFailure = true
-            syncStatus = "활동 전송 큐를 열지 못했습니다. 저장 공간과 접근 권한을 확인해 주세요"
+            syncStatus = L10n.t("활동 전송 큐를 열지 못했습니다. 저장 공간과 접근 권한을 확인해 주세요")
         }
     }
 
@@ -550,7 +550,7 @@ final class TokenUsageStore: TokenUsageViewState {
             recoveryOptions = result
         } catch {
             guard recoveryRequestID == id, !Task.isCancelled else { return }
-            recoveryMessage = "사용 가능 여부를 확인하지 못했습니다. 로그인과 연결을 확인한 뒤 다시 시도해 주세요."
+            recoveryMessage = L10n.t("사용 가능 여부를 확인하지 못했습니다. 로그인과 연결을 확인한 뒤 다시 시도해 주세요.")
         }
     }
     func throwBall(_ ball: InventoryItem) { performGameCommand("capture", item: ball.rawValue) }
@@ -736,7 +736,7 @@ final class TokenUsageStore: TokenUsageViewState {
                     updateActivityPreview(accountId: accountId)
                 } catch {
                     activityQueueFailure = true
-                    syncStatus = "활동을 저장하지 못했습니다. 저장 공간을 확인해 주세요"
+                    syncStatus = L10n.t("활동을 저장하지 못했습니다. 저장 공간을 확인해 주세요")
                 }
             }
             return
@@ -830,7 +830,7 @@ final class TokenUsageStore: TokenUsageViewState {
         if AdventureOnboardingPolicy.guideID(storedID: guidePokemonID?.uuidString, ownedIDs: game.pokemon.map(\.id)) == nil {
             dismissFirstPokemonGuide()
         }
-        syncStatus = activityQueueFailure ? "활동 전송 큐를 저장하지 못했습니다. 저장 공간과 접근 권한을 확인해 주세요" : syncClient.syncMessage
+        syncStatus = activityQueueFailure ? L10n.t("활동 전송 큐를 저장하지 못했습니다. 저장 공간과 접근 권한을 확인해 주세요") : syncClient.syncMessage
     }
 
     @discardableResult
@@ -890,20 +890,20 @@ final class TokenUsageStore: TokenUsageViewState {
             }
             return
         }
-        guard pvpBattle?.isActive != true else { pvpMessage = "통신대전이 끝난 뒤 변경할 수 있습니다."; return }
+        guard pvpBattle?.isActive != true else { pvpMessage = L10n.t("통신대전이 끝난 뒤 변경할 수 있습니다."); return }
         guard !preparingAppUpdate, !appUpdateBlocked, !accountOperationInFlight, !gameCommandInFlight else { return }
         if battleControlledElsewhere, ["strike", "capture", "useItem", "runAway", "switchGym", "forfeitGym"].contains(action) {
-            battleFeedback = "다른 기기에서 배틀 중입니다. 이 Mac에서 이어하기를 선택해 주세요"
+            battleFeedback = L10n.t("다른 기기에서 배틀 중입니다. 이 Mac에서 이어하기를 선택해 주세요")
             return
         }
         connectionIssue = nil
         guard syncClient.isSignedIn else {
-            syncStatus = "야생 조우와 상점 이용을 위해 GitHub 로그인이 필요합니다"
+            syncStatus = L10n.t("야생 조우와 상점 이용을 위해 GitHub 로그인이 필요합니다")
             connectionIssue = syncStatus
             return
         }
         guard !syncClient.requiresSaveReview, !hasSyncConflict else {
-            connectionIssue = "기존 모험과 저장본을 먼저 확인해 주세요"
+            connectionIssue = L10n.t("기존 모험과 저장본을 먼저 확인해 주세요")
             return
         }
         gameCommandInFlight = true
@@ -922,7 +922,7 @@ final class TokenUsageStore: TokenUsageViewState {
                 }
                 refreshSyncPresentation()
                 if syncClient.commandWasSuperseded {
-                    battleFeedback = "다른 기기의 최신 상태를 반영했습니다. 행동을 다시 선택해 주세요"
+                    battleFeedback = L10n.t("다른 기기의 최신 상태를 반영했습니다. 행동을 다시 선택해 주세요")
                 } else if action == "claimEncounterNotification", let id = game.pendingEncounter?.pokemon.id {
                     showEncounterNotification(id: id)
                 }
@@ -933,11 +933,11 @@ final class TokenUsageStore: TokenUsageViewState {
                 }
             } catch {
                 refreshSyncPresentation()
-                syncStatus = game.activitySyncVersion == 1 ? "서버 요청 대기 중 · 연결을 확인한 뒤 다시 시도해 주세요" : "서버 요청을 완료하지 못했습니다. 연결과 저장본을 확인해 주세요"
+                syncStatus = game.activitySyncVersion == 1 ? L10n.t("서버 요청 대기 중 · 연결을 확인한 뒤 다시 시도해 주세요") : L10n.t("서버 요청을 완료하지 못했습니다. 연결과 저장본을 확인해 주세요")
                 battleFeedback = GameSyncClient.commandFeedback(for: error)
                 connectionIssue = battleFeedback
                 if action == "useItem" {
-                    recoveryMessage = "도구 사용을 확인하지 못했습니다. 상태가 바뀌었을 수 있으니 사용 가능 여부를 다시 확인해 주세요."
+                    recoveryMessage = L10n.t("도구 사용을 확인하지 못했습니다. 상태가 바뀌었을 수 있으니 사용 가능 여부를 다시 확인해 주세요.")
                 }
             }
         }
@@ -1041,9 +1041,9 @@ final class TokenUsageStore: TokenUsageViewState {
     func refreshNotificationPermission(request: Bool = false) async {
         await gameNotifications.refreshPermission(requestIfNeeded: request)
         switch gameNotifications.permission {
-        case .allowed: notificationStatus = gameNotifications.error ?? "알림이 켜져 있습니다"
-        case .denied: notificationStatus = "알림이 꺼져 있습니다. 시스템 설정에서 허용해 주세요."
-        case .notDetermined: notificationStatus = "알림을 허용하면 모험 소식을 받을 수 있어요."
+        case .allowed: notificationStatus = gameNotifications.error ?? L10n.t("알림이 켜져 있습니다")
+        case .denied: notificationStatus = L10n.t("알림이 꺼져 있습니다. 시스템 설정에서 허용해 주세요.")
+        case .notDetermined: notificationStatus = L10n.t("알림을 허용하면 모험 소식을 받을 수 있어요.")
         }
     }
     func openNotificationSettings() {
@@ -1065,7 +1065,7 @@ final class TokenUsageStore: TokenUsageViewState {
             await refreshNotificationPermission()
         } catch {
             nextInvitationPoll = Date().addingTimeInterval(30)
-            if force { invitationMessage = "배틀 신청을 불러오지 못했습니다. 다시 시도해 주세요." }
+            if force { invitationMessage = L10n.t("배틀 신청을 불러오지 못했습니다. 다시 시도해 주세요.") }
         }
     }
     func refreshPvpBattle() async {
@@ -1081,7 +1081,7 @@ final class TokenUsageStore: TokenUsageViewState {
             if result?.isActive == false { await refreshSharedActivity() }
         } catch {
             if syncClient.accountIdentifier == owner {
-                pvpMessage = "서버 연결을 확인하고 있습니다. 선택은 보존되며 다시 연결하면 복구합니다."
+                pvpMessage = L10n.t("서버 연결을 확인하고 있습니다. 선택은 보존되며 다시 연결하면 복구합니다.")
             }
         }
     }
@@ -1094,7 +1094,7 @@ final class TokenUsageStore: TokenUsageViewState {
             let result = try await syncClient.submitPvpAction(action, battleID: battle.id)
             if owner == syncClient.accountIdentifier { pvpBattle = result; pvpMessage = nil }
         } catch {
-            if owner == syncClient.accountIdentifier { pvpMessage = "선택을 확인하지 못했습니다. 같은 요청으로 다시 확인합니다." }
+            if owner == syncClient.accountIdentifier { pvpMessage = L10n.t("선택을 확인하지 못했습니다. 같은 요청으로 다시 확인합니다.") }
         }
         pvpBusy = false
         await refreshPvpBattle()
@@ -1112,10 +1112,10 @@ final class TokenUsageStore: TokenUsageViewState {
         do {
             _ = try await syncClient.sendBattleInvitation(to: recipient, requestID: requestID)
             guard syncClient.accountIdentifier == owner else { return }
-            sendRequests.removeValue(forKey: recipient); invitationMessage = "도전장을 보냈어요! 답장을 기다려 볼까요?"
+            sendRequests.removeValue(forKey: recipient); invitationMessage = L10n.t("도전장을 보냈어요! 답장을 기다려 볼까요?")
             await refreshBattleInvitations(force: true)
         } catch {
-            if syncClient.accountIdentifier == owner { invitationMessage = "신청하지 못했습니다. 상대 ID, 중복 신청 또는 이용 제한을 확인해 주세요. 재시도 시 같은 요청을 사용합니다." }
+            if syncClient.accountIdentifier == owner { invitationMessage = L10n.t("신청하지 못했습니다. 상대 ID, 중복 신청 또는 이용 제한을 확인해 주세요. 재시도 시 같은 요청을 사용합니다.") }
         }
     }
     func respondBattleInvitation(_ id: UUID, status: BattleInvitation.Status) async {
@@ -1126,10 +1126,10 @@ final class TokenUsageStore: TokenUsageViewState {
         do {
             _ = try await syncClient.respondBattleInvitation(id, status: status)
             guard syncClient.accountIdentifier == owner else { return }
-            invitationMessage = status == .accepted ? "대전이 시작되었습니다. 통신대전에서 기술을 선택해 주세요." : "도전장을 정리했어요."
+            invitationMessage = status == .accepted ? L10n.t("대전이 시작되었습니다. 통신대전에서 기술을 선택해 주세요.") : L10n.t("도전장을 정리했어요.")
             await refreshBattleInvitations(force: true)
         } catch {
-            if syncClient.accountIdentifier == owner { invitationMessage = "이미 처리되었거나 만료된 신청입니다. 목록을 다시 확인해 주세요." }
+            if syncClient.accountIdentifier == owner { invitationMessage = L10n.t("이미 처리되었거나 만료된 신청입니다. 목록을 다시 확인해 주세요.") }
             await refreshBattleInvitations(force: true)
         }
     }
@@ -1141,7 +1141,7 @@ final class TokenUsageStore: TokenUsageViewState {
         }
         guard !preparingAppUpdate, syncClient.isSignedIn, syncClient.accountIdentifier == route.accountId else { return }
         let openID = UUID(); notificationOpenID = openID
-        notificationMessage = "최신 모험 소식을 확인하고 있어요."
+        notificationMessage = L10n.t("최신 모험 소식을 확인하고 있어요.")
         // Never let a delayed request from another account overwrite this account's save.
         do {
             if route.kind == .invitation {
@@ -1150,7 +1150,7 @@ final class TokenUsageStore: TokenUsageViewState {
                 battleInvitations = inbox.invitations; invitationOwnerID = inbox.userId
             } else {
                 guard !gameCommandInFlight, !accountOperationInFlight, !syncClient.hasPendingGameCommand else {
-                    notificationMessage = "진행 중인 작업이 끝난 뒤 알림을 다시 열어 주세요."; return
+                    notificationMessage = L10n.t("진행 중인 작업이 끝난 뒤 알림을 다시 열어 주세요."); return
                 }
                 if let state = try await syncClient.pollGameSave() {
                     guard notificationOpenID == openID, !preparingAppUpdate, syncClient.accountIdentifier == route.accountId, !gameCommandInFlight, !accountOperationInFlight else { return }
@@ -1162,7 +1162,7 @@ final class TokenUsageStore: TokenUsageViewState {
             notificationMessage = nil
         } catch {
             guard notificationOpenID == openID, syncClient.accountIdentifier == route.accountId else { return }
-            notificationMessage = "최신 상태를 확인하지 못했습니다. 연결 후 다시 열어 주세요."
+            notificationMessage = L10n.t("최신 상태를 확인하지 못했습니다. 연결 후 다시 열어 주세요.")
         }
     }
 }

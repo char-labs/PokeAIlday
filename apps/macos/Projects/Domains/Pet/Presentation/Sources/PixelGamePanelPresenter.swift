@@ -1,3 +1,4 @@
+import PetDomain
 import AppKit
 import SwiftUI
 
@@ -76,7 +77,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 host.sizingOptions = []
                 host.autoresizingMask = [.width, .height]
                 panel.contentView = host
-                panel.setAccessibilityLabel("PokeAIlday 펫 화면")
+                panel.setAccessibilityLabel(L10n.t("PokeAIlday 펫 화면"))
                 self.panel = panel
                 self.host = host
             }

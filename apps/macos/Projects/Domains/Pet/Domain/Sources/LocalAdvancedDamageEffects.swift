@@ -79,7 +79,7 @@ enum LocalAdvancedDamageEffects {
                 if key == "rampage-turns", user.hp > 0, user.ability?.identifier != "own-tempo" {
                     own["confusion"] = 2 + random.next(4)
                     onConfusion(logs.count)
-                    logs.append("\(LearningText.subject(PokemonDisplayName.name(for: user.name))) 지쳐서 혼란에 빠졌다!")
+                    logs.append(L10n.t("{pokemon|은/는} 지쳐서 혼란에 빠졌다!", ["pokemon": PokemonDisplayName.name(for: user.name)]))
                 }
             }
         }
@@ -105,7 +105,7 @@ enum LocalAdvancedDamageEffects {
         case 210: return 10 * (1 << min(4, max(0, own["fury-cutter-chain", default: 1] - 1)))
         case 222:
             let result = magnitude(random.next(100))
-            logs.append("매그니튜드 \(result.level)!")
+            logs.append(L10n.t("매그니튜드 {level}!", ["level": "\(result.level)"]))
             return result.power
         case 228: return other["switching-out"] == nil ? move.power : move.power * 2
         case 360: return min(150, 1 + 25 * targetSpeed / max(1, ownSpeed))
@@ -126,7 +126,7 @@ enum LocalAdvancedDamageEffects {
         guard damage > 0 else { return }
         other[move.damageClass == "special" ? "last-direct-special" : "last-direct-physical"] = damage
         if other["rage"] != nil, target.hp > 0 { targetStages["attack"] = min(6, targetStages["attack", default: 0] + 1) }
-        if move.moveId == 6 { own["pay-day-money", default: 0] += user.progression.profile.level * 5; logs.append("주위에 돈이 흩어졌다!") }
+        if move.moveId == 6 { own["pay-day-money", default: 0] += user.progression.profile.level * 5; logs.append(L10n.t("주위에 돈이 흩어졌다!")) }
         if move.moveId == 252, target.hp > 0, target.ability?.identifier != "inner-focus" { other["flinch"] = 1 }
         if move.moveId == 250, target.hp > 0, other["trap"] == nil { other["trap"] = 2 + random.next(4) }
         if [365, 450].contains(move.moveId ?? 0), let identifier = target.heldItem, let berry = item(identifier), berry.berry, target.ability?.identifier != "sticky-hold" || user.ability?.identifier == "mold-breaker" {
@@ -134,7 +134,7 @@ enum LocalAdvancedDamageEffects {
             if user.ability?.identifier != "klutz", own["embargo"] == nil {
                 consumeItemEffect(berry, effect: berry.pluckEffect, on: &user, conditions: &own, stages: &ownStages, random: &random)
             }
-            logs.append("상대의 나무열매를 먹었다!")
+            logs.append(L10n.t("상대의 나무열매를 먹었다!"))
         }
     }
 
@@ -199,7 +199,7 @@ enum LocalAdvancedDamageEffects {
             let hitTarget = playerSide ? hit(&player, &playerConditions) : hit(&opponent, &opponentConditions)
             if hitTarget != 0 {
                 let name = PokemonDisplayName.name(for: playerSide ? player.name : opponent.name)
-                let message = hitTarget == 1 ? "\(LearningText.subject(name)) 미래예지의 공격을 받았다!" : "미래예지의 공격은 빗나갔다!"
+                let message = hitTarget == 1 ? L10n.t("{name|은/는} 미래예지의 공격을 받았다!", ["name": name]) : L10n.t("미래예지의 공격은 빗나갔다!")
                 logs.append(message)
                 let move = hitTarget == 1 ? LocalMoveCatalog.data.moves.first { $0.moveId == 248 } : nil
                 onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID, initialPlayerHP: oldPlayer, initialOpponentHP: oldOpponent, move: move, playerActs: !playerSide, animationVariant: 1, initialPlayerSubstitute:oldPlayerSubstitute, initialOpponentSubstitute:oldOpponentSubstitute))

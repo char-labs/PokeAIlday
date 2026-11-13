@@ -104,12 +104,12 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
             hasConflict = true
             connectionPhase = .conflict
             defaults.removeObject(forKey: reviewRequiredKey)
-            setSyncMessage("다른 기기 저장본과 비교해 사용할 저장본을 선택해 주세요")
+            setSyncMessage(L10n.t("다른 기기 저장본과 비교해 사용할 저장본을 선택해 주세요"))
             return true
         }
         connectionPhase = .local
         defaults.removeObject(forKey: reviewRequiredKey)
-        setSyncMessage("저장된 모험이 없습니다. 새 모험을 시작해 주세요")
+        setSyncMessage(L10n.t("저장된 모험이 없습니다. 새 모험을 시작해 주세요"))
         return false
     }
 
@@ -134,7 +134,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
             defaults.set(result.version, forKey: versionKey)
             defaults.set(fingerprint, forKey: syncedHashKey)
             connectionPhase = .connected
-            setSyncMessage("동기화 완료")
+            setSyncMessage(L10n.t("동기화 완료"))
         } catch SyncError.conflict(let current) {
             if let save = try? JSONDecoder.syncDecoder.decode(GameSavePayload.self, from: current),
                case .object(let fields) = save.state,
@@ -142,14 +142,14 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
                (try? acceptServerSave(save)) != nil {
                 defaults.removeObject(forKey: conflictKey)
                 hasConflict = false
-                setSyncMessage("다른 기기의 최신 활동 상태를 반영했습니다")
+                setSyncMessage(L10n.t("다른 기기의 최신 활동 상태를 반영했습니다"))
                 return
             }
             defaults.set(current, forKey: conflictKey)
             hasConflict = true
-            setSyncMessage("다른 기기에서 변경된 저장본을 확인해 주세요")
+            setSyncMessage(L10n.t("다른 기기에서 변경된 저장본을 확인해 주세요"))
         } catch {
-            setSyncMessage("동기화 대기 중 · 연결 복구 후 자동 재시도")
+            setSyncMessage(L10n.t("동기화 대기 중 · 연결 복구 후 자동 재시도"))
         }
     }
 
@@ -157,7 +157,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         guard let data = defaults.data(forKey: conflictKey) else { return nil }
         if !useServer, let save = try? JSONDecoder.syncDecoder.decode(GameSavePayload.self, from: data),
            case .object(let fields) = save.state, case .bool(true)? = fields["serverAuthority"] {
-            setSyncMessage("서버에서 판정한 포획·구매 기록이 있습니다. 서버 저장본을 선택해 주세요")
+            setSyncMessage(L10n.t("서버에서 판정한 포획·구매 기록이 있습니다. 서버 저장본을 선택해 주세요"))
             return nil
         }
         if let save = try? JSONDecoder.syncDecoder.decode(GameSavePayload.self, from: data) {
@@ -167,7 +167,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         defaults.removeObject(forKey: "pokeailday.pre-sync-local-save")
         hasConflict = false
         connectionPhase = .pending
-        setSyncMessage("동기화 대기 중")
+        setSyncMessage(L10n.t("동기화 대기 중"))
         if useServer, let save = try? JSONDecoder.syncDecoder.decode(GameSavePayload.self, from: data) {
             return try? save.state.encodedContainer()
         }
@@ -183,11 +183,11 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
 
     func reportSignInFailure() {
         connectionPhase = .needsReview
-        setSyncMessage("계정 연결 또는 저장 확인에 실패했습니다. 연결 상태를 확인하고 다시 시도해 주세요")
+        setSyncMessage(L10n.t("계정 연결 또는 저장 확인에 실패했습니다. 연결 상태를 확인하고 다시 시도해 주세요"))
     }
 
     func reportDeviceSessionFailure() {
-        setSyncMessage("기기 세션 요청에 실패했습니다. 연결과 로그인 상태를 확인해 주세요")
+        setSyncMessage(L10n.t("기기 세션 요청에 실패했습니다. 연결과 로그인 상태를 확인해 주세요"))
     }
 
     func fetchBattleInvitations() async throws -> InvitationInbox {
@@ -291,7 +291,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
             if activitySyncEnabled {
                 let save = try JSONDecoder.syncDecoder.decode(GameSavePayload.self, from: current)
                 commandWasSuperseded = true
-                setSyncMessage("다른 기기의 최신 상태를 반영했습니다. 원하는 행동을 다시 선택해 주세요")
+                setSyncMessage(L10n.t("다른 기기의 최신 상태를 반영했습니다. 원하는 행동을 다시 선택해 주세요"))
                 return try acceptServerSave(save)
             }
             defaults.set(current, forKey: conflictKey)
@@ -311,15 +311,15 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
 
     static func commandFeedback(for error: Error) -> String {
         if case SyncError.pendingCommand = error {
-            return "이전 요청의 결과가 아직 확인되지 않았습니다. 같은 행동을 다시 선택해 결과를 확인해 주세요."
+            return L10n.t("이전 요청의 결과가 아직 확인되지 않았습니다. 같은 행동을 다시 선택해 결과를 확인해 주세요.")
         }
         if case SyncError.http(422) = error {
-            return "현재 정책으로 사용할 수 없습니다. 기술·대상·PP와 대기 중인 선택을 확인해 주세요."
+            return L10n.t("현재 정책으로 사용할 수 없습니다. 기술·대상·PP와 대기 중인 선택을 확인해 주세요.")
         }
         if case SyncError.conflict = error {
-            return "다른 기기에서 저장이 변경됐습니다. 계정 메뉴에서 서버 저장본을 확인해 주세요."
+            return L10n.t("다른 기기에서 저장이 변경됐습니다. 계정 메뉴에서 서버 저장본을 확인해 주세요.")
         }
-        return "요청 결과를 확인하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요."
+        return L10n.t("요청 결과를 확인하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.")
     }
 
     func prepareGameCommand(state: Data) async throws {
@@ -370,7 +370,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         defaults.removeObject(forKey: activityEnabledKey)
         hasConflict = false
         connectionPhase = .local
-        setSyncMessage(deletingAccount ? "회원탈퇴가 완료되었습니다." : "로그아웃했습니다. 이 Mac의 펫은 유지됩니다.")
+        setSyncMessage(deletingAccount ? L10n.t("회원탈퇴가 완료되었습니다.") : L10n.t("로그아웃했습니다. 이 Mac의 펫은 유지됩니다."))
     }
 
     private func setSyncMessage(_ value: String?) {
@@ -399,7 +399,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         let result: GameSavePayload = try await request(path: "/v1/game/activity/activate", method: "POST", rawBody: nil, token: token)
         let accepted = try acceptServerSave(result)
         defaults.set(true, forKey: activityEnabledKey)
-        setSyncMessage("활동 합산 연결됨")
+        setSyncMessage(L10n.t("활동 합산 연결됨"))
         return accepted
     }
 
@@ -412,7 +412,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         guard let token = Keychain.read(key: sessionKey) else { throw SyncError.http(401) }
         let result: GameSavePayload = try await request(path: "/v1/game/activity", method: "POST", rawBody: JSONEncoder().encode(batch), token: token)
         let state = try acceptServerSave(result)
-        setSyncMessage("활동 합산 완료")
+        setSyncMessage(L10n.t("활동 합산 완료"))
         return state
     }
 
@@ -439,7 +439,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
         let result: GameSavePayload? = try await requestOptional(path: "/v1/game-save", method: "GET")
         if result != nil, revision == stateRevision, account == accountIdentifier, !syncInFlight, !accountOperationInFlight {
             connectionPhase = .connected
-            setSyncMessage("연결을 확인했습니다")
+            setSyncMessage(L10n.t("연결을 확인했습니다"))
         }
         guard let result, revision == stateRevision, account == accountIdentifier,
               !syncInFlight, !accountOperationInFlight,
@@ -449,7 +449,7 @@ final class GameSyncClient: NSObject, ASWebAuthenticationPresentationContextProv
 
     func reportActivitySyncFailure() {
         connectionPhase = .pending
-        setSyncMessage("활동 전송 대기 중 · 연결 복구 후 자동 재시도")
+        setSyncMessage(L10n.t("활동 전송 대기 중 · 연결 복구 후 자동 재시도"))
     }
 
     private func acceptServerSave(_ result: GameSavePayload) throws -> Data {

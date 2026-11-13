@@ -52,6 +52,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        L10n.language = LanguagePreference.stored().resolved()
         do {
             let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                 appropriateFor: nil, create: true)
@@ -64,8 +65,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         } catch {
             let alert = NSAlert()
-            alert.messageText = "앱 실행 상태를 확인할 수 없습니다."
-            alert.informativeText = "중복 실행을 방지하기 위해 종료합니다. Application Support 폴더의 접근 권한을 확인해 주세요."
+            alert.messageText = L10n.t("앱 실행 상태를 확인할 수 없습니다.")
+            alert.informativeText = L10n.t("중복 실행을 방지하기 위해 종료합니다. Application Support 폴더의 접근 권한을 확인해 주세요.")
             alert.runModal()
             NSApp.terminate(nil)
             return

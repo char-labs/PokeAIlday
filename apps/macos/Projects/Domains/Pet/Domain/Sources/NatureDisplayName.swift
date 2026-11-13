@@ -32,10 +32,10 @@ public enum NatureDisplayName {
     ]
 
     public static func name(for identifier: String?) -> String {
-        guard let identifier else { return "기록 없음" }
-        let key = identifier.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if let name = names[key] { return name }
-        if names.values.contains(key) { return key }
-        return "기록 없음"
+        guard let identifier else { return L10n.t("기록 없음") }
+        var key = identifier.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if names[key] == nil, let stored = names.first(where: { $0.value == key })?.key { key = stored }
+        guard let korean = names[key] else { return L10n.t("기록 없음") }
+        return GameText.isTranslated() ? GameText.nature(key) ?? korean : korean
     }
 }

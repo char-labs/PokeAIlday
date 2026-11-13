@@ -9,28 +9,39 @@ public enum MoveDisplayName {
     }
     private static let entries = try! JSONDecoder().decode([Entry].self, from: Data(json.utf8))
     private static let byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0.korean) })
-    private static let byName: [String: String] = {
-        var names = Dictionary(uniqueKeysWithValues: entries.map { (key($0.english), $0.korean) })
-        for entry in entries { names[key(entry.korean)] = entry.korean }
+    private static let idByName: [String: Int] = {
+        var ids = Dictionary(uniqueKeysWithValues: entries.map { (key($0.english), $0.id) })
+        for entry in entries { ids[key(entry.korean)] = entry.id }
         for (old, current) in [("Vice Grip", "Vise Grip"), ("Faint Attack", "Feint Attack"),
                                ("Hi Jump Kick", "High Jump Kick"), ("SmellingSalt", "Smelling Salts")] {
-            names[key(old)] = names[key(current)]
+            ids[key(old)] = ids[key(current)]
         }
-        return names
+        return ids
     }()
+    private static let byName: [String: String] = idByName.compactMapValues { byID[$0] }
 
     public static func name(for move: GameMove) -> String {
         name(for: move.name, moveId: move.moveId, localizedName: move.displayName)
     }
 
     public static func name(for name: String, moveId: Int? = nil, localizedName: String? = nil) -> String {
+        if GameText.isTranslated() { return translatedName(for: name, moveId: moveId, localizedName: localizedName) }
         if let moveId, let known = byID[moveId] { return known }
         if let known = byName[key(name)] { return known }
         if let localizedName, !localizedName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             if let known = byName[key(localizedName)] { return known }
             if containsHangul(localizedName) { return localizedName }
         }
-        return containsHangul(name) ? name : "알 수 없는 기술"
+        return containsHangul(name) ? name : L10n.t("알 수 없는 기술")
+    }
+
+    /// The move's ID from a stored English or Korean name, including pre-Gen-VI spellings.
+    public static func moveID(for name: String) -> Int? { idByName[key(name)] }
+
+    private static func translatedName(for name: String, moveId: Int?, localizedName: String?) -> String {
+        let id = moveId ?? moveID(for: name) ?? localizedName.flatMap(moveID(for:))
+        if let id, let entry = GameText.move(id: id) { return entry.name }
+        return containsHangul(name) || name.isEmpty ? L10n.t("알 수 없는 기술") : name
     }
 
     /// Old saved battle text may contain canonical English names without a move ID.
@@ -39,9 +50,10 @@ public enum MoveDisplayName {
         let matches = messagePattern.matches(in: text, range: NSRange(text.startIndex..., in: text))
         for match in matches.reversed() {
             guard let range = Range(match.range, in: text),
-                  let korean = byName[key(String(text[range]))],
+                  let id = idByName[key(String(text[range]))],
+                  let replacement = GameText.isTranslated() ? GameText.move(id: id)?.name : byID[id],
                   let replacementRange = Range(match.range, in: result) else { continue }
-            result.replaceSubrange(replacementRange, with: korean)
+            result.replaceSubrange(replacementRange, with: replacement)
         }
         return result
     }
