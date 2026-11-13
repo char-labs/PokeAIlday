@@ -42,3 +42,4 @@
 - [2026-11-11-hgss-weather-presentation.md](2026-11-11-hgss-weather-presentation.md) — 체크박스 상태 없음 — 원문 확인
 - [2026-11-11-product-value-metrics-instrumentation.md](2026-11-11-product-value-metrics-instrumentation.md) — 체크박스 상태 없음 — 원문 확인
 - 로컬 저장 암호화 계획 (로컬 전용) — 9/11 checked
+- [2026-11-13-macos-localization.md](2026-11-13-macos-localization.md) — 6/7 checked
