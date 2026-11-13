@@ -7,7 +7,17 @@ public enum LearningText {
     public static func nominative(_ name: String) -> String { joined(name, consonant: "이", vowel: "가") }
     public static func comitative(_ name: String) -> String { joined(name, consonant: "과", vowel: "와") }
     public static func direction(_ name: String) -> String { joined(name, consonant: "으로", vowel: "로", rieulUsesVowel: true) }
-    public static func invitation(pokemon: String, move: String) -> String { "\(subject(pokemon)) 새로 \(object(move)) 배우고 싶다!" }
+    public static func invitation(pokemon: String, move: String) -> String {
+        L10n.t("{pokemon|은/는} 새로 {move|을/를} 배우고 싶다!", ["pokemon": pokemon, "move": move])
+    }
+
+    /// Appends a `consonant/vowel` particle pair such as `이/가`; `으로/로` follows the ㄹ rule.
+    public static func attach(_ particle: String?, to name: String) -> String {
+        guard let particle else { return name }
+        let forms = particle.split(separator: "/").map(String.init)
+        guard forms.count == 2 else { return name + particle }
+        return joined(name, consonant: forms[0], vowel: forms[1], rieulUsesVowel: forms[0] == "으로")
+    }
 
     private static func joined(_ name: String, consonant: String, vowel: String, rieulUsesVowel: Bool = false) -> String {
         guard !name.isEmpty else { return name }
