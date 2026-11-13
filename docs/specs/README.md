@@ -32,6 +32,7 @@
 - 로컬 저장 암호화 명세 (로컬 전용) — reviewing
 - [2026-11-13-macos-localization.md](2026-11-13-macos-localization.md) — Implementing
 - [2026-11-13-wild-encounter-token-threshold.md](2026-11-13-wild-encounter-token-threshold.md) — Verified
+- [2026-11-13-desktop-pet-motion-variety.md](2026-11-13-desktop-pet-motion-variety.md) — Draft — 사용자 검토용, 구현 승인 전
 
 ## 적용 범위·생명주기 확인 필요
 
