@@ -123,6 +123,13 @@ struct HGSSVisualAuditTests {
         state.stage = .downloading; state.received = 72; state.total = 100
         #expect(state.progress == 0.72)
         try render(HGSSAppUpdateView(state: state, onInstall: {}, onRetry: {}, onLater: {}, onCancel: {}), name: "app-update-progress")
+        let page = URL(string: "https://pokeailday.vercel.app/#download")!
+        var manual = AppUpdateDisplayState()
+        manual.policy = AppUpdatePolicy(decision: .optional, currentBuild: 1, minimumSupportedBuild: 0, policyVersion: 0,
+            targetRelease: AppUpdateRelease(id: UUID(), version: "0.1.1", buildNumber: 2, minimumOSVersion: "", architecture: "universal",
+                artifactURL: page, artifactBytes: 0, sha256: "", edSignature: "", releaseNotes: "새로운 기능", downloadPageURL: page))
+        manual.stage = .available; manual.visible = true
+        try render(HGSSAppUpdateView(state: manual, onInstall: {}, onRetry: {}, onLater: {}, onCancel: {}), name: "app-update-download-page")
     }
 
     @Test func learningChoicesAndElementalEffectsFitOffscreen() throws {

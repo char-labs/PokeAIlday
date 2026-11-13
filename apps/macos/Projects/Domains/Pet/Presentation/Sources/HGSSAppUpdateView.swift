@@ -41,10 +41,12 @@ struct HGSSAppUpdateView: View {
             if let error = state.error {
                 Text(error).font(HGSS.font(15)).foregroundStyle(HGSS.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
-            if !state.installationConfigured, state.policy?.targetRelease != nil {
+            if let page = downloadPage {
+                Button(L10n.t("다운로드 페이지 열기")) { NSWorkspace.shared.open(page) }.buttonStyle(HGSSButtonStyle(selected: true))
+            } else if !state.installationConfigured, state.policy?.targetRelease != nil {
                 Text(L10n.t("서명된 업데이트 배포가 아직 준비되지 않았습니다.")).font(HGSS.font(14)).multilineTextAlignment(.center)
             }
-            if state.policy?.targetRelease != nil && [.available, .failed].contains(state.stage) {
+            if downloadPage == nil, state.policy?.targetRelease != nil && [.available, .failed].contains(state.stage) {
                 Button(L10n.t("업데이트"), action: onInstall).buttonStyle(HGSSButtonStyle(selected: true)).disabled(!state.canInstall)
             }
             HStack(spacing: 12) {
@@ -66,7 +68,8 @@ struct HGSSAppUpdateView: View {
         }
         .gameKeyboard(priority: 200) { key in
             switch key {
-            case .confirm: if state.canInstall { onInstall() }
+            case .confirm:
+                if let page = downloadPage { NSWorkspace.shared.open(page) } else if state.canInstall { onInstall() }
             case .cancel, .back: if !state.blocksGameplay { onLater() }
             case .pocket: return false
             default: break
@@ -74,6 +77,12 @@ struct HGSSAppUpdateView: View {
             return true
         }
     }
+    /// Releases announced by the static web feed are downloaded manually from the web page.
+    private var downloadPage: URL? {
+        guard !state.installationConfigured, [.available, .failed].contains(state.stage) else { return nil }
+        return state.policy?.targetRelease?.downloadPageURL
+    }
+
     private var progressText: String {
         if let progress = state.progress { return "\(Int(progress * 100))% · \(ByteCountFormatter.string(fromByteCount: Int64(clamping: state.received), countStyle: .file))" }
         return state.stage == .downloading ? L10n.t("{file} 받음 · 전체 크기 확인 중", ["file": "\(ByteCountFormatter.string(fromByteCount: Int64(clamping: state.received), countStyle: .file))"]) : L10n.t("잠시 기다려 주세요")

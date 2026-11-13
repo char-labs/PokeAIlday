@@ -11,11 +11,15 @@ public struct AppUpdateRelease: Codable, Equatable, Sendable {
     public let sha256: String
     public let edSignature: String
     public let releaseNotes: String
+    /// Set when the release is announced by the static web feed: the user downloads it from this page.
+    public let downloadPageURL: URL?
     public init(id: UUID, version: String, buildNumber: Int64, minimumOSVersion: String, architecture: String,
-                artifactURL: URL, artifactBytes: UInt64, sha256: String, edSignature: String, releaseNotes: String) {
+                artifactURL: URL, artifactBytes: UInt64, sha256: String, edSignature: String, releaseNotes: String,
+                downloadPageURL: URL? = nil) {
         self.id = id; self.version = version; self.buildNumber = buildNumber; self.minimumOSVersion = minimumOSVersion
         self.architecture = architecture; self.artifactURL = artifactURL; self.artifactBytes = artifactBytes
         self.sha256 = sha256; self.edSignature = edSignature; self.releaseNotes = releaseNotes
+        self.downloadPageURL = downloadPageURL
     }
 }
 

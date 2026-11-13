@@ -30,6 +30,8 @@ let project = Project(
                 "SUEnableSystemProfiling": .boolean(false),
                 "LSApplicationCategoryType": .string("public.app-category.utilities"),
                 "PokeAIldayAPIBaseURL": .string("https://api.pokeailday.example"),
+                // Without a server, update checks read the web's static feed; remove to use the API policy.
+                "PokeAIldayReleaseFeedURL": .string("https://pokeailday.vercel.app/releases/latest.json"),
                 "PokeAIldayMixpanelToken": .string("$(POKEAILDAY_MIXPANEL_TOKEN)"),
                 "PokeAIldayMixpanelServerURL": .string("$(POKEAILDAY_MIXPANEL_SERVER_URL)"),
                 "LSUIElement": .boolean(true),

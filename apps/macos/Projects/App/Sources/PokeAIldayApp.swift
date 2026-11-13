@@ -31,8 +31,16 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         firstLaunchAnalyticsID: firstLaunchAnalyticsID,
         isQARun: MixpanelAnalyticsRecorder.isQARun
     )
-    private lazy var updates = AppUpdateCoordinator(fetch: AppUpdateCoordinator.networkFetch(
-        baseURL: URL(string: Bundle.main.object(forInfoDictionaryKey: "PokeAIldayAPIBaseURL") as? String ?? "https://api.pokeailday.example")!))
+    private lazy var updates = AppUpdateCoordinator(fetch: Self.updateFetch())
+
+    private static func updateFetch() -> (AppUpdateIdentity) async throws -> AppUpdatePolicy {
+        if let feed = (Bundle.main.object(forInfoDictionaryKey: "PokeAIldayReleaseFeedURL") as? String).flatMap(URL.init(string:)),
+           feed.scheme == "https" {
+            return AppUpdateCoordinator.staticFeedFetch(url: feed)
+        }
+        return AppUpdateCoordinator.networkFetch(
+            baseURL: URL(string: Bundle.main.object(forInfoDictionaryKey: "PokeAIldayAPIBaseURL") as? String ?? "https://api.pokeailday.example")!)
+    }
 
     func application(_ application: NSApplication, open urls: [URL]) {
         guard instanceLock == nil, firstLaunchAnalyticsID == nil else {
