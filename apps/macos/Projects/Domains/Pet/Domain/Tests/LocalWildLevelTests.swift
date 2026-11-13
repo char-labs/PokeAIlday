@@ -10,7 +10,7 @@ struct LocalWildLevelTests {
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(base)) as? [String: Any])
         json["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(party))
         json["activeID"] = party[0].id.uuidString
-        json["encounterXP"] = 25
+        json["encounterXP"] = 100
         return try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
     }
 

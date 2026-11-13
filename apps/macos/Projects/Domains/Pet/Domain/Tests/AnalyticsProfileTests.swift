@@ -63,7 +63,7 @@ struct AnalyticsProfileTests {
         var base = TrainerGame()
         base.chooseLocalStarter("Bulbasaur", seed: 1)
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(base)) as? [String: Any])
-        json["encounterXP"] = 25
+        json["encounterXP"] = 100
         var game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
 
         let created = game.createLocalEncounter(now: Date(timeIntervalSince1970: 1_000_000), seed: 1)

@@ -24,6 +24,10 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public private(set) var legendaryEncounterCount = 0
     public private(set) var lastFreeRestAt: Date?
     public private(set) var processedTokens = -1
+    /// Local wild encounters need this many token credits (100 tokens each), i.e. 10,000 effective tokens.
+    static let localEncounterCredits = 100
+    private var isLocalCatalog: Bool { active?.serverStats?.catalogVersion == "local-v1" }
+    private var encounterThreshold: Int { isLocalCatalog ? Self.localEncounterCredits : 75 }
     public private(set) var encounterXP = 0
     public private(set) var encounterProgressRemainder = 0
     public private(set) var encounterProgressVersion: String?
@@ -88,7 +92,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         analyticsProfile = try values.decodeIfPresent(AnalyticsProfile.self, forKey: .analyticsProfile)
         analyticsMilestones = try values.decodeIfPresent([AnalyticsMilestone].self, forKey: .analyticsMilestones) ?? []
         encounterXP = pendingEncounter != nil || battle != nil || pendingCapturedPokemon != nil
-            ? 0 : min(75, max(0, encounterXP))
+            ? 0 : min(max(75, Self.localEncounterCredits), max(0, encounterXP))
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -215,7 +219,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
 
     public mutating func applyTokens(_ total: Int, now: Date = Date(), createsLocalEncounter: Bool = true) -> Bool {
         guard activeID != nil else { return false }
-        let threshold = active?.serverStats?.catalogVersion == "local-v1" ? 25 : 75
+        let isLocal = isLocalCatalog
+        let threshold = encounterThreshold
         let encounterInProgress = pendingEncounter != nil || battle != nil || pendingCapturedPokemon != nil
         encounterXP = encounterInProgress ? 0 : min(threshold, encounterXP)
         if encounterInProgress { encounterProgressRemainder = 0 }
@@ -237,9 +242,9 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             pokemon[index].hp += max(0, pokemon[index].maxHP - previousMaximum)
         }
         if !encounterInProgress {
-            if threshold == 25 {
+            if isLocal {
                 let ability = active?.ability?.identifier
-                let units = min(25 * 180, encounterXP * 180 + encounterProgressRemainder + min(50, gained) * 180 * (ability == "illuminate" ? 2 : 1) / (ability == "stench" ? 2 : 1))
+                let units = min(threshold * 180, encounterXP * 180 + encounterProgressRemainder + min(threshold * 2, gained) * 180 * (ability == "illuminate" ? 2 : 1) / (ability == "stench" ? 2 : 1))
                 encounterXP = units / 180; encounterProgressRemainder = units % 180
             } else { encounterXP += min(gained, threshold - encounterXP) }
         }
@@ -569,7 +574,8 @@ extension TrainerGame {
             pokemon[index].refreshLocalStats(random: &random)
         }
         if pendingEncounter == nil && pendingCapturedPokemon == nil {
-            let units = min(25 * 180, encounterXP * 180 + encounterProgressRemainder + seconds * 25 * (active?.ability?.identifier == "illuminate" ? 2 : 1) / (active?.ability?.identifier == "stench" ? 2 : 1))
+            // Desktop activity still fills one encounter in 180 seconds.
+            let units = min(Self.localEncounterCredits * 180, encounterXP * 180 + encounterProgressRemainder + seconds * Self.localEncounterCredits * (active?.ability?.identifier == "illuminate" ? 2 : 1) / (active?.ability?.identifier == "stench" ? 2 : 1))
             encounterXP = units / 180
             encounterProgressRemainder = units % 180
             _ = createLocalEncounter(now: now)
@@ -578,7 +584,7 @@ extension TrainerGame {
 
     @discardableResult
     mutating func createLocalEncounter(now: Date, seed: UInt64 = UInt64.random(in: .min ... .max)) -> Bool {
-        guard encounterXP >= 25, pendingEncounter == nil, battle == nil, pendingCapturedPokemon == nil,
+        guard encounterXP >= Self.localEncounterCredits, pendingEncounter == nil, battle == nil, pendingCapturedPokemon == nil,
               lastResolvedAt.map({ now.timeIntervalSince($0) >= 180 }) ?? true, active != nil else { return false }
         var random = LocalBattleRandom(state: seed)
         let policy = LocalBattleCatalog.encounters

@@ -31,6 +31,7 @@
 - [2026-11-09-product-value-metrics.md](2026-11-09-product-value-metrics.md) — Approved — 2026-11-09 사용자가 아래 지표 방향·우선순위를 후속 명세와 Obsidian에 기록하도록 승인했다.
 - 로컬 저장 암호화 명세 (로컬 전용) — reviewing
 - [2026-11-13-macos-localization.md](2026-11-13-macos-localization.md) — Implementing
+- [2026-11-13-wild-encounter-token-threshold.md](2026-11-13-wild-encounter-token-threshold.md) — Verified
 
 ## 적용 범위·생명주기 확인 필요
 
