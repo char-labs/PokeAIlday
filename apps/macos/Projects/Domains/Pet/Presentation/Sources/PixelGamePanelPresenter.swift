@@ -50,6 +50,8 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         private var observers: [(NotificationCenter, NSObjectProtocol)] = []
         private var disposed = false
         private var baseScale: CGFloat = 0.625
+        /// Last frame `synchronize()` left the panel at; a move notification with any other frame came from the user.
+        private var lastAppliedFrame: CGRect?
 
         init(isPresented: Binding<Bool>) { self.isPresented = isPresented }
 
@@ -103,7 +105,10 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                                           height: min(unscaled.height * base * limits.upperBound, screen.visibleFrame.height))
             panel.dragRegionHeight = 36 * scale
             panel.dragRegionTrailingInset = 100 * scale
-            if panel.frame != frame && !panel.inLiveResize { panel.setFrame(frame, display: false) }
+            if !panel.isResizing {
+                if panel.frame != frame { panel.setFrame(frame, display: false) }
+                lastAppliedFrame = panel.frame
+            }
             host?.setFrameSize(metrics.size)
             host?.layoutSubtreeIfNeeded()
             if !wasVisible {
@@ -143,12 +148,13 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification] {
                 observe(center, name: name, object: parent) { [weak self] in self?.synchronize() }
             }
-            // Remember the frame only when the user finishes moving or resizing. Observing every
-            // didMove/didResize also fires for frames set here, which loops through synchronize().
+            // Remember user moves and resizes. A move only saves (no synchronize()), so frames set here cannot loop.
             if let panel {
                 observe(center, name: NSWindow.didEndLiveResizeNotification, object: panel) { [weak self] in self?.rememberUserFrame() }
                 observe(center, name: NSWindow.didResizeNotification, object: panel) { [weak self] in self?.applyLiveScale() }
-                panel.onDragEnded = { [weak self] in self?.rememberUserFrame() }
+                observe(center, name: NSWindow.didMoveNotification, object: panel) { [weak self] in self?.rememberUserMove() }
+                panel.onEdgeResize = { [weak self] in self?.applyLiveScale() }
+                panel.onEdgeResizeEnded = { [weak self] in self?.rememberUserFrame() }
             }
             observe(center, name: NSApplication.didChangeScreenParametersNotification) { [weak self] in self?.synchronize() }
             observe(center, name: NSApplication.didHideNotification) { [weak self] in self?.dismiss() }
@@ -159,10 +165,18 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         /// Scales the content with the panel while the user drags a resize edge. Only the SwiftUI scale changes;
         /// the frame stays with AppKit, so this cannot feed back into `setFrame` through `synchronize()`.
         private func applyLiveScale() {
-            guard let panel, panel.inLiveResize, let host else { return }
+            guard let panel, panel.isResizing, let host else { return }
             let unscaledWidth = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize.width
             host.rootView = AnyView(HGSSGameShell(onClose: { [weak self] in self?.dismiss() }, dualScreen: dualScreen,
                                                   displayScale: panel.frame.width / unscaledWidth) { content })
+        }
+
+        /// Title-bar drags run in the window server (`performDrag` returns before the drop), so moves are saved here.
+        private func rememberUserMove() {
+            guard let panel, panel.isVisible, !panel.isResizing, panel.frame != lastAppliedFrame else { return }
+            let unscaledWidth = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize.width
+            PetDisplayPreferences.savePanel(frame: panel.frame, baseScale: baseScale, unscaledWidth: unscaledWidth)
+            lastAppliedFrame = panel.frame
         }
 
         private func rememberUserFrame() {
@@ -222,7 +236,17 @@ private final class PixelGamePanel: NSPanel {
     /// The shell's title bar (minus its ? and close buttons) moves the panel.
     var dragRegionHeight: CGFloat = 0
     var dragRegionTrailingInset: CGFloat = 0
-    var onDragEnded: (@MainActor () -> Void)?
+    /// AppKit's resize band on a borderless window is only ~2pt wide, so edges within this band resize here.
+    private let resizeEdge: CGFloat = 8
+    private var isEdgeResizing = false
+    var onEdgeResize: (@MainActor () -> Void)?
+    var onEdgeResizeEnded: (@MainActor () -> Void)?
+    var isResizing: Bool { inLiveResize || isEdgeResizing }
+
+    private struct Edges: OptionSet {
+        let rawValue: Int
+        static let left = Edges(rawValue: 1), right = Edges(rawValue: 2), bottom = Edges(rawValue: 4), top = Edges(rawValue: 8)
+    }
 
     init() {
         super.init(contentRect: NSRect(origin: .zero, size: HGSSGameShell<AnyView>.size),
@@ -236,19 +260,53 @@ private final class PixelGamePanel: NSPanel {
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         animationBehavior = .none
+        // Set explicitly so transparent corner and edge pixels still reach the panel instead of the app behind it.
+        ignoresMouseEvents = false
     }
 
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .leftMouseDown, isInDragRegion(event.locationInWindow) {
-            performDrag(with: event)
-            onDragEnded?()
-            return
+        if event.type == .leftMouseDown {
+            let edges = resizeEdges(at: event.locationInWindow)
+            if !edges.isEmpty { return trackEdgeResize(edges) }
+            if isInDragRegion(event.locationInWindow) { return performDrag(with: event) }
         }
         super.sendEvent(event)
     }
 
+    private func resizeEdges(at point: NSPoint) -> Edges {
+        let bounds = contentView?.bounds ?? .zero
+        var edges: Edges = []
+        if point.x < resizeEdge { edges.insert(.left) } else if point.x > bounds.maxX - resizeEdge { edges.insert(.right) }
+        if point.y < resizeEdge { edges.insert(.bottom) } else if point.y > bounds.maxY - resizeEdge { edges.insert(.top) }
+        return edges
+    }
+
+    /// Resizes with the aspect ratio kept and the opposite edge fixed until the mouse is released.
+    private func trackEdgeResize(_ edges: Edges) {
+        let start = frame, startPoint = NSEvent.mouseLocation, aspect = start.width / start.height
+        isEdgeResizing = true
+        defer {
+            isEdgeResizing = false
+            onEdgeResizeEnded?()
+        }
+        while let event = nextEvent(matching: [.leftMouseDragged, .leftMouseUp]), event.type == .leftMouseDragged {
+            let point = NSEvent.mouseLocation
+            let dx = edges.contains(.left) ? startPoint.x - point.x : edges.contains(.right) ? point.x - startPoint.x : nil
+            let dy = edges.contains(.bottom) ? startPoint.y - point.y : edges.contains(.top) ? point.y - startPoint.y : nil
+            // A corner follows whichever axis moved further.
+            let grow = [dx, dy.map { $0 * aspect }].compactMap { $0 }.max { abs($0) < abs($1) } ?? 0
+            let width = min(max(start.width + grow, contentMinSize.width), contentMaxSize.width, contentMaxSize.height * aspect)
+            let height = width / aspect
+            let x = edges.contains(.left) ? start.maxX - width : start.minX
+            let y = edges.contains(.top) ? start.minY : start.maxY - height  // keep the top edge unless dragging it
+            setFrame(NSRect(x: x, y: y, width: width, height: height), display: true)
+            onEdgeResize?()
+        }
+    }
+
     private func isInDragRegion(_ point: NSPoint) -> Bool {
         let bounds = contentView?.bounds ?? .zero
-        return point.y >= bounds.maxY - dragRegionHeight && point.x < bounds.maxX - dragRegionTrailingInset
+        return point.y >= bounds.maxY - dragRegionHeight && point.y < bounds.maxY - resizeEdge
+            && point.x >= resizeEdge && point.x < bounds.maxX - dragRegionTrailingInset
     }
 }
