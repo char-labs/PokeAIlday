@@ -105,7 +105,10 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             panel.dragRegionHeight = 36 * scale
             panel.dragRegionTrailingInset = 100 * scale
             if !panel.isResizing {
-                if panel.frame != frame { panel.setFrame(frame, display: false) }
+                // While open, leave the frame alone unless the size really changed (zoom or menu/battle switch).
+                // Re-placing it on every pet move let sub-point rounding walk the panel across the screen.
+                let sameSize = abs(panel.frame.width - frame.width) < 1 && abs(panel.frame.height - frame.height) < 1
+                if !(wasVisible && sameSize), panel.frame != frame { panel.setFrame(frame, display: false) }
                 lastAppliedFrame = panel.frame
             }
             host?.setFrameSize(metrics.size)
@@ -237,6 +240,7 @@ private final class PixelGamePanel: NSPanel {
     /// AppKit's resize band on a borderless window is only ~2pt wide, so edges within this band resize here.
     private let resizeEdge: CGFloat = 8
     private var isEdgeResizing = false
+    private var showsResizeCursor = false
     var onEdgeResize: (@MainActor () -> Void)?
     var onEdgeResizeEnded: (@MainActor () -> Void)?
     var isResizing: Bool { inLiveResize || isEdgeResizing }
@@ -261,6 +265,52 @@ private final class PixelGamePanel: NSPanel {
         animationBehavior = .none
         // Set explicitly so transparent corner and edge pixels still reach the panel instead of the app behind it.
         ignoresMouseEvents = false
+    }
+
+    /// Tracks the pointer even while the panel is not key, so the edge band can show a resize cursor.
+    override var contentView: NSView? {
+        didSet {
+            contentView?.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited,
+                                                                                .activeAlways, .inVisibleRect],
+                                                        owner: self))
+        }
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        guard !isResizing else { return }
+        let edges = resizeEdges(at: event.locationInWindow)
+        if let cursor = Self.resizeCursor(for: edges) {
+            cursor.set()
+            showsResizeCursor = true
+        } else if showsResizeCursor {
+            NSCursor.arrow.set()
+            showsResizeCursor = false
+        }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        guard showsResizeCursor, !isResizing else { return }
+        NSCursor.arrow.set()
+        showsResizeCursor = false
+    }
+
+    private static func resizeCursor(for edges: Edges) -> NSCursor? {
+        if #available(macOS 15.0, *) {
+            let position: NSCursor.FrameResizePosition? = switch edges {
+            case [.top, .left]: .topLeft
+            case [.top, .right]: .topRight
+            case [.bottom, .left]: .bottomLeft
+            case [.bottom, .right]: .bottomRight
+            case .top: .top
+            case .bottom: .bottom
+            case .left: .left
+            case .right: .right
+            default: nil
+            }
+            return position.map { NSCursor.frameResize(position: $0, directions: .all) }
+        }
+        if edges.isEmpty { return nil }
+        return edges.isDisjoint(with: [.left, .right]) ? .resizeUpDown : .resizeLeftRight
     }
 
     override func sendEvent(_ event: NSEvent) {
