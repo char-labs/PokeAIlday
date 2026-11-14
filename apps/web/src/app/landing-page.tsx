@@ -5,7 +5,7 @@ import DownloadMenu from "./download-menu";
 import PartyPreview from "./party-preview";
 const repository = "https://github.com/char-labs/pokeAIlday";
 const releaseDmgUrl =
-  "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.3/pokeAIlday.dmg";
+  "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.4/pokeAIlday.dmg";
 
 function Mark() {
   return <img src="/sprites/poke-ball.png" width="32" height="32" alt="" />;
