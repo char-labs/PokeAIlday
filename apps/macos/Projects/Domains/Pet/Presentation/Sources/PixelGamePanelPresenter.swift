@@ -147,12 +147,22 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             // didMove/didResize also fires for frames set here, which loops through synchronize().
             if let panel {
                 observe(center, name: NSWindow.didEndLiveResizeNotification, object: panel) { [weak self] in self?.rememberUserFrame() }
+                observe(center, name: NSWindow.didResizeNotification, object: panel) { [weak self] in self?.applyLiveScale() }
                 panel.onDragEnded = { [weak self] in self?.rememberUserFrame() }
             }
             observe(center, name: NSApplication.didChangeScreenParametersNotification) { [weak self] in self?.synchronize() }
             observe(center, name: NSApplication.didHideNotification) { [weak self] in self?.dismiss() }
             observe(center, name: NSWindow.willCloseNotification, object: parent) { [weak self] in self?.dismiss() }
             observe(NSWorkspace.shared.notificationCenter, name: NSWorkspace.willSleepNotification) { [weak self] in self?.dismiss() }
+        }
+
+        /// Scales the content with the panel while the user drags a resize edge. Only the SwiftUI scale changes;
+        /// the frame stays with AppKit, so this cannot feed back into `setFrame` through `synchronize()`.
+        private func applyLiveScale() {
+            guard let panel, panel.inLiveResize, let host else { return }
+            let unscaledWidth = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize.width
+            host.rootView = AnyView(HGSSGameShell(onClose: { [weak self] in self?.dismiss() }, dualScreen: dualScreen,
+                                                  displayScale: panel.frame.width / unscaledWidth) { content })
         }
 
         private func rememberUserFrame() {
