@@ -1,12 +1,12 @@
 {
-  "version": "0.1.5",
-  "build": 6,
+  "version": "0.1.6",
+  "build": 7,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "포켓몬을 옮기는 동안 게임 패널이 함께 움직이던 문제를 고치고, 패널 가장자리에 크기 조절 커서를 추가했습니다.",
-    "en": "Fixed the game panel moving while you drag the Pokémon, and added resize cursors on the panel edges."
+    "ko": "배틀 사이의 대기 화면을 배틀과 같은 위아래 두 화면으로 바꾸고, 메뉴 버튼과 Enter·Esc로 메뉴를 열 수 있게 했습니다.",
+    "en": "The screen between battles now uses the battle's two screens, with a menu button and Enter/Esc to open the menu."
   }
 }

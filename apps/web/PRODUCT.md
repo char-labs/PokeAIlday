@@ -14,7 +14,7 @@ web
 
 ## Stack and boundaries
 
-Next.js 정적 빌드의 한국어와 영어 다운로드 버튼은 기본으로 `PokeAIlday-downloads`의 v0.1.5 DMG에 직접 연결된다. 설치 파일은 macOS 14 이상과 Apple Silicon 및 Intel을 지원한다. 빌드 환경에서 `POKEAILDAY_DMG_URL`로 주소를 바꿀 수 있고, 빈 값으로 지정하면 공개 준비 상태를 표시한다. 실제 제품 화면이 아닌 조합 장면은 콘셉트로 표시한다.
+Next.js 정적 빌드의 한국어와 영어 다운로드 버튼은 기본으로 `PokeAIlday-downloads`의 v0.1.6 DMG에 직접 연결된다. 설치 파일은 macOS 14 이상과 Apple Silicon 및 Intel을 지원한다. 빌드 환경에서 `POKEAILDAY_DMG_URL`로 주소를 바꿀 수 있고, 빈 값으로 지정하면 공개 준비 상태를 표시한다. 실제 제품 화면이 아닌 조합 장면은 콘셉트로 표시한다.
 
 공개 소스 스냅샷의 웹 빌드는 프로젝트가 제작한 배포용 픽셀 아트를 사용한다.
 
@@ -31,7 +31,7 @@ Next.js 정적 빌드의 한국어와 영어 다운로드 버튼은 기본으로
 Mixpanel Funnels에서 방문과 클릭을 순서대로 조회한다. GitHub 다운로드 수는 공개 DMG 첨부물의 `download_count`로 조회한다. 직접 링크 유입과 검증 다운로드도 이 수치에 들어갈 수 있으며, 첨부물을 교체하면 새 첨부물의 수치가 집계된다.
 
 ```sh
-gh api repos/char-labs/PokeAIlday-downloads/releases/tags/v0.1.5 \
+gh api repos/char-labs/PokeAIlday-downloads/releases/tags/v0.1.6 \
   --jq '.assets[] | select(.name == "pokeAIlday.dmg") | .download_count'
 ```
 
