@@ -115,6 +115,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             .map { _ in PetDisplayPreferences.petScale() }
             .prepend(PetDisplayPreferences.petScale())
             .removeDuplicates()
+        var shownSize: CGSize?
         petSizeSubscription = tokenUsageStore.$game
             .map { $0.active != nil }
             .removeDuplicates()
@@ -122,11 +123,16 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             .receive(on: DispatchQueue.main)
             .sink { [weak panel] hasPokemon, scale in
                 guard let panel else { return }
-                // Keep the pet's top-left corner in place while its size changes.
+                // Grow and shrink around the pet's center, keeping it fully on screen. The SwiftUI host may already
+                // have resized the window from its top-left corner, so the old center comes from that corner and
+                // the previous size rather than from the current frame.
                 let size = PetSurfaceMetrics.size(hasPokemon: hasPokemon, scale: scale)
-                let top = panel.frame.maxY
-                panel.setContentSize(size)
-                panel.setFrameOrigin(NSPoint(x: panel.frame.minX, y: top - panel.frame.height))
+                let old = shownSize ?? panel.frame.size
+                shownSize = size
+                let current = CGRect(x: panel.frame.minX, y: panel.frame.maxY - old.height, width: old.width, height: old.height)
+                guard let visibleFrame = (panel.screen ?? NSScreen.main)?.visibleFrame else { return panel.setContentSize(size) }
+                panel.setFrame(PetDisplayPreferences.petFrame(current: current, size: size, visibleFrame: visibleFrame),
+                               display: true)
             }
         panel.orderFrontRegardless()
         petPanel = panel

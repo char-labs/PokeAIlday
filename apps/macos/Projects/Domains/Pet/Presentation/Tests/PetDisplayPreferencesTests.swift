@@ -20,6 +20,18 @@ struct PetDisplayPreferencesTests {
         #expect(PetSurfaceMetrics.size(hasPokemon: true, scale: 9) == CGSize(width: 432, height: 432))
     }
 
+    @Test func petWindowGrowsFromItsCenterAndStaysOnScreen() {
+        let screen = CGRect(x: 0, y: 0, width: 1512, height: 945)
+        let grown = PetDisplayPreferences.petFrame(current: CGRect(x: 500, y: 300, width: 144, height: 144),
+                                                   size: CGSize(width: 180, height: 180), visibleFrame: screen)
+        #expect(grown == CGRect(x: 482, y: 282, width: 180, height: 180))
+        let shrunk = PetDisplayPreferences.petFrame(current: grown, size: CGSize(width: 144, height: 144), visibleFrame: screen)
+        #expect(shrunk == CGRect(x: 500, y: 300, width: 144, height: 144))
+        let nearCorner = PetDisplayPreferences.petFrame(current: CGRect(x: 1400, y: 0, width: 144, height: 144),
+                                                        size: CGSize(width: 432, height: 432), visibleFrame: screen)
+        #expect(nearCorner == CGRect(x: 1080, y: 0, width: 432, height: 432))
+    }
+
     @Test func commandPlusAndMinusAreTheOnlyScaleShortcuts() throws {
         func key(_ characters: String, _ flags: NSEvent.ModifierFlags) throws -> NSEvent {
             try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,

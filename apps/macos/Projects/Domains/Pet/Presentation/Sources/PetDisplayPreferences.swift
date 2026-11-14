@@ -45,6 +45,13 @@ public enum PetDisplayPreferences {
         return max(min(zoom, panelZoomRange.upperBound, fit), min(panelZoomRange.lowerBound, fit))
     }
 
+    /// Resizes the pet window around its center, then pulls it back inside the visible screen area.
+    public static func petFrame(current: CGRect, size: CGSize, visibleFrame: CGRect) -> CGRect {
+        let x = max(visibleFrame.minX, min(current.midX - size.width / 2, visibleFrame.maxX - size.width))
+        let y = max(visibleFrame.minY, min(current.midY - size.height / 2, visibleFrame.maxY - size.height))
+        return CGRect(origin: CGPoint(x: x.rounded(), y: y.rounded()), size: size)
+    }
+
     /// Keeps a remembered top-left corner while pulling the whole panel back on screen.
     static func frame(topLeft: CGPoint, size: CGSize, visibleFrame: CGRect) -> CGRect {
         let x = max(visibleFrame.minX, min(topLeft.x, visibleFrame.maxX - size.width))
