@@ -58,6 +58,17 @@ struct GymBattlePresentationTests {
         try write(partyImage, name: "gym-forced-switch")
     }
 
+    @Test func encounterWaitingScreenKeepsTheBattleLayoutWithOnlyTheMenuCommand() throws {
+        let bundle = try resources()
+        let view = HGSSEncounterWaitingScreen(partyCount: 2, pet: {
+            Rectangle().fill(HGSS.coral).frame(width: 96, height: 96)
+        }, onMenu: {})
+        .environment(\.hgssAssetBundle, bundle)
+        let image = try capture(view)
+        #expect(image.width == 512 && image.height == 768)
+        try write(image, name: "encounter-waiting")
+    }
+
     @Test func trainerBattleKeepsTheTwoScreenLayoutAndUsesForfeitInsteadOfCaptureOrEscape() throws {
         let bundle = try resources()
         let player = try HGSSBattleFixture.pokemon("Bulbasaur", level: 16, moves: ["Vine Whip"])

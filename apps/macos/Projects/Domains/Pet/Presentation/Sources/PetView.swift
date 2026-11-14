@@ -1374,6 +1374,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             .frame(width: 512, height: 768)
             .background(HGSS.paper)
             .overlay(Color.black.opacity((currentLocalPlaybackFrame ?? localDialogueFrame)?.battleExitOpacity ?? 0).allowsHitTesting(false))
+        } else if usesBattleCanvas {
+            HGSSEncounterWaitingScreen(partyCount: store.game.pokemon.count, pet: {
+                if let pet = store.game.active, sprite(pet.name) != nil {
+                    spriteView(pet.name, size: 128)
+                        .accessibilityLabel(PokemonDisplayName.name(for: pet.name))
+                }
+            }, onMenu: { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true })
+            .background(HGSS.paper)
         } else {
             VStack(spacing: 20) {
                 Spacer()
@@ -1386,14 +1394,12 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 Text(L10n.t("작업을 이어가면 야생 포켓몬을 만날 수 있어요."))
                     .font(HGSS.text(.secondary))
                     .multilineTextAlignment(.center)
-                if usesBattleCanvas { Button(L10n.t("메뉴")) { showsMainMenu = true } }
                 Spacer()
             }
             .foregroundStyle(Color(red: 0.10, green: 0.22, blue: 0.23))
             .padding(24)
             .frame(maxWidth: .infinity)
-            .frame(height: usesBattleCanvas ? 768 : 300)
-            .background(usesBattleCanvas ? HGSS.paper : .clear)
+            .frame(height: 300)
         }
     }
 

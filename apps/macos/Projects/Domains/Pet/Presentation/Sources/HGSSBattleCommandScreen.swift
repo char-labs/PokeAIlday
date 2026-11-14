@@ -5,6 +5,8 @@ import SwiftUI
 struct HGSSBattleCommandScreen: View {
     enum Mode {
         case main, moves, pendingEncounter, waiting, takeover, linkWaiting
+        /// No battle yet: the only command opens the main menu.
+        case idle
     }
 
     let mode: Mode
@@ -86,7 +88,7 @@ struct HGSSBattleCommandScreen: View {
         ZStack(alignment: .topLeading) {
             Button(action: primaryAction) {
                 HStack(spacing: 12) {
-                    if mode == .main || mode == .pendingEncounter {
+                    if mode == .main || mode == .pendingEncounter || mode == .idle {
                         HGSSBallMark(pixelScale: 3)
                     }
                     Text(primaryTitle)
@@ -99,8 +101,9 @@ struct HGSSBattleCommandScreen: View {
             .buttonStyle(HGSSCommandButtonStyle(color: red, selected: selectedIndex == 0))
             .disabled(!canAct || (mode == .main && !canFight) || mode == .waiting || mode == .linkWaiting)
             .frame(width: 392, height: 160)
-            .offset(x: 60, y: 68)
+            .offset(x: 60, y: mode == .idle ? 112 : 68)
 
+            if mode != .idle {
             HStack(spacing: 12) {
                 actionButton(L10n.t("가방"), color: yellow, index: 1, enabled: mode == .main, action: onBag)
                 actionButton(runTitle, color: blue, index: mode == .pendingEncounter ? 1 : 2,
@@ -111,6 +114,7 @@ struct HGSSBattleCommandScreen: View {
             }
             .frame(width: 480, height: 76)
             .offset(x: 16, y: 270)
+            }
 
             Text(footerText)
                 .font(HGSS.text(.secondary))
@@ -141,6 +145,7 @@ struct HGSSBattleCommandScreen: View {
         case .waiting: L10n.t("기다리는 중")
         case .takeover: L10n.t("이 Mac에서 이어하기")
         case .linkWaiting: L10n.t("통신 대기")
+        case .idle: L10n.t("메뉴")
         }
     }
 
@@ -153,6 +158,7 @@ struct HGSSBattleCommandScreen: View {
         case .waiting: return L10n.t("잠시 기다려 주세요")
         case .takeover: return L10n.t("다른 기기에서 배틀 중입니다")
         case .linkWaiting: return L10n.t("통신 상대를 기다리고 있습니다")
+        case .idle: return L10n.t("Enter · Esc 메뉴")
         }
     }
 
@@ -165,6 +171,7 @@ struct HGSSBattleCommandScreen: View {
         case .main: onFight()
         case .pendingEncounter: onStart()
         case .takeover: onTakeControl()
+        case .idle: onCancel()
         case .moves, .waiting, .linkWaiting: break
         }
     }
