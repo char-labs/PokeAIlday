@@ -49,8 +49,6 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         private var globalMonitor: Any?
         private var observers: [(NotificationCenter, NSObjectProtocol)] = []
         private var disposed = false
-        /// True while this coordinator sets the frame, so only user moves/resizes are remembered.
-        private var isApplyingFrame = false
         private var baseScale: CGFloat = 0.625
 
         init(isPresented: Binding<Bool>) { self.isPresented = isPresented }
@@ -105,11 +103,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                                           height: min(unscaled.height * base * limits.upperBound, screen.visibleFrame.height))
             panel.dragRegionHeight = 36 * scale
             panel.dragRegionTrailingInset = 100 * scale
-            if panel.frame != frame && !panel.inLiveResize {
-                isApplyingFrame = true
-                panel.setFrame(frame, display: false)
-                isApplyingFrame = false
-            }
+            if panel.frame != frame && !panel.inLiveResize { panel.setFrame(frame, display: false) }
             host?.setFrameSize(metrics.size)
             host?.layoutSubtreeIfNeeded()
             if !wasVisible {
@@ -149,10 +143,11 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification] {
                 observe(center, name: name, object: parent) { [weak self] in self?.synchronize() }
             }
+            // Remember the frame only when the user finishes moving or resizing. Observing every
+            // didMove/didResize also fires for frames set here, which loops through synchronize().
             if let panel {
-                for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
-                    observe(center, name: name, object: panel) { [weak self] in self?.rememberUserFrame() }
-                }
+                observe(center, name: NSWindow.didEndLiveResizeNotification, object: panel) { [weak self] in self?.rememberUserFrame() }
+                panel.onDragEnded = { [weak self] in self?.rememberUserFrame() }
             }
             observe(center, name: NSApplication.didChangeScreenParametersNotification) { [weak self] in self?.synchronize() }
             observe(center, name: NSApplication.didHideNotification) { [weak self] in self?.dismiss() }
@@ -161,7 +156,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         }
 
         private func rememberUserFrame() {
-            guard !isApplyingFrame, let panel, panel.isVisible else { return }
+            guard let panel, panel.isVisible else { return }
             let unscaledWidth = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize.width
             PetDisplayPreferences.savePanel(frame: panel.frame, baseScale: baseScale, unscaledWidth: unscaledWidth)
             synchronize()
@@ -217,6 +212,7 @@ private final class PixelGamePanel: NSPanel {
     /// The shell's title bar (minus its ? and close buttons) moves the panel.
     var dragRegionHeight: CGFloat = 0
     var dragRegionTrailingInset: CGFloat = 0
+    var onDragEnded: (@MainActor () -> Void)?
 
     init() {
         super.init(contentRect: NSRect(origin: .zero, size: HGSSGameShell<AnyView>.size),
@@ -235,6 +231,7 @@ private final class PixelGamePanel: NSPanel {
     override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown, isInDragRegion(event.locationInWindow) {
             performDrag(with: event)
+            onDragEnded?()
             return
         }
         super.sendEvent(event)
