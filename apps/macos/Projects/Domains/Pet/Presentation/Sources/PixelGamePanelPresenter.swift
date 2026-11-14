@@ -91,11 +91,10 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             }
             guard let panel else { return }
             let wasVisible = panel.isVisible
-            if panel.parent !== parent {
-                panel.parent?.removeChildWindow(panel)
-                parent.addChildWindow(panel, ordered: .above)
-            }
-            let frame = PetDisplayPreferences.panelTopLeft().map {
+            // The panel is its own window, not a child of the pet, so moving or scaling the pet never moves it.
+            // Its position is chosen only when it opens; while open it keeps its own top-left corner.
+            let topLeft = wasVisible ? CGPoint(x: panel.frame.minX, y: panel.frame.maxY) : PetDisplayPreferences.panelTopLeft()
+            let frame = topLeft.map {
                 PetDisplayPreferences.frame(topLeft: $0, size: metrics.size, visibleFrame: screen.visibleFrame)
             } ?? PixelPanelPlacement.frame(anchor: rect, size: metrics.size, visibleFrame: screen.visibleFrame)
             panel.contentAspectRatio = metrics.size
@@ -200,7 +199,6 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         }
 
         private func hide() {
-            if let panel { panel.parent?.removeChildWindow(panel) }
             panel?.orderOut(nil)
             removeMonitors()
         }
@@ -257,7 +255,8 @@ private final class PixelGamePanel: NSPanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         isMovableByWindowBackground = false
-        level = .floating
+        // One level above the floating pet, so the panel stays on top without being the pet's child window.
+        level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         animationBehavior = .none
         // Set explicitly so transparent corner and edge pixels still reach the panel instead of the app behind it.
