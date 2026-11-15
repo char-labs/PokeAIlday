@@ -11,6 +11,7 @@ final class AgentActivityReader {
     private static let silenceLimit: TimeInterval = 60
     private static let finalUsageGrace: TimeInterval = 5
     private static let maximumRead = 512 * 1024
+    private static let resumedTurn = "resumed"
     enum Provider { case codex, claude }
 
     private let provider: Provider
@@ -37,6 +38,8 @@ final class AgentActivityReader {
         var hasUnreadBytes = false
         var turns: [String: Date] = [:]
         var completed: [String: Date] = [:]
+        /// A prompt row was read after launch, so this transcript's turns are fully known.
+        var sawPrompt = false
     }
 
     init(provider: Provider, roots: [URL], collectionStartedAt: Date) {
@@ -94,6 +97,7 @@ final class AgentActivityReader {
         var start = data.startIndex
         session.turns = previous?.turns ?? [:]
         session.completed = previous?.completed ?? [:]
+        session.sawPrompt = previous?.sawPrompt ?? false
         if previous?.discardingLine == true || (previous == nil && offset > 0) {
             guard let newline = data.firstIndex(of: 10) else {
                 session.offset += data.count
@@ -201,6 +205,8 @@ final class AgentActivityReader {
         if kind == "user", row["isMeta"] as? Bool != true,
            row["toolUseResult"] == nil, row["sourceToolAssistantUUID"] == nil,
            let promptID = row["promptId"] as? String, !promptID.isEmpty {
+            session.sawPrompt = true
+            session.turns.removeValue(forKey: Self.resumedTurn)
             let origin = row["turnOrigin"] as? String
             let source = row["promptSource"] as? String
             if source != "system", origin == "human" || origin == "sdk" || source == "typed" || source == "sdk" {
@@ -242,11 +248,16 @@ final class AgentActivityReader {
 
         if let last = session.turns[turn], date >= last, date.timeIntervalSince(last) < Self.silenceLimit {
             session.turns[turn] = date
+        } else if kind == "assistant", !session.sawPrompt, session.turns[turn] == nil {
+            // Launched mid-turn: the prompt predates this reader, so the turn only animates and never
+            // earns (isEligibleUsage looks at the foreground key alone).
+            session.turns[Self.resumedTurn] = date
         }
     }
 
     private func completeClaudeTurn(at date: Date, session: inout Session) {
         let turn = "foreground"
+        session.turns.removeValue(forKey: Self.resumedTurn)
         if let last = session.turns[turn], date >= last {
             session.turns.removeValue(forKey: turn)
             if date.timeIntervalSince(last) < Self.silenceLimit { session.completed[turn] = date }

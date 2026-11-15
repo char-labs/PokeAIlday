@@ -62,6 +62,34 @@ struct LocalTokenUsageReaderTests {
         #expect(reader.readAgentActivity().confirmedTokens == 370)
     }
 
+    @Test func claudeTurnInProgressAtLaunchAnimatesWithoutEarning() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appending(path: "claude.jsonl")
+        let now = Date()
+        func record(_ fields: String, secondsAgo: TimeInterval) -> String {
+            "{\"timestamp\":\"\(ISO8601DateFormatter().string(from: now.addingTimeInterval(-secondsAgo)))\",\(fields)}\n"
+        }
+        func assistant(_ id: String, reason: String, secondsAgo: TimeInterval) -> String {
+            record(#""type":"assistant","message":{"id":"\#(id)","stop_reason":"\#(reason)","usage":{"input_tokens":10,"output_tokens":20}}"#, secondsAgo: secondsAgo)
+        }
+        // The prompt was typed before launch; only the turn's later rows follow it.
+        try (record(#""type":"user","promptId":"work","turnOrigin":"human","promptSource":"typed""#, secondsAgo: 50)
+            + assistant("tool", reason: "tool_use", secondsAgo: 5))
+            .write(to: file, atomically: true, encoding: .utf8)
+        let reader = LocalTokenUsageReader(claudeRoot: root, codexRoot: root.appending(path: "none"),
+            collectionStartedAt: now.addingTimeInterval(-10))
+        let running = reader.readAgentActivity()
+        #expect(running.isActive && running.confirmedTokens == 0)
+        let handle = try FileHandle(forWritingTo: file)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(assistant("final", reason: "end_turn", secondsAgo: 1).utf8))
+        let done = reader.readAgentActivity()
+        #expect(!done.isActive && done.confirmedTokens == 0)
+    }
+
     @Test func onlyCreditsConfirmedTurnUsageIncludingItsFinalRecord() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
