@@ -35,6 +35,7 @@ struct AppVersionNoticeTests {
 
     @Test func bundledNotesExistForTheNextRelease() {
         #expect(AppVersionNotice.notes(for: "0.1.1")?.isEmpty == false)
+        #expect(AppVersionNotice.notes(for: "0.1.7")?.isEmpty == false)
         #expect(AppVersionNotice.notes(for: "9.9.9") == nil)
     }
 }

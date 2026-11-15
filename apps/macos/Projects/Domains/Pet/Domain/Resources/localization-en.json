@@ -1,4 +1,8 @@
 {
+ "파티에서 포켓몬을 고르고 '순서 바꾸기'로 순서를 바꿀 수 있어요. 1번 칸으로 옮긴 포켓몬은 대표 펫이 돼요.": "Choose a Pokémon in your party and pick Switch to reorder it. The Pokémon you move to the first slot becomes your desktop pet.",
+ "게임 창을 모든 가장자리에서 자연스럽게 크기 조절할 수 있고, 창 위치를 기억해요.": "Resize the game window smoothly from any edge, and it remembers where you left it.",
+ "배틀 사이 대기 화면을 배틀과 같은 모습으로 바꿨어요.": "The screen between battles now looks like the battle screen.",
+ "포켓몬 상세 화면의 아래 버튼도 방향키로 고를 수 있어요.": "Use the arrow keys to reach the buttons at the bottom of the Pokémon summary.",
  "능력 보기": "Summary",
  "순서 바꾸기": "Switch",
  "그만두기": "Quit",
