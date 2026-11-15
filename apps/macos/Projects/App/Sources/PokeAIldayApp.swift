@@ -89,27 +89,18 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
 
         tokenUsageStore.start()
-        // Online release policy/cache must not block a serverless profile.
-        if !tokenUsageStore.isLocalOnly {
-            tokenUsageStore.setAppUpdateBlocked(updates.state.blocksGameplay)
-            updates.prepareForInstallation = { [weak tokenUsageStore] in
-                guard let tokenUsageStore else { throw AppUpdateFailure.localSaveFailed }
-                try await tokenUsageStore.prepareForAppUpdate()
-            }
-            updates.installationFailed = { [weak tokenUsageStore] in tokenUsageStore?.resumeAfterFailedAppUpdate() }
-            Task { await updates.check() }
+        // The static feed only offers optional updates, so the local profile shares the same update flow.
+        tokenUsageStore.setAppUpdateBlocked(updates.state.blocksGameplay)
+        updates.prepareForInstallation = { [weak tokenUsageStore] in
+            guard let tokenUsageStore else { throw AppUpdateFailure.localSaveFailed }
+            try await tokenUsageStore.prepareForAppUpdate()
         }
+        updates.installationFailed = { [weak tokenUsageStore] in tokenUsageStore?.resumeAfterFailedAppUpdate() }
+        Task { await updates.check() }
 
         let panel = FloatingPetPanel(
-            content: Group {
-                if tokenUsageStore.isLocalOnly {
-                    PetView(tokenUsageStore: tokenUsageStore,
-                            sprite: spriteLoader.image, spriteMetrics: spriteLoader.metrics, menuIcon: spriteLoader.menuIcon)
-                } else {
-                    UpdateAwarePetView(store: tokenUsageStore, updates: updates,
-                        sprite: spriteLoader.image, metrics: spriteLoader.metrics, menuIcon: spriteLoader.menuIcon)
-                }
-            }
+            content: UpdateAwarePetView(store: tokenUsageStore, updates: updates,
+                sprite: spriteLoader.image, metrics: spriteLoader.metrics, menuIcon: spriteLoader.menuIcon)
         )
         let petScale = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .map { _ in PetDisplayPreferences.petScale() }
