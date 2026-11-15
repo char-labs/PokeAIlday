@@ -19,6 +19,8 @@ struct PartyPokemonSummaryView: View {
     @State private var hidesLearning = false
     @State private var inspectedMove: GameMove?
     @State private var moveCursor = 0
+    /// Arrow-key focus on the bottom button row; nil while the tabs/moves above have focus.
+    @State private var footerCursor: Int?
     @State var page = SummaryPage.condition
 
     enum SummaryPage: String, CaseIterable {
@@ -76,13 +78,17 @@ struct PartyPokemonSummaryView: View {
             .frame(maxHeight: .infinity, alignment: .top)
             HStack {
                 Button(L10n.t("포켓몬으로")) { onBack() }
+                    .buttonStyle(HGSSButtonStyle(selected: footerCursor == 0))
                 Spacer()
                 Button(L10n.t("회복 도구")) { onHeal() }
+                    .buttonStyle(HGSSButtonStyle(selected: footerCursor == 1))
                 if let onEvolve {
                     Button(L10n.t("진화 시작"), action: onEvolve).disabled(!canChooseActive)
+                        .buttonStyle(HGSSButtonStyle(selected: footerCursor == 2))
                 } else {
                     Button(isActive ? L10n.t("현재 대표 펫") : L10n.t("대표 펫으로 변경")) { onChooseActive() }
                         .disabled(isActive || !canChooseActive)
+                        .buttonStyle(HGSSButtonStyle(selected: footerCursor == 2))
                 }
             }
         }
@@ -105,7 +111,25 @@ struct PartyPokemonSummaryView: View {
             }
         }
         .gameKeyboard(priority: 20) { key in
+            if let cursor = footerCursor {
+                switch key {
+                case .up: footerCursor = nil
+                case .left, .right:
+                    let enabled = footerEnabled.indices.filter { footerEnabled[$0] }
+                    let at = enabled.firstIndex(of: cursor) ?? 0
+                    footerCursor = enabled[min(max(at + (key == .left ? -1 : 1), 0), enabled.count - 1)]
+                case .confirm: activateFooter(cursor)
+                case .down: break
+                case .cancel, .back: onBack()
+                case .active: if !isActive && canChooseActive { onChooseActive() }
+                case .heal: onHeal()
+                default: return false
+                }
+                return true
+            }
             switch key {
+            case .down where page != .moves || pokemon.moves.isEmpty || moveCursor == pokemon.moves.count - 1:
+                footerCursor = 0
             case .up, .down:
                 guard page == .moves, !pokemon.moves.isEmpty else { return false }
                 moveCursor = min(max(moveCursor + (key == .up ? -1 : 1), 0), pokemon.moves.count - 1)
@@ -126,6 +150,24 @@ struct PartyPokemonSummaryView: View {
         }
         .onChange(of: pokemon.learning?.pending.first?.moveId) { _, _ in hidesLearning = false }
         .onChange(of: pokemon.moves.count) { _, count in moveCursor = min(moveCursor, max(0, count - 1)) }
+        // Choosing the representative disables that button; keep focus on one that still works.
+        .onChange(of: footerEnabled) { _, enabled in
+            if let cursor = footerCursor, !enabled[cursor] { footerCursor = 1 }
+        }
+    }
+
+    /// Back and heal are always available; the third button follows its own disabled state.
+    private var footerEnabled: [Bool] {
+        [true, true, onEvolve != nil ? canChooseActive : !isActive && canChooseActive]
+    }
+
+    private func activateFooter(_ index: Int) {
+        guard footerEnabled.indices.contains(index), footerEnabled[index] else { return }
+        switch index {
+        case 0: onBack()
+        case 1: onHeal()
+        default: if let onEvolve { onEvolve() } else { onChooseActive() }
+        }
     }
 
     private var experienceProgress: Double {
