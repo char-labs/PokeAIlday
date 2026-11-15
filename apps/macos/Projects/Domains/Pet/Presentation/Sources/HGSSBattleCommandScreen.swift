@@ -7,6 +7,8 @@ struct HGSSBattleCommandScreen: View {
         case main, moves, pendingEncounter, waiting, takeover, linkWaiting
         /// No battle yet: the only command opens the main menu.
         case idle
+        /// After a gym victory: return to the gym list, or open the main menu.
+        case badgeAwarded
     }
 
     let mode: Mode
@@ -88,7 +90,7 @@ struct HGSSBattleCommandScreen: View {
         ZStack(alignment: .topLeading) {
             Button(action: primaryAction) {
                 HStack(spacing: 12) {
-                    if mode == .main || mode == .pendingEncounter || mode == .idle {
+                    if [.main, .pendingEncounter, .idle, .badgeAwarded].contains(mode) {
                         HGSSBallMark(pixelScale: 3)
                     }
                     Text(primaryTitle)
@@ -103,7 +105,10 @@ struct HGSSBattleCommandScreen: View {
             .frame(width: 392, height: 160)
             .offset(x: 60, y: mode == .idle ? 112 : 68)
 
-            if mode != .idle {
+            if mode == .badgeAwarded {
+                actionButton(L10n.t("메뉴"), color: blue, index: 1, enabled: true, action: onCancel)
+                    .offset(x: 180, y: 270)
+            } else if mode != .idle {
             HStack(spacing: 12) {
                 actionButton(L10n.t("가방"), color: yellow, index: 1, enabled: mode == .main, action: onBag)
                 actionButton(runTitle, color: blue, index: mode == .pendingEncounter ? 1 : 2,
@@ -132,7 +137,7 @@ struct HGSSBattleCommandScreen: View {
                 .font(HGSS.text())
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .buttonStyle(HGSSCommandButtonStyle(color: color, selected: selectedIndex == index && (mode == .main || mode == .pendingEncounter), darkLettering: title == L10n.t("가방")))
+        .buttonStyle(HGSSCommandButtonStyle(color: color, selected: selectedIndex == index && [.main, .pendingEncounter, .badgeAwarded].contains(mode), darkLettering: title == L10n.t("가방")))
         .frame(width: 152, height: 76)
         .disabled(!canAct || !enabled)
     }
@@ -146,6 +151,7 @@ struct HGSSBattleCommandScreen: View {
         case .takeover: L10n.t("이 Mac에서 이어하기")
         case .linkWaiting: L10n.t("통신 대기")
         case .idle: L10n.t("메뉴")
+        case .badgeAwarded: L10n.t("관장 선택")
         }
     }
 
@@ -159,6 +165,7 @@ struct HGSSBattleCommandScreen: View {
         case .takeover: return L10n.t("다른 기기에서 배틀 중입니다")
         case .linkWaiting: return L10n.t("통신 상대를 기다리고 있습니다")
         case .idle: return L10n.t("Enter · Esc 메뉴")
+        case .badgeAwarded: return L10n.t("Enter 관장 선택 · Esc 메뉴")
         }
     }
 
@@ -172,6 +179,7 @@ struct HGSSBattleCommandScreen: View {
         case .pendingEncounter: onStart()
         case .takeover: onTakeControl()
         case .idle: onCancel()
+        case .badgeAwarded: onStart()
         case .moves, .waiting, .linkWaiting: break
         }
     }

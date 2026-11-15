@@ -22,24 +22,45 @@ struct BattleExperienceExitTests {
         #expect(timeline.level(initialLevel: 5, finalLevel: 7, at: timeline.duration) == 7)
         #expect(timeline.fraction(at: timeline.duration) == 0.2)
     }
-    @Test func benchedRecipientAnimatesHUDWithoutReplacingFieldActorAndSettlesCorrectly() {
+    @Test func benchedRecipientGetsOnlyTheMessageWhileTheFieldHUDStaysPut() {
+        // HGSS Task_GetExp animates the gauge only when the recipient is the active battler.
         let step = awardStep()
-        let start = LocalBattleDialoguePresentation.frame(step: step, completed: false, pendingFaints: [], reducedMotion: false)
-        let end = LocalBattleDialoguePresentation.frame(step: step, completed: true, pendingFaints: [], reducedMotion: false)
-        #expect(start.player.id == step.player.id && end.player.id == step.player.id)
-        #expect(start.playerHUDPokemon?.id == step.experienceAward?.pokemonID)
+        #expect(LocalBattleExperiencePresentation.isBenched(step))
+        for completed in [false, true] {
+            let frame = LocalBattleDialoguePresentation.frame(step: step, completed: completed, pendingFaints: [], reducedMotion: false)
+            #expect(frame.player.id == step.player.id)
+            #expect(frame.playerHUDPokemon?.id == step.player.id)
+            #expect(frame.playerExperienceFraction == nil && frame.playerLevelOverride == nil)
+            #expect(frame.message == step.message)
+        }
+    }
+
+    @Test func fieldRecipientAnimatesItsOwnEXPBarAndSettlesCorrectly() {
+        let benched = awardStep()
+        let fieldStep = LocalBattleStep(player: benched.player, opponent: benched.opponent, message: benched.message,
+            experienceAward: .init(pokemonID: benched.player.id, rawExperience: 100, initialNormalizedExperience: 590,
+                finalNormalizedExperience: 720, initialLevel: 5, finalLevel: 7), experienceRecipient: benched.player)
+        #expect(!LocalBattleExperiencePresentation.isBenched(fieldStep))
+        let start = LocalBattleDialoguePresentation.frame(step: fieldStep, completed: false, pendingFaints: [], reducedMotion: false)
+        let end = LocalBattleDialoguePresentation.frame(step: fieldStep, completed: true, pendingFaints: [], reducedMotion: false)
+        #expect(start.playerHUDPokemon?.id == fieldStep.player.id)
         #expect(start.playerExperienceFraction == 0.9 && start.playerLevelOverride == 5)
         #expect(end.playerExperienceFraction == 0.2 && end.playerLevelOverride == 7)
         #expect(end.opponentOpacity == 0 && end.opponentHUDX == -256)
-        let reduced = LocalBattleDialoguePresentation.frame(step: step, completed: false, pendingFaints: [], reducedMotion: true)
+        let reduced = LocalBattleDialoguePresentation.frame(step: fieldStep, completed: false, pendingFaints: [], reducedMotion: true)
         #expect(reduced.playerExperienceFraction == end.playerExperienceFraction)
     }
+
     @Test func levelUpPageShowsItsAnnouncedLevelInsteadOfTheFinalMultiLevelResult() {
         let award = awardStep()
         let page = LocalBattleStep(player: award.player, opponent: award.opponent, message: "레벨 6이 되었다!",
-            experienceRecipient: award.experienceRecipient, experienceDisplayLevel: 6)
+            experienceRecipient: award.player, experienceDisplayLevel: 6)
         let frame = LocalBattleDialoguePresentation.frame(step: page, completed: true, pendingFaints: [], reducedMotion: false)
         #expect(frame.playerLevelOverride == 6 && frame.player.id == award.player.id)
+        let benchedPage = LocalBattleStep(player: award.player, opponent: award.opponent, message: "레벨 6이 되었다!",
+            experienceRecipient: award.experienceRecipient, experienceDisplayLevel: 6)
+        let benchedFrame = LocalBattleDialoguePresentation.frame(step: benchedPage, completed: true, pendingFaints: [], reducedMotion: false)
+        #expect(benchedFrame.playerLevelOverride == nil && benchedFrame.playerHUDPokemon == nil)
     }
     @Test func exitFadesMonotonicallyAndEndsBlackIncludingReducedMotion() {
         let award = awardStep()

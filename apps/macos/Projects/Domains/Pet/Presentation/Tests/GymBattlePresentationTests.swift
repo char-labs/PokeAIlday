@@ -88,6 +88,19 @@ struct GymBattlePresentationTests {
         try write(capture(screen(source: 1, menu: false, offsets: [1: HGSS.ds(64), 2: -HGSS.ds(64)])), name: "party-switch-slide")
     }
 
+    @Test func badgeAwardLandsTheBadgeThenOffersGymLeadersAndMenu() throws {
+        let bundle = try resources()
+        #expect(BadgeAwardTimeline.scale(0) < 1 && BadgeAwardTimeline.scale(BadgeAwardTimeline.settled) == 1)
+        #expect(BadgeAwardTimeline.flash(BadgeAwardTimeline.landing) > 0 && BadgeAwardTimeline.flash(BadgeAwardTimeline.settled) == 0)
+        for (tick, name) in [(12, "drop"), (BadgeAwardTimeline.landing + 1, "flash"), (36, "glint"), (BadgeAwardTimeline.settled, "settled")] {
+            let view = HGSSBadgeAwardScreen(badge: .thunder, earnedCount: 3, partyCount: 2, onGyms: {}, onMenu: {}, fixedTick: tick)
+                .environment(\.hgssAssetBundle, bundle)
+            let image = try capture(view)
+            #expect(image.width == 512 && image.height == 768)
+            try write(image, name: "badge-award-\(name)")
+        }
+    }
+
     @Test func encounterWaitingScreenKeepsTheBattleLayoutWithOnlyTheMenuCommand() throws {
         let bundle = try resources()
         let view = HGSSEncounterWaitingScreen(partyCount: 2, pet: {

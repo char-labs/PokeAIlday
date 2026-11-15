@@ -90,6 +90,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var battleMenu = "main"
     /// After a battle ends (win or blackout) the battle surface keeps its two-screen size until the user leaves it.
     @State private var holdsBattleCanvas = false
+    /// A badge earned in the last gym battle, celebrated once its battle dialogue has finished.
+    @State private var awardedBadge: GymBadge?
     @State private var menuCursor = 0
     /// HGSS party flow: context menu for one Pokémon, then SWITCH target selection and its slide animation.
     @State private var partyMenuID: UUID?
@@ -251,8 +253,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .onChange(of: hasBattleActivity) { _, active in
             if active { holdsBattleCanvas = true }
         }
+        .onChange(of: store.game.earnedGymBadges.count) { previous, count in
+            if count > previous { awardedBadge = store.game.earnedGymBadges.last?.badge }
+        }
         .onChange(of: destination) { _, current in
-            if current != .battle { holdsBattleCanvas = false }
+            if current != .battle { holdsBattleCanvas = false; awardedBadge = nil }
             closePartyFlow()
         }
         .onChange(of: showsMainMenu) { _, shown in
@@ -1453,8 +1458,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                         }
                     }
                 .overlay(alignment: .topTrailing) {
-                    if let summary = store.localBattleSteps.first?.levelUp {
-                        HGSSLevelUpStats(summary: summary).padding(.top, 64).padding(.trailing, 8)
+                    if let step = store.localBattleSteps.first, let summary = step.levelUp {
+                        // HGSS adds an icon nameplate only when the Pokémon that leveled up is not on the field.
+                        let benched = LocalBattleExperiencePresentation.isBenched(step) ? step.experienceRecipient : nil
+                        HGSSLevelUpStats(summary: summary, nameplate: benched.map { pokemon in
+                            .init(name: PokemonDisplayName.name(for: pokemon.name), level: step.experienceDisplayLevel ?? pokemon.progression.profile.level,
+                                  icon: menuIcon(pokemon.name))
+                        }).padding(.top, 64).padding(.trailing, 8)
                             .allowsHitTesting(false)
                     }
                 }
@@ -1486,6 +1496,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             .frame(width: 512, height: 768)
             .background(HGSS.paper)
             .overlay(Color.black.opacity((currentLocalPlaybackFrame ?? localDialogueFrame)?.battleExitOpacity ?? 0).allowsHitTesting(false))
+        } else if usesBattleCanvas, let badge = awardedBadge {
+            HGSSBadgeAwardScreen(badge: badge, earnedCount: store.game.gymBadgeTier, partyCount: store.game.pokemon.count,
+                onGyms: { awardedBadge = nil; destination = .badges },
+                onMenu: { awardedBadge = nil; menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true })
+            .background(HGSS.paper)
         } else if usesBattleCanvas {
             HGSSEncounterWaitingScreen(partyCount: store.game.pokemon.count, pet: {
                 if let pet = store.game.active, sprite(pet.name) != nil {
@@ -1679,7 +1694,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             return
         }
         if let award = step.experienceAward {
-            guard !reduceMotion, award.finalNormalizedExperience > award.initialNormalizedExperience else { return }
+            guard !reduceMotion, !LocalBattleExperiencePresentation.isBenched(step),
+                  award.finalNormalizedExperience > award.initialNormalizedExperience else { return }
             localPlaybackBusy = true
             defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
             let timeline = BattleExperienceTimeline(initial: award.initialNormalizedExperience, final: award.finalNormalizedExperience)

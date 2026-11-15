@@ -38,6 +38,7 @@
 - [2026-11-15-party-reorder.md](2026-11-15-party-reorder.md) — Implemented; 실제 앱 조작 확인 남음 — 2026-11-15 사용자 요청과 대표 포켓몬 결정.
 - [2026-11-15-sparkle-static-updates.md](2026-11-15-sparkle-static-updates.md) — Implemented; 공개 사용자 기기의 다음 버전 업데이트 확인 남음 — 2026-11-15 사용자 선택: Sparkle을 v0.1.7에 포함.
 - [2026-11-15-web-seo.md](2026-11-15-web-seo.md) — Implemented; Search Console 등록 남음 — 2026-11-15 사용자 요청: 배포된 웹에 SEO 적용.
+- [2026-11-15-gym-victory-and-benched-exp.md](2026-11-15-gym-victory-and-benched-exp.md) — Implemented; 실제 조작 확인 남음 — 2026-11-15 사용자 버그 제보: 관장 승리 후 화면, 벤치 포켓몬 경험치 표시.
 
 ## 적용 범위·생명주기 확인 필요
 

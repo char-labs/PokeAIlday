@@ -2,7 +2,7 @@
 
 ## Scope
 
-XP formula, participant splitting and the atomic save are unchanged. Receipts now carry recipient snapshots and level-page display levels. Presentation scrolls each level rail to full, holds for12frames, resets, and settles at the committed result. A benched recipient uses a HUD override without replacing the battlefield actor. Absolute60Hz clock deadlines replace relative17ms sleeps.
+XP formula, participant splitting and the atomic save are unchanged. Receipts now carry recipient snapshots and level-page display levels. Presentation scrolls each level rail to full, holds for12frames, resets, and settles at the committed result. A benched recipient uses a HUD override without replacing the battlefield actor (superseded 2026-11-15: benched recipients now get the message only, as in HGSS; see [spec](../specs/2026-11-15-gym-victory-and-benched-exp.md)). Absolute60Hz clock deadlines replace relative17ms sleeps.
 
 The final automatic receipt fades both battle screens to black over24frames. Result/leader/prize/badge pages remain readable first. Intermediate gym KOs stay in battle. Successful capture retains its hidden captured target through the fade; blackout uses its existing separate sequence. Reduced Motion settles XP and uses a one-frame fade.
 

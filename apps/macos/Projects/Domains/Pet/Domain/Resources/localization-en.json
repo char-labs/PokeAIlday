@@ -1,4 +1,8 @@
 {
+ "{leaderName}에게서 {badge|을/를} 받았다!": "You received the {badge} from {leaderName}!",
+ "관동 배지 {count}/8": "Kanto badges {count}/8",
+ "관장 선택": "GYM LEADERS",
+ "Enter 관장 선택 · Esc 메뉴": "Enter gym leaders · Esc menu",
  "파티에서 포켓몬을 고르고 '순서 바꾸기'로 순서를 바꿀 수 있어요. 1번 칸으로 옮긴 포켓몬은 대표 펫이 돼요.": "Choose a Pokémon in your party and pick Switch to reorder it. The Pokémon you move to the first slot becomes your desktop pet.",
  "게임 창을 모든 가장자리에서 자연스럽게 크기 조절할 수 있고, 창 위치를 기억해요.": "Resize the game window smoothly from any edge, and it remembers where you left it.",
  "배틀 사이 대기 화면을 배틀과 같은 모습으로 바꿨어요.": "The screen between battles now looks like the battle screen.",
