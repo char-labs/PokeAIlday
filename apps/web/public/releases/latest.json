@@ -1,18 +1,18 @@
 {
-  "version": "0.1.7",
-  "build": 9,
+  "version": "0.1.8",
+  "build": 10,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "파티 순서 바꾸기와 앱 안 업데이트를 추가했습니다. 이 버전부터는 다음 버전을 업데이트 버튼 하나로 설치합니다.",
-    "en": "Reorder your party, and from this version install future releases with one Update button."
+    "ko": "관장에게 이기면 배지를 받는 장면이 나오고, 교대해서 이겼을 때 경험치 표시를 원작처럼 고쳤습니다.",
+    "en": "Beating a Gym Leader now shows the badge award, and EXP after a switch-in win shows as in the original."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.7/pokeAIlday.dmg",
-    "bytes": 37168241,
-    "sha256": "ddb574231d4a6d02bdf4bc35eef5bfb7ab884916fb4fa944a40ba6cc23826ede",
-    "edSignature": "AYtUezo9N/zzn+xLRTGA1JB9NDOqn7ClTtS/fX+oKwgw5TPI1JlTmfSmXHMMTyOYgX50/HlmDNjnpObPeJkaBw=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.8/pokeAIlday.dmg",
+    "bytes": 38423813,
+    "sha256": "298ea73590368e6e4692c19be587b1080c22f4fe268ecf6801de39f5c882e54d",
+    "edSignature": "Fxl8mPMQhapcOLCdNqlZFNGon+WiO5R6geWIhE6K1MpJTxd+m/TAthWYMh5GrtvMcOlQ5NbnhTO3mWUbn5OcAA=="
   }
 }
