@@ -55,7 +55,7 @@ let project = Project(
                 .project(target: "TokenUsageTracking", path: "../Platform/TokenUsageTracking")
             ],
             settings: .settings(base: [
-                "CURRENT_PROJECT_VERSION": "7", "MARKETING_VERSION": "0.1.6",
+                "CURRENT_PROJECT_VERSION": "8", "MARKETING_VERSION": "0.1.7",
                 "POKEAILDAY_UPDATES_ENABLED": "NO", "POKEAILDAY_UPDATE_FEED_URL": "",
                 "POKEAILDAY_UPDATE_PUBLIC_KEY": "", "POKEAILDAY_UPDATE_ARTIFACT_HOSTS": ""
             ], configurations: [
