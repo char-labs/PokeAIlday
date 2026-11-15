@@ -166,6 +166,22 @@ struct TrainerGameTests {
         #expect(game.lastFreeRestAt == start.addingTimeInterval(1_200))
     }
 
+    @Test func shopQuantityIsCappedByMoneyAndBagAndBuysAllOrNothing() {
+        var game = TrainerGame()
+        game.chooseStarter("Bulbasaur")
+        let balls = game.inventory.quantity(of: .pokeBall)
+        #expect(game.purchasableQuantity(of: .pokeBall) == min(game.money / 200, Inventory.maximumQuantity - balls))
+        let money = game.money
+        let overLimit = game.purchase(.pokeBall, quantity: game.purchasableQuantity(of: .pokeBall) + 1)
+        let zero = game.purchase(.pokeBall, quantity: 0)
+        #expect(!overLimit && !zero)
+        #expect(game.money == money)
+        let bought = game.purchase(.pokeBall, quantity: 10)
+        #expect(bought)
+        #expect(game.money == money - 2_000 && game.inventory.quantity(of: .pokeBall) == balls + 10)
+        #expect(game.message.contains("10"))
+    }
+
     @Test func gymBadgesAreAwardedInLeaderOrderAndPersist() throws {
         var game = TrainerGame()
 

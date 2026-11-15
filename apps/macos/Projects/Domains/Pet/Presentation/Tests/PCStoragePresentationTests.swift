@@ -1,0 +1,142 @@
+import AppKit
+import CoreText
+import PetDomain
+import SwiftUI
+import Testing
+@testable import PetPresentation
+
+private final class PCFixtureResources: NSObject {}
+
+@MainActor
+@Suite(.serialized)
+struct PCStoragePresentationTests {
+    typealias View = HGSSPCStorageView
+
+    @Test func arrowsWalkTheGridPartyHeaderAndButtons() {
+        // Tray closed: the grid's bottom row leads to [지닌 포켓몬] … [돌아간다].
+        let browse = { (focus: View.Focus, key: GameKey) in View.move(focus, key: key, columns: 6, rows: 5) }
+        #expect(browse(.slot(0), .up) == .header)
+        #expect(browse(.header, .down) == .slot(0))
+        #expect(browse(.slot(5), .right) == .slot(5))
+        #expect(browse(.slot(24), .down) == .bar(0))
+        #expect(browse(.slot(26), .down) == .bar(0))
+        #expect(browse(.slot(27), .down) == .bar(1))
+        #expect(browse(.bar(1), .up) == .slot(29))
+        #expect(browse(.bar(0), .left) == .bar(0))
+        #expect(browse(.bar(0), .right) == .bar(1))
+        #expect(browse(.slot(6), .left) == .slot(6))
+        // Tray open: the right edge enters the staggered party columns and their button.
+        let tray = { (focus: View.Focus, key: GameKey) in View.move(focus, key: key, columns: 6, rows: 5, partyOpen: true) }
+        #expect(tray(.slot(5), .right) == .party(0))
+        #expect(tray(.slot(29), .right) == .party(4))
+        #expect(tray(.party(0), .right) == .party(1))
+        #expect(tray(.party(1), .down) == .party(3))
+        #expect(tray(.party(2), .left) == .slot(11))
+        #expect(tray(.slot(24), .down) == .slot(24))
+        #expect(tray(.party(5), .down) == .close)
+        #expect(tray(.close, .up) == .party(4))
+    }
+
+    @Test func partyIconsCentreTheDrawnPokemonOnTheOval() throws {
+        // A 32×32 icon whose Pokémon fills x 6...25, y 12...28 (Bulbasaur's frame 0).
+        let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 32, pixelsHigh: 32, bitsPerSample: 8,
+                                                   samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                   colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        for y in 0..<32 { for x in 0..<32 { bitmap.setColor(NSColor(deviceRed: 0, green: 0, blue: 0, alpha: 0), atX: x, y: y) } }
+        for y in 12...28 { for x in 6...25 { bitmap.setColor(NSColor(deviceRed: 0, green: 0, blue: 0, alpha: 1), atX: x, y: y) } }
+        let image = NSImage(size: NSSize(width: 32, height: 32))
+        image.addRepresentation(bitmap)
+        #expect(HGSSPCStorageView.centring(image) == CGSize(width: 0, height: -9))
+        #expect(HGSSPCStorageView.centring(nil) == .zero)
+    }
+
+    @Test func wallpaperPickerWrapsInsideItsFourByFourGrid() {
+        #expect(HGSSPCStorageView.moveWallpaper(0, key: .left) == 3)
+        #expect(HGSSPCStorageView.moveWallpaper(3, key: .right) == 0)
+        #expect(HGSSPCStorageView.moveWallpaper(1, key: .up) == 13)
+        #expect(HGSSPCStorageView.moveWallpaper(13, key: .down) == 1)
+    }
+
+    @Test func menuOffersDepositInThePartyAndWithdrawInABox() {
+        let game = Self.game()
+        var view = HGSSPCStorageView(game: game, sprite: { _ in nil }, menuIcon: { _ in nil }, apply: { _ in nil }, onClose: {})
+        #expect(view.menuItems == [.move, .withdraw, .release, .cancel])
+        view = HGSSPCStorageView(game: game, sprite: { _ in nil }, menuIcon: { _ in nil }, apply: { _ in nil }, onClose: {}, focus: .party(0))
+        #expect(view.menuItems == [.move, .deposit, .release, .cancel])
+    }
+
+    @Test func screensRenderOnTheDualCanvas() throws {
+        let bundle = try resources()
+        let game = Self.game()
+        let empty = { var copy = game; copy.selectBox(4); return copy }()
+        let shots: [(String, TrainerGame, View.Focus, StorageLocation?, View.Overlay?, Bool)] = [
+            ("pc-box-preview", game, .slot(1), nil, nil, false),
+            ("pc-holding", game, .slot(8), .box(0, 1), nil, false),
+            ("pc-holding-tray-button", game, .close, .box(0, 1), nil, true),
+            ("pc-holding-bottom-bar", game, .bar(0), .box(0, 1), nil, false),
+            ("pc-menu", game, .party(1), nil, .menu(0), true),
+            ("pc-release-confirm", game, .slot(0), nil, .release(1), false),
+            ("pc-box-list", game, .header, nil, .boxList(0), false),
+            ("pc-party-focus", game, .party(1), nil, nil, true),
+            ("pc-empty-box", empty, .slot(0), nil, nil, false),
+            ("pc-bottom-bar", game, .bar(0), nil, nil, false),
+            ("pc-box-menu", game, .header, nil, .boxMenu(1), false),
+            ("pc-wallpaper", game, .header, nil, .wallpaper(9), false),
+            ("pc-rename", game, .header, nil, .rename, false),
+        ]
+        for (name, state, focus, held, overlay, partyOpen) in shots {
+            let view = HGSSPCStorageView(game: state, sprite: { _ in nil }, menuIcon: Self.menuIcon, apply: { _ in nil }, onClose: {},
+                                         focus: focus, held: held, overlay: overlay, partyOpen: partyOpen)
+                .environment(\.hgssAssetBundle, bundle)
+            let renderer = ImageRenderer(content: view.environment(\.colorScheme, .light))
+            renderer.scale = 1
+            let image = try #require(renderer.cgImage)
+            #expect(image.width == 512 && image.height == 768)
+            try write(image, name: name)
+        }
+    }
+
+    /// Party of four, box 1 holding three (one fainted).
+    static func game() -> TrainerGame {
+        var starter = TrainerGame()
+        starter.chooseStarter("Bulbasaur")
+        let pets = [("Bulbasaur", 18), ("Pidgeotto", 21), ("Pikachu", 16), ("Geodude", 14), ("Onix", 15), ("Abra", 12), ("Oddish", 13)]
+            .map { GamePokemon(species: $0.0, level: $0.1) }
+        var object = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(starter))) as? [String: Any] ?? [:]
+        var encoded = pets.compactMap { (try? JSONSerialization.jsonObject(with: JSONEncoder().encode($0))) as? [String: Any] }
+        encoded[5]["hp"] = 0
+        object["pokemon"] = encoded
+        object["activeID"] = pets[0].id.uuidString
+        var game = (try? JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: object))) ?? starter
+        for _ in 0..<3 { game.deposit(partyIndex: 4, toBox: 0) }
+        return game
+    }
+
+    private static func menuIcon(_ name: String) -> NSImage? {
+        guard let number = KantoSpecies.species(named: name)?.dexNumber else { return nil }
+        let icons = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../../App/Resources/PokemonMenuIcons/menu-\(number).png").standardized
+        return NSImage(contentsOf: icons)
+    }
+
+    private func resources() throws -> Bundle {
+        let bundle = Bundle(for: PCFixtureResources.self)
+        for name in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
+            let url = try #require(bundle.url(forResource: name, withExtension: "ttf"))
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        return bundle
+    }
+
+    private func write(_ image: CGImage, name: String) throws {
+        var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) {
+            guard root.path != "/" else { throw CocoaError(.fileNoSuchFile) }
+            root.deleteLastPathComponent()
+        }
+        let directory = root.appendingPathComponent("docs/generated/hgss-audit", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let data = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+        try data.write(to: directory.appendingPathComponent("\(name).png"))
+    }
+}

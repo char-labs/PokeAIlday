@@ -42,6 +42,29 @@ enum HGSS {
     static let coral = Color(red: 0.96, green: 0.37, blue: 0.34)
     static let slate = Color(red: 0.49, green: 0.58, blue: 0.63)
     static let paper = Color(red: 0.90, green: 0.94, blue: 0.95)
+    /// Navy velvet shared by the badge case and the badge award scene.
+    static let badgeCase = Color(red: 0.13, green: 0.17, blue: 0.33)
+    static func typeColor(_ type: String) -> Color {
+        switch type {
+        case "grass": Color(red: 0.29, green: 0.51, blue: 0.16)
+        case "poison": Color(red: 0.56, green: 0.27, blue: 0.56)
+        case "fire": Color(red: 0.71, green: 0.29, blue: 0.16)
+        case "water": Color(red: 0.25, green: 0.43, blue: 0.69)
+        case "electric": Color(red: 0.59, green: 0.45, blue: 0.08)
+        case "ice": Color(red: 0.22, green: 0.49, blue: 0.55)
+        case "fighting": Color(red: 0.63, green: 0.22, blue: 0.16)
+        case "ground": Color(red: 0.59, green: 0.44, blue: 0.25)
+        case "flying": Color(red: 0.45, green: 0.38, blue: 0.64)
+        case "psychic": Color(red: 0.67, green: 0.24, blue: 0.43)
+        case "bug": Color(red: 0.42, green: 0.47, blue: 0.13)
+        case "rock": Color(red: 0.53, green: 0.45, blue: 0.22)
+        case "ghost": Color(red: 0.37, green: 0.33, blue: 0.53)
+        case "dragon": Color(red: 0.35, green: 0.29, blue: 0.65)
+        case "dark": Color(red: 0.39, green: 0.34, blue: 0.32)
+        case "steel": Color(red: 0.40, green: 0.45, blue: 0.50)
+        default: Color(red: 0.47, green: 0.45, blue: 0.36)
+        }
+    }
     static func font(_ size: CGFloat = 16, bold: Bool = false) -> Font {
         .custom(bold ? "Galmuri11-Bold" : "Galmuri11-Regular", fixedSize: size)
     }

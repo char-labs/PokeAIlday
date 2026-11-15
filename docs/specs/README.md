@@ -34,11 +34,15 @@
 - [2026-11-13-wild-encounter-token-threshold.md](2026-11-13-wild-encounter-token-threshold.md) — Verified
 - [2026-11-13-pet-window-size-and-position.md](2026-11-13-pet-window-size-and-position.md) — Implementing
 - [2026-11-13-desktop-pet-motion-variety.md](2026-11-13-desktop-pet-motion-variety.md) — Approved — 2026-11-13 사용자가 권장안(대기 12fps·작업 24fps, 작업 종료 시 등장 모션 1회)을 승인했다.
-- [2026-11-13-app-version-notice.md](2026-11-13-app-version-notice.md) — Implemented; 실제 앱 업그레이드 실행 확인 남음 — 2026-11-13 사용자 요청. 새 버전 확인은 웹 정적 `latest.json`으로 결정.
+- [2026-11-13-app-version-notice.md](2026-11-13-app-version-notice.md) — Verified (0.1.7→0.1.8 실제 업데이트) — 2026-11-13 사용자 요청. 새 버전 확인은 웹 정적 `latest.json`으로 결정.
 - [2026-11-15-party-reorder.md](2026-11-15-party-reorder.md) — Implemented; 실제 앱 조작 확인 남음 — 2026-11-15 사용자 요청과 대표 포켓몬 결정.
-- [2026-11-15-sparkle-static-updates.md](2026-11-15-sparkle-static-updates.md) — Implemented; 공개 사용자 기기의 다음 버전 업데이트 확인 남음 — 2026-11-15 사용자 선택: Sparkle을 v0.1.7에 포함.
-- [2026-11-15-web-seo.md](2026-11-15-web-seo.md) — Implemented; Search Console 등록 남음 — 2026-11-15 사용자 요청: 배포된 웹에 SEO 적용.
+- [2026-11-15-sparkle-static-updates.md](2026-11-15-sparkle-static-updates.md) — Verified (build 9→10 앱 안 업데이트) — 2026-11-15 사용자 선택: Sparkle을 v0.1.7에 포함.
+- [2026-11-15-web-seo.md](2026-11-15-web-seo.md) — Implemented; Search Console 등록 완료(사용자), Rich Results 확인 남음 — 2026-11-15 사용자 요청: 배포된 웹에 SEO 적용.
+- [2026-11-15-summary-original-screens.md](2026-11-15-summary-original-screens.md) — Implemented; 실제 앱 확인 남음 — 2026-11-15 사용자 요청: 요약 화면 원작 재현, 배틀 기술 커서 기억, 실행 도중 턴 애니메이션.
 - [2026-11-15-gym-victory-and-benched-exp.md](2026-11-15-gym-victory-and-benched-exp.md) — Implemented; 실제 조작 확인 남음 — 2026-11-15 사용자 버그 제보: 관장 승리 후 화면, 벤치 포켓몬 경험치 표시.
+- [2026-11-15-badge-case-layout.md](2026-11-15-badge-case-layout.md) — Implemented; 실제 앱 화면 확인 남음 — 2026-11-15 사용자 요청: 배지 화면 레이아웃, 야생 출현 안내 문구.
+- [2026-11-15-shop-quantity.md](2026-11-15-shop-quantity.md) — Implemented — 프렌들리숍 HGSS식 구매 수량 상자. 실제 앱 화면 확인 남음.
+- [2026-11-15-pc-storage.md](2026-11-15-pc-storage.md) — Implementing(단계 1) — HGSS PC 보관함 분석과 로컬 CRUD. D1~D4 권장안 승인, 실제 앱 화면 확인 남음.
 
 ## 적용 범위·생명주기 확인 필요
 

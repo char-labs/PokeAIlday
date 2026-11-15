@@ -265,6 +265,8 @@ struct HGSSVisualAuditTests {
         let bundle = try resources()
         var pokemon = GamePokemon(species: "Bulbasaur", level: 16)
         pokemon.status = .poison; pokemon.heldItem = "oran-berry"
+        pokemon.ability = GameAbility(catalogVersion: "local-abilities-v1", dexNumber: 1, slot: 1, abilityId: 65,
+                                      identifier: "overgrow", displayName: "심록", supported: true)
         let sprite = try #require(HGSSBattleSpriteStore.image(name: pokemon.name, back: false, bundle: bundle))
         for page in PartyPokemonSummaryView.SummaryPage.allCases {
             let view = PartyPokemonSummaryView(pokemon: pokemon, sprite: sprite, isActive: true,
@@ -276,7 +278,8 @@ struct HGSSVisualAuditTests {
             for y in 344..<380 { for x in 0..<512 {
                 if let c = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB), c.blueComponent > c.redComponent + 0.15 { footerBlue += 1 }
             } }
-            #expect(footerBlue > 1000, "Summary footer disappeared on \(page.rawValue)")
+            // The original "능력" page is the top screen; only the touch-screen pages carry Cancel.
+            if page != .stats { #expect(footerBlue > 1000, "Summary footer disappeared on \(page.rawValue)") }
         }
     }
 

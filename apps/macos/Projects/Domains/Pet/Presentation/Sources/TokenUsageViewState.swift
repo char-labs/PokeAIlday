@@ -83,6 +83,8 @@ public protocol TokenUsageViewState: ObservableObject {
     func chooseActive(_ id: UUID)
     /// Swaps two party slots (HGSS SWITCH). Local adventures only.
     func swapPokemon(_ first: UUID, _ second: UUID)
+    /// PC box edits (local adventures only). Returns the domain rejection, or `.notSaved` when the save failed.
+    func changeStorage(_ change: (inout TrainerGame) -> StorageRejection?) -> StorageRejection?
     func startBattle()
     func startGym(_ badge: GymBadge)
     func switchGym(to id: UUID)
@@ -90,7 +92,7 @@ public protocol TokenUsageViewState: ObservableObject {
     func runAway()
     func useMove(at slot: Int)
     func resolveVictory(capture: Bool)
-    func purchase(_ item: InventoryItem)
+    func purchase(_ item: InventoryItem, quantity: Int)
     func useItem(_ item: InventoryItem, moveSlot: Int?)
     func useItem(_ item: InventoryItem, on pokemonID: UUID, moveSlot: Int?)
     func loadRecoveryOptions(for item: InventoryItem) async

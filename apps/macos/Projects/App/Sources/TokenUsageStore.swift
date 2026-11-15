@@ -516,6 +516,15 @@ final class TokenUsageStore: TokenUsageViewState {
         guard isLocalOnly, !preparingAppUpdate, !appUpdateBlocked else { return }
         changeLocal { $0.swapPokemon(first, second) }
     }
+    func changeStorage(_ change: (inout TrainerGame) -> StorageRejection?) -> StorageRejection? {
+        guard isLocalOnly, !preparingAppUpdate, !appUpdateBlocked else { return .notSaved }
+        var probe = game
+        if let rejection = change(&probe) { return rejection }
+        switch changeLocal({ _ = change(&$0) }) {
+        case .saved, .unchanged: return nil
+        case .notAttempted, .failed: return .notSaved
+        }
+    }
     func startBattle() { performGameCommand("startBattle") }
     func startGym(_ badge: GymBadge) { performGameCommand("startGym", item: badge.rawValue) }
     func switchGym(to id: UUID) { performGameCommand("switchGym", pokemonID: id) }
@@ -531,7 +540,8 @@ final class TokenUsageStore: TokenUsageViewState {
         guard game.activitySyncVersion != 1 else { return }
         game.resolveVictory(capture: capture); save()
     }
-    func purchase(_ item: InventoryItem) { performGameCommand("purchase", item: item.rawValue) }
+    /// Server commands buy one at a time; the shop caps the quantity at 1 there.
+    func purchase(_ item: InventoryItem, quantity: Int) { performGameCommand("purchase", item: item.rawValue, quantity: isLocalOnly ? quantity : 1) }
     func useItem(_ item: InventoryItem, moveSlot: Int?) { performGameCommand("useItem", item: item.rawValue, moveSlot: moveSlot) }
     func useItem(_ item: InventoryItem, on pokemonID: UUID, moveSlot: Int?) {
         performGameCommand("useItem", item: item.rawValue, pokemonID: pokemonID, moveSlot: moveSlot)
@@ -845,12 +855,12 @@ final class TokenUsageStore: TokenUsageViewState {
         return data
     }
 
-    private func performGameCommand(_ action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil) {
+    private func performGameCommand(_ action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil, quantity: Int = 1) {
         if isLocalOnly {
             guard localBattleSteps.isEmpty else { return }
             let before = game
             var steps: [LocalBattleStep] = []
-            let result = changeLocal({ $0.performLocalCommand(action, item: item, pokemonID: pokemonID, moveSlot: moveSlot, onStep: { steps.append($0) }) },
+            let result = changeLocal({ $0.performLocalCommand(action, item: item, pokemonID: pokemonID, moveSlot: moveSlot, quantity: quantity, onStep: { steps.append($0) }) },
                                      command: action, steps: { steps })
             // The domain rejects a battle command by leaving the game unchanged; it has no finer error cases.
             if result == .unchanged, before.battle != nil, Self.battleCommands.contains(action) {

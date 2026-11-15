@@ -32,7 +32,7 @@ struct MainMenuAttentionTests {
         var active = try game(encounter: true, learning: true)
         let before = MainMenuAttention(game: active)
         #expect(before.battleBadge == "새 출현" && before.learningCount == 1)
-        #expect(before.prompt == "야생 출현 · 배울 기술 1개")
+        #expect(before.prompt == "야생 포켓몬이 출현했다! · 배울 기술 1개")
         let pet = try #require(active.active)
         active.chooseLocalMove(pokemonID: pet.id, moveID: 73, slot: 0)
         #expect(MainMenuAttention(game: active).learningCount == 0)

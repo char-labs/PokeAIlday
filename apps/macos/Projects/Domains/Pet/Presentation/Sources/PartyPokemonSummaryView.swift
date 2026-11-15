@@ -2,6 +2,9 @@ import AppKit
 import PetDomain
 import SwiftUI
 
+/// HGSS Pokémon summary on one DS screen per page (NARC a/1/6/2, palette 0): the info touch screen
+/// (map 12), the "능력" top screen (map 19) and the "싸울 기술" touch screen (map 17). Coordinates are
+/// DS pixels ×2, measured from the exported maps (docs/specs/2026-11-15-pc-storage.md keeps the method).
 struct PartyPokemonSummaryView: View {
     let pokemon: GamePokemon
     let sprite: NSImage?
@@ -16,10 +19,15 @@ struct PartyPokemonSummaryView: View {
     var learningFeedback: String? = nil
     var learningBusy = false
     var onLearningShown: (GameMove) -> Void = { _ in }
+    /// The party shown in the six touch-screen slots; tapping one opens that Pokémon's summary.
+    var party: [GamePokemon] = []
+    var menuIcon: (String) -> NSImage? = { _ in nil }
+    var onSelectPokemon: (UUID) -> Void = { _ in }
+    @Environment(\.hgssAssetBundle) private var bundle
     @State private var hidesLearning = false
     @State private var inspectedMove: GameMove?
     @State private var moveCursor = 0
-    /// Arrow-key focus on the bottom button row; nil while the tabs/moves above have focus.
+    /// Arrow-key focus on the touch-screen buttons (0 Cancel, 1 heal, 2 representative/evolve).
     @State private var footerCursor: Int?
     @State var page = SummaryPage.condition
 
@@ -33,70 +41,61 @@ struct PartyPokemonSummaryView: View {
             case .moves: L10n.t("기술")
             }
         }
-    }
 
-    var body: some View {
-        VStack(spacing: 4) {
-            HGSSChoiceTabs(values: SummaryPage.allCases, selection: $page, title: { $0.title })
-            HStack(alignment: .top, spacing: 6) {
-              VStack(alignment: .leading, spacing: 0) {
-                Text(page.title).font(HGSS.font(18)).foregroundStyle(.white)
-                    .padding(.horizontal, 8).padding(.vertical, 5)
-                summaryTable
-                    .padding(.leading, HGSS.ds(12))
-                    .padding(.trailing, HGSS.ds(4))
-              }
-              .frame(maxWidth: .infinity)
-              .background(HGSS.coral)
-              .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
-              VStack(spacing: 6) {
-                HStack(spacing: 4) {
-                    HGSSBallMark(pixelScale: 2)
-                    Text(PokemonDisplayName.name(for: pokemon.name)).font(HGSS.font(18)).lineLimit(1).minimumScaleFactor(0.8)
-                }
-                .padding(4)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(HGSS.slate)
-                Text("Lv.\(pokemon.progression.profile.level)").font(HGSS.font(18))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if let sprite {
-                    Image(nsImage: sprite).resizable().interpolation(.none).scaledToFit()
-                        .frame(maxWidth: 160, maxHeight: 160).layoutPriority(-1).scaleEffect(spriteScale).accessibilityHidden(true)
-                }
-                if pokemon.hp == 0 {
-                    Text(L10n.t("기절").localizedCapitalized).font(HGSS.font(16))
-                } else if let status = pokemon.status {
-                    Text(status.displayName.localizedCapitalized).font(HGSS.font(16))
-                }
-                if let item = pokemon.heldItemDisplayName { Text(item).font(HGSS.font(12)).lineLimit(1) }
-                Text(isActive ? L10n.t("대표 펫") : L10n.t("보유 포켓몬")).font(HGSS.font(14))
-                    .padding(4).background(HGSS.slate.opacity(0.35))
-              }
-              .frame(width: HGSS.ds(100))
-              .foregroundStyle(HGSS.ink)
-            }
-            .frame(maxHeight: .infinity, alignment: .top)
-            HStack {
-                Button(L10n.t("포켓몬으로")) { onBack() }
-                    .buttonStyle(HGSSButtonStyle(selected: footerCursor == 0))
-                Spacer()
-                Button(L10n.t("회복 도구")) { onHeal() }
-                    .buttonStyle(HGSSButtonStyle(selected: footerCursor == 1))
-                if let onEvolve {
-                    Button(L10n.t("진화 시작"), action: onEvolve).disabled(!canChooseActive)
-                        .buttonStyle(HGSSButtonStyle(selected: footerCursor == 2))
-                } else {
-                    Button(isActive ? L10n.t("현재 대표 펫") : L10n.t("대표 펫으로 변경")) { onChooseActive() }
-                        .disabled(isActive || !canChooseActive)
-                        .buttonStyle(HGSSButtonStyle(selected: footerCursor == 2))
-                }
+        /// The red/blue header strip text of the original page.
+        var heading: String {
+            switch self {
+            case .condition: L10n.t("포켓몬 정보")
+            case .stats: L10n.t("능력")
+            case .moves: L10n.t("싸울 기술")
             }
         }
-        .padding(6)
-        .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height)
+
+        var artwork: String {
+            switch self {
+            case .condition: "summary-info-tabs"
+            case .stats: "summary-learn-info"
+            case .moves: "summary-moves-tabs"
+            }
+        }
+    }
+
+    static let ink = Color(red: 90 / 255, green: 90 / 255, blue: 107 / 255)
+    static let inkShadow = Color(red: 165 / 255, green: 165 / 255, blue: 173 / 255)
+    static let labelShadow = Color(red: 74 / 255, green: 82 / 255, blue: 99 / 255)
+    static let raised = Color(red: 1, green: 140 / 255, blue: 132 / 255)
+    static let lowered = Color(red: 123 / 255, green: 181 / 255, blue: 1)
+    static let cursor = Color(red: 239 / 255, green: 33 / 255, blue: 33 / 255)
+    private static let male = Color(red: 49 / 255, green: 123 / 255, blue: 214 / 255)
+    private static let female = Color(red: 239 / 255, green: 82 / 255, blue: 74 / 255)
+
+    // Touch-screen geometry (pt).
+    static let tabs = [CGRect(x: 8, y: 334, width: 80, height: 46), CGRect(x: 102, y: 334, width: 84, height: 46),
+                       CGRect(x: 200, y: 334, width: 80, height: 46)]
+    static let cancel = CGRect(x: 380, y: 330, width: 120, height: 48)
+    static let heal = CGRect(x: 320, y: 288, width: 80, height: 36)
+    static let representative = CGRect(x: 408, y: 288, width: 80, height: 36)
+    static func partySlot(_ index: Int) -> CGRect {
+        CGRect(x: index % 2 == 0 ? 328 : 408, y: CGFloat(index % 2 == 0 ? 80 : 96) + CGFloat(index / 2) * 64, width: 76, height: 58)
+    }
+    static func moveRow(_ index: Int) -> CGRect { CGRect(x: 14, y: 14 + CGFloat(index) * 64, width: 248, height: 64) }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            artwork(page.artwork, width: 512, height: 384)
+            heading
+            switch page {
+            case .condition: infoPage
+            case .stats: statsPage
+            case .moves: movesPage
+            }
+            if page != .stats { touchScreenControls }
+        }
+        .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height, alignment: .topLeading)
+        .clipped()
         .background(HGSS.paper)
-        .font(HGSS.font(16))
-        .buttonStyle(HGSSButtonStyle())
+        .font(HGSS.text())
+        .foregroundStyle(Self.ink)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.t("{pokemon} 상태", ["pokemon": PokemonDisplayName.name(for: pokemon.name)]))
         .overlay {
@@ -115,9 +114,9 @@ struct PartyPokemonSummaryView: View {
                 switch key {
                 case .up: footerCursor = nil
                 case .left, .right:
-                    let enabled = footerEnabled.indices.filter { footerEnabled[$0] }
-                    let at = enabled.firstIndex(of: cursor) ?? 0
-                    footerCursor = enabled[min(max(at + (key == .left ? -1 : 1), 0), enabled.count - 1)]
+                    let order = [1, 2, 0].filter { footerEnabled[$0] }
+                    let at = order.firstIndex(of: cursor) ?? 0
+                    footerCursor = order[min(max(at + (key == .left ? -1 : 1), 0), order.count - 1)]
                 case .confirm: activateFooter(cursor)
                 case .down: break
                 case .cancel, .back: onBack()
@@ -128,7 +127,7 @@ struct PartyPokemonSummaryView: View {
                 return true
             }
             switch key {
-            case .down where page != .moves || pokemon.moves.isEmpty || moveCursor == pokemon.moves.count - 1:
+            case .down where page == .condition || (page == .moves && (pokemon.moves.isEmpty || moveCursor == pokemon.moves.count - 1)):
                 footerCursor = 0
             case .up, .down:
                 guard page == .moves, !pokemon.moves.isEmpty else { return false }
@@ -137,10 +136,7 @@ struct PartyPokemonSummaryView: View {
                 guard page == .moves, pokemon.moves.indices.contains(moveCursor) else { return false }
                 inspectedMove = pokemon.moves[moveCursor]
             case .cancel, .back: onBack()
-            case .left, .right:
-                let pages = SummaryPage.allCases
-                let index = pages.firstIndex(of: page) ?? 0
-                page = pages[min(max(index + (key == .left ? -1 : 1), 0), pages.count - 1)]
+            case .left, .right: turnPage(key == .left ? -1 : 1)
             case .active:
                 if !isActive && canChooseActive { onChooseActive() }
             case .heal: onHeal()
@@ -156,6 +152,321 @@ struct PartyPokemonSummaryView: View {
         }
     }
 
+    // MARK: - Shared pieces
+
+    /// Header strip DS (152…247, 8…23). The top-screen page adds the original ▶▶ page arrows as buttons.
+    private var heading: some View {
+        HStack(spacing: 0) {
+            label(page.heading, color: .white, shadow: Self.labelShadow)
+            Spacer(minLength: 0)
+            if page == .stats {
+                Button { turnPage(-1) } label: { Text("◀").font(HGSS.text(.secondary)).frame(width: 28, height: 32) }
+                    .buttonStyle(.plain).help(L10n.t("← 이전 페이지"))
+                Button { turnPage(1) } label: { Text("▶").font(HGSS.text(.secondary)).frame(width: 28, height: 32) }
+                    .buttonStyle(.plain).help(L10n.t("→ 다음 페이지"))
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.leading, 12)
+        .frame(width: 192, height: 32)
+        .offset(x: 304, y: 16)
+    }
+
+    private func label(_ text: String, color: Color = Self.ink, shadow: Color = Self.inkShadow,
+                       font: Font = HGSS.text()) -> some View {
+        Text(text).font(font).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
+            .shadow(color: shadow, radius: 0, x: 2, y: 2)
+    }
+
+    private func cell(_ text: String, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat = 30,
+                      alignment: Alignment = .leading, light: Bool = false) -> some View {
+        label(text, color: light ? .white : Self.ink, shadow: light ? Self.labelShadow : Self.inkShadow)
+            .padding(.horizontal, 8)
+            .frame(width: width, height: height, alignment: alignment)
+            .offset(x: x, y: y)
+    }
+
+    @ViewBuilder private func artwork(_ name: String, width: CGFloat, height: CGFloat) -> some View {
+        if let image = Self.image(name, bundle: bundle) {
+            Image(nsImage: image).resizable().interpolation(.none).frame(width: width, height: height)
+        } else {
+            Color.clear.frame(width: width, height: height)
+        }
+    }
+
+    static func image(_ name: String, bundle: Bundle) -> NSImage? {
+        for directory in ["HGSSSummaryArtwork", "HGSSBoxArtwork"] {
+            if let url = bundle.url(forResource: name, withExtension: "png", subdirectory: directory) { return NSImage(contentsOf: url) }
+        }
+        return bundle.url(forResource: name, withExtension: "png").flatMap(NSImage.init(contentsOf:))
+    }
+
+    private func typeIcon(_ type: String) -> some View {
+        artwork("pc-type-\(type)\(GameText.isTranslated() ? "" : "-ko")", width: 64, height: 32)
+            .accessibilityLabel(PokemonTypeName.name(for: type) ?? type)
+    }
+
+    /// One fill row inside an original bar frame, HGSS-style: a lighter top line over the main colour.
+    private func barFill(_ ratio: Double, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat, colors: (Color, Color)) -> some View {
+        let filled = (width / 2 * min(1, max(0, ratio))).rounded(.up) * 2
+        return VStack(spacing: 0) {
+            colors.0.frame(height: 2)
+            colors.1
+        }
+        .frame(width: ratio > 0 ? max(2, filled) : 0, height: height)
+        .offset(x: x, y: y)
+    }
+
+    private func turnPage(_ step: Int) {
+        let pages = SummaryPage.allCases
+        let index = pages.firstIndex(of: page) ?? 0
+        page = pages[min(max(index + step, 0), pages.count - 1)]
+        footerCursor = nil
+    }
+
+    // MARK: - 포켓몬 정보 (map 12)
+
+    private var statusText: String {
+        (pokemon.hp == 0 ? L10n.t("기절") : pokemon.status?.displayName ?? L10n.t("정상")).localizedCapitalized
+    }
+
+    private var experienceProgress: Double {
+        let profile = pokemon.progression.profile
+        if profile.level >= 100 || pokemon.progression.pendingEvolution != nil { return 1 }
+        return min(1, max(0, Double(profile.experience - profile.level * 100) / 100))
+    }
+
+    private var experienceToNext: Int {
+        let profile = pokemon.progression.profile
+        return profile.level >= 100 ? 0 : max(0, (profile.level + 1) * 100 - profile.experience)
+    }
+
+    private var infoPage: some View {
+        let dex = KantoSpecies.species(named: pokemon.name).map { String(format: "%03d", $0.dexNumber) } ?? "---"
+        let rows: [(String, String?)] = [
+            (L10n.t("도감 No."), dex),
+            (L10n.t("이름"), PokemonDisplayName.name(for: pokemon.name)),
+            (L10n.t("타입"), nil),
+            (L10n.t("성격"), NatureDisplayName.name(for: pokemon.serverStats?.nature)),
+            (L10n.t("상태"), statusText),
+        ]
+        return ZStack(alignment: .topLeading) {
+            ForEach(rows.indices, id: \.self) { index in
+                let y = 16 + CGFloat(index) * 32
+                cell(rows[index].0, x: 8, y: y, width: 136, light: true)
+                if let value = rows[index].1 {
+                    cell(value, x: 148, y: y, width: 136)
+                } else {
+                    HStack(spacing: 4) { ForEach(pokemon.speciesTypes, id: \.self) { typeIcon($0) } }
+                        .frame(width: 136, height: 32, alignment: .leading).padding(.leading, 6).offset(x: 148, y: y - 1)
+                }
+            }
+            cell(L10n.t("경험치"), x: 8, y: 176, width: 276, light: true)
+            cell("\(pokemon.progression.profile.experience)", x: 138, y: 208, width: 146, alignment: .trailing)
+            cell(L10n.t("다음 레벨까지"), x: 8, y: 240, width: 276, light: true)
+            cell("\(experienceToNext)", x: 138, y: 272, width: 146, alignment: .trailing)
+            barFill(experienceProgress, x: 144, y: 310, width: 128, height: 4,
+                    colors: (Color(red: 115 / 255, green: 222 / 255, blue: 1), Color(red: 49 / 255, green: 165 / 255, blue: 231 / 255)))
+                .accessibilityLabel(L10n.t("다음 레벨까지 경험치"))
+                .accessibilityValue(L10n.t("{experienceProgress}퍼센트", ["experienceProgress": "\(Int(experienceProgress * 100))"]))
+        }
+    }
+
+    // MARK: - 능력 (map 19)
+
+    private func statText(_ index: Int) -> String {
+        guard let values = pokemon.serverStats?.values, values.indices.contains(index) else { return index == 0 ? "\(pokemon.maxHP)" : "—" }
+        return "\(values[index])"
+    }
+
+    private var hpColors: (Color, Color) {
+        if pokemon.hp * 5 <= pokemon.maxHP { return (Color(red: 1, green: 115 / 255, blue: 90 / 255), Color(red: 222 / 255, green: 57 / 255, blue: 41 / 255)) }
+        if pokemon.hp * 2 <= pokemon.maxHP { return (Color(red: 1, green: 231 / 255, blue: 66 / 255), Color(red: 222 / 255, green: 173 / 255, blue: 8 / 255)) }
+        return (Color(red: 115 / 255, green: 1, blue: 173 / 255), Color(red: 24 / 255, green: 198 / 255, blue: 82 / 255))
+    }
+
+    private var abilityDescription: String { pokemon.ability?.localizedDescription ?? "" }
+
+    private var statsPage: some View {
+        let effect = pokemon.natureStatEffect
+        let titles = [L10n.t("공격"), L10n.t("방어"), L10n.t("특수공격"), L10n.t("특수방어"), L10n.t("스피드")]
+        return ZStack(alignment: .topLeading) {
+            cell("HP", x: 40, y: 48, width: 112, alignment: .center, light: true)
+            cell("\(pokemon.hp)/\(pokemon.maxHP)", x: 156, y: 48, width: 130, alignment: .trailing)
+            barFill(Double(pokemon.hp) / Double(max(1, pokemon.maxHP)), x: 160, y: 84, width: 96, height: 6, colors: hpColors)
+            ForEach(titles.indices, id: \.self) { index in
+                let stat = index + 1
+                let y = 96 + CGFloat(index) * 32
+                let tint = effect?.raised == stat ? Self.raised : effect?.lowered == stat ? Self.lowered : .white
+                // HGSS colours the stat the nature raises red and the one it lowers blue.
+                label(titles[index], color: tint, shadow: Self.labelShadow).padding(.horizontal, 8)
+                    .frame(width: 112, height: 30, alignment: .leading).offset(x: 40, y: y)
+                cell(statText(stat), x: 156, y: y, width: 130, alignment: .trailing)
+            }
+            cell(L10n.t("특성"), x: 0, y: 272, width: 132, light: true)
+            cell(pokemon.ability?.localizedName ?? L10n.t("기록 없음"), x: 138, y: 272, width: 156)
+            Text(abilityDescription)
+                .font(HGSS.text()).foregroundStyle(Self.ink).shadow(color: Self.inkShadow, radius: 0, x: 2, y: 2)
+                .lineSpacing(6).lineLimit(2).minimumScaleFactor(0.7)
+                .frame(width: 276, height: 64, alignment: .topLeading).offset(x: 12, y: 306)
+            // Name plate DS (157…255, 31…60): ball, name and gender over the Lv. line.
+            HStack(spacing: 6) {
+                HGSSBallMark(pixelScale: 2).frame(width: 24, height: 24)
+                label(PokemonDisplayName.name(for: pokemon.name), color: .white, shadow: Self.labelShadow)
+                Spacer(minLength: 0)
+                if pokemon.gender != .genderless {
+                    Text(pokemon.gender == .female ? "♀" : "♂").font(HGSS.text())
+                        .foregroundStyle(pokemon.gender == .female ? Self.female : Self.male)
+                }
+            }
+            .padding(.horizontal, 8).frame(width: 196, height: 32).offset(x: 316, y: 62)
+            HStack(alignment: .lastTextBaseline, spacing: 0) {
+                Text("Lv.").font(HGSS.text(.secondary))
+                Text("\(pokemon.progression.profile.level)").font(HGSS.text())
+            }
+            .foregroundStyle(Self.ink).shadow(color: Self.inkShadow, radius: 0, x: 2, y: 2)
+            .frame(width: 180, height: 26, alignment: .leading).offset(x: 328, y: 96)
+            if let sprite {
+                Image(nsImage: sprite).resizable().interpolation(.none).scaledToFit()
+                    .frame(width: 160, height: 160).scaleEffect(spriteScale)
+                    .saturation(pokemon.hp == 0 ? 0 : 1)
+                    .position(x: 398, y: 212).accessibilityHidden(true)
+            }
+            Text("●▲■♥★◆").font(HGSS.text(.secondary)).foregroundStyle(Color(red: 173 / 255, green: 181 / 255, blue: 189 / 255))
+                .fixedSize().frame(width: 124, height: 20, alignment: .trailing).offset(x: 366, y: 290)
+            label(L10n.t("지닌 물건"), color: .white, shadow: Self.labelShadow)
+                .frame(width: 180, height: 32, alignment: .leading).offset(x: 328, y: 316)
+            label(pokemon.heldItemDisplayName ?? L10n.t("없음"))
+                .frame(width: 180, height: 30, alignment: .leading).offset(x: 328, y: 352)
+        }
+    }
+
+    // MARK: - 싸울 기술 (map 17)
+
+    private var movesPage: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(0..<4, id: \.self) { slot in
+                let row = Self.moveRow(slot)
+                let move = pokemon.moves.indices.contains(slot) ? pokemon.moves[slot] : nil
+                Button {
+                    guard let move else { return }
+                    moveCursor = slot; inspectedMove = move
+                } label: {
+                    ZStack(alignment: .topLeading) {
+                        if let move {
+                            typeIcon(MoveInformation.find(move)?.type ?? move.type ?? "normal").offset(x: 4, y: 0)
+                            label(MoveDisplayName.name(for: move)).frame(width: 166, height: 30, alignment: .leading).offset(x: 72, y: 2)
+                            label("PP").offset(x: 98, y: 36)
+                            label("\(move.pp)/\(move.maxPP)").frame(width: 92, height: 30, alignment: .trailing).offset(x: 146, y: 34)
+                        } else {
+                            label("—").offset(x: 72, y: 2)
+                            label("PP").offset(x: 98, y: 36)
+                            label("--").frame(width: 92, height: 30, alignment: .trailing).offset(x: 146, y: 34)
+                        }
+                    }
+                    .frame(width: row.width, height: row.height, alignment: .topLeading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(move == nil)
+                .offset(x: row.minX, y: row.minY)
+                .accessibilityLabel(move.map { "\(MoveDisplayName.name(for: $0)), PP \($0.pp)/\($0.maxPP)" } ?? "—")
+                .accessibilityAddTraits(moveCursor == slot ? .isSelected : [])
+            }
+            if footerCursor == nil, !pokemon.moves.isEmpty {
+                let row = Self.moveRow(moveCursor)
+                RoundedRectangle(cornerRadius: 4).stroke(Self.cursor, lineWidth: 4)
+                    .frame(width: row.width, height: row.height).offset(x: row.minX, y: row.minY)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+    }
+
+    // MARK: - Touch screen: page tabs, party slots, actions and Cancel
+
+    private var touchScreenControls: some View {
+        ZStack(alignment: .topLeading) {
+            // Tabs: info (PC), moves (ball); the ribbon tab stays inert because the app has no ribbons.
+            tabButton(.condition, rect: Self.tabs[0])
+            tabButton(.moves, rect: Self.tabs[1])
+            ForEach(Array(party.prefix(6).enumerated()), id: \.element.id) { index, member in
+                let slot = Self.partySlot(index)
+                Button { if member.id != pokemon.id { onSelectPokemon(member.id) } } label: {
+                    Group {
+                        if let icon = menuIcon(member.name) {
+                            Image(nsImage: icon).resizable().interpolation(.none).frame(width: 64, height: 64)
+                                .saturation(member.hp == 0 ? 0 : 1)
+                        }
+                    }
+                    .frame(width: slot.width, height: slot.height).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .overlay {
+                    if member.id == pokemon.id { Rectangle().stroke(Self.cursor, lineWidth: 4).padding(-2) }
+                }
+                .offset(x: slot.minX, y: slot.minY)
+                .accessibilityLabel(PokemonDisplayName.name(for: member.name))
+                .accessibilityAddTraits(member.id == pokemon.id ? .isSelected : [])
+            }
+            actionButton(L10n.t("회복"), rect: Self.heal, index: 1, action: onHeal)
+                .help(L10n.t("회복 도구"))
+            if let onEvolve {
+                actionButton(L10n.t("진화"), rect: Self.representative, index: 2, action: onEvolve)
+                    .disabled(!canChooseActive).help(L10n.t("진화 시작"))
+            } else {
+                actionButton(isActive ? L10n.t("대표 중") : L10n.t("대표로"), rect: Self.representative, index: 2, action: onChooseActive)
+                    .disabled(isActive || !canChooseActive)
+                    .help(isActive ? L10n.t("현재 대표 펫") : L10n.t("대표 펫으로 변경"))
+            }
+            Button(action: onBack) {
+                label(L10n.t("취소"), color: .white, shadow: Color(red: 41 / 255, green: 90 / 255, blue: 165 / 255))
+                    .frame(width: Self.cancel.width, height: Self.cancel.height - 6).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .overlay { if footerCursor == 0 { focusRing } }
+            .offset(x: Self.cancel.minX, y: Self.cancel.minY)
+            .help(L10n.t("포켓몬으로"))
+        }
+    }
+
+    private var focusRing: some View {
+        RoundedRectangle(cornerRadius: 4).stroke(Self.cursor, lineWidth: 4).padding(-2).allowsHitTesting(false)
+    }
+
+    private func tabButton(_ target: SummaryPage, rect: CGRect) -> some View {
+        Button { page = target; footerCursor = nil } label: {
+            Color.clear.frame(width: rect.width, height: rect.height).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .offset(x: rect.minX, y: rect.minY)
+        .accessibilityLabel(target.title)
+        .accessibilityAddTraits(page == target ? .isSelected : [])
+    }
+
+    private func actionButton(_ title: String, rect: CGRect, index: Int, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            label(title, font: HGSS.text(.secondary))
+                .frame(width: rect.width, height: rect.height)
+                .background { nineSlice("pc-button", inset: 8) }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(footerEnabled[index] ? 1 : 0.5)
+        .overlay { if footerCursor == index { focusRing } }
+        .offset(x: rect.minX, y: rect.minY)
+    }
+
+    @ViewBuilder private func nineSlice(_ name: String, inset: CGFloat) -> some View {
+        if let image = Self.image(name, bundle: bundle)?.copy() as? NSImage {
+            let _ = image.size = NSSize(width: image.size.width * 2, height: image.size.height * 2)
+            Image(nsImage: image)
+                .resizable(capInsets: EdgeInsets(top: inset * 2, leading: inset * 2, bottom: inset * 2, trailing: inset * 2))
+                .interpolation(.none)
+        } else {
+            Color(red: 230 / 255, green: 230 / 255, blue: 230 / 255)
+        }
+    }
+
     /// Back and heal are always available; the third button follows its own disabled state.
     private var footerEnabled: [Bool] {
         [true, true, onEvolve != nil ? canChooseActive : !isActive && canChooseActive]
@@ -168,82 +479,5 @@ struct PartyPokemonSummaryView: View {
         case 1: onHeal()
         default: if let onEvolve { onEvolve() } else { onChooseActive() }
         }
-    }
-
-    private var experienceProgress: Double {
-        let profile = pokemon.progression.profile
-        if profile.level >= 100 || pokemon.progression.pendingEvolution != nil { return 1 }
-        return min(1, max(0, Double(profile.experience - profile.level * 100) / 100))
-    }
-
-    private var summaryTable: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            switch page {
-            case .condition:
-                tableRow(L10n.t("성격"), NatureDisplayName.name(for: pokemon.serverStats?.nature))
-                tableRow(L10n.t("특성"), pokemon.ability?.summary ?? L10n.t("기록 없음"))
-                tableRow(L10n.t("상태"), (pokemon.hp == 0 ? L10n.t("기절") : pokemon.status?.displayName ?? L10n.t("정상")).localizedCapitalized)
-                tableRow("HP", "\(pokemon.hp)/\(pokemon.maxHP)")
-                HGSSHPBar(current: pokemon.hp, maximum: pokemon.maxHP).padding(6)
-            case .stats:
-                tableRow("HP", "\(pokemon.hp)/\(pokemon.maxHP)")
-                HGSSHPBar(current: pokemon.hp, maximum: pokemon.maxHP).padding(.horizontal, 6).padding(.vertical, 2)
-                ForEach(Array(["HP", L10n.t("공격"), L10n.t("방어"), L10n.t("특수공격"), L10n.t("특수방어"), L10n.t("스피드")].enumerated()).dropFirst(), id: \.offset) { index, title in
-                    tableRow(title, statDescription(at: index))
-                }
-            case .moves:
-                ForEach(pokemon.moves.indices, id: \.self) { slot in
-                    let move = pokemon.moves[slot]
-                    Button { moveCursor = slot; inspectedMove = move } label: {
-                        tableRow(MoveDisplayName.name(for: move), "\(move.pp)/\(move.maxPP)  ▶")
-                            .clipShape(HGSSFrame(radius: HGSS.Radius.control))
-                            .overlay { HGSSFrame(radius: HGSS.Radius.control).stroke(moveCursor == slot ? HGSS.selection : .clear, lineWidth: 2) }
-                    }.buttonStyle(.plain)
-                }
-            }
-            if page == .condition {
-                HStack(spacing: 6) {
-                    Text("EXP").font(HGSS.font(12)).foregroundStyle(HGSS.ink)
-                    Canvas { context, size in
-                        context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(HGSS.slate.opacity(0.25)))
-                        let width = floor(size.width * experienceProgress / 2) * 2
-                        context.fill(Path(CGRect(x: 0, y: 0, width: width, height: size.height)), with: .color(Color(red: 48 / 255, green: 112 / 255, blue: 224 / 255)))
-                        context.fill(Path(CGRect(x: 0, y: 0, width: width, height: 2)), with: .color(Color(red: 128 / 255, green: 184 / 255, blue: 248 / 255)))
-                    }
-                    .frame(height: 8)
-                    .accessibilityLabel(L10n.t("다음 레벨까지 경험치"))
-                    .accessibilityValue(L10n.t("{experienceProgress}퍼센트", ["experienceProgress": "\(Int(experienceProgress * 100))"]))
-                }
-                .padding(6).background(.white)
-            } else {
-            Text(page == .stats ? L10n.t("개체값: {ivs}", ["ivs": pokemon.serverStats?.ivs.map(String.init).joined(separator: "/") ?? L10n.t("기록 없음")])
-                                : L10n.t("↑↓ 기술 · Enter 설명"))
-                .font(HGSS.text(.secondary)).foregroundStyle(HGSS.ink)
-                .padding(6).frame(maxWidth: .infinity, alignment: .leading)
-                .background(.white)
-            }
-        }
-        .padding(4)
-    }
-
-    private func tableRow(_ title: String, _ value: String) -> some View {
-        HStack(spacing: 0) {
-            Text(title).foregroundStyle(.white)
-                .frame(width: HGSS.ds(58), height: HGSS.ds(14), alignment: .center)
-                .background(HGSS.slate)
-            Text(value).foregroundStyle(HGSS.ink).lineLimit(1).minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity, minHeight: 28, alignment: .trailing).padding(.trailing, 6)
-                .background(HGSS.paper)
-        }
-        .font(HGSS.text(.secondary))
-        .overlay(alignment: .bottom) { Rectangle().fill(.white).frame(height: 2) }
-    }
-
-
-    private func statDescription(at index: Int) -> String {
-        guard let stats = pokemon.serverStats, stats.values.indices.contains(index), stats.ivs.indices.contains(index) else {
-            return index == 0 ? "\(pokemon.maxHP)" : "—"
-        }
-        return "\(stats.values[index])"
     }
 }

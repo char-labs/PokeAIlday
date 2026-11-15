@@ -33,7 +33,7 @@ struct MainMenuAttention {
     var prompt: String {
         var items: [String] = []
         if let battleBadge {
-            items.append(battleBadge == L10n.t("새 출현") ? L10n.t("야생 출현") : battleBadge == L10n.t("기술 습득") ? L10n.t("배틀 기술 습득") : L10n.t("배틀 진행 중"))
+            items.append(battleBadge == L10n.t("새 출현") ? L10n.t("야생 포켓몬이 출현했다!") : battleBadge == L10n.t("기술 습득") ? L10n.t("배틀 기술 습득") : L10n.t("배틀 진행 중"))
         }
         if learningCount > 0 { items.append(L10n.t("배울 기술 {learningCount}개", ["learningCount": "\(learningCount)"])) }
         if evolutionCount > 0 { items.append(L10n.t("진화 대기")) }

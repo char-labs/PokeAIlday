@@ -27,10 +27,10 @@ struct LocalGameSaveStoreTests {
         let store = LocalGameSaveStore(url: directory.appendingPathComponent("local.json"))
         try store.save(TrainerGame())
         try store.save(TrainerGame())
-        let future = Data("{\"schemaVersion\":2}".utf8)
+        let future = Data("{\"schemaVersion\":3}".utf8)
         try future.write(to: store.url)
-        #expect(throws: LocalGameSaveStore.Failure.unsupportedVersion(2)) { try store.load() }
-        #expect(throws: LocalGameSaveStore.Failure.unsupportedVersion(2)) { try store.save(TrainerGame()) }
+        #expect(throws: LocalGameSaveStore.Failure.unsupportedVersion(3)) { try store.load() }
+        #expect(throws: LocalGameSaveStore.Failure.unsupportedVersion(3)) { try store.save(TrainerGame()) }
         #expect(try Data(contentsOf: store.url) == future)
     }
     @Test func onlineSaveIsNotSilentlyConverted() throws {

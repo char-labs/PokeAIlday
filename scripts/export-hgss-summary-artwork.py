@@ -48,6 +48,9 @@ def main():
         (13, 2, 'summary-base', (0, 0, 256, 192)),
         (18, 1, 'summary-learn-moves', (0, 0, 256, 192)),
         (19, 2, 'summary-learn-info', (0, 0, 256, 192)),
+        # Party summary pages: the touch screens with the info/moves/ribbon tabs and the Cancel button.
+        (12, 1, 'summary-info-tabs', (0, 0, 256, 192)),
+        (17, 1, 'summary-moves-tabs', (0, 0, 256, 192)),
         (21, 20, 'summary-move-details', (256, 6, 384, 164)),
     ]:
         # Overlay BG5 color0 is transparent, including its rounded outer corners.

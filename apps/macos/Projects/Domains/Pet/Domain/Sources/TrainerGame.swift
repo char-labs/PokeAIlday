@@ -15,6 +15,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public static let maximumMoney = 1_000_000_000
     public private(set) var pokemon: [GamePokemon] = []
     public private(set) var pendingCapturedPokemon: GamePokemon?
+    public private(set) var storage = PokemonStorage()
     public private(set) var activeID: UUID?
     public private(set) var money = 3_000
     public private(set) var inventory = Inventory(stacks: [.pokeBall: 5, .potion: 2, .ether: 1])
@@ -50,6 +51,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         case encounterProgressRemainder, encounterProgressVersion
         case processedTokens, encounterXP, pendingEncounter, battle, lastResolvedAt, message
         case analyticsProfile, analyticsMilestones
+        case storage
     }
 
     public init(from decoder: Decoder) throws {
@@ -66,6 +68,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         encounterNotificationClaimed = try values.decodeIfPresent(Bool.self, forKey: .encounterNotificationClaimed) ?? false
         pokemon = try values.decode([GamePokemon].self, forKey: .pokemon)
         pendingCapturedPokemon = try values.decodeIfPresent(GamePokemon.self, forKey: .pendingCapturedPokemon)
+        storage = try values.decodeIfPresent(PokemonStorage.self, forKey: .storage) ?? PokemonStorage()
         activeID = try values.decodeIfPresent(UUID.self, forKey: .activeID)
         money = try values.decode(Int.self, forKey: .money)
         let legacyBalls = try values.decodeIfPresent(Int.self, forKey: .balls) ?? 5
@@ -109,6 +112,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         try values.encode(encounterNotificationClaimed, forKey: .encounterNotificationClaimed)
         try values.encode(pokemon, forKey: .pokemon)
         try values.encodeIfPresent(pendingCapturedPokemon, forKey: .pendingCapturedPokemon)
+        // Empty storage stays off the wire so server and older JSON shapes are unchanged.
+        if storage != PokemonStorage() { try values.encode(storage, forKey: .storage) }
         try values.encodeIfPresent(activeID, forKey: .activeID)
         try values.encode(money, forKey: .money)
         try values.encode(inventory, forKey: .inventory)
@@ -310,7 +315,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
 
     @discardableResult
     public mutating func throwBall(_ ball: InventoryItem, maximumPokemonCount: Int = Self.maximumPokemonCount, now: Date = Date()) -> CaptureResolution? {
-        guard !requiresRosterCapacityResolution(maximumPokemonCount: maximumPokemonCount), ball.category == .balls, var battle, battle.wild.hp > 0, battle.gym == nil, !battle.awaitsPlayerSwitch,
+        guard !requiresRosterCapacityResolution(maximumPokemonCount: maximumPokemonCount), canStoreCapture, ball.category == .balls, var battle, battle.wild.hp > 0, battle.gym == nil, !battle.awaitsPlayerSwitch,
               let index = pokemon.firstIndex(where: { $0.id == activeID && $0.hp > 0 }), inventory.consume(ball) else { return nil }
         battle.captureAttempts += 1
         let resolution = CapturePolicy.resolve(
@@ -327,7 +332,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             caught.hp = caught.maxHP
             if pokemon.count < maximumPokemonCount {
                 pokemon.append(caught)
-            } else {
+            } else if storeCaptured(caught) == nil {
                 pendingCapturedPokemon = caught
             }
             money += max(50, caught.progression.profile.level * 20)
@@ -376,16 +381,22 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         lastResolvedAt = now
     }
 
+    /// HGSS shop quantity ceiling: what the money buys, what the bag can still hold (0 when locked).
+    public func purchasableQuantity(of item: InventoryItem) -> Int {
+        guard let active, let offer = StoreCatalog.offer(for: item), offer.price > 0,
+              offer.isUnlocked(badgeTier: gymBadgeTier, petLevel: active.progression.profile.level) else { return 0 }
+        return max(0, min(money / offer.price, Inventory.maximumQuantity - inventory.quantity(of: item)))
+    }
+
+    /// All or nothing: buys `quantity` only if every one fits the money and the bag.
     @discardableResult
-    public mutating func purchase(_ item: InventoryItem) -> Bool {
-        guard let active,
-              let offer = StoreCatalog.offer(for: item),
-              offer.isUnlocked(badgeTier: gymBadgeTier, petLevel: active.progression.profile.level),
-              money >= offer.price,
-              inventory.quantity(of: item) < Inventory.maximumQuantity else { return false }
-        money -= offer.price
-        inventory.add(item)
-        message = L10n.t("{item|을/를} 구입했습니다.", ["item": item.displayName])
+    public mutating func purchase(_ item: InventoryItem, quantity: Int = 1) -> Bool {
+        guard quantity >= 1, quantity <= purchasableQuantity(of: item), let offer = StoreCatalog.offer(for: item) else { return false }
+        money -= offer.price * quantity
+        inventory.add(item, count: quantity)
+        message = quantity == 1
+            ? L10n.t("{item|을/를} 구입했습니다.", ["item": item.displayName])
+            : L10n.t("{item|을/를} {quantity}개 구입했습니다.", ["item": item.displayName, "quantity": "\(quantity)"])
         return true
     }
 
@@ -637,7 +648,7 @@ extension TrainerGame {
         return true
     }
 
-    public mutating func performLocalCommand(_ action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil,
+    public mutating func performLocalCommand(_ action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil, quantity: Int = 1,
                                             now: Date = Date(), seed: UInt64 = UInt64.random(in: .min ... .max), onStep: (LocalBattleStep) -> Void = { _ in }) {
         guard !serverAuthority, activitySyncVersion == 0 else { return }
         switch action {
@@ -759,7 +770,7 @@ extension TrainerGame {
             guard var current = battle, current.gym == nil, current.wild.hp > 0, !current.awaitsPlayerSwitch,
                   let value = item.flatMap(InventoryItem.init(rawValue:)), value.category == .balls,
                   let index = pokemon.firstIndex(where: { $0.id == activeID && $0.hp > 0 }),
-                  !requiresRosterCapacityResolution(), inventory.consume(value) else { return }
+                  !requiresRosterCapacityResolution(), canStoreCapture, inventory.consume(value) else { return }
             current.captureAttempts += 1
             let result = CapturePolicy.resolve(currentHP: current.wild.hp, maxHP: current.wild.maxHP,
                 baseCatchRate: current.wild.baseCatchRate, ball: value, status: current.wild.status,
@@ -772,11 +783,18 @@ extension TrainerGame {
                 current.wild.captureBall = value
                 current.wild.restoreTemporaryBattleForm()
                 restoreLocalBattleParty(battle)
-                if pokemon.count < Self.maximumPokemonCount { pokemon.append(current.wild) } else { pendingCapturedPokemon = current.wild }
+                var transfer: (box: Int, previous: Int)?
+                if pokemon.count < Self.maximumPokemonCount { pokemon.append(current.wild) }
+                else if let stored = storeCaptured(current.wild) { transfer = stored }
+                else { pendingCapturedPokemon = current.wild }
                 if let dex = current.wild.serverStats?.dexNumber, !caughtSpecies.contains(dex) {
                     caughtSpecies.append(dex)
                     onStep(.init(player: pokemon[index], opponent: current.wild,
                         message: L10n.t("{pokemon}의 데이터가 새로\n포켓몬 도감에 등록됩니다!", ["pokemon": PokemonDisplayName.name(for: current.wild.name)]), opponentCaptured: true))
+                }
+                if let transfer {
+                    onStep(.init(player: pokemon[index], opponent: current.wild,
+                        message: Self.transferMessage(current.wild, box: transfer.box, previous: transfer.previous, storage: storage), opponentCaptured: true))
                 }
                 money += max(50, current.wild.progression.profile.level * 20)
                 var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? seed)
@@ -790,7 +808,7 @@ extension TrainerGame {
             }
         case "purchase":
             guard battle == nil, let value = item.flatMap(InventoryItem.init(rawValue:)) else { return }
-            message = purchase(value) ? L10n.t("{item|을/를} 구입했습니다.", ["item": value.displayName]) : L10n.t("잔액이 부족하거나 아직 구입할 수 없는 도구입니다.")
+            if !purchase(value, quantity: quantity) { message = L10n.t("잔액이 부족하거나 아직 구입할 수 없는 도구입니다.") }
         case "useItem":
             guard let value = item.flatMap(InventoryItem.init(rawValue:)), value.category != .balls,
                   let index = pokemon.firstIndex(where: { $0.id == (pokemonID ?? activeID) }),
@@ -1160,5 +1178,168 @@ extension TrainerGame {
             for index in pokemon.indices { LocalAbilityLifecycle.pickup(&pokemon[index], random: &pickupRandom) }
             battle = nil; lastResolvedAt = now; message = L10n.t("야생 포켓몬과의 배틀에서 승리했다!")
         }
+    }
+}
+
+// MARK: - PC storage (spec 2026-11-15-pc-storage)
+
+extension TrainerGame {
+    public func pokemon(at location: StorageLocation) -> GamePokemon? {
+        switch location {
+        case .party(let index): pokemon.indices.contains(index) ? pokemon[index] : nil
+        case .box(let box, let slot):
+            storage.boxes.indices.contains(box) && (0..<PokemonStorage.slotsPerBox).contains(slot) ? storage.boxes[box].slots[slot] : nil
+        }
+    }
+
+    /// Local saves send a full-party capture to the boxes; with every box full no ball can be thrown.
+    var canStoreCapture: Bool { serverAuthority || pokemon.count < Self.maximumPokemonCount || !storage.isFull }
+
+    /// HGSS: the box that received the capture becomes the current box.
+    mutating func storeCaptured(_ caught: GamePokemon) -> (box: Int, previous: Int)? {
+        guard !serverAuthority, let spot = storage.firstEmptySlot(from: storage.currentBox) else { return nil }
+        let previous = storage.currentBox
+        storage.boxes[spot.box].slots[spot.slot] = caught
+        storage.currentBox = spot.box
+        return (spot.box, previous)
+    }
+
+    static func transferMessage(_ pet: GamePokemon, box: Int, previous: Int, storage: PokemonStorage) -> String {
+        let name = PokemonDisplayName.name(for: pet.name)
+        return box == previous
+            ? L10n.t("{pokemon|은/는}\n{box|으로/로} 전송되었다!", ["pokemon": name, "box": storage.name(of: box)])
+            : L10n.t("{previous|이/가} 가득 차서\n{pokemon|은/는} {box|으로/로} 전송되었다!", ["previous": storage.name(of: previous), "pokemon": name, "box": storage.name(of: box)])
+    }
+
+    /// HGSS `BoxAppMan_OnLastAliveMon`: the party may lose this Pokémon only if it is fainted or another one can fight.
+    private func partyCanLose(_ index: Int) -> Bool {
+        pokemon.count > 1 && (pokemon[index].hp == 0 || pokemon.indices.contains { $0 != index && pokemon[$0].hp > 0 })
+    }
+
+    private mutating func reassignActiveIfNeeded() {
+        guard !pokemon.contains(where: { $0.id == activeID }) else { return }
+        activeID = (pokemon.first { $0.hp > 0 } ?? pokemon.first)?.id
+    }
+
+    private func isValid(_ location: StorageLocation) -> Bool {
+        switch location {
+        case .party(let index): (0..<Self.maximumPokemonCount).contains(index)
+        case .box(let box, let slot): (0..<PokemonStorage.boxCount).contains(box) && (0..<PokemonStorage.slotsPerBox).contains(slot)
+        }
+    }
+
+    public mutating func selectBox(_ index: Int) {
+        guard (0..<PokemonStorage.boxCount).contains(index) else { return }
+        storage.currentBox = index
+    }
+
+    /// HGSS NAME: trimmed, cut to 8 characters; an empty name restores the default.
+    @discardableResult
+    public mutating func renameBox(_ index: Int, to name: String) -> StorageRejection? {
+        guard (0..<PokemonStorage.boxCount).contains(index) else { return .invalid }
+        let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(PokemonStorage.nameLimit))
+        storage.boxes[index].name = trimmed.isEmpty || trimmed == PokemonStorage.defaultName(index) ? nil : trimmed
+        return nil
+    }
+
+    @discardableResult
+    public mutating func setWallpaper(_ index: Int, to wallpaper: Int) -> StorageRejection? {
+        guard (0..<PokemonStorage.boxCount).contains(index), (0..<PokemonStorage.wallpaperCount).contains(wallpaper) else { return .invalid }
+        storage.boxes[index].wallpaper = wallpaper == index % PokemonStorage.wallpaperCount ? nil : wallpaper
+        return nil
+    }
+
+    /// Party → first empty slot of `box`.
+    @discardableResult
+    public mutating func deposit(partyIndex: Int, toBox box: Int) -> StorageRejection? {
+        guard battle == nil else { return .inBattle }
+        guard pokemon.indices.contains(partyIndex), (0..<PokemonStorage.boxCount).contains(box) else { return .invalid }
+        guard partyCanLose(partyIndex) else { return .lastHealthy }
+        guard let slot = storage.boxes[box].slots.firstIndex(where: { $0 == nil }) else { return .boxFull }
+        storage.boxes[box].slots[slot] = pokemon.remove(at: partyIndex)
+        reassignActiveIfNeeded()
+        return nil
+    }
+
+    /// Box → end of the party.
+    @discardableResult
+    public mutating func withdraw(box: Int, slot: Int) -> StorageRejection? {
+        guard pokemon.count < Self.maximumPokemonCount || battle != nil else { return .partyFull }
+        return move(from: .box(box, slot), to: .party(pokemon.count))
+    }
+
+    /// Moves into an empty slot or swaps with the occupant. `.party(pokemon.count)` appends to the party.
+    @discardableResult
+    public mutating func move(from source: StorageLocation, to target: StorageLocation) -> StorageRejection? {
+        guard battle == nil else { return .inBattle }
+        guard isValid(source), isValid(target) else { return .invalid }
+        guard source != target else { return nil }
+        guard let moving = pokemon(at: source) else { return .empty }
+        let occupant = pokemon(at: target)
+        switch (source, target) {
+        case (.party, .party):
+            guard let occupant else { return .invalid }
+            swapPokemon(moving.id, occupant.id)
+        case let (.party(from), .box(box, slot)):
+            if let occupant {
+                guard occupant.hp > 0 || partyCanLose(from) else { return .lastHealthy }
+                pokemon[from] = occupant
+            } else {
+                guard partyCanLose(from) else { return .lastHealthy }
+                pokemon.remove(at: from)
+            }
+            storage.boxes[box].slots[slot] = moving
+        case let (.box(box, slot), .party(to)):
+            if let occupant {
+                guard moving.hp > 0 || partyCanLose(to) else { return .lastHealthy }
+                pokemon[to] = moving
+            } else {
+                guard pokemon.count < Self.maximumPokemonCount else { return .partyFull }
+                pokemon.append(moving)
+            }
+            storage.boxes[box].slots[slot] = occupant
+        case let (.box(fromBox, fromSlot), .box(toBox, toSlot)):
+            storage.boxes[fromBox].slots[fromSlot] = occupant
+            storage.boxes[toBox].slots[toSlot] = moving
+        }
+        reassignActiveIfNeeded()
+        return nil
+    }
+
+    @discardableResult
+    public mutating func release(at location: StorageLocation) -> StorageRejection? {
+        guard battle == nil else { return .inBattle }
+        guard isValid(location) else { return .invalid }
+        guard pokemon(at: location) != nil else { return .empty }
+        switch location {
+        case .party(let index):
+            guard partyCanLose(index) else { return .lastHealthy }
+            pokemon.remove(at: index)
+            reassignActiveIfNeeded()
+        case .box(let box, let slot):
+            storage.boxes[box].slots[slot] = nil
+        }
+        return nil
+    }
+
+    /// Save schema 1 → 2 (spec D4): the pending capture and any party overflow move into the boxes.
+    public mutating func migrateIntoStorage() {
+        guard !serverAuthority else { return }
+        var moving: [GamePokemon] = []
+        if pokemon.count > Self.maximumPokemonCount {
+            moving = Array(pokemon[Self.maximumPokemonCount...])
+            pokemon.removeSubrange(Self.maximumPokemonCount...)
+        }
+        if let pending = pendingCapturedPokemon { moving.append(pending) }
+        guard !moving.isEmpty else { return }
+        for pet in moving {
+            guard let spot = storage.firstEmptySlot(from: 0) else { break }
+            storage.boxes[spot.box].slots[spot.slot] = pet
+        }
+        if let pending = pendingCapturedPokemon {
+            pendingCapturedPokemon = nil
+            message = Self.transferMessage(pending, box: 0, previous: 0, storage: storage)
+        }
+        reassignActiveIfNeeded()
     }
 }

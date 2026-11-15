@@ -50,7 +50,7 @@ struct HGSSBadgeAwardScreen: View {
 
     private func upperScreen(tick: Int) -> some View {
         ZStack(alignment: .topLeading) {
-            Color(red: 0.13, green: 0.17, blue: 0.33)
+            HGSS.badgeCase
             BadgeAwardRays(step: tick / 8, opacity: BadgeAwardTimeline.raysOpacity(tick))
                 .frame(width: 512, height: 288)
             badgeImage

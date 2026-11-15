@@ -10,6 +10,9 @@ struct HGSSItemBrowser: View {
         let explanation: String
         let actionTitle: String
         let canAct: Bool
+        /// Shop entries with a ceiling open the HGSS quantity box before the purchase confirmation.
+        var maximumQuantity: Int? = nil
+        var unitPrice = 0
         var id: InventoryItem { item }
     }
 
@@ -22,7 +25,11 @@ struct HGSSItemBrowser: View {
     let emptyAction: (() -> Void)?
     let onCancel: () -> Void
     let action: (InventoryItem) -> Void
+    var onPurchase: ((InventoryItem, Int) -> Void)? = nil
     @State private var page = 0
+    @State var quantity = 1
+    @State var confirmingQuantity = false
+    @State private var confirmYes = true
     @State private var selectedID: InventoryItem?
     @State private var returnSelected = false
     @State var showsAction = false
@@ -114,9 +121,12 @@ struct HGSSItemBrowser: View {
                         HGSSResourceSprite(name: selected.item.hgssSpriteName, size: 60)
                         Text(selected.item.displayName).font(HGSS.text())
                     }
-                    Text(activeNotice ?? selected.explanation).font(HGSS.text(.secondary))
+                    Text(activeNotice ?? quantityPrompt(selected) ?? selected.explanation).font(HGSS.text(.secondary))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
+                    if let maximum = quantityMaximum {
+                        quantityControls(selected, maximum: maximum)
+                    } else {
                     HStack {
                         Button(L10n.t("취소"), action: dismissAction)
                             .buttonStyle(HGSSButtonStyle(selected: actionNavigation.index == 0))
@@ -128,6 +138,7 @@ struct HGSSItemBrowser: View {
                             .buttonStyle(HGSSButtonStyle(selected: actionNavigation.index == 1))
                             .accessibilityValue(actionNavigation.index == 1 ? L10n.t("선택됨") : "")
                             .disabled(!selected.canAct && !purchaseCompleted)
+                    }
                     }
                 } else {
                     Text(emptyMessage).font(HGSS.text(.secondary))
@@ -144,7 +155,7 @@ struct HGSSItemBrowser: View {
                         }
                     }
                 }
-                Text(L10n.t("← → 선택 · Enter 확인 · Esc 돌아가기")).font(HGSS.font(12))
+                Text(quantityMaximum != nil && !confirmingQuantity ? L10n.t("↑↓ 1개 · ←→ 10개 · Enter 결정 · Esc 취소") : L10n.t("← → 선택 · Enter 확인 · Esc 돌아가기")).font(HGSS.font(12))
               }
               .padding(12).frame(width: HGSS.Metrics.canvas.width - 16)
               .background(HGSSFrame().fill(.white))
@@ -157,6 +168,7 @@ struct HGSSItemBrowser: View {
         .gameKeyboard(priority: 20, handle: handleKey)
         .onAppear { actionNavigation.reset(hasAction: selected != nil || emptyAction != nil) }
         .onChange(of: actionVisible) { _, visible in
+            quantity = 1; confirmingQuantity = false; confirmYes = true
             if visible { actionNavigation.reset(hasAction: selected != nil || emptyAction != nil) }
         }
         .onChange(of: money) { old, new in
@@ -189,6 +201,26 @@ struct HGSSItemBrowser: View {
     }
 
     private func handleKey(_ key: GameKey) -> Bool {
+        if actionVisible, let maximum = quantityMaximum {
+            if confirmingQuantity {
+                switch key {
+                case .up, .down, .left, .right: confirmYes.toggle()
+                case .confirm: if confirmYes { buy() } else { confirmingQuantity = false }
+                case .cancel, .back: confirmingQuantity = false
+                case .help: return false
+                default: break
+                }
+            } else {
+                switch key {
+                case .up, .down, .left, .right: quantity = Self.step(quantity, key: key, maximum: maximum)
+                case .confirm: confirmYes = true; confirmingQuantity = true
+                case .cancel, .back: dismissAction()
+                case .help: return false
+                default: break
+                }
+            }
+            return true
+        }
         if actionVisible {
             // Empty pockets remain explorable; a real item confirmation owns all other input.
             if entries.isEmpty, case .pocket(let backwards) = key { return changePocket(backwards: backwards) }
@@ -273,6 +305,66 @@ struct HGSSItemBrowser: View {
         .buttonStyle(.plain)
         .accessibilityLabel("\(entry.item.displayName), \(entry.detail)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// Quantity box is shown while a purchasable shop entry is open and no result is pending.
+    private var quantityMaximum: Int? {
+        guard showsAction, !purchaseCompleted, activeNotice == nil, let selected, selected.canAct,
+              let maximum = selected.maximumQuantity, maximum > 0 else { return nil }
+        return maximum
+    }
+
+    /// HGSS shop: ↑/↓ ±1 wrapping between 1 and the maximum, ←/→ ±10 stopping at the ends.
+    static func step(_ quantity: Int, key: GameKey, maximum: Int) -> Int {
+        switch key {
+        case .up: quantity >= maximum ? 1 : quantity + 1
+        case .down: quantity <= 1 ? maximum : quantity - 1
+        case .right: min(quantity + 10, maximum)
+        case .left: max(quantity - 10, 1)
+        default: quantity
+        }
+    }
+
+    private func quantityPrompt(_ entry: Entry) -> String? {
+        guard quantityMaximum != nil else { return nil }
+        if confirmingQuantity {
+            return L10n.t("{item} {quantity}개, 모두 ¥{total}이에요. 괜찮을까요?",
+                ["item": entry.item.displayName, "quantity": "\(quantity)", "total": "\(entry.unitPrice * quantity)"])
+        }
+        return L10n.t("{item|을/를} 몇 개 살까요?", ["item": entry.item.displayName])
+    }
+
+    private func buy() {
+        guard let selected else { return }
+        confirmingQuantity = false
+        if let onPurchase { onPurchase(selected.item, quantity) } else { action(selected.item) }
+    }
+
+    @ViewBuilder private func quantityControls(_ entry: Entry, maximum: Int) -> some View {
+        let total = entry.unitPrice * quantity
+        if confirmingQuantity {
+            HStack {
+                Button(L10n.t("아니요")) { confirmingQuantity = false }.buttonStyle(HGSSButtonStyle(selected: !confirmYes))
+                Spacer()
+                Button(L10n.t("예")) { buy() }.buttonStyle(HGSSButtonStyle(selected: confirmYes))
+            }
+        } else {
+            HStack(spacing: 6) {
+                Button("−10") { quantity = Self.step(quantity, key: .left, maximum: maximum) }
+                Button("−1") { quantity = Self.step(quantity, key: .down, maximum: maximum) }
+                Text(String(format: "×%02d", quantity)).font(HGSS.text()).frame(minWidth: 56)
+                    .accessibilityLabel(L10n.t("{quantity}개", ["quantity": "\(quantity)"]))
+                Button("+1") { quantity = Self.step(quantity, key: .up, maximum: maximum) }
+                Button("+10") { quantity = Self.step(quantity, key: .right, maximum: maximum) }
+                Spacer()
+                Text("¥\(total)").font(HGSS.text())
+            }
+            HStack {
+                Button(L10n.t("취소"), action: dismissAction)
+                Spacer()
+                Button(L10n.t("결정")) { confirmYes = true; confirmingQuantity = true }.buttonStyle(HGSSButtonStyle(selected: true))
+            }
+        }
     }
 
     private func changePage(_ delta: Int) {

@@ -3,7 +3,7 @@ import PetDomain
 import SwiftUI
 
 private enum PopoverDestination: String, CaseIterable, Identifiable {
-    case party, battle, bag, store, badges, account
+    case party, battle, bag, store, badges, account, storage
 
     var id: Self { self }
     var title: String {
@@ -14,6 +14,7 @@ private enum PopoverDestination: String, CaseIterable, Identifiable {
         case .store: L10n.t("프렌들리숍")
         case .badges: L10n.t("배지")
         case .account: L10n.t("계정")
+        case .storage: L10n.t("PC")
         }
     }
     var icon: String {
@@ -22,7 +23,7 @@ private enum PopoverDestination: String, CaseIterable, Identifiable {
         case .battle: "hgss-menu-battle"
         case .bag: "hgss-menu-bag"
         case .store: "hgss-menu-store"
-        case .badges, .account: "hgss-menu-account"
+        case .badges, .account, .storage: "hgss-menu-account"
         }
     }
 }
@@ -100,6 +101,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var partySwapOffsets: [Int: CGFloat] = [:]
     @State private var partySwapping = false
     @State private var battleCursor = 0
+    /// HGSS reopens the move list on the move last used by that Pokémon.
+    @State private var lastBattleMove: [UUID: Int] = [:]
     @State private var shopNotice: String?
     @State private var learnedMoveNotice: [String] = []
     @State private var deferredLearningID: Int?
@@ -184,7 +187,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             DragGesture(minimumDistance: 5)
                 .exclusively(before: TapGesture().onEnded { toggleStatusByUser() })
         )
-        .pixelGamePanel(isPresented: $showsStatus, dualScreen: usesBattleCanvas && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay) {
+        .pixelGamePanel(isPresented: $showsStatus, dualScreen: (usesBattleCanvas || usesStorageCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay) {
             Group {
                 if updateState.visible || updateState.blocksGameplay {
                     HGSSAppUpdateView(state: updateState, onInstall: onInstallUpdate, onRetry: { onCheckUpdates(true) },
@@ -205,7 +208,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                         .disabled(store.gameCommandInFlight || store.accountOperationInFlight)
                 }
             }
-            .frame(width: 512, height: usesBattleCanvas && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay ? 768 : 384)
+            .frame(width: 512, height: (usesBattleCanvas || usesStorageCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay ? 768 : 384)
             // Rebuild the panel in the new language; navigation state above this view is kept.
             .id(LanguagePreference(storedValue: languagePreference).resolved())
         }
@@ -446,6 +449,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         case .battle: return L10n.t("다음 행동을 선택해 주세요.")
         case .badges: return L10n.t("배지를 모아 보세요.")
         case .account: return store.isLocalOnly ? L10n.t("모험을 안전하게 보관하세요.") : L10n.t("연결 상태를 확인해 주세요.")
+        case .storage: return store.isLocalOnly ? L10n.t("포켓몬을 선택해 주세요.") : L10n.t("PC 보관함은 로컬 모험에서 쓸 수 있어요.")
         }
     }
 
@@ -463,6 +467,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private var usesSummaryCanvas: Bool {
         !showsMainMenu && selectedRecoveryItem == nil && destination == .party && showsPartySummary
+    }
+
+    private var usesStorageCanvas: Bool {
+        !showsMainMenu && selectedRecoveryItem == nil && destination == .storage && store.isLocalOnly
     }
 
     private var usesBattleCanvas: Bool {
@@ -485,7 +493,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var statusContent: some View {
-        VStack(spacing: usesItemCanvas || usesBattleCanvas || usesStarterCanvas ? 0 : 4) {
+        VStack(spacing: usesItemCanvas || usesBattleCanvas || usesStarterCanvas || usesStorageCanvas ? 0 : 4) {
             if isEvolving, let evolution = store.game.active?.progression.pendingEvolution {
                 evolutionScene(evolution)
             } else if let completedEvolutionName {
@@ -495,7 +503,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 Button(L10n.t("진화 시작")) { startEvolution() }
                     .disabled(store.game.battle != nil || store.gameCommandInFlight)
             }
-            if selectedRecoveryItem == nil && !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas {
+            if selectedRecoveryItem == nil && !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas && !usesStorageCanvas {
             HStack {
                 HStack(spacing: 8) {
                     HGSSMenuIcon(resource: showsMainMenu ? PopoverDestination.allCases[menuCursor].icon : destination.icon)
@@ -531,6 +539,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
               Spacer(minLength: 0)
             } else if let item = selectedRecoveryItem, !usesBattleCanvas {
                 recoverySelection(item).frame(width: 512, height: 384)
+            } else if usesStorageCanvas {
+                storageContent
             } else if usesSummaryCanvas {
                 partyContent
             } else if usesStarterCanvas {
@@ -560,6 +570,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                         case .bag: bagContent
                         case .store: storeContent
                         case .badges: badgeCaseContent
+                        case .storage: Text(popoverPrompt).padding(12)
                         case .account:
                             if showsBattleInvitations {
                                 BattleInvitationPanel(owner: store.invitationOwnerID, invitations: store.battleInvitations,
@@ -578,7 +589,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             }
-            if selectedRecoveryItem == nil && !usesItemCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas {
+            if selectedRecoveryItem == nil && !usesItemCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas && !usesStorageCanvas {
             HGSSPromptBar(text: popoverPrompt, backSelected: usesPartyCanvas && partyBackSelected) {
                     if selectedRecoveryItem != nil { selectedRecoveryItem = nil }
                     else if showsPartySummary { showsPartySummary = false }
@@ -589,7 +600,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
             }
         }
-        .padding(selectedRecoveryItem != nil || usesItemCanvas || usesPartyCanvas || usesSummaryCanvas || usesBattleCanvas || usesStarterCanvas ? 0 : 4)
+        .padding(selectedRecoveryItem != nil || usesItemCanvas || usesPartyCanvas || usesSummaryCanvas || usesBattleCanvas || usesStarterCanvas || usesStorageCanvas ? 0 : 4)
         .background(HGSS.aqua, in: HGSSFrame(radius: HGSS.Radius.panel))
         .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.slate, lineWidth: 2) }
         .font(HGSS.font(16))
@@ -1092,8 +1103,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             case .recharge: store.useMove(at: -1)
             }
         } else {
-            battleMenu = "moves"; battleCursor = 0
+            battleMenu = "moves"; battleCursor = lastBattleMove[pet.id] ?? 0
         }
+    }
+
+    private func useBattleMove(_ pet: GamePokemon, at slot: Int) {
+        if slot >= 0 { lastBattleMove[pet.id] = slot }
+        store.useMove(at: slot)
     }
 
     private func activateBattleSelection(_ pet: GamePokemon) {
@@ -1103,7 +1119,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         if store.game.pendingEncounter != nil {
             if index == 0 { battleMenu = "main"; store.startBattle() } else { store.runAway() }
         } else if battleMenu == "moves" {
-            if index < battleAvailableMoves(pet).count { store.useMove(at: index) }
+            if index < battleAvailableMoves(pet).count { useBattleMove(pet, at: index) }
             else if index == battleOptionCount(pet) - 1 { battleMenu = "main"; battleCursor = 0 }
             else { store.useMove(at: -1) }
         } else {
@@ -1132,7 +1148,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 onEvolve: selected.id == store.game.activeID && selected.progression.pendingEvolution != nil ? { startEvolution() } : nil,
                 onLearn: store.canPresentMoveLearning ? { moveID, slot in store.chooseLearnedMove(pokemonID: selected.id, moveID: moveID, replacing: slot) } : nil,
                 learningFeedback: store.isLocalOnly ? nil : store.battleFeedback, learningBusy: store.gameCommandInFlight,
-                onLearningShown: { move in recordLearningShown(pokemonID: selected.id, move: move, surface: .summary) })
+                onLearningShown: { move in recordLearningShown(pokemonID: selected.id, move: move, surface: .summary) },
+                party: store.game.pokemon, menuIcon: menuIcon, onSelectPokemon: { selectedPartyID = $0 })
         } else {
         VStack(alignment: .leading, spacing: 6) {
             if store.game.pokemon.isEmpty {
@@ -1874,7 +1891,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             onRun: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { store.runAway() } },
             onParty: { if isGymBattle || store.isLocalOnly { battleMenu = "party"; battleCursor = 0 } else { destination = .party } },
             onStart: { battleMenu = "main"; store.startBattle() }, onTakeControl: { store.takeBattleControl() },
-            onMove: { store.useMove(at: $0) },
+            onMove: { useBattleMove(pet, at: $0) },
             onCancel: {
                 if battleMenu == "moves" { battleMenu = "main"; battleCursor = 0 }
                 else { showsMainMenu = true }
@@ -1951,10 +1968,16 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         return L10n.t("포켓몬 놓아주기")
     }
 
+    private var storageContent: some View {
+        HGSSPCStorageView(game: store.game, sprite: sprite, menuIcon: menuIcon,
+            apply: { change in store.game.battle != nil ? .inBattle : store.changeStorage(change) },
+            onClose: { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true })
+    }
+
     private var badgeCaseContent: some View {
         HGSSGymChallengeView(game: store.game, signedIn: store.isLocalOnly || store.isSignedIn,
             busy: store.gameCommandInFlight || store.hasSyncConflict || store.pvpBattle?.isActive == true,
-            feedback: store.battleFeedback) { badge in
+            feedback: store.battleFeedback, menuIcon: menuIcon) { badge in
                 battleMenu = "main"; battleCursor = 0
                 destination = .battle
                 store.startGym(badge)
@@ -1971,7 +1994,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 let isFull = store.isLocalOnly && store.game.inventory.quantity(of: offer.item) >= Inventory.maximumQuantity
                 return .init(item: offer.item, detail: "¥\(offer.price)",
                     explanation: L10n.t("보유 ×{quantity} · 구입 조건: 배지 {requiredBadgeTier}개, Lv.{requiredPetLevel}", ["quantity": "\(store.game.inventory.quantity(of: offer.item))", "requiredBadgeTier": "\(offer.requiredBadgeTier)", "requiredPetLevel": "\(offer.requiredPetLevel)"]),
-                    actionTitle: !unlocked ? L10n.t("잠김") : isFull ? L10n.t("최대 보유") : L10n.t("1개 구입"), canAct: unlocked && !isFull && !store.gameCommandInFlight)
+                    actionTitle: !unlocked ? L10n.t("잠김") : isFull ? L10n.t("최대 보유") : L10n.t("1개 구입"), canAct: unlocked && !isFull && !store.gameCommandInFlight,
+                    maximumQuantity: store.isLocalOnly ? store.game.purchasableQuantity(of: offer.item) : nil, unitPrice: offer.price)
             },
             money: store.game.money, notice: shopNotice,
             emptyMessage: L10n.t("상품을 불러오지 못했습니다. 다시 시도해 주세요."),
@@ -1983,9 +2007,12 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             } else if store.game.money < offer.price {
                 shopNotice = L10n.t("잔액이 부족합니다. 필요한 금액: ¥{price}", ["price": "\(offer.price)"])
             } else {
-                store.purchase(item)
+                store.purchase(item, quantity: 1)
                 shopNotice = store.isLocalOnly ? (store.connectionIssue ?? store.game.message) : L10n.t("{item} 구매를 요청했습니다.", ["item": item.displayName])
             }
+        } onPurchase: { item, quantity in
+            store.purchase(item, quantity: quantity)
+            shopNotice = store.connectionIssue ?? store.game.message
         }
         .onChange(of: storeCategory) { _, _ in shopNotice = nil }
         .accessibilityLabel(L10n.t("프렌들리숍, 보유 금액 {money}엔", ["money": "\(store.game.money)"]))

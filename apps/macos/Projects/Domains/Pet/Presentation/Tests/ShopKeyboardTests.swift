@@ -66,4 +66,49 @@ struct ShopKeyboardTests {
         try press(36)
         #expect(returns == 1)
     }
+
+    @Test func quantityStepsLikeTheHGSSShop() {
+        let step = { (quantity: Int, key: GameKey) in HGSSItemBrowser.step(quantity, key: key, maximum: 15) }
+        #expect(step(1, .up) == 2)
+        #expect(step(15, .up) == 1)
+        #expect(step(1, .down) == 15)
+        #expect(step(3, .right) == 13)
+        #expect(step(13, .right) == 15)
+        #expect(step(13, .left) == 3)
+        #expect(step(3, .left) == 1)
+    }
+
+    @Test func shopEntryWithACeilingAsksQuantityThenConfirms() throws {
+        var bought: [(InventoryItem, Int)] = []
+        let browser = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.balls),
+            entries: [.init(item: .pokeBall, detail: "¥200", explanation: "설명", actionTitle: "구입", canAct: true,
+                            maximumQuantity: 15, unitPrice: 200)],
+            money: 3000, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
+            onPurchase: { bought.append(($0, $1)) })
+        let host = NSHostingView(rootView: browser)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384),
+            styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        func press(_ code: UInt16) throws {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "",
+                charactersIgnoringModifiers: "", isARepeat: false, keyCode: code))
+            #expect(GameKeyboardRouter.shared.route(event, in: window))
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+        }
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+        try press(36)  // Open the quantity box.
+        try press(124) // ×11
+        try press(126) // ×12
+        try press(36)  // Confirmation, YES selected.
+        try press(53)  // Back to the quantity box.
+        try press(125) // ×11
+        try press(36)
+        try press(36)
+        #expect(bought.map(\.0) == [.pokeBall] && bought.map(\.1) == [11])
+    }
 }

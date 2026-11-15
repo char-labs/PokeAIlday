@@ -76,3 +76,14 @@ struct LocalBattleRandom {
         return Int((value ^ (value >> 31)) % UInt64(max(1, upperBound)))
     }
 }
+
+public extension GamePokemon {
+    /// Current species types (battle overrides first), e.g. for the PC info panel.
+    var speciesTypes: [String] { LocalBattleCatalog.types(self) }
+    /// Stat indices (1 Attack … 5 Speed) the nature raises and lowers; nil for a neutral nature.
+    var natureStatEffect: (raised: Int, lowered: Int)? {
+        guard let nature = LocalBattleCatalog.stats.natures.first(where: { $0.name == serverStats?.nature }),
+              nature.increasedStat != nature.decreasedStat else { return nil }
+        return (nature.increasedStat, nature.decreasedStat)
+    }
+}

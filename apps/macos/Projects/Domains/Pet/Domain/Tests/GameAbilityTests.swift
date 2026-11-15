@@ -3,6 +3,15 @@ import Testing
 @testable import PetDomain
 
 struct GameAbilityTests {
+    @Test func everyCatalogAbilityHasAKoreanAndAnEnglishDescription() {
+        for entry in LocalBattleCatalog.abilities.abilities {
+            let ability = GameAbility(catalogVersion: "local-abilities-v1", dexNumber: 1, slot: 1, abilityId: entry.id,
+                                      identifier: entry.identifier, displayName: entry.displayName, supported: true)
+            #expect(L10n.with(.korean) { ability.localizedDescription?.isEmpty == false }, "No Korean text for \(entry.identifier)")
+            #expect(L10n.with(.english) { ability.localizedDescription?.isEmpty == false }, "No English text for \(entry.identifier)")
+        }
+    }
+
     @Test func descriptorRoundTripsAndLegacyPokemonStillDecodes() throws {
         let encoder = JSONEncoder()
         let decoder = JSONDecoder()

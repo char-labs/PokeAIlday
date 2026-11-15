@@ -17,7 +17,21 @@ public struct GameAbility: Codable, Equatable, Sendable {
     public var localizedName: String {
         GameText.isTranslated() ? GameText.ability(id: abilityId)?.name ?? displayName : displayName
     }
+    /// The two-line ability text: Korean from local-ability-descriptions-ko.json, HGSS text when translated.
+    public var localizedDescription: String? {
+        GameText.isTranslated() ? GameText.ability(id: abilityId)?.description : KoreanAbilityText.descriptions[String(abilityId)]
+    }
     public var summary: String {
         supported ? localizedName : L10n.t("{ability}（효과 미지원）", ["ability": localizedName])
     }
+}
+
+private enum KoreanAbilityText {
+    private final class Anchor {}
+    private struct File: Decodable { let descriptions: [String: String] }
+    static let descriptions: [String: String] = {
+        guard let url = Bundle(for: Anchor.self).url(forResource: "local-ability-descriptions-ko", withExtension: "json"),
+              let data = try? Data(contentsOf: url), let file = try? JSONDecoder().decode(File.self, from: data) else { return [:] }
+        return file.descriptions
+    }()
 }

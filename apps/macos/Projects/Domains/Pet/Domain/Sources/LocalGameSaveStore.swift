@@ -12,7 +12,9 @@ public struct LocalGameSaveStore {
     public struct Snapshot: Codable, Equatable {
         public let schemaVersion: Int
         public let game: TrainerGame
-        public init(game: TrainerGame) { schemaVersion = 1; self.game = game }
+        /// 2 adds PC storage. Older apps refuse it instead of re-saving without the boxes.
+        public static let currentVersion = 2
+        public init(game: TrainerGame) { schemaVersion = Self.currentVersion; self.game = game }
     }
     public struct Loaded {
         public let snapshot: Snapshot
@@ -57,20 +59,24 @@ public struct LocalGameSaveStore {
         // Check the envelope before decoding a potentially newer game's shape.
         struct Version: Decodable { let schemaVersion: Int }
         let version = try JSONDecoder().decode(Version.self, from: data).schemaVersion
-        guard version == 1 else { throw Failure.unsupportedVersion(version) }
+        guard (1...Snapshot.currentVersion).contains(version) else { throw Failure.unsupportedVersion(version) }
         let decoded = try JSONDecoder().decode(Snapshot.self, from: data)
-        let snapshot = clampingLegacyInventory ? Snapshot(game: decoded.game.clampingLegacyInventory()) : decoded
+        var game = clampingLegacyInventory ? decoded.game.clampingLegacyInventory() : decoded.game
+        if version == 1 { game.migrateIntoStorage() }
+        let snapshot = version == 1 || clampingLegacyInventory ? Snapshot(game: game) : decoded
         guard !snapshot.game.serverAuthority, snapshot.game.activitySyncVersion == 0 else { throw Failure.onlineSave }
         guard Self.isLegal(snapshot.game) else { throw Failure.invalidGame }
         return snapshot
     }
 
     static func isLegal(_ game: TrainerGame) -> Bool {
-        let pets = game.pokemon + [game.pendingCapturedPokemon, game.pendingEncounter?.pokemon, game.battle?.wild].compactMap { $0 }
+        let owned = game.pokemon + game.storage.allPokemon + [game.pendingCapturedPokemon].compactMap { $0 }
+        let pets = owned + [game.pendingEncounter?.pokemon, game.battle?.wild].compactMap { $0 }
             + (game.battle?.gym?.remainingOpponents ?? [])
         let badges = game.earnedGymBadges.map(\.badge)
         return game.money >= 0 && game.money <= TrainerGame.maximumMoney && game.pokemon.count <= TrainerGame.maximumPokemonCount
-            && Set(game.pokemon.map(\.id)).count == game.pokemon.count
+            && Set(owned.map(\.id)).count == owned.count
+            && game.storage.isWellFormed
             && (game.pokemon.isEmpty ? game.activeID == nil : game.pokemon.contains(where: { $0.id == game.activeID }))
             && badges == Array(GymBadge.allCases.prefix(badges.count))
             && game.inventory.isWithinLimits
