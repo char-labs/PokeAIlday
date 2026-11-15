@@ -102,6 +102,12 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             panel.contentMinSize = NSSize(width: unscaled.width * base * limits.lowerBound, height: unscaled.height * base * limits.lowerBound)
             panel.contentMaxSize = NSSize(width: min(unscaled.width * base * limits.upperBound, screen.visibleFrame.width),
                                           height: min(unscaled.height * base * limits.upperBound, screen.visibleFrame.height))
+            // Same bounds savePanel/clampedZoom apply, so releasing a resize never snaps the size.
+            let fit = PetDisplayPreferences.clampedZoom(limits.upperBound, baseScale: base, unscaled: unscaled,
+                                                        visibleFrame: screen.visibleFrame)
+            let minZoom = PetDisplayPreferences.clampedZoom(limits.lowerBound, baseScale: base, unscaled: unscaled,
+                                                            visibleFrame: screen.visibleFrame)
+            panel.widthRange = unscaled.width * base * minZoom...unscaled.width * base * fit
             panel.dragRegionHeight = 36 * scale
             panel.dragRegionTrailingInset = 100 * scale
             if !panel.isResizing {
@@ -110,9 +116,10 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 let sameSize = abs(panel.frame.width - frame.width) < 1 && abs(panel.frame.height - frame.height) < 1
                 if !(wasVisible && sameSize), panel.frame != frame { panel.setFrame(frame, display: false) }
                 lastAppliedFrame = panel.frame
+                // The host is the content view, so resizing it resizes the window; never during a user resize.
+                host?.setFrameSize(metrics.size)
+                host?.layoutSubtreeIfNeeded()
             }
-            host?.setFrameSize(metrics.size)
-            host?.layoutSubtreeIfNeeded()
             if !wasVisible {
                 installMonitors(parent: parent)
                 panel.makeKeyAndOrderFront(nil)
@@ -237,6 +244,8 @@ private final class PixelGamePanel: NSPanel {
     /// The shell's title bar (minus its ? and close buttons) moves the panel.
     var dragRegionHeight: CGFloat = 0
     var dragRegionTrailingInset: CGFloat = 0
+    /// Edge resizes stay within the widths the saved zoom can represent.
+    var widthRange: ClosedRange<CGFloat> = 0...CGFloat.greatestFiniteMagnitude
     /// AppKit's resize band on a borderless window is only ~2pt wide, so edges within this band resize here.
     private let resizeEdge: CGFloat = 8
     private var isEdgeResizing = false
@@ -344,7 +353,7 @@ private final class PixelGamePanel: NSPanel {
             let dy = edges.contains(.bottom) ? startPoint.y - point.y : edges.contains(.top) ? point.y - startPoint.y : nil
             // A corner follows whichever axis moved further.
             let grow = [dx, dy.map { $0 * aspect }].compactMap { $0 }.max { abs($0) < abs($1) } ?? 0
-            let width = min(max(start.width + grow, contentMinSize.width), contentMaxSize.width, contentMaxSize.height * aspect)
+            let width = min(max(start.width + grow, widthRange.lowerBound), widthRange.upperBound)
             let height = width / aspect
             let x = edges.contains(.left) ? start.maxX - width : start.minX
             let y = edges.contains(.top) ? start.minY : start.maxY - height  // keep the top edge unless dragging it
