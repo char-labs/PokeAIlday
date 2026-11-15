@@ -77,7 +77,8 @@ const ko = {
   downloadAvailableNote: "v0.1.7 · macOS 14 이상 · Apple Silicon 및 Intel",
   downloadTitle: "곧 첫 동료를 만나요",
   downloadBody: "Mac 설치 파일을 준비 중이에요.",
-  downloadNews: "이미 쓰고 있다면 앱을 종료하고 새 DMG의 앱으로 덮어쓰면 돼요(데이터 유지). v0.1.7부터는 앱의 업데이트 버튼으로 설치해요. 새 버전 소식은 GitHub에서 볼 수 있어요.",
+  downloadNews:
+    "이미 쓰고 있다면 앱을 종료하고 새 DMG의 앱으로 덮어쓰면 돼요(데이터 유지). v0.1.7부터는 앱의 업데이트 버튼으로 설치해요. 새 버전 소식은 GitHub에서 볼 수 있어요.",
   downloadStatus: "공개 다운로드 준비 중",
   githubDevelopment: "GitHub에서 개발 현황 보기",
   downloadNote: "공개되면 설치 파일과 지원하는 macOS 버전을 안내할게요.",
@@ -86,7 +87,9 @@ const ko = {
     "광고, 유료 판매, 인앱 결제, 후원 등 어떠한 방식으로도 수익을 창출하지 않습니다.",
   footerRights: "관련 상표와 저작권은 각 권리자에게 귀속됩니다.",
   languageLabel: "언어",
-  description: "AI와 함께하는 작업에 반응하고 성장하는 macOS 데스크톱 펫",
+  seoTitle: "PokeAIlday · Claude Code·Codex와 함께 자라는 포켓몬 펫",
+  description:
+    "Claude Code와 Codex로 일하는 동안 화면 옆에서 춤추고 함께 자라는 macOS 포켓몬 펫. 대화와 코드는 보내지 않는 비공식 팬 프로젝트예요.",
   macOnlyNote: "macOS 전용 앱 · macOS 14 이상",
   downloadMenu: {
     button: "다운로드",
@@ -219,7 +222,8 @@ const en: SiteCopy = {
   downloadAvailableNote: "v0.1.7 · macOS 14 or later · Apple Silicon and Intel",
   downloadTitle: "Your first Pokémon is on its way",
   downloadBody: "We’re getting the Mac installer ready.",
-  downloadNews: "Already installed? Quit the app and replace it with the one in the new DMG; your data stays. From v0.1.7, updates install from the Update button in the app. Release news is on GitHub.",
+  downloadNews:
+    "Already installed? Quit the app and replace it with the one in the new DMG; your data stays. From v0.1.7, updates install from the Update button in the app. Release news is on GitHub.",
   downloadStatus: "Public download coming soon",
   githubDevelopment: "Follow development on GitHub",
   downloadNote:
@@ -230,8 +234,9 @@ const en: SiteCopy = {
   footerRights:
     "All related trademarks and copyrights belong to their respective owners.",
   languageLabel: "Language",
+  seoTitle: "PokeAIlday · The Pokémon pet that grows with Claude Code & Codex",
   description:
-    "A macOS desktop pet that responds to and grows with your AI work",
+    "A Pokémon pet for macOS that dances and grows with you while you work in Claude Code or Codex. Your chats and code are never uploaded. Unofficial fan project.",
   macOnlyNote: "macOS only · macOS 14 or later",
   downloadMenu: {
     button: "Download",

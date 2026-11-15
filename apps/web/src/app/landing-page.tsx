@@ -3,6 +3,7 @@ import LanguageSwitcher from "./language-switcher";
 import DownloadLink, { OpenInstalledApp, WebPageVisit } from "./download-link";
 import DownloadMenu from "./download-menu";
 import PartyPreview from "./party-preview";
+import { siteUrl } from "./site";
 const repository = "https://github.com/char-labs/pokeAIlday";
 const releaseDmgUrl =
   "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.7/pokeAIlday.dmg";
@@ -24,8 +25,27 @@ export default function LandingPage({ locale }: { locale: Locale }) {
       ? configuredUrl
       : undefined;
   const home = locale === "ko" ? "/" : "/en/";
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "PokeAIlday",
+    description: copy.description,
+    url: `${siteUrl}${home}`,
+    image: `${siteUrl}${home}og-image.png`,
+    inLanguage: locale,
+    applicationCategory: "EntertainmentApplication",
+    operatingSystem: "macOS 14 or later",
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    ...(downloadUrl && { downloadUrl }),
+  };
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
+        }}
+      />
       <WebPageVisit locale={locale} />
       <a className="skip" href="#main">
         {copy.skip}

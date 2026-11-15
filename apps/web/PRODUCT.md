@@ -24,6 +24,10 @@ Next.js 정적 빌드의 한국어와 영어 다운로드 버튼은 기본으로
 
 언어 메뉴 버튼은 한국어 페이지에서 `언어`, 영어 페이지에서 `Language`로 표시한다.
 
+## 검색 노출(SEO)
+
+언어별 `title`·`description`에 `Claude Code`, `Codex`, 맥 포켓몬 데스크톱 펫 계열 검색어를 자연스럽게 넣는다. `/robots.txt`, `/sitemap.xml`(언어 대체 링크 포함), 언어별 `SoftwareApplication` JSON-LD를 정적 빌드에 포함한다. 사이트 주소는 `POKEAILDAY_SITE_URL`(기본 `https://pokeailday.vercel.app`) 하나로 정하며, 커스텀 도메인(`pokeailday.com`) 전환 시 이 값을 바꾼다. 검색 순위나 검색량은 보장하지 않으며, Search Console 등록과 sitemap 제출은 운영자가 직접 한다. 근거는 [웹 SEO 스펙](../../docs/specs/2026-11-15-web-seo.md)에 있다.
+
 ## 웹 다운로드 지표
 
 빌드 시 `NEXT_PUBLIC_POKEAILDAY_MIXPANEL_TOKEN`을 설정하면 Mixpanel로 `web_page_viewed`와 `download_clicked`를 보낸다. 언어와 시각을 기록하고, 클릭에는 버튼 위치도 기록한다. 같은 브라우저 탭의 이벤트는 세션 저장소의 무작위 ID로 연결한다. 쿠키와 IP 기반 위치 추정을 사용하지 않으며, 브라우저에서 추적 금지를 켜면 이벤트를 보내지 않는다.

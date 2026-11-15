@@ -1,19 +1,27 @@
 import type { Metadata } from "next";
 import { messages } from "../messages";
 import { shareImageAlt, shareImageSize } from "../share-image";
+import { siteUrl } from "../site";
 import "../globals.css";
 
-const shareImage = { url: "/en/og-image.png", ...shareImageSize, alt: shareImageAlt("en") };
+const shareImage = {
+  url: "/en/og-image.png",
+  ...shareImageSize,
+  alt: shareImageAlt("en"),
+};
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://pokeailday.vercel.app"),
-  title: "PokeAIlday",
+  metadataBase: new URL(siteUrl),
+  title: messages.en.seoTitle,
   description: messages.en.description,
-  alternates: { canonical: "/en/", languages: { ko: "/", en: "/en/", "x-default": "/" } },
+  alternates: {
+    canonical: "/en/",
+    languages: { ko: "/", en: "/en/", "x-default": "/" },
+  },
   openGraph: {
     type: "website",
     siteName: "PokeAIlday",
-    title: "PokeAIlday",
+    title: messages.en.seoTitle,
     description: messages.en.description,
     url: "/en/",
     locale: "en_US",
@@ -21,7 +29,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "PokeAIlday",
+    title: messages.en.seoTitle,
     description: messages.en.description,
     images: [shareImage],
   },
