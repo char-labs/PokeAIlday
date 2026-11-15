@@ -1,6 +1,6 @@
 # Change spec: 서버 없는 앱 안 원클릭 업데이트(Sparkle)
 
-Status: Implemented; v0.1.7 이후 버전에서 실제 앱 교체 확인 남음
+Status: Implemented; 공개 사용자 기기에서 다음 버전 업데이트 확인 남음
 Owner: char-yb
 Approval: 2026-11-15 사용자 요청("기존 사용자가 업데이트하는 가장 간단한 방법")과 선택: Sparkle을 v0.1.7에 바로 포함, 서명 개인키는 사용자 Mac 키체인에만 보관.
 Current contract: [앱 업데이트 운영](../operations/app-updates.md), [macOS 개인정보 안내](../operations/macos-privacy.md)
@@ -25,6 +25,6 @@ Non-goals: 필수 업데이트 정책, 서버 API 정책, 델타 업데이트, �
 ## Evidence and completion
 
 - Targeted checks and acceptance evidence: `StaticReleaseFeedTests.signedArtifactBecomesAnInstallableRelease`(artifact가 설치 가능한 릴리스가 되고 artifact 없는 피드는 설치 검증에서 거부), AppUpdates 14개 테스트.
-- Verification scope/date and skipped checks: 2026-11-15. build 7로 만든 로컬 앱(ad-hoc 서명)에서 게시된 appcast로 업데이트 버튼을 눌러, 공증된 v0.1.7(build 8)로 교체되고 다시 실행되는 것을 확인했다(`spctl` accepted, Notarized Developer ID). 이 확인 중 로컬 전용 모드에서 업데이트 확인이 연결되지 않은 문제를 찾아 고쳤다. 게시된 v0.1.7 build 8에는 이 수정이 없다.
+- Verification scope/date and skipped checks: 2026-11-15. build 7로 만든 로컬 앱(ad-hoc 서명)에서 게시된 appcast로 업데이트 버튼을 눌러, 공증된 v0.1.7(build 8)로 교체되고 다시 실행되는 것을 확인했다(`spctl` accepted, Notarized Developer ID). 이 확인 중 로컬 전용 모드에서 업데이트 확인이 연결되지 않은 문제를 찾아 고쳤다. 게시된 v0.1.7 build 8에는 이 수정이 없어 같은 날 build 9로 교체했고, 수정 코드로 만든 build 8 테스트 앱이 공개 피드로 build 9로 교체·재실행되는 것도 확인했다.
 - Current contracts/tests/ADR/QA updated with valid intent, constraints and limits: [앱 업데이트 운영](../operations/app-updates.md), [macOS 개인정보 안내](../operations/macos-privacy.md).
 - Unresolved follow-ups and their active destination: v0.1.7→다음 버전의 실제 앱 안 업데이트 확인.
