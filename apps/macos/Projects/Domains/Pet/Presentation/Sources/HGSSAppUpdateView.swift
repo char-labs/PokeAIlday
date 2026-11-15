@@ -15,7 +15,7 @@ struct HGSSAppUpdateView: View {
                 .font(HGSS.font(24, bold: true)).accessibilityAddTraits(.isHeader)
             Text(state.label).font(HGSS.font(18)).multilineTextAlignment(.center)
             if let release = state.policy?.targetRelease {
-                Text(L10n.t("새 버전 {version} · 빌드 {buildNumber}", ["version": "\(release.version)", "buildNumber": "\(release.buildNumber)"])).font(HGSS.font(16))
+                Text(L10n.t("현재 버전 {current} → 새 버전 {version}", ["current": HGSSVersionNoticeView.currentVersion, "version": release.version])).font(HGSS.font(16))
                 if state.stage == .available {
                     ScrollView { Text(release.releaseNotes).font(HGSS.font(16)).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 60)
                 }

@@ -481,7 +481,7 @@
  "상태이상이 회복되었다!": "Its status returned to normal!",
  "상품을 불러오지 못했습니다. 다시 시도해 주세요.": "Couldn’t load the items. Please try again.",
  "새 모험": "New Adventure",
- "새 버전 {version} · 빌드 {buildNumber}": "New version {version} · Build {buildNumber}",
+ "현재 버전 {current} → 새 버전 {version}": "Current version {current} → New version {version}",
  "새 버전으로 다시 실행했습니다.": "Relaunched with the new version.",
  "새 버전을 내려받고 있습니다.": "Downloading the new version.",
  "새 출현": "New",

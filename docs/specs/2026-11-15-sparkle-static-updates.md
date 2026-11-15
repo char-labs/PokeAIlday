@@ -11,7 +11,8 @@ Supersedes: [버전 안내 spec](2026-11-13-app-version-notice.md)의 Non-goal "
 - 웹 정적 피드 `latest.json`에 선택 항목 `artifact`(`url`, `bytes`, `sha256`, `edSignature`)를 둔다. 값이 있으면 앱의 업데이트 창은 "다운로드 페이지 열기" 대신 **업데이트** 버튼을 보여 주고, 누르면 Sparkle이 DMG를 받아 검증·설치하고 앱을 다시 연다. 값이 없으면 지금처럼 다운로드 페이지를 연다.
 - Sparkle은 서명된 정적 appcast `https://pokeailday.vercel.app/releases/appcast.xml`을 읽는다. 앱은 appcast 항목의 build, URL, 길이, EdDSA 서명, `pokeailday:sha256`이 `latest.json`의 값과 모두 같을 때만 설치한다(기존 `SparkleUpdateEngine` 검증).
 - 설치 전에 게임 상태를 저장하는 기존 준비 절차를 그대로 쓴다. 자동 확인·자동 설치·시스템 프로파일링은 끈 채로 둔다.
-- v0.1.0~v0.1.6에는 Sparkle 설정이 없으므로 이번 한 번은 DMG로 덮어써야 한다. v0.1.7부터 다음 버전은 앱 안에서 업데이트한다.
+- 업데이트 창은 빌드 번호 대신 "현재 버전 → 새 버전"을 보여 준다.
+- v0.1.0~v0.1.7(build 8)에는 Sparkle 설정이나 로컬 모드 연결이 없으므로 이번 한 번은 DMG로 덮어써야 한다. v0.1.7부터 다음 버전은 앱 안에서 업데이트한다.
 
 Non-goals: 필수 업데이트 정책, 서버 API 정책, 델타 업데이트, 자동 설치.
 
@@ -24,6 +25,6 @@ Non-goals: 필수 업데이트 정책, 서버 API 정책, 델타 업데이트, �
 ## Evidence and completion
 
 - Targeted checks and acceptance evidence: `StaticReleaseFeedTests.signedArtifactBecomesAnInstallableRelease`(artifact가 설치 가능한 릴리스가 되고 artifact 없는 피드는 설치 검증에서 거부), AppUpdates 14개 테스트.
-- Verification scope/date and skipped checks: 2026-11-15. 실제 교체는 v0.1.7보다 낮은 build로 만든 로컬 앱에서 게시된 v0.1.7 appcast로 확인한다(결과는 아래에 기록).
+- Verification scope/date and skipped checks: 2026-11-15. build 7로 만든 로컬 앱(ad-hoc 서명)에서 게시된 appcast로 업데이트 버튼을 눌러, 공증된 v0.1.7(build 8)로 교체되고 다시 실행되는 것을 확인했다(`spctl` accepted, Notarized Developer ID). 이 확인 중 로컬 전용 모드에서 업데이트 확인이 연결되지 않은 문제를 찾아 고쳤다. 게시된 v0.1.7 build 8에는 이 수정이 없다.
 - Current contracts/tests/ADR/QA updated with valid intent, constraints and limits: [앱 업데이트 운영](../operations/app-updates.md), [macOS 개인정보 안내](../operations/macos-privacy.md).
 - Unresolved follow-ups and their active destination: v0.1.7→다음 버전의 실제 앱 안 업데이트 확인.
