@@ -1,6 +1,6 @@
 {
   "version": "0.1.7",
-  "build": 8,
+  "build": 9,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
@@ -11,8 +11,8 @@
   },
   "artifact": {
     "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.7/pokeAIlday.dmg",
-    "bytes": 37670564,
-    "sha256": "a5a814d60b53154c8700eb32edff745acdb2abab1ffc42843687666554bc6112",
-    "edSignature": "TVLprjlcO6PJdVD3DCZqRSadvzuJkm+eM+Ur57LXs5IKz1U6fmpkZz+4b+HAZLTomfGJRWrn2JfzLZUs8ixkBQ=="
+    "bytes": 37168241,
+    "sha256": "ddb574231d4a6d02bdf4bc35eef5bfb7ab884916fb4fa944a40ba6cc23826ede",
+    "edSignature": "AYtUezo9N/zzn+xLRTGA1JB9NDOqn7ClTtS/fX+oKwgw5TPI1JlTmfSmXHMMTyOYgX50/HlmDNjnpObPeJkaBw=="
   }
 }
