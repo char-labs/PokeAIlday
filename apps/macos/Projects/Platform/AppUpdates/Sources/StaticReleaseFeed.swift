@@ -8,6 +8,15 @@ struct StaticReleaseFeed: Decodable, Equatable {
     let build: Int64
     let downloadPage: [String: URL]
     let notes: [String: String]
+    /// Sparkle-signed DMG for one-click install; without it the app only links to the download page.
+    let artifact: Artifact?
+
+    struct Artifact: Decodable, Equatable {
+        let url: URL
+        let bytes: UInt64
+        let sha256: String
+        let edSignature: String
+    }
 
     static let maximumNotesLength = 500
 
@@ -23,7 +32,8 @@ struct StaticReleaseFeed: Decodable, Equatable {
                                    policyVersion: 0, targetRelease: nil)
         }
         let release = AppUpdateRelease(id: UUID(), version: version, buildNumber: build, minimumOSVersion: "",
-            architecture: "universal", artifactURL: page, artifactBytes: 0, sha256: "", edSignature: "",
+            architecture: "universal", artifactURL: artifact?.url ?? page, artifactBytes: artifact?.bytes ?? 0,
+            sha256: artifact?.sha256 ?? "", edSignature: artifact?.edSignature ?? "",
             releaseNotes: notes[language.rawValue] ?? notes[AppLanguage.fallback.rawValue] ?? "", downloadPageURL: page)
         return AppUpdatePolicy(decision: .optional, currentBuild: identity.build, minimumSupportedBuild: 0,
                                policyVersion: 0, targetRelease: release)

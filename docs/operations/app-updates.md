@@ -8,15 +8,15 @@
 
 서버의 공개 `GET /v1/app-updates/check`는 숫자 build, OS, 아키텍처와 게시 시점을 비교한다. 최소 지원 build 미만만 필수 업데이트이며 나머지는 선택 업데이트다. 적용할 수 있는 빌드가 없고 최소 버전을 충족하지 못하면 `osUnsupported`로 게임 변경을 차단한다. 로그인, 조회 및 업데이트 확인은 계속 가능하다. 서버 정책은 기본 비활성 상태이며 실제 다운로드 URL을 미리 등록하지 않는다.
 
-현재 배포 빌드는 `POKEAILDAY_UPDATES_ENABLED=NO`이고 API 주소가 자리표시자이며, 운영 서버도 없다. v0.1.0에는 앱 안 업데이트 확인이 없다. 이후 빌드는 Info 키 `PokeAIldayReleaseFeedURL`이 있으면 서버 API 대신 웹 정적 피드 `apps/web/public/releases/latest.json`(`version`, `build`, 언어별 `downloadPage`·`notes`)을 확인하고, 다운로드 페이지 열기만 안내한다. 피드는 HTTPS, 숫자 버전, 양수 build, 피드와 같은 호스트의 다운로드 페이지, 500자 이하 노트일 때만 쓴다.
+v0.1.0에는 앱 안 업데이트 확인이 없다. v0.1.1~v0.1.6은 웹 정적 피드 `apps/web/public/releases/latest.json`(`version`, `build`, 언어별 `downloadPage`·`notes`)을 확인하고 다운로드 페이지 열기만 안내한다. v0.1.7부터 배포 빌드는 `POKEAILDAY_UPDATES_ENABLED=YES`이고, 피드에 `artifact`(`url`, `bytes`, `sha256`, `edSignature`)가 있으면 Sparkle로 앱 안에서 설치한다([spec](../specs/2026-11-15-sparkle-static-updates.md)). 운영 서버는 없으며 API 주소는 자리표시자다. 피드는 HTTPS, 숫자 버전, 양수 build, 피드와 같은 호스트의 다운로드 페이지, 500자 이하 노트일 때만 쓴다.
 
-정적 피드 릴리스 순서: ① `MARKETING_VERSION`과 `CURRENT_PROJECT_VERSION`을 올려 DMG를 만들고 공개 다운로드 저장소에 올린다. ② 웹의 DMG 링크를 바꾼다. ③ 같은 커밋이나 그 뒤 커밋에서 `latest.json`의 version·build·notes를 올려 main에 푸시한다(Vercel 배포). 피드를 DMG보다 먼저 올리지 않는다. 업데이트 후 한 번 보여 주는 "새로워진 점" 안내는 서버 없이 동작한다. 릴리스에서 `MARKETING_VERSION`을 올릴 때 `AppVersionNotice.notes(for:)`에 해당 버전 문구와 영어 번역을 추가한다. [버전 안내 spec](../specs/2026-11-13-app-version-notice.md).
+정적 피드 릴리스 순서: ① `MARKETING_VERSION`과 `CURRENT_PROJECT_VERSION`을 올려 DMG를 만들고 공개 다운로드 저장소에 올린다. ② `sign_update <dmg>`로 EdDSA 서명과 길이를 얻고 `shasum -a 256`으로 SHA를 구한다. ③ `apps/web/public/releases/appcast.xml`에 항목(`sparkle:version`=build, enclosure url·length·`sparkle:edSignature`, `pokeailday:sha256`)을 쓰고 `sign_update appcast.xml`로 feed에 서명한 뒤 `sign_update --verify appcast.xml`로 확인한다. 서명 뒤에는 XML을 바꾸지 않는다. ④ 웹의 DMG 링크와 `latest.json`의 version·build·notes·artifact를 같은 값으로 올려 main에 푸시하고 배포한다. 피드를 DMG보다 먼저 올리지 않는다. 업데이트 후 한 번 보여 주는 "새로워진 점" 안내는 서버 없이 동작한다. 릴리스에서 `MARKETING_VERSION`을 올릴 때 `AppVersionNotice.notes(for:)`에 해당 버전 문구와 영어 번역을 추가한다. [버전 안내 spec](../specs/2026-11-13-app-version-notice.md).
 
 앱은 시작/펫 패널 열기/수동 확인/서버 426 응답 시 정책을 확인한다. 정상 확인은 15분 캐시하고 실패에는 제한된 재시도 대기 시간을 적용한다. 필수 정책은 로컬에 보관하여 네트워크 실패로 해제되지 않는다. 선택 업데이트는 나중에 진행할 수 있다. 다운로드 바는 실제 수신 바이트로 표시하고 길이를 모르면 불확정 상태를 표시한다. 다운로드는 취소할 수 있으나 설치 준비 이후에는 취소하지 않는다.
 
 ## 빌드 설정
 
-기본값은 비활성이다. 배포용 빌드에서 아래 설정을 명시한다.
+v0.1.7부터 `apps/macos/Projects/App/Project.swift`에 아래 값을 둔다(피드 `https://pokeailday.vercel.app/releases/appcast.xml`, 호스트 `github.com`).
 
 | 설정 | 값 |
 | --- | --- |
@@ -27,7 +27,7 @@
 | `POKEAILDAY_UPDATE_PUBLIC_KEY` | Sparkle Ed25519 공개키, base64 32 bytes |
 | `POKEAILDAY_UPDATE_ARTIFACT_HOSTS` | 허용 아카이브 호스트 목록 |
 
-서버의 `pokeailday.distribution.allowed-artifact-hosts`에도 동일한 허용 호스트를 설정한다. 개인키는 저장소, DB 또는 앱에 넣지 않는다. 시스템 프로파일링과 자동 설치/자동 확인은 비활성이다.
+서버의 `pokeailday.distribution.allowed-artifact-hosts`에도 동일한 허용 호스트를 설정한다. 개인키는 저장소, DB 또는 앱에 넣지 않는다. 현재 개인키는 릴리스하는 Mac의 로그인 키체인(Sparkle 기본 계정)에만 있다. 키를 잃으면 기존 앱은 앱 안 업데이트를 받을 수 없으므로 안전한 곳에 백업(`generate_keys -x`)한다. 시스템 프로파일링과 자동 설치/자동 확인은 비활성이다.
 
 ## 릴리스 순서
 

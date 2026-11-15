@@ -77,9 +77,10 @@ struct HGSSAppUpdateView: View {
             return true
         }
     }
-    /// Releases announced by the static web feed are downloaded manually from the web page.
+    /// Releases without a signed artifact (or builds without Sparkle configured) are downloaded from the web page.
     private var downloadPage: URL? {
-        guard !state.installationConfigured, [.available, .failed].contains(state.stage) else { return nil }
+        guard !state.installationConfigured || state.policy?.targetRelease?.artifactBytes == 0,
+              [.available, .failed].contains(state.stage) else { return nil }
         return state.policy?.targetRelease?.downloadPageURL
     }
 

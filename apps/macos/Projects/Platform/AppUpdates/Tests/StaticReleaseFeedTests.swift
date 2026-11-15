@@ -49,6 +49,22 @@ struct StaticReleaseFeedTests {
         }
     }
 
+    @Test func signedArtifactBecomesAnInstallableRelease() throws {
+        let signature = Data(repeating: 1, count: 64).base64EncodedString(), sha = String(repeating: "a", count: 64)
+        let json = """
+        {"version":"0.1.1","build":2,"downloadPage":{"ko":"https://pokeailday.vercel.app/#download"},"notes":{"ko":"새 기능"},
+         "artifact":{"url":"https://github.com/o/r/releases/download/v0.1.1/a.dmg","bytes":123,"sha256":"\(sha)","edSignature":"\(signature)"}}
+        """
+        let release = try #require(try JSONDecoder().decode(StaticReleaseFeed.self, from: Data(json.utf8))
+            .policy(feedURL: feedURL, identity: identity, language: .korean).targetRelease)
+        #expect(release.artifactURL.host == "github.com" && release.artifactBytes == 123)
+        let configuration = AppUpdateConfiguration(enabled: true, feedURL: URL(string: "https://pokeailday.vercel.app/releases/appcast.xml"),
+            publicKey: Data(repeating: 2, count: 32).base64EncodedString(), artifactHosts: ["github.com"])
+        try configuration.validate(release, identity: identity)
+        let unsigned = try feed().policy(feedURL: feedURL, identity: identity, language: .korean).targetRelease!
+        #expect(throws: AppUpdateFailure.self) { try configuration.validate(unsigned, identity: identity) }
+    }
+
     @Test func bundledWebFeedParsesAndMatchesTheShippedRelease() throws {
         let relative = "apps/web/public/releases/latest.json"
         var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()

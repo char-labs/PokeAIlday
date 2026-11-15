@@ -56,8 +56,10 @@ let project = Project(
             ],
             settings: .settings(base: [
                 "CURRENT_PROJECT_VERSION": "8", "MARKETING_VERSION": "0.1.7",
-                "POKEAILDAY_UPDATES_ENABLED": "NO", "POKEAILDAY_UPDATE_FEED_URL": "",
-                "POKEAILDAY_UPDATE_PUBLIC_KEY": "", "POKEAILDAY_UPDATE_ARTIFACT_HOSTS": ""
+                "POKEAILDAY_UPDATES_ENABLED": "YES",
+                "POKEAILDAY_UPDATE_FEED_URL": "https://pokeailday.vercel.app/releases/appcast.xml",
+                "POKEAILDAY_UPDATE_PUBLIC_KEY": "C22VC7w2e+ptVZd2Qmk2IUsIyen+G/s7xEoCVU6QNig=",
+                "POKEAILDAY_UPDATE_ARTIFACT_HOSTS": "github.com"
             ], configurations: [
                 .debug(name: .debug, settings: ["POKEAILDAY_MIXPANEL_TOKEN": "$(POKEAILDAY_MIXPANEL_TOKEN_DEBUG)"],
                        xcconfig: "Config/Analytics.xcconfig"),

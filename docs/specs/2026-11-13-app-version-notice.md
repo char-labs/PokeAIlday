@@ -35,7 +35,7 @@ Acceptance:
 - 피드 build가 현재 이하이면 "최신 버전"으로 본다. **나중에**로 닫은 build는 앱을 다시 실행하기 전까지 자동으로 다시 띄우지 않는다(기존 동작).
 - 노트는 앱 언어(ko/en)를 따르고, 없으면 영어, 그것도 없으면 빈 문자열이다.
 
-Non-goals: 앱 안에서 내려받기·설치, Sparkle 활성화, 서버 정책 변경, 릴리스용 `MARKETING_VERSION` 올리기(릴리스 작업에서 한다).
+Non-goals: 앱 안에서 내려받기·설치, Sparkle 활성화([2026-11-15 spec](2026-11-15-sparkle-static-updates.md)이 대체), 서버 정책 변경, 릴리스용 `MARKETING_VERSION` 올리기(릴리스 작업에서 한다).
 
 ## Constraints and open decisions
 

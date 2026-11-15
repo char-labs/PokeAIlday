@@ -4,7 +4,7 @@ PokeAIlday는 지원하는 Claude Code와 Codex 로그에서 토큰 사용량과
 
 빌드에 Mixpanel 프로젝트 토큰이 설정된 경우 앱은 제품 사용 이벤트, 이벤트 시각, 가명 프로필 ID를 Mixpanel로 전송합니다. SDK는 앱·SDK 버전, macOS 버전, 기기 모델, 화면 크기 등 기본 속성을 붙일 수 있습니다. Mixpanel SDK의 기본 설정에는 전송 IP를 사용한 대략적 위치 추정이 포함됩니다. 프로젝트 토큰이 빈 빌드에서는 이 분석 기록기가 비활성화됩니다.
 
-새 버전 확인을 위해 앱은 시작할 때와 패널을 열 때(15분 캐시) `https://pokeailday.vercel.app/releases/latest.json`을 GET 요청합니다. 쿼리, 쿠키, 계정·분석 ID는 보내지 않으며 비교는 기기에서 합니다. 일반 웹 요청처럼 Vercel이 IP 주소와 User-Agent를 받을 수 있습니다.
+새 버전 확인을 위해 앱은 시작할 때와 패널을 열 때(15분 캐시) `https://pokeailday.vercel.app/releases/latest.json`을 GET 요청합니다. 쿼리, 쿠키, 계정·분석 ID는 보내지 않으며 비교는 기기에서 합니다. 일반 웹 요청처럼 Vercel이 IP 주소와 User-Agent를 받을 수 있습니다. v0.1.7부터 업데이트 창에서 **업데이트**를 누르면 Sparkle이 `https://pokeailday.vercel.app/releases/appcast.xml`과 GitHub 릴리스의 DMG를 받습니다. 이 요청의 User-Agent에는 앱과 Sparkle 버전이 들어가며, 시스템 프로파일과 계정·분석 ID는 보내지 않습니다.
 
 배포 담당자는 공개 DMG를 검증할 때 번들의 분석 활성 상태와 실제 전송 항목을 확인하고, 릴리즈 노트에 해당 빌드의 분석 활성 여부를 명시합니다.
 
