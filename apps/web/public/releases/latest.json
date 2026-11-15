@@ -1,18 +1,18 @@
 {
-  "version": "0.1.8",
-  "build": 10,
+  "version": "0.1.9",
+  "build": 11,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "관장에게 이기면 배지를 받는 장면이 나오고, 교대해서 이겼을 때 경험치 표시를 원작처럼 고쳤습니다.",
-    "en": "Beating a Gym Leader now shows the badge award, and EXP after a switch-in win shows as in the original."
+    "ko": "PC 보관함이 생겼고, 포켓몬 상세 화면을 원작처럼 정보·능력·싸울 기술 화면으로 바꿨습니다. 배틀에서는 마지막에 쓴 기술에 커서가 있습니다.",
+    "en": "Adds the PC box, a summary screen that follows the original Info, Skills and Moves pages, and a battle cursor that remembers your last move."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.8/pokeAIlday.dmg",
-    "bytes": 38423813,
-    "sha256": "298ea73590368e6e4692c19be587b1080c22f4fe268ecf6801de39f5c882e54d",
-    "edSignature": "Fxl8mPMQhapcOLCdNqlZFNGon+WiO5R6geWIhE6K1MpJTxd+m/TAthWYMh5GrtvMcOlQ5NbnhTO3mWUbn5OcAA=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.9/pokeAIlday.dmg",
+    "bytes": 38065848,
+    "sha256": "ce05f1fbbf5453db318f9dccd12206cea4802c9ecab0003fa550c508bc0a7970",
+    "edSignature": "5ObtnEYs309obcSemEfuqxzJKkWQDK+hCpa9ovkVYXh3KJMWoaBmEHB/epvsqQ9dTH9heERhhYd8Ek+4jIyDBw=="
   }
 }
