@@ -91,6 +91,12 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     /// After a battle ends (win or blackout) the battle surface keeps its two-screen size until the user leaves it.
     @State private var holdsBattleCanvas = false
     @State private var menuCursor = 0
+    /// HGSS party flow: context menu for one Pokémon, then SWITCH target selection and its slide animation.
+    @State private var partyMenuID: UUID?
+    @State private var partyMenuCursor = 0
+    @State private var partySwapSourceID: UUID?
+    @State private var partySwapOffsets: [Int: CGFloat] = [:]
+    @State private var partySwapping = false
     @State private var battleCursor = 0
     @State private var shopNotice: String?
     @State private var learnedMoveNotice: [String] = []
@@ -247,9 +253,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
         .onChange(of: destination) { _, current in
             if current != .battle { holdsBattleCanvas = false }
+            closePartyFlow()
         }
         .onChange(of: showsMainMenu) { _, shown in
-            if shown { holdsBattleCanvas = false }
+            if shown { holdsBattleCanvas = false; closePartyFlow() }
         }
         .task(id: store.localBattleSteps.first?.id) { await playLocalDamage() }
         .task(id: battlePlaybackKey) { await playBattlePresentation() }
@@ -422,7 +429,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         if showsMainMenu { return menuAttention.prompt }
         if selectedRecoveryItem != nil { return store.recoveryMessage ?? L10n.t("어느 포켓몬에게 사용할까요?") }
         switch destination {
-        case .party: return showsPartySummary ? L10n.t("포켓몬의 상태를 확인해 주세요.") : L10n.t("포켓몬을 선택해 주세요.")
+        case .party:
+            if showsPartySummary { return L10n.t("포켓몬의 상태를 확인해 주세요.") }
+            if partySwapSourceID != nil { return L10n.t("어디로 이동할까요?") }
+            if let id = partyMenuID, let pokemon = store.game.pokemon.first(where: { $0.id == id }) {
+                return L10n.t("{pokemon|을/를} 어떻게 할까요?", ["pokemon": PokemonDisplayName.name(for: pokemon.name)])
+            }
+            return L10n.t("포켓몬을 선택해 주세요.")
         case .store: return L10n.t("어떤 도구를 구입할까요?")
         case .bag: return L10n.t("사용할 도구를 선택해 주세요.")
         case .battle: return L10n.t("다음 행동을 선택해 주세요.")
@@ -564,6 +577,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             HGSSPromptBar(text: popoverPrompt, backSelected: usesPartyCanvas && partyBackSelected) {
                     if selectedRecoveryItem != nil { selectedRecoveryItem = nil }
                     else if showsPartySummary { showsPartySummary = false }
+                    else if partyMenuID != nil || partySwapSourceID != nil { if !partySwapping { closePartyFlow() } }
                     else { showsMainMenu = true }
             }
             .padding(4)
@@ -708,6 +722,88 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         if store.isLocalOnly { startsNewAdventure = true }
     }
 
+    private var partyMenuOnLeft: Bool {
+        (store.game.pokemon.firstIndex { $0.id == partyMenuID } ?? 0) % 2 == 1
+    }
+
+    private var partyMenuOptions: [HGSSPartyContextMenu.Option] {
+        // HGSS offers SWITCH only in the field party menu, never during a battle.
+        store.game.battle == nil ? [.summary, .swap, .quit] : [.summary, .quit]
+    }
+
+    private func closePartyFlow() {
+        guard !partySwapping else { return }
+        partyMenuID = nil; partySwapSourceID = nil; partyMenuCursor = 0
+    }
+
+    /// A click or Enter on a slot: opens the context menu, or completes SWITCH when a source is chosen.
+    private func selectPartySlot(_ id: UUID) {
+        guard !partySwapping else { return }
+        partyBackSelected = false
+        selectedPartyID = id
+        if let source = partySwapSourceID {
+            partySwapSourceID = nil
+            // Choosing the source again cancels without a swap, as in HGSS.
+            if source != id { Task { await animatePartySwap(source, id) } }
+        } else {
+            partyMenuID = id; partyMenuCursor = 0
+        }
+    }
+
+    private func choosePartyMenu(_ option: HGSSPartyContextMenu.Option) {
+        guard let id = partyMenuID else { return }
+        partyMenuID = nil; partyMenuCursor = 0
+        switch option {
+        case .summary: openPartySummary(id)
+        case .swap: partySwapSourceID = id
+        case .quit: break
+        }
+    }
+
+    private func handlePartyFlowKey(_ key: GameKey) -> Bool {
+        if partySwapping { return true }
+        if partyMenuID != nil {
+            let options = partyMenuOptions
+            switch key {
+            case .up: partyMenuCursor = (partyMenuCursor + options.count - 1) % options.count
+            case .down: partyMenuCursor = (partyMenuCursor + 1) % options.count
+            case .confirm: choosePartyMenu(options[min(partyMenuCursor, options.count - 1)])
+            case .cancel, .back: closePartyFlow()
+            default: return false
+            }
+            return true
+        }
+        let members = Array(store.game.pokemon.prefix(store.rosterMaximumPokemonCount))
+        let index = members.firstIndex { $0.id == selectedPartyID } ?? 0
+        switch key {
+        case .confirm: if members.indices.contains(index) { selectPartySlot(members[index].id) }
+        case .cancel, .back: closePartyFlow()
+        case .up, .down, .left, .right, .number:
+            // Target selection skips the back button; HGSS moves only between occupied slots here.
+            let next = GamePartyNavigation.move(key, index: index, count: members.count)
+            if members.indices.contains(next) { selectedPartyID = members[next].id }
+        default: return false
+        }
+        return true
+    }
+
+    /// HGSS `sub_0207FD6C`: both panels slide out in 16 steps of 8 DS pixels (left column left, right column right),
+    /// trade contents, then slide back. Reduced motion swaps at once.
+    private func animatePartySwap(_ source: UUID, _ target: UUID) async {
+        guard let a = store.game.pokemon.firstIndex(where: { $0.id == source }),
+              let b = store.game.pokemon.firstIndex(where: { $0.id == target }) else { return }
+        guard !reduceMotion else { store.swapPokemon(source, target); return }
+        partySwapping = true
+        defer { partySwapping = false; partySwapOffsets = [:] }
+        func place(_ step: Int) {
+            partySwapOffsets = [a: CGFloat(a % 2 == 0 ? -step : step) * HGSS.ds(8),
+                                b: CGFloat(b % 2 == 0 ? -step : step) * HGSS.ds(8)]
+        }
+        for step in 1...16 { place(step); try? await Task.sleep(nanoseconds: 16_666_667) }
+        store.swapPokemon(source, target)
+        for step in stride(from: 15, through: 0, by: -1) { place(step); try? await Task.sleep(nanoseconds: 16_666_667) }
+    }
+
     private func openPartySummary(_ id: UUID) {
         partyBackSelected = false
         selectedPartyID = id; showsPartySummary = true
@@ -842,6 +938,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             return true
         }
         if key == .menu { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true; return true }
+        if destination == .party, !showsMainMenu, !showsPartySummary, selectedRecoveryItem == nil,
+           partySwapping || partyMenuID != nil || partySwapSourceID != nil {
+            return handlePartyFlowKey(key)
+        }
         if key == .cancel || key == .back {
             if showsMainMenu { showsStatus = false }
             else if selectedRecoveryItem != nil { selectedRecoveryItem = nil }
@@ -871,7 +971,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 let index = members.firstIndex { $0.id == selectedPartyID } ?? 0
                 if key == .confirm {
                     if partyBackSelected { showsMainMenu = true; partyBackSelected = false }
-                    else { openPartySummary(members[index].id) }
+                    else { selectPartySlot(members[index].id) }
                 } else {
                     switch key {
                     case .up, .down, .left, .right, .number:
@@ -1034,6 +1134,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 starterSelection
             } else {
                 HGSSPartyGrid(maximum: store.rosterMaximumPokemonCount) { partySlot(at: $0) }
+                    // The menu opens over the other column so it never hides the Pokémon it is about.
+                    .overlay(alignment: partyMenuOnLeft ? .bottomLeading : .bottomTrailing) {
+                        if partyMenuID != nil {
+                            HGSSPartyContextMenu(options: partyMenuOptions, selectedIndex: partyMenuCursor,
+                                                 onSelect: choosePartyMenu)
+                                .padding(HGSS.Metrics.gap)
+                        }
+                    }
             }
             rosterResolutionContent
         }
@@ -1045,10 +1153,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private func partySlot(at index: Int) -> some View {
         if store.game.pokemon.indices.contains(index) {
             let pokemon = store.game.pokemon[index]
-            Button { openPartySummary(pokemon.id) } label: {
-                partyCard(pokemon, isSelected: !partyBackSelected && selectedPartyID == pokemon.id, isLead: index == 0)
+            Button { selectPartySlot(pokemon.id) } label: {
+                partyCard(pokemon, isSelected: !partyBackSelected && selectedPartyID == pokemon.id, isLead: index == 0,
+                          isSwapSource: partySwapSourceID == pokemon.id)
             }
             .buttonStyle(.plain)
+            .disabled(partySwapping)
+            .offset(x: partySwapOffsets[index] ?? 0)
         } else {
             HGSSPartyArtwork(name: "party-empty")
                 .frame(width: HGSS.ds(128), height: HGSS.ds(48))
@@ -1056,8 +1167,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
     }
 
-    private func partyCard(_ pokemon: GamePokemon, isSelected: Bool, isLead: Bool) -> some View {
-        HGSSPartyCard(pokemon: pokemon, isSelected: isSelected, isActive: pokemon.id == store.game.activeID, isLead: isLead) {
+    private func partyCard(_ pokemon: GamePokemon, isSelected: Bool, isLead: Bool, isSwapSource: Bool = false) -> some View {
+        HGSSPartyCard(pokemon: pokemon, isSelected: isSelected, isActive: pokemon.id == store.game.activeID, isLead: isLead,
+                      isSwapSource: isSwapSource) {
             menuIconView(pokemon.name, size: 64)
         }
     }

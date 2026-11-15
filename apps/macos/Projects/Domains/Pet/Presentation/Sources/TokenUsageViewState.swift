@@ -81,6 +81,8 @@ public protocol TokenUsageViewState: ObservableObject {
     func prepareStarter(_ species: String) async
     func chooseStarter(_ species: String)
     func chooseActive(_ id: UUID)
+    /// Swaps two party slots (HGSS SWITCH). Local adventures only.
+    func swapPokemon(_ first: UUID, _ second: UUID)
     func startBattle()
     func startGym(_ badge: GymBadge)
     func switchGym(to id: UUID)

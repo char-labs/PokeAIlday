@@ -27,6 +27,8 @@ struct HGSSPartyCard<Sprite: View>: View {
     let isSelected: Bool
     let isActive: Bool
     var isLead = false
+    /// The slot chosen with SWITCH while the player picks where it goes.
+    var isSwapSource = false
     @ViewBuilder let sprite: () -> Sprite
     private var ratio: Double { min(1, max(0, Double(pokemon.hp) / Double(max(1, pokemon.maxHP)))) }
     var body: some View {
@@ -71,6 +73,13 @@ struct HGSSPartyCard<Sprite: View>: View {
             }
         }
         .frame(width: HGSS.ds(128), height: HGSS.ds(48))
+        .overlay {
+            if isSwapSource {
+                HGSSFrame(radius: HGSS.Radius.panel).fill(HGSS.medicineOrange.opacity(0.3)).padding(6)
+                    .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.medicineOrange, lineWidth: 4).padding(6) }
+                    .allowsHitTesting(false)
+            }
+        }
         .foregroundStyle(.white)
         .accessibilityElement(children: .ignore)
         .contentShape(Rectangle())
@@ -78,7 +87,7 @@ struct HGSSPartyCard<Sprite: View>: View {
                 "pokemon": PokemonDisplayName.name(for: pokemon.name), "level": "\(pokemon.progression.profile.level)",
                 "hp": "\(pokemon.hp)", "maxHP": "\(pokemon.maxHP)",
                 "status": pokemon.hp <= 0 ? L10n.t("기절") : pokemon.status?.displayName ?? L10n.t("정상"),
-            ]) + (isActive ? L10n.t(", 대표 포켓몬") : ""))
+            ]) + (isActive ? L10n.t(", 대표 포켓몬") : "") + (isSwapSource ? L10n.t(", 이동할 포켓몬") : ""))
     }
 }
 

@@ -511,6 +511,11 @@ final class TokenUsageStore: TokenUsageViewState {
         if game.activitySyncVersion == 1 { performGameCommand("chooseActive", pokemonID: id); return }
         game.chooseActive(id); save()
     }
+    func swapPokemon(_ first: UUID, _ second: UUID) {
+        // Order is a local-save detail with no analytics action; server adventures have no reorder command yet.
+        guard isLocalOnly, !preparingAppUpdate, !appUpdateBlocked else { return }
+        changeLocal { $0.swapPokemon(first, second) }
+    }
     func startBattle() { performGameCommand("startBattle") }
     func startGym(_ badge: GymBadge) { performGameCommand("startGym", item: badge.rawValue) }
     func switchGym(to id: UUID) { performGameCommand("switchGym", pokemonID: id) }

@@ -189,6 +189,15 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         activeID = id
     }
 
+    /// HGSS party SWITCH: swaps two slots outside battle. A healthy Pokémon moved into the first slot becomes the representative.
+    public mutating func swapPokemon(_ first: UUID, _ second: UUID) {
+        guard battle == nil, first != second,
+              let a = pokemon.firstIndex(where: { $0.id == first }),
+              let b = pokemon.firstIndex(where: { $0.id == second }) else { return }
+        pokemon.swapAt(a, b)
+        if min(a, b) == 0, pokemon[0].hp > 0 { activeID = pokemon[0].id }
+    }
+
     private var nextHealthyPokemonID: UUID? {
         guard !pokemon.isEmpty else { return nil }
         let current = pokemon.firstIndex { $0.id == activeID } ?? pokemon.count - 1

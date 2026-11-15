@@ -58,6 +58,36 @@ struct GymBattlePresentationTests {
         try write(partyImage, name: "gym-forced-switch")
     }
 
+    @Test func partySwitchShowsTheContextMenuSourceMarkAndSlideOffsets() throws {
+        let bundle = try resources()
+        let party = ["Bulbasaur", "Pikachu", "Oddish", "Geodude"].map { GamePokemon(species: $0, level: 12) }
+        func screen(source: Int?, menu: Bool, offsets: [Int: CGFloat]) -> some View {
+            VStack(spacing: 4) {
+                HGSSPartyGrid(maximum: 6) { index in
+                    if party.indices.contains(index) {
+                        HGSSPartyCard(pokemon: party[index], isSelected: index == 2, isActive: index == 0, isLead: index == 0,
+                                      isSwapSource: index == source) { Color.clear }
+                            .offset(x: offsets[index] ?? 0)
+                    } else {
+                        HGSSPartyArtwork(name: "party-empty").frame(width: HGSS.ds(128), height: HGSS.ds(48))
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if menu {
+                        HGSSPartyContextMenu(options: [.summary, .swap, .quit], selectedIndex: 1, onSelect: { _ in })
+                            .padding(HGSS.Metrics.gap)
+                    }
+                }
+                HGSSPromptBar(text: menu ? "이상해씨를 어떻게 할까요?" : "어디로 이동할까요?", onBack: {})
+            }
+            .padding(4).frame(width: 520).background(HGSS.aqua)
+            .environment(\.hgssAssetBundle, bundle)
+        }
+        try write(capture(screen(source: nil, menu: true, offsets: [:])), name: "party-switch-menu")
+        try write(capture(screen(source: 1, menu: false, offsets: [:])), name: "party-switch-target")
+        try write(capture(screen(source: 1, menu: false, offsets: [1: HGSS.ds(64), 2: -HGSS.ds(64)])), name: "party-switch-slide")
+    }
+
     @Test func encounterWaitingScreenKeepsTheBattleLayoutWithOnlyTheMenuCommand() throws {
         let bundle = try resources()
         let view = HGSSEncounterWaitingScreen(partyCount: 2, pet: {

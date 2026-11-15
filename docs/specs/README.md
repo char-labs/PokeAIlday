@@ -35,6 +35,7 @@
 - [2026-11-13-pet-window-size-and-position.md](2026-11-13-pet-window-size-and-position.md) — Implementing
 - [2026-11-13-desktop-pet-motion-variety.md](2026-11-13-desktop-pet-motion-variety.md) — Approved — 2026-11-13 사용자가 권장안(대기 12fps·작업 24fps, 작업 종료 시 등장 모션 1회)을 승인했다.
 - [2026-11-13-app-version-notice.md](2026-11-13-app-version-notice.md) — Implemented; 실제 앱 업그레이드 실행 확인 남음 — 2026-11-13 사용자 요청. 새 버전 확인은 웹 정적 `latest.json`으로 결정.
+- [2026-11-15-party-reorder.md](2026-11-15-party-reorder.md) — Implemented; 실제 앱 조작 확인 남음 — 2026-11-15 사용자 요청과 대표 포켓몬 결정.
 
 ## 적용 범위·생명주기 확인 필요
 
