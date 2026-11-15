@@ -1,6 +1,6 @@
 # Change spec: 서버 없는 앱 안 원클릭 업데이트(Sparkle)
 
-Status: Implemented; 공개 사용자 기기에서 다음 버전 업데이트 확인 남음
+Status: Verified — 2026-11-15 사용자가 공개 v0.1.7(build 9) 앱에서 업데이트 버튼으로 v0.1.8(build 10)을 설치했다. 설치된 `~/Applications/PokeAIlday.app`은 0.1.8(10)·`Notarized Developer ID`이고, Sparkle 다운로드·설치 캐시는 비어 있으며 이전 앱 번들은 남지 않았다.
 Owner: char-yb
 Approval: 2026-11-15 사용자 요청("기존 사용자가 업데이트하는 가장 간단한 방법")과 선택: Sparkle을 v0.1.7에 바로 포함, 서명 개인키는 사용자 Mac 키체인에만 보관.
 Current contract: [앱 업데이트 운영](../operations/app-updates.md), [macOS 개인정보 안내](../operations/macos-privacy.md)

@@ -1,6 +1,6 @@
 # Change spec: 앱 버전 표시와 업데이트 후 바뀐 점 안내
 
-Status: Implemented — 실제 앱 업그레이드 실행 확인은 남아 있다
+Status: Verified — 2026-11-15 실제 앱을 0.1.7(9)에서 0.1.8(10)로 업데이트한 뒤 `app-version-notice-last-seen-v1`이 `0.1.8`로 기록됐다(안내의 확인 버튼에서만 저장하는 값).
 Owner: char-yb
 Approval: 2026-11-13 사용자가 "업데이트 후 바뀐 점 1회 안내 + 버전 표기" 범위의 spec 작성과 당일 구현을 요청했다. 같은 날 "서버 리소스는 지금 없다고 가정해야 한다"고 지시했다. 이어서 웹(Vercel) 정적 `latest.json`으로 앱 안 새 버전 확인을 진행하도록 승인했다("이처럼 진행해줘").
 Current contract: [macOS 조작 가이드](../guides/macos-controls.md) · [앱 업데이트 운영](../operations/app-updates.md)
