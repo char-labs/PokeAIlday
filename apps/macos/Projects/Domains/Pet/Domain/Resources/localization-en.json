@@ -1,4 +1,8 @@
 {
+ "PC 보관함이 생겼어요. 포켓몬을 맡기고, 꺼내고, 옮기고, 박스 이름과 배경을 바꿀 수 있어요.": "The PC box is here: deposit, withdraw and move Pokémon, and rename boxes or change their wallpaper.",
+ "포켓몬 상세 화면을 원작처럼 정보·능력·싸울 기술 화면으로 나누고, 특성 설명을 보여 줘요.": "The Pokémon summary now follows the original Info, Skills and Moves screens and shows ability descriptions.",
+ "배틀에서 기술을 고를 때 마지막에 쓴 기술에 커서가 있어요.": "When choosing a move in battle, the cursor starts on the move you used last.",
+ "앱을 켜기 전에 시작한 Claude 작업에도 펫이 움직여요.": "Your pet now animates for a Claude turn that was already running when the app started.",
  "다음 관장": "Next Gym Leader",
  "상금 ¥{prize}": "Prize ¥{prize}",
  "Lv.{level}": "Lv.{level}",
