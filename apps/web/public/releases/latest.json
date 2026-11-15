@@ -1,12 +1,18 @@
 {
-  "version": "0.1.6",
-  "build": 7,
+  "version": "0.1.7",
+  "build": 8,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "배틀 사이의 대기 화면을 배틀과 같은 위아래 두 화면으로 바꾸고, 메뉴 버튼과 Enter·Esc로 메뉴를 열 수 있게 했습니다.",
-    "en": "The screen between battles now uses the battle's two screens, with a menu button and Enter/Esc to open the menu."
+    "ko": "파티 순서 바꾸기와 앱 안 업데이트를 추가했습니다. 이 버전부터는 다음 버전을 업데이트 버튼 하나로 설치합니다.",
+    "en": "Reorder your party, and from this version install future releases with one Update button."
+  },
+  "artifact": {
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.7/pokeAIlday.dmg",
+    "bytes": 37670564,
+    "sha256": "a5a814d60b53154c8700eb32edff745acdb2abab1ffc42843687666554bc6112",
+    "edSignature": "TVLprjlcO6PJdVD3DCZqRSadvzuJkm+eM+Ur57LXs5IKz1U6fmpkZz+4b+HAZLTomfGJRWrn2JfzLZUs8ixkBQ=="
   }
 }
