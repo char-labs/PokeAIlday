@@ -181,7 +181,7 @@ struct LocalGameRuntimeTests {
         #expect(!store.localBattleSteps.isEmpty)
         let committed = store.game
         store.useMove(at: 0)
-        store.purchase(.potion)
+        store.purchase(.potion, quantity: 1)
         #expect(store.game == committed)
         for _ in 0..<500 where !store.localBattleSteps.isEmpty { advanceLocalBattleTestReceipt(store) }
         #expect(store.battleFeedback == nil)
@@ -199,7 +199,7 @@ struct LocalGameRuntimeTests {
         #expect(!store.isSignedIn)
         #expect(store.game.pokemon.isEmpty)
         store.chooseStarter("Bulbasaur")
-        store.purchase(.potion)
+        store.purchase(.potion, quantity: 1)
         #expect(store.game.money == 2_700)
         #expect(store.game.potions == 3)
         #expect(defaults.data(forKey: "trainer-game") == online)
@@ -316,7 +316,7 @@ struct LocalGameRuntimeTests {
         let store = TokenUsageStore(defaults: defaults, localSaveURL: url,
             notificationTransport: LocalTestNotificationTransport(),
             reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")))
-        store.purchase(.revive); store.purchase(.revivalHerb)
+        store.purchase(.revive, quantity: 1); store.purchase(.revivalHerb, quantity: 1)
         #expect(store.game.money == 5_700)
         await store.loadRecoveryOptions(for: .revive)
         #expect(store.recoveryOptions?.targets.first { $0.pokemonId == first.id }?.canUse == true)
