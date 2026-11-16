@@ -1,18 +1,18 @@
 {
-  "version": "0.1.9",
-  "build": 11,
+  "version": "0.1.10",
+  "build": 12,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "PC 보관함이 생겼고, 포켓몬 상세 화면을 원작처럼 정보·능력·싸울 기술 화면으로 바꿨습니다. 배틀에서는 마지막에 쓴 기술에 커서가 있습니다.",
-    "en": "Adds the PC box, a summary screen that follows the original Info, Skills and Moves pages, and a battle cursor that remembers your last move."
+    "ko": "포켓몬에게 닉네임을 지어 줄 수 있고, 레벨이 올라 진화할 때 원작 진화 장면이 바로 나옵니다. 펫 아래에 이름과 경험치가 보이고, 야생 포켓몬 느낌표가 포켓몬 가까이에 뜹니다.",
+    "en": "Adds Pokémon nicknames, opens the original evolution scene right after a level-up, shows your pet's name and EXP below it, and floats the wild Pokémon alert close to your pet."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.9/pokeAIlday.dmg",
-    "bytes": 38065848,
-    "sha256": "ce05f1fbbf5453db318f9dccd12206cea4802c9ecab0003fa550c508bc0a7970",
-    "edSignature": "5ObtnEYs309obcSemEfuqxzJKkWQDK+hCpa9ovkVYXh3KJMWoaBmEHB/epvsqQ9dTH9heERhhYd8Ek+4jIyDBw=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.10/pokeAIlday.dmg",
+    "bytes": 39921792,
+    "sha256": "f410ec4db7e5058f44b1bbcf0da23042a677a0dbb43801c8eaaf3fbd84377bc2",
+    "edSignature": "lZDWY+IH3BG7VaYx/x9uytnOZvKeQ/MAJYqFB1CenQsuvd2kcjhCLddhSOiIPsljcpEV7DGvgJQ7yTXA/DT9Bg=="
   }
 }
