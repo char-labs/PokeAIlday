@@ -261,7 +261,7 @@ struct HGSSVisualAuditTests {
         try render(view, name: "summary-stats")
     }
 
-    @Test func everySummaryPageKeepsEvolutionFooterAndMetadataInsideCanvas() throws {
+    @Test func everySummaryPageKeepsFooterAndMetadataInsideCanvasWhileEvolutionWaits() throws {
         let bundle = try resources()
         var pokemon = GamePokemon(species: "Bulbasaur", level: 16)
         pokemon.status = .poison; pokemon.heldItem = "oran-berry"
@@ -270,7 +270,7 @@ struct HGSSVisualAuditTests {
         let sprite = try #require(HGSSBattleSpriteStore.image(name: pokemon.name, back: false, bundle: bundle))
         for page in PartyPokemonSummaryView.SummaryPage.allCases {
             let view = PartyPokemonSummaryView(pokemon: pokemon, sprite: sprite, isActive: true,
-                onBack: {}, onHeal: {}, onChooseActive: {}, canChooseActive: true, onEvolve: {}, page: page)
+                onBack: {}, onHeal: {}, onChooseActive: {}, canChooseActive: true, page: page)
                 .environment(\.hgssAssetBundle, bundle)
             let image = try render(view, name: "summary-evolution-\(page.rawValue)")
             let bitmap = NSBitmapImageRep(cgImage: image)
@@ -350,7 +350,7 @@ struct HGSSVisualAuditTests {
             let sprite = try #require(HGSSBattleSpriteStore.image(name: pokemon.name, back: false, bundle: bundle))
             for page in PartyPokemonSummaryView.SummaryPage.allCases {
                 try render(PartyPokemonSummaryView(pokemon: pokemon, sprite: sprite, isActive: true, onBack: {}, onHeal: {},
-                    onChooseActive: {}, canChooseActive: true, onEvolve: {}, page: page)
+                    onChooseActive: {}, canChooseActive: true, page: page)
                     .environment(\.hgssAssetBundle, bundle), name: "\(prefix)-summary-\(page.rawValue)")
             }
             let items: [InventoryItem] = [.paralyzeHeal, .superPotion, .hyperPotion, .revivalHerb, .maxEther, .ppUp]

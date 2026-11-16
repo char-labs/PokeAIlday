@@ -104,8 +104,8 @@ public protocol TokenUsageViewState: ObservableObject {
     func usePotion()
     func useEther()
     func freeRest()
-    func acceptPendingEvolution()
-    func cancelPendingEvolution()
+    func acceptPendingEvolution(of pokemonID: UUID)
+    func cancelPendingEvolution(of pokemonID: UUID)
     func recordDisplay(_ display: AnalyticsDisplay)
 }
 

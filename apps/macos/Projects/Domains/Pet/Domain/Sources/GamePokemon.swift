@@ -103,39 +103,58 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
         temporaryBattleForm = nil
     }
 
+    /// The battle-only fields set aside while permanent growth (experience, evolution) is applied.
+    struct SuspendedBattleForm {
+        let form: TemporaryBattleForm
+        let stats: ServerStats?
+        let moves: [GameMove]
+        let ability: GameAbility?
+        let types: [String]?
+        let species: String?
+        let gender: PokemonGender?
+    }
+
+    /// Puts the permanent stats, moves and ability back in place during a Transform, Mimic or type change.
+    mutating func suspendTemporaryBattleForm() -> SuspendedBattleForm? {
+        guard let form = temporaryBattleForm else { return nil }
+        let combat = SuspendedBattleForm(form: form, stats: serverStats, moves: moves, ability: ability,
+            types: battleTypes, species: battleSpeciesName, gender: battleGender)
+        serverStats = form.stats
+        var originalMoves = form.moves
+        if !form.restoresAllMovePP {
+            for index in originalMoves.indices where combat.moves.indices.contains(index) && combat.moves[index].moveId == originalMoves[index].moveId {
+                originalMoves[index].pp = combat.moves[index].pp
+            }
+        }
+        moves = originalMoves; ability = form.ability
+        battleTypes = form.types; battleSpeciesName = form.speciesName; battleGender = form.appearanceGender; temporaryBattleForm = nil
+        return combat
+    }
+
+    /// Stores the grown permanent form and returns the battle-only fields to the field.
+    mutating func resumeTemporaryBattleForm(_ combat: SuspendedBattleForm?) {
+        guard let combat else { return }
+        var form = combat.form
+        let permanentMaximum = maxHP
+        form.stats = serverStats; form.moves = moves; form.ability = ability
+        if form.restoresAllMovePP {
+            if let stats = combat.stats {
+                var values = stats.values; values[0] = permanentMaximum
+                serverStats = ServerStats(catalogVersion:stats.catalogVersion,dexNumber:stats.dexNumber,
+                    ivs:stats.ivs,nature:stats.nature,values:values,captureRate:stats.captureRate)
+            }
+        }
+        moves = combat.moves; ability = combat.ability
+        battleTypes = combat.types; battleSpeciesName = combat.species; battleGender = combat.gender
+        temporaryBattleForm = form
+    }
+
     /// Applies a local KO reward without rerolling existing IVs/nature or healing damage.
     @discardableResult
     public mutating func grantBattleExperience(amount: Int) -> BattleExperienceAward? {
         guard amount > 0, hp > 0, serverStats == nil || serverStats?.catalogVersion == "local-v1" else { return nil }
-        let form = temporaryBattleForm
-        let combat = (stats:serverStats,moves:moves,ability:ability,types:battleTypes,species:battleSpeciesName,gender:battleGender)
-        if let form {
-            serverStats = form.stats
-            var originalMoves = form.moves
-            if !form.restoresAllMovePP {
-                for index in originalMoves.indices where combat.moves.indices.contains(index) && combat.moves[index].moveId == originalMoves[index].moveId {
-                    originalMoves[index].pp = combat.moves[index].pp
-                }
-            }
-            moves = originalMoves; ability = form.ability
-            battleTypes = form.types; battleSpeciesName = form.speciesName; battleGender = form.appearanceGender; temporaryBattleForm = nil
-        }
-        defer {
-            if var form {
-                let permanentMaximum = maxHP
-                form.stats = serverStats; form.moves = moves; form.ability = ability
-                if form.restoresAllMovePP {
-                    if let stats = combat.stats {
-                        var values = stats.values; values[0] = permanentMaximum
-                        serverStats = ServerStats(catalogVersion:stats.catalogVersion,dexNumber:stats.dexNumber,
-                            ivs:stats.ivs,nature:stats.nature,values:values,captureRate:stats.captureRate)
-                    }
-                }
-                moves = combat.moves; ability = combat.ability
-                battleTypes = combat.types; battleSpeciesName = combat.species; battleGender = combat.gender
-                temporaryBattleForm = form
-            }
-        }
+        let suspended = suspendTemporaryBattleForm()
+        defer { resumeTemporaryBattleForm(suspended) }
         let previousMaximum = maxHP
         progression.settleBattleLevelUps()
         let initialLevel = progression.profile.level

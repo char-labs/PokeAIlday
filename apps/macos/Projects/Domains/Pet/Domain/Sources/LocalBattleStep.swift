@@ -11,18 +11,18 @@ public struct LocalBattleStep: Equatable, Sendable {
     public let experienceDisplayLevel: Int?
     public let startsBattle: Bool
     /// Ordered, already resolved hits on this dialogue page; children have no hitSteps.
-    public let hitSteps: [LocalBattleStep]
+    public private(set) var hitSteps: [LocalBattleStep]
     public let defeatStage: LocalDefeatStage?
     public let capture: LocalCaptureAttempt?
     public let pokemonTransition: LocalPokemonTransition?
     public let opponentCaptured: Bool
     public let initialPlayerSubstitute: Bool?
     public let initialOpponentSubstitute: Bool?
-    public let initialPlayerHP: Int?
+    public private(set) var initialPlayerHP: Int?
     public let initialOpponentHP: Int?
-    public let player: GamePokemon
+    public private(set) var player: GamePokemon
     public let opponent: GamePokemon
-    public let message: String
+    public private(set) var message: String
     public let move: GameMove?
     public let playsMoveAnimation: Bool
     public let playerActs: Bool
@@ -57,5 +57,22 @@ public struct LocalBattleStep: Equatable, Sendable {
         self.move = move; self.playerActs = playerActs; self.animationVariant = animationVariant
         self.initialPlayerHP = initialPlayerHP; self.initialOpponentHP = initialOpponentHP
         self.player = player; self.opponent = opponent; self.message = message; self.gymID = gymID
+    }
+
+    /// This already-resolved page as shown after `evolved` evolved in the middle of the queue: its
+    /// new species, name and the HP it gained, on top of the damage the page recorded.
+    public func showing(evolved: GamePokemon, from previous: GamePokemon) -> LocalBattleStep {
+        var step = self
+        step.hitSteps = hitSteps.map { $0.showing(evolved: evolved, from: previous) }
+        let oldName = PokemonDisplayName.name(of: previous), newName = PokemonDisplayName.name(of: evolved)
+        if oldName != newName { step.message = message.replacingOccurrences(of: oldName, with: newName) }
+        guard player.id == evolved.id, player.name == previous.name else { return step }
+        let gained = evolved.maxHP - previous.maxHP
+        var shown = evolved
+        shown.hp = player.hp > 0 ? min(evolved.maxHP, player.hp + gained) : 0
+        shown.status = player.status
+        step.player = shown
+        if let initial = initialPlayerHP, initial > 0 { step.initialPlayerHP = min(evolved.maxHP, initial + gained) }
+        return step
     }
 }

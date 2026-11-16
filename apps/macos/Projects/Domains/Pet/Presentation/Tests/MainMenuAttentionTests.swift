@@ -54,10 +54,10 @@ struct MainMenuAttentionTests {
         #expect(MainMenuAttention(game: try game(battle: true)).battleBadge == "진행 중")
     }
 
-    @Test func learningAndEvolutionBadgesFitTheExistingMenuRow() throws {
+    @Test func learningBadgeFitsTheMenuRowAndAWaitingEvolutionAddsNoBadge() throws {
         let attention = MainMenuAttention(game: try game(encounter: true, learning: true, evolution: true))
-        #expect(attention.evolutionCount == 1)
-        #expect(attention.pokemonBadges == ["기술 1", "진화"])
+        #expect(attention.pokemonBadges == ["기술 1"])
+        #expect(!attention.prompt.contains("진화"))
         let bundle = Bundle(for: Resources.self)
         for font in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
             let url = try #require(bundle.url(forResource: font, withExtension: "ttf"))

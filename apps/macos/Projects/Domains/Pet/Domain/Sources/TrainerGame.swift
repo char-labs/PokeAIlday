@@ -552,9 +552,19 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             species: state.species, processed: state.processed + [moveID], pending: Array(state.pending.dropFirst()))
     }
 
-    public mutating func acceptEvolution() {
-        guard battle == nil, let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return }
+    /// The Pokémon whose evolution scene plays next: those waiting to evolve, in party order.
+    public var pendingEvolutionPokemonID: UUID? {
+        pokemon.first { $0.progression.pendingEvolution != nil }?.id
+    }
+
+    /// Evolves `id` (the active Pokémon when nil). A local adventure also evolves during a battle,
+    /// right after the turn that levelled the Pokémon up; battle-only changes stay on the field.
+    public mutating func acceptEvolution(of id: UUID? = nil) {
+        guard let index = pokemon.firstIndex(where: { $0.id == id ?? activeID }) else { return }
+        guard battle == nil || pokemon[index].serverStats?.catalogVersion == "local-v1" else { return }
         guard pokemon[index].progression.pendingEvolution != nil else { return }
+        let suspended = pokemon[index].suspendTemporaryBattleForm()
+        defer { pokemon[index].resumeTemporaryBattleForm(suspended) }
         let previousMaximum = pokemon[index].maxHP
         _ = pokemon[index].progression.acceptPendingEvolution()
         if !serverAuthority { pokemon[index].reconcileLocalMoves() }
@@ -568,8 +578,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         message = L10n.t("축하합니다! {pokemon|으로/로} 진화했습니다!", ["pokemon": PokemonDisplayName.name(for: pokemon[index].name)])
     }
 
-    public mutating func cancelEvolution() {
-        guard let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return }
+    public mutating func cancelEvolution(of id: UUID? = nil) {
+        guard let index = pokemon.firstIndex(where: { $0.id == id ?? activeID }) else { return }
         guard pokemon[index].progression.pendingEvolution != nil else { return }
         _ = pokemon[index].progression.cancelPendingEvolution()
         message = L10n.t("진화를 멈췄습니다.")

@@ -67,7 +67,6 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var versionNoticeLines: [String] = []
     @State private var showsBattleInvitations = false
     @State private var notificationLearningTarget: UUID?
-    @State private var notificationEvolutionTarget: UUID?
     @State private var routeMessage: String?
     @State private var startsNewAdventure = false
     @State private var starterCandidate = StarterSelectionState()
@@ -111,13 +110,15 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var shopNotice: String?
     @State private var learnedMoveNotice: [String] = []
     @State private var deferredLearningID: Int?
-    @State private var evolutionTask: Task<Void, Never>?
     @State private var evolutionKeyMonitor: Any?
+    /// True until the scene commits or cancels the pending evolution.
     @State private var isEvolving = false
-    @State private var showsEvolvedSprite = false
-    @State private var usesWhiteSilhouette = false
-    @State private var flashesWhite = false
-    @State private var completedEvolutionName: String?
+    /// The scene on screen; it outlives `isEvolving` for the congratulations message.
+    @State private var evolutionPlayback: EvolutionPlayback?
+    @State private var evolutionConfirmSignal = 0
+    @State private var evolutionCancelSignal = 0
+    /// Pokémon whose scene already ran while this panel was open without resolving its evolution.
+    @State private var skippedEvolutionIDs: Set<UUID> = []
     @State private var completionBurst = false
     @State private var showsPetCompletionEffect = false
 
@@ -166,7 +167,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             } else {
                 StarterInvitationView()
             }
-            if store.game.active?.hp ?? 0 > 0, store.game.active?.progression.pendingEvolution != nil {
+            if let active = store.game.active, active.hp > 0, active.progression.pendingEvolution != nil, !awaitsLevelUpDialogue(active.id) {
                 evolutionAlert
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .padding(6)
@@ -267,6 +268,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .onChange(of: store.localBattleSteps.isEmpty) { _, empty in
             if !empty { battleMenu = "main"; battleCursor = 0; entranceFrame = nil; gymLeaderFrame = nil }
         }
+        .onChange(of: dueEvolutionID, initial: true) { _, id in
+            if let id { startEvolution(id) }
+        }
         .onChange(of: hasBattleActivity) { _, active in
             if active { holdsBattleCanvas = true }
         }
@@ -280,7 +284,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .onChange(of: showsMainMenu) { _, shown in
             if shown { holdsBattleCanvas = false; closePartyFlow() }
         }
-        .task(id: store.localBattleSteps.first?.id) { await playLocalDamage() }
+        .task(id: "\(store.localBattleSteps.first?.id.uuidString ?? "none")-\(evolutionHoldsBattleDialogue)") { await playLocalDamage() }
         .task(id: battlePlaybackKey) { await playBattlePresentation() }
         .task(id: battleEntranceKey) { await playBattleEntrance() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) { _ in battleSurfaceAvailable = false }
@@ -296,10 +300,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             if id == nil {
                 startsNewAdventure = false
                 restoreAttempted = false
-                evolutionTask?.cancel()
                 removeEvolutionKeyMonitor()
                 isEvolving = false
-                completedEvolutionName = nil
+                evolutionPlayback = nil
                 showsPetCompletionEffect = false
                 learnedMoveNotice = []
                 destination = .party
@@ -342,7 +345,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             if !visible {
                 selectedPartyID = nil
                 partyBackSelected = false
-                if isEvolving { cancelEvolution() }
+                postponeEvolution()
             }
         }
     }
@@ -501,7 +504,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var usesBattleCanvas: Bool {
-        !showsMainMenu && destination == .battle && !isEvolving && completedEvolutionName == nil
+        !showsMainMenu && destination == .battle && evolutionPlayback == nil
         && (hasBattleActivity || holdsBattleCanvas || nicknameOfferPokemon != nil)
     }
 
@@ -521,15 +524,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private var statusContent: some View {
         VStack(spacing: usesItemCanvas || usesBattleCanvas || usesStarterCanvas || usesStorageCanvas ? 0 : 4) {
-            if isEvolving, let evolution = store.game.active?.progression.pendingEvolution {
-                evolutionScene(evolution)
-            } else if let completedEvolutionName {
-                evolutionCompletionScene(completedEvolutionName)
+            if let evolutionPlayback {
+                evolutionScene(evolutionPlayback)
             } else {
-            if store.game.active?.progression.pendingEvolution != nil && showsMainMenu {
-                Button(L10n.t("진화 시작")) { startEvolution() }
-                    .disabled(store.game.battle != nil || store.gameCommandInFlight)
-            }
             if selectedRecoveryItem == nil && !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas && !usesStorageCanvas {
             HStack {
                 HStack(spacing: 8) {
@@ -627,27 +624,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
             }
         }
-        .padding(selectedRecoveryItem != nil || usesItemCanvas || usesPartyCanvas || usesSummaryCanvas || usesBattleCanvas || usesStarterCanvas || usesStorageCanvas ? 0 : 4)
+        .padding(evolutionPlayback != nil || selectedRecoveryItem != nil || usesItemCanvas || usesPartyCanvas || usesSummaryCanvas || usesBattleCanvas || usesStarterCanvas || usesStorageCanvas ? 0 : 4)
         .background(HGSS.aqua, in: HGSSFrame(radius: HGSS.Radius.panel))
         .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.slate, lineWidth: 2) }
         .font(HGSS.font(16))
         .buttonStyle(HGSSButtonStyle())
         .environment(\.colorScheme, .light)
         .overlay {
-            if let id = notificationEvolutionTarget, let pet = store.game.pokemon.first(where: { $0.id == id }), pet.progression.pendingEvolution != nil {
-                VStack(spacing: 12) {
-                    Text(L10n.t("{pokemon|이/가} 진화를 하고 싶어요!", ["pokemon": PokemonDisplayName.name(of: pet)])).font(HGSS.text())
-                    if pet.id == store.game.activeID {
-                        Button(L10n.t("진화 화면 열기")) { notificationEvolutionTarget = nil; destination = .battle; startEvolution() }
-                            .disabled(store.game.battle != nil || store.gameCommandInFlight)
-                    } else {
-                        Text(L10n.t("대표 펫으로 선택한 뒤 진화를 시작할 수 있어요.")).font(HGSS.font(16))
-                        Button(L10n.t("대표 펫으로 변경")) { store.chooseActive(pet.id) }.disabled(pet.hp == 0 || store.game.battle != nil || store.gameCommandInFlight)
-                    }
-                    Button(L10n.t("나중에")) { notificationEvolutionTarget = nil }
-                }.padding(20).frame(width: 440).background(HGSS.paper)
-                    .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
-            } else if let message = routeMessage {
+            if let message = routeMessage {
                 VStack(spacing: 12) { Text(message).font(HGSS.text()); Button(L10n.t("확인")) { routeMessage = nil } }
                     .padding(20).frame(width: 440).background(HGSS.paper)
             } else if let message = learnedMoveNotice.first {
@@ -858,9 +842,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     /// What the open panel currently shows, reported for first-display analytics.
     private var analyticsDisplays: [AnalyticsDisplay] {
         guard showsStatus, !showsMainMenu, !showsConnectionPanel, !updateState.visible, !updateState.blocksGameplay else { return [] }
-        if isEvolving, let active = store.game.active, active.progression.pendingEvolution != nil {
-            return [.evolution(pokemonID: active.id)]
-        }
+        if isEvolving, let evolutionPlayback { return [.evolution(pokemonID: evolutionPlayback.pokemonID) ] }
         switch destination {
         case .party where selectedRecoveryItem == nil && store.firstPokemonGuide == nil:
             if showsPartySummary, let id = selectedPartyID { return [.pokemon([id], surface: .summary)] }
@@ -898,7 +880,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         showsStatus = true
         guard !updateState.blocksGameplay else { return }
         showsMainMenu = false; selectedRecoveryItem = nil; routeMessage = nil
-        notificationLearningTarget = nil; notificationEvolutionTarget = nil
+        notificationLearningTarget = nil
         if route.kind == .learning, store.localBattleSteps.contains(where: { $0.learningMove != nil }) {
             destination = .battle
             showsPartySummary = false
@@ -911,16 +893,16 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         case .invitation:
             destination = .account; showsBattleInvitations = true
             if !store.battleInvitations.contains(where: { $0.id == route.targetId && $0.isPending() }) { routeMessage = L10n.t("이미 처리되었거나 만료된 도전장이에요.") }
-        case .evolution, .learning:
+        case .evolution:
+            // The open menu plays the waiting evolution by itself (`dueEvolutionID`).
+            showsMainMenu = true; showsPartySummary = false
+            guard let pet = store.game.pokemon.first(where: { $0.id == route.targetId }) else { routeMessage = L10n.t("현재 파티에 없는 포켓몬이에요."); return }
+            if pet.progression.pendingEvolution == nil { routeMessage = L10n.t("이미 처리된 진화 소식이에요.") }
+        case .learning:
             destination = .party; selectedPartyID = route.targetId; showsPartySummary = true
             guard let pet = store.game.pokemon.first(where: { $0.id == route.targetId }) else { routeMessage = L10n.t("현재 파티에 없는 포켓몬이에요."); return }
-            if route.kind == .evolution {
-                if pet.progression.pendingEvolution != nil { notificationEvolutionTarget = pet.id }
-                else { routeMessage = L10n.t("이미 처리된 진화 소식이에요.") }
-            } else {
-                if pet.learning?.pending.isEmpty == false { deferredLearningID = nil; notificationLearningTarget = pet.id }
-                else { routeMessage = L10n.t("이미 처리된 기술 학습 소식이에요.") }
-            }
+            if pet.learning?.pending.isEmpty == false { deferredLearningID = nil; notificationLearningTarget = pet.id }
+            else { routeMessage = L10n.t("이미 처리된 기술 학습 소식이에요.") }
         }
     }
 
@@ -966,8 +948,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             return true
         }
         guard !store.gameCommandInFlight, !showsGymForfeitConfirmation else { return false }
-        if notificationEvolutionTarget != nil || routeMessage != nil {
-            if key == .cancel || key == .back { notificationEvolutionTarget = nil; routeMessage = nil }
+        if routeMessage != nil {
+            if key == .cancel || key == .back { routeMessage = nil }
             if case .pocket = key { return false }
             return true
         }
@@ -975,8 +957,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             if key == .cancel || key == .back { rosterReleaseChoice = nil; return true }
             return false // Native confirmation keeps its own keyboard/focus semantics.
         }
-        if isEvolving || completedEvolutionName != nil {
+        if evolutionPlayback != nil {
             if key == .cancel { showsStatus = false; return true }
+            if key == .confirm { evolutionConfirmSignal += 1; return true }
             return false
         }
         if case .destination(let index) = key, PopoverDestination.allCases.indices.contains(index) {
@@ -1175,7 +1158,6 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 onHeal: { bagRecoveryOnly = true; destination = .bag },
                 onChooseActive: { store.chooseActive(selected.id) },
                 canChooseActive: selected.hp > 0 && store.game.battle == nil,
-                onEvolve: selected.id == store.game.activeID && selected.progression.pendingEvolution != nil ? { startEvolution() } : nil,
                 onLearn: store.canPresentMoveLearning ? { moveID, slot in store.chooseLearnedMove(pokemonID: selected.id, moveID: moveID, replacing: slot) } : nil,
                 learningFeedback: store.isLocalOnly ? nil : store.battleFeedback, learningBusy: store.gameCommandInFlight,
                 onLearningShown: { move in recordLearningShown(pokemonID: selected.id, move: move, surface: .summary) },
@@ -1347,8 +1329,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private var blocksBattleEntrance: Bool {
         if showsConnectionPanel || updateState.visible || updateState.blocksGameplay || routeMessage != nil || !learnedMoveNotice.isEmpty { return true }
-        if let id = notificationEvolutionTarget,
-           store.game.pokemon.contains(where: { $0.id == id && $0.progression.pendingEvolution != nil }) { return true }
+        // The evolution scene comes right after the level-up dialogue, before the next opponent enters.
+        if evolutionPlayback != nil || waitingEvolutionID != nil { return true }
         guard destination == .party, store.canPresentMoveLearning, !isEvolving, !usesSummaryCanvas else { return false }
         let pet = store.game.pokemon.first(where: { $0.id == notificationLearningTarget && $0.learning?.pending.first != nil })
             ?? store.game.pokemon.first(where: { $0.learning?.pending.first != nil })
@@ -1468,9 +1450,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 onAction: { action in Task { await store.submitPvpAction(action) } },
                 onRefresh: { Task { await store.refreshPvpBattle() } },
                 onClose: { store.dismissPvpBattle() })
-        } else if let evolution = store.game.active?.progression.pendingEvolution, isEvolving { evolutionScene(evolution) }
-        else if let completedEvolutionName { evolutionCompletionScene(completedEvolutionName) }
-        else if let step = store.localBattleSteps.first, let stage = step.defeatStage, stage.isRecoveryScreen {
+        } else if let step = store.localBattleSteps.first, let stage = step.defeatStage, stage.isRecoveryScreen {
             Button {
                 if !localPlaybackBusy { store.advanceLocalBattleDialogue() }
             } label: {
@@ -1595,7 +1575,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @MainActor private func playLocalDamage() async {
         localPlaybackFrame = nil
         localPlaybackBusy = false
-        guard let step = store.localBattleSteps.first else { return }
+        guard let step = store.localBattleSteps.first, !evolutionHoldsBattleDialogue else { return }
         // Start receipts may already contain entry abilities. Finish the initial send-out
         // before showing them; commands and dialogue advance stay blocked throughout.
         if step.startsBattle {
@@ -1743,6 +1723,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             return
         }
         if let award = step.experienceAward {
+            // A page without text only fills the rest of the bar; it moves on by itself, as in HGSS.
+            defer {
+                if step.message.isEmpty, !Task.isCancelled, store.localBattleSteps.first?.id == step.id { store.advanceLocalBattleDialogue() }
+            }
             guard !reduceMotion, !LocalBattleExperiencePresentation.isBenched(step),
                   award.finalNormalizedExperience > award.initialNormalizedExperience else { return }
             localPlaybackBusy = true
@@ -2052,7 +2036,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private var badgeCaseContent: some View {
         HGSSGymChallengeView(game: store.game, signedIn: store.isLocalOnly || store.isSignedIn,
             busy: store.gameCommandInFlight || store.hasSyncConflict || store.pvpBattle?.isActive == true,
-            feedback: store.battleFeedback, menuIcon: menuIcon) { badge in
+            feedback: store.battleFeedback) { badge in
                 battleMenu = "main"; battleCursor = 0
                 destination = .battle
                 store.startGym(badge)
@@ -2120,150 +2104,108 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             onUse: { useRecovery(item, pokemonID: $0, moveSlot: $1) })
     }
 
-    private func evolutionScene(_ evolution: PendingEvolution) -> some View {
-        VStack(spacing: 12) {
-            Text(L10n.t("오잉..? {pokemon}의 상태가...!", ["pokemon": store.game.active.map { PokemonDisplayName.name(of: $0) } ?? PokemonDisplayName.name(for: evolution.sourceSpeciesName)]))
-                .font(.system(size: 12, weight: .bold, design: .monospaced))
-                .foregroundStyle(.black)
-            ZStack {
-                Color(red: 0.94, green: 0.98, blue: 0.94)
-                if usesWhiteSilhouette {
-                    RadialGradient(
-                        colors: [.white.opacity(0.9), .white.opacity(0)],
-                        center: .center,
-                        startRadius: 12,
-                        endRadius: 100
-                    )
-                    EvolutionSpiral()
-                        .allowsHitTesting(false)
-                    Color.white.mask {
-                        spriteView(showsEvolvedSprite ? evolution.targetSpeciesName : evolution.sourceSpeciesName, size: 140, maxWidth: 180)
-                    }
-                } else {
-                    spriteView(showsEvolvedSprite ? evolution.targetSpeciesName : evolution.sourceSpeciesName, size: 140, maxWidth: 180)
-                }
-                if flashesWhite { Color.white }
-            }
-            .frame(height: 155)
-            .clipShape(HGSSFrame(radius: HGSS.Radius.panel))
-            Button(L10n.t("진화 취소  ⌘C")) { cancelEvolution() }
-                .keyboardShortcut("c", modifiers: .command)
-        }
-        .padding(10)
-        .background(.white)
-        .frame(width: 235)
-        .accessibilityIdentifier("evolution-scene")
+    private func evolutionScene(_ playback: EvolutionPlayback) -> some View {
+        HGSSEvolutionScreen(
+            sourceName: playback.sourceSpeciesName, targetName: playback.targetSpeciesName,
+            messages: .init(
+                evolving: L10n.t("오잉..? {pokemon}의 상태가...!", ["pokemon": playback.displayName]),
+                congratulations: L10n.t("축하합니다! {pokemon|으로/로} 진화했습니다!", ["pokemon": PokemonDisplayName.name(for: playback.targetSpeciesName)]),
+                stopped: L10n.t("어라…? {pokemon}의 변화가 멈췄다!", ["pokemon": playback.displayName])),
+            confirmSignal: evolutionConfirmSignal, cancelSignal: evolutionCancelSignal,
+            onCommit: { commitEvolution(playback) },
+            onFinish: { evolved in
+                if !evolved { cancelEvolution() }
+                finishEvolutionPlayback()
+            })
+        .id(playback.id)
     }
 
-    private func evolutionCompletionScene(_ name: String) -> some View {
-        VStack(spacing: 12) {
-            Text(L10n.t("축하합니다!"))
-                .font(.system(size: 14, weight: .black, design: .monospaced))
-                .foregroundStyle(.black)
-            ZStack {
-                RadialGradient(
-                    colors: [.white, Color(red: 0.78, green: 0.95, blue: 0.83)],
-                    center: .center,
-                    startRadius: 12,
-                    endRadius: 120
-                )
-                completionRing(delay: 0)
-                completionRing(delay: 0.18)
-                spriteView(name, size: 140, maxWidth: 180)
-                ForEach(0..<4) { index in
-                    Text("✦")
-                        .font(.system(size: 20, weight: .black, design: .monospaced))
-                        .foregroundStyle(.white)
-                        .offset(
-                            x: index.isMultiple(of: 2) ? -78 : 78,
-                            y: index < 2 ? -56 : 56
-                        )
-                        .opacity(completionBurst ? 1 : 0)
-                }
-            }
-            .frame(height: 155)
-            .clipShape(HGSSFrame(radius: HGSS.Radius.panel))
-            Text(L10n.t("{pokemon|으로/로} 진화했습니다!", ["pokemon": PokemonDisplayName.name(for: name)]))
-                .font(.system(size: 12, weight: .bold, design: .monospaced))
-                .foregroundStyle(.black)
-            Button(L10n.t("확인")) {
-                completedEvolutionName = nil
-                showsPetCompletionEffect = false
-                showsStatus = false
-            }
-            .keyboardShortcut(.defaultAction)
-        }
-        .padding(10)
-        .background(.white)
-        .frame(width: 235)
-        .accessibilityIdentifier("evolution-complete")
+    /// The Pokémon whose evolution scene is due: one is waiting (party order) and the open panel shows
+    /// the menu or the battle with nothing else in front. During a battle that is the moment the turn's
+    /// dialogue ends; outside one it is the moment the pet is clicked.
+    private var dueEvolutionID: UUID? {
+        guard showsStatus, evolutionPlayback == nil, showsMainMenu || destination == .battle,
+              store.localBattleSteps.isEmpty || evolutionHoldsBattleDialogue, store.battlePresentation == nil, store.pvpBattle == nil,
+              !localPlaybackBusy, battleFrame == nil, entranceFrame == nil, gymLeaderFrame == nil,
+              namingPokemonID == nil, nicknameOfferPokemon == nil, !store.gameCommandInFlight,
+              !showsConnectionPanel, !updateState.visible, !updateState.blocksGameplay,
+              routeMessage == nil, learnedMoveNotice.isEmpty, !showsGymForfeitConfirmation else { return nil }
+        return waitingEvolutionID
     }
 
-    private func completionRing(delay: Double) -> some View {
-        Circle()
-            .stroke(.white.opacity(0.85), lineWidth: 5)
-            .frame(width: 70, height: 70)
-            .scaleEffect(completionBurst ? 2.8 : 0.25)
-            .opacity(completionBurst ? 0 : 1)
-            .animation(.easeOut(duration: 1.0).delay(delay), value: completionBurst)
+    /// The battle dialogue has not yet shown this Pokémon's experience and level-up lines.
+    private func awaitsLevelUpDialogue(_ id: UUID) -> Bool {
+        store.localBattleSteps.contains { $0.experienceRecipient?.id == id }
     }
 
-    private func startEvolution() {
-        guard !isEvolving,
-              let targetName = store.game.active?.progression.pendingEvolution?.targetSpeciesName else { return }
+    /// The queued dialogue is past the level-up lines of the Pokémon about to evolve: the scene plays
+    /// here, before the next opponent comes out or the battle ends.
+    private var evolutionHoldsBattleDialogue: Bool {
+        guard !store.localBattleSteps.isEmpty, let id = evolutionPlayback?.pokemonID ?? waitingEvolutionID else { return false }
+        return !awaitsLevelUpDialogue(id)
+    }
+
+    /// The next Pokémon (party order) still owed its evolution scene while this panel is open.
+    private var waitingEvolutionID: UUID? {
+        // Only a local adventure evolves benched Pokémon and evolves during a battle.
+        let waiting = store.isLocalOnly ? store.game.pokemon : store.game.battle == nil ? [store.game.active].compactMap { $0 } : []
+        return waiting.first { $0.progression.pendingEvolution != nil && !skippedEvolutionIDs.contains($0.id) }?.id
+    }
+
+    private func startEvolution(_ id: UUID) {
+        guard !isEvolving, evolutionPlayback == nil, let pokemon = store.game.pokemon.first(where: { $0.id == id }),
+              let evolution = pokemon.progression.pendingEvolution else { return }
         isEvolving = true
-        completedEvolutionName = nil
         evolutionKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard event.modifierFlags.contains(.command),
                   event.charactersIgnoringModifiers?.lowercased() == "c" else { return event }
-            Task { @MainActor in cancelEvolution() }
+            Task { @MainActor in evolutionCancelSignal += 1 }
             return nil
         }
-        showsEvolvedSprite = false
-        usesWhiteSilhouette = false
-        flashesWhite = false
-        evolutionTask = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(1.0))
-            guard !Task.isCancelled else { return }
-            usesWhiteSilhouette = true
-            for step in 0..<14 {
-                guard !Task.isCancelled else { return }
-                showsEvolvedSprite = step.isMultiple(of: 2) == false
-                try? await Task.sleep(for: .milliseconds(max(85, 240 - step * 11)))
-            }
-            guard !Task.isCancelled else { return }
-            showsEvolvedSprite = true
-            flashesWhite = true
-            try? await Task.sleep(for: .milliseconds(320))
-            guard !Task.isCancelled else { return }
-            usesWhiteSilhouette = false
-            flashesWhite = false
-            try? await Task.sleep(for: .milliseconds(650))
-            guard !Task.isCancelled else { return }
-            store.acceptPendingEvolution()
-            removeEvolutionKeyMonitor()
-            isEvolving = false
-            if store.game.active?.name == targetName {
-                completedEvolutionName = targetName
-                completionBurst = false
-                showsPetCompletionEffect = true
-                try? await Task.sleep(for: .milliseconds(50))
-                withAnimation(.easeOut(duration: 1.0)) { completionBurst = true }
-            }
-            evolutionTask = nil
+        evolutionPlayback = EvolutionPlayback(pokemonID: id, sourceSpeciesName: evolution.sourceSpeciesName,
+            targetSpeciesName: evolution.targetSpeciesName, displayName: PokemonDisplayName.name(of: pokemon))
+    }
+
+    /// The scene reached its congratulations frame: the species changes and the desktop pet sparkles.
+    private func commitEvolution(_ playback: EvolutionPlayback) {
+        guard isEvolving else { return }
+        store.acceptPendingEvolution(of: playback.pokemonID)
+        removeEvolutionKeyMonitor()
+        isEvolving = false
+        guard playback.pokemonID == store.game.activeID, store.game.active?.name == playback.targetSpeciesName else { return }
+        completionBurst = false
+        showsPetCompletionEffect = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(50))
+            withAnimation(.easeOut(duration: 1.0)) { completionBurst = true }
         }
     }
 
+    /// The player stopped the evolution; the next level-up offers it again.
     private func cancelEvolution() {
-        guard isEvolving else { return }
-        evolutionTask?.cancel()
-        evolutionTask = nil
+        guard isEvolving, let evolutionPlayback else { return }
         removeEvolutionKeyMonitor()
         isEvolving = false
-        showsEvolvedSprite = false
-        usesWhiteSilhouette = false
-        flashesWhite = false
-        store.cancelPendingEvolution()
+        store.cancelPendingEvolution(of: evolutionPlayback.pokemonID)
+    }
+
+    /// The scene ended. An evolution it could not resolve waits for the panel to open again.
+    private func finishEvolutionPlayback() {
+        guard let playback = evolutionPlayback else { return }
+        if store.game.pokemon.contains(where: { $0.id == playback.pokemonID && $0.progression.pendingEvolution != nil }) {
+            skippedEvolutionIDs.insert(playback.pokemonID)
+        }
+        evolutionPlayback = nil
+        showsPetCompletionEffect = false
+    }
+
+    /// The panel closed: an unfinished scene decides nothing and plays again the next time it opens.
+    private func postponeEvolution() {
+        removeEvolutionKeyMonitor()
+        isEvolving = false
+        evolutionPlayback = nil
+        showsPetCompletionEffect = false
+        skippedEvolutionIDs = []
     }
 
     private func removeEvolutionKeyMonitor() {
@@ -2272,35 +2214,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 }
 
-private struct EvolutionSpiral: View {
-    var body: some View {
-        TimelineView(.animation) { timeline in
-            Canvas { context, size in
-                let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                let rotation = timeline.date.timeIntervalSinceReferenceDate * 4.5
-
-                for arm in 0..<3 {
-                    var spiral = Path()
-                    for step in 0...32 {
-                        let angle = rotation + Double(arm) * .pi * 2 / 3 + Double(step) * 0.15
-                        let radius = 13 + Double(step) * 2.1
-                        let point = CGPoint(
-                            x: center.x + cos(angle) * radius,
-                            y: center.y + sin(angle) * radius * 0.64
-                        )
-                        if step == 0 {
-                            spiral.move(to: point)
-                        } else {
-                            spiral.addLine(to: point)
-                        }
-                    }
-                    context.stroke(spiral, with: .color(.mint.opacity(0.16)), style: StrokeStyle(lineWidth: 18, lineCap: .round))
-                    context.stroke(spiral, with: .color(.white.opacity(0.64)), style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                }
-            }
-        }
-        .blur(radius: 2.5)
-    }
+/// The evolution being played, captured at its start because committing clears the pending evolution.
+private struct EvolutionPlayback {
+    let id = UUID()
+    let pokemonID: UUID
+    let sourceSpeciesName: String
+    let targetSpeciesName: String
+    let displayName: String
 }
 
 private enum PetViewTiming {

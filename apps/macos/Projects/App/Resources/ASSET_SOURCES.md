@@ -111,3 +111,8 @@ Eight Kanto badge illustrations from [PokeAPI/sprites](https://github.com/PokeAP
 - `HGSSNamingArtwork/`: the HGSS naming screen exported by `scripts/export-hgss-naming-artwork.py` from pret/pokeheartgold at the pinned commit: `files/data/namein` (frame, keyboard boards, OBJ sprites and animation sequences), `files/a/0/3/8` (user window frame 0), `files/graphic/font` (system font glyphs and message palette 8) and `src/naming_screen.c` (layout, colours, cursor rules). `naming-artwork-manifest.json` records every image hash, sequence timing and text colour.
 - The Korean release's tab and button labels (가 · ABC · 1/?, DEL · END) are redrawn on the US sprites in their own outline style; the Korean ROM graphics are not public. Hangul glyphs use Galmuri.
 - Generated and git-ignored like the other HGSS artwork; distributed through `private-assets`.
+
+## HGSS evolution scene (2026-11-16)
+
+- `HGSSEvolutionArtwork/`: the HGSS evolution scene exported by `scripts/export-hgss-evolution-artwork.py` from pret/pokeheartgold at the pinned commit: `files/a/1/1/9` (evolution SPA: 13 emitters, 5 textures), `files/a/1/1/5` (BG3 character, screen and palette), `files/a/0/3/8` (user window frame 0) and font palette 8. `HGSSEvolutionEffects.json` records the particle program, the message colours and every image hash.
+- Generated and git-ignored like the other HGSS artwork; distributed through `private-assets`.

@@ -185,8 +185,9 @@ final class TokenUsageStore: TokenUsageViewState {
 
     @discardableResult
     private func changeLocal(_ change: (inout TrainerGame) -> Void, command: String? = nil,
+                             duringBattleDialogue: Bool = false,
                              steps: () -> [LocalBattleStep] = { [] }) -> LocalChangeResult {
-        guard localBattleSteps.isEmpty, !localSaveBlocked, !preparingAppUpdate, !appUpdateBlocked, let localSave else { return .notAttempted }
+        guard duringBattleDialogue || localBattleSteps.isEmpty, !localSaveBlocked, !preparingAppUpdate, !appUpdateBlocked, let localSave else { return .notAttempted }
         var next = game
         change(&next)
         guard next != game else { return .unchanged }
@@ -579,17 +580,28 @@ final class TokenUsageStore: TokenUsageViewState {
     func usePotion() { useItem(.potion, moveSlot: nil) }
     func useEther() { useItem(.ether, moveSlot: nil) }
     func freeRest() { performGameCommand("rest") }
-    func acceptPendingEvolution() {
+    func acceptPendingEvolution(of pokemonID: UUID) {
         guard !preparingAppUpdate, !appUpdateBlocked else { return }
-        if isLocalOnly { changeLocal({ $0.acceptEvolution() }, command: "acceptEvolution"); return }
+        if isLocalOnly {
+            // The scene plays right after the level-up lines, while the rest of the turn is still queued.
+            let previous = game.pokemon.first { $0.id == pokemonID }
+            changeLocal({ $0.acceptEvolution(of: pokemonID) }, command: "acceptEvolution", duringBattleDialogue: true)
+            if let previous, let evolved = game.pokemon.first(where: { $0.id == pokemonID }), evolved.name != previous.name {
+                localBattleSteps = localBattleSteps.map { $0.showing(evolved: evolved, from: previous) }
+            }
+            return
+        }
+        // Server commands only know the active Pokémon.
+        guard pokemonID == game.activeID else { return }
         if game.activitySyncVersion == 1 { performGameCommand("acceptEvolution"); return }
         game.acceptEvolution()
         save()
         if game.serverAuthority { performGameCommand("refreshLearning") }
     }
-    func cancelPendingEvolution() {
+    func cancelPendingEvolution(of pokemonID: UUID) {
         guard !preparingAppUpdate, !appUpdateBlocked else { return }
-        if isLocalOnly { changeLocal({ $0.cancelEvolution() }, command: "cancelEvolution"); return }
+        if isLocalOnly { changeLocal({ $0.cancelEvolution(of: pokemonID) }, command: "cancelEvolution", duringBattleDialogue: true); return }
+        guard pokemonID == game.activeID else { return }
         if game.activitySyncVersion == 1 { performGameCommand("cancelEvolution"); return }
         game.cancelEvolution(); save()
     }

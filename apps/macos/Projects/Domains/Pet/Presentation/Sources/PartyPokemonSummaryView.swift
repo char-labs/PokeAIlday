@@ -13,7 +13,6 @@ struct PartyPokemonSummaryView: View {
     let onHeal: () -> Void
     let onChooseActive: () -> Void
     let canChooseActive: Bool
-    var onEvolve: (() -> Void)? = nil
     var spriteScale: CGFloat = 1
     var onLearn: ((Int, Int) -> Void)? = nil
     var learningFeedback: String? = nil
@@ -27,7 +26,7 @@ struct PartyPokemonSummaryView: View {
     @State private var hidesLearning = false
     @State private var inspectedMove: GameMove?
     @State private var moveCursor = 0
-    /// Arrow-key focus on the touch-screen buttons (0 Cancel, 1 heal, 2 representative/evolve).
+    /// Arrow-key focus on the touch-screen buttons (0 Cancel, 1 heal, 2 representative).
     @State private var footerCursor: Int?
     @State var page = SummaryPage.condition
 
@@ -410,14 +409,9 @@ struct PartyPokemonSummaryView: View {
             }
             actionButton(L10n.t("회복"), rect: Self.heal, index: 1, action: onHeal)
                 .help(L10n.t("회복 도구"))
-            if let onEvolve {
-                actionButton(L10n.t("진화"), rect: Self.representative, index: 2, action: onEvolve)
-                    .disabled(!canChooseActive).help(L10n.t("진화 시작"))
-            } else {
-                actionButton(isActive ? L10n.t("대표 중") : L10n.t("대표로"), rect: Self.representative, index: 2, action: onChooseActive)
-                    .disabled(isActive || !canChooseActive)
-                    .help(isActive ? L10n.t("현재 대표 펫") : L10n.t("대표 펫으로 변경"))
-            }
+            actionButton(isActive ? L10n.t("대표 중") : L10n.t("대표로"), rect: Self.representative, index: 2, action: onChooseActive)
+                .disabled(isActive || !canChooseActive)
+                .help(isActive ? L10n.t("현재 대표 펫") : L10n.t("대표 펫으로 변경"))
             Button(action: onBack) {
                 label(L10n.t("취소"), color: .white, shadow: Color(red: 41 / 255, green: 90 / 255, blue: 165 / 255))
                     .frame(width: Self.cancel.width, height: Self.cancel.height - 6).contentShape(Rectangle())
@@ -469,7 +463,7 @@ struct PartyPokemonSummaryView: View {
 
     /// Back and heal are always available; the third button follows its own disabled state.
     private var footerEnabled: [Bool] {
-        [true, true, onEvolve != nil ? canChooseActive : !isActive && canChooseActive]
+        [true, true, !isActive && canChooseActive]
     }
 
     private func activateFooter(_ index: Int) {
@@ -477,7 +471,7 @@ struct PartyPokemonSummaryView: View {
         switch index {
         case 0: onBack()
         case 1: onHeal()
-        default: if let onEvolve { onEvolve() } else { onChooseActive() }
+        default: onChooseActive()
         }
     }
 }
