@@ -1,6 +1,11 @@
 import AppKit
 import SwiftUI
 
+/// While the game panel is key, a click on the pet would otherwise only make the pet key and be dropped.
+private final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 public final class FloatingPetPanel: NSPanel {
     private var mouseDown: (pointer: CGPoint, origin: CGPoint)?
     private var isDragging = false
@@ -19,7 +24,7 @@ public final class FloatingPetPanel: NSPanel {
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         isMovableByWindowBackground = false
-        contentView = NSHostingView(rootView: content)
+        contentView = FirstMouseHostingView(rootView: content)
         setFrameOrigin(NSPoint(x: 110, y: 32))
     }
 

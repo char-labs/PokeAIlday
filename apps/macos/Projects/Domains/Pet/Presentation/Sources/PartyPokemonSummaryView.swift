@@ -126,7 +126,13 @@ struct PartyPokemonSummaryView: View {
                 return true
             }
             switch key {
-            case .down where page == .condition || (page == .moves && (pokemon.moves.isEmpty || moveCursor == pokemon.moves.count - 1)):
+            case .up, .down where page != .moves:
+                // As in the original summary: up/down walk the party; past the last Pokémon comes the button row.
+                let ids = party.prefix(6).map(\.id)
+                let next = (ids.firstIndex(of: pokemon.id) ?? ids.count) + (key == .up ? -1 : 1)
+                if ids.indices.contains(next) { onSelectPokemon(ids[next]) }
+                else if key == .down, page == .condition { footerCursor = 0 }
+            case .down where pokemon.moves.isEmpty || moveCursor == pokemon.moves.count - 1:
                 footerCursor = 0
             case .up, .down:
                 guard page == .moves, !pokemon.moves.isEmpty else { return false }
@@ -385,7 +391,9 @@ struct PartyPokemonSummaryView: View {
 
     private var touchScreenControls: some View {
         ZStack(alignment: .topLeading) {
-            // Tabs: info (PC), moves (ball); the ribbon tab stays inert because the app has no ribbons.
+            // Tabs: info (PC), moves (ball). The app has no ribbons, so the artwork's ribbon tab is painted over.
+            Color(red: 230 / 255, green: 239 / 255, blue: 239 / 255).frame(width: 88, height: 50).offset(x: 196, y: 332)
+                .accessibilityHidden(true)
             tabButton(.condition, rect: Self.tabs[0])
             tabButton(.moves, rect: Self.tabs[1])
             ForEach(Array(party.prefix(6).enumerated()), id: \.element.id) { index, member in

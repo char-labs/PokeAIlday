@@ -4,6 +4,8 @@ import SwiftUI
 
 struct HGSSPartyGrid<Slot: View>: View {
     let maximum: Int
+    /// Extends the party background below the last row, e.g. down to a prompt bar.
+    var height: CGFloat? = nil
     @ViewBuilder let slot: (Int) -> Slot
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -15,6 +17,7 @@ struct HGSSPartyGrid<Slot: View>: View {
                 .frame(width: HGSS.ds(128))
             }
         }
+        .frame(height: height, alignment: .top)
         .background(alignment: .top) {
             HGSSPartyArtwork(name: "party-background").frame(width: HGSS.ds(256), height: HGSS.ds(192))
         }

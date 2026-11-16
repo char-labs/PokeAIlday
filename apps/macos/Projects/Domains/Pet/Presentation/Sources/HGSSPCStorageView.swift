@@ -288,7 +288,8 @@ struct HGSSPCStorageView: View {
         case .party(let index): Self.partyCenter(index)
         case .header: CGPoint(x: Self.tabCenter.x, y: Self.tabCenter.y + 8)
         // On a button the hand (and a held Pokémon) hovers above its top edge, never over its label.
-        case .bar(let index): CGPoint(x: Self.barFrames[index].midX, y: Self.barFrames[index].minY - (held == nil ? -8 : 12))
+        // Open hand art ends 16 px below its centre: -18 leaves the fingertip 2 px above the button.
+        case .bar(let index): CGPoint(x: Self.barFrames[index].midX, y: Self.barFrames[index].minY - (held == nil ? -18 : 12))
         case .close: CGPoint(x: Self.closeCenter.x, y: Self.closeCenter.y - 26 - (held == nil ? -34 : 12))
         }
         if let held, let moving = game.pokemon(at: held) {

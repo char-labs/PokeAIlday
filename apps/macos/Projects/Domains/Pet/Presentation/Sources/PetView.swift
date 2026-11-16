@@ -1196,7 +1196,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             if store.game.pokemon.isEmpty {
                 starterSelection
             } else {
-                HGSSPartyGrid(maximum: store.rosterMaximumPokemonCount) { partySlot(at: $0) }
+                // 328: the rows end at 304; the background runs on to the prompt bar instead of leaving a flat strip.
+                HGSSPartyGrid(maximum: store.rosterMaximumPokemonCount, height: 328) { partySlot(at: $0) }
                     // The menu opens over the other column so it never hides the Pokémon it is about.
                     .overlay(alignment: partyMenuOnLeft ? .bottomLeading : .bottomTrailing) {
                         if partyMenuID != nil {
