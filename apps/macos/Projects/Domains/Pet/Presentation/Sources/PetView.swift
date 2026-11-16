@@ -780,9 +780,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var partyMenuOptions: [HGSSPartyContextMenu.Option] {
-        // HGSS offers SWITCH only in the field party menu, never during a battle.
-        guard store.game.battle == nil else { return [.summary, .quit] }
-        return store.isLocalOnly ? [.summary, .swap, .nickname, .quit] : [.summary, .swap, .quit]
+        let target = store.game.pokemon.first { $0.id == partyMenuID }
+        return HGSSPartyContextMenu.options(
+            inBattle: store.game.battle != nil, isLocalOnly: store.isLocalOnly,
+            canLead: target.map { $0.hp > 0 && $0.id != store.game.activeID } ?? false)
     }
 
     private func closePartyFlow() {
@@ -809,6 +810,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         partyMenuID = nil; partyMenuCursor = 0
         switch option {
         case .summary: openPartySummary(id)
+        case .lead: store.chooseActive(id)
         case .swap: partySwapSourceID = id
         case .nickname: namingPokemonID = id
         case .quit: break
