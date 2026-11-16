@@ -13,7 +13,7 @@ struct PetNameplate: View {
 
     /// The desktop sprite sits this far below the surface centre.
     static let spriteDrop: CGFloat = 8
-    static let footGap: CGFloat = 1
+    static let footGap: CGFloat = 4
     static let bottomMargin: CGFloat = 2
 
     static func height(showsName: Bool, showsExperience: Bool) -> CGFloat {

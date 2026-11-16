@@ -44,7 +44,7 @@ struct GymBattlePresentationTests {
         game.chooseStarter("Bulbasaur")
         // Same budget as GymBadgeCaseVisualTests: the menu panel's scroll area between its title and prompt bars.
         func caseImage(_ game: TrainerGame) throws -> CGImage {
-            try capture(HGSSGymChallengeView(game: game, signedIn: true, busy: false, menuIcon: Self.menuIcon, onStart: { _ in })
+            try capture(HGSSGymChallengeView(game: game, signedIn: true, busy: false, onStart: { _ in })
                 .padding(8).frame(width: 492, height: 294, alignment: .top).background(HGSS.aqua)
                 .environment(\.hgssAssetBundle, bundle))
         }
@@ -142,14 +142,6 @@ struct GymBattlePresentationTests {
         let image = try capture(view)
         #expect(image.width == 512 && image.height == 768)
         try write(image, name: "gym-brock-battle")
-    }
-
-    /// Menu icons ship in the app target; read them from the source tree for snapshots.
-    private static func menuIcon(_ name: String) -> NSImage? {
-        guard let number = KantoSpecies.species(named: name)?.dexNumber else { return nil }
-        let icons = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../../../App/Resources/PokemonMenuIcons/menu-\(number).png").standardized
-        return NSImage(contentsOf: icons)
     }
 
     private func resources() throws -> Bundle {

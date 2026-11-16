@@ -8,7 +8,6 @@ struct HGSSGymChallengeView: View {
     let signedIn: Bool
     let busy: Bool
     var feedback: String?
-    var menuIcon: (String) -> NSImage? = { _ in nil }
     let onStart: (GymBadge) -> Void
     @Environment(\.hgssAssetBundle) private var assetBundle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -124,19 +123,19 @@ struct HGSSGymChallengeView: View {
                         .font(HGSS.font(12)).monospacedDigit().foregroundStyle(HGSS.ink)
                 }
                 Text("\(next.leaderName) · \(party.city)").font(HGSS.font(18, bold: true)).lineLimit(1)
-                HStack(spacing: 10) {
-                    ForEach(Array(party.members.enumerated()), id: \.offset) { _, member in
-                        HStack(spacing: 2) {
-                            if let icon = menuIcon(member.species) {
-                                Image(nsImage: icon).resizable().interpolation(.none).scaledToFit().frame(width: 32, height: 32)
-                            }
-                            Text(L10n.t("Lv.{level}", ["level": "\(member.level)"])).font(HGSS.font(12)).monospacedDigit()
+                // The leader's Pokémon stay a surprise until the battle: one closed Poké Ball each, plus the count
+                // and the strongest level so the player can still judge whether they are ready.
+                HStack(spacing: 6) {
+                    HStack(spacing: 0) {
+                        ForEach(party.members.indices, id: \.self) { _ in
+                            HGSSPartyArtwork(name: "party-ball").frame(width: 16, height: 16)
                         }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(L10n.t("{pokemon} 레벨 {level}", ["pokemon": PokemonDisplayName.name(for: member.species), "level": "\(member.level)"]))
-                        .help(PokemonDisplayName.name(for: member.species))
                     }
+                    Text(L10n.t("포켓몬 {count}마리 · 최고 Lv.{level}", ["count": "\(party.members.count)", "level": "\(ace)"]))
+                        .font(HGSS.font(12)).monospacedDigit().foregroundStyle(HGSS.ink)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(L10n.t("포켓몬 {count}마리, 최고 레벨 {level}", ["count": "\(party.members.count)", "level": "\(ace)"]))
                 HStack(alignment: .center, spacing: 8) {
                     activeSummary(ace: ace)
                     Spacer(minLength: 0)
