@@ -3,9 +3,29 @@ import SwiftUI
 
 /// The original16×16 HGSS field emote, including its outlined tail.
 struct HGSSFieldExclamation: View {
-    /// Distance from the pet surface's top-trailing corner, in the unscaled surface.
-    /// It sits inside the surface that the pet scale transforms, so it keeps this spot at every size.
+    static let side: CGFloat = 32
+    /// Closest the frame gets to the pet surface's top and trailing edges, in the unscaled surface.
+    /// It sits inside the surface that the pet scale transforms, so it keeps its spot at every size.
     static let inset: (top: CGFloat, trailing: CGFloat) = (1, 10)
+    /// The 16px texture keeps a transparent 1px (2pt) margin on every side.
+    static let margin: CGFloat = 2
+    /// How far the frame reaches past the sprite's visible right edge, and the clear space kept
+    /// between the bubble's tail and the visible pixels under it.
+    static let overhang: CGFloat = 12
+    static let gap: CGFloat = 15
+
+    /// Frame origin that follows the sprite: over its visible right edge, `gap` above whatever is under
+    /// the bubble. `silhouette` holds each visible column's left edge and top row in surface points.
+    /// Wide, tall sprites push it into the top-trailing inset; small sprites pull it in and down.
+    static func origin(silhouette: [CGPoint], columnWidth: CGFloat, surfaceWidth: CGFloat) -> CGPoint {
+        let limit = surfaceWidth - inset.trailing
+        guard let right = silhouette.map(\.x).max() else { return CGPoint(x: limit - side, y: inset.top) }
+        let maxX = min(right + columnWidth + overhang, limit)
+        let minX = maxX - side
+        let under = silhouette.filter { $0.x + columnWidth > minX + margin && $0.x < maxX - margin }.map(\.y).min()
+        let y = under.map { ($0 - gap - (side - margin)).rounded(.down) } ?? inset.top
+        return CGPoint(x: minX, y: max(inset.top, y))
+    }
 
     @Environment(\.hgssAssetBundle) private var bundle
     var body: some View {
@@ -15,6 +35,6 @@ struct HGSSFieldExclamation: View {
                 Image(nsImage: image).resizable().interpolation(.none)
             }
         }
-        .frame(width: 32, height: 32)
+        .frame(width: Self.side, height: Self.side)
     }
 }

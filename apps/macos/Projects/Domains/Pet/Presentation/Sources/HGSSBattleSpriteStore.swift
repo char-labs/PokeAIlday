@@ -34,6 +34,26 @@ public struct HGSSBattleSpriteStore {
         return row
     }
 
+    private static let columnTopCache: NSCache<NSImage, NSArray> = {
+        let cache = NSCache<NSImage, NSArray>(); cache.countLimit = 512; return cache
+    }()
+
+    /// For every pixel column with visible pixels: its left edge and highest visible row, in image points.
+    static func columnTops(_ image: NSImage) -> [CGPoint] {
+        if let cached = columnTopCache.object(forKey: image) as? [NSValue] { return cached.map(\.pointValue) }
+        guard let data = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data),
+              bitmap.pixelsWide > 0, bitmap.pixelsHigh > 0 else { return [] }
+        let sx = image.size.width / CGFloat(bitmap.pixelsWide), sy = image.size.height / CGFloat(bitmap.pixelsHigh)
+        var tops: [CGPoint] = []
+        for x in 0..<bitmap.pixelsWide {
+            if let y = (0..<bitmap.pixelsHigh).first(where: { (bitmap.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.1 }) {
+                tops.append(CGPoint(x: CGFloat(x) * sx, y: CGFloat(y) * sy))
+            }
+        }
+        columnTopCache.setObject(tops.map { NSValue(point: $0) } as NSArray, forKey: image)
+        return tops
+    }
+
     public static func image(name: String, back: Bool, tick: Int = 0, bundle: Bundle = .main) -> NSImage? {
         if let original = HGSSPokemonEntry.image(name: name, back: back, bundle: bundle) { return original }
         guard let dex = KantoSpecies.species(named: name)?.dexNumber else { return nil }

@@ -174,10 +174,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .padding(6)
             } else if store.game.active?.hp ?? 0 > 0, store.game.pendingEncounter != nil {
+                let origin = encounterAlertOrigin(store.game.active)
                 encounterAlert
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(.top, HGSSFieldExclamation.inset.top)
-                    .padding(.trailing, HGSSFieldExclamation.inset.trailing)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .offset(x: origin.x, y: origin.y)
             }
         }
         .frame(width: PetSurfaceMetrics.size(hasPokemon: store.game.active != nil).width,
@@ -425,6 +425,29 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         return PetNameplate.placement(footY: footY,
                                       height: PetNameplate.height(showsName: showsPetName, showsExperience: showsPetExperience),
                                       surfaceHeight: surfaceHeight)
+    }
+
+    /// Maps the sprite's visible columns through `scaledToFit`, the evolution scale and the nameplate lift
+    /// into the surface, so the emote keeps the same distance from small and large Pokémon.
+    private func encounterAlertOrigin(_ pet: GamePokemon?) -> CGPoint {
+        let canvas = PetSurfaceMetrics.spriteCanvas
+        let surface = PetSurfaceMetrics.size(hasPokemon: true)
+        guard let pet, let image = sprite(pet.name), image.size.width > 0, image.size.height > 0 else {
+            return HGSSFieldExclamation.origin(silhouette: [], columnWidth: 0, surfaceWidth: surface.width)
+        }
+        let fit = min(canvas.width / image.size.width, canvas.height / image.size.height)
+        let scale = spriteScale(pet.name, width: canvas.width, height: canvas.height)
+        let left = (canvas.width - image.size.width * fit) / 2, top = (canvas.height - image.size.height * fit) / 2
+        let centre = CGPoint(x: surface.width / 2,
+                             y: surface.height / 2 + PetNameplate.spriteDrop - nameplatePlacement(pet).spriteLift)
+        let tops = HGSSBattleSpriteStore.columnTops(image)
+        let pixel = tops.count > 1 ? (tops.dropFirst().first!.x - tops[0].x) : 1
+        return HGSSFieldExclamation.origin(
+            silhouette: tops.map {
+                CGPoint(x: centre.x + (left + $0.x * fit - canvas.width / 2) * scale,
+                        y: centre.y + (top + $0.y * fit - canvas.height / 2) * scale)
+            },
+            columnWidth: max(pixel, 1) * fit * scale, surfaceWidth: surface.width)
     }
 
     private func desktopPetSprite(_ pet: GamePokemon) -> some View {

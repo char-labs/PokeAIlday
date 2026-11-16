@@ -7,6 +7,22 @@ private final class FieldEmoteResources: NSObject {}
 
 @MainActor
 struct HGSSFieldExclamationTests {
+    @Test func followsTheSpriteSilhouetteAndStaysInTheTopTrailingInset() {
+        let side = HGSSFieldExclamation.side, inset = HGSSFieldExclamation.inset
+        // No sprite: the top-trailing inset.
+        #expect(HGSSFieldExclamation.origin(silhouette: [], columnWidth: 1, surfaceWidth: 144) == CGPoint(x: 144 - inset.trailing - side, y: inset.top))
+        // A small sprite ending at x 100 with its top at y 90: the frame overhangs it and the bubble's
+        // visible bottom (frame bottom minus the 2pt margin) rests 15pt above the pixels under it.
+        let small = (60..<100).map { CGPoint(x: CGFloat($0), y: 90) }
+        #expect(HGSSFieldExclamation.origin(silhouette: small, columnWidth: 1, surfaceWidth: 144) == CGPoint(x: 100 + HGSSFieldExclamation.overhang - side, y: 90 - 15 - 30))
+        // Only the columns under the bubble count: a tall part further left does not push it up.
+        let withTallLeft = small + [CGPoint(x: 20, y: 10)]
+        #expect(HGSSFieldExclamation.origin(silhouette: withTallLeft, columnWidth: 1, surfaceWidth: 144).y == 45)
+        // A wide, tall sprite is clamped into the inset instead of leaving the surface.
+        let big = (10..<140).map { CGPoint(x: CGFloat($0), y: 20) }
+        #expect(HGSSFieldExclamation.origin(silhouette: big, columnWidth: 1, surfaceWidth: 144) == CGPoint(x: 144 - inset.trailing - side, y: inset.top))
+    }
+
     @Test func originalTextureHasTransparentMarginsAndRendersWholeTailOnLightAndDark() throws {
         let bundle = Bundle(for: FieldEmoteResources.self)
         let url = try #require(bundle.url(forResource: "hgss-field-exclamation", withExtension: "png"))
