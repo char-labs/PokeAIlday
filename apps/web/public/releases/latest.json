@@ -1,18 +1,18 @@
 {
-  "version": "0.1.11",
-  "build": 13,
+  "version": "0.1.12",
+  "build": 14,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "파티에서 포켓몬을 고르고 '대표 펫으로'를 누르면 순서를 바꾸지 않고 대표 펫을 정할 수 있습니다.",
-    "en": "Pick a Pokémon in your party and choose Set Lead to make it your lead pet without changing the order."
+    "ko": "야생 포켓몬 알림이 전달되지 못하면 다시 보내고, 펫을 빠르게 눌러도 메뉴가 정확히 열리고 닫힙니다. 포켓몬 정보에서 위·아래 방향키로 파티의 다른 포켓몬을 볼 수 있고, 파티·PC 화면을 다듬었습니다.",
+    "en": "Wild Pokémon notifications are sent again when a delivery fails, and the menu opens and closes once per click. In Pokémon info, the up and down arrow keys show your other party Pokémon. Party and PC screens are tidied."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.11/pokeAIlday.dmg",
-    "bytes": 39330210,
-    "sha256": "fb0008945f7d24694fc87107fbea2eb2a7aba380fbe46f23d69edb6bcc0cf347",
-    "edSignature": "a3gj/XmaOCWg3ZkpLgJbGrdUhXwypXQ2x2f+ZZu9srJWSdZKqHjkAcwjx3H7a2bCXj8YKDIB0RzCT0BQ6fPpCA=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.12/pokeAIlday.dmg",
+    "bytes": 38689384,
+    "sha256": "929bfb7e765929837f63ea7b8e07bf2b4dfbdc3c91c576a1fa06e1205d335e39",
+    "edSignature": "5VitBA9IHFBYAr5l7Prhf1CRCIyCPfa4xOlxnuVDE7MInKiMrtHTykGdEaXAZDDM0k6daCb4yIaLr1lgk5+AAQ=="
   }
 }
