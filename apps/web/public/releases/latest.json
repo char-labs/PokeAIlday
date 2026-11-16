@@ -1,18 +1,18 @@
 {
-  "version": "0.1.12",
-  "build": 14,
+  "version": "0.1.13",
+  "build": 15,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "야생 포켓몬 알림이 전달되지 못하면 다시 보내고, 펫을 빠르게 눌러도 메뉴가 정확히 열리고 닫힙니다. 포켓몬 정보에서 위·아래 방향키로 파티의 다른 포켓몬을 볼 수 있고, 파티·PC 화면을 다듬었습니다.",
-    "en": "Wild Pokémon notifications are sent again when a delivery fails, and the menu opens and closes once per click. In Pokémon info, the up and down arrow keys show your other party Pokémon. Party and PC screens are tidied."
+    "ko": "앱을 어디에서 실행했든 업데이트 버튼 한 번으로 업데이트되고, 배지 화면의 다음 관장이 더 크게 보입니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+    "en": "Update with a single press wherever the app was opened from, and the next Gym Leader on the Badges screen is larger. If updating fails, move PokeAIlday to your Applications folder and open it again."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.12/pokeAIlday.dmg",
-    "bytes": 38689384,
-    "sha256": "929bfb7e765929837f63ea7b8e07bf2b4dfbdc3c91c576a1fa06e1205d335e39",
-    "edSignature": "5VitBA9IHFBYAr5l7Prhf1CRCIyCPfa4xOlxnuVDE7MInKiMrtHTykGdEaXAZDDM0k6daCb4yIaLr1lgk5+AAQ=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.13/pokeAIlday.dmg",
+    "bytes": 38710400,
+    "sha256": "ade190df4e1c9ef7950ed47e4b6ceaa67ada5da844316bfe9ab30772325d318a",
+    "edSignature": "PTIUxgygbis8d0kH4C2gFBgWylFCquF8AvkN32s4RzvagnhKdm+uAy0KxnJtjOjpyt40L0SucK9OO3vvjtMtDQ=="
   }
 }
