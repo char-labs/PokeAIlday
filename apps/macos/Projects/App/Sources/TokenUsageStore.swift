@@ -1072,6 +1072,7 @@ final class TokenUsageStore: TokenUsageViewState {
             await self.gameNotifications.observe(game: state, accountId: owner)
         }
     }
+    func consumeNotificationRoute() { notificationRoute = nil }
     func refreshNotificationPermission(request: Bool = false) async {
         await gameNotifications.refreshPermission(requestIfNeeded: request)
         switch gameNotifications.permission {

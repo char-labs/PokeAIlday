@@ -25,6 +25,7 @@ public protocol TokenUsageViewState: ObservableObject {
     func importLocalSave()
     var notificationStatus: String { get }
     var notificationRoute: GameNotificationRoute? { get }
+    func consumeNotificationRoute()
     var notificationMessage: String? { get }
     var battleInvitations: [BattleInvitation] { get }
     var invitationOwnerID: UUID? { get }
@@ -139,6 +140,7 @@ public extension TokenUsageViewState {
     func forfeitGym() {}
     var notificationStatus: String { L10n.t("알림 설정을 확인해 주세요.") }
     var notificationRoute: GameNotificationRoute? { nil }
+    func consumeNotificationRoute() {}
     var notificationMessage: String? { nil }
     var battleInvitations: [BattleInvitation] { [] }
     var invitationOwnerID: UUID? { nil }

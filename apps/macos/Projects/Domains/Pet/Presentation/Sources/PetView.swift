@@ -907,6 +907,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private func applyNotificationRoute(_ route: GameNotificationRoute) {
         showsStatus = true
         guard !updateState.blocksGameplay else { return }
+        store.consumeNotificationRoute()
         showsMainMenu = false; selectedRecoveryItem = nil; routeMessage = nil
         notificationLearningTarget = nil
         if route.kind == .learning, store.localBattleSteps.contains(where: { $0.learningMove != nil }) {

@@ -19,11 +19,12 @@ public final class GameNotificationCoordinator: ObservableObject {
     private var ledger = Ledger()
     private var inFlight: Set<String> = []
     private var retryAfter: [String: Date] = [:]
+    private var unsentEncounter: UUID?
     public init(transport: GameNotificationTransport, defaults: UserDefaults = .standard) { self.transport = transport; self.defaults = defaults }
     private var key: String { "game-notices-v1-\(account?.uuidString ?? "none")" }
     public func switchAccount(_ accountId: UUID?) {
         guard account != accountId else { return }
-        transport.remove(ids: Array(ledger.routes.keys)); inFlight = []; retryAfter = [:]
+        transport.remove(ids: Array(ledger.routes.keys)); inFlight = []; retryAfter = [:]; unsentEncounter = nil
         account = accountId
         ledger = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Ledger.self, from: $0) } ?? Ledger()
         error = nil
@@ -48,6 +49,8 @@ public final class GameNotificationCoordinator: ObservableObject {
         retireRoutes(keys: Set(ledger.routes.filter {
             $0.value.kind == .encounter && $0.value.targetId != encounterID
         }.keys))
+        // An encounter is announced once; keep trying while it waits if that delivery failed or permission was undecided.
+        if let encounterID, unsentEncounter == encounterID { await encounter(id: encounterID, accountId: accountId) }
         var signals: [String: (GameNotificationRoute.Kind, UUID, String, String)] = [:]
         for pokemon in game.pokemon {
             let name = PokemonDisplayName.name(of: pokemon)
@@ -72,8 +75,10 @@ public final class GameNotificationCoordinator: ObservableObject {
     }
     public func encounter(id: UUID, accountId: UUID) async {
         switchAccount(accountId)
+        unsentEncounter = id
         await send(eventKey: "encounter-\(id)", route: .init(id: opaqueID(for: "encounter-\(id)"), kind: .encounter, accountId: accountId, targetId: id),
             title: L10n.t("풀숲에서 바스락…!"), body: L10n.t("야생 포켓몬이 나타났어요! 누가 찾아왔는지 확인해 볼까요?"))
+        if ledger.seen.contains("encounter-\(id)"), unsentEncounter == id { unsentEncounter = nil }
     }
     public func invitations(_ values: [BattleInvitation], accountId: UUID) async {
         switchAccount(accountId)

@@ -174,4 +174,21 @@ struct GameNotificationTests {
         #expect(!opened)
     }
 
+    @Test func failedOrUndecidedEncounterNoticeIsRetriedWhileTheEncounterWaits() async throws {
+        let transport = NoticeTransport(), account = UUID()
+        let coordinator = GameNotificationCoordinator(transport: transport, defaults: defaults())
+        var game = TrainerGame(); game.chooseStarter("Bulbasaur")
+        await coordinator.observe(game: game, accountId: account)
+        game.establishTokenBaseline(0, resetsGrowth: false)
+        _ = game.applyTokens(7_500)
+        let waiting = game, id = try #require(game.pendingEncounter?.pokemon.id)
+        transport.allowed = .notDetermined
+        await coordinator.encounter(id: id, accountId: account)
+        #expect(transport.notices.isEmpty)
+        transport.allowed = .allowed
+        await coordinator.observe(game: waiting, accountId: account)
+        #expect(transport.notices.count == 1)
+        await coordinator.observe(game: waiting, accountId: account)
+        #expect(transport.notices.count == 1)
+    }
 }
