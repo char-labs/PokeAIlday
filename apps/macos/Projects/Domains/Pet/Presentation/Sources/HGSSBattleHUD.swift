@@ -8,7 +8,7 @@ struct HGSSBattleHUD: View {
     var experienceFractionOverride: Double? = nil
     var levelOverride: Int? = nil
     private var language: AppLanguage { languageOverride ?? L10n.language }
-    private var displayName: String { PokemonDisplayName.name(for: pokemon.name, language: language) }
+    private var displayName: String { PokemonDisplayName.name(of: pokemon, language: language) }
 
     private let cream = Color(white: 0.92)
     private let outline = Color(red: 64 / 255, green: 72 / 255, blue: 64 / 255)

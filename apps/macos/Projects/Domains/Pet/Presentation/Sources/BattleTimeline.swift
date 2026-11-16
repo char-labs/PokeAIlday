@@ -112,7 +112,7 @@ struct BattleTimeline {
             result.target = target; result.move = event.move ?? ""
             result.statDelta = event.stages ?? 0
             let actorPokemon = event.side == "player" ? result.player : result.opponent
-            let actor = PokemonDisplayName.name(for: actorPokemon.name)
+            let actor = PokemonDisplayName.name(of: actorPokemon)
             let technique = actorPokemon.moves.first { $0.name == event.move }.map { MoveDisplayName.name(for: $0) }
                 ?? MoveDisplayName.name(for: event.move ?? "")
             result.message = event.kind == "move" ? L10n.t("{actor}의 {technique}!", ["actor": "\(actor)", "technique": "\(technique)"]) :

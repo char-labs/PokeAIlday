@@ -40,7 +40,7 @@ struct HGSSBattleScene: View {
     private var displayedMessage: String {
         if let message { return message }
         if !frame.message.isEmpty { return frame.message }
-        return L10n.t("{pokemon|은/는} 무엇을 할까?", ["pokemon": PokemonDisplayName.name(for: frame.player.name)])
+        return L10n.t("{pokemon|은/는} 무엇을 할까?", ["pokemon": PokemonDisplayName.name(of: frame.player)])
     }
 
     /// Script → tick → DS screen line. In the reference capture of that tick everything above the line
@@ -130,12 +130,12 @@ struct HGSSBattleScene: View {
                     }
                 }
                 .frame(width: 96, height: 96)
-                Text(PokemonDisplayName.name(for: pokemon.name)).font(HGSS.font(14)).lineLimit(1).frame(width: 144, height: 20)
+                Text(PokemonDisplayName.name(of: pokemon)).font(HGSS.font(14)).lineLimit(1).frame(width: 144, height: 20)
             }
             .frame(width: 144, height: 116)
             .position(x: HGSSBattleLayout.pixel(x), y: HGSSBattleLayout.pixel(baseline - 58))
-            .accessibilityLabel(back ? L10n.t("{pokemon}, 뒷모습 이미지 없음", ["pokemon": PokemonDisplayName.name(for: pokemon.name)])
-                                        : L10n.t("{pokemon}, 정면 이미지 없음", ["pokemon": PokemonDisplayName.name(for: pokemon.name)]))
+            .accessibilityLabel(back ? L10n.t("{pokemon}, 뒷모습 이미지 없음", ["pokemon": PokemonDisplayName.name(of: pokemon)])
+                                        : L10n.t("{pokemon}, 정면 이미지 없음", ["pokemon": PokemonDisplayName.name(of: pokemon)]))
         }
     }
 

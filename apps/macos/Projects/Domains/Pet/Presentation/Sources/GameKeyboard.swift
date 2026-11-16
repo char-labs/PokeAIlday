@@ -114,7 +114,7 @@ final class GameKeyboardRouter {
     func remove(_ id: UUID) { entries.removeValue(forKey: id) }
 
     static func isTextInput(_ responder: NSResponder?) -> Bool {
-        responder is NSTextView || responder is NSTextField || responder is NSComboBox
+        responder is NSTextView || responder is NSTextField || responder is NSComboBox || responder is HGSSNamingKeyCaptureView
     }
 
     func route(_ event: NSEvent, in targetWindow: NSWindow? = nil) -> Bool {

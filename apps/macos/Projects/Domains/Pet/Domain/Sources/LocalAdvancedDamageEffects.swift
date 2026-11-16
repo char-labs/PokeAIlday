@@ -79,7 +79,7 @@ enum LocalAdvancedDamageEffects {
                 if key == "rampage-turns", user.hp > 0, user.ability?.identifier != "own-tempo" {
                     own["confusion"] = 2 + random.next(4)
                     onConfusion(logs.count)
-                    logs.append(L10n.t("{pokemon|은/는} 지쳐서 혼란에 빠졌다!", ["pokemon": PokemonDisplayName.name(for: user.name)]))
+                    logs.append(L10n.t("{pokemon|은/는} 지쳐서 혼란에 빠졌다!", ["pokemon": PokemonDisplayName.name(of: user)]))
                 }
             }
         }
@@ -198,7 +198,7 @@ enum LocalAdvancedDamageEffects {
             let oldPlayerSubstitute = player.battleSubstitute, oldOpponentSubstitute = opponent.battleSubstitute
             let hitTarget = playerSide ? hit(&player, &playerConditions) : hit(&opponent, &opponentConditions)
             if hitTarget != 0 {
-                let name = PokemonDisplayName.name(for: playerSide ? player.name : opponent.name)
+                let name = PokemonDisplayName.name(of: playerSide ? player : opponent)
                 let message = hitTarget == 1 ? L10n.t("{name|은/는} 미래예지의 공격을 받았다!", ["name": name]) : L10n.t("미래예지의 공격은 빗나갔다!")
                 logs.append(message)
                 let move = hitTarget == 1 ? LocalMoveCatalog.data.moves.first { $0.moveId == 248 } : nil

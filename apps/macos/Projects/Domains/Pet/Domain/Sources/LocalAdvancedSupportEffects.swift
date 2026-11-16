@@ -27,7 +27,7 @@ enum LocalAdvancedSupportEffects {
                       ownStages: inout [String:Int], otherStages: inout [String:Int],
                       random: inout LocalBattleRandom, logs: inout [String], canReplace: Bool = true, onFailure: () -> Void = {}) -> Bool {
         guard moveIDs.contains(id) else { return false }
-        let userName = PokemonDisplayName.name(for: user.name), targetName = PokemonDisplayName.name(for: target.name)
+        let userName = PokemonDisplayName.name(of: user), targetName = PokemonDisplayName.name(of: target)
         func failed() { onFailure(); logs.append(L10n.t("그러나 실패했다!")) }
         func ability(_ id: Int, pokemon: GamePokemon) -> GameAbility? {
             guard let entry = LocalBattleCatalog.abilities.abilities.first(where: { $0.id == id }) else { return nil }

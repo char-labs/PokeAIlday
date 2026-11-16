@@ -12,12 +12,14 @@ struct HGSSPCStorageView: View {
     /// Applies a storage change through the store (save first, then publish).
     let apply: ((inout TrainerGame) -> StorageRejection?) -> StorageRejection?
     let onClose: () -> Void
+    /// Opens the nickname screen for a party or box Pokémon.
+    var onNickname: (UUID) -> Void = { _ in }
 
     /// `bar` is the bottom button row (0 party, 1 exit); `close` is the open tray's button.
     enum Focus: Hashable { case slot(Int), party(Int), header, bar(Int), close }
     enum Overlay: Equatable { case menu(Int), release(Int), boxList(Int), boxMenu(Int), wallpaper(Int), rename }
     enum BoxAction: CaseIterable { case jump, wallpaper, name, cancel }
-    enum Action { case move, withdraw, deposit, release, cancel }
+    enum Action { case move, withdraw, deposit, nickname, release, cancel }
 
     @State var focus = Focus.slot(0)
     @State var held: StorageLocation?
@@ -89,9 +91,9 @@ struct HGSSPCStorageView: View {
             line(L10n.t("박스를 정리한다"), x: 1, y: 0.375, width: 30, height: 3)
             if let pet = focusedPokemon {
                 let species = KantoSpecies.species(named: pet.name)
-                let name = PokemonDisplayName.name(for: pet.name)
+                let name = PokemonDisplayName.name(of: pet)
                 line(species.map { String(format: "No.%03d", $0.dexNumber) } ?? "No.---", x: 1, y: 5, width: 6)
-                line(name, x: 8, y: 5, width: 8)
+                line(PokemonDisplayName.name(for: pet.name), x: 8, y: 5, width: 8)
                 // Gender then the original 32×16 type icons (NARC a/0/0/8; Korean ones keep the frame
                 // with Hangul), right-aligned 4 DS px inside the panel's cream edge (x 211 DS).
                 HStack(spacing: 4) {
@@ -296,7 +298,7 @@ struct HGSSPCStorageView: View {
             }
             icon(moving).position(x: point.x, y: point.y - 20)
             artwork("pc-hand-grab", width: 64, height: 64, fallback: .clear).position(x: point.x + 4, y: point.y - 48)
-                .accessibilityLabel(L10n.t("{pokemon|을/를} 들고 있어요", ["pokemon": PokemonDisplayName.name(for: moving.name)]))
+                .accessibilityLabel(L10n.t("{pokemon|을/를} 들고 있어요", ["pokemon": PokemonDisplayName.name(of: moving)]))
         } else {
             artwork("pc-hand-open", width: 64, height: 64, fallback: .clear).position(x: point.x + 4, y: point.y - 36)
                 .accessibilityHidden(true)
@@ -506,21 +508,21 @@ struct HGSSPCStorageView: View {
     var prompt: String {
         if let notice { return notice }
         if case .release = overlay, let pet = focusedPokemon {
-            return L10n.t("정말 {pokemon|을/를} 놓아줄까요?", ["pokemon": PokemonDisplayName.name(for: pet.name)])
+            return L10n.t("정말 {pokemon|을/를} 놓아줄까요?", ["pokemon": PokemonDisplayName.name(of: pet)])
         }
         if case .boxList = overlay { return L10n.t("어느 박스로 갈까요?") }
         if case .boxMenu = overlay { return L10n.t("{box}에서 무엇을 할까요?", ["box": game.storage.name(of: box)]) }
         if case .wallpaper(let index) = overlay { return L10n.t("어느 벽지로 할까요? {wallpaper}", ["wallpaper": Self.wallpaperName(index)]) }
         if case .rename = overlay { return L10n.t("박스 이름을 입력해 주세요. 비우면 기본 이름으로 돌아가요.") }
         if case .menu = overlay, let pet = focusedPokemon {
-            return L10n.t("{pokemon|을/를} 어떻게 할까요?", ["pokemon": PokemonDisplayName.name(for: pet.name)])
+            return L10n.t("{pokemon|을/를} 어떻게 할까요?", ["pokemon": PokemonDisplayName.name(of: pet)])
         }
         return L10n.t("포켓몬을 선택해 주세요.")
     }
 
     var menuItems: [Action] {
-        if case .party = focus { return [.move, .deposit, .release, .cancel] }
-        return [.move, .withdraw, .release, .cancel]
+        if case .party = focus { return [.move, .deposit, .nickname, .release, .cancel] }
+        return [.move, .withdraw, .nickname, .release, .cancel]
     }
 
     private func title(_ action: Action) -> String {
@@ -528,6 +530,7 @@ struct HGSSPCStorageView: View {
         case .move: L10n.t("이동")
         case .withdraw: L10n.t("데려가기")
         case .deposit: L10n.t("맡기기")
+        case .nickname: L10n.t("닉네임")
         case .release: L10n.t("놓아주기")
         case .cancel: L10n.t("그만두기")
         }
@@ -571,7 +574,7 @@ struct HGSSPCStorageView: View {
         }
         guard let pet else { return L10n.t("{place}, 비어 있음", ["place": place]) }
         let state = pet.hp == 0 ? ", " + L10n.t("기절") : ""
-        return "\(place), \(PokemonDisplayName.name(for: pet.name)) Lv.\(pet.progression.profile.level)\(state)"
+        return "\(place), \(PokemonDisplayName.name(of: pet)) Lv.\(pet.progression.profile.level)\(state)"
     }
 
     // MARK: Actions
@@ -608,6 +611,7 @@ struct HGSSPCStorageView: View {
                 let target = box
                 _ = run { $0.deposit(partyIndex: index, toBox: target) }
             }
+        case .nickname: if let pet = game.pokemon(at: location) { onNickname(pet.id) }
         case .release: overlay = .release(1) // HGSS defaults to NO.
         case .cancel: break
         }
@@ -616,7 +620,7 @@ struct HGSSPCStorageView: View {
     func confirmRelease() {
         overlay = nil
         guard let location = focusedLocation, let pet = game.pokemon(at: location) else { return }
-        let name = PokemonDisplayName.name(for: pet.name)
+        let name = PokemonDisplayName.name(of: pet)
         if run({ $0.release(at: location) }) {
             notice = L10n.t("{pokemon|을/를} 놓아주었다.\n잘 가, {name}!", ["pokemon": name, "name": name])
         }

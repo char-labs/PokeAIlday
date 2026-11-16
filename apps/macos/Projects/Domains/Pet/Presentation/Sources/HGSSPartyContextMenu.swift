@@ -4,11 +4,12 @@ import SwiftUI
 /// HGSS party context menu (`party_context_menu.c`): a small window at the lower right of the party screen.
 struct HGSSPartyContextMenu: View {
     enum Option: CaseIterable {
-        case summary, swap, quit
+        case summary, swap, nickname, quit
         var title: String {
             switch self {
             case .summary: L10n.t("능력 보기")
             case .swap: L10n.t("순서 바꾸기")
+            case .nickname: L10n.t("닉네임")
             case .quit: L10n.t("그만두기")
             }
         }

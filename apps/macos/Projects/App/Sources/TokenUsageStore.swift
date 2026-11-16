@@ -93,8 +93,8 @@ final class TokenUsageStore: TokenUsageViewState {
             var original = previous
             original.restoreTemporaryBattleForm(); updated.restoreTemporaryBattleForm()
             let pages = slot == -1
-                ? [L10n.t("{pokemon|은/는}\n{move|을/를} 배우지 않았다!", ["pokemon": PokemonDisplayName.name(for: updated.name), "move": MoveDisplayName.name(for: learningMove)])]
-                : MoveLearningReceipt.messages(pokemon: PokemonDisplayName.name(for: updated.name), previous: original.moves, current: updated.moves)
+                ? [L10n.t("{pokemon|은/는}\n{move|을/를} 배우지 않았다!", ["pokemon": PokemonDisplayName.name(of: updated), "move": MoveDisplayName.name(for: learningMove)])]
+                : MoveLearningReceipt.messages(pokemon: PokemonDisplayName.name(of: updated), previous: original.moves, current: updated.moves)
             // Keep the choice visible until saving succeeds; only then publish result pages.
             var displayedRecipient = step.experienceRecipient ?? updated
             displayedRecipient.moves = updated.moves
@@ -524,6 +524,13 @@ final class TokenUsageStore: TokenUsageViewState {
         case .saved, .unchanged: return nil
         case .notAttempted, .failed: return .notSaved
         }
+    }
+    func renamePokemon(_ id: UUID, to nickname: String) -> StorageRejection? {
+        changeStorage { $0.renamePokemon(id, to: nickname) }
+    }
+    func dismissNicknameOffer() {
+        guard isLocalOnly, game.nicknameOfferID != nil else { return }
+        changeLocal { $0.dismissNicknameOffer() }
     }
     func startBattle() { performGameCommand("startBattle") }
     func startGym(_ badge: GymBadge) { performGameCommand("startGym", item: badge.rawValue) }

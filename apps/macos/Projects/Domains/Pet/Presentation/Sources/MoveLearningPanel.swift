@@ -128,7 +128,7 @@ struct MoveLearningPanel: View {
         if let feedback { return feedback }
         switch flow.phase {
         case .invitation:
-            return LearningText.invitation(pokemon: PokemonDisplayName.name(for: pokemon.name), move: MoveDisplayName.name(for: move))
+            return LearningText.invitation(pokemon: PokemonDisplayName.name(of: pokemon), move: MoveDisplayName.name(for: move))
         case .capacity: return L10n.t("하지만 기술을 4개 알고 있으므로\n더 이상 기술을 배울 수 없다!")
         case .offer: return pokemon.moves.count < 4 ? L10n.t("새로운 기술을 배우겠습니까?") : L10n.t("다른 기술을 잊게 하겠습니까?")
         case .replacement: return L10n.t("어느 기술을 잊게 하겠습니까?")
@@ -210,13 +210,13 @@ struct MoveLearningPanel: View {
                     .font(HGSS.font(18)).frame(width: 64, alignment: .trailing)
                     .offset(x: 208, y: CGFloat(96 + index * 32))
             }
-            Text(PokemonDisplayName.name(for: pokemon.name)).font(HGSS.font(18))
+            Text(PokemonDisplayName.name(of: pokemon)).font(HGSS.font(18))
                 .frame(width: 176, alignment: .leading).offset(x: 320, y: 62)
             Text("Lv.\(levelOverride ?? pokemon.progression.profile.level)").font(HGSS.font(18)).offset(x: 320, y: 94)
             if let image = HGSSBattleSpriteStore.image(name: pokemon.name, back: false, bundle: assetBundle) {
                 Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
                     .frame(width: 160, height: 160).offset(x: 328, y: 130)
-                    .accessibilityLabel(PokemonDisplayName.name(for: pokemon.name))
+                    .accessibilityLabel(PokemonDisplayName.name(of: pokemon))
             }
             Text(pokemon.ability?.summary ?? "")
                 .font(HGSS.font(16)).frame(width: 272, height: 88, alignment: .topLeading).offset(x: 16, y: 274)

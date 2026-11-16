@@ -38,6 +38,8 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
         return value < rate * 32 ? .female : .male
     }
     public let id: UUID
+    /// Player-chosen name; nil shows the species name in the current language. Kept through evolution.
+    public var nickname: String?
     public var progression: PetProgression
     public var hp: Int
     public var moves: [GameMove]

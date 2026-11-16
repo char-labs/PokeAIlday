@@ -60,9 +60,9 @@ struct PCStoragePresentationTests {
     @Test func menuOffersDepositInThePartyAndWithdrawInABox() {
         let game = Self.game()
         var view = HGSSPCStorageView(game: game, sprite: { _ in nil }, menuIcon: { _ in nil }, apply: { _ in nil }, onClose: {})
-        #expect(view.menuItems == [.move, .withdraw, .release, .cancel])
+        #expect(view.menuItems == [.move, .withdraw, .nickname, .release, .cancel])
         view = HGSSPCStorageView(game: game, sprite: { _ in nil }, menuIcon: { _ in nil }, apply: { _ in nil }, onClose: {}, focus: .party(0))
-        #expect(view.menuItems == [.move, .deposit, .release, .cancel])
+        #expect(view.menuItems == [.move, .deposit, .nickname, .release, .cancel])
     }
 
     @Test func screensRenderOnTheDualCanvas() throws {

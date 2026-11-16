@@ -17,7 +17,7 @@ struct BattleEntranceTimeline {
     func frame(at requested: Int) -> BattleAnimationFrame {
         let tick = min(totalFrames, max(0, requested))
         var result = LocalBattleIdlePresentation.frame(player: player, opponent: opponent)
-        let opponentName = PokemonDisplayName.name(for: opponent.name)
+        let opponentName = PokemonDisplayName.name(of: opponent)
         result.message = mode.introduction(of: opponentName)
         result.spriteTick = reducedMotion ? 0 : tick
         guard !reducedMotion else { return result }

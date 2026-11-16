@@ -85,6 +85,10 @@ public protocol TokenUsageViewState: ObservableObject {
     func swapPokemon(_ first: UUID, _ second: UUID)
     /// PC box edits (local adventures only). Returns the domain rejection, or `.notSaved` when the save failed.
     func changeStorage(_ change: (inout TrainerGame) -> StorageRejection?) -> StorageRejection?
+    /// Sets or clears (empty text) a party or PC Pokémon's nickname. Local adventures only.
+    func renamePokemon(_ id: UUID, to nickname: String) -> StorageRejection?
+    /// "No" to the nickname question after a catch.
+    func dismissNicknameOffer()
     func startBattle()
     func startGym(_ badge: GymBadge)
     func switchGym(to id: UUID)

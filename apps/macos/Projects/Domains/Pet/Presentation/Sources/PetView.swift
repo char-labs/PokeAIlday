@@ -100,6 +100,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var partySwapSourceID: UUID?
     @State private var partySwapOffsets: [Int: CGFloat] = [:]
     @State private var partySwapping = false
+    /// The Pokémon whose nickname is being entered (party menu, PC menu or the question after a catch).
+    @State private var namingPokemonID: UUID?
+    @State private var nicknameQuestionCursor = 0
     @State private var battleCursor = 0
     /// HGSS reopens the move list on the move last used by that Pokémon.
     @State private var lastBattleMove: [UUID: Int] = [:]
@@ -209,6 +212,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 }
             }
             .frame(width: 512, height: (usesBattleCanvas || usesStorageCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay ? 768 : 384)
+            .overlay { namingOverlay }
             // Rebuild the panel in the new language; navigation state above this view is kept.
             .id(LanguagePreference(storedValue: languagePreference).resolved())
         }
@@ -226,7 +230,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .onChange(of: store.game.pokemon) { old, current in
             for pokemon in current where pokemon.id != store.game.activeID {
                 if let previous = old.first(where: { $0.id == pokemon.id }), previous.moves != pokemon.moves {
-                    showLearnedMoveNotice(previous: previous.moves, current: pokemon.moves, pokemonName: pokemon.name)
+                    showLearnedMoveNotice(previous: previous.moves, current: pokemon.moves, pokemonName: PokemonDisplayName.name(of: pokemon))
                 }
             }
         }
@@ -358,7 +362,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private var petAccessibilityLabel: String {
         guard let pet = store.game.active else { return L10n.t("가방을 열어 첫 포켓몬 고르기") }
-        let displayName = PokemonDisplayName.name(for: pet.name)
+        let displayName = PokemonDisplayName.name(of: pet)
         if pet.hp == 0 { return L10n.t("{displayName}, 기절", ["displayName": displayName]) }
         return store.isAgentActive ? L10n.t("AI와 함께 작업 중인 {displayName}", ["displayName": displayName]) : displayName
     }
@@ -441,7 +445,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             if showsPartySummary { return L10n.t("포켓몬의 상태를 확인해 주세요.") }
             if partySwapSourceID != nil { return L10n.t("어디로 이동할까요?") }
             if let id = partyMenuID, let pokemon = store.game.pokemon.first(where: { $0.id == id }) {
-                return L10n.t("{pokemon|을/를} 어떻게 할까요?", ["pokemon": PokemonDisplayName.name(for: pokemon.name)])
+                return L10n.t("{pokemon|을/를} 어떻게 할까요?", ["pokemon": PokemonDisplayName.name(of: pokemon)])
             }
             return L10n.t("포켓몬을 선택해 주세요.")
         case .store: return L10n.t("어떤 도구를 구입할까요?")
@@ -475,7 +479,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private var usesBattleCanvas: Bool {
         !showsMainMenu && destination == .battle && !isEvolving && completedEvolutionName == nil
-        && (hasBattleActivity || holdsBattleCanvas)
+        && (hasBattleActivity || holdsBattleCanvas || nicknameOfferPokemon != nil)
     }
 
     private var isBattleInProgress: Bool {
@@ -609,7 +613,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .overlay {
             if let id = notificationEvolutionTarget, let pet = store.game.pokemon.first(where: { $0.id == id }), pet.progression.pendingEvolution != nil {
                 VStack(spacing: 12) {
-                    Text(L10n.t("{pokemon|이/가} 진화를 하고 싶어요!", ["pokemon": PokemonDisplayName.name(for: pet.name)])).font(HGSS.text())
+                    Text(L10n.t("{pokemon|이/가} 진화를 하고 싶어요!", ["pokemon": PokemonDisplayName.name(of: pet)])).font(HGSS.text())
                     if pet.id == store.game.activeID {
                         Button(L10n.t("진화 화면 열기")) { notificationEvolutionTarget = nil; destination = .battle; startEvolution() }
                             .disabled(store.game.battle != nil || store.gameCommandInFlight)
@@ -744,7 +748,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private var partyMenuOptions: [HGSSPartyContextMenu.Option] {
         // HGSS offers SWITCH only in the field party menu, never during a battle.
-        store.game.battle == nil ? [.summary, .swap, .quit] : [.summary, .quit]
+        guard store.game.battle == nil else { return [.summary, .quit] }
+        return store.isLocalOnly ? [.summary, .swap, .nickname, .quit] : [.summary, .swap, .quit]
     }
 
     private func closePartyFlow() {
@@ -772,6 +777,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         switch option {
         case .summary: openPartySummary(id)
         case .swap: partySwapSourceID = id
+        case .nickname: namingPokemonID = id
         case .quit: break
         }
     }
@@ -914,11 +920,12 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private func showLearnedMoveNotice(previous: [GameMove]?, current: [GameMove]?, pokemonName: String? = nil) {
         guard store.localBattleSteps.isEmpty else { return }
-        guard let previous, let current, let name = pokemonName ?? store.game.active?.name else { return }
+        guard let previous, let current,
+              let name = pokemonName ?? store.game.active.map({ PokemonDisplayName.name(of: $0) }) else { return }
         let previousNames = Set(previous.map(\.name))
         let added = current.filter { !previousNames.contains($0.name) }
         guard !added.isEmpty else { return }
-        learnedMoveNotice = MoveLearningReceipt.messages(pokemon: PokemonDisplayName.name(for: name), previous: previous, current: current)
+        learnedMoveNotice = MoveLearningReceipt.messages(pokemon: name, previous: previous, current: current)
         showsStatus = true
     }
 
@@ -1291,12 +1298,12 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         if store.game.requiresRosterCapacityResolution(maximumPokemonCount: store.rosterMaximumPokemonCount) {
             Divider()
             if let pending = store.game.pendingCapturedPokemon {
-                Text(L10n.t("새로 잡은 {pokemon|을/를} 보관하려면 한 마리를 놓아주세요", ["pokemon": PokemonDisplayName.name(for: pending.name)]))
+                Text(L10n.t("새로 잡은 {pokemon|을/를} 보관하려면 한 마리를 놓아주세요", ["pokemon": PokemonDisplayName.name(of: pending)]))
                     .font(HGSS.font(14, bold: true))
                 HStack {
                     Button(L10n.t("새 포켓몬 놓아주기"), role: .destructive) { rosterReleaseChoice = pending.id }
                     ForEach(store.game.pokemon) { pokemon in
-                        Button(L10n.t("{pokemon} 교체", ["pokemon": PokemonDisplayName.name(for: pokemon.name)])) { rosterReleaseChoice = pokemon.id }
+                        Button(L10n.t("{pokemon} 교체", ["pokemon": PokemonDisplayName.name(of: pokemon)])) { rosterReleaseChoice = pokemon.id }
                             .font(HGSS.font(14))
                     }
                 }
@@ -1304,7 +1311,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 Text(L10n.t("보유 한도를 초과했습니다. 포켓몬을 선택해 정리해 주세요."))
                     .font(HGSS.font(14, bold: true))
                 ForEach(store.game.pokemon) { pokemon in
-                    Button(L10n.t("{pokemon} 놓아주기", ["pokemon": PokemonDisplayName.name(for: pokemon.name)]), role: .destructive) { rosterReleaseChoice = pokemon.id }
+                    Button(L10n.t("{pokemon} 놓아주기", ["pokemon": PokemonDisplayName.name(of: pokemon)]), role: .destructive) { rosterReleaseChoice = pokemon.id }
                         .font(HGSS.font(14))
                 }
             }
@@ -1479,7 +1486,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                         // HGSS adds an icon nameplate only when the Pokémon that leveled up is not on the field.
                         let benched = LocalBattleExperiencePresentation.isBenched(step) ? step.experienceRecipient : nil
                         HGSSLevelUpStats(summary: summary, nameplate: benched.map { pokemon in
-                            .init(name: PokemonDisplayName.name(for: pokemon.name), level: step.experienceDisplayLevel ?? pokemon.progression.profile.level,
+                            .init(name: PokemonDisplayName.name(of: pokemon), level: step.experienceDisplayLevel ?? pokemon.progression.profile.level,
                                   icon: menuIcon(pokemon.name))
                         }).padding(.top, 64).padding(.trailing, 8)
                             .allowsHitTesting(false)
@@ -1513,6 +1520,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             .frame(width: 512, height: 768)
             .background(HGSS.paper)
             .overlay(Color.black.opacity((currentLocalPlaybackFrame ?? localDialogueFrame)?.battleExitOpacity ?? 0).allowsHitTesting(false))
+        } else if usesBattleCanvas, let caught = nicknameOfferPokemon {
+            nicknameQuestion(caught)
         } else if usesBattleCanvas, let badge = awardedBadge {
             HGSSBadgeAwardScreen(badge: badge, earnedCount: store.game.gymBadgeTier, partyCount: store.game.pokemon.count,
                 onGyms: { awardedBadge = nil; destination = .badges },
@@ -1522,7 +1531,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             HGSSEncounterWaitingScreen(partyCount: store.game.pokemon.count, pet: {
                 if let pet = store.game.active, sprite(pet.name) != nil {
                     spriteView(pet.name, size: 128)
-                        .accessibilityLabel(PokemonDisplayName.name(for: pet.name))
+                        .accessibilityLabel(PokemonDisplayName.name(of: pet))
                 }
             }, onMenu: { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true })
             .background(HGSS.paper)
@@ -1531,7 +1540,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 Spacer()
                 if let pet = store.game.active, sprite(pet.name) != nil {
                     spriteView(pet.name, size: 112, maxWidth: 112)
-                        .accessibilityLabel(PokemonDisplayName.name(for: pet.name))
+                        .accessibilityLabel(PokemonDisplayName.name(of: pet))
                 }
                 Text(L10n.t("다음 만남을 기다리고 있어요"))
                     .font(HGSS.text())
@@ -1955,23 +1964,66 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private var rosterReleaseDialogTitle: String {
         guard let id = rosterReleaseChoice else { return L10n.t("포켓몬 놓아주기") }
         if let pending = store.game.pendingCapturedPokemon, id == pending.id {
-            return L10n.t("새로 잡은 {pokemon|을/를} 놓아줄까요?", ["pokemon": PokemonDisplayName.name(for: pending.name)])
+            return L10n.t("새로 잡은 {pokemon|을/를} 놓아줄까요?", ["pokemon": PokemonDisplayName.name(of: pending)])
         }
-        let name = store.game.pokemon.first(where: { $0.id == id })?.name ?? L10n.t("포켓몬")
-        return L10n.t("{pokemon|을/를} 놓아줄까요?", ["pokemon": PokemonDisplayName.name(for: name)])
+        let name = store.game.pokemon.first(where: { $0.id == id }).map { PokemonDisplayName.name(of: $0) } ?? L10n.t("포켓몬")
+        return L10n.t("{pokemon|을/를} 놓아줄까요?", ["pokemon": name])
     }
 
     private var rosterReleaseActionTitle: String {
         guard let id = rosterReleaseChoice else { return L10n.t("놓아주기") }
         if let pending = store.game.pendingCapturedPokemon, id == pending.id { return L10n.t("새 포켓몬 놓아주기") }
-        if let pending = store.game.pendingCapturedPokemon { return L10n.t("기존 포켓몬 놓아주고 {pokemon} 등록", ["pokemon": PokemonDisplayName.name(for: pending.name)]) }
+        if let pending = store.game.pendingCapturedPokemon { return L10n.t("기존 포켓몬 놓아주고 {pokemon} 등록", ["pokemon": PokemonDisplayName.name(of: pending)]) }
         return L10n.t("포켓몬 놓아주기")
     }
 
     private var storageContent: some View {
         HGSSPCStorageView(game: store.game, sprite: sprite, menuIcon: menuIcon,
             apply: { change in store.game.battle != nil ? .inBattle : store.changeStorage(change) },
-            onClose: { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true })
+            onClose: { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true },
+            onNickname: { namingPokemonID = $0 })
+    }
+
+    // MARK: Nicknames (spec 2026-11-16-pokemon-nickname)
+
+    private func pokemon(withID id: UUID) -> GamePokemon? {
+        store.game.pokemon.first { $0.id == id }
+            ?? store.game.storage.boxes.lazy.flatMap(\.slots).compactMap { $0 }.first { $0.id == id }
+    }
+
+    /// A just-caught Pokémon still waiting for "Give it a nickname?", once the battle dialogue is over.
+    private var nicknameOfferPokemon: GamePokemon? {
+        guard namingPokemonID == nil, store.localBattleSteps.isEmpty, store.game.battle == nil,
+              let id = store.game.nicknameOfferID else { return nil }
+        return pokemon(withID: id)
+    }
+
+    @ViewBuilder private var namingOverlay: some View {
+        if let id = namingPokemonID, let pokemon = pokemon(withID: id) {
+            let dual = (usesBattleCanvas || usesStorageCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay
+            HGSSNamingScreen(
+                prompt: L10n.t("{pokemon}의 이름은?", ["pokemon": PokemonDisplayName.name(for: pokemon.name)]),
+                initialText: pokemon.nickname ?? "", gender: pokemon.gender, dualScreen: dual,
+                onCommit: { text in
+                    if store.renamePokemon(id, to: text) == nil { namingPokemonID = nil } else { NSSound.beep() }
+                },
+                onCancel: {
+                    if store.game.nicknameOfferID == id { store.dismissNicknameOffer() }
+                    namingPokemonID = nil
+                }) {
+                menuIconView(pokemon.name)
+            }
+            .id(id)
+        }
+    }
+
+    private func nicknameQuestion(_ pokemon: GamePokemon) -> some View {
+        HGSSNicknameQuestion(name: PokemonDisplayName.name(of: pokemon), cursor: $nicknameQuestionCursor,
+                             onYes: { nicknameQuestionCursor = 0; namingPokemonID = pokemon.id },
+                             onNo: { nicknameQuestionCursor = 0; store.dismissNicknameOffer() }) {
+            spriteView(pokemon.name, size: 160)
+        }
+        .background(HGSS.paper)
     }
 
     private var badgeCaseContent: some View {
@@ -2047,7 +2099,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private func evolutionScene(_ evolution: PendingEvolution) -> some View {
         VStack(spacing: 12) {
-            Text(L10n.t("오잉..? {pokemon}의 상태가...!", ["pokemon": PokemonDisplayName.name(for: evolution.sourceSpeciesName)]))
+            Text(L10n.t("오잉..? {pokemon}의 상태가...!", ["pokemon": store.game.active.map { PokemonDisplayName.name(of: $0) } ?? PokemonDisplayName.name(for: evolution.sourceSpeciesName)]))
                 .font(.system(size: 12, weight: .bold, design: .monospaced))
                 .foregroundStyle(.black)
             ZStack {

@@ -15,6 +15,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public static let maximumMoney = 1_000_000_000
     public private(set) var pokemon: [GamePokemon] = []
     public private(set) var pendingCapturedPokemon: GamePokemon?
+    /// A just-caught Pokémon whose nickname question has not been answered yet (asked once after the battle).
+    public private(set) var nicknameOfferID: UUID?
     public private(set) var storage = PokemonStorage()
     public private(set) var activeID: UUID?
     public private(set) var money = 3_000
@@ -52,6 +54,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         case processedTokens, encounterXP, pendingEncounter, battle, lastResolvedAt, message
         case analyticsProfile, analyticsMilestones
         case storage
+        case nicknameOfferID
     }
 
     public init(from decoder: Decoder) throws {
@@ -69,6 +72,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         pokemon = try values.decode([GamePokemon].self, forKey: .pokemon)
         pendingCapturedPokemon = try values.decodeIfPresent(GamePokemon.self, forKey: .pendingCapturedPokemon)
         storage = try values.decodeIfPresent(PokemonStorage.self, forKey: .storage) ?? PokemonStorage()
+        nicknameOfferID = try values.decodeIfPresent(UUID.self, forKey: .nicknameOfferID)
         activeID = try values.decodeIfPresent(UUID.self, forKey: .activeID)
         money = try values.decode(Int.self, forKey: .money)
         let legacyBalls = try values.decodeIfPresent(Int.self, forKey: .balls) ?? 5
@@ -114,6 +118,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         try values.encodeIfPresent(pendingCapturedPokemon, forKey: .pendingCapturedPokemon)
         // Empty storage stays off the wire so server and older JSON shapes are unchanged.
         if storage != PokemonStorage() { try values.encode(storage, forKey: .storage) }
+        try values.encodeIfPresent(nicknameOfferID, forKey: .nicknameOfferID)
         try values.encodeIfPresent(activeID, forKey: .activeID)
         try values.encode(money, forKey: .money)
         try values.encode(inventory, forKey: .inventory)
@@ -283,7 +288,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
 
     public mutating func startBattle(maximumPokemonCount: Int = Self.maximumPokemonCount) {
         guard !requiresRosterCapacityResolution(maximumPokemonCount: maximumPokemonCount), let encounter = pendingEncounter else { return }
-        battle = BattleState(wild: encounter.pokemon, log: L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": PokemonDisplayName.name(for: encounter.pokemon.name)]))
+        battle = BattleState(wild: encounter.pokemon, log: L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": PokemonDisplayName.name(of: encounter.pokemon)]))
         battle?.experienceParticipantIDs = activeID.map { Set([$0]) } ?? []
         pendingEncounter = nil
     }
@@ -303,7 +308,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         let power = pokemon[index].moves[slot].power
         let damage = max(1, (2 * level / 5 + 2) * power / 50 + 2)
         battle.wild.hp = max(0, battle.wild.hp - damage)
-        battle.log = L10n.t("{pokemon}의 {move}!", ["pokemon": PokemonDisplayName.name(for: pokemon[index].name), "move": MoveDisplayName.name(for: pokemon[index].moves[slot])])
+        battle.log = L10n.t("{pokemon}의 {move}!", ["pokemon": PokemonDisplayName.name(of: pokemon[index]), "move": MoveDisplayName.name(for: pokemon[index].moves[slot])])
         if battle.wild.hp == 0 {
             money += max(50, battle.wild.progression.profile.level * 20)
             battle.log = "Victory! The wild Pokémon fainted."
@@ -332,18 +337,21 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             caught.hp = caught.maxHP
             if pokemon.count < maximumPokemonCount {
                 pokemon.append(caught)
+                nicknameOfferID = caught.id
             } else if storeCaptured(caught) == nil {
                 pendingCapturedPokemon = caught
+            } else {
+                nicknameOfferID = caught.id
             }
             money += max(50, caught.progression.profile.level * 20)
             self.battle = nil
             lastResolvedAt = now
             message = pokemon.count == maximumPokemonCount && pendingCapturedPokemon != nil
-                ? L10n.t("{pokemon|을/를} 잡았다! 함께하려면 포켓몬 한 마리를 놓아주세요.", ["pokemon": PokemonDisplayName.name(for: caught.name)])
-                : L10n.t("{ball|으로/로} {pokemon|을/를} 잡았다!", ["ball": ball.displayName, "pokemon": PokemonDisplayName.name(for: caught.name)])
+                ? L10n.t("{pokemon|을/를} 잡았다! 함께하려면 포켓몬 한 마리를 놓아주세요.", ["pokemon": PokemonDisplayName.name(of: caught)])
+                : L10n.t("{ball|으로/로} {pokemon|을/를} 잡았다!", ["ball": ball.displayName, "pokemon": PokemonDisplayName.name(of: caught)])
             return resolution
         }
-        battle.log = L10n.t("{ball|이/가} {shakes}번 흔들렸다. {pokemon|이/가} 볼에서 나왔다!", ["ball": ball.displayName, "shakes": "\(resolution.shakes)", "pokemon": PokemonDisplayName.name(for: battle.wild.name)])
+        battle.log = L10n.t("{ball|이/가} {shakes}번 흔들렸다. {pokemon|이/가} 볼에서 나왔다!", ["ball": ball.displayName, "shakes": "\(resolution.shakes)", "pokemon": PokemonDisplayName.name(of: battle.wild)])
         if resolveOpponentTurn(&battle, activeIndex: index, now: now) { return resolution }
         self.battle = battle
         return resolution
@@ -353,7 +361,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         if let pending = pendingCapturedPokemon {
             if id == pending.id {
                 pendingCapturedPokemon = nil
-                message = L10n.t("새로 잡은 {pokemon|을/를} 놓아주었다.", ["pokemon": PokemonDisplayName.name(for: pending.name)])
+                message = L10n.t("새로 잡은 {pokemon|을/를} 놓아주었다.", ["pokemon": PokemonDisplayName.name(of: pending)])
                 return
             }
             guard pokemon.count == maximumPokemonCount,
@@ -362,7 +370,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             pokemon.append(pending)
             if activeID == released.id { activeID = pending.id }
             pendingCapturedPokemon = nil
-            message = L10n.t("{pokemon|을/를} 놓아주고 {pokemon2|과/와} 함께하기로 했다.", ["pokemon": PokemonDisplayName.name(for: released.name), "pokemon2": PokemonDisplayName.name(for: pending.name)])
+            message = L10n.t("{pokemon|을/를} 놓아주고 {pokemon2|과/와} 함께하기로 했다.", ["pokemon": PokemonDisplayName.name(of: released), "pokemon2": PokemonDisplayName.name(of: pending)])
             return
         }
 
@@ -371,7 +379,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
               let index = pokemon.firstIndex(where: { $0.id == id }) else { return }
         let released = pokemon.remove(at: index)
         if activeID == released.id { activeID = pokemon.first?.id }
-        message = L10n.t("{pokemon|을/를} 놓아주었다.", ["pokemon": PokemonDisplayName.name(for: released.name)])
+        message = L10n.t("{pokemon|을/를} 놓아주었다.", ["pokemon": PokemonDisplayName.name(of: released)])
     }
 
     public mutating func resolveVictory(capture: Bool, now: Date = Date()) {
@@ -644,7 +652,7 @@ extension TrainerGame {
         legendaryEncounterCount = uncaught.isEmpty || category == "L" ? 0 : legendaryEncounterCount + 1
         pendingEncounter = WildEncounter(pokemon: wild, createdAt: now, analyticsID: UUID())
         encounterXP = 0; encounterProgressRemainder = 0
-        message = L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": PokemonDisplayName.name(for: wild.name)])
+        message = L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": PokemonDisplayName.name(of: wild)])
         return true
     }
 
@@ -658,7 +666,7 @@ extension TrainerGame {
             battle?.localRandomState = seed
             battle?.rulesVersion = "local-battle-v1"
             if let wild = battle?.wild {
-                message = L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": PokemonDisplayName.name(for: wild.name)])
+                message = L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": PokemonDisplayName.name(of: wild)])
                 battle?.log = message
             }
             if var current = battle {
@@ -715,7 +723,7 @@ extension TrainerGame {
             if let oldIndex = pokemon.firstIndex(where: { $0.id == activeID }), LocalAbilityLifecycle.effective(pokemon[oldIndex], conditions: current.playerConditions ?? [:]) == "natural-cure" { pokemon[oldIndex].status = nil }
             if !batonPass, let outgoing = active, outgoing.hp > 0 {
                 onStep(.init(player: outgoing, opponent: current.wild,
-                    message: L10n.t("잘했어! {pokemon}, 돌아와!", ["pokemon": PokemonDisplayName.name(for: outgoing.name)]), gymID: current.gym?.gymId,
+                    message: L10n.t("잘했어! {pokemon}, 돌아와!", ["pokemon": PokemonDisplayName.name(of: outgoing)]), gymID: current.gym?.gymId,
                     pokemonTransition: .init(kind: .recall, isPlayer: true, ball: outgoing.captureBall ?? .pokeBall)))
             }
             if let oldIndex = pokemon.firstIndex(where: { $0.id == activeID }) { pokemon[oldIndex].restoreTemporaryBattleForm() }
@@ -730,7 +738,7 @@ extension TrainerGame {
             current.playerConditions = batonPass ? LocalAdvancedControlEffects.afterBatonPass(current.playerConditions) : LocalMoveEffects.afterSwitch(current.playerConditions)
             if healingWish { current.playerConditions?["healing-wish"] = 1 }
             pokemon[index].battleSubstitute = current.playerConditions?["substitute-hp"] != nil
-            current.log = L10n.t("{pokemon}, 나와라!", ["pokemon": PokemonDisplayName.name(for: pokemon[index].name)])
+            current.log = L10n.t("{pokemon}, 나와라!", ["pokemon": PokemonDisplayName.name(of: pokemon[index])])
             onStep(.init(player:pokemon[index],opponent:current.wild,message:current.log,gymID:current.gym?.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: true, ball: pokemon[index].captureBall ?? .pokeBall)))
             applyLocalEntry(to:index,in:&current,onStep:onStep)
             if pokemon[index].hp > 0, !forced || batonPass && !batonOpponentActed {
@@ -787,6 +795,7 @@ extension TrainerGame {
                 if pokemon.count < Self.maximumPokemonCount { pokemon.append(current.wild) }
                 else if let stored = storeCaptured(current.wild) { transfer = stored }
                 else { pendingCapturedPokemon = current.wild }
+                if pendingCapturedPokemon?.id != current.wild.id { nicknameOfferID = current.wild.id }
                 if let dex = current.wild.serverStats?.dexNumber, !caughtSpecies.contains(dex) {
                     caughtSpecies.append(dex)
                     onStep(.init(player: pokemon[index], opponent: current.wild,
@@ -819,7 +828,7 @@ extension TrainerGame {
                 guard battle == nil, let moveSlot, pokemon[index].moves[moveSlot].applyPPUp() else { return }
                 _ = inventory.consume(value)
             } else { guard applyRecoveryItem(value, to: index, moveSlot: moveSlot) else { return } }
-            message = L10n.t("{pokemon}에게 {item|을/를} 사용했다!", ["pokemon": PokemonDisplayName.name(for: pokemon[index].name), "item": value.displayName])
+            message = L10n.t("{pokemon}에게 {item|을/를} 사용했다!", ["pokemon": PokemonDisplayName.name(of: pokemon[index]), "item": value.displayName])
             if var current = battle, let activeIndex = pokemon.firstIndex(where: { $0.id == activeID }) {
                 current.log = message
                 prepareLocalBattleContext(&current)
@@ -932,7 +941,7 @@ extension TrainerGame {
         registerActiveExperienceParticipant(in: &battle)
         let participantIDs = battle.experienceParticipantIDs ?? []
         let participants = pokemon.indices.filter { pokemon[$0].hp > 0 && participantIDs.contains(pokemon[$0].id) }
-        let defeatedName = PokemonDisplayName.name(for: battle.wild.name)
+        let defeatedName = PokemonDisplayName.name(of: battle.wild)
         onStep(.init(player: active, opponent: battle.wild, message: L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": defeatedName]), gymID: battle.gym?.gymId, faintedSideIsPlayer: false))
         guard let dex = battle.wild.serverStats?.dexNumber ?? KantoSpecies.species(named: battle.wild.name)?.dexNumber else { return }
         let amount = BattleExperiencePolicy.share(defeatedDex: dex, level: battle.wild.progression.profile.level, isTrainer: battle.gym != nil, participants: participants.count)
@@ -940,7 +949,7 @@ extension TrainerGame {
             var initialRecipient = pokemon[index]
             initialRecipient.restoreTemporaryBattleForm()
             guard let award = pokemon[index].grantBattleExperience(amount: amount), let displayedActive = self.active else { continue }
-            let name = PokemonDisplayName.name(for: pokemon[index].name)
+            let name = PokemonDisplayName.name(of: pokemon[index])
             func recipient(at level: Int, experience: Int) -> GamePokemon {
                 var snapshot = pokemon[index]
                 snapshot.restoreTemporaryBattleForm()
@@ -1035,7 +1044,7 @@ extension TrainerGame {
             activeID = pokemon[next].id
             current.playerStages = [:]; current.playerConditions = LocalMoveEffects.afterSwitch(current.playerConditions)
             registerActiveExperienceParticipant(in: &current)
-            onStep(.init(player: pokemon[next],opponent:current.wild,message:L10n.t("{pokemon}, 나와라!", ["pokemon": PokemonDisplayName.name(for:pokemon[next].name)]),gymID:current.gym?.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: true, ball: pokemon[next].captureBall ?? .pokeBall)))
+            onStep(.init(player: pokemon[next],opponent:current.wild,message:L10n.t("{pokemon}, 나와라!", ["pokemon": PokemonDisplayName.name(of: pokemon[next])]),gymID:current.gym?.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: true, ball: pokemon[next].captureBall ?? .pokeBall)))
             applyLocalEntry(to:next,in:&current,onStep:onStep)
         }
         if opponentForced || opponentBaton, var gym = current.gym {
@@ -1055,7 +1064,7 @@ extension TrainerGame {
             current.experienceParticipantIDs = current.experienceParticipantsByOpponent?[current.wild.id] ?? []
             registerActiveExperienceParticipant(in: &current)
             current.wild.battleSubstitute = current.opponentConditions?["substitute-hp"] != nil
-            current.log = L10n.t("{pokemon|이/가} 나왔다!", ["pokemon": PokemonDisplayName.name(for:current.wild.name)])
+            current.log = L10n.t("{pokemon|이/가} 나왔다!", ["pokemon": PokemonDisplayName.name(of: current.wild)])
             if let active { onStep(.init(player:active,opponent:current.wild,message:current.log,gymID:gym.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: false, ball: current.wild.captureBall ?? .pokeBall))) }
             applyLocalOpponentEntry(&current,onStep:onStep)
         }
@@ -1074,7 +1083,7 @@ extension TrainerGame {
             onStep(.init(player: outgoing, opponent: current.wild, message: text, gymID: gymID, defeatStage: stage))
         }
         onStep(.init(player: outgoing, opponent: current.wild,
-            message: L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(for: outgoing.name)]),
+            message: L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(of: outgoing)]),
             gymID: gymID, faintedSideIsPlayer: true))
         page(L10n.t("더 이상 싸울 수 있는 포켓몬이 없다!"))
         let loss = LocalDefeatPolicy.moneyLoss(highestLevel: pokemon.map { $0.progression.profile.level }.max() ?? 1,
@@ -1127,7 +1136,7 @@ extension TrainerGame {
             return
         }
         if active.hp <= 0, pokemon.contains(where: { $0.hp > 0 }) {
-            onStep(.init(player:active,opponent:current.wild,message:L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(for:active.name)]),gymID:current.gym?.gymId,faintedSideIsPlayer:true))
+            onStep(.init(player:active,opponent:current.wild,message:L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(of: active)]),gymID:current.gym?.gymId,faintedSideIsPlayer:true))
             if current.wild.hp > 0 {
                 current.pendingPlayerSwitch = "faint"; current.gym?.awaitingSwitch = true
                 battle = current
@@ -1145,7 +1154,7 @@ extension TrainerGame {
                 let healingWish = current.opponentConditions?["healing-wish"] != nil
                 current.wild = gym.remainingOpponents.removeFirst()
                 current.gym = gym; current.opponentStages = [:]; current.opponentConditions = LocalMoveEffects.afterSwitch(current.opponentConditions)
-                current.log = L10n.t("{pokemon|이/가} 나왔다!", ["pokemon": PokemonDisplayName.name(for: current.wild.name)])
+                current.log = L10n.t("{pokemon|이/가} 나왔다!", ["pokemon": PokemonDisplayName.name(of: current.wild)])
                 if healingWish { current.opponentConditions?["healing-wish"] = 1 }
                 onStep(.init(player:active,opponent:current.wild,message:current.log,gymID:gym.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: false, ball: current.wild.captureBall ?? .pokeBall)))
                 applyLocalOpponentEntry(&current,onStep:onStep)
@@ -1205,7 +1214,7 @@ extension TrainerGame {
     }
 
     static func transferMessage(_ pet: GamePokemon, box: Int, previous: Int, storage: PokemonStorage) -> String {
-        let name = PokemonDisplayName.name(for: pet.name)
+        let name = PokemonDisplayName.name(of: pet)
         return box == previous
             ? L10n.t("{pokemon|은/는}\n{box|으로/로} 전송되었다!", ["pokemon": name, "box": storage.name(of: box)])
             : L10n.t("{previous|이/가} 가득 차서\n{pokemon|은/는} {box|으로/로} 전송되었다!", ["previous": storage.name(of: previous), "pokemon": name, "box": storage.name(of: box)])
@@ -1231,6 +1240,29 @@ extension TrainerGame {
     public mutating func selectBox(_ index: Int) {
         guard (0..<PokemonStorage.boxCount).contains(index) else { return }
         storage.currentBox = index
+    }
+
+    /// Sets or clears (empty text) the nickname of a party or PC Pokémon. Answers a pending nickname question.
+    @discardableResult
+    public mutating func renamePokemon(_ id: UUID, to text: String) -> StorageRejection? {
+        guard battle == nil else { return .inBattle }
+        if let index = pokemon.firstIndex(where: { $0.id == id }) {
+            pokemon[index].nickname = PokemonNickname.normalized(text, species: pokemon[index].name)
+        } else if let box = storage.boxes.firstIndex(where: { $0.slots.contains { $0?.id == id } }),
+                  let slot = storage.boxes[box].slots.firstIndex(where: { $0?.id == id }),
+                  var stored = storage.boxes[box].slots[slot] {
+            stored.nickname = PokemonNickname.normalized(text, species: stored.name)
+            storage.boxes[box].slots[slot] = stored
+        } else {
+            return .invalid
+        }
+        if nicknameOfferID == id { nicknameOfferID = nil }
+        return nil
+    }
+
+    /// "No" to the nickname question after a catch.
+    public mutating func dismissNicknameOffer() {
+        nicknameOfferID = nil
     }
 
     /// HGSS NAME: trimmed, cut to 8 characters; an empty name restores the default.

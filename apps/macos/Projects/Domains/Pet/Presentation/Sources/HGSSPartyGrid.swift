@@ -38,7 +38,7 @@ struct HGSSPartyCard<Sprite: View>: View {
             HGSSPartyBouncingIcon(selected: isSelected, hp: pokemon.hp,
                 maximumHP: pokemon.maxHP, hasStatus: pokemon.status != nil, icon: sprite)
                 .offset(x: 32, y: 0)
-            Text(PokemonDisplayName.name(for: pokemon.name)).font(HGSS.font(22))
+            Text(PokemonDisplayName.name(of: pokemon)).font(HGSS.font(22))
                 .lineLimit(1).minimumScaleFactor(0.75)
                 .shadow(color: .black.opacity(0.65), radius: 0, x: 2, y: 2)
                 .frame(width: 142, alignment: .leading).offset(x: 92, y: 20)
@@ -84,7 +84,7 @@ struct HGSSPartyCard<Sprite: View>: View {
         .accessibilityElement(children: .ignore)
         .contentShape(Rectangle())
         .accessibilityLabel(L10n.t("{pokemon}, 레벨 {level}, HP {hp}/{maxHP}, {status}", [
-                "pokemon": PokemonDisplayName.name(for: pokemon.name), "level": "\(pokemon.progression.profile.level)",
+                "pokemon": PokemonDisplayName.name(of: pokemon), "level": "\(pokemon.progression.profile.level)",
                 "hp": "\(pokemon.hp)", "maxHP": "\(pokemon.maxHP)",
                 "status": pokemon.hp <= 0 ? L10n.t("기절") : pokemon.status?.displayName ?? L10n.t("정상"),
             ]) + (isActive ? L10n.t(", 대표 포켓몬") : "") + (isSwapSource ? L10n.t(", 이동할 포켓몬") : ""))

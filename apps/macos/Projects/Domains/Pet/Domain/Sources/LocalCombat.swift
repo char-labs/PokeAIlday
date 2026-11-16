@@ -314,7 +314,7 @@ enum LocalCombat {
                     guard delta != 0 else { continue }
                     if executedMove?.damageClass == "status" { moveAnimationAllowed = true }
                     let change = LocalBattleStatChange(isPlayer: ownSide ? playerActs : !playerActs, stat: stat, amount: delta)
-                    let displayName = PokemonDisplayName.name(for: ownSide ? user.name : target.name)
+                    let displayName = PokemonDisplayName.name(of: ownSide ? user : target)
                     onStatChange(logs.count, change)
                     logs.append(change.message(pokemon: displayName))
                 }
@@ -755,7 +755,7 @@ enum LocalCombat {
                         if rule.selfStats { ownStages[change.stat] = after }
                         else { targetStages[change.stat] = after }
                         if before == after, move.damageClass == "status", handler != "swagger" {
-                            let displayName = PokemonDisplayName.name(for: rule.selfStats ? user.name : target.name)
+                            let displayName = PokemonDisplayName.name(of: rule.selfStats ? user : target)
                             let values: KeyValuePairs<String, String> = ["pokemon": displayName, "stat": LocalBattleStatChange.name(change.stat)]
                             logs.append(change.change > 0 ? L10n.t("{pokemon}의 {stat|이/가} 더 이상 올라가지 않는다!", values)
                                                           : L10n.t("{pokemon}의 {stat|이/가} 더 이상 떨어지지 않는다!", values))

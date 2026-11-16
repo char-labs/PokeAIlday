@@ -3,7 +3,7 @@ import Foundation
 /// HGSS status subscripts/msg0197. Korean is semantic localization, not verified Korean-ROM text.
 enum LocalStatusEffect {
     static func name(_ pokemon: GamePokemon, isPlayer: Bool, wild: Bool) -> String {
-        let name = PokemonDisplayName.name(for: pokemon.name)
+        let name = PokemonDisplayName.name(of: pokemon)
         if isPlayer { return name }
         return wild ? L10n.t("야생 {pokemon}", ["pokemon": name]) : L10n.t("상대 {pokemon}", ["pokemon": name])
     }

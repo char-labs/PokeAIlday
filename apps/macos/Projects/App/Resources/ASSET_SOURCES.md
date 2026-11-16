@@ -105,3 +105,9 @@ Original Pokémon graphics belong to their respective rights holders.
 ## Compact badge case artwork (2026-11-09)
 
 Eight Kanto badge illustrations from [PokeAPI/sprites](https://github.com/PokeAPI/sprites/tree/1b3b7c0a538dd2226ae08d0d2f8955125075bbd4/sprites/badges), pinned commit `1b3b7c0a538dd2226ae08d0d2f8955125075bbd4`, numbered1–8. These are badge illustrations, not claimed HGSS-native sprite exports. Original PNGs are preserved; runtime scales them to32points. `MenuUIIcons/GymBadgeIcons.json` records source IDs, dimensions and SHA256. Reproduce with `python3 scripts/import-gym-badge-icons.py`.
+
+## HGSS naming screen (2026-11-16)
+
+- `HGSSNamingArtwork/`: the HGSS naming screen exported by `scripts/export-hgss-naming-artwork.py` from pret/pokeheartgold at the pinned commit: `files/data/namein` (frame, keyboard boards, OBJ sprites and animation sequences), `files/a/0/3/8` (user window frame 0), `files/graphic/font` (system font glyphs and message palette 8) and `src/naming_screen.c` (layout, colours, cursor rules). `naming-artwork-manifest.json` records every image hash, sequence timing and text colour.
+- The Korean release's tab and button labels (가 · ABC · 1/?, DEL · END) are redrawn on the US sprites in their own outline style; the Korean ROM graphics are not public. Hangul glyphs use Galmuri.
+- Generated and git-ignored like the other HGSS artwork; distributed through `private-assets`.

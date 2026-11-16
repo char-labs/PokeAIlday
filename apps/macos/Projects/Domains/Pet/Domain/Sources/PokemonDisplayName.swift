@@ -1,6 +1,11 @@
 import Foundation
 
 public enum PokemonDisplayName {
+    /// One Pokémon's name: its nickname, or the species name in `language`.
+    public static func name(of pokemon: GamePokemon, language: AppLanguage = L10n.language) -> String {
+        pokemon.nickname ?? name(for: pokemon.name, language: language)
+    }
+
     public static func name(for species: String, language: AppLanguage = L10n.language) -> String {
         guard let number = KantoSpecies.species(named: species)?.dexNumber else { return species }
         if GameText.isTranslated(language) { return GameText.species(dexNumber: number, language: language) ?? species }

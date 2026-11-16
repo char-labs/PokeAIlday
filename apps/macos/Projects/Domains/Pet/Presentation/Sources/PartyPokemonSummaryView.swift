@@ -97,7 +97,7 @@ struct PartyPokemonSummaryView: View {
         .font(HGSS.text())
         .foregroundStyle(Self.ink)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(L10n.t("{pokemon} 상태", ["pokemon": PokemonDisplayName.name(for: pokemon.name)]))
+        .accessibilityLabel(L10n.t("{pokemon} 상태", ["pokemon": PokemonDisplayName.name(of: pokemon)]))
         .overlay {
             if let inspectedMove {
                 MoveInformationPanel(move: inspectedMove, onClose: { self.inspectedMove = nil })
@@ -312,7 +312,7 @@ struct PartyPokemonSummaryView: View {
             // Name plate DS (157…255, 31…60): ball, name and gender over the Lv. line.
             HStack(spacing: 6) {
                 HGSSBallMark(pixelScale: 2).frame(width: 24, height: 24)
-                label(PokemonDisplayName.name(for: pokemon.name), color: .white, shadow: Self.labelShadow)
+                label(PokemonDisplayName.name(of: pokemon), color: .white, shadow: Self.labelShadow)
                 Spacer(minLength: 0)
                 if pokemon.gender != .genderless {
                     Text(pokemon.gender == .female ? "♀" : "♂").font(HGSS.text())
@@ -405,7 +405,7 @@ struct PartyPokemonSummaryView: View {
                     if member.id == pokemon.id { Rectangle().stroke(Self.cursor, lineWidth: 4).padding(-2) }
                 }
                 .offset(x: slot.minX, y: slot.minY)
-                .accessibilityLabel(PokemonDisplayName.name(for: member.name))
+                .accessibilityLabel(PokemonDisplayName.name(of: member))
                 .accessibilityAddTraits(member.id == pokemon.id ? .isSelected : [])
             }
             actionButton(L10n.t("회복"), rect: Self.heal, index: 1, action: onHeal)

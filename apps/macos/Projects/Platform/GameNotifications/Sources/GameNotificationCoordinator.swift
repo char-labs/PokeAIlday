@@ -50,7 +50,7 @@ public final class GameNotificationCoordinator: ObservableObject {
         }.keys))
         var signals: [String: (GameNotificationRoute.Kind, UUID, String, String)] = [:]
         for pokemon in game.pokemon {
-            let name = PokemonDisplayName.name(for: pokemon.name)
+            let name = PokemonDisplayName.name(of: pokemon)
             if let evolution = pokemon.progression.pendingEvolution {
                 let id = "evolution-\(pokemon.id)-\(evolution.targetSpeciesName)-\(evolution.level)"
                 signals[id] = (.evolution, pokemon.id, L10n.t("어라? 몸이 반짝이고 있어요!"), L10n.t("{name|이/가} 진화를 하고 싶어요! 새로운 모습이 궁금하지 않나요?", ["name": name]))

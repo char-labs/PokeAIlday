@@ -8,7 +8,7 @@ enum LocalAdvancedControlEffects {
                       own: inout [String:Int], other: inout [String:Int],
                       ownStages: inout [String:Int], otherStages: inout [String:Int],
                       random: inout LocalBattleRandom, logs: inout [String], trainerBattle: Bool = false, onFailure: () -> Void = {}) -> Bool {
-        let name = PokemonDisplayName.name(for: target.name)
+        let name = PokemonDisplayName.name(of: target)
         func failed() { onFailure(); logs.append(L10n.t("그러나 실패했다!")) }
         switch id {
         case 18,46:
@@ -48,7 +48,7 @@ enum LocalAdvancedControlEffects {
             guard own["substitute-hp"] == nil, user.hp > cost else { failed(); return true }
             user.hp -= cost; own["substitute-hp"] = cost; user.battleSubstitute = true
             own.removeValue(forKey: "trap")
-            logs.append(L10n.t("{pokemon|은/는} 분신을 만들었다!", ["pokemon": PokemonDisplayName.name(for: user.name)]))
+            logs.append(L10n.t("{pokemon|은/는} 분신을 만들었다!", ["pokemon": PokemonDisplayName.name(of: user)]))
         case 170,199:
             guard own["lock-on"] == nil else { failed(); return true }
             own["lock-on"] = 2
@@ -124,7 +124,7 @@ enum LocalAdvancedControlEffects {
 
     static func endTurn(_ pet: inout GamePokemon, conditions: inout [String:Int],
                         random: inout LocalBattleRandom, logs: inout [String], weather: String? = nil, uproar: Bool = false) {
-        let name = PokemonDisplayName.name(for: pet.name)
+        let name = PokemonDisplayName.name(of: pet)
         if pet.status != .sleep { conditions.removeValue(forKey: "nightmare") }
         if pet.hp > 0, pet.ability?.identifier != "magic-guard" {
             for key in ["nightmare","curse"] where conditions[key] != nil {
@@ -163,7 +163,7 @@ enum LocalAdvancedControlEffects {
     static func enter(_ pet: inout GamePokemon, side: inout [String:Int], logs: inout [String]) {
         let grounded = LocalAdvancedSupportEffects.grounded(pet,conditions:side)
         guard grounded else { return }
-        let name = PokemonDisplayName.name(for: pet.name)
+        let name = PokemonDisplayName.name(of: pet)
         if let layers = side["spikes"], pet.ability?.identifier != "magic-guard" {
             let divisor = layers >= 3 ? 4 : layers == 2 ? 6 : 8
             pet.hp = max(0,pet.hp - max(1,pet.maxHP / divisor))

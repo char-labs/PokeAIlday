@@ -7,7 +7,7 @@ enum LocalMoveEffects {
     }
 
     static func canAct(_ pet: inout GamePokemon, conditions: inout [String: Int], random: inout LocalBattleRandom, logs: inout [String], sleepingMove: Bool = false, onConfusion: (Int) -> Void = { _ in }) -> Bool {
-        let name = PokemonDisplayName.name(for: pet.name)
+        let name = PokemonDisplayName.name(of: pet)
         conditions["acted"] = 1
         if conditions.removeValue(forKey: "recharge") != nil { logs.append(L10n.t("{name|은/는} 반동으로 움직일 수 없다!", ["name": name])); return false }
         if conditions["flinch"] != nil { logs.append(L10n.t("{name|은/는} 풀이 죽어서 움직일 수 없다!", ["name": name])); return false }
@@ -53,7 +53,7 @@ enum LocalMoveEffects {
         switch rule.handler {
         case "leech-seed":
             if LocalBattleCatalog.types(target).contains("grass") || other["leech-seed"] != nil { failed() }
-            else { other["leech-seed"] = 1; logs.append(L10n.t("{pokemon}에게 씨가 심어졌다!", ["pokemon": PokemonDisplayName.name(for: target.name)])) }
+            else { other["leech-seed"] = 1; logs.append(L10n.t("{pokemon}에게 씨가 심어졌다!", ["pokemon": PokemonDisplayName.name(of: target)])) }
         case "light-screen", "reflect":
             if own[rule.handler] != nil { failed() }
             else { own[rule.handler] = 5; logs.append(rule.handler == "reflect" ? L10n.t("리플렉터로 물리 공격에 강해졌다!") : L10n.t("빛의장막으로 특수 공격에 강해졌다!")) }
@@ -102,7 +102,7 @@ enum LocalMoveEffects {
     }
 
     static func residual(_ pet: inout GamePokemon, recipient: inout GamePokemon, conditions: inout [String: Int], logs: inout [String]) {
-        let name = PokemonDisplayName.name(for: pet.name)
+        let name = PokemonDisplayName.name(of: pet)
         if pet.status != .poison { conditions.removeValue(forKey: "toxic") }
         if pet.hp > 0, conditions["leech-seed"] != nil, recipient.hp > 0, pet.ability?.identifier != "magic-guard" {
             let damage = min(pet.hp, max(1, pet.maxHP / 8)); pet.hp -= damage
@@ -162,7 +162,7 @@ enum LocalMoveEffects {
 
     private static func weatherEffect(_ pet: inout GamePokemon, kind: String) -> String? {
         guard pet.hp > 0 else { return nil }
-        let name = PokemonDisplayName.name(for: pet.name)
+        let name = PokemonDisplayName.name(of: pet)
         if ["rain", "sun"].contains(kind) {
             guard pet.ability?.identifier == "dry-skin" else { return nil }
             if kind == "rain" {

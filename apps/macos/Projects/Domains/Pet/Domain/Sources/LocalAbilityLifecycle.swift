@@ -11,7 +11,7 @@ enum LocalAbilityLifecycle {
         var ability = user.ability?.identifier
         if ability == "trace", let other = target.ability, other.identifier != "trace" {
             own["traced-ability"] = other.abilityId; ability = other.identifier
-            logs.append(L10n.t("{pokemon|은/는} {other|을/를} 트레이스했다!", ["pokemon": PokemonDisplayName.name(for: user.name), "other": other.localizedName]))
+            logs.append(L10n.t("{pokemon|은/는} {other|을/를} 트레이스했다!", ["pokemon": PokemonDisplayName.name(of: user), "other": other.localizedName]))
         }
         if ability == "intimidate", !LocalAbilityEffects.preventsDrop("attack", ability: target.ability?.identifier) {
             otherStages["attack"] = max(-6, otherStages["attack", default: 0] - 1)
@@ -80,7 +80,7 @@ enum LocalAbilityLifecycle {
         if ability == "hydration" && weather == "rain" || ability == "shed-skin" && random.next(10) < 3 {
             pet.status = nil
             conditions.removeValue(forKey: "sleep"); conditions.removeValue(forKey: "toxic")
-            logs.append(L10n.t("{pokemon}의 상태가 회복되었다!", ["pokemon": PokemonDisplayName.name(for: pet.name)]))
+            logs.append(L10n.t("{pokemon}의 상태가 회복되었다!", ["pokemon": PokemonDisplayName.name(of: pet)]))
         }
     }
 

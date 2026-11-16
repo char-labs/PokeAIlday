@@ -161,7 +161,7 @@ struct HGSSGymChallengeView: View {
         } else if let active = game.active {
             let level = active.progression.profile.level
             let behind = level < ace
-            Text(L10n.t("대표 {pokemon} Lv.{level}", ["pokemon": PokemonDisplayName.name(for: active.name), "level": "\(level)"]))
+            Text(L10n.t("대표 {pokemon} Lv.{level}", ["pokemon": PokemonDisplayName.name(of: active), "level": "\(level)"]))
                 .font(HGSS.font(12, bold: behind)).foregroundStyle(behind ? HGSS.coral : HGSS.ink)
                 .help(behind ? L10n.t("관장의 가장 강한 포켓몬보다 레벨이 낮아요.") : "")
         }
