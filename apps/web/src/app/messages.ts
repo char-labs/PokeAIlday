@@ -219,7 +219,8 @@ const en: SiteCopy = {
   faqOfficialAnswer:
     "PokeAIlday is an unofficial, non-profit fan project. It generates no revenue from advertising, sales, in-app purchases, donations, or any other source. All related trademarks and copyrights belong to their respective owners.",
   downloadDmg: "Download macOS DMG",
-  downloadAvailableNote: "v0.1.10 · macOS 14 or later · Apple Silicon and Intel",
+  downloadAvailableNote:
+    "v0.1.10 · macOS 14 or later · Apple Silicon and Intel",
   downloadTitle: "Your first Pokémon is on its way",
   downloadBody: "We’re getting the Mac installer ready.",
   downloadNews:
