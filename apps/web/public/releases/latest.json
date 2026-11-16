@@ -1,18 +1,18 @@
 {
-  "version": "0.1.10",
-  "build": 12,
+  "version": "0.1.11",
+  "build": 13,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "포켓몬에게 닉네임을 지어 줄 수 있고, 레벨이 올라 진화할 때 원작 진화 장면이 바로 나옵니다. 펫 아래에 이름과 경험치가 보이고, 야생 포켓몬 느낌표가 포켓몬 가까이에 뜹니다.",
-    "en": "Adds Pokémon nicknames, opens the original evolution scene right after a level-up, shows your pet's name and EXP below it, and floats the wild Pokémon alert close to your pet."
+    "ko": "파티에서 포켓몬을 고르고 '대표 펫으로'를 누르면 순서를 바꾸지 않고 대표 펫을 정할 수 있습니다.",
+    "en": "Pick a Pokémon in your party and choose Set Lead to make it your lead pet without changing the order."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.10/pokeAIlday.dmg",
-    "bytes": 39921792,
-    "sha256": "f410ec4db7e5058f44b1bbcf0da23042a677a0dbb43801c8eaaf3fbd84377bc2",
-    "edSignature": "lZDWY+IH3BG7VaYx/x9uytnOZvKeQ/MAJYqFB1CenQsuvd2kcjhCLddhSOiIPsljcpEV7DGvgJQ7yTXA/DT9Bg=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.11/pokeAIlday.dmg",
+    "bytes": 39330210,
+    "sha256": "fb0008945f7d24694fc87107fbea2eb2a7aba380fbe46f23d69edb6bcc0cf347",
+    "edSignature": "a3gj/XmaOCWg3ZkpLgJbGrdUhXwypXQ2x2f+ZZu9srJWSdZKqHjkAcwjx3H7a2bCXj8YKDIB0RzCT0BQ6fPpCA=="
   }
 }
