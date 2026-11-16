@@ -12,7 +12,13 @@ let project = Project(
             sources: ["Sources/**"],
             dependencies: [
                 .project(target: "PetDomain", path: "../Domain")
-            ]
+            ],
+            // The HGSS scenes are composited in software every frame. Unoptimized, one stat-stage
+            // frame took about 300 ms (11 ms with -O), so Debug builds optimize this module too.
+            settings: .settings(configurations: [
+                .debug(name: .debug, settings: ["SWIFT_OPTIMIZATION_LEVEL": "-O"]),
+                .release(name: .release),
+            ])
         ),
         .target(
             name: "PetPresentationTests",

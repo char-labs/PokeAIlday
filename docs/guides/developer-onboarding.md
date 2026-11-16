@@ -108,7 +108,7 @@ make web-build
 make macos-test
 ```
 
-앱을 실행하려면 `apps/macos`에서 `tuist generate --no-open`을 실행한 뒤 생성된 `PokeAIlday.xcworkspace`를 Xcode로 열고 `PokeAIlday` 스킴을 실행한다.
+앱을 실행하려면 `apps/macos`에서 `tuist generate --no-open`을 실행한 뒤 생성된 `PokeAIlday.xcworkspace`를 Xcode로 열고 `PokeAIlday` 스킴을 실행한다. `PetPresentation` 모듈은 장면을 프레임마다 소프트웨어로 합성하므로 Debug에서도 `-O`로 컴파일한다(최적화 없이는 연출이 느려진다). 이 모듈을 단계 실행으로 디버깅할 때는 `Projects/Domains/Pet/Presentation/Project.swift`의 설정을 잠시 빼고 다시 생성한다.
 현재 Makefile은 기본 Xcode 경로로 `/Applications/Xcode.app/Contents/Developer`를 사용한다.
 도구 버전은 각 패키지 설정과 잠금 파일을 기준으로 맞춘다.
 

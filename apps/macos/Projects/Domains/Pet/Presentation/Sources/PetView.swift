@@ -1371,35 +1371,41 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         if store.gymEntranceOpponentID == opponent.id, let badge = store.game.battle?.gym?.badge {
             let leader = GymLeaderTimeline(gymId: badge.rawValue, leaderName: badge.leaderName, reducedMotion: reduceMotion)
             do {
+                let clock = ContinuousClock(), start = clock.now
                 for tick in 0...leader.totalFrames {
                     try Task.checkCancellation()
+                    if FramePacing.passed(tick, last: leader.totalFrames, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
                     entranceFrame = canonicalBattleFrame(player: player, opponent: opponent)
                     gymLeaderFrame = leader.frame(at: tick)
-                    try await Task.sleep(for: .nanoseconds(16_666_667))
+                    try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667)))
                 }
             } catch { return }
             gymLeaderFrame = nil
             let duration = reduceMotion ? 0 : max(HGSSPokemonEntry.shared?.duration(pokemon: player, back: true) ?? 0,
                 HGSSPokemonEntry.shared?.duration(pokemon: opponent, back: false) ?? 0)
             do {
+                let clock = ContinuousClock(), start = clock.now
                 for tick in 0...duration {
                     try Task.checkCancellation()
+                    if FramePacing.passed(tick, last: duration, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
                     var value = canonicalBattleFrame(player: player, opponent: opponent)
                     if !reduceMotion { value.playerEntryTick = tick; value.opponentEntryTick = tick }
                     entranceFrame = value
-                    try await Task.sleep(for: .nanoseconds(16_666_667))
+                    try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667)))
                 }
             } catch { return }
             return
         }
         do {
+            let clock = ContinuousClock(), start = clock.now
             for frame in 0...timeline.totalFrames {
                 try Task.checkCancellation()
+                if FramePacing.passed(frame, last: timeline.totalFrames, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
                 var value = timeline.frame(at: frame)
                 value.weather = store.game.battle?.weather
                 value.weatherMotion = !reduceMotion
                 entranceFrame = value
-                try await Task.sleep(for: .nanoseconds(16_666_667))
+                try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(frame + 1) * 16_666_667)))
             }
         } catch { return }
         if !Task.isCancelled, awaitsLocalWildEntry, store.game.pendingEncounter?.pokemon.id == opponent.id {
@@ -1425,19 +1431,23 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
         let timeline = BattleTimeline(presentation, catalog: BattleAnimationCatalog.load(), reducedMotion: reduceMotion)
         do {
+            let clock = ContinuousClock(), start = clock.now
             for frame in 0...timeline.totalFrames {
                 try Task.checkCancellation()
+                if FramePacing.passed(frame, last: timeline.totalFrames, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
                 battleFrame = timeline.frame(at: frame)
-                try await Task.sleep(for: .nanoseconds(16_666_667))
+                try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(frame + 1) * 16_666_667)))
             }
             if let gymId = presentation.gymId, let badge = GymBadge(rawValue: gymId), store.game.battle == nil {
                 let won = store.game.gymProgress?.clearedBadges.contains(gymId) == true
                 let result = GymLeaderTimeline(gymId: gymId, leaderName: badge.leaderName,
                     reducedMotion: reduceMotion, result: won)
+                let clock = ContinuousClock(), start = clock.now
                 for tick in 0..<result.totalFrames {
                     try Task.checkCancellation()
+                    if FramePacing.passed(tick, last: result.totalFrames - 1, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
                     gymLeaderFrame = result.frame(at: tick)
-                    try await Task.sleep(for: .nanoseconds(16_666_667))
+                    try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667)))
                 }
             }
         } catch { /* Cancellation reconciles to the already committed server state. */ }
@@ -1615,6 +1625,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             let start = clock.now
             for tick in 0...timeline.duration {
                 guard !Task.isCancelled else { return }
+                if FramePacing.passed(tick, last: timeline.duration, clock: clock, start: start, nanoseconds: 33_333_333) { continue }
                 localPlaybackFrame = timeline.frame(at: tick)
                 do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 33_333_333))) } catch { return }
             }
@@ -1627,6 +1638,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             let start = clock.now
             for tick in 0...timeline.duration {
                 guard !Task.isCancelled else { return }
+                if FramePacing.passed(tick, last: timeline.duration, clock: clock, start: start, nanoseconds: 33_333_333) { continue }
                 localPlaybackFrame = timeline.frame(at: tick)
                 do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 33_333_333))) } catch { return }
             }
@@ -1640,6 +1652,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             let start = clock.now
             for tick in 0...timeline.duration {
                 guard !Task.isCancelled else { return }
+                if FramePacing.passed(tick, last: timeline.duration, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
                 localPlaybackFrame = timeline.frame(step: step, at: tick)
                 do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
             }
@@ -1654,6 +1667,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             let start = clock.now
             for tick in 0...timeline.duration {
                 guard !Task.isCancelled else { return }
+                if FramePacing.passed(tick, last: timeline.duration, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
                 localPlaybackFrame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
                 do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
             }
@@ -1670,6 +1684,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             let start = clock.now
             for tick in 0...timeline.duration {
                 guard !Task.isCancelled else { return }
+                if FramePacing.passed(tick, last: timeline.duration, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
                 localPlaybackFrame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
                 do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
             }
@@ -1684,6 +1699,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             let start = clock.now
             for tick in 0...timeline.duration {
                 guard !Task.isCancelled else { return }
+                if FramePacing.passed(tick, last: timeline.duration, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
                 localPlaybackFrame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
                 do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
             }
@@ -1698,6 +1714,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             let start = clock.now
             for tick in 0...LocalFaintFeedback.duration(reducedMotion: reduceMotion) {
                 guard !Task.isCancelled else { return }
+                if FramePacing.passed(tick, last: LocalFaintFeedback.duration(reducedMotion: reduceMotion), clock: clock, start: start, nanoseconds: 16_666_667) { continue }
                 localPlaybackFrame = LocalFaintFeedback.frame(player: step.player, opponent: step.opponent,
                     message: step.message, isPlayer: isPlayer, tick: tick, reducedMotion: reduceMotion)
                 do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
@@ -1713,6 +1730,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             let statStart = statClock.now
             for tick in 0..<timeline.duration {
                 guard !Task.isCancelled else { return }
+                if FramePacing.passed(tick, last: timeline.duration - 1, clock: statClock, start: statStart, nanoseconds: 16_666_667) { continue }
                 var frame = BattleAnimationFrame(player: step.player, opponent: step.opponent)
                 frame.message = step.message
                 frame.statStage = .init(isPlayer: change.isPlayer, direction: direction, frame: reduceMotion ? 18 : tick)
@@ -1736,6 +1754,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             let start = clock.now
             for tick in 0...timeline.duration {
                 guard !Task.isCancelled else { return }
+                if FramePacing.passed(tick, last: timeline.duration, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
                 localPlaybackFrame = LocalBattleExperiencePresentation.frame(step: step, tick: tick)
                 do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
             }
@@ -1774,6 +1793,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         let tickNanoseconds: Int64 = 33_333_333
         for tick in 0...(windup + effectFrames + 18) {
             guard !Task.isCancelled else { return }
+            if FramePacing.passed(tick, last: (windup + effectFrames + 18), clock: playbackClock, start: playbackStart, nanoseconds: tickNanoseconds) { continue }
             var frame = BattleAnimationFrame(player: step.player, opponent: step.opponent)
             let progress = min(1, max(0, Double(tick - windup - effectFrames) / 18))
             frame.player.hp = playerHP + Int(Double(step.player.hp - playerHP) * progress)
