@@ -9,7 +9,7 @@ public enum PetDisplayPreferences {
     static let panelZoomKey = "game-panel-zoom"
     static let panelTopLeftKey = "game-panel-top-left"
 
-    /// ⌘+/⌘− steps. 3× (432pt) is under half of a 14" MacBook Pro's usable height (~870pt of 982pt).
+    /// ⌘+/⌘− steps. 3× (432×468pt) is about half of a 14" MacBook Pro's usable height (~870pt of 982pt).
     public static let petScaleRange: ClosedRange<Double> = 0.5...3
     static let petScaleStep = 0.25
     /// Multiplier on the default panel scale (menu 0.625, battle 0.5): menu 0.5–1.5×, battle 0.4–1.2×.

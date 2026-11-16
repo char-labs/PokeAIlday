@@ -1,7 +1,7 @@
 import PetDomain
 import SwiftUI
 
-/// Small name and EXP bar drawn under the desktop pet, in the pet's unscaled 144pt surface.
+/// Small name and EXP bar drawn under the desktop pet, in the pet's unscaled surface.
 struct PetNameplate: View {
     let pokemon: GamePokemon
     let showsName: Bool
@@ -11,8 +11,9 @@ struct PetNameplate: View {
     static let barHeight: CGFloat = 5
     static let barWidth: CGFloat = 64
 
-    /// The desktop sprite sits this far below the surface centre.
-    static let spriteDrop: CGFloat = 8
+    /// The desktop sprite sits this far below the surface centre: 8pt plus the whole alert headroom
+    /// (half moves the centre, half the sprite), so the sprite keeps its distance from the bottom edge.
+    static let spriteDrop: CGFloat = 8 + PetSurfaceMetrics.alertHeadroom / 2
     static let footGap: CGFloat = 4
     static let bottomMargin: CGFloat = 2
 

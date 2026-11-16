@@ -147,11 +147,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                         .fill(.white.opacity(0.85))
                         .frame(width: 76, height: 76)
                         .blur(radius: 6)
+                        .offset(y: PetSurfaceMetrics.alertHeadroom / 2)
                     Circle()
                         .stroke(.white, lineWidth: 4)
                         .frame(width: 60, height: 60)
                         .scaleEffect(completionBurst ? 1.5 : 0.4)
                         .opacity(completionBurst ? 0 : 1)
+                        .offset(y: PetSurfaceMetrics.alertHeadroom / 2)
                 }
                 desktopPetSprite(pet)
                 PetNameplate(pokemon: pet, showsName: showsPetName, showsExperience: showsPetExperience)
@@ -162,7 +164,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                         .font(.system(size: 27, weight: .bold))
                         .foregroundStyle(.white)
                         .shadow(color: .mint, radius: 4)
-                        .offset(x: 32, y: -32)
+                        .offset(x: 32, y: -32 + PetSurfaceMetrics.alertHeadroom / 2)
                 }
             } else {
                 StarterInvitationView()
@@ -174,7 +176,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             } else if store.game.active?.hp ?? 0 > 0, store.game.pendingEncounter != nil {
                 encounterAlert
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(6)
+                    .padding(.top, HGSSFieldExclamation.inset.top)
+                    .padding(.trailing, HGSSFieldExclamation.inset.trailing)
             }
         }
         .frame(width: PetSurfaceMetrics.size(hasPokemon: store.game.active != nil).width,

@@ -153,7 +153,7 @@ HUD는 원작 OAM우선순위에 맞춰3D 파티클 앞에 그린다. 솔라빔 
 
 ### 요약·학습 화면과 펫 크기
 
-데스크톱 펫은120×112캔버스와144×144표면을 사용하며 진화 전후 면적 비율을 유지한다. 상태 화면은 데스크톱 축소율을 공유하지 않고 원본80px앞모습을160px이내로 표시한다. 진화 장면은 원작 HGSS 주 화면을 2배로 그린 512×384 캔버스 하나를 쓴다([진화 자료](../HGSS_EVOLUTION_REFERENCE.md)).
+데스크톱 펫은120×112캔버스와144×156표면(위쪽 12pt는 야생 출현 느낌표용 여백)을 사용하며 진화 전후 면적 비율을 유지한다. 상태 화면은 데스크톱 축소율을 공유하지 않고 원본80px앞모습을160px이내로 표시한다. 진화 장면은 원작 HGSS 주 화면을 2배로 그린 512×384 캔버스 하나를 쓴다([진화 자료](../HGSS_EVOLUTION_REFERENCE.md)).
 
 기술 교체는 HGSS원본NARC162map10의5행 배경·좌표를 사용한다. 안내/확인은 기존 화면 위 하단 대화창과 예/아니요 메뉴로 표시한다. 저장에 반영된 변경만 잊기/배우기 완료 페이지로 알리고, 다음 학습 대기는 완료 안내 이후에 표시한다. [설계·검증](../specs/2026-11-07-summary-learning-layout.md).
 
@@ -227,7 +227,7 @@ The shared forced-action policy extends Fight's click/Enter continuation to Roll
 
 ### Desktop pet interaction and encounter alert (2026-11-09)
 
-A single exclusive drag-or-tap gesture separates pet movement from opening/closing the panel. Drag/drop never toggles it; a short click or accessibility press does. The encounter alert uses the original HGSS field texture with its outlined tail, integer scaling and transparent margins, keeping it complete on light/dark backgrounds. The main menu omits its redundant `화면으로` header action; Esc/close/footer navigation and ordinary-screen `메뉴` remain. See [desktop interaction spec](../archive/specs/2026-11-09-pet-drag-and-alert.md).
+A single exclusive drag-or-tap gesture separates pet movement from opening/closing the panel. Drag/drop never toggles it; a short click or accessibility press does. The encounter alert uses the original HGSS field texture with its outlined tail, integer scaling and transparent margins, keeping it complete on light/dark backgrounds. Its frame sits 1pt below the top edge (the visible outline starts 3pt down, after the texture's 2pt transparent margin) and 10pt in from the trailing edge of the unscaled pet surface, which is 12pt taller than the sprite area so the emote clears tall Pokémon (adjusted 2026-11-16 from a 6pt corner inset on a 144pt-tall surface) and scales with the pet, keeping the same relative spot at every pet scale. The main menu omits its redundant `화면으로` header action; Esc/close/footer navigation and ordinary-screen `메뉴` remain. See [desktop interaction spec](../archive/specs/2026-11-09-pet-drag-and-alert.md).
 
 ### Local wild entry before commands (2026-11-09)
 

@@ -4,8 +4,11 @@ import SwiftUI
 public enum PetSurfaceMetrics {
     public static let spriteCanvas = CGSize(width: 120, height: 112)
 
+    /// Extra room above the sprite so the encounter emote clears tall Pokémon.
+    public static let alertHeadroom: CGFloat = 12
+
     public static func size(hasPokemon: Bool) -> CGSize {
-        hasPokemon ? CGSize(width: 144, height: 144) : CGSize(width: 180, height: 136)
+        hasPokemon ? CGSize(width: 144, height: 144 + alertHeadroom) : CGSize(width: 180, height: 136)
     }
 
     /// The pet window size after the user's ⌘+/⌘− scale (clamped to the allowed range).

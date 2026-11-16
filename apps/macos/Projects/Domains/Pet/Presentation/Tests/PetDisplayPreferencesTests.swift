@@ -16,8 +16,8 @@ struct PetDisplayPreferencesTests {
         #expect(PetDisplayPreferences.petScale(in: defaults) == 3)
         for _ in 0..<20 { PetDisplayPreferences.stepPetScale(by: -1, in: defaults) }
         #expect(PetDisplayPreferences.petScale(in: defaults) == 0.5)
-        #expect(PetSurfaceMetrics.size(hasPokemon: true, scale: 3) == CGSize(width: 432, height: 432))
-        #expect(PetSurfaceMetrics.size(hasPokemon: true, scale: 9) == CGSize(width: 432, height: 432))
+        #expect(PetSurfaceMetrics.size(hasPokemon: true, scale: 3) == CGSize(width: 432, height: 468))
+        #expect(PetSurfaceMetrics.size(hasPokemon: true, scale: 9) == CGSize(width: 432, height: 468))
     }
 
     @Test func petWindowGrowsFromItsCenterAndStaysOnScreen() {
