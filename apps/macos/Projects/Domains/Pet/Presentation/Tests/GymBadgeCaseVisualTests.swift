@@ -22,7 +22,7 @@ struct GymBadgeCaseVisualTests {
         }
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("poke-badge-case-frames", isDirectory: true)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        for tier in [0, 1, 4, 7, 8] {
+        for tier in 0...8 {
             var game = TrainerGame()
             game.chooseStarter("Bulbasaur")
             for badge in GymBadge.allCases.prefix(tier) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }

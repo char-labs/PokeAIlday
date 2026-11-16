@@ -16,7 +16,8 @@ struct HGSSGymChallengeView: View {
     private var next: GymBadge? { GymBadge.next(after: tier) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        // Tight enough that the leader card and its bottom border fit the panel without scrolling.
+        VStack(alignment: .leading, spacing: 4) {
             header
             badgeCase
             if let next { leaderCard(next) } else { completeCard }
@@ -84,7 +85,7 @@ struct HGSSGymChallengeView: View {
                 .foregroundStyle(earned || upcoming ? HGSS.paper : HGSS.slate)
                 .lineLimit(1)
         }
-        .frame(maxWidth: .infinity, minHeight: 52)
+        .frame(maxWidth: .infinity, minHeight: 48)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(badge.displayName), \(badge.leaderName), \(state)")
         .help("\(badge.displayName) · \(badge.leaderName) · \(state)")
@@ -102,6 +103,18 @@ struct HGSSGymChallengeView: View {
     // MARK: Next leader
 
     private func leaderCard(_ next: GymBadge) -> some View {
+        // The badge silhouette has its own column, so no text can run under it; it is dropped when the text
+        // (a longer language, a bigger party) needs that width.
+        ViewThatFits(in: .horizontal) {
+            leaderRow(next, showsBadge: true)
+            leaderRow(next, showsBadge: false)
+        }
+        .padding(6)
+        .background(HGSS.paper, in: HGSSFrame(radius: HGSS.Radius.panel))
+        .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.slate, lineWidth: 2) }
+    }
+
+    private func leaderRow(_ next: GymBadge, showsBadge: Bool) -> some View {
         let party = GymLeaderParty.party(for: next)
         let ace = party.members.map(\.level).max() ?? 0
         return HStack(alignment: .top, spacing: 10) {
@@ -112,45 +125,50 @@ struct HGSSGymChallengeView: View {
                     Color.clear
                 }
             }
-            .frame(width: 48, height: 64)
+            // 3:4 like the sprite canvas, as tall as the text column beside it.
+            .frame(width: 78, height: 104)
             .background(HGSS.aqua.opacity(0.45), in: HGSSFrame(radius: HGSS.Radius.control))
             .accessibilityLabel(L10n.t("{leaderName} 관장", ["leaderName": next.leaderName]))
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(L10n.t("다음 관장")).font(HGSS.font(12)).foregroundStyle(HGSS.slate)
-                    Spacer()
-                    Text(L10n.t("상금 ¥{prize}", ["prize": "\(LocalGymPrizePolicy.amount(for: next))"]))
-                        .font(HGSS.font(12)).monospacedDigit().foregroundStyle(HGSS.ink)
-                }
+                Text(L10n.t("다음 관장")).font(HGSS.font(12)).foregroundStyle(HGSS.slate)
                 Text("\(next.leaderName) · \(party.city)").font(HGSS.font(18, bold: true)).lineLimit(1)
                 // The leader's Pokémon stay a surprise until the battle: one closed Poké Ball each, plus the count
                 // and the strongest level so the player can still judge whether they are ready.
-                HStack(spacing: 6) {
+                // Stacked rather than side by side so the column stays narrow enough for the badge beside it.
+                VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 0) {
                         ForEach(party.members.indices, id: \.self) { _ in
                             HGSSPartyArtwork(name: "party-ball").frame(width: 16, height: 16)
                         }
                     }
                     Text(L10n.t("포켓몬 {count}마리 · 최고 Lv.{level}", ["count": "\(party.members.count)", "level": "\(ace)"]))
-                        .font(HGSS.font(12)).monospacedDigit().foregroundStyle(HGSS.ink)
+                        .font(HGSS.font(12)).monospacedDigit().foregroundStyle(HGSS.ink).lineLimit(1)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(L10n.t("포켓몬 {count}마리, 최고 레벨 {level}", ["count": "\(party.members.count)", "level": "\(ace)"]))
-                HStack(alignment: .center, spacing: 8) {
-                    activeSummary(ace: ace)
-                    Spacer(minLength: 0)
-                    Button(L10n.t("도전")) { onStart(next) }
-                        .buttonStyle(HGSSButtonStyle(selected: true))
-                        .fixedSize()
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(!canChallenge)
-                        .accessibilityLabel(L10n.t("{leaderName}에게 도전", ["leaderName": next.leaderName]))
-                }
+                Spacer(minLength: 0)
+                activeSummary(ace: ace).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if showsBadge {
+                // The badge at stake, unrevealed like its slot in the case above.
+                badgeImage(next).frame(width: 72, height: 72).colorMultiply(Color(white: 0.08)).opacity(0.12)
+                    .rotationEffect(.degrees(-14)).frame(width: 84, height: 104).accessibilityHidden(true)
+            }
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(L10n.t("상금 ¥{prize}", ["prize": "\(LocalGymPrizePolicy.amount(for: next))"]))
+                    .font(HGSS.font(12)).monospacedDigit().foregroundStyle(HGSS.ink).fixedSize()
+                Spacer(minLength: 0)
+                Button(L10n.t("도전")) { onStart(next) }
+                    .buttonStyle(HGSSButtonStyle(selected: true))
+                    .fixedSize()
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!canChallenge)
+                    .accessibilityLabel(L10n.t("{leaderName}에게 도전", ["leaderName": next.leaderName]))
             }
         }
-        .padding(6)
-        .background(HGSS.paper, in: HGSSFrame(radius: HGSS.Radius.panel))
-        .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.slate, lineWidth: 2) }
+        .frame(height: 104)
     }
 
     /// Shows why the button is disabled, otherwise how the lead compares to the leader's strongest Pokémon.
