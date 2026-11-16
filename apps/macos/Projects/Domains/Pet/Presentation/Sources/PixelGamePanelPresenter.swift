@@ -52,6 +52,9 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         private var baseScale: CGFloat = 0.625
         /// Last frame `synchronize()` left the panel at; a move notification with any other frame came from the user.
         private var lastAppliedFrame: CGRect?
+        /// Top-left the panel opened at or the user last moved it to. Size changes (menu ↔ PC/battle) are placed from
+        /// here and only clamped onto the screen, so a taller screen pushed up to fit does not leave the menu raised.
+        private var restingTopLeft: CGPoint?
 
         init(isPresented: Binding<Bool>) { self.isPresented = isPresented }
 
@@ -93,7 +96,8 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             let wasVisible = panel.isVisible
             // The panel is its own window, not a child of the pet, so moving or scaling the pet never moves it.
             // Its position is chosen only when it opens; while open it keeps its own top-left corner.
-            let topLeft = wasVisible ? CGPoint(x: panel.frame.minX, y: panel.frame.maxY) : PetDisplayPreferences.panelTopLeft()
+            let topLeft = wasVisible ? restingTopLeft ?? CGPoint(x: panel.frame.minX, y: panel.frame.maxY)
+                                     : PetDisplayPreferences.panelTopLeft()
             let frame = topLeft.map {
                 PetDisplayPreferences.frame(topLeft: $0, size: metrics.size, visibleFrame: screen.visibleFrame)
             } ?? PixelPanelPlacement.frame(anchor: rect, size: metrics.size, visibleFrame: screen.visibleFrame)
@@ -114,13 +118,18 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 // While open, leave the frame alone unless the size really changed (zoom or menu/battle switch).
                 // Re-placing it on every pet move let sub-point rounding walk the panel across the screen.
                 let sameSize = abs(panel.frame.width - frame.width) < 1 && abs(panel.frame.height - frame.height) < 1
-                if !(wasVisible && sameSize), panel.frame != frame { panel.setFrame(frame, display: false) }
+                if !(wasVisible && sameSize), panel.frame != frame {
+                    // Marked before the move notification fires, so this placement is not saved as a user move.
+                    lastAppliedFrame = frame
+                    panel.setFrame(frame, display: false)
+                }
                 lastAppliedFrame = panel.frame
                 // The host is the content view, so resizing it resizes the window; never during a user resize.
                 host?.setFrameSize(metrics.size)
                 host?.layoutSubtreeIfNeeded()
             }
             if !wasVisible {
+                restingTopLeft = CGPoint(x: frame.minX, y: frame.maxY)
                 installMonitors(parent: parent)
                 panel.makeKeyAndOrderFront(nil)
             }
@@ -186,12 +195,14 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             let unscaledWidth = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize.width
             PetDisplayPreferences.savePanel(frame: panel.frame, baseScale: baseScale, unscaledWidth: unscaledWidth)
             lastAppliedFrame = panel.frame
+            restingTopLeft = CGPoint(x: panel.frame.minX, y: panel.frame.maxY)
         }
 
         private func rememberUserFrame() {
             guard let panel, panel.isVisible else { return }
             let unscaledWidth = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize.width
             PetDisplayPreferences.savePanel(frame: panel.frame, baseScale: baseScale, unscaledWidth: unscaledWidth)
+            restingTopLeft = CGPoint(x: panel.frame.minX, y: panel.frame.maxY)
             synchronize()
         }
 
@@ -209,6 +220,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         }
 
         private func hide() {
+            restingTopLeft = nil
             panel?.orderOut(nil)
             removeMonitors()
         }

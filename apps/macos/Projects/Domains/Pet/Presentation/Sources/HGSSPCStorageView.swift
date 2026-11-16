@@ -300,7 +300,13 @@ struct HGSSPCStorageView: View {
             artwork("pc-hand-grab", width: 64, height: 64, fallback: .clear).position(x: point.x + 4, y: point.y - 48)
                 .accessibilityLabel(L10n.t("{pokemon|을/를} 들고 있어요", ["pokemon": PokemonDisplayName.name(of: moving)]))
         } else {
-            artwork("pc-hand-open", width: 64, height: 64, fallback: .clear).position(x: point.x + 4, y: point.y - 36)
+            // Over a Pokémon the fingertip rests just above its icon (measured in the app: 14 px lower leaves a
+            // ~2 px gap), instead of up on the box header; over the header and buttons the hand keeps its place.
+            let drop: CGFloat = switch focus {
+            case .slot, .party: 14
+            default: 0
+            }
+            artwork("pc-hand-open", width: 64, height: 64, fallback: .clear).position(x: point.x + 4, y: point.y - 36 + drop)
                 .accessibilityHidden(true)
         }
     }

@@ -66,5 +66,13 @@ struct PetDisplayPreferencesTests {
         #expect(restored.origin == frame.origin)
         let offscreen = PetDisplayPreferences.frame(topLeft: CGPoint(x: 5_000, y: 5_000), size: frame.size, visibleFrame: laptop)
         #expect(laptop.contains(offscreen))
+
+        // Menu → PC → menu from the same resting corner: the taller screen is pushed up to fit, the menu returns.
+        let resting = CGPoint(x: 100, y: laptop.minY + 280)
+        let menu = CGSize(width: 332, height: 270), storage = CGSize(width: 266, height: 408)
+        let before = PetDisplayPreferences.frame(topLeft: resting, size: menu, visibleFrame: laptop)
+        let pushed = PetDisplayPreferences.frame(topLeft: resting, size: storage, visibleFrame: laptop)
+        #expect(pushed.minY == laptop.minY && pushed.maxY > before.maxY)
+        #expect(PetDisplayPreferences.frame(topLeft: resting, size: menu, visibleFrame: laptop) == before)
     }
 }
