@@ -41,6 +41,7 @@
 - [2026-11-15-summary-original-screens.md](2026-11-15-summary-original-screens.md) — Implemented; 실제 앱 확인 남음 — 2026-11-15 사용자 요청: 요약 화면 원작 재현, 배틀 기술 커서 기억, 실행 도중 턴 애니메이션.
 - [2026-11-15-gym-victory-and-benched-exp.md](2026-11-15-gym-victory-and-benched-exp.md) — Implemented; 실제 조작 확인 남음 — 2026-11-15 사용자 버그 제보: 관장 승리 후 화면, 벤치 포켓몬 경험치 표시.
 - [2026-11-16-pokemon-nickname.md](2026-11-16-pokemon-nickname.md) — Implemented; 실제 앱 확인 완료 — 2026-11-16 사용자 요청: 닉네임 변경, HGSS 이름 입력 키보드, 입력 시 키 반응. 파티·PC·포획 직후, 전체 표시, 10글자 선택.
+- [2026-11-16-pet-quit-name-and-exp.md](2026-11-16-pet-quit-name-and-exp.md) — Implemented; 실제 앱 확인 완료 — 2026-11-16 사용자 요청: ⌘Q 종료, 펫 이름·경험치 바와 우클릭 토글.
 - [2026-11-15-badge-case-layout.md](2026-11-15-badge-case-layout.md) — Implemented; 실제 앱 화면 확인 남음 — 2026-11-15 사용자 요청: 배지 화면 레이아웃, 야생 출현 안내 문구.
 - [2026-11-15-shop-quantity.md](2026-11-15-shop-quantity.md) — Implemented — 프렌들리숍 HGSS식 구매 수량 상자. 실제 앱 화면 확인 남음.
 - [2026-11-15-pc-storage.md](2026-11-15-pc-storage.md) — Implementing(단계 1) — HGSS PC 보관함 분석과 로컬 CRUD. D1~D4 권장안 승인, 실제 앱 화면 확인 남음.

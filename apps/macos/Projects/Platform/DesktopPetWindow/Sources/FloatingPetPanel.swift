@@ -23,6 +23,9 @@ public final class FloatingPetPanel: NSPanel {
         setFrameOrigin(NSPoint(x: 110, y: 32))
     }
 
+    /// A click makes the pet the key window (without activating the app), so ⌘Q reaches the app after clicking it.
+    public override var canBecomeKey: Bool { true }
+
     public override func sendEvent(_ event: NSEvent) {
         switch event.type {
         case .leftMouseDown:

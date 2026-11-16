@@ -3,6 +3,9 @@ import AppKit
 /// User-chosen sizes and the game panel position, kept only in local UserDefaults.
 public enum PetDisplayPreferences {
     public static let petScaleKey = "pet-scale"
+    /// Right-click toggles for the small name and EXP bar under the desktop pet. Both default to shown.
+    public static let showsNameKey = "pet-shows-name"
+    public static let showsExperienceKey = "pet-shows-experience"
     static let panelZoomKey = "game-panel-zoom"
     static let panelTopLeftKey = "game-panel-top-left"
 
@@ -71,5 +74,16 @@ enum PetDisplayShortcut {
         case "-": return -1
         default: return nil
         }
+    }
+}
+
+/// ⌘Q quits while one of the app's windows (game panel or a clicked pet) receives keys. Matches the physical Q key
+/// so it also works with a Korean input source.
+public enum AppQuitShortcut {
+    static let qKeyCode: UInt16 = 12
+
+    public static func matches(_ event: NSEvent) -> Bool {
+        event.type == .keyDown && event.keyCode == qKeyCode
+            && event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock) == .command
     }
 }

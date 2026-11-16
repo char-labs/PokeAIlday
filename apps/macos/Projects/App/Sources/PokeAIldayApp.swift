@@ -24,6 +24,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private var instanceLock: SingleInstanceLock?
     private var petPanel: FloatingPetPanel?
     private var petSizeSubscription: AnyCancellable?
+    private var quitShortcutMonitor: Any?
     private lazy var spriteLoader = PokemonSpriteLoader()
     private var firstLaunchAnalyticsID: UUID?
     private lazy var tokenUsageStore = TokenUsageStore(
@@ -87,6 +88,13 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         NSApp.setActivationPolicy(.accessory)
+        // An accessory app has no menu bar, so ⌘Q is handled here. Local monitors only see keys sent to this app's
+        // windows (the game panel or a clicked pet), never another app's.
+        quitShortcutMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard AppQuitShortcut.matches(event) else { return event }
+            NSApp.terminate(nil)
+            return nil
+        }
 
         tokenUsageStore.start()
         // The static feed only offers optional updates, so the local profile shares the same update flow.

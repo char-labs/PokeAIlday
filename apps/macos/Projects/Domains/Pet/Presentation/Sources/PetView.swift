@@ -61,6 +61,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var accountPanel = AccountPanelState()
     @AppStorage(LanguagePreference.storageKey) private var languagePreference = LanguagePreference.system.storedValue
     @AppStorage(PetDisplayPreferences.petScaleKey) private var petScale = 1.0
+    @AppStorage(PetDisplayPreferences.showsNameKey) private var showsPetName = true
+    @AppStorage(PetDisplayPreferences.showsExperienceKey) private var showsPetExperience = true
     @AppStorage(AppVersionNotice.lastSeenVersionKey) private var lastSeenAppVersion = ""
     @State private var versionNoticeLines: [String] = []
     @State private var showsBattleInvitations = false
@@ -151,6 +153,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                         .opacity(completionBurst ? 0 : 1)
                 }
                 desktopPetSprite(pet)
+                PetNameplate(pokemon: pet, showsName: showsPetName, showsExperience: showsPetExperience)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .offset(y: nameplatePlacement(pet).top)
                 if showsPetCompletionEffect, pet.hp > 0 {
                     Image(systemName: "sparkles")
                         .font(.system(size: 27, weight: .bold))
@@ -184,6 +189,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .accessibilityLabel(petAccessibilityLabel)
         .accessibilityAction { toggleStatusByUser() }
         .contextMenu {
+            if store.game.active != nil {
+                Toggle(L10n.t("이름 표시"), isOn: $showsPetName)
+                Toggle(L10n.t("경험치 표시"), isOn: $showsPetExperience)
+                Divider()
+            }
             Button(L10n.t("앱 종료")) { NSApp.terminate(nil) }
         }
         .gesture(
@@ -398,6 +408,19 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
     }
 
+    private func nameplatePlacement(_ pet: GamePokemon) -> (spriteLift: CGFloat, top: CGFloat) {
+        let canvas = PetSurfaceMetrics.spriteCanvas
+        let surfaceHeight = PetSurfaceMetrics.size(hasPokemon: true).height
+        let footY = sprite(pet.name).map {
+            PetNameplate.footY(imageSize: $0.size, footRow: HGSSBattleSpriteStore.footRow($0),
+                               scale: spriteScale(pet.name, width: canvas.width, height: canvas.height),
+                               canvas: canvas, surfaceHeight: surfaceHeight, offset: PetNameplate.spriteDrop)
+        } ?? (surfaceHeight + canvas.height) / 2 + PetNameplate.spriteDrop
+        return PetNameplate.placement(footY: footY,
+                                      height: PetNameplate.height(showsName: showsPetName, showsExperience: showsPetExperience),
+                                      surfaceHeight: surfaceHeight)
+    }
+
     private func desktopPetSprite(_ pet: GamePokemon) -> some View {
         let name = pet.name
         let fainted = pet.hp == 0
@@ -415,7 +438,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             .frame(width: PetSurfaceMetrics.spriteCanvas.width, height: PetSurfaceMetrics.spriteCanvas.height)
             .saturation(fainted ? 0 : 1)
             .opacity(fainted ? 0.55 : 1)
-            .offset(y: 8 - bounce * 6)
+            .offset(y: PetNameplate.spriteDrop - nameplatePlacement(pet).spriteLift - bounce * 6)
             .rotationEffect(.degrees(bounce * 4))
             .overlay(alignment: .bottomLeading) {
                 if fainted { HGSSStatusBadge(status: nil, fainted: true).padding(.leading, 6) }
