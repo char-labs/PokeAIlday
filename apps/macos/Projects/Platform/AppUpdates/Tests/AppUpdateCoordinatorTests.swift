@@ -135,4 +135,95 @@ struct AppUpdateCoordinatorTests {
         #expect(coordinator.state.blocksGameplay && coordinator.state.policy?.policyVersion == 5)
     }
 
+    @Test func onAReadOnlyVolumeUpdateMovesTheAppInsteadOfStartingSparkle() async throws {
+        let engine = UpdateEngineMock(), expected = policy(release: release())
+        var moved = 0, quits = 0
+        let box = Counter()
+        let coordinator = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: defaults(), engine: engine,
+            relocation: AppRelocation(needed: true, perform: { box.increment() }, quit: { quits += 1 })) { _ in expected }
+        var saved = 0
+        coordinator.prepareForInstallation = { saved += 1 }
+        await coordinator.check()
+        #expect(coordinator.state.needsRelocation)
+        coordinator.install()
+        for _ in 0..<200 where quits == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        moved = box.value
+        #expect(engine.starts == 0 && saved == 1 && moved == 1 && quits == 1)
+    }
+
+    @Test func theMovedCopyContinuesTheUpdateOnceAndAFailedMoveLeavesNothingToResume() async throws {
+        let storage = defaults(), expected = policy(release: release())
+        var quits = 0
+        let original = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: storage, engine: UpdateEngineMock(),
+            relocation: AppRelocation(needed: true, perform: {}, quit: { quits += 1 })) { _ in expected }
+        original.prepareForInstallation = {}
+        await original.check(); original.install()
+        for _ in 0..<200 where quits == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        let engine = UpdateEngineMock()
+        var announced = 0
+        func copy() -> AppUpdateCoordinator {
+            let copy = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: storage, engine: engine,
+                relocation: AppRelocation(needed: false, perform: {}, quit: {})) { _ in expected }
+            copy.resumingInstallation = { announced += 1 }
+            return copy
+        }
+        await copy().check()
+        #expect(engine.starts == 1 && announced == 1)
+        await copy().check()
+        #expect(engine.starts == 1)
+
+        let failing = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: storage, engine: UpdateEngineMock(),
+            relocation: AppRelocation(needed: true, perform: { throw AppRelocationFailure.copy }, quit: {})) { _ in expected }
+        failing.prepareForInstallation = {}
+        await failing.check(); failing.install()
+        for _ in 0..<200 where failing.state.stage != .failed { try await Task.sleep(for: .milliseconds(5)) }
+        await copy().check()
+        #expect(engine.starts == 1)
+    }
+
+    @Test func aFailedMoveKeepsTheAppRunningAndNamesTheReason() async throws {
+        let expected = policy(release: release())
+        var quits = 0, resumed = 0
+        let coordinator = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: defaults(), engine: UpdateEngineMock(),
+            relocation: AppRelocation(needed: true, perform: { throw AppRelocationFailure.existingNewer }, quit: { quits += 1 })) { _ in expected }
+        coordinator.prepareForInstallation = {}
+        coordinator.installationFailed = { resumed += 1 }
+        await coordinator.check()
+        coordinator.install()
+        for _ in 0..<200 where coordinator.state.stage != .failed { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(coordinator.state.stage == .failed && coordinator.state.relocationFailure == "existingNewer")
+        #expect(quits == 0 && resumed == 1 && coordinator.state.canInstall)
+    }
+
+    @Test func installCopiesOnlyOverTheSameAppAndNeverOverANewerBuild() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("relocate-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        func app(_ folder: String, id: String, build: String) throws -> URL {
+            let url = root.appendingPathComponent(folder).appendingPathComponent("Pet.app")
+            try FileManager.default.createDirectory(at: url.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+            try #require(NSDictionary(dictionary: ["CFBundleIdentifier": id, "CFBundleVersion": build])
+                .write(to: url.appendingPathComponent("Contents/Info.plist"), atomically: true))
+            return url
+        }
+        func build(_ url: URL) -> String? { NSDictionary(contentsOf: url.appendingPathComponent("Contents/Info.plist"))?["CFBundleVersion"] as? String }
+        let source = try app("dmg", id: "pet", build: "14"), target = root.appendingPathComponent("apps")
+        #expect(throws: AppRelocationFailure.signature) { try AppRelocator.install(bundle: source, into: target, verify: { _ in false }) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: target.path).isEmpty)
+        let installed = try AppRelocator.install(bundle: source, into: target, verify: { _ in true })
+        #expect(build(installed) == "14")
+        let older = try app("old", id: "pet", build: "13")
+        #expect(throws: AppRelocationFailure.existingNewer) { try AppRelocator.install(bundle: older, into: target, verify: { _ in true }) }
+        let other = try app("other", id: "another", build: "20")
+        #expect(throws: AppRelocationFailure.existingNewer) { try AppRelocator.install(bundle: other, into: target, verify: { _ in true }) }
+        let newer = try app("new", id: "pet", build: "15")
+        #expect(build(try AppRelocator.install(bundle: newer, into: target, verify: { _ in true })) == "15")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: target.path) == ["Pet.app"])
+        #expect(!AppRelocator.isOnReadOnlyVolume(root) && AppRelocator.isOnReadOnlyVolume(URL(fileURLWithPath: "/System/Library")))
+    }
+}
+
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock(); private var count = 0
+    func increment() { lock.lock(); count += 1; lock.unlock() }
+    var value: Int { lock.lock(); defer { lock.unlock() }; return count }
 }

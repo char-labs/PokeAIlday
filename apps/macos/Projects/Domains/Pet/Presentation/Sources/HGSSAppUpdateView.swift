@@ -16,7 +16,10 @@ struct HGSSAppUpdateView: View {
             Text(state.label).font(HGSS.font(18)).multilineTextAlignment(.center)
             if let release = state.policy?.targetRelease {
                 Text(L10n.t("현재 버전 {current} → 새 버전 {version}", ["current": HGSSVersionNoticeView.currentVersion, "version": release.version])).font(HGSS.font(16))
-                if state.stage == .available {
+                if state.stage == .available, state.needsRelocation {
+                    Text(L10n.t("업데이트하면서 앱을 응용 프로그램 폴더로 옮겨요. 앱이 다시 시작돼요."))
+                        .font(HGSS.font(16)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                } else if state.stage == .available {
                     ScrollView { Text(release.releaseNotes).font(HGSS.font(16)).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 60)
                 }
             }

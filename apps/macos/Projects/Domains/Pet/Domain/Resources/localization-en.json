@@ -1,5 +1,8 @@
 {
  "파티에서 포켓몬을 고르고 '대표 펫으로'를 누르면 순서를 바꾸지 않고 대표 펫을 정할 수 있어요.": "Pick a Pokémon in your party and choose Set Lead to make it your lead pet without changing the order.",
+ "업데이트하면서 앱을 응용 프로그램 폴더로 옮겨요. 앱이 다시 시작돼요.": "Updating moves the app to your Applications folder. The app will restart.",
+ "응용 프로그램 폴더에 다른 PokeAIlday가 이미 있어요. 그 앱을 실행해 주세요.": "Another PokeAIlday is already in the Applications folder. Please open that one.",
+ "앱을 옮기지 못했어요. Finder에서 PokeAIlday를 응용 프로그램 폴더로 끌어 옮겨 주세요.": "Couldn't move the app. Drag PokeAIlday to the Applications folder in Finder.",
  "야생 포켓몬 알림이 전달되지 못했을 때 다시 보내요.": "Wild Pokémon notifications are sent again when a delivery fails.",
  "펫을 빠르게 눌러도 메뉴가 한 번씩 정확히 열리고 닫혀요.": "The menu now opens and closes once per click, even when you click the pet quickly.",
  "포켓몬 정보에서 위·아래 방향키로 파티의 다른 포켓몬을 볼 수 있어요.": "In Pokémon info, the up and down arrow keys show the other Pokémon in your party.",

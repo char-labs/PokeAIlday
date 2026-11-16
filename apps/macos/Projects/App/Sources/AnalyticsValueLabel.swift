@@ -26,9 +26,12 @@ enum AnalyticsValueLabel {
         "surface": surfaces,
         "panel": surfaces,
         "result": failures.merging(["ok": "성공", "recoveredFromBackup": "백업에서 복구", "blocked": "열 수 없음"]) { $1 },
-        "reason": failures.merging(["rejected": "명령 거부", "timeout": "시간 초과"]) { $1 },
+        "reason": failures.merging(["rejected": "명령 거부", "timeout": "시간 초과", "copy": "복사 실패", "signature": "서명 불일치",
+                                    "existingNewer": "다른 앱이 이미 있음", "launch": "재실행 실패", "save": "저장 실패"]) { $1 },
         "profileOrigin": ["newAdventure": "새 모험", "existingSave": "기존 세이브"],
         "environment": ["development": "개발", "production": "운영"],
+        "failedStage": ["checking": "확인", "downloading": "다운로드", "validating": "검증",
+                        "extracting": "압축 해제", "preparing": "저장 준비", "installing": "설치"],
     ]
 
     /// Values without a label (IDs, unknown codes) are sent unchanged.

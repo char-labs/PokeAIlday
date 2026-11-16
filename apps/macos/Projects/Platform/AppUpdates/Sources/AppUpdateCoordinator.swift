@@ -8,11 +8,14 @@ public final class AppUpdateCoordinator: ObservableObject {
     @Published public private(set) var state = AppUpdateDisplayState()
     public var prepareForInstallation: (() async throws -> Void)?
     public var installationFailed: (() -> Void)?
+    /// Called just before the update the user started from a read-only volume continues in the moved copy.
+    public var resumingInstallation: (() -> Void)?
     private let identity: AppUpdateIdentity
     private let configuration: AppUpdateConfiguration
     private let defaults: UserDefaults
     private let fetch: (AppUpdateIdentity) async throws -> AppUpdatePolicy
     private let engine: AppUpdateEngine
+    private let relocation: AppRelocation
     private var checkTask: Task<Void, Never>?
     private var checkID = UUID()
     private var nextCheck = Date.distantPast
@@ -20,12 +23,13 @@ public final class AppUpdateCoordinator: ObservableObject {
     private var dismissedBuild: Int64?
     private var observer: AnyCancellable?
     private static let cacheKey = "app-update-policy-v1"
+    private static let resumeKey = "app-update-resume-build"
 
     public init(identity: AppUpdateIdentity = .current, configuration: AppUpdateConfiguration = .load(), defaults: UserDefaults = .standard,
-                engine: AppUpdateEngine? = nil, fetch: @escaping (AppUpdateIdentity) async throws -> AppUpdatePolicy) {
+                engine: AppUpdateEngine? = nil, relocation: AppRelocation = .live, fetch: @escaping (AppUpdateIdentity) async throws -> AppUpdatePolicy) {
         self.identity = identity; self.configuration = configuration; self.defaults = defaults; self.fetch = fetch
-        self.engine = engine ?? SparkleUpdateEngine()
-        state.installationConfigured = configuration.ready
+        self.engine = engine ?? SparkleUpdateEngine(); self.relocation = relocation
+        state.installationConfigured = configuration.ready; state.needsRelocation = relocation.needed
         if let data = defaults.data(forKey: Self.cacheKey), let policy = try? JSONDecoder().decode(AppUpdatePolicy.self, from: data),
            policy.currentBuild == identity.build, policy.isRequired { state.policy = policy; state.visible = true; state.stage = .available }
         observer = NotificationCenter.default.publisher(for: Self.requiredNotification).sink { [weak self] notification in
@@ -62,6 +66,7 @@ public final class AppUpdateCoordinator: ObservableObject {
                 guard !Task.isCancelled else { return }
                 guard policy.currentBuild == self.identity.build else { throw AppUpdateFailure.invalidResponse }
                 self.accept(policy)
+                self.resumeAfterRelocation()
                 if force && policy.decision == .upToDate { self.state.visible = true }
                 self.failures = 0; self.nextCheck = Date().addingTimeInterval(900)
             } catch {
@@ -88,6 +93,7 @@ public final class AppUpdateCoordinator: ObservableObject {
     }
     public func install() {
         guard state.canInstall, let release = state.policy?.targetRelease else { return }
+        if state.needsRelocation { relocate(); return }
         do {
             try configuration.validate(release, identity: identity)
             state.stage = .checking; state.error = nil; state.received = 0; state.total = nil; state.visible = true
@@ -99,6 +105,38 @@ public final class AppUpdateCoordinator: ObservableObject {
                     self.state.stage = .preparing; try await prepare(); self.state.stage = .installing
                 }, failed: { [weak self] message in self?.failed(message) }))
         } catch { failed(error.localizedDescription) }
+    }
+    /// The moved copy finishes the update its read-only original was asked for. One attempt, then the flag is gone.
+    private func resumeAfterRelocation() {
+        guard let build = defaults.object(forKey: Self.resumeKey) as? Int64 else { return }
+        defaults.removeObject(forKey: Self.resumeKey)
+        guard !state.needsRelocation, state.canInstall, state.policy?.targetRelease?.buildNumber == build else { return }
+        resumingInstallation?()
+        install()
+    }
+    /// Sparkle cannot replace a bundle on a read-only volume, so the app first copies itself to Applications
+    /// and the copy continues the update.
+    private func relocate() {
+        state.stage = .preparing; state.error = nil; state.relocationFailure = nil; state.visible = true
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                guard let prepare = self.prepareForInstallation else { throw AppUpdateFailure.localSaveFailed }
+                try await prepare()
+                self.defaults.set(self.state.policy?.targetRelease?.buildNumber, forKey: Self.resumeKey)
+                let perform = self.relocation.perform
+                try await Task.detached { try perform() }.value
+                self.state.stage = .relaunched
+                self.relocation.quit()
+            } catch {
+                self.defaults.removeObject(forKey: Self.resumeKey)
+                let reason = error as? AppRelocationFailure
+                self.state.relocationFailure = reason?.rawValue ?? "save"
+                self.failed(reason == .existingNewer ? L10n.t("응용 프로그램 폴더에 다른 PokeAIlday가 이미 있어요. 그 앱을 실행해 주세요.")
+                    : reason == nil ? error.localizedDescription
+                    : L10n.t("앱을 옮기지 못했어요. Finder에서 PokeAIlday를 응용 프로그램 폴더로 끌어 옮겨 주세요."))
+            }
+        }
     }
     private func failed(_ message: String) {
         state.stage = .failed; state.error = message; state.visible = true; installationFailed?()

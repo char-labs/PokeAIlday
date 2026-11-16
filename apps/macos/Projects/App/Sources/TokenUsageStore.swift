@@ -144,6 +144,7 @@ final class TokenUsageStore: TokenUsageViewState {
     private var displayTracker = AnalyticsDisplayTracker(game: TrainerGame())
     private static let battleCommands: Set<String> = ["strike", "capture", "runAway", "useItem", "switchGym", "forfeitGym"]
 
+    func recordAppUpdate(_ event: AnalyticsEvent) { analytics.record(event) }
     func recordDisplay(_ display: AnalyticsDisplay) {
         guard isLocalOnly else { return }
         let items = displayTracker.resolve(display, game: game)

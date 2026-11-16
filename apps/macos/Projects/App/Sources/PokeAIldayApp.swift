@@ -33,6 +33,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         isQARun: MixpanelAnalyticsRecorder.isQARun
     )
     private lazy var updates = AppUpdateCoordinator(fetch: Self.updateFetch())
+    private var updateAnalytics = AppUpdateAnalytics(canReplace: !AppRelocator.isOnReadOnlyVolume(Bundle.main.bundleURL))
+    private var updateAnalyticsSubscription: AnyCancellable?
 
     private static func updateFetch() -> (AppUpdateIdentity) async throws -> AppUpdatePolicy {
         if let feed = (Bundle.main.object(forInfoDictionaryKey: "PokeAIldayReleaseFeedURL") as? String).flatMap(URL.init(string:)),
@@ -104,10 +106,22 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             try await tokenUsageStore.prepareForAppUpdate()
         }
         updates.installationFailed = { [weak tokenUsageStore] in tokenUsageStore?.resumeAfterFailedAppUpdate() }
+        updates.resumingInstallation = { [weak self] in self?.recordUpdateStarted() }
+        [AppUpdateAnalytics.launchEvent(defaults: .standard, build: AppUpdateIdentity.current.build),
+         AppUpdateAnalytics.moveLaunchEvent(defaults: .standard, canReplace: updateAnalytics.canReplace)]
+            .compactMap { $0 }.forEach(tokenUsageStore.recordAppUpdate)
+        updateAnalyticsSubscription = updates.$state.sink { [weak self] state in
+            guard let self else { return }
+            self.updateAnalytics.events(for: state).forEach(self.tokenUsageStore.recordAppUpdate)
+        }
         Task { await updates.check() }
 
         let panel = FloatingPetPanel(
             content: UpdateAwarePetView(store: tokenUsageStore, updates: updates,
+                onInstall: { [weak self] in
+                    self?.recordUpdateStarted()
+                    self?.updates.install()
+                },
                 sprite: spriteLoader.image, metrics: spriteLoader.metrics, menuIcon: spriteLoader.menuIcon)
         )
         let petScale = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
@@ -142,6 +156,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
     }
 
+    private func recordUpdateStarted() {
+        if let event = updateAnalytics.started(updates.state, defaults: .standard) { tokenUsageStore.recordAppUpdate(event) }
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showExistingPet()
         return true
@@ -152,13 +170,14 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 private struct UpdateAwarePetView: View {
     @ObservedObject var store: TokenUsageStore
     @ObservedObject var updates: AppUpdateCoordinator
+    let onInstall: () -> Void
     let sprite: (String) -> NSImage?
     let metrics: (String) -> SpriteDisplayMetrics?
     let menuIcon: (String) -> NSImage?
     var body: some View {
         PetView(tokenUsageStore: store, sprite: sprite, spriteMetrics: metrics, menuIcon: menuIcon,
                 updateState: updates.state, onCheckUpdates: { force in Task { await updates.check(force: force) } },
-                onInstallUpdate: updates.install, onDismissUpdate: updates.dismiss, onCancelUpdate: updates.cancel)
+                onInstallUpdate: onInstall, onDismissUpdate: updates.dismiss, onCancelUpdate: updates.cancel)
             .onReceive(updates.$state) { store.setAppUpdateBlocked($0.blocksGameplay) }
     }
 }

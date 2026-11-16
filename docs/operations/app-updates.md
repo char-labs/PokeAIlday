@@ -45,6 +45,8 @@ v0.1.7부터 `apps/macos/Projects/App/Project.swift`에 아래 값을 둔다(피
 
 설치 전 신규 변경을 멈추고 진행 중 요청을 최대 10초 기다린다. 활동 outbox를 원자 파일 저장하고 기존 세이브를 동기 저장한다. 준비 실패 시 설치를 중단하고 앱 처리를 복구한다. Keychain 로그인 및 pending command receipt 저장 위치는 바꾸지 않는다. 관찰되지 않은 토큰은 재시작 후 기존 누적 커서로 재수집한다. 이 절차는 저장 API 이상의 전원 장애 내구성을 보장하지 않는다.
 
+Sparkle은 읽기 전용 볼륨(마운트된 DMG, 격리된 채 옮기지 않아 임시 경로에서 실행되는 사본)에 있는 앱을 교체하지 않는다. 이 경우 **업데이트**를 누르면 위와 같은 저장 절차 뒤에 실행 중인 번들을 `/Applications`(쓸 수 없으면 `~/Applications`)로 복사하고, 격리 속성을 지운 사본이 실행 중인 앱과 같은 서명인지 확인한 다음 그 사본을 실행하고 종료한다. 사본은 첫 업데이트 확인에서 같은 빌드의 Sparkle 설치를 한 번 이어서 시작한다. 같은 번들 ID이면서 더 새롭지 않은 앱만 교체하며, 실패하면 실행 중인 앱과 대상 폴더를 그대로 둔다. DMG에는 끌어 놓기용 `Applications` 바로가기가 들어간다. [명세](../specs/2026-11-16-app-update-location.md).
+
 실제 앱을 실행하거나 교체하지 않는 자동 검증과, 서명된 실제 앱 교체 검증은 별개다. 후자는 배포 활성화 전에 반드시 수행해야 한다.
 
 참고: [Sparkle 배포 문서](https://sparkle-project.org/documentation/publishing/), [프로그램 설정](https://sparkle-project.org/documentation/programmatic-setup/).

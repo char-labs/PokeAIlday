@@ -9,6 +9,10 @@ public struct AppUpdateDisplayState: Equatable, Sendable {
     public var total: UInt64?
     public var error: String?
     public var installationConfigured = false
+    /// The app runs from a read-only volume (a mounted DMG), where it cannot be replaced; it must move first.
+    public var needsRelocation = false
+    /// Analytics code for why the move failed; never shown.
+    public var relocationFailure: String?
     public var blocksGameplay: Bool { policy?.isRequired == true || [.preparing, .installing].contains(stage) }
     public var progress: Double? {
         guard stage == .downloading, let total, total > 0 else { return nil }

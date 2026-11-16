@@ -70,6 +70,8 @@ fi
 PACKAGED_APP="$STAGING_DIRECTORY/PokeAIlday.app"
 cp -R "$APP" "$PACKAGED_APP"
 cp "$REPOSITORY_ROOT/LICENSE" "$STAGING_DIRECTORY/"
+# Drag target: the app cannot update itself while it runs from the mounted DMG.
+ln -s /Applications "$STAGING_DIRECTORY/Applications"
 cp -R "$REPOSITORY_ROOT/licenses" "$STAGING_DIRECTORY/licenses"
 NOTICES_DIRECTORY="$PACKAGED_APP/Contents/Resources/Notices"
 mkdir -p "$NOTICES_DIRECTORY"

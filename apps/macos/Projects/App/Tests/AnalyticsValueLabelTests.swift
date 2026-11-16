@@ -15,7 +15,9 @@ struct AnalyticsValueLabelTests {
         #expect(AnalyticsSurface.allCases.allSatisfy { isLabeled("surface", $0.rawValue) && isLabeled("panel", $0.rawValue) })
         #expect(["won", "lost", "captured", "fled", "forfeited"].allSatisfy { isLabeled("outcome", $0) })
         #expect(["ok", "recoveredFromBackup", "blocked", "encodeFailed", "writeFailed", "unsupportedVersion"].allSatisfy { isLabeled("result", $0) })
+        #expect(["copy", "signature", "existingNewer", "launch", "save"].allSatisfy { isLabeled("reason", $0) })
         #expect(["rejected", "timeout", "writeFailed"].allSatisfy { isLabeled("reason", $0) })
+        #expect(["checking", "downloading", "validating", "extracting", "preparing", "installing"].allSatisfy { isLabeled("failedStage", $0) })
         #expect([AnalyticsProfile.Origin.newAdventure, .existingSave].allSatisfy { isLabeled("profileOrigin", $0.rawValue) })
     }
 
