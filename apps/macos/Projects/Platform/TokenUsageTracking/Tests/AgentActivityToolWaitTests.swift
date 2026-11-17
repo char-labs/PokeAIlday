@@ -150,4 +150,29 @@ struct AgentActivityToolWaitTests {
         try #"{"pid":2147483646,"sessionId":"asking","status":"waiting"}"#.write(to: status, atomically: true, encoding: .utf8)
         #expect(reader.read(now: start.addingTimeInterval(121)).isActive)
     }
+
+    /// One long response writes nothing for minutes with no tool running. The turn rests after the
+    /// silence limit and dances again as soon as its transcript continues.
+    @Test func aTurnThatWentQuietRevivesWhenItsTranscriptContinues() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appending(path: "claude.jsonl")
+        let reader = AgentActivityReader(provider: .claude, roots: [root], collectionStartedAt: start)
+        try write(toolCall(at: 2)
+            + row(#""type":"user","toolUseResult":{},"message":{"content":[{"type":"tool_result","tool_use_id":"bash"}]}"#, at: 3),
+            to: file, modifiedAt: 3)
+        #expect(reader.read(now: start.addingTimeInterval(10)).isActive)
+        #expect(!reader.read(now: start.addingTimeInterval(200)).isActive)
+
+        try write(row(#""type":"assistant","message":{"id":"long","stop_reason":"tool_use","content":[{"type":"tool_use","id":"next","name":"Bash"}],"usage":{"input_tokens":5,"output_tokens":5}}"#, at: 470),
+            to: file, modifiedAt: 470)
+        #expect(reader.read(now: start.addingTimeInterval(471)).isActive)
+        // The revived turn's tool call holds it open like any other.
+        #expect(reader.read(now: start.addingTimeInterval(600)).isActive)
+
+        try write(row(#""type":"system","subtype":"turn_duration""#, at: 601), to: file, modifiedAt: 601)
+        #expect(!reader.read(now: start.addingTimeInterval(602)).isActive)
+        try write(row(#""type":"assistant","message":{"id":"late","content":[]}"#, at: 603), to: file, modifiedAt: 603)
+        #expect(!reader.read(now: start.addingTimeInterval(604)).isActive)
+    }
 }

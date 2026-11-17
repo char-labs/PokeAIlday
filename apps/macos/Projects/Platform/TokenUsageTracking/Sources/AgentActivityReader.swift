@@ -14,6 +14,7 @@ final class AgentActivityReader {
     private static let finalUsageGrace: TimeInterval = 5
     private static let maximumRead = 512 * 1024
     private static let resumedTurn = "resumed"
+    private static let foregroundTurn = "foreground"
     /// Calls that wait for the user's answer (a question or plan approval), not for work.
     private static let claudeUserWaitTools: Set<String> = ["AskUserQuestion", "ExitPlanMode"]
     private static let codexUserWaitTool = "request_user_input"
@@ -165,8 +166,11 @@ final class AgentActivityReader {
         session.completed = session.completed.filter { now.timeIntervalSince($0.value) <= Self.finalUsageGrace }
         session.pendingTools = session.pendingTools.filter { now.timeIntervalSince($0.value) < Self.toolCallLimit }
         session.awaitingUser = session.awaitingUser.filter { now.timeIntervalSince($0.value) < Self.toolCallLimit }
+        // A Claude turn that went quiet (one long response) stays known until it completes or a new
+        // prompt arrives, so its next row can revive it. `isActive` still needs a recent observation.
         session.turns = session.turns.filter {
             now.timeIntervalSince($0.value) < Self.silenceLimit || !session.pendingTools.isEmpty || !session.awaitingUser.isEmpty
+                || (provider == .claude && $0.key == Self.foregroundTurn)
         }
         if start == data.startIndex, count == Self.maximumRead {
             // Skip an oversized JSONL row in chunks without losing the preceding turn.
@@ -261,7 +265,7 @@ final class AgentActivityReader {
 
         // A Claude transcript has one foreground turn. Tool results are also
         // written as user rows, so require explicit prompt-origin metadata.
-        let turn = "foreground"
+        let turn = Self.foregroundTurn
         if kind == "user", row["isMeta"] as? Bool != true,
            row["toolUseResult"] == nil, row["sourceToolAssistantUUID"] == nil,
            let promptID = row["promptId"] as? String, !promptID.isEmpty {
@@ -320,7 +324,7 @@ final class AgentActivityReader {
             }
         }
 
-        if let last = session.turns[turn], date >= last, date.timeIntervalSince(last) < Self.silenceLimit {
+        if let last = session.turns[turn], date >= last {
             session.turns[turn] = date
         } else if kind == "assistant", !session.sawPrompt, session.turns[turn] == nil {
             // Launched mid-turn: the prompt predates this reader, so the turn only animates and never
@@ -349,7 +353,7 @@ final class AgentActivityReader {
     }
 
     private func completeClaudeTurn(at date: Date, session: inout Session) {
-        let turn = "foreground"
+        let turn = Self.foregroundTurn
         session.pendingTools.removeAll()
         session.awaitingUser.removeAll()
         session.turns.removeValue(forKey: Self.resumedTurn)
