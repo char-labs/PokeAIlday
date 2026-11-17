@@ -43,7 +43,7 @@
 - [2026-11-16-pokemon-nickname.md](2026-11-16-pokemon-nickname.md) — Implemented; 실제 앱 확인 완료 — 2026-11-16 사용자 요청: 닉네임 변경, HGSS 이름 입력 키보드, 입력 시 키 반응. 파티·PC·포획 직후, 전체 표시, 10글자 선택.
 - [2026-11-16-pet-quit-name-and-exp.md](2026-11-16-pet-quit-name-and-exp.md) — Implemented; 실제 앱 확인 완료 — 2026-11-16 사용자 요청: ⌘Q 종료, 펫 이름·경험치 바와 우클릭 토글.
 - [2026-11-16-hgss-evolution-scene.md](2026-11-16-hgss-evolution-scene.md) — Implemented; 실제 앱 확인 완료 — 2026-11-16 사용자 요청: 진화 장면을 원작 HGSS 상태 기계·파티클·배경으로 재현.
-- [2026-11-16-forced-evolution-flow.md](2026-11-16-forced-evolution-flow.md) — Implemented; 진화 시작 버튼·배지를 없애고 레벨업한 배틀 턴 직후/펫 클릭 시 장면이 자동으로 열린다. 여러 마리 연속 진화는 앱 조작 검증 전.
+- [2026-11-16-forced-evolution-flow.md](2026-11-16-forced-evolution-flow.md) — Implemented; 진화 시작 버튼·배지를 없애고 레벨업한 배틀 턴 직후/펫 클릭 시 장면이 자동으로 열린다. 여러 마리 연속 진화·닫기/다시 열기·야생 승리 후 진화를 2026-11-17 실제 앱에서 확인했다.
 - [2026-11-15-badge-case-layout.md](2026-11-15-badge-case-layout.md) — Implemented; 실제 앱 화면 확인 남음 — 2026-11-15 사용자 요청: 배지 화면 레이아웃, 야생 출현 안내 문구.
 - [2026-11-15-shop-quantity.md](2026-11-15-shop-quantity.md) — Implemented — 프렌들리숍 HGSS식 구매 수량 상자. 2026-11-17 실제 앱 클릭·확인·구매와 재실행을 확인했다.
 - [2026-11-17-agent-activity-tool-wait.md](2026-11-17-agent-activity-tool-wait.md) — Implemented; 실제 앱 확인 남음 — 2026-11-17 사용자 결정: Claude의 긴 도구 실행 중(최대 11분) 펫 춤 유지.
