@@ -7,9 +7,9 @@ struct PetNameplate: View {
     let showsName: Bool
     let showsExperience: Bool
 
-    static let nameHeight: CGFloat = 11
-    static let barHeight: CGFloat = 5
-    static let barWidth: CGFloat = 64
+    static let nameHeight: CGFloat = 10
+    static let barHeight: CGFloat = 4
+    static let barWidth: CGFloat = 52
 
     /// The desktop sprite sits this far below the surface centre: 8pt plus the whole alert headroom
     /// (half moves the centre, half the sprite), so the sprite keeps its distance from the bottom edge.
@@ -46,7 +46,7 @@ struct PetNameplate: View {
         VStack(spacing: 1) {
             if showsName {
                 Text(PokemonDisplayName.name(of: pokemon, language: L10n.language))
-                    .font(.custom("Galmuri9", fixedSize: 9))
+                    .font(.custom("Galmuri9", fixedSize: 8))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .shadow(color: HGSS.ink, radius: 0, x: 1, y: 0)

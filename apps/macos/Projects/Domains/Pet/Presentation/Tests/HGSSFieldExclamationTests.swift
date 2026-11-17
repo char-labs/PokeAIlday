@@ -12,12 +12,12 @@ struct HGSSFieldExclamationTests {
         // No sprite: the top-trailing inset.
         #expect(HGSSFieldExclamation.origin(silhouette: [], columnWidth: 1, surfaceWidth: 144) == CGPoint(x: 144 - inset.trailing - side, y: inset.top))
         // A small sprite ending at x 100 with its top at y 90: the frame overhangs it and the bubble's
-        // visible bottom (frame bottom minus the 2pt margin) rests 15pt above the pixels under it.
+        // visible bottom (frame bottom minus the 1.5pt margin) rests 15pt above the pixels under it (rounded down).
         let small = (60..<100).map { CGPoint(x: CGFloat($0), y: 90) }
-        #expect(HGSSFieldExclamation.origin(silhouette: small, columnWidth: 1, surfaceWidth: 144) == CGPoint(x: 100 + HGSSFieldExclamation.overhang - side, y: 90 - 15 - 30))
+        #expect(HGSSFieldExclamation.origin(silhouette: small, columnWidth: 1, surfaceWidth: 144) == CGPoint(x: 100 + HGSSFieldExclamation.overhang - side, y: 90 - 15 - 23))
         // Only the columns under the bubble count: a tall part further left does not push it up.
         let withTallLeft = small + [CGPoint(x: 20, y: 10)]
-        #expect(HGSSFieldExclamation.origin(silhouette: withTallLeft, columnWidth: 1, surfaceWidth: 144).y == 45)
+        #expect(HGSSFieldExclamation.origin(silhouette: withTallLeft, columnWidth: 1, surfaceWidth: 144).y == 52)
         // A wide, tall sprite is clamped into the inset instead of leaving the surface.
         let big = (10..<140).map { CGPoint(x: CGFloat($0), y: 20) }
         #expect(HGSSFieldExclamation.origin(silhouette: big, columnWidth: 1, surfaceWidth: 144) == CGPoint(x: 144 - inset.trailing - side, y: inset.top))
@@ -43,21 +43,21 @@ struct HGSSFieldExclamationTests {
                 .padding(6).background(white ? Color.white : Color.black)
             let renderer = ImageRenderer(content: view); renderer.scale = 2
             let cg = try #require(renderer.cgImage)
-            #expect(cg.width == 88 && cg.height == 88)
+            #expect(cg.width == 72 && cg.height == 72)
             let bitmap = NSBitmapImageRep(cgImage: cg)
             let background = try #require(bitmap.colorAt(x: 0, y: 0))
             #expect(abs(background.redComponent - (white ? 1 : 0)) < 0.01)
             var changed = 0
-            for y in 0..<88 { for x in 0..<88 {
+            for y in 0..<72 { for x in 0..<72 {
                 let color = try #require(bitmap.colorAt(x: x, y: y))
                 if abs(color.redComponent - background.redComponent) + abs(color.greenComponent - background.greenComponent) + abs(color.blueComponent - background.blueComponent) > 0.05 {
                     changed += 1
-                    // The 32-point image sits inside 6-point padding at scale 2.
+                    // The 24-point image sits inside 6-point padding at scale 2.
                     // Source alpha margins are checked above; raster edges vary by host.
-                    #expect((12..<76).contains(x) && (12..<76).contains(y))
+                    #expect((12..<60).contains(x) && (12..<60).contains(y))
                 }
             } }
-            #expect(changed > 300)
+            #expect(changed > 170)
             let png = try #require(bitmap.representation(using: .png, properties: [:]))
             try png.write(to: output.appendingPathComponent(white ? "original-alert-white.png" : "original-alert-dark.png"))
         }

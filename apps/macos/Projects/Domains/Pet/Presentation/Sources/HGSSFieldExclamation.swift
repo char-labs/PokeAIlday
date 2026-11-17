@@ -3,12 +3,12 @@ import SwiftUI
 
 /// The original16×16 HGSS field emote, including its outlined tail.
 struct HGSSFieldExclamation: View {
-    static let side: CGFloat = 32
+    static let side: CGFloat = 24
     /// Closest the frame gets to the pet surface's top and trailing edges, in the unscaled surface.
     /// It sits inside the surface that the pet scale transforms, so it keeps its spot at every size.
     static let inset: (top: CGFloat, trailing: CGFloat) = (1, 10)
-    /// The 16px texture keeps a transparent 1px (2pt) margin on every side.
-    static let margin: CGFloat = 2
+    /// The 16px texture keeps a transparent 1px (1.5pt) margin on every side.
+    static let margin: CGFloat = 1.5
     /// How far the frame reaches past the sprite's visible right edge, and the clear space kept
     /// between the bubble's tail and the visible pixels under it.
     static let overhang: CGFloat = 12
