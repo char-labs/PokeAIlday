@@ -73,4 +73,53 @@ struct AgentActivityToolWaitTests {
         #expect(reader.read(now: start.addingTimeInterval(30)).isActive)
         #expect(!reader.read(now: start.addingTimeInterval(70)).isActive)
     }
+
+    /// A question to the user is not work: the pet rests at once and resumes with the answer.
+    @Test func aClaudeQuestionStopsTheDanceUntilItIsAnswered() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appending(path: "claude.jsonl")
+        let reader = AgentActivityReader(provider: .claude, roots: [root], collectionStartedAt: start)
+        try write(row(#""type":"user","promptId":"work","turnOrigin":"human","promptSource":"typed""#, at: 1)
+            + row(#""type":"assistant","message":{"id":"ask","stop_reason":"tool_use","content":[{"type":"tool_use","id":"question","name":"AskUserQuestion"}],"usage":{"input_tokens":10,"output_tokens":20}}"#, at: 2),
+            to: file, modifiedAt: 2)
+
+        #expect(!reader.read(now: start.addingTimeInterval(3)).isActive)
+        #expect(!reader.read(now: start.addingTimeInterval(200)).isActive)
+
+        try write(row(#""type":"user","toolUseResult":{},"message":{"content":[{"type":"tool_result","tool_use_id":"question"}]}"#, at: 300)
+            + row(#""type":"assistant","message":{"id":"after","stop_reason":"tool_use","usage":{"input_tokens":5,"output_tokens":5}}"#, at: 301),
+            to: file, modifiedAt: 301)
+        let resumed = reader.read(now: start.addingTimeInterval(302))
+        #expect(resumed.isActive)
+        #expect(resumed.confirmedTokens == 40)
+    }
+
+    @Test func anotherWorkingSessionKeepsThePetDancingDuringAQuestion() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let reader = AgentActivityReader(provider: .claude, roots: [root], collectionStartedAt: start)
+        try write(row(#""type":"user","promptId":"work","turnOrigin":"human","promptSource":"typed""#, at: 1)
+            + row(#""type":"assistant","message":{"id":"ask","stop_reason":"tool_use","content":[{"type":"tool_use","id":"question","name":"AskUserQuestion"}]}"#, at: 2),
+            to: root.appending(path: "asking.jsonl"), modifiedAt: 2)
+        try write(toolCall(at: 2), to: root.appending(path: "working.jsonl"), modifiedAt: 2)
+
+        #expect(reader.read(now: start.addingTimeInterval(120)).isActive)
+    }
+
+    @Test func aCodexQuestionStopsTheDanceUntilItIsAnswered() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appending(path: "codex.jsonl")
+        let reader = AgentActivityReader(provider: .codex, roots: [root], collectionStartedAt: start)
+        try write(row(#""type":"event_msg","payload":{"type":"task_started","turn_id":"turn"}"#, at: 1)
+            + row(#""type":"response_item","payload":{"type":"function_call","name":"request_user_input","arguments":"{}","call_id":"ask"}"#, at: 2),
+            to: file, modifiedAt: 2)
+
+        #expect(!reader.read(now: start.addingTimeInterval(3)).isActive)
+
+        try write(row(#""type":"response_item","payload":{"type":"function_call_output","call_id":"ask","output":"{}"}"#, at: 200),
+            to: file, modifiedAt: 200)
+        #expect(reader.read(now: start.addingTimeInterval(201)).isActive)
+    }
 }

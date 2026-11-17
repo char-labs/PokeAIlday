@@ -14,6 +14,9 @@ final class AgentActivityReader {
     private static let finalUsageGrace: TimeInterval = 5
     private static let maximumRead = 512 * 1024
     private static let resumedTurn = "resumed"
+    /// Calls that wait for the user's answer (a question or plan approval), not for work.
+    private static let claudeUserWaitTools: Set<String> = ["AskUserQuestion", "ExitPlanMode"]
+    private static let codexUserWaitTool = "request_user_input"
     enum Provider { case codex, claude }
 
     private let provider: Provider
@@ -44,10 +47,12 @@ final class AgentActivityReader {
         var sawPrompt = false
         /// Claude tool calls of a live turn still waiting for their result, by tool_use id.
         var pendingTools: [String: Date] = [:]
+        /// Calls of a live turn waiting for the user's answer: the turn is kept but is not working.
+        var awaitingUser: [String: Date] = [:]
 
         func isActive(at now: Date) -> Bool {
             guard !turns.isEmpty else { return false }
-            return turns.values.contains { $0 > now.addingTimeInterval(-AgentActivityReader.silenceLimit) }
+            return (awaitingUser.isEmpty && turns.values.contains { $0 > now.addingTimeInterval(-AgentActivityReader.silenceLimit) })
                 || pendingTools.values.contains { $0 > now.addingTimeInterval(-AgentActivityReader.toolCallLimit) }
         }
     }
@@ -107,6 +112,7 @@ final class AgentActivityReader {
         session.completed = previous?.completed ?? [:]
         session.sawPrompt = previous?.sawPrompt ?? false
         session.pendingTools = previous?.pendingTools ?? [:]
+        session.awaitingUser = previous?.awaitingUser ?? [:]
         if previous?.discardingLine == true || (previous == nil && offset > 0) {
             guard let newline = data.firstIndex(of: 10) else {
                 session.offset += data.count
@@ -122,6 +128,8 @@ final class AgentActivityReader {
                 case .codex:
                     if line.range(of: Data("\"event_msg\"".utf8)) != nil {
                         recordCodex(line, at: url, now: now, session: &session)
+                    } else if line.range(of: Data("\"function_call".utf8)) != nil {
+                        recordCodexUserWait(line, now: now, session: &session)
                     }
                 case .claude:
                     if Self.claudeRowMarkers.contains(where: { line.range(of: $0) != nil }) {
@@ -133,7 +141,10 @@ final class AgentActivityReader {
         }
         session.completed = session.completed.filter { now.timeIntervalSince($0.value) <= Self.finalUsageGrace }
         session.pendingTools = session.pendingTools.filter { now.timeIntervalSince($0.value) < Self.toolCallLimit }
-        session.turns = session.turns.filter { now.timeIntervalSince($0.value) < Self.silenceLimit || !session.pendingTools.isEmpty }
+        session.awaitingUser = session.awaitingUser.filter { now.timeIntervalSince($0.value) < Self.toolCallLimit }
+        session.turns = session.turns.filter {
+            now.timeIntervalSince($0.value) < Self.silenceLimit || !session.pendingTools.isEmpty || !session.awaitingUser.isEmpty
+        }
         if start == data.startIndex, count == Self.maximumRead {
             // Skip an oversized JSONL row in chunks without losing the preceding turn.
             session.offset += count
@@ -153,6 +164,7 @@ final class AgentActivityReader {
             preciseTimestamp.date(from: $0) ?? timestamp.date(from: $0)
         }
         if kind == "task_complete" || kind == "turn_aborted" {
+            session.awaitingUser.removeAll()
             if let id, let last = session.turns.removeValue(forKey: id), kind == "task_complete",
                let date, date >= last, date.timeIntervalSince(last) < Self.silenceLimit {
                 session.completed[id] = date
@@ -181,6 +193,21 @@ final class AgentActivityReader {
         } else if let turnID = id ?? (session.turns.count == 1 ? session.turns.keys.first : nil),
                   let last = session.turns[turnID], date >= last, date.timeIntervalSince(last) < Self.silenceLimit {
             session.turns[turnID] = date
+        }
+    }
+
+    /// Codex asks the user through a `request_user_input` call and writes nothing until the answer.
+    private func recordCodexUserWait(_ line: Data, now: Date, session: inout Session) {
+        guard let row = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+              row["type"] as? String == "response_item",
+              let payload = row["payload"] as? [String: Any], let kind = payload["type"] as? String,
+              let id = payload["call_id"] as? String,
+              let date = (row["timestamp"] as? String).flatMap({ preciseTimestamp.date(from: $0) ?? timestamp.date(from: $0) }),
+              date >= collectionStartedAt, date.timeIntervalSince(now) <= 2 else { return }
+        if kind == "function_call", payload["name"] as? String == Self.codexUserWaitTool, !session.turns.isEmpty {
+            session.awaitingUser[id] = date
+        } else if kind == "function_call_output", session.awaitingUser.removeValue(forKey: id) != nil {
+            for (key, last) in session.turns where date >= last { session.turns[key] = date }
         }
     }
 
@@ -217,6 +244,7 @@ final class AgentActivityReader {
            let promptID = row["promptId"] as? String, !promptID.isEmpty {
             session.sawPrompt = true
             session.pendingTools.removeAll()
+            session.awaitingUser.removeAll()
             session.turns.removeValue(forKey: Self.resumedTurn)
             let origin = row["turnOrigin"] as? String
             let source = row["promptSource"] as? String
@@ -230,7 +258,7 @@ final class AgentActivityReader {
         if kind == "user" {
             // A returned tool call is the turn's next sign of life after a silent run.
             let returned = Self.contentIDs(row, type: "tool_result", key: "tool_use_id")
-                .filter { session.pendingTools.removeValue(forKey: $0) != nil }
+                .filter { (session.pendingTools.removeValue(forKey: $0) != nil) || (session.awaitingUser.removeValue(forKey: $0) != nil) }
             if !returned.isEmpty {
                 for (key, last) in session.turns where date >= last { session.turns[key] = date }
             }
@@ -247,6 +275,7 @@ final class AgentActivityReader {
         if kind == "assistant", row["isApiErrorMessage"] as? Bool == true {
             session.turns.removeValue(forKey: turn)
             session.pendingTools.removeAll()
+            session.awaitingUser.removeAll()
             return
         }
 
@@ -277,18 +306,29 @@ final class AgentActivityReader {
         }
         // Only a call made by a live turn may hold it open while the tool runs.
         if kind == "assistant", session.turns.values.contains(date) {
-            for id in Self.contentIDs(row, type: "tool_use", key: "id") { session.pendingTools[id] = date }
+            for block in Self.contentBlocks(row) where block["type"] as? String == "tool_use" {
+                guard let id = block["id"] as? String else { continue }
+                if Self.claudeUserWaitTools.contains(block["name"] as? String ?? "") {
+                    session.awaitingUser[id] = date
+                } else {
+                    session.pendingTools[id] = date
+                }
+            }
         }
     }
 
     private static func contentIDs(_ row: [String: Any], type: String, key: String) -> [String] {
-        guard let content = (row["message"] as? [String: Any])?["content"] as? [[String: Any]] else { return [] }
-        return content.compactMap { $0["type"] as? String == type ? $0[key] as? String : nil }
+        contentBlocks(row).compactMap { $0["type"] as? String == type ? $0[key] as? String : nil }
+    }
+
+    private static func contentBlocks(_ row: [String: Any]) -> [[String: Any]] {
+        (row["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? []
     }
 
     private func completeClaudeTurn(at date: Date, session: inout Session) {
         let turn = "foreground"
         session.pendingTools.removeAll()
+        session.awaitingUser.removeAll()
         session.turns.removeValue(forKey: Self.resumedTurn)
         if let last = session.turns[turn], date >= last {
             session.turns.removeValue(forKey: turn)
