@@ -122,4 +122,32 @@ struct AgentActivityToolWaitTests {
             to: file, modifiedAt: 200)
         #expect(reader.read(now: start.addingTimeInterval(201)).isActive)
     }
+
+    /// A permission prompt looks like a running tool call in the transcript; only Claude Code's
+    /// status file tells them apart.
+    @Test func aPermissionPromptStopsTheDanceUntilItIsApproved() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let projects = root.appending(path: "projects"), sessions = root.appending(path: "sessions")
+        try FileManager.default.createDirectory(at: projects, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
+        let reader = AgentActivityReader(provider: .claude, roots: [projects], collectionStartedAt: start, sessionStatusRoot: sessions)
+        try write(toolCall(at: 2), to: projects.appending(path: "asking.jsonl"), modifiedAt: 2)
+        let status = sessions.appending(path: "123.json")
+
+        try "{\"pid\":\(ProcessInfo.processInfo.processIdentifier),\"sessionId\":\"asking\",\"status\":\"waiting\",\"waitingFor\":\"approve Bash\"}".write(to: status, atomically: true, encoding: .utf8)
+        #expect(!reader.read(now: start.addingTimeInterval(10)).isActive)
+
+        try write(toolCall(at: 12), to: projects.appending(path: "working.jsonl"), modifiedAt: 12)
+        #expect(reader.read(now: start.addingTimeInterval(20)).isActive)
+        try FileManager.default.removeItem(at: projects.appending(path: "working.jsonl"))
+        #expect(!reader.read(now: start.addingTimeInterval(21)).isActive)
+
+        try #"{"pid":123,"sessionId":"asking","status":"busy"}"#.write(to: status, atomically: true, encoding: .utf8)
+        #expect(reader.read(now: start.addingTimeInterval(120)).isActive)
+
+        // A status file left behind by a process that no longer exists is ignored.
+        try #"{"pid":2147483646,"sessionId":"asking","status":"waiting"}"#.write(to: status, atomically: true, encoding: .utf8)
+        #expect(reader.read(now: start.addingTimeInterval(121)).isActive)
+    }
 }

@@ -48,6 +48,7 @@
 - [2026-11-15-shop-quantity.md](2026-11-15-shop-quantity.md) — Implemented — 프렌들리숍 HGSS식 구매 수량 상자. 2026-11-17 실제 앱 클릭·확인·구매와 재실행을 확인했다.
 - [2026-11-17-agent-activity-tool-wait.md](2026-11-17-agent-activity-tool-wait.md) — Implemented; 실제 앱 확인 남음 — 2026-11-17 사용자 결정: Claude의 긴 도구 실행 중(최대 11분) 펫 춤 유지.
 - [2026-11-17-agent-activity-user-wait.md](2026-11-17-agent-activity-user-wait.md) — Implemented; 실제 앱 확인 남음 — 2026-11-17 사용자 요청: 사용자에게 질문하고 답을 기다리는 세션은 춤에서 제외.
+- [2026-11-17-agent-activity-permission-wait.md](2026-11-17-agent-activity-permission-wait.md) — Implemented; 실제 앱 확인 남음 — 2026-11-17 사용자 요청: 권한 승인 대기 중인 Claude 세션도 춤에서 제외.
 - [2026-11-15-pc-storage.md](2026-11-15-pc-storage.md) — Implementing(단계 1) — HGSS PC 보관함 분석과 로컬 CRUD. D1~D4 권장안 승인, 실제 앱 화면 확인 남음.
 
 ## 적용 범위·생명주기 확인 필요

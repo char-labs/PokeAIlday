@@ -21,6 +21,8 @@ final class AgentActivityReader {
 
     private let provider: Provider
     private let roots: [URL]
+    /// Claude Code's per-process status files (`~/.claude/sessions/<pid>.json`).
+    private let sessionStatusRoot: URL?
     private let collectionStartedAt: Date
     private let lock = NSLock()
     private var confirmedTokens = 0
@@ -57,9 +59,10 @@ final class AgentActivityReader {
         }
     }
 
-    init(provider: Provider, roots: [URL], collectionStartedAt: Date) {
+    init(provider: Provider, roots: [URL], collectionStartedAt: Date, sessionStatusRoot: URL? = nil) {
         self.provider = provider
         self.roots = roots
+        self.sessionStatusRoot = sessionStatusRoot
         self.collectionStartedAt = collectionStartedAt
     }
 
@@ -78,9 +81,29 @@ final class AgentActivityReader {
                 }
             }
             files = recent
-            let isActive = recent.values.contains { $0.isActive(at: now) }
+            let waiting = sessionsWaitingForUser()
+            let isActive = recent.contains {
+                !waiting.contains($0.key.deletingPathExtension().lastPathComponent) && $0.value.isActive(at: now)
+            }
             return AgentActivityObservation(isActive: isActive, confirmedTokens: confirmedTokens)
         }
+    }
+
+    /// Session ids whose Claude Code process reports that it is blocked on the user (a permission
+    /// prompt, a question or another dialog). The transcript shows such a wait only as a running tool call.
+    private func sessionsWaitingForUser() -> Set<String> {
+        guard let sessionStatusRoot,
+              let files = try? FileManager.default.contentsOfDirectory(at: sessionStatusRoot, includingPropertiesForKeys: nil) else { return [] }
+        var waiting: Set<String> = []
+        for file in files where file.pathExtension == "json" {
+            guard let data = try? Data(contentsOf: file),
+                  let status = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  status["status"] as? String == "waiting", let id = status["sessionId"] as? String,
+                  // A crashed process leaves its file behind; a resumed session must not stay muted by it.
+                  let pid = status["pid"] as? Int, kill(pid_t(pid), 0) == 0 || errno == EPERM else { continue }
+            waiting.insert(id)
+        }
+        return waiting
     }
 
     private func readSession(_ url: URL, now: Date) -> Session? {

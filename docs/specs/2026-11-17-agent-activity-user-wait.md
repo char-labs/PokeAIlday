@@ -15,7 +15,7 @@ Current contract: [성장 · 확인된 작업과 펫 반응](../domain/progressi
 - 다른 세션이 작업 중이면(또는 같은 턴에 결과를 기다리는 일반 도구가 있으면) 계속 춤춘다.
 - CLI와 데스크톱 앱은 같은 기록 폴더(`~/.claude/projects`, Codex sessions)에 쓰므로 같은 판정을 받는다.
 
-Non-goals: 권한 승인 대기 판정(기록에 일반 도구 호출과 구분할 표시가 없어 최대 11분 유지 그대로), 턴을 끝내며 글로 묻는 질문(이미 턴 완료로 정지).
+Non-goals: 권한 승인 대기 판정([후속 변경](2026-11-17-agent-activity-permission-wait.md)에서 상태 파일로 처리), 턴을 끝내며 글로 묻는 질문(이미 턴 완료로 정지).
 
 ## Constraints and open decisions
 

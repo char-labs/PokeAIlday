@@ -87,7 +87,8 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         }
         self.codexRoots = roots
         self.codexActivity = AgentActivityReader(provider: .codex, roots: roots, collectionStartedAt: collectionStartedAt)
-        self.claudeActivity = AgentActivityReader(provider: .claude, roots: [claudeRoot], collectionStartedAt: collectionStartedAt)
+        self.claudeActivity = AgentActivityReader(provider: .claude, roots: [claudeRoot], collectionStartedAt: collectionStartedAt,
+            sessionStatusRoot: claudeRoot.deletingLastPathComponent().appending(path: "sessions"))
         self.collectionStartedAt = collectionStartedAt
     }
 
