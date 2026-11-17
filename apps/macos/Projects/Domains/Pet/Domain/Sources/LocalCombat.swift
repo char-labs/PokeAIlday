@@ -636,6 +636,11 @@ enum LocalCombat {
                 let stab = !futureSight && !isStruggle && LocalAdvancedSupportEffects.effectiveTypes(user,conditions:ownConditions).contains(type) ? (user.ability?.identifier == "adaptability" ? 2.0 : 1.5) : 1.0
                 let criticalStage = min(4, (rule?.critStage ?? 0) + ownConditions["focus-energy", default: 0])
                 let critical = !futureSight && targetConditions["lucky-chant"] == nil && random.next([16, 8, 4, 3, 2][criticalStage]) == 0 && !["battle-armor", "shell-armor"].contains(targetAbility ?? "") ? (user.ability?.identifier == "sniper" ? 3.0 : 2.0) : 1.0
+                // HGSS: a critical hit ignores the attacker's lowered attack rank and the target's raised defence rank.
+                // `base` already holds both ranks and ends in the formula's `+ 2`, so the ranks are undone on the part before it.
+                let attackRank = ownStages[special ? "special-attack" : "attack", default: 0]
+                let defenseRank = targetStages[special ? "special-defense" : "defense", default: 0]
+                let criticalRanks = critical > 1 ? (attackRank < 0 ? 1 / stage(attackRank) : 1) * (defenseRank > 0 ? stage(defenseRank) : 1) : 1.0
                 let burn = !special && user.status == .burn && user.ability?.identifier != "guts" ? 0.5 : 1.0
                 let flash = type == "fire" && ownStages["flash-fire"] == 1 ? 1.5 : 1.0
                 let drySkin = type == "fire" && targetAbility == "dry-skin" ? 1.25 : 1.0
@@ -644,7 +649,7 @@ enum LocalCombat {
                 let weatherMultiplier = activeWeather == "rain" ? (type == "water" ? 1.5 : type == "fire" ? 0.5 : 1) : activeWeather == "sun" ? (type == "fire" ? 1.5 : type == "water" ? 0.5 : 1) : 1
                 let filter = targetAbility == "filter" && effectiveness > 1 ? 0.75 : 1.0
                 let tintedLens = user.ability?.identifier == "tinted-lens" && effectiveness > 0 && effectiveness < 1 ? 2.0 : 1.0
-                damage = effectiveness == 0 ? 0 : max(1, Int(base * filter * tintedLens * stab * effectiveness * critical * burn * flash * drySkin * charge * screen * weatherMultiplier * Double(85 + random.next(16)) / 100))
+                damage = effectiveness == 0 ? 0 : max(1, Int(((base - 2) * criticalRanks + 2) * filter * tintedLens * stab * effectiveness * critical * burn * flash * drySkin * charge * screen * weatherMultiplier * Double(85 + random.next(16)) / 100))
                 if effectiveness > 0 {
                     if handler == "fixed-20" { damage = 20 }
                     if handler == "fixed-40" { damage = 40 }

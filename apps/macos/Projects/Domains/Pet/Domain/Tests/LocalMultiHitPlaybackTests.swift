@@ -69,6 +69,37 @@ struct LocalMultiHitPlaybackTests {
         #expect(LocalMultiHit(handler: "struggle", effectId: nil) == nil)
     }
 
+    /// HGSS: a critical hit ignores the attacker's lowered attack rank and the target's raised defence
+    /// rank, but keeps a raised attack rank and a lowered defence rank.
+    @Test func criticalHitsIgnoreUnfavourableRanks() throws {
+        func damage(seed: UInt64, own: [String: Int], other: [String: Int]) throws -> (Int, Bool) {
+            var player = try pokemon("Charizard", 33)
+            var battle = BattleState(wild: try pokemon("Snorlax", 150, level: 100), log: "")
+            battle.localRandomState = seed
+            battle.playerStages = own; battle.opponentStages = other
+            let hp = battle.wild.hp
+            var steps: [LocalBattleStep] = []
+            LocalCombat.turn(player: &player, battle: &battle, slot: 0) { steps.append($0) }
+            return (hp - battle.wild.hp, steps.contains { $0.message.contains("급소에 맞았다!") })
+        }
+        var critical: UInt64?, normal: UInt64?
+        for seed in UInt64(1)...400 where critical == nil || normal == nil {
+            let (dealt, crit) = try damage(seed: seed, own: [:], other: [:])
+            guard dealt > 0 else { continue }
+            if crit { critical = critical ?? seed } else { normal = normal ?? seed }
+        }
+        let crit = try #require(critical), plain = try #require(normal)
+        let base = try damage(seed: crit, own: [:], other: [:]).0
+        let lowered = try damage(seed: crit, own: ["attack": -6], other: [:]), raised = try damage(seed: crit, own: [:], other: ["defense": 6])
+        #expect(lowered.0 == base, "base \(base) lowered \(lowered) raised \(raised) seed \(crit)")
+        #expect(try damage(seed: crit, own: [:], other: ["defense": 6]).0 == base)
+        #expect(try damage(seed: crit, own: ["attack": 2], other: [:]).0 > base)
+        #expect(try damage(seed: crit, own: [:], other: ["defense": -2]).0 > base)
+        let ordinary = try damage(seed: plain, own: [:], other: [:]).0
+        #expect(try damage(seed: plain, own: ["attack": -6], other: [:]).0 < ordinary)
+        #expect(try damage(seed: plain, own: [:], other: ["defense": 6]).0 < ordinary)
+    }
+
     @Test func aKnockoutMidSequenceReportsOnlyTheHitsMade() throws {
         var player = try pokemon("Cloyster", 331)
         player.ability = try ability("skill-link", pokemon: player)
