@@ -2102,9 +2102,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 let unlocked = offer.isUnlocked(badgeTier: store.game.gymBadgeTier, petLevel: level)
                 let isFull = store.isLocalOnly && store.game.inventory.quantity(of: offer.item) >= Inventory.maximumQuantity
                 return .init(item: offer.item, detail: "¥\(offer.price)",
-                    explanation: L10n.t("보유 ×{quantity} · 구입 조건: 배지 {requiredBadgeTier}개, Lv.{requiredPetLevel}", ["quantity": "\(store.game.inventory.quantity(of: offer.item))", "requiredBadgeTier": "\(offer.requiredBadgeTier)", "requiredPetLevel": "\(offer.requiredPetLevel)"]),
+                    explanation: L10n.t("보유 ×{quantity} · 구입 조건: 배지 {requiredBadgeTier}개, 대표 포켓몬 Lv.{requiredPetLevel} 이상", ["quantity": "\(store.game.inventory.quantity(of: offer.item))", "requiredBadgeTier": "\(offer.requiredBadgeTier)", "requiredPetLevel": "\(offer.requiredPetLevel)"]),
                     actionTitle: !unlocked ? L10n.t("잠김") : isFull ? L10n.t("최대 보유") : L10n.t("1개 구입"), canAct: unlocked && !isFull && !store.gameCommandInFlight,
-                    maximumQuantity: store.isLocalOnly ? store.game.purchasableQuantity(of: offer.item) : nil, unitPrice: offer.price)
+                    maximumQuantity: store.isLocalOnly ? store.game.purchasableQuantity(of: offer.item) : nil, unitPrice: offer.price,
+                    heldQuantity: store.game.inventory.quantity(of: offer.item),
+                    refusal: !unlocked ? L10n.t("아직 살 수 없는 상품이에요.")
+                        : isFull ? L10n.t("{item}은(는) 최대 {maximumQuantity}개까지 가질 수 있습니다.", ["item": offer.item.displayName, "maximumQuantity": "\(Inventory.maximumQuantity)"]) : nil,
+                    requirement: unlocked ? nil : L10n.t("배지 {requiredBadgeTier}개 · 대표 포켓몬 Lv.{requiredPetLevel} 이상", ["requiredBadgeTier": "\(offer.requiredBadgeTier)", "requiredPetLevel": "\(offer.requiredPetLevel)"]))
             },
             money: store.game.money, notice: shopNotice,
             emptyMessage: L10n.t("상품을 불러오지 못했습니다. 다시 시도해 주세요."),

@@ -223,6 +223,21 @@ struct HGSSVisualAuditTests {
                 .environment(\.hgssAssetBundle, bundle)
             try render(view, name: enabled ? "item-confirmation" : "item-confirmation-disabled")
         }
+        for (name, maximum, quantity, confirming) in [("shop-quantity", 15, 1, false), ("shop-quantity-single", 1, 1, false), ("shop-quantity-confirm", 15, 11, true)] {
+            let view = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.medicine),
+                entries: [.init(item: .iceHeal, detail: "¥1200", explanation: "설명", actionTitle: "1개 구입", canAct: true,
+                    maximumQuantity: maximum, unitPrice: 1200, heldQuantity: 3)],
+                money: 18000, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
+                quantity: quantity, confirmingQuantity: confirming, showsAction: true)
+                .environment(\.hgssAssetBundle, bundle)
+            try render(view, name: name)
+        }
+        let refused = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.medicine),
+            entries: Array(InventoryItem.allCases.prefix(8)).map { .init(item: $0, detail: "¥1200", explanation: "설명", actionTitle: "잠김", canAct: false,
+                refusal: "아직 살 수 없는 상품이에요.", requirement: "배지 2개 · 대표 포켓몬 Lv.8 이상") },
+            money: 18000, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in }, showsAction: true)
+            .environment(\.hgssAssetBundle, bundle)
+        try render(refused, name: "shop-message")
         for hasShop in [true, false] {
             let view = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.medicine),
                 entries: [], money: hasShop ? nil : 0, notice: nil,

@@ -45,7 +45,7 @@
 - [2026-11-16-hgss-evolution-scene.md](2026-11-16-hgss-evolution-scene.md) — Implemented; 실제 앱 확인 완료 — 2026-11-16 사용자 요청: 진화 장면을 원작 HGSS 상태 기계·파티클·배경으로 재현.
 - [2026-11-16-forced-evolution-flow.md](2026-11-16-forced-evolution-flow.md) — Implemented; 진화 시작 버튼·배지를 없애고 레벨업한 배틀 턴 직후/펫 클릭 시 장면이 자동으로 열린다. 여러 마리 연속 진화는 앱 조작 검증 전.
 - [2026-11-15-badge-case-layout.md](2026-11-15-badge-case-layout.md) — Implemented; 실제 앱 화면 확인 남음 — 2026-11-15 사용자 요청: 배지 화면 레이아웃, 야생 출현 안내 문구.
-- [2026-11-15-shop-quantity.md](2026-11-15-shop-quantity.md) — Implemented — 프렌들리숍 HGSS식 구매 수량 상자. 실제 앱 화면 확인 남음.
+- [2026-11-15-shop-quantity.md](2026-11-15-shop-quantity.md) — Implemented — 프렌들리숍 HGSS식 구매 수량 상자. 2026-11-17 실제 앱 클릭·확인·구매와 재실행을 확인했다.
 - [2026-11-15-pc-storage.md](2026-11-15-pc-storage.md) — Implementing(단계 1) — HGSS PC 보관함 분석과 로컬 CRUD. D1~D4 권장안 승인, 실제 앱 화면 확인 남음.
 
 ## 적용 범위·생명주기 확인 필요

@@ -13,6 +13,10 @@ struct HGSSItemBrowser: View {
         /// Shop entries with a ceiling open the HGSS quantity box before the purchase confirmation.
         var maximumQuantity: Int? = nil
         var unitPrice = 0
+        var heldQuantity = 0
+        /// Why a shop entry cannot be bought, and the unlock condition shown under its held count.
+        var refusal: String? = nil
+        var requirement: String? = nil
         var id: InventoryItem { item }
     }
 
@@ -36,6 +40,7 @@ struct HGSSItemBrowser: View {
     @State private var dismissNotice: String?
     @State private var purchaseCompleted = false
     @State private var actionNavigation = ItemActionNavigation()
+    @Environment(\.hgssAssetBundle) private var assetBundle
 
     private var pageCount: Int { max(1, (entries.count + 5) / 6) }
     private var currentPage: Int { min(page, pageCount - 1) }
@@ -46,6 +51,43 @@ struct HGSSItemBrowser: View {
     }
 
     var body: some View {
+        Group {
+            if usesShopArtwork, let money {
+                HGSSShopScreen(mode: shopMode, money: money, visible: visible, selected: selected,
+                    returnSelected: returnSelected, page: currentPage, pageCount: pageCount, quantity: quantity,
+                    prompt: selected.map(shopPrompt) ?? "",
+                    confirmYes: quantityMaximum != nil ? confirmYes : actionNavigation.index == 1,
+                    onSlot: open, onPage: changePage,
+                    onBack: { if actionVisible { dismissAction() } else { onCancel() } },
+                    onStep: { quantity = Self.tap(quantity, by: $0, maximum: quantityMaximum ?? 1) },
+                    onBuy: { confirmYes = true; confirmingQuantity = true },
+                    onYes: { if quantityMaximum != nil { buy() } else if let selected { action(selected.item) } },
+                    onNo: { if quantityMaximum != nil { confirmingQuantity = false } else { dismissAction() } })
+            } else {
+                classic
+            }
+        }
+        .gameKeyboard(priority: 20, handle: handleKey)
+        .onAppear { actionNavigation.reset(hasAction: selected != nil || emptyAction != nil) }
+        .onChange(of: actionVisible) { _, visible in
+            quantity = 1; confirmingQuantity = false; confirmYes = true
+            if visible { actionNavigation.reset(hasAction: selected != nil || emptyAction != nil) }
+        }
+        .onChange(of: money) { old, new in
+            if showsAction, let old, let new, new < old { purchaseCompleted = true }
+        }
+        .onChange(of: notice) { _, value in
+            if money != nil, showsAction, value != nil { purchaseCompleted = true }
+        }
+        .onChange(of: category) { _, _ in page = 0; selectedID = nil; showsAction = false; dismissNotice = notice }
+        .onChange(of: entries.map(\.id)) { _, _ in
+            page = min(page, pageCount - 1)
+            if !visible.contains(where: { $0.id == selectedID }) { selectedID = nil; showsAction = false }
+        }
+    }
+
+    /// Hand-drawn screen: the bag, and the shop when the original artwork is not bundled.
+    private var classic: some View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 if let money {
@@ -165,23 +207,26 @@ struct HGSSItemBrowser: View {
               .accessibilityAddTraits(.updatesFrequently)
             }
         }
-        .gameKeyboard(priority: 20, handle: handleKey)
-        .onAppear { actionNavigation.reset(hasAction: selected != nil || emptyAction != nil) }
-        .onChange(of: actionVisible) { _, visible in
-            quantity = 1; confirmingQuantity = false; confirmYes = true
-            if visible { actionNavigation.reset(hasAction: selected != nil || emptyAction != nil) }
-        }
-        .onChange(of: money) { old, new in
-            if showsAction, let old, let new, new < old { purchaseCompleted = true }
-        }
-        .onChange(of: notice) { _, value in
-            if money != nil, showsAction, value != nil { purchaseCompleted = true }
-        }
-        .onChange(of: category) { _, _ in page = 0; selectedID = nil; showsAction = false; dismissNotice = notice }
-        .onChange(of: entries.map(\.id)) { _, _ in
-            page = min(page, pageCount - 1)
-            if !visible.contains(where: { $0.id == selectedID }) { selectedID = nil; showsAction = false }
-        }
+    }
+
+    private var usesShopArtwork: Bool { money != nil && !entries.isEmpty && HGSSShopScreen.isAvailable(in: assetBundle) }
+
+    private var shopMode: HGSSShopScreen.Mode {
+        guard actionVisible, let selected else { return .list }
+        if quantityMaximum != nil { return confirmingQuantity ? .confirm : .quantity(maximum: quantityMaximum ?? 1) }
+        if let activeNotice { return .message(activeNotice) }
+        return purchaseCompleted || !selected.canAct ? .message(selected.refusal ?? selected.explanation) : .confirm
+    }
+
+    private func shopPrompt(_ entry: Entry) -> String {
+        quantityPrompt(entry) ?? L10n.t("{item} {quantity}개, 모두 ¥{total}이에요. 괜찮을까요?",
+            ["item": entry.item.displayName, "quantity": "1", "total": "\(entry.unitPrice)"])
+    }
+
+    private func open(_ entry: Entry) {
+        returnSelected = false
+        selectedID = entry.id; dismissNotice = notice; purchaseCompleted = false; showsAction = true
+        actionNavigation.reset(hasAction: true)
     }
 
     private var activeNotice: String? { notice == dismissNotice ? nil : notice }
@@ -201,6 +246,15 @@ struct HGSSItemBrowser: View {
     }
 
     private func handleKey(_ key: GameKey) -> Bool {
+        if usesShopArtwork, case .message = shopMode {
+            // The original dialogue closes on A, B or a touch.
+            switch key {
+            case .help: return false
+            case .confirm, .cancel, .back: dismissAction()
+            default: break
+            }
+            return true
+        }
         if actionVisible, let maximum = quantityMaximum {
             if confirmingQuantity {
                 switch key {
@@ -278,11 +332,7 @@ struct HGSSItemBrowser: View {
 
     private func slot(_ entry: Entry) -> some View {
         let isSelected = !returnSelected && selected?.id == entry.id
-        return Button {
-            returnSelected = false
-            selectedID = entry.id; dismissNotice = notice; purchaseCompleted = false; showsAction = true
-            actionNavigation.reset(hasAction: true)
-        } label: {
+        return Button { open(entry) } label: {
             HStack(spacing: 4) {
                 HGSSResourceSprite(name: entry.item.hgssSpriteName, size: 60)
                 VStack(alignment: .leading, spacing: 2) {
@@ -323,6 +373,12 @@ struct HGSSItemBrowser: View {
         case .left: max(quantity - 10, 1)
         default: quantity
         }
+    }
+
+    /// HGSS touch arrows: every arrow wraps at its end (maximum → 1 going up, 1 → maximum going down).
+    static func tap(_ quantity: Int, by delta: Int, maximum: Int) -> Int {
+        if delta > 0 { return quantity >= maximum ? 1 : min(quantity + delta, maximum) }
+        return quantity <= 1 ? maximum : max(quantity + delta, 1)
     }
 
     private func quantityPrompt(_ entry: Entry) -> String? {

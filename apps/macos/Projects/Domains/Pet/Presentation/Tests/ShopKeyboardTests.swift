@@ -4,6 +4,8 @@ import SwiftUI
 import Testing
 @testable import PetPresentation
 
+private final class ShopKeyboardResources: NSObject {}
+
 @MainActor
 struct ShopKeyboardTests {
     @Test func shopMovesBySlotPagesAtEdgesAndSelectsReturn() throws {
@@ -78,13 +80,28 @@ struct ShopKeyboardTests {
         #expect(step(3, .left) == 1)
     }
 
-    @Test func shopEntryWithACeilingAsksQuantityThenConfirms() throws {
+    @Test func quantityArrowsWrapAtBothEndsLikeTheHGSSTouchScreen() {
+        let tap = { (quantity: Int, delta: Int) in HGSSItemBrowser.tap(quantity, by: delta, maximum: 15) }
+        #expect(tap(3, 10) == 13)
+        #expect(tap(13, 10) == 15)
+        #expect(tap(15, 10) == 1)
+        #expect(tap(13, -10) == 3)
+        #expect(tap(3, -10) == 1)
+        #expect(tap(1, -10) == 15)
+        #expect(tap(15, 1) == 1 && tap(1, -1) == 15)
+    }
+
+    /// Same keys on the hand-drawn fallback and on the original-artwork screen.
+    @Test(arguments: [false, true]) func shopEntryWithACeilingAsksQuantityThenConfirms(artwork: Bool) throws {
         var bought: [(InventoryItem, Int)] = []
+        let bundle = artwork ? Bundle(for: ShopKeyboardResources.self) : Bundle.main
+        #expect(HGSSShopScreen.isAvailable(in: bundle) == artwork)
         let browser = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.balls),
             entries: [.init(item: .pokeBall, detail: "¥200", explanation: "설명", actionTitle: "구입", canAct: true,
                             maximumQuantity: 15, unitPrice: 200)],
             money: 3000, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
             onPurchase: { bought.append(($0, $1)) })
+            .environment(\.hgssAssetBundle, bundle)
         let host = NSHostingView(rootView: browser)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384),
             styleMask: .borderless, backing: .buffered, defer: false)

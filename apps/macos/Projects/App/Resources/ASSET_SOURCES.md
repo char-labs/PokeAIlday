@@ -50,6 +50,15 @@ The Pokémon sprite import contains numbered Gen 1 sprite image files and matchi
   Shapes and palettes are preserved, with nearest-neighbor presentation and no runtime download.
 - Game artwork remains under its original rights holders; the project license does not relicense these images.
 
+## HGSS shop artwork
+
+- `HGSSShopArtwork/shop-*.png`: the mart touch screen at original DS pixel size, decoded from
+  `files/graphic/shop_gra` (sub BG char 16, screens 17..20, palette 15; OBJ char 23, cells 24, palette 22) and the
+  YES/NO touch buttons of `files/system/touch_subwindow.narc` with their English lettering cleared.
+- Source: pret/pokeheartgold pinned revision `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`; `shop-artwork-manifest.json`
+  records sizes, OBJ anchors and SHA-256 hashes. `python3 scripts/export-hgss-shop-artwork.py` reproduces the export.
+- Game artwork remains under its original rights holders; the project license does not relicense these images.
+
 ## License scope
 
 The project MIT license does not relicense imported artwork, font files or
