@@ -869,6 +869,7 @@
  "{item|을/를} 몇 개 살까요?": "How many {item} would you like?",
  "결정": "OK",
  "가진 수": "In Bag:",
+ "{count}번 맞았다!": "Hit {count} time(s)!",
  "구입 조건": "Requires",
  "배지 {requiredBadgeTier}개 · 대표 포켓몬 Lv.{requiredPetLevel} 이상": "{requiredBadgeTier} Badge(s) · lead Pokémon at Lv.{requiredPetLevel}+",
  "아직 살 수 없는 상품이에요.": "You can't buy this yet.",

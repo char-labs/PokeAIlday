@@ -468,7 +468,11 @@ enum LocalCombat {
         let accuracyMultiplier = stageAccuracy * micle * (ownConditions["gravity"] == nil ? 1 : 5.0 / 3)
         let weatherHits = move.moveId == 87 && activeWeather == "rain" || move.moveId == 59 && activeWeather == "hail"
         let accuracy: Int? = handler == "ohko" ? 30 + user.progression.profile.level - target.progression.profile.level : move.moveId == 87 && activeWeather == "sun" ? 50 : rule?.accuracy
-        if move.moveId != 248, !lockedOn, user.ability?.identifier != "no-guard", targetAbility != "no-guard", !weatherHits, let accuracy, Double(random.next(100)) >= Double(accuracy) * accuracyMultiplier * (user.ability?.identifier == "compound-eyes" ? 1.3 : 1) * (targetAbility == "sand-veil" && activeWeather == "sandstorm" ? 0.8 : 1) * (targetAbility == "tangled-feet" && targetConditions["confusion"] != nil ? 0.5 : 1) {
+        func rollsMiss() -> Bool {
+            guard move.moveId != 248, !lockedOn, user.ability?.identifier != "no-guard", targetAbility != "no-guard", !weatherHits, let accuracy else { return false }
+            return Double(random.next(100)) >= Double(accuracy) * accuracyMultiplier * (user.ability?.identifier == "compound-eyes" ? 1.3 : 1) * (targetAbility == "sand-veil" && activeWeather == "sandstorm" ? 0.8 : 1) * (targetAbility == "tangled-feet" && targetConditions["confusion"] != nil ? 0.5 : 1)
+        }
+        if rollsMiss() {
             if handler == "spit-up" { LocalMoveEffects.clearStockpile(conditions: &ownConditions, stages: &ownStages) }
             logs.append(L10n.t("공격은 빗나갔다!"))
             if [26, 136].contains(move.moveId ?? 0) { crashMiss = true } else { return }
@@ -548,15 +552,30 @@ enum LocalCombat {
             if targetConditions["endure"] == nil { target.hp = 0 } else { target.hp = min(1, target.hp) }
             logs.append(L10n.t("일격필살!")); return
         }
-        let isMultiHit = handler == "double" || handler == "multi"
+        let multiHit = LocalMultiHit(handler: handler, effectId: rule?.effectId)
+        let isMultiHit = multiHit != nil
         let hitCount: Int
-        if effectiveness > 0 && handler == "double" { hitCount = 2 }
-        else if effectiveness > 0 && handler == "multi" {
-            hitCount = user.ability?.identifier == "skill-link" ? 5 : [2, 2, 2, 3, 3, 3, 4, 5][random.next(8)]
-        } else { hitCount = 1 }
+        switch effectiveness > 0 ? multiHit : nil {
+        case .twice: hitCount = 2
+        case .twoToFive: hitCount = user.ability?.identifier == "skill-link" ? 5 : [2, 2, 2, 3, 3, 3, 4, 5][random.next(8)]
+        case .tripleKick: hitCount = 3
+        case .beatUp, nil: hitCount = 1
+        }
+        // HGSS shows the type-effectiveness line once, after the last hit that landed, and then
+        // "Hit N time(s)!" (msg_0197_00046) with the hits actually made, also when a faint or
+        // the attacker falling asleep cut the sequence short.
+        defer {
+            if isMultiHit, !hitSteps.isEmpty {
+                if effectiveness > 1 { logs.append(L10n.t("효과가 굉장했다!")) }
+                else if effectiveness < 1 { logs.append(L10n.t("효과가 별로인 듯하다…")) }
+                logs.append(L10n.t("{count}번 맞았다!", ["count": "\(hitSteps.count)"]))
+            }
+        }
         for hitIndex in 0..<hitCount {
             // Original controller also interrupts subsequent hits when contact puts the attacker to sleep.
             if isMultiHit && (user.hp <= 0 || target.hp <= 0 || hitIndex > 0 && user.status == .sleep) { break }
+            // Triple Kick checks accuracy again before its second and third kicks; a miss just ends the move.
+            if multiHit == .tripleKick, hitIndex > 0, rollsMiss() { break }
             let beforeUser = user, beforeTarget = target
             var damage = 0
             var contactReaction: (move: GameMove, critical: Bool)?
@@ -594,6 +613,7 @@ enum LocalCombat {
                 if handler == "self-faint" { defense = max(1, floor(defense / 2)) }
                 if special, activeWeather == "sandstorm", LocalBattleCatalog.types(target).contains("rock") { defense *= 1.5 }
                 var power = handler == "spit-up" ? 100 * ownConditions["stockpile", default: 0] : handler == "brine" && target.hp * 2 <= target.maxHP ? move.power * 2 : advancedPower
+                if multiHit == .tripleKick { power *= hitIndex + 1 }
                 if type == "electric", ownConditions["mud-sport"] != nil || targetConditions["mud-sport"] != nil { power /= 2 }
                 if type == "fire", ownConditions["water-sport"] != nil || targetConditions["water-sport"] != nil { power /= 2 }
                 if handler == "flail" {
@@ -685,6 +705,7 @@ enum LocalCombat {
                 if !hitSubstitute, handler == "wake-up-slap", damage > 0, target.status == .sleep { target.status = nil; targetConditions.removeValue(forKey: "sleep") }
                 if critical > 1 { logs.append(L10n.t("급소에 맞았다!")) }
                 if effectiveness == 0 { logs.append(L10n.t("효과가 없는 것 같다…")) }
+                else if isMultiHit {}
                 else if effectiveness > 1 { logs.append(L10n.t("효과가 굉장했다!")) }
                 else if effectiveness < 1 { logs.append(L10n.t("효과가 별로인 듯하다…")) }
                 let drain = rule?.drain ?? 0

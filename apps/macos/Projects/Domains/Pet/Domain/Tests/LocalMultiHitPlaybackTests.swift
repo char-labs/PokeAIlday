@@ -30,6 +30,57 @@ struct LocalMultiHitPlaybackTests {
         #expect(player.moves[0].pp == pp - 1)
     }
 
+    /// HGSS: the effectiveness line once after the last hit, then "Hit N time(s)!" with the hits made.
+    @Test func everyMultiHitMoveReportsItsHitCountOnceAfterTheLastHit() throws {
+        let ids = Set(LocalBattleCatalog.battle.moves.filter { $0.handler == "double" || $0.handler == "multi" }.map(\.id))
+        let moves = LocalMoveCatalog.data.moves.filter { ids.contains($0.moveId ?? -1) }
+        #expect(moves.count == 15)
+        for move in moves {
+            for seed in [UInt64(3), 777, 4242] {
+                var player = try pokemon("Charizard", try #require(move.moveId))
+                var battle = BattleState(wild: try pokemon("Snorlax", 150, level: 100), log: "")
+                battle.localRandomState = seed
+                var steps: [LocalBattleStep] = []
+                LocalCombat.turn(player: &player, battle: &battle, slot: 0) { steps.append($0) }
+                let index = try #require(steps.firstIndex { $0.playerActs && $0.move?.moveId == move.moveId })
+                let hits = steps[index].hitSteps.count
+                let own = steps[index...].dropFirst().prefix { $0.move == nil }.map(\.message)
+                let counted = own.filter { $0.hasSuffix("번 맞았다!") }
+                if hits == 0 { #expect(counted.isEmpty); continue }
+                #expect(counted == ["\(hits)번 맞았다!"], "\(move.name) seed \(seed): \(own)")
+                let effect = own.filter { $0 == "효과가 굉장했다!" || $0 == "효과가 별로인 듯하다…" }
+                #expect(effect.count <= 1, "\(move.name): \(own)")
+                if let line = effect.first {
+                    #expect(own.firstIndex(of: line)! + 1 == own.firstIndex(of: counted[0])!)
+                }
+            }
+        }
+    }
+
+    @Test func multiHitFamiliesAreRecognisedByHandlerOrOriginalEffect() {
+        #expect(LocalMultiHit(handler: "double", effectId: 45) == .twice)
+        #expect(LocalMultiHit(handler: "double", effectId: 78) == .twice)
+        #expect(LocalMultiHit(handler: "multi", effectId: 30) == .twoToFive)
+        // Not in the local catalog today: Arm Thrust, Triple Kick, Beat Up.
+        #expect(LocalMultiHit(handler: "damage", effectId: 30) == .twoToFive)
+        #expect(LocalMultiHit(handler: "damage", effectId: 105) == .tripleKick)
+        #expect(LocalMultiHit(handler: "damage", effectId: 155) == .beatUp)
+        #expect(LocalMultiHit(handler: "damage", effectId: 1) == nil)
+        #expect(LocalMultiHit(handler: "struggle", effectId: nil) == nil)
+    }
+
+    @Test func aKnockoutMidSequenceReportsOnlyTheHitsMade() throws {
+        var player = try pokemon("Cloyster", 331)
+        player.ability = try ability("skill-link", pokemon: player)
+        var target = try pokemon("Snorlax", 150, level: 100)
+        target.hp = 1
+        var battle = BattleState(wild: target, log: "")
+        battle.localRandomState = 777
+        var steps: [LocalBattleStep] = []
+        LocalCombat.turn(player: &player, battle: &battle, slot: 0) { steps.append($0) }
+        #expect(steps.map(\.message).contains("1번 맞았다!"))
+    }
+
     private func ability(_ name: String, pokemon: GamePokemon) throws -> GameAbility {
         let entry = try #require(LocalBattleCatalog.abilities.abilities.first { $0.identifier == name })
         return GameAbility(catalogVersion: "local-abilities-v1", dexNumber: pokemon.serverStats!.dexNumber,
