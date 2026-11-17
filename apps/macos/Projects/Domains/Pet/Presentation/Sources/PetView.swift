@@ -92,6 +92,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var battleMenu = "main"
     /// After a battle ends (win or blackout) the battle surface keeps its two-screen size until the user leaves it.
     @State private var holdsBattleCanvas = false
+    /// A run command whose result is not known yet (server commands answer asynchronously).
+    @State private var awaitsRunResult = false
+    /// A successful run returns to the main menu once its dialogue ends, not to the encounter waiting screen.
+    @State private var returnsToMenuAfterRun = false
     /// A badge earned in the last gym battle, celebrated once its battle dialogue has finished.
     @State private var awardedBadge: GymBadge?
     @State private var menuCursor = 0
@@ -276,7 +280,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
         .onChange(of: hasBattleActivity) { _, active in
             if active { holdsBattleCanvas = true }
+            else if returnsToMenuAfterRun { returnsToMenuAfterRun = false; openMainMenu() }
         }
+        .onChange(of: store.gameCommandInFlight) { _, _ in resolveRunResult() }
         .onChange(of: store.game.earnedGymBadges.count) { previous, count in
             if count > previous { awardedBadge = store.game.earnedGymBadges.last?.badge }
         }
@@ -1154,12 +1160,31 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         store.useMove(at: slot)
     }
 
+    private func runFromWildBattle() {
+        awaitsRunResult = true
+        store.runAway()
+        resolveRunResult()
+    }
+
+    /// A rejected run leaves the battle or encounter in place; only a completed run returns to the menu.
+    private func resolveRunResult() {
+        guard awaitsRunResult, !store.gameCommandInFlight else { return }
+        awaitsRunResult = false
+        guard store.game.battle == nil, store.game.pendingEncounter == nil else { return }
+        if hasBattleActivity { returnsToMenuAfterRun = true } else { openMainMenu() }
+    }
+
+    private func openMainMenu() {
+        menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0
+        showsMainMenu = true
+    }
+
     private func activateBattleSelection(_ pet: GamePokemon) {
         guard !isBattlePlaying, !store.gameCommandInFlight else { return }
         if store.battleControlledElsewhere { store.takeBattleControl(); return }
         let index = selectedBattleSlot(pet)
         if store.game.pendingEncounter != nil {
-            if index == 0 { battleMenu = "main"; store.startBattle() } else { store.runAway() }
+            if index == 0 { battleMenu = "main"; store.startBattle() } else { runFromWildBattle() }
         } else if battleMenu == "moves" {
             if index < battleAvailableMoves(pet).count { useBattleMove(pet, at: index) }
             else if index == battleOptionCount(pet) - 1 { battleMenu = "main"; battleCursor = 0 }
@@ -1170,7 +1195,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             case 1: battleMenu = "bag"
             case 2:
                 if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true }
-                else if store.isLocalOnly || store.game.activitySyncVersion == 1 { store.runAway() }
+                else if store.isLocalOnly || store.game.activitySyncVersion == 1 { runFromWildBattle() }
             case 3:
                 if isGymBattle || store.isLocalOnly { battleMenu = "party"; battleCursor = 0 } else { destination = .party }
             default: break
@@ -1954,7 +1979,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             message: localPlaybackBusy ? L10n.t("잠시 기다려 주세요") : !store.localBattleSteps.isEmpty ? L10n.t("대화창 클릭 · Enter 다음") : isBattlePlaying ? L10n.t("잠시 기다려 주세요") : nil,
             onFight: { selectBattleFight(pet) },
             onBag: { battleMenu = "bag" },
-            onRun: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { store.runAway() } },
+            onRun: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { runFromWildBattle() } },
             onParty: { if isGymBattle || store.isLocalOnly { battleMenu = "party"; battleCursor = 0 } else { destination = .party } },
             onStart: { battleMenu = "main"; store.startBattle() }, onTakeControl: { store.takeBattleControl() },
             onMove: { useBattleMove(pet, at: $0) },
