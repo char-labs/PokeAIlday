@@ -4,17 +4,17 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
   <channel>
     <title>PokeAIlday</title>
     <item>
-      <title>0.1.13</title>
-      <pubDate>Mon, 16 Nov 2026 14:36:41 GMT</pubDate>
-      <sparkle:version>15</sparkle:version>
-      <sparkle:shortVersionString>0.1.13</sparkle:shortVersionString>
+      <title>0.1.14</title>
+      <pubDate>Tue, 17 Nov 2026 15:04:42 GMT</pubDate>
+      <sparkle:version>16</sparkle:version>
+      <sparkle:shortVersionString>0.1.14</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <pokeailday:sha256>ade190df4e1c9ef7950ed47e4b6ceaa67ada5da844316bfe9ab30772325d318a</pokeailday:sha256>
-      <enclosure url="https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.13/pokeAIlday.dmg" length="38710400" type="application/octet-stream" sparkle:edSignature="PTIUxgygbis8d0kH4C2gFBgWylFCquF8AvkN32s4RzvagnhKdm+uAy0KxnJtjOjpyt40L0SucK9OO3vvjtMtDQ=="></enclosure>
+      <pokeailday:sha256>45170d5a62a1c20ac2de54ef32173994e4e4967981fd4986d84a72c344abba79</pokeailday:sha256>
+      <enclosure url="https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.14/pokeAIlday.dmg" length="38803261" type="application/octet-stream" sparkle:edSignature="IH+p8l3MtB+JnPLajzphZQ24hrVIfhiBoh5QBBhsDIx2OQ4cE+yXcS2F5txh4UbURlmFEXC02orxCW2/4rMYDg=="></enclosure>
     </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: ySvFWbouJVNWR75//rNNAHAIcoQrXx+qsfEmRZSTwlCMQl8iD3PKxrcM04GHolp/m3nQjYtahHUKdLcxzUCqBg==
+edSignature: ZJG0Jr/ekiay5aHi4a741EGkjwNRM8uG0Mhuwm4MtqAkdbFUoGRjw2wqYztoXlhiJBqLy5lGVlaKUl63j+doBg==
 length: 1199
 -->

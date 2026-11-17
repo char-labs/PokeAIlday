@@ -1,18 +1,18 @@
 {
-  "version": "0.1.13",
-  "build": 15,
+  "version": "0.1.14",
+  "build": 16,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "앱을 어디에서 실행했든 업데이트 버튼 한 번으로 업데이트되고, 배지 화면의 다음 관장이 더 크게 보입니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
-    "en": "Update with a single press wherever the app was opened from, and the next Gym Leader on the Badges screen is larger. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    "ko": "상점을 원작 터치스크린 그림으로 새로 그렸고, 펫은 도구를 쓰는 동안 계속 춤추고 권한이나 답을 기다리는 동안 쉽니다. 연속 공격 횟수 표시, 급소 계산, 도망친 뒤 메뉴, 긴 별명 표시를 다듬었습니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+    "en": "The shop is redrawn with the original touch-screen artwork, and the pet keeps dancing while a tool runs and rests while a session waits. Multi-hit counts, critical hits, fleeing and long nicknames are refined. If updating fails, move PokeAIlday to your Applications folder and open it again."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.13/pokeAIlday.dmg",
-    "bytes": 38710400,
-    "sha256": "ade190df4e1c9ef7950ed47e4b6ceaa67ada5da844316bfe9ab30772325d318a",
-    "edSignature": "PTIUxgygbis8d0kH4C2gFBgWylFCquF8AvkN32s4RzvagnhKdm+uAy0KxnJtjOjpyt40L0SucK9OO3vvjtMtDQ=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.14/pokeAIlday.dmg",
+    "bytes": 38803261,
+    "sha256": "45170d5a62a1c20ac2de54ef32173994e4e4967981fd4986d84a72c344abba79",
+    "edSignature": "IH+p8l3MtB+JnPLajzphZQ24hrVIfhiBoh5QBBhsDIx2OQ4cE+yXcS2F5txh4UbURlmFEXC02orxCW2/4rMYDg=="
   }
 }
