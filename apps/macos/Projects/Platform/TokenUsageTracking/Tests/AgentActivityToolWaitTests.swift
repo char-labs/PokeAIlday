@@ -1,0 +1,76 @@
+import Foundation
+import Testing
+@testable import TokenUsageTracking
+
+/// A Claude tool call (a build or test run) writes nothing to the transcript until it returns.
+struct AgentActivityToolWaitTests {
+    private let start = Date().addingTimeInterval(-3_000)
+
+    private func row(_ fields: String, at seconds: TimeInterval) -> String {
+        "{\"timestamp\":\"\(ISO8601DateFormatter().string(from: start.addingTimeInterval(seconds)))\",\(fields)}\n"
+    }
+
+    private func write(_ text: String, to file: URL, modifiedAt seconds: TimeInterval) throws {
+        if FileManager.default.fileExists(atPath: file.path) {
+            let handle = try FileHandle(forWritingTo: file)
+            try handle.seekToEnd()
+            try handle.write(contentsOf: Data(text.utf8))
+            try handle.close()
+        } else {
+            try text.write(to: file, atomically: true, encoding: .utf8)
+        }
+        try FileManager.default.setAttributes([.modificationDate: start.addingTimeInterval(seconds)], ofItemAtPath: file.path)
+    }
+
+    private func toolCall(at seconds: TimeInterval) -> String {
+        row(#""type":"user","promptId":"work","turnOrigin":"human","promptSource":"typed""#, at: seconds - 1)
+            + row(#""type":"assistant","message":{"id":"call","stop_reason":"tool_use","content":[{"type":"tool_use","id":"bash"}],"usage":{"input_tokens":10,"output_tokens":20}}"#, at: seconds)
+    }
+
+    private func makeRoot() throws -> URL {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        return root
+    }
+
+    @Test func aLongToolCallKeepsTheTurnActiveAndEarningAfterItReturns() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appending(path: "claude.jsonl")
+        let reader = AgentActivityReader(provider: .claude, roots: [root], collectionStartedAt: start)
+        try write(toolCall(at: 2), to: file, modifiedAt: 2)
+
+        #expect(reader.read(now: start.addingTimeInterval(240)).isActive)
+
+        try write(row(#""type":"user","toolUseResult":{},"message":{"content":[{"type":"tool_result","tool_use_id":"bash"}]}"#, at: 300)
+            + row(#""type":"assistant","message":{"id":"after","stop_reason":"tool_use","usage":{"input_tokens":5,"output_tokens":5}}"#, at: 301),
+            to: file, modifiedAt: 301)
+        let resumed = reader.read(now: start.addingTimeInterval(302))
+        #expect(resumed.isActive)
+        #expect(resumed.confirmedTokens == 40)
+    }
+
+    @Test func aToolCallThatNeverReturnsStopsAfterTheToolLimit() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appending(path: "claude.jsonl")
+        let reader = AgentActivityReader(provider: .claude, roots: [root], collectionStartedAt: start)
+        try write(toolCall(at: 2), to: file, modifiedAt: 2)
+
+        #expect(reader.read(now: start.addingTimeInterval(600)).isActive)
+        #expect(!reader.read(now: start.addingTimeInterval(2 + 11 * 60)).isActive)
+    }
+
+    @Test func aReturnedToolCallFallsBackToTheSilenceLimit() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appending(path: "claude.jsonl")
+        let reader = AgentActivityReader(provider: .claude, roots: [root], collectionStartedAt: start)
+        try write(toolCall(at: 2)
+            + row(#""type":"user","toolUseResult":{},"message":{"content":[{"type":"tool_result","tool_use_id":"bash"}]}"#, at: 3),
+            to: file, modifiedAt: 3)
+
+        #expect(reader.read(now: start.addingTimeInterval(30)).isActive)
+        #expect(!reader.read(now: start.addingTimeInterval(70)).isActive)
+    }
+}
