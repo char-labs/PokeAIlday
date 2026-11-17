@@ -57,6 +57,21 @@ struct HGSSBattleReproductionTests {
         }
     }
 
+    @Test func nicknamesOfEveryLengthRenderInTheHUD() throws {
+        let bundle = try resources()
+        var rows: [AnyView] = []
+        for (name, level) in [("이리", 7), ("주인공도마뱀", 12), ("주인공병걸린도마뱀", 34), ("가나다라마바사아자차", 100), ("ABCDEFGHIJ", 100)] {
+            var pokemon = GamePokemon(species: "Charmander", level: level)
+            pokemon.nickname = name
+            rows.append(AnyView(HGSSBattleHUD(pokemon: pokemon, isPlayer: true, languageOverride: .korean)))
+            rows.append(AnyView(HGSSBattleHUD(pokemon: pokemon, isPlayer: false, languageOverride: .korean)))
+        }
+        let view = VStack(spacing: 4) { ForEach(Array(rows.enumerated()), id: \.offset) { $0.element } }
+            .environment(\.hgssAssetBundle, bundle)
+        let renderer = ImageRenderer(content: view); renderer.scale = 2
+        try write(try #require(renderer.cgImage), name: "battle-hud-nicknames")
+    }
+
     @Test func statusPlatesRenderInBattleAndPartyWithoutOverlappingHealth() throws {
         let bundle = try resources()
         for index in 0...6 {

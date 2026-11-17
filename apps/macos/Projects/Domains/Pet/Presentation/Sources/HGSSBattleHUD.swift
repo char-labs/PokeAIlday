@@ -14,6 +14,38 @@ struct HGSSBattleHUD: View {
     private let outline = Color(red: 64 / 255, green: 72 / 255, blue: 64 / 255)
     private var height: CGFloat { isPlayer ? 96 : 64 }
 
+    private func nameRow(compact: Bool) -> some View {
+        let level = levelOverride ?? pokemon.progression.profile.level
+        // A long name trades level size for name size. Below 1 the pixel art drops rows and looks squashed.
+        let levelScale: CGFloat = compact ? 1 : 1.125
+        return HStack(spacing: compact ? 2 : 4) {
+            Group {
+                if compact {
+                    Text(displayName).font(HGSS.font(22)).lineLimit(1).minimumScaleFactor(0.4)
+                } else {
+                    Text(displayName).font(HGSS.font(22)).lineLimit(1).fixedSize()
+                }
+            }
+            .shadow(color: Color(white: 0.65), radius: 0, x: 2, y: 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if pokemon.gender != .genderless {
+                Text(pokemon.gender == .female ? "♀" : "♂")
+                    .font(HGSS.font(20))
+                    .foregroundStyle(pokemon.gender == .female ? Color(red: 0.90, green: 0.36, blue: 0.30) : Color(red: 0.30, green: 0.46, blue: 0.78))
+                    .frame(width: 16)
+            }
+            HStack(spacing: 0) {
+                HGSSPartyArtwork(name: "party-number-level")
+                    .frame(width: 32, height: 16)
+                HGSSPartyNumber(value: level)
+            }
+            .colorInvert().colorMultiply(Color(white: 0.65))
+            .scaleEffect(levelScale, anchor: .trailing)
+            // The original row reserves 76pt; the compact one only what the scaled digits cover.
+            .frame(width: compact ? CGFloat(32 + 16 * String(max(0, level)).count) * levelScale : 76, height: 24, alignment: .trailing)
+        }
+    }
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             Canvas { context, _ in
@@ -28,27 +60,14 @@ struct HGSSBattleHUD: View {
                 context.fill(Path(CGRect(x: 0, y: 48, width: 256, height: 2)), with: .color(.white))
 
             }
-            HStack(spacing: 4) {
-                Text(displayName)
-                    .font(HGSS.font(22))
-                    .shadow(color: Color(white: 0.65), radius: 0, x: 2, y: 2)
-                    .lineLimit(1).minimumScaleFactor(0.65)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if pokemon.gender != .genderless {
-                    Text(pokemon.gender == .female ? "♀" : "♂")
-                        .font(HGSS.font(20))
-                        .foregroundStyle(pokemon.gender == .female ? Color(red: 0.90, green: 0.36, blue: 0.30) : Color(red: 0.30, green: 0.46, blue: 0.78))
-                        .frame(width: 16)
+            // A name that fits keeps the original row. A longer one pushes the gender mark right against
+            // the level and shrinks only as far as it must, so a 10-character nickname is never cut.
+            ViewThatFits(in: .horizontal) {
+                nameRow(compact: false)
+                // The compact row also takes the free strip left of the name (16pt for the player, 6pt for the opponent).
+                Color.clear.overlay(alignment: .trailing) {
+                    nameRow(compact: true).frame(width: 216)
                 }
-                HStack(spacing: 0) {
-                    HGSSPartyArtwork(name: "party-number-level")
-                        .frame(width: 32, height: 16)
-                    HGSSPartyNumber(value: levelOverride ?? pokemon.progression.profile.level)
-                }
-                .colorInvert().colorMultiply(Color(white: 0.65))
-                .scaleEffect(1.125, anchor: .trailing)
-                .frame(width: 76, height: 24, alignment: .trailing)
-
             }
             .frame(width: isPlayer ? 200 : 210, height: 26)
             .offset(x: isPlayer ? 48 : 18, y: isPlayer ? 18 : 14)
