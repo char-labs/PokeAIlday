@@ -30,6 +30,7 @@ enum AnalyticsValueLabel {
                                     "existingNewer": "다른 앱이 이미 있음", "launch": "재실행 실패", "save": "저장 실패"]) { $1 },
         "profileOrigin": ["newAdventure": "새 모험", "existingSave": "기존 세이브"],
         "environment": ["development": "개발", "production": "운영"],
+        "loginItemStatus": ["enabled": "등록됨", "requiresApproval": "승인 필요", "failed": "실패"],
         "failedStage": ["checking": "확인", "downloading": "다운로드", "validating": "검증",
                         "extracting": "압축 해제", "preparing": "저장 준비", "installing": "설치"],
     ]

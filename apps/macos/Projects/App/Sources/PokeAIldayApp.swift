@@ -35,6 +35,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var updates = AppUpdateCoordinator(fetch: Self.updateFetch())
     private var updateAnalytics = AppUpdateAnalytics(canReplace: !AppRelocator.isOnReadOnlyVolume(Bundle.main.bundleURL))
     private var updateAnalyticsSubscription: AnyCancellable?
+    private var loginItemSubscription: AnyCancellable?
 
     private static func updateFetch() -> (AppUpdateIdentity) async throws -> AppUpdatePolicy {
         if let feed = (Bundle.main.object(forInfoDictionaryKey: "PokeAIldayReleaseFeedURL") as? String).flatMap(URL.init(string:)),
@@ -109,12 +110,17 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         updates.resumingInstallation = { [weak self] in self?.recordUpdateStarted() }
         [AppUpdateAnalytics.launchEvent(defaults: .standard, build: AppUpdateIdentity.current.build),
          AppUpdateAnalytics.moveLaunchEvent(defaults: .standard, canReplace: updateAnalytics.canReplace)]
-            .compactMap { $0 }.forEach(tokenUsageStore.recordAppUpdate)
+            .compactMap { $0 }.forEach(tokenUsageStore.recordAppEvent)
         updateAnalyticsSubscription = updates.$state.sink { [weak self] state in
             guard let self else { return }
-            self.updateAnalytics.events(for: state).forEach(self.tokenUsageStore.recordAppUpdate)
+            self.updateAnalytics.events(for: state).forEach(self.tokenUsageStore.recordAppEvent)
         }
         Task { await updates.check() }
+        loginItemSubscription = tokenUsageStore.$game.map { !$0.pokemon.isEmpty }.removeDuplicates().sink { [weak self] hasStarter in
+            guard let self, let event = LoginItem.registerOnce(hasStarter: hasStarter, eligible: Self.canRegisterLoginItem,
+                defaults: .standard, register: LoginItem.registerMainApp) else { return }
+            self.tokenUsageStore.recordAppEvent(event)
+        }
 
         let panel = FloatingPetPanel(
             content: UpdateAwarePetView(store: tokenUsageStore, updates: updates,
@@ -160,8 +166,18 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
     }
 
+    /// Debug builds and copies on a read-only volume (a mounted DMG) would register a path that later disappears;
+    /// the copy that updating moves to Applications registers instead.
+    private static var canRegisterLoginItem: Bool {
+        #if DEBUG
+        false
+        #else
+        !AppRelocator.isOnReadOnlyVolume(Bundle.main.bundleURL)
+        #endif
+    }
+
     private func recordUpdateStarted() {
-        if let event = updateAnalytics.started(updates.state, defaults: .standard) { tokenUsageStore.recordAppUpdate(event) }
+        if let event = updateAnalytics.started(updates.state, defaults: .standard) { tokenUsageStore.recordAppEvent(event) }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

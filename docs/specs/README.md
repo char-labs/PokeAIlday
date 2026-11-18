@@ -6,6 +6,7 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [2026-11-18-launch-at-login.md](2026-11-18-launch-at-login.md) — Implemented; 릴리즈 빌드 실제 확인 남음 — 2026-11-18 사용자 결정: 스타터 선택 직후 묻지 않고 로그인 항목에 등록하고 이벤트 기록.
 - [2026-11-18-party-lead-is-first-slot.md](2026-11-18-party-lead-is-first-slot.md) — Implemented; 실제 앱 조작 확인 남음 — 2026-11-18 사용자 피드백(배틀 교체 뒤 대표가 바뀜)과 B안 선택: 파티 1번 칸이 대표.
 - [2026-11-18-hgss-bag-machine-artwork.md](2026-11-18-hgss-bag-machine-artwork.md) — Verified(실제 앱 화면 미확인) — 2026-11-18 사용자 요청: 가방 포켓을 원작 아이콘만으로, TM/HM 디스크·번호 표시를 원작 그래픽으로.
 - [2026-11-18-bag-pockets-and-recent-order.md](2026-11-18-bag-pockets-and-recent-order.md) — Verified(실제 앱 화면 미확인) — 2026-11-18 사용자 요청: 가방의 PP 포켓을 회복으로 합치고 최근 획득 순 정렬.

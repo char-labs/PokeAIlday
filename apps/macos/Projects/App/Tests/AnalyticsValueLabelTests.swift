@@ -17,6 +17,7 @@ struct AnalyticsValueLabelTests {
         #expect(["ok", "recoveredFromBackup", "blocked", "encodeFailed", "writeFailed", "unsupportedVersion"].allSatisfy { isLabeled("result", $0) })
         #expect(["copy", "signature", "existingNewer", "launch", "save"].allSatisfy { isLabeled("reason", $0) })
         #expect(["rejected", "timeout", "writeFailed"].allSatisfy { isLabeled("reason", $0) })
+        #expect(["enabled", "requiresApproval", "failed"].allSatisfy { isLabeled("loginItemStatus", $0) })
         #expect(["checking", "downloading", "validating", "extracting", "preparing", "installing"].allSatisfy { isLabeled("failedStage", $0) })
         #expect([AnalyticsProfile.Origin.newAdventure, .existingSave].allSatisfy { isLabeled("profileOrigin", $0.rawValue) })
     }
