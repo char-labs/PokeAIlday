@@ -69,3 +69,5 @@
 - [대화 글자 정렬과 기술 습득 대기 안내](2026-11-18-dialogue-typesetting-and-learning-notice.md) — `docs/specs/2026-11-18-dialogue-typesetting-and-learning-notice.md`에서 이동. 현재 규칙은 [HGSS 화면](../../design/hgss-interface.md)과 [로컬 모험](../../domain/local-single-player.md)에 기록했다.
 - [야생 출현 느낌표 위치](2026-11-18-encounter-alert-head-anchor.md) — `docs/specs/2026-11-18-encounter-alert-head-anchor.md`에서 이동. 현재 규칙은 [macOS 조작 가이드](../../guides/macos-controls.md#공통-조작)에 기록했다.
 - [일반 펫의 야생 출현 느낌표 간격](2026-11-18-regular-pet-alert-gap.md) — `docs/specs/2026-11-18-regular-pet-alert-gap.md`에서 이동. 현재 규칙은 [macOS 조작 가이드](../../guides/macos-controls.md#공통-조작)에 기록했다.
+- [야생 출현 CLI 토큰 기준 상향](2026-11-18-wild-encounter-token-limit.md) — `docs/specs/2026-11-18-wild-encounter-token-limit.md`에서 이동. 현재 기준은 [활동 기반 조우](../../domain/battle/hgss-probability-policy.md#활동-기반-조우-v6)에 기록했다.
+- [야생 출현 기준 25,000토큰](2026-11-18-wild-encounter-25000.md) — `docs/specs/2026-11-18-wild-encounter-25000.md`에서 이동. 현재 규칙은 [활동 기반 조우](../../domain/battle/hgss-probability-policy.md#활동-기반-조우-v6)에 기록했다.

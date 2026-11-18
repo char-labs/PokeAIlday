@@ -27,8 +27,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public private(set) var legendaryEncounterCount = 0
     public private(set) var lastFreeRestAt: Date?
     public private(set) var processedTokens = -1
-    /// Local wild encounters need this many token credits (100 tokens each), i.e. 10,000 effective tokens.
-    static let localEncounterCredits = 100
+    /// Local wild encounters need this many token credits (100 tokens each), i.e. 25,000 effective tokens.
+    static let localEncounterCredits = 250
     private var isLocalCatalog: Bool { active?.serverStats?.catalogVersion == "local-v1" }
     private var encounterThreshold: Int { isLocalCatalog ? Self.localEncounterCredits : 75 }
     public private(set) var encounterXP = 0

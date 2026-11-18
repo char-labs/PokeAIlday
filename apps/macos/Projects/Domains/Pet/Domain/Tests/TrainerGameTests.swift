@@ -64,7 +64,7 @@ struct TrainerGameTests {
         #expect(restored.encounterXP == 0)
         object.removeValue(forKey: "pendingEncounter")
         let idle = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: object))
-        #expect(idle.encounterXP == 100) // Decoding caps at the larger (local) gauge; online play re-caps to 75.
+        #expect(idle.encounterXP == TrainerGame.localEncounterCredits) // Decoding caps at the larger (local) gauge; online play re-caps to 75.
         let original = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let encounter = try #require(original["pendingEncounter"] as? [String: Any])
         object["pendingCapturedPokemon"] = encounter["pokemon"]

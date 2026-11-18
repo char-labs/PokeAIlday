@@ -68,19 +68,19 @@ struct LocalSinglePlayerTests {
         game.chooseLocalStarter("Squirtle", seed: 1)
         let now = Date(timeIntervalSince1970: 1_000_000)
         game.establishTokenBaseline(0, resetsGrowth: false)
-        let below = game.applyTokens(9_999, now: now)
+        let below = game.applyTokens(24_999, now: now)
         #expect(!below)
-        let reached = game.applyTokens(10_000, now: now)
+        let reached = game.applyTokens(25_000, now: now)
         #expect(reached)
         let encounter = try #require(game.pendingEncounter)
         #expect(encounter.pokemon.serverStats?.ivs.count == 6)
         let previous = game
-        _ = game.applyTokens(10_000, now: now)
+        _ = game.applyTokens(25_000, now: now)
         #expect(game == previous)
         game.performLocalCommand("runAway", now: now)
-        let early = game.applyTokens(20_000, now: now.addingTimeInterval(179))
+        let early = game.applyTokens(50_000, now: now.addingTimeInterval(179))
         #expect(!early)
-        let ready = game.applyTokens(20_000, now: now.addingTimeInterval(180))
+        let ready = game.applyTokens(50_000, now: now.addingTimeInterval(180))
         #expect(ready)
     }
 
@@ -141,13 +141,24 @@ struct LocalSinglePlayerTests {
         var game = TrainerGame()
         game.chooseLocalStarter("Squirtle", seed: 8)
         game.establishTokenBaseline(0, resetsGrowth: false)
-        _ = game.applyTokens(4_000)
+        _ = game.applyTokens(10_000)
         for _ in 0..<3 { game.applyDesktopActivity(seconds: 30) }
         #expect(game.pendingEncounter == nil)
         game.applyDesktopActivity(seconds: 18)
         #expect(game.pendingEncounter != nil)
         #expect(game.encounterXP == 0)
         #expect(game.encounterProgressRemainder == 0)
+    }
+
+    @Test func desktopActivityStillFillsTheGaugeIn180Seconds() {
+        var game = TrainerGame()
+        game.chooseLocalStarter("Squirtle", seed: 8)
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        for _ in 0..<5 { game.applyDesktopActivity(seconds: 30, now: now) }
+        game.applyDesktopActivity(seconds: 29, now: now)
+        #expect(game.pendingEncounter == nil)
+        game.applyDesktopActivity(seconds: 1, now: now)
+        #expect(game.pendingEncounter != nil)
     }
 
     @Test func gymVictoryRequiresEntirePartyAndAwardsOnlyOnce() throws {
