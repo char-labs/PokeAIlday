@@ -6,6 +6,7 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [2026-11-18-party-lead-is-first-slot.md](2026-11-18-party-lead-is-first-slot.md) — Implemented; 실제 앱 조작 확인 남음 — 2026-11-18 사용자 피드백(배틀 교체 뒤 대표가 바뀜)과 B안 선택: 파티 1번 칸이 대표.
 - [2026-11-18-hgss-bag-machine-artwork.md](2026-11-18-hgss-bag-machine-artwork.md) — Verified(실제 앱 화면 미확인) — 2026-11-18 사용자 요청: 가방 포켓을 원작 아이콘만으로, TM/HM 디스크·번호 표시를 원작 그래픽으로.
 - [2026-11-18-bag-pockets-and-recent-order.md](2026-11-18-bag-pockets-and-recent-order.md) — Verified(실제 앱 화면 미확인) — 2026-11-18 사용자 요청: 가방의 PP 포켓을 회복으로 합치고 최근 획득 순 정렬.
 - [2026-11-18-local-opponent-strategy.md](2026-11-18-local-opponent-strategy.md) — Verified — 로컬 상대 전술과 관장 자발 교대. 고정 시드와 macOS 검증 범위.
@@ -39,7 +40,7 @@
 - [2026-11-13-pet-window-size-and-position.md](2026-11-13-pet-window-size-and-position.md) — Implementing
 - [2026-11-13-desktop-pet-motion-variety.md](2026-11-13-desktop-pet-motion-variety.md) — Approved — 2026-11-13 사용자가 권장안(대기 12fps·작업 24fps, 작업 종료 시 등장 모션 1회)을 승인했다.
 - [2026-11-13-app-version-notice.md](2026-11-13-app-version-notice.md) — Verified (0.1.7→0.1.8 실제 업데이트) — 2026-11-13 사용자 요청. 새 버전 확인은 웹 정적 `latest.json`으로 결정.
-- [2026-11-15-party-reorder.md](2026-11-15-party-reorder.md) — Implemented; 실제 앱 조작 확인 남음 — 2026-11-15 사용자 요청과 대표 포켓몬 결정.
+- [2026-11-15-party-reorder.md](2026-11-15-party-reorder.md) — Implemented; 실제 앱 조작 확인 남음 — 2026-11-15 사용자 요청. 대표 결정은 2026-11-18 1번 칸 대표 명세로 대체.
 - [2026-11-15-sparkle-static-updates.md](2026-11-15-sparkle-static-updates.md) — Verified (build 9→10 앱 안 업데이트) — 2026-11-15 사용자 선택: Sparkle을 v0.1.7에 포함.
 - [2026-11-15-web-seo.md](2026-11-15-web-seo.md) — Implemented; Search Console 등록 완료(사용자), Rich Results 확인 남음 — 2026-11-15 사용자 요청: 배포된 웹에 SEO 적용.
 - [2026-11-15-summary-original-screens.md](2026-11-15-summary-original-screens.md) — Implemented; 실제 앱 확인 남음 — 2026-11-15 사용자 요청: 요약 화면 원작 재현, 배틀 기술 커서 기억, 실행 도중 턴 애니메이션.

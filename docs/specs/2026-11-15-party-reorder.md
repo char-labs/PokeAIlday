@@ -1,6 +1,6 @@
 # Change spec: 파티 순서 바꾸기
 
-Status: Implemented; 실제 앱 조작 확인 남음
+Status: Implemented; 실제 앱 조작 확인 남음. 대표 결정(대표는 따로 고르고 "대표로 정하기"는 순서를 바꾸지 않음, 기절한 포켓몬이 1번 칸에 와도 대표 유지)은 [1번 칸 대표 명세](2026-11-18-party-lead-is-first-slot.md)로 대체됐다.
 Owner: char-yb
 Approval: 2026-11-15 사용자 요청(포켓몬 순서 바꾸기, 원작 하트골드 UX 흐름·UI 재현, 디자인 시스템 절충)과 선택: 대표 포켓몬은 지금처럼 따로 고르되, 순서를 바꿔 1번 칸으로 온 포켓몬은 대표가 된다.
 Current contract: [macOS 조작 · 파티와 대표 펫](../guides/macos-controls.md#파티와-대표-펫), [HGSS 인터페이스](../design/hgss-interface.md)

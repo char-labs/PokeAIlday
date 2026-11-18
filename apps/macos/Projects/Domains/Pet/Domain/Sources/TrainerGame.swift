@@ -13,7 +13,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public private(set) var encounterNotificationClaimed = false
     public static let maximumPokemonCount = 6
     public static let maximumMoney = 1_000_000_000
-    public private(set) var pokemon: [GamePokemon] = []
+    /// HGSS has no separate lead: outside battle the first healthy party member goes out (and is the desktop pet).
+    public private(set) var pokemon: [GamePokemon] = [] { didSet { settleLead() } }
     public private(set) var pendingCapturedPokemon: GamePokemon?
     /// A just-caught Pokémon whose nickname question has not been answered yet (asked once after the battle).
     public private(set) var nicknameOfferID: UUID?
@@ -35,7 +36,12 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public private(set) var encounterProgressRemainder = 0
     public private(set) var encounterProgressVersion: String?
     public private(set) var pendingEncounter: WildEncounter?
-    public private(set) var battle: BattleState?
+    public private(set) var battle: BattleState? {
+        didSet {
+            // Every battle exit funnels through here: in-battle switches never outlive the battle.
+            if battle == nil, oldValue != nil { settleLead() }
+        }
+    }
     public private(set) var lastResolvedAt: Date?
     public private(set) var message = ""
     public private(set) var analyticsProfile: AnalyticsProfile?
@@ -100,6 +106,12 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         analyticsMilestones = try values.decodeIfPresent([AnalyticsMilestone].self, forKey: .analyticsMilestones) ?? []
         encounterXP = pendingEncounter != nil || battle != nil || pendingCapturedPokemon != nil
             ? 0 : min(max(75, Self.localEncounterCredits), max(0, encounterXP))
+        // Saves from before the first-slot lead: keep the chosen healthy representative by moving it to the front once.
+        if battle == nil, !serverAuthority, let index = pokemon.firstIndex(where: { $0.id == activeID && $0.hp > 0 }),
+           let first = pokemon.firstIndex(where: { $0.hp > 0 }), index != first {
+            pokemon.swapAt(first, index)
+        }
+        settleLead()
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -194,9 +206,11 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         activeID = starter.id
     }
 
+    /// "Make lead": swaps the Pokémon into the first slot, like the party SWITCH.
     public mutating func chooseActive(_ id: UUID) {
-        guard pokemon.contains(where: { $0.id == id && $0.hp > 0 }), battle == nil else { return }
-        activeID = id
+        guard let index = pokemon.firstIndex(where: { $0.id == id && $0.hp > 0 }), battle == nil else { return }
+        if serverAuthority { activeID = id; return }
+        pokemon.swapAt(0, index)
     }
 
     /// HGSS party SWITCH: swaps two slots outside battle. A healthy Pokémon moved into the first slot becomes the representative.
@@ -205,7 +219,13 @@ public struct TrainerGame: Codable, Equatable, Sendable {
               let a = pokemon.firstIndex(where: { $0.id == first }),
               let b = pokemon.firstIndex(where: { $0.id == second }) else { return }
         pokemon.swapAt(a, b)
-        if min(a, b) == 0, pokemon[0].hp > 0 { activeID = pokemon[0].id }
+    }
+
+    /// Outside battle (local play) the lead is the first healthy Pokémon in party order, or the first slot if all fainted.
+    private mutating func settleLead() {
+        guard battle == nil, !serverAuthority else { return }
+        let lead = (pokemon.first { $0.hp > 0 } ?? pokemon.first)?.id
+        if activeID != lead { activeID = lead }
     }
 
     private var nextHealthyPokemonID: UUID? {
@@ -290,8 +310,9 @@ public struct TrainerGame: Codable, Equatable, Sendable {
 
     public mutating func startBattle(maximumPokemonCount: Int = Self.maximumPokemonCount) {
         guard !requiresRosterCapacityResolution(maximumPokemonCount: maximumPokemonCount), let encounter = pendingEncounter else { return }
-        battle = BattleState(wild: encounter.pokemon, log: PokemonDisplayName.wildAnnouncement(for: encounter.pokemon))
-        battle?.experienceParticipantIDs = activeID.map { Set([$0]) } ?? []
+        var next = BattleState(wild: encounter.pokemon, log: PokemonDisplayName.wildAnnouncement(for: encounter.pokemon))
+        next.experienceParticipantIDs = activeID.map { Set([$0]) } ?? []
+        battle = next
         pendingEncounter = nil
     }
 
@@ -718,8 +739,9 @@ extension TrainerGame {
             battle?.localRandomState = seed
             battle?.rulesVersion = "local-battle-v1"
             if let wild = battle?.wild {
-                message = PokemonDisplayName.wildAnnouncement(for: wild)
-                battle?.log = message
+                let announcement = PokemonDisplayName.wildAnnouncement(for: wild)
+                message = announcement
+                battle?.log = announcement
             }
             if var current = battle, let lead = active {
                 LocalCombat.planOpponent(in: &current, lead: lead, party: pokemon, seed: seed)

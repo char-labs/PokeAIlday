@@ -22,7 +22,7 @@ struct PartySwapTests {
 
     @Test func aHealthyPokemonMovedIntoTheFirstSlotBecomesTheRepresentative() throws {
         let party = ["Bulbasaur", "Squirtle", "Charmander"].map { GamePokemon(species: $0) }
-        var trainer = try game(party, active: 1)
+        var trainer = try game(party)
         trainer.swapPokemon(party[2].id, party[0].id)
         #expect(trainer.pokemon.map(\.id) == [party[2].id, party[1].id, party[0].id])
         #expect(trainer.activeID == party[2].id)
