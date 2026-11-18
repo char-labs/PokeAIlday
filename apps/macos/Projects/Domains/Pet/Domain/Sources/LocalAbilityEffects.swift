@@ -43,6 +43,16 @@ enum LocalAbilityEffects {
         }
     }
 
+    static func absorbs(_ type: String, ability: String?) -> Bool {
+        (type == "water" && (ability == "water-absorb" || ability == "dry-skin"))
+            || (type == "electric" && ability == "volt-absorb")
+    }
+
+    static func avoidsGround(_ target: GamePokemon, ability: String?, conditions: [String: Int]) -> Bool {
+        (ability == "levitate" || conditions["magnet-rise"] != nil)
+            && !LocalAdvancedSupportEffects.grounded(target, conditions: conditions)
+    }
+
     static func ppCost(_ move: GameMove, target: GamePokemon) -> Int {
         guard target.ability?.identifier == "pressure",
               let rule = LocalBattleCatalog.battle.moves.first(where: { $0.id == move.moveId }), !rule.selfStats else { return 1 }

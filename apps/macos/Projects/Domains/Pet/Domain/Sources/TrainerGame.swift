@@ -679,7 +679,8 @@ extension TrainerGame {
                 message = L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": PokemonDisplayName.name(of: wild)])
                 battle?.log = message
             }
-            if var current = battle {
+            if var current = battle, let lead = active {
+                LocalCombat.planOpponent(in: &current, lead: lead, party: pokemon, seed: seed)
                 applyLocalEntryAbilities(&current, startsBattle: true, onStep: onStep)
                 battle = current
             }
@@ -709,6 +710,7 @@ extension TrainerGame {
             next.gym = GymChallenge(gymId: badge.rawValue, remainingOpponents: opponents, opponentCount: opponents.count + 1)
             next.localRandomState = random.state; next.rulesVersion = "local-battle-v1"
             next.experienceParticipantIDs = activeID.map { Set([$0]) } ?? []
+            if let lead = active { LocalCombat.planOpponent(in: &next, lead: lead, party: pokemon, seed: seed) }
             applyLocalEntryAbilities(&next, startsBattle: true, onStep: onStep)
             battle = next; message = next.log; encounterXP = 0; encounterProgressRemainder = 0
         case "switchGym":
@@ -782,7 +784,11 @@ extension TrainerGame {
             if forcedAction == nil, !available.isEmpty && (slot == nil || !available.contains(slot!)) { message = L10n.t("이 기술은 현재 사용할 수 없습니다."); return }
             registerActiveExperienceParticipant(in: &current)
             prepareLocalBattleContext(&current)
-            LocalCombat.turn(player: &pokemon[index], battle: &current, slot: slot, onStep: onStep)
+            if let replacement = LocalCombat.opponentSwitchIndex(in: &current, facing: pokemon[index]) {
+                switchLocalOpponent(in: &current, to: replacement, playerIndex: index, playerSlot: slot, onStep: onStep)
+            } else {
+                LocalCombat.turn(player: &pokemon[index], battle: &current, slot: slot, onStep: onStep)
+            }
             battle = current; finishLocalTurn(now: now, onStep: onStep)
         case "capture":
             guard var current = battle, current.gym == nil, current.wild.hp > 0, !current.awaitsPlayerSwitch,
@@ -894,9 +900,57 @@ extension TrainerGame {
         applyLocalEntryAbilities(&current, onStep: onStep)
     }
 
+    private mutating func switchLocalOpponent(in current: inout BattleState, to replacement: Int, playerIndex: Int, playerSlot: Int?, onStep: (LocalBattleStep) -> Void) {
+        guard var gym = current.gym else { return }
+        current.log = ""
+        let pursuit = playerSlot.map { pokemon[playerIndex].moves[$0].moveId == 228 } ?? false
+        if pursuit {
+            LocalCombat.playerTurnWhileOpponentSwitches(player: &pokemon[playerIndex], battle: &current, slot: playerSlot, intercepts: true, onStep: onStep)
+            if current.wild.hp == 0 {
+                LocalCombat.finishSwitchTurn(player: &pokemon[playerIndex], battle: &current, onStep: onStep)
+                return
+            }
+        }
+        current.opponentStrategy?.switchCooldown = 2
+        var outgoing = current.wild
+        onStep(.init(player: pokemon[playerIndex], opponent: outgoing,
+            message: L10n.t("잘했어! {pokemon}, 돌아와!", ["pokemon": PokemonDisplayName.name(of: outgoing)]), gymID: gym.gymId,
+            pokemonTransition: .init(kind: .recall, isPlayer: false, ball: outgoing.captureBall ?? .pokeBall)))
+
+        if LocalAbilityLifecycle.effective(outgoing, conditions: current.opponentConditions ?? [:]) == "natural-cure" {
+            outgoing.status = nil
+        }
+        if outgoing.status == .sleep, let turns = current.opponentConditions?["sleep"] {
+            if gym.opponentSleepTurns == nil { gym.opponentSleepTurns = [:] }
+            gym.opponentSleepTurns?[outgoing.id] = turns
+        }
+        outgoing.restoreTemporaryBattleForm()
+        current.wild = gym.remainingOpponents[replacement]
+        gym.remainingOpponents[replacement] = outgoing
+        current.gym = gym
+        current.opponentStages = [:]
+        current.opponentConditions = LocalMoveEffects.afterSwitch(current.opponentConditions)
+        for key in ["mean-look", "trap", "infatuation"] { current.playerConditions?.removeValue(forKey: key) }
+        current.experienceParticipantIDs = current.experienceParticipantsByOpponent?[current.wild.id] ?? []
+        registerActiveExperienceParticipant(in: &current)
+        prepareLocalBattleContext(&current)
+        onStep(.init(player: pokemon[playerIndex], opponent: current.wild,
+            message: L10n.t("{pokemon|이/가} 나왔다!", ["pokemon": PokemonDisplayName.name(of: current.wild)]), gymID: gym.gymId,
+            pokemonTransition: .init(kind: .sendOut, isPlayer: false, ball: current.wild.captureBall ?? .pokeBall)))
+        applyLocalOpponentEntry(&current, onStep: onStep)
+        if pursuit {
+            LocalCombat.finishSwitchTurn(player: &pokemon[playerIndex], battle: &current, onStep: onStep)
+        } else {
+            LocalCombat.playerTurnWhileOpponentSwitches(player: &pokemon[playerIndex], battle: &current, slot: playerSlot, onStep: onStep)
+        }
+    }
+
     private mutating func applyLocalOpponentEntry(_ current: inout BattleState, onStep: (LocalBattleStep) -> Void) {
         guard let active else { return }
         var conditions = current.opponentConditions ?? [:], logs: [String] = []
+        if let sleepTurns = current.gym?.opponentSleepTurns?.removeValue(forKey: current.wild.id), current.wild.status == .sleep {
+            conditions["sleep"] = sleepTurns
+        }
         let initialHP = current.wild.hp
         LocalAdvancedControlEffects.enter(&current.wild,side:&conditions,logs:&logs)
         for line in logs { onStep(.init(player:active,opponent:current.wild,message:line,gymID:current.gym?.gymId,initialPlayerHP:active.hp,initialOpponentHP:initialHP)) }
@@ -932,6 +986,7 @@ extension TrainerGame {
             current.wild.status = nil
             if var gym = current.gym {
                 for index in gym.remainingOpponents.indices { gym.remainingOpponents[index].status = nil }
+                gym.opponentSleepTurns = nil
                 current.gym = gym
             }
             for key in ["sleep","toxic","nightmare"] { current.opponentConditions?.removeValue(forKey:key) }

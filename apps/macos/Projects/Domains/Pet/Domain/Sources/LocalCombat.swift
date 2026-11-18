@@ -43,7 +43,8 @@ enum LocalCombat {
         var playerStages = entryPlayerStages
         var opponentStages = entryOpponentStages
         let available = opponent.moves.indices.filter { opponent.moves[$0].pp > 0 && executable(opponent.moves[$0]) && !LocalAdvancedControlEffects.blocked(opponent.moves[$0],own:opponentConditions,other:playerConditions,opponent:player) }
-        let opponentSlot = opponentConditions["locked-slot"] ?? (available.isEmpty ? nil : available[random.next(available.count)])
+        let opponentSlot = chooseOpponentSlot(in: &battle, actor: opponent, target: player, slots: available,
+            own: opponentConditions, other: playerConditions, ownStages: opponentStages, otherStages: playerStages, random: &random)
         let playerSlot = playerConditions["locked-slot"] ?? slot
         func priority(_ pet: GamePokemon, _ index: Int?) -> Int {
             guard let index else { return 0 }
@@ -115,9 +116,14 @@ enum LocalCombat {
         let slots = battle.wild.moves.indices.filter { battle.wild.moves[$0].pp > 0 && executable(battle.wild.moves[$0]) && !LocalAdvancedControlEffects.blocked(battle.wild.moves[$0],own:battle.opponentConditions ?? [:],other:battle.playerConditions ?? [:],opponent:player) }
         guard !slots.isEmpty else { return false }
         var random = LocalBattleRandom(state: battle.localRandomState ?? 0)
-        let selected = battle.opponentConditions?["locked-slot"] ?? slots[random.next(slots.count)]
+        let snapshot = battle
+        var outgoingConditions = snapshot.playerConditions ?? [:]
+        outgoingConditions["switching-out"] = 1
+        let selected = chooseOpponentSlot(in: &battle, actor: snapshot.wild, target: player, slots: slots,
+            own: snapshot.opponentConditions ?? [:], other: outgoingConditions,
+            ownStages: snapshot.opponentStages ?? [:], otherStages: snapshot.playerStages ?? [:], random: &random)
         battle.localRandomState = random.state
-        guard battle.wild.moves.indices.contains(selected), battle.wild.moves[selected].moveId == 228 else {
+        guard let selected, battle.wild.moves.indices.contains(selected), battle.wild.moves[selected].moveId == 228 else {
             if battle.opponentConditions == nil { battle.opponentConditions = [:] }
             battle.opponentConditions?["preselected-slot"] = selected
             return false
@@ -139,6 +145,14 @@ enum LocalCombat {
         let plannedSlot = slot ?? conditions["planned-slot"] ?? player.moves.firstIndex { $0.moveId == conditions["planned-move"] }
         let unacted = conditions["acted"] != 1 && conditions["planned-move", default: 0] > 0 && player.hp > 0 && battle.wild.hp > 0
         singleActionTurn(player: &player, battle: &battle, selectedSlotOverride: plannedSlot, performsAction: unacted, finishesTurn: true, continuingTurn: true, playerJustSwitched: false, actingPlayer: true, onStep: onStep)
+    }
+
+    static func playerTurnWhileOpponentSwitches(player: inout GamePokemon, battle: inout BattleState, slot: Int?, intercepts: Bool = false, onStep: (LocalBattleStep) -> Void) {
+        if intercepts { battle.opponentConditions?["switching-out"] = 1 }
+        singleActionTurn(player: &player, battle: &battle, selectedSlotOverride: slot,
+            performsAction: battle.wild.hp > 0, finishesTurn: !intercepts, continuingTurn: false,
+            playerJustSwitched: false, actingPlayer: true, onStep: onStep)
+        battle.opponentConditions?.removeValue(forKey: "switching-out")
     }
 
     static func opponentTurn(player: inout GamePokemon, battle: inout BattleState, selectedSlotOverride: Int? = nil, performsAction: Bool = true, finishesTurn: Bool = true, continuingTurn: Bool = false, playerJustSwitched: Bool = false, onStep: (LocalBattleStep) -> Void = { _ in }) {
@@ -166,16 +180,24 @@ enum LocalCombat {
         else if continuingTurn {
             selectedSlot = selectedSlotOverride ?? opponentConditions.removeValue(forKey: "preselected-slot") ?? opponentConditions["planned-slot"] ?? opponent.moves.firstIndex { $0.moveId == opponentConditions["planned-move"] }
         } else {
-            selectedSlot = selectedSlotOverride ?? opponentConditions.removeValue(forKey: "preselected-slot") ?? opponentConditions["locked-slot"] ?? (slots.isEmpty ? nil : slots[random.next(slots.count)])
+            selectedSlot = selectedSlotOverride ?? opponentConditions.removeValue(forKey: "preselected-slot")
+                ?? chooseOpponentSlot(in: &battle, actor: opponent, target: player, slots: slots,
+                    own: opponentConditions, other: playerConditions, ownStages: ownStages, otherStages: targetStages, random: &random)
         }
-        if performsAction && !continuingTurn {
+        if !continuingTurn && (performsAction || actingPlayer) {
             LocalMoveEffects.prepare(&playerConditions); LocalMoveEffects.prepare(&opponentConditions)
             LocalAdvancedSupportEffects.prepareRound(&playerConditions); LocalAdvancedSupportEffects.prepareRound(&opponentConditions)
-            if !playerJustSwitched { LocalAdvancedDamageEffects.prepareRound(&playerConditions, plannedMove: nil) }
-            playerConditions["planned-move"] = 0; playerConditions["planned-damaging"] = 0
-            playerConditions.removeValue(forKey: "planned-slot")
-            LocalAdvancedDamageEffects.prepareRound(&opponentConditions, plannedMove: selectedSlot.flatMap { opponent.moves.indices.contains($0) ? opponent.moves[$0] : nil })
-            opponentConditions["planned-slot"] = selectedSlot
+            let actingPokemon = actingPlayer ? player : opponent
+            let plannedMove = selectedSlot.flatMap { actingPokemon.moves.indices.contains($0) ? actingPokemon.moves[$0] : nil }
+            if !playerJustSwitched { LocalAdvancedDamageEffects.prepareRound(&playerConditions, plannedMove: actingPlayer ? plannedMove : nil) }
+            playerConditions["planned-slot"] = actingPlayer ? selectedSlot : nil
+            opponentConditions["planned-slot"] = actingPlayer ? nil : selectedSlot
+            if actingPlayer {
+                opponentConditions["planned-move"] = 0; opponentConditions["planned-damaging"] = 0
+            } else {
+                LocalAdvancedDamageEffects.prepareRound(&opponentConditions, plannedMove: plannedMove)
+                playerConditions["planned-move"] = 0; playerConditions["planned-damaging"] = 0
+            }
         }
         var logs: [String] = entryLogs
         if performsAction, !continuingTurn, !battle.log.isEmpty { onStep(.init(player: player, opponent: opponent, message: battle.log, gymID: battle.gym?.gymId)) }
@@ -510,12 +532,11 @@ enum LocalCombat {
         if handler == "reset-stages" { moveAnimationAllowed = true; ownStages = [:]; targetStages = [:]; return }
         if handler == "splash" { moveAnimationAllowed = true; logs.append(L10n.t("그러나 아무 일도 일어나지 않았다!")); return }
         let type = resolvedType
-        let absorbs = (type == "water" && ["water-absorb", "dry-skin"].contains(targetAbility ?? "")) || (type == "electric" && targetAbility == "volt-absorb")
-        if absorbs {
+        if LocalAbilityEffects.absorbs(type, ability: targetAbility) {
             target.hp = min(target.maxHP, target.hp + max(1, target.maxHP / 4))
             logs.append(L10n.t("상대의 특성으로 HP가 회복되었다!")); return
         }
-        if (move.damageClass != "status" && type == "ground" && !LocalAdvancedSupportEffects.grounded(target,conditions:targetConditions) && (targetAbility == "levitate" || targetConditions["magnet-rise"] != nil)) {
+        if move.damageClass != "status", type == "ground", LocalAbilityEffects.avoidsGround(target, ability: targetAbility, conditions: targetConditions) {
             logs.append(L10n.t("상대의 특성으로 효과가 없다!")); return
         }
         if type == "fire" && targetAbility == "flash-fire" {
@@ -833,5 +854,191 @@ enum LocalCombat {
                 }
             }
         }
+    }
+}
+
+extension LocalCombat {
+    private struct TacticalValue {
+        var damage = 0.0
+        var control = 0.0
+
+        func score(_ style: LocalOpponentStrategy.Style) -> Double {
+            damage + control * (style == .pressure ? 0.45 : 0.85)
+        }
+    }
+
+    static func planOpponent(in battle: inout BattleState, lead: GamePokemon, party: [GamePokemon], seed: UInt64) {
+        let isGym = battle.gym != nil
+        let targets = [lead] + (isGym ? party.filter { $0.id != lead.id && $0.hp > 0 } : [])
+        let opponents = [battle.wild] + (battle.gym?.remainingOpponents ?? [])
+        var pressure = 0.0, disruption = 0.0
+        for actor in opponents {
+            for target in targets {
+                var preview = BattleState(wild: actor, log: "")
+                enter(player: target, battle: &preview) { _ in }
+                let candidates = actor.moves.indices.filter { actor.moves[$0].pp > 0 && executable(actor.moves[$0]) }
+                let values = candidates.map {
+                    forecast(slot: $0, actor: actor, target: target, own: preview.opponentConditions ?? [:],
+                        other: preview.playerConditions ?? [:], ownStages: preview.opponentStages ?? [:],
+                        otherStages: preview.playerStages ?? [:], weather: battle.weather, isGym: isGym)
+                }
+                let weight = target.id == lead.id ? 2.0 : 1.0
+                let bestPressure = values.map { $0.score(.pressure) }.max() ?? 0
+                let bestDisruption = values.map { $0.score(.disruption) }.max() ?? 0
+                pressure += max(0, bestPressure) * weight
+                // Reward a second useful tactical option instead of selecting disruption
+                // just because it gives the same attacks a larger utility weight.
+                disruption += max(0, bestDisruption - bestPressure) * weight
+            }
+        }
+        var random = LocalBattleRandom(state: seed ^ 0x3E7A0B945C2D816F)
+        let chance = Int(100 * disruption / (max(0.01, pressure + disruption)))
+        let style: LocalOpponentStrategy.Style = random.next(100) < chance ? .disruption : .pressure
+        battle.opponentPolicy = "local-adaptive-v1"
+        battle.opponentStrategy = .init(style: style, randomState: random.state)
+    }
+
+    static func opponentSwitchIndex(in battle: inout BattleState, facing player: GamePokemon) -> Int? {
+        guard battle.opponentPolicy == "local-adaptive-v1", let gym = battle.gym,
+              let strategy = battle.opponentStrategy else { return nil }
+        if let cooldown = strategy.switchCooldown, cooldown > 0 {
+            battle.opponentStrategy?.switchCooldown = cooldown - 1
+            return nil
+        }
+        let own = battle.opponentConditions ?? [:], other = battle.playerConditions ?? [:]
+        var active = battle.wild, attacker = player
+        active.ability = LocalAbilityEffects.copiedAbility(active, conditions: own)
+        attacker.ability = LocalAbilityEffects.copiedAbility(attacker, conditions: other)
+        guard !["ingrain", "trap", "mean-look"].contains(where: { own[$0] != nil }),
+              !LocalAbilityLifecycle.trapped(active, by: attacker),
+              LocalBattleMoveAvailability.forcedAction(pokemon: active, conditions: own) == nil else { return nil }
+
+        func attackTypes(_ user: GamePokemon, against target: GamePokemon, own: [String: Int], other: [String: Int]) -> [String] {
+            user.moves.compactMap { move in
+                guard move.pp > 0, move.power > 0, executable(move),
+                      !LocalAdvancedControlEffects.blocked(move, own: own, other: other, opponent: target) else { return nil }
+                return move.type
+            }
+        }
+        let threats = attackTypes(attacker, against: active, own: other, other: own)
+        func strongestMatchup(_ types: [String], from user: GamePokemon, to target: GamePokemon, own: [String: Int], other: [String: Int]) -> Double {
+            let ability = user.ability?.identifier == "mold-breaker" ? nil : target.ability?.identifier
+            return types.map { type -> Double in
+                if LocalAbilityEffects.absorbs(type, ability: ability)
+                    || (type == "ground" && LocalAbilityEffects.avoidsGround(target, ability: ability, conditions: other))
+                    || (type == "fire" && ability == "flash-fire") { return 0 }
+                return LocalAbilityEffects.effectiveness(type: type, user: user, target: target, userConditions: own, targetConditions: other)
+            }.max() ?? 0
+        }
+        let activeRisk = strongestMatchup(threats, from: attacker, to: active, own: other, other: own)
+        guard activeRisk > 1 else { return nil }
+
+        let benchConditions = LocalMoveEffects.afterSwitch(own)
+        let candidates = gym.remainingOpponents.enumerated().compactMap { index, reserve -> (index: Int, risk: Double, offense: Double, health: Double)? in
+            var pet = reserve, conditions = benchConditions, entryLogs: [String] = []
+            guard pet.hp > 0 else { return nil }
+            LocalAdvancedControlEffects.enter(&pet, side: &conditions, logs: &entryLogs)
+            guard pet.hp > 0 else { return nil }
+            pet.ability = LocalAbilityEffects.copiedAbility(pet, conditions: conditions)
+            let incoming = strongestMatchup(threats, from: attacker, to: pet, own: other, other: conditions)
+            guard incoming < activeRisk else { return nil }
+            let moves = attackTypes(pet, against: attacker, own: conditions, other: other)
+            let outgoing = strongestMatchup(moves, from: pet, to: attacker, own: conditions, other: other)
+            guard outgoing > 0 else { return nil }
+            return (index, -incoming, outgoing, Double(pet.hp) / Double(max(1, pet.maxHP)))
+        }
+        return candidates.max {
+            ($0.risk, $0.offense, $0.health, -$0.index) < ($1.risk, $1.offense, $1.health, -$1.index)
+        }?.index
+    }
+
+    private static func chooseOpponentSlot(in battle: inout BattleState, actor: GamePokemon, target: GamePokemon, slots: [Int],
+        own: [String: Int], other: [String: Int], ownStages: [String: Int], otherStages: [String: Int],
+        random: inout LocalBattleRandom) -> Int? {
+        guard var strategy = battle.opponentStrategy, battle.opponentPolicy == "local-adaptive-v1" else {
+            return own["locked-slot"] ?? (slots.isEmpty ? nil : slots[random.next(slots.count)])
+        }
+        switch LocalBattleMoveAvailability.forcedAction(pokemon: actor, conditions: own) {
+        case .recharge: return nil
+        case let .move(slot): return slot
+        case nil: break
+        }
+        guard slots.count > 1 else { return slots.first }
+        let values: [(slot: Int, value: Double)] = slots.map { slot in
+            let forecast = forecast(slot: slot, actor: actor, target: target, own: own, other: other,
+                ownStages: ownStages, otherStages: otherStages, weather: battle.weather, isGym: battle.gym != nil)
+            return (slot, forecast.score(strategy.style))
+        }
+        let ranked = values.sorted { $0.value == $1.value ? $0.slot < $1.slot : $0.value > $1.value }
+        let best = ranked[0]
+        let close = ranked.filter { $0.value >= (best.value > 0 ? best.value * 0.85 : best.value) }
+        guard close.count > 1 else { return best.slot }
+        var tactical = LocalBattleRandom(state: strategy.randomState)
+        // Give the leading option two shares, and other close alternatives one each.
+        let draw = tactical.next(close.count + 1)
+        strategy.randomState = tactical.state
+        battle.opponentStrategy = strategy
+        return close[max(0, draw - 1)].slot
+    }
+
+    /// Evaluate legal candidates on copies with fixed, independent samples. No action
+    /// from this forecast is queued, and the actual battle never uses its sample rolls.
+    private static func forecast(slot: Int, actor: GamePokemon, target: GamePokemon, own: [String: Int],
+        other: [String: Int], ownStages: [String: Int], otherStages: [String: Int],
+        weather: BattleWeatherState?, isGym: Bool) -> TacticalValue {
+        let rule = LocalBattleCatalog.battle.moves.first { $0.id == actor.moves[slot].moveId }
+        if rule?.handler == "escape" { return .init(damage: -1) }
+        let activeWeather = LocalAbilityEffects.weather(weather, actor, target)
+        let priority = rule?.priority ?? 0
+        let actsFirst = priority > 0
+            || priority == 0 && speed(actor, stages: ownStages, conditions: own, weather: activeWeather)
+                > speed(target, stages: otherStages, conditions: other, weather: activeWeather)
+        var result = TacticalValue()
+        for sample in 0..<8 {
+            var user = actor, defender = target
+            var userStages = ownStages, defenderStages = otherStages
+            var userConditions = own, defenderConditions = other
+            var field = weather, notes: [String] = []
+            var sampleRandom = LocalBattleRandom(state: UInt64(sample) &* 0x9E3779B97F4A7C15)
+            func simulateAttack() {
+                LocalMoveEffects.prepare(&userConditions)
+                LocalMoveEffects.prepare(&defenderConditions)
+                LocalAdvancedSupportEffects.prepareRound(&userConditions)
+                LocalAdvancedSupportEffects.prepareRound(&defenderConditions)
+                LocalAdvancedDamageEffects.prepareRound(&userConditions, plannedMove: actor.moves[slot])
+                LocalAdvancedDamageEffects.prepareRound(&defenderConditions, plannedMove: nil)
+                defenderConditions.removeValue(forKey: "planned-slot")
+                defenderConditions.removeValue(forKey: "planned-move")
+                defenderConditions.removeValue(forKey: "planned-damaging")
+                attack(&user, target: &defender, slot: slot, ownStages: &userStages, targetStages: &defenderStages,
+                    ownConditions: &userConditions, targetConditions: &defenderConditions, weather: &field,
+                    random: &sampleRandom, logs: &notes, playerActs: false, canEscape: !isGym)
+            }
+            simulateAttack()
+            let charges = own["charging-slot"] == nil && userConditions["charging-slot"] != nil
+            if charges { simulateAttack() }
+
+            let targetHP = Double(max(1, target.maxHP))
+            let selfHP = Double(max(1, actor.maxHP))
+            let damage = Double(target.hp - defender.hp) / targetHP
+            let selfChange = Double(user.hp - actor.hp) / selfHP
+            let knockOut = defender.hp == 0 ? (actsFirst ? 1.1 : 0.8) : 0
+            let cost = user.hp == 0 ? 1.4 : 0
+            result.damage += (damage + knockOut + min(0, selfChange) - cost) * (charges ? 0.45 : 1)
+            let status = defender.hp > 0 && defender.status != target.status && defender.status != nil ? 0.40 : 0
+            let volatile = defender.hp > 0 && (other["confusion"] == nil && defenderConditions["confusion"] != nil
+                || other["leech-seed"] == nil && defenderConditions["leech-seed"] != nil) ? 0.20 : 0
+            let stats = ["attack", "defense", "special-attack", "special-defense", "speed", "accuracy", "evasion"]
+            let stageGain = stats.reduce(0) { total, stat in
+                total + userStages[stat, default: 0] - ownStages[stat, default: 0]
+                    - defenderStages[stat, default: 0] + otherStages[stat, default: 0]
+            }
+            let substituteDamage = max(0, other["substitute-hp", default: 0] - defenderConditions["substitute-hp", default: 0])
+            let remainingHP = Double(defender.hp) / targetHP
+            let penalty = user.status != actor.status && user.status != nil ? 0.25 : 0
+            result.control += (status + volatile + Double(stageGain) * 0.08) * remainingHP
+                + max(0, selfChange) + Double(substituteDamage) / targetHP - penalty
+        }
+        return result
     }
 }

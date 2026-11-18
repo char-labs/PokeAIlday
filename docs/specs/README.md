@@ -6,6 +6,8 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [2026-11-18-local-opponent-strategy.md](2026-11-18-local-opponent-strategy.md) — Verified — 로컬 상대 전술과 관장 자발 교대. 고정 시드와 macOS 검증 범위.
+
 - [2026-11-03-base-entity-and-id-relations-design.md](2026-11-03-base-entity-and-id-relations-design.md) — Implementing
 - [2026-11-03-gym-badge-case-design.md](2026-11-03-gym-badge-case-design.md) — Approved
 - [2026-11-03-server-ddd-event-storming-design.md](2026-11-03-server-ddd-event-storming-design.md) — Approved

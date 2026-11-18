@@ -1,5 +1,13 @@
 import Foundation
 
+struct LocalOpponentStrategy: Codable, Equatable, Sendable {
+    enum Style: String, Codable, Sendable { case pressure, disruption }
+
+    let style: Style
+    var randomState: UInt64
+    var switchCooldown: Int? = nil
+}
+
 public struct BattleState: Codable, Equatable, Sendable {
     public var pendingPlayerSwitch: String?
     public var awaitsPlayerSwitch: Bool { pendingPlayerSwitch != nil || gym?.awaitingSwitch == true }
@@ -10,6 +18,7 @@ public struct BattleState: Codable, Equatable, Sendable {
     public var gym: GymChallenge?
     public var weather: BattleWeatherState?
     public var opponentPolicy: String?
+    var opponentStrategy: LocalOpponentStrategy?
     public var rulesVersion: String?
     public var playerStages: [String: Int]?
     public var opponentStages: [String: Int]?
@@ -26,7 +35,7 @@ public struct BattleState: Codable, Equatable, Sendable {
         rulesVersion = nil; playerStages = nil; opponentStages = nil; playerConditions = nil; opponentConditions = nil
     }
 
-    private enum CodingKeys: String, CodingKey { case pendingPlayerSwitch, experienceParticipantsByOpponent, localRandomState, experienceParticipantIDs, experienceAwardedOpponentIDs, wild, log, captureAttempts, rulesVersion, playerStages, opponentStages, playerConditions, opponentConditions, weather, opponentPolicy, gym }
+    private enum CodingKeys: String, CodingKey { case pendingPlayerSwitch, experienceParticipantsByOpponent, localRandomState, experienceParticipantIDs, experienceAwardedOpponentIDs, wild, log, captureAttempts, rulesVersion, playerStages, opponentStages, playerConditions, opponentConditions, weather, opponentPolicy, opponentStrategy, gym }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -46,5 +55,6 @@ public struct BattleState: Codable, Equatable, Sendable {
         gym = try values.decodeIfPresent(GymChallenge.self, forKey: .gym)
         weather = try values.decodeIfPresent(BattleWeatherState.self, forKey: .weather)
         opponentPolicy = try values.decodeIfPresent(String.self, forKey: .opponentPolicy)
+        opponentStrategy = try values.decodeIfPresent(LocalOpponentStrategy.self, forKey: .opponentStrategy)
     }
 }

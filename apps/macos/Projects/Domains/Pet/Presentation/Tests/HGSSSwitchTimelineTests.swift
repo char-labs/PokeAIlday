@@ -38,6 +38,25 @@ struct HGSSSwitchTimelineTests {
             }
         }
     }
+    @Test func trainerRecallAndSendOutJoinWithoutShowingEitherOpponentEarly() {
+        let player = GamePokemon(species: "Kadabra")
+        let outgoing = GamePokemon(species: "Victreebel")
+        let incoming = GamePokemon(species: "Tangela")
+        for reduced in [true, false] {
+            let recall = HGSSSwitchTimeline(transition: .init(kind: .recall, isPlayer: false), reducedMotion: reduced)
+            let sendOut = HGSSSwitchTimeline(transition: .init(kind: .sendOut, isPlayer: false), reducedMotion: reduced)
+            let first = recall.frame(player: player, opponent: outgoing, message: "", at: 0)
+            let recalled = recall.frame(player: player, opponent: outgoing, message: "", at: recall.duration)
+            let waiting = sendOut.frame(player: player, opponent: incoming, message: "", at: 0)
+            let entered = sendOut.frame(player: player, opponent: incoming, message: "", at: sendOut.duration)
+
+            #expect(first.opponent.id == outgoing.id && first.opponentOpacity == 1 && first.opponentHUDX == 0)
+            #expect(recalled.opponent.id == outgoing.id && recalled.opponentOpacity == 0 && recalled.opponentHUDX == -256)
+            #expect(waiting.opponent.id == incoming.id && waiting.opponentOpacity == 0 && waiting.opponentHUDX == -256)
+            #expect(entered.opponent.id == incoming.id && entered.opponentOpacity == 1 && entered.opponentHUDX == 0)
+            #expect([first, recalled, waiting, entered].allSatisfy { $0.playerOpacity == 1 && $0.playerHUDX == 0 })
+        }
+    }
     @Test func originalBallsAndSwitchScenesRender() throws {
         let bundle = Bundle(for: SwitchTestResources.self)
         var root = URL(fileURLWithPath: #filePath)
@@ -47,9 +66,12 @@ struct HGSSSwitchTimelineTests {
         for side in [true, false] {
             for kind in [LocalPokemonTransition.Kind.recall, .sendOut, .forcedExit] {
                 let timeline = HGSSSwitchTimeline(transition: .init(kind: kind, isPlayer: side))
+                let player = GamePokemon(species: side ? "Charizard" : "Kadabra")
+                let opponent = GamePokemon(species: side ? "Venusaur" : (kind == .sendOut ? "Tangela" : "Victreebel"))
+                let message = side ? "리자몽, 나와라!" : (kind == .sendOut ? "덩쿠리가 나왔다!" : "우츠보트, 돌아와!")
                 for tick in [0, timeline.duration / 2, timeline.duration] {
-                    let frame = timeline.frame(player: GamePokemon(species: "Charizard"), opponent: GamePokemon(species: "Venusaur"), message: "리자몽, 나와라!", at: tick)
-                    let renderer = ImageRenderer(content: HGSSBattleScene(frame: frame, sprite: { _ in nil }, bundle: bundle).environment(\.hgssAssetBundle, bundle))
+                    let frame = timeline.frame(player: player, opponent: opponent, message: message, at: tick)
+                    let renderer = ImageRenderer(content: HGSSBattleScene(frame: frame, sprite: { _ in nil }, mode: side ? .wild : .trainer, partyCount: 3, bundle: bundle).environment(\.hgssAssetBundle, bundle))
                     let cg = try #require(renderer.cgImage)
                     #expect(cg.width == 512 && cg.height == 384)
                     try #require(NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])).write(to: folder.appendingPathComponent("render-\(side)-\(kind)-\(tick).png"))

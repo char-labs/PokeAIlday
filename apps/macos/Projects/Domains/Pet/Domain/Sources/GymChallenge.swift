@@ -8,6 +8,7 @@ public struct GymChallenge: Codable, Equatable, Sendable {
     public let opponentCount: Int
     public var awaitingSwitch: Bool
     public var playerStatusConditions: [String: [String: Int]]?
+    var opponentSleepTurns: [UUID: Int]?
 
     public init(gymId: String, rulesVersion: String = "kanto-gym-v1", remainingOpponents: [GamePokemon], opponentCount: Int, awaitingSwitch: Bool = false) {
         self.gymId = gymId; self.rulesVersion = rulesVersion
