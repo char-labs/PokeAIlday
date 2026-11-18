@@ -9,7 +9,7 @@ public struct AgentActivityObservation: Sendable {
 /// Reads recent turn events independently of the potentially large usage scan.
 final class AgentActivityReader {
     private static let silenceLimit: TimeInterval = 60
-    /// A Claude tool call writes nothing until it returns; Bash allows up to 10 minutes.
+    /// Tool calls can go quiet until their result is written.
     private static let toolCallLimit: TimeInterval = 11 * 60
     private static let finalUsageGrace: TimeInterval = 5
     private static let maximumRead = 512 * 1024
@@ -24,6 +24,7 @@ final class AgentActivityReader {
     private let roots: [URL]
     /// Claude Code's per-process status files (`~/.claude/sessions/<pid>.json`).
     private let sessionStatusRoot: URL?
+    private let claudeWorkRoot: URL?
     private let collectionStartedAt: Date
     private let lock = NSLock()
     private var confirmedTokens = 0
@@ -50,20 +51,30 @@ final class AgentActivityReader {
         var sawPrompt = false
         /// Claude tool calls of a live turn still waiting for their result, by tool_use id.
         var pendingTools: [String: Date] = [:]
+        var computerUseCalls: [String: (turn: String, date: Date)] = [:]
         /// Calls of a live turn waiting for the user's answer: the turn is kept but is not working.
         var awaitingUser: [String: Date] = [:]
+
+        private func recentComputerUse(at now: Date) -> Bool {
+            awaitingUser.isEmpty && computerUseCalls.values.contains {
+                $0.date > now.addingTimeInterval(-AgentActivityReader.toolCallLimit)
+            }
+        }
 
         func isActive(at now: Date) -> Bool {
             guard !turns.isEmpty else { return false }
             return (awaitingUser.isEmpty && turns.values.contains { $0 > now.addingTimeInterval(-AgentActivityReader.silenceLimit) })
                 || pendingTools.values.contains { $0 > now.addingTimeInterval(-AgentActivityReader.toolCallLimit) }
+                || recentComputerUse(at: now)
         }
     }
 
-    init(provider: Provider, roots: [URL], collectionStartedAt: Date, sessionStatusRoot: URL? = nil) {
+    init(provider: Provider, roots: [URL], collectionStartedAt: Date, sessionStatusRoot: URL? = nil,
+         claudeWorkRoot: URL? = nil) {
         self.provider = provider
         self.roots = roots
         self.sessionStatusRoot = sessionStatusRoot
+        self.claudeWorkRoot = claudeWorkRoot
         self.collectionStartedAt = collectionStartedAt
     }
 
@@ -72,7 +83,7 @@ final class AgentActivityReader {
             let cutoff = max(collectionStartedAt, now.addingTimeInterval(-Self.toolCallLimit))
             let keys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey]
             var recent: [URL: Session] = [:]
-            for root in roots {
+            for root in roots + workTranscriptRoots() {
                 guard let entries = FileManager.default.enumerator(at: root, includingPropertiesForKeys: Array(keys),
                     options: [.skipsHiddenFiles]) else { continue }
                 for case let url as URL in entries where url.pathExtension == "jsonl" {
@@ -88,6 +99,20 @@ final class AgentActivityReader {
             }
             return AgentActivityObservation(isActive: isActive, confirmedTokens: confirmedTokens)
         }
+    }
+
+    private func workTranscriptRoots() -> [URL] {
+        guard let claudeWorkRoot else { return [] }
+        func directories(in folder: URL) -> [URL] {
+            let key = URLResourceKey.isDirectoryKey
+            let entries = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [key],
+                                                                        options: [.skipsHiddenFiles])
+            return (entries ?? []).filter { (try? $0.resourceValues(forKeys: [key]).isDirectory) == true }
+        }
+        // Work stores one hidden Claude project directory per local session under account/workspace.
+        return directories(in: claudeWorkRoot).flatMap(directories(in:)).flatMap(directories(in:))
+            .filter { $0.lastPathComponent.hasPrefix("local_") }
+            .map { $0.appending(path: ".claude/projects") }
     }
 
     /// Session ids whose Claude Code process reports that it is blocked on the user (a permission
@@ -136,6 +161,7 @@ final class AgentActivityReader {
         session.completed = previous?.completed ?? [:]
         session.sawPrompt = previous?.sawPrompt ?? false
         session.pendingTools = previous?.pendingTools ?? [:]
+        session.computerUseCalls = previous?.computerUseCalls ?? [:]
         session.awaitingUser = previous?.awaitingUser ?? [:]
         if previous?.discardingLine == true || (previous == nil && offset > 0) {
             guard let newline = data.firstIndex(of: 10) else {
@@ -153,7 +179,7 @@ final class AgentActivityReader {
                     if line.range(of: Data("\"event_msg\"".utf8)) != nil {
                         recordCodex(line, at: url, now: now, session: &session)
                     } else if line.range(of: Data("\"function_call".utf8)) != nil {
-                        recordCodexUserWait(line, now: now, session: &session)
+                        recordCodexFunctionCall(line, now: now, session: &session)
                     }
                 case .claude:
                     if Self.claudeRowMarkers.contains(where: { line.range(of: $0) != nil }) {
@@ -166,10 +192,11 @@ final class AgentActivityReader {
         session.completed = session.completed.filter { now.timeIntervalSince($0.value) <= Self.finalUsageGrace }
         session.pendingTools = session.pendingTools.filter { now.timeIntervalSince($0.value) < Self.toolCallLimit }
         session.awaitingUser = session.awaitingUser.filter { now.timeIntervalSince($0.value) < Self.toolCallLimit }
-        // A Claude turn that went quiet (one long response) stays known until it completes or a new
-        // prompt arrives, so its next row can revive it. `isActive` still needs a recent observation.
+        session.computerUseCalls = session.computerUseCalls.filter { now.timeIntervalSince($0.value.date) < Self.toolCallLimit }
+        // Keep a quiet turn available for attribution without treating it as active.
         session.turns = session.turns.filter {
-            now.timeIntervalSince($0.value) < Self.silenceLimit || !session.pendingTools.isEmpty || !session.awaitingUser.isEmpty
+            now.timeIntervalSince($0.value) < (provider == .codex ? Self.toolCallLimit : Self.silenceLimit)
+                || !session.pendingTools.isEmpty || !session.awaitingUser.isEmpty
                 || (provider == .claude && $0.key == Self.foregroundTurn)
         }
         if start == data.startIndex, count == Self.maximumRead {
@@ -186,14 +213,16 @@ final class AgentActivityReader {
         guard let row = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
               row["type"] as? String == "event_msg",
               let payload = row["payload"] as? [String: Any], let kind = payload["type"] as? String else { return }
-        let id = payload["turn_id"] as? String
+        let id = (payload["turn_id"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         let date = (row["timestamp"] as? String).flatMap {
             preciseTimestamp.date(from: $0) ?? timestamp.date(from: $0)
         }
-        if kind == "task_complete" || kind == "turn_aborted" {
+        let completed = kind == "task_complete" || kind == "turn_complete"
+        if completed || kind == "turn_aborted" {
             session.awaitingUser.removeAll()
-            if let id, let last = session.turns.removeValue(forKey: id), kind == "task_complete",
-               let date, date >= last, date.timeIntervalSince(last) < Self.silenceLimit {
+            session.computerUseCalls = session.computerUseCalls.filter { $0.value.turn != id }
+            if let id, let last = session.turns.removeValue(forKey: id), completed,
+               let date, date >= last, date.timeIntervalSince(last) < Self.toolCallLimit {
                 session.completed[id] = date
             }
             return
@@ -215,38 +244,58 @@ final class AgentActivityReader {
         }
 
         guard let date, date >= collectionStartedAt, date.timeIntervalSince(now) <= 2 else { return }
-        if kind == "task_started", let id, !id.isEmpty {
-            session.turns[id] = date
+        if (kind == "task_started" || kind == "turn_started"), let id {
+            // A rollout represents one thread. Parallel threads have separate rollouts.
+            if session.turns[id] == nil {
+                session.computerUseCalls.removeAll()
+                session.awaitingUser.removeAll()
+            }
+            session.turns = [id: date]
         } else if let turnID = id ?? (session.turns.count == 1 ? session.turns.keys.first : nil),
-                  let last = session.turns[turnID], date >= last, date.timeIntervalSince(last) < Self.silenceLimit {
+                  let last = session.turns[turnID], date >= last, date.timeIntervalSince(last) < Self.toolCallLimit {
             session.turns[turnID] = date
         }
     }
 
-    /// Codex asks the user through a `request_user_input` call and writes nothing until the answer.
-    private func recordCodexUserWait(_ line: Data, now: Date, session: inout Session) {
+    private func recordCodexFunctionCall(_ line: Data, now: Date, session: inout Session) {
         guard let row = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
               row["type"] as? String == "response_item",
               let payload = row["payload"] as? [String: Any], let kind = payload["type"] as? String,
               let id = payload["call_id"] as? String,
               let date = (row["timestamp"] as? String).flatMap({ preciseTimestamp.date(from: $0) ?? timestamp.date(from: $0) }),
               date >= collectionStartedAt, date.timeIntervalSince(now) <= 2 else { return }
-        if kind == "function_call", payload["name"] as? String == Self.codexUserWaitTool, !session.turns.isEmpty {
-            session.awaitingUser[id] = date
-        } else if kind == "function_call_output", session.awaitingUser.removeValue(forKey: id) != nil {
-            for (key, last) in session.turns where date >= last { session.turns[key] = date }
+        if kind == "function_call" {
+            let name = payload["name"] as? String
+            if name == Self.codexUserWaitTool, !session.turns.isEmpty {
+                session.awaitingUser[id] = date
+            } else if name == "js", payload["namespace"] as? String == "mcp__cua_repl",
+                      session.turns.count == 1, let (turn, last) = session.turns.first,
+                      date >= last, date.timeIntervalSince(last) < Self.toolCallLimit {
+                session.computerUseCalls[id] = (turn, date)
+                session.turns[turn] = date
+            }
+        } else if kind == "function_call_output" {
+            if let call = session.computerUseCalls.removeValue(forKey: id),
+               date.timeIntervalSince(call.date) < Self.toolCallLimit,
+               let last = session.turns[call.turn], date >= last {
+                session.turns[call.turn] = date
+            }
+            if session.awaitingUser.removeValue(forKey: id) != nil {
+                for (key, last) in session.turns where date >= last { session.turns[key] = date }
+            }
         }
     }
 
     private func isEligibleUsage(at date: Date, turnID: String?, session: Session) -> Bool {
+        let usageWindow = provider == .codex ? Self.toolCallLimit : Self.silenceLimit
         if let turnID {
-            if let started = session.turns[turnID], date >= started, date.timeIntervalSince(started) < Self.silenceLimit { return true }
+            if let started = session.turns[turnID], date >= started, date.timeIntervalSince(started) < usageWindow { return true }
             if let completed = session.completed[turnID], date >= completed {
                 return date.timeIntervalSince(completed) <= Self.finalUsageGrace
             }
             return false
         }
-        let active = session.turns.values.filter { date >= $0 && date.timeIntervalSince($0) < Self.silenceLimit }
+        let active = session.turns.values.filter { date >= $0 && date.timeIntervalSince($0) < usageWindow }
         if !active.isEmpty { return active.count == 1 }
         return session.completed.values.filter { date >= $0 && date.timeIntervalSince($0) <= Self.finalUsageGrace }.count == 1
     }

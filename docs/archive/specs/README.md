@@ -74,3 +74,4 @@
 - [야생 출현 기준 25,000토큰](2026-11-18-wild-encounter-25000.md) — `docs/specs/2026-11-18-wild-encounter-25000.md`에서 이동. 현재 규칙은 [활동 기반 조우](../../domain/battle/hgss-probability-policy.md#활동-기반-조우-v6)에 기록했다.
 - [Desktop 앱 사용 중 펫 움직임](2026-11-18-desktop-pet-motion.md) — `docs/specs/2026-11-18-desktop-pet-motion.md`에서 이동. 현재 동작은 [성장과 펫 반응](../../domain/progression.md#확인된-작업과-펫-반응)에 기록했다.
 - [Claude Desktop 백그라운드 Computer Use 펫 반응](2026-11-18-claude-background-computer-use-motion.md) — `docs/specs/2026-11-18-claude-background-computer-use-motion.md`에서 이동. 현재 동작은 [펫 반응](../../domain/progression.md#확인된-작업과-펫-반응)에 기록했다.
+- [Desktop 에이전트 작업 감지](2026-11-18-desktop-agent-session-activity.md) — 현재 동작은 [성장과 펫 반응](../../domain/progression.md)에 기록했다.

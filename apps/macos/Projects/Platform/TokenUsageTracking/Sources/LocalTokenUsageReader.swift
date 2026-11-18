@@ -87,8 +87,13 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         }
         self.codexRoots = roots
         self.codexActivity = AgentActivityReader(provider: .codex, roots: roots, collectionStartedAt: collectionStartedAt)
+        let defaultClaudeRoot = home.appending(path: ".claude/projects")
+        let workRoot = claudeRoot.standardizedFileURL == defaultClaudeRoot.standardizedFileURL
+            ? home.appending(path: "Library/Application Support/Claude/local-agent-mode-sessions")
+            : nil
         self.claudeActivity = AgentActivityReader(provider: .claude, roots: [claudeRoot], collectionStartedAt: collectionStartedAt,
-            sessionStatusRoot: claudeRoot.deletingLastPathComponent().appending(path: "sessions"))
+            sessionStatusRoot: claudeRoot.deletingLastPathComponent().appending(path: "sessions"),
+            claudeWorkRoot: workRoot)
         self.collectionStartedAt = collectionStartedAt
     }
 

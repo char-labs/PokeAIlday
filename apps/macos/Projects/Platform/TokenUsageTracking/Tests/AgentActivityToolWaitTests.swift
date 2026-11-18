@@ -107,6 +107,77 @@ struct AgentActivityToolWaitTests {
         #expect(reader.read(now: start.addingTimeInterval(120)).isActive)
     }
 
+    @Test func codexComputerUseKeepsWorkingInTheBackgroundUntilItReturns() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appending(path: "codex.jsonl")
+        let reader = AgentActivityReader(provider: .codex, roots: [root], collectionStartedAt: start)
+        try write(row(#""type":"event_msg","payload":{"type":"task_started","turn_id":"turn"}"#, at: 1)
+            + row(#""type":"response_item","payload":{"type":"function_call","namespace":"mcp__cua_repl","name":"js","call_id":"cu"}"#, at: 2),
+            to: file, modifiedAt: 2)
+        #expect(reader.read(now: start.addingTimeInterval(240)).isActive)
+
+        try write(row(#""type":"response_item","payload":{"type":"function_call_output","call_id":"cu"}"#, at: 300),
+            to: file, modifiedAt: 300)
+        #expect(reader.read(now: start.addingTimeInterval(301)).isActive)
+        #expect(!reader.read(now: start.addingTimeInterval(361)).isActive)
+
+        try write(row(#""type":"event_msg","payload":{"type":"task_started","turn_id":"next"}"#, at: 362)
+            + row(#""type":"response_item","payload":{"type":"function_call","namespace":"mcp__cua_repl","name":"js","call_id":"next-cu"}"#, at: 363)
+            + row(#""type":"event_msg","payload":{"type":"turn_aborted","turn_id":"next"}"#, at: 364),
+            to: file, modifiedAt: 364)
+        #expect(!reader.read(now: start.addingTimeInterval(365)).isActive)
+
+        try write(row(#""type":"event_msg","payload":{"type":"task_started","turn_id":"timeout"}"#, at: 366)
+            + row(#""type":"response_item","payload":{"type":"function_call","namespace":"mcp__cua_repl","name":"js","call_id":"timeout-cu"}"#, at: 367),
+            to: file, modifiedAt: 367)
+        #expect(reader.read(now: start.addingTimeInterval(1026)).isActive)
+        #expect(!reader.read(now: start.addingTimeInterval(1027)).isActive)
+    }
+
+    @Test func aCodexChatCreditsAQuietTurnWithoutAnyTools() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appending(path: "chat.jsonl")
+        let reader = AgentActivityReader(provider: .codex, roots: [root], collectionStartedAt: start)
+        try write(row(#""type":"event_msg","payload":{"type":"task_started","turn_id":"interrupted"}"#, at: 0)
+            + row(#""type":"event_msg","payload":{"type":"turn_started","turn_id":"chat"}"#, at: 1),
+            to: file, modifiedAt: 1)
+        #expect(reader.read(now: start.addingTimeInterval(2)).isActive)
+        #expect(!reader.read(now: start.addingTimeInterval(90)).isActive)
+
+        try write(row(#""type":"event_msg","payload":{"type":"turn_complete","turn_id":"chat"}"#, at: 100)
+            + row(#""type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100,"cached_input_tokens":80,"output_tokens":30},"last_token_usage":{"input_tokens":100,"cached_input_tokens":80,"output_tokens":30}}}"#, at: 101),
+            to: file, modifiedAt: 101)
+        let done = reader.read(now: start.addingTimeInterval(102))
+        #expect(!done.isActive)
+        #expect(done.confirmedTokens == 50)
+    }
+
+    @Test func localClaudeWorkUsesItsNestedClaudeProject() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let workRoot = root.appending(path: "local-agent-mode-sessions")
+        let projects = workRoot.appending(path: "account/workspace/local_session/.claude/projects/work-output")
+        try FileManager.default.createDirectory(at: projects, withIntermediateDirectories: true)
+        let file = projects.appending(path: "work.jsonl")
+        let reader = AgentActivityReader(provider: .claude, roots: [], collectionStartedAt: start, claudeWorkRoot: workRoot)
+
+        try write(row(#""type":"user","promptId":"work","promptSource":"sdk""#, at: 1)
+            + row(#""type":"assistant","message":{"id":"doing-work","stop_reason":"tool_use","content":[{"type":"tool_use","name":"computer","id":"step"}],"usage":{"input_tokens":10,"output_tokens":20}}"#, at: 2),
+            to: file, modifiedAt: 2)
+        let work = reader.read(now: start.addingTimeInterval(120))
+        #expect(work.isActive)
+        #expect(work.confirmedTokens == 30)
+
+        try write(row(#""type":"user","toolUseResult":{},"message":{"content":[{"type":"tool_result","tool_use_id":"step"}]}"#, at: 121)
+            + row(#""type":"assistant","message":{"id":"finished-work","stop_reason":"end_turn","usage":{"input_tokens":4,"output_tokens":6}}"#, at: 122),
+            to: file, modifiedAt: 122)
+        let finished = reader.read(now: start.addingTimeInterval(123))
+        #expect(!finished.isActive)
+        #expect(finished.confirmedTokens == 40)
+    }
+
     @Test func aCodexQuestionStopsTheDanceUntilItIsAnswered() throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
