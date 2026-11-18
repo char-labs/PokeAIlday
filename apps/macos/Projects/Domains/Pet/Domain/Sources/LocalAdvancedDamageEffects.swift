@@ -24,6 +24,17 @@ enum LocalAdvancedDamageEffects {
     static func item(_ identifier: String?) -> Item? { identifier.flatMap { data.items[$0] } }
     static func itemIdentifier(_ id: Int) -> String? { data.items.first { $0.value.id == id }?.key }
 
+    /// HGSS `TryCriticalHit`: the move's stage, Focus Energy (+2), Scope Lens or Razor Claw (+1), Super Luck (+1),
+    /// Lucky Punch on Chansey and Stick on Farfetch'd (+2), capped at four. Klutz and Embargo disable the held item.
+    static func criticalStage(moveStage: Int, user: GamePokemon, conditions: [String: Int]) -> Int {
+        let heldItem = user.ability?.identifier == "klutz" || conditions["embargo"] != nil ? nil : user.heldItem
+        let dexNumber = KantoSpecies.species(named: user.battleAppearanceName)?.dexNumber
+        let itemStage = ["scope-lens", "razor-claw"].contains(heldItem ?? "") ? 1
+            : heldItem == "lucky-punch" && dexNumber == 113 || heldItem == "stick" && dexNumber == 83 ? 2 : 0
+        let superLuck = user.ability?.identifier == "super-luck" ? 1 : 0
+        return min(4, moveStage + conditions["focus-energy", default: 0] + itemStage + superLuck)
+    }
+
     static func prepareRound(_ conditions: inout [String: Int], plannedMove: GameMove?) {
         conditions.removeValue(forKey: "last-direct-physical")
         conditions.removeValue(forKey: "last-direct-special")

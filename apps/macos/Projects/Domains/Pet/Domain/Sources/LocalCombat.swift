@@ -634,7 +634,7 @@ enum LocalCombat {
                 let reckless = user.ability?.identifier == "reckless" && ((rule?.drain ?? 0) < 0 || [26, 136].contains(move.moveId ?? 0)) && !isStruggle ? 1.2 : 1.0
                 let base = rivalry * ironFist * reckless * Double(2 * user.progression.profile.level / 5 + 2) * Double(power) * (isStruggle ? 1 : LocalAbilityEffects.powerMultiplier(user, type: type, power: power)) * (targetAbility == "thick-fat" && ["fire", "ice"].contains(type) ? 0.5 : 1) * attack / max(1, defense) / 50 + 2
                 let stab = !futureSight && !isStruggle && LocalAdvancedSupportEffects.effectiveTypes(user,conditions:ownConditions).contains(type) ? (user.ability?.identifier == "adaptability" ? 2.0 : 1.5) : 1.0
-                let criticalStage = min(4, (rule?.critStage ?? 0) + ownConditions["focus-energy", default: 0])
+                let criticalStage = LocalAdvancedDamageEffects.criticalStage(moveStage: rule?.critStage ?? 0, user: user, conditions: ownConditions)
                 let critical = !futureSight && targetConditions["lucky-chant"] == nil && random.next([16, 8, 4, 3, 2][criticalStage]) == 0 && !["battle-armor", "shell-armor"].contains(targetAbility ?? "") ? (user.ability?.identifier == "sniper" ? 3.0 : 2.0) : 1.0
                 // HGSS: a critical hit ignores the attacker's lowered attack rank and the target's raised defence rank.
                 // `base` already holds both ranks and ends in the formula's `+ 2`, so the ranks are undone on the part before it.

@@ -100,6 +100,50 @@ struct LocalMultiHitPlaybackTests {
         #expect(try damage(seed: plain, own: [:], other: ["defense": 6]).0 < ordinary)
     }
 
+    /// HGSS `TryCriticalHit`: Scope Lens, Razor Claw and Super Luck add one stage, Lucky Punch on Chansey
+    /// and Stick on Farfetch'd add two, on top of the move and Focus Energy, capped at four.
+    @Test func criticalStageCountsHeldItemsAndSuperLuckLikeHGSS() throws {
+        func stage(_ species: String, item: String? = nil, ability: String? = nil, conditions: [String: Int] = [:], moveStage: Int = 0) throws -> Int {
+            var user = try pokemon(species, 33)
+            user.heldItem = item
+            if let ability {
+                user.ability = GameAbility(catalogVersion: "local-abilities-v1", dexNumber: user.serverStats!.dexNumber,
+                    slot: 1, abilityId: 0, identifier: ability, displayName: ability, supported: true)
+            }
+            return LocalAdvancedDamageEffects.criticalStage(moveStage: moveStage, user: user, conditions: conditions)
+        }
+        #expect(try stage("Charizard") == 0)
+        #expect(try stage("Charizard", moveStage: 1) == 1)
+        #expect(try stage("Charizard", item: "scope-lens") == 1)
+        #expect(try stage("Charizard", item: "razor-claw") == 1)
+        #expect(try stage("Charizard", ability: "super-luck") == 1)
+        #expect(try stage("Chansey", item: "lucky-punch") == 2)
+        #expect(try stage("Charizard", item: "lucky-punch") == 0)
+        #expect(try stage("Farfetch'd", item: "stick") == 2)
+        #expect(try stage("Chansey", item: "stick") == 0)
+        #expect(try stage("Charizard", item: "scope-lens", conditions: ["focus-energy": 2]) == 3)
+        #expect(try stage("Chansey", item: "lucky-punch", conditions: ["focus-energy": 2], moveStage: 1) == 4)
+        #expect(try stage("Charizard", item: "scope-lens", ability: "klutz") == 0)
+        #expect(try stage("Charizard", item: "scope-lens", conditions: ["embargo": 3]) == 0)
+    }
+
+    @Test func aHeldLuckyPunchMakesChanseyLandMoreCriticalHits() throws {
+        func criticalHits(item: String?) throws -> Int {
+            try (UInt64(1)...300).filter { seed in
+                var player = try pokemon("Chansey", 33)
+                player.heldItem = item
+                var battle = BattleState(wild: try pokemon("Snorlax", 150, level: 100), log: "")
+                battle.localRandomState = seed
+                var steps: [LocalBattleStep] = []
+                LocalCombat.turn(player: &player, battle: &battle, slot: 0) { steps.append($0) }
+                return steps.contains { $0.message.contains("급소에 맞았다!") }
+            }.count
+        }
+        let plain = try criticalHits(item: nil), lucky = try criticalHits(item: "lucky-punch")
+        #expect(plain > 0)
+        #expect(lucky > plain * 2, "plain \(plain) lucky \(lucky)")
+    }
+
     @Test func aKnockoutMidSequenceReportsOnlyTheHitsMade() throws {
         var player = try pokemon("Cloyster", 331)
         player.ability = try ability("skill-link", pokemon: player)
