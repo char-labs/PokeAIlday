@@ -1,18 +1,18 @@
 {
-  "version": "0.1.16",
-  "build": 18,
+  "version": "0.1.17",
+  "build": 19,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "Mac을 다시 켜거나 로그인하면 펫이 자동으로 함께 켜지고, 씨뿌리기·독·화상 같은 턴 끝 효과가 원작처럼 애니메이션과 체력 변화로 보입니다. 긴 글자도 화면의 상자 안에 맞춰 보입니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
-    "en": "Your pet now starts automatically when you turn on or log in to your Mac, and end-of-turn effects such as Leech Seed, poison and burns play their animation and HP change as in the original. Longer text fits inside its box. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    "ko": "메뉴 버튼과 제목의 아이콘·글자 간격을 고르게 맞추고 아이콘을 가운데에 놓았습니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+    "en": "Menu buttons and headings now space their icon and text evenly, with the icon centred. If updating fails, move PokeAIlday to your Applications folder and open it again."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.16/pokeAIlday.dmg",
-    "bytes": 41547803,
-    "sha256": "3a4ff17878ba0da3392ede7c8abc2d2281e5127b56810d64d10d2bd316f8c092",
-    "edSignature": "qcIzcykURWSSKcAt+7FLIDK1sTvHTp79rZKhf6lijJXN0WmjCJubkCuXZA2Vp4aFQ/eLXj4Qj3npRlGOyzTjBw=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.17/pokeAIlday.dmg",
+    "bytes": 39636121,
+    "sha256": "223562bf7392fbfc9952d43ef4400ac9c4057acdff3ed238a288f801670538e6",
+    "edSignature": "cYC4hvlCidjhEYUO0J9IKnbRfah4sGzkNVBipU8gv+dBW7Jcvb68PbDh+RLIF2jbt2+ZxIOVvgxO7Zz34DnrCg=="
   }
 }
