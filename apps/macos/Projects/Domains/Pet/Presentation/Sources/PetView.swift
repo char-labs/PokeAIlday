@@ -2003,8 +2003,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var battleInventory: some View {
-        HGSSItemBrowser(categories: InventoryCategory.allCases, category: $bagCategory,
-            entries: store.game.inventory.items(in: bagCategory).map { item in
+        HGSSItemBrowser(categories: InventoryCategory.bagPockets, category: $bagCategory,
+            entries: store.game.inventory.bagItems(in: bagCategory).map { item in
                 .init(item: item, detail: "×\(store.game.inventory.quantity(of: item))",
                     explanation: isGymBattle && item.category == .balls ? L10n.t("관장 포켓몬은 포획할 수 없습니다.") : item.effectDescription,
                     actionTitle: L10n.t("사용한다"), canAct: item != .ppUp && !(item.category == .balls && (isGymBattle || store.game.battle?.awaitsPlayerSwitch == true)))
@@ -2157,13 +2157,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var bagContent: some View {
-        let categories = InventoryCategory.allCases.filter { !bagRecoveryOnly || $0 != .balls }
+        let categories = InventoryCategory.bagPockets.filter { !bagRecoveryOnly || $0 != .balls }
         let category = bagRecoveryOnly && bagCategory == .balls ? InventoryCategory.medicine : bagCategory
         return VStack(spacing: 4) {
             HGSSItemBrowser(
                 categories: categories,
                 category: Binding(get: { category }, set: { bagCategory = $0 }),
-                entries: store.game.inventory.items(in: category).map { item in
+                entries: store.game.inventory.bagItems(in: category).map { item in
                     .init(item: item, detail: "×\(store.game.inventory.quantity(of: item))",
                         explanation: item.effectDescription,
                         actionTitle: item.category == .balls ? L10n.t("배틀용") : L10n.t("사용한다"),

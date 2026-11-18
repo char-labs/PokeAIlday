@@ -14,6 +14,9 @@ public enum InventoryCategory: String, CaseIterable, Codable, Sendable, Identifi
         case .pp: "PP"
         }
     }
+
+    /// The bag shows PP items in the recovery pocket; the shop keeps its separate PP pocket.
+    public static let bagPockets: [InventoryCategory] = [.balls, .medicine]
 }
 
 public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable {
@@ -46,6 +49,8 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .ether, .maxEther, .ppUp: .pp
         }
     }
+
+    public var bagPocket: InventoryCategory { category == .pp ? .medicine : category }
 
     /// The Korean name, or the HGSS item name in a translated language.
     public var displayName: String {
@@ -123,22 +128,39 @@ public struct Inventory: Codable, Equatable, Sendable {
     public static let maximumQuantity = 99
 
     private var stacks: [InventoryItem: Int]
+    /// Most recently obtained first. Saves made before this was recorded have none, and their items keep the catalog order.
+    private var recentItems: [InventoryItem]
 
     public var isWithinLimits: Bool { stacks.values.allSatisfy { (0...Self.maximumQuantity).contains($0) } }
 
     /// Legacy saves predate the stack limit; migration keeps their items at the cap instead of rejecting them.
     func clampedToLimit() -> Inventory {
-        Inventory(stacks: stacks.mapValues { min($0, Self.maximumQuantity) })
+        Inventory(stacks: stacks.mapValues { min($0, Self.maximumQuantity) }, recentItems: recentItems)
     }
 
     public init(stacks: [InventoryItem: Int] = [:]) {
+        self.init(stacks: stacks, recentItems: [])
+    }
+
+    private init(stacks: [InventoryItem: Int], recentItems: [InventoryItem]) {
         self.stacks = stacks.filter { $0.value > 0 }
+        self.recentItems = recentItems
+    }
+
+    private enum CodingKeys: String, CodingKey { case stacks, recentItems }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(stacks: try values.decode([InventoryItem: Int].self, forKey: .stacks),
+                  recentItems: try values.decodeIfPresent([InventoryItem].self, forKey: .recentItems) ?? [])
     }
 
     public func quantity(of item: InventoryItem) -> Int { stacks[item, default: 0] }
 
-    public func items(in category: InventoryCategory) -> [InventoryItem] {
-        InventoryItem.allCases.filter { $0.category == category && quantity(of: $0) > 0 }
+    /// Held items in a bag pocket, the most recently obtained first, then unrecorded ones in catalog order.
+    public func bagItems(in pocket: InventoryCategory) -> [InventoryItem] {
+        let held = InventoryItem.allCases.filter { $0.bagPocket == pocket && quantity(of: $0) > 0 }
+        return recentItems.filter(held.contains) + held.filter { !recentItems.contains($0) }
     }
 
     @discardableResult
@@ -153,5 +175,6 @@ public struct Inventory: Codable, Equatable, Sendable {
     public mutating func add(_ item: InventoryItem, count: Int = 1) {
         guard count > 0 else { return }
         stacks[item] = min(Self.maximumQuantity, quantity(of: item) + count)
+        recentItems = [item] + recentItems.filter { $0 != item }
     }
 }
