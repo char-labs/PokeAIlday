@@ -11,14 +11,15 @@ public struct GameMove: Codable, Equatable, Sendable {
     public let basePP: Int
     public private(set) var ppUps: Int
 
-    public init(name: String, power: Int, pp: Int, maxPP: Int, moveId: Int? = nil, type: String? = nil, damageClass: String? = nil) {
+    public init(name: String, power: Int, pp: Int, maxPP: Int, moveId: Int? = nil, type: String? = nil,
+                damageClass: String? = nil, displayName: String? = nil) {
         self.name = name
         self.power = power
         self.pp = pp
         self.maxPP = maxPP
         basePP = maxPP
         ppUps = 0
-        self.moveId = moveId; displayName = nil; self.type = type; self.damageClass = damageClass; supported = nil
+        self.moveId = moveId; self.displayName = displayName; self.type = type; self.damageClass = damageClass; supported = nil
     }
 
     private enum CodingKeys: String, CodingKey { case name, power, pp, maxPP, basePP, ppUps, moveId, displayName, type, damageClass, supported }

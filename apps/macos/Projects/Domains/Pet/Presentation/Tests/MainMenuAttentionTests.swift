@@ -54,6 +54,35 @@ struct MainMenuAttentionTests {
         #expect(MainMenuAttention(game: try game(battle: true)).battleBadge == "진행 중")
     }
 
+    @Test func blockedLearningExplainsWhenItWillBeAvailable() throws {
+        let active = try game(learning: true, battle: true)
+        let blocked = MainMenuAttention(game: active, canPresentMoveLearning: false)
+        #expect(blocked.prompt == "배틀 후 기술을 배울 수 있어요.")
+        #expect(blocked.pokemonBadges == ["기술 1"])
+        #expect(MainMenuAttention(game: active, canPresentMoveLearning: true).learningAfterBattle == nil)
+
+        let pet = try #require(active.active)
+        let queued = LocalBattleStep(player: pet, opponent: GamePokemon(species: "Rattata"), message: "",
+            experienceRecipient: pet, learningMove: pet.learning?.pending.first)
+        #expect(MainMenuAttention(game: active, steps: [queued], canPresentMoveLearning: false).learningAfterBattle == nil)
+
+        let bundle = Bundle(for: Resources.self)
+        for name in ["Galmuri11", "Galmuri11-Bold"] {
+            let font = try #require(bundle.url(forResource: name, withExtension: "ttf"))
+            CTFontManagerRegisterFontsForURL(font as CFURL, .process, nil)
+        }
+        for language in [AppLanguage.korean, .english] {
+            for (height, pixels) in [(HGSS.Metrics.buttonHeight, 55), (HGSS.Metrics.menuButtonHeight, 60)] {
+                let bar = HGSSPromptBar(text: L10n.t("배틀 후 기술을 배울 수 있어요.", in: language),
+                    buttonHeight: height, onBack: {}).frame(width: 504)
+                let renderer = ImageRenderer(content: bar)
+                renderer.scale = 1.25
+                let image = try #require(renderer.cgImage)
+                #expect(image.height == pixels)
+            }
+        }
+    }
+
     @Test func learningBadgeFitsTheMenuRowAndAWaitingEvolutionAddsNoBadge() throws {
         let attention = MainMenuAttention(game: try game(encounter: true, learning: true, evolution: true))
         #expect(attention.pokemonBadges == ["기술 1"])
@@ -67,10 +96,10 @@ struct MainMenuAttentionTests {
             HGSSMenuButtonLabel(title: "포켓몬", icon: "hgss-menu-pokemon", notices: attention.pokemonBadges)
             HGSSMenuButtonLabel(title: "배틀", icon: "hgss-menu-battle", notices: [attention.battleBadge!])
         }.foregroundStyle(.white).padding(6).frame(width: 240)
-            .background(Color(red: 0.08, green: 0.68, blue: 0.39)).environment(\.hgssAssetBundle, bundle)
+            .background(HGSS.menuGreen).environment(\.hgssAssetBundle, bundle)
         let renderer = ImageRenderer(content: view); renderer.scale = 2
         let image = try #require(renderer.cgImage)
-        #expect(image.width == 480 && image.height == 168)
+        #expect(image.width == 480 && image.height == 192)
         let file = URL(fileURLWithPath: "/tmp/pokeailday-menu-attention.png")
         try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])).write(to: file)
     }

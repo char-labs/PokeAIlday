@@ -5,8 +5,9 @@ struct MainMenuAttention {
     let battleBadge: String?
     let learningCount: Int
     let learningTarget: GamePokemon?
+    let learningAfterBattle: String?
 
-    init(game: TrainerGame, steps: [LocalBattleStep] = [], hasRemoteBattle: Bool = false) {
+    init(game: TrainerGame, steps: [LocalBattleStep] = [], hasRemoteBattle: Bool = false, canPresentMoveLearning: Bool = true) {
         let battleLearning = steps.filter { $0.learningMove != nil }
         func belongsToBattle(_ move: GameMove, pokemon: GamePokemon) -> Bool {
             battleLearning.contains { $0.experienceRecipient?.id == pokemon.id && $0.learningMove?.moveId == move.moveId }
@@ -18,8 +19,11 @@ struct MainMenuAttention {
         learningCount = learners.reduce(0) { count, pet in
             count + (pet.learning?.pending.filter { !belongsToBattle($0, pokemon: pet) }.count ?? 0)
         }
+        let battleInProgress = game.battle != nil || !steps.isEmpty || hasRemoteBattle
+        learningAfterBattle = learningCount > 0 && battleInProgress && !canPresentMoveLearning
+            ? L10n.t("배틀 후 기술을 배울 수 있어요.") : nil
         if !battleLearning.isEmpty { battleBadge = L10n.t("기술 습득") }
-        else if game.battle != nil || !steps.isEmpty || hasRemoteBattle { battleBadge = L10n.t("진행 중") }
+        else if battleInProgress { battleBadge = L10n.t("진행 중") }
         else if game.pendingEncounter != nil { battleBadge = L10n.t("새 출현") }
         else { battleBadge = nil }
     }
@@ -29,6 +33,7 @@ struct MainMenuAttention {
     }
 
     var prompt: String {
+        if let learningAfterBattle { return learningAfterBattle }
         var items: [String] = []
         if let battleBadge {
             items.append(battleBadge == L10n.t("새 출현") ? L10n.t("야생 포켓몬이 출현했다!") : battleBadge == L10n.t("기술 습득") ? L10n.t("배틀 기술 습득") : L10n.t("배틀 진행 중"))

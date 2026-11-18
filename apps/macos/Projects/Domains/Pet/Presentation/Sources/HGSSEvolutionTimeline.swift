@@ -52,6 +52,10 @@ struct HGSSEvolutionTimeline: Equatable {
     /// The opening fade from black: wait 1, 16 → 0.
     static let messageFrame = paletteFadeLength(wait: 1)
     var introEndFrame: Int { Self.messageFrame + introLength }
+    func playbackTick(proposed: Int, openingConfirmed: Bool) -> Int {
+        openingConfirmed ? proposed : min(proposed, introEndFrame)
+    }
+
     /// Emitter 0 starts and both Pokepics begin turning white (delay 20 after the BGM starts).
     var whitenFrame: Int { introEndFrame + 20 }
     /// The window finished clamping; emitters 1, 2, 7, 8, 9, 11 start and the Pokémon alternate (delay 40).

@@ -5,6 +5,8 @@ Owner: char-yb
 Approval: 2026-11-16 사용자 요청 — "진화 애니메이션은 원작 하트골드와 동일하게 UI를 반영", "휘감는 장면이라던지, 포켓몬이 바뀌어지는 중간 애니메이션도 그대로 재현", "먼저 하트골드 진화 애니메이션을 리서치하고 진행".
 Current contract: [HGSS 진화 자료](../HGSS_EVOLUTION_REFERENCE.md), [로컬 싱글플레이](../domain/local-single-player.md)
 
+완료 뒤 기존 파티 화면을 통해 기술을 배우는 동작은 [2026-11-18 변경](../archive/specs/2026-11-18-evolution-confirm-and-learning.md)으로 대체했다.
+
 ## 원작 근거
 
 - 상태 기계: pret/pokeheartgold `asm/unk_020755E8.s`의 `sub_02075E14`(고정 커밋). 지연·이미터 번호·배율이 pret/pokeplatinum `src/evolution.c`의 `Evolution_Main`과 같아 그 C 코드를 읽기 기준으로 삼았다.

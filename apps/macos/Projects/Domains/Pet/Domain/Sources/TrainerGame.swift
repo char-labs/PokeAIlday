@@ -534,8 +534,18 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         message = "Rested and restored HP/PP."
     }
 
-    public mutating func chooseLocalMove(pokemonID: UUID, moveID: Int, slot: Int, afterDefeating opponentID: UUID? = nil) {
-        guard !serverAuthority, battle == nil || opponentID.map { battle?.experienceAwardedOpponentIDs?.contains($0) == true } == true,
+    public var canLearnPendingMovesBetweenTurns: Bool {
+        guard !serverAuthority, isLocalCatalog, let battle, let active,
+              active.hp > 0, active.temporaryBattleForm == nil, battle.wild.hp > 0, !battle.awaitsPlayerSwitch else { return false }
+        let conditions = battle.playerConditions ?? [:]
+        return conditions["resume-move"] == nil
+            && LocalBattleMoveAvailability.forcedAction(pokemon: active, conditions: conditions) == nil
+    }
+
+    public mutating func chooseLocalMove(pokemonID: UUID, moveID: Int, slot: Int, afterDefeating opponentID: UUID? = nil,
+                                         betweenTurns: Bool = false) {
+        let earnedInBattle = opponentID.map { battle?.experienceAwardedOpponentIDs?.contains($0) == true } == true
+        guard !serverAuthority, battle == nil || earnedInBattle || (betweenTurns && canLearnPendingMovesBetweenTurns),
               let index = pokemon.firstIndex(where: { $0.id == pokemonID }),
               let state = pokemon[index].learning,
               let move = state.pending.first, move.moveId == moveID else { return }

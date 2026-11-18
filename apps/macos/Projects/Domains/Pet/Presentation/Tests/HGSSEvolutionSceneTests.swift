@@ -55,6 +55,18 @@ struct HGSSEvolutionSceneTests {
         #expect(timeline.frame(at: timeline.endFrame + 100, closedAt: timeline.endFrame + 90).black > 0)
     }
 
+    @Test func openingMessageHoldsTheSceneUntilConfirmationInBothMotionModes() {
+        for reduced in [false, true] {
+            var scene = timeline
+            scene.reduced = reduced
+            let heldTick = scene.playbackTick(proposed: scene.commitFrame + 100, openingConfirmed: false)
+            let waiting = scene.frame(at: heldTick)
+            #expect(heldTick == scene.introEndFrame)
+            #expect(waiting.message == .evolving && waiting.targetScale == 0 && waiting.particleFrame == nil)
+            #expect(scene.playbackTick(proposed: scene.commitFrame, openingConfirmed: true) == scene.commitFrame)
+        }
+    }
+
     @Test func cancelWaitsForTheAlternationAndRestoresTheSourcePokemon() throws {
         #expect(timeline.cancelFrame(requestedAt: 0) == timeline.alternateFrame)
         #expect(timeline.cancelFrame(requestedAt: timeline.flashFrame) == nil)

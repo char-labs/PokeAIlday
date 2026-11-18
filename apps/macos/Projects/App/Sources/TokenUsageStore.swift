@@ -74,8 +74,14 @@ final class TokenUsageStore: TokenUsageViewState {
     @Published private(set) var gymEntranceOpponentID: UUID?
     @Published private(set) var battlePresentation: BattlePresentation?
     @Published private(set) var localBattleSteps: [LocalBattleStep] = []
+    private var evolutionBattleContext: [UUID: LocalBattleStep] = [:]
+
     func advanceLocalBattleDialogue() {
-        guard !localBattleSteps.isEmpty, localBattleSteps.first?.learningMove == nil else { return }
+        guard let step = localBattleSteps.first, step.learningMove == nil else { return }
+        if let id = step.experienceRecipient?.id,
+           game.pokemon.contains(where: { $0.id == id && $0.progression.pendingEvolution != nil }) {
+            evolutionBattleContext[id] = step
+        }
         localBattleSteps.removeFirst()
         if localBattleSteps.isEmpty { battleFeedback = nil }
     }
@@ -101,7 +107,7 @@ final class TokenUsageStore: TokenUsageViewState {
             displayedRecipient.learning = updated.learning
             let receipts = pages.map { message in
                 LocalBattleStep(player: step.player, opponent: step.opponent, message: message, gymID: step.gymID,
-                    experienceRecipient: displayedRecipient, experienceDisplayLevel: step.experienceDisplayLevel)
+                    experienceRecipient: displayedRecipient, experienceDisplayLevel: step.experienceDisplayLevel, followsEvolution: step.followsEvolution)
             }
             localBattleSteps.replaceSubrange(0...0, with: receipts)
             game = next
@@ -117,7 +123,10 @@ final class TokenUsageStore: TokenUsageViewState {
     func refreshLearnedMoves() { performGameCommand("refreshLearning") }
     func chooseLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {
         guard canPresentMoveLearning, !gameCommandInFlight, !preparingAppUpdate, !appUpdateBlocked else { return }
-        if isLocalOnly { changeLocal({ $0.chooseLocalMove(pokemonID: pokemonID, moveID: moveID, slot: slot) }, command: "learnMove"); return }
+        if isLocalOnly {
+            changeLocal({ $0.chooseLocalMove(pokemonID: pokemonID, moveID: moveID, slot: slot, betweenTurns: true) }, command: "learnMove")
+            return
+        }
         if !game.serverAuthority {
             game.chooseLocalMove(pokemonID: pokemonID, moveID: moveID, slot: slot)
             save()
@@ -588,7 +597,19 @@ final class TokenUsageStore: TokenUsageViewState {
             let previous = game.pokemon.first { $0.id == pokemonID }
             changeLocal({ $0.acceptEvolution(of: pokemonID) }, command: "acceptEvolution", duringBattleDialogue: true)
             if let previous, let evolved = game.pokemon.first(where: { $0.id == pokemonID }), evolved.name != previous.name {
-                localBattleSteps = localBattleSteps.map { $0.showing(evolved: evolved, from: previous) }
+                var steps = localBattleSteps.map { $0.showing(evolved: evolved, from: previous) }
+                if let context = evolutionBattleContext.removeValue(forKey: pokemonID), game.battle != nil || !steps.isEmpty {
+                    let scene = context.showing(evolved: evolved, from: previous)
+                    var recipient = evolved
+                    recipient.restoreTemporaryBattleForm()
+                    let offers = (recipient.learning?.pending ?? []).map { move in
+                        LocalBattleStep(player: scene.player, opponent: scene.opponent,
+                            message: LearningText.invitation(pokemon: PokemonDisplayName.name(of: recipient), move: MoveDisplayName.name(for: move)),
+                            gymID: scene.gymID, experienceRecipient: recipient, learningMove: move, followsEvolution: true)
+                    }
+                    steps.insert(contentsOf: offers, at: 0)
+                }
+                localBattleSteps = steps
             }
             return
         }
@@ -601,7 +622,12 @@ final class TokenUsageStore: TokenUsageViewState {
     }
     func cancelPendingEvolution(of pokemonID: UUID) {
         guard !preparingAppUpdate, !appUpdateBlocked else { return }
-        if isLocalOnly { changeLocal({ $0.cancelEvolution(of: pokemonID) }, command: "cancelEvolution", duringBattleDialogue: true); return }
+        if isLocalOnly {
+            if changeLocal({ $0.cancelEvolution(of: pokemonID) }, command: "cancelEvolution", duringBattleDialogue: true) == .saved {
+                evolutionBattleContext.removeValue(forKey: pokemonID)
+            }
+            return
+        }
         guard pokemonID == game.activeID else { return }
         if game.activitySyncVersion == 1 { performGameCommand("cancelEvolution"); return }
         game.cancelEvolution(); save()
@@ -908,6 +934,7 @@ final class TokenUsageStore: TokenUsageViewState {
                                        gymID: before.battle?.gym?.gymId,
                                        opponentCaptured: steps.contains { $0.capture?.result.success == true }, fadesBattleOut: true))
                 }
+                evolutionBattleContext.removeAll()
                 localBattleSteps = steps
                 if before.battle != nil, game.battle == nil, let last = steps.last, let battle = before.battle {
                     let captured = game.pokemon.contains { $0.id == battle.wild.id } || game.pendingCapturedPokemon?.id == battle.wild.id

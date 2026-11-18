@@ -149,6 +149,7 @@ struct HGSSEvolutionScreen: View {
     @Environment(\.hgssAssetBundle) private var bundle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tick = 0
+    @State private var openingConfirmed = false
     @State private var cancelTick: Int?
     @State private var closeTick: Int?
 
@@ -171,13 +172,15 @@ struct HGSSEvolutionScreen: View {
     private var timeline: HGSSEvolutionTimeline {
         Self.timeline(sourceName: sourceName, targetName: targetName, messages: messages, reduced: reduceMotion, bundle: bundle)
     }
+    private var openingReleased: Bool { openingConfirmed || cancelTick != nil }
+    private var waitsToStart: Bool { !openingReleased && tick == timeline.introEndFrame }
     private var waitsForConfirm: Bool { cancelTick == nil && closeTick == nil && tick >= timeline.endFrame }
     private var canCancel: Bool { cancelTick == nil && timeline.cancelFrame(requestedAt: tick) != nil }
 
     var body: some View {
         let frame = timeline.frame(at: tick, cancelledAt: cancelTick, closedAt: closeTick)
         return HGSSEvolutionScene(frame: frame, sourceName: sourceName, targetName: targetName, messages: messages,
-                                  printsInstantly: reduceMotion, showsPrompt: waitsForConfirm && tick / 8 % 2 == 0)
+                                  printsInstantly: reduceMotion, showsPrompt: waitsToStart || (waitsForConfirm && tick / 8 % 2 == 0))
             .contentShape(Rectangle())
             .onTapGesture { confirm() }
             .overlay(alignment: .topTrailing) {
@@ -196,25 +199,32 @@ struct HGSSEvolutionScreen: View {
             .accessibilityIdentifier("evolution-scene")
             .onChange(of: confirmSignal) { confirm() }
             .onChange(of: cancelSignal) { cancel() }
-            .task { await play() }
+            .task(id: openingReleased) { await play() }
     }
 
     private func confirm() {
-        if waitsForConfirm { closeTick = tick }
+        if waitsToStart { openingConfirmed = true }
+        else if waitsForConfirm { closeTick = tick }
     }
 
     private func cancel() {
-        if cancelTick == nil { cancelTick = timeline.cancelFrame(requestedAt: tick) }
+        guard canCancel else { return }
+        cancelTick = openingConfirmed
+            ? timeline.cancelFrame(requestedAt: tick)
+            : max(tick, timeline.introEndFrame)
     }
 
     private func play() async {
-        let clock = ContinuousClock(), start = clock.now
+        let clock = ContinuousClock()
         let frameNanoseconds = Int64(1_000_000_000 / HGSSEvolutionTimeline.framesPerSecond)
+        let start = clock.now - .nanoseconds(Int64(tick) * frameNanoseconds)
         while !Task.isCancelled {
             do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * frameNanoseconds))) } catch { return }
             // Paced by the wall clock: a frame that was slow to draw drops the ones it overran.
             let previous = tick
-            tick = max(tick + 1, Int((clock.now - start) / .nanoseconds(frameNanoseconds)))
+            let proposed = max(tick + 1, Int((clock.now - start) / .nanoseconds(frameNanoseconds)))
+            tick = timeline.playbackTick(proposed: proposed, openingConfirmed: openingReleased)
+            if waitsToStart { return }
             if let cancelTick {
                 if tick >= timeline.cancelEndFrame(cancelTick) { onFinish(false); return }
             } else if previous < timeline.commitFrame, tick >= timeline.commitFrame {
