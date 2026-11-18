@@ -58,7 +58,8 @@ struct MachineTeachingPanel: View {
             .frame(height: 68)
             .background(Color(red: 0.77, green: 0.87, blue: 0.84), in: HGSSFrame())
             Text(failed ? L10n.t("기술을 가르치지 못했습니다. 가방과 포켓몬 상태를 확인해 주세요.") : prompt)
-                .hgssDialogue(compact: true).fixedSize(horizontal: false, vertical: true)
+                // One line while the list is shown, so the rows and the Back button keep their place.
+                .hgssDialogue(compact: true).hgssFit(lines: phase == .party || phase == .moves ? 1 : 2, minimumScale: HGSS.Fit.tight)
                 .padding(.horizontal, 6)
             if phase == .party || phase == .moves {
                 if labels.isEmpty {

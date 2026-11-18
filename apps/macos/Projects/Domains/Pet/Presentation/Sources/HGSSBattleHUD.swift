@@ -21,7 +21,7 @@ struct HGSSBattleHUD: View {
         return HStack(spacing: compact ? 2 : 4) {
             Group {
                 if compact {
-                    Text(displayName).font(HGSS.font(22)).lineLimit(1).minimumScaleFactor(0.4)
+                    Text(displayName).font(HGSS.font(22)).hgssFit(minimumScale: 0.4) // long nicknames: HGSS shrinks rather than truncates the HUD name
                 } else {
                     Text(displayName).font(HGSS.font(22)).lineLimit(1).fixedSize()
                 }

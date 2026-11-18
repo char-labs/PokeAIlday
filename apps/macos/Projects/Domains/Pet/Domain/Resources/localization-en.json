@@ -8,7 +8,7 @@
  "{pokemon|이/가} {move|을/를} 배웠다!": "{pokemon} learned {move}!",
  "파티에 포켓몬이 없습니다.": "There are no Pokémon in your party.",
  "가르칠 포켓몬을 선택해 주세요.": "Choose a Pokémon to teach.",
- "호환 미리보기 · 보유한 머신으로 가르칠 수 있습니다.": "Compatibility preview. A machine in your Bag is required to teach.",
+ "호환 미리보기 · 보유한 머신으로 가르칠 수 있습니다.": "Preview only. Teaching needs this machine in your Bag.",
  "{old|을/를} 잊고 {move|을/를} 배우겠습니까?": "Forget {old} and learn {move}?",
  "{move|을/를} 배우겠습니까?": "Learn {move}?",
  "기술을 가르치지 못했습니다. 가방과 포켓몬 상태를 확인해 주세요.": "The move could not be taught. Check your Bag and party.",

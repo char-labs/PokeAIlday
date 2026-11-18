@@ -179,7 +179,7 @@ struct PartyPokemonSummaryView: View {
 
     private func label(_ text: String, color: Color = Self.ink, shadow: Color = Self.inkShadow,
                        font: Font = HGSS.text()) -> some View {
-        Text(text).font(font).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
+        Text(text).font(font).foregroundStyle(color).hgssFit(minimumScale: HGSS.Fit.tight)
             .shadow(color: shadow, radius: 0, x: 2, y: 2)
     }
 
@@ -312,7 +312,7 @@ struct PartyPokemonSummaryView: View {
             cell(pokemon.ability?.localizedName ?? L10n.t("기록 없음"), x: 138, y: 272, width: 156)
             Text(abilityDescription)
                 .font(HGSS.text()).foregroundStyle(Self.ink).shadow(color: Self.inkShadow, radius: 0, x: 2, y: 2)
-                .lineSpacing(6).lineLimit(2).minimumScaleFactor(0.7)
+                .lineSpacing(6).hgssFit(lines: 2)
                 .frame(width: 276, height: 64, alignment: .topLeading).offset(x: 12, y: 306)
             // Name plate DS (157…255, 31…60): ball, name and gender over the Lv. line.
             HStack(spacing: 6) {
@@ -448,6 +448,7 @@ struct PartyPokemonSummaryView: View {
     private func actionButton(_ title: String, rect: CGRect, index: Int, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             label(title, font: HGSS.text(.secondary))
+                .padding(.horizontal, HGSS.Metrics.buttonLabelInset)
                 .frame(width: rect.width, height: rect.height)
                 .background { nineSlice("pc-button", inset: 8) }
                 .contentShape(Rectangle())

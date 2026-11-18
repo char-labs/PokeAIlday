@@ -117,7 +117,13 @@ public enum L10n {
 
 private final class LanguageState: @unchecked Sendable {
     private let lock = NSLock()
-    private var current: AppLanguage = .source
+    private var current: AppLanguage = LanguageState.initial
+    #if DEBUG
+    /// Layout audits: `POKEAILDAY_RENDER_LANGUAGE=en` renders every screen in that language (see `make macos-audit-en`).
+    private static let initial = ProcessInfo.processInfo.environment["POKEAILDAY_RENDER_LANGUAGE"].flatMap(AppLanguage.init(rawValue:)) ?? .source
+    #else
+    private static let initial = AppLanguage.source
+    #endif
     private var catalogs: [AppLanguage: [String: String]] = [:]
 
     var language: AppLanguage {

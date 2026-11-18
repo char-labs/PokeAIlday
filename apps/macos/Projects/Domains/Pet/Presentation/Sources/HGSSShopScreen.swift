@@ -167,7 +167,7 @@ struct HGSSShopScreen: View {
         Button(action: action) {
             ZStack {
                 artwork(art)
-                Text(title).hgssDialogue(ink: Self.ink).lineLimit(1).minimumScaleFactor(0.6)
+                Text(title).hgssDialogue(ink: Self.ink).hgssFit(minimumScale: HGSS.Fit.tight)
                     .frame(width: 80)
             }
             .frame(width: 96, height: 64).contentShape(Rectangle())
@@ -180,11 +180,11 @@ struct HGSSShopScreen: View {
     private func dialogue(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(message).hgssDialogue(ink: Self.ink)
-                .lineLimit(productDescription == nil ? 2 : 1).minimumScaleFactor(0.7)
+                .hgssFit(lines: productDescription == nil ? 2 : 1)
                 .layoutPriority(1)
             if let productDescription {
                 Text(productDescription).hgssDialogue(compact: true)
-                    .lineLimit(2).minimumScaleFactor(0.8)
+                    .hgssFit(lines: 2, minimumScale: HGSS.Fit.gentle)
             }
         }
             // Leave room for the shell's menu button and keep the original dialogue footprint.
@@ -244,7 +244,7 @@ struct HGSSShopScreen: View {
     /// Galmuri sits one DS pixel higher in its line than the ROM font, hence the 2 pt nudge.
     private func text(_ string: String, x: CGFloat, y: CGFloat, width: CGFloat,
                       alignment: Alignment = .leading, color: Color = HGSSShopScreen.ink) -> some View {
-        Text(verbatim: string).hgssDialogue(ink: color).lineLimit(1).minimumScaleFactor(0.6)
+        Text(verbatim: string).hgssDialogue(ink: color).hgssFit(minimumScale: HGSS.Fit.tight)
             .frame(width: width * 2, height: 32, alignment: alignment)
             .offset(x: x * 2, y: y * 2 + 2)
     }

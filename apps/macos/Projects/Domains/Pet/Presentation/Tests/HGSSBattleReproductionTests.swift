@@ -202,7 +202,7 @@ struct HGSSBattleReproductionTests {
             guard root.path != "/" else { throw CocoaError(.fileNoSuchFile) }
             root.deleteLastPathComponent()
         }
-        let url = root.appendingPathComponent("docs/generated/hgss-audit", isDirectory: true)
+        let url = AuditOutput.directory(root: root)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }

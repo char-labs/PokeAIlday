@@ -586,7 +586,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 HStack(spacing: 8) {
                     HGSSMenuIcon(resource: showsMainMenu ? PopoverDestination.allCases[menuCursor].icon : destination.icon)
                     Text(menuTitle(showsMainMenu ? PopoverDestination.allCases[menuCursor] : destination))
-                        .hgssDialogue().lineLimit(1).minimumScaleFactor(0.75)
+                        .hgssDialogue().hgssFit()
                 }
                 Spacer()
                 if !showsMainMenu {

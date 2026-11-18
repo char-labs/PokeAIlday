@@ -149,7 +149,7 @@ struct HGSSPCStorageView: View {
 
     /// One HGSS text window: dark ink with the one-pixel lower-right shadow, left aligned.
     private func line(_ text: String, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat = 2) -> some View {
-        Text(text).font(HGSS.text()).lineLimit(1).minimumScaleFactor(0.6)
+        Text(text).font(HGSS.text()).hgssFit(minimumScale: HGSS.Fit.tight)
             .foregroundStyle(Self.text).shadow(color: Self.textShadow, radius: 0, x: 2, y: 2)
             .frame(width: width * 16 - 8, height: height * 16, alignment: .leading)
             .offset(x: x * 16 + 4, y: y * 16)
@@ -164,7 +164,7 @@ struct HGSSPCStorageView: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(0..<4, id: \.self) { index in
                     Text(pet.moves.indices.contains(index) ? MoveDisplayName.name(for: pet.moves[index]) : "—")
-                        .font(HGSS.text()).lineLimit(1).minimumScaleFactor(0.6)
+                        .font(HGSS.text()).hgssFit(minimumScale: HGSS.Fit.tight)
                         .foregroundStyle(Self.text).shadow(color: Self.textShadow, radius: 0, x: 2, y: 2)
                         .padding(.bottom, 4) // glyphs end just above the rule at the line's last 2 DS px
                         .frame(width: 136, height: 32, alignment: .leading)
@@ -225,9 +225,9 @@ struct HGSSPCStorageView: View {
             let frame = Self.barFrames[index]
             Button { focus = .bar(index); pressBar(index) } label: {
                 Text(Self.barTitles[index])
-                    .font(HGSS.text()).lineLimit(1).minimumScaleFactor(0.6)
+                    .font(HGSS.text()).hgssFit(minimumScale: HGSS.Fit.tight)
                     .foregroundStyle(Self.text).shadow(color: Self.textShadow, radius: 0, x: 2, y: 2)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, 6).padding(.horizontal, HGSS.Metrics.buttonLabelInset)
                     .frame(width: frame.width, height: frame.height)
                     .background { nineSlice("pc-button", inset: 8) }
                     .contentShape(Rectangle())
@@ -340,7 +340,7 @@ struct HGSSPCStorageView: View {
                                 .shadow(color: chosen ? Self.selectedShadow : Self.textShadow, radius: 0, x: 2, y: 2)
                         }
                     }
-                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .hgssFit(minimumScale: HGSS.Fit.tight)
                     .padding(.bottom, 8)
                     .frame(width: Self.menuWidth - 16, height: 48)
                     .background { nineSlice(chosen ? "pc-button-selected" : "pc-button", inset: 8) }
@@ -389,8 +389,9 @@ struct HGSSPCStorageView: View {
         if messageVisible {
             ZStack(alignment: .topLeading) {
                 artwork("pc-message", width: 512, height: 96, fallback: Self.cream)
-                Text(prompt).hgssDialogue(ink: Self.text).lineLimit(2)
-                    .frame(width: 464, height: 64, alignment: .topLeading).offset(x: 24, y: 16)
+                // The window art is transparent above DS y 9; text starts inside its frame, not at the art's top.
+                Text(prompt).hgssDialogue(ink: Self.text).hgssFit(lines: 2)
+                    .frame(width: 464, height: 56, alignment: .topLeading).offset(x: 24, y: 30)
             }
             .frame(width: 512, height: 96, alignment: .topLeading)
             .offset(y: 288)
@@ -409,7 +410,7 @@ struct HGSSPCStorageView: View {
                         Button { selectBox(index) } label: {
                             HStack(spacing: 4) {
                                 Text("▶").opacity(selected == index ? 1 : 0)
-                                Text(game.storage.name(of: index)).lineLimit(1).minimumScaleFactor(0.7)
+                                Text(game.storage.name(of: index)).hgssFit()
                                 Spacer(minLength: 2)
                                 Text("\(game.storage.boxes[index].count)").font(HGSS.font(12))
                             }

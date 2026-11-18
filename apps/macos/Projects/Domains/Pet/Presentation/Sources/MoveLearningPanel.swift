@@ -211,7 +211,7 @@ struct MoveLearningPanel: View {
                     .hgssDialogue(compact: true).frame(width: 64, alignment: .trailing)
                     .offset(x: 208, y: CGFloat(96 + index * 32))
             }
-            Text(PokemonDisplayName.name(of: pokemon)).hgssDialogue().lineLimit(1).minimumScaleFactor(0.75)
+            Text(PokemonDisplayName.name(of: pokemon)).hgssDialogue().hgssFit()
                 .frame(width: 176, alignment: .leading).offset(x: 320, y: 62)
             Text("Lv.\(levelOverride ?? pokemon.progression.profile.level)").hgssDialogue(compact: true).offset(x: 320, y: 94)
             if let image = HGSSBattleSpriteStore.image(name: pokemon.name, back: false, bundle: assetBundle) {
@@ -254,7 +254,7 @@ struct MoveLearningPanel: View {
             .allowsHitTesting(false).accessibilityHidden(true)
             Text(L10n.t("어느 기술을\n잊게 하겠습니까?"))
                 .hgssMediumText(size: HGSS.ds(9), ink: HGSS.ink)
-                .lineSpacing(2).lineLimit(2).minimumScaleFactor(0.8)
+                .lineSpacing(2).hgssFit(lines: 2, minimumScale: HGSS.Fit.gentle)
                 .frame(width: 216, height: 44, alignment: .topLeading).offset(x: 280, y: 18)
             replacementDetails
             Button(L10n.t("돌아가기")) { perform(flow.handle(.cancel, moveCount: pokemon.moves.count, busy: busy)) }
@@ -279,13 +279,12 @@ struct MoveLearningPanel: View {
                 VStack(alignment: .trailing, spacing: 5) {
                     HStack(spacing: 12) {
                         Text(typeName(type)).hgssDialogue(ink: .white, compact: true)
-                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .hgssFit()
                             .padding(.horizontal, 4)
                             .frame(width: 68, height: 24)
                             .background(typeBadgeColor(type), in: HGSSFrame(radius: 4))
                             .overlay { HGSSFrame(radius: 4).strokeBorder(.white.opacity(0.6), lineWidth: 2) }
-                        Text(MoveDisplayName.name(for: value)).hgssDialogue().lineLimit(1)
-                            .minimumScaleFactor(0.8).frame(width: 144, alignment: .leading)
+                        Text(MoveDisplayName.name(for: value)).hgssDialogue().hgssFit(minimumScale: HGSS.Fit.gentle).frame(width: 144, alignment: .leading)
                     }
                     .frame(height: 30)
                     HStack {

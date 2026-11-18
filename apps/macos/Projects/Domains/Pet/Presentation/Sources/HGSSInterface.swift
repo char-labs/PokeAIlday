@@ -23,6 +23,8 @@ enum HGSS {
         static let partySlot = ds(42)
         static let partyRowGap = ds(6)
         static let partyStagger = ds(9)
+        /// Keeps a label clear of the 8pt nine-slice button border (`pc-button`), so `hgssFit` shrinks it inside.
+        static let buttonLabelInset = ds(4)
     }
     enum Lettering { case body, secondary }
     static func text(_ role: Lettering = .body) -> Font {
@@ -73,7 +75,22 @@ enum HGSS {
     }
 }
 
+extension HGSS {
+    /// How far fixed-box text may shrink before it would stop reading as the original lettering.
+    enum Fit {
+        static let gentle: CGFloat = 0.8
+        static let standard: CGFloat = 0.7
+        static let tight: CGFloat = 0.6
+    }
+}
+
 extension View {
+    /// Text inside a fixed DS box: wrap to at most `lines`, then shrink down to `minimumScale` instead of clipping.
+    /// Use this (not raw `lineLimit`/`minimumScaleFactor`) so every screen copes with longer translations the same way.
+    func hgssFit(lines: Int = 1, minimumScale: CGFloat = HGSS.Fit.standard) -> some View {
+        lineLimit(lines).minimumScaleFactor(minimumScale)
+    }
+
     func hgssMediumText(size: CGFloat, ink: Color) -> some View {
         font(HGSS.font(size))
             .foregroundStyle(ink)
@@ -105,8 +122,7 @@ struct HGSSButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .hgssDialogue(ink: isEnabled ? .white : HGSS.ink)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
+            .hgssFit()
             .padding(.horizontal, 8).padding(.vertical, 5)
             .frame(minHeight: minimumHeight)
             .contentShape(Rectangle())
@@ -175,7 +191,7 @@ struct HGSSPromptBar: View {
     let onBack: () -> Void
     var body: some View {
         HStack(spacing: HGSS.Metrics.gap) {
-            Text(text).hgssDialogue(compact: true).minimumScaleFactor(0.75)
+            Text(text).hgssDialogue(compact: true).minimumScaleFactor(HGSS.Fit.standard)
                 .padding(.vertical, HGSS.Metrics.inset)
                 .frame(maxWidth: .infinity, minHeight: buttonHeight, alignment: .leading)
                 .padding(.horizontal, HGSS.Metrics.gap)

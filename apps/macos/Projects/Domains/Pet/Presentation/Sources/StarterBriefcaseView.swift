@@ -132,7 +132,7 @@ struct StarterBriefcaseView: View {
                     .lineLimit(1)
             }
             Text(failure ?? (selection.phase == .choosing ? L10n.t("어느 포켓몬과 함께할까요?") : L10n.t("이 포켓몬으로 하겠습니까?")))
-                .font(HGSS.font(selection.phase == .choosing ? 24 : 20)).lineLimit(1).minimumScaleFactor(0.8)
+                .font(HGSS.font(selection.phase == .choosing ? 24 : 20)).hgssFit(minimumScale: HGSS.Fit.gentle)
             if selection.phase == .choosing {
                 HStack {
                     Text(L10n.t("← → 선택   Enter 확인")).font(HGSS.text(.secondary))

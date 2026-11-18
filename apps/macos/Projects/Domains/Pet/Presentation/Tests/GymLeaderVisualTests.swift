@@ -123,7 +123,7 @@ struct GymLeaderVisualTests {
             guard root.path != "/" else { throw CocoaError(.fileNoSuchFile) }
             root.deleteLastPathComponent()
         }
-        let directory = root.appendingPathComponent("docs/generated/hgss-audit", isDirectory: true)
+        let directory = AuditOutput.directory(root: root)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let data = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
         try data.write(to: directory.appendingPathComponent("\(name).png"))

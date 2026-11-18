@@ -573,6 +573,8 @@ struct HGSSVisualAuditTests {
             try render(HGSSKeyboardHelp(onClose: {}), name: "\(prefix)-keyboard-help")
             let notes = try #require(AppVersionNotice.notes(for: "0.1.1"))
             try render(HGSSVersionNoticeView(version: "0.1.1", lines: notes, onDismiss: {}), name: "\(prefix)-version-notice")
+            let longNotes = try #require(AppVersionNotice.notes(for: "0.1.15"))
+            try render(HGSSVersionNoticeView(version: "0.1.15", lines: longNotes, onDismiss: {}), name: "\(prefix)-version-notice-long")
         }
     }
 
@@ -649,7 +651,7 @@ struct HGSSVisualAuditTests {
             guard root.path != "/" else { throw CocoaError(.fileNoSuchFile) }
             root.deleteLastPathComponent()
         }
-        let directory = root.appendingPathComponent("docs/generated/hgss-audit", isDirectory: true)
+        let directory = AuditOutput.directory(root: root)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory
     }

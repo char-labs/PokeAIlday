@@ -4,7 +4,7 @@ export DEVELOPER_DIR
 
 .DEFAULT_GOAL := help
 
-.PHONY: help web-build contract-lint api-lint api-test api-load-test api-load-constrained api-load-k6 macos-test layout-check check harness-setup claude-setup
+.PHONY: help web-build contract-lint api-lint api-test api-load-test api-load-constrained api-load-k6 macos-test macos-audit-en layout-check check harness-setup claude-setup
 
 help:
 	@printf '%s\n' 'PokeAIlday monorepo commands:' \
@@ -16,6 +16,7 @@ help:
 		'  make api-load-k6   Run the same isolated environment using k6' \
 		'  make api-lint      Check Kotlin style without modifying sources' \
 		'  make macos-test    Generate and test the macOS workspace' \
+		'  make macos-audit-en Render audited macOS screens in English for overflow review' \
 		'  make layout-check  Validate monorepo boundaries' \
 		'  make check         Run all non-macOS checks' \
 		'  make harness-setup Enable local agent Git hooks' \
@@ -67,6 +68,11 @@ else
 	cd apps/macos && xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetDomain -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme TokenUsageTracking -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetPresentation -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme AppUpdates -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme GameNotifications -destination 'platform=macOS' test
 
 endif
+
+# Renders every audited screen in English to docs/generated/hgss-audit-en/ for overflow review against the Korean captures.
+macos-audit-en:
+	cd apps/macos && tuist generate --no-open && TEST_RUNNER_POKEAILDAY_RENDER_LANGUAGE=en xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetPresentation -destination 'platform=macOS' test || true
+	@ls docs/generated/hgss-audit-en | wc -l
 
 layout-check:
 	sh scripts/verify-workspace.sh && sh scripts/verify-repository-layout.sh

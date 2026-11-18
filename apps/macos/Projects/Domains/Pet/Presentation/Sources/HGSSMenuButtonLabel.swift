@@ -26,7 +26,7 @@ struct HGSSMenuButtonLabel: View {
             HGSSMenuIcon(resource: icon)
                 .padding(.trailing, HGSS.ds(6))
             Text(title).hgssDialogue(ink: .white, compact: true)
-                .lineLimit(1).minimumScaleFactor(0.75)
+                .hgssFit()
                 .frame(maxWidth: .infinity, alignment: .leading)
             if !notices.isEmpty {
                 HStack(spacing: 4) {

@@ -14,15 +14,7 @@ struct HGSSVersionNoticeView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L10n.t("새로워진 점")).font(HGSS.font(24, bold: true)).accessibilityAddTraits(.isHeader)
             Text(L10n.t("PokeAIlday가 {version} 버전으로 새로워졌어요!", ["version": version])).font(HGSS.font(18))
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(lines, id: \.self) { line in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("▶").font(HGSS.font(12))
-                        Text(line).font(HGSS.font(16)).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading)
-            Spacer(minLength: 0)
+            HGSSFittingText { size, spacing in notes(size: size, spacing: spacing) }
             Button(L10n.t("확인"), action: onDismiss)
                 .buttonStyle(HGSSButtonStyle(selected: true))
                 .frame(maxWidth: .infinity)
@@ -39,5 +31,16 @@ struct HGSSVersionNoticeView: View {
             }
             return true
         }
+    }
+
+    private func notes(size: CGFloat, spacing: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: spacing) {
+            ForEach(lines, id: \.self) { line in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("▶").font(HGSS.font(12))
+                    Text(line).font(HGSS.font(size)).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }

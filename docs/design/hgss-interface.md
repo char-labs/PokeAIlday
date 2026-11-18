@@ -59,6 +59,16 @@ Corners use 2pt orthogonal steps rather than smooth arcs. Preserve dimensions, r
 - Separate primary item name and secondary quantity/price; center the second line within the text pane, matching the reference's hierarchy.
 - The original font and party miniature sprites have not been imported. Existing Pokémon battle sprites and Korean font substitutions remain explicit differences.
 
+### Longer text in fixed boxes
+
+Screens keep the original fixed DS coordinates, so longer translations, nicknames or more lines must fit inside their box instead of moving it (user decision 2026-11-18: fit text, not responsive re-layout).
+
+- One- or two-line labels use `hgssFit(lines:minimumScale:)`: wrap to the line limit, then shrink to `HGSS.Fit.gentle` (0.8), `.standard` (0.7, default) or `.tight` (0.6). Do not add raw `lineLimit`/`minimumScaleFactor` pairs. The battle HUD name keeps its own 0.4 floor for 10-character nicknames.
+- Labels on the `pc-button` nine-slice keep `HGSS.Metrics.buttonLabelInset` (8pt, the border width) on each side, so they shrink inside the border rather than over it.
+- Paragraph lists in a fixed panel (for example the what's-new notice) use `HGSSFittingText`: 16pt, then 14pt, then 12pt with tighter spacing, and only then a scroll view. Titles and buttons stay in place.
+- When a list is shown below a prompt, keep the prompt to one line so the rows and buttons do not move.
+- Check with `make macos-audit-en`: it renders every audited screen in English (usually the longest copy) to `docs/generated/hgss-audit-en/` for comparison with the Korean captures in `docs/generated/hgss-audit/`. Tests that pin Korean text fail in this run; only the images matter.
+
 ## Component/state rules
 
 `HGSSItemBrowser` owns six slots, paging, pocket selection, an explicit return action and item selection. `HGSSPartyGrid` / `HGSSPartyCard` own stagger and party metrics. `HGSSFrame`, `HGSSHPBar`, `HGSSButtonStyle` and `HGSSResourceSprite` share rendering primitives.

@@ -362,7 +362,7 @@ struct HGSSItemBrowser: View {
                 } else {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(entry.item.displayName).hgssDialogue().lineLimit(1)
-                            .minimumScaleFactor(money == nil ? 1 : 0.75)
+                            .minimumScaleFactor(money == nil ? 1 : HGSS.Fit.standard)
                         Text(entry.detail).hgssDialogue(compact: true).lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .center)
                     }
@@ -412,7 +412,7 @@ struct HGSSItemBrowser: View {
         let number = item.technicalMachineNumber ?? 0
         let digits = number < 10 && item.isHiddenMachine ? [number] : [number / 10, number % 10]
         return VStack(alignment: .leading, spacing: 0) {
-            Text(moveName).hgssDialogue().lineLimit(1).minimumScaleFactor(0.7)
+            Text(moveName).hgssDialogue().hgssFit()
                 .frame(height: HGSS.ds(16), alignment: .leading)
             HStack(alignment: .top, spacing: 0) {
                 HStack(alignment: .top, spacing: 0) {
@@ -437,7 +437,7 @@ struct HGSSItemBrowser: View {
     /// on the same 16 DS px lines as `machineLabel`.
     private func itemLabel(_ entry: Entry) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(entry.item.displayName).hgssDialogue().lineLimit(1).minimumScaleFactor(0.7)
+            Text(entry.item.displayName).hgssDialogue().hgssFit()
                 .frame(height: HGSS.ds(16), alignment: .leading)
             Text(entry.detail).hgssDialogue(compact: true).lineLimit(1)
                 .frame(maxWidth: .infinity, minHeight: HGSS.ds(16), alignment: .topTrailing)
