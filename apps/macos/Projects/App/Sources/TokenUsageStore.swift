@@ -1,6 +1,8 @@
 import AppUpdates
 import Foundation
 import AppKit
+import CoreGraphics
+import Darwin
 import PetDomain
 import PetPresentation
 import TokenUsageTracking
@@ -8,6 +10,13 @@ import GameNotifications
 
 @MainActor
 final class TokenUsageStore: TokenUsageViewState {
+    struct DesktopSample {
+        let bundleID: String?
+        let idleSeconds: TimeInterval
+        let sessionActive: Bool
+        var claudeComputerUseActive = false
+    }
+
     @Published private(set) var game: TrainerGame
     @Published private(set) var isSignedIn = false
     @Published private(set) var hasSyncConflict = false
@@ -144,6 +153,7 @@ final class TokenUsageStore: TokenUsageViewState {
     private var recoveryRequestID = UUID()
     private var encounterPolicy: (xp: Int, cooldown: TimeInterval)?
     private let reader: LocalTokenUsageReader
+    private let readDesktopSample: () -> DesktopSample
     private let tokenScan = TokenUsageScan()
     private let defaults: UserDefaults
     // v0.1.0: keep online adapters dormant; never initialize credentials/outbox in local mode.
@@ -292,6 +302,8 @@ final class TokenUsageStore: TokenUsageViewState {
             let baseline = reader.readAgentActivity().confirmedTokens
             try localSave.restore(restored)
             appliedAgentTokens = baseline
+            desktopEncounterActivity.reset()
+            desktopEncounterSeconds = 0
             localSaveBlocked = false
             connectionIssue = nil
             game = restored
@@ -337,6 +349,11 @@ final class TokenUsageStore: TokenUsageViewState {
         return LegacySaveMigrationMarker(key: key, allowsLegacyPlaintext: created, created: created)
     }
     private var nextAgentSaveRetry = Date.distantPast
+    private var confirmedAgentActive = false
+    private var desktopAppActive = false
+    private var desktopEncounterActivity = DesktopActivityTracker()
+    private var nextDesktopEncounterObservation = Date.distantPast
+    private var desktopEncounterSeconds = 0
     private var agentActivityTask: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
     private var hasEstablishedTokenBaseline = false
@@ -350,10 +367,13 @@ final class TokenUsageStore: TokenUsageViewState {
     private var epochBoundaryPending = false
     private static let gameKey = "trainer-game"
 
-    init(defaults: UserDefaults = .standard, localSaveURL: URL? = nil, notificationTransport: (any GameNotificationTransport)? = nil, reader: LocalTokenUsageReader = LocalTokenUsageReader(), analytics: (any AnalyticsRecorder)? = nil, firstLaunchAnalyticsID: UUID? = nil, isQARun: Bool = false) {
+    init(defaults: UserDefaults = .standard, localSaveURL: URL? = nil, notificationTransport: (any GameNotificationTransport)? = nil,
+         reader: LocalTokenUsageReader = LocalTokenUsageReader(), analytics: (any AnalyticsRecorder)? = nil,
+         firstLaunchAnalyticsID: UUID? = nil, isQARun: Bool = false, readDesktopSample: (() -> DesktopSample)? = nil) {
         self.defaults = defaults
         self.analytics = analytics ?? DisabledAnalyticsRecorder()
         self.reader = reader
+        self.readDesktopSample = readDesktopSample ?? Self.systemDesktopSample
         self.notificationTransport = notificationTransport ?? SystemGameNotificationTransport()
         if isLocalOnly {
             game = TrainerGame()
@@ -762,19 +782,89 @@ final class TokenUsageStore: TokenUsageViewState {
 
     private func applyAgentActivity(_ activity: AgentActivityObservation) {
         guard !Task.isCancelled, !preparingAppUpdate else { return }
-        if activity.isActive != isAgentActive { isAgentActive = activity.isActive }
+        confirmedAgentActive = activity.isActive
+        defer { publishPetActivity() }
+        let now = Date()
+        if isLocalOnly {
+            if activity.confirmedTokens > appliedAgentTokens {
+                desktopEncounterActivity.pauseAccrualForCLI(now: now)
+                desktopEncounterSeconds = 0
+            }
+            if now >= nextDesktopEncounterObservation {
+                nextDesktopEncounterObservation = now.addingTimeInterval(2)
+                let sample = readDesktopSample()
+                observeDesktopEncounterActivity(bundleID: sample.bundleID, idleSeconds: sample.idleSeconds,
+                    sessionActive: sample.sessionActive, claudeComputerUseActive: sample.claudeComputerUseActive, now: now)
+            }
+        }
         guard isLocalOnly, game.activeID != nil, activity.confirmedTokens > appliedAgentTokens,
-              Date() >= nextAgentSaveRetry else { return }
+              now >= nextAgentSaveRetry else { return }
         let delta = activity.confirmedTokens - appliedAgentTokens
         let previousEncounter = game.pendingEncounter?.pokemon.id
         let result = changeLocal { next in
             let baseline = max(0, next.processedTokens)
             if next.processedTokens < 0 { next.establishTokenBaseline(baseline, resetsGrowth: false) }
-            _ = next.applyTokens(baseline + min(delta, Int.max - baseline))
+            _ = next.applyTokens(baseline + min(delta, Int.max - baseline), now: now)
         }
         if result == .saved || result == .unchanged { appliedAgentTokens = activity.confirmedTokens }
         if result == .failed { nextAgentSaveRetry = Date().addingTimeInterval(2) }
         if let id = game.pendingEncounter?.pokemon.id, id != previousEncounter { showEncounterNotification(id: id) }
+    }
+
+    private static func systemDesktopSample() -> DesktopSample {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        let active = session?[kCGSessionOnConsoleKey as String] as? Bool == true
+            && session?["CGSSessionScreenIsLocked"] as? Bool != true
+            && CGDisplayIsAsleep(CGMainDisplayID()) == 0
+        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!)
+        return DesktopSample(bundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
+            idleSeconds: idle, sessionActive: active, claudeComputerUseActive: active && hasClaudeComputerUseHelper())
+    }
+
+    private static func hasClaudeComputerUseHelper() -> Bool {
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.anthropic.claudefordesktop").contains { app in
+            guard let bundle = app.bundleURL?.resolvingSymlinksInPath() else { return false }
+            let expectedPath = bundle.appendingPathComponent("Contents/Helpers/app-cu-helper").path
+            let parent = app.processIdentifier
+            let capacity = Int(proc_listchildpids(parent, nil, 0))
+            guard capacity > 0 else { return false }
+            var children = [pid_t](repeating: 0, count: capacity)
+            let count = children.withUnsafeMutableBytes { proc_listchildpids(parent, $0.baseAddress, Int32($0.count)) }
+            guard count > 0 else { return false }
+            return children.prefix(Int(count)).contains { child in
+                guard child > 0 else { return false }
+                var path = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+                let length = path.withUnsafeMutableBytes { proc_pidpath(child, $0.baseAddress, UInt32($0.count)) }
+                return length > 0 && String(cString: path) == expectedPath
+            }
+        }
+    }
+
+    func observeDesktopEncounterActivity(bundleID: String?, idleSeconds: TimeInterval, sessionActive: Bool,
+                                         cliObserved: Bool = false, claudeComputerUseActive: Bool = false, now: Date) {
+        let canObserveDesktop = isLocalOnly && game.activeID != nil && !preparingAppUpdate && !appUpdateBlocked
+        desktopAppActive = canObserveDesktop && sessionActive && (
+            claudeComputerUseActive || DesktopActivityTracker.isActive(bundleID: bundleID, idleSeconds: idleSeconds, sessionActive: true)
+        )
+        publishPetActivity()
+        let eligible = canObserveDesktop && game.pendingEncounter == nil && game.battle == nil
+            && game.pendingCapturedPokemon == nil && localBattleSteps.isEmpty && !localSaveBlocked
+        desktopEncounterActivity.observe(bundleID: bundleID, idleSeconds: idleSeconds, sessionActive: sessionActive && eligible,
+                                         cliObserved: cliObserved, now: now)
+        guard eligible, !cliObserved else { desktopEncounterSeconds = 0; return }
+        desktopEncounterSeconds = min(30, desktopEncounterSeconds + desktopEncounterActivity.consumeSeconds())
+        guard desktopEncounterSeconds > 0, now >= nextAgentSaveRetry,
+              desktopEncounterSeconds >= 10 || !desktopEncounterActivity.isActive else { return }
+        let seconds = desktopEncounterSeconds
+        let result = changeLocal { $0.applyDesktopEncounterActivity(seconds: seconds, now: now) }
+        if result == .saved || result == .unchanged { desktopEncounterSeconds = 0 }
+        if result == .failed { nextAgentSaveRetry = now.addingTimeInterval(2) }
+        if result == .saved, let id = game.pendingEncounter?.pokemon.id { showEncounterNotification(id: id) }
+    }
+
+    private func publishPetActivity() {
+        let active = confirmedAgentActive || desktopAppActive
+        if active != isAgentActive { isAgentActive = active }
     }
 
     private func refresh() {
@@ -835,7 +925,11 @@ final class TokenUsageStore: TokenUsageViewState {
 
     func prepareForAppUpdate() async throws {
         preparingAppUpdate = true
-        isAgentActive = false
+        confirmedAgentActive = false
+        desktopAppActive = false
+        publishPetActivity()
+        desktopEncounterActivity.reset()
+        desktopEncounterSeconds = 0
         agentActivityTask?.cancel(); agentActivityTask = nil
         refreshTask?.cancel(); refreshTask = nil
         tokenScan.cancel()

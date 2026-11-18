@@ -6,6 +6,79 @@ import TokenUsageTracking
 
 @MainActor
 struct LocalNotificationRuntimeTests {
+    @Test func claudeDesktopTimePublishesAndPersistsARealEncounterWithoutGrowth() async throws {
+        let suite = "desktop-encounter-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        var game = TrainerGame()
+        game.chooseLocalStarter("Squirtle", seed: 8)
+        try LocalGameSaveStore(url: url).save(game)
+        let transport = RuntimeNoticeTransport()
+        let reader = LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex"))
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: transport, reader: reader)
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        for second in stride(from: 0, to: 180, by: 2) {
+            store.observeDesktopEncounterActivity(bundleID: "com.anthropic.claudefordesktop", idleSeconds: 0,
+                sessionActive: true, now: start.addingTimeInterval(Double(second)))
+        }
+        #expect(store.game.pendingEncounter == nil)
+        store.observeDesktopEncounterActivity(bundleID: "com.anthropic.claudefordesktop", idleSeconds: 0,
+            sessionActive: true, now: start.addingTimeInterval(180))
+        let encounter = try #require(store.game.pendingEncounter)
+        #expect(store.game.active?.progression.profile == game.active?.progression.profile)
+        #expect(store.game.processedTokens == game.processedTokens && store.isAgentActive)
+        store.observeDesktopEncounterActivity(bundleID: "com.anthropic.claudefordesktop", idleSeconds: 0,
+            sessionActive: true, now: start.addingTimeInterval(182))
+        #expect(store.isAgentActive)
+        store.observeDesktopEncounterActivity(bundleID: "com.anthropic.claudefordesktop", idleSeconds: 60,
+            sessionActive: true, now: start.addingTimeInterval(184))
+        #expect(!store.isAgentActive)
+        let restored = try LocalGameSaveStore(url: url).load()?.snapshot.game
+        #expect(restored?.pendingEncounter?.pokemon.id == encounter.pokemon.id)
+        for _ in 0..<100 {
+            if !transport.notices.isEmpty { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(transport.notices.count == 1)
+    }
+
+    @Test func desktopEncounterTimePausesForCliAndDoesNotCountLockedOrIdleIntervals() throws {
+        let suite = "desktop-encounter-paused-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        var game = TrainerGame()
+        game.chooseLocalStarter("Squirtle", seed: 8)
+        try LocalGameSaveStore(url: url).save(game)
+        let reader = LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex"))
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: RuntimeNoticeTransport(), reader: reader)
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        func sample(_ second: Int, idle: Double = 0, active: Bool = true, cli: Bool = false) {
+            store.observeDesktopEncounterActivity(bundleID: "com.anthropic.claudefordesktop", idleSeconds: idle,
+                sessionActive: active, cliObserved: cli, now: start.addingTimeInterval(Double(second)))
+        }
+        sample(0); sample(2); sample(4, cli: true)
+        for second in stride(from: 6, through: 124, by: 2) { sample(second) }
+        #expect(store.game.encounterXP == 0 && store.game.encounterProgressRemainder == 0)
+        #expect(store.isAgentActive)
+        for second in stride(from: 126, through: 134, by: 2) { sample(second) }
+        #expect(store.game.encounterXP == 13 && store.game.encounterProgressRemainder == 160)
+        sample(136, active: false); sample(138, idle: 60); sample(146)
+        #expect(store.game.encounterXP == 13 && store.game.encounterProgressRemainder == 160)
+        for second in stride(from: 150, through: 330, by: 2) {
+            store.observeDesktopEncounterActivity(bundleID: "dev.kdrag0n.MacVirt", idleSeconds: 90,
+                sessionActive: true, claudeComputerUseActive: true, now: start.addingTimeInterval(Double(second)))
+        }
+        #expect(store.isAgentActive)
+        #expect(store.game.encounterXP == 13 && store.game.pendingEncounter == nil)
+        store.observeDesktopEncounterActivity(bundleID: "dev.kdrag0n.MacVirt", idleSeconds: 90,
+            sessionActive: false, claudeComputerUseActive: true, now: start.addingTimeInterval(332))
+        #expect(!store.isAgentActive)
+    }
+
     @Test func startupRetiresOldEncountersAndBattleStartClearsTheCurrentNotice() async throws {
         let suite = "notification-runtime-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))

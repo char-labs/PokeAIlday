@@ -7,6 +7,32 @@ import TokenUsageTracking
 
 @MainActor
 struct LocalGameRuntimeTests {
+    @Test(arguments: ["com.anthropic.claudefordesktop", "com.openai.codex", "com.openai.chat", "dev.kdrag0n.MacVirt"])
+    func desktopActivityStartsAndStopsPetMotion(bundleID: String) async throws {
+        let suite = "desktop-motion-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        var game = TrainerGame()
+        game.chooseLocalStarter("Squirtle", seed: 8)
+        try LocalGameSaveStore(url: url).save(game)
+        let computerUse = bundleID == "dev.kdrag0n.MacVirt"
+        var sample = TokenUsageStore.DesktopSample(bundleID: bundleID, idleSeconds: computerUse ? 90 : 0,
+            sessionActive: true, claudeComputerUseActive: computerUse)
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: LocalTestNotificationTransport(),
+            reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")),
+            readDesktopSample: { sample })
+        let before = store.game
+        store.start()
+        for _ in 0..<60 where !store.isAgentActive { try await Task.sleep(for: .milliseconds(50)) }
+        try #require(store.isAgentActive)
+        sample = .init(bundleID: computerUse ? bundleID : "com.apple.Safari", idleSeconds: 0, sessionActive: true)
+        for _ in 0..<80 where store.isAgentActive { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(!store.isAgentActive)
+        #expect(store.game == before)
+    }
+
     @Test func creditsFinalCodexUsageAfterThePetStopsDancing() async throws {
         let suite = "confirmed-xp-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -17,7 +43,8 @@ struct LocalGameRuntimeTests {
         let log = codex.appendingPathComponent("session.jsonl")
         let store = TokenUsageStore(defaults: defaults, localSaveURL: folder.appendingPathComponent("game.json"),
             notificationTransport: LocalTestNotificationTransport(),
-            reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: codex))
+            reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: codex),
+            readDesktopSample: { .init(bundleID: nil, idleSeconds: 0, sessionActive: false) })
         store.chooseStarter("Squirtle")
         let experience = try #require(store.game.active?.progression.profile.experience)
         let formatter = ISO8601DateFormatter()
@@ -52,7 +79,8 @@ struct LocalGameRuntimeTests {
         let log = codex.appendingPathComponent("session.jsonl")
         let store = TokenUsageStore(defaults: defaults, localSaveURL: folder.appendingPathComponent("game.json"),
             notificationTransport: LocalTestNotificationTransport(),
-            reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: codex))
+            reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: codex),
+            readDesktopSample: { .init(bundleID: nil, idleSeconds: 0, sessionActive: false) })
         store.chooseStarter("Squirtle")
         let experience = try #require(store.game.active?.progression.profile.experience)
         let timestamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(1))

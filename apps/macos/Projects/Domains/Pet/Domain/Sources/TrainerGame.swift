@@ -647,6 +647,11 @@ extension TrainerGame {
             var random = LocalBattleRandom(state: 0)
             pokemon[index].refreshLocalStats(random: &random)
         }
+        applyDesktopEncounterActivity(seconds: seconds, now: now)
+    }
+
+    public mutating func applyDesktopEncounterActivity(seconds: Int, now: Date = Date()) {
+        guard isLocalCatalog, !serverAuthority, battle == nil, (1...30).contains(seconds) else { return }
         if pendingEncounter == nil && pendingCapturedPokemon == nil {
             // Desktop activity still fills one encounter in 180 seconds.
             let units = min(Self.localEncounterCredits * 180, encounterXP * 180 + encounterProgressRemainder + seconds * Self.localEncounterCredits * (active?.ability?.identifier == "illuminate" ? 2 : 1) / (active?.ability?.identifier == "stench" ? 2 : 1))

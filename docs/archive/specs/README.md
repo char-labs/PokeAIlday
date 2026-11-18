@@ -70,4 +70,7 @@
 - [야생 출현 느낌표 위치](2026-11-18-encounter-alert-head-anchor.md) — `docs/specs/2026-11-18-encounter-alert-head-anchor.md`에서 이동. 현재 규칙은 [macOS 조작 가이드](../../guides/macos-controls.md#공통-조작)에 기록했다.
 - [일반 펫의 야생 출현 느낌표 간격](2026-11-18-regular-pet-alert-gap.md) — `docs/specs/2026-11-18-regular-pet-alert-gap.md`에서 이동. 현재 규칙은 [macOS 조작 가이드](../../guides/macos-controls.md#공통-조작)에 기록했다.
 - [야생 출현 CLI 토큰 기준 상향](2026-11-18-wild-encounter-token-limit.md) — `docs/specs/2026-11-18-wild-encounter-token-limit.md`에서 이동. 현재 기준은 [활동 기반 조우](../../domain/battle/hgss-probability-policy.md#활동-기반-조우-v6)에 기록했다.
+- [로컬 조우에 Desktop 앱 사용 시간 반영](2026-11-18-local-desktop-encounter-activity.md) — `docs/specs/2026-11-18-local-desktop-encounter-activity.md`에서 이동. 현재 동작은 [활동 기반 조우](../../domain/battle/hgss-probability-policy.md#활동-기반-조우-v6)에 기록했다.
 - [야생 출현 기준 25,000토큰](2026-11-18-wild-encounter-25000.md) — `docs/specs/2026-11-18-wild-encounter-25000.md`에서 이동. 현재 규칙은 [활동 기반 조우](../../domain/battle/hgss-probability-policy.md#활동-기반-조우-v6)에 기록했다.
+- [Desktop 앱 사용 중 펫 움직임](2026-11-18-desktop-pet-motion.md) — `docs/specs/2026-11-18-desktop-pet-motion.md`에서 이동. 현재 동작은 [성장과 펫 반응](../../domain/progression.md#확인된-작업과-펫-반응)에 기록했다.
+- [Claude Desktop 백그라운드 Computer Use 펫 반응](2026-11-18-claude-background-computer-use-motion.md) — `docs/specs/2026-11-18-claude-background-computer-use-motion.md`에서 이동. 현재 동작은 [펫 반응](../../domain/progression.md#확인된-작업과-펫-반응)에 기록했다.
