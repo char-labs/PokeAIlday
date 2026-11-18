@@ -31,7 +31,7 @@ let project = Project(
                 "LSApplicationCategoryType": .string("public.app-category.utilities"),
                 "PokeAIldayAPIBaseURL": .string("https://api.pokeailday.example"),
                 // Without a server, update checks read the web's static feed; remove to use the API policy.
-                "PokeAIldayReleaseFeedURL": .string("https://pokeailday.vercel.app/releases/latest.json"),
+                "PokeAIldayReleaseFeedURL": .string("https://pokeailday.com/releases/latest.json"),
                 "PokeAIldayMixpanelToken": .string("$(POKEAILDAY_MIXPANEL_TOKEN)"),
                 "PokeAIldayMixpanelServerURL": .string("$(POKEAILDAY_MIXPANEL_SERVER_URL)"),
                 "LSUIElement": .boolean(true),
@@ -57,7 +57,7 @@ let project = Project(
             settings: .settings(base: [
                 "CURRENT_PROJECT_VERSION": "17", "MARKETING_VERSION": "0.1.15",
                 "POKEAILDAY_UPDATES_ENABLED": "YES",
-                "POKEAILDAY_UPDATE_FEED_URL": "https://pokeailday.vercel.app/releases/appcast.xml",
+                "POKEAILDAY_UPDATE_FEED_URL": "https://pokeailday.com/releases/appcast.xml",
                 "POKEAILDAY_UPDATE_PUBLIC_KEY": "C22VC7w2e+ptVZd2Qmk2IUsIyen+G/s7xEoCVU6QNig=",
                 "POKEAILDAY_UPDATE_ARTIFACT_HOSTS": "github.com"
             ], configurations: [

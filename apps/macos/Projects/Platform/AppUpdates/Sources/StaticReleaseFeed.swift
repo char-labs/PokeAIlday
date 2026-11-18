@@ -20,13 +20,16 @@ struct StaticReleaseFeed: Decodable, Equatable {
 
     static let maximumNotesLength = 500
 
-    /// Rejects anything that is not a plain HTTPS page on the feed's own host.
+    /// Rejects anything that is not a plain HTTPS page, and opens it on the feed's own host. The same file is served
+    /// from every site domain while older builds still require the page on their feed host (pokeailday.vercel.app).
     func policy(feedURL: URL, identity: AppUpdateIdentity, language: AppLanguage) throws -> AppUpdatePolicy {
         guard build > 0, version.range(of: #"^\d+(\.\d+){0,3}$"#, options: .regularExpression) != nil,
               notes.values.allSatisfy({ $0.count <= Self.maximumNotesLength }),
-              let page = downloadPage[language.rawValue] ?? downloadPage[AppLanguage.fallback.rawValue],
-              page.scheme == "https", page.user == nil, page.host?.lowercased() == feedURL.host?.lowercased()
+              let listed = downloadPage[language.rawValue] ?? downloadPage[AppLanguage.fallback.rawValue],
+              listed.scheme == "https", listed.user == nil, var components = URLComponents(url: listed, resolvingAgainstBaseURL: false)
         else { throw AppUpdateFailure.invalidResponse }
+        components.host = feedURL.host; components.port = feedURL.port
+        guard let page = components.url else { throw AppUpdateFailure.invalidResponse }
         guard build > identity.build else {
             return AppUpdatePolicy(decision: .upToDate, currentBuild: identity.build, minimumSupportedBuild: 0,
                                    policyVersion: 0, targetRelease: nil)

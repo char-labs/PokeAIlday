@@ -34,11 +34,14 @@ struct StaticReleaseFeedTests {
         #expect(try feed(version: "0.1.0", build: 1).policy(feedURL: feedURL, identity: identity, language: .korean).targetRelease == nil)
     }
 
-    @Test func rejectsPagesOffTheFeedHostOrNotHTTPS() throws {
-        for page in ["https://evil.example/#download", "http://pokeailday.vercel.app/#download"] {
-            #expect(throws: AppUpdateFailure.self) {
-                try feed(page: page).policy(feedURL: feedURL, identity: identity, language: .korean)
-            }
+    @Test func opensPagesOnlyOnTheFeedHostAndRejectsPlainHTTP() throws {
+        let moved = URL(string: "https://pokeailday.com/releases/latest.json")!
+        #expect(try feed().policy(feedURL: moved, identity: identity, language: .korean)
+            .targetRelease?.downloadPageURL?.absoluteString == "https://pokeailday.com/#download")
+        #expect(try feed(page: "https://evil.example/#download").policy(feedURL: feedURL, identity: identity, language: .korean)
+            .targetRelease?.downloadPageURL?.absoluteString == "https://pokeailday.vercel.app/#download")
+        #expect(throws: AppUpdateFailure.self) {
+            try feed(page: "http://pokeailday.vercel.app/#download").policy(feedURL: feedURL, identity: identity, language: .korean)
         }
     }
 

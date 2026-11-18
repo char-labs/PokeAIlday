@@ -16,7 +16,7 @@ v0.1.0에는 앱 안 업데이트 확인이 없다. v0.1.1~v0.1.7(build 8)에는
 
 ## 빌드 설정
 
-v0.1.7부터 `apps/macos/Projects/App/Project.swift`에 아래 값을 둔다(피드 `https://pokeailday.vercel.app/releases/appcast.xml`, 호스트 `github.com`).
+v0.1.7부터 `apps/macos/Projects/App/Project.swift`에 아래 값을 둔다(피드 `https://pokeailday.com/releases/appcast.xml`, 호스트 `github.com`). v0.1.14 이하 빌드는 `https://pokeailday.vercel.app/releases/`의 `appcast.xml`·`latest.json`을 읽으므로, 두 도메인 모두 같은 파일을 리디렉션 없이 계속 제공한다. `latest.json`의 `downloadPage`는 예전 빌드를 위해 vercel.app 주소로 두고, 새 빌드는 그 경로를 피드와 같은 호스트에서 연다.
 
 | 설정 | 값 |
 | --- | --- |
