@@ -10,6 +10,6 @@ Acceptance evidence includes reproducible failures before fixes, corrected sourc
 
 Plan: [frame-parity checklist](../plans/2026-11-09-hgss-frame-parity.md). Baseline: [original reference](../qa/2026-11-09-original-frame-reference.md), [combat/phase measurements](../qa/2026-11-09-hgss-combat-outcome-reference.md).
 
-Observed corrections and unresolved acceptance: [full-timeline QA](../qa/2026-11-09-hgss-frame-parity.md). The spec is not marked Verified while pixel and exact wait-time gaps remain.
+The controlled default-variant comparison and the second animation branch for 22 moves have measured results. Finite SE and Kanto cry waits have native measurements. The remaining verification scope includes other species and seeds, progression through complete turns, and the HUD and dialogue excluded from the stage comparison. [Current evidence](../qa/2026-11-09-hgss-frame-parity.md#2026-11-18-branch-and-battle-verification).
 
-Continued corrections implement original shared native argument registers, causal particle-completion waits and byte-sized transition color selection. ROM-sheet verification and busy-queue observation narrow the remaining edge/state evidence gaps; exact completed snapshots, SE/cry timing and rasterizer/all-move pixel parity remain open.
+Earlier corrections to shared registers, particle completion and transition color selection are recorded in the QA history.

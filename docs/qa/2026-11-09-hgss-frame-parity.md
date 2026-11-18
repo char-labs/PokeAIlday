@@ -593,3 +593,33 @@ None. Move 274 stays excluded: the Assist body calls another move, and the separ
 Diagnosis used parallel agents on fixed run data, with the instrumented reference core (register, OAM, polygon and fragment dumps) in the local container. Every patch was applied to the single build tree with a before/after diff check and then measured by a full run.
 
 Exports `app-c1`…`app-c15` and their `cmp-*` directories were deleted to free disk space. `app-c16`…`app-c20`, `cmp-c16-*`…`cmp-c20-*` and `c*-ranking.json` remain under `build/hgss-frame-reference/`.
+
+## 2026-11-18 branch and battle verification
+
+The existing reports for `app-full-20261118/manifest.json` share its SHA-256 `13891980902b42ff3f284591e6d5842c0baf009ed2c6756b82fd8c7ac7261644`. The aggregate uses the separately seeded Assist report in place of its two unaligned cases in the numbered shard. Every measured sample had stage RMS zero and all reference cases completed.
+
+| Scope | Cases | Samples | Report |
+| --- | ---: | ---: | --- |
+| Default branch for 467 moves, both sides | 934 | 78,543 | `cmp-full-seeded-20261110-*` |
+| Second branch for 22 moves, both sides | 44 | 3,210 | `cmp-full-variant1-seeded-20261118` |
+
+The earlier second-branch report `cmp-v1-20261118` showed nonzero samples for Dig (91), Bide (117), Skull Bash (130), Present (217) and Snatch (289). Those cases have stage RMS zero in the later report. The evidence is for the fixed fixture, seeds, display offset and stage mask recorded in the reports. HUD and dialogue, additional species or seeds, and physical DS output remain outside this measurement.
+
+The app runtime regression now selects Solar Beam through `TokenUsageStore`, checks its charge receipt and one PP consumption, reopens the saved battle, and checks the release receipt, HP change, KO, experience, result and final save. The same test checks that an intermediate gym KO does not exit the battle. `PetDomain` passed 381 tests, including charge and recharge, miss and immunity, interrupted multi-hit sequences, Substitute and switching. These tests check app behavior through the domain and runtime. Native-window timing and the original battle outcome comparison have separate evidence.
+
+`GameSyncClientTests` passed 54 tests. The first `PetPresentation` run passed the 467-move render smoke test and reported four stale expectations in the Dig, Snatch and stat-stage tests. The working tree then contained corrections to those expectations. A rerun of all remaining 518 presentation tests passed against that tree. Selected HUD outputs were also inspected for long Korean and English nicknames.
+
+### Additional species, seeds and hardware coverage
+
+The app-side regression runs Diglett/Onix, Gastly/Gyarados and Jigglypuff/Machamp, with each side acting, for Rock Slide, Flamethrower and Fly's second branch. Each case uses SPL seeds 1, 42 and UInt32.max, for 54 combinations. It checks script completion, loaded species geometry, finite animation offsets and projected coordinates, different Rock Slide motion for different seeds, and identical motion when returning to seed 1. The same seed reaches both the particle wait calculation and the playback timeline and is included in the cache key. App callers use the existing default of 1.
+
+The four targeted presentation suites passed all 35 tests. The first matrix run failed an assumption that the pool would never fill. The diagnostic rerun recorded the existing 200-particle limit in all 18 Rock Slide cases, including seed 1, and in none of the Flamethrower or Fly cases. Playback completed in every case. The regression records saturation, and the limit remains a hardware comparison point.
+
+| Area | Evidence still needed |
+| --- | --- |
+| Additional species and seeds | The new regression checks app playback. A matched reference for those combinations is still needed to quantify pixel or timing differences. |
+| DS hardware | No connected capture device or provenance-verified hardware capture was found. The existing reference is DeSmuME. Its alpha expansion, mosaic and partially updated frame are separate hardware checks. |
+| Full battle screen | The prior mask omits HUD and dialogue. Offscreen app tests cover selected HUD, dialogue and battle transitions. A matched full-screen recording is needed to compare timing and visibility during a complete turn. |
+| Battle and variation coverage | Three selected moves and six species do not exhaust species, forms, appearances or seed combinations. Combat RNG and the separate Assist RNG were outside the new SPL seed matrix. |
+
+For the hardware comparison, retain the source recording, DS model, game region, move, battlers and acting side. A camera recording can establish visible sequence and timing at its capture resolution. Exact pixel and color checks need a direct capture and matching inputs, including RNG where controllable.

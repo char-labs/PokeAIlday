@@ -5,9 +5,9 @@
 - [x] Render complete app timelines and compare all ticks with original captures; report masks/coverage and unresolved differences.
 - [x] Expand attributable context coverage after shared corrections, run relevant checks and update current docs.
 
-Evidence: [full-timeline QA](../qa/2026-11-09-hgss-frame-parity.md). Complete timeline comparison is scoped to24 selected contexts; full467-move pixel acceptance remains open.
+The initial comparison covered 24 selected contexts. The full audit below records the expanded scope. [Full-timeline QA](../qa/2026-11-09-hgss-frame-parity.md).
 
-Remaining acceptance: three unresolved state-tick mismatches, BG return/fade and sprite-edge pixel differences, exact SE/cry wait metadata and complete467-move frame parity. These are retained as open findings rather than a Verified spec.
+The initial audit reported three mismatched state ticks, background transition and sprite-edge differences, and incomplete sound timing measurements. Later results are recorded below.
 
 ## Continued causal wait correction
 
@@ -15,13 +15,15 @@ Remaining acceptance: three unresolved state-tick mismatches, BG return/fade and
 - [x] Reproduce Supersonic's delayed return (app80 vs original55) and replace conservative particle lifetime waits with deterministic completion from the already-issued script prefix. Reuse the existing particle simulator and callback configuration; do not fit offsets to captured frames.
 - [x] Compare palette/return timelines and state captures again, then run presentation regressions and record remaining rasterization/wait gaps.
 
-Continued evidence: shared native argument registers and causal waits corrected;554 picture sheets match canonical ROM pixels. Three state mismatches are proven busy native queue snapshots, not certified completed ticks. Exact SE/cry spans, rasterizer edge/plane phase and all467 full-timeline pixel acceptance remain open.
+The shared native argument registers and waits were corrected, and 554 picture sheets matched the reference pixels. The original queue was busy at the three state snapshots. The later audit covers sound timing and the default visual branches.
 
 ## Full default-variant audit
 
 - [x] Rebuild the controlled OrbStack reference and clear menu-only picture motion before direct playback.
 - [x] Measure display timing by layer, verify the Flail rotation callback order, and apply the measured SE and Kanto cry timing.
 - [x] Compare all 467 default-variant moves on both sides. All 934 contexts and 78,747 app ticks have comparison evidence.
-- [ ] Resolve remaining pixel differences, including the Megahorn backdrop, Giga Impact and Assist. Verify alternate variants separately.
+- [x] Resolve the recorded default-variant differences in the controlled comparison. Use the separately seeded Assist report for move 274.
+- [x] Check the second animation branch for the 22 moves whose scripts select it. The 2026-11-18 report covers both directions, 44 cases and 3,210 samples.
+- [ ] Extend coverage to other species, seeds and battle outcomes. Record HUD, dialogue and complete turn flow separately from the masked stage measurements.
 
-[Full comparison and residuals](../qa/2026-11-09-hgss-frame-parity.md#full-default-variant-comparison-result)
+[Current comparison scope and results](../qa/2026-11-09-hgss-frame-parity.md#2026-11-18-branch-and-battle-verification)
