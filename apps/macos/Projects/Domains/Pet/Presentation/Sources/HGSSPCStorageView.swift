@@ -91,7 +91,7 @@ struct HGSSPCStorageView: View {
             line(L10n.t("박스를 정리한다"), x: 1, y: 0.375, width: 30, height: 3)
             if let pet = focusedPokemon {
                 let species = KantoSpecies.species(named: pet.name)
-                let name = PokemonDisplayName.name(of: pet)
+                let name = PokemonDisplayName.markedName(of: pet)
                 line(species.map { String(format: "No.%03d", $0.dexNumber) } ?? "No.---", x: 1, y: 5, width: 6)
                 line(PokemonDisplayName.name(for: pet.name), x: 8, y: 5, width: 8)
                 // Gender then the original 32×16 type icons (NARC a/0/0/8; Korean ones keep the frame

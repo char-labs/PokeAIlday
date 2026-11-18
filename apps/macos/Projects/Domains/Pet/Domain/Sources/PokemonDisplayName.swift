@@ -6,6 +6,18 @@ public enum PokemonDisplayName {
         pokemon.nickname ?? name(for: pokemon.name, language: language)
     }
 
+    public static func markedName(of pokemon: GamePokemon, language: AppLanguage = L10n.language) -> String {
+        let name = name(of: pokemon, language: language)
+        return pokemon.isShiny ? "★ \(name)" : name
+    }
+
+    public static func wildAnnouncement(for pokemon: GamePokemon) -> String {
+        let name = name(of: pokemon)
+        return pokemon.isShiny
+            ? L10n.t("야생의 색이 다른 {pokemon|이/가} 나타났다!", ["pokemon": name])
+            : L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": name])
+    }
+
     public static func name(for species: String, language: AppLanguage = L10n.language) -> String {
         guard let number = KantoSpecies.species(named: species)?.dexNumber else { return species }
         if GameText.isTranslated(language) { return GameText.species(dexNumber: number, language: language) ?? species }

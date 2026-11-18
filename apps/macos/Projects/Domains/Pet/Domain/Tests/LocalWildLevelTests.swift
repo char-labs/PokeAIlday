@@ -46,4 +46,45 @@ struct LocalWildLevelTests {
         #expect(!recreated)
         #expect(game.pendingEncounter == existing)
     }
+
+    @Test func shinyRollIsSeededAndSurvivesEncounterCaptureAndPCStorage() throws {
+        let source = try readyGame(levels: [20])
+        var game = source, ordinary = source
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let encoder = JSONEncoder(), decoder = JSONDecoder()
+        let shinyCreated = game.createLocalEncounter(now: now, seed: 1_245)
+        let regularCreated = ordinary.createLocalEncounter(now: now, seed: 1_246)
+        #expect(shinyCreated && regularCreated)
+        let encountered = try #require(game.pendingEncounter?.pokemon)
+        let regular = try #require(ordinary.pendingEncounter?.pokemon)
+        #expect(encountered.isShiny)
+        #expect(!regular.isShiny)
+        #expect(!source.pokemon[0].isShiny)
+        let legacy = try decoder.decode(GamePokemon.self, from: encoder.encode(regular))
+        #expect(!legacy.isShiny)
+        #expect(PokemonDisplayName.markedName(of: encountered).hasPrefix("★ "))
+        #expect(L10n.with(.korean) { PokemonDisplayName.wildAnnouncement(for: encountered).contains("색이 다른") })
+        #expect(L10n.with(.english) { PokemonDisplayName.wildAnnouncement(for: encountered).contains("wild shiny") })
+
+        game = try decoder.decode(TrainerGame.self, from: encoder.encode(game))
+        let recreated = game.createLocalEncounter(now: now, seed: 1_246)
+        #expect(!recreated)
+        #expect(game.pendingEncounter?.pokemon == encountered)
+        let ball = InventoryItem.pokeBall
+        let catchSeed = try #require((0..<256).first { seed in
+            CapturePolicy.resolve(currentHP: encountered.hp, maxHP: encountered.maxHP,
+                baseCatchRate: encountered.baseCatchRate, ball: ball,
+                status: encountered.status, seed: "\(seed):1:\(ball.rawValue)").success
+        })
+        game.performLocalCommand("startBattle", now: now, seed: UInt64(catchSeed))
+        #expect(game.battle?.wild == encountered)
+        game.performLocalCommand("capture", item: ball.rawValue, now: now)
+        #expect(game.battle == nil && game.pokemon.last?.id == encountered.id)
+        #expect(game.pokemon.last?.isShiny == true)
+        let deposited = game.deposit(partyIndex: 1, toBox: 0)
+        #expect(deposited == nil)
+        let saved = try decoder.decode(TrainerGame.self, from: encoder.encode(game))
+        #expect(saved.pokemon(at: .box(0, 0))?.id == encountered.id)
+        #expect(saved.pokemon(at: .box(0, 0))?.isShiny == true)
+    }
 }

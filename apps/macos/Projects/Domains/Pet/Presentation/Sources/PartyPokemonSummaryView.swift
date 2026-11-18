@@ -317,7 +317,7 @@ struct PartyPokemonSummaryView: View {
             // Name plate DS (157…255, 31…60): ball, name and gender over the Lv. line.
             HStack(spacing: 6) {
                 HGSSBallMark(pixelScale: 2).frame(width: 24, height: 24)
-                label(PokemonDisplayName.name(of: pokemon), color: .white, shadow: Self.labelShadow)
+                label(PokemonDisplayName.markedName(of: pokemon), color: .white, shadow: Self.labelShadow)
                 Spacer(minLength: 0)
                 if pokemon.gender != .genderless {
                     Text(pokemon.gender == .female ? "♀" : "♂").font(HGSS.text())

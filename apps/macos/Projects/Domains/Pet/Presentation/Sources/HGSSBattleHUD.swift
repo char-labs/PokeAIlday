@@ -8,7 +8,7 @@ struct HGSSBattleHUD: View {
     var experienceFractionOverride: Double? = nil
     var levelOverride: Int? = nil
     private var language: AppLanguage { languageOverride ?? L10n.language }
-    private var displayName: String { PokemonDisplayName.name(of: pokemon, language: language) }
+    private var displayName: String { PokemonDisplayName.markedName(of: pokemon, language: language) }
 
     private let cream = Color(white: 0.92)
     private let outline = Color(red: 64 / 255, green: 72 / 255, blue: 64 / 255)
@@ -114,7 +114,9 @@ struct HGSSBattleHUD: View {
 
     private var accessibilityText: String {
         let health = isPlayer ? L10n.t("체력 {hp}, 최대 {maxHP}", ["hp": "\(pokemon.hp)", "maxHP": "\(pokemon.maxHP)"]) : L10n.t("체력 {percent}퍼센트", ["percent": "\(Int(Double(max(0, pokemon.hp)) / Double(max(1, pokemon.maxHP)) * 100))"])
-        return L10n.t("{pokemon}, 레벨 {level}, {health}, {status}", ["pokemon": displayName, "level": "\(pokemon.progression.profile.level)",
+        let name = PokemonDisplayName.name(of: pokemon, language: language)
+        let accessibleName = pokemon.isShiny ? L10n.t("색이 다른 {pokemon}", in: language, ["pokemon": name]) : name
+        return L10n.t("{pokemon}, 레벨 {level}, {health}, {status}", ["pokemon": accessibleName, "level": "\(pokemon.progression.profile.level)",
                                                                 "health": health, "status": pokemon.status?.displayName ?? L10n.t("정상")])
     }
 

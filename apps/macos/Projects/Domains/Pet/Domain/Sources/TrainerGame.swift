@@ -281,14 +281,16 @@ public struct TrainerGame: Codable, Equatable, Sendable {
               let active else { return false }
         encounterXP = 0
         let species = LocalWildEncounterPolicy.species(for: Int.random(in: 0..<LocalWildEncounterPolicy.totalWeight))
-        pendingEncounter = WildEncounter(pokemon: GamePokemon(species: species.name, level: max(2, active.progression.profile.level - 1)), createdAt: now, analyticsID: UUID())
-        message = L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": PokemonDisplayName.name(for: species.name)])
+        var wild = GamePokemon(species: species.name, level: max(2, active.progression.profile.level - 1))
+        if !serverAuthority, activitySyncVersion == 0, LocalWildEncounterPolicy.rollShiny() { wild.shiny = true }
+        pendingEncounter = WildEncounter(pokemon: wild, createdAt: now, analyticsID: UUID())
+        message = PokemonDisplayName.wildAnnouncement(for: wild)
         return true
     }
 
     public mutating func startBattle(maximumPokemonCount: Int = Self.maximumPokemonCount) {
         guard !requiresRosterCapacityResolution(maximumPokemonCount: maximumPokemonCount), let encounter = pendingEncounter else { return }
-        battle = BattleState(wild: encounter.pokemon, log: L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": PokemonDisplayName.name(of: encounter.pokemon)]))
+        battle = BattleState(wild: encounter.pokemon, log: PokemonDisplayName.wildAnnouncement(for: encounter.pokemon))
         battle?.experienceParticipantIDs = activeID.map { Set([$0]) } ?? []
         pendingEncounter = nil
     }
@@ -659,10 +661,11 @@ extension TrainerGame {
         }
         let synchronizedNature = active?.ability?.identifier == "synchronize" && random.next(2) == 0 ? active?.serverStats?.nature : nil
         wild.refreshLocalStats(random: &random, initialIVs: ivs, initialNature: synchronizedNature)
+        if !serverAuthority, activitySyncVersion == 0, LocalWildEncounterPolicy.rollShiny(seed: seed) { wild.shiny = true }
         legendaryEncounterCount = uncaught.isEmpty || category == "L" ? 0 : legendaryEncounterCount + 1
         pendingEncounter = WildEncounter(pokemon: wild, createdAt: now, analyticsID: UUID())
         encounterXP = 0; encounterProgressRemainder = 0
-        message = L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": PokemonDisplayName.name(of: wild)])
+        message = PokemonDisplayName.wildAnnouncement(for: wild)
         return true
     }
 
@@ -676,7 +679,7 @@ extension TrainerGame {
             battle?.localRandomState = seed
             battle?.rulesVersion = "local-battle-v1"
             if let wild = battle?.wild {
-                message = L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": PokemonDisplayName.name(of: wild)])
+                message = PokemonDisplayName.wildAnnouncement(for: wild)
                 battle?.log = message
             }
             if var current = battle, let lead = active {

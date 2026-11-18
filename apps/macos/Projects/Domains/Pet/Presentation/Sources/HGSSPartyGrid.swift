@@ -41,7 +41,7 @@ struct HGSSPartyCard<Sprite: View>: View {
             HGSSPartyBouncingIcon(selected: isSelected, hp: pokemon.hp,
                 maximumHP: pokemon.maxHP, hasStatus: pokemon.status != nil, icon: sprite)
                 .offset(x: 32, y: 0)
-            Text(PokemonDisplayName.name(of: pokemon)).font(HGSS.font(22))
+            Text(PokemonDisplayName.markedName(of: pokemon)).font(HGSS.font(22))
                 .lineLimit(1).minimumScaleFactor(0.75)
                 .shadow(color: .black.opacity(0.65), radius: 0, x: 2, y: 2)
                 .frame(width: 142, alignment: .leading).offset(x: 92, y: 20)

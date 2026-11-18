@@ -594,6 +594,8 @@
  "{count}/{limit}글자": "{count} of {limit} characters",
  "경험치 표시": "Show EXP",
  "야생 {pokemon|이/가} 나타났다!": "A wild {pokemon} appeared!",
+ "야생의 색이 다른 {pokemon|이/가} 나타났다!": "A wild shiny {pokemon} appeared!",
+ "색이 다른 {pokemon}": "Shiny {pokemon}",
  "야생 {pokemon}": "the wild {pokemon}",
  "야생 조우와 상점 이용을 위해 GitHub 로그인이 필요합니다": "Sign in with GitHub to meet wild Pokémon and use the shop",
  "야생 포켓몬이 출현했다!": "A wild Pokémon appeared!",

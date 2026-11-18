@@ -57,6 +57,25 @@ struct HGSSBattleReproductionTests {
         }
     }
 
+    @Test func shinyWildEntranceAnnouncesRarityAndRendersTheMarker() throws {
+        let bundle = try resources()
+        let (player, regular) = try participants()
+        var data = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(regular)) as? [String: Any])
+        data["shiny"] = true
+        let shiny = try JSONDecoder().decode(GamePokemon.self, from: JSONSerialization.data(withJSONObject: data))
+        try L10n.with(.korean) {
+            for reduced in [false, true] {
+                let entrance = BattleEntranceTimeline(player: player, opponent: shiny, reducedMotion: reduced)
+                #expect(entrance.frame(at: entrance.totalFrames).message.contains("색이 다른"))
+            }
+            let regularHUD = try capture(HGSSBattleHUD(pokemon: regular, isPlayer: false).environment(\.hgssAssetBundle, bundle))
+            let shinyHUD = try capture(HGSSBattleHUD(pokemon: shiny, isPlayer: false).environment(\.hgssAssetBundle, bundle))
+            #expect(shinyHUD.width == 256 && shinyHUD.height == 64)
+            #expect(regularHUD.dataProvider?.data != shinyHUD.dataProvider?.data)
+            try write(shinyHUD, name: "battle-hud-shiny")
+        }
+    }
+
     @Test func nicknamesOfEveryLengthRenderInTheHUD() throws {
         let bundle = try resources()
         var rows: [AnyView] = []

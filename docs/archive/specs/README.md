@@ -54,3 +54,4 @@
 - [2026-11-11-shop-party-keyboard.md](2026-11-11-shop-party-keyboard.md) — 현재 진입점: [docs/guides/macos-controls.md](../../guides/macos-controls.md), [docs/design/hgss-interface.md](../../design/hgss-interface.md)
 
 - [프렌들리숍 방향키 이동](2026-11-12-friendly-shop-keyboard-grid.md) — `docs/specs/2026-11-12-friendly-shop-keyboard-grid.md`에서 이동. 현재 진입점은 [macOS 조작 가이드](../../guides/macos-controls.md)와 [HGSS 디자인](../../design/hgss-interface.md).
+- [로컬 야생 이로치](2026-11-18-local-wild-shiny.md) — `docs/specs/2026-11-18-local-wild-shiny.md`에서 이동. 현재 규칙은 [야생 조우 확률](../../domain/battle/hgss-probability-policy.md#야생-조우)과 [로컬 모험](../../domain/local-single-player.md)에 기록했다.
