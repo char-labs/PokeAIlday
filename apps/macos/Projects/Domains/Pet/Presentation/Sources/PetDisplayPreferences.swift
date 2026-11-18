@@ -3,6 +3,7 @@ import AppKit
 /// User-chosen sizes and the game panel position, kept only in local UserDefaults.
 public enum PetDisplayPreferences {
     public static let petScaleKey = "pet-scale"
+    public static let miniPetKey = "pet-uses-mini-icon"
     /// Right-click toggles for the small name and EXP bar under the desktop pet. Both default to shown.
     public static let showsNameKey = "pet-shows-name"
     public static let showsExperienceKey = "pet-shows-experience"

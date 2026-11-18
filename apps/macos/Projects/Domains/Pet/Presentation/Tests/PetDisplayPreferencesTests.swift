@@ -32,6 +32,56 @@ struct PetDisplayPreferencesTests {
         #expect(nearCorner == CGRect(x: 1080, y: 0, width: 432, height: 432))
     }
 
+    @Test func miniModeHalvesTheSpriteAndKeepsStarterAndWindowZoomRules() {
+        let standard = PetSurfaceMetrics.canvas(mini: false)
+        let mini = PetSurfaceMetrics.canvas(mini: true)
+        #expect(mini.width * 2 == standard.width && mini.height * 2 == standard.height)
+        let originalArt = CGSize(width: 42, height: 48), iconArt = CGSize(width: 36, height: 30)
+        let iconScale = DesktopPetLayout.halfSizeScale(original: originalArt, icon: iconArt)
+        #expect(abs(iconArt.width * iconScale - originalArt.width / 2) < 0.01)
+        #expect(iconArt.height * iconScale <= originalArt.height / 2)
+        #expect(PetSurfaceMetrics.size(hasPokemon: false, scale: 1.5, mini: true) ==
+                PetSurfaceMetrics.size(hasPokemon: false, scale: 1.5))
+        let screen = CGRect(x: 0, y: 40, width: 1512, height: 945)
+        let normalSize = PetSurfaceMetrics.size(hasPokemon: true, scale: 1.5)
+        let miniSize = PetSurfaceMetrics.size(hasPokemon: true, scale: 1.5, mini: true)
+        #expect(miniSize == CGSize(width: 126, height: 162))
+        let original = CGRect(origin: CGPoint(x: 200, y: 300), size: normalSize)
+        let shrunk = PetDisplayPreferences.petFrame(current: original, size: miniSize, visibleFrame: screen)
+        #expect(PetDisplayPreferences.petFrame(current: shrunk, size: normalSize, visibleFrame: screen) == original)
+        let corner = CGRect(origin: CGPoint(x: screen.maxX - miniSize.width, y: screen.minY), size: miniSize)
+        #expect(screen.contains(PetDisplayPreferences.petFrame(current: corner, size: normalSize, visibleFrame: screen)))
+    }
+
+    @Test func alertsTrackTheSpriteInBothModesAndLeaveRoomForTheNameplate() {
+        let tall = (12...25).map { CGPoint(x: CGFloat($0), y: 4) }
+        let short = tall.map { CGPoint(x: $0.x - 5, y: $0.y + 8) }
+        for mini in [false, true] {
+            let layout = DesktopPetLayout(mini: mini, imageSize: CGSize(width: 32, height: 32),
+                imageScale: 0.75, footRow: 29, nameplateHeight: 15)
+            let first = layout.encounterOrigin(columnTops: tall)
+            let second = layout.encounterOrigin(columnTops: short)
+            #expect(second.x < first.x && second.y > first.y)
+            #expect(second.x >= 0 && second.x + HGSSFieldExclamation.side <= layout.surface.width)
+            let firstBubble = layout.evolutionAnchor(columnTops: tall)
+            let secondBubble = layout.evolutionAnchor(columnTops: short)
+            #expect(secondBubble.y > firstBubble.y && secondBubble.x <= firstBubble.x)
+            #expect(firstBubble.y >= 6)
+            #expect(layout.nameplate.top + layout.nameplateHeight <= layout.surface.height - PetNameplate.bottomMargin)
+        }
+    }
+
+    @MainActor @Test func theMiniScaleIgnoresTransparentPadding() throws {
+        let context = try #require(CGContext(data: nil, width: 32, height: 32, bitsPerComponent: 8, bytesPerRow: 128,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(NSColor.white.cgColor)
+        context.fill(CGRect(x: 6, y: 8, width: 20, height: 10))
+        let frame = try #require(context.makeImage())
+        let image = NSImage(cgImage: frame, size: CGSize(width: 32, height: 32))
+        #expect(DesktopPetLayout.visibleSize(image, canvas: CGSize(width: 64, height: 64), scale: 1) ==
+                CGSize(width: 40, height: 20))
+    }
+
     @Test func commandPlusAndMinusAreTheOnlyScaleShortcuts() throws {
         func key(_ characters: String, _ flags: NSEvent.ModifierFlags) throws -> NSEvent {
             try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,

@@ -1,0 +1,62 @@
+import AppKit
+
+/// The sprite, nameplate and alerts share one coordinate system before the user's zoom is applied.
+struct DesktopPetLayout {
+    let mini: Bool
+    let imageSize: CGSize
+    let imageScale: CGFloat
+    let footRow: CGFloat
+    let nameplateHeight: CGFloat
+
+    var canvas: CGSize { PetSurfaceMetrics.canvas(mini: mini) }
+    var surface: CGSize { PetSurfaceMetrics.size(hasPokemon: true, mini: mini) }
+    private var spriteDrop: CGFloat { mini ? 6 : PetNameplate.spriteDrop }
+
+    @MainActor static func visibleSize(_ image: NSImage, canvas: CGSize, scale: CGFloat) -> CGSize {
+        guard image.size.width > 0, image.size.height > 0 else { return .zero }
+        let fit = min(canvas.width / image.size.width, canvas.height / image.size.height) * scale
+        let columns = HGSSBattleSpriteStore.columnTops(image)
+        guard let left = columns.first?.x, let right = columns.last?.x, let top = columns.map(\.y).min() else {
+            return CGSize(width: image.size.width * fit, height: image.size.height * fit)
+        }
+        return CGSize(width: (right - left + 1) * fit, height: (HGSSBattleSpriteStore.footRow(image) - top) * fit)
+    }
+
+    static func halfSizeScale(original: CGSize, icon: CGSize) -> CGFloat {
+        guard min(original.width, original.height, icon.width, icon.height) > 0 else { return 1 }
+        return min(1, original.width / (2 * icon.width), original.height / (2 * icon.height))
+    }
+
+    var nameplate: (spriteLift: CGFloat, top: CGFloat) {
+        let foot = PetNameplate.footY(imageSize: imageSize, footRow: footRow, scale: imageScale,
+                                     canvas: canvas, surfaceHeight: surface.height, offset: spriteDrop)
+        return PetNameplate.placement(footY: foot, height: nameplateHeight, surfaceHeight: surface.height)
+    }
+
+    var spriteOffset: CGFloat { spriteDrop - nameplate.spriteLift }
+    private var spriteCenterY: CGFloat { surface.height / 2 + spriteOffset }
+    private var fit: CGFloat {
+        guard imageSize.width > 0, imageSize.height > 0 else { return 0 }
+        return min(canvas.width / imageSize.width, canvas.height / imageSize.height) * imageScale
+    }
+
+    private func pointOnSurface(_ point: CGPoint) -> CGPoint {
+        CGPoint(x: surface.width / 2 + (point.x - imageSize.width / 2) * fit,
+                y: spriteCenterY + (point.y - imageSize.height / 2) * fit)
+    }
+
+    func encounterOrigin(columnTops: [CGPoint]) -> CGPoint {
+        let pixel = columnTops.count > 1 ? columnTops[1].x - columnTops[0].x : 1
+        return HGSSFieldExclamation.origin(silhouette: columnTops.map(pointOnSurface),
+                                          columnWidth: max(1, pixel) * fit, surfaceWidth: surface.width, gap: 9)
+    }
+
+    /// The bubble's top and right edges. Keep enough room for the localized text on narrow sprites.
+    func evolutionAnchor(columnTops: [CGPoint]) -> CGPoint {
+        let pixels = columnTops.map(pointOnSurface)
+        let head = pixels.map(\.y).min() ?? (spriteCenterY - canvas.height / 2)
+        let right = pixels.last?.x ?? (surface.width + canvas.width) / 2
+        return CGPoint(x: min(surface.width - 6, max(64, right + 12)),
+                       y: max(6, (head - 28).rounded(.down)))
+    }
+}

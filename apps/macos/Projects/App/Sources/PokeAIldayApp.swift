@@ -124,22 +124,25 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                 },
                 sprite: spriteLoader.image, metrics: spriteLoader.metrics, menuIcon: spriteLoader.menuIcon)
         )
-        let petScale = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
-            .map { _ in PetDisplayPreferences.petScale() }
-            .prepend(PetDisplayPreferences.petScale())
-            .removeDuplicates()
+        let preferenceChanges = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .map { _ in () }
+            .prepend(())
         var shownSize: CGSize?
         petSizeSubscription = tokenUsageStore.$game
             .map { $0.active != nil }
             .removeDuplicates()
-            .combineLatest(petScale)
+            .combineLatest(preferenceChanges)
+            .map { hasPokemon, _ in
+                PetSurfaceMetrics.size(hasPokemon: hasPokemon, scale: PetDisplayPreferences.petScale(),
+                    mini: UserDefaults.standard.bool(forKey: PetDisplayPreferences.miniPetKey))
+            }
+            .removeDuplicates()
             .receive(on: DispatchQueue.main)
-            .sink { [weak panel] hasPokemon, scale in
+            .sink { [weak panel] size in
                 guard let panel else { return }
                 // Grow and shrink around the pet's center, keeping it fully on screen. The SwiftUI host may already
                 // have resized the window from its top-left corner, so the old center comes from that corner and
                 // the previous size rather than from the current frame.
-                let size = PetSurfaceMetrics.size(hasPokemon: hasPokemon, scale: scale)
                 let old = shownSize ?? panel.frame.size
                 shownSize = size
                 let current = CGRect(x: panel.frame.minX, y: panel.frame.maxY - old.height, width: old.width, height: old.height)

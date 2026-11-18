@@ -61,6 +61,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var accountPanel = AccountPanelState()
     @AppStorage(LanguagePreference.storageKey) private var languagePreference = LanguagePreference.system.storedValue
     @AppStorage(PetDisplayPreferences.petScaleKey) private var petScale = 1.0
+    @AppStorage(PetDisplayPreferences.miniPetKey) private var usesMiniPet = false
     @AppStorage(PetDisplayPreferences.showsNameKey) private var showsPetName = true
     @AppStorage(PetDisplayPreferences.showsExperienceKey) private var showsPetExperience = true
     @AppStorage(AppVersionNotice.lastSeenVersionKey) private var lastSeenAppVersion = ""
@@ -144,52 +145,19 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var petSurface: some View {
-        ZStack(alignment: .center) {
+        let hasPokemon = store.game.active != nil
+        let surface = PetSurfaceMetrics.size(hasPokemon: hasPokemon, mini: usesMiniPet)
+        let scaled = PetSurfaceMetrics.size(hasPokemon: hasPokemon, scale: petScale, mini: usesMiniPet)
+        return ZStack(alignment: .center) {
             if let pet = store.game.active {
-                if showsPetCompletionEffect, pet.hp > 0 {
-                    Circle()
-                        .fill(.white.opacity(0.85))
-                        .frame(width: 76, height: 76)
-                        .blur(radius: 6)
-                        .offset(y: PetSurfaceMetrics.alertHeadroom / 2)
-                    Circle()
-                        .stroke(.white, lineWidth: 4)
-                        .frame(width: 60, height: 60)
-                        .scaleEffect(completionBurst ? 1.5 : 0.4)
-                        .opacity(completionBurst ? 0 : 1)
-                        .offset(y: PetSurfaceMetrics.alertHeadroom / 2)
-                }
-                desktopPetSprite(pet)
-                PetNameplate(pokemon: pet, showsName: showsPetName, showsExperience: showsPetExperience)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .offset(y: nameplatePlacement(pet).top)
-                if showsPetCompletionEffect, pet.hp > 0 {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 27, weight: .bold))
-                        .foregroundStyle(.white)
-                        .shadow(color: .mint, radius: 4)
-                        .offset(x: 32, y: -32 + PetSurfaceMetrics.alertHeadroom / 2)
-                }
+                desktopPet(pet)
             } else {
                 StarterInvitationView()
             }
-            if let active = store.game.active, active.hp > 0, active.progression.pendingEvolution != nil, !awaitsLevelUpDialogue(active.id) {
-                evolutionAlert
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(6)
-            } else if store.game.active?.hp ?? 0 > 0, store.game.pendingEncounter != nil {
-                let origin = encounterAlertOrigin(store.game.active)
-                encounterAlert
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .offset(x: origin.x, y: origin.y)
-            }
         }
-        .frame(width: PetSurfaceMetrics.size(hasPokemon: store.game.active != nil).width,
-               height: PetSurfaceMetrics.size(hasPokemon: store.game.active != nil).height)
-        .scaleEffect(PetDisplayPreferences.petScale(), anchor: .topLeading)
-        .frame(width: PetSurfaceMetrics.size(hasPokemon: store.game.active != nil, scale: petScale).width,
-               height: PetSurfaceMetrics.size(hasPokemon: store.game.active != nil, scale: petScale).height,
-               alignment: .topLeading)
+        .frame(width: surface.width, height: surface.height)
+        .scaleEffect(scaled.width / surface.width, anchor: .topLeading)
+        .frame(width: scaled.width, height: scaled.height, alignment: .topLeading)
         .contentShape(Rectangle())
 
         .accessibilityElement(children: .ignore)
@@ -197,7 +165,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .accessibilityLabel(petAccessibilityLabel)
         .accessibilityAction { toggleStatusByUser() }
         .contextMenu {
-            if store.game.active != nil {
+            if hasPokemon {
+                Toggle(L10n.t("미니 펫"), isOn: $usesMiniPet)
                 Toggle(L10n.t("이름 표시"), isOn: $showsPetName)
                 Toggle(L10n.t("경험치 표시"), isOn: $showsPetExperience)
                 Divider()
@@ -420,43 +389,64 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
     }
 
-    private func nameplatePlacement(_ pet: GamePokemon) -> (spriteLift: CGFloat, top: CGFloat) {
-        let canvas = PetSurfaceMetrics.spriteCanvas
-        let surfaceHeight = PetSurfaceMetrics.size(hasPokemon: true).height
-        let footY = sprite(pet.name).map {
-            PetNameplate.footY(imageSize: $0.size, footRow: HGSSBattleSpriteStore.footRow($0),
-                               scale: spriteScale(pet.name, width: canvas.width, height: canvas.height),
-                               canvas: canvas, surfaceHeight: surfaceHeight, offset: PetNameplate.spriteDrop)
-        } ?? (surfaceHeight + canvas.height) / 2 + PetNameplate.spriteDrop
-        return PetNameplate.placement(footY: footY,
-                                      height: PetNameplate.height(showsName: showsPetName, showsExperience: showsPetExperience),
-                                      surfaceHeight: surfaceHeight)
-    }
-
-    /// Maps the sprite's visible columns through `scaledToFit`, the evolution scale and the nameplate lift
-    /// into the surface, so the emote keeps the same distance from small and large Pokémon.
-    private func encounterAlertOrigin(_ pet: GamePokemon?) -> CGPoint {
-        let canvas = PetSurfaceMetrics.spriteCanvas
-        let surface = PetSurfaceMetrics.size(hasPokemon: true)
-        guard let pet, let image = sprite(pet.name), image.size.width > 0, image.size.height > 0 else {
-            return HGSSFieldExclamation.origin(silhouette: [], columnWidth: 0, surfaceWidth: surface.width)
+    private func desktopPet(_ pet: GamePokemon) -> some View {
+        let icon = usesMiniPet ? menuIcon(pet.name) : nil
+        let regular = sprite(pet.name)
+        let image = icon ?? regular
+        let canvas = PetSurfaceMetrics.canvas(mini: usesMiniPet)
+        let standardCanvas = PetSurfaceMetrics.spriteCanvas
+        let standardScale = spriteScale(pet.name, width: standardCanvas.width, height: standardCanvas.height)
+        let scale: CGFloat
+        if let icon, let regular {
+            let original = DesktopPetLayout.visibleSize(regular, canvas: standardCanvas, scale: standardScale)
+            let miniature = DesktopPetLayout.visibleSize(icon, canvas: canvas, scale: 1)
+            scale = DesktopPetLayout.halfSizeScale(original: original, icon: miniature)
+        } else {
+            scale = icon == nil ? standardScale : 1
         }
-        let fit = min(canvas.width / image.size.width, canvas.height / image.size.height)
-        let scale = spriteScale(pet.name, width: canvas.width, height: canvas.height)
-        let left = (canvas.width - image.size.width * fit) / 2, top = (canvas.height - image.size.height * fit) / 2
-        let centre = CGPoint(x: surface.width / 2,
-                             y: surface.height / 2 + PetNameplate.spriteDrop - nameplatePlacement(pet).spriteLift)
-        let tops = HGSSBattleSpriteStore.columnTops(image)
-        let pixel = tops.count > 1 ? (tops.dropFirst().first!.x - tops[0].x) : 1
-        return HGSSFieldExclamation.origin(
-            silhouette: tops.map {
-                CGPoint(x: centre.x + (left + $0.x * fit - canvas.width / 2) * scale,
-                        y: centre.y + (top + $0.y * fit - canvas.height / 2) * scale)
-            },
-            columnWidth: max(pixel, 1) * fit * scale, surfaceWidth: surface.width)
+        let layout = DesktopPetLayout(mini: usesMiniPet, imageSize: image?.size ?? .zero, imageScale: scale,
+            footRow: image.map(HGSSBattleSpriteStore.footRow) ?? 0,
+            nameplateHeight: PetNameplate.height(showsName: showsPetName, showsExperience: showsPetExperience))
+        let effectScale: CGFloat = usesMiniPet ? 0.5 : 1
+        let effectY = PetSurfaceMetrics.alertHeadroom / 2
+        return ZStack {
+            if showsPetCompletionEffect, pet.hp > 0 {
+                Circle().fill(.white.opacity(0.85))
+                    .frame(width: 76, height: 76).blur(radius: 6)
+                    .scaleEffect(effectScale).offset(y: effectY)
+                Circle().stroke(.white, lineWidth: 4)
+                    .frame(width: 60, height: 60)
+                    .scaleEffect(effectScale * (completionBurst ? 1.5 : 0.4))
+                    .opacity(completionBurst ? 0 : 1).offset(y: effectY)
+            }
+            desktopPetSprite(pet, image: image, layout: layout)
+            PetNameplate(pokemon: pet, showsName: showsPetName, showsExperience: showsPetExperience)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .offset(y: layout.nameplate.top)
+            if showsPetCompletionEffect, pet.hp > 0 {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 27, weight: .bold))
+                    .foregroundStyle(.white)
+                    .shadow(color: .mint, radius: 4)
+                    .scaleEffect(effectScale)
+                    .offset(x: 32 * effectScale, y: effectY - 32 * effectScale)
+            }
+            if pet.hp > 0, pet.progression.pendingEvolution != nil, !awaitsLevelUpDialogue(pet.id) {
+                let anchor = layout.evolutionAnchor(columnTops: image.map(HGSSBattleSpriteStore.columnTops) ?? [])
+                evolutionAlert
+                    .frame(width: anchor.x, alignment: .trailing)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .offset(y: anchor.y)
+            } else if pet.hp > 0, store.game.pendingEncounter != nil {
+                let origin = layout.encounterOrigin(columnTops: image.map(HGSSBattleSpriteStore.columnTops) ?? [])
+                encounterAlert
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .offset(x: origin.x, y: origin.y)
+            }
+        }
     }
 
-    private func desktopPetSprite(_ pet: GamePokemon) -> some View {
+    private func desktopPetSprite(_ pet: GamePokemon, image: NSImage?, layout: DesktopPetLayout) -> some View {
         let name = pet.name
         let fainted = pet.hp == 0
         let dancing = !fainted && store.isAgentActive && !reduceMotion
@@ -464,16 +454,19 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.36) / 0.36
             let bounce = dancing ? (1 - cos(phase * 2 * .pi)) / 2 : 0
             Group {
-                if sprite(name) != nil {
-                    spriteView(name, size: PetSurfaceMetrics.spriteCanvas.height, maxWidth: PetSurfaceMetrics.spriteCanvas.width)
+                if let image {
+                    Image(nsImage: image)
+                        .interpolation(.none).resizable().scaledToFit()
+                        .frame(width: layout.canvas.width, height: layout.canvas.height)
+                        .scaleEffect(layout.imageScale)
                 } else {
                     Text(String(name.prefix(1)))
                 }
             }
-            .frame(width: PetSurfaceMetrics.spriteCanvas.width, height: PetSurfaceMetrics.spriteCanvas.height)
+            .frame(width: layout.canvas.width, height: layout.canvas.height)
             .saturation(fainted ? 0 : 1)
             .opacity(fainted ? 0.55 : 1)
-            .offset(y: PetNameplate.spriteDrop - nameplatePlacement(pet).spriteLift - bounce * 6)
+            .offset(y: layout.spriteOffset - bounce * (layout.mini ? 3 : 6))
             .rotationEffect(.degrees(bounce * 4))
             .overlay(alignment: .bottomLeading) {
                 if fainted { HGSSStatusBadge(status: nil, fainted: true).padding(.leading, 6) }

@@ -17,7 +17,7 @@ struct HGSSFieldExclamation: View {
     /// Frame origin that follows the sprite: over its visible right edge, `gap` above whatever is under
     /// the bubble. `silhouette` holds each visible column's left edge and top row in surface points.
     /// Wide, tall sprites push it into the top-trailing inset; small sprites pull it in and down.
-    static func origin(silhouette: [CGPoint], columnWidth: CGFloat, surfaceWidth: CGFloat) -> CGPoint {
+    static func origin(silhouette: [CGPoint], columnWidth: CGFloat, surfaceWidth: CGFloat, gap: CGFloat = HGSSFieldExclamation.gap) -> CGPoint {
         let limit = surfaceWidth - inset.trailing
         guard let right = silhouette.map(\.x).max() else { return CGPoint(x: limit - side, y: inset.top) }
         let maxX = min(right + columnWidth + overhang, limit)
