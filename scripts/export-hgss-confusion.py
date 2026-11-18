@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export HeartGold common battle animations (6 confusion, 19-22 weather), without rewriting move catalogs."""
+"""Export HeartGold common battle animations (6 confusion, 19-22 weather, end-of-turn residuals), without rewriting move catalogs."""
 import hashlib
 import json
 import struct
@@ -15,6 +15,12 @@ OUT = ROOT / 'apps/macos/Projects/App/Resources/HGSSMoveEffects/HGSSCommonBattle
 # battle_controller_player.c UFC_STATE_*: tempData 19 rain, 20 hail, 21 sandstorm, 22 sun.
 # Each loads the same particle file as its weather move (240, 258, 201, 241).
 WEATHER_PARTICLES = {19: 258, 20: 276, 21: 220, 22: 259}
+# battle_subscript.h BATTLE_ANIMATION_*: 2 poisoned, 3 burned, 14 restore HP (Aqua Ring), 30 curse, 31 nightmare,
+# 32 leech seed, 33-39 bind family, 40 ingrain. Value: particle file the script loads (31 loads none).
+RESIDUAL_PARTICLES = {2: 27, 3: 27, 14: 27, 30: 194, 31: None, 32: 102, 33: 51, 34: 66, 35: 114, 36: 481, 37: 153,
+                      38: 268, 39: 346, 40: 293}
+# sub0069 PlayBattleAnimationOnMons(attacker = seeder, defender = seeded); every other residual targets its own battler.
+BETWEEN_BATTLERS = {32}
 
 
 def main():
@@ -33,13 +39,14 @@ def main():
         position += length
     scripts = {}
     members = []
-    for index in [6, *WEATHER_PARTICLES]:
+    indices = [6, *WEATHER_PARTICLES, *RESIDUAL_PARTICLES]
+    for index in indices:
         start, end = struct.unpack_from('<II', data, table + index * 8)
         member = payload[start:end]
         script = decode(member)
         assert not script['diagnostics']
         # EmitPlayStatusEffect sets attacker == defender; the VM must use actor coordinates.
-        script['targetRange'] = 16
+        script['targetRange'] = 0 if index in BETWEEN_BATTLERS else 16
         scripts[str(index)] = script
         members.append(member)
     confusion = scripts['6']['commands']
@@ -47,9 +54,12 @@ def main():
     assert any(c['opcode'] == 46 and c['arguments'] == [0, 5, 17] for c in confusion)
     for index, particle in WEATHER_PARTICLES.items():
         assert any(c['opcode'] == 51 and c['arguments'] == [0, particle] for c in scripts[str(index)]['commands'])
+    for index, particle in RESIDUAL_PARTICLES.items():
+        loads = [c['arguments'][1] for c in scripts[str(index)]['commands'] if c['opcode'] == 51]
+        assert (particle in loads) if particle is not None else not loads, (index, loads)
     OUT.write_text(json.dumps(dict(version=1, sourceCommit=PIN, source=SOURCE,
         sourceSHA256=hashlib.sha256(data).hexdigest(), memberSHA256=hashlib.sha256(members[0]).hexdigest(),
-        memberSHA256s={str(i): hashlib.sha256(m).hexdigest() for i, m in zip([6, *WEATHER_PARTICLES], members)},
+        memberSHA256s={str(i): hashlib.sha256(m).hexdigest() for i, m in zip(indices, members)},
         scripts=scripts), indent=2) + '\n')
     print(OUT.relative_to(ROOT))
 

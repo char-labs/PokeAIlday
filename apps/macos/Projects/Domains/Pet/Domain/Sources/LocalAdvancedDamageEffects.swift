@@ -139,7 +139,7 @@ enum LocalAdvancedDamageEffects {
         if other["rage"] != nil, target.hp > 0 { targetStages["attack"] = min(6, targetStages["attack", default: 0] + 1) }
         if move.moveId == 6 { own["pay-day-money", default: 0] += user.progression.profile.level * 5; logs.append(L10n.t("주위에 돈이 흩어졌다!")) }
         if move.moveId == 252, target.hp > 0, target.ability?.identifier != "inner-focus" { other["flinch"] = 1 }
-        if move.moveId == 250, target.hp > 0, other["trap"] == nil { other["trap"] = 2 + random.next(4) }
+        if move.moveId == 250, target.hp > 0, other["trap"] == nil { other["trap"] = 2 + random.next(4); other["trap-move"] = 250 }
         if [365, 450].contains(move.moveId ?? 0), let identifier = target.heldItem, let berry = item(identifier), berry.berry, target.ability?.identifier != "sticky-hold" || user.ability?.identifier == "mold-breaker" {
             target.heldItem = nil
             if user.ability?.identifier != "klutz", own["embargo"] == nil {

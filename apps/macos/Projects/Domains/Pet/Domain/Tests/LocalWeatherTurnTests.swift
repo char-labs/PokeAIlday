@@ -66,6 +66,24 @@ struct LocalWeatherTurnTests {
         #expect(weather?.remainingTurns == 3)
     }
 
+    @Test(arguments: [true, false]) func drySkinRainHealGetsAHealPageWithItsHP(isPlayer: Bool) throws {
+        var player = GamePokemon(species: "Parasect", level: 30), opponent = GamePokemon(species: "Parasect", level: 30)
+        let ability = try #require(LocalBattleCatalog.abilities.abilities.first { $0.identifier == "dry-skin" })
+        var healer = isPlayer ? player : opponent
+        healer.ability = GameAbility(catalogVersion: "local-abilities-v1", dexNumber: 47, slot: 2, abilityId: ability.id,
+            identifier: "dry-skin", displayName: ability.displayName, supported: true)
+        healer.hp -= 20
+        if isPlayer { player = healer } else { opponent = healer }
+        var weather: BattleWeatherState? = .init(kind: "rain", remainingTurns: 4)
+        var logs: [String] = [], steps: [LocalBattleStep] = []
+        LocalMoveEffects.weatherResidual(player: &player, opponent: &opponent, weather: &weather, gymID: nil, logs: &logs) { steps.append($0) }
+        let heal = try #require(steps.first { $0.weather?.healsHP == true })
+        #expect(heal.weather == .init(kind: "rain", phase: .heal(isPlayer: isPlayer)))
+        let before = isPlayer ? heal.initialPlayerHP : heal.initialOpponentHP
+        let after = isPlayer ? heal.player.hp : heal.opponent.hp
+        #expect(before == healer.hp && after == healer.hp + max(1, healer.maxHP / 8))
+    }
+
     @Test func dialogueCoversEachWeather() {
         #expect(["rain", "sun", "sandstorm", "hail"].map(WeatherDialogue.starts) ==
             ["비가 내리기 시작했다!", "햇살이 강해졌다!", "모래바람이 불기 시작했다!", "싸라기눈이 내리기 시작했다!"])

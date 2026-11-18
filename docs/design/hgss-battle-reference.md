@@ -58,6 +58,10 @@ manifest와 권리 고지는 [리소스 출처](../../apps/macos/Projects/App/Re
 기술 연출은 현재 catalog의 **22개 이름 매핑·9개 프로필**을 사용한다. 원본 HGSS의 467개 기술별 스크립트·효과 atlas·사운드 전부를 재현한 것은 아니다.
 등록되지 않은 기술은 내부 식별자를 유지하고 범용 피격 연출을 사용하며, 한국어 화면에는 `알 수 없는 기술`로 표시한다. 이 범위를 원본과 frame-for-frame 동일하다고 표현하지 않는다.
 
+### 턴 끝 잔여 효과
+
+씨뿌리기·독·화상·조이기류·뿌리박기·아쿠아링·저주·악몽은 효과마다 한 페이지로 재생한다. 원작 subscript 순서(메시지 먼저/애니메이션 먼저/씨뿌리기는 HP 두 개를 바꾼 뒤 메시지)와 archive61 공통 애니메이션 ID, 깜빡임 없는 HP 변화(`BATTLE_STATUS_NO_BLINK`)를 따른다. 효과별 표와 근거는 [턴 끝 잔여 효과 연출](../specs/2026-11-18-hgss-residual-effect-animation.md)에 있다. 날씨 특성 회복(건조피부의 비 회복)도 깜빡임 없이 HP를 올린 뒤 메시지를 보여 준다(`LocalBattleWeatherFeedback.Phase.heal`). 구현은 `LocalBattleResidualFeedback`과 `LocalResidualTimeline`이고, 공통 애니메이션은 `scripts/export-hgss-confusion.py`로 추출한다.
+
 ## 야생전·PvP 및 게임 규칙의 경계
 
 - 실제 macOS 생산 경로는 야생전이다. 기존 서버 명령·다기기 권한·receipt가 판정한 결과만 표시한다.

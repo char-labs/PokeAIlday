@@ -33,6 +33,23 @@ struct LocalWeatherTimelineTests {
         #expect(playing.player.hp == player.hp && playing.opponent.hp == opponent.hp)
     }
 
+    @Test(arguments: [true, false]) func healScrollsHPWithoutBlinkThenShowsTheMessage(isPlayer: Bool) throws {
+        var startPlayer = player.hp, startOpponent = opponent.hp
+        if isPlayer { startPlayer -= 8 } else { startOpponent -= 8 }
+        let step = LocalBattleStep(player: player, opponent: opponent, message: "건조피부로 HP를 회복했다!",
+            initialPlayerHP: startPlayer, initialOpponentHP: startOpponent, weather: .init(kind: "rain", phase: .heal(isPlayer: isPlayer)))
+        let timeline = try #require(LocalWeatherTimeline(step: step, reducedMotion: false, bundle: bundle))
+        #expect(timeline.playback == nil)
+        #expect(timeline.duration == LocalWeatherTimeline.hpDuration + LocalWeatherTimeline.leadIn)
+        let first = timeline.frame(at: 0)
+        #expect(first.message.isEmpty && first.player.hp == startPlayer && first.opponent.hp == startOpponent)
+        #expect(timeline.frame(at: LocalWeatherTimeline.hpDuration - 1).message.isEmpty)
+        let done = timeline.frame(at: LocalWeatherTimeline.hpDuration)
+        #expect(done.message == step.message && done.player.hp == player.hp && done.opponent.hp == opponent.hp)
+        #expect((0...timeline.duration).allSatisfy { timeline.frame(at: $0).playerOpacity == 1 && timeline.frame(at: $0).opponentOpacity == 1 })
+        #expect((0...timeline.duration).allSatisfy { timeline.frame(at: $0).originalBattleAnimationID == nil })
+    }
+
     @Test(arguments: [true, false]) func damageWaitsFlickersThenScrollsHP(isPlayer: Bool) throws {
         var hurtPlayer = player, hurtOpponent = opponent
         if isPlayer { hurtPlayer.hp -= 5 } else { hurtOpponent.hp -= 5 }

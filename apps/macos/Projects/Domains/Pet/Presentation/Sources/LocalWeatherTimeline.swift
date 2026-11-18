@@ -33,6 +33,7 @@ struct LocalWeatherTimeline {
     var duration: Int {
         if reducedMotion { return 8 }
         if case .damage = feedback.phase { return Self.leadIn + LocalConfusionTimeline.blinkDuration + Self.hpDuration }
+        if case .heal = feedback.phase { return Self.hpDuration + Self.leadIn }
         return Self.leadIn + (playback?.duration ?? 0)
     }
 
@@ -40,6 +41,17 @@ struct LocalWeatherTimeline {
         var frame = BattleAnimationFrame(player: step.player, opponent: step.opponent)
         frame.message = step.message
         frame.weatherMotion = !reducedMotion
+        if case .heal = feedback.phase {
+            // sub0104 _076: NO_BLINK UpdateHp, then "restored HP using its {ability}" and the button wait.
+            frame.player.hp = step.initialPlayerHP ?? step.player.hp
+            frame.opponent.hp = step.initialOpponentHP ?? step.opponent.hp
+            let progress = reducedMotion ? Double(max(0, min(duration, tick))) / Double(duration)
+                : min(1, max(0, Double(tick) / Double(Self.hpDuration)))
+            frame.player.hp += Int(Double(step.player.hp - frame.player.hp) * progress)
+            frame.opponent.hp += Int(Double(step.opponent.hp - frame.opponent.hp) * progress)
+            frame.message = reducedMotion || tick >= Self.hpDuration ? step.message : ""
+            return frame
+        }
         if case .damage(let isPlayer) = feedback.phase {
             frame.player.hp = step.initialPlayerHP ?? step.player.hp
             frame.opponent.hp = step.initialOpponentHP ?? step.opponent.hp

@@ -129,7 +129,9 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 host?.layoutSubtreeIfNeeded()
             }
             if !wasVisible {
-                restingTopLeft = CGPoint(x: frame.minX, y: frame.maxY)
+                // The saved corner, not the clamped frame: a battle that opens the panel is taller and pushed up,
+                // and the menu after it must return to where the user left the panel.
+                restingTopLeft = topLeft ?? CGPoint(x: frame.minX, y: frame.maxY)
                 installMonitors(parent: parent)
                 panel.makeKeyAndOrderFront(nil)
             }

@@ -1726,32 +1726,29 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         await playLocalDamageStep(step)
     }
 
+    /// Plays a 30Hz page timeline (weather, confusion, end-of-turn residual) into the battle frame.
+    @MainActor private func playLocalTicks(_ duration: Int, keepBusyBetweenHits: Bool, frame: (Int) -> BattleAnimationFrame) async {
+        localPlaybackBusy = true
+        defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
+        let clock = ContinuousClock()
+        let start = clock.now
+        for tick in 0...duration {
+            guard !Task.isCancelled else { return }
+            if FramePacing.passed(tick, last: duration, clock: clock, start: start, nanoseconds: 33_333_333) { continue }
+            localPlaybackFrame = frame(tick)
+            do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 33_333_333))) } catch { return }
+        }
+    }
+
     @MainActor private func playLocalDamageStep(_ step: LocalBattleStep, keepBusyBetweenHits: Bool = false) async {
         if let timeline = LocalWeatherTimeline(step: step, reducedMotion: reduceMotion) {
-            localPlaybackBusy = true
-            defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
-            let clock = ContinuousClock()
-            let start = clock.now
-            for tick in 0...timeline.duration {
-                guard !Task.isCancelled else { return }
-                if FramePacing.passed(tick, last: timeline.duration, clock: clock, start: start, nanoseconds: 33_333_333) { continue }
-                localPlaybackFrame = timeline.frame(at: tick)
-                do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 33_333_333))) } catch { return }
-            }
-            return
+            return await playLocalTicks(timeline.duration, keepBusyBetweenHits: keepBusyBetweenHits, frame: timeline.frame(at:))
         }
         if let timeline = LocalConfusionTimeline(step: step, reducedMotion: reduceMotion) {
-            localPlaybackBusy = true
-            defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
-            let clock = ContinuousClock()
-            let start = clock.now
-            for tick in 0...timeline.duration {
-                guard !Task.isCancelled else { return }
-                if FramePacing.passed(tick, last: timeline.duration, clock: clock, start: start, nanoseconds: 33_333_333) { continue }
-                localPlaybackFrame = timeline.frame(at: tick)
-                do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 33_333_333))) } catch { return }
-            }
-            return
+            return await playLocalTicks(timeline.duration, keepBusyBetweenHits: keepBusyBetweenHits, frame: timeline.frame(at:))
+        }
+        if let timeline = LocalResidualTimeline(step: step, reducedMotion: reduceMotion) {
+            return await playLocalTicks(timeline.duration, keepBusyBetweenHits: keepBusyBetweenHits, frame: timeline.frame(at:))
         }
         if step.fadesBattleOut {
             localPlaybackBusy = true
@@ -2000,7 +1997,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         if let gymLeaderFrame, !gymLeaderFrame.message.isEmpty { return gymLeaderFrame.message }
         if let entranceFrame { return entranceFrame.message }
         if let step = store.localBattleSteps.first {
-            if step.confusion != nil, let frame = localPlaybackFrame { return frame.message }
+            // Confusion and residual pages show their message only at the original point in the subscript.
+            if step.confusion != nil || step.residual != nil || step.weather?.healsHP == true, let frame = localPlaybackFrame { return frame.message }
             if step.confusion?.phase == .inflicted, completedLocalBattleStepID != step.id { return "" }
             return step.message
         }

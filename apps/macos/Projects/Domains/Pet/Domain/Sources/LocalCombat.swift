@@ -301,18 +301,43 @@ enum LocalCombat {
     private static func residualSteps(player: inout GamePokemon, opponent: inout GamePokemon, playerConditions: inout [String: Int], opponentConditions: inout [String: Int], weather: BattleWeatherState?, random: inout LocalBattleRandom, gymID: String?, logs: inout [String], onStep: (LocalBattleStep) -> Void) {
         let activeWeather = LocalAbilityEffects.weather(weather,player,opponent)
         let uproar = playerConditions["uproar-turns"] != nil || opponentConditions["uproar-turns"] != nil
+        var pages: [LocalResidualPage] = []
         for playerSide in [true, false] {
             let start = logs.count
-            if playerSide { LocalMoveEffects.residual(&player, recipient: &opponent, conditions: &playerConditions, logs: &logs) }
-            else { LocalMoveEffects.residual(&opponent, recipient: &player, conditions: &opponentConditions, logs: &logs) }
+            let before = (player: player.hp, opponent: opponent.hp)
+            if playerSide { LocalMoveEffects.residual(&player, recipient: &opponent, conditions: &playerConditions, logs: &logs) { pages.append($0) } }
+            else { LocalMoveEffects.residual(&opponent, recipient: &player, conditions: &opponentConditions, logs: &logs) { pages.append($0) } }
             if playerSide {
-                LocalAdvancedControlEffects.endTurn(&player,conditions:&playerConditions,random:&random,logs:&logs,weather:activeWeather,uproar:uproar)
+                LocalAdvancedControlEffects.endTurn(&player,conditions:&playerConditions,random:&random,logs:&logs,weather:activeWeather,uproar:uproar) { pages.append($0) }
                 LocalAdvancedSupportEffects.endTurn(&playerConditions)
             } else {
-                LocalAdvancedControlEffects.endTurn(&opponent,conditions:&opponentConditions,random:&random,logs:&logs,weather:activeWeather,uproar:uproar)
+                LocalAdvancedControlEffects.endTurn(&opponent,conditions:&opponentConditions,random:&random,logs:&logs,weather:activeWeather,uproar:uproar) { pages.append($0) }
                 LocalAdvancedSupportEffects.endTurn(&opponentConditions)
             }
-            for message in logs.dropFirst(start) { onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID)) }
+            // Every page shows the HPs around its own effect; the residual ones also play their original animation.
+            var shown = (pet: playerSide ? before.player : before.opponent, recipient: playerSide ? before.opponent : before.player)
+            for (offset, message) in logs.dropFirst(start).enumerated() {
+                let index = start + offset
+                var shownPlayer = player, shownOpponent = opponent
+                var residual: LocalBattleResidualFeedback?
+                var initialPlayerHP: Int?, initialOpponentHP: Int?
+                if let page = pages.first(where: { $0.log == index }) {
+                    residual = .init(battleAnimationID: page.battleAnimationID, isPlayer: playerSide, order: page.order)
+                    // Curse/Nightmare only touch their own battler; keep the recipient's shown HP.
+                    let recipientBefore = page.order == .drainBeforeMessage ? page.before.recipient : shown.recipient
+                    let recipientAfter = page.order == .drainBeforeMessage ? page.after.recipient : shown.recipient
+                    initialPlayerHP = playerSide ? page.before.pet : recipientBefore
+                    initialOpponentHP = playerSide ? recipientBefore : page.before.pet
+                    shown = (page.after.pet, recipientAfter)
+                }
+                if offset < logs.count - start - 1 || residual != nil {
+                    shownPlayer.hp = playerSide ? shown.pet : shown.recipient
+                    shownOpponent.hp = playerSide ? shown.recipient : shown.pet
+                }
+                onStep(.init(player: shownPlayer, opponent: shownOpponent, message: message, gymID: gymID,
+                             initialPlayerHP: initialPlayerHP, initialOpponentHP: initialOpponentHP, residual: residual))
+            }
+            pages.removeAll()
         }
     }
     private static func attack(_ user: inout GamePokemon, target: inout GamePokemon, slot: Int?, ownStages: inout [String: Int], targetStages: inout [String: Int], ownConditions: inout [String: Int], targetConditions: inout [String: Int], weather: inout BattleWeatherState?, random: inout LocalBattleRandom, logs: inout [String], onMoveAnnouncement: (GameMove, Int, Int, Bool) -> Void = { _, _, _, _ in }, onMoveAnimation: (Int, Bool) -> Void = { _, _ in }, onMoveHits: (Int, [LocalBattleStep]) -> Void = { _, _ in }, playerActs: Bool = true, canEscape: Bool = true, onStatChange: (Int, LocalBattleStatChange) -> Void = { _, _ in }, onStatusChange: (Int, Bool, BattleStatus) -> Void = { _, _, _ in }, onHPChange: (Int, HPChange) -> Void = { _, _ in }, onConfusion: (Int, LocalBattleConfusion) -> Void = { _, _ in }, calledMove: GameMove? = nil, calledDepth: Int = 0) {
@@ -771,7 +796,7 @@ enum LocalCombat {
                 }
                 if !hitSubstitute, damage > 0, move.moveId == 282, targetAbility != "sticky-hold" { target.heldItem = nil }
                 if handler == "recharge", damage > 0 { ownConditions["recharge"] = 1 }
-                if !hitSubstitute, handler == "trap", damage > 0, target.hp > 0, targetConditions["trap"] == nil { targetConditions["trap"] = 2 + random.next(4) }
+                if !hitSubstitute, handler == "trap", damage > 0, target.hp > 0, targetConditions["trap"] == nil { targetConditions["trap"] = 2 + random.next(4); targetConditions["trap-move"] = move.moveId }
                 if handler == "spit-up" { LocalMoveEffects.clearStockpile(conditions: &ownConditions, stages: &ownStages) }
                 if type == "electric" { ownConditions.removeValue(forKey: "charge") }
                 if !hitSubstitute, !blocksSecondary, targetAbility != "inner-focus", damage > 0, target.hp > 0, targetConditions["acted"] == nil, random.next(100) < LocalAbilityEffects.effectChance(rule?.flinchChance ?? 0, user: user) { targetConditions["flinch"] = 1 }

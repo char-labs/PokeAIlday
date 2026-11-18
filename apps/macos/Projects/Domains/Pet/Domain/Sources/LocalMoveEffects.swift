@@ -101,29 +101,46 @@ enum LocalMoveEffects {
         conditions.removeValue(forKey: "stockpile")
     }
 
-    static func residual(_ pet: inout GamePokemon, recipient: inout GamePokemon, conditions: inout [String: Int], logs: inout [String]) {
+    static func residual(_ pet: inout GamePokemon, recipient: inout GamePokemon, conditions: inout [String: Int], logs: inout [String],
+                         onPage: (LocalResidualPage) -> Void = { _ in }) {
         let name = PokemonDisplayName.name(of: pet)
+        // Each effect prints one line; record the HPs around it so playback can animate it on its own page.
+        func page(_ animation: Int, _ order: LocalBattleResidualFeedback.Order, _ message: String, apply: (inout GamePokemon, inout GamePokemon) -> Void) {
+            let before = (pet: pet.hp, recipient: recipient.hp)
+            apply(&pet, &recipient)
+            onPage(.init(log: logs.count, battleAnimationID: animation, order: order, before: before, after: (pet.hp, recipient.hp)))
+            logs.append(message)
+        }
         if pet.status != .poison { conditions.removeValue(forKey: "toxic") }
         if pet.hp > 0, conditions["leech-seed"] != nil, recipient.hp > 0, pet.ability?.identifier != "magic-guard" {
-            let damage = min(pet.hp, max(1, pet.maxHP / 8)); pet.hp -= damage
-            if pet.ability?.identifier == "liquid-ooze" { recipient.hp = max(0, recipient.hp - damage) }
-            else { recipient.hp = min(recipient.maxHP, recipient.hp + damage) }
-            logs.append(L10n.t("{name|은/는} 씨뿌리기로 체력을 빼앗겼다!", ["name": name]))
+            page(32, .drainBeforeMessage, L10n.t("{name|은/는} 씨뿌리기로 체력을 빼앗겼다!", ["name": name])) { pet, recipient in
+                let damage = min(pet.hp, max(1, pet.maxHP / 8)); pet.hp -= damage
+                if pet.ability?.identifier == "liquid-ooze" { recipient.hp = max(0, recipient.hp - damage) }
+                else { recipient.hp = min(recipient.maxHP, recipient.hp + damage) }
+            }
         }
         if pet.hp > 0, pet.status == .poison || pet.status == .burn, pet.ability?.identifier != "magic-guard" {
             let count = conditions["toxic"]
             let damage = pet.status == .poison && count != nil ? max(1, pet.maxHP * count! / 16) : max(1, pet.maxHP / 8)
-            pet.hp = max(0, pet.hp - damage)
             if let count { conditions["toxic"] = min(15, count + 1) }
-            logs.append(pet.status == .poison ? L10n.t("{name|은/는} 독에 의해 데미지를 입었다!", ["name": name])
-                                              : L10n.t("{name|은/는} 화상에 의해 데미지를 입었다!", ["name": name]))
+            page(pet.status == .poison ? 2 : 3, .messageFirst,
+                 pet.status == .poison ? L10n.t("{name|은/는} 독에 의해 데미지를 입었다!", ["name": name])
+                                       : L10n.t("{name|은/는} 화상에 의해 데미지를 입었다!", ["name": name])) { pet, _ in
+                pet.hp = max(0, pet.hp - damage)
+            }
         }
         if pet.hp > 0 {
             for key in ["aqua-ring", "ingrain"] where conditions[key] != nil && pet.hp < pet.maxHP {
-                pet.hp = min(pet.maxHP, pet.hp + max(1, pet.maxHP / 16)); logs.append(L10n.t("{name}의 HP가 회복되었다!", ["name": name]))
+                page(key == "ingrain" ? 40 : 14, key == "ingrain" ? .animationFirst : .messageFirst,
+                     L10n.t("{name}의 HP가 회복되었다!", ["name": name])) { pet, _ in
+                    pet.hp = min(pet.maxHP, pet.hp + max(1, pet.maxHP / 16))
+                }
             }
             if conditions["trap", default: 0] > 0, recipient.hp > 0 {
-                pet.hp = max(0, pet.hp - max(1, pet.maxHP / 16)); logs.append(L10n.t("{name|은/는} 조여 오는 공격에 상처를 입었다!", ["name": name]))
+                page(LocalBattleResidualFeedback.bindAnimation(moveID: conditions["trap-move"]), .animationFirst,
+                     L10n.t("{name|은/는} 조여 오는 공격에 상처를 입었다!", ["name": name])) { pet, _ in
+                    pet.hp = max(0, pet.hp - max(1, pet.maxHP / 16))
+                }
             } else { conditions.removeValue(forKey: "trap") }
         }
         for key in ["light-screen", "reflect", "charge", "trap"] {
@@ -154,9 +171,11 @@ enum LocalMoveEffects {
             let effect = isPlayer ? weatherEffect(&player, kind: current.kind) : weatherEffect(&opponent, kind: current.kind)
             guard let effect else { continue }
             let hurt = isPlayer ? player.hp < playerHP : opponent.hp < opponentHP
+            let healed = isPlayer ? player.hp > playerHP : opponent.hp > opponentHP
             logs.append(effect)
             onStep(.init(player: player, opponent: opponent, message: effect, gymID: gymID, initialPlayerHP: playerHP, initialOpponentHP: opponentHP,
-                weather: hurt ? .init(kind: current.kind, phase: .damage(isPlayer: isPlayer)) : nil))
+                weather: hurt ? .init(kind: current.kind, phase: .damage(isPlayer: isPlayer))
+                    : healed ? .init(kind: current.kind, phase: .heal(isPlayer: isPlayer)) : nil))
         }
     }
 

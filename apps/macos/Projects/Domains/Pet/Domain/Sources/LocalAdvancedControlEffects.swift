@@ -123,12 +123,17 @@ enum LocalAdvancedControlEffects {
     }
 
     static func endTurn(_ pet: inout GamePokemon, conditions: inout [String:Int],
-                        random: inout LocalBattleRandom, logs: inout [String], weather: String? = nil, uproar: Bool = false) {
+                        random: inout LocalBattleRandom, logs: inout [String], weather: String? = nil, uproar: Bool = false,
+                        onPage: (LocalResidualPage) -> Void = { _ in }) {
         let name = PokemonDisplayName.name(of: pet)
         if pet.status != .sleep { conditions.removeValue(forKey: "nightmare") }
         if pet.hp > 0, pet.ability?.identifier != "magic-guard" {
             for key in ["nightmare","curse"] where conditions[key] != nil {
+                let before = pet.hp
                 pet.hp = max(0,pet.hp - max(1,pet.maxHP / 4))
+                // sub0094/0098: BATTLE_ANIMATION_DAMAGE_NIGHTMARE 31 / DAMAGE_CURSE 30 before the message.
+                onPage(.init(log: logs.count, battleAnimationID: key == "nightmare" ? 31 : 30, order: .animationFirst,
+                             before: (before, 0), after: (pet.hp, 0)))
                 logs.append(key == "nightmare" ? L10n.t("{name|은/는} 악몽 때문에 상처를 입었다!", ["name": name])
                                                : L10n.t("{name|은/는} 저주 때문에 상처를 입었다!", ["name": name]))
             }
@@ -222,7 +227,7 @@ enum LocalAdvancedControlEffects {
     }
 
     static func rapidSpin(conditions: inout [String:Int]) {
-        for key in ["leech-seed","trap","spikes","toxic-spikes","stealth-rock"] { conditions.removeValue(forKey:key) }
+        for key in ["leech-seed","trap","trap-move","spikes","toxic-spikes","stealth-rock"] { conditions.removeValue(forKey:key) }
     }
     static func substituteDamage(_ amount: Int, conditions: inout [String:Int]) -> Int? {
         guard let hp = conditions["substitute-hp"] else { return nil }
