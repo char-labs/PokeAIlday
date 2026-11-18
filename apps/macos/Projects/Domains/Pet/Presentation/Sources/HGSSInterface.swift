@@ -25,6 +25,8 @@ enum HGSS {
         static let partyStagger = ds(9)
         /// Keeps a label clear of the 8pt nine-slice button border (`pc-button`), so `hgssFit` shrinks it inside.
         static let buttonLabelInset = ds(4)
+        /// One step between the parts of a menu row: frame edge, icon, title, badges, frame edge (and the header's icon and title).
+        static let menuSpacing = ds(6)
     }
     enum Lettering { case body, secondary }
     static func text(_ role: Lettering = .body) -> Font {

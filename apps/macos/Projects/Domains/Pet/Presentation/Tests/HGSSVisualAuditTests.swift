@@ -217,6 +217,55 @@ struct HGSSVisualAuditTests {
         #expect(plainTitle == badgedTitle)
     }
 
+    /// Frame edge → icon and badge → frame edge use the same `menuSpacing` step as icon → title.
+    @Test func menuButtonKeepsEqualInsetsAroundIconAndBadge() throws {
+        let bundle = try resources()
+        let size = CGSize(width: 300, height: 56)
+        let image = try render(HGSSMenuButtonLabel(title: "배틀", icon: "hgss-menu-battle", notices: ["새 출현"])
+            .pixelPanel(fill: HGSS.menuGreen, lineWidth: 1).foregroundStyle(.white)
+            .environment(\.hgssAssetBundle, bundle), name: "menu-button-spacing", size: size)
+        let bitmap = NSBitmapImageRep(cgImage: image)
+        let row = Int(size.height / 2)
+        func color(_ x: Int) -> NSColor? { bitmap.colorAt(x: x, y: row)?.usingColorSpace(.deviceRGB) }
+        let fill = try #require(color(8))
+        let spacing = Int(HGSS.Metrics.menuSpacing)
+        // Fill colour right up to the icon, which starts exactly one step in.
+        #expect(color(spacing - 1) == fill)
+        #expect(color(spacing) != fill)
+        let badgeRight = try #require((0..<Int(size.width)).last { x in
+            guard let c = color(x) else { return false }
+            return c.redComponent > 0.9 && c.greenComponent > 0.8 && c.blueComponent < 0.6
+        })
+        // The badge's 1pt ink outline sits between its yellow fill and the inset.
+        #expect((spacing...spacing + 2).contains(Int(size.width) - 1 - badgeRight))
+
+        // The icon art (not its transparent canvas) sits with equal space above and below.
+        let iconColumn = spacing + 20, height = Int(size.height)
+        let artRows = (6..<height - 6).filter { y in
+            bitmap.colorAt(x: iconColumn, y: y)?.usingColorSpace(.deviceRGB) != fill
+        }
+        let top = try #require(artRows.first), bottom = try #require(artRows.last)
+        #expect(abs(top - (height - 1 - bottom)) <= 1)
+    }
+
+    /// The heading's title ink and the sprite art share a vertical centre (within 1pt).
+    @Test func menuHeadingCentresTitleOnTheIcon() throws {
+        let bundle = try resources()
+        let size = CGSize(width: 240, height: 60)
+        let image = try render(HGSSMenuHeading(title: "포켓몬", icon: "hgss-menu-pokemon")
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .background(Color.white).environment(\.hgssAssetBundle, bundle), name: "menu-heading", size: size)
+        let bitmap = NSBitmapImageRep(cgImage: image)
+        func rows(_ xs: Range<Int>, _ hit: (NSColor) -> Bool) -> [Int] {
+            (0..<Int(size.height)).filter { y in xs.contains { x in bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB).map(hit) ?? false } }
+        }
+        let icon = rows(0..<40) { $0.redComponent < 0.97 || $0.greenComponent < 0.97 }
+        let text = rows(54..<200) { $0.redComponent < 0.5 && $0.greenComponent < 0.5 }
+        let iconTop = try #require(icon.first), iconBottom = try #require(icon.last)
+        let textTop = try #require(text.first), textBottom = try #require(text.last)
+        #expect(abs((iconTop + iconBottom) - (textTop + textBottom)) <= 2)
+    }
+
     @Test func pvpBattleAndRestoredResultRenderOffscreen() throws {
         let bundle = try resources()
         let owner = UUID(), opponent = UUID()

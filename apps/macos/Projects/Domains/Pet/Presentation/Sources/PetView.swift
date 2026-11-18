@@ -28,7 +28,7 @@ private enum PopoverDestination: String, CaseIterable, Identifiable {
     }
 }
 
-private extension View {
+extension View {
     func pixelPanel(fill: Color, lineWidth: CGFloat = 2) -> some View {
         padding(6)
             .background(HGSSFrame().fill(fill))
@@ -583,11 +583,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             } else {
             if selectedRecoveryItem == nil && !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas && !usesStorageCanvas {
             HStack {
-                HStack(spacing: 8) {
-                    HGSSMenuIcon(resource: showsMainMenu ? PopoverDestination.allCases[menuCursor].icon : destination.icon)
-                    Text(menuTitle(showsMainMenu ? PopoverDestination.allCases[menuCursor] : destination))
-                        .hgssDialogue().hgssFit()
-                }
+                HGSSMenuHeading(title: menuTitle(showsMainMenu ? PopoverDestination.allCases[menuCursor] : destination),
+                                icon: showsMainMenu ? PopoverDestination.allCases[menuCursor].icon : destination.icon)
                 Spacer()
                 if !showsMainMenu {
                     Button(L10n.t("메뉴")) { showsMainMenu = true }

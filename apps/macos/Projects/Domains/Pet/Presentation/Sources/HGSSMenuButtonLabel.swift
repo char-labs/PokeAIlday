@@ -11,8 +11,25 @@ struct HGSSMenuIcon: View {
                 Image(nsImage: image).resizable().interpolation(.none)
             } else { Color.clear }
         }
+        // The 40×32 menu sprites draw only rows 0–25; dropping the 6 empty rows centres the art itself, not the canvas.
         .frame(width: 40, height: 32)
+        .frame(height: 26, alignment: .top)
+        .clipped()
         .accessibilityHidden(true)
+    }
+}
+
+/// The panel's top-left heading: menu sprite and the current menu title.
+struct HGSSMenuHeading: View {
+    let title: String
+    let icon: String
+
+    var body: some View {
+        HStack(spacing: HGSS.Metrics.menuSpacing) {
+            HGSSMenuIcon(resource: icon)
+            // The dialogue font's line box sits its Hangul ink about 1pt high of the sprite's centre.
+            Text(title).hgssDialogue().hgssFit().offset(y: 1)
+        }
     }
 }
 
@@ -24,7 +41,7 @@ struct HGSSMenuButtonLabel: View {
     var body: some View {
         HStack(spacing: 0) {
             HGSSMenuIcon(resource: icon)
-                .padding(.trailing, HGSS.ds(6))
+                .padding(.trailing, HGSS.Metrics.menuSpacing)
             Text(title).hgssDialogue(ink: .white, compact: true)
                 .hgssFit()
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -37,10 +54,12 @@ struct HGSSMenuButtonLabel: View {
                             .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 1) }
                     }
                 }
-                .padding(.leading, HGSS.Metrics.gap)
+                .padding(.leading, HGSS.Metrics.menuSpacing)
                 .layoutPriority(1)
             }
         }
+        // pixelPanel already pads 6pt; this brings both edges to menuSpacing, the same step as icon → title → badges.
+        .padding(.horizontal, HGSS.Metrics.menuSpacing - 6)
         .frame(maxWidth: .infinity, minHeight: HGSS.ds(19), alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(([title] + notices).joined(separator: "、"))

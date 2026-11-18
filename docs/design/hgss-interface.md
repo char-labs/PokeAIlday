@@ -9,8 +9,9 @@ uses original project artwork and authored motion.
 ## Coordinates and spacing
 
 Main-menu buttons use the bundled HGSS menu sprites (`Resources/MenuUIIcons`) instead of SF Symbols.
-The shared `HGSSMenuButtonLabel` reserves a 40×32 icon slot at the leading edge, followed by a 12pt gap
-and leading-aligned text. Menu rows are 50pt high with 18pt labels and 14pt badges. The same sprite is used in the 20pt dynamic menu heading. All three use the intermediate dialogue weight. Title length and hover
+The shared `HGSSMenuButtonLabel` reserves a 40×26 icon slot at the leading edge (the 40×32 sprites draw only rows 0–25, so the empty bottom rows are clipped to centre the art), followed by a 12pt gap
+and leading-aligned text. One step, `HGSS.Metrics.menuSpacing` (12pt), separates every part of a row: frame edge → icon → title,
+title → badges → frame edge, and the heading's icon → title. Menu rows are 50pt high with 18pt labels and 14pt badges. The same sprite is used in the 20pt dynamic menu heading. All three use the intermediate dialogue weight. Title length and hover
 selection do not move the icon. Notification badges leave the 12pt icon-to-title gap in place. Pokémon, Bag and Account use original menu objects; Battle and Shop
 adapt the original battle-items/items pocket glyphs, while Badges shares the Trainer Card icon.
 Import provenance and hashes are recorded in `ASSET_SOURCES.md` and the icon manifest.
