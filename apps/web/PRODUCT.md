@@ -26,7 +26,7 @@ Next.js 정적 빌드의 한국어와 영어 다운로드 버튼은 기본으로
 
 ## 검색 노출(SEO)
 
-언어별 `title`·`description`에 `Claude Code`, `Codex`, 맥 포켓몬 데스크톱 펫 계열 검색어를 자연스럽게 넣는다. `/robots.txt`, `/sitemap.xml`(언어 대체 링크 포함), 언어별 `SoftwareApplication` JSON-LD를 정적 빌드에 포함한다. 사이트 주소는 `POKEAILDAY_SITE_URL`(기본 `https://pokeailday.com`, 2026-11-18 전환) 하나로 정한다. `www.pokeailday.com`은 Vercel에서 루트로 308 리디렉션한다. 설치된 앱의 업데이트 피드가 `https://pokeailday.vercel.app/releases/`를 쓰므로 vercel.app 주소는 리디렉션 없이 계속 제공한다. 검색 순위나 검색량은 보장하지 않으며, Search Console 등록과 sitemap 제출은 운영자가 직접 한다. Search Console 소유권 확인용 HTML 파일(`apps/web/public/google45102f6e2bb8ee5f.html`)은 인증 유지를 위해 삭제하지 않는다. 근거는 [웹 SEO 스펙](../../docs/specs/2026-11-15-web-seo.md)에 있다.
+언어별 `title`·`description`에 `Claude Code`, `Codex`, 맥 포켓몬 데스크톱 펫 계열 검색어를 자연스럽게 넣는다. `/robots.txt`, `/sitemap.xml`(언어 대체 링크 포함), 언어별 `SoftwareApplication` JSON-LD를 정적 빌드에 포함한다. 사이트 주소는 `POKEAILDAY_SITE_URL`(기본 `https://pokeailday.com`, 2026-11-18 전환) 하나로 정한다. `www.pokeailday.com`은 Vercel에서 루트로 308 리디렉션한다. 설치된 앱의 업데이트 피드가 `https://pokeailday.vercel.app/releases/`를 쓰므로 vercel.app의 `/releases/`는 리디렉션 없이 계속 제공한다. vercel.app의 페이지 `/`·`/en/`만 `apps/web/vercel.json`에서 pokeailday.com으로 308 리디렉션해, 예전 앱의 "다운로드 페이지 열기"(`https://pokeailday.vercel.app/#download`)도 `https://pokeailday.com/#download`에 도착한다. 검색 순위나 검색량은 보장하지 않으며, Search Console 등록과 sitemap 제출은 운영자가 직접 한다. Search Console 소유권 확인용 HTML 파일(`apps/web/public/google45102f6e2bb8ee5f.html`)은 인증 유지를 위해 삭제하지 않는다. 근거는 [웹 SEO 스펙](../../docs/specs/2026-11-15-web-seo.md)에 있다.
 
 ## 웹 다운로드 지표
 

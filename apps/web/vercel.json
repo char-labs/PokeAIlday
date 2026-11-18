@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "pokeailday.vercel.app" }],
+      "destination": "https://pokeailday.com/",
+      "permanent": true
+    },
+    {
+      "source": "/en/",
+      "has": [{ "type": "host", "value": "pokeailday.vercel.app" }],
+      "destination": "https://pokeailday.com/en/",
+      "permanent": true
+    }
+  ]
+}
