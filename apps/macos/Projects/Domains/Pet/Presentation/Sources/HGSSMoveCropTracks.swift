@@ -23,11 +23,12 @@ struct HGSSMoveCropTracks {
     static func sample(taskID: Int, args: [Int], at age: Int, sourceFootDistanceDS: Double?) -> Sample? {
         guard age >= 0, let duration = duration(taskID: taskID, args: args, sourceFootDistanceDS: sourceFootDistanceDS),
               let distance = sourceFootDistanceDS else { return nil }
-        if age >= duration - 1 { return Sample(selector: args[0], sourceRectDS: nil, bodyYOffsetDS: 0, active: false) }
+        if age >= duration { return Sample(selector: args[0], sourceRectDS: nil, bodyYOffsetDS: 0, active: false) }
         let h = 40 + Int(distance), step = Int(Int16(truncatingIfNeeded: args[3]))
-        // The sink capture shows every step one tick after the callback count alone gives.
+        // The sink and rise captures (move 91 variants 0 and 1) show every step one tick after
+        // the callback count alone gives.
         let mode = args.count > 5 && args[5] != 0
-        let updates = (age + (step > 0 && !mode ? 0 : 1)) / max(1, args[4])
+        let updates = (age + (mode ? 1 : 0)) / max(1, args[4])
         let rect: CGRect, offset: Int
         if mode {
             rect = CGRect(x: 0, y: max(0, h - updates * step), width: 80, height: updates * step)

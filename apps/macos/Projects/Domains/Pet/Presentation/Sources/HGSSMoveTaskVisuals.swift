@@ -262,7 +262,7 @@ struct HGSSMoveTaskVisuals {
                 }
                 continue
             }
-            if task.id == 71, let snatch = HGSSMoveSnatchTracks.frame(args:args,at:min(age,48),
+            if task.id == 71, let snatch = HGSSMoveSnatchTracks.frame(args:args,at:min(age,HGSSMoveSnatchTracks.duration - 1),
                 actorIsPlayer:attackerIsPlayer,targetIsActor:targetIsActor,actorPoint:actorPoint,originalZ:result.actorZ) {
                 result.actorOffset.x += snatch.actorOffset.x; result.actorOffset.y += snatch.actorOffset.y
                 result.actorZ = snatch.actorZ
@@ -316,7 +316,11 @@ struct HGSSMoveTaskVisuals {
                 }
                 var pivot = CGPoint.zero
                 if age < count * 2 + 3 {
-                    if selector == 1, args.count >= 6 { pivot = CGPoint(x:args[4] * 2,y:args[5] * 2) }
+                    // D0E8 zeroes the shared registers past the given arguments, so a selector-1
+                    // rotation without pivot arguments turns about (0, 0) (move 130 variant 1).
+                    if selector == 1 {
+                        pivot = CGPoint(x:(args.count > 4 ? args[4] : 0) * 2,y:(args.count > 5 ? args[5] : 0) * 2)
+                    }
                     else { pivot = CGPoint(x:40 * side * (selector == 2 ? -1 : 1) * 2,y:80) }
                 }
                 let degrees = Double(Int16(truncatingIfNeeded:angle)) * 360 / 65536
@@ -642,20 +646,16 @@ struct HGSSMoveTaskVisuals {
                 if args[0] & 2 != 0, actorPoint != nil { result.actorOffset = .zero }
                 if args[0] & 8 != 0, targetPoint != nil { result.targetOffset = .zero }
             case 52, 57:
-                let needed = task.id == 52 ? 3 : 4
-                guard args.count >= needed else { continue }
-                let count = max(1,args[0] & 65535), step = min(count,age + 1)
-                let selector = args[needed - 1]
-                //24BAC/252F8 resolve the selected battler before22004, not
-                //the attacker. Missing singles partners260/272 do nothing.
-                guard selector & 2 != 0 || selector & 8 != 0 else { continue }
-                let selectedActor = selector & 2 != 0 || targetIsActor
-                let sign = (selectedActor ? attackerIsPlayer : !attackerIsPlayer) ? 1 : -1
-                let x = Int(Int16(truncatingIfNeeded:Int(Int16(truncatingIfNeeded:args[1])) * sign))
-                let y = task.id == 57 ? Int(Int16(truncatingIfNeeded:Int(Int16(truncatingIfNeeded:args[2])) * sign)) : 0
-                let dx = (HGSSMoveFixedMath.increment(delta:x,count:count) * step) >> 12
-                let dy = (HGSSMoveFixedMath.increment(delta:y,count:count) * step) >> 12
-                addOffset(x:Double(dx) * 2,y:Double(dy) * 2,selector:selector,to:&result)
+                guard let move = LinearMove(task: task, attackerIsPlayer: attackerIsPlayer, targetIsActor: targetIsActor) else { continue }
+                for actorPicture in move.pictures {
+                    // Only the picture's last writer in this tick contributes its absolute position.
+                    guard let written = LinearMove.position(tasks: tasks, before: tasks.count, actorPicture: actorPicture, at: frame,
+                              attackerIsPlayer: attackerIsPlayer, targetIsActor: targetIsActor),
+                          written.index == taskIndex else { continue }
+                    let offset = CGPoint(x: Double(written.position.x) * 2, y: Double(written.position.y) * 2)
+                    if actorPicture { result.actorOffset.x += offset.x; result.actorOffset.y += offset.y }
+                    else { result.targetOffset.x += offset.x; result.targetOffset.y += offset.y }
+                }
             case 68:
                 guard args.count >= 4 else { continue }
                 let interval = max(1, args[2]), cycles = max(0, args[3])
@@ -810,6 +810,66 @@ struct HGSSMoveTaskVisuals {
         result.append(0) // Original cleanup restores rotZ.
         return result
     }()
+
+    /// Native52/57 (24BAC/252F8). The constructor reads the selected picture's X/Y as its base
+    /// (31FA0) and runs the first callback (2525C), which writes base + progress as the picture's
+    /// absolute position on every step through the last one. Overlapping moves of one picture
+    /// therefore do not add up: the last task to write in a tick wins, and the picture keeps its
+    /// last written position afterwards (move 117 variant 1 capture).
+    private struct LinearMove {
+        let frame: Int
+        let count: Int
+        let delta: (x: Int, y: Int)
+        let pictures: [Bool]
+
+        init?(task: HGSSMoveScript.TaskEvent, attackerIsPlayer: Bool, targetIsActor: Bool) {
+            guard !task.sprite, task.id == 52 || task.id == 57 else { return nil }
+            let args = task.arguments, needed = task.id == 52 ? 3 : 4
+            guard args.count >= needed else { return nil }
+            let selector = args[needed - 1]
+            //24BAC/252F8 resolve the selected battler before22004, not
+            //the attacker. Missing singles partners260/272 do nothing.
+            guard selector & 2 != 0 || selector & 8 != 0 else { return nil }
+            let selectedActor = selector & 2 != 0 || targetIsActor
+            let sign = (selectedActor ? attackerIsPlayer : !attackerIsPlayer) ? 1 : -1
+            frame = task.frame
+            count = max(1, args[0] & 65535)
+            delta = (Int(Int16(truncatingIfNeeded: Int(Int16(truncatingIfNeeded: args[1])) * sign)),
+                     task.id == 57 ? Int(Int16(truncatingIfNeeded: Int(Int16(truncatingIfNeeded: args[2])) * sign)) : 0)
+            // The low selector bits are source battler masks; a self-targeted move's target is the actor.
+            let actor = selector & (2 | 64) != 0, target = selector & (8 | 32 | 64) != 0
+            if targetIsActor { pictures = [true] }
+            else { pictures = (actor ? [true] : []) + (target ? [false] : []) }
+        }
+
+        /// The last step written by a frame; the completion callback rewrites the final step.
+        func lastAge(at frame: Int) -> Int? { frame < self.frame ? nil : min(frame - self.frame, count) }
+
+        func progress(age: Int) -> (x: Int, y: Int) {
+            let step = min(count, age + 1)
+            return ((HGSSMoveFixedMath.increment(delta: delta.x, count: count) * step) >> 12,
+                    (HGSSMoveFixedMath.increment(delta: delta.y, count: count) * step) >> 12)
+        }
+
+        /// The picture's last written position among `tasks[..<end]` by `frame`, with its writer.
+        static func position(tasks: [HGSSMoveScript.TaskEvent], before end: Int, actorPicture: Bool, at frame: Int,
+                             attackerIsPlayer: Bool, targetIsActor: Bool) -> (index: Int, position: (x: Int, y: Int))? {
+            var latest: (index: Int, writeFrame: Int, move: LinearMove, age: Int)?
+            for index in 0..<end {
+                guard let move = LinearMove(task: tasks[index], attackerIsPlayer: attackerIsPlayer, targetIsActor: targetIsActor),
+                      move.pictures.contains(actorPicture), let age = move.lastAge(at: frame) else { continue }
+                // Constructors and callbacks run in task order, so a later task wins a shared tick.
+                if latest.map({ move.frame + age >= $0.writeFrame }) ?? true {
+                    latest = (index, move.frame + age, move, age)
+                }
+            }
+            guard let latest else { return nil }
+            let base = position(tasks: tasks, before: latest.index, actorPicture: actorPicture, at: latest.move.frame,
+                                attackerIsPlayer: attackerIsPlayer, targetIsActor: targetIsActor)?.position ?? (x: 0, y: 0)
+            let step = latest.move.progress(age: latest.age)
+            return (latest.index, (base.x + step.x, base.y + step.y))
+        }
+    }
 
     private static func addOffset(x: Double, y: Double, selector: Int, to frame: inout Frame) {
         // The low selector bits are source battler masks. High bits carry task options.

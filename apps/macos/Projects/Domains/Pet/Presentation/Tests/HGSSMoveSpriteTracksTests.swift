@@ -433,16 +433,16 @@ struct HGSSMoveSpriteTracksTests {
         #expect(crop.actorCrop == CGRect(x:0,y:0,width:80,height:62))
         #expect(crop.actorOffset.y == 16 && !crop.actorAnchorsFeet)
         #expect(crop.actorScale == CGSize(width:1,height:1))
-        #expect(HGSSMoveTaskVisuals.frame(tasks:[task],at:90,actorFootDistanceDS:30).actorCrop == nil)
+        #expect(HGSSMoveTaskVisuals.frame(tasks:[task],at:91,actorFootDistanceDS:30).actorCrop == nil)
         #expect(!HGSSMoveTaskVisuals.frame(tasks:[task],at:9).diagnostics.isEmpty)
     }
 
     @Test func snatchCarriesSourceDepthRowsAndFinalFixedPointPosition() {
-        let task = HGSSMoveScript.TaskEvent(frame:0,id:71,arguments:[2],duration:49)
-        #expect(HGSSMoveTaskVisuals.duration(taskID:71,args:[2]) == 49)
-        let behind = HGSSMoveTaskVisuals.frame(tasks:[task],at:16,actorPoint:CGPoint(x:128,y:224))
+        let task = HGSSMoveScript.TaskEvent(frame:0,id:71,arguments:[2],duration:50)
+        #expect(HGSSMoveTaskVisuals.duration(taskID:71,args:[2]) == 50)
+        let behind = HGSSMoveTaskVisuals.frame(tasks:[task],at:17,actorPoint:CGPoint(x:128,y:224))
         #expect(behind.actorZ == -650 && behind.actorOffset.y == -128)
-        let end = HGSSMoveTaskVisuals.frame(tasks:[task],at:48,attackerIsPlayer:false,actorPoint:CGPoint(x:384,y:96))
+        let end = HGSSMoveTaskVisuals.frame(tasks:[task],at:49,attackerIsPlayer:false,actorPoint:CGPoint(x:384,y:96))
         #expect(end.actorZ == -640 && end.actorOffset.x == -2)
     }
 
@@ -551,6 +551,22 @@ struct HGSSMoveSpriteTracksTests {
         #expect(HGSSMoveTaskVisuals.frame(tasks:[both],at:0).targetOffset == CGPoint(x:-6,y:-4))
         let alias = HGSSMoveTaskVisuals.frame(tasks:[both],at:0,targetIsActor:true)
         #expect(alias.actorOffset == CGPoint(x:4,y:2) && alias.targetOffset == .zero)
+    }
+    @Test func overlappingLinearTasksWriteAbsolutePositionsAndTheLastWriterWins() {
+        // Bide variant 1: both tasks move the self-targeted actor from the same tick. The later
+        // task bases itself on the earlier one's first write and overrides it from then on.
+        let tasks = [HGSSMoveScript.TaskEvent(frame:0,id:57,arguments:[2,-14,-4,258],duration:4),
+                     HGSSMoveScript.TaskEvent(frame:0,id:57,arguments:[4,14,4,264],duration:6)]
+        func x(_ tick: Int) -> Double { HGSSMoveTaskVisuals.frame(tasks:tasks,at:tick,targetIsActor:true).actorOffset.x }
+        #expect([0, 1, 2, 3, 5].map(x) == [-8, 0, 6, 14, 14])
+        #expect(HGSSMoveTaskVisuals.frame(tasks:tasks,at:3,targetIsActor:true).actorOffset.y == 4)
+    }
+    @Test func selectorOneRotationWithoutPivotArgumentsTurnsAboutTheOrigin() {
+        // D0E8 zeroes the shared registers past the given arguments (Skull Bash variant 1).
+        let bare = HGSSMoveScript.TaskEvent(frame:0,id:4,arguments:[65535,68265,10,1],duration:23)
+        #expect(HGSSMoveTaskVisuals.frame(tasks:[bare],at:2).actorPivot == .zero)
+        let pivoted = HGSSMoveScript.TaskEvent(frame:0,id:4,arguments:[65535,68265,10,1,0,64],duration:23)
+        #expect(HGSSMoveTaskVisuals.frame(tasks:[pivoted],at:2).actorPivot == CGPoint(x:0,y:128))
     }
     @Test func extrasensoryHidesOnlyThePictureCopiedToBackground() {
         let task = HGSSMoveScript.TaskEvent(frame:0,id:37,arguments:[],duration:56)

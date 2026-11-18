@@ -586,6 +586,12 @@ private extension HGSSBattleScene {
             }
         } ?? 0
         let hidesShadow = frame.originalMoveID.map { HGSSMovePresentationFlags.hidesShadow(moveID: $0, bundle: spriteBundle) } ?? false
+        // Native71 (2B898) sets POKEPIC_SHADOW_YADJ_REQ on the actor from its first callback until it
+        // finishes, so that shadow follows the picture's row changes (move 289 variant 1 capture).
+        let actorShadowFollowsY = receipt?.script.tasks.contains { task in
+            !task.sprite && task.id == 71 && task.frame + HGSSMoveSnatchTracks.firstCallbackDelay <= tick
+                && tick < task.frame + task.duration
+        } ?? false
         // Native PokepicManager slot order: player0 then opponent1.
         for back in [true, false] {
             let pokemon = back ? frame.player : frame.opponent
@@ -676,7 +682,8 @@ private extension HGSSBattleScene {
                 let shadowX = center.x + CGFloat(record.shadowXOffset * 2)
                 // The battle controller clears the shadow's Y-follow and affine requests once
                 // the picture has entered, so it stays on the ground at 64x16 and only tracks X.
-                let shadowY = sourceY + CGFloat((entry.y + 36 - yOffset + record.shadowHeight) * 2)
+                let followedY = actorShadowFollowsY && back == actor ? frame.opponentY : 0
+                let shadowY = sourceY + followedY + CGFloat((entry.y + 36 - yOffset + record.shadowHeight) * 2)
                 let w: CGFloat = 128, h: CGFloat = 32
                 commands.append(.init(image: faded(shadow), corners: [.init(x: shadowX - w / 2, y: shadowY - h / 2),
                     .init(x: shadowX + w / 2, y: shadowY - h / 2), .init(x: shadowX + w / 2, y: shadowY + h / 2),

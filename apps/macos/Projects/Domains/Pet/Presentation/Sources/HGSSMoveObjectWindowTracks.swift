@@ -56,6 +56,9 @@ struct HGSSMoveObjectWindowTracks {
         return Sample(artworkGroup: args[0], scrollDS: cleanup ? .zero : CGPoint(x: 0, y: velocity * (age + 1)),
                       backgroundVisible: age < 35, windowEnabled: !cleanup,
                       alphaA: age == 0 ? nil : 12 - fade, alphaB: age == 0 ? nil : 4 + fade,
-                      animationTick: min(36, age + 1), clonesHidden: age >= 35)
+                      // 315C0 clears the clones' draw flags in the same callback that clears BG2, but
+                      // they leave OAM only at the next DrawSprites, so their OBJ window still masks
+                      // BG0 for one more tick (move 217 variant 1 capture).
+                      animationTick: min(36, age + 1), clonesHidden: age >= 36)
     }
 }

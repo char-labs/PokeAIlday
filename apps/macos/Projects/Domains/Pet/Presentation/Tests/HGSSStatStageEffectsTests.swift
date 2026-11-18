@@ -15,7 +15,8 @@ struct HGSSStatStageEffectsTests {
         #expect(up.sample(at: 0) == nil && up.sample(at: 1)?.scrollDS.y == 6)
         #expect(down.sample(at: 1)?.scrollDS.y == -6)
         #expect(up.sample(at: 24)?.alphaA == 11)
-        #expect(down.sample(at: 35)?.clonesHidden == true)
+        #expect(down.sample(at: 35)?.clonesHidden == false)
+        #expect(down.sample(at: 36)?.clonesHidden == true)
         #expect(down.sample(at: 36)?.windowEnabled == false)
         #expect(down.sample(at: 37) == nil)
         let catalog = try #require(HGSSMoveObjectWindowTracks.Catalog.load(bundle: Bundle(for: StatStageEffectResources.self)))
@@ -70,6 +71,6 @@ struct HGSSStatStageEffectsTests {
         #expect(bitmap.pixelsWide == 256 && bitmap.pixelsHigh == 192)
         #expect(bitmap.colorAt(x: 0, y: 0)?.alphaComponent == 0)
         #expect(bitmap.colorAt(x: 128, y: 96)?.alphaComponent == 1)
-        #expect(HGSSStatStageEffects.image(direction: .decrease, picture: picture, center: .zero, at: 35, bundle: bundle) == nil)
+        #expect(HGSSStatStageEffects.image(direction: .decrease, picture: picture, center: .zero, at: 36, bundle: bundle) == nil)
     }
 }

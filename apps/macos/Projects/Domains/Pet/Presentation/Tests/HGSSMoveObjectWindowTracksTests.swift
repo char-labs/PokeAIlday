@@ -15,7 +15,9 @@ struct HGSSMoveObjectWindowTracksTests {
         #expect(try frame(24).alphaA == 11)
         #expect(try frame(34).backgroundVisible)
         #expect(try frame(35).alphaA == 0 && frame(35).alphaB == 16)
-        #expect(try !frame(35).backgroundVisible && frame(35).clonesHidden)
+        // The clones leave OAM one tick after BG2 is cleared (move 217 variant 1 capture).
+        #expect(try !frame(35).backgroundVisible && !frame(35).clonesHidden)
+        #expect(try frame(36).clonesHidden)
         #expect(try !frame(36).windowEnabled && frame(36).scrollDS == .zero)
         #expect(HGSSMoveObjectWindowTracks.duration(taskID: 83, args: [3, 0]) == 38)
     }
