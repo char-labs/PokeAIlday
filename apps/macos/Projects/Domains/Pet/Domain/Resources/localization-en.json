@@ -1,4 +1,10 @@
 {
+ "Claude Desktop, ChatGPT, Codex Desktop을 쓰는 동안에도 펫이 춤추고 야생 포켓몬 게이지가 차요.": "Your pet now dances, and the wild encounter gauge fills, while you use Claude Desktop, ChatGPT or Codex Desktop.",
+ "가방에서 기술머신·비전머신을 받고 포켓몬에게 가르칠 수 있어요.": "You can now get TMs and HMs and teach them to your Pokémon from the bag.",
+ "야생 포켓몬이 1/8192 확률로 색이 다르게 나오고 별 표시가 붙어요.": "Wild Pokémon can now appear shiny at 1 in 8192, marked with a star.",
+ "우클릭 메뉴에서 작은 데스크톱 펫으로 바꿀 수 있어요.": "You can switch to a mini desktop pet from the right-click menu.",
+ "상대와 관장이 상황에 맞는 기술을 고르고, 관장은 포켓몬을 교체하기도 해요.": "Wild Pokémon and Gym Leaders now pick moves that suit the situation, and Gym Leaders may switch Pokémon.",
+ "원작처럼 파티 1번 칸이 대표예요. 배틀 중 교체한 포켓몬은 배틀이 끝나면 돌아가요.": "As in the original, your first party slot is your lead. A Pokémon you switch in during battle goes back when the battle ends.",
  "{pokemon|이/가} {move|을/를} 배웠다!": "{pokemon} learned {move}!",
  "파티에 포켓몬이 없습니다.": "There are no Pokémon in your party.",
  "가르칠 포켓몬을 선택해 주세요.": "Choose a Pokémon to teach.",
