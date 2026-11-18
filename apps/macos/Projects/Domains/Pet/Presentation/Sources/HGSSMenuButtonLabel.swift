@@ -22,21 +22,26 @@ struct HGSSMenuButtonLabel: View {
     var notices: [String] = []
 
     var body: some View {
-        HStack(spacing: notices.isEmpty ? 12 : 8) {
+        HStack(spacing: 0) {
             HGSSMenuIcon(resource: icon)
-            Text(title).font(HGSS.font(16, bold: true)).lineLimit(1)
-            Spacer(minLength: 0)
-            HStack(spacing: 4) {
-                ForEach(notices, id: \.self) { notice in
-                    Text(notice).font(HGSS.font(12, bold: true)).fixedSize()
-                        .foregroundStyle(Color(red: 0.12, green: 0.17, blue: 0.15))
-                        .padding(.horizontal, 5).padding(.vertical, 3)
-                        .background(HGSSFrame().fill(Color(red: 1, green: 0.88, blue: 0.42)))
-                        .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 1) }
+                .padding(.trailing, HGSS.ds(6))
+            Text(title).hgssDialogue(ink: .white, compact: true)
+                .lineLimit(1).minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if !notices.isEmpty {
+                HStack(spacing: 4) {
+                    ForEach(notices, id: \.self) { notice in
+                        Text(notice).hgssMediumText(size: HGSS.ds(7), ink: HGSS.ink).fixedSize()
+                            .padding(.horizontal, 5).padding(.vertical, 3)
+                            .background(HGSSFrame().fill(Color(red: 1, green: 0.88, blue: 0.42)))
+                            .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 1) }
+                    }
                 }
+                .padding(.leading, HGSS.Metrics.gap)
+                .layoutPriority(1)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: HGSS.ds(19), alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(([title] + notices).joined(separator: "、"))
     }

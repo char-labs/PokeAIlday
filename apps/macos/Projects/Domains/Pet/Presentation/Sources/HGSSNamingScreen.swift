@@ -78,9 +78,8 @@ struct HGSSNamingScreen<Icon: View>: View {
         ZStack(alignment: .topLeading) {
             pixels("naming-top", at: .zero)
             // Window 9 at tiles (2, 19), FONT_MESSAGE in font palette 8.
-            shadowedText(prompt, foreground: artwork.textColor("messageForeground") ?? HGSS.ink,
-                         shadow: artwork.textColor("messageShadow") ?? .gray)
-                .frame(width: HGSS.ds(216), alignment: .leading)
+            Text(prompt).hgssDialogue(ink: artwork.textColor("messageForeground") ?? HGSS.ink)
+                .lineLimit(2).frame(width: HGSS.ds(216), alignment: .topLeading)
                 .offset(x: HGSS.ds(16), y: HGSS.ds(153))
             fade(now)
         }

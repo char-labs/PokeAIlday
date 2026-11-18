@@ -572,11 +572,12 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 HStack(spacing: 8) {
                     HGSSMenuIcon(resource: showsMainMenu ? PopoverDestination.allCases[menuCursor].icon : destination.icon)
                     Text(menuTitle(showsMainMenu ? PopoverDestination.allCases[menuCursor] : destination))
-                        .font(HGSS.font(16, bold: true))
+                        .hgssDialogue().lineLimit(1).minimumScaleFactor(0.75)
                 }
                 Spacer()
                 if !showsMainMenu {
                     Button(L10n.t("메뉴")) { showsMainMenu = true }
+                        .buttonStyle(HGSSButtonStyle(minimumHeight: HGSS.Metrics.menuButtonHeight))
                 }
             }
             .padding(.horizontal, 6)
@@ -589,7 +590,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                         navigate(to: item)
                     } label: {
                         HGSSMenuButtonLabel(title: menuTitle(item), icon: item.icon, notices: menuNotices(item))
-                        .pixelPanel(fill: PopoverDestination.allCases[menuCursor] == item ? Color(red: 0.04, green: 0.48, blue: 0.29) : Color(red: 0.08, green: 0.68, blue: 0.39), lineWidth: 1)
+                        .pixelPanel(fill: PopoverDestination.allCases[menuCursor] == item ? HGSS.darkGreen : HGSS.menuGreen, lineWidth: 1)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -654,7 +655,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             }
             }
             if selectedRecoveryItem == nil && !usesItemCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas && !usesStorageCanvas {
-            HGSSPromptBar(text: popoverPrompt, backSelected: usesPartyCanvas && partyBackSelected) {
+            HGSSPromptBar(text: popoverPrompt, backSelected: usesPartyCanvas && partyBackSelected,
+                buttonHeight: showsMainMenu ? HGSS.Metrics.menuButtonHeight : HGSS.Metrics.buttonHeight) {
                     if selectedRecoveryItem != nil { selectedRecoveryItem = nil }
                     else if showsPartySummary { showsPartySummary = false }
                     else if partyMenuID != nil || partySwapSourceID != nil { if !partySwapping { closePartyFlow() } }
@@ -672,13 +674,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .environment(\.colorScheme, .light)
         .overlay {
             if let message = routeMessage {
-                VStack(spacing: 12) { Text(message).font(HGSS.text()); Button(L10n.t("확인")) { routeMessage = nil } }
+                VStack(spacing: 12) { Text(message).hgssDialogue(); Button(L10n.t("확인")) { routeMessage = nil } }
                     .padding(20).frame(width: 440).background(HGSS.paper)
             } else if let message = learnedMoveNotice.first {
                 Button { learnedMoveNotice.removeFirst() } label: {
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
-                        HGSSBattleMessageBox(text: message).frame(width: 512, height: 96)
+                        HGSSBattleMessageBox(text: message, showsContinue: true).frame(width: 512, height: 96)
                     }.frame(width: 512, height: 384).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

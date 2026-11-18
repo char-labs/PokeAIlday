@@ -19,14 +19,14 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
         VStack(spacing: 12) {
             if moveSelection, let pet = displayed.first(where: { $0.id == selectedPokemonID }) {
                 Text(L10n.t("어느 기술에 사용할까요?"))
-                    .font(HGSS.font(20))
+                    .hgssDialogue()
                 ForEach(Array(pet.moves.enumerated()), id: \.offset) { slot, move in
                     Button { moveCursor = slot; apply(pet.id, slot) } label: {
                         HStack {
                             Text(MoveDisplayName.name(for: move.name))
                             Spacer()
                             Text("PP \(move.pp)/\(move.maxPP)")
-                        }.font(HGSS.font(20)).padding(8)
+                        }.padding(8)
                     }
                     .buttonStyle(HGSSButtonStyle(selected: moveCursor == slot))
                     .disabled(!animating && !canUse(pet.id, slot))

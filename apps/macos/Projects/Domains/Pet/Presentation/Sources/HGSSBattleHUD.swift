@@ -179,6 +179,7 @@ struct HGSSBattleHUD: View {
 
 struct HGSSBattleMessageBox: View {
     let text: String
+    var showsContinue = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -192,11 +193,13 @@ struct HGSSBattleMessageBox: View {
                     context.fill(HGSSFrame(radius: 2, insetAmount: 0).path(in: rect), with: .color(color))
                 }
             }
-            Text(text).font(HGSS.text()).foregroundStyle(HGSS.ink)
-                .lineLimit(2).lineSpacing(2)
-                .shadow(color: HGSS.slate.opacity(0.4), radius: 0, x: 2, y: 2)
+            Text(text).hgssDialogue().lineLimit(2)
                 .frame(width: 440, height: 64, alignment: .topLeading)
                 .offset(x: 24, y: 16)
+            if showsContinue {
+                Text("▼").font(HGSS.text(.secondary)).foregroundStyle(HGSS.ink)
+                    .offset(x: 480, y: 64)
+            }
         }
         .frame(width: 512, height: 96)
         .accessibilityElement(children: .ignore)

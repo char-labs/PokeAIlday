@@ -54,7 +54,7 @@ struct PvpBattlePanel: View {
                     } else if showsBag {
                         ScrollView {
                             LazyVGrid(columns: [.init(.flexible()), .init(.flexible())]) {
-                                ForEach(InventoryItem.allCases.filter { $0.category != .balls && $0 != .ppUp && inventory.quantity(of: $0) > 0 }) { item in
+                                ForEach(InventoryItem.allCases.filter { $0.bagPocket == .medicine && $0 != .ppUp && inventory.quantity(of: $0) > 0 }) { item in
                                     Button("\(item.displayName) ×\(inventory.quantity(of: item))") {
                                         if item.category == .pp { selectedPPItem = item }
                                         else { send(kind: "ITEM", item: item.rawValue) }

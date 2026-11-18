@@ -31,7 +31,7 @@ struct HGSSPartyContextMenu: View {
         VStack(spacing: HGSS.Metrics.inset) {
             ForEach(Array(options.enumerated()), id: \.offset) { index, option in
                 Button { onSelect(option) } label: { Text(option.title).frame(maxWidth: .infinity) }
-                    .buttonStyle(HGSSButtonStyle(selected: index == selectedIndex))
+                    .buttonStyle(HGSSButtonStyle(selected: index == selectedIndex, minimumHeight: HGSS.Metrics.menuButtonHeight))
                     .accessibilityAddTraits(index == selectedIndex ? .isSelected : [])
             }
         }

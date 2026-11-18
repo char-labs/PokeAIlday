@@ -35,7 +35,6 @@ struct HGSSShopScreen: View {
     @Environment(\.hgssAssetBundle) private var bundle
 
     static let ink = Color(red: 90 / 255, green: 90 / 255, blue: 107 / 255)
-    static let inkShadow = Color(red: 165 / 255, green: 165 / 255, blue: 173 / 255)
     /// OBJ cell origins relative to the sprite position (`shop-artwork-manifest.json`).
     private static let anchors: [String: CGPoint] = [
         "shop-cursor-slot": CGPoint(x: -48, y: -24), "shop-cursor-page": CGPoint(x: -24, y: -16),
@@ -160,8 +159,7 @@ struct HGSSShopScreen: View {
         Button(action: action) {
             ZStack {
                 artwork(art)
-                Text(title).font(HGSS.text()).lineLimit(1).minimumScaleFactor(0.6)
-                    .foregroundStyle(Self.ink).shadow(color: Self.inkShadow, radius: 0, x: 2, y: 2)
+                Text(title).hgssDialogue(ink: Self.ink).lineLimit(1).minimumScaleFactor(0.6)
                     .frame(width: 80)
             }
             .frame(width: 96, height: 64).contentShape(Rectangle())
@@ -172,11 +170,10 @@ struct HGSSShopScreen: View {
 
     /// Dialogue window (2,1) 27×4 with its 8 px frame, covering the money header as in the original.
     private func dialogue(_ message: String) -> some View {
-        Text(message).font(HGSS.text()).lineLimit(2).minimumScaleFactor(0.7).lineSpacing(2)
-            .foregroundStyle(Self.ink).shadow(color: Self.inkShadow, radius: 0, x: 2, y: 2)
+        Text(message).hgssDialogue(ink: Self.ink).lineLimit(2).minimumScaleFactor(0.7)
             // 20 DS px narrower than the original window: the shell's menu button sits in the top-right corner.
-            .frame(width: 392, height: 64, alignment: .topLeading)
-            .padding(.horizontal, 16).padding(.vertical, 12)
+            .frame(width: 376, height: 56, alignment: .topLeading)
+            .padding(.horizontal, 24).padding(.vertical, 16)
             .background(HGSSFrame().fill(.white))
             .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
             .offset(x: 16, y: 4)
@@ -226,13 +223,11 @@ struct HGSSShopScreen: View {
             .offset(x: center.x * 2 - 30, y: center.y * 2 - 30).allowsHitTesting(false)
     }
 
-    /// One 16 px text line at a window position: dark ink with the lower-right shadow, or white.
+    /// One 16 px text line at a window position.
     /// Galmuri sits one DS pixel higher in its line than the ROM font, hence the 2 pt nudge.
     private func text(_ string: String, x: CGFloat, y: CGFloat, width: CGFloat,
                       alignment: Alignment = .leading, color: Color = HGSSShopScreen.ink) -> some View {
-        Text(verbatim: string).font(HGSS.text()).lineLimit(1).minimumScaleFactor(0.6)
-            .foregroundStyle(color)
-            .shadow(color: color == .white ? Self.ink : Self.inkShadow, radius: 0, x: 2, y: 2)
+        Text(verbatim: string).hgssDialogue(ink: color).lineLimit(1).minimumScaleFactor(0.6)
             .frame(width: width * 2, height: 32, alignment: alignment)
             .offset(x: x * 2, y: y * 2 + 2)
     }

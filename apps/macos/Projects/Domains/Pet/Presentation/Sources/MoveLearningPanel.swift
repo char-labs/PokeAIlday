@@ -95,6 +95,7 @@ enum MoveLearningLayout {
     static func row(_ slot: Int) -> CGRect {
         CGRect(x: 8, y: slot == 4 ? 304 : 16 + slot * 64, width: 248, height: 64)
     }
+    static let categoryCell = CGRect(x: 436, y: 64, width: 64, height: 30)
     static let details = CGRect(x: 280, y: 168, width: 216, height: 144)
     static let back = CGRect(x: 380, y: 336, width: 120, height: 32)
 }
@@ -167,17 +168,18 @@ struct MoveLearningPanel: View {
 
     private var dialogueCanvas: some View {
         ZStack(alignment: .topLeading) {
-            Button {
-                perform(flow.handle(.confirm, moveCount: pokemon.moves.count, busy: busy))
-            } label: {
-                Text(message).font(HGSS.font(20)).multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(14)
+            Group {
+                if showsAnswers {
+                    HGSSBattleMessageBox(text: message).accessibilityAddTraits(.isStaticText)
+                } else {
+                    Button {
+                        perform(flow.handle(.confirm, moveCount: pokemon.moves.count, busy: busy))
+                    } label: {
+                        HGSSBattleMessageBox(text: message, showsContinue: true)
+                    }
+                    .buttonStyle(.plain).disabled(busy)
+                }
             }
-            .buttonStyle(.plain).disabled(showsAnswers || busy)
-            .frame(width: MoveLearningLayout.dialog.width, height: MoveLearningLayout.dialog.height)
-            .background(HGSSFrame().fill(.white))
-            .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
             .offset(x: MoveLearningLayout.dialog.minX, y: MoveLearningLayout.dialog.minY)
             if showsAnswers {
                 VStack(spacing: 4) {
@@ -189,8 +191,6 @@ struct MoveLearningPanel: View {
                 .background(HGSSFrame().fill(.white))
                 .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
                 .offset(x: MoveLearningLayout.answers.minX, y: MoveLearningLayout.answers.minY)
-            } else {
-                Text("▼").font(HGSS.font(16)).offset(x: 480, y: 354).accessibilityHidden(true)
             }
         }
         .frame(width: 512, height: 384, alignment: .topLeading)
@@ -199,29 +199,29 @@ struct MoveLearningPanel: View {
     private var replacementPokemonInfo: some View {
         ZStack(alignment: .topLeading) {
             summaryArtwork("summary-learn-info", width: 512, height: 384)
-            Text("HP").font(HGSS.font(18)).offset(x: 40, y: 50)
-            Text("\(pokemon.hp)/\(pokemon.maxHP)").font(HGSS.font(18))
+            Text("HP").hgssDialogue(compact: true).offset(x: 40, y: 50)
+            Text("\(pokemon.hp)/\(pokemon.maxHP)").hgssDialogue(compact: true)
                 .frame(width: 112, alignment: .trailing).offset(x: 168, y: 50)
             HGSSHPBar(current: pokemon.hp, maximum: pokemon.maxHP)
                 .frame(width: 144, height: 12).offset(x: 136, y: 80)
             ForEach(Array([L10n.t("공격"), L10n.t("방어"), L10n.t("특수공격"), L10n.t("특수방어"), L10n.t("스피드")].enumerated()), id: \.offset) { index, title in
-                Text(title).font(HGSS.font(18)).offset(x: 48, y: CGFloat(96 + index * 32))
+                Text(title).hgssDialogue(compact: true).offset(x: 48, y: CGFloat(96 + index * 32))
                 Text(statValue(index + 1))
-                    .font(HGSS.font(18)).frame(width: 64, alignment: .trailing)
+                    .hgssDialogue(compact: true).frame(width: 64, alignment: .trailing)
                     .offset(x: 208, y: CGFloat(96 + index * 32))
             }
-            Text(PokemonDisplayName.name(of: pokemon)).font(HGSS.font(18))
+            Text(PokemonDisplayName.name(of: pokemon)).hgssDialogue().lineLimit(1).minimumScaleFactor(0.75)
                 .frame(width: 176, alignment: .leading).offset(x: 320, y: 62)
-            Text("Lv.\(levelOverride ?? pokemon.progression.profile.level)").font(HGSS.font(18)).offset(x: 320, y: 94)
+            Text("Lv.\(levelOverride ?? pokemon.progression.profile.level)").hgssDialogue(compact: true).offset(x: 320, y: 94)
             if let image = HGSSBattleSpriteStore.image(name: pokemon.name, back: false, bundle: assetBundle) {
                 Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
                     .frame(width: 160, height: 160).offset(x: 328, y: 130)
                     .accessibilityLabel(PokemonDisplayName.name(of: pokemon))
             }
             Text(pokemon.ability?.summary ?? "")
-                .font(HGSS.font(16)).frame(width: 272, height: 88, alignment: .topLeading).offset(x: 16, y: 274)
+                .hgssMediumText(size: HGSS.ds(8), ink: HGSS.ink).frame(width: 272, height: 88, alignment: .topLeading).offset(x: 16, y: 274)
             Text(pokemon.heldItemDisplayName ?? L10n.t("지닌 도구 없음"))
-                .font(HGSS.font(16)).frame(width: 176, alignment: .leading).offset(x: 320, y: 330)
+                .hgssMediumText(size: HGSS.ds(8), ink: HGSS.ink).frame(width: 176, alignment: .leading).offset(x: 320, y: 330)
         }
         .frame(width: 512, height: 384, alignment: .topLeading).clipped()
     }
@@ -252,11 +252,12 @@ struct MoveLearningPanel: View {
             .frame(width: selected.width, height: selected.height).offset(x: selected.minX, y: selected.minY)
             .allowsHitTesting(false).accessibilityHidden(true)
             Text(L10n.t("어느 기술을\n잊게 하겠습니까?"))
-                .font(HGSS.font(16)).lineSpacing(2)
-                .frame(width: 216, height: 40, alignment: .leading).offset(x: 280, y: 18)
+                .hgssMediumText(size: HGSS.ds(9), ink: HGSS.ink)
+                .lineSpacing(2).lineLimit(2).minimumScaleFactor(0.8)
+                .frame(width: 216, height: 44, alignment: .topLeading).offset(x: 280, y: 18)
             replacementDetails
             Button(L10n.t("돌아가기")) { perform(flow.handle(.cancel, moveCount: pokemon.moves.count, busy: busy)) }
-                .buttonStyle(.plain).disabled(busy).font(HGSS.font(18)).foregroundStyle(.white)
+                .buttonStyle(.plain).disabled(busy).hgssDialogue(ink: .white)
                 .frame(width: MoveLearningLayout.back.width, height: MoveLearningLayout.back.height)
                 .contentShape(Rectangle()).offset(x: MoveLearningLayout.back.minX, y: MoveLearningLayout.back.minY)
                 .help(L10n.t("Esc · 돌아가기"))
@@ -274,16 +275,26 @@ struct MoveLearningPanel: View {
             else if !busy { flow.selectedSlot = slot }
         } label: {
             ZStack(alignment: .topLeading) {
-                Text(MoveDisplayName.name(for: value)).font(HGSS.font(18)).lineLimit(1)
-                    .minimumScaleFactor(0.8).frame(width: 152, alignment: .leading).offset(x: 80, y: 6)
-                Text(typeName(type)).font(HGSS.font(16, bold: true)).foregroundStyle(.white)
-                    .frame(width: 60, height: 24)
-                    .background(typeBadgeColor(type), in: HGSSFrame(radius: 4))
-                    .overlay { HGSSFrame(radius: 4).stroke(.white.opacity(0.6), lineWidth: 2) }
-                    .offset(x: 8, y: 6)
-                Text("PP").font(HGSS.font(18)).offset(x: 104, y: 36)
-                Text("\(value.pp)/\(value.maxPP)").font(HGSS.font(18))
-                    .frame(width: 88, alignment: .trailing).offset(x: 144, y: 36)
+                VStack(alignment: .trailing, spacing: 5) {
+                    HStack(spacing: 12) {
+                        Text(typeName(type)).hgssDialogue(ink: .white, compact: true)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .padding(.horizontal, 4)
+                            .frame(width: 68, height: 24)
+                            .background(typeBadgeColor(type), in: HGSSFrame(radius: 4))
+                            .overlay { HGSSFrame(radius: 4).strokeBorder(.white.opacity(0.6), lineWidth: 2) }
+                        Text(MoveDisplayName.name(for: value)).hgssDialogue().lineLimit(1)
+                            .minimumScaleFactor(0.8).frame(width: 144, alignment: .leading)
+                    }
+                    .frame(height: 30)
+                    HStack {
+                        Text("PP").hgssDialogue(compact: true)
+                        Spacer(minLength: 0)
+                        Text("\(value.pp)/\(value.maxPP)").hgssDialogue(compact: true)
+                    }
+                    .frame(width: 144)
+                }
+                .offset(x: 8)
             }
             .frame(width: rect.width, height: rect.height, alignment: .topLeading)
             .contentShape(Rectangle())
@@ -298,19 +309,21 @@ struct MoveLearningPanel: View {
         let info = MoveInformation.find(value)
         let category = info?.damageClass ?? "status"
         let categoryName = category == "physical" ? L10n.t("물리") : category == "special" ? L10n.t("특수") : L10n.t("변화")
+        let categoryCell = MoveLearningLayout.categoryCell
         return ZStack(alignment: .topLeading) {
-            Text(L10n.t("분류")).offset(x: 288, y: 68)
-            summaryArtwork("move-category-\(category)", width: 64, height: 32)
-                .offset(x: 436, y: 64).accessibilityLabel(categoryName)
-            Text(L10n.t("위력")).offset(x: 288, y: 100)
+            Text(L10n.t("분류")).hgssDialogue(compact: true).offset(x: 288, y: 68)
+            summaryArtwork("move-category-\(category)", width: 48, height: 24)
+                .frame(width: categoryCell.width, height: categoryCell.height)
+                .offset(x: categoryCell.minX, y: categoryCell.minY).accessibilityLabel(categoryName)
+            Text(L10n.t("위력")).hgssDialogue(compact: true).offset(x: 288, y: 100)
             Text((info?.power ?? value.power) <= 1 ? "—" : String(info?.power ?? value.power))
-                .frame(width: 56, alignment: .trailing).offset(x: 436, y: 100)
-            Text(L10n.t("명중")).offset(x: 288, y: 132)
+                .hgssDialogue(compact: true).frame(width: 56, alignment: .trailing).offset(x: 436, y: 100)
+            Text(L10n.t("명중")).hgssDialogue(compact: true).offset(x: 288, y: 132)
             Text(info?.accuracy.map(String.init) ?? "—")
-                .frame(width: 56, alignment: .trailing).offset(x: 436, y: 132)
+                .hgssDialogue(compact: true).frame(width: 56, alignment: .trailing).offset(x: 436, y: 132)
             ScrollView {
                 Text(info?.localizedDescription ?? "")
-                    .font(HGSS.font(16)).lineSpacing(3)
+                    .hgssDialogue(compact: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -318,7 +331,6 @@ struct MoveLearningPanel: View {
             .frame(width: MoveLearningLayout.details.width, height: MoveLearningLayout.details.height)
             .offset(x: MoveLearningLayout.details.minX, y: MoveLearningLayout.details.minY)
         }
-        .font(HGSS.font(18))
         .frame(width: 512, height: 384, alignment: .topLeading)
         .allowsHitTesting(!busy)
     }
@@ -343,9 +355,18 @@ struct MoveLearningPanel: View {
         Button {
             perform(flow.answer(yes, moveCount: pokemon.moves.count, busy: busy))
         } label: {
-            Text((flow.selectsYes == yes ? "▶ " : "   ") + title)
-                .font(HGSS.font(18)).frame(maxWidth: .infinity, alignment: .leading).padding(4)
-        }.buttonStyle(.plain).disabled(busy)
+            HStack(spacing: 4) {
+                Text("▶").font(HGSS.text(.secondary))
+                    .frame(width: HGSS.ds(9))
+                    .opacity(flow.selectsYes == yes ? 1 : 0)
+                    .accessibilityHidden(true)
+                Text(title).hgssDialogue().lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(busy)
+        .accessibilityAddTraits(flow.selectsYes == yes ? .isSelected : [])
     }
 
     private func perform(_ action: MoveLearningFlow.Action?) {

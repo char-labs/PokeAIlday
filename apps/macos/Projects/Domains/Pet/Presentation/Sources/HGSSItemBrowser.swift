@@ -91,7 +91,7 @@ struct HGSSItemBrowser: View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 if let money {
-                    Text(L10n.t("소지금\n¥{money}", ["money": "\(money)"])).font(HGSS.text()).foregroundStyle(.white)
+                    Text(L10n.t("소지금\n¥{money}", ["money": "\(money)"])).hgssDialogue(ink: .white)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                 ForEach(categories) { pocket in
@@ -137,7 +137,7 @@ struct HGSSItemBrowser: View {
             HStack(spacing: 16) {
                 Button { changePage(-1) } label: { HGSSPageArrow(pointsRight: false) }
                     .disabled(currentPage == 0).accessibilityLabel(L10n.t("이전 페이지"))
-                Text("\(currentPage + 1) / \(pageCount)").font(HGSS.text()).foregroundStyle(.white)
+                Text("\(currentPage + 1) / \(pageCount)").hgssDialogue(ink: .white, compact: true)
                 Button { changePage(1) } label: { HGSSPageArrow(pointsRight: true) }
                     .disabled(currentPage + 1 == pageCount).accessibilityLabel(L10n.t("다음 페이지"))
                 Spacer()
@@ -163,7 +163,7 @@ struct HGSSItemBrowser: View {
                         HGSSResourceSprite(name: selected.item.hgssSpriteName, size: 60)
                         Text(selected.item.displayName).font(HGSS.text())
                     }
-                    Text(activeNotice ?? quantityPrompt(selected) ?? selected.explanation).font(HGSS.text(.secondary))
+                    Text(activeNotice ?? quantityPrompt(selected) ?? selected.explanation).hgssDialogue()
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                     if let maximum = quantityMaximum {
@@ -183,7 +183,7 @@ struct HGSSItemBrowser: View {
                     }
                     }
                 } else {
-                    Text(emptyMessage).font(HGSS.text(.secondary))
+                    Text(emptyMessage).hgssDialogue(compact: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     HStack {
                         Button(L10n.t("돌아가기"), action: onCancel)
@@ -400,20 +400,22 @@ struct HGSSItemBrowser: View {
         let total = entry.unitPrice * quantity
         if confirmingQuantity {
             HStack {
-                Button(L10n.t("아니요")) { confirmingQuantity = false }.buttonStyle(HGSSButtonStyle(selected: !confirmYes))
+                Button(L10n.t("아니요")) { confirmingQuantity = false }
+                    .buttonStyle(HGSSButtonStyle(selected: !confirmYes))
                 Spacer()
-                Button(L10n.t("예")) { buy() }.buttonStyle(HGSSButtonStyle(selected: confirmYes))
+                Button(L10n.t("예"), action: buy)
+                    .buttonStyle(HGSSButtonStyle(selected: confirmYes))
             }
         } else {
             HStack(spacing: 6) {
                 Button("−10") { quantity = Self.step(quantity, key: .left, maximum: maximum) }
                 Button("−1") { quantity = Self.step(quantity, key: .down, maximum: maximum) }
-                Text(String(format: "×%02d", quantity)).font(HGSS.text()).frame(minWidth: 56)
+                Text(String(format: "×%02d", quantity)).hgssDialogue().frame(minWidth: 56)
                     .accessibilityLabel(L10n.t("{quantity}개", ["quantity": "\(quantity)"]))
                 Button("+1") { quantity = Self.step(quantity, key: .up, maximum: maximum) }
                 Button("+10") { quantity = Self.step(quantity, key: .right, maximum: maximum) }
                 Spacer()
-                Text("¥\(total)").font(HGSS.text())
+                Text("¥\(total)").hgssDialogue()
             }
             HStack {
                 Button(L10n.t("취소"), action: dismissAction)

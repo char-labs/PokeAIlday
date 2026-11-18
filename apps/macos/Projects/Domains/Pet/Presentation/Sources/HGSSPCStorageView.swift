@@ -324,20 +324,27 @@ struct HGSSPCStorageView: View {
 
     /// HGSS right-hand command column: nine-slice buttons (char 64, pressed palette when
     /// selected) under the red 88×16 OBJ cursor, stacked up from the message window.
-    private func sideMenu(_ titles: [String], selected: Int, action: @escaping (Int) -> Void) -> some View {
+    private func sideMenu(_ titles: [String], selected: Int, isConfirmation: Bool = false, action: @escaping (Int) -> Void) -> some View {
         VStack(spacing: 4) {
             ForEach(titles.indices, id: \.self) { index in
                 let chosen = index == selected
                 Button { action(index) } label: {
                     // 24 DS px like the original 3-tile menu windows; the label is centred on the face
                     // between the 2 px top outline and the 4 DS px lower band.
-                    Text(titles[index]).font(HGSS.text()).lineLimit(1).minimumScaleFactor(0.6)
-                        .foregroundStyle(chosen ? .white : Self.text)
-                        .shadow(color: chosen ? Self.selectedShadow : Self.textShadow, radius: 0, x: 2, y: 2)
-                        .padding(.bottom, 8)
-                        .frame(width: Self.menuWidth - 16, height: 48)
-                        .background { nineSlice(chosen ? "pc-button-selected" : "pc-button", inset: 8) }
-                        .contentShape(Rectangle())
+                    Group {
+                        if isConfirmation {
+                            Text(titles[index]).hgssDialogue(ink: chosen ? .white : Self.text)
+                        } else {
+                            Text(titles[index]).font(HGSS.text())
+                                .foregroundStyle(chosen ? .white : Self.text)
+                                .shadow(color: chosen ? Self.selectedShadow : Self.textShadow, radius: 0, x: 2, y: 2)
+                        }
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .padding(.bottom, 8)
+                    .frame(width: Self.menuWidth - 16, height: 48)
+                    .background { nineSlice(chosen ? "pc-button-selected" : "pc-button", inset: 8) }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(chosen ? .isSelected : [])
@@ -382,8 +389,8 @@ struct HGSSPCStorageView: View {
         if messageVisible {
             ZStack(alignment: .topLeading) {
                 artwork("pc-message", width: 512, height: 96, fallback: Self.cream)
-                Text(prompt).font(HGSS.font(16)).lineSpacing(2)
-                    .frame(width: 472, height: 56, alignment: .leading).offset(x: 20, y: 24)
+                Text(prompt).hgssDialogue(ink: Self.text).lineLimit(2)
+                    .frame(width: 464, height: 64, alignment: .topLeading).offset(x: 24, y: 16)
             }
             .frame(width: 512, height: 96, alignment: .topLeading)
             .offset(y: 288)
@@ -394,7 +401,7 @@ struct HGSSPCStorageView: View {
             let items = menuItems
             sideMenu(items.map(title), selected: selected) { perform(items[$0]) }
         case .release(let selected):
-            sideMenu([L10n.t("예"), L10n.t("아니요")], selected: selected) { $0 == 0 ? confirmRelease() : (overlay = nil) }
+            sideMenu([L10n.t("예"), L10n.t("아니요")], selected: selected, isConfirmation: true) { $0 == 0 ? confirmRelease() : (overlay = nil) }
         case .boxList(let selected):
             window {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(150), spacing: 6), count: 3), spacing: 4) {

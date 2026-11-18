@@ -120,18 +120,11 @@ struct HGSSEvolutionScene: View {
     /// Prints one character a frame; the unprinted rest stays laid out so lines never reflow.
     private func messageText(_ text: String, artwork: HGSSEvolutionArtwork) -> some View {
         let printed = printsInstantly ? text.count : min(text.count, frame.messageElapsed)
-        func line(_ color: Color) -> Text {
-            Text(String(text.prefix(printed))).foregroundStyle(color) + Text(String(text.dropFirst(printed))).foregroundStyle(.clear)
-        }
-        return ZStack(alignment: .topLeading) {
-            line(artwork.messageShadow).offset(x: HGSS.ds(1))
-            line(artwork.messageShadow).offset(y: HGSS.ds(1))
-            line(artwork.messageShadow).offset(x: HGSS.ds(1), y: HGSS.ds(1))
-            line(artwork.messageForeground)
-        }
-        .font(HGSS.text(.body))
-        .lineSpacing(HGSS.ds(2))
-        .frame(width: HGSS.ds(Self.messageWidth), alignment: .topLeading)
+        let visible = Text(String(text.prefix(printed)))
+        let hidden = Text(String(text.dropFirst(printed))).foregroundStyle(.clear)
+        return (visible + hidden).hgssDialogue(ink: artwork.messageForeground)
+            .lineLimit(2)
+            .frame(width: HGSS.ds(Self.messageWidth), alignment: .topLeading)
         .accessibilityHidden(true)
     }
 }

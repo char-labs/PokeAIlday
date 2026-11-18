@@ -52,8 +52,8 @@ struct HGSSVisualAuditTests {
             let image = try #require(NSImage(contentsOf: url))
             #expect(image.size == NSSize(width: 40, height: 32))
         }
-        func label(_ title: String) -> some View {
-            HGSSMenuButtonLabel(title: title, icon: "hgss-menu-pokemon")
+        func label(_ title: String, notices: [String] = []) -> some View {
+            HGSSMenuButtonLabel(title: title, icon: "hgss-menu-pokemon", notices: notices)
                 .foregroundStyle(.white).background(HGSS.darkGreen).environment(\.hgssAssetBundle, bundle)
         }
         let short = try render(label("포켓몬"), name: "menu-label-short", size: CGSize(width: 244, height: 44))
@@ -64,6 +64,13 @@ struct HGSSVisualAuditTests {
         let second = try #require(longIcon.dataProvider?.data) as Data
         #expect(first == second)
         #expect(Set(first).count > 8)
+
+        let badged = try render(label("포켓몬", notices: ["기술 1"]), name: "menu-label-with-badge",
+            size: CGSize(width: 244, height: 44))
+        let titleBounds = CGRect(x: 40, y: 0, width: 78, height: 44)
+        let plainTitle = try #require(short.cropping(to: titleBounds)?.dataProvider?.data) as Data
+        let badgedTitle = try #require(badged.cropping(to: titleBounds)?.dataProvider?.data) as Data
+        #expect(plainTitle == badgedTitle)
     }
 
     @Test func pvpBattleAndRestoredResultRenderOffscreen() throws {

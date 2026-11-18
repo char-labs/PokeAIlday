@@ -16,15 +16,16 @@ struct HGSSNicknameQuestion<Sprite: View>: View {
             Spacer()
             HStack(alignment: .bottom, spacing: 12) {
                 Text(L10n.t("{pokemon}에게 닉네임을 붙이겠습니까?", ["pokemon": name]))
-                    .font(HGSS.text())
-                    .foregroundStyle(HGSS.ink)
-                    .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
-                    .padding(12)
+                    .hgssDialogue().lineLimit(2).minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
+                    .padding(.horizontal, 24).padding(.vertical, 16)
                     .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
                     .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
                 VStack(spacing: HGSS.Metrics.inset) {
                     ForEach(Array([L10n.t("예"), L10n.t("아니요")].enumerated()), id: \.offset) { index, title in
-                        Button { index == 0 ? onYes() : onNo() } label: { Text(title).frame(maxWidth: .infinity) }
+                        Button { index == 0 ? onYes() : onNo() } label: {
+                            Text(title).frame(maxWidth: .infinity)
+                        }
                             .buttonStyle(HGSSButtonStyle(selected: index == cursor))
                             .onHover { if $0 { cursor = index } }
                             .accessibilityAddTraits(index == cursor ? .isSelected : [])

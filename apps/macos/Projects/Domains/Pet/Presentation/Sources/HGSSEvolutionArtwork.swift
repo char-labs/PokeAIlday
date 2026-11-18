@@ -36,7 +36,6 @@ final class HGSSEvolutionArtwork {
     let background: NSImage?
     let messageWindow: NSImage?
     let messageForeground: Color
-    let messageShadow: Color
     /// Frames from the alternation's start until every emitter is gone.
     let swirlLength: Int
     /// Frames emitter 12 stays active.
@@ -61,7 +60,6 @@ final class HGSSEvolutionArtwork {
             return Color(red: Double(rgb[0]) / 255, green: Double(rgb[1]) / 255, blue: Double(rgb[2]) / 255)
         }
         messageForeground = color("messageForeground", fallback: HGSS.ink)
-        messageShadow = color("messageShadow", fallback: .gray)
         guard let program = manifest?.program, manifest?.version == 1,
               program.emitters.indices.contains(Self.finaleEmitter) else {
             programs = [:]; particles = nil

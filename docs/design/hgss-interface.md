@@ -10,8 +10,8 @@ uses original project artwork and authored motion.
 
 Main-menu buttons use the bundled HGSS menu sprites (`Resources/MenuUIIcons`) instead of SF Symbols.
 The shared `HGSSMenuButtonLabel` reserves a 40×32 icon slot at the leading edge, followed by a 12pt gap
-and leading-aligned text. The same sprite is used in the dynamic menu heading. Title length and hover
-selection do not move the icon. Pokémon, Bag and Account use original menu objects; Battle and Shop
+and leading-aligned text. Menu rows are 50pt high with 18pt labels and 14pt badges. The same sprite is used in the 20pt dynamic menu heading. All three use the intermediate dialogue weight. Title length and hover
+selection do not move the icon. Notification badges leave the 12pt icon-to-title gap in place. Pokémon, Bag and Account use original menu objects; Battle and Shop
 adapt the original battle-items/items pocket glyphs, while Badges shares the Trainer Card icon.
 Import provenance and hashes are recorded in `ASSET_SOURCES.md` and the icon manifest.
 
@@ -51,9 +51,10 @@ Corners use 2pt orthogonal steps rather than smooth arcs. Preserve dimensions, r
 
 ## Typography and pixels
 
-- Body/item names: Galmuri11-Regular 22pt (11×2).
-- Secondary quantities/prices: Galmuri9-Regular 18pt (9×2).
-- Blue game buttons: 22pt lettering, minimum 44pt height, stepped border and two flat blue highlight bands.
+- Body: Galmuri11-Regular 22pt (11×2). Bag and shop item names and descriptions use the 20pt dialogue style.
+- Bag quantities and page counts use the compact 18pt style. Other secondary quantities and prices use Galmuri9-Regular 18pt (9×2).
+- Dialogue body and confirmation answers use Galmuri11 Regular at 20pt with a light same-color overlay for an intermediate weight. Compact prompt bars use the same weight at 18pt and can wrap longer messages. Lines align to a common leading edge with 4pt additional line spacing. Battle and move-learning dialogue share the same frame and text insets. Keep a fixed marker slot in the move-learning answer list so selection leaves both labels in place. The move-replacement screen uses the same intermediate weight for its 20pt move names and return label, 18pt PP, move details, and type badges. Type badges and move names share a 30pt row with a 12pt gap. Each 68×24pt type badge is centered with 3pt of space above and below its frame. Damage-category artwork uses a 48×24pt frame centered in its 30pt cell.
+- Framed game buttons: 20pt dialogue lettering, minimum 44pt height, stepped border and two flat highlight bands. Menu entry, menu return, and party context buttons use a 48pt minimum.
 - Item assets: source 30×30 pixels displayed in a 60×60pt box with nearest-neighbor interpolation. Do not reintroduce the former 40pt scaling (4/3), which gave pixels unequal widths.
 - Separate primary item name and secondary quantity/price; center the second line within the text pane, matching the reference's hierarchy.
 - The original font and party miniature sprites have not been imported. Existing Pokémon battle sprites and Korean font substitutions remain explicit differences.

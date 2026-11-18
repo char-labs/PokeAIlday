@@ -13,6 +13,8 @@ enum HGSS {
     enum Metrics {
         static let canvas = CGSize(width: ds(256), height: ds(192))
         static let inset = ds(2)
+        static let buttonHeight = ds(22)
+        static let menuButtonHeight = ds(24)
         static let gap = ds(4)
         static let itemHeader = ds(32)
         static let itemSlot = ds(36)
@@ -37,6 +39,7 @@ enum HGSS {
     static let ink = Color(red: 0.20, green: 0.24, blue: 0.25)
     static let aqua = Color(red: 0.55, green: 0.86, blue: 0.87)
     static let green = Color(red: 0.00, green: 0.57, blue: 0.23)
+    static let menuGreen = Color(red: 0.06, green: 0.51, blue: 0.31)
     static let darkGreen = Color(red: 0.00, green: 0.40, blue: 0.15)
     static let selectedGreen = Color(red: 0.11, green: 0.80, blue: 0.25)
     static let coral = Color(red: 0.96, green: 0.37, blue: 0.34)
@@ -70,6 +73,20 @@ enum HGSS {
     }
 }
 
+extension View {
+    func hgssMediumText(size: CGFloat, ink: Color) -> some View {
+        font(HGSS.font(size))
+            .foregroundStyle(ink)
+            // The bundled font has no Medium face, so soften the added stroke.
+            .shadow(color: ink.opacity(0.85), radius: 0, x: 0.8)
+    }
+
+    func hgssDialogue(ink: Color = HGSS.ink, compact: Bool = false) -> some View {
+        hgssMediumText(size: compact ? HGSS.ds(9) : HGSS.ds(10), ink: ink)
+            .multilineTextAlignment(.leading).lineSpacing(HGSS.ds(2))
+    }
+}
+
 private struct HGSSAssetBundleKey: EnvironmentKey {
     static let defaultValue = Bundle.main
 }
@@ -83,16 +100,16 @@ extension EnvironmentValues {
 
 struct HGSSButtonStyle: ButtonStyle {
     var selected = false
+    var minimumHeight = HGSS.Metrics.buttonHeight
     @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(HGSS.text())
+            .hgssDialogue(ink: isEnabled ? .white : HGSS.ink)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 8).padding(.vertical, 5)
-            .frame(minHeight: HGSS.ds(22))
+            .frame(minHeight: minimumHeight)
             .contentShape(Rectangle())
-            .foregroundStyle(isEnabled ? Color.white : HGSS.ink)
             .background {
                 HGSSFrame().fill(!isEnabled ? HGSS.slate : selected ? HGSS.coral : Color(red: 0.05, green: 0.31, blue: 0.73))
                     .overlay(alignment: .top) { Color.white.opacity(0.2).frame(height: HGSS.ds(10)).padding(3) }
@@ -154,15 +171,17 @@ struct HGSSBallMark: View {
 struct HGSSPromptBar: View {
     let text: String
     var backSelected = false
+    var buttonHeight = HGSS.Metrics.buttonHeight
     let onBack: () -> Void
     var body: some View {
         HStack(spacing: HGSS.Metrics.gap) {
-            Text(text).font(HGSS.text(.secondary)).foregroundStyle(HGSS.ink)
-                .frame(maxWidth: .infinity, minHeight: HGSS.ds(22), alignment: .leading)
+            Text(text).hgssDialogue(compact: true).minimumScaleFactor(0.75)
+                .padding(.vertical, HGSS.Metrics.inset)
+                .frame(maxWidth: .infinity, minHeight: buttonHeight, alignment: .leading)
                 .padding(.horizontal, HGSS.Metrics.gap)
                 .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
                 .overlay { HGSSFrame().stroke(Color(red: 0.91, green: 0.64, blue: 0.03), lineWidth: 4) }
-            Button(L10n.t("돌아가기"), action: onBack).buttonStyle(HGSSButtonStyle(selected: backSelected))
+            Button(L10n.t("돌아가기"), action: onBack).buttonStyle(HGSSButtonStyle(selected: backSelected, minimumHeight: buttonHeight))
                 .accessibilityValue(backSelected ? L10n.t("선택됨") : "")
         }
     }
