@@ -55,3 +55,4 @@
 
 - [프렌들리숍 방향키 이동](2026-11-12-friendly-shop-keyboard-grid.md) — `docs/specs/2026-11-12-friendly-shop-keyboard-grid.md`에서 이동. 현재 진입점은 [macOS 조작 가이드](../../guides/macos-controls.md)와 [HGSS 디자인](../../design/hgss-interface.md).
 - [로컬 야생 이로치](2026-11-18-local-wild-shiny.md) — `docs/specs/2026-11-18-local-wild-shiny.md`에서 이동. 현재 규칙은 [야생 조우 확률](../../domain/battle/hgss-probability-policy.md#야생-조우)과 [로컬 모험](../../domain/local-single-player.md)에 기록했다.
+- [데스크톱 미니 펫](2026-11-18-mini-desktop-pet.md) — `docs/specs/2026-11-18-mini-desktop-pet.md`에서 이동. 입력과 표시 계약은 [macOS 조작 가이드](../../guides/macos-controls.md#공통-조작)에 기록했다.
