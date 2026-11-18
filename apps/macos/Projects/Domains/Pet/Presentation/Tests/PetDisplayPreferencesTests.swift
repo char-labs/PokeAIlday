@@ -63,11 +63,25 @@ struct PetDisplayPreferencesTests {
             let second = layout.encounterOrigin(columnTops: short)
             #expect(second.x < first.x && second.y > first.y)
             #expect(second.x >= 0 && second.x + HGSSFieldExclamation.side <= layout.surface.width)
+            #expect(layout.evolutionAlertScale == (mini ? 0.7 : 1))
             let firstBubble = layout.evolutionAnchor(columnTops: tall)
             let secondBubble = layout.evolutionAnchor(columnTops: short)
             #expect(secondBubble.y > firstBubble.y && secondBubble.x <= firstBubble.x)
             #expect(firstBubble.y >= 6)
             #expect(layout.nameplate.top + layout.nameplateHeight <= layout.surface.height - PetNameplate.bottomMargin)
+        }
+    }
+
+    @Test func topPaddingFollowsVisibleContentAtEachZoom() {
+        let columns = (10...23).map { CGPoint(x: CGFloat($0), y: 8) }
+        for mini in [false, true] {
+            let layout = DesktopPetLayout(mini: mini, imageSize: CGSize(width: 32, height: 32),
+                imageScale: 0.75, footRow: 28, nameplateHeight: 15)
+            let padding = layout.topContentInset(columnTops: columns, alertTop: nil, zoom: 1)
+            let alert = layout.encounterOrigin(columnTops: columns).y
+            #expect(padding > alert)
+            #expect(layout.topContentInset(columnTops: columns, alertTop: nil, zoom: 3) == padding * 3)
+            #expect(layout.topContentInset(columnTops: columns, alertTop: alert, zoom: 3) == alert * 3)
         }
     }
 

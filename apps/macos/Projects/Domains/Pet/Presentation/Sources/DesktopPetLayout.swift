@@ -45,18 +45,27 @@ struct DesktopPetLayout {
                 y: spriteCenterY + (point.y - imageSize.height / 2) * fit)
     }
 
+    func topContentInset(columnTops: [CGPoint], alertTop: CGFloat?, zoom: CGFloat) -> CGFloat {
+        let head = columnTops.map { pointOnSurface($0).y }.min() ?? (spriteCenterY - canvas.height / 2)
+        // Reserve room for the pet's bounce and tilt, even while it is idle.
+        let petTop = max(0, head - (mini ? 5 : 10))
+        return min(petTop, alertTop ?? petTop) * zoom
+    }
+
     func encounterOrigin(columnTops: [CGPoint]) -> CGPoint {
         let pixel = columnTops.count > 1 ? columnTops[1].x - columnTops[0].x : 1
         return HGSSFieldExclamation.origin(silhouette: columnTops.map(pointOnSurface),
                                           columnWidth: max(1, pixel) * fit, surfaceWidth: surface.width, gap: 9)
     }
 
+    var evolutionAlertScale: CGFloat { mini ? 0.7 : 1 }
+
     /// The bubble's top and right edges. Keep enough room for the localized text on narrow sprites.
     func evolutionAnchor(columnTops: [CGPoint]) -> CGPoint {
         let pixels = columnTops.map(pointOnSurface)
         let head = pixels.map(\.y).min() ?? (spriteCenterY - canvas.height / 2)
         let right = pixels.last?.x ?? (surface.width + canvas.width) / 2
-        return CGPoint(x: min(surface.width - 6, max(64, right + 12)),
-                       y: max(6, (head - 28).rounded(.down)))
+        return CGPoint(x: min(surface.width - 6, max(64 * evolutionAlertScale, right + 12 * evolutionAlertScale)),
+                       y: max(6, (head - 28 * evolutionAlertScale).rounded(.down)))
     }
 }

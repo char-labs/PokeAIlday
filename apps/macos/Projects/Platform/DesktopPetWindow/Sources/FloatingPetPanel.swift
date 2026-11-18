@@ -10,6 +10,35 @@ public final class FloatingPetPanel: NSPanel {
     private var mouseDown: (pointer: CGPoint, origin: CGPoint)?
     private var isDragging = false
 
+    /// Top padding above the visible pet and its current alerts, in window points.
+    public var topContentInset: CGFloat = 0 {
+        didSet {
+            guard let screen = screen ?? NSScreen.main else { return }
+            let origin = limitTop(frame.origin, size: frame.size, on: screen)
+            if origin != frame.origin { setFrameOrigin(origin) }
+        }
+    }
+
+    public func positioningArea(on screen: NSScreen) -> CGRect {
+        var area = screen.visibleFrame
+        if topContentInset > 0 {
+            let menuBarOverlap = min(12, max(0, screen.frame.maxY - area.maxY))
+            area.size.height += topContentInset + menuBarOverlap
+        }
+        return area
+    }
+
+    public override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        var constrained = super.constrainFrameRect(frameRect, to: screen)
+        // AppKit can omit the screen when moving a visible window across displays.
+        let center = CGPoint(x: frameRect.midX, y: frameRect.midY)
+        let destination = screen ?? NSScreen.screens.first { $0.frame.contains(center) } ?? self.screen
+        if let destination {
+            constrained.origin.y = max(constrained.minY, limitTop(frameRect.origin, size: frameRect.size, on: destination).y)
+        }
+        return constrained
+    }
+
     public init<Content: View>(content: Content) {
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 112, height: 112),
@@ -46,7 +75,9 @@ public final class FloatingPetPanel: NSPanel {
                 let dy = pointer.y - mouseDown.pointer.y
                 if isDragging || (event.type == .leftMouseDragged && hypot(dx, dy) >= 5) {
                     isDragging = true
-                    setFrameOrigin(CGPoint(x: mouseDown.origin.x + dx, y: mouseDown.origin.y + dy))
+                    let desired = CGPoint(x: mouseDown.origin.x + dx, y: mouseDown.origin.y + dy)
+                    let destination = NSScreen.screens.first { $0.frame.contains(pointer) } ?? screen
+                    setFrameOrigin(destination.map { limitTop(desired, size: frame.size, on: $0) } ?? desired)
                 }
             }
             if event.type == .leftMouseUp {
@@ -60,5 +91,9 @@ public final class FloatingPetPanel: NSPanel {
 
     private func screenPoint(for event: NSEvent) -> CGPoint {
         event.cgEvent?.unflippedLocation ?? convertPoint(toScreen: event.locationInWindow)
+    }
+
+    private func limitTop(_ origin: CGPoint, size: CGSize, on screen: NSScreen) -> CGPoint {
+        CGPoint(x: origin.x, y: min(origin.y, positioningArea(on: screen).maxY - size.height))
     }
 }

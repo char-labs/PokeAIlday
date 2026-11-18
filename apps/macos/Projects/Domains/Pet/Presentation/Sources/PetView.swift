@@ -49,6 +49,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private let sprite: (String) -> NSImage?
     private let menuIcon: (String) -> NSImage?
     private let spriteMetrics: (String) -> SpriteDisplayMetrics?
+    private let onTopContentInsetChange: (CGFloat) -> Void
     @State private var showsStatus = false
     @State private var statusOpenedByUser = false
     @State private var showsMainMenu = false
@@ -134,7 +135,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         menuIcon: @escaping (String) -> NSImage? = { _ in nil },
         updateState: AppUpdateDisplayState = .init(),
         onCheckUpdates: @escaping (Bool) -> Void = { _ in },
-        onInstallUpdate: @escaping () -> Void = {}, onDismissUpdate: @escaping () -> Void = {}, onCancelUpdate: @escaping () -> Void = {}
+        onInstallUpdate: @escaping () -> Void = {}, onDismissUpdate: @escaping () -> Void = {}, onCancelUpdate: @escaping () -> Void = {},
+        onTopContentInsetChange: @escaping (CGFloat) -> Void = { _ in }
     ) {
         _store = ObservedObject(wrappedValue: tokenUsageStore)
         self.updateState = updateState; self.onCheckUpdates = onCheckUpdates
@@ -142,6 +144,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         self.sprite = sprite
         self.menuIcon = menuIcon
         self.spriteMetrics = spriteMetrics
+        self.onTopContentInsetChange = onTopContentInsetChange
     }
 
     private var petSurface: some View {
@@ -150,9 +153,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         let scaled = PetSurfaceMetrics.size(hasPokemon: hasPokemon, scale: petScale, mini: usesMiniPet)
         return ZStack(alignment: .center) {
             if let pet = store.game.active {
-                desktopPet(pet)
+                desktopPet(pet, zoom: scaled.width / surface.width)
             } else {
                 StarterInvitationView()
+                    .onAppear { onTopContentInsetChange(0) }
             }
         }
         .frame(width: surface.width, height: surface.height)
@@ -171,7 +175,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 Toggle(L10n.t("경험치 표시"), isOn: $showsPetExperience)
                 Divider()
             }
-            Button(L10n.t("앱 종료")) { NSApp.terminate(nil) }
+            Button(L10n.t("종료")) { NSApp.terminate(nil) }
         }
         .gesture(
             DragGesture(minimumDistance: 5)
@@ -389,7 +393,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
     }
 
-    private func desktopPet(_ pet: GamePokemon) -> some View {
+    private func desktopPet(_ pet: GamePokemon, zoom: CGFloat) -> some View {
         let icon = usesMiniPet ? menuIcon(pet.name) : nil
         let regular = sprite(pet.name)
         let image = icon ?? regular
@@ -409,6 +413,12 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             nameplateHeight: PetNameplate.height(showsName: showsPetName, showsExperience: showsPetExperience))
         let effectScale: CGFloat = usesMiniPet ? 0.5 : 1
         let effectY = PetSurfaceMetrics.alertHeadroom / 2
+        let columns = image.map(HGSSBattleSpriteStore.columnTops) ?? []
+        let evolution = pet.hp > 0 && pet.progression.pendingEvolution != nil && !awaitsLevelUpDialogue(pet.id)
+            ? layout.evolutionAnchor(columnTops: columns) : nil
+        let encounter = pet.hp > 0 && evolution == nil && store.game.pendingEncounter != nil
+            ? layout.encounterOrigin(columnTops: columns) : nil
+        let topInset = layout.topContentInset(columnTops: columns, alertTop: evolution?.y ?? encounter?.y, zoom: zoom)
         return ZStack {
             if showsPetCompletionEffect, pet.hp > 0 {
                 Circle().fill(.white.opacity(0.85))
@@ -431,19 +441,19 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                     .scaleEffect(effectScale)
                     .offset(x: 32 * effectScale, y: effectY - 32 * effectScale)
             }
-            if pet.hp > 0, pet.progression.pendingEvolution != nil, !awaitsLevelUpDialogue(pet.id) {
-                let anchor = layout.evolutionAnchor(columnTops: image.map(HGSSBattleSpriteStore.columnTops) ?? [])
+            if let anchor = evolution {
                 evolutionAlert
+                    .scaleEffect(layout.evolutionAlertScale, anchor: .topTrailing)
                     .frame(width: anchor.x, alignment: .trailing)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .offset(y: anchor.y)
-            } else if pet.hp > 0, store.game.pendingEncounter != nil {
-                let origin = layout.encounterOrigin(columnTops: image.map(HGSSBattleSpriteStore.columnTops) ?? [])
+            } else if let origin = encounter {
                 encounterAlert
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .offset(x: origin.x, y: origin.y)
             }
         }
+        .onChange(of: topInset, initial: true) { _, value in onTopContentInsetChange(value) }
     }
 
     private func desktopPetSprite(_ pet: GamePokemon, image: NSImage?, layout: DesktopPetLayout) -> some View {

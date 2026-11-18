@@ -122,7 +122,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                     self?.recordUpdateStarted()
                     self?.updates.install()
                 },
-                sprite: spriteLoader.image, metrics: spriteLoader.metrics, menuIcon: spriteLoader.menuIcon)
+                sprite: spriteLoader.image, metrics: spriteLoader.metrics, menuIcon: spriteLoader.menuIcon,
+                onTopContentInsetChange: { [weak self] in self?.petPanel?.topContentInset = $0 })
         )
         let preferenceChanges = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .map { _ in () }
@@ -146,12 +147,12 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                 let old = shownSize ?? panel.frame.size
                 shownSize = size
                 let current = CGRect(x: panel.frame.minX, y: panel.frame.maxY - old.height, width: old.width, height: old.height)
-                guard let visibleFrame = (panel.screen ?? NSScreen.main)?.visibleFrame else { return panel.setContentSize(size) }
-                panel.setFrame(PetDisplayPreferences.petFrame(current: current, size: size, visibleFrame: visibleFrame),
+                guard let screen = panel.screen ?? NSScreen.main else { return panel.setContentSize(size) }
+                panel.setFrame(PetDisplayPreferences.petFrame(current: current, size: size, visibleFrame: panel.positioningArea(on: screen)),
                                display: true)
             }
-        panel.orderFrontRegardless()
         petPanel = panel
+        panel.orderFrontRegardless()
     }
 
     @objc private func showExistingPet() {
@@ -177,10 +178,12 @@ private struct UpdateAwarePetView: View {
     let sprite: (String) -> NSImage?
     let metrics: (String) -> SpriteDisplayMetrics?
     let menuIcon: (String) -> NSImage?
+    let onTopContentInsetChange: (CGFloat) -> Void
     var body: some View {
         PetView(tokenUsageStore: store, sprite: sprite, spriteMetrics: metrics, menuIcon: menuIcon,
                 updateState: updates.state, onCheckUpdates: { force in Task { await updates.check(force: force) } },
-                onInstallUpdate: onInstall, onDismissUpdate: updates.dismiss, onCancelUpdate: updates.cancel)
+                onInstallUpdate: onInstall, onDismissUpdate: updates.dismiss, onCancelUpdate: updates.cancel,
+                onTopContentInsetChange: onTopContentInsetChange)
             .onReceive(updates.$state) { store.setAppUpdateBlocked($0.blocksGameplay) }
     }
 }

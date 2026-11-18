@@ -5,6 +5,36 @@ import Testing
 
 @MainActor
 struct FloatingPetPanelTests {
+    @Test func shownPetCanOverlapTheMenuBarWithinItsTopLimit() throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        let panel = FloatingPetPanel(content: Color.clear)
+        defer { panel.close() }
+        panel.setFrameOrigin(CGPoint(x: screen.frame.midX, y: screen.visibleFrame.minY + 32))
+        panel.topContentInset = 40
+        panel.orderFrontRegardless()
+        let overlap = min(12, screen.frame.maxY - screen.visibleFrame.maxY)
+        let x = panel.frame.midX
+        let top = CGDisplayBounds(CGMainDisplayID()).height
+
+        func send(_ type: CGEventType, y: CGFloat) throws {
+            let event = try #require(CGEvent(mouseEventSource: nil, mouseType: type,
+                mouseCursorPosition: CGPoint(x: x, y: top - y), mouseButton: .left))
+            panel.sendEvent(try #require(NSEvent(cgEvent: event)))
+        }
+
+        try send(.leftMouseDown, y: panel.frame.minY + 20)
+        try send(.leftMouseDragged, y: screen.frame.maxY - 2)
+        try send(.leftMouseUp, y: screen.frame.maxY - 2)
+        let expectedTop = screen.visibleFrame.maxY + overlap + 40
+        #expect(panel.frame.maxY == expectedTop)
+        let expectedFrame = CGRect(x: panel.frame.minX, y: expectedTop - panel.frame.height,
+                                   width: panel.frame.width, height: panel.frame.height)
+        #expect(panel.constrainFrameRect(expectedFrame, to: nil).maxY == expectedTop)
+        panel.topContentInset = 12
+        #expect(panel.frame.maxY == screen.visibleFrame.maxY + overlap + 12)
+    }
+
     @Test func dragKeepsMouseDownAnchorThroughReversalsAndRelease() throws {
         _ = NSApplication.shared
         let panel = FloatingPetPanel(content: Color.clear)
