@@ -7,4 +7,17 @@ public enum LocalGymPrizePolicy {
         let trainerClassFactor = badge == .earth ? 45 : 30
         return last.level * 4 * trainerClassFactor
     }
+
+    public static func technicalMachine(for badge: GymBadge) -> InventoryItem {
+        switch badge {
+        case .boulder: .tm80
+        case .cascade: .tm03
+        case .thunder: .tm34
+        case .rainbow: .tm19
+        case .soul: .tm06
+        case .marsh: .tm29
+        case .volcano: .tm50
+        case .earth: .tm26
+        }
+    }
 }

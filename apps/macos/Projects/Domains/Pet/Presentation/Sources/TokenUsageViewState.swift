@@ -74,6 +74,7 @@ public protocol TokenUsageViewState: ObservableObject {
     func acknowledgeBattlePresentation(_ id: UUID)
     func refreshLearnedMoves()
     func chooseLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int)
+    func teachMachine(_ item: InventoryItem, pokemonID: UUID, replacing slot: Int) -> Bool
     func signInAndSync() async
     func refreshDeviceSessions() async
     func revokeDeviceSession(_ id: UUID) async
@@ -124,6 +125,7 @@ public extension TokenUsageViewState {
     var localBattleSteps: [LocalBattleStep] { [] }
     func advanceLocalBattleDialogue() {}
     func chooseBattleLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {}
+    func teachMachine(_ item: InventoryItem, pokemonID: UUID, replacing slot: Int) -> Bool { false }
     var isLocalOnly: Bool { false }
     func exportLocalSave() {}
     func retryLocalSave() {}

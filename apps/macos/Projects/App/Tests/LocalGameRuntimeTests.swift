@@ -123,7 +123,7 @@ struct LocalGameRuntimeTests {
             }
         }
         #expect(store.game.battle == nil)
-        #expect(Array(pages.suffix(4)) == ["웅에게 승리했다!", GymBadge.boulder.victoryDialogue, "상금으로 1680원을 손에 넣었다!", "그레이배지를 받았다!"])
+        #expect(Array(pages.suffix(5)) == ["웅에게 승리했다!", GymBadge.boulder.victoryDialogue, "상금으로 1680원을 손에 넣었다!", "그레이배지를 받았다!", "TM80 스톤샤워를 받았다!"])
         #expect(store.game.gymBadgeTier == 1)
         #expect(store.game.money == 4680)
         #expect(store.battleFeedback == nil)

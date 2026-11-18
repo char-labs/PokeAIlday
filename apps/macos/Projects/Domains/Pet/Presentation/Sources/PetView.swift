@@ -50,6 +50,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private let menuIcon: (String) -> NSImage?
     private let spriteMetrics: (String) -> SpriteDisplayMetrics?
     private let onTopContentInsetChange: (CGFloat) -> Void
+    private let previewsMachineTypes: Bool
     @State private var showsStatus = false
     @State private var statusOpenedByUser = false
     @State private var showsMainMenu = false
@@ -146,6 +147,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         self.menuIcon = menuIcon
         self.spriteMetrics = spriteMetrics
         self.onTopContentInsetChange = onTopContentInsetChange
+        #if DEBUG
+        previewsMachineTypes = CommandLine.arguments.contains("--preview-tm-types")
+        #else
+        previewsMachineTypes = false
+        #endif
     }
 
     private var petSurface: some View {
@@ -213,6 +219,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private var battleObservedSurface: some View {
         petSurface
         .onAppear {
+            if previewsMachineTypes && store.isLocalOnly {
+                bagCategory = .technicalMachines
+                destination = .bag
+                showsMainMenu = false
+                showsStatus = true
+                return
+            }
             if store.game.active == nil { showsStatus = true }
             if store.game.pokemon.isEmpty { openStarterSelection() }
             if !store.localBattleSteps.isEmpty {
@@ -603,7 +616,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
               .padding(12)
               Spacer(minLength: 0)
             } else if let item = selectedRecoveryItem, !usesBattleCanvas {
-                recoverySelection(item).frame(width: 512, height: 384)
+                if item.category == .technicalMachines {
+                    MachineTeachingPanel(item: item, party: store.game.pokemon,
+                        canUse: store.game.inventory.quantity(of: item) > 0 && store.game.battle == nil && store.canPresentMoveLearning,
+                        icon: { AnyView(menuIconView($0.name, size: 32)) }, onBack: { selectedRecoveryItem = nil },
+                        onTeach: { store.teachMachine(item, pokemonID: $0, replacing: $1) })
+                } else {
+                    recoverySelection(item).frame(width: 512, height: 384)
+                }
             } else if usesStorageCanvas {
                 storageContent
             } else if usesSummaryCanvas {
@@ -617,10 +637,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 }
                 .overlay(alignment: .topTrailing) {
                     if !usesBattleCanvas {
-                    HStack {
+                        // Fixed slot: centred on the bag's pocket-icon row and flush with the item grid's right edge.
                         Button(L10n.t("메뉴")) { showsMainMenu = true }
-                    }
-                    .padding(8)
+                            .buttonStyle(HGSSButtonStyle(minimumHeight: HGSS.Metrics.menuButtonHeight))
+                            .frame(height: HGSS.Metrics.itemHeader)
+                            .padding(HGSS.Metrics.inset)
                     }
                 }
             } else {
@@ -2035,12 +2056,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var battleInventory: some View {
-        HGSSItemBrowser(categories: InventoryCategory.bagPockets, category: $bagCategory,
-            entries: store.game.inventory.bagItems(in: bagCategory).map { item in
+        let categories = InventoryCategory.battleBagPockets
+        let category = categories.contains(bagCategory) ? bagCategory : .medicine
+        return HGSSItemBrowser(categories: categories, category: Binding(get: { category }, set: { bagCategory = $0 }),
+            entries: store.game.inventory.bagItems(in: category).map { item in
                 .init(item: item, detail: "×\(store.game.inventory.quantity(of: item))",
                     explanation: isGymBattle && item.category == .balls ? L10n.t("관장 포켓몬은 포획할 수 없습니다.") : item.effectDescription,
                     actionTitle: L10n.t("사용한다"), canAct: item != .ppUp && !(item.category == .balls && (isGymBattle || store.game.battle?.awaitsPlayerSwitch == true)))
-            }, money: nil, notice: nil, emptyMessage: L10n.t("이 포켓에는 도구가 없습니다."), emptyAction: nil,
+            }, money: nil, notice: nil, emptyMessage: "", emptyAction: nil,
             onCancel: { battleMenu = "main" }) { item in
                 battleMenu = "main"
                 if item.category == .balls { store.throwBall(item) }
@@ -2154,7 +2177,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         let offers = store.isLocalOnly ? StoreCatalog.offers : store.serverStoreOffers.filter { $0.item != .ether && $0.item != .maxEther }
         let level = store.game.active?.progression.profile.level ?? 0
         return HGSSItemBrowser(
-            categories: InventoryCategory.allCases, category: $storeCategory,
+            categories: InventoryCategory.shopPockets, category: $storeCategory,
             entries: offers.map { offer in
                 let unlocked = offer.isUnlocked(badgeTier: store.game.gymBadgeTier, petLevel: level)
                 let isFull = store.isLocalOnly && store.game.inventory.quantity(of: offer.item) >= Inventory.maximumQuantity
@@ -2189,23 +2212,29 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private var bagContent: some View {
-        let categories = InventoryCategory.bagPockets.filter { !bagRecoveryOnly || $0 != .balls }
-        let category = bagRecoveryOnly && bagCategory == .balls ? InventoryCategory.medicine : bagCategory
+        let pockets = store.isLocalOnly ? InventoryCategory.bagPockets : InventoryCategory.battleBagPockets
+        let categories = bagRecoveryOnly ? [.medicine] : pockets
+        let category = categories.contains(bagCategory) ? bagCategory : .medicine
+        let isMachinePocket = category == .technicalMachines
+        let showsMachineSamples = isMachinePocket && previewsMachineTypes
+        let items = showsMachineSamples ? InventoryItem.technicalMachineTypeSamples : store.game.inventory.bagItems(in: category)
         return VStack(spacing: 4) {
             HGSSItemBrowser(
                 categories: categories,
                 category: Binding(get: { category }, set: { bagCategory = $0 }),
-                entries: store.game.inventory.bagItems(in: category).map { item in
-                    .init(item: item, detail: "×\(store.game.inventory.quantity(of: item))",
-                        explanation: item.effectDescription,
-                        actionTitle: item.category == .balls ? L10n.t("배틀용") : L10n.t("사용한다"),
+                entries: items.map { item in
+                    .init(item: item, detail: "×\(showsMachineSamples ? 1 : store.game.inventory.quantity(of: item))",
+                        explanation: item.technicalMachineMoveID.flatMap { id in
+                            MoveInformation.catalog.first { $0.id == id }?.localizedDescription
+                        } ?? item.effectDescription,
+                        actionTitle: isMachinePocket ? L10n.t("호환 확인") : item.category == .balls ? L10n.t("배틀용") : L10n.t("사용한다"),
                         canAct: item.category != .balls)
                 },
                 money: nil, notice: nil,
-                emptyMessage: L10n.t("이 포켓에는 도구가 없습니다. 프렌들리숍에서 구입할 수 있습니다."),
-                emptyAction: { destination = .store; storeCategory = category },
-                onCancel: { showsMainMenu = true }
-            ) { selectedRecoveryItem = $0 }
+                // An empty pocket shows only its empty slots, as in HGSS.
+                emptyMessage: "", emptyAction: nil,
+                onCancel: { showsMainMenu = true },
+                action: { selectedRecoveryItem = $0 }, showsBagInspector: !bagRecoveryOnly)
         }
     }
 

@@ -12,6 +12,150 @@ private final class HGSSAuditResources: NSObject {}
 @MainActor
 @Suite(.serialized)
 struct HGSSVisualAuditTests {
+    @Test func technicalMachinePreviewCoversEveryHGSSDiscTypeOnce() throws {
+        let samples = InventoryItem.technicalMachineTypeSamples
+        #expect(InventoryCategory.technicalMachines.displayName == "TM/HM")
+        #expect(samples.count == 17)
+        #expect(Set(samples.compactMap(\.technicalMachineType)) == [
+            "normal", "fire", "water", "electric", "grass", "ice", "fighting", "poison", "ground",
+            "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel",
+        ])
+        #expect(samples.contains(.tm29))
+        #expect(samples.allSatisfy { $0.bagPocket == .technicalMachines && $0.technicalMachineMoveID != nil })
+        let bundle = try resources()
+        for offset in stride(from: 0, to: samples.count, by: 6) {
+            let entries = samples.dropFirst(offset).prefix(6).map { item in
+                let description = MoveInformation.catalog.first { $0.id == item.technicalMachineMoveID }?.localizedDescription ?? ""
+                return HGSSItemBrowser.Entry(item: item, detail: "×1", explanation: description, actionTitle: "", canAct: false)
+            }
+            let browser = HGSSItemBrowser(categories: InventoryCategory.bagPockets, category: .constant(.technicalMachines),
+                entries: entries, money: nil, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
+                showsBagInspector: true)
+            try render(browser.environment(\.hgssAssetBundle, bundle), name: "tm-type-preview-\(offset / 6 + 1)")
+        }
+    }
+
+    @Test func machineTeachingRendersAFullPartyWithDifferentCompatibilityStates() throws {
+        let party = ["Squirtle", "Charmander", "Bulbasaur", "Pikachu", "Mew", "Psyduck"].map {
+            GamePokemon(species: $0, level: 5)
+        }
+        let view = MachineTeachingPanel(item: .tm03, party: party, canUse: false, icon: { _ in AnyView(Color.clear) },
+            onBack: {}, onTeach: { _, _ in false })
+        try render(view, name: "tm-teaching-compatibility")
+    }
+
+    @Test func technicalMachinePocketRendersEmptyAndWithHeldRewards() throws {
+        let bundle = try resources()
+        let held = [InventoryItem.tm03, .tm29, .tm06, .tm19, .tm34, .tm80].map {
+            HGSSItemBrowser.Entry(item: $0, detail: "×1", explanation: "", actionTitle: "", canAct: false)
+        }
+        for (name, entries) in [("tm-pocket-empty", []), ("tm-pocket-rewards", held)] {
+            let browser = HGSSItemBrowser(categories: InventoryCategory.bagPockets, category: .constant(.technicalMachines),
+                entries: entries, money: nil, notice: nil, emptyMessage: "",
+                emptyAction: nil, onCancel: {}, action: { _ in })
+            try render(browser.environment(\.hgssAssetBundle, bundle), name: name)
+        }
+    }
+
+    /// Original HGSS pocket icons and TM/HM discs (`scripts/export-hgss-bag-artwork.py`).
+    @Test func bagUsesTheOriginalPocketIconsAndMachineArtwork() throws {
+        let bundle = try resources()
+        for pocket in ["medicine", "balls", "machines"] {
+            for suffix in ["", "-selected"] {
+                let image = try #require(HGSSBagArtwork.image("bag-pocket-\(pocket)\(suffix)", in: bundle))
+                #expect(image.representations.first.map { [$0.pixelsWide, $0.pixelsHigh] } == [32, 32])
+            }
+        }
+        for item in InventoryItem.allCases where item.category == .technicalMachines {
+            let image = try #require(HGSSBagArtwork.image("item-\(item.rawValue)", in: bundle), "\(item)")
+            #expect(image.representations.first.map { [$0.pixelsWide, $0.pixelsHigh] } == [32, 32])
+        }
+        #expect(InventoryItem.tm03.technicalMachineNumber == 3 && InventoryItem.hm01.technicalMachineNumber == 1)
+        let held = [InventoryItem.tm03, .tm29, .tm91, .hm01, .hm03, .hm08].map {
+            HGSSItemBrowser.Entry(item: $0, detail: "×1", explanation: "", actionTitle: "", canAct: false)
+        }
+        for (name, inspector) in [("bag-original-tm-pocket", false), ("bag-original-tm-pocket-inspector", true)] {
+            let browser = HGSSItemBrowser(categories: InventoryCategory.bagPockets, category: .constant(.technicalMachines),
+                entries: held, money: nil, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
+                showsBagInspector: inspector)
+            try render(browser.environment(\.hgssAssetBundle, bundle), name: name)
+        }
+        let medicine = [InventoryItem.potion, .ether].map {
+            HGSSItemBrowser.Entry(item: $0, detail: "×3", explanation: "", actionTitle: "", canAct: true)
+        }
+        let browser = HGSSItemBrowser(categories: InventoryCategory.bagPockets, category: .constant(.medicine),
+            entries: medicine, money: nil, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
+            showsBagInspector: true)
+        try render(browser.environment(\.hgssAssetBundle, bundle), name: "bag-original-medicine-pocket")
+    }
+
+    @Test func machineDescriptionOnlyAppearsInTheOpenedDetail() throws {
+        func renderMachine(description: String, detailOpen: Bool, name: String) throws -> Data {
+            let browser = HGSSItemBrowser(categories: InventoryCategory.bagPockets, category: .constant(.technicalMachines),
+                entries: [.init(item: .tm02, detail: "×1", explanation: description, actionTitle: "호환 확인", canAct: true)],
+                money: nil, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
+                showsBagInspector: true, showsAction: detailOpen)
+            let image = try render(browser, name: name)
+            return try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+        }
+        let description = "날카로운 발톱으로 상대를 베어 공격한다."
+        let list = try renderMachine(description: description, detailOpen: false, name: "tm-list-without-description")
+        let emptyList = try renderMachine(description: "", detailOpen: false, name: "tm-list-description-control")
+        let detail = try renderMachine(description: description, detailOpen: true, name: "tm-opened-detail")
+        let emptyDetail = try renderMachine(description: "", detailOpen: true, name: "tm-opened-detail-control")
+        #expect(list == emptyList)
+        #expect(detail != emptyDetail)
+    }
+
+    @Test func technicalMachineDiscsUseTheColorOfTheTaughtMove() throws {
+        func sample(_ view: some View) throws -> NSColor {
+            let image = try #require(ImageRenderer(content: view.frame(width: 32, height: 32)).cgImage)
+            let pixel = NSBitmapImageRep(cgImage: image).colorAt(x: 18, y: 6)
+            return try #require(pixel?.usingColorSpace(.sRGB))
+        }
+        func renderDisc(_ item: InventoryItem) throws -> NSColor {
+            try sample(TechnicalMachineIcon(item: item))
+        }
+        func renderSwatch(red: Double, green: Double, blue: Double) throws -> NSColor {
+            try sample(Canvas { context, size in
+                context.fill(Path(CGRect(origin: .zero, size: size)),
+                    with: .color(Color(.sRGB, red: red / 255, green: green / 255, blue: blue / 255)))
+            })
+        }
+        let water = try renderDisc(.tm03)
+        let psychic = try renderDisc(.tm29)
+        let earlierPsychic = try renderDisc(.tm48)
+        #expect(water == (try renderSwatch(red: 165, green: 206, blue: 247)))
+        #expect(psychic == (try renderSwatch(red: 255, green: 214, blue: 206)))
+        #expect(water != psychic)
+        #expect(psychic == earlierPsychic)
+        #expect(water == (try renderDisc(.hm03)))
+    }
+
+    @Test func machineIconsKeepSeventeenTypeVariantsAndDistinguishHiddenMachines() throws {
+        func fingerprint(_ item: InventoryItem, at size: CGFloat) throws -> Data {
+            let view = TechnicalMachineIcon(item: item).frame(width: size, height: size)
+            let image = try #require(ImageRenderer(content: view).cgImage)
+            return try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+        }
+        for size: CGFloat in [32, 42, 44] {
+            let variants = try InventoryItem.technicalMachineTypeSamples.map { try fingerprint($0, at: size) }
+            #expect(Set(variants).count == 17)
+            #expect(try fingerprint(.tm03, at: size) != fingerprint(.hm03, at: size))
+            #expect(try fingerprint(.tm29, at: size) == fingerprint(.tm48, at: size))
+        }
+        let machines: [InventoryItem] = [.tm03, .hm03, .tm29, .tm48]
+        try render(HStack(spacing: 12) {
+            ForEach(machines) { item in
+                VStack(spacing: 6) {
+                    TechnicalMachineIcon(item: item).frame(width: 42, height: 42)
+                    Text(item.rawValue.uppercased()).font(HGSS.font(16))
+                }
+            }
+        }.foregroundStyle(HGSS.ink).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(HGSS.paper), name: "tm-hm-disc-comparison", size: CGSize(width: 284, height: 96))
+    }
+
     @Test func originalPartyNumbersPreserveFixedDigitSpacing() throws {
         let bundle = try resources()
         for name in (0...9).map(String.init) + ["slash", "level"] {
@@ -443,7 +587,7 @@ struct HGSSVisualAuditTests {
             let font = CTFontCreateWithName(name as CFString, 22, nil)
             #expect(CTFontCopyPostScriptName(font) as String == name)
         }
-        for item in InventoryItem.allCases {
+        for item in InventoryItem.allCases where item.category != .technicalMachines {
             // Mapping is checked through the same sprite name production views use.
             let url = try #require(bundle.url(forResource: item.hgssSpriteName, withExtension: "png"))
             let image = try #require(NSImage(contentsOf: url))

@@ -553,7 +553,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         var known = pokemon[index].temporaryBattleForm?.moves ?? pokemon[index].moves
         if slot >= 0 {
             if known.count < 4 { known.append(move) }
-            else if known.indices.contains(slot) { known[slot] = move }
+            else if known.indices.contains(slot), MachineLearning.canForget(known[slot]) { known[slot] = move }
             else { return }
         }
         if var form = pokemon[index].temporaryBattleForm {
@@ -562,6 +562,30 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         } else { pokemon[index].moves = known }
         pokemon[index].learning = MoveLearningState(catalogVersion: state.catalogVersion, level: state.level,
             species: state.species, processed: state.processed + [moveID], pending: Array(state.pending.dropFirst()))
+    }
+
+    /// A machine and the changed move list are committed together by the local save.
+    @discardableResult
+    public mutating func teachMachine(_ item: InventoryItem, to pokemonID: UUID, replacing slot: Int) -> Bool {
+        guard !serverAuthority, isLocalCatalog, battle == nil, inventory.quantity(of: item) > 0,
+              let index = pokemon.firstIndex(where: { $0.id == pokemonID }),
+              MachineLearning.status(item, for: pokemon[index]) == .compatible,
+              let move = MachineLearning.move(item), let id = move.moveId else { return false }
+        var pet = pokemon[index]
+        if pet.moves.count < 4 {
+            guard slot == pet.moves.count else { return false }
+            pet.moves.append(move)
+        } else {
+            guard pet.moves.indices.contains(slot), MachineLearning.canForget(pet.moves[slot]) else { return false }
+            pet.moves[slot] = move
+        }
+        if let state = pet.learning, state.pending.contains(where: { $0.moveId == id }) {
+            pet.learning = MoveLearningState(catalogVersion: state.catalogVersion, level: state.level, species: state.species,
+                processed: state.processed + [id], pending: state.pending.filter { $0.moveId != id })
+        }
+        if !item.isHiddenMachine { inventory.consume(item) }
+        pokemon[index] = pet
+        return true
     }
 
     /// The Pokémon whose evolution scene plays next: those waiting to evolve, in party order.
@@ -848,7 +872,7 @@ extension TrainerGame {
             guard battle == nil, let value = item.flatMap(InventoryItem.init(rawValue:)) else { return }
             if !purchase(value, quantity: quantity) { message = L10n.t("잔액이 부족하거나 아직 구입할 수 없는 도구입니다.") }
         case "useItem":
-            guard let value = item.flatMap(InventoryItem.init(rawValue:)), value.category != .balls,
+            guard let value = item.flatMap(InventoryItem.init(rawValue:)), value.bagPocket == .medicine,
                   let index = pokemon.firstIndex(where: { $0.id == (pokemonID ?? activeID) }),
                   battle?.awaitsPlayerSwitch != true,
                   pokemon[index].localRecoveryReason(value, moveSlot: moveSlot) == nil,
@@ -1248,10 +1272,13 @@ extension TrainerGame {
             } else {
                 if let badge = gym.badge, applyGymBattleResult(.init(badge: badge, outcome: .victory, resolvedAt: now)) {
                     let prize = LocalGymPrizePolicy.amount(for: badge)
+                    let machine = LocalGymPrizePolicy.technicalMachine(for: badge)
                     money = min(Self.maximumMoney, money + prize)
+                    inventory.add(machine)
                     // HGSS BattleWin: trainer acknowledgement -> prize -> field badge dialogue.
                     // Korean payout wording checked against HGSS footage; omit the absent player name.
                     message = L10n.t("{leaderName}에게 승리했다!\n{victoryDialogue}\n상금으로 {prize}원을 손에 넣었다!\n{badge|을/를} 받았다!", ["leaderName": badge.leaderName, "victoryDialogue": badge.victoryDialogue, "prize": "\(prize)", "badge": badge.displayName])
+                    message += "\n" + L10n.t("{item|을/를} 받았다!", ["item": machine.displayName])
                 }
                 var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? 0)
                 for index in pokemon.indices { LocalAbilityLifecycle.pickup(&pokemon[index], random: &pickupRandom) }

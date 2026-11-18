@@ -43,6 +43,7 @@ enum LocalBattleCatalog {
     static let abilityMetadata: AbilityMetadata = load("local-ability-metadata")
     static let stats: Stats = load("local-species-v1")
     static let battle: Battle = load("local-battle-v1")
+    static let machineCompatibility: [String: Set<Int>] = load("local-hgss-machine-compatibility")
     static let encounters: Encounters = load("local-encounters-v1")
     static let abilities: Abilities = load("local-abilities-v1")
     static let supportedHandlers: Set<String> = ["advanced-support", "advanced-control", "advanced-damage", "escape", "ohko", "damage", "multi", "double", "stage", "ailment", "heal", "rest", "splash", "struggle", "fixed-20", "fixed-40", "fixed-level", "half-hp", "reset-stages", "self-faint",

@@ -14,7 +14,28 @@ public struct MoveInformation: Decodable, Identifiable, Sendable {
     public var localizedDescription: String {
         GameText.isTranslated() ? GameText.move(id: id)?.description ?? description : description
     }
-    public static let catalog = try! JSONDecoder().decode([MoveInformation].self, from: Data(json.utf8))
+    public static let catalog = try! JSONDecoder().decode([MoveInformation].self, from: Data(json.utf8)) + machineDescriptions
+
+    private static let machineDescriptions: [MoveInformation] = [
+        .init(id: 15, name: "풀베기", description: "날카로운 부분으로 상대를 베어 공격한다.", versionGroup: 10,
+              power: 50, accuracy: 95, pp: 30, type: "normal", damageClass: "physical"),
+        .init(id: 19, name: "공중날기", description: "첫 턴에 하늘로 올라가고 다음 턴에 내려와 공격한다.", versionGroup: 10,
+              power: 90, accuracy: 95, pp: 15, type: "flying", damageClass: "physical"),
+        .init(id: 57, name: "파도타기", description: "큰 파도를 일으켜 주변을 휩쓴다.", versionGroup: 10,
+              power: 95, accuracy: 100, pp: 15, type: "water", damageClass: "special"),
+        .init(id: 70, name: "괴력", description: "온몸에 힘을 모아 상대를 내리친다.", versionGroup: 10,
+              power: 80, accuracy: 100, pp: 15, type: "normal", damageClass: "physical"),
+        .init(id: 92, name: "맹독", description: "상대를 맹독 상태로 만든다. 턴이 지날수록 독 피해가 커진다.", versionGroup: 10,
+              power: 0, accuracy: 85, pp: 10, type: "poison", damageClass: "status"),
+        .init(id: 249, name: "바위깨기", description: "강하게 가격한다. 상대의 방어가 떨어질 수 있다.", versionGroup: 10,
+              power: 40, accuracy: 100, pp: 15, type: "fighting", damageClass: "physical"),
+        .init(id: 285, name: "스킬스왑", description: "사용자와 상대의 특성을 서로 바꾼다.", versionGroup: 10,
+              power: 0, accuracy: nil, pp: 10, type: "psychic", damageClass: "status"),
+        .init(id: 315, name: "오버히트", description: "강한 열을 내뿜어 공격한 뒤 자신의 특수공격이 두 단계 떨어진다.", versionGroup: 10,
+              power: 140, accuracy: 90, pp: 5, type: "fire", damageClass: "special"),
+        .init(id: 431, name: "락클라임", description: "몸을 던져 공격한다. 상대가 혼란에 빠질 수 있다.", versionGroup: 10,
+              power: 90, accuracy: 85, pp: 20, type: "normal", damageClass: "physical"),
+    ]
     public static func find(_ move: GameMove) -> MoveInformation? {
         let id = move.moveId ?? LocalMoveCatalog.data.moves.first(where: { $0.name == move.name })?.moveId
         return catalog.first { $0.id == id || $0.name == move.displayName }

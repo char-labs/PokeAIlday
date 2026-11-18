@@ -28,6 +28,9 @@ struct LocalGymPrizeTests {
 
     @Test func allEightFinalVictoriesPayOriginalClassFormulaOnce() throws {
         let amounts = [1680, 2520, 2880, 3480, 5160, 5160, 5640, 9000]
+        let machines: [InventoryItem] = [.tm80, .tm03, .tm34, .tm19, .tm06, .tm29, .tm50, .tm26]
+        let moves = [157, 352, 351, 202, 92, 94, 315, 89]
+        let types = ["rock", "water", "electric", "grass", "poison", "psychic", "fire", "ground"]
         for (index, badge) in GymBadge.allCases.enumerated() {
             var game = try fixture(badge: badge, cleared: Array(GymBadge.allCases.prefix(index)))
             let before = game.money
@@ -36,27 +39,50 @@ struct LocalGymPrizeTests {
             #expect(game.earnedGymBadges.last?.badge == badge)
             #expect(game.money == before + amounts[index])
             #expect(game.message.contains("상금으로 \(amounts[index])원을 손에 넣었다!"))
+            let machine = machines[index]
+            #expect(machine.technicalMachineMoveID == moves[index])
+            #expect(machine.technicalMachineType == types[index])
+            #expect(game.inventory.bagItems(in: .technicalMachines) == [machine])
+            #expect(game.inventory.quantity(of: machine) == 1)
+            #expect(game.message.contains(machine.displayName))
             let committed = game
             game.performLocalCommand("strike", item: "0")
-            #expect(game.money == committed.money)
-            #expect(try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game)).money == committed.money)
+            #expect(game == committed)
+            let restored = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
+            #expect(restored.money == committed.money)
+            #expect(restored.inventory.quantity(of: machine) == 1)
+            let used = game.useItem(machine)
+            #expect(!used && game == committed)
         }
+    }
+
+    @Test func previouslySavedSkillSwapRemainsItsOwnPsychicMachine() throws {
+        let data = Data(#"{"stacks":["tm48",1]}"#.utf8)
+        let saved = try JSONDecoder().decode(Inventory.self, from: data)
+        #expect(saved.bagItems(in: .technicalMachines) == [.tm48])
+        #expect(saved.quantity(of: .tm29) == 0)
+        #expect(InventoryItem.tm48.technicalMachineMoveID == 285)
+        #expect(InventoryItem.tm48.technicalMachineType == InventoryItem.tm29.technicalMachineType)
+        #expect(L10n.with(.korean) { InventoryItem.tm29.displayName == "TM29 사이코키네시스" })
     }
 
     @Test func intermediateDuplicateOutOfOrderAndForfeitDoNotPayPrize() throws {
         var intermediate = try fixture(badge: .boulder, cleared: [], intermediate: true)
         intermediate.performLocalCommand("strike", item: "0")
         #expect(intermediate.battle != nil && intermediate.money == 3000 && intermediate.earnedGymBadges.isEmpty)
+        #expect(intermediate.inventory.bagItems(in: .technicalMachines).isEmpty)
         for cleared in [[GymBadge.boulder], []] {
             var invalid = try fixture(badge: cleared.isEmpty ? .cascade : .boulder, cleared: cleared)
             invalid.performLocalCommand("strike", item: "0")
             #expect(invalid.money == 3000)
             #expect(!invalid.message.contains("상금으로"))
+            #expect(invalid.inventory.bagItems(in: .technicalMachines).isEmpty)
         }
         var forfeited = try fixture(badge: .boulder, cleared: [])
         forfeited.performLocalCommand("forfeitGym")
         #expect(forfeited.money <= 3000 && forfeited.earnedGymBadges.isEmpty)
         #expect(!forfeited.message.contains("원을 받았다!"))
+        #expect(forfeited.inventory.bagItems(in: .technicalMachines).isEmpty)
     }
 
     @Test func prizeDoesNotOverflowExistingSaveWalletCeiling() throws {
@@ -75,5 +101,6 @@ struct LocalGymPrizeTests {
         var historical = try fixture(badge: .cascade, cleared: [.boulder])
         historical.performLocalCommand("refreshLearning")
         #expect(historical.money == 3000)
+        #expect(historical.inventory.bagItems(in: .technicalMachines).isEmpty)
     }
 }

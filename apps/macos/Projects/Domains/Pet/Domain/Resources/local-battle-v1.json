@@ -2143,6 +2143,30 @@
       "critStage": 0
     },
     {
+      "id": 92,
+      "identifier": "toxic",
+      "name": "Toxic",
+      "displayName": "맹독",
+      "type": "poison",
+      "damageClass": "status",
+      "power": 0,
+      "pp": 10,
+      "accuracy": 85,
+      "priority": 0,
+      "effectId": 34,
+      "handler": "ailment",
+      "supported": true,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": "poison",
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
       "id": 93,
       "identifier": "confusion",
       "name": "Confusion",
@@ -6578,6 +6602,35 @@
       "drain": 0,
       "healing": 0,
       "critStage": 1
+    },
+    {
+      "id": 315,
+      "identifier": "overheat",
+      "name": "Overheat",
+      "displayName": "오버히트",
+      "type": "fire",
+      "damageClass": "special",
+      "power": 140,
+      "pp": 5,
+      "accuracy": 90,
+      "priority": 0,
+      "effectId": 205,
+      "handler": "damage",
+      "supported": true,
+      "statChanges": [
+        {
+          "stat": "special-attack",
+          "change": -2
+        }
+      ],
+      "statChance": 100,
+      "selfStats": true,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
     },
     {
       "id": 316,

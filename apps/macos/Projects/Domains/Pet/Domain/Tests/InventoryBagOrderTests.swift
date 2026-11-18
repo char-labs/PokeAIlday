@@ -5,9 +5,11 @@ import Testing
 struct InventoryBagOrderTests {
     @Test func theBagShowsPPItemsInTheRecoveryPocket() {
         let inventory = Inventory(stacks: [.pokeBall: 1, .potion: 1, .ether: 1, .ppUp: 1])
-        #expect(InventoryCategory.bagPockets == [.balls, .medicine])
+        #expect(InventoryCategory.bagPockets == [.medicine, .balls, .technicalMachines])
         #expect(Set(inventory.bagItems(in: .medicine)) == [.potion, .ether, .ppUp])
         #expect(inventory.bagItems(in: .balls) == [.pokeBall])
+        #expect(inventory.bagItems(in: .technicalMachines).isEmpty)
+        #expect(InventoryCategory.shopPockets == [.balls, .medicine, .pp])
     }
 
     @Test func theMostRecentlyObtainedItemComesFirst() {

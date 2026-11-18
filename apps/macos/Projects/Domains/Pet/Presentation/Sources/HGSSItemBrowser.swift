@@ -30,6 +30,7 @@ struct HGSSItemBrowser: View {
     let onCancel: () -> Void
     let action: (InventoryItem) -> Void
     var onPurchase: ((InventoryItem, Int) -> Void)? = nil
+    var showsBagInspector = false
     @State private var page = 0
     @State var quantity = 1
     @State var confirmingQuantity = false
@@ -47,7 +48,11 @@ struct HGSSItemBrowser: View {
     private var visible: [Entry] { Array(entries.dropFirst(currentPage * 6).prefix(6)) }
     private var selected: Entry? { visible.first { $0.id == selectedID } ?? visible.first }
     private var pocketColor: Color {
-        category == .balls ? HGSS.ballGold : HGSS.medicineOrange
+        switch category {
+        case .balls: HGSS.ballGold
+        case .technicalMachines: Color(red: 0.60, green: 0.81, blue: 0.76)
+        case .medicine, .pp: HGSS.medicineOrange
+        }
     }
 
     var body: some View {
@@ -87,9 +92,17 @@ struct HGSSItemBrowser: View {
     }
 
     /// Hand-drawn screen: the bag, and the shop when the original artwork is not bundled.
+    /// Gap between the header, grid and footer. The bag inspector spreads its spare canvas height evenly over both gaps.
+    private var rowGap: CGFloat {
+        guard showsBagInspector else { return 6 }
+        let used = HGSS.Metrics.itemHeader + 3 * slotHeight + 12 + 48 + 2 * HGSS.Metrics.inset
+        return (HGSS.Metrics.canvas.height - used) / 2
+    }
+
     private var classic: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
+            // HGSS pocket icons sit on a 32 DS px grid with no extra gap.
+            HStack(spacing: money == nil ? 0 : 6) {
                 if let money {
                     Text(L10n.t("소지금\n¥{money}", ["money": "\(money)"])).hgssDialogue(ink: .white)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -98,13 +111,7 @@ struct HGSSItemBrowser: View {
                     Button {
                         category = pocket
                     } label: {
-                        VStack(spacing: 0) {
-                            HGSSPocketIcon(isBall: pocket == .balls)
-                            Text(pocket.displayName).font(HGSS.text(.secondary))
-                        }
-                        .frame(width: 52, height: 56)
-                        .background(HGSSFrame().fill(category == pocket ? pocketColor : .white))
-                        .overlay { HGSSFrame().stroke(category == pocket ? HGSS.ink : HGSS.slate, lineWidth: 2) }
+                        pocketTab(pocket)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(L10n.t("{pocket} 포켓", ["pocket": pocket.displayName]))
@@ -114,25 +121,25 @@ struct HGSSItemBrowser: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, HGSS.Metrics.inset)
-            .frame(height: HGSS.Metrics.itemHeader)
-            .background(money == nil ? HGSS.paper : HGSS.slate, in: HGSSFrame(radius: HGSS.Radius.panel))
+            .frame(height: money == nil || !showsBagInspector ? HGSS.Metrics.itemHeader : 58)
+            .background { if money != nil { HGSS.slate.clipShape(HGSSFrame(radius: HGSS.Radius.panel)) } }
             .overlay { if money != nil { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.ink, lineWidth: 2) } }
 
-            Spacer().frame(height: HGSS.Metrics.gap)
-
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: HGSS.Metrics.gap), GridItem(.flexible(), spacing: HGSS.Metrics.gap)], spacing: HGSS.Metrics.gap) {
+            Spacer().frame(height: rowGap)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: HGSS.Metrics.gap), GridItem(.flexible(), spacing: HGSS.Metrics.gap)],
+                      spacing: showsBagInspector ? 6 : HGSS.Metrics.gap) {
                 ForEach(0..<6, id: \.self) { index in
                     if index < visible.count {
                         slot(visible[index])
                     } else {
                         HGSSFrame().stroke(.white.opacity(0.65), style: StrokeStyle(lineWidth: 2, dash: [3, 3]))
-                            .frame(height: HGSS.Metrics.itemSlot).accessibilityHidden(true)
+                            .frame(height: slotHeight).accessibilityHidden(true)
                     }
                 }
             }
-            .frame(height: HGSS.Metrics.itemGrid)
+            .frame(height: showsBagInspector ? 3 * slotHeight + 12 : HGSS.Metrics.itemGrid)
 
-            Spacer().frame(height: HGSS.ds(8))
+            Spacer().frame(height: showsBagInspector ? rowGap : HGSS.ds(8))
 
             HStack(spacing: 16) {
                 Button { changePage(-1) } label: { HGSSPageArrow(pointsRight: false) }
@@ -147,10 +154,11 @@ struct HGSSItemBrowser: View {
                     .accessibilityAddTraits(returnSelected ? .isSelected : [])
             }
             .buttonStyle(.plain)
-            .frame(height: HGSS.Metrics.itemFooter)
+            .frame(height: showsBagInspector ? 48 : HGSS.Metrics.itemFooter)
         }
         .padding(HGSS.Metrics.inset)
-        .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height)
+        // Top-anchored so the header row sits where the overlaid menu button expects it.
+        .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height, alignment: .top)
         .foregroundStyle(HGSS.ink)
         .background(money == nil ? pocketColor : HGSS.shopBlue)
         .disabled(actionVisible && !entries.isEmpty)
@@ -160,8 +168,8 @@ struct HGSSItemBrowser: View {
               VStack(alignment: .leading, spacing: HGSS.Metrics.gap) {
                 if let selected {
                     HStack {
-                        HGSSResourceSprite(name: selected.item.hgssSpriteName, size: 60)
-                        Text(selected.item.displayName).font(HGSS.text())
+                        itemIcon(selected.item)
+                        Text(selected.item.displayName).hgssDialogue()
                     }
                     Text(activeNotice ?? quantityPrompt(selected) ?? selected.explanation).hgssDialogue()
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -332,18 +340,26 @@ struct HGSSItemBrowser: View {
 
     private func slot(_ entry: Entry) -> some View {
         let isSelected = !returnSelected && selected?.id == entry.id
+        let typeLabel = entry.item.technicalMachineType.flatMap { PokemonTypeName.name(for: $0) }
+        let accessibilityDescription = [entry.item.displayName, typeLabel, entry.detail].compactMap { $0 }.joined(separator: ", ")
         return Button { open(entry) } label: {
             HStack(spacing: 4) {
-                HGSSResourceSprite(name: entry.item.hgssSpriteName, size: 60)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.item.displayName).font(HGSS.text()).lineLimit(1)
-                    Text(entry.detail).font(HGSS.text(.secondary)).lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .center)
+                itemIcon(entry.item)
+                if entry.item.category == .technicalMachines {
+                    machineLabel(entry)
+                } else if showsBagInspector {
+                    itemLabel(entry)
+                } else {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(entry.item.displayName).hgssDialogue().lineLimit(1)
+                        Text(entry.detail).hgssDialogue(compact: true).lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 6)
-            .frame(height: HGSS.Metrics.itemSlot)
+            .frame(height: slotHeight)
             .background {
                 HGSSFrame().fill(money == nil ? Color(white: 0.73) : HGSS.shopSlot)
                     .overlay(alignment: .top) { Color.white.frame(height: HGSS.ds(18)) }
@@ -353,8 +369,85 @@ struct HGSSItemBrowser: View {
             .overlay { if isSelected { HGSSFrame().stroke(.white, lineWidth: 1).padding(3) } }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(entry.item.displayName), \(entry.detail)")
+        .accessibilityLabel(accessibilityDescription)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// Every bag pocket shares the TM/HM plate; the opened item's dialogue carries its description.
+    private var slotHeight: CGFloat { showsBagInspector ? 76 : HGSS.Metrics.itemSlot }
+
+    /// HGSS pocket button: the original icon alone, coloured as open or closed.
+    @ViewBuilder private func pocketTab(_ pocket: InventoryCategory) -> some View {
+        let isOpen = category == pocket
+        if let name = pocket.bagArtworkName, let image = HGSSBagArtwork.image("bag-pocket-\(name)\(isOpen ? "-selected" : "")", in: assetBundle) {
+            HGSSBagArtwork.view(image)
+        } else {
+            Group {
+                if pocket == .technicalMachines { TechnicalMachineIcon().frame(width: 32, height: 32) }
+                else { HGSSPocketIcon(isBall: pocket == .balls) }
+            }
+            .frame(width: 60, height: 60)
+            .background(HGSSFrame().fill(isOpen ? pocketColor : .white))
+            .overlay { HGSSFrame().stroke(isOpen ? HGSS.ink : HGSS.slate, lineWidth: 2) }
+        }
+    }
+
+    /// HGSS TM/HM row (`BagApp_PrintItemNameAndMaybeQuantityOnWindow`): the move name, then "No." and
+    /// two digits with the quantity at x 48 for a TM, or the "HM" label and its digit without a quantity.
+    private func machineLabel(_ entry: Entry) -> some View {
+        let item = entry.item
+        let moveName = item.technicalMachineMoveID.map { MoveDisplayName.name(for: "", moveId: $0) } ?? item.displayName
+        let number = item.technicalMachineNumber ?? 0
+        let digits = number < 10 && item.isHiddenMachine ? [number] : [number / 10, number % 10]
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(moveName).hgssDialogue().lineLimit(1).minimumScaleFactor(0.7)
+                .frame(height: HGSS.ds(16), alignment: .leading)
+            HStack(alignment: .top, spacing: 0) {
+                HStack(alignment: .top, spacing: 0) {
+                    if item.isHiddenMachine {
+                        bagGlyph("bag-hm-label", fallback: "HM")
+                    } else {
+                        bagGlyph("bag-number-no", fallback: "No.").padding(.top, HGSS.ds(5))
+                    }
+                    ForEach(Array(digits.enumerated()), id: \.offset) { _, digit in
+                        bagGlyph("bag-digit-\(digit)", fallback: "\(digit)").padding(.top, HGSS.ds(5))
+                    }
+                }
+                .frame(width: HGSS.ds(48), alignment: .topLeading)
+                if !item.isHiddenMachine { Text(entry.detail).hgssDialogue(compact: true).lineLimit(1) }
+            }
+            .frame(height: HGSS.ds(16), alignment: .topLeading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// HGSS item row: the name on the white band, the quantity right-aligned on the grey band below,
+    /// on the same 16 DS px lines as `machineLabel`.
+    private func itemLabel(_ entry: Entry) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(entry.item.displayName).hgssDialogue().lineLimit(1).minimumScaleFactor(0.7)
+                .frame(height: HGSS.ds(16), alignment: .leading)
+            Text(entry.detail).hgssDialogue(compact: true).lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: HGSS.ds(16), alignment: .topTrailing)
+                .padding(.trailing, HGSS.ds(4))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func bagGlyph(_ name: String, fallback: String) -> some View {
+        if let image = HGSSBagArtwork.image(name, in: assetBundle) {
+            HGSSBagArtwork.view(image)
+        } else {
+            Text(fallback).hgssDialogue(compact: true)
+        }
+    }
+
+    @ViewBuilder private func itemIcon(_ item: InventoryItem) -> some View {
+        if item.category == .technicalMachines {
+            TechnicalMachineIcon(item: item).frame(width: 64, height: 64)
+        } else {
+            HGSSResourceSprite(name: item.hgssSpriteName, size: 60).frame(width: 64, height: 64)
+        }
     }
 
     /// Quantity box is shown while a purchasable shop entry is open and no result is pending.
@@ -500,7 +593,112 @@ struct HGSSResourceSprite: View {
     }
 }
 
+/// App-authored disc using highlight, body and accent swatches from the HGSS type palettes.
+struct TechnicalMachineIcon: View {
+    var item: InventoryItem? = nil
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.hgssAssetBundle) private var assetBundle
+
+    var body: some View {
+        if let item, let image = HGSSBagArtwork.image("item-\(item.rawValue)", in: assetBundle) {
+            Image(nsImage: image).resizable().interpolation(.none).scaledToFit().accessibilityHidden(true)
+        } else {
+            drawnDisc
+        }
+    }
+
+    // Item icon NCLR entries 398–413 and 610, using palette indices 14, 5 and 9.
+    private static let swatches: [String: (glint: UInt32, body: UInt32, accent: UInt32)] = [
+        "fighting": (0xFFEFE7, 0xEFB57B, 0xE77300),
+        "dragon": (0xE7F7FF, 0x9CC6FF, 0xFFB584),
+        "water": (0xEFF7F7, 0xA5CEF7, 0x4AA5EF),
+        "psychic": (0xFFF7F7, 0xFFD6CE, 0xFFADA5),
+        "normal": (0xFFFFFF, 0xE7E7E7, 0xC6C6C6),
+        "poison": (0xFFEFE7, 0xFFBD94, 0xB563DE),
+        "ice": (0xFFFFFF, 0xC6F7FF, 0x84D6EF),
+        "grass": (0xEFF7F7, 0xB5F7CE, 0x6BEFA5),
+        "fire": (0xFFEFDE, 0xFFCE84, 0xEFAD21),
+        "dark": (0xEFF7F7, 0xA5CECE, 0x529CA5),
+        "steel": (0xEFF7F7, 0xC6C6C6, 0x529CA5),
+        "electric": (0xFFFFDE, 0xFFE77B, 0xFFC600),
+        "ground": (0xFFFFDE, 0xFFFF7B, 0xDEC642),
+        "ghost": (0xFFEFFF, 0xE7BDF7, 0xB563DE),
+        "rock": (0xFFFFFF, 0xEFDEAD, 0xD6B542),
+        "flying": (0xF7F7FF, 0xADEFFF, 0xC6C6C6),
+        "bug": (0xEFF7F7, 0xD6F7B5, 0xA5EF6B),
+    ]
+
+    private static func color(_ rgb: UInt32, brightness: Double = 1) -> Color {
+        Color(.sRGB, red: Double((rgb >> 16) & 255) * brightness / 255,
+              green: Double((rgb >> 8) & 255) * brightness / 255,
+              blue: Double(rgb & 255) * brightness / 255)
+    }
+
+    /// Fallback for sources without the original artwork (public snapshots).
+    private var drawnDisc: some View {
+        Canvas { context, size in
+            let disc = [
+                "................",
+                ".....####.......",
+                "...##wggg##.....",
+                "..#wwgggggg#....",
+                ".#wgggggttgg#...",
+                ".#gggg##tggg#...",
+                ".#ggg#..#ggggr#.",
+                ".#ggg#..#ggggr#.",
+                ".#rggg##ggggtr#.",
+                "..#rgggggggttr#.",
+                "..#rrggggtttr#..",
+                "...##rrtttrr#...",
+                ".....#######....",
+                "................",
+                "................",
+                "................",
+            ]
+            let palette = item?.technicalMachineType.flatMap { Self.swatches[$0] }
+                ?? (glint: 0xFFFFFF, body: 0xB0E8E3, accent: 0x47ABA0)
+            let colors: [Character: Color] = [
+                "#": HGSS.ink, "w": Self.color(palette.glint), "g": Self.color(palette.body),
+                "t": Self.color(palette.accent), "r": Self.color(palette.accent, brightness: 0.72),
+            ]
+            let scale = max(1, displayScale)
+            let cell = max(1, floor(min(size.width, size.height) * scale / 16)) / scale
+            let origin = CGPoint(x: floor((size.width - 16 * cell) * scale / 2) / scale,
+                                 y: floor((size.height - 16 * cell) * scale / 2) / scale)
+
+            func draw(_ rows: [String], xOffset: Int = 0, yOffset: Int = 0) {
+                for (y, row) in rows.enumerated() {
+                    for (x, pixel) in row.enumerated() {
+                        guard let color = colors[pixel] else { continue }
+                        let rect = CGRect(x: origin.x + CGFloat(x + xOffset) * cell,
+                                          y: origin.y + CGFloat(y + yOffset) * cell,
+                                          width: cell, height: cell)
+                        context.fill(Path(rect), with: .color(color))
+                    }
+                }
+            }
+
+            draw(disc)
+            if item?.isHiddenMachine == true {
+                draw([".####", "#wwt#", "#ttt#", "#####"], xOffset: 10, yOffset: 10)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 extension InventoryItem {
+    /// The machine number shown in the bag (TM03 → 3, HM01 → 1).
+    var technicalMachineNumber: Int? { category == .technicalMachines ? Int(rawValue.dropFirst(2)) : nil }
+
+    static var technicalMachineTypeSamples: [Self] {
+        var types = Set<String>()
+        return allCases.filter { item in
+            guard let type = item.technicalMachineType else { return false }
+            return types.insert(type).inserted
+        }
+    }
+
     var hgssSpriteName: String {
         let names: [InventoryItem: String] = [
             .pokeBall: "poke-ball", .greatBall: "great-ball", .ultraBall: "ultra-ball",
@@ -509,5 +707,33 @@ extension InventoryItem {
             .paralyzeHeal: "paralyze-heal", .fullHeal: "full-heal", .ether: "ether", .maxEther: "max-ether", .ppUp: "pp-up", .revive: "revive", .revivalHerb: "revival-herb",
         ]
         return "item-\(names[self] ?? rawValue)"
+    }
+}
+
+/// Original HGSS bag images exported by `scripts/export-hgss-bag-artwork.py`, drawn at 2× DS pixels.
+enum HGSSBagArtwork {
+    static func image(_ name: String, in bundle: Bundle) -> NSImage? {
+        guard let url = bundle.url(forResource: name, withExtension: "png", subdirectory: "HGSSBagArtwork")
+            ?? bundle.url(forResource: name, withExtension: "png") else { return nil }
+        return NSImage(contentsOf: url)
+    }
+
+    /// Sized from the bitmap's pixels: a PNG's density metadata can shrink `NSImage.size`.
+    static func view(_ image: NSImage) -> some View {
+        let pixels = image.representations.first.map { CGSize(width: $0.pixelsWide, height: $0.pixelsHigh) } ?? image.size
+        return Image(nsImage: image).resizable().interpolation(.none)
+            .frame(width: HGSS.ds(pixels.width), height: HGSS.ds(pixels.height))
+            .accessibilityHidden(true)
+    }
+}
+
+private extension InventoryCategory {
+    var bagArtworkName: String? {
+        switch self {
+        case .medicine: "medicine"
+        case .balls: "balls"
+        case .technicalMachines: "machines"
+        case .pp: nil
+        }
     }
 }

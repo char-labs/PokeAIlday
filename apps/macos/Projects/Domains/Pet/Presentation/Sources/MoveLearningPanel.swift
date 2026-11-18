@@ -152,6 +152,7 @@ struct MoveLearningPanel: View {
         .frame(width: 512, height: inBattle && flow.phase == .replacement ? 768 : 384, alignment: .topLeading)
         .foregroundStyle(HGSS.ink)
         .gameKeyboard(priority: 40) { key in
+            if key == .confirm, flow.phase == .replacement, !canReplace(flow.selectedSlot) { return true }
             perform(flow.handle(key, moveCount: pokemon.moves.count, busy: busy))
             return true
         }
@@ -271,7 +272,7 @@ struct MoveLearningPanel: View {
         let rect = MoveLearningLayout.row(slot)
         let type = MoveInformation.find(value)?.type ?? value.type ?? "normal"
         return Button {
-            if flow.selectedSlot == slot { perform(flow.handle(.confirm, moveCount: pokemon.moves.count, busy: busy)) }
+            if flow.selectedSlot == slot, canReplace(slot) { perform(flow.handle(.confirm, moveCount: pokemon.moves.count, busy: busy)) }
             else if !busy { flow.selectedSlot = slot }
         } label: {
             ZStack(alignment: .topLeading) {
@@ -322,7 +323,7 @@ struct MoveLearningPanel: View {
             Text(info?.accuracy.map(String.init) ?? "—")
                 .hgssDialogue(compact: true).frame(width: 56, alignment: .trailing).offset(x: 436, y: 132)
             ScrollView {
-                Text(info?.localizedDescription ?? "")
+                Text(canReplace(flow.selectedSlot) ? info?.localizedDescription ?? "" : L10n.t("잊을 수 없는 비전 기술"))
                     .hgssDialogue(compact: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -333,6 +334,10 @@ struct MoveLearningPanel: View {
         }
         .frame(width: 512, height: 384, alignment: .topLeading)
         .allowsHitTesting(!busy)
+    }
+
+    private func canReplace(_ slot: Int) -> Bool {
+        !pokemon.moves.indices.contains(slot) || MachineLearning.canForget(pokemon.moves[slot])
     }
 
     private func statValue(_ index: Int) -> String {

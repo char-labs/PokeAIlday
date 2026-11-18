@@ -134,6 +134,10 @@ final class TokenUsageStore: TokenUsageViewState {
         }
         performGameCommand("learnMove", item: String(moveID), pokemonID: pokemonID, moveSlot: slot)
     }
+    func teachMachine(_ item: InventoryItem, pokemonID: UUID, replacing slot: Int) -> Bool {
+        guard isLocalOnly, game.battle == nil, canPresentMoveLearning, !gameCommandInFlight else { return false }
+        return changeLocal({ _ = $0.teachMachine(item, to: pokemonID, replacing: slot) }) == .saved
+    }
     func acknowledgeBattlePresentation(_ id: UUID) {
         if battlePresentation?.id == id { battlePresentation = nil }
     }

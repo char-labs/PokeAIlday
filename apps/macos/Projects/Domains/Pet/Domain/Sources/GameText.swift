@@ -59,7 +59,10 @@ public enum GameText {
     }
 
     public static func item(_ identifier: String, language: AppLanguage = L10n.language) -> Entry? {
-        value(\.items, identifier, language)
+        if let item = value(\.items, identifier, language) { return item }
+        guard let moveID = InventoryItem(rawValue: identifier)?.technicalMachineMoveID,
+              let move = move(id: moveID, language: language) else { return nil }
+        return Entry(name: "\(identifier.uppercased()) \(move.name)", description: move.description)
     }
 }
 

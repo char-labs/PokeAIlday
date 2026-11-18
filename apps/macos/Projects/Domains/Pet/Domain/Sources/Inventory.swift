@@ -4,6 +4,7 @@ public enum InventoryCategory: String, CaseIterable, Codable, Sendable, Identifi
     case balls
     case medicine
     case pp
+    case technicalMachines
 
     public var id: String { rawValue }
 
@@ -12,11 +13,15 @@ public enum InventoryCategory: String, CaseIterable, Codable, Sendable, Identifi
         case .balls: L10n.t("볼")
         case .medicine: L10n.t("회복")
         case .pp: "PP"
+        case .technicalMachines: "TM/HM"
         }
     }
 
     /// The bag shows PP items in the recovery pocket; the shop keeps its separate PP pocket.
-    public static let bagPockets: [InventoryCategory] = [.balls, .medicine]
+    /// HGSS pocket order: medicine, balls, then TMs & HMs.
+    public static let battleBagPockets: [InventoryCategory] = [.medicine, .balls]
+    public static let bagPockets = battleBagPockets + [.technicalMachines]
+    public static let shopPockets: [InventoryCategory] = [.balls, .medicine, .pp]
 }
 
 public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable {
@@ -38,6 +43,8 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
     case ether
     case maxEther
     case ppUp
+    case tm02, tm03, tm06, tm13, tm17, tm19, tm26, tm29, tm30, tm31, tm34, tm40, tm48, tm50, tm79, tm80, tm81, tm91
+    case hm01, hm02, hm03, hm04, hm05, hm06, hm07, hm08
 
     public var id: String { rawValue }
 
@@ -47,6 +54,9 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .potion, .superPotion, .hyperPotion, .maxPotion,
              .antidote, .burnHeal, .iceHeal, .awakening, .paralyzeHeal, .fullHeal, .revive, .revivalHerb: .medicine
         case .ether, .maxEther, .ppUp: .pp
+        case .tm02, .tm03, .tm06, .tm13, .tm17, .tm19, .tm26, .tm29, .tm30, .tm31, .tm34, .tm40,
+             .tm48, .tm50, .tm79, .tm80, .tm81, .tm91,
+             .hm01, .hm02, .hm03, .hm04, .hm05, .hm06, .hm07, .hm08: .technicalMachines
         }
     }
 
@@ -54,8 +64,48 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
 
     /// The Korean name, or the HGSS item name in a translated language.
     public var displayName: String {
-        GameText.isTranslated() ? GameText.item(rawValue)?.name ?? koreanName : koreanName
+        if let id = technicalMachineMoveID {
+            return "\(rawValue.uppercased()) \(MoveDisplayName.name(for: "", moveId: id))"
+        }
+        return GameText.isTranslated() ? GameText.item(rawValue)?.name ?? koreanName : koreanName
     }
+
+    // The battle move catalog covers the local learnset. TM metadata also covers moves outside it.
+    private var technicalMachine: (moveID: Int, type: String)? {
+        switch self {
+        case .tm02: (337, "dragon")
+        case .tm03: (352, "water")
+        case .tm06: (92, "poison")
+        case .tm13: (58, "ice")
+        case .tm17: (182, "normal")
+        case .tm19: (202, "grass")
+        case .tm26: (89, "ground")
+        case .tm29: (94, "psychic")
+        case .tm30: (247, "ghost")
+        case .tm31: (280, "fighting")
+        case .tm34: (351, "electric")
+        case .tm40: (332, "flying")
+        case .tm48: (285, "psychic")
+        case .tm50: (315, "fire")
+        case .tm79: (399, "dark")
+        case .tm80: (157, "rock")
+        case .tm81: (404, "bug")
+        case .tm91: (430, "steel")
+        case .hm01: (15, "normal")
+        case .hm02: (19, "flying")
+        case .hm03: (57, "water")
+        case .hm04: (70, "normal")
+        case .hm05: (250, "water")
+        case .hm06: (249, "fighting")
+        case .hm07: (127, "water")
+        case .hm08: (431, "normal")
+        default: nil
+        }
+    }
+
+    public var technicalMachineMoveID: Int? { technicalMachine?.moveID }
+    public var technicalMachineType: String? { technicalMachine?.type }
+    public var isHiddenMachine: Bool { rawValue.hasPrefix("hm") }
 
     /// The original item description for translated languages (nil for the Korean source).
     public var gameDescription: String? {
@@ -82,6 +132,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .ether: "PP에이드"
         case .maxEther: "PP회복"
         case .ppUp: "포인트업"
+        default: rawValue.uppercased()
         }
     }
 

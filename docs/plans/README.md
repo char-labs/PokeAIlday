@@ -29,7 +29,7 @@
 - [2026-11-06-first-pokemon-ux-follow-up.md](2026-11-06-first-pokemon-ux-follow-up.md) — 0/3 checked
 - [2026-11-06-local-ability-effects.md](2026-11-06-local-ability-effects.md) — 체크박스 상태 없음 — 원문 확인
 - [2026-11-06-pvp-performance-improvements.md](2026-11-06-pvp-performance-improvements.md) — 0/23 checked
-- [2026-11-06-special-rewards-follow-up.md](2026-11-06-special-rewards-follow-up.md) — 1/5 checked
+- [2026-11-06-special-rewards-follow-up.md](2026-11-06-special-rewards-follow-up.md) — 2/6 checked
 - [2026-11-07-hgss-motion-runtime.md](2026-11-07-hgss-motion-runtime.md) — 24/27 checked
 - [2026-11-07-pokemon-proportions-and-effect-review.md](2026-11-07-pokemon-proportions-and-effect-review.md) — 체크박스 상태 없음 — 원문 확인
 - [2026-11-09-badge-case-simplification.md](2026-11-09-badge-case-simplification.md) — 체크박스 상태 없음 — 원문 확인

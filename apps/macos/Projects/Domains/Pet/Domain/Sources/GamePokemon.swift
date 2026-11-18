@@ -189,6 +189,10 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
             processed = eligible
         } else {
             for id in eligible where !processed.contains(id) && !pending.contains(where: { $0.moveId == id }) {
+                if moves.contains(where: { $0.moveId == id }) {
+                    processed.append(id)
+                    continue
+                }
                 guard let move = LocalMoveCatalog.data.moves.first(where: { $0.moveId == id }) else { continue }
                 pending.append(move)
             }

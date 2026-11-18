@@ -6,6 +6,7 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [2026-11-18-hgss-bag-machine-artwork.md](2026-11-18-hgss-bag-machine-artwork.md) — Verified(실제 앱 화면 미확인) — 2026-11-18 사용자 요청: 가방 포켓을 원작 아이콘만으로, TM/HM 디스크·번호 표시를 원작 그래픽으로.
 - [2026-11-18-bag-pockets-and-recent-order.md](2026-11-18-bag-pockets-and-recent-order.md) — Verified(실제 앱 화면 미확인) — 2026-11-18 사용자 요청: 가방의 PP 포켓을 회복으로 합치고 최근 획득 순 정렬.
 - [2026-11-18-local-opponent-strategy.md](2026-11-18-local-opponent-strategy.md) — Verified — 로컬 상대 전술과 관장 자발 교대. 고정 시드와 macOS 검증 범위.
 

@@ -56,3 +56,14 @@
 - [프렌들리숍 방향키 이동](2026-11-12-friendly-shop-keyboard-grid.md) — `docs/specs/2026-11-12-friendly-shop-keyboard-grid.md`에서 이동. 현재 진입점은 [macOS 조작 가이드](../../guides/macos-controls.md)와 [HGSS 디자인](../../design/hgss-interface.md).
 - [로컬 야생 이로치](2026-11-18-local-wild-shiny.md) — `docs/specs/2026-11-18-local-wild-shiny.md`에서 이동. 현재 규칙은 [야생 조우 확률](../../domain/battle/hgss-probability-policy.md#야생-조우)과 [로컬 모험](../../domain/local-single-player.md)에 기록했다.
 - [데스크톱 미니 펫](2026-11-18-mini-desktop-pet.md) — `docs/specs/2026-11-18-mini-desktop-pet.md`에서 이동. 입력과 표시 계약은 [macOS 조작 가이드](../../guides/macos-controls.md#공통-조작)에 기록했다.
+- [관장 기술머신과 가방](2026-11-18-gym-technical-machines.md) — `docs/specs/2026-11-18-gym-technical-machines.md`에서 이동. 현재 진입점은 [관장별 보상](../../domain/battle/kanto-gyms-and-encounters.md)과 [가방 조작 가이드](../../guides/macos-controls.md#가방과-프렌들리숍)다.
+- [초련의 TM29 보상과 타입 색상](2026-11-18-psychic-tm-and-type-colors.md) — `docs/specs/2026-11-18-psychic-tm-and-type-colors.md`에서 이동. [현재 관장별 보상과 아이콘 정책](../../domain/battle/kanto-gyms-and-encounters.md).
+- [데스크톱 펫의 화면 위쪽 이동](2026-11-18-desktop-pet-top-edge.md) — `docs/specs/2026-11-18-desktop-pet-top-edge.md`에서 이동. 현재 조작 규칙은 [macOS 조작 가이드](../../guides/macos-controls.md#공통-조작)에 기록했다.
+- [데스크톱 펫의 메뉴 막대 쪽 이동](2026-11-18-desktop-pet-menu-bar-overlap.md) — `docs/specs/2026-11-18-desktop-pet-menu-bar-overlap.md`에서 이동. 현재 조작 규칙은 [macOS 조작 가이드](../../guides/macos-controls.md#공통-조작)에 기록했다.
+- [TM/HM 포켓과 타입별 미리보기](2026-11-18-tm-hm-type-preview.md) — `docs/specs/2026-11-18-tm-hm-type-preview.md`에서 이동. 현재 규칙은 [가방 조작 가이드](../../guides/macos-controls.md#가방과-프렌들리숍)에 기록했다.
+- [TM/HM 가방과 기술 학습](2026-11-18-machine-learning.md) — `docs/specs/2026-11-18-machine-learning.md`에서 이동. 현재 규칙은 [가방 조작 가이드](../../guides/macos-controls.md#가방과-프렌들리숍)와 [관장 보상과 포켓 정책](../../domain/battle/kanto-gyms-and-encounters.md)에 기록했다.
+- [진화 시작 확인과 직후 기술 습득](2026-11-18-evolution-confirm-and-learning.md) — `docs/specs/2026-11-18-evolution-confirm-and-learning.md`에서 이동. 현재 규칙은 [로컬 모험](../../domain/local-single-player.md)과 [macOS 조작 가이드](../../guides/macos-controls.md)에 기록했다.
+- [TM/HM 디스크 아이콘 디테일](2026-11-18-machine-icon-detail.md) — `docs/specs/2026-11-18-machine-icon-detail.md`에서 이동. 현재 규칙은 [관장별 보상과 아이콘](../../domain/battle/kanto-gyms-and-encounters.md)에 기록했다.
+- [TM/HM 목록 설명](2026-11-18-machine-list-detail.md) — `docs/specs/2026-11-18-machine-list-detail.md`에서 이동. 현재 규칙은 [가방 조작 가이드](../../guides/macos-controls.md#가방과-프렌들리숍)에 기록했다.
+- [로컬 배틀에서 대기 기술 습득 재개](2026-11-18-resume-pending-move-between-turns.md) — `docs/specs/2026-11-18-resume-pending-move-between-turns.md`에서 이동. 현재 규칙은 [로컬 모험](../../domain/local-single-player.md)과 [macOS 조작 가이드](../../guides/macos-controls.md)에 기록했다.
+- [대화 글자 정렬과 기술 습득 대기 안내](2026-11-18-dialogue-typesetting-and-learning-notice.md) — `docs/specs/2026-11-18-dialogue-typesetting-and-learning-notice.md`에서 이동. 현재 규칙은 [HGSS 화면](../../design/hgss-interface.md)과 [로컬 모험](../../domain/local-single-player.md)에 기록했다.

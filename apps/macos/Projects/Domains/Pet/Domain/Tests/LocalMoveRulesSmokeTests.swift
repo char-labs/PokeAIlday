@@ -15,7 +15,7 @@ struct LocalMoveRulesSmokeTests {
 
     @Test func everyCatalogRuleExecutesAnActualFreshBattleTransaction() throws {
         let rules = LocalBattleCatalog.battle.moves.sorted { $0.id < $1.id }
-        #expect(rules.count == 371)
+        #expect(rules.count == 373)
         var receipts: [Receipt] = []
         for rule in rules {
             var player = GamePokemon(species: "Mew", level: 50)
