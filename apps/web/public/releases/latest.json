@@ -1,18 +1,18 @@
 {
-  "version": "0.1.14",
-  "build": 16,
+  "version": "0.1.15",
+  "build": 17,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "상점을 원작 터치스크린 그림으로 새로 그렸고, 펫은 도구를 쓰는 동안 계속 춤추고 권한이나 답을 기다리는 동안 쉽니다. 연속 공격 횟수 표시, 급소 계산, 도망친 뒤 메뉴, 긴 별명 표시를 다듬었습니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
-    "en": "The shop is redrawn with the original touch-screen artwork, and the pet keeps dancing while a tool runs and rests while a session waits. Multi-hit counts, critical hits, fleeing and long nicknames are refined. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    "ko": "Claude Desktop·ChatGPT·Codex Desktop을 쓰는 동안에도 펫이 춤추고, 가방의 기술머신, 색이 다른 야생 포켓몬, 작은 데스크톱 펫이 추가됐습니다. 상대가 상황에 맞는 기술을 고르고, 원작처럼 파티 1번 칸이 대표가 됩니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+    "en": "Your pet now dances while you use Claude Desktop, ChatGPT or Codex Desktop, and the bag gains TMs, with shiny wild Pokémon and a mini desktop pet. Opponents pick moves that suit the situation, and your first party slot is your lead as in the original. If updating fails, move PokeAIlday to your Applications folder and open it again."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.14/pokeAIlday.dmg",
-    "bytes": 38803261,
-    "sha256": "45170d5a62a1c20ac2de54ef32173994e4e4967981fd4986d84a72c344abba79",
-    "edSignature": "IH+p8l3MtB+JnPLajzphZQ24hrVIfhiBoh5QBBhsDIx2OQ4cE+yXcS2F5txh4UbURlmFEXC02orxCW2/4rMYDg=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.15/pokeAIlday.dmg",
+    "bytes": 39163549,
+    "sha256": "c2d49eee581793c08b8517718cb3ffd20576c7e5be90e7fcd5a274b9d13733e6",
+    "edSignature": "R4sW9FWnkvCWwHAZuOABb0ank/u5+I2JsUL0iAJusLPxnU2cieN6YQayuu33VuZbBRNON/n6eTXGZMa6iHVNAA=="
   }
 }
