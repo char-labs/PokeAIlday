@@ -2,7 +2,20 @@ import PetDomain
 
 extension InventoryItem {
     var effectDescription: String {
-        if let original = gameDescription { return original }
+        gameDescription ?? localizedEffectDescription
+    }
+
+    var shopUsageDescription: String {
+        switch self {
+        case .pokeBall: L10n.t("야생 포켓몬과의 배틀에서 사용하는 기본 포획 볼.")
+        case .greatBall: L10n.t("야생 배틀에서 사용한다. 몬스터볼보다 잡기 쉽다.")
+        case .ultraBall: L10n.t("야생 배틀에서 사용한다. 슈퍼볼보다 잡기 쉽다.")
+        case .ppUp: L10n.t("배틀 밖에서 기술 1개의 최대 PP를 늘린다.")
+        default: localizedEffectDescription
+        }
+    }
+
+    private var localizedEffectDescription: String {
         if let hp = healingAmount {
             return hp == .max ? L10n.t("포켓몬 1마리의 HP를 모두 회복한다.") : L10n.t("포켓몬 1마리의 HP를 {hp} 회복한다.", ["hp": "\(hp)"])
         }

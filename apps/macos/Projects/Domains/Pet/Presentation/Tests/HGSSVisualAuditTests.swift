@@ -399,22 +399,54 @@ struct HGSSVisualAuditTests {
         }
     }
 
+    @Test func shopShowsDistinctProductEffectsWhenQuantityOpensInBothLayouts() throws {
+        let artwork = try resources()
+        let descriptionArea = CGRect(x: 40, y: 48, width: 376, height: 36)
+        for language in [AppLanguage.korean, .english] {
+            try L10n.with(language) {
+                let descriptions = StoreCatalog.offers.map { $0.item.shopUsageDescription }
+                #expect(descriptions.allSatisfy { !$0.isEmpty })
+                #expect(Set(descriptions).count == StoreCatalog.offers.count)
+
+                for (style, bundle) in [("artwork", artwork), ("fallback", Bundle.main)] {
+                    var renderedDescriptions: [Data] = []
+                    for item in [InventoryItem.greatBall, .revivalHerb] {
+                        let view = HGSSItemBrowser(categories: InventoryCategory.shopPockets, category: .constant(.balls),
+                            entries: [.init(item: item, detail: "¥600", explanation: "구매 조건", actionTitle: "구입", canAct: true,
+                                maximumQuantity: 5, unitPrice: 600)],
+                            money: 3000, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
+                            showsAction: true)
+                            .environment(\.hgssAssetBundle, bundle)
+                        let image = try render(view, name: "shop-quantity-description-\(language)-\(style)-\(item.rawValue)")
+                        let crop = try #require(image.cropping(to: style == "artwork" ? descriptionArea : CGRect(x: 0, y: 192, width: 512, height: 192)))
+                        let pixels = try #require(NSBitmapImageRep(cgImage: crop).representation(using: .png, properties: [:]))
+                        renderedDescriptions.append(pixels)
+                    }
+                    #expect(renderedDescriptions[0] != renderedDescriptions[1])
+                }
+            }
+        }
+    }
+
     @Test func itemScreensFitTheDSCanvas() throws {
         let bundle = try resources()
-        let items: [InventoryItem] = [.potion, .superPotion, .hyperPotion, .maxPotion, .antidote, .iceHeal]
+        let bagItems: [InventoryItem] = [.potion, .superPotion, .hyperPotion, .maxPotion, .antidote, .iceHeal]
+        let shopItems = StoreCatalog.offers.dropFirst(6).prefix(6).map(\.item)
         for isShop in [false, true] {
             let view = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.medicine),
-                entries: items.map { .init(item: $0, detail: isShop ? "¥1200" : "×12",
+                entries: (isShop ? shopItems : bagItems).map { .init(item: $0, detail: isShop ? "¥1200" : "×12",
                     explanation: "포켓몬이나 기술을 골라 사용하세요.", actionTitle: "사용", canAct: true) },
                 money: isShop ? 3000 : nil, notice: nil, emptyMessage: "도구가 없습니다.",
                 emptyAction: nil, onCancel: {}, action: { _ in })
-                .environment(\.hgssAssetBundle, bundle)
-            let image = try render(view, name: isShop ? "shop" : "bag")
+            if isShop { try render(view.environment(\.hgssAssetBundle, Bundle.main), name: "shop-fallback") }
+            let image = try render(view.environment(\.hgssAssetBundle, bundle), name: isShop ? "shop" : "bag")
             let bitmap = NSBitmapImageRep(cgImage: image)
-            // All three reference rows must be present at the expected vertical bands.
-            for y in [90, 170, 250] {
-                let color = try #require(bitmap.colorAt(x: 240, y: y)?.usingColorSpace(.deviceRGB))
-                #expect(color.redComponent > 0.95 && color.greenComponent > 0.95 && color.blueComponent > 0.95)
+            // The shop samples the blank space between the icon and name in both columns.
+            for x in isShop ? [80, 336] : [240] {
+                for y in [90, 170, 250] {
+                    let color = try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB))
+                    #expect(color.redComponent > 0.95 && color.greenComponent > 0.95 && color.blueComponent > 0.95)
+                }
             }
         }
     }

@@ -60,7 +60,7 @@ struct HGSSItemBrowser: View {
             if usesShopArtwork, let money {
                 HGSSShopScreen(mode: shopMode, money: money, visible: visible, selected: selected,
                     returnSelected: returnSelected, page: currentPage, pageCount: pageCount, quantity: quantity,
-                    prompt: selected.map(shopPrompt) ?? "",
+                    prompt: selected.map(shopPrompt) ?? "", productDescription: shopProductDescription,
                     confirmYes: quantityMaximum != nil ? confirmYes : actionNavigation.index == 1,
                     onSlot: open, onPage: changePage,
                     onBack: { if actionVisible { dismissAction() } else { onCancel() } },
@@ -174,6 +174,10 @@ struct HGSSItemBrowser: View {
                     Text(activeNotice ?? quantityPrompt(selected) ?? selected.explanation).hgssDialogue()
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
+                    if let shopProductDescription {
+                        Text(shopProductDescription).hgssDialogue(compact: true)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if let maximum = quantityMaximum {
                         quantityControls(selected, maximum: maximum)
                     } else {
@@ -231,9 +235,15 @@ struct HGSSItemBrowser: View {
             ["item": entry.item.displayName, "quantity": "1", "total": "\(entry.unitPrice)"])
     }
 
+    private var shopProductDescription: String? {
+        guard money != nil, showsAction, !confirmingQuantity, !purchaseCompleted, activeNotice == nil else { return nil }
+        return selected?.item.shopUsageDescription
+    }
+
     private func open(_ entry: Entry) {
         returnSelected = false
-        selectedID = entry.id; dismissNotice = notice; purchaseCompleted = false; showsAction = true
+        selectedID = entry.id
+        dismissNotice = notice; purchaseCompleted = false; showsAction = true
         actionNavigation.reset(hasAction: true)
     }
 
@@ -343,7 +353,7 @@ struct HGSSItemBrowser: View {
         let typeLabel = entry.item.technicalMachineType.flatMap { PokemonTypeName.name(for: $0) }
         let accessibilityDescription = [entry.item.displayName, typeLabel, entry.detail].compactMap { $0 }.joined(separator: ", ")
         return Button { open(entry) } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: money == nil ? 4 : 11) {
                 itemIcon(entry.item)
                 if entry.item.category == .technicalMachines {
                     machineLabel(entry)
@@ -352,6 +362,7 @@ struct HGSSItemBrowser: View {
                 } else {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(entry.item.displayName).hgssDialogue().lineLimit(1)
+                            .minimumScaleFactor(money == nil ? 1 : 0.75)
                         Text(entry.detail).hgssDialogue(compact: true).lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .center)
                     }
@@ -370,6 +381,7 @@ struct HGSSItemBrowser: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityDescription)
+        .accessibilityHint(money != nil ? entry.item.shopUsageDescription : "")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 

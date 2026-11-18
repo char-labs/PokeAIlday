@@ -24,6 +24,7 @@ struct HGSSShopScreen: View {
     let pageCount: Int
     let quantity: Int
     let prompt: String
+    let productDescription: String?
     let confirmYes: Bool
     let onSlot: (HGSSItemBrowser.Entry) -> Void
     let onPage: (Int) -> Void
@@ -43,8 +44,8 @@ struct HGSSShopScreen: View {
         "shop-back-b": CGPoint(x: -48, y: -16), "shop-up": CGPoint(x: -16, y: -16),
         "shop-down": CGPoint(x: -16, y: -24), "shop-buy": CGPoint(x: -40, y: -16),
     ]
-    private static let iconCenters = [CGPoint(x: 22, y: 59), CGPoint(x: 152, y: 59), CGPoint(x: 22, y: 100),
-                                      CGPoint(x: 152, y: 100), CGPoint(x: 22, y: 139), CGPoint(x: 152, y: 139)]
+    private static let iconCenters = [CGPoint(x: 22, y: 59), CGPoint(x: 150, y: 59), CGPoint(x: 22, y: 100),
+                                      CGPoint(x: 150, y: 100), CGPoint(x: 22, y: 139), CGPoint(x: 150, y: 139)]
 
     static func isAvailable(in bundle: Bundle) -> Bool { url("shop-list", in: bundle) != nil }
 
@@ -57,8 +58,14 @@ struct HGSSShopScreen: View {
         ZStack(alignment: .topLeading) {
             switch mode {
             case .list: list
-            case .quantity(let maximum): chosen(background: "shop-quantity"); quantityControls(maximum: maximum); dialogue(prompt)
-            case .confirm: chosen(background: "shop-confirm"); confirmation; dialogue(prompt)
+            case .quantity(let maximum):
+                chosen(background: "shop-quantity")
+                quantityControls(maximum: maximum)
+                dialogue(prompt)
+            case .confirm:
+                chosen(background: "shop-confirm")
+                confirmation
+                dialogue(prompt)
             case .message(let text):
                 chosen(background: "shop-confirm")
                 dialogue(text)
@@ -82,13 +89,14 @@ struct HGSSShopScreen: View {
             Button { onSlot(entry) } label: {
                 ZStack(alignment: .topLeading) {
                     image("shop-slot", x: 0, y: 0)
-                    text(entry.item.displayName, x: 30, y: 3, width: 90)
+                    text(entry.item.displayName, x: 40, y: 3, width: 80)
                     text(entry.detail, x: 66, y: 19, width: 54)
                 }
                 .frame(width: 248, height: 76, alignment: .topLeading).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(entry.item.displayName), \(entry.detail)")
+            .accessibilityHint(entry.item.shopUsageDescription)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .offset(x: (2 + 128 * column) * 2, y: (37 + 40 * row) * 2)
             icon(entry, center: Self.iconCenters[index])
@@ -170,10 +178,19 @@ struct HGSSShopScreen: View {
 
     /// Dialogue window (2,1) 27×4 with its 8 px frame, covering the money header as in the original.
     private func dialogue(_ message: String) -> some View {
-        Text(message).hgssDialogue(ink: Self.ink).lineLimit(2).minimumScaleFactor(0.7)
-            // 20 DS px narrower than the original window: the shell's menu button sits in the top-right corner.
-            .frame(width: 376, height: 56, alignment: .topLeading)
-            .padding(.horizontal, 24).padding(.vertical, 16)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(message).hgssDialogue(ink: Self.ink)
+                .lineLimit(productDescription == nil ? 2 : 1).minimumScaleFactor(0.7)
+                .layoutPriority(1)
+            if let productDescription {
+                Text(productDescription).hgssDialogue(compact: true)
+                    .lineLimit(2).minimumScaleFactor(0.8)
+            }
+        }
+            // Leave room for the shell's menu button and keep the original dialogue footprint.
+            .frame(width: 376, height: productDescription == nil ? 56 : 72,
+                   alignment: productDescription == nil ? .topLeading : .leading)
+            .padding(.horizontal, 24).padding(.vertical, productDescription == nil ? 16 : 8)
             .background(HGSSFrame().fill(.white))
             .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
             .offset(x: 16, y: 4)

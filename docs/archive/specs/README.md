@@ -75,3 +75,5 @@
 - [Desktop 앱 사용 중 펫 움직임](2026-11-18-desktop-pet-motion.md) — `docs/specs/2026-11-18-desktop-pet-motion.md`에서 이동. 현재 동작은 [성장과 펫 반응](../../domain/progression.md#확인된-작업과-펫-반응)에 기록했다.
 - [Claude Desktop 백그라운드 Computer Use 펫 반응](2026-11-18-claude-background-computer-use-motion.md) — `docs/specs/2026-11-18-claude-background-computer-use-motion.md`에서 이동. 현재 동작은 [펫 반응](../../domain/progression.md#확인된-작업과-펫-반응)에 기록했다.
 - [Desktop 에이전트 작업 감지](2026-11-18-desktop-agent-session-activity.md) — 현재 동작은 [성장과 펫 반응](../../domain/progression.md)에 기록했다.
+- [프렌들리숍 상품 설명](2026-11-18-shop-product-descriptions.md) — 현재 동작은 [가방과 프렌들리숍](../../guides/macos-controls.md#가방과-프렌들리숍)에 기록했다.
+- [프렌들리숍 수량 창의 상품 설명](2026-11-18-shop-description-in-quantity-dialogue.md) — 현재 동작은 [가방과 프렌들리숍](../../guides/macos-controls.md#가방과-프렌들리숍)에 기록했다.
