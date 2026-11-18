@@ -63,6 +63,11 @@ struct PetDisplayPreferencesTests {
             let second = layout.encounterOrigin(columnTops: short)
             #expect(second.x < first.x && second.y > first.y)
             #expect(second.x >= 0 && second.x + HGSSFieldExclamation.side <= layout.surface.width)
+            let fit = layout.canvas.height / 32 * layout.imageScale
+            let spriteTop = layout.surface.height / 2 + layout.spriteOffset + (short[0].y - 16) * fit
+            let alertBottom = second.y + HGSSFieldExclamation.side - HGSSFieldExclamation.margin
+            let gap: CGFloat = mini ? 9 : 15
+            #expect((gap..<(gap + 1)).contains(spriteTop - alertBottom))
             #expect(layout.evolutionAlertScale == (mini ? 0.7 : 1))
             let firstBubble = layout.evolutionAnchor(columnTops: tall)
             let secondBubble = layout.evolutionAnchor(columnTops: short)

@@ -433,7 +433,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         let evolution = pet.hp > 0 && pet.progression.pendingEvolution != nil && !awaitsLevelUpDialogue(pet.id)
             ? layout.evolutionAnchor(columnTops: columns) : nil
         let encounter = pet.hp > 0 && evolution == nil && store.game.pendingEncounter != nil
-            ? layout.encounterOrigin(columnTops: columns) : nil
+            ? layout.encounterOrigin(columnTops: columns, bodyColumns: image.map(HGSSBattleSpriteStore.encounterBodyColumns) ?? [])
+            : nil
         let topInset = layout.topContentInset(columnTops: columns, alertTop: evolution?.y ?? encounter?.y, zoom: zoom)
         return ZStack {
             if showsPetCompletionEffect, pet.hp > 0 {

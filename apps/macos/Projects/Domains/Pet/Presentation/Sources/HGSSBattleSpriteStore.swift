@@ -34,24 +34,54 @@ public struct HGSSBattleSpriteStore {
         return row
     }
 
-    private static let columnTopCache: NSCache<NSImage, NSArray> = {
-        let cache = NSCache<NSImage, NSArray>(); cache.countLimit = 512; return cache
+    private final class ColumnProfile {
+        let tops: [CGPoint]
+        let body: [CGPoint]
+        init(tops: [CGPoint], body: [CGPoint]) { self.tops = tops; self.body = body }
+    }
+
+    private static let columnProfileCache: NSCache<NSImage, ColumnProfile> = {
+        let cache = NSCache<NSImage, ColumnProfile>(); cache.countLimit = 512; return cache
     }()
 
     /// For every pixel column with visible pixels: its left edge and highest visible row, in image points.
     static func columnTops(_ image: NSImage) -> [CGPoint] {
-        if let cached = columnTopCache.object(forKey: image) as? [NSValue] { return cached.map(\.pointValue) }
+        columnProfile(image)?.tops ?? []
+    }
+
+    static func encounterBodyColumns(_ image: NSImage) -> [CGPoint] {
+        columnProfile(image)?.body ?? []
+    }
+
+    private static func columnProfile(_ image: NSImage) -> ColumnProfile? {
+        if let cached = columnProfileCache.object(forKey: image) { return cached }
         guard let data = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data),
-              bitmap.pixelsWide > 0, bitmap.pixelsHigh > 0 else { return [] }
+              bitmap.pixelsWide > 0, bitmap.pixelsHigh > 0 else { return nil }
         let sx = image.size.width / CGFloat(bitmap.pixelsWide), sy = image.size.height / CGFloat(bitmap.pixelsHigh)
-        var tops: [CGPoint] = []
+        var columns: [(top: CGPoint, coverage: Int)] = []
         for x in 0..<bitmap.pixelsWide {
-            if let y = (0..<bitmap.pixelsHigh).first(where: { (bitmap.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.1 }) {
-                tops.append(CGPoint(x: CGFloat(x) * sx, y: CGFloat(y) * sy))
+            var top: Int?
+            var coverage = 0
+            for y in 0..<bitmap.pixelsHigh where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.1 {
+                top = top ?? y
+                coverage += 1
+            }
+            if let top {
+                columns.append((CGPoint(x: CGFloat(x) * sx, y: CGFloat(top) * sy), coverage))
             }
         }
-        columnTopCache.setObject(tops.map { NSValue(point: $0) } as NSArray, forKey: image)
-        return tops
+        // Center the anchor on the denser middle half of the sprite's opaque area.
+        let peak = columns.map(\.coverage).max() ?? 0
+        let total = columns.reduce(0) { $0 + $1.coverage }
+        var covered = 0
+        let body = columns.filter { column in
+            let before = covered
+            covered += column.coverage
+            return covered * 4 >= total && before * 4 <= 3 * total && column.coverage * 5 >= peak * 2
+        }.map(\.top)
+        let profile = ColumnProfile(tops: columns.map(\.top), body: body)
+        columnProfileCache.setObject(profile, forKey: image)
+        return profile
     }
 
     public static func image(name: String, back: Bool, tick: Int = 0, bundle: Bundle = .main) -> NSImage? {

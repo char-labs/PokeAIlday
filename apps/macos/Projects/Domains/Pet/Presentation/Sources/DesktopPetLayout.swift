@@ -52,10 +52,11 @@ struct DesktopPetLayout {
         return min(petTop, alertTop ?? petTop) * zoom
     }
 
-    func encounterOrigin(columnTops: [CGPoint]) -> CGPoint {
+    func encounterOrigin(columnTops: [CGPoint], bodyColumns: [CGPoint] = []) -> CGPoint {
         let pixel = columnTops.count > 1 ? columnTops[1].x - columnTops[0].x : 1
-        return HGSSFieldExclamation.origin(silhouette: columnTops.map(pointOnSurface),
-                                          columnWidth: max(1, pixel) * fit, surfaceWidth: surface.width, gap: 9)
+        return HGSSFieldExclamation.origin(silhouette: columnTops.map(pointOnSurface), body: bodyColumns.map(pointOnSurface),
+                                          columnWidth: max(1, pixel) * fit, surfaceWidth: surface.width,
+                                          gap: mini ? 9 : HGSSFieldExclamation.gap)
     }
 
     var evolutionAlertScale: CGFloat { mini ? 0.7 : 1 }

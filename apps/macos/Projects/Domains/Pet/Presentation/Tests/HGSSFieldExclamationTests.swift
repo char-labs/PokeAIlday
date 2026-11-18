@@ -14,13 +14,40 @@ struct HGSSFieldExclamationTests {
         // A small sprite ending at x 100 with its top at y 90: the frame overhangs it and the bubble's
         // visible bottom (frame bottom minus the 1.5pt margin) rests 15pt above the pixels under it (rounded down).
         let small = (60..<100).map { CGPoint(x: CGFloat($0), y: 90) }
-        #expect(HGSSFieldExclamation.origin(silhouette: small, columnWidth: 1, surfaceWidth: 144) == CGPoint(x: 100 + HGSSFieldExclamation.overhang - side, y: 90 - 15 - 23))
-        // Only the columns under the bubble count: a tall part further left does not push it up.
-        let withTallLeft = small + [CGPoint(x: 20, y: 10)]
-        #expect(HGSSFieldExclamation.origin(silhouette: withTallLeft, columnWidth: 1, surfaceWidth: 144).y == 52)
+        #expect(HGSSFieldExclamation.origin(silhouette: small, columnWidth: 1, surfaceWidth: 144) == CGPoint(x: 100 - side / 2, y: 90 - 15 - 23))
         // A wide, tall sprite is clamped into the inset instead of leaving the surface.
         let big = (10..<140).map { CGPoint(x: CGFloat($0), y: 20) }
         #expect(HGSSFieldExclamation.origin(silhouette: big, columnWidth: 1, surfaceWidth: 144) == CGPoint(x: 144 - inset.trailing - side, y: inset.top))
+    }
+
+    @Test func longLowTailDoesNotMoveTheAlertAwayFromTheUpperSilhouette() {
+        let upper = (36..<58).map { CGPoint(x: CGFloat($0), y: 60) }
+        let tail = (80..<120).map { CGPoint(x: CGFloat($0), y: 93) }
+        for (scale, width): (CGFloat, CGFloat) in [(1, 144), (0.5, 84)] {
+            let scaledUpper = upper.map { CGPoint(x: $0.x * scale, y: $0.y * scale) }
+            let full = scaledUpper + tail.map { CGPoint(x: $0.x * scale, y: $0.y * scale) }
+            let origin = HGSSFieldExclamation.origin(silhouette: full, columnWidth: scale, surfaceWidth: width, gap: 9)
+            let withoutTail = HGSSFieldExclamation.origin(silhouette: scaledUpper, columnWidth: scale, surfaceWidth: width, gap: 9)
+            #expect(origin == withoutTail)
+            #expect(origin.x + HGSSFieldExclamation.side / 2 == 58 * scale)
+        }
+    }
+
+    @Test func highThinTailDoesNotOverrideTheBodyAnchor() throws {
+        let context = try #require(CGContext(data: nil, width: 48, height: 48, bitsPerComponent: 8, bytesPerRow: 192,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.clear(CGRect(x: 0, y: 0, width: 48, height: 48))
+        context.setFillColor(CGColor(gray: 0, alpha: 1))
+        context.fill(CGRect(x: 12, y: 5, width: 13, height: 23))
+        context.fill(CGRect(x: 38, y: 38, width: 6, height: 3))
+        let frame = try #require(context.makeImage())
+        let image = NSImage(cgImage: frame, size: CGSize(width: 48, height: 48))
+        let columns = HGSSBattleSpriteStore.columnTops(image)
+        let body = HGSSBattleSpriteStore.encounterBodyColumns(image)
+        #expect(columns.contains { $0.x >= 38 })
+        #expect(body.allSatisfy { (12..<25).contains($0.x) })
+        let origin = HGSSFieldExclamation.origin(silhouette: columns, body: body, columnWidth: 1, surfaceWidth: 84)
+        #expect((19...25).contains(origin.x + HGSSFieldExclamation.side / 2))
     }
 
     @Test func originalTextureHasTransparentMarginsAndRendersWholeTailOnLightAndDark() throws {

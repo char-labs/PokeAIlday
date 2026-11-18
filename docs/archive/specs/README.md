@@ -67,3 +67,5 @@
 - [TM/HM 목록 설명](2026-11-18-machine-list-detail.md) — `docs/specs/2026-11-18-machine-list-detail.md`에서 이동. 현재 규칙은 [가방 조작 가이드](../../guides/macos-controls.md#가방과-프렌들리숍)에 기록했다.
 - [로컬 배틀에서 대기 기술 습득 재개](2026-11-18-resume-pending-move-between-turns.md) — `docs/specs/2026-11-18-resume-pending-move-between-turns.md`에서 이동. 현재 규칙은 [로컬 모험](../../domain/local-single-player.md)과 [macOS 조작 가이드](../../guides/macos-controls.md)에 기록했다.
 - [대화 글자 정렬과 기술 습득 대기 안내](2026-11-18-dialogue-typesetting-and-learning-notice.md) — `docs/specs/2026-11-18-dialogue-typesetting-and-learning-notice.md`에서 이동. 현재 규칙은 [HGSS 화면](../../design/hgss-interface.md)과 [로컬 모험](../../domain/local-single-player.md)에 기록했다.
+- [야생 출현 느낌표 위치](2026-11-18-encounter-alert-head-anchor.md) — `docs/specs/2026-11-18-encounter-alert-head-anchor.md`에서 이동. 현재 규칙은 [macOS 조작 가이드](../../guides/macos-controls.md#공통-조작)에 기록했다.
+- [일반 펫의 야생 출현 느낌표 간격](2026-11-18-regular-pet-alert-gap.md) — `docs/specs/2026-11-18-regular-pet-alert-gap.md`에서 이동. 현재 규칙은 [macOS 조작 가이드](../../guides/macos-controls.md#공통-조작)에 기록했다.
