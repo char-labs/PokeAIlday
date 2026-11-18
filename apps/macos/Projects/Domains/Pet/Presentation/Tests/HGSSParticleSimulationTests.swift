@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import PetDomain
 import Testing
 @testable import PetPresentation
 
@@ -47,6 +48,64 @@ struct HGSSParticleSimulationTests {
             bundle: Bundle(for: MotionResources.self)))
         // Seed 1 advanced twelve draws at the first birth in the pinned original.
         #expect(receipt.motion.randomStates[4] == 823_666_669)
+    }
+
+    @Test func seededPlaybackKeepsSpeciesGeometryAndDeterministicParticleTracks() throws {
+        let bundle = Bundle(for: MotionResources.self)
+        let pairs = [("Diglett", "Onix"), ("Gastly", "Gyarados"), ("Jigglypuff", "Machamp")]
+        let seeds: [UInt32] = [1, 42, .max]
+        let actorID = try #require(UUID(uuidString: "00000000-0000-0000-0000-0000000000FF"))
+        let targetID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
+        var saturated: [Int: Int] = [:]
+        for (player, opponent) in pairs {
+            for playerActs in [true, false] {
+                let actor = GamePokemon(species: playerActs ? player : opponent, id: playerActs ? actorID : targetID)
+                let target = GamePokemon(species: playerActs ? opponent : player, id: playerActs ? targetID : actorID)
+                let actorPoint = try #require(HGSSPokemonPictureMetadata.picturePoint(pokemon: actor, back: playerActs, bundle: bundle))
+                let targetPoint = try #require(HGSSPokemonPictureMetadata.picturePoint(pokemon: target, back: !playerActs, bundle: bundle))
+                let actorDex = try #require(KantoSpecies.species(named: actor.name)?.dexNumber)
+                let targetDex = try #require(KantoSpecies.species(named: target.name)?.dexNumber)
+                for (move, variant) in [(157, 0), (53, 0), (19, 1)] {
+                    func playback(_ seed: UInt32) throws -> HGSSOriginalMovePlayback {
+                        try #require(HGSSOriginalMovePlayback.cached(moveID: move, actorIsPlayer: playerActs, animationVariant: variant,
+                            actorFootDistanceDS: HGSSPokemonPictureMetadata.footDistance(pokemon: actor, back: playerActs, bundle: bundle),
+                            targetFootDistanceDS: HGSSPokemonPictureMetadata.footDistance(pokemon: target, back: !playerActs, bundle: bundle),
+                            actorPicturePoint: actorPoint, targetPicturePoint: targetPoint,
+                            actorShadowHeightDS: HGSSPokemonPictureMetadata.shadowHeight(pokemon: actor, back: playerActs, bundle: bundle),
+                            targetShadowHeightDS: HGSSPokemonPictureMetadata.shadowHeight(pokemon: target, back: !playerActs, bundle: bundle),
+                            actorDex: actorDex, targetDex: targetDex, particleSeed: seed, bundle: bundle))
+                    }
+                    let baseline = try playback(1)
+                    for seed in seeds {
+                        let receipt = try playback(seed)
+                        #expect(receipt.script.completed)
+                        #expect(receipt.actorPicturePoint == actorPoint)
+                        #expect(receipt.targetPicturePoint == targetPoint)
+                        if receipt.motion.exhaustedPool { saturated[move, default: 0] += 1 }
+                        if move == 157, seed != 1 {
+                            let changed = receipt.motion.frames != baseline.motion.frames
+                            #expect(changed, "Rock Slide seed \(seed), \(actor.name) → \(target.name)")
+                        }
+                        var projectedParticleCount = 0
+                        for tick in 0..<receipt.duration {
+                            let visual = receipt.visualFrame(at: tick)
+                            #expect(visual.actorOffset.x.isFinite && visual.actorOffset.y.isFinite)
+                            #expect(visual.targetOffset.x.isFinite && visual.targetOffset.y.isFinite)
+                            for sample in receipt.samples(at: tick) {
+                                if let point = receipt.projection(for: sample, at: tick).project(sample.emitterPosition + sample.particle.position) {
+                                    projectedParticleCount += 1
+                                    #expect(point.x.isFinite && point.y.isFinite)
+                                }
+                            }
+                        }
+                        if move != 19 { #expect(projectedParticleCount > 0) }
+                    }
+                    let repeated = try playback(1).motion.frames == baseline.motion.frames
+                    #expect(repeated)
+                }
+            }
+        }
+        print("Species/seed cases that reached the particle pool limit by move ID: \(saturated)")
     }
 
     @Test func selectedEmitterStartsAtScriptFrameAndUsesNativeVelocity() throws {

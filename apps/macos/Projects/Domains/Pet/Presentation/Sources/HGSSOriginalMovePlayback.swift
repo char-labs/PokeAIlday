@@ -53,10 +53,10 @@ struct HGSSOriginalMovePlayback {
                        actorFootDistanceDS: Double? = nil, targetFootDistanceDS: Double? = nil, movePower: Int? = nil,
                        actorPicturePoint: CGPoint? = nil, targetPicturePoint: CGPoint? = nil,
                        actorShadowHeightDS: Int? = nil, targetShadowHeightDS: Int? = nil,
-                       actorDex: Int? = nil, targetDex: Int? = nil, bundle: Bundle = .main) -> Self? {
+                       actorDex: Int? = nil, targetDex: Int? = nil, particleSeed: UInt32 = 1, bundle: Bundle = .main) -> Self? {
         let actor = actorPoint ?? (actorIsPlayer ? HGSSBattleLayout.playerTarget : HGSSBattleLayout.opponentTarget)
         let target = targetPoint ?? (actorIsPlayer ? HGSSBattleLayout.opponentTarget : HGSSBattleLayout.playerTarget)
-        let key = "common:\(String(describing: battleAnimationID)):\(bundle.bundlePath):\(moveID):\(actorIsPlayer):\(animationVariant):\(actor):\(target):\(String(describing: actorFootDistanceDS)):\(String(describing: targetFootDistanceDS)):\(String(describing: movePower)):\(String(describing: actorPicturePoint)):\(String(describing: targetPicturePoint)):\(String(describing: actorShadowHeightDS)):\(String(describing: targetShadowHeightDS)):\(String(describing: actorDex)):\(String(describing: targetDex))"
+        let key = "common:\(particleSeed):\(String(describing: battleAnimationID)):\(bundle.bundlePath):\(moveID):\(actorIsPlayer):\(animationVariant):\(actor):\(target):\(String(describing: actorFootDistanceDS)):\(String(describing: targetFootDistanceDS)):\(String(describing: movePower)):\(String(describing: actorPicturePoint)):\(String(describing: targetPicturePoint)):\(String(describing: actorShadowHeightDS)):\(String(describing: targetShadowHeightDS)):\(String(describing: actorDex)):\(String(describing: targetDex))"
         if let current, current.key == key { return current.value }
         if let hit = cache.object(forKey: key as NSString) { current = hit; return hit.value }
         // C01C/34C64 redirects Secret Power to Needle Arm on the app's fixed GRASS terrain2.
@@ -74,7 +74,7 @@ struct HGSSOriginalMovePlayback {
             actorFootDistanceDS: actorFootDistanceDS, targetFootDistanceDS: source.targetsActor ? actorFootDistanceDS : targetFootDistanceDS, movePower: movePower,
             actorPicturePoint: actorPicturePoint ?? actor, targetPicturePoint: source.targetsActor ? (actorPicturePoint ?? actor) : (targetPicturePoint ?? target),
             actorShadowHeightDS: actorShadowHeightDS, targetShadowHeightDS: source.targetsActor ? actorShadowHeightDS : targetShadowHeightDS,
-            actorDex:actorDex,targetDex:source.targetsActor ? actorDex : targetDex,timingCatalog:timingCatalogs[bundle.bundlePath])
+            actorDex:actorDex,targetDex:source.targetsActor ? actorDex : targetDex,particleSeed:particleSeed,timingCatalog:timingCatalogs[bundle.bundlePath])
         let box = Box(key: key, value: value)
         cache.setObject(box, forKey: key as NSString, cost: value.motion.frames.reduce(0) { $0 + $1.count * 192 })
         current = box
@@ -83,7 +83,7 @@ struct HGSSOriginalMovePlayback {
 
     private init(source: HGSSMoveScript, sourceScriptID: Int, catalog: HGSSOriginalMoveEffects, spriteCatalog: HGSSMoveSpriteEffects?, backgroundCatalog: HGSSMoveBackgrounds?,
                  actorIsPlayer: Bool, animationVariant: Int, actorPoint: CGPoint, targetPoint: CGPoint,
-                 actorFootDistanceDS: Double?, targetFootDistanceDS: Double?, movePower: Int?, actorPicturePoint: CGPoint, targetPicturePoint: CGPoint, actorShadowHeightDS: Int?, targetShadowHeightDS: Int?, actorDex: Int?, targetDex: Int?, timingCatalog: HGSSMoveTimingCatalog?) {
+                 actorFootDistanceDS: Double?, targetFootDistanceDS: Double?, movePower: Int?, actorPicturePoint: CGPoint, targetPicturePoint: CGPoint, actorShadowHeightDS: Int?, targetShadowHeightDS: Int?, actorDex: Int?, targetDex: Int?, particleSeed: UInt32, timingCatalog: HGSSMoveTimingCatalog?) {
         self.actorDex = actorDex; self.targetDex = targetDex
         self.sourceScriptID = sourceScriptID
         self.actorShadowHeightDS = actorShadowHeightDS; self.targetShadowHeightDS = targetShadowHeightDS
@@ -108,7 +108,7 @@ struct HGSSOriginalMovePlayback {
                 }
             }, particleCompletion: { prefix in
                 Self.simulate(script: prefix, programs: programs, actorIsPlayer: actorIsPlayer,
-                    targetIsActor: source.targetsActor).motion.emitterEndFrames
+                    targetIsActor: source.targetsActor, particleSeed: particleSeed).motion.emitterEndFrames
             })
         self.script = script
         self.programs = programs
@@ -126,14 +126,14 @@ struct HGSSOriginalMovePlayback {
         if script.clones.contains(where: { $0.opcode == 58 && !$0.nativeTask }) {
             notes.append("Pokémon clone palette snapshot not frame-validated")
         }
-        let rendered = Self.simulate(script: script, programs: programs, actorIsPlayer: actorIsPlayer, targetIsActor: source.targetsActor)
+        let rendered = Self.simulate(script: script, programs: programs, actorIsPlayer: actorIsPlayer, targetIsActor: source.targetsActor, particleSeed: particleSeed)
         motion = rendered.motion
         cameraTracks = rendered.tracks
         diagnostics = Array(Set(notes + rendered.notes + rendered.motion.diagnostics)).sorted()
     }
 
     private static func simulate(script: HGSSMoveScript.Playback, programs: [Int: HGSSOriginalMoveEffects.Program],
-                                 actorIsPlayer: Bool, targetIsActor: Bool) -> (motion: HGSSParticleSimulation.Timeline, tracks: [String: [CameraEvent]], notes: [String]) {
+                                 actorIsPlayer: Bool, targetIsActor: Bool, particleSeed: UInt32) -> (motion: HGSSParticleSimulation.Timeline, tracks: [String: [CameraEvent]], notes: [String]) {
         var notes: [String] = []
         var cameras: [String: HGSSParticleCamera.State] = [:]
         var tracks: [String: [CameraEvent]] = [:]
@@ -142,7 +142,7 @@ struct HGSSOriginalMovePlayback {
                 managerGeneration: event.managerGeneration, managerOrder: event.managerOrder, emitterIndex: event.emitterIndex, startFrame: event.frame,
                 positionMode: event.positionMode, destroyFrame: event.stopFrame)
         }
-        let motion = HGSSParticleSimulation.simulate(programs: programs, instances: instances) { index, localFrame, state in
+        let motion = HGSSParticleSimulation.simulate(programs: programs, instances: instances, seed: particleSeed) { index, localFrame, state in
             guard script.emitters.indices.contains(index) else { return }
             let event = script.emitters[index]
             guard let program = programs[event.resourceIndex], program.emitters.indices.contains(event.emitterIndex) else { return }
