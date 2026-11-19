@@ -223,6 +223,8 @@ extension PetView {
     var storeContent: some View {
         let offers = store.online == nil ? StoreCatalog.offers : store.serverStoreOffers.filter { $0.item != .ether && $0.item != .maxEther }
         let level = store.game.active?.progression.profile.level ?? 0
+        // A waiting wild encounter or unread battle dialogue blocks the local purchase; say so instead of failing silently.
+        let inBattle = store.online == nil && (!store.game.canShop || !store.localBattleSteps.isEmpty)
         return HGSSItemBrowser(
             categories: InventoryCategory.shopPockets, category: $storeCategory,
             entries: offers.map { offer in
@@ -230,10 +232,10 @@ extension PetView {
                 let isFull = store.online == nil && store.game.inventory.quantity(of: offer.item) >= Inventory.maximumQuantity
                 return .init(item: offer.item, detail: "¥\(offer.price)",
                     explanation: L10n.t("보유 ×{quantity} · 구입 조건: 배지 {requiredBadgeTier}개, 대표 포켓몬 Lv.{requiredPetLevel} 이상", ["quantity": "\(store.game.inventory.quantity(of: offer.item))", "requiredBadgeTier": "\(offer.requiredBadgeTier)", "requiredPetLevel": "\(offer.requiredPetLevel)"]),
-                    actionTitle: !unlocked ? L10n.t("잠김") : isFull ? L10n.t("최대 보유") : L10n.t("1개 구입"), canAct: unlocked && !isFull && !store.gameCommandInFlight,
+                    actionTitle: !unlocked ? L10n.t("잠김") : isFull ? L10n.t("최대 보유") : L10n.t("1개 구입"), canAct: unlocked && !isFull && !inBattle && !store.gameCommandInFlight,
                     maximumQuantity: store.online == nil ? store.game.purchasableQuantity(of: offer.item) : nil, unitPrice: offer.price,
                     heldQuantity: store.game.inventory.quantity(of: offer.item),
-                    refusal: !unlocked ? L10n.t("아직 살 수 없는 상품이에요.")
+                    refusal: inBattle ? L10n.t("배틀이 끝나면 살 수 있어요.") : !unlocked ? L10n.t("아직 살 수 없는 상품이에요.")
                         : isFull ? L10n.t("{item}은(는) 최대 {maximumQuantity}개까지 가질 수 있습니다.", ["item": offer.item.displayName, "maximumQuantity": "\(Inventory.maximumQuantity)"]) : nil,
                     requirement: unlocked ? nil : L10n.t("배지 {requiredBadgeTier}개 · 대표 포켓몬 Lv.{requiredPetLevel} 이상", ["requiredBadgeTier": "\(offer.requiredBadgeTier)", "requiredPetLevel": "\(offer.requiredPetLevel)"]))
             },
@@ -254,6 +256,7 @@ extension PetView {
             store.purchase(item, quantity: quantity)
             shopNotice = store.connectionIssue ?? store.game.message
         }
+        .onAppear { shopNotice = nil }
         .onChange(of: storeCategory) { _, _ in shopNotice = nil }
         .accessibilityLabel(L10n.t("프렌들리숍, 보유 금액 {money}엔", ["money": "\(store.game.money)"]))
     }

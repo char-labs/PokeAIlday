@@ -103,6 +103,15 @@ struct LocalSinglePlayerTests {
         #expect(game.gymBadgeTier == 0)
     }
 
+    @Test func shopSellsNothingWhileAWildEncounterWaits() throws {
+        var game = try JSONDecoder().decode(TrainerGame.self, from: Data(SaveFixture.wildBattle.json.utf8))
+        #expect(!game.canShop)
+        #expect(game.purchasableQuantity(of: .potion) == 0)
+        game.performLocalCommand(.purchase(.potion, quantity: 1))
+        #expect(game.money == 3_000)
+        #expect(game.potions == 2)
+    }
+
     @Test func purchaseRecoveryAndRestEligibility() throws {
         var game = TrainerGame()
         game.chooseLocalStarter("Charmander", seed: 3)

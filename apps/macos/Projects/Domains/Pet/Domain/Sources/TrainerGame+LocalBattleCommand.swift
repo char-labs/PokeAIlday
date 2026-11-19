@@ -181,7 +181,7 @@ extension TrainerGame {
                 battle = current; finishLocalTurn(now: now, onStep: onStep)
             }
         case let .purchase(value, quantity):
-            guard battle == nil else { return }
+            guard canShop else { return }
             if !purchase(value, quantity: quantity) { message = L10n.t("잔액이 부족하거나 아직 구입할 수 없는 도구입니다.") }
         case let .useItem(value, pokemonID, moveSlot):
             guard value.bagPocket == .medicine,

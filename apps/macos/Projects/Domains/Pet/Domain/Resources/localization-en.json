@@ -918,6 +918,7 @@
  "구입 조건": "Requires",
  "배지 {requiredBadgeTier}개 · 대표 포켓몬 Lv.{requiredPetLevel} 이상": "{requiredBadgeTier} Badge(s) · lead Pokémon at Lv.{requiredPetLevel}+",
  "아직 살 수 없는 상품이에요.": "You can't buy this yet.",
+ "배틀이 끝나면 살 수 있어요.": "You can buy this after the battle.",
  "소지금": "MONEY",
  "산다": "BUY",
  "{quantity}개": "{quantity}",
