@@ -4,7 +4,7 @@ Status: Implementing — 1단계 구현 완료, 관문 측정 남음
 Owner: char-yb
 Approval: 2026-11-19 사용자 요청. 기능 단위 분리(A)를 먼저 하고, 필요할 때만 경계 추상화(B)와 기능별 리듀서(C)를 단계적으로 얹는다.
 Current contract: [macOS 상태·표시·자원 수명](../architecture/macos-runtime.md), [타입 있는 게임 상태](../architecture/typed-game-state.md), [모노레포](../architecture/monorepo.md)
-Related plan: [0·1단계 구현 계획](../plans/2026-11-19-macos-architecture-refactor.md)
+Related plan: [0·1단계 구현 계획](../plans/2026-11-19-macos-architecture-refactor.md) · [2단계 구현 계획](../plans/2026-11-19-macos-online-boundary.md)
 
 ## 왜
 
@@ -79,14 +79,21 @@ B와 C는 둘 다 "명령을 받아 상태를 바꾸는 계층"을 정의하므�
 
 관문: 기준선과 같은 방법으로 다시 잰다. 세 파일이 800줄 이하이고, 측정값이 기준선보다 나쁘지 않으며, 골든 테스트가 통과하면 완료.
 
-### 2. 경계 추상화 (B, 필요할 때만)
+### 2. 경계 추상화 (B) — 2026-11-19 범위 승인
 
-후보는 구현이 실제로 둘 이상이거나 테스트에서 바꿔 끼워야 하는 곳뿐이다.
+진입 근거: 원래 조건(경계 때문에 깨진 수정, 느린 런타임 테스트)은 충족되지 않았다. 최근 macOS 수정 86건 중 로컬/온라인 경계로 깨진 사례는 0건이고, 앱 런타임 테스트 63개는 12초다. 사용자가 그래도 진행을 택했다.
+코드에서 찾은 실제 경계 문제는 `TokenUsageStore.isLocalOnly = true` 상수다. 온라인 경로(`GameSyncClient` 등 전용 파일 약 1,400줄)에는 도달할 수 없는데, 이 상수로 갈리는 분기가 App 51곳·Presentation 41곳에 흩어져 있다. 사용자는 온라인 코드를 지우지 않고 실행기 뒤로 분리하는 쪽을 택했다(제거안, 클라이언트 주입만 하는 안은 기각).
 
-- 로컬 판정과 온라인 명령(`GameSyncClient`)이 같은 명령을 다르게 처리하는 경계.
-- 세이브 저장(`LocalGameSaveStore`): 테스트가 파일 시스템 대신 메모리 저장을 써야 할 때만.
+설계:
 
-들어가는 조건: 1단계 뒤에도 이 경계 때문에 한쪽을 고치면 다른 쪽이 깨지거나, 런타임 테스트가 실제 파일·패널에 묶여 느리거나 불안정하다.
+1. `OnlineGameSession`(App, `@MainActor @Observable final class`)이 `GameSyncClient`, 온라인 전용 상태(로그인·충돌·동기화 문구·연결 단계·기기 세션·계정 진행·PvP·초대·서버 명령 진행)와 온라인 메서드(`TokenUsageStore+Online.swift` 전체, 각 명령의 온라인 분기)를 가진다. Store 공용 상태(게임·저장·알림·분석)는 `unowned` Store 참조로 쓴다(온라인 코드가 쓰는 Store 훅이 20개를 넘어 클로저 주입은 기각).
+2. Store는 `online: OnlineGameSession?`을 가진다. 지금은 항상 `nil`이고 `isLocalOnly`는 `online == nil`이다. 두 경로가 있는 Store 메서드는 맨 앞에서 `if let online { online.x(...); return }`로 넘기고, 나머지는 로컬 본문만 남는다.
+3. Presentation은 온라인 상태를 `OnlineViewState` 프로토콜(Presentation 모듈, `TokenUsageViewState`와 같은 이유로 모듈 경계에 필요)로 읽는다. `TokenUsageViewState`의 온라인 멤버 14개는 `var online: (any OnlineViewState)? { get }` 하나로 바뀌고, 뷰의 `isLocalOnly` 분기는 `store.online == nil`이 된다.
+4. 로컬 동작, 세이브, 분석 이벤트 이름은 바꾸지 않는다. 온라인 경로는 도달할 수 없으므로 컴파일과 기존 `GameSyncClient` 테스트로만 지킨다.
+
+비용: 줄 수는 줄지 않고 새 타입·프로토콜 머리만큼 조금 는다. 온라인 경로는 실행 검증이 없다.
+
+관문: Store 파일들에서 `syncClient`와 온라인 전용 상태가 사라지고, `isLocalOnly` 분기가 `online` 한 곳 판정으로 모이며, 1단계와 같은 테스트·`ui-check`·골든 테스트가 통과한다.
 
 ### 3. 기능별 Action·리듀서 (C, 필요할 때만)
 
