@@ -6,36 +6,20 @@ import PetPresentation
 
 extension TokenUsageStore {
     func showEncounterNotification(id: UUID) {
-        let owner: UUID
-        if isLocalOnly { owner = Self.localOwner }
-        else {
-            guard let account = syncClient.accountIdentifier, syncClient.isSignedIn else { return }
-            owner = account
-        }
+        if let onlineSession { onlineSession.showEncounterNotification(id: id); return }
         let previous = notificationTask
         notificationTask = Task { [weak self] in
             await previous?.value
-            guard let self, self.isLocalOnly || (self.syncClient.isSignedIn && self.syncClient.accountIdentifier == owner) else { return }
-            await self.gameNotifications.encounter(id: id, accountId: owner)
+            await self?.gameNotifications.encounter(id: id, accountId: Self.localOwner)
         }
     }
 
     func observeGrowthNotifications(_ state: TrainerGame) {
-        if isLocalOnly {
-            let previous = notificationTask
-            notificationTask = Task { [weak self] in
-                await previous?.value
-                await self?.gameNotifications.observe(game: state, accountId: Self.localOwner)
-            }
-            return
-        }
-        guard let owner = syncClient.accountIdentifier, syncClient.isSignedIn else { return }
-        // Preserve state order across suspension without blocking game synchronization.
+        if let onlineSession { onlineSession.observeGrowthNotifications(state); return }
         let previous = notificationTask
         notificationTask = Task { [weak self] in
             await previous?.value
-            guard let self, self.syncClient.accountIdentifier == owner, self.syncClient.isSignedIn else { return }
-            await self.gameNotifications.observe(game: state, accountId: owner)
+            await self?.gameNotifications.observe(game: state, accountId: Self.localOwner)
         }
     }
 
@@ -55,35 +39,8 @@ extension TokenUsageStore {
     }
 
     func openGameNotification(_ route: GameNotificationRoute) async {
-        if isLocalOnly {
-            guard route.accountId == Self.localOwner, route.kind != .invitation, !preparingAppUpdate else { return }
-            notificationRoute = route
-            return
-        }
-        guard !preparingAppUpdate, syncClient.isSignedIn, syncClient.accountIdentifier == route.accountId else { return }
-        let openID = UUID(); notificationOpenID = openID
-        notificationMessage = L10n.t("최신 모험 소식을 확인하고 있어요.")
-        // Never let a delayed request from another account overwrite this account's save.
-        do {
-            if route.kind == .invitation {
-                let inbox = try await syncClient.fetchBattleInvitations()
-                guard notificationOpenID == openID, syncClient.accountIdentifier == route.accountId, inbox.userId == route.accountId else { return }
-                battleInvitations = inbox.invitations; invitationOwnerID = inbox.userId
-            } else {
-                guard !gameCommandInFlight, !accountOperationInFlight, !syncClient.hasPendingGameCommand else {
-                    notificationMessage = L10n.t("진행 중인 작업이 끝난 뒤 알림을 다시 열어 주세요."); return
-                }
-                if let state = try await syncClient.pollGameSave() {
-                    guard notificationOpenID == openID, !preparingAppUpdate, syncClient.accountIdentifier == route.accountId, !gameCommandInFlight, !accountOperationInFlight else { return }
-                    try adoptSharedState(state)
-                }
-            }
-            guard notificationOpenID == openID, !preparingAppUpdate, syncClient.accountIdentifier == route.accountId else { return }
-            notificationRoute = GameNotificationRoute(id: UUID().uuidString, kind: route.kind, accountId: route.accountId, targetId: route.targetId)
-            notificationMessage = nil
-        } catch {
-            guard notificationOpenID == openID, syncClient.accountIdentifier == route.accountId else { return }
-            notificationMessage = L10n.t("최신 상태를 확인하지 못했습니다. 연결 후 다시 열어 주세요.")
-        }
+        if let onlineSession { await onlineSession.openGameNotification(route); return }
+        guard route.accountId == Self.localOwner, route.kind != .invitation, !preparingAppUpdate else { return }
+        notificationRoute = route
     }
 }

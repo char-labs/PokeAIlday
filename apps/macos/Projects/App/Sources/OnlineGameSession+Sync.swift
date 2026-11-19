@@ -2,39 +2,37 @@ import Foundation
 import PetDomain
 import PetPresentation
 
-extension TokenUsageStore {
+extension OnlineGameSession {
     func endAccountSession(deletingAccount: Bool) async {
-        guard !isLocalOnly else { return }
-        guard !accountOperationInFlight, !gameCommandInFlight else { return }
+        guard !accountOperationInFlight, !store.gameCommandInFlight else { return }
         accountOperationInFlight = true
         defer { accountOperationInFlight = false }
         do {
             try activityOutbox?.suspendCollection()
             try await syncClient.endAccountSession(deletingAccount: deletingAccount)
             if deletingAccount {
-                game = TrainerGame()
+                store.game = TrainerGame()
                 sharedAuthoritativeGame = nil
-                defaults.removeObject(forKey: Self.gameKey)
-                defaults.removeObject(forKey: "tokenGrowthPolicyV2")
+                store.defaults.removeObject(forKey: TokenUsageStore.gameKey)
+                store.defaults.removeObject(forKey: "tokenGrowthPolicyV2")
                 hasEstablishedTokenBaseline = false
                 battlePresentation = nil
             }
             deviceSessions = []
-            accountMessage = deletingAccount ? L10n.t("회원탈퇴가 완료되었습니다.") : L10n.t("로그아웃했습니다. 펫은 이 Mac에 남아 있습니다.")
+            store.accountMessage = deletingAccount ? L10n.t("회원탈퇴가 완료되었습니다.") : L10n.t("로그아웃했습니다. 펫은 이 Mac에 남아 있습니다.")
             refreshSyncPresentation()
         } catch {
-            accountMessage = L10n.t("처리하지 못했습니다. 서버 연결을 확인하고 다시 시도해 주세요.")
+            store.accountMessage = L10n.t("처리하지 못했습니다. 서버 연결을 확인하고 다시 시도해 주세요.")
             refreshSyncPresentation()
         }
     }
 
     func resolveSyncConflict(useServer: Bool) {
-        guard !isLocalOnly else { return }
-        guard !accountOperationInFlight, !gameCommandInFlight, !appUpdateBlocked,
-              useServer || !game.pokemon.isEmpty else { return }
+        guard !accountOperationInFlight, !store.gameCommandInFlight, !store.appUpdateBlocked,
+              useServer || !store.game.pokemon.isEmpty else { return }
         if let data = syncClient.resolveConflict(useServer: useServer),
            let remoteGame = try? JSONDecoder().decode(TrainerGame.self, from: data) {
-            game = remoteGame
+            store.game = remoteGame
             sharedAuthoritativeGame = remoteGame.activitySyncVersion == 1 ? remoteGame : nil
             persistLocally()
             if let canonical = try? JSONEncoder().encode(remoteGame) {
@@ -47,23 +45,22 @@ extension TokenUsageStore {
     }
 
     func signInAndSync() async {
-        guard !isLocalOnly else { return }
-        guard !accountOperationInFlight, !gameCommandInFlight, !appUpdateBlocked, !preparingAppUpdate else { return }
+        guard !accountOperationInFlight, !store.gameCommandInFlight, !store.appUpdateBlocked, !store.preparingAppUpdate else { return }
         accountOperationInFlight = true
         connectionPhase = .checking
-        connectionIssue = nil
+        store.connectionIssue = nil
         defer { accountOperationInFlight = false; refreshSyncPresentation() }
         do {
             await refreshGamePolicy()
-            let localData = try JSONEncoder().encode(game)
+            let localData = try JSONEncoder().encode(store.game)
             if let serverData = try await syncClient.signIn(localState: localData) {
                 if let serverGame = try? JSONDecoder().decode(TrainerGame.self, from: serverData) {
-                    game = serverGame
+                    store.game = serverGame
                     sharedAuthoritativeGame = serverGame.activitySyncVersion == 1 ? serverGame : nil
                     persistLocally()
                 }
-            } else if !syncClient.hasPendingConflict, !game.pokemon.isEmpty {
-                let local = try JSONEncoder().encode(game)
+            } else if !syncClient.hasPendingConflict, !store.game.pokemon.isEmpty {
+                let local = try JSONEncoder().encode(store.game)
                 await syncClient.sync(state: local)
             }
             refreshSyncPresentation()
@@ -71,34 +68,32 @@ extension TokenUsageStore {
         } catch {
             syncClient.reportSignInFailure()
             refreshSyncPresentation()
-            connectionIssue = syncStatus
+            store.connectionIssue = store.syncStatus
         }
     }
 
     func restoreAdventure() async {
-        guard !isLocalOnly else { return }
-        guard !accountOperationInFlight, !gameCommandInFlight, !appUpdateBlocked, !preparingAppUpdate else { return }
+        guard !accountOperationInFlight, !store.gameCommandInFlight, !store.appUpdateBlocked, !store.preparingAppUpdate else { return }
         accountOperationInFlight = true
         connectionPhase = .checking
-        connectionIssue = nil
+        store.connectionIssue = nil
         defer { accountOperationInFlight = false; refreshSyncPresentation() }
         do {
             if syncClient.isSignedIn { _ = try await syncClient.inspectExistingSave() }
-            else { _ = try await syncClient.signIn(localState: JSONEncoder().encode(game)) }
+            else { _ = try await syncClient.signIn(localState: JSONEncoder().encode(store.game)) }
         } catch {
             syncClient.reportSignInFailure()
-            connectionIssue = syncClient.syncMessage
+            store.connectionIssue = syncClient.syncMessage
         }
     }
 
     func retryConnection() async {
-        guard !isLocalOnly else { return }
-        guard !connectionRetryInFlight, !accountOperationInFlight, !gameCommandInFlight, !appUpdateBlocked, !preparingAppUpdate else { return }
+        guard !connectionRetryInFlight, !accountOperationInFlight, !store.gameCommandInFlight, !store.appUpdateBlocked, !store.preparingAppUpdate else { return }
         connectionRetryInFlight = true
         defer { connectionRetryInFlight = false }
-        connectionIssue = nil
+        store.connectionIssue = nil
         if !isSignedIn { await signInAndSync(); return }
-        if syncClient.requiresSaveReview || game.pokemon.isEmpty { await restoreAdventure(); return }
+        if syncClient.requiresSaveReview || store.game.pokemon.isEmpty { await restoreAdventure(); return }
         guard !hasSyncConflict else { return }
         connectionPhase = .checking
         await retryGameSaveSync()
@@ -106,21 +101,19 @@ extension TokenUsageStore {
     }
 
     func refreshGamePolicy() async {
-        guard !isLocalOnly else { return }
         if let catalog = try? await syncClient.fetchWildCatalog() {
             encounterPolicy = (catalog.rules.encounterXP, TimeInterval(catalog.rules.encounterCooldownSeconds ?? catalog.rules.cooldownSeconds))
-            serverStoreOffers = (catalog.rules.balls + catalog.rules.items).compactMap { offer in
+            store.serverStoreOffers = (catalog.rules.balls + catalog.rules.items).compactMap { offer in
                 guard let item = InventoryItem(rawValue: offer.id) else { return nil }
                 return StoreOffer(item: item, price: offer.price, requiredBadgeTier: offer.requiredBadges, requiredPetLevel: offer.requiredLevel)
             }
         }
         guard let policy = try? await syncClient.fetchGamePolicy(),
               (1...TrainerGame.maximumPokemonCount).contains(policy.roster.maximumPokemonCount) else { return }
-        rosterMaximumPokemonCount = policy.roster.maximumPokemonCount
+        store.rosterMaximumPokemonCount = policy.roster.maximumPokemonCount
     }
 
     func refreshDeviceSessions() async {
-        guard !isLocalOnly else { return }
         do {
             deviceSessions = try await syncClient.fetchDeviceSessions().map {
                 DeviceSessionSummary(id: $0.deviceId, deviceName: $0.deviceName, lastSeenAt: $0.lastSeenAt)
@@ -132,7 +125,6 @@ extension TokenUsageStore {
     }
 
     func revokeDeviceSession(_ id: UUID) async {
-        guard !isLocalOnly else { return }
         do {
             if id == syncClient.currentDeviceIdentifier { try activityOutbox?.suspendCollection() }
             try await syncClient.revokeDeviceSession(id)
@@ -144,61 +136,58 @@ extension TokenUsageStore {
     }
 
     func retryGameSaveSync() async {
-        guard !isLocalOnly else { return }
-        guard !appUpdateBlocked, !preparingAppUpdate, !game.pokemon.isEmpty, !syncClient.requiresSaveReview else { return }
-        if game.activitySyncVersion == 1 { await refreshSharedActivity(); return }
-        guard !accountOperationInFlight, !gameCommandInFlight, !syncClient.hasPendingGameCommand, syncClient.isSignedIn, !syncClient.hasPendingConflict,
-              let data = try? JSONEncoder().encode(game) else { return }
+        guard !store.appUpdateBlocked, !store.preparingAppUpdate, !store.game.pokemon.isEmpty, !syncClient.requiresSaveReview else { return }
+        if store.game.activitySyncVersion == 1 { await refreshSharedActivity(); return }
+        guard !accountOperationInFlight, !store.gameCommandInFlight, !syncClient.hasPendingGameCommand, syncClient.isSignedIn, !syncClient.hasPendingConflict,
+              let data = try? JSONEncoder().encode(store.game) else { return }
         await syncClient.sync(state: data)
         refreshSyncPresentation()
     }
 
     func refreshSyncPresentation() {
-        guard !isLocalOnly else { return }
         isSignedIn = syncClient.isSignedIn
-        gameNotifications.switchAccount(isSignedIn ? syncClient.accountIdentifier : nil)
+        store.gameNotifications.switchAccount(isSignedIn ? syncClient.accountIdentifier : nil)
         if !isSignedIn || invitationOwnerID != syncClient.accountIdentifier {
-            battleInvitations = []; invitationOwnerID = nil; notificationRoute = nil; sendRequests = [:]
+            battleInvitations = []; invitationOwnerID = nil; store.notificationRoute = nil; sendRequests = [:]
             pvpBattle = nil; pvpMessage = nil; dismissedPvpID = nil
         }
         hasSyncConflict = syncClient.hasPendingConflict
         connectionPhase = activityQueueFailure ? .pending : hasSyncConflict ? .conflict :
             (syncClient.requiresSaveReview ? .needsReview : (!isSignedIn ? .local : syncClient.connectionPhase))
-        if AdventureOnboardingPolicy.guideID(storedID: guidePokemonID?.uuidString, ownedIDs: game.pokemon.map(\.id)) == nil {
-            dismissFirstPokemonGuide()
+        if AdventureOnboardingPolicy.guideID(storedID: store.guidePokemonID?.uuidString, ownedIDs: store.game.pokemon.map(\.id)) == nil {
+            store.dismissFirstPokemonGuide()
         }
-        syncStatus = activityQueueFailure ? L10n.t("활동 전송 큐를 저장하지 못했습니다. 저장 공간과 접근 권한을 확인해 주세요") : syncClient.syncMessage
+        store.syncStatus = activityQueueFailure ? L10n.t("활동 전송 큐를 저장하지 못했습니다. 저장 공간과 접근 권한을 확인해 주세요") : syncClient.syncMessage
     }
 
     func refreshSharedActivity() async {
-        guard !isLocalOnly else { return }
-        guard !appUpdateBlocked, !preparingAppUpdate, !game.pokemon.isEmpty, !syncClient.requiresSaveReview else { return }
+        guard !store.appUpdateBlocked, !store.preparingAppUpdate, !store.game.pokemon.isEmpty, !syncClient.requiresSaveReview else { return }
         guard pvpBattle?.isActive != true else { return }
         guard activityOutbox != nil else { activityQueueFailure = true; refreshSyncPresentation(); return }
-        guard !activitySyncInFlight, !accountOperationInFlight, !gameCommandInFlight,
+        guard !activitySyncInFlight, !accountOperationInFlight, !store.gameCommandInFlight,
               syncClient.isSignedIn, !syncClient.hasPendingConflict else { return }
         activitySyncInFlight = true
         defer { activitySyncInFlight = false; refreshSyncPresentation() }
         do {
-            if !syncClient.activitySyncEnabled || game.activitySyncVersion != 1 {
-                let state = try await syncClient.activateActivitySync(state: JSONEncoder().encode(game))
+            if !syncClient.activitySyncEnabled || store.game.activitySyncVersion != 1 {
+                let state = try await syncClient.activateActivitySync(state: JSONEncoder().encode(store.game))
                 try adoptSharedState(state)
                 if let accountId = syncClient.accountIdentifier, !latestActivitySources.isEmpty {
-                    _ = try activityOutbox?.observe(accountId: accountId, sources: latestActivitySources, epochId: game.encounterEpochId)
+                    _ = try activityOutbox?.observe(accountId: accountId, sources: latestActivitySources, epochId: store.game.encounterEpochId)
                 }
             }
             guard let accountId = syncClient.accountIdentifier else { return }
             for batch in activityOutbox?.pendingBatches(accountId: accountId) ?? [] {
-                guard !gameCommandInFlight, !accountOperationInFlight else { return }
+                guard !store.gameCommandInFlight, !accountOperationInFlight else { return }
                 let state = try await syncClient.uploadActivities(batch)
                 try adoptSharedState(state)
                 try activityOutbox?.acknowledge(accountId: accountId, batchId: batch.batchId)
                 updateActivityPreview(accountId: accountId)
             }
-            if let state = try await syncClient.pollGameSave(), !gameCommandInFlight {
+            if let state = try await syncClient.pollGameSave(), !store.gameCommandInFlight {
                 try adoptSharedState(state)
             }
-            if gameNotifications.permission == .allowed, game.pendingEncounter != nil, !game.encounterNotificationClaimed, !gameCommandInFlight {
+            if store.gameNotifications.permission == .allowed, store.game.pendingEncounter != nil, !store.game.encounterNotificationClaimed, !store.gameCommandInFlight {
                 performGameCommand("claimEncounterNotification")
             }
         } catch {
@@ -207,18 +196,18 @@ extension TokenUsageStore {
     }
 
     func adoptSharedState(_ state: Data) throws {
-        let previousEncounterID = game.pendingEncounter?.pokemon.id
-        game = try JSONDecoder().decode(TrainerGame.self, from: state)
-        if confirmedEncounterEpoch != game.encounterEpochId {
-            confirmedEncounterEpoch = game.encounterEpochId
+        let previousEncounterID = store.game.pendingEncounter?.pokemon.id
+        store.game = try JSONDecoder().decode(TrainerGame.self, from: state)
+        if confirmedEncounterEpoch != store.game.encounterEpochId {
+            confirmedEncounterEpoch = store.game.encounterEpochId
             epochBoundaryPending = true
         }
-        sharedAuthoritativeGame = game.activitySyncVersion == 1 ? game : nil
+        sharedAuthoritativeGame = store.game.activitySyncVersion == 1 ? store.game : nil
         persistLocally()
-        syncClient.markSynced(state: try JSONEncoder().encode(game))
+        syncClient.markSynced(state: try JSONEncoder().encode(store.game))
         if battleControlledElsewhere { battlePresentation = nil }
-        observeGrowthNotifications(game)
-        if game.activitySyncVersion != 1, let id = game.pendingEncounter?.pokemon.id, previousEncounterID != id {
+        observeGrowthNotifications(store.game)
+        if store.game.activitySyncVersion != 1, let id = store.game.pendingEncounter?.pokemon.id, previousEncounterID != id {
             showEncounterNotification(id: id)
         }
     }
@@ -230,12 +219,11 @@ extension TokenUsageStore {
             let (sum, overflow) = total.addingReportingOverflow(range.endCredit - range.startCredit)
             return overflow ? Int64.max : sum
         }
-        game = canonical.activityPreview(credits: credits)
+        store.game = canonical.activityPreview(credits: credits)
     }
 
     func refreshBattleInvitations(force: Bool = false) async {
-        guard !isLocalOnly else { return }
-        guard syncClient.isSignedIn, !accountOperationInFlight, !preparingAppUpdate, !invitationPollInFlight,
+        guard syncClient.isSignedIn, !accountOperationInFlight, !store.preparingAppUpdate, !invitationPollInFlight,
               force || Date() >= nextInvitationPoll, let owner = syncClient.accountIdentifier else { return }
         invitationPollInFlight = true
         defer { invitationPollInFlight = false }
@@ -245,8 +233,8 @@ extension TokenUsageStore {
             battleInvitations = inbox.invitations; invitationOwnerID = inbox.userId
             await refreshPvpBattle()
             nextInvitationPoll = Date().addingTimeInterval(5)
-            await gameNotifications.invitations(inbox.invitations, accountId: owner)
-            await refreshNotificationPermission()
+            await store.gameNotifications.invitations(inbox.invitations, accountId: owner)
+            await store.refreshNotificationPermission()
         } catch {
             nextInvitationPoll = Date().addingTimeInterval(30)
             if force { invitationMessage = L10n.t("배틀 신청을 불러오지 못했습니다. 다시 시도해 주세요.") }
@@ -254,7 +242,6 @@ extension TokenUsageStore {
     }
 
     func refreshPvpBattle() async {
-        guard !isLocalOnly else { return }
         guard syncClient.isSignedIn, !accountOperationInFlight, !pvpPollInFlight, !pvpBusy,
               let owner = syncClient.accountIdentifier else { return }
         pvpPollInFlight = true; defer { pvpPollInFlight = false }
@@ -272,8 +259,7 @@ extension TokenUsageStore {
     }
 
     func submitPvpAction(_ action: PvpAction) async {
-        guard !isLocalOnly else { return }
-        guard !appUpdateBlocked, !preparingAppUpdate, !accountOperationInFlight, !pvpBusy,
+        guard !store.appUpdateBlocked, !store.preparingAppUpdate, !accountOperationInFlight, !pvpBusy,
               let battle = pvpBattle, battle.isActive, let owner = syncClient.accountIdentifier else { return }
         pvpBusy = true
         do {
@@ -292,8 +278,7 @@ extension TokenUsageStore {
     }
 
     func sendBattleInvitation(to recipient: UUID) async {
-        guard !isLocalOnly else { return }
-        guard !appUpdateBlocked, !preparingAppUpdate, !invitationBusy, !accountOperationInFlight, syncClient.isSignedIn,
+        guard !store.appUpdateBlocked, !store.preparingAppUpdate, !invitationBusy, !accountOperationInFlight, syncClient.isSignedIn,
               let owner = syncClient.accountIdentifier else { return }
         invitationBusy = true; defer { invitationBusy = false }
         let requestID = sendRequests[recipient] ?? UUID(); sendRequests[recipient] = requestID
@@ -308,8 +293,7 @@ extension TokenUsageStore {
     }
 
     func respondBattleInvitation(_ id: UUID, status: BattleInvitation.Status) async {
-        guard !isLocalOnly else { return }
-        guard !appUpdateBlocked, !preparingAppUpdate, !invitationBusy, !accountOperationInFlight, syncClient.isSignedIn,
+        guard !store.appUpdateBlocked, !store.preparingAppUpdate, !invitationBusy, !accountOperationInFlight, syncClient.isSignedIn,
               let owner = syncClient.accountIdentifier else { return }
         invitationBusy = true; defer { invitationBusy = false }
         do {

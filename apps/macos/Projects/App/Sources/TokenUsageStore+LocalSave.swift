@@ -109,7 +109,6 @@ extension TokenUsageStore {
             localSaveBlocked = false
             connectionIssue = nil
             game = restored
-            hasEstablishedTokenBaseline = true
             dismissFirstPokemonGuide()
             accountMessage = L10n.t("백업을 복원했습니다.")
         } catch { accountMessage = L10n.t("호환되는 로컬 백업이 아닙니다. 현재 모험은 그대로 유지했습니다.") }
@@ -137,44 +136,20 @@ extension TokenUsageStore {
         desktopEncounterActivity.reset()
         desktopEncounterSeconds = 0
         agentActivityTask?.cancel(); agentActivityTask = nil
-        refreshTask?.cancel(); refreshTask = nil
+        onlineSession?.stop()
         tokenScan.cancel()
         let deadline = Date().addingTimeInterval(10)
-        while gameCommandInFlight || activitySyncInFlight || accountOperationInFlight || invitationBusy {
+        while gameCommandInFlight || onlineSession?.isBusy == true {
             guard Date() < deadline else { throw AppUpdateFailure.localSaveFailed }
             try await Task.sleep(for: .milliseconds(50))
         }
-        if isLocalOnly {
-            guard !localSaveBlocked, let localSave else { throw AppUpdateFailure.localSaveFailed }
-            try localSave.save(game)
-            return
-        }
-        guard !activityQueueFailure, let activityOutbox else { throw AppUpdateFailure.localSaveFailed }
-        try activityOutbox.checkpoint()
-        let data = try JSONEncoder().encode(sharedAuthoritativeGame ?? game)
-        defaults.set(data, forKey: Self.gameKey)
-        guard defaults.synchronize() else { throw AppUpdateFailure.localSaveFailed }
+        if let onlineSession { try onlineSession.checkpointForAppUpdate(); return }
+        guard !localSaveBlocked, let localSave else { throw AppUpdateFailure.localSaveFailed }
+        try localSave.save(game)
     }
 
     func resumeAfterFailedAppUpdate() {
         preparingAppUpdate = false
         start()
-    }
-
-    func save() {
-        guard !isLocalOnly else { return }
-        guard let data = persistLocally(), !game.pokemon.isEmpty else { return }
-        Task {
-            guard !appUpdateBlocked, !preparingAppUpdate, game.activitySyncVersion != 1, syncClient.isSignedIn, !accountOperationInFlight, !gameCommandInFlight, !syncClient.hasPendingGameCommand else { return }
-            await syncClient.sync(state: data)
-            refreshSyncPresentation()
-        }
-    }
-
-    @discardableResult
-    func persistLocally() -> Data? {
-        guard let data = try? JSONEncoder().encode(sharedAuthoritativeGame ?? game) else { return nil }
-        defaults.set(data, forKey: Self.gameKey)
-        return data
     }
 }
