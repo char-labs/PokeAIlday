@@ -1,0 +1,135 @@
+import Foundation
+
+extension TrainerGame {
+    /// HGSS shop quantity ceiling: what the money buys, what the bag can still hold (0 when locked).
+    public func purchasableQuantity(of item: InventoryItem) -> Int {
+        guard let active, let offer = StoreCatalog.offer(for: item), offer.price > 0,
+              offer.isUnlocked(badgeTier: gymBadgeTier, petLevel: active.progression.profile.level) else { return 0 }
+        return max(0, min(money / offer.price, Inventory.maximumQuantity - inventory.quantity(of: item)))
+    }
+
+    /// All or nothing: buys `quantity` only if every one fits the money and the bag.
+    @discardableResult
+    public mutating func purchase(_ item: InventoryItem, quantity: Int = 1) -> Bool {
+        guard quantity >= 1, quantity <= purchasableQuantity(of: item), let offer = StoreCatalog.offer(for: item) else { return false }
+        money -= offer.price * quantity
+        inventory.add(item, count: quantity)
+        message = quantity == 1
+            ? L10n.t("{item|을/를} 구입했습니다.", ["item": item.displayName])
+            : L10n.t("{item|을/를} {quantity}개 구입했습니다.", ["item": item.displayName, "quantity": "\(quantity)"])
+        return true
+    }
+
+    func clampingLegacyInventory() -> TrainerGame {
+        var game = self
+        game.inventory = inventory.clampedToLimit()
+        return game
+    }
+
+    public mutating func buyBall() { _ = purchase(.pokeBall) }
+    public mutating func buyPotion() { _ = purchase(.potion) }
+    public mutating func buyEther() { _ = purchase(.ether) }
+
+    @discardableResult
+    public mutating func useItem(_ item: InventoryItem, moveSlot: Int? = nil, now: Date = Date()) -> Bool {
+        if battle != nil { return useBattleItem(item, moveSlot: moveSlot, now: now) }
+        guard let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return false }
+        if applyRecoveryItem(item, to: index, moveSlot: moveSlot) {
+            message = L10n.t("{item|을/를} 사용했다.", ["item": item.displayName])
+            return true
+        }
+        guard item == .ppUp,
+              let slot = moveSlot,
+              pokemon[index].moves.indices.contains(slot),
+              inventory.quantity(of: item) > 0,
+              pokemon[index].moves[slot].applyPPUp() else { return false }
+        _ = inventory.consume(item)
+        message = L10n.t("{move}의 최대 PP가 늘어났다.", ["move": MoveDisplayName.name(for: pokemon[index].moves[slot])])
+        return true
+    }
+
+    @discardableResult
+    public mutating func useBattleItem(_ item: InventoryItem, moveSlot: Int? = nil, now: Date = Date()) -> Bool {
+        guard var battle, battle.wild.hp > 0,
+              let index = pokemon.firstIndex(where: { $0.id == activeID }),
+              applyRecoveryItem(item, to: index, moveSlot: moveSlot) else { return false }
+        battle.log = L10n.t("{item|을/를} 사용했다!", ["item": item.displayName])
+        if resolveOpponentTurn(&battle, activeIndex: index, now: now) { return true }
+        self.battle = battle
+        return true
+    }
+
+    /// Battle resolution adapter for a future local or server-authoritative gym battle.
+    @discardableResult
+    public mutating func applyGymBattleResult(_ result: GymBattleResult) -> Bool {
+        guard !serverAuthority, result.outcome == .victory,
+              let expected = GymBadge.next(after: earnedGymBadges.count), expected == result.badge else { return false }
+        earnedGymBadges.append(EarnedGymBadge(badge: result.badge, earnedAt: result.resolvedAt))
+        message = L10n.t("{badge|을/를} 받았다!", ["badge": result.badge.displayName])
+        return true
+    }
+
+    /// Domain entry point for a future move-effect resolver. It deliberately does not award XP or badges.
+    @discardableResult
+    public mutating func applyStatus(_ status: BattleStatus, to pokemonID: UUID) -> Bool {
+        if let activeIndex = pokemon.firstIndex(where: { $0.id == pokemonID }) {
+            pokemon[activeIndex].status = status
+            return true
+        }
+        guard var battle, battle.wild.id == pokemonID else { return false }
+        battle.wild.status = status
+        self.battle = battle
+        return true
+    }
+
+    public mutating func usePotion() { _ = useItem(.potion) }
+    public mutating func useEther() { _ = useItem(.ether) }
+
+    mutating func applyRecoveryItem(_ item: InventoryItem, to index: Int, moveSlot: Int?) -> Bool {
+        if let restoredHP = item.revivalHP(maximumHP: pokemon[index].maxHP) {
+            guard pokemon[index].hp == 0, inventory.consume(item) else { return false }
+            pokemon[index].hp = restoredHP
+            pokemon[index].status = nil
+            return true
+        }
+        guard pokemon[index].hp > 0 else { return false }
+        if let healingAmount = item.healingAmount {
+            guard pokemon[index].hp < pokemon[index].maxHP, inventory.consume(item) else { return false }
+            let amount = healingAmount == .max ? pokemon[index].maxHP : healingAmount
+            pokemon[index].hp = min(pokemon[index].maxHP, pokemon[index].hp + amount)
+            return true
+        }
+        if let restoreAmount = item.ppRestoreAmount {
+            guard let slot = resolvedMoveSlot(moveSlot, for: index), inventory.consume(item) else { return false }
+            let amount = restoreAmount == .max ? pokemon[index].moves[slot].maxPP : restoreAmount
+            pokemon[index].moves[slot].pp = min(pokemon[index].moves[slot].maxPP, pokemon[index].moves[slot].pp + amount)
+            return true
+        }
+        if let status = pokemon[index].status, item.cures(status), inventory.consume(item) {
+            pokemon[index].status = nil
+            return true
+        }
+        return false
+    }
+
+    private func resolvedMoveSlot(_ requestedSlot: Int?, for pokemonIndex: Int) -> Int? {
+        if let requestedSlot, pokemon[pokemonIndex].moves.indices.contains(requestedSlot),
+           pokemon[pokemonIndex].moves[requestedSlot].pp < pokemon[pokemonIndex].moves[requestedSlot].maxPP {
+            return requestedSlot
+        }
+        return pokemon[pokemonIndex].moves.indices.first { pokemon[pokemonIndex].moves[$0].pp < pokemon[pokemonIndex].moves[$0].maxPP }
+    }
+
+    mutating func resolveOpponentTurn(_ battle: inout BattleState, activeIndex: Int, now: Date) -> Bool {
+        let damage = max(1, battle.wild.progression.profile.level / 2 + 2)
+        pokemon[activeIndex].hp = max(0, pokemon[activeIndex].hp - damage)
+        if pokemon[activeIndex].hp > 0 { return false }
+        let loss = money / 10
+        money -= loss
+        pokemon[activeIndex].hp = pokemon[activeIndex].maxHP
+        self.battle = nil
+        lastResolvedAt = now
+        message = "Lost the battle and ¥\(loss)."
+        return true
+    }
+}

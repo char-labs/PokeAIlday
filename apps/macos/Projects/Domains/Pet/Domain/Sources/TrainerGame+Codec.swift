@@ -1,0 +1,104 @@
+import Foundation
+
+extension TrainerGame {
+    private enum CodingKeys: String, CodingKey {
+        case localDesktopSeconds, localDesktopDay, localDesktopXP
+        case serverAuthority
+        case activitySyncVersion, encounterEpochId, activityRemainder, battleControlDeviceId, battleControlGeneration, encounterNotificationClaimed
+        case pokemon, pendingCapturedPokemon, activeID, money, inventory, balls, potions, ethers, earnedGymBadges, lastFreeRestAt
+        case gymProgress, caughtSpecies, legendaryEncounterCount
+        case encounterProgressRemainder, encounterProgressVersion
+        case processedTokens, encounterXP, pendingEncounter, battle, lastResolvedAt, message
+        case analyticsProfile, analyticsMilestones
+        case storage
+        case nicknameOfferID
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        localDesktopSeconds = try values.decodeIfPresent(Int.self, forKey: .localDesktopSeconds) ?? 0
+        localDesktopDay = try values.decodeIfPresent(String.self, forKey: .localDesktopDay)
+        localDesktopXP = try values.decodeIfPresent(Int.self, forKey: .localDesktopXP) ?? 0
+        serverAuthority = try values.decodeIfPresent(Bool.self, forKey: .serverAuthority) ?? false
+        activitySyncVersion = try values.decodeIfPresent(Int.self, forKey: .activitySyncVersion) ?? 0
+        encounterEpochId = try values.decodeIfPresent(String.self, forKey: .encounterEpochId)
+        activityRemainder = try values.decodeIfPresent(Int64.self, forKey: .activityRemainder) ?? 0
+        battleControlDeviceId = try values.decodeIfPresent(String.self, forKey: .battleControlDeviceId)
+        battleControlGeneration = try values.decodeIfPresent(Int64.self, forKey: .battleControlGeneration) ?? 0
+        encounterNotificationClaimed = try values.decodeIfPresent(Bool.self, forKey: .encounterNotificationClaimed) ?? false
+        pokemon = try values.decode([GamePokemon].self, forKey: .pokemon)
+        pendingCapturedPokemon = try values.decodeIfPresent(GamePokemon.self, forKey: .pendingCapturedPokemon)
+        storage = try values.decodeIfPresent(PokemonStorage.self, forKey: .storage) ?? PokemonStorage()
+        nicknameOfferID = try values.decodeIfPresent(UUID.self, forKey: .nicknameOfferID)
+        activeID = try values.decodeIfPresent(UUID.self, forKey: .activeID)
+        money = try values.decode(Int.self, forKey: .money)
+        let legacyBalls = try values.decodeIfPresent(Int.self, forKey: .balls) ?? 5
+        let legacyPotions = try values.decodeIfPresent(Int.self, forKey: .potions) ?? 2
+        let legacyEthers = try values.decodeIfPresent(Int.self, forKey: .ethers) ?? 1
+        inventory = try values.decodeIfPresent(Inventory.self, forKey: .inventory) ?? Inventory(stacks: [
+            .pokeBall: legacyBalls,
+            .potion: legacyPotions,
+            .ether: legacyEthers,
+        ])
+        earnedGymBadges = try values.decodeIfPresent([EarnedGymBadge].self, forKey: .earnedGymBadges) ?? []
+        gymProgress = try values.decodeIfPresent(GymProgress.self, forKey: .gymProgress)
+        caughtSpecies = try values.decodeIfPresent([Int].self, forKey: .caughtSpecies) ?? []
+        legendaryEncounterCount = try values.decodeIfPresent(Int.self, forKey: .legendaryEncounterCount) ?? 0
+        lastFreeRestAt = try values.decodeIfPresent(Date.self, forKey: .lastFreeRestAt)
+        processedTokens = try values.decode(Int.self, forKey: .processedTokens)
+        encounterXP = try values.decode(Int.self, forKey: .encounterXP)
+        encounterProgressRemainder = try values.decodeIfPresent(Int.self, forKey: .encounterProgressRemainder) ?? 0
+        encounterProgressVersion = try values.decodeIfPresent(String.self, forKey: .encounterProgressVersion)
+        pendingEncounter = try values.decodeIfPresent(WildEncounter.self, forKey: .pendingEncounter)
+        battle = try values.decodeIfPresent(BattleState.self, forKey: .battle)
+        lastResolvedAt = try values.decodeIfPresent(Date.self, forKey: .lastResolvedAt)
+        message = try values.decode(String.self, forKey: .message)
+        analyticsProfile = try values.decodeIfPresent(AnalyticsProfile.self, forKey: .analyticsProfile)
+        analyticsMilestones = try values.decodeIfPresent([AnalyticsMilestone].self, forKey: .analyticsMilestones) ?? []
+        encounterXP = pendingEncounter != nil || battle != nil || pendingCapturedPokemon != nil
+            ? 0 : min(max(75, Self.localEncounterCredits), max(0, encounterXP))
+        // Saves from before the first-slot lead: keep the chosen healthy representative by moving it to the front once.
+        if battle == nil, !serverAuthority, let index = pokemon.firstIndex(where: { $0.id == activeID && $0.hp > 0 }),
+           let first = pokemon.firstIndex(where: { $0.hp > 0 }), index != first {
+            pokemon.swapAt(first, index)
+        }
+        settleLead()
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(localDesktopSeconds, forKey: .localDesktopSeconds)
+        try values.encodeIfPresent(localDesktopDay, forKey: .localDesktopDay)
+        try values.encode(localDesktopXP, forKey: .localDesktopXP)
+        try values.encode(serverAuthority, forKey: .serverAuthority)
+        try values.encode(activitySyncVersion, forKey: .activitySyncVersion)
+        try values.encodeIfPresent(encounterEpochId, forKey: .encounterEpochId)
+        try values.encode(activityRemainder, forKey: .activityRemainder)
+        try values.encodeIfPresent(battleControlDeviceId, forKey: .battleControlDeviceId)
+        try values.encode(battleControlGeneration, forKey: .battleControlGeneration)
+        try values.encode(encounterNotificationClaimed, forKey: .encounterNotificationClaimed)
+        try values.encode(pokemon, forKey: .pokemon)
+        try values.encodeIfPresent(pendingCapturedPokemon, forKey: .pendingCapturedPokemon)
+        // Empty storage stays off the wire so server and older JSON shapes are unchanged.
+        if storage != PokemonStorage() { try values.encode(storage, forKey: .storage) }
+        try values.encodeIfPresent(nicknameOfferID, forKey: .nicknameOfferID)
+        try values.encodeIfPresent(activeID, forKey: .activeID)
+        try values.encode(money, forKey: .money)
+        try values.encode(inventory, forKey: .inventory)
+        try values.encode(earnedGymBadges, forKey: .earnedGymBadges)
+        try values.encodeIfPresent(gymProgress, forKey: .gymProgress)
+        try values.encode(caughtSpecies, forKey: .caughtSpecies)
+        try values.encode(legendaryEncounterCount, forKey: .legendaryEncounterCount)
+        try values.encodeIfPresent(lastFreeRestAt, forKey: .lastFreeRestAt)
+        try values.encode(processedTokens, forKey: .processedTokens)
+        try values.encode(encounterXP, forKey: .encounterXP)
+        try values.encode(encounterProgressRemainder, forKey: .encounterProgressRemainder)
+        try values.encodeIfPresent(encounterProgressVersion, forKey: .encounterProgressVersion)
+        try values.encodeIfPresent(pendingEncounter, forKey: .pendingEncounter)
+        try values.encodeIfPresent(battle, forKey: .battle)
+        try values.encodeIfPresent(lastResolvedAt, forKey: .lastResolvedAt)
+        try values.encode(message, forKey: .message)
+        try values.encodeIfPresent(analyticsProfile, forKey: .analyticsProfile)
+        if !analyticsMilestones.isEmpty { try values.encode(analyticsMilestones, forKey: .analyticsMilestones) }
+    }
+}

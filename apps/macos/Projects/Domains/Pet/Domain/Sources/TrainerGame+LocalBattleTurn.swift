@@ -1,0 +1,382 @@
+import Foundation
+
+extension TrainerGame {
+    mutating func restoreLocalBattleParty(_ current: BattleState?) {
+        for index in pokemon.indices {
+            let conditions = pokemon[index].id == activeID ? current?.playerConditions ?? [:] : [:]
+            if LocalAbilityLifecycle.effective(pokemon[index],conditions:conditions) == "natural-cure" { pokemon[index].status = nil }
+            pokemon[index].restoreTemporaryBattleForm()
+        }
+    }
+
+    mutating func applyLocalEntry(to index: Int, in current: inout BattleState, onStep: (LocalBattleStep) -> Void) {
+        var conditions = current.playerConditions ?? [:], logs: [String] = []
+        let initialHP = pokemon[index].hp
+        LocalAdvancedControlEffects.enter(&pokemon[index],side:&conditions,logs:&logs)
+        for line in logs { onStep(.init(player:pokemon[index],opponent:current.wild,message:line,gymID:current.gym?.gymId,initialPlayerHP:initialHP,initialOpponentHP:current.wild.hp)) }
+        if pokemon[index].hp > 0, conditions.removeValue(forKey:"healing-wish") != nil {
+            let before = pokemon[index].hp
+            pokemon[index].hp = pokemon[index].maxHP; pokemon[index].status = nil
+            onStep(.init(player:pokemon[index],opponent:current.wild,message:L10n.t("치유소원이 이루어졌다!"),gymID:current.gym?.gymId,initialPlayerHP:before,initialOpponentHP:current.wild.hp))
+        }
+        current.playerConditions = conditions
+        applyLocalEntryAbilities(&current, onStep: onStep)
+    }
+
+    mutating func switchLocalOpponent(in current: inout BattleState, to replacement: Int, playerIndex: Int, playerSlot: Int?, onStep: (LocalBattleStep) -> Void) {
+        guard var gym = current.gym else { return }
+        let pursuit = playerSlot.map { pokemon[playerIndex].moves[$0].moveId == 228 } ?? false
+        if pursuit {
+            LocalCombat.playerTurnWhileOpponentSwitches(player: &pokemon[playerIndex], battle: &current, slot: playerSlot, intercepts: true, onStep: onStep)
+            if current.wild.hp == 0 {
+                LocalCombat.finishSwitchTurn(player: &pokemon[playerIndex], battle: &current, onStep: onStep)
+                return
+            }
+        }
+        current.opponentStrategy?.switchCooldown = 2
+        var outgoing = current.wild
+        onStep(.init(player: pokemon[playerIndex], opponent: outgoing,
+            message: L10n.t("잘했어! {pokemon}, 돌아와!", ["pokemon": PokemonDisplayName.name(of: outgoing)]), gymID: gym.gymId,
+            pokemonTransition: .init(kind: .recall, isPlayer: false, ball: outgoing.captureBall ?? .pokeBall)))
+
+        if LocalAbilityLifecycle.effective(outgoing, conditions: current.opponentConditions ?? [:]) == "natural-cure" {
+            outgoing.status = nil
+        }
+        if outgoing.status == .sleep, let turns = current.opponentConditions?["sleep"] {
+            if gym.opponentSleepTurns == nil { gym.opponentSleepTurns = [:] }
+            gym.opponentSleepTurns?[outgoing.id] = turns
+        }
+        outgoing.restoreTemporaryBattleForm()
+        current.wild = gym.remainingOpponents[replacement]
+        gym.remainingOpponents[replacement] = outgoing
+        current.gym = gym
+        current.opponentStages = [:]
+        current.opponentConditions = LocalMoveEffects.afterSwitch(current.opponentConditions)
+        for key in ["mean-look", "trap", "infatuation"] { current.playerConditions?.removeValue(forKey: key) }
+        current.experienceParticipantIDs = current.experienceParticipantsByOpponent?[current.wild.id] ?? []
+        registerActiveExperienceParticipant(in: &current)
+        prepareLocalBattleContext(&current)
+        onStep(.init(player: pokemon[playerIndex], opponent: current.wild,
+            message: L10n.t("{pokemon|이/가} 나왔다!", ["pokemon": PokemonDisplayName.name(of: current.wild)]), gymID: gym.gymId,
+            pokemonTransition: .init(kind: .sendOut, isPlayer: false, ball: current.wild.captureBall ?? .pokeBall)))
+        applyLocalOpponentEntry(&current, onStep: onStep)
+        if pursuit {
+            LocalCombat.finishSwitchTurn(player: &pokemon[playerIndex], battle: &current, onStep: onStep)
+        } else {
+            LocalCombat.playerTurnWhileOpponentSwitches(player: &pokemon[playerIndex], battle: &current, slot: playerSlot, onStep: onStep)
+        }
+    }
+
+    private mutating func applyLocalOpponentEntry(_ current: inout BattleState, onStep: (LocalBattleStep) -> Void) {
+        guard let active else { return }
+        var conditions = current.opponentConditions ?? [:], logs: [String] = []
+        if let sleepTurns = current.gym?.opponentSleepTurns?.removeValue(forKey: current.wild.id), current.wild.status == .sleep {
+            conditions["sleep"] = sleepTurns
+        }
+        let initialHP = current.wild.hp
+        LocalAdvancedControlEffects.enter(&current.wild,side:&conditions,logs:&logs)
+        for line in logs { onStep(.init(player:active,opponent:current.wild,message:line,gymID:current.gym?.gymId,initialPlayerHP:active.hp,initialOpponentHP:initialHP)) }
+        if current.wild.hp > 0, conditions.removeValue(forKey:"healing-wish") != nil {
+            let before = current.wild.hp
+            current.wild.hp = current.wild.maxHP; current.wild.status = nil
+            onStep(.init(player:active,opponent:current.wild,message:L10n.t("치유소원이 이루어졌다!"),gymID:current.gym?.gymId,initialPlayerHP:active.hp,initialOpponentHP:before))
+        }
+        current.opponentConditions = conditions
+        applyLocalEntryAbilities(&current, onStep: onStep)
+    }
+
+    func applyLocalEntryAbilities(_ current: inout BattleState, startsBattle: Bool = false, onStep: (LocalBattleStep) -> Void) {
+        guard let active else { return }
+        LocalCombat.enter(player: active, battle: &current, startsBattle: startsBattle, onStep: onStep)
+    }
+
+    func prepareLocalBattleContext(_ current: inout BattleState) {
+        if current.playerConditions == nil { current.playerConditions = [:] }
+        if current.opponentConditions == nil { current.opponentConditions = [:] }
+        current.playerConditions?["replacement-count"] = pokemon.filter { $0.hp > 0 && $0.id != activeID }.count
+        current.playerConditions?["party-status"] = pokemon.filter { $0.status != nil }.count
+        current.opponentConditions?["replacement-count"] = current.gym?.remainingOpponents.filter { $0.hp > 0 }.count ?? 0
+        current.opponentConditions?["party-status"] = current.gym?.remainingOpponents.filter { $0.status != nil }.count ?? 0
+    }
+
+    private mutating func applyPartyCures(_ current: inout BattleState) {
+        if current.playerConditions?.removeValue(forKey: "party-cure") != nil {
+            for index in pokemon.indices { pokemon[index].status = nil }
+            for key in ["sleep","toxic","nightmare"] { current.playerConditions?.removeValue(forKey:key) }
+        }
+        if current.opponentConditions?.removeValue(forKey: "party-cure") != nil {
+            current.wild.status = nil
+            if var gym = current.gym {
+                for index in gym.remainingOpponents.indices { gym.remainingOpponents[index].status = nil }
+                gym.opponentSleepTurns = nil
+                current.gym = gym
+            }
+            for key in ["sleep","toxic","nightmare"] { current.opponentConditions?.removeValue(forKey:key) }
+        }
+    }
+
+    func registerActiveExperienceParticipant(in battle: inout BattleState) {
+        guard let activeID else { return }
+        battle.experienceParticipantIDs = (battle.experienceParticipantIDs ?? []).union([activeID])
+        if battle.experienceParticipantsByOpponent == nil { battle.experienceParticipantsByOpponent = [:] }
+        battle.experienceParticipantsByOpponent?[battle.wild.id] = battle.experienceParticipantIDs
+    }
+
+    private mutating func awardDefeatedOpponentExperience(in battle: inout BattleState, onStep: (LocalBattleStep) -> Void) {
+        guard battle.wild.hp == 0, !(battle.experienceAwardedOpponentIDs ?? []).contains(battle.wild.id), let active else { return }
+        battle.experienceAwardedOpponentIDs = (battle.experienceAwardedOpponentIDs ?? []).union([battle.wild.id])
+        registerActiveExperienceParticipant(in: &battle)
+        let participantIDs = battle.experienceParticipantIDs ?? []
+        let participants = pokemon.indices.filter { pokemon[$0].hp > 0 && participantIDs.contains(pokemon[$0].id) }
+        let defeatedName = PokemonDisplayName.name(of: battle.wild)
+        onStep(.init(player: active, opponent: battle.wild, message: L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": defeatedName]), gymID: battle.gym?.gymId, faintedSideIsPlayer: false))
+        guard let dex = battle.wild.serverStats?.dexNumber ?? KantoSpecies.species(named: battle.wild.name)?.dexNumber else { return }
+        let amount = BattleExperiencePolicy.share(defeatedDex: dex, level: battle.wild.progression.profile.level, isTrainer: battle.gym != nil, participants: participants.count)
+        for index in participants {
+            var initialRecipient = pokemon[index]
+            initialRecipient.restoreTemporaryBattleForm()
+            guard let award = pokemon[index].grantBattleExperience(amount: amount), let displayedActive = self.active else { continue }
+            let name = PokemonDisplayName.name(of: pokemon[index])
+            func recipient(at level: Int, experience: Int) -> GamePokemon {
+                var snapshot = pokemon[index]
+                snapshot.restoreTemporaryBattleForm()
+                let values = LocalBattleLevelUp(pokemon: snapshot, level: level, showsTotals: true).values
+                if snapshot.progression.profile.level != level || snapshot.progression.profile.experience != experience {
+                    snapshot.progression = PetProgression(profile: PetProfile(speciesName: snapshot.name, level: level, experience: experience))
+                }
+                if let stats = snapshot.serverStats, values.count == 6 {
+                    snapshot.serverStats = GamePokemon.ServerStats(catalogVersion: stats.catalogVersion, dexNumber: stats.dexNumber,
+                        ivs: stats.ivs, nature: stats.nature, values: values, captureRate: stats.captureRate)
+                    snapshot.hp = min(snapshot.maxHP, initialRecipient.hp + max(0, snapshot.maxHP - initialRecipient.maxHP))
+                }
+                return snapshot
+            }
+            var previousExperience = award.initialNormalizedExperience
+            var previousLevel = award.initialLevel
+            var announced = false
+            var emittedMoves = Set<Int>()
+            func experiencePage(through experience: Int, level: Int) {
+                let segment = BattleExperienceAward(pokemonID: award.pokemonID, rawExperience: announced ? 0 : award.rawExperience,
+                    initialNormalizedExperience: previousExperience, finalNormalizedExperience: experience,
+                    initialLevel: previousLevel, finalLevel: level)
+                let message = announced ? "" : L10n.t("{name|은/는}\n{experience}의 경험치를 얻었다!", ["name": name, "experience": "\(award.rawExperience)"])
+                onStep(.init(player: displayedActive, opponent: battle.wild, message: message, gymID: battle.gym?.gymId,
+                    experienceAward: segment, experienceRecipient: recipient(at: level, experience: experience)))
+                announced = true; previousExperience = experience; previousLevel = level
+            }
+            if award.finalLevel > award.initialLevel {
+                for level in (award.initialLevel + 1)...award.finalLevel {
+                    experiencePage(through: level * 100, level: level)
+                    let message = L10n.t("{name|은/는}\n레벨 {level|이/가} 되었다!", ["name": name, "level": "\(String(level))"])
+                    onStep(.init(player: displayedActive, opponent: battle.wild, message: message, gymID: battle.gym?.gymId,
+                        experienceRecipient: recipient(at: level, experience: level * 100), experienceDisplayLevel: level))
+                    for totals in [false, true] {
+                        onStep(.init(player: displayedActive, opponent: battle.wild, message: message, gymID: battle.gym?.gymId,
+                            experienceRecipient: recipient(at: level, experience: level * 100), experienceDisplayLevel: level,
+                            levelUp: LocalBattleLevelUp(pokemon: pokemon[index], level: level, showsTotals: totals)))
+                    }
+                    let learnset = LocalMoveCatalog.data.species.first { $0.dexNumber == pokemon[index].learning?.species }?.learnset ?? []
+                    for move in pokemon[index].learning?.pending ?? [] {
+                        guard let id = move.moveId, !emittedMoves.contains(id),
+                              learnset.first(where: { $0.moveId == id })?.level ?? 0 <= level else { continue }
+                        emittedMoves.insert(id)
+                        onStep(.init(player: displayedActive, opponent: battle.wild, message: LearningText.invitation(pokemon: name, move: MoveDisplayName.name(for: move)),
+                            gymID: battle.gym?.gymId, experienceRecipient: recipient(at: level, experience: level * 100), experienceDisplayLevel: level, learningMove: move))
+                    }
+                }
+            }
+            if !announced || previousExperience < award.finalNormalizedExperience {
+                experiencePage(through: award.finalNormalizedExperience, level: award.finalLevel)
+            }
+        }
+    }
+
+    @discardableResult
+    private mutating func resumeLocalPlayerAction(_ current: inout BattleState, onStep: (LocalBattleStep) -> Void) -> Bool {
+        guard current.wild.hp > 0, let index = pokemon.firstIndex(where: { $0.id == activeID && $0.hp > 0 }),
+              let move = current.playerConditions?.removeValue(forKey:"resume-move") else { return false }
+        let slot = pokemon[index].moves.firstIndex { $0.moveId == move }
+        LocalCombat.playerAfterOpponentSwitch(player:&pokemon[index],battle:&current,slot:slot,onStep:onStep)
+        return true
+    }
+
+    private mutating func resolveBattleReplacement(_ current: inout BattleState, now: Date, onStep: (LocalBattleStep) -> Void) -> Bool {
+        if current.playerConditions?["baton-pass"] != nil {
+            current.pendingPlayerSwitch = "baton-pass"
+            battle = current; return true
+        }
+        let playerForced = current.playerConditions?["forced-out"] != nil
+        let opponentForced = current.opponentConditions?["forced-out"] != nil
+        let opponentBaton = current.opponentConditions?["baton-pass"] != nil
+        if opponentBaton, current.opponentConditions?["baton-opponent-acted"] != 1 {
+            if current.playerConditions == nil { current.playerConditions = [:] }
+            let plannedMove = current.playerConditions?["planned-move"] ?? 165
+            current.playerConditions?["resume-move"] = plannedMove
+        }
+        guard playerForced || opponentForced || opponentBaton else { return false }
+        if current.gym == nil {
+            battle = nil; lastResolvedAt = now
+            message = L10n.t("배틀을 마쳤다!"); return true
+        }
+        var random = LocalBattleRandom(state: current.localRandomState ?? 0)
+        // The move already announced the forced switch. The exit steps only play the transition.
+        if playerForced {
+            let choices = pokemon.indices.filter { pokemon[$0].hp > 0 && pokemon[$0].id != activeID }
+            guard !choices.isEmpty else { return false }
+            if let outgoing = active, outgoing.hp > 0 {
+                onStep(.init(player: outgoing, opponent: current.wild, message: "", gymID: current.gym?.gymId,
+                    pokemonTransition: .init(kind: .forcedExit, isPlayer: true)))
+            }
+            if let old = pokemon.firstIndex(where: { $0.id == activeID }) { pokemon[old].restoreTemporaryBattleForm() }
+            let next = choices[random.next(choices.count)]
+            activeID = pokemon[next].id
+            current.playerStages = [:]; current.playerConditions = LocalMoveEffects.afterSwitch(current.playerConditions)
+            registerActiveExperienceParticipant(in: &current)
+            onStep(.init(player: pokemon[next],opponent:current.wild,message:L10n.t("{pokemon}, 나와라!", ["pokemon": PokemonDisplayName.name(of: pokemon[next])]),gymID:current.gym?.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: true, ball: pokemon[next].captureBall ?? .pokeBall)))
+            applyLocalEntry(to:next,in:&current,onStep:onStep)
+        }
+        if opponentForced || opponentBaton, var gym = current.gym {
+            let choices = gym.remainingOpponents.indices.filter { gym.remainingOpponents[$0].hp > 0 }
+            guard !choices.isEmpty else { return false }
+            let index = choices[random.next(choices.count)]
+            if !opponentBaton, let active, current.wild.hp > 0 {
+                onStep(.init(player: active, opponent: current.wild, message: "", gymID: gym.gymId,
+                    pokemonTransition: .init(kind: .forcedExit, isPlayer: false)))
+            }
+            current.wild.restoreTemporaryBattleForm()
+            let outgoing = current.wild
+            current.wild = gym.remainingOpponents.remove(at:index)
+            gym.remainingOpponents.append(outgoing); current.gym = gym
+            current.opponentConditions = opponentBaton ? LocalAdvancedControlEffects.afterBatonPass(current.opponentConditions) : LocalMoveEffects.afterSwitch(current.opponentConditions)
+            if !opponentBaton { current.opponentStages = [:] }
+            current.experienceParticipantIDs = current.experienceParticipantsByOpponent?[current.wild.id] ?? []
+            registerActiveExperienceParticipant(in: &current)
+            current.wild.battleSubstitute = current.opponentConditions?["substitute-hp"] != nil
+            current.log = L10n.t("{pokemon|이/가} 나왔다!", ["pokemon": PokemonDisplayName.name(of: current.wild)])
+            if let active { onStep(.init(player:active,opponent:current.wild,message:current.log,gymID:gym.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: false, ball: current.wild.captureBall ?? .pokeBall))) }
+            applyLocalOpponentEntry(&current,onStep:onStep)
+        }
+        current.localRandomState = random.state
+        if !resumeLocalPlayerAction(&current,onStep:onStep), let index = pokemon.firstIndex(where: { $0.id == activeID }), pokemon[index].hp > 0, current.wild.hp > 0 {
+            LocalCombat.finishSwitchTurn(player:&pokemon[index],battle:&current,onStep:onStep)
+        }
+        battle = current
+        return false
+    }
+
+    private mutating func resolveLocalDefeat(_ current: BattleState, now: Date, onStep: (LocalBattleStep) -> Void) {
+        guard let outgoing = active else { return }
+        let gymID = current.gym?.gymId
+        func page(_ text: String, stage: LocalDefeatStage? = nil) {
+            onStep(.init(player: outgoing, opponent: current.wild, message: text, gymID: gymID, defeatStage: stage))
+        }
+        onStep(.init(player: outgoing, opponent: current.wild,
+            message: L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(of: outgoing)]),
+            gymID: gymID, faintedSideIsPlayer: true))
+        page(L10n.t("더 이상 싸울 수 있는 포켓몬이 없다!"))
+        let loss = LocalDefeatPolicy.moneyLoss(highestLevel: pokemon.map { $0.progression.profile.level }.max() ?? 1,
+            badges: gymBadgeTier, money: money)
+        money -= loss
+        if loss > 0 {
+            page(gymID == nil ? L10n.t("당황해서\n¥{loss|을/를} 떨어뜨렸다!", ["loss": "\(String(loss))"]) : L10n.t("상금으로 ¥{loss|을/를} 건네주었다!", ["loss": "\(String(loss))"]))
+        }
+        page("…… ……")
+        page("…… ……", stage: .sceneFade)
+        page(L10n.t("눈앞이 깜깜해졌다!"), stage: .blackout)
+        page(L10n.t("눈앞이 깜깜해졌다!"), stage: .exitFade)
+        let rescue = L10n.t("상처 입고 쓰러진\n포켓몬을 보호하며\n포켓몬센터로\n서둘러 돌아왔다…")
+        page(rescue, stage: .rescue)
+        page(rescue, stage: .rescueExit)
+        restoreLocalBattleParty(current)
+        for index in pokemon.indices {
+            pokemon[index].hp = pokemon[index].maxHP
+            pokemon[index].status = nil
+            pokemon[index].battleSubstitute = false
+            for slot in pokemon[index].moves.indices { pokemon[index].moves[slot].pp = pokemon[index].moves[slot].maxPP }
+        }
+        battle = nil; pendingEncounter = nil; encounterXP = 0; encounterProgressRemainder = 0
+        lastResolvedAt = now
+        message = L10n.t("포켓몬의 체력이\n모두 회복되었다!")
+        if let recovered = active {
+            onStep(.init(player: recovered, opponent: current.wild, message: message, gymID: gymID, defeatStage: .recovered))
+        }
+    }
+
+    mutating func finishLocalTurn(now: Date, onStep: (LocalBattleStep) -> Void) {
+        guard var current = battle else { return }
+        defer {
+            if battle == nil {
+                restoreLocalBattleParty(current)
+                if active?.hp == 0, let replacement = nextHealthyPokemonID { activeID = replacement }
+            }
+        }
+        applyPartyCures(&current)
+        message = current.log
+        if !pokemon.contains(where: { $0.hp > 0 }) {
+            resolveLocalDefeat(current, now: now, onStep: onStep)
+            return
+        }
+        if resolveBattleReplacement(&current, now:now, onStep:onStep) { return }
+        guard let active else { return }
+        if current.playerConditions?["escaped"] != nil || current.opponentConditions?["escaped"] != nil {
+            battle = nil; lastResolvedAt = now
+            message = current.log.components(separatedBy: "\n").last ?? L10n.t("무사히 도망쳤다!")
+            return
+        }
+        if active.hp <= 0, pokemon.contains(where: { $0.hp > 0 }) {
+            onStep(.init(player:active,opponent:current.wild,message:L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(of: active)]),gymID:current.gym?.gymId,faintedSideIsPlayer:true))
+            if current.wild.hp > 0 {
+                current.pendingPlayerSwitch = "faint"; current.gym?.awaitingSwitch = true
+                battle = current
+                return
+            }
+        }
+        guard current.wild.hp == 0 else {
+            if current.gym != nil && active.hp <= 0 { current.gym?.awaitingSwitch = true; battle = current }
+            return
+        }
+        awardDefeatedOpponentExperience(in: &current, onStep: onStep)
+        if var gym = current.gym {
+            if !gym.remainingOpponents.isEmpty {
+                current.playerConditions?.removeValue(forKey: "trap")
+                let healingWish = current.opponentConditions?["healing-wish"] != nil
+                current.wild = gym.remainingOpponents.removeFirst()
+                current.gym = gym; current.opponentStages = [:]; current.opponentConditions = LocalMoveEffects.afterSwitch(current.opponentConditions)
+                current.log = L10n.t("{pokemon|이/가} 나왔다!", ["pokemon": PokemonDisplayName.name(of: current.wild)])
+                if healingWish { current.opponentConditions?["healing-wish"] = 1 }
+                onStep(.init(player:active,opponent:current.wild,message:current.log,gymID:gym.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: false, ball: current.wild.captureBall ?? .pokeBall)))
+                applyLocalOpponentEntry(&current,onStep:onStep)
+                message = current.log
+                current.gym?.awaitingSwitch = active.hp <= 0
+                current.experienceParticipantIDs = current.experienceParticipantsByOpponent?[current.wild.id] ?? []
+                if active.hp > 0 { registerActiveExperienceParticipant(in:&current) }
+                let resumed = resumeLocalPlayerAction(&current,onStep:onStep)
+                battle = current
+                if active.hp <= 0, current.wild.hp > 0 {
+                    current.pendingPlayerSwitch = "faint"; battle = current
+                } else if current.wild.hp == 0 || resumed { finishLocalTurn(now:now,onStep:onStep) }
+            } else {
+                if let badge = gym.badge, applyGymBattleResult(.init(badge: badge, outcome: .victory, resolvedAt: now)) {
+                    let prize = LocalGymPrizePolicy.amount(for: badge)
+                    let machine = LocalGymPrizePolicy.technicalMachine(for: badge)
+                    money = min(Self.maximumMoney, money + prize)
+                    inventory.add(machine)
+                    // HGSS BattleWin: trainer acknowledgement -> prize -> field badge dialogue.
+                    // Korean payout wording checked against HGSS footage; omit the absent player name.
+                    message = L10n.t("{leaderName}에게 승리했다!\n{victoryDialogue}\n상금으로 {prize}원을 손에 넣었다!\n{badge|을/를} 받았다!", ["leaderName": badge.leaderName, "victoryDialogue": badge.victoryDialogue, "prize": "\(prize)", "badge": badge.displayName])
+                    message += "\n" + L10n.t("{item|을/를} 받았다!", ["item": machine.displayName])
+                }
+                var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? 0)
+                for index in pokemon.indices { LocalAbilityLifecycle.pickup(&pokemon[index], random: &pickupRandom) }
+                money = min(Self.maximumMoney, money + LocalAdvancedDamageEffects.payDayMoney(current))
+                battle = nil; lastResolvedAt = now
+            }
+        } else {
+            money += LocalAdvancedDamageEffects.payDayMoney(current)
+            money += max(50, current.wild.progression.profile.level * 20)
+            var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? 0)
+            for index in pokemon.indices { LocalAbilityLifecycle.pickup(&pokemon[index], random: &pickupRandom) }
+            battle = nil; lastResolvedAt = now; message = L10n.t("야생 포켓몬과의 배틀에서 승리했다!")
+        }
+    }
+}
