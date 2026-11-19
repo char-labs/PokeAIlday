@@ -4,7 +4,7 @@ Status: Implementing — 1단계 구현 완료, 관문 측정 남음
 Owner: char-yb
 Approval: 2026-11-19 사용자 요청. 기능 단위 분리(A)를 먼저 하고, 필요할 때만 경계 추상화(B)와 기능별 리듀서(C)를 단계적으로 얹는다.
 Current contract: [macOS 상태·표시·자원 수명](../architecture/macos-runtime.md), [타입 있는 게임 상태](../architecture/typed-game-state.md), [모노레포](../architecture/monorepo.md)
-Related plan: [0·1단계 구현 계획](../plans/2026-11-19-macos-architecture-refactor.md) · [2단계 구현 계획](../plans/2026-11-19-macos-online-boundary.md)
+Related plan: [0·1단계 구현 계획](../plans/2026-11-19-macos-architecture-refactor.md) · [2단계 구현 계획](../plans/2026-11-19-macos-online-boundary.md) · [3단계 구현 계획](../plans/2026-11-19-macos-typed-game-commands.md)
 
 ## 왜
 
@@ -95,12 +95,21 @@ B와 C는 둘 다 "명령을 받아 상태를 바꾸는 계층"을 정의하므�
 
 관문: Store 파일들에서 `syncClient`와 온라인 전용 상태가 사라지고, `isLocalOnly` 분기가 `online` 한 곳 판정으로 모이며, 1단계와 같은 테스트·`ui-check`·골든 테스트가 통과한다.
 
-### 3. 기능별 Action·리듀서 (C, 필요할 때만)
+### 3. 기능별 Action·리듀서 (C) — 2026-11-19 범위 승인
 
-- 문자열 명령 12종(`strike`, `capture`, `runAway`, `useItem`, `switchGym`, `forfeitGym`, `startGym`, `startBattle`, `purchase`, `rest`, `refreshLearning`, `resume*`)을 기능별 `enum Action`으로 바꾸고 `reduce(into:action:)` 형태로 정리한다. 연관값으로 `item`·`pokemonID`·`moveSlot`·`quantity` 같은 선택 인자를 대신한다.
-- 분석 이벤트 이름 등 문자열이 바깥으로 나가는 곳은 같은 문자열을 유지한다.
+진입 근거: 최근 수정 중 잘못된 화면의 명령 버그가 여러 건이다(교대 화면의 포기·기술, 도망 뒤 메뉴 복귀, 진화 확인). 2026-11-19 사용자 승인.
+조사 결과 화면은 이미 타입 있는 Store API(`useMove(at:)`, `throwBall(_:)`, `switchGym(to:)` 등)를 부른다. 문자열 명령은 Store와 Domain 사이(`performGameCommand`·`performLocalCommand`), 서버 요청, 분석 값, 테스트 163곳에만 있다.
 
-들어가는 조건: 1단계 뒤에도 명령 인자 누락·오타·잘못된 화면에서의 명령이 버그로 나온다.
+설계:
+
+1. PetDomain에 `public enum GameCommand: Equatable, Sendable`을 둔다. 로컬 명령은 `startBattle`, `startGym(GymBadge)`, `switchGym(to: UUID)`, `forfeitGym`, `runAway`, `strike(slot: Int?)`, `capture(ball: InventoryItem)`, `purchase(InventoryItem, quantity: Int)`, `useItem(InventoryItem, on: UUID?, moveSlot: Int?)`, `rest`, `resumeEntry`, `resumeFainted`, `refreshLearning`이다. 보존된 온라인 경로만 쓰는 명령(`encounter`, `claimEncounterNotification`, `learnMove`, `chooseActive`, `release`, `acceptEvolution`, `cancelEvolution`, `takeControl`)도 같은 enum에 둔다.
+2. `name`은 지금의 문자열을 그대로 돌려준다. 분석 값·DEBUG 로그·서버 요청은 이 문자열을 쓴다. 서버 요청 필드(`item`, `pokemonID`, `moveSlot`)는 `GameCommand`가 만든다.
+3. `TrainerGame.performLocalCommand(_ command: GameCommand, now:seed:onStep:)`와 `TokenUsageStore.performGameCommand(_ command: GameCommand)`가 문자열 판정을 대신한다. Store의 문자열 집합(`battleCommands`, 피드백·차단 목록)은 enum 속성이 된다.
+4. 문자열을 받던 메서드는 남기지 않는다. 테스트도 타입 있는 명령으로 바꾼다.
+
+동작: 잘못된 문자열·누락된 인자로 생기던 경로(알 수 없는 도구 이름, 빠진 슬롯)는 타입으로 막히고, 그 밖의 판정·메시지·분석 값은 같다.
+
+관문: 문자열 명령 판정(`case "strike"` 등)과 `performLocalCommand("…")` 호출이 소스·테스트에서 0곳, 1·2단계와 같은 테스트·`ui-check`·골든 테스트 통과.
 
 ## 제약
 
