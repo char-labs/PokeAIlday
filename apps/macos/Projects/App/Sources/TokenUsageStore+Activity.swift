@@ -70,9 +70,9 @@ extension TokenUsageStore {
     func observeDesktopEncounterActivity(bundleID: String?, idleSeconds: TimeInterval, sessionActive: Bool,
                                          cliObserved: Bool = false, claudeComputerUseActive: Bool = false, now: Date) {
         let canObserveDesktop = isLocalOnly && game.activeID != nil && !preparingAppUpdate && !appUpdateBlocked
-        desktopAppActive = canObserveDesktop && sessionActive && (
-            claudeComputerUseActive || DesktopActivityTracker.isActive(bundleID: bundleID, idleSeconds: idleSeconds, sessionActive: true)
-        )
+        let claudeDesktopInUse = bundleID == "com.anthropic.claudefordesktop"
+            && DesktopActivityTracker.isActive(bundleID: bundleID, idleSeconds: idleSeconds, sessionActive: sessionActive)
+        desktopAppActive = canObserveDesktop && sessionActive && (claudeComputerUseActive || claudeDesktopInUse)
         publishPetActivity()
         let eligible = canObserveDesktop && game.pendingEncounter == nil && game.battle == nil
             && game.pendingCapturedPokemon == nil && localBattleSteps.isEmpty && !localSaveBlocked

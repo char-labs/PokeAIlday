@@ -7,7 +7,7 @@ import TokenUsageTracking
 
 @MainActor
 struct LocalGameRuntimeTests {
-    @Test(arguments: ["com.anthropic.claudefordesktop", "com.openai.codex", "com.openai.chat", "dev.kdrag0n.MacVirt"])
+    @Test(arguments: ["com.anthropic.claudefordesktop", "dev.kdrag0n.MacVirt"])
     func desktopActivityStartsAndStopsPetMotion(bundleID: String) async throws {
         let suite = "desktop-motion-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -33,7 +33,8 @@ struct LocalGameRuntimeTests {
         #expect(store.game == before)
     }
 
-    @Test func creditsFinalCodexUsageAfterThePetStopsDancing() async throws {
+    @Test(arguments: ["com.openai.chat", "com.openai.codex"])
+    func openAIDesktopMotionAndFinalXPRequireALocalTurn(bundleID: String) async throws {
         let suite = "confirmed-xp-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
@@ -41,18 +42,23 @@ struct LocalGameRuntimeTests {
         defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: codex, withIntermediateDirectories: true)
         let log = codex.appendingPathComponent("session.jsonl")
-        let store = TokenUsageStore(defaults: defaults, localSaveURL: folder.appendingPathComponent("game.json"),
+        let saveURL = folder.appendingPathComponent("game.json")
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: saveURL,
             notificationTransport: LocalTestNotificationTransport(),
             reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: codex),
-            readDesktopSample: { .init(bundleID: nil, idleSeconds: 0, sessionActive: false) })
+            readDesktopSample: { .init(bundleID: bundleID, idleSeconds: 0, sessionActive: true) })
         store.chooseStarter("Squirtle")
         let experience = try #require(store.game.active?.progression.profile.experience)
+        store.observeDesktopEncounterActivity(bundleID: bundleID, idleSeconds: 0, sessionActive: true, now: Date())
+        #expect(!store.isAgentActive)
+        #expect(store.game.active?.progression.profile.experience == experience)
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         func event(_ payload: String) -> Data {
             Data(("{\"type\":\"event_msg\",\"timestamp\":\"\(formatter.string(from: Date()))\",\"payload\":{\(payload)}}\n").utf8)
         }
-        try event(#""type":"task_started","turn_id":"turn""#).write(to: log)
+        let metadata = Data((#"{"type":"session_meta","payload":{"originator":"Codex Desktop","source":"vscode"}}"# + "\n").utf8)
+        try (metadata + event(#""type":"task_started","turn_id":"turn""#)).write(to: log)
         store.start()
         for _ in 0..<60 where !store.isAgentActive { try await Task.sleep(for: .milliseconds(50)) }
         try #require(store.isAgentActive)
@@ -63,10 +69,13 @@ struct LocalGameRuntimeTests {
         for _ in 0..<60 where store.isAgentActive { try await Task.sleep(for: .milliseconds(50)) }
         try #require(!store.isAgentActive)
         #expect(store.game.active?.progression.profile.experience == experience)
-        try handle.write(contentsOf: event(#""type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"output_tokens":0},"last_token_usage":{"input_tokens":1000,"output_tokens":0}}"#))
+        let finalUsage = event(#""type":"token_count","info":{"total_token_usage":{"input_tokens":1800,"cached_input_tokens":1000,"output_tokens":200},"last_token_usage":{"input_tokens":1800,"cached_input_tokens":1000,"output_tokens":200}}"#)
+        try handle.write(contentsOf: finalUsage + finalUsage)
         for _ in 0..<60 where store.game.active?.progression.profile.experience == experience { try await Task.sleep(for: .milliseconds(50)) }
         #expect(!store.isAgentActive)
+        #expect(store.game.processedTokens == 1000)
         #expect(store.game.active?.progression.profile.experience == experience + 1)
+        #expect(try LocalGameSaveStore(url: saveURL).load()?.snapshot.game == store.game)
     }
 
     @Test func dancesForCodexTurnWithoutUsageAndStopsOnCancellation() async throws {
