@@ -33,6 +33,7 @@ final class AgentActivityReader {
     private var claudeUsage: [URL: [String: Int]] = [:]
     private var cumulativeUsage: [URL: Int] = [:]
     private var files: [URL: Session] = [:]
+    private var sessionStatuses: [URL: SessionStatus] = [:]
     private var lastFolderRescan = Date.distantPast
     private var nextFolderRescan = Date.distantPast
     private let preciseTimestamp: ISO8601DateFormatter = {
@@ -41,6 +42,16 @@ final class AgentActivityReader {
         return formatter
     }()
     private let timestamp = ISO8601DateFormatter()
+
+    private struct StatusVersion: Equatable {
+        let size: Int?
+        let modifiedAt: Date?
+    }
+
+    private struct SessionStatus {
+        let version: StatusVersion
+        let waiting: (id: String, pid: Int)?
+    }
 
     private struct Session {
         let fileNumber: UInt64
@@ -92,7 +103,7 @@ final class AgentActivityReader {
                 nextFolderRescan = now.addingTimeInterval(Self.folderRescanInterval)
             } else {
                 candidates = files.keys.filter {
-                    ((try? FileManager.default.attributesOfItem(atPath: $0.path))?[.modificationDate] as? Date).map { $0 >= cutoff } == true
+                    Self.fileValues($0)?.contentModificationDate.map { $0 >= cutoff } == true
                 }
             }
             var recent: [URL: Session] = [:]
@@ -139,24 +150,43 @@ final class AgentActivityReader {
     /// prompt, a question or another dialog). The transcript shows such a wait only as a running tool call.
     private func sessionsWaitingForUser() -> Set<String> {
         guard let sessionStatusRoot,
-              let files = try? FileManager.default.contentsOfDirectory(at: sessionStatusRoot, includingPropertiesForKeys: nil) else { return [] }
+              let files = try? FileManager.default.contentsOfDirectory(at: sessionStatusRoot,
+                  includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey]) else { return [] }
         var waiting: Set<String> = []
+        var statuses: [URL: SessionStatus] = [:]
         for file in files where file.pathExtension == "json" {
-            guard let data = try? Data(contentsOf: file),
-                  let status = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  status["status"] as? String == "waiting", let id = status["sessionId"] as? String,
-                  // A crashed process leaves its file behind; a resumed session must not stay muted by it.
-                  let pid = status["pid"] as? Int, kill(pid_t(pid), 0) == 0 || errno == EPERM else { continue }
-            waiting.insert(id)
+            guard let values = try? file.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]) else { continue }
+            let version = StatusVersion(size: values.fileSize, modifiedAt: values.contentModificationDate)
+            // Status files change only when a session changes state; re-parsing them every poll was a large part of its cost.
+            let status = sessionStatuses[file].flatMap { $0.version == version ? $0 : nil }
+                ?? SessionStatus(version: version, waiting: Self.waitingSession(in: file))
+            statuses[file] = status
+            // A crashed process leaves its file behind; a resumed session must not stay muted by it.
+            guard let session = status.waiting, kill(pid_t(session.pid), 0) == 0 || errno == EPERM else { continue }
+            waiting.insert(session.id)
         }
+        sessionStatuses = statuses
         return waiting
     }
 
+    private static func waitingSession(in file: URL) -> (id: String, pid: Int)? {
+        guard let data = try? Data(contentsOf: file),
+              let status = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              status["status"] as? String == "waiting", let id = status["sessionId"] as? String,
+              let pid = status["pid"] as? Int else { return nil }
+        return (id, pid)
+    }
+
+    /// Fresh values without extended attributes, which `attributesOfItem` reads and made each poll costly.
+    private static func fileValues(_ url: URL) -> URLResourceValues? {
+        var url = url
+        url.removeAllCachedResourceValues()
+        return try? url.resourceValues(forKeys: [.fileIdentifierKey, .fileSizeKey, .contentModificationDateKey, .creationDateKey])
+    }
+
     private func readSession(_ url: URL, now: Date) -> Session? {
-        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
-              let number = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value,
-              let size = (attributes[.size] as? NSNumber)?.intValue,
-              let modifiedAt = attributes[.modificationDate] as? Date else { return nil }
+        guard let values = Self.fileValues(url), let number = values.fileIdentifier, let size = values.fileSize,
+              let modifiedAt = values.contentModificationDate else { return nil }
         let cached = files[url]
         if let cached, cached.fileNumber == number, cached.size == size, cached.modifiedAt == modifiedAt,
            !cached.hasUnreadBytes {
@@ -164,7 +194,7 @@ final class AgentActivityReader {
         }
         let previous = cached.flatMap { $0.fileNumber == number && size >= $0.size
             && (size > $0.size || modifiedAt == $0.modifiedAt) ? $0 : nil }
-        let createdAt = attributes[.creationDate] as? Date
+        let createdAt = values.creationDate
         let recentFile = provider == .claude && createdAt.map { $0 >= collectionStartedAt } == true
         let initialTail = provider == .claude ? 4 * Self.maximumRead : Self.maximumRead
         let offset = previous?.offset ?? (recentFile ? 0 : max(0, size - initialTail))
