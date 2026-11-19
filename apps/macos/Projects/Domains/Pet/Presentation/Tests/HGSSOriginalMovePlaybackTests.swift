@@ -17,6 +17,15 @@ struct HGSSOriginalMovePlaybackTests {
 
     private var bundle: Bundle { Bundle(for: NativePlaybackResources.self) }
 
+    @Test(arguments: [true, false]) func strugglePlaysBundledAnimation(playerActs: Bool) throws {
+        let playback = try #require(HGSSOriginalMovePlayback.cached(moveID: 165, actorIsPlayer: playerActs, movePower: 50, bundle: bundle))
+        #expect(playback.sourceScriptID == 165)
+        #expect(playback.script.completed)
+        #expect((0..<playback.duration).contains { tick in
+            playback.samples(at: tick).contains { $0.particle.opacity > 0 }
+        })
+    }
+
     @Test func orbitingEmitterDeletesBeforeUpdatingItsCompletedOrbit() throws {
         for side in [true, false] {
             let receipt = try #require(HGSSOriginalMovePlayback.cached(moveID: 463, actorIsPlayer: side, bundle: bundle))

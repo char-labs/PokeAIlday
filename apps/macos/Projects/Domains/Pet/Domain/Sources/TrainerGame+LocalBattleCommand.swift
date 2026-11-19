@@ -120,6 +120,18 @@ extension TrainerGame {
             case nil: slot = available.isEmpty ? nil : item.flatMap(Int.init)
             }
             if forcedAction == nil, !available.isEmpty && (slot == nil || !available.contains(slot!)) { message = L10n.t("이 기술은 현재 사용할 수 없습니다."); return }
+            if forcedAction == nil, available.isEmpty {
+                // Invalid continuations from the saved turn cannot override Struggle.
+                if var conditions = current.playerConditions {
+                    LocalAdvancedDamageEffects.interrupt(&conditions)
+                    conditions.removeValue(forKey: "charging-slot")
+                    conditions.removeValue(forKey: "charging-move")
+                    current.playerConditions = conditions
+                }
+                let player = pokemon[index]
+                let notice = L10n.t("{name|은/는} 쓸 수 있는 기술이 없다!", ["name": PokemonDisplayName.name(of: player)])
+                onStep(.init(player: player, opponent: current.wild, message: notice, gymID: current.gym?.gymId))
+            }
             registerActiveExperienceParticipant(in: &current)
             prepareLocalBattleContext(&current)
             if let replacement = LocalCombat.opponentSwitchIndex(in: &current, facing: pokemon[index]) {

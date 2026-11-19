@@ -114,19 +114,30 @@ struct LocalCombatPresentationTests {
         #expect(player.moves[0].pp == pp)
     }
 
-    @Test func struggleHasTypedPresentationWithoutChangingLegacyCombatCalculation() throws {
+    @Test func struggleAnimatesForBothSidesAndHitsThroughGhostImmunity() throws {
         var player = try pokemon("Electrode", move: 33, speed: 1000)
-        player.moves = []
-        var battle = battle(try pokemon("Magikarp", move: 150, speed: 1))
+        player.moves[0].pp = 0
+        var ghost = try pokemon("Gengar", move: 150, speed: 1)
+        ghost.moves[0].pp = 0
+        var battle = battle(ghost)
+        battle.playerStages = ["accuracy": -6]
+        battle.opponentStages = ["evasion": 6]
         var steps: [LocalBattleStep] = []
         LocalCombat.turn(player: &player, battle: &battle, slot: nil) { steps.append($0) }
-        let announcement = try #require(steps.first { $0.playerActs && $0.move != nil })
-        #expect(announcement.move?.moveId == 165)
+        let moves = steps.filter { $0.playsMoveAnimation && $0.move?.moveId == 165 }
+        #expect(moves.map(\.playerActs) == [true, false])
+        let announcement = try #require(moves.first)
         #expect(announcement.move?.type == "normal")
         #expect(announcement.move?.damageClass == "physical")
         #expect(announcement.initialOpponentHP == 200)
-        #expect(player.moves.isEmpty)
-        #expect(battle.wild.hp < 200)
-        #expect(player.hp < 200)
+        #expect(announcement.opponent.hp < 200)
+        #expect(player.moves[0].pp == 0 && battle.wild.moves[0].pp == 0)
+        let recoil = steps.filter { $0.message.contains("공격의 반동") }
+        #expect(recoil.count == 2)
+        for page in recoil {
+            let user = page.playerActs ? page.player : page.opponent
+            let previous = try #require(page.playerActs ? page.initialPlayerHP : page.initialOpponentHP)
+            #expect(previous - user.hp == max(1, user.maxHP / 4))
+        }
     }
 }

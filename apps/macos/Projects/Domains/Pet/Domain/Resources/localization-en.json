@@ -502,6 +502,7 @@
  "사용할 기술을 선택하세요": "Choose a move",
  "사용할 도구를 선택해 주세요.": "Choose an item to use.",
  "사용할 수 있는 기술이 없습니다": "No move can use it",
+ "{name|은/는} 쓸 수 있는 기술이 없다!": "{name} has no usable moves!",
  "사용할 수 있는 기술이 필요해요.": "Your Pokémon needs a usable move.",
  "사용해도 효과가 없습니다.": "It won’t have any effect.",
  "상금으로 ¥{loss|을/를} 건네주었다!": "You paid out ${loss}\nto the winner.",

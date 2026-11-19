@@ -66,15 +66,22 @@ struct LocalBattleLifecycleCompletionTests {
         #expect(trainer.active?.moves.map(\.pp) == [1, 1])
     }
 
-    @Test func tauntedStatusOnlyPartyUsesStruggleWithoutSpendingOriginalPP() throws {
+    @Test(arguments: [false, true]) func tauntedStatusOnlyPartyUsesStruggleWithoutSpendingOriginalPP(staleContinuation: Bool) throws {
         let player = try pokemon(moves: [14, 150])
         let opponent = try pokemon("Snorlax", moves: [150])
         let available = LocalBattleMoveAvailability.moves(pokemon: player, opponent: opponent, conditions: ["taunt": 4], opponentConditions: [:])
         #expect(available.allSatisfy { $0.supported == false })
-        var trainer = try game(player, battle: battle(opponent, own: ["taunt": 4]))
+        var conditions = ["taunt": 4]
+        if staleContinuation {
+            conditions["locked-slot"] = -1
+            conditions["charging-slot"] = 99
+        }
+        var trainer = try game(player, battle: battle(opponent, own: conditions))
         var pages: [LocalBattleStep] = []
         trainer.performLocalCommand("strike") { pages.append($0) }
-        #expect(pages.contains { $0.playerActs && $0.move?.moveId == 165 })
+        let notice = try #require(pages.firstIndex { $0.message.contains("쓸 수 있는 기술이 없다") })
+        let move = try #require(pages.firstIndex { $0.playerActs && $0.move?.moveId == 165 && $0.playsMoveAnimation })
+        #expect(notice < move)
         #expect(trainer.active?.moves.map(\.pp) == [2, 2])
     }
 

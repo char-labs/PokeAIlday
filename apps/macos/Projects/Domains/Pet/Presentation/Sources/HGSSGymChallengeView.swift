@@ -212,7 +212,7 @@ struct HGSSGymChallengeView: View {
     private var canChallenge: Bool {
         signedIn && !busy && game.battle == nil && game.pendingEncounter == nil && game.pendingCapturedPokemon == nil &&
             game.active.map { pet in
-                pet.hp > 0 && !pet.moves.isEmpty && (GymMoveEligibility.canUseStruggle(pet.moves) || pet.moves.contains { $0.pp > 0 && GymMoveEligibility.isExecutable($0) })
+                pet.hp > 0 && ((!game.serverAuthority && game.activitySyncVersion == 0) || !pet.moves.isEmpty)
             } == true
     }
 

@@ -79,3 +79,4 @@
 - [프렌들리숍 수량 창의 상품 설명](2026-11-18-shop-description-in-quantity-dialogue.md) — 현재 동작은 [가방과 프렌들리숍](../../guides/macos-controls.md#가방과-프렌들리숍)에 기록했다.
 - [로컬 야생 출현 기준 상향](2026-11-19-local-wild-encounter-thresholds.md) — `docs/specs/2026-11-19-local-wild-encounter-thresholds.md`에서 이동. 현재 규칙은 [활동 기반 조우](../../domain/battle/hgss-probability-policy.md#활동-기반-조우-v6)에 기록했다.
 - [로컬 모험 소지금 상한](2026-11-19-local-wallet-limit.md) — `docs/specs/2026-11-19-local-wallet-limit.md`에서 이동. 현재 규칙은 [로컬 싱글플레이](../../domain/local-single-player.md#프로필과-데이터)에 기록했다.
+- [로컬 배틀 발버둥과 전멸 손실](2026-11-19-local-struggle-and-defeat-loss.md) — `docs/specs/2026-11-19-local-struggle-and-defeat-loss.md`에서 이동. 현재 규칙은 [로컬 싱글플레이](../../domain/local-single-player.md)와 [macOS 조작 가이드](../../guides/macos-controls.md)에 기록했다.

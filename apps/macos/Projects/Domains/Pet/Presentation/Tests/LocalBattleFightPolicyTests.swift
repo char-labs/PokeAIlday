@@ -3,6 +3,20 @@ import Testing
 @testable import PetPresentation
 
 struct LocalBattleFightPolicyTests {
+    @Test func fightUsesStruggleWhenNoMoveIsAvailable() {
+        var player = GamePokemon(species: "Dragonite", level: 50)
+        let battle = BattleState(wild: GamePokemon(species: "Snorlax", level: 50), log: "")
+        player.moves = []
+        #expect(LocalBattleFightPolicy.forcedAction(player: player, battle: battle) == .move(slot: -1))
+        player.moves = [.init(name: "Splash", power: 0, pp: 0, maxPP: 40, moveId: 150, damageClass: "status")]
+        #expect(LocalBattleFightPolicy.forcedAction(player: player, battle: battle) == .move(slot: -1))
+        player.moves[0].pp = 1
+        #expect(LocalBattleFightPolicy.forcedAction(player: player, battle: battle) == nil)
+        var taunted = battle
+        taunted.playerConditions = ["taunt": 2]
+        #expect(LocalBattleFightPolicy.forcedAction(player: player, battle: taunted) == .move(slot: -1))
+    }
+
     @Test(arguments: [37, 80, 200]) func activeRampageContinuesEvenWithZeroPP(moveID: Int) {
         var player = GamePokemon(species: "Dragonite", level: 50)
         player.moves = [.init(name: "Splash", power: 0, pp: 40, maxPP: 40, moveId: 150),
@@ -40,7 +54,7 @@ struct LocalBattleFightPolicyTests {
         #expect(LocalBattleFightPolicy.forcedAction(player: player, battle: battle) == .move(slot: 0))
         for conditions in [["charging-slot": 0, "charging-move": 91], ["charging-slot": 1, "charging-move": 76], ["charging-slot": 2, "charging-move": 91]] {
             battle.playerConditions = conditions
-            #expect(LocalBattleFightPolicy.forcedAction(player: player, battle: battle) == nil)
+            #expect(LocalBattleFightPolicy.forcedAction(player: player, battle: battle) == .move(slot: -1))
         }
         for (key, id) in [("rollout-count", 205), ("uproar-turns", 253)] {
             player.moves = [.init(name: "Continuation", power: 30, pp: 0, maxPP: 10, moveId: id)]
@@ -50,7 +64,7 @@ struct LocalBattleFightPolicyTests {
         battle.playerConditions = ["recharge": 1]
         #expect(LocalBattleFightPolicy.forcedAction(player: player, battle: battle) == .recharge)
         battle.playerConditions = ["recharge": 0]
-        #expect(LocalBattleFightPolicy.forcedAction(player: player, battle: battle) == nil)
+        #expect(LocalBattleFightPolicy.forcedAction(player: player, battle: battle) == .move(slot: -1))
     }
 
 }
