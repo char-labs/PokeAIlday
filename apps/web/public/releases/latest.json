@@ -1,18 +1,18 @@
 {
-  "version": "0.1.18",
-  "build": 20,
+  "version": "0.1.19",
+  "build": 21,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "야생 포켓몬이 토큰 40,000개 또는 활동 5분마다 나타나고, 배틀이 끝나면 메인 메뉴로 돌아갑니다. 야생 배틀의 교체 화면에서 도망칠 수 있고, 배틀 대사가 반복되던 문제와 메뉴 위치가 바뀌던 문제를 고쳤습니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
-    "en": "A wild Pokémon now appears after 40,000 tokens or 5 minutes of activity, and the main menu opens when a battle ends. The wild-battle switch screen offers Run, and repeated battle lines and the menu moving after a battle are fixed. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    "ko": "저장·설정에서 업데이트를 직접 확인할 수 있습니다. 응용 프로그램 폴더에 새 버전이 이미 있으면 이전 사본에서 '설치된 앱 열기'로 바로 열 수 있습니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+    "en": "You can now check for updates from Save & Settings. If a newer version is already in Applications, an older copy offers Open Installed App. If updating fails, move PokeAIlday to your Applications folder and open it again."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.18/pokeAIlday.dmg",
-    "bytes": 39579694,
-    "sha256": "d6581adf9b29b0a36136a8a8b81000670eb180b20edcea1bde23be9237950d81",
-    "edSignature": "FrTvjoOi6iS1tfbQogrXrQxGJFKawDMIWsA7cVujSF7Zv/zUPOi4JAAEeQRejUTnpkF5kJQcIO/f/XifuUoeAA=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.19/pokeAIlday.dmg",
+    "bytes": 41186969,
+    "sha256": "2b353352f178ef39603401b63a4dc085b1bfde0a13c41bd5c309c4fbdc7531ea",
+    "edSignature": "0+wd0sUj9CrEUfwZEfmnME2Sv2Ws159im5BmIfIYBMGLfl0yBhg1Z4D+j2ErU1V8LffoyF+XjecyxPt+tD7PDw=="
   }
 }
