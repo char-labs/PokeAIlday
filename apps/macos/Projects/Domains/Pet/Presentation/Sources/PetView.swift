@@ -44,6 +44,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     private let updateState: AppUpdateDisplayState
     private let onCheckUpdates: (Bool) -> Void
     private let onInstallUpdate: () -> Void
+    private let onOpenInstalledApp: () -> Void
     private let onDismissUpdate: () -> Void
     private let onCancelUpdate: () -> Void
     private let sprite: (String) -> NSImage?
@@ -137,11 +138,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         menuIcon: @escaping (String) -> NSImage? = { _ in nil },
         updateState: AppUpdateDisplayState = .init(),
         onCheckUpdates: @escaping (Bool) -> Void = { _ in },
-        onInstallUpdate: @escaping () -> Void = {}, onDismissUpdate: @escaping () -> Void = {}, onCancelUpdate: @escaping () -> Void = {},
+        onInstallUpdate: @escaping () -> Void = {}, onOpenInstalledApp: @escaping () -> Void = {},
+        onDismissUpdate: @escaping () -> Void = {}, onCancelUpdate: @escaping () -> Void = {},
         onTopContentInsetChange: @escaping (CGFloat) -> Void = { _ in }
     ) {
         _store = ObservedObject(wrappedValue: tokenUsageStore)
         self.updateState = updateState; self.onCheckUpdates = onCheckUpdates
+        self.onOpenInstalledApp = onOpenInstalledApp
         self.onInstallUpdate = onInstallUpdate; self.onDismissUpdate = onDismissUpdate; self.onCancelUpdate = onCancelUpdate
         self.sprite = sprite
         self.menuIcon = menuIcon
@@ -192,7 +195,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             Group {
                 if updateState.visible || updateState.blocksGameplay {
                     HGSSAppUpdateView(state: updateState, onInstall: onInstallUpdate, onRetry: { onCheckUpdates(true) },
-                                      onLater: onDismissUpdate, onCancel: onCancelUpdate)
+                                      onLater: onDismissUpdate, onCancel: onCancelUpdate, onOpenInstalled: onOpenInstalledApp)
                 } else if !versionNoticeLines.isEmpty, !usesBattleCanvas {
                     HGSSVersionNoticeView(version: HGSSVersionNoticeView.currentVersion, lines: versionNoticeLines) {
                         lastSeenAppVersion = HGSSVersionNoticeView.currentVersion
@@ -2100,6 +2103,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text(L10n.t("이 Mac의 모험")).font(HGSS.font(18, bold: true))
                 Text(L10n.t("모험은 이 Mac에 자동으로 저장됩니다.")).font(HGSS.font(14))
+                AppUpdateSettingsRow { onCheckUpdates(true) }
                 // Manual backup UI is reserved for a later release.
                 // Button("백업 내보내기") { store.exportLocalSave() }
                 // Button("백업 불러오기") { confirmationCursor = 0; showsRestoreConfirmation = true }
@@ -2107,7 +2111,6 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 Button(L10n.t("알림 설정")) { store.openNotificationSettings() }
                 if let message = store.accountMessage { Text(message).font(HGSS.font(14)) }
                 LanguageSettingRow()
-                Text(L10n.t("버전 {version}", ["version": HGSSVersionNoticeView.currentVersion])).font(HGSS.font(14))
             }
         } else {
         // GitHub, account deletion, device sessions and PvP stay hidden in local v0.1.0.

@@ -8,13 +8,14 @@ struct HGSSAppUpdateView: View {
     let onRetry: () -> Void
     let onLater: () -> Void
     let onCancel: () -> Void
+    var onOpenInstalled: () -> Void = {}
     @State private var showingSupport = false
     var body: some View {
         VStack(spacing: 12) {
             Text(state.policy?.isRequired == true ? L10n.t("업데이트가 필요합니다") : L10n.t("앱 업데이트"))
                 .font(HGSS.font(24, bold: true)).accessibilityAddTraits(.isHeader)
             Text(state.label).font(HGSS.font(18)).multilineTextAlignment(.center)
-            if let release = state.policy?.targetRelease {
+            if let release = state.policy?.targetRelease, state.installedVersion == nil {
                 Text(L10n.t("현재 버전 {current} → 새 버전 {version}", ["current": HGSSVersionNoticeView.currentVersion, "version": release.version])).font(HGSS.font(16))
                 if state.stage == .available, state.needsRelocation {
                     Text(L10n.t("업데이트하면서 앱을 응용 프로그램 폴더로 옮겨요. 앱이 다시 시작돼요."))
@@ -44,12 +45,15 @@ struct HGSSAppUpdateView: View {
             if let error = state.error {
                 Text(error).font(HGSS.font(15)).foregroundStyle(HGSS.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
-            if let page = downloadPage {
+            if state.canOpenInstalled {
+                Button(L10n.t("설치된 앱 열기"), action: onOpenInstalled).buttonStyle(HGSSButtonStyle(selected: true))
+            } else if let page = downloadPage {
                 Button(L10n.t("다운로드 페이지 열기")) { NSWorkspace.shared.open(page) }.buttonStyle(HGSSButtonStyle(selected: true))
             } else if !state.installationConfigured, state.policy?.targetRelease != nil {
                 Text(L10n.t("서명된 업데이트 배포가 아직 준비되지 않았습니다.")).font(HGSS.font(14)).multilineTextAlignment(.center)
             }
-            if downloadPage == nil, state.policy?.targetRelease != nil && [.available, .failed].contains(state.stage) {
+            if state.installedVersion == nil, downloadPage == nil,
+               state.policy?.targetRelease != nil && [.available, .failed].contains(state.stage) {
                 Button(L10n.t("업데이트"), action: onInstall).buttonStyle(HGSSButtonStyle(selected: true)).disabled(!state.canInstall)
             }
             HStack(spacing: 12) {
@@ -72,7 +76,9 @@ struct HGSSAppUpdateView: View {
         .gameKeyboard(priority: 200) { key in
             switch key {
             case .confirm:
-                if let page = downloadPage { NSWorkspace.shared.open(page) } else if state.canInstall { onInstall() }
+                if state.canOpenInstalled { onOpenInstalled() }
+                else if let page = downloadPage { NSWorkspace.shared.open(page) }
+                else if state.canInstall { onInstall() }
             case .cancel, .back: if !state.blocksGameplay { onLater() }
             case .pocket: return false
             default: break
@@ -90,5 +96,17 @@ struct HGSSAppUpdateView: View {
     private var progressText: String {
         if let progress = state.progress { return "\(Int(progress * 100))% · \(ByteCountFormatter.string(fromByteCount: Int64(clamping: state.received), countStyle: .file))" }
         return state.stage == .downloading ? L10n.t("{file} 받음 · 전체 크기 확인 중", ["file": "\(ByteCountFormatter.string(fromByteCount: Int64(clamping: state.received), countStyle: .file))"]) : L10n.t("잠시 기다려 주세요")
+    }
+}
+
+struct AppUpdateSettingsRow: View {
+    var version = HGSSVersionNoticeView.currentVersion
+    let onCheck: () -> Void
+
+    var body: some View {
+        HStack(spacing: HGSS.Metrics.gap) {
+            Text(L10n.t("버전 {version}", ["version": version])).font(HGSS.font(14))
+            Button(L10n.t("업데이트 확인"), action: onCheck).buttonStyle(HGSSButtonStyle())
+        }
     }
 }

@@ -49,6 +49,17 @@ struct AppUpdateAnalyticsTests {
         #expect(analytics.events(for: state).isEmpty)
     }
 
+    @Test func openingAnAlreadyInstalledAppDoesNotReportARelocationCompleted() {
+        let defaults = UserDefaults(suiteName: "update-analytics-\(UUID())")!
+        var analytics = AppUpdateAnalytics(canReplace: false)
+        var state = available()
+        _ = analytics.events(for: state, defaults: defaults)
+        #expect(analytics.started(state, defaults: defaults)?.name == "app_move_started")
+        state.installedVersion = "0.1.12"
+        #expect(analytics.events(for: state, defaults: defaults).isEmpty)
+        #expect(AppUpdateAnalytics.moveLaunchEvent(defaults: defaults, canReplace: true) == nil)
+    }
+
     @Test func nextLaunchReportsACompletedUpdateOnce() {
         let defaults = UserDefaults(suiteName: "update-analytics-\(UUID())")!
         #expect(AppUpdateAnalytics.launchEvent(defaults: defaults, build: 13) == nil)

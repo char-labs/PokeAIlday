@@ -16,6 +16,7 @@ public final class AppUpdateCoordinator: ObservableObject {
     private let fetch: (AppUpdateIdentity) async throws -> AppUpdatePolicy
     private let engine: AppUpdateEngine
     private let relocation: AppRelocation
+    private var installedApp: AppRelocation.InstalledApp?
     private var checkTask: Task<Void, Never>?
     private var checkID = UUID()
     private var nextCheck = Date.distantPast
@@ -55,8 +56,15 @@ public final class AppUpdateCoordinator: ObservableObject {
         }
     }
     public func check(force: Bool = false) async {
-        if let checkTask { await checkTask.value; return }
-        guard ![.downloading, .validating, .extracting, .preparing, .installing].contains(state.stage), force || Date() >= nextCheck else { return }
+        guard !isApplyingUpdate else { return }
+        if let checkTask {
+            let id = checkID
+            if force { state.visible = true; state.stage = .checking }
+            await checkTask.value
+            if force, checkID == id { state.visible = true }
+            return
+        }
+        guard force || Date() >= nextCheck else { return }
         let id = UUID(); checkID = id
         let task = Task { [weak self] in
             guard let self else { return }
@@ -65,12 +73,14 @@ public final class AppUpdateCoordinator: ObservableObject {
                 let policy = try await self.fetch(self.identity)
                 guard !Task.isCancelled else { return }
                 guard policy.currentBuild == self.identity.build else { throw AppUpdateFailure.invalidResponse }
-                self.accept(policy)
+                let installed = await self.findInstalledUpdate(for: policy)
+                guard !Task.isCancelled, !self.isApplyingUpdate else { return }
+                self.accept(policy, installed: installed)
                 self.resumeAfterRelocation()
-                if force && policy.decision == .upToDate { self.state.visible = true }
+                if force { self.state.visible = true }
                 self.failures = 0; self.nextCheck = Date().addingTimeInterval(900)
             } catch {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, !self.isApplyingUpdate else { return }
                 self.failures += 1; self.nextCheck = Date().addingTimeInterval(min(300, pow(2, Double(min(self.failures, 8)))))
                 self.state.stage = .failed; self.state.error = L10n.t("업데이트 확인에 실패했습니다. 연결을 확인하고 다시 시도해 주세요.")
                 self.state.visible = force || self.state.policy?.isRequired == true
@@ -80,16 +90,53 @@ public final class AppUpdateCoordinator: ObservableObject {
         await task.value
         if checkID == id { checkTask = nil }
     }
+    private var isApplyingUpdate: Bool {
+        [.downloading, .validating, .extracting, .preparing, .installing, .relaunched].contains(state.stage)
+    }
     func requireUpdate(from data: Data) {
         let decoded = try? JSONDecoder().decode(AppUpdatePolicy.self, from: data)
         accept(decoded?.isRequired == true ? decoded! : AppUpdatePolicy(decision: .required, currentBuild: identity.build,
             minimumSupportedBuild: 0, policyVersion: 0, targetRelease: nil, reason: L10n.t("서버에서 업데이트를 요청했습니다. 배포 정보를 다시 확인해 주세요.")))
     }
-    private func accept(_ policy: AppUpdatePolicy) {
+    private func accept(_ policy: AppUpdatePolicy, installed: AppRelocation.InstalledApp? = nil) {
         if let previous = state.policy, previous.isRequired && previous.policyVersion > policy.policyVersion { return }
+        installedApp = installed
+        state.installedVersion = installed?.version
         state.policy = policy; state.stage = .available; state.error = nil
+        state.relocationFailure = nil
         state.visible = policy.isRequired || (policy.targetRelease != nil && dismissedBuild != policy.targetRelease?.buildNumber)
         if let data = try? JSONEncoder().encode(policy) { defaults.set(data, forKey: Self.cacheKey) }
+    }
+
+    private func findInstalledUpdate(for policy: AppUpdatePolicy) async -> AppRelocation.InstalledApp? {
+        guard relocation.needed, let release = policy.targetRelease else { return nil }
+        let minimumBuild = max(release.buildNumber, policy.minimumSupportedBuild)
+        let find = relocation.findInstalled
+        return await Task.detached { find(minimumBuild) }.value
+    }
+
+    public func openInstalledApp() {
+        guard state.canOpenInstalled, let installedApp else { return }
+        state.stage = .preparing; state.error = nil; state.visible = true
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                guard let prepare = self.prepareForInstallation else { throw AppUpdateFailure.localSaveFailed }
+                try await prepare()
+            } catch {
+                self.failed(AppUpdateFailure.localSaveFailed.localizedDescription)
+                return
+            }
+            self.defaults.removeObject(forKey: Self.resumeKey)
+            let open = self.relocation.openInstalled
+            do {
+                try await Task.detached { try open(installedApp) }.value
+                self.state.stage = .relaunched
+                self.relocation.quit()
+            } catch {
+                self.failed(L10n.t("설치된 앱을 열지 못했습니다. 설치 상태를 확인하고 다시 시도해 주세요."))
+            }
+        }
     }
     public func install() {
         guard state.canInstall, let release = state.policy?.targetRelease else { return }
@@ -131,6 +178,13 @@ public final class AppUpdateCoordinator: ObservableObject {
             } catch {
                 self.defaults.removeObject(forKey: Self.resumeKey)
                 let reason = error as? AppRelocationFailure
+                if reason == .existingNewer, let policy = self.state.policy,
+                   let installed = await self.findInstalledUpdate(for: policy) {
+                    self.accept(policy, installed: installed)
+                    self.state.visible = true
+                    self.installationFailed?()
+                    return
+                }
                 self.state.relocationFailure = reason?.rawValue ?? "save"
                 self.failed(reason == .existingNewer ? L10n.t("응용 프로그램 폴더에 다른 PokeAIlday가 이미 있어요. 그 앱을 실행해 주세요.")
                     : reason == nil ? error.localizedDescription

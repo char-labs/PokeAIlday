@@ -316,6 +316,15 @@ struct HGSSVisualAuditTests {
         state.stage = .downloading; state.received = 72; state.total = 100
         #expect(state.progress == 0.72)
         try render(HGSSAppUpdateView(state: state, onInstall: {}, onRetry: {}, onLater: {}, onCancel: {}), name: "app-update-progress")
+        state.policy = AppUpdatePolicy(decision: .optional, currentBuild: 1, minimumSupportedBuild: 0, policyVersion: 1, targetRelease: release)
+        state.stage = .available; state.installedVersion = "0.2.0"
+        #expect(state.canOpenInstalled && !state.canInstall)
+        for language in AppLanguage.allCases {
+            try L10n.with(language) {
+                try render(HGSSAppUpdateView(state: state, onInstall: {}, onRetry: {}, onLater: {}, onCancel: {}, onOpenInstalled: {}),
+                           name: "\(language.rawValue)-app-update-open-installed")
+            }
+        }
         let page = URL(string: "https://pokeailday.vercel.app/#download")!
         var manual = AppUpdateDisplayState()
         manual.policy = AppUpdatePolicy(decision: .optional, currentBuild: 1, minimumSupportedBuild: 0, policyVersion: 0,
@@ -628,6 +637,7 @@ struct HGSSVisualAuditTests {
             try render(VStack(alignment: .leading, spacing: 16) {
                 Text(L10n.t("이 Mac의 모험")).font(HGSS.font(18, bold: true))
                 Text(L10n.t("모험은 이 Mac에 자동으로 저장됩니다.")).font(HGSS.font(14))
+                AppUpdateSettingsRow(version: "0.1.18", onCheck: {})
                 Button(L10n.t("알림 설정")) {}
                 LanguageSettingRow()
             }

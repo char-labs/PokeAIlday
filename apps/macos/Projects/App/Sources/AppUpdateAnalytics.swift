@@ -47,7 +47,7 @@ struct AppUpdateAnalytics {
         return AnalyticsEvent(name: "app_update_started", properties: ["targetBuild": .int(Int(build))])
     }
 
-    mutating func events(for state: AppUpdateDisplayState) -> [AnalyticsEvent] {
+    mutating func events(for state: AppUpdateDisplayState, defaults: UserDefaults = .standard) -> [AnalyticsEvent] {
         var events: [AnalyticsEvent] = []
         if state.visible, let release = state.policy?.targetRelease, shownBuild != release.buildNumber {
             shownBuild = release.buildNumber
@@ -56,7 +56,10 @@ struct AppUpdateAnalytics {
                 "canReplace": .bool(canReplace)]))
         }
         guard installing else { return events }
-        if Self.working.contains(state.stage) { lastWorking = state.stage }
+        if state.canOpenInstalled && !canReplace {
+            installing = false
+            defaults.removeObject(forKey: Self.moveStartedKey)
+        } else if Self.working.contains(state.stage) { lastWorking = state.stage }
         else if state.stage == .failed {
             installing = false
             let build = AnalyticsEvent.Value.int(Int(state.policy?.targetRelease?.buildNumber ?? 0))

@@ -49,6 +49,9 @@ struct AppUpdateCoordinatorTests {
         #expect(!coordinator.state.visible)
         await coordinator.check()
         #expect(checks == 1)
+        await coordinator.check(force: true)
+        #expect(checks == 2)
+        #expect(coordinator.state.visible && coordinator.state.canInstall)
     }
 
     @Test func requiredPolicySurvivesRestartAndCheckFailure() async {
@@ -61,6 +64,23 @@ struct AppUpdateCoordinatorTests {
         await restored.check(force: true)
         restored.dismiss()
         #expect(restored.state.visible && restored.state.blocksGameplay && restored.state.stage == .failed)
+    }
+
+    @Test func cancellingAManualCheckThatJoinedAnAutomaticCheckKeepsItClosed() async {
+        var pending: CheckedContinuation<AppUpdatePolicy, Never>?
+        let expected = policy(release: release())
+        let coordinator = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: defaults(), engine: UpdateEngineMock()) { _ in
+            await withCheckedContinuation { pending = $0 }
+        }
+        let automatic = Task { await coordinator.check() }
+        while pending == nil { await Task.yield() }
+        let manual = Task { await coordinator.check(force: true) }
+        for _ in 0..<200 where coordinator.state.stage != .checking { await Task.yield() }
+        #expect(coordinator.state.visible && coordinator.state.stage == .checking)
+        coordinator.dismiss()
+        pending?.resume(returning: expected)
+        await automatic.value; await manual.value
+        #expect(!coordinator.state.visible)
     }
 
     @Test func actualProgressAndDurableSaveFailurePreventInstallation() async {
@@ -195,13 +215,71 @@ struct AppUpdateCoordinatorTests {
         #expect(quits == 0 && resumed == 1 && coordinator.state.canInstall)
     }
 
+    @Test(arguments: [false, true])
+    func installedUpdateOpensOnlyAfterSaving(saveFails: Bool) async throws {
+        let expected = policy(required: true, release: release())
+        let installed = AppRelocation.InstalledApp(url: URL(fileURLWithPath: "/Applications/Pet.app"),
+                                                  version: "0.2.0", build: 2)
+        let engine = UpdateEngineMock(), launches = Counter(), moves = Counter()
+        let storage = defaults()
+        var saves = 0, quits = 0, resumes = 0
+        let coordinator = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: storage, engine: engine,
+            relocation: AppRelocation(needed: true, perform: { moves.increment() }, quit: { quits += 1 },
+                findInstalled: { minimum in minimum <= installed.build ? installed : nil },
+                openInstalled: { candidate in
+                    #expect(candidate == installed)
+                    launches.increment()
+                })) { _ in expected }
+        coordinator.prepareForInstallation = {
+            saves += 1
+            if saveFails { throw AppUpdateFailure.localSaveFailed }
+        }
+        coordinator.installationFailed = { resumes += 1 }
+        await coordinator.check()
+        #expect(coordinator.state.installedVersion == "0.2.0")
+        #expect(coordinator.state.canOpenInstalled && !coordinator.state.canInstall && coordinator.state.blocksGameplay)
+        coordinator.install()
+        #expect(moves.value == 0 && engine.starts == 0)
+        coordinator.openInstalledApp(); coordinator.openInstalledApp()
+        for _ in 0..<200 where quits == 0 && resumes == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(saves == 1)
+        #expect(launches.value == (saveFails ? 0 : 1))
+        #expect(quits == (saveFails ? 0 : 1))
+        #expect(resumes == (saveFails ? 1 : 0))
+        #expect(coordinator.state.stage == (saveFails ? .failed : .relaunched))
+        #expect(storage.object(forKey: "app-update-resume-build") == nil)
+    }
+
+    @Test func anAppInstalledDuringRelocationBecomesTheOpenAction() async throws {
+        let installed = AppRelocation.InstalledApp(url: URL(fileURLWithPath: "/Applications/Pet.app"),
+                                                  version: "0.2.0", build: 2)
+        let moves = Counter(), storage = defaults()
+        var resumed = 0
+        let expected = policy(release: release())
+        let coordinator = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: storage, engine: UpdateEngineMock(),
+            relocation: AppRelocation(needed: true, perform: {
+                moves.increment()
+                throw AppRelocationFailure.existingNewer
+            }, quit: { Issue.record("The running app must stay open until the user chooses Open Installed App.") },
+                findInstalled: { _ in moves.value > 0 ? installed : nil })) { _ in expected }
+        coordinator.prepareForInstallation = {}
+        coordinator.installationFailed = { resumed += 1 }
+        await coordinator.check()
+        #expect(coordinator.state.canInstall)
+        coordinator.install()
+        for _ in 0..<200 where resumed == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(resumed == 1 && coordinator.state.visible)
+        #expect(coordinator.state.canOpenInstalled && !coordinator.state.canInstall && coordinator.state.error == nil)
+        #expect(storage.object(forKey: "app-update-resume-build") == nil)
+    }
+
     @Test func installCopiesOnlyOverTheSameAppAndNeverOverANewerBuild() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("relocate-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
         func app(_ folder: String, id: String, build: String) throws -> URL {
             let url = root.appendingPathComponent(folder).appendingPathComponent("Pet.app")
             try FileManager.default.createDirectory(at: url.appendingPathComponent("Contents"), withIntermediateDirectories: true)
-            try #require(NSDictionary(dictionary: ["CFBundleIdentifier": id, "CFBundleVersion": build])
+            try #require(NSDictionary(dictionary: ["CFBundleIdentifier": id, "CFBundleVersion": build, "CFBundleShortVersionString": "0.1.\(build)"])
                 .write(to: url.appendingPathComponent("Contents/Info.plist"), atomically: true))
             return url
         }
@@ -217,6 +295,19 @@ struct AppUpdateCoordinatorTests {
         #expect(throws: AppRelocationFailure.existingNewer) { try AppRelocator.install(bundle: other, into: target, verify: { _ in true }) }
         let newer = try app("new", id: "pet", build: "15")
         #expect(build(try AppRelocator.install(bundle: newer, into: target, verify: { _ in true })) == "15")
+        #expect(AppRelocator.installedUpdate(from: source, minimumBuild: 16, folders: [target], verify: { _ in true }) == nil)
+        #expect(AppRelocator.installedUpdate(from: source, minimumBuild: 15,
+                                             folders: [other.deletingLastPathComponent(), target], verify: { _ in false }) == nil)
+        let candidate = try #require(AppRelocator.installedUpdate(from: source, minimumBuild: 15,
+            folders: [other.deletingLastPathComponent(), target], verify: { _ in true }))
+        #expect(candidate.version == "0.1.15" && candidate.url == target.appendingPathComponent("Pet.app"))
+        var scheduled: [URL] = []
+        #expect(throws: AppRelocationFailure.signature) {
+            try AppRelocator.openInstalledUpdate(candidate, from: source, verify: { _ in false }) { scheduled.append($0) }
+        }
+        #expect(scheduled.isEmpty)
+        try AppRelocator.openInstalledUpdate(candidate, from: source, verify: { _ in true }) { scheduled.append($0) }
+        #expect(scheduled == [candidate.url])
         #expect(try FileManager.default.contentsOfDirectory(atPath: target.path) == ["Pet.app"])
         #expect(!AppRelocator.isOnReadOnlyVolume(root) && AppRelocator.isOnReadOnlyVolume(URL(fileURLWithPath: "/System/Library")))
     }

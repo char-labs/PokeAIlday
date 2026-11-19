@@ -11,6 +11,7 @@ public struct AppUpdateDisplayState: Equatable, Sendable {
     public var installationConfigured = false
     /// The app runs from a read-only volume (a mounted DMG), where it cannot be replaced; it must move first.
     public var needsRelocation = false
+    public var installedVersion: String?
     /// Analytics code for why the move failed; never shown.
     public var relocationFailure: String?
     public var blocksGameplay: Bool { policy?.isRequired == true || [.preparing, .installing].contains(stage) }
@@ -19,11 +20,15 @@ public struct AppUpdateDisplayState: Equatable, Sendable {
         return min(1, Double(received) / Double(total))
     }
     public var canInstall: Bool {
-        installationConfigured && policy?.targetRelease != nil && [.available, .failed].contains(stage)
+        installedVersion == nil && installationConfigured && policy?.targetRelease != nil && [.available, .failed].contains(stage)
     }
+    public var canOpenInstalled: Bool { installedVersion != nil && [.available, .failed].contains(stage) }
     public var canCancel: Bool { stage == .checking || stage == .downloading }
     public var label: String {
-        switch stage {
+        if canOpenInstalled, let installedVersion {
+            return L10n.t("{version} 버전이 이미 설치되어 있어요.", ["version": installedVersion])
+        }
+        return switch stage {
         case .idle, .available: policy?.decision == .osUnsupported ? L10n.t("이 Mac에서는 지원 버전을 설치할 수 없습니다.") : policy?.decision == .upToDate ? L10n.t("최신 버전입니다.") : policy?.isRequired == true ? L10n.t("업데이트가 필요합니다.") : L10n.t("업데이트 사항이 있습니다.")
         case .checking: L10n.t("업데이트를 확인하고 있습니다.")
         case .downloading: L10n.t("새 버전을 내려받고 있습니다.")

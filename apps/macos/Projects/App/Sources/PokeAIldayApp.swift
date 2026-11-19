@@ -198,7 +198,8 @@ private struct UpdateAwarePetView: View {
     var body: some View {
         PetView(tokenUsageStore: store, sprite: sprite, spriteMetrics: metrics, menuIcon: menuIcon,
                 updateState: updates.state, onCheckUpdates: { force in Task { await updates.check(force: force) } },
-                onInstallUpdate: onInstall, onDismissUpdate: updates.dismiss, onCancelUpdate: updates.cancel,
+                onInstallUpdate: onInstall, onOpenInstalledApp: updates.openInstalledApp,
+                onDismissUpdate: updates.dismiss, onCancelUpdate: updates.cancel,
                 onTopContentInsetChange: onTopContentInsetChange)
             .onReceive(updates.$state) { store.setAppUpdateBlocked($0.blocksGameplay) }
     }
