@@ -31,8 +31,6 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     /// Local wild encounters need this many token credits (100 tokens each).
     static let localEncounterCredits = 400
     private static let desktopEncounterDuration = 300
-    /// Persisted encounterProgressRemainder is measured in 1/180 credit units.
-    private static let encounterUnitsPerCredit = 180
     private var isLocalCatalog: Bool { active?.serverStats?.catalogVersion == "local-v1" }
     private var encounterThreshold: Int { isLocalCatalog ? Self.localEncounterCredits : 75 }
     public private(set) var encounterXP = 0
@@ -286,12 +284,10 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         if !encounterInProgress {
             if isLocal {
                 let ability = active?.ability?.identifier
-                let unitsPerCredit = Self.encounterUnitsPerCredit
-                let gainedUnits = min(threshold * 2, gained) * unitsPerCredit
+                let gainedUnits = min(threshold * 2, gained) * EncounterGauge.unitsPerCredit
                     * (ability == "illuminate" ? 2 : 1) / (ability == "stench" ? 2 : 1)
-                let units = min(threshold * unitsPerCredit, encounterXP * unitsPerCredit + encounterProgressRemainder + gainedUnits)
-                encounterXP = units / unitsPerCredit
-                encounterProgressRemainder = units % unitsPerCredit
+                (encounterXP, encounterProgressRemainder) = EncounterGauge.advance(credits: encounterXP,
+                    remainder: encounterProgressRemainder, gainedUnits: gainedUnits, thresholdCredits: threshold)
             } else { encounterXP += min(gained, threshold - encounterXP) }
         }
         if pokemon[index].serverStats?.catalogVersion == "local-v1" {
@@ -682,13 +678,10 @@ extension TrainerGame {
         guard isLocalCatalog, !serverAuthority, battle == nil, (1...30).contains(seconds) else { return }
         if pendingEncounter == nil && pendingCapturedPokemon == nil {
             let ability = active?.ability?.identifier
-            let unitsPerCredit = Self.encounterUnitsPerCredit
-            let threshold = Self.localEncounterCredits * unitsPerCredit
-            let gainedUnits = seconds * threshold * (ability == "illuminate" ? 2 : 1)
+            let gainedUnits = seconds * Self.localEncounterCredits * EncounterGauge.unitsPerCredit * (ability == "illuminate" ? 2 : 1)
                 / (Self.desktopEncounterDuration * (ability == "stench" ? 2 : 1))
-            let units = min(threshold, encounterXP * unitsPerCredit + encounterProgressRemainder + gainedUnits)
-            encounterXP = units / unitsPerCredit
-            encounterProgressRemainder = units % unitsPerCredit
+            (encounterXP, encounterProgressRemainder) = EncounterGauge.advance(credits: encounterXP,
+                remainder: encounterProgressRemainder, gainedUnits: gainedUnits, thresholdCredits: Self.localEncounterCredits)
             _ = createLocalEncounter(now: now)
         } else { encounterXP = 0; encounterProgressRemainder = 0 }
     }
