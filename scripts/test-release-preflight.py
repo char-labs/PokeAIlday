@@ -2,6 +2,7 @@
 """Tests for scripts/release-preflight.py checks that read files."""
 import importlib.util
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -60,6 +61,15 @@ class PreflightTests(unittest.TestCase):
         problems = preflight.version_notice_missing(self.root)
         self.assertEqual(len(problems), 1)
         self.assertIn(NOTE, problems[0])
+
+    def test_notary_profile(self):
+        ok = lambda *a, **k: subprocess.CompletedProcess(a, 0, "", "")
+        missing = lambda *a, **k: subprocess.CompletedProcess(
+            a, 69, "", "Error: No Keychain password item found for profile: pokeailday\n")
+        self.assertEqual(preflight.notary_profile_missing("pokeailday", run=ok), [])
+        problems = preflight.notary_profile_missing("pokeailday", run=missing)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("No Keychain password item found", problems[0])
 
 
 if __name__ == "__main__":

@@ -2,11 +2,13 @@
 """Checks a macOS release can be built before bumping, building or publishing anything.
 
 Catches what was found by hand before: artwork restored from an older private-assets pin, a build
-with in-app updates switched off, and a version without what's-new notes or their English text.
+with in-app updates switched off, a version without what's-new notes or their English text, and a
+notary keychain profile that is missing (POKEAILDAY_NOTARY_PROFILE, default "pokeailday").
 
     python3 scripts/release-preflight.py
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -51,6 +53,17 @@ def version_notice_missing(root: Path) -> List[str]:
     return [f"no English text in localization-en.json for: {line}" for line in lines if line not in english]
 
 
+def notary_profile_missing(profile: str, run=subprocess.run) -> List[str]:
+    """build-dmg.sh notarizes with this keychain profile; a deleted profile otherwise fails only after the build."""
+    result = run(["xcrun", "notarytool", "history", "--keychain-profile", profile], capture_output=True, text=True)
+    if result.returncode == 0:
+        return []
+    output = (result.stderr or result.stdout).strip()
+    reason = output.splitlines()[0] if output else "unknown error"
+    return [f'notary profile "{profile}" is unusable ({reason}); save it from Terminal.app with '
+            f"xcrun notarytool store-credentials {profile} --apple-id <Apple ID> --team-id <team>"]
+
+
 def check(root: Path) -> List[str]:
     problems = []
     if git(root, "-C", ASSETS, "rev-parse", "HEAD") != git(root, "rev-parse", ":" + ASSETS):
@@ -62,6 +75,7 @@ def check(root: Path) -> List[str]:
     if updates_disabled(root):
         problems.append(f'{PROJECT}: POKEAILDAY_UPDATES_ENABLED is not "YES" (in-app updates would be off)')
     problems += version_notice_missing(root)
+    problems += notary_profile_missing(os.environ.get("POKEAILDAY_NOTARY_PROFILE", "pokeailday"))
     if git(root, "status", "--porcelain"):
         problems.append("working tree has uncommitted changes")
     return problems
