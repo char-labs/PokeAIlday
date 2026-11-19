@@ -6,7 +6,7 @@
 
 | 작업 주제                 | 먼저 읽을 현재 문서                                                                                                                                                                           |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 기본 앱·키보드·파티·도구  | [macOS 조작 가이드](guides/macos-controls.md), [HGSS 디자인](design/hgss-interface.md)                                                                                                        |
+| 기본 앱·키보드·파티·도구  | [macOS 조작 가이드](guides/macos-controls.md), [HGSS 디자인](design/hgss-interface.md), [디자인 시스템](design/design-system.md)                                                                                                        |
 | 작업 감지·토큰→XP         | [성장·작업 반응](domain/progression.md), [실행/스캔 수명](architecture/macos-runtime.md)                                                                                                      |
 | 로컬 전투·조우·교대·학습  | [로컬 모험](domain/local-single-player.md), [기술 지원 범위](domain/local-move-support.md), [전투 인덱스](domain/battle/README.md)                                                            |
 | 관장전·배지·야생 풀       | [체육관/출현의 모드별 범위](domain/battle/kanto-gyms-and-encounters.md)                                                                                                                       |

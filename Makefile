@@ -85,5 +85,6 @@ web-deploy:
 layout-check:
 	sh scripts/verify-workspace.sh && sh scripts/verify-repository-layout.sh
 	python3 scripts/verify-doc-links.py
+	python3 scripts/check-design-tokens.py
 
 check: layout-check web-build contract-lint api-lint api-test
