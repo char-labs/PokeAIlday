@@ -1,12 +1,14 @@
-import Foundation
+import AppKit
 import GameNotifications
 import PetDomain
+import PetPresentation
+import SwiftUI
 import Testing
 import TokenUsageTracking
 
 @MainActor
 struct LocalBattleExitRuntimeTests {
-    @Test func exitFollowsXPAndResultsOnceButNotAnIntermediateGymKO() throws {
+    @Test func exitFollowsXPAndResultsOnceButNotAnIntermediateGymKO() async throws {
         for (continuesGym, chargesFirst) in [(false, false), (true, false), (false, true)] {
             let suite = "xp-exit-\(UUID())", folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             let defaults = try #require(UserDefaults(suiteName: suite))
@@ -71,10 +73,57 @@ struct LocalBattleExitRuntimeTests {
                     if let moveID = move.moveId { expected.chooseLocalMove(pokemonID: pet.id, moveID: moveID, slot: -1, afterDefeating: foe.id) }
                 }
             }
-            for _ in 0..<500 where !store.localBattleSteps.isEmpty { advanceLocalBattleTestReceipt(store) }
+            func finishDialogue() {
+                for _ in 0..<500 where !store.localBattleSteps.isEmpty { advanceLocalBattleTestReceipt(store) }
+            }
+            if !continuesGym, !chargesFirst {
+                try await expectMenuAfterDialogue(store: store, finishDialogue: finishDialogue)
+            } else {
+                finishDialogue()
+            }
             #expect(store.game == expected)
             #expect(try LocalGameSaveStore(url: url).load()?.snapshot.game == expected)
         }
+    }
+
+    private func expectMenuAfterDialogue(store: TokenUsageStore, finishDialogue: () -> Void) async throws {
+        let app = NSApplication.shared
+        let existingWindowNumbers = Set(app.windows.map(\.windowNumber))
+        let host = NSHostingView(rootView: PetView(tokenUsageStore: store))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        window.orderFront(nil)
+
+        func waitUntil(_ condition: () -> Bool) async throws -> Bool {
+            let clock = ContinuousClock()
+            let deadline = clock.now.advanced(by: .seconds(2))
+            while !condition(), clock.now < deadline {
+                host.layoutSubtreeIfNeeded()
+                try await clock.sleep(for: .milliseconds(20))
+            }
+            return condition()
+        }
+        func visiblePanel() -> NSWindow? {
+            app.windows.first { $0 is NSPanel && $0.isVisible && !existingWindowNumbers.contains($0.windowNumber) }
+        }
+        let didOpen = try await waitUntil { visiblePanel() != nil }
+        try #require(didOpen)
+        let panel = try #require(visiblePanel())
+        try #require(panel.frame.height > panel.frame.width)
+        finishDialogue()
+        let didReturnToMenuSize = try await waitUntil { panel.isVisible && panel.frame.height < panel.frame.width }
+        #expect(didReturnToMenuSize)
+
+        // Esc on the main menu closes the panel. On the encounter waiting screen it only opens the menu.
+        let escape = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: "\u{1B}",
+            charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53))
+        app.sendEvent(escape)
+        let didCloseOnEscape = try await waitUntil { !panel.isVisible }
+        #expect(didCloseOnEscape)
     }
 }
 

@@ -93,7 +93,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State private var battlePlayingID: UUID?
     @State private var battlePlaybackGate = BattlePlaybackGate()
     @State private var battleMenu = "main"
-    /// After a battle ends (win or blackout) the battle surface keeps its two-screen size until the user leaves it.
+    /// Keep the two-screen size for post-battle prompts and the online encounter waiting screen.
     @State private var holdsBattleCanvas = false
     /// A run command whose result is not known yet (server commands answer asynchronously).
     @State private var awaitsRunResult = false
@@ -269,6 +269,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             if active { holdsBattleCanvas = true }
             else if returnsToMenuAfterRun { returnsToMenuAfterRun = false; openMainMenu() }
         }
+        .onChange(of: localBattleReadyToReturnToMenu) { _, ready in
+            if ready, destination == .battle, !showsMainMenu { openMainMenu() }
+        }
         .onChange(of: store.gameCommandInFlight) { _, _ in resolveRunResult() }
         .onChange(of: store.game.earnedGymBadges.count) { previous, count in
             if count > previous { awardedBadge = store.game.earnedGymBadges.last?.badge }
@@ -278,7 +281,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             closePartyFlow()
         }
         .onChange(of: showsMainMenu) { _, shown in
-            if shown { holdsBattleCanvas = false; closePartyFlow() }
+            if shown { holdsBattleCanvas = false; awardedBadge = nil; closePartyFlow() }
         }
         .task(id: "\(store.localBattleSteps.first?.id.uuidString ?? "none")-\(evolutionHoldsBattleDialogue)") { await playLocalDamage() }
         .task(id: battlePlaybackKey) { await playBattlePresentation() }
@@ -568,6 +571,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     private var hasBattleActivity: Bool {
         !store.localBattleSteps.isEmpty || store.pvpBattle != nil || battleFrame != nil || store.battlePresentation != nil || store.game.battle != nil || store.game.pendingEncounter != nil
+    }
+
+    private var localBattleReadyToReturnToMenu: Bool {
+        store.isLocalOnly && !hasBattleActivity && awardedBadge == nil
+            && nicknameOfferPokemon == nil && namingPokemonID == nil && evolutionPlayback == nil
     }
 
     private func menuTitle(_ destination: PopoverDestination) -> String {
@@ -1216,7 +1224,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private func runFromWildBattle() {
-        awaitsRunResult = true
+        awaitsRunResult = !store.isLocalOnly
         store.runAway()
         resolveRunResult()
     }
