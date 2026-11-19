@@ -303,6 +303,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
                 <br />
                 {copy.downloadNews}
               </p>
+              {downloadUrl && <p>{copy.downloadAlreadyInstalled}</p>}
             </div>
             <div className="download-action">
               {downloadUrl ? (
