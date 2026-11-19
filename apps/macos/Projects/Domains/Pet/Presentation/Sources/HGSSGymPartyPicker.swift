@@ -2,7 +2,7 @@ import AppKit
 import PetDomain
 import SwiftUI
 
-/// Uses the existing DS party artwork inside the lower battle screen.
+/// Uses the existing DS party artwork inside the lower battle screen, for Gym and wild battles.
 struct HGSSGymPartyPicker: View {
     let pokemon: [GamePokemon]
     let activeID: UUID?
@@ -10,9 +10,13 @@ struct HGSSGymPartyPicker: View {
     let forced: Bool
     let busy: Bool
     let menuIcon: (String) -> NSImage?
+    /// Gym battles end with a forfeit; wild battles end by trying to run, as in the battle menu.
+    let isGym: Bool
     let onSwitch: (UUID) -> Void
     let onCancel: () -> Void
-    let onForfeit: () -> Void
+    let onExit: () -> Void
+
+    var exitTitle: String { isGym ? L10n.t("포기") : L10n.t("도망") }
 
     var selectionPrompt: String {
         forced && pokemon.first(where: { $0.id == activeID })?.hp == 0
@@ -47,7 +51,7 @@ struct HGSSGymPartyPicker: View {
                     .font(HGSS.font(12))
                 Spacer()
                 if !forced { Button(L10n.t("취소"), action: onCancel).disabled(busy) }
-                Button(L10n.t("포기"), action: onForfeit).disabled(busy)
+                Button(exitTitle, action: onExit).disabled(busy)
             }.padding(.horizontal, 10).frame(height: 48)
         }
         .frame(width: 512, height: 384, alignment: .top)

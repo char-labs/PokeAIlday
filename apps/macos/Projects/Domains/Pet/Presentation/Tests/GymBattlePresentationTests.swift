@@ -15,12 +15,22 @@ struct GymBattlePresentationTests {
         let reserve = GamePokemon(species: "Squirtle", level: 30)
         func picker(forced: Bool) -> HGSSGymPartyPicker {
             HGSSGymPartyPicker(pokemon: [active, reserve], activeID: active.id, selectedIndex: 1,
-                forced: forced, busy: false, menuIcon: { _ in nil }, onSwitch: { _ in }, onCancel: {}, onForfeit: {})
+                forced: forced, busy: false, menuIcon: { _ in nil }, isGym: true, onSwitch: { _ in }, onCancel: {}, onExit: {})
         }
         #expect(picker(forced: true).selectionPrompt == "교대할 포켓몬을 선택하세요")
         active.hp = 0
         #expect(picker(forced: true).selectionPrompt == "기절한 포켓몬을 교대해 주세요")
         #expect(picker(forced: false).selectionPrompt == "교대할 포켓몬을 선택하세요")
+    }
+
+    @Test func wildBattleSwitchOffersRunInsteadOfGymForfeit() {
+        let active = GamePokemon(species: "Charmeleon", level: 19)
+        func picker(isGym: Bool) -> HGSSGymPartyPicker {
+            HGSSGymPartyPicker(pokemon: [active], activeID: active.id, selectedIndex: 0, forced: false, busy: false,
+                menuIcon: { _ in nil }, isGym: isGym, onSwitch: { _ in }, onCancel: {}, onExit: {})
+        }
+        #expect(picker(isGym: false).exitTitle == "도망")
+        #expect(picker(isGym: true).exitTitle == "포기")
     }
 
     @Test func terminalReceiptPreservesTrainerIdentityWithoutAnActiveBattle() throws {
@@ -65,7 +75,7 @@ struct GymBattlePresentationTests {
         fainted.hp = 0
         let members = [fainted, GamePokemon(species: "Pikachu", level: 18), GamePokemon(species: "Oddish", level: 14)]
         let picker = HGSSGymPartyPicker(pokemon: members, activeID: fainted.id, selectedIndex: 1,
-            forced: true, busy: false, menuIcon: { _ in nil }, onSwitch: { _ in }, onCancel: {}, onForfeit: {})
+            forced: true, busy: false, menuIcon: { _ in nil }, isGym: true, onSwitch: { _ in }, onCancel: {}, onExit: {})
             .environment(\.hgssAssetBundle, bundle)
         let partyImage = try capture(picker)
         #expect(partyImage.width == 512 && partyImage.height == 384)

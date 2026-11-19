@@ -2068,10 +2068,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         let selection = selectable.contains(battleCursor) ? battleCursor : selectable.first ?? battleCursor
         return HGSSGymPartyPicker(pokemon: store.game.pokemon, activeID: store.game.activeID,
             selectedIndex: selection, forced: store.game.battle?.awaitsPlayerSwitch == true,
-            busy: store.gameCommandInFlight, menuIcon: menuIcon,
+            busy: store.gameCommandInFlight, menuIcon: menuIcon, isGym: isGymBattle,
             onSwitch: switchBattlePokemon,
             onCancel: { battleMenu = "main"; battleCursor = 0 },
-            onForfeit: { confirmationCursor = 0; showsGymForfeitConfirmation = true })
+            onExit: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { runFromWildBattle() } })
     }
 
     private var battleInventory: some View {
