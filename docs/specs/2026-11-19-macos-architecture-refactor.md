@@ -129,4 +129,4 @@ B와 C는 둘 다 "명령을 받아 상태를 바꾸는 계층"을 정의하므�
 - Targeted checks and acceptance evidence: 단계별 관문 측정 기록(`docs/qa/`), 골든 세이브 테스트, PetDomain·앱 런타임 테스트, `make ui-check`.
 - Verification scope/date and skipped checks: 2026-11-19 1단계(`414932d`..`c268924`), 2단계(`320a064`), 3단계(`659de86`). 매 단계 PetDomain·PetPresentation·`GameSyncClientTests`·앱 빌드·`make ui-check` 통과. 전체 줄 수 관문은 미달(1단계 +0.44%, 2단계 +7줄, 3단계 +113줄: `GameCommand`의 이름·서버 필드 표). 실행 중 측정은 메모리 비슷하거나 개선, CPU는 배경 부하로 판정 불가([QA](../qa/2026-11-19-macos-refactor-baseline.md)). body 횟수·Hitches는 재지 않았다.
 - Current contracts/tests/ADR/QA updated: 1단계 완료 시 `macos-runtime.md`의 책임 절을 새 타입 기준으로 갱신.
-- Unresolved follow-ups: 조용한 환경에서 CPU 재측정, 에이전트 작업 중 펫 CPU(10~16%) 원인 조사.
+- Unresolved follow-ups: 펫 CPU 대부분은 작업 감지 폴링이었고 `665faf1`에서 11.5% → 2.6%로 줄였다. 남은 것은 춤 렌더링(메인 스레드 약 4%)과 body 횟수·Hitches 측정.
