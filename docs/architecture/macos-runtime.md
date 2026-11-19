@@ -31,11 +31,19 @@
 - `PetView`는 펫·패널 탐색과 표시 연출을 조합한다. 표시 계약은
   `TokenUsageViewState`, 계정과 회복 대상 UI는 `AccountPanel`과 `RecoveryItemPanel`에 있다.
   계정 패널 상태와 회복 대상 선택은 부모의 binding으로 유지해 화면 재진입 시 초기화하지 않는다.
+  `PetView.swift`에는 상태·`body`·목적지 이동만 두고, 화면 영역별 코드는 `PetView+DesktopPet`, `+Status`,
+  `+Party`, `+Keyboard`, `+BattleInput`, `+BattlePlayback`, `+BattleContent`, `+Panels`, `+Evolution` 확장에 둔다.
 - `TokenUsageStore`는 게임 상태, 서버 명령, 활동 outbox 및 알림의 순서를 조정한다.
   파일 스캔은 `TokenUsageTracking.TokenUsageScan`에 소유권을 맡긴다.
+  Store는 `@Observable`이라 뷰는 자기가 읽는 값이 바뀔 때만 다시 그려진다. 앱의 로그인 항목·펫 크기는
+  `gameChanges`(현재 게임과 이후 변경)를 구독한다. 책임별 코드는 `TokenUsageStore+LocalSave`, `+Analytics`,
+  `+GameCommand`, `+Activity`, `+Online`, `+Notifications` 확장에 있다.
 - `TrainerGame`은 게임 aggregate다. 개체·기술·야생 조우·전투·학습 값과 코덱은
   `GamePokemon`, `GameMove`, `WildEncounter`, `BattleState`, `MoveLearningState` 파일에 있다.
   로컬 필드/전투 도구 사용은 같은 회복 효과를 재사용하고 전투의 상대 턴은 기존 경로에서 실행한다.
+  `TrainerGame.swift`에는 저장 상태·성장·파티 규칙을 두고, 코덱·도구·로컬 조우·로컬 배틀 명령·턴·PC 보관함은
+  `TrainerGame+Codec`, `+Items`, `+LocalEncounter`, `+LocalBattleCommand`, `+LocalBattleTurn`, `+Storage`에 있다.
+  조우 게이지 계산은 `EncounterGauge`가 맡는다. 세이브 호환은 `SaveCompatibilityTests`의 골든 fixture가 고정한다.
 - `GameSyncClient`는 인증·동기화와 명령의 순서를 유지한다. DTO, JSON 값, 키체인 접근은
   `GameSyncPayloads`, `JSONValue`, `Keychain`으로 분리한다. HTTP 응답 처리는 공유하지만
   optional GET의 404/204와 일반 요청의 필수 응답, 계정 삭제/로그아웃의 401 처리는 구분한다.

@@ -24,6 +24,23 @@ Spec: [macOS 앱 구조 단계적 리팩토링](../specs/2026-11-19-macos-archit
 find apps/macos/Projects -name '*.swift' -not -path '*/Tests/*' -not -path '*/Derived/*' | xargs cat | wc -l
 ```
 
+## 1단계 끝 크기 (커밋 `c268924`)
+
+같은 기준으로 커밋 트리를 셌다(`git show <커밋>:<파일>`, 테스트·Derived 제외). 위 표의 35,004는 작업 트리 기준이라 다른 세션의 미커밋 변경이 섞였다. 커밋 기준 비교는 아래가 정확하다.
+
+| 항목                            | `414932d`  | `c268924`                            | 관문                      |
+| ------------------------------- | ---------- | ------------------------------------ | ------------------------- |
+| macOS 소스 전체 줄 수           | 34,970     | 35,125 (+155, +0.44%)                | **미달** (늘지 않아야 함) |
+| `PetView.swift`                 | 2,401      | 367                                  | 통과                      |
+| `TrainerGame.swift`             | 1,521      | 414                                  | 통과                      |
+| `TokenUsageStore.swift`         | 1,350      | 277                                  | 통과                      |
+| 새 확장 파일 중 최대            | —          | 453 (`PetView+BattlePlayback.swift`) | 통과 (≤ 800)              |
+| `public` 선언 (세 타입 파일 합) | 96 / 3 / 2 | 96 / 3 / 2                           | 통과                      |
+
+늘어난 155줄은 새 확장 파일 21개의 머리(`import`, `extension … {`, `}`)다. 옮긴 코드의 줄은 하나도 빠지거나 중복되지 않았다(파일별 비어 있지 않은 줄 다중집합 비교). 중복 제거로 줄어든 것은 `EncounterGauge` 한 곳뿐이다.
+
+접근 수준: 다른 파일의 확장이 쓰도록 `TrainerGame`의 저장 프로퍼티 setter 32개가 `public private(set)`에서 `public internal(set)`으로, Store·PetView의 `private` 멤버 대부분이 모듈 내부로 넓어졌다. 모듈 밖 공개 API는 같다.
+
 ## 실행 중 CPU·메모리
 
 측정 방법: `scripts/measure-macos-idle.sh <분> <out.csv>` (10초 간격 `ps`·`footprint`).
