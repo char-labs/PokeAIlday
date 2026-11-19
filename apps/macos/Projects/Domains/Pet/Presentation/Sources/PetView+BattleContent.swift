@@ -1,0 +1,279 @@
+import AppKit
+import PetDomain
+import SwiftUI
+
+extension PetView {
+    var battleObservedSurface: some View {
+        petSurface
+        .onAppear {
+            if previewsMachineTypes && store.isLocalOnly {
+                bagCategory = .technicalMachines
+                destination = .bag
+                showsMainMenu = false
+                showsStatus = true
+                return
+            }
+            if store.game.active == nil { showsStatus = true }
+            if store.game.pokemon.isEmpty { openStarterSelection() }
+            if !store.localBattleSteps.isEmpty {
+                showsStatus = true; showsMainMenu = false; destination = .battle
+            }
+        }
+        .onChange(of: store.game.pokemon) { old, current in
+            for pokemon in current where pokemon.id != store.game.activeID {
+                if let previous = old.first(where: { $0.id == pokemon.id }), previous.moves != pokemon.moves {
+                    showLearnedMoveNotice(previous: previous.moves, current: pokemon.moves, pokemonName: PokemonDisplayName.name(of: pokemon))
+                }
+            }
+        }
+        .onChange(of: showsStatus) { _, shown in
+            guard shown else { return }
+            store.recordDisplay(.panel(.status, byUser: statusOpenedByUser))
+            statusOpenedByUser = false
+        }
+        .task(id: analyticsDisplays) {
+            for display in analyticsDisplays { store.recordDisplay(display) }
+        }
+        .task(id: battleStallKey) {
+            // Restarts whenever the phase changes; waiting for the user never sets a key.
+            guard battleStallKey != nil else { return }
+            do { try await Task.sleep(for: PetViewTiming.battleStallTimeout) } catch { return }
+            store.recordDisplay(.battleStalled)
+        }
+        .onChange(of: store.connectionIssue) { _, issue in
+            if issue != nil { showsConnectionPanel = true; showsStatus = true }
+        }
+        .onChange(of: store.connectionPhase) { previous, phase in
+            if showsStatus, phase.needsAttention, previous != phase { showsConnectionPanel = true }
+        }
+        .onChange(of: store.localBattleSteps.isEmpty) { _, empty in
+            if !empty { battleMenu = "main"; battleCursor = 0; entranceFrame = nil; gymLeaderFrame = nil }
+        }
+        .onChange(of: dueEvolutionID, initial: true) { _, id in
+            if let id { startEvolution(id) }
+        }
+        .onChange(of: hasBattleActivity) { _, active in
+            if active { holdsBattleCanvas = true }
+            else if returnsToMenuAfterRun { returnsToMenuAfterRun = false; openMainMenu() }
+        }
+        .onChange(of: localBattleReadyToReturnToMenu) { _, ready in
+            if ready, destination == .battle, !showsMainMenu { openMainMenu() }
+        }
+        .onChange(of: store.gameCommandInFlight) { _, _ in resolveRunResult() }
+        .onChange(of: store.game.earnedGymBadges.count) { previous, count in
+            if count > previous { awardedBadge = store.game.earnedGymBadges.last?.badge }
+        }
+        .onChange(of: destination) { _, current in
+            if current != .battle { holdsBattleCanvas = false; awardedBadge = nil }
+            closePartyFlow()
+        }
+        .onChange(of: showsMainMenu) { _, shown in
+            if shown { holdsBattleCanvas = false; awardedBadge = nil; closePartyFlow() }
+        }
+        .task(id: "\(store.localBattleSteps.first?.id.uuidString ?? "none")-\(evolutionHoldsBattleDialogue)") { await playLocalDamage() }
+        .task(id: battlePlaybackKey) { await playBattlePresentation() }
+        .task(id: battleEntranceKey) { await playBattleEntrance() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) { _ in battleSurfaceAvailable = false }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didUnhideNotification)) { _ in battleSurfaceAvailable = true }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)) { _ in battleSurfaceAvailable = false }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in battleSurfaceAvailable = true }
+    }
+
+    @ViewBuilder var battleContent: some View {
+        if let battle = store.pvpBattle, let owner = store.invitationOwnerID {
+            PvpBattlePanel(battle: battle, owner: owner, inventory: battle.inventory,
+                busy: store.pvpBusy, feedback: store.pvpMessage, sprite: sprite,
+                onAction: { action in Task { await store.submitPvpAction(action) } },
+                onRefresh: { Task { await store.refreshPvpBattle() } },
+                onClose: { store.dismissPvpBattle() })
+        } else if let step = store.localBattleSteps.first, let stage = step.defeatStage, stage.isRecoveryScreen {
+            Button {
+                if !localPlaybackBusy { store.advanceLocalBattleDialogue() }
+            } label: {
+                HGSSDefeatScene(message: step.message,
+                    blackOpacity: (currentLocalPlaybackFrame ?? localDialogueFrame)?.defeatBlack ?? 0)
+            }
+            .buttonStyle(.plain)
+            .disabled(localPlaybackBusy)
+            .accessibilityLabel(L10n.t("{message} 다음", ["message": "\(step.message)"]))
+        }
+        else if let pet = store.localBattleSteps.first?.player ?? battleFrame?.player ?? entranceFrame?.player ?? store.battlePresentation?.player ?? store.game.active,
+                let opponent = store.localBattleSteps.first?.opponent ?? battleFrame?.opponent ?? entranceFrame?.opponent ?? store.battlePresentation?.opponent ?? store.game.battle?.wild ?? store.game.pendingEncounter?.pokemon {
+            VStack(spacing: 0) {
+                HGSSBattleScene(frame: entranceFrame ?? currentLocalPlaybackFrame ?? localDialogueFrame ?? battleFrame ?? canonicalBattleFrame(player: pet, opponent: opponent),
+                    sprite: sprite, message: battleMessage, mode: isGymBattle ? .trainer : .wild, partyCount: displayedBattlePartyCount, leaderFrame: gymLeaderFrame)
+                    .overlay(alignment: .bottomTrailing) {
+                        if !store.localBattleSteps.isEmpty {
+                            Button { store.advanceLocalBattleDialogue() } label: {
+                                ZStack(alignment: .bottomTrailing) {
+                                    Color.clear
+                                    if !localPlaybackBusy, store.localBattleSteps.first?.defeatStage == nil, store.localBattleSteps.first?.learningMove == nil {
+                                        Text("▼").font(HGSS.text(.secondary)).padding(.trailing, 24).padding(.bottom, 12)
+                                    }
+                                }
+                                .frame(width: 512, height: 96)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(localPlaybackBusy || store.localBattleSteps.first?.learningMove != nil)
+                            .accessibilityLabel(L10n.t("다음 배틀 대화"))
+                            .help(L10n.t("클릭 또는 Enter로 다음 대화"))
+                        }
+                    }
+                .overlay(alignment: .topTrailing) {
+                    if let step = store.localBattleSteps.first, let summary = step.levelUp {
+                        // HGSS adds an icon nameplate only when the Pokémon that leveled up is not on the field.
+                        let benched = LocalBattleExperiencePresentation.isBenched(step) ? step.experienceRecipient : nil
+                        HGSSLevelUpStats(summary: summary, nameplate: benched.map { pokemon in
+                            .init(name: PokemonDisplayName.name(of: pokemon), level: step.experienceDisplayLevel ?? pokemon.progression.profile.level,
+                                  icon: menuIcon(pokemon.name))
+                        }).padding(.top, 64).padding(.trailing, 8)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .overlay(alignment: .top) {
+                    if let step = store.localBattleSteps.first, let move = step.learningMove,
+                       let recipientID = step.experienceRecipient?.id,
+                       let recipient = store.game.pokemon.first(where: { $0.id == recipientID }) {
+                        // Transform/Mimic battle moves are not the permanent moves being learned.
+                        let permanent = permanentLearningPokemon(recipient)
+                        MoveLearningPanel(pokemon: permanent, move: move,
+                            onLearn: { id, slot in store.chooseBattleLearnedMove(pokemonID: recipientID, moveID: id, replacing: slot) },
+                            onLater: {}, busy: store.gameCommandInFlight, inBattle: true, levelOverride: step.experienceDisplayLevel)
+                            .id("\(recipientID)-\(move.moveId ?? 0)")
+                            .onAppear { recordLearningShown(pokemonID: recipientID, move: move, surface: .battle) }
+                    }
+                }
+                .zIndex(store.localBattleSteps.first?.learningMove == nil ? 0 : 1)
+                if let item = selectedRecoveryItem {
+                    recoverySelection(item).frame(width: 512, height: 384)
+                } else if (isGymBattle || store.isLocalOnly) && (battleMenu == "party" || store.game.battle?.awaitsPlayerSwitch == true), !isBattlePlaying, !store.battleControlledElsewhere {
+                    gymPartyPicker
+                } else if battleMenu == "bag", !isBattlePlaying, store.game.battle != nil, !store.battleControlledElsewhere {
+                    battleInventory
+                } else {
+                    battleControls(pet)
+                        .overlay(Color.white.opacity((currentLocalPlaybackFrame ?? localDialogueFrame)?.defeatDialogueWhite ?? 0).allowsHitTesting(false))
+                }
+            }
+            .frame(width: 512, height: 768)
+            .background(HGSS.paper)
+            .overlay(Color.black.opacity((currentLocalPlaybackFrame ?? localDialogueFrame)?.battleExitOpacity ?? 0).allowsHitTesting(false))
+        } else if usesBattleCanvas, let caught = nicknameOfferPokemon {
+            nicknameQuestion(caught)
+        } else if usesBattleCanvas, let badge = awardedBadge {
+            HGSSBadgeAwardScreen(badge: badge, earnedCount: store.game.gymBadgeTier, partyCount: store.game.pokemon.count,
+                onGyms: { awardedBadge = nil; destination = .badges },
+                onMenu: { awardedBadge = nil; menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true })
+            .background(HGSS.paper)
+        } else if usesBattleCanvas {
+            HGSSEncounterWaitingScreen(partyCount: store.game.pokemon.count, pet: {
+                if let pet = store.game.active, sprite(pet.name) != nil {
+                    spriteView(pet.name, size: 128)
+                        .accessibilityLabel(PokemonDisplayName.name(of: pet))
+                }
+            }, onMenu: { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true })
+            .background(HGSS.paper)
+        } else {
+            VStack(spacing: 20) {
+                Spacer()
+                if let pet = store.game.active, sprite(pet.name) != nil {
+                    spriteView(pet.name, size: 112, maxWidth: 112)
+                        .accessibilityLabel(PokemonDisplayName.name(of: pet))
+                }
+                Text(L10n.t("다음 만남을 기다리고 있어요"))
+                    .font(HGSS.text())
+                Text(L10n.t("작업을 이어가면 야생 포켓몬을 만날 수 있어요."))
+                    .font(HGSS.text(.secondary))
+                    .multilineTextAlignment(.center)
+                Spacer()
+            }
+            .foregroundStyle(Color(red: 0.10, green: 0.22, blue: 0.23))
+            .padding(24)
+            .frame(maxWidth: .infinity)
+            .frame(height: 300)
+        }
+    }
+
+    private var battleMessage: String {
+        if let gymLeaderFrame, !gymLeaderFrame.message.isEmpty { return gymLeaderFrame.message }
+        if let entranceFrame { return entranceFrame.message }
+        if let step = store.localBattleSteps.first {
+            // Confusion and residual pages show their message only at the original point in the subscript.
+            if step.confusion != nil || step.residual != nil || step.weather?.healsHP == true, let frame = localPlaybackFrame { return frame.message }
+            if step.confusion?.phase == .inflicted, completedLocalBattleStepID != step.id { return "" }
+            return step.message
+        }
+        if let frame = battleFrame ?? entranceFrame, !frame.message.isEmpty { return frame.message }
+        if store.gameCommandInFlight { return L10n.t("잠시 기다려 주세요.") }
+        if let feedback = store.battleFeedback { return MoveDisplayName.localizeKnownNames(in: feedback) }
+        if store.battleControlledElsewhere { return L10n.t("다른 기기에서 배틀 중입니다.") }
+        if store.isLocalOnly, store.game.battle != nil, let pet = store.game.active {
+            return LocalBattleIdlePresentation.message(for: pet)
+        }
+        if store.game.battle != nil { return MoveDisplayName.localizeKnownNames(in: store.game.battle?.log ?? L10n.t("다음 행동을 선택해 주세요.")) }
+        return L10n.t("야생 포켓몬이 나타났다!")
+    }
+
+    private func battleControls(_ pet: GamePokemon) -> some View {
+        let waiting = isBattlePlaying || store.gameCommandInFlight
+        let mode: HGSSBattleCommandScreen.Mode = waiting ? .waiting :
+            store.battleControlledElsewhere ? .takeover :
+            store.game.pendingEncounter != nil ? .pendingEncounter : battleMenu == "moves" ? .moves : .main
+        return HGSSBattleCommandScreen(
+            mode: mode, moves: battleAvailableMoves(pet),
+            struggleAvailable: (store.isLocalOnly || isGymBattle) ? GymMoveEligibility.canUseStruggle(battleAvailableMoves(pet)) : nil, trainerBattle: isGymBattle, selectedIndex: selectedBattleSlot(pet),
+            partyCount: displayedBattlePartyCount, opponentPartyCount: store.game.battle?.gym?.remainingCount,
+            canAct: !waiting, canFight: pet.hp > 0 && store.game.battle?.awaitsPlayerSwitch != true,
+            canRun: store.isLocalOnly || isGymBattle || store.game.activitySyncVersion == 1 || store.game.pendingEncounter != nil,
+            runDisabledReason: L10n.t("지금은 도망칠 수 없습니다."),
+            runTitle: isGymBattle ? L10n.t("포기") : L10n.t("도망"),
+            partyHelp: (isGymBattle || store.isLocalOnly) ? L10n.t("포켓몬을 교대합니다. 자발 교대는 상대 턴을 소비합니다.") : L10n.t("포켓몬 정보를 확인합니다."),
+            unavailableMoveReason: store.isLocalOnly ? L10n.t("지금은 이 기술을 사용할 수 없습니다.") : isGymBattle ? L10n.t("이 기술은 현재 관장전에서 사용할 수 없습니다.") : nil,
+            message: localPlaybackBusy ? L10n.t("잠시 기다려 주세요") : !store.localBattleSteps.isEmpty ? L10n.t("대화창 클릭 · Enter 다음") : isBattlePlaying ? L10n.t("잠시 기다려 주세요") : nil,
+            onFight: { selectBattleFight(pet) },
+            onBag: { battleMenu = "bag" },
+            onRun: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { runFromWildBattle() } },
+            onParty: { if isGymBattle || store.isLocalOnly { battleMenu = "party"; battleCursor = 0 } else { destination = .party } },
+            onStart: { battleMenu = "main"; store.startBattle() }, onTakeControl: { store.takeBattleControl() },
+            onMove: { useBattleMove(pet, at: $0) },
+            onCancel: {
+                if battleMenu == "moves" { battleMenu = "main"; battleCursor = 0 }
+                else { showsMainMenu = true }
+            })
+    }
+
+    var isGymBattle: Bool { store.localBattleSteps.first?.gymID != nil || store.game.battle?.gym != nil || store.battlePresentation?.gymId != nil }
+
+    private var gymPartyPicker: some View {
+        let selectable = store.game.pokemon.indices.filter { store.game.pokemon[$0].hp > 0 && store.game.pokemon[$0].id != store.game.activeID }
+        let selection = selectable.contains(battleCursor) ? battleCursor : selectable.first ?? battleCursor
+        return HGSSGymPartyPicker(pokemon: store.game.pokemon, activeID: store.game.activeID,
+            selectedIndex: selection, forced: store.game.battle?.awaitsPlayerSwitch == true,
+            busy: store.gameCommandInFlight, menuIcon: menuIcon, isGym: isGymBattle,
+            onSwitch: switchBattlePokemon,
+            onCancel: { battleMenu = "main"; battleCursor = 0 },
+            onExit: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { runFromWildBattle() } })
+    }
+
+    private var battleInventory: some View {
+        let categories = InventoryCategory.battleBagPockets
+        let category = categories.contains(bagCategory) ? bagCategory : .medicine
+        return HGSSItemBrowser(categories: categories, category: Binding(get: { category }, set: { bagCategory = $0 }),
+            entries: store.game.inventory.bagItems(in: category).map { item in
+                .init(item: item, detail: "×\(store.game.inventory.quantity(of: item))",
+                    explanation: isGymBattle && item.category == .balls ? L10n.t("관장 포켓몬은 포획할 수 없습니다.") : item.effectDescription,
+                    actionTitle: L10n.t("사용한다"), canAct: item != .ppUp && !(item.category == .balls && (isGymBattle || store.game.battle?.awaitsPlayerSwitch == true)))
+            }, money: nil, notice: nil, emptyMessage: "", emptyAction: nil,
+            onCancel: { battleMenu = "main" }) { item in
+                battleMenu = "main"
+                if item.category == .balls { store.throwBall(item) }
+                else { selectedRecoveryItem = item }
+            }
+    }
+
+    func useRecovery(_ item: InventoryItem, pokemonID: UUID, moveSlot: Int?) {
+        if store.game.battle != nil { selectedRecoveryItem = nil; destination = .battle; battleMenu = "main" }
+        store.useItem(item, on: pokemonID, moveSlot: moveSlot)
+    }
+}

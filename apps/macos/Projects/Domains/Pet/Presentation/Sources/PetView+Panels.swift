@@ -1,0 +1,293 @@
+import AppKit
+import PetDomain
+import SwiftUI
+
+extension PetView {
+    var starterSelection: some View {
+        StarterBriefcaseView(initialState: starterCandidate,
+            onCandidateChange: { starterCandidate.move(to: $0) }) { species in
+            guard store.canChooseStarter, store.game.pokemon.isEmpty, !store.gameCommandInFlight,
+                  !store.accountOperationInFlight, !updateState.blocksGameplay else { return false }
+            Task { await store.prepareStarter(species) }
+            return true
+        }
+    }
+
+    @ViewBuilder var adventureEntry: some View {
+        if store.isLocalOnly {
+            AdventureChoicePanel(title: L10n.t("모험을 시작할까요?"), message: L10n.t("함께 모험할 첫 포켓몬을 골라 주세요."),
+                actions: [.init(id: "new", title: L10n.t("새 모험"), enabled: store.canChooseStarter) { startsNewAdventure = true },
+                          // Manual backup UI is reserved for a later release.
+                          // .init(id: "backup", title: "백업 불러오기") { confirmationCursor = 0; showsRestoreConfirmation = true },
+                          .init(id: "dismiss", title: L10n.t("나중에")) { showsStatus = false }])
+        } else {
+        // Online onboarding is retained but hidden in local v0.1.0.
+        AdventureChoicePanel(title: L10n.t("모험을 시작할까요?"),
+            message: L10n.t("처음이라면 새 모험을 시작하세요.\n다른 Mac의 모험은 GitHub 계정으로 불러올 수 있어요."),
+            detail: restoreAttempted || store.connectionPhase.needsAttention ? store.syncStatus : nil,
+            busy: store.accountOperationInFlight,
+            actions: [
+                .init(id: "new", title: L10n.t("새 모험"), enabled: store.canChooseStarter) { startsNewAdventure = true },
+                .init(id: "restore", title: L10n.t("기존 모험 불러오기")) {
+                    if store.hasSyncConflict { navigate(to: .account); return }
+                    Task {
+                        await store.restoreAdventure()
+                        restoreAttempted = true
+                        if store.hasSyncConflict { navigate(to: .account) }
+                    }
+                },
+                .init(id: "dismiss", title: L10n.t("나중에")) { showsStatus = false }
+            ])
+        }
+    }
+
+    @ViewBuilder func firstPokemonGuide(_ species: String) -> some View {
+        if store.isLocalOnly {
+            AdventureChoicePanel(title: L10n.t("{pokemon|을/를} 선택했어요!", ["pokemon": PokemonDisplayName.name(for: species)]),
+                message: L10n.t("Claude Code·Codex의 로컬 토큰으로 성장해요.\nClaude·ChatGPT 앱 활동도 성장에 반영해요. 대화 내용이나 앱의 토큰은 수집하지 않아요."),
+                pokemon: species, actions: [.init(id: "start", title: L10n.t("모험 시작")) { store.dismissFirstPokemonGuide() }])
+        } else {
+        AdventureChoicePanel(title: L10n.t("{pokemon|을/를} 선택했어요!", ["pokemon": PokemonDisplayName.name(for: species)]),
+            message: L10n.t("Claude Code나 Codex 작업이 확인되면 펫이 춤춰요.\n그 작업에서 사용한 토큰으로 경험치가 쌓여요."),
+            detail: store.connectionPhase.title + (store.isSignedIn ? L10n.t(" · AI 작업을 시작해 보세요.") : L10n.t(" · 로그인하면 온라인 모험을 이어갈 수 있어요.")),
+            pokemon: species, busy: store.accountOperationInFlight,
+            actions: [
+                .init(id: "connect", title: store.isSignedIn ? L10n.t("연결 상태 확인") : L10n.t("GitHub 연결하기")) {
+                    if store.isSignedIn { showsConnectionPanel = true }
+                    else { Task { await store.signInAndSync() } }
+                },
+                .init(id: "dismiss", title: store.isSignedIn ? L10n.t("모험 시작") : L10n.t("나중에")) { store.dismissFirstPokemonGuide() }
+            ])
+        }
+    }
+
+    @ViewBuilder var connectionPanel: some View {
+        if store.isLocalOnly {
+            AdventureChoicePanel(title: L10n.t("로컬 저장"), message: store.connectionIssue ?? L10n.t("이 Mac에 모험을 저장합니다."),
+                actions: [
+                    .init(id: "retry", title: L10n.t("저장 다시 확인")) { store.retryLocalSave() },
+                    .init(id: "close", title: L10n.t("닫기")) { showsConnectionPanel = false; store.dismissConnectionIssue() }
+                ])
+        } else {
+        AdventureChoicePanel(title: store.connectionPhase.title,
+            message: store.connectionIssue ?? store.syncStatus ?? L10n.t("연결과 저장 상태를 확인할 수 있어요."),
+            detail: L10n.t("다시 확인은 저장 상태만 확인해요. 구매나 배틀 행동을 새로 실행하지 않아요."),
+            busy: store.accountOperationInFlight || store.connectionPhase == .checking,
+            actions: [
+                .init(id: "account", title: store.hasSyncConflict ? L10n.t("저장본 선택하기") : L10n.t("계정 화면")) {
+                    showsConnectionPanel = false; store.dismissConnectionIssue(); navigate(to: .account)
+                },
+                .init(id: "retry", title: L10n.t("다시 확인"), enabled: !store.hasSyncConflict) { Task { await store.retryConnection() } },
+                .init(id: "dismiss", title: L10n.t("닫기")) { showsConnectionPanel = false; store.dismissConnectionIssue() }
+            ])
+        }
+    }
+
+    @ViewBuilder
+    var rosterResolutionContent: some View {
+        if store.game.requiresRosterCapacityResolution(maximumPokemonCount: store.rosterMaximumPokemonCount) {
+            Divider()
+            if let pending = store.game.pendingCapturedPokemon {
+                Text(L10n.t("새로 잡은 {pokemon|을/를} 보관하려면 한 마리를 놓아주세요", ["pokemon": PokemonDisplayName.name(of: pending)]))
+                    .font(HGSS.font(14, bold: true))
+                HStack {
+                    Button(L10n.t("새 포켓몬 놓아주기"), role: .destructive) { rosterReleaseChoice = pending.id }
+                    ForEach(store.game.pokemon) { pokemon in
+                        Button(L10n.t("{pokemon} 교체", ["pokemon": PokemonDisplayName.name(of: pokemon)])) { rosterReleaseChoice = pokemon.id }
+                            .font(HGSS.font(14))
+                    }
+                }
+            } else {
+                Text(L10n.t("보유 한도를 초과했습니다. 포켓몬을 선택해 정리해 주세요."))
+                    .font(HGSS.font(14, bold: true))
+                ForEach(store.game.pokemon) { pokemon in
+                    Button(L10n.t("{pokemon} 놓아주기", ["pokemon": PokemonDisplayName.name(of: pokemon)]), role: .destructive) { rosterReleaseChoice = pokemon.id }
+                        .font(HGSS.font(14))
+                }
+            }
+        }
+    }
+
+    var learningPanelPokemon: GamePokemon? {
+        guard evolutionPlayback == nil, store.canPresentMoveLearning else { return nil }
+        let pending = store.game.pokemon.filter { $0.learning?.pending.first != nil }
+        let learner: GamePokemon?
+        if let id = postEvolutionLearnerID, let evolved = pending.first(where: { $0.id == id }) {
+            learner = evolved
+        } else if destination == .party, !showsMainMenu, !usesSummaryCanvas {
+            learner = pending.first(where: { $0.id == notificationLearningTarget }) ?? pending.first
+        } else {
+            return nil
+        }
+        guard let move = learner?.learning?.pending.first, move.moveId != deferredLearningID else { return nil }
+        return learner
+    }
+
+    @ViewBuilder var accountContent: some View {
+        if store.isLocalOnly {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(L10n.t("이 Mac의 모험")).font(HGSS.font(18, bold: true))
+                Text(L10n.t("모험은 이 Mac에 자동으로 저장됩니다.")).font(HGSS.font(14))
+                AppUpdateSettingsRow { onCheckUpdates(true) }
+                // Manual backup UI is reserved for a later release.
+                // Button("백업 내보내기") { store.exportLocalSave() }
+                // Button("백업 불러오기") { confirmationCursor = 0; showsRestoreConfirmation = true }
+                Text(store.notificationStatus).font(HGSS.font(14))
+                Button(L10n.t("알림 설정")) { store.openNotificationSettings() }
+                if let message = store.accountMessage { Text(message).font(HGSS.font(14)) }
+                LanguageSettingRow()
+            }
+        } else {
+        // GitHub, account deletion, device sessions and PvP stay hidden in local v0.1.0.
+        AccountPanel(store: store, state: $accountPanel, onCheckUpdates: onCheckUpdates,
+            onInvitations: { showsBattleInvitations = true })
+    }
+
+    }
+
+    var rosterReleaseDialogTitle: String {
+        guard let id = rosterReleaseChoice else { return L10n.t("포켓몬 놓아주기") }
+        if let pending = store.game.pendingCapturedPokemon, id == pending.id {
+            return L10n.t("새로 잡은 {pokemon|을/를} 놓아줄까요?", ["pokemon": PokemonDisplayName.name(of: pending)])
+        }
+        let name = store.game.pokemon.first(where: { $0.id == id }).map { PokemonDisplayName.name(of: $0) } ?? L10n.t("포켓몬")
+        return L10n.t("{pokemon|을/를} 놓아줄까요?", ["pokemon": name])
+    }
+
+    var rosterReleaseActionTitle: String {
+        guard let id = rosterReleaseChoice else { return L10n.t("놓아주기") }
+        if let pending = store.game.pendingCapturedPokemon, id == pending.id { return L10n.t("새 포켓몬 놓아주기") }
+        if let pending = store.game.pendingCapturedPokemon { return L10n.t("기존 포켓몬 놓아주고 {pokemon} 등록", ["pokemon": PokemonDisplayName.name(of: pending)]) }
+        return L10n.t("포켓몬 놓아주기")
+    }
+
+    var storageContent: some View {
+        HGSSPCStorageView(game: store.game, sprite: sprite, menuIcon: menuIcon,
+            apply: { change in store.game.battle != nil ? .inBattle : store.changeStorage(change) },
+            onClose: { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true },
+            onNickname: { namingPokemonID = $0 })
+    }
+
+    // MARK: Nicknames (spec 2026-11-16-pokemon-nickname)
+
+    private func pokemon(withID id: UUID) -> GamePokemon? {
+        store.game.pokemon.first { $0.id == id }
+            ?? store.game.storage.boxes.lazy.flatMap(\.slots).compactMap { $0 }.first { $0.id == id }
+    }
+
+    /// A just-caught Pokémon still waiting for "Give it a nickname?", once the battle dialogue is over.
+    var nicknameOfferPokemon: GamePokemon? {
+        guard namingPokemonID == nil, store.localBattleSteps.isEmpty, store.game.battle == nil,
+              let id = store.game.nicknameOfferID else { return nil }
+        return pokemon(withID: id)
+    }
+
+    @ViewBuilder var namingOverlay: some View {
+        if let id = namingPokemonID, let pokemon = pokemon(withID: id) {
+            let dual = (usesBattleCanvas || usesStorageCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay
+            HGSSNamingScreen(
+                prompt: L10n.t("{pokemon}의 이름은?", ["pokemon": PokemonDisplayName.name(for: pokemon.name)]),
+                initialText: pokemon.nickname ?? "", gender: pokemon.gender, dualScreen: dual,
+                onCommit: { text in
+                    if store.renamePokemon(id, to: text) == nil { namingPokemonID = nil } else { NSSound.beep() }
+                },
+                onCancel: {
+                    if store.game.nicknameOfferID == id { store.dismissNicknameOffer() }
+                    namingPokemonID = nil
+                }) {
+                menuIconView(pokemon.name)
+            }
+            .id(id)
+        }
+    }
+
+    func nicknameQuestion(_ pokemon: GamePokemon) -> some View {
+        HGSSNicknameQuestion(name: PokemonDisplayName.name(of: pokemon), cursor: $nicknameQuestionCursor,
+                             onYes: { nicknameQuestionCursor = 0; namingPokemonID = pokemon.id },
+                             onNo: { nicknameQuestionCursor = 0; store.dismissNicknameOffer() }) {
+            spriteView(pokemon.name, size: 160)
+        }
+        .background(HGSS.paper)
+    }
+
+    var badgeCaseContent: some View {
+        HGSSGymChallengeView(game: store.game, signedIn: store.isLocalOnly || store.isSignedIn,
+            busy: store.gameCommandInFlight || store.hasSyncConflict || store.pvpBattle?.isActive == true,
+            feedback: store.battleFeedback) { badge in
+                battleMenu = "main"; battleCursor = 0
+                destination = .battle
+                store.startGym(badge)
+            }
+    }
+
+    var storeContent: some View {
+        let offers = store.isLocalOnly ? StoreCatalog.offers : store.serverStoreOffers.filter { $0.item != .ether && $0.item != .maxEther }
+        let level = store.game.active?.progression.profile.level ?? 0
+        return HGSSItemBrowser(
+            categories: InventoryCategory.shopPockets, category: $storeCategory,
+            entries: offers.map { offer in
+                let unlocked = offer.isUnlocked(badgeTier: store.game.gymBadgeTier, petLevel: level)
+                let isFull = store.isLocalOnly && store.game.inventory.quantity(of: offer.item) >= Inventory.maximumQuantity
+                return .init(item: offer.item, detail: "¥\(offer.price)",
+                    explanation: L10n.t("보유 ×{quantity} · 구입 조건: 배지 {requiredBadgeTier}개, 대표 포켓몬 Lv.{requiredPetLevel} 이상", ["quantity": "\(store.game.inventory.quantity(of: offer.item))", "requiredBadgeTier": "\(offer.requiredBadgeTier)", "requiredPetLevel": "\(offer.requiredPetLevel)"]),
+                    actionTitle: !unlocked ? L10n.t("잠김") : isFull ? L10n.t("최대 보유") : L10n.t("1개 구입"), canAct: unlocked && !isFull && !store.gameCommandInFlight,
+                    maximumQuantity: store.isLocalOnly ? store.game.purchasableQuantity(of: offer.item) : nil, unitPrice: offer.price,
+                    heldQuantity: store.game.inventory.quantity(of: offer.item),
+                    refusal: !unlocked ? L10n.t("아직 살 수 없는 상품이에요.")
+                        : isFull ? L10n.t("{item}은(는) 최대 {maximumQuantity}개까지 가질 수 있습니다.", ["item": offer.item.displayName, "maximumQuantity": "\(Inventory.maximumQuantity)"]) : nil,
+                    requirement: unlocked ? nil : L10n.t("배지 {requiredBadgeTier}개 · 대표 포켓몬 Lv.{requiredPetLevel} 이상", ["requiredBadgeTier": "\(offer.requiredBadgeTier)", "requiredPetLevel": "\(offer.requiredPetLevel)"]))
+            },
+            money: store.game.money, notice: shopNotice,
+            emptyMessage: L10n.t("상품을 불러오지 못했습니다. 다시 시도해 주세요."),
+            emptyAction: nil, onCancel: { showsMainMenu = true }
+        ) { item in
+            guard let offer = offers.first(where: { $0.item == item }) else { return }
+            if store.isLocalOnly && store.game.inventory.quantity(of: item) >= Inventory.maximumQuantity {
+                shopNotice = L10n.t("{item}은(는) 최대 {maximumQuantity}개까지 가질 수 있습니다.", ["item": item.displayName, "maximumQuantity": "\(Inventory.maximumQuantity)"])
+            } else if store.game.money < offer.price {
+                shopNotice = L10n.t("잔액이 부족합니다. 필요한 금액: ¥{price}", ["price": "\(offer.price)"])
+            } else {
+                store.purchase(item, quantity: 1)
+                shopNotice = store.isLocalOnly ? (store.connectionIssue ?? store.game.message) : L10n.t("{item} 구매를 요청했습니다.", ["item": item.displayName])
+            }
+        } onPurchase: { item, quantity in
+            store.purchase(item, quantity: quantity)
+            shopNotice = store.connectionIssue ?? store.game.message
+        }
+        .onChange(of: storeCategory) { _, _ in shopNotice = nil }
+        .accessibilityLabel(L10n.t("프렌들리숍, 보유 금액 {money}엔", ["money": "\(store.game.money)"]))
+    }
+
+    var bagContent: some View {
+        let pockets = store.isLocalOnly ? InventoryCategory.bagPockets : InventoryCategory.battleBagPockets
+        let categories = bagRecoveryOnly ? [.medicine] : pockets
+        let category = categories.contains(bagCategory) ? bagCategory : .medicine
+        let isMachinePocket = category == .technicalMachines
+        let showsMachineSamples = isMachinePocket && previewsMachineTypes
+        let items = showsMachineSamples ? InventoryItem.technicalMachineTypeSamples : store.game.inventory.bagItems(in: category)
+        return VStack(spacing: 4) {
+            HGSSItemBrowser(
+                categories: categories,
+                category: Binding(get: { category }, set: { bagCategory = $0 }),
+                entries: items.map { item in
+                    .init(item: item, detail: "×\(showsMachineSamples ? 1 : store.game.inventory.quantity(of: item))",
+                        explanation: item.technicalMachineMoveID.flatMap { id in
+                            MoveInformation.catalog.first { $0.id == id }?.localizedDescription
+                        } ?? item.effectDescription,
+                        actionTitle: isMachinePocket ? L10n.t("호환 확인") : item.category == .balls ? L10n.t("배틀용") : L10n.t("사용한다"),
+                        canAct: item.category != .balls)
+                },
+                money: nil, notice: nil,
+                // An empty pocket shows only its empty slots, as in HGSS.
+                emptyMessage: "", emptyAction: nil,
+                onCancel: { showsMainMenu = true },
+                action: { selectedRecoveryItem = $0 }, showsBagInspector: !bagRecoveryOnly)
+        }
+    }
+
+    func recoverySelection(_ item: InventoryItem) -> some View {
+        RecoveryItemPanel(store: store, item: item, selectedPokemonID: $selectedPartyID,
+            sprite: { menuIconView($0) }, onBack: { selectedRecoveryItem = nil },
+            onUse: { useRecovery(item, pokemonID: $0, moveSlot: $1) })
+    }
+}

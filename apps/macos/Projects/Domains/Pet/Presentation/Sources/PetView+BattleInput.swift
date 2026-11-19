@@ -1,0 +1,111 @@
+import AppKit
+import PetDomain
+import SwiftUI
+
+extension PetView {
+    func battleAvailableMoves(_ pet: GamePokemon) -> [GameMove] {
+        guard store.isLocalOnly, let battle = store.game.battle else { return pet.moves }
+        return LocalBattleMoveAvailability.moves(pokemon:pet,opponent:battle.wild,
+            conditions:battle.playerConditions ?? [:],opponentConditions:battle.opponentConditions ?? [:])
+    }
+
+    private func canUseBattleStruggle(_ pet: GamePokemon) -> Bool {
+        (store.isLocalOnly || isGymBattle) ? GymMoveEligibility.canUseStruggle(battleAvailableMoves(pet)) : battleAvailableMoves(pet).allSatisfy { $0.pp == 0 }
+    }
+
+    func battleOptionCount(_ pet: GamePokemon) -> Int {
+        if store.battleControlledElsewhere { return 1 }
+        if store.game.pendingEncounter != nil { return 2 }
+        return battleMenu == "moves" ? battleAvailableMoves(pet).count + (canUseBattleStruggle(pet) ? 2 : 1) : 4
+    }
+
+    func enabledBattleSlots(_ pet: GamePokemon) -> [Int] {
+        if store.battleControlledElsewhere { return [0] }
+        if store.game.pendingEncounter != nil { return [0, 1] }
+        if battleMenu == "moves" {
+            var slots = battleAvailableMoves(pet).indices.filter { pet.hp > 0 && battleAvailableMoves(pet)[$0].pp > 0 && (isGymBattle ? GymMoveEligibility.isExecutable(battleAvailableMoves(pet)[$0]) : battleAvailableMoves(pet)[$0].supported != false) }
+            if canUseBattleStruggle(pet), pet.hp > 0 { slots.append(battleAvailableMoves(pet).count) }
+            slots.append(battleOptionCount(pet) - 1) // Returning never executes a move.
+            return slots
+        }
+        var enabled = pet.hp > 0 ? [0, 1, 3] : [1, 3]
+        if store.isLocalOnly || isGymBattle || store.game.activitySyncVersion == 1 { enabled.append(2) }
+        return enabled.sorted()
+    }
+
+    func selectedBattleSlot(_ pet: GamePokemon) -> Int {
+        let enabled = enabledBattleSlots(pet)
+        return enabled.contains(battleCursor) ? battleCursor : enabled.first ?? 0
+    }
+
+    private var canSubmitBattleInput: Bool {
+        destination == .battle && !showsMainMenu && !isBattlePlaying && !store.gameCommandInFlight
+            && !store.battleControlledElsewhere && store.game.battle != nil
+    }
+
+    func selectBattleFight(_ pet: GamePokemon) {
+        guard canSubmitBattleInput, battleMenu == "main", store.game.activeID == pet.id,
+              store.game.battle?.awaitsPlayerSwitch != true else { return }
+        if store.isLocalOnly, let action = LocalBattleFightPolicy.forcedAction(player: pet, battle: store.game.battle) {
+            battleMenu = "main"; battleCursor = 0
+            switch action {
+            case let .move(slot): store.useMove(at: slot)
+            case .recharge: store.useMove(at: -1)
+            }
+        } else {
+            battleMenu = "moves"; battleCursor = lastBattleMove[pet.id] ?? 0
+        }
+    }
+
+    func useBattleMove(_ pet: GamePokemon, at slot: Int) {
+        guard canSubmitBattleInput, battleMenu == "moves", store.game.activeID == pet.id,
+              store.game.battle?.awaitsPlayerSwitch != true else { return }
+        if slot >= 0 { lastBattleMove[pet.id] = slot }
+        store.useMove(at: slot)
+    }
+
+    func switchBattlePokemon(to id: UUID) {
+        guard canSubmitBattleInput, battleMenu == "party" || store.game.battle?.awaitsPlayerSwitch == true else { return }
+        store.switchGym(to: id)
+        battleMenu = "main"
+        battleCursor = 0
+    }
+
+    func runFromWildBattle() {
+        awaitsRunResult = !store.isLocalOnly
+        store.runAway()
+        resolveRunResult()
+    }
+
+    /// A rejected run leaves the battle or encounter in place; only a completed run returns to the menu.
+    func resolveRunResult() {
+        guard awaitsRunResult, !store.gameCommandInFlight else { return }
+        awaitsRunResult = false
+        guard store.game.battle == nil, store.game.pendingEncounter == nil else { return }
+        if hasBattleActivity { returnsToMenuAfterRun = true } else { openMainMenu() }
+    }
+
+    func activateBattleSelection(_ pet: GamePokemon) {
+        guard !isBattlePlaying, !store.gameCommandInFlight else { return }
+        if store.battleControlledElsewhere { store.takeBattleControl(); return }
+        let index = selectedBattleSlot(pet)
+        if store.game.pendingEncounter != nil {
+            if index == 0 { battleMenu = "main"; store.startBattle() } else { runFromWildBattle() }
+        } else if battleMenu == "moves" {
+            if index < battleAvailableMoves(pet).count { useBattleMove(pet, at: index) }
+            else if index == battleOptionCount(pet) - 1 { battleMenu = "main"; battleCursor = 0 }
+            else { useBattleMove(pet, at: -1) }
+        } else {
+            switch index {
+            case 0: selectBattleFight(pet)
+            case 1: battleMenu = "bag"
+            case 2:
+                if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true }
+                else if store.isLocalOnly || store.game.activitySyncVersion == 1 { runFromWildBattle() }
+            case 3:
+                if isGymBattle || store.isLocalOnly { battleMenu = "party"; battleCursor = 0 } else { destination = .party }
+            default: break
+            }
+        }
+    }
+}
