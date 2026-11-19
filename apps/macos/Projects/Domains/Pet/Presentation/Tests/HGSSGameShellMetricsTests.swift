@@ -4,6 +4,73 @@ import Testing
 @testable import PetPresentation
 
 struct HGSSGameShellMetricsTests {
+    @MainActor @Test func menuReturnsToItsPositionAfterBattlePanelIsPushedUp() async throws {
+        let app = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        let visible = screen.visibleFrame
+        let defaults = UserDefaults.standard
+        let keys = [PetDisplayPreferences.panelTopLeftKey, PetDisplayPreferences.panelZoomKey]
+        let saved = keys.map { defaults.object(forKey: $0) }
+        defer {
+            for (key, value) in zip(keys, saved) { defaults.set(value, forKey: key) }
+        }
+        let zoom: CGFloat = 1.03
+        let menuHeight = HGSSGameShellMetrics(dualScreen: false, displayScale: 0.625 * zoom).size.height
+        let menuBottom = visible.minY + 16
+        let topLeft = [Double(visible.midX - 100), Double(menuBottom + menuHeight)]
+        defaults.set(topLeft, forKey: PetDisplayPreferences.panelTopLeftKey)
+        defaults.set(zoom, forKey: PetDisplayPreferences.panelZoomKey)
+
+        let knownWindows = Set(app.windows.map(\.windowNumber))
+        let host = NSHostingView(rootView: panelFixture(dualScreen: false))
+        let window = NSWindow(contentRect: CGRect(x: visible.midX, y: visible.midY, width: 64, height: 64),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.close() }
+
+        func waitUntil(_ condition: () -> Bool) async throws -> Bool {
+            let clock = ContinuousClock()
+            let deadline = clock.now.advanced(by: .seconds(2))
+            while !condition(), clock.now < deadline {
+                host.layoutSubtreeIfNeeded()
+                try await clock.sleep(for: .milliseconds(20))
+            }
+            return condition()
+        }
+        func newPanel() -> NSWindow? {
+            app.windows.first { $0 is NSPanel && $0.isVisible && !knownWindows.contains($0.windowNumber) }
+        }
+        let opened = try await waitUntil { newPanel() != nil }
+        try #require(opened)
+        let panel = try #require(newPanel())
+        let before = panel.frame
+        #expect(abs(before.minY - menuBottom) <= 1)
+        host.rootView = panelFixture(dualScreen: true)
+        let expanded = try await waitUntil { panel.frame.height > before.height }
+        try #require(expanded)
+        #expect(abs(panel.frame.minY - visible.minY) <= 1)
+        #expect(panel.frame.maxY > before.maxY)
+
+        // Reproduce a deferred AppKit move for the rounded frame after the presenter applies its layout.
+        panel.setFrameOrigin(CGPoint(x: panel.frame.minX, y: panel.frame.minY + 1))
+        NotificationCenter.default.post(name: NSWindow.didMoveNotification, object: panel)
+        #expect(defaults.array(forKey: PetDisplayPreferences.panelTopLeftKey) as? [Double] == topLeft)
+        host.rootView = panelFixture(dualScreen: false)
+        let shrank = try await waitUntil { abs(panel.frame.height - before.height) <= 1 }
+        try #require(shrank)
+        #expect(abs(panel.frame.minX - before.minX) <= 1)
+        #expect(abs(panel.frame.minY - before.minY) <= 1)
+        #expect(defaults.array(forKey: PetDisplayPreferences.panelTopLeftKey) as? [Double] == topLeft)
+        #expect(PetDisplayPreferences.panelZoom() == zoom)
+    }
+
+    private func panelFixture(dualScreen: Bool) -> some View {
+        Color.clear.frame(width: 64, height: 64)
+            .pixelGamePanel(isPresented: .constant(true), dualScreen: dualScreen) { Color.clear }
+    }
+
     @Test func normalAndBattleCanvasIncludeTheSameChromeGutters() {
         for dualScreen in [false, true] {
             let metrics = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 0.5)

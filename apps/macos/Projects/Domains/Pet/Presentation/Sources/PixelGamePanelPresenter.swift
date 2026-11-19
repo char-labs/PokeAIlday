@@ -50,8 +50,8 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         private var observers: [(NotificationCenter, NSObjectProtocol)] = []
         private var disposed = false
         private var baseScale: CGFloat = 0.625
-        /// Last frame `synchronize()` left the panel at; a move notification with any other frame came from the user.
-        private var lastAppliedFrame: CGRect?
+        private var isApplyingLayout = false
+        private var lastAppliedOrigin: CGPoint?
         /// Top-left the panel opened at or the user last moved it to. Size changes (menu ↔ PC/battle) are placed from
         /// here and only clamped onto the screen, so a taller screen pushed up to fit does not leave the menu raised.
         private var restingTopLeft: CGPoint?
@@ -59,7 +59,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         init(isPresented: Binding<Bool>) { self.isPresented = isPresented }
 
         func synchronize() {
-            guard !disposed else { return }
+            guard !disposed, !isApplyingLayout else { return }
             guard isPresented.wrappedValue, let parent = anchor?.window else {
                 hide()
                 return
@@ -71,6 +71,10 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 return (x.isNull ? 0 : x.width * x.height) < (y.isNull ? 0 : y.width * y.height)
             } ?? parent.screen ?? NSScreen.main
             guard let screen else { return }
+            // AppKit can post move notifications while applying size constraints or rounding the requested frame.
+            isApplyingLayout = true
+            defer { isApplyingLayout = false }
+            let previousSize = panel?.frame.size
             let base = dualScreen ? HGSSBattlePanelMetrics.scale(visibleSize: screen.visibleFrame.size) : 0.625
             baseScale = base
             let unscaled = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize
@@ -117,13 +121,10 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             if !panel.isResizing {
                 // While open, leave the frame alone unless the size really changed (zoom or menu/battle switch).
                 // Re-placing it on every pet move let sub-point rounding walk the panel across the screen.
-                let sameSize = abs(panel.frame.width - frame.width) < 1 && abs(panel.frame.height - frame.height) < 1
+                let sameSize = previousSize.map { abs($0.width - frame.width) < 1 && abs($0.height - frame.height) < 1 } ?? false
                 if !(wasVisible && sameSize), panel.frame != frame {
-                    // Marked before the move notification fires, so this placement is not saved as a user move.
-                    lastAppliedFrame = frame
                     panel.setFrame(frame, display: false)
                 }
-                lastAppliedFrame = panel.frame
                 // The host is the content view, so resizing it resizes the window; never during a user resize.
                 host?.setFrameSize(metrics.size)
                 host?.layoutSubtreeIfNeeded()
@@ -135,6 +136,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 installMonitors(parent: parent)
                 panel.makeKeyAndOrderFront(nil)
             }
+            if !panel.isResizing { lastAppliedOrigin = panel.frame.origin }
         }
 
         private func installMonitors(parent: NSWindow) {
@@ -193,10 +195,13 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
 
         /// Title-bar drags run in the window server (`performDrag` returns before the drop), so moves are saved here.
         private func rememberUserMove() {
-            guard let panel, panel.isVisible, !panel.isResizing, panel.frame != lastAppliedFrame else { return }
+            guard !isApplyingLayout, let panel, panel.isVisible, !panel.isResizing else { return }
+            let origin = panel.frame.origin
+            // The window server can report the rounded origin after the layout pass.
+            if let lastAppliedOrigin, abs(origin.x - lastAppliedOrigin.x) <= 1, abs(origin.y - lastAppliedOrigin.y) <= 1 { return }
             let unscaledWidth = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize.width
             PetDisplayPreferences.savePanel(frame: panel.frame, baseScale: baseScale, unscaledWidth: unscaledWidth)
-            lastAppliedFrame = panel.frame
+            lastAppliedOrigin = origin
             restingTopLeft = CGPoint(x: panel.frame.minX, y: panel.frame.maxY)
         }
 
