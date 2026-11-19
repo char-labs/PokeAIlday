@@ -224,9 +224,9 @@ struct HGSSVisualAuditTests {
         let image = try render(HGSSMenuButtonLabel(title: "배틀", icon: "hgss-menu-battle", notices: ["새 출현"])
             .pixelPanel(fill: HGSS.menuGreen, lineWidth: 1).foregroundStyle(.white)
             .environment(\.hgssAssetBundle, bundle), name: "menu-button-spacing", size: size)
-        let bitmap = NSBitmapImageRep(cgImage: image)
+        let measure = PixelMeasure(image)
         let row = Int(size.height / 2)
-        func color(_ x: Int) -> NSColor? { bitmap.colorAt(x: x, y: row)?.usingColorSpace(.deviceRGB) }
+        func color(_ x: Int) -> NSColor? { measure.color(x: x, y: row) }
         let fill = try #require(color(8))
         let spacing = Int(HGSS.Metrics.menuSpacing)
         // Fill colour right up to the icon, which starts exactly one step in.
@@ -241,11 +241,9 @@ struct HGSSVisualAuditTests {
 
         // The icon art (not its transparent canvas) sits with equal space above and below.
         let iconColumn = spacing + 20, height = Int(size.height)
-        let artRows = (6..<height - 6).filter { y in
-            bitmap.colorAt(x: iconColumn, y: y)?.usingColorSpace(.deviceRGB) != fill
-        }
-        let top = try #require(artRows.first), bottom = try #require(artRows.last)
-        #expect(abs(top - (height - 1 - bottom)) <= 1)
+        let artRows = measure.rows(inColumns: iconColumn..<iconColumn + 1) { $0 != fill }.filter { (6..<height - 6).contains($0) }
+        let art = try #require(measure.span(artRows))
+        #expect(abs(art.lowerBound - (height - 1 - art.upperBound)) <= 1)
     }
 
     /// The heading's title ink and the sprite art share a vertical centre (within 1pt).
@@ -255,15 +253,10 @@ struct HGSSVisualAuditTests {
         let image = try render(HGSSMenuHeading(title: "포켓몬", icon: "hgss-menu-pokemon")
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background(Color.white).environment(\.hgssAssetBundle, bundle), name: "menu-heading", size: size)
-        let bitmap = NSBitmapImageRep(cgImage: image)
-        func rows(_ xs: Range<Int>, _ hit: (NSColor) -> Bool) -> [Int] {
-            (0..<Int(size.height)).filter { y in xs.contains { x in bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB).map(hit) ?? false } }
-        }
-        let icon = rows(0..<40) { $0.redComponent < 0.97 || $0.greenComponent < 0.97 }
-        let text = rows(54..<200) { $0.redComponent < 0.5 && $0.greenComponent < 0.5 }
-        let iconTop = try #require(icon.first), iconBottom = try #require(icon.last)
-        let textTop = try #require(text.first), textBottom = try #require(text.last)
-        #expect(abs((iconTop + iconBottom) - (textTop + textBottom)) <= 2)
+        let measure = PixelMeasure(image)
+        let icon = try #require(measure.span(measure.rows(inColumns: 0..<40) { $0.redComponent < 0.97 || $0.greenComponent < 0.97 }))
+        let text = try #require(measure.span(measure.rows(inColumns: 54..<200) { $0.redComponent < 0.5 && $0.greenComponent < 0.5 }))
+        #expect(abs((icon.lowerBound + icon.upperBound) - (text.lowerBound + text.upperBound)) <= 2)
     }
 
     @Test func pvpBattleAndRestoredResultRenderOffscreen() throws {
