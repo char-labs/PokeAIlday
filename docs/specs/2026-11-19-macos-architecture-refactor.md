@@ -1,6 +1,6 @@
 # Change spec: macOS 앱 구조 단계적 리팩토링
 
-Status: Implementing — 1·2·3단계 구현 완료, 조용한 환경 재측정 남음
+Status: Verified — 1·2·3단계 구현과 관문 측정 완료(2026-11-20). 전체 줄 수 관문만 미달로 수용
 Owner: char-yb
 Approval: 2026-11-19 사용자 요청. 기능 단위 분리(A)를 먼저 하고, 필요할 때만 경계 추상화(B)와 기능별 리듀서(C)를 단계적으로 얹는다.
 Current contract: [macOS 상태·표시·자원 수명](../architecture/macos-runtime.md), [타입 있는 게임 상태](../architecture/typed-game-state.md), [모노레포](../architecture/monorepo.md)
@@ -127,6 +127,7 @@ B와 C는 둘 다 "명령을 받아 상태를 바꾸는 계층"을 정의하므�
 ## Evidence and completion
 
 - Targeted checks and acceptance evidence: 단계별 관문 측정 기록(`docs/qa/`), 골든 세이브 테스트, PetDomain·앱 런타임 테스트, `make ui-check`.
-- Verification scope/date and skipped checks: 2026-11-19 1단계(`414932d`..`c268924`), 2단계(`320a064`), 3단계(`659de86`). 매 단계 PetDomain·PetPresentation·`GameSyncClientTests`·앱 빌드·`make ui-check` 통과. 전체 줄 수 관문은 미달(1단계 +0.44%, 2단계 +7줄, 3단계 +113줄: `GameCommand`의 이름·서버 필드 표). 실행 중 측정은 메모리 비슷하거나 개선, CPU는 배경 부하로 판정 불가([QA](../qa/2026-11-19-macos-refactor-baseline.md)). body 횟수·Hitches는 재지 않았다.
-- Current contracts/tests/ADR/QA updated: 1단계 완료 시 `macos-runtime.md`의 책임 절을 새 타입 기준으로 갱신.
-- Unresolved follow-ups: 펫 CPU 대부분은 작업 감지 폴링이었고 `665faf1`에서 11.5% → 2.6%로 줄였다. 남은 것은 춤 렌더링(메인 스레드 약 4%)과 body 횟수·Hitches 측정.
+- Verification scope/date and skipped checks: 2026-11-19 1단계(`9871aad`..`cc9c1a4`, 히스토리 재작성 전 `414932d`..`c268924`), 2단계(`320a064`), 3단계(`659de86`). 매 단계 PetDomain·PetPresentation·`GameSyncClientTests`·앱 빌드·`make ui-check` 통과. 2026-11-19~20 관문 측정(기준선 `9871aad`과 같은 소스의 `4d4fae8`, 현재 `30fbfc3`, Release와 같은 `wholemodule` 측정용 빌드, [QA](../qa/2026-11-19-macos-refactor-baseline.md)): 배틀 한 판의 View body 갱신 8,046 → 7,115회, `PetView` body 240 → 219ms, Hitches 늘지 않음. 트랜스크립트 4배 30분에서 CPU 16.4 → 2.5%, 메모리 증가 없음. 조용한 환경 10분×3회에서 CPU 0.12 → 0.04%(펫만), 2.56 → 2.57%(로그 증가), 메모리 같음. 건너뛴 것: Release 서명 빌드 측정(소유자 전용 도구 필요, 대신 Debug 구성에 `-O`·`wholemodule`), 같은 Mac의 다른 앱 부하 통제.
+- Gate result: 세 파일 800줄 이하·`public` 수 같음·골든 테스트·측정값 관문은 통과. 전체 줄 수 관문(늘지 않음)은 미달이다(1단계 +155줄 +0.44%, 2단계 +7줄, 3단계 +113줄). 늘어난 줄은 확장 파일 머리와 `GameCommand`의 이름·서버 필드 표이고, 구조 개선을 되돌리지 않으므로 미달인 채로 수용한다.
+- Current contracts/tests/ADR/QA updated: `macos-runtime.md`의 상태·표시 책임 절(Observation, 확장 파일, `OnlineGameSession`, `GameCommand`), `SaveCompatibilityTests` 골든 세이브, QA 측정 기록.
+- Unresolved follow-ups: 없음. 기록만 남긴 것: Debug 기본 `singlefile` 빌드에서는 확장 파일로 옮긴 `some View` 프로퍼티를 런타임에 해석해 `PetView` body가 약 2.5배 느리다(배포 빌드는 해당 없음). 춤 렌더링(30fps, 메인 스레드 약 1.5~2%)은 지금 상태를 유지하기로 했다.

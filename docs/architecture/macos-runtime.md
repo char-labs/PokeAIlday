@@ -41,7 +41,7 @@
   파일 스캔은 `TokenUsageTracking.TokenUsageScan`에 소유권을 맡긴다.
   Store는 `@Observable`이라 뷰는 자기가 읽는 값이 바뀔 때만 다시 그려진다. 앱의 로그인 항목·펫 크기는
   `gameChanges`(현재 게임과 이후 변경)를 구독한다. 책임별 코드는 `TokenUsageStore+LocalSave`, `+Analytics`,
-  `+GameCommand`, `+Activity`, `+Online`, `+Notifications` 확장에 있다.
+  `+GameCommand`, `+Activity`, `+Notifications` 확장에 있고, 온라인 경로는 `OnlineGameSession`에 있다.
 - `TrainerGame`은 게임 aggregate다. 개체·기술·야생 조우·전투·학습 값과 코덱은
   `GamePokemon`, `GameMove`, `WildEncounter`, `BattleState`, `MoveLearningState` 파일에 있다.
   로컬 필드/전투 도구 사용은 같은 회복 효과를 재사용하고 전투의 상대 턴은 기존 경로에서 실행한다.
