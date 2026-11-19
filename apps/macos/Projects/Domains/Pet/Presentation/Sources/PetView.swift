@@ -243,7 +243,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     var usesStorageCanvas: Bool {
-        !showsMainMenu && selectedRecoveryItem == nil && destination == .storage && store.isLocalOnly
+        !showsMainMenu && selectedRecoveryItem == nil && destination == .storage && store.online == nil
     }
 
     var usesBattleCanvas: Bool {
@@ -252,15 +252,15 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     var isBattleInProgress: Bool {
-        !store.localBattleSteps.isEmpty || store.game.battle != nil || store.pvpBattle != nil || store.battlePresentation != nil
+        !store.localBattleSteps.isEmpty || store.game.battle != nil || store.online?.pvpBattle != nil || store.online?.battlePresentation != nil
     }
 
     var hasBattleActivity: Bool {
-        !store.localBattleSteps.isEmpty || store.pvpBattle != nil || battleFrame != nil || store.battlePresentation != nil || store.game.battle != nil || store.game.pendingEncounter != nil
+        !store.localBattleSteps.isEmpty || store.online?.pvpBattle != nil || battleFrame != nil || store.online?.battlePresentation != nil || store.game.battle != nil || store.game.pendingEncounter != nil
     }
 
     var localBattleReadyToReturnToMenu: Bool {
-        store.isLocalOnly && !hasBattleActivity && awardedBadge == nil
+        store.online == nil && !hasBattleActivity && awardedBadge == nil
             && nicknameOfferPokemon == nil && namingPokemonID == nil && evolutionPlayback == nil
     }
 
@@ -318,7 +318,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             if store.game.pendingEncounter?.pokemon.id != route.targetId { routeMessage = L10n.t("이미 지나간 만남이에요. 현재 모험을 확인해 주세요.") }
         case .invitation:
             destination = .account; showsBattleInvitations = true
-            if !store.battleInvitations.contains(where: { $0.id == route.targetId && $0.isPending() }) { routeMessage = L10n.t("이미 처리되었거나 만료된 도전장이에요.") }
+            if !(store.online?.battleInvitations ?? []).contains(where: { $0.id == route.targetId && $0.isPending() }) { routeMessage = L10n.t("이미 처리되었거나 만료된 도전장이에요.") }
         case .evolution:
             // The open menu plays the waiting evolution by itself (`dueEvolutionID`).
             showsMainMenu = true; showsPartySummary = false

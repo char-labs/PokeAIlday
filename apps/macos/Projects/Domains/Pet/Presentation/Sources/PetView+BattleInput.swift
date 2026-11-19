@@ -4,23 +4,23 @@ import SwiftUI
 
 extension PetView {
     func battleAvailableMoves(_ pet: GamePokemon) -> [GameMove] {
-        guard store.isLocalOnly, let battle = store.game.battle else { return pet.moves }
+        guard store.online == nil, let battle = store.game.battle else { return pet.moves }
         return LocalBattleMoveAvailability.moves(pokemon:pet,opponent:battle.wild,
             conditions:battle.playerConditions ?? [:],opponentConditions:battle.opponentConditions ?? [:])
     }
 
     private func canUseBattleStruggle(_ pet: GamePokemon) -> Bool {
-        (store.isLocalOnly || isGymBattle) ? GymMoveEligibility.canUseStruggle(battleAvailableMoves(pet)) : battleAvailableMoves(pet).allSatisfy { $0.pp == 0 }
+        (store.online == nil || isGymBattle) ? GymMoveEligibility.canUseStruggle(battleAvailableMoves(pet)) : battleAvailableMoves(pet).allSatisfy { $0.pp == 0 }
     }
 
     func battleOptionCount(_ pet: GamePokemon) -> Int {
-        if store.battleControlledElsewhere { return 1 }
+        if (store.online?.battleControlledElsewhere == true) { return 1 }
         if store.game.pendingEncounter != nil { return 2 }
         return battleMenu == "moves" ? battleAvailableMoves(pet).count + (canUseBattleStruggle(pet) ? 2 : 1) : 4
     }
 
     func enabledBattleSlots(_ pet: GamePokemon) -> [Int] {
-        if store.battleControlledElsewhere { return [0] }
+        if (store.online?.battleControlledElsewhere == true) { return [0] }
         if store.game.pendingEncounter != nil { return [0, 1] }
         if battleMenu == "moves" {
             var slots = battleAvailableMoves(pet).indices.filter { pet.hp > 0 && battleAvailableMoves(pet)[$0].pp > 0 && (isGymBattle ? GymMoveEligibility.isExecutable(battleAvailableMoves(pet)[$0]) : battleAvailableMoves(pet)[$0].supported != false) }
@@ -29,7 +29,7 @@ extension PetView {
             return slots
         }
         var enabled = pet.hp > 0 ? [0, 1, 3] : [1, 3]
-        if store.isLocalOnly || isGymBattle || store.game.activitySyncVersion == 1 { enabled.append(2) }
+        if store.online == nil || isGymBattle || store.game.activitySyncVersion == 1 { enabled.append(2) }
         return enabled.sorted()
     }
 
@@ -40,13 +40,13 @@ extension PetView {
 
     private var canSubmitBattleInput: Bool {
         destination == .battle && !showsMainMenu && !isBattlePlaying && !store.gameCommandInFlight
-            && !store.battleControlledElsewhere && store.game.battle != nil
+            && !(store.online?.battleControlledElsewhere == true) && store.game.battle != nil
     }
 
     func selectBattleFight(_ pet: GamePokemon) {
         guard canSubmitBattleInput, battleMenu == "main", store.game.activeID == pet.id,
               store.game.battle?.awaitsPlayerSwitch != true else { return }
-        if store.isLocalOnly, let action = LocalBattleFightPolicy.forcedAction(player: pet, battle: store.game.battle) {
+        if store.online == nil, let action = LocalBattleFightPolicy.forcedAction(player: pet, battle: store.game.battle) {
             battleMenu = "main"; battleCursor = 0
             switch action {
             case let .move(slot): store.useMove(at: slot)
@@ -72,7 +72,7 @@ extension PetView {
     }
 
     func runFromWildBattle() {
-        awaitsRunResult = !store.isLocalOnly
+        awaitsRunResult = store.online != nil
         store.runAway()
         resolveRunResult()
     }
@@ -87,7 +87,7 @@ extension PetView {
 
     func activateBattleSelection(_ pet: GamePokemon) {
         guard !isBattlePlaying, !store.gameCommandInFlight else { return }
-        if store.battleControlledElsewhere { store.takeBattleControl(); return }
+        if (store.online?.battleControlledElsewhere == true) { store.online?.takeBattleControl(); return }
         let index = selectedBattleSlot(pet)
         if store.game.pendingEncounter != nil {
             if index == 0 { battleMenu = "main"; store.startBattle() } else { runFromWildBattle() }
@@ -101,9 +101,9 @@ extension PetView {
             case 1: battleMenu = "bag"
             case 2:
                 if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true }
-                else if store.isLocalOnly || store.game.activitySyncVersion == 1 { runFromWildBattle() }
+                else if store.online == nil || store.game.activitySyncVersion == 1 { runFromWildBattle() }
             case 3:
-                if isGymBattle || store.isLocalOnly { battleMenu = "party"; battleCursor = 0 } else { destination = .party }
+                if isGymBattle || store.online == nil { battleMenu = "party"; battleCursor = 0 } else { destination = .party }
             default: break
             }
         }

@@ -7,14 +7,14 @@ extension PetView {
         StarterBriefcaseView(initialState: starterCandidate,
             onCandidateChange: { starterCandidate.move(to: $0) }) { species in
             guard store.canChooseStarter, store.game.pokemon.isEmpty, !store.gameCommandInFlight,
-                  !store.accountOperationInFlight, !updateState.blocksGameplay else { return false }
+                  !(store.online?.accountOperationInFlight == true), !updateState.blocksGameplay else { return false }
             Task { await store.prepareStarter(species) }
             return true
         }
     }
 
     @ViewBuilder var adventureEntry: some View {
-        if store.isLocalOnly {
+        if store.online == nil {
             AdventureChoicePanel(title: L10n.t("모험을 시작할까요?"), message: L10n.t("함께 모험할 첫 포켓몬을 골라 주세요."),
                 actions: [.init(id: "new", title: L10n.t("새 모험"), enabled: store.canChooseStarter) { startsNewAdventure = true },
                           // Manual backup UI is reserved for a later release.
@@ -24,16 +24,16 @@ extension PetView {
         // Online onboarding is retained but hidden in local v0.1.0.
         AdventureChoicePanel(title: L10n.t("모험을 시작할까요?"),
             message: L10n.t("처음이라면 새 모험을 시작하세요.\n다른 Mac의 모험은 GitHub 계정으로 불러올 수 있어요."),
-            detail: restoreAttempted || store.connectionPhase.needsAttention ? store.syncStatus : nil,
-            busy: store.accountOperationInFlight,
+            detail: restoreAttempted || (store.online?.connectionPhase ?? .local).needsAttention ? store.syncStatus : nil,
+            busy: (store.online?.accountOperationInFlight == true),
             actions: [
                 .init(id: "new", title: L10n.t("새 모험"), enabled: store.canChooseStarter) { startsNewAdventure = true },
                 .init(id: "restore", title: L10n.t("기존 모험 불러오기")) {
-                    if store.hasSyncConflict { navigate(to: .account); return }
+                    if (store.online?.hasSyncConflict == true) { navigate(to: .account); return }
                     Task {
-                        await store.restoreAdventure()
+                        await store.online?.restoreAdventure()
                         restoreAttempted = true
-                        if store.hasSyncConflict { navigate(to: .account) }
+                        if (store.online?.hasSyncConflict == true) { navigate(to: .account) }
                     }
                 },
                 .init(id: "dismiss", title: L10n.t("나중에")) { showsStatus = false }
@@ -42,42 +42,42 @@ extension PetView {
     }
 
     @ViewBuilder func firstPokemonGuide(_ species: String) -> some View {
-        if store.isLocalOnly {
+        if store.online == nil {
             AdventureChoicePanel(title: L10n.t("{pokemon|을/를} 선택했어요!", ["pokemon": PokemonDisplayName.name(for: species)]),
                 message: L10n.t("Claude Code·Codex의 로컬 토큰으로 성장해요.\nClaude·ChatGPT 앱 활동도 성장에 반영해요. 대화 내용이나 앱의 토큰은 수집하지 않아요."),
                 pokemon: species, actions: [.init(id: "start", title: L10n.t("모험 시작")) { store.dismissFirstPokemonGuide() }])
         } else {
         AdventureChoicePanel(title: L10n.t("{pokemon|을/를} 선택했어요!", ["pokemon": PokemonDisplayName.name(for: species)]),
             message: L10n.t("Claude Code나 Codex 작업이 확인되면 펫이 춤춰요.\n그 작업에서 사용한 토큰으로 경험치가 쌓여요."),
-            detail: store.connectionPhase.title + (store.isSignedIn ? L10n.t(" · AI 작업을 시작해 보세요.") : L10n.t(" · 로그인하면 온라인 모험을 이어갈 수 있어요.")),
-            pokemon: species, busy: store.accountOperationInFlight,
+            detail: (store.online?.connectionPhase ?? .local).title + ((store.online?.isSignedIn == true) ? L10n.t(" · AI 작업을 시작해 보세요.") : L10n.t(" · 로그인하면 온라인 모험을 이어갈 수 있어요.")),
+            pokemon: species, busy: (store.online?.accountOperationInFlight == true),
             actions: [
-                .init(id: "connect", title: store.isSignedIn ? L10n.t("연결 상태 확인") : L10n.t("GitHub 연결하기")) {
-                    if store.isSignedIn { showsConnectionPanel = true }
-                    else { Task { await store.signInAndSync() } }
+                .init(id: "connect", title: (store.online?.isSignedIn == true) ? L10n.t("연결 상태 확인") : L10n.t("GitHub 연결하기")) {
+                    if (store.online?.isSignedIn == true) { showsConnectionPanel = true }
+                    else { Task { await store.online?.signInAndSync() } }
                 },
-                .init(id: "dismiss", title: store.isSignedIn ? L10n.t("모험 시작") : L10n.t("나중에")) { store.dismissFirstPokemonGuide() }
+                .init(id: "dismiss", title: (store.online?.isSignedIn == true) ? L10n.t("모험 시작") : L10n.t("나중에")) { store.dismissFirstPokemonGuide() }
             ])
         }
     }
 
     @ViewBuilder var connectionPanel: some View {
-        if store.isLocalOnly {
+        if store.online == nil {
             AdventureChoicePanel(title: L10n.t("로컬 저장"), message: store.connectionIssue ?? L10n.t("이 Mac에 모험을 저장합니다."),
                 actions: [
                     .init(id: "retry", title: L10n.t("저장 다시 확인")) { store.retryLocalSave() },
                     .init(id: "close", title: L10n.t("닫기")) { showsConnectionPanel = false; store.dismissConnectionIssue() }
                 ])
         } else {
-        AdventureChoicePanel(title: store.connectionPhase.title,
+        AdventureChoicePanel(title: (store.online?.connectionPhase ?? .local).title,
             message: store.connectionIssue ?? store.syncStatus ?? L10n.t("연결과 저장 상태를 확인할 수 있어요."),
             detail: L10n.t("다시 확인은 저장 상태만 확인해요. 구매나 배틀 행동을 새로 실행하지 않아요."),
-            busy: store.accountOperationInFlight || store.connectionPhase == .checking,
+            busy: (store.online?.accountOperationInFlight == true) || (store.online?.connectionPhase ?? .local) == .checking,
             actions: [
-                .init(id: "account", title: store.hasSyncConflict ? L10n.t("저장본 선택하기") : L10n.t("계정 화면")) {
+                .init(id: "account", title: (store.online?.hasSyncConflict == true) ? L10n.t("저장본 선택하기") : L10n.t("계정 화면")) {
                     showsConnectionPanel = false; store.dismissConnectionIssue(); navigate(to: .account)
                 },
-                .init(id: "retry", title: L10n.t("다시 확인"), enabled: !store.hasSyncConflict) { Task { await store.retryConnection() } },
+                .init(id: "retry", title: L10n.t("다시 확인"), enabled: !(store.online?.hasSyncConflict == true)) { Task { await store.online?.retryConnection() } },
                 .init(id: "dismiss", title: L10n.t("닫기")) { showsConnectionPanel = false; store.dismissConnectionIssue() }
             ])
         }
@@ -124,7 +124,7 @@ extension PetView {
     }
 
     @ViewBuilder var accountContent: some View {
-        if store.isLocalOnly {
+        if store.online == nil {
             VStack(alignment: .leading, spacing: 16) {
                 Text(L10n.t("이 Mac의 모험")).font(HGSS.font(18, bold: true))
                 Text(L10n.t("모험은 이 Mac에 자동으로 저장됩니다.")).font(HGSS.font(14))
@@ -211,8 +211,8 @@ extension PetView {
     }
 
     var badgeCaseContent: some View {
-        HGSSGymChallengeView(game: store.game, signedIn: store.isLocalOnly || store.isSignedIn,
-            busy: store.gameCommandInFlight || store.hasSyncConflict || store.pvpBattle?.isActive == true,
+        HGSSGymChallengeView(game: store.game, signedIn: store.online == nil || (store.online?.isSignedIn == true),
+            busy: store.gameCommandInFlight || (store.online?.hasSyncConflict == true) || store.online?.pvpBattle?.isActive == true,
             feedback: store.battleFeedback) { badge in
                 battleMenu = "main"; battleCursor = 0
                 destination = .battle
@@ -221,17 +221,17 @@ extension PetView {
     }
 
     var storeContent: some View {
-        let offers = store.isLocalOnly ? StoreCatalog.offers : store.serverStoreOffers.filter { $0.item != .ether && $0.item != .maxEther }
+        let offers = store.online == nil ? StoreCatalog.offers : store.serverStoreOffers.filter { $0.item != .ether && $0.item != .maxEther }
         let level = store.game.active?.progression.profile.level ?? 0
         return HGSSItemBrowser(
             categories: InventoryCategory.shopPockets, category: $storeCategory,
             entries: offers.map { offer in
                 let unlocked = offer.isUnlocked(badgeTier: store.game.gymBadgeTier, petLevel: level)
-                let isFull = store.isLocalOnly && store.game.inventory.quantity(of: offer.item) >= Inventory.maximumQuantity
+                let isFull = store.online == nil && store.game.inventory.quantity(of: offer.item) >= Inventory.maximumQuantity
                 return .init(item: offer.item, detail: "¥\(offer.price)",
                     explanation: L10n.t("보유 ×{quantity} · 구입 조건: 배지 {requiredBadgeTier}개, 대표 포켓몬 Lv.{requiredPetLevel} 이상", ["quantity": "\(store.game.inventory.quantity(of: offer.item))", "requiredBadgeTier": "\(offer.requiredBadgeTier)", "requiredPetLevel": "\(offer.requiredPetLevel)"]),
                     actionTitle: !unlocked ? L10n.t("잠김") : isFull ? L10n.t("최대 보유") : L10n.t("1개 구입"), canAct: unlocked && !isFull && !store.gameCommandInFlight,
-                    maximumQuantity: store.isLocalOnly ? store.game.purchasableQuantity(of: offer.item) : nil, unitPrice: offer.price,
+                    maximumQuantity: store.online == nil ? store.game.purchasableQuantity(of: offer.item) : nil, unitPrice: offer.price,
                     heldQuantity: store.game.inventory.quantity(of: offer.item),
                     refusal: !unlocked ? L10n.t("아직 살 수 없는 상품이에요.")
                         : isFull ? L10n.t("{item}은(는) 최대 {maximumQuantity}개까지 가질 수 있습니다.", ["item": offer.item.displayName, "maximumQuantity": "\(Inventory.maximumQuantity)"]) : nil,
@@ -242,13 +242,13 @@ extension PetView {
             emptyAction: nil, onCancel: { showsMainMenu = true }
         ) { item in
             guard let offer = offers.first(where: { $0.item == item }) else { return }
-            if store.isLocalOnly && store.game.inventory.quantity(of: item) >= Inventory.maximumQuantity {
+            if store.online == nil && store.game.inventory.quantity(of: item) >= Inventory.maximumQuantity {
                 shopNotice = L10n.t("{item}은(는) 최대 {maximumQuantity}개까지 가질 수 있습니다.", ["item": item.displayName, "maximumQuantity": "\(Inventory.maximumQuantity)"])
             } else if store.game.money < offer.price {
                 shopNotice = L10n.t("잔액이 부족합니다. 필요한 금액: ¥{price}", ["price": "\(offer.price)"])
             } else {
                 store.purchase(item, quantity: 1)
-                shopNotice = store.isLocalOnly ? (store.connectionIssue ?? store.game.message) : L10n.t("{item} 구매를 요청했습니다.", ["item": item.displayName])
+                shopNotice = store.online == nil ? (store.connectionIssue ?? store.game.message) : L10n.t("{item} 구매를 요청했습니다.", ["item": item.displayName])
             }
         } onPurchase: { item, quantity in
             store.purchase(item, quantity: quantity)
@@ -259,7 +259,7 @@ extension PetView {
     }
 
     var bagContent: some View {
-        let pockets = store.isLocalOnly ? InventoryCategory.bagPockets : InventoryCategory.battleBagPockets
+        let pockets = store.online == nil ? InventoryCategory.bagPockets : InventoryCategory.battleBagPockets
         let categories = bagRecoveryOnly ? [.medicine] : pockets
         let category = categories.contains(bagCategory) ? bagCategory : .medicine
         let isMachinePocket = category == .technicalMachines

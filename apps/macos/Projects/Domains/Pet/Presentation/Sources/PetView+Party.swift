@@ -10,7 +10,7 @@ extension PetView {
     private var partyMenuOptions: [HGSSPartyContextMenu.Option] {
         let target = store.game.pokemon.first { $0.id == partyMenuID }
         return HGSSPartyContextMenu.options(
-            inBattle: store.game.battle != nil, isLocalOnly: store.isLocalOnly,
+            inBattle: store.game.battle != nil, isLocalOnly: store.online == nil,
             canLead: target.map { $0.hp > 0 && $0.id != store.game.activeID } ?? false)
     }
 
@@ -105,7 +105,7 @@ extension PetView {
                 onChooseActive: { store.chooseActive(selected.id) },
                 canChooseActive: selected.hp > 0 && store.game.battle == nil,
                 onLearn: store.canPresentMoveLearning ? { moveID, slot in store.chooseLearnedMove(pokemonID: selected.id, moveID: moveID, replacing: slot) } : nil,
-                learningFeedback: store.isLocalOnly ? nil : store.battleFeedback, learningBusy: store.gameCommandInFlight,
+                learningFeedback: store.online == nil ? nil : store.battleFeedback, learningBusy: store.gameCommandInFlight,
                 onLearningShown: { move in recordLearningShown(pokemonID: selected.id, move: move, surface: .summary) },
                 party: store.game.pokemon, menuIcon: menuIcon, onSelectPokemon: { selectedPartyID = $0 })
         } else {

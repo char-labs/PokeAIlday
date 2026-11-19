@@ -6,7 +6,7 @@ extension PetView {
     var battleObservedSurface: some View {
         petSurface
         .onAppear {
-            if previewsMachineTypes && store.isLocalOnly {
+            if previewsMachineTypes && store.online == nil {
                 bagCategory = .technicalMachines
                 destination = .bag
                 showsMainMenu = false
@@ -43,7 +43,7 @@ extension PetView {
         .onChange(of: store.connectionIssue) { _, issue in
             if issue != nil { showsConnectionPanel = true; showsStatus = true }
         }
-        .onChange(of: store.connectionPhase) { previous, phase in
+        .onChange(of: (store.online?.connectionPhase ?? .local)) { previous, phase in
             if showsStatus, phase.needsAttention, previous != phase { showsConnectionPanel = true }
         }
         .onChange(of: store.localBattleSteps.isEmpty) { _, empty in
@@ -80,12 +80,12 @@ extension PetView {
     }
 
     @ViewBuilder var battleContent: some View {
-        if let battle = store.pvpBattle, let owner = store.invitationOwnerID {
+        if let battle = store.online?.pvpBattle, let owner = store.online?.invitationOwnerID {
             PvpBattlePanel(battle: battle, owner: owner, inventory: battle.inventory,
-                busy: store.pvpBusy, feedback: store.pvpMessage, sprite: sprite,
-                onAction: { action in Task { await store.submitPvpAction(action) } },
-                onRefresh: { Task { await store.refreshPvpBattle() } },
-                onClose: { store.dismissPvpBattle() })
+                busy: (store.online?.pvpBusy == true), feedback: store.online?.pvpMessage, sprite: sprite,
+                onAction: { action in Task { await store.online?.submitPvpAction(action) } },
+                onRefresh: { Task { await store.online?.refreshPvpBattle() } },
+                onClose: { store.online?.dismissPvpBattle() })
         } else if let step = store.localBattleSteps.first, let stage = step.defeatStage, stage.isRecoveryScreen {
             Button {
                 if !localPlaybackBusy { store.advanceLocalBattleDialogue() }
@@ -97,8 +97,8 @@ extension PetView {
             .disabled(localPlaybackBusy)
             .accessibilityLabel(L10n.t("{message} 다음", ["message": "\(step.message)"]))
         }
-        else if let pet = store.localBattleSteps.first?.player ?? battleFrame?.player ?? entranceFrame?.player ?? store.battlePresentation?.player ?? store.game.active,
-                let opponent = store.localBattleSteps.first?.opponent ?? battleFrame?.opponent ?? entranceFrame?.opponent ?? store.battlePresentation?.opponent ?? store.game.battle?.wild ?? store.game.pendingEncounter?.pokemon {
+        else if let pet = store.localBattleSteps.first?.player ?? battleFrame?.player ?? entranceFrame?.player ?? store.online?.battlePresentation?.player ?? store.game.active,
+                let opponent = store.localBattleSteps.first?.opponent ?? battleFrame?.opponent ?? entranceFrame?.opponent ?? store.online?.battlePresentation?.opponent ?? store.game.battle?.wild ?? store.game.pendingEncounter?.pokemon {
             VStack(spacing: 0) {
                 HGSSBattleScene(frame: entranceFrame ?? currentLocalPlaybackFrame ?? localDialogueFrame ?? battleFrame ?? canonicalBattleFrame(player: pet, opponent: opponent),
                     sprite: sprite, message: battleMessage, mode: isGymBattle ? .trainer : .wild, partyCount: displayedBattlePartyCount, leaderFrame: gymLeaderFrame)
@@ -147,9 +147,9 @@ extension PetView {
                 .zIndex(store.localBattleSteps.first?.learningMove == nil ? 0 : 1)
                 if let item = selectedRecoveryItem {
                     recoverySelection(item).frame(width: 512, height: 384)
-                } else if (isGymBattle || store.isLocalOnly) && (battleMenu == "party" || store.game.battle?.awaitsPlayerSwitch == true), !isBattlePlaying, !store.battleControlledElsewhere {
+                } else if (isGymBattle || store.online == nil) && (battleMenu == "party" || store.game.battle?.awaitsPlayerSwitch == true), !isBattlePlaying, !(store.online?.battleControlledElsewhere == true) {
                     gymPartyPicker
-                } else if battleMenu == "bag", !isBattlePlaying, store.game.battle != nil, !store.battleControlledElsewhere {
+                } else if battleMenu == "bag", !isBattlePlaying, store.game.battle != nil, !(store.online?.battleControlledElsewhere == true) {
                     battleInventory
                 } else {
                     battleControls(pet)
@@ -207,8 +207,8 @@ extension PetView {
         if let frame = battleFrame ?? entranceFrame, !frame.message.isEmpty { return frame.message }
         if store.gameCommandInFlight { return L10n.t("잠시 기다려 주세요.") }
         if let feedback = store.battleFeedback { return MoveDisplayName.localizeKnownNames(in: feedback) }
-        if store.battleControlledElsewhere { return L10n.t("다른 기기에서 배틀 중입니다.") }
-        if store.isLocalOnly, store.game.battle != nil, let pet = store.game.active {
+        if (store.online?.battleControlledElsewhere == true) { return L10n.t("다른 기기에서 배틀 중입니다.") }
+        if store.online == nil, store.game.battle != nil, let pet = store.game.active {
             return LocalBattleIdlePresentation.message(for: pet)
         }
         if store.game.battle != nil { return MoveDisplayName.localizeKnownNames(in: store.game.battle?.log ?? L10n.t("다음 행동을 선택해 주세요.")) }
@@ -218,24 +218,24 @@ extension PetView {
     private func battleControls(_ pet: GamePokemon) -> some View {
         let waiting = isBattlePlaying || store.gameCommandInFlight
         let mode: HGSSBattleCommandScreen.Mode = waiting ? .waiting :
-            store.battleControlledElsewhere ? .takeover :
+            (store.online?.battleControlledElsewhere == true) ? .takeover :
             store.game.pendingEncounter != nil ? .pendingEncounter : battleMenu == "moves" ? .moves : .main
         return HGSSBattleCommandScreen(
             mode: mode, moves: battleAvailableMoves(pet),
-            struggleAvailable: (store.isLocalOnly || isGymBattle) ? GymMoveEligibility.canUseStruggle(battleAvailableMoves(pet)) : nil, trainerBattle: isGymBattle, selectedIndex: selectedBattleSlot(pet),
+            struggleAvailable: (store.online == nil || isGymBattle) ? GymMoveEligibility.canUseStruggle(battleAvailableMoves(pet)) : nil, trainerBattle: isGymBattle, selectedIndex: selectedBattleSlot(pet),
             partyCount: displayedBattlePartyCount, opponentPartyCount: store.game.battle?.gym?.remainingCount,
             canAct: !waiting, canFight: pet.hp > 0 && store.game.battle?.awaitsPlayerSwitch != true,
-            canRun: store.isLocalOnly || isGymBattle || store.game.activitySyncVersion == 1 || store.game.pendingEncounter != nil,
+            canRun: store.online == nil || isGymBattle || store.game.activitySyncVersion == 1 || store.game.pendingEncounter != nil,
             runDisabledReason: L10n.t("지금은 도망칠 수 없습니다."),
             runTitle: isGymBattle ? L10n.t("포기") : L10n.t("도망"),
-            partyHelp: (isGymBattle || store.isLocalOnly) ? L10n.t("포켓몬을 교대합니다. 자발 교대는 상대 턴을 소비합니다.") : L10n.t("포켓몬 정보를 확인합니다."),
-            unavailableMoveReason: store.isLocalOnly ? L10n.t("지금은 이 기술을 사용할 수 없습니다.") : isGymBattle ? L10n.t("이 기술은 현재 관장전에서 사용할 수 없습니다.") : nil,
+            partyHelp: (isGymBattle || store.online == nil) ? L10n.t("포켓몬을 교대합니다. 자발 교대는 상대 턴을 소비합니다.") : L10n.t("포켓몬 정보를 확인합니다."),
+            unavailableMoveReason: store.online == nil ? L10n.t("지금은 이 기술을 사용할 수 없습니다.") : isGymBattle ? L10n.t("이 기술은 현재 관장전에서 사용할 수 없습니다.") : nil,
             message: localPlaybackBusy ? L10n.t("잠시 기다려 주세요") : !store.localBattleSteps.isEmpty ? L10n.t("대화창 클릭 · Enter 다음") : isBattlePlaying ? L10n.t("잠시 기다려 주세요") : nil,
             onFight: { selectBattleFight(pet) },
             onBag: { battleMenu = "bag" },
             onRun: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { runFromWildBattle() } },
-            onParty: { if isGymBattle || store.isLocalOnly { battleMenu = "party"; battleCursor = 0 } else { destination = .party } },
-            onStart: { battleMenu = "main"; store.startBattle() }, onTakeControl: { store.takeBattleControl() },
+            onParty: { if isGymBattle || store.online == nil { battleMenu = "party"; battleCursor = 0 } else { destination = .party } },
+            onStart: { battleMenu = "main"; store.startBattle() }, onTakeControl: { store.online?.takeBattleControl() },
             onMove: { useBattleMove(pet, at: $0) },
             onCancel: {
                 if battleMenu == "moves" { battleMenu = "main"; battleCursor = 0 }
@@ -243,7 +243,7 @@ extension PetView {
             })
     }
 
-    var isGymBattle: Bool { store.localBattleSteps.first?.gymID != nil || store.game.battle?.gym != nil || store.battlePresentation?.gymId != nil }
+    var isGymBattle: Bool { store.localBattleSteps.first?.gymID != nil || store.game.battle?.gym != nil || store.online?.battlePresentation?.gymId != nil }
 
     private var gymPartyPicker: some View {
         let selectable = store.game.pokemon.indices.filter { store.game.pokemon[$0].hp > 0 && store.game.pokemon[$0].id != store.game.activeID }

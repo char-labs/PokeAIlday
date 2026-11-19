@@ -5,7 +5,7 @@ import SwiftUI
 extension PetView {
     var menuAttention: MainMenuAttention {
         MainMenuAttention(game: store.game, steps: store.localBattleSteps,
-            hasRemoteBattle: store.pvpBattle != nil || store.battlePresentation != nil,
+            hasRemoteBattle: store.online?.pvpBattle != nil || store.online?.battlePresentation != nil,
             canPresentMoveLearning: store.canPresentMoveLearning)
     }
 
@@ -33,14 +33,14 @@ extension PetView {
         case .bag: return L10n.t("사용할 도구를 선택해 주세요.")
         case .battle: return L10n.t("다음 행동을 선택해 주세요.")
         case .badges: return L10n.t("배지를 모아 보세요.")
-        case .account: return store.isLocalOnly ? L10n.t("모험을 안전하게 보관하세요.") : L10n.t("연결 상태를 확인해 주세요.")
-        case .storage: return store.isLocalOnly ? L10n.t("포켓몬을 선택해 주세요.") : L10n.t("PC 보관함은 로컬 모험에서 쓸 수 있어요.")
+        case .account: return store.online == nil ? L10n.t("모험을 안전하게 보관하세요.") : L10n.t("연결 상태를 확인해 주세요.")
+        case .storage: return store.online == nil ? L10n.t("포켓몬을 선택해 주세요.") : L10n.t("PC 보관함은 로컬 모험에서 쓸 수 있어요.")
         }
     }
 
     private func menuTitle(_ destination: PopoverDestination) -> String {
-        if store.isLocalOnly && destination == .account { return L10n.t("저장·설정") }
-        if store.isLocalOnly && destination == .battle { return L10n.t("배틀") }
+        if store.online == nil && destination == .account { return L10n.t("저장·설정") }
+        if store.online == nil && destination == .battle { return L10n.t("배틀") }
         return destination.title
     }
 
@@ -125,13 +125,13 @@ extension PetView {
                         case .storage: Text(popoverPrompt).padding(12)
                         case .account:
                             if showsBattleInvitations {
-                                BattleInvitationPanel(owner: store.invitationOwnerID, invitations: store.battleInvitations,
-                                    busy: store.invitationBusy, message: store.invitationMessage,
-                                    onSend: { id in Task { await store.sendBattleInvitation(to: id) } },
-                                    onRespond: { id, status in Task { await store.respondBattleInvitation(id, status: status) } },
-                                    onRefresh: { Task { await store.refreshBattleInvitations(force: true) } },
+                                BattleInvitationPanel(owner: store.online?.invitationOwnerID, invitations: (store.online?.battleInvitations ?? []),
+                                    busy: (store.online?.invitationBusy == true), message: store.online?.invitationMessage,
+                                    onSend: { id in Task { await store.online?.sendBattleInvitation(to: id) } },
+                                    onRespond: { id, status in Task { await store.online?.respondBattleInvitation(id, status: status) } },
+                                    onRefresh: { Task { await store.online?.refreshBattleInvitations(force: true) } },
                                     onBack: { showsBattleInvitations = false })
-                                if store.pvpBattle != nil {
+                                if store.online?.pvpBattle != nil {
                                     Button(L10n.t("통신대전으로")) { destination = .battle; showsBattleInvitations = false }
                                 }
                             } else { accountContent }
@@ -181,7 +181,7 @@ extension PetView {
                     onLater: {
                         deferredLearningID = move.moveId
                         postEvolutionLearnerID = nil
-                    }, feedback: store.isLocalOnly ? nil : store.battleFeedback, busy: store.gameCommandInFlight)
+                    }, feedback: store.online == nil ? nil : store.battleFeedback, busy: store.gameCommandInFlight)
                 .id("\(pet.id)-\(move.moveId ?? 0)")
                 .onAppear { recordLearningShown(pokemonID: pet.id, move: move, surface: .party) }
             }
@@ -276,7 +276,7 @@ extension PetView {
     func openStarterSelection() {
         showsMainMenu = false
         destination = .party
-        if store.isLocalOnly { startsNewAdventure = true }
+        if store.online == nil { startsNewAdventure = true }
     }
 
     func showLearnedMoveNotice(previous: [GameMove]?, current: [GameMove]?, pokemonName: String? = nil) {

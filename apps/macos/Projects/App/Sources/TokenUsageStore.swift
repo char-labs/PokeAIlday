@@ -76,6 +76,7 @@ final class TokenUsageStore: TokenUsageViewState {
     let defaults: UserDefaults
     // v0.1.0: keep online adapters dormant; never initialize credentials/outbox in local mode.
     let isLocalOnly = true
+    var online: (any OnlineViewState)? { nil }
     @ObservationIgnored lazy var syncClient = GameSyncClient.shared
     var localSave: LocalGameSaveStore?
     var localSaveBlocked = false

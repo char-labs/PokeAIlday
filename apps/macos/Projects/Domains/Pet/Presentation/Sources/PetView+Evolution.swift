@@ -37,7 +37,7 @@ extension PetView {
     /// dialogue ends; outside one it is the moment the pet is clicked.
     var dueEvolutionID: UUID? {
         guard showsStatus, evolutionPlayback == nil, showsMainMenu || destination == .battle,
-              store.localBattleSteps.isEmpty || evolutionHoldsBattleDialogue, store.battlePresentation == nil, store.pvpBattle == nil,
+              store.localBattleSteps.isEmpty || evolutionHoldsBattleDialogue, store.online?.battlePresentation == nil, store.online?.pvpBattle == nil,
               !localPlaybackBusy, battleFrame == nil, entranceFrame == nil, gymLeaderFrame == nil,
               namingPokemonID == nil, nicknameOfferPokemon == nil, !store.gameCommandInFlight,
               !showsConnectionPanel, !updateState.visible, !updateState.blocksGameplay,
@@ -62,7 +62,7 @@ extension PetView {
     /// The next Pokémon (party order) still owed its evolution scene while this panel is open.
     var waitingEvolutionID: UUID? {
         // Only a local adventure evolves benched Pokémon and evolves during a battle.
-        let waiting = store.isLocalOnly ? store.game.pokemon : store.game.battle == nil ? [store.game.active].compactMap { $0 } : []
+        let waiting = store.online == nil ? store.game.pokemon : store.game.battle == nil ? [store.game.active].compactMap { $0 } : []
         return waiting.first { $0.progression.pendingEvolution != nil && !skippedEvolutionIDs.contains($0.id) }?.id
     }
 

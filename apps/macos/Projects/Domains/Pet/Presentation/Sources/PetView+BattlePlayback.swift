@@ -11,7 +11,7 @@ extension PetView {
     }
 
     var battlePlaybackKey: String {
-        "\(updateState.visible)-\(updateState.blocksGameplay)-\(store.battlePresentation?.id.uuidString ?? "none")-\(showsStatus)-\(destination.rawValue)-\(showsMainMenu)-\(selectedRecoveryItem != nil)-\(battleSurfaceAvailable)-\(reduceMotion)"
+        "\(updateState.visible)-\(updateState.blocksGameplay)-\(store.online?.battlePresentation?.id.uuidString ?? "none")-\(showsStatus)-\(destination.rawValue)-\(showsMainMenu)-\(selectedRecoveryItem != nil)-\(battleSurfaceAvailable)-\(reduceMotion)"
     }
 
     private var blocksBattleEntrance: Bool {
@@ -24,13 +24,13 @@ extension PetView {
     var battleEntranceKey: String {
         let opponent = store.game.pendingEncounter?.pokemon.id ?? store.game.battle?.wild.id
         return "\(blocksBattleEntrance)-" +
-            "\(store.gameCommandInFlight)-\(store.gymEntranceOpponentID?.uuidString ?? "none")-\(opponent?.uuidString ?? "none")-\(showsStatus)-\(usesBattleCanvas)-\(battleSurfaceAvailable)-\(store.battlePresentation?.id.uuidString ?? "none")-\(reduceMotion)"
+            "\(store.gameCommandInFlight)-\(store.gymEntranceOpponentID?.uuidString ?? "none")-\(opponent?.uuidString ?? "none")-\(showsStatus)-\(usesBattleCanvas)-\(battleSurfaceAvailable)-\(store.online?.battlePresentation?.id.uuidString ?? "none")-\(reduceMotion)"
     }
 
     @MainActor
     func playBattleEntrance(beforeLocalDialogue: Bool = false) async {
         guard showsStatus, usesBattleCanvas, battleSurfaceAvailable, !blocksBattleEntrance, !store.gameCommandInFlight,
-              (store.localBattleSteps.isEmpty || beforeLocalDialogue), store.battlePresentation == nil,
+              (store.localBattleSteps.isEmpty || beforeLocalDialogue), store.online?.battlePresentation == nil,
               let player = store.game.active, player.hp > 0,
               store.game.battle?.awaitsPlayerSwitch != true,
               let opponent = store.game.pendingEncounter?.pokemon ?? store.game.battle?.wild else { return }
@@ -100,17 +100,17 @@ extension PetView {
     func playBattlePresentation() async {
         entranceFrame = nil
         gymLeaderFrame = nil
-        guard let presentation = store.battlePresentation else { return }
+        guard let presentation = store.online?.battlePresentation else { return }
         guard showsStatus, !updateState.visible, !updateState.blocksGameplay, destination == .battle, !showsMainMenu, selectedRecoveryItem == nil,
               battleSurfaceAvailable, battlePlaybackGate.claim(presentation.id) else {
-            store.acknowledgeBattlePresentation(presentation.id)
+            store.online?.acknowledgeBattlePresentation(presentation.id)
             return
         }
         battlePlayingID = presentation.id
         battleMenu = "main"
         defer {
             if battlePlayingID == presentation.id { battleFrame = nil; gymLeaderFrame = nil; battlePlayingID = nil }
-            store.acknowledgeBattlePresentation(presentation.id)
+            store.online?.acknowledgeBattlePresentation(presentation.id)
         }
         let timeline = BattleTimeline(presentation, catalog: BattleAnimationCatalog.load(), reducedMotion: reduceMotion)
         do {
@@ -443,11 +443,11 @@ extension PetView {
     }
 
     private var awaitsLocalWildEntry: Bool {
-        store.isLocalOnly && store.game.pendingEncounter != nil && (store.game.active?.hp ?? 0) > 0
+        store.online == nil && store.game.pendingEncounter != nil && (store.game.active?.hp ?? 0) > 0
     }
 
     var isBattlePlaying: Bool {
-        !store.localBattleSteps.isEmpty || battleFrame != nil || entranceFrame != nil || store.battlePresentation != nil
+        !store.localBattleSteps.isEmpty || battleFrame != nil || entranceFrame != nil || store.online?.battlePresentation != nil
             || (awaitsLocalWildEntry && showsStatus && usesBattleCanvas)
     }
 }

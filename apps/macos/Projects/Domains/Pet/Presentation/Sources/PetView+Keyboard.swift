@@ -99,7 +99,7 @@ extension PetView {
             }
             return true
         }
-        if destination == .battle, (isGymBattle || store.isLocalOnly),
+        if destination == .battle, (isGymBattle || store.online == nil),
            battleMenu == "party" || store.game.battle?.awaitsPlayerSwitch == true {
             guard !isBattlePlaying else { return true }
             let members = store.game.pokemon
@@ -128,7 +128,7 @@ extension PetView {
             else {
                 switch key {
                 case .up, .down, .left, .right, .number:
-                    if battleMenu == "main", store.game.pendingEncounter == nil, !store.battleControlledElsewhere {
+                    if battleMenu == "main", store.game.pendingEncounter == nil, !(store.online?.battleControlledElsewhere == true) {
                         let current = selectedBattleSlot(pet)
                         let next: Int
                         switch key {

@@ -55,7 +55,7 @@ extension PetView {
                     firstPokemonGuide(pokemon)
                 } else {
                     statusContent
-                        .disabled(store.gameCommandInFlight || store.accountOperationInFlight)
+                        .disabled(store.gameCommandInFlight || (store.online?.accountOperationInFlight == true))
                 }
             }
             .frame(width: 512, height: (usesBattleCanvas || usesStorageCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay ? 768 : 384)
