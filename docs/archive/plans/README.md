@@ -41,3 +41,4 @@
 - [2026-11-11-hgss-move-learning-ui.md](2026-11-11-hgss-move-learning-ui.md) — 현재 진입점: [docs/domain/local-single-player.md](../../domain/local-single-player.md), [docs/design/hgss-interface.md](../../design/hgss-interface.md)
 
 - [2026-11-12-documentation-lifecycle.md](2026-11-12-documentation-lifecycle.md) — 현재 진입점: [변경 절차](../../operations/sdd-pilot.md)
+- [2026-11-19-macos-architecture-refactor.md](2026-11-19-macos-architecture-refactor.md), [2026-11-19-macos-online-boundary.md](2026-11-19-macos-online-boundary.md), [2026-11-19-macos-typed-game-commands.md](2026-11-19-macos-typed-game-commands.md) — `docs/plans/`에서 이동. macOS 구조 리팩토링 0~3단계 계획. 현재 진입점: [macOS 상태·표시·자원 수명](../../architecture/macos-runtime.md), 근거: [QA 기록](../../qa/2026-11-19-macos-refactor-baseline.md)

@@ -44,6 +44,3 @@
 - 로컬 저장 암호화 계획 (로컬 전용) — 9/11 checked
 - [2026-11-13-macos-localization.md](2026-11-13-macos-localization.md) — 6/7 checked
 - [2026-11-19-harness-vault-and-ui-check.md](2026-11-19-harness-vault-and-ui-check.md) — Obsidian 하네스·UI 검사·릴리스 점검 실행 계획
-- [2026-11-19-macos-architecture-refactor.md](2026-11-19-macos-architecture-refactor.md) — macOS 구조 리팩토링 0·1단계(세이브 골든 테스트, 기준선, Observation, 세 파일 분리)
-- [2026-11-19-macos-online-boundary.md](2026-11-19-macos-online-boundary.md) — macOS 구조 리팩토링 2단계(도달할 수 없는 온라인 경로를 `OnlineGameSession` 뒤로)
-- [2026-11-19-macos-typed-game-commands.md](2026-11-19-macos-typed-game-commands.md) — macOS 구조 리팩토링 3단계(문자열 게임 명령을 `GameCommand` enum으로)

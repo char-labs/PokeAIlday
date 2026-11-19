@@ -1,6 +1,6 @@
 # macOS 구조 리팩토링 기준선
 
-Spec: [macOS 앱 구조 단계적 리팩토링](../specs/2026-11-19-macos-architecture-refactor.md) · Plan: [0·1단계](../plans/2026-11-19-macos-architecture-refactor.md)
+Spec: [macOS 앱 구조 단계적 리팩토링](../archive/specs/2026-11-19-macos-architecture-refactor.md) · Plan: [0·1단계](../archive/plans/2026-11-19-macos-architecture-refactor.md)
 
 기준 커밋: `9871aad` (세이브 골든 테스트 추가 직후, 리팩토링 전. 커밋 메시지 정리로 히스토리를 다시 쓰기 전 해시는 `414932d`). Mac: Mac15,6, macOS 27.2.
 
