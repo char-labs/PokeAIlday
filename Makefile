@@ -4,7 +4,7 @@ export DEVELOPER_DIR
 
 .DEFAULT_GOAL := help
 
-.PHONY: help web-build contract-lint api-lint api-test api-load-test api-load-constrained api-load-k6 macos-test macos-audit-en layout-check check harness-setup claude-setup
+.PHONY: help web-build contract-lint api-lint api-test api-load-test api-load-constrained api-load-k6 macos-test macos-audit-en ui-check web-deploy layout-check check harness-setup claude-setup
 
 help:
 	@printf '%s\n' 'PokeAIlday monorepo commands:' \
@@ -17,6 +17,8 @@ help:
 		'  make api-lint      Check Kotlin style without modifying sources' \
 		'  make macos-test    Generate and test the macOS workspace' \
 		'  make macos-audit-en Render audited macOS screens in English for overflow review' \
+		'  make ui-check      Run render and geometry tests for changed macOS UI files' \
+		'  make web-deploy    Build the web locally and deploy it to Vercel production (owner only)' \
 		'  make layout-check  Validate monorepo boundaries' \
 		'  make check         Run all non-macOS checks' \
 		'  make harness-setup Enable local agent Git hooks' \
@@ -73,6 +75,12 @@ endif
 macos-audit-en:
 	cd apps/macos && tuist generate --no-open && TEST_RUNNER_POKEAILDAY_RENDER_LANGUAGE=en xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetPresentation -destination 'platform=macOS' test || true
 	@ls docs/generated/hgss-audit-en | wc -l
+
+ui-check:
+	python3 scripts/ui-check.py
+
+web-deploy:
+	sh scripts/web-deploy.sh
 
 layout-check:
 	sh scripts/verify-workspace.sh && sh scripts/verify-repository-layout.sh

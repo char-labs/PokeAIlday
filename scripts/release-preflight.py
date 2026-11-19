@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Checks a macOS release can be built before bumping, building or publishing anything.
+
+Catches what was found by hand before: artwork restored from an older private-assets pin, a build
+with in-app updates switched off, and a version without what's-new notes or their English text.
+
+    python3 scripts/release-preflight.py
+"""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import List
+
+PROJECT = "apps/macos/Projects/App/Project.swift"
+NOTICE = "apps/macos/Projects/Domains/Pet/Domain/Sources/AppVersionNotice.swift"
+ENGLISH = "apps/macos/Projects/Domains/Pet/Domain/Resources/localization-en.json"
+ASSETS = "private-assets"
+
+
+def git(root: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True).stdout.strip()
+
+
+def stale_assets(root: Path, files: List[str]) -> List[str]:
+    """Pinned artwork files whose restored copy is missing or differs (make private-assets refuses to overwrite)."""
+    return [name for name in files
+            if not (root / name).is_file() or (root / name).read_bytes() != (root / ASSETS / name).read_bytes()]
+
+
+def updates_disabled(root: Path) -> bool:
+    return '"POKEAILDAY_UPDATES_ENABLED": "YES"' not in (root / PROJECT).read_text()
+
+
+def marketing_version(root: Path) -> str:
+    match = re.search(r'"MARKETING_VERSION":\s*"([^"]+)"', (root / PROJECT).read_text())
+    return match.group(1) if match else ""
+
+
+def version_notice_missing(root: Path) -> List[str]:
+    version = marketing_version(root)
+    notice = (root / NOTICE).read_text()
+    case = re.search(rf'case "{re.escape(version)}":(.*?)(?:\n\s*case "|\n\s*default:|\Z)', notice, re.DOTALL)
+    if not case:
+        return [f'AppVersionNotice.notes(for:) has no case "{version}" (add what\'s-new lines for this version)']
+    english = json.loads((root / ENGLISH).read_text())
+    lines = re.findall(r'L10n\.t\("((?:[^"\\]|\\.)*)"', case.group(1))
+    if not lines:
+        return [f'case "{version}" has no L10n.t lines']
+    return [f"no English text in localization-en.json for: {line}" for line in lines if line not in english]
+
+
+def check(root: Path) -> List[str]:
+    problems = []
+    if git(root, "-C", ASSETS, "rev-parse", "HEAD") != git(root, "rev-parse", ":" + ASSETS):
+        problems.append("private-assets is not at the pinned commit (git submodule update --init private-assets)")
+    else:
+        files = [name for name in git(root, "-C", ASSETS, "ls-files").splitlines() if name]
+        problems += [f"restored artwork differs from private-assets: {name} (move it aside, then make private-assets)"
+                     for name in stale_assets(root, files)]
+    if updates_disabled(root):
+        problems.append(f'{PROJECT}: POKEAILDAY_UPDATES_ENABLED is not "YES" (in-app updates would be off)')
+    problems += version_notice_missing(root)
+    if git(root, "status", "--porcelain"):
+        problems.append("working tree has uncommitted changes")
+    return problems
+
+
+def main() -> int:
+    root = Path(__file__).resolve().parent.parent
+    problems = check(root)
+    for problem in problems:
+        print(f"release-preflight: {problem}")
+    print(f"release-preflight: {'통과' if not problems else f'{len(problems)}건 실패'} (version {marketing_version(root)})")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

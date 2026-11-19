@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Tests for scripts/release-preflight.py checks that read files."""
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+SPEC = importlib.util.spec_from_file_location("release_preflight", Path(__file__).with_name("release-preflight.py"))
+preflight = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(preflight)
+
+NOTE = "메뉴 간격을 맞췄어요."
+
+
+class PreflightTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.write(preflight.PROJECT, '"CURRENT_PROJECT_VERSION": "19", "MARKETING_VERSION": "0.1.17",\n'
+                                      '"POKEAILDAY_UPDATES_ENABLED": "YES",\n')
+        self.write(preflight.NOTICE, f'case "0.1.17":\n    [\n        L10n.t("{NOTE}"),\n    ]\ncase "0.1.16":\n')
+        self.write(preflight.ENGLISH, json.dumps({NOTE: "Menu spacing is even."}, ensure_ascii=False))
+        self.write("private-assets/art/a.png", "new")
+        self.write("art/a.png", "new")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def write(self, relative: str, text: str) -> None:
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def test_passes_on_consistent_tree(self):
+        self.assertEqual(preflight.stale_assets(self.root, ["art/a.png"]), [])
+        self.assertFalse(preflight.updates_disabled(self.root))
+        self.assertEqual(preflight.version_notice_missing(self.root), [])
+
+    def test_flags_stale_asset_copy(self):
+        self.write("art/a.png", "old")
+        self.assertEqual(preflight.stale_assets(self.root, ["art/a.png"]), ["art/a.png"])
+
+    def test_flags_missing_asset_copy(self):
+        (self.root / "art/a.png").unlink()
+        self.assertEqual(preflight.stale_assets(self.root, ["art/a.png"]), ["art/a.png"])
+
+    def test_flags_updates_disabled(self):
+        self.write(preflight.PROJECT, '"MARKETING_VERSION": "0.1.17",\n"POKEAILDAY_UPDATES_ENABLED": "NO",\n')
+        self.assertTrue(preflight.updates_disabled(self.root))
+
+    def test_flags_missing_version_notes(self):
+        self.write(preflight.PROJECT, '"MARKETING_VERSION": "0.1.18",\n"POKEAILDAY_UPDATES_ENABLED": "YES",\n')
+        problems = preflight.version_notice_missing(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("0.1.18", problems[0])
+
+    def test_flags_untranslated_note(self):
+        self.write(preflight.ENGLISH, "{}")
+        problems = preflight.version_notice_missing(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn(NOTE, problems[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
