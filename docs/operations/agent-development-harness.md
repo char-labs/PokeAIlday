@@ -108,6 +108,8 @@ not promote incomplete verification or invalidate still-applicable requirements.
 
 The optional Git pre-commit hook checks staged whitespace and, when Prettier is already installed, checks staged Markdown formatting. It does not modify files or run the full test suite. CI remains authoritative for builds and tests.
 
+The `commit-msg` hook removes AI-tool attribution from commit messages (Claude/Anthropic `Co-Authored-By` trailers and "Generated with Claude" lines) and keeps every other line, including human co-authors; commits carry no AI attribution (owner decision 2026-11-19). `python3 scripts/test-commit-msg-hook.py` covers it.
+
 Enable it in this checkout:
 
 ```sh

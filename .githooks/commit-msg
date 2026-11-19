@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+
+# Commits carry no AI-tool attribution (owner decision 2026-11-19): drop Claude/Anthropic
+# co-author trailers and "Generated with Claude" lines, keep everything else, then trim
+# the blank lines they leave at the end.
+message_file=$1
+cleaned=$(grep -viE '^co-authored-by:.*(claude|anthropic)|^[^[:alnum:]]*generated with \[?claude' "$message_file" || true)
+printf '%s\n' "$cleaned" | awk 'NF { for (; blank > 0; blank--) print ""; print; next } { blank++ }' > "$message_file"
