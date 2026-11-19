@@ -28,8 +28,11 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public private(set) var legendaryEncounterCount = 0
     public private(set) var lastFreeRestAt: Date?
     public private(set) var processedTokens = -1
-    /// Local wild encounters need this many token credits (100 tokens each), i.e. 25,000 effective tokens.
-    static let localEncounterCredits = 250
+    /// Local wild encounters need this many token credits (100 tokens each).
+    static let localEncounterCredits = 400
+    private static let desktopEncounterDuration = 300
+    /// Persisted encounterProgressRemainder is measured in 1/180 credit units.
+    private static let encounterUnitsPerCredit = 180
     private var isLocalCatalog: Bool { active?.serverStats?.catalogVersion == "local-v1" }
     private var encounterThreshold: Int { isLocalCatalog ? Self.localEncounterCredits : 75 }
     public private(set) var encounterXP = 0
@@ -283,8 +286,12 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         if !encounterInProgress {
             if isLocal {
                 let ability = active?.ability?.identifier
-                let units = min(threshold * 180, encounterXP * 180 + encounterProgressRemainder + min(threshold * 2, gained) * 180 * (ability == "illuminate" ? 2 : 1) / (ability == "stench" ? 2 : 1))
-                encounterXP = units / 180; encounterProgressRemainder = units % 180
+                let unitsPerCredit = Self.encounterUnitsPerCredit
+                let gainedUnits = min(threshold * 2, gained) * unitsPerCredit
+                    * (ability == "illuminate" ? 2 : 1) / (ability == "stench" ? 2 : 1)
+                let units = min(threshold * unitsPerCredit, encounterXP * unitsPerCredit + encounterProgressRemainder + gainedUnits)
+                encounterXP = units / unitsPerCredit
+                encounterProgressRemainder = units % unitsPerCredit
             } else { encounterXP += min(gained, threshold - encounterXP) }
         }
         if pokemon[index].serverStats?.catalogVersion == "local-v1" {
@@ -674,10 +681,14 @@ extension TrainerGame {
     public mutating func applyDesktopEncounterActivity(seconds: Int, now: Date = Date()) {
         guard isLocalCatalog, !serverAuthority, battle == nil, (1...30).contains(seconds) else { return }
         if pendingEncounter == nil && pendingCapturedPokemon == nil {
-            // Desktop activity still fills one encounter in 180 seconds.
-            let units = min(Self.localEncounterCredits * 180, encounterXP * 180 + encounterProgressRemainder + seconds * Self.localEncounterCredits * (active?.ability?.identifier == "illuminate" ? 2 : 1) / (active?.ability?.identifier == "stench" ? 2 : 1))
-            encounterXP = units / 180
-            encounterProgressRemainder = units % 180
+            let ability = active?.ability?.identifier
+            let unitsPerCredit = Self.encounterUnitsPerCredit
+            let threshold = Self.localEncounterCredits * unitsPerCredit
+            let gainedUnits = seconds * threshold * (ability == "illuminate" ? 2 : 1)
+                / (Self.desktopEncounterDuration * (ability == "stench" ? 2 : 1))
+            let units = min(threshold, encounterXP * unitsPerCredit + encounterProgressRemainder + gainedUnits)
+            encounterXP = units / unitsPerCredit
+            encounterProgressRemainder = units % unitsPerCredit
             _ = createLocalEncounter(now: now)
         } else { encounterXP = 0; encounterProgressRemainder = 0 }
     }

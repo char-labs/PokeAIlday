@@ -19,21 +19,21 @@ struct LocalNotificationRuntimeTests {
         let reader = LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex"))
         let store = TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: transport, reader: reader)
         let start = Date(timeIntervalSince1970: 1_000_000)
-        for second in stride(from: 0, to: 180, by: 2) {
+        for second in stride(from: 0, to: 300, by: 2) {
             store.observeDesktopEncounterActivity(bundleID: "com.anthropic.claudefordesktop", idleSeconds: 0,
                 sessionActive: true, now: start.addingTimeInterval(Double(second)))
         }
         #expect(store.game.pendingEncounter == nil)
         store.observeDesktopEncounterActivity(bundleID: "com.anthropic.claudefordesktop", idleSeconds: 0,
-            sessionActive: true, now: start.addingTimeInterval(180))
+            sessionActive: true, now: start.addingTimeInterval(300))
         let encounter = try #require(store.game.pendingEncounter)
         #expect(store.game.active?.progression.profile == game.active?.progression.profile)
         #expect(store.game.processedTokens == game.processedTokens && store.isAgentActive)
         store.observeDesktopEncounterActivity(bundleID: "com.anthropic.claudefordesktop", idleSeconds: 0,
-            sessionActive: true, now: start.addingTimeInterval(182))
+            sessionActive: true, now: start.addingTimeInterval(302))
         #expect(store.isAgentActive)
         store.observeDesktopEncounterActivity(bundleID: "com.anthropic.claudefordesktop", idleSeconds: 60,
-            sessionActive: true, now: start.addingTimeInterval(184))
+            sessionActive: true, now: start.addingTimeInterval(304))
         #expect(!store.isAgentActive)
         let restored = try LocalGameSaveStore(url: url).load()?.snapshot.game
         #expect(restored?.pendingEncounter?.pokemon.id == encounter.pokemon.id)
@@ -65,9 +65,9 @@ struct LocalNotificationRuntimeTests {
         #expect(store.game.encounterXP == 0 && store.game.encounterProgressRemainder == 0)
         #expect(store.isAgentActive)
         for second in stride(from: 126, through: 134, by: 2) { sample(second) }
-        #expect(store.game.encounterXP == 13 && store.game.encounterProgressRemainder == 160)
+        #expect(store.game.encounterXP == 13 && store.game.encounterProgressRemainder == 60)
         sample(136, active: false); sample(138, idle: 60); sample(146)
-        #expect(store.game.encounterXP == 13 && store.game.encounterProgressRemainder == 160)
+        #expect(store.game.encounterXP == 13 && store.game.encounterProgressRemainder == 60)
         for second in stride(from: 150, through: 330, by: 2) {
             store.observeDesktopEncounterActivity(bundleID: "dev.kdrag0n.MacVirt", idleSeconds: 90,
                 sessionActive: true, claudeComputerUseActive: true, now: start.addingTimeInterval(Double(second)))

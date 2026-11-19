@@ -77,3 +77,4 @@
 - [Desktop 에이전트 작업 감지](2026-11-18-desktop-agent-session-activity.md) — 현재 동작은 [성장과 펫 반응](../../domain/progression.md)에 기록했다.
 - [프렌들리숍 상품 설명](2026-11-18-shop-product-descriptions.md) — 현재 동작은 [가방과 프렌들리숍](../../guides/macos-controls.md#가방과-프렌들리숍)에 기록했다.
 - [프렌들리숍 수량 창의 상품 설명](2026-11-18-shop-description-in-quantity-dialogue.md) — 현재 동작은 [가방과 프렌들리숍](../../guides/macos-controls.md#가방과-프렌들리숍)에 기록했다.
+- [로컬 야생 출현 기준 상향](2026-11-19-local-wild-encounter-thresholds.md) — `docs/specs/2026-11-19-local-wild-encounter-thresholds.md`에서 이동. 현재 규칙은 [활동 기반 조우](../../domain/battle/hgss-probability-policy.md#활동-기반-조우-v6)에 기록했다.
