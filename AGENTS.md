@@ -45,6 +45,7 @@ If requirements materially affect architecture, privacy, data migration, or publ
 | `apps/macos/Projects/Domains/Pet/Presentation/Sources/**`                                                                                              | `hgss-ui-layout.md`   |
 | `apps/macos/Projects/Platform/TokenUsageTracking/**`                                                                                                   | `session-activity.md` |
 | `**/localization-*.json`, `**/L10n.swift`                                                                                                              | `localization.md`     |
+| `apps/macos/Projects/Domains/Pet/Presentation/Sources/**`, `**/localization-*.json`, `apps/web/src/app/**`                                             | `ux-writing.md`       |
 
 ## Verification and handoff
 
