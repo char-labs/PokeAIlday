@@ -12,7 +12,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var battleControlGeneration: Int64 = 0
     public internal(set) var encounterNotificationClaimed = false
     public static let maximumPokemonCount = 6
-    public static let maximumMoney = 1_000_000_000
+    public static let maximumMoney = 999_999
     /// HGSS has no separate lead: outside battle the first healthy party member goes out (and is the desktop pet).
     public internal(set) var pokemon: [GamePokemon] = [] { didSet { settleLead() } }
     public internal(set) var pendingCapturedPokemon: GamePokemon?
@@ -20,7 +20,13 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var nicknameOfferID: UUID?
     public internal(set) var storage = PokemonStorage()
     public internal(set) var activeID: UUID?
-    public internal(set) var money = 3_000
+    public internal(set) var money = 3_000 {
+        didSet {
+            if !serverAuthority, activitySyncVersion == 0, money > Self.maximumMoney {
+                money = Self.maximumMoney
+            }
+        }
+    }
     public internal(set) var inventory = Inventory(stacks: [.pokeBall: 5, .potion: 2, .ether: 1])
     public internal(set) var earnedGymBadges: [EarnedGymBadge] = []
     public internal(set) var gymProgress: GymProgress?

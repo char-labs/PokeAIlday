@@ -75,6 +75,29 @@ struct CaptureFlowTests {
         #expect(game.battle == nil)
     }
 
+    @Test func wildCaptureCapsWallet() throws {
+        var game = try game(seed: 1, guaranteed: true)
+        game.money = 999_950
+
+        game.performLocalCommand("capture", item: InventoryItem.pokeBall.rawValue)
+
+        #expect(game.battle == nil)
+        #expect(game.pokemon.count == 2)
+        #expect(game.money == 999_999)
+    }
+
+    @Test func wildVictoryCapsWalletIncludingPayDay() throws {
+        var game = try game(seed: 1)
+        game.money = 999_890
+        game.battle?.wild.hp = 0
+        game.battle?.playerConditions = ["pay-day-money": 150]
+
+        game.finishLocalTurn(now: Date()) { _ in }
+
+        #expect(game.battle == nil)
+        #expect(game.money == 999_999)
+    }
+
     @Test func forcedSwitchAndGymDoNotConsumeBallOrEmitCapture() throws {
         var game = try game(seed: 1)
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])

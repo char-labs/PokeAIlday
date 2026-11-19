@@ -136,6 +136,22 @@ struct LocalSaveSealingTests {
         #expect(try store.decode(Data(json.utf8)).game.inventory.quantity(of: .potion) == 99)
     }
 
+    @Test func existingSaveAndBackupClampWalletToCurrentLimit() throws {
+        let (store, directory) = temporaryStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let game = starterGame()
+        let data = try sealedEdit(game) { $0["money"] = 1_234_567 }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try data.write(to: store.url)
+
+        var expected = game
+        expected.money = 999_999
+        #expect(try store.load()?.snapshot.game == expected)
+        #expect(try store.decodeBackup(data).game == expected)
+        try store.save(expected)
+        #expect(try store.load()?.snapshot.game == expected)
+    }
+
     @Test func sealedEditsBreakingGameRulesAreRejected() throws {
         let (store, directory) = temporaryStore()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -143,6 +159,7 @@ struct LocalSaveSealingTests {
         #expect(try store.decode(sealedEdit(game) { _ in }).game == game)
 
         let edits: [(inout [String: Any]) -> Void] = [
+            { $0["money"] = -1 },
             { $0["inventory"] = ["stacks": ["potion", 100]] },
             { $0["earnedGymBadges"] = [["badge": "cascade", "earnedAt": 0]] },
             { game in

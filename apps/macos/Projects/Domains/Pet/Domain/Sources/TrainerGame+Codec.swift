@@ -31,7 +31,8 @@ extension TrainerGame {
         storage = try values.decodeIfPresent(PokemonStorage.self, forKey: .storage) ?? PokemonStorage()
         nicknameOfferID = try values.decodeIfPresent(UUID.self, forKey: .nicknameOfferID)
         activeID = try values.decodeIfPresent(UUID.self, forKey: .activeID)
-        money = try values.decode(Int.self, forKey: .money)
+        let savedMoney = try values.decode(Int.self, forKey: .money)
+        money = serverAuthority || activitySyncVersion != 0 ? savedMoney : min(savedMoney, Self.maximumMoney)
         let legacyBalls = try values.decodeIfPresent(Int.self, forKey: .balls) ?? 5
         let legacyPotions = try values.decodeIfPresent(Int.self, forKey: .potions) ?? 2
         let legacyEthers = try values.decodeIfPresent(Int.self, forKey: .ethers) ?? 1

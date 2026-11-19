@@ -85,10 +85,10 @@ struct LocalGymPrizeTests {
         #expect(forfeited.inventory.bagItems(in: .technicalMachines).isEmpty)
     }
 
-    @Test func prizeDoesNotOverflowExistingSaveWalletCeiling() throws {
-        var game = try fixture(badge: .boulder, cleared: [], money: 999_999_999)
+    @Test func gymPrizeCapsWallet() throws {
+        var game = try fixture(badge: .boulder, cleared: [], money: 999_950)
         game.performLocalCommand("strike", item: "0")
-        #expect(game.money == 1_000_000_000 && game.earnedGymBadges.count == 1)
+        #expect(game.money == 999_999 && game.earnedGymBadges.count == 1)
     }
 
     @Test func existingBadgesDoNotBackfillAndPayDayRemainsSeparate() throws {
