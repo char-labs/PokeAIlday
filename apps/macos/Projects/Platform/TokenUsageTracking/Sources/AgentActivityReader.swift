@@ -13,6 +13,8 @@ final class AgentActivityReader {
     private static let toolCallLimit: TimeInterval = 11 * 60
     private static let finalUsageGrace: TimeInterval = 5
     private static let maximumRead = 512 * 1024
+    /// Walking every transcript folder is the poll's main cost; between walks only already-recent transcripts are checked.
+    static let folderRescanInterval: TimeInterval = 3
     private static let resumedTurn = "resumed"
     private static let foregroundTurn = "foreground"
     /// Calls that wait for the user's answer (a question or plan approval), not for work.
@@ -31,6 +33,8 @@ final class AgentActivityReader {
     private var claudeUsage: [URL: [String: Int]] = [:]
     private var cumulativeUsage: [URL: Int] = [:]
     private var files: [URL: Session] = [:]
+    private var lastFolderRescan = Date.distantPast
+    private var nextFolderRescan = Date.distantPast
     private let preciseTimestamp: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -81,17 +85,18 @@ final class AgentActivityReader {
     func read(now: Date = Date()) -> AgentActivityObservation {
         lock.withLock {
             let cutoff = max(collectionStartedAt, now.addingTimeInterval(-Self.toolCallLimit))
-            let keys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey]
-            var recent: [URL: Session] = [:]
-            for root in roots + workTranscriptRoots() {
-                guard let entries = FileManager.default.enumerator(at: root, includingPropertiesForKeys: Array(keys),
-                    options: [.skipsHiddenFiles]) else { continue }
-                for case let url as URL in entries where url.pathExtension == "jsonl" {
-                    guard let values = try? url.resourceValues(forKeys: keys), values.isRegularFile == true,
-                          let modifiedAt = values.contentModificationDate, modifiedAt >= cutoff else { continue }
-                    recent[url] = readSession(url, now: now)
+            let candidates: [URL]
+            if now >= nextFolderRescan || now < lastFolderRescan {
+                candidates = recentTranscripts(since: cutoff)
+                lastFolderRescan = now
+                nextFolderRescan = now.addingTimeInterval(Self.folderRescanInterval)
+            } else {
+                candidates = files.keys.filter {
+                    ((try? FileManager.default.attributesOfItem(atPath: $0.path))?[.modificationDate] as? Date).map { $0 >= cutoff } == true
                 }
             }
+            var recent: [URL: Session] = [:]
+            for url in candidates { recent[url] = readSession(url, now: now) }
             files = recent
             let waiting = sessionsWaitingForUser()
             let isActive = recent.contains {
@@ -99,6 +104,21 @@ final class AgentActivityReader {
             }
             return AgentActivityObservation(isActive: isActive, confirmedTokens: confirmedTokens)
         }
+    }
+
+    private func recentTranscripts(since cutoff: Date) -> [URL] {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey]
+        var urls: [URL] = []
+        for root in roots + workTranscriptRoots() {
+            guard let entries = FileManager.default.enumerator(at: root, includingPropertiesForKeys: Array(keys),
+                options: [.skipsHiddenFiles]) else { continue }
+            for case let url as URL in entries where url.pathExtension == "jsonl" {
+                guard let values = try? url.resourceValues(forKeys: keys), values.isRegularFile == true,
+                      let modifiedAt = values.contentModificationDate, modifiedAt >= cutoff else { continue }
+                urls.append(url)
+            }
+        }
+        return urls
     }
 
     private func workTranscriptRoots() -> [URL] {
