@@ -73,6 +73,22 @@ References: [instruction imports](https://code.claude.com/docs/en/memory),
 [skill locations and symlinks](https://code.claude.com/docs/en/skills),
 [agent configuration](https://code.claude.com/docs/en/sub-agents).
 
+## Obsidian harness for Claude Code and Codex
+
+The owner keeps the harness (rules, skills, the `ui-qa` agent) in the `PokeAIlday/` folder at the root of the Obsidian vault, by default `~/Documents/Obsidian Vault/PokeAIlday/`. It is tooling, so it is not committed; specs, plans and current contracts stay in `docs/`. `make harness-sync` (also run by `make claude-setup`) runs `scripts/link-harness.py`, which is idempotent, keeps existing shared-skill links, replaces dead links (for example after the vault moved), and does nothing without the vault.
+
+On another PC: sync the vault with Obsidian Sync, clone the repository, run `make harness-sync`. If the vault is not at the default path, the script looks up the vaults registered in Obsidian (`~/Library/Application Support/obsidian/obsidian.json`); otherwise set `POKEAILDAY_HARNESS_VAULT=/path/to/PokeAIlday`. Skills and Claude agents are links, so vault edits reach them at once; rules are copies and Codex agents are generated, so rerun `make harness-sync` after editing either.
+
+| Layer                                                          | Claude Code                                                                                                                                              | Codex                                                                                                                                                                                                                  |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared instructions                                            | `CLAUDE.md` imports `AGENTS.md`                                                                                                                          | reads `AGENTS.md`                                                                                                                                                                                                      |
+| Rules (`rules/*.md`, `paths` frontmatter)                      | copied to `.claude/rules/`; path rules load when a matching file is read or edited. Rules linked from outside the project are not loaded, hence the copy | no rules folder: the `AGENTS.md` "Local harness" table points to `.agents/rules/` (a link)                                                                                                                             |
+| Skills (`skills/<name>/SKILL.md`, `name` + `description` only) | `.claude/skills/<name>` link                                                                                                                             | `.agents/skills/<name>` link                                                                                                                                                                                           |
+| Agents (`agents/<name>.md`)                                    | `.claude/agents/<name>.md` link                                                                                                                          | `.codex/agents/<name>.toml` generated with the same name, description and instructions; Codex uses its default model with `model_reasoning_effort = "medium"`. Project `.codex/` layers load only for trusted projects |
+| References (`references/*.md`) | read by path through the `.agents/references/` link | same link |
+
+Writing rules, the evaluation prompts to rerun in both tools after a harness change, and the reasons for each repeated-fix rule are in the vault `README.md`. Sources checked 2026-11-19: Claude Code [memory](https://code.claude.com/docs/en/memory), [skills](https://code.claude.com/docs/en/skills), [sub-agents](https://code.claude.com/docs/en/sub-agents); Codex [AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md), [skills](https://learn.chatgpt.com/docs/build-skills), [subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents). [Change spec](../specs/2026-11-19-harness-vault-and-ui-check.md).
+
 ## Request flow
 
 1. Classify the request as question/review, small change, multi-step behavior, visual work, or release/deployment.
@@ -112,6 +128,9 @@ git config --local --unset core.hooksPath
 - `make api-test`: Kotlin API tests.
 - `make macos-test`: Tuist generation and macOS domain tests.
 - `make check`: all non-macOS checks.
+- `make ui-check`: render and geometry tests for the macOS UI files changed since `origin/main` (and in the working tree) only; lists the PNGs it wrote in `apps/macos/build/ui-check/png.txt`. About 30 seconds for a menu change with a warm build.
+- `python3 scripts/release-preflight.py`: before a release, checks the private-assets pin and restored copies, `POKEAILDAY_UPDATES_ENABLED = YES`, what's-new notes with English text for `MARKETING_VERSION`, and a clean tree.
+- `make web-deploy`: owner-only production deploy of the web (local build with private artwork, Vercel prebuilt), then checks both domains serve the committed `latest.json` and the vercel.app root redirects. Run only when asked; pushing to main does not deploy.
 
 Run only the checks relevant to the change unless the request asks for broader verification. Do not represent an unrun platform check as passing.
 

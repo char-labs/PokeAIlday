@@ -30,6 +30,11 @@ __pycache__/
 
 # User-owned shared skills exposed by make claude-setup.
 /.claude/skills/
+# Harness installed from the Obsidian vault by make claude-setup.
+/.claude/agents/
+/.claude/rules/
+/.agents/
+/.codex/
 
 # Private release tooling, signing material and local Xcode settings.
 /apps/macos/scripts/local-save-key.swift

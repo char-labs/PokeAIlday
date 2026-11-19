@@ -24,5 +24,8 @@ for source_root in "$HOME/.agents/skills" "$HOME/.codex/skills"; do
   done
 done
 
+# The owner's harness (skills, agents, rules) lives in the Obsidian vault; absent elsewhere.
+python3 "$ROOT_DIRECTORY/scripts/link-harness.py"
+
 printf '\nRestart Claude Code in this checkout; check /memory, /skills and /agents.\n'
 printf 'Only skill files are linked. Plugin tools and agents require Claude-native installation.\n'

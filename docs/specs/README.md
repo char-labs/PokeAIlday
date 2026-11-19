@@ -6,6 +6,7 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [2026-11-19-harness-vault-and-ui-check.md](2026-11-19-harness-vault-and-ui-check.md) — Verified(실제 배포·ui-qa 실사용 미확인) — 2026-11-19 사용자 요청: Obsidian 하네스(Claude Code·Codex), 빠른 UI 검사, 릴리스 점검.
 - [2026-11-18-launch-at-login.md](2026-11-18-launch-at-login.md) — Implemented; 릴리즈 빌드 실제 확인 남음 — 2026-11-18 사용자 결정: 스타터 선택 직후 묻지 않고 로그인 항목에 등록하고 이벤트 기록.
 - [2026-11-18-hgss-residual-effect-animation.md](2026-11-18-hgss-residual-effect-animation.md) — Implemented; 실제 앱 조작 확인 남음 — 2026-11-18 사용자 요청: 씨뿌리기 등 턴 끝 효과의 애니메이션과 HP 변화를 원작대로.
 - [2026-11-18-party-lead-is-first-slot.md](2026-11-18-party-lead-is-first-slot.md) — Implemented; 실제 앱 조작 확인 남음 — 2026-11-18 사용자 피드백(배틀 교체 뒤 대표가 바뀜)과 B안 선택: 파티 1번 칸이 대표.

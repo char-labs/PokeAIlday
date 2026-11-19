@@ -76,6 +76,19 @@ Agent workflow and optional local Git hooks are documented in
 Run `make harness-setup` to enable the non-mutating pre-commit checks in this
 checkout; CI remains responsible for builds and tests.
 
+The owner's agent harness (rules, skills and the `ui-qa` agent for Claude Code
+and Codex) lives outside the repository in the Obsidian vault folder
+`PokeAIlday/`. To sync it on a machine:
+
+1. Sync the Obsidian vault (Obsidian Sync) so `PokeAIlday/` is present.
+2. Run `make harness-sync` (or `make claude-setup` to also link shared skills).
+   If the vault is not at `~/Documents/Obsidian Vault`, the script looks it up in
+   Obsidian's vault list; otherwise set
+   `POKEAILDAY_HARNESS_VAULT=/path/to/PokeAIlday`.
+3. Rerun `make harness-sync` after editing or adding rules, skills or agents.
+
+Without the vault the command prints one line and does nothing.
+
 If macOS tools are pointed at Command Line Tools instead of the installed
 Xcode app, run Make targets as-is: the repository defaults `DEVELOPER_DIR` to
 `/Applications/Xcode.app/Contents/Developer` without changing global

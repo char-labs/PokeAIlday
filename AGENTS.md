@@ -35,6 +35,17 @@ If requirements materially affect architecture, privacy, data migration, or publ
 - Never allow a hook to rewrite or discard user changes. Do not run destructive cleanup commands.
 - Do not commit, push, publish, or deploy unless the user explicitly asks. A request to push authorizes the necessary commit and push for the requested work.
 
+## Local harness (optional)
+
+`make harness-sync` (also part of `make claude-setup`) installs the owner's harness from the Obsidian vault folder `PokeAIlday/` when it exists: skills in `.claude/skills/` and `.agents/skills/`, the `ui-qa` agent in `.claude/agents/` and `.codex/agents/`, and rules. HeartGold source maps are linked at `.agents/references/`. Claude Code loads `.claude/rules/` itself. Other agents: before editing these paths, read the matching rule in `.agents/rules/`; skip this when the folder is absent. Repository contracts win over a rule that disagrees.
+
+| Path                                                                                                                                                   | Rule                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
+| `apps/macos/Projects/Platform/DesktopPetWindow/**`; Presentation `PetView`, `PixelGamePanelPresenter`, `PetDisplayPreferences`, `HGSSFieldExclamation` | `pet-window.md`       |
+| `apps/macos/Projects/Domains/Pet/Presentation/Sources/**`                                                                                              | `hgss-ui-layout.md`   |
+| `apps/macos/Projects/Platform/TokenUsageTracking/**`                                                                                                   | `session-activity.md` |
+| `**/localization-*.json`, `**/L10n.swift`                                                                                                              | `localization.md`     |
+
 ## Verification and handoff
 
 - Do not claim checks passed unless they were run and passed. Report skipped checks and environmental blockers explicitly.
