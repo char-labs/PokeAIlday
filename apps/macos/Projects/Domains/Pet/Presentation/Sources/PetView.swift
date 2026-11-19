@@ -116,6 +116,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     /// HGSS reopens the move list on the move last used by that Pokémon.
     @State var lastBattleMove: [UUID: Int] = [:]
     @State var shopNotice: String?
+    /// Bumped on each menu entry so screen-owned state (cursor, page, open prompt) starts over.
+    @State var screenEntry = 0
     @State var learnedMoveNotice: [String] = []
     @State var deferredLearningID: Int?
     @State var evolutionKeyMonitor: Any?
@@ -297,6 +299,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         partyBackSelected = false
         bagRecoveryOnly = false
         battleCursor = 0
+        // Every menu entry opens the screen fresh, even when it is the screen that was already open.
+        storeCategory = .balls; bagCategory = .medicine; shopNotice = nil
+        showsBattleInvitations = false
+        accountPanel.showsDeviceSessions = false; accountPanel.accountConfirmation = nil
+        closePartyFlow(); selectedPartyID = store.game.activeID
+        battleMenu = "main"
+        screenEntry += 1
         destination = target
         showsMainMenu = false
     }

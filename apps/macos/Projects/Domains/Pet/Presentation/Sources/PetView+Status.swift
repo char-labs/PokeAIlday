@@ -91,7 +91,7 @@ extension PetView {
                     recoverySelection(item).frame(width: 512, height: 384)
                 }
             } else if usesStorageCanvas {
-                storageContent
+                storageContent.id(screenEntry)
             } else if usesSummaryCanvas {
                 partyContent
             } else if usesStarterCanvas {
@@ -99,7 +99,7 @@ extension PetView {
             } else if usesItemCanvas || usesBattleCanvas {
                 Group {
                     if usesBattleCanvas { battleContent }
-                    else if destination == .bag { bagContent } else { storeContent }
+                    else if destination == .bag { bagContent.id(screenEntry) } else { storeContent.id(screenEntry) }
                 }
                 .overlay(alignment: .topTrailing) {
                     if !usesBattleCanvas {
