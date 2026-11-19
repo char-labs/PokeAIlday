@@ -1,4 +1,8 @@
 {
+ "야생 포켓몬이 토큰 40,000개를 쓰거나 5분 동안 활동하면 나타나요.": "A wild Pokémon now appears after 40,000 tokens or 5 minutes of activity.",
+ "배틀이 끝나면 메인 메뉴로 돌아가요.": "The main menu opens when a battle ends.",
+ "야생 배틀의 교체 화면에서 기권 대신 도망치기를 고를 수 있어요.": "The wild-battle switch screen now offers Run instead of Forfeit.",
+ "배틀 대사가 반복되던 문제와 배틀 뒤 메뉴 위치가 바뀌던 문제를 고쳤어요.": "Fixed repeated battle lines and the menu moving after a battle.",
  "메뉴 버튼과 제목의 아이콘·글자 간격을 고르게 맞추고 아이콘을 가운데에 놓았어요.": "Menu buttons and headings now space their icon and text evenly, with the icon centred.",
  "Mac을 다시 켜거나 로그인하면 펫이 자동으로 함께 켜져요.": "Your pet now starts automatically when you turn on or log in to your Mac.",
  "씨뿌리기·독·화상 같은 턴 끝 효과가 원작처럼 애니메이션과 체력 변화로 보여요.": "End-of-turn effects such as Leech Seed, poison and burns now play their animation and HP change as in the original.",
