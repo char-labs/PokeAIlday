@@ -26,9 +26,9 @@ struct LocalDefeatTests {
     }
     @Test func moneyLossMatchesEveryBadgeFactorAndCapsWallet() {
         for (badges, factor) in [2,4,6,9,12,16,20,25,30].enumerated() {
-            #expect(LocalDefeatPolicy.moneyLoss(highestLevel: 42, badges: badges, money: 999999) == 42 * 4 * factor)
+            #expect(LocalDefeatPolicy.moneyLoss(highestLevel: 42, badges: badges, money: 999999) == 42 * 8 * factor)
         }
-        #expect(LocalDefeatPolicy.moneyLoss(highestLevel: 42, badges: 16, money: 999999) == 42 * 120)
+        #expect(LocalDefeatPolicy.moneyLoss(highestLevel: 42, badges: 16, money: 999999) == 42 * 240)
         #expect(LocalDefeatPolicy.moneyLoss(highestLevel: 100, badges: 8, money: 19) == 19)
         #expect(LocalDefeatPolicy.moneyLoss(highestLevel: 100, badges: 8, money: 0) == 0)
     }
@@ -42,7 +42,7 @@ struct LocalDefeatTests {
             var pages: [LocalBattleStep] = []
             trainer.performLocalCommand("strike", item: "0") { pages.append($0) }
             #expect(trainer.battle == nil && trainer.pendingEncounter == nil)
-            #expect(trainer.money == 4600)
+            #expect(trainer.money == 4200)
             #expect(trainer.inventory == inventory && trainer.earnedGymBadges.isEmpty)
             #expect(trainer.pokemon.allSatisfy { $0.hp == $0.maxHP && $0.status == nil && $0.battleSubstitute != true && $0.moves.allSatisfy { $0.pp == $0.maxPP } })
             #expect(trainer.pokemon.map(\.progression) == [active.progression, bench.progression])
@@ -88,7 +88,7 @@ struct LocalDefeatTests {
         var pages: [LocalBattleStep] = []
         trainer.performLocalCommand("strike", item: "0") { pages.append($0) }
         #expect(trainer.battle == nil && trainer.earnedGymBadges.isEmpty)
-        #expect(trainer.money == 4200)
+        #expect(trainer.money == 3400)
         #expect(pages.contains { $0.message.contains("공격의 반동") })
         #expect(pages.contains { $0.defeatStage == .blackout })
         #expect(!pages.contains { $0.experienceAward != nil || $0.pokemonTransition != nil })
