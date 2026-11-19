@@ -1,6 +1,6 @@
 # Change spec: macOS 앱 구조 단계적 리팩토링
 
-Status: Implementing — 1단계 구현 완료, 관문 측정 남음
+Status: Implementing — 1·2·3단계 구현 완료, 조용한 환경 재측정 남음
 Owner: char-yb
 Approval: 2026-11-19 사용자 요청. 기능 단위 분리(A)를 먼저 하고, 필요할 때만 경계 추상화(B)와 기능별 리듀서(C)를 단계적으로 얹는다.
 Current contract: [macOS 상태·표시·자원 수명](../architecture/macos-runtime.md), [타입 있는 게임 상태](../architecture/typed-game-state.md), [모노레포](../architecture/monorepo.md)
@@ -127,6 +127,6 @@ B와 C는 둘 다 "명령을 받아 상태를 바꾸는 계층"을 정의하므�
 ## Evidence and completion
 
 - Targeted checks and acceptance evidence: 단계별 관문 측정 기록(`docs/qa/`), 골든 세이브 테스트, PetDomain·앱 런타임 테스트, `make ui-check`.
-- Verification scope/date and skipped checks: 2026-11-19 1단계 구현(커밋 `414932d`..`c268924`). 크기 관문 중 전체 줄 수는 +0.44%로 미달, 파일 길이·`public` 수·골든 테스트는 통과. 실행 중 CPU·메모리·body 횟수 측정은 남음([QA](../qa/2026-11-19-macos-refactor-baseline.md)).
+- Verification scope/date and skipped checks: 2026-11-19 1단계(`414932d`..`c268924`), 2단계(`320a064`), 3단계(`659de86`). 매 단계 PetDomain·PetPresentation·`GameSyncClientTests`·앱 빌드·`make ui-check` 통과. 전체 줄 수 관문은 미달(1단계 +0.44%, 2단계 +7줄, 3단계 +113줄: `GameCommand`의 이름·서버 필드 표). 실행 중 측정은 메모리 비슷하거나 개선, CPU는 배경 부하로 판정 불가([QA](../qa/2026-11-19-macos-refactor-baseline.md)). body 횟수·Hitches는 재지 않았다.
 - Current contracts/tests/ADR/QA updated: 1단계 완료 시 `macos-runtime.md`의 책임 절을 새 타입 기준으로 갱신.
-- Unresolved follow-ups: 2·3단계 진입 여부는 1단계 관문에서 결정.
+- Unresolved follow-ups: 조용한 환경에서 CPU 재측정, 에이전트 작업 중 펫 CPU(10~16%) 원인 조사.

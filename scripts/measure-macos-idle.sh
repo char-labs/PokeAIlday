@@ -1,6 +1,6 @@
 #!/bin/sh
 # Samples CPU and memory of a running PokeAIlday process every 10 seconds.
-# usage: scripts/measure-macos-idle.sh <minutes> <out.csv> [process-name]
+# usage: scripts/measure-macos-idle.sh <minutes> <out.csv> [process-name | pid]
 # Writes CSV rows (unix time, cpu %, rss KB, footprint KB) and prints the average and maximum.
 set -eu
 
@@ -12,10 +12,13 @@ interval=10
 case "$minutes" in
     '' | *[!0-9]* | 0) echo "minutes must be a positive integer" >&2; exit 2 ;;
 esac
-[ -n "$out" ] || { echo "usage: $0 <minutes> <out.csv> [process-name]" >&2; exit 2; }
+[ -n "$out" ] || { echo "usage: $0 <minutes> <out.csv> [process-name | pid]" >&2; exit 2; }
 
-pid=$(pgrep -x "$name" | head -1 || true)
-[ -n "$pid" ] || { echo "no running process named $name" >&2; exit 1; }
+case "$name" in
+    *[!0-9]*) pid=$(pgrep -x "$name" | head -1 || true) ;;
+    *) pid=$name ;;
+esac
+[ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || { echo "no running process $name" >&2; exit 1; }
 
 echo "time,cpu_percent,rss_kb,footprint_kb" > "$out"
 samples=$((minutes * 60 / interval))

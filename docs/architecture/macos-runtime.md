@@ -6,9 +6,13 @@
 
 ## v0.1.0 로컬 전용 실행 (2026-11-06)
 
-`TokenUsageStore.isLocalOnly`는 현재 true다. 온라인 코드는 보존하되 `GameSyncClient`를
-지연 생성하고 로컬 실행에서는 초기화하지 않는다. OAuth, outbox, 공유 활동, PvP polling,
+앱은 오프라인으로만 실행한다. 온라인 경로(계정·동기화·서버 배틀·PvP·활동 outbox)는 `OnlineGameSession`에
+보존하되 아무도 만들지 않으므로 `TokenUsageStore.onlineSession`은 항상 nil이고 `isLocalOnly`는 그 판정이다.
+`GameSyncClient`도 세션 안에서만 만든다. OAuth, outbox, 공유 활동, PvP polling,
 서버 정책 다운로드와 자동 업데이트 API도 실행하지 않는다. 계정 화면 대신 저장·설정을 표시한다.
+두 경로가 있는 Store 메서드는 세션이 있으면 먼저 넘기고 로컬 본문만 남긴다. 화면은 온라인 상태를
+`TokenUsageViewState.online`(`OnlineViewState`)으로 읽고 `store.online == nil`로 로컬을 판정한다.
+온라인 개발은 서버 배포 뒤 따로 시작한다.
 
 별도 `Application Support/PokeAIlday/local-v1/game.json`을 사용한다. 기존 UserDefaults의
 `trainer-game`, 온라인 세션 키체인, outbox와 서버 저장은 읽거나 변경하지 않는다. 개발/QA 번들 ID는
@@ -43,6 +47,7 @@
   로컬 필드/전투 도구 사용은 같은 회복 효과를 재사용하고 전투의 상대 턴은 기존 경로에서 실행한다.
   `TrainerGame.swift`에는 저장 상태·성장·파티 규칙을 두고, 코덱·도구·로컬 조우·로컬 배틀 명령·턴·PC 보관함은
   `TrainerGame+Codec`, `+Items`, `+LocalEncounter`, `+LocalBattleCommand`, `+LocalBattleTurn`, `+Storage`에 있다.
+  게임 명령은 `GameCommand` enum으로 주고받는다(`performLocalCommand`, Store의 `performGameCommand`). 분석 값·DEBUG 로그·서버 요청은 `GameCommand.name`과 서버 필드로 이전 문자열을 그대로 쓴다.
   조우 게이지 계산은 `EncounterGauge`가 맡는다. 세이브 호환은 `SaveCompatibilityTests`의 골든 fixture가 고정한다.
 - `GameSyncClient`는 인증·동기화와 명령의 순서를 유지한다. DTO, JSON 값, 키체인 접근은
   `GameSyncPayloads`, `JSONValue`, `Keychain`으로 분리한다. HTTP 응답 처리는 공유하지만
