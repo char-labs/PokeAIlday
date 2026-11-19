@@ -7,6 +7,9 @@ import PetDomain
 import PetPresentation
 import TokenUsageTracking
 import GameNotifications
+#if DEBUG
+import OSLog
+#endif
 
 @MainActor
 final class TokenUsageStore: TokenUsageViewState {
@@ -166,6 +169,9 @@ final class TokenUsageStore: TokenUsageViewState {
     private let analytics: any AnalyticsRecorder
     private var displayTracker = AnalyticsDisplayTracker(game: TrainerGame())
     private static let battleCommands: Set<String> = ["strike", "capture", "runAway", "useItem", "switchGym", "forfeitGym"]
+#if DEBUG
+    private static let localBattleLogger = Logger(subsystem: "com.pokeailday.macos", category: "LocalBattle")
+#endif
 
     func recordAppEvent(_ event: AnalyticsEvent) { analytics.record(event) }
     func recordDisplay(_ display: AnalyticsDisplay) {
@@ -1001,7 +1007,14 @@ final class TokenUsageStore: TokenUsageViewState {
 
     private func performGameCommand(_ action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil, quantity: Int = 1) {
         if isLocalOnly {
-            guard localBattleSteps.isEmpty else { return }
+            guard localBattleSteps.isEmpty else {
+#if DEBUG
+                if Self.battleCommands.contains(action) {
+                    Self.localBattleLogger.notice("command=\(action, privacy: .public) result=blockedByDialogue")
+                }
+#endif
+                return
+            }
             let before = game
             var steps: [LocalBattleStep] = []
             let result = changeLocal({ $0.performLocalCommand(action, item: item, pokemonID: pokemonID, moveSlot: moveSlot, quantity: quantity, onStep: { steps.append($0) }) },
@@ -1042,6 +1055,14 @@ final class TokenUsageStore: TokenUsageViewState {
                     ])
                 }
             }
+#if DEBUG
+            if before.battle != nil, Self.battleCommands.contains(action) {
+                let moves = result == .saved ? steps.compactMap { step in
+                    step.move?.moveId.map { "\(step.playerActs ? "player" : "opponent"):\($0)" }
+                }.joined(separator: ",") : ""
+                Self.localBattleLogger.notice("command=\(action, privacy: .public) result=\(String(describing: result), privacy: .public) switched=\(before.activeID != self.game.activeID) hpBefore=\(before.active?.hp ?? -1) hpAfter=\(self.game.active?.hp ?? -1) moves=\(moves, privacy: .public)")
+            }
+#endif
             battleFeedback = ["startGym", "strike", "capture", "runAway", "forfeitGym", "switchGym"].contains(action) && !game.message.isEmpty ? game.message : nil
             if action == "startGym" { gymEntranceOpponentID = game.battle?.wild.id }
             if action == "useItem", let item, let value = InventoryItem(rawValue: item) {

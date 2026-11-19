@@ -828,10 +828,12 @@ extension TrainerGame {
             current.log = L10n.t("{pokemon}, 나와라!", ["pokemon": PokemonDisplayName.name(of: pokemon[index])])
             onStep(.init(player:pokemon[index],opponent:current.wild,message:current.log,gymID:current.gym?.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: true, ball: pokemon[index].captureBall ?? .pokeBall)))
             applyLocalEntry(to:index,in:&current,onStep:onStep)
-            if pokemon[index].hp > 0, !forced || batonPass && !batonOpponentActed {
-                current.log = ""
-                if pursuitIntercepted { LocalCombat.finishSwitchTurn(player: &pokemon[index], battle: &current, onStep: onStep) }
-                else { LocalCombat.opponentTurn(player: &pokemon[index], battle: &current, continuingTurn:batonPass, playerJustSwitched:true, onStep: onStep) }
+            if pokemon[index].hp > 0, !forced || batonPass {
+                if pursuitIntercepted || (batonPass && batonOpponentActed) {
+                    LocalCombat.finishSwitchTurn(player: &pokemon[index], battle: &current, onStep: onStep)
+                } else {
+                    LocalCombat.opponentTurn(player: &pokemon[index], battle: &current, continuingTurn: batonPass, playerJustSwitched: true, onStep: onStep)
+                }
             }
             battle = current; finishLocalTurn(now: now, onStep: onStep)
         case "forfeitGym", "runAway":
@@ -901,7 +903,6 @@ extension TrainerGame {
                 for index in pokemon.indices { LocalAbilityLifecycle.pickup(&pokemon[index], random: &pickupRandom) }
                 battle = nil; lastResolvedAt = now; message = outcome
             } else {
-                current.log = "" // Outcome already emitted; opponentTurn must not announce it again.
                 prepareLocalBattleContext(&current)
                 LocalCombat.opponentTurn(player: &pokemon[index], battle: &current, onStep: onStep)
                 battle = current; finishLocalTurn(now: now, onStep: onStep)
@@ -921,7 +922,7 @@ extension TrainerGame {
             } else { guard applyRecoveryItem(value, to: index, moveSlot: moveSlot) else { return } }
             message = L10n.t("{pokemon}에게 {item|을/를} 사용했다!", ["pokemon": PokemonDisplayName.name(of: pokemon[index]), "item": value.displayName])
             if var current = battle, let activeIndex = pokemon.firstIndex(where: { $0.id == activeID }) {
-                current.log = message
+                onStep(.init(player: pokemon[activeIndex], opponent: current.wild, message: message, gymID: current.gym?.gymId))
                 prepareLocalBattleContext(&current)
                 LocalCombat.opponentTurn(player: &pokemon[activeIndex], battle: &current, onStep: onStep)
                 battle = current; finishLocalTurn(now: now, onStep: onStep)
@@ -977,7 +978,6 @@ extension TrainerGame {
 
     private mutating func switchLocalOpponent(in current: inout BattleState, to replacement: Int, playerIndex: Int, playerSlot: Int?, onStep: (LocalBattleStep) -> Void) {
         guard var gym = current.gym else { return }
-        current.log = ""
         let pursuit = playerSlot.map { pokemon[playerIndex].moves[$0].moveId == 228 } ?? false
         if pursuit {
             LocalCombat.playerTurnWhileOpponentSwitches(player: &pokemon[playerIndex], battle: &current, slot: playerSlot, intercepts: true, onStep: onStep)
@@ -1172,11 +1172,12 @@ extension TrainerGame {
             message = L10n.t("배틀을 마쳤다!"); return true
         }
         var random = LocalBattleRandom(state: current.localRandomState ?? 0)
+        // The move already announced the forced switch. The exit steps only play the transition.
         if playerForced {
             let choices = pokemon.indices.filter { pokemon[$0].hp > 0 && pokemon[$0].id != activeID }
             guard !choices.isEmpty else { return false }
             if let outgoing = active, outgoing.hp > 0 {
-                onStep(.init(player: outgoing, opponent: current.wild, message: current.log.components(separatedBy: "\n").last ?? "", gymID: current.gym?.gymId,
+                onStep(.init(player: outgoing, opponent: current.wild, message: "", gymID: current.gym?.gymId,
                     pokemonTransition: .init(kind: .forcedExit, isPlayer: true)))
             }
             if let old = pokemon.firstIndex(where: { $0.id == activeID }) { pokemon[old].restoreTemporaryBattleForm() }
@@ -1192,7 +1193,7 @@ extension TrainerGame {
             guard !choices.isEmpty else { return false }
             let index = choices[random.next(choices.count)]
             if !opponentBaton, let active, current.wild.hp > 0 {
-                onStep(.init(player: active, opponent: current.wild, message: current.log.components(separatedBy: "\n").last ?? "", gymID: gym.gymId,
+                onStep(.init(player: active, opponent: current.wild, message: "", gymID: gym.gymId,
                     pokemonTransition: .init(kind: .forcedExit, isPlayer: false)))
             }
             current.wild.restoreTemporaryBattleForm()

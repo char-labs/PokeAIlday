@@ -181,11 +181,14 @@ struct LocalOpponentStrategyTests {
         LocalCombat.planOpponent(in: &chargeBattle, lead: target, party: [target], seed: 8)
         LocalCombat.opponentTurn(player: &target, battle: &chargeBattle)
         #expect(chargeBattle.opponentConditions?["charging-move"] == 76 && chargeBattle.wild.moves[0].pp == 0)
+        let chargingDialogue = chargeBattle.log
         let originalHP = target.hp
         steps.removeAll()
         LocalCombat.opponentTurn(player: &target, battle: &chargeBattle) { steps.append($0) }
         let release = try #require(steps.first { $0.move != nil })
         #expect(release.move?.moveId == 76 && release.animationVariant == 1)
+        #expect(!steps.contains { $0.message == chargingDialogue })
+        #expect(steps.filter { $0.move != nil }.count == 1)
         #expect(target.hp < originalHP && chargeBattle.wild.moves[0].pp == 0)
     }
 

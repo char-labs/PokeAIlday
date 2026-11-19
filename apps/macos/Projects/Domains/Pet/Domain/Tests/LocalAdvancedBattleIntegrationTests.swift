@@ -155,6 +155,73 @@ struct LocalAdvancedBattleIntegrationTests {
         #expect(trainer.activeID == player.id)
     }
 
+    @Test(arguments: [18, 46], [false, true])
+    func forcedSwitchAnnouncesTheResultOnlyOnce(move: Int, playerUsesMove: Bool) throws {
+        let player = try pokemon("Snorlax", moves: [playerUsesMove ? move : 150])
+        let opponent = try pokemon("Snorlax", moves: [playerUsesMove ? 150 : move])
+        let playerBench = try pokemon("Bulbasaur", moves: [150])
+        let opponentBench = try pokemon("Squirtle", moves: [150])
+        var current = battle(opponent)
+        current.gym = .init(gymId: "boulder", remainingOpponents: [opponentBench], opponentCount: 2)
+        var trainer = try game([player, playerBench], battle: current)
+        var steps: [LocalBattleStep] = []
+        trainer.performLocalCommand("strike", item: "0") { steps.append($0) }
+        let target = playerUsesMove ? opponent : player
+        let result = L10n.t("{name|은/는} 날려졌다!", ["name": PokemonDisplayName.name(of: target)])
+        #expect(steps.filter { $0.message == result }.count == 1)
+        #expect(steps.filter { $0.move?.moveId == move }.count == 1)
+        let transitions = steps.compactMap(\.pokemonTransition)
+        #expect(transitions.map(\.kind) == [.forcedExit, .sendOut])
+        #expect(transitions.allSatisfy { $0.isPlayer != playerUsesMove })
+        #expect(trainer.activeID == (playerUsesMove ? player.id : playerBench.id))
+        #expect(trainer.battle?.wild.id == (playerUsesMove ? opponentBench.id : opponent.id))
+    }
+
+    @Test func slowBatonPassFinishesResidualsWithoutRepeatingTheOpponentMove() throws {
+        let player = try pokemon("Snorlax", moves: [226])
+        let opponent = try pokemon("Jolteon", moves: [98])
+        var bench = try pokemon("Bulbasaur", moves: [150])
+        bench.status = .poison
+        var current = battle(opponent)
+        current.weather = .init(kind: "rain", remainingTurns: 5)
+        var trainer = try game([player, bench], battle: current)
+        trainer.performLocalCommand("strike", item: "0")
+        try #require(trainer.battle?.pendingPlayerSwitch == "baton-pass")
+        #expect(trainer.battle?.opponentConditions?["acted"] == 1)
+        #expect(trainer.battle?.weather?.remainingTurns == 5)
+        let opponentPP = trainer.battle?.wild.moves[0].pp
+        var steps: [LocalBattleStep] = []
+        trainer.performLocalCommand("switchGym", pokemonID: bench.id) { steps.append($0) }
+        #expect(trainer.activeID == bench.id)
+        #expect(trainer.battle?.weather?.remainingTurns == 4)
+        #expect(trainer.active?.hp == bench.hp - max(1, bench.maxHP / 8))
+        #expect(trainer.battle?.wild.moves[0].pp == opponentPP)
+        #expect(steps.allSatisfy { $0.move == nil })
+    }
+
+    @Test func recoveryItemAnnouncesTheItemBeforeTheOnlyOpponentMove() throws {
+        var player = try pokemon("Snorlax", moves: [33])
+        player.hp -= 20
+        let opponent = try pokemon("Jolteon", moves: [55])
+        var current = battle(opponent)
+        current.log = "Previous turn summary"
+        var trainer = try game([player], battle: current)
+        let potions = trainer.inventory.quantity(of: .potion)
+        var steps: [LocalBattleStep] = []
+        trainer.performLocalCommand("useItem", item: "potion") { steps.append($0) }
+        let itemMessage = L10n.t("{pokemon}에게 {item|을/를} 사용했다!", [
+            "pokemon": PokemonDisplayName.name(of: player), "item": InventoryItem.potion.displayName
+        ])
+        #expect(steps.first?.message == itemMessage)
+        #expect(steps.filter { $0.message == itemMessage }.count == 1)
+        #expect(!steps.contains { $0.message == current.log })
+        #expect(steps.compactMap { $0.move?.moveId } == [55])
+        #expect(steps.filter { $0.move != nil }.allSatisfy { !$0.playerActs })
+        #expect(trainer.inventory.quantity(of: .potion) == potions - 1)
+        #expect(trainer.active?.moves[0].pp == player.moves[0].pp)
+        #expect(trainer.battle?.wild.moves[0].pp == opponent.moves[0].pp - 1)
+    }
+
     @Test func aromatherapyCuresBenchedPokemonThroughTrainerGame() throws {
         let player = try pokemon(moves: [312])
         var bench = try pokemon("Bulbasaur", moves: [150])

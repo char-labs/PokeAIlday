@@ -1096,7 +1096,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             guard let first = selectable.first else { return true }
             if !selectable.contains(battleCursor) { battleCursor = first }
             if key == .confirm {
-                store.switchGym(to: members[battleCursor].id); battleMenu = "main"; battleCursor = 0
+                switchBattlePokemon(to: members[battleCursor].id)
             } else {
                 switch key {
                 case .up, .down, .left, .right, .number:
@@ -1182,8 +1182,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         return enabled.contains(battleCursor) ? battleCursor : enabled.first ?? 0
     }
 
+    private var canSubmitBattleInput: Bool {
+        destination == .battle && !showsMainMenu && !isBattlePlaying && !store.gameCommandInFlight
+            && !store.battleControlledElsewhere && store.game.battle != nil
+    }
+
     private func selectBattleFight(_ pet: GamePokemon) {
-        guard !isBattlePlaying, !store.gameCommandInFlight else { return }
+        guard canSubmitBattleInput, battleMenu == "main", store.game.activeID == pet.id,
+              store.game.battle?.awaitsPlayerSwitch != true else { return }
         if store.isLocalOnly, let action = LocalBattleFightPolicy.forcedAction(player: pet, battle: store.game.battle) {
             battleMenu = "main"; battleCursor = 0
             switch action {
@@ -1196,8 +1202,17 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     private func useBattleMove(_ pet: GamePokemon, at slot: Int) {
+        guard canSubmitBattleInput, battleMenu == "moves", store.game.activeID == pet.id,
+              store.game.battle?.awaitsPlayerSwitch != true else { return }
         if slot >= 0 { lastBattleMove[pet.id] = slot }
         store.useMove(at: slot)
+    }
+
+    private func switchBattlePokemon(to id: UUID) {
+        guard canSubmitBattleInput, battleMenu == "party" || store.game.battle?.awaitsPlayerSwitch == true else { return }
+        store.switchGym(to: id)
+        battleMenu = "main"
+        battleCursor = 0
     }
 
     private func runFromWildBattle() {
@@ -1228,7 +1243,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         } else if battleMenu == "moves" {
             if index < battleAvailableMoves(pet).count { useBattleMove(pet, at: index) }
             else if index == battleOptionCount(pet) - 1 { battleMenu = "main"; battleCursor = 0 }
-            else { store.useMove(at: -1) }
+            else { useBattleMove(pet, at: -1) }
         } else {
             switch index {
             case 0: selectBattleFight(pet)
@@ -2046,7 +2061,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         return HGSSGymPartyPicker(pokemon: store.game.pokemon, activeID: store.game.activeID,
             selectedIndex: selection, forced: store.game.battle?.awaitsPlayerSwitch == true,
             busy: store.gameCommandInFlight, menuIcon: menuIcon,
-            onSwitch: { id in store.switchGym(to: id); battleMenu = "main"; battleCursor = 0 },
+            onSwitch: switchBattlePokemon,
             onCancel: { battleMenu = "main"; battleCursor = 0 },
             onForfeit: { confirmationCursor = 0; showsGymForfeitConfirmation = true })
     }

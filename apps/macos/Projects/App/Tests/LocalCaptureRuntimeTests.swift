@@ -6,13 +6,15 @@ import TokenUsageTracking
 
 @MainActor
 struct LocalCaptureRuntimeTests {
+    private let previousTurn = "Previous turn summary"
+
     private func fixture(success: Bool) throws -> TrainerGame {
         var game = TrainerGame()
         game.chooseLocalStarter("Bulbasaur", seed: 1)
         var foe = GamePokemon(species: "Rattata", level: 5)
-        foe.moves = [.init(name: "Splash", power: 0, pp: 40, maxPP: 40, moveId: 150, type: "normal", damageClass: "status")]
+        foe.moves = [.init(name: "Quick Attack", power: 40, pp: 30, maxPP: 30, moveId: 98, type: "normal", damageClass: "physical")]
         if success { foe.hp = 1; foe.status = .sleep }
-        var battle = BattleState(wild: foe, log: "")
+        var battle = BattleState(wild: foe, log: previousTurn)
         for seed in 1...1000 {
             let result = CapturePolicy.resolve(currentHP: foe.hp, maxHP: foe.maxHP, baseCatchRate: foe.baseCatchRate, ball: .pokeBall, status: foe.status, seed: "\(seed):1:pokeBall")
             if result.success == success { battle.localRandomState = UInt64(seed); break }
@@ -43,7 +45,9 @@ struct LocalCaptureRuntimeTests {
             #expect(store.game == committed)
             #expect(store.localBattleSteps.filter { $0.capture != nil }.count == 1)
             #expect(store.localBattleSteps.filter { $0.message == CaptureDialogue.result(receipt.result, pokemon: "Rattata") && !$0.fadesBattleOut }.count == 1)
-            #expect(store.localBattleSteps.filter { $0.move?.moveId == 150 }.count == (success ? 0 : 1))
+            #expect(!store.localBattleSteps.contains { $0.message == previousTurn })
+            #expect(store.localBattleSteps.filter { $0.move?.moveId == 98 && !$0.playerActs }.count == (success ? 0 : 1))
+            if !success { #expect(committed.battle?.wild.moves.first?.pp == 29) }
             for _ in 0..<500 where !store.localBattleSteps.isEmpty { advanceLocalBattleTestReceipt(store) }
             #expect(store.game == committed)
             #expect(store.game.inventory.quantity(of: .pokeBall) == balls - 1)

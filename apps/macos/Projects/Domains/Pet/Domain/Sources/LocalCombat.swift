@@ -200,7 +200,6 @@ enum LocalCombat {
             }
         }
         var logs: [String] = entryLogs
-        if performsAction, !continuingTurn, !battle.log.isEmpty { onStep(.init(player: player, opponent: opponent, message: battle.log, gymID: battle.gym?.gymId)) }
         if !performsAction {
             for message in entryLogs { onStep(.init(player: player, opponent: opponent, message: message, gymID: battle.gym?.gymId)) }
         }

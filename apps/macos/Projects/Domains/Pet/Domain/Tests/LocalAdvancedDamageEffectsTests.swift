@@ -210,10 +210,14 @@ struct LocalAdvancedDamageEffectsTests {
     @Test func pursuitInterceptionHitsOutgoingAndDoesNotRepeatAction() throws {
         var outgoing = try pokemon("Snorlax", move: 150)
         var incoming = try pokemon("Snorlax", move: 150)
-        var battle = BattleState(wild: try pokemon("Rattata", move: 228), log: "")
+        let previousTurn = "꼬렛의 전광석화!\n구구의 전광석화!"
+        var battle = BattleState(wild: try pokemon("Rattata", move: 228), log: previousTurn)
         battle.localRandomState = 1
         let hp = outgoing.hp, pp = battle.wild.moves[0].pp
-        #expect(LocalCombat.pursuitBeforeSwitch(player: &outgoing, battle: &battle))
+        var steps: [LocalBattleStep] = []
+        #expect(LocalCombat.pursuitBeforeSwitch(player: &outgoing, battle: &battle) { steps.append($0) })
+        #expect(!steps.contains { $0.message == previousTurn })
+        #expect(steps.compactMap { $0.move?.moveId } == [228])
         #expect(outgoing.hp < hp)
         #expect(battle.wild.moves[0].pp == pp - 1)
         let incomingHP = incoming.hp
