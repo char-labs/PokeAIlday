@@ -7,6 +7,7 @@
 ## 명시된 승인·설계·검토 상태
 
 - [2026-11-19-installed-app-update-recovery.md](2026-11-19-installed-app-update-recovery.md) — 설치된 앱으로 전환하고 설정에서 업데이트를 다시 확인한다.
+- [2026-11-19-macos-architecture-refactor.md](2026-11-19-macos-architecture-refactor.md) — Approved — 2026-11-19 사용자 요청: 기능 단위 분리(A) 뒤 필요할 때만 경계 추상화(B)·기능별 리듀서(C).
 - [2026-11-19-local-battle-return-to-menu.md](2026-11-19-local-battle-return-to-menu.md) — 로컬 배틀 결과 안내 뒤 메인 메뉴 복귀.
 - [2026-11-19-harness-vault-and-ui-check.md](2026-11-19-harness-vault-and-ui-check.md) — Verified(실제 배포·ui-qa 실사용 미확인) — 2026-11-19 사용자 요청: Obsidian 하네스(Claude Code·Codex), 빠른 UI 검사, 릴리스 점검.
 - [2026-11-18-launch-at-login.md](2026-11-18-launch-at-login.md) — Implemented; 릴리즈 빌드 실제 확인 남음 — 2026-11-18 사용자 결정: 스타터 선택 직후 묻지 않고 로그인 항목에 등록하고 이벤트 기록.
