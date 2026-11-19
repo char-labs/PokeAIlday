@@ -606,7 +606,6 @@
  "알림 권한 요청에 실패했습니다. ({domain}: {code})": "The notification permission request failed. ({domain}: {code})",
  "알림 권한 확인 중": "Checking notification permission",
  "알림 설정": "Notification Settings",
- "알림 설정을 확인해 주세요.": "Check your notification settings.",
  "알림 허용": "Allow Notifications",
  "알림을 보내지 못했습니다. 게임 화면에서 대기 중인 항목을 확인해 주세요.": "Couldn’t send the notification. Check pending items in the game.",
  "알림을 허용하면 모험 소식을 받을 수 있어요.": "Allow notifications to hear about your adventure.",
