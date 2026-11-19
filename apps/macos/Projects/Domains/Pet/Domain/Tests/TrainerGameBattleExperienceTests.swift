@@ -35,7 +35,7 @@ struct TrainerGameBattleExperienceTests {
         battle.localRandomState = 1
         var game = try game(roster: [active, bench], battle: battle)
         var steps: [LocalBattleStep] = []
-        game.performLocalCommand("strike", item: "0") { steps.append($0) }
+        game.performLocalCommand(.strike(slot: 0)) { steps.append($0) }
         let receipt = try #require(steps.firstIndex { $0.experienceAward != nil })
         #expect(steps[receipt - 1].message == "구구는 쓰러졌다!")
         #expect(steps[receipt - 1].faintedSideIsPlayer == false)
@@ -47,7 +47,7 @@ struct TrainerGameBattleExperienceTests {
         let restored = try JSONDecoder().decode(TrainerGame.self, from: saved)
         #expect(restored.pokemon == game.pokemon)
         let once = game.pokemon
-        game.performLocalCommand("strike", item: "0")
+        game.performLocalCommand(.strike(slot: 0))
         #expect(game.pokemon == once)
     }
 
@@ -58,7 +58,7 @@ struct TrainerGameBattleExperienceTests {
         battle.experienceParticipantIDs = [active.id, bench.id, fainted.id]
         var game = try game(roster: [active, bench, fainted, neverEntered], battle: battle)
         var steps: [LocalBattleStep] = []
-        game.performLocalCommand("strike", item: "0") { steps.append($0) }
+        game.performLocalCommand(.strike(slot: 0)) { steps.append($0) }
         let receipts = steps.filter { $0.experienceAward != nil }
         #expect(receipts.count == 2)
         #expect(Set(receipts.compactMap { $0.experienceAward?.pokemonID }) == Set([active.id, bench.id]))
@@ -79,7 +79,7 @@ struct TrainerGameBattleExperienceTests {
         battle.localRandomState = 1; battle.experienceParticipantIDs = [active.id, capped.id]
         var game = try game(roster: [active, capped], battle: battle)
         var receipts: [BattleExperienceAward] = []
-        game.performLocalCommand("strike", item: "0") { if let award = $0.experienceAward { receipts.append(award) } }
+        game.performLocalCommand(.strike(slot: 0)) { if let award = $0.experienceAward { receipts.append(award) } }
         #expect(receipts.count == 1)
         #expect(receipts.first?.pokemonID == active.id)
         #expect(receipts.first?.rawExperience == BattleExperiencePolicy.share(defeatedDex: 16, level: 5, isTrainer: false, participants: 2))
@@ -93,7 +93,7 @@ struct TrainerGameBattleExperienceTests {
         battle.localRandomState = 1; battle.experienceParticipantIDs = [active.id, bench.id]
         var game = try game(roster: [active, bench], battle: battle)
         var firstSteps: [LocalBattleStep] = []
-        game.performLocalCommand("strike", item: "0") { firstSteps.append($0) }
+        game.performLocalCommand(.strike(slot: 0)) { firstSteps.append($0) }
         #expect(firstSteps.filter { ($0.experienceAward?.rawExperience ?? 0) > 0 }.count == 2)
         #expect(firstSteps.compactMap(\.experienceAward).allSatisfy { $0.rawExperience == BattleExperiencePolicy.share(defeatedDex: 16, level: 5, isTrainer: true, participants: 2) })
         #expect(game.battle?.wild.id == second.id)
@@ -101,7 +101,7 @@ struct TrainerGameBattleExperienceTests {
         #expect(game.battle?.experienceAwardedOpponentIDs == Set([first.id]))
         let benchAfterFirst = game.pokemon[1]
         var secondSteps: [LocalBattleStep] = []
-        game.performLocalCommand("strike", item: "0") { secondSteps.append($0) }
+        game.performLocalCommand(.strike(slot: 0)) { secondSteps.append($0) }
         let receipt = try #require(secondSteps.compactMap(\.experienceAward).first)
         #expect(secondSteps.compactMap(\.experienceAward).filter { $0.rawExperience > 0 }.count == 1)
         #expect(receipt.pokemonID == active.id)
@@ -117,7 +117,7 @@ struct TrainerGameBattleExperienceTests {
         battle.gym = GymChallenge(gymId: "boulder", remainingOpponents: [], opponentCount: 1)
         battle.localRandomState = 1
         var game = try game(roster: [outgoing, incoming], battle: battle)
-        game.performLocalCommand("switchGym", pokemonID: incoming.id)
+        game.performLocalCommand(.switchGym(to: incoming.id))
         #expect(game.battle?.experienceParticipantIDs == Set([outgoing.id, incoming.id]))
         let restored = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
         #expect(restored.battle?.experienceParticipantIDs == game.battle?.experienceParticipantIDs)
@@ -129,7 +129,7 @@ struct TrainerGameBattleExperienceTests {
         battle.localRandomState = 1; battle.experienceAwardedOpponentIDs = [opponent.id]
         var game = try game(roster: [active], battle: battle)
         var awards: [BattleExperienceAward] = []
-        game.performLocalCommand("strike", item: "0") { if let award = $0.experienceAward { awards.append(award) } }
+        game.performLocalCommand(.strike(slot: 0)) { if let award = $0.experienceAward { awards.append(award) } }
         #expect(awards.isEmpty)
         #expect(game.pokemon[0].progression == active.progression)
     }
@@ -139,14 +139,14 @@ struct TrainerGameBattleExperienceTests {
         var battle = BattleState(wild: foe(), log: "")
         battle.localRandomState = 1
         var escaped = try game(roster: [active], battle: battle)
-        escaped.performLocalCommand("runAway")
+        escaped.performLocalCommand(.runAway)
         #expect(escaped.pokemon[0].progression == active.progression)
         var observedCapture = false
         for seed in UInt64(1)...30 {
             battle.localRandomState = seed
             var captured = try game(roster: [active], battle: battle)
             var awards: [BattleExperienceAward] = []
-            captured.performLocalCommand("capture", item: InventoryItem.pokeBall.rawValue) { if let award = $0.experienceAward { awards.append(award) } }
+            captured.performLocalCommand(.capture(ball: .pokeBall)) { if let award = $0.experienceAward { awards.append(award) } }
             if captured.battle == nil {
                 observedCapture = true
                 #expect(awards.isEmpty)
@@ -163,7 +163,7 @@ struct TrainerGameBattleExperienceTests {
         battle.localRandomState = 1
         var game = try game(roster: [active], battle: battle)
         var steps: [LocalBattleStep] = []
-        game.performLocalCommand("strike", item: "0") { steps.append($0) }
+        game.performLocalCommand(.strike(slot: 0)) { steps.append($0) }
         let receiptIndex = try #require(steps.firstIndex { $0.experienceAward != nil })
         let award = try #require(steps[receiptIndex].experienceAward)
         #expect(award.finalLevel > award.initialLevel)
@@ -183,7 +183,7 @@ struct TrainerGameBattleExperienceTests {
         battle.localRandomState = 1
         var game = try game(roster: [active], battle: battle)
         var steps: [LocalBattleStep] = []
-        game.performLocalCommand("strike", item: "0") { steps.append($0) }
+        game.performLocalCommand(.strike(slot: 0)) { steps.append($0) }
         let levels = steps.indices.filter { steps[$0].experienceDisplayLevel != nil && steps[$0].levelUp == nil && steps[$0].learningMove == nil }
         #expect(levels.count > 1)
         for index in levels {
@@ -211,7 +211,7 @@ struct TrainerGameBattleExperienceTests {
         battle.localRandomState = 1
         battle.gym = GymChallenge(gymId: "boulder", remainingOpponents: [foe(level: 12)], opponentCount: 2)
         var game = try game(roster: [active], battle: battle)
-        game.performLocalCommand("strike", item: "0")
+        game.performLocalCommand(.strike(slot: 0))
         let pending = try #require(game.pokemon[0].learning?.pending.first?.moveId)
         let before = game
         game.chooseLocalMove(pokemonID: active.id, moveID: pending, slot: 0)
@@ -231,7 +231,7 @@ struct TrainerGameBattleExperienceTests {
         battle.localRandomState = 1
         var game = try game(roster: [active], battle: battle)
         var awards: [BattleExperienceAward] = []
-        game.performLocalCommand("strike", item: "0") { if let award = $0.experienceAward { awards.append(award) } }
+        game.performLocalCommand(.strike(slot: 0)) { if let award = $0.experienceAward { awards.append(award) } }
         #expect(game.battle == nil)
         #expect(game.message == "포켓몬의 체력이\n모두 회복되었다!")
         #expect(awards.isEmpty)
@@ -243,11 +243,11 @@ struct TrainerGameBattleExperienceTests {
         var battle = BattleState(wild: foe(), log: "")
         battle.localRandomState = 1
         var game = try game(roster: [outgoing, incoming], battle: battle)
-        game.performLocalCommand("switchGym", pokemonID: incoming.id)
+        game.performLocalCommand(.switchGym(to: incoming.id))
         #expect(game.activeID == incoming.id)
         #expect(game.battle?.experienceParticipantIDs == Set([outgoing.id, incoming.id]))
         var awards: [BattleExperienceAward] = []
-        game.performLocalCommand("strike", item: "0") { if let award = $0.experienceAward { awards.append(award) } }
+        game.performLocalCommand(.strike(slot: 0)) { if let award = $0.experienceAward { awards.append(award) } }
         #expect(Set(awards.map(\.pokemonID)) == Set([outgoing.id, incoming.id]))
         let share = BattleExperiencePolicy.share(defeatedDex: 16, level: 5, isTrainer: false, participants: 2)
         #expect(awards.allSatisfy { $0.rawExperience == share })
@@ -260,7 +260,7 @@ struct TrainerGameBattleExperienceTests {
         battle.localRandomState = 1
         var game = try game(roster: [active], battle: battle)
         var awards: [BattleExperienceAward] = []
-        game.performLocalCommand("strike", item: "0") { if let award = $0.experienceAward { awards.append(award) } }
+        game.performLocalCommand(.strike(slot: 0)) { if let award = $0.experienceAward { awards.append(award) } }
         #expect(game.battle == nil)
         #expect(game.message == "캐이시는 배틀에서 도망쳤다!")
         #expect(awards.isEmpty)
@@ -276,7 +276,7 @@ struct TrainerGameBattleExperienceTests {
         battle.experienceParticipantIDs = [active.id, bench.id]
         var game = try game(roster: [active, bench], battle: battle)
         var awards: [BattleExperienceAward] = []
-        game.performLocalCommand("strike", item: "0") { if let award = $0.experienceAward { awards.append(award) } }
+        game.performLocalCommand(.strike(slot: 0)) { if let award = $0.experienceAward { awards.append(award) } }
         #expect(game.message == "야생 포켓몬과의 배틀에서 승리했다!")
         #expect(game.pokemon[0].hp == 0)
         #expect(awards.count == 1)

@@ -45,7 +45,7 @@ struct RevivalItemPresentationTests {
             let options = RecoveryItemOptions.local(item: item, game: game)
             #expect(options.targets[0].canUse == false && options.targets[0].reason == "NOT_FAINTED")
             #expect(options.targets[1].canUse && options.targets[1].moves.isEmpty)
-            game.performLocalCommand("useItem", item: item.rawValue, pokemonID: target.id)
+            game.performLocalCommand(.useItem(item, on: target.id, moveSlot: nil))
             #expect(game.pokemon[1].hp == item.revivalHP(maximumHP: target.maxHP))
             let refreshed = RecoveryItemOptions.local(item: item, game: game)
             #expect(!refreshed.targets[1].canUse && refreshed.targets[1].reason == "NOT_FAINTED")
@@ -58,7 +58,7 @@ struct RevivalItemPresentationTests {
         var forced = try fixture(stock: [.revive: 1], forcedSwitch: true)
         #expect(RecoveryItemOptions.local(item: .revive, game: forced).targets.allSatisfy { !$0.canUse && $0.reason == "MUST_SWITCH" })
         let battle = forced.battle
-        forced.performLocalCommand("useItem", item: "revive", pokemonID: forced.pokemon[1].id)
+        forced.performLocalCommand(.useItem(.revive, on: forced.pokemon[1].id, moveSlot: nil))
         #expect(forced.battle == battle && forced.pokemon[1].hp == 0)
         #expect(forced.inventory.quantity(of: .revive) == 1)
     }

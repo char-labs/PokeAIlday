@@ -188,7 +188,7 @@ extension OnlineGameSession {
                 try adoptSharedState(state)
             }
             if store.gameNotifications.permission == .allowed, store.game.pendingEncounter != nil, !store.game.encounterNotificationClaimed, !store.gameCommandInFlight {
-                performGameCommand("claimEncounterNotification")
+                performGameCommand(.claimEncounterNotification)
             }
         } catch {
             syncClient.reportActivitySyncFailure()

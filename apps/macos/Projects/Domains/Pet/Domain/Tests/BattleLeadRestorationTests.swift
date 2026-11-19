@@ -27,21 +27,21 @@ struct BattleLeadRestorationTests {
         var game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
         game.startBattle()
         try #require(game.battle != nil)
-        game.performLocalCommand("switchGym", pokemonID: bench.id)
+        game.performLocalCommand(.switchGym(to: bench.id))
         try #require(game.activeID == bench.id)
         return (game, lead, bench)
     }
 
     @Test func leadReturnsAfterTheSwitchedInPokemonWins() throws {
         var (game, lead, _) = try game()
-        for _ in 0..<10 where game.battle != nil { game.performLocalCommand("strike", item: "0") }
+        for _ in 0..<10 where game.battle != nil { game.performLocalCommand(.strike(slot: 0)) }
         #expect(game.battle == nil)
         #expect(game.activeID == lead.id)
     }
 
     @Test func leadReturnsAfterRunningAwayFromASwitchedBattle() throws {
         var (game, lead, _) = try game()
-        game.performLocalCommand("runAway")
+        game.performLocalCommand(.runAway)
         #expect(game.battle == nil)
         #expect(game.activeID == lead.id)
     }
@@ -54,16 +54,16 @@ struct BattleLeadRestorationTests {
         json["pokemon"] = party
         game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
         #expect(game.pokemon.first { $0.id == lead.id }?.hp == 0)
-        game.performLocalCommand("runAway")
+        game.performLocalCommand(.runAway)
         #expect(game.activeID == bench.id)
         #expect(game.pokemon.map(\.id) == [lead.id, bench.id])
-        game.performLocalCommand("rest")
+        game.performLocalCommand(.rest)
         #expect(game.activeID == lead.id)
     }
 
     @Test func makingALeadMovesItToTheFirstSlot() throws {
         var (game, lead, bench) = try game()
-        game.performLocalCommand("runAway")
+        game.performLocalCommand(.runAway)
         game.chooseActive(bench.id)
         #expect(game.pokemon.map(\.id) == [bench.id, lead.id])
         #expect(game.activeID == bench.id)

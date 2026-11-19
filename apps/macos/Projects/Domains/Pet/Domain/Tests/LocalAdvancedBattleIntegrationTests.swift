@@ -93,9 +93,9 @@ struct LocalAdvancedBattleIntegrationTests {
         let player = try pokemon(moves: [102])
         let current = battle(try pokemon("Snorlax", moves: [33]), other: ["last-used-move": 33])
         var trainer = try game([player], battle: current)
-        trainer.performLocalCommand("strike", item: "0")
+        trainer.performLocalCommand(.strike(slot: 0))
         #expect(trainer.active?.moves[0].moveId == 33)
-        trainer.performLocalCommand("runAway")
+        trainer.performLocalCommand(.runAway)
         #expect(trainer.active?.moves[0].moveId == 102)
         #expect(trainer.active?.temporaryBattleForm == nil)
     }
@@ -104,13 +104,13 @@ struct LocalAdvancedBattleIntegrationTests {
         let player = try pokemon(moves: [144])
         let opponent = try pokemon("Snorlax", moves: [150])
         var trainer = try game([player], battle: battle(opponent))
-        trainer.performLocalCommand("strike", item: "0")
+        trainer.performLocalCommand(.strike(slot: 0))
         let transformed = try #require(trainer.active)
         #expect(transformed.name == player.name)
         #expect(transformed.progression.profile.experience == player.progression.profile.experience)
         #expect(transformed.battleAppearanceName == opponent.name)
         #expect(transformed.serverStats?.values.dropFirst() == opponent.serverStats?.values.dropFirst())
-        trainer.performLocalCommand("runAway")
+        trainer.performLocalCommand(.runAway)
         #expect(trainer.active?.battleAppearanceName == player.name)
         #expect(trainer.active?.serverStats == player.serverStats)
         #expect(trainer.active?.moves[0].moveId == 144)
@@ -122,10 +122,10 @@ struct LocalAdvancedBattleIntegrationTests {
         var current = battle(try pokemon("Snorlax", moves: [150]), own: ["substitute-hp": 20])
         current.playerStages = ["attack": 2]
         var trainer = try game([player, bench], battle: current)
-        trainer.performLocalCommand("strike", item: "0")
+        trainer.performLocalCommand(.strike(slot: 0))
         #expect(trainer.activeID == player.id)
         #expect(trainer.battle?.pendingPlayerSwitch == "baton-pass")
-        trainer.performLocalCommand("switchGym", pokemonID: bench.id)
+        trainer.performLocalCommand(.switchGym(to: bench.id))
         #expect(trainer.activeID == bench.id)
         #expect(trainer.battle?.pendingPlayerSwitch == nil)
         #expect(trainer.battle?.playerStages?["attack"] == 2)
@@ -138,7 +138,7 @@ struct LocalAdvancedBattleIntegrationTests {
         bench.hp /= 2; bench.status = .paralysis
         var trainer = try game([player, bench], battle: battle(try pokemon("Snorlax", moves: [150]), own: ["spikes": 1, "healing-wish": 1]))
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("switchGym", pokemonID: bench.id) { pages.append($0) }
+        trainer.performLocalCommand(.switchGym(to: bench.id)) { pages.append($0) }
         #expect(trainer.active?.hp == bench.maxHP)
         #expect(trainer.active?.status == nil)
         #expect(trainer.battle?.playerConditions?["healing-wish"] == nil)
@@ -150,7 +150,7 @@ struct LocalAdvancedBattleIntegrationTests {
     @Test func roarEndsWildBattleWithoutOpeningPlayerReplacement() throws {
         let player = try pokemon(moves: [46])
         var trainer = try game([player], battle: battle(try pokemon("Snorlax", moves: [150])))
-        trainer.performLocalCommand("strike", item: "0")
+        trainer.performLocalCommand(.strike(slot: 0))
         #expect(trainer.battle == nil)
         #expect(trainer.activeID == player.id)
     }
@@ -165,7 +165,7 @@ struct LocalAdvancedBattleIntegrationTests {
         current.gym = .init(gymId: "boulder", remainingOpponents: [opponentBench], opponentCount: 2)
         var trainer = try game([player, playerBench], battle: current)
         var steps: [LocalBattleStep] = []
-        trainer.performLocalCommand("strike", item: "0") { steps.append($0) }
+        trainer.performLocalCommand(.strike(slot: 0)) { steps.append($0) }
         let target = playerUsesMove ? opponent : player
         let result = L10n.t("{name|은/는} 날려졌다!", ["name": PokemonDisplayName.name(of: target)])
         #expect(steps.filter { $0.message == result }.count == 1)
@@ -185,13 +185,13 @@ struct LocalAdvancedBattleIntegrationTests {
         var current = battle(opponent)
         current.weather = .init(kind: "rain", remainingTurns: 5)
         var trainer = try game([player, bench], battle: current)
-        trainer.performLocalCommand("strike", item: "0")
+        trainer.performLocalCommand(.strike(slot: 0))
         try #require(trainer.battle?.pendingPlayerSwitch == "baton-pass")
         #expect(trainer.battle?.opponentConditions?["acted"] == 1)
         #expect(trainer.battle?.weather?.remainingTurns == 5)
         let opponentPP = trainer.battle?.wild.moves[0].pp
         var steps: [LocalBattleStep] = []
-        trainer.performLocalCommand("switchGym", pokemonID: bench.id) { steps.append($0) }
+        trainer.performLocalCommand(.switchGym(to: bench.id)) { steps.append($0) }
         #expect(trainer.activeID == bench.id)
         #expect(trainer.battle?.weather?.remainingTurns == 4)
         #expect(trainer.active?.hp == bench.hp - max(1, bench.maxHP / 8))
@@ -208,7 +208,7 @@ struct LocalAdvancedBattleIntegrationTests {
         var trainer = try game([player], battle: current)
         let potions = trainer.inventory.quantity(of: .potion)
         var steps: [LocalBattleStep] = []
-        trainer.performLocalCommand("useItem", item: "potion") { steps.append($0) }
+        trainer.performLocalCommand(.useItem(.potion, on: nil, moveSlot: nil)) { steps.append($0) }
         let itemMessage = L10n.t("{pokemon}에게 {item|을/를} 사용했다!", [
             "pokemon": PokemonDisplayName.name(of: player), "item": InventoryItem.potion.displayName
         ])
@@ -227,7 +227,7 @@ struct LocalAdvancedBattleIntegrationTests {
         var bench = try pokemon("Bulbasaur", moves: [150])
         bench.status = .paralysis
         var trainer = try game([player, bench], battle: battle(try pokemon("Snorlax", moves: [150])))
-        trainer.performLocalCommand("strike", item: "0")
+        trainer.performLocalCommand(.strike(slot: 0))
         #expect(trainer.pokemon.allSatisfy { $0.status == nil })
         #expect(trainer.active?.moves[0].pp == player.moves[0].maxPP - 1)
     }

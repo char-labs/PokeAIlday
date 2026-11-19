@@ -8,17 +8,17 @@ struct EnglishBattleTextTests {
         try L10n.with(.english) {
             var game = try Self.game(with: [GamePokemon(species: "Bulbasaur", level: 10)],
                                      encounter: GamePokemon(species: "Pidgey", level: 5))
-            game.performLocalCommand("startBattle", seed: 1)
+            game.performLocalCommand(.startBattle, seed: 1)
             #expect(game.message == "A wild PIDGEY appeared!")
 
             var shopper = TrainerGame()
             shopper.chooseStarter("Bulbasaur")
-            shopper.performLocalCommand("purchase", item: InventoryItem.ether.rawValue)
+            shopper.performLocalCommand(.purchase(.ether, quantity: 1))
             #expect(shopper.message == "You bought the Ether.")
 
             var challenger = TrainerGame()
             challenger.chooseStarter("Bulbasaur")
-            challenger.performLocalCommand("startGym", item: GymBadge.boulder.rawValue, seed: 1)
+            challenger.performLocalCommand(.startGym(.boulder), seed: 1)
             #expect(challenger.message == "The battle with Brock begins!")
         }
     }
@@ -39,10 +39,9 @@ struct EnglishBattleTextTests {
             var game = try Self.game(with: [GamePokemon(species: species, level: 40)],
                                      encounter: GamePokemon(species: opponent, level: 40))
             var texts: [String] = []
-            game.performLocalCommand("startBattle", seed: UInt64(dexNumber)) { texts.append($0.message) }
+            game.performLocalCommand(.startBattle, seed: UInt64(dexNumber)) { texts.append($0.message) }
             for turn in 0..<30 where game.battle != nil {
-                game.performLocalCommand("strike", item: String(turn % max(1, game.active?.moves.count ?? 1)),
-                                         seed: UInt64(dexNumber * 100 + turn)) { texts.append($0.message) }
+                game.performLocalCommand(.strike(slot: turn % max(1, game.active?.moves.count ?? 1)), seed: UInt64(dexNumber * 100 + turn)) { texts.append($0.message) }
                 texts.append(game.message ?? "")
                 texts.append(game.battle?.log ?? "")
             }

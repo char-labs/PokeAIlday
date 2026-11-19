@@ -24,11 +24,11 @@ struct LocalTurnContinuationTests {
         json["activeID"] = outgoing.id.uuidString
         json["battle"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(battle))
         var game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
-        game.performLocalCommand("switchGym", pokemonID: incoming.id)
+        game.performLocalCommand(.switchGym(to: incoming.id))
         #expect(game.activeID == incoming.id)
         #expect(game.battle?.playerConditions?["active-turns"] == nil)
         let hp = try #require(game.battle?.wild.hp)
-        game.performLocalCommand("strike", item: "0")
+        game.performLocalCommand(.strike(slot: 0))
         #expect(try #require(game.battle?.wild.hp) < hp)
         #expect(game.battle?.playerConditions?["active-turns"] == 1)
     }

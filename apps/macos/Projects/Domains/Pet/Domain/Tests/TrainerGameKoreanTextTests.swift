@@ -10,7 +10,7 @@ struct TrainerGameKoreanTextTests {
             var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
             json["pendingEncounter"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(WildEncounter(pokemon: GamePokemon(species: species, level: 5), createdAt: Date())))
             game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
-            game.performLocalCommand("startBattle", seed: 1)
+            game.performLocalCommand(.startBattle, seed: 1)
             #expect(game.message == message)
             #expect(game.battle?.log == message)
         }
@@ -19,9 +19,9 @@ struct TrainerGameKoreanTextTests {
     @Test func purchaseUsesTheItemParticle() {
         var game = TrainerGame()
         game.chooseStarter("Bulbasaur")
-        game.performLocalCommand("purchase", item: InventoryItem.ether.rawValue)
+        game.performLocalCommand(.purchase(.ether, quantity: 1))
         #expect(game.message == "PP에이드를 구입했습니다.")
-        game.performLocalCommand("purchase", item: InventoryItem.potion.rawValue)
+        game.performLocalCommand(.purchase(.potion, quantity: 1))
         #expect(game.message == "상처약을 구입했습니다.")
     }
 
@@ -33,7 +33,7 @@ struct TrainerGameKoreanTextTests {
             for previous in GymBadge.allCases.prefix(index) {
                 _ = game.applyGymBattleResult(.init(badge: previous, outcome: .victory))
             }
-            game.performLocalCommand("startGym", item: badge.rawValue, seed: 1)
+            game.performLocalCommand(.startGym(badge), seed: 1)
             #expect(game.message == "\(names[index])의 배틀 시작!")
         }
     }

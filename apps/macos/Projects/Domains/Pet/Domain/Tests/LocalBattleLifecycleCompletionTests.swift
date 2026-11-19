@@ -41,7 +41,7 @@ struct LocalBattleLifecycleCompletionTests {
         var copied = try pokemon(moves: [150]); copied.status = .paralysis
         copied.beginTemporaryBattleForm()
         var copiedGame = try game(copied, battle: battle(try pokemon("Snorlax", moves: [150]), own: ["ability-override": 30]))
-        copiedGame.performLocalCommand("runAway")
+        copiedGame.performLocalCommand(.runAway)
         #expect(copiedGame.active?.status == nil)
         #expect(copiedGame.active?.temporaryBattleForm == nil)
         #expect(copiedGame.active?.ability == nil)
@@ -49,7 +49,7 @@ struct LocalBattleLifecycleCompletionTests {
         var suppressed = try pokemon(moves: [150]); suppressed.status = .paralysis
         suppressed.ability = try ability("natural-cure")
         var suppressedGame = try game(suppressed, battle: battle(try pokemon("Snorlax", moves: [150]), own: ["ability-suppressed": 1]))
-        suppressedGame.performLocalCommand("runAway")
+        suppressedGame.performLocalCommand(.runAway)
         #expect(suppressedGame.active?.status == .paralysis)
         #expect(suppressedGame.active?.ability?.identifier == "natural-cure")
     }
@@ -57,11 +57,11 @@ struct LocalBattleLifecycleCompletionTests {
     @Test func mimicThenTransformPreservesBothOriginalPPCostsAfterCleanup() throws {
         let player = try pokemon(moves: [102, 144])
         var trainer = try game(player, battle: battle(try pokemon("Snorlax", moves: [150]), other: ["last-used-move": 150]))
-        trainer.performLocalCommand("strike", item: "0")
+        trainer.performLocalCommand(.strike(slot: 0))
         #expect(trainer.active?.moves.first?.moveId == 150)
-        trainer.performLocalCommand("strike", item: "1")
+        trainer.performLocalCommand(.strike(slot: 1))
         #expect(trainer.active?.battleAppearanceName == "Snorlax")
-        trainer.performLocalCommand("runAway")
+        trainer.performLocalCommand(.runAway)
         #expect(trainer.active?.moves.map(\.moveId) == [102, 144])
         #expect(trainer.active?.moves.map(\.pp) == [1, 1])
     }
@@ -78,7 +78,7 @@ struct LocalBattleLifecycleCompletionTests {
         }
         var trainer = try game(player, battle: battle(opponent, own: conditions))
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("strike") { pages.append($0) }
+        trainer.performLocalCommand(.strike(slot: nil)) { pages.append($0) }
         let notice = try #require(pages.firstIndex { $0.message.contains("쓸 수 있는 기술이 없다") })
         let move = try #require(pages.firstIndex { $0.playerActs && $0.move?.moveId == 165 && $0.playsMoveAnimation })
         #expect(notice < move)

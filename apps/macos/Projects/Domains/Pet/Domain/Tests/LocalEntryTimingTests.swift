@@ -36,7 +36,7 @@ struct LocalEntryTimingTests {
         let player = try pet("Gyarados", ability: "intimidate")
         var trainer = try game([player])
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("startGym", item: "boulder", seed: 123) { pages.append($0) }
+        trainer.performLocalCommand(.startGym(.boulder), seed: 123) { pages.append($0) }
         #expect(pages.filter { $0.message.contains("위협") }.count == 1)
         #expect(pages.first?.startsBattle == true)
         #expect(trainer.battle?.opponentStages?["attack"] == -1)
@@ -44,7 +44,7 @@ struct LocalEntryTimingTests {
         #expect(pages.allSatisfy { $0.move == nil && $0.pokemonTransition == nil })
         trainer = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(trainer))
         pages.removeAll()
-        trainer.performLocalCommand("strike", item: "0") { pages.append($0) }
+        trainer.performLocalCommand(.strike(slot: 0)) { pages.append($0) }
         #expect(!pages.contains { $0.message.contains("위협") })
         #expect(trainer.battle?.opponentStages?["attack"] == -1)
     }
@@ -54,7 +54,7 @@ struct LocalEntryTimingTests {
         let next = try pet("Gyarados", ability: "intimidate"), foe = try pet("Rattata")
         var trainer = try game([first, next], opponent: foe, forced: true)
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("switchGym", pokemonID: next.id) { pages.append($0) }
+        trainer.performLocalCommand(.switchGym(to: next.id)) { pages.append($0) }
         #expect(pages.first?.pokemonTransition?.kind == .sendOut)
         #expect(!pages.contains { $0.startsBattle })
         #expect(pages.dropFirst().contains { $0.message.contains("위협") })
@@ -62,7 +62,7 @@ struct LocalEntryTimingTests {
         #expect(trainer.battle?.localRandomState == 123)
         #expect(trainer.battle?.wild.moves == foe.moves && trainer.active?.moves == next.moves)
         pages.removeAll()
-        trainer.performLocalCommand("strike", item: "0") { pages.append($0) }
+        trainer.performLocalCommand(.strike(slot: 0)) { pages.append($0) }
         #expect(!pages.contains { $0.message.contains("위협") })
     }
     @Test func wildOpponentIntimidatesAtStartWithoutSpendingHPOrRNG() throws {
@@ -72,14 +72,14 @@ struct LocalEntryTimingTests {
         json["pendingEncounter"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(WildEncounter(pokemon: foe, createdAt: Date())))
         trainer = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("startBattle", seed: 123) { pages.append($0) }
+        trainer.performLocalCommand(.startBattle, seed: 123) { pages.append($0) }
         #expect(pages.count == 1 && pages.first?.startsBattle == true)
         #expect(trainer.battle?.playerStages?["attack"] == -1)
         #expect(trainer.battle?.localRandomState == 123)
         #expect(trainer.active?.hp == player.hp && trainer.battle?.wild.hp == foe.hp)
         #expect(trainer.battle?.wild.moves == foe.moves && trainer.active?.moves == player.moves)
         pages.removeAll()
-        trainer.performLocalCommand("strike", item: "0") { pages.append($0) }
+        trainer.performLocalCommand(.strike(slot: 0)) { pages.append($0) }
         #expect(!pages.contains { $0.message.contains("위협") })
     }
 
@@ -87,15 +87,15 @@ struct LocalEntryTimingTests {
         let first = try pet("Gyarados", ability: "intimidate"), second = try pet("Bulbasaur"), foe = try pet("Rattata")
         var trainer = try game([first, second], opponent: foe)
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("switchGym", pokemonID: second.id) { pages.append($0) }
+        trainer.performLocalCommand(.switchGym(to: second.id)) { pages.append($0) }
         #expect(!pages.contains { $0.message.contains("위협") })
         pages.removeAll()
-        trainer.performLocalCommand("switchGym", pokemonID: first.id) { pages.append($0) }
+        trainer.performLocalCommand(.switchGym(to: first.id)) { pages.append($0) }
         #expect(pages.filter { $0.message.contains("위협") }.count == 1)
         #expect(pages.firstIndex { $0.pokemonTransition?.kind == .sendOut }! < pages.firstIndex { $0.message.contains("위협") }!)
         #expect(trainer.battle?.opponentStages?["attack"] == -1)
         pages.removeAll()
-        trainer.performLocalCommand("strike", item: "0") { pages.append($0) }
+        trainer.performLocalCommand(.strike(slot: 0)) { pages.append($0) }
         #expect(!pages.contains { $0.message.contains("위협") })
     }
 
@@ -108,12 +108,12 @@ struct LocalEntryTimingTests {
         json["battle"] = battle
         trainer = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("resumeEntry") { pages.append($0) }
+        trainer.performLocalCommand(.resumeEntry) { pages.append($0) }
         #expect(pages.count == 1 && pages.first?.startsBattle == false)
         #expect(trainer.battle?.opponentStages?["attack"] == -1)
         #expect(trainer.battle?.localRandomState == 123)
         pages.removeAll()
-        trainer.performLocalCommand("resumeEntry") { pages.append($0) }
+        trainer.performLocalCommand(.resumeEntry) { pages.append($0) }
         #expect(pages.isEmpty)
     }
 
@@ -129,13 +129,13 @@ struct LocalEntryTimingTests {
         json["battle"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(battle))
         trainer = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("strike", item: "0") { pages.append($0) }
+        trainer.performLocalCommand(.strike(slot: 0)) { pages.append($0) }
         let send = try #require(pages.firstIndex { $0.pokemonTransition?.kind == .sendOut && $0.pokemonTransition?.isPlayer == false })
         let ability = try #require(pages.firstIndex { $0.message.contains("위협") })
         #expect(send < ability && !pages[ability].startsBattle)
         #expect(trainer.battle?.playerStages?["attack"] == -1)
         pages.removeAll()
-        trainer.performLocalCommand("strike", item: "0") { pages.append($0) }
+        trainer.performLocalCommand(.strike(slot: 0)) { pages.append($0) }
         #expect(!pages.contains { $0.message.contains("위협") })
     }
 

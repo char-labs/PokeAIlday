@@ -38,7 +38,7 @@ struct CaptureFlowTests {
             var game = try game(seed: UInt64(seed))
             let before = game.inventory.quantity(of: .pokeBall)
             var pages: [LocalBattleStep] = []
-            game.performLocalCommand("capture", item: InventoryItem.pokeBall.rawValue) { pages.append($0) }
+            game.performLocalCommand(.capture(ball: .pokeBall)) { pages.append($0) }
             let attempt = try #require(pages.first?.capture)
             #expect(attempt.ball == .pokeBall)
             #expect(attempt.initialPartyCount == 1)
@@ -68,7 +68,7 @@ struct CaptureFlowTests {
     @Test func guaranteedCaptureDoesNotAllowOpponentAction() throws {
         var game = try game(seed: 1, guaranteed: true)
         var pages: [LocalBattleStep] = []
-        game.performLocalCommand("capture", item: InventoryItem.pokeBall.rawValue) { pages.append($0) }
+        game.performLocalCommand(.capture(ball: .pokeBall)) { pages.append($0) }
         #expect(pages.first?.capture?.result.success == true)
         #expect(pages.first?.capture?.result.shakes == 4)
         #expect(pages.count == 3)
@@ -79,7 +79,7 @@ struct CaptureFlowTests {
         var game = try game(seed: 1, guaranteed: true)
         game.money = 999_950
 
-        game.performLocalCommand("capture", item: InventoryItem.pokeBall.rawValue)
+        game.performLocalCommand(.capture(ball: .pokeBall))
 
         #expect(game.battle == nil)
         #expect(game.pokemon.count == 2)
@@ -107,16 +107,16 @@ struct CaptureFlowTests {
         game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
         let before = game
         var pages: [LocalBattleStep] = []
-        game.performLocalCommand("capture", item: InventoryItem.pokeBall.rawValue) { pages.append($0) }
+        game.performLocalCommand(.capture(ball: .pokeBall)) { pages.append($0) }
         #expect(game == before)
         #expect(pages.isEmpty)
         #expect(game.throwBall(.pokeBall) == nil)
         #expect(game == before)
         var gym = TrainerGame()
         gym.chooseLocalStarter("Bulbasaur", seed: 1)
-        gym.performLocalCommand("startGym", item: GymBadge.boulder.rawValue)
+        gym.performLocalCommand(.startGym(.boulder))
         let stock = gym.inventory.quantity(of: .pokeBall)
-        gym.performLocalCommand("capture", item: InventoryItem.pokeBall.rawValue) { pages.append($0) }
+        gym.performLocalCommand(.capture(ball: .pokeBall)) { pages.append($0) }
         #expect(pages.isEmpty)
         #expect(gym.throwBall(.pokeBall) == nil)
         #expect(gym.inventory.quantity(of: .pokeBall) == stock)

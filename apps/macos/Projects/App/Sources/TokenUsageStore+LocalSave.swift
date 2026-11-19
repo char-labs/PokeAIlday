@@ -65,10 +65,10 @@ extension TokenUsageStore {
                     return
                 }
                 var resumed = loaded.snapshot.game
-                resumed.performLocalCommand("refreshLearning")
+                resumed.performLocalCommand(.refreshLearning)
                 var steps: [LocalBattleStep] = []
-                resumed.performLocalCommand("resumeFainted", onStep: { steps.append($0) })
-                resumed.performLocalCommand("resumeEntry", onStep: { steps.append($0) })
+                resumed.performLocalCommand(.resumeFainted, onStep: { steps.append($0) })
+                resumed.performLocalCommand(.resumeEntry, onStep: { steps.append($0) })
                 try localSave.save(resumed)
                 game = resumed
                 localBattleSteps = steps

@@ -76,9 +76,9 @@ struct LocalWildLevelTests {
                 baseCatchRate: encountered.baseCatchRate, ball: ball,
                 status: encountered.status, seed: "\(seed):1:\(ball.rawValue)").success
         })
-        game.performLocalCommand("startBattle", now: now, seed: UInt64(catchSeed))
+        game.performLocalCommand(.startBattle, now: now, seed: UInt64(catchSeed))
         #expect(game.battle?.wild == encountered)
-        game.performLocalCommand("capture", item: ball.rawValue, now: now)
+        game.performLocalCommand(.capture(ball: ball), now: now)
         #expect(game.battle == nil && game.pokemon.last?.id == encountered.id)
         #expect(game.pokemon.last?.isShiny == true)
         let deposited = game.deposit(partyIndex: 1, toBox: 0)

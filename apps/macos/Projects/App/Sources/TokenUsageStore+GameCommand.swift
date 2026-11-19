@@ -53,7 +53,7 @@ extension TokenUsageStore {
         }
     }
 
-    func refreshLearnedMoves() { performGameCommand("refreshLearning") }
+    func refreshLearnedMoves() { performGameCommand(.refreshLearning) }
 
     func chooseLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {
         guard canPresentMoveLearning, !gameCommandInFlight, !preparingAppUpdate, !appUpdateBlocked else { return }
@@ -124,20 +124,20 @@ extension TokenUsageStore {
         changeLocal { $0.dismissNicknameOffer() }
     }
 
-    func startBattle() { performGameCommand("startBattle") }
+    func startBattle() { performGameCommand(.startBattle) }
 
-    func startGym(_ badge: GymBadge) { performGameCommand("startGym", item: badge.rawValue) }
+    func startGym(_ badge: GymBadge) { performGameCommand(.startGym(badge)) }
 
-    func switchGym(to id: UUID) { performGameCommand("switchGym", pokemonID: id) }
+    func switchGym(to id: UUID) { performGameCommand(.switchGym(to: id)) }
 
-    func forfeitGym() { performGameCommand("forfeitGym") }
+    func forfeitGym() { performGameCommand(.forfeitGym) }
 
     func runAway() {
-        performGameCommand("runAway")
+        performGameCommand(.runAway)
         onlineSession?.save()
     }
 
-    func useMove(at slot: Int) { performGameCommand("strike", item: String(slot)) }
+    func useMove(at slot: Int) { performGameCommand(.strike(slot: slot)) }
 
     func resolveVictory(capture: Bool) {
         if let onlineSession { onlineSession.resolveVictory(capture: capture); return }
@@ -145,12 +145,12 @@ extension TokenUsageStore {
     }
 
     /// Server commands buy one at a time; the shop caps the quantity at 1 there.
-    func purchase(_ item: InventoryItem, quantity: Int) { performGameCommand("purchase", item: item.rawValue, quantity: isLocalOnly ? quantity : 1) }
+    func purchase(_ item: InventoryItem, quantity: Int) { performGameCommand(.purchase(item, quantity: isLocalOnly ? quantity : 1)) }
 
-    func useItem(_ item: InventoryItem, moveSlot: Int?) { performGameCommand("useItem", item: item.rawValue, moveSlot: moveSlot) }
+    func useItem(_ item: InventoryItem, moveSlot: Int?) { performGameCommand(.useItem(item, on: nil, moveSlot: moveSlot)) }
 
     func useItem(_ item: InventoryItem, on pokemonID: UUID, moveSlot: Int?) {
-        performGameCommand("useItem", item: item.rawValue, pokemonID: pokemonID, moveSlot: moveSlot)
+        performGameCommand(.useItem(item, on: pokemonID, moveSlot: moveSlot))
     }
 
     func loadRecoveryOptions(for item: InventoryItem) async {
@@ -159,13 +159,13 @@ extension TokenUsageStore {
         recoveryOptions = RecoveryItemOptions.local(item: item, game: game)
     }
 
-    func throwBall(_ ball: InventoryItem) { performGameCommand("capture", item: ball.rawValue) }
+    func throwBall(_ ball: InventoryItem) { performGameCommand(.capture(ball: ball)) }
 
     func usePotion() { useItem(.potion, moveSlot: nil) }
 
     func useEther() { useItem(.ether, moveSlot: nil) }
 
-    func freeRest() { performGameCommand("rest") }
+    func freeRest() { performGameCommand(.rest) }
 
     func acceptPendingEvolution(of pokemonID: UUID) {
         guard !preparingAppUpdate, !appUpdateBlocked else { return }
@@ -204,14 +204,15 @@ extension TokenUsageStore {
         changeLocal({ $0.resolveRosterRelease(releasing: id) }, command: "release")
     }
 
-    func performGameCommand(_ action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil, quantity: Int = 1) {
+    func performGameCommand(_ command: GameCommand) {
+        let action = command.name
         if let onlineSession {
-            onlineSession.performGameCommand(action, item: item, pokemonID: pokemonID, moveSlot: moveSlot)
+            onlineSession.performGameCommand(command)
             return
         }
         guard localBattleSteps.isEmpty else {
 #if DEBUG
-            if Self.battleCommands.contains(action) {
+            if command.isBattleAction {
                 Self.localBattleLogger.notice("command=\(action, privacy: .public) result=blockedByDialogue")
             }
 #endif
@@ -219,20 +220,21 @@ extension TokenUsageStore {
         }
         let before = game
         var steps: [LocalBattleStep] = []
-        let result = changeLocal({ $0.performLocalCommand(action, item: item, pokemonID: pokemonID, moveSlot: moveSlot, quantity: quantity, onStep: { steps.append($0) }) },
+        let result = changeLocal({ $0.performLocalCommand(command, onStep: { steps.append($0) }) },
                                  command: action, steps: { steps })
         // The domain rejects a battle command by leaving the game unchanged; it has no finer error cases.
-        if result == .unchanged, before.battle != nil, Self.battleCommands.contains(action) {
+        if result == .unchanged, before.battle != nil, command.isBattleAction {
             analytics.record(AnalyticsEvent(name: "battle_blocked",
                 properties: ["reason": .string("rejected"), "command": .string(action)]))
         }
         if game != before {
             if let player = game.active, let oldOpponent = before.battle?.wild,
                (game.battle == nil || game.battle?.wild.id != oldOpponent.id),
-               ["strike", "capture", "useItem"].contains(action), !steps.contains(where: { $0.defeatStage != nil }) {
+               command.publishesResultPages, !steps.contains(where: { $0.defeatStage != nil }) {
                 let opponent = steps.last?.opponent ?? oldOpponent
                 let resultPlayer = steps.last?.player ?? player
-                for page in (action == "capture" ? [game.message] : game.message.split(separator: "\n").map(String.init)) where !steps.contains(where: { $0.message == page }) {
+                let capturing = if case .capture = command { true } else { false }
+                for page in (capturing ? [game.message] : game.message.split(separator: "\n").map(String.init)) where !steps.contains(where: { $0.message == page }) {
                     steps.append(.init(player: resultPlayer, opponent: opponent,
                                        message: String(page), gymID: before.battle?.gym?.gymId))
                 }
@@ -258,18 +260,43 @@ extension TokenUsageStore {
             }
         }
 #if DEBUG
-        if before.battle != nil, Self.battleCommands.contains(action) {
+        if before.battle != nil, command.isBattleAction {
             let moves = result == .saved ? steps.compactMap { step in
                 step.move?.moveId.map { "\(step.playerActs ? "player" : "opponent"):\($0)" }
             }.joined(separator: ",") : ""
             Self.localBattleLogger.notice("command=\(action, privacy: .public) result=\(String(describing: result), privacy: .public) switched=\(before.activeID != self.game.activeID) hpBefore=\(before.active?.hp ?? -1) hpAfter=\(self.game.active?.hp ?? -1) moves=\(moves, privacy: .public)")
         }
 #endif
-        battleFeedback = ["startGym", "strike", "capture", "runAway", "forfeitGym", "switchGym"].contains(action) && !game.message.isEmpty ? game.message : nil
-        if action == "startGym" { gymEntranceOpponentID = game.battle?.wild.id }
-        if action == "useItem", let item, let value = InventoryItem(rawValue: item) {
+        battleFeedback = command.showsBattleFeedback && !game.message.isEmpty ? game.message : nil
+        if case .startGym = command { gymEntranceOpponentID = game.battle?.wild.id }
+        if case let .useItem(value, _, _) = command {
             recoveryOptions = .local(item: value, game: game)
             recoveryMessage = game.message
+        }
+    }
+}
+
+extension GameCommand {
+    /// Commands a battle turn takes; they are blocked while another device controls the battle.
+    var isBattleAction: Bool {
+        switch self {
+        case .strike, .capture, .runAway, .useItem, .switchGym, .forfeitGym: true
+        default: false
+        }
+    }
+
+    var showsBattleFeedback: Bool {
+        switch self {
+        case .startGym, .strike, .capture, .runAway, .forfeitGym, .switchGym: true
+        default: false
+        }
+    }
+
+    /// Commands whose closing message becomes battle pages when the battle ends without a defeat sequence.
+    var publishesResultPages: Bool {
+        switch self {
+        case .strike, .capture, .useItem: true
+        default: false
         }
     }
 }

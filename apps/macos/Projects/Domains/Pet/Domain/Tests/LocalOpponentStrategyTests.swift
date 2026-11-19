@@ -70,7 +70,7 @@ struct LocalOpponentStrategyTests {
         for slot in [0, 1] {
             var game = try trainer(party: [player], battle: battle)
             var steps: [LocalBattleStep] = []
-            game.performLocalCommand("strike", item: String(slot)) { steps.append($0) }
+            game.performLocalCommand(.strike(slot: slot)) { steps.append($0) }
             let transitions = steps.filter { $0.pokemonTransition != nil }
             #expect(transitions.map { $0.pokemonTransition?.kind } == [.recall, .sendOut])
             #expect(transitions.map { $0.opponent.id } == [outgoing.id, incoming.id])
@@ -126,21 +126,21 @@ struct LocalOpponentStrategyTests {
     @Test func erikaUsesHerActualReserveWhenVictreebelFacesPsychic() throws {
         let player = try pet("Kadabra", level: 18, moves: [94])
         var game = try trainer(party: [player], badges: [.boulder, .cascade, .thunder])
-        game.performLocalCommand("startGym", item: "rainbow", seed: 91)
+        game.performLocalCommand(.startGym(.rainbow), seed: 91)
         let before = try #require(game.battle)
         #expect(before.wild.name == "Victreebel")
         var steps: [LocalBattleStep] = []
-        game.performLocalCommand("strike", item: "0") { steps.append($0) }
+        game.performLocalCommand(.strike(slot: 0)) { steps.append($0) }
         #expect(steps.filter { $0.pokemonTransition != nil }.prefix(2).map { $0.opponent.name } == ["Victreebel", "Tangela"])
         #expect(steps.first { $0.move != nil }?.opponent.name == "Tangela")
         #expect(game.battle?.gym?.remainingOpponents.contains(before.wild) == true)
 
         let strong = try pet("Mewtwo", level: 100, moves: [94])
         var rematch = try trainer(party: [strong], badges: [.boulder, .cascade, .thunder])
-        rematch.performLocalCommand("startGym", item: "rainbow", seed: 91)
+        rematch.performLocalCommand(.startGym(.rainbow), seed: 91)
         var switched = false
         for _ in 0..<3 {
-            rematch.performLocalCommand("strike", item: "0") { step in
+            rematch.performLocalCommand(.strike(slot: 0)) { step in
                 if step.pokemonTransition?.kind == .recall { switched = true }
             }
         }
@@ -157,7 +157,7 @@ struct LocalOpponentStrategyTests {
         LocalCombat.planOpponent(in: &battle, lead: player, party: [player], seed: 91)
         var game = try trainer(party: [player], battle: battle)
         var steps: [LocalBattleStep] = []
-        game.performLocalCommand("strike", item: "1") { steps.append($0) }
+        game.performLocalCommand(.strike(slot: 1)) { steps.append($0) }
         #expect(steps.first { $0.move != nil || $0.pokemonTransition != nil }?.move?.moveId == 228)
         #expect(steps.filter { $0.move != nil }.map { $0.opponent.id } == [outgoing.id])
         #expect(game.battle?.wild.hp == incoming.hp)
@@ -213,7 +213,7 @@ struct LocalOpponentStrategyTests {
         let opponent = try pet("Pikachu", level: 5, moves: [33, 85])
         for gym in [false, true] {
             var game = try trainer(party: [player], encounter: gym ? nil : opponent)
-            game.performLocalCommand(gym ? "startGym" : "startBattle", item: gym ? "boulder" : nil, seed: 77)
+            game.performLocalCommand(gym ? .startGym(.boulder) : .startBattle, seed: 77)
             let battle = try #require(game.battle)
             #expect(battle.opponentPolicy == "local-adaptive-v1")
             #expect(battle.opponentStrategy != nil && game.active?.serverStats == player.serverStats)
@@ -223,7 +223,7 @@ struct LocalOpponentStrategyTests {
             } else {
                 #expect(battle.wild == opponent && battle.localRandomState == 77)
             }
-            for _ in 0..<4 where game.battle != nil { game.performLocalCommand("strike", item: "0") }
+            for _ in 0..<4 where game.battle != nil { game.performLocalCommand(.strike(slot: 0)) }
             #expect(game.battle == nil && game.active?.hp == player.hp)
             #expect(game.earnedGymBadges.count == (gym ? 1 : 0))
         }
@@ -254,7 +254,7 @@ struct LocalOpponentStrategyTests {
                 var legacyAttacks = 0, adaptiveAttacks = 0
                 for seed in UInt64(0)..<16 {
                     var game = try trainer(party: scenario.0, encounter: scenario.1)
-                    game.performLocalCommand(gym ? "startGym" : "startBattle", item: gym ? "boulder" : nil, seed: seed)
+                    game.performLocalCommand(gym ? .startGym(.boulder) : .startBattle, seed: seed)
                     var initial = try #require(game.battle)
                     let old = try { () throws -> TrainerGame in
                         initial.opponentPolicy = nil
@@ -277,9 +277,9 @@ struct LocalOpponentStrategyTests {
                             }
                             if current.awaitsPlayerSwitch {
                                 let replacement = try #require(playing.pokemon.first { $0.hp > 0 && $0.id != playing.activeID })
-                                playing.performLocalCommand("switchGym", pokemonID: replacement.id, onStep: onStep)
+                                playing.performLocalCommand(.switchGym(to: replacement.id), onStep: onStep)
                             } else {
-                                playing.performLocalCommand("strike", item: "0", onStep: onStep)
+                                playing.performLocalCommand(.strike(slot: 0), onStep: onStep)
                             }
                         }
                         #expect(playing.battle == nil, "Unresolved benchmark: gym \(gym), case \(number), seed \(seed)")

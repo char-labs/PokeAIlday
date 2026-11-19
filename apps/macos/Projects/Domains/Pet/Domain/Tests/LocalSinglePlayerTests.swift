@@ -77,7 +77,7 @@ struct LocalSinglePlayerTests {
         let previous = game
         _ = game.applyTokens(40_000, now: now)
         #expect(game == previous)
-        game.performLocalCommand("runAway", now: now)
+        game.performLocalCommand(.runAway, now: now)
         let early = game.applyTokens(80_000, now: now.addingTimeInterval(179))
         #expect(!early)
         let ready = game.applyTokens(80_000, now: now.addingTimeInterval(180))
@@ -87,18 +87,18 @@ struct LocalSinglePlayerTests {
     @Test func commandsAndRandomStreamSurviveRestart() throws {
         var game = TrainerGame()
         game.chooseLocalStarter("Bulbasaur", seed: 2)
-        game.performLocalCommand("startGym", item: "boulder", seed: 123)
+        game.performLocalCommand(.startGym(.boulder), seed: 123)
         #expect(game.battle?.gym?.remainingOpponents.count == 1)
         var restored = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
         let now = Date(timeIntervalSince1970: 1234)
-        game.performLocalCommand("strike", item: "0", now: now)
-        restored.performLocalCommand("strike", item: "0", now: now)
+        game.performLocalCommand(.strike(slot: 0), now: now)
+        restored.performLocalCommand(.strike(slot: 0), now: now)
         #expect(game == restored)
         let balls = game.balls
-        game.performLocalCommand("capture", item: "pokeBall")
+        game.performLocalCommand(.capture(ball: .pokeBall))
         #expect(game.balls == balls)
         #expect(game.gymBadgeTier == 0)
-        game.performLocalCommand("forfeitGym")
+        game.performLocalCommand(.forfeitGym)
         #expect(game.battle == nil)
         #expect(game.gymBadgeTier == 0)
     }
@@ -106,20 +106,20 @@ struct LocalSinglePlayerTests {
     @Test func purchaseRecoveryAndRestEligibility() throws {
         var game = TrainerGame()
         game.chooseLocalStarter("Charmander", seed: 3)
-        game.performLocalCommand("purchase", item: "ether")
+        game.performLocalCommand(.purchase(.ether, quantity: 1))
         #expect(game.money == 2_800)
         #expect(game.ethers == 2)
         let potions = game.potions
-        game.performLocalCommand("useItem", item: "potion")
+        game.performLocalCommand(.useItem(.potion, on: nil, moveSlot: nil))
         #expect(game.potions == potions)
-        game.performLocalCommand("startGym", item: "boulder", seed: 13)
-        game.performLocalCommand("strike", item: "0")
-        game.performLocalCommand("forfeitGym")
+        game.performLocalCommand(.startGym(.boulder), seed: 13)
+        game.performLocalCommand(.strike(slot: 0))
+        game.performLocalCommand(.forfeitGym)
         let now = Date(timeIntervalSince1970: 1000)
-        game.performLocalCommand("rest", now: now)
+        game.performLocalCommand(.rest, now: now)
         #expect(game.active?.hp == game.active?.maxHP)
         let rest = game.lastFreeRestAt
-        game.performLocalCommand("rest", now: now.addingTimeInterval(10))
+        game.performLocalCommand(.rest, now: now.addingTimeInterval(10))
         #expect(game.lastFreeRestAt == rest)
     }
 
@@ -177,15 +177,15 @@ struct LocalSinglePlayerTests {
         pets[0]["serverStats"] = stats; pets[0]["hp"] = 500
         json["pokemon"] = pets
         var game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
-        game.performLocalCommand("startGym", item: "boulder", seed: 10)
-        game.performLocalCommand("strike", item: "0")
+        game.performLocalCommand(.startGym(.boulder), seed: 10)
+        game.performLocalCommand(.strike(slot: 0))
         #expect(game.gymBadgeTier == 0)
-        for _ in 0..<20 where game.battle != nil { game.performLocalCommand("strike", item: "0") }
+        for _ in 0..<20 where game.battle != nil { game.performLocalCommand(.strike(slot: 0)) }
         #expect(game.battle == nil)
         #expect(game.gymBadgeTier == 1)
         #expect(game.message == "웅에게 승리했다!\n\(GymBadge.boulder.victoryDialogue)\n상금으로 1680원을 손에 넣었다!\n그레이배지를 받았다!\nTM80 스톤샤워를 받았다!")
-        game.performLocalCommand("strike", item: "0")
-        game.performLocalCommand("startGym", item: "boulder")
+        game.performLocalCommand(.strike(slot: 0))
+        game.performLocalCommand(.startGym(.boulder))
         #expect(game.gymBadgeTier == 1)
         #expect(game.battle == nil)
         #expect(game.money == 4_680)

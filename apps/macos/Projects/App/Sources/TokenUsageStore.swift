@@ -69,7 +69,6 @@ final class TokenUsageStore: TokenUsageViewState {
 
     let analytics: any AnalyticsRecorder
     var displayTracker = AnalyticsDisplayTracker(game: TrainerGame())
-    static let battleCommands: Set<String> = ["strike", "capture", "runAway", "useItem", "switchGym", "forfeitGym"]
 #if DEBUG
     static let localBattleLogger = Logger(subsystem: "com.pokeailday.macos", category: "LocalBattle")
 #endif
@@ -123,11 +122,11 @@ final class TokenUsageStore: TokenUsageViewState {
             let loaded = try store.load()
             if let loaded {
                 game = loaded.snapshot.game
-                game.performLocalCommand("refreshLearning")
+                game.performLocalCommand(.refreshLearning)
                 var resumed = game
                 var steps: [LocalBattleStep] = []
-                resumed.performLocalCommand("resumeFainted", onStep: { steps.append($0) })
-                resumed.performLocalCommand("resumeEntry", onStep: { steps.append($0) })
+                resumed.performLocalCommand(.resumeFainted, onStep: { steps.append($0) })
+                resumed.performLocalCommand(.resumeEntry, onStep: { steps.append($0) })
                 if resumed != game {
                     try store.save(resumed)
                     game = resumed

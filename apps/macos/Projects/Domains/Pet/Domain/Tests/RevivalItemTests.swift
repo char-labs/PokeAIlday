@@ -8,7 +8,7 @@ struct RevivalItemTests {
             var game = try fixture(activeHP: 0)
             #expect(game.inventory.quantity(of: item) == 0)
             #expect(StoreCatalog.offer(for: item)?.price == price)
-            game.performLocalCommand("purchase", item: item.rawValue)
+            game.performLocalCommand(.purchase(item, quantity: 1))
             #expect(game.money == 10_000 - price)
             #expect(game.inventory.quantity(of: item) == 1)
             let saved = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
@@ -20,7 +20,7 @@ struct RevivalItemTests {
         for (item, expected) in [(InventoryItem.revive, 49), (.revivalHerb, 99)] {
             var game = try fixture(activeHP: 0, stock: [item: 1])
             let beforeMoves = game.active?.moves
-            game.performLocalCommand("useItem", item: item.rawValue)
+            game.performLocalCommand(.useItem(item, on: nil, moveSlot: nil))
             #expect(game.active?.hp == expected)
             #expect(game.active?.status == nil)
             #expect(game.active?.moves == beforeMoves)
@@ -29,7 +29,7 @@ struct RevivalItemTests {
             #expect(restored == game)
         }
         var one = try fixture(activeHP: 0, maximumHP: 1, stock: [.revive: 1])
-        one.performLocalCommand("useItem", item: "revive")
+        one.performLocalCommand(.useItem(.revive, on: nil, moveSlot: nil))
         #expect(one.active?.hp == 1)
     }
 
@@ -37,11 +37,11 @@ struct RevivalItemTests {
         for item in [InventoryItem.revive, .revivalHerb] {
             var game = try fixture(activeHP: 10, stock: [item: 2])
             #expect(game.active?.localRecoveryReason(item) == "NOT_FAINTED")
-            game.performLocalCommand("useItem", item: item.rawValue)
-            game.performLocalCommand("useItem", item: item.rawValue, pokemonID: UUID())
+            game.performLocalCommand(.useItem(item, on: nil, moveSlot: nil))
+            game.performLocalCommand(.useItem(item, on: UUID(), moveSlot: nil))
             #expect(game.active?.hp == 10 && game.inventory.quantity(of: item) == 2)
             var empty = try fixture(activeHP: 0)
-            empty.performLocalCommand("useItem", item: item.rawValue)
+            empty.performLocalCommand(.useItem(item, on: nil, moveSlot: nil))
             #expect(empty.active?.hp == 0)
         }
         var potion = try fixture(activeHP: 0, stock: [.potion: 1])
@@ -54,14 +54,14 @@ struct RevivalItemTests {
         var game = try fixture(activeHP: 99, stock: [.revive: 2], inBattle: true)
         let benchID = game.pokemon[1].id
         var steps: [LocalBattleStep] = []
-        game.performLocalCommand("useItem", item: "revive", pokemonID: benchID, onStep: { steps.append($0) })
+        game.performLocalCommand(.useItem(.revive, on: benchID, moveSlot: nil), onStep: { steps.append($0) })
         #expect(game.pokemon[1].hp == 50)
         #expect(game.active?.hp == 99)
         #expect(game.inventory.quantity(of: .revive) == 1)
         #expect(steps.filter { !$0.playerActs && $0.move?.moveId == 150 }.count == 1)
         let battle = game.battle
         steps = []
-        game.performLocalCommand("useItem", item: "revive", pokemonID: benchID, onStep: { steps.append($0) })
+        game.performLocalCommand(.useItem(.revive, on: benchID, moveSlot: nil), onStep: { steps.append($0) })
         #expect(game.battle == battle && steps.isEmpty)
         #expect(game.inventory.quantity(of: .revive) == 1)
     }

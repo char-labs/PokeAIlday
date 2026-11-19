@@ -1,11 +1,11 @@
 import Foundation
 
 extension TrainerGame {
-    public mutating func performLocalCommand(_ action: String, item: String? = nil, pokemonID: UUID? = nil, moveSlot: Int? = nil, quantity: Int = 1,
+    public mutating func performLocalCommand(_ command: GameCommand,
                                             now: Date = Date(), seed: UInt64 = UInt64.random(in: .min ... .max), onStep: (LocalBattleStep) -> Void = { _ in }) {
         guard !serverAuthority, activitySyncVersion == 0 else { return }
-        switch action {
-        case "startBattle":
+        switch command {
+        case .startBattle:
             guard active?.hp ?? 0 > 0, battle == nil else { return }
             startBattle()
             battle?.localRandomState = seed
@@ -20,8 +20,8 @@ extension TrainerGame {
                 applyLocalEntryAbilities(&current, startsBattle: true, onStep: onStep)
                 battle = current
             }
-        case "startGym":
-            guard let item, let badge = GymBadge(rawValue: item), badge == GymBadge.next(after: gymBadgeTier),
+        case let .startGym(badge):
+            guard badge == GymBadge.next(after: gymBadgeTier),
                   battle == nil, pendingEncounter == nil, pendingCapturedPokemon == nil, active?.hp ?? 0 > 0 else { return }
             var random = LocalBattleRandom(state: seed)
             var opponents = GymLeaderParty.party(for: badge).members.map { member in
@@ -49,8 +49,8 @@ extension TrainerGame {
             if let lead = active { LocalCombat.planOpponent(in: &next, lead: lead, party: pokemon, seed: seed) }
             applyLocalEntryAbilities(&next, startsBattle: true, onStep: onStep)
             battle = next; message = next.log; encounterXP = 0; encounterProgressRemainder = 0
-        case "switchGym":
-            guard var current = battle, let pokemonID,
+        case let .switchGym(pokemonID):
+            guard var current = battle,
                   let index = pokemon.firstIndex(where: { $0.id == pokemonID && $0.hp > 0 }), activeID != pokemonID else { return }
             let forced = current.awaitsPlayerSwitch
             let batonPass = current.pendingPlayerSwitch == "baton-pass"
@@ -97,17 +97,17 @@ extension TrainerGame {
                 }
             }
             battle = current; finishLocalTurn(now: now, onStep: onStep)
-        case "forfeitGym", "runAway":
-            if battle?.gym != nil && action == "runAway" { message = L10n.t("관장전에서는 도망칠 수 없습니다."); return }
-            if action == "runAway", active?.ability?.identifier != "run-away", battle?.playerConditions?["ingrain"] != nil || battle?.playerConditions?["trap"] != nil || battle?.playerConditions?["mean-look"] != nil {
+        case .forfeitGym, .runAway:
+            if battle?.gym != nil && command == .runAway { message = L10n.t("관장전에서는 도망칠 수 없습니다."); return }
+            if command == .runAway, active?.ability?.identifier != "run-away", battle?.playerConditions?["ingrain"] != nil || battle?.playerConditions?["trap"] != nil || battle?.playerConditions?["mean-look"] != nil {
                 message = L10n.t("지금은 도망칠 수 없습니다."); return
             }
-            if action == "runAway", let active, let target = battle?.wild, active.ability?.identifier != "run-away", LocalAbilityLifecycle.trapped(active, by: target) { message = L10n.t("상대의 특성 때문에 도망칠 수 없습니다."); return }
+            if command == .runAway, let active, let target = battle?.wild, active.ability?.identifier != "run-away", LocalAbilityLifecycle.trapped(active, by: target) { message = L10n.t("상대의 특성 때문에 도망칠 수 없습니다."); return }
             guard battle != nil || pendingEncounter != nil else { return }
             restoreLocalBattleParty(battle)
             battle = nil; pendingEncounter = nil; encounterXP = 0; lastResolvedAt = now
-            message = action == "forfeitGym" ? L10n.t("체육관 도전을 마쳤습니다.") : L10n.t("무사히 도망쳤다!")
-        case "strike":
+            message = command == .forfeitGym ? L10n.t("체육관 도전을 마쳤습니다.") : L10n.t("무사히 도망쳤다!")
+        case let .strike(requestedSlot):
             guard var current = battle, current.wild.hp > 0, !current.awaitsPlayerSwitch,
                   let index = pokemon.firstIndex(where: { $0.id == activeID && $0.hp > 0 }) else { return }
             let availableMoves = LocalBattleMoveAvailability.moves(pokemon:pokemon[index],opponent:current.wild,conditions:current.playerConditions ?? [:],opponentConditions:current.opponentConditions ?? [:])
@@ -117,7 +117,7 @@ extension TrainerGame {
             switch forcedAction {
             case let .move(forcedSlot): slot = forcedSlot
             case .recharge: slot = nil
-            case nil: slot = available.isEmpty ? nil : item.flatMap(Int.init)
+            case nil: slot = available.isEmpty ? nil : requestedSlot
             }
             if forcedAction == nil, !available.isEmpty && (slot == nil || !available.contains(slot!)) { message = L10n.t("이 기술은 현재 사용할 수 없습니다."); return }
             if forcedAction == nil, available.isEmpty {
@@ -140,9 +140,9 @@ extension TrainerGame {
                 LocalCombat.turn(player: &pokemon[index], battle: &current, slot: slot, onStep: onStep)
             }
             battle = current; finishLocalTurn(now: now, onStep: onStep)
-        case "capture":
+        case let .capture(value):
             guard var current = battle, current.gym == nil, current.wild.hp > 0, !current.awaitsPlayerSwitch,
-                  let value = item.flatMap(InventoryItem.init(rawValue:)), value.category == .balls,
+                  value.category == .balls,
                   let index = pokemon.firstIndex(where: { $0.id == activeID && $0.hp > 0 }),
                   !requiresRosterCapacityResolution(), canStoreCapture, inventory.consume(value) else { return }
             current.captureAttempts += 1
@@ -180,11 +180,11 @@ extension TrainerGame {
                 LocalCombat.opponentTurn(player: &pokemon[index], battle: &current, onStep: onStep)
                 battle = current; finishLocalTurn(now: now, onStep: onStep)
             }
-        case "purchase":
-            guard battle == nil, let value = item.flatMap(InventoryItem.init(rawValue:)) else { return }
+        case let .purchase(value, quantity):
+            guard battle == nil else { return }
             if !purchase(value, quantity: quantity) { message = L10n.t("잔액이 부족하거나 아직 구입할 수 없는 도구입니다.") }
-        case "useItem":
-            guard let value = item.flatMap(InventoryItem.init(rawValue:)), value.bagPocket == .medicine,
+        case let .useItem(value, pokemonID, moveSlot):
+            guard value.bagPocket == .medicine,
                   let index = pokemon.firstIndex(where: { $0.id == (pokemonID ?? activeID) }),
                   battle?.awaitsPlayerSwitch != true,
                   pokemon[index].localRecoveryReason(value, moveSlot: moveSlot) == nil,
@@ -200,30 +200,31 @@ extension TrainerGame {
                 LocalCombat.opponentTurn(player: &pokemon[activeIndex], battle: &current, onStep: onStep)
                 battle = current; finishLocalTurn(now: now, onStep: onStep)
             }
-        case "rest":
+        case .rest:
             guard battle == nil, lastFreeRestAt.map({ now.timeIntervalSince($0) >= 1_200 }) ?? true else { message = L10n.t("아직 쉴 수 없습니다."); return }
             for index in pokemon.indices {
                 pokemon[index].hp = pokemon[index].maxHP; pokemon[index].status = nil
                 for slot in pokemon[index].moves.indices { pokemon[index].moves[slot].pp = pokemon[index].moves[slot].maxPP }
             }
             lastFreeRestAt = now; message = L10n.t("포켓몬이 모두 건강해졌습니다!")
-        case "resumeEntry":
+        case .resumeEntry:
             guard var current = battle else { return }
             applyLocalEntryAbilities(&current, onStep: onStep)
             battle = current
-        case "resumeFainted":
+        case .resumeFainted:
             guard active?.hp == 0 else { return }
             if let current = battle, current.awaitsPlayerSwitch, !pokemon.contains(where: { $0.hp > 0 }) {
                 finishLocalTurn(now: now, onStep: onStep)
             } else if battle == nil, let replacement = nextHealthyPokemonID {
                 activeID = replacement
             }
-        case "refreshLearning":
+        case .refreshLearning:
             for index in pokemon.indices {
                 pokemon[index].reconcileLocalMoves()
                 pokemon[index].refreshLocalAbilitySupport()
             }
-        default: break
+        case .encounter, .claimEncounterNotification, .learnMove, .chooseActive, .release, .acceptEvolution, .cancelEvolution, .takeControl:
+            break
         }
     }
 }

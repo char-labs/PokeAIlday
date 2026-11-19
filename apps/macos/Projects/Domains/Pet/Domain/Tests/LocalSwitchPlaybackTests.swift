@@ -31,7 +31,7 @@ struct LocalSwitchPlaybackTests {
         var trainer = try game([outgoing, incoming], conditions: ["spikes": 1])
         let inventory = trainer.inventory
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("switchGym", pokemonID: incoming.id) { pages.append($0) }
+        trainer.performLocalCommand(.switchGym(to: incoming.id)) { pages.append($0) }
         let transitions = pages.filter { $0.pokemonTransition != nil }
         #expect(transitions.map { $0.pokemonTransition!.kind } == [.recall, .sendOut])
         #expect(transitions.map { $0.player.id } == [outgoing.id, incoming.id])
@@ -49,7 +49,7 @@ struct LocalSwitchPlaybackTests {
             if pending == "fainted" { outgoing.hp = 0 }
             var trainer = try game([outgoing, incoming], pending: pending)
             var pages: [LocalBattleStep] = []
-            trainer.performLocalCommand("switchGym", pokemonID: incoming.id) { pages.append($0) }
+            trainer.performLocalCommand(.switchGym(to: incoming.id)) { pages.append($0) }
             #expect(pages.compactMap(\.pokemonTransition).map(\.kind) == [.sendOut])
             if pending == "fainted" { #expect(!pages.contains { $0.move != nil }) }
         }
@@ -61,7 +61,7 @@ struct LocalSwitchPlaybackTests {
             if mode == 1 { incoming.hp = 0 }
             var trainer = try game([outgoing, incoming], conditions: mode == 2 ? ["mean-look": 1] : [:])
             var pages: [LocalBattleStep] = []
-            trainer.performLocalCommand("switchGym", pokemonID: mode == 0 ? outgoing.id : incoming.id) { pages.append($0) }
+            trainer.performLocalCommand(.switchGym(to: mode == 0 ? outgoing.id : incoming.id)) { pages.append($0) }
             #expect(pages.isEmpty)
             #expect(trainer.activeID == outgoing.id)
             incoming.hp = incoming.maxHP

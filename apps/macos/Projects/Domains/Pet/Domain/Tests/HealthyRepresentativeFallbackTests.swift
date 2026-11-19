@@ -28,7 +28,7 @@ struct HealthyRepresentativeFallbackTests {
         var trainer = try game([first, second, third], battle: battle)
         let money = trainer.money, inventory = trainer.inventory
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("strike", item: "0") { pages.append($0) }
+        trainer.performLocalCommand(.strike(slot: 0)) { pages.append($0) }
         #expect(trainer.activeID == first.id && trainer.active?.hp == 0)
         #expect(trainer.battle?.awaitsPlayerSwitch == true)
         #expect(trainer.battle?.wild.moves[0].pp == 19)
@@ -37,11 +37,11 @@ struct HealthyRepresentativeFallbackTests {
         #expect(pages.filter { $0.faintedSideIsPlayer == true }.count == 1)
         #expect(pages.compactMap(\.pokemonTransition).isEmpty)
         let waiting = trainer
-        trainer.performLocalCommand("switchGym", pokemonID: first.id)
-        trainer.performLocalCommand("switchGym", pokemonID: UUID())
-        trainer.performLocalCommand("strike", item: "0")
+        trainer.performLocalCommand(.switchGym(to: first.id))
+        trainer.performLocalCommand(.switchGym(to: UUID()))
+        trainer.performLocalCommand(.strike(slot: 0))
         #expect(trainer == waiting)
-        trainer.performLocalCommand("switchGym", pokemonID: third.id) { pages.append($0) }
+        trainer.performLocalCommand(.switchGym(to: third.id)) { pages.append($0) }
         #expect(trainer.activeID == third.id && trainer.active?.hp == third.hp)
         #expect(trainer.battle?.awaitsPlayerSwitch == false)
         #expect(trainer.battle?.wild.moves[0].pp == 19)
@@ -58,13 +58,13 @@ struct HealthyRepresentativeFallbackTests {
         var trainer = try game([first, second, third], battle: battle)
         let waiting = trainer
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("resumeFainted") { pages.append($0) }
+        trainer.performLocalCommand(.resumeFainted) { pages.append($0) }
         #expect(trainer == waiting && pages.isEmpty)
         #expect(trainer.activeID == first.id && trainer.battle?.awaitsPlayerSwitch == true)
         #expect(trainer.battle?.wild.moves[0].pp == 40)
         let healthy = try pet("Pikachu"), last = try pet("Pidgey", hp: 0)
         trainer = try game([healthy, second, last], active: last.id)
-        trainer.performLocalCommand("resumeFainted")
+        trainer.performLocalCommand(.resumeFainted)
         #expect(trainer.activeID == healthy.id)
         trainer.chooseActive(last.id)
         #expect(trainer.activeID == healthy.id)
@@ -75,11 +75,11 @@ struct HealthyRepresentativeFallbackTests {
         battle.pendingPlayerSwitch = "faint"; battle.playerConditions = ["spikes": 3]; battle.localRandomState = 1
         var trainer = try game([first, second, third], battle: battle)
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("resumeFainted") { pages.append($0) }
+        trainer.performLocalCommand(.resumeFainted) { pages.append($0) }
         #expect(pages.isEmpty && trainer.activeID == first.id)
-        trainer.performLocalCommand("switchGym", pokemonID: second.id) { pages.append($0) }
+        trainer.performLocalCommand(.switchGym(to: second.id)) { pages.append($0) }
         #expect(trainer.activeID == second.id && trainer.active?.hp == 0 && trainer.battle?.awaitsPlayerSwitch == true)
-        trainer.performLocalCommand("switchGym", pokemonID: third.id) { pages.append($0) }
+        trainer.performLocalCommand(.switchGym(to: third.id)) { pages.append($0) }
         #expect(trainer.activeID == third.id && trainer.active!.hp > 0 && trainer.active!.hp < third.hp)
         #expect(trainer.pokemon[1].hp == 0 && trainer.battle?.awaitsPlayerSwitch == false)
         #expect(trainer.battle?.wild.moves[0].pp == 40)
@@ -92,9 +92,9 @@ struct HealthyRepresentativeFallbackTests {
         battle.pendingPlayerSwitch = "faint"; battle.playerConditions = ["spikes": 3]
         var trainer = try game([first, second], battle: battle)
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("resumeFainted") { pages.append($0) }
+        trainer.performLocalCommand(.resumeFainted) { pages.append($0) }
         #expect(trainer.activeID == first.id && trainer.battle?.awaitsPlayerSwitch == true)
-        trainer.performLocalCommand("switchGym", pokemonID: second.id) { pages.append($0) }
+        trainer.performLocalCommand(.switchGym(to: second.id)) { pages.append($0) }
         #expect(trainer.battle == nil && trainer.active!.hp > 0)
         #expect(pages.filter { $0.defeatStage == .blackout }.count == 1)
         #expect(trainer.pokemon.allSatisfy { $0.hp == $0.maxHP })
@@ -108,11 +108,11 @@ struct HealthyRepresentativeFallbackTests {
         battle.localRandomState = 1; battle.playerStages = ["accuracy": 6, "speed": 6]
         var trainer = try game([first, second], battle: battle)
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("strike", item: "0") { pages.append($0) }
+        trainer.performLocalCommand(.strike(slot: 0)) { pages.append($0) }
         #expect(trainer.activeID == first.id && trainer.active?.hp == 0)
         #expect(trainer.battle?.awaitsPlayerSwitch == true)
         #expect(pages.compactMap(\.pokemonTransition).map(\.isPlayer) == [false])
-        trainer.performLocalCommand("switchGym", pokemonID: second.id) { pages.append($0) }
+        trainer.performLocalCommand(.switchGym(to: second.id)) { pages.append($0) }
         #expect(trainer.activeID == second.id && trainer.active!.hp > 0)
         #expect(trainer.battle?.wild.id == next.id && trainer.battle?.wild.moves[0].pp == 40)
         #expect(trainer.battle?.awaitsPlayerSwitch == false)
@@ -126,7 +126,7 @@ struct HealthyRepresentativeFallbackTests {
         battle.localRandomState = 1; battle.playerStages = ["accuracy": 6, "speed": 6]
         var trainer = try game([first, second], battle: battle)
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("strike", item: "0") { pages.append($0) }
+        trainer.performLocalCommand(.strike(slot: 0)) { pages.append($0) }
         #expect(trainer.battle == nil && trainer.activeID == second.id)
         #expect(trainer.pokemon[0].hp == 0 && trainer.active?.hp == second.hp)
         #expect(pages.compactMap(\.pokemonTransition).isEmpty)

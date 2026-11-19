@@ -40,7 +40,7 @@ struct LocalDefeatTests {
             var trainer = try game([active, bench], gym: gym)
             let inventory = trainer.inventory
             var pages: [LocalBattleStep] = []
-            trainer.performLocalCommand("strike", item: "0") { pages.append($0) }
+            trainer.performLocalCommand(.strike(slot: 0)) { pages.append($0) }
             #expect(trainer.battle == nil && trainer.pendingEncounter == nil)
             #expect(trainer.money == 4200)
             #expect(trainer.inventory == inventory && trainer.earnedGymBadges.isEmpty)
@@ -53,7 +53,7 @@ struct LocalDefeatTests {
             #expect(pages.last?.player.hp == trainer.active?.maxHP)
             #expect(pages.contains { $0.message.contains(gym ? "건네주었다" : "떨어뜨렸다") })
             let saved = trainer
-            trainer.performLocalCommand("strike", item: "0")
+            trainer.performLocalCommand(.strike(slot: 0))
             #expect(trainer == saved)
             #expect(try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(trainer)) == saved)
         }
@@ -62,12 +62,12 @@ struct LocalDefeatTests {
         let active = try pet("Bulbasaur", hp: 1), reserve = try pet("Squirtle")
         var trainer = try game([active, reserve])
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("strike", item: "0") { pages.append($0) }
+        trainer.performLocalCommand(.strike(slot: 0)) { pages.append($0) }
         #expect(trainer.battle?.awaitsPlayerSwitch == true && trainer.activeID == active.id && trainer.money == 5000)
         #expect(trainer.pokemon[0].hp == 0 && trainer.pokemon[1].hp == reserve.hp)
         #expect(pages.allSatisfy { $0.defeatStage == nil })
         #expect(pages.compactMap(\.pokemonTransition).isEmpty)
-        trainer.performLocalCommand("switchGym", pokemonID: reserve.id) { pages.append($0) }
+        trainer.performLocalCommand(.switchGym(to: reserve.id)) { pages.append($0) }
         #expect(trainer.activeID == reserve.id && trainer.battle?.awaitsPlayerSwitch == false)
         #expect(pages.compactMap(\.pokemonTransition).map(\.kind) == [.sendOut])
         #expect(trainer.battle?.wild.moves.first?.pp == 19)
@@ -75,7 +75,7 @@ struct LocalDefeatTests {
     @Test func zeroMoneyOmitsFalsePaymentPage() throws {
         var trainer = try game([pet("Bulbasaur", hp: 1)], money: 0)
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("strike", item: "0") { pages.append($0) }
+        trainer.performLocalCommand(.strike(slot: 0)) { pages.append($0) }
         #expect(trainer.money == 0 && trainer.battle == nil)
         #expect(!pages.contains { $0.message.contains("¥") })
         #expect(pages.contains { $0.defeatStage == .blackout })
@@ -86,7 +86,7 @@ struct LocalDefeatTests {
         foe.status = .sleep
         var trainer = try game([active], gym: true, opponent: foe, own: ["lock-on": 2])
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("strike", item: "0") { pages.append($0) }
+        trainer.performLocalCommand(.strike(slot: 0)) { pages.append($0) }
         #expect(trainer.battle == nil && trainer.earnedGymBadges.isEmpty)
         #expect(trainer.money == 3400)
         #expect(pages.contains { $0.message.contains("공격의 반동") })
@@ -100,7 +100,7 @@ struct LocalDefeatTests {
         var battle = try #require(json["battle"] as? [String: Any]); battle["pendingPlayerSwitch"] = "faint"; json["battle"] = battle
         trainer = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
         var pages: [LocalBattleStep] = []
-        trainer.performLocalCommand("switchGym", pokemonID: incoming.id) { pages.append($0) }
+        trainer.performLocalCommand(.switchGym(to: incoming.id)) { pages.append($0) }
         #expect(trainer.battle == nil)
         #expect(pages.contains { $0.defeatStage == .blackout })
         #expect(pages.filter { $0.move != nil }.isEmpty)
@@ -115,7 +115,7 @@ struct LocalDefeatTests {
         active.battleSpeciesName = "Snorlax"
         active.battleSubstitute = true
         var trainer = try game([active])
-        trainer.performLocalCommand("strike", item: "0")
+        trainer.performLocalCommand(.strike(slot: 0))
         #expect(trainer.battle == nil)
         #expect(trainer.active?.temporaryBattleForm == nil)
         #expect(trainer.active?.battleAppearanceName == "Ditto")

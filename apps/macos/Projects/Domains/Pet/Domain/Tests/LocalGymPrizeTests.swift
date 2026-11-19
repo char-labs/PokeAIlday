@@ -34,7 +34,7 @@ struct LocalGymPrizeTests {
         for (index, badge) in GymBadge.allCases.enumerated() {
             var game = try fixture(badge: badge, cleared: Array(GymBadge.allCases.prefix(index)))
             let before = game.money
-            game.performLocalCommand("strike", item: "0")
+            game.performLocalCommand(.strike(slot: 0))
             #expect(game.battle == nil)
             #expect(game.earnedGymBadges.last?.badge == badge)
             #expect(game.money == before + amounts[index])
@@ -46,7 +46,7 @@ struct LocalGymPrizeTests {
             #expect(game.inventory.quantity(of: machine) == 1)
             #expect(game.message.contains(machine.displayName))
             let committed = game
-            game.performLocalCommand("strike", item: "0")
+            game.performLocalCommand(.strike(slot: 0))
             #expect(game == committed)
             let restored = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
             #expect(restored.money == committed.money)
@@ -68,18 +68,18 @@ struct LocalGymPrizeTests {
 
     @Test func intermediateDuplicateOutOfOrderAndForfeitDoNotPayPrize() throws {
         var intermediate = try fixture(badge: .boulder, cleared: [], intermediate: true)
-        intermediate.performLocalCommand("strike", item: "0")
+        intermediate.performLocalCommand(.strike(slot: 0))
         #expect(intermediate.battle != nil && intermediate.money == 3000 && intermediate.earnedGymBadges.isEmpty)
         #expect(intermediate.inventory.bagItems(in: .technicalMachines).isEmpty)
         for cleared in [[GymBadge.boulder], []] {
             var invalid = try fixture(badge: cleared.isEmpty ? .cascade : .boulder, cleared: cleared)
-            invalid.performLocalCommand("strike", item: "0")
+            invalid.performLocalCommand(.strike(slot: 0))
             #expect(invalid.money == 3000)
             #expect(!invalid.message.contains("상금으로"))
             #expect(invalid.inventory.bagItems(in: .technicalMachines).isEmpty)
         }
         var forfeited = try fixture(badge: .boulder, cleared: [])
-        forfeited.performLocalCommand("forfeitGym")
+        forfeited.performLocalCommand(.forfeitGym)
         #expect(forfeited.money <= 3000 && forfeited.earnedGymBadges.isEmpty)
         #expect(!forfeited.message.contains("원을 받았다!"))
         #expect(forfeited.inventory.bagItems(in: .technicalMachines).isEmpty)
@@ -87,19 +87,19 @@ struct LocalGymPrizeTests {
 
     @Test func gymPrizeCapsWallet() throws {
         var game = try fixture(badge: .boulder, cleared: [], money: 999_950)
-        game.performLocalCommand("strike", item: "0")
+        game.performLocalCommand(.strike(slot: 0))
         #expect(game.money == 999_999 && game.earnedGymBadges.count == 1)
     }
 
     @Test func existingBadgesDoNotBackfillAndPayDayRemainsSeparate() throws {
         var game = try fixture(badge: .boulder, cleared: [], payDay: 25)
-        game.performLocalCommand("strike", item: "0")
+        game.performLocalCommand(.strike(slot: 0))
         #expect(game.money == 3000 + 1680 + 25)
         #expect(game.message.contains("상금으로 1680원을 손에 넣었다!"))
         let restored = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
         #expect(restored.money == game.money)
         var historical = try fixture(badge: .cascade, cleared: [.boulder])
-        historical.performLocalCommand("refreshLearning")
+        historical.performLocalCommand(.refreshLearning)
         #expect(historical.money == 3000)
         #expect(historical.inventory.bagItems(in: .technicalMachines).isEmpty)
     }

@@ -154,14 +154,14 @@ final class OnlineGameSession: OnlineViewState {
            store.game.pokemon.contains(where: { $0.needsLearningRefresh || $0.ability == nil }), Date() >= nextLearningRefresh {
             nextLearningRefresh = Date().addingTimeInterval(30)
             persistLocally()
-            performGameCommand("refreshLearning")
+            performGameCommand(.refreshLearning)
             return
         }
         if store.game != previousGame { save() }
         if let policy = encounterPolicy, isSignedIn, store.game.encounterXP >= policy.xp, store.game.pendingEncounter == nil, store.game.battle == nil,
            store.game.pendingCapturedPokemon == nil,
            store.game.lastResolvedAt.map({ Date().timeIntervalSince($0) >= policy.cooldown }) ?? true {
-            performGameCommand("encounter")
+            performGameCommand(.encounter)
         }
         if !store.game.serverAuthority { observeGrowthNotifications(store.game) }
     }

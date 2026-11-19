@@ -28,7 +28,7 @@ struct TrainerGameForcedActionTests {
         var game = try fixture(moveID: moveID, conditions: ["charging-slot": 2, "charging-move": moveID])
         let pp = game.active!.moves.map(\.pp)
         var steps: [LocalBattleStep] = []
-        game.performLocalCommand("strike", item: "-1") { steps.append($0) }
+        game.performLocalCommand(.strike(slot: -1)) { steps.append($0) }
         #expect(steps.contains { $0.playerActs && $0.move?.moveId == moveID })
         #expect(game.active?.moves.map(\.pp) == pp)
         #expect(game.battle?.wild.moves[0].pp == 39)
@@ -42,7 +42,7 @@ struct TrainerGameForcedActionTests {
         let key = moveID == 205 ? "rollout-count" : "uproar-turns"
         var game = try fixture(moveID: moveID, conditions: [key: moveID == 205 ? 4 : 1, "locked-slot": 1, "locked-move": moveID])
         var steps: [LocalBattleStep] = []
-        game.performLocalCommand("strike", item: "-1") { steps.append($0) }
+        game.performLocalCommand(.strike(slot: -1)) { steps.append($0) }
         #expect(steps.contains { $0.playerActs && $0.move?.moveId == moveID })
         #expect(game.active?.moves.map(\.pp) == [40, 0])
         #expect(game.battle?.wild.moves[0].pp == 39)
@@ -54,7 +54,7 @@ struct TrainerGameForcedActionTests {
         var game = try fixture(moveID: moveID, conditions: ["recharge": 1])
         let hp = game.active!.hp
         var steps: [LocalBattleStep] = []
-        game.performLocalCommand("strike", item: "-1") { steps.append($0) }
+        game.performLocalCommand(.strike(slot: -1)) { steps.append($0) }
         #expect(!steps.contains { $0.playerActs && $0.move != nil })
         #expect(steps.contains { $0.message.contains("움직일 수 없다") })
         #expect(game.active?.moves.map(\.pp) == [40, 0] && game.active?.hp == hp)
@@ -64,7 +64,7 @@ struct TrainerGameForcedActionTests {
 
     @Test func ordinaryZeroPPSelectionIsStillRejectedAndInterruptedChargeReturnsToNormal() throws {
         var game = try fixture(moveID: 91, conditions: [:])
-        game.performLocalCommand("strike", item: "1")
+        game.performLocalCommand(.strike(slot: 1))
         #expect(game.message == "이 기술은 현재 사용할 수 없습니다.")
         #expect(game.battle?.wild.moves[0].pp == 40)
         game = try fixture(moveID: 91, conditions: ["charging-slot": 2, "charging-move": 91, "sleep": 3])
@@ -72,7 +72,7 @@ struct TrainerGameForcedActionTests {
         var party = try #require(json["pokemon"] as? [[String: Any]]); party[0]["status"] = "sleep"; json["pokemon"] = party
         game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
         var steps: [LocalBattleStep] = []
-        game.performLocalCommand("strike", item: "-1") { steps.append($0) }
+        game.performLocalCommand(.strike(slot: -1)) { steps.append($0) }
         #expect(!steps.contains { $0.playerActs && $0.move != nil })
         #expect(game.battle?.playerConditions?["charging-slot"] == nil)
     }

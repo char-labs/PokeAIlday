@@ -21,7 +21,7 @@ struct TrainerGameRampageTests {
         json["battle"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(battle))
         var trainer = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
         var steps: [LocalBattleStep] = []
-        trainer.performLocalCommand("strike", item: "0") { steps.append($0) }
+        trainer.performLocalCommand(.strike(slot: 0)) { steps.append($0) }
         #expect(steps.contains { $0.playerActs && $0.move?.moveId == moveID })
         #expect(trainer.active?.moves[0].pp == 0 && trainer.active?.moves[1].pp == splash.pp)
         #expect(trainer.battle?.wild.moves[0].pp == splash.pp - 1)

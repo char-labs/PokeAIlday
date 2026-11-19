@@ -59,7 +59,7 @@ struct AnalyticsTransitionTests {
     @Test func userCommandsMapToMeaningfulActionKinds() throws {
         let previous = starter()
         var next = previous
-        next.performLocalCommand("purchase", item: InventoryItem.potion.rawValue)
+        next.performLocalCommand(.purchase(.potion, quantity: 1))
 
         let events = AnalyticsTransition.prepare(previous: previous, next: &next, command: "purchase", steps: [])
 

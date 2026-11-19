@@ -59,7 +59,7 @@ struct PokemonNicknameTests {
     @Test func aCatchAsksForANicknameOnceAndRenamingOrDecliningAnswersIt() throws {
         var game = try guaranteedCaptureGame()
         var pages: [LocalBattleStep] = []
-        game.performLocalCommand("capture", item: InventoryItem.pokeBall.rawValue) { pages.append($0) }
+        game.performLocalCommand(.capture(ball: .pokeBall)) { pages.append($0) }
         let caught = try #require(game.pokemon.last)
         #expect(game.battle == nil && caught.name == "Rattata")
         #expect(game.nicknameOfferID == caught.id)
