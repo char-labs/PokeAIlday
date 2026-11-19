@@ -6,6 +6,7 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [2026-11-20-battle-tap-and-shop-in-battle.md](2026-11-20-battle-tap-and-shop-in-battle.md) — 배틀 하단 화면 클릭으로 대사 넘기기, 배틀 중 상점 구매 안내.
 - [2026-11-19-installed-app-update-recovery.md](2026-11-19-installed-app-update-recovery.md) — 설치된 앱으로 전환하고 설정에서 업데이트를 다시 확인한다.
 - [2026-11-19-local-battle-return-to-menu.md](2026-11-19-local-battle-return-to-menu.md) — 로컬 배틀 결과 안내 뒤 메인 메뉴 복귀.
 - [2026-11-19-harness-vault-and-ui-check.md](2026-11-19-harness-vault-and-ui-check.md) — Verified(실제 배포·ui-qa 실사용 미확인) — 2026-11-19 사용자 요청: Obsidian 하네스(Claude Code·Codex), 빠른 UI 검사, 릴리스 점검.

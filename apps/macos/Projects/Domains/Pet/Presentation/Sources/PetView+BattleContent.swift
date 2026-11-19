@@ -154,6 +154,15 @@ extension PetView {
                 } else {
                     battleControls(pet)
                         .overlay(Color.white.opacity((currentLocalPlaybackFrame ?? localDialogueFrame)?.defeatDialogueWhite ?? 0).allowsHitTesting(false))
+                        .overlay {
+                            // While dialogue is pending every command is disabled, so a click anywhere below advances it too.
+                            if !store.localBattleSteps.isEmpty {
+                                Button { store.advanceLocalBattleDialogue() } label: { Color.clear.contentShape(Rectangle()) }
+                                    .buttonStyle(.plain)
+                                    .disabled(localPlaybackBusy || store.localBattleSteps.first?.learningMove != nil)
+                                    .accessibilityLabel(L10n.t("다음 배틀 대화"))
+                            }
+                        }
                 }
             }
             .frame(width: 512, height: 768)
@@ -230,7 +239,7 @@ extension PetView {
             runTitle: isGymBattle ? L10n.t("포기") : L10n.t("도망"),
             partyHelp: (isGymBattle || store.online == nil) ? L10n.t("포켓몬을 교대합니다. 자발 교대는 상대 턴을 소비합니다.") : L10n.t("포켓몬 정보를 확인합니다."),
             unavailableMoveReason: store.online == nil ? L10n.t("지금은 이 기술을 사용할 수 없습니다.") : isGymBattle ? L10n.t("이 기술은 현재 관장전에서 사용할 수 없습니다.") : nil,
-            message: localPlaybackBusy ? L10n.t("잠시 기다려 주세요") : !store.localBattleSteps.isEmpty ? L10n.t("대화창 클릭 · Enter 다음") : isBattlePlaying ? L10n.t("잠시 기다려 주세요") : nil,
+            message: localPlaybackBusy ? L10n.t("잠시 기다려 주세요") : !store.localBattleSteps.isEmpty ? L10n.t("화면 클릭 · Enter 다음") : isBattlePlaying ? L10n.t("잠시 기다려 주세요") : nil,
             onFight: { selectBattleFight(pet) },
             onBag: { battleMenu = "bag" },
             onRun: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { runFromWildBattle() } },
