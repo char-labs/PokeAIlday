@@ -1,4 +1,5 @@
 import AppUpdates
+import Combine
 import Foundation
 import AppKit
 import CoreGraphics
@@ -12,6 +13,7 @@ import OSLog
 #endif
 
 @MainActor
+@Observable
 final class TokenUsageStore: TokenUsageViewState {
     struct DesktopSample {
         let bundleID: String?
@@ -20,13 +22,16 @@ final class TokenUsageStore: TokenUsageViewState {
         var claudeComputerUseActive = false
     }
 
-    @Published private(set) var game: TrainerGame
-    @Published private(set) var isSignedIn = false
-    @Published private(set) var hasSyncConflict = false
-    @Published private(set) var syncStatus: String?
-    @Published private(set) var connectionPhase: GameConnectionPhase = .local
-    @Published private(set) var connectionIssue: String?
-    @Published private var guidePokemonID: UUID?
+    private(set) var game: TrainerGame { didSet { gameSubject.send(game) } }
+    @ObservationIgnored private let gameSubject = PassthroughSubject<TrainerGame, Never>()
+    /// Current game, then every change, like the former `@Published` `$game`. The app derives the login item and pet size from it.
+    var gameChanges: AnyPublisher<TrainerGame, Never> { gameSubject.prepend(game).eraseToAnyPublisher() }
+    private(set) var isSignedIn = false
+    private(set) var hasSyncConflict = false
+    private(set) var syncStatus: String?
+    private(set) var connectionPhase: GameConnectionPhase = .local
+    private(set) var connectionIssue: String?
+    private var guidePokemonID: UUID?
     private static let guideKey = "first-pokemon-guide-id"
     private var connectionRetryInFlight = false
     var firstPokemonGuide: String? { game.pokemon.first { $0.id == guidePokemonID }?.name }
@@ -40,11 +45,11 @@ final class TokenUsageStore: TokenUsageViewState {
         defaults.removeObject(forKey: isLocalOnly ? "local-first-pokemon-guide-id" : Self.guideKey)
     }
     func dismissConnectionIssue() { connectionIssue = nil }
-    @Published private(set) var deviceSessions: [DeviceSessionSummary] = []
-    @Published private(set) var rosterMaximumPokemonCount = TrainerGame.maximumPokemonCount
-    @Published private(set) var isAgentActive = false
-    @Published private(set) var accountOperationInFlight = false
-    @Published private(set) var accountMessage: String?
+    private(set) var deviceSessions: [DeviceSessionSummary] = []
+    private(set) var rosterMaximumPokemonCount = TrainerGame.maximumPokemonCount
+    private(set) var isAgentActive = false
+    private(set) var accountOperationInFlight = false
+    private(set) var accountMessage: String?
     var battleControlledElsewhere: Bool {
         game.activitySyncVersion == 1 && game.battle != nil &&
         game.battleControlDeviceId?.lowercased() != syncClient.currentDeviceIdentifier.uuidString.lowercased()
@@ -75,17 +80,17 @@ final class TokenUsageStore: TokenUsageViewState {
             refreshSyncPresentation()
         }
     }
-    @Published private(set) var serverStoreOffers: [StoreOffer] = []
-    @Published private(set) var gameCommandInFlight = false
-    @Published private(set) var recoveryOptions: RecoveryItemOptions?
-    @Published private(set) var isLoadingRecoveryOptions = false
-    @Published private(set) var recoveryMessage: String?
+    private(set) var serverStoreOffers: [StoreOffer] = []
+    private(set) var gameCommandInFlight = false
+    private(set) var recoveryOptions: RecoveryItemOptions?
+    private(set) var isLoadingRecoveryOptions = false
+    private(set) var recoveryMessage: String?
     func acknowledgeGymEntrance(_ id: UUID) {
         if gymEntranceOpponentID == id { gymEntranceOpponentID = nil }
     }
-    @Published private(set) var gymEntranceOpponentID: UUID?
-    @Published private(set) var battlePresentation: BattlePresentation?
-    @Published private(set) var localBattleSteps: [LocalBattleStep] = []
+    private(set) var gymEntranceOpponentID: UUID?
+    private(set) var battlePresentation: BattlePresentation?
+    private(set) var localBattleSteps: [LocalBattleStep] = []
     private var evolutionBattleContext: [UUID: LocalBattleStep] = [:]
 
     func advanceLocalBattleDialogue() {
@@ -129,7 +134,7 @@ final class TokenUsageStore: TokenUsageViewState {
             connectionIssue = L10n.t("기술 선택을 저장하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인한 뒤 다시 시도해 주세요.")
         }
     }
-    @Published private(set) var battleFeedback: String?
+    private(set) var battleFeedback: String?
     private var battlePresentationGate = BattlePlaybackGate()
     private var nextLearningRefresh = Date.distantPast
     func refreshLearnedMoves() { performGameCommand("refreshLearning") }
@@ -161,7 +166,7 @@ final class TokenUsageStore: TokenUsageViewState {
     private let defaults: UserDefaults
     // v0.1.0: keep online adapters dormant; never initialize credentials/outbox in local mode.
     let isLocalOnly = true
-    private lazy var syncClient = GameSyncClient.shared
+    @ObservationIgnored private lazy var syncClient = GameSyncClient.shared
     private var localSave: LocalGameSaveStore?
     private var localSaveBlocked = false
     private static let localOwner = UUID(uuidString: "DA6F4234-13BC-4F97-BC47-301001000001")!
@@ -322,24 +327,24 @@ final class TokenUsageStore: TokenUsageViewState {
     private var appUpdateBlocked = false
     func setAppUpdateBlocked(_ blocked: Bool) { appUpdateBlocked = blocked }
     private let notificationTransport: any GameNotificationTransport
-    private lazy var gameNotifications = GameNotificationCoordinator(transport: notificationTransport, defaults: defaults)
-    @Published private(set) var notificationStatus = L10n.t("알림 권한 확인 중")
-    @Published private(set) var notificationRoute: GameNotificationRoute?
-    @Published private(set) var notificationMessage: String?
-    @Published private(set) var battleInvitations: [BattleInvitation] = []
-    @Published private(set) var pvpBattle: PvpBattle?
-    @Published private(set) var pvpBusy = false
-    @Published private(set) var pvpMessage: String?
+    @ObservationIgnored private lazy var gameNotifications = GameNotificationCoordinator(transport: notificationTransport, defaults: defaults)
+    private(set) var notificationStatus = L10n.t("알림 권한 확인 중")
+    private(set) var notificationRoute: GameNotificationRoute?
+    private(set) var notificationMessage: String?
+    private(set) var battleInvitations: [BattleInvitation] = []
+    private(set) var pvpBattle: PvpBattle?
+    private(set) var pvpBusy = false
+    private(set) var pvpMessage: String?
     private var pvpPollInFlight = false
     private var dismissedPvpID: UUID?
-    @Published private(set) var invitationOwnerID: UUID?
-    @Published private(set) var invitationBusy = false
-    @Published private(set) var invitationMessage: String?
+    private(set) var invitationOwnerID: UUID?
+    private(set) var invitationBusy = false
+    private(set) var invitationMessage: String?
     private var invitationPollInFlight = false
     private var nextInvitationPoll = Date.distantPast
     private var sendRequests: [UUID: UUID] = [:]
     private var notificationOpenID = UUID()
-    private var notificationTask: Task<Void, Never>?
+    @ObservationIgnored private var notificationTask: Task<Void, Never>?
     private var appliedAgentTokens = 0
     private var migrationMarker: LegacySaveMigrationMarker?
 
@@ -360,8 +365,8 @@ final class TokenUsageStore: TokenUsageViewState {
     private var desktopEncounterActivity = DesktopActivityTracker()
     private var nextDesktopEncounterObservation = Date.distantPast
     private var desktopEncounterSeconds = 0
-    private var agentActivityTask: Task<Void, Never>?
-    private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var agentActivityTask: Task<Void, Never>?
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
     private var hasEstablishedTokenBaseline = false
     private var refreshCount = 0
     private var activityOutbox: ActivityOutbox?

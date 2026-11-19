@@ -15,7 +15,7 @@ public struct DeviceSessionSummary: Identifiable {
 }
 
 @MainActor
-public protocol TokenUsageViewState: ObservableObject {
+public protocol TokenUsageViewState: AnyObject, Observable {
     var localBattleSteps: [LocalBattleStep] { get }
     func advanceLocalBattleDialogue()
     func chooseBattleLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int)

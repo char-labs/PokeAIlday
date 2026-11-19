@@ -38,7 +38,7 @@ extension View {
 }
 
 public struct PetView<UsageStore: TokenUsageViewState>: View {
-    @ObservedObject private var store: UsageStore
+    private var store: UsageStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var battleSurfaceAvailable = true
     private let updateState: AppUpdateDisplayState
@@ -142,7 +142,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         onDismissUpdate: @escaping () -> Void = {}, onCancelUpdate: @escaping () -> Void = {},
         onTopContentInsetChange: @escaping (CGFloat) -> Void = { _ in }
     ) {
-        _store = ObservedObject(wrappedValue: tokenUsageStore)
+        store = tokenUsageStore
         self.updateState = updateState; self.onCheckUpdates = onCheckUpdates
         self.onOpenInstalledApp = onOpenInstalledApp
         self.onInstallUpdate = onInstallUpdate; self.onDismissUpdate = onDismissUpdate; self.onCancelUpdate = onCancelUpdate

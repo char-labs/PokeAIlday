@@ -8,7 +8,7 @@ struct AccountPanelState {
 }
 
 struct AccountPanel<Store: TokenUsageViewState>: View {
-    @ObservedObject var store: Store
+    var store: Store
     @Binding var state: AccountPanelState
     let onCheckUpdates: (Bool) -> Void
     let onInvitations: () -> Void

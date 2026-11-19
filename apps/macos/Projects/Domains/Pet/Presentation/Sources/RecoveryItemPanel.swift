@@ -2,7 +2,7 @@ import PetDomain
 import SwiftUI
 
 struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
-    @ObservedObject var store: Store
+    var store: Store
     let item: InventoryItem
     @Binding var selectedPokemonID: UUID?
     let sprite: (String) -> Sprite

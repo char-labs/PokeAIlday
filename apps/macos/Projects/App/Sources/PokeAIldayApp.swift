@@ -116,7 +116,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             self.updateAnalytics.events(for: state).forEach(self.tokenUsageStore.recordAppEvent)
         }
         Task { await updates.check() }
-        loginItemSubscription = tokenUsageStore.$game.map { !$0.pokemon.isEmpty }.removeDuplicates().sink { [weak self] hasStarter in
+        loginItemSubscription = tokenUsageStore.gameChanges.map { !$0.pokemon.isEmpty }.removeDuplicates().sink { [weak self] hasStarter in
             guard let self, let event = LoginItem.registerOnce(hasStarter: hasStarter, eligible: Self.canRegisterLoginItem,
                 defaults: .standard, register: LoginItem.registerMainApp) else { return }
             self.tokenUsageStore.recordAppEvent(event)
@@ -135,7 +135,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             .map { _ in () }
             .prepend(())
         var shownSize: CGSize?
-        petSizeSubscription = tokenUsageStore.$game
+        petSizeSubscription = tokenUsageStore.gameChanges
             .map { $0.active != nil }
             .removeDuplicates()
             .combineLatest(preferenceChanges)
@@ -188,7 +188,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 
 @MainActor
 private struct UpdateAwarePetView: View {
-    @ObservedObject var store: TokenUsageStore
+    let store: TokenUsageStore
     @ObservedObject var updates: AppUpdateCoordinator
     let onInstall: () -> Void
     let sprite: (String) -> NSImage?
