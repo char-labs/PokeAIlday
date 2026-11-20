@@ -14,81 +14,25 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
     @State private var animating = false
     @State private var revision = UUID()
     @State private var message: String?
+    /// HGSS shows "It won't have any effect." for a full-PP move and leaves the party screen on the next button.
+    @State private var noEffect = false
+    /// The move the cursor left for the return button; up returns there, as in the original.
+    @State private var moveBeforeReturn: Int?
 
     var body: some View {
-        VStack(spacing: 12) {
-            if moveSelection, let pet = displayed.first(where: { $0.id == selectedPokemonID }) {
-                Text(L10n.t("어느 기술에 사용할까요?"))
-                    .hgssDialogue()
-                ForEach(Array(pet.moves.enumerated()), id: \.offset) { slot, move in
-                    Button { moveCursor = slot; apply(pet.id, slot) } label: {
-                        HStack {
-                            Text(MoveDisplayName.name(for: move.name))
-                            Spacer()
-                            Text("PP \(move.pp)/\(move.maxPP)")
-                        }.padding(8)
-                    }
-                    .buttonStyle(HGSSButtonStyle(selected: moveCursor == slot))
-                    .disabled(!animating && !canUse(pet.id, slot))
-                }
+        Group {
+            if moveSelection, store.game.battle != nil, let pet = displayed.first(where: { $0.id == selectedPokemonID }) {
+                HGSSBattleRestorePPScreen(pokemon: pet, icon: sprite(pet.name), selectedIndex: moveCursor,
+                    message: message ?? movePrompt, onMove: { chooseMove(pet, $0) }, onCancel: { moveSelection = false })
+                    .allowsHitTesting(!animating)
             } else {
-                HGSSPartyGrid(maximum: 6) { slot in
-                    if displayed.indices.contains(slot) {
-                        let pet = displayed[slot]
-                        Button {
-                            selectedPokemonID = pet.id
-                            if item.category == .pp { moveSelection = true; moveCursor = firstMove(for: pet.id) }
-                            else { apply(pet.id, nil) }
-                        } label: {
-                            HGSSPartyCard(pokemon: pet, isSelected: selectedPokemonID == pet.id,
-                                isActive: false, isLead: slot == 0) {
-                                sprite(pet.name).frame(width: 64, height: 64)
-                            }
-                        }.buttonStyle(.plain)
-                        .disabled(!animating && !canUse(pet.id, nil))
-                    } else { Color.clear.frame(width: 256, height: 96) }
-                }
+                partySelection
             }
-            HGSSPromptBar(text: message ?? (moveSelection ? L10n.t("어느 기술에 사용할까요?") : L10n.t("어느 포켓몬에게 사용할까요?"))) {
-                guard !animating else { return }
-                if moveSelection { moveSelection = false } else { onBack() }
-            }
-
         }
-        .gameKeyboard(priority: 30) { key in
-            guard !animating else { return true }
-            if key == .cancel || key == .back {
-                if moveSelection { moveSelection = false } else { onBack() }
-                return true
-            }
-            guard !displayed.isEmpty else { return true }
-            if moveSelection, let pet = displayed.first(where: { $0.id == selectedPokemonID }) {
-                if key == .confirm { apply(pet.id, moveCursor) }
-                else {
-                    switch key {
-                    case .up, .down, .left, .right, .number:
-                        moveCursor = GameListNavigation.move(key, index: moveCursor,
-                            selectable: pet.moves.indices.filter { canUse(pet.id, $0) })
-                    default: return false
-                    }
-                }
-            } else {
-                let index = displayed.firstIndex(where: { $0.id == selectedPokemonID }) ?? 0
-                if key == .confirm {
-                    let pet = displayed[index]
-                    selectedPokemonID = pet.id
-                    if item.category == .pp { moveSelection = true; moveCursor = firstMove(for: pet.id) }
-                    else { apply(pet.id, nil) }
-                } else {
-                    switch key {
-                    case .up, .down, .left, .right:
-                        selectedPokemonID = displayed[GameGridNavigation.move(key, index: index, count: displayed.count, selectable: displayed.indices.filter { canUse(displayed[$0].id, nil) })].id
-                    default: return false
-                    }
-                }
-            }
-            return true
+        .overlay {
+            if noEffect { Color.clear.contentShape(Rectangle()).onTapGesture(perform: onBack) }
         }
+        .gameKeyboard(priority: 30) { key in handle(key) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .foregroundStyle(Color(red: 0.10, green: 0.22, blue: 0.23))
         .task(id: item.rawValue) {
@@ -99,8 +43,105 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
         .task(id: revision) { await updateDisplay() }
     }
 
-    private func firstMove(for id: UUID) -> Int {
-        store.recoveryOptions?.targets.first(where: { $0.pokemonId == id })?.moves.first(where: \.canUse)?.slot ?? 0
+    private var partySelection: some View {
+        VStack(spacing: 12) {
+            HGSSPartyGrid(maximum: 6) { slot in
+                if displayed.indices.contains(slot) {
+                    let pet = displayed[slot]
+                    Button { choose(pet.id) } label: {
+                        HGSSPartyCard(pokemon: pet, isSelected: selectedPokemonID == pet.id,
+                            isActive: false, isLead: slot == 0) {
+                            sprite(pet.name).frame(width: 64, height: 64)
+                        }
+                    }.buttonStyle(.plain)
+                    .disabled(!animating && !canChoose(pet.id))
+                } else { Color.clear.frame(width: 256, height: 96) }
+            }
+            // HGSS keeps the party on screen and opens the move list in the party menu window.
+            .allowsHitTesting(!moveSelection)
+            .overlay(alignment: menuOnLeft ? .bottomLeading : .bottomTrailing) {
+                if moveSelection, let pet = displayed.first(where: { $0.id == selectedPokemonID }) {
+                    HGSSContextMenuWindow(
+                        titles: pet.moves.map { MoveDisplayName.name(for: $0.name) } + [L10n.t("그만두기")],
+                        selectedIndex: moveCursor,
+                        accessibilityLabel: movePrompt) { chooseMove(pet, $0) }
+                        .padding(HGSS.Metrics.gap)
+                }
+            }
+            HGSSPromptBar(text: message ?? (moveSelection ? movePrompt : L10n.t("어느 포켓몬에게 사용할까요?"))) {
+                guard !animating else { return }
+                if moveSelection { moveSelection = false } else { onBack() }
+            }
+
+        }
+    }
+
+    private func handle(_ key: GameKey) -> Bool {
+        guard !animating else { return true }
+        if noEffect {
+            if [.confirm, .cancel, .back].contains(key) { onBack() }
+            return true
+        }
+        if key == .cancel || key == .back {
+            if moveSelection { moveSelection = false } else { onBack() }
+            return true
+        }
+        guard !displayed.isEmpty else { return true }
+        if moveSelection, let pet = displayed.first(where: { $0.id == selectedPokemonID }) {
+            let battle = store.game.battle != nil
+            switch key {
+            case .confirm:
+                if battle && moveCursor == HGSSBattleRestorePPScreen<EmptyView>.cancelIndex { moveSelection = false }
+                else { chooseMove(pet, moveCursor) }
+            case .up, .down, .left, .right:
+                if battle {
+                    let next = HGSSBattleRestorePPScreen<EmptyView>.cursor(after: key, from: moveCursor,
+                        moveCount: pet.moves.count, previous: moveBeforeReturn)
+                    if next == HGSSBattleRestorePPScreen<EmptyView>.cancelIndex, moveCursor != next { moveBeforeReturn = moveCursor }
+                    moveCursor = next
+                } else {
+                    moveCursor = GameListNavigation.move(key, index: moveCursor, selectable: Array(0...pet.moves.count))
+                }
+            case .number:
+                moveCursor = GameListNavigation.move(key, index: moveCursor, selectable: Array(pet.moves.indices))
+            default: return false
+            }
+        } else {
+            let index = displayed.firstIndex(where: { $0.id == selectedPokemonID }) ?? 0
+            if key == .confirm { choose(displayed[index].id) } else {
+                switch key {
+                case .up, .down, .left, .right:
+                    selectedPokemonID = displayed[GameGridNavigation.move(key, index: index, count: displayed.count, selectable: displayed.indices.filter { canChoose(displayed[$0].id) })].id
+                default: return false
+                }
+            }
+        }
+        return true
+    }
+
+    private var movePrompt: String {
+        item == .ppUp ? L10n.t("어느 기술의 PP를 올릴까요?") : L10n.t("어느 기술을 회복할까요?")
+    }
+
+    /// Like the party menu, the list opens over the other column so it never hides the chosen Pokémon.
+    private var menuOnLeft: Bool { (displayed.firstIndex { $0.id == selectedPokemonID } ?? 0) % 2 == 1 }
+
+    private func choose(_ id: UUID) {
+        selectedPokemonID = id
+        if item.category == .pp { moveSelection = true; moveCursor = 0; moveBeforeReturn = nil }
+        else { apply(id, nil) }
+    }
+
+    private func chooseMove(_ pet: GamePokemon, _ index: Int) {
+        moveCursor = index
+        if index == pet.moves.count { moveSelection = false }
+        else if canUse(pet.id, index) { apply(pet.id, index) }
+        else { message = L10n.t("효과가 없을 것 같다."); noEffect = true }
+    }
+
+    /// PP items open the move list for any Pokémon, as in HGSS; other items need a valid target.
+    private func canChoose(_ id: UUID) -> Bool {
+        item.category == .pp ? store.recoveryOptions?.item == item.rawValue : canUse(id, nil)
     }
 
     private func canUse(_ id: UUID, _ slot: Int?) -> Bool {

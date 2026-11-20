@@ -28,10 +28,26 @@ struct HGSSPartyContextMenu: View {
     let onSelect: (Option) -> Void
 
     var body: some View {
+        HGSSContextMenuWindow(titles: options.map(\.title), selectedIndex: selectedIndex,
+                              accessibilityLabel: L10n.t("포켓몬 메뉴")) { onSelect(options[$0]) }
+    }
+}
+
+/// The party screen's list window. HGSS also lists a Pokémon's moves and QUIT in it for PP items
+/// (`PartyMenu_SelectMoveForPpRestoreOrPpUp`, `party_menu_items.c`).
+struct HGSSContextMenuWindow: View {
+    let titles: [String]
+    let selectedIndex: Int
+    var isEnabled: (Int) -> Bool = { _ in true }
+    let accessibilityLabel: String
+    let onSelect: (Int) -> Void
+
+    var body: some View {
         VStack(spacing: HGSS.Metrics.inset) {
-            ForEach(Array(options.enumerated()), id: \.offset) { index, option in
-                Button { onSelect(option) } label: { Text(option.title).frame(maxWidth: .infinity) }
+            ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
+                Button { onSelect(index) } label: { Text(title).frame(maxWidth: .infinity) }
                     .buttonStyle(HGSSButtonStyle(selected: index == selectedIndex, minimumHeight: HGSS.Metrics.menuButtonHeight))
+                    .disabled(!isEnabled(index))
                     .accessibilityAddTraits(index == selectedIndex ? .isSelected : [])
             }
         }
@@ -40,6 +56,6 @@ struct HGSSPartyContextMenu: View {
         .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
         .overlay { HGSSFrame().stroke(Color(red: 0.91, green: 0.64, blue: 0.03), lineWidth: 4) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(L10n.t("포켓몬 메뉴"))
+        .accessibilityLabel(accessibilityLabel)
     }
 }

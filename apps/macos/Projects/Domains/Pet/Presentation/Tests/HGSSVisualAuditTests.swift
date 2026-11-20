@@ -44,6 +44,50 @@ struct HGSSVisualAuditTests {
         try render(view, name: "tm-teaching-compatibility")
     }
 
+    /// HGSS PP items keep the party on screen and list the moves and QUIT in the party menu window.
+    @Test func ppItemMoveListUsesThePartyMenuWindow() throws {
+        let party = ["Charmander", "Pikachu", "Squirtle"].map { GamePokemon(species: $0, level: 30) }
+        let moves = ["Double-Edge", "Thunderbolt", "Hydro Pump", "Dragon Rage"].map { MoveDisplayName.name(for: $0) }
+        let view = HGSSPartyGrid(maximum: 6) { slot in
+            if party.indices.contains(slot) {
+                HGSSPartyCard(pokemon: party[slot], isSelected: slot == 0, isActive: false, isLead: slot == 0) { Color.clear }
+            } else { Color.clear.frame(width: 256, height: 96) }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            HGSSContextMenuWindow(titles: moves + [L10n.t("그만두기")], selectedIndex: 0, isEnabled: { $0 != 1 },
+                                  accessibilityLabel: L10n.t("어느 기술을 회복할까요?")) { _ in }
+                .padding(HGSS.Metrics.gap)
+        }
+        try render(view.environment(\.hgssAssetBundle, try resources()), name: "pp-item-move-list")
+    }
+
+    /// HGSS battle party restore-PP screen: original b_plist artwork, an empty slot uses the disabled button.
+    @Test func battleRestorePPScreenUsesTheBattlePartyArtwork() throws {
+        var pikachu = GamePokemon(species: "Pikachu", level: 30)
+        pikachu.moves = Array(pikachu.moves.prefix(3))
+        let bundle = try resources()
+        #expect(HGSSBattleRestorePPScreen<EmptyView>.image("restore-pp-background", bundle: bundle)?.size == CGSize(width: 256, height: 192))
+        #expect(HGSSBattleRestorePPScreen<EmptyView>.image("cursor-0", bundle: bundle)?.size == CGSize(width: 16, height: 16))
+        let view = HGSSBattleRestorePPScreen(pokemon: pikachu, icon: Color.clear, selectedIndex: 0,
+            message: L10n.t("어느 기술을 회복할까요?"), onMove: { _ in }, onCancel: {})
+        try render(view.environment(\.hgssAssetBundle, bundle), name: "battle-restore-pp")
+    }
+
+    @Test func battleRestorePPCursorFollowsTheOriginalStops() {
+        typealias Screen = HGSSBattleRestorePPScreen<EmptyView>
+        #expect(Screen.cursor(after: .right, from: 0, moveCount: 4) == 1)
+        #expect(Screen.cursor(after: .down, from: 1, moveCount: 4) == 3)
+        #expect(Screen.cursor(after: .down, from: 3, moveCount: 4) == Screen.cancelIndex)
+        #expect(Screen.cursor(after: .up, from: Screen.cancelIndex, moveCount: 4) == 3)
+        #expect(Screen.cursor(after: .up, from: 2, moveCount: 4) == 0)
+        // Three moves: the fourth slot is empty, so down from slot 1 goes to the return button and right from slot 2 stays.
+        #expect(Screen.cursor(after: .down, from: 1, moveCount: 3) == Screen.cancelIndex)
+        #expect(Screen.cursor(after: .right, from: 2, moveCount: 3) == 2)
+        #expect(Screen.cursor(after: .up, from: Screen.cancelIndex, moveCount: 3) == 2)
+        // Up from the return button goes back to the move it was entered from.
+        #expect(Screen.cursor(after: .up, from: Screen.cancelIndex, moveCount: 4, previous: 2) == 2)
+    }
+
     @Test func technicalMachinePocketRendersEmptyAndWithHeldRewards() throws {
         let bundle = try resources()
         let held = [InventoryItem.tm03, .tm29, .tm06, .tm19, .tm34, .tm80].map {

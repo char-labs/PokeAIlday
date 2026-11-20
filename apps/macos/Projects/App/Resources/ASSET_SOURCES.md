@@ -59,6 +59,16 @@ The Pokémon sprite import contains numbered Gen 1 sprite image files and matchi
   records sizes, OBJ anchors and SHA-256 hashes. `python3 scripts/export-hgss-shop-artwork.py` reproduces the export.
 - Game artwork remains under its original rights holders; the project license does not relicense these images.
 
+## HGSS battle party artwork
+
+- `HGSSBattlePartyArtwork/restore-pp-background.png`: the battle party "Restore which move?" touch screen (screens 8 and 9
+  composited) and `move-button-disabled.png` (an empty move slot, from button sheet 21), decoded from
+  `files/pbr/b_plist_gra.narc` (char 22, palette 23) at original DS pixel size.
+- Source: pret/pokeheartgold pinned revision `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`; the layout follows pokeplatinum's
+  decompiled `src/battle_sub_menus/battle_party*.c`, which ships a byte-identical NARC. `battle-party-artwork-manifest.json`
+  records sizes and SHA-256 hashes. `python3 scripts/export-hgss-battle-party-artwork.py` reproduces the export.
+- Game artwork remains under its original rights holders; the project license does not relicense these images.
+
 ## License scope
 
 The project MIT license does not relicense imported artwork, font files or
