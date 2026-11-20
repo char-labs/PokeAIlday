@@ -283,4 +283,73 @@ struct TrainerGameBattleExperienceTests {
         #expect(awards.first?.pokemonID == bench.id)
         #expect(awards.first?.rawExperience == BattleExperiencePolicy.share(defeatedDex: 16, level: 5, isTrainer: false, participants: 1))
     }
+
+    // HGSS UpdateMonCondition: faint -> EXP -> battle-over check, and only then end-of-turn damage.
+    private func poisoned() -> GamePokemon {
+        var pet = pokemon("Bulbasaur", level: 20)
+        pet.status = .poison
+        return pet
+    }
+
+    @Test func knockingOutAWildPokemonEndsTheBattleBeforePoisonDamage() throws {
+        let active = poisoned()
+        var battle = BattleState(wild: foe(), log: "")
+        battle.localRandomState = 1
+        var game = try game(roster: [active], battle: battle)
+        var steps: [LocalBattleStep] = []
+        game.performLocalCommand(.strike(slot: 0)) { steps.append($0) }
+        #expect(steps.contains { $0.experienceAward != nil })
+        #expect(!steps.contains { $0.message.contains("독에 의해") })
+        #expect(game.battle == nil)
+        #expect(game.pokemon[0].hp == active.hp)
+    }
+
+    @Test func knockingOutTheLastTrainerPokemonWinsBeforePoisonDamage() throws {
+        let active = poisoned()
+        var battle = BattleState(wild: foe(), log: "")
+        battle.localRandomState = 1
+        battle.gym = GymChallenge(gymId: "boulder", remainingOpponents: [], opponentCount: 1)
+        var game = try game(roster: [active], battle: battle)
+        var steps: [LocalBattleStep] = []
+        game.performLocalCommand(.strike(slot: 0)) { steps.append($0) }
+        #expect(steps.contains { $0.experienceAward != nil })
+        #expect(!steps.contains { $0.message.contains("독에 의해") })
+        #expect(game.battle == nil)
+        #expect(game.pokemon[0].hp == active.hp)
+    }
+
+    @Test func knockingOutATrainerPokemonWithOthersLeftGrantsExperienceThenPoisonThenSendOut() throws {
+        let active = poisoned()
+        var battle = BattleState(wild: foe(), log: "")
+        battle.localRandomState = 1
+        battle.gym = GymChallenge(gymId: "boulder", remainingOpponents: [foe("Rattata")], opponentCount: 2)
+        var game = try game(roster: [active], battle: battle)
+        var steps: [LocalBattleStep] = []
+        game.performLocalCommand(.strike(slot: 0)) { steps.append($0) }
+        let experience = try #require(steps.firstIndex { $0.experienceAward != nil })
+        let poison = try #require(steps.firstIndex { $0.message.contains("독에 의해") })
+        let sendOut = try #require(steps.firstIndex { $0.pokemonTransition?.kind == .sendOut })
+        #expect(experience < poison && poison < sendOut)
+        #expect(steps.filter { $0.message.contains("독에 의해") }.count == 1)
+        #expect(game.pokemon[0].hp == active.hp - max(1, active.maxHP / 8))
+        #expect(game.battle?.wild.name == "Rattata")
+    }
+
+
+    @Test func poisonFaintAfterTheExperienceReceiptAsksForTheNextPokemon() throws {
+        var active = poisoned(); active.hp = 1
+        let bench = pokemon("Squirtle")
+        var battle = BattleState(wild: foe(), log: "")
+        battle.localRandomState = 1
+        battle.gym = GymChallenge(gymId: "boulder", remainingOpponents: [foe("Rattata")], opponentCount: 2)
+        var game = try game(roster: [active, bench], battle: battle)
+        var steps: [LocalBattleStep] = []
+        game.performLocalCommand(.strike(slot: 0)) { steps.append($0) }
+        let experience = try #require(steps.firstIndex { $0.experienceAward != nil })
+        let faint = try #require(steps.firstIndex { $0.faintedSideIsPlayer == true })
+        #expect(experience < faint)
+        #expect(game.pokemon[0].hp == 0)
+        #expect(game.battle?.awaitsPlayerSwitch == true)
+    }
+
 }

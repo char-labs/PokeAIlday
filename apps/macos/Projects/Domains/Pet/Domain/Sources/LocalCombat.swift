@@ -91,14 +91,9 @@ enum LocalCombat {
             if playerConditions["escaped"] != nil || opponentConditions["escaped"] != nil || playerConditions["forced-out"] != nil || opponentConditions["forced-out"] != nil || playerConditions["baton-pass"] != nil || opponentConditions["baton-pass"] != nil { break }
         }
         if playerConditions["escaped"] == nil && opponentConditions["escaped"] == nil && playerConditions["forced-out"] == nil && opponentConditions["forced-out"] == nil && playerConditions["baton-pass"] == nil && opponentConditions["baton-pass"] == nil {
-            // Field conditions (weather) resolve before per-battler conditions, as in the original UFC/UMC order.
-            LocalMoveEffects.weatherResidual(player: &player, opponent: &opponent, weather: &weather, gymID: battle.gym?.gymId, playerFirst: ps >= os, logs: &logs, onStep: onStep)
-            let endStart = logs.count
-            LocalAbilityLifecycle.endTurn(&player, conditions: &playerConditions, weather: LocalAbilityEffects.weather(weather, player, opponent), random: &random, logs: &logs)
-            LocalAbilityLifecycle.endTurn(&opponent, conditions: &opponentConditions, weather: LocalAbilityEffects.weather(weather, player, opponent), random: &random, logs: &logs)
-            for message in logs.dropFirst(endStart) { onStep(.init(player: player, opponent: opponent, message: message, gymID: battle.gym?.gymId)) }
-            residualSteps(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions, weather: weather, random: &random, gymID: battle.gym?.gymId, logs: &logs, onStep: onStep)
-            LocalAdvancedDamageEffects.delayedDamage(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions, playerStages: playerStages, opponentStages: opponentStages, weather: weather, random: &random, gymID: battle.gym?.gymId, logs: &logs, onStep: onStep)
+            if !deferEndOfTurn(opponent: opponent, battle: battle, playerFirst: ps >= os, playerConditions: &playerConditions) {
+                endOfTurn(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions, playerStages: playerStages, opponentStages: opponentStages, weather: &weather, random: &random, playerFirst: ps >= os, gymID: battle.gym?.gymId, logs: &logs, onStep: onStep)
+            }
         }
         player.ability = originalPlayerAbility; opponent.ability = originalOpponentAbility
         player.temporaryBattleForm?.ability = originalPlayerAbility; opponent.temporaryBattleForm?.ability = originalOpponentAbility
@@ -233,13 +228,9 @@ enum LocalCombat {
             let speedWeather = LocalAbilityEffects.weather(weather, player, opponent)
             let playerFirst = speed(player, stages: targetStages, conditions: playerConditions, weather: speedWeather)
                 >= speed(opponent, stages: ownStages, conditions: opponentConditions, weather: speedWeather)
-            LocalMoveEffects.weatherResidual(player: &player, opponent: &opponent, weather: &weather, gymID: battle.gym?.gymId, playerFirst: playerFirst, logs: &logs, onStep: onStep)
-            let endStart = logs.count
-            LocalAbilityLifecycle.endTurn(&player, conditions: &playerConditions, weather: LocalAbilityEffects.weather(weather, player, opponent), random: &random, logs: &logs)
-            LocalAbilityLifecycle.endTurn(&opponent, conditions: &opponentConditions, weather: LocalAbilityEffects.weather(weather, player, opponent), random: &random, logs: &logs)
-            for message in logs.dropFirst(endStart) { onStep(.init(player: player, opponent: opponent, message: message, gymID: battle.gym?.gymId)) }
-            residualSteps(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions, weather: weather, random: &random, gymID: battle.gym?.gymId, logs: &logs, onStep: onStep)
-            LocalAdvancedDamageEffects.delayedDamage(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions, playerStages: targetStages, opponentStages: ownStages, weather: weather, random: &random, gymID: battle.gym?.gymId, logs: &logs, onStep: onStep)
+            if !deferEndOfTurn(opponent: opponent, battle: battle, playerFirst: playerFirst, playerConditions: &playerConditions) {
+                endOfTurn(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions, playerStages: targetStages, opponentStages: ownStages, weather: &weather, random: &random, playerFirst: playerFirst, gymID: battle.gym?.gymId, logs: &logs, onStep: onStep)
+            }
         }
         player.ability = originalPlayerAbility; opponent.ability = originalOpponentAbility
         player.temporaryBattleForm?.ability = originalPlayerAbility; opponent.temporaryBattleForm?.ability = originalOpponentAbility
@@ -297,6 +288,49 @@ enum LocalCombat {
         let value = min(6, max(-6, value))
         return value >= 0 ? Double(2 + value) / 2 : 2 / Double(2 - value)
     }
+    /// Marks a deferred end of turn: the value is 1 when the player resolves field effects first.
+    static let deferredEndOfTurnKey = "deferred-end-turn"
+
+    /// HGSS UpdateFieldCondition/UpdateMonCondition handle a faint, its EXP and the battle-over check before any
+    /// end-of-turn effect. A knocked-out last opponent therefore skips them; with more trainer Pokémon left they wait
+    /// until `finishDeferredEndOfTurn` runs after the EXP receipt.
+    private static func deferEndOfTurn(opponent: GamePokemon, battle: BattleState, playerFirst: Bool, playerConditions: inout [String: Int]) -> Bool {
+        guard opponent.hp == 0 else { return false }
+        if battle.gym?.remainingOpponents.isEmpty == false { playerConditions[deferredEndOfTurnKey] = playerFirst ? 1 : 0 }
+        return true
+    }
+
+    static func finishDeferredEndOfTurn(player: inout GamePokemon, battle: inout BattleState, onStep: (LocalBattleStep) -> Void) {
+        guard let order = battle.playerConditions?.removeValue(forKey: deferredEndOfTurnKey) else { return }
+        var random = LocalBattleRandom(state: battle.localRandomState ?? 0)
+        var opponent = battle.wild, weather = battle.weather
+        var playerConditions = battle.playerConditions ?? [:], opponentConditions = battle.opponentConditions ?? [:]
+        let originalPlayerAbility = player.ability, originalOpponentAbility = opponent.ability
+        player.ability = LocalAbilityEffects.copiedAbility(player, conditions: playerConditions)
+        opponent.ability = LocalAbilityEffects.copiedAbility(opponent, conditions: opponentConditions)
+        var logs: [String] = []
+        endOfTurn(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions,
+                  playerStages: battle.playerStages ?? [:], opponentStages: battle.opponentStages ?? [:], weather: &weather, random: &random,
+                  playerFirst: order == 1, gymID: battle.gym?.gymId, logs: &logs, onStep: onStep)
+        player.ability = originalPlayerAbility; opponent.ability = originalOpponentAbility
+        player.temporaryBattleForm?.ability = originalPlayerAbility; opponent.temporaryBattleForm?.ability = originalOpponentAbility
+        battle.weather = weather; battle.wild = opponent; battle.localRandomState = random.state
+        battle.playerConditions = playerConditions; battle.opponentConditions = opponentConditions
+    }
+
+    private static func endOfTurn(player: inout GamePokemon, opponent: inout GamePokemon, playerConditions: inout [String: Int], opponentConditions: inout [String: Int],
+                                  playerStages: [String: Int], opponentStages: [String: Int], weather: inout BattleWeatherState?, random: inout LocalBattleRandom,
+                                  playerFirst: Bool, gymID: String?, logs: inout [String], onStep: (LocalBattleStep) -> Void) {
+        // Field conditions (weather) resolve before per-battler conditions, as in the original UFC/UMC order.
+        LocalMoveEffects.weatherResidual(player: &player, opponent: &opponent, weather: &weather, gymID: gymID, playerFirst: playerFirst, logs: &logs, onStep: onStep)
+        let endStart = logs.count
+        LocalAbilityLifecycle.endTurn(&player, conditions: &playerConditions, weather: LocalAbilityEffects.weather(weather, player, opponent), random: &random, logs: &logs)
+        LocalAbilityLifecycle.endTurn(&opponent, conditions: &opponentConditions, weather: LocalAbilityEffects.weather(weather, player, opponent), random: &random, logs: &logs)
+        for message in logs.dropFirst(endStart) { onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID)) }
+        residualSteps(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions, weather: weather, random: &random, gymID: gymID, logs: &logs, onStep: onStep)
+        LocalAdvancedDamageEffects.delayedDamage(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions, playerStages: playerStages, opponentStages: opponentStages, weather: weather, random: &random, gymID: gymID, logs: &logs, onStep: onStep)
+    }
+
     private static func residualSteps(player: inout GamePokemon, opponent: inout GamePokemon, playerConditions: inout [String: Int], opponentConditions: inout [String: Int], weather: BattleWeatherState?, random: inout LocalBattleRandom, gymID: String?, logs: inout [String], onStep: (LocalBattleStep) -> Void) {
         let activeWeather = LocalAbilityEffects.weather(weather,player,opponent)
         let uproar = playerConditions["uproar-turns"] != nil || opponentConditions["uproar-turns"] != nil

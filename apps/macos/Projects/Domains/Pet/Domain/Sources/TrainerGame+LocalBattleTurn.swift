@@ -336,6 +336,15 @@ extension TrainerGame {
             return
         }
         awardDefeatedOpponentExperience(in: &current, onStep: onStep)
+        if let index = pokemon.firstIndex(where: { $0.id == activeID }), current.playerConditions?[LocalCombat.deferredEndOfTurnKey] != nil {
+            let hpBefore = pokemon[index].hp
+            LocalCombat.finishDeferredEndOfTurn(player: &pokemon[index], battle: &current, onStep: onStep)
+            if !pokemon.contains(where: { $0.hp > 0 }) { resolveLocalDefeat(current, now: now, onStep: onStep); return }
+            if hpBefore > 0, pokemon[index].hp == 0 {
+                onStep(.init(player: pokemon[index], opponent: current.wild, message: L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(of: pokemon[index])]), gymID: current.gym?.gymId, faintedSideIsPlayer: true))
+            }
+        }
+        guard let active = self.active else { return }
         if var gym = current.gym {
             if !gym.remainingOpponents.isEmpty {
                 current.playerConditions?.removeValue(forKey: "trap")
