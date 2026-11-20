@@ -357,7 +357,6 @@ final class AgentActivityReader {
     private func recordClaude(_ line: Data, at url: URL, now: Date, session: inout Session) {
         guard let row = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
               let kind = row["type"] as? String,
-              row["isSidechain"] as? Bool != true,
               let text = row["timestamp"] as? String,
               let date = preciseTimestamp.date(from: text) ?? timestamp.date(from: text),
               date >= collectionStartedAt, date.timeIntervalSince(now) <= 2 else { return }
@@ -365,7 +364,11 @@ final class AgentActivityReader {
         // A Claude transcript has one foreground turn. Tool results are also
         // written as user rows, so require explicit prompt-origin metadata.
         let turn = Self.foregroundTurn
-        if kind == "user", row["isMeta"] as? Bool != true,
+        // A background subagent (its own sidechain transcript) and the turn its report starts are
+        // delegated work: they dance and earn like the prompt that delegated them.
+        let delegated = row["isSidechain"] as? Bool == true
+            || (row["origin"] as? [String: Any])?["handback"] as? Bool == true
+        if kind == "user", row["isMeta"] as? Bool != true || delegated,
            row["toolUseResult"] == nil, row["sourceToolAssistantUUID"] == nil,
            let promptID = row["promptId"] as? String, !promptID.isEmpty {
             session.sawPrompt = true
@@ -374,7 +377,7 @@ final class AgentActivityReader {
             session.turns.removeValue(forKey: Self.resumedTurn)
             let origin = row["turnOrigin"] as? String
             let source = row["promptSource"] as? String
-            if source != "system", origin == "human" || origin == "sdk" || source == "typed" || source == "sdk" {
+            if delegated || (source != "system" && (origin == "human" || origin == "sdk" || source == "typed" || source == "sdk")) {
                 session.turns[turn] = date
                 session.completed.removeValue(forKey: turn)
             }
