@@ -1,18 +1,18 @@
 {
-  "version": "0.2.0",
-  "build": 22,
+  "version": "0.2.1",
+  "build": 23,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "배틀 대사는 아래 화면을 눌러도 넘어갑니다. 배틀 중에는 상점에서 살 수 없는 이유를 알려 주고, 메뉴에서 고른 화면은 처음 상태로 열립니다. 야생 포켓몬 레벨이 조금 올라 이기거나 잡으면 받는 돈도 늘었습니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
-    "en": "Battle lines now also advance when you click the bottom screen. The shop says why it can't sell during a battle, and screens opened from the menu start fresh. Wild Pokémon are a little higher level, so wins and catches pay a bit more. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    "ko": "배틀을 기다리는 화면에서 다음 야생 포켓몬이 얼마나 가까이 왔는지 풀숲 게이지로 볼 수 있습니다. 게임 창 크기를 바꿔도 화면 밖으로 나가지 않고, 앱을 다시 켜면 기본 크기와 위치로 열립니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+    "en": "The battle waiting screen now shows a grass meter for how close the next wild Pokémon is. Resizing the game panel keeps it on screen, and it opens at its default size and place on each launch. If updating fails, move PokeAIlday to your Applications folder and open it again."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.0/pokeAIlday.dmg",
-    "bytes": 40011699,
-    "sha256": "9fc1c3e4d1f9bb70133ba4172b3ce8b4670ec149b2a22026cb8fb9f0824495d5",
-    "edSignature": "Hk7Q+TgzEtc3TiGuU1MQDbc2aPR11cO+I3NSENFDUZm4ZmgSfWL1kEz+pMuMpFgMN9fgq/LKoFnPOzt4YQbwDg=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.1/pokeAIlday.dmg",
+    "bytes": 41272758,
+    "sha256": "eda766fc28bb95cccd3b382c1d7e46c81dcfbfdf4b98a27bacc30d7933ef010f",
+    "edSignature": "/OupB/QC0b+UFCNAUVUqY0DDot5CBT7hAE28C5UJnCblEvJpQTrK7N5KjkKZ+49JangC38LqzPndUTX4XH7ICg=="
   }
 }
