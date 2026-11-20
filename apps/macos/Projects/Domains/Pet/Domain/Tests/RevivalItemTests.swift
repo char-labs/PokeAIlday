@@ -33,6 +33,22 @@ struct RevivalItemTests {
         #expect(one.active?.hp == 1)
     }
 
+    /// HGSS PP items work on a fainted Pokémon and on any move short of full PP, even by fewer points than they restore.
+    @Test func ppItemsRestoreAFaintedPokemonsMovesByAnyMissingAmount() throws {
+        var game = try fixture(activeHP: 0, stock: [.ether: 2, .ppUp: 1])
+        game.pokemon[0].moves[0] = GameMove(name: "Hydro Pump", power: 120, pp: 1, maxPP: 5)
+        game.pokemon[0].moves[1] = GameMove(name: "Gust", power: 40, pp: 27, maxPP: 35)
+        let id = try #require(game.active?.id)
+        #expect(game.active?.localRecoveryReason(.ether, moveSlot: 0) == nil)
+        #expect(game.active?.localRecoveryReason(.ppUp, moveSlot: 0) == nil)
+        game.performLocalCommand(.useItem(.ether, on: id, moveSlot: 0))
+        game.performLocalCommand(.useItem(.ether, on: id, moveSlot: 1))
+        #expect(game.pokemon[0].moves[0].pp == 5)
+        #expect(game.pokemon[0].moves[1].pp == 35)
+        #expect(game.inventory.quantity(of: .ether) == 0)
+        #expect(game.pokemon[0].hp == 0)
+    }
+
     @Test func livingMissingStockForeignTargetAndOrdinaryPotionCannotRevive() throws {
         for item in [InventoryItem.revive, .revivalHerb] {
             var game = try fixture(activeHP: 10, stock: [item: 2])

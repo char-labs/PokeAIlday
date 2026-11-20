@@ -31,13 +31,14 @@ extension GamePokemon {
 
     public func localRecoveryReason(_ item: InventoryItem, moveSlot: Int? = nil) -> String? {
         if item.revivalHP(maximumHP: maxHP) != nil { return hp == 0 ? nil : "NOT_FAINTED" }
-        if hp <= 0 { return "FAINTED" }
-        if item.healingAmount != nil { return hp < maxHP ? nil : "FULL_HP" }
+        // HGSS PP items also work on a fainted Pokémon.
         if item.category == .pp {
             guard let slot = moveSlot, moves.indices.contains(slot) else { return "INVALID_MOVE" }
             if item == .ppUp { return moves[slot].ppUps < 3 ? nil : "MAX_PP_UPS" }
             return moves[slot].pp < moves[slot].maxPP ? nil : "FULL_PP"
         }
+        if hp <= 0 { return "FAINTED" }
+        if item.healingAmount != nil { return hp < maxHP ? nil : "FULL_HP" }
         return status.map { item.cures($0) } == true ? nil : "NO_MATCHING_STATUS"
     }
 }

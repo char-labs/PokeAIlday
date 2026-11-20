@@ -95,17 +95,17 @@ extension TrainerGame {
             pokemon[index].status = nil
             return true
         }
+        if let restoreAmount = item.ppRestoreAmount {
+            guard let slot = resolvedMoveSlot(moveSlot, for: index), inventory.consume(item) else { return false }
+            let amount = restoreAmount == .max ? pokemon[index].moves[slot].maxPP : restoreAmount
+            pokemon[index].moves[slot].pp = min(pokemon[index].moves[slot].maxPP, pokemon[index].moves[slot].pp + amount)
+            return true
+        }
         guard pokemon[index].hp > 0 else { return false }
         if let healingAmount = item.healingAmount {
             guard pokemon[index].hp < pokemon[index].maxHP, inventory.consume(item) else { return false }
             let amount = healingAmount == .max ? pokemon[index].maxHP : healingAmount
             pokemon[index].hp = min(pokemon[index].maxHP, pokemon[index].hp + amount)
-            return true
-        }
-        if let restoreAmount = item.ppRestoreAmount {
-            guard let slot = resolvedMoveSlot(moveSlot, for: index), inventory.consume(item) else { return false }
-            let amount = restoreAmount == .max ? pokemon[index].moves[slot].maxPP : restoreAmount
-            pokemon[index].moves[slot].pp = min(pokemon[index].moves[slot].maxPP, pokemon[index].moves[slot].pp + amount)
             return true
         }
         if let status = pokemon[index].status, item.cures(status), inventory.consume(item) {
