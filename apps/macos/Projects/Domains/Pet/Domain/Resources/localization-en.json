@@ -1,4 +1,7 @@
 {
+ "PP를 회복하는 도구는 원작처럼 기술을 골라 쓰고, 회복한 PP가 올라가는 모습이 보여요.": "PP-restoring items now let you pick the move as in the original, and the restored PP counts up.",
+ "기절한 포켓몬의 기술 PP도 도구로 회복할 수 있어요.": "Items can now restore the PP of a fainted Pokémon's moves.",
+ "배틀 중 포켓몬을 바꿀 때 원작과 같은 포켓몬 선택 화면이 열려요.": "Switching Pokémon in battle now opens the original select-Pokémon screen.",
  "펫 크기를 키워도 포켓몬과 이름, 경험치 바가 흐려지지 않고 선명하게 보여요.": "Your Pokémon, its name and the EXP bar now stay sharp when you enlarge the pet.",
  "상대를 쓰러뜨리면 원작처럼 경험치를 먼저 받고, 배틀이 끝나면 독 같은 턴 끝 피해를 받지 않아요.": "As in the original, knocking out a foe grants EXP first, and a finished battle skips end-of-turn damage such as poison.",
  "새 모험은 5,000원으로 시작해요.": "A new adventure now starts with ¥5,000.",
