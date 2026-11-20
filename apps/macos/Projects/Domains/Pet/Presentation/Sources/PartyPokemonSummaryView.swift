@@ -126,17 +126,14 @@ struct PartyPokemonSummaryView: View {
                 return true
             }
             switch key {
-            case .up, .down where page != .moves:
-                // As in the original summary: up/down walk the party; past the last Pokémon comes the button row.
-                let ids = party.prefix(6).map(\.id)
-                let next = (ids.firstIndex(of: pokemon.id) ?? ids.count) + (key == .up ? -1 : 1)
-                if ids.indices.contains(next) { onSelectPokemon(ids[next]) }
-                else if key == .down, page == .condition { footerCursor = 0 }
-            case .down where pokemon.moves.isEmpty || moveCursor == pokemon.moves.count - 1:
-                footerCursor = 0
             case .up, .down:
-                guard page == .moves, !pokemon.moves.isEmpty else { return false }
-                moveCursor = min(max(moveCursor + (key == .up ? -1 : 1), 0), pokemon.moves.count - 1)
+                switch Self.verticalStep(key, page: page, partyIDs: party.prefix(6).map(\.id), current: pokemon.id,
+                                         moveCursor: moveCursor, moveCount: pokemon.moves.count) {
+                case .pokemon(let id): onSelectPokemon(id)
+                case .moveCursor(let index): moveCursor = index
+                case .footer: footerCursor = 0
+                case .none: break
+                }
             case .confirm:
                 guard page == .moves, pokemon.moves.indices.contains(moveCursor) else { return false }
                 inspectedMove = pokemon.moves[moveCursor]
@@ -155,6 +152,22 @@ struct PartyPokemonSummaryView: View {
         .onChange(of: footerEnabled) { _, enabled in
             if let cursor = footerCursor, !enabled[cursor] { footerCursor = 1 }
         }
+    }
+
+    enum VerticalStep: Equatable { case pokemon(UUID), moveCursor(Int), footer, none }
+
+    /// Up/down on the summary. The moves page moves its cursor and leaves the last move for the button row;
+    /// the other pages walk the party as in the original, and past the last Pokémon the condition page reaches the buttons.
+    static func verticalStep(_ key: GameKey, page: SummaryPage, partyIDs: [UUID], current: UUID,
+                             moveCursor: Int, moveCount: Int) -> VerticalStep {
+        let delta = key == .up ? -1 : 1
+        if page == .moves {
+            if key == .down, moveCount == 0 || moveCursor == moveCount - 1 { return .footer }
+            return moveCount == 0 ? .none : .moveCursor(min(max(moveCursor + delta, 0), moveCount - 1))
+        }
+        let next = (partyIDs.firstIndex(of: current) ?? partyIDs.count) + delta
+        if partyIDs.indices.contains(next) { return .pokemon(partyIDs[next]) }
+        return key == .down && page == .condition ? .footer : .none
     }
 
     // MARK: - Shared pieces
