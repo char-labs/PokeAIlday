@@ -128,7 +128,6 @@ extension PetView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(L10n.t("이 Mac의 모험")).font(HGSS.font(18, bold: true))
                 Text(L10n.t("모험은 이 Mac에 자동으로 저장됩니다.")).font(HGSS.font(14))
-                AppUpdateSettingsRow { onCheckUpdates(true) }
                 // Manual backup UI is reserved for a later release.
                 // Button("백업 내보내기") { store.exportLocalSave() }
                 // Button("백업 불러오기") { confirmationCursor = 0; showsRestoreConfirmation = true }
@@ -136,6 +135,7 @@ extension PetView {
                 Button(L10n.t("알림 설정")) { store.openNotificationSettings() }
                 if let message = store.accountMessage { Text(message).font(HGSS.font(14)) }
                 LanguageSettingRow()
+                AppUpdateSettingsRow { onCheckUpdates(true) }
             }
         } else {
         // GitHub, account deletion, device sessions and PvP stay hidden in local v0.1.0.

@@ -104,7 +104,8 @@ struct AppUpdateSettingsRow: View {
     let onCheck: () -> Void
 
     var body: some View {
-        HStack(spacing: HGSS.Metrics.gap) {
+        // Text above a left-aligned button, like the notification row.
+        VStack(alignment: .leading, spacing: HGSS.Metrics.gap) {
             Text(L10n.t("버전 {version}", ["version": version])).font(HGSS.font(14))
             Button(L10n.t("업데이트 확인"), action: onCheck).buttonStyle(HGSSButtonStyle())
         }
