@@ -35,4 +35,4 @@ Current contracts: [로컬 모험](../domain/local-single-player.md)
 
 - `CaptureFlowTests.wildVictoryAndCapturePayTwentyPerWildLevel`, `LocalWildLevelTests.newEncountersUseTheLowerMedianWindowAndKeepSpeciesFloors`(중앙값 20에서 18~21 관측): 레벨 범위 테스트는 구현 전 실패, 구현 후 통과. 보상 테스트는 기존 공식을 고정한다. PetDomain 427개 통과.
 - `make ui-check` 통과(설정 렌더 `settings-language-*`).
-- `GameSyncClientTests`의 `LocalGameRuntimeTests` 작업 감지 3건(`openAIDesktopMotionAndFinalXPRequireALocalTurn`, `dancesForCodexTurnWithoutUsageAndStopsOnCancellation`)은 변경 전 `c653ae4`에서도 같이 실패한다. 이번 변경과 무관하며 따로 확인이 필요하다.
+- `GameSyncClientTests`의 `LocalGameRuntimeTests` 작업 감지 3건(`openAIDesktopMotionAndFinalXPRequireALocalTurn` 2건, `dancesForCodexTurnWithoutUsageAndStopsOnCancellation`)이 이 변경을 검증할 때 실패했다. 2026-11-20 재확인에서는 `c653ae4`와 `c615c0f` 모두 통과했고, 10회 반복과 CPU 전체 부하에서도 재현되지 않았다. 원래 실패 로그는 남아 있지 않다. 세 테스트는 활동 감지를 3초만 기다렸는데 Codex 트랜스크립트 폴더를 다시 훑는 주기도 3초라, 바쁜 환경에서 시간이 초과됐을 가능성이 크다(추정). 대기 한도를 10초로 늘렸다.

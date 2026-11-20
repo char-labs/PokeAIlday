@@ -33,6 +33,8 @@ struct LocalGameRuntimeTests {
         #expect(store.game == before)
     }
 
+    /// Waits up to 10 s: Codex transcript folders are rescanned every 3 s (`folderRescanInterval`), so a 3 s
+    /// wait could time out on a busy machine before the next rescan.
     @Test(arguments: ["com.openai.chat", "com.openai.codex"])
     func openAIDesktopMotionAndFinalXPRequireALocalTurn(bundleID: String) async throws {
         let suite = "confirmed-xp-\(UUID())"
@@ -60,18 +62,18 @@ struct LocalGameRuntimeTests {
         let metadata = Data((#"{"type":"session_meta","payload":{"originator":"Codex Desktop","source":"vscode"}}"# + "\n").utf8)
         try (metadata + event(#""type":"task_started","turn_id":"turn""#)).write(to: log)
         store.start()
-        for _ in 0..<60 where !store.isAgentActive { try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<200 where !store.isAgentActive { try await Task.sleep(for: .milliseconds(50)) }
         try #require(store.isAgentActive)
         let handle = try FileHandle(forWritingTo: log)
         defer { try? handle.close() }
         try handle.seekToEnd()
         try handle.write(contentsOf: event(#""type":"task_complete","turn_id":"turn""#))
-        for _ in 0..<60 where store.isAgentActive { try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<200 where store.isAgentActive { try await Task.sleep(for: .milliseconds(50)) }
         try #require(!store.isAgentActive)
         #expect(store.game.active?.progression.profile.experience == experience)
         let finalUsage = event(#""type":"token_count","info":{"total_token_usage":{"input_tokens":1800,"cached_input_tokens":1000,"output_tokens":200},"last_token_usage":{"input_tokens":1800,"cached_input_tokens":1000,"output_tokens":200}}"#)
         try handle.write(contentsOf: finalUsage + finalUsage)
-        for _ in 0..<60 where store.game.active?.progression.profile.experience == experience { try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<200 where store.game.active?.progression.profile.experience == experience { try await Task.sleep(for: .milliseconds(50)) }
         #expect(!store.isAgentActive)
         #expect(store.game.processedTokens == 1000)
         #expect(store.game.active?.progression.profile.experience == experience + 1)
@@ -98,13 +100,13 @@ struct LocalGameRuntimeTests {
         }
         try event("task_started").write(to: log)
         store.start()
-        for _ in 0..<60 where !store.isAgentActive { try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<200 where !store.isAgentActive { try await Task.sleep(for: .milliseconds(50)) }
         try #require(store.isAgentActive)
         let handle = try FileHandle(forWritingTo: log)
         defer { try? handle.close() }
         try handle.seekToEnd()
         try handle.write(contentsOf: event("turn_aborted"))
-        for _ in 0..<60 where store.isAgentActive { try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<200 where store.isAgentActive { try await Task.sleep(for: .milliseconds(50)) }
         #expect(!store.isAgentActive)
         #expect(store.game.active?.progression.profile.experience == experience)
         #expect(store.game.encounterXP == 0)
