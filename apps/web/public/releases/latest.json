@@ -1,18 +1,18 @@
 {
-  "version": "0.1.19",
-  "build": 21,
+  "version": "0.2.0",
+  "build": 22,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "저장·설정에서 업데이트를 직접 확인할 수 있습니다. 응용 프로그램 폴더에 새 버전이 이미 있으면 이전 사본에서 '설치된 앱 열기'로 바로 열 수 있습니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
-    "en": "You can now check for updates from Save & Settings. If a newer version is already in Applications, an older copy offers Open Installed App. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    "ko": "배틀 대사는 아래 화면을 눌러도 넘어갑니다. 배틀 중에는 상점에서 살 수 없는 이유를 알려 주고, 메뉴에서 고른 화면은 처음 상태로 열립니다. 야생 포켓몬 레벨이 조금 올라 이기거나 잡으면 받는 돈도 늘었습니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+    "en": "Battle lines now also advance when you click the bottom screen. The shop says why it can't sell during a battle, and screens opened from the menu start fresh. Wild Pokémon are a little higher level, so wins and catches pay a bit more. If updating fails, move PokeAIlday to your Applications folder and open it again."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.1.19/pokeAIlday.dmg",
-    "bytes": 41186969,
-    "sha256": "2b353352f178ef39603401b63a4dc085b1bfde0a13c41bd5c309c4fbdc7531ea",
-    "edSignature": "0+wd0sUj9CrEUfwZEfmnME2Sv2Ws159im5BmIfIYBMGLfl0yBhg1Z4D+j2ErU1V8LffoyF+XjecyxPt+tD7PDw=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.0/pokeAIlday.dmg",
+    "bytes": 40011699,
+    "sha256": "9fc1c3e4d1f9bb70133ba4172b3ce8b4670ec149b2a22026cb8fb9f0824495d5",
+    "edSignature": "Hk7Q+TgzEtc3TiGuU1MQDbc2aPR11cO+I3NSENFDUZm4ZmgSfWL1kEz+pMuMpFgMN9fgq/LKoFnPOzt4YQbwDg=="
   }
 }
