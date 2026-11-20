@@ -6,6 +6,7 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [2026-11-20-knockout-turn-end-and-starting-money.md](2026-11-20-knockout-turn-end-and-starting-money.md) — 상대를 쓰러뜨린 턴은 경험치 → (상대가 남았을 때만) 턴 끝 처리, 시작 소지금 5,000원.
 - [2026-11-20-wild-reward-and-settings-order.md](2026-11-20-wild-reward-and-settings-order.md) — 출현 레벨 중앙값 −2~+1, 저장·설정 업데이트 항목을 맨 아래로, 배틀 대기 화면의 출현 진행 미터, 게임 패널 크기 한도와 실행 시 초기화.
 - [2026-11-20-battle-tap-and-shop-in-battle.md](2026-11-20-battle-tap-and-shop-in-battle.md) — 배틀 하단 화면 클릭으로 대사 넘기기, 배틀 중 상점 구매 안내, 메뉴 진입 시 화면 초기화.
 - [2026-11-19-installed-app-update-recovery.md](2026-11-19-installed-app-update-recovery.md) — 설치된 앱으로 전환하고 설정에서 업데이트를 다시 확인한다.

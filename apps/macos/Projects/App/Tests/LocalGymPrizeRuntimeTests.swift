@@ -60,7 +60,7 @@ struct LocalGymPrizeRuntimeTests {
             }
             store.useMove(at: 0)
             let committed = store.game
-            #expect(committed.money == 4680 && committed.gymBadgeTier == 1 && committed.battle == nil)
+            #expect(committed.money == 6680 && committed.gymBadgeTier == 1 && committed.battle == nil)
             #expect(committed.inventory.quantity(of: .tm80) == 1)
             #expect(store.localBattleSteps.filter(\.fadesBattleOut).count == 1 && store.localBattleSteps.last?.fadesBattleOut == true)
             let pages = store.localBattleSteps.filter { !$0.fadesBattleOut }.map(\.message)

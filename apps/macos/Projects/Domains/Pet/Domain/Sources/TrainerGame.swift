@@ -20,7 +20,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var nicknameOfferID: UUID?
     public internal(set) var storage = PokemonStorage()
     public internal(set) var activeID: UUID?
-    public internal(set) var money = 3_000 {
+    public internal(set) var money = 5_000 {
         didSet {
             if !serverAuthority, activitySyncVersion == 0, money > Self.maximumMoney {
                 money = Self.maximumMoney

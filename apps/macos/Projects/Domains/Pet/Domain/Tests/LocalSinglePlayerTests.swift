@@ -116,7 +116,7 @@ struct LocalSinglePlayerTests {
         var game = TrainerGame()
         game.chooseLocalStarter("Charmander", seed: 3)
         game.performLocalCommand(.purchase(.ether, quantity: 1))
-        #expect(game.money == 2_800)
+        #expect(game.money == 4_800)
         #expect(game.ethers == 2)
         let potions = game.potions
         game.performLocalCommand(.useItem(.potion, on: nil, moveSlot: nil))
@@ -197,6 +197,6 @@ struct LocalSinglePlayerTests {
         game.performLocalCommand(.startGym(.boulder))
         #expect(game.gymBadgeTier == 1)
         #expect(game.battle == nil)
-        #expect(game.money == 4_680)
+        #expect(game.money == 6_680)
     }
 }

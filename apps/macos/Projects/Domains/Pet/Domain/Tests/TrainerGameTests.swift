@@ -130,6 +130,12 @@ struct TrainerGameTests {
         #expect(appearedAfterCooldown)
     }
 
+    @Test func aNewAdventureStartsWithFiveThousand() {
+        var game = TrainerGame()
+        game.chooseStarter("Charmander")
+        #expect(game.money == 5_000)
+    }
+
     @Test func escapingClearsEncounterAndStartsCooldown() {
         var game = TrainerGame()
         game.chooseStarter("Charmander")
@@ -143,7 +149,7 @@ struct TrainerGameTests {
         #expect(game.pendingEncounter == nil)
         #expect(game.battle == nil)
         #expect(game.lastResolvedAt == start)
-        #expect(game.money == 3_000)
+        #expect(game.money == 5_000)
         _ = game.applyTokens(20_000, now: start.addingTimeInterval(60))
         #expect(game.pendingEncounter == nil)
         #expect(escapedSpecies != nil)
@@ -155,7 +161,7 @@ struct TrainerGameTests {
         let start = Date(timeIntervalSince1970: 1_000_000)
         game.buyPotion()
         game.buyEther()
-        #expect(game.money == 2_500)
+        #expect(game.money == 4_500)
         #expect(game.potions == 3)
         #expect(game.ethers == 2)
         game.freeRest(now: start)
