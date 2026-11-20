@@ -102,12 +102,13 @@ extension PetView {
         if destination == .battle, (isGymBattle || store.online == nil),
            battleMenu == "party" || store.game.battle?.awaitsPlayerSwitch == true {
             guard !isBattlePlaying else { return true }
+            guard battleSelectedPokemonID == nil else { return true }
             let members = store.game.pokemon
-            let selectable = members.indices.filter { members[$0].hp > 0 && members[$0].id != store.game.activeID }
+            let selectable = Array(members.indices)
             guard let first = selectable.first else { return true }
             if !selectable.contains(battleCursor) { battleCursor = first }
             if key == .confirm {
-                switchBattlePokemon(to: members[battleCursor].id)
+                battleSelectedPokemonID = members[battleCursor].id
             } else {
                 switch key {
                 case .up, .down, .left, .right, .number:

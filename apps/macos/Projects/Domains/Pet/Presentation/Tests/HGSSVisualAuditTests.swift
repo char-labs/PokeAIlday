@@ -69,8 +69,56 @@ struct HGSSVisualAuditTests {
         #expect(HGSSBattleRestorePPScreen<EmptyView>.image("restore-pp-background", bundle: bundle)?.size == CGSize(width: 256, height: 192))
         #expect(HGSSBattleRestorePPScreen<EmptyView>.image("cursor-0", bundle: bundle)?.size == CGSize(width: 16, height: 16))
         let view = HGSSBattleRestorePPScreen(pokemon: pikachu, icon: Color.clear, selectedIndex: 0,
-            message: L10n.t("어느 기술을 회복할까요?"), onMove: { _ in }, onCancel: {})
+            message: HGSSBattleRestorePPScreen<EmptyView>.prompt, onMove: { _ in }, onCancel: {})
         try render(view.environment(\.hgssAssetBundle, bundle), name: "battle-restore-pp")
+    }
+
+    /// HGSS battle party select-Pokémon screen (b_plist_gra screens 18+19): Shift, Summary, Check moves, return.
+    @Test func battleSelectPokemonScreenUsesTheBattlePartyArtwork() throws {
+        let pikachu = GamePokemon(species: "Pikachu", level: 30)
+        let bundle = try resources()
+        #expect(HGSSBattleRestorePPScreen<EmptyView>.image("select-pokemon-background", bundle: bundle)?.size == CGSize(width: 256, height: 192))
+        let view = HGSSBattleSelectPokemonScreen(pokemon: pikachu, icon: Color.clear, selectedIndex: 0, message: nil, onSelect: { _ in })
+        try render(view.environment(\.hgssAssetBundle, bundle), name: "battle-select-pokemon")
+        let blocked = HGSSBattleSelectPokemonScreen(pokemon: pikachu, icon: Color.clear, selectedIndex: 0,
+            message: HGSSBattleSelectPokemonScreen<EmptyView>.cantSwitchMessage(for: pikachu, activeID: pikachu.id), onSelect: { _ in })
+        try render(blocked.environment(\.hgssAssetBundle, bundle), name: "battle-select-pokemon-already-in-battle")
+    }
+
+    /// sSelectPokemonScreenCursorPositions: Shift over three bottom buttons; down from Shift returns to the last bottom button.
+    @Test func battleSelectPokemonCursorFollowsTheOriginalStops() {
+        typealias Screen = HGSSBattleSelectPokemonScreen<EmptyView>
+        #expect(Screen.cursor(after: .down, from: 0, previous: nil) == 1)
+        #expect(Screen.cursor(after: .down, from: 0, previous: 3) == 3)
+        #expect(Screen.cursor(after: .right, from: 1, previous: nil) == 2)
+        #expect(Screen.cursor(after: .right, from: 2, previous: nil) == 3)
+        #expect(Screen.cursor(after: .right, from: 3, previous: nil) == 3)
+        #expect(Screen.cursor(after: .left, from: 3, previous: nil) == 2)
+        #expect(Screen.cursor(after: .left, from: 1, previous: nil) == 1)
+        #expect(Screen.cursor(after: .up, from: 2, previous: nil) == 0)
+        #expect(Screen.cursor(after: .left, from: 0, previous: nil) == 0)
+    }
+
+    /// CheckCanSwitchPokemon: a fainted Pokémon is refused before one already in battle; others can switch in.
+    @Test func battleSelectPokemonRefusesFaintedAndActivePokemon() {
+        typealias Screen = HGSSBattleSelectPokemonScreen<EmptyView>
+        var fainted = GamePokemon(species: "Pikachu", level: 30)
+        fainted.hp = 0
+        let reserve = GamePokemon(species: "Squirtle", level: 30)
+        #expect(Screen.cantSwitchMessage(for: fainted, activeID: fainted.id)
+            == L10n.t("{name|은/는} 싸우기 위한 기력이 남아있지 않습니다!", ["name": PokemonDisplayName.name(of: fainted)]))
+        #expect(Screen.cantSwitchMessage(for: reserve, activeID: reserve.id)
+            == L10n.t("{name|은/는} 이미 배틀에 나가 있습니다", ["name": PokemonDisplayName.name(of: reserve)]))
+        #expect(Screen.cantSwitchMessage(for: reserve, activeID: fainted.id) == nil)
+    }
+
+    /// BattlePartyTask_UseRestorationItem: the shown PP rises by one per frame up to the restored value.
+    @Test func battleRestorePPCountsUpOnePointPerFrame() {
+        typealias Screen = HGSSBattleRestorePPScreen<EmptyView>
+        #expect(Screen.countUp(.ether, pp: 3, maxPP: 35) == Array(4...13))
+        #expect(Screen.countUp(.ether, pp: 30, maxPP: 35) == Array(31...35))
+        #expect(Screen.countUp(.maxEther, pp: 0, maxPP: 5) == Array(1...5))
+        #expect(Screen.countUp(.maxEther, pp: 5, maxPP: 5).isEmpty)
     }
 
     @Test func battleRestorePPCursorFollowsTheOriginalStops() {

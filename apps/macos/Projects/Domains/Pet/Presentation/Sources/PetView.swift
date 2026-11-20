@@ -114,6 +114,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var namingPokemonID: UUID?
     @State var nicknameQuestionCursor = 0
     @State var battleCursor = 0
+    /// The battle party select-Pokémon screen (Shift / Summary / Check moves) is open for this Pokémon.
+    @State var battleSelectedPokemonID: UUID?
     /// HGSS reopens the move list on the move last used by that Pokémon.
     @State var lastBattleMove: [UUID: Int] = [:]
     @State var shopNotice: String?

@@ -232,7 +232,7 @@ extension PetView {
             onFight: { selectBattleFight(pet) },
             onBag: { battleMenu = "bag" },
             onRun: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { runFromWildBattle() } },
-            onParty: { if isGymBattle || store.online == nil { battleMenu = "party"; battleCursor = 0 } else { destination = .party } },
+            onParty: { if isGymBattle || store.online == nil { battleMenu = "party"; battleCursor = 0; battleSelectedPokemonID = nil } else { destination = .party } },
             onStart: { battleMenu = "main"; store.startBattle() }, onTakeControl: { store.online?.takeBattleControl() },
             onMove: { useBattleMove(pet, at: $0) },
             onCancel: {
@@ -243,15 +243,24 @@ extension PetView {
 
     var isGymBattle: Bool { store.localBattleSteps.first?.gymID != nil || store.game.battle?.gym != nil || store.online?.battlePresentation?.gymId != nil }
 
-    private var gymPartyPicker: some View {
-        let selectable = store.game.pokemon.indices.filter { store.game.pokemon[$0].hp > 0 && store.game.pokemon[$0].id != store.game.activeID }
-        let selection = selectable.contains(battleCursor) ? battleCursor : selectable.first ?? battleCursor
-        return HGSSGymPartyPicker(pokemon: store.game.pokemon, activeID: store.game.activeID,
-            selectedIndex: selection, forced: store.game.battle?.awaitsPlayerSwitch == true,
-            busy: store.gameCommandInFlight, menuIcon: menuIcon, isGym: isGymBattle,
-            onSwitch: switchBattlePokemon,
-            onCancel: { battleMenu = "main"; battleCursor = 0 },
-            onExit: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { runFromWildBattle() } })
+    /// HGSS lets every Pokémon be chosen; the select-Pokémon screen refuses fainted or active ones on Shift.
+    @ViewBuilder private var gymPartyPicker: some View {
+        let members = store.game.pokemon
+        let forced = store.game.battle?.awaitsPlayerSwitch == true
+        if let chosen = members.first(where: { $0.id == battleSelectedPokemonID }) {
+            HGSSBattleSelectPokemonPanel(pokemon: chosen, activeID: store.game.activeID, icon: menuIconView(chosen.name),
+                summarySprite: HGSSBattleSpriteStore.image(name: chosen.name, back: false),
+                onShift: { battleSelectedPokemonID = nil; switchBattlePokemon(to: chosen.id) },
+                onHeal: { if !forced { battleSelectedPokemonID = nil; battleMenu = "bag" } },
+                onBack: { battleSelectedPokemonID = nil })
+        } else {
+            HGSSGymPartyPicker(pokemon: members, activeID: store.game.activeID,
+                selectedIndex: members.indices.contains(battleCursor) ? battleCursor : 0, forced: forced,
+                busy: store.gameCommandInFlight, menuIcon: menuIcon, isGym: isGymBattle,
+                onSwitch: { id in battleCursor = members.firstIndex { $0.id == id } ?? 0; battleSelectedPokemonID = id },
+                onCancel: { battleMenu = "main"; battleCursor = 0 },
+                onExit: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { runFromWildBattle() } })
+        }
     }
 
     private var battleInventory: some View {

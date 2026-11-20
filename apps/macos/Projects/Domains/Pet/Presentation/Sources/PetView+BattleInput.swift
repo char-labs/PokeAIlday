@@ -67,6 +67,7 @@ extension PetView {
     func switchBattlePokemon(to id: UUID) {
         guard canSubmitBattleInput, battleMenu == "party" || store.game.battle?.awaitsPlayerSwitch == true else { return }
         store.switchGym(to: id)
+        battleSelectedPokemonID = nil
         battleMenu = "main"
         battleCursor = 0
     }
@@ -103,7 +104,7 @@ extension PetView {
                 if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true }
                 else if store.online == nil || store.game.activitySyncVersion == 1 { runFromWildBattle() }
             case 3:
-                if isGymBattle || store.online == nil { battleMenu = "party"; battleCursor = 0 } else { destination = .party }
+                if isGymBattle || store.online == nil { battleMenu = "party"; battleCursor = 0; battleSelectedPokemonID = nil } else { destination = .party }
             default: break
             }
         }

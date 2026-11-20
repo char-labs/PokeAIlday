@@ -3,7 +3,7 @@
 
 Source: files/pbr/b_plist_gra.narc (byte-identical to pokeplatinum's b_plist_gra, whose decompiled
 src/battle_sub_menus/battle_party*.c gives the layout). Char 22, palette 23 (16 banks).
-The restore-PP screen draws screen 8 on BG3 and screen 9 on BG2; button states come from screen 21
+The restore-PP screen draws screen 8 on BG3 and screen 9 on BG2, the select-Pokémon (Shift) screen 18 and 19; button states come from screen 21
 (move button 16x6 tiles: unpressed (0,51), pressing (16,51), pressed (0,57), disabled (16,57)).
 The sub-menu cursor is BattleCursor_LoadResources (src/battle/battle_cursor.c): NARC a/0/0/8 palette 80,
 char 250, cells 251 (four 16x16 corners centred on their anchor), animations 252.
@@ -62,8 +62,10 @@ def main():
     char, banks = helper['character'](members[22]), helper['palette'](members[23])
     background = raster(char, banks, tilemap(members[8]))
     background.alpha_composite(raster(char, banks, tilemap(members[9])))
+    select = raster(char, banks, tilemap(members[18]))
+    select.alpha_composite(raster(char, banks, tilemap(members[19])))
     buttons = raster(char, banks, tilemap(members[21]))
-    images = {'restore-pp-background': background,
+    images = {'restore-pp-background': background, 'select-pokemon-background': select,
               'move-button-disabled': buttons.crop((128, 456, 256, 504))}
     objects = fetch(CURSOR, 'type-icons-008.narc')
     mapping, cells = helper['cells'](objects[251])
@@ -79,7 +81,7 @@ def main():
         image.save(target)
         exported.append(dict(name=name, size=list(image.size), sha256=hashlib.sha256(target.read_bytes()).hexdigest()))
     (OUT / 'battle-party-artwork-manifest.json').write_text(json.dumps(dict(
-        source=f'pret/pokeheartgold@{PIN} {SOURCE} (char 22, palette 23, screens 8+9, button sheet 21); {CURSOR} (cursor: palette 80, char 250, cells 251)',
+        source=f'pret/pokeheartgold@{PIN} {SOURCE} (char 22, palette 23, screens 8+9 and 18+19, button sheet 21); {CURSOR} (cursor: palette 80, char 250, cells 251)',
         images=exported), indent=1) + '\n')
     for item in exported:
         print(item['name'], item['size'])
