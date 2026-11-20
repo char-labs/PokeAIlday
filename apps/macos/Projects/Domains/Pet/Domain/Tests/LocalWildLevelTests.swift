@@ -28,11 +28,11 @@ struct LocalWildLevelTests {
                 let dex = try #require(KantoSpecies.species(named: wild.name)?.dexNumber)
                 let floor = try #require(LocalBattleCatalog.encounters.species.first { $0.dexNumber == dex }?.minimumLevel)
                 let level = wild.progression.profile.level
-                #expect(level >= max(floor, max(2, median - 4)))
-                #expect(level <= max(floor, max(2, median)))
+                #expect(level >= max(floor, max(2, median - 2)))
+                #expect(level <= max(floor, min(100, max(2, median + 1))))
                 observed.insert(level)
             }
-            if median == 20 { #expect(observed == Set(16...20)) }
+            if median == 20 { #expect(observed == Set(18...21)) }
         }
     }
 

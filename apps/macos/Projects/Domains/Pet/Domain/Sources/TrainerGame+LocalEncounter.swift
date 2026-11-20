@@ -68,7 +68,7 @@ extension TrainerGame {
         let levels = pokemon.map { $0.progression.profile.level }.sorted()
         let median = levels.count.isMultiple(of: 2) ? (levels[levels.count / 2 - 1] + levels[levels.count / 2]) / 2 : levels[levels.count / 2]
         let species = LocalBattleCatalog.stats.species.first { $0.dexNumber == selected.dexNumber }!
-        let lowerLevel = max(2, median - 4), upperLevel = min(100, max(2, median))
+        let lowerLevel = max(2, median - 2), upperLevel = min(100, max(2, median + 1))
         var wild = GamePokemon(species: species.name, level: max(selected.minimumLevel, lowerLevel + random.next(upperLevel - lowerLevel + 1)))
         let ivs = (0..<6).map { stat -> Int in
             let known = pokemon.compactMap { $0.serverStats?.ivs[stat] }.sorted()

@@ -86,6 +86,21 @@ struct CaptureFlowTests {
         #expect(game.money == 999_999)
     }
 
+    @Test func wildVictoryAndCapturePayTwentyPerWildLevel() throws {
+        var won = try game(seed: 1)
+        let wonLevel = try #require(won.battle?.wild.progression.profile.level)
+        let beforeWin = won.money
+        won.battle?.wild.hp = 0
+        won.finishLocalTurn(now: Date()) { _ in }
+        #expect(won.money - beforeWin == max(50, wonLevel * 20))
+
+        var caught = try game(seed: 1, guaranteed: true)
+        let caughtLevel = try #require(caught.battle?.wild.progression.profile.level)
+        let beforeCapture = caught.money
+        caught.performLocalCommand(.capture(ball: .pokeBall))
+        #expect(caught.money - beforeCapture == max(50, caughtLevel * 20))
+    }
+
     @Test func wildVictoryCapsWalletIncludingPayDay() throws {
         var game = try game(seed: 1)
         game.money = 999_890
