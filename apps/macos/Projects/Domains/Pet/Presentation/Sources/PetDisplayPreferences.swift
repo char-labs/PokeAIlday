@@ -15,6 +15,9 @@ public enum PetDisplayPreferences {
     static let petScaleStep = 0.25
     /// Multiplier on the default panel scale (menu 0.625, battle 0.5): menu 0.5–1.5×, battle 0.4–1.2×.
     static let panelZoomRange: ClosedRange<CGFloat> = 0.8...2.4
+    /// Screen-relative bounds on top of `panelZoomRange`: the panel is at least 20% of the usable height
+    /// and at most 90% of the usable width and height, so it is never a speck nor covers the whole display.
+    static let panelScreenShare: ClosedRange<CGFloat> = 0.2...0.9
 
     public static func petScale(in defaults: UserDefaults = .standard) -> Double {
         let stored = defaults.object(forKey: petScaleKey) as? Double ?? 1
@@ -43,10 +46,39 @@ public enum PetDisplayPreferences {
         defaults.set([Double(frame.minX), Double(frame.maxY)], forKey: panelTopLeftKey)
     }
 
-    /// Largest zoom whose panel still fits inside the visible screen area.
+    /// Zooms the panel may take on this screen: `panelZoomRange` narrowed by `panelScreenShare` of the visible area.
+    static func zoomLimits(baseScale: CGFloat, unscaled: CGSize, visibleFrame: CGRect) -> ClosedRange<CGFloat> {
+        let width = unscaled.width * baseScale, height = unscaled.height * baseScale
+        let fit = panelScreenShare.upperBound * min(visibleFrame.width / width, visibleFrame.height / height)
+        let upper = min(panelZoomRange.upperBound, fit)
+        let lower = min(max(panelZoomRange.lowerBound, panelScreenShare.lowerBound * visibleFrame.height / height), upper)
+        return lower...upper
+    }
+
     static func clampedZoom(_ zoom: CGFloat, baseScale: CGFloat, unscaled: CGSize, visibleFrame: CGRect) -> CGFloat {
-        let fit = min(visibleFrame.width / (unscaled.width * baseScale), visibleFrame.height / (unscaled.height * baseScale))
-        return max(min(zoom, panelZoomRange.upperBound, fit), min(panelZoomRange.lowerBound, fit))
+        let limits = zoomLimits(baseScale: baseScale, unscaled: unscaled, visibleFrame: visibleFrame)
+        return min(max(zoom, limits.lowerBound), limits.upperBound)
+    }
+
+    /// Each launch opens the panel at its default size and place; only the running session remembers a move or resize.
+    public static func resetPanelForLaunch(in defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: panelZoomKey)
+        defaults.removeObject(forKey: panelTopLeftKey)
+    }
+
+    /// One step of an edge or corner resize: keeps the aspect ratio and the opposite edges, stays in `widthRange`,
+    /// and stops where the moving edges reach the visible screen area.
+    static func edgeResizeFrame(start: CGRect, proposedWidth: CGFloat, fromLeft: Bool, fromTop: Bool,
+                                widthRange: ClosedRange<CGFloat>, visibleFrame: CGRect) -> CGRect {
+        let aspect = start.width / start.height
+        let roomWidth = fromLeft ? start.maxX - visibleFrame.minX : visibleFrame.maxX - start.minX
+        let roomHeight = fromTop ? visibleFrame.maxY - start.minY : start.maxY - visibleFrame.minY
+        let upper = max(widthRange.lowerBound, min(widthRange.upperBound, roomWidth, roomHeight * aspect))
+        let width = min(max(proposedWidth, widthRange.lowerBound), upper)
+        let height = width / aspect
+        let x = fromLeft ? start.maxX - width : start.minX
+        let y = fromTop ? start.minY : start.maxY - height
+        return CGRect(x: x, y: y, width: width, height: height)
     }
 
     /// Resizes the pet window around its center, then pulls it back inside the visible screen area.

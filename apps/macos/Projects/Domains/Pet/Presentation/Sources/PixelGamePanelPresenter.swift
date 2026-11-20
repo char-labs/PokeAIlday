@@ -106,16 +106,12 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 PetDisplayPreferences.frame(topLeft: $0, size: metrics.size, visibleFrame: screen.visibleFrame)
             } ?? PixelPanelPlacement.frame(anchor: rect, size: metrics.size, visibleFrame: screen.visibleFrame)
             panel.contentAspectRatio = metrics.size
-            let limits = PetDisplayPreferences.panelZoomRange
+            // Same bounds clampedZoom applies, so releasing a resize never snaps the size.
+            let limits = PetDisplayPreferences.zoomLimits(baseScale: base, unscaled: unscaled, visibleFrame: screen.visibleFrame)
             panel.contentMinSize = NSSize(width: unscaled.width * base * limits.lowerBound, height: unscaled.height * base * limits.lowerBound)
-            panel.contentMaxSize = NSSize(width: min(unscaled.width * base * limits.upperBound, screen.visibleFrame.width),
-                                          height: min(unscaled.height * base * limits.upperBound, screen.visibleFrame.height))
-            // Same bounds savePanel/clampedZoom apply, so releasing a resize never snaps the size.
-            let fit = PetDisplayPreferences.clampedZoom(limits.upperBound, baseScale: base, unscaled: unscaled,
-                                                        visibleFrame: screen.visibleFrame)
-            let minZoom = PetDisplayPreferences.clampedZoom(limits.lowerBound, baseScale: base, unscaled: unscaled,
-                                                            visibleFrame: screen.visibleFrame)
-            panel.widthRange = unscaled.width * base * minZoom...unscaled.width * base * fit
+            panel.contentMaxSize = NSSize(width: unscaled.width * base * limits.upperBound, height: unscaled.height * base * limits.upperBound)
+            panel.widthRange = unscaled.width * base * limits.lowerBound...unscaled.width * base * limits.upperBound
+            panel.resizeArea = screen.visibleFrame
             panel.dragRegionHeight = 36 * scale
             panel.dragRegionTrailingInset = 100 * scale
             if !panel.isResizing {
@@ -265,6 +261,8 @@ private final class PixelGamePanel: NSPanel {
     var dragRegionTrailingInset: CGFloat = 0
     /// Edge resizes stay within the widths the saved zoom can represent.
     var widthRange: ClosedRange<CGFloat> = 0...CGFloat.greatestFiniteMagnitude
+    /// Edge resizes stop at this screen's visible area (menu bar and Dock excluded).
+    var resizeArea = CGRect.infinite
     /// AppKit's resize band on a borderless window is only ~2pt wide, so edges within this band resize here.
     private let resizeEdge: CGFloat = 8
     private var isEdgeResizing = false
@@ -372,11 +370,10 @@ private final class PixelGamePanel: NSPanel {
             let dy = edges.contains(.bottom) ? startPoint.y - point.y : edges.contains(.top) ? point.y - startPoint.y : nil
             // A corner follows whichever axis moved further.
             let grow = [dx, dy.map { $0 * aspect }].compactMap { $0 }.max { abs($0) < abs($1) } ?? 0
-            let width = min(max(start.width + grow, widthRange.lowerBound), widthRange.upperBound)
-            let height = width / aspect
-            let x = edges.contains(.left) ? start.maxX - width : start.minX
-            let y = edges.contains(.top) ? start.minY : start.maxY - height  // keep the top edge unless dragging it
-            setFrame(NSRect(x: x, y: y, width: width, height: height), display: true)
+            // Keeps the top edge unless dragging it.
+            setFrame(PetDisplayPreferences.edgeResizeFrame(start: start, proposedWidth: start.width + grow,
+                                                           fromLeft: edges.contains(.left), fromTop: edges.contains(.top),
+                                                           widthRange: widthRange, visibleFrame: resizeArea), display: true)
             onEdgeResize?()
         }
     }

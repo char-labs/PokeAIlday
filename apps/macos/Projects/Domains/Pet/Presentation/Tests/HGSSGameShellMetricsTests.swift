@@ -14,7 +14,9 @@ struct HGSSGameShellMetricsTests {
         defer {
             for (key, value) in zip(keys, saved) { defaults.set(value, forKey: key) }
         }
-        let zoom: CGFloat = 1.03
+        // A zoom the screen's limits allow; a large display raises the minimum above 1.
+        let zoom = PetDisplayPreferences.clampedZoom(1.03, baseScale: 0.625,
+            unscaled: HGSSGameShellMetrics(dualScreen: false, displayScale: 1).unscaledSize, visibleFrame: visible)
         let menuHeight = HGSSGameShellMetrics(dualScreen: false, displayScale: 0.625 * zoom).size.height
         let menuBottom = visible.minY + 16
         let topLeft = [Double(visible.midX - 100), Double(menuBottom + menuHeight)]

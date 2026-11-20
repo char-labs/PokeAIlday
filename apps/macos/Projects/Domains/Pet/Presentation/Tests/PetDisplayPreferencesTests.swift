@@ -115,6 +115,58 @@ struct PetDisplayPreferencesTests {
         #expect(Presenter.steps(for: try key("=", [.command, .option])) == nil)
     }
 
+    @Test func panelZoomLimitsFollowTheScreenSize() {
+        let menu = CGSize(width: 532, height: 432), battle = CGSize(width: 532, height: 816)
+        // 14" MacBook Pro: the original 0.8–2.4× range already fits inside 90% of the screen.
+        let laptop = CGRect(x: 0, y: 70, width: 1512, height: 870)
+        #expect(PetDisplayPreferences.zoomLimits(baseScale: 0.625, unscaled: menu, visibleFrame: laptop) == 0.8...2.4)
+        // A large display raises the minimum to 20% of its usable height, so the panel never becomes a speck.
+        let large = CGRect(x: 0, y: 0, width: 2560, height: 1400)
+        let largeLimits = PetDisplayPreferences.zoomLimits(baseScale: 0.625, unscaled: menu, visibleFrame: large)
+        #expect(abs(menu.height * 0.625 * largeLimits.lowerBound - 280) < 0.001)
+        // A small display lowers the maximum so the whole panel stays within 90% of the usable area.
+        let small = CGRect(x: 0, y: 0, width: 1280, height: 700)
+        let smallLimits = PetDisplayPreferences.zoomLimits(baseScale: 0.5, unscaled: battle, visibleFrame: small)
+        #expect(abs(battle.height * 0.5 * smallLimits.upperBound - 630) < 0.001)
+        #expect(smallLimits.lowerBound == 0.8)
+        // A stored zoom from a bigger screen is pulled into the smaller screen's range.
+        #expect(PetDisplayPreferences.clampedZoom(2.4, baseScale: 0.5, unscaled: battle, visibleFrame: small) == smallLimits.upperBound)
+    }
+
+    @Test func edgeResizeKeepsThePanelOnTheScreen() {
+        let laptop = CGRect(x: 0, y: 70, width: 1512, height: 870)
+        let start = CGRect(x: 1000, y: 100, width: 332.5, height: 270)
+        let range: ClosedRange<CGFloat> = 266...798
+        // Dragging the bottom-right corner far out: the bottom edge stops at the Dock, the right edge at the screen.
+        let grown = PetDisplayPreferences.edgeResizeFrame(start: start, proposedWidth: 2_000, fromLeft: false, fromTop: false,
+                                                          widthRange: range, visibleFrame: laptop)
+        #expect(laptop.contains(grown))
+        #expect(abs(grown.maxY - start.maxY) < 0.001 && abs(grown.minX - start.minX) < 0.001)
+        #expect(abs(grown.width / grown.height - start.width / start.height) < 0.001)
+        // Dragging the top-left corner up and left keeps the panel under the menu bar and right of the screen edge.
+        let corner = CGRect(x: 40, y: 600, width: 332.5, height: 270)
+        let up = PetDisplayPreferences.edgeResizeFrame(start: corner, proposedWidth: 2_000, fromLeft: true, fromTop: true,
+                                                       widthRange: range, visibleFrame: laptop)
+        #expect(laptop.contains(up))
+        #expect(abs(up.minY - corner.minY) < 0.001 && abs(up.maxX - corner.maxX) < 0.001)
+        // Shrinking stops at the minimum width.
+        let shrunk = PetDisplayPreferences.edgeResizeFrame(start: start, proposedWidth: 10, fromLeft: false, fromTop: false,
+                                                           widthRange: range, visibleFrame: laptop)
+        #expect(shrunk.width == 266)
+    }
+
+    @Test func launchResetForgetsThePanelSizeAndPosition() throws {
+        let defaults = try defaults()
+        PetDisplayPreferences.savePanel(frame: CGRect(x: 10, y: 20, width: 532, height: 432), baseScale: 0.625,
+                                        unscaledWidth: 532, in: defaults)
+        defaults.set(2.0, forKey: PetDisplayPreferences.petScaleKey)
+        PetDisplayPreferences.resetPanelForLaunch(in: defaults)
+        #expect(PetDisplayPreferences.panelZoom(in: defaults) == 1)
+        #expect(PetDisplayPreferences.panelTopLeft(in: defaults) == nil)
+        // The desktop pet's own ⌘+/⌘− size is a separate setting and stays.
+        #expect(PetDisplayPreferences.petScale(in: defaults) == 2)
+    }
+
     @Test func panelZoomFitsTheScreenAndRemembersTheTopLeftCorner() throws {
         let defaults = try defaults()
         let unscaled = CGSize(width: 532, height: 432)
