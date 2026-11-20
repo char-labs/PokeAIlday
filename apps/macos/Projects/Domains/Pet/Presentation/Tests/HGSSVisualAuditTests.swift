@@ -47,7 +47,7 @@ struct HGSSVisualAuditTests {
     /// HGSS PP items keep the party on screen and list the moves and QUIT in the party menu window.
     @Test func ppItemMoveListUsesThePartyMenuWindow() throws {
         let party = ["Charmander", "Pikachu", "Squirtle"].map { GamePokemon(species: $0, level: 30) }
-        let moves = ["Double-Edge", "Thunderbolt", "Hydro Pump", "Dragon Rage"].map { MoveDisplayName.name(for: $0) }
+        let moves = ["Double-Edge", "Thunderbolt", "Hydro Pump", "Dragon Rage"].map { "\(MoveDisplayName.name(for: $0))  15/15" }
         let view = HGSSPartyGrid(maximum: 6) { slot in
             if party.indices.contains(slot) {
                 HGSSPartyCard(pokemon: party[slot], isSelected: slot == 0, isActive: false, isLead: slot == 0) { Color.clear }
@@ -55,7 +55,7 @@ struct HGSSVisualAuditTests {
         }
         .overlay(alignment: .bottomTrailing) {
             HGSSContextMenuWindow(titles: moves + [L10n.t("그만두기")], selectedIndex: 0, isEnabled: { $0 != 1 },
-                                  accessibilityLabel: L10n.t("어느 기술을 회복할까요?")) { _ in }
+                                  width: HGSS.ds(112), accessibilityLabel: L10n.t("어느 기술을 회복할까요?")) { _ in }
                 .padding(HGSS.Metrics.gap)
         }
         try render(view.environment(\.hgssAssetBundle, try resources()), name: "pp-item-move-list")

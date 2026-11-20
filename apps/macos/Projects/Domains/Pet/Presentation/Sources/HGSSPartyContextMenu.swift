@@ -39,6 +39,7 @@ struct HGSSContextMenuWindow: View {
     let titles: [String]
     let selectedIndex: Int
     var isEnabled: (Int) -> Bool = { _ in true }
+    var width = HGSS.ds(88)
     let accessibilityLabel: String
     let onSelect: (Int) -> Void
 
@@ -51,7 +52,7 @@ struct HGSSContextMenuWindow: View {
                     .accessibilityAddTraits(index == selectedIndex ? .isSelected : [])
             }
         }
-        .frame(width: HGSS.ds(88))
+        .frame(width: width)
         .padding(HGSS.Metrics.gap)
         .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
         .overlay { HGSSFrame().stroke(Color(red: 0.91, green: 0.64, blue: 0.03), lineWidth: 4) }

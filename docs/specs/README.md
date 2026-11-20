@@ -7,7 +7,7 @@
 ## 명시된 승인·설계·검토 상태
 
 - [2026-11-20-battle-party-select-pokemon.md](2026-11-20-battle-party-select-pokemon.md) — 배틀 교체는 모든 칸을 고를 수 있고, 원작 고르기 화면에서 교체한다·능력치를 본다·기술을 본다를 고른다. 기절·출전 중이면 원작 안내를 띄운다.
-- [2026-11-20-pp-item-move-selection.md](2026-11-20-pp-item-move-selection.md) — PP 도구는 원작처럼 필드에선 파티 메뉴 창, 배틀에선 배틀 파티 PP 화면에서 기술을 고르고, PP가 가득 찬 기술은 "효과가 없을 것 같다." 뒤 가방으로 돌아간다.
+- [2026-11-20-pp-item-move-selection.md](2026-11-20-pp-item-move-selection.md) — PP 도구는 원작처럼 필드에선 파티 메뉴 창, 배틀에선 배틀 파티 PP 화면에서 기술을 고르고, 두 곳 모두 남은/최대 PP를 보이고, 회복 시 PP가 1씩 오르며, 가득 찬 기술은 "사용해도 효과가 없다!"를 띄운다.
 - [2026-11-20-desktop-pet-pixel-sharpness.md](2026-11-20-desktop-pet-pixel-sharpness.md) — 데스크톱 펫을 확대해도 스프라이트·이름·경험치 바를 정수 픽셀로 선명하게 그린다.
 - [2026-11-20-knockout-turn-end-and-starting-money.md](2026-11-20-knockout-turn-end-and-starting-money.md) — 상대를 쓰러뜨린 턴은 경험치 → (상대가 남았을 때만) 턴 끝 처리, 시작 소지금 5,000원.
 - [2026-11-20-wild-reward-and-settings-order.md](2026-11-20-wild-reward-and-settings-order.md) — 출현 레벨 중앙값 −2~+1, 저장·설정 업데이트 항목을 맨 아래로, 배틀 대기 화면의 출현 진행 미터, 게임 패널 크기 한도와 실행 시 초기화.

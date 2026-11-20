@@ -61,10 +61,12 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
             .allowsHitTesting(!moveSelection)
             .overlay(alignment: menuOnLeft ? .bottomLeading : .bottomTrailing) {
                 if moveSelection, let pet = displayed.first(where: { $0.id == selectedPokemonID }) {
+                    // Wider than the command window so each move fits with its remaining/maximum PP.
                     HGSSContextMenuWindow(
-                        titles: pet.moves.map { MoveDisplayName.name(for: $0.name) } + [L10n.t("그만두기")],
-                        selectedIndex: moveCursor,
+                        titles: pet.moves.map { "\(MoveDisplayName.name(for: $0.name))  \($0.pp)/\($0.maxPP)" } + [L10n.t("그만두기")],
+                        selectedIndex: moveCursor, width: HGSS.ds(112),
                         accessibilityLabel: movePrompt) { chooseMove(pet, $0) }
+                    .allowsHitTesting(!animating && onNextInput == nil)
                         .padding(HGSS.Metrics.gap)
                 }
             }
@@ -82,6 +84,8 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
             if [.confirm, .cancel, .back].contains(key) { onNextInput() }
             return true
         }
+        // Field: "It won't have any effect." closes on the next key, which then acts as usual.
+        if message != nil, store.game.battle == nil { message = nil }
         if key == .cancel || key == .back {
             if moveSelection { moveSelection = false } else { onBack() }
             return true
@@ -142,14 +146,15 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
         moveCursor = index
         if index == pet.moves.count { moveSelection = false }
         else if !canUse(pet.id, index) {
-            message = store.game.battle != nil ? HGSSBattleRestorePPScreen<EmptyView>.noEffect : L10n.t("효과가 없을 것 같다.")
-            onNextInput = onBack
+            message = HGSSBattleRestorePPScreen<EmptyView>.noEffect
+            if store.game.battle != nil { onNextInput = onBack }
         }
-        else if store.game.battle != nil, item.ppRestoreAmount != nil { Task { await restorePP(pet, index) } }
+        else if item.ppRestoreAmount != nil { Task { await restorePP(pet, index) } }
         else { apply(pet.id, index) }
     }
 
-    /// Battle: the move button counts up one PP per frame under "PP was restored.", then the item is used on the next input.
+    /// The move's PP counts up one point per frame under "PP was restored.", then the item is used on the next input.
+    /// The field returns to the bag afterwards; battle hands the turn back through `onUse`.
     @MainActor private func restorePP(_ pet: GamePokemon, _ slot: Int) async {
         guard !animating else { return }
         animating = true
@@ -160,7 +165,12 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
             if let index = displayed.firstIndex(where: { $0.id == pet.id }) { displayed[index].moves[slot].pp = pp }
         }
         animating = false
-        onNextInput = { onUse(pet.id, slot) }
+        let inBattle = store.game.battle != nil
+        onNextInput = {
+            onNextInput = nil
+            onUse(pet.id, slot)
+            if !inBattle { onBack() }
+        }
     }
 
     /// PP items open the move list for any Pokémon, as in HGSS; other items need a valid target.
