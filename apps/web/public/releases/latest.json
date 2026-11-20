@@ -1,18 +1,18 @@
 {
-  "version": "0.2.1",
-  "build": 23,
+  "version": "0.2.2",
+  "build": 24,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "배틀을 기다리는 화면에서 다음 야생 포켓몬이 얼마나 가까이 왔는지 풀숲 게이지로 볼 수 있습니다. 게임 창 크기를 바꿔도 화면 밖으로 나가지 않고, 앱을 다시 켜면 기본 크기와 위치로 열립니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
-    "en": "The battle waiting screen now shows a grass meter for how close the next wild Pokémon is. Resizing the game panel keeps it on screen, and it opens at its default size and place on each launch. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    "ko": "펫 크기를 키워도 포켓몬과 이름, 경험치 바가 선명하게 보입니다. 상대를 쓰러뜨리면 원작처럼 경험치를 먼저 받고, 배틀이 끝나면 독 같은 턴 끝 피해를 받지 않습니다. 새 모험은 5,000원으로 시작합니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+    "en": "Your Pokémon, its name and the EXP bar now stay sharp when you enlarge the pet. Knocking out a foe grants EXP first, as in the original, and a finished battle skips end-of-turn damage such as poison. A new adventure starts with ¥5,000. If updating fails, move PokeAIlday to your Applications folder and open it again."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.1/pokeAIlday.dmg",
-    "bytes": 41272758,
-    "sha256": "eda766fc28bb95cccd3b382c1d7e46c81dcfbfdf4b98a27bacc30d7933ef010f",
-    "edSignature": "/OupB/QC0b+UFCNAUVUqY0DDot5CBT7hAE28C5UJnCblEvJpQTrK7N5KjkKZ+49JangC38LqzPndUTX4XH7ICg=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.2/pokeAIlday.dmg",
+    "bytes": 40131755,
+    "sha256": "5b4fb7945c19c6ab427e470813915ff30a80183b7a74316758fd754e66e342e7",
+    "edSignature": "yD7Sxg+ZMn822Ly580CL38fnHFloQIw7oUaVGcrnk1aOrxW3BrKb2PrGxOr9jpy6vdBO541+bDO3Z5PSjvEPCQ=="
   }
 }
