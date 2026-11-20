@@ -110,13 +110,19 @@ extension PetView {
         let canvas = PetSurfaceMetrics.canvas(mini: usesMiniPet)
         let standardCanvas = PetSurfaceMetrics.spriteCanvas
         let standardScale = spriteScale(pet.name, width: standardCanvas.width, height: standardCanvas.height)
-        let scale: CGFloat
+        var scale: CGFloat
         if let icon, let regular {
             let original = DesktopPetLayout.visibleSize(regular, canvas: standardCanvas, scale: standardScale)
             let miniature = DesktopPetLayout.visibleSize(icon, canvas: canvas, scale: 1)
             scale = DesktopPetLayout.halfSizeScale(original: original, icon: miniature)
         } else {
             scale = icon == nil ? standardScale : 1
+        }
+        // Whole screen pixels per sprite pixel after the zoom, so the art stays even and sharp.
+        let pixelsPerPoint = zoom * displayScale
+        if let size = image?.size, size.width > 0, size.height > 0 {
+            let fit = min(canvas.width / size.width, canvas.height / size.height)
+            scale = PetPixelGrid.unit(fit * scale, pixelsPerPoint: pixelsPerPoint) / fit
         }
         let layout = DesktopPetLayout(mini: usesMiniPet, imageSize: image?.size ?? .zero, imageScale: scale,
             footRow: image.map(HGSSBattleSpriteStore.footRow) ?? 0,
@@ -141,7 +147,7 @@ extension PetView {
                     .opacity(completionBurst ? 0 : 1).offset(y: effectY)
             }
             desktopPetSprite(pet, image: image, layout: layout)
-            PetNameplate(pokemon: pet, showsName: showsPetName, showsExperience: showsPetExperience)
+            PetNameplate(pokemon: pet, showsName: showsPetName, showsExperience: showsPetExperience, pixelsPerPoint: pixelsPerPoint)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .offset(y: layout.nameplate.top)
             if showsPetCompletionEffect, pet.hp > 0 {

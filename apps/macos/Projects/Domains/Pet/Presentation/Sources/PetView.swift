@@ -40,6 +40,7 @@ extension View {
 public struct PetView<UsageStore: TokenUsageViewState>: View {
     var store: UsageStore
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.displayScale) var displayScale
     @State var battleSurfaceAvailable = true
     let updateState: AppUpdateDisplayState
     let onCheckUpdates: (Bool) -> Void

@@ -1,3 +1,5 @@
+import AppKit
+import CoreText
 import PetDomain
 import SwiftUI
 
@@ -6,8 +8,12 @@ struct PetNameplate: View {
     let pokemon: GamePokemon
     let showsName: Bool
     let showsExperience: Bool
+    /// Screen pixels per pet point after the user's zoom, so the name and bar land on whole pixels.
+    var pixelsPerPoint: CGFloat = 0
 
-    static let nameHeight: CGFloat = 10
+    static let nameHeight: CGFloat = 12
+    /// Points per Galmuri9 font pixel before snapping (the former 8pt text).
+    static let namePixel: CGFloat = 0.8
     static let barHeight: CGFloat = 4
     static let barWidth: CGFloat = 52
 
@@ -44,7 +50,12 @@ struct PetNameplate: View {
 
     var body: some View {
         VStack(spacing: 1) {
-            if showsName {
+            if showsName, let image = Self.nameImage(PokemonDisplayName.name(of: pokemon, language: L10n.language)) {
+                let unit = PetPixelGrid.unit(Self.namePixel, pixelsPerPoint: pixelsPerPoint)
+                Image(nsImage: image).interpolation(.none).resizable()
+                    .frame(width: image.size.width * unit, height: image.size.height * unit)
+                    .frame(height: Self.nameHeight)
+            } else if showsName {
                 Text(PokemonDisplayName.name(of: pokemon, language: L10n.language))
                     .font(.custom("Galmuri9", fixedSize: 8))
                     .foregroundStyle(.white)
@@ -56,22 +67,67 @@ struct PetNameplate: View {
                     .frame(height: Self.nameHeight)
             }
             if showsExperience {
-                PetExperienceGauge(pokemon: pokemon)
+                PetExperienceGauge(pokemon: pokemon, unit: PetPixelGrid.unit(1, pixelsPerPoint: pixelsPerPoint))
                     .id(pokemon.id)
             }
         }
         .accessibilityHidden(true)
+    }
+
+    @MainActor private static var nameImages: [String: NSImage] = [:]
+
+    /// The name as Galmuri9 pixel art: one bitmap pixel per font pixel, no anti-aliasing, a 1-pixel ink outline.
+    /// Drawn as an image so zooming scales whole pixels instead of re-smoothing glyph outlines. Nil without the font.
+    @MainActor static func nameImage(_ name: String) -> NSImage? {
+        if let cached = nameImages[name] { return cached }
+        let font = CTFontCreateWithName("Galmuri9" as CFString, 10, nil)
+        guard (CTFontCopyFamilyName(font) as String).hasPrefix("Galmuri9"), !name.isEmpty else { return nil }
+        func line(_ color: NSColor) -> CTLine {
+            CTLineCreateWithAttributedString(NSAttributedString(string: name, attributes: [.font: font, .foregroundColor: color]))
+        }
+        var ascent: CGFloat = 0, descent: CGFloat = 0
+        let width = Int(CTLineGetTypographicBounds(line(.white), &ascent, &descent, nil).rounded(.up)) + 2
+        let height = Int((ascent + descent).rounded(.up)) + 2
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        context.setShouldAntialias(false)
+        context.setAllowsFontSmoothing(false)
+        let ink = line(NSColor(HGSS.ink)), baseline = 1 + descent.rounded(.up)
+        for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            context.textPosition = CGPoint(x: CGFloat(1 + dx), y: baseline + CGFloat(dy))
+            CTLineDraw(ink, context)
+        }
+        context.textPosition = CGPoint(x: 1, y: baseline)
+        CTLineDraw(line(.white), context)
+        guard let full = context.makeImage(), let cropped = full.cropping(to: inkRows(full)) else { return nil }
+        let rep = NSBitmapImageRep(cgImage: cropped)
+        let image = NSImage(size: NSSize(width: cropped.width, height: cropped.height))
+        image.addRepresentation(rep)
+        nameImages[name] = image
+        return image
+    }
+
+    /// The full-width band of rows that hold any ink, so empty ascender and descender rows do not pad the name.
+    private static func inkRows(_ image: CGImage) -> CGRect {
+        let rep = NSBitmapImageRep(cgImage: image)
+        let rows = (0..<image.height).filter { y in (0..<image.width).contains { (rep.colorAt(x: $0, y: y)?.alphaComponent ?? 0) > 0 } }
+        guard let top = rows.first, let bottom = rows.last else { return CGRect(x: 0, y: 0, width: image.width, height: image.height) }
+        return CGRect(x: 0, y: top, width: image.width, height: bottom - top + 1)
     }
 }
 
 /// Fills toward the new EXP over 0.6s; a level-up fills to the end, then refills from empty.
 private struct PetExperienceGauge: View {
     let pokemon: GamePokemon
+    /// Points per bar pixel (border, fill step), snapped to whole screen pixels.
+    let unit: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown: Double
 
-    init(pokemon: GamePokemon) {
+    init(pokemon: GamePokemon, unit: CGFloat = 1) {
         self.pokemon = pokemon
+        self.unit = unit
         _shown = State(initialValue: Double(pokemon.progression.profile.experience))
     }
 
@@ -79,13 +135,13 @@ private struct PetExperienceGauge: View {
         let target = pokemon.progression.profile.experience
         ZStack(alignment: .leading) {
             Rectangle().fill(HGSS.ink)
-            Rectangle().fill(Color(white: 0.48)).padding(1)
+            Rectangle().fill(Color(white: 0.48)).padding(unit)
             PetExperienceFill(experience: shown, target: target,
-                              restFraction: HGSSBattleHUDMetrics.experienceFraction(pokemon))
+                              restFraction: HGSSBattleHUDMetrics.experienceFraction(pokemon), unit: unit)
                 .fill(Color(red: 48 / 255, green: 112 / 255, blue: 224 / 255))
-                .padding(1)
+                .padding(unit)
         }
-        .frame(width: PetNameplate.barWidth, height: PetNameplate.barHeight)
+        .frame(width: PetNameplate.barWidth * unit, height: PetNameplate.barHeight * unit)
         .onChange(of: target) { old, new in
             if new > old, !reduceMotion {
                 withAnimation(.easeOut(duration: 0.6)) { shown = Double(new) }
@@ -101,6 +157,7 @@ struct PetExperienceFill: Shape {
     var experience: Double
     let target: Int
     let restFraction: Double
+    var unit: CGFloat = 1
 
     var animatableData: Double {
         get { experience }
@@ -116,6 +173,6 @@ struct PetExperienceFill: Shape {
 
     func path(in rect: CGRect) -> Path {
         let fraction = min(1, max(0, Self.fraction(experience: experience, target: target, restFraction: restFraction)))
-        return Path(CGRect(x: rect.minX, y: rect.minY, width: (rect.width * fraction).rounded(.down), height: rect.height))
+        return Path(CGRect(x: rect.minX, y: rect.minY, width: (rect.width / unit * fraction).rounded(.down) * unit, height: rect.height))
     }
 }

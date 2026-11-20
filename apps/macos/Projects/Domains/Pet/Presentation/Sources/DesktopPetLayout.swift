@@ -1,5 +1,19 @@
 import AppKit
 
+/// Desktop pet pixel art (sprite, name, EXP bar) is drawn in pet points and then zoomed. When one art pixel
+/// covers a fractional number of screen pixels, columns come out 4 and 5 pixels wide and the edges blur.
+/// `unit` nudges the points per art pixel so it covers whole screen pixels, changing the size by at most a third.
+enum PetPixelGrid {
+    /// Below this many screen pixels per art pixel, snapping would change the size too much; leave it.
+    static let minimumSnap: CGFloat = 1.5
+
+    static func unit(_ design: CGFloat, pixelsPerPoint: CGFloat) -> CGFloat {
+        let pixels = design * pixelsPerPoint
+        guard pixelsPerPoint > 0, pixels >= minimumSnap else { return design }
+        return pixels.rounded() / pixelsPerPoint
+    }
+}
+
 /// The sprite, nameplate and alerts share one coordinate system before the user's zoom is applied.
 struct DesktopPetLayout {
     let mini: Bool

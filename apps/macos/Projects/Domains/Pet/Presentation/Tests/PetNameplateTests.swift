@@ -1,6 +1,9 @@
 import AppKit
+import CoreText
 import Testing
 @testable import PetPresentation
+
+private final class NameplateResources: NSObject {}
 
 struct PetNameplateTests {
     private func key(_ characters: String, keyCode: UInt16, _ flags: NSEvent.ModifierFlags) throws -> NSEvent {
@@ -54,5 +57,40 @@ struct PetNameplateTests {
         let half = PetNameplate.footY(imageSize: CGSize(width: 80, height: 80), footRow: 60, scale: 0.5,
                                       canvas: canvas, surfaceHeight: 144, offset: 8)
         #expect(abs(half - (16 + 8 + 56 + 14)) < 0.001)
+    }
+
+    @Test func pixelArtLandsOnWholeScreenPixelsAtEveryPetScale() {
+        for displayScale in [1.0, 2.0] {
+            for step in 0...10 {
+                let pixelsPerPoint = (0.5 + 0.25 * Double(step)) * displayScale
+                for design in [0.8, 1, 1.4, 1.75, 2.1] {
+                    let unit = PetPixelGrid.unit(design, pixelsPerPoint: pixelsPerPoint)
+                    let pixels = unit * pixelsPerPoint
+                    if design * pixelsPerPoint >= PetPixelGrid.minimumSnap {
+                        #expect(abs(pixels - pixels.rounded()) < 0.0001, "design \(design) at \(pixelsPerPoint)")
+                        #expect(abs(unit / design - 1) <= 1.0 / 3 + 0.0001)
+                    } else {
+                        #expect(abs(unit - design) < 0.0001)
+                    }
+                }
+            }
+        }
+    }
+
+    @MainActor @Test func nameIsAHardEdgedPixelBitmapWithAnInkOutline() throws {
+        let font = try #require(Bundle(for: NameplateResources.self).url(forResource: "Galmuri9", withExtension: "ttf"))
+        CTFontManagerRegisterFontsForURL(font as CFURL, .process, nil)
+        let image = try #require(PetNameplate.nameImage("잉어킹"))
+        let bitmap = try #require(image.representations.first as? NSBitmapImageRep)
+        // One bitmap pixel per font pixel: Galmuri9 Hangul is 9 pixels tall, plus a 1-pixel outline above and below.
+        // Even when the 0.8pt font pixel snaps up by a third it fits the name row.
+        #expect(CGFloat(bitmap.pixelsHigh) * PetNameplate.namePixel * 4 / 3 <= PetNameplate.nameHeight)
+        var white = 0, ink = 0
+        for y in 0..<bitmap.pixelsHigh { for x in 0..<bitmap.pixelsWide {
+            let color = try #require(bitmap.colorAt(x: x, y: y))
+            #expect(color.alphaComponent == 0 || color.alphaComponent == 1)
+            if color.alphaComponent == 1 { if color.redComponent > 0.9 { white += 1 } else { ink += 1 } }
+        } }
+        #expect(white > 20 && ink > white)
     }
 }
