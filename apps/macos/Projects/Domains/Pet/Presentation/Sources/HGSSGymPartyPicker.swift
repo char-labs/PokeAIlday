@@ -18,10 +18,8 @@ struct HGSSGymPartyPicker: View {
 
     var exitTitle: String { isGym ? L10n.t("포기") : L10n.t("도망") }
 
-    var selectionPrompt: String {
-        forced && pokemon.first(where: { $0.id == activeID })?.hp == 0
-            ? L10n.t("기절한 포켓몬을 교대해 주세요") : L10n.t("교대할 포켓몬을 선택하세요")
-    }
+    /// battle_party line 6 ("Choose a Pokémon."), the same for every switch. Korean follows the Korean Platinum ROM.
+    var selectionPrompt: String { L10n.t("포켓몬을 선택해 주십시오") }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -40,7 +38,7 @@ struct HGSSGymPartyPicker: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .disabled(busy || member.hp <= 0 || member.id == activeID)
+                    .disabled(busy)
                     .opacity(member.hp > 0 ? 1 : 0.5)
                 } else {
                     HGSSPartyArtwork(name: "party-empty").frame(width: 256, height: 96)

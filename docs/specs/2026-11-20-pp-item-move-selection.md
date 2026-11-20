@@ -16,16 +16,27 @@
 
 - 포켓몬을 고르면 배틀 파티의 "Restore which move?" 화면(`HGSSBattleRestorePPScreen`)을 연다. 배경은 화면 8·9, 기술 버튼 4개(128×48)에 기술 이름·타입 아이콘·"PP 현재/최대", 빈 칸은 비활성 버튼, 위쪽에 포켓몬 아이콘·이름·성별·타입, 아래 메시지 상자와 돌아가기 버튼이다.
 - 커서는 원작 빨간 꼭짓점 4개이며 6프레임마다 바깥으로 0·1·2·1px 움직인다. 방향키는 `sRestoreMovePPScreenCursorPositions`를 따른다(기술 2×2 → 아래로 돌아가기, 돌아가기에서 위는 직전 기술).
-- PP가 가득 찬 기술: "효과가 없을 것 같다."를 띄우고 가방으로 돌아간다. 턴을 쓰지 않는다. 돌아가기는 포켓몬 선택, 포켓몬 선택에서 취소는 가방으로 돌아간다.
+- 안내는 "어느 기술을 회복하겠습니까?"(94 "Restore which move?")다.
+- PP가 가득 찬 기술: "사용해도 효과가 없다!"(81 "It won’t have any effect.")를 띄우고 가방으로 돌아간다. 턴을 쓰지 않는다. 돌아가기는 포켓몬 선택, 포켓몬 선택에서 취소는 가방으로 돌아간다.
+- 회복할 기술을 고르면 같은 화면에서 "PP가 회복되었다."(`BattleParty_Text_ItemRestoredPP` "PP was restored.")를 띄우고, 기술 버튼의 PP를 1프레임(1/60초)에 1씩 회복된 값까지 올린다(`BattlePartyTask_UseRestorationItem`). 그다음 버튼·클릭 입력에 도구를 쓰고 배틀로 돌아간다.
 - 그림은 `scripts/export-hgss-battle-party-artwork.py`로 `HGSSBattlePartyArtwork/`에 뽑고 `private-assets`에 고정한다.
+
+## 한국어 문구 근거
+
+하트골드 한국어판 ROM 문구는 확보하지 못했다. 배틀 파티 화면은 같은 `battle_party` 뱅크를 쓰는 한국어판 플라티나 ROM 문구를 따른다. 근거는 그 ROM에서 읽은 줄을 테스트로 고정한 팬 프로젝트 [ksiwon/radiant-platinum](https://github.com/ksiwon/radiant-platinum) `01888ce`의 `src/ui/battle/romText.test.ts`(94 "어느 기술을 회복하겠습니까?")와 `docs/PARITY.md` §2.26(81 "사용해도 효과가 없다!")이다. 하트골드 한국어판과 같은지는 확인하지 않았다.
+
+- 같은 근거로 배틀의 다른 물음도 맞췄다. 도구 대상 고르기는 "어느 포켓몬에게 쓰겠습니까?"(7 "Use on which Pokémon?"), 교대 화면은 기절 교대·일반 교대 모두 "포켓몬을 선택해 주십시오"(6 "Choose a Pokémon.", `BattlePartyText_…`의 `PrintSelectOptionText`가 도구 모드가 아니면 늘 이 줄을 쓴다)다. 이전의 "교대할 포켓몬을 선택하세요"·"기절한 포켓몬을 교대해 주세요"는 원작에 없는 구분이라 없앴다.
+- "PP가 회복되었다."(87)는 위 자료에도 없어 앱의 "{name}의 HP가 회복되었다!" 문구에 맞춘 추정 문구다.
+- 필드 파티 메뉴의 "어느 기술을 회복할까요?", "효과가 없을 것 같다."는 다른 뱅크라 이번에 바꾸지 않았다. 같은 프로젝트는 필드의 "효과가 없을 것 같다."가 ROM 문구가 아니라고 적고 있다(`docs/orders/RARE_CANDY_20260917.md`).
 
 ## 원작과 다른 점
 
-- 원작은 기술 버튼에서 PP를 1씩 올린 뒤 "PP를 회복했다."를 보여 준다. 앱은 사용 즉시 배틀 화면으로 돌아가 결과를 배틀 메시지로 보여 준다.
+- 원작의 회복 효과음(`SEQ_SE_DP_KAIFUKU`)은 앱에 메뉴 효과음이 없어 재생하지 않는다.
 - 배틀 중 포켓몬 선택은 이전처럼 필드 파티 화면을 쓴다.
 
 ## 검증
 
 - `HGSSVisualAuditTests.ppItemMoveListUsesThePartyMenuWindow`, `battleRestorePPScreenUsesTheBattlePartyArtwork`: 한국어·영어 렌더 확인.
 - `battleRestorePPCursorFollowsTheOriginalStops`: 커서 이동 표.
+- `battleRestorePPCountsUpOnePointPerFrame`: 카운트업 값(구현 전 실패, 구현 후 통과).
 - PetPresentation 전체 통과.

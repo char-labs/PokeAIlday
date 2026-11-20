@@ -19,7 +19,8 @@ extension PetView {
 
     private var popoverPrompt: String {
         if showsMainMenu { return menuAttention.prompt }
-        if selectedRecoveryItem != nil { return store.recoveryMessage ?? L10n.t("어느 포켓몬에게 사용할까요?") }
+        if selectedRecoveryItem != nil { return store.recoveryMessage
+            ?? (store.game.battle != nil ? L10n.t("어느 포켓몬에게 쓰겠습니까?") : L10n.t("어느 포켓몬에게 사용할까요?")) }
         switch destination {
         case .party:
             if showsPartySummary { return L10n.t("포켓몬의 상태를 확인해 주세요.") }

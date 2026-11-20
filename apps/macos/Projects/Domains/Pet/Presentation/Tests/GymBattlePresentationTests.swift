@@ -17,10 +17,11 @@ struct GymBattlePresentationTests {
             HGSSGymPartyPicker(pokemon: [active, reserve], activeID: active.id, selectedIndex: 1,
                 forced: forced, busy: false, menuIcon: { _ in nil }, isGym: true, onSwitch: { _ in }, onCancel: {}, onExit: {})
         }
-        #expect(picker(forced: true).selectionPrompt == "교대할 포켓몬을 선택하세요")
+        // battle_party line 6: the original asks the same "Choose a Pokémon." for every switch, fainted or not.
+        #expect(picker(forced: true).selectionPrompt == "포켓몬을 선택해 주십시오")
         active.hp = 0
-        #expect(picker(forced: true).selectionPrompt == "기절한 포켓몬을 교대해 주세요")
-        #expect(picker(forced: false).selectionPrompt == "교대할 포켓몬을 선택하세요")
+        #expect(picker(forced: true).selectionPrompt == "포켓몬을 선택해 주십시오")
+        #expect(picker(forced: false).selectionPrompt == "포켓몬을 선택해 주십시오")
     }
 
     @Test func wildBattleSwitchOffersRunInsteadOfGymForfeit() {

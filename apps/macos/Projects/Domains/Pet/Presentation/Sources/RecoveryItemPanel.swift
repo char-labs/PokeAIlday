@@ -14,8 +14,8 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
     @State private var animating = false
     @State private var revision = UUID()
     @State private var message: String?
-    /// HGSS shows "It won't have any effect." for a full-PP move and leaves the party screen on the next button.
-    @State private var noEffect = false
+    /// HGSS waits for the next button or tap after "It won't have any effect." or "PP was restored.".
+    @State private var onNextInput: (() -> Void)?
     /// The move the cursor left for the return button; up returns there, as in the original.
     @State private var moveBeforeReturn: Int?
 
@@ -30,7 +30,7 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
             }
         }
         .overlay {
-            if noEffect { Color.clear.contentShape(Rectangle()).onTapGesture(perform: onBack) }
+            if let onNextInput { Color.clear.contentShape(Rectangle()).onTapGesture(perform: onNextInput) }
         }
         .gameKeyboard(priority: 30) { key in handle(key) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -68,7 +68,7 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
                         .padding(HGSS.Metrics.gap)
                 }
             }
-            HGSSPromptBar(text: message ?? (moveSelection ? movePrompt : L10n.t("어느 포켓몬에게 사용할까요?"))) {
+            HGSSPromptBar(text: message ?? (moveSelection ? movePrompt : pokemonPrompt)) {
                 guard !animating else { return }
                 if moveSelection { moveSelection = false } else { onBack() }
             }
@@ -78,8 +78,8 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
 
     private func handle(_ key: GameKey) -> Bool {
         guard !animating else { return true }
-        if noEffect {
-            if [.confirm, .cancel, .back].contains(key) { onBack() }
+        if let onNextInput {
+            if [.confirm, .cancel, .back].contains(key) { onNextInput() }
             return true
         }
         if key == .cancel || key == .back {
@@ -119,8 +119,14 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
         return true
     }
 
+    /// Battle uses battle_party line 7 ("Use on which Pokémon?") from the Korean Platinum ROM.
+    private var pokemonPrompt: String {
+        store.game.battle != nil ? L10n.t("어느 포켓몬에게 쓰겠습니까?") : L10n.t("어느 포켓몬에게 사용할까요?")
+    }
+
     private var movePrompt: String {
-        item == .ppUp ? L10n.t("어느 기술의 PP를 올릴까요?") : L10n.t("어느 기술을 회복할까요?")
+        if store.game.battle != nil { return HGSSBattleRestorePPScreen<EmptyView>.prompt }
+        return item == .ppUp ? L10n.t("어느 기술의 PP를 올릴까요?") : L10n.t("어느 기술을 회복할까요?")
     }
 
     /// Like the party menu, the list opens over the other column so it never hides the chosen Pokémon.
@@ -135,8 +141,26 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
     private func chooseMove(_ pet: GamePokemon, _ index: Int) {
         moveCursor = index
         if index == pet.moves.count { moveSelection = false }
-        else if canUse(pet.id, index) { apply(pet.id, index) }
-        else { message = L10n.t("효과가 없을 것 같다."); noEffect = true }
+        else if !canUse(pet.id, index) {
+            message = store.game.battle != nil ? HGSSBattleRestorePPScreen<EmptyView>.noEffect : L10n.t("효과가 없을 것 같다.")
+            onNextInput = onBack
+        }
+        else if store.game.battle != nil, item.ppRestoreAmount != nil { Task { await restorePP(pet, index) } }
+        else { apply(pet.id, index) }
+    }
+
+    /// Battle: the move button counts up one PP per frame under "PP was restored.", then the item is used on the next input.
+    @MainActor private func restorePP(_ pet: GamePokemon, _ slot: Int) async {
+        guard !animating else { return }
+        animating = true
+        message = L10n.t("PP가 회복되었다.")
+        let move = pet.moves[slot]
+        for pp in HGSSBattleRestorePPScreen<EmptyView>.countUp(item, pp: move.pp, maxPP: move.maxPP) {
+            try? await Task.sleep(for: .seconds(1.0 / 60))
+            if let index = displayed.firstIndex(where: { $0.id == pet.id }) { displayed[index].moves[slot].pp = pp }
+        }
+        animating = false
+        onNextInput = { onUse(pet.id, slot) }
     }
 
     /// PP items open the move list for any Pokémon, as in HGSS; other items need a valid target.

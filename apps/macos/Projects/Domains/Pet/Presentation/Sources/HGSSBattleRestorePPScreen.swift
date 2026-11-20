@@ -14,9 +14,11 @@ struct HGSSBattleRestorePPScreen<Icon: View>: View {
     let message: String
     let onMove: (Int) -> Void
     let onCancel: () -> Void
-    @Environment(\.hgssAssetBundle) private var bundle
 
     static var cancelIndex: Int { 4 }
+    /// battle_party bank lines 94 and 81. Korean follows the Korean Platinum ROM, which ships the same battle party screen.
+    static var prompt: String { L10n.t("어느 기술을 회복하겠습니까?") }
+    static var noEffect: String { L10n.t("사용해도 효과가 없다!") }
     private static var white: Color { Color.white }
     private static var lightShadow: Color { Color(red: 230 / 255, green: 230 / 255, blue: 230 / 255) }
     private static var darkShadow: Color { Color(red: 82 / 255, green: 99 / 255, blue: 99 / 255) }
@@ -40,6 +42,12 @@ struct HGSSBattleRestorePPScreen<Icon: View>: View {
         return target == cancelIndex || target < moveCount ? target : index
     }
 
+    /// PP values shown frame by frame while a PP item restores `pp` (BATTLE_PARTY_USE_RESTORATION_ITEM_STATE_RESTORING_PP).
+    static func countUp(_ item: InventoryItem, pp: Int, maxPP: Int) -> [Int] {
+        guard let amount = item.ppRestoreAmount, pp < maxPP else { return [] }
+        return Array(pp + 1...(amount == .max ? maxPP : min(maxPP, pp + amount)))
+    }
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             artwork("restore-pp-background").frame(width: 512, height: 384)
@@ -49,7 +57,7 @@ struct HGSSBattleRestorePPScreen<Icon: View>: View {
                 .buttonStyle(.plain).accessibilityLabel(L10n.t("돌아가기"))
                 .offset(x: 432, y: 304)
             messageBox
-            cursor
+            HGSSBattleSubMenuCursor(rect: Self.cursorRects[min(max(selectedIndex, 0), Self.cancelIndex)])
         }
         .frame(width: 512, height: 384, alignment: .topLeading)
         .clipped()
@@ -119,25 +127,6 @@ struct HGSSBattleRestorePPScreen<Icon: View>: View {
         [(8, 56, 120, 88), (136, 56, 248, 88), (8, 104, 120, 136), (136, 104, 248, 136), (224, 160, 248, 184)]
     }
 
-    /// BattleCursor (src/battle/battle_cursor.c): four 16×16 corners centred on their anchors. Animations 0…3 in
-    /// a/0/0/8 member 252 step each corner outward by 0, 1, 2, 1 DS pixels, six 60 Hz frames per step.
-    private var cursor: some View {
-        TimelineView(.periodic(from: .now, by: 0.1)) { timeline in
-            let step = [0, 1, 2, 1][Int(timeline.date.timeIntervalSinceReferenceDate * 10) % 4]
-            let rect = Self.cursorRects[min(max(selectedIndex, 0), Self.cancelIndex)]
-            ZStack(alignment: .topLeading) {
-                ForEach(0..<4, id: \.self) { corner in
-                    let right = corner % 2 == 1, bottom = corner >= 2
-                    let x = (right ? rect.x2 + CGFloat(step) : rect.x1 - CGFloat(step)) - 8
-                    let y = (bottom ? rect.y2 + CGFloat(step) : rect.y1 - CGFloat(step)) - 8
-                    artwork("cursor-\(corner)").frame(width: 32, height: 32).offset(x: x * 2, y: y * 2)
-                }
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
     private func shadowed(_ text: String, size: CGFloat, shadow: Color) -> some View {
         Text(text).font(HGSS.font(size)).foregroundStyle(Self.white)
             .shadow(color: shadow, radius: 0, x: 2, y: 2)
@@ -148,13 +137,7 @@ struct HGSSBattleRestorePPScreen<Icon: View>: View {
             .accessibilityLabel(PokemonTypeName.name(for: type) ?? type)
     }
 
-    @ViewBuilder private func artwork(_ name: String) -> some View {
-        if let image = Self.image(name, bundle: bundle) {
-            Image(nsImage: image).resizable().interpolation(.none)
-        } else {
-            Color.clear
-        }
-    }
+    private func artwork(_ name: String) -> some View { HGSSBattlePartyArt(name: name) }
 
     static func image(_ name: String, bundle: Bundle) -> NSImage? {
         for directory in ["HGSSBattlePartyArtwork", "HGSSBoxArtwork"] {
