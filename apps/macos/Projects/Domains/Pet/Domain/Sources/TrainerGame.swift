@@ -41,6 +41,11 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     private var encounterThreshold: Int { isLocalCatalog ? Self.localEncounterCredits : 75 }
     public internal(set) var encounterXP = 0
     public internal(set) var encounterProgressRemainder = 0
+    /// 0...1 toward the next wild encounter, including the fractional remainder.
+    public var encounterProgress: Double {
+        let units = encounterXP * EncounterGauge.unitsPerCredit + encounterProgressRemainder
+        return min(1, Double(units) / Double(encounterThreshold * EncounterGauge.unitsPerCredit))
+    }
     public internal(set) var encounterProgressVersion: String?
     public internal(set) var pendingEncounter: WildEncounter?
     public internal(set) var battle: BattleState? {

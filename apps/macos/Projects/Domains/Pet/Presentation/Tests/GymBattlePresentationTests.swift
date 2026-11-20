@@ -127,13 +127,36 @@ struct GymBattlePresentationTests {
 
     @Test func encounterWaitingScreenKeepsTheBattleLayoutWithOnlyTheMenuCommand() throws {
         let bundle = try resources()
-        let view = HGSSEncounterWaitingScreen(partyCount: 2, pet: {
+        let view = HGSSEncounterWaitingScreen(partyCount: 2, encounterProgress: 0.42, pet: {
             Rectangle().fill(HGSS.coral).frame(width: 96, height: 96)
         }, onMenu: {})
         .environment(\.hgssAssetBundle, bundle)
         let image = try capture(view)
         #expect(image.width == 512 && image.height == 768)
         try write(image, name: "encounter-waiting")
+    }
+
+    @Test func encounterWaitingPanelShowsTheWholeGaugeInsideItsFixedHeight() throws {
+        let bundle = try resources()
+        let view = HGSSEncounterWaitingPanel(encounterProgress: 1, pet: {
+            Rectangle().fill(HGSS.coral).frame(width: 112, height: 112)
+        })
+        .frame(width: 512)
+        .background(HGSS.aqua)
+        .environment(\.hgssAssetBundle, bundle)
+        let image = try capture(view)
+        try write(image, name: "encounter-waiting-panel")
+        // Every lit cell's dark-green bottom edge must be on screen, so the bar is not clipped by the 300pt panel.
+        let data = try #require(CFDataGetBytePtr(image.dataProvider?.data))
+        let litRows = (0..<image.height).filter { y in
+            (0..<image.width).contains { x in
+                let offset = y * image.bytesPerRow + x * image.bitsPerPixel / 8
+                return data[offset] < 40 && data[offset + 1] > 180 && data[offset + 2] < 100
+            }
+        }
+        #expect(image.height == 300)
+        #expect(litRows.count >= 6)
+        #expect((litRows.max() ?? image.height) < image.height - 24)
     }
 
     @Test func trainerBattleKeepsTheTwoScreenLayoutAndUsesForfeitInsteadOfCaptureOrEscape() throws {

@@ -16,4 +16,17 @@ struct EncounterGaugeTests {
         let result = EncounterGauge.advance(credits: 1, remainder: 179, gainedUnits: 1, thresholdCredits: 400)
         #expect(result.credits == 2 && result.remainder == 0)
     }
+
+    @Test func progressCountsCreditsAndRemainderAgainstTheLocalThreshold() {
+        var game = TrainerGame()
+        game.chooseLocalStarter("Bulbasaur", seed: 1)
+        #expect(game.encounterProgress == 0)
+        game.encounterXP = 200
+        game.encounterProgressRemainder = 90
+        let expected: Double = 36_090.0 / 72_000.0
+        #expect(game.encounterProgress == expected)
+        game.encounterXP = 400
+        game.encounterProgressRemainder = 0
+        #expect(game.encounterProgress == 1)
+    }
 }
