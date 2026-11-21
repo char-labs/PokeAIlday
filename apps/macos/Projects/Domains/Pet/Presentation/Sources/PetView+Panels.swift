@@ -168,6 +168,25 @@ extension PetView {
             onNickname: { namingPokemonID = $0 })
     }
 
+    // MARK: Trainer Card (spec 2026-11-21-trainer-card)
+
+    @ViewBuilder var trainerCardContent: some View {
+        if let trainer = store.game.trainer, !editsTrainer {
+            HGSSTrainerCardScreen(game: store.game, trainer: trainer, onEdit: { editsTrainer = true },
+                onClose: { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true })
+        } else {
+            HGSSTrainerSetupFlow(current: store.game.trainer, onCommit: { name, appearance in
+                guard store.changeStorage({ $0.setTrainer(name: name, appearance: appearance) }) == nil else { return false }
+                editsTrainer = false
+                return true
+            }, onCancel: {
+                if store.game.trainer != nil { editsTrainer = false }
+                else if destination == .trainerCard { showsMainMenu = true }
+                else { showsStatus = false }
+            })
+        }
+    }
+
     // MARK: Nicknames (spec 2026-11-16-pokemon-nickname)
 
     private func pokemon(withID id: UUID) -> GamePokemon? {

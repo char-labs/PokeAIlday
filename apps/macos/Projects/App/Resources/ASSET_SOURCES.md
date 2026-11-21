@@ -131,6 +131,13 @@ Eight Kanto badge illustrations from [PokeAPI/sprites](https://github.com/PokeAP
 - The Korean release's tab and button labels (가 · ABC · 1/?, DEL · END) are redrawn on the US sprites in their own outline style; the Korean ROM graphics are not public. Hangul glyphs use Galmuri.
 - Generated and git-ignored like the other HGSS artwork; distributed through `private-assets`.
 
+## HGSS Trainer Card (2026-11-21)
+
+- `HGSSTrainerCardArtwork/`: exported by `scripts/export-hgss-trainer-card-artwork.py` from pret/pokeheartgold at the pinned commit. `files/a/0/4/9` (NarcId 49, loaded by `asm/overlay_trainer_card_main.s`): card front/back (char 41, screens 47/48) in the six star colours (palettes 0–5), the trainer pictures on the card (char 44, screens 54/55), the lower background and the League Badges case with Gym Leader faces (char 43, screens 50–52, palette 28). `files/demo/intro/intro`: the intro trainer pictures (chars 13/18) and Professor Oak (char 10). Every screen is a full 256×192 layer; `trainer-card-artwork-manifest.json` records SHA-256 hashes.
+- Not exported: the badge objects (char 46, cells 58). Their per-badge palette selection (members 30 and 32–39) is not decoded, so the badge case draws the PokeAPI badge illustrations below on the original cells.
+- The Kanto row of the original case shows Janine and Blue; this game's fifth and eighth Gym Leaders are Koga and Giovanni, for whom HGSS has no face in this style.
+- Generated and git-ignored like the other HGSS artwork; distributed through `private-assets`.
+
 ## HGSS evolution scene (2026-11-16)
 
 - `HGSSEvolutionArtwork/`: the HGSS evolution scene exported by `scripts/export-hgss-evolution-artwork.py` from pret/pokeheartgold at the pinned commit: `files/a/1/1/9` (evolution SPA: 13 emitters, 5 textures), `files/a/1/1/5` (BG3 character, screen and palette), `files/a/0/3/8` (user window frame 0) and font palette 8. `HGSSEvolutionEffects.json` records the particle program, the message colours and every image hash.

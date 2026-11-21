@@ -2,13 +2,15 @@ import Foundation
 
 // Local v0.1.0 commands own one value transaction. The app persists before publishing it.
 extension TrainerGame {
-    public mutating func chooseLocalStarter(_ species: String, seed: UInt64 = UInt64.random(in: .min ... .max), tokenBaseline: Int? = nil) {
+    public mutating func chooseLocalStarter(_ species: String, seed: UInt64 = UInt64.random(in: .min ... .max), tokenBaseline: Int? = nil,
+                                            now: Date = Date()) {
         guard pokemon.isEmpty else { return }
         chooseStarter(species)
         guard !pokemon.isEmpty else { return }
         var random = LocalBattleRandom(state: seed)
         pokemon[0].refreshLocalStats(random: &random)
         caughtSpecies = [pokemon[0].serverStats!.dexNumber]
+        adventureStartedAt = now
         if let tokenBaseline { establishTokenBaseline(tokenBaseline, resetsGrowth: false) }
     }
 

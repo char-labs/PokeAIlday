@@ -28,6 +28,7 @@ struct HGSSNamingScreen<Icon: View>: View {
     @State private var finishing: Date?
 
     init(prompt: String, initialText: String, gender: PokemonGender, dualScreen: Bool,
+         limit: Int = PokemonNickname.maximumLength, iconBobPeriod: Int? = nil,
          onCommit: @escaping (String) -> Void, onCancel: @escaping () -> Void, @ViewBuilder icon: @escaping () -> Icon) {
         self.prompt = prompt
         self.gender = gender
@@ -35,11 +36,17 @@ struct HGSSNamingScreen<Icon: View>: View {
         self.onCommit = onCommit
         self.onCancel = onCancel
         self.icon = icon
-        _composer = State(initialValue: HangulComposer(text: initialText, limit: PokemonNickname.maximumLength))
+        maximumLength = limit
+        self.iconBobPeriod = iconBobPeriod
+        _composer = State(initialValue: HangulComposer(text: initialText, limit: limit))
     }
 
     private var artwork: HGSSNamingArtwork { .shared(in: bundle) }
-    private var maximumLength: Int { PokemonNickname.maximumLength }
+    /// 10 for a Pokémon nickname, 7 for the trainer's name.
+    private let maximumLength: Int
+    /// Nil hops like a Pokémon icon (3 of every 23 DS frames up). A period makes the picture drift up and down
+    /// over that many frames instead.
+    private let iconBobPeriod: Int?
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion && finishing == nil)) { context in
@@ -54,6 +61,12 @@ struct HGSSNamingScreen<Icon: View>: View {
         .onChange(of: inputSource.isKorean) { _, korean in switchPage(to: korean ? .hangul : .latin) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(prompt)
+    }
+
+    private func iconOffset(_ tick: Int) -> CGFloat {
+        guard let period = iconBobPeriod else { return tick % 23 >= 20 ? 2 : 8 }
+        // Half DS pixels (one screen point) between 5 and 8, eased by a cosine.
+        return 8 - (3 * (1 - cos(2 * .pi * Double(tick % period) / Double(period)))).rounded() / 2
     }
 
     // MARK: Timing (DS frames, 60 per second)
@@ -197,7 +210,7 @@ struct HGSSNamingScreen<Icon: View>: View {
             }
             icon()
                 .frame(width: HGSS.ds(32), height: HGSS.ds(32))
-                .offset(x: HGSS.ds(24), y: HGSS.ds(tick % 23 >= 20 ? 2 : 8))
+                .offset(x: HGSS.ds(24), y: HGSS.ds(iconOffset(tick)))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(composer.text.isEmpty ? L10n.t("입력 없음") : composer.text)

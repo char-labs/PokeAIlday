@@ -12,6 +12,7 @@ extension TrainerGame {
         case analyticsProfile, analyticsMilestones
         case storage
         case nicknameOfferID
+        case trainer, adventureStartedAt
     }
 
     public init(from decoder: Decoder) throws {
@@ -30,6 +31,8 @@ extension TrainerGame {
         pendingCapturedPokemon = try values.decodeIfPresent(GamePokemon.self, forKey: .pendingCapturedPokemon)
         storage = try values.decodeIfPresent(PokemonStorage.self, forKey: .storage) ?? PokemonStorage()
         nicknameOfferID = try values.decodeIfPresent(UUID.self, forKey: .nicknameOfferID)
+        trainer = try values.decodeIfPresent(TrainerProfile.self, forKey: .trainer)
+        adventureStartedAt = try values.decodeIfPresent(Date.self, forKey: .adventureStartedAt)
         activeID = try values.decodeIfPresent(UUID.self, forKey: .activeID)
         let savedMoney = try values.decode(Int.self, forKey: .money)
         money = serverAuthority || activitySyncVersion != 0 ? savedMoney : min(savedMoney, Self.maximumMoney)
@@ -83,6 +86,8 @@ extension TrainerGame {
         // Empty storage stays off the wire so server and older JSON shapes are unchanged.
         if storage != PokemonStorage() { try values.encode(storage, forKey: .storage) }
         try values.encodeIfPresent(nicknameOfferID, forKey: .nicknameOfferID)
+        try values.encodeIfPresent(trainer, forKey: .trainer)
+        try values.encodeIfPresent(adventureStartedAt, forKey: .adventureStartedAt)
         try values.encodeIfPresent(activeID, forKey: .activeID)
         try values.encode(money, forKey: .money)
         try values.encode(inventory, forKey: .inventory)

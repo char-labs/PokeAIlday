@@ -3,7 +3,7 @@ import PetDomain
 import SwiftUI
 
 enum PopoverDestination: String, CaseIterable, Identifiable {
-    case party, battle, bag, store, badges, account, storage
+    case party, battle, bag, store, badges, account, storage, trainerCard
 
     var id: Self { self }
     var title: String {
@@ -15,6 +15,7 @@ enum PopoverDestination: String, CaseIterable, Identifiable {
         case .badges: L10n.t("배지")
         case .account: L10n.t("계정")
         case .storage: L10n.t("PC")
+        case .trainerCard: L10n.t("트레이너 카드")
         }
     }
     var icon: String {
@@ -23,7 +24,7 @@ enum PopoverDestination: String, CaseIterable, Identifiable {
         case .battle: "hgss-menu-battle"
         case .bag: "hgss-menu-bag"
         case .store: "hgss-menu-store"
-        case .badges, .account, .storage: "hgss-menu-account"
+        case .badges, .account, .storage, .trainerCard: "hgss-menu-account"
         }
     }
 }
@@ -74,6 +75,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var notificationLearningTarget: UUID?
     @State var routeMessage: String?
     @State var startsNewAdventure = false
+    @State var editsTrainer = false
     @State var starterCandidate = StarterSelectionState()
     @State var showsConnectionPanel = false
     @State var restoreAttempted = false
@@ -251,6 +253,13 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         !showsMainMenu && selectedRecoveryItem == nil && destination == .storage && store.online == nil
     }
 
+    /// The Trainer Card menu, or making the card before the first Pokémon of a new local adventure.
+    var usesTrainerCanvas: Bool {
+        // The version notice and the new-adventure question are single-screen panels shown instead of this canvas.
+        guard !showsMainMenu, selectedRecoveryItem == nil, store.online == nil, versionNoticeLines.isEmpty else { return false }
+        return destination == .trainerCard || (usesStarterCanvas && startsNewAdventure && store.game.trainer == nil)
+    }
+
     var usesBattleCanvas: Bool {
         !showsMainMenu && destination == .battle && evolutionPlayback == nil
         && (hasBattleActivity || holdsBattleCanvas || nicknameOfferPokemon != nil)
@@ -308,6 +317,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         accountPanel.showsDeviceSessions = false; accountPanel.accountConfirmation = nil
         closePartyFlow(); selectedPartyID = store.game.activeID
         battleMenu = "main"
+        editsTrainer = false
         screenEntry += 1
         destination = target
         showsMainMenu = false

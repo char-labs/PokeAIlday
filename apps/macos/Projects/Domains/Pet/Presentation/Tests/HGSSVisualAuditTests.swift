@@ -722,6 +722,35 @@ struct HGSSVisualAuditTests {
     }
 
     /// The local-only settings screen (as in `PetView.accountContent`) with each language choice selected.
+    /// Trainer Card (spec 2026-11-21): original layers at DS size, both card sides, and the intro questions.
+    @Test func trainerCardRendersBothSidesAndTheSetupQuestions() throws {
+        let bundle = try resources()
+        for name in ["card-front-0", "card-back-0", "lower-background", "badge-case-johto-kanto", "card-trainer-male", "card-trainer-female"] {
+            #expect(HGSSTrainerCardArt.image(name, bundle: bundle)?.size == CGSize(width: 256, height: 192))
+        }
+        #expect(HGSSTrainerCardArt.image("intro-female", bundle: bundle)?.size == CGSize(width: 64, height: 128))
+        var game = TrainerGame()
+        game.setTrainer(name: "금빛은빛하트골", appearance: .female, id: 4821)
+        game.chooseLocalStarter("Squirtle", seed: 1, now: Date(timeIntervalSince1970: 1_795_000_000))
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
+        json["earnedGymBadges"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(
+            [GymBadge.boulder, .cascade, .soul].map { EarnedGymBadge(badge: $0, earnedAt: Date(timeIntervalSince1970: 1_795_100_000)) }))
+        game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+        let trainer = try #require(game.trainer)
+        let front = try render(HGSSTrainerCardScreen(game: game, trainer: trainer, onEdit: {}, onClose: {})
+            .environment(\.hgssAssetBundle, bundle), name: "trainer-card-front")
+        let back = try render(HGSSTrainerCardScreen(game: game, trainer: trainer, startsOnBack: true, onEdit: {}, onClose: {})
+            .environment(\.hgssAssetBundle, bundle), name: "trainer-card-back")
+        let badges = try render(HGSSTrainerCardScreen(game: game, trainer: trainer, startsOnBadges: true, onEdit: {}, onClose: {})
+            .environment(\.hgssAssetBundle, bundle), name: "trainer-card-badges")
+        #expect(front.dataProvider?.data != back.dataProvider?.data)
+        #expect(front.dataProvider?.data != badges.dataProvider?.data)
+        try render(HGSSTrainerSetupFlow(current: nil, onCommit: { _, _ in true }, onCancel: {})
+            .environment(\.hgssAssetBundle, bundle), name: "trainer-setup-appearance")
+        #expect(HGSSTrainerSetupFlow.line(.confirmName, appearance: .male, name: "금빛") == "너의 이름은 금빛이구나?")
+        #expect(HGSSTrainerSetupFlow.line(.confirmName, appearance: .male, name: "하나") == "너의 이름은 하나구나?")
+    }
+
     private func renderLanguageSettings(prefix: String) throws {
         for option in LanguagePreference.all {
             let defaults = try #require(UserDefaults(suiteName: "hgss-audit-language-\(UUID().uuidString)"))

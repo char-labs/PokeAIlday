@@ -15,7 +15,7 @@ enum GameKey: Equatable {
     static func decode(code: UInt16, modifiers: NSEvent.ModifierFlags) -> GameKey? {
         let flags = modifiers.intersection([.command, .control, .option, .shift])
         let digits: [UInt16: Int] = [18: 1, 19: 2, 20: 3, 21: 4, 23: 5, 22: 6]
-        if flags == .command { return (code == 26 ? 7 : digits[code]).map { .destination($0 - 1) } }
+        if flags == .command { return (code == 26 ? 7 : code == 28 ? 8 : digits[code]).map { .destination($0 - 1) } }
         if code == 48, flags.isEmpty || flags == .shift { return .pocket(backwards: flags == .shift) }
         if code == 44, flags == .shift { return .help }
         guard flags.isEmpty else { return nil }

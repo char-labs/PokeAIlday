@@ -131,6 +131,32 @@ struct LocalGameRuntimeTests {
         #expect(FileManager.default.fileExists(atPath: url.path))
     }
 
+    /// A new adventure makes the Trainer Card before the first Pokémon; both must survive a relaunch.
+    @Test func trainerCardMadeBeforeTheStarterIsSavedAndKept() async throws {
+        let suite = "trainer-card-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        func makeStore() -> TokenUsageStore {
+            TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: LocalTestNotificationTransport(),
+                reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")))
+        }
+        let store = makeStore()
+        #expect(store.changeStorage { $0.setTrainer(name: "  ", appearance: .male) } == .invalid)
+        #expect(store.changeStorage { $0.setTrainer(name: "Gold", appearance: .male) } == nil)
+        let id = try #require(store.game.trainer?.id)
+        let relaunched = makeStore()
+        #expect(relaunched.game.trainer == store.game.trainer)
+        #expect(relaunched.canChooseStarter)
+        await relaunched.prepareStarter("Squirtle")
+        #expect(relaunched.game.active?.name == "Squirtle")
+        #expect(relaunched.game.adventureStartedAt != nil)
+        #expect(relaunched.changeStorage { $0.setTrainer(name: "Lyra", appearance: .female) } == nil)
+        let renamed = try #require(makeStore().game.trainer)
+        #expect(renamed.name == "Lyra" && renamed.appearance == .female && renamed.id == id)
+    }
+
     @Test func gymVictoryAndBadgeAreSeparateDialoguePages() throws {
         let suite = "local-gym-dialogue-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))

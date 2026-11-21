@@ -19,6 +19,10 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     /// A just-caught Pokémon whose nickname question has not been answered yet (asked once after the battle).
     public internal(set) var nicknameOfferID: UUID?
     public internal(set) var storage = PokemonStorage()
+    /// Nil until the player makes a Trainer Card.
+    public internal(set) var trainer: TrainerProfile?
+    /// When the first Pokémon was chosen; nil for saves from before the Trainer Card.
+    public internal(set) var adventureStartedAt: Date?
     public internal(set) var activeID: UUID?
     public internal(set) var money = 5_000 {
         didSet {
