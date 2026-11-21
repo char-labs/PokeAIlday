@@ -3,6 +3,20 @@ import PetDomain
 
 /// A queued KO remains visible until its own faint animation, then stays withdrawn.
 enum LocalBattleDialoguePresentation {
+    /// Pokémon whose faint page the player has not reached yet. The page on screen counts as reached, so the desktop
+    /// pet shows its fainted badge together with the battle's faint, not when the turn is first resolved.
+    /// The EXP a Pokémon had before its first EXP page the player has not reached yet; nil once that page is on screen.
+    static func heldExperience(of id: UUID, in steps: [LocalBattleStep]) -> Int? {
+        steps.dropFirst().lazy.compactMap(\.experienceAward).first { $0.pokemonID == id }?.initialNormalizedExperience
+    }
+
+    static func unseenFaints(in steps: [LocalBattleStep]) -> Set<UUID> {
+        Set(steps.dropFirst().compactMap { page -> UUID? in
+            guard let side = page.faintedSideIsPlayer else { return nil }
+            return side ? page.player.id : page.opponent.id
+        })
+    }
+
     static func frame(step: LocalBattleStep, completed: Bool, pendingFaints: Set<UUID>, reducedMotion: Bool) -> BattleAnimationFrame {
         if step.fadesBattleOut {
             let timeline = LocalBattleExitTimeline(reducedMotion: reducedMotion)

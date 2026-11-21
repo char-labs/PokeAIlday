@@ -147,7 +147,8 @@ extension PetView {
                     .opacity(completionBurst ? 0 : 1).offset(y: effectY)
             }
             desktopPetSprite(pet, image: image, layout: layout)
-            PetNameplate(pokemon: pet, showsName: showsPetName, showsExperience: showsPetExperience, pixelsPerPoint: pixelsPerPoint)
+            PetNameplate(pokemon: pet, showsName: showsPetName, showsExperience: showsPetExperience, pixelsPerPoint: pixelsPerPoint,
+                         heldExperience: LocalBattleDialoguePresentation.heldExperience(of: pet.id, in: store.localBattleSteps))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .offset(y: layout.nameplate.top)
             if showsPetCompletionEffect, pet.hp > 0 {
@@ -175,7 +176,7 @@ extension PetView {
 
     private func desktopPetSprite(_ pet: GamePokemon, image: NSImage?, layout: DesktopPetLayout) -> some View {
         let name = pet.name
-        let fainted = pet.hp == 0
+        let fainted = pet.hp == 0 && !unseenLocalFaintIDs.contains(pet.id)
         let dancing = !fainted && store.isAgentActive && !reduceMotion
         return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !dancing)) { context in
             let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.36) / 0.36

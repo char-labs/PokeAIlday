@@ -10,6 +10,8 @@ struct PetNameplate: View {
     let showsExperience: Bool
     /// Screen pixels per pet point after the user's zoom, so the name and bar land on whole pixels.
     var pixelsPerPoint: CGFloat = 0
+    /// EXP to keep showing until the battle reaches this Pokémon's EXP page (normalized: level × 100 + progress).
+    var heldExperience: Int? = nil
 
     static let nameHeight: CGFloat = 12
     /// Points per Galmuri9 font pixel before snapping (the former 8pt text).
@@ -67,7 +69,7 @@ struct PetNameplate: View {
                     .frame(height: Self.nameHeight)
             }
             if showsExperience {
-                PetExperienceGauge(pokemon: pokemon, unit: PetPixelGrid.unit(1, pixelsPerPoint: pixelsPerPoint))
+                PetExperienceGauge(pokemon: pokemon, unit: PetPixelGrid.unit(1, pixelsPerPoint: pixelsPerPoint), held: heldExperience)
                     .id(pokemon.id)
             }
         }
@@ -125,19 +127,28 @@ private struct PetExperienceGauge: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown: Double
 
-    init(pokemon: GamePokemon, unit: CGFloat = 1) {
+    let held: Int?
+
+    init(pokemon: GamePokemon, unit: CGFloat = 1, held: Int? = nil) {
         self.pokemon = pokemon
         self.unit = unit
-        _shown = State(initialValue: Double(pokemon.progression.profile.experience))
+        self.held = held
+        _shown = State(initialValue: Double(held ?? pokemon.progression.profile.experience))
+    }
+
+    /// A held value rests like the battle HUD would at that point: its progress inside the level, empty at Lv.100.
+    private var restFraction: Double {
+        guard let held else { return HGSSBattleHUDMetrics.experienceFraction(pokemon) }
+        return held >= 10_000 ? 0 : Double(held % 100) / 100
     }
 
     var body: some View {
-        let target = pokemon.progression.profile.experience
+        let target = held ?? pokemon.progression.profile.experience
         ZStack(alignment: .leading) {
             Rectangle().fill(HGSS.ink)
             Rectangle().fill(Color(white: 0.48)).padding(unit)
             PetExperienceFill(experience: shown, target: target,
-                              restFraction: HGSSBattleHUDMetrics.experienceFraction(pokemon), unit: unit)
+                              restFraction: restFraction, unit: unit)
                 .fill(Color(red: 48 / 255, green: 112 / 255, blue: 224 / 255))
                 .padding(unit)
         }

@@ -21,6 +21,28 @@ struct LocalBattleDialoguePresentationTests {
         let effect = LocalBattleStep(player: player, opponent: foe, message: "효과가 굉장했다!")
         #expect(LocalBattleDialoguePresentation.frame(step: effect, completed: false, pendingFaints: pending, reducedMotion: false).opponentOpacity == 1)
     }
+    @Test func aFaintCountsAsSeenOnlyOnceItsPageIsOnScreen() {
+        var player = GamePokemon(species: "Pidgeotto"); player.hp = 0
+        let foe = GamePokemon(species: "Koffing")
+        let attack = LocalBattleStep(player: player, opponent: foe, message: "피죤의 전광석화!")
+        let hit = LocalBattleStep(player: player, opponent: foe, message: "또가스의 오물공격!", initialPlayerHP: 33)
+        let faint = LocalBattleStep(player: player, opponent: foe, message: "피죤은 쓰러졌다!", faintedSideIsPlayer: true)
+        #expect(LocalBattleDialoguePresentation.unseenFaints(in: [attack, hit, faint]) == [player.id])
+        #expect(LocalBattleDialoguePresentation.unseenFaints(in: [hit, faint]) == [player.id])
+        #expect(LocalBattleDialoguePresentation.unseenFaints(in: [faint]).isEmpty)
+        #expect(LocalBattleDialoguePresentation.unseenFaints(in: []).isEmpty)
+    }
+    @Test func experienceIsHeldUntilItsPageIsOnScreen() {
+        let player = GamePokemon(species: "Pidgeotto")
+        let foe = GamePokemon(species: "Koffing")
+        let award = BattleExperienceAward(pokemonID: player.id, rawExperience: 120, initialNormalizedExperience: 2_440,
+                                          finalNormalizedExperience: 2_510, initialLevel: 24, finalLevel: 25)
+        let faint = LocalBattleStep(player: player, opponent: foe, message: "또가스는 쓰러졌다!", faintedSideIsPlayer: false)
+        let xp = LocalBattleStep(player: player, opponent: foe, message: "경험치를 얻었다!", experienceAward: award)
+        #expect(LocalBattleDialoguePresentation.heldExperience(of: player.id, in: [faint, xp]) == 2_440)
+        #expect(LocalBattleDialoguePresentation.heldExperience(of: player.id, in: [xp]) == nil)
+        #expect(LocalBattleDialoguePresentation.heldExperience(of: foe.id, in: [faint, xp]) == nil)
+    }
     @Test func faintStartDoesNotBlinkAndCompletionDoesNotReturnTheHUDOnExperiencePages() {
         let player = GamePokemon(species: "Ivysaur")
         var foe = GamePokemon(species: "Rattata"); foe.hp = 0
