@@ -14,6 +14,8 @@ struct LocalBattleExitRuntimeTests {
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
             var game = TrainerGame(); game.chooseLocalStarter("Bulbasaur", seed: 1)
+            // With a Trainer Card already made, the menu after the battle is not covered by the make-your-card question.
+            game.setTrainer(name: "Gold", appearance: .male)
             var player = try #require(game.active)
             player.moves = [
                 chargesFirst

@@ -122,7 +122,7 @@ struct HGSSTrainerCardScreen: View {
                     row("ID No.", trainer.idText, x: 14, y: 24, right: 114)
                     row(L10n.t("이름"), trainer.name, x: 134, y: 24, right: 242)
                     row(L10n.t("용돈"), L10n.t("{money}원", ["money": "\(game.money)"]), x: 14, y: 49, right: 154)
-                    row(L10n.t("포켓몬 도감"), "\(game.caughtSpecies.count)", x: 14, y: 73, right: 154)
+                    row(L10n.t("포켓몬 도감"), "\(game.registeredSpeciesCount)", x: 14, y: 73, right: 154)
                     row(L10n.t("배지"), "\(game.earnedGymBadges.count)", x: 14, y: 105, right: 154)
                     row(L10n.t("모험을 시작한 때"), Self.dateText(game.adventureStartedAt), x: 14, y: 145, right: 242)
                 }

@@ -76,6 +76,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var routeMessage: String?
     @State var startsNewAdventure = false
     @State var editsTrainer = false
+    /// The player closed the make-your-card question; it returns on the next launch or from the Trainer Card menu.
+    @State var trainerSetupDismissed = false
     @State var starterCandidate = StarterSelectionState()
     @State var showsConnectionPanel = false
     @State var restoreAttempted = false
@@ -253,11 +255,21 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         !showsMainMenu && selectedRecoveryItem == nil && destination == .storage && store.online == nil
     }
 
+    /// Adventures from before the Trainer Card are asked for the trainer's appearance and name when the panel opens,
+    /// after the version notice and outside battles.
+    var promptsTrainerSetup: Bool {
+        store.online == nil && store.game.needsTrainerCard && !trainerSetupDismissed && versionNoticeLines.isEmpty
+            && selectedRecoveryItem == nil && evolutionPlayback == nil && !isBattleInProgress && namingPokemonID == nil
+            && store.game.nicknameOfferID == nil
+    }
+
     /// The Trainer Card menu, or making the card before the first Pokémon of a new local adventure.
     var usesTrainerCanvas: Bool {
         // The version notice and the new-adventure question are single-screen panels shown instead of this canvas.
+        // A save that cannot be written (canChooseStarter is false) keeps the briefcase and its warning instead.
+        if promptsTrainerSetup { return true }
         guard !showsMainMenu, selectedRecoveryItem == nil, store.online == nil, versionNoticeLines.isEmpty else { return false }
-        return destination == .trainerCard || (usesStarterCanvas && startsNewAdventure && store.game.trainer == nil)
+        return destination == .trainerCard || (usesStarterCanvas && startsNewAdventure && store.game.trainer == nil && store.canChooseStarter)
     }
 
     var usesBattleCanvas: Bool {

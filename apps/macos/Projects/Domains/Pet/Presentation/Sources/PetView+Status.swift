@@ -65,7 +65,9 @@ extension PetView {
             }
             .padding(.horizontal, 6)
             }
-            if showsMainMenu {
+            if promptsTrainerSetup {
+                trainerCardContent
+            } else if showsMainMenu {
               LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                 ForEach(PopoverDestination.allCases) { item in
                     Button {

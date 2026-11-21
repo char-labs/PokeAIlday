@@ -180,7 +180,8 @@ extension PetView {
                 editsTrainer = false
                 return true
             }, onCancel: {
-                if store.game.trainer != nil { editsTrainer = false }
+                if promptsTrainerSetup { trainerSetupDismissed = true }
+                else if store.game.trainer != nil { editsTrainer = false }
                 else if destination == .trainerCard { showsMainMenu = true }
                 else { showsStatus = false }
             })

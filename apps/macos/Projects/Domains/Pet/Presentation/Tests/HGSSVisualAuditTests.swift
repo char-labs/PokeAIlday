@@ -745,6 +745,14 @@ struct HGSSVisualAuditTests {
             .environment(\.hgssAssetBundle, bundle), name: "trainer-card-badges")
         #expect(front.dataProvider?.data != back.dataProvider?.data)
         #expect(front.dataProvider?.data != badges.dataProvider?.data)
+        // A release save with four badges: the first row of the case is filled, nothing else.
+        json["earnedGymBadges"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(
+            [GymBadge.boulder, .cascade, .thunder, .rainbow].map { EarnedGymBadge(badge: $0, earnedAt: Date(timeIntervalSince1970: 1_795_100_000)) }))
+        let fourBadges = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+        try render(HGSSTrainerCardScreen(game: fourBadges, trainer: trainer, startsOnBadges: true, onEdit: {}, onClose: {})
+            .environment(\.hgssAssetBundle, bundle), name: "trainer-card-four-badges")
+        try render(HGSSTrainerCardScreen(game: fourBadges, trainer: trainer, onEdit: {}, onClose: {})
+            .environment(\.hgssAssetBundle, bundle), name: "trainer-card-four-badges-front")
         try render(HGSSTrainerSetupFlow(current: nil, onCommit: { _, _ in true }, onCancel: {})
             .environment(\.hgssAssetBundle, bundle), name: "trainer-setup-appearance")
         #expect(HGSSTrainerSetupFlow.line(.confirmName, appearance: .male, name: "금빛") == "너의 이름은 금빛이구나?")

@@ -22,7 +22,7 @@ Current contracts: [로컬 모험](../domain/local-single-player.md), [macOS 조
 ### 이름을 정하는 흐름
 
 - **새 세이브:** 스타터 초대 → **모습 고르기**(남자·여자 트레이너 그림 두 장 중 선택) → 모습 확인 → **이름 입력**(기존 원작 이름 입력 화면 `HGSSNamingScreen`, 최대 7자) → "너의 이름은 ○○(이)구나?" 확인 → 스타터 가방. "아니요"를 고르면 이름 입력으로 돌아간다. 이 단계들은 메뉴와 같은 한 화면(512×384) 크기로 연다(2026-11-21 사용자 피드백).
-- **기존 세이브:** 트레이너 카드 메뉴를 처음 열면 같은 모습 → 이름 → 확인 단계가 바로 시작된다. 취소하면 메인 메뉴로 돌아가고 아무것도 저장하지 않는다. 다른 메뉴와 게임 진행은 막지 않는다.
+- **기존 세이브(2026-11-21 사용자 결정):** 포켓몬은 있는데 트레이너 정보가 없는 세이브는 업데이트 뒤 게임 패널을 열 때 모습 고르기부터 자동으로 묻는다(`TrainerGame.needsTrainerCard`). "새로워진 점" 안내를 닫은 다음에 나오고, 배틀·진화·닉네임 입력 중에는 나오지 않는다. 트레이너 정보가 이미 있으면 묻지 않는다. 취소하면 아무것도 저장하지 않고 메뉴로 돌아가며, 앱을 다시 실행하거나 트레이너 카드 메뉴를 열면 다시 묻는다. 다른 메뉴와 게임 진행은 막지 않는다.
 - **수정:** 카드 화면의 **이름 바꾸기**는 이름만 바꾼다(2026-11-21 사용자 결정). 모습 고르기를 건너뛰고 이름 입력과 확인만 거치며, 모습·ID·모험 시작일은 유지한다. 이름 입력에서 취소하면 카드로 돌아간다.
 - 저장에 실패하면 이전 정보를 유지하고 실패를 안내한다.
 
@@ -78,7 +78,7 @@ Current contracts: [로컬 모험](../domain/local-single-player.md), [macOS 조
 | 24, 왼쪽 x14–114    | ID No.            | ID No.           | 5자리                      |
 | 24, 오른쪽 x134–242 | NAME              | 이름             | 최대 7자                   |
 | 49, x14–154         | MONEY             | 용돈             | `money`원                  |
-| 73                  | POKéDEX           | 포켓몬 도감      | 잡은 종 수                 |
+| 73                  | POKéDEX           | 포켓몬 도감      | 잡은 종 + 지금 가진 종     |
 | 105                 | SCORE             | 배지(제안)       | 얻은 배지 수               |
 | 129, x14–242        | TIME              | (비움)           | 저장된 값이 없어 비워 둔다 |
 | 145                 | ADVENTURE STARTED | 모험을 시작한 때 | 날짜 또는 `--- --, ----`   |
@@ -115,6 +115,7 @@ Current contracts: [로컬 모험](../domain/local-single-player.md), [macOS 조
 ## 완료 기록
 
 - 검증(2026-11-21): PetDomain 438개(`TrainerProfileTests` 4개 포함), PetPresentation 574개(`trainerCardRendersBothSidesAndTheSetupQuestions`가 앞·뒷면, 배지 케이스, 모습 고르기 화면을 렌더하고 원본 레이어 크기를 확인), GameSyncClientTests 64개(`trainerCardMadeBeforeTheStarterIsSavedAndKept`가 첫 포켓몬 전 저장·재실행·이름 변경 뒤 ID 유지를 확인) 통과. 렌더 결과는 `docs/generated/hgss-audit/trainer-card-*.png`, `trainer-setup-appearance.png`에서 눈으로 확인했다.
+- 릴리스 세이브 점검(2026-11-21): 배지 4개·트레이너 정보 없음 세이브로 `releaseSaveWithFourBadgesGetsACardWithoutLosingProgress`(PetDomain)와 `releaseSaveWithFourBadgesTakesATrainerCard`(GameSyncClientTests)를 추가했다. 세이브가 그대로 열리고, 카드를 만든 뒤에도 배지·포켓몬·돈·가방이 유지되며, 이전 릴리스는 새 키를 무시하고 연다(그 버전에서 저장하면 트레이너 정보는 빠진다). 포켓몬 도감 수는 잡은 종 기록에 지금 파티·PC의 종을 합쳐 센다(`registeredSpeciesCount`). 진화한 종과 기록이 없던 예전 세이브를 빠뜨리지 않기 위해서다. 최종 수치: PetDomain 440개, PetPresentation 574개, GameSyncClientTests 65개 통과. 실제 릴리스 빌드에서의 업데이트는 확인하지 못했다.
 - 확인하지 못한 것: 영어 화면 렌더(`make macos-audit-en`). 뒤집기 애니메이션과 이름 입력 화면의 그림 움직임은 자동 검사가 없고, 사용자가 디버그 앱에서 직접 확인하며 피드백을 주었다.
 - 갱신한 현재 계약: [로컬 모험](../domain/local-single-player.md)의 트레이너 카드 절, [macOS 조작](../guides/macos-controls.md)의 `⌘8`, `ASSET_SOURCES.md`의 HGSS Trainer Card 절.
 - 남은 후속 작업: 추출한 그림을 `private-assets`에 커밋하고 고정 커밋 올리기, 원작 배지 스프라이트 팔레트 해독, 한국어판 대사 원문 대조, TIME 칸과 통신 기록 칸(교환 기능과 함께).

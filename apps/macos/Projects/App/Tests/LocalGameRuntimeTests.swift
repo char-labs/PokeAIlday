@@ -157,6 +157,35 @@ struct LocalGameRuntimeTests {
         #expect(renamed.name == "Lyra" && renamed.appearance == .female && renamed.id == id)
     }
 
+    /// A release save from before the Trainer Card (four badges, no trainer) loads, takes a card, and keeps both.
+    @Test func releaseSaveWithFourBadgesTakesATrainerCard() async throws {
+        let suite = "trainer-card-upgrade-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        func makeStore() -> TokenUsageStore {
+            TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: LocalTestNotificationTransport(),
+                reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")))
+        }
+        let first = makeStore()
+        await first.prepareStarter("Squirtle")
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(first.game)) as? [String: Any])
+        json["trainer"] = nil; json["adventureStartedAt"] = nil
+        json["earnedGymBadges"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(
+            [GymBadge.boulder, .cascade, .thunder, .rainbow].map { EarnedGymBadge(badge: $0, earnedAt: Date(timeIntervalSince1970: 1_790_000_000)) }))
+        let old = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+        try LocalGameSaveStore(url: url, cipher: LocalSaveKey.cipher).save(old)
+        let upgraded = makeStore()
+        #expect(upgraded.connectionIssue == nil)
+        #expect(upgraded.game.needsTrainerCard && upgraded.game.gymBadgeTier == 4)
+        #expect(upgraded.changeStorage { $0.setTrainer(name: "Gold", appearance: .male) } == nil)
+        let relaunched = makeStore()
+        #expect(relaunched.game.trainer?.name == "Gold" && !relaunched.game.needsTrainerCard)
+        #expect(relaunched.game.earnedGymBadges == old.earnedGymBadges)
+        #expect(relaunched.game.active?.id == old.activeID)
+    }
+
     @Test func gymVictoryAndBadgeAreSeparateDialoguePages() throws {
         let suite = "local-gym-dialogue-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))

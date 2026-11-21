@@ -32,6 +32,16 @@ extension TrainerGame {
         return nil
     }
 
+    /// A local adventure from before the Trainer Card: it has Pokémon but no trainer yet. Not asked mid-battle.
+    public var needsTrainerCard: Bool { !serverAuthority && trainer == nil && !pokemon.isEmpty && battle == nil }
+
+    /// The card's Pokédex number: every species ever caught plus the ones owned now, so evolved Pokémon and saves
+    /// from before `caughtSpecies` was recorded still count what the player has.
+    public var registeredSpeciesCount: Int {
+        let owned = pokemon + storage.boxes.flatMap(\.slots).compactMap { $0 }
+        return Set(caughtSpecies + owned.compactMap { KantoSpecies.species(named: $0.name)?.dexNumber }).count
+    }
+
     /// The day the eighth badge was earned (the card back's Hall of Fame slot).
     public var allBadgesEarnedAt: Date? {
         earnedGymBadges.count >= GymBadge.allCases.count ? earnedGymBadges.map(\.earnedAt).max() : nil
