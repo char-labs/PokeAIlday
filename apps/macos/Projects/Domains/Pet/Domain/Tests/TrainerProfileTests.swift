@@ -7,20 +7,26 @@ struct TrainerProfileTests {
         var game = TrainerGame()
         #expect(game.setTrainer(name: "   ", appearance: .male) == .invalid)
         #expect(game.trainer == nil)
-        #expect(game.setTrainer(name: "  금빛은빛하트골드  ", appearance: .female, id: 4821) == nil)
+        #expect(game.setTrainer(name: "  금빛은빛하트골드  ", appearance: .female, id: UUID(uuidString: "FFFFFFFF-0000-0000-0000-000000000000")!) == nil)
         #expect(game.trainer?.name == "금빛은빛하트골")
         #expect(game.trainer?.appearance == .female)
-        #expect(game.trainer?.idText == "04821")
+        #expect(game.trainer?.idText == "ZZZZZZ")
     }
 
     @Test func idNumberIsDrawnOnceAndSurvivesRenamingAndRestart() throws {
         var game = TrainerGame()
-        game.setTrainer(name: "Gold", appearance: .male, id: 70_000)
-        #expect(game.trainer?.id == 65_535)
-        game.setTrainer(name: "Lyra", appearance: .female, id: 12)
-        #expect(game.trainer == TrainerProfile(name: "Lyra", appearance: .female, id: 65_535))
+        let first = UUID(uuidString: "08421084-0000-0000-0000-000000000000")!
+        game.setTrainer(name: "Gold", appearance: .male, id: first)
+        #expect(game.trainer?.idText == "111111")
+        game.setTrainer(name: "Lyra", appearance: .female, id: UUID())
+        #expect(game.trainer == TrainerProfile(name: "Lyra", appearance: .female, id: first))
         let restored = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
         #expect(restored.trainer == game.trainer)
+        // A development save that stored the old numeric ID still loads and draws a new one.
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
+        json["trainer"] = ["name": "Lyra", "appearance": "female", "id": 4821]
+        let numeric = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(numeric.trainer?.name == "Lyra" && numeric.trainer?.idText.count == 6)
     }
 
     @Test func adventureStartIsRecordedOnlyWhenTheStarterIsChosen() throws {
@@ -61,7 +67,7 @@ struct TrainerProfileTests {
         #expect(game.adventureStartedAt == nil)
         #expect(game.caughtSpecies.isEmpty && game.registeredSpeciesCount == 1)
         let before = game
-        #expect(game.setTrainer(name: "Gold", appearance: .male, id: 7) == nil)
+        #expect(game.setTrainer(name: "Gold", appearance: .male) == nil)
         let restored = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
         #expect(restored.trainer?.name == "Gold" && !restored.needsTrainerCard)
         #expect(restored.earnedGymBadges == before.earnedGymBadges)

@@ -1,6 +1,7 @@
 import Foundation
 
-/// The player's Trainer Card identity (HGSS intro: gender, then a name of up to 7 characters; ID No. is 0...65535).
+/// The player's Trainer Card identity (HGSS intro: gender, then a name of up to 7 characters).
+/// The ID is a UUID so two trainers can be told apart without a server; the card prints six characters of it.
 public struct TrainerProfile: Codable, Equatable, Sendable {
     public enum Appearance: String, Codable, Sendable, CaseIterable { case male, female }
 
@@ -9,10 +10,31 @@ public struct TrainerProfile: Codable, Equatable, Sendable {
     public internal(set) var name: String
     public internal(set) var appearance: Appearance
     /// Drawn once when the card is first made; renaming keeps it.
-    public let id: Int
+    public let id: UUID
 
-    /// The ID No. as the card prints it.
-    public var idText: String { String(format: "%05d", id) }
+    /// Crockford base32 without I, L, O and U, so the printed ID is easy to read aloud and compare.
+    private static let idAlphabet = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
+
+    /// The ID No. as the card prints it: the first 30 bits of the UUID as six characters.
+    public var idText: String {
+        let bytes = id.uuid
+        let bits = UInt32(bytes.0) << 24 | UInt32(bytes.1) << 16 | UInt32(bytes.2) << 8 | UInt32(bytes.3)
+        return String((0..<6).map { Self.idAlphabet[Int(bits >> (27 - 5 * UInt32($0))) & 31] })
+    }
+
+    init(name: String, appearance: Appearance, id: UUID) {
+        self.name = name
+        self.appearance = appearance
+        self.id = id
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        name = try values.decode(String.self, forKey: .name)
+        appearance = try values.decode(Appearance.self, forKey: .appearance)
+        // Development saves from before the UUID stored a number here; they get a new ID instead of failing to load.
+        id = (try? values.decode(UUID.self, forKey: .id)) ?? UUID()
+    }
 
     /// Trimmed and cut to 7 characters; empty text is not a name.
     public static func normalizedName(_ text: String) -> String? {
@@ -26,9 +48,9 @@ extension TrainerGame {
     /// Makes the Trainer Card or changes its name and appearance. The ID No. is kept once drawn.
     @discardableResult
     public mutating func setTrainer(name text: String, appearance: TrainerProfile.Appearance,
-                                    id: Int = Int.random(in: 0...65_535)) -> StorageRejection? {
+                                    id: UUID = UUID()) -> StorageRejection? {
         guard let name = TrainerProfile.normalizedName(text) else { return .invalid }
-        trainer = TrainerProfile(name: name, appearance: appearance, id: trainer?.id ?? min(max(id, 0), 65_535))
+        trainer = TrainerProfile(name: name, appearance: appearance, id: trainer?.id ?? id)
         return nil
     }
 

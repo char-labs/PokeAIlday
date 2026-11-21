@@ -730,7 +730,7 @@ struct HGSSVisualAuditTests {
         }
         #expect(HGSSTrainerCardArt.image("intro-female", bundle: bundle)?.size == CGSize(width: 64, height: 128))
         var game = TrainerGame()
-        game.setTrainer(name: "금빛은빛하트골", appearance: .female, id: 4821)
+        game.setTrainer(name: "금빛은빛하트골", appearance: .female, id: UUID(uuidString: "9E3A6C51-0000-0000-0000-000000000000")!)
         game.chooseLocalStarter("Squirtle", seed: 1, now: Date(timeIntervalSince1970: 1_795_000_000))
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
         json["earnedGymBadges"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(
