@@ -1,18 +1,18 @@
 {
-  "version": "0.2.3",
-  "build": 25,
+  "version": "0.2.4",
+  "build": 26,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "PP를 회복하는 도구는 원작처럼 기술을 골라 쓰고, 회복한 PP가 올라가는 모습이 보입니다. 기절한 포켓몬의 기술 PP도 도구로 회복할 수 있습니다. 배틀 중 포켓몬을 바꿀 때 원작과 같은 포켓몬 선택 화면이 열립니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
-    "en": "PP-restoring items now let you pick the move as in the original, and the restored PP counts up. Items can restore the PP of a fainted Pokémon's moves. Switching Pokémon in battle opens the original select-Pokémon screen. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    "ko": "트레이너 카드가 생겼습니다. 트레이너의 모습과 이름을 정하고, 메뉴에서 원작 트레이너 카드와 배지 케이스를 볼 수 있습니다. 이미 모험 중이라면 메뉴를 열 때 물어봅니다. 배틀 중 펫의 경험치 바와 기절 표시가 배틀 장면에 맞춰 바뀝니다. Claude 서브에이전트가 일하는 동안에도 펫이 춤추고 경험치를 얻습니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+    "en": "The Trainer Card is here: choose your trainer's look and name, then open the original card and the League Badges case from the menu. If your adventure has already begun, you are asked when you open the menu. The desktop pet's EXP bar and faint mark now follow the battle scene. Your pet dances and earns EXP while Claude subagents work. If updating fails, move PokeAIlday to your Applications folder and open it again."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.3/pokeAIlday.dmg",
-    "bytes": 42755639,
-    "sha256": "737ccaa032c692810311f59fdffc6ef0d5b517f089b0c5e83d5ee1a3296435a1",
-    "edSignature": "hxCy436l2x705EbltITj4SWFXV1MTiBs95+EZuAj6wVIQAi/Pmv56Up76Thky8APObly4dvzRhM0V8IoRkEsCw=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.4/pokeAIlday.dmg",
+    "bytes": 41741596,
+    "sha256": "351d74c9b0dbf5e0a5264ac56856dfe42d1016aab8c94c5c1e1e4dccade88786",
+    "edSignature": "DpS1PfS+mLSvUVg/j0VX2dxdakqELsWY5SvPVttJPkmMzmDEXpL1zkltGrRI8X9aOlazNX08lOAZsIPOOIsQDw=="
   }
 }
