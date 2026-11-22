@@ -4,7 +4,7 @@ export DEVELOPER_DIR
 
 .DEFAULT_GOAL := help
 
-.PHONY: help web-build contract-lint api-lint api-test api-load-test api-load-constrained api-load-k6 macos-test macos-audit-en ui-check web-deploy layout-check check harness-setup harness-sync claude-setup
+.PHONY: help web-build contract-lint api-lint api-test api-load-test api-load-constrained api-load-k6 macos-test macos-release-verify macos-audit-en ui-check web-deploy layout-check check harness-setup harness-sync claude-setup
 
 help:
 	@printf '%s\n' 'PokeAIlday monorepo commands:' \
@@ -16,6 +16,7 @@ help:
 		'  make api-load-k6   Run the same isolated environment using k6' \
 		'  make api-lint      Check Kotlin style without modifying sources' \
 		'  make macos-test    Generate and test the macOS workspace' \
+		'  make macos-release-verify    Check signed macOS release artifacts and Finder replacement' \
 		'  make macos-audit-en Render audited macOS screens in English for overflow review' \
 		'  make ui-check      Run render and geometry tests for changed macOS UI files' \
 		'  make web-deploy    Build the web locally and deploy it to Vercel production (owner only)' \
@@ -74,6 +75,9 @@ else
 	cd apps/macos && xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetDomain -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme TokenUsageTracking -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetPresentation -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme AppUpdates -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme GameNotifications -destination 'platform=macOS' test
 
 endif
+
+macos-release-verify:
+	python3 scripts/verify-macos-release-pair.py "$(PREVIOUS_DMG)" "$(PREVIOUS_MANIFEST)" "$(CANDIDATE_DMG)" "$(CANDIDATE_MANIFEST)" "$(CANDIDATE_APPCAST)" $(if $(filter 1,$(STYLED_DMG)),--styled-dmg)
 
 # Renders every audited screen in English to docs/generated/hgss-audit-en/ for overflow review against the Korean captures.
 macos-audit-en:

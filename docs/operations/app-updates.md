@@ -10,11 +10,35 @@
 
 v0.1.0에는 앱 안 업데이트 확인이 없다. v0.1.1~v0.1.7(build 8)에는 웹 정적 피드 확인 코드가 있지만 로컬 전용 모드에서 연결되지 않아 실제로는 확인하지 않는다(이 버전 사용자는 DMG로 덮어써야 한다). 연결한 뒤의 빌드는 웹 정적 피드 `apps/web/public/releases/latest.json`(`version`, `build`, 언어별 `downloadPage`·`notes`)을 확인하고, artifact가 없으면 다운로드 페이지 열기만 안내한다. 배포 빌드는 `POKEAILDAY_UPDATES_ENABLED=YES`이고, 피드에 `artifact`(`url`, `bytes`, `sha256`, `edSignature`)가 있으면 Sparkle로 앱 안에서 설치한다([spec](../specs/2026-11-15-sparkle-static-updates.md)). 운영 서버는 없으며 API 주소는 자리표시자다. 피드는 HTTPS, 숫자 버전, 양수 build, 피드와 같은 호스트의 다운로드 페이지, 500자 이하 노트일 때만 쓴다.
 
-정적 피드 릴리스 순서: 시작 전에 `python3 scripts/release-preflight.py`로 자산 고정·복원 파일, 업데이트 설정, 새 버전 안내 문구와 영어 번역, 공증 키체인 프로필을 확인한다. 프로필은 키체인 확인 창을 띄울 수 있는 Terminal.app에서 `xcrun notarytool store-credentials`로 저장한다(원격 셸에서는 먼저 `security unlock-keychain`). ① `MARKETING_VERSION`과 `CURRENT_PROJECT_VERSION`을 올려 DMG를 만들고 공개 다운로드 저장소에 올린다. ② `sign_update <dmg>`로 EdDSA 서명과 길이를 얻고 `shasum -a 256`으로 SHA를 구한다. ③ `apps/web/public/releases/appcast.xml`에 항목(`sparkle:version`=build, enclosure url·length·`sparkle:edSignature`, `pokeailday:sha256`)을 쓰고 `sign_update appcast.xml`로 feed에 서명한 뒤 `sign_update --verify appcast.xml`로 확인한다. 서명 뒤에는 XML을 바꾸지 않는다. ④ 웹의 DMG 링크와 `latest.json`의 version·build·notes·artifact를 같은 값으로 올려 main에 푸시하고 `make web-deploy`로 배포한다(푸시만으로는 배포되지 않는다). 피드를 DMG보다 먼저 올리지 않는다. 업데이트 후 한 번 보여 주는 "새로워진 점" 안내는 서버 없이 동작한다. 릴리스에서 `MARKETING_VERSION`을 올릴 때 `AppVersionNotice.notes(for:)`에 해당 버전 문구와 영어 번역을 추가한다. [버전 안내 spec](../specs/2026-11-13-app-version-notice.md).
+정적 피드 릴리스 순서: 시작 전에 `python3 scripts/release-preflight.py`로 자산 고정·복원 파일, 업데이트 설정, 새 버전 안내 문구와 영어 번역, 공증 키체인 프로필을 확인한다. 프로필은 키체인 확인 창을 띄울 수 있는 Terminal.app에서 `xcrun notarytool store-credentials`로 저장한다(원격 셸에서는 먼저 `security unlock-keychain`). ① `MARKETING_VERSION`과 `CURRENT_PROJECT_VERSION`을 올려 로컬에서 서명·공증된 DMG를 만든다. ② `sign_update <dmg>`로 EdDSA 서명과 길이를 얻고 `shasum -a 256`으로 SHA를 구한다. ③ `apps/web/public/releases/appcast.xml`에 항목(`sparkle:version`=build, enclosure url·length·`sparkle:edSignature`, `pokeailday:sha256`)을 쓰고 `sign_update appcast.xml`로 feed에 서명한 뒤 `sign_update --verify appcast.xml`로 확인한다. 서명 뒤에는 XML을 바꾸지 않는다. ④ 아래의 설치·업데이트 검증이 통과하면 DMG를 공개 다운로드 저장소에 올린다. 웹의 DMG 링크와 `latest.json`의 version·build·notes·artifact를 같은 값으로 올려 main에 푸시하고 `make web-deploy`로 배포한다(푸시만으로는 배포되지 않는다). 피드를 DMG보다 먼저 올리지 않는다. 업데이트 후 한 번 보여 주는 "새로워진 점" 안내는 서버 없이 동작한다. 릴리스에서 `MARKETING_VERSION`을 올릴 때 `AppVersionNotice.notes(for:)`에 해당 버전 문구와 영어 번역을 추가한다. [버전 안내 spec](../specs/2026-11-13-app-version-notice.md).
 
 앱은 시작/펫 패널 열기/수동 확인/서버 426 응답 시 정책을 확인한다. 정상 확인은 15분 캐시하고 실패에는 제한된 재시도 대기 시간을 적용한다. 필수 정책은 로컬에 보관하여 네트워크 실패로 해제되지 않는다. 선택 업데이트는 나중에 진행할 수 있다. 다운로드 바는 실제 수신 바이트로 표시하고 길이를 모르면 불확정 상태를 표시한다. 다운로드는 취소할 수 있으나 설치 준비 이후에는 취소하지 않는다.
 
 로컬 **저장·설정**과 온라인 **계정**의 **업데이트 확인**은 캐시 대기 시간을 건너뛰고, 앞서 닫은 선택 업데이트의 결과도 표시한다.
+
+## macOS 릴리스 설치·업데이트 검증
+
+이전 공개 릴리스 DMG와 해당 시점의 `latest.json`, 릴리스 후보 DMG와 배포 예정인 `latest.json`·서명된 `appcast.xml`을 준비한다. 공개 링크나 피드를 교체하기 전에 실행한다.
+
+```sh
+make macos-release-verify \
+  PREVIOUS_DMG=/path/to/previous.dmg PREVIOUS_MANIFEST=/path/to/previous-latest.json \
+  CANDIDATE_DMG=/path/to/candidate.dmg CANDIDATE_MANIFEST=/path/to/candidate-latest.json \
+  CANDIDATE_APPCAST=/path/to/candidate-appcast.xml STYLED_DMG=1
+```
+
+이 명령은 빌드 순서, DMG 크기와 SHA-256, Developer ID 서명과 공증 티켓, 이전 앱의 서명 요구 사항, Sparkle 공개 키와 EdDSA 서명, 두 피드의 일치 여부를 검증한다. 두 DMG는 읽기 전용으로 마운트하며 임시 경로에서만 배치·교체한다. `STYLED_DMG=1`은 새 설치 디자인이 들어간 후보에 적용한다. 이 결과로 Sparkle 앱 내 설치 및 게임 진행 복구를 확인했다고 간주하지 않는다.
+
+실제 macOS에서 별도 테스트 계정 또는 격리 프로필과 설치 폴더를 사용한다. 자동 재실행에서도 같은 격리가 유지되는지 확인하고, 실제 사용자 저장에는 손대지 않는다.
+
+| 경로                    | 통과 기준                                                                                                                                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 처음 설치               | DMG를 열면 드래그 안내, 앱, 응용 프로그램 바로가기가 보인다. 복사한 앱을 열고 새 모험을 저장할 수 있다. DMG 안의 앱을 열면 설치 안내가 뜨며, 사용자가 선택하면 설치본을 열고 취소하면 Finder로 돌아간다.   |
+| Finder에서 이전 앱 교체 | 이전 버전에서 트레이너와 포켓몬을 저장하고 종료한다. 새 DMG로 교체해 실행하면 후보 build가 뜨고 같은 트레이너·포켓몬·저장이 복구된다.                                                                      |
+| Sparkle 앱 내 업데이트  | 이전 버전이 서명 검증을 유지하는 검증용 HTTPS 피드에서 후보를 발견한다. 업데이트 버튼을 눌러 다운로드, 설치, 자동 재실행을 확인한다. 동일 설치 경로의 build가 후보로 바뀌고 기존 저장을 열 수 있어야 한다. |
+| 실패와 복구             | 취소, 서명 또는 피드 불일치, 경로 충돌, 저장 실패를 격리 환경이나 자동 테스트로 확인한다. 실패 후 이전 앱과 저장을 열 수 있고, 원인이 표시되며 다시 시도할 수 있어야 한다.                                 |
+
+이전·후보 버전과 build, 서명된 DMG SHA-256, 설치 경로, 재실행·저장 확인, 실패 경로의 테스트 결과를 릴리스 QA 기록에 남긴다. 실패하거나 직접 검증하지 못한 필수 경로가 있으면 공개 배포를 보류한다.
 
 ## 빌드 설정
 
@@ -46,6 +70,8 @@ v0.1.7부터 `apps/macos/Projects/App/Project.swift`에 아래 값을 둔다(피
 ## 보존과 실패 처리
 
 설치 전 신규 변경을 멈추고 진행 중 요청을 최대 10초 기다린다. 활동 outbox를 원자 파일 저장하고 기존 세이브를 동기 저장한다. 준비 실패 시 설치를 중단하고 앱 처리를 복구한다. Keychain 로그인 및 pending command receipt 저장 위치는 바꾸지 않는다. 관찰되지 않은 토큰은 재시작 후 기존 누적 커서로 재수집한다. 이 절차는 저장 API 이상의 전원 장애 내구성을 보장하지 않는다.
+
+DMG 창에는 PokeAIlday 아이콘, 응용 프로그램 바로가기, 한·영 드래그 안내가 표시된다. 읽기 전용 설치 이미지에서 앱을 직접 열면 앱을 시작하기 전에 응용 프로그램으로 복사하거나 이미 설치된 앱을 열 수 있다. 첫 설치는 사용자가 선택한 뒤 진행하며 기존 경로를 덮어쓰지 않는다. [설치 화면 명세](../specs/2026-11-23-dmg-install-experience.md).
 
 Sparkle은 읽기 전용 볼륨(마운트된 DMG, 격리된 채 옮기지 않아 임시 경로에서 실행되는 사본)에 있는 앱을 교체하지 않는다. 이 경우 **업데이트**를 누르면 위와 같은 저장 절차 뒤에 실행 중인 번들을 `/Applications`(쓸 수 없으면 `~/Applications`)로 복사하고, 격리 속성을 지운 사본이 실행 중인 앱과 같은 서명인지 확인한 다음 그 사본을 실행하고 종료한다. 사본은 첫 업데이트 확인에서 같은 빌드의 Sparkle 설치를 한 번 이어서 시작한다. 같은 번들 ID이면서 더 새롭지 않은 앱만 교체하며, 실패하면 실행 중인 앱과 대상 폴더를 그대로 둔다. DMG에는 끌어 놓기용 `Applications` 바로가기가 들어간다. [명세](../specs/2026-11-16-app-update-location.md).
 
