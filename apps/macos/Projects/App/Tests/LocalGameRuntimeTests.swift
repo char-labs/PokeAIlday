@@ -1,12 +1,52 @@
+import AppKit
 import Foundation
 import PetDomain
 import GameNotifications
 import PetPresentation
+import SwiftUI
 import Testing
 import TokenUsageTracking
 
 @MainActor
 struct LocalGameRuntimeTests {
+    @Test(.enabled(if: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion))
+    func petWalkingBoundsAreReportedOnlyDuringAIActivity() async throws {
+        _ = NSApplication.shared
+        let suite = "walking-activity-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let saveURL = folder.appendingPathComponent("game.json")
+        var game = TrainerGame()
+        game.chooseLocalStarter("Squirtle", seed: 8)
+        try LocalGameSaveStore(url: saveURL).save(game)
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: saveURL,
+            notificationTransport: LocalTestNotificationTransport(),
+            reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")))
+        let sprite = NSImage(size: NSSize(width: 12, height: 12), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(rect: rect).fill()
+            return true
+        }
+        var walkingStates: [Bool] = []
+        let view = PetView(tokenUsageStore: store, sprite: { _ in sprite },
+            onWalkingBoundsChange: { walkingStates.append($0 != nil) })
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: view)
+        defer { window.close() }
+        window.orderFront(nil)
+
+        for (index, active) in [false, true, false, true].enumerated() {
+            store.isAgentActive = active
+            for _ in 0..<40 where walkingStates.count <= index {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            try #require(walkingStates.last == active)
+        }
+    }
+
     @Test(arguments: ["com.anthropic.claudefordesktop", "dev.kdrag0n.MacVirt"])
     func desktopActivityStartsAndStopsPetMotion(bundleID: String) async throws {
         let suite = "desktop-motion-\(UUID())"

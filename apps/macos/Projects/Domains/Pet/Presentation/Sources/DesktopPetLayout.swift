@@ -59,6 +59,17 @@ struct DesktopPetLayout {
                 y: spriteCenterY + (point.y - imageSize.height / 2) * fit)
     }
 
+    /// Sprite bounds in AppKit panel coordinates, with the lower edge at its feet.
+    func walkingBounds(columnTops: [CGPoint], zoom: CGFloat) -> CGRect? {
+        guard let first = columnTops.first, let last = columnTops.last,
+              let top = columnTops.map(\.y).min(), fit > 0 else { return nil }
+        let left = pointOnSurface(first).x
+        let feet = pointOnSurface(CGPoint(x: 0, y: footRow)).y
+        return CGRect(x: left * zoom, y: (surface.height - feet) * zoom,
+                      width: (last.x - first.x + 1) * fit * zoom,
+                      height: (footRow - top) * fit * zoom)
+    }
+
     func topContentInset(columnTops: [CGPoint], alertTop: CGFloat?, zoom: CGFloat) -> CGFloat {
         let head = columnTops.map { pointOnSurface($0).y }.min() ?? (spriteCenterY - canvas.height / 2)
         // Reserve room for the pet's bounce and tilt, even while it is idle.

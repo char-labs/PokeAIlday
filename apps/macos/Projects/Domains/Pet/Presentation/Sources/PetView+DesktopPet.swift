@@ -12,7 +12,10 @@ extension PetView {
                 desktopPet(pet, zoom: scaled.width / surface.width)
             } else {
                 StarterInvitationView()
-                    .onAppear { onTopContentInsetChange(0) }
+                    .onAppear {
+                        onTopContentInsetChange(0)
+                        onWalkingBoundsChange(nil)
+                    }
             }
         }
         .frame(width: surface.width, height: surface.height)
@@ -24,8 +27,10 @@ extension PetView {
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(petAccessibilityLabel)
         .accessibilityAction { toggleStatusByUser() }
+        .onChange(of: allowsPetWalking, initial: true) { _, enabled in onWalkingEnabledChange(enabled) }
         .contextMenu {
             if hasPokemon {
+                Toggle(L10n.t("펫 고정"), isOn: Binding(get: { !allowsPetWalking }, set: { allowsPetWalking = !$0 }))
                 Toggle(L10n.t("미니 펫"), isOn: $usesMiniPet)
                 Toggle(L10n.t("이름 표시"), isOn: $showsPetName)
                 Toggle(L10n.t("경험치 표시"), isOn: $showsPetExperience)
@@ -135,6 +140,8 @@ extension PetView {
         let encounter = pet.hp > 0 && evolution == nil && store.game.pendingEncounter != nil
             ? layout.encounterOrigin(columnTops: columns, bodyColumns: image.map(HGSSBattleSpriteStore.encounterBodyColumns) ?? [])
             : nil
+        let walkingBounds = store.isAgentActive && !showsStatus && !reduceMotion && pet.hp > 0
+            ? layout.walkingBounds(columnTops: columns, zoom: zoom) : nil
         let topInset = layout.topContentInset(columnTops: columns, alertTop: evolution?.y ?? encounter?.y, zoom: zoom)
         return ZStack {
             if showsPetCompletionEffect, pet.hp > 0 {
@@ -172,6 +179,7 @@ extension PetView {
             }
         }
         .onChange(of: topInset, initial: true) { _, value in onTopContentInsetChange(value) }
+        .onChange(of: walkingBounds, initial: true) { _, value in onWalkingBoundsChange(value) }
     }
 
     private func desktopPetSprite(_ pet: GamePokemon, image: NSImage?, layout: DesktopPetLayout) -> some View {

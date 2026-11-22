@@ -54,6 +54,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     let menuIcon: (String) -> NSImage?
     let spriteMetrics: (String) -> SpriteDisplayMetrics?
     let onTopContentInsetChange: (CGFloat) -> Void
+    let onWalkingEnabledChange: (Bool) -> Void
+    let onWalkingBoundsChange: (CGRect?) -> Void
     let previewsMachineTypes: Bool
     @State var showsStatus = false
     @State var statusOpenedByUser = false
@@ -67,6 +69,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var accountPanel = AccountPanelState()
     @AppStorage(LanguagePreference.storageKey) var languagePreference = LanguagePreference.system.storedValue
     @AppStorage(PetDisplayPreferences.petScaleKey) var petScale = 1.0
+    @AppStorage(PetDisplayPreferences.walkingKey) var allowsPetWalking = false
     @AppStorage(PetDisplayPreferences.miniPetKey) var usesMiniPet = false
     @AppStorage(PetDisplayPreferences.showsNameKey) var showsPetName = true
     @AppStorage(PetDisplayPreferences.showsExperienceKey) var showsPetExperience = true
@@ -150,7 +153,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         onCheckUpdates: @escaping (Bool) -> Void = { _ in },
         onInstallUpdate: @escaping () -> Void = {}, onOpenInstalledApp: @escaping () -> Void = {},
         onDismissUpdate: @escaping () -> Void = {}, onCancelUpdate: @escaping () -> Void = {},
-        onTopContentInsetChange: @escaping (CGFloat) -> Void = { _ in }
+        onTopContentInsetChange: @escaping (CGFloat) -> Void = { _ in },
+        onWalkingEnabledChange: @escaping (Bool) -> Void = { _ in },
+        onWalkingBoundsChange: @escaping (CGRect?) -> Void = { _ in }
     ) {
         store = tokenUsageStore
         self.updateState = updateState; self.onCheckUpdates = onCheckUpdates
@@ -160,6 +165,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         self.menuIcon = menuIcon
         self.spriteMetrics = spriteMetrics
         self.onTopContentInsetChange = onTopContentInsetChange
+        self.onWalkingEnabledChange = onWalkingEnabledChange
+        self.onWalkingBoundsChange = onWalkingBoundsChange
         #if DEBUG
         previewsMachineTypes = CommandLine.arguments.contains("--preview-tm-types")
         #else

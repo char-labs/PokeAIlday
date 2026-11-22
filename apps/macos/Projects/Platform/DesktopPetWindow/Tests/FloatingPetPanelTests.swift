@@ -1,5 +1,5 @@
 import AppKit
-import DesktopPetWindow
+@testable import DesktopPetWindow
 import SwiftUI
 import Testing
 
@@ -64,5 +64,193 @@ struct FloatingPetPanelTests {
         #expect(panel.frame.origin == released)
         try send(.leftMouseDragged, dx: 100, dy: 100)
         #expect(panel.frame.origin == released)
+    }
+    @Test func dropFallsOnlyWhenUnlockedAndFollowsTheLandedWindow() throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        let panel = FloatingPetPanel(content: Color.clear)
+        defer {
+            panel.allowsWalking = false
+            panel.close()
+        }
+        let base = CGPoint(x: screen.visibleFrame.minX + 40, y: screen.visibleFrame.minY + 40)
+        let bounds = CGRect(x: base.x + 150, y: base.y, width: 340, height: 220)
+        var windows: [WindowEdgeWalk.Target] = [.init(id: 91, bounds: bounds)]
+        var fullScans = 0
+        panel.walkingWindows = { fullScans += 1; return windows }
+        panel.walkingWindowBounds = { id in windows.first(where: { $0.id == id })?.bounds }
+        let body = CGRect(x: 12, y: 12, width: 80, height: 66)
+        panel.walkingBounds = body
+        let top = try #require(NSScreen.screens.first).frame.maxY
+
+        func drop(at point: CGPoint) throws {
+            let origin = panel.frame.origin
+            let down = CGPoint(x: origin.x + 50, y: origin.y + 50)
+            for (type, location) in [(CGEventType.leftMouseDown, down), (.leftMouseDragged, point), (.leftMouseUp, point)] {
+                let event = try #require(CGEvent(mouseEventSource: nil, mouseType: type,
+                    mouseCursorPosition: CGPoint(x: location.x, y: top - location.y), mouseButton: .left))
+                panel.sendEvent(try #require(NSEvent(cgEvent: event)))
+            }
+        }
+
+        panel.setFrameOrigin(base)
+        let landing = CGPoint(x: bounds.midX, y: bounds.maxY + 100)
+        try drop(at: landing)
+        let fixed = panel.frame.origin
+        panel.stepWalking(now: ProcessInfo.processInfo.systemUptime + 1)
+        #expect(panel.frame.origin == fixed)
+
+        panel.allowsWalking = true
+        panel.setFrameOrigin(base)
+        try drop(at: landing)
+        let now = ProcessInfo.processInfo.systemUptime
+        panel.stepWalking(now: now + 0.1)
+        #expect(panel.frame.minX == fixed.x)
+        #expect(panel.frame.minY < fixed.y)
+        #expect(panel.frame.minY + body.minY > bounds.maxY)
+
+        for tick in 2...5 { panel.stepWalking(now: now + 0.1 * Double(tick)) }
+        #expect(panel.frame.minX != fixed.x)
+        #expect(abs(panel.frame.minY + body.minY - bounds.maxY) <= 2)
+
+        let moved = bounds.offsetBy(dx: 30, dy: 50)
+        windows = [.init(id: 91, bounds: moved)]
+        panel.stepWalking(now: now + 0.8)
+        #expect(abs(panel.frame.minY + body.minY - moved.maxY) <= 2)
+        let sprite = body.offsetBy(dx: panel.frame.minX, dy: panel.frame.minY)
+        #expect(moved.minX <= sprite.minX && moved.maxX >= sprite.maxX)
+
+        let scansBeforeShake = fullScans
+        for (time, delta) in [(0.84, 32.0), (0.88, -24.0)] {
+            let shaken = moved.offsetBy(dx: 0, dy: delta)
+            windows = [.init(id: 91, bounds: shaken)]
+            panel.stepWalking(now: now + time)
+            #expect(abs(panel.frame.minY + body.minY - shaken.maxY) <= 2)
+        }
+        #expect(fullScans == scansBeforeShake)
+
+        panel.walkingBounds = nil
+        let paused = panel.frame.origin
+        panel.stepWalking(now: now + 0.9)
+        #expect(panel.frame.origin == paused)
+
+        panel.walkingBounds = body
+        windows = []
+        for tick in 10...25 { panel.stepWalking(now: now + 0.1 * Double(tick)) }
+        #expect(abs(panel.frame.minY - screen.visibleFrame.minY) <= 2)
+        let floorX = panel.frame.minX
+        for tick in 26...35 { panel.stepWalking(now: now + 0.1 * Double(tick)) }
+        #expect(abs(panel.frame.minX - floorX) >= 25)
+        #expect(abs(panel.frame.minY - screen.visibleFrame.minY) <= 2)
+
+        panel.allowsWalking = false
+        let pinned = panel.frame.origin
+        panel.stepWalking(now: now + 4)
+        #expect(panel.frame.origin == pinned)
+    }
+
+    @Test func roamingCommitsToLongLegsAndTurnsInwardAtAnEdge() throws {
+        let range: ClosedRange<CGFloat> = 0...700
+        var walk = PetRoam(x: 350)
+        let firstStep = walk.advance(in: range, elapsed: 0.1)
+        let destination = try #require(walk.destination)
+        #expect((120...300).contains(abs(destination - 350)))
+        let nextStep = walk.advance(in: range, elapsed: 0.1)
+        #expect(walk.destination == destination)
+        #expect(abs(nextStep - destination) < abs(firstStep - destination))
+
+        var edgeWalk = PetRoam(x: 700)
+        #expect(edgeWalk.advance(in: range, elapsed: 0.1) == 697)
+        let inwardDestination = try #require(edgeWalk.destination)
+        #expect((400...580).contains(inwardDestination))
+
+        var narrowWalk = PetRoam(x: 45)
+        #expect(narrowWalk.advance(in: 0...45, elapsed: 2) == 0)
+        #expect(narrowWalk.advance(in: 0...45, elapsed: 2) == 45)
+    }
+
+    @Test func unlockingFallsPastNarrowWindowOntoLowerWindow() throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        let panel = FloatingPetPanel(content: Color.clear)
+        defer {
+            panel.allowsWalking = false
+            panel.close()
+        }
+        let area = screen.visibleFrame
+        let x = area.midX
+        let y = area.minY + 80
+        let narrow = WindowEdgeWalk.Target(id: 1, bounds: CGRect(x: x - 40, y: y + 80, width: 80, height: 100))
+        let lower = WindowEdgeWalk.Target(id: 2, bounds: CGRect(x: x - 200, y: y, width: 400, height: 80))
+        panel.walkingWindows = { [narrow, lower] }
+        panel.walkingWindowBounds = { id in id == lower.id ? lower.bounds : nil }
+        panel.walkingBounds = CGRect(x: 12, y: 12, width: 80, height: 66)
+        panel.setFrameOrigin(CGPoint(x: x - 50, y: narrow.bounds.maxY + 64))
+        panel.allowsWalking = true
+        let now = ProcessInfo.processInfo.systemUptime
+        for tick in 1...8 { panel.stepWalking(now: now + 0.1 * Double(tick)) }
+        #expect(abs(panel.frame.minY + 12 - lower.bounds.maxY) <= 2)
+        panel.allowsWalking = false
+        let pinned = panel.frame.origin
+        panel.stepWalking(now: now + 1)
+        #expect(panel.frame.origin == pinned)
+    }
+
+    @Test(arguments: [false, true])
+    func roamingTurnsOrWalksOffTheWindowEdge(missesEdge: Bool) throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        let panel = FloatingPetPanel(content: Color.clear)
+        defer {
+            panel.allowsWalking = false
+            panel.close()
+        }
+        let area = screen.visibleFrame
+        let upper = WindowEdgeWalk.Target(id: 1, bounds: CGRect(x: area.midX - 110, y: area.minY + 200, width: 220, height: 80))
+        let lower = WindowEdgeWalk.Target(id: 2, bounds: CGRect(x: area.midX - 210, y: area.minY + 50, width: 420, height: 80))
+        let windows = [upper, lower]
+        panel.walkingWindows = { windows }
+        panel.walkingWindowBounds = { id in windows.first { $0.id == id }?.bounds }
+        panel.missesWindowEdge = { missesEdge }
+        let body = CGRect(x: 12, y: 12, width: 80, height: 66)
+        panel.walkingBounds = body
+        panel.setFrameOrigin(CGPoint(x: area.midX - body.midX, y: upper.bounds.maxY + 30))
+        panel.allowsWalking = true
+        let now = ProcessInfo.processInfo.systemUptime
+        for tick in 1...12 { panel.stepWalking(now: now + Double(tick) / 10) }
+        #expect(abs(panel.frame.minY + body.minY - upper.bounds.maxY) <= 2)
+
+        var fellFromEdge = false
+        for tick in 13...60 {
+            panel.stepWalking(now: now + Double(tick) / 10)
+            if panel.frame.minY + body.minY < upper.bounds.maxY - 2, !fellFromEdge {
+                fellFromEdge = true
+                let centre = panel.frame.minX + body.midX
+                #expect(centre < upper.bounds.minX || centre > upper.bounds.maxX)
+            }
+        }
+        #expect(fellFromEdge == missesEdge)
+        let landingHeight = missesEdge ? lower.bounds.maxY : upper.bounds.maxY
+        #expect(abs(panel.frame.minY + body.minY - landingHeight) <= 2)
+    }
+
+    @Test func walkingFitsTheExposedLedgeAndTheRoomAboveIt() throws {
+        let screen = CGRect(x: -300, y: 0, width: 300, height: 300)
+        let window = CGRect(x: -280, y: 10, width: 360, height: 200)
+        let target = WindowEdgeWalk.Target(id: 1, bounds: window)
+        let foreground = WindowEdgeWalk.Target(id: 2, bounds: CGRect(x: -180, y: 150, width: 80, height: 100))
+        let small = CGRect(x: 0, y: 8, width: 60, height: 60)
+        let large = CGRect(x: 0, y: 8, width: 90, height: 100)
+        let range = try #require(WindowEdgeWalk.support(target, in: [foreground][...], around: -40,
+                                                       area: screen, body: small, topLimit: 240))
+        #expect(range == -100 ... -60)
+        #expect(WindowEdgeWalk.dropRange(bounds: window, supported: range, body: small, area: screen) == range)
+        #expect(WindowEdgeWalk.support(target, in: [foreground][...], around: -140,
+                                       area: screen, body: small, topLimit: 240) == nil)
+        #expect(WindowEdgeWalk.support(target, in: [], around: -40,
+                                       area: screen, body: large, topLimit: 240) == nil)
+        var walk = WindowEdgeWalk(windowID: 1, x: 200)
+        #expect(walk.advance(bounds: window, originRange: range, elapsed: 1) == -60)
+        #expect(walk.advance(bounds: window, originRange: range, elapsed: 1) == -90)
     }
 }

@@ -130,7 +130,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                     self?.updates.install()
                 },
                 sprite: spriteLoader.image, metrics: spriteLoader.metrics, menuIcon: spriteLoader.menuIcon,
-                onTopContentInsetChange: { [weak self] in self?.petPanel?.topContentInset = $0 })
+                onTopContentInsetChange: { [weak self] in self?.petPanel?.topContentInset = $0 },
+                onWalkingEnabledChange: { [weak self] in self?.petPanel?.allowsWalking = $0 },
+                onWalkingBoundsChange: { [weak self] in self?.petPanel?.walkingBounds = $0 })
         )
         let preferenceChanges = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .map { _ in () }
@@ -159,6 +161,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                                display: true)
             }
         petPanel = panel
+        panel.allowsWalking = UserDefaults.standard.bool(forKey: PetDisplayPreferences.walkingKey)
         panel.orderFrontRegardless()
     }
 
@@ -196,12 +199,15 @@ private struct UpdateAwarePetView: View {
     let metrics: (String) -> SpriteDisplayMetrics?
     let menuIcon: (String) -> NSImage?
     let onTopContentInsetChange: (CGFloat) -> Void
+    let onWalkingEnabledChange: (Bool) -> Void
+    let onWalkingBoundsChange: (CGRect?) -> Void
     var body: some View {
         PetView(tokenUsageStore: store, sprite: sprite, spriteMetrics: metrics, menuIcon: menuIcon,
                 updateState: updates.state, onCheckUpdates: { force in Task { await updates.check(force: force) } },
                 onInstallUpdate: onInstall, onOpenInstalledApp: updates.openInstalledApp,
                 onDismissUpdate: updates.dismiss, onCancelUpdate: updates.cancel,
-                onTopContentInsetChange: onTopContentInsetChange)
+                onTopContentInsetChange: onTopContentInsetChange, onWalkingEnabledChange: onWalkingEnabledChange,
+                onWalkingBoundsChange: onWalkingBoundsChange)
             .onReceive(updates.$state) { store.setAppUpdateBlocked($0.blocksGameplay) }
     }
 }

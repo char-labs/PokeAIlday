@@ -9,6 +9,33 @@ private final class FirstMouseHostingView<Content: View>: NSHostingView<Content>
 public final class FloatingPetPanel: NSPanel {
     private var mouseDown: (pointer: CGPoint, origin: CGPoint)?
     private var isDragging = false
+    private var walk: WindowEdgeWalk?
+    private var fallSpeed: CGFloat?
+    private var floorWalk: PetRoam?
+    private var walkingTimer: Timer?
+    private var lastWindowLookup = -Double.infinity
+    private var lastStep: TimeInterval = 0
+    private var visibleWindows: [WindowEdgeWalk.Target] = []
+
+    public var allowsWalking = false {
+        didSet {
+            guard allowsWalking != oldValue else { return }
+            walk = nil
+            floorWalk = nil
+            fallSpeed = allowsWalking ? 0 : nil
+            lastWindowLookup = -.infinity
+            updateWalkingTimer()
+        }
+    }
+    /// Visible sprite bounds relative to the panel. Nil pauses automatic movement.
+    public var walkingBounds: CGRect? {
+        didSet { updateWalkingTimer() }
+    }
+
+    // Read only public window geometry. Never capture pixels or request a window title.
+    var walkingWindows: () -> [WindowEdgeWalk.Target] = WindowEdgeWalk.visibleWindows
+    var walkingWindowBounds: (CGWindowID) -> CGRect? = WindowEdgeWalk.visibleBounds
+    var missesWindowEdge = { Int.random(in: 0..<5) < 2 }
 
     /// Top padding above the visible pet and its current alerts, in window points.
     public var topContentInset: CGFloat = 0 {
@@ -63,6 +90,8 @@ public final class FloatingPetPanel: NSPanel {
     public override func sendEvent(_ event: NSEvent) {
         switch event.type {
         case .leftMouseDown:
+            walkingTimer?.invalidate()
+            walkingTimer = nil
             mouseDown = (screenPoint(for: event), frame.origin)
             isDragging = false
             super.sendEvent(event)
@@ -75,18 +104,131 @@ public final class FloatingPetPanel: NSPanel {
                 let dy = pointer.y - mouseDown.pointer.y
                 if isDragging || (event.type == .leftMouseDragged && hypot(dx, dy) >= 5) {
                     isDragging = true
+                    walk = nil
+                    fallSpeed = nil
+                    floorWalk = nil
                     let desired = CGPoint(x: mouseDown.origin.x + dx, y: mouseDown.origin.y + dy)
                     let destination = NSScreen.screens.first { $0.frame.contains(pointer) } ?? screen
                     setFrameOrigin(destination.map { limitTop(desired, size: frame.size, on: $0) } ?? desired)
                 }
             }
             if event.type == .leftMouseUp {
+                if isDragging, allowsWalking {
+                    fallSpeed = 0
+                    lastWindowLookup = -.infinity
+                }
                 mouseDown = nil
                 isDragging = false
+                updateWalkingTimer()
             }
         default:
             super.sendEvent(event)
         }
+    }
+
+    private func updateWalkingTimer() {
+        guard allowsWalking, walk != nil || fallSpeed != nil || floorWalk != nil,
+              walkingBounds != nil, mouseDown == nil else {
+            walkingTimer?.invalidate()
+            walkingTimer = nil
+            return
+        }
+        guard walkingTimer == nil else { return }
+        lastStep = ProcessInfo.processInfo.systemUptime
+        walkingTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] timer in
+            MainActor.assumeIsolated {
+                guard let self else { timer.invalidate(); return }
+                self.stepWalking(now: ProcessInfo.processInfo.systemUptime)
+            }
+        }
+    }
+
+    func stepWalking(now: TimeInterval) {
+        guard allowsWalking, let body = walkingBounds, mouseDown == nil,
+              let screen = screen ?? NSScreen.main else { return }
+        let elapsed = min(0.1, max(0, now - lastStep))
+        lastStep = now
+        let area = screen.visibleFrame
+        if var floorWalk {
+            let left = area.minX - body.minX
+            let right = max(left, area.maxX - body.maxX)
+            let x = floorWalk.advance(in: left...right, elapsed: elapsed)
+            self.floorWalk = floorWalk
+            placePet(x: x, y: area.minY + walkingLift(distance: floorWalk.distance), on: screen)
+            return
+        }
+        if now - lastWindowLookup >= 0.25 {
+            refreshVisibleWindows(now: now)
+        } else if let walk, let index = visibleWindows.firstIndex(where: { $0.id == walk.windowID }) {
+            // Follow the supporting window every tick. Other windows only need an occasional scan for occlusion.
+            if let bounds = walkingWindowBounds(walk.windowID) {
+                visibleWindows[index] = .init(id: walk.windowID, bounds: bounds)
+            } else {
+                refreshVisibleWindows(now: now)
+            }
+        }
+        let topLimit = positioningArea(on: screen).maxY - frame.height
+        if var walk {
+            if let index = visibleWindows.firstIndex(where: { $0.id == walk.windowID }) {
+                let target = visibleWindows[index]
+                let centre = target.bounds.minX + walk.x + body.midX
+                if let range = WindowEdgeWalk.support(target, in: visibleWindows[..<index], around: centre,
+                                                      area: area, body: body, topLimit: topLimit) {
+                    let dropRange = WindowEdgeWalk.dropRange(bounds: target.bounds, supported: range, body: body, area: area)
+                    let x = walk.advance(bounds: target.bounds, originRange: range, elapsed: elapsed,
+                                         dropRange: dropRange, missesEdge: missesWindowEdge)
+                    let y = target.bounds.maxY - body.minY
+                    let bob = walkingLift(distance: walk.distance)
+                    placePet(x: x, y: min(y + bob, area.maxY - body.maxY), on: screen)
+                    if !range.contains(x) && (x <= dropRange.lowerBound || x >= dropRange.upperBound) {
+                        self.walk = nil
+                        fallSpeed = 0
+                    } else {
+                        self.walk = walk
+                    }
+                    return
+                }
+            }
+            self.walk = nil
+            fallSpeed = 0
+        }
+        guard let speed = fallSpeed else { return }
+        let floor = area.minY
+        let nextSpeed = min(speed + 900 * elapsed, 1_000)
+        let nextY = max(floor, frame.minY - (speed + nextSpeed) * elapsed / 2)
+        let feet = frame.minY + body.minY
+        let x = frame.minX
+        let landing = visibleWindows.enumerated().filter { index, target in
+            let edge = target.bounds.maxY
+            return edge <= feet && edge >= nextY + body.minY
+                && WindowEdgeWalk.support(target, in: visibleWindows[..<index], around: x + body.midX,
+                                          area: area, body: body, topLimit: topLimit)?.contains(x) == true
+        }.map(\.element).max { $0.bounds.maxY < $1.bounds.maxY }
+        if let landing {
+            walk = WindowEdgeWalk(windowID: landing.id, x: x - landing.bounds.minX)
+            fallSpeed = nil
+            placePet(x: x, y: landing.bounds.maxY - body.minY, on: screen)
+            return
+        }
+        fallSpeed = nextY > floor ? nextSpeed : nil
+        if fallSpeed == nil { floorWalk = PetRoam(x: x) }
+        placePet(x: x, y: nextY, on: screen)
+    }
+
+    private func walkingLift(distance: CGFloat) -> CGFloat {
+        (1 - cos(distance * .pi / 6)) * 0.9
+    }
+
+    private func refreshVisibleWindows(now: TimeInterval) {
+        lastWindowLookup = now
+        visibleWindows = walkingWindows()
+    }
+
+    private func placePet(x: CGFloat, y: CGFloat, on screen: NSScreen) {
+        let scale = screen.backingScaleFactor
+        let origin = CGPoint(x: (x * scale).rounded() / scale, y: (y * scale).rounded() / scale)
+        let constrained = limitTop(origin, size: frame.size, on: screen)
+        if constrained != frame.origin { setFrameOrigin(constrained) }
     }
 
     private func screenPoint(for event: NSEvent) -> CGPoint {
@@ -95,5 +237,126 @@ public final class FloatingPetPanel: NSPanel {
 
     private func limitTop(_ origin: CGPoint, size: CGSize, on screen: NSScreen) -> CGPoint {
         CGPoint(x: origin.x, y: min(origin.y, positioningArea(on: screen).maxY - size.height))
+    }
+}
+
+struct PetRoam {
+    private static let legLength: ClosedRange<CGFloat> = 120...300
+    private(set) var x: CGFloat
+    private(set) var distance: CGFloat = 0
+    private(set) var destination: CGFloat?
+
+    mutating func advance(in range: ClosedRange<CGFloat>, elapsed: TimeInterval,
+                          dropRange: ClosedRange<CGFloat>? = nil, missesEdge: () -> Bool = { false }) -> CGFloat {
+        let movement = dropRange ?? range
+        x = min(max(x, movement.lowerBound), movement.upperBound)
+        if let destination { self.destination = min(max(destination, movement.lowerBound), movement.upperBound) }
+        if destination == nil || destination == x {
+            let minimum = Self.legLength.lowerBound
+            let left = x - range.lowerBound
+            let right = range.upperBound - x
+            let goLeft = left >= minimum && right >= minimum ? Bool.random() : left > right
+            let available = goLeft ? left : right
+            let length = CGFloat.random(in: Self.legLength)
+            let edge = goLeft ? range.lowerBound : range.upperBound
+            let drop = goLeft ? movement.lowerBound : movement.upperBound
+            if length >= available {
+                destination = edge != drop && missesEdge() ? drop : edge
+            } else {
+                destination = x + (goLeft ? -length : length)
+            }
+        }
+        guard let destination else { return x }
+        let delta = destination - x
+        let step = min(abs(delta), 30 * elapsed)
+        x = step >= abs(delta) ? destination : x + (delta < 0 ? -step : step)
+        distance += step
+        return x
+    }
+}
+
+struct WindowEdgeWalk {
+    struct Target {
+        let id: CGWindowID
+        let bounds: CGRect
+    }
+
+    let windowID: CGWindowID
+    private var motion: PetRoam
+    var x: CGFloat { motion.x }
+    var distance: CGFloat { motion.distance }
+
+    init(windowID: CGWindowID, x: CGFloat) {
+        self.windowID = windowID
+        motion = PetRoam(x: x)
+    }
+
+    /// Only the exposed part of a window's top edge can support the sprite.
+    static func support(_ target: Target, in foreground: ArraySlice<Target>, around centre: CGFloat,
+                        area: CGRect, body: CGRect, topLimit: CGFloat) -> ClosedRange<CGFloat>? {
+        let edge = target.bounds.maxY
+        guard edge - body.minY >= area.minY, edge + body.height <= area.maxY,
+              edge - body.minY <= topLimit else { return nil }
+        var left = max(target.bounds.minX, area.minX)
+        var right = min(target.bounds.maxX, area.maxX)
+        for window in foreground where window.bounds.minY < edge && window.bounds.maxY >= edge {
+            let bounds = window.bounds
+            if bounds.minX < centre && centre < bounds.maxX { return nil }
+            if bounds.maxX <= centre { left = max(left, bounds.maxX) }
+            if bounds.minX >= centre { right = min(right, bounds.minX) }
+        }
+        let firstOrigin = left - body.minX
+        let lastOrigin = right - body.maxX
+        guard lastOrigin - firstOrigin >= 12 else { return nil }
+        return firstOrigin...lastOrigin
+    }
+
+    /// An overstep is possible at a physical window edge if the sprite can fit past it on the display.
+    static func dropRange(bounds: CGRect, supported: ClosedRange<CGFloat>, body: CGRect, area: CGRect) -> ClosedRange<CGFloat> {
+        let leftDrop = bounds.minX - body.midX - 1
+        let rightDrop = bounds.maxX - body.midX + 1
+        let left = supported.lowerBound == bounds.minX - body.minX && leftDrop + body.minX >= area.minX
+            ? leftDrop : supported.lowerBound
+        let right = supported.upperBound == bounds.maxX - body.maxX && rightDrop + body.maxX <= area.maxX
+            ? rightDrop : supported.upperBound
+        return left...right
+    }
+
+    mutating func advance(bounds: CGRect, originRange: ClosedRange<CGFloat>, elapsed: TimeInterval,
+                          dropRange: ClosedRange<CGFloat>? = nil, missesEdge: () -> Bool = { false }) -> CGFloat {
+        let left = originRange.lowerBound - bounds.minX
+        let right = originRange.upperBound - bounds.minX
+        let relativeDrop = dropRange.map { ($0.lowerBound - bounds.minX)...($0.upperBound - bounds.minX) }
+        return bounds.minX + motion.advance(in: left...right, elapsed: elapsed, dropRange: relativeDrop, missesEdge: missesEdge)
+    }
+
+    static func visibleBounds(id: CGWindowID) -> CGRect? {
+        // This API takes raw window IDs as CFArray values, without CFNumber boxing or retain callbacks.
+        var value = UnsafeRawPointer(bitPattern: UInt(id))
+        let ids = CFArrayCreate(nil, &value, 1, nil)
+        guard let windows = CGWindowListCreateDescriptionFromArray(ids) as? [[String: Any]],
+              let entry = windows.first, entry[kCGWindowIsOnscreen as String] as? Bool == true,
+              let top = NSScreen.screens.first?.frame.maxY else { return nil }
+        return bounds(of: entry, screenTop: top)
+    }
+
+    static func visibleWindows() -> [Target] {
+        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]], let top = NSScreen.screens.first?.frame.maxY else { return [] }
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        return windows.compactMap { entry in
+            guard entry[kCGWindowLayer as String] as? Int == 0,
+                  let pid = entry[kCGWindowOwnerPID as String] as? Int32, pid != ownPID,
+                  let id = entry[kCGWindowNumber as String] as? CGWindowID,
+                  let bounds = Self.bounds(of: entry, screenTop: top) else { return nil }
+            return Target(id: id, bounds: bounds)
+        }
+    }
+
+    private static func bounds(of entry: [String: Any], screenTop: CGFloat) -> CGRect? {
+        guard let dictionary = entry[kCGWindowBounds as String] as? [String: CGFloat],
+              let bounds = CGRect(dictionaryRepresentation: dictionary as CFDictionary),
+              !bounds.isEmpty else { return nil }
+        return CGRect(x: bounds.minX, y: screenTop - bounds.maxY, width: bounds.width, height: bounds.height)
     }
 }
