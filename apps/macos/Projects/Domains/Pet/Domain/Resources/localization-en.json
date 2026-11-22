@@ -1,4 +1,8 @@
 {
+ "근처 교환이 생겼어요. 같은 Wi‑Fi의 트레이너와 메뉴의 교환에서 포켓몬을 바꿀 수 있어요.": "Nearby trades are here. Trade Pokémon with a Trainer on the same Wi‑Fi from Trade in the menu.",
+ "교환하면 원작 교환 장면이 나오고, 윤겔라·근육몬·데구리·고우스트는 교환으로 진화해요.": "A trade plays the original trade scene, and Kadabra, Machoke, Graveler and Haunter evolve when traded.",
+ "교환 중에 펫 화면을 닫아도 교환이 이어지고, 상대의 소식은 알림으로 와요.": "Closing the pet screen keeps a trade going, and news from the other Trainer arrives as a notification.",
+ "펫 고정을 풀면 AI가 일하는 동안 펫이 창 위를 걸어 다녀요.": "Unpin your pet and it walks along window tops while AI is working.",
  "{pokemon|을/를}\n{trainer}에게 보냅니다.": "{pokemon} will be\nsent to {trainer}.",
  "바이바이, {pokemon}!": "Bye-bye, {pokemon}!",
  "{trainer|이/가}\n{pokemon|을/를} 보내왔습니다.": "{trainer} sent over\n{pokemon}.",
