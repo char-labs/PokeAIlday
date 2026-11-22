@@ -9,6 +9,7 @@ struct HGSSAppUpdateView: View {
     let onLater: () -> Void
     let onCancel: () -> Void
     var onOpenInstalled: () -> Void = {}
+    var currentVersion = HGSSVersionNoticeView.currentVersion
     @State private var showingSupport = false
     var body: some View {
         VStack(spacing: 12) {
@@ -16,7 +17,7 @@ struct HGSSAppUpdateView: View {
                 .font(HGSS.font(24, bold: true)).accessibilityAddTraits(.isHeader)
             Text(state.label).font(HGSS.font(18)).multilineTextAlignment(.center)
             if let release = state.policy?.targetRelease, state.installedVersion == nil {
-                Text(L10n.t("현재 버전 {current} → 새 버전 {version}", ["current": HGSSVersionNoticeView.currentVersion, "version": release.version])).font(HGSS.font(16))
+                Text(L10n.t("현재 버전 {current} → 새 버전 {version}", ["current": currentVersion, "version": release.version])).font(HGSS.font(16))
                 if state.stage == .available, state.needsRelocation {
                     Text(L10n.t("업데이트하면서 앱을 응용 프로그램 폴더로 옮겨요. 앱이 다시 시작돼요."))
                         .font(HGSS.font(16)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -45,26 +46,10 @@ struct HGSSAppUpdateView: View {
             if let error = state.error {
                 Text(error).font(HGSS.font(15)).foregroundStyle(HGSS.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
-            if state.canOpenInstalled {
-                Button(L10n.t("설치된 앱 열기"), action: onOpenInstalled).buttonStyle(HGSSButtonStyle(selected: true))
-            } else if let page = downloadPage {
-                Button(L10n.t("다운로드 페이지 열기")) { NSWorkspace.shared.open(page) }.buttonStyle(HGSSButtonStyle(selected: true))
-            } else if !state.installationConfigured, state.policy?.targetRelease != nil {
-                Text(L10n.t("서명된 업데이트 배포가 아직 준비되지 않았습니다.")).font(HGSS.font(14)).multilineTextAlignment(.center)
-            }
-            if state.installedVersion == nil, downloadPage == nil,
-               state.policy?.targetRelease != nil && [.available, .failed].contains(state.stage) {
-                Button(L10n.t("업데이트"), action: onInstall).buttonStyle(HGSSButtonStyle(selected: true)).disabled(!state.canInstall)
-            }
-            HStack(spacing: 12) {
-                if state.canCancel { Button(L10n.t("다운로드 취소"), action: onCancel) }
-                if [.failed, .available].contains(state.stage) { Button(L10n.t("다시 확인"), action: onRetry) }
-                if state.blocksGameplay && [.available, .failed].contains(state.stage) { Button(L10n.t("지원 안내")) { showingSupport = true } }
-                if !state.blocksGameplay { Button(state.policy?.decision == .optional ? L10n.t("나중에") : L10n.t("닫기"), action: onLater) }
-                else { Button(L10n.t("앱 종료")) { NSApplication.shared.terminate(nil) } }
-            }.buttonStyle(HGSSButtonStyle())
+            updateActions.padding(.top, offerActionSpacing)
         }
         .foregroundStyle(HGSS.ink)
+        .padding(.top, offerActionSpacing)
         .padding(20).frame(width: 512, height: 384)
         .background(HGSS.paper)
         .overlay { HGSSFrame().stroke(HGSS.slate, lineWidth: 4).padding(6) }
@@ -84,6 +69,34 @@ struct HGSSAppUpdateView: View {
             default: break
             }
             return true
+        }
+    }
+
+    // Top padding balances the extra gap so the title and notes stay in place.
+    private var offerActionSpacing: CGFloat {
+        state.stage == .available && state.policy?.decision == .optional && state.canInstall && !state.needsRelocation ? 16 : 0
+    }
+
+    private var updateActions: some View {
+        VStack(spacing: 12) {
+            if state.canOpenInstalled {
+                Button(L10n.t("설치된 앱 열기"), action: onOpenInstalled).buttonStyle(HGSSButtonStyle(selected: true))
+            } else if let page = downloadPage {
+                Button(L10n.t("다운로드 페이지 열기")) { NSWorkspace.shared.open(page) }.buttonStyle(HGSSButtonStyle(selected: true))
+            } else if !state.installationConfigured, state.policy?.targetRelease != nil {
+                Text(L10n.t("서명된 업데이트 배포가 아직 준비되지 않았습니다.")).font(HGSS.font(14)).multilineTextAlignment(.center)
+            }
+            if state.installedVersion == nil, downloadPage == nil,
+               state.policy?.targetRelease != nil && [.available, .failed].contains(state.stage) {
+                Button(L10n.t("업데이트"), action: onInstall).buttonStyle(HGSSButtonStyle(selected: true)).disabled(!state.canInstall)
+            }
+            HStack(spacing: 12) {
+                if state.canCancel { Button(L10n.t("다운로드 취소"), action: onCancel) }
+                if [.failed, .available].contains(state.stage) { Button(L10n.t("다시 확인"), action: onRetry) }
+                if state.blocksGameplay && [.available, .failed].contains(state.stage) { Button(L10n.t("지원 안내")) { showingSupport = true } }
+                if !state.blocksGameplay { Button(state.policy?.decision == .optional ? L10n.t("나중에") : L10n.t("닫기"), action: onLater) }
+                else { Button(L10n.t("앱 종료")) { NSApplication.shared.terminate(nil) } }
+            }.buttonStyle(HGSSButtonStyle())
         }
     }
     /// Releases without a signed artifact (or builds without Sparkle configured) are downloaded from the web page.

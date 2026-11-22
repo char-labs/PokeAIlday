@@ -398,9 +398,10 @@ struct HGSSVisualAuditTests {
 
     @Test func updateOfferAndDownloadProgressRenderOffscreen() throws {
         _ = try resources()
-        let release = AppUpdateRelease(id: UUID(), version: "0.2.0", buildNumber: 2, minimumOSVersion: "14.0.0", architecture: "universal",
+        let release = AppUpdateRelease(id: UUID(), version: "0.2.6", buildNumber: 2, minimumOSVersion: "14.0.0", architecture: "universal",
             artifactURL: URL(string: "https://updates.example.test/app.zip")!, artifactBytes: 100, sha256: String(repeating: "a", count: 64),
-            edSignature: Data(repeating: 1, count: 64).base64EncodedString(), releaseNotes: "새 기능과 안정성 개선이 포함되어 있습니다.")
+            edSignature: Data(repeating: 1, count: 64).base64EncodedString(),
+            releaseNotes: "교환 장면에서 포켓몬이 Mac에서 나가고 Mac으로 들어옵니다. 0.2.5에서 생긴 근처 교환도 그대로 쓸 수 있습니다. 같은 Wi‑Fi의 트레이너와 메뉴의 교환에서 포켓몬을 바꿀 수 있습니다.")
         var state = AppUpdateDisplayState()
         state.policy = AppUpdatePolicy(decision: .required, currentBuild: 1, minimumSupportedBuild: 2, policyVersion: 1, targetRelease: release)
         state.stage = .available; state.visible = true; state.installationConfigured = true
@@ -409,7 +410,18 @@ struct HGSSVisualAuditTests {
         #expect(state.progress == 0.72)
         try render(HGSSAppUpdateView(state: state, onInstall: {}, onRetry: {}, onLater: {}, onCancel: {}), name: "app-update-progress")
         state.policy = AppUpdatePolicy(decision: .optional, currentBuild: 1, minimumSupportedBuild: 0, policyVersion: 1, targetRelease: release)
-        state.stage = .available; state.installedVersion = "0.2.0"
+        state.stage = .available
+        let optional = HGSSAppUpdateView(state: state, onInstall: {}, onRetry: {}, onLater: {}, onCancel: {}, currentVersion: "0.2.4")
+            .environment(\.colorScheme, .light)
+        let host = NSHostingView(rootView: optional)
+        host.frame = NSRect(x: 0, y: 0, width: 512, height: 384)
+        host.layoutSubtreeIfNeeded()
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let png = try #require(bitmap.representation(using: .png, properties: [:]))
+        try png.write(to: artifactDirectory().appendingPathComponent("app-update-available.png"))
+
+        state.installedVersion = "0.2.6"
         #expect(state.canOpenInstalled && !state.canInstall)
         for language in AppLanguage.allCases {
             try L10n.with(language) {
