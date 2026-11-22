@@ -65,7 +65,7 @@ struct FloatingPetPanelTests {
         try send(.leftMouseDragged, dx: 100, dy: 100)
         #expect(panel.frame.origin == released)
     }
-    @Test func dropFallsOnlyWhenUnlockedAndFollowsTheLandedWindow() throws {
+    @Test func idleDropLandsAndRoamingStartsOnlyWithActivity() throws {
         _ = NSApplication.shared
         let screen = try #require(NSScreen.main)
         let panel = FloatingPetPanel(content: Color.clear)
@@ -73,6 +73,8 @@ struct FloatingPetPanelTests {
             panel.allowsWalking = false
             panel.close()
         }
+        var directions: [Bool?] = []
+        panel.onWalkingDirectionChange = { directions.append($0) }
         let base = CGPoint(x: screen.visibleFrame.minX + 40, y: screen.visibleFrame.minY + 40)
         let bounds = CGRect(x: base.x + 150, y: base.y, width: 340, height: 220)
         var windows: [WindowEdgeWalk.Target] = [.init(id: 91, bounds: bounds)]
@@ -110,8 +112,14 @@ struct FloatingPetPanelTests {
         #expect(panel.frame.minY + body.minY > bounds.maxY)
 
         for tick in 2...5 { panel.stepWalking(now: now + 0.1 * Double(tick)) }
-        #expect(panel.frame.minX != fixed.x)
+        #expect(panel.frame.minX == fixed.x)
         #expect(abs(panel.frame.minY + body.minY - bounds.maxY) <= 2)
+        #expect(directions.isEmpty)
+
+        panel.isRoamingActive = true
+        panel.stepWalking(now: now + 0.54)
+        #expect(panel.frame.minX != fixed.x)
+        #expect(directions == [panel.frame.minX > fixed.x])
 
         let moved = bounds.offsetBy(dx: 30, dy: 50)
         windows = [.init(id: 91, bounds: moved)]
@@ -128,6 +136,7 @@ struct FloatingPetPanelTests {
             #expect(abs(panel.frame.minY + body.minY - shaken.maxY) <= 2)
         }
         #expect(fullScans == scansBeforeShake)
+        #expect(directions.count == 1)
 
         panel.walkingBounds = nil
         let paused = panel.frame.origin
@@ -143,10 +152,16 @@ struct FloatingPetPanelTests {
         #expect(abs(panel.frame.minX - floorX) >= 25)
         #expect(abs(panel.frame.minY - screen.visibleFrame.minY) <= 2)
 
+        panel.isRoamingActive = false
+        let idle = panel.frame.origin
+        panel.stepWalking(now: now + 3.6)
+        #expect(panel.frame.origin == idle)
+
         panel.allowsWalking = false
         let pinned = panel.frame.origin
         panel.stepWalking(now: now + 4)
         #expect(panel.frame.origin == pinned)
+        #expect(directions.last == .some(nil))
     }
 
     @Test func roamingCommitsToLongLegsAndTurnsInwardAtAnEdge() throws {
@@ -161,12 +176,15 @@ struct FloatingPetPanelTests {
 
         var edgeWalk = PetRoam(x: 700)
         #expect(edgeWalk.advance(in: range, elapsed: 0.1) == 697)
+        #expect(edgeWalk.walkingRight == false)
         let inwardDestination = try #require(edgeWalk.destination)
         #expect((400...580).contains(inwardDestination))
 
         var narrowWalk = PetRoam(x: 45)
         #expect(narrowWalk.advance(in: 0...45, elapsed: 2) == 0)
+        #expect(narrowWalk.walkingRight == false)
         #expect(narrowWalk.advance(in: 0...45, elapsed: 2) == 45)
+        #expect(narrowWalk.walkingRight == true)
     }
 
     @Test func unlockingFallsPastNarrowWindowOntoLowerWindow() throws {
@@ -216,6 +234,7 @@ struct FloatingPetPanelTests {
         panel.walkingBounds = body
         panel.setFrameOrigin(CGPoint(x: area.midX - body.midX, y: upper.bounds.maxY + 30))
         panel.allowsWalking = true
+        panel.isRoamingActive = true
         let now = ProcessInfo.processInfo.systemUptime
         for tick in 1...12 { panel.stepWalking(now: now + Double(tick) / 10) }
         #expect(abs(panel.frame.minY + body.minY - upper.bounds.maxY) <= 2)

@@ -10,7 +10,7 @@ import TokenUsageTracking
 @MainActor
 struct LocalGameRuntimeTests {
     @Test(.enabled(if: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion))
-    func petWalkingBoundsAreReportedOnlyDuringAIActivity() async throws {
+    func petReportsRoamingActivitySeparatelyFromLandingBounds() async throws {
         _ = NSApplication.shared
         let suite = "walking-activity-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -29,8 +29,10 @@ struct LocalGameRuntimeTests {
             return true
         }
         var walkingStates: [Bool] = []
+        var walkingBounds: CGRect?
         let view = PetView(tokenUsageStore: store, sprite: { _ in sprite },
-            onWalkingBoundsChange: { walkingStates.append($0 != nil) })
+            onRoamingActivityChange: { walkingStates.append($0) },
+            onWalkingBoundsChange: { walkingBounds = $0 })
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160),
                               styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -40,10 +42,11 @@ struct LocalGameRuntimeTests {
 
         for (index, active) in [false, true, false, true].enumerated() {
             store.isAgentActive = active
-            for _ in 0..<40 where walkingStates.count <= index {
+            for _ in 0..<40 where walkingStates.count <= index || walkingBounds == nil {
                 try await Task.sleep(for: .milliseconds(20))
             }
             try #require(walkingStates.last == active)
+            try #require(walkingBounds != nil)
         }
     }
 

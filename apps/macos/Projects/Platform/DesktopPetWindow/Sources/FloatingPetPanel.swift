@@ -16,6 +16,10 @@ public final class FloatingPetPanel: NSPanel {
     private var lastWindowLookup = -Double.infinity
     private var lastStep: TimeInterval = 0
     private var visibleWindows: [WindowEdgeWalk.Target] = []
+    private var walkingRight: Bool?
+
+    /// The pet's own walking direction. Nil restores the original sprite orientation.
+    public var onWalkingDirectionChange: (Bool?) -> Void = { _ in }
 
     public var allowsWalking = false {
         didSet {
@@ -23,7 +27,15 @@ public final class FloatingPetPanel: NSPanel {
             walk = nil
             floorWalk = nil
             fallSpeed = allowsWalking ? 0 : nil
+            if !allowsWalking { reportWalkingDirection(nil) }
             lastWindowLookup = -.infinity
+            updateWalkingTimer()
+        }
+    }
+    public var isRoamingActive = false {
+        didSet {
+            guard isRoamingActive != oldValue else { return }
+            if isRoamingActive { lastWindowLookup = -.infinity }
             updateWalkingTimer()
         }
     }
@@ -126,9 +138,13 @@ public final class FloatingPetPanel: NSPanel {
         }
     }
 
+    private var shouldStep: Bool {
+        allowsWalking && walkingBounds != nil && mouseDown == nil
+            && (fallSpeed != nil || (isRoamingActive && (walk != nil || floorWalk != nil)))
+    }
+
     private func updateWalkingTimer() {
-        guard allowsWalking, walk != nil || fallSpeed != nil || floorWalk != nil,
-              walkingBounds != nil, mouseDown == nil else {
+        guard shouldStep else {
             walkingTimer?.invalidate()
             walkingTimer = nil
             return
@@ -144,7 +160,7 @@ public final class FloatingPetPanel: NSPanel {
     }
 
     func stepWalking(now: TimeInterval) {
-        guard allowsWalking, let body = walkingBounds, mouseDown == nil,
+        guard shouldStep, let body = walkingBounds,
               let screen = screen ?? NSScreen.main else { return }
         let elapsed = min(0.1, max(0, now - lastStep))
         lastStep = now
@@ -154,6 +170,7 @@ public final class FloatingPetPanel: NSPanel {
             let right = max(left, area.maxX - body.maxX)
             let x = floorWalk.advance(in: left...right, elapsed: elapsed)
             self.floorWalk = floorWalk
+            if let direction = floorWalk.walkingRight { reportWalkingDirection(direction) }
             placePet(x: x, y: area.minY + walkingLift(distance: floorWalk.distance), on: screen)
             return
         }
@@ -179,6 +196,7 @@ public final class FloatingPetPanel: NSPanel {
                                          dropRange: dropRange, missesEdge: missesWindowEdge)
                     let y = target.bounds.maxY - body.minY
                     let bob = walkingLift(distance: walk.distance)
+                    if let direction = walk.walkingRight { reportWalkingDirection(direction) }
                     placePet(x: x, y: min(y + bob, area.maxY - body.maxY), on: screen)
                     if !range.contains(x) && (x <= dropRange.lowerBound || x >= dropRange.upperBound) {
                         self.walk = nil
@@ -208,15 +226,23 @@ public final class FloatingPetPanel: NSPanel {
             walk = WindowEdgeWalk(windowID: landing.id, x: x - landing.bounds.minX)
             fallSpeed = nil
             placePet(x: x, y: landing.bounds.maxY - body.minY, on: screen)
+            updateWalkingTimer()
             return
         }
         fallSpeed = nextY > floor ? nextSpeed : nil
         if fallSpeed == nil { floorWalk = PetRoam(x: x) }
         placePet(x: x, y: nextY, on: screen)
+        if fallSpeed == nil { updateWalkingTimer() }
     }
 
     private func walkingLift(distance: CGFloat) -> CGFloat {
         (1 - cos(distance * .pi / 6)) * 0.9
+    }
+
+    private func reportWalkingDirection(_ direction: Bool?) {
+        guard walkingRight != direction else { return }
+        walkingRight = direction
+        onWalkingDirectionChange(direction)
     }
 
     private func refreshVisibleWindows(now: TimeInterval) {
@@ -245,6 +271,7 @@ struct PetRoam {
     private(set) var x: CGFloat
     private(set) var distance: CGFloat = 0
     private(set) var destination: CGFloat?
+    private(set) var walkingRight: Bool?
 
     mutating func advance(in range: ClosedRange<CGFloat>, elapsed: TimeInterval,
                           dropRange: ClosedRange<CGFloat>? = nil, missesEdge: () -> Bool = { false }) -> CGFloat {
@@ -269,6 +296,7 @@ struct PetRoam {
         guard let destination else { return x }
         let delta = destination - x
         let step = min(abs(delta), 30 * elapsed)
+        if step > 0 { walkingRight = delta > 0 }
         x = step >= abs(delta) ? destination : x + (delta < 0 ? -step : step)
         distance += step
         return x
@@ -285,6 +313,7 @@ struct WindowEdgeWalk {
     private var motion: PetRoam
     var x: CGFloat { motion.x }
     var distance: CGFloat { motion.distance }
+    var walkingRight: Bool? { motion.walkingRight }
 
     init(windowID: CGWindowID, x: CGFloat) {
         self.windowID = windowID

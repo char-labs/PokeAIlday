@@ -3,6 +3,25 @@ import Testing
 @testable import PetPresentation
 
 struct PetDisplayPreferencesTests {
+    @Test(arguments: [
+        ("Bulbasaur", false, false), ("Bulbasaur", true, false),
+        ("Metapod", false, true), ("Metapod", true, true),
+        ("Ninetales", false, false), ("Ninetales", true, false),
+        ("Hitmonlee", false, true), ("Hitmonlee", true, false),
+    ])
+    func walkingMirrorsEachSpriteAccordingToItsOriginalOrientation(species: String, mini: Bool, originalFacesRight: Bool) {
+        #expect(DesktopPetLayout.mirrorsSprite(species: species, miniIcon: mini, walkingRight: true) == !originalFacesRight)
+        #expect(DesktopPetLayout.mirrorsSprite(species: species, miniIcon: mini, walkingRight: false) == originalFacesRight)
+        #expect(!DesktopPetLayout.mirrorsSprite(species: species, miniIcon: mini, walkingRight: nil))
+    }
+
+    @Test func mirroringMovesTheVisibleColumnsWithTheSprite() {
+        let columns = [CGPoint(x: 3, y: 4), CGPoint(x: 5, y: 2)]
+        let mirrored = DesktopPetLayout.mirrorColumns(columns, imageWidth: 12)
+        #expect(mirrored == [CGPoint(x: 6, y: 2), CGPoint(x: 8, y: 4)])
+        #expect(DesktopPetLayout.mirrorColumns(mirrored, imageWidth: 12) == columns)
+    }
+
     private func defaults() throws -> UserDefaults {
         try #require(UserDefaults(suiteName: "pet-display-\(UUID().uuidString)"))
     }

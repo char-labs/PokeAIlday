@@ -28,6 +28,7 @@ extension PetView {
         .accessibilityLabel(petAccessibilityLabel)
         .accessibilityAction { toggleStatusByUser() }
         .onChange(of: allowsPetWalking, initial: true) { _, enabled in onWalkingEnabledChange(enabled) }
+        .onChange(of: store.isAgentActive, initial: true) { _, active in onRoamingActivityChange(active) }
         .contextMenu {
             if hasPokemon {
                 Toggle(L10n.t("펫 고정"), isOn: Binding(get: { !allowsPetWalking }, set: { allowsPetWalking = !$0 }))
@@ -112,6 +113,7 @@ extension PetView {
         let icon = usesMiniPet ? menuIcon(pet.name) : nil
         let regular = sprite(pet.name)
         let image = icon ?? regular
+        let mirrored = DesktopPetLayout.mirrorsSprite(species: pet.name, miniIcon: icon != nil, walkingRight: walkingRight)
         let canvas = PetSurfaceMetrics.canvas(mini: usesMiniPet)
         let standardCanvas = PetSurfaceMetrics.spriteCanvas
         let standardScale = spriteScale(pet.name, width: standardCanvas.width, height: standardCanvas.height)
@@ -134,13 +136,19 @@ extension PetView {
             nameplateHeight: PetNameplate.height(showsName: showsPetName, showsExperience: showsPetExperience))
         let effectScale: CGFloat = usesMiniPet ? 0.5 : 1
         let effectY = PetSurfaceMetrics.alertHeadroom / 2
-        let columns = image.map(HGSSBattleSpriteStore.columnTops) ?? []
+        let columns: [CGPoint] = image.map {
+            let tops = HGSSBattleSpriteStore.columnTops($0)
+            return mirrored ? DesktopPetLayout.mirrorColumns(tops, imageWidth: $0.size.width) : tops
+        } ?? []
         let evolution = pet.hp > 0 && pet.progression.pendingEvolution != nil && !awaitsLevelUpDialogue(pet.id)
             ? layout.evolutionAnchor(columnTops: columns) : nil
         let encounter = pet.hp > 0 && evolution == nil && store.game.pendingEncounter != nil
-            ? layout.encounterOrigin(columnTops: columns, bodyColumns: image.map(HGSSBattleSpriteStore.encounterBodyColumns) ?? [])
+            ? layout.encounterOrigin(columnTops: columns, bodyColumns: image.map { image -> [CGPoint] in
+                let body = HGSSBattleSpriteStore.encounterBodyColumns(image)
+                return mirrored ? DesktopPetLayout.mirrorColumns(body, imageWidth: image.size.width) : body
+            } ?? [])
             : nil
-        let walkingBounds = store.isAgentActive && !showsStatus && !reduceMotion && pet.hp > 0
+        let walkingBounds = !showsStatus && !reduceMotion && pet.hp > 0
             ? layout.walkingBounds(columnTops: columns, zoom: zoom) : nil
         let topInset = layout.topContentInset(columnTops: columns, alertTop: evolution?.y ?? encounter?.y, zoom: zoom)
         return ZStack {
@@ -153,7 +161,7 @@ extension PetView {
                     .scaleEffect(effectScale * (completionBurst ? 1.5 : 0.4))
                     .opacity(completionBurst ? 0 : 1).offset(y: effectY)
             }
-            desktopPetSprite(pet, image: image, layout: layout)
+            desktopPetSprite(pet, image: image, layout: layout, mirrored: mirrored)
             PetNameplate(pokemon: pet, showsName: showsPetName, showsExperience: showsPetExperience, pixelsPerPoint: pixelsPerPoint,
                          heldExperience: LocalBattleDialoguePresentation.heldExperience(of: pet.id, in: store.localBattleSteps))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -182,7 +190,7 @@ extension PetView {
         .onChange(of: walkingBounds, initial: true) { _, value in onWalkingBoundsChange(value) }
     }
 
-    private func desktopPetSprite(_ pet: GamePokemon, image: NSImage?, layout: DesktopPetLayout) -> some View {
+    private func desktopPetSprite(_ pet: GamePokemon, image: NSImage?, layout: DesktopPetLayout, mirrored: Bool) -> some View {
         let name = pet.name
         let fainted = pet.hp == 0 && !unseenLocalFaintIDs.contains(pet.id)
         let dancing = !fainted && store.isAgentActive && !reduceMotion
@@ -195,6 +203,7 @@ extension PetView {
                         .interpolation(.none).resizable().scaledToFit()
                         .frame(width: layout.canvas.width, height: layout.canvas.height)
                         .scaleEffect(layout.imageScale)
+                        .scaleEffect(x: mirrored ? -1 : 1, y: 1)
                 } else {
                     Text(String(name.prefix(1)))
                 }
@@ -203,7 +212,7 @@ extension PetView {
             .saturation(fainted ? 0 : 1)
             .opacity(fainted ? 0.55 : 1)
             .offset(y: layout.spriteOffset - bounce * (layout.mini ? 3 : 6))
-            .rotationEffect(.degrees(bounce * 4))
+            .rotationEffect(.degrees(bounce * (mirrored ? -4 : 4)))
             .overlay(alignment: .bottomLeading) {
                 if fainted { HGSSStatusBadge(status: nil, fainted: true).padding(.leading, 6) }
             }

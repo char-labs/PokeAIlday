@@ -123,6 +123,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             self.tokenUsageStore.recordAppEvent(event)
         }
 
+        let walkingDirection = CurrentValueSubject<Bool?, Never>(nil)
         let panel = FloatingPetPanel(
             content: UpdateAwarePetView(store: tokenUsageStore, updates: updates,
                 onInstall: { [weak self] in
@@ -130,10 +131,13 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                     self?.updates.install()
                 },
                 sprite: spriteLoader.image, metrics: spriteLoader.metrics, menuIcon: spriteLoader.menuIcon,
+                walkingDirection: walkingDirection,
                 onTopContentInsetChange: { [weak self] in self?.petPanel?.topContentInset = $0 },
                 onWalkingEnabledChange: { [weak self] in self?.petPanel?.allowsWalking = $0 },
+                onRoamingActivityChange: { [weak self] in self?.petPanel?.isRoamingActive = $0 },
                 onWalkingBoundsChange: { [weak self] in self?.petPanel?.walkingBounds = $0 })
         )
+        panel.onWalkingDirectionChange = { walkingDirection.send($0) }
         let preferenceChanges = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .map { _ in () }
             .prepend(())
@@ -162,6 +166,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         petPanel = panel
         panel.allowsWalking = UserDefaults.standard.bool(forKey: PetDisplayPreferences.walkingKey)
+        panel.isRoamingActive = tokenUsageStore.isAgentActive
         panel.orderFrontRegardless()
     }
 
@@ -198,16 +203,20 @@ private struct UpdateAwarePetView: View {
     let sprite: (String) -> NSImage?
     let metrics: (String) -> SpriteDisplayMetrics?
     let menuIcon: (String) -> NSImage?
+    let walkingDirection: CurrentValueSubject<Bool?, Never>
+    @State private var walkingRight: Bool? = nil
     let onTopContentInsetChange: (CGFloat) -> Void
     let onWalkingEnabledChange: (Bool) -> Void
+    let onRoamingActivityChange: (Bool) -> Void
     let onWalkingBoundsChange: (CGRect?) -> Void
     var body: some View {
-        PetView(tokenUsageStore: store, sprite: sprite, spriteMetrics: metrics, menuIcon: menuIcon,
+        PetView(tokenUsageStore: store, sprite: sprite, spriteMetrics: metrics, menuIcon: menuIcon, walkingRight: walkingRight,
                 updateState: updates.state, onCheckUpdates: { force in Task { await updates.check(force: force) } },
                 onInstallUpdate: onInstall, onOpenInstalledApp: updates.openInstalledApp,
                 onDismissUpdate: updates.dismiss, onCancelUpdate: updates.cancel,
                 onTopContentInsetChange: onTopContentInsetChange, onWalkingEnabledChange: onWalkingEnabledChange,
-                onWalkingBoundsChange: onWalkingBoundsChange)
+                onRoamingActivityChange: onRoamingActivityChange, onWalkingBoundsChange: onWalkingBoundsChange)
             .onReceive(updates.$state) { store.setAppUpdateBlocked($0.blocksGameplay) }
+            .onReceive(walkingDirection) { walkingRight = $0 }
     }
 }

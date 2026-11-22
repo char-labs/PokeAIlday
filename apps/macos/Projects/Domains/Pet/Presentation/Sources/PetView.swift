@@ -53,8 +53,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     let sprite: (String) -> NSImage?
     let menuIcon: (String) -> NSImage?
     let spriteMetrics: (String) -> SpriteDisplayMetrics?
+    let walkingRight: Bool?
     let onTopContentInsetChange: (CGFloat) -> Void
     let onWalkingEnabledChange: (Bool) -> Void
+    let onRoamingActivityChange: (Bool) -> Void
     let onWalkingBoundsChange: (CGRect?) -> Void
     let previewsMachineTypes: Bool
     @State var showsStatus = false
@@ -149,12 +151,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         sprite: @escaping (String) -> NSImage? = { _ in nil },
         spriteMetrics: @escaping (String) -> SpriteDisplayMetrics? = { _ in nil },
         menuIcon: @escaping (String) -> NSImage? = { _ in nil },
+        walkingRight: Bool? = nil,
         updateState: AppUpdateDisplayState = .init(),
         onCheckUpdates: @escaping (Bool) -> Void = { _ in },
         onInstallUpdate: @escaping () -> Void = {}, onOpenInstalledApp: @escaping () -> Void = {},
         onDismissUpdate: @escaping () -> Void = {}, onCancelUpdate: @escaping () -> Void = {},
         onTopContentInsetChange: @escaping (CGFloat) -> Void = { _ in },
         onWalkingEnabledChange: @escaping (Bool) -> Void = { _ in },
+        onRoamingActivityChange: @escaping (Bool) -> Void = { _ in },
         onWalkingBoundsChange: @escaping (CGRect?) -> Void = { _ in }
     ) {
         store = tokenUsageStore
@@ -164,8 +168,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         self.sprite = sprite
         self.menuIcon = menuIcon
         self.spriteMetrics = spriteMetrics
+        self.walkingRight = walkingRight
         self.onTopContentInsetChange = onTopContentInsetChange
         self.onWalkingEnabledChange = onWalkingEnabledChange
+        self.onRoamingActivityChange = onRoamingActivityChange
         self.onWalkingBoundsChange = onWalkingBoundsChange
         #if DEBUG
         previewsMachineTypes = CommandLine.arguments.contains("--preview-tm-types")
@@ -224,16 +230,16 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .onChange(of: showsStatus) { _, visible in
             if visible { onCheckUpdates(false) }
             if visible, selectedPartyID == nil { selectedPartyID = store.game.activeID }
+            // A hidden panel keeps the nearby trade going; showing it again returns to the trade screen.
+            if let center = store.tradeCenter, center.isOpen {
+                center.setHidden(!visible)
+                if visible, !updateState.blocksGameplay, !promptsTrainerSetup { destination = .trade; showsMainMenu = false }
+            }
             if !visible {
                 selectedPartyID = nil
                 partyBackSelected = false
                 postEvolutionLearnerID = nil
                 postponeEvolution()
-            }
-            // A hidden panel keeps the nearby trade going; showing it again returns to the trade screen.
-            if let center = store.tradeCenter, center.isOpen {
-                center.setHidden(!visible)
-                if visible, !updateState.blocksGameplay, !promptsTrainerSetup { destination = .trade; showsMainMenu = false }
             }
         }
     }
@@ -376,14 +382,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             showsMainMenu = true; showsPartySummary = false
             guard let pet = store.game.pokemon.first(where: { $0.id == route.targetId }) else { routeMessage = L10n.t("현재 파티에 없는 포켓몬이에요."); return }
             if pet.progression.pendingEvolution == nil { routeMessage = L10n.t("이미 처리된 진화 소식이에요.") }
+        case .trade:
+            destination = .trade
         case .learning:
             destination = .party; selectedPartyID = route.targetId; showsPartySummary = true
             guard let pet = store.game.pokemon.first(where: { $0.id == route.targetId }) else { routeMessage = L10n.t("현재 파티에 없는 포켓몬이에요."); return }
             if pet.learning?.pending.isEmpty == false {
                 deferredLearningID = nil
                 notificationLearningTarget = pet.id
-        case .trade:
-            destination = .trade
                 routeMessage = menuAttention.learningAfterBattle
             } else { routeMessage = L10n.t("이미 처리된 기술 학습 소식이에요.") }
         }

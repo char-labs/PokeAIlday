@@ -1,4 +1,5 @@
 import AppKit
+import PetDomain
 
 /// Desktop pet pixel art (sprite, name, EXP bar) is drawn in pet points and then zoomed. When one art pixel
 /// covers a fractional number of screen pixels, columns come out 4 and 5 pixels wide and the edges blur.
@@ -16,6 +17,18 @@ enum PetPixelGrid {
 
 /// The sprite, nameplate and alerts share one coordinate system before the user's zoom is applied.
 struct DesktopPetLayout {
+    static func mirrorsSprite(species: String, miniIcon: Bool, walkingRight: Bool?) -> Bool {
+        guard let walkingRight, let number = KantoSpecies.species(named: species)?.dexNumber else { return false }
+        // The first atlas frames for Metapod and Hitmonlee face right.
+        // Of their separate menu icons, only Metapod faces right.
+        let originalFacesRight = number == 11 || (!miniIcon && number == 106)
+        return walkingRight != originalFacesRight
+    }
+
+    static func mirrorColumns(_ columns: [CGPoint], imageWidth: CGFloat) -> [CGPoint] {
+        columns.reversed().map { CGPoint(x: imageWidth - 1 - $0.x, y: $0.y) }
+    }
+
     let mini: Bool
     let imageSize: CGSize
     let imageScale: CGFloat
