@@ -4,7 +4,10 @@
 Source: NARC a/0/8/9 (NarcId 89, loaded by overlay 71 TradeSequence). It is byte-identical to pokeplatinum's
 res/prebuilt/graphic/demo_trade.narc, whose decompiled src/cutscenes/trade_sequence/*.c gives the member use:
   0/1  affine 1024x1024 maps (send / receive): DS icon and the blue pillar, char 2, palette 3
-       (colours 16..47 are replaced per time of day from colour index 16 / 48 / 80)
+       (colours 16..47 are replaced per time of day from colour index 16 / 48 / 80).
+       The DS icon is redrawn as a MacBook-like laptop (`laptop`): this is a Mac app, so the trade leaves from and
+       arrives on a Mac. Same two colours; the display is centred where the sequence zooms
+       (the lower screen when sending, the upper one when receiving).
   4    ring map, char 5 (8bpp): the pixel's palette index is the ring's order from the centre
   15   sky and clouds 256x512, char 16, palette 17 (16 colours per time of day): rows 0..191 upper, 256..447 lower
   18   wormhole light pillar, char 19, palette 20
@@ -28,6 +31,30 @@ CACHE = ROOT / 'build/hgss-original-animations'
 OUT = ROOT / 'apps/macos/Projects/App/Resources/HGSSTradeArtwork'
 SOURCE = 'files/a/0/8/9'
 TIMES = ['day', 'evening', 'night']
+# The original console: both halves x 56..199, y 16..175; each screen is 60x48 at x 98, y 32 (upper) or 112 (lower).
+CONSOLE = (56, 16, 199, 175)
+
+
+def laptop(image, screen_top):
+    """Replaces the console with a MacBook-like laptop seen from the front: a thin-bezel display with a notch and
+    a slim base with the lid scoop. Flat, in the backdrop's two colours. The display is centred on the original
+    screen at `screen_top` and is larger than the 72x54 the sequence's closest zoom shows, so the zoom starts
+    inside it."""
+    from PIL import ImageDraw
+    backdrop, body = image.getpixel((0, 0)), image.getpixel((57, 60))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle(CONSOLE, fill=backdrop)
+    top = screen_top - 8                                                        # the display's lid
+    draw.rounded_rectangle((78, top, 177, top + 65), radius=5, fill=body)
+    draw.rounded_rectangle((81, top + 3, 174, top + 61), radius=2, fill=backdrop)
+    draw.rounded_rectangle((120, top + 3, 135, top + 6), radius=1, fill=body)   # notch
+    draw.rectangle((120, top + 3, 135, top + 4), fill=body)
+    base = top + 67                                                             # the base, wider than the lid
+    draw.rounded_rectangle((64, base, 191, base + 5), radius=2, fill=body)
+    draw.rectangle((64, base, 191, base + 2), fill=body)
+    draw.rounded_rectangle((114, base, 141, base + 2), radius=1, fill=backdrop)  # lid scoop
+    draw.rectangle((114, base, 141, base + 1), fill=backdrop)
+    return image
 
 
 def rgb(value):
@@ -184,7 +211,7 @@ def main():
             image = raster(member, 2, swapped, (0, 0, 256, 1024))
             backdrop = Image.new('RGBA', image.size, rgb(swapped[0]) + (255,))
             backdrop.alpha_composite(image)
-            images[f'{name}-{time}'] = backdrop
+            images[f'{name}-{time}'] = laptop(backdrop, 112 if member == 0 else 32)
         sky = colors(17)[16 * number:16 * number + 16]
         for name, top in (('sky-upper', 0), ('sky-lower', 256)):
             image = raster(15, 16, sky, (0, top, 256, top + 192))
@@ -236,7 +263,8 @@ def main():
         exported.append(dict(name=f'trade-{name}', size=list(image.size), origin=origins.get(name),
                              sha256=hashlib.sha256(target.read_bytes()).hexdigest()))
     (OUT / 'trade-artwork-manifest.json').write_text(json.dumps(dict(
-        source=f'pret/pokeheartgold@{PIN} {SOURCE} (identical to pret/pokeplatinum demo_trade.narc)', images=exported), indent=1) + '\n')
+        source=f'pret/pokeheartgold@{PIN} {SOURCE} (identical to pret/pokeplatinum demo_trade.narc); '
+               'tube-*: the DS icon is redrawn as a laptop by this script', images=exported), indent=1) + '\n')
     for item in exported:
         print(item['name'], item['size'], item['origin'] or '')
 
