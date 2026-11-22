@@ -65,7 +65,6 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         L10n.language = LanguagePreference.stored().resolved()
-        PetDisplayPreferences.resetPanelForLaunch()
         do {
             let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                 appropriateFor: nil, create: true)
@@ -84,6 +83,12 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
+        if AppRelocator.isOnReadOnlyVolume(Bundle.main.bundleURL),
+           !CommandLine.arguments.contains(AppRelocator.firstInstallLaunchArgument) {
+            presentDiskImageInstallation()
+            return
+        }
+        PetDisplayPreferences.resetPanelForLaunch()
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(showExistingPet),
             name: Self.existingPetNotification, object: nil)
         for name in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
@@ -168,6 +173,30 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.allowsWalking = UserDefaults.standard.bool(forKey: PetDisplayPreferences.walkingKey)
         panel.isRoamingActive = tokenUsageStore.isAgentActive
         panel.orderFrontRegardless()
+    }
+
+    private func presentDiskImageInstallation() {
+        let installed = AppRelocator.installedAppForFirstLaunch() != nil
+        let alert = NSAlert()
+        alert.messageText = L10n.t("응용 프로그램에서 PokeAIlday를 열어 주세요")
+        alert.informativeText = installed
+            ? L10n.t("이 Mac에 설치된 PokeAIlday가 있어요.")
+            : L10n.t("PokeAIlday를 응용 프로그램 폴더에 복사한 뒤 열 수 있어요.")
+        alert.addButton(withTitle: installed ? L10n.t("설치된 앱 열기") : L10n.t("응용 프로그램으로 옮기고 열기"))
+        alert.addButton(withTitle: L10n.t("Finder로 돌아가기")).keyEquivalent = "\u{1b}"
+        NSApp.activate()
+        if alert.runModal() == .alertFirstButtonReturn {
+            do {
+                try AppRelocator.openFromApplicationsAfterFirstLaunch()
+            } catch {
+                let failure = NSAlert()
+                failure.messageText = L10n.t("PokeAIlday 설치를 마치지 못했어요")
+                failure.informativeText = L10n.t("Finder에서 PokeAIlday를 응용 프로그램 폴더로 끌어 옮긴 뒤 열어 주세요. 이미 설치되어 있다면 그 앱을 열어 주세요.")
+                failure.addButton(withTitle: L10n.t("Finder로 돌아가기"))
+                failure.runModal()
+            }
+        }
+        NSApp.terminate(nil)
     }
 
     @objc private func showExistingPet() {

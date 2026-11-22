@@ -69,10 +69,6 @@ if [[ -f "$MANIFEST" ]]; then
 fi
 PACKAGED_APP="$STAGING_DIRECTORY/PokeAIlday.app"
 cp -R "$APP" "$PACKAGED_APP"
-cp "$REPOSITORY_ROOT/LICENSE" "$STAGING_DIRECTORY/"
-# Drag target: the app cannot update itself while it runs from the mounted DMG.
-ln -s /Applications "$STAGING_DIRECTORY/Applications"
-cp -R "$REPOSITORY_ROOT/licenses" "$STAGING_DIRECTORY/licenses"
 NOTICES_DIRECTORY="$PACKAGED_APP/Contents/Resources/Notices"
 mkdir -p "$NOTICES_DIRECTORY"
 cp "$REPOSITORY_ROOT/LICENSE" "$REPOSITORY_ROOT/THIRD_PARTY_NOTICES.md" "$NOTICES_DIRECTORY/"
@@ -85,14 +81,15 @@ if [[ -n "$NOTARY_PROFILE" ]]; then
     codesign --force --sign "$SIGNING_IDENTITY" --preserve-metadata=entitlements "${PACKAGE_SIGNING_FLAGS[@]}" "$item"
   done
 fi
+swift "$SCRIPT_DIRECTORY/render-dmg-background.swift" "$PACKAGED_APP/Contents/Resources" \
+  "$PACKAGED_APP/Contents/Resources/InstallBackground.tiff"
 codesign --force --sign "$SIGNING_IDENTITY" --preserve-metadata=entitlements "${PACKAGE_SIGNING_FLAGS[@]}" "$PACKAGED_APP"
 codesign --verify --deep --strict "$PACKAGED_APP"
-hdiutil create \
-  -volname PokeAIlday \
-  -srcfolder "$STAGING_DIRECTORY" \
-  -ov \
-  -format UDZO \
-  "$DMG_PATH"
+# dmgbuild writes the Finder layout on headless build hosts as well as desktop Macs.
+python3 -m venv "$STAGING_DIRECTORY/dmg-tooling"
+"$STAGING_DIRECTORY/dmg-tooling/bin/pip" --disable-pip-version-check install \
+  "dmgbuild==1.6.5" "ds_store==1.3.1" "mac_alias==2.2.2"
+"$STAGING_DIRECTORY/dmg-tooling/bin/python" "$SCRIPT_DIRECTORY/dmg-layout.py" "$PACKAGED_APP" PokeAIlday "$DMG_PATH"
 
 if [[ -n "$NOTARY_PROFILE" ]]; then
   codesign --force --sign "$SIGNING_IDENTITY" --timestamp "$DMG_PATH"

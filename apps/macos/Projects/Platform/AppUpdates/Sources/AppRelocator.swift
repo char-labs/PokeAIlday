@@ -36,10 +36,41 @@ public struct AppRelocation: Sendable {
 }
 
 public enum AppRelocator {
+    public static let firstInstallLaunchArgument = "--opened-after-dmg-install"
+
     /// Same test as Sparkle's `SUHost.isRunningOnReadOnlyVolume`: a mounted DMG or a translocated copy.
     public static func isOnReadOnlyVolume(_ url: URL) -> Bool {
         var info = statfs()
         return statfs(url.path, &info) == 0 && info.f_flags & UInt32(MNT_RDONLY) != 0
+    }
+
+    public static func installedAppForFirstLaunch(from bundle: URL = Bundle.main.bundleURL) -> URL? {
+        firstLaunchCandidate(from: bundle)?.url
+    }
+
+    public static func openFromApplicationsAfterFirstLaunch(bundle: URL = Bundle.main.bundleURL) throws {
+        let destination = try firstLaunchDestination(from: bundle)
+        try relaunch(at: destination, arguments: [firstInstallLaunchArgument])
+    }
+
+    private static func firstLaunchCandidate(from bundle: URL, folders: [URL] = applicationsFolders,
+                                             verify: (URL) -> Bool = hasSignatureOfRunningApp) -> AppRelocation.InstalledApp? {
+        folders.compactMap {
+            verifiedInstalledApp(at: $0.appendingPathComponent(bundle.lastPathComponent), from: bundle,
+                                 minimumBuild: 0, requiresNewerBuild: false, verify: verify)
+        }.max { $0.build < $1.build }
+    }
+
+    static func firstLaunchDestination(from bundle: URL, folders: [URL] = applicationsFolders,
+                                       installFolder: URL = destinationFolder(),
+                                       verify: (URL) -> Bool = hasSignatureOfRunningApp) throws -> URL {
+        if let existing = firstLaunchCandidate(from: bundle, folders: folders, verify: verify) { return existing.url }
+        return try install(bundle: bundle, into: installFolder, forFirstLaunch: true, verify: verify)
+    }
+
+    private static var applicationsFolders: [URL] {
+        [URL(fileURLWithPath: "/Applications", isDirectory: true),
+         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications", isDirectory: true)]
     }
 
     static func destinationFolder(fileManager: FileManager = .default) -> URL {
@@ -50,21 +81,23 @@ public enum AppRelocator {
 
     /// Never replaces a different app or a newer build, and leaves the destination untouched unless the staged
     /// copy carries the same signature as the running app.
-    static func install(bundle: URL, into folder: URL = destinationFolder(),
+    static func install(bundle: URL, into folder: URL = destinationFolder(), forFirstLaunch: Bool = false,
                         verify: (URL) -> Bool = hasSignatureOfRunningApp) throws -> URL {
         let fileManager = FileManager.default
         try? fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
         let destination = folder.appendingPathComponent(bundle.lastPathComponent)
         let exists = fileManager.fileExists(atPath: destination.path)
         if exists {
-            guard let ours = identity(of: bundle), let theirs = identity(of: destination),
+            guard !forFirstLaunch, let ours = identity(of: bundle), let theirs = identity(of: destination),
                   ours.id == theirs.id, theirs.build <= ours.build else { throw AppRelocationFailure.existingNewer }
         }
         let staged = folder.appendingPathComponent(".\(bundle.lastPathComponent).moving-\(UUID().uuidString)")
         defer { try? fileManager.removeItem(at: staged) }
         do { try fileManager.copyItem(at: bundle, to: staged) } catch { throw AppRelocationFailure.copy }
-        // The copy inherits the DMG's quarantine flag; without clearing it macOS would translocate the copy again.
-        run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", staged.path])
+        if !forFirstLaunch {
+            // Sparkle's existing update handoff uses a relocated copy of the running app.
+            run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", staged.path])
+        }
         guard verify(staged) else { throw AppRelocationFailure.signature }
         do {
             if exists { _ = try fileManager.replaceItemAt(destination, withItemAt: staged) }
@@ -74,10 +107,8 @@ public enum AppRelocator {
     }
 
     static func installedUpdate(from bundle: URL, minimumBuild: Int64,
-                                folders: [URL] = [
-                                    URL(fileURLWithPath: "/Applications", isDirectory: true),
-                                    FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications", isDirectory: true)
-                                ], verify: (URL) -> Bool = hasSignatureOfRunningApp) -> AppRelocation.InstalledApp? {
+                                folders: [URL] = applicationsFolders,
+                                verify: (URL) -> Bool = hasSignatureOfRunningApp) -> AppRelocation.InstalledApp? {
         folders.compactMap { folder in
             verifiedInstalledApp(at: folder.appendingPathComponent(bundle.lastPathComponent),
                                  from: bundle, minimumBuild: minimumBuild, verify: verify)
@@ -92,10 +123,10 @@ public enum AppRelocator {
         try schedule(verified.url)
     }
 
-    private static func verifiedInstalledApp(at url: URL, from bundle: URL, minimumBuild: Int64,
+    private static func verifiedInstalledApp(at url: URL, from bundle: URL, minimumBuild: Int64, requiresNewerBuild: Bool = true,
                                              verify: (URL) -> Bool) -> AppRelocation.InstalledApp? {
         guard let ours = identity(of: bundle), let candidate = identity(of: url),
-              candidate.id == ours.id, candidate.build > ours.build, candidate.build >= minimumBuild,
+              candidate.id == ours.id, candidate.build >= minimumBuild, !requiresNewerBuild || candidate.build > ours.build,
               let version = candidate.version, !version.isEmpty, !isOnReadOnlyVolume(url), verify(url) else { return nil }
         return .init(url: url, version: version, build: candidate.build)
     }
@@ -119,8 +150,14 @@ public enum AppRelocator {
 
     /// The single-instance lock belongs to this process, so the copy is opened only once this process is gone.
     static func relaunch(at destination: URL) throws {
-        let script = #"while /bin/kill -0 "$0" 2>/dev/null; do /bin/sleep 0.2; done; /usr/bin/open -n -a "$1""#
-        guard run("/bin/sh", ["-c", script, "\(ProcessInfo.processInfo.processIdentifier)", destination.path], wait: false) else {
+        try relaunch(at: destination, arguments: [])
+    }
+
+    private static func relaunch(at destination: URL, arguments: [String]) throws {
+        let script = #"while /bin/kill -0 "$0" 2>/dev/null; do /bin/sleep 0.2; done; app="$1"; shift; /usr/bin/open -n -a "$app" "$@""#
+        let launchOptions = arguments.isEmpty ? [] : ["--args"] + arguments
+        guard run("/bin/sh", ["-c", script, "\(ProcessInfo.processInfo.processIdentifier)", destination.path] + launchOptions,
+                  wait: false) else {
             throw AppRelocationFailure.launch
         }
     }

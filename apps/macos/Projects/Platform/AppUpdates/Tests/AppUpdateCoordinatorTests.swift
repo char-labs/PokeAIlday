@@ -290,6 +290,17 @@ struct AppUpdateCoordinatorTests {
         let installed = try AppRelocator.install(bundle: source, into: target, verify: { _ in true })
         #expect(build(installed) == "14")
         let older = try app("old", id: "pet", build: "13")
+        let initialTarget = root.appendingPathComponent("initial-apps")
+        let firstInstall = try AppRelocator.firstLaunchDestination(from: source, folders: [], installFolder: initialTarget, verify: { _ in true })
+        #expect(build(firstInstall) == "14")
+        let reopened = try AppRelocator.firstLaunchDestination(from: older, folders: [initialTarget],
+                                                               installFolder: initialTarget, verify: { _ in true })
+        #expect(reopened.path == firstInstall.path)
+        #expect(throws: AppRelocationFailure.existingNewer) {
+            try AppRelocator.firstLaunchDestination(from: older, folders: [initialTarget],
+                                                    installFolder: initialTarget, verify: { _ in false })
+        }
+        #expect(build(firstInstall) == "14")
         #expect(throws: AppRelocationFailure.existingNewer) { try AppRelocator.install(bundle: older, into: target, verify: { _ in true }) }
         let other = try app("other", id: "another", build: "20")
         #expect(throws: AppRelocationFailure.existingNewer) { try AppRelocator.install(bundle: other, into: target, verify: { _ in true }) }
