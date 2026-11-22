@@ -1,18 +1,18 @@
 {
-  "version": "0.2.6",
-  "build": 28,
+  "version": "0.2.7",
+  "build": 29,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "교환 장면에서 포켓몬이 Mac에서 나가고 Mac으로 들어옵니다. 0.2.5에서 생긴 근처 교환도 그대로 쓸 수 있습니다. 같은 Wi‑Fi의 트레이너와 메뉴의 교환에서 포켓몬을 바꿀 수 있습니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
-    "en": "In the trade scene, Pokémon now leave from a Mac and arrive on a Mac. Nearby trades from 0.2.5 work as before: trade Pokémon with a Trainer on the same Wi‑Fi from Trade in the menu. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    "ko": "새 DMG 설치 화면에서 화살표를 따라 앱을 응용 프로그램으로 옮겨요. DMG에서 바로 열면 설치를 안내해요. 앱 업데이트 화면의 버튼과 하단 테두리 사이 간격을 조정했어요.",
+    "en": "The new DMG guides you to drag PokeAIlday into Applications. Opening the app from the disk image shows installation instructions. The update buttons now sit a little lower, with room above the bottom edge."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.6/pokeAIlday.dmg",
-    "bytes": 42161640,
-    "sha256": "78f78eb479e02ad0df2586c6b1075c04df106d1d666d952969f2dc8be3545a4d",
-    "edSignature": "4gBorE3g5AedwcClvE+ZMrFpHA0D+N2Oh5XsyIC0vjpXXoIrPAX49NAYXCoTmiHZQujOF8I9Q6W27ZfRlOFNAQ=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.7/pokeAIlday.dmg",
+    "bytes": 25079945,
+    "sha256": "3c29f413f5424b3522c7042d119fea5f4993bd4654772b4d589032decf84523e",
+    "edSignature": "EsDn4ojlM/KfTpz2fMHU9u86yuHTj0L/boVvEWkngNNnMEMQS2zIOReXh2ujzlsAkqe3RuICxeztvGEKMgoICw=="
   }
 }
