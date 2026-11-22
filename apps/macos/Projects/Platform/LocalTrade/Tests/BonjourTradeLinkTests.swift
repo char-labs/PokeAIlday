@@ -32,9 +32,9 @@ struct BonjourTradeLinkTests {
         guest.connect(to: .hostPort(host: "127.0.0.1", port: port))
 
         let pokemon = GamePokemon(species: "Squirtle", level: 5)
-        guest.send(.request(lyra)); guest.send(.offer(pokemon)); guest.send(.confirm)
+        guest.send(.request(lyra, session: lyra.id)); guest.send(.offer(pokemon)); guest.send(.confirm)
         #expect(try await waitUntil { hostHeard.count == 3 })
-        #expect(hostHeard == [.request(lyra), .offer(pokemon), .confirm])
+        #expect(hostHeard == [.request(lyra, session: lyra.id), .offer(pokemon), .confirm])
         host.send(.accept(gold)); host.send(.cancel)
         #expect(try await waitUntil { guestHeard.count == 2 })
         #expect(guestHeard == [.accept(gold), .cancel])
@@ -54,8 +54,8 @@ struct BonjourTradeLinkTests {
         // Neither list shows the Mac's own trainer.
         #expect(!guestSees.contains(lyra) && !hostSees.contains(gold))
         guest.connect(to: gold)
-        guest.send(.request(lyra))
-        #expect(try await waitUntil { heard == [.request(lyra)] })
+        guest.send(.request(lyra, session: lyra.id))
+        #expect(try await waitUntil { heard == [.request(lyra, session: lyra.id)] })
     }
 
     @Test func closingOneSideTellsTheOther() async throws {

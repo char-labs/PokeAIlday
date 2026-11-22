@@ -230,6 +230,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 postEvolutionLearnerID = nil
                 postponeEvolution()
             }
+            // A hidden panel keeps the nearby trade going; showing it again returns to the trade screen.
+            if let center = store.tradeCenter, center.isOpen {
+                center.setHidden(!visible)
+                if visible, !updateState.blocksGameplay, !promptsTrainerSetup { destination = .trade; showsMainMenu = false }
+            }
         }
     }
 
@@ -377,6 +382,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             if pet.learning?.pending.isEmpty == false {
                 deferredLearningID = nil
                 notificationLearningTarget = pet.id
+        case .trade:
+            destination = .trade
                 routeMessage = menuAttention.learningAfterBattle
             } else { routeMessage = L10n.t("이미 처리된 기술 학습 소식이에요.") }
         }

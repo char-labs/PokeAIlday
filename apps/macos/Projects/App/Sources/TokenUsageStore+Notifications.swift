@@ -30,7 +30,7 @@ extension TokenUsageStore {
         switch gameNotifications.permission {
         case .allowed: notificationStatus = gameNotifications.error ?? L10n.t("알림이 켜져 있습니다")
         case .denied: notificationStatus = L10n.t("알림이 꺼져 있습니다. 시스템 설정에서 허용해 주세요.")
-        case .notDetermined: notificationStatus = L10n.t("알림을 허용하면 모험 소식을 받을 수 있어요.")
+        case .notDetermined: notificationStatus = gameNotifications.error ?? L10n.t("알림을 허용하면 모험 소식을 받을 수 있어요.")
         }
     }
 

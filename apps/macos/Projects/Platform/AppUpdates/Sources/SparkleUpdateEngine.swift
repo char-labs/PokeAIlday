@@ -45,14 +45,14 @@ final class SparkleUpdateEngine: NSObject, AppUpdateEngine, SPUUserDriver, SPUUp
             if state.stage == .installing { showReady(toInstallAndRelaunch: reply) }
             else { reply(.install) }
         }
-        catch { callbacks?.failed(error.localizedDescription); reply(.dismiss) }
+        catch { callbacks?.failed(updateFailureText(error)); reply(.dismiss) }
     }
     func showUpdateReleaseNotes(with downloadData: SPUDownloadData) {}
     func showUpdateReleaseNotesFailedToDownloadWithError(_ error: Error) {}
     func showUpdateNotFoundWithError(_ error: Error, acknowledgement: @escaping () -> Void) {
         callbacks?.failed(L10n.t("피드에 요청한 업데이트가 없습니다. 배포 정보를 다시 확인해 주세요.")); acknowledgement()
     }
-    func showUpdaterError(_ error: Error, acknowledgement: @escaping () -> Void) { callbacks?.failed(error.localizedDescription); acknowledgement() }
+    func showUpdaterError(_ error: Error, acknowledgement: @escaping () -> Void) { callbacks?.failed(updateFailureText(error)); acknowledgement() }
     func showDownloadInitiated(cancellation: @escaping () -> Void) {
         if cancelRequested { cancellation() } else { self.cancellation = cancellation; callbacks?.progress(0, nil) }
     }
@@ -72,7 +72,7 @@ final class SparkleUpdateEngine: NSObject, AppUpdateEngine, SPUUserDriver, SPUUp
                 guard let callbacks else { throw AppUpdateFailure.localSaveFailed }
                 try await callbacks.prepare(); reply(.install)
             } catch {
-                callbacks?.failed(error.localizedDescription)
+                callbacks?.failed(updateFailureText(error))
                 reply(.skip)
             }
         }

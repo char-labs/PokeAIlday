@@ -776,7 +776,7 @@ struct HGSSVisualAuditTests {
         gold.link.other = lyra.link; lyra.link.other = gold.link
         gold.center.open(); lyra.center.open()
         func screen(_ player: TradeCenterTests.Player) -> some View {
-            HGSSTradeScreen(center: player.center, game: player.game, icon: { _ in AnyView(Circle().fill(HGSS.ink.opacity(0.25))) }, sprite: { _ in nil }, onClose: {})
+            HGSSTradeScreen(center: player.center, game: player.game, icon: { _, size in AnyView(Circle().fill(HGSS.ink.opacity(0.25)).frame(width: size, height: size)) }, sprite: { _ in nil }, onClose: {})
                 .environment(\.hgssAssetBundle, bundle)
         }
         let list = try render(screen(gold), name: "trade-list")
@@ -793,6 +793,23 @@ struct HGSSVisualAuditTests {
         #expect(gold.game.pokemon[3].name == "Haunter" && lyra.game.pokemon[1].name == "Gyarados")
         gold.center.finishTrade(); gold.center.close(); lyra.center.close()
         try render(screen(gold), name: "trade-empty")
+        // What the screen says when the network or the other side lets the trade down.
+        gold.game.acceptEvolution(of: gold.game.pokemon[3].id)
+        gold.center.open()
+        gold.link.onStatus?(.permissionDenied)
+        try render(screen(gold), name: "trade-permission")
+        gold.link.onStatus?(.unavailable)
+        try render(screen(gold), name: "trade-offline")
+        gold.link.onStatus?(.searching)
+        lyra.center.open(); lyra.savesFail = true
+        gold.center.request(try #require(lyra.game.tradeTrainer))
+        lyra.center.accept()
+        #expect(gold.center.offer(gold.game.pokemon[0].id) == nil)
+        #expect(lyra.center.offer(lyra.game.pokemon[0].id) == nil)
+        gold.center.confirm(); lyra.center.confirm()
+        #expect(gold.center.session?.phase == .ended(.failed(.peerFailed)) && gold.game.pokemon[0].name == "Squirtle")
+        try render(screen(gold), name: "trade-undone")
+        gold.center.close(); lyra.center.close()
     }
 
     /// The HGSS trade sequence: one frame from each phase, on both screens, with the exported artwork.

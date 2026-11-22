@@ -44,6 +44,13 @@ public struct PokemonStorage: Codable, Equatable, Sendable {
         return nil
     }
 
+    /// Takes the Pokémon out of whichever box holds it.
+    mutating func remove(_ id: UUID) {
+        for box in boxes.indices {
+            if let slot = boxes[box].slots.firstIndex(where: { $0?.id == id }) { boxes[box].slots[slot] = nil }
+        }
+    }
+
     var isWellFormed: Bool {
         boxes.count == Self.boxCount && (0..<Self.boxCount).contains(currentBox)
             && boxes.allSatisfy { $0.slots.count == Self.slotsPerBox && ($0.name?.count ?? 0) <= Self.nameLimit

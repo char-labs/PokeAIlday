@@ -172,7 +172,8 @@ extension PetView {
 
     @ViewBuilder var trainerCardContent: some View {
         if destination == .trade, !promptsTrainerSetup, store.game.trainer != nil, let center = store.tradeCenter {
-            HGSSTradeScreen(center: center, game: store.game, icon: { AnyView(menuIconView($0, size: 64)) }, sprite: sprite,
+            HGSSTradeScreen(center: center, game: store.game, icon: { AnyView(menuIconView($0, size: $1)) }, sprite: sprite,
+                isPanelVisible: { showsStatus },
                 onClose: { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true })
         } else if let trainer = store.game.trainer, !editsTrainer {
             HGSSTrainerCardScreen(game: store.game, trainer: trainer, onEdit: { editsTrainer = true },

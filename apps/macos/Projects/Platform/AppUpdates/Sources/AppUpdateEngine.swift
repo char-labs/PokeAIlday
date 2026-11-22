@@ -1,4 +1,14 @@
 import Foundation
+import os
+import PetDomain
+
+/// What the update screen says for an error. Our own failures explain themselves; a system or Sparkle error
+/// goes to the local log and the player gets a plain sentence instead of its code or English text.
+func updateFailureText(_ error: Error) -> String {
+    if let own = error as? AppUpdateFailure { return own.localizedDescription }
+    Logger(subsystem: "com.pokeailday.macos", category: "updates").error("update failed: \(String(describing: error), privacy: .public)")
+    return L10n.t("업데이트하지 못했어요. 잠시 뒤 다시 시도해 주세요.")
+}
 import PetDomain
 
 @MainActor

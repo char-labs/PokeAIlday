@@ -271,6 +271,11 @@ extension PetView {
             partyBackSelected = false
             bagRecoveryOnly = false
             if store.game.pokemon.isEmpty { openStarterSelection() }
+            else if store.tradeCenter?.isOpen == true {
+                // The nearby trade went on while the panel was hidden: come back to it, not to the menu.
+                destination = .trade
+                showsMainMenu = false
+            }
             else if !store.localBattleSteps.isEmpty {
                 destination = .battle
                 showsMainMenu = false

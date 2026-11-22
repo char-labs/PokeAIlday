@@ -151,7 +151,7 @@ public final class AppUpdateCoordinator: ObservableObject {
                     guard let self, let prepare = self.prepareForInstallation else { throw AppUpdateFailure.localSaveFailed }
                     self.state.stage = .preparing; try await prepare(); self.state.stage = .installing
                 }, failed: { [weak self] message in self?.failed(message) }))
-        } catch { failed(error.localizedDescription) }
+        } catch { failed(updateFailureText(error)) }
     }
     /// The moved copy finishes the update its read-only original was asked for. One attempt, then the flag is gone.
     private func resumeAfterRelocation() {
@@ -187,7 +187,7 @@ public final class AppUpdateCoordinator: ObservableObject {
                 }
                 self.state.relocationFailure = reason?.rawValue ?? "save"
                 self.failed(reason == .existingNewer ? L10n.t("응용 프로그램 폴더에 다른 PokeAIlday가 이미 있어요. 그 앱을 실행해 주세요.")
-                    : reason == nil ? error.localizedDescription
+                    : reason == nil ? updateFailureText(error)
                     : L10n.t("앱을 옮기지 못했어요. Finder에서 PokeAIlday를 응용 프로그램 폴더로 끌어 옮겨 주세요."))
             }
         }

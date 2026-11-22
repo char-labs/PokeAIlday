@@ -10,6 +10,11 @@ public struct PendingEvolution: Codable, Equatable, Sendable {
         self.targetSpeciesName = targetSpeciesName
         self.level = level
     }
+
+    /// Kadabra, Machoke, Graveler and Haunter reach their last stage only by trade.
+    public var isByTrade: Bool {
+        KantoSpecies.species(named: sourceSpeciesName)?.tradeEvolution?.name == targetSpeciesName
+    }
 }
 
 public enum PetProgressionEvent: Equatable, Sendable {

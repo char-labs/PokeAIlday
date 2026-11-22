@@ -137,6 +137,8 @@ struct HGSSEvolutionScreen: View {
     /// Bumped by the host for its confirm and cancel keys.
     let confirmSignal: Int
     let cancelSignal: Int
+    /// False for a trade evolution, which the original does not let the player stop.
+    var allowsCancel = true
     let onCommit: () -> Void
     let onFinish: (_ evolved: Bool) -> Void
     @Environment(\.hgssAssetBundle) private var bundle
@@ -168,7 +170,7 @@ struct HGSSEvolutionScreen: View {
     private var openingReleased: Bool { openingConfirmed || cancelTick != nil }
     private var waitsToStart: Bool { !openingReleased && tick == timeline.introEndFrame }
     private var waitsForConfirm: Bool { cancelTick == nil && closeTick == nil && tick >= timeline.endFrame }
-    private var canCancel: Bool { cancelTick == nil && timeline.cancelFrame(requestedAt: tick) != nil }
+    private var canCancel: Bool { allowsCancel && cancelTick == nil && timeline.cancelFrame(requestedAt: tick) != nil }
 
     var body: some View {
         let frame = timeline.frame(at: tick, cancelledAt: cancelTick, closedAt: closeTick)

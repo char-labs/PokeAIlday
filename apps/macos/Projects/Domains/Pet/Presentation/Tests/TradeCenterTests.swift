@@ -9,6 +9,9 @@ final class PairedTradeLink: TradeLink {
     var onPeers: (([TradeTrainer]) -> Void)?
     var onMessage: ((TradeMessage) -> Void)?
     var onDisconnect: (() -> Void)?
+    var onStatus: ((TradeLinkStatus) -> Void)?
+    /// Lines this side loses on the way out, as a network would.
+    var drops: (TradeMessage) -> Bool = { _ in false }
     weak var other: PairedTradeLink?
     private(set) var trainer: TradeTrainer?
     private var connected = false
@@ -19,7 +22,7 @@ final class PairedTradeLink: TradeLink {
     }
     func stop() { disconnect(); trainer = nil; other?.announce() }
     func connect(to peer: TradeTrainer) { connected = true; other?.connected = true }
-    func send(_ message: TradeMessage) { if connected { other?.onMessage?(message) } }
+    func send(_ message: TradeMessage) { if connected, !drops(message) { other?.onMessage?(message) } }
     func disconnect() {
         guard connected else { return }
         connected = false
@@ -34,10 +37,17 @@ struct TradeCenterTests {
         var game: TrainerGame
         var savesFail = false
         let link = PairedTradeLink()
-        lazy var center = TradeCenter(link: link, game: { [unowned self] in self.game }, commit: { [unowned self] id, received in
-            guard !self.savesFail else { return .busy }
-            return self.game.trade(giving: id, receiving: received)
-        })
+        var timing = TradeCenter.Timing()
+        var notices: [String] = []
+        lazy var center: TradeCenter = {
+            let center = TradeCenter(link: link, timing: timing, game: { [unowned self] in self.game }, apply: { [unowned self] _, change in
+                guard !self.savesFail else { return false }
+                change(&self.game)
+                return true
+            })
+            center.onAttention = { [unowned self] _, text in self.notices.append(text) }
+            return center
+        }()
         init(_ name: String, starter: String, seed: UInt64) {
             game = TrainerGame()
             game.setTrainer(name: name, appearance: .male)
@@ -45,8 +55,9 @@ struct TradeCenterTests {
         }
     }
 
-    private func pair() -> (Player, Player) {
+    private func pair(timing: TradeCenter.Timing = .init()) -> (Player, Player) {
         let gold = Player("Gold", starter: "Squirtle", seed: 1), lyra = Player("Lyra", starter: "Charmander", seed: 2)
+        gold.timing = timing; lyra.timing = timing
         gold.link.other = lyra.link; lyra.link.other = gold.link
         gold.center.open(); lyra.center.open()
         return (gold, lyra)
@@ -116,9 +127,9 @@ struct TradeCenterTests {
 
         gold.center.request(lyraCard)
         lyra.center.accept()
-        #expect(gold.center.offer(try #require(gold.game.activeID)) == nil)
+        #expect(gold.center.offer(gold.game.activeID ?? UUID()) == nil)
         lyra.center.cancel()
-        #expect(gold.center.session?.phase == .ended(.cancelled))
+        #expect(gold.center.session?.phase == .ended(.peerCancelled))
         #expect(gold.game == before.0 && lyra.game == before.1)
     }
 
@@ -131,7 +142,7 @@ struct TradeCenterTests {
         forged.hp = forged.maxHP + 500
         lyra.link.send(.offer(forged))
         #expect(gold.center.session?.phase == .ended(.failed(.illegalPokemon)))
-        #expect(lyra.center.session?.phase == .ended(.cancelled))
+        #expect(lyra.center.session?.phase == .ended(.peerCancelled))
         #expect(gold.game.pokemon.map(\.name) == ["Squirtle"])
     }
 
@@ -140,12 +151,126 @@ struct TradeCenterTests {
         gold.savesFail = true
         gold.center.request(try #require(lyra.game.tradeTrainer))
         lyra.center.accept()
-        #expect(gold.center.offer(try #require(gold.game.activeID)) == nil)
-        #expect(lyra.center.offer(try #require(lyra.game.activeID)) == nil)
+        #expect(gold.center.offer(gold.game.activeID ?? UUID()) == nil)
+        #expect(lyra.center.offer(lyra.game.activeID ?? UUID()) == nil)
         lyra.center.confirm()
         gold.center.confirm()
         #expect(gold.center.completed == nil && gold.center.session?.phase == .ended(.failed(.busy)))
         #expect(gold.game.pokemon.map(\.name) == ["Squirtle"])
+        // Lyra had already saved her half: it is taken back, so nothing was copied or lost.
+        #expect(lyra.center.completed == nil && lyra.center.session?.phase == .ended(.failed(.peerFailed)))
+        #expect(lyra.game.pokemon.map(\.name) == ["Charmander"])
+    }
+
+    private func confirmedPair(timing: TradeCenter.Timing = .init(), beforeLastConfirm: (Player, Player) -> Void = { _, _ in }) throws -> (Player, Player) {
+        let (gold, lyra) = pair(timing: timing)
+        gold.center.request(try #require(lyra.game.tradeTrainer))
+        lyra.center.accept()
+        #expect(gold.center.offer(gold.game.activeID ?? UUID()) == nil)
+        #expect(lyra.center.offer(lyra.game.activeID ?? UUID()) == nil)
+        gold.center.confirm()
+        beforeLastConfirm(gold, lyra)
+        lyra.center.confirm()
+        return (gold, lyra)
+    }
+
+    /// The trade plays only once both saved. If the other side's "saved" line is lost, the trade still stands.
+    @Test func aLostSavedLineDoesNotHoldTheTrade() async throws {
+        var timing = TradeCenter.Timing(); timing.commit = .milliseconds(30)
+        let (gold, lyra) = try confirmedPair(timing: timing) { gold, _ in gold.link.drops = { $0 == .committed } }
+        #expect(gold.center.completed != nil)
+        #expect(lyra.center.completed == nil && lyra.center.isSaving && lyra.game.pokemon.map(\.name) == ["Squirtle"])
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(lyra.center.completed != nil && lyra.game.pokemon.map(\.name) == ["Squirtle"])
+    }
+
+    @Test func aConnectionLostAfterBothConfirmedLeavesTheTradeInPlace() throws {
+        let (gold, lyra) = try confirmedPair { gold, _ in gold.link.drops = { $0 == .committed } }
+        #expect(lyra.center.isSaving)
+        gold.link.disconnect()
+        #expect(lyra.center.completed != nil && gold.game.pokemon.map(\.name) == ["Charmander"])
+    }
+
+    /// Cancelling while the other side's confirmation is on its way: the side that saved takes it back.
+    @Test func aCancelThatCrossesTheLastConfirmationUndoesTheSwap() throws {
+        let (gold, lyra) = pair()
+        gold.center.request(try #require(lyra.game.tradeTrainer))
+        lyra.center.accept()
+        #expect(gold.center.offer(gold.game.activeID ?? UUID()) == nil)
+        #expect(lyra.center.offer(lyra.game.activeID ?? UUID()) == nil)
+        gold.center.confirm()
+        // Lyra confirms, but Gold has cancelled before her line arrives.
+        lyra.link.drops = { $0 == .confirm || $0 == .committed }
+        lyra.center.confirm()
+        lyra.link.drops = { _ in false }
+        #expect(lyra.game.pokemon.map(\.name) == ["Squirtle"] && lyra.center.isSaving)
+        gold.center.cancel()
+        #expect(lyra.center.session?.phase == .ended(.failed(.peerFailed)))
+        #expect(lyra.game.pokemon.map(\.name) == ["Charmander"] && gold.game.pokemon.map(\.name) == ["Squirtle"])
+    }
+
+    /// The failure the two Macs cannot see at the time: one saved, the other's "could not save" never arrived.
+    /// The save remembers the trade, and meeting that trainer again takes it back.
+    @Test func aTradeSavedOnOneSideOnlyIsTakenBackWhenTheTwoMeetAgain() async throws {
+        var timing = TradeCenter.Timing(); timing.commit = .milliseconds(30)
+        let (gold, lyra) = try confirmedPair(timing: timing) { gold, _ in gold.savesFail = true; gold.link.drops = { $0 == .cancel } }
+        try await Task.sleep(for: .milliseconds(200))
+        // Lyra believes the trade stands; Gold never saved it.
+        #expect(lyra.center.completed != nil && lyra.game.pokemon.map(\.name) == ["Squirtle"] && gold.game.pokemon.map(\.name) == ["Squirtle"])
+        #expect(lyra.game.unsettledTrade?.given.name == "Charmander" && gold.game.unsettledTrade == nil)
+        lyra.center.finishTrade(); gold.center.dismissEnding()
+        gold.center.close(); lyra.center.close()
+        gold.savesFail = false; gold.link.drops = { _ in false }
+        gold.center.open(); lyra.center.open()
+        #expect(lyra.game.pokemon.map(\.name) == ["Charmander"] && lyra.game.unsettledTrade == nil && lyra.center.notice != nil)
+        #expect(gold.game.pokemon.map(\.name) == ["Squirtle"] && lyra.center.session == nil && gold.center.session == nil)
+    }
+
+    /// Both saved but one never heard so: asking settles it without changing anything.
+    @Test func aTradeBothSavedIsOnlyMarkedSettledWhenTheTwoMeetAgain() async throws {
+        var timing = TradeCenter.Timing(); timing.commit = .milliseconds(30)
+        let (gold, lyra) = try confirmedPair(timing: timing) { gold, _ in gold.link.drops = { $0 == .committed } }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(lyra.game.unsettledTrade != nil && gold.game.unsettledTrade == nil)
+        gold.center.finishTrade(); lyra.center.finishTrade()
+        gold.center.close(); lyra.center.close()
+        gold.link.drops = { _ in false }
+        gold.center.open(); lyra.center.open()
+        #expect(lyra.game.unsettledTrade == nil && lyra.center.notice == nil)
+        #expect(lyra.game.pokemon.map(\.name) == ["Squirtle"] && gold.game.pokemon.map(\.name) == ["Charmander"])
+    }
+
+    @Test func aHiddenPanelKeepsTheTradeAndReportsWhatTheOtherTrainerDoes() throws {
+        let (gold, lyra) = pair()
+        lyra.center.setHidden(true)
+        gold.center.request(try #require(lyra.game.tradeTrainer))
+        #expect(lyra.center.isOpen && lyra.center.session?.phase == .incoming && lyra.center.needsScreen)
+        #expect(lyra.notices.count == 1)
+        lyra.center.open()
+        #expect(!lyra.center.isHidden)
+        lyra.center.accept()
+        gold.center.setHidden(true)
+        #expect(lyra.center.offer(lyra.game.activeID ?? UUID()) == nil)
+        #expect(gold.center.session?.theirOffer?.name == "Charmander" && gold.notices.count == 1)
+        gold.center.setHidden(false)
+        #expect(gold.center.offer(gold.game.activeID ?? UUID()) == nil)
+        gold.center.confirm()
+        gold.center.setHidden(true)
+        lyra.center.confirm()
+        #expect(gold.center.completed != nil && gold.notices.count == 2 && lyra.notices.count == 1)
+    }
+
+    @Test func anUnansweredRequestIsWithdrawnAndAnIdleHiddenScreenStops() async throws {
+        var timing = TradeCenter.Timing(); timing.answer = .milliseconds(30); timing.hiddenIdle = .milliseconds(30)
+        let (gold, lyra) = pair(timing: timing)
+        gold.center.request(try #require(lyra.game.tradeTrainer))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(gold.center.session?.phase == .ended(.timedOut))
+        #expect(lyra.center.session?.phase == .ended(.peerCancelled))
+        gold.center.dismissEnding(); lyra.center.dismissEnding()
+        lyra.center.setHidden(true)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!lyra.center.isOpen && gold.center.peers.isEmpty)
     }
 
     @Test func closingTheScreenEndsTheOtherSidesSession() throws {
@@ -154,14 +279,14 @@ struct TradeCenterTests {
         lyra.center.accept()
         gold.center.close()
         #expect(!gold.center.isOpen && gold.center.session == nil)
-        #expect(lyra.center.session?.phase == .ended(.cancelled))
+        #expect(lyra.center.session?.phase == .ended(.peerCancelled))
         #expect(lyra.center.peers.isEmpty)
     }
 
     @Test func withoutATrainerCardTheScreenStaysClosed() {
         let link = PairedTradeLink()
         var game = TrainerGame(); game.chooseLocalStarter("Squirtle", seed: 1)
-        let center = TradeCenter(link: link, game: { game }, commit: { _, _ in nil })
+        let center = TradeCenter(link: link, game: { game }, apply: { _, _ in true })
         center.open()
         #expect(!center.isOpen && link.trainer == nil)
     }

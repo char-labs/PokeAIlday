@@ -29,6 +29,8 @@ public struct TradeTrainer: Codable, Equatable, Sendable, Identifiable {
 /// Why a nearby trade cannot happen (spec 2026-11-22-local-network-trade).
 public enum TradeRejection: Error, Equatable, Sendable {
     case noTrainerCard, busy, notInParty, lastHealthy, illegalPokemon, alreadyOwned
+    /// The other side could not save the trade, so this side took it back.
+    case peerFailed
 
     public var message: String {
         switch self {
@@ -38,6 +40,7 @@ public enum TradeRejection: Error, Equatable, Sendable {
         case .lastHealthy: L10n.t("싸울 수 있는 포켓몬이 없어져요!")
         case .illegalPokemon: L10n.t("이 포켓몬은 받을 수 없어요.")
         case .alreadyOwned: L10n.t("이미 가지고 있는 포켓몬이에요.")
+        case .peerFailed: L10n.t("상대가 교환을 마치지 못해 원래대로 되돌렸어요.")
         }
     }
 }
@@ -80,16 +83,70 @@ extension TrainerGame {
 
     /// Gives one party Pokémon and puts the received one in its slot. Kadabra, Machoke, Graveler and Haunter
     /// arrive waiting to evolve; the evolution scene plays when the menu is next shown.
+    /// With `record`, the same save remembers the trade until the other side is known to have saved it too.
     @discardableResult
-    public mutating func trade(giving id: UUID, receiving received: GamePokemon) -> TradeRejection? {
+    public mutating func trade(giving id: UUID, receiving received: GamePokemon, record: (id: UUID, peer: UUID)? = nil) -> TradeRejection? {
         if let rejection = tradeRejection(giving: id, receiving: received) { return rejection }
         guard let index = pokemon.firstIndex(where: { $0.id == id }) else { return .notInParty }
+        let given = pokemon[index]
         var arrived = received
         arrived.progression.arriveByTrade()
         pokemon[index] = arrived
         if let dex = KantoSpecies.species(named: received.name)?.dexNumber, !caughtSpecies.contains(dex) { caughtSpecies.append(dex) }
+        if let record {
+            unsettledTrade = TradeRecord(id: record.id, peer: record.peer, given: given, receivedID: received.id)
+            recentTradeIDs = Array((recentTradeIDs + [record.id]).suffix(Self.tradeHistoryLimit))
+        }
         return nil
     }
+
+    public static let tradeHistoryLimit = 16
+
+    /// The other side saved the trade too: nothing is left to check.
+    public mutating func settleTrade(_ id: UUID) {
+        if unsettledTrade?.id == id { unsettledTrade = nil }
+    }
+
+    /// The other side never saved the trade: what was received goes, wherever it is now, and what was given comes
+    /// back as it left (its old party slot, else the party's end, else the first free box slot).
+    /// Returns false, changing nothing, when there is no such trade or no room for the Pokémon.
+    @discardableResult
+    public mutating func undoTrade(_ id: UUID) -> Bool {
+        guard let record = unsettledTrade, record.id == id, battle == nil, !serverAuthority else { return false }
+        var next = self
+        let slot = next.pokemon.firstIndex { $0.id == record.receivedID }
+        next.storage.remove(record.receivedID)
+        let owned = (next.pokemon + next.storage.allPokemon).contains { $0.id == record.given.id }
+        if let slot { next.pokemon[slot] = record.given }
+        else if owned {}
+        else if next.pokemon.count < Self.maximumPokemonCount { next.pokemon.append(record.given) }
+        else if let free = next.storage.firstEmptySlot(from: next.storage.currentBox) { next.storage.boxes[free.box].slots[free.slot] = record.given }
+        else { return false }
+        next.unsettledTrade = nil
+        next.recentTradeIDs.removeAll { $0 == id }
+        self = next
+        return true
+    }
+}
+
+/// A nearby trade as the save remembers it while the other side's result is unknown.
+public struct TradeRecord: Codable, Equatable, Sendable {
+    /// The session's ID, the same on both Macs.
+    public let id: UUID
+    /// The other trainer's ID.
+    public let peer: UUID
+    /// The Pokémon given, exactly as it left.
+    public let given: GamePokemon
+    public let receivedID: UUID
+}
+
+/// Whether nearby trainers can be looked for at all.
+public enum TradeLinkStatus: Equatable, Sendable {
+    case searching
+    /// macOS refused local network access for this app.
+    case permissionDenied
+    /// No usable network, or the service could not start.
+    case unavailable
 }
 
 /// The link to nearby Macs. Platform/LocalTrade implements it over Bonjour; tests pair two in memory.
@@ -100,6 +157,7 @@ public protocol TradeLink: AnyObject {
     var onMessage: ((TradeMessage) -> Void)? { get set }
     /// The connection to the current peer ended.
     var onDisconnect: (() -> Void)? { get set }
+    var onStatus: ((TradeLinkStatus) -> Void)? { get set }
     /// Advertises this trainer and looks for others until `stop()`.
     func start(as trainer: TradeTrainer)
     func stop()
@@ -111,13 +169,18 @@ public protocol TradeLink: AnyObject {
 
 /// One line of the nearby-trade conversation between two Macs.
 public enum TradeMessage: Codable, Equatable, Sendable {
-    /// Sent by the trainer who picked the other from the list.
-    case request(TradeTrainer)
+    /// Sent by the trainer who picked the other from the list, with the ID both sides file the trade under.
+    case request(TradeTrainer, session: UUID)
     case accept(TradeTrainer)
     case decline
     /// The Pokémon put up for trade; sending another replaces it and clears both confirmations.
     case offer(GamePokemon)
     case confirm
+    /// This side saved the swap. A `cancel` in its place means it could not, and the other side takes theirs back.
+    case committed
+    /// "Did this trade get saved on your side?" Asked when a trainer with an unsettled trade is met again.
+    case unsettled(UUID)
+    case outcome(UUID, saved: Bool)
     /// Ends the session from any step.
     case cancel
 }
@@ -135,17 +198,22 @@ public struct TradeSession: Equatable, Sendable {
         case ended(Ending)
     }
 
-    public enum Ending: Equatable, Sendable { case declined, cancelled, disconnected, failed(TradeRejection) }
+    public enum Ending: Equatable, Sendable { case declined, cancelled, peerCancelled, disconnected, timedOut, failed(TradeRejection) }
 
+    public let id: UUID
     public let peer: TradeTrainer
     public private(set) var phase: Phase
     public private(set) var myOffer: GamePokemon?
     public private(set) var theirOffer: GamePokemon?
     public private(set) var iConfirmed = false
     public private(set) var theyConfirmed = false
+    /// The other side saved the swap (or went silent after both confirmed, which counts as saved).
+    public private(set) var theyCommitted = false
+    /// `theyCommitted` was assumed after silence, not heard.
+    public private(set) var commitUnheard = false
 
-    public init(requesting peer: TradeTrainer) { self.peer = peer; phase = .requesting }
-    public init(incomingFrom peer: TradeTrainer) { self.peer = peer; phase = .incoming }
+    public init(requesting peer: TradeTrainer, id: UUID = UUID()) { self.id = id; self.peer = peer; phase = .requesting }
+    public init(incomingFrom peer: TradeTrainer, id: UUID) { self.id = id; self.peer = peer; phase = .incoming }
 
     public var canConfirm: Bool { phase == .choosing && myOffer != nil && theirOffer != nil && !iConfirmed }
 
@@ -182,7 +250,13 @@ public struct TradeSession: Equatable, Sendable {
 
     /// Also ends a settled session whose trade could not be saved.
     public mutating func fail(_ rejection: TradeRejection) { phase = .ended(.failed(rejection)) }
-    public mutating func disconnect() { if !isOver { phase = .ended(.disconnected) } }
+    public mutating func disconnect() { if !isOver { phase = .ended(.disconnected) } else if phase == .settled, !theyCommitted { theyCommitted = true; commitUnheard = true } }
+    /// No answer to the request in time.
+    public mutating func timeOut() { if phase == .requesting { phase = .ended(.timedOut) } }
+    /// Both confirmed but the other side's result never came: the trade stands.
+    public mutating func assumeCommitted() { if phase == .settled, !theyCommitted { theyCommitted = true; commitUnheard = true } }
+    /// A `cancel` after both confirmed: the other side did not save, so a swap already saved here must be undone.
+    public var peerBackedOut: Bool { phase == .ended(.failed(.peerFailed)) }
 
     public var isOver: Bool {
         if case .ended = phase { return true }
@@ -196,7 +270,9 @@ public struct TradeSession: Equatable, Sendable {
         case (.decline, .requesting): phase = .ended(.declined)
         case (.offer(let pokemon), .choosing): theirOffer = pokemon; iConfirmed = false; theyConfirmed = false
         case (.confirm, .choosing) where myOffer != nil && theirOffer != nil: theyConfirmed = true; settleIfBothConfirmed()
-        case (.cancel, _) where !isOver: phase = .ended(.cancelled)
+        case (.committed, .settled): theyCommitted = true
+        case (.cancel, .settled) where !theyCommitted: phase = .ended(.failed(.peerFailed))
+        case (.cancel, _) where !isOver: phase = .ended(.peerCancelled)
         default: break
         }
     }

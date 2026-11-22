@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import os
 import PetDomain
 
 @MainActor
@@ -13,6 +14,7 @@ public final class GameNotificationCoordinator: ObservableObject {
     @Published public private(set) var permission: GameNotificationPermission = .notDetermined
     @Published public private(set) var error: String?
     public var onOpen: ((GameNotificationRoute) -> Void)?
+    private static let log = Logger(subsystem: "com.pokeailday.macos", category: "notifications")
     private let transport: GameNotificationTransport
     private let defaults: UserDefaults
     private var account: UUID?
@@ -34,8 +36,9 @@ public final class GameNotificationCoordinator: ObservableObject {
         if requestIfNeeded && permission == .notDetermined {
             do { _ = try await transport.requestPermission(); permission = await transport.permission() }
             catch {
-                let reason = error as NSError
-                self.error = L10n.t("알림 권한 요청에 실패했습니다. ({domain}: {code})", ["domain": "\(reason.domain)", "code": "\(reason.code)"])
+                // The system's reason stays in the local log; the player gets what to do about it.
+                Self.log.error("notification permission request failed: \(String(describing: error), privacy: .public)")
+                self.error = L10n.t("알림을 켜지 못했어요. 시스템 설정의 알림에서 PokeAIlday를 허용해 주세요.")
             }
         }
     }
@@ -79,6 +82,12 @@ public final class GameNotificationCoordinator: ObservableObject {
         await send(eventKey: "encounter-\(id)", route: .init(id: opaqueID(for: "encounter-\(id)"), kind: .encounter, accountId: accountId, targetId: id),
             title: L10n.t("풀숲에서 바스락…!"), body: L10n.t("야생 포켓몬이 나타났어요! 누가 찾아왔는지 확인해 볼까요?"))
         if ledger.seen.contains("encounter-\(id)"), unsentEncounter == id { unsentEncounter = nil }
+    }
+    /// A nearby trade needs the player while the panel is hidden. Each event is announced once.
+    public func trade(peer: UUID, title: String, body: String, accountId: UUID) async {
+        switchAccount(accountId)
+        let key = "trade-\(UUID())"
+        await send(eventKey: key, route: .init(id: opaqueID(for: key), kind: .trade, accountId: accountId, targetId: peer), title: title, body: body)
     }
     public func invitations(_ values: [BattleInvitation], accountId: UUID) async {
         switchAccount(accountId)

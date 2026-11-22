@@ -23,6 +23,10 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var trainer: TrainerProfile?
     /// When the first Pokémon was chosen; nil for saves from before the Trainer Card.
     public internal(set) var adventureStartedAt: Date?
+    /// A nearby trade saved here whose other half is not known to be saved (spec 2026-11-22-local-network-trade).
+    public internal(set) var unsettledTrade: TradeRecord?
+    /// The last nearby trades saved here, newest last; answers a trainer asking whether a trade went through.
+    public internal(set) var recentTradeIDs: [UUID] = []
     public internal(set) var activeID: UUID?
     public internal(set) var money = 5_000 {
         didSet {
@@ -409,6 +413,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         defer { pokemon[index].resumeTemporaryBattleForm(suspended) }
         let previousMaximum = pokemon[index].maxHP
         _ = pokemon[index].progression.acceptPendingEvolution()
+        // The original registers the evolved species (Pokedex_Capture in evolution.c).
+        if let dex = KantoSpecies.species(named: pokemon[index].name)?.dexNumber, !caughtSpecies.contains(dex) { caughtSpecies.append(dex) }
         if !serverAuthority { pokemon[index].reconcileLocalMoves() }
         if pokemon[index].hp > 0 {
             pokemon[index].hp += max(0, pokemon[index].maxHP - previousMaximum)
@@ -422,7 +428,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
 
     public mutating func cancelEvolution(of id: UUID? = nil) {
         guard let index = pokemon.firstIndex(where: { $0.id == id ?? activeID }) else { return }
-        guard pokemon[index].progression.pendingEvolution != nil else { return }
+        // A trade evolution cannot be stopped, as in the original (no B-cancel flag for EVO_CLASS_BY_TRADE).
+        guard let pending = pokemon[index].progression.pendingEvolution, !pending.isByTrade else { return }
         _ = pokemon[index].progression.cancelPendingEvolution()
         message = L10n.t("진화를 멈췄습니다.")
     }

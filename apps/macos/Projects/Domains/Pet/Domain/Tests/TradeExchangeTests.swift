@@ -38,7 +38,12 @@ struct TradeExchangeTests {
             #expect(gold.pokemon[0].progression.pendingEvolution
                 == PendingEvolution(sourceSpeciesName: source, targetSpeciesName: target, level: 30))
             #expect(gold.pendingEvolutionPokemonID == traded.id)
+            // As in the original, a trade evolution cannot be stopped and the new species is registered.
+            gold.cancelEvolution(of: traded.id)
+            #expect(gold.pendingEvolutionPokemonID == traded.id)
             gold.acceptEvolution(of: traded.id)
+            let targetDex = try #require(KantoSpecies.species(named: target)).dexNumber
+            #expect(gold.caughtSpecies.contains(targetDex))
             #expect(gold.pokemon[0].name == target && gold.pokemon[0].id == traded.id)
             #expect(gold.pokemon[0].progression.profile.level == 30)
             #expect(LocalGameSaveStore.isLegal(gold))
@@ -104,7 +109,7 @@ struct TradeExchangeTests {
     @Test func bothSidesMustConfirmTheSamePairAndAChangedOfferClearsTheConfirmations() throws {
         let gold = adventure("Gold", starter: "Squirtle", seed: 1), lyra = adventure("Lyra", starter: "Charmander", seed: 2)
         let goldCard = try #require(gold.tradeTrainer), lyraCard = try #require(lyra.tradeTrainer)
-        var asker = TradeSession(requesting: lyraCard), answerer = TradeSession(incomingFrom: goldCard)
+        var asker = TradeSession(requesting: lyraCard), answerer = TradeSession(incomingFrom: goldCard, id: UUID())
         let squirtle = try #require(gold.active), charmander = try #require(lyra.active)
         #expect(asker.offer(squirtle) == nil)
         asker.receive(try sent(answerer.accept(as: lyraCard)))
@@ -128,14 +133,14 @@ struct TradeExchangeTests {
     @Test func declineCancelAndDisconnectEndTheSessionWithoutSettling() throws {
         let gold = adventure("Gold", starter: "Squirtle", seed: 1), lyra = adventure("Lyra", starter: "Charmander", seed: 2)
         let goldCard = try #require(gold.tradeTrainer), lyraCard = try #require(lyra.tradeTrainer)
-        var asker = TradeSession(requesting: lyraCard), answerer = TradeSession(incomingFrom: goldCard)
+        var asker = TradeSession(requesting: lyraCard), answerer = TradeSession(incomingFrom: goldCard, id: UUID())
         asker.receive(try sent(answerer.decline()))
         #expect(asker.phase == .ended(.declined) && answerer.phase == .ended(.declined))
 
-        asker = TradeSession(requesting: lyraCard); answerer = TradeSession(incomingFrom: goldCard)
+        asker = TradeSession(requesting: lyraCard); answerer = TradeSession(incomingFrom: goldCard, id: UUID())
         asker.receive(try sent(answerer.accept(as: lyraCard)))
         answerer.receive(try sent(asker.cancel()))
-        #expect(answerer.phase == .ended(.cancelled))
+        #expect(answerer.phase == .ended(.peerCancelled))
         asker = TradeSession(requesting: lyraCard)
         asker.disconnect()
         #expect(asker.phase == .ended(.disconnected))
@@ -149,8 +154,53 @@ struct TradeExchangeTests {
         let gold = adventure("Gold", starter: "Squirtle", seed: 1)
         let card = try #require(gold.tradeTrainer)
         let squirtle = try #require(gold.active)
-        for message in [TradeMessage.request(card), .accept(card), .decline, .offer(squirtle), .confirm, .cancel] {
+        for message in [TradeMessage.request(card, session: card.id), .accept(card), .decline, .offer(squirtle), .confirm, .committed, .unsettled(card.id), .outcome(card.id, saved: true), .cancel] {
             #expect(try JSONDecoder().decode(TradeMessage.self, from: JSONEncoder().encode(message)) == message)
         }
+    }
+
+    @Test func aRecordedTradeIsSettledOrTakenBackExactly() throws {
+        var gold = adventure("Gold", starter: "Squirtle", seed: 1)
+        let before = gold
+        let lead = try #require(gold.activeID)
+        let haunter = GamePokemon(species: "Haunter", level: 30)
+        let trade = UUID(), peer = UUID()
+        let rejection = gold.trade(giving: lead, receiving: haunter, record: (trade, peer))
+        #expect(rejection == nil && gold.unsettledTrade?.given == before.pokemon[0] && gold.recentTradeIDs == [trade])
+        // The record travels with the save.
+        let decoded = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(gold))
+        #expect(decoded.unsettledTrade == gold.unsettledTrade && decoded.recentTradeIDs == [trade] && LocalGameSaveStore.isLegal(decoded))
+        var settled = gold
+        settled.settleTrade(trade)
+        #expect(settled.unsettledTrade == nil && settled.recentTradeIDs == [trade] && settled.pokemon[0].name == "Haunter")
+        // Taken back after the received Pokémon evolved and moved to a box: it goes, the given one returns.
+        gold.acceptEvolution(of: haunter.id)
+        gold.pokemon.append(GamePokemon(species: "Pidgey", level: 5))
+        let moved = gold.pokemon.remove(at: 0)
+        gold.storage.boxes[0].slots[3] = moved
+        let wrong = gold.undoTrade(UUID()), undone = gold.undoTrade(trade), again = gold.undoTrade(trade)
+        #expect(!wrong && undone && !again)
+        #expect(gold.pokemon.map(\.name) == ["Pidgey", "Squirtle"] && gold.storage.allPokemon.isEmpty)
+        #expect(gold.pokemon[1] == before.pokemon[0] && gold.unsettledTrade == nil && gold.recentTradeIDs.isEmpty)
+        #expect(LocalGameSaveStore.isLegal(gold))
+    }
+
+    @Test func afterBothConfirmedACancelMeansTheOtherSideDidNotSave() throws {
+        let gold = try #require(adventure("Gold", starter: "Squirtle", seed: 1).tradeTrainer)
+        var session = TradeSession(requesting: gold)
+        session.receive(.accept(gold))
+        _ = session.offer(GamePokemon(species: "Abra", level: 5)); session.receive(.offer(GamePokemon(species: "Pidgey", level: 5)))
+        session.receive(.confirm); _ = session.confirm()
+        #expect(session.phase == .settled && !session.theyCommitted)
+        var saved = session, failed = session, silent = session
+        saved.receive(.committed); saved.receive(.cancel)
+        #expect(saved.phase == .settled && saved.theyCommitted)
+        failed.receive(.cancel)
+        #expect(failed.peerBackedOut)
+        silent.disconnect()
+        #expect(silent.phase == .settled && silent.theyCommitted)
+        var waiting = TradeSession(requesting: gold)
+        waiting.timeOut()
+        #expect(waiting.phase == .ended(.timedOut))
     }
 }

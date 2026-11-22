@@ -82,6 +82,8 @@ public struct LocalGameSaveStore {
             && game.inventory.isWithinLimits
             && (0...60).contains(game.localDesktopXP) && (0..<60).contains(game.localDesktopSeconds)
             && pets.allSatisfy(isLegal)
+            && (game.unsettledTrade.map { isLegal($0.given) && !owned.contains(where: { $0.id == game.unsettledTrade?.given.id }) } ?? true)
+            && game.recentTradeIDs.count <= TrainerGame.tradeHistoryLimit
     }
 
     static func isLegal(_ pet: GamePokemon) -> Bool {

@@ -1,9 +1,11 @@
+import dnssd
 import Foundation
 import Network
 import PetDomain
 
 /// Nearby trade over the local network: Bonjour to advertise and find trainers, one TCP connection for the trade.
 /// Messages are JSON with a 4-byte big-endian length prefix. No pairing code or encryption yet (spec 2026-11-22).
+/// A peer that vanishes without closing (Wi‑Fi off, lid closed) is noticed by TCP keepalive within about ten seconds.
 @MainActor
 public final class BonjourTradeLink: TradeLink {
     public static let serviceType = "_pokeailday-trade._tcp"
@@ -13,6 +15,9 @@ public final class BonjourTradeLink: TradeLink {
     public var onPeers: (([TradeTrainer]) -> Void)?
     public var onMessage: ((TradeMessage) -> Void)?
     public var onDisconnect: (() -> Void)?
+    public var onStatus: ((TradeLinkStatus) -> Void)?
+    /// A connection that is not ready by then is given up.
+    static let connectTimeout: Duration = .seconds(10)
 
     private var trainer: TradeTrainer?
     private var listener: NWListener?
@@ -30,9 +35,14 @@ public final class BonjourTradeLink: TradeLink {
     public func start(as trainer: TradeTrainer) {
         stop()
         self.trainer = trainer
-        let parameters = NWParameters.tcp
-        parameters.includePeerToPeer = true
-        guard let listener = try? NWListener(using: parameters) else { return }
+        let parameters = Self.parameters()
+        guard let listener = try? NWListener(using: parameters) else { onStatus?(.unavailable); return }
+        listener.stateUpdateHandler = { [weak self] state in
+            Task { @MainActor in
+                guard let self, self.listener === listener else { return }
+                if case .failed = state { self.onStatus?(.unavailable) }
+            }
+        }
         if advertises {
             // The TXT record lets the list show a trainer before any connection is made.
             let record = NWTXTRecord(["id": trainer.id.uuidString, "name": trainer.name, "look": trainer.appearance.rawValue])
@@ -47,6 +57,16 @@ public final class BonjourTradeLink: TradeLink {
         let browser = NWBrowser(for: .bonjourWithTXTRecord(type: Self.serviceType, domain: nil), using: parameters)
         browser.browseResultsChangedHandler = { [weak self] results, _ in
             Task { @MainActor in self?.update(results) }
+        }
+        browser.stateUpdateHandler = { [weak self] state in
+            Task { @MainActor in
+                guard let self, self.browser === browser else { return }
+                switch state {
+                case .ready: self.onStatus?(.searching)
+                case .waiting(let error), .failed(let error): self.onStatus?(Self.status(for: error))
+                default: break
+                }
+            }
         }
         browser.start(queue: .main)
         self.browser = browser
@@ -66,9 +86,23 @@ public final class BonjourTradeLink: TradeLink {
     }
 
     func connect(to endpoint: NWEndpoint) {
-        let parameters = NWParameters.tcp
+        adopt(NWConnection(to: endpoint, using: Self.parameters()))
+    }
+
+    /// TCP with keepalive: 5 s idle, then 3 probes 2 s apart, so a silent peer ends the session instead of hanging it.
+    static func parameters() -> NWParameters {
+        let tcp = NWProtocolTCP.Options()
+        tcp.enableKeepalive = true
+        tcp.keepaliveIdle = 5; tcp.keepaliveInterval = 2; tcp.keepaliveCount = 3
+        let parameters = NWParameters(tls: nil, tcp: tcp)
         parameters.includePeerToPeer = true
-        adopt(NWConnection(to: endpoint, using: parameters))
+        return parameters
+    }
+
+    /// Browsing reports a refused local network permission as a DNS-SD policy error.
+    static func status(for error: NWError) -> TradeLinkStatus {
+        if case .dns(let code) = error, code == DNSServiceErrorType(kDNSServiceErr_PolicyDenied) { return .permissionDenied }
+        return .unavailable
     }
 
     public func send(_ message: TradeMessage) {
@@ -117,6 +151,11 @@ public final class BonjourTradeLink: TradeLink {
         }
         candidate.start(queue: .main)
         receive(on: candidate)
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.connectTimeout)
+            guard let self, self.connection === candidate, candidate.state != .ready else { return }
+            self.drop(candidate)
+        }
     }
 
     private func receive(on connection: NWConnection) {

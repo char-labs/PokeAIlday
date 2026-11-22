@@ -3,7 +3,10 @@ import Observation
 import PetDomain
 
 /// Runs a nearby trade for the trade screen: who is around, the session with one of them, and the settled swap.
-/// The link carries messages; `commit` applies the swap to the save and reports why it could not.
+/// The link carries messages; `apply` changes the save and reports whether the change is on disk.
+///
+/// The trade belongs to the trade screen, not to the panel: hiding the panel keeps the link and the session
+/// (`setHidden`), and only leaving the screen ends them (`close`).
 @MainActor
 @Observable
 public final class TradeCenter {
@@ -13,52 +16,101 @@ public final class TradeCenter {
         public let received: GamePokemon
     }
 
+    /// How long each wait may last before the trade moves on without the other side.
+    public struct Timing: Sendable {
+        /// An unanswered request, on both sides.
+        public var answer: Duration = .seconds(60)
+        /// The other side's "saved" line after both confirmed.
+        public var commit: Duration = .seconds(5)
+        /// Advertising with the panel hidden and no session.
+        public var hiddenIdle: Duration = .seconds(600)
+        public init() {}
+    }
+
     public private(set) var isOpen = false
+    public private(set) var isHidden = false
+    public private(set) var status: TradeLinkStatus = .searching
     public private(set) var peers: [TradeTrainer] = []
     public private(set) var session: TradeSession?
-    /// Set once the swap is saved; the screen plays the trade and then calls `finishTrade()`.
+    /// Set once both sides saved the swap; the screen plays the trade and then calls `finishTrade()`.
     public private(set) var completed: Completed?
+    /// Called while the panel is hidden and the other trainer did something the player should see.
+    @ObservationIgnored public var onAttention: ((_ peer: TradeTrainer, _ text: String) -> Void)?
+
+    /// A session or a finished trade waits on the trade screen.
+    public var needsScreen: Bool { session != nil || completed != nil }
+    /// Saved here; waiting to hear that the other side saved too.
+    public var isSaving: Bool { saved != nil }
+    /// Shown on the list after an earlier trade was taken back.
+    public private(set) var notice: String?
 
     @ObservationIgnored private let link: TradeLink
     @ObservationIgnored private let game: () -> TrainerGame
-    @ObservationIgnored private let commit: (UUID, GamePokemon) -> TradeRejection?
+    /// Changes the save; false when the change did not reach the disk (the game is then unchanged).
+    @ObservationIgnored private let apply: (_ command: String, _ change: (inout TrainerGame) -> Void) -> Bool
+    @ObservationIgnored private let timing: Timing
+    @ObservationIgnored private var saved: Completed?
+    @ObservationIgnored private var timer: Task<Void, Never>?
+    /// The trade being asked about over a connection opened only for that.
+    @ObservationIgnored private var asking: UUID?
 
-    public init(link: TradeLink, game: @escaping () -> TrainerGame, commit: @escaping (UUID, GamePokemon) -> TradeRejection?) {
+    public init(link: TradeLink, timing: Timing = Timing(), game: @escaping () -> TrainerGame,
+                apply: @escaping (_ command: String, _ change: (inout TrainerGame) -> Void) -> Bool) {
         self.link = link
+        self.timing = timing
         self.game = game
-        self.commit = commit
+        self.apply = apply
     }
 
     /// Starts advertising and looking for trainers. Does nothing without a Trainer Card.
     public func open() {
+        isHidden = false
         guard !isOpen, let me = game().tradeTrainer else { return }
-        link.onPeers = { [weak self] in self?.peers = $0 }
+        status = .searching
+        link.onPeers = { [weak self] in self?.peers = $0; self?.askAboutUnsettledTrade() }
         link.onMessage = { [weak self] in self?.receive($0) }
-        link.onDisconnect = { [weak self] in self?.session?.disconnect() }
-        link.start(as: me)
+        link.onDisconnect = { [weak self] in self?.peerDisconnected() }
+        link.onStatus = { [weak self] in self?.status = $0 }
         isOpen = true
+        link.start(as: me)
     }
 
+    /// The player left the trade screen: an unfinished session is cancelled. A swap already saved stays.
     public func close() {
+        timer?.cancel(); timer = nil
         if let message = session?.cancel() { link.send(message) }
         link.stop()
-        isOpen = false; peers = []; session = nil
+        isOpen = false; isHidden = false; peers = []; session = nil; saved = nil; completed = nil; asking = nil; notice = nil
+    }
+
+    /// The panel was hidden or shown again with the trade screen on it. Hidden, the trade goes on;
+    /// without a session it stops by itself after `Timing.hiddenIdle`.
+    public func setHidden(_ hidden: Bool) {
+        guard isOpen, isHidden != hidden else { return }
+        isHidden = hidden
+        if session == nil { hidden ? schedule(after: timing.hiddenIdle) { $0.close() } : cancelTimer() }
     }
 
     public func request(_ peer: TradeTrainer) {
         guard isOpen, session == nil, completed == nil, let me = game().tradeTrainer else { return }
-        session = TradeSession(requesting: peer)
+        if asking != nil { asking = nil; link.disconnect() }
+        notice = nil
+        let started = TradeSession(requesting: peer)
+        session = started
         link.connect(to: peer)
-        link.send(.request(me))
+        link.send(.request(me, session: started.id))
+        scheduleAnswerTimeout()
     }
 
     public func accept() {
         guard let me = game().tradeTrainer, let message = session?.accept(as: me) else { return }
+        cancelTimer()
         link.send(message)
     }
 
     public func decline() {
         guard let message = session?.decline() else { return }
+        cancelTimer()
         link.send(message)
     }
 
@@ -80,6 +132,7 @@ public final class TradeCenter {
 
     public func cancel() {
         guard let message = session?.cancel() else { return }
+        cancelTimer()
         link.send(message)
     }
 
@@ -88,6 +141,7 @@ public final class TradeCenter {
         guard case .ended = session?.phase else { return }
         link.disconnect()
         session = nil
+        if isHidden { setIdleTimer() }
     }
 
     public func finishTrade() {
@@ -96,11 +150,26 @@ public final class TradeCenter {
     }
 
     private func receive(_ message: TradeMessage) {
+        let before = session
         switch message {
-        case .request(let trainer):
+        case .unsettled(let id):
+            // Asked from the list, outside any session: answer from the save and let them hang up.
+            link.send(.outcome(id, saved: game().recentTradeIDs.contains(id)))
+            return
+        case .outcome(let id, let theySaved):
+            guard asking == id else { return }
+            asking = nil
+            link.disconnect()
+            if theySaved { _ = apply("trade-settle") { $0.settleTrade(id) } }
+            else if apply("trade-undo", { _ = $0.undoTrade(id) }), game().unsettledTrade == nil {
+                notice = L10n.t("지난 교환이 상대에게 저장되지 않아 원래대로 되돌렸어요.")
+            }
+            return
+        case .request(let trainer, let id):
             // Only one trade at a time; a request during one is answered for the player.
             guard session == nil, completed == nil else { link.send(.decline); return }
-            session = TradeSession(incomingFrom: trainer)
+            asking = nil
+            session = TradeSession(incomingFrom: trainer, id: id)
         case .offer(let pokemon):
             if let rejection = game().tradeRejection(receiving: pokemon) {
                 session?.fail(rejection)
@@ -111,17 +180,99 @@ public final class TradeCenter {
         default:
             session?.receive(message)
         }
+        if session?.phase != before?.phase, session?.phase != .requesting, session?.phase != .incoming { cancelTimer() }
         settleIfBothConfirmed()
+        if isHidden, session != before, completed == nil, let session, let text = Self.attention(for: session, after: before) {
+            onAttention?(session.peer, text)
+        }
+        // A request withdrawn while nobody was looking goes back to the list by itself.
+        if isHidden, before?.phase == .incoming, case .ended = session?.phase { dismissEnding() }
     }
 
+    private func peerDisconnected() {
+        asking = nil
+        session?.disconnect()
+        settleIfBothConfirmed()
+        if case .ended = session?.phase { cancelTimer() }
+    }
+
+    /// Both confirmed: save here, tell the other side, and play the trade once they saved too.
+    /// If they could not, the swap saved here is taken back.
     private func settleIfBothConfirmed() {
-        guard let settled = session, settled.phase == .settled, completed == nil,
-              let given = settled.myOffer, let received = settled.theirOffer else { return }
-        if let rejection = commit(given.id, received) {
-            session?.fail(rejection)
-            link.send(.cancel)
-        } else {
-            completed = Completed(peer: settled.peer, given: given, received: received)
+        guard let current = session else { return }
+        if current.peerBackedOut, saved != nil {
+            saved = nil
+            cancelTimer()
+            // If this cannot be saved now, the record stays and the trade is taken back when the two meet again.
+            _ = apply("trade-undo") { _ = $0.undoTrade(current.id) }
+            return
+        }
+        guard current.phase == .settled, completed == nil, let given = current.myOffer, let received = current.theirOffer else { return }
+        if saved == nil {
+            var rejection: TradeRejection?
+            let onDisk = apply("trade") { rejection = $0.trade(giving: given.id, receiving: received, record: (current.id, current.peer.id)) }
+            if let rejection = rejection ?? (onDisk ? nil : .busy) {
+                session?.fail(rejection)
+                link.send(.cancel)
+                return
+            }
+            saved = Completed(peer: current.peer, given: given, received: received)
+            link.send(.committed)
+            // A lost answer must not hold the trade that is already saved here.
+            schedule(after: timing.commit) { $0.session?.assumeCommitted(); $0.settleIfBothConfirmed() }
+        }
+        guard session?.theyCommitted == true, let saved else { return }
+        cancelTimer()
+        self.saved = nil
+        // Heard from the other side: nothing is left to check. Unheard, the record waits for the next meeting.
+        if session?.commitUnheard == false { _ = apply("trade-settle") { $0.settleTrade(current.id) } }
+        completed = saved
+        if isHidden { onAttention?(saved.peer, L10n.t("교환이 끝났어요! 펫을 눌러 확인해 보세요.")) }
+    }
+
+    static func attention(for session: TradeSession, after before: TradeSession?) -> String? {
+        let name = session.peer.name
+        switch session.phase {
+        case .incoming: return L10n.t("{name|이/가} 교환을 신청했어요.", ["name": name])
+        case .choosing where before?.phase == .requesting: return L10n.t("{name|이/가} 교환을 수락했어요.", ["name": name])
+        case .choosing where session.theyConfirmed && before?.theyConfirmed != true: return L10n.t("{name|이/가} 교환을 확인했어요.", ["name": name])
+        case .choosing where session.theirOffer != before?.theirOffer: return L10n.t("{name|이/가} 보낼 포켓몬을 골랐어요.", ["name": name])
+        case .ended(let ending) where before?.phase != session.phase: return HGSSTradeScreen.text(for: ending, peer: session.peer)
+        default: return nil
+        }
+    }
+
+    /// A trade saved here whose other half is unknown, and that trainer is on the list again: ask them.
+    private func askAboutUnsettledTrade() {
+        guard isOpen, session == nil, completed == nil, asking == nil, let record = game().unsettledTrade,
+              let peer = peers.first(where: { $0.id == record.peer }) else { return }
+        asking = record.id
+        link.connect(to: peer)
+        link.send(.unsettled(record.id))
+    }
+
+    // MARK: Waits
+
+    /// Only the asking side keeps time; the asked side hears the withdrawal as a cancel.
+    private func scheduleAnswerTimeout() {
+        schedule(after: timing.answer) { center in
+            guard center.session?.phase == .requesting else { return }
+            center.session?.timeOut()
+            center.link.send(.cancel)
+        }
+    }
+
+    private func setIdleTimer() { schedule(after: timing.hiddenIdle) { $0.close() } }
+    private func cancelTimer() { timer?.cancel(); timer = nil }
+
+    /// One wait at a time: each step of the trade has at most one thing it is waiting for.
+    private func schedule(after delay: Duration, _ action: @escaping (TradeCenter) -> Void) {
+        timer?.cancel()
+        timer = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, let self else { return }
+            self.timer = nil
+            action(self)
         }
     }
 }

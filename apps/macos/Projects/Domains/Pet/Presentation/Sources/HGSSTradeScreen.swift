@@ -48,8 +48,11 @@ struct HGSSTradeTrainerRow: View {
 struct HGSSTradeScreen: View {
     let center: TradeCenter
     let game: TrainerGame
-    let icon: (String) -> AnyView
+    /// The species icon drawn at the given side length; the party row and the offer box use different sizes.
+    let icon: (String, CGFloat) -> AnyView
     let sprite: (String) -> NSImage?
+    /// Whether the panel is on screen. A hidden panel keeps the trade; leaving this screen ends it.
+    var isPanelVisible: () -> Bool = { true }
     let onClose: () -> Void
     @State private var cursor = 0
     @State private var notice: String?
@@ -74,7 +77,7 @@ struct HGSSTradeScreen: View {
         }
         .environment(\.colorScheme, .light)
         .onAppear { center.open() }
-        .onDisappear { center.close() }
+        .onDisappear { if isPanelVisible() { center.close() } }
         .onChange(of: session?.phase) { _, _ in cursor = 0; notice = nil }
         .gameKeyboard(priority: 20, handle: handle)
     }
@@ -104,7 +107,9 @@ struct HGSSTradeScreen: View {
         switch ending {
         case .declined: L10n.t("{name|이/가} 교환을 거절했어요.", ["name": peer.name])
         case .cancelled: L10n.t("교환을 그만두었어요.")
-        case .disconnected: L10n.t("연결이 끊어졌어요.")
+        case .peerCancelled: L10n.t("{name|이/가} 교환을 그만두었어요.", ["name": peer.name])
+        case .disconnected: L10n.t("연결이 끊어졌어요.\n아무것도 바뀌지 않았어요.")
+        case .timedOut: L10n.t("답이 없어서 신청을 거두었어요.")
         case .failed(let rejection): rejection.message
         }
     }
@@ -121,7 +126,7 @@ struct HGSSTradeScreen: View {
             if let me = game.tradeTrainer {
                 HGSSTradeTrainerRow(trainer: me, caption: L10n.t("나")).frame(width: 496).offset(x: 8, y: 36)
             }
-            label(center.peers.isEmpty ? L10n.t("근처 트레이너를 찾고 있어요…") : L10n.t("근처 트레이너"))
+            label(!center.peers.isEmpty ? L10n.t("근처 트레이너") : center.status == .searching ? L10n.t("근처 트레이너를 찾고 있어요…") : "")
                 .offset(x: 12, y: 104)
             ForEach(Array(shown.enumerated()), id: \.element.id) { index, peer in
                 Button { center.request(peer) } label: {
@@ -132,7 +137,7 @@ struct HGSSTradeScreen: View {
                 .offset(x: 8, y: CGFloat(126 + 68 * index))
             }
             if center.peers.isEmpty {
-                Text(L10n.t("근처에 교환할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi에서 상대도 교환 화면을 열어야 해요."))
+                Text(Self.emptyText(for: center.status))
                     .hgssDialogue().hgssFit(lines: 3)
                     .frame(width: 448, alignment: .topLeading)
                     .padding(.horizontal, 16).padding(.vertical, 12)
@@ -140,11 +145,29 @@ struct HGSSTradeScreen: View {
                     .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
                     .offset(x: 16, y: 150)
             }
-            strip(text: center.peers.count > shown.count
+            strip(text: center.notice ?? (center.peers.count > shown.count
                     ? L10n.t("교환할 상대를 골라 주세요. (외 {count}명)", ["count": "\(center.peers.count - shown.count)"])
-                    : center.peers.isEmpty ? "" : L10n.t("교환할 상대를 골라 주세요."),
-                  buttons: [(L10n.t("돌아가기"), onClose)], firstIndex: shown.count)
+                    : center.peers.isEmpty ? "" : L10n.t("교환할 상대를 골라 주세요.")),
+                  buttons: lobbyButtons, firstIndex: shown.count)
         }
+    }
+
+    static func emptyText(for status: TradeLinkStatus) -> String {
+        switch status {
+        case .searching: L10n.t("근처에 교환할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi에서 상대도 교환 화면을 열어야 해요.")
+        case .permissionDenied: L10n.t("로컬 네트워크 접근이 꺼져 있어요.\n개인정보 보호 및 보안 > 로컬 네트워크에서 켜 주세요.")
+        case .unavailable: L10n.t("네트워크에 연결할 수 없어요.\nWi‑Fi 연결을 확인해 주세요.")
+        }
+    }
+
+    private var lobbyButtons: [(String, () -> Void)] {
+        let back = (L10n.t("돌아가기"), onClose)
+        guard center.status == .permissionDenied, center.peers.isEmpty else { return [back] }
+        return [(L10n.t("설정 열기"), Self.openLocalNetworkSettings), back]
+    }
+
+    static func openLocalNetworkSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_LocalNetwork") { NSWorkspace.shared.open(url) }
     }
 
     // MARK: Choosing
@@ -157,7 +180,7 @@ struct HGSSTradeScreen: View {
                 let offered = session.myOffer?.id == pokemon.id
                 Button { choose(pokemon) } label: {
                     HStack(spacing: 6) {
-                        icon(pokemon.name).frame(width: 40, height: 40)
+                        icon(pokemon.name, 40)
                         Text(PokemonDisplayName.name(of: pokemon)).hgssFit()
                         Spacer(minLength: 0)
                         Text("Lv.\(pokemon.progression.profile.level)")
@@ -180,12 +203,13 @@ struct HGSSTradeScreen: View {
             offerBox(L10n.t("나"), pokemon: session.myOffer, confirmed: session.iConfirmed).offset(x: 256, y: 36)
             offerBox(session.peer.name, pokemon: session.theirOffer, confirmed: session.theyConfirmed).offset(x: 256, y: 188)
             strip(text: notice ?? status(session),
-                  buttons: [(L10n.t("교환한다"), { if session.canConfirm { center.confirm() } }), (L10n.t("그만두기"), center.cancel)],
+                  buttons: session.phase == .settled ? [] : [(L10n.t("교환한다"), { if session.canConfirm { center.confirm() } }), (L10n.t("그만두기"), center.cancel)],
                   firstIndex: party.count, disabledFirst: !session.canConfirm)
         }
     }
 
     private func status(_ session: TradeSession) -> String {
+        if session.phase == .settled { return L10n.t("교환하고 있어요…") }
         if session.myOffer == nil { return L10n.t("보낼 포켓몬을 골라 주세요.") }
         if session.theirOffer == nil { return L10n.t("{name|이/가} 포켓몬을 고르고 있어요…", ["name": session.peer.name]) }
         if session.iConfirmed { return L10n.t("{name}의 확인을 기다리고 있어요…", ["name": session.peer.name]) }
@@ -212,7 +236,7 @@ struct HGSSTradeScreen: View {
             }
             .font(HGSS.font(HGSS.ds(8)))
             if let pokemon {
-                icon(pokemon.name).frame(width: 64, height: 64)
+                icon(pokemon.name, 64)
                 Text(PokemonDisplayName.name(of: pokemon)).font(HGSS.font(HGSS.ds(10))).hgssFit()
                 Text("Lv.\(pokemon.progression.profile.level)").font(HGSS.font(HGSS.ds(9)))
             } else {
@@ -289,13 +313,14 @@ struct HGSSTradeScreen: View {
         if center.completed != nil { return [finishTrade] }
         if game.tradeBlock != nil { return [onClose] }
         guard let session else {
-            return center.peers.prefix(Self.visiblePeers).map { peer in { center.request(peer) } } + [onClose]
+            return center.peers.prefix(Self.visiblePeers).map { peer in { center.request(peer) } } + lobbyButtons.map(\.1)
         }
         switch session.phase {
         case .requesting: return [center.cancel]
         case .incoming: return [center.accept, center.decline]
         case .ended: return [center.dismissEnding]
         case .choosing, .settled:
+            if session.phase == .settled { return [{}] }
             return game.pokemon.map { pokemon in { choose(pokemon) } } + [{ if session.canConfirm { center.confirm() } }, center.cancel]
         }
     }
@@ -308,6 +333,7 @@ struct HGSSTradeScreen: View {
         case .confirm: actions[min(cursor, actions.count - 1)]()
         case .cancel, .back:
             if center.completed != nil { finishTrade() }
+            else if session?.phase == .settled { break }
             else if let session, !session.isOver { center.cancel() }
             else if session != nil { center.dismissEnding() }
             else { onClose() }
