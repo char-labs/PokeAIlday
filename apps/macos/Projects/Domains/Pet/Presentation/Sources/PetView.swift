@@ -3,7 +3,7 @@ import PetDomain
 import SwiftUI
 
 enum PopoverDestination: String, CaseIterable, Identifiable {
-    case party, battle, bag, store, badges, account, storage, trainerCard
+    case party, battle, bag, store, badges, account, storage, trainerCard, trade
 
     var id: Self { self }
     var title: String {
@@ -16,6 +16,7 @@ enum PopoverDestination: String, CaseIterable, Identifiable {
         case .account: L10n.t("계정")
         case .storage: L10n.t("PC")
         case .trainerCard: L10n.t("트레이너 카드")
+        case .trade: L10n.t("교환")
         }
     }
     var icon: String {
@@ -24,7 +25,7 @@ enum PopoverDestination: String, CaseIterable, Identifiable {
         case .battle: "hgss-menu-battle"
         case .bag: "hgss-menu-bag"
         case .store: "hgss-menu-store"
-        case .badges, .account, .storage, .trainerCard: "hgss-menu-account"
+        case .badges, .account, .storage, .trainerCard, .trade: "hgss-menu-account"
         }
     }
 }
@@ -269,7 +270,12 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         // A save that cannot be written (canChooseStarter is false) keeps the briefcase and its warning instead.
         if promptsTrainerSetup { return true }
         guard !showsMainMenu, selectedRecoveryItem == nil, store.online == nil, versionNoticeLines.isEmpty else { return false }
-        return destination == .trainerCard || (usesStarterCanvas && startsNewAdventure && store.game.trainer == nil && store.canChooseStarter)
+        return destination == .trainerCard || destination == .trade || (usesStarterCanvas && startsNewAdventure && store.game.trainer == nil && store.canChooseStarter)
+    }
+
+    /// The settled trade plays on both DS screens, like a battle.
+    var usesTradeSequenceCanvas: Bool {
+        usesTrainerCanvas && destination == .trade && !promptsTrainerSetup && store.tradeCenter?.completed != nil
     }
 
     var usesBattleCanvas: Bool {

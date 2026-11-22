@@ -16,10 +16,12 @@ public struct TrainerProfile: Codable, Equatable, Sendable {
     private static let idAlphabet = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
 
     /// The ID No. as the card prints it: the first 30 bits of the UUID as six characters.
-    public var idText: String {
+    public var idText: String { Self.idText(for: id) }
+
+    public static func idText(for id: UUID) -> String {
         let bytes = id.uuid
         let bits = UInt32(bytes.0) << 24 | UInt32(bytes.1) << 16 | UInt32(bytes.2) << 8 | UInt32(bytes.3)
-        return String((0..<6).map { Self.idAlphabet[Int(bits >> (27 - 5 * UInt32($0))) & 31] })
+        return String((0..<6).map { idAlphabet[Int(bits >> (27 - 5 * UInt32($0))) & 31] })
     }
 
     init(name: String, appearance: Appearance, id: UUID) {

@@ -1,0 +1,147 @@
+import Foundation
+import Network
+import PetDomain
+
+/// Nearby trade over the local network: Bonjour to advertise and find trainers, one TCP connection for the trade.
+/// Messages are JSON with a 4-byte big-endian length prefix. No pairing code or encryption yet (spec 2026-11-22).
+@MainActor
+public final class BonjourTradeLink: TradeLink {
+    public static let serviceType = "_pokeailday-trade._tcp"
+    /// A trade message carries one Pokémon; anything larger is not ours.
+    static let maximumMessageLength = 256 * 1024
+
+    public var onPeers: (([TradeTrainer]) -> Void)?
+    public var onMessage: ((TradeMessage) -> Void)?
+    public var onDisconnect: (() -> Void)?
+
+    private var trainer: TradeTrainer?
+    private var listener: NWListener?
+    private var browser: NWBrowser?
+    private var connection: NWConnection?
+    private var endpoints: [UUID: NWEndpoint] = [:]
+    private let advertises: Bool
+
+    /// `advertises: false` keeps Bonjour off for tests that connect to a known port.
+    public init(advertises: Bool = true) { self.advertises = advertises }
+
+    /// The port the listener got, once it is ready.
+    public var listeningPort: UInt16? { listener?.port.map(\.rawValue).flatMap { $0 == 0 ? nil : $0 } }
+
+    public func start(as trainer: TradeTrainer) {
+        stop()
+        self.trainer = trainer
+        let parameters = NWParameters.tcp
+        parameters.includePeerToPeer = true
+        guard let listener = try? NWListener(using: parameters) else { return }
+        if advertises {
+            // The TXT record lets the list show a trainer before any connection is made.
+            let record = NWTXTRecord(["id": trainer.id.uuidString, "name": trainer.name, "look": trainer.appearance.rawValue])
+            listener.service = NWListener.Service(name: trainer.id.uuidString, type: Self.serviceType, txtRecord: record)
+        }
+        listener.newConnectionHandler = { [weak self] incoming in
+            Task { @MainActor in self?.adopt(incoming) }
+        }
+        listener.start(queue: .main)
+        self.listener = listener
+        guard advertises else { return }
+        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: Self.serviceType, domain: nil), using: parameters)
+        browser.browseResultsChangedHandler = { [weak self] results, _ in
+            Task { @MainActor in self?.update(results) }
+        }
+        browser.start(queue: .main)
+        self.browser = browser
+    }
+
+    public func stop() {
+        disconnect()
+        listener?.cancel(); listener = nil
+        browser?.cancel(); browser = nil
+        endpoints = [:]
+        trainer = nil
+    }
+
+    public func connect(to peer: TradeTrainer) {
+        guard let endpoint = endpoints[peer.id] else { onDisconnect?(); return }
+        connect(to: endpoint)
+    }
+
+    func connect(to endpoint: NWEndpoint) {
+        let parameters = NWParameters.tcp
+        parameters.includePeerToPeer = true
+        adopt(NWConnection(to: endpoint, using: parameters))
+    }
+
+    public func send(_ message: TradeMessage) {
+        guard let connection, let body = try? JSONEncoder().encode(message) else { return }
+        var length = UInt32(body.count).bigEndian
+        connection.send(content: Data(bytes: &length, count: 4) + body, completion: .contentProcessed { _ in })
+    }
+
+    public func disconnect() {
+        connection?.stateUpdateHandler = nil
+        connection?.cancel()
+        connection = nil
+    }
+
+    private func update(_ results: Set<NWBrowser.Result>) {
+        var found: [TradeTrainer] = []
+        endpoints = [:]
+        for result in results {
+            guard case .bonjour(let record) = result.metadata, let id = record["id"].flatMap(UUID.init(uuidString:)),
+                  id != trainer?.id, let peer = Self.trainer(id: id, name: record["name"], look: record["look"]) else { continue }
+            endpoints[id] = result.endpoint
+            found.append(peer)
+        }
+        onPeers?(found.sorted { ($0.name, $0.idText) < ($1.name, $1.idText) })
+    }
+
+    /// TXT records are untrusted: the trainer is rebuilt through the same decoding as a message.
+    static func trainer(id: UUID, name: String?, look: String?) -> TradeTrainer? {
+        guard let name, let look,
+              let data = try? JSONSerialization.data(withJSONObject: ["id": id.uuidString, "name": name, "appearance": look]) else { return nil }
+        return try? JSONDecoder().decode(TradeTrainer.self, from: data)
+    }
+
+    /// One trade at a time: a second connection is refused while one is open.
+    private func adopt(_ candidate: NWConnection) {
+        guard connection == nil else { candidate.cancel(); return }
+        connection = candidate
+        candidate.stateUpdateHandler = { [weak self] state in
+            Task { @MainActor in
+                guard let self, self.connection === candidate else { return }
+                switch state {
+                case .failed, .cancelled: self.connection = nil; self.onDisconnect?()
+                default: break
+                }
+            }
+        }
+        candidate.start(queue: .main)
+        receive(on: candidate)
+    }
+
+    private func receive(on connection: NWConnection) {
+        connection.receive(minimumIncompleteLength: 4, maximumLength: 4) { [weak self] header, _, _, error in
+            guard error == nil, let header, header.count == 4 else { Task { @MainActor in self?.drop(connection) }; return }
+            let length = Int(header.reduce(UInt32(0)) { $0 << 8 | UInt32($1) })
+            guard length > 0, length <= Self.maximumMessageLength else { Task { @MainActor in self?.drop(connection) }; return }
+            connection.receive(minimumIncompleteLength: length, maximumLength: length) { body, _, _, error in
+                Task { @MainActor in
+                    guard let self, self.connection === connection else { return }
+                    guard error == nil, let body, let message = try? JSONDecoder().decode(TradeMessage.self, from: body) else {
+                        self.drop(connection); return
+                    }
+                    self.onMessage?(message)
+                    self.receive(on: connection)
+                }
+            }
+        }
+    }
+
+    private func drop(_ dropped: NWConnection) {
+        guard connection === dropped else { return }
+        dropped.stateUpdateHandler = nil
+        dropped.cancel()
+        connection = nil
+        onDisconnect?()
+    }
+}

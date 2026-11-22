@@ -81,6 +81,9 @@ final class TokenUsageStore: TokenUsageViewState {
     var appUpdateBlocked = false
     private let notificationTransport: any GameNotificationTransport
     @ObservationIgnored lazy var gameNotifications = GameNotificationCoordinator(transport: notificationTransport, defaults: defaults)
+    /// Made on first use: opening the trade screen is what starts Bonjour.
+    @ObservationIgnored private lazy var localTradeCenter = makeTradeCenter()
+    var tradeCenter: TradeCenter? { isLocalOnly ? localTradeCenter : nil }
     var notificationStatus = L10n.t("알림 권한 확인 중")
     var notificationRoute: GameNotificationRoute?
     var notificationMessage: String?

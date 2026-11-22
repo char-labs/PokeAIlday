@@ -1,0 +1,86 @@
+import Foundation
+import Network
+import PetDomain
+import Testing
+@testable import LocalTrade
+
+@MainActor
+struct BonjourTradeLinkTests {
+    private func trainer(_ name: String) throws -> TradeTrainer {
+        var game = TrainerGame()
+        game.setTrainer(name: name, appearance: .female)
+        return try #require(game.tradeTrainer)
+    }
+
+    private func waitUntil(_ condition: @MainActor () -> Bool) async throws -> Bool {
+        let clock = ContinuousClock(), deadline = clock.now.advanced(by: .seconds(5))
+        while !condition(), clock.now < deadline { try await clock.sleep(for: .milliseconds(20)) }
+        return condition()
+    }
+
+    /// Two links on this Mac, connected by port instead of Bonjour, exchange a whole trade conversation in order.
+    @Test func messagesTravelBothWaysInOrder() async throws {
+        let gold = try trainer("Gold"), lyra = try trainer("Lyra")
+        let host = BonjourTradeLink(advertises: false), guest = BonjourTradeLink(advertises: false)
+        defer { host.stop(); guest.stop() }
+        var hostHeard: [TradeMessage] = [], guestHeard: [TradeMessage] = []
+        host.onMessage = { hostHeard.append($0) }
+        guest.onMessage = { guestHeard.append($0) }
+        host.start(as: gold); guest.start(as: lyra)
+        #expect(try await waitUntil { host.listeningPort != nil })
+        let port = try #require(host.listeningPort.flatMap(NWEndpoint.Port.init(rawValue:)))
+        guest.connect(to: .hostPort(host: "127.0.0.1", port: port))
+
+        let pokemon = GamePokemon(species: "Squirtle", level: 5)
+        guest.send(.request(lyra)); guest.send(.offer(pokemon)); guest.send(.confirm)
+        #expect(try await waitUntil { hostHeard.count == 3 })
+        #expect(hostHeard == [.request(lyra), .offer(pokemon), .confirm])
+        host.send(.accept(gold)); host.send(.cancel)
+        #expect(try await waitUntil { guestHeard.count == 2 })
+        #expect(guestHeard == [.accept(gold), .cancel])
+    }
+
+    /// The real path: both advertise over Bonjour, find each other by Trainer Card, and one connects to the other.
+    @Test func twoAdvertisingLinksFindEachOtherAndConnect() async throws {
+        let gold = try trainer("Gold"), lyra = try trainer("Lyra")
+        let host = BonjourTradeLink(), guest = BonjourTradeLink()
+        defer { host.stop(); guest.stop() }
+        var hostSees: [TradeTrainer] = [], guestSees: [TradeTrainer] = [], heard: [TradeMessage] = []
+        host.onPeers = { hostSees = $0 }
+        guest.onPeers = { guestSees = $0 }
+        host.onMessage = { heard.append($0) }
+        host.start(as: gold); guest.start(as: lyra)
+        #expect(try await waitUntil { guestSees.contains(gold) && hostSees.contains(lyra) })
+        // Neither list shows the Mac's own trainer.
+        #expect(!guestSees.contains(lyra) && !hostSees.contains(gold))
+        guest.connect(to: gold)
+        guest.send(.request(lyra))
+        #expect(try await waitUntil { heard == [.request(lyra)] })
+    }
+
+    @Test func closingOneSideTellsTheOther() async throws {
+        let host = BonjourTradeLink(advertises: false), guest = BonjourTradeLink(advertises: false)
+        defer { host.stop(); guest.stop() }
+        var hostDropped = false, heard = 0
+        host.onDisconnect = { hostDropped = true }
+        host.onMessage = { _ in heard += 1 }
+        host.start(as: try trainer("Gold")); guest.start(as: try trainer("Lyra"))
+        #expect(try await waitUntil { host.listeningPort != nil })
+        let port = try #require(host.listeningPort.flatMap(NWEndpoint.Port.init(rawValue:)))
+        guest.connect(to: .hostPort(host: "127.0.0.1", port: port))
+        guest.send(.confirm)
+        #expect(try await waitUntil { heard == 1 })
+        guest.disconnect()
+        #expect(try await waitUntil { hostDropped })
+    }
+
+    /// Names and looks in a Bonjour record come from another Mac and are cleaned like a typed name.
+    @Test func advertisedTrainersAreRebuiltFromUntrustedRecords() throws {
+        let id = UUID()
+        let peer = try #require(BonjourTradeLink.trainer(id: id, name: "  아주아주긴트레이너이름  ", look: "female"))
+        #expect(peer.name == "아주아주긴트레" && peer.appearance == .female && peer.idText == TrainerProfile.idText(for: id))
+        #expect(BonjourTradeLink.trainer(id: id, name: "   ", look: "male") == nil)
+        #expect(BonjourTradeLink.trainer(id: id, name: "Gold", look: "robot") == nil)
+        #expect(BonjourTradeLink.trainer(id: id, name: nil, look: "male") == nil)
+    }
+}

@@ -84,7 +84,7 @@ public struct LocalGameSaveStore {
             && pets.allSatisfy(isLegal)
     }
 
-    private static func isLegal(_ pet: GamePokemon) -> Bool {
+    static func isLegal(_ pet: GamePokemon) -> Bool {
         let profile = pet.progression.profile
         return (1...100).contains(profile.level) && KantoSpecies.species(named: pet.name) != nil
             // Levels never outrun normalized experience (100 per level); starters begin at Lv.5.

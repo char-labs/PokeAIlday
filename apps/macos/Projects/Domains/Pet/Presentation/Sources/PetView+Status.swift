@@ -36,6 +36,7 @@ extension PetView {
         case .badges: return L10n.t("배지를 모아 보세요.")
         case .account: return store.online == nil ? L10n.t("모험을 안전하게 보관하세요.") : L10n.t("연결 상태를 확인해 주세요.")
         case .storage: return store.online == nil ? L10n.t("포켓몬을 선택해 주세요.") : L10n.t("PC 보관함은 로컬 모험에서 쓸 수 있어요.")
+        case .trade: return L10n.t("교환은 로컬 모험에서 쓸 수 있어요.")
         case .trainerCard: return store.online == nil ? L10n.t("카드를 클릭하면 뒤집혀요.") : L10n.t("트레이너 카드는 로컬 모험에서 쓸 수 있어요.")
         }
     }
@@ -68,7 +69,7 @@ extension PetView {
             if promptsTrainerSetup {
                 trainerCardContent
             } else if showsMainMenu {
-              LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+              LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: HGSS.Metrics.inset) {
                 ForEach(PopoverDestination.allCases) { item in
                     Button {
                         bagRecoveryOnly = false
@@ -85,7 +86,7 @@ extension PetView {
                     }
                 }
               }
-              .padding(12)
+              .padding(EdgeInsets(top: HGSS.Metrics.inset, leading: 12, bottom: HGSS.Metrics.inset, trailing: 12))
               Spacer(minLength: 0)
             } else if let item = selectedRecoveryItem, !usesBattleCanvas {
                 if item.category == .technicalMachines {
@@ -131,7 +132,7 @@ extension PetView {
                         case .store: storeContent
                         case .badges: badgeCaseContent
                         case .storage: Text(popoverPrompt).padding(12)
-                        case .trainerCard: Text(popoverPrompt).padding(12)
+                        case .trainerCard, .trade: Text(popoverPrompt).padding(12)
                         case .account:
                             if showsBattleInvitations {
                                 BattleInvitationPanel(owner: store.online?.invitationOwnerID, invitations: (store.online?.battleInvitations ?? []),

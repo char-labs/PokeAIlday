@@ -35,6 +35,9 @@ let project = Project(
                 "PokeAIldayMixpanelToken": .string("$(POKEAILDAY_MIXPANEL_TOKEN)"),
                 "PokeAIldayMixpanelServerURL": .string("$(POKEAILDAY_MIXPANEL_SERVER_URL)"),
                 "LSUIElement": .boolean(true),
+                // Nearby trade (spec 2026-11-22-local-network-trade) finds other Macs over Bonjour.
+                "NSLocalNetworkUsageDescription": .string("근처 Mac의 트레이너와 포켓몬을 교환하기 위해 로컬 네트워크를 사용합니다."),
+                "NSBonjourServices": .array([.string("_pokeailday-trade._tcp")]),
                 "CFBundleURLTypes": .array([
                     .dictionary([
                         "CFBundleURLName": .string("PokeAIlday GitHub Login"),
@@ -49,6 +52,7 @@ let project = Project(
                 .package(product: "Mixpanel"),
                 .project(target: "AppUpdates", path: "../Platform/AppUpdates"),
                 .project(target: "GameNotifications", path: "../Platform/GameNotifications"),
+                .project(target: "LocalTrade", path: "../Platform/LocalTrade"),
                 .project(target: "PetDomain", path: "../Domains/Pet/Domain"),
                 .project(target: "PetPresentation", path: "../Domains/Pet/Presentation"),
                 .project(target: "DesktopPetWindow", path: "../Platform/DesktopPetWindow"),
@@ -77,6 +81,7 @@ let project = Project(
             dependencies: [
                 .project(target: "TokenUsageTracking", path: "../Platform/TokenUsageTracking"),
                 .project(target: "GameNotifications", path: "../Platform/GameNotifications"),
+                .project(target: "LocalTrade", path: "../Platform/LocalTrade"),
                 .project(target: "AppUpdates", path: "../Platform/AppUpdates"),
                 .project(target: "PetDomain", path: "../Domains/Pet/Domain"),
                 .project(target: "PetPresentation", path: "../Domains/Pet/Presentation")

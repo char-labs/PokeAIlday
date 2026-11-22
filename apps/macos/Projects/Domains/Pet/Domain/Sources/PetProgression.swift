@@ -146,6 +146,16 @@ public struct PetProgression: Codable, Equatable, Sendable {
         return events
     }
 
+    /// A Pokémon arriving by trade: whatever evolution the other save had queued is dropped (it is not ours to trust),
+    /// and a species that evolves by trade waits to evolve here.
+    mutating func arriveByTrade() {
+        pendingEvolution = nil
+        queuedLevelUps = []
+        suppressesEvolutionForCurrentBatch = false
+        guard let target = KantoSpecies.species(named: profile.speciesName)?.tradeEvolution else { return }
+        pendingEvolution = PendingEvolution(sourceSpeciesName: profile.speciesName, targetSpeciesName: target.name, level: profile.level)
+    }
+
     public mutating func acceptPendingEvolution() -> [PetProgressionEvent] {
         guard let evolution = pendingEvolution else { return [] }
 

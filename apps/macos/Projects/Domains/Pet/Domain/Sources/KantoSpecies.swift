@@ -32,6 +32,12 @@ public struct KantoSpecies: Equatable, Sendable {
         )
     }
 
+    /// HGSS `evo.json` EVO_TRADE with a target in this catalog: Kadabra, Machoke, Graveler, Haunter.
+    /// The held-item trades (King's Rock, Metal Coat, …) lead to species outside it.
+    public static let tradeEvolutions: [Int: Int] = [64: 65, 67: 68, 75: 76, 93: 94]
+
+    public var tradeEvolution: KantoSpecies? { Self.tradeEvolutions[dexNumber].flatMap(Self.species(dexNumber:)) }
+
     public static func species(dexNumber: Int) -> KantoSpecies? {
         catalog.first { $0.dexNumber == dexNumber }
     }

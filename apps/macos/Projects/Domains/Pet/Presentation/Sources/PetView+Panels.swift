@@ -171,7 +171,10 @@ extension PetView {
     // MARK: Trainer Card (spec 2026-11-21-trainer-card)
 
     @ViewBuilder var trainerCardContent: some View {
-        if let trainer = store.game.trainer, !editsTrainer {
+        if destination == .trade, !promptsTrainerSetup, store.game.trainer != nil, let center = store.tradeCenter {
+            HGSSTradeScreen(center: center, game: store.game, icon: { AnyView(menuIconView($0, size: 64)) }, sprite: sprite,
+                onClose: { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true })
+        } else if let trainer = store.game.trainer, !editsTrainer {
             HGSSTrainerCardScreen(game: store.game, trainer: trainer, onEdit: { editsTrainer = true },
                 onClose: { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true })
         } else {
@@ -182,7 +185,7 @@ extension PetView {
             }, onCancel: {
                 if promptsTrainerSetup { trainerSetupDismissed = true }
                 else if store.game.trainer != nil { editsTrainer = false }
-                else if destination == .trainerCard { showsMainMenu = true }
+                else if destination == .trainerCard || destination == .trade { showsMainMenu = true }
                 else { showsStatus = false }
             })
         }

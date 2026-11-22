@@ -138,6 +138,12 @@ Eight Kanto badge illustrations from [PokeAPI/sprites](https://github.com/PokeAP
 - The Kanto row of the original case shows Janine and Blue; this game's fifth and eighth Gym Leaders are Koga and Giovanni, for whom HGSS has no face in this style.
 - Generated and git-ignored like the other HGSS artwork; distributed through `private-assets`.
 
+## HGSS trade sequence (2026-11-22)
+
+- `HGSSTradeArtwork/`: exported by `scripts/export-hgss-trade-artwork.py` from pret/pokeheartgold at the pinned commit, NARC `files/a/0/8/9` (NarcId 89, loaded by overlay 71 TradeSequence). The archive is byte-identical to pret/pokeplatinum `res/prebuilt/graphic/demo_trade.narc` (all 28 members), so member use follows pokeplatinum's decompiled `src/cutscenes/trade_sequence/*.c` (commit `485c400f9d7bad10d906d556ba23e5e46d5b3e5e`): affine DS-icon and pillar maps 0/1 (char 2, palette 3 with the time-of-day colours), ring map 4 as one image per ring order, sky 15 (upper and lower screen rows, three times of day), wormhole light pillar 18, cells 7 (light orb, shadow, Poké Ball, sparkle) and streak cells 11. `trade-artwork-manifest.json` records SHA-256 hashes and cell origins.
+- The 3D ball model (member 27, NSBMD `trade_psel`) is decoded by the same script: its one shape's display list (24 triangles and 120 quads, position scale 2.0, radius 9.6 units) becomes `trade-ball-model.json` (flat triangles with normals and texture coordinates) and its 64×64 16-colour texture `op_mb` becomes `trade-ball-texture.png`. The app renders it with SceneKit at DS pixel size.
+- Generated and git-ignored like the other HGSS artwork; distributed through `private-assets`.
+
 ## HGSS evolution scene (2026-11-16)
 
 - `HGSSEvolutionArtwork/`: the HGSS evolution scene exported by `scripts/export-hgss-evolution-artwork.py` from pret/pokeheartgold at the pinned commit: `files/a/1/1/9` (evolution SPA: 13 emitters, 5 textures), `files/a/1/1/5` (BG3 character, screen and palette), `files/a/0/3/8` (user window frame 0) and font palette 8. `HGSSEvolutionEffects.json` records the particle program, the message colours and every image hash.

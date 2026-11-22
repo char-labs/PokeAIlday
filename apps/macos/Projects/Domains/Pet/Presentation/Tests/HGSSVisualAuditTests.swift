@@ -759,6 +759,91 @@ struct HGSSVisualAuditTests {
         #expect(HGSSTrainerSetupFlow.line(.confirmName, appearance: .male, name: "하나") == "너의 이름은 하나구나?")
     }
 
+    /// Nearby trade (spec 2026-11-22): the list of trainer cards, an incoming request, and the pair being confirmed.
+    @Test func tradeScreenRendersTheListTheRequestAndTheOffers() throws {
+        let bundle = try resources()
+        func player(_ name: String, _ look: TrainerProfile.Appearance, _ id: String, party: [String]) throws -> TradeCenterTests.Player {
+            let player = TradeCenterTests.Player(name, starter: party[0], seed: 3)
+            var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(player.game)) as? [String: Any])
+            json["trainer"] = ["name": name, "appearance": look.rawValue, "id": id]
+            json["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(
+                [try #require(player.game.active)] + party.dropFirst().map { GamePokemon(species: $0, level: 24) }))
+            player.game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+            return player
+        }
+        let gold = try player("금빛", .male, "9E3A6C51-0000-0000-0000-000000000000", party: ["Squirtle", "Pidgeotto", "Kadabra", "Gyarados"])
+        let lyra = try player("은빛하트골드", .female, "4B1D77E2-0000-0000-0000-000000000000", party: ["Charmander", "Haunter"])
+        gold.link.other = lyra.link; lyra.link.other = gold.link
+        gold.center.open(); lyra.center.open()
+        func screen(_ player: TradeCenterTests.Player) -> some View {
+            HGSSTradeScreen(center: player.center, game: player.game, icon: { _ in AnyView(Circle().fill(HGSS.ink.opacity(0.25))) }, sprite: { _ in nil }, onClose: {})
+                .environment(\.hgssAssetBundle, bundle)
+        }
+        let list = try render(screen(gold), name: "trade-list")
+        gold.center.request(try #require(lyra.game.tradeTrainer))
+        let incoming = try render(screen(lyra), name: "trade-incoming")
+        try render(screen(gold), name: "trade-requesting")
+        lyra.center.accept()
+        #expect(gold.center.offer(gold.game.pokemon[3].id) == nil)
+        #expect(lyra.center.offer(lyra.game.pokemon[1].id) == nil)
+        lyra.center.confirm()
+        let offers = try render(screen(gold), name: "trade-offers")
+        gold.center.confirm()
+        #expect(list.dataProvider?.data != incoming.dataProvider?.data && list.dataProvider?.data != offers.dataProvider?.data)
+        #expect(gold.game.pokemon[3].name == "Haunter" && lyra.game.pokemon[1].name == "Gyarados")
+        gold.center.finishTrade(); gold.center.close(); lyra.center.close()
+        try render(screen(gold), name: "trade-empty")
+    }
+
+    /// The HGSS trade sequence: one frame from each phase, on both screens, with the exported artwork.
+    @Test func tradeSequenceRendersEveryPhase() throws {
+        let bundle = try resources()
+        let sending = GamePokemon(species: "Gyarados", level: 24), receiving = GamePokemon(species: "Haunter", level: 24)
+        func front(_ name: String) -> NSImage? {
+            guard let dex = KantoSpecies.species(named: name)?.dexNumber else { return nil }
+            return bundle.url(forResource: String(format: "hgss-front-%03d", dex), withExtension: "png").flatMap(NSImage.init(contentsOf:))
+        }
+        #expect(front("Gyarados") != nil)
+        // The 3D ball is the original model: 24 triangles and 120 quads, drawn at DS size and turning with its spin.
+        let renderer = try #require(HGSSTradeBallRenderer(bundle: bundle))
+        #expect(renderer.vertexCount == 792)
+        if let still = renderer.image(diameter: 30, rotation: [0, 337.5, 0], pitch: 0) {
+            #expect(still.size == CGSize(width: 30, height: 30))
+            let turned = try #require(renderer.image(diameter: 30, rotation: [0, 67.5, 0], pitch: 0))
+            #expect(still.tiffRepresentation != turned.tiffRepresentation)
+            for (index, angles) in [SIMD3<Double>(0, 337.5, 0), [0, 67.5, 0], [0, 157.5, 0], [90, 315, 0], [45, 315, 0]].enumerated() {
+                let picture = try #require(renderer.image(diameter: 30, rotation: angles, pitch: index == 4 ? -35 : 0))
+                try render(Image(nsImage: picture).interpolation(.none).resizable().frame(width: 240, height: 240).background(Color.black),
+                           name: "trade-ball-\(index)", size: CGSize(width: 240, height: 240))
+            }
+        }
+        var start = 0
+        var shots: [(String, Int)] = []
+        for phase in HGSSTradeSequence.Phase.allCases {
+            let locals: [Int] = switch phase {
+            case .send: [60, 190, 225]
+            case .tube: [10, 80, 150, 300]
+            case .flyby: [17, 40]
+            case .wormhole: [50]
+            case .receiveBall: [60, 100]
+            case .reveal: [40, 100, 170]
+            case .receive: [50, 82, 150]
+            }
+            shots += locals.map { ("\(phase)-\($0)", start + $0) }
+            start += phase.frames
+        }
+        #expect(start == HGSSTradeSequence.totalFrames)
+        var previous: Data?
+        for (name, frame) in shots {
+            var view = HGSSTradeSequenceView(sending: sending, receiving: receiving, peerName: "은빛", sprite: front, onFinish: {})
+            view.frozenFrame = frame
+            let image = try render(view.environment(\.hgssAssetBundle, bundle), name: "trade-sequence-\(name)", size: CGSize(width: 512, height: 768))
+            let data = image.dataProvider?.data as Data?
+            #expect(data != previous)
+            previous = data
+        }
+    }
+
     private func renderLanguageSettings(prefix: String) throws {
         for option in LanguagePreference.all {
             let defaults = try #require(UserDefaults(suiteName: "hgss-audit-language-\(UUID().uuidString)"))

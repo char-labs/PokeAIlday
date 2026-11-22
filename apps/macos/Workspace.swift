@@ -6,6 +6,7 @@ let workspace = Workspace(
         "Projects/App",
         "Projects/Platform/AppUpdates",
         "Projects/Platform/GameNotifications",
+        "Projects/Platform/LocalTrade",
         "Projects/Domains/Pet/Domain",
         "Projects/Domains/Pet/Presentation",
         "Projects/Platform/DesktopPetWindow",

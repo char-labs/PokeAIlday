@@ -19,6 +19,8 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     var localBattleSteps: [LocalBattleStep] { get }
     /// nil while the app runs offline.
     var online: (any OnlineViewState)? { get }
+    /// Nearby trade over the local network; nil where it is not available.
+    var tradeCenter: TradeCenter? { get }
     func advanceLocalBattleDialogue()
     func chooseBattleLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int)
     func exportLocalSave()

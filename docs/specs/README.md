@@ -6,6 +6,7 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [2026-11-22-local-network-trade.md](2026-11-22-local-network-trade.md) — Implementing; 원작 교환 연출과 실제 두 Mac 확인 남음 — 같은 Wi‑Fi의 Mac끼리 트레이너 카드로 상대를 고르고 포켓몬을 한 마리씩 교환.
 - [2026-11-21-trainer-card.md](2026-11-21-trainer-card.md) — Implemented; 실제 앱 조작 확인 남음 — 트레이너 이름·모습·ID와 원작 트레이너 카드(앞뒷면, 관동 배지 케이스), 첫 포켓몬 전 이름 정하기.
 - [2026-11-20-battle-party-select-pokemon.md](2026-11-20-battle-party-select-pokemon.md) — 배틀 교체는 모든 칸을 고를 수 있고, 원작 고르기 화면에서 교체한다·능력치를 본다·기술을 본다를 고른다. 기절·출전 중이면 원작 안내를 띄운다.
 - [2026-11-20-pp-item-move-selection.md](2026-11-20-pp-item-move-selection.md) — PP 도구는 원작처럼 필드에선 파티 메뉴 창, 배틀에선 배틀 파티 PP 화면에서 기술을 고르고, 두 곳 모두 남은/최대 PP를 보이고, 회복 시 PP가 1씩 오르며, 가득 찬 기술은 "사용해도 효과가 없다!"를 띄운다.
