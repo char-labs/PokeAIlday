@@ -55,6 +55,7 @@ struct AppVersionNoticeTests {
         #expect(AppVersionNotice.notes(for: "0.2.4")?.isEmpty == false)
         #expect(AppVersionNotice.notes(for: "0.2.5")?.isEmpty == false)
         #expect(AppVersionNotice.notes(for: "0.2.6")?.isEmpty == false)
+        #expect(AppVersionNotice.notes(for: "0.2.7")?.isEmpty == false)
         #expect(AppVersionNotice.notes(for: "9.9.9") == nil)
     }
 }
