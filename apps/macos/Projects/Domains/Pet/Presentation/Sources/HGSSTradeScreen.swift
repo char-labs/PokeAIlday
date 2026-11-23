@@ -119,6 +119,8 @@ struct HGSSTradeScreen: View {
         case .peerCancelled: L10n.t("{name|이/가} 교환을 그만두었어요.", ["name": peer.name])
         case .disconnected: L10n.t("연결이 끊어졌어요.\n아무것도 바뀌지 않았어요.")
         case .timedOut: L10n.t("답이 없어서 신청을 거두었어요.")
+        // Their Pokémon broke the rules: the trade ended and this trainer is now blocked.
+        case .failed(.illegalPokemon): L10n.t("{name}의 포켓몬이 규칙에 맞지 않아요.\n교환을 끝내고 이 트레이너를 차단했어요.", ["name": peer.name])
         case .failed(let rejection): rejection.message
         }
     }
@@ -129,24 +131,26 @@ struct HGSSTradeScreen: View {
     private static let visiblePeers = 3
 
     private var lobby: some View {
-        let shown = Array(center.peers.prefix(Self.visiblePeers))
+        let shown = lobbyRows
+        let nearbyCount = center.peers.count + center.blockedPeers.count
         return ZStack(alignment: .topLeading) {
             heading(L10n.t("교환"))
             if let me = game.tradeTrainer {
                 HGSSTradeTrainerRow(trainer: me, caption: L10n.t("나")).frame(width: 496).offset(x: 8, y: 36)
             }
-            label(!center.peers.isEmpty ? L10n.t("근처 트레이너") : center.status == .searching ? L10n.t("근처 트레이너를 찾고 있어요…") : "")
+            label(nearbyCount > 0 ? L10n.t("근처 트레이너") : center.status == .searching ? L10n.t("근처 트레이너를 찾고 있어요…") : "")
                 .offset(x: 12, y: 104)
-            ForEach(Array(shown.enumerated()), id: \.element.id) { index, peer in
-                Button { center.request(peer) } label: {
-                    HGSSTradeTrainerRow(trainer: peer, selected: cursor == index).frame(width: 496)
+            ForEach(Array(shown.enumerated()), id: \.element.trainer.id) { index, row in
+                Button { choose(row) } label: {
+                    HGSSTradeTrainerRow(trainer: row.trainer, caption: row.blocked ? L10n.t("차단함 · 누르면 해제") : nil, selected: cursor == index)
+                        .frame(width: 496).opacity(row.blocked ? 0.6 : 1)
                 }
                 .buttonStyle(.plain)
-                .disabled(game.unsettledTrade != nil)
+                .disabled(game.unsettledTrade != nil && !row.blocked)
                 .onHover { if $0 { cursor = index } }
                 .offset(x: 8, y: CGFloat(126 + 68 * index))
             }
-            if center.peers.isEmpty {
+            if nearbyCount == 0 {
                 Text(Self.emptyText(for: center.status))
                     .hgssDialogue().hgssFit(lines: 3)
                     .frame(width: 448, alignment: .topLeading)
@@ -155,11 +159,20 @@ struct HGSSTradeScreen: View {
                     .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
                     .offset(x: 16, y: 150)
             }
-            strip(text: game.unsettledTrade != nil ? TradeRejection.pendingTrade.message : center.notice ?? (center.peers.count > shown.count
-                    ? L10n.t("교환할 상대를 골라 주세요. (외 {count}명)", ["count": "\(center.peers.count - shown.count)"])
+            strip(text: game.unsettledTrade != nil ? TradeRejection.pendingTrade.message : center.notice ?? (nearbyCount > shown.count
+                    ? L10n.t("교환할 상대를 골라 주세요. (외 {count}명)", ["count": "\(nearbyCount - shown.count)"])
                     : center.peers.isEmpty ? "" : L10n.t("교환할 상대를 골라 주세요.")),
                   buttons: lobbyButtons, firstIndex: shown.count)
         }
+    }
+
+    /// Trainers to ask first, then the ones this player blocked (so a block can be lifted), up to what fits.
+    private var lobbyRows: [(trainer: TradeTrainer, blocked: Bool)] {
+        Array((center.peers.map { ($0, false) } + center.blockedPeers.map { ($0, true) }).prefix(Self.visiblePeers))
+    }
+
+    private func choose(_ row: (trainer: TradeTrainer, blocked: Bool)) {
+        row.blocked ? center.unblock(row.trainer) : center.request(row.trainer)
     }
 
     static func emptyText(for status: TradeLinkStatus) -> String {
@@ -351,7 +364,7 @@ struct HGSSTradeScreen: View {
         if center.completed != nil { return [finishTrade] }
         if game.tradeBlock != nil { return [onClose] }
         guard let session else {
-            return center.peers.prefix(Self.visiblePeers).map { peer in { center.request(peer) } } + lobbyButtons.map(\.1)
+            return lobbyRows.map { row in { choose(row) } } + lobbyButtons.map(\.1)
         }
         switch session.phase {
         case .requesting: return [center.cancel]

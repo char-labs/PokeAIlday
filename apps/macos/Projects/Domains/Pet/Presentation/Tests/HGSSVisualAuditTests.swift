@@ -825,6 +825,18 @@ struct HGSSVisualAuditTests {
         #expect(gold.center.session?.phase == .ended(.failed(.peerFailed)) && gold.game.pokemon[0].name == "Squirtle")
         try render(screen(gold), name: "trade-undone")
         gold.center.dismissEnding()
+        // A rule-breaking offer: the trade ends, the trainer is blocked and stays on the list so the block can be lifted.
+        lyra.center.dismissEnding(); lyra.savesFail = false
+        gold.center.request(try #require(lyra.game.tradeTrainer))
+        lyra.center.accept()
+        var forged = GamePokemon(species: "Mewtwo", level: 5)
+        forged.hp = forged.maxHP + 500
+        lyra.link.send(.offer(forged, revision: UUID()))
+        try render(screen(gold), name: "trade-blocked-notice")
+        gold.center.dismissEnding(); lyra.center.dismissEnding()
+        try render(screen(gold), name: "trade-blocked-list")
+        gold.center.unblock(try #require(lyra.game.tradeTrainer))
+        #expect(gold.game.blockedTraders.isEmpty)
         let pending = gold.game.trade(giving: gold.game.pokemon[0].id,
                                       receiving: GamePokemon(species: "Pidgey", level: 5),
                                       record: (UUID(), UUID()))

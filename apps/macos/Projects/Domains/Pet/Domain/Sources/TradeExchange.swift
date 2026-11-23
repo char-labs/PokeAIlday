@@ -78,7 +78,7 @@ extension TrainerGame {
 
     /// The other Mac is a trust boundary: its Pokémon passes the same checks as one read from a save file.
     public func tradeRejection(receiving received: GamePokemon) -> TradeRejection? {
-        guard LocalGameSaveStore.isLegal(received), received.temporaryBattleForm == nil, received.battleSubstitute == nil else { return .illegalPokemon }
+        guard PokemonLegality.verified(received) != nil else { return .illegalPokemon }
         let owned = pokemon + storage.allPokemon
         return owned.contains { $0.id == received.id } ? .alreadyOwned : nil
     }
@@ -91,7 +91,8 @@ extension TrainerGame {
         if let rejection = tradeRejection(giving: id, receiving: received) { return rejection }
         guard let index = pokemon.firstIndex(where: { $0.id == id }) else { return .notInParty }
         let given = pokemon[index]
-        var arrived = received
+        // What is kept is the Pokémon as this app rebuilt it, not the other Mac's copy.
+        guard var arrived = PokemonLegality.verified(received) else { return .illegalPokemon }
         arrived.progression.arriveByTrade()
         pokemon[index] = arrived
         if let dex = KantoSpecies.species(named: received.name)?.dexNumber, !caughtSpecies.contains(dex) { caughtSpecies.append(dex) }
@@ -103,6 +104,17 @@ extension TrainerGame {
     }
 
     public static let tradeHistoryLimit = 16
+    public static let blockedTraderLimit = 64
+
+    public func isBlocked(_ trainer: UUID) -> Bool { blockedTraders.contains(trainer) }
+
+    /// Stops trading with a trainer. The list keeps the most recent `blockedTraderLimit`.
+    public mutating func blockTrader(_ trainer: UUID) {
+        guard !isBlocked(trainer), trainer != self.trainer?.id else { return }
+        blockedTraders = Array((blockedTraders + [trainer]).suffix(Self.blockedTraderLimit))
+    }
+
+    public mutating func unblockTrader(_ trainer: UUID) { blockedTraders.removeAll { $0 == trainer } }
 
     /// The other side saved the trade too: nothing is left to check.
     public mutating func settleTrade(_ id: UUID) {

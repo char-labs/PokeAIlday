@@ -55,6 +55,8 @@ extension PetView {
                     }
                 } else if showsConnectionPanel {
                     connectionPanel
+                } else if store.savedAdventureUnreadable, store.game.pokemon.isEmpty {
+                    unreadableSavePanel
                 } else if destination == .party, !showsMainMenu, store.game.pokemon.isEmpty, !startsNewAdventure {
                     adventureEntry
                 } else if destination == .party, !showsMainMenu, let pokemon = store.firstPokemonGuide {

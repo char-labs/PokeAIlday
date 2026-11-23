@@ -13,6 +13,14 @@ extension PetView {
         }
     }
 
+    /// The save file is there but cannot be read. Nothing is offered that would write over it.
+    var unreadableSavePanel: some View {
+        AdventureChoicePanel(title: L10n.t("저장한 모험을 불러오지 못했어요"),
+            message: L10n.t("저장 파일은 그대로 보존했어요.\n저장 폴더와 접근 권한을 확인한 뒤 다시 확인해 주세요."),
+            actions: [.init(id: "retry", title: L10n.t("다시 확인")) { store.retryLocalSave() },
+                      .init(id: "dismiss", title: L10n.t("나중에")) { showsStatus = false }])
+    }
+
     @ViewBuilder var adventureEntry: some View {
         if store.online == nil {
             AdventureChoicePanel(title: L10n.t("모험을 시작할까요?"), message: L10n.t("함께 모험할 첫 포켓몬을 골라 주세요."),

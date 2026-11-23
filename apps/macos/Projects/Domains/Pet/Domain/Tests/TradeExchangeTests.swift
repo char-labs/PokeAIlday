@@ -86,6 +86,32 @@ struct TradeExchangeTests {
         #expect(gold == before)
     }
 
+    /// A Pokémon with a move its species cannot learn is refused when offered and again when the trade is saved;
+    /// one that is only described wrongly is kept as this app rebuilds it.
+    @Test func anOfferThatBreaksTheMoveRulesChangesNothingAndAClaimedDefinitionIsNotKept() throws {
+        var gold = adventure("Gold", starter: "Squirtle", seed: 1)
+        let before = gold
+        let mine = try #require(gold.activeID)
+        let honest = try #require(adventure("Lyra", starter: "Charmander", seed: 2).active)
+        func edited(_ change: (inout [String: Any]) -> Void) throws -> GamePokemon {
+            var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(honest)) as? [String: Any])
+            var moves = try #require(json["moves"] as? [[String: Any]])
+            change(&moves[0])
+            json["moves"] = moves
+            return try JSONDecoder().decode(GamePokemon.self, from: JSONSerialization.data(withJSONObject: json))
+        }
+        let unlearnable = try #require(PokemonLegality.levelUpMoves(lineage: [150], level: 100)
+            .subtracting(PokemonLegality.levelUpMoves(lineage: [4, 5, 6], level: 100))
+            .subtracting(PokemonLegality.machineMoves(lineage: [4])).first)
+        let cheat = try edited { $0["moveId"] = unlearnable }
+        #expect(gold.tradeRejection(giving: mine, receiving: cheat) == .illegalPokemon)
+        let rejection = gold.trade(giving: mine, receiving: cheat, record: (UUID(), UUID()))
+        #expect(rejection == .illegalPokemon && gold == before)
+        let overstated = try edited { $0["power"] = 250 }
+        let accepted = gold.trade(giving: mine, receiving: overstated, record: (UUID(), UUID()))
+        #expect(accepted == nil && gold.pokemon[0].moves == honest.moves && gold.pokemon[0].serverStats == honest.serverStats)
+    }
+
     /// The other Mac is not trusted: only Pokémon a save file could hold are accepted.
     @Test func receivedPokemonMustBeLegalAndNotAlreadyOwned() throws {
         let gold = adventure("Gold", starter: "Squirtle", seed: 1)
@@ -271,5 +297,22 @@ struct TradeExchangeTests {
         var waiting = TradeSession(requesting: gold)
         waiting.timeOut()
         #expect(waiting.phase == .ended(.timedOut))
+    }
+
+    @Test func theBlockListIsSavedCappedAndNeverHoldsThePlayer() throws {
+        var gold = adventure("Gold", starter: "Squirtle", seed: 1)
+        let me = try #require(gold.trainer?.id), other = UUID()
+        gold.blockTrader(me); gold.blockTrader(other); gold.blockTrader(other)
+        #expect(gold.blockedTraders == [other] && gold.isBlocked(other) && !gold.isBlocked(me))
+        let decoded = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(gold))
+        #expect(decoded.blockedTraders == [other] && LocalGameSaveStore.isLegal(decoded))
+        for _ in 0..<TrainerGame.blockedTraderLimit { gold.blockTrader(UUID()) }
+        #expect(gold.blockedTraders.count == TrainerGame.blockedTraderLimit && !gold.isBlocked(other))
+        #expect(LocalGameSaveStore.isLegal(gold))
+        gold.unblockTrader(gold.blockedTraders[0])
+        #expect(gold.blockedTraders.count == TrainerGame.blockedTraderLimit - 1)
+        // A save from before the list existed has none.
+        #expect(try LocalGameSaveStore(url: URL(fileURLWithPath: "/dev/null"), cipher: .development)
+            .decode(LocalSaveCompatibilityFixtures.sealedV1).game.blockedTraders.isEmpty)
     }
 }

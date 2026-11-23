@@ -466,9 +466,52 @@ struct LocalGameRuntimeTests {
         #expect(saved.snapshot.game == store.game)
     }
 
+    /// spec 2026-11-23-offline-save-and-trade-protection: a save that is there but cannot be read is reported as
+    /// such, is never offered a first Pokémon over it, and stays byte-for-byte as it was.
+    @Test @MainActor
+    func anUnreadableSaveIsKeptAndReportedInsteadOfStartingOver() async throws {
+        let suite = "PokeAIlday.Local.Unreadable.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json"), backup = url.appendingPathExtension("backup")
+        func makeStore() -> TokenUsageStore {
+            TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: LocalTestNotificationTransport(),
+                reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")))
+        }
+        let first = makeStore()
+        #expect(!first.savedAdventureUnreadable && first.canChooseStarter)
+        await first.prepareStarter("Charmander")
+        let good = try Data(contentsOf: url)
+        var damaged = good
+        damaged[damaged.count - 20] ^= 0x01
+
+        // No backup: nothing to fall back on.
+        try damaged.write(to: url)
+        try? FileManager.default.removeItem(at: backup)
+        let blocked = makeStore()
+        #expect(blocked.savedAdventureUnreadable && !blocked.canChooseStarter && blocked.game.pokemon.isEmpty)
+        await blocked.prepareStarter("Squirtle")
+        blocked.retryLocalSave()
+        #expect(blocked.savedAdventureUnreadable && blocked.game.pokemon.isEmpty)
+        // The app can still be updated from here (it may be the version that reads the file again), without writing.
+        try await blocked.prepareForAppUpdate()
+        #expect(try Data(contentsOf: url) == damaged && !FileManager.default.fileExists(atPath: backup.path))
+
+        // The player puts a readable file back and checks again.
+        try good.write(to: url)
+        blocked.retryLocalSave()
+        #expect(!blocked.savedAdventureUnreadable && blocked.game.active?.name == "Charmander")
+
+        // A readable backup is used, and the damaged file does not overwrite it.
+        try damaged.write(to: url)
+        try good.write(to: backup)
+        let recovered = makeStore()
+        #expect(!recovered.savedAdventureUnreadable && recovered.game.active?.name == "Charmander")
+        #expect(try Data(contentsOf: backup) == good)
+    }
 }
 
-@MainActor
 private final class LocalTestNotificationTransport: GameNotificationTransport {
     func permission() async -> GameNotificationPermission { .denied }
     func requestPermission() async throws -> Bool { false }

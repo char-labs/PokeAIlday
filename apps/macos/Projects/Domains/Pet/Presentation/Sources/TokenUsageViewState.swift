@@ -36,6 +36,8 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     var syncStatus: String? { get }
     var connectionIssue: String? { get }
     var canChooseStarter: Bool { get }
+    /// A saved adventure exists on disk but could not be opened: say so instead of offering a first Pokémon.
+    var savedAdventureUnreadable: Bool { get }
     var firstPokemonGuide: String? { get }
     func dismissFirstPokemonGuide()
     func dismissConnectionIssue()

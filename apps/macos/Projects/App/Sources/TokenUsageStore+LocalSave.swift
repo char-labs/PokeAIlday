@@ -76,6 +76,7 @@ extension TokenUsageStore {
                 game = resumed
                 localBattleSteps = steps
                 localSaveBlocked = false
+                savedAdventureUnreadable = false
             } else {
                 try localSave.save(game)
             }
@@ -147,6 +148,9 @@ extension TokenUsageStore {
             try await Task.sleep(for: .milliseconds(50))
         }
         if let onlineSession { try onlineSession.checkpointForAppUpdate(); return }
+        // A save that never opened this launch leaves nothing in memory to keep, and its files were not touched.
+        // The update must still go through: it may be the version that can read them again.
+        if localSaveBlocked, game.pokemon.isEmpty { return }
         guard !localSaveBlocked, let localSave else { throw AppUpdateFailure.localSaveFailed }
         try localSave.save(game)
     }

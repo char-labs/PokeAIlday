@@ -30,7 +30,12 @@ public final class TradeCenter {
     public private(set) var isOpen = false
     public private(set) var isHidden = false
     public private(set) var status: TradeLinkStatus = .searching
-    public private(set) var peers: [TradeTrainer] = []
+    /// Everyone advertising nearby, including trainers this player has blocked.
+    public private(set) var nearby: [TradeTrainer] = []
+    /// Nearby trainers a trade can be asked of.
+    public var peers: [TradeTrainer] { let game = game(); return nearby.filter { !game.isBlocked($0.id) } }
+    /// Nearby trainers this player blocked; the list shows them so a block can be lifted.
+    public var blockedPeers: [TradeTrainer] { let game = game(); return nearby.filter { game.isBlocked($0.id) } }
     public private(set) var session: TradeSession?
     /// Set once both sides saved the swap; the screen plays the trade and then calls `finishTrade()`.
     public private(set) var completed: Completed?
@@ -67,7 +72,7 @@ public final class TradeCenter {
         setHidden(false)
         guard !isOpen, let me = game().tradeTrainer else { return }
         status = .searching
-        link.onPeers = { [weak self] in self?.peers = $0; self?.askAboutUnsettledTrade() }
+        link.onPeers = { [weak self] in self?.nearby = $0; self?.askAboutUnsettledTrade() }
         link.onMessage = { [weak self] in self?.receive($0) }
         link.onDisconnect = { [weak self] in self?.peerDisconnected() }
         link.onStatus = { [weak self] in self?.status = $0 }
@@ -80,7 +85,7 @@ public final class TradeCenter {
         timer?.cancel(); timer = nil
         if let message = session?.cancel() { link.send(message) }
         link.stop()
-        isOpen = false; isHidden = false; peers = []; session = nil; saved = nil; completed = nil; asking = nil; notice = nil
+        isOpen = false; isHidden = false; nearby = []; session = nil; saved = nil; completed = nil; asking = nil; notice = nil
     }
 
     /// The panel was hidden or shown again with the trade screen on it. Hidden, the trade goes on;
@@ -95,9 +100,15 @@ public final class TradeCenter {
         }
     }
 
+    /// Lifts a block the player no longer wants; the trainer can be asked, and can ask, again.
+    public func unblock(_ peer: TradeTrainer) {
+        guard apply("trade-unblock", { $0.unblockTrader(peer.id) }) else { return }
+        notice = L10n.t("{name}의 차단을 풀었어요.", ["name": peer.name])
+    }
+
     public func request(_ peer: TradeTrainer) {
         let current = game()
-        guard isOpen, session == nil, completed == nil, current.unsettledTrade == nil,
+        guard isOpen, session == nil, completed == nil, current.unsettledTrade == nil, !current.isBlocked(peer.id),
               let me = current.tradeTrainer else { return }
         if asking != nil { asking = nil; link.disconnect() }
         notice = nil
@@ -184,7 +195,9 @@ public final class TradeCenter {
             return
         case .request(let trainer, let id, let previewsFocus):
             // Only one trade at a time; a request during one is answered for the player.
-            guard session == nil, completed == nil, game().unsettledTrade == nil else { link.send(.decline); return }
+            // A blocked trainer is answered without the player being asked. Settling an earlier trade with them
+            // (`unsettled` above) still works.
+            guard session == nil, completed == nil, game().unsettledTrade == nil, !game().isBlocked(trainer.id) else { link.send(.decline); return }
             asking = nil
             cancelTimer()
             session = TradeSession(incomingFrom: trainer, id: id, previewsFocus: previewsFocus == true)
@@ -194,6 +207,8 @@ public final class TradeCenter {
         case .offer(let pokemon, _):
             guard session?.phase == .choosing else { return }
             if let rejection = game().tradeRejection(receiving: pokemon) {
+                // A Pokémon that breaks the rules ends the trade and blocks the trainer who offered it.
+                if rejection == .illegalPokemon, let offender = session?.peer.id { _ = apply("trade-block") { $0.blockTrader(offender) } }
                 session?.fail(rejection)
                 link.send(.cancel)
             } else {
@@ -276,7 +291,7 @@ public final class TradeCenter {
     /// A trade saved here whose other half is unknown, and that trainer is on the list again: ask them.
     private func askAboutUnsettledTrade() {
         guard isOpen, session == nil, completed == nil, asking == nil, let record = game().unsettledTrade,
-              let peer = peers.first(where: { $0.id == record.peer }) else { return }
+              let peer = nearby.first(where: { $0.id == record.peer }) else { return }
         asking = record.id
         link.connect(to: peer)
         link.send(.unsettled(record.id))

@@ -1,4 +1,9 @@
 {
+  "{name}의 포켓몬이 규칙에 맞지 않아요.\n교환을 끝내고 이 트레이너를 차단했어요.": "{name}'s Pokémon breaks the rules.\nTrade ended. Trainer blocked.",
+  "{name}의 차단을 풀었어요.": "{name} is no longer blocked.",
+  "차단함 · 누르면 해제": "Blocked · unblock?",
+  "저장한 모험을 불러오지 못했어요": "Couldn't load your saved adventure",
+  "저장 파일은 그대로 보존했어요.\n저장 폴더와 접근 권한을 확인한 뒤 다시 확인해 주세요.": "Your save file was kept as it is.\nCheck the save folder and its permissions, then try again.",
   "근처 교환에서 상대가 고르고 있는 포켓몬이 미리 보여요. 교환하려면 두 Mac 모두 업데이트해 주세요.": "Nearby trades now preview the Pokémon the other Trainer is looking at. Update both Macs to trade.",
   "AI가 백그라운드 명령을 실행하는 동안에도 펫이 춤춰요.": "Your pet keeps dancing while AI runs background commands.",
   "Lv.100 포켓몬의 요약 화면 경험치 바를 바로잡았어요.": "Fixed the EXP bar on the summary screen for Lv. 100 Pokémon.",

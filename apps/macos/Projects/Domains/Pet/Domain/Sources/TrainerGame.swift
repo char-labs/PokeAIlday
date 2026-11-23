@@ -27,6 +27,9 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var unsettledTrade: TradeRecord?
     /// The last nearby trades saved here, newest last; answers a trainer asking whether a trade went through.
     public internal(set) var recentTradeIDs: [UUID] = []
+    /// Trainers this player no longer trades with: they offered a Pokémon that breaks the game's rules
+    /// (spec 2026-11-23-offline-save-and-trade-protection). Newest last.
+    public internal(set) var blockedTraders: [UUID] = []
     public internal(set) var activeID: UUID?
     public internal(set) var money = 5_000 {
         didSet {

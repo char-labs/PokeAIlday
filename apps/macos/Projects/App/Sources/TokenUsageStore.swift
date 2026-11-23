@@ -65,6 +65,8 @@ final class TokenUsageStore: TokenUsageViewState {
     var online: (any OnlineViewState)? { onlineSession }
     var localSave: LocalGameSaveStore?
     var localSaveBlocked = false
+    /// Set at launch when a save or its backup is on disk but could not be opened.
+    var savedAdventureUnreadable = false
     static let localOwner = UUID(uuidString: "DA6F4234-13BC-4F97-BC47-301001000001")!
 
     let analytics: any AnalyticsRecorder
@@ -159,6 +161,7 @@ final class TokenUsageStore: TokenUsageViewState {
             guidePokemonID = AdventureOnboardingPolicy.guideID(storedID: defaults.string(forKey: "local-first-pokemon-guide-id"), ownedIDs: game.pokemon.map(\.id))
         } catch {
             localSaveBlocked = true
+            savedAdventureUnreadable = localSave.map { FileManager.default.fileExists(atPath: $0.url.path) || FileManager.default.fileExists(atPath: $0.backupURL.path) } ?? false
             // Let a later launch retry migrating a save this launch could not open.
             if let marker = migrationMarker, marker.created { Keychain.delete(key: marker.key) }
             self.analytics.record(AnalyticsEvent(name: "startup_result",

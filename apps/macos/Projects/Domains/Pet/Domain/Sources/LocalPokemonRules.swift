@@ -1,6 +1,16 @@
 import Foundation
 
 extension GamePokemon {
+    /// HP, Attack, Defense, Sp. Atk, Sp. Def and Speed from the HGSS formula (no EVs in this game).
+    static func localStats(base: [Int], ivs: [Int], nature: LocalBattleCatalog.Nature, level: Int) -> [Int] {
+        base.enumerated().map { index, base -> Int in
+            let raw = (2 * base + ivs[index]) * level / 100
+            if index == 0 { return raw + level + 10 }
+            let factor = nature.increasedStat == nature.decreasedStat ? 100 : nature.increasedStat == index ? 110 : nature.decreasedStat == index ? 90 : 100
+            return (raw + 5) * factor / 100
+        }
+    }
+
     mutating func refreshLocalStats(random: inout LocalBattleRandom, initialIVs: [Int]? = nil, initialNature: String? = nil) {
         guard let entry = LocalBattleCatalog.stats.species.first(where: { $0.name == name }) else { return }
         let old = serverStats
@@ -9,12 +19,7 @@ extension GamePokemon {
             ?? LocalBattleCatalog.stats.natures[random.next(LocalBattleCatalog.stats.natures.count)]
         let level = progression.profile.level
         let previousMax = maxHP
-        let values = entry.baseStats.enumerated().map { index, base -> Int in
-            let raw = (2 * base + ivs[index]) * level / 100
-            if index == 0 { return raw + level + 10 }
-            let factor = nature.increasedStat == nature.decreasedStat ? 100 : nature.increasedStat == index ? 110 : nature.decreasedStat == index ? 90 : 100
-            return (raw + 5) * factor / 100
-        }
+        let values = Self.localStats(base: entry.baseStats, ivs: ivs, nature: nature, level: level)
         serverStats = ServerStats(catalogVersion: "local-v1", dexNumber: entry.dexNumber, ivs: ivs,
                                   nature: nature.name, values: values, captureRate: entry.captureRate)
         if let slots = LocalBattleCatalog.abilities.species[String(entry.dexNumber)], !slots.isEmpty {

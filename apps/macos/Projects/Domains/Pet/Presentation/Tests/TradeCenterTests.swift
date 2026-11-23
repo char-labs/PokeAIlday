@@ -214,6 +214,36 @@ struct TradeCenterTests {
         #expect(gold.game.pokemon.map(\.name) == ["Squirtle"])
     }
 
+    /// Offering a Pokémon that breaks the rules blocks that trainer (spec 2026-11-23-offline-save-and-trade-protection):
+    /// they leave the list of trainers to ask, their requests are answered without the player, and the player
+    /// can lift the block.
+    @Test func aTrainerWhoOffersAnIllegalPokemonIsBlockedUntilThePlayerLiftsIt() throws {
+        let (gold, lyra) = pair()
+        let goldCard = try #require(gold.game.tradeTrainer), lyraCard = try #require(lyra.game.tradeTrainer)
+        gold.center.request(lyraCard)
+        lyra.center.accept()
+        var forged = GamePokemon(species: "Mewtwo", level: 5)
+        forged.hp = forged.maxHP + 500
+        lyra.link.send(.offer(forged, revision: UUID()))
+        #expect(gold.game.blockedTraders == [lyraCard.id] && gold.game.pokemon.map(\.name) == ["Squirtle"])
+        #expect(gold.center.peers.isEmpty && gold.center.blockedPeers == [lyraCard])
+        gold.center.dismissEnding(); lyra.center.dismissEnding()
+
+        // Blocked: Gold cannot ask her, and her request is declined for him without a question.
+        gold.center.request(lyraCard)
+        #expect(gold.center.session == nil)
+        lyra.center.request(goldCard)
+        #expect(gold.center.session == nil && lyra.center.session?.phase == .ended(.declined))
+        lyra.center.dismissEnding()
+        // The honest side of an ordinary rejection is not blocked: owning the Pokémon already is not cheating.
+        #expect(lyra.game.blockedTraders.isEmpty)
+
+        gold.center.unblock(lyraCard)
+        #expect(gold.game.blockedTraders.isEmpty && gold.center.peers == [lyraCard] && gold.center.notice != nil)
+        lyra.center.request(goldCard)
+        #expect(gold.center.session?.phase == .incoming)
+    }
+
     @Test func aTradeThatCannotBeSavedIsCancelledForThatPlayer() throws {
         let (gold, lyra) = pair()
         gold.savesFail = true

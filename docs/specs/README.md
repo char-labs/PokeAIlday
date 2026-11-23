@@ -125,3 +125,4 @@
 - [2026-11-09-hgss-multi-hit-playback.md](2026-11-09-hgss-multi-hit-playback.md) — Implemented; domain/runtime verified and native UI sampled. Full original pixel/timing parity remains open. User requested continuation of the demonstrated multi-hit correction and native verification. This implements the existing approved original-animation requirement.
 
 - [2026-11-12-public-release-assets.md](2026-11-12-public-release-assets.md) — implementing
+- [2026-11-23-offline-save-and-trade-protection.md](2026-11-23-offline-save-and-trade-protection.md) — Implemented — 교환 수신 검증과 조작 제시 트레이너 차단, 읽을 수 없는 세이브 안내, 호환 표본. 설치별 키는 로컬 브랜치에 보류했고 불러오기 기술 검사·QA 분리·키 복구는 남아 있다.
