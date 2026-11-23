@@ -172,9 +172,11 @@ public protocol TradeLink: AnyObject {
 /// One line of the nearby-trade conversation between two Macs.
 public enum TradeMessage: Codable, Equatable, Sendable {
     /// Sent by the trainer who picked the other from the list, with the ID both sides file the trade under.
-    case request(TradeTrainer, session: UUID)
-    case accept(TradeTrainer)
+    case request(TradeTrainer, session: UUID, previewsFocus: Bool? = nil)
+    case accept(TradeTrainer, previewsFocus: Bool? = nil)
     case decline
+    /// A cursor preview shows a species during selection. Nil clears it.
+    case focus(dexNumber: Int?)
     /// The Pokémon put up for trade; sending another replaces it and clears both confirmations.
     case offer(GamePokemon, revision: UUID)
     /// Confirmation applies only to these two selections, even if either Pokémon is selected again later.
@@ -210,6 +212,9 @@ public struct TradeSession: Equatable, Sendable {
     public private(set) var theirOffer: GamePokemon?
     private var myOfferRevision: UUID?
     private var theirOfferRevision: UUID?
+    private var myFocus: Int?
+    private var theirFocus: KantoSpecies?
+    public private(set) var supportsFocusPreview = false
     public private(set) var iConfirmed = false
     public private(set) var theyConfirmed = false
     /// The other side saved the swap (or went silent after both confirmed, which counts as saved).
@@ -218,16 +223,20 @@ public struct TradeSession: Equatable, Sendable {
     public private(set) var commitUnheard = false
 
     public init(requesting peer: TradeTrainer, id: UUID = UUID()) { self.id = id; self.peer = peer; phase = .requesting }
-    public init(incomingFrom peer: TradeTrainer, id: UUID) { self.id = id; self.peer = peer; phase = .incoming }
+    public init(incomingFrom peer: TradeTrainer, id: UUID, previewsFocus: Bool = false) {
+        self.id = id; self.peer = peer; phase = .incoming
+        supportsFocusPreview = previewsFocus
+    }
 
     /// After confirming, wait for the other trainer to change their offer or cancel the session to change ours.
     public var canOffer: Bool { phase == .choosing && !iConfirmed }
     public var canConfirm: Bool { canOffer && myOffer != nil && theirOffer != nil }
+    public var theirFocusPreview: KantoSpecies? { phase == .choosing ? theirFocus : nil }
 
     public mutating func accept(as me: TradeTrainer) -> TradeMessage? {
         guard phase == .incoming else { return nil }
         phase = .choosing
-        return .accept(me)
+        return .accept(me, previewsFocus: true)
     }
 
     public mutating func decline() -> TradeMessage? {
@@ -243,9 +252,17 @@ public struct TradeSession: Equatable, Sendable {
         return .offer(pokemon, revision: revision)
     }
 
+    public mutating func previewFocus(_ species: KantoSpecies?) -> TradeMessage? {
+        let dexNumber = species?.dexNumber
+        guard supportsFocusPreview, canOffer, myFocus != dexNumber else { return nil }
+        myFocus = dexNumber
+        return .focus(dexNumber: dexNumber)
+    }
+
     public mutating func confirm() -> TradeMessage? {
         guard canConfirm, let myOfferRevision, let theirOfferRevision else { return nil }
         iConfirmed = true
+        myFocus = nil
         settleIfBothConfirmed()
         return .confirmOffers(mine: myOfferRevision, theirs: theirOfferRevision)
     }
@@ -274,12 +291,22 @@ public struct TradeSession: Equatable, Sendable {
     /// Applies the other side's line. Lines that do not fit the current step are ignored.
     public mutating func receive(_ message: TradeMessage) {
         switch (message, phase) {
-        case (.accept(let trainer), .requesting) where trainer.id == peer.id: phase = .choosing
+        case (.accept(let trainer, let previewsFocus), .requesting) where trainer.id == peer.id:
+            supportsFocusPreview = previewsFocus == true
+            phase = .choosing
         case (.decline, .requesting): phase = .ended(.declined)
+        case (.focus(let dexNumber), .choosing) where supportsFocusPreview && !theyConfirmed:
+            if let dexNumber {
+                guard let species = KantoSpecies.species(dexNumber: dexNumber) else { return }
+                theirFocus = species
+            } else {
+                theirFocus = nil
+            }
         case (.offer(let pokemon, let revision), .choosing):
             theirOffer = pokemon; theirOfferRevision = revision; iConfirmed = false; theyConfirmed = false
         case (.confirmOffers(let theirs, let mine), .choosing) where mine == myOfferRevision && theirs == theirOfferRevision:
             theyConfirmed = true
+            theirFocus = nil
             settleIfBothConfirmed()
         case (.committed, .settled): theyCommitted = true
         case (.cancel, .settled) where !theyCommitted: phase = .ended(.failed(.peerFailed))

@@ -88,6 +88,7 @@ public final class TradeCenter {
     public func setHidden(_ hidden: Bool) {
         guard isOpen, isHidden != hidden else { return }
         isHidden = hidden
+        if hidden { previewFocus(on: nil) }
         switch session?.phase {
         case nil, .ended: hidden ? setIdleTimer() : cancelTimer()
         default: break
@@ -103,7 +104,7 @@ public final class TradeCenter {
         let started = TradeSession(requesting: peer)
         session = started
         link.connect(to: peer)
-        link.send(.request(me, session: started.id))
+        link.send(.request(me, session: started.id, previewsFocus: true))
         scheduleAnswerTimeout()
     }
 
@@ -117,6 +118,17 @@ public final class TradeCenter {
         guard let message = session?.decline() else { return }
         cancelTimer()
         link.send(message)
+    }
+
+    /// Preview only party species. A hidden panel clears its preview while the trade continues.
+    public func previewFocus(on id: UUID?) {
+        let current = game()
+        let species: KantoSpecies? = if !isHidden, current.tradeBlock == nil, let id {
+            current.pokemon.first(where: { $0.id == id }).flatMap { KantoSpecies.species(named: $0.name) }
+        } else {
+            nil
+        }
+        if let message = session?.previewFocus(species) { link.send(message) }
     }
 
     /// Puts a party Pokémon up for trade; returns why it cannot be offered.
@@ -170,12 +182,15 @@ public final class TradeCenter {
                 notice = L10n.t("지난 교환이 상대에게 저장되지 않아 원래대로 되돌렸어요.")
             }
             return
-        case .request(let trainer, let id):
+        case .request(let trainer, let id, let previewsFocus):
             // Only one trade at a time; a request during one is answered for the player.
             guard session == nil, completed == nil, game().unsettledTrade == nil else { link.send(.decline); return }
             asking = nil
             cancelTimer()
-            session = TradeSession(incomingFrom: trainer, id: id)
+            session = TradeSession(incomingFrom: trainer, id: id, previewsFocus: previewsFocus == true)
+        case .focus:
+            session?.receive(message)
+            return
         case .offer(let pokemon, _):
             guard session?.phase == .choosing else { return }
             if let rejection = game().tradeRejection(receiving: pokemon) {

@@ -87,6 +87,74 @@ struct TradeCenterTests {
         #expect(gold.center.session == nil && lyra.center.completed == nil)
     }
 
+    @Test func cursorPreviewsAreTemporaryAndSeparateFromOffersAndConfirmation() throws {
+        let (gold, lyra) = pair()
+        let squirtle = try #require(gold.game.activeID), charmander = try #require(lyra.game.activeID)
+        let before = (gold.game, lyra.game)
+        gold.center.request(try #require(lyra.game.tradeTrainer))
+        gold.center.previewFocus(on: squirtle)
+        #expect(lyra.center.session?.theirFocusPreview == nil)
+        lyra.center.accept()
+
+        var previews: [TradeMessage] = []
+        gold.link.drops = { message in
+            if case .focus = message { previews.append(message) }
+            return false
+        }
+        lyra.center.setHidden(true)
+        gold.center.previewFocus(on: squirtle)
+        gold.center.previewFocus(on: squirtle)
+        #expect(previews == [.focus(dexNumber: 7)])
+        #expect(lyra.center.session?.theirFocusPreview?.name == "Squirtle")
+        #expect(lyra.center.session?.theirOffer == nil && lyra.notices.isEmpty)
+        #expect(gold.center.completed == nil && gold.center.session?.iConfirmed == false)
+        gold.link.send(.focus(dexNumber: Int.max))
+        #expect(lyra.center.session?.theirFocusPreview?.name == "Squirtle")
+        gold.center.previewFocus(on: nil)
+        #expect(lyra.center.session?.theirFocusPreview == nil)
+
+        lyra.center.setHidden(false)
+        lyra.center.previewFocus(on: charmander)
+        #expect(gold.center.session?.theirFocusPreview?.name == "Charmander")
+        lyra.center.setHidden(true)
+        #expect(gold.center.session?.theirFocusPreview == nil)
+        lyra.center.previewFocus(on: charmander)
+        #expect(gold.center.session?.theirFocusPreview == nil)
+        lyra.center.setHidden(false)
+        #expect(gold.center.offer(squirtle) == nil && lyra.center.offer(charmander) == nil)
+        gold.center.previewFocus(on: squirtle)
+        gold.center.confirm()
+        #expect(lyra.center.session?.theirFocusPreview == nil && lyra.center.session?.theyConfirmed == true)
+        #expect(lyra.center.session?.theirOffer?.id == squirtle)
+        #expect(gold.game == before.0 && lyra.game == before.1)
+        lyra.center.previewFocus(on: charmander)
+        lyra.center.cancel()
+        #expect(gold.center.session?.theirFocusPreview == nil && gold.center.session?.phase == .ended(.peerCancelled))
+    }
+
+    @Test func anOlderPeerCanTradeWithoutReceivingCursorPreviews() throws {
+        let (gold, lyra) = pair()
+        gold.center.request(try #require(lyra.game.tradeTrainer))
+        // The previous version uses the same accept envelope without the capability.
+        lyra.link.drops = { message in
+            guard case .accept(let trainer, _) = message else { return false }
+            gold.link.onMessage?(.accept(trainer))
+            return true
+        }
+        lyra.center.accept()
+        #expect(gold.center.session?.phase == .choosing && gold.center.session?.supportsFocusPreview == false)
+        gold.link.drops = { message in
+            if case .focus = message { Issue.record("Sent a preview to an older peer") }
+            return false
+        }
+        let squirtle = try #require(gold.game.activeID), charmander = try #require(lyra.game.activeID)
+        gold.center.previewFocus(on: squirtle)
+        #expect(gold.center.offer(squirtle) == nil && lyra.center.offer(charmander) == nil)
+        gold.center.confirm()
+        lyra.center.confirm()
+        #expect(gold.center.completed?.received.id == charmander && lyra.center.completed?.received.id == squirtle)
+    }
+
     /// The sequence is the original's seven phases back to back, about 24 seconds at 60 frames per second.
     @Test func tradeSequencePhasesFollowTheOriginalOrderAndLengths() {
         #expect(HGSSTradeSequence.Phase.allCases.map(\.frames) == [282, 324, 131, 86, 131, 188, 290])

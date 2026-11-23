@@ -784,7 +784,7 @@ struct HGSSVisualAuditTests {
             return player
         }
         let gold = try player("금빛", .male, "9E3A6C51-0000-0000-0000-000000000000", party: ["Squirtle", "Pidgeotto", "Kadabra", "Gyarados"])
-        let lyra = try player("은빛하트골드", .female, "4B1D77E2-0000-0000-0000-000000000000", party: ["Charmander", "Haunter"])
+        let lyra = try player("은빛하트골드", .female, "4B1D77E2-0000-0000-0000-000000000000", party: ["Charmander", "Haunter", "Victreebel"])
         gold.link.other = lyra.link; lyra.link.other = gold.link
         gold.center.open(); lyra.center.open()
         func screen(_ player: TradeCenterTests.Player) -> some View {
@@ -796,8 +796,11 @@ struct HGSSVisualAuditTests {
         let incoming = try render(screen(lyra), name: "trade-incoming")
         try render(screen(gold), name: "trade-requesting")
         lyra.center.accept()
+        lyra.center.previewFocus(on: lyra.game.pokemon[2].id)
+        try render(screen(gold), name: "trade-focus-before-offer")
         #expect(gold.center.offer(gold.game.pokemon[3].id) == nil)
         #expect(lyra.center.offer(lyra.game.pokemon[1].id) == nil)
+        try render(screen(gold), name: "trade-focus-with-offer")
         lyra.center.confirm()
         let offers = try render(screen(gold), name: "trade-offers")
         gold.center.confirm()

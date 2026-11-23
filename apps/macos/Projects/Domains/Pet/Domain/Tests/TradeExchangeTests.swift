@@ -203,6 +203,28 @@ struct TradeExchangeTests {
         }
     }
 
+    @Test func aCursorPreviewCanBeDecodedFromTheWire() throws {
+        let preview = try JSONDecoder().decode(TradeMessage.self, from: Data(#"{"focus":{"dexNumber":7}}"#.utf8))
+        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(preview)) as? [String: [String: Int]]
+        #expect(encoded == ["focus": ["dexNumber": 7]])
+    }
+
+    @Test func previewNegotiationIsCompatibleWithThePreviousHandshake() throws {
+        enum PreviousMessage: Codable, Equatable {
+            case request(TradeTrainer, session: UUID)
+            case accept(TradeTrainer)
+        }
+        let card = try #require(adventure("Gold", starter: "Squirtle", seed: 1).tradeTrainer)
+        let oldRequest = PreviousMessage.request(card, session: card.id)
+        let newRequest = TradeMessage.request(card, session: card.id, previewsFocus: true)
+        let oldAccept = PreviousMessage.accept(card)
+        let newAccept = TradeMessage.accept(card, previewsFocus: true)
+        #expect(try JSONDecoder().decode(PreviousMessage.self, from: JSONEncoder().encode(newRequest)) == oldRequest)
+        #expect(try JSONDecoder().decode(PreviousMessage.self, from: JSONEncoder().encode(newAccept)) == oldAccept)
+        #expect(try JSONDecoder().decode(TradeMessage.self, from: JSONEncoder().encode(oldRequest)) == .request(card, session: card.id))
+        #expect(try JSONDecoder().decode(TradeMessage.self, from: JSONEncoder().encode(oldAccept)) == .accept(card))
+    }
+
     @Test func aRecordedTradeIsSettledOrTakenBackExactly() throws {
         var gold = adventure("Gold", starter: "Squirtle", seed: 1)
         let before = gold

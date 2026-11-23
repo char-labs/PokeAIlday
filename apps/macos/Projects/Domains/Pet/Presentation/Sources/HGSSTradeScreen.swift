@@ -54,10 +54,17 @@ struct HGSSTradeScreen: View {
     /// Whether the panel is on screen. A hidden panel keeps the trade; leaving this screen ends it.
     var isPanelVisible: () -> Bool = { true }
     let onClose: () -> Void
+    private enum CursorInput: Equatable { case mouse, keyboard }
     @State private var cursor = 0
+    @State private var cursorInput: CursorInput?
     @State private var notice: String?
 
     private var session: TradeSession? { center.session }
+    private var focusedPokemonID: UUID? {
+        guard cursorInput != nil, !center.isHidden, game.tradeBlock == nil,
+              session?.canOffer == true, game.pokemon.indices.contains(cursor) else { return nil }
+        return game.pokemon[cursor].id
+    }
 
     var body: some View {
         Group {
@@ -78,7 +85,9 @@ struct HGSSTradeScreen: View {
         .environment(\.colorScheme, .light)
         .onAppear { center.open() }
         .onDisappear { if isPanelVisible() { center.close() } }
-        .onChange(of: session?.phase) { _, _ in cursor = 0; notice = nil }
+        .onChange(of: session?.phase) { _, _ in cursor = 0; cursorInput = nil; notice = nil }
+        .onChange(of: center.isHidden) { _, hidden in if hidden { cursorInput = nil } }
+        .onChange(of: focusedPokemonID) { _, id in center.previewFocus(on: id) }
         .gameKeyboard(priority: 20, handle: handle)
     }
 
@@ -175,6 +184,10 @@ struct HGSSTradeScreen: View {
 
     private func choosing(_ session: TradeSession) -> some View {
         let party = game.pokemon
+        let peerStatus: String? = if session.phase != .choosing { nil }
+        else if session.theirOffer == nil { L10n.t("고르는 중") }
+        else if session.myOffer == nil { L10n.t("제시함") }
+        else { L10n.t("확인 대기") }
         return ZStack(alignment: .topLeading) {
             heading(L10n.t("{name|과/와} 교환", ["name": session.peer.name]))
             ForEach(Array(party.enumerated()), id: \.element.id) { index, pokemon in
@@ -197,12 +210,16 @@ struct HGSSTradeScreen: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!session.canOffer)
-                .onHover { if $0 { cursor = index } }
+                .onHover { hovering in
+                    if hovering { cursor = index; cursorInput = .mouse }
+                    else if cursor == index, cursorInput == .mouse { cursorInput = nil }
+                }
                 .accessibilityAddTraits(offered ? .isSelected : [])
                 .offset(x: 8, y: CGFloat(36 + 48 * index))
             }
             offerBox(L10n.t("나"), pokemon: session.myOffer, confirmed: session.iConfirmed).offset(x: 256, y: 36)
-            offerBox(session.peer.name, pokemon: session.theirOffer, confirmed: session.theyConfirmed).offset(x: 256, y: 188)
+            offerBox(session.peer.name, pokemon: session.theirOffer, confirmed: session.theyConfirmed,
+                     focus: session.theirFocusPreview, status: peerStatus, iconSize: HGSS.ds(28)).offset(x: 256, y: 188)
             strip(text: notice ?? status(session),
                   buttons: session.phase == .settled ? [] : [(L10n.t("교환한다"), { if session.canConfirm { center.confirm() } }), (L10n.t("그만두기"), center.cancel)],
                   firstIndex: party.count, disabledFirst: !session.canConfirm)
@@ -211,7 +228,11 @@ struct HGSSTradeScreen: View {
 
     private func status(_ session: TradeSession) -> String {
         if session.phase == .settled { return L10n.t("교환하고 있어요…") }
-        if session.myOffer == nil { return L10n.t("보낼 포켓몬을 골라 주세요.") }
+        if session.myOffer == nil {
+            return session.supportsFocusPreview
+                ? L10n.t("가리키는 포켓몬은 상대에게 보여요.")
+                : L10n.t("보낼 포켓몬을 골라 주세요.")
+        }
         if session.theirOffer == nil { return L10n.t("{name|이/가} 포켓몬을 고르고 있어요…", ["name": session.peer.name]) }
         if session.iConfirmed { return L10n.t("{name}의 확인을 기다리고 있어요…", ["name": session.peer.name]) }
         if session.theyConfirmed { return L10n.t("{name|이/가} 확인했어요. 교환할까요?", ["name": session.peer.name]) }
@@ -229,16 +250,31 @@ struct HGSSTradeScreen: View {
         notice = center.offer(pokemon.id)?.message
     }
 
-    private func offerBox(_ title: String, pokemon: GamePokemon?, confirmed: Bool) -> some View {
+    private func offerBox(_ title: String, pokemon: GamePokemon?, confirmed: Bool, focus: KantoSpecies? = nil,
+                          status: String? = nil, iconSize: CGFloat = HGSS.ds(32)) -> some View {
         VStack(spacing: 4) {
             HStack {
                 Text(title).hgssFit()
                 Spacer(minLength: 0)
-                if confirmed { Text(L10n.t("확인!")).foregroundStyle(HGSSTradeTrainerRow.cardEdge) }
+                if confirmed {
+                    Text(L10n.t("확인!")).foregroundStyle(HGSSTradeTrainerRow.cardEdge)
+                } else if let focus {
+                    HStack(spacing: HGSS.Metrics.inset) {
+                        icon(focus.name, HGSS.ds(8)).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(L10n.t("보는 중")).font(HGSS.font(HGSS.ds(6)))
+                            Text(PokemonDisplayName.name(for: focus.name)).hgssFit()
+                        }
+                    }
+                    .foregroundStyle(HGSSTradeTrainerRow.cardEdge)
+                    .layoutPriority(1)
+                } else if let status {
+                    Text(status).hgssFit().foregroundStyle(HGSSTradeTrainerRow.cardEdge)
+                }
             }
             .font(HGSS.font(HGSS.ds(8)))
             if let pokemon {
-                icon(pokemon.name, 64)
+                icon(pokemon.name, iconSize)
                 Text(PokemonDisplayName.name(of: pokemon)).font(HGSS.font(HGSS.ds(10))).hgssFit()
                 Text("Lv.\(pokemon.progression.profile.level)").font(HGSS.font(HGSS.ds(9)))
             } else {
@@ -330,8 +366,12 @@ struct HGSSTradeScreen: View {
     private func handle(_ key: GameKey) -> Bool {
         let actions = actions
         switch key {
-        case .up, .left: cursor = (min(cursor, actions.count - 1) + actions.count - 1) % actions.count
-        case .down, .right: cursor = (min(cursor, actions.count - 1) + 1) % actions.count
+        case .up, .left:
+            cursor = (min(cursor, actions.count - 1) + actions.count - 1) % actions.count
+            cursorInput = .keyboard
+        case .down, .right:
+            cursor = (min(cursor, actions.count - 1) + 1) % actions.count
+            cursorInput = .keyboard
         case .confirm: actions[min(cursor, actions.count - 1)]()
         case .cancel, .back:
             if center.completed != nil { finishTrade() }
