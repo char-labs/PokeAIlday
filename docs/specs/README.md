@@ -6,6 +6,8 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [2026-11-23-claude-background-command.md](2026-11-23-claude-background-command.md) — Implemented; 실제 앱 확인 남음 — 2026-11-23 사용자 결정: Claude 알림 턴을 작업으로 치고, 백그라운드 Bash가 살아 있는 동안 턴이 끝나도 펫 춤 유지.
+- [2026-11-23-codex-background-command.md](2026-11-23-codex-background-command.md) — Implemented; 실제 앱 확인 남음 — 2026-11-23 사용자 결정: Codex 턴이 띄운 백그라운드 명령이 살아 있는 동안 상한 없이 펫 춤 유지(명령 단위 판정).
 - [2026-11-23-dmg-install-experience.md](2026-11-23-dmg-install-experience.md) — DMG 드래그 안내 및 읽기 전용 사본에서 첫 실행 시 설치 안내.
 - [2026-11-22-local-network-trade.md](2026-11-22-local-network-trade.md) — Implementing; 원작 교환 연출과 실제 두 Mac 확인 남음 — 같은 Wi‑Fi의 Mac끼리 트레이너 카드로 상대를 고르고 포켓몬을 한 마리씩 교환.
 - [2026-11-21-trainer-card.md](2026-11-21-trainer-card.md) — Implemented; 실제 앱 조작 확인 남음 — 트레이너 이름·모습·ID와 원작 트레이너 카드(앞뒷면, 관동 배지 케이스), 첫 포켓몬 전 이름 정하기.
