@@ -19,4 +19,3 @@ Finder에서 배경 파일을 별도 아이콘으로 표시해 가로 스크롤�
 - `make macos-release-verify`(이전 0.2.7 build 29, 후보 0.2.8 build 30, `STYLED_DMG=1`) 통과. 후보 DMG SHA-256 `9f3937cac3d0f0f9e8a7a1ee33f95b610582e2249b705b7c06f92e5cdbbf2492`, 25,303,132바이트, Developer ID 서명·공증.
 - 자동 테스트: PetDomain 455, PetPresentation 596, GameSyncClientTests 76, TokenUsageTracking 61, AppUpdates 21(서명 불일치, 덮어쓰기 충돌, 저장 실패, 업데이트 취소·복구), GameNotifications 9, DesktopPetWindow 9, LocalTrade 4 통과.
 - **확인하지 못한 필수 경로:** 처음 설치, Finder에서 이전 앱 교체 뒤 저장 복구, Sparkle 앱 내 업데이트와 자동 재실행. 검증 시점에 Mac 화면이 잠겨 있어 앱 창을 조작할 수 없었다. 사용자가 2026-11-23에 이 제약으로 인한 확인만 이번 배포에서 건너뛰기로 결정했다. 배포 뒤 실제 기기에서 확인한다.
-
