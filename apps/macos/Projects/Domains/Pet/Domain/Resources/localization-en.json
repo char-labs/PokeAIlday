@@ -320,7 +320,7 @@
  "{pokemon}, 정면 이미지 없음": "{pokemon}, no front image",
  "{pokemon}에게 {item|을/를} 사용했다!": "Used the {item} on {pokemon}!",
  "{pokemon}에게 씨가 심어졌다!": "{pokemon} was seeded!",
- "{pokemon}의 {move} 기술에 앙코르가 걸렸다!": "{pokemon} received an encore\nfor {move}!",
+ "{pokemon}의 {move} 기술에 앵콜이 걸렸다!": "{pokemon} received an encore\nfor {move}!",
  "{pokemon}의 {move} 기술을 사용할 수 없게 되었다!": "{pokemon}’s {move}\nwas disabled!",
  "{pokemon}의 {move}!": "{pokemon} used {move}!",
  "{pokemon}의 {stat|이/가} {verb}": "{pokemon}’s {stat} {verb}",

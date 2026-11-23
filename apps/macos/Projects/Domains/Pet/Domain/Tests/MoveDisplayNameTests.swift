@@ -33,4 +33,17 @@ struct MoveDisplayNameTests {
         #expect(MoveDisplayName.localizeKnownNames(in: "Tackler") == "Tackler")
         #expect(MoveDisplayName.localizeKnownNames(in: "몸통박치기! 효과가 없다!") == "몸통박치기! 효과가 없다!")
     }
+
+    /// HGSS Korean names, not the Gen IX renames (Bulbapedia language tables, Gen IV entries).
+    @Test func movesUseHeartGoldKoreanNames() {
+        let expected = [24: "두번치기", 172: "화염자동차", 224: "메가폰", 226: "바톤터치", 227: "앵콜",
+                        252: "속이다", 337: "드래곤크루", 387: "뒀다쓰기"]
+        for (id, name) in expected {
+            #expect(MoveDisplayName.name(for: "unknown", moveId: id) == name)
+            let move = GameMove(name: "unknown", power: 0, pp: 1, maxPP: 1, moveId: id)
+            #expect(MoveInformation.find(move)?.name == name)
+        }
+        // A save from before the rename still resolves by its id.
+        #expect(MoveDisplayName.name(for: GameMove(name: "Flame Wheel", power: 60, pp: 25, maxPP: 25, moveId: 172, displayName: "화염바퀴")) == "화염자동차")
+    }
 }

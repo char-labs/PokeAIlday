@@ -6,6 +6,8 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [2026-11-23-hgss-korean-move-names.md](2026-11-23-hgss-korean-move-names.md) — Implemented — 2026-11-23 사용자 결정: 기술 한국어 이름 40개를 하트골드 한국판(4세대) 이름으로(앱·서버 카탈로그). 특성·도구는 근거 부족으로 유지.
+
 - [2026-11-23-token-growth-windows.md](2026-11-23-token-growth-windows.md) — 분·시간 단위 토큰 성장과 실제 진화 완료 연결.
 
 - [2026-11-23-daily-token-growth-analytics.md](2026-11-23-daily-token-growth-analytics.md) — KST 날짜·포켓몬별 유효 토큰 구간과 실제 XP 증가량.

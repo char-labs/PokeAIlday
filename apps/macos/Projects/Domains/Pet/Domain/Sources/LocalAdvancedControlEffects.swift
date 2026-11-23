@@ -37,7 +37,7 @@ enum LocalAdvancedControlEffects {
             other[key + "-turns"] = id == 50 ? 3 + random.next(4) : 3 + random.next(5)
             let values: KeyValuePairs<String, String> = ["pokemon": name, "move": MoveDisplayName.name(for: move)]
             logs.append(id == 50 ? L10n.t("{pokemon}의 {move} 기술을 사용할 수 없게 되었다!", values)
-                                 : L10n.t("{pokemon}의 {move} 기술에 앙코르가 걸렸다!", values))
+                                 : L10n.t("{pokemon}의 {move} 기술에 앵콜이 걸렸다!", values))
         case 54,219:
             let key = id == 54 ? "mist" : "safeguard"
             guard own[key] == nil else { failed(); return true }
