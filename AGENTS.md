@@ -51,6 +51,7 @@ If requirements materially affect architecture, privacy, data migration, or publ
 
 - Do not claim checks passed unless they were run and passed. Report skipped checks and environmental blockers explicitly.
 - Prefer targeted checks first; use `make check` for broad non-macOS validation and `make macos-test` for macOS changes when the required tools are available.
+- For in-app What's New and update feed notes, follow the [app update copy policy](docs/operations/app-updates.md#앱-업데이트-문구-작성-기준). Summarize visible changes and required user actions in short sentences. Record implementation details in commits, specs, or QA notes. Public GitHub release descriptions follow the existing release-writing practice.
 - Before publishing a macOS DMG or Sparkle feed, run `make macos-release-verify` and the isolated native install/update matrix in `docs/operations/app-updates.md`. Record the previous and candidate builds, relaunch, and save continuity. Stop publication on any failed or unverified release check.
 - Before marking a change Verified, check acceptance evidence, current-contract coverage and internal links. Archive a completed spec/plan only after recording where its valid intent, constraints and verification limits are retained. Do not archive unfinished or unclear work based on date alone.
 - Review `git diff` and `git diff --check` before handoff. Keep commits focused and describe the result, checks, and remaining risks.
