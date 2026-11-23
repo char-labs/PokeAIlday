@@ -53,6 +53,14 @@ final class AgentActivityReader {
         let session: (id: String, pid: Int, isWaiting: Bool)?
     }
 
+    /// A command still running after its call returned.
+    struct BackgroundCommand {
+        /// The call's span, within which the command's process started.
+        let span: ClosedRange<Date>
+        /// The file a Claude background command writes its output to; its process holds it open.
+        var outputPath: String?
+    }
+
     private struct Session {
         let fileNumber: UInt64
         let size: Int
@@ -73,7 +81,7 @@ final class AgentActivityReader {
         var commandCalls: [String: Date] = [:]
         /// Commands still running after their call returned (Codex exec session id, Claude background task id):
         /// the call's span, within which the command's process started.
-        var backgroundCommands: [String: ClosedRange<Date>] = [:]
+        var backgroundCommands: [String: BackgroundCommand] = [:]
         /// A Codex turn started before launch and still open: it can hold commands but never earns.
         var codexResumedTurn: String?
 
@@ -85,13 +93,13 @@ final class AgentActivityReader {
             }
         }
 
-        /// `hasProcessStarted` reports whether a live child process of the agent started within the span.
+        /// `isRunning` reports whether a command's process is still alive.
         /// A running command keeps the session working without a time limit; it stops when the process does.
         /// A Codex command counts only while a turn is open; Claude ends the turn and is notified when one finishes.
         func isActive(at now: Date, commandsNeedOpenTurn: Bool = false,
-                      hasProcessStarted: (ClosedRange<Date>) -> Bool = { _ in false }) -> Bool {
+                      isRunning: (BackgroundCommand) -> Bool = { _ in false }) -> Bool {
             if awaitingUser.isEmpty, !commandsNeedOpenTurn || hasOpenCodexTurn,
-               backgroundCommands.values.contains(where: hasProcessStarted) { return true }
+               backgroundCommands.values.contains(where: isRunning) { return true }
             guard !turns.isEmpty else { return false }
             return (awaitingUser.isEmpty && turns.values.contains { $0 > now.addingTimeInterval(-AgentActivityReader.silenceLimit) })
                 || pendingTools.values.contains { $0 > now.addingTimeInterval(-AgentActivityReader.toolCallLimit) }
@@ -101,19 +109,27 @@ final class AgentActivityReader {
 
     /// Live processes and their parents, to find the processes of background commands.
     private let childProcesses: () -> [ChildProcess]
+    /// Whether a process holds a file open (`nil`: its open files cannot be listed).
+    private let hasOpenFile: (String, Int) -> Bool?
+    /// Transcripts found only by the first walk (written before launch), read deeper than a usual tail.
+    private var catchUpReads: Set<URL> = []
+    private static let catchUpTail = 64 * maximumRead
+    private static let catchUpChunk = 4 * maximumRead
     /// The agent CLI's executable name, the parent of its commands when no session pid is known.
     private var agentName: String { provider == .codex ? "codex" : "claude" }
     /// Rollouts written this long before launch are read once for commands still running.
     private static let launchLookback: TimeInterval = 24 * 60 * 60
 
     init(provider: Provider, roots: [URL], collectionStartedAt: Date, sessionStatusRoot: URL? = nil,
-         claudeWorkRoot: URL? = nil, childProcesses: @escaping () -> [ChildProcess] = AgentActivityReader.runningChildProcesses) {
+         claudeWorkRoot: URL? = nil, childProcesses: @escaping () -> [ChildProcess] = AgentActivityReader.runningChildProcesses,
+         hasOpenFile: @escaping (String, Int) -> Bool? = AgentActivityReader.hasOpenFile) {
         self.provider = provider
         self.roots = roots
         self.sessionStatusRoot = sessionStatusRoot
         self.claudeWorkRoot = claudeWorkRoot
         self.collectionStartedAt = collectionStartedAt
         self.childProcesses = childProcesses
+        self.hasOpenFile = hasOpenFile
     }
 
     func read(now: Date = Date()) -> AgentActivityObservation {
@@ -126,6 +142,9 @@ final class AgentActivityReader {
                 let isFirstWalk = lastFolderRescan == .distantPast
                 candidates = recentTranscripts(since: isFirstWalk && provider == .codex ? now.addingTimeInterval(-Self.launchLookback) : cutoff,
                                                orNamed: isFirstWalk ? Set(statuses.pids.keys) : [])
+                if isFirstWalk {
+                    catchUpReads = Set(candidates.filter { Self.fileValues($0)?.contentModificationDate.map { $0 < cutoff } == true })
+                }
                 lastFolderRescan = now
                 nextFolderRescan = now.addingTimeInterval(Self.folderRescanInterval)
             } else {
@@ -133,36 +152,49 @@ final class AgentActivityReader {
                     Self.fileValues($0)?.contentModificationDate.map { $0 >= cutoff } == true
                 }
             }
-            // A rollout running a command stays checked however long it has been quiet.
-            let running = files.filter { !$0.value.backgroundCommands.isEmpty }.keys
+            // A transcript running a command, or still being caught up, stays checked however long it has been quiet.
+            let running = files.filter { !$0.value.backgroundCommands.isEmpty || $0.value.hasUnreadBytes }.keys
             var recent: [URL: Session] = [:]
             for url in Set(candidates).union(running) { recent[url] = readSession(url, now: now) }
             // Listing processes is only needed for a session running a command, and at most once per poll.
             var children: [ChildProcess]?
-            func hasProcess(of url: URL, startedIn span: ClosedRange<Date>) -> Bool {
+            func isRunning(_ command: BackgroundCommand, of url: URL) -> Bool {
+                // Claude Work runs commands in a VM the process list cannot see: trust the transcript for a while.
+                if isWorkTranscript(url) { return now < command.span.upperBound.addingTimeInterval(Self.toolCallLimit) }
                 if children == nil { children = childProcesses() }
                 // A Claude session's own process is its commands' parent; otherwise any agent CLI process may be.
                 let parent = provider == .claude ? statuses.pids[url.deletingPathExtension().lastPathComponent] : nil
                 // Process start times are whole seconds.
-                let window = span.lowerBound.addingTimeInterval(-1)...span.upperBound.addingTimeInterval(1)
+                let window = command.span.lowerBound.addingTimeInterval(-1)...command.span.upperBound.addingTimeInterval(1)
                 return children?.contains { child in
-                    guard window.contains(child.startedAt) else { return false }
-                    return parent.map { child.parentPID == $0 } ?? (child.parentName == agentName)
+                    guard window.contains(child.startedAt),
+                          parent.map({ child.parentPID == $0 }) ?? (child.parentName == agentName) else { return false }
+                    return isCommandProcess(child, of: url, command: command)
                 } == true
             }
             let isActive = recent.contains { url, session in
                 !statuses.waiting.contains(url.deletingPathExtension().lastPathComponent)
-                    && session.isActive(at: now, commandsNeedOpenTurn: provider == .codex) { hasProcess(of: url, startedIn: $0) }
+                    && session.isActive(at: now, commandsNeedOpenTurn: provider == .codex) { isRunning($0, of: url) }
             }
-            // A command whose process has ended stays ended; forget it so its rollout is no longer kept.
-            if children != nil {
-                for (url, session) in recent where !session.backgroundCommands.isEmpty {
-                    recent[url]?.backgroundCommands = session.backgroundCommands.filter { hasProcess(of: url, startedIn: $0.value) }
-                }
+            // A command whose process has ended stays ended; forget it so its transcript is no longer kept.
+            for (url, session) in recent where !session.backgroundCommands.isEmpty && (children != nil || isWorkTranscript(url)) {
+                recent[url]?.backgroundCommands = session.backgroundCommands.filter { isRunning($0.value, of: url) }
             }
             files = recent
             return AgentActivityObservation(isActive: isActive, confirmedTokens: confirmedTokens)
         }
+    }
+
+    /// Confirms a candidate is the command itself when possible; otherwise the start-time match stands.
+    /// A Claude background command holds its output file open. A Codex command has no such mark the app can read:
+    /// macOS hides other processes' environments (where Codex puts `CODEX_THREAD_ID`) and its output is a terminal.
+    private func isCommandProcess(_ child: ChildProcess, of url: URL, command: BackgroundCommand) -> Bool {
+        guard let path = command.outputPath, let isOpen = hasOpenFile(path, child.pid) else { return true }
+        return isOpen
+    }
+
+    private func isWorkTranscript(_ url: URL) -> Bool {
+        claudeWorkRoot.map { url.standardizedFileURL.path.hasPrefix($0.standardizedFileURL.path + "/") } == true
     }
 
     private func recentTranscripts(since cutoff: Date, orNamed names: Set<String> = []) -> [URL] {
@@ -247,12 +279,14 @@ final class AgentActivityReader {
         let createdAt = values.creationDate
         let recentFile = provider == .claude && createdAt.map { $0 >= collectionStartedAt } == true
         let initialTail = provider == .claude ? 4 * Self.maximumRead : Self.maximumRead
-        let offset = previous?.offset ?? (recentFile ? 0 : max(0, size - initialTail))
+        let catchingUp = catchUpReads.contains(url)
+        let offset = previous?.offset ?? (recentFile ? 0 : max(0, size - (catchingUp ? Self.catchUpTail : initialTail)))
         var session = Session(fileNumber: number, size: size, modifiedAt: modifiedAt, offset: offset)
         guard size > offset, let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
-        let count = min(size - offset, Self.maximumRead)
+        let count = min(size - offset, catchingUp ? Self.catchUpChunk : Self.maximumRead)
         session.hasUnreadBytes = offset + count < size
+        if !session.hasUnreadBytes { catchUpReads.remove(url) }
         guard (try? handle.seek(toOffset: UInt64(offset))) != nil,
               let data = try? handle.read(upToCount: count), data.count == count else { return nil }
 
@@ -390,7 +424,7 @@ final class AgentActivityReader {
                 if !isRunning {
                     session.backgroundCommands.removeValue(forKey: process)
                 } else if session.hasOpenCodexTurn, session.backgroundCommands[process] == nil {
-                    session.backgroundCommands[process] = min(started, date)...date
+                    session.backgroundCommands[process] = BackgroundCommand(span: min(started, date)...date)
                 }
             }
         }
@@ -552,6 +586,19 @@ final class AgentActivityReader {
         }
     }
 
+    private static let outputPathPattern = try! NSRegularExpression(pattern: #"Output is being written to: (\S+?\.output)"#)
+
+    /// The output file a background Bash result names.
+    private static func outputPath(in row: [String: Any], toolUseID: String) -> String? {
+        let result = contentBlocks(row).first { $0["type"] as? String == "tool_result" && $0["tool_use_id"] as? String == toolUseID }
+        let content = result?["content"]
+        let text = (content as? String) ?? (content as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }.joined(separator: "\n")
+        let range = NSRange(text.startIndex..., in: text)
+        guard let match = outputPathPattern.firstMatch(in: text, range: range),
+              let path = Range(match.range(at: 1), in: text) else { return nil }
+        return String(text[path])
+    }
+
     private static let taskIDPattern = try! NSRegularExpression(pattern: "<task-id>([^<]+)</task-id>")
 
     /// Background task ids a Claude task notification reports as finished.
@@ -584,7 +631,8 @@ final class AgentActivityReader {
         } else if kind == "user", let task = (row["toolUseResult"] as? [String: Any])?["backgroundTaskId"] as? String {
             for id in Self.contentIDs(row, type: "tool_result", key: "tool_use_id") {
                 if let started = session.commandCalls.removeValue(forKey: id) {
-                    session.backgroundCommands[task] = started...max(started, date)
+                    session.backgroundCommands[task] = BackgroundCommand(span: started...max(started, date),
+                                                                         outputPath: Self.outputPath(in: row, toolUseID: id))
                 }
             }
         } else if kind == "user", row["turnOrigin"] as? String == "task_notification" {

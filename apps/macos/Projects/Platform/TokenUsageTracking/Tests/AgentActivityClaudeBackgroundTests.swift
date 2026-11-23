@@ -41,10 +41,10 @@ struct AgentActivityClaudeBackgroundTests {
     }
 
     /// A prompt whose Bash call at `call` s started task `bstarx8uy` in the background, then the turn ended.
-    private func backgroundCommand(call: TimeInterval = 2) -> String {
+    private func backgroundCommand(call: TimeInterval = 2, output: String = "/private/tmp/claude-501/p/tasks/bstarx8uy.output") -> String {
         row(#""type":"user","promptId":"p1","turnOrigin":"human","promptSource":"typed""#, at: call - 1)
             + row(#""type":"assistant","message":{"id":"m1","stop_reason":"tool_use","content":[{"type":"tool_use","id":"bg","name":"Bash","input":{"command":"make","run_in_background":true}}],"usage":{"input_tokens":10,"output_tokens":20}}"#, at: call)
-            + row(#""type":"user","promptId":"p1","toolUseResult":{"stdout":"","backgroundTaskId":"bstarx8uy"},"sourceToolAssistantUUID":"u","message":{"content":[{"type":"tool_result","tool_use_id":"bg","content":"Command running in background with ID: bstarx8uy."}]}"#, at: call + 0.2)
+            + row(#""type":"user","promptId":"p1","toolUseResult":{"stdout":"","backgroundTaskId":"bstarx8uy"},"sourceToolAssistantUUID":"u","message":{"content":[{"type":"tool_result","tool_use_id":"bg","content":"Command running in background with ID: bstarx8uy. Output is being written to: \#(output). You will be notified when it completes."}]}"#, at: call + 0.2)
             + row(#""type":"assistant","message":{"id":"m2","stop_reason":"end_turn","content":[{"type":"text","text":"x"}],"usage":{"input_tokens":1,"output_tokens":1}}"#, at: call + 3)
             + row(#""type":"system","subtype":"turn_duration""#, at: call + 3)
     }
@@ -147,6 +147,92 @@ struct AgentActivityClaudeBackgroundTests {
         #expect(observed.confirmedTokens == 0)
     }
 
+    @Test func aProcessThatDoesNotHoldTheTaskOutputIsNotTheCommand() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try write(backgroundCommand(), to: root.appending(path: "s.jsonl"), modifiedAt: 5)
+        func reader(openFile: Bool?) -> AgentActivityReader {
+            AgentActivityReader(provider: .claude, roots: [root], collectionStartedAt: start,
+                childProcesses: { [ChildProcess(parentPID: 1, parentName: "claude", startedAt: start.addingTimeInterval(2), pid: 42)] },
+                hasOpenFile: { path, pid in
+                    #expect(path == "/private/tmp/claude-501/p/tasks/bstarx8uy.output" && pid == 42)
+                    return openFile
+                })
+        }
+
+        // A sibling started in the same second, e.g. a foreground call's shell.
+        #expect(!reader(openFile: false).read(now: start.addingTimeInterval(120)).isActive)
+        #expect(reader(openFile: true).read(now: start.addingTimeInterval(120)).isActive)
+        // Open files that cannot be listed leave the start-time match standing.
+        #expect(reader(openFile: nil).read(now: start.addingTimeInterval(120)).isActive)
+    }
+
+    @Test func theOpenFileCheckSeesARealProcessOutput() throws {
+        let folder = URL(fileURLWithPath: "/tmp").appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let output = folder.appending(path: "task.output")
+        FileManager.default.createFile(atPath: output.path, contents: nil)
+        let process = Process()
+        process.executableURL = URL(filePath: "/bin/sleep")
+        process.arguments = ["10"]
+        process.standardOutput = try FileHandle(forWritingTo: output)
+        try process.run()
+        defer { process.terminate(); process.waitUntilExit() }
+        let pid = Int(process.processIdentifier)
+
+        // Claude names `/private/tmp/…`; the kernel and Foundation may each drop or keep `/private`.
+        #expect(AgentActivityReader.hasOpenFile("/private" + output.path, pid: pid) == true)
+        #expect(AgentActivityReader.hasOpenFile(output.path, pid: pid) == true)
+        #expect(AgentActivityReader.hasOpenFile(output.path + ".other", pid: pid) == false)
+    }
+
+    @Test func aClaudeWorkCommandDancesUntilItsNotificationForElevenMinutesAtMost() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let work = root.appending(path: "work")
+        let projects = work.appending(path: "account/workspace/local_1/.claude/projects")
+        try FileManager.default.createDirectory(at: projects.appending(path: "p"), withIntermediateDirectories: true)
+        let file = projects.appending(path: "p/s.jsonl")
+        try write(backgroundCommand(), to: file, modifiedAt: 5)
+        // Work runs commands in a VM: no process on this Mac.
+        let reader = AgentActivityReader(provider: .claude, roots: [root.appending(path: "none")], collectionStartedAt: start,
+            claudeWorkRoot: work, childProcesses: { [] })
+
+        #expect(reader.read(now: start.addingTimeInterval(120)).isActive)
+        #expect(!reader.read(now: start.addingTimeInterval(2.2 + 11 * 60 + 1)).isActive)
+
+        let notified = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: notified) }
+        let notifiedProjects = notified.appending(path: "a/w/local_1/.claude/projects")
+        try FileManager.default.createDirectory(at: notifiedProjects, withIntermediateDirectories: true)
+        try write(backgroundCommand() + row(notification, at: 100)
+            + row(#""type":"assistant","message":{"id":"m3","stop_reason":"end_turn","content":[{"type":"text","text":"x"}],"usage":{"input_tokens":1,"output_tokens":1}}"#, at: 101),
+            to: notifiedProjects.appending(path: "s.jsonl"), modifiedAt: 101)
+        let finished = AgentActivityReader(provider: .claude, roots: [], collectionStartedAt: start, claudeWorkRoot: notified,
+            childProcesses: { [] })
+        #expect(!finished.read(now: start.addingTimeInterval(200)).isActive)
+    }
+
+    @Test func aLiveSessionIsReadDeeperThanTheUsualTailForACommandStartedBeforeLaunch() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transcripts = root.appending(path: "projects")
+        try FileManager.default.createDirectory(at: transcripts, withIntermediateDirectories: true)
+        // 3 MB of later rows push the call beyond the 2 MB tail a transcript is normally read from, and 3 MB of
+        // earlier rows keep it out of the first catch-up chunk.
+        let filler = String(repeating: row(#""type":"progress","data":""# + String(repeating: "x", count: 1_000) + #"""#, at: 1), count: 3_000)
+        try write(filler + backgroundCommand() + filler, to: transcripts.appending(path: "s.jsonl"), modifiedAt: 6)
+        let reader = AgentActivityReader(provider: .claude, roots: [transcripts], collectionStartedAt: start.addingTimeInterval(100),
+            sessionStatusRoot: try statusRoot(in: root),
+            childProcesses: { [ChildProcess(parentPID: Int(getpid()), parentName: "claude", startedAt: start.addingTimeInterval(2))] })
+
+        // Catching up reads a bounded chunk per poll.
+        let observed = (0..<4).map { reader.read(now: start.addingTimeInterval(1_800 + Double($0))) }
+        #expect(observed.last?.isActive == true)
+        #expect(observed.last?.confirmedTokens == 0)
+    }
+
     /// Launches a real shell standing in for `claude` that runs a command, read with the real process list.
     /// Skipped when macOS refuses to run the copied shell.
     @Test func aRealBackgroundCommandOfClaudeKeepsThePetDancingUntilItEnds() throws {
@@ -164,16 +250,20 @@ struct AgentActivityClaudeBackgroundTests {
         let shell = Process()
         shell.executableURL = claude
         shell.arguments = ["-c", "/bin/sleep 30; :"]
+        // Claude Code points the command's output at its task file, which identifies the command's process.
+        let output = root.appending(path: "bstarx8uy.output")
+        FileManager.default.createFile(atPath: output.path, contents: nil)
+        shell.standardOutput = try FileHandle(forWritingTo: output)
         try shell.run()
         defer { if shell.isRunning { shell.terminate(); shell.waitUntilExit() } }
         Thread.sleep(forTimeInterval: 0.3)
         let transcripts = root.appending(path: "projects")
         try FileManager.default.createDirectory(at: transcripts, withIntermediateDirectories: true)
-        try write(backgroundCommand(call: launch), to: transcripts.appending(path: "s.jsonl"), modifiedAt: launch + 3)
+        try write(backgroundCommand(call: launch, output: output.path), to: transcripts.appending(path: "s.jsonl"), modifiedAt: launch + 3)
         let reader = AgentActivityReader(provider: .claude, roots: [transcripts], collectionStartedAt: start,
             childProcesses: {
                 AgentActivityReader.runningChildProcesses().filter { $0.parentName == parentName }
-                    .map { ChildProcess(parentPID: $0.parentPID, parentName: "claude", startedAt: $0.startedAt) }
+                    .map { ChildProcess(parentPID: $0.parentPID, parentName: "claude", startedAt: $0.startedAt, pid: $0.pid) }
             })
 
         #expect(reader.read(now: start.addingTimeInterval(launch + 120)).isActive)

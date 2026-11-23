@@ -2,7 +2,7 @@
 
 Status: Implemented
 Owner: char-yb
-Approval: 2026-11-23 사용자 결정 — [Codex 백그라운드 명령 변경](2026-11-23-codex-background-command.md)이 Claude에도 적용되는지 확인한 뒤 "1,2번 진행"(알림 턴을 작업으로 치기, 백그라운드 명령이 도는 동안 춤).
+Approval: 2026-11-23 사용자 결정 — [Codex 백그라운드 명령 변경](2026-11-23-codex-background-command.md)이 Claude에도 적용되는지 확인한 뒤 "1,2번 진행"(알림 턴을 작업으로 치기, 백그라운드 명령이 도는 동안 춤). 같은 날 남은 한계 중 "명령 정확 식별", "앱 실행 전 명령 더 깊이 읽기", "Claude Work는 기록만으로 판정"을 골랐다.
 Current contract: [성장 · 확인된 작업과 펫 반응](../domain/progression.md#확인된-작업과-펫-반응)
 
 ## Change and acceptance
@@ -19,11 +19,14 @@ Non-goals: 포그라운드 도구 11분 규칙 변경, 백그라운드 명령 �
 
 - Codex 규칙과의 차이: Codex는 열린 턴이 있을 때만 명령으로 춤추고, Claude는 턴이 끝나도 알림이 올 때까지 춤춘다. 두 도구가 백그라운드 명령을 다루는 방식이 달라서다(Codex는 턴 안에서 결과를 확인하고, Claude는 턴을 끝내고 알림을 받는다).
 - 이전 동작과의 충돌: 2026-11-11 첫 구현 테스트(`claudePromptCreditsWorkAndLateUsageWithoutRestartingDance`)가 알림 턴을 확인되지 않은 턴의 예로 썼다. 문서화된 근거는 없었고, 이번 결정으로 그 예를 `system` 턴으로 바꿨다.
-- 개인정보: 프로세스 목록에서 부모 pid, 실행 파일 이름(`claude`), 시작 시각만 읽는다. 기록에서는 백그라운드 작업 id와 알림의 `<task-id>`만 쓴다.
+- 개인정보: 프로세스 목록에서 부모 pid, 실행 파일 이름(`claude`), 시작 시각을 읽는다. 명령 후보(그 세션 Claude 프로세스의 자식 중 호출 구간에 시작된 것)에 한해 열린 파일 경로를 읽어, 결과에 적힌 그 명령의 출력 파일(`tasks/<id>.output`)과 같은지만 비교하고 버린다. 기록에서는 백그라운드 작업 id, 출력 파일 경로, 알림의 `<task-id>`만 쓴다.
 - 세션별 부모(2026-11-23 보완): 상태 파일로 세션과 Claude 프로세스를 짝지어, 다른 Claude 세션의 명령으로는 춤추지 않는다.
 - 앱 실행 전에 띄운 명령(2026-11-23 보완): 첫 폴더 확인에서 상태 파일에 살아 있는 세션의 기록을 수정 시각과 상관없이 읽는다. 실행 전 행은 명령 추적에만 쓰고 적립하지 않는다. 기록 끝부분(2MB)보다 앞에서 띄운 명령은 잡지 못한다.
 - Claude Desktop Code: 내장 CLI(`Application Support/Claude/claude-code/<버전>/claude`)도 이름이 `claude`라 같은 규칙이 적용될 것으로 보이지만, 실행 중인 Desktop 세션이 없어 확인하지 않았다. Claude Work는 VM(`claude-code-vm`) 안에서 명령을 돌려 Mac의 프로세스 목록에 보이지 않으므로 2번이 적용되지 않는다(1번은 적용된다).
-- 남은 한계: 같은 세션의 같은 호출 구간(1~2초)에 다른 자식이 함께 시작되면, 알림 전까지 그 프로세스로 춤이 이어질 수 있다. 끝나지 않는 명령(개발 서버 등)은 프로세스가 살아 있는 동안 계속 춤춘다(상한 없음 결정에 따름).
+- 명령 정확 식별(2026-11-23 보완): 백그라운드 명령의 셸은 출력 파일을 표준 출력으로 연다. 후보가 그 파일을 열고 있지 않으면 명령이 아니다. 열린 파일을 읽을 수 없으면 시작 시각 판정을 따른다. 커널은 `/private/tmp/…`로, Foundation은 `/tmp/…`로 쓰므로 `/private`를 떼고 비교한다.
+- 앱 실행 전 명령 더 깊이 읽기(2026-11-23 보완): 첫 확인에서만 찾은 기록(앱 실행 전에 마지막으로 쓰인 살아 있는 세션)은 끝에서 최대 32MB까지 읽는다. 한 번에 2MB씩, 다 읽을 때까지 매 확인 이어서 읽는다.
+- Claude Work(2026-11-23 보완): VM 안 프로세스를 볼 수 없으므로, 기록상 실행 중인 백그라운드 명령은 알림이 오거나 호출 결과 뒤 11분이 지날 때까지 춤춘다. 그 사이 명령이 끝나도 알림이 없으면 최대 11분 춤출 수 있다.
+- 남은 한계: 출력 파일을 열 수 없는 환경에서는 같은 세션의 같은 호출 구간(1~2초)에 다른 자식이 함께 시작되면 알림 전까지 그 프로세스로 춤이 이어질 수 있다. 32MB보다 앞에서 띄운 명령은 잡지 못한다. 끝나지 않는 명령(개발 서버 등)은 프로세스가 살아 있는 동안 계속 춤춘다(상한 없음 결정에 따름).
 
 ## Evidence and completion
 
@@ -31,4 +34,5 @@ Non-goals: 포그라운드 도구 11분 규칙 변경, 백그라운드 명령 �
 - Verification scope/date and skipped checks: 2026-11-23 단위·실제 프로세스 테스트. 실제 앱에서 Claude 백그라운드 빌드 중 춤을 확인하지 않았다.
 - Current contracts/tests/ADR/QA updated with valid intent, constraints and limits: [성장 · 확인된 작업과 펫 반응](../domain/progression.md#확인된-작업과-펫-반응)
 - 보완 근거(2026-11-23): `onlyTheSessionsOwnClaudeProcessCountsWhenItIsKnown`, `aLiveSessionsCommandStartedBeforeLaunchDancesWithoutEarning`. 세션 pid 대조, 살아 있는 세션 기록 찾기, 실행 전 행의 명령 추적을 각각 빼면 해당 테스트가 실패한다. TokenUsageTracking 전체 57개 통과.
+- 보완 근거(2026-11-23 2차): `aProcessThatDoesNotHoldTheTaskOutputIsNotTheCommand`, `theOpenFileCheckSeesARealProcessOutput`(실제 프로세스), `aClaudeWorkCommandDancesUntilItsNotificationForElevenMinutesAtMost`, `aLiveSessionIsReadDeeperThanTheUsualTailForACommandStartedBeforeLaunch`. 출력 파일 대조, `/private` 정규화, Work 판정, 깊이 읽기, 따라잡는 기록 유지를 각각 빼면 해당 테스트가 실패한다. 이 세션의 실제 기록(5.8MB)·상태 파일·프로세스로 백그라운드 `sleep`을 띄워 세 번째 확인에서 춤으로, 끈 뒤 쉼으로 판정되는 것을 확인했다. TokenUsageTracking 전체 61개 통과.
 - Unresolved follow-ups and their active destination: 실제 앱 확인, Claude Desktop Code 세션에서 2번 확인.
