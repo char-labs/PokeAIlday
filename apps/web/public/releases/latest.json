@@ -1,18 +1,18 @@
 {
-  "version": "0.2.7",
-  "build": 29,
+  "version": "0.2.8",
+  "build": 30,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "새 DMG 설치 화면에서 화살표를 따라 앱을 응용 프로그램으로 옮겨요. DMG에서 바로 열면 설치를 안내해요. 앱 업데이트 화면의 버튼과 하단 테두리 사이 간격을 조정했어요.",
-    "en": "The new DMG guides you to drag PokeAIlday into Applications. Opening the app from the disk image shows installation instructions. The update buttons now sit a little lower, with room above the bottom edge."
+    "ko": "근처 교환에서 상대가 고르고 있는 포켓몬이 미리 보여요. 교환하려면 두 Mac 모두 업데이트해 주세요. AI가 백그라운드 명령을 실행하는 동안에도 펫이 춤춰요. Lv.100 포켓몬의 요약 화면 경험치 바를 바로잡았어요.",
+    "en": "Nearby trades now preview the Pokémon the other Trainer is looking at. Update both Macs to trade. Your pet keeps dancing while AI runs background commands. Fixed the EXP bar on the summary screen for Lv. 100 Pokémon."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.7/pokeAIlday.dmg",
-    "bytes": 25079945,
-    "sha256": "3c29f413f5424b3522c7042d119fea5f4993bd4654772b4d589032decf84523e",
-    "edSignature": "EsDn4ojlM/KfTpz2fMHU9u86yuHTj0L/boVvEWkngNNnMEMQS2zIOReXh2ujzlsAkqe3RuICxeztvGEKMgoICw=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.8/pokeAIlday.dmg",
+    "bytes": 25303132,
+    "sha256": "9f3937cac3d0f0f9e8a7a1ee33f95b610582e2249b705b7c06f92e5cdbbf2492",
+    "edSignature": "WmMWx2QOsEHtctj+xW1nTOA9CeCfcaXwRs3X6NbFXZxvidvQv5nusEv54bhwGXr+zY4nkbIhRnMGAGbLkKwGAA=="
   }
 }

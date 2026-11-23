@@ -13,3 +13,10 @@ macOS 27.0.1에서 공개 배포된 0.2.4(build 26), 0.2.5(build 27), 0.2.6(buil
 Finder에서 배경 파일을 별도 아이콘으로 표시해 가로 스크롤바가 생겼다. 배경을 서명 전에 앱 리소스에 넣고 Finder가 그 파일을 참조하도록 바꿨다. 새 프리뷰를 마운트해 하단 막대가 사라졌고 앱 번들의 엄격한 서명 검증이 통과했음을 확인했다.
 
 새 디자인을 포함한 공개 후보의 Developer ID 서명·공증, 별도 macOS 테스트 계정에서의 첫 설치 및 자동 재실행은 [릴리스 검증 절차](../operations/app-updates.md#macos-릴리스-설치업데이트-검증)에 따라 배포 전에 확인한다.
+
+## 0.2.8(build 30) 배포 기록
+
+- `make macos-release-verify`(이전 0.2.7 build 29, 후보 0.2.8 build 30, `STYLED_DMG=1`) 통과. 후보 DMG SHA-256 `9f3937cac3d0f0f9e8a7a1ee33f95b610582e2249b705b7c06f92e5cdbbf2492`, 25,303,132바이트, Developer ID 서명·공증.
+- 자동 테스트: PetDomain 455, PetPresentation 596, GameSyncClientTests 76, TokenUsageTracking 61, AppUpdates 21(서명 불일치, 덮어쓰기 충돌, 저장 실패, 업데이트 취소·복구), GameNotifications 9, DesktopPetWindow 9, LocalTrade 4 통과.
+- **확인하지 못한 필수 경로:** 처음 설치, Finder에서 이전 앱 교체 뒤 저장 복구, Sparkle 앱 내 업데이트와 자동 재실행. 검증 시점에 Mac 화면이 잠겨 있어 앱 창을 조작할 수 없었다. 사용자가 2026-11-23에 이 제약으로 인한 확인만 이번 배포에서 건너뛰기로 결정했다. 배포 뒤 실제 기기에서 확인한다.
+
