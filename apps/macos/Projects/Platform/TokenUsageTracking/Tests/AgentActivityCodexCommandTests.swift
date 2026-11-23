@@ -1,0 +1,243 @@
+import Foundation
+import Testing
+@testable import TokenUsageTracking
+
+/// Codex can start a command in the background and write nothing to the rollout until it finishes.
+struct AgentActivityCodexCommandTests {
+    private let start = Date().addingTimeInterval(-3_000)
+
+    private func row(_ fields: String, at seconds: TimeInterval) -> String {
+        "{\"timestamp\":\"\(ISO8601DateFormatter().string(from: start.addingTimeInterval(seconds)))\",\(fields)}\n"
+    }
+
+    private func write(_ text: String, to file: URL, modifiedAt seconds: TimeInterval) throws {
+        if FileManager.default.fileExists(atPath: file.path) {
+            let handle = try FileHandle(forWritingTo: file)
+            try handle.seekToEnd()
+            try handle.write(contentsOf: Data(text.utf8))
+            try handle.close()
+        } else {
+            try text.write(to: file, atomically: true, encoding: .utf8)
+        }
+        try FileManager.default.setAttributes([.modificationDate: start.addingTimeInterval(seconds)], ofItemAtPath: file.path)
+    }
+
+    private func reader(root: URL, children: ProcessList) -> AgentActivityReader {
+        AgentActivityReader(provider: .codex, roots: [root], collectionStartedAt: start,
+            childProcesses: { children.starts.map { ChildProcess(parentPID: 1, parentName: "codex", startedAt: start.addingTimeInterval($0)) } })
+    }
+
+    /// Live Codex child processes by start time, in seconds after `start`.
+    final class ProcessList: @unchecked Sendable {
+        var starts: [TimeInterval]
+        init(_ starts: [TimeInterval]) { self.starts = starts }
+    }
+
+    private func execChunk(_ fields: String) -> String {
+        // Code mode returns each exec result as a JSON text item after its own status line.
+        let chunk = "{\\\"chunk_id\\\":\\\"c\\\",\\\"wall_time_seconds\\\":1.0,\(fields),\\\"output\\\":\\\"\\\"}"
+        return #"[{"type":"input_text","text":"Script completed\nWall time 1.2 seconds\nOutput:\n"},{"type":"input_text","text":""# + chunk + #""}]"#
+    }
+
+    /// A turn whose call started a command at 11 s and returned at 12 s while it kept running.
+    private func runningCommand(in root: URL) throws -> URL {
+        let file = root.appending(path: "rollout.jsonl")
+        try write(row(#""type":"event_msg","payload":{"type":"task_started","turn_id":"turn"}"#, at: 10)
+            + row(#""type":"response_item","payload":{"type":"custom_tool_call","name":"exec","call_id":"c1","input":""}"#, at: 11)
+            + row(#""type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"c1","output":"# + execChunk(#"\"session_id\":45744"#) + "}", at: 12)
+            + row(#""type":"event_msg","payload":{"type":"token_count","turn_id":"turn"}"#, at: 12),
+            to: file, modifiedAt: 12)
+        return file
+    }
+
+    private func makeRoot() throws -> URL {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        return root
+    }
+
+    @Test func aRunningCommandKeepsThePetDancingUntilItsProcessEnds() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        _ = try runningCommand(in: root)
+        let children = ProcessList([-86_400, 11])
+        let reader = reader(root: root, children: children)
+
+        #expect(reader.read(now: start.addingTimeInterval(120)).isActive)
+        // Past the 11-minute limit of the other quiet-turn rules, and after a folder rescan that skips old files.
+        #expect(reader.read(now: start.addingTimeInterval(30 * 60)).isActive)
+        children.starts = [-86_400]
+        #expect(!reader.read(now: start.addingTimeInterval(30 * 60 + 1)).isActive)
+    }
+
+    @Test func codexReportingTheCommandFinishedStopsTheDance() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = try runningCommand(in: root)
+        let reader = reader(root: root, children: ProcessList([11]))
+        #expect(reader.read(now: start.addingTimeInterval(120)).isActive)
+
+        try write(row(#""type":"event_msg","payload":{"type":"item_completed","turn_id":"turn","item":{"type":"CommandExecution","process_id":"45744","exit_code":0}}"#, at: 130),
+            to: file, modifiedAt: 130)
+        #expect(!reader.read(now: start.addingTimeInterval(200)).isActive)
+    }
+
+    @Test func aPollThatSeesTheExitCodeStopsTheDance() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = try runningCommand(in: root)
+        let reader = reader(root: root, children: ProcessList([11]))
+        #expect(reader.read(now: start.addingTimeInterval(120)).isActive)
+
+        try write(row(#""type":"response_item","payload":{"type":"custom_tool_call","name":"exec","call_id":"c2","input":""}"#, at: 130)
+            + row(#""type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"c2","output":"# + execChunk(#"\"session_id\":45744,\"exit_code\":0"#) + "}", at: 131),
+            to: file, modifiedAt: 131)
+        #expect(!reader.read(now: start.addingTimeInterval(200)).isActive)
+    }
+
+    @Test func aPlainExecCallReportsItsRunningCommandAsText() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try write(row(#""type":"event_msg","payload":{"type":"task_started","turn_id":"turn"}"#, at: 10)
+            + row(#""type":"response_item","payload":{"type":"function_call","name":"exec_command","call_id":"c1"}"#, at: 11)
+            + row(#""type":"response_item","payload":{"type":"function_call_output","call_id":"c1","output":"Chunk ID: c\nProcess running with session ID 7\nOutput:\n"}"#, at: 12),
+            to: root.appending(path: "rollout.jsonl"), modifiedAt: 12)
+
+        #expect(reader(root: root, children: ProcessList([11])).read(now: start.addingTimeInterval(120)).isActive)
+    }
+
+    @Test func onlyAProcessStartedDuringTheCallCounts() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        _ = try runningCommand(in: root)
+
+        // Helpers that were already running, and processes started later by other work.
+        #expect(!reader(root: root, children: ProcessList([-86_400, 5, 60])).read(now: start.addingTimeInterval(120)).isActive)
+        #expect(reader(root: root, children: ProcessList([-86_400, 5, 60, 11])).read(now: start.addingTimeInterval(120)).isActive)
+    }
+
+    @Test func aTurnWithoutARunningCommandIgnoresNewProcesses() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try write(row(#""type":"event_msg","payload":{"type":"task_started","turn_id":"turn"}"#, at: 10)
+            + row(#""type":"response_item","payload":{"type":"custom_tool_call","name":"exec","call_id":"c1","input":""}"#, at: 11)
+            + row(#""type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"c1","output":"# + execChunk(#"\"exit_code\":0"#) + "}", at: 12),
+            to: root.appending(path: "rollout.jsonl"), modifiedAt: 12)
+
+        // An MCP server or another session's command started by the same Codex process.
+        #expect(!reader(root: root, children: ProcessList([11, 30])).read(now: start.addingTimeInterval(120)).isActive)
+    }
+
+    @Test func aCompletedTurnRestsWhileItsCommandStillRuns() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = try runningCommand(in: root)
+        let reader = reader(root: root, children: ProcessList([11]))
+        #expect(reader.read(now: start.addingTimeInterval(120)).isActive)
+
+        try write(row(#""type":"event_msg","payload":{"type":"task_complete","turn_id":"turn"}"#, at: 130),
+            to: file, modifiedAt: 130)
+        #expect(!reader.read(now: start.addingTimeInterval(131)).isActive)
+    }
+
+    @Test func aTurnWaitingForTheUserRestsEvenWithACommandRunning() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = try runningCommand(in: root)
+        let reader = reader(root: root, children: ProcessList([11]))
+        #expect(reader.read(now: start.addingTimeInterval(120)).isActive)
+
+        try write(row(#""type":"response_item","payload":{"type":"function_call","name":"request_user_input","call_id":"ask"}"#, at: 121),
+            to: file, modifiedAt: 121)
+        #expect(!reader.read(now: start.addingTimeInterval(180)).isActive)
+    }
+
+    @Test func aCommandStillRunningIntoTheNextTurnKeepsThatTurnDancing() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = try runningCommand(in: root)
+        let reader = reader(root: root, children: ProcessList([11]))
+        try write(row(#""type":"event_msg","payload":{"type":"task_complete","turn_id":"turn"}"#, at: 130),
+            to: file, modifiedAt: 130)
+        #expect(!reader.read(now: start.addingTimeInterval(131)).isActive)
+
+        try write(row(#""type":"event_msg","payload":{"type":"task_started","turn_id":"next"}"#, at: 200),
+            to: file, modifiedAt: 200)
+        #expect(reader.read(now: start.addingTimeInterval(400)).isActive)
+    }
+
+    @Test func aCommandStartedBeforeLaunchDancesWithoutEarning() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        _ = try runningCommand(in: root)
+        let reader = AgentActivityReader(provider: .codex, roots: [root], collectionStartedAt: start.addingTimeInterval(100),
+            childProcesses: { [ChildProcess(parentPID: 1, parentName: "codex", startedAt: start.addingTimeInterval(11))] })
+
+        let observed = reader.read(now: start.addingTimeInterval(30 * 60))
+        #expect(observed.isActive)
+        #expect(observed.confirmedTokens == 0)
+    }
+
+    @Test func aTurnFinishedBeforeLaunchLeavesNoCommandBehind() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = try runningCommand(in: root)
+        try write(row(#""type":"event_msg","payload":{"type":"task_complete","turn_id":"turn"}"#, at: 20),
+            to: file, modifiedAt: 20)
+        let reader = AgentActivityReader(provider: .codex, roots: [root], collectionStartedAt: start.addingTimeInterval(100),
+            childProcesses: { [ChildProcess(parentPID: 1, parentName: "codex", startedAt: start.addingTimeInterval(11))] })
+
+        #expect(!reader.read(now: start.addingTimeInterval(300)).isActive)
+    }
+
+    /// Launches a real shell standing in for `codex` that runs a command, read with the real process list.
+    /// Skipped when macOS refuses to run the copied shell.
+    @Test func aRealCommandLaunchedByCodexKeepsThePetDancingUntilItEnds() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        // The kernel names a process after its executable file, so the shell is copied, not linked.
+        // A copied system binary loses its platform signature and is killed until it is signed ad hoc.
+        // A unique parent name keeps live codex sessions on this Mac from adding their own children.
+        let parentName = "codext" + UUID().uuidString.prefix(8).lowercased()
+        let codex = root.appending(path: parentName)
+        try FileManager.default.copyItem(at: URL(filePath: "/bin/zsh"), to: codex)
+        guard run("/usr/bin/codesign", ["--force", "--sign", "-", codex.path]) == 0,
+              run(codex.path, ["-c", "exit 0"]) == 0 else { return }
+
+        let launch = Date().timeIntervalSince(start)
+        let shell = Process()
+        shell.executableURL = codex
+        shell.arguments = ["-c", "/bin/sleep 30; :"]
+        try shell.run()
+        defer { if shell.isRunning { shell.terminate(); shell.waitUntilExit() } }
+        Thread.sleep(forTimeInterval: 0.3)
+        let rollout = root.appending(path: "sessions/rollout.jsonl")
+        try FileManager.default.createDirectory(at: rollout.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try write(row(#""type":"event_msg","payload":{"type":"task_started","turn_id":"turn"}"#, at: launch - 1)
+            + row(#""type":"response_item","payload":{"type":"custom_tool_call","name":"exec","call_id":"c1","input":""}"#, at: launch - 0.5)
+            + row(#""type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"c1","output":"# + execChunk(#"\"session_id\":1"#) + "}", at: launch + 0.5),
+            to: rollout, modifiedAt: launch + 0.5)
+        let reader = AgentActivityReader(provider: .codex, roots: [rollout.deletingLastPathComponent()], collectionStartedAt: start,
+            childProcesses: {
+                AgentActivityReader.runningChildProcesses().filter { $0.parentName == parentName }
+                    .map { ChildProcess(parentPID: $0.parentPID, parentName: "codex", startedAt: $0.startedAt) }
+            })
+
+        // Read as if the rollout had been quiet for two minutes; the sleep is still running.
+        #expect(reader.read(now: start.addingTimeInterval(launch + 120)).isActive)
+        shell.terminate()
+        shell.waitUntilExit()
+        #expect(!reader.read(now: start.addingTimeInterval(launch + 121)).isActive)
+    }
+
+    private func run(_ path: String, _ arguments: [String]) -> Int32? {
+        let process = Process()
+        process.executableURL = URL(filePath: path)
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        process.waitUntilExit()
+        return process.terminationReason == .exit ? process.terminationStatus : nil
+    }
+}

@@ -39,7 +39,8 @@ struct LocalTokenUsageReaderTests {
             "type":"assistant","message":{"id":"\(id)","stop_reason":"\(reason)","usage":{"input_tokens":10,"output_tokens":\(output),"cache_read_input_tokens":99999}}
             """, secondsAgo: secondsAgo)
         }
-        try (record(#""type":"user","promptId":"notify","turnOrigin":"task_notification","promptSource":"system""#, secondsAgo: 14)
+        // A system-started turn is not confirmed work (a background task's notification turn is; see AgentActivityClaudeBackgroundTests).
+        try (record(#""type":"user","promptId":"notify","turnOrigin":"system","promptSource":"system""#, secondsAgo: 14)
             + assistant("unconfirmed", 9000, reason: "end_turn", secondsAgo: 13))
             .write(to: file, atomically: true, encoding: .utf8)
         #expect(!reader.readAgentActivity().isActive)
