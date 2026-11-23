@@ -140,7 +140,7 @@ struct TradeCenterTests {
         lyra.center.accept()
         var forged = GamePokemon(species: "Mewtwo", level: 5)
         forged.hp = forged.maxHP + 500
-        lyra.link.send(.offer(forged))
+        lyra.link.send(.offer(forged, revision: UUID()))
         #expect(gold.center.session?.phase == .ended(.failed(.illegalPokemon)))
         #expect(lyra.center.session?.phase == .ended(.peerCancelled))
         #expect(gold.game.pokemon.map(\.name) == ["Squirtle"])
@@ -200,7 +200,12 @@ struct TradeCenterTests {
         #expect(lyra.center.offer(lyra.game.activeID ?? UUID()) == nil)
         gold.center.confirm()
         // Lyra confirms, but Gold has cancelled before her line arrives.
-        lyra.link.drops = { $0 == .confirm || $0 == .committed }
+        lyra.link.drops = { message in
+            switch message {
+            case .confirmOffers, .committed: true
+            default: false
+            }
+        }
         lyra.center.confirm()
         lyra.link.drops = { _ in false }
         #expect(lyra.game.pokemon.map(\.name) == ["Squirtle"] && lyra.center.isSaving)
@@ -271,6 +276,38 @@ struct TradeCenterTests {
         lyra.center.setHidden(true)
         try await Task.sleep(for: .milliseconds(200))
         #expect(!lyra.center.isOpen && gold.center.peers.isEmpty)
+    }
+
+    @Test func aHiddenDisconnectNotifiesAndStopsAdvertisingAfterTheIdleWait() async throws {
+        var timing = TradeCenter.Timing(); timing.hiddenIdle = .milliseconds(30)
+        let (gold, lyra) = pair(timing: timing)
+        gold.center.request(try #require(lyra.game.tradeTrainer))
+        lyra.center.accept()
+        lyra.center.setHidden(true)
+        gold.link.disconnect()
+        #expect(lyra.center.session?.phase == .ended(.disconnected))
+        #expect(lyra.notices.count == 1)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!lyra.center.isOpen && gold.center.peers.isEmpty)
+    }
+
+    @Test func aPendingRecoveryPreventsStartingOrReceivingNewTrades() throws {
+        let (gold, lyra) = pair()
+        let goldCard = try #require(gold.game.tradeTrainer), lyraCard = try #require(lyra.game.tradeTrainer)
+        let previousTrade = UUID()
+        let rejection = gold.game.trade(giving: try #require(gold.game.activeID),
+                                        receiving: GamePokemon(species: "Pidgey", level: 5), record: (previousTrade, UUID()))
+        #expect(rejection == nil)
+
+        gold.center.request(lyraCard)
+        #expect(gold.center.session == nil && lyra.center.session == nil)
+        lyra.center.request(goldCard)
+        #expect(gold.center.session == nil && lyra.center.session?.phase == .ended(.declined))
+        lyra.center.dismissEnding()
+
+        gold.game.settleTrade(previousTrade)
+        gold.center.request(lyraCard)
+        #expect(lyra.center.session?.phase == .incoming)
     }
 
     @Test func closingTheScreenEndsTheOtherSidesSession() throws {

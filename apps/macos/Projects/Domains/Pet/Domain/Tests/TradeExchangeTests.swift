@@ -120,8 +120,8 @@ struct TradeExchangeTests {
         asker.receive(try sent(answerer.offer(charmander)))
         answerer.receive(try sent(asker.confirm()))
         #expect(answerer.theyConfirmed && answerer.phase == .choosing)
-        // The asker swaps in another Pokémon: the earlier confirmation no longer counts.
-        answerer.receive(try sent(asker.offer(GamePokemon(species: "Pidgey", level: 5))))
+        // The answerer swaps in another Pokémon: the earlier confirmation no longer counts.
+        asker.receive(try sent(answerer.offer(GamePokemon(species: "Pidgey", level: 5))))
         #expect(!answerer.theyConfirmed && !asker.iConfirmed)
         answerer.receive(try sent(asker.confirm()))
         asker.receive(try sent(answerer.confirm()))
@@ -150,12 +150,56 @@ struct TradeExchangeTests {
         #expect(asker.phase == .requesting)
     }
 
+    @Test func delayedConfirmationCannotApproveAnOfferThatWasReplacedAndSelectedAgain() throws {
+        let gold = adventure("Gold", starter: "Squirtle", seed: 1)
+        let lyra = adventure("Lyra", starter: "Charmander", seed: 2)
+        var asker = TradeSession(requesting: try #require(lyra.tradeTrainer))
+        var answerer = TradeSession(incomingFrom: try #require(gold.tradeTrainer), id: asker.id)
+        asker.receive(try sent(answerer.accept(as: #require(lyra.tradeTrainer))))
+        let squirtle = try #require(gold.active)
+        let charmander = try #require(lyra.active)
+        answerer.receive(try sent(asker.offer(squirtle)))
+        asker.receive(try sent(answerer.offer(charmander)))
+        let delayed = try sent(answerer.confirm())
+        let changedAfterConfirmation = answerer.offer(GamePokemon(species: "Rattata", level: 5))
+        #expect(changedAfterConfirmation == nil)
+        answerer.receive(try sent(asker.offer(GamePokemon(species: "Pidgey", level: 5))))
+        answerer.receive(try sent(asker.offer(squirtle)))
+        answerer.receive(try sent(asker.confirm()))
+        asker.receive(delayed)
+        #expect(asker.phase == .choosing && !asker.theyConfirmed)
+        #expect(answerer.phase == .choosing && !answerer.iConfirmed)
+        guard answerer.canConfirm else { return }
+        asker.receive(try sent(answerer.confirm()))
+        #expect(asker.phase == .settled && answerer.phase == .settled)
+    }
+
+    @Test func anotherTradeCannotOverwriteARecoveryRecord() throws {
+        var gold = adventure("Gold", starter: "Squirtle", seed: 1)
+        let lead = try #require(gold.activeID)
+        let first = UUID(), peer = UUID()
+        let received = GamePokemon(species: "Pidgey", level: 5)
+        let firstResult = gold.trade(giving: lead, receiving: received, record: (first, peer))
+        #expect(firstResult == nil)
+        let previous = gold
+        let secondResult = gold.trade(giving: received.id, receiving: GamePokemon(species: "Rattata", level: 5),
+                                      record: (UUID(), UUID()))
+        #expect(secondResult == .pendingTrade && gold == previous)
+        let restored = gold.undoTrade(first)
+        #expect(restored && gold.activeID == lead)
+    }
+
     @Test func messagesSurviveTheWire() throws {
         let gold = adventure("Gold", starter: "Squirtle", seed: 1)
         let card = try #require(gold.tradeTrainer)
         let squirtle = try #require(gold.active)
-        for message in [TradeMessage.request(card, session: card.id), .accept(card), .decline, .offer(squirtle), .confirm, .committed, .unsettled(card.id), .outcome(card.id, saved: true), .cancel] {
+        for message in [TradeMessage.request(card, session: card.id), .accept(card), .decline, .offer(squirtle, revision: card.id),
+                        .confirmOffers(mine: card.id, theirs: card.id), .committed, .unsettled(card.id),
+                        .outcome(card.id, saved: true), .cancel] {
             #expect(try JSONDecoder().decode(TradeMessage.self, from: JSONEncoder().encode(message)) == message)
+        }
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(TradeMessage.self, from: Data(#"{"confirm":{}}"#.utf8))
         }
     }
 
@@ -189,8 +233,11 @@ struct TradeExchangeTests {
         let gold = try #require(adventure("Gold", starter: "Squirtle", seed: 1).tradeTrainer)
         var session = TradeSession(requesting: gold)
         session.receive(.accept(gold))
-        _ = session.offer(GamePokemon(species: "Abra", level: 5)); session.receive(.offer(GamePokemon(species: "Pidgey", level: 5)))
-        session.receive(.confirm); _ = session.confirm()
+        let offer = try sent(session.offer(GamePokemon(species: "Abra", level: 5)))
+        guard case .offer(_, let mine) = offer else { Issue.record("Expected an offer"); return }
+        let theirs = UUID()
+        session.receive(.offer(GamePokemon(species: "Pidgey", level: 5), revision: theirs))
+        session.receive(.confirmOffers(mine: theirs, theirs: mine)); _ = session.confirm()
         #expect(session.phase == .settled && !session.theyCommitted)
         var saved = session, failed = session, silent = session
         saved.receive(.committed); saved.receive(.cancel)

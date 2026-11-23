@@ -698,6 +698,7 @@
  "알림을 켜지 못했어요. 시스템 설정의 알림에서 PokeAIlday를 허용해 주세요.": "Couldn't turn on notifications. Allow PokeAIlday under Notifications in System Settings.",
  "업데이트하지 못했어요. 잠시 뒤 다시 시도해 주세요.": "Couldn't update. Please try again in a moment.",
  "지난 교환이 상대에게 저장되지 않아 원래대로 되돌렸어요.": "The last trade wasn't saved on the other side, so it was undone.",
+ "새 교환 전에 지난 상대와 교환 화면에서 다시 만나 주세요.": "Open Trade with your last partner before starting a new trade.",
  "알림 권한 확인 중": "Checking notification permission",
  "알림 설정": "Notification Settings",
  "알림 허용": "Allow Notifications",

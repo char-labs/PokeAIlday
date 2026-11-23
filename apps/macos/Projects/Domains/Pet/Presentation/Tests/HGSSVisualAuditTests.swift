@@ -821,6 +821,12 @@ struct HGSSVisualAuditTests {
         gold.center.confirm(); lyra.center.confirm()
         #expect(gold.center.session?.phase == .ended(.failed(.peerFailed)) && gold.game.pokemon[0].name == "Squirtle")
         try render(screen(gold), name: "trade-undone")
+        gold.center.dismissEnding()
+        let pending = gold.game.trade(giving: gold.game.pokemon[0].id,
+                                      receiving: GamePokemon(species: "Pidgey", level: 5),
+                                      record: (UUID(), UUID()))
+        #expect(pending == nil)
+        try render(screen(gold), name: "trade-pending-recovery")
         gold.center.close(); lyra.center.close()
     }
 

@@ -133,6 +133,7 @@ struct HGSSTradeScreen: View {
                     HGSSTradeTrainerRow(trainer: peer, selected: cursor == index).frame(width: 496)
                 }
                 .buttonStyle(.plain)
+                .disabled(game.unsettledTrade != nil)
                 .onHover { if $0 { cursor = index } }
                 .offset(x: 8, y: CGFloat(126 + 68 * index))
             }
@@ -145,7 +146,7 @@ struct HGSSTradeScreen: View {
                     .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
                     .offset(x: 16, y: 150)
             }
-            strip(text: center.notice ?? (center.peers.count > shown.count
+            strip(text: game.unsettledTrade != nil ? TradeRejection.pendingTrade.message : center.notice ?? (center.peers.count > shown.count
                     ? L10n.t("교환할 상대를 골라 주세요. (외 {count}명)", ["count": "\(center.peers.count - shown.count)"])
                     : center.peers.isEmpty ? "" : L10n.t("교환할 상대를 골라 주세요.")),
                   buttons: lobbyButtons, firstIndex: shown.count)
@@ -195,7 +196,7 @@ struct HGSSTradeScreen: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(session.phase == .settled)
+                .disabled(!session.canOffer)
                 .onHover { if $0 { cursor = index } }
                 .accessibilityAddTraits(offered ? .isSelected : [])
                 .offset(x: 8, y: CGFloat(36 + 48 * index))
@@ -224,6 +225,7 @@ struct HGSSTradeScreen: View {
     }
 
     private func choose(_ pokemon: GamePokemon) {
+        guard session?.canOffer == true else { return }
         notice = center.offer(pokemon.id)?.message
     }
 

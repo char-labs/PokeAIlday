@@ -28,7 +28,7 @@ public struct TradeTrainer: Codable, Equatable, Sendable, Identifiable {
 
 /// Why a nearby trade cannot happen (spec 2026-11-22-local-network-trade).
 public enum TradeRejection: Error, Equatable, Sendable {
-    case noTrainerCard, busy, notInParty, lastHealthy, illegalPokemon, alreadyOwned
+    case noTrainerCard, busy, pendingTrade, notInParty, lastHealthy, illegalPokemon, alreadyOwned
     /// The other side could not save the trade, so this side took it back.
     case peerFailed
 
@@ -36,6 +36,7 @@ public enum TradeRejection: Error, Equatable, Sendable {
         switch self {
         case .noTrainerCard: L10n.t("트레이너 카드를 먼저 만들어 주세요.")
         case .busy: L10n.t("지금은 교환할 수 없어요.")
+        case .pendingTrade: L10n.t("새 교환 전에 지난 상대와 교환 화면에서 다시 만나 주세요.")
         case .notInParty: L10n.t("포켓몬을 선택해 주세요.")
         case .lastHealthy: L10n.t("싸울 수 있는 포켓몬이 없어져요!")
         case .illegalPokemon: L10n.t("이 포켓몬은 받을 수 없어요.")
@@ -68,6 +69,7 @@ extension TrainerGame {
     /// Whether `id` may be given for `received` (nil while the other side has not chosen yet).
     public func tradeRejection(giving id: UUID, receiving received: GamePokemon? = nil) -> TradeRejection? {
         if let block = tradeBlock { return block }
+        guard unsettledTrade == nil else { return .pendingTrade }
         guard pokemon.contains(where: { $0.id == id }) else { return .notInParty }
         let healthyAfter = pokemon.contains { $0.id != id && $0.hp > 0 } || (received.map { $0.hp > 0 } ?? true)
         guard healthyAfter else { return .lastHealthy }
@@ -174,8 +176,9 @@ public enum TradeMessage: Codable, Equatable, Sendable {
     case accept(TradeTrainer)
     case decline
     /// The Pokémon put up for trade; sending another replaces it and clears both confirmations.
-    case offer(GamePokemon)
-    case confirm
+    case offer(GamePokemon, revision: UUID)
+    /// Confirmation applies only to these two selections, even if either Pokémon is selected again later.
+    case confirmOffers(mine: UUID, theirs: UUID)
     /// This side saved the swap. A `cancel` in its place means it could not, and the other side takes theirs back.
     case committed
     /// "Did this trade get saved on your side?" Asked when a trainer with an unsettled trade is met again.
@@ -205,6 +208,8 @@ public struct TradeSession: Equatable, Sendable {
     public private(set) var phase: Phase
     public private(set) var myOffer: GamePokemon?
     public private(set) var theirOffer: GamePokemon?
+    private var myOfferRevision: UUID?
+    private var theirOfferRevision: UUID?
     public private(set) var iConfirmed = false
     public private(set) var theyConfirmed = false
     /// The other side saved the swap (or went silent after both confirmed, which counts as saved).
@@ -215,7 +220,9 @@ public struct TradeSession: Equatable, Sendable {
     public init(requesting peer: TradeTrainer, id: UUID = UUID()) { self.id = id; self.peer = peer; phase = .requesting }
     public init(incomingFrom peer: TradeTrainer, id: UUID) { self.id = id; self.peer = peer; phase = .incoming }
 
-    public var canConfirm: Bool { phase == .choosing && myOffer != nil && theirOffer != nil && !iConfirmed }
+    /// After confirming, wait for the other trainer to change their offer or cancel the session to change ours.
+    public var canOffer: Bool { phase == .choosing && !iConfirmed }
+    public var canConfirm: Bool { canOffer && myOffer != nil && theirOffer != nil }
 
     public mutating func accept(as me: TradeTrainer) -> TradeMessage? {
         guard phase == .incoming else { return nil }
@@ -230,16 +237,17 @@ public struct TradeSession: Equatable, Sendable {
     }
 
     public mutating func offer(_ pokemon: GamePokemon) -> TradeMessage? {
-        guard phase == .choosing else { return nil }
-        myOffer = pokemon; iConfirmed = false; theyConfirmed = false
-        return .offer(pokemon)
+        guard canOffer else { return nil }
+        let revision = UUID()
+        myOffer = pokemon; myOfferRevision = revision; theyConfirmed = false
+        return .offer(pokemon, revision: revision)
     }
 
     public mutating func confirm() -> TradeMessage? {
-        guard canConfirm else { return nil }
+        guard canConfirm, let myOfferRevision, let theirOfferRevision else { return nil }
         iConfirmed = true
         settleIfBothConfirmed()
-        return .confirm
+        return .confirmOffers(mine: myOfferRevision, theirs: theirOfferRevision)
     }
 
     public mutating func cancel() -> TradeMessage? {
@@ -268,8 +276,11 @@ public struct TradeSession: Equatable, Sendable {
         switch (message, phase) {
         case (.accept(let trainer), .requesting) where trainer.id == peer.id: phase = .choosing
         case (.decline, .requesting): phase = .ended(.declined)
-        case (.offer(let pokemon), .choosing): theirOffer = pokemon; iConfirmed = false; theyConfirmed = false
-        case (.confirm, .choosing) where myOffer != nil && theirOffer != nil: theyConfirmed = true; settleIfBothConfirmed()
+        case (.offer(let pokemon, let revision), .choosing):
+            theirOffer = pokemon; theirOfferRevision = revision; iConfirmed = false; theyConfirmed = false
+        case (.confirmOffers(let theirs, let mine), .choosing) where mine == myOfferRevision && theirs == theirOfferRevision:
+            theyConfirmed = true
+            settleIfBothConfirmed()
         case (.committed, .settled): theyCommitted = true
         case (.cancel, .settled) where !theyCommitted: phase = .ended(.failed(.peerFailed))
         case (.cancel, _) where !isOver: phase = .ended(.peerCancelled)

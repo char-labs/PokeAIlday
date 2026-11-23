@@ -64,7 +64,7 @@ public final class TradeCenter {
 
     /// Starts advertising and looking for trainers. Does nothing without a Trainer Card.
     public func open() {
-        isHidden = false
+        setHidden(false)
         guard !isOpen, let me = game().tradeTrainer else { return }
         status = .searching
         link.onPeers = { [weak self] in self?.peers = $0; self?.askAboutUnsettledTrade() }
@@ -88,11 +88,16 @@ public final class TradeCenter {
     public func setHidden(_ hidden: Bool) {
         guard isOpen, isHidden != hidden else { return }
         isHidden = hidden
-        if session == nil { hidden ? schedule(after: timing.hiddenIdle) { $0.close() } : cancelTimer() }
+        switch session?.phase {
+        case nil, .ended: hidden ? setIdleTimer() : cancelTimer()
+        default: break
+        }
     }
 
     public func request(_ peer: TradeTrainer) {
-        guard isOpen, session == nil, completed == nil, let me = game().tradeTrainer else { return }
+        let current = game()
+        guard isOpen, session == nil, completed == nil, current.unsettledTrade == nil,
+              let me = current.tradeTrainer else { return }
         if asking != nil { asking = nil; link.disconnect() }
         notice = nil
         let started = TradeSession(requesting: peer)
@@ -167,10 +172,12 @@ public final class TradeCenter {
             return
         case .request(let trainer, let id):
             // Only one trade at a time; a request during one is answered for the player.
-            guard session == nil, completed == nil else { link.send(.decline); return }
+            guard session == nil, completed == nil, game().unsettledTrade == nil else { link.send(.decline); return }
             asking = nil
+            cancelTimer()
             session = TradeSession(incomingFrom: trainer, id: id)
-        case .offer(let pokemon):
+        case .offer(let pokemon, _):
+            guard session?.phase == .choosing else { return }
             if let rejection = game().tradeRejection(receiving: pokemon) {
                 session?.fail(rejection)
                 link.send(.cancel)
@@ -186,14 +193,23 @@ public final class TradeCenter {
             onAttention?(session.peer, text)
         }
         // A request withdrawn while nobody was looking goes back to the list by itself.
-        if isHidden, before?.phase == .incoming, case .ended = session?.phase { dismissEnding() }
+        if isHidden, case .ended = session?.phase {
+            if before?.phase == .incoming { dismissEnding() }
+            else if session?.phase != before?.phase { setIdleTimer() }
+        }
     }
 
     private func peerDisconnected() {
         asking = nil
+        let before = session
         session?.disconnect()
         settleIfBothConfirmed()
-        if case .ended = session?.phase { cancelTimer() }
+        guard let session, case .ended = session.phase, session.phase != before?.phase else { return }
+        cancelTimer()
+        if isHidden {
+            if let text = Self.attention(for: session, after: before) { onAttention?(session.peer, text) }
+            setIdleTimer()
+        }
     }
 
     /// Both confirmed: save here, tell the other side, and play the trade once they saved too.
@@ -259,6 +275,7 @@ public final class TradeCenter {
             guard center.session?.phase == .requesting else { return }
             center.session?.timeOut()
             center.link.send(.cancel)
+            if center.isHidden { center.setIdleTimer() }
         }
     }
 
