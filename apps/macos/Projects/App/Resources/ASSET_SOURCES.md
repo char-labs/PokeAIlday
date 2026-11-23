@@ -138,6 +138,18 @@ Eight Kanto badge illustrations from [PokeAPI/sprites](https://github.com/PokeAP
 - The Kanto row of the original case shows Janine and Blue; this game's fifth and eighth Gym Leaders are Koga and Giovanni, for whom HGSS has no face in this style.
 - Generated and git-ignored like the other HGSS artwork; distributed through `private-assets`.
 
+## HGSS player back pictures (2026-11-23)
+
+- `HGSSTrainerBackArtwork/`: exported by `scripts/export-hgss-trainer-back-artwork.py` from pret/pokeheartgold at the pinned commit. `files/a/0/0/6` (NARC_a_0_0_6, chosen by `sub_02070D3C` in `src/pokemon.c`), back pictures 0 (Ethan, files 0–4) and 1 (Lyra, files 5–9): eight 80×80 throw cells each, unmodified. `trainer-back-artwork-manifest.json` records the NARC SHA-256, cell origins, NANR sequences and per-file SHA-256.
+- The throw timing and ball arc are reconstructed from the battle display code; see `docs/specs/2026-11-23-hgss-battle-intro-trainer-send-out.md`.
+- Generated and git-ignored like the other HGSS artwork; distributed through `private-assets`.
+
+## HGSS Gym Leader battle start (2026-11-23)
+
+- `HGSSGymLeaderArtwork/`: exported by `scripts/export-hgss-gym-leader-artwork.py` from pret/pokeheartgold at the pinned commit. `files/a/0/5/8` leader front pictures (trainer class × 5: NCGR, NCLR, NCER, NANR with per-frame offsets) for Brock, Misty, Lt. Surge, Erika, Koga (class 89), Sabrina, Blaine and Giovanni (class 124); `files/a/1/0/9` gym cut-in (overlay 115) mugshots, colour banners and VS emblem; `files/a/0/0/8` party gauge (palette 110, char 340, cells 341, anim 342). `gym-leader-artwork-manifest.json` records source SHA-256s, cell origins, sequences and per-file SHA-256.
+- HGSS has no cut-in mugshot for Koga or Giovanni. `gym-mugshot-soul-0.png` and `gym-mugshot-earth-0.png` are app-made crops of their unmodified front pictures at 2× (`synthesized: true` in the manifest).
+- Generated and git-ignored like the other HGSS artwork; distributed through `private-assets`.
+
 ## HGSS trade sequence (2026-11-22)
 
 - `HGSSTradeArtwork/`: exported by `scripts/export-hgss-trade-artwork.py` from pret/pokeheartgold at the pinned commit, NARC `files/a/0/8/9` (NarcId 89, loaded by overlay 71 TradeSequence). The archive is byte-identical to pret/pokeplatinum `res/prebuilt/graphic/demo_trade.narc` (all 28 members), so member use follows pokeplatinum's decompiled `src/cutscenes/trade_sequence/*.c` (commit `485c400f9d7bad10d906d556ba23e5e46d5b3e5e`): affine DS-icon and pillar maps 0/1 (char 2, palette 3 with the time-of-day colours), ring map 4 as one image per ring order, sky 15 (upper and lower screen rows, three times of day), wormhole light pillar 18, cells 7 (light orb, shadow, Poké Ball, sparkle) and streak cells 11. `trade-artwork-manifest.json` records SHA-256 hashes and cell origins.
