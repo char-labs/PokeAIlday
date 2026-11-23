@@ -73,8 +73,10 @@ class BattleAbilityIntegrationTest
         private val dsl: DSLContext,
     ) {
         @Test fun `v3 is additive contains legal Gen IV slots and preserves Gengar levitate without hidden traits`() {
+            // v4 renames moves only, so v3's ability content is what the active catalog carries.
             val current = catalog.active()
-            assertEquals("hgss-battle-v3", current.version)
+            assertEquals("hgss-battle-v4", current.version)
+            assertEquals("화염자동차", current.rules.move(172).displayName)
             assertEquals(151, current.rules.species.size)
             assertTrue(current.rules.species.all { it.abilities.isNotEmpty() && it.abilities.all { a -> a.slot in 1..2 } })
             assertEquals(

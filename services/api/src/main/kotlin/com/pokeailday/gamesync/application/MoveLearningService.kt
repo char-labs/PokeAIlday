@@ -85,12 +85,14 @@ class MoveLearningService(
                 adopt(pokemon)
                 continue
             }
-            // v2 enables weather; v3 adds ability/flag metadata without changing IDs, PP, power or learnsets.
-            // Upgrade outside a battle so pinned v1 battles retain their original rules.
-            if (checkpoint.catalogVersion in setOf("hgss-battle-v1", "hgss-battle-v2") &&
-                active.version in setOf("hgss-battle-v2", "hgss-battle-v3")
+            // v2 enables weather; v3 adds ability/flag metadata; v4 only renames moves to their HGSS Korean names.
+            // None changes IDs, PP, power or learnsets. Upgrade outside a battle so pinned battles retain their rules.
+            if (checkpoint.catalogVersion in setOf("hgss-battle-v1", "hgss-battle-v2", "hgss-battle-v3") &&
+                active.version in setOf("hgss-battle-v2", "hgss-battle-v3", "hgss-battle-v4") &&
+                checkpoint.catalogVersion != active.version
             ) {
                 for (move in pokemon.moves + checkpoint.pending) {
+                    move.moveId?.let { move.displayName = active.rules.move(it).displayName }
                     if (move.moveId in setOf(201, 240, 241, 258)) {
                         move.supported = active.rules.move(requireNotNull(move.moveId)).supported
                     }
