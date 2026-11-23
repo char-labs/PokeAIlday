@@ -1,4 +1,8 @@
 {
+  "배틀이 원작처럼 시작돼요. 트레이너가 몬스터볼을 던지고, 체육관에서는 관장 컷인이 나와요.": "Battles now open as in the original: your Trainer throws the Poké Ball, and Gyms show the Leader's cut-in.",
+  "근처 교환에서 규칙에 맞지 않는 포켓몬은 받지 않고, 그런 포켓몬을 보낸 트레이너는 차단해요.": "Nearby trades now refuse Pokémon that break the rules and block the Trainer who offered them.",
+  "회복 도구를 쓰기 전에 한 번 더 물어봐요.": "The app now asks before using a recovery item.",
+  "기술 이름을 하트골드 한국판 이름으로 바꿨어요.": "Korean move names now follow the HeartGold release.",
   "{name}의 포켓몬이 규칙에 맞지 않아요.\n교환을 끝내고 이 트레이너를 차단했어요.": "{name}'s Pokémon breaks the rules.\nTrade ended. Trainer blocked.",
   "{name}의 차단을 풀었어요.": "{name} is no longer blocked.",
   "차단함 · 누르면 해제": "Blocked · unblock?",
