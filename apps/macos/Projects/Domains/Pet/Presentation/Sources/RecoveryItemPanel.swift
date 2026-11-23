@@ -18,6 +18,9 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
     @State private var onNextInput: (() -> Void)?
     /// The move the cursor left for the return button; up returns there, as in the original.
     @State private var moveBeforeReturn: Int?
+    /// Target waiting for YES/NO. HGSS uses the item at once; the app asks first (2026-11-23).
+    @State var pending: (id: UUID, slot: Int?)?
+    @State private var confirmCursor = 0
 
     var body: some View {
         Group {
@@ -58,9 +61,14 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
                 } else { Color.clear.frame(width: 256, height: 96) }
             }
             // HGSS keeps the party on screen and opens the move list in the party menu window.
-            .allowsHitTesting(!moveSelection)
+            .allowsHitTesting(!moveSelection && pending == nil)
             .overlay(alignment: menuOnLeft ? .bottomLeading : .bottomTrailing) {
-                if moveSelection, let pet = displayed.first(where: { $0.id == selectedPokemonID }) {
+                if pending != nil {
+                    HGSSContextMenuWindow(titles: [L10n.t("예"), L10n.t("아니요")], selectedIndex: confirmCursor,
+                        accessibilityLabel: confirmPrompt) { answer($0 == 0) }
+                    .allowsHitTesting(!animating)
+                    .padding(HGSS.Metrics.gap)
+                } else if moveSelection, let pet = displayed.first(where: { $0.id == selectedPokemonID }) {
                     // Wider than the command window so each move fits with its remaining/maximum PP.
                     HGSSContextMenuWindow(
                         titles: pet.moves.map { "\(MoveDisplayName.name(for: $0.name))  \($0.pp)/\($0.maxPP)" } + [L10n.t("그만두기")],
@@ -70,9 +78,9 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
                         .padding(HGSS.Metrics.gap)
                 }
             }
-            HGSSPromptBar(text: message ?? (moveSelection ? movePrompt : pokemonPrompt)) {
+            HGSSPromptBar(text: message ?? (pending != nil ? confirmPrompt : moveSelection ? movePrompt : pokemonPrompt)) {
                 guard !animating else { return }
-                if moveSelection { moveSelection = false } else { onBack() }
+                if pending != nil { answer(false) } else if moveSelection { moveSelection = false } else { onBack() }
             }
 
         }
@@ -82,6 +90,15 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
         guard !animating else { return true }
         if let onNextInput {
             if [.confirm, .cancel, .back].contains(key) { onNextInput() }
+            return true
+        }
+        if pending != nil {
+            switch key {
+            case .confirm: answer(confirmCursor == 0)
+            case .cancel, .back: answer(false)
+            case .up, .down: confirmCursor = 1 - confirmCursor
+            default: return false
+            }
             return true
         }
         // Field: "It won't have any effect." closes on the next key, which then acts as usual.
@@ -133,13 +150,19 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
         return item == .ppUp ? L10n.t("어느 기술의 PP를 올릴까요?") : L10n.t("어느 기술을 회복할까요?")
     }
 
+    private var confirmPrompt: String {
+        let pet = pending.flatMap { p in displayed.first { $0.id == p.id } }
+        return L10n.t("{pokemon}에게 {item|을/를} 사용하겠습니까?",
+            ["pokemon": pet.map { PokemonDisplayName.name(of: $0) } ?? "", "item": item.displayName])
+    }
+
     /// Like the party menu, the list opens over the other column so it never hides the chosen Pokémon.
     private var menuOnLeft: Bool { (displayed.firstIndex { $0.id == selectedPokemonID } ?? 0) % 2 == 1 }
 
     private func choose(_ id: UUID) {
         selectedPokemonID = id
         if item.category == .pp { moveSelection = true; moveCursor = 0; moveBeforeReturn = nil }
-        else { apply(id, nil) }
+        else if canUse(id, nil) { ask(id, nil) }
     }
 
     private func chooseMove(_ pet: GamePokemon, _ index: Int) {
@@ -149,8 +172,23 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
             message = HGSSBattleRestorePPScreen<EmptyView>.noEffect
             if store.game.battle != nil { onNextInput = onBack }
         }
-        else if item.ppRestoreAmount != nil { Task { await restorePP(pet, index) } }
-        else { apply(pet.id, index) }
+        else { ask(pet.id, index) }
+    }
+
+    private func ask(_ id: UUID, _ slot: Int?) {
+        guard !animating else { return }
+        pending = (id, slot); confirmCursor = 0; moveSelection = false
+    }
+
+    /// NO returns to the step the target came from: the party, or the move list for PP items.
+    private func answer(_ yes: Bool) {
+        guard let target = pending else { return }
+        pending = nil
+        if target.slot != nil { moveSelection = true }
+        guard yes else { return }
+        if let slot = target.slot, item.ppRestoreAmount != nil, let pet = displayed.first(where: { $0.id == target.id }) {
+            Task { await restorePP(pet, slot) }
+        } else { apply(target.id, target.slot) }
     }
 
     /// The move's PP counts up one point per frame under "PP was restored.", then the item is used on the next input.

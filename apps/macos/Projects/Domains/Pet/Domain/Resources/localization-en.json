@@ -770,6 +770,7 @@
  "어느 포켓몬과 함께할까요?": "Which Pokémon will you choose?",
  "어라…? {pokemon}의 변화가 멈췄다!": "Huh? {pokemon} stopped evolving!",
  "어느 포켓몬에게 사용할까요?": "Use on which Pokémon?",
+ "{pokemon}에게 {item|을/를} 사용하겠습니까?": "Use the {item} on {pokemon}?",
  "어떤 도구를 구입할까요?": "What would you like to buy?",
  "어라? 몸이 반짝이고 있어요!": "What? It’s starting to glow!",
  "언어": "Language",
