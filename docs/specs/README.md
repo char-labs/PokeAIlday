@@ -6,6 +6,12 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [2026-11-23-token-growth-windows.md](2026-11-23-token-growth-windows.md) — 분·시간 단위 토큰 성장과 실제 진화 완료 연결.
+
+- [2026-11-23-daily-token-growth-analytics.md](2026-11-23-daily-token-growth-analytics.md) — KST 날짜·포켓몬별 유효 토큰 구간과 실제 XP 증가량.
+
+- [2026-11-23-progression-analytics.md](2026-11-23-progression-analytics.md) — 스타터 선택률, 성장 속도, 야생 조우 기준 비교를 위한 macOS 이벤트.
+
 - [2026-11-23-claude-background-command.md](2026-11-23-claude-background-command.md) — Implemented; 실제 앱 확인 남음 — 2026-11-23 사용자 결정: Claude 알림 턴을 작업으로 치고, 백그라운드 Bash가 살아 있는 동안 턴이 끝나도 펫 춤 유지.
 - [2026-11-23-codex-background-command.md](2026-11-23-codex-background-command.md) — Implemented; 실제 앱 확인 남음 — 2026-11-23 사용자 결정: Codex 턴이 띄운 백그라운드 명령이 살아 있는 동안 상한 없이 펫 춤 유지(명령 단위 판정).
 - [2026-11-23-dmg-install-experience.md](2026-11-23-dmg-install-experience.md) — DMG 드래그 안내 및 읽기 전용 사본에서 첫 실행 시 설치 안내.

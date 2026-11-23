@@ -18,6 +18,19 @@ enum AnalyticsValueLabel {
     ]
     private static let byProperty: [String: [String: String]] = [
         "source": ["activity": "활동", "command": "명령"],
+        "growthSource": ["token": "토큰", "battle": "배틀", "other": "기타"],
+        "tokenUsageBucket": [
+            "under_10000": "1만 미만", "10000_to_39999": "1만 이상~4만 미만", "40000_to_99999": "4만 이상~10만 미만",
+            "100000_to_499999": "10만 이상~50만 미만", "500000_or_more": "50만 이상",
+        ],
+        "durationBucket": [
+            "single_sample": "단일 반영", "under_5m": "5분 미만", "5m_to_15m": "5분 이상~15분 미만",
+            "15m_to_1h": "15분 이상~1시간 미만", "1h_to_3h": "1시간 이상~3시간 미만", "3h_or_more": "3시간 이상",
+        ],
+        "desktopContribution": [
+            "token_only": "토큰만", "mostly_token": "토큰 위주", "mixed": "혼합",
+            "mostly_desktop": "데스크톱 위주", "desktop_only": "데스크톱만", "unknown": "알 수 없음",
+        ],
         "kind": ["levelUp": "레벨업", "moveLearning": "기술 습득", "evolution": "진화"],
         "battleKind": ["wild": "야생", "gym": "관장전"],
         "outcome": ["won": "승리", "lost": "패배", "captured": "포획", "fled": "도주", "forfeited": "기권"],

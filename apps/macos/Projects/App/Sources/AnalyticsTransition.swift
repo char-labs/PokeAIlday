@@ -16,8 +16,12 @@ enum AnalyticsTransition {
     static func prepare(previous: TrainerGame, next: inout TrainerGame, command: String?,
                         steps: [LocalBattleStep]) -> [AnalyticsEvent] {
         var events: [AnalyticsEvent] = []
-        if previous.pokemon.isEmpty, !next.pokemon.isEmpty { events.append(AnalyticsEvent(name: "starter_selected")) }
-        events += growthEvents(previous: previous, next: &next, source: command == nil ? "activity" : "command")
+        if previous.starterPokemonID == nil, let starter = next.pokemon.first,
+           next.starterPokemonID == starter.id, let speciesID = starter.serverStats?.dexNumber {
+            events.append(AnalyticsEvent(name: "starter_selected",
+                properties: ["speciesId": .int(speciesID), "startingLevel": .int(starter.progression.profile.level)]))
+        }
+        events += growthEvents(previous: previous, next: &next, command: command, steps: steps)
         events += encounterAndBattleEvents(previous: previous, next: &next, command: command, steps: steps)
         if let command, let kind = actionKind(command: command, inBattle: previous.battle != nil) {
             events.append(AnalyticsEvent(name: "meaningful_action",
@@ -58,16 +62,31 @@ enum AnalyticsTransition {
         return actionKinds[command]
     }
 
-    private static func growthEvents(previous: TrainerGame, next: inout TrainerGame, source: String) -> [AnalyticsEvent] {
+    private static func growthEvents(previous: TrainerGame, next: inout TrainerGame, command: String?,
+                                     steps: [LocalBattleStep]) -> [AnalyticsEvent] {
         var levelsGained = 0
         var grownPokemon = 0
         var milestones: [AnalyticsEvent] = []
+        var starterGrowth: [AnalyticsEvent] = []
         for pet in next.pokemon {
             guard let before = previous.pokemon.first(where: { $0.id == pet.id }) else { continue }
             let oldProfile = before.progression.profile, newProfile = pet.progression.profile
             if (newProfile.level, newProfile.experience) > (oldProfile.level, oldProfile.experience) { grownPokemon += 1 }
             if newProfile.level > oldProfile.level {
                 levelsGained += newProfile.level - oldProfile.level
+                if pet.id == next.starterPokemonID {
+                    let source: String
+                    if command == nil, next.processedTokens > previous.processedTokens {
+                        source = "token"
+                    } else if steps.contains(where: { $0.experienceAward?.pokemonID == pet.id }) {
+                        source = "battle"
+                    } else {
+                        source = "other"
+                    }
+                    starterGrowth.append(AnalyticsEvent(name: "starter_level_up", properties: [
+                        "fromLevel": .int(oldProfile.level), "toLevel": .int(newProfile.level), "growthSource": .string(source),
+                    ]))
+                }
                 for level in (oldProfile.level + 1)...newProfile.level {
                     milestones += milestone(kind: "levelUp", key: levelPrefix(pet.id) + String(level), in: &next)
                 }
@@ -83,9 +102,10 @@ enum AnalyticsTransition {
         }
         guard grownPokemon > 0 || !milestones.isEmpty else { return [] }
         let growth = grownPokemon > 0 ? [AnalyticsEvent(name: "growth_applied", properties: [
-            "source": .string(source), "levelsGained": .int(levelsGained), "pokemonCount": .int(grownPokemon),
+            "source": .string(command == nil ? "activity" : "command"),
+            "levelsGained": .int(levelsGained), "pokemonCount": .int(grownPokemon),
         ])] : []
-        return growth + milestones
+        return growth + milestones + starterGrowth
     }
 
     private static func milestone(kind: String, key: String, in game: inout TrainerGame) -> [AnalyticsEvent] {
@@ -104,7 +124,12 @@ enum AnalyticsTransition {
         }
         if let id = newEncounter, oldEncounter != id {
             next.registerAnalyticsMilestone(key: encounterKey(id), id: id)
-            events.append(AnalyticsEvent(name: "encounter_available", properties: ["encounterId": .string(id.uuidString)]))
+            var properties: [String: AnalyticsEvent.Value] = ["encounterId": .string(id.uuidString)]
+            if let contribution = next.pendingEncounter?.analyticsDesktopContribution {
+                properties["desktopContribution"] = .string(contribution.rawValue)
+                properties["encounterRulesVersion"] = .string(TrainerGame.localEncounterAnalyticsRulesVersion)
+            }
+            events.append(AnalyticsEvent(name: "encounter_available", properties: properties))
         }
         if previous.battle == nil, let battle = next.battle {
             var properties: [String: AnalyticsEvent.Value] = ["battleKind": .string(battle.gym == nil ? "wild" : "gym")]

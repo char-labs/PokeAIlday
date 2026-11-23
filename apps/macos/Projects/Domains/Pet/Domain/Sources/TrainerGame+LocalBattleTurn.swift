@@ -294,7 +294,7 @@ extension TrainerGame {
             pokemon[index].battleSubstitute = false
             for slot in pokemon[index].moves.indices { pokemon[index].moves[slot].pp = pokemon[index].moves[slot].maxPP }
         }
-        battle = nil; pendingEncounter = nil; encounterXP = 0; encounterProgressRemainder = 0
+        battle = nil; pendingEncounter = nil; resetLocalEncounterGauge()
         lastResolvedAt = now
         message = L10n.t("포켓몬의 체력이\n모두 회복되었다!")
         if let recovered = active {

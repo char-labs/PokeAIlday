@@ -45,14 +45,16 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     /// Local wild encounters need this many token credits (100 tokens each).
     static let localEncounterCredits = 400
     static let desktopEncounterDuration = 300
+    public static let localEncounterAnalyticsRulesVersion = "local-v1"
     var isLocalCatalog: Bool { active?.serverStats?.catalogVersion == "local-v1" }
     private var encounterThreshold: Int { isLocalCatalog ? Self.localEncounterCredits : 75 }
     public internal(set) var encounterXP = 0
     public internal(set) var encounterProgressRemainder = 0
+    /// Local-only attribution. Nil with nonempty progress means its sources predate tracking.
+    var encounterDesktopUnits: Int?
     /// 0...1 toward the next wild encounter, including the fractional remainder.
     public var encounterProgress: Double {
-        let units = encounterXP * EncounterGauge.unitsPerCredit + encounterProgressRemainder
-        return min(1, Double(units) / Double(encounterThreshold * EncounterGauge.unitsPerCredit))
+        min(1, Double(localEncounterGaugeUnits) / Double(encounterThreshold * EncounterGauge.unitsPerCredit))
     }
     public internal(set) var encounterProgressVersion: String?
     public internal(set) var pendingEncounter: WildEncounter?
@@ -65,6 +67,9 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var lastResolvedAt: Date?
     public internal(set) var message = ""
     public internal(set) var analyticsProfile: AnalyticsProfile?
+    var dailyTokenGrowth: DailyTokenGrowth?
+    var tokenGrowthWindows: TokenGrowthWindows?
+    public internal(set) var starterPokemonID: UUID?
     public internal(set) var analyticsMilestones: [AnalyticsMilestone] = []
     public static let maximumAnalyticsMilestones = 100
 
@@ -170,6 +175,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
                 pokemon[index].hp = pokemon[index].maxHP
             }
             encounterXP = 0
+            encounterDesktopUnits = nil
             pendingEncounter = nil
             battle = nil
         }
@@ -181,7 +187,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         let threshold = encounterThreshold
         let encounterInProgress = pendingEncounter != nil || battle != nil || pendingCapturedPokemon != nil
         encounterXP = encounterInProgress ? 0 : min(threshold, encounterXP)
-        if encounterInProgress { encounterProgressRemainder = 0 }
+        if encounterInProgress { resetLocalEncounterGauge() }
         if processedTokens < 0 {
             processedTokens = max(0, total)
             return false
@@ -204,8 +210,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
                 let ability = active?.ability?.identifier
                 let gainedUnits = min(threshold * 2, gained) * EncounterGauge.unitsPerCredit
                     * (ability == "illuminate" ? 2 : 1) / (ability == "stench" ? 2 : 1)
-                (encounterXP, encounterProgressRemainder) = EncounterGauge.advance(credits: encounterXP,
-                    remainder: encounterProgressRemainder, gainedUnits: gainedUnits, thresholdCredits: threshold)
+                advanceLocalEncounterGauge(by: gainedUnits, fromDesktop: false)
             } else { encounterXP += min(gained, threshold - encounterXP) }
         }
         if pokemon[index].serverStats?.catalogVersion == "local-v1" {

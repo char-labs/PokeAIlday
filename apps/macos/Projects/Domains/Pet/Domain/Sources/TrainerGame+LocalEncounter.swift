@@ -11,6 +11,7 @@ extension TrainerGame {
         pokemon[0].refreshLocalStats(random: &random)
         caughtSpecies = [pokemon[0].serverStats!.dexNumber]
         adventureStartedAt = now
+        if starterPokemonID == nil { starterPokemonID = pokemon[0].id }
         if let tokenBaseline { establishTokenBaseline(tokenBaseline, resetsGrowth: false) }
     }
 
@@ -36,10 +37,39 @@ extension TrainerGame {
             let ability = active?.ability?.identifier
             let gainedUnits = seconds * Self.localEncounterCredits * EncounterGauge.unitsPerCredit * (ability == "illuminate" ? 2 : 1)
                 / (Self.desktopEncounterDuration * (ability == "stench" ? 2 : 1))
-            (encounterXP, encounterProgressRemainder) = EncounterGauge.advance(credits: encounterXP,
-                remainder: encounterProgressRemainder, gainedUnits: gainedUnits, thresholdCredits: Self.localEncounterCredits)
+            advanceLocalEncounterGauge(by: gainedUnits, fromDesktop: true)
             _ = createLocalEncounter(now: now)
-        } else { encounterXP = 0; encounterProgressRemainder = 0 }
+        } else { resetLocalEncounterGauge() }
+    }
+
+    var localEncounterGaugeUnits: Int {
+        encounterXP * EncounterGauge.unitsPerCredit + encounterProgressRemainder
+    }
+
+    mutating func advanceLocalEncounterGauge(by gainedUnits: Int, fromDesktop: Bool) {
+        let before = localEncounterGaugeUnits
+        let desktopUnits = before == 0 ? 0 : encounterDesktopUnits
+        (encounterXP, encounterProgressRemainder) = EncounterGauge.advance(credits: encounterXP,
+            remainder: encounterProgressRemainder, gainedUnits: gainedUnits, thresholdCredits: Self.localEncounterCredits)
+        if let desktopUnits {
+            encounterDesktopUnits = desktopUnits + (fromDesktop ? localEncounterGaugeUnits - before : 0)
+        }
+    }
+
+    mutating func resetLocalEncounterGauge() {
+        encounterXP = 0
+        encounterProgressRemainder = 0
+        encounterDesktopUnits = nil
+    }
+
+    private func desktopContributionBucket() -> WildEncounter.DesktopContribution {
+        let total = localEncounterGaugeUnits
+        guard let desktop = encounterDesktopUnits, desktop >= 0, desktop <= total else { return .unknown }
+        if desktop == 0 { return .tokenOnly }
+        if desktop == total { return .desktopOnly }
+        if desktop * 4 < total { return .mostlyToken }
+        if desktop * 4 > total * 3 { return .mostlyDesktop }
+        return .mixed
     }
 
     @discardableResult
@@ -83,8 +113,9 @@ extension TrainerGame {
         wild.refreshLocalStats(random: &random, initialIVs: ivs, initialNature: synchronizedNature)
         if !serverAuthority, activitySyncVersion == 0, LocalWildEncounterPolicy.rollShiny(seed: seed) { wild.shiny = true }
         legendaryEncounterCount = uncaught.isEmpty || category == "L" ? 0 : legendaryEncounterCount + 1
-        pendingEncounter = WildEncounter(pokemon: wild, createdAt: now, analyticsID: UUID())
-        encounterXP = 0; encounterProgressRemainder = 0
+        pendingEncounter = WildEncounter(pokemon: wild, createdAt: now, analyticsID: UUID(),
+                                         analyticsDesktopContribution: desktopContributionBucket())
+        resetLocalEncounterGauge()
         message = PokemonDisplayName.wildAnnouncement(for: wild)
         return true
     }

@@ -17,7 +17,10 @@ extension TokenUsageStore {
         var next = game
         change(&next)
         guard next != game else { return .unchanged }
-        let events = AnalyticsTransition.prepare(previous: game, next: &next, command: command, steps: steps())
+        var events = AnalyticsTransition.prepare(previous: game, next: &next, command: command, steps: steps())
+        if tracksTokenGrowth {
+            events += Self.tokenGrowthEvolutionEvents(previous: game, next: &next, command: command, now: Date())
+        }
         do {
             try localSave.save(next)
             recordSaveResult(nil)

@@ -5,6 +5,52 @@ import PetPresentation
 extension TokenUsageStore {
     func recordAppEvent(_ event: AnalyticsEvent) { analytics.record(event) }
 
+    func recordDailyTokenGrowth(_ day: DailyTokenGrowth) {
+        let label = day.dayLabel
+        for entry in day.entries {
+            analytics.record(AnalyticsEvent(name: "token_growth_daily", properties: [
+                "growthDay": .string(label), "speciesId": .int(entry.speciesID), "startingLevel": .int(entry.startingLevel),
+                "tokenUsageBucket": .string(entry.tokenUsageBucket), "xpGained": .int(entry.xpGained),
+            ], eventID: entry.eventID, occurredAt: day.occurredAt))
+        }
+    }
+
+    static func tokenGrowthWindowEvent(_ window: TokenGrowthWindow) -> AnalyticsEvent {
+        AnalyticsEvent(name: "token_growth_window", properties: [
+            "growthWindowId": .string(window.id.uuidString), "speciesId": .int(window.speciesID),
+            "startingLevel": .int(window.startingLevel), "durationBucket": .string(window.elapsedBucket),
+            "tokenUsageBucket": .string(window.tokenUsageBucket), "xpGained": .int(window.xpGained),
+            "unlockedEvolution": .bool(window.unlockedEvolution),
+        ], eventID: window.id, occurredAt: window.lastAppliedAt)
+    }
+
+    static func tokenGrowthEvolutionEvents(previous: TrainerGame, next: inout TrainerGame, command: String?,
+                                           now: Date) -> [AnalyticsEvent] {
+        var events: [AnalyticsEvent] = []
+        for before in previous.pokemon {
+            guard let pending = before.progression.pendingEvolution else { continue }
+            let after = next.pokemon.first { $0.id == before.id } ?? next.storage.allPokemon.first { $0.id == before.id }
+            if command == "acceptEvolution", let profile = after?.progression.profile,
+               profile.speciesName == pending.targetSpeciesName, profile.speciesName != before.progression.profile.speciesName,
+               let fromSpeciesID = KantoSpecies.species(named: before.progression.profile.speciesName)?.dexNumber,
+               let toSpeciesID = KantoSpecies.species(named: profile.speciesName)?.dexNumber {
+                let outcome = next.finishTokenGrowthEvolution(for: before.id, from: fromSpeciesID, to: toSpeciesID, at: now)
+                if let window = outcome.window { events.append(tokenGrowthWindowEvent(window)) }
+                if let link = outcome.link {
+                    events.append(AnalyticsEvent(name: "token_growth_evolution", properties: [
+                        "growthWindowId": .string(link.windowID.uuidString), "fromSpeciesId": .int(link.fromSpeciesID),
+                        "toSpeciesId": .int(link.toSpeciesID), "durationBucket": .string(link.elapsedBucket(at: now)),
+                    ], eventID: link.eventID, occurredAt: now))
+                }
+            } else if command == "cancelEvolution", after?.progression.pendingEvolution != pending {
+                next.discardTokenGrowthEvolution(for: before.id)
+            } else if after == nil {
+                next.discardTokenGrowthEvolution(for: before.id)
+            }
+        }
+        return events
+    }
+
     func recordDisplay(_ display: AnalyticsDisplay) {
         guard isLocalOnly else { return }
         let items = displayTracker.resolve(display, game: game)

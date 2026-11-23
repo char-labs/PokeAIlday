@@ -7,11 +7,10 @@ import PetPresentation
 import TokenUsageTracking
 
 extension TokenUsageStore {
-    func applyAgentActivity(_ activity: AgentActivityObservation) {
+    func applyAgentActivity(_ activity: AgentActivityObservation, now: Date = Date()) {
         guard !Task.isCancelled, !preparingAppUpdate else { return }
         confirmedAgentActive = activity.isActive
         defer { publishPetActivity() }
-        let now = Date()
         if isLocalOnly {
             if activity.confirmedTokens > appliedAgentTokens {
                 desktopEncounterActivity.pauseAccrualForCLI(now: now)
@@ -24,17 +23,34 @@ extension TokenUsageStore {
                     sessionActive: sample.sessionActive, claudeComputerUseActive: sample.claudeComputerUseActive, now: now)
             }
         }
-        guard isLocalOnly, game.activeID != nil, activity.confirmedTokens > appliedAgentTokens,
-              now >= nextAgentSaveRetry else { return }
-        let delta = activity.confirmedTokens - appliedAgentTokens
+        guard isLocalOnly, now >= nextAgentSaveRetry else { return }
+        let hasNewTokens = game.activeID != nil && activity.confirmedTokens > appliedAgentTokens
+        let tracksGrowth = tracksTokenGrowth
+        let hasGrowthToFlush = tracksGrowth &&
+            (game.hasCompletedDailyTokenGrowth(at: now) || game.hasCompletedTokenGrowthWindows(at: now))
+        guard hasNewTokens || hasGrowthToFlush else { return }
         let previousEncounter = game.pendingEncounter?.pokemon.id
+        var completedGrowth: DailyTokenGrowth?
+        var completedWindows: [TokenGrowthWindow] = []
         let result = changeLocal { next in
+            if hasGrowthToFlush {
+                completedGrowth = next.takeCompletedDailyTokenGrowth(at: now)
+                completedWindows = next.takeCompletedTokenGrowthWindows(at: now)
+            }
+            guard hasNewTokens else { return }
+            let recipient = tracksGrowth ? next.active : nil
+            let delta = activity.confirmedTokens - appliedAgentTokens
             let baseline = max(0, next.processedTokens)
             if next.processedTokens < 0 { next.establishTokenBaseline(baseline, resetsGrowth: false) }
             _ = next.applyTokens(baseline + min(delta, Int.max - baseline), now: now)
+            if let recipient {
+                next.recordTokenGrowth(for: recipient, tokens: next.processedTokens - baseline, at: now)
+            }
         }
-        if result == .saved || result == .unchanged { appliedAgentTokens = activity.confirmedTokens }
-        if result == .failed { nextAgentSaveRetry = Date().addingTimeInterval(2) }
+        if hasNewTokens, result == .saved || result == .unchanged { appliedAgentTokens = activity.confirmedTokens }
+        if result == .saved, let completedGrowth { recordDailyTokenGrowth(completedGrowth) }
+        if result == .saved { completedWindows.map(Self.tokenGrowthWindowEvent).forEach(analytics.record) }
+        if result == .failed { nextAgentSaveRetry = now.addingTimeInterval(2) }
         if let id = game.pendingEncounter?.pokemon.id, id != previousEncounter { showEncounterNotification(id: id) }
     }
 

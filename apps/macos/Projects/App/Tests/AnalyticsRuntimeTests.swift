@@ -3,7 +3,7 @@ import GameNotifications
 import PetDomain
 import PetPresentation
 import Testing
-import TokenUsageTracking
+@testable import TokenUsageTracking
 
 @MainActor
 final class RecordingAnalytics: AnalyticsRecorder {
@@ -21,7 +21,183 @@ struct AnalyticsRuntimeTests {
         return TokenUsageStore(defaults: defaults, localSaveURL: url,
             notificationTransport: AnalyticsTestNotificationTransport(),
             reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")),
-            analytics: analytics)
+            analytics: analytics, readDesktopSample: { .init(bundleID: nil, idleSeconds: 0, sessionActive: false) })
+    }
+
+    @Test func anEvolutionLaterUsesTheWindowThatUnlockedIt() async throws {
+        let suite = "analytics-window-\(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        let analytics = RecordingAnalytics()
+        let store = try makeStore(suite, url: url, analytics: analytics)
+        await store.prepareStarter("Bulbasaur")
+        let start = Date().addingTimeInterval(-90 * 60)
+        store.applyAgentActivity(.init(isActive: true, confirmedTokens: 10_000), now: start)
+        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 5_000_000), now: start.addingTimeInterval(600))
+        let starter = try #require(store.game.active)
+        #expect(starter.progression.pendingEvolution != nil)
+        #expect(!analytics.events.contains { $0.name == "token_growth_evolution" })
+
+        let second = RecordingAnalytics()
+        let restored = try makeStore(suite, url: url, analytics: second)
+        restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 0), now: start.addingTimeInterval(25 * 60 - 1))
+        #expect(!second.events.contains { $0.name == "token_growth_window" })
+        restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 0), now: start.addingTimeInterval(25 * 60))
+        #expect(second.events.first { $0.name == "token_growth_window" }?.properties["xpGained"] ==
+            .int(starter.progression.profile.experience - 500))
+        #expect(second.events.first { $0.name == "token_growth_window" }?.properties["durationBucket"] == .string("5m_to_15m"))
+
+        // A newer window must not replace the one that actually unlocked evolution.
+        restored.applyAgentActivity(.init(isActive: true, confirmedTokens: 10_000), now: start.addingTimeInterval(45 * 60))
+        restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 10_000), now: start.addingTimeInterval(65 * 60))
+        restored.acceptPendingEvolution(of: starter.id)
+        let windows = second.events.filter { $0.name == "token_growth_window" }
+        #expect(windows.count == 2)
+        #expect(windows.last?.properties["durationBucket"] == .string("single_sample"))
+        #expect(windows.first?.properties["tokenUsageBucket"] == .string("500000_or_more"))
+        #expect(windows.first?.properties["unlockedEvolution"] == .bool(true))
+        #expect(windows.last?.properties["unlockedEvolution"] == .bool(false))
+        #expect(Set(windows.first?.properties.keys.map { $0 } ?? []) ==
+            ["growthWindowId", "speciesId", "startingLevel", "durationBucket", "tokenUsageBucket", "xpGained", "unlockedEvolution"])
+        let outcome = second.events.first { $0.name == "token_growth_evolution" }
+        #expect(outcome?.properties["growthWindowId"] == windows.first?.properties["growthWindowId"])
+        #expect(outcome?.properties["toSpeciesId"] == .int(2))
+        #expect(outcome?.properties["durationBucket"] == .string("1h_to_3h"))
+    }
+
+    @Test func uninterruptedGrowthStartsANewWindowAtThreeHours() async throws {
+        let suite = "analytics-window-limit-\(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let analytics = RecordingAnalytics()
+        let store = try makeStore(suite, url: folder.appendingPathComponent("game.json"), analytics: analytics)
+        await store.prepareStarter("Charmander")
+        let start = Date()
+        for index in 0..<15 {
+            store.applyAgentActivity(.init(isActive: true, confirmedTokens: (index + 1) * 1_000),
+                now: start.addingTimeInterval(Double(index * 12 * 60)))
+        }
+        #expect(!analytics.events.contains { $0.name == "token_growth_window" })
+        store.applyAgentActivity(.init(isActive: true, confirmedTokens: 16_000), now: start.addingTimeInterval(10_800))
+        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 16_000), now: start.addingTimeInterval(11_700))
+        let windows = analytics.events.filter { $0.name == "token_growth_window" }
+        #expect(windows.map { $0.properties["xpGained"] } == [.int(15), .int(1)])
+        #expect(windows.map { $0.properties["durationBucket"] } == [.string("1h_to_3h"), .string("single_sample")])
+    }
+
+    @Test(arguments: [true, false])
+    func cancelledOrExpiredEvolutionDoesNotLinkToGrowth(cancelled: Bool) async throws {
+        let suite = "analytics-window-no-evolution-\(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let analytics = RecordingAnalytics()
+        let store = try makeStore(suite, url: folder.appendingPathComponent("game.json"), analytics: analytics)
+        await store.prepareStarter("Bulbasaur")
+        let observedAt = Date().addingTimeInterval(cancelled ? -300 : -90_000)
+        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 5_000_000), now: observedAt)
+        let id = try #require(store.game.active?.id)
+        #expect(store.game.active?.progression.pendingEvolution != nil)
+        if cancelled {
+            store.cancelPendingEvolution(of: id)
+            var game = store.game
+            #expect(game.finishTokenGrowthEvolution(for: id, from: 1, to: 2, at: Date()).link == nil)
+        } else {
+            store.acceptPendingEvolution(of: id)
+            #expect(store.game.active?.name == "Ivysaur")
+        }
+        #expect(!analytics.events.contains { $0.name == "token_growth_evolution" })
+    }
+
+    @Test func dailyTokenGrowthIsSavedAndReportedOnceAfterKoreanMidnight() async throws {
+        let suite = "analytics-daily-(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        let first = RecordingAnalytics()
+        let store = try makeStore(suite, url: url, analytics: first)
+        let midnight = try #require(ISO8601DateFormatter().date(from: "2026-11-23T15:00:00Z"))
+        await store.prepareStarter("Bulbasaur")
+        store.applyAgentActivity(.init(isActive: true, confirmedTokens: 10_000), now: midnight.addingTimeInterval(-2))
+        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 16_500), now: midnight.addingTimeInterval(-1))
+        #expect(!first.events.contains { $0.name == "token_growth_daily" })
+
+        let second = RecordingAnalytics()
+        let restored = try makeStore(suite, url: url, analytics: second)
+        restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 0), now: midnight)
+        restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 1), now: midnight.addingTimeInterval(1))
+        restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 1), now: midnight.addingTimeInterval(86_400))
+        let summaries = second.events.filter { $0.name == "token_growth_daily" }
+        #expect(summaries.map(\.properties) == [
+            ["growthDay": .string("2026-11-23"), "speciesId": .int(1), "startingLevel": .int(5),
+             "tokenUsageBucket": .string("10000_to_39999"), "xpGained": .int(16)],
+            ["growthDay": .string("2026-11-24"), "speciesId": .int(1), "startingLevel": .int(5),
+             "tokenUsageBucket": .string("under_10000"), "xpGained": .int(0)],
+        ])
+        #expect(summaries.first?.occurredAt == midnight.addingTimeInterval(-1))
+
+        let third = RecordingAnalytics()
+        let relaunched = try makeStore(suite, url: url, analytics: third)
+        relaunched.applyAgentActivity(.init(isActive: false, confirmedTokens: 0), now: midnight.addingTimeInterval(86_401))
+        #expect(!third.events.contains { $0.name == "token_growth_daily" })
+    }
+
+    @Test func dailyTokenGrowthRetriesWithoutCountingFailedWrites() async throws {
+        let suite = "analytics-daily-retry-(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        let analytics = RecordingAnalytics()
+        let store = try makeStore(suite, url: url, analytics: analytics)
+        let midnight = try #require(ISO8601DateFormatter().date(from: "2026-11-23T15:00:00Z"))
+        await store.prepareStarter("Charmander")
+        store.applyAgentActivity(.init(isActive: true, confirmedTokens: 4_000), now: midnight.addingTimeInterval(-10))
+
+        let savedURL = folder.appendingPathComponent("parked.json")
+        try FileManager.default.moveItem(at: url, to: savedURL)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        store.applyAgentActivity(.init(isActive: true, confirmedTokens: 10_000), now: midnight.addingTimeInterval(-6))
+        #expect(store.game.active?.progression.profile.experience == 504)
+        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 10_000), now: midnight)
+        #expect(!analytics.events.contains { $0.name == "token_growth_daily" })
+
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.moveItem(at: savedURL, to: url)
+        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 10_000), now: midnight.addingTimeInterval(3))
+        let prior = try #require(analytics.events.first { $0.name == "token_growth_daily" })
+        #expect(prior.properties["xpGained"] == .int(4))
+        #expect(prior.properties["speciesId"] == .int(4))
+        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 10_000), now: midnight.addingTimeInterval(86_400))
+        #expect(analytics.events.filter { $0.name == "token_growth_daily" }.map { $0.properties["xpGained"] } == [.int(4), .int(6)])
+    }
+
+    @Test func dailyGrowthSeparatesTheTwoPokemonThatReceivedTokens() throws {
+        let suite = "analytics-daily-party-(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        var game = TrainerGame()
+        game.chooseLocalStarter("Bulbasaur", seed: 1, tokenBaseline: 0)
+        var secondStarter = TrainerGame()
+        secondStarter.chooseLocalStarter("Squirtle", seed: 2, tokenBaseline: 0)
+        let second = try #require(secondStarter.active)
+        var save = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
+        save["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(game.pokemon + [second]))
+        game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: save))
+        try LocalGameSaveStore(url: url, cipher: LocalSaveKey.cipher).save(game)
+        let analytics = RecordingAnalytics()
+        let store = try makeStore(suite, url: url, analytics: analytics)
+        let midnight = try #require(ISO8601DateFormatter().date(from: "2026-11-23T15:00:00Z"))
+
+        store.applyAgentActivity(.init(isActive: true, confirmedTokens: 10_000), now: midnight.addingTimeInterval(-2))
+        store.changeLocal({ $0.chooseActive(second.id) }, command: "chooseActive")
+        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 50_000), now: midnight.addingTimeInterval(-1))
+        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 50_000), now: midnight)
+
+        let summaries = analytics.events.filter { $0.name == "token_growth_daily" }
+        #expect(summaries.map { $0.properties["speciesId"] } == [.int(1), .int(7)])
+        #expect(summaries.map { $0.properties["xpGained"] } == [.int(10), .int(40)])
+        #expect(summaries.map { $0.properties["tokenUsageBucket"] } == [.string("10000_to_39999"), .string("40000_to_99999")])
     }
 
     @Test func firstLaunchPersistsOneProfileAcrossRestarts() throws {

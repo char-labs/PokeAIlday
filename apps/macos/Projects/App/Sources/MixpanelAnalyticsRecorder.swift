@@ -8,7 +8,7 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
     static let tokenInfoKey = "PokeAIldayMixpanelToken"
     static let serverURLInfoKey = "PokeAIldayMixpanelServerURL"
     static let metricDefinitionVersion = 1
-    static let eventSchemaVersion = 1
+    static let eventSchemaVersion = 4
     static let isQARun = ProcessInfo.processInfo.environment["POKEAILDAY_ANALYTICS_QA"] == "1"
 
     private static let lastEventTimeKey = "analytics-last-event-time"
@@ -72,8 +72,11 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
             "metricDefinitionVersion": Self.metricDefinitionVersion,
             "eventSchemaVersion": Self.eventSchemaVersion,
         ]
-        if clockCheck.isAnomalous(event.occurredAt) { properties["clockAnomaly"] = true }
-        defaults.set(clockCheck.lastEventTime, forKey: lastEventTimeKey)
+        // Growth summaries use the completed period's time even after an idle flush or relaunch.
+        if event.name != "token_growth_daily", event.name != "token_growth_window" {
+            if clockCheck.isAnomalous(event.occurredAt) { properties["clockAnomaly"] = true }
+            defaults.set(clockCheck.lastEventTime, forKey: lastEventTimeKey)
+        }
         if let profileOrigin { properties["profileOrigin"] = AnalyticsValueLabel.korean(property: "profileOrigin", value: profileOrigin.rawValue) }
         for (key, value) in event.properties {
             switch value {

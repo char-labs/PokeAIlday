@@ -69,6 +69,11 @@ final class TokenUsageStore: TokenUsageViewState {
 
     let analytics: any AnalyticsRecorder
     var displayTracker = AnalyticsDisplayTracker(game: TrainerGame())
+    private var analyticsProfileIDAtLaunch: UUID?
+    var tracksTokenGrowth: Bool {
+        // After importing another profile, wait for launch to identify it before collecting or publishing its totals.
+        analyticsProfileIDAtLaunch != nil && analyticsProfileIDAtLaunch == game.analyticsProfile?.id
+    }
 #if DEBUG
     static let localBattleLogger = Logger(subsystem: "com.pokeailday.macos", category: "LocalBattle")
 #endif
@@ -145,7 +150,10 @@ final class TokenUsageStore: TokenUsageViewState {
                 try store.save(game)
             }
             displayTracker = AnalyticsDisplayTracker(game: game)
-            if let profile = game.analyticsProfile { self.analytics.identify(profile) }
+            if let profile = game.analyticsProfile {
+                analyticsProfileIDAtLaunch = profile.id
+                self.analytics.identify(profile)
+            }
             self.analytics.record(AnalyticsEvent(name: "startup_result",
                 properties: ["result": .string(connectionIssue == nil ? "ok" : "recoveredFromBackup")]))
             guidePokemonID = AdventureOnboardingPolicy.guideID(storedID: defaults.string(forKey: "local-first-pokemon-guide-id"), ownedIDs: game.pokemon.map(\.id))

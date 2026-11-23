@@ -9,7 +9,7 @@ extension TrainerGame {
         case gymProgress, caughtSpecies, legendaryEncounterCount
         case encounterProgressRemainder, encounterProgressVersion
         case processedTokens, encounterXP, pendingEncounter, battle, lastResolvedAt, message
-        case analyticsProfile, analyticsMilestones
+        case analyticsProfile, analyticsMilestones, starterPokemonID, encounterDesktopUnits, dailyTokenGrowth, tokenGrowthWindows
         case storage
         case nicknameOfferID
         case trainer, adventureStartedAt
@@ -61,9 +61,17 @@ extension TrainerGame {
         lastResolvedAt = try values.decodeIfPresent(Date.self, forKey: .lastResolvedAt)
         message = try values.decode(String.self, forKey: .message)
         analyticsProfile = try values.decodeIfPresent(AnalyticsProfile.self, forKey: .analyticsProfile)
+        dailyTokenGrowth = try values.decodeIfPresent(DailyTokenGrowth.self, forKey: .dailyTokenGrowth)
+        tokenGrowthWindows = try values.decodeIfPresent(TokenGrowthWindows.self, forKey: .tokenGrowthWindows)
+        starterPokemonID = try values.decodeIfPresent(UUID.self, forKey: .starterPokemonID)
         analyticsMilestones = try values.decodeIfPresent([AnalyticsMilestone].self, forKey: .analyticsMilestones) ?? []
         encounterXP = pendingEncounter != nil || battle != nil || pendingCapturedPokemon != nil
             ? 0 : min(max(75, Self.localEncounterCredits), max(0, encounterXP))
+        if let desktopUnits = try values.decodeIfPresent(Int.self, forKey: .encounterDesktopUnits),
+           pendingEncounter == nil, battle == nil, pendingCapturedPokemon == nil,
+           desktopUnits >= 0, desktopUnits <= localEncounterGaugeUnits {
+            encounterDesktopUnits = desktopUnits
+        }
         // Saves from before the first-slot lead: keep the chosen healthy representative by moving it to the front once.
         if battle == nil, !serverAuthority, let index = pokemon.firstIndex(where: { $0.id == activeID && $0.hp > 0 }),
            let first = pokemon.firstIndex(where: { $0.hp > 0 }), index != first {
@@ -110,6 +118,10 @@ extension TrainerGame {
         try values.encodeIfPresent(lastResolvedAt, forKey: .lastResolvedAt)
         try values.encode(message, forKey: .message)
         try values.encodeIfPresent(analyticsProfile, forKey: .analyticsProfile)
+        try values.encodeIfPresent(dailyTokenGrowth, forKey: .dailyTokenGrowth)
+        try values.encodeIfPresent(tokenGrowthWindows, forKey: .tokenGrowthWindows)
+        try values.encodeIfPresent(starterPokemonID, forKey: .starterPokemonID)
+        try values.encodeIfPresent(encounterDesktopUnits, forKey: .encounterDesktopUnits)
         if !analyticsMilestones.isEmpty { try values.encode(analyticsMilestones, forKey: .analyticsMilestones) }
     }
 }

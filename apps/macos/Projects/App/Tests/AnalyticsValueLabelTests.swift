@@ -20,6 +20,12 @@ struct AnalyticsValueLabelTests {
         #expect(["enabled", "requiresApproval", "failed"].allSatisfy { isLabeled("loginItemStatus", $0) })
         #expect(["checking", "downloading", "validating", "extracting", "preparing", "installing"].allSatisfy { isLabeled("failedStage", $0) })
         #expect([AnalyticsProfile.Origin.newAdventure, .existingSave].allSatisfy { isLabeled("profileOrigin", $0.rawValue) })
+        #expect(["token", "battle", "other"].allSatisfy { isLabeled("growthSource", $0) })
+        #expect(AnalyticsValueLabel.korean(property: "tokenUsageBucket", value: "10000_to_39999") == "1만 이상~4만 미만")
+        #expect(AnalyticsValueLabel.korean(property: "durationBucket", value: "1h_to_3h") == "1시간 이상~3시간 미만")
+        #expect(["token_only", "mostly_token", "mixed", "mostly_desktop", "desktop_only", "unknown"].allSatisfy {
+            isLabeled("desktopContribution", $0)
+        })
     }
 
     @Test func outcomeIsShownInKoreanAndIDsAreUnchanged() {

@@ -19,6 +19,9 @@ struct AnalyticsTransitionTests {
         let events = AnalyticsTransition.prepare(previous: empty, next: &next, command: nil, steps: [])
 
         #expect(names(events) == ["starter_selected"])
+        #expect(events.first?.properties == ["speciesId": .int(1), "startingLevel": .int(5)])
+        let saved = next
+        #expect(!names(AnalyticsTransition.prepare(previous: saved, next: &next, command: nil, steps: [])).contains("starter_selected"))
     }
 
     @Test func activityGrowthRecordsGrowthAndOneMilestonePerLevel() throws {
@@ -33,6 +36,13 @@ struct AnalyticsTransitionTests {
         let growth = try #require(events.first { $0.name == "growth_applied" })
         #expect(growth.properties["source"] == .string("activity"))
         #expect(growth.properties["levelsGained"] == .int(gained))
+        let starterGrowth = try #require(events.first { $0.name == "starter_level_up" })
+        #expect(starterGrowth.properties == [
+            "fromLevel": .int(5), "toLevel": .int(5 + gained), "growthSource": .string("token"),
+        ])
+        let encounter = try #require(events.first { $0.name == "encounter_available" })
+        #expect(encounter.properties["desktopContribution"] == .string("token_only"))
+        #expect(encounter.properties["encounterRulesVersion"] == .string("local-v1"))
         let levelMilestones = events.filter { $0.name == "milestone_created" && $0.properties["kind"] == .string("levelUp") }
         #expect(levelMilestones.count == gained)
         #expect(!events.contains { $0.name == "meaningful_action" })
@@ -41,6 +51,84 @@ struct AnalyticsTransitionTests {
         let level = try #require(next.active).progression.profile.level
         let stored = try #require(next.analyticsMilestoneID(key: "level:\(id):\(level)"))
         #expect(levelMilestones.contains { $0.properties["milestoneId"] == .string(stored.uuidString) })
+    }
+
+    @Test func mixedEncounterAttributionSurvivesSaveAndResetsAfterSpawn() throws {
+        var game = starter()
+        _ = game.applyTokens(20_000)
+        game = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
+        for _ in 0..<4 { game.applyDesktopEncounterActivity(seconds: 30) }
+        var next = game
+        next.applyDesktopEncounterActivity(seconds: 30)
+        let events = AnalyticsTransition.prepare(previous: game, next: &next, command: nil, steps: [])
+        let encounter = try #require(events.first { $0.name == "encounter_available" })
+        #expect(encounter.properties["desktopContribution"] == .string("mixed"))
+
+        let resolvedAt = Date()
+        next.runAway(now: resolvedAt)
+        game = next
+        for _ in 0..<10 { next.applyDesktopEncounterActivity(seconds: 30, now: resolvedAt.addingTimeInterval(180)) }
+        let nextEvents = AnalyticsTransition.prepare(previous: game, next: &next, command: nil, steps: [])
+        #expect(nextEvents.first { $0.name == "encounter_available" }?.properties["desktopContribution"] == .string("desktop_only"))
+    }
+
+    @Test func legacySaveDoesNotGuessStarterOrEncounterAttribution() throws {
+        var game = starter()
+        _ = game.applyTokens(20_000)
+        var save = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
+        save.removeValue(forKey: "starterPokemonID")
+        save.removeValue(forKey: "encounterDesktopUnits")
+        let previous = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: save))
+        var next = previous
+        _ = next.applyTokens(5_000_000)
+        let events = AnalyticsTransition.prepare(previous: previous, next: &next, command: nil, steps: [])
+
+        #expect(events.contains { $0.name == "growth_applied" })
+        #expect(!events.contains { $0.name == "starter_level_up" || $0.name == "starter_selected" })
+        #expect(events.first { $0.name == "encounter_available" }?.properties["desktopContribution"] == .string("unknown"))
+    }
+
+    @Test func restoredStarterRemainsTrackedAfterEvolution() throws {
+        var game = starter()
+        _ = game.applyTokens(5_000_000)
+        let restored = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
+        var next = restored
+        next.acceptEvolution()
+        #expect(next.active?.name == "Ivysaur")
+        let evolved = next
+        _ = next.applyTokens(50_000_000)
+        let events = AnalyticsTransition.prepare(previous: evolved, next: &next, command: nil, steps: [])
+        #expect(events.first { $0.name == "starter_level_up" }?.properties["growthSource"] == .string("token"))
+        #expect(!names(events).contains("starter_selected"))
+    }
+
+    @Test func battleRewardTracksStarterEvenWhenItIsNotTheLead() throws {
+        let game = starter()
+        var first = try #require(game.active)
+        first.progression = PetProgression(profile: PetProfile(speciesName: "Bulbasaur", level: 5, experience: 599))
+        var anotherGame = TrainerGame()
+        anotherGame.chooseLocalStarter("Squirtle", seed: 1)
+        var lead = try #require(anotherGame.active)
+        lead.moves = [.init(name: "Swift", power: 10_000, pp: 20, maxPP: 20, moveId: 129, type: "normal", damageClass: "special")]
+        var opponent = GamePokemon(species: "Pidgey", level: 5)
+        opponent.hp = 1
+        var battle = BattleState(wild: opponent, log: "")
+        battle.localRandomState = 1
+        battle.experienceParticipantIDs = [lead.id, first.id]
+        var save = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
+        save["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode([lead, first]))
+        save["activeID"] = lead.id.uuidString
+        save["battle"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(battle))
+        let previous = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: save))
+        var next = previous
+        var steps: [LocalBattleStep] = []
+        next.performLocalCommand(.strike(slot: 0)) { steps.append($0) }
+
+        let events = AnalyticsTransition.prepare(previous: previous, next: &next, command: "strike", steps: steps)
+        let starterGrowth = try #require(events.first { $0.name == "starter_level_up" })
+        #expect(starterGrowth.properties == [
+            "fromLevel": .int(5), "toLevel": .int(6), "growthSource": .string("battle"),
+        ])
     }
 
     @Test func unchangedMilestonesAreNotRecordedAgain() throws {

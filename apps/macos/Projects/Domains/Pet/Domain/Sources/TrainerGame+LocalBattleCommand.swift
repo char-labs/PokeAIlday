@@ -48,7 +48,7 @@ extension TrainerGame {
             next.experienceParticipantIDs = activeID.map { Set([$0]) } ?? []
             if let lead = active { LocalCombat.planOpponent(in: &next, lead: lead, party: pokemon, seed: seed) }
             applyLocalEntryAbilities(&next, startsBattle: true, onStep: onStep)
-            battle = next; message = next.log; encounterXP = 0; encounterProgressRemainder = 0
+            battle = next; message = next.log; resetLocalEncounterGauge()
         case let .switchGym(pokemonID):
             guard var current = battle,
                   let index = pokemon.firstIndex(where: { $0.id == pokemonID && $0.hp > 0 }), activeID != pokemonID else { return }
@@ -106,6 +106,7 @@ extension TrainerGame {
             guard battle != nil || pendingEncounter != nil else { return }
             restoreLocalBattleParty(battle)
             battle = nil; pendingEncounter = nil; encounterXP = 0; lastResolvedAt = now
+            encounterDesktopUnits = nil
             message = command == .forfeitGym ? L10n.t("체육관 도전을 마쳤습니다.") : L10n.t("무사히 도망쳤다!")
         case let .strike(requestedSlot):
             guard var current = battle, current.wild.hp > 0, !current.awaitsPlayerSwitch,
