@@ -250,7 +250,9 @@ struct PartyPokemonSummaryView: View {
 
     private var experienceProgress: Double {
         let profile = pokemon.progression.profile
-        if profile.level >= 100 || pokemon.progression.pendingEvolution != nil { return 1 }
+        // Lv.100 earns no EXP: empty like the battle HUD and nameplate; a waiting evolution shows full.
+        if profile.level >= 100 { return 0 }
+        if pokemon.progression.pendingEvolution != nil { return 1 }
         return min(1, max(0, Double(profile.experience - profile.level * 100) / 100))
     }
 

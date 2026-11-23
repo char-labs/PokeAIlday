@@ -187,10 +187,15 @@ struct LocalSinglePlayerTests {
         json["pokemon"] = pets
         var game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
         game.performLocalCommand(.startGym(.boulder), seed: 10)
-        game.performLocalCommand(.strike(slot: 0))
+        var steps: [LocalBattleStep] = []
+        game.performLocalCommand(.strike(slot: 0)) { steps.append($0) }
         #expect(game.gymBadgeTier == 0)
-        for _ in 0..<20 where game.battle != nil { game.performLocalCommand(.strike(slot: 0)) }
+        for _ in 0..<20 where game.battle != nil { game.performLocalCommand(.strike(slot: 0)) { steps.append($0) } }
         #expect(game.battle == nil)
+        // Lv.100 earns nothing: no EXP line, no EXP gauge step, and the save keeps 10,000 EXP.
+        #expect(steps.contains { $0.message.contains("쓰러졌다") })
+        #expect(!steps.contains { $0.experienceAward != nil || $0.message.contains("경험치") })
+        #expect(game.pokemon[0].progression.profile.experience == 10_000)
         #expect(game.gymBadgeTier == 1)
         #expect(game.message == "웅에게 승리했다!\n\(GymBadge.boulder.victoryDialogue)\n상금으로 1680원을 손에 넣었다!\n그레이배지를 받았다!\nTM80 스톤샤워를 받았다!")
         game.performLocalCommand(.strike(slot: 0))

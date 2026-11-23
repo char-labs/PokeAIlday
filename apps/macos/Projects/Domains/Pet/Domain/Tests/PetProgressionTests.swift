@@ -60,4 +60,16 @@ struct PetProgressionTests {
         #expect(progression.pendingEvolution?.targetSpeciesName == "Ivysaur")
         #expect(events.contains(.evolutionAvailable(.init(sourceSpeciesName: "Bulbasaur", targetSpeciesName: "Ivysaur", level: 16))))
     }
+
+    @Test func levelOneHundredReceivesNoTokenOrDesktopExperience() {
+        var progression = PetProgression(profile: PetProfile(speciesName: "Pikachu", level: 99, experience: 9_990))
+        _ = progression.applyTokenDelta(100_000_000)
+        #expect(progression.profile.level == 100 && progression.profile.experience == 10_000)
+
+        let before = progression
+        #expect(progression.applyTokenDelta(100_000_000).isEmpty)
+        progression.applyLocalExperience(60)
+        #expect(progression.applyBattleExperience(52) == nil)
+        #expect(progression == before)
+    }
 }
