@@ -1,0 +1,178 @@
+import Foundation
+import PetDomain
+import Testing
+@testable import PetPresentation
+
+/// docs/specs/2026-11-23-hgss-battle-intro-trainer-send-out.md: HGSS subscript_0000 with 30 Hz frames as two ticks.
+@MainActor
+struct BattleEntranceTimelineTests {
+    private let player = GamePokemon(species: "Cyndaquil")
+    private let foe = GamePokemon(species: "Rattata")
+    private func timeline(_ player: GamePokemon? = nil, appearance: TrainerProfile.Appearance = .male,
+                          gym: BattleEntranceTimeline.Gym? = nil, reduced: Bool = false) -> BattleEntranceTimeline {
+        BattleEntranceTimeline(player: player ?? self.player, opponent: foe, reducedMotion: reduced,
+            appearance: appearance, gym: gym, entryCatalog: nil)
+    }
+    private var throwStart: Int { BattleEntranceTimeline.opponentHUDStart + BattleEntranceTimeline.hudDuration
+        + BattleEntranceTimeline.announcementHold + BattleEntranceTimeline.goLead }
+
+    @Test func wildPokemonBrightensInPlaceWhileTheTrainerWaits() {
+        let entrance = timeline()
+        let start = entrance.frame(at: 0)
+        for tick in [0, 34, 68] {
+            let frame = entrance.frame(at: tick)
+            #expect(frame.opponentX == 0 && frame.playerTrainer?.x == 64 && frame.playerTrainer?.cell == 0)
+        }
+        #expect(start.opponentDarkness == 0.5 && entrance.frame(at: 2).opponentDarkness == 7.0 / 16)
+        #expect(entrance.frame(at: 16).opponentDarkness == 0)
+        #expect(start.opponentEntryTick == 0 && entrance.frame(at: 10).opponentEntryTick == 10)
+        #expect(start.playerOpacity == 0 && start.playerHUDX == 256)
+    }
+
+    @Test func messagesFollowTheHUDAndGo() throws {
+        let entrance = timeline()
+        let announced = BattleEntranceTimeline.opponentHUDStart + BattleEntranceTimeline.hudDuration
+        #expect(entrance.frame(at: announced - 1).message == " ")
+        #expect(entrance.frame(at: BattleEntranceTimeline.opponentHUDStart).opponentHUDX == -256)
+        try L10n.with(.korean) {
+            #expect(entrance.frame(at: announced).message == PokemonDisplayName.wildAnnouncement(for: foe))
+            #expect(entrance.frame(at: announced).opponentHUDX == 0)
+            let go = entrance.frame(at: throwStart - BattleEntranceTimeline.goLead)
+            #expect(go.message == "가랏! \(PokemonDisplayName.name(of: player))!")
+            #expect(go.playerTrainer?.x == 64 && go.pokemonTransition == nil)
+        }
+    }
+
+    @Test func trainerThrowsWhileLeavingAtFivePixelsAFrame() {
+        let entrance = timeline()
+        let cells = [0: 0, 8: 1, 24: 2, 30: 3, 32: 4, 40: 7]
+        for (offset, cell) in cells {
+            let pose = entrance.frame(at: throwStart + offset).playerTrainer
+            #expect(pose?.cell == cell)
+            #expect(pose?.x == 64 - CGFloat(5 * (offset / 2)))
+        }
+        #expect(entrance.frame(at: throwStart + 42).playerTrainer == nil)
+        #expect(timeline(appearance: .female).frame(at: 0).playerTrainer?.appearance == .female)
+    }
+
+    @Test func ballArcsHoldsAtTheTopAndWhitensBeforeOpening() throws {
+        let entrance = timeline()
+        let release = throwStart + BattleEntranceTimeline.releaseFrame * 2
+        func ball(_ frame: Int) throws -> HGSSSwitchTimeline.Visual { try #require(entrance.frame(at: release + frame * 2).pokemonTransition) }
+        // The ball stays in the hand through the wind-up and leaves when the arm is forward (cell 3).
+        #expect(entrance.frame(at: release - 1).pokemonTransition?.ballOpacity == 0)
+        #expect(entrance.frame(at: release).playerTrainer?.cell == 3)
+        #expect(try ball(0).point == CGPoint(x: 20, y: 200) && ball(0).ballOpacity == 1)
+        for held in 11...14 { #expect(try ball(held).point == ball(10).point) }
+        #expect(try ball(15).point != ball(14).point)
+        #expect(try ball(24).point == CGPoint(x: 128, y: 288))
+        #expect(try ball(10).point.y < ball(0).point.y)
+        #expect(try ball(19).ballWhite == 0 && ball(20).ballWhite == 2.0 / 16 && ball(26).ballWhite == 14.0 / 16)
+        #expect(try ball(1).rotation == 45 && ball(21).rotation == 20 * 45 + 2 * 45)
+        #expect(try ball(26).scale == 0 && entrance.frame(at: release + 52).playerOpacity == 0)
+    }
+
+    @Test func pokemonGrowsInTheBallColourThenTheHUDArrives() throws {
+        let entrance = timeline()
+        let appear = throwStart + BattleEntranceTimeline.appearFrame * 2
+        let opened = try #require(entrance.frame(at: appear).pokemonTransition)
+        #expect(opened.ballOpacity == 0 && opened.scale == 0 && entrance.frame(at: appear).playerOpacity == 0)
+        let first = entrance.frame(at: appear + 2)
+        #expect(first.playerOpacity == 1 && first.pokemonTransition?.scale == 1.0 / 8 && first.pokemonTransition?.tint == 1)
+        #expect(first.pokemonTransition?.tintRGB555 == BattleEntranceTimeline.fadeColor(.pokeBall))
+        #expect(entrance.frame(at: appear + 16).pokemonTransition?.scale == 1)
+        #expect(entrance.frame(at: appear + 18).pokemonTransition?.tint == 1 && entrance.frame(at: appear + 18).playerEntryTick == 0)
+        #expect(entrance.frame(at: appear + 17).playerEntryTick == nil)
+        #expect(entrance.frame(at: appear + 50).pokemonTransition?.tint == 0)
+        #expect(entrance.frame(at: throwStart + BattleEntranceTimeline.playerHUDDelay).playerHUDX == 256)
+        #expect(entrance.frame(at: entrance.totalFrames).playerHUDX == 0)
+        var great = player; great.captureBall = .greatBall
+        let tinted = timeline(great).frame(at: appear + 2).pokemonTransition
+        #expect(tinted?.ball == .greatBall && tinted?.tintRGB555 == BattleEntranceTimeline.fadeColor(.greatBall))
+    }
+
+    @Test func faintedPlayerIsNeverSentOut() {
+        var fainted = player; fainted.hp = 0
+        let entrance = timeline(fainted)
+        for tick in 0...entrance.totalFrames {
+            let frame = entrance.frame(at: tick)
+            #expect(frame.playerTrainer == nil && frame.pokemonTransition == nil && frame.playerOpacity == 0)
+            #expect(!frame.message.contains("가랏"))
+        }
+    }
+
+    private var gym: BattleEntranceTimeline.Gym {
+        .init(gymId: "boulder", leaderName: "웅",
+              intro: .init(frames: [.init(cell: 0, duration: 4, x: 0, y: 0), .init(cell: 2, duration: 2, x: 0, y: 0), .init(cell: 1, duration: 2, x: 2, y: 0)]),
+              opponentBalls: HGSSPartyGauge.balls(for: [], count: 2), playerBalls: HGSSPartyGauge.balls(for: [player]))
+    }
+
+    @Test func gymLeaderChallengesShowsGaugesThenSendsOutFromAnOpeningBall() throws {
+        let entrance = timeline(gym: gym)
+        let challenge = BattleEntranceTimeline.gymChallengeFrame * 2
+        let start = entrance.frame(at: 0)
+        #expect(start.message == " " && start.opponentOpacity == 0 && start.opponentHUDX == -256 && start.partyGauges.isEmpty)
+        #expect(start.opponentTrainer?.cell == 0 && start.opponentTrainer?.x == 192 && start.opponentTrainer?.y == 50)
+        #expect(entrance.frame(at: 6).opponentTrainer?.cell == 1 && entrance.frame(at: 6).opponentTrainer?.x == 194)
+        #expect(start.playerTrainer?.x == 64 && start.playerOpacity == 0)
+        try L10n.with(.korean) {
+            #expect(entrance.frame(at: challenge).message == "체육관 관장 웅이 승부를 걸어왔다!")
+        }
+        let gauges = entrance.frame(at: challenge).partyGauges
+        #expect(gauges.count == 2 && gauges[0].arrowX == -78 && gauges[1].arrowX == 334)
+        // Settled: theirs at 94 - 16 * slot, ours at 162 + 16 * slot; two healthy balls then empty slots.
+        let sendOut = challenge + HGSSPartyGauge.settled(isPlayer: false) * 2 + BattleEntranceTimeline.announcementHold
+        let settled = entrance.frame(at: sendOut - 1).partyGauges
+        #expect(settled[0].arrowX == 32 && settled[0].balls.map(\.x) == [94, 78, 62, 46, 30, 14])
+        #expect(settled[0].balls.map(\.cell) == [0, 0, 24, 24, 24, 24])
+        #expect(settled[1].arrowX == 224 && settled[1].balls.map(\.x) == [162, 178, 194, 210, 226, 242])
+        try L10n.with(.korean) {
+            #expect(entrance.frame(at: sendOut).message.hasPrefix("체육관 관장 웅은\n") && entrance.frame(at: sendOut).message.hasSuffix("내보냈다!"))
+        }
+        // The leader leaves right at 5 px per frame; the ball sits at (192, 86), opens and whitens.
+        #expect(entrance.frame(at: sendOut + 4).opponentTrainer?.x == 204) // 192 + 2 frames × 5 + the last intro offset 2
+        #expect(entrance.frame(at: sendOut + 42).opponentTrainer == nil)
+        #expect(entrance.frame(at: sendOut).pokemonTransition?.ballOpacity == 0)
+        let ball = try #require(entrance.frame(at: sendOut + 2).pokemonTransition)
+        #expect(!ball.isPlayer && ball.point == CGPoint(x: 384, y: 172) && ball.cell == 0 && ball.ballOpacity == 1)
+        #expect(entrance.frame(at: sendOut + 26).pokemonTransition?.cell == 8 && entrance.frame(at: sendOut + 30).pokemonTransition?.cell == 9)
+        #expect(entrance.frame(at: sendOut + 42).pokemonTransition?.ballWhite == 8.0 / 16)
+        let appear = sendOut + BattleEntranceTimeline.gymAppearFrame * 2
+        #expect(entrance.frame(at: appear).opponentOpacity == 0 && entrance.frame(at: appear + 2).opponentOpacity == 1)
+        #expect(entrance.frame(at: appear + 2).pokemonTransition?.scale == 1.0 / 8)
+        #expect(entrance.frame(at: appear + 18).opponentEntryTick == 0)
+        // Theirs fades out after four frames; ours stays until "Go!".
+        #expect(entrance.frame(at: sendOut + 8).partyGauges.first?.alpha == 15.0 / 16)
+        #expect(entrance.frame(at: sendOut + 40).partyGauges.map(\.isPlayer) == [true])
+        let hud = sendOut + BattleEntranceTimeline.gymHUDDelay
+        #expect(entrance.frame(at: hud).opponentHUDX == -256 && entrance.frame(at: hud + 18).opponentHUDX == 0)
+        let go = hud + 18
+        try L10n.with(.korean) { #expect(entrance.frame(at: go).message.hasPrefix("가랏!")) }
+        #expect(entrance.frame(at: go).pokemonTransition == nil && entrance.frame(at: go + BattleEntranceTimeline.goLead).pokemonTransition?.isPlayer == true)
+        #expect(entrance.frame(at: go + 40).partyGauges.isEmpty)
+        #expect(entrance.frame(at: entrance.totalFrames).playerOpacity == 1 && entrance.frame(at: entrance.totalFrames).opponentOpacity == 1)
+    }
+
+    @Test func reducedMotionGymStartKeepsEveryStepStill() throws {
+        let entrance = timeline(gym: gym, reduced: true)
+        #expect(entrance.frame(at: 0).opponentTrainer?.x == 192 && entrance.frame(at: 0).opponentOpacity == 0)
+        #expect(entrance.frame(at: 0).partyGauges.map(\.arrowX) == [32, 224])
+        #expect(entrance.frame(at: 60).opponentOpacity == 1 && entrance.frame(at: 60).opponentTrainer == nil)
+        #expect(entrance.frame(at: 120).playerOpacity == 1 && entrance.totalFrames == 136)
+        for tick in 0...entrance.totalFrames { #expect(entrance.frame(at: tick).pokemonTransition == nil) }
+    }
+
+    @Test func gymCutInFollowsOverlay115() {
+        let cutIn = HGSSGymCutInTimeline(reducedMotion: false)
+        #expect(cutIn.totalFrames == 226)
+        #expect(cutIn.frame(at: 4).white == 1 && cutIn.frame(at: 12).white == 0)
+        #expect(cutIn.frame(at: 26).bannerEdge == 256 && cutIn.frame(at: 28).bannerEdge < 256 && cutIn.frame(at: 38).bannerEdge == 0)
+        #expect(cutIn.frame(at: 30).bannerScroll == 30)
+        #expect(cutIn.frame(at: 66).vs == [.init(cell: 1, scale: 2)])
+        #expect(cutIn.frame(at: 84).vs.last == .init(cell: 0, scale: 2) && cutIn.frame(at: 96).vs == [.init(cell: 0, scale: 1)])
+        #expect(cutIn.frame(at: 96).mugshotX == nil && cutIn.frame(at: 98).mugshotX == 272 && cutIn.frame(at: 106).mugshotX == 214)
+        #expect(cutIn.frame(at: 132).mugshotDark && !cutIn.frame(at: 132).nameVisible)
+        #expect(cutIn.frame(at: 134).white == 1 && !cutIn.frame(at: 134).mugshotDark && cutIn.frame(at: 134).nameVisible)
+        #expect(cutIn.frame(at: 194).white == 0 && cutIn.frame(at: 226).white == 1)
+    }
+}

@@ -1,34 +1,230 @@
 import Foundation
 import PetDomain
 
-/// Pure entrance frames. The caller owns the encounter-key playback gate.
+/// Pure battle-start frames following HGSS `subscript_0000_StartEncounter`: the encounter (a wild Pokémon, or a Gym
+/// Leader who sends out a Pokémon), "Go!", the player's throw and the send-out. Original frames run at 30 Hz, so one
+/// original frame is two ticks here; DS pixels are two points. The caller owns the encounter-key gate.
+/// See docs/specs/2026-11-23-hgss-battle-intro-trainer-send-out.md and 2026-11-23-hgss-gym-leader-battle-start.md.
 struct BattleEntranceTimeline {
     let player: GamePokemon
     let opponent: GamePokemon
     let reducedMotion: Bool
     var mode: HGSSBattleMode = .wild
+    var appearance: TrainerProfile.Appearance = .male
+    /// A Gym Leader battle (after the cut-in): the leader's intro, party gauges and enemy send-out come first.
+    var gym: Gym?
 
     var entryCatalog: HGSSPokemonEntry? = .shared
+
+    struct Gym {
+        let gymId: String
+        let leaderName: String
+        /// NANR sequence 1 of the leader's front picture (the intro played on arrival).
+        var intro: HGSSGymLeaderArtwork.Sequence?
+        var opponentBalls: [HGSSPartyGauge.Ball]
+        var playerBalls: [HGSSPartyGauge.Ball]
+    }
+
+    /// Product decision (2026-11-23): the wild Pokémon appears in place (no 34-frame slide), so it "arrives" at once.
+    static let arrival = 0
+    /// HealthbarSlideInDelay after WaitTime 122, less the 28-frame delay and the 34-frame slide.
+    static let opponentHUDStart = (122 - 28 - 34) * 2
+    static let hudDuration = 18
+    /// WaitButtonABTime 30.
+    static let announcementHold = 60
+    /// "Go!" prints before ThrowPokeball starts.
+    static let goLead = 16
+    /// Product decision (2026-11-23): the ball leaves the hand when the arm swings forward (throw cell 3, tick 30)
+    /// instead of with the wind-up, so the throw reads; (10, 100) is where that hand is by then.
+    static let releaseFrame = 15
+    // Send-out, relative to the throw: the ball opens 27 frames after release, the HUD comes in after WaitTime 96.
+    static let appearFrame = releaseFrame + 27
+    static let playerHUDDelay = 96 * 2
+    static let reducedAnnouncement = 60, reducedSendOut = 16
+
+    // Trainer branch (subscript_0000 _118), with the 62-frame slide-in removed like the wild one.
+    /// WaitTime 96 after SetTrainerEncounter, less the 28-frame delay and the 34-frame slide.
+    static let gymChallengeFrame = 96 - 28 - 34
+    /// Enemy ball (type 1): shown the frame after the throw starts, opens on 13, whitens from 18, mon on 22.
+    static let gymAppearFrame = 22
+    /// HealthbarSlideInDelay for the enemy after "sent out", then the player's "Go!".
+    static let gymHUDDelay = 112 * 2
+    static let leaderX: CGFloat = 192, leaderY: CGFloat = 50
+
+    private var sendsOut: Bool { player.hp > 0 }
+    private var gymChallenge: Int { reducedMotion ? 0 : Self.gymChallengeFrame * 2 }
+    /// "{leader} sent out {mon}!" once the message, gauges and intro have finished, plus WaitButtonABTime 30.
+    private var gymSendOut: Int {
+        guard let gym else { return 0 }
+        if reducedMotion { return Self.reducedAnnouncement }
+        let gauges = gymChallenge + HGSSPartyGauge.settled(isPlayer: false) * 2
+        let intro = gym.intro.map(HGSSGymLeaderArtwork.duration) ?? 0
+        return max(gauges, intro) + Self.announcementHold
+    }
+    private var gymAppear: Int { gymSendOut + (reducedMotion ? 0 : Self.gymAppearFrame * 2) }
+    private var announcementStart: Int { reducedMotion ? 0 : Self.opponentHUDStart + Self.hudDuration }
+    private var goStart: Int {
+        if gym != nil { return gymSendOut + (reducedMotion ? Self.reducedAnnouncement : Self.gymHUDDelay + Self.hudDuration) }
+        return reducedMotion ? Self.reducedAnnouncement : announcementStart + Self.announcementHold
+    }
+    private var throwStart: Int { goStart + (reducedMotion ? 0 : Self.goLead) }
+    private var appearTick: Int { throwStart + Self.appearFrame * 2 }
+    private var fadeStart: Int { appearTick + 9 * 2 }
+
     var totalFrames: Int {
-        reducedMotion ? 8 : max(54, max(24 + (entryCatalog?.duration(pokemon: opponent, back: false) ?? 0),
-            36 + (entryCatalog?.duration(pokemon: player, back: true) ?? 0)))
+        guard sendsOut else { return reducedMotion && gym == nil ? Self.reducedAnnouncement : goStart }
+        if reducedMotion { return goStart + Self.reducedSendOut }
+        let hud = throwStart + Self.playerHUDDelay + Self.hudDuration
+        let playerEntry = fadeStart + (entryCatalog?.duration(pokemon: player, back: true) ?? 0)
+        let opponentStart = gym == nil ? Self.arrival : gymAppear + 9 * 2
+        let opponentEntry = opponentStart + (entryCatalog?.duration(pokemon: opponent, back: false) ?? 0)
+        return max(hud, playerEntry, opponentEntry)
     }
 
     func frame(at requested: Int) -> BattleAnimationFrame {
         let tick = min(totalFrames, max(0, requested))
         var result = LocalBattleIdlePresentation.frame(player: player, opponent: opponent)
-        result.message = mode.introduction(of: opponent)
         result.spriteTick = reducedMotion ? 0 : tick
-        guard !reducedMotion else { return result }
-        let opponentProgress = min(1, Double(tick) / 24)
-        let playerProgress = min(1, max(0, Double(tick - 12) / 24))
-        result.opponentX = quantize(256 * pow(1 - opponentProgress, 2))
-        result.playerX = -quantize(256 * pow(1 - playerProgress, 2))
-        result.opponentEntryTick = tick >= 24 ? tick - 24 : nil
-        result.playerEntryTick = tick >= 36 ? tick - 36 : nil
-        result.opponentHUDX = opponent.hp == 0 ? -256 : -quantize(256 * (1 - min(1, max(0, Double(tick - 18) / 18))))
-        result.playerHUDX = player.hp == 0 ? 256 : quantize(256 * (1 - min(1, max(0, Double(tick - 30) / 18))))
+        result.playerOpacity = 0
+        result.playerHUDX = 256
+        if let gym { gymFrame(&result, gym: gym, tick: tick) }
+        else { result.message = tick < announcementStart ? " " : mode.introduction(of: opponent) }
+        if sendsOut, tick >= goStart {
+            result.message = L10n.t("가랏! {pokemon}!", ["pokemon": PokemonDisplayName.name(of: player)])
+        }
+        if reducedMotion {
+            if gym == nil { result.opponentHUDX = opponent.hp == 0 ? -256 : 0 }
+            if sendsOut, tick >= goStart { result.playerOpacity = 1; result.playerHUDX = 0 }
+            else if sendsOut { result.playerTrainer = HGSSTrainerBackPose(appearance: appearance) }
+            return result
+        }
+        if gym == nil { encounter(&result, tick: tick) }
+        else if sendsOut { result.playerTrainer = HGSSTrainerBackPose(appearance: appearance) }
+        if sendsOut { sendOut(&result, tick: tick - throwStart) }
         return result
+    }
+
+    private func gymFrame(_ result: inout BattleAnimationFrame, gym: Gym, tick: Int) {
+        result.opponentOpacity = 0
+        result.opponentHUDX = -256
+        result.message = tick < gymChallenge ? " "
+            : L10n.t("체육관 관장 {leaderName|이/가} 승부를 걸어왔다!", ["leaderName": gym.leaderName])
+        if tick >= gymSendOut {
+            result.message = L10n.t("체육관 관장 {leaderName|은/는}\n{pokemon|을/를} 내보냈다!",
+                ["leaderName": gym.leaderName, "pokemon": PokemonDisplayName.name(of: opponent)])
+        }
+        // Party gauges: both appear with the challenge; theirs leaves at "sent out", ours at "Go!".
+        if tick >= gymChallenge {
+            let shown = reducedMotion ? 1000 : (tick - gymChallenge) / 2
+            if tick < gymSendOut { result.partyGauges.append(HGSSPartyGauge.show(gym.opponentBalls, isPlayer: false, frame: shown)) }
+            else if !reducedMotion, let side = HGSSPartyGauge.hide(gym.opponentBalls, isPlayer: false, frame: (tick - gymSendOut) / 2) {
+                result.partyGauges.append(side)
+            }
+            if sendsOut {
+                if tick < goStart { result.partyGauges.append(HGSSPartyGauge.show(gym.playerBalls, isPlayer: true, frame: shown)) }
+                else if !reducedMotion, let side = HGSSPartyGauge.hide(gym.playerBalls, isPlayer: true, frame: (tick - goStart) / 2) {
+                    result.partyGauges.append(side)
+                }
+            }
+        }
+        if reducedMotion {
+            if tick < gymSendOut { result.opponentTrainer = (gym.gymId, gym.intro?.frames.last?.cell ?? 0, Self.leaderX, Self.leaderY) }
+            else { result.opponentOpacity = 1; result.opponentHUDX = 0 }
+            return
+        }
+        // The leader stands in place and plays its intro, then leaves right at 5 px per frame (gone at x ≥ 296).
+        let step = gym.intro.flatMap { HGSSGymLeaderArtwork.step($0, at: tick) }
+        let leaving = tick >= gymSendOut ? CGFloat(5 * ((tick - gymSendOut) / 2)) : 0
+        if Self.leaderX + leaving < 296 {
+            result.opponentTrainer = (gym.gymId, step?.cell ?? 0, Self.leaderX + leaving + (step?.x ?? 0), Self.leaderY + (step?.y ?? 0))
+        }
+        guard tick >= gymSendOut else { return }
+        // Ball type 1 sits at (192, 86), opens, whitens and releases the Pokémon in the ball colour.
+        let frame = (tick - gymSendOut) / 2
+        var visual = HGSSSwitchTimeline.Visual(isPlayer: false, kind: .sendOut, ball: .pokeBall, point: .zero)
+        visual.tintRGB555 = Self.fadeColor(.pokeBall)
+        if frame < Self.gymAppearFrame {
+            if frame >= 1 {
+                visual.point = CGPoint(x: Self.leaderX * 2, y: 86 * 2)
+                visual.cell = frame < 13 ? 0 : frame < 15 ? 8 : 9
+                visual.ballWhite = Double(min(14, max(0, 2 * (frame - 17)))) / 16
+                visual.ballOpacity = 1
+            }
+            visual.scale = 0
+        } else {
+            let grown = frame - Self.gymAppearFrame
+            visual.scale = min(1, Double(grown) / 8)
+            visual.tint = grown <= 9 ? 1 : max(0, 1 - Double(grown - 9) / 16)
+            visual.flash = grown < 16 ? sin(Double(grown) / 16 * .pi) * 0.8 : 0
+            result.opponentOpacity = grown == 0 ? 0 : 1
+            if grown >= 9 { result.opponentEntryTick = tick - (gymAppear + 9 * 2) }
+        }
+        // The player's send-out takes over the transition from "Go!".
+        if tick < goStart { result.pokemonTransition = visual }
+        let hud = min(1, max(0, Double(tick - gymSendOut - Self.gymHUDDelay) / Double(Self.hudDuration)))
+        result.opponentHUDX = -quantize(256 * (1 - hud))
+    }
+
+    private func encounter(_ result: inout BattleAnimationFrame, tick: Int) {
+        // StartFade(8, 0): from half dark to normal, one level per frame, with the cry and entry animation.
+        result.opponentEntryTick = tick - Self.arrival
+        result.opponentDarkness = Double(max(0, 8 - (tick - Self.arrival) / 2)) / 16
+        let hud = min(1, max(0, Double(tick - Self.opponentHUDStart) / Double(Self.hudDuration)))
+        result.opponentHUDX = opponent.hp == 0 ? -256 : -quantize(256 * (1 - hud))
+        // Product decision (2026-11-23): the player's back picture waits in place instead of sliding in.
+        if sendsOut { result.playerTrainer = HGSSTrainerBackPose(appearance: appearance) }
+    }
+
+    private func sendOut(_ result: inout BattleAnimationFrame, tick: Int) {
+        guard tick >= 0 else { return }
+        // Task_ThrowTrainerBall: -5 px per frame, deleted once x <= -40.
+        let trainerX = HGSSTrainerBackPose.restX - CGFloat(5 * (tick / 2))
+        result.playerTrainer = trainerX > -40
+            ? HGSSTrainerBackPose(appearance: appearance, cell: HGSSTrainerBackPose.throwCell(at: tick), x: trainerX) : nil
+        let ball = player.captureBall.flatMap { [.pokeBall, .greatBall, .ultraBall].contains($0) ? $0 : nil } ?? .pokeBall
+        var visual = HGSSSwitchTimeline.Visual(isPlayer: true, kind: .sendOut, ball: ball, point: .zero)
+        visual.tintRGB555 = Self.fadeColor(ball)
+        let frame = tick / 2
+        if frame < Self.appearFrame {
+            let flight = frame - Self.releaseFrame
+            if flight >= 0 {
+                visual.point = Self.ballPoint(frame: flight)
+                visual.rotation = Double(min(flight, 20) + max(0, flight - 20) * 2) * 45
+                visual.ballWhite = Double(min(14, max(0, flight - 19) * 2)) / 16
+                visual.ballOpacity = 1
+            }
+            visual.scale = 0
+        } else {
+            let grown = frame - Self.appearFrame
+            visual.scale = min(1, Double(grown) / 8)
+            visual.tint = grown <= 9 ? 1 : max(0, 1 - Double(grown - 9) / 16)
+            visual.flash = grown < 16 ? sin(Double(grown) / 16 * .pi) * 0.8 : 0
+            result.playerOpacity = grown == 0 ? 0 : 1
+        }
+        result.pokemonTransition = visual
+        if tick + throwStart >= fadeStart { result.playerEntryTick = tick + throwStart - fadeStart }
+        let hud = min(1, max(0, Double(tick - Self.playerHUDDelay) / Double(Self.hudDuration)))
+        result.playerHUDX = quantize(256 * (1 - hud))
+    }
+
+    /// Type 6 arc (ov12_02237B14 / ov12_022378A0): (10, 100) to the player's position + 32, 48 px high,
+    /// 20 updates, held on updates 11…14, in stage points.
+    static func ballPoint(frame: Int) -> CGPoint {
+        let held = min(4, max(0, frame - 10))
+        let step = Double(min(20, max(0, frame - held)))
+        let progress = step / 20
+        let x = 10 + (64 - 10) * progress, y = 100 + (144 - 100) * progress - 48 * sin(progress * .pi)
+        return CGPoint(x: x.rounded() * 2, y: y.rounded() * 2)
+    }
+
+    /// `sFadeColors` indexed by the captured ball.
+    static func fadeColor(_ ball: InventoryItem) -> Int {
+        func rgb(_ r: Int, _ g: Int, _ b: Int) -> Int { r | g << 5 | b << 10 }
+        switch ball {
+        case .greatBall: return rgb(16, 23, 30)
+        case .ultraBall: return rgb(31, 31, 15)
+        default: return rgb(31, 22, 30)
+        }
     }
 
     private func quantize(_ value: Double) -> CGFloat { CGFloat(floor(value / 2) * 2) }

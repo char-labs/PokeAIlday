@@ -38,7 +38,7 @@ struct HGSSPokemonEntryTests {
         #expect(Set(animation.poses.map { $0[0] }) == [0, 1])
         #expect(animation.motion.contains { $0[0] != 0 || $0[1] != 0 || $0[4] != 256 || $0[5] != 256 })
         let timeline = BattleEntranceTimeline(player: player, opponent: foe, reducedMotion: false, entryCatalog: catalog)
-        #expect(timeline.totalFrames >= 24 + animation.duration)
+        #expect(timeline.totalFrames >= BattleEntranceTimeline.arrival + animation.duration)
         let final = timeline.frame(at: timeline.totalFrames)
         #expect(animation.sample(at: final.opponentEntryTick) == .init())
         let pose1Tick = try #require(animation.poses.firstIndex { $0[0] == 1 })
@@ -68,8 +68,8 @@ struct HGSSPokemonEntryTests {
         let idle = BattleAnimationFrame(player: player, opponent: foe)
         #expect(idle.playerEntryTick == nil && idle.opponentEntryTick == nil)
         let reduced = BattleEntranceTimeline(player: player, opponent: foe, reducedMotion: true, entryCatalog: catalog)
-        #expect(reduced.totalFrames == 8)
-        #expect(reduced.frame(at: 8).opponentEntryTick == nil)
+        #expect(reduced.totalFrames == BattleEntranceTimeline.reducedAnnouncement + BattleEntranceTimeline.reducedSendOut)
+        #expect(reduced.frame(at: 8).opponentEntryTick == nil && reduced.frame(at: reduced.totalFrames).playerEntryTick == nil)
     }
 
     @Test func sourceDerivedEntryFramesRenderAtNativeScale() throws {

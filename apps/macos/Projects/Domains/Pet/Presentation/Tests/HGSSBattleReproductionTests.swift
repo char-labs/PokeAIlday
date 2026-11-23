@@ -66,7 +66,8 @@ struct HGSSBattleReproductionTests {
         try L10n.with(.korean) {
             for reduced in [false, true] {
                 let entrance = BattleEntranceTimeline(player: player, opponent: shiny, reducedMotion: reduced)
-                #expect(entrance.frame(at: entrance.totalFrames).message.contains("색이 다른"))
+                let announced = reduced ? 0 : BattleEntranceTimeline.opponentHUDStart + BattleEntranceTimeline.hudDuration
+                #expect(entrance.frame(at: announced).message.contains("색이 다른"))
             }
             let regularHUD = try capture(HGSSBattleHUD(pokemon: regular, isPlayer: false).environment(\.hgssAssetBundle, bundle))
             let shinyHUD = try capture(HGSSBattleHUD(pokemon: shiny, isPlayer: false).environment(\.hgssAssetBundle, bundle))
@@ -185,6 +186,36 @@ struct HGSSBattleReproductionTests {
         try write(try capture(screen(faintFrame, bundle: bundle, controls: .waiting)), name: "hgss-battle-faint")
         let hit = timeline.frame(at: 24)
         try write(try capture(screen(hit, bundle: bundle, controls: .waiting)), name: "hgss-battle-hit")
+    }
+
+    @Test func gymCutInAndLeaderSendOutExportAsOffscreenAnimation() throws {
+        let bundle = try resources()
+        let (player, opponent) = try participants()
+        let artwork = try #require(HGSSGymLeaderArtwork.load(bundle: bundle))
+        let gym = BattleEntranceTimeline.Gym(gymId: "boulder", leaderName: "웅", intro: artwork.leaders["boulder"]?.front.sequences[1],
+            opponentBalls: HGSSPartyGauge.balls(for: [], count: 2), playerBalls: HGSSPartyGauge.balls(for: [player, opponent]))
+        let entrance = BattleEntranceTimeline(player: player, opponent: opponent, reducedMotion: false, mode: .trainer, gym: gym)
+        let cutIn = HGSSGymCutInTimeline(reducedMotion: false)
+        let url = try directory().appendingPathComponent("hgss-gym-battle-start.gif")
+        let ticks = Array(stride(from: 0, through: cutIn.totalFrames, by: 4)).map { (-1 - $0) }
+            + Array(stride(from: 0, through: entrance.totalFrames, by: 4))
+        let destination = try #require(CGImageDestinationCreateWithURL(url as CFURL, "com.compuserve.gif" as CFString, ticks.count, nil))
+        CGImageDestinationSetProperties(destination, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+        for tick in ticks {
+            let frame = entrance.frame(at: max(0, tick))
+            let view = VStack(spacing: 0) {
+                HGSSBattleScene(frame: frame, sprite: { _ in nil }, mode: .trainer, partyCount: 2, bundle: bundle,
+                    cutIn: tick < 0 ? (cutIn.frame(at: -1 - tick), "boulder", "웅") : nil)
+            }
+            .frame(width: 512, height: 384).environment(\.colorScheme, .light).environment(\.hgssAssetBundle, bundle)
+            CGImageDestinationAddImage(destination, try capture(view),
+                [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 4.0 / 60]] as CFDictionary)
+        }
+        #expect(CGImageDestinationFinalize(destination))
+        // Koga has no HGSS cut-in picture; the top of his front picture stands in.
+        let koga = HGSSGymCutInOverlay(frame: cutIn.frame(at: 150), gymId: "soul", leaderName: "독수", bundle: bundle)
+            .frame(width: 512, height: 288).environment(\.hgssAssetBundle, bundle)
+        try write(try capture(koga), name: "hgss-gym-cutin-soul")
     }
 
     private func capture<V: View>(_ view: V) throws -> CGImage {

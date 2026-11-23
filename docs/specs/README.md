@@ -6,6 +6,8 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [2026-11-23-hgss-gym-leader-battle-start.md](2026-11-23-hgss-gym-leader-battle-start.md) — Implemented; 실제 앱 확인 남음 — 2026-11-23 사용자 결정: 관장전 시작을 원작 컷인·관장 등장·파티 게이지·상대 볼 순서로 재현.
+- [2026-11-23-hgss-battle-intro-trainer-send-out.md](2026-11-23-hgss-battle-intro-trainer-send-out.md) — Implemented; 실제 앱 확인 남음 — 2026-11-23 사용자 결정: 배틀 시작에 주인공 뒷모습 입장과 볼 던지기를 원작 HGSS 순서·수치로 재현.
 - [2026-11-23-hgss-korean-move-names.md](2026-11-23-hgss-korean-move-names.md) — Implemented — 2026-11-23 사용자 결정: 기술 한국어 이름 40개를 하트골드 한국판(4세대) 이름으로(앱·서버 카탈로그). 특성·도구는 근거 부족으로 유지.
 
 - [2026-11-23-token-growth-windows.md](2026-11-23-token-growth-windows.md) — 분·시간 단위 토큰 성장과 실제 진화 완료 연결.

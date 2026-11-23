@@ -15,6 +15,11 @@ struct HGSSSwitchTimeline {
         var tint = 0.0
         var flash = 0.0
         var recallBeam = 0.0
+        /// Ball spin in degrees, and its palette fade to white before it opens (battle start).
+        var rotation = 0.0
+        var ballWhite = 0.0
+        /// Picture tint colour; nil keeps white for a send-out.
+        var tintRGB555: Int?
     }
     let transition: LocalPokemonTransition
     var reducedMotion = false

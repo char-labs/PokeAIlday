@@ -737,6 +737,8 @@
  "경험치 표시": "Show EXP",
  "야생 {pokemon|이/가} 나타났다!": "A wild {pokemon} appeared!",
  "야생의 색이 다른 {pokemon|이/가} 나타났다!": "A wild shiny {pokemon} appeared!",
+ "가랏! {pokemon}!": "Go! {pokemon}!",
+ "체육관 관장 {leaderName|은/는}\n{pokemon|을/를} 내보냈다!": "Gym Leader {leaderName} sent\nout {pokemon}!",
  "색이 다른 {pokemon}": "Shiny {pokemon}",
  "야생 {pokemon}": "the wild {pokemon}",
  "야생 조우와 상점 이용을 위해 GitHub 로그인이 필요합니다": "Sign in with GitHub to meet wild Pokémon and use the shop",

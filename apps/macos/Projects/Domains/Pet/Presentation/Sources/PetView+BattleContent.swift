@@ -47,7 +47,7 @@ extension PetView {
             if showsStatus, phase.needsAttention, previous != phase { showsConnectionPanel = true }
         }
         .onChange(of: store.localBattleSteps.isEmpty) { _, empty in
-            if !empty { battleMenu = "main"; battleCursor = 0; entranceFrame = nil; gymLeaderFrame = nil }
+            if !empty { battleMenu = "main"; battleCursor = 0; entranceFrame = nil; gymLeaderFrame = nil; gymCutIn = nil }
         }
         .onChange(of: dueEvolutionID, initial: true) { _, id in
             if let id { startEvolution(id) }
@@ -101,7 +101,7 @@ extension PetView {
                 let opponent = store.localBattleSteps.first?.opponent ?? battleFrame?.opponent ?? entranceFrame?.opponent ?? store.online?.battlePresentation?.opponent ?? store.game.battle?.wild ?? store.game.pendingEncounter?.pokemon {
             VStack(spacing: 0) {
                 HGSSBattleScene(frame: entranceFrame ?? currentLocalPlaybackFrame ?? localDialogueFrame ?? battleFrame ?? canonicalBattleFrame(player: pet, opponent: opponent),
-                    sprite: sprite, message: battleMessage, mode: isGymBattle ? .trainer : .wild, partyCount: displayedBattlePartyCount, leaderFrame: gymLeaderFrame)
+                    sprite: sprite, message: battleMessage, mode: isGymBattle ? .trainer : .wild, partyCount: displayedBattlePartyCount, leaderFrame: gymLeaderFrame, cutIn: gymCutIn)
                     .overlay(alignment: .bottomTrailing) {
                         if !store.localBattleSteps.isEmpty {
                             Button { store.advanceLocalBattleDialogue() } label: {

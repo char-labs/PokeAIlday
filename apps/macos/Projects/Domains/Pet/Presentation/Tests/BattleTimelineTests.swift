@@ -136,16 +136,20 @@ struct BattleTimelineTests {
     @Test func entranceUsesQuantizedSlidesAndReturnsToCanonicalGeometry() {
         let value = presentation(events: [])
         let timeline = BattleEntranceTimeline(player: value.player, opponent: value.opponent, reducedMotion: false)
-        #expect(timeline.frame(at: 0).playerX < 0)
-        #expect(timeline.frame(at: 0).opponentX > 0)
+        // The wild Pokémon and the player's back picture both start in place.
+        #expect(timeline.frame(at: 0).opponentX == 0)
+        #expect(timeline.frame(at: 0).playerTrainer?.x == HGSSTrainerBackPose.restX)
+        #expect(timeline.frame(at: 0).playerOpacity == 0)
         for tick in 0...timeline.totalFrames {
             let frame = timeline.frame(at: tick)
             for offset in [frame.playerX, frame.playerY, frame.opponentX, frame.opponentY, frame.playerHUDX, frame.opponentHUDX] {
                 #expect(offset.truncatingRemainder(dividingBy: 2) == 0)
             }
             #expect(frame.player.hp == value.player.hp && frame.opponent.hp == value.opponent.hp)
-            #expect(frame.playerOpacity == 1 && frame.opponentOpacity == 1)
+            #expect(frame.opponentOpacity == 1)
         }
+        #expect(timeline.frame(at: timeline.totalFrames).playerOpacity == 1)
+        #expect(timeline.frame(at: timeline.totalFrames).playerTrainer == nil)
         let final = timeline.frame(at: timeline.totalFrames + 100)
         #expect(final.playerX == 0 && final.playerY == 0 && final.opponentX == 0 && final.opponentY == 0)
         #expect(final.playerHUDX == 0 && final.opponentHUDX == 0)
@@ -157,8 +161,10 @@ struct BattleTimelineTests {
         for tick in 0...timeline.totalFrames {
             let frame = timeline.frame(at: tick)
             #expect(frame.playerX == 0 && frame.playerY == 0 && frame.opponentX == 0 && frame.opponentY == 0)
-            #expect(frame.playerHUDX == 0 && frame.opponentHUDX == 0)
-            #expect(frame.playerOpacity == 1 && frame.opponentOpacity == 1)
+            #expect(frame.opponentHUDX == 0 && frame.opponentOpacity == 1 && frame.opponentDarkness == 0)
+            #expect(frame.pokemonTransition == nil && (frame.playerTrainer?.x ?? HGSSTrainerBackPose.restX) == HGSSTrainerBackPose.restX)
+            // The player appears at "Go!" without growing or tinting.
+            #expect(frame.playerOpacity == (tick >= BattleEntranceTimeline.reducedAnnouncement ? 1 : 0))
             #expect(frame.effect.isEmpty && frame.spriteTick == 0)
             #expect(!frame.message.contains("야생"))
         }

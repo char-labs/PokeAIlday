@@ -6,7 +6,8 @@ struct HGSSSwitchEffects: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             if visual.ballOpacity > 0 {
-                HGSSBattleBallSprite(ball: visual.ball, cell: visual.cell, bundle: bundle)
+                HGSSBattleBallSprite(ball: visual.ball, cell: visual.cell, bundle: bundle, whitened: visual.ballWhite)
+                    .rotationEffect(.degrees(visual.rotation))
                     .opacity(visual.ballOpacity)
                     .position(x: HGSSBattleLayout.pixel(visual.point.x), y: HGSSBattleLayout.pixel(visual.point.y))
             }

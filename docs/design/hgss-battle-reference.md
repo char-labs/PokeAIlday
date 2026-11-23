@@ -51,7 +51,8 @@ APNG의 넓은 canvas는 정수 배율로 그리고 전장 경계에서 clip한�
 `python3 scripts/import-hgss-battle-sprites.py`는 네트워크 없이 453개 파일의 SHA-256·CRC·canvas/frame 경계를 검사한다.
 manifest와 권리 고지는 [리소스 출처](../../apps/macos/Projects/App/Resources/ASSET_SOURCES.md), [제3자 고지](../../THIRD_PARTY_NOTICES.md)에 남긴다.
 
-입장 슬라이드·바운스와 HUD 진입, 원본 정면 APNG, 공격 준비/이동/피격 점멸/HP 감소,
+배틀 시작은 원작 `subscript_0000_StartEncounter` 순서를 따른다: 상대 포켓몬은 제자리에서 어둡게 나타나 밝아지고 주인공 뒷모습(원본 `a/0/0/6` 셀)도 제자리에 서 있으며, "나타났다!" 뒤 "가랏!"과 함께 던지기·볼 포물선·볼 색 확대로 아군을 꺼낸다. 수치와 근거는 [배틀 시작 트레이너·볼 던지기](../specs/2026-11-23-hgss-battle-intro-trainer-send-out.md)에 있다. 관장전은 오버레이 115 컷인, 관장 정면 그림(`a/0/5/8`) 등장, 파티 게이지, 제자리에서 열리는 상대 볼 순서이며 [관장전 시작](../specs/2026-11-23-hgss-gym-leader-battle-start.md)에 정리했다.
+HUD 진입, 원본 정면 APNG, 공격 준비/이동/피격 점멸/HP 감소,
 기절 하강·포획 볼 이동과 실제 서버 흔들림 횟수를 표시한다. Reduce Motion은 이동·점멸과 sprite tick 진행을 제거한다.
 같은 상대 입장과 같은 receipt는 다시 실행하지 않으며 숨김·절전·화면 이동 시 취소한다.
 

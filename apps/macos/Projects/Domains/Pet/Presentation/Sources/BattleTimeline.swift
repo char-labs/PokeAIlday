@@ -35,6 +35,13 @@ struct BattleAnimationFrame {
     var playerEntryTick: Int?
     var opponentEntryTick: Int?
     var pokemonTransition: HGSSSwitchTimeline.Visual?
+    /// The player's back picture during the battle start; nil once it has left the screen.
+    var playerTrainer: HGSSTrainerBackPose?
+    /// The Gym Leader's front picture: cell and DS centre (192, 50) plus the NANR offset.
+    var opponentTrainer: (gymId: String, cell: Int, x: CGFloat, y: CGFloat)?
+    var partyGauges: [HGSSPartyGauge.Side] = []
+    /// Black palette fade on the incoming wild Pokémon (0…1).
+    var opponentDarkness = 0.0
     var battleExitOpacity = 0.0
     var playerHUDPokemon: GamePokemon?
     var playerLevelOverride: Int?

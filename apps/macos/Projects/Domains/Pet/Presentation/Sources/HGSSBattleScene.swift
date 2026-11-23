@@ -10,6 +10,8 @@ struct HGSSBattleScene: View {
     var partyCount: Int? = nil
     var bundle: Bundle = .main
     var leaderFrame: GymLeaderFrame? = nil
+    /// The Gym Leader cut-in shown over the top screen before the battle start.
+    var cutIn: (frame: HGSSGymCutInTimeline.Frame, gymId: String, leaderName: String)? = nil
     @Environment(\.hgssAssetBundle) private var environmentBundle
     private let playerPoint = HGSSBattleLayout.playerTarget
     private let opponentPoint = HGSSBattleLayout.opponentTarget
@@ -91,9 +93,15 @@ struct HGSSBattleScene: View {
                 .modifier(HGSSPlaneBrightness(amount: brightness(for: 16)))
                 .offset(x: HGSSBattleLayout.playerHUD.minX + frame.playerHUDX, y: HGSSBattleLayout.playerHUD.minY)
                 .opacity(leaderFrame?.pokemonVisible == false || hidesMoveHUD ? 0 : 1)
+            ForEach(Array(frame.partyGauges.enumerated()), id: \.offset) { _, side in
+                HGSSPartyGaugeView(side: side, bundle: spriteBundle)
+            }
             if let leaderFrame {
                 HGSSGymLeaderOverlay(frame: leaderFrame,
                     bundle: bundle.bundleURL == Bundle.main.bundleURL ? environmentBundle : bundle)
+            }
+            if let cutIn {
+                HGSSGymCutInOverlay(frame: cutIn.frame, gymId: cutIn.gymId, leaderName: cutIn.leaderName, bundle: spriteBundle)
             }
         }
         .frame(width: 512, height: 288, alignment: .topLeading)
@@ -224,8 +232,9 @@ struct HGSSBattleScene: View {
         let entry = entrySample(back: back)
         if entry.tint > 0 { return .init(rgb555: entry.color, amount: Double(entry.tint) / 16) }
         if let transition = frame.pokemonTransition, transition.isPlayer == back, transition.tint > 0 {
-            return .init(rgb555: transition.kind == .recall ? 31 : 32767, amount: transition.tint)
+            return .init(rgb555: transition.tintRGB555 ?? (transition.kind == .recall ? 31 : 32767), amount: transition.tint)
         }
+        if !back, frame.opponentDarkness > 0 { return .init(rgb555: 0, amount: frame.opponentDarkness) }
         if !back, let capture = frame.capture, capture.whiteTint > 0 { return .init(rgb555: 32767, amount: capture.whiteTint) }
         let playerActs = frame.originalPlayerActs ?? (frame.target != "player")
         return back == playerActs ? frame.originalVisuals?.actorTint : frame.originalVisuals?.targetTint
@@ -704,6 +713,14 @@ private extension HGSSBattleScene {
                 .opacity(leaderFrame?.pokemonVisible == false ? 0 : frame.opponentOpacity).modifier(HGSSPlaneBrightness(amount: brightness(for: 1)))
             pokemon(frame.player, back: true, x: playerPoint.x + frame.playerX, baseline: HGSSBattleLayout.playerBaseline + frame.playerY)
                 .opacity(leaderFrame?.pokemonVisible == false ? 0 : frame.playerOpacity).modifier(HGSSPlaneBrightness(amount: brightness(for: 1)))
+            }
+            if let trainer = frame.playerTrainer {
+                HGSSTrainerBackSprite(pose: trainer, bundle: spriteBundle).modifier(HGSSPlaneBrightness(amount: brightness(for: 1)))
+            }
+            if let leader = frame.opponentTrainer,
+               let cells = HGSSGymLeaderArtwork.load(bundle: spriteBundle)?.leaders[leader.gymId]?.front.cells, leader.cell < cells.count {
+                HGSSArtworkCell(cell: cells[leader.cell], x: leader.x, y: leader.y, bundle: spriteBundle)
+                    .modifier(HGSSPlaneBrightness(amount: brightness(for: 1)))
             }
             // The native BG0 plane applies its brightness in five-bit levels itself.
             effects.modifier(HGSSPlaneBrightness(amount: nativeReceipt != nil && (frame.originalMoveID != nil || frame.originalBattleAnimationID != nil) ? 0 : brightness(for: 1)))

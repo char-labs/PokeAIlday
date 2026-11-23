@@ -40,39 +40,47 @@ extension PetView {
             if awaitsLocalWildEntry { store.startBattle() }
             return
         }
+        let appearance = store.game.trainer?.appearance ?? .male
         let timeline = BattleEntranceTimeline(player: player, opponent: opponent, reducedMotion: reduceMotion,
-            mode: isGymBattle ? .trainer : .wild)
+            mode: isGymBattle ? .trainer : .wild, appearance: appearance)
         let playbackID = UUID()
         entrancePlaybackID = playbackID
         defer {
             if entrancePlaybackID == playbackID {
-                entranceFrame = nil; gymLeaderFrame = nil
+                entranceFrame = nil; gymLeaderFrame = nil; gymCutIn = nil
                 entrancePlaybackID = nil
                 store.acknowledgeGymEntrance(opponent.id)
             }
         }
-        if store.gymEntranceOpponentID == opponent.id, let badge = store.game.battle?.gym?.badge {
-            let leader = GymLeaderTimeline(gymId: badge.rawValue, leaderName: badge.leaderName, reducedMotion: reduceMotion)
+        if store.gymEntranceOpponentID == opponent.id, let challenge = store.game.battle?.gym, let badge = challenge.badge {
+            // HGSS: the leader's cut-in, then the trainer battle start (docs/specs/2026-11-23-hgss-gym-leader-battle-start.md).
+            let cutIn = HGSSGymCutInTimeline(reducedMotion: reduceMotion)
+            let intro = HGSSGymLeaderArtwork.load(bundle: environmentAssetBundle)?.leaders[badge.rawValue]?.front.sequences
+            let gym = BattleEntranceTimeline.Gym(gymId: badge.rawValue, leaderName: badge.leaderName,
+                intro: intro.flatMap { $0.count > 1 ? $0[1] : $0.first },
+                opponentBalls: HGSSPartyGauge.balls(for: [], count: challenge.opponentCount),
+                playerBalls: HGSSPartyGauge.balls(for: store.game.pokemon))
+            let sendOut = BattleEntranceTimeline(player: player, opponent: opponent, reducedMotion: reduceMotion,
+                mode: .trainer, appearance: appearance, gym: gym)
             do {
                 let clock = ContinuousClock(), start = clock.now
-                for tick in 0...leader.totalFrames {
+                for tick in 0...cutIn.totalFrames {
                     try Task.checkCancellation()
-                    if FramePacing.passed(tick, last: leader.totalFrames, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
-                    entranceFrame = canonicalBattleFrame(player: player, opponent: opponent)
-                    gymLeaderFrame = leader.frame(at: tick)
+                    if FramePacing.passed(tick, last: cutIn.totalFrames, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
+                    entranceFrame = sendOut.frame(at: 0)
+                    gymCutIn = (cutIn.frame(at: tick), badge.rawValue, badge.leaderName)
                     try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667)))
                 }
             } catch { return }
-            gymLeaderFrame = nil
-            let duration = reduceMotion ? 0 : max(HGSSPokemonEntry.shared?.duration(pokemon: player, back: true) ?? 0,
-                HGSSPokemonEntry.shared?.duration(pokemon: opponent, back: false) ?? 0)
+            gymCutIn = nil
             do {
                 let clock = ContinuousClock(), start = clock.now
-                for tick in 0...duration {
+                for tick in 0...sendOut.totalFrames {
                     try Task.checkCancellation()
-                    if FramePacing.passed(tick, last: duration, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
-                    var value = canonicalBattleFrame(player: player, opponent: opponent)
-                    if !reduceMotion { value.playerEntryTick = tick; value.opponentEntryTick = tick }
+                    if FramePacing.passed(tick, last: sendOut.totalFrames, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
+                    var value = sendOut.frame(at: tick)
+                    value.weather = store.game.battle?.weather
+                    value.weatherMotion = !reduceMotion
                     entranceFrame = value
                     try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667)))
                 }

@@ -43,6 +43,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     var store: UsageStore
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.displayScale) var displayScale
+    @Environment(\.hgssAssetBundle) var environmentAssetBundle
     @State var battleSurfaceAvailable = true
     let updateState: AppUpdateDisplayState
     let onCheckUpdates: (Bool) -> Void
@@ -101,6 +102,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var entrancePlaybackID: UUID?
     @State var entranceFrame: BattleAnimationFrame?
     @State var gymLeaderFrame: GymLeaderFrame?
+    @State var gymCutIn: (frame: HGSSGymCutInTimeline.Frame, gymId: String, leaderName: String)?
     @State var enteredOpponents = Set<UUID>()
     @State var battlePlayingID: UUID?
     @State var battlePlaybackGate = BattlePlaybackGate()
