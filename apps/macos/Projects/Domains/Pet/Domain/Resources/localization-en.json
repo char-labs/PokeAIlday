@@ -1,4 +1,8 @@
 {
+  "PC에서 포켓몬을 마우스로 끌어 박스와 파티 사이로 옮길 수 있어요.": "In the PC, drag Pokémon with the mouse to move them between Boxes and your party.",
+  "데스크톱 포켓몬을 우클릭해 크기를 바꿀 수 있고, 업데이트해도 메뉴창 크기가 유지돼요.": "Right-click the desktop Pokémon to resize it. The menu window now keeps its size after updates.",
+  "네 번째 배지를 받고 Lv.25 이상인 포켓몬이 있으면 프렌들리숍에서 진화의 돌을 살 수 있어요.": "After the fourth Badge, with a Pokémon at Lv. 25 or higher, the Poké Mart sells evolution stones.",
+  "여덟 번째 배지를 받으면 마스터볼도 함께 받아요.": "The eighth Badge now comes with a Master Ball.",
   "잘 가, {name}!": "Bye-bye, {name}!",
   "크게 (⌘+)": "Larger (⌘+)",
   "작게 (⌘−)": "Smaller (⌘−)",
