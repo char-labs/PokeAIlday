@@ -33,6 +33,30 @@ struct RevivalItemTests {
         #expect(one.active?.hp == 1)
     }
 
+    /// HGSS party menu result lines (msg_0300 65–72, 92), checked in the original English.
+    @Test func fieldUseShowsTheOriginalResultLineForEachItem() throws {
+        let cases: [(InventoryItem, Int, BattleStatus?, String)] = [
+            (.potion, 50, nil, "BULBASAUR’s HP was restored by 20 point(s)."),
+            (.potion, 90, .burn, "BULBASAUR’s HP was restored by 9 point(s)."),
+            (.revive, 0, nil, "BULBASAUR regained health."),
+            (.antidote, 50, .poison, "BULBASAUR was cured of its poisoning."),
+            (.paralyzeHeal, 50, .paralysis, "BULBASAUR was cured of paralysis."),
+            (.burnHeal, 50, .burn, "BULBASAUR’s burn was healed."),
+            (.iceHeal, 50, .freeze, "BULBASAUR was thawed out."),
+            (.awakening, 50, .sleep, "BULBASAUR woke up."),
+            (.fullHeal, 50, .paralysis, "BULBASAUR became healthy."),
+        ]
+        try L10n.with(.english) {
+            for (item, hp, status, line) in cases {
+                var game = try fixture(activeHP: hp, stock: [item: 1])
+                game.pokemon[0].status = status
+                game.performLocalCommand(.useItem(item, on: nil, moveSlot: nil))
+                #expect(game.inventory.quantity(of: item) == 0)
+                #expect(game.message == line)
+            }
+        }
+    }
+
     /// HGSS PP items work on a fainted Pokémon and on any move short of full PP, even by fewer points than they restore.
     @Test func ppItemsRestoreAFaintedPokemonsMovesByAnyMissingAmount() throws {
         var game = try fixture(activeHP: 0, stock: [.ether: 2, .ppUp: 1])

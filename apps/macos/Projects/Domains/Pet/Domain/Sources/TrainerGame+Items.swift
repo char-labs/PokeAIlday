@@ -122,6 +122,25 @@ extension TrainerGame {
         return false
     }
 
+    /// HGSS party menu result lines (`PartyMenu_GetItemUseMessage` and `PartyMenu_ItemUseFunc_HPRestore`,
+    /// msg_0300 65–72 and 92). English is the original text; the Korean ROM text was not available.
+    static func fieldUseMessage(_ item: InventoryItem, before: GamePokemon, after: GamePokemon) -> String {
+        let name = PokemonDisplayName.name(of: after)
+        if item.ppRestoreAmount != nil { return L10n.t("PP가 회복되었다.") }
+        if before.hp == 0 { return L10n.t("{pokemon|은/는} 기력을 회복했다.", ["pokemon": name]) }
+        if after.hp != before.hp {
+            return L10n.t("{pokemon}의 HP가 {amount} 회복되었다.", ["pokemon": name, "amount": "\(after.hp - before.hp)"])
+        }
+        switch item == .fullHeal ? nil : before.status {
+        case .poison: return L10n.t("{pokemon}의 독은 깨끗이 사라졌다.", ["pokemon": name])
+        case .paralysis: return L10n.t("{pokemon}의 마비가 풀렸다.", ["pokemon": name])
+        case .burn: return L10n.t("{pokemon}의 화상이 나았다.", ["pokemon": name])
+        case .freeze: return L10n.t("{pokemon}의 얼음이 녹았다.", ["pokemon": name])
+        case .sleep: return L10n.t("{pokemon|은/는} 눈을 떴다.", ["pokemon": name])
+        case nil: return L10n.t("{pokemon|은/는} 건강해졌다.", ["pokemon": name])
+        }
+    }
+
     private func resolvedMoveSlot(_ requestedSlot: Int?, for pokemonIndex: Int) -> Int? {
         if let requestedSlot, pokemon[pokemonIndex].moves.indices.contains(requestedSlot),
            pokemon[pokemonIndex].moves[requestedSlot].pp < pokemon[pokemonIndex].moves[requestedSlot].maxPP {

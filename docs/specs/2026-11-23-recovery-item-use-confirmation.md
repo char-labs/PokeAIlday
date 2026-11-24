@@ -17,7 +17,28 @@ Current contract: [macOS 조작](../guides/macos-controls.md#가방과-프렌들
 
 HGSS는 가방에서 **사용한다**를 고른 뒤 파티 화면에서 포켓몬을 누르면 확인 없이 바로 도구를 쓴다. 이 확인 단계는 원작에 없는 앱의 선택이다. 화면은 원작 파티 화면의 명령 창(`HGSSContextMenuWindow`)과 하단 안내 줄을 그대로 쓰고, 예/아니요 문구는 원작 확인 창의 문구를 따른다.
 
+## 2026-11-24 수정: 필드에서 쓴 뒤 가방으로 돌아가기
+
+제보: 마비치료제를 쓰면 사용된 뒤에도 "어느 포켓몬에게 사용할까요?"가 다시 나왔고 도구는 0개였다. HP가 바뀌지 않는 도구(상태 회복, 포인트업)는 결과 문구 없이 대상 선택에 남았고, HP 회복 도구도 문구 뒤 대상 선택으로 돌아갔다.
+
+HGSS는 `pret/pokeheartgold` `e1d5a460` `src/party_menu_items.c`에서 상태 회복·PP·HP 회복 모두 결과 문구를 띄운 뒤 `PartyMenu_ItemUseFunc_WaitTextPrinterThenExit`로 파티 화면을 닫고 가방으로 돌아간다(도구가 남아도 같다). 앱도 필드에서 모든 회복 도구를 이렇게 처리한다. 배틀은 바뀌지 않는다.
+
+결과 문구도 원작의 도구별 문구를 쓴다(`PartyMenu_GetItemUseMessage`, `PartyMenu_ItemUseFunc_HPRestore`, `msg_0300`). 이전에는 모든 도구가 "{포켓몬}에게 {도구}를 사용했다!"였다. 배틀 중 문구는 그대로다.
+
+| 경우 | 원작 줄 | 영어(원문) | 한국어 |
+| --- | --- | --- | --- |
+| HP 회복 | 65 | {포켓몬}’s HP was restored by {n} point(s). | {포켓몬}의 HP가 {n} 회복되었다. |
+| 기절에서 회복 | 71 | {포켓몬} regained health. | {포켓몬}은(는) 기력을 회복했다. |
+| 해독제 | 66 | {포켓몬} was cured of its poisoning. | {포켓몬}의 독은 깨끗이 사라졌다. |
+| 마비치료제 | 67 | {포켓몬} was cured of paralysis. | {포켓몬}의 마비가 풀렸다. |
+| 화상치료제 | 68 | {포켓몬}’s burn was healed. | {포켓몬}의 화상이 나았다. |
+| 얼음상태치료제 | 69 | {포켓몬} was thawed out. | {포켓몬}의 얼음이 녹았다. |
+| 잠깨는약 | 92 | {포켓몬} woke up. | {포켓몬}은(는) 눈을 떴다. |
+| 만병통치제 | 72 | {포켓몬} became healthy. | {포켓몬}은(는) 건강해졌다. |
+
+영어는 고정 소스의 원문이다. 하트골드 한국어판 ROM 문구는 확보하지 못해, 한국어는 영어 원문과 같은 뜻으로 쓴 것이고 원문과 글자까지 같은지는 확인하지 않았다. PP 회복("PP가 회복되었다.", 70)과 포인트업(73)은 기존 문구 그대로다.
+
 ## Evidence and completion
 
-- 빌드와 PetPresentation 테스트 통과.
+- 빌드와 PetPresentation 테스트 통과. `fieldStatusCureShowsTheResultThenReturnsToTheBag`가 제보 상황을 재현한다. `fieldUseShowsTheOriginalResultLineForEachItem`가 도구별 영어 원문을 확인한다.
 - 남은 확인: 실제 앱의 필드와 배틀에서 회복약·PP 회복 도구로 예/아니요를 각각 눌러 보기.

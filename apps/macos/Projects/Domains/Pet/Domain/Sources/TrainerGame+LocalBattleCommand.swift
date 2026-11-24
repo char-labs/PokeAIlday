@@ -230,11 +230,16 @@ extension TrainerGame {
                   battle?.awaitsPlayerSwitch != true,
                   pokemon[index].localRecoveryReason(value, moveSlot: moveSlot) == nil,
                   inventory.quantity(of: value) > 0 else { message = L10n.t("사용해도 효과가 없습니다."); return }
+            let before = pokemon[index]
             if value == .ppUp {
                 guard battle == nil, let moveSlot, pokemon[index].moves[moveSlot].applyPPUp() else { return }
                 _ = inventory.consume(value)
-            } else { guard applyRecoveryItem(value, to: index, moveSlot: moveSlot) else { return } }
-            message = L10n.t("{pokemon}에게 {item|을/를} 사용했다!", ["pokemon": PokemonDisplayName.name(of: pokemon[index]), "item": value.displayName])
+                message = L10n.t("{move}의 최대 PP가 늘어났다.", ["move": MoveDisplayName.name(for: pokemon[index].moves[moveSlot])])
+            } else {
+                guard applyRecoveryItem(value, to: index, moveSlot: moveSlot) else { return }
+                message = battle == nil ? Self.fieldUseMessage(value, before: before, after: pokemon[index])
+                    : L10n.t("{pokemon}에게 {item|을/를} 사용했다!", ["pokemon": PokemonDisplayName.name(of: before), "item": value.displayName])
+            }
             if var current = battle, let activeIndex = pokemon.firstIndex(where: { $0.id == activeID }) {
                 onStep(.init(player: pokemon[activeIndex], opponent: current.wild, message: message, gymID: current.gym?.gymId))
                 prepareLocalBattleContext(&current)
