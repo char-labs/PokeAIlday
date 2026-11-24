@@ -44,7 +44,12 @@ The Pokémon sprite import contains numbered Gen 1 sprite image files and matchi
   `files/graphic/bag/bag_graphics/bag_graphics_00016.NCGR`, palette 17, trimmed to visible pixels and enlarged 2×
   with nearest-neighbor sampling, then centered on the original empty menu-button frame.
   They adapt game graphics to this product's extra menu entries; these were not HGSS main-menu entries.
-- Badges share the original Trainer Card icon because HGSS displays badges through that card.
+- `hgss-menu-{options,trade,storage}.png`: the original Options, Chat and Log start-menu buttons (NCGR members 39/45/48),
+  identified by the action table `ov27_0225CF94` in `asm/overlay_27.s`. Chat and Log are Union Room menu entries; the app uses
+  them for Trade and the PC because HGSS has no start-menu button for either.
+- `hgss-menu-badges.png`: the Boulder Badge from the Trainer Card badge objects (`files/a/0/4/9`, char 46, object 8 = 12 × 8,
+  first frame) with palette member 32 slot 0, trimmed and centered on the empty menu-button frame. That palette matches the
+  Boulder Badge's grey in the original; the full per-badge palette selection is still not decoded.
 - Source: [pret/pokeheartgold](https://github.com/pret/pokeheartgold/tree/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd),
   pinned revision `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`. `MenuUIIcons/manifest.json` records source and output SHA-256 hashes.
 - `python3 scripts/import-hgss-menu-icons.py` verifies local files. `--download` reproduces the import from the pinned public files.
@@ -136,7 +141,7 @@ Eight Kanto badge illustrations from [PokeAPI/sprites](https://github.com/PokeAP
 ## HGSS Trainer Card (2026-11-21)
 
 - `HGSSTrainerCardArtwork/`: exported by `scripts/export-hgss-trainer-card-artwork.py` from pret/pokeheartgold at the pinned commit. `files/a/0/4/9` (NarcId 49, loaded by `asm/overlay_trainer_card_main.s`): card front/back (char 41, screens 47/48) in the six star colours (palettes 0–5), the trainer pictures on the card (char 44, screens 54/55), the lower background and the League Badges case with Gym Leader faces (char 43, screens 50–52, palette 28). `files/demo/intro/intro`: the intro trainer pictures (chars 13/18) and Professor Oak (char 10). Every screen is a full 256×192 layer; `trainer-card-artwork-manifest.json` records SHA-256 hashes.
-- Not exported: the badge objects (char 46, cells 58). Their per-badge palette selection (members 30 and 32–39) is not decoded, so the badge case draws the PokeAPI badge illustrations below on the original cells.
+- Not exported: the badge objects (char 46, cells 58) for the badge case. Their per-badge palette selection (members 30 and 32–39) is not decoded, so the badge case draws the PokeAPI badge illustrations below on the original cells.
 - The Kanto row of the original case shows Janine and Blue; this game's fifth and eighth Gym Leaders are Koga and Giovanni, for whom HGSS has no face in this style.
 - Generated and git-ignored like the other HGSS artwork; distributed through `private-assets`.
 

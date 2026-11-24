@@ -142,9 +142,9 @@ def generate(root):
         badge.ellipse(4, 4, 12, 12, PALETTES[index % len(PALETTES)][0])
         badge.rect(8, 7, 4, 6, CREAM)
         write(root, f"{mac}MenuUIIcons/gym-badge-{name}.png", badge.png())
-    for index, name in enumerate(("account", "bag", "battle", "pokemon", "store")):
+    for index, name in enumerate(("account", "bag", "battle", "pokemon", "store", "options", "storage", "trade", "badges")):
         tile = panels(40, 32, index)
-        tile.rect(15, 10, 10, 12, PALETTES[index][0])
+        tile.rect(15, 10, 10, 12, PALETTES[index % len(PALETTES)][0])
         tile.rect(18, 13, 4, 6, INK)
         write(root, f"{mac}MenuUIIcons/hgss-menu-{name}.png", tile.png())
 

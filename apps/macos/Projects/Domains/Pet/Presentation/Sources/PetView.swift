@@ -28,7 +28,11 @@ enum PopoverDestination: String, CaseIterable, Identifiable {
         case .battle: "hgss-menu-battle"
         case .bag: "hgss-menu-bag"
         case .store: "hgss-menu-store"
-        case .badges, .account, .storage, .trainerCard, .trade: "hgss-menu-account"
+        case .trainerCard: "hgss-menu-account"
+        case .account: "hgss-menu-options"
+        case .storage: "hgss-menu-storage"
+        case .trade: "hgss-menu-trade"
+        case .badges: "hgss-menu-badges"
         }
     }
 }

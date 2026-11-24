@@ -92,8 +92,10 @@ def main():
 
     menu = archive(fetch("files/a/0/1/4"))
     colors = palette(menu[15])
+    # Start-menu buttons; ov27_0225CF94 maps 33 Trainer Card, 39 Options, 45 Chat and 48 Log (Union Room).
     images = {"pokemon": button(menu[21], colors), "bag": button(menu[27], colors),
-              "account": button(menu[33], colors)}
+              "account": button(menu[33], colors), "options": button(menu[39], colors),
+              "trade": button(menu[45], colors), "storage": button(menu[48], colors)}
     pocket = fetch("files/graphic/bag/bag_graphics/bag_graphics_00016.NCGR")[48:]
     pocket_colors = palette(fetch("files/graphic/bag/bag_graphics/bag_graphics_00017.NCLR"))
     blank = images["pokemon"].copy()
@@ -113,6 +115,21 @@ def main():
         glyph = glyph.resize((glyph.width * 2, glyph.height * 2), Image.Resampling.NEAREST)
         image.alpha_composite(glyph, ((40 - glyph.width) // 2, (32 - glyph.height) // 2))
         images[name] = image
+    # Boulder Badge: Trainer Card badge object 8 (12 frames each), first frame, palette member 32 slot 0.
+    card = archive(fetch("files/a/0/4/9"))
+    chars = card[46][card[46].find(b"RAHC") + 32:]
+    tint = palette(card[32])
+    glyph = Image.new("RGBA", (32, 32))
+    for tile in range(16):
+        for y in range(8):
+            for x in range(8):
+                value = pixel(chars, 8 * 12 * 16 + tile, x, y)
+                if value:
+                    glyph.putpixel(((tile % 4) * 8 + x, (tile // 4) * 8 + y), tint[value])
+    glyph = glyph.crop(glyph.getbbox())
+    image = blank.copy()
+    image.alpha_composite(glyph, ((40 - glyph.width) // 2, (32 - glyph.height) // 2))
+    images["badges"] = image
     OUT.mkdir(parents=True, exist_ok=True)
     hashes = {}
     for name, image in images.items():
@@ -120,7 +137,7 @@ def main():
         image.save(path)
         hashes[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
     (OUT / "manifest.json").write_text(json.dumps({"revision": REVISION, "sources": sources,
-        "sha256": hashes, "badgesUses": "hgss-menu-account.png"}, indent=2) + "\n")
+        "sha256": hashes}, indent=2) + "\n")
     print("Imported", len(images), "HGSS menu icons")
 
 
