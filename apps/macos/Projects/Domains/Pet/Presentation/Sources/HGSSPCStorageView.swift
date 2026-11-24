@@ -25,6 +25,11 @@ struct HGSSPCStorageView: View {
     @State var held: StorageLocation?
     @State var overlay: Overlay?
     @State var notice: String?
+    /// HGSS shows "{X} was released." and, after a press, "Bye-bye, {X}!".
+    @State var nextNotice: String?
+    /// The place whose icon is shrinking away, in sixteenths of its size.
+    @State private var releasing: (location: StorageLocation, sixteenths: Int)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// HGSS keeps the party tray hidden until "지닌 포켓몬"; it then rises to (168, 48) DS.
     @State var partyOpen = false
     @State private var renameText = ""
@@ -62,6 +67,20 @@ struct HGSSPCStorageView: View {
         return CGPoint(x: left ? 385 : 464, y: (left ? 137 : 153) + 64 * CGFloat(row))
     }
     static let closeCenter = CGPoint(x: 424, y: 353)
+    /// Message window: its art is transparent above DS row 10 and below row 42, so it sits 5 DS px lower than its
+    /// 48 px band to reach the screen bottom (the bottom buttons no longer show under it). Its frame starts at 318pt.
+    static let messageY: CGFloat = 298
+    static var messageFrameTop: CGFloat { messageY + 20 }
+
+    /// The box or party place under a drag point (24 pt = half a 48 pt cell), party only while the tray is open.
+    static func place(at point: CGPoint, partyOpen: Bool) -> Focus? {
+        let near = { (center: CGPoint) in abs(center.x - point.x) <= 24 && abs(center.y - point.y) <= 24 }
+        if partyOpen, let index = (0..<TrainerGame.maximumPokemonCount).first(where: { near(partyCenter($0)) }) {
+            return .party(index)
+        }
+        if partyOpen, point.x >= trayOrigin.x { return nil }
+        return (0..<PokemonStorage.slotsPerBox).first(where: { near(slotCenter($0)) }).map { .slot($0) }
+    }
     /// Bottom row at the original "지닌 포켓몬" and "돌아간다" places (88 and 64 px wide), DS y 168..191.
     /// HGSS's middle mode button ("포켓몬 이동") is omitted: this PC has a single mode.
     static let barFrames = [CGRect(x: 4, y: 336, width: 176, height: 48),
@@ -213,10 +232,12 @@ struct HGSSPCStorageView: View {
                 }
                 .buttonStyle(.plain).position(Self.closeCenter)
             }
-            hand
+            // The hand is only a marker: clicks and drags reach the place under it.
+            hand.allowsHitTesting(false)
             overlayView
         }
         .frame(width: 512, height: 384, alignment: .topLeading)
+        .coordinateSpace(name: Self.dragSpace)
     }
 
     /// [지닌 포켓몬] … [돌아간다].
@@ -245,15 +266,45 @@ struct HGSSPCStorageView: View {
                 Color.clear
                 // Party icons: centre the drawn Pokémon (not the 32×32 frame) on the oval.
                 if let pet {
-                    if case .party = location { icon(pet).offset(Self.centring(menuIcon(pet.name))) } else { icon(pet) }
+                    Group {
+                        if case .party = location { icon(pet).offset(Self.centring(menuIcon(pet.name))) } else { icon(pet) }
+                    }
+                    .scaleEffect(releasing?.location == location ? CGFloat(releasing?.sixteenths ?? 16) / 16 : 1)
                 }
             }
             .frame(width: 48, height: 48)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .highPriorityGesture(drag(from: location), including: overlay == nil ? .all : .subviews)
         .position(center)
         .accessibilityLabel(accessibilityLabel(location, pet: pet))
+    }
+
+    static let dragSpace = "pc-box"
+
+    /// HGSS stylus drag: picks the Pokémon up, the hand follows the place under the pointer, and letting go puts it
+    /// down there (moving or swapping) or back where it was.
+    private func drag(from location: StorageLocation) -> some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.dragSpace))
+            .onChanged { value in
+                if held == nil {
+                    guard releasing == nil, game.pokemon(at: location) != nil else { return }
+                    notice = nil; nextNotice = nil
+                    held = location
+                }
+                guard held == location, let over = Self.place(at: value.location, partyOpen: partyOpen) else { return }
+                focus = over
+            }
+            .onEnded { value in
+                guard held == location else { return }
+                if let over = Self.place(at: value.location, partyOpen: partyOpen) {
+                    focus = over
+                    activate()
+                } else {
+                    held = nil
+                }
+            }
     }
 
     /// Offset (pt, 2×) that moves an icon's opaque bounds onto the frame centre.
@@ -355,8 +406,8 @@ struct HGSSPCStorageView: View {
         // One panel wrapping the whole column, outlined like the tray it covers.
         .background(Self.cream)
         .overlay { Rectangle().strokeBorder(Self.outline, lineWidth: 4) }
-        // Bottom edge meets the message window's frame (its art starts 10 DS px down, at 308pt).
-        .offset(x: Self.menuX, y: 308 - (52 * CGFloat(titles.count) + 12))
+        // Bottom edge meets the message window's frame (`messageFrameTop`).
+        .offset(x: Self.menuX, y: Self.messageFrameTop - (52 * CGFloat(titles.count) + 12))
     }
 
     /// The command panel takes the tray's outer bounds (DS x 168..256).
@@ -394,8 +445,8 @@ struct HGSSPCStorageView: View {
                     .frame(width: 464, height: 56, alignment: .topLeading).offset(x: 24, y: 30)
             }
             .frame(width: 512, height: 96, alignment: .topLeading)
-            .offset(y: 288)
-            .onTapGesture { if overlay == nil { notice = nil } }
+            .offset(y: Self.messageY)
+            .onTapGesture { if overlay == nil { dismissNotice() } }
         }
         switch overlay {
         case .menu(let selected):
@@ -601,7 +652,7 @@ struct HGSSPCStorageView: View {
 
     /// Enter / click on the focused place.
     func activate() {
-        notice = nil
+        notice = nil; nextNotice = nil
         // Touching another place closes an open menu first (it belonged to the old focus).
         overlay = nil
         guard let location = focusedLocation else { return }
@@ -627,22 +678,46 @@ struct HGSSPCStorageView: View {
                 _ = run { $0.deposit(partyIndex: index, toBox: target) }
             }
         case .nickname: if let pet = game.pokemon(at: location) { onNickname(pet.id) }
-        case .release: overlay = .release(1) // HGSS defaults to NO.
+        case .release:
+            // HGSS refuses (last Pokémon) before asking, then defaults to NO.
+            var probe = game
+            if let rejection = probe.release(at: location) { notice = rejection.message } else { overlay = .release(1) }
         case .cancel: break
         }
     }
 
+    /// Box release animation (PL box.narc NANR 22, seq 1): 2 frames at full size, then 1/16 smaller every 6 frames.
     func confirmRelease() {
         overlay = nil
         guard let location = focusedLocation, let pet = game.pokemon(at: location) else { return }
         let name = PokemonDisplayName.name(of: pet)
-        if run({ $0.release(at: location) }) {
-            notice = L10n.t("{pokemon|을/를} 놓아주었다.\n잘 가, {name}!", ["pokemon": name, "name": name])
+        let finish = {
+            releasing = nil
+            if run({ $0.release(at: location) }) {
+                notice = L10n.t("{pokemon|을/를} 놓아주었다.", ["pokemon": name])
+                nextNotice = L10n.t("잘 가, {name}!", ["name": name])
+            }
+        }
+        if reduceMotion { finish(); return }
+        releasing = (location, 16)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2.0 / 60))
+            for sixteenths in stride(from: 15, through: 0, by: -1) {
+                releasing = (location, sixteenths)
+                try? await Task.sleep(for: .seconds(6.0 / 60))
+            }
+            finish()
         }
     }
 
+    /// A press closes the message, or moves on to its second line.
+    func dismissNotice() {
+        notice = nextNotice
+        nextNotice = nil
+    }
+
     private func turnBox(_ step: Int) {
-        notice = nil
+        notice = nil; nextNotice = nil
         overlay = nil
         let next = (box + step + PokemonStorage.boxCount) % PokemonStorage.boxCount
         _ = run { game in game.selectBox(next); return nil }
@@ -661,7 +736,7 @@ struct HGSSPCStorageView: View {
     }
 
     func pressBar(_ index: Int) {
-        notice = nil
+        notice = nil; nextNotice = nil
         overlay = nil
         if index == 0 { partyOpen = true; focus = .party(0) } else { close() }
     }
@@ -674,6 +749,7 @@ struct HGSSPCStorageView: View {
     // MARK: Keyboard
 
     func handle(_ key: GameKey) -> Bool {
+        if releasing != nil { return true }
         switch overlay {
         case .menu(let selected):
             let count = menuItems.count
@@ -732,7 +808,7 @@ struct HGSSPCStorageView: View {
             return true
         case nil: break
         }
-        if notice != nil, key == .confirm { notice = nil; return true }
+        if notice != nil, key == .confirm || key == .cancel || key == .back { dismissNotice(); return true }
         let columns = PokemonStorage.columns, rows = PokemonStorage.slotsPerBox / columns
         switch key {
         case .previousPage: turnBox(-1)
@@ -746,7 +822,7 @@ struct HGSSPCStorageView: View {
             }
         case .cancel, .back: close()
         case .up, .down, .left, .right:
-            notice = nil
+            notice = nil; nextNotice = nil
             focus = Self.move(focus, key: key, columns: columns, rows: rows, partyOpen: partyOpen, onHeader: turnBox)
         default: return false
         }

@@ -37,6 +37,12 @@ extension PetView {
                 Toggle(L10n.t("이름 표시"), isOn: $showsPetName)
                 Toggle(L10n.t("경험치 표시"), isOn: $showsPetExperience)
                 Divider()
+                // The same steps as ⌘+/⌘− in the game panel; the titles teach the shortcut.
+                Button(L10n.t("크게 (⌘+)")) { PetDisplayPreferences.stepPetScale(by: 1, picture: petPicture) }
+                    .disabled(petScale >= PetDisplayPreferences.petScaleRange.upperBound)
+                Button(L10n.t("작게 (⌘−)")) { PetDisplayPreferences.stepPetScale(by: -1, picture: petPicture) }
+                    .disabled(petScale <= PetDisplayPreferences.petScaleRange.lowerBound)
+                Divider()
             }
             Button(L10n.t("종료")) { NSApp.terminate(nil) }
         }

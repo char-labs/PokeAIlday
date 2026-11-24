@@ -50,6 +50,17 @@ struct PCStoragePresentationTests {
         #expect(HGSSPCStorageView.centring(nil) == .zero)
     }
 
+    /// Drag and drop lands on the box or party place under the pointer, or nowhere (put back).
+    @Test func dragDropFindsThePlaceUnderThePointer() {
+        #expect(View.place(at: View.slotCenter(7), partyOpen: false) == .slot(7))
+        #expect(View.place(at: CGPoint(x: View.slotCenter(7).x + 20, y: View.slotCenter(7).y - 20), partyOpen: false) == .slot(7))
+        #expect(View.place(at: View.partyCenter(3), partyOpen: true) == .party(3))
+        #expect(View.place(at: View.partyCenter(3), partyOpen: false) == nil)
+        #expect(View.place(at: CGPoint(x: 400, y: 110), partyOpen: true) == nil) // tray art between ovals
+        #expect(View.place(at: View.closeCenter, partyOpen: true) == nil)
+        #expect(View.place(at: CGPoint(x: 160, y: 20), partyOpen: false) == nil)
+    }
+
     @Test func wallpaperPickerWrapsInsideItsFourByFourGrid() {
         #expect(HGSSPCStorageView.moveWallpaper(0, key: .left) == 3)
         #expect(HGSSPCStorageView.moveWallpaper(3, key: .right) == 0)

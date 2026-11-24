@@ -206,13 +206,14 @@ struct PetDisplayPreferencesTests {
         #expect(shrunk.width == 266)
     }
 
-    @Test func launchResetForgetsThePanelSizeAndPosition() throws {
+    @Test func launchResetKeepsThePanelSizeAndForgetsItsPlace() throws {
         let defaults = try defaults()
         PetDisplayPreferences.savePanel(frame: CGRect(x: 10, y: 20, width: 532, height: 432), baseScale: 0.625,
                                         unscaledWidth: 532, in: defaults)
         defaults.set(2.0, forKey: PetDisplayPreferences.petScaleKey)
         PetDisplayPreferences.resetPanelForLaunch(in: defaults)
-        #expect(PetDisplayPreferences.panelZoom(in: defaults) == 1)
+        // The resized panel keeps its size after a relaunch (an update included); only the place resets.
+        #expect(abs(PetDisplayPreferences.panelZoom(in: defaults) - 1.6) < 0.001)
         #expect(PetDisplayPreferences.panelTopLeft(in: defaults) == nil)
         // The desktop pet's own ⌘+/⌘− size is a separate setting and stays.
         #expect(PetDisplayPreferences.petScale(in: defaults) == 2)

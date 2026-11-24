@@ -70,9 +70,9 @@ public enum PetDisplayPreferences {
         return min(max(zoom, limits.lowerBound), limits.upperBound)
     }
 
-    /// Each launch opens the panel at its default size and place; only the running session remembers a move or resize.
+    /// Each launch (an update relaunch too) opens the panel at its default place; the size the user set is kept and
+    /// still clamped to the current screen when the panel opens.
     public static func resetPanelForLaunch(in defaults: UserDefaults = .standard) {
-        defaults.removeObject(forKey: panelZoomKey)
         defaults.removeObject(forKey: panelTopLeftKey)
     }
 

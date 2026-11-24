@@ -1,4 +1,8 @@
 {
+  "잘 가, {name}!": "Bye-bye, {name}!",
+  "크게 (⌘+)": "Larger (⌘+)",
+  "작게 (⌘−)": "Smaller (⌘−)",
+  "데스크톱 포켓몬 크게 / 작게": "Desktop Pokémon larger / smaller",
   "포켓몬 트레이너 {leaderName|이/가} 승부를 걸어왔다!": "You are challenged by Pokémon Trainer {leaderName}!",
   "포켓몬 트레이너 {leaderName|은/는}\n{pokemon|을/를} 내보냈다!": "Pokémon Trainer {leaderName} sent out {pokemon}!",
   "그린#trainer": "Blue",
@@ -1058,7 +1062,6 @@
  "PC 보관함은 로컬 모험에서 쓸 수 있어요.": "The PC is available in local adventures.",
  "{box}, {slot}번 칸": "{box}, slot {slot}",
  "{place}, 비어 있음": "{place}, empty",
- "{pokemon|을/를} 놓아주었다.\n잘 가, {name}!": "{pokemon} was released outside.\nBye-bye, {name}!",
  "다음 박스": "Next Box",
  "데려가기": "Withdraw",
  "맡기기": "Deposit",
