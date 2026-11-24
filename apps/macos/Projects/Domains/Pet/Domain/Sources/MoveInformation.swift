@@ -14,7 +14,13 @@ public struct MoveInformation: Decodable, Identifiable, Sendable {
     public var localizedDescription: String {
         GameText.isTranslated() ? GameText.move(id: id)?.description ?? description : description
     }
-    public static let catalog = try! JSONDecoder().decode([MoveInformation].self, from: Data(json.utf8)) + machineDescriptions
+    public static let catalog = try! JSONDecoder().decode([MoveInformation].self, from: Data(json.utf8)) + machineDescriptions + trainerDescriptions
+
+    private static let trainerDescriptions = LocalBattleCatalog.battle.moves.compactMap { rule -> MoveInformation? in
+        guard let text = rule.trainerMoveDescription else { return nil }
+        return .init(id: rule.id, name: rule.displayName, description: text, versionGroup: 10, power: rule.power,
+                     accuracy: rule.accuracy, pp: rule.pp, type: rule.type, damageClass: rule.damageClass)
+    }
 
     private static let machineDescriptions: [MoveInformation] = [
         .init(id: 15, name: "풀베기", description: "날카로운 부분으로 상대를 베어 공격한다.", versionGroup: 10,

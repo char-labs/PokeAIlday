@@ -71,6 +71,17 @@ struct LocalWeatherTimelineTests {
         #expect(timeline.frame(at: timeline.duration).originalBattleAnimationID == nil)
     }
 
+    @Test func overworldHailPlaysBeforeTheStartMessage() throws {
+        let step = LocalBattleStep(player: player, opponent: opponent, message: WeatherDialogue.starts("hail"),
+            startsBattle: true, weather: .init(kind: "hail", phase: .overworldStart))
+        let timeline = try #require(LocalWeatherTimeline(step: step, reducedMotion: false, bundle: bundle))
+        let animation = try #require(timeline.playback)
+        #expect(timeline.frame(at: 0).originalBattleAnimationID == 20)
+        #expect(timeline.frame(at: animation.duration - 1).message.isEmpty)
+        #expect(timeline.frame(at: animation.duration).message == step.message)
+        #expect(timeline.frame(at: animation.duration).originalBattleAnimationID == nil)
+    }
+
     @Test func reducedMotionAndEndPagesHaveNoAnimation() throws {
         let continueStep = LocalBattleStep(player: player, opponent: opponent, message: "비가 계속 내리고 있다!",
             weather: .init(kind: "rain", phase: .continues))

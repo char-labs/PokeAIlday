@@ -5,6 +5,7 @@ import Foundation
 public enum GameCommand: Equatable, Sendable {
     case startBattle
     case startGym(GymBadge)
+    case startTrainerBattle(SpecialTrainer)
     case switchGym(to: UUID)
     case forfeitGym
     case runAway
@@ -32,6 +33,7 @@ public enum GameCommand: Equatable, Sendable {
         switch self {
         case .startBattle: "startBattle"
         case .startGym: "startGym"
+        case .startTrainerBattle: "startTrainerBattle"
         case .switchGym: "switchGym"
         case .forfeitGym: "forfeitGym"
         case .runAway: "runAway"

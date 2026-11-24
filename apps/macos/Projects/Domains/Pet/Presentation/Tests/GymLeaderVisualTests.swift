@@ -113,6 +113,39 @@ struct GymLeaderVisualTests {
         }
     }
 
+    @Test func specialTrainerEntrancesUseTheirOwnArtworkAndLocation() throws {
+        let bundle = Bundle(for: GymLeaderFixtureResources.self)
+        let artwork = try #require(HGSSGymLeaderArtwork.load(bundle: bundle))
+        let player = GamePokemon(species: "Blastoise", level: 80)
+        for (id, name, species, level) in [("green", "그린", "Exeggutor", 55), ("red", "레드", "Pikachu", 88)] {
+            let leader = try #require(artwork.leaders[id])
+            let intro = try #require(leader.front.sequences.dropFirst().first)
+            #expect(!intro.frames.isEmpty)
+            #expect((leader.mugshot != nil) == (id == "green"))
+            let location = HGSSBattleBackdrop.resource(trainerID: id, palette: 0)
+            #expect(location == (id == "green" ? "battlefield-building-0" : "battlefield-snow-0"))
+            #expect(HGSSBattleBackdrop.texture(bundle: bundle, resource: location) != nil)
+            let entrance = BattleEntranceTimeline(player: player, opponent: .init(species: species, level: level),
+                reducedMotion: false, mode: .trainer, gym: .init(gymId: id, leaderName: name, intro: intro,
+                opponentBalls: Array(repeating: .healthy, count: 6), playerBalls: [.healthy]))
+            let trainerFrame = entrance.frame(at: BattleEntranceTimeline.gymChallengeFrame * 2)
+            #expect(trainerFrame.opponentTrainer?.gymId == id)
+            #expect(trainerFrame.message.contains(name))
+            let cutIn = HGSSGymCutInTimeline(reducedMotion: false, red: id == "red", seed: 7)
+            if id == "red" {
+                #expect(cutIn.frame(at: 0).redTiles?.isEmpty == true)
+                #expect(Set(cutIn.frame(at: cutIn.totalFrames).redTiles ?? []) == Set(0..<48))
+                #expect(artwork.redTransition?.cells.first?.image == "red-transition-0")
+            }
+            let size = CGSize(width: 512, height: 384)
+            try capture(HGSSBattleScene(frame: trainerFrame, sprite: { _ in nil }, mode: .trainer,
+                battlefieldResource: location, bundle: bundle), name: "special-\(id)-trainer", expectedSize: size)
+            try capture(HGSSBattleScene(frame: entrance.frame(at: 0), sprite: { _ in nil }, mode: .trainer,
+                battlefieldResource: location, bundle: bundle,
+                cutIn: (cutIn.frame(at: id == "red" ? 70 : 150), id, name)), name: "special-\(id)-cutin", expectedSize: size)
+        }
+    }
+
     private func capture<V: View>(_ view: V, name: String, expectedSize: CGSize = CGSize(width: 512, height: 288)) throws {
         let renderer = ImageRenderer(content: view.background(HGSS.paper).environment(\.colorScheme, .light))
         renderer.scale = 1

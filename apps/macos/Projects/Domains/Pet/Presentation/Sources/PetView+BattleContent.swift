@@ -63,6 +63,9 @@ extension PetView {
         .onChange(of: store.game.earnedGymBadges.count) { previous, count in
             if count > previous { awardedBadge = store.game.earnedGymBadges.last?.badge }
         }
+        .onChange(of: store.game.battle?.gym?.battlefieldPalette, initial: true) { _, palette in
+            if let palette { lastBattlefieldPalette = palette }
+        }
         .onChange(of: destination) { _, current in
             if current != .battle { holdsBattleCanvas = false; awardedBadge = nil }
             closePartyFlow()
@@ -101,7 +104,9 @@ extension PetView {
                 let opponent = store.localBattleSteps.first?.opponent ?? battleFrame?.opponent ?? entranceFrame?.opponent ?? store.online?.battlePresentation?.opponent ?? store.game.battle?.wild ?? store.game.pendingEncounter?.pokemon {
             VStack(spacing: 0) {
                 HGSSBattleScene(frame: entranceFrame ?? currentLocalPlaybackFrame ?? localDialogueFrame ?? battleFrame ?? canonicalBattleFrame(player: pet, opponent: opponent),
-                    sprite: sprite, message: battleMessage, mode: isGymBattle ? .trainer : .wild, partyCount: displayedBattlePartyCount, leaderFrame: gymLeaderFrame, cutIn: gymCutIn)
+                    sprite: sprite, message: battleMessage, mode: isGymBattle ? .trainer : .wild, partyCount: displayedBattlePartyCount,
+                    battlefieldResource: HGSSBattleBackdrop.resource(trainerID: store.localBattleSteps.first?.gymID ?? store.game.battle?.gym?.gymId,
+                        palette: store.game.battle?.gym?.battlefieldPalette ?? lastBattlefieldPalette), leaderFrame: gymLeaderFrame, cutIn: gymCutIn)
                     .overlay(alignment: .bottomTrailing) {
                         if !store.localBattleSteps.isEmpty {
                             Button { store.advanceLocalBattleDialogue() } label: {
@@ -206,8 +211,8 @@ extension PetView {
         if let entranceFrame { return entranceFrame.message }
         if let step = store.localBattleSteps.first {
             // Confusion and residual pages show their message only at the original point in the subscript.
-            if step.confusion != nil || step.residual != nil || step.weather?.healsHP == true, let frame = localPlaybackFrame { return frame.message }
-            if step.confusion?.phase == .inflicted, completedLocalBattleStepID != step.id { return "" }
+            if step.confusion != nil || step.residual != nil || step.weather?.healsHP == true || step.weather?.phase == .overworldStart, let frame = localPlaybackFrame { return frame.message }
+            if step.confusion?.phase == .inflicted || step.weather?.phase == .overworldStart, completedLocalBattleStepID != step.id { return "" }
             return step.message
         }
         if let frame = battleFrame ?? entranceFrame, !frame.message.isEmpty { return frame.message }

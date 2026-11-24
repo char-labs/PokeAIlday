@@ -166,6 +166,7 @@ enum LocalAdvancedControlEffects {
     }
 
     static func enter(_ pet: inout GamePokemon, side: inout [String:Int], logs: inout [String]) {
+        defer { LocalAbilityLifecycle.consumeSitrusBerry(&pet, conditions: &side, logs: &logs) }
         let grounded = LocalAdvancedSupportEffects.grounded(pet,conditions:side)
         guard grounded else { return }
         let name = PokemonDisplayName.name(of: pet)
@@ -185,7 +186,7 @@ enum LocalAdvancedControlEffects {
         }
     }
 
-    static let sideKeys: Set<String> = ["light-screen","reflect","mist","safeguard","spikes","toxic-spikes","future-turns","future-damage","future-move","pay-day-money","tailwind","lucky-chant","gravity"]
+    static let sideKeys: Set<String> = ["light-screen","reflect","mist","safeguard","spikes","toxic-spikes","future-turns","future-damage","future-move","pay-day-money","tailwind","lucky-chant","gravity","trick-room"]
     static func afterSwitch(_ conditions: [String:Int]?) -> [String:Int] {
         (conditions ?? [:]).filter { sideKeys.contains($0.key) }
     }

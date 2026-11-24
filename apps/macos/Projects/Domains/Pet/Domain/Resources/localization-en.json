@@ -1,4 +1,13 @@
 {
+  "포켓몬 트레이너 {leaderName|이/가} 승부를 걸어왔다!": "You are challenged by Pokémon Trainer {leaderName}!",
+  "포켓몬 트레이너 {leaderName|은/는}\n{pokemon|을/를} 내보냈다!": "Pokémon Trainer {leaderName} sent out {pokemon}!",
+  "그린#trainer": "Blue",
+  "레드": "Red",
+  "{trainer}에게 승리했다!": "You defeated {trainer}!",
+  "{trainer|과/와}의 배틀을 마쳤다.": "The battle with {trainer} ended.",
+  "뒤틀린 공간이 원래대로 돌아왔다!": "The twisted dimensions returned to normal!",
+  "공간이 뒤틀렸다!": "The dimensions became twisted!",
+  "{pokemon|은/는} 자뭉열매로 HP를 회복했다!": "{pokemon} restored HP using its Sitrus Berry!",
   "비주기: 여덟 배지를 모두 모았군. 이 마스터볼을 받아라.": "Giovanni: You have earned all eight Badges. Take this Master Ball.",
   "마스터볼을 얻었다!": "Obtained a Master Ball!",
   "pokeailday.com이 막힌 네트워크에서도 업데이트 알림을 받을 수 있어요.": "Update alerts now reach you on networks that block pokeailday.com.",

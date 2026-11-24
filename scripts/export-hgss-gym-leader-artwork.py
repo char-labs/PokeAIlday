@@ -32,6 +32,7 @@ OUT = ROOT / 'apps/macos/Projects/App/Resources/HGSSGymLeaderArtwork'
 LEADERS = {
     'boulder': (98, 0, True), 'cascade': (103, 1, True), 'thunder': (104, 2, True), 'rainbow': (105, 3, True),
     'soul': (89, 4, False), 'marsh': (107, 5, True), 'volcano': (108, 6, True), 'earth': (124, 7, False),
+    'green': (110, 7, True), 'red': (109, None, False),
 }
 
 
@@ -71,7 +72,7 @@ def sprite(archive, palette, tiles, cell_file, anim_file, prefix, files):
     for index, oams in enumerate(objects):
         image, x, y = HELPER['render_cell'](oams, mapping, pixels, banks)
         name = f'{prefix}-{index}'
-        image.save(OUT / f'{name}.png')
+        HELPER['save_png_if_changed'](image, OUT / f'{name}.png')
         files.append(name)
         cells.append(dict(image=name, originX=x, originY=y, width=image.width, height=image.height))
     return dict(cells=cells, sequences=sequences(archive[anim_file]) if anim_file is not None else [])
@@ -85,7 +86,7 @@ def synthesized_mugshot(gym, front_cell, files):
     centre = sum(head) // len(head)
     crop = image.crop((centre - 24, top - 2, centre + 24, top + 30)).resize((96, 64), Image.NEAREST)
     name = f'gym-mugshot-{gym}-0'
-    crop.save(OUT / f'{name}.png')
+    HELPER['save_png_if_changed'](crop, OUT / f'{name}.png')
     files.append(name)
     return dict(cells=[dict(image=name, originX=-48, originY=-32, width=96, height=64)], sequences=[], synthesized=True)
 
@@ -98,7 +99,7 @@ def banner(archive, slot, files):
     box = image.getbbox()
     band = image.crop((0, box[1], image.width, box[3]))
     name = f'gym-banner-{slot}'
-    band.save(OUT / f'{name}.png')
+    HELPER['save_png_if_changed'](band, OUT / f'{name}.png')
     files.append(name)
     return dict(image=name, top=box[1], width=band.width, height=band.height)
 
@@ -118,14 +119,15 @@ def main():
             m = 0x3F + 4 * (8 + slot)
             entry['mugshot'] = sprite(cut, m, m + 1, m + 2, m + 3, f'gym-mugshot-{gym}', files)
             entry['mugshotResourceIDs'] = list(range(m, m + 4))
-        else:
+        elif slot is not None:
             entry['mugshot'] = synthesized_mugshot(gym, entry['front']['cells'][0], files)
         leaders[gym] = entry
     banners = [banner(cut, slot, files) for slot in range(8)]
     vs = sprite(cut, 0x3B, 0x3C, 0x3D, 0x3E, 'gym-vs', files)
     text_palette = HELPER['palette'](cut[0x10])
     party_gauge = sprite(gauge, 110, 340, 341, 342, 'party-gauge', files)
-    manifest = dict(sourceCommit=PIN, sources={
+    red_transition = sprite(cut, 1, 10, 12, 11, 'red-transition', files)
+    manifest = dict(redTransition=red_transition, sourceCommit=PIN, sources={
         'files/a/0/5/8': hashlib.sha256(front_raw).hexdigest(), 'files/a/1/0/9': hashlib.sha256(cut_raw).hexdigest(),
         'files/a/0/0/8': hashlib.sha256(gauge_raw).hexdigest()},
         leaders=leaders, banners=banners, vs=vs, partyGauge=party_gauge,

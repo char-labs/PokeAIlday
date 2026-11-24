@@ -163,3 +163,9 @@ Eight Kanto badge illustrations from [PokeAPI/sprites](https://github.com/PokeAP
 
 - `HGSSEvolutionArtwork/`: the HGSS evolution scene exported by `scripts/export-hgss-evolution-artwork.py` from pret/pokeheartgold at the pinned commit: `files/a/1/1/9` (evolution SPA: 13 emitters, 5 textures), `files/a/1/1/5` (BG3 character, screen and palette), `files/a/0/3/8` (user window frame 0) and font palette 8. `HGSSEvolutionEffects.json` records the particle program, the message colours and every image hash.
 - Generated and git-ignored like the other HGSS artwork; distributed through `private-assets`.
+
+### Green and Red battle artwork
+
+The special trainer keys are `green` (Viridian first battle) and `red` (Mt. Silver summit). At the pinned HeartGold revision `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`, trainer classes 110/109 use five consecutive members starting at 550/545 in `a/0/5/8`. Green uses mugshot 123–126 and Kanto banner slot 7. Red uses encounter transition 46, with palette 1, character 10, cells 12 and animation 11 in `a/1/0/9`. The eight-by-six randomized window tiles follow overlay 120. The app uses the battle location as the surface behind the transition.
+
+`export-hgss-normal-battlefield.py` uses screen 2 of `a/0/0/7`, character 9 and palette 194 for Viridian Gym, and character 8 and palettes 191–193 for Mt. Silver. It relocates the original platform characters 143/144 (building, OBJ palette 19) or 141/142 (snow, palettes 16–18) from `a/0/0/8` into BG3. The manifests record the input archive digests and filenames.

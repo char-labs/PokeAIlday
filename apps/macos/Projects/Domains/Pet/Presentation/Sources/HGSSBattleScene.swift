@@ -8,6 +8,7 @@ struct HGSSBattleScene: View {
     var message: String? = nil
     var mode: HGSSBattleMode = .wild
     var partyCount: Int? = nil
+    var battlefieldResource = "battlefield-general-0"
     var bundle: Bundle = .main
     var leaderFrame: GymLeaderFrame? = nil
     /// The Gym Leader cut-in shown over the top screen before the battle start.
@@ -101,7 +102,7 @@ struct HGSSBattleScene: View {
                     bundle: bundle.bundleURL == Bundle.main.bundleURL ? environmentBundle : bundle)
             }
             if let cutIn {
-                HGSSGymCutInOverlay(frame: cutIn.frame, gymId: cutIn.gymId, leaderName: cutIn.leaderName, bundle: spriteBundle)
+                HGSSGymCutInOverlay(frame: cutIn.frame, gymId: cutIn.gymId, leaderName: cutIn.leaderName, bundle: spriteBundle, battlefieldResource: battlefieldResource)
             }
         }
         .frame(width: 512, height: 288, alignment: .topLeading)
@@ -521,10 +522,10 @@ private extension HGSSBattleScene {
     }
     internal var normalBackgroundImage: NSImage? {
         let offset = frame.originalVisuals?.backgroundOffset ?? .zero
-        if offset != .zero, let texture = HGSSBattleBackdrop.texture(bundle:spriteBundle) {
+        if offset != .zero, let texture = HGSSBattleBackdrop.texture(bundle:spriteBundle, resource:battlefieldResource) {
             return HGSSNativeBackgroundSampler.sample(image:backgroundPalette(texture,bank:0),scrollDS:CGPoint(x:offset.x / 2,y:offset.y / 2))
         }
-        return HGSSBattleBackdrop.backgroundImage(bundle:spriteBundle).map { backgroundPalette($0,bank:0) }
+        return HGSSBattleBackdrop.backgroundImage(bundle:spriteBundle, resource:battlefieldResource).map { backgroundPalette($0,bank:0) }
     }
     /// Texels outside the BG3 artwork show the backdrop, colour 0 of the faded background palette.
     var backdropColor: Color {
@@ -549,7 +550,7 @@ private extension HGSSBattleScene {
             backdropColor.frame(width:512,height:384)
             if let image = normalBackgroundImage {
                 Image(nsImage:image).resizable().interpolation(.none).frame(width:512,height:384)
-            } else { HGSSBattleBackdrop(bundle:spriteBundle) }
+            } else { HGSSBattleBackdrop(bundle:spriteBundle, resource:battlefieldResource) }
             sourceBackground
         }
         .frame(width: 512, height: 384)
@@ -858,14 +859,14 @@ private extension HGSSBattleScene {
         return result
     }
     @ViewBuilder var sourceBackground: some View {
-        if let receipt = nativeReceipt, let catalog = receipt.backgroundCatalog, let base = HGSSBattleBackdrop.mapImage(bundle:spriteBundle),
+        if let receipt = nativeReceipt, let catalog = receipt.backgroundCatalog, let base = HGSSBattleBackdrop.mapImage(bundle:spriteBundle, resource:battlefieldResource),
            let sample = backgroundSample(receipt, catalog) {
             let raster = receipt.script.tasks.last(where: { $0.id == 76 && $0.frame <= (frame.originalFrame ?? 0) })
                 .flatMap { HGSSMoveRasterTracks.sample(taskID: $0.id, args: $0.arguments, at: (frame.originalFrame ?? 0) - $0.frame)?.offsets }
             if let image = renderBackgroundSample(sample,base:base,raster:raster) {
                 Image(nsImage: image).resizable().interpolation(.none).frame(width: 512, height: 384)
             }
-        } else if let receipt = nativeReceipt, let base = HGSSBattleBackdrop.mapImage(bundle:spriteBundle),
+        } else if let receipt = nativeReceipt, let base = HGSSBattleBackdrop.mapImage(bundle:spriteBundle, resource:battlefieldResource),
                   let task = receipt.script.tasks.last(where: { $0.id == 76 && $0.frame <= (frame.originalFrame ?? 0) }),
                   let raster = HGSSMoveRasterTracks.sample(taskID: 76, args: task.arguments, at: (frame.originalFrame ?? 0) - task.frame), raster.active,
                   let image = HGSSMoveBackgroundCompositor.render(sample: .init(resource: nil, variant: 0, tint: 0, tintAmount: 0, scroll: .zero), base: base, bundle: spriteBundle, raster: raster.offsets) {
@@ -985,12 +986,12 @@ private extension HGSSBattleScene {
            let clipped = HGSSSpritePlaneCompositor.applyWindowMask(image:sampled,mask:mask,inside:true) {
             return BG2Layer(image:clipped,a:window.alphaA ?? 16,b:window.alphaB ?? 0)
         }
-        if let voice = hyperVoiceSample, voice.windowEnabled, let texture = HGSSBattleBackdrop.texture(bundle:spriteBundle),
+        if let voice = hyperVoiceSample, voice.windowEnabled, let texture = HGSSBattleBackdrop.texture(bundle:spriteBundle, resource:battlefieldResource),
            let sampled = HGSSNativeBackgroundSampler.sample(image:backgroundPalette(texture,bank:0),scrollDS:bg2ScrollDS,rowOffsetsDS:voice.scanlineXDS.map { CGPoint(x:$0,y:0) }),
            let mask = objectWindowMask, let clipped = HGSSSpritePlaneCompositor.applyWindowMask(image:sampled,mask:mask,inside:true) {
             return BG2Layer(image:clipped,a:16,b:0,priority:voice.backgroundPriority)
         }
-        if let power = superpowerSample, power.windowEnabled, let texture = HGSSBattleBackdrop.texture(bundle:spriteBundle),
+        if let power = superpowerSample, power.windowEnabled, let texture = HGSSBattleBackdrop.texture(bundle:spriteBundle, resource:battlefieldResource),
            let sampled = HGSSNativeBackgroundSampler.sample(image:backgroundPalette(texture,bank:0),scrollDS:bg2ScrollDS),
            let mask = objectWindowMask, let clipped = HGSSSpritePlaneCompositor.applyWindowMask(image:sampled,mask:mask,inside:true) {
             return BG2Layer(image:clipped,a:16,b:0,priority:power.backgroundPriority)

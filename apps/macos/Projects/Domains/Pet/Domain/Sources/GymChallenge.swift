@@ -6,6 +6,7 @@ public struct GymChallenge: Codable, Equatable, Sendable {
     public let rulesVersion: String
     public var remainingOpponents: [GamePokemon]
     public let opponentCount: Int
+    public var battlefieldPalette: Int?
     public var awaitingSwitch: Bool
     public var playerStatusConditions: [String: [String: Int]]?
     var opponentSleepTurns: [UUID: Int]?

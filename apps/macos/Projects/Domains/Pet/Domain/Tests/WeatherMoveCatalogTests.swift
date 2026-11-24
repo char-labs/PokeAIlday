@@ -4,7 +4,7 @@ import Testing
 struct WeatherMoveCatalogTests {
     @Test func weatherSupportUsesExistingHGSSLevelUpDefinitions() throws {
         let catalog = LocalMoveCatalog.data
-        #expect(catalog.moves.count == 373)
+        #expect(catalog.moves.count == 380)
         #expect(catalog.species.reduce(0) { $0 + $1.learnset.count } == 2008)
         for id in [201, 240, 241, 258] {
             let move = try #require(catalog.moves.first { $0.moveId == id })

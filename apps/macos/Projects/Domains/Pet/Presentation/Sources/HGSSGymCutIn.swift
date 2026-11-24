@@ -6,10 +6,26 @@ import SwiftUI
 /// docs/specs/2026-11-23-hgss-gym-leader-battle-start.md.
 struct HGSSGymCutInTimeline {
     let reducedMotion: Bool
+    private let redTileOrder: [Int]?
+
+    init(reducedMotion: Bool, red: Bool = false, seed: UInt32? = nil) {
+        self.reducedMotion = reducedMotion
+        guard red else { redTileOrder = nil; return }
+        // ov120_0225F1E8 swaps each of the first 47 entries with an index in the entire grid.
+        var state = seed ?? UInt32.random(in: .min ... .max)
+        var order = Array(0..<48)
+        for index in 0..<47 {
+            state = state &* 1_103_515_245 &+ 24_691
+            order.swapAt(index, Int(state >> 16) % order.count)
+        }
+        redTileOrder = order
+    }
 
     struct Frame: Equatable {
         /// Master brightness toward white (0…1) for the flashes and the closing fade.
         var white = 0.0
+        var black = 0.0
+        var redTiles: ArraySlice<Int>?
         /// Left edge of the banner window; 256 keeps it hidden.
         var bannerEdge: CGFloat = 256
         var bannerScroll: CGFloat = 0
@@ -23,10 +39,19 @@ struct HGSSGymCutInTimeline {
 
     static let length = 113
     static let mugshotEndX: CGFloat = 214
-    var totalFrames: Int { reducedMotion ? 60 : Self.length * 2 }
+    var totalFrames: Int { reducedMotion ? 60 : (redTileOrder == nil ? Self.length : 68) * 2 }
 
     func frame(at tick: Int) -> Frame {
         var result = Frame()
+        if let order = redTileOrder {
+            // ov120_0225F714: two dark brightness pulses, then one 32×32 tile per field frame.
+            let f = max(0, tick / 2)
+            let pulse = [0.0, 0, 0, 0.3125, 0.625, 1, 1, 0.6875, 0.375, 0]
+            let count = reducedMotion ? 48 : min(48, max(0, f - 19))
+            result.redTiles = order.prefix(count)
+            result.black = !reducedMotion && f < 20 ? pulse[f % 10] : 0
+            return result
+        }
         if reducedMotion {
             result.bannerEdge = 0; result.vs = [VS(cell: 0, scale: 1)]
             result.mugshotX = Self.mugshotEndX; result.mugshotDark = false; result.nameVisible = true
@@ -63,15 +88,31 @@ struct HGSSGymCutInOverlay: View {
     let gymId: String
     let leaderName: String
     let bundle: Bundle
+    var battlefieldResource = "battlefield-general-0"
 
     var body: some View {
         let artwork = HGSSGymLeaderArtwork.load(bundle: bundle)
         let leader = artwork?.leaders[gymId]
         ZStack(alignment: .topLeading) {
             // The app has no overworld behind the cut-in; the field is shown as it ends up, dimmed to black.
-            Color.black
-            if let artwork, let leader, frame.bannerEdge < 256 {
-                banner(artwork.banners[min(artwork.banners.count - 1, leader.bannerSlot)])
+            if let tiles = frame.redTiles {
+                // The original wipes the overworld. Show the location before either trainer appears.
+                HGSSBattleBackdrop(bundle: bundle, resource: battlefieldResource)
+                Canvas { context, _ in
+                    for index in tiles {
+                        let rect = CGRect(x: (index % 8) * 64, y: (index / 8) * 64, width: 64, height: 64)
+                        context.fill(Path(rect), with: .color(.black))
+                    }
+                }
+                if let cell = artwork?.redTransition?.cells.first {
+                    HGSSArtworkCell(cell: cell, x: 128, y: 96, bundle: bundle)
+                }
+                Color.black.opacity(frame.black)
+            } else {
+                Color.black
+            }
+            if let artwork, let slot = leader?.bannerSlot, artwork.banners.indices.contains(slot), frame.bannerEdge < 256 {
+                banner(artwork.banners[slot])
             }
             if let artwork {
                 ForEach(Array(frame.vs.enumerated()), id: \.offset) { _, vs in
@@ -92,7 +133,7 @@ struct HGSSGymCutInOverlay: View {
         .clipped()
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L10n.t("체육관 관장 {leaderName|이/가} 승부를 걸어왔다!", ["leaderName": leaderName]))
+        .accessibilityLabel(BattleEntranceTimeline.challengeMessage(gymId: gymId, name: leaderName))
     }
 
     @ViewBuilder private func banner(_ banner: HGSSGymLeaderArtwork.Banner) -> some View {

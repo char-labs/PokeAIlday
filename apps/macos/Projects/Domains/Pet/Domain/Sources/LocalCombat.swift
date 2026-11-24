@@ -54,7 +54,8 @@ enum LocalCombat {
         let p = priority(player, playerSlot), o = priority(opponent, opponentSlot)
         let ps = speed(player, stages: playerStages, conditions: playerConditions, weather: speedWeather)
         let os = speed(opponent, stages: opponentStages, conditions: opponentConditions, weather: speedWeather)
-        let playerFirst = p != o ? p > o : ps != os ? ps > os : random.next(2) == 0
+        let reversed = playerConditions["trick-room"] != nil
+        let playerFirst = p != o ? p > o : ps != os ? (reversed ? ps < os : ps > os) : random.next(2) == 0
         LocalMoveEffects.prepare(&playerConditions); LocalMoveEffects.prepare(&opponentConditions)
         LocalAdvancedSupportEffects.prepareRound(&playerConditions); LocalAdvancedSupportEffects.prepareRound(&opponentConditions)
         LocalAdvancedDamageEffects.prepareRound(&playerConditions, plannedMove: playerSlot.flatMap { player.moves.indices.contains($0) ? player.moves[$0] : nil })
@@ -328,6 +329,22 @@ enum LocalCombat {
         LocalAbilityLifecycle.endTurn(&opponent, conditions: &opponentConditions, weather: LocalAbilityEffects.weather(weather, player, opponent), random: &random, logs: &logs)
         for message in logs.dropFirst(endStart) { onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID)) }
         residualSteps(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions, weather: weather, random: &random, gymID: gymID, logs: &logs, onStep: onStep)
+        let playerHP = player.hp, opponentHP = opponent.hp
+        if LocalAbilityLifecycle.consumeSitrusBerry(&player, conditions: &playerConditions, logs: &logs) {
+            onStep(.init(player: player, opponent: opponent, message: logs.last!, gymID: gymID, initialPlayerHP: playerHP))
+        }
+        if LocalAbilityLifecycle.consumeSitrusBerry(&opponent, conditions: &opponentConditions, logs: &logs) {
+            onStep(.init(player: player, opponent: opponent, message: logs.last!, gymID: gymID, initialOpponentHP: opponentHP))
+        }
+        if let turns = playerConditions["trick-room"] {
+            playerConditions["trick-room"] = turns > 1 ? turns - 1 : nil
+            opponentConditions["trick-room"] = playerConditions["trick-room"]
+            if turns == 1 {
+                let line = L10n.t("뒤틀린 공간이 원래대로 돌아왔다!")
+                logs.append(line)
+                onStep(.init(player: player, opponent: opponent, message: line, gymID: gymID))
+            }
+        }
         LocalAdvancedDamageEffects.delayedDamage(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions, playerStages: playerStages, opponentStages: opponentStages, weather: weather, random: &random, gymID: gymID, logs: &logs, onStep: onStep)
     }
 
@@ -385,6 +402,15 @@ enum LocalCombat {
         var attemptedMoveIndex: Int?
         var moveAnimationAllowed = false
         var hitSteps: [LocalBattleStep] = []
+        defer {
+            let targetHP = target.hp, userHP = user.hp
+            if LocalAbilityLifecycle.consumeSitrusBerry(&target, conditions: &targetConditions, logs: &logs) {
+                onHPChange(logs.count - 1, .init(isPlayer: !playerActs, before: targetHP, after: target.hp))
+            }
+            if LocalAbilityLifecycle.consumeSitrusBerry(&user, conditions: &ownConditions, logs: &logs) {
+                onHPChange(logs.count - 1, .init(isPlayer: playerActs, before: userHP, after: user.hp))
+            }
+        }
         defer {
             for ownSide in forwarded ? [] : [true, false] {
                 let before = ownSide ? initialOwnStages : initialTargetStages
@@ -465,6 +491,14 @@ enum LocalCombat {
         LocalAdvancedDamageEffects.begin(move: move, slot: selectedSlot, own: &ownConditions, random: &random)
         executedMove = move
         if advancedFailure { logs.append(L10n.t("그러나 실패했다!")); return }
+        if handler == "trick-room" {
+            let turns: Int? = ownConditions["trick-room"] == nil ? 5 : nil
+            ownConditions["trick-room"] = turns
+            targetConditions["trick-room"] = turns
+            moveAnimationAllowed = true
+            logs.append(turns == nil ? L10n.t("뒤틀린 공간이 원래대로 돌아왔다!") : L10n.t("공간이 뒤틀렸다!"))
+            return
+        }
         if [118,119,214,382,383].contains(move.moveId ?? 0) {
             let chosen = LocalAdvancedControlEffects.calledMove(id:move.moveId ?? 0,user:user,target:target,own:ownConditions,other:targetConditions,random:&random)
                 ?? LocalAdvancedSupportEffects.calledMove(id:move.moveId ?? 0,user:user,own:ownConditions,other:targetConditions)
@@ -511,8 +545,15 @@ enum LocalCombat {
         if handler == "dream-eater", target.status != .sleep { logs.append(L10n.t("그러나 실패했다!")); return }
         if handler == "spit-up", ownConditions["stockpile", default: 0] == 0 { logs.append(L10n.t("그러나 실패했다!")); return }
         if ["rain", "sun", "sandstorm", "hail"].contains(handler) {
-            if activeWeather == handler { logs.append(L10n.t("그러나 실패했다!")) }
-            else { moveAnimationAllowed = true; weather = BattleWeatherState(kind: handler, remainingTurns: 5); logs.append(WeatherDialogue.starts(handler)) }
+            if weather?.kind == handler {
+                logs.append(L10n.t("그러나 실패했다!"))
+            } else {
+                let rock = ["rain": "damp-rock", "sun": "heat-rock", "sandstorm": "smooth-rock", "hail": "icy-rock"][handler]
+                let extended = user.heldItem == rock && user.ability?.identifier != "klutz" && ownConditions["embargo"] == nil
+                moveAnimationAllowed = true
+                weather = BattleWeatherState(kind: handler, remainingTurns: extended ? 8 : 5)
+                logs.append(WeatherDialogue.starts(handler))
+            }
             return
         }
         if handler == "two-turn", chargingSlot == nil, !(move.moveId == 76 && activeWeather == "sun"), let selectedSlot {
@@ -687,6 +728,9 @@ enum LocalCombat {
             if move.power > 0 || LocalAdvancedDamageEffects.moveIDs.contains(move.moveId ?? 0) || handler.hasPrefix("fixed") || ["half-hp", "endeavor", "spit-up", "flail", "wring-out", "trump-card"].contains(handler) {
                 let special = move.damageClass == "special"
                 var attack = Double(user.serverStats?.values[special ? 3 : 1] ?? 10) * stage(ownStages[special ? "special-attack" : "attack", default: 0])
+                if user.heldItem == "light-ball", user.battleAppearanceName == "Pikachu", user.ability?.identifier != "klutz", ownConditions["embargo"] == nil {
+                    attack *= 2
+                }
                 if !special, user.status != nil, user.ability?.identifier == "guts" { attack *= 1.5 }
                 var defense = Double(target.serverStats?.values[special ? 4 : 2] ?? 10) * stage(targetStages[special ? "special-defense" : "defense", default: 0])
                 if handler == "self-faint" { defense = max(1, floor(defense / 2)) }
@@ -1048,9 +1092,13 @@ extension LocalCombat {
         if rule?.handler == "escape" { return .init(damage: -1) }
         let activeWeather = LocalAbilityEffects.weather(weather, actor, target)
         let priority = rule?.priority ?? 0
-        let actsFirst = priority > 0
-            || priority == 0 && speed(actor, stages: ownStages, conditions: own, weather: activeWeather)
-                > speed(target, stages: otherStages, conditions: other, weather: activeWeather)
+        let actorSpeed = speed(actor, stages: ownStages, conditions: own, weather: activeWeather)
+        let targetSpeed = speed(target, stages: otherStages, conditions: other, weather: activeWeather)
+        let faster = own["trick-room"] == nil ? actorSpeed > targetSpeed : actorSpeed < targetSpeed
+        if rule?.handler == "trick-room" {
+            return .init(control: actorSpeed != targetSpeed && !faster ? 1 : -1)
+        }
+        let actsFirst = priority > 0 || priority == 0 && faster
         var result = TacticalValue()
         for sample in 0..<8 {
             var user = actor, defender = target

@@ -19,6 +19,15 @@ CACHE = ROOT / 'build/hgss-original-animations'
 OUT = ROOT / 'apps/macos/Projects/App/Resources/HGSSMoveSprites'
 
 
+def save_png_if_changed(image, path):
+    # The pinned private assets keep their original PNG encoding when decoded pixels agree.
+    if path.exists():
+        with Image.open(path) as previous:
+            if previous.size == image.size and previous.convert('RGBA').tobytes() == image.convert('RGBA').tobytes():
+                return
+    image.save(path)
+
+
 def archive(data):
     assert data[:4] == b'NARC'
     position = struct.unpack_from('<H', data, 12)[0]

@@ -14,6 +14,15 @@ enum LocalBattleCatalog {
     struct Stage: Decodable { let stat: String; let change: Int }
     struct Move: Decodable {
         let id: Int
+        let name: String, displayName: String, type: String, damageClass: String
+        let pp: Int, power: Int
+        /// Fixed trainer moves outside the app's level-up and machine catalog.
+        let trainerMoveDescription: String?
+        var gameMove: GameMove {
+            var move = GameMove(name: name, power: power, pp: pp, maxPP: pp, moveId: id, type: type, damageClass: damageClass, displayName: displayName)
+            move.applyLocalSupport()
+            return move
+        }
         let accuracy: Int?
         let priority: Int
         let handler: String
@@ -46,7 +55,7 @@ enum LocalBattleCatalog {
     static let machineCompatibility: [String: Set<Int>] = load("local-hgss-machine-compatibility")
     static let encounters: Encounters = load("local-encounters-v1")
     static let abilities: Abilities = load("local-abilities-v1")
-    static let supportedHandlers: Set<String> = ["advanced-support", "advanced-control", "advanced-damage", "escape", "ohko", "damage", "multi", "double", "stage", "ailment", "heal", "rest", "splash", "struggle", "fixed-20", "fixed-40", "fixed-level", "half-hp", "reset-stages", "self-faint",
+    static let supportedHandlers: Set<String> = ["trick-room", "advanced-support", "advanced-control", "advanced-damage", "escape", "ohko", "damage", "multi", "double", "stage", "ailment", "heal", "rest", "splash", "struggle", "fixed-20", "fixed-40", "fixed-level", "half-hp", "reset-stages", "self-faint",
         "minimize", "swagger", "stockpile", "memento", "charge", "copy-stages", "swap-offense", "swap-defense",
         "leech-seed", "light-screen", "reflect", "focus-energy", "protect", "endure", "ingrain", "aqua-ring",
         "refresh", "false-swipe", "dream-eater", "brine", "endeavor", "tri-attack", "recharge", "trap", "spit-up", "swallow", "rain", "sun", "sandstorm", "hail", "two-turn", "flail", "payback", "revenge", "wake-up-slap", "wring-out", "punishment", "trump-card"]

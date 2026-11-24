@@ -14,7 +14,7 @@ struct LocalWeatherTimeline {
         self.step = step
         self.feedback = feedback
         self.reducedMotion = reducedMotion
-        guard feedback.phase == .continues, let animationID = feedback.battleAnimationID else { playback = nil; return }
+        guard feedback.phase == .continues || feedback.phase == .overworldStart, let animationID = feedback.battleAnimationID else { playback = nil; return }
         // PlayBattleAnimationFromVar BATTLER_CATEGORY_PLAYER: the player battler is both actor and target.
         let pokemon = step.player
         let foot = HGSSPokemonPictureMetadata.footDistance(pokemon: pokemon, back: true, bundle: bundle)
@@ -65,12 +65,16 @@ struct LocalWeatherTimeline {
             }
             return frame
         }
-        guard !reducedMotion, tick >= Self.leadIn, tick < duration, let playback, let animationID = feedback.battleAnimationID else { return frame }
+        let animationStart = feedback.phase == .overworldStart ? 0 : Self.leadIn
+        let animationTick = tick - animationStart
+        if feedback.phase == .overworldStart, !reducedMotion, tick < (playback?.duration ?? 0) { frame.message = "" }
+        guard !reducedMotion, let playback, (0..<playback.duration).contains(animationTick),
+              let animationID = feedback.battleAnimationID else { return frame }
         frame.originalBattleAnimationID = animationID
         frame.originalPlayerActs = true
-        frame.originalFrame = tick - Self.leadIn
-        frame.effectProgress = Double(tick - Self.leadIn) / Double(playback.duration)
-        frame.originalVisuals = playback.visualFrame(at: tick - Self.leadIn, reducedMotion: false)
+        frame.originalFrame = animationTick
+        frame.effectProgress = Double(animationTick) / Double(playback.duration)
+        frame.originalVisuals = playback.visualFrame(at: animationTick, reducedMotion: false)
         return frame
     }
 }

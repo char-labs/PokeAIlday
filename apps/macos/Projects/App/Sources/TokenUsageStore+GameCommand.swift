@@ -281,7 +281,11 @@ extension TokenUsageStore {
         }
 #endif
         battleFeedback = command.showsBattleFeedback && !game.message.isEmpty ? game.message : nil
-        if case .startGym = command { gymEntranceOpponentID = game.battle?.wild.id }
+        switch command {
+        case .startGym, .startTrainerBattle:
+            if before.battle == nil { gymEntranceOpponentID = game.battle?.wild.id }
+        default: break
+        }
         if case let .useItem(value, _, _) = command {
             recoveryOptions = .local(item: value, game: game)
             recoveryMessage = game.message
@@ -300,7 +304,7 @@ extension GameCommand {
 
     var showsBattleFeedback: Bool {
         switch self {
-        case .startGym, .strike, .capture, .runAway, .forfeitGym, .switchGym: true
+        case .startGym, .startTrainerBattle, .strike, .capture, .runAway, .forfeitGym, .switchGym: true
         default: false
         }
     }

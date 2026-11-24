@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import PetDomain
 
@@ -14,6 +15,40 @@ struct LocalWeatherTurnTests {
         var steps: [LocalBattleStep] = []
         for _ in 0..<count { LocalCombat.turn(player: &player, battle: &battle, slot: 0) { steps.append($0) } }
         return steps
+    }
+
+    @Test(arguments: [241, 201, 240]) func replacingMountSilverHailClearsItUntilTheNextBattle(move: Int) throws {
+        let weather = [241: ("sun", "heat-rock"), 201: ("sandstorm", "smooth-rock"), 240: ("rain", "damp-rock")][move]!
+        for useRock in [false, true] {
+            var player = try pokemon("Onix", move: move)
+            player.heldItem = useRock ? weather.1 : nil
+            var battle = BattleState(wild: try pokemon("Sandslash", move: 150), log: "")
+            battle.weather = .mountSilverHail
+            battle.localRandomState = 7
+            _ = turns(1, player: &player, battle: &battle)
+            let remaining = useRock ? 7 : 4
+            #expect(battle.weather == .init(kind: weather.0, remainingTurns: remaining))
+            #expect(battle.weather?.isVisible == true)
+            battle = try JSONDecoder().decode(BattleState.self, from: JSONEncoder().encode(battle))
+            player.moves = battle.wild.moves
+            let steps = turns(remaining + 1, player: &player, battle: &battle)
+            #expect(steps.filter { $0.weather?.phase == .ends }.count == 1)
+            #expect(battle.weather == nil)
+        }
+    }
+
+    @Test func usingHailInMountSilverHailPreservesPermanentWeatherEvenUnderCloudNine() throws {
+        var player = try pokemon("Seel", move: 258)
+        var opponent = try pokemon("Psyduck", move: 150)
+        var random = LocalBattleRandom(state: 1)
+        opponent.ability = nil
+        opponent.refreshLocalStats(random: &random, initialAbilitySlot: 2)
+        #expect(opponent.ability?.identifier == "cloud-nine")
+        var battle = BattleState(wild: opponent, log: "")
+        battle.weather = .mountSilverHail
+        battle.localRandomState = 1
+        _ = turns(1, player: &player, battle: &battle)
+        #expect(battle.weather == .mountSilverHail)
     }
 
     @Test func hailLastsFiveTurnsWithFourResidualHitsAndAnEndPage() throws {

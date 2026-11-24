@@ -54,11 +54,11 @@ extension PetView {
                 store.acknowledgeGymEntrance(opponent.id)
             }
         }
-        if store.gymEntranceOpponentID == opponent.id, let challenge = store.game.battle?.gym, let badge = challenge.badge {
+        if store.gymEntranceOpponentID == opponent.id, let challenge = store.game.battle?.gym, let name = challenge.badge?.leaderName ?? SpecialTrainer(rawValue: challenge.gymId)?.name {
             // HGSS: the leader's cut-in, then the trainer battle start (docs/specs/2026-11-23-hgss-gym-leader-battle-start.md).
-            let cutIn = HGSSGymCutInTimeline(reducedMotion: reduceMotion)
-            let intro = HGSSGymLeaderArtwork.load(bundle: environmentAssetBundle)?.leaders[badge.rawValue]?.front.sequences
-            let gym = BattleEntranceTimeline.Gym(gymId: badge.rawValue, leaderName: badge.leaderName,
+            let cutIn = HGSSGymCutInTimeline(reducedMotion: reduceMotion, red: challenge.gymId == SpecialTrainer.red.rawValue)
+            let intro = HGSSGymLeaderArtwork.load(bundle: environmentAssetBundle)?.leaders[challenge.gymId]?.front.sequences
+            let gym = BattleEntranceTimeline.Gym(gymId: challenge.gymId, leaderName: name,
                 intro: intro.flatMap { $0.count > 1 ? $0[1] : $0.first },
                 opponentBalls: HGSSPartyGauge.balls(for: [], count: challenge.opponentCount),
                 playerBalls: HGSSPartyGauge.balls(for: store.game.pokemon))
@@ -70,7 +70,7 @@ extension PetView {
                     try Task.checkCancellation()
                     if FramePacing.passed(tick, last: cutIn.totalFrames, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
                     entranceFrame = sendOut.frame(at: 0)
-                    gymCutIn = (cutIn.frame(at: tick), badge.rawValue, badge.leaderName)
+                    gymCutIn = (cutIn.frame(at: tick), challenge.gymId, name)
                     try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667)))
                 }
             } catch { return }

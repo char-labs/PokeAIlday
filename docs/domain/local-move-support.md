@@ -1,7 +1,7 @@
 # 로컬 기술 실행 지원 전수 현황
 
-`scripts/audit-local-move-support.py`로 생성. 총 373개 중 실행 가능 373개, 미구현 0개.
-기존 215개에서 158개를 추가했다. 실행 가능은 로컬 구현 범위를 뜻하며 원작 모든 특성·지닌 도구·더블배틀 조합의 완전 동등성을 뜻하지 않는다.
+`scripts/audit-local-move-support.py`로 생성. 총 380개 중 실행 가능 380개, 미구현 0개.
+기존 215개에서 165개를 추가했다. 실행 가능은 로컬 구현 범위를 뜻하며 원작 모든 특성·지닌 도구·더블배틀 조합의 완전 동등성을 뜻하지 않는다.
 기술 한국어 이름은 하트골드 한국판(4세대) 이름을 쓴다([변경 기록](../specs/2026-11-23-hgss-korean-move-names.md)).
 
 원인: 가져오기 스크립트의 effectId 매핑에서 빠진 기술은 `unsupported`가 되었고, 서버 핸들러 일부도 Swift로 옮겨지지 않았다. 표시 플래그만 수정하지 않고 전투 처리와 상태 저장을 연결했다. 남은 항목은 실제 구현 전까지 사용 가능으로 표시하지 않는다.
@@ -203,6 +203,7 @@
 | 210 | 연속자르기 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 120) |
 | 212 | 검은눈빛 | advanced-control | 가능 | 로컬 실행기 연결 (effect 107) |
 | 214 | 잠꼬대 | advanced-control | 가능 | 로컬 실행기 연결 (effect 98) |
+| 216 | 은혜갚기 | damage | 가능 | 로컬 실행기 연결 (effect 122) |
 | 219 | 신비의부적 | advanced-control | 가능 | 로컬 실행기 연결 (effect 125) |
 | 222 | 매그니튜드 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 127) |
 | 223 | 폭발펀치 | damage | 가능 | 로컬 실행기 연결 (effect 77) |
@@ -267,6 +268,8 @@
 | 304 | 하이퍼보이스 | damage | 가능 | 로컬 실행기 연결 (effect 1) |
 | 305 | 독엄니 | damage | 가능 | 로컬 실행기 연결 (effect 203) |
 | 306 | 브레이크크루 | damage | 가능 | 로컬 실행기 연결 (effect 70) |
+| 307 | 블러스트번 | recharge | 가능 | 로컬 실행기 연결 (effect 81) |
+| 308 | 하이드로캐논 | recharge | 가능 | 로컬 실행기 연결 (effect 81) |
 | 309 | 코멧펀치 | damage | 가능 | 로컬 실행기 연결 (effect 140) |
 | 310 | 놀래키기 | damage | 가능 | 로컬 실행기 연결 (effect 32) |
 | 312 | 아로마테라피 | advanced-support | 가능 | 로컬 실행기 연결 (effect 103) |
@@ -292,9 +295,11 @@
 | 334 | 철벽 | stage | 가능 | 로컬 실행기 연결 (effect 52) |
 | 335 | 블록 | advanced-control | 가능 | 로컬 실행기 연결 (effect 107) |
 | 337 | 드래곤크루 | damage | 가능 | 로컬 실행기 연결 (effect 1) |
+| 338 | 하드플랜트 | recharge | 가능 | 로컬 실행기 연결 (effect 81) |
 | 340 | 뛰어오르다 | two-turn | 가능 | 로컬 실행기 연결 (effect 264) |
 | 341 | 머드숏 | damage | 가능 | 로컬 실행기 연결 (effect 71) |
 | 343 | 탐내다 | damage | 가능 | 로컬 실행기 연결 (effect 106) |
+| 344 | 볼트태클 | damage | 가능 | 로컬 실행기 연결 (effect 263) |
 | 345 | 메지컬리프 | damage | 가능 | 로컬 실행기 연결 (effect 18) |
 | 346 | 물놀이 | advanced-support | 가능 | 로컬 실행기 연결 (effect 211) |
 | 347 | 명상 | stage | 가능 | 로컬 실행기 연결 (effect 212) |
@@ -350,6 +355,7 @@
 | 407 | 드래곤다이브 | damage | 가능 | 로컬 실행기 연결 (effect 32) |
 | 408 | 파워젬 | damage | 가능 | 로컬 실행기 연결 (effect 1) |
 | 410 | 진공파 | damage | 가능 | 로컬 실행기 연결 (effect 104) |
+| 411 | 기합구슬 | damage | 가능 | 로컬 실행기 연결 (effect 73) |
 | 414 | 대지의힘 | damage | 가능 | 로컬 실행기 연결 (effect 73) |
 | 415 | 바꿔치기 | advanced-support | 가능 | 로컬 실행기 연결 (effect 178) |
 | 416 | 기가임팩트 | recharge | 가능 | 로컬 실행기 연결 (effect 81) |
@@ -366,6 +372,7 @@
 | 428 | 사념의박치기 | damage | 가능 | 로컬 실행기 연결 (effect 32) |
 | 429 | 미러숏 | damage | 가능 | 로컬 실행기 연결 (effect 74) |
 | 430 | 러스터캐논 | damage | 가능 | 로컬 실행기 연결 (effect 73) |
+| 433 | 트릭룸 | trick-room | 가능 | 로컬 실행기 연결 (effect 260) |
 | 435 | 방전 | damage | 가능 | 로컬 실행기 연결 (effect 7) |
 | 436 | 분연 | damage | 가능 | 로컬 실행기 연결 (effect 5) |
 | 437 | 리프스톰 | damage | 가능 | 로컬 실행기 연결 (effect 205) |

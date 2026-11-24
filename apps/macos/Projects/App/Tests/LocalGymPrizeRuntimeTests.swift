@@ -43,7 +43,7 @@ struct LocalGymPrizeRuntimeTests {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
             defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
             let url = folder.appendingPathComponent("game.json")
-            try LocalGameSaveStore(url: url).save(try finalBrockBattle())
+            try LocalGameSaveStore(url: url).save(try finalGymBattle())
             let reader = LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex"))
             let store = TokenUsageStore(defaults: defaults, localSaveURL: url,
                 notificationTransport: GymPrizeNotificationTransport(), reader: reader)
@@ -82,7 +82,50 @@ struct LocalGymPrizeRuntimeTests {
         }
     }
 
-    private func finalBrockBattle() throws -> TrainerGame {
+    @Test func finalGymVictoryEndsWithTheMasterBallGift() throws {
+        let suite = "master-ball-gift-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        try LocalGameSaveStore(url: url).save(try finalGymBattle(badge: .earth))
+        let reader = LocalTokenUsageReader(claudeRoot: folder, codexRoot: folder)
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: url,
+            notificationTransport: GymPrizeNotificationTransport(), reader: reader)
+        store.useMove(at: 0)
+        let pages = store.localBattleSteps.filter { !$0.fadesBattleOut }.map(\.message)
+        #expect(Array(pages.suffix(2)) == ["비주기: 여덟 배지를 모두 모았군. 이 마스터볼을 받아라.", "마스터볼을 얻었다!"])
+        let saved = try #require(try LocalGameSaveStore(url: url).load()?.snapshot.game)
+        #expect(saved.gymBadgeTier == 8 && saved.inventory.quantity(of: .masterBall) == 1)
+    }
+
+    @Test func specialTrainerStartQueuesEntranceOnlyForTheNewBattle() throws {
+        for trainer in SpecialTrainer.allCases {
+            let suite = "special-trainer-runtime-\(UUID())"
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+            defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+            let url = folder.appendingPathComponent("game.json")
+            var game = TrainerGame()
+            game.chooseLocalStarter("Squirtle", seed: 3)
+            var fields = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
+            fields["earnedGymBadges"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(
+                GymBadge.allCases.map { EarnedGymBadge(badge: $0, earnedAt: .distantPast) }))
+            let save = LocalGameSaveStore(url: url)
+            try save.save(JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: fields)))
+            let reader = LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex"))
+            let store = TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: GymPrizeNotificationTransport(), reader: reader)
+            store.performGameCommand(.startTrainerBattle(trainer))
+            let battle = try #require(store.game.battle)
+            #expect(store.gymEntranceOpponentID == battle.wild.id)
+            #expect(store.localBattleSteps.filter { $0.weather?.phase == .overworldStart }.count == (trainer == .red ? 1 : 0))
+            let resumed = TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: GymPrizeNotificationTransport(), reader: reader)
+            #expect(resumed.game.battle == battle)
+            #expect(resumed.gymEntranceOpponentID == nil)
+        }
+    }
+
+    private func finalGymBattle(badge: GymBadge = .boulder) throws -> TrainerGame {
         var game = TrainerGame(); game.chooseLocalStarter("Squirtle", seed: 1)
         var player = GamePokemon(species: "Squirtle", level: 100)
         player.moves = [.init(name: "Swift", power: 10000, pp: 20, maxPP: 20, moveId: 129, type: "normal", damageClass: "special")]
@@ -91,9 +134,11 @@ struct LocalGymPrizeRuntimeTests {
         foe.moves = [.init(name: "Splash", power: 0, pp: 40, maxPP: 40, moveId: 150, type: "normal", damageClass: "status")]
         var battle = BattleState(wild: foe, log: "")
         battle.localRandomState = 1; battle.playerStages = ["speed": 6]; battle.opponentStages = ["speed": -6]
-        battle.gym = GymChallenge(gymId: "boulder", remainingOpponents: [], opponentCount: 2)
+        battle.gym = GymChallenge(gymId: badge.rawValue, remainingOpponents: [], opponentCount: 2)
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
         json["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode([player]))
+        let priorBadges = GymBadge.allCases.prefix { $0 != badge }.map { EarnedGymBadge(badge: $0, earnedAt: Date()) }
+        json["earnedGymBadges"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(priorBadges))
         json["activeID"] = player.id.uuidString
         json["battle"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(battle))
         return try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))

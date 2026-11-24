@@ -4,10 +4,22 @@ import SwiftUI
 /// Shared backdrop pixels for direct display and the native BG colour-target compositor.
 struct HGSSBattleBackdrop: View {
     private let bundle: Bundle
-    init(bundle: Bundle = .main) { self.bundle = bundle }
+    let resource: String
+    init(bundle: Bundle = .main, resource: String = "battlefield-general-0") {
+        self.bundle = bundle
+        self.resource = resource
+    }
+
+    static func resource(trainerID: String?, palette: Int?) -> String {
+        switch trainerID {
+        case "green": return "battlefield-building-0"
+        case "red": return "battlefield-snow-\(min(2, max(0, palette ?? 0)))"
+        default: return "battlefield-general-0"
+        }
+    }
 
     var body: some View {
-        if let image = Self.image(bundle: bundle) {
+        if let image = Self.backgroundImage(bundle: bundle, resource: resource) {
             Image(nsImage: image).interpolation(.none).resizable().frame(width: 512, height: 384)
         } else { fallback }
     }
@@ -39,21 +51,23 @@ struct HGSSBattleBackdrop: View {
     /// Post-intro GENERAL BG3, including BattleSystem_SetBackground's relocated platforms.
     /// NARC7 character3/screen2/palette176 plus NARC8 terrain pixels/palette bank7. This app has
     /// no overworld time policy, so the source day palette is deliberately fixed.
-    @MainActor static func texture(bundle: Bundle = .main) -> NSImage? {
-        if let image = textures[bundle.bundlePath] { return image }
-        guard let url = bundle.url(forResource: "battlefield-general-0", withExtension: "png", subdirectory: "HGSSBattlefieldArtwork")
-                ?? bundle.url(forResource: "battlefield-general-0", withExtension: "png"),
+    @MainActor static func texture(bundle: Bundle = .main, resource: String = "battlefield-general-0") -> NSImage? {
+        let key = bundle.bundlePath + "/" + resource
+        if let image = textures[key] { return image }
+        guard let url = bundle.url(forResource: resource, withExtension: "png", subdirectory: "HGSSBattlefieldArtwork")
+                ?? bundle.url(forResource: resource, withExtension: "png"),
               let artwork = NSImage(contentsOf: url) else { return nil }
         let image = HGSSSpritePalette.display(artwork)
-        textures[bundle.bundlePath] = image
+        textures[key] = image
         return image
     }
 
     /// The whole 512×256 BG3 map with transparent texels black, as `backgroundImage` draws them. A
     /// shifted BG3 wraps around this map rather than around the 256-pixel screen (move 457 capture).
-    @MainActor static func mapImage(bundle: Bundle = .main) -> NSImage? {
-        if let image = maps[bundle.bundlePath] { return image }
-        guard let texture = texture(bundle: bundle), let cg = texture.cgImage(forProposedRect: nil, context: nil, hints: nil),
+    @MainActor static func mapImage(bundle: Bundle = .main, resource: String = "battlefield-general-0") -> NSImage? {
+        let key = bundle.bundlePath + "/" + resource
+        if let image = maps[key] { return image }
+        guard let texture = texture(bundle: bundle, resource: resource), let cg = texture.cgImage(forProposedRect: nil, context: nil, hints: nil),
               let context = CGContext(data: nil, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         context.setFillColor(NSColor.black.cgColor)
@@ -61,14 +75,15 @@ struct HGSSBattleBackdrop: View {
         context.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
         guard let made = context.makeImage() else { return nil }
         let image = NSImage(cgImage: made, size: CGSize(width: cg.width * 2, height: cg.height * 2))
-        maps[bundle.bundlePath] = image
+        maps[key] = image
         return image
     }
 
     /// The original moves platform texels into BG3 before move playback.
-    @MainActor static func backgroundImage(bundle: Bundle = .main) -> NSImage? {
-        if let image = backgrounds[bundle.bundlePath] { return image }
-        guard let texture = texture(bundle: bundle),
+    @MainActor static func backgroundImage(bundle: Bundle = .main, resource: String = "battlefield-general-0") -> NSImage? {
+        let key = bundle.bundlePath + "/" + resource
+        if let image = backgrounds[key] { return image }
+        guard let texture = texture(bundle: bundle, resource: resource),
               let sampled = HGSSNativeBackgroundSampler.sample(image: texture, scrollDS: .zero),
               let cg = sampled.cgImage(forProposedRect: nil, context: nil, hints: nil),
               let context = canvas() else { return nil }
@@ -76,7 +91,7 @@ struct HGSSBattleBackdrop: View {
         context.fill(CGRect(x: 0, y: 0, width: 256, height: 192))
         context.draw(cg, in: CGRect(x: 0, y: 0, width: 256, height: 192))
         guard let image = output(context) else { return nil }
-        backgrounds[bundle.bundlePath] = image
+        backgrounds[key] = image
         return image
     }
 

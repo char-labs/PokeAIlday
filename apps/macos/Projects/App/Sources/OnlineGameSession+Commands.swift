@@ -77,6 +77,7 @@ extension OnlineGameSession {
     }
 
     func performGameCommand(_ command: GameCommand) {
+        if case .startTrainerBattle = command { return }
         let isStartGym = if case .startGym = command { true } else { false }
         guard pvpBattle?.isActive != true else { pvpMessage = L10n.t("통신대전이 끝난 뒤 변경할 수 있습니다."); return }
         guard !store.preparingAppUpdate, !store.appUpdateBlocked, !accountOperationInFlight, !store.gameCommandInFlight else { return }

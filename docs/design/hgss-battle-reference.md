@@ -82,3 +82,7 @@ HUD 진입, 원본 정면 APNG, 공격 준비/이동/피격 점멸/HP 감소,
 `HGSSBattleReproductionTests`가 생성하는 `docs/generated/hgss-audit/`의 `hgss-battle-main.png`,
 `hgss-battle-moves.png`, `hgss-battle-compact-panel.png`, `hgss-battle-reproduction.gif`를 실제 생산 컴포넌트로 렌더링한다.
 `hgss-link-fixture.png`는 미연결 PvP 표시 fixture다. 생성물은 로컬 검토용이며 앱 실행·네트워크 대전 검증을 의미하지 않는다.
+
+### 그린·레드전
+
+그린은 상록체육관 실내에서 관장 VS 컷인과 본인의 정면 동작을 재생한다. 레드는 은빛산 눈 배경에서 중앙 볼 문양과 무작위 32×32 DS 픽셀 타일 전환을 거쳐 등장한다. 필드 맵이 없는 앱에서는 전환 아래에 해당 전투 배경을 표시한다. 레드의 배경색은 전투 시작 시각의 오전·낮(04–16시), 저녁(17–19시), 밤(20–03시)을 따르며 저장된 전투에서도 유지한다. 기술 연출 중 배경에 스크롤·팔레트 효과를 적용할 때도 같은 장소를 사용한다. 레드의 선두 등장 후 싸라기눈 공통 애니메이션 20을 먼저 보여 주고 시작 대사를 표시한다. [원본과 검증 범위](../specs/2026-11-24-green-red-trainer-battles.md).

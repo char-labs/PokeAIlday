@@ -104,6 +104,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var entranceConfirmation = EntranceConfirmation.inactive
     @State var entranceFrame: BattleAnimationFrame?
     @State var gymLeaderFrame: GymLeaderFrame?
+    @State var lastBattlefieldPalette: Int?
     @State var gymCutIn: (frame: HGSSGymCutInTimeline.Frame, gymId: String, leaderName: String)?
     @State var enteredOpponents = Set<UUID>()
     @State var battlePlayingID: UUID?

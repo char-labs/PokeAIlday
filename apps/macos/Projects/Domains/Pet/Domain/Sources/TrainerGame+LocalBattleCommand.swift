@@ -1,6 +1,27 @@
 import Foundation
 
 extension TrainerGame {
+    private mutating func beginTrainerBattle(id: String, name: String, opponents: [GamePokemon], seed: UInt64,
+                                             random: LocalBattleRandom, weather: BattleWeatherState? = nil,
+                                             onStep: (LocalBattleStep) -> Void) {
+        guard let first = opponents.first, let lead = active else { return }
+        var next = BattleState(wild: first, log: L10n.t("{leaderName|과/와}의 배틀 시작!", ["leaderName": name]))
+        next.gym = GymChallenge(gymId: id, remainingOpponents: Array(opponents.dropFirst()), opponentCount: opponents.count)
+        next.weather = weather
+        next.localRandomState = random.state
+        next.rulesVersion = "local-battle-v1"
+        next.experienceParticipantIDs = [lead.id]
+        LocalCombat.planOpponent(in: &next, lead: lead, party: pokemon, seed: seed)
+        if let weather {
+            onStep(.init(player: lead, opponent: first, message: WeatherDialogue.starts(weather.kind), gymID: id,
+                         startsBattle: true, weather: .init(kind: weather.kind, phase: .overworldStart)))
+        }
+        applyLocalEntryAbilities(&next, startsBattle: weather == nil, onStep: onStep)
+        battle = next
+        message = next.log
+        resetLocalEncounterGauge()
+    }
+
     public mutating func performLocalCommand(_ command: GameCommand,
                                             now: Date = Date(), seed: UInt64 = UInt64.random(in: .min ... .max), onStep: (LocalBattleStep) -> Void = { _ in }) {
         guard !serverAuthority, activitySyncVersion == 0 else { return }
@@ -24,7 +45,7 @@ extension TrainerGame {
             guard badge == GymBadge.next(after: gymBadgeTier),
                   battle == nil, pendingEncounter == nil, pendingCapturedPokemon == nil, active?.hp ?? 0 > 0 else { return }
             var random = LocalBattleRandom(state: seed)
-            var opponents = GymLeaderParty.party(for: badge).members.map { member in
+            let opponents = GymLeaderParty.party(for: badge).members.map { member in
                 var pet = GamePokemon(species: member.species, level: member.level)
                 pet.refreshLocalStats(random: &random, initialIVs: Array(repeating: 15, count: 6), initialNature: "hardy")
                 let dex = pet.serverStats!.dexNumber
@@ -41,14 +62,18 @@ extension TrainerGame {
                 }
                 return pet
             }
-            let opponent = opponents.removeFirst()
-            var next = BattleState(wild: opponent, log: L10n.t("{leaderName|과/와}의 배틀 시작!", ["leaderName": badge.leaderName]))
-            next.gym = GymChallenge(gymId: badge.rawValue, remainingOpponents: opponents, opponentCount: opponents.count + 1)
-            next.localRandomState = random.state; next.rulesVersion = "local-battle-v1"
-            next.experienceParticipantIDs = activeID.map { Set([$0]) } ?? []
-            if let lead = active { LocalCombat.planOpponent(in: &next, lead: lead, party: pokemon, seed: seed) }
-            applyLocalEntryAbilities(&next, startsBattle: true, onStep: onStep)
-            battle = next; message = next.log; resetLocalEncounterGauge()
+            beginTrainerBattle(id: badge.rawValue, name: badge.leaderName, opponents: opponents, seed: seed, random: random, onStep: onStep)
+        case let .startTrainerBattle(trainer):
+            guard gymBadgeTier == GymBadge.allCases.count, battle == nil, pendingEncounter == nil,
+                  pendingCapturedPokemon == nil, active?.hp ?? 0 > 0 else { return }
+            var random = LocalBattleRandom(state: seed)
+            let opponents = trainer.party(random: &random)
+            beginTrainerBattle(id: trainer.rawValue, name: trainer.name, opponents: opponents, seed: seed, random: random,
+                               weather: trainer == .red ? .mountSilverHail : nil, onStep: onStep)
+            if trainer == .red {
+                let hour = Calendar.current.component(.hour, from: now)
+                battle?.gym?.battlefieldPalette = (4..<17).contains(hour) ? 0 : (17..<20).contains(hour) ? 1 : 2
+            }
         case let .switchGym(pokemonID):
             guard var current = battle,
                   let index = pokemon.firstIndex(where: { $0.id == pokemonID && $0.hp > 0 }), activeID != pokemonID else { return }
@@ -104,10 +129,12 @@ extension TrainerGame {
             }
             if command == .runAway, let active, let target = battle?.wild, active.ability?.identifier != "run-away", LocalAbilityLifecycle.trapped(active, by: target) { message = L10n.t("상대의 특성 때문에 도망칠 수 없습니다."); return }
             guard battle != nil || pendingEncounter != nil else { return }
+            let specialTrainer = battle?.gym.flatMap { SpecialTrainer(rawValue: $0.gymId) }
             restoreLocalBattleParty(battle)
             battle = nil; pendingEncounter = nil; encounterXP = 0; lastResolvedAt = now
             encounterDesktopUnits = nil
             message = command == .forfeitGym ? L10n.t("체육관 도전을 마쳤습니다.") : L10n.t("무사히 도망쳤다!")
+            if command == .forfeitGym, let specialTrainer { message = L10n.t("{trainer|과/와}의 배틀을 마쳤다.", ["trainer": specialTrainer.name]) }
         case let .strike(requestedSlot):
             guard var current = battle, current.wild.hp > 0, !current.awaitsPlayerSwitch,
                   let index = pokemon.firstIndex(where: { $0.id == activeID && $0.hp > 0 }) else { return }

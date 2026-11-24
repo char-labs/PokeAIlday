@@ -8,11 +8,12 @@ struct HGSSGymLeaderArtwork: Decodable {
     struct Step: Decodable { let cell: Int; let duration: Int; let x: CGFloat; let y: CGFloat }
     struct Sequence: Decodable { let frames: [Step] }
     struct Sprite: Decodable { let cells: [Cell]; let sequences: [Sequence] }
-    struct Leader: Decodable { let bannerSlot: Int; let front: Sprite; let mugshot: Sprite? }
+    struct Leader: Decodable { let bannerSlot: Int?; let front: Sprite; let mugshot: Sprite? }
     struct Banner: Decodable { let image: String; let top: CGFloat; let width: CGFloat; let height: CGFloat }
     let leaders: [String: Leader]
     let banners: [Banner]
     let vs: Sprite
+    let redTransition: Sprite?
     let partyGauge: Sprite
 
     @MainActor private static var cache: [URL: HGSSGymLeaderArtwork] = [:]

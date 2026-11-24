@@ -161,7 +161,9 @@ enum LocalMoveEffects {
             onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID, weather: .init(kind: current.kind, phase: .ends)))
             return
         }
-        weather = BattleWeatherState(kind: current.kind, remainingTurns: current.remainingTurns - 1)
+        if current.permanent != true {
+            weather = BattleWeatherState(kind: current.kind, remainingTurns: current.remainingTurns - 1)
+        }
         let message = WeatherDialogue.continues(current.kind)
         logs.append(message)
         onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID, weather: .init(kind: current.kind, phase: .continues)))

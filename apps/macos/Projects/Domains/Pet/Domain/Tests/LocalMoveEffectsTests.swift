@@ -68,8 +68,8 @@ struct LocalMoveEffectsTests {
         #expect(messages.first?.contains("잠만보의 전광석화") == true)
     }
 
-    @Test func rechargeSkipsNextTurnWithoutUsingPP() throws {
-        var player = try pokemon("Porygon", move: 63, level: 10)
+    @Test(arguments: [63, 307, 308, 338]) func rechargeSkipsNextTurnWithoutUsingPP(moveID: Int) throws {
+        var player = try pokemon("Porygon", move: moveID, level: 10)
         var battle = BattleState(wild: try pokemon("Snorlax", move: 150, level: 80), log: "")
         battle.localRandomState = 1
         LocalCombat.turn(player: &player, battle: &battle, slot: 0)

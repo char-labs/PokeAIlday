@@ -1,17 +1,20 @@
 import Foundation
 
-/// Server-owned field state. Unknown future kinds remain decodable without inventing an effect.
+/// Shared battle field state. Older saves omit the optional permanent-weather flag.
 public struct BattleWeatherState: Codable, Equatable, Sendable {
     public let kind: String
     public let remainingTurns: Int
+    public let permanent: Bool?
+    static let mountSilverHail = BattleWeatherState(kind: "hail", remainingTurns: 5, permanent: true)
 
-    public init(kind: String, remainingTurns: Int) {
+    public init(kind: String, remainingTurns: Int, permanent: Bool? = nil) {
         self.kind = kind
         self.remainingTurns = remainingTurns
+        self.permanent = permanent
     }
 
     public var isVisible: Bool {
-        ["sun", "rain", "sandstorm", "hail"].contains(kind) && (1...5).contains(remainingTurns)
+        ["sun", "rain", "sandstorm", "hail"].contains(kind) && (1...8).contains(remainingTurns)
     }
 
     public var displayName: String {

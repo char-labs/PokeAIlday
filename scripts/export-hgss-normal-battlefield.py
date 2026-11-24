@@ -38,6 +38,45 @@ def relocate_platforms(background, player, opponent):
     return pixels
 
 
+def render_field(members, platform_archive, location, bg_id, player_id, opponent_id, platform_palette, variants):
+    char = HELPER['decompress'](members[3 + bg_id])
+    # The original file's header includes a missing optional16-byte SOPC section.
+    # NNS's character loader uses the complete RAHC section; do not invent/pad pixels.
+    assert char[:4] == b'RGCN' and char[16:20] == b'RAHC'
+    section_length = struct.unpack_from('<I', char, 20)[0]
+    p = char[24:16 + section_length]
+    height, width, depth, mapping, layout, length, offset = struct.unpack_from('<HHIIIII', p)
+    assert depth == 4 and layout == 0 and length == 65536 and offset + length <= len(p)
+    pixels = relocate_platforms(p[offset:offset + length],
+                               HELPER['character'](platform_archive[player_id])['data'],
+                               HELPER['character'](platform_archive[opponent_id])['data'])
+    screen = HELPER['sections'](members[2], b'RCSN')[b'NRCS']
+    w, h, color, kind, size = struct.unpack_from('<HHHHI', screen)
+    assert (w, h, color, kind, size) == (512, 256, 1, 0, 4096)
+    tiles = struct.unpack_from('<' + 'H' * (size // 2), screen, 12)
+    resources = {}
+    OUT.mkdir(parents=True, exist_ok=True)
+    for variant, pal_id in enumerate(range(176 + 3 * bg_id, 176 + 3 * bg_id + variants)):
+        colors = list(HELPER['palette'](members[pal_id])[0])
+        # ov12_02265E28 loads the terrain/time OBJ palette into mainBG bank7 too.
+        colors[0x70:0x80] = HELPER['palette'](platform_archive[platform_palette + variant])[0]
+        image = Image.new('RGBA', (w, h)); dest = image.load()
+        for ty in range(h // 8):
+            for tx in range(w // 8):
+                entry = tiles[(tx // 32) * 1024 + ty * 32 + tx % 32]
+                tile = entry & 1023
+                for y in range(8):
+                    for x in range(8):
+                        sx, sy = (7-x if entry & 1024 else x), (7-y if entry & 2048 else y)
+                        index = pixels[tile * 64 + sy * 8 + sx]
+                        c = colors[index]
+                        dest[tx*8+x, ty*8+y] = tuple(round(((c >> bit) & 31)*255/31) for bit in [0,5,10]) + (255 if index else 0,)
+        name = f'battlefield-{location}-{variant}'
+        HELPER['save_png_if_changed'](image, OUT / f'{name}.png')
+        resources[str(variant)] = dict(image=name, characterID=3 + bg_id, paletteID=pal_id, screenID=2, width=w, height=h, backdropRGB555=colors[0])
+    return resources
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--self-test', action='store_true')
@@ -55,43 +94,14 @@ def main():
         return
     data = (ROOT / 'build/hgss-original-animations/background-7.narc').read_bytes()
     members = HELPER['archive'](data)
-    char = HELPER['decompress'](members[3])
-    # The original file's header includes a missing optional16-byte SOPC section.
-    # NNS's character loader uses the complete RAHC section; do not invent/pad pixels.
-    assert char[:4] == b'RGCN' and char[16:20] == b'RAHC'
-    section_length = struct.unpack_from('<I', char, 20)[0]
-    p = char[24:16 + section_length]
-    height, width, depth, mapping, layout, length, offset = struct.unpack_from('<HHIIIII', p)
-    assert depth == 4 and layout == 0 and length == 65536 and offset + length <= len(p)
     platform_data = (ROOT / 'build/hgss-original-animations/clone-8.narc').read_bytes()
     platform_archive = HELPER['archive'](platform_data)
-    pixels = relocate_platforms(p[offset:offset + length],
-                               HELPER['character'](platform_archive[127])['data'],
-                               HELPER['character'](platform_archive[130])['data'])
-    screen = HELPER['sections'](members[2], b'RCSN')[b'NRCS']
-    w, h, color, kind, size = struct.unpack_from('<HHHHI', screen)
-    assert (w, h, color, kind, size) == (512, 256, 1, 0, 4096)
-    tiles = struct.unpack_from('<' + 'H' * (size // 2), screen, 12)
-    resources = {}
-    OUT.mkdir(parents=True, exist_ok=True)
-    for variant, pal_id in enumerate([176, 177, 178]):
-        colors = list(HELPER['palette'](members[pal_id])[0])
-        # ov12_02265E28 loads the terrain/time OBJ palette into mainBG bank7 too.
-        colors[0x70:0x80] = HELPER['palette'](platform_archive[1 + variant])[0]
-        image = Image.new('RGBA', (w, h)); dest = image.load()
-        for ty in range(h // 8):
-            for tx in range(w // 8):
-                entry = tiles[(tx // 32) * 1024 + ty * 32 + tx % 32]
-                tile = entry & 1023
-                for y in range(8):
-                    for x in range(8):
-                        sx, sy = (7-x if entry & 1024 else x), (7-y if entry & 2048 else y)
-                        index = pixels[tile * 64 + sy * 8 + sx]
-                        c = colors[index]
-                        dest[tx*8+x, ty*8+y] = tuple(round(((c >> bit) & 31)*255/31) for bit in [0,5,10]) + (255 if index else 0,)
-        name = f'battlefield-general-{variant}'
-        image.save(OUT / f'{name}.png')
-        resources[str(variant)] = dict(image=name, characterID=3, paletteID=pal_id, screenID=2, width=w, height=h, backdropRGB555=colors[0])
+    resources = render_field(members, platform_archive, 'general', 0, 127, 130, 1, 3)
+    # MapHeader.battleBg and the terrain character/palette tables in ov12_02265E28.
+    locations = {
+        'green': render_field(members, platform_archive, 'building', 6, 143, 144, 19, 1),
+        'red': render_field(members, platform_archive, 'snow', 5, 141, 142, 16, 3),
+    }
     # Original platform OBJ resources: terrain2 grass and terrain0 plain.
     platforms = {}
     for terrain, name, chars, palettes in [(2, 'grass', [127, 130], [1, 2, 3]), (0, 'plain', [135, 136], [7, 8, 9])]:
@@ -105,12 +115,12 @@ def main():
                 assert sequence['frames'] == [dict(cell=0, duration=4)]
                 image, left, top = HELPER['render_cell'](cells[0], mapping, HELPER['character'](platform_archive[char_id]), HELPER['palette'](platform_archive[pal_id]))
                 asset = f'platform-{name}-{"player" if side == 0 else "opponent"}-{variant}'
-                image.save(OUT / f'{asset}.png')
+                HELPER['save_png_if_changed'](image, OUT / f'{asset}.png')
                 pair.append(dict(image=asset, characterID=char_id, paletteID=pal_id, cellID=cell_id, animationID=anim_id,
                     x=64 if side == 0 else 192, y=136 if side == 0 else 88, left=left, top=top, width=image.width, height=image.height, bgPriority=3))
             variants.append(pair)
         platforms[str(terrain)] = dict(name=name, variants=variants)
-    manifest = dict(version=1, sourceCommit=HELPER['PIN'], sourceSHA256=hashlib.sha256(data).hexdigest(), backgroundID=0, resources=resources, platformSourceSHA256=hashlib.sha256(platform_data).hexdigest(), platforms=platforms,
+    manifest = dict(version=1, sourceCommit=HELPER['PIN'], sourceSHA256=hashlib.sha256(data).hexdigest(), backgroundID=0, resources=resources, specialTrainers=locations, platformSourceSHA256=hashlib.sha256(platform_data).hexdigest(), platforms=platforms,
                     platformRelocation='BattleSystem_SetBackground', platformBGPaletteBank=7)
     (OUT / 'HGSSBattlefieldArtwork.json').write_text(json.dumps(manifest, separators=(',', ':')) + '\n')
     print('Exported original GENERAL BG3 and grass/plain OBJ platforms for day-evening-night')

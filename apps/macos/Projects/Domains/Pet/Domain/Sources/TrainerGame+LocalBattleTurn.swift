@@ -383,6 +383,9 @@ extension TrainerGame {
                         message += "\n" + notice
                     }
                 }
+                if let trainer = SpecialTrainer(rawValue: gym.gymId) {
+                    message = L10n.t("{trainer}에게 승리했다!", ["trainer": trainer.name])
+                }
                 var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? 0)
                 for index in pokemon.indices { LocalAbilityLifecycle.pickup(&pokemon[index], random: &pickupRandom) }
                 money = min(Self.maximumMoney, money + LocalAdvancedDamageEffects.payDayMoney(current))

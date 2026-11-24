@@ -11,7 +11,7 @@ extension GamePokemon {
         }
     }
 
-    mutating func refreshLocalStats(random: inout LocalBattleRandom, initialIVs: [Int]? = nil, initialNature: String? = nil) {
+    mutating func refreshLocalStats(random: inout LocalBattleRandom, initialIVs: [Int]? = nil, initialNature: String? = nil, initialAbilitySlot: Int? = nil) {
         guard let entry = LocalBattleCatalog.stats.species.first(where: { $0.name == name }) else { return }
         let old = serverStats
         let ivs = old?.ivs ?? initialIVs ?? (0..<6).map { _ in random.next(32) }
@@ -23,7 +23,7 @@ extension GamePokemon {
         serverStats = ServerStats(catalogVersion: "local-v1", dexNumber: entry.dexNumber, ivs: ivs,
                                   nature: nature.name, values: values, captureRate: entry.captureRate)
         if let slots = LocalBattleCatalog.abilities.species[String(entry.dexNumber)], !slots.isEmpty {
-            let chosen = slots.first { $0.slot == ability?.slot } ?? slots[random.next(slots.count)]
+            let chosen = slots.first { $0.slot == (ability?.slot ?? initialAbilitySlot) } ?? slots[random.next(slots.count)]
             if let definition = LocalBattleCatalog.abilities.abilities.first(where: { $0.id == chosen.abilityId }) {
                 ability = GameAbility(catalogVersion: "local-abilities-v1", dexNumber: entry.dexNumber, slot: chosen.slot,
                     abilityId: definition.id, identifier: definition.identifier, displayName: definition.displayName,

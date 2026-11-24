@@ -6,6 +6,8 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [그린과 레드의 로컬 트레이너전](2026-11-24-green-red-trainer-battles.md) — 배지 8개 이후 양쪽 독립 도전, HGSS 고정 파티와 기술. 도전 UI 후속.
+
 - [마스터볼 보상과 포획](2026-11-24-master-ball-reward.md) — 여덟 번째 관장 선물과 기존 사용자 상점 안내.
 
 - [2026-11-24-evolution-stone-items.md](2026-11-24-evolution-stone-items.md) — 진화의 돌 5종, 필드 가방 도구 포켓과 아이콘.
