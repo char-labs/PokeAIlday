@@ -186,7 +186,7 @@ extension PetView {
         } else if usesBattleCanvas, let badge = awardedBadge {
             HGSSBadgeAwardScreen(badge: badge, earnedCount: store.game.gymBadgeTier, partyCount: store.game.pokemon.count,
                 onGyms: { awardedBadge = nil; destination = .badges },
-                onMenu: { awardedBadge = nil; menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true })
+                onMenu: { awardedBadge = nil; menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
             .background(HGSS.paper)
         } else if usesBattleCanvas {
             HGSSEncounterWaitingScreen(partyCount: store.game.pokemon.count, encounterProgress: store.game.encounterProgress, pet: {
@@ -194,7 +194,7 @@ extension PetView {
                     spriteView(pet.name, size: 128)
                         .accessibilityLabel(PokemonDisplayName.name(of: pet))
                 }
-            }, onMenu: { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true })
+            }, onMenu: { menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
             .background(HGSS.paper)
         } else {
             HGSSEncounterWaitingPanel(encounterProgress: store.game.encounterProgress, pet: {

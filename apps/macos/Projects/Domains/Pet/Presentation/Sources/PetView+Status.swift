@@ -42,7 +42,7 @@ extension PetView {
     }
 
     private func menuTitle(_ destination: PopoverDestination) -> String {
-        if store.online == nil && destination == .account { return L10n.t("저장·설정") }
+        if store.online == nil && destination == .account { return L10n.t("설정") }
         if store.online == nil && destination == .battle { return L10n.t("배틀") }
         // HGSS lists the Trainer Card under the player's name.
         if destination == .trainerCard, store.online == nil, let name = store.game.trainer?.name { return name }
@@ -56,8 +56,8 @@ extension PetView {
             } else {
             if selectedRecoveryItem == nil && !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas && !usesTrainerCanvas && !usesStorageCanvas {
             HStack {
-                HGSSMenuHeading(title: menuTitle(showsMainMenu ? PopoverDestination.allCases[menuCursor] : destination),
-                                icon: showsMainMenu ? PopoverDestination.allCases[menuCursor].icon : destination.icon)
+                HGSSMenuHeading(title: menuTitle(showsMainMenu ? PopoverDestination.menuOrder[menuCursor] : destination),
+                                icon: showsMainMenu ? PopoverDestination.menuOrder[menuCursor].icon : destination.icon)
                 Spacer()
                 if !showsMainMenu {
                     Button(L10n.t("메뉴")) { showsMainMenu = true }
@@ -70,19 +70,19 @@ extension PetView {
                 trainerCardContent
             } else if showsMainMenu {
               LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: HGSS.Metrics.inset) {
-                ForEach(PopoverDestination.allCases) { item in
+                ForEach(PopoverDestination.menuOrder) { item in
                     Button {
                         bagRecoveryOnly = false
                         navigate(to: item)
                     } label: {
                         HGSSMenuButtonLabel(title: menuTitle(item), icon: item.icon, notices: menuNotices(item))
-                        .pixelPanel(fill: PopoverDestination.allCases[menuCursor] == item ? HGSS.darkGreen : HGSS.menuGreen, lineWidth: 1)
+                        .pixelPanel(fill: PopoverDestination.menuOrder[menuCursor] == item ? HGSS.darkGreen : HGSS.menuGreen, lineWidth: 1)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.white)
                     .onHover { hovering in
-                        if hovering { menuCursor = PopoverDestination.allCases.firstIndex(of: item) ?? 0 }
+                        if hovering { menuCursor = PopoverDestination.menuOrder.firstIndex(of: item) ?? 0 }
                     }
                 }
               }
@@ -199,7 +199,7 @@ extension PetView {
         .gameKeyboard(handle: handleGameKey)
         .onExitCommand { _ = handleGameKey(.cancel) }
         .onChange(of: destination) { _, next in
-            menuCursor = PopoverDestination.allCases.firstIndex(of: next) ?? 0
+            menuCursor = PopoverDestination.menuOrder.firstIndex(of: next) ?? 0
             selectedRecoveryItem = nil
             showsPartySummary = false
             battleCursor = 0

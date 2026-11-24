@@ -172,7 +172,7 @@ extension PetView {
     var storageContent: some View {
         HGSSPCStorageView(game: store.game, sprite: sprite, menuIcon: menuIcon,
             apply: { change in store.game.battle != nil ? .inBattle : store.changeStorage(change) },
-            onClose: { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true },
+            onClose: { menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true },
             onNickname: { namingPokemonID = $0 })
     }
 
@@ -182,10 +182,10 @@ extension PetView {
         if destination == .trade, !promptsTrainerSetup, store.game.trainer != nil, let center = store.tradeCenter {
             HGSSTradeScreen(center: center, game: store.game, icon: { AnyView(menuIconView($0, size: $1)) }, sprite: sprite,
                 isPanelVisible: { showsStatus },
-                onClose: { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true })
+                onClose: { menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
         } else if let trainer = store.game.trainer, !editsTrainer {
             HGSSTrainerCardScreen(game: store.game, trainer: trainer, onEdit: { editsTrainer = true },
-                onClose: { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true })
+                onClose: { menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
         } else {
             HGSSTrainerSetupFlow(current: store.game.trainer, onCommit: { name, appearance in
                 guard store.changeStorage({ $0.setTrainer(name: name, appearance: appearance) }) == nil else { return false }

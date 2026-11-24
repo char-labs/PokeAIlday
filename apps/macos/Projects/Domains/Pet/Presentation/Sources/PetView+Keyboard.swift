@@ -52,11 +52,11 @@ extension PetView {
             if key == .cancel || key == .back { rosterReleaseChoice = nil; return true }
             return false // Native confirmation keeps its own keyboard/focus semantics.
         }
-        if case .destination(let index) = key, PopoverDestination.allCases.indices.contains(index) {
-            navigate(to: PopoverDestination.allCases[index])
+        if case .destination(let index) = key, PopoverDestination.menuOrder.indices.contains(index) {
+            navigate(to: PopoverDestination.menuOrder[index])
             return true
         }
-        if key == .menu { menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0; showsMainMenu = true; return true }
+        if key == .menu { menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true; return true }
         if destination == .party, !showsMainMenu, !showsPartySummary, selectedRecoveryItem == nil,
            partySwapping || partyMenuID != nil || partySwapSourceID != nil {
             return handlePartyFlowKey(key)
@@ -66,16 +66,16 @@ extension PetView {
             else if selectedRecoveryItem != nil { selectedRecoveryItem = nil }
             else if showsPartySummary { showsPartySummary = false }
             else if destination == .battle && battleMenu != "main" { battleMenu = "main"; battleCursor = 0 }
-            else { showsMainMenu = true; menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0 }
+            else { showsMainMenu = true; menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0 }
             return true
         }
         if showsMainMenu {
             if key == .confirm {
-                navigate(to: PopoverDestination.allCases[menuCursor])
+                navigate(to: PopoverDestination.menuOrder[menuCursor])
             } else {
                 switch key {
                 case .up, .down, .left, .right, .number:
-                    menuCursor = GameGridNavigation.move(key, index: menuCursor, count: PopoverDestination.allCases.count)
+                    menuCursor = GameGridNavigation.move(key, index: menuCursor, count: PopoverDestination.menuOrder.count)
                 default: return false
                 }
             }

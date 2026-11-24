@@ -8,6 +8,12 @@ import Testing
 
 @MainActor
 struct MainMenuAttentionTests {
+    @Test func settingsIsTheLastMenuItem() {
+        #expect(PopoverDestination.menuOrder.last == .account)
+        #expect(PopoverDestination.menuOrder.count == PopoverDestination.allCases.count)
+        #expect(Set(PopoverDestination.menuOrder) == Set(PopoverDestination.allCases))
+    }
+
     private final class Resources: NSObject {}
     private func game(encounter: Bool = false, learning: Bool = false, evolution: Bool = false, battle: Bool = false) throws -> TrainerGame {
         var base = TrainerGame(); base.chooseLocalStarter("Bulbasaur", seed: 1)

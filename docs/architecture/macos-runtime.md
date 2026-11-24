@@ -9,7 +9,7 @@
 앱은 오프라인으로만 실행한다. 온라인 경로(계정·동기화·서버 배틀·PvP·활동 outbox)는 `OnlineGameSession`에
 보존하되 아무도 만들지 않으므로 `TokenUsageStore.onlineSession`은 항상 nil이고 `isLocalOnly`는 그 판정이다.
 `GameSyncClient`도 세션 안에서만 만든다. OAuth, outbox, 공유 활동, PvP polling,
-서버 정책 다운로드와 자동 업데이트 API도 실행하지 않는다. 계정 화면 대신 저장·설정을 표시한다.
+서버 정책 다운로드와 자동 업데이트 API도 실행하지 않는다. 계정 화면 대신 설정을 표시한다.
 두 경로가 있는 Store 메서드는 세션이 있으면 먼저 넘기고 로컬 본문만 남긴다. 화면은 온라인 상태를
 `TokenUsageViewState.online`(`OnlineViewState`)으로 읽고 `store.online == nil`로 로컬을 판정한다.
 온라인 개발은 서버 배포 뒤 따로 시작한다.

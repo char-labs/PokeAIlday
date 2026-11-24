@@ -884,7 +884,7 @@
  "저장 상태 확인 중": "Checking save",
  "저장 상태를 확인하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인한 뒤 다시 시도해 주세요.": "Couldn’t check the save. Check storage space and folder permissions, then try again.",
  "저장 파일을 읽지 못해 직전 정상 저장본을 자동으로 복구했습니다.": "The save file couldn’t be read, so the last good save was restored automatically.",
- "저장·설정": "SAVE & SETTINGS",
+ "설정": "SETTINGS",
  "저장된 모험이 없습니다. 새 모험을 시작해 주세요": "There’s no saved adventure. Start a new one",
  "저장본 선택 필요": "Choose a save",
  "저장본 선택하기": "Choose a Save",

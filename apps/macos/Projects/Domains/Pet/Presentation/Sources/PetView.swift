@@ -5,6 +5,9 @@ import SwiftUI
 enum PopoverDestination: String, CaseIterable, Identifiable {
     case party, battle, bag, store, badges, account, storage, trainerCard, trade
 
+    // Command-number shortcuts follow this menu order. The settings/account button is always the last menu item.
+    static let menuOrder = allCases.filter { $0 != .account } + [.account]
+
     var id: Self { self }
     var title: String {
         switch self {
@@ -346,7 +349,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             deferredLearningID = nil
             notificationLearningTarget = learner.id
         }
-        menuCursor = PopoverDestination.allCases.firstIndex(of: target) ?? 0
+        menuCursor = PopoverDestination.menuOrder.firstIndex(of: target) ?? 0
         selectedRecoveryItem = nil
         showsPartySummary = false
         partyBackSelected = false
@@ -401,7 +404,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     func openMainMenu() {
-        menuCursor = PopoverDestination.allCases.firstIndex(of: destination) ?? 0
+        menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0
         showsMainMenu = true
     }
 
