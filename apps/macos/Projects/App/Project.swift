@@ -20,6 +20,8 @@ let project = Project(
                 "CFBundleIconFile": .string("AppIcon"),
                 "PokeAIldayUpdatesEnabled": .string("$(POKEAILDAY_UPDATES_ENABLED)"),
                 "PokeAIldayUpdateArtifactHosts": .string("$(POKEAILDAY_UPDATE_ARTIFACT_HOSTS)"),
+                // Some networks block pokeailday.com; the same feed files are served here too.
+                "PokeAIldayUpdateFallbackHost": .string("$(POKEAILDAY_UPDATE_FALLBACK_HOST)"),
                 "SUFeedURL": .string("$(POKEAILDAY_UPDATE_FEED_URL)"),
                 "SUPublicEDKey": .string("$(POKEAILDAY_UPDATE_PUBLIC_KEY)"),
                 "SURequireSignedFeed": .boolean(true),
@@ -63,7 +65,8 @@ let project = Project(
                 "POKEAILDAY_UPDATES_ENABLED": "YES",
                 "POKEAILDAY_UPDATE_FEED_URL": "https://pokeailday.com/releases/appcast.xml",
                 "POKEAILDAY_UPDATE_PUBLIC_KEY": "C22VC7w2e+ptVZd2Qmk2IUsIyen+G/s7xEoCVU6QNig=",
-                "POKEAILDAY_UPDATE_ARTIFACT_HOSTS": "github.com"
+                "POKEAILDAY_UPDATE_ARTIFACT_HOSTS": "github.com",
+                "POKEAILDAY_UPDATE_FALLBACK_HOST": "pokeailday.vercel.app"
             ], configurations: [
                 .debug(name: .debug, settings: ["POKEAILDAY_MIXPANEL_TOKEN": "$(POKEAILDAY_MIXPANEL_TOKEN_DEBUG)"],
                        xcconfig: "Config/Analytics.xcconfig"),

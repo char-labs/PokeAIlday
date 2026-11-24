@@ -10,7 +10,7 @@ PokeAIlday는 지원하는 Claude Code와 Codex 로그에서 토큰 사용량과
 
 단시간 성장 분석에는 성장 구간의 경과 시간 구간도 보냅니다. 토큰으로 처음 열린 진화를 수락하면 전후 도감 번호와 진화까지의 경과 시간 구간을 그 성장 구간의 분석 ID로 연결합니다.
 
-새 버전 확인을 위해 앱은 시작할 때와 패널을 열 때(15분 캐시) `https://pokeailday.com/releases/latest.json`(v0.1.14 이하는 `https://pokeailday.vercel.app/releases/latest.json`)을 GET 요청합니다. 쿼리, 쿠키, 계정·분석 ID는 보내지 않으며 비교는 기기에서 합니다. 일반 웹 요청처럼 Vercel이 IP 주소와 User-Agent를 받을 수 있습니다. v0.1.7부터 업데이트 창에서 **업데이트**를 누르면 Sparkle이 `https://pokeailday.vercel.app/releases/appcast.xml`과 GitHub 릴리스의 DMG를 받습니다. 이 요청의 User-Agent에는 앱과 Sparkle 버전이 들어가며, 시스템 프로파일과 계정·분석 ID는 보내지 않습니다.
+새 버전 확인을 위해 앱은 시작할 때와 패널을 열 때(15분 캐시) `https://pokeailday.com/releases/latest.json`(v0.1.14 이하는 `https://pokeailday.vercel.app/releases/latest.json`)을 GET 요청합니다. 이 요청이 실패하면 같은 파일을 `https://pokeailday.vercel.app/releases/latest.json`에서 한 번 더 요청합니다(차단된 네트워크용). 쿼리, 쿠키, 계정·분석 ID는 보내지 않으며 비교는 기기에서 합니다. 일반 웹 요청처럼 Vercel이 IP 주소와 User-Agent를 받을 수 있습니다. v0.1.7부터 업데이트 창에서 **업데이트**를 누르면 Sparkle이 새 버전 정보를 받은 주소의 `/releases/appcast.xml`(`pokeailday.com` 또는 예비 주소 `pokeailday.vercel.app`)과 GitHub 릴리스의 DMG를 받습니다. 이 요청의 User-Agent에는 앱과 Sparkle 버전이 들어가며, 시스템 프로파일과 계정·분석 ID는 보내지 않습니다.
 
 분석이 켜진 빌드는 로그인 항목 등록 결과(등록됨·승인 필요·실패 코드 하나, 2026-11-18 결정)와 업데이트 흐름도 제품 사용 이벤트로 기록합니다(2026-11-16 결정): 업데이트 안내 표시, **업데이트** 누름, 실패, 다음 실행에서 확인한 완료입니다. 속성은 대상·이전 빌드 번호, 필수 여부, 실패한 단계 코드, 앱이 교체 가능한 위치에서 실행 중인지 여부뿐입니다. 읽기 전용 위치에서 업데이트하느라 앱을 응용 프로그램 폴더로 옮길 때는 옮기기 시작·완료·실패(사유 코드)를 같은 방식으로 기록합니다. 오류 문구와 앱 경로는 보내지 않습니다.
 

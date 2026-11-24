@@ -29,6 +29,9 @@ final class SparkleUpdateEngine: NSObject, AppUpdateEngine, SPUUserDriver, SPUUp
     func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {
         if cancelRequested { cancellation() } else { self.cancellation = cancellation }
     }
+    func feedURLString(for updater: SPUUpdater) -> String? {
+        AppUpdateConfiguration.load().appcastURL(forPageHost: release?.downloadPageURL?.host)?.absoluteString
+    }
     func updater(_ updater: SPUUpdater, shouldProceedWithUpdate item: SUAppcastItem, updateCheck: SPUUpdateCheck) throws { try validate(item) }
     private func validate(_ item: SUAppcastItem) throws {
         guard let release, item.signingValidationStatus == .succeeded,

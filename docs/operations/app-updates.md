@@ -51,7 +51,15 @@ make macos-release-verify \
 
 ## 빌드 설정
 
-v0.1.7부터 `apps/macos/Projects/App/Project.swift`에 아래 값을 둔다(피드 `https://pokeailday.com/releases/appcast.xml`, 호스트 `github.com`). v0.1.14 이하 빌드는 `https://pokeailday.vercel.app/releases/`의 `appcast.xml`·`latest.json`을 읽으므로, 두 도메인 모두 같은 파일을 리디렉션 없이 계속 제공한다. `latest.json`의 `downloadPage`는 예전 빌드를 위해 vercel.app 주소로 두고(예전 빌드는 피드와 다른 호스트면 피드 전체를 거부한다), 새 빌드는 그 경로를 피드와 같은 호스트에서 연다. 예전 빌드가 여는 vercel.app 페이지는 `apps/web/vercel.json`이 `https://pokeailday.com/#download`로 보낸다(`/releases/`는 리디렉션하지 않는다).
+v0.1.7부터 `apps/macos/Projects/App/Project.swift`에 아래 값을 둔다(피드 `https://pokeailday.com/releases/appcast.xml`, 호스트 `github.com`). v0.1.14 이하 빌드는 `https://pokeailday.vercel.app/releases/`의 `appcast.xml`·`latest.json`을 읽으므로, 두 도메인 모두 같은 파일을 리디렉션 없이 계속 제공한다. `latest.json`의 `downloadPage`는 예전 빌드를 위해 vercel.app 주소로 두고(예전 빌드는 피드와 다른 호스트면 피드 전체를 거부한다), 새 빌드는 그 경로를 피드와 같은 호스트에서 연다. vercel.app의 페이지와 `/releases/`는 리디렉션 없이 그대로 제공한다.
+
+### pokeailday.com이 막힌 사용자
+
+일부 회사·학교 네트워크는 `pokeailday.com`을 막고 `pokeailday.vercel.app`은 연다([스펙](../specs/2026-11-24-update-feed-fallback-host.md)). 다음 버전부터 앱은 `.com`의 `latest.json`이 실패하거나(연결 실패, 200이 아닌 응답, 피드가 아닌 응답) 차단 안내 페이지가 오면 같은 경로를 `PokeAIldayUpdateFallbackHost`(`pokeailday.vercel.app`)에서 한 번 더 읽는다. 거기서 받으면 다운로드 페이지와 Sparkle `appcast.xml`도 그 주소에서 연다. 그래서 두 도메인의 `/releases/`는 항상 같은 파일이어야 한다(`make web-deploy`가 비교한다).
+
+v0.2.9 이하 빌드는 `.com`만 읽어 앱 안에서 새 버전을 알 수 없다. 이런 사용자에게는 한 번만 직접 설치하도록 안내한다.
+
+> pokeailday.com이 열리지 않는 네트워크라면 https://github.com/char-labs/PokeAIlday-downloads/releases/latest 또는 https://pokeailday.vercel.app/#download 에서 최신 DMG를 받아 설치해 주세요. 기존 모험은 그대로 이어집니다. 이 버전부터는 pokeailday.com이 막혀 있어도 앱 안에서 업데이트 알림을 받을 수 있습니다.
 
 | 설정 | 값 |
 | --- | --- |

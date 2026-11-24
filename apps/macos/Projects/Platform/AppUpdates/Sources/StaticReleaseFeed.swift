@@ -44,15 +44,38 @@ struct StaticReleaseFeed: Decodable, Equatable {
 }
 
 extension AppUpdateCoordinator {
-    public static func staticFeedFetch(url feedURL: URL) -> (AppUpdateIdentity) async throws -> AppUpdatePolicy {
+    public typealias FeedLoader = @Sendable (URLRequest) async throws -> (Data, URLResponse)
+
+    /// Reads `feedURL`, then the same path on `fallbackHost` when the first host fails or answers with something that
+    /// is not the feed (some networks block pokeailday.com but not pokeailday.vercel.app).
+    public static func staticFeedFetch(url feedURL: URL, fallbackHost: String? = nil,
+                                       load: @escaping FeedLoader = { try await URLSession.shared.data(for: $0) })
+        -> (AppUpdateIdentity) async throws -> AppUpdatePolicy {
         { identity in
-            guard feedURL.scheme == "https", feedURL.host != nil, feedURL.user == nil else { throw AppUpdateFailure.invalidResponse }
-            var request = URLRequest(url: feedURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-            request.httpShouldHandleCookies = false
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw AppUpdateFailure.invalidResponse }
-            let feed = try JSONDecoder().decode(StaticReleaseFeed.self, from: data)
-            return try feed.policy(feedURL: feedURL, identity: identity, language: L10n.language)
+            do { return try await fetchFeed(feedURL, identity: identity, load: load) } catch {
+                guard let fallback = feedURL.onHost(fallbackHost) else { throw error }
+                return try await fetchFeed(fallback, identity: identity, load: load)
+            }
         }
+    }
+
+    private static func fetchFeed(_ feedURL: URL, identity: AppUpdateIdentity, load: FeedLoader) async throws -> AppUpdatePolicy {
+        guard feedURL.scheme == "https", feedURL.host != nil, feedURL.user == nil else { throw AppUpdateFailure.invalidResponse }
+        var request = URLRequest(url: feedURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        request.httpShouldHandleCookies = false
+        let (data, response) = try await load(request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw AppUpdateFailure.invalidResponse }
+        let feed = try JSONDecoder().decode(StaticReleaseFeed.self, from: data)
+        return try feed.policy(feedURL: feedURL, identity: identity, language: L10n.language)
+    }
+}
+
+extension URL {
+    /// The same URL on another host, or `nil` when there is no different host to try.
+    func onHost(_ host: String?) -> URL? {
+        guard let host, !host.isEmpty, host != self.host,
+              var components = URLComponents(url: self, resolvingAgainstBaseURL: false) else { return nil }
+        components.host = host; components.port = nil
+        return components.url
     }
 }

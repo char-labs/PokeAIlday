@@ -40,7 +40,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private static func updateFetch() -> (AppUpdateIdentity) async throws -> AppUpdatePolicy {
         if let feed = (Bundle.main.object(forInfoDictionaryKey: "PokeAIldayReleaseFeedURL") as? String).flatMap(URL.init(string:)),
            feed.scheme == "https" {
-            return AppUpdateCoordinator.staticFeedFetch(url: feed)
+            return AppUpdateCoordinator.staticFeedFetch(url: feed, fallbackHost: AppUpdateConfiguration.load().fallbackHost)
         }
         return AppUpdateCoordinator.networkFetch(
             baseURL: URL(string: Bundle.main.object(forInfoDictionaryKey: "PokeAIldayAPIBaseURL") as? String ?? "https://api.pokeailday.example")!)

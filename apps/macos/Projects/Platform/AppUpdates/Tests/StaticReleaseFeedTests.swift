@@ -68,6 +68,56 @@ struct StaticReleaseFeedTests {
         #expect(throws: AppUpdateFailure.self) { try configuration.validate(unsigned, identity: identity) }
     }
 
+    private let primary = URL(string: "https://pokeailday.com/releases/latest.json")!
+    private let feedJSON = Data(#"{"version":"0.1.1","build":2,"downloadPage":{"ko":"https://pokeailday.vercel.app/#download"},"notes":{"ko":"새 기능"}}"#.utf8)
+
+    /// Answers per host and records which hosts were asked.
+    private final class Hosts: @unchecked Sendable {
+        var asked: [String] = []
+        let answers: [String: Result<(Int, Data), Error>]
+        init(_ answers: [String: Result<(Int, Data), Error>]) { self.answers = answers }
+        func load(_ request: URLRequest) throws -> (Data, URLResponse) {
+            let host = request.url!.host!; asked.append(host)
+            let (status, data) = try answers[host, default: .failure(URLError(.cannotFindHost))].get()
+            return (data, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+        }
+    }
+
+    @Test func aBlockedPrimaryHostFallsBackToTheSameFeedOnTheFallbackHost() async throws {
+        let blockPage = Data("<html>접속이 차단되었습니다</html>".utf8)
+        for blocked in [Result<(Int, Data), Error>.failure(URLError(.timedOut)), .success((200, blockPage)), .success((403, blockPage))] {
+            let hosts = Hosts(["pokeailday.com": blocked, "pokeailday.vercel.app": .success((200, feedJSON))])
+            let policy = try await AppUpdateCoordinator.staticFeedFetch(url: primary, fallbackHost: "pokeailday.vercel.app",
+                                                                        load: { try hosts.load($0) })(identity)
+            #expect(hosts.asked == ["pokeailday.com", "pokeailday.vercel.app"])
+            #expect(policy.targetRelease?.downloadPageURL?.host == "pokeailday.vercel.app")
+        }
+    }
+
+    @Test func aReachablePrimaryHostIsTheOnlyRequest() async throws {
+        let hosts = Hosts(["pokeailday.com": .success((200, feedJSON))])
+        let policy = try await AppUpdateCoordinator.staticFeedFetch(url: primary, fallbackHost: "pokeailday.vercel.app",
+                                                                    load: { try hosts.load($0) })(identity)
+        #expect(hosts.asked == ["pokeailday.com"])
+        #expect(policy.targetRelease?.downloadPageURL?.host == "pokeailday.com")
+        let alone = Hosts([:])
+        await #expect(throws: URLError.self) {
+            try await AppUpdateCoordinator.staticFeedFetch(url: primary, load: { try alone.load($0) })(identity)
+        }
+        #expect(alone.asked == ["pokeailday.com"])
+    }
+
+    @Test func sparkleUsesTheFallbackAppcastOnlyWhenTheReleaseCameFromThere() {
+        let configuration = AppUpdateConfiguration(enabled: true, feedURL: URL(string: "https://pokeailday.com/releases/appcast.xml"),
+            publicKey: "", artifactHosts: ["github.com"], fallbackHost: "pokeailday.vercel.app")
+        #expect(configuration.appcastURL(forPageHost: "pokeailday.vercel.app")?.absoluteString
+            == "https://pokeailday.vercel.app/releases/appcast.xml")
+        #expect(configuration.appcastURL(forPageHost: "pokeailday.com") == nil)
+        #expect(configuration.appcastURL(forPageHost: "evil.example") == nil)
+        #expect(AppUpdateConfiguration(enabled: true, feedURL: configuration.feedURL, publicKey: "", artifactHosts: ["github.com"])
+            .appcastURL(forPageHost: "pokeailday.vercel.app") == nil)
+    }
+
     @Test func bundledWebFeedParsesAndMatchesTheShippedRelease() throws {
         let relative = "apps/web/public/releases/latest.json"
         var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
