@@ -45,18 +45,61 @@ struct RecoveryItemConfirmationTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try png.write(to: directory.appendingPathComponent("recovery-item-confirmation.png"))
     }
+
+    /// Report 2026-11-24: after a Paralyze Heal the party screen asked "Use on which Pokémon?" again with none left.
+    @Test func fieldStatusCureShowsTheResultThenReturnsToTheBag() throws {
+        var party = [try HGSSBattleFixture.pokemon("Gyarados", level: 33, moves: ["Bite"])]
+        party[0].status = .paralysis
+        let store = try FakeRecoveryStore(party: party, item: .paralyzeHeal)
+        var uses = 0, returns = 0
+        let view = RecoveryItemPanel(store: store, item: .paralyzeHeal, selectedPokemonID: .constant(party[0].id),
+            sprite: { _ in Color.clear }, onBack: { returns += 1 }, onUse: { id, _ in
+                uses += 1
+                store.recoveryMessage = "used"
+                store.game = store.game.curing(id)
+            }, pending: (party[0].id, nil))
+        let host = NSHostingView(rootView: view)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        func settle() { host.layoutSubtreeIfNeeded(); RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }
+        func pressEnter() throws {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "",
+                charactersIgnoringModifiers: "", isARepeat: false, keyCode: 36))
+            #expect(GameKeyboardRouter.shared.route(event, in: window))
+            settle()
+        }
+        settle()
+        try pressEnter() // YES
+        #expect(uses == 1 && returns == 0)
+        try pressEnter() // Dismiss the result message.
+        #expect(uses == 1 && returns == 1)
+    }
+}
+
+private extension TrainerGame {
+    func curing(_ id: UUID) -> TrainerGame {
+        var party = pokemon
+        for index in party.indices where party[index].id == id { party[index].status = nil }
+        var json = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(self)) as! [String: Any]
+        json["pokemon"] = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(party))
+        return try! JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+    }
 }
 
 @Observable
 private final class FakeRecoveryStore: TokenUsageViewState {
-    let game: TrainerGame
+    var game: TrainerGame
     let recoveryOptions: RecoveryItemOptions?
+    var recoveryMessage: String?
     init(party: [GamePokemon], item: InventoryItem) throws {
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(TrainerGame())) as? [String: Any])
         json["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(party))
         game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
         recoveryOptions = RecoveryItemOptions(item: item.rawValue, saveVersion: 0,
-            targets: party.map { RecoveryTargetOption(pokemonId: $0.id, canUse: $0.hp < $0.maxHP, reason: nil, moves: []) })
+            targets: party.map { RecoveryTargetOption(pokemonId: $0.id, canUse: $0.hp < $0.maxHP || $0.status != nil, reason: nil, moves: []) })
     }
     var localBattleSteps: [LocalBattleStep] { [] }
     var online: (any OnlineViewState)? { nil }
@@ -85,7 +128,6 @@ private final class FakeRecoveryStore: TokenUsageViewState {
     var serverStoreOffers: [StoreOffer] { [] }
     var gameCommandInFlight: Bool { false }
     var isLoadingRecoveryOptions: Bool { false }
-    var recoveryMessage: String? { nil }
     var gymEntranceOpponentID: UUID? { nil }
     func acknowledgeGymEntrance(_ id: UUID) {}
     var battleFeedback: String? { nil }

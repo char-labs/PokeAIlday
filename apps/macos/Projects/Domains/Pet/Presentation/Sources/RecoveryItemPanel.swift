@@ -21,6 +21,9 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
     /// Target waiting for YES/NO. HGSS uses the item at once; the app asks first (2026-11-23).
     @State var pending: (id: UUID, slot: Int?)?
     @State private var confirmCursor = 0
+    /// Set when a field use was sent; the result message then waits for input and returns to the bag,
+    /// as HGSS does (`PartyMenu_ItemUseFunc_WaitTextPrinterThenExit`).
+    @State private var usedInField = false
 
     var body: some View {
         Group {
@@ -224,6 +227,7 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
 
     private func apply(_ id: UUID, _ slot: Int?) {
         guard !animating, canUse(id, slot) else { return }
+        usedInField = store.game.battle == nil
         onUse(id, slot)
     }
 
@@ -235,7 +239,12 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
             guard let old = before.first(where: { $0.id == pet.id }) else { return false }
             return old.hp != pet.hp || old.moves.map(\.pp) != pet.moves.map(\.pp)
         }
-        guard healthChanged else { displayed = target; return }
+        guard healthChanged else {
+            displayed = target
+            // Status cures and PP Up change no HP or PP, so there is nothing to animate first.
+            if usedInField { await showResult() }
+            return
+        }
         animating = true
         defer { animating = false }
         for tick in 0...24 {
@@ -252,7 +261,14 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
             }
             do { try await Task.sleep(for: .milliseconds(25)) } catch { return }
         }
+        await showResult()
+    }
+
+    @MainActor private func showResult() async {
         message = store.recoveryMessage
         await store.loadRecoveryOptions(for: item)
+        guard usedInField else { return }
+        usedInField = false
+        onNextInput = { onNextInput = nil; onBack() }
     }
 }
