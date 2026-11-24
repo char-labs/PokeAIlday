@@ -6,6 +6,8 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [2026-11-24-early-wild-level-easing.md](2026-11-24-early-wild-level-easing.md) — Implemented — 2026-11-24 사용자 요청: 파티·박스에 Lv.25 이상이 없으면 야생 출현 레벨 범위를 1 낮춘다.
+
 - [그린과 레드의 로컬 트레이너전](2026-11-24-green-red-trainer-battles.md) — 배지 8개 이후 양쪽 독립 도전, HGSS 고정 파티와 기술. 도전 UI 후속.
 
 - [마스터볼 보상과 포획](2026-11-24-master-ball-reward.md) — 여덟 번째 관장 선물과 기존 사용자 상점 안내.

@@ -3,6 +3,9 @@ import Foundation
 // MARK: - PC storage (spec 2026-11-15-pc-storage)
 
 extension TrainerGame {
+    /// Highest level among the party and the PC boxes; 0 with no Pokémon.
+    var highestOwnedLevel: Int { (pokemon + storage.allPokemon).lazy.map { $0.progression.profile.level }.max() ?? 0 }
+
     public func pokemon(at location: StorageLocation) -> GamePokemon? {
         switch location {
         case .party(let index): pokemon.indices.contains(index) ? pokemon[index] : nil

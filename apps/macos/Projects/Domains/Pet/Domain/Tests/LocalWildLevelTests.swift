@@ -17,8 +17,10 @@ struct LocalWildLevelTests {
     @Test func newEncountersUseTheLowerMedianWindowAndKeepSpeciesFloors() throws {
         for levels in [[1], [5], [20], [100], [5, 20, 90], [5, 19, 21, 90]] {
             let sorted = levels.sorted()
-            let median = sorted.count.isMultiple(of: 2)
-                ? (sorted[sorted.count / 2 - 1] + sorted[sorted.count / 2]) / 2 : sorted[sorted.count / 2]
+            // Below Lv.25 everywhere, the whole window sits one level lower.
+            let median = (sorted.count.isMultiple(of: 2)
+                ? (sorted[sorted.count / 2 - 1] + sorted[sorted.count / 2]) / 2 : sorted[sorted.count / 2])
+                - (sorted.last! >= 25 ? 0 : 1)
             var observed = Set<Int>()
             for seed in UInt64(1)...100 {
                 var game = try readyGame(levels: levels)
@@ -32,8 +34,21 @@ struct LocalWildLevelTests {
                 #expect(level <= max(floor, min(100, max(2, median + 1))))
                 observed.insert(level)
             }
-            if median == 20 { #expect(observed == Set(18...21)) }
+            if levels == [20] { #expect(observed == Set(17...20)) }
+            if levels == [5, 20, 90] { #expect(observed == Set(18...21)) }
         }
+    }
+
+    @Test func aLevel25PokemonInAPCBoxKeepsTheRegularWindow() throws {
+        var observed = Set<Int>()
+        for seed in UInt64(1)...100 {
+            var game = try readyGame(levels: [20, 25])
+            let depositError = game.deposit(partyIndex: 1, toBox: 0)
+            let created = game.createLocalEncounter(now: Date(timeIntervalSince1970: 1_000_000), seed: seed)
+            #expect(depositError == nil && created)
+            observed.insert(try #require(game.pendingEncounter?.pokemon.progression.profile.level))
+        }
+        #expect(observed.min() == 18 && observed.max() == 21)
     }
 
     @Test func aPendingEncounterIsNotRegenerated() throws {

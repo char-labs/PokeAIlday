@@ -22,9 +22,7 @@ public struct StoreOffer: Equatable, Sendable, Identifiable {
     }
 
     public func isUnlocked(in game: TrainerGame) -> Bool {
-        let level = usesOwnedPokemonLevel
-            ? (game.pokemon + game.storage.allPokemon).lazy.map { $0.progression.profile.level }.max() ?? 0
-            : game.active?.progression.profile.level ?? 0
+        let level = usesOwnedPokemonLevel ? game.highestOwnedLevel : game.active?.progression.profile.level ?? 0
         return isUnlocked(badgeTier: game.gymBadgeTier, petLevel: level)
     }
 }
