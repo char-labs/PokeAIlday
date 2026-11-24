@@ -40,6 +40,9 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     }
     public internal(set) var inventory = Inventory(stacks: [.pokeBall: 5, .potion: 2, .ether: 1])
     var hasAnnouncedEvolutionStones = false
+    /// Raw values of the special trainers the player has started a battle with, and has beaten.
+    public internal(set) var metSpecialTrainers: [String] = []
+    public internal(set) var defeatedSpecialTrainers: [String] = []
     public internal(set) var earnedGymBadges: [EarnedGymBadge] = []
     public internal(set) var gymProgress: GymProgress?
     public internal(set) var caughtSpecies: [Int] = []

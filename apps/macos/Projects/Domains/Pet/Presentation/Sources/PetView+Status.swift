@@ -13,6 +13,7 @@ extension PetView {
         switch item {
         case .battle: return menuAttention.battleBadge.map { [$0] } ?? []
         case .party: return menuAttention.pokemonBadges
+        case .badges: return store.game.hasNewSpecialTrainer ? [L10n.t("새 보스")] : []
         default: return []
         }
     }

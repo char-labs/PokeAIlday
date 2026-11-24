@@ -13,6 +13,7 @@ extension TrainerGame {
         case storage
         case nicknameOfferID
         case hasAnnouncedEvolutionStones
+        case metSpecialTrainers, defeatedSpecialTrainers
         case trainer, adventureStartedAt
         case unsettledTrade, recentTradeIDs, blockedTraders
     }
@@ -50,6 +51,8 @@ extension TrainerGame {
             .ether: legacyEthers,
         ])
         hasAnnouncedEvolutionStones = try values.decodeIfPresent(Bool.self, forKey: .hasAnnouncedEvolutionStones) ?? false
+        metSpecialTrainers = try values.decodeIfPresent([String].self, forKey: .metSpecialTrainers) ?? []
+        defeatedSpecialTrainers = try values.decodeIfPresent([String].self, forKey: .defeatedSpecialTrainers) ?? []
         earnedGymBadges = try values.decodeIfPresent([EarnedGymBadge].self, forKey: .earnedGymBadges) ?? []
         gymProgress = try values.decodeIfPresent(GymProgress.self, forKey: .gymProgress)
         caughtSpecies = try values.decodeIfPresent([Int].self, forKey: .caughtSpecies) ?? []
@@ -109,6 +112,8 @@ extension TrainerGame {
         try values.encode(money, forKey: .money)
         try values.encode(inventory, forKey: .inventory)
         if hasAnnouncedEvolutionStones { try values.encode(true, forKey: .hasAnnouncedEvolutionStones) }
+        if !metSpecialTrainers.isEmpty { try values.encode(metSpecialTrainers, forKey: .metSpecialTrainers) }
+        if !defeatedSpecialTrainers.isEmpty { try values.encode(defeatedSpecialTrainers, forKey: .defeatedSpecialTrainers) }
         try values.encode(earnedGymBadges, forKey: .earnedGymBadges)
         try values.encodeIfPresent(gymProgress, forKey: .gymProgress)
         try values.encode(caughtSpecies, forKey: .caughtSpecies)

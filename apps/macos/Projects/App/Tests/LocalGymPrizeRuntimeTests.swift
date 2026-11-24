@@ -94,7 +94,8 @@ struct LocalGymPrizeRuntimeTests {
             notificationTransport: GymPrizeNotificationTransport(), reader: reader)
         store.useMove(at: 0)
         let pages = store.localBattleSteps.filter { !$0.fadesBattleOut }.map(\.message)
-        #expect(Array(pages.suffix(2)) == ["비주기: 여덟 배지를 모두 모았군. 이 마스터볼을 받아라.", "마스터볼을 얻었다!"])
+        #expect(Array(pages.suffix(3)) == ["비주기: 여덟 배지를 모두 모았군. 이 마스터볼을 받아라.", "마스터볼을 얻었다!",
+                                           "어딘가에 무시무시하게 강한 트레이너가 나타났다는 소문이 들린다…"])
         let saved = try #require(try LocalGameSaveStore(url: url).load()?.snapshot.game)
         #expect(saved.gymBadgeTier == 8 && saved.inventory.quantity(of: .masterBall) == 1)
     }
@@ -111,6 +112,8 @@ struct LocalGymPrizeRuntimeTests {
             var fields = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
             fields["earnedGymBadges"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(
                 GymBadge.allCases.map { EarnedGymBadge(badge: $0, earnedAt: .distantPast) }))
+            // Red appears only after Green has been beaten.
+            if trainer == .red { fields["defeatedSpecialTrainers"] = [SpecialTrainer.green.rawValue] }
             let save = LocalGameSaveStore(url: url)
             try save.save(JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: fields)))
             let reader = LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex"))

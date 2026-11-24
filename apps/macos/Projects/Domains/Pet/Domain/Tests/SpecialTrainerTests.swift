@@ -66,19 +66,78 @@ struct SpecialTrainerTests {
         #expect(lapras.hp == lapras.maxHP)
     }
 
-    private func game(badges: Int = 8) -> TrainerGame {
+    /// `for: .red` records the Green win that reveals Red.
+    private func game(badges: Int = 8, for trainer: SpecialTrainer = .green) -> TrainerGame {
         var game = TrainerGame()
         game.chooseLocalStarter("Squirtle", seed: 7)
         game.earnedGymBadges = GymBadge.allCases.prefix(badges).map { .init(badge: $0, earnedAt: .distantPast) }
+        if trainer == .red { game.defeatedSpecialTrainers = [SpecialTrainer.green.rawValue] }
         return game
+    }
+
+    /// Beats all six with a level 100 lead against opponents at 1 HP.
+    private func win(_ trainer: SpecialTrainer, in game: inout TrainerGame, seed: UInt64 = 1) throws {
+        var lead = try pet("Mewtwo", level: 100, moves: [245])
+        _ = lead.moves[0].applyPPUp()
+        game.pokemon = [lead]
+        game.activeID = lead.id
+        game.performLocalCommand(.startTrainerBattle(trainer), seed: seed)
+        var battle = try #require(game.battle)
+        battle.wild.hp = 1
+        for index in 0..<5 { battle.gym?.remainingOpponents[index].hp = 1 }
+        game.battle = battle
+        for _ in 0..<6 { game.performLocalCommand(.strike(slot: 0)) }
+        #expect(game.battle == nil)
+    }
+
+    @Test func greenAndRedStayHiddenUntilRevealedInOrder() throws {
+        let seven = game(badges: 7)
+        #expect(seven.revealedSpecialTrainers.isEmpty && seven.nextSpecialTrainer == nil && !seven.hasNewSpecialTrainer)
+        var online = game()
+        online.serverAuthority = true
+        #expect(online.revealedSpecialTrainers.isEmpty)
+
+        var game = game()
+        #expect(game.revealedSpecialTrainers == [.green] && game.nextSpecialTrainer == .green && game.hasNewSpecialTrainer)
+        game.performLocalCommand(.startTrainerBattle(.red), seed: 1)
+        #expect(game.battle == nil && game.metSpecialTrainers.isEmpty)
+        game.performLocalCommand(.startTrainerBattle(.green), seed: 1)
+        #expect(game.metSpecialTrainers == ["green"] && !game.hasNewSpecialTrainer)
+        game.performLocalCommand(.forfeitGym)
+        #expect(game.defeatedSpecialTrainers.isEmpty && game.nextSpecialTrainer == .green)
+
+        try win(.green, in: &game)
+        #expect(game.message.contains(L10n.t("그보다 더 강한 누군가가 기다리고 있다는 이야기가 들린다…")))
+        #expect(game.revealedSpecialTrainers == [.green, .red] && game.nextSpecialTrainer == .red && game.hasNewSpecialTrainer)
+        // No rematch until a rematch policy exists.
+        game.performLocalCommand(.startTrainerBattle(.green), seed: 2)
+        #expect(game.battle == nil && game.defeatedSpecialTrainers == ["green"])
+
+        try win(.red, in: &game)
+        #expect(game.nextSpecialTrainer == nil && game.hasDefeated(.red) && !game.hasNewSpecialTrainer)
+        for trainer in SpecialTrainer.allCases {
+            game.performLocalCommand(.startTrainerBattle(trainer), seed: 3)
+            #expect(game.battle == nil)
+        }
+        let resumed = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
+        #expect(resumed.metSpecialTrainers == ["green", "red"] && resumed.defeatedSpecialTrainers == ["green", "red"])
+        let legacy = try JSONSerialization.jsonObject(with: JSONEncoder().encode(TrainerGame())) as? [String: Any]
+        #expect(legacy?["metSpecialTrainers"] == nil && legacy?["defeatedSpecialTrainers"] == nil)
+    }
+
+    @Test func partySizeMatchesTheHiddenParties() {
+        for trainer in SpecialTrainer.allCases {
+            var random = LocalBattleRandom(state: 1)
+            #expect(trainer.party(random: &random).count == trainer.partySize)
+        }
     }
 
     @Test func eightBadgesUnlockBothOriginalTeamsIndependently() throws {
         for trainer in SpecialTrainer.allCases {
-            var locked = game(badges: 7)
+            var locked = game(badges: 7, for: trainer)
             locked.performLocalCommand(.startTrainerBattle(trainer), seed: 1)
             #expect(locked.battle == nil)
-            var game = game()
+            var game = game(for: trainer)
             var opening: [LocalBattleStep] = []
             game.performLocalCommand(.startTrainerBattle(trainer), seed: 1) { opening.append($0) }
             let starts = opening.filter { $0.weather?.phase == .overworldStart }
@@ -110,7 +169,7 @@ struct SpecialTrainerTests {
 
     @Test func allSixOpponentsResolveWithoutIssuingGymRewards() throws {
         for trainer in SpecialTrainer.allCases {
-            var game = game()
+            var game = game(for: trainer)
             var lead = try pet("Mewtwo", level: 100, moves: [245])
             _ = lead.moves[0].applyPPUp()
             game.pokemon = [lead]
@@ -131,7 +190,7 @@ struct SpecialTrainerTests {
             #expect(game.message.contains(trainer.name))
             #expect(game.inventory == inventory && game.earnedGymBadges == badges && game.money == money)
             game.performLocalCommand(.startTrainerBattle(trainer), seed: 2)
-            #expect(game.battle?.gym?.remainingCount == 6)
+            #expect(game.battle == nil)
         }
     }
 }

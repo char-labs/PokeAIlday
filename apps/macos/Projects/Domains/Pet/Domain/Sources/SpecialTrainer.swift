@@ -10,6 +10,9 @@ public enum SpecialTrainer: String, Sendable, CaseIterable {
         }
     }
 
+    /// Shown before the battle, which keeps the party itself a surprise; a test pins it to `party`.
+    public var partySize: Int { 6 }
+
     /// pret/pokeheartgold trainers 261 and 260. Nature and ability slot follow trainer_data.c's
     /// fixed personality. All twelve have difficulty 250 (30 IVs) and maximum friendship.
     func party(random: inout LocalBattleRandom) -> [GamePokemon] {
@@ -41,4 +44,20 @@ public enum SpecialTrainer: String, Sendable, CaseIterable {
                     member("Blastoise", 84, "naive", 2, [411, 308, 59, 430])]
         }
     }
+}
+
+extension TrainerGame {
+    /// Hidden until all eight badges, Red only after beating Green; the online path has no such battle.
+    public var revealedSpecialTrainers: [SpecialTrainer] {
+        guard !serverAuthority, gymBadgeTier == GymBadge.allCases.count else { return [] }
+        return hasDefeated(.green) ? [.green, .red] : [.green]
+    }
+
+    /// The only one that can be started: a beaten trainer has no rematch until a rematch policy is decided.
+    public var nextSpecialTrainer: SpecialTrainer? { revealedSpecialTrainers.first { !hasDefeated($0) } }
+
+    /// A revealed trainer the player has not battled yet.
+    public var hasNewSpecialTrainer: Bool { revealedSpecialTrainers.contains { !metSpecialTrainers.contains($0.rawValue) } }
+
+    public func hasDefeated(_ trainer: SpecialTrainer) -> Bool { defeatedSpecialTrainers.contains(trainer.rawValue) }
 }

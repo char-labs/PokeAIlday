@@ -134,6 +134,8 @@ extension TokenUsageStore {
 
     func startGym(_ badge: GymBadge) { performGameCommand(.startGym(badge)) }
 
+    func startTrainerBattle(_ trainer: SpecialTrainer) { performGameCommand(.startTrainerBattle(trainer)) }
+
     func switchGym(to id: UUID) { performGameCommand(.switchGym(to: id)) }
 
     func forfeitGym() { performGameCommand(.forfeitGym) }

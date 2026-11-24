@@ -378,6 +378,7 @@ extension TrainerGame {
                         inventory.add(.masterBall)
                         message += "\n" + L10n.t("비주기: 여덟 배지를 모두 모았군. 이 마스터볼을 받아라.")
                         message += "\n" + L10n.t("마스터볼을 얻었다!")
+                        if !serverAuthority { message += "\n" + L10n.t("어딘가에 무시무시하게 강한 트레이너가 나타났다는 소문이 들린다…") }
                     }
                     if badge == .rainbow, let notice = takeEvolutionStoneNotice() {
                         message += "\n" + notice
@@ -385,6 +386,10 @@ extension TrainerGame {
                 }
                 if let trainer = SpecialTrainer(rawValue: gym.gymId) {
                     message = L10n.t("{trainer}에게 승리했다!", ["trainer": trainer.name])
+                    if !defeatedSpecialTrainers.contains(trainer.rawValue) {
+                        defeatedSpecialTrainers.append(trainer.rawValue)
+                        if trainer == .green { message += "\n" + L10n.t("그보다 더 강한 누군가가 기다리고 있다는 이야기가 들린다…") }
+                    }
                 }
                 var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? 0)
                 for index in pokemon.indices { LocalAbilityLifecycle.pickup(&pokemon[index], random: &pickupRandom) }

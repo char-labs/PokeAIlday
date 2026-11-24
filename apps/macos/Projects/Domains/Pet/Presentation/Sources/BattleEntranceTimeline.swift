@@ -17,7 +17,8 @@ struct BattleEntranceTimeline {
     var entryCatalog: HGSSPokemonEntry? = .shared
 
     static func challengeMessage(gymId: String, name: String) -> String {
-        if gymId == "red" { return L10n.t("포켓몬 트레이너 {leaderName|이/가} 승부를 걸어왔다!", ["leaderName": name]) }
+        // Green and Red are bosses, not Gym Leaders: both use the Pokémon Trainer class that HGSS gives Red.
+        if SpecialTrainer(rawValue: gymId) != nil { return L10n.t("포켓몬 트레이너 {leaderName|이/가} 승부를 걸어왔다!", ["leaderName": name]) }
         return L10n.t("체육관 관장 {leaderName|이/가} 승부를 걸어왔다!", ["leaderName": name])
     }
 
@@ -132,7 +133,7 @@ struct BattleEntranceTimeline {
             : BattleEntranceTimeline.challengeMessage(gymId: gym.gymId, name: gym.leaderName)
         if tick >= gymSendOut {
             let args: KeyValuePairs<String, String> = ["leaderName": gym.leaderName, "pokemon": PokemonDisplayName.name(of: opponent)]
-            result.message = gym.gymId == "red"
+            result.message = SpecialTrainer(rawValue: gym.gymId) != nil
                 ? L10n.t("포켓몬 트레이너 {leaderName|은/는}\n{pokemon|을/를} 내보냈다!", args)
                 : L10n.t("체육관 관장 {leaderName|은/는}\n{pokemon|을/를} 내보냈다!", args)
         }

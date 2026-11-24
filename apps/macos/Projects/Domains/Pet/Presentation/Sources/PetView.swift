@@ -127,6 +127,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     /// A badge earned in the last gym battle, celebrated once its battle dialogue has finished.
     @State var awardedBadge: GymBadge?
     @State var menuCursor = 0
+    /// The badge case slot under the arrow keys; nil follows the current challenge.
+    @State var badgeSelection: Int?
     /// HGSS party flow: context menu for one Pokémon, then SWITCH target selection and its slide animation.
     @State var partyMenuID: UUID?
     @State var partyMenuCursor = 0
@@ -357,6 +359,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             notificationLearningTarget = learner.id
         }
         menuCursor = PopoverDestination.menuOrder.firstIndex(of: target) ?? 0
+        if target == .badges { badgeSelection = nil }
         selectedRecoveryItem = nil
         showsPartySummary = false
         partyBackSelected = false

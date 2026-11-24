@@ -245,7 +245,14 @@ extension PetView {
     var badgeCaseContent: some View {
         HGSSGymChallengeView(game: store.game, signedIn: store.online == nil || (store.online?.isSignedIn == true),
             busy: store.gameCommandInFlight || (store.online?.hasSyncConflict == true) || store.online?.pvpBattle?.isActive == true,
-            feedback: store.battleFeedback) { badge in
+            feedback: store.battleFeedback,
+            selection: badgeSelection,
+            onSelect: { badgeSelection = $0 },
+            onStartTrainer: { trainer in
+                battleMenu = "main"; battleCursor = 0
+                destination = .battle
+                store.startTrainerBattle(trainer)
+            }) { badge in
                 battleMenu = "main"; battleCursor = 0
                 destination = .battle
                 store.startGym(badge)

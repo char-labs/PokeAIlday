@@ -39,4 +39,18 @@ struct GymBadgeCaseVisualTests {
             }
         }
     }
+
+    @Test func arrowKeysVisitBeatenLeadersAndTheNextChallengeOnly() {
+        var game = TrainerGame()
+        game.chooseStarter("Bulbasaur")
+        for badge in GymBadge.allCases.prefix(4) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        #expect(HGSSGymChallengeView.selectableSlots(for: game) == [0, 1, 2, 3, 4])
+        #expect(HGSSGymChallengeView.slot(nil, game: game) == 4)
+        #expect(HGSSGymChallengeView.slot(6, game: game) == 4) // a locked leader falls back to the next one
+        #expect(GameGridNavigation.move(.up, index: 4, count: 9, columns: 4, selectable: [0, 1, 2, 3, 4]) == 0)
+        for badge in GymBadge.allCases.dropFirst(4) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        let all = HGSSGymChallengeView.selectableSlots(for: game)
+        #expect(all == Array(0...8))
+        #expect(GameGridNavigation.move(.down, index: 5, count: 9, columns: 4, selectable: all) == 8)
+    }
 }

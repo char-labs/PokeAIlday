@@ -64,12 +64,13 @@ extension TrainerGame {
             }
             beginTrainerBattle(id: badge.rawValue, name: badge.leaderName, opponents: opponents, seed: seed, random: random, onStep: onStep)
         case let .startTrainerBattle(trainer):
-            guard gymBadgeTier == GymBadge.allCases.count, battle == nil, pendingEncounter == nil,
+            guard trainer == nextSpecialTrainer, battle == nil, pendingEncounter == nil,
                   pendingCapturedPokemon == nil, active?.hp ?? 0 > 0 else { return }
             var random = LocalBattleRandom(state: seed)
             let opponents = trainer.party(random: &random)
             beginTrainerBattle(id: trainer.rawValue, name: trainer.name, opponents: opponents, seed: seed, random: random,
                                weather: trainer == .red ? .mountSilverHail : nil, onStep: onStep)
+            if battle != nil, !metSpecialTrainers.contains(trainer.rawValue) { metSpecialTrainers.append(trainer.rawValue) }
             if trainer == .red {
                 let hour = Calendar.current.component(.hour, from: now)
                 battle?.gym?.battlefieldPalette = (4..<17).contains(hour) ? 0 : (17..<20).contains(hour) ? 1 : 2

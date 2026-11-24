@@ -8,19 +8,45 @@ struct HGSSGymChallengeView: View {
     let signedIn: Bool
     let busy: Bool
     var feedback: String?
+    /// The keyboard-selected slot (see `slot`); nil follows the current challenge.
+    var selection: Int? = nil
+    var onSelect: (Int) -> Void = { _ in }
+    var onStartTrainer: (SpecialTrainer) -> Void = { _ in }
     let onStart: (GymBadge) -> Void
     @Environment(\.hgssAssetBundle) private var assetBundle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var tier: Int { game.gymBadgeTier }
     private var next: GymBadge? { GymBadge.next(after: tier) }
+    private var slot: Int { Self.slot(selection, game: game) }
+
+    /// Badge slots 0–7 in the 4-column case, then 8 for the card after all eight badges.
+    /// Beaten leaders and the next one can be selected; later leaders stay locked.
+    static func selectableSlots(for game: TrainerGame) -> [Int] {
+        let tier = game.gymBadgeTier
+        return Array(0...min(tier, GymBadge.allCases.count - 1)) + (tier == GymBadge.allCases.count ? [8] : [])
+    }
+
+    static func slot(_ selection: Int?, game: TrainerGame) -> Int {
+        let slots = selectableSlots(for: game)
+        if let selection, slots.contains(selection) { return selection }
+        return slots.last ?? 0
+    }
 
     var body: some View {
         // Tight enough that the leader card and its bottom border fit the panel without scrolling.
         VStack(alignment: .leading, spacing: 4) {
             header
             badgeCase
-            if let next { leaderCard(next) } else { completeCard }
+            if slot < tier {
+                leaderCard(GymBadge.allCases[slot], cleared: true)
+            } else if let next {
+                leaderCard(next, cleared: false)
+            } else if let trainer = game.nextSpecialTrainer {
+                trainerCard(trainer)
+            } else {
+                completeCard
+            }
             if let feedback, !feedback.isEmpty { Text(feedback).font(HGSS.font(14)).foregroundStyle(HGSS.ink) }
             if game.earnedGymBadges.count > tier {
                 Text(L10n.t("이전 배지 기록 보관 중")).font(HGSS.font(12)).foregroundStyle(HGSS.ink)
@@ -65,6 +91,7 @@ struct HGSSGymChallengeView: View {
     private func badgeSlot(_ badge: GymBadge, index: Int, blinkOn: Bool) -> some View {
         let earned = index < tier
         let upcoming = index == tier
+        let selected = index == slot
         let state = earned ? L10n.t("획득") : upcoming ? L10n.t("도전 가능") : L10n.t("잠김, 앞선 관장 승리 필요")
         return VStack(spacing: 3) {
             ZStack {
@@ -76,7 +103,7 @@ struct HGSSGymChallengeView: View {
             }
             .frame(width: 50, height: 38)
             .overlay {
-                if upcoming {
+                if selected {
                     Rectangle().stroke(blinkOn ? HGSS.ballGold : HGSS.ballGold.opacity(0.35), lineWidth: 2)
                 }
             }
@@ -86,6 +113,8 @@ struct HGSSGymChallengeView: View {
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, minHeight: 48)
+        .contentShape(Rectangle())
+        .onTapGesture { if earned || upcoming { onSelect(index) } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(badge.displayName), \(badge.leaderName), \(state)")
         .help("\(badge.displayName) · \(badge.leaderName) · \(state)")
@@ -102,25 +131,62 @@ struct HGSSGymChallengeView: View {
 
     // MARK: Next leader
 
-    private func leaderCard(_ next: GymBadge) -> some View {
+    private func leaderCard(_ badge: GymBadge, cleared: Bool) -> some View {
+        let party = GymLeaderParty.party(for: badge)
+        // The leader's representative: the highest level, the later one on a tie (the ace usually comes last).
+        let top = party.members.map(\.level).max()
+        let opponent = Opponent(
+            portrait: Self.trimmed("leader-\(badge.rawValue)") { HGSSGymLeaderSpriteStore.image(gymId: badge.rawValue, tick: 0, bundle: assetBundle) },
+            name: badge.leaderName, portraitLabel: L10n.t("{leaderName} 관장", ["leaderName": badge.leaderName]),
+            caption: cleared ? L10n.t("이긴 관장") : L10n.t("다음 관장"), title: "\(badge.leaderName) · \(party.city)",
+            count: party.members.count, ace: party.members.last { $0.level == top },
+            prize: L10n.t("상금 ¥{prize}", ["prize": "\(LocalGymPrizePolicy.amount(for: badge))"]), stake: badge,
+            cleared: cleared) { onStart(badge) }
+        return opponentCard(opponent)
+    }
+
+    private func trainerCard(_ trainer: SpecialTrainer) -> some View {
+        // Unknown until the first battle starts: a black silhouette and "???", revealed by the battle entrance.
+        let known = game.metSpecialTrainers.contains(trainer.rawValue)
+        let name = known ? trainer.name : "???"
+        let opponent = Opponent(
+            portrait: Self.trimmed("boss-\(trainer.rawValue)") { HGSSGymLeaderArtwork.image("gym-front-\(trainer.rawValue)-0", bundle: assetBundle) },
+            silhouette: !known,
+            name: name, portraitLabel: name, caption: L10n.t("보스"), title: name,
+            count: trainer.partySize, ace: nil, prize: nil, stake: nil) { onStartTrainer(trainer) }
+        return opponentCard(opponent)
+    }
+
+    private struct Opponent {
+        let portrait: NSImage?
+        var silhouette = false
+        let name: String, portraitLabel: String, caption: String, title: String
+        /// The representative Pokémon; a boss keeps it hidden.
+        let count: Int, ace: GymLeaderParty.Member?
+        let prize: String?
+        let stake: GymBadge?
+        var cleared = false
+        let start: () -> Void
+    }
+
+    private func opponentCard(_ opponent: Opponent) -> some View {
         // The badge silhouette has its own column, so no text can run under it; it is dropped when the text
         // (a longer language, a bigger party) needs that width.
         ViewThatFits(in: .horizontal) {
-            leaderRow(next, showsBadge: true)
-            leaderRow(next, showsBadge: false)
+            opponentRow(opponent, showsBadge: true)
+            opponentRow(opponent, showsBadge: false)
         }
         .padding(6)
         .background(HGSS.paper, in: HGSSFrame(radius: HGSS.Radius.panel))
         .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.slate, lineWidth: 2) }
     }
 
-    private func leaderRow(_ next: GymBadge, showsBadge: Bool) -> some View {
-        let party = GymLeaderParty.party(for: next)
-        let ace = party.members.map(\.level).max() ?? 0
-        return HStack(alignment: .top, spacing: 10) {
+    private func opponentRow(_ opponent: Opponent, showsBadge: Bool) -> some View {
+        HStack(alignment: .top, spacing: 10) {
             Group {
-                if let image = HGSSGymLeaderSpriteStore.image(gymId: next.rawValue, tick: 0, bundle: assetBundle) {
+                if let image = opponent.portrait {
                     Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
+                        .colorMultiply(opponent.silhouette ? .black : .white)
                 } else {
                     Color.clear
                 }
@@ -128,66 +194,99 @@ struct HGSSGymChallengeView: View {
             // 3:4 like the sprite canvas, as tall as the text column beside it.
             .frame(width: 78, height: 104)
             .background(HGSS.aqua.opacity(0.45), in: HGSSFrame(radius: HGSS.Radius.control))
-            .accessibilityLabel(L10n.t("{leaderName} 관장", ["leaderName": next.leaderName]))
+            .accessibilityLabel(opponent.portraitLabel)
             VStack(alignment: .leading, spacing: 3) {
-                Text(L10n.t("다음 관장")).font(HGSS.font(12)).foregroundStyle(HGSS.slate)
-                Text("\(next.leaderName) · \(party.city)").font(HGSS.font(18, bold: true)).lineLimit(1)
-                // The leader's Pokémon stay a surprise until the battle: one closed Poké Ball each, plus the count
-                // and the strongest level so the player can still judge whether they are ready.
+                Text(opponent.caption).font(HGSS.font(12)).foregroundStyle(HGSS.slate)
+                Text(opponent.title).font(HGSS.font(18, bold: true)).lineLimit(1)
+                // The opponent's Pokémon stay a surprise until the battle: one closed Poké Ball each and the count;
+                // a leader's representative below lets the player judge whether they are ready.
                 // Stacked rather than side by side so the column stays narrow enough for the badge beside it.
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 0) {
-                        ForEach(party.members.indices, id: \.self) { _ in
+                        ForEach(0..<opponent.count, id: \.self) { _ in
                             HGSSPartyArtwork(name: "party-ball").frame(width: 16, height: 16)
                         }
                     }
-                    Text(L10n.t("포켓몬 {count}마리 · 최고 Lv.{level}", ["count": "\(party.members.count)", "level": "\(ace)"]))
+                    Text(L10n.t("포켓몬 {count}마리", ["count": "\(opponent.count)"]))
                         .font(HGSS.font(12)).monospacedDigit().foregroundStyle(HGSS.ink).lineLimit(1)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(L10n.t("포켓몬 {count}마리, 최고 레벨 {level}", ["count": "\(party.members.count)", "level": "\(ace)"]))
+                .accessibilityLabel(L10n.t("포켓몬 {count}마리", ["count": "\(opponent.count)"]))
                 Spacer(minLength: 0)
-                activeSummary(ace: ace).lineLimit(1)
+                aceSummary(opponent).lineLimit(1)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if showsBadge {
-                // The badge at stake, unrevealed like its slot in the case above.
-                badgeImage(next).frame(width: 72, height: 72).colorMultiply(Color(white: 0.08)).opacity(0.12)
+            if showsBadge, let stake = opponent.stake {
+                // The badge at stake, unrevealed like its slot in the case above; a won badge shows in colour.
+                badgeImage(stake).frame(width: 72, height: 72)
+                    .colorMultiply(opponent.cleared ? .white : Color(white: 0.08)).opacity(opponent.cleared ? 0.9 : 0.12)
                     .rotationEffect(.degrees(-14)).frame(width: 84, height: 104).accessibilityHidden(true)
             }
             VStack(alignment: .trailing, spacing: 0) {
-                Text(L10n.t("상금 ¥{prize}", ["prize": "\(LocalGymPrizePolicy.amount(for: next))"]))
-                    .font(HGSS.font(12)).monospacedDigit().foregroundStyle(HGSS.ink).fixedSize()
+                if let prize = opponent.prize {
+                    Text(prize).font(HGSS.font(12)).monospacedDigit().foregroundStyle(HGSS.ink).fixedSize()
+                }
                 Spacer(minLength: 0)
-                Button(L10n.t("도전")) { onStart(next) }
-                    .buttonStyle(HGSSButtonStyle(selected: true))
-                    .fixedSize()
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!canChallenge)
-                    .accessibilityLabel(L10n.t("{leaderName}에게 도전", ["leaderName": next.leaderName]))
+                if opponent.cleared {
+                    Text(L10n.t("승리")).font(HGSS.font(16, bold: true)).foregroundStyle(HGSS.ballGold).fixedSize()
+                } else {
+                    Button(L10n.t("도전"), action: opponent.start)
+                        .buttonStyle(HGSSButtonStyle(selected: true))
+                        .fixedSize()
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(!canChallenge)
+                        .accessibilityLabel(L10n.t("{leaderName}에게 도전", ["leaderName": opponent.name]))
+                }
             }
         }
         .frame(height: 104)
     }
 
-    /// Shows why the button is disabled, otherwise how the lead compares to the leader's strongest Pokémon.
-    @ViewBuilder private func activeSummary(ace: Int) -> some View {
-        if !canChallenge {
+    /// Shows why the button is disabled, otherwise the leader's representative Pokémon, in coral when the
+    /// player's lead is below it. A boss shows neither its representative nor a comparison.
+    @ViewBuilder private func aceSummary(_ opponent: Opponent) -> some View {
+        if !opponent.cleared, !canChallenge {
             Text(challengeHint).font(HGSS.font(12)).foregroundStyle(HGSS.coral)
-        } else if let active = game.active {
-            let level = active.progression.profile.level
-            let behind = level < ace
-            Text(L10n.t("대표 {pokemon} Lv.{level}", ["pokemon": PokemonDisplayName.name(of: active), "level": "\(level)"]))
+        } else if let ace = opponent.ace {
+            let behind = !opponent.cleared && (game.active?.progression.profile.level ?? 0) < ace.level
+            Text(L10n.t("대표 {pokemon} Lv.{level}", ["pokemon": PokemonDisplayName.name(for: ace.species), "level": "\(ace.level)"]))
                 .font(HGSS.font(12, bold: behind)).foregroundStyle(behind ? HGSS.coral : HGSS.ink)
-                .help(behind ? L10n.t("관장의 가장 강한 포켓몬보다 레벨이 낮아요.") : "")
+                .help(behind ? L10n.t("내 대표 포켓몬의 레벨이 관장의 대표 포켓몬보다 낮아요.") : "")
         }
+    }
+
+    /// Portraits are trimmed to their opaque pixels so every figure is centred in its frame; source canvases
+    /// place the figure off-centre (HGSS front pictures stand right of centre in a 80×80 cell).
+    @MainActor private static var trimmedCache: [String: NSImage] = [:]
+
+    @MainActor static func trimmed(_ key: String, _ load: () -> NSImage?) -> NSImage? {
+        if let cached = trimmedCache[key] { return cached }
+        guard let image = load(), let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        let width = source.width, height = source.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        guard let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return image }
+        context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
+        var minX = width, minY = height, maxX = -1, maxY = -1
+        for y in 0..<height { for x in 0..<width where pixels[(y * width + x) * 4 + 3] > 0 {
+            minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+        } }
+        // The bitmap's rows run top-down, as `cropping(to:)` expects.
+        guard maxX >= minX, let cropped = source.cropping(to: CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1))
+        else { return image }
+        let result = NSImage(cgImage: cropped, size: NSSize(width: cropped.width, height: cropped.height))
+        trimmedCache[key] = result
+        return result
     }
 
     private var completeCard: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(L10n.t("관동 배지 완성!")).font(HGSS.font(18, bold: true))
-            Text(L10n.t("관동의 관장 8명을 모두 이겼어요.")).font(HGSS.font(14)).foregroundStyle(HGSS.ink)
+            let conquered = game.hasDefeated(.red)
+            Text(conquered ? L10n.t("관동 정복!") : L10n.t("관동 배지 완성!")).font(HGSS.font(18, bold: true))
+            Text(conquered ? L10n.t("관장 8명과 그린, 레드를 모두 이겼어요.") : L10n.t("관동의 관장 8명을 모두 이겼어요."))
+                .font(HGSS.font(14)).foregroundStyle(HGSS.ink)
             HStack(spacing: 0) {
                 ForEach(GymBadge.allCases) { badge in
                     Group {

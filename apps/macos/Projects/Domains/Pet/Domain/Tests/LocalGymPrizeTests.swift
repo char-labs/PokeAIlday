@@ -48,7 +48,9 @@ struct LocalGymPrizeTests {
             let shopNotice = L10n.t("이제 프렌들리숍에서 진화의 돌을 살 수 있어요.")
             #expect(game.message.split(separator: "\n").contains(Substring(shopNotice)) == (badge == .rainbow))
             #expect(game.inventory.quantity(of: .masterBall) == (badge == .earth ? 1 : 0))
-            #expect(game.message.hasSuffix(L10n.t("마스터볼을 얻었다!")) == (badge == .earth))
+            #expect(game.message.contains(L10n.t("마스터볼을 얻었다!")) == (badge == .earth))
+            // The eighth badge ends with the rumour that reveals Green; nothing hints at it before.
+            #expect(game.message.hasSuffix(L10n.t("어딘가에 무시무시하게 강한 트레이너가 나타났다는 소문이 들린다…")) == (badge == .earth))
             let committed = game
             game.performLocalCommand(.strike(slot: 0))
             #expect(game == committed)

@@ -225,4 +225,13 @@ struct BattleEntranceTimelineTests {
         #expect(cutIn.frame(at: 134).white == 1 && !cutIn.frame(at: 134).mugshotDark && cutIn.frame(at: 134).nameVisible)
         #expect(cutIn.frame(at: 194).white == 0 && cutIn.frame(at: 226).white == 1)
     }
+
+    @Test func bossesAreIntroducedAsPokemonTrainersNotGymLeaders() {
+        L10n.with(.korean) {
+            for trainer in SpecialTrainer.allCases {
+                #expect(BattleEntranceTimeline.challengeMessage(gymId: trainer.rawValue, name: trainer.name).hasPrefix("포켓몬 트레이너 "))
+            }
+            #expect(BattleEntranceTimeline.challengeMessage(gymId: "boulder", name: "웅") == "체육관 관장 웅이 승부를 걸어왔다!")
+        }
+    }
 }
