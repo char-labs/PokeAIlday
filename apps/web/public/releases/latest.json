@@ -1,18 +1,18 @@
 {
-  "version": "0.2.9",
-  "build": 31,
+  "version": "0.2.10",
+  "build": 32,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "배틀이 원작처럼 시작돼요. 트레이너가 몬스터볼을 던지고, 체육관에서는 관장 컷인이 나와요. 근처 교환에서 규칙에 맞지 않는 포켓몬은 받지 않고, 그런 포켓몬을 보낸 트레이너는 차단해요. 회복 도구를 쓰기 전에 한 번 더 물어봐요. 기술 이름을 하트골드 한국판 이름으로 바꿨어요.",
-    "en": "Battles now open as in the original: your Trainer throws the Poké Ball, and Gyms show the Leader's cut-in. Nearby trades now refuse Pokémon that break the rules and block the Trainer who offered them. The app now asks before using a recovery item. Korean move names now follow the HeartGold release."
+    "ko": "pokeailday.com이 막힌 네트워크에서도 업데이트 알림을 받을 수 있어요.",
+    "en": "Update alerts now reach you on networks that block pokeailday.com."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.9/pokeAIlday.dmg",
-    "bytes": 25639018,
-    "sha256": "eee908dcb090af1cbf019e9057cb77ca96982a462dc571e1ba5ced7be6910561",
-    "edSignature": "hVJ9Esjuj6ReUFR1FKHzAfZ4x8qYefjypOepEFn/ICQRm1ZnP+MYsPK55FZw4jcTNBR2TAdqGV2tBz9d4MvzAQ=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.10/pokeAIlday.dmg",
+    "bytes": 25654849,
+    "sha256": "3a52a5db79c05fe7a16707a2890c27945e04f371ed699c1b5193599f9ec2029e",
+    "edSignature": "MLTg1oKf84gCbljShnHM8ddWSfnmLZQPXfto98tgtn7UvOJUd22NiTTVPLDboTO+r6ADYV5c4luS07sbWPIABg=="
   }
 }
