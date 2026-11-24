@@ -142,10 +142,23 @@ extension TrainerGame {
             }
             battle = current; finishLocalTurn(now: now, onStep: onStep)
         case let .capture(value):
-            guard var current = battle, current.gym == nil, current.wild.hp > 0, !current.awaitsPlayerSwitch,
+            guard var current = battle, current.wild.hp > 0, !current.awaitsPlayerSwitch,
                   value.category == .balls,
                   let index = pokemon.firstIndex(where: { $0.id == activeID && $0.hp > 0 }),
-                  !requiresRosterCapacityResolution(), canStoreCapture, inventory.consume(value) else { return }
+                  inventory.quantity(of: value) > 0 else { return }
+            if let gym = current.gym {
+                onStep(.init(player: pokemon[index], opponent: current.wild, message: CaptureDialogue.use(value),
+                             gymID: gym.gymId, capture: .init(deflectedBall: value, initialPartyCount: pokemon.count)))
+                for page in [L10n.t("트레이너가 볼을 튕겨내 버렸다!"), L10n.t("남의 것에 손대면 도둑!")] {
+                    onStep(.init(player: pokemon[index], opponent: current.wild, message: page, gymID: gym.gymId))
+                }
+                prepareLocalBattleContext(&current)
+                LocalCombat.opponentTurn(player: &pokemon[index], battle: &current, onStep: onStep)
+                battle = current
+                finishLocalTurn(now: now, onStep: onStep)
+                return
+            }
+            guard !requiresRosterCapacityResolution(), canStoreCapture, inventory.consume(value) else { return }
             current.captureAttempts += 1
             let result = CapturePolicy.resolve(currentHP: current.wild.hp, maxHP: current.wild.maxHP,
                 baseCatchRate: current.wild.baseCatchRate, ball: value, status: current.wild.status,

@@ -12,6 +12,7 @@ extension TrainerGame {
         case analyticsProfile, analyticsMilestones, starterPokemonID, encounterDesktopUnits, dailyTokenGrowth, tokenGrowthWindows
         case storage
         case nicknameOfferID
+        case hasAnnouncedEvolutionStones
         case trainer, adventureStartedAt
         case unsettledTrade, recentTradeIDs, blockedTraders
     }
@@ -48,6 +49,7 @@ extension TrainerGame {
             .potion: legacyPotions,
             .ether: legacyEthers,
         ])
+        hasAnnouncedEvolutionStones = try values.decodeIfPresent(Bool.self, forKey: .hasAnnouncedEvolutionStones) ?? false
         earnedGymBadges = try values.decodeIfPresent([EarnedGymBadge].self, forKey: .earnedGymBadges) ?? []
         gymProgress = try values.decodeIfPresent(GymProgress.self, forKey: .gymProgress)
         caughtSpecies = try values.decodeIfPresent([Int].self, forKey: .caughtSpecies) ?? []
@@ -106,6 +108,7 @@ extension TrainerGame {
         try values.encodeIfPresent(activeID, forKey: .activeID)
         try values.encode(money, forKey: .money)
         try values.encode(inventory, forKey: .inventory)
+        if hasAnnouncedEvolutionStones { try values.encode(true, forKey: .hasAnnouncedEvolutionStones) }
         try values.encode(earnedGymBadges, forKey: .earnedGymBadges)
         try values.encodeIfPresent(gymProgress, forKey: .gymProgress)
         try values.encode(caughtSpecies, forKey: .caughtSpecies)

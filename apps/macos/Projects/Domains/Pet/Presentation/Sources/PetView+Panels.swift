@@ -295,7 +295,7 @@ extension PetView {
             store.purchase(item, quantity: quantity)
             shopNotice = store.connectionIssue ?? store.game.message
         }
-        .onAppear { shopNotice = nil }
+        .onAppear { shopNotice = store.takeEvolutionStoneShopNotice() }
         .onChange(of: storeCategory) { _, _ in shopNotice = nil }
         .accessibilityLabel(L10n.t("프렌들리숍, 보유 금액 {money}엔", ["money": "\(store.game.money)"]))
     }

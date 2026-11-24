@@ -67,7 +67,8 @@ struct HGSSShopScreen: View {
                 confirmation
                 dialogue(prompt)
             case .message(let text):
-                chosen(background: "shop-confirm")
+                if selected == nil { list.disabled(true).accessibilityHidden(true) }
+                else { chosen(background: "shop-confirm") }
                 dialogue(text)
                 Button(action: onBack) { Color.clear.frame(width: 512, height: 384).contentShape(Rectangle()) }
                     .buttonStyle(.plain).accessibilityLabel(L10n.t("확인"))

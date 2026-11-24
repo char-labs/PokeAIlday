@@ -58,7 +58,7 @@ struct HGSSItemBrowser: View {
     var body: some View {
         Group {
             if usesShopArtwork, let money {
-                HGSSShopScreen(mode: shopMode, money: money, visible: visible, selected: selected,
+                HGSSShopScreen(mode: shopMode, money: money, visible: visible, selected: openingNotice == nil ? selected : nil,
                     returnSelected: returnSelected, page: currentPage, pageCount: pageCount, quantity: quantity,
                     prompt: selected.map(shopPrompt) ?? "", productDescription: shopProductDescription,
                     confirmYes: quantityMaximum != nil ? confirmYes : actionNavigation.index == 1,
@@ -166,7 +166,10 @@ struct HGSSItemBrowser: View {
         .overlay(alignment: .bottom) {
             if actionVisible {
               VStack(alignment: .leading, spacing: HGSS.Metrics.gap) {
-                if let selected {
+                if let openingNotice {
+                    Text(openingNotice).hgssDialogue()
+                    Button(L10n.t("확인"), action: dismissAction).buttonStyle(HGSSButtonStyle(selected: true))
+                } else if let selected {
                     HStack {
                         itemIcon(selected.item)
                         Text(selected.item.displayName).hgssDialogue()
@@ -247,6 +250,8 @@ struct HGSSItemBrowser: View {
         actionNavigation.reset(hasAction: true)
     }
 
+    private var openingNotice: String? { money != nil && !showsAction ? activeNotice : nil }
+
     private var activeNotice: String? { notice == dismissNotice ? nil : notice }
 
     private var actionVisible: Bool { showsAction || (money != nil && entries.isEmpty) || activeNotice != nil }
@@ -263,8 +268,13 @@ struct HGSSItemBrowser: View {
         return true
     }
 
+    private var isShopMessage: Bool {
+        if case .message = shopMode { return true }
+        return false
+    }
+
     private func handleKey(_ key: GameKey) -> Bool {
-        if usesShopArtwork, case .message = shopMode {
+        if openingNotice != nil || (usesShopArtwork && isShopMessage) {
             // The original dialogue closes on A, B or a touch.
             switch key {
             case .help: return false
@@ -714,7 +724,7 @@ extension InventoryItem {
 
     var hgssSpriteName: String {
         let names: [InventoryItem: String] = [
-            .pokeBall: "poke-ball", .greatBall: "great-ball", .ultraBall: "ultra-ball",
+            .pokeBall: "poke-ball", .greatBall: "great-ball", .ultraBall: "ultra-ball", .masterBall: "master-ball",
             .potion: "potion", .superPotion: "super-potion", .hyperPotion: "hyper-potion", .maxPotion: "max-potion",
             .antidote: "antidote", .burnHeal: "burn-heal", .iceHeal: "ice-heal", .awakening: "awakening",
             .paralyzeHeal: "paralyze-heal", .fullHeal: "full-heal", .ether: "ether", .maxEther: "max-ether", .ppUp: "pp-up", .revive: "revive", .revivalHerb: "revival-herb",

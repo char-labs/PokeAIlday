@@ -2,7 +2,7 @@ import AppKit
 import PetDomain
 import SwiftUI
 
-/// Original NCGR/NCLR/NCER cell, two screen pixels per DS pixel.
+/// A capture animation cell, rendered at two screen pixels per sprite pixel.
 struct HGSSBattleBallSprite: View {
     let ball: InventoryItem
     let cell: Int

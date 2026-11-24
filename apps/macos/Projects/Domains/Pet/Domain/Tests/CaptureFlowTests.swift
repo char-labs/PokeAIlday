@@ -75,6 +75,20 @@ struct CaptureFlowTests {
         #expect(game.battle == nil)
     }
 
+    @Test func masterBallGuaranteesCaptureAtFullHPAndIsConsumedOnce() throws {
+        #expect(CapturePolicy.chance(currentHP: 300, maxHP: 300, baseCatchRate: 3, ball: .masterBall) == 1)
+        var game = try game(seed: 42)
+        game.inventory.add(.masterBall)
+        #expect(game.inventory.bagItems(in: .balls).contains(.masterBall))
+        var pages: [LocalBattleStep] = []
+        game.performLocalCommand(.capture(ball: .masterBall)) { pages.append($0) }
+        let attempt = try #require(pages.first?.capture)
+        #expect(attempt.ball == .masterBall && attempt.result.success && attempt.result.rolls.isEmpty)
+        #expect(attempt.result.chance == 1 && attempt.result.shakes == 4)
+        #expect(game.battle == nil && game.pokemon.last?.captureBall == .masterBall)
+        #expect(game.inventory.quantity(of: .masterBall) == 0)
+    }
+
     @Test func wildCaptureCapsWallet() throws {
         var game = try game(seed: 1, guaranteed: true)
         game.money = 999_950
@@ -113,7 +127,7 @@ struct CaptureFlowTests {
         #expect(game.money == 999_999)
     }
 
-    @Test func forcedSwitchAndGymDoNotConsumeBallOrEmitCapture() throws {
+    @Test func forcedSwitchDoesNotConsumeBallOrEmitCapture() throws {
         var game = try game(seed: 1)
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
         var battle = try #require(json["battle"] as? [String: Any])
@@ -127,13 +141,21 @@ struct CaptureFlowTests {
         #expect(pages.isEmpty)
         #expect(game.throwBall(.pokeBall) == nil)
         #expect(game == before)
+    }
+
+    @Test(arguments: [InventoryItem.pokeBall, .greatBall, .ultraBall, .masterBall])
+    func trainerDeflectsEveryBallWithoutTakingIt(ball: InventoryItem) throws {
+        var pages: [LocalBattleStep] = []
         var gym = TrainerGame()
         gym.chooseLocalStarter("Bulbasaur", seed: 1)
         gym.performLocalCommand(.startGym(.boulder))
-        let stock = gym.inventory.quantity(of: .pokeBall)
-        gym.performLocalCommand(.capture(ball: .pokeBall)) { pages.append($0) }
-        #expect(pages.isEmpty)
-        #expect(gym.throwBall(.pokeBall) == nil)
-        #expect(gym.inventory.quantity(of: .pokeBall) == stock)
+        gym.inventory.add(ball)
+        let stock = gym.inventory.quantity(of: ball)
+        gym.performLocalCommand(.capture(ball: ball)) { pages.append($0) }
+        #expect(pages.first?.capture?.deflected == true)
+        #expect(Array(pages.dropFirst().prefix(2).map(\.message)) == ["트레이너가 볼을 튕겨내 버렸다!", "남의 것에 손대면 도둑!"])
+        #expect(pages.count > 3)
+        #expect(gym.throwBall(ball) == nil)
+        #expect(gym.inventory.quantity(of: ball) == stock)
     }
 }

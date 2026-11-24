@@ -23,14 +23,22 @@ struct HGSSCaptureTimeline {
     var reducedMotion = false
     var visibleShakes: Int { attempt.result.success ? 3 : min(3, max(0, attempt.result.shakes)) }
     private var throwFrames: Int { reducedMotion ? 6 : 24 }
-    private var openFrames: Int { reducedMotion ? 4 : 23 }
+    private var openFrames: Int {
+        if reducedMotion { return 4 }
+        // Master Ball NANR sequence 1 holds cells 0/8/9 for 10/10/50 ticks.
+        // The absorption phase also displays cell 9.
+        return attempt.ball == .masterBall ? 70 - absorbFrames : 23
+    }
     private var absorbFrames: Int { reducedMotion ? 6 : 24 }
     private var closeFrames: Int { reducedMotion ? 4 : 10 }
     private var fallFrames: Int { reducedMotion ? 4 : 36 }
     private var shakeFrames: Int { reducedMotion ? 6 : 36 } // Motion then original12-frame pause.
     var shakeStart: Int { throwFrames + openFrames + absorbFrames + closeFrames + fallFrames }
     var outcomeStart: Int { shakeStart + visibleShakes * shakeFrames }
-    var duration: Int { outcomeStart + (reducedMotion ? 12 : 40) }
+    var duration: Int {
+        if attempt.deflected { return throwFrames + (reducedMotion ? 4 : 10) }
+        return outcomeStart + (reducedMotion ? 12 : 40)
+    }
 
     func visual(at tick: Int) -> Visual {
         let tick = max(0, tick)
@@ -49,6 +57,17 @@ struct HGSSCaptureTimeline {
         }
         var local = tick - throwFrames
         v.point.y = 120
+        if attempt.deflected {
+            let t = min(1, Double(local) / Double(duration - throwFrames))
+            if !reducedMotion {
+                // ov07_0223308C targets DS (60, 180) over ten ticks with a 12-pixel arc.
+                v.point.x += (120 - v.point.x) * t
+                v.point.y += (360 - v.point.y) * t - 24 * sin(.pi * t)
+                v.cell = (local / 2) % 8
+            }
+            v.ballOpacity = tick >= duration ? 0 : 1
+            return v
+        }
         if local < openFrames {
             v.phase = .opening
             v.cell = reducedMotion ? 9 : (local < 10 ? 0 : local < 20 ? 8 : 9)

@@ -99,7 +99,7 @@ struct ShopKeyboardTests {
         let browser = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.balls),
             entries: [.init(item: .pokeBall, detail: "¥200", explanation: "설명", actionTitle: "구입", canAct: true,
                             maximumQuantity: 15, unitPrice: 200)],
-            money: 3000, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
+            money: 3000, notice: L10n.t("이제 프렌들리숍에서 진화의 돌을 살 수 있어요."), emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
             onPurchase: { bought.append(($0, $1)) })
             .environment(\.hgssAssetBundle, bundle)
         let host = NSHostingView(rootView: browser)
@@ -118,6 +118,8 @@ struct ShopKeyboardTests {
         }
         host.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+        try press(36)  // Dismiss the shop opening notice.
+        #expect(bought.isEmpty)
         try press(36)  // Open the quantity box.
         try press(124) // ×11
         try press(126) // ×12

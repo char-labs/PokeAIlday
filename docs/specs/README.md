@@ -6,6 +6,8 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [마스터볼 보상과 포획](2026-11-24-master-ball-reward.md) — 여덟 번째 관장 선물과 기존 사용자 상점 안내.
+
 - [2026-11-24-evolution-stone-items.md](2026-11-24-evolution-stone-items.md) — 진화의 돌 5종, 필드 가방 도구 포켓과 아이콘.
 - [2026-11-24-evolution-stone-use.md](2026-11-24-evolution-stone-use.md) — 프렌들리숍 구매, 대상·결과 확인과 한 번에 저장되는 1세대 진화.
 

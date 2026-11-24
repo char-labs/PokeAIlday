@@ -75,6 +75,7 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     func runAway()
     func useMove(at slot: Int)
     func resolveVictory(capture: Bool)
+    func takeEvolutionStoneShopNotice() -> String?
     func purchase(_ item: InventoryItem, quantity: Int)
     func useItem(_ item: InventoryItem, moveSlot: Int?)
     func useItem(_ item: InventoryItem, on pokemonID: UUID, moveSlot: Int?)

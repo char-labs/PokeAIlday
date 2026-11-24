@@ -108,6 +108,7 @@ private final class FakeRecoveryStore: TokenUsageViewState {
     func runAway() {}
     func useMove(at slot: Int) {}
     func resolveVictory(capture: Bool) {}
+    func takeEvolutionStoneShopNotice() -> String? { nil }
     func purchase(_ item: InventoryItem, quantity: Int) {}
     func useItem(_ item: InventoryItem, moveSlot: Int?) {}
     func useItem(_ item: InventoryItem, on pokemonID: UUID, moveSlot: Int?) {}

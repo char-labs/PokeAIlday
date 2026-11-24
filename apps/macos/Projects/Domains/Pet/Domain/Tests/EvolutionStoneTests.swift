@@ -15,6 +15,24 @@ struct EvolutionStoneTests {
         return game
     }
 
+    @Test(arguments: [4, 8])
+    func eligibleLegacySaveReceivesShopNoticeOnce(badges: Int) throws {
+        var game = eevee()
+        game.earnedGymBadges = GymBadge.allCases.prefix(badges).map { .init(badge: $0, earnedAt: Date()) }
+        let earlyNotice = game.takeEvolutionStoneNotice()
+        #expect(earlyNotice == nil)
+        game.pokemon.append(GamePokemon(species: "Pikachu", level: 25))
+        try #require(game.deposit(partyIndex: 1, toBox: 2) == nil)
+        let oldSave = try JSONEncoder().encode(game)
+        #expect(!String(decoding: oldSave, as: UTF8.self).contains("hasAnnouncedEvolutionStones"))
+        var loaded = try JSONDecoder().decode(TrainerGame.self, from: oldSave)
+        let notice = loaded.takeEvolutionStoneNotice()
+        #expect(notice == L10n.t("이제 프렌들리숍에서 진화의 돌을 살 수 있어요."))
+        var reopened = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(loaded))
+        let repeated = reopened.takeEvolutionStoneNotice()
+        #expect(repeated == nil)
+    }
+
     @Test func purchaseAndEvolutionUpdateTheSamePokemon() throws {
         var game = eevee()
         let original = try #require(game.active)

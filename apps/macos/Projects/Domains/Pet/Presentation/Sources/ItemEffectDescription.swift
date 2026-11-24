@@ -25,6 +25,7 @@ extension InventoryItem {
             return pp == .max ? L10n.t("포켓몬이 배운 기술 1개의 PP를 모두 회복한다.") : L10n.t("포켓몬이 배운 기술 1개의 PP를 {pp} 회복한다.", ["pp": "\(pp)"])
         }
         switch self {
+        case .masterBall: return L10n.t("어떤 야생 포켓몬이든 반드시 잡는다.")
         case .pokeBall, .greatBall, .ultraBall: return L10n.t("야생 포켓몬을 잡기 위한 볼. 야생 포켓몬과의 배틀에서 사용한다.")
         case .antidote: return L10n.t("포켓몬 1마리의 독 상태를 치료한다.")
         case .burnHeal: return L10n.t("포켓몬 1마리의 화상 상태를 치료한다.")

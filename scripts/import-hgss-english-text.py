@@ -25,7 +25,7 @@ TYPES = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'gho
          'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark']
 # InventoryItem raw values -> HGSS item IDs (include/constants/items.h).
 ITEMS = {
-    'pokeBall': 4, 'greatBall': 3, 'ultraBall': 2, 'potion': 17, 'superPotion': 26, 'hyperPotion': 25,
+    'pokeBall': 4, 'greatBall': 3, 'ultraBall': 2, 'masterBall': 1, 'potion': 17, 'superPotion': 26, 'hyperPotion': 25,
     'maxPotion': 24, 'antidote': 18, 'burnHeal': 19, 'iceHeal': 20, 'awakening': 21, 'paralyzeHeal': 22,
     'fullHeal': 27, 'revive': 28, 'revivalHerb': 37, 'ether': 38, 'maxEther': 39, 'ppUp': 51,
 }

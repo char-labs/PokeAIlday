@@ -47,10 +47,13 @@ struct LocalGymPrizeTests {
             #expect(game.message.contains(machine.displayName))
             let shopNotice = L10n.t("이제 프렌들리숍에서 진화의 돌을 살 수 있어요.")
             #expect(game.message.split(separator: "\n").contains(Substring(shopNotice)) == (badge == .rainbow))
+            #expect(game.inventory.quantity(of: .masterBall) == (badge == .earth ? 1 : 0))
+            #expect(game.message.hasSuffix(L10n.t("마스터볼을 얻었다!")) == (badge == .earth))
             let committed = game
             game.performLocalCommand(.strike(slot: 0))
             #expect(game == committed)
             let restored = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
+            #expect(restored.inventory.quantity(of: .masterBall) == committed.inventory.quantity(of: .masterBall))
             #expect(restored.money == committed.money)
             #expect(restored.inventory.quantity(of: machine) == 1)
             let used = game.useItem(machine)

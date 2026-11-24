@@ -17,6 +17,7 @@ public enum CapturePolicy {
         case .pokeBall: 1
         case .greatBall: 1.5
         case .ultraBall: 2
+        case .masterBall: .infinity
         default: 0
         }
     }
@@ -29,8 +30,9 @@ public enum CapturePolicy {
         ball: InventoryItem,
         status: BattleStatus? = nil
     ) -> Int {
-        guard maxHP > 0, currentHP > 0, baseCatchRate > 0,
-              let ballMultiplier = scaledBallMultiplier(for: ball) else { return 0 }
+        guard maxHP > 0, currentHP > 0 else { return 0 }
+        if ball == .masterBall { return 255 }
+        guard baseCatchRate > 0, let ballMultiplier = scaledBallMultiplier(for: ball) else { return 0 }
         let maxHPtimesThree = Int64(maxHP) * 3
         let lostHP = maxHPtimesThree - Int64(currentHP) * 2
         let baseCatchMultiplier = Int64(min(baseCatchRate, 255)) * ballMultiplier

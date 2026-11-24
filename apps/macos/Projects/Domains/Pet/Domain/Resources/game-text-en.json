@@ -2576,6 +2576,10 @@
    "name": "Ultra Ball",
    "description": "An ultra-performance Ball that provides a higher Pokémon catch rate than a Great Ball."
   },
+  "masterBall": {
+   "name": "Master Ball",
+   "description": "The best Ball with the ultimate level of performance. It will catch any wild Pokémon without fail."
+  },
   "potion": {
    "name": "Potion",
    "description": "A spray-type medicine for wounds. It restores the HP of one Pokémon by just 20 points."

@@ -20,6 +20,7 @@ The Pokémon sprite import contains numbered Gen 1 sprite image files and matchi
 - Source directory: https://github.com/PokeAPI/sprites/tree/1b3b7c0a538dd2226ae08d0d2f8955125075bbd4/sprites/items
 - Pokémon artwork belongs to its original rights holders; repository availability does not grant an independent artwork license. This app retains its unofficial, non-commercial fan-project scope.
 - Images are bundled locally and rendered with nearest-neighbor interpolation; there is no runtime image download.
+- `MasterBallArt/` is decoded by `scripts/export-hgss-master-ball.py` from pret/pokeheartgold commit `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`. Item ID 1 uses item_icon_002.NCGR and item_icon_003.NCLR (32×32). Battle graphics use NARC 8 entries 261/83/260/259 (NCGR/NCLR/NCER/NANR). HGSSMasterBall.json records source hashes, cell origins and sequence timings. Internal artwork only.
 - `EvolutionStoneIcons/*.png`: original 30×30 evolution-stone designs generated for PokeAIlday and packaged locally. These icons are included in both app builds and public source snapshots.
 - `HGSSBagArtwork/*.png`: original HGSS bag pocket icons (open/closed palettes), TM/HM disc item icons and the TM/HM row glyphs ("No.", digits, "HM" label), exported unmodified at DS pixel size by `scripts/export-hgss-bag-artwork.py` from pinned pret/pokeheartgold; sources and hashes are in `bag-artwork-manifest.json`. Without them (public snapshots) the bag falls back to the code-drawn pocket glyphs and discs.
 

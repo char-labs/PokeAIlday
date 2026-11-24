@@ -197,7 +197,7 @@ struct BattleEntranceTimeline {
         let trainerX = HGSSTrainerBackPose.restX - CGFloat(5 * (tick / 2))
         result.playerTrainer = trainerX > -40
             ? HGSSTrainerBackPose(appearance: appearance, cell: HGSSTrainerBackPose.throwCell(at: tick), x: trainerX) : nil
-        let ball = player.captureBall.flatMap { [.pokeBall, .greatBall, .ultraBall].contains($0) ? $0 : nil } ?? .pokeBall
+        let ball = player.captureBall.flatMap { $0.category == .balls ? $0 : nil } ?? .pokeBall
         var visual = HGSSSwitchTimeline.Visual(isPlayer: true, kind: .sendOut, ball: ball, point: .zero)
         visual.tintRGB555 = Self.fadeColor(ball)
         let frame = tick / 2
@@ -239,6 +239,7 @@ struct BattleEntranceTimeline {
         switch ball {
         case .greatBall: return rgb(16, 23, 30)
         case .ultraBall: return rgb(31, 31, 15)
+        case .masterBall: return rgb(25, 19, 31)
         default: return rgb(31, 22, 30)
         }
     }

@@ -1,6 +1,13 @@
 import Foundation
 
 extension TrainerGame {
+    public mutating func takeEvolutionStoneNotice() -> String? {
+        guard !serverAuthority, !hasAnnouncedEvolutionStones,
+              StoreCatalog.offer(for: .fireStone)?.isUnlocked(in: self) == true else { return nil }
+        hasAnnouncedEvolutionStones = true
+        return L10n.t("이제 프렌들리숍에서 진화의 돌을 살 수 있어요.")
+    }
+
     /// The shop sells only outside a battle, including a wild encounter waiting on the field.
     public var canShop: Bool { battle == nil }
 

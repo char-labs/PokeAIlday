@@ -150,6 +150,13 @@ extension TokenUsageStore {
         changeLocal({ $0.resolveVictory(capture: capture) }, command: "resolveVictory")
     }
 
+    func takeEvolutionStoneShopNotice() -> String? {
+        guard isLocalOnly, !gameCommandInFlight else { return nil }
+        var notice: String?
+        let result = changeLocal { notice = $0.takeEvolutionStoneNotice() }
+        return result == .saved ? notice : nil
+    }
+
     /// Server commands buy one at a time; the shop caps the quantity at 1 there.
     func purchase(_ item: InventoryItem, quantity: Int) { performGameCommand(.purchase(item, quantity: isLocalOnly ? quantity : 1)) }
 

@@ -30,6 +30,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
     case pokeBall
     case greatBall
     case ultraBall
+    case masterBall
     case potion
     case superPotion
     case hyperPotion
@@ -53,7 +54,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
 
     public var category: InventoryCategory {
         switch self {
-        case .pokeBall, .greatBall, .ultraBall: .balls
+        case .pokeBall, .greatBall, .ultraBall, .masterBall: .balls
         case .potion, .superPotion, .hyperPotion, .maxPotion,
              .antidote, .burnHeal, .iceHeal, .awakening, .paralyzeHeal, .fullHeal, .revive, .revivalHerb: .medicine
         case .ether, .maxEther, .ppUp: .pp
@@ -121,6 +122,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .pokeBall: "몬스터볼"
         case .greatBall: "슈퍼볼"
         case .ultraBall: "하이퍼볼"
+        case .masterBall: "마스터볼"
         case .potion: "상처약"
         case .superPotion: "좋은상처약"
         case .hyperPotion: "고급상처약"
