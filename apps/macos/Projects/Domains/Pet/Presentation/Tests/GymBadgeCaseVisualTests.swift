@@ -53,4 +53,27 @@ struct GymBadgeCaseVisualTests {
         #expect(all == Array(0...8))
         #expect(GameGridNavigation.move(.down, index: 5, count: 9, columns: 4, selectable: all) == 8)
     }
+
+    @Test func beatenLeaderCardShowsTheRematchScheduleAndOpensOnTime() throws {
+        let bundle = Bundle(for: Anchor.self)
+        var game = TrainerGame()
+        game.chooseStarter("Bulbasaur")
+        for badge in GymBadge.allCases { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        let calendar = Calendar.current
+        let saturdayNight = calendar.date(from: DateComponents(year: 2026, month: 11, day: 28, hour: 20))!
+        let monday = calendar.date(from: DateComponents(year: 2026, month: 11, day: 30, hour: 20))!
+        #expect(game.canRematch(.boulder, at: saturdayNight) && !game.canRematch(.boulder, at: monday))
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("poke-badge-case-frames", isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        for (name, now) in [("open", saturdayNight), ("closed", monday)] {
+            let view = HGSSGymChallengeView(game: game, signedIn: true, busy: false, selection: 0, now: now, onStart: { _ in })
+                .padding(8).frame(width: 492).background(HGSS.aqua)
+                .environment(\.hgssAssetBundle, bundle)
+            let renderer = ImageRenderer(content: view); renderer.scale = 1
+            let image = try #require(renderer.cgImage)
+            #expect(image.width == 492 && image.height <= 294)
+            try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+                .write(to: output.appendingPathComponent("rematch-\(name).png"))
+        }
+    }
 }

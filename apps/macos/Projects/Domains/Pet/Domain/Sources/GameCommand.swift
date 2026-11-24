@@ -6,6 +6,8 @@ public enum GameCommand: Equatable, Sendable {
     case startBattle
     case startGym(GymBadge)
     case startTrainerBattle(SpecialTrainer)
+    /// A beaten leader again, on its rematch schedule (`GymRematch`).
+    case rematchGym(GymBadge)
     case switchGym(to: UUID)
     case forfeitGym
     case runAway
@@ -34,6 +36,7 @@ public enum GameCommand: Equatable, Sendable {
         case .startBattle: "startBattle"
         case .startGym: "startGym"
         case .startTrainerBattle: "startTrainerBattle"
+        case .rematchGym: "rematchGym"
         case .switchGym: "switchGym"
         case .forfeitGym: "forfeitGym"
         case .runAway: "runAway"
@@ -58,7 +61,7 @@ public enum GameCommand: Equatable, Sendable {
 
     public var item: String? {
         switch self {
-        case let .startGym(badge): badge.rawValue
+        case let .startGym(badge), let .rematchGym(badge): badge.rawValue
         case let .strike(slot): slot.map(String.init)
         case let .capture(ball): ball.rawValue
         case let .purchase(item, _): item.rawValue

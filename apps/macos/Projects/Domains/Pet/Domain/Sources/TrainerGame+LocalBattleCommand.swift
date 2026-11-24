@@ -3,10 +3,10 @@ import Foundation
 extension TrainerGame {
     private mutating func beginTrainerBattle(id: String, name: String, opponents: [GamePokemon], seed: UInt64,
                                              random: LocalBattleRandom, weather: BattleWeatherState? = nil,
-                                             onStep: (LocalBattleStep) -> Void) {
+                                             rulesVersion: String = "kanto-gym-v1", onStep: (LocalBattleStep) -> Void) {
         guard let first = opponents.first, let lead = active else { return }
         var next = BattleState(wild: first, log: L10n.t("{leaderName|과/와}의 배틀 시작!", ["leaderName": name]))
-        next.gym = GymChallenge(gymId: id, remainingOpponents: Array(opponents.dropFirst()), opponentCount: opponents.count)
+        next.gym = GymChallenge(gymId: id, rulesVersion: rulesVersion, remainingOpponents: Array(opponents.dropFirst()), opponentCount: opponents.count)
         next.weather = weather
         next.localRandomState = random.state
         next.rulesVersion = "local-battle-v1"
@@ -63,6 +63,13 @@ extension TrainerGame {
                 return pet
             }
             beginTrainerBattle(id: badge.rawValue, name: badge.leaderName, opponents: opponents, seed: seed, random: random, onStep: onStep)
+        case let .rematchGym(badge):
+            guard canRematch(badge, at: now), battle == nil, pendingEncounter == nil,
+                  pendingCapturedPokemon == nil, active?.hp ?? 0 > 0 else { return }
+            var random = LocalBattleRandom(state: seed)
+            let opponents = GymRematch.party(for: badge, random: &random)
+            beginTrainerBattle(id: badge.rawValue, name: badge.leaderName, opponents: opponents, seed: seed, random: random,
+                               rulesVersion: GymRematch.rulesVersion, onStep: onStep)
         case let .startTrainerBattle(trainer):
             guard trainer == nextSpecialTrainer, battle == nil, pendingEncounter == nil,
                   pendingCapturedPokemon == nil, active?.hp ?? 0 > 0 else { return }

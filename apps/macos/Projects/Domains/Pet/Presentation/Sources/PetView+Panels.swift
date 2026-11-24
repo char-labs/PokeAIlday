@@ -252,6 +252,11 @@ extension PetView {
                 battleMenu = "main"; battleCursor = 0
                 destination = .battle
                 store.startTrainerBattle(trainer)
+            },
+            onRematch: { badge in
+                battleMenu = "main"; battleCursor = 0
+                destination = .battle
+                store.rematchGym(badge)
             }) { badge in
                 battleMenu = "main"; battleCursor = 0
                 destination = .battle

@@ -71,6 +71,7 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     func startBattle()
     func startGym(_ badge: GymBadge)
     func startTrainerBattle(_ trainer: SpecialTrainer)
+    func rematchGym(_ badge: GymBadge)
     func switchGym(to id: UUID)
     func forfeitGym()
     func runAway()

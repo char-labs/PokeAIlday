@@ -274,7 +274,9 @@ extension TrainerGame {
             message: L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(of: outgoing)]),
             gymID: gymID, faintedSideIsPlayer: true))
         page(L10n.t("더 이상 싸울 수 있는 포켓몬이 없다!"))
-        let loss = LocalDefeatPolicy.moneyLoss(highestLevel: pokemon.map { $0.progression.profile.level }.max() ?? 1,
+        // A rematch is optional and pays only a prize, so losing it costs nothing (2026-11-24 user decision).
+        let rematch = current.gym?.rulesVersion == GymRematch.rulesVersion
+        let loss = rematch ? 0 : LocalDefeatPolicy.moneyLoss(highestLevel: pokemon.map { $0.progression.profile.level }.max() ?? 1,
             badges: gymBadgeTier, money: money)
         money -= loss
         if loss > 0 {
@@ -378,11 +380,20 @@ extension TrainerGame {
                         inventory.add(.masterBall)
                         message += "\n" + L10n.t("비주기: 여덟 배지를 모두 모았군. 이 마스터볼을 받아라.")
                         message += "\n" + L10n.t("마스터볼을 얻었다!")
-                        if !serverAuthority { message += "\n" + L10n.t("어딘가에 무시무시하게 강한 트레이너가 나타났다는 소문이 들린다…") }
+                        if !serverAuthority {
+                            message += "\n" + L10n.t("관장들이 한층 강해진 포켓몬으로 재대결을 기다린다는 소문이 들린다…")
+                            message += "\n" + L10n.t("어딘가에 무시무시하게 강한 트레이너가 나타났다는 소문이 들린다…")
+                        }
                     }
                     if badge == .rainbow, let notice = takeEvolutionStoneNotice() {
                         message += "\n" + notice
                     }
+                }
+                if gym.rulesVersion == GymRematch.rulesVersion, let badge = gym.badge {
+                    // A rematch pays the prize only; the badge, TM and first-win rewards stay with the first battle.
+                    let prize = GymRematch.prize(for: badge)
+                    money = min(Self.maximumMoney, money + prize)
+                    message = L10n.t("{leaderName}에게 승리했다!\n상금으로 {prize}원을 손에 넣었다!", ["leaderName": badge.leaderName, "prize": "\(prize)"])
                 }
                 if let trainer = SpecialTrainer(rawValue: gym.gymId) {
                     message = L10n.t("{trainer}에게 승리했다!", ["trainer": trainer.name])

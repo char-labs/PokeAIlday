@@ -9,6 +9,7 @@
 - [2026-11-24-pc-storage-drag-and-panel-size.md](2026-11-24-pc-storage-drag-and-panel-size.md) — Implemented — PC 드래그앤드롭·원작 놓아주기 순서·메시지창 위치, 실행 시 패널 크기 유지, 펫 크기 우클릭 메뉴·키보드 안내(PC 메뉴 안은 검토 후 철회).
 - [2026-11-24-early-wild-level-easing.md](2026-11-24-early-wild-level-easing.md) — Implemented — 2026-11-24 사용자 요청: 파티·박스에 Lv.25 이상이 없으면 야생 출현 레벨 범위를 1 낮춘다.
 
+- [관장 재대결](2026-11-24-gym-leader-rematch.md) — Implemented — 2026-11-24 사용자 결정: 배지 8개 뒤 관장별 요일·낮/밤 두 타임 재대결, 원작 재대결 파티의 관동 도감 대체, 상금만 지급, 패배해도 소지금 유지.
 - [그린·레드 숨김 도전](2026-11-24-green-red-hidden-challenge.md) — Implemented — 2026-11-24 사용자 결정: 배지 8개 전 숨김, 그린 → 레드 순서의 보스 도전 화면, "새 보스" 알림, 공개 릴리스 설명에는 보스 추가만 쓴다.
 - [그린과 레드의 로컬 트레이너전](2026-11-24-green-red-trainer-battles.md) — 배지 8개 이후 보스 전투, HGSS 고정 파티와 기술. 순서·숨김은 위 명세가 대체.
 

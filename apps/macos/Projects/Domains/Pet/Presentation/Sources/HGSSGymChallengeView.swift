@@ -12,6 +12,9 @@ struct HGSSGymChallengeView: View {
     var selection: Int? = nil
     var onSelect: (Int) -> Void = { _ in }
     var onStartTrainer: (SpecialTrainer) -> Void = { _ in }
+    var onRematch: (GymBadge) -> Void = { _ in }
+    /// The moment the rematch schedule is checked against; the domain checks again when the battle starts.
+    var now = Date()
     let onStart: (GymBadge) -> Void
     @Environment(\.hgssAssetBundle) private var assetBundle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -133,16 +136,32 @@ struct HGSSGymChallengeView: View {
 
     private func leaderCard(_ badge: GymBadge, cleared: Bool) -> some View {
         let party = GymLeaderParty.party(for: badge)
+        // After the eighth badge a beaten leader shows the rematch party, its schedule and, in its slot, the button.
+        let rematch = cleared && game.rematchUnlocked
+        let members = rematch ? GymRematch.members(for: badge) : party.members
         // The leader's representative: the highest level, the later one on a tie (the ace usually comes last).
-        let top = party.members.map(\.level).max()
+        let top = members.map(\.level).max()
+        let open = rematch && game.canRematch(badge, at: now)
+        let caption = !cleared ? L10n.t("다음 관장")
+            : !rematch ? L10n.t("이긴 관장")
+            : open ? L10n.t("지금 재대결할 수 있어요")
+            : L10n.t("재대결 {weekday} {hours}", Self.scheduleArguments(badge))
+        let prize = rematch ? GymRematch.prize(for: badge) : LocalGymPrizePolicy.amount(for: badge)
         let opponent = Opponent(
             portrait: Self.trimmed("leader-\(badge.rawValue)") { HGSSGymLeaderSpriteStore.image(gymId: badge.rawValue, tick: 0, bundle: assetBundle) },
             name: badge.leaderName, portraitLabel: L10n.t("{leaderName} 관장", ["leaderName": badge.leaderName]),
-            caption: cleared ? L10n.t("이긴 관장") : L10n.t("다음 관장"), title: "\(badge.leaderName) · \(party.city)",
-            count: party.members.count, ace: party.members.last { $0.level == top },
-            prize: L10n.t("상금 ¥{prize}", ["prize": "\(LocalGymPrizePolicy.amount(for: badge))"]), stake: badge,
-            cleared: cleared) { onStart(badge) }
+            caption: caption, title: "\(badge.leaderName) · \(party.city)",
+            count: members.count, ace: members.last { $0.level == top },
+            prize: L10n.t("상금 ¥{prize}", ["prize": "\(prize)"]), stake: badge,
+            cleared: cleared, rematchParty: rematch, rematch: open ? { onRematch(badge) } : nil) { onStart(badge) }
         return opponentCard(opponent)
+    }
+
+    static func scheduleArguments(_ badge: GymBadge) -> KeyValuePairs<String, String> {
+        let schedule = GymRematch.schedule(for: badge)
+        let weekday = [L10n.t("일요일"), L10n.t("월요일"), L10n.t("화요일"), L10n.t("수요일"),
+                       L10n.t("목요일"), L10n.t("금요일"), L10n.t("토요일")][schedule.weekday - 1]
+        return ["weekday": weekday, "hours": schedule.slot == .afternoon ? L10n.t("12~18시") : L10n.t("18~24시")]
     }
 
     private func trainerCard(_ trainer: SpecialTrainer) -> some View {
@@ -166,6 +185,10 @@ struct HGSSGymChallengeView: View {
         let prize: String?
         let stake: GymBadge?
         var cleared = false
+        /// The card shows the stronger rematch party, so its ace line says so.
+        var rematchParty = false
+        /// Set while a beaten leader's rematch is open.
+        var rematch: (() -> Void)? = nil
         let start: () -> Void
     }
 
@@ -228,7 +251,14 @@ struct HGSSGymChallengeView: View {
                     Text(prize).font(HGSS.font(12)).monospacedDigit().foregroundStyle(HGSS.ink).fixedSize()
                 }
                 Spacer(minLength: 0)
-                if opponent.cleared {
+                if let rematch = opponent.rematch {
+                    Button(L10n.t("재대결"), action: rematch)
+                        .buttonStyle(HGSSButtonStyle(selected: true))
+                        .fixedSize()
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(!canChallenge)
+                        .accessibilityLabel(L10n.t("{leaderName}에게 재대결", ["leaderName": opponent.name]))
+                } else if opponent.cleared {
                     Text(L10n.t("승리")).font(HGSS.font(16, bold: true)).foregroundStyle(HGSS.ballGold).fixedSize()
                 } else {
                     Button(L10n.t("도전"), action: opponent.start)
@@ -246,11 +276,13 @@ struct HGSSGymChallengeView: View {
     /// Shows why the button is disabled, otherwise the leader's representative Pokémon, in coral when the
     /// player's lead is below it. A boss shows neither its representative nor a comparison.
     @ViewBuilder private func aceSummary(_ opponent: Opponent) -> some View {
-        if !opponent.cleared, !canChallenge {
+        let challengeable = !opponent.cleared || opponent.rematch != nil
+        if challengeable, !canChallenge {
             Text(challengeHint).font(HGSS.font(12)).foregroundStyle(HGSS.coral)
         } else if let ace = opponent.ace {
-            let behind = !opponent.cleared && (game.active?.progression.profile.level ?? 0) < ace.level
-            Text(L10n.t("대표 {pokemon} Lv.{level}", ["pokemon": PokemonDisplayName.name(for: ace.species), "level": "\(ace.level)"]))
+            let behind = challengeable && (game.active?.progression.profile.level ?? 0) < ace.level
+            let arguments: KeyValuePairs<String, String> = ["pokemon": PokemonDisplayName.name(for: ace.species), "level": "\(ace.level)"]
+            Text(opponent.rematchParty ? L10n.t("재대결 대표 {pokemon} Lv.{level}", arguments) : L10n.t("대표 {pokemon} Lv.{level}", arguments))
                 .font(HGSS.font(12, bold: behind)).foregroundStyle(behind ? HGSS.coral : HGSS.ink)
                 .help(behind ? L10n.t("내 대표 포켓몬의 레벨이 관장의 대표 포켓몬보다 낮아요.") : "")
         }

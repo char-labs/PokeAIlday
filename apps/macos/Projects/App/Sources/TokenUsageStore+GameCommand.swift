@@ -135,6 +135,7 @@ extension TokenUsageStore {
     func startGym(_ badge: GymBadge) { performGameCommand(.startGym(badge)) }
 
     func startTrainerBattle(_ trainer: SpecialTrainer) { performGameCommand(.startTrainerBattle(trainer)) }
+    func rematchGym(_ badge: GymBadge) { performGameCommand(.rematchGym(badge)) }
 
     func switchGym(to id: UUID) { performGameCommand(.switchGym(to: id)) }
 
@@ -284,7 +285,7 @@ extension TokenUsageStore {
 #endif
         battleFeedback = command.showsBattleFeedback && !game.message.isEmpty ? game.message : nil
         switch command {
-        case .startGym, .startTrainerBattle:
+        case .startGym, .startTrainerBattle, .rematchGym:
             if before.battle == nil { gymEntranceOpponentID = game.battle?.wild.id }
         default: break
         }
@@ -306,7 +307,7 @@ extension GameCommand {
 
     var showsBattleFeedback: Bool {
         switch self {
-        case .startGym, .startTrainerBattle, .strike, .capture, .runAway, .forfeitGym, .switchGym: true
+        case .startGym, .startTrainerBattle, .rematchGym, .strike, .capture, .runAway, .forfeitGym, .switchGym: true
         default: false
         }
     }

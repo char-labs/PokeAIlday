@@ -51,6 +51,7 @@ struct LocalGymPrizeTests {
             #expect(game.message.contains(L10n.t("마스터볼을 얻었다!")) == (badge == .earth))
             // The eighth badge ends with the rumour that reveals Green; nothing hints at it before.
             #expect(game.message.hasSuffix(L10n.t("어딘가에 무시무시하게 강한 트레이너가 나타났다는 소문이 들린다…")) == (badge == .earth))
+            #expect(game.message.contains(L10n.t("관장들이 한층 강해진 포켓몬으로 재대결을 기다린다는 소문이 들린다…")) == (badge == .earth))
             let committed = game
             game.performLocalCommand(.strike(slot: 0))
             #expect(game == committed)

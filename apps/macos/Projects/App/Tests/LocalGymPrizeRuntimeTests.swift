@@ -94,7 +94,8 @@ struct LocalGymPrizeRuntimeTests {
             notificationTransport: GymPrizeNotificationTransport(), reader: reader)
         store.useMove(at: 0)
         let pages = store.localBattleSteps.filter { !$0.fadesBattleOut }.map(\.message)
-        #expect(Array(pages.suffix(3)) == ["비주기: 여덟 배지를 모두 모았군. 이 마스터볼을 받아라.", "마스터볼을 얻었다!",
+        #expect(Array(pages.suffix(4)) == ["비주기: 여덟 배지를 모두 모았군. 이 마스터볼을 받아라.", "마스터볼을 얻었다!",
+                                           "관장들이 한층 강해진 포켓몬으로 재대결을 기다린다는 소문이 들린다…",
                                            "어딘가에 무시무시하게 강한 트레이너가 나타났다는 소문이 들린다…"])
         let saved = try #require(try LocalGameSaveStore(url: url).load()?.snapshot.game)
         #expect(saved.gymBadgeTier == 8 && saved.inventory.quantity(of: .masterBall) == 1)
