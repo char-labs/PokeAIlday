@@ -45,10 +45,12 @@ extension PetView {
             mode: isGymBattle ? .trainer : .wild, appearance: appearance)
         let playbackID = UUID()
         entrancePlaybackID = playbackID
+        entranceConfirmation = .inactive
         defer {
             if entrancePlaybackID == playbackID {
                 entranceFrame = nil; gymLeaderFrame = nil; gymCutIn = nil
                 entrancePlaybackID = nil
+                entranceConfirmation = .inactive
                 store.acknowledgeGymEntrance(opponent.id)
             }
         }
@@ -73,34 +75,41 @@ extension PetView {
                 }
             } catch { return }
             gymCutIn = nil
-            do {
-                let clock = ContinuousClock(), start = clock.now
-                for tick in 0...sendOut.totalFrames {
-                    try Task.checkCancellation()
-                    if FramePacing.passed(tick, last: sendOut.totalFrames, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
-                    var value = sendOut.frame(at: tick)
-                    value.weather = store.game.battle?.weather
-                    value.weatherMotion = !reduceMotion
-                    entranceFrame = value
-                    try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667)))
-                }
-            } catch { return }
+            try? await playEntranceFrames(sendOut)
             return
         }
-        do {
-            let clock = ContinuousClock(), start = clock.now
-            for frame in 0...timeline.totalFrames {
-                try Task.checkCancellation()
-                if FramePacing.passed(frame, last: timeline.totalFrames, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
-                var value = timeline.frame(at: frame)
+        do { try await playEntranceFrames(timeline) } catch { return }
+        if !Task.isCancelled, awaitsLocalWildEntry, store.game.pendingEncounter?.pokemon.id == opponent.id {
+            store.startBattle()
+        }
+    }
+
+    func confirmEntranceAnnouncement() {
+        if entranceConfirmation == .available { entranceConfirmation = .requested }
+    }
+
+    @MainActor
+    private func playEntranceFrames(_ entrance: BattleEntranceTimeline) async throws {
+        var timeline = entrance
+        let clock = ContinuousClock(), start = clock.now
+        var tick = 0
+        var last = timeline.totalFrames
+        while tick <= last {
+            try Task.checkCancellation()
+            if entranceConfirmation == .requested {
+                timeline.confirmAnnouncement(at: tick)
+                entranceConfirmation = .inactive
+                last = timeline.totalFrames
+            }
+            if !FramePacing.passed(tick, last: last, clock: clock, start: start, nanoseconds: 16_666_667) {
+                var value = timeline.frame(at: tick)
                 value.weather = store.game.battle?.weather
                 value.weatherMotion = !reduceMotion
                 entranceFrame = value
-                try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(frame + 1) * 16_666_667)))
+                entranceConfirmation = timeline.canConfirmAnnouncement(at: tick) ? .available : .inactive
+                try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667)))
             }
-        } catch { return }
-        if !Task.isCancelled, awaitsLocalWildEntry, store.game.pendingEncounter?.pokemon.id == opponent.id {
-            store.startBattle()
+            tick += 1
         }
     }
 

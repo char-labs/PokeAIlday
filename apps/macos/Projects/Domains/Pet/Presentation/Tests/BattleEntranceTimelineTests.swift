@@ -43,6 +43,50 @@ struct BattleEntranceTimelineTests {
         }
     }
 
+    @Test func wildConfirmOnlyShortensTheVisibleAnnouncement() {
+        let automatic = timeline()
+        for reduced in [false, true] {
+            let normal = reduced ? timeline(reduced: true) : automatic
+            let first = reduced ? 0 : 34
+            for tick in [first - 1, first, first + 28, first + 59, first + 60] {
+                var entrance = normal
+                let eligible = (first..<first + 60).contains(tick)
+                #expect(entrance.canConfirmAnnouncement(at: tick) == eligible)
+                entrance.confirmAnnouncement(at: tick)
+                let saved = eligible ? first + 60 - tick : 0
+                #expect(entrance.totalFrames == normal.totalFrames - saved)
+                let go = first + 60 - saved
+                #expect(entrance.frame(at: go).message == normal.frame(at: first + 60).message)
+                #expect(entrance.frame(at: go).opponentEntryTick == normal.frame(at: go).opponentEntryTick)
+                #expect(!entrance.canConfirmAnnouncement(at: go))
+            }
+        }
+    }
+
+    @Test func gymConfirmPreservesLeaderAndGaugeAnimationsAndEnemySendOut() {
+        var longIntro = gym
+        longIntro.intro = .init(frames: [.init(cell: 0, duration: 230, x: 0, y: 0)])
+        for fixture in [gym, longIntro] {
+            for reduced in [false, true] {
+                let normal = timeline(gym: fixture, reduced: reduced)
+                let challenge = reduced ? 0 : BattleEntranceTimeline.gymChallengeFrame * 2
+                let ready = reduced ? 0 : max(challenge + HGSSPartyGauge.settled(isPlayer: false) * 2,
+                                               HGSSGymLeaderArtwork.duration(fixture.intro!))
+                var entrance = normal
+                entrance.confirmAnnouncement(at: challenge - 1)
+                #expect(entrance.totalFrames == normal.totalFrames)
+                entrance.confirmAnnouncement(at: challenge)
+                #expect(entrance.totalFrames == normal.totalFrames - 60)
+                #expect(!entrance.canConfirmAnnouncement(at: challenge))
+                if ready > challenge {
+                    #expect(entrance.frame(at: ready - 1).message == normal.frame(at: challenge).message)
+                }
+                #expect(entrance.frame(at: ready).message == normal.frame(at: ready + 60).message)
+                #expect(entrance.frame(at: ready + 2).opponentOpacity == normal.frame(at: ready + 62).opponentOpacity)
+            }
+        }
+    }
+
     @Test func trainerThrowsWhileLeavingAtFivePixelsAFrame() {
         let entrance = timeline()
         let cells = [0: 0, 8: 1, 24: 2, 30: 3, 32: 4, 40: 7]
@@ -85,6 +129,10 @@ struct BattleEntranceTimelineTests {
         #expect(entrance.frame(at: appear + 17).playerEntryTick == nil)
         #expect(entrance.frame(at: appear + 50).pokemonTransition?.tint == 0)
         #expect(entrance.frame(at: throwStart + BattleEntranceTimeline.playerHUDDelay).playerHUDX == 256)
+        let normalColour = appear + (9 + 16) * 2
+        #expect(entrance.frame(at: normalColour - 1).pokemonTransition?.tint ?? 0 > 0)
+        #expect(entrance.frame(at: normalColour).pokemonTransition?.tint == 0)
+        #expect(entrance.frame(at: normalColour + 2).playerHUDX < 256)
         #expect(entrance.frame(at: entrance.totalFrames).playerHUDX == 0)
         var great = player; great.captureBall = .greatBall
         let tinted = timeline(great).frame(at: appear + 2).pokemonTransition
@@ -145,6 +193,8 @@ struct BattleEntranceTimelineTests {
         #expect(entrance.frame(at: sendOut + 8).partyGauges.first?.alpha == 15.0 / 16)
         #expect(entrance.frame(at: sendOut + 40).partyGauges.map(\.isPlayer) == [true])
         let hud = sendOut + BattleEntranceTimeline.gymHUDDelay
+        #expect(hud == appear + (9 + 16) * 2)
+        #expect(entrance.frame(at: hud).pokemonTransition?.tint == 0)
         #expect(entrance.frame(at: hud).opponentHUDX == -256 && entrance.frame(at: hud + 18).opponentHUDX == 0)
         let go = hud + 18
         try L10n.with(.korean) { #expect(entrance.frame(at: go).message.hasPrefix("가랏!")) }

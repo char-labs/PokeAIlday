@@ -31,6 +31,10 @@ extension PetView {
             showsStatus = false
             return true
         }
+        if usesBattleCanvas, entrancePlaybackID != nil, key == .confirm {
+            confirmEntranceAnnouncement()
+            return true
+        }
         if destination == .battle, !store.localBattleSteps.isEmpty {
             let defeatDialogue = store.localBattleSteps.contains { $0.defeatStage != nil }
             if !localPlaybackBusy, key == .confirm || defeatDialogue && (key == .cancel || key == .back) {

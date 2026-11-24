@@ -100,6 +100,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var localPlaybackBusy = false
     @State var battleFrame: BattleAnimationFrame?
     @State var entrancePlaybackID: UUID?
+    enum EntranceConfirmation { case inactive, available, requested }
+    @State var entranceConfirmation = EntranceConfirmation.inactive
     @State var entranceFrame: BattleAnimationFrame?
     @State var gymLeaderFrame: GymLeaderFrame?
     @State var gymCutIn: (frame: HGSSGymCutInTimeline.Frame, gymId: String, leaderName: String)?

@@ -167,6 +167,14 @@ extension PetView {
             }
             .frame(width: 512, height: 768)
             .background(HGSS.paper)
+            .overlay {
+                if entrancePlaybackID != nil {
+                    Button(action: confirmEntranceAnnouncement) { Color.clear.contentShape(Rectangle()) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(L10n.t("다음 배틀 대화"))
+                        .accessibilityHidden(entranceConfirmation != .available)
+                }
+            }
             .overlay(Color.black.opacity((currentLocalPlaybackFrame ?? localDialogueFrame)?.battleExitOpacity ?? 0).allowsHitTesting(false))
         } else if usesBattleCanvas, let caught = nicknameOfferPokemon {
             nicknameQuestion(caught)
@@ -213,6 +221,14 @@ extension PetView {
         return L10n.t("야생 포켓몬이 나타났다!")
     }
 
+    private var battleControlsMessage: String? {
+        if entrancePlaybackID != nil {
+            return entranceConfirmation == .available ? L10n.t("화면 클릭 · Enter 다음") : L10n.t("잠시 기다려 주세요")
+        }
+        if !localPlaybackBusy, !store.localBattleSteps.isEmpty { return L10n.t("화면 클릭 · Enter 다음") }
+        return localPlaybackBusy || isBattlePlaying ? L10n.t("잠시 기다려 주세요") : nil
+    }
+
     private func battleControls(_ pet: GamePokemon) -> some View {
         let waiting = isBattlePlaying || store.gameCommandInFlight
         let mode: HGSSBattleCommandScreen.Mode = waiting ? .waiting :
@@ -228,7 +244,7 @@ extension PetView {
             runTitle: isGymBattle ? L10n.t("포기") : L10n.t("도망"),
             partyHelp: (isGymBattle || store.online == nil) ? L10n.t("포켓몬을 교대합니다. 자발 교대는 상대 턴을 소비합니다.") : L10n.t("포켓몬 정보를 확인합니다."),
             unavailableMoveReason: store.online == nil ? L10n.t("지금은 이 기술을 사용할 수 없습니다.") : isGymBattle ? L10n.t("이 기술은 현재 관장전에서 사용할 수 없습니다.") : nil,
-            message: localPlaybackBusy ? L10n.t("잠시 기다려 주세요") : !store.localBattleSteps.isEmpty ? L10n.t("화면 클릭 · Enter 다음") : isBattlePlaying ? L10n.t("잠시 기다려 주세요") : nil,
+            message: battleControlsMessage,
             onFight: { selectBattleFight(pet) },
             onBag: { battleMenu = "bag" },
             onRun: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { runFromWildBattle() } },

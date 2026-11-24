@@ -7,15 +7,19 @@ Current contract: [HGSS 배틀 UI 기준](../design/hgss-battle-reference.md), [
 
 ## Change and acceptance
 
+2026-11-24 사용자 승인으로 야생 출현 문구를 앞당긴다. 상대가 밝아지는 16틱과 상태창이 들어오는 18틱을 재생한 뒤, 확인 키나 화면 클릭으로 문구 대기를 줄일 수 있다.
+
+같은 날 추가 단축 요청에 따라 야생전과 관장전에서 볼에서 나온 포켓몬이 원래 색으로 돌아오는 프레임에 HP 바 진입을 시작한다. 던지기와 종별 등장 모션은 끝까지 재생한다.
+
 배틀이 시작되면 아군 포켓몬 대신 트레이너 카드의 주인공(남·여) 뒷모습이 먼저 들어오고, "가랏! {포켓몬}!" 다음에 몬스터볼을 던져 아군 포켓몬을 꺼낸다. 순서와 수치는 원작 HGSS 야생전 시작 스크립트를 따른다.
 
 1. 상대 포켓몬과 트레이너 뒷모습은 처음부터 제자리에 있다(2026-11-23 사용자 결정: 받침 없이 포켓몬만 미끄러지는 입장이 어색해 두 슬라이드 모두 생략). 상대 포켓몬은 반쯤 어두운 상태에서 원작 `StartFade(8,0)`처럼 8프레임에 걸쳐 밝아지며 등장 모션을 재생한다. 상대 포켓몬은 들어오는 동안 반쯤 어둡고, 도착하면 밝아지면서 등장 모션을 재생한다.
-2. 상대 상태창이 들어온 뒤 "야생 {포켓몬}이(가) 나타났다!"를 1초 보여 준다. 그 전까지 대사창은 비어 있다.
+2. 상대 상태창이 들어온 뒤 "야생 {포켓몬}이(가) 나타났다!"를 최대 1초 보여 준다. 그 전까지 대사창은 비어 있다.
 3. "가랏! {포켓몬}!"과 함께 트레이너가 던지기 동작을 하며 왼쪽으로 빠져나가고, 팔을 앞으로 뻗는 순간(던지기 셀 3, 15프레임) 볼이 손에서 출발해 포물선을 그리며 아군 자리로 날아간다(2026-11-23 사용자 결정: 원작처럼 던지기 시작과 동시에 출발하면 볼이 손에서 던져지는 것으로 보이지 않아 늦춤).
 4. 볼이 하얗게 빛나며 사라지면 아군 포켓몬이 볼 색으로 물든 채 커지고, 원래 색으로 돌아오며 등장 모션을 재생한다. 그다음 아군 상태창이 들어오고 명령 메뉴가 열린다.
 5. 관장전은 기존 관장 연출이 끝난 뒤 3·4단계(던지기부터)만 재생한다.
 6. 트레이너 카드가 없는 이전 세이브는 남자 주인공을 쓴다. 아군 포켓몬의 볼은 잡은 볼(몬스터볼·슈퍼볼·하이퍼볼), 기록이 없으면 몬스터볼이다.
-7. 동작 줄이기(Reduce Motion)에서는 이동·확대·색조 없이 "나타났다!" 1초 뒤 "가랏!"과 함께 아군이 바로 나타난다.
+7. 동작 줄이기(Reduce Motion)에서는 이동·확대·색조 없이 "나타났다!" 확인 또는 1초 뒤 "가랏!"과 함께 아군이 바로 나타난다.
 
 ## 원작 근거와 재현 수치
 
@@ -23,7 +27,7 @@ Current contract: [HGSS 배틀 UI 기준](../design/hgss-battle-reference.md), [
 
 | 항목 | 원작 근거 | 앱 재현 |
 | --- | --- | --- |
-| 시작 순서 | pokeheartgold `subscript_0000_StartEncounter.s`: SetPokemonEncounter·SetTrainerEncounter → WaitTime 122 → 상대 HP바 → "A wild {0} appeared!" → WaitButtonABTime 30 → "Go! {0}!" → ThrowPokeball·PokemonSlideIn 동시 → WaitTime 96 → 아군 HP바 | 같은 순서. 원작 첫 28프레임 대기(전환 화면과 겹침)는 앱에 전환 화면이 없어 생략하고, 상대 HP바는 94프레임째(188틱)에 들어온다 |
+| 시작 순서 | pokeheartgold `subscript_0000_StartEncounter.s`: SetPokemonEncounter·SetTrainerEncounter → WaitTime 122 → 상대 HP바 → "A wild {0} appeared!" → WaitButtonABTime 30 → "Go! {0}!" → ThrowPokeball·PokemonSlideIn 동시 → WaitTime 96 → 아군 HP바 | 야생전은 상대가 밝아진 16틱에 HP 바 진입을 시작하고 34틱에 출현 문구를 표시한다 |
 | 입장 슬라이드 | pokeplatinum `Task_SetEncounter`·`Task_SetTrainerEncounter`, `gEncounterCoords`·`gBattlerEncounterX`: 상대 x −80→192, 프레임당 8px(두 슬라이드 모두 사용자 결정으로 생략, 도착 이후 간격은 유지) | 34프레임(68틱), 2틱마다 16pt 선형 이동 |
 | 상대 어두움 | `PokemonSprite_StartFade(8, 8)` 후 도착 시 `StartFade(8, 0)` | 도착 전 검정 8/16, 도착 후 8프레임에 걸쳐 0 |
 | 트레이너 그림 | HGSS `files/a/0/0/6`, `TrainerClassToBackpicID`(Ethan 0, Lyra 1). 80×80 셀 8장, 던지기 시퀀스 8·16·6·2·4·2·2·52·2 | `scripts/export-hgss-trainer-back-artwork.py`가 원본 셀 16장을 추출 |
@@ -37,7 +41,7 @@ Current contract: [HGSS 배틀 UI 기준](../design/hgss-battle-reference.md), [
 - 원작 볼 개봉 파티클(BallCapsuleSealEffect의 SPL 파티클)은 기존 교체 연출의 흰 반짝임으로 대신한다. 원작과 프레임 단위로 같다고 표현하지 않는다.
 - 배틀 바닥(베이스)은 원작처럼 함께 미끄러지지 않고 고정이다. 소리(울음·던지기 효과음)는 이 변경에서 다루지 않는다.
 - 상태창이 들어오는 속도는 기존 18틱을 유지한다.
-- 원작은 A/B 버튼으로 "나타났다!" 대기를 줄일 수 있지만 앱 입장은 입력 없이 자동 진행한다.
+- 확인 키나 화면 클릭으로 출현 문구를 넘길 수 있고, 입력이 없으면 1초 뒤 진행한다.
 - 원작 트레이너 그림은 private-assets에 커밋해야 릴리즈 빌드에 들어간다.
 
 ## Evidence and completion
