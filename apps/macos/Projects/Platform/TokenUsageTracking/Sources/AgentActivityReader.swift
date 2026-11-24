@@ -13,6 +13,9 @@ final class AgentActivityReader {
     private static let toolCallLimit: TimeInterval = 11 * 60
     private static let finalUsageGrace: TimeInterval = 5
     private static let maximumRead = 512 * 1024
+    private static let codexEventMarker = Data("\"event_msg\"".utf8)
+    private static let codexCallMarker = Data("\"function_call".utf8)
+    private static let codexCustomCallMarker = Data("\"custom_tool_call".utf8)
     /// Walking every transcript folder is the poll's main cost; between walks only already-recent transcripts are checked.
     static let folderRescanInterval: TimeInterval = 3
     private static let resumedTurn = "resumed"
@@ -137,7 +140,8 @@ final class AgentActivityReader {
             let cutoff = max(collectionStartedAt, now.addingTimeInterval(-Self.toolCallLimit))
             let statuses = readSessionStatuses()
             let candidates: [URL]
-            if now >= nextFolderRescan || now < lastFolderRescan {
+            let rescanning = now >= nextFolderRescan || now < lastFolderRescan
+            if rescanning {
                 // The first walk also finds commands started before launch: Claude's live sessions, recent Codex rollouts.
                 let isFirstWalk = lastFolderRescan == .distantPast
                 candidates = recentTranscripts(since: isFirstWalk && provider == .codex ? now.addingTimeInterval(-Self.launchLookback) : cutoff,
@@ -148,14 +152,16 @@ final class AgentActivityReader {
                 lastFolderRescan = now
                 nextFolderRescan = now.addingTimeInterval(Self.folderRescanInterval)
             } else {
-                candidates = files.keys.filter {
-                    Self.fileValues($0)?.contentModificationDate.map { $0 >= cutoff } == true
-                }
+                candidates = Array(files.keys)
             }
             // A transcript running a command, or still being caught up, stays checked however long it has been quiet.
-            let running = files.filter { !$0.value.backgroundCommands.isEmpty || $0.value.hasUnreadBytes }.keys
+            let running = Set(files.compactMap { url, session in
+                !session.backgroundCommands.isEmpty || session.hasUnreadBytes ? url : nil
+            })
             var recent: [URL: Session] = [:]
-            for url in Set(candidates).union(running) { recent[url] = readSession(url, now: now) }
+            for url in running.union(candidates) {
+                recent[url] = readSession(url, now: now, modifiedSince: rescanning || running.contains(url) ? nil : cutoff)
+            }
             // Listing processes is only needed for a session running a command, and at most once per poll.
             var children: [ChildProcess]?
             func isRunning(_ command: BackgroundCommand, of url: URL) -> Bool {
@@ -266,9 +272,10 @@ final class AgentActivityReader {
         return try? url.resourceValues(forKeys: [.fileIdentifierKey, .fileSizeKey, .contentModificationDateKey, .creationDateKey])
     }
 
-    private func readSession(_ url: URL, now: Date) -> Session? {
+    private func readSession(_ url: URL, now: Date, modifiedSince cutoff: Date?) -> Session? {
         guard let values = Self.fileValues(url), let number = values.fileIdentifier, let size = values.fileSize,
               let modifiedAt = values.contentModificationDate else { return nil }
+        if let cutoff, modifiedAt < cutoff { return nil }
         let cached = files[url]
         if let cached, cached.fileNumber == number, cached.size == size, cached.modifiedAt == modifiedAt,
            !cached.hasUnreadBytes {
@@ -300,22 +307,22 @@ final class AgentActivityReader {
         session.commandCalls = previous?.commandCalls ?? [:]
         session.backgroundCommands = previous?.backgroundCommands ?? [:]
         if previous?.discardingLine == true || (previous == nil && offset > 0) {
-            guard let newline = data.firstIndex(of: 10) else {
+            guard let newline = data.nextLineFeed(from: start) else {
                 session.offset += data.count
                 session.discardingLine = true
                 return session
             }
             start = data.index(after: newline)
         }
-        while let newline = data[start...].firstIndex(of: 10) {
+        while let newline = data.nextLineFeed(from: start) {
             let line = data[start..<newline]
             autoreleasepool {
                 switch provider {
                 case .codex:
-                    if line.range(of: Data("\"event_msg\"".utf8)) != nil {
+                    if line.range(of: Self.codexEventMarker) != nil {
                         recordCodex(line, at: url, now: now, session: &session)
-                    } else if line.range(of: Data("\"function_call".utf8)) != nil
-                                || line.range(of: Data("\"custom_tool_call".utf8)) != nil {
+                    } else if line.range(of: Self.codexCallMarker) != nil
+                                || line.range(of: Self.codexCustomCallMarker) != nil {
                         recordCodexFunctionCall(line, now: now, session: &session)
                     }
                 case .claude:

@@ -2,6 +2,18 @@ import Foundation
 import CryptoKit
 import PetDomain
 
+extension Data {
+    /// Find a JSONL delimiter in the contiguous read buffer, including when this Data is a slice.
+    func nextLineFeed(from start: Index) -> Index? {
+        guard start < endIndex else { return nil }
+        return withUnsafeBytes { bytes in
+            let first = bytes.baseAddress!.advanced(by: start - startIndex)
+            guard let match = memchr(first, 10, endIndex - start) else { return nil }
+            return start + first.distance(to: match)
+        }
+    }
+}
+
 public struct TokenUsageObservation: Equatable, Sendable {
     public let snapshot: TokenUsageSnapshot
     public let newlyObservedTokens: Int
@@ -206,10 +218,15 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
                 guard let chunk = try? handle.read(upToCount: min(65_536, size - file.offset)),
                       !chunk.isEmpty else { return 0 }
                 var start = chunk.startIndex
-                while let newline = chunk[start...].firstIndex(of: 10) {
-                    file.incompleteLine.append(contentsOf: chunk[start..<newline])
-                    file.tokens += tokens(inLine: file.incompleteLine, provider: provider, extractor: extractor, file: &file)
-                    file.incompleteLine.removeAll(keepingCapacity: false)
+                while let newline = chunk.nextLineFeed(from: start) {
+                    let fragment = chunk[start..<newline]
+                    if file.incompleteLine.isEmpty {
+                        file.tokens += tokens(inLine: fragment, provider: provider, extractor: extractor, file: &file)
+                    } else {
+                        file.incompleteLine.append(contentsOf: fragment)
+                        file.tokens += tokens(inLine: file.incompleteLine, provider: provider, extractor: extractor, file: &file)
+                        file.incompleteLine.removeAll(keepingCapacity: false)
+                    }
                     start = chunk.index(after: newline)
                 }
                 file.incompleteLine.append(contentsOf: chunk[start...])
