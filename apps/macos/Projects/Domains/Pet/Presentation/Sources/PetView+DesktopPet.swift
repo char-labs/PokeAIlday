@@ -44,7 +44,7 @@ extension PetView {
             DragGesture(minimumDistance: 5)
                 .exclusively(before: TapGesture().onEnded { toggleStatusByUser() })
         )
-        .pixelGamePanel(isPresented: $showsStatus, dualScreen: (usesBattleCanvas || usesStorageCanvas || usesTradeSequenceCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay) {
+        .pixelGamePanel(isPresented: $showsStatus, dualScreen: (usesBattleCanvas || usesStorageCanvas || usesTradeSequenceCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay, petPicture: petPicture) {
             Group {
                 if updateState.visible || updateState.blocksGameplay {
                     HGSSAppUpdateView(state: updateState, onInstall: onInstallUpdate, onRetry: { onCheckUpdates(true) },
@@ -112,15 +112,15 @@ extension PetView {
         }
     }
 
-    private func desktopPet(_ pet: GamePokemon, zoom: CGFloat) -> some View {
+    /// The desktop pet's artwork with its scale and canvas fit before the zoom and pixel snapping.
+    private func petArtwork(_ pet: GamePokemon) -> (icon: NSImage?, image: NSImage?, scale: CGFloat, fit: CGFloat?) {
         let icon = usesMiniPet ? menuIcon(pet.name) : nil
         let regular = sprite(pet.name)
         let image = icon ?? regular
-        let mirrored = DesktopPetLayout.mirrorsSprite(species: pet.name, miniIcon: icon != nil, walkingRight: walkingRight)
         let canvas = PetSurfaceMetrics.canvas(mini: usesMiniPet)
         let standardCanvas = PetSurfaceMetrics.spriteCanvas
         let standardScale = spriteScale(pet.name, width: standardCanvas.width, height: standardCanvas.height)
-        var scale: CGFloat
+        let scale: CGFloat
         if let icon, let regular {
             let original = DesktopPetLayout.visibleSize(regular, canvas: standardCanvas, scale: standardScale)
             let miniature = DesktopPetLayout.visibleSize(icon, canvas: canvas, scale: 1)
@@ -128,12 +128,28 @@ extension PetView {
         } else {
             scale = icon == nil ? standardScale : 1
         }
+        let fit = image.flatMap { $0.size.width > 0 && $0.size.height > 0
+            ? min(canvas.width / $0.size.width, canvas.height / $0.size.height) : nil }
+        return (icon, image, scale, fit)
+    }
+
+    /// Screen pixels per art pixel at a pet scale, for `PetDisplayPreferences.stepPetScale`.
+    private var petPicture: ((Double) -> CGFloat)? {
+        guard let pet = store.game.active else { return nil }
+        let artwork = petArtwork(pet)
+        guard let fit = artwork.fit else { return nil }
+        let design = fit * artwork.scale, displayScale = displayScale
+        return { PetPixelGrid.pixels(design, zoom: $0, displayScale: displayScale) }
+    }
+
+    private func desktopPet(_ pet: GamePokemon, zoom: CGFloat) -> some View {
+        let artwork = petArtwork(pet)
+        let icon = artwork.icon, image = artwork.image
+        let mirrored = DesktopPetLayout.mirrorsSprite(species: pet.name, miniIcon: icon != nil, walkingRight: walkingRight)
+        var scale = artwork.scale
         // Whole screen pixels per sprite pixel after the zoom, so the art stays even and sharp.
         let pixelsPerPoint = zoom * displayScale
-        if let size = image?.size, size.width > 0, size.height > 0 {
-            let fit = min(canvas.width / size.width, canvas.height / size.height)
-            scale = PetPixelGrid.unit(fit * scale, pixelsPerPoint: pixelsPerPoint) / fit
-        }
+        if let fit = artwork.fit { scale = PetPixelGrid.unit(fit * scale, pixelsPerPoint: pixelsPerPoint) / fit }
         let layout = DesktopPetLayout(mini: usesMiniPet, imageSize: image?.size ?? .zero, imageScale: scale,
             footRow: image.map(HGSSBattleSpriteStore.footRow) ?? 0,
             nameplateHeight: PetNameplate.height(showsName: showsPetName, showsExperience: showsPetExperience))

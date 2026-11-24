@@ -25,9 +25,18 @@ public enum PetDisplayPreferences {
         return min(max(stored, petScaleRange.lowerBound), petScaleRange.upperBound)
     }
 
-    static func stepPetScale(by steps: Int, in defaults: UserDefaults = .standard) {
-        let next = petScale(in: defaults) + Double(steps) * petScaleStep
-        defaults.set(min(max(next, petScaleRange.lowerBound), petScaleRange.upperBound), forKey: petScaleKey)
+    /// `picture` tells what a scale draws (screen pixels per art pixel). Pixel snapping can give neighbouring scales
+    /// the same picture, so the step moves on to the next scale that looks different and stays put if none does.
+    static func stepPetScale(by steps: Int, in defaults: UserDefaults = .standard, picture: ((Double) -> CGFloat)? = nil) {
+        let current = petScale(in: defaults)
+        var next = current
+        repeat {
+            let candidate = next + Double(steps) * petScaleStep
+            guard petScaleRange.contains(candidate) else { break }
+            next = candidate
+        } while picture.map { $0(next) == $0(current) } ?? false
+        if let picture, picture(next) == picture(current) { return }
+        defaults.set(next, forKey: petScaleKey)
     }
 
     static func panelZoom(in defaults: UserDefaults = .standard) -> CGFloat {

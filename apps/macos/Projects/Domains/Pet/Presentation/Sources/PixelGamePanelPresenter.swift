@@ -4,14 +4,16 @@ import SwiftUI
 
 extension View {
     func pixelGamePanel<PanelContent: View>(isPresented: Binding<Bool>, dualScreen: Bool = false,
+                                           petPicture: ((Double) -> CGFloat)? = nil,
                                            @ViewBuilder content: () -> PanelContent) -> some View {
-        background(PixelGamePanelPresenter(isPresented: isPresented, dualScreen: dualScreen, content: content()))
+        background(PixelGamePanelPresenter(isPresented: isPresented, dualScreen: dualScreen, petPicture: petPicture, content: content()))
     }
 }
 
 private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
     @Binding var isPresented: Bool
     let dualScreen: Bool
+    let petPicture: ((Double) -> CGFloat)?
     let content: Content
 
     func makeCoordinator() -> Coordinator { Coordinator(isPresented: $isPresented) }
@@ -27,6 +29,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         let coordinator = context.coordinator
         coordinator.isPresented = $isPresented
         coordinator.dualScreen = dualScreen
+        coordinator.petPicture = petPicture
         coordinator.content = AnyView(content)
         // NSViewRepresentable updates must not synchronously mutate the presentation binding.
         DispatchQueue.main.async { [weak coordinator] in coordinator?.synchronize() }
@@ -42,6 +45,8 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         var isPresented: Binding<Bool>
         var content = AnyView(EmptyView())
         var dualScreen = false
+        /// What the desktop pet draws at a scale, so ⌘+/⌘− skip scales that look the same.
+        var petPicture: ((Double) -> CGFloat)?
         weak var anchor: PanelAnchorView?
         private var panel: PixelGamePanel?
         private var host: NSHostingView<AnyView>?
@@ -142,7 +147,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 if NSApp.modalWindow != nil { return event }
                 if event.type == .keyDown {
                     guard event.window === self.panel || event.window === parent else { return event }
-                    if let steps = PetDisplayShortcut.steps(for: event) { PetDisplayPreferences.stepPetScale(by: steps); return nil }
+                    if let steps = PetDisplayShortcut.steps(for: event) { PetDisplayPreferences.stepPetScale(by: steps, picture: self.petPicture); return nil }
                     if GameKeyboardRouter.isTextInput(event.window?.firstResponder) { return event }
                     if GameKeyboardRouter.shared.route(event, in: self.panel) { return nil }
                     if event.keyCode == 53, event.window === self.panel { self.dismiss(); return nil }

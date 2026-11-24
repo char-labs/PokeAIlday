@@ -72,6 +72,27 @@ struct PetDisplayPreferencesTests {
         #expect(screen.contains(PetDisplayPreferences.petFrame(current: corner, size: normalSize, visibleFrame: screen)))
     }
 
+    /// Report 2026-11-24: a mini Pikachu looked the same at neighbouring scales because of pixel snapping.
+    @Test func petScaleStepSkipsScalesThatDrawTheSamePicture() throws {
+        let defaults = try defaults()
+        // 1.2pt per art pixel on a 2× display: 1.5 and 1.75 both draw 4 screen pixels per art pixel.
+        let picture: (Double) -> CGFloat = { PetPixelGrid.pixels(1.2, zoom: $0, displayScale: 2) }
+        #expect(picture(1.5) == 4 && picture(1.75) == 4)
+        defaults.set(1.25, forKey: PetDisplayPreferences.petScaleKey)
+        var seen = [picture(1.25)]
+        for _ in 0..<20 {
+            let before = PetDisplayPreferences.petScale(in: defaults)
+            PetDisplayPreferences.stepPetScale(by: 1, in: defaults, picture: picture)
+            let after = PetDisplayPreferences.petScale(in: defaults)
+            if after == before { break }
+            #expect(picture(after) > seen.last!)
+            seen.append(picture(after))
+        }
+        #expect(seen == [3, 4, 5, 6, 7])
+        for _ in 0..<20 { PetDisplayPreferences.stepPetScale(by: -1, in: defaults, picture: picture) }
+        #expect(PetDisplayPreferences.petScale(in: defaults) == 0.5)
+    }
+
     @Test func emptyRoomBelowThePetEndsAtTheFeetOrTheNameplate() {
         for mini in [false, true] {
             let bare = DesktopPetLayout(mini: mini, imageSize: CGSize(width: 32, height: 32), imageScale: 0.75, footRow: 28, nameplateHeight: 0)
