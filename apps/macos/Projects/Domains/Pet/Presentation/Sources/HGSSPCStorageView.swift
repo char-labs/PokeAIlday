@@ -669,7 +669,14 @@ struct HGSSPCStorageView: View {
         overlay = nil
         guard let location = focusedLocation, game.pokemon(at: location) != nil else { return }
         switch action {
-        case .move: held = location
+        case .move:
+            held = location
+            // Unlike HGSS, moving a boxed Pokémon opens the party tray with the hand on the first free place
+            // (the last one when full), so it can go straight into the party (2026-11-25 user request).
+            if case .box = location, !partyOpen {
+                partyOpen = true
+                focus = .party(min(game.pokemon.count, TrainerGame.maximumPokemonCount - 1))
+            }
         case .withdraw:
             if case .box(let box, let slot) = location { _ = run { $0.withdraw(box: box, slot: slot) } }
         case .deposit:
