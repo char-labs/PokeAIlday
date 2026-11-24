@@ -39,7 +39,14 @@ struct PokemonLegalityTests {
     @Test func aPokemonKeepsMovesFromEarlierStagesAndFromMachinesButNotFromLaterStages() throws {
         var charmeleon = pokemon("Charmeleon", level: 20)
         let lineage = PokemonLegality.lineage(of: 5)
-        #expect(lineage == [4, 5] && PokemonLegality.lineage(of: 68) == [66, 67, 68] && PokemonLegality.lineage(of: 26) == [26])
+        #expect(lineage == [4, 5] && PokemonLegality.lineage(of: 68) == [66, 67, 68])
+        let raichuLineage = PokemonLegality.lineage(of: 26)
+        #expect(raichuLineage == [25, 26])
+        var raichu = pokemon("Raichu", level: 20)
+        let pikachuMove = try #require(PokemonLegality.levelUpMoves(lineage: raichuLineage, level: 20)
+            .subtracting(PokemonLegality.levelUpMoves(lineage: [26], level: 20)).first)
+        raichu.moves[0] = try definition(pikachuMove)
+        #expect(PokemonLegality.verified(raichu) != nil)
         // Only Charmander learns this by level 20: kept after a late evolution.
         let own = PokemonLegality.levelUpMoves(lineage: [5], level: 20), withEarlier = PokemonLegality.levelUpMoves(lineage: lineage, level: 20)
         if let earlier = withEarlier.subtracting(own).first {

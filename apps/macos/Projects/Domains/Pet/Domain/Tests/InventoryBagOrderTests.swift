@@ -3,6 +3,36 @@ import Testing
 @testable import PetDomain
 
 struct InventoryBagOrderTests {
+    @Test func allFiveStonesRequireFourBadgesAndLevel25OrHigher() throws {
+        for id in ["fireStone", "waterStone", "thunderStone", "leafStone", "moonStone"] {
+            let item = try #require(InventoryItem(rawValue: id))
+            let offer = try #require(StoreCatalog.offer(for: item))
+            #expect(!offer.isUnlocked(badgeTier: 3, petLevel: 100))
+            #expect(!offer.isUnlocked(badgeTier: 4, petLevel: 24))
+            #expect(offer.isUnlocked(badgeTier: 4, petLevel: 25))
+            #expect(offer.isUnlocked(badgeTier: 4, petLevel: 26))
+            #expect(offer.price == 4_200)
+        }
+    }
+
+    @Test func evolutionStonesRoundTripInTheFieldItemsPocket() throws {
+        let ids = ["fireStone", "waterStone", "thunderStone", "leafStone", "moonStone"]
+        var inventory = Inventory()
+        for id in ids {
+            let item = try #require(InventoryItem(rawValue: id))
+            #expect(item.bagPocket.rawValue == "items")
+            #expect(!InventoryCategory.battleBagPockets.contains(item.bagPocket))
+            inventory.add(item)
+        }
+        let restored = try JSONDecoder().decode(Inventory.self, from: JSONEncoder().encode(inventory))
+        let pocket = try #require(InventoryCategory(rawValue: "items"))
+        #expect(Inventory().fieldBagPockets == InventoryCategory.bagPockets)
+        #expect(restored.fieldBagPockets == InventoryCategory.bagPockets + [pocket])
+        #expect(restored.bagItems(in: pocket).map(\.rawValue) == Array(ids.reversed()))
+        #expect(restored.bagItems(in: pocket).allSatisfy { restored.quantity(of: $0) == 1 })
+        #expect(L10n.with(.english) { restored.bagItems(in: pocket).last?.displayName } == "Fire Stone")
+    }
+
     @Test func theBagShowsPPItemsInTheRecoveryPocket() {
         let inventory = Inventory(stacks: [.pokeBall: 1, .potion: 1, .ether: 1, .ppUp: 1])
         #expect(InventoryCategory.bagPockets == [.medicine, .balls, .technicalMachines])

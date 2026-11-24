@@ -5,6 +5,7 @@ public enum InventoryCategory: String, CaseIterable, Codable, Sendable, Identifi
     case medicine
     case pp
     case technicalMachines
+    case items
 
     public var id: String { rawValue }
 
@@ -14,6 +15,7 @@ public enum InventoryCategory: String, CaseIterable, Codable, Sendable, Identifi
         case .medicine: L10n.t("회복")
         case .pp: "PP"
         case .technicalMachines: "TM/HM"
+        case .items: L10n.t("도구")
         }
     }
 
@@ -43,6 +45,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
     case ether
     case maxEther
     case ppUp
+    case fireStone, waterStone, thunderStone, leafStone, moonStone
     case tm02, tm03, tm06, tm13, tm17, tm19, tm26, tm29, tm30, tm31, tm34, tm40, tm48, tm50, tm79, tm80, tm81, tm91
     case hm01, hm02, hm03, hm04, hm05, hm06, hm07, hm08
 
@@ -54,6 +57,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .potion, .superPotion, .hyperPotion, .maxPotion,
              .antidote, .burnHeal, .iceHeal, .awakening, .paralyzeHeal, .fullHeal, .revive, .revivalHerb: .medicine
         case .ether, .maxEther, .ppUp: .pp
+        case .fireStone, .waterStone, .thunderStone, .leafStone, .moonStone: .items
         case .tm02, .tm03, .tm06, .tm13, .tm17, .tm19, .tm26, .tm29, .tm30, .tm31, .tm34, .tm40,
              .tm48, .tm50, .tm79, .tm80, .tm81, .tm91,
              .hm01, .hm02, .hm03, .hm04, .hm05, .hm06, .hm07, .hm08: .technicalMachines
@@ -132,6 +136,11 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .ether: "PP에이드"
         case .maxEther: "PP회복"
         case .ppUp: "포인트업"
+        case .fireStone: "불꽃의돌"
+        case .waterStone: "물의돌"
+        case .thunderStone: "천둥의돌"
+        case .leafStone: "리프의돌"
+        case .moonStone: "달의돌"
         default: rawValue.uppercased()
         }
     }
@@ -207,6 +216,10 @@ public struct Inventory: Codable, Equatable, Sendable {
     }
 
     public func quantity(of item: InventoryItem) -> Int { stacks[item, default: 0] }
+
+    public var fieldBagPockets: [InventoryCategory] {
+        bagItems(in: .items).isEmpty ? InventoryCategory.bagPockets : InventoryCategory.bagPockets + [.items]
+    }
 
     /// Held items in a bag pocket, the most recently obtained first, then unrecorded ones in catalog order.
     public func bagItems(in pocket: InventoryCategory) -> [InventoryItem] {

@@ -2635,6 +2635,26 @@
   "ppUp": {
    "name": "PP Up",
    "description": "It slightly raises the maximum PP of a selected move that has been learned by the target Pokémon."
+  },
+  "fireStone": {
+   "name": "Fire Stone",
+   "description": "A stone used to evolve certain Pokémon."
+  },
+  "waterStone": {
+   "name": "Water Stone",
+   "description": "A stone used to evolve certain Pokémon."
+  },
+  "thunderStone": {
+   "name": "Thunder Stone",
+   "description": "A stone used to evolve certain Pokémon."
+  },
+  "leafStone": {
+   "name": "Leaf Stone",
+   "description": "A stone used to evolve certain Pokémon."
+  },
+  "moonStone": {
+   "name": "Moon Stone",
+   "description": "A stone used to evolve certain Pokémon."
   }
  }
 }

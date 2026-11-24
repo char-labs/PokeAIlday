@@ -161,6 +161,10 @@ public struct PetProgression: Codable, Equatable, Sendable {
         pendingEvolution = PendingEvolution(sourceSpeciesName: profile.speciesName, targetSpeciesName: target.name, level: profile.level)
     }
 
+    mutating func prepareStoneEvolution(to species: KantoSpecies) {
+        pendingEvolution = PendingEvolution(sourceSpeciesName: profile.speciesName, targetSpeciesName: species.name, level: profile.level)
+    }
+
     public mutating func acceptPendingEvolution() -> [PetProgressionEvent] {
         guard let evolution = pendingEvolution else { return [] }
 

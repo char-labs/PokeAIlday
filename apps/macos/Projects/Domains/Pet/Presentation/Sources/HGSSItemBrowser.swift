@@ -50,7 +50,7 @@ struct HGSSItemBrowser: View {
     private var pocketColor: Color {
         switch category {
         case .balls: HGSS.ballGold
-        case .technicalMachines: Color(red: 0.60, green: 0.81, blue: 0.76)
+        case .technicalMachines, .items: Color(red: 0.60, green: 0.81, blue: 0.76)
         case .medicine, .pp: HGSS.medicineOrange
         }
     }
@@ -396,6 +396,7 @@ struct HGSSItemBrowser: View {
         } else {
             Group {
                 if pocket == .technicalMachines { TechnicalMachineIcon().frame(width: 32, height: 32) }
+                else if pocket == .items { HGSSResourceSprite(name: InventoryItem.fireStone.hgssSpriteName, size: HGSS.ds(16)) }
                 else { HGSSPocketIcon(isBall: pocket == .balls) }
             }
             .frame(width: 60, height: 60)
@@ -717,6 +718,8 @@ extension InventoryItem {
             .potion: "potion", .superPotion: "super-potion", .hyperPotion: "hyper-potion", .maxPotion: "max-potion",
             .antidote: "antidote", .burnHeal: "burn-heal", .iceHeal: "ice-heal", .awakening: "awakening",
             .paralyzeHeal: "paralyze-heal", .fullHeal: "full-heal", .ether: "ether", .maxEther: "max-ether", .ppUp: "pp-up", .revive: "revive", .revivalHerb: "revival-herb",
+            .fireStone: "fire-stone", .waterStone: "water-stone", .thunderStone: "thunder-stone",
+            .leafStone: "leaf-stone", .moonStone: "moon-stone",
         ]
         return "item-\(names[self] ?? rawValue)"
     }
@@ -745,7 +748,7 @@ private extension InventoryCategory {
         case .medicine: "medicine"
         case .balls: "balls"
         case .technicalMachines: "machines"
-        case .pp: nil
+        case .pp, .items: nil
         }
     }
 }

@@ -374,6 +374,9 @@ extension TrainerGame {
                     // Korean payout wording checked against HGSS footage; omit the absent player name.
                     message = L10n.t("{leaderName}에게 승리했다!\n{victoryDialogue}\n상금으로 {prize}원을 손에 넣었다!\n{badge|을/를} 받았다!", ["leaderName": badge.leaderName, "victoryDialogue": badge.victoryDialogue, "prize": "\(prize)", "badge": badge.displayName])
                     message += "\n" + L10n.t("{item|을/를} 받았다!", ["item": machine.displayName])
+                    if badge == .rainbow {
+                        message += "\n" + L10n.t("이제 프렌들리숍에서 진화의 돌을 살 수 있어요.")
+                    }
                 }
                 var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? 0)
                 for index in pokemon.indices { LocalAbilityLifecycle.pickup(&pokemon[index], random: &pickupRandom) }

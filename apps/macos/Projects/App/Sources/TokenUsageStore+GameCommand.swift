@@ -66,6 +66,12 @@ extension TokenUsageStore {
         return changeLocal({ _ = $0.teachMachine(item, to: pokemonID, replacing: slot) }) == .saved
     }
 
+    func useEvolutionStone(_ item: InventoryItem, pokemonID: UUID, expecting targetID: Int) -> Bool {
+        guard isLocalOnly, !gameCommandInFlight else { return false }
+        return changeLocal({ _ = $0.useEvolutionStone(item, on: pokemonID, expecting: targetID) },
+                           command: "useEvolutionStone") == .saved
+    }
+
     func prepareStarter(_ species: String) async {
         guard canChooseStarter else { return }
         guard isLocalOnly else { chooseStarter(species); return }

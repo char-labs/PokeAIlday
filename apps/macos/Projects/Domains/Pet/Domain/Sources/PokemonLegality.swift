@@ -85,12 +85,14 @@ enum PokemonLegality {
         return move
     }
 
-    /// The species and every earlier stage it can have evolved from in this game (level and trade evolutions).
+    /// The species and every earlier stage it can have evolved from in this game.
     static func lineage(of dex: Int) -> Set<Int> {
         var result: Set<Int> = [dex]
         var current = dex
         while let earlier = KantoSpecies.catalog.first(where: { $0.evolution?.targetDexNumber == current })?.dexNumber
-                ?? KantoSpecies.tradeEvolutions.first(where: { $0.value == current })?.key, !result.contains(earlier) {
+                ?? KantoSpecies.tradeEvolutions.first(where: { $0.value == current })?.key
+                ?? KantoSpecies.stoneEvolutions.values.lazy.compactMap({ routes in routes.first { $0.value == current }?.key }).first,
+              !result.contains(earlier) {
             result.insert(earlier)
             current = earlier
         }

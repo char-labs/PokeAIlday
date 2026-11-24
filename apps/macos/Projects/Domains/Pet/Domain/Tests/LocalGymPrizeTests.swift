@@ -45,6 +45,8 @@ struct LocalGymPrizeTests {
             #expect(game.inventory.bagItems(in: .technicalMachines) == [machine])
             #expect(game.inventory.quantity(of: machine) == 1)
             #expect(game.message.contains(machine.displayName))
+            let shopNotice = L10n.t("이제 프렌들리숍에서 진화의 돌을 살 수 있어요.")
+            #expect(game.message.split(separator: "\n").contains(Substring(shopNotice)) == (badge == .rainbow))
             let committed = game
             game.performLocalCommand(.strike(slot: 0))
             #expect(game == committed)

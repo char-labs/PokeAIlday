@@ -6,8 +6,8 @@ extension TrainerGame {
 
     /// HGSS shop quantity ceiling: what the money buys, what the bag can still hold (0 when locked or in a battle).
     public func purchasableQuantity(of item: InventoryItem) -> Int {
-        guard canShop, let active, let offer = StoreCatalog.offer(for: item), offer.price > 0,
-              offer.isUnlocked(badgeTier: gymBadgeTier, petLevel: active.progression.profile.level) else { return 0 }
+        guard canShop, active != nil, let offer = StoreCatalog.offer(for: item), offer.price > 0,
+              offer.isUnlocked(in: self) else { return 0 }
         return max(0, min(money / offer.price, Inventory.maximumQuantity - inventory.quantity(of: item)))
     }
 

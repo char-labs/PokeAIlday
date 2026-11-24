@@ -416,7 +416,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public mutating func acceptEvolution(of id: UUID? = nil) {
         guard let index = pokemon.firstIndex(where: { $0.id == id ?? activeID }) else { return }
         guard battle == nil || pokemon[index].serverStats?.catalogVersion == "local-v1" else { return }
-        guard pokemon[index].progression.pendingEvolution != nil else { return }
+        guard let target = pokemon[index].progression.pendingEvolution?.targetSpeciesName,
+              KantoSpecies.species(named: target) != nil else { return }
         let suspended = pokemon[index].suspendTemporaryBattleForm()
         defer { pokemon[index].resumeTemporaryBattleForm(suspended) }
         let previousMaximum = pokemon[index].maxHP

@@ -253,23 +253,30 @@ extension PetView {
     }
 
     var storeContent: some View {
-        let offers = store.online == nil ? StoreCatalog.offers : store.serverStoreOffers.filter { $0.item != .ether && $0.item != .maxEther }
-        let level = store.game.active?.progression.profile.level ?? 0
+        let offers = store.online == nil ? StoreCatalog.visibleOffers(in: store.game) : store.serverStoreOffers.filter { $0.item != .ether && $0.item != .maxEther }
         // A waiting wild encounter or unread battle dialogue blocks the local purchase; say so instead of failing silently.
         let inBattle = store.online == nil && (!store.game.canShop || !store.localBattleSteps.isEmpty)
         return HGSSItemBrowser(
             categories: InventoryCategory.shopPockets, category: $storeCategory,
             entries: offers.map { offer in
-                let unlocked = offer.isUnlocked(badgeTier: store.game.gymBadgeTier, petLevel: level)
+                let unlocked = offer.isUnlocked(in: store.game)
+                let quantity = "\(store.game.inventory.quantity(of: offer.item))"
+                let badges = "\(offer.requiredBadgeTier)", level = "\(offer.requiredPetLevel)"
+                let requirement = offer.usesOwnedPokemonLevel
+                    ? L10n.t("배지 {requiredBadgeTier}개 · 파티나 박스에 Lv.{requiredPetLevel} 이상 한 마리", ["requiredBadgeTier": badges, "requiredPetLevel": level])
+                    : L10n.t("배지 {requiredBadgeTier}개 · 대표 포켓몬 Lv.{requiredPetLevel} 이상", ["requiredBadgeTier": badges, "requiredPetLevel": level])
+                let explanation = offer.usesOwnedPokemonLevel
+                    ? L10n.t("보유 ×{quantity} · 구입 조건: {requirement}", ["quantity": quantity, "requirement": requirement])
+                    : L10n.t("보유 ×{quantity} · 구입 조건: 배지 {requiredBadgeTier}개, 대표 포켓몬 Lv.{requiredPetLevel} 이상", ["quantity": quantity, "requiredBadgeTier": badges, "requiredPetLevel": level])
                 let isFull = store.online == nil && store.game.inventory.quantity(of: offer.item) >= Inventory.maximumQuantity
                 return .init(item: offer.item, detail: "¥\(offer.price)",
-                    explanation: L10n.t("보유 ×{quantity} · 구입 조건: 배지 {requiredBadgeTier}개, 대표 포켓몬 Lv.{requiredPetLevel} 이상", ["quantity": "\(store.game.inventory.quantity(of: offer.item))", "requiredBadgeTier": "\(offer.requiredBadgeTier)", "requiredPetLevel": "\(offer.requiredPetLevel)"]),
+                    explanation: explanation,
                     actionTitle: !unlocked ? L10n.t("잠김") : isFull ? L10n.t("최대 보유") : L10n.t("1개 구입"), canAct: unlocked && !isFull && !inBattle && !store.gameCommandInFlight,
                     maximumQuantity: store.online == nil ? store.game.purchasableQuantity(of: offer.item) : nil, unitPrice: offer.price,
                     heldQuantity: store.game.inventory.quantity(of: offer.item),
                     refusal: inBattle ? L10n.t("배틀이 끝나면 살 수 있어요.") : !unlocked ? L10n.t("아직 살 수 없는 상품이에요.")
                         : isFull ? L10n.t("{item}은(는) 최대 {maximumQuantity}개까지 가질 수 있습니다.", ["item": offer.item.displayName, "maximumQuantity": "\(Inventory.maximumQuantity)"]) : nil,
-                    requirement: unlocked ? nil : L10n.t("배지 {requiredBadgeTier}개 · 대표 포켓몬 Lv.{requiredPetLevel} 이상", ["requiredBadgeTier": "\(offer.requiredBadgeTier)", "requiredPetLevel": "\(offer.requiredPetLevel)"]))
+                    requirement: unlocked ? nil : requirement)
             },
             money: store.game.money, notice: shopNotice,
             emptyMessage: L10n.t("상품을 불러오지 못했습니다. 다시 시도해 주세요."),
@@ -294,7 +301,7 @@ extension PetView {
     }
 
     var bagContent: some View {
-        let pockets = store.online == nil ? InventoryCategory.bagPockets : InventoryCategory.battleBagPockets
+        let pockets = store.online == nil ? store.game.inventory.fieldBagPockets : InventoryCategory.battleBagPockets
         let categories = bagRecoveryOnly ? [.medicine] : pockets
         let category = categories.contains(bagCategory) ? bagCategory : .medicine
         let isMachinePocket = category == .technicalMachines
@@ -310,7 +317,7 @@ extension PetView {
                             MoveInformation.catalog.first { $0.id == id }?.localizedDescription
                         } ?? item.effectDescription,
                         actionTitle: isMachinePocket ? L10n.t("호환 확인") : item.category == .balls ? L10n.t("배틀용") : L10n.t("사용한다"),
-                        canAct: item.category != .balls)
+                        canAct: item.category != .balls && (item.category != .items || store.game.battle == nil))
                 },
                 money: nil, notice: nil,
                 // An empty pocket shows only its empty slots, as in HGSS.
@@ -320,11 +327,26 @@ extension PetView {
         }
     }
 
-    func recoverySelection(_ item: InventoryItem) -> some View {
-        RecoveryItemPanel(store: store, item: item, selectedPokemonID: $selectedPartyID,
-            sprite: { menuIconView($0) },
-            // HGSS returns from the battle party screen to the bag, not to the command menu.
-            onBack: { selectedRecoveryItem = nil; if store.game.battle != nil { battleMenu = "bag" } },
-            onUse: { useRecovery(item, pokemonID: $0, moveSlot: $1) })
+    @ViewBuilder func recoverySelection(_ item: InventoryItem) -> some View {
+        if item.category == .items {
+            EvolutionStonePanel(item: item, choices: store.game.pokemon.compactMap { pokemon in
+                store.game.evolutionStoneTarget(item, for: pokemon.id).map { .init(pokemon: pokemon, target: $0) }
+            }, sprite: menuIcon, onBack: { id in
+                selectedRecoveryItem = nil
+                if let id {
+                    postEvolutionLearnerID = id
+                    deferredLearningID = nil
+                }
+            }, onUse: { id, target in
+                guard store.useEvolutionStone(item, pokemonID: id, expecting: target) else { return nil }
+                return store.game.pokemon.first { $0.id == id }
+            })
+        } else {
+            RecoveryItemPanel(store: store, item: item, selectedPokemonID: $selectedPartyID,
+                sprite: { menuIconView($0) },
+                // HGSS returns from the battle party screen to the bag, not to the command menu.
+                onBack: { selectedRecoveryItem = nil; if store.game.battle != nil { battleMenu = "bag" } },
+                onUse: { useRecovery(item, pokemonID: $0, moveSlot: $1) })
+        }
     }
 }

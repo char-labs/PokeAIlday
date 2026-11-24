@@ -257,7 +257,7 @@ struct HGSSPCStorageView: View {
     }
 
     /// Offset (pt, 2×) that moves an icon's opaque bounds onto the frame centre.
-    static func centring(_ image: NSImage?) -> CGSize {
+    static func centring(_ image: NSImage?, size: CGFloat = 64) -> CGSize {
         guard let image, let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff) else { return .zero }
         var minX = bitmap.pixelsWide, maxX = -1, minY = bitmap.pixelsHigh, maxY = -1
         for y in 0..<bitmap.pixelsHigh {
@@ -266,7 +266,7 @@ struct HGSSPCStorageView: View {
             }
         }
         guard maxX >= 0 else { return .zero }
-        let scale = 64 / CGFloat(bitmap.pixelsWide)
+        let scale = size / CGFloat(max(bitmap.pixelsWide, bitmap.pixelsHigh))
         return CGSize(width: (CGFloat(bitmap.pixelsWide) - CGFloat(minX + maxX + 1)) / 2 * scale,
                       height: (CGFloat(bitmap.pixelsHigh) - CGFloat(minY + maxY + 1)) / 2 * scale)
     }

@@ -72,6 +72,8 @@ Screens keep the original fixed DS coordinates, so longer translations, nickname
 
 ## Component/state rules
 
+The evolution-stone panel uses a native macOS layout with project-authored stone icons. It presents up to six compatible party members in two columns, previews the source and target before spending a stone, and shows the saved stat changes in a three-column grid. See the [stone-use contract](../specs/2026-11-24-evolution-stone-use.md).
+
 `HGSSItemBrowser` owns six slots, paging, pocket selection, an explicit return action and item selection. `HGSSPartyGrid` / `HGSSPartyCard` own stagger and party metrics. `HGSSFrame`, `HGSSHPBar`, `HGSSButtonStyle` and `HGSSResourceSprite` share rendering primitives.
 
 Party sprites occupy an 80pt left pane, preserving the reference's name/HP-bar indentation rather than starting text immediately beside a 50pt icon pane. The small Poké Ball mark uses whole 4× pixel cells on the party screen and 2× cells in the summary header. `HGSSPromptBar` is shared by the production party/footer and its offscreen fixture. Escape still dismisses the popover when its common header is hidden.

@@ -17,7 +17,7 @@ def git(*args):
 
 def managed(path):
     if path.is_relative_to(APP):
-        return not path.is_relative_to(APP / "Fonts") and path.name not in {
+        return not any(path.is_relative_to(APP / directory) for directory in ("Fonts", "EvolutionStoneIcons")) and path.name not in {
             "BattleAnimationCatalog.json", "ASSET_SOURCES.md"
         }
     return (path.is_relative_to(WEB) and path.name != "ATTRIBUTION.md") or path == ICON

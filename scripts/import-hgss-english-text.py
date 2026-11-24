@@ -29,6 +29,10 @@ ITEMS = {
     'maxPotion': 24, 'antidote': 18, 'burnHeal': 19, 'iceHeal': 20, 'awakening': 21, 'paralyzeHeal': 22,
     'fullHeal': 27, 'revive': 28, 'revivalHerb': 37, 'ether': 38, 'maxEther': 39, 'ppUp': 51,
 }
+APP_ITEM_NAMES = {
+    'fireStone': 'Fire Stone', 'waterStone': 'Water Stone', 'thunderStone': 'Thunder Stone',
+    'leafStone': 'Leaf Stone', 'moonStone': 'Moon Stone',
+}
 
 
 def bank(number):
@@ -61,6 +65,10 @@ def main():
         'items': {key: {'name': data['items'][number], 'description': data['itemDescriptions'][number]}
                   for key, number in ITEMS.items()},
     }
+    payload['items'].update({
+        key: {'name': name, 'description': 'A stone used to evolve certain Pokémon.'}
+        for key, name in APP_ITEM_NAMES.items()
+    })
     for section in ('species', 'moves', 'abilities', 'items'):
         for key, value in payload[section].items():
             name = value if isinstance(value, str) else value['name']

@@ -15,6 +15,37 @@ final class RecordingAnalytics: AnalyticsRecorder {
 
 @MainActor
 struct AnalyticsRuntimeTests {
+    @Test func stoneEvolutionDoesNotSpendTheItemUntilTheSaveSucceeds() throws {
+        let suite = "evolution-stone-save-\(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        let eevee = GamePokemon(species: "Eevee", level: 20)
+        var fixture = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(TrainerGame())) as? [String: Any])
+        fixture["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode([eevee]))
+        fixture["activeID"] = eevee.id.uuidString
+        fixture["inventory"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(Inventory(stacks: [.waterStone: 1])))
+        let initial = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: fixture))
+        let save = LocalGameSaveStore(url: url, cipher: LocalSaveKey.cipher)
+        try save.save(initial)
+        let store = try makeStore(suite, url: url, analytics: RecordingAnalytics())
+        let parked = folder.appendingPathComponent("parked.json")
+        try FileManager.default.moveItem(at: url, to: parked)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+
+        #expect(!store.useEvolutionStone(.waterStone, pokemonID: eevee.id, expecting: 134))
+        #expect(store.game.active?.name == "Eevee")
+        #expect(store.game.inventory.quantity(of: .waterStone) == 1)
+
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.moveItem(at: parked, to: url)
+        #expect(store.useEvolutionStone(.waterStone, pokemonID: eevee.id, expecting: 134))
+        let persisted = try #require(save.load()?.snapshot.game)
+        #expect(persisted.active?.name == "Vaporeon")
+        #expect(persisted.active?.serverStats?.dexNumber == 134)
+        #expect(persisted.inventory.quantity(of: .waterStone) == 0)
+    }
+
     private func makeStore(_ suite: String, url: URL, analytics: RecordingAnalytics) throws -> TokenUsageStore {
         let defaults = try #require(UserDefaults(suiteName: suite))
         let folder = url.deletingLastPathComponent()

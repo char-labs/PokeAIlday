@@ -7,6 +7,8 @@ extension InventoryItem {
 
     var shopUsageDescription: String {
         switch self {
+        case .fireStone, .waterStone, .thunderStone, .leafStone, .moonStone:
+            L10n.t("{item|으로/로} 특정 포켓몬을 진화시킨다.", ["item": displayName])
         case .pokeBall: L10n.t("야생 포켓몬과의 배틀에서 사용하는 기본 포획 볼.")
         case .greatBall: L10n.t("야생 배틀에서 사용한다. 몬스터볼보다 잡기 쉽다.")
         case .ultraBall: L10n.t("야생 배틀에서 사용한다. 슈퍼볼보다 잡기 쉽다.")
@@ -33,6 +35,8 @@ extension InventoryItem {
         case .revive: return L10n.t("기절한 포켓몬 1마리를 회복시키고 HP를 절반 회복한다.")
         case .revivalHerb: return L10n.t("기절한 포켓몬 1마리의 HP를 모두 회복하는 쓴 약초.")
         case .ppUp: return L10n.t("포켓몬이 배운 기술 1개의 최대 PP를 늘린다.")
+        case .fireStone, .waterStone, .thunderStone, .leafStone, .moonStone:
+            return L10n.t("특정 포켓몬의 진화에 쓰이는 돌.")
         default: return displayName
         }
     }

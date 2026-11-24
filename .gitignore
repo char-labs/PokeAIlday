@@ -50,6 +50,7 @@ __pycache__/
 # BEGIN internal asset overlay (omitted from public source exports)
 /apps/macos/Projects/App/Resources/*
 !/apps/macos/Projects/App/Resources/Fonts/
+!/apps/macos/Projects/App/Resources/EvolutionStoneIcons/
 !/apps/macos/Projects/App/Resources/BattleAnimationCatalog.json
 !/apps/macos/Projects/App/Resources/ASSET_SOURCES.md
 /apps/web/public/sprites/*
