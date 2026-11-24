@@ -59,6 +59,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     let spriteMetrics: (String) -> SpriteDisplayMetrics?
     let walkingRight: Bool?
     let onTopContentInsetChange: (CGFloat) -> Void
+    let onBottomContentInsetChange: (CGFloat) -> Void
     let onWalkingEnabledChange: (Bool) -> Void
     let onRoamingActivityChange: (Bool) -> Void
     let onWalkingBoundsChange: (CGRect?) -> Void
@@ -165,6 +166,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         onInstallUpdate: @escaping () -> Void = {}, onOpenInstalledApp: @escaping () -> Void = {},
         onDismissUpdate: @escaping () -> Void = {}, onCancelUpdate: @escaping () -> Void = {},
         onTopContentInsetChange: @escaping (CGFloat) -> Void = { _ in },
+        onBottomContentInsetChange: @escaping (CGFloat) -> Void = { _ in },
         onWalkingEnabledChange: @escaping (Bool) -> Void = { _ in },
         onRoamingActivityChange: @escaping (Bool) -> Void = { _ in },
         onWalkingBoundsChange: @escaping (CGRect?) -> Void = { _ in }
@@ -178,6 +180,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         self.spriteMetrics = spriteMetrics
         self.walkingRight = walkingRight
         self.onTopContentInsetChange = onTopContentInsetChange
+        self.onBottomContentInsetChange = onBottomContentInsetChange
         self.onWalkingEnabledChange = onWalkingEnabledChange
         self.onRoamingActivityChange = onRoamingActivityChange
         self.onWalkingBoundsChange = onWalkingBoundsChange

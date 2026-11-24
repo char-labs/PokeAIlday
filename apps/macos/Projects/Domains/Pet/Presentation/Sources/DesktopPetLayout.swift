@@ -83,6 +83,12 @@ struct DesktopPetLayout {
                       height: (footRow - top) * fit * zoom)
     }
 
+    /// Empty room between the lowest visible content (the nameplate, or the feet without one) and the window's lower edge.
+    func bottomContentInset(zoom: CGFloat) -> CGFloat {
+        let bottom = nameplateHeight > 0 ? nameplate.top + nameplateHeight : pointOnSurface(CGPoint(x: 0, y: footRow)).y
+        return max(0, surface.height - bottom) * zoom
+    }
+
     func topContentInset(columnTops: [CGPoint], alertTop: CGFloat?, zoom: CGFloat) -> CGFloat {
         let head = columnTops.map { pointOnSurface($0).y }.min() ?? (spriteCenterY - canvas.height / 2)
         // Reserve room for the pet's bounce and tilt, even while it is idle.

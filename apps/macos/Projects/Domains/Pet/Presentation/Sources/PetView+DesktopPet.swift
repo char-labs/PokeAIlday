@@ -14,6 +14,7 @@ extension PetView {
                 StarterInvitationView()
                     .onAppear {
                         onTopContentInsetChange(0)
+                        onBottomContentInsetChange(0)
                         onWalkingBoundsChange(nil)
                     }
             }
@@ -153,6 +154,7 @@ extension PetView {
         let walkingBounds = !showsStatus && !reduceMotion && pet.hp > 0
             ? layout.walkingBounds(columnTops: columns, zoom: zoom) : nil
         let topInset = layout.topContentInset(columnTops: columns, alertTop: evolution?.y ?? encounter?.y, zoom: zoom)
+        let bottomInset = layout.bottomContentInset(zoom: zoom)
         return ZStack {
             if showsPetCompletionEffect, pet.hp > 0 {
                 Circle().fill(.white.opacity(0.85))
@@ -189,6 +191,7 @@ extension PetView {
             }
         }
         .onChange(of: topInset, initial: true) { _, value in onTopContentInsetChange(value) }
+        .onChange(of: bottomInset, initial: true) { _, value in onBottomContentInsetChange(value) }
         .onChange(of: walkingBounds, initial: true) { _, value in onWalkingBoundsChange(value) }
     }
 

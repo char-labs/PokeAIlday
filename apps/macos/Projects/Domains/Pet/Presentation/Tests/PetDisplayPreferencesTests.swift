@@ -72,6 +72,17 @@ struct PetDisplayPreferencesTests {
         #expect(screen.contains(PetDisplayPreferences.petFrame(current: corner, size: normalSize, visibleFrame: screen)))
     }
 
+    @Test func emptyRoomBelowThePetEndsAtTheFeetOrTheNameplate() {
+        for mini in [false, true] {
+            let bare = DesktopPetLayout(mini: mini, imageSize: CGSize(width: 32, height: 32), imageScale: 0.75, footRow: 28, nameplateHeight: 0)
+            let named = DesktopPetLayout(mini: mini, imageSize: CGSize(width: 32, height: 32), imageScale: 0.75, footRow: 28, nameplateHeight: 15)
+            let feet = bare.walkingBounds(columnTops: [CGPoint(x: 10, y: 8), CGPoint(x: 20, y: 8)], zoom: 2)
+            #expect(bare.bottomContentInset(zoom: 2) == feet?.minY)
+            #expect(named.bottomContentInset(zoom: 1) == named.surface.height - named.nameplate.top - 15)
+            #expect(named.bottomContentInset(zoom: 1) < bare.bottomContentInset(zoom: 1))
+        }
+    }
+
     @Test func alertsTrackTheSpriteInBothModesAndLeaveRoomForTheNameplate() {
         let tall = (12...25).map { CGPoint(x: CGFloat($0), y: 4) }
         let short = tall.map { CGPoint(x: $0.x - 5, y: $0.y + 8) }

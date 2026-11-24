@@ -35,6 +35,26 @@ struct FloatingPetPanelTests {
         #expect(panel.frame.maxY == screen.visibleFrame.maxY + overlap + 12)
     }
 
+    /// Report 2026-11-24: with the name and EXP bar hidden the pet floated above the screen floor.
+    @Test func petLandsWithItsLowestContentOnTheScreenFloor() throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        let panel = FloatingPetPanel(content: Color.clear)
+        defer { panel.allowsWalking = false; panel.close() }
+        panel.walkingWindows = { [] }
+        panel.walkingBounds = CGRect(x: 30, y: 39, width: 28, height: 30)
+        panel.bottomContentInset = 39
+        let floor = screen.visibleFrame.minY
+        panel.setFrameOrigin(CGPoint(x: screen.visibleFrame.midX, y: floor + 200))
+        panel.allowsWalking = true
+        for step in 1...200 { panel.stepWalking(now: ProcessInfo.processInfo.systemUptime + Double(step) / 30) }
+        #expect(panel.frame.minY == floor - 39)
+        #expect(panel.positioningArea(on: screen).minY == floor - 39)
+        // Showing the nameplate leaves less empty room: the pet on the floor rises with it.
+        panel.bottomContentInset = 20
+        #expect(panel.frame.minY == floor - 20)
+    }
+
     @Test func dragKeepsMouseDownAnchorThroughReversalsAndRelease() throws {
         _ = NSApplication.shared
         let panel = FloatingPetPanel(content: Color.clear)

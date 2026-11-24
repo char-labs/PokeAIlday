@@ -58,8 +58,28 @@ public final class FloatingPetPanel: NSPanel {
         }
     }
 
+    /// Empty room under the pet's feet (or its nameplate), in window points. The window's lower edge may sink
+    /// this far below the screen floor so the pet stands on the floor instead of floating above it.
+    public var bottomContentInset: CGFloat = 0 {
+        didSet {
+            guard bottomContentInset != oldValue, let screen = screen ?? NSScreen.main else { return }
+            let floor = screen.visibleFrame.minY
+            // A pet on the old floor, or pushed under the new one, moves to the new floor.
+            if frame.minY <= floor - oldValue + 0.5 || frame.minY < floor - bottomContentInset {
+                setFrameOrigin(CGPoint(x: frame.minX, y: floor - bottomContentInset))
+            } else if allowsWalking, mouseDown == nil, walk == nil, fallSpeed == nil {
+                // Shrinking around the centre lifts the feet; let the pet drop back.
+                floorWalk = nil
+                fallSpeed = 0
+                updateWalkingTimer()
+            }
+        }
+    }
+
     public func positioningArea(on screen: NSScreen) -> CGRect {
         var area = screen.visibleFrame
+        area.origin.y -= bottomContentInset
+        area.size.height += bottomContentInset
         if topContentInset > 0 {
             let menuBarOverlap = min(12, max(0, screen.frame.maxY - area.maxY))
             area.size.height += topContentInset + menuBarOverlap
@@ -171,7 +191,7 @@ public final class FloatingPetPanel: NSPanel {
             let x = floorWalk.advance(in: left...right, elapsed: elapsed)
             self.floorWalk = floorWalk
             if let direction = floorWalk.walkingRight { reportWalkingDirection(direction) }
-            placePet(x: x, y: area.minY + walkingLift(distance: floorWalk.distance), on: screen)
+            placePet(x: x, y: area.minY - bottomContentInset + walkingLift(distance: floorWalk.distance), on: screen)
             return
         }
         if now - lastWindowLookup >= 0.25 {
@@ -211,7 +231,7 @@ public final class FloatingPetPanel: NSPanel {
             fallSpeed = 0
         }
         guard let speed = fallSpeed else { return }
-        let floor = area.minY
+        let floor = area.minY - bottomContentInset
         let nextSpeed = min(speed + 900 * elapsed, 1_000)
         let nextY = max(floor, frame.minY - (speed + nextSpeed) * elapsed / 2)
         let feet = frame.minY + body.minY
