@@ -133,7 +133,7 @@ git config --local --unset core.hooksPath
 - `make ui-check`: render and geometry tests for the macOS UI files changed since `origin/main` (and in the working tree) only; lists the PNGs it wrote in `apps/macos/build/ui-check/png.txt`. About 30 seconds for a menu change with a warm build.
 - `python3 scripts/release-preflight.py`: before a release, checks the private-assets pin and restored copies, `POKEAILDAY_UPDATES_ENABLED = YES`, what's-new notes with English text for `MARKETING_VERSION`, and a clean tree.
 - `make macos-release-verify`: checks the signed previous and candidate DMGs, both release manifests, the signed candidate appcast, and an isolated Finder-style replacement. Before publication, complete the native first-install, Sparkle relaunch, saved-adventure, and recovery checks in [macOS app updates](app-updates.md#macos-릴리스-설치업데이트-검증).
-- `make web-deploy`: owner-only production deploy of the web (local build with private artwork, Vercel prebuilt), then checks both domains serve the committed `latest.json` and the vercel.app root redirects. Run only when asked; pushing to main does not deploy.
+- `make web-deploy`: owner-only production deploy of the web (local build with private artwork, Vercel prebuilt), then checks both domains serve the committed `latest.json` and the vercel.app page answers 200 without a redirect. Run only when asked; pushing to main does not deploy.
 
 Run only the checks relevant to the change unless the request asks for broader verification. Do not represent an unrun platform check as passing.
 

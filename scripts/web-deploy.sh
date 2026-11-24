@@ -40,5 +40,6 @@ for host in pokeailday.com pokeailday.vercel.app; do
   fi
 done
 code=$(curl -s -o /dev/null -w '%{http_code}' https://pokeailday.vercel.app/)
-[ "$code" = 308 ] || { echo "web-deploy: pokeailday.vercel.app/ returned $code, expected 308" >&2; status=1; }
+# Networks that block pokeailday.com still open the page here (spec 2026-11-24-update-feed-fallback-host).
+[ "$code" = 200 ] || { echo "web-deploy: pokeailday.vercel.app/ returned $code, expected 200" >&2; status=1; }
 exit $status
