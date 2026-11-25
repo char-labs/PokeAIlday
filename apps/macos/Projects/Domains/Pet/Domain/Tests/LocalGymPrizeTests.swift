@@ -64,6 +64,31 @@ struct LocalGymPrizeTests {
         }
     }
 
+    @Test(arguments: [false, true])
+    func finalGymWinRecoversTheWholeParty(rematch: Bool) throws {
+        var game = try fixture(badge: .boulder, cleared: rematch ? GymBadge.allCases : [])
+        if rematch {
+            game.battle?.gym = GymChallenge(gymId: GymBadge.boulder.rawValue, rulesVersion: GymRematch.rulesVersion,
+                                            remainingOpponents: [], opponentCount: 1)
+        }
+        game.pokemon[0].hp -= 10
+        var reserve = GamePokemon(species: "Pikachu", level: 20)
+        reserve.hp = 0
+        reserve.status = .sleep
+        reserve.moves = game.pokemon[0].moves
+        reserve.moves[0].pp = 0
+        game.pokemon.append(reserve)
+
+        game.performLocalCommand(.strike(slot: 0))
+
+        #expect(game.battle == nil)
+        for member in game.pokemon {
+            #expect(member.hp == member.maxHP)
+            #expect(member.status == nil)
+            #expect(member.moves.allSatisfy { $0.pp == $0.maxPP })
+        }
+    }
+
     @Test func previouslySavedSkillSwapRemainsItsOwnPsychicMachine() throws {
         let data = Data(#"{"stacks":["tm48",1]}"#.utf8)
         let saved = try JSONDecoder().decode(Inventory.self, from: data)
@@ -78,6 +103,7 @@ struct LocalGymPrizeTests {
         var intermediate = try fixture(badge: .boulder, cleared: [], intermediate: true)
         intermediate.performLocalCommand(.strike(slot: 0))
         #expect(intermediate.battle != nil && intermediate.money == 3000 && intermediate.earnedGymBadges.isEmpty)
+        #expect(intermediate.pokemon[0].moves[0].pp == 19)
         #expect(intermediate.inventory.bagItems(in: .technicalMachines).isEmpty)
         for cleared in [[GymBadge.boulder], []] {
             var invalid = try fixture(badge: cleared.isEmpty ? .cascade : .boulder, cleared: cleared)

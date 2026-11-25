@@ -289,18 +289,22 @@ extension TrainerGame {
         let rescue = L10n.t("상처 입고 쓰러진\n포켓몬을 보호하며\n포켓몬센터로\n서둘러 돌아왔다…")
         page(rescue, stage: .rescue)
         page(rescue, stage: .rescueExit)
+        recoverLocalBattleParty(current)
+        battle = nil; pendingEncounter = nil; resetLocalEncounterGauge()
+        lastResolvedAt = now
+        message = L10n.t("포켓몬의 체력이\n모두 회복되었다!")
+        if let recovered = active {
+            onStep(.init(player: recovered, opponent: current.wild, message: message, gymID: gymID, defeatStage: .recovered))
+        }
+    }
+
+    private mutating func recoverLocalBattleParty(_ current: BattleState) {
         restoreLocalBattleParty(current)
         for index in pokemon.indices {
             pokemon[index].hp = pokemon[index].maxHP
             pokemon[index].status = nil
             pokemon[index].battleSubstitute = false
             for slot in pokemon[index].moves.indices { pokemon[index].moves[slot].pp = pokemon[index].moves[slot].maxPP }
-        }
-        battle = nil; pendingEncounter = nil; resetLocalEncounterGauge()
-        lastResolvedAt = now
-        message = L10n.t("포켓몬의 체력이\n모두 회복되었다!")
-        if let recovered = active {
-            onStep(.init(player: recovered, opponent: current.wild, message: message, gymID: gymID, defeatStage: .recovered))
         }
     }
 
@@ -368,6 +372,7 @@ extension TrainerGame {
                 } else if current.wild.hp == 0 || resumed { finishLocalTurn(now:now,onStep:onStep) }
             } else {
                 if let badge = gym.badge, applyGymBattleResult(.init(badge: badge, outcome: .victory, resolvedAt: now)) {
+                    recoverLocalBattleParty(current)
                     let prize = LocalGymPrizePolicy.amount(for: badge)
                     let machine = LocalGymPrizePolicy.technicalMachine(for: badge)
                     money = min(Self.maximumMoney, money + prize)
@@ -391,6 +396,7 @@ extension TrainerGame {
                 }
                 if gym.rulesVersion == GymRematch.rulesVersion, let badge = gym.badge {
                     // A rematch pays the prize only; the badge, TM and first-win rewards stay with the first battle.
+                    recoverLocalBattleParty(current)
                     let prize = GymRematch.prize(for: badge)
                     money = min(Self.maximumMoney, money + prize)
                     message = L10n.t("{leaderName}에게 승리했다!\n상금으로 {prize}원을 손에 넣었다!", ["leaderName": badge.leaderName, "prize": "\(prize)"])
