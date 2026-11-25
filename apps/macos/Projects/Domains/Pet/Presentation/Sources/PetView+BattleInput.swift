@@ -92,7 +92,7 @@ extension PetView {
         let index = selectedBattleSlot(pet)
         if store.game.pendingEncounter != nil {
             guard store.online != nil else { return } // The local waiting panel owns the encounter choice.
-            if index == 0 { battleMenu = "main"; store.startBattle() } else { runFromWildBattle() }
+            if index == 0 { battleMenu = "main"; Task { await store.startBattle() } } else { runFromWildBattle() }
         } else if battleMenu == "moves" {
             if index < battleAvailableMoves(pet).count { useBattleMove(pet, at: index) }
             else if index == battleOptionCount(pet) - 1 { battleMenu = "main"; battleCursor = 0 }

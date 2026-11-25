@@ -22,7 +22,14 @@ final class TokenUsageStore: TokenUsageViewState {
         var claudeComputerUseActive = false
     }
 
-    var game: TrainerGame { didSet { gameSubject.send(game) } }
+    @ObservationIgnored var pendingActivityAndBattleSaves = 0
+    @ObservationIgnored private(set) var gameRevision: UInt64 = 0
+    var game: TrainerGame {
+        didSet {
+            gameRevision &+= 1
+            gameSubject.send(game)
+        }
+    }
     @ObservationIgnored private let gameSubject = PassthroughSubject<TrainerGame, Never>()
     /// Current game, then every change, like the former `@Published` `$game`. The app derives the login item and pet size from it.
     var gameChanges: AnyPublisher<TrainerGame, Never> { gameSubject.prepend(game).eraseToAnyPublisher() }
@@ -63,6 +70,9 @@ final class TokenUsageStore: TokenUsageViewState {
     var onlineSession: OnlineGameSession?
     var isLocalOnly: Bool { onlineSession == nil }
     var online: (any OnlineViewState)? { onlineSession }
+    @ObservationIgnored var prepareLocalSave: @Sendable (TrainerGame, LocalGameSaveStore) throws -> LocalGameSaveStore.PreparedSave = {
+        try $1.prepareSave($0)
+    }
     var localSave: LocalGameSaveStore?
     var localSaveBlocked = false
     /// Set at launch when a save or its backup is on disk but could not be opened.
@@ -70,6 +80,7 @@ final class TokenUsageStore: TokenUsageViewState {
     static let localOwner = UUID(uuidString: "DA6F4234-13BC-4F97-BC47-301001000001")!
 
     let analytics: any AnalyticsRecorder
+    @ObservationIgnored var encounterDisplaySave: (id: UUID, task: Task<Void, Never>)?
     var displayTracker = AnalyticsDisplayTracker(game: TrainerGame())
     private var analyticsProfileIDAtLaunch: UUID?
     var tracksTokenGrowth: Bool {

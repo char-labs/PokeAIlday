@@ -11,7 +11,7 @@ extension TokenUsageStore {
         game.encounterProgress(observedDesktopSeconds: desktopEncounterSeconds)
     }
 
-    func applyAgentActivity(_ activity: AgentActivityObservation, now: Date = Date()) {
+    func applyAgentActivity(_ activity: AgentActivityObservation, now: Date = Date()) async {
         guard !Task.isCancelled, !preparingAppUpdate else { return }
         confirmedAgentActive = activity.isActive
         defer { publishPetActivity() }
@@ -23,11 +23,11 @@ extension TokenUsageStore {
             if now >= nextDesktopEncounterObservation {
                 nextDesktopEncounterObservation = now.addingTimeInterval(2)
                 let sample = readDesktopSample()
-                observeDesktopEncounterActivity(bundleID: sample.bundleID, idleSeconds: sample.idleSeconds,
+                await observeDesktopEncounterActivity(bundleID: sample.bundleID, idleSeconds: sample.idleSeconds,
                     sessionActive: sample.sessionActive, claudeComputerUseActive: sample.claudeComputerUseActive, now: now)
             }
         }
-        guard isLocalOnly, now >= nextAgentSaveRetry else { return }
+        guard isLocalOnly, !gameCommandInFlight, now >= nextAgentSaveRetry else { return }
         let hasNewTokens = game.activeID != nil && activity.confirmedTokens > appliedAgentTokens
         let tracksGrowth = tracksTokenGrowth
         let hasGrowthToFlush = tracksGrowth &&
@@ -36,7 +36,7 @@ extension TokenUsageStore {
         let previousEncounter = game.pendingEncounter?.pokemon.id
         var completedGrowth: DailyTokenGrowth?
         var completedWindows: [TokenGrowthWindow] = []
-        let result = changeLocal { next in
+        let result = await changeLocalInBackground({ next in
             if hasGrowthToFlush {
                 completedGrowth = next.takeCompletedDailyTokenGrowth(at: now)
                 completedWindows = next.takeCompletedTokenGrowthWindows(at: now)
@@ -50,12 +50,14 @@ extension TokenUsageStore {
             if let recipient {
                 next.recordTokenGrowth(for: recipient, tokens: next.processedTokens - baseline, at: now)
             }
-        }
-        if hasNewTokens, result == .saved || result == .unchanged { appliedAgentTokens = activity.confirmedTokens }
-        if result == .saved, let completedGrowth { recordDailyTokenGrowth(completedGrowth) }
-        if result == .saved { completedWindows.map(Self.tokenGrowthWindowEvent).forEach(analytics.record) }
+        }, onSaved: {
+            if hasNewTokens { appliedAgentTokens = activity.confirmedTokens }
+            if let completedGrowth { recordDailyTokenGrowth(completedGrowth) }
+            completedWindows.map(Self.tokenGrowthWindowEvent).forEach(analytics.record)
+            if let id = game.pendingEncounter?.pokemon.id, id != previousEncounter { showEncounterNotification(id: id) }
+        })
+        if hasNewTokens, result == .unchanged { appliedAgentTokens = activity.confirmedTokens }
         if result == .failed { nextAgentSaveRetry = now.addingTimeInterval(2) }
-        if let id = game.pendingEncounter?.pokemon.id, id != previousEncounter { showEncounterNotification(id: id) }
     }
 
     static func systemDesktopSample() -> DesktopSample {
@@ -88,7 +90,7 @@ extension TokenUsageStore {
     }
 
     func observeDesktopEncounterActivity(bundleID: String?, idleSeconds: TimeInterval, sessionActive: Bool,
-                                         cliObserved: Bool = false, claudeComputerUseActive: Bool = false, now: Date) {
+                                         cliObserved: Bool = false, claudeComputerUseActive: Bool = false, now: Date) async {
         let canObserveDesktop = isLocalOnly && game.activeID != nil && !preparingAppUpdate && !appUpdateBlocked
         let claudeDesktopInUse = bundleID == "com.anthropic.claudefordesktop"
             && DesktopActivityTracker.isActive(bundleID: bundleID, idleSeconds: idleSeconds, sessionActive: sessionActive)
@@ -100,14 +102,16 @@ extension TokenUsageStore {
                                          cliObserved: cliObserved, now: now)
         guard eligible, !cliObserved else { desktopEncounterSeconds = 0; return }
         desktopEncounterSeconds = min(30, desktopEncounterSeconds + desktopEncounterActivity.consumeSeconds())
-        guard desktopEncounterSeconds > 0, now >= nextAgentSaveRetry else { return }
+        guard desktopEncounterSeconds > 0, !gameCommandInFlight, now >= nextAgentSaveRetry else { return }
         let reachesThreshold = game.encounterProgress < 1 && encounterDisplayProgress >= 1
         guard desktopEncounterSeconds >= 10 || !desktopEncounterActivity.isActive || reachesThreshold else { return }
         let seconds = desktopEncounterSeconds
-        let result = changeLocal { $0.applyDesktopEncounterActivity(seconds: seconds, now: now) }
-        if result == .saved || result == .unchanged { desktopEncounterSeconds = 0 }
+        let result = await changeLocalInBackground({ $0.applyDesktopEncounterActivity(seconds: seconds, now: now) }, onSaved: {
+            desktopEncounterSeconds = 0
+            if let id = game.pendingEncounter?.pokemon.id { showEncounterNotification(id: id) }
+        })
+        if result == .unchanged { desktopEncounterSeconds = 0 }
         if result == .failed { nextAgentSaveRetry = now.addingTimeInterval(2) }
-        if result == .saved, let id = game.pendingEncounter?.pokemon.id { showEncounterNotification(id: id) }
     }
 
     func publishPetActivity() {

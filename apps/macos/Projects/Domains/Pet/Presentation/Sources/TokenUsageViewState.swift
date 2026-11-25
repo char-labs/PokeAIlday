@@ -69,7 +69,7 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     func renamePokemon(_ id: UUID, to nickname: String) -> StorageRejection?
     /// "No" to the nickname question after a catch.
     func dismissNicknameOffer()
-    func startBattle()
+    func startBattle() async
     func startGym(_ badge: GymBadge)
     func startTrainerBattle(_ trainer: SpecialTrainer)
     func rematchGym(_ badge: GymBadge)

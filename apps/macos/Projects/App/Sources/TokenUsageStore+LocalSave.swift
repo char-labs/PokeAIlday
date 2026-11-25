@@ -17,23 +17,73 @@ extension TokenUsageStore {
         var next = game
         change(&next)
         guard next != game else { return .unchanged }
-        var events = AnalyticsTransition.prepare(previous: game, next: &next, command: command, steps: steps())
+        let events = prepareEvents(next: &next, command: command, steps: steps())
+        do {
+            try localSave.save(next)
+            publishLocalChange(next, events: events)
+            return .saved
+        } catch {
+            reportLocalSaveFailure(error)
+            return .failed
+        }
+    }
+
+    /// The activity reader calls this serially. A concurrent foreground command wins and the reader
+    /// retries from its unapplied token/seconds balance on its next observation.
+    func changeLocalInBackground(_ change: (inout TrainerGame) -> Void, command: String? = nil,
+                                 steps: () -> [LocalBattleStep] = { [] },
+                                 onSaved: () -> Void = {}) async -> LocalChangeResult {
+        guard localBattleSteps.isEmpty, !localSaveBlocked, !preparingAppUpdate, !appUpdateBlocked,
+              !Task.isCancelled, let localSave else { return .notAttempted }
+        let revision = gameRevision
+        var next = game
+        change(&next)
+        guard next != game else { return .unchanged }
+        let events = prepareEvents(next: &next, command: command, steps: steps())
+        pendingActivityAndBattleSaves += 1
+        defer { pendingActivityAndBattleSaves -= 1 }
+        do {
+            let prepared = try await stageLocalSave(next, in: localSave)
+            guard canCommitLocalSave(from: revision), localBattleSteps.isEmpty else { return .notAttempted }
+            try prepared.commit()
+            publishLocalChange(next, events: events)
+            onSaved()
+            return .saved
+        } catch {
+            guard canCommitLocalSave(from: revision) else { return .notAttempted }
+            reportLocalSaveFailure(error)
+            return .failed
+        }
+    }
+
+    func stageLocalSave(_ snapshot: TrainerGame, in store: LocalGameSaveStore) async throws -> LocalGameSaveStore.PreparedSave {
+        let prepare = prepareLocalSave
+        return try await Task.detached(priority: Task.currentPriority) { try prepare(snapshot, store) }.value
+    }
+
+    func canCommitLocalSave(from revision: UInt64) -> Bool {
+        revision == gameRevision && !localSaveBlocked && !Task.isCancelled
+    }
+
+    private func prepareEvents(next: inout TrainerGame, command: String?, steps: [LocalBattleStep]) -> [AnalyticsEvent] {
+        var events = AnalyticsTransition.prepare(previous: game, next: &next, command: command, steps: steps)
         if tracksTokenGrowth {
             events += Self.tokenGrowthEvolutionEvents(previous: game, next: &next, command: command, now: Date())
         }
-        do {
-            try localSave.save(next)
-            recordSaveResult(nil)
-            connectionIssue = nil
-            game = next
-            observeGrowthNotifications(next)
-            events.forEach(analytics.record)
-            return .saved
-        } catch {
-            recordSaveResult(error)
-            connectionIssue = L10n.t("모험을 저장하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인해 주세요. 변경은 적용하지 않았습니다.")
-            return .failed
-        }
+        return events
+    }
+
+    private func publishLocalChange(_ next: TrainerGame, events: [AnalyticsEvent]) {
+        recordSaveResult(nil)
+        connectionIssue = nil
+        game = next
+        observeGrowthNotifications(next)
+        events.forEach(analytics.record)
+    }
+
+    private func reportLocalSaveFailure(_ error: Error) {
+        recordSaveResult(error)
+        connectionIssue = L10n.t("모험을 저장하지 못했습니다. 저장 공간과 폴더 접근 권한을 확인해 주세요. 변경은 적용하지 않았습니다.")
     }
 
     /// Failures are reported at once; successes are batched hourly so background saves do not flood analytics.
@@ -132,6 +182,10 @@ extension TokenUsageStore {
         return LegacySaveMigrationMarker(key: key, allowsLegacyPlaintext: created, created: created)
     }
 
+    var hasPendingLocalSave: Bool {
+        pendingActivityAndBattleSaves > 0 || encounterDisplaySave != nil || (isLocalOnly && gameCommandInFlight)
+    }
+
     func prepareForAppUpdate() async throws {
         preparingAppUpdate = true
         confirmedAgentActive = false
@@ -139,14 +193,14 @@ extension TokenUsageStore {
         publishPetActivity()
         desktopEncounterActivity.reset()
         desktopEncounterSeconds = 0
-        agentActivityTask?.cancel(); agentActivityTask = nil
         onlineSession?.stop()
         tokenScan.cancel()
         let deadline = Date().addingTimeInterval(10)
-        while gameCommandInFlight || onlineSession?.isBusy == true {
+        while hasPendingLocalSave || gameCommandInFlight || onlineSession?.isBusy == true {
             guard Date() < deadline else { throw AppUpdateFailure.localSaveFailed }
             try await Task.sleep(for: .milliseconds(50))
         }
+        agentActivityTask?.cancel(); agentActivityTask = nil
         if let onlineSession { try onlineSession.checkpointForAppUpdate(); return }
         // A save that never opened this launch leaves nothing in memory to keep, and its files were not touched.
         // The update must still go through: it may be the version that can read them again.

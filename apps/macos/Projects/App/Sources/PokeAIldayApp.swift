@@ -25,6 +25,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private var petPanel: FloatingPetPanel?
     private var petSizeSubscription: AnyCancellable?
     private var quitShortcutMonitor: Any?
+    private var waitingToQuit = false
     private lazy var spriteLoader = PokemonSpriteLoader()
     private var firstLaunchAnalyticsID: UUID?
     private lazy var tokenUsageStore = TokenUsageStore(
@@ -61,6 +62,19 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                   let value = items.first(where: { $0.name == "id" })?.value else { return nil }
             return UUID(uuidString: value)
         }.first
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // A second instance or the disk-image installer may exit without ever opening a local profile.
+        guard petPanel != nil, tokenUsageStore.hasPendingLocalSave else { return .terminateNow }
+        if !waitingToQuit {
+            waitingToQuit = true
+            Task {
+                while tokenUsageStore.hasPendingLocalSave { try? await Task.sleep(for: .milliseconds(20)) }
+                sender.reply(toApplicationShouldTerminate: true)
+            }
+        }
+        return .terminateLater
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

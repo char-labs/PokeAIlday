@@ -52,7 +52,7 @@ struct LocalEntryTimingRuntimeTests {
         #expect(resumed.game.battle?.opponentStages?["attack"] == -1)
         #expect(makeStore().localBattleSteps.isEmpty)
     }
-    @Test func entryWithoutAbilityDialogueReachesCommandPromptWithoutStaleIntroFeedback() throws {
+    @Test func entryWithoutAbilityDialogueReachesCommandPromptWithoutStaleIntroFeedback() async throws {
         let suite = "wild-entry-prompt-\(UUID())", folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
@@ -67,12 +67,19 @@ struct LocalEntryTimingRuntimeTests {
             reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")))
         #expect(store.game.battle == nil && store.game.pendingEncounter != nil)
         let moves = store.game.active?.moves
-        store.startBattle()
+        let prepare = store.prepareLocalSave
+        store.prepareLocalSave = { _, _ in throw CocoaError(.fileWriteOutOfSpace) }
+        await store.startBattle()
+        #expect(store.game.battle == nil && store.game.pendingEncounter?.pokemon.id == foe.id)
+        #expect(store.localBattleSteps.isEmpty && !store.gameCommandInFlight)
+        #expect(try LocalGameSaveStore(url: url).load()?.snapshot.game == store.game)
+        store.prepareLocalSave = prepare
+        await store.startBattle()
         #expect(store.game.battle != nil && store.game.pendingEncounter == nil)
         #expect(store.localBattleSteps.isEmpty && store.battleFeedback == nil)
         #expect(store.game.active?.moves == moves && store.game.battle?.wild.moves == foe.moves)
         let committed = store.game
-        store.startBattle()
+        await store.startBattle()
         #expect(store.game == committed && store.localBattleSteps.isEmpty && store.battleFeedback == nil)
     }
 

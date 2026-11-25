@@ -103,10 +103,12 @@ extension PetView {
         else if let offer = localEncounterOffer {
             HGSSEncounterWaitingPanel(encounterProgress: 1, offer: .init(canBattle: (store.game.active?.hp ?? 0) > 0,
                 onYes: {
-                    guard localEncounterOffer?.pokemon.id == offer.pokemon.id, !store.gameCommandInFlight else { return }
-                    battleMenu = "main"
-                    battleCursor = 0
-                    store.startBattle()
+                    Task { @MainActor in
+                        guard localEncounterOffer?.pokemon.id == offer.pokemon.id, !store.gameCommandInFlight else { return }
+                        battleMenu = "main"
+                        battleCursor = 0
+                        await store.startBattle()
+                    }
                 }, onNo: openMainMenu), pet: { waitingPet })
                 .id(offer.pokemon.id)
                 .disabled(routeMessage != nil || !learnedMoveNotice.isEmpty || learningPanelPokemon != nil)
@@ -267,7 +269,7 @@ extension PetView {
             onBag: { battleMenu = "bag" },
             onRun: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { runFromWildBattle() } },
             onParty: { if isGymBattle || store.online == nil { battleMenu = "party"; battleCursor = 0; battleSelectedPokemonID = nil } else { destination = .party } },
-            onStart: { battleMenu = "main"; store.startBattle() }, onTakeControl: { store.online?.takeBattleControl() },
+            onStart: { battleMenu = "main"; Task { await store.startBattle() } }, onTakeControl: { store.online?.takeBattleControl() },
             onMove: { useBattleMove(pet, at: $0) },
             onCancel: {
                 if battleMenu == "moves" { battleMenu = "main"; battleCursor = 0 }

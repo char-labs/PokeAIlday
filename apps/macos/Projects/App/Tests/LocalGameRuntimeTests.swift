@@ -94,7 +94,7 @@ struct LocalGameRuntimeTests {
             readDesktopSample: { .init(bundleID: bundleID, idleSeconds: 0, sessionActive: true) })
         store.chooseStarter("Squirtle")
         let experience = try #require(store.game.active?.progression.profile.experience)
-        store.observeDesktopEncounterActivity(bundleID: bundleID, idleSeconds: 0, sessionActive: true, now: Date())
+        await store.observeDesktopEncounterActivity(bundleID: bundleID, idleSeconds: 0, sessionActive: true, now: Date())
         #expect(!store.isAgentActive)
         #expect(store.game.active?.progression.profile.experience == experience)
         let formatter = ISO8601DateFormatter()

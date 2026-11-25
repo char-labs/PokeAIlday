@@ -64,24 +64,24 @@ struct AnalyticsRuntimeTests {
         let store = try makeStore(suite, url: url, analytics: analytics)
         await store.prepareStarter("Bulbasaur")
         let start = Date().addingTimeInterval(-90 * 60)
-        store.applyAgentActivity(.init(isActive: true, confirmedTokens: 10_000), now: start)
-        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 5_000_000), now: start.addingTimeInterval(600))
+        await store.applyAgentActivity(.init(isActive: true, confirmedTokens: 10_000), now: start)
+        await store.applyAgentActivity(.init(isActive: false, confirmedTokens: 5_000_000), now: start.addingTimeInterval(600))
         let starter = try #require(store.game.active)
         #expect(starter.progression.pendingEvolution != nil)
         #expect(!analytics.events.contains { $0.name == "token_growth_evolution" })
 
         let second = RecordingAnalytics()
         let restored = try makeStore(suite, url: url, analytics: second)
-        restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 0), now: start.addingTimeInterval(25 * 60 - 1))
+        await restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 0), now: start.addingTimeInterval(25 * 60 - 1))
         #expect(!second.events.contains { $0.name == "token_growth_window" })
-        restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 0), now: start.addingTimeInterval(25 * 60))
+        await restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 0), now: start.addingTimeInterval(25 * 60))
         #expect(second.events.first { $0.name == "token_growth_window" }?.properties["xpGained"] ==
             .int(starter.progression.profile.experience - 500))
         #expect(second.events.first { $0.name == "token_growth_window" }?.properties["durationBucket"] == .string("5m_to_15m"))
 
         // A newer window must not replace the one that actually unlocked evolution.
-        restored.applyAgentActivity(.init(isActive: true, confirmedTokens: 10_000), now: start.addingTimeInterval(45 * 60))
-        restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 10_000), now: start.addingTimeInterval(65 * 60))
+        await restored.applyAgentActivity(.init(isActive: true, confirmedTokens: 10_000), now: start.addingTimeInterval(45 * 60))
+        await restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 10_000), now: start.addingTimeInterval(65 * 60))
         restored.acceptPendingEvolution(of: starter.id)
         let windows = second.events.filter { $0.name == "token_growth_window" }
         #expect(windows.count == 2)
@@ -106,12 +106,12 @@ struct AnalyticsRuntimeTests {
         await store.prepareStarter("Charmander")
         let start = Date()
         for index in 0..<15 {
-            store.applyAgentActivity(.init(isActive: true, confirmedTokens: (index + 1) * 1_000),
+            await store.applyAgentActivity(.init(isActive: true, confirmedTokens: (index + 1) * 1_000),
                 now: start.addingTimeInterval(Double(index * 12 * 60)))
         }
         #expect(!analytics.events.contains { $0.name == "token_growth_window" })
-        store.applyAgentActivity(.init(isActive: true, confirmedTokens: 16_000), now: start.addingTimeInterval(10_800))
-        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 16_000), now: start.addingTimeInterval(11_700))
+        await store.applyAgentActivity(.init(isActive: true, confirmedTokens: 16_000), now: start.addingTimeInterval(10_800))
+        await store.applyAgentActivity(.init(isActive: false, confirmedTokens: 16_000), now: start.addingTimeInterval(11_700))
         let windows = analytics.events.filter { $0.name == "token_growth_window" }
         #expect(windows.map { $0.properties["xpGained"] } == [.int(15), .int(1)])
         #expect(windows.map { $0.properties["durationBucket"] } == [.string("1h_to_3h"), .string("single_sample")])
@@ -126,7 +126,7 @@ struct AnalyticsRuntimeTests {
         let store = try makeStore(suite, url: folder.appendingPathComponent("game.json"), analytics: analytics)
         await store.prepareStarter("Bulbasaur")
         let observedAt = Date().addingTimeInterval(cancelled ? -300 : -90_000)
-        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 5_000_000), now: observedAt)
+        await store.applyAgentActivity(.init(isActive: false, confirmedTokens: 5_000_000), now: observedAt)
         let id = try #require(store.game.active?.id)
         #expect(store.game.active?.progression.pendingEvolution != nil)
         if cancelled {
@@ -149,15 +149,15 @@ struct AnalyticsRuntimeTests {
         let store = try makeStore(suite, url: url, analytics: first)
         let midnight = try #require(ISO8601DateFormatter().date(from: "2026-11-23T15:00:00Z"))
         await store.prepareStarter("Bulbasaur")
-        store.applyAgentActivity(.init(isActive: true, confirmedTokens: 10_000), now: midnight.addingTimeInterval(-2))
-        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 16_500), now: midnight.addingTimeInterval(-1))
+        await store.applyAgentActivity(.init(isActive: true, confirmedTokens: 10_000), now: midnight.addingTimeInterval(-2))
+        await store.applyAgentActivity(.init(isActive: false, confirmedTokens: 16_500), now: midnight.addingTimeInterval(-1))
         #expect(!first.events.contains { $0.name == "token_growth_daily" })
 
         let second = RecordingAnalytics()
         let restored = try makeStore(suite, url: url, analytics: second)
-        restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 0), now: midnight)
-        restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 1), now: midnight.addingTimeInterval(1))
-        restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 1), now: midnight.addingTimeInterval(86_400))
+        await restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 0), now: midnight)
+        await restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 1), now: midnight.addingTimeInterval(1))
+        await restored.applyAgentActivity(.init(isActive: false, confirmedTokens: 1), now: midnight.addingTimeInterval(86_400))
         let summaries = second.events.filter { $0.name == "token_growth_daily" }
         #expect(summaries.map(\.properties) == [
             ["growthDay": .string("2026-11-23"), "speciesId": .int(1), "startingLevel": .int(5),
@@ -169,7 +169,7 @@ struct AnalyticsRuntimeTests {
 
         let third = RecordingAnalytics()
         let relaunched = try makeStore(suite, url: url, analytics: third)
-        relaunched.applyAgentActivity(.init(isActive: false, confirmedTokens: 0), now: midnight.addingTimeInterval(86_401))
+        await relaunched.applyAgentActivity(.init(isActive: false, confirmedTokens: 0), now: midnight.addingTimeInterval(86_401))
         #expect(!third.events.contains { $0.name == "token_growth_daily" })
     }
 
@@ -182,27 +182,27 @@ struct AnalyticsRuntimeTests {
         let store = try makeStore(suite, url: url, analytics: analytics)
         let midnight = try #require(ISO8601DateFormatter().date(from: "2026-11-23T15:00:00Z"))
         await store.prepareStarter("Charmander")
-        store.applyAgentActivity(.init(isActive: true, confirmedTokens: 4_000), now: midnight.addingTimeInterval(-10))
+        await store.applyAgentActivity(.init(isActive: true, confirmedTokens: 4_000), now: midnight.addingTimeInterval(-10))
 
         let savedURL = folder.appendingPathComponent("parked.json")
         try FileManager.default.moveItem(at: url, to: savedURL)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        store.applyAgentActivity(.init(isActive: true, confirmedTokens: 10_000), now: midnight.addingTimeInterval(-6))
+        await store.applyAgentActivity(.init(isActive: true, confirmedTokens: 10_000), now: midnight.addingTimeInterval(-6))
         #expect(store.game.active?.progression.profile.experience == 504)
-        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 10_000), now: midnight)
+        await store.applyAgentActivity(.init(isActive: false, confirmedTokens: 10_000), now: midnight)
         #expect(!analytics.events.contains { $0.name == "token_growth_daily" })
 
         try FileManager.default.removeItem(at: url)
         try FileManager.default.moveItem(at: savedURL, to: url)
-        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 10_000), now: midnight.addingTimeInterval(3))
+        await store.applyAgentActivity(.init(isActive: false, confirmedTokens: 10_000), now: midnight.addingTimeInterval(3))
         let prior = try #require(analytics.events.first { $0.name == "token_growth_daily" })
         #expect(prior.properties["xpGained"] == .int(4))
         #expect(prior.properties["speciesId"] == .int(4))
-        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 10_000), now: midnight.addingTimeInterval(86_400))
+        await store.applyAgentActivity(.init(isActive: false, confirmedTokens: 10_000), now: midnight.addingTimeInterval(86_400))
         #expect(analytics.events.filter { $0.name == "token_growth_daily" }.map { $0.properties["xpGained"] } == [.int(4), .int(6)])
     }
 
-    @Test func dailyGrowthSeparatesTheTwoPokemonThatReceivedTokens() throws {
+    @Test func dailyGrowthSeparatesTheTwoPokemonThatReceivedTokens() async throws {
         let suite = "analytics-daily-party-(UUID())"
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
         defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
@@ -220,10 +220,10 @@ struct AnalyticsRuntimeTests {
         let store = try makeStore(suite, url: url, analytics: analytics)
         let midnight = try #require(ISO8601DateFormatter().date(from: "2026-11-23T15:00:00Z"))
 
-        store.applyAgentActivity(.init(isActive: true, confirmedTokens: 10_000), now: midnight.addingTimeInterval(-2))
+        await store.applyAgentActivity(.init(isActive: true, confirmedTokens: 10_000), now: midnight.addingTimeInterval(-2))
         store.changeLocal({ $0.chooseActive(second.id) }, command: "chooseActive")
-        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 50_000), now: midnight.addingTimeInterval(-1))
-        store.applyAgentActivity(.init(isActive: false, confirmedTokens: 50_000), now: midnight)
+        await store.applyAgentActivity(.init(isActive: false, confirmedTokens: 50_000), now: midnight.addingTimeInterval(-1))
+        await store.applyAgentActivity(.init(isActive: false, confirmedTokens: 50_000), now: midnight)
 
         let summaries = analytics.events.filter { $0.name == "token_growth_daily" }
         #expect(summaries.map { $0.properties["speciesId"] } == [.int(1), .int(7)])

@@ -130,7 +130,24 @@ extension TokenUsageStore {
         changeLocal { $0.dismissNicknameOffer() }
     }
 
-    func startBattle() { performGameCommand(.startBattle) }
+    func startBattle() async {
+        if let onlineSession { onlineSession.performGameCommand(.startBattle); return }
+        guard let opponent = game.pendingEncounter?.pokemon.id, !gameCommandInFlight else { return }
+        gameCommandInFlight = true
+        defer { gameCommandInFlight = false }
+        await encounterDisplaySave?.task.value
+        while game.pendingEncounter?.pokemon.id == opponent {
+            let revision = gameRevision
+            let before = game
+            var steps: [LocalBattleStep] = []
+            let result = await changeLocalInBackground({ $0.performLocalCommand(.startBattle, onStep: { steps.append($0) }) },
+                command: GameCommand.startBattle.name, steps: { steps }, onSaved: {
+                    finishLocalCommand(.startBattle, before: before, steps: steps, result: .saved)
+                })
+            // A display marker or another foreground edit may have committed during preparation.
+            if result != .notAttempted || revision == gameRevision { return }
+        }
+    }
 
     func startGym(_ badge: GymBadge) { performGameCommand(.startGym(badge)) }
 
@@ -238,6 +255,13 @@ extension TokenUsageStore {
         var steps: [LocalBattleStep] = []
         let result = changeLocal({ $0.performLocalCommand(command, onStep: { steps.append($0) }) },
                                  command: action, steps: { steps })
+        finishLocalCommand(command, before: before, steps: steps, result: result)
+    }
+
+    private func finishLocalCommand(_ command: GameCommand, before: TrainerGame, steps initialSteps: [LocalBattleStep],
+                                    result: LocalChangeResult) {
+        let action = command.name
+        var steps = initialSteps
         // The domain rejects a battle command by leaving the game unchanged; it has no finer error cases.
         if result == .unchanged, before.battle != nil, command.isBattleAction {
             analytics.record(AnalyticsEvent(name: "battle_blocked",

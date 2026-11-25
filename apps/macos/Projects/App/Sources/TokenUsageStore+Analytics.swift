@@ -54,6 +54,12 @@ extension TokenUsageStore {
     func recordDisplay(_ display: AnalyticsDisplay) {
         guard isLocalOnly else { return }
         let items = displayTracker.resolve(display, game: game)
+        if case .encounter = display, let id = game.pendingEncounter?.analyticsID {
+            guard encounterDisplaySave?.id != id, case let .marker(key, event)? = items.first,
+                  game.analyticsMilestoneID(key: key) == id else { return }
+            recordEncounterDisplay(id: id, key: key, event: event)
+            return
+        }
         let keys = items.compactMap { item -> String? in if case let .marker(key, _) = item { return key }; return nil }
         let consumed = consumeAnalyticsMarkers(keys)
         for item in items {
@@ -62,6 +68,32 @@ extension TokenUsageStore {
             case let .marker(key, event): if let id = consumed[key] { analytics.record(event(id)) }
             }
         }
+    }
+
+    private func recordEncounterDisplay(id: UUID, key: String, event: @escaping (UUID) -> AnalyticsEvent) {
+        let task = Task { @MainActor in
+            defer { if encounterDisplaySave?.id == id { encounterDisplaySave = nil } }
+            while game.analyticsMilestoneID(key: key) == id, let localSave,
+                  !localSaveBlocked, !preparingAppUpdate, !appUpdateBlocked, !Task.isCancelled {
+                let revision = gameRevision
+                var next = game
+                next.consumeAnalyticsMilestone(key: key)
+                do {
+                    let prepared = try await stageLocalSave(next, in: localSave)
+                    guard canCommitLocalSave(from: revision) else { continue }
+                    try prepared.commit()
+                    recordSaveResult(nil)
+                    game = next
+                    analytics.record(event(id))
+                    return
+                } catch {
+                    if revision != gameRevision { continue }
+                    recordSaveResult(error)
+                    return
+                }
+            }
+        }
+        encounterDisplaySave = (id, task)
     }
 
     /// Removes first-display markers with one save; returns only the markers that were saved as removed.
