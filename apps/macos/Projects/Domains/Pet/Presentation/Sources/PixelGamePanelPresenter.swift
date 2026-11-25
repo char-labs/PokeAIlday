@@ -171,7 +171,8 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 self.dismiss()
             }
             let center = NotificationCenter.default
-            for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification] {
+            // The visible panel has its own position. Walking on the same display must not relayout it.
+            for name in [NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification] {
                 observe(center, name: name, object: parent) { [weak self] in self?.synchronize() }
             }
             // Remember user moves and resizes. A move only saves (no synchronize()), so frames set here cannot loop.
