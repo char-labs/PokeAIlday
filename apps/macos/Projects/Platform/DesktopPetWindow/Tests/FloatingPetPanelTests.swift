@@ -36,7 +36,7 @@ struct FloatingPetPanelTests {
     }
 
     /// Report 2026-11-24: with the name and EXP bar hidden the pet floated above the screen floor.
-    @Test func petLandsWithItsLowestContentOnTheScreenFloor() throws {
+    @Test func unlockedPetLeavesTwoDisplayPixelsBelowItsLowestContent() throws {
         _ = NSApplication.shared
         let screen = try #require(NSScreen.main)
         let panel = FloatingPetPanel(content: Color.clear)
@@ -48,11 +48,12 @@ struct FloatingPetPanelTests {
         panel.setFrameOrigin(CGPoint(x: screen.visibleFrame.midX, y: floor + 200))
         panel.allowsWalking = true
         for step in 1...200 { panel.stepWalking(now: ProcessInfo.processInfo.systemUptime + Double(step) / 30) }
-        #expect(panel.frame.minY == floor - 39)
-        #expect(panel.positioningArea(on: screen).minY == floor - 39)
+        let gap = 2 / screen.backingScaleFactor
+        #expect(panel.frame.minY == floor - 39 + gap)
+        #expect(panel.positioningArea(on: screen).minY == floor - 39 + gap)
         // Showing the nameplate leaves less empty room: the pet on the floor rises with it.
         panel.bottomContentInset = 20
-        #expect(panel.frame.minY == floor - 20)
+        #expect(panel.frame.minY == floor - 20 + gap)
     }
 
     @Test func dragKeepsMouseDownAnchorThroughReversalsAndRelease() throws {
@@ -133,7 +134,7 @@ struct FloatingPetPanelTests {
 
         for tick in 2...5 { panel.stepWalking(now: now + 0.1 * Double(tick)) }
         #expect(panel.frame.minX == fixed.x)
-        #expect(abs(panel.frame.minY + body.minY - bounds.maxY) <= 2)
+        #expect((panel.frame.minY + body.minY - bounds.maxY) * screen.backingScaleFactor == 2)
         #expect(directions.isEmpty)
 
         panel.isRoamingActive = true
@@ -144,7 +145,7 @@ struct FloatingPetPanelTests {
         let moved = bounds.offsetBy(dx: 30, dy: 50)
         windows = [.init(id: 91, bounds: moved)]
         panel.stepWalking(now: now + 0.8)
-        #expect(abs(panel.frame.minY + body.minY - moved.maxY) <= 2)
+        #expect(abs(panel.frame.minY + body.minY - moved.maxY - 2 / screen.backingScaleFactor) <= 2)
         let sprite = body.offsetBy(dx: panel.frame.minX, dy: panel.frame.minY)
         #expect(moved.minX <= sprite.minX && moved.maxX >= sprite.maxX)
 
@@ -153,7 +154,7 @@ struct FloatingPetPanelTests {
             let shaken = moved.offsetBy(dx: 0, dy: delta)
             windows = [.init(id: 91, bounds: shaken)]
             panel.stepWalking(now: now + time)
-            #expect(abs(panel.frame.minY + body.minY - shaken.maxY) <= 2)
+            #expect(abs(panel.frame.minY + body.minY - shaken.maxY - 2 / screen.backingScaleFactor) <= 2)
         }
         #expect(fullScans == scansBeforeShake)
         #expect(directions.count == 1)
@@ -166,11 +167,11 @@ struct FloatingPetPanelTests {
         panel.walkingBounds = body
         windows = []
         for tick in 10...25 { panel.stepWalking(now: now + 0.1 * Double(tick)) }
-        #expect(abs(panel.frame.minY - screen.visibleFrame.minY) <= 2)
+        #expect(abs(panel.frame.minY - screen.visibleFrame.minY - 2 / screen.backingScaleFactor) <= 2)
         let floorX = panel.frame.minX
         for tick in 26...35 { panel.stepWalking(now: now + 0.1 * Double(tick)) }
         #expect(abs(panel.frame.minX - floorX) >= 25)
-        #expect(abs(panel.frame.minY - screen.visibleFrame.minY) <= 2)
+        #expect(abs(panel.frame.minY - screen.visibleFrame.minY - 2 / screen.backingScaleFactor) <= 2)
 
         panel.isRoamingActive = false
         let idle = panel.frame.origin
@@ -257,7 +258,7 @@ struct FloatingPetPanelTests {
         panel.isRoamingActive = true
         let now = ProcessInfo.processInfo.systemUptime
         for tick in 1...12 { panel.stepWalking(now: now + Double(tick) / 10) }
-        #expect(abs(panel.frame.minY + body.minY - upper.bounds.maxY) <= 2)
+        #expect(abs(panel.frame.minY + body.minY - upper.bounds.maxY - 2 / screen.backingScaleFactor) <= 2)
 
         var fellFromEdge = false
         for tick in 13...60 {
@@ -270,7 +271,7 @@ struct FloatingPetPanelTests {
         }
         #expect(fellFromEdge == missesEdge)
         let landingHeight = missesEdge ? lower.bounds.maxY : upper.bounds.maxY
-        #expect(abs(panel.frame.minY + body.minY - landingHeight) <= 2)
+        #expect(abs(panel.frame.minY + body.minY - landingHeight - 2 / screen.backingScaleFactor) <= 2)
     }
 
     @Test func walkingFitsTheExposedLedgeAndTheRoomAboveIt() throws {

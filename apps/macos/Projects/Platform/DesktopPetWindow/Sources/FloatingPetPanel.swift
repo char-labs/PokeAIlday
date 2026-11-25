@@ -63,7 +63,7 @@ public final class FloatingPetPanel: NSPanel {
     public var bottomContentInset: CGFloat = 0 {
         didSet {
             guard bottomContentInset != oldValue, let screen = screen ?? NSScreen.main else { return }
-            let floor = screen.visibleFrame.minY
+            let floor = screen.visibleFrame.minY + surfaceGap(on: screen)
             // A pet on the old floor, or pushed under the new one, moves to the new floor.
             if frame.minY <= floor - oldValue + 0.5 || frame.minY < floor - bottomContentInset {
                 setFrameOrigin(CGPoint(x: frame.minX, y: floor - bottomContentInset))
@@ -76,10 +76,15 @@ public final class FloatingPetPanel: NSPanel {
         }
     }
 
+    private func surfaceGap(on screen: NSScreen) -> CGFloat {
+        allowsWalking ? 2 / screen.backingScaleFactor : 0
+    }
+
     public func positioningArea(on screen: NSScreen) -> CGRect {
         var area = screen.visibleFrame
-        area.origin.y -= bottomContentInset
-        area.size.height += bottomContentInset
+        let inset = bottomContentInset - surfaceGap(on: screen)
+        area.origin.y -= inset
+        area.size.height += inset
         if topContentInset > 0 {
             let menuBarOverlap = min(12, max(0, screen.frame.maxY - area.maxY))
             area.size.height += topContentInset + menuBarOverlap
@@ -180,8 +185,12 @@ public final class FloatingPetPanel: NSPanel {
     }
 
     func stepWalking(now: TimeInterval) {
-        guard shouldStep, let body = walkingBounds,
+        guard shouldStep, var body = walkingBounds,
               let screen = screen ?? NSScreen.main else { return }
+        // Include the air below the feet in the landing bounds on window edges.
+        let gap = surfaceGap(on: screen)
+        body.origin.y -= gap
+        body.size.height += gap
         let elapsed = min(0.1, max(0, now - lastStep))
         lastStep = now
         let area = screen.visibleFrame
@@ -191,7 +200,7 @@ public final class FloatingPetPanel: NSPanel {
             let x = floorWalk.advance(in: left...right, elapsed: elapsed)
             self.floorWalk = floorWalk
             if let direction = floorWalk.walkingRight { reportWalkingDirection(direction) }
-            placePet(x: x, y: area.minY - bottomContentInset + walkingLift(distance: floorWalk.distance), on: screen)
+            placePet(x: x, y: area.minY + gap - bottomContentInset + walkingLift(distance: floorWalk.distance), on: screen)
             return
         }
         if now - lastWindowLookup >= 0.25 {
@@ -231,7 +240,7 @@ public final class FloatingPetPanel: NSPanel {
             fallSpeed = 0
         }
         guard let speed = fallSpeed else { return }
-        let floor = area.minY - bottomContentInset
+        let floor = area.minY + gap - bottomContentInset
         let nextSpeed = min(speed + 900 * elapsed, 1_000)
         let nextY = max(floor, frame.minY - (speed + nextSpeed) * elapsed / 2)
         let feet = frame.minY + body.minY
