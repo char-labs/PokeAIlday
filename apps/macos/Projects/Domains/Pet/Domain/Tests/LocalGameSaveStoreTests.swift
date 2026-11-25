@@ -21,6 +21,29 @@ struct LocalGameSaveStoreTests {
         #expect(try store.load()?.snapshot.game == game)
         #expect(try store.decode(Data(contentsOf: store.backupURL)).game.pokemon.isEmpty)
     }
+    @Test func preparingAnActivitySaveLeavesBothFilesUntouchedUntilCommit() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = LocalGameSaveStore(url: directory.appendingPathComponent("game.json"))
+        let empty = TrainerGame()
+        try store.save(empty)
+        var game = empty
+        game.chooseLocalStarter("Squirtle", seed: 8, tokenBaseline: 0)
+        try store.save(game)
+        let previous = game
+        game.applyDesktopEncounterActivity(seconds: 10)
+        let prepared = try store.prepareSave(game)
+        #expect(try store.load()?.snapshot.game == previous)
+        #expect(try store.decodeBackup(Data(contentsOf: store.backupURL)).game == empty)
+        try prepared.commit()
+        #expect(try store.load()?.snapshot.game == game)
+        #expect(try store.decodeBackup(Data(contentsOf: store.backupURL)).game == previous)
+        try Data("damaged".utf8).write(to: store.url)
+        try store.prepareSave(game).commit()
+        #expect(try store.decodeBackup(Data(contentsOf: store.backupURL)).game == previous)
+        #expect(try store.load()?.snapshot.game == game)
+    }
+
     @Test func unsupportedSchemaDoesNotFallBackOrOverwrite() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

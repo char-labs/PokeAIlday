@@ -3,7 +3,7 @@ import Foundation
 
 /// Authenticated envelope for local saves: `PKSV | version | keyID | salt | nonce | ciphertext | tag`.
 /// A deterrent against direct file edits only; the key ships inside every app binary.
-public struct LocalSaveCipher {
+public struct LocalSaveCipher: Sendable {
     public enum Failure: Error, Equatable {
         case malformed
         case authenticationFailed

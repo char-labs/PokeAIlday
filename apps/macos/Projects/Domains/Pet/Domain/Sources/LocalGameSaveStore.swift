@@ -1,8 +1,9 @@
+import Darwin
 import Foundation
 
 /// A separate local profile file; never reads or rewrites the online defaults/outbox.
 /// Files are sealed with `LocalSaveCipher`; legacy plaintext is accepted only while migrating.
-public struct LocalGameSaveStore {
+public struct LocalGameSaveStore: Sendable {
     public enum Failure: Error, Equatable {
         case unsupportedVersion(Int)
         case unknownSaveKey(Int)
@@ -149,17 +150,64 @@ public struct LocalGameSaveStore {
     public func save(_ game: TrainerGame) throws {
         let data = try encode(game)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if FileManager.default.fileExists(atPath: url.path) {
-            let previous = try Data(contentsOf: url)
-            do {
-                let readable = try decode(previous)
-                try (LocalSaveCipher.isEnvelope(previous) ? previous : encode(readable.game)).write(to: backupURL, options: .atomic)
-            } catch let error as Failure { throw error }
-            catch is DecodingError, is LocalSaveCipher.Failure {
-                // A recoverable corrupt primary must not overwrite the good backup.
-                _ = try decode(Data(contentsOf: backupURL))
-            }
+        if let backup = try previousGoodData() {
+            try backup.write(to: backupURL, options: .atomic)
         }
         try data.write(to: url, options: .atomic)
+    }
+
+    private func previousGoodData() throws -> Data? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        let previous = try Data(contentsOf: url)
+        do {
+            let readable = try decode(previous)
+            return try LocalSaveCipher.isEnvelope(previous) ? previous : encode(readable.game)
+        } catch let error as Failure { throw error }
+        catch is DecodingError, is LocalSaveCipher.Failure {
+            // A recoverable corrupt primary must not overwrite the good backup.
+            _ = try decode(Data(contentsOf: backupURL))
+            return nil
+        }
+    }
+
+    /// Writes both payloads on the destination volume without modifying either live save.
+    public func prepareSave(_ game: TrainerGame) throws -> PreparedSave {
+        let data = try encode(game)
+        let manager = FileManager.default
+        try manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let backup = try previousGoodData()
+        let directory = try manager.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true)
+        let prepared = PreparedSave(directory: directory, destination: url, hasBackup: backup != nil)
+        try data.write(to: prepared.primary)
+        try backup?.write(to: prepared.backup)
+        return prepared
+    }
+
+    public final class PreparedSave: Sendable {
+        private let directory: URL
+        private let destination: URL
+        private let hasBackup: Bool
+        fileprivate var primary: URL { directory.appendingPathComponent("primary") }
+        fileprivate var backup: URL { directory.appendingPathComponent("backup") }
+
+        fileprivate init(directory: URL, destination: URL, hasBackup: Bool) {
+            self.directory = directory
+            self.destination = destination
+            self.hasBackup = hasBackup
+        }
+
+        deinit {
+            let directory = directory
+            DispatchQueue.global(qos: .utility).async { try? FileManager.default.removeItem(at: directory) }
+        }
+
+        /// Called once, while the owner still holds the game revision used to prepare this save.
+        public func commit() throws {
+            func replace(_ source: URL, _ target: URL) throws {
+                guard rename(source.path, target.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            }
+            if hasBackup { try replace(backup, destination.appendingPathExtension("backup")) }
+            try replace(primary, destination)
+        }
     }
 }
