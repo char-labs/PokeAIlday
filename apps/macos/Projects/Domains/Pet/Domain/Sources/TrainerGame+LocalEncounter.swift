@@ -34,12 +34,24 @@ extension TrainerGame {
     public mutating func applyDesktopEncounterActivity(seconds: Int, now: Date = Date()) {
         guard isLocalCatalog, !serverAuthority, battle == nil, (1...30).contains(seconds) else { return }
         if pendingEncounter == nil && pendingCapturedPokemon == nil {
-            let ability = active?.ability?.identifier
-            let gainedUnits = seconds * Self.localEncounterCredits * EncounterGauge.unitsPerCredit * (ability == "illuminate" ? 2 : 1)
-                / (Self.desktopEncounterDuration * (ability == "stench" ? 2 : 1))
-            advanceLocalEncounterGauge(by: gainedUnits, fromDesktop: true)
+            advanceLocalEncounterGauge(by: desktopEncounterUnits(seconds: seconds), fromDesktop: true)
             _ = createLocalEncounter(now: now)
         } else { resetLocalEncounterGauge() }
+    }
+
+    private func desktopEncounterUnits(seconds: Int) -> Int {
+        let ability = active?.ability?.identifier
+        return seconds * Self.localEncounterCredits * EncounterGauge.unitsPerCredit * (ability == "illuminate" ? 2 : 1)
+            / (Self.desktopEncounterDuration * (ability == "stench" ? 2 : 1))
+    }
+
+    /// Includes observed desktop seconds that are waiting for the next save batch.
+    public func encounterProgress(observedDesktopSeconds: Int) -> Double {
+        if pendingEncounter != nil { return 1 }
+        guard isLocalCatalog, !serverAuthority, battle == nil, pendingCapturedPokemon == nil,
+              (1...30).contains(observedDesktopSeconds) else { return encounterProgress }
+        let units = localEncounterGaugeUnits + desktopEncounterUnits(seconds: observedDesktopSeconds)
+        return min(1, Double(units) / Double(Self.localEncounterCredits * EncounterGauge.unitsPerCredit))
     }
 
     var localEncounterGaugeUnits: Int {

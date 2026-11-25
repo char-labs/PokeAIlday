@@ -313,9 +313,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         usesTrainerCanvas && destination == .trade && !promptsTrainerSetup && store.tradeCenter?.completed != nil
     }
 
+    var localEncounterOffer: WildEncounter? {
+        guard store.online == nil, !isBattleInProgress, battleFrame == nil else { return nil }
+        return store.game.pendingEncounter
+    }
+
     var usesBattleCanvas: Bool {
         !showsMainMenu && destination == .battle && evolutionPlayback == nil
-        && (hasBattleActivity || holdsBattleCanvas || nicknameOfferPokemon != nil)
+        && localEncounterOffer == nil && (hasBattleActivity || holdsBattleCanvas || nicknameOfferPokemon != nil)
     }
 
     var isBattleInProgress: Bool {

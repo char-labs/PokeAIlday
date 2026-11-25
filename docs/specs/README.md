@@ -6,6 +6,8 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [야생 조우 게이지와 배틀 선택](2026-11-25-wild-encounter-prompt.md) — 활동 표본을 게이지에 반영하고 출현 시 예·아니요를 선택한다.
+
 - [2026-11-24-pc-storage-drag-and-panel-size.md](2026-11-24-pc-storage-drag-and-panel-size.md) — Implemented — PC 드래그앤드롭·원작 놓아주기 순서·메시지창 위치, 실행 시 패널 크기 유지, 펫 크기 우클릭 메뉴·키보드 안내(PC 메뉴 안은 검토 후 철회).
 - [2026-11-24-early-wild-level-easing.md](2026-11-24-early-wild-level-easing.md) — Implemented — 2026-11-24 사용자 요청: 파티·박스에 Lv.25 이상이 없으면 야생 출현 레벨 범위를 1 낮춘다.
 

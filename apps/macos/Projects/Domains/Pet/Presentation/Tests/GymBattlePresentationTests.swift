@@ -160,6 +160,59 @@ struct GymBattlePresentationTests {
         #expect((litRows.max() ?? image.height) < image.height - 24)
     }
 
+    @Test func encounterGaugeFillsWithinCellsAndReservesTheLastPixelForAnOffer() throws {
+        func greenWidth(_ progress: Double, ready: Bool = false) throws -> Int {
+            let gauge = HGSSEncounterGauge(progress: progress, isReady: ready)
+            let pixels = PixelMeasure(try capture(gauge))
+            return pixels.columns(inRows: (pixels.height - 12)..<(pixels.height - 5)) {
+                $0.greenComponent > 0.6 && $0.redComponent < 0.55 && $0.blueComponent < 0.5
+            }.count
+        }
+        #expect(try greenWidth(0) == 0)
+        #expect(try greenWidth(0.0125) == 2)
+        #expect(try greenWidth(1) == 159)
+        #expect(try greenWidth(1, ready: true) == 160)
+    }
+
+    @Test func encounterOfferWaitsForInputAndRoutesBothAnswers() throws {
+        let bundle = try resources()
+        let sprite = try #require(HGSSBattleSpriteStore.image(name: "Gyarados", back: false, bundle: bundle))
+        var started = 0, returned = 0
+        let panel = HGSSEncounterWaitingPanel(encounterProgress: 1,
+            offer: WildBattleOffer(canBattle: true, onYes: { started += 1 }, onNo: { returned += 1 }),
+            pet: { Image(nsImage: sprite).resizable().interpolation(.none).scaledToFit().frame(width: 112, height: 112) })
+            .frame(width: 512).background(HGSS.aqua)
+            .environment(\.hgssAssetBundle, bundle)
+        try write(capture(panel), name: "encounter-waiting-choice")
+        let host = NSHostingView(rootView: panel)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 300),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        func settle() {
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        func press(_ code: UInt16) throws {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "",
+                charactersIgnoringModifiers: "", isARepeat: false, keyCode: code))
+            #expect(GameKeyboardRouter.shared.route(event, in: window))
+            settle()
+        }
+        settle()
+        #expect(started == 0 && returned == 0)
+        try press(124) // Right, Enter: keep the encounter and return.
+        try press(36)
+        #expect(started == 0 && returned == 1)
+        try press(123) // Left, Enter: start.
+        try press(36)
+        #expect(started == 1 && returned == 1)
+        try press(53)
+        #expect(started == 1 && returned == 2)
+    }
+
     @Test func trainerBattleKeepsTheTwoScreenLayoutAndUsesForfeitInsteadOfCaptureOrEscape() throws {
         let bundle = try resources()
         let player = try HGSSBattleFixture.pokemon("Bulbasaur", level: 16, moves: ["Vine Whip"])

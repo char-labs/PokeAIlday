@@ -33,6 +33,7 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     func refreshNotificationPermission(request: Bool) async
     func openNotificationSettings()
     var game: TrainerGame { get }
+    var encounterDisplayProgress: Double { get }
     var syncStatus: String? { get }
     var connectionIssue: String? { get }
     var canChooseStarter: Bool { get }
@@ -92,6 +93,8 @@ public protocol TokenUsageViewState: AnyObject, Observable {
 }
 
 public extension TokenUsageViewState {
+    var encounterDisplayProgress: Double { game.encounterProgress(observedDesktopSeconds: 0) }
+
     // Match the domain learning guard and finish battle receipts before opening a decision.
     var canPresentMoveLearning: Bool {
         guard localBattleSteps.isEmpty, online?.battlePresentation == nil, online?.pvpBattle == nil else { return false }

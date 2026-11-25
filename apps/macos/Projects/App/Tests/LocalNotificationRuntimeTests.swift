@@ -6,7 +6,7 @@ import TokenUsageTracking
 
 @MainActor
 struct LocalNotificationRuntimeTests {
-    @Test func claudeDesktopTimePublishesAndPersistsARealEncounterWithoutGrowth() async throws {
+    @Test(arguments: [0, 4]) func claudeDesktopTimePublishesAndPersistsARealEncounterWithoutGrowth(initialSeconds: Int) async throws {
         let suite = "desktop-encounter-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
@@ -14,19 +14,24 @@ struct LocalNotificationRuntimeTests {
         let url = folder.appendingPathComponent("game.json")
         var game = TrainerGame()
         game.chooseLocalStarter("Squirtle", seed: 8)
+        game.applyDesktopEncounterActivity(seconds: initialSeconds)
         try LocalGameSaveStore(url: url).save(game)
         let transport = RuntimeNoticeTransport()
         let reader = LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex"))
         let store = TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: transport, reader: reader)
         let start = Date(timeIntervalSince1970: 1_000_000)
-        for second in stride(from: 0, to: 300, by: 2) {
+        let remaining = 300 - initialSeconds
+        for second in stride(from: 0, to: remaining, by: 2) {
             store.observeDesktopEncounterActivity(bundleID: "com.anthropic.claudefordesktop", idleSeconds: 0,
                 sessionActive: true, now: start.addingTimeInterval(Double(second)))
+            #expect(abs(store.encounterDisplayProgress - Double(second + initialSeconds) / 300) < 0.0001)
+            if second == 2 { #expect(store.game.encounterProgress == game.encounterProgress) }
         }
         #expect(store.game.pendingEncounter == nil)
         store.observeDesktopEncounterActivity(bundleID: "com.anthropic.claudefordesktop", idleSeconds: 0,
-            sessionActive: true, now: start.addingTimeInterval(300))
+            sessionActive: true, now: start.addingTimeInterval(Double(remaining)))
         let encounter = try #require(store.game.pendingEncounter)
+        #expect(store.encounterDisplayProgress == 1 && store.game.battle == nil)
         #expect(store.game.active?.progression.profile == game.active?.progression.profile)
         #expect(store.game.processedTokens == game.processedTokens && store.isAgentActive)
         store.observeDesktopEncounterActivity(bundleID: "com.anthropic.claudefordesktop", idleSeconds: 0,

@@ -4,15 +4,16 @@ import SwiftUI
 
 extension View {
     func pixelGamePanel<PanelContent: View>(isPresented: Binding<Bool>, dualScreen: Bool = false,
-                                           petPicture: ((Double) -> CGFloat)? = nil,
+                                           keepsWaitingPanelOpen: Bool = false, petPicture: ((Double) -> CGFloat)? = nil,
                                            @ViewBuilder content: () -> PanelContent) -> some View {
-        background(PixelGamePanelPresenter(isPresented: isPresented, dualScreen: dualScreen, petPicture: petPicture, content: content()))
+        background(PixelGamePanelPresenter(isPresented: isPresented, dualScreen: dualScreen, keepsWaitingPanelOpen: keepsWaitingPanelOpen, petPicture: petPicture, content: content()))
     }
 }
 
 private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
     @Binding var isPresented: Bool
     let dualScreen: Bool
+    let keepsWaitingPanelOpen: Bool
     let petPicture: ((Double) -> CGFloat)?
     let content: Content
 
@@ -29,6 +30,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         let coordinator = context.coordinator
         coordinator.isPresented = $isPresented
         coordinator.dualScreen = dualScreen
+        coordinator.dismissesOnOutsideClick = !dualScreen && !keepsWaitingPanelOpen
         coordinator.petPicture = petPicture
         coordinator.content = AnyView(content)
         // NSViewRepresentable updates must not synchronously mutate the presentation binding.
@@ -45,6 +47,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         var isPresented: Binding<Bool>
         var content = AnyView(EmptyView())
         var dualScreen = false
+        var dismissesOnOutsideClick = true
         /// What the desktop pet draws at a scale, so ⌘+/⌘− skip scales that look the same.
         var petPicture: ((Double) -> CGFloat)?
         weak var anchor: PanelAnchorView?
@@ -159,12 +162,12 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                     let point = anchor.convert(event.locationInWindow, from: nil)
                     if anchor.bounds.contains(point) { return event }
                 }
-                if !self.dualScreen { self.dismiss() }
+                if self.dismissesOnOutsideClick { self.dismiss() }
                 return event
             }
             globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
                 guard NSApp.modalWindow == nil else { return }
-                guard let self, !self.dualScreen else { return }
+                guard let self, self.dismissesOnOutsideClick else { return }
                 self.dismiss()
             }
             let center = NotificationCenter.default

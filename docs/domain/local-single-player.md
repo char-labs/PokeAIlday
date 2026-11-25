@@ -273,7 +273,7 @@ A single exclusive drag-or-tap gesture separates pet movement from opening/closi
 
 ### Local wild entry before commands (2026-11-09)
 
-Entering the visible local battle surface for a healthy pending encounter plays entrance and automatically commits its start/entry abilities before enabling commands. A separate red `배틀 시작` click is no longer required for this local flow. Party/menu viewing alone does not start encounters. Interrupted previews complete on reopening; active battles and Fight do not replay entry abilities. Connection/update/hidden overlays block auto-entry and existing save failure/retry behavior remains. See [visible entry flow spec](../archive/specs/2026-11-09-wild-entry-before-fight.md).
+로컬 배틀 대기 화면의 기척은 확인된 토큰과 데스크톱 활동을 반영한다. 마지막 눈금은 조우가 실제로 생성된 시점에 채워진다. 같은 화면에서 **예**를 누르면 해당 포켓몬과 배틀을 시작하고 등장 연출과 특성 처리가 이어진다. **아니요**를 누르면 조우를 보존하고 주 메뉴로 돌아간다. [야생 조우 선택 명세](../specs/2026-11-25-wild-encounter-prompt.md).
 
 ### 혼란 상태 연출 (2026-11-09)
 

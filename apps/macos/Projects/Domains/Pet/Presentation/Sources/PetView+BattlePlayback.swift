@@ -34,12 +34,7 @@ extension PetView {
               let player = store.game.active, player.hp > 0,
               store.game.battle?.awaitsPlayerSwitch != true,
               let opponent = store.game.pendingEncounter?.pokemon ?? store.game.battle?.wild else { return }
-        guard enteredOpponents.insert(opponent.id).inserted else {
-            // An interrupted preview is already consumed, but the pending encounter
-            // still needs its atomic start before any command menu becomes available.
-            if awaitsLocalWildEntry { store.startBattle() }
-            return
-        }
+        guard enteredOpponents.insert(opponent.id).inserted else { return }
         let appearance = store.game.trainer?.appearance ?? .male
         let timeline = BattleEntranceTimeline(player: player, opponent: opponent, reducedMotion: reduceMotion,
             mode: isGymBattle ? .trainer : .wild, appearance: appearance)
@@ -78,10 +73,7 @@ extension PetView {
             try? await playEntranceFrames(sendOut)
             return
         }
-        do { try await playEntranceFrames(timeline) } catch { return }
-        if !Task.isCancelled, awaitsLocalWildEntry, store.game.pendingEncounter?.pokemon.id == opponent.id {
-            store.startBattle()
-        }
+        try? await playEntranceFrames(timeline)
     }
 
     func confirmEntranceAnnouncement() {
@@ -461,12 +453,7 @@ extension PetView {
             pendingFaints: pendingLocalFaintIDs, reducedMotion: reduceMotion)
     }
 
-    private var awaitsLocalWildEntry: Bool {
-        store.online == nil && store.game.pendingEncounter != nil && (store.game.active?.hp ?? 0) > 0
-    }
-
     var isBattlePlaying: Bool {
         !store.localBattleSteps.isEmpty || battleFrame != nil || entranceFrame != nil || store.online?.battlePresentation != nil
-            || (awaitsLocalWildEntry && showsStatus && usesBattleCanvas)
     }
 }

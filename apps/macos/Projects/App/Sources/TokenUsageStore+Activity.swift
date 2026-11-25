@@ -7,6 +7,10 @@ import PetPresentation
 import TokenUsageTracking
 
 extension TokenUsageStore {
+    var encounterDisplayProgress: Double {
+        game.encounterProgress(observedDesktopSeconds: desktopEncounterSeconds)
+    }
+
     func applyAgentActivity(_ activity: AgentActivityObservation, now: Date = Date()) {
         guard !Task.isCancelled, !preparingAppUpdate else { return }
         confirmedAgentActive = activity.isActive
@@ -96,8 +100,9 @@ extension TokenUsageStore {
                                          cliObserved: cliObserved, now: now)
         guard eligible, !cliObserved else { desktopEncounterSeconds = 0; return }
         desktopEncounterSeconds = min(30, desktopEncounterSeconds + desktopEncounterActivity.consumeSeconds())
-        guard desktopEncounterSeconds > 0, now >= nextAgentSaveRetry,
-              desktopEncounterSeconds >= 10 || !desktopEncounterActivity.isActive else { return }
+        guard desktopEncounterSeconds > 0, now >= nextAgentSaveRetry else { return }
+        let reachesThreshold = game.encounterProgress < 1 && encounterDisplayProgress >= 1
+        guard desktopEncounterSeconds >= 10 || !desktopEncounterActivity.isActive || reachesThreshold else { return }
         let seconds = desktopEncounterSeconds
         let result = changeLocal { $0.applyDesktopEncounterActivity(seconds: seconds, now: now) }
         if result == .saved || result == .unchanged { desktopEncounterSeconds = 0 }

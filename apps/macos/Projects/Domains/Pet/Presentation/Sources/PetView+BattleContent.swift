@@ -100,6 +100,17 @@ extension PetView {
             .disabled(localPlaybackBusy)
             .accessibilityLabel(L10n.t("{message} 다음", ["message": "\(step.message)"]))
         }
+        else if let offer = localEncounterOffer {
+            HGSSEncounterWaitingPanel(encounterProgress: 1, offer: .init(canBattle: (store.game.active?.hp ?? 0) > 0,
+                onYes: {
+                    guard localEncounterOffer?.pokemon.id == offer.pokemon.id, !store.gameCommandInFlight else { return }
+                    battleMenu = "main"
+                    battleCursor = 0
+                    store.startBattle()
+                }, onNo: openMainMenu), pet: { waitingPet })
+                .id(offer.pokemon.id)
+                .disabled(routeMessage != nil || !learnedMoveNotice.isEmpty || learningPanelPokemon != nil)
+        }
         else if let pet = store.localBattleSteps.first?.player ?? battleFrame?.player ?? entranceFrame?.player ?? store.online?.battlePresentation?.player ?? store.game.active,
                 let opponent = store.localBattleSteps.first?.opponent ?? battleFrame?.opponent ?? entranceFrame?.opponent ?? store.online?.battlePresentation?.opponent ?? store.game.battle?.wild ?? store.game.pendingEncounter?.pokemon {
             VStack(spacing: 0) {
@@ -189,7 +200,7 @@ extension PetView {
                 onMenu: { awardedBadge = nil; menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
             .background(HGSS.paper)
         } else if usesBattleCanvas {
-            HGSSEncounterWaitingScreen(partyCount: store.game.pokemon.count, encounterProgress: store.game.encounterProgress, pet: {
+            HGSSEncounterWaitingScreen(partyCount: store.game.pokemon.count, encounterProgress: store.encounterDisplayProgress, pet: {
                 if let pet = store.game.active, sprite(pet.name) != nil {
                     spriteView(pet.name, size: 128)
                         .accessibilityLabel(PokemonDisplayName.name(of: pet))
@@ -197,12 +208,14 @@ extension PetView {
             }, onMenu: { menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
             .background(HGSS.paper)
         } else {
-            HGSSEncounterWaitingPanel(encounterProgress: store.game.encounterProgress, pet: {
-                if let pet = store.game.active, sprite(pet.name) != nil {
-                    spriteView(pet.name, size: 112, maxWidth: 112)
-                        .accessibilityLabel(PokemonDisplayName.name(of: pet))
-                }
-            })
+            HGSSEncounterWaitingPanel(encounterProgress: store.encounterDisplayProgress, pet: { waitingPet })
+        }
+    }
+
+    @ViewBuilder private var waitingPet: some View {
+        if let pet = store.game.active, sprite(pet.name) != nil {
+            spriteView(pet.name, size: 112, maxWidth: 112)
+                .accessibilityLabel(PokemonDisplayName.name(of: pet))
         }
     }
 

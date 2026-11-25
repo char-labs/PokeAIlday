@@ -50,7 +50,10 @@ extension PetView {
             DragGesture(minimumDistance: 5)
                 .exclusively(before: TapGesture().onEnded { toggleStatusByUser() })
         )
-        .pixelGamePanel(isPresented: $showsStatus, dualScreen: (usesBattleCanvas || usesStorageCanvas || usesTradeSequenceCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay, petPicture: petPicture) {
+        .pixelGamePanel(isPresented: $showsStatus, dualScreen: (usesBattleCanvas || usesStorageCanvas || usesTradeSequenceCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay,
+                        keepsWaitingPanelOpen: store.online == nil && destination == .battle && !showsMainMenu && !showsConnectionPanel
+                            && !updateState.visible && !updateState.blocksGameplay && versionNoticeLines.isEmpty && evolutionPlayback == nil,
+                        petPicture: petPicture) {
             Group {
                 if updateState.visible || updateState.blocksGameplay {
                     HGSSAppUpdateView(state: updateState, onInstall: onInstallUpdate, onRetry: { onCheckUpdates(true) },
