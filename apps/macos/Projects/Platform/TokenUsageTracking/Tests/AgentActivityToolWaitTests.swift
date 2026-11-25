@@ -135,6 +135,37 @@ struct AgentActivityToolWaitTests {
         #expect(!reader.read(now: start.addingTimeInterval(1027)).isActive)
     }
 
+    @Test func aCodexTurnResumesAfterSleepOnlyWhenItsWorkContinues() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appending(path: "codex.jsonl")
+        let reader = AgentActivityReader(provider: .codex, roots: [root], collectionStartedAt: start)
+        try write(row(#""type":"event_msg","payload":{"type":"turn_started","turn_id":"open"}"#, at: 1),
+            to: file, modifiedAt: 1)
+        #expect(reader.read(now: start.addingTimeInterval(2)).isActive)
+        // The original prompt lies outside the bounded tail when the rollout is rediscovered.
+        try write(String(repeating: " ", count: 530_000) + "\n", to: file, modifiedAt: 3)
+        _ = reader.read(now: start.addingTimeInterval(4))
+        _ = reader.read(now: start.addingTimeInterval(5))
+        #expect(!reader.read(now: start.addingTimeInterval(721)).isActive)
+        try write(row(#""type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":80,"output_tokens":0},"last_token_usage":{"input_tokens":80,"output_tokens":0}}}"#, at: 725)
+            + row(#""type":"event_msg","payload":{"type":"agent_message","turn_id":"other","message":"unrelated"}"#, at: 726),
+            to: file, modifiedAt: 726)
+        let idle = reader.read(now: start.addingTimeInterval(727))
+        #expect(!idle.isActive)
+        #expect(idle.confirmedTokens == 0)
+        try write(row(#""type":"event_msg","payload":{"type":"agent_message","message":"continued"}"#, at: 730),
+            to: file, modifiedAt: 730)
+        #expect(reader.read(now: start.addingTimeInterval(731)).isActive)
+        try write(row(#""type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":85,"output_tokens":0},"last_token_usage":{"input_tokens":5,"output_tokens":0}}}"#, at: 732),
+            to: file, modifiedAt: 732)
+        #expect(reader.read(now: start.addingTimeInterval(733)).confirmedTokens == 5)
+        try write(row(#""type":"event_msg","payload":{"type":"turn_aborted","reason":"interrupted"}"#, at: 735)
+            + row(#""type":"event_msg","payload":{"type":"agent_message","turn_id":"open","message":"late"}"#, at: 737),
+            to: file, modifiedAt: 737)
+        #expect(!reader.read(now: start.addingTimeInterval(738)).isActive)
+    }
+
     @Test func aCodexChatCreditsAQuietTurnWithoutAnyTools() throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -188,10 +219,14 @@ struct AgentActivityToolWaitTests {
             to: file, modifiedAt: 2)
 
         #expect(!reader.read(now: start.addingTimeInterval(3)).isActive)
+        #expect(!reader.read(now: start.addingTimeInterval(721)).isActive)
+        try write(row(#""type":"event_msg","payload":{"type":"agent_message","turn_id":"turn","message":"still waiting"}"#, at: 725),
+            to: file, modifiedAt: 725)
+        #expect(!reader.read(now: start.addingTimeInterval(726)).isActive)
 
-        try write(row(#""type":"response_item","payload":{"type":"function_call_output","call_id":"ask","output":"{}"}"#, at: 200),
-            to: file, modifiedAt: 200)
-        #expect(reader.read(now: start.addingTimeInterval(201)).isActive)
+        try write(row(#""type":"response_item","payload":{"type":"function_call_output","call_id":"ask","output":"{}"}"#, at: 730),
+            to: file, modifiedAt: 730)
+        #expect(reader.read(now: start.addingTimeInterval(731)).isActive)
     }
 
     /// A permission prompt looks like a running tool call in the transcript; only Claude Code's

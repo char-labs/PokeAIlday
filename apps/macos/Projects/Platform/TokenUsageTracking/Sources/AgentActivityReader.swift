@@ -152,13 +152,17 @@ final class AgentActivityReader {
                 lastFolderRescan = now
                 nextFolderRescan = now.addingTimeInterval(Self.folderRescanInterval)
             } else {
-                candidates = Array(files.keys)
+                candidates = files.compactMap { $0.value.modifiedAt >= cutoff ? $0.key : nil }
             }
             // A transcript running a command, or still being caught up, stays checked however long it has been quiet.
             let running = Set(files.compactMap { url, session in
                 !session.backgroundCommands.isEmpty || session.hasUnreadBytes ? url : nil
             })
-            var recent: [URL: Session] = [:]
+            // Preserve the cursor and open turn across sleep without polling dormant files.
+            // The directory walk includes these files while they still exist.
+            var recent = rescanning ? [:] : files.filter {
+                provider == .codex && !$0.value.turns.isEmpty && $0.value.modifiedAt < cutoff
+            }
             for url in running.union(candidates) {
                 recent[url] = readSession(url, now: now, modifiedSince: rescanning || running.contains(url) ? nil : cutoff)
             }
@@ -212,7 +216,8 @@ final class AgentActivityReader {
             for case let url as URL in entries where url.pathExtension == "jsonl" {
                 guard let values = try? url.resourceValues(forKeys: keys), values.isRegularFile == true,
                       let modifiedAt = values.contentModificationDate,
-                      modifiedAt >= cutoff || names.contains(url.deletingPathExtension().lastPathComponent) else { continue }
+                      modifiedAt >= cutoff || names.contains(url.deletingPathExtension().lastPathComponent)
+                        || (provider == .codex && files[url]?.turns.isEmpty == false) else { continue }
                 urls.append(url)
             }
         }
@@ -299,6 +304,7 @@ final class AgentActivityReader {
 
         var start = data.startIndex
         session.turns = previous?.turns ?? [:]
+        session.codexResumedTurn = previous?.codexResumedTurn
         session.completed = previous?.completed ?? [:]
         session.sawPrompt = previous?.sawPrompt ?? false
         session.pendingTools = previous?.pendingTools ?? [:]
@@ -335,11 +341,13 @@ final class AgentActivityReader {
         }
         session.completed = session.completed.filter { now.timeIntervalSince($0.value) <= Self.finalUsageGrace }
         session.pendingTools = session.pendingTools.filter { now.timeIntervalSince($0.value) < Self.toolCallLimit }
-        session.awaitingUser = session.awaitingUser.filter { now.timeIntervalSince($0.value) < Self.toolCallLimit }
+        if provider == .claude {
+            session.awaitingUser = session.awaitingUser.filter { now.timeIntervalSince($0.value) < Self.toolCallLimit }
+        }
         session.computerUseCalls = session.computerUseCalls.filter { now.timeIntervalSince($0.value.date) < Self.toolCallLimit }
         // Keep a quiet turn available for attribution without treating it as active.
         session.turns = session.turns.filter {
-            now.timeIntervalSince($0.value) < (provider == .codex ? Self.toolCallLimit : Self.silenceLimit)
+            provider == .codex || now.timeIntervalSince($0.value) < Self.silenceLimit
                 || !session.pendingTools.isEmpty || !session.awaitingUser.isEmpty
                 || (provider == .claude && $0.key == Self.foregroundTurn) || !session.backgroundCommands.isEmpty
         }
@@ -363,14 +371,16 @@ final class AgentActivityReader {
         }
         let completed = kind == "task_complete" || kind == "turn_complete"
         if completed || kind == "turn_aborted" {
+            guard let endedTurn = id ?? session.turns.keys.first ?? session.codexResumedTurn,
+                  session.turns[endedTurn] != nil || session.codexResumedTurn == endedTurn else { return }
             session.awaitingUser.removeAll()
             // A command still running is kept: the next turn may wait for it.
             session.commandCalls.removeAll()
-            if session.codexResumedTurn == id { session.codexResumedTurn = nil }
-            session.computerUseCalls = session.computerUseCalls.filter { $0.value.turn != id }
-            if let id, let last = session.turns.removeValue(forKey: id), completed,
+            if session.codexResumedTurn == endedTurn { session.codexResumedTurn = nil }
+            session.computerUseCalls = session.computerUseCalls.filter { $0.value.turn != endedTurn }
+            if let last = session.turns.removeValue(forKey: endedTurn), completed,
                let date, date >= last, date.timeIntervalSince(last) < Self.toolCallLimit {
-                session.completed[id] = date
+                session.completed[endedTurn] = date
             }
             return
         }
@@ -410,10 +420,17 @@ final class AgentActivityReader {
             }
             session.turns = [id: date]
         } else if let turnID = id ?? (session.turns.count == 1 ? session.turns.keys.first : nil),
-                  let last = session.turns[turnID], date >= last, date.timeIntervalSince(last) < Self.toolCallLimit {
+                  let last = session.turns[turnID], date >= last,
+                  date.timeIntervalSince(last) < Self.toolCallLimit || Self.codexWorkEvents.contains(kind) {
             session.turns[turnID] = date
         }
     }
+
+    // Only fresh work can revive a quiet turn. Usage snapshots and thread metadata alone cannot.
+    private static let codexWorkEvents: Set<String> = [
+        "agent_message", "agent_reasoning", "agent_reasoning_raw_content",
+        "exec_command_begin", "exec_command_end", "item_started", "item_completed"
+    ]
 
     private func recordCodexFunctionCall(_ line: Data, now: Date, session: inout Session) {
         guard let row = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
@@ -436,6 +453,10 @@ final class AgentActivityReader {
             }
         }
         guard date >= collectionStartedAt else { return }
+        if kind == "function_call" || kind == "custom_tool_call",
+           let (turn, last) = session.turns.first, date >= last {
+            session.turns[turn] = date
+        }
         if kind == "function_call" {
             let name = payload["name"] as? String
             if name == Self.codexUserWaitTool, !session.turns.isEmpty {
