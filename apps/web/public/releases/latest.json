@@ -1,18 +1,18 @@
 {
-  "version": "0.2.11",
-  "build": 33,
+  "version": "0.2.12",
+  "build": 34,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "PC에서 포켓몬을 마우스로 끌어 박스와 파티 사이로 옮길 수 있어요. 데스크톱 포켓몬을 우클릭해 크기를 바꿀 수 있고, 업데이트해도 메뉴창 크기가 유지돼요. 네 번째 배지를 받고 Lv.25 이상인 포켓몬이 있으면 프렌들리숍에서 진화의 돌을 살 수 있어요. 여덟 번째 배지를 받으면 마스터볼도 함께 받아요.",
-    "en": "In the PC, drag Pokémon with the mouse to move them between Boxes and your party. Right-click the desktop Pokémon to resize it. The menu window now keeps its size after updates. After the fourth Badge, with a Pokémon at Lv. 25 or higher, the Poké Mart sells evolution stones. The eighth Badge now comes with a Master Ball."
+    "ko": "야생 포켓몬이 나타나면 배틀할지 고를 수 있고, 기척이 쌓이는 모습도 볼 수 있어요. 야생 포켓몬을 쓰러뜨리면 경험치를 더 받고, 관장에게 이기면 파티가 모두 회복돼요. PC에서 박스의 포켓몬을 이동하면 지닌 포켓몬 목록이 바로 열려요. 배지 8개를 모으면 요일과 시간대에 따라 관장과 재대결할 수 있어요.",
+    "en": "When a wild Pokémon appears, you can choose whether to battle, and you can watch the encounter gauge fill up. Knocking out wild Pokémon now gives more Exp. Points, and beating a Gym Leader fully restores your party. In the PC, moving a boxed Pokémon now opens your party list right away. After collecting all eight Badges, you can rematch Gym Leaders on certain days and times."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.11/pokeAIlday.dmg",
-    "bytes": 25993589,
-    "sha256": "92eab15e7e5aad837e3ef31edfeb9388497df2c6e3fe60dacb3bd9fffd04a047",
-    "edSignature": "99tgfhcAhahhgABVkXgyHbxvWgXf/7u0kSBt9gwNJQaGNsZmkEyEU8f10beKTBuCAW25f94M6ag/ZPLuq615AQ=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.12/pokeAIlday.dmg",
+    "bytes": 26189846,
+    "sha256": "a97650b5ef0e96fe52a0ac37d26f7e0cac62b43cc3aa5cb8dc67396e24cd5ed6",
+    "edSignature": "cKtiPrOWHiArGaryESwWH4EUGuOmFBUP7qxSk95Ib8elV1tBOpzWUrnDufAid8X2Fj16Hj4qXCXPEbq4BBt5BA=="
   }
 }
