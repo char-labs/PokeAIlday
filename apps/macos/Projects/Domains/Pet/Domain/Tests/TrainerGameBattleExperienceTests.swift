@@ -67,8 +67,8 @@ struct TrainerGameBattleExperienceTests {
         #expect(receipts.compactMap(\.experienceRecipient).allSatisfy { snapshot in
             snapshot == game.pokemon.first { $0.id == snapshot.id }
         })
-        let share = BattleExperiencePolicy.share(defeatedDex: 16, level: 5, isTrainer: false, participants: 2)
-        #expect(receipts.allSatisfy { $0.experienceAward?.rawExperience == share })
+        // Wild Pidgey Lv.5 awards 48 XP, shared only by the two surviving participants.
+        #expect(receipts.allSatisfy { $0.experienceAward?.rawExperience == 24 })
         #expect(game.pokemon[2].progression == fainted.progression)
         #expect(game.pokemon[3].progression == neverEntered.progression)
     }
@@ -279,9 +279,13 @@ struct TrainerGameBattleExperienceTests {
         game.performLocalCommand(.strike(slot: 0)) { if let award = $0.experienceAward { awards.append(award) } }
         #expect(game.message == "야생 포켓몬과의 배틀에서 승리했다!")
         #expect(game.pokemon[0].hp == 0)
-        #expect(awards.count == 1)
-        #expect(awards.first?.pokemonID == bench.id)
-        #expect(awards.first?.rawExperience == BattleExperiencePolicy.share(defeatedDex: 16, level: 5, isTrainer: false, participants: 1))
+        // Crossing a level boundary can split the bar into multiple presentation steps.
+        #expect(Set(awards.map(\.pokemonID)) == [bench.id])
+        #expect(awards.filter { $0.rawExperience > 0 }.map(\.rawExperience) == [48])
+        var expectedBench = bench
+        _ = expectedBench.grantBattleExperience(amount: 48)
+        #expect(game.pokemon[1].progression == expectedBench.progression)
+        #expect(game.pokemon[0].progression == active.progression)
     }
 
     // HGSS UpdateMonCondition: faint -> EXP -> battle-over check, and only then end-of-turn damage.

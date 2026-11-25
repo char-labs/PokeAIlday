@@ -1,15 +1,19 @@
-/// Raw HGSS KO rewards and original species growth intervals. The caller owns
+/// Local KO rewards and original HGSS species growth intervals. The caller owns
 /// conversion into the product's existing100-point level and token policy.
 public enum BattleExperiencePolicy {
-    /// Source battle_command.c1222/6047: equal alive-participant shares first,
-    /// minimum1, then the trainer multiplier. Lv100 remains in the divisor;
-    /// the caller excludes its award. No held-item/trade bonuses are equipped locally.
+    /// Lv.100 participants remain in the divisor. The caller skips their award.
     public static func share(defeatedDex: Int, level: Int, isTrainer: Bool, participants: Int) -> Int {
         guard (1...100).contains(level), participants > 0,
               let species = BattleExperienceCatalog.species(dex:defeatedDex) else { return 0 }
         let total = species.baseExperienceYield * level / 7
-        let share = max(1,total / participants)
-        return isTrainer ? share * 150 / 100 : share
+        if isTrainer {
+            // HGSS truncates the share before applying the trainer multiplier.
+            let share = max(1, total / participants)
+            return share * 150 / 100
+        }
+        // Truncate the boosted pool, then round each share (65 / 2 → 33 each).
+        let wildTotal = total * 125 / 100
+        return max(1, (wildTotal + participants / 2) / participants)
     }
 
     public static func levelSpan(species: String, level: Int) -> Int? {

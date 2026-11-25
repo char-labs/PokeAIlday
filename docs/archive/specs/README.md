@@ -82,3 +82,5 @@
 - [로컬 배틀 발버둥과 전멸 손실](2026-11-19-local-struggle-and-defeat-loss.md) — `docs/specs/2026-11-19-local-struggle-and-defeat-loss.md`에서 이동. 현재 규칙은 [로컬 싱글플레이](../../domain/local-single-player.md)와 [macOS 조작 가이드](../../guides/macos-controls.md)에 기록했다.
 - [OpenAI Desktop 확인 기반 펫 반응](2026-11-19-openai-desktop-confirmed-motion.md) — `docs/specs/2026-11-19-openai-desktop-confirmed-motion.md`에서 이동. 현재 동작은 [성장과 펫 반응](../../domain/progression.md#확인된-작업과-펫-반응)에 기록했다.
 - [macOS 앱 구조 단계적 리팩토링](2026-11-19-macos-architecture-refactor.md) — `docs/specs/2026-11-19-macos-architecture-refactor.md`에서 이동(Verified). 타입·파일 책임 경계는 [macOS 상태·표시·자원 수명](../../architecture/macos-runtime.md), 세이브 호환 제약은 `SaveCompatibilityTests` 골든 세이브, 관문 측정과 측정 방법·한계는 [QA 기록](../../qa/2026-11-19-macos-refactor-baseline.md)에 남는다. 미달로 수용한 줄 수 관문과 "구현 하나뿐인 프로토콜·전달 래퍼 금지" 반목표는 이 문서에만 있다.
+
+- [2026-11-25-wild-knockout-experience.md](2026-11-25-wild-knockout-experience.md) — `docs/specs/2026-11-25-wild-knockout-experience.md`에서 이동. [야생 처치 경험치와 참여자 분배](../../domain/local-single-player.md#배틀-경험치와-능력-변화-피드백).

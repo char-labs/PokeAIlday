@@ -2,11 +2,22 @@ import Testing
 @testable import PetDomain
 
 struct BattleExperiencePolicyTests {
-    @Test func geodudeRewardsMatchOriginalWildTrainerAndParticipantShares() {
-        #expect(BattleExperiencePolicy.share(defeatedDex:74,level:5,isTrainer:false,participants:1) == 52)
+    @Test func geodudeWildBonusRoundsEachParticipantShare() {
+        #expect(BattleExperiencePolicy.share(defeatedDex:74,level:5,isTrainer:false,participants:1) == 65)
         #expect(BattleExperiencePolicy.share(defeatedDex:74,level:5,isTrainer:true,participants:1) == 78)
-        #expect(BattleExperiencePolicy.share(defeatedDex:74,level:5,isTrainer:false,participants:2) == 26)
+        #expect(BattleExperiencePolicy.share(defeatedDex:74,level:5,isTrainer:false,participants:2) == 33)
+        #expect(BattleExperiencePolicy.share(defeatedDex:74,level:5,isTrainer:false,participants:3) == 22)
+        #expect(BattleExperiencePolicy.share(defeatedDex:74,level:5,isTrainer:false,participants:6) == 11)
         #expect(BattleExperiencePolicy.share(defeatedDex:74,level:5,isTrainer:true,participants:2) == 39)
+    }
+    @Test func wildBonusScalesWithTheOpponentAndRoundsDownBelowHalf() {
+        // Pidgey Lv.1: 7 × 1.25 = 8.75, truncated to 8 before sharing.
+        #expect(BattleExperiencePolicy.share(defeatedDex:16,level:1,isTrainer:false,participants:1) == 8)
+        #expect(BattleExperiencePolicy.share(defeatedDex:16,level:1,isTrainer:false,participants:2) == 4)
+        #expect(BattleExperiencePolicy.share(defeatedDex:16,level:1,isTrainer:false,participants:6) == 1)
+        // Rattata Lv.10: 81 × 1.25 → 101. Splitting four ways gives 25 each.
+        #expect(BattleExperiencePolicy.share(defeatedDex:19,level:10,isTrainer:false,participants:1) == 101)
+        #expect(BattleExperiencePolicy.share(defeatedDex:19,level:10,isTrainer:false,participants:4) == 25)
     }
     @Test func floorsParticipantShareBeforeTrainerBonusAndRetainsSourceMinimum() {
         //Pidgey yields55: floor(55/7)=7; floor(7/2)=3; floor(3*1.5)=4.
