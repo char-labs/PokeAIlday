@@ -1,4 +1,8 @@
 {
+  "야생 포켓몬이 나타나면 배틀할지 고를 수 있고, 기척이 쌓이는 모습도 볼 수 있어요.": "When a wild Pokémon appears, you can choose whether to battle, and you can watch the encounter gauge fill up.",
+  "야생 포켓몬을 쓰러뜨리면 경험치를 더 받고, 관장에게 이기면 파티가 모두 회복돼요.": "Knocking out wild Pokémon now gives more Exp. Points, and beating a Gym Leader fully restores your party.",
+  "PC에서 박스의 포켓몬을 이동하면 지닌 포켓몬 목록이 바로 열려요.": "In the PC, moving a boxed Pokémon now opens your party list right away.",
+  "배지 8개를 모으면 요일과 시간대에 따라 관장과 재대결할 수 있어요.": "After collecting all eight Badges, you can rematch Gym Leaders on certain days and times.",
   "관장들이 한층 강해진 포켓몬으로 재대결을 기다린다는 소문이 들린다…": "Word has it the Gym Leaders await rematches with even stronger Pokémon…",
   "재대결 대표 {pokemon} Lv.{level}": "Rematch ace {pokemon} Lv.{level}",
   "{leaderName}에게 승리했다!\n상금으로 {prize}원을 손에 넣었다!": "You defeated {leaderName}!\nYou got ${prize} for winning!",
