@@ -74,7 +74,7 @@ const ko = {
   faqOfficialAnswer:
     "PokeAIlday는 비공식·비영리 팬 프로젝트예요. 광고, 유료 판매, 인앱 결제, 후원 등 어떠한 방식으로도 수익을 창출하지 않아요. 관련 상표와 저작권은 각 권리자에게 귀속됩니다.",
   downloadDmg: "macOS DMG 다운로드",
-  downloadAvailableNote: "v0.2.12 · macOS 14 이상 · Apple Silicon 및 Intel",
+  downloadAvailableNote: "v0.2.13 · macOS 14 이상 · Apple Silicon 및 Intel",
   downloadTitle: "곧 첫 동료를 만나요",
   downloadBody: "Mac 설치 파일을 준비 중이에요.",
   downloadNews:
@@ -221,7 +221,7 @@ const en: SiteCopy = {
   faqOfficialAnswer:
     "PokeAIlday is an unofficial, non-profit fan project. It generates no revenue from advertising, sales, in-app purchases, donations, or any other source. All related trademarks and copyrights belong to their respective owners.",
   downloadDmg: "Download macOS DMG",
-  downloadAvailableNote: "v0.2.12 · macOS 14 or later · Apple Silicon and Intel",
+  downloadAvailableNote: "v0.2.13 · macOS 14 or later · Apple Silicon and Intel",
   downloadTitle: "Your first Pokémon is on its way",
   downloadBody: "We’re getting the Mac installer ready.",
   downloadNews:

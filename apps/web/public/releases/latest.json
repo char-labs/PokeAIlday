@@ -1,18 +1,18 @@
 {
-  "version": "0.2.12",
-  "build": 34,
+  "version": "0.2.13",
+  "build": 35,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "야생 포켓몬이 나타나면 배틀할지 고를 수 있고, 기척이 쌓이는 모습도 볼 수 있어요. 야생 포켓몬을 쓰러뜨리면 경험치를 더 받고, 관장에게 이기면 파티가 모두 회복돼요. PC에서 박스의 포켓몬을 이동하면 지닌 포켓몬 목록이 바로 열려요. 배지 8개를 모으면 요일과 시간대에 따라 관장과 재대결할 수 있어요.",
-    "en": "When a wild Pokémon appears, you can choose whether to battle, and you can watch the encounter gauge fill up. Knocking out wild Pokémon now gives more Exp. Points, and beating a Gym Leader fully restores your party. In the PC, moving a boxed Pokémon now opens your party list right away. After collecting all eight Badges, you can rematch Gym Leaders on certain days and times."
+    "ko": "야생 포켓몬을 만나는 화면이 풀숲 게이지와 원작 같은 대화창으로 바뀌었어요. 야생 포켓몬이 기다리고 있어도 교환할 수 있고, 교환할 수 없을 때는 그 이유를 알려 줘요. 교환 목록에 내 트레이너 카드가 나오지 않고, 교환하는 포켓몬이 발판 가운데에 서요.",
+    "en": "The wild encounter screen now has a grass gauge and an HGSS-style text window. You can now trade while a wild Pokémon is waiting, and the game tells you why when a trade isn't possible. Your own Trainer Card no longer appears in the trade list, and traded Pokémon now stand in the middle of the platform."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.12/pokeAIlday.dmg",
-    "bytes": 26189846,
-    "sha256": "a97650b5ef0e96fe52a0ac37d26f7e0cac62b43cc3aa5cb8dc67396e24cd5ed6",
-    "edSignature": "cKtiPrOWHiArGaryESwWH4EUGuOmFBUP7qxSk95Ib8elV1tBOpzWUrnDufAid8X2Fj16Hj4qXCXPEbq4BBt5BA=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.13/pokeAIlday.dmg",
+    "bytes": 26240247,
+    "sha256": "729d1361fc82f44e21acebf971723fc55a67bb5109ff905fc54dd1c0146e3e07",
+    "edSignature": "GfTjWCxvvUUtBVY0MBE05WhqOTqsF3dpDudUZK3odUt2R7PkYGG0EHzslLY7l0kIu4in29Uc/FhRgxb0wSiwAw=="
   }
 }
