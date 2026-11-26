@@ -63,6 +63,11 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
         } else if linkedQAID != nil, let qaDistinctID {
             mixpanel.identify(distinctId: qaDistinctID)
         }
+        if !Self.isQARun {
+            mixpanel.people.setOnce(properties: [
+                "profileOrigin": AnalyticsValueLabel.korean(property: "profileOrigin", value: profile.origin.rawValue),
+            ])
+        }
     }
 
     func record(_ event: AnalyticsEvent) {
