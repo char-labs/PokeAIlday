@@ -867,7 +867,7 @@ struct HGSSVisualAuditTests {
     /// The HGSS trade sequence: one frame from each phase, on both screens, with the exported artwork.
     @Test func tradeSequenceRendersEveryPhase() throws {
         let bundle = try resources()
-        let sending = GamePokemon(species: "Gyarados", level: 24), receiving = GamePokemon(species: "Haunter", level: 24)
+        let sending = GamePokemon(species: "Gyarados", level: 24), receiving = GamePokemon(species: "Eevee", level: 24)
         func front(_ name: String) -> NSImage? {
             guard let dex = KantoSpecies.species(named: name)?.dexNumber else { return nil }
             return bundle.url(forResource: String(format: "hgss-front-%03d", dex), withExtension: "png").flatMap(NSImage.init(contentsOf:))
@@ -907,6 +907,18 @@ struct HGSSVisualAuditTests {
             var view = HGSSTradeSequenceView(sending: sending, receiving: receiving, peerName: "은빛", sprite: front, onFinish: {})
             view.frozenFrame = frame
             let image = try render(view.environment(\.hgssAssetBundle, bundle), name: "trade-sequence-\(name)", size: CGSize(width: 512, height: 768))
+            if name == "send-60" || name == "receive-150" {
+                let screenTop = name == "send-60" ? 384 : 0
+                var empty = HGSSTradeSequenceView(sending: sending, receiving: receiving, peerName: "은빛", sprite: { _ in nil }, onFinish: {})
+                empty.frozenFrame = frame
+                let shadow = try #require(ImageRenderer(content: empty.environment(\.hgssAssetBundle, bundle)).cgImage)
+                let pixels = PixelMeasure(image), background = PixelMeasure(shadow)
+                // The visible sprite ends at the centre of the 32-row platform, DS row 116.
+                let foot = (screenTop + 40..<screenTop + 264).last { y in
+                    (176..<336).contains { x in pixels.color(x: x, y: y) != background.color(x: x, y: y) }
+                }
+                #expect(foot == screenTop + 231)
+            }
             let data = image.dataProvider?.data as Data?
             #expect(data != previous)
             previous = data

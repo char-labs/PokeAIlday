@@ -429,11 +429,12 @@ struct HGSSTradeSequenceView: View {
     }
 
     /// A Pokémon's front sprite fitted in the 80×80 battle box whose top-left is `corner`.
-    private func pokemon(_ pokemon: GamePokemon, corner: CGPoint, white: Double = 0, _ graphics: inout GraphicsContext) {
+    private func pokemon(_ pokemon: GamePokemon, corner: CGPoint, footY: CGFloat? = nil, white: Double = 0, _ graphics: inout GraphicsContext) {
         guard let image = sprite(pokemon.name), image.size.width > 0, image.size.height > 0 else { return }
         let scale = min(80 / image.size.width, 80 / image.size.height, 1)
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let rect = CGRect(x: corner.x + (80 - size.width) / 2, y: corner.y + 80 - size.height, width: size.width, height: size.height)
+        let top = footY.map { $0 - HGSSBattleSpriteStore.footRow(image) * scale } ?? (corner.y + 80 - size.height)
+        let rect = CGRect(x: corner.x + (80 - size.width) / 2, y: top, width: size.width, height: size.height)
         graphics.drawLayer { layer in
             layer.draw(layer.resolve(Image(nsImage: image).interpolation(.none)), in: rect)
             if white > 0 {
@@ -474,6 +475,9 @@ struct HGSSTradeSequenceView: View {
         }
     }
 
+    // Cell 7 starts at DS row 100 and is 32 pixels tall.
+    private let platformFootY: CGFloat = 100 + 32 / 2
+
     private func draw(_ phase: HGSSTradeSequence.Phase, _ f: Int, ball state: HGSSTradeSequence.Ball?, picture: NSImage?, in graphics: inout GraphicsContext) {
         graphics.fill(Path(CGRect(x: 0, y: 0, width: 512, height: 768)), with: .color(.black))
         switch phase {
@@ -482,7 +486,7 @@ struct HGSSTradeSequenceView: View {
                 if f >= 17 { cell(7, at: CGPoint(x: 128, y: 100), &layer) }
                 if f < HGSSTradeSequence.sendOrbStart {
                     let white = Double(min(max(f - HGSSTradeSequence.sendWhitenStart, 0), 12)) / 12
-                    pokemon(sending, corner: CGPoint(x: 88, y: 20), white: white, &layer)
+                    pokemon(sending, corner: CGPoint(x: 88, y: 20), footY: platformFootY, white: white, &layer)
                 }
                 if let orb = HGSSTradeSequence.orbCell(f, from: HGSSTradeSequence.sendOrbStart, growing: false) {
                     cell(orb, at: CGPoint(x: 128, y: 90), &layer)
@@ -533,7 +537,7 @@ struct HGSSTradeSequenceView: View {
                 }
                 if f >= HGSSTradeSequence.receivePokemonStart {
                     let white = 1 - Double(min(f - HGSSTradeSequence.receivePokemonStart, 12)) / 12
-                    pokemon(receiving, corner: CGPoint(x: 88, y: 20), white: white, &layer)
+                    pokemon(receiving, corner: CGPoint(x: 88, y: 20), footY: platformFootY, white: white, &layer)
                 }
             }
             ball(state, picture: picture, &graphics)
