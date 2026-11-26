@@ -113,6 +113,12 @@ extension PetView {
         }
     }
 
+    /// The wild-encounter "!" over the pet in the battle panel, placed from this species' own sprite.
+    func waitingAlertOrigin(_ pet: GamePokemon) -> CGPoint? {
+        let side = HGSSFieldExclamation.panelPetSide
+        return sprite(pet.name).map { HGSSFieldExclamation.panelOrigin(image: $0, scale: spriteScale(pet.name, width: side, height: side)) }
+    }
+
     private func spriteScale(_ name: String, width: CGFloat, height: CGFloat) -> CGFloat {
         EvolutionSpriteSizing.scale(for: name, canvas: CGSize(width: width, height: height)) {
             spriteMetrics($0) ?? sprite($0).map {

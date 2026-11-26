@@ -109,7 +109,7 @@ extension PetView {
                         battleCursor = 0
                         await store.startBattle()
                     }
-                }, onNo: openMainMenu), pet: { waitingPet })
+                }, onNo: openMainMenu), alertOrigin: store.game.active.flatMap(waitingAlertOrigin), pet: { waitingPet })
                 .id(offer.pokemon.id)
                 .disabled(routeMessage != nil || !learnedMoveNotice.isEmpty || learningPanelPokemon != nil)
         }
@@ -216,7 +216,7 @@ extension PetView {
 
     @ViewBuilder private var waitingPet: some View {
         if let pet = store.game.active, sprite(pet.name) != nil {
-            spriteView(pet.name, size: 112, maxWidth: 112)
+            spriteView(pet.name, size: HGSSFieldExclamation.panelPetSide, maxWidth: HGSSFieldExclamation.panelPetSide)
                 .accessibilityLabel(PokemonDisplayName.name(of: pet))
         }
     }

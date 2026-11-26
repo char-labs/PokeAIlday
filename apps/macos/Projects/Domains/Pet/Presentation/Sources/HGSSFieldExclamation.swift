@@ -26,6 +26,25 @@ struct HGSSFieldExclamation: View {
         return CGPoint(x: x, y: max(inset.top, y))
     }
 
+    /// Pet box in the battle panel's wild-encounter question, and the room kept above it for the alert.
+    static let panelPetSide: CGFloat = 112
+    static let panelHeadroom: CGFloat = side + gap
+
+    /// The alert over a pet drawn `scaledToFit` into the panel box and then scaled by `scale` about its centre.
+    /// Surface y starts at the top of the headroom, so tall Pokémon keep the full gap instead of meeting the top limit.
+    static func panelOrigin(image: NSImage, scale: CGFloat) -> CGPoint {
+        let box = panelPetSide, size = image.size
+        let tops = HGSSBattleSpriteStore.columnTops(image)
+        guard size.width > 0, size.height > 0, !tops.isEmpty else { return origin(silhouette: [], columnWidth: 1, surfaceWidth: box) }
+        let unit = min(box / size.width, box / size.height) * scale
+        func place(_ point: CGPoint) -> CGPoint {
+            CGPoint(x: box / 2 + (point.x - size.width / 2) * unit, y: panelHeadroom + box / 2 + (point.y - size.height / 2) * unit)
+        }
+        let pixel = tops.count > 1 ? tops[1].x - tops[0].x : 1
+        return origin(silhouette: tops.map(place), body: HGSSBattleSpriteStore.encounterBodyColumns(image).map(place),
+                      columnWidth: max(1, pixel) * unit, surfaceWidth: box)
+    }
+
     @Environment(\.hgssAssetBundle) private var bundle
     var body: some View {
         Group {

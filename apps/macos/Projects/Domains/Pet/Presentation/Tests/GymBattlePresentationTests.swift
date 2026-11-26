@@ -137,27 +137,45 @@ struct GymBattlePresentationTests {
         try write(image, name: "encounter-waiting")
     }
 
-    @Test func encounterWaitingPanelShowsTheWholeGaugeInsideItsFixedHeight() throws {
+    @Test func encounterPanelFitsBetweenTheHeadingAndThePromptBar() throws {
         let bundle = try resources()
-        let view = HGSSEncounterWaitingPanel(encounterProgress: 1, pet: {
-            Rectangle().fill(HGSS.coral).frame(width: 112, height: 112)
-        })
-        .frame(width: 512)
-        .background(HGSS.aqua)
-        .environment(\.hgssAssetBundle, bundle)
-        let image = try capture(view)
-        try write(image, name: "encounter-waiting-panel")
-        // Every lit cell's dark-green bottom edge must be on screen, so the bar is not clipped by the 300pt panel.
-        let data = try #require(CFDataGetBytePtr(image.dataProvider?.data))
-        let litRows = (0..<image.height).filter { y in
-            (0..<image.width).contains { x in
-                let offset = y * image.bytesPerRow + x * image.bitsPerPixel / 8
-                return data[offset] < 40 && data[offset + 1] > 180 && data[offset + 2] < 100
-            }
+        func height<V: View>(_ view: V) -> CGFloat {
+            NSHostingView(rootView: view.frame(width: 504).font(HGSS.font(16)).environment(\.hgssAssetBundle, bundle)).fittingSize.height
         }
-        #expect(image.height == 300)
-        #expect(litRows.count >= 6)
-        #expect((litRows.max() ?? image.height) < image.height - 24)
+        // Same pieces as the non-canvas status panel: 4pt outer padding, 4pt between heading, scroll area and prompt bar.
+        let heading = HStack {
+            HGSSMenuHeading(title: "배틀", icon: "hgss-menu-battle")
+            Spacer()
+            Button("메뉴") {}.buttonStyle(HGSSButtonStyle(minimumHeight: HGSS.Metrics.menuButtonHeight))
+        }
+        .padding(.horizontal, 6)
+        let room = HGSS.Metrics.canvas.height - 16 - height(heading) - height(HGSSPromptBar(text: "Esc", onBack: {}).padding(4))
+        for offer in [nil, WildBattleOffer(canBattle: true, onYes: {}, onNo: {})] {
+            let panel = HGSSEncounterWaitingPanel(encounterProgress: 0.5, offer: offer,
+                alertOrigin: offer == nil ? nil : CGPoint(x: 60, y: 1), pet: {
+                Rectangle().fill(HGSS.coral).frame(width: 112, height: 112)
+            })
+            #expect(height(panel) <= room, "panel would scroll: \(height(panel)) > \(room)")
+            try write(capture(panel.frame(width: 504).background(HGSS.aqua).environment(\.hgssAssetBundle, bundle)),
+                      name: offer == nil ? "encounter-waiting-panel" : "encounter-offer-panel")
+        }
+    }
+
+    @Test func fieldAlertKeepsTheSameGapAboveSmallAndLargePokemon() throws {
+        let bundle = try resources()
+        for name in ["Charmander", "Gyarados", "Onix"] {
+            let image = try #require(HGSSBattleSpriteStore.image(name: name, back: false, bundle: bundle))
+            let origin = HGSSFieldExclamation.panelOrigin(image: image, scale: 1)
+            let box = HGSSFieldExclamation.panelPetSide
+            let unit = min(box / image.size.width, box / image.size.height)
+            let under = HGSSBattleSpriteStore.columnTops(image).map {
+                CGPoint(x: box / 2 + ($0.x - image.size.width / 2) * unit,
+                        y: HGSSFieldExclamation.panelHeadroom + box / 2 + ($0.y - image.size.height / 2) * unit)
+            }.filter { $0.x + unit > origin.x && $0.x < origin.x + HGSSFieldExclamation.side }
+            let bubbleBottom = origin.y + HGSSFieldExclamation.side - HGSSFieldExclamation.margin
+            // The headroom fits the bubble, so the top limit never pushes it into the sprite: the full gap stays free.
+            #expect((under.map(\.y).min() ?? .infinity) - bubbleBottom >= HGSSFieldExclamation.gap - 1, "\(name)")
+        }
     }
 
     @Test func encounterGaugeFillsWithinCellsAndReservesTheLastPixelForAnOffer() throws {
@@ -180,6 +198,7 @@ struct GymBattlePresentationTests {
         var started = 0, returned = 0
         let panel = HGSSEncounterWaitingPanel(encounterProgress: 1,
             offer: WildBattleOffer(canBattle: true, onYes: { started += 1 }, onNo: { returned += 1 }),
+            alertOrigin: HGSSFieldExclamation.panelOrigin(image: sprite, scale: 1),
             pet: { Image(nsImage: sprite).resizable().interpolation(.none).scaledToFit().frame(width: 112, height: 112) })
             .frame(width: 512).background(HGSS.aqua)
             .environment(\.hgssAssetBundle, bundle)

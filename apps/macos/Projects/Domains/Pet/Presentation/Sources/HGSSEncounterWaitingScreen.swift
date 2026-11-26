@@ -40,53 +40,131 @@ struct WildBattleOffer {
     let onNo: () -> Void
 }
 
-/// The panel-sized waiting view used when the battle canvas is off.
+/// The panel-sized waiting view used when the battle canvas is off: the pet, its grass gauge, and one HGSS text
+/// window that waits or asks. When the gauge is full the field "!" sits over the pet's head.
 struct HGSSEncounterWaitingPanel<Pet: View>: View {
     let encounterProgress: Double
     var offer: WildBattleOffer? = nil
+    /// From `HGSSFieldExclamation.panelOrigin`, in the pet box with its headroom.
+    var alertOrigin: CGPoint? = nil
     @State private var selectsNo = false
     @ViewBuilder let pet: () -> Pet
 
-    var body: some View {
-        VStack(spacing: HGSS.Metrics.gap) {
-            Spacer()
-            pet()
-            if let offer {
-                Text(offer.canBattle ? L10n.t("야생 포켓몬과 배틀할까요?") : L10n.t("포켓몬을 먼저 회복해 주세요."))
-                    .font(HGSS.text())
-                HStack(spacing: HGSS.Metrics.inset) {
-                    Button(action: offer.onYes) { Text(L10n.t("예")).frame(minWidth: HGSS.ds(28)) }
-                        .buttonStyle(HGSSButtonStyle(selected: !selectsNo && offer.canBattle))
-                        .disabled(!offer.canBattle)
-                    Button(action: offer.onNo) { Text(L10n.t("아니요")).frame(minWidth: HGSS.ds(28)) }
-                        .buttonStyle(HGSSButtonStyle(selected: selectsNo || !offer.canBattle))
-                }
-                .gameKeyboard(priority: 30) { key in
-                    switch key {
-                    case .left, .up, .number(1): selectsNo = false
-                    case .right, .down, .number(2): selectsNo = true
-                    case .confirm:
-                        if selectsNo || !offer.canBattle { offer.onNo() } else { offer.onYes() }
-                    case .cancel, .back: offer.onNo()
-                    default: return false
-                    }
-                    return true
-                }
-            } else {
-                Text(L10n.t("다음 배틀을 기다리고 있어요"))
-                    .font(HGSS.text())
-                Text(L10n.t("AI 작업을 하면 야생 포켓몬을 만날 수 있어요."))
-                    .font(HGSS.text(.secondary))
-                    .multilineTextAlignment(.center)
+    private var petArea: some View {
+        let side = HGSSFieldExclamation.panelPetSide, headroom = HGSSFieldExclamation.panelHeadroom
+        return ZStack(alignment: .topLeading) {
+            pet().frame(width: side, height: side).offset(y: headroom)
+            if offer != nil, let alertOrigin {
+                HGSSFieldExclamation()
+                    .offset(x: alertOrigin.x, y: alertOrigin.y)
+                    .accessibilityLabel(L10n.t("야생 포켓몬이 나타났습니다"))
             }
-            HGSSEncounterGauge(progress: encounterProgress, isReady: offer != nil)
-            Spacer()
         }
-        .foregroundStyle(Color(red: 0.10, green: 0.22, blue: 0.23))
-        .padding(.horizontal, 24)
-        .padding(.vertical, offer == nil ? 24 : HGSS.Metrics.inset)
+        .frame(width: side, height: side + headroom, alignment: .topLeading)
+    }
+
+    private func choice(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: HGSS.Metrics.inset) {
+                Text("▶").opacity(selected ? 1 : 0).accessibilityHidden(true)
+                Text(title)
+            }
+            .hgssDialogue()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    var body: some View {
+        VStack(spacing: HGSS.Metrics.inset) {
+            Spacer(minLength: 0)
+            petArea
+            HGSSGrassGauge(progress: offer == nil ? encounterProgress : 1)
+            Spacer(minLength: 0)
+            HGSSTextWindow {
+                HStack {
+                    if let offer {
+                        Text(offer.canBattle ? L10n.t("야생 포켓몬이 나타났어요!") + "\n" + L10n.t("배틀할까요?")
+                                             : L10n.t("야생 포켓몬이 나타났어요!") + "\n" + L10n.t("포켓몬을 먼저 회복해 주세요."))
+                        Spacer(minLength: HGSS.Metrics.gap)
+                        VStack(alignment: .leading, spacing: HGSS.Metrics.inset) {
+                            choice(L10n.t("예"), selected: !selectsNo && offer.canBattle, action: offer.onYes)
+                                .disabled(!offer.canBattle)
+                                .opacity(offer.canBattle ? 1 : 0.4)
+                            choice(L10n.t("아니요"), selected: selectsNo || !offer.canBattle, action: offer.onNo)
+                        }
+                        // Zero-size host for the AppKit key bridge, so offscreen renders don't draw its placeholder.
+                        .background { Color.clear.frame(width: 0, height: 0).gameKeyboard(priority: 30) { key in
+                            switch key {
+                            case .left, .up, .number(1): selectsNo = false
+                            case .right, .down, .number(2): selectsNo = true
+                            case .confirm:
+                                if selectsNo || !offer.canBattle { offer.onNo() } else { offer.onYes() }
+                            case .cancel, .back: offer.onNo()
+                            default: return false
+                            }
+                            return true
+                        } }
+                    } else {
+                        Text(L10n.t("다음 배틀을 기다리고 있어요") + "\n" + L10n.t("AI 작업을 하면 풀숲이 흔들려요."))
+                        Spacer(minLength: 0)
+                    }
+                }
+                .hgssDialogue()
+                .lineSpacing(HGSS.Metrics.inset)
+            }
+        }
+        .foregroundStyle(HGSS.ink)
+        .padding(.horizontal, HGSS.Metrics.gap)
+        .padding(.bottom, HGSS.Metrics.inset)
         .frame(maxWidth: .infinity)
-        .frame(height: 300)
+        .frame(height: Self.height)
+    }
+
+    /// Fits between the status panel's heading and prompt bar, so the panel never scrolls.
+    static var height: CGFloat { 264 }
+}
+
+/// The HGSS text window: dark rim, gold line, slate line, white page. Same layers as `HGSSBattleMessageBox`.
+private struct HGSSTextWindow<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        content()
+            .padding(.horizontal, HGSS.ds(9)).padding(.vertical, HGSS.Metrics.menuSpacing)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.white, in: HGSSFrame(radius: HGSS.Radius.control))
+            .overlay { HGSSFrame(radius: HGSS.Radius.control).stroke(Color(white: 0.42), lineWidth: 2).padding(5) }
+            .overlay { HGSSFrame(radius: HGSS.Radius.control).stroke(Color(red: 216 / 255, green: 192 / 255, blue: 112 / 255), lineWidth: 2).padding(3) }
+            .overlay { HGSSFrame(radius: HGSS.Radius.control).stroke(Color(white: 0.22), lineWidth: 3) }
+    }
+}
+
+/// How close the next wild encounter is, drawn like the HGSS HP bar with a "풀숲" (grass) tag in the "HP" slot.
+struct HGSSGrassGauge: View {
+    let progress: Double
+    static let barWidth: CGFloat = 192
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let fill = floor((Self.barWidth - 4) * min(1, max(0, progress)) / 2) * 2
+        HStack(spacing: 3) {
+            Text(L10n.t("풀숲")).font(HGSS.font(12, bold: true)).foregroundStyle(.yellow)
+            ZStack(alignment: .leading) {
+                Color(red: 0.13, green: 0.22, blue: 0.18)
+                Rectangle().fill(Color(red: 0.27, green: 0.95, blue: 0.21))
+                    .frame(width: fill)
+                    .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.65)).frame(height: 2) }
+                    .padding(2)
+            }
+            .frame(width: Self.barWidth, height: 10)
+            .clipShape(HGSSFrame(radius: HGSS.Radius.bar, insetAmount: 0))
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: fill)
+        }
+        .padding(.horizontal, 4).padding(.vertical, 2)
+        .background(HGSS.ink, in: HGSSFrame(radius: HGSS.Radius.bar, insetAmount: 0))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.t("풀숲"))
+        .accessibilityValue(Text(min(1, max(0, progress)), format: .percent.precision(.fractionLength(0))))
     }
 }
 
