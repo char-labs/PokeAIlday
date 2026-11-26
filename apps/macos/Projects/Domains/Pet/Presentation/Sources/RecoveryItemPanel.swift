@@ -180,7 +180,7 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
 
     private func ask(_ id: UUID, _ slot: Int?) {
         guard !animating else { return }
-        pending = (id, slot); confirmCursor = 0; moveSelection = false
+        pending = (id, slot); confirmCursor = 0; moveSelection = false; message = nil
     }
 
     /// NO returns to the step the target came from: the party, or the move list for PP items.

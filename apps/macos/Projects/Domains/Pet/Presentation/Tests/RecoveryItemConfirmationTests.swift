@@ -77,6 +77,52 @@ struct RecoveryItemConfirmationTests {
         try pressEnter() // Dismiss the result message.
         #expect(uses == 1 && returns == 1)
     }
+
+    /// QA 2026-11-26: clicking a usable move right after "It won't have any effect." opened YES/NO
+    /// while the prompt bar still showed the no-effect line instead of the question.
+    @Test func confirmationReplacesTheNoEffectLine() throws {
+        let party = [try HGSSBattleFixture.pokemon("Ivysaur", level: 29, moves: ["Tackle", "Growl"])]
+        let store = try FakeRecoveryStore(party: party, item: .ether, moves: [
+            RecoveryMoveOption(slot: 0, name: "Tackle", pp: 20, maxPP: 35, canUse: true, reason: nil),
+            RecoveryMoveOption(slot: 1, name: "Growl", pp: 40, maxPP: 40, canUse: false, reason: "FULL_PP"),
+        ])
+        func show(pending: (id: UUID, slot: Int?)?) -> (NSHostingView<RecoveryItemPanel<FakeRecoveryStore, Color>>, NSWindow) {
+            let host = NSHostingView(rootView: RecoveryItemPanel(store: store, item: .ether, selectedPokemonID: .constant(party[0].id),
+                sprite: { _ in Color.clear }, onBack: {}, onUse: { _, _ in }, pending: pending))
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            window.orderFrontRegardless()
+            settle(host)
+            return (host, window)
+        }
+        func settle(_ host: NSView) { host.layoutSubtreeIfNeeded(); RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }
+        /// The YES/NO window and the prompt bar below the party.
+        func lowerHalf(_ host: NSView) throws -> Data {
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let image = try #require(bitmap.cgImage?.cropping(to: CGRect(x: 0, y: bitmap.pixelsHigh / 2, width: bitmap.pixelsWide, height: bitmap.pixelsHigh / 2)))
+            return try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+        }
+        let (host, window) = show(pending: nil)
+        defer { window.close() }
+        for keyCode: UInt16 in [36, 125, 36] { // Choose the Pokémon, down to Growl, choose it: full PP, no effect.
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "",
+                charactersIgnoringModifiers: "", isARepeat: false, keyCode: keyCode))
+            #expect(GameKeyboardRouter.shared.route(event, in: window))
+            settle(host)
+        }
+        // A mouse click on Tackle (top of the move window) skips the key that would clear the line.
+        for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 384, y: 225), modifierFlags: [],
+                timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        }
+        settle(host)
+        let (expected, expectedWindow) = show(pending: (party[0].id, 0))
+        defer { expectedWindow.close() }
+        #expect(try lowerHalf(host) == lowerHalf(expected))
+    }
 }
 
 private extension TrainerGame {
@@ -94,12 +140,12 @@ private final class FakeRecoveryStore: TokenUsageViewState {
     var game: TrainerGame
     let recoveryOptions: RecoveryItemOptions?
     var recoveryMessage: String?
-    init(party: [GamePokemon], item: InventoryItem) throws {
+    init(party: [GamePokemon], item: InventoryItem, moves: [RecoveryMoveOption] = []) throws {
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(TrainerGame())) as? [String: Any])
         json["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(party))
         game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
         recoveryOptions = RecoveryItemOptions(item: item.rawValue, saveVersion: 0,
-            targets: party.map { RecoveryTargetOption(pokemonId: $0.id, canUse: $0.hp < $0.maxHP || $0.status != nil, reason: nil, moves: []) })
+            targets: party.map { RecoveryTargetOption(pokemonId: $0.id, canUse: $0.hp < $0.maxHP || $0.status != nil, reason: nil, moves: moves) })
     }
     var localBattleSteps: [LocalBattleStep] { [] }
     var online: (any OnlineViewState)? { nil }
