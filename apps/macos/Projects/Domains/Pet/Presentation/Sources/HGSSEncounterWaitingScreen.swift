@@ -192,7 +192,7 @@ struct HGSSEncounterGauge: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: HGSS.Metrics.gap) {
-            Text(L10n.t("야생 포켓몬의 기척")).font(HGSS.text())
+            Text(L10n.t("풀숲")).font(HGSS.text())
             HStack(spacing: cellGap) {
                 ForEach(0..<Self.cells, id: \.self) { index in
                     let width = min(cellSize.width, max(0, CGFloat(filledPixels) - CGFloat(index) * cellSize.width))
@@ -209,7 +209,7 @@ struct HGSSEncounterGauge: View {
             .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: filledPixels)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L10n.t("야생 포켓몬의 기척"))
+        .accessibilityLabel(L10n.t("풀숲"))
         .accessibilityValue(Text(Double(filledPixels) / Double(Self.cells * Int(cellSize.width)), format: .percent.precision(.fractionLength(0))))
     }
 }
