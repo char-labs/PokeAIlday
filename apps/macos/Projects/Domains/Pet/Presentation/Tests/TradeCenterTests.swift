@@ -63,8 +63,10 @@ struct TradeCenterTests {
         return (gold, lyra)
     }
 
-    @Test func twoTrainersFindEachOtherAndSwapTheirPokemon() throws {
+    @Test func twoTrainersFindEachOtherAndSwapWhileAWildPokemonWaits() throws {
         let (gold, lyra) = pair()
+        for _ in 0..<10 { gold.game.applyDesktopEncounterActivity(seconds: 30) }
+        let encounter = try #require(gold.game.pendingEncounter)
         let lyraCard = try #require(lyra.game.tradeTrainer)
         #expect(gold.center.peers == [lyraCard])
         #expect(lyra.center.peers.map(\.name) == ["Gold"])
@@ -81,10 +83,36 @@ struct TradeCenterTests {
         lyra.center.confirm()
 
         #expect(gold.game.pokemon == [charmander] && lyra.game.pokemon == [squirtle])
+        #expect(gold.game.pendingEncounter == encounter)
         #expect(gold.center.completed?.received == charmander && gold.center.completed?.given == squirtle)
         #expect(lyra.center.completed?.peer.name == "Gold")
         gold.center.finishTrade(); lyra.center.finishTrade()
         #expect(gold.center.session == nil && lyra.center.completed == nil)
+    }
+
+    @Test func aBattlingTrainerCannotStartOrReceiveATrade() throws {
+        let (gold, lyra) = pair()
+        gold.game.performLocalCommand(.startGym(.boulder), seed: 1)
+        #expect(gold.game.tradeBlock == .battleInProgress)
+        gold.center.request(try #require(lyra.game.tradeTrainer))
+        #expect(gold.center.session == nil && lyra.center.session == nil)
+        lyra.center.request(try #require(gold.game.tradeTrainer))
+        #expect(gold.center.session == nil && lyra.center.session?.phase == .ended(.declined))
+    }
+
+    @Test func discoverySkipsMyIDButKeepsAnotherTrainerWithMyName() throws {
+        let (gold, lyra) = pair()
+        let me = try #require(gold.game.tradeTrainer)
+        let namesake = try #require(Player(me.name, starter: "Charmander", seed: 1).game.tradeTrainer)
+        gold.link.onPeers?([me, namesake])
+        #expect(gold.center.peers == [namesake])
+        gold.center.request(me)
+        #expect(gold.center.session == nil && lyra.center.session == nil)
+        gold.link.onMessage?(.request(me, session: UUID()))
+        #expect(gold.center.session == nil)
+        gold.center.close()
+        gold.link.onPeers?([me, namesake])
+        #expect(gold.center.nearby.isEmpty)
     }
 
     @Test func cursorPreviewsAreTemporaryAndSeparateFromOffersAndConfirmation() throws {
@@ -253,7 +281,7 @@ struct TradeCenterTests {
         #expect(lyra.center.offer(lyra.game.activeID ?? UUID()) == nil)
         lyra.center.confirm()
         gold.center.confirm()
-        #expect(gold.center.completed == nil && gold.center.session?.phase == .ended(.failed(.busy)))
+        #expect(gold.center.completed == nil && gold.center.session?.phase == .ended(.failed(.saveFailed)))
         #expect(gold.game.pokemon.map(\.name) == ["Squirtle"])
         // Lyra had already saved her half: it is taken back, so nothing was copied or lost.
         #expect(lyra.center.completed == nil && lyra.center.session?.phase == .ended(.failed(.peerFailed)))

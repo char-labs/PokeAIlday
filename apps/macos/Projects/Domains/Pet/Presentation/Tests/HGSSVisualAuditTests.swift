@@ -791,7 +791,26 @@ struct HGSSVisualAuditTests {
             HGSSTradeScreen(center: player.center, game: player.game, icon: { _, size in AnyView(Circle().fill(HGSS.ink.opacity(0.25)).frame(width: size, height: size)) }, sprite: { _ in nil }, onClose: {})
                 .environment(\.hgssAssetBundle, bundle)
         }
+        let battling = TradeCenterTests.Player("Gold", starter: "Squirtle", seed: 1)
+        battling.game.performLocalCommand(.startGym(.boulder), seed: 1)
+        #expect(battling.game.tradeBlock == .battleInProgress)
+        try render(screen(battling), name: "trade-battle-in-progress")
+        // Sample the pink space between the name and ID to count rows without reading through glyphs.
+        func trainerCardRows(_ image: CGImage, in region: Range<Int>) -> Int {
+            PixelMeasure(image).rows(inColumns: 290..<291) {
+                $0.redComponent > 0.9 && $0.greenComponent < 0.85 && $0.blueComponent < 0.8
+            }.filter(region.contains).count
+        }
+        let alone = TradeCenterTests.Player("Gold", starter: "Squirtle", seed: 1)
+        alone.center.open()
+        alone.link.onPeers?([try #require(alone.game.tradeTrainer)])
+        let emptyList = try render(screen(alone), name: "trade-alone")
+        #expect((50...60).contains(trainerCardRows(emptyList, in: 36..<96)))
+        #expect(trainerCardRows(emptyList, in: 126..<330) == 0)
+        gold.link.onPeers?([try #require(gold.game.tradeTrainer), try #require(lyra.game.tradeTrainer)])
         let list = try render(screen(gold), name: "trade-list")
+        #expect((50...60).contains(trainerCardRows(list, in: 36..<96)))
+        #expect((50...60).contains(trainerCardRows(list, in: 126..<330)))
         gold.center.request(try #require(lyra.game.tradeTrainer))
         let incoming = try render(screen(lyra), name: "trade-incoming")
         try render(screen(gold), name: "trade-requesting")

@@ -38,6 +38,7 @@ struct TradeExchangeTests {
             #expect(gold.pokemon[0].progression.pendingEvolution
                 == PendingEvolution(sourceSpeciesName: source, targetSpeciesName: target, level: 30))
             #expect(gold.pendingEvolutionPokemonID == traded.id)
+            #expect(gold.tradeBlock == .evolutionPending)
             // As in the original, a trade evolution cannot be stopped and the new species is registered.
             gold.cancelEvolution(of: traded.id)
             #expect(gold.pendingEvolutionPokemonID == traded.id)
@@ -68,12 +69,38 @@ struct TradeExchangeTests {
         #expect(gold.pokemon[0].progression.pendingEvolution == nil)
     }
 
+    @Test func tradeDialogueFollowsTheOutstandingTask() throws {
+        var game = adventure("Gold", starter: "Squirtle", seed: 1)
+        let wild = GamePokemon(species: "Pidgey", level: 5)
+        game.pendingEncounter = WildEncounter(pokemon: wild, createdAt: Date())
+        game.nicknameOfferID = game.activeID
+        game.pendingCapturedPokemon = wild
+        game.serverAuthority = true
+        #expect(game.tradeBlock == .localAdventureRequired)
+        game.serverAuthority = false
+        #expect(game.tradeBlock == .capturePending)
+        game.pendingCapturedPokemon = nil
+        #expect(game.tradeBlock == .nicknamePending)
+        game.dismissNicknameOffer()
+        #expect(game.tradeBlock == nil)
+        let mine = try #require(game.activeID)
+        let received = try #require(adventure("Lyra", starter: "Charmander", seed: 2).active)
+        #expect(game.trade(giving: mine, receiving: received) == nil)
+        #expect(game.pendingEncounter?.pokemon == wild)
+        game.performLocalCommand(.startBattle, seed: 3)
+        #expect(game.battle?.wild.id == wild.id)
+        #expect(game.battle?.experienceParticipantIDs == [received.id])
+        let before = game
+        #expect(game.trade(giving: received.id, receiving: wild) == .battleInProgress)
+        #expect(game == before)
+    }
+
     @Test func tradeIsRefusedWithoutACardWhileBusyOrWhenNoFighterWouldRemain() throws {
         var noCard = TrainerGame(); noCard.chooseLocalStarter("Squirtle", seed: 1)
         #expect(noCard.tradeBlock == .noTrainerCard)
         var battling = try JSONDecoder().decode(TrainerGame.self, from: Data(SaveFixture.wildBattle.json.utf8))
         battling.setTrainer(name: "Gold", appearance: .male)
-        #expect(battling.tradeBlock == .busy)
+        #expect(battling.tradeBlock == .battleInProgress)
 
         var gold = adventure("Gold", starter: "Squirtle", seed: 1)
         let mine = try #require(gold.activeID)

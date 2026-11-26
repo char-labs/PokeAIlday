@@ -28,14 +28,20 @@ public struct TradeTrainer: Codable, Equatable, Sendable, Identifiable {
 
 /// Why a nearby trade cannot happen (spec 2026-11-22-local-network-trade).
 public enum TradeRejection: Error, Equatable, Sendable {
-    case noTrainerCard, busy, pendingTrade, notInParty, lastHealthy, illegalPokemon, alreadyOwned
+    case localAdventureRequired, noTrainerCard, battleInProgress, capturePending, evolutionPending, nicknamePending
+    case saveFailed, pendingTrade, notInParty, lastHealthy, illegalPokemon, alreadyOwned
     /// The other side could not save the trade, so this side took it back.
     case peerFailed
 
     public var message: String {
         switch self {
         case .noTrainerCard: L10n.t("트레이너 카드를 먼저 만들어 주세요.")
-        case .busy: L10n.t("지금은 교환할 수 없어요.")
+        case .localAdventureRequired: L10n.t("교환은 로컬 모험에서 쓸 수 있어요.")
+        case .battleInProgress: L10n.t("배틀 중이에요.\n배틀을 마친 뒤 교환해 주세요.")
+        case .capturePending: L10n.t("방금 포켓몬을 잡았어요.\n함께할 포켓몬을 골라 주세요.")
+        case .evolutionPending: L10n.t("진화할 포켓몬이 있어요.\n진화 화면을 먼저 마쳐 주세요.")
+        case .nicknamePending: L10n.t("잡은 포켓몬에게\n별명을 줄지 먼저 골라 주세요.")
+        case .saveFailed: L10n.t("교환을 저장하지 못했어요.\n다시 시도해 주세요.")
         case .pendingTrade: L10n.t("새 교환 전에 지난 상대와 교환 화면에서 다시 만나 주세요.")
         case .notInParty: L10n.t("포켓몬을 선택해 주세요.")
         case .lastHealthy: L10n.t("싸울 수 있는 포켓몬이 없어져요!")
@@ -49,13 +55,15 @@ public enum TradeRejection: Error, Equatable, Sendable {
 extension TrainerGame {
     public var tradeTrainer: TradeTrainer? { trainer.map(TradeTrainer.init) }
 
-    /// Trading waits for battles, encounters, captures, evolutions and move choices to be settled.
+    /// The first outstanding task is the one shown in the trade dialogue.
     public var tradeBlock: TradeRejection? {
-        if serverAuthority { return .busy }
+        if serverAuthority { return .localAdventureRequired }
         if trainer == nil { return .noTrainerCard }
-        let unsettled = battle != nil || pendingEncounter != nil || pendingCapturedPokemon != nil
-            || pendingEvolutionPokemonID != nil || nicknameOfferID != nil
-        return unsettled ? .busy : nil
+        if battle != nil { return .battleInProgress }
+        if pendingCapturedPokemon != nil { return .capturePending }
+        if nicknameOfferID != nil { return .nicknamePending }
+        if pendingEvolutionPokemonID != nil { return .evolutionPending }
+        return nil
     }
 
     /// The Pokémon as it leaves the save: battle-only state never travels.

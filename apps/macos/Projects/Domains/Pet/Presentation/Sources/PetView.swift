@@ -305,7 +305,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         // A save that cannot be written (canChooseStarter is false) keeps the briefcase and its warning instead.
         if promptsTrainerSetup { return true }
         guard !showsMainMenu, selectedRecoveryItem == nil, store.online == nil, versionNoticeLines.isEmpty else { return false }
-        return destination == .trainerCard || destination == .trade || (usesStarterCanvas && startsNewAdventure && store.game.trainer == nil && store.canChooseStarter)
+        if destination == .trade { return store.tradeCenter != nil }
+        return destination == .trainerCard || (usesStarterCanvas && startsNewAdventure && store.game.trainer == nil && store.canChooseStarter)
     }
 
     /// The settled trade plays on both DS screens, like a battle.

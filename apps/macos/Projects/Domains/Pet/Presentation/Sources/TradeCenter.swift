@@ -72,7 +72,11 @@ public final class TradeCenter {
         setHidden(false)
         guard !isOpen, let me = game().tradeTrainer else { return }
         status = .searching
-        link.onPeers = { [weak self] in self?.nearby = $0; self?.askAboutUnsettledTrade() }
+        link.onPeers = { [weak self] trainers in
+            guard let self, self.isOpen else { return }
+            self.nearby = trainers.filter { $0.id != me.id }
+            self.askAboutUnsettledTrade()
+        }
         link.onMessage = { [weak self] in self?.receive($0) }
         link.onDisconnect = { [weak self] in self?.peerDisconnected() }
         link.onStatus = { [weak self] in self?.status = $0 }
@@ -108,8 +112,8 @@ public final class TradeCenter {
 
     public func request(_ peer: TradeTrainer) {
         let current = game()
-        guard isOpen, session == nil, completed == nil, current.unsettledTrade == nil, !current.isBlocked(peer.id),
-              let me = current.tradeTrainer else { return }
+        guard isOpen, session == nil, completed == nil, current.tradeBlock == nil, current.unsettledTrade == nil, !current.isBlocked(peer.id),
+              let me = current.tradeTrainer, peer.id != me.id else { return }
         if asking != nil { asking = nil; link.disconnect() }
         notice = nil
         let started = TradeSession(requesting: peer)
@@ -120,7 +124,9 @@ public final class TradeCenter {
     }
 
     public func accept() {
-        guard let me = game().tradeTrainer, let message = session?.accept(as: me) else { return }
+        let current = game()
+        guard current.tradeBlock == nil else { decline(); return }
+        guard let me = current.tradeTrainer, let message = session?.accept(as: me) else { return }
         cancelTimer()
         link.send(message)
     }
@@ -197,7 +203,9 @@ public final class TradeCenter {
             // Only one trade at a time; a request during one is answered for the player.
             // A blocked trainer is answered without the player being asked. Settling an earlier trade with them
             // (`unsettled` above) still works.
-            guard session == nil, completed == nil, game().unsettledTrade == nil, !game().isBlocked(trainer.id) else { link.send(.decline); return }
+            let current = game()
+            guard session == nil, completed == nil, current.tradeBlock == nil, current.unsettledTrade == nil,
+                  trainer.id != current.trainer?.id, !current.isBlocked(trainer.id) else { link.send(.decline); return }
             asking = nil
             cancelTimer()
             session = TradeSession(incomingFrom: trainer, id: id, previewsFocus: previewsFocus == true)
@@ -257,7 +265,7 @@ public final class TradeCenter {
         if saved == nil {
             var rejection: TradeRejection?
             let onDisk = apply("trade") { rejection = $0.trade(giving: given.id, receiving: received, record: (current.id, current.peer.id)) }
-            if let rejection = rejection ?? (onDisk ? nil : .busy) {
+            if let rejection = rejection ?? (onDisk ? nil : .saveFailed) {
                 session?.fail(rejection)
                 link.send(.cancel)
                 return
