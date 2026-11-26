@@ -13,6 +13,8 @@ import tempfile
 import xml.etree.ElementTree as XML
 from pathlib import Path
 
+from release_analytics import verify as verify_release_analytics
+
 SPARKLE = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
 POKEAILDAY = "{https://pokeailday.app/xml-namespaces/app-update}"
 ED25519 = """
@@ -109,6 +111,7 @@ def verify_pair(args):
             old_app, new_app = (volume / "PokeAIlday.app" for volume in (old_volume, new_volume))
             old_info = verify_bundle(old_app, previous)
             new_info = verify_bundle(new_app, candidate)
+            verify_release_analytics(new_app)
             public_key = old_info["SUPublicEDKey"]
             require(new_info["SUPublicEDKey"] == public_key, "Sparkle signing key changed")
             for image, manifest in ((args.previous_dmg, previous), (args.candidate_dmg, candidate)):

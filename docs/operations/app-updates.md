@@ -97,3 +97,5 @@ Sparkle은 읽기 전용 볼륨(마운트된 DMG, 격리된 채 옮기지 않아
 실제 앱을 실행하거나 교체하지 않는 자동 검증과, 서명된 실제 앱 교체 검증은 별개다. 후자는 배포 활성화 전에 반드시 수행해야 한다.
 
 참고: [Sparkle 배포 문서](https://sparkle-project.org/documentation/publishing/), [프로그램 설정](https://sparkle-project.org/documentation/programmatic-setup/).
+
+macOS 운영 분석 토큰은 각 배포 작업 공간의 Git 제외 파일 `build/analytics.xcconfig`에 `POKEAILDAY_MIXPANEL_TOKEN_RELEASE`로 주입한다. 로컬 파일이 없으면 DMG 스크립트는 배포 Mac의 `~/Library/Application Support/PokeAIlday-release/analytics.xcconfig`를 사용한다. DMG 빌드와 릴리스 쌍 검증은 후보 앱의 실제 Info.plist를 운영 프로젝트 지문과 대조한다. 프로젝트 교체 시 설정과 `scripts/release_analytics.py`의 지문을 함께 갱신한다. 업데이트를 실행한 기존 사용자도 같은 가명 ID로 Mixpanel Users에 등록된다.

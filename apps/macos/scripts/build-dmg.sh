@@ -19,7 +19,7 @@ elif (( $# != 0 )); then
 fi
 SIGNING_IDENTITY="${POKEAILDAY_DEVELOPER_ID:--}"
 NOTARY_PROFILE="${POKEAILDAY_NOTARY_PROFILE:-}"
-BUILD_SIGNING_FLAGS=()
+BUILD_FLAGS=()
 PACKAGE_SIGNING_FLAGS=()
 if [[ "$SIGNING_IDENTITY" != - || -n "$NOTARY_PROFILE" ]]; then
   if [[ "$CONFIGURATION" != Release || "$SIGNING_IDENTITY" != "Developer ID Application: "* || -z "$NOTARY_PROFILE" ]]; then
@@ -31,7 +31,7 @@ if [[ "$SIGNING_IDENTITY" != - || -n "$NOTARY_PROFILE" ]]; then
     exit 1
   fi
   xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null
-  BUILD_SIGNING_FLAGS=(ENABLE_HARDENED_RUNTIME=YES OTHER_CODE_SIGN_FLAGS=--timestamp CODE_SIGN_STYLE=Manual CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO DEVELOPMENT_TEAM="${${SIGNING_IDENTITY##*\(}%\)}")
+  BUILD_FLAGS=(ENABLE_HARDENED_RUNTIME=YES OTHER_CODE_SIGN_FLAGS=--timestamp CODE_SIGN_STYLE=Manual CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO DEVELOPMENT_TEAM="${${SIGNING_IDENTITY##*\(}%\)}")
   PACKAGE_SIGNING_FLAGS=(--options runtime --timestamp)
 fi
 if [[ -f "$MANIFEST" ]]; then
@@ -44,6 +44,11 @@ cd "$PROJECT_ROOT"
 if [[ "$CONFIGURATION" == Release ]]; then
   KEY_TOOL="$SCRIPT_DIRECTORY/local-save-key.swift"
   [[ -f "$KEY_TOOL" ]] || { print -u2 "Missing private release tooling: $KEY_TOOL"; exit 1; }
+  # A fresh checkout or a cleaned build directory can reuse the owner’s Release config.
+  owner_analytics="$HOME/Library/Application Support/PokeAIlday-release/analytics.xcconfig"
+  if [[ ! -f "$REPOSITORY_ROOT/build/analytics.xcconfig" && -f "$owner_analytics" ]]; then
+    BUILD_FLAGS+=(-xcconfig "$owner_analytics")
+  fi
   swift "$KEY_TOOL" generate-source
 fi
 mkdir -p "$OUTPUT_DIRECTORY"
@@ -57,10 +62,13 @@ xcodebuild \
   -derivedDataPath "$DERIVED_DATA" \
   CODE_SIGNING_ALLOWED=YES \
   CODE_SIGN_IDENTITY="$SIGNING_IDENTITY" \
-  "${BUILD_SIGNING_FLAGS[@]}" \
+  "${BUILD_FLAGS[@]}" \
   build
 
 APP="$DERIVED_DATA/Build/Products/$CONFIGURATION/PokeAIlday.app"
+if [[ "$CONFIGURATION" == Release ]]; then
+  python3 "$REPOSITORY_ROOT/scripts/release_analytics.py" "$APP"
+fi
 codesign --verify --deep --strict "$APP"
 test -f "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle"
 test -f "$APP/Contents/Resources/AppIcon.icns"
