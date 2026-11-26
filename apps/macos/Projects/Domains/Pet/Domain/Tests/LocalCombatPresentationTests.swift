@@ -84,6 +84,30 @@ struct LocalCombatPresentationTests {
         #expect(player.moves[0].pp == pp - 1)
     }
 
+    /// HGSS `ov12_0224B528` case 2: frozen 4/5 → BATTLE_SUBSCRIPT_FROZEN (no move), 1/5 → BATTLE_SUBSCRIPT_THAW_OUT, then the move.
+    @Test func frozenOpponentEitherStaysFrozenOrAnnouncesThawBeforeAttacking() throws {
+        var sawFrozen = false, sawThaw = false
+        for seed: UInt64 in 0..<40 {
+            var player = try pokemon("Bulbasaur", move: 150, speed: 1000)
+            var opponent = try pokemon("Magikarp", move: 33, speed: 1)
+            opponent.status = .freeze
+            var battle = battle(opponent, seed: seed)
+            var steps: [LocalBattleStep] = []
+            LocalCombat.opponentTurn(player: &player, battle: &battle) { steps.append($0) }
+            let first = try #require(steps.first)
+            if steps.contains(where: { $0.move != nil }) {
+                sawThaw = true
+                #expect(first.message.contains("얼음이 녹았다") && first.move == nil)
+                #expect(battle.wild.status == nil)
+            } else {
+                sawFrozen = true
+                #expect(first.message.contains("얼어붙어 있다"))
+                #expect(battle.wild.status == .freeze)
+            }
+        }
+        #expect(sawFrozen && sawThaw)
+    }
+
     @Test func opponentWakeUpAlsoAttachesAnimationToActualAnnouncement() throws {
         var player = try pokemon("Bulbasaur", move: 150, speed: 1000)
         var opponent = try pokemon("Magikarp", move: 33, speed: 1)

@@ -22,6 +22,7 @@ enum LocalMoveEffects {
         if pet.status == .freeze {
             guard random.next(5) == 0 else { logs.append(L10n.t("{name|은/는} 얼어붙어 있다!", ["name": name])); return false }
             pet.status = nil
+            logs.append(L10n.t("{name}의 얼음이 녹았다!", ["name": name])) // HGSS BATTLE_SUBSCRIPT_THAW_OUT
         }
         if pet.status == .paralysis && pet.ability?.identifier != "magic-guard" && random.next(4) == 0 { logs.append(L10n.t("{name|은/는} 몸이 저려서 움직일 수 없다!", ["name": name])); return false }
         if conditions["infatuation"] != nil, pet.ability?.identifier != "oblivious", random.next(2) == 0 { logs.append(L10n.t("{name|은/는} 사랑에 빠져 움직일 수 없다!", ["name": name])); return false }
