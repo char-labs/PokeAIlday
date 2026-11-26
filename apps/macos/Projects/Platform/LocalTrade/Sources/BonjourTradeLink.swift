@@ -48,15 +48,21 @@ public final class BonjourTradeLink: TradeLink {
             let record = NWTXTRecord(["id": trainer.id.uuidString, "name": trainer.name, "look": trainer.appearance.rawValue])
             listener.service = NWListener.Service(name: trainer.id.uuidString, type: Self.serviceType, txtRecord: record)
         }
-        listener.newConnectionHandler = { [weak self] incoming in
-            Task { @MainActor in self?.adopt(incoming) }
+        listener.newConnectionHandler = { [weak self, weak listener] incoming in
+            Task { @MainActor in
+                guard let self, let listener, self.listener === listener else { incoming.cancel(); return }
+                self.adopt(incoming)
+            }
         }
         listener.start(queue: .main)
         self.listener = listener
         guard advertises else { return }
         let browser = NWBrowser(for: .bonjourWithTXTRecord(type: Self.serviceType, domain: nil), using: parameters)
-        browser.browseResultsChangedHandler = { [weak self] results, _ in
-            Task { @MainActor in self?.update(results) }
+        browser.browseResultsChangedHandler = { [weak self, weak browser] results, _ in
+            Task { @MainActor in
+                guard let self, let browser, self.browser === browser else { return }
+                self.update(results)
+            }
         }
         browser.stateUpdateHandler = { [weak self] state in
             Task { @MainActor in

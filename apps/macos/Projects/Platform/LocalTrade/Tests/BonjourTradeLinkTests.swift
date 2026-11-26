@@ -50,13 +50,21 @@ struct BonjourTradeLinkTests {
         let host = BonjourTradeLink(), guest = BonjourTradeLink()
         defer { host.stop(); guest.stop() }
         var hostSees: [TradeTrainer] = [], guestSees: [TradeTrainer] = [], heard: [TradeMessage] = []
-        host.onPeers = { hostSees = $0 }
-        guest.onPeers = { guestSees = $0 }
+        host.onPeers = { peers in
+            #expect(!peers.contains { $0.id == gold.id })
+            hostSees = peers
+        }
+        guest.onPeers = { peers in
+            #expect(!peers.contains { $0.id == lyra.id })
+            guestSees = peers
+        }
         host.onMessage = { heard.append($0) }
         host.start(as: gold); guest.start(as: lyra)
         #expect(try await waitUntil { guestSees.contains(gold) && hostSees.contains(lyra) })
-        // Neither list shows the Mac's own trainer.
-        #expect(!guestSees.contains(lyra) && !hostSees.contains(gold))
+        guest.stop()
+        guestSees = []
+        guest.start(as: lyra)
+        #expect(try await waitUntil { guestSees.contains(gold) })
         guest.connect(to: gold)
         guest.send(.request(lyra, session: lyra.id))
         #expect(try await waitUntil { heard == [.request(lyra, session: lyra.id)] })
