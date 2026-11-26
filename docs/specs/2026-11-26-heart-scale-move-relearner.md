@@ -1,0 +1,73 @@
+# Change spec: 하트비늘과 기술 떠올리기
+
+Status: Draft — 2026-11-26 결정 4건을 반영했다. 전체 승인 뒤 Approved로 바꾸고 구현한다.
+Owner: char-yb
+Approval: 2026-11-26 사용자 요청: "원작 하트골드처럼 원래 알고 있었던 기술이나 본래 기술을 다시 떠올릴 수 있는 정책으로 시스템을 만들고 싶어. 하트비늘 asset도 찾아서 원작 그대로 재현. 아이템 구현부터 하고 지금 모든 포켓몬에 적용할 수 있도록."
+Current contracts: [로컬 모험](../domain/local-single-player.md), [성장](../domain/progression.md), [macOS 조작](../guides/macos-controls.md#가방과-프렌들리숍), [HGSS 인터페이스](../design/hgss-interface.md)
+Related: [진화의 돌 도구](2026-11-24-evolution-stone-items.md), [진화의 돌 사용](2026-11-24-evolution-stone-use.md), [클라이언트·서버 책임](2026-11-09-client-server-responsibilities.md)
+
+## 목표
+
+- 하트비늘을 원작 데이터·이름·설명·아이콘 그대로 가방의 도구 주머니에 넣는다.
+- 하트비늘 1개로 파티 포켓몬 한 마리가 기술 1개를 떠올린다. 떠올릴 수 있는 기술은 원작 규칙을 그대로 쓰고, 1세대 151종 모두에 적용한다.
+- 로컬 세이브에서만 동작한다. 서버·OpenAPI는 바꾸지 않는다(서버 권위 세이브에서는 막는다).
+
+비목표: 알 기술·기술머신 기술 떠올리기, 기술 지우기 할아버지(비전 기술 잊기), 사랑동이·바위깨기 같은 원작 필드 획득 경로 재현, 온라인 명령 추가.
+
+## 원작 근거 (`pret/pokeheartgold` `e1d5a460`, HEARTGOLD)
+
+| 항목 | 원작 | 출처 |
+| --- | --- | --- |
+| 떠올릴 기술 | 현재 종·폼의 레벨업 기술표에서 습득 레벨 ≤ 현재 레벨인 기술. Lv.1 기술 포함. 지금 아는 4개와 중복은 제외. 알·TM·가르침 기술은 보지 않음. 기술표 순서(레벨 오름차순), 최대 20개 | `src/move_relearner.c:17-60` `MoveRelearner_GetEligibleLevelUpMoves`, `include/pokemon.h:17-26` |
+| 비용·차감 | 기술 1개에 하트비늘 1개. 실제로 배운 뒤에만 차감, 기술 화면에서 포기하면 차감 없음 | `scr_seq_0948_T30R0601.s:104-176` |
+| 막는 경우 | 하트비늘 없음, 알, 떠올릴 기술 없음 | 같은 스크립트, `msg_0635_T30R0601.json` |
+| 기술 4개일 때 | 기술 화면 안에서 잊을 기술을 고른다. 3개 이하면 첫 빈 칸 | `asm/overlay_68.s` `ov68_021E6CD8`, `msg_0747.json` |
+| 배운 기술의 PP | 최대 PP, 포인트업 0 | `ov68_021E614C`(1026-1063) |
+| 하트비늘 데이터 | `ITEM_HEART_SCALE` 93, 가격 100, 도구 주머니, 필드·배틀 사용 함수 없음(가방에서 "사용한다" 없음) | `include/constants/items.h:368`, `item_data.csv:95` |
+| 이름·설명(영어) | "Heart Scale" / "A pretty, heart-shaped scale that is extremely rare. It glows faintly in the colors of the rainbow." | `msg_0222.json:377`, `msg_0221.json:745-750` |
+| 아이콘 | `item_icon` NARC 18, NCGR 138 + NCLR 139(32×32, 4bpp) | `src/item.c:228` |
+| 기술 화면 그림 | 오버레이 68, NARC `a/1/1/0`(BG 0~4, OBJ 5~11), 분류·위력·명중·PP·설명·"TEACH"/"RETURN" | `asm/overlay_68.s` `ov68_021E7DFC`, `msg_0747.json` |
+| 원작 획득 | 바위깨기 10%(하늘의은총·대운 20%), 사랑동이 야생 지닌 도구 50%, 숨겨진 도구 2곳, 포켓슬론 돔 1000점(수·일) | `rock_smash_item.c:36`, `personal.json:29143`, `hidden_items.h:29,149`, `scrcmd_mart.c:240-336` |
+
+한국어 원문은 고정 소스에 없다. "하트비늘"은 앱 `local-ability-metadata.json`의 기존 이름을 쓰고, 대사·라벨은 영어 원문을 옮긴 번역으로 표시한다(원문과 같은지 확인하지 않음).
+
+## 변경과 수용 기준
+
+### 1단계: 하트비늘 도구
+
+1. `InventoryItem.heartScale`을 도구 주머니(`.items`)에 더한다. 이름 "하트비늘"/"Heart Scale", 설명은 원작 문구, 아이콘은 원작 `item_icon_138/139`를 `scripts/export-hgss-revival-items.py` 파이프라인으로 추출한 32×32 그림(private-assets).
+2. 필드 가방에서 하트비늘을 고르면 "사용한다"로 기술 떠올리기를 연다(결정 B). 배틀 가방에는 나오지 않는다.
+3. 세이브는 기존 `inventory.stacks`에 들어간다. 스키마 버전은 올리지 않는다. 하트비늘을 가진 세이브를 이전 앱이 읽으면 진화의 돌과 같이 읽기 실패(백업으로 넘어감)한다. 이 위험은 진화의 돌 때와 같은 방식으로 받아들인다.
+4. 획득은 야생 배틀 승리 드롭 10%(결정 A). 드롭 판정은 배틀 결과와 같은 로컬 저장에 들어간다.
+
+### 2단계: 기술 떠올리기
+
+1. 대상: 파티의 포켓몬. 떠올릴 기술이 없으면 원작 문구 "그 포켓몬에게 떠올리게 할 수 있는 기술은 없는 것 같구나"를 보여 주고 차감하지 않는다.
+2. 목록: 위 원작 규칙. 1세대 151종 모두 `LocalMoveCatalog`의 레벨업 기술표를 쓰고, 380개 기술이 모두 실행 가능하므로 모든 종에 적용된다. 진화 전 단계에서만 배우는 기술은 원작처럼 넣지 않는다.
+3. 기술 화면: 기술마다 타입·분류·위력·명중·PP·설명을 보여 주고 "떠올린다"/"돌아가기"를 둔다(결정 C). 확정 전 "{포켓몬}에게 {기술}을 떠올리게 하겠습니까?" 예/아니요를 묻는다(회복 도구 확인과 같은 앱의 선택).
+4. 기술이 4개면 기존 잊기 흐름(`MoveLearningPanel`)으로 잊을 기술을 고른다. 비전 기술은 `MachineLearning.canForget` 기준을 따른다. 잊기를 포기하면 아무것도 바뀌지 않는다.
+5. 확정: 하트비늘 1개 차감, 기술 추가(최대 PP, 포인트업 0), 같은 기술이 학습 대기열에 있으면 빼기를 한 번의 로컬 저장으로 한다. 저장에 실패하면 차감하지 않는다. 배틀 중·서버 권위 세이브에서는 열지 않는다.
+6. 떠올린 기술은 교환 검증(`PokemonLegality`)을 통과해야 한다(레벨업 기술이므로 통과).
+
+## 결정 (2026-11-26 사용자)
+
+- **A. 획득: 야생 배틀 승리 드롭.** 원작 바위깨기에서 도구가 나왔을 때 하트비늘일 확률 10%를 빌려, 야생 포켓몬을 쓰러뜨려 이긴 배틀마다 10%로 하트비늘 1개를 얻는다(포획·도망·패배는 제외). 승리 결과 문구 뒤에 "하트비늘을 손에 넣었다!"를 보여 준다. 10%와 승리 조건은 이 스펙의 선택이다(원작에 야생 승리 드롭은 없다). 프렌들리숍에서는 팔지 않는다.
+- **B. 진입: 가방에서 하트비늘 "사용한다".** 원작은 가방에서 쓸 수 없고 NPC에게 건넨다. 이 앱은 진화의 돌과 같은 필드 가방 흐름으로 연다(원작에 없는 앱의 선택). 배틀 가방에는 나오지 않는다.
+- **C. 화면: 기존 기술머신 화면 흐름 + 원작 기술 화면의 정보.** `MachineTeachingPanel`의 파티 → 기술 → 확인 → 완료 흐름을 넓혀 "떠올릴 기술 고르기" 단계를 넣는다. 그 단계는 원작 오버레이 68이 보여 주는 항목(타입·분류 아이콘, 분류·위력·명중·PP, 기술 설명, "떠올린다"/"돌아가기")을 기존 HGSS 컴포넌트로 그린다. 원작 NARC `a/1/1/0` 배경 추출과 화면 배치 재현은 하지 않는다.
+- **D. 처음 방문 소개는 재현하지 않는다.** 처음부터 바로 포켓몬을 고른다.
+
+## 영향 범위
+
+- Domain: `Inventory.swift`, 새 `MoveRelearner.swift`, `TrainerGame` 확정 함수, 야생 승리 처리(`TrainerGame+LocalBattleTurn.swift`)의 드롭, `LocalMoveCatalog` 조회.
+- App: `TokenUsageStore+GameCommand.swift`, Presentation 프로토콜 `TokenUsageViewState.swift`.
+- Presentation: `MachineTeachingPanel` 확장 또는 같은 흐름의 새 패널, `PetView+Panels.swift` 분기(`.items`가 지금 모두 돌 패널로 감), `HGSSItemBrowser.swift` 아이콘 이름·도구 주머니 아이콘, `ItemEffectDescription.swift`.
+- 문구: `game-text-en.json`(`scripts/import-hgss-english-text.py`의 `ITEMS`에 93), `localization-en.json`.
+- 그림: private-assets `ItemSprites/`, `ASSET_SOURCES.md`, `scripts/public-art.py`, `HGSSVisualAuditTests` 스프라이트 크기 목록.
+- 분석: `AnalyticsTransition.actionKinds`에 떠올리기를 넣을지 `product-value-metrics` 정의와 함께 정한다(기본은 넣지 않음).
+- 현재 계약: `local-single-player.md` 도구 절, `progression.md` 학습 경로, `macos-controls.md` 가방 절, `hgss-interface.md` 패널 규칙.
+
+## 검증 계획
+
+- `PetDomain`: 야생 승리 드롭(고정 시드로 10% 경계, 포획·도망·패배 제외), 떠올릴 기술 목록(레벨 경계, Lv.1 기술, 아는 기술 제외, 진화 전 기술 제외, 20개 상한), 차감과 저장 실패 시 롤백, 4개일 때 교체와 포기, PP·포인트업, 대기열 정리, 교환 검증 통과, 하트비늘 세이브 왕복.
+- `PetPresentation`: 진입·목록·잊기·완료 흐름의 키보드·마우스(`presentation-tests.md`), 하트비늘 아이콘 크기, 한·영 렌더(`make ui-check`, `make macos-audit-en`).
+- 실제 앱: `pokeailday-app-qa`로 하트비늘을 넣은 세이브에서 3개 이하·4개 경우를 한 번씩 확인.
