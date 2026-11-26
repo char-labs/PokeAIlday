@@ -729,7 +729,7 @@ extension InventoryItem {
             .antidote: "antidote", .burnHeal: "burn-heal", .iceHeal: "ice-heal", .awakening: "awakening",
             .paralyzeHeal: "paralyze-heal", .fullHeal: "full-heal", .ether: "ether", .maxEther: "max-ether", .ppUp: "pp-up", .revive: "revive", .revivalHerb: "revival-herb",
             .fireStone: "fire-stone", .waterStone: "water-stone", .thunderStone: "thunder-stone",
-            .leafStone: "leaf-stone", .moonStone: "moon-stone",
+            .leafStone: "leaf-stone", .moonStone: "moon-stone", .heartScale: "heart-scale",
         ]
         return "item-\(names[self] ?? rawValue)"
     }

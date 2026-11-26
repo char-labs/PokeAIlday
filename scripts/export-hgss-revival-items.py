@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export the two original HGSS revival medicine icons (requires Pillow)."""
+"""Export original HGSS item icons: the two revival medicines and the Heart Scale (requires Pillow)."""
 import hashlib
 import json
 import runpy
@@ -35,7 +35,7 @@ def item_image(character, palette):
 def main():
     CACHE.mkdir(parents=True, exist_ok=True)
     resources = {}
-    for name, character_id, palette_id in [('revive', 40, 42), ('revival-herb', 56, 57)]:
+    for name, character_id, palette_id in [('revive', 40, 42), ('revival-herb', 56, 57), ('heart-scale', 138, 139)]:
         sources = []
         for index, suffix in [(character_id, 'NCGR'), (palette_id, 'NCLR')]:
             path = f'files/itemtool/itemdata/item_icon/item_icon_{index:03}.{suffix}'
@@ -50,7 +50,7 @@ def main():
         image.save(output)
         resources[name] = {'sources': sources, 'image': output.name, 'sha256': hashlib.sha256(output.read_bytes()).hexdigest()}
     (OUT / 'HGSSRevivalItemSprites.json').write_text(json.dumps({'sourceCommit': PIN, 'resources': resources}, indent=2) + '\n')
-    print('Exported2 original32x32 revival item icons')
+    print(f'Exported {len(resources)} original 32x32 item icons')
 
 
 if __name__ == '__main__':

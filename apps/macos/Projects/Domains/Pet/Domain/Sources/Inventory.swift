@@ -47,6 +47,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
     case maxEther
     case ppUp
     case fireStone, waterStone, thunderStone, leafStone, moonStone
+    case heartScale
     case tm02, tm03, tm06, tm13, tm17, tm19, tm26, tm29, tm30, tm31, tm34, tm40, tm48, tm50, tm79, tm80, tm81, tm91
     case hm01, hm02, hm03, hm04, hm05, hm06, hm07, hm08
 
@@ -58,7 +59,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .potion, .superPotion, .hyperPotion, .maxPotion,
              .antidote, .burnHeal, .iceHeal, .awakening, .paralyzeHeal, .fullHeal, .revive, .revivalHerb: .medicine
         case .ether, .maxEther, .ppUp: .pp
-        case .fireStone, .waterStone, .thunderStone, .leafStone, .moonStone: .items
+        case .fireStone, .waterStone, .thunderStone, .leafStone, .moonStone, .heartScale: .items
         case .tm02, .tm03, .tm06, .tm13, .tm17, .tm19, .tm26, .tm29, .tm30, .tm31, .tm34, .tm40,
              .tm48, .tm50, .tm79, .tm80, .tm81, .tm91,
              .hm01, .hm02, .hm03, .hm04, .hm05, .hm06, .hm07, .hm08: .technicalMachines
@@ -143,6 +144,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .thunderStone: "천둥의돌"
         case .leafStone: "리프의돌"
         case .moonStone: "달의돌"
+        case .heartScale: "하트비늘"
         default: rawValue.uppercased()
         }
     }

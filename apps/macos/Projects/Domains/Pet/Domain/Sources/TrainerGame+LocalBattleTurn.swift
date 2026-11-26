@@ -419,6 +419,11 @@ extension TrainerGame {
             var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? 0)
             for index in pokemon.indices { LocalAbilityLifecycle.pickup(&pokemon[index], random: &pickupRandom) }
             battle = nil; lastResolvedAt = now; message = L10n.t("야생 포켓몬과의 배틀에서 승리했다!")
+            // App choice: HGSS has no wild-win drop; this borrows the Rock Smash Heart Scale rate (rock_smash_item.c, 10%).
+            if !serverAuthority, pickupRandom.next(10) == 0 {
+                inventory.add(.heartScale)
+                message += "\n" + L10n.t("{item|을/를} 손에 넣었다!", ["item": InventoryItem.heartScale.displayName])
+            }
         }
     }
 }

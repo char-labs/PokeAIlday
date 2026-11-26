@@ -2640,6 +2640,10 @@
    "name": "PP Up",
    "description": "It slightly raises the maximum PP of a selected move that has been learned by the target Pokémon."
   },
+  "heartScale": {
+   "name": "Heart Scale",
+   "description": "A pretty, heart-shaped scale that is extremely rare. It glows faintly in the colors of the rainbow."
+  },
   "fireStone": {
    "name": "Fire Stone",
    "description": "A stone used to evolve certain Pokémon."

@@ -972,7 +972,7 @@ struct HGSSVisualAuditTests {
             // Mapping is checked through the same sprite name production views use.
             let url = try #require(bundle.url(forResource: item.hgssSpriteName, withExtension: "png"))
             let image = try #require(NSImage(contentsOf: url))
-            let expected: CGFloat = [.revive, .revivalHerb, .masterBall].contains(item) ? 32 : 30
+            let expected: CGFloat = [.revive, .revivalHerb, .masterBall, .heartScale].contains(item) ? 32 : 30
             #expect(image.size.width == expected && image.size.height == expected)
         }
         return bundle

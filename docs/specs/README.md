@@ -6,7 +6,7 @@
 
 ## 명시된 승인·설계·검토 상태
 
-- [하트비늘과 기술 떠올리기](2026-11-26-heart-scale-move-relearner.md) — Draft — 원작 레벨업 기술표 기준 떠올리기, 하트비늘 원작 도구, 야생 승리 드롭 10%와 가방 사용. 전체 승인 대기.
+- [하트비늘과 기술 떠올리기](2026-11-26-heart-scale-move-relearner.md) — Approved — 원작 레벨업 기술표 기준 떠올리기, 하트비늘 원작 도구, 야생 승리 드롭 10%와 가방 사용.
 - [야생 조우 게이지와 배틀 선택](2026-11-25-wild-encounter-prompt.md) — 활동 표본을 게이지에 반영하고 출현 시 예·아니요를 선택한다.
 
 - [2026-11-24-pc-storage-drag-and-panel-size.md](2026-11-24-pc-storage-drag-and-panel-size.md) — Implemented — PC 드래그앤드롭·원작 놓아주기 순서·메시지창 위치, 실행 시 패널 크기 유지, 펫 크기 우클릭 메뉴·키보드 안내(PC 메뉴 안은 검토 후 철회).

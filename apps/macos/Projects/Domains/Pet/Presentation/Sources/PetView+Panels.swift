@@ -329,7 +329,7 @@ extension PetView {
                             MoveInformation.catalog.first { $0.id == id }?.localizedDescription
                         } ?? item.effectDescription,
                         actionTitle: isMachinePocket ? L10n.t("호환 확인") : item.category == .balls ? L10n.t("배틀용") : L10n.t("사용한다"),
-                        canAct: item.category != .balls && (item.category != .items || store.game.battle == nil))
+                        canAct: item.category != .balls && item != .heartScale && (item.category != .items || store.game.battle == nil))
                 },
                 money: nil, notice: nil,
                 // An empty pocket shows only its empty slots, as in HGSS.

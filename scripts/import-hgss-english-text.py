@@ -27,7 +27,7 @@ TYPES = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'gho
 ITEMS = {
     'pokeBall': 4, 'greatBall': 3, 'ultraBall': 2, 'masterBall': 1, 'potion': 17, 'superPotion': 26, 'hyperPotion': 25,
     'maxPotion': 24, 'antidote': 18, 'burnHeal': 19, 'iceHeal': 20, 'awakening': 21, 'paralyzeHeal': 22,
-    'fullHeal': 27, 'revive': 28, 'revivalHerb': 37, 'ether': 38, 'maxEther': 39, 'ppUp': 51,
+    'fullHeal': 27, 'revive': 28, 'revivalHerb': 37, 'ether': 38, 'maxEther': 39, 'ppUp': 51, 'heartScale': 93,
 }
 APP_ITEM_NAMES = {
     'fireStone': 'Fire Stone', 'waterStone': 'Water Stone', 'thunderStone': 'Thunder Stone',

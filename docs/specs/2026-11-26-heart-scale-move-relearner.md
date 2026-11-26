@@ -1,6 +1,6 @@
 # Change spec: 하트비늘과 기술 떠올리기
 
-Status: Draft — 2026-11-26 결정 4건을 반영했다. 전체 승인 뒤 Approved로 바꾸고 구현한다.
+Status: Approved — 2026-11-26 사용자 승인(결정 4건과 드롭 조건·확인 단계·호환 위험·번역 문구 포함). 1단계부터 구현한다.
 Owner: char-yb
 Approval: 2026-11-26 사용자 요청: "원작 하트골드처럼 원래 알고 있었던 기술이나 본래 기술을 다시 떠올릴 수 있는 정책으로 시스템을 만들고 싶어. 하트비늘 asset도 찾아서 원작 그대로 재현. 아이템 구현부터 하고 지금 모든 포켓몬에 적용할 수 있도록."
 Current contracts: [로컬 모험](../domain/local-single-player.md), [성장](../domain/progression.md), [macOS 조작](../guides/macos-controls.md#가방과-프렌들리숍), [HGSS 인터페이스](../design/hgss-interface.md)
@@ -65,6 +65,12 @@ Related: [진화의 돌 도구](2026-11-24-evolution-stone-items.md), [진화의
 - 그림: private-assets `ItemSprites/`, `ASSET_SOURCES.md`, `scripts/public-art.py`, `HGSSVisualAuditTests` 스프라이트 크기 목록.
 - 분석: `AnalyticsTransition.actionKinds`에 떠올리기를 넣을지 `product-value-metrics` 정의와 함께 정한다(기본은 넣지 않음).
 - 현재 계약: `local-single-player.md` 도구 절, `progression.md` 학습 경로, `macos-controls.md` 가방 절, `hgss-interface.md` 패널 규칙.
+
+## Evidence
+
+- 2026-11-26 1단계 구현: `InventoryItem.heartScale`(도구 포켓, 원작 영어 이름·설명 `game-text-en.json`, 한국어 설명은 원문 번역), 원작 아이콘 `item-heart-scale.png`(item_icon 138/139, 32×32, private-assets), 야생 승리 드롭(`TrainerGame+LocalBattleTurn.swift`, 픽업 판정 뒤 같은 난수열). 2단계 전까지 가방의 "사용한다"는 비활성이다.
+- 테스트: `HeartScaleTests`(시드 200개에서 드롭 횟수·문구·수량 일치, 세이브 왕복과 도구 포켓), `HGSSVisualAuditTests` 아이콘 32×32. `PetDomain` 495개, `PetPresentation` 630개 통과, `PokeAIlday` Debug 빌드 성공.
+- 남은 것: 2단계 전체, 실제 앱 확인, `make ui-check`·`make macos-audit-en` 렌더 확인.
 
 ## 검증 계획
 

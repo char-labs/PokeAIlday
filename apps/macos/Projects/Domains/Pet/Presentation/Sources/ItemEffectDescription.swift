@@ -38,6 +38,7 @@ extension InventoryItem {
         case .ppUp: return L10n.t("포켓몬이 배운 기술 1개의 최대 PP를 늘린다.")
         case .fireStone, .waterStone, .thunderStone, .leafStone, .moonStone:
             return L10n.t("특정 포켓몬의 진화에 쓰이는 돌.")
+        case .heartScale: return L10n.t("매우 드문 하트 모양의 예쁜 비늘. 무지개색으로 희미하게 빛난다.")
         default: return displayName
         }
     }
