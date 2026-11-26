@@ -20,7 +20,7 @@ Before acting, identify the request shape and use the matching path:
 | Question, diagnosis, or review       | Inspect relevant evidence and report findings. Do not change files unless asked.                                                                                                             |
 | Small, clear code change             | Identify affected package and acceptance criteria, make the narrow change, run the targeted check.                                                                                           |
 | New behavior or multi-package change | Inspect current implementation and relevant docs, write/update a short design and implementation checklist, then implement in reviewable slices.                                             |
-| Visual or image work                 | For original-game recreations, use the source assets and check the rendered result against the reference. Create custom artwork only when explicitly requested.                                                         |
+| Visual or image work                 | For original-game recreations, use the source assets and check the rendered result against the reference. Create custom artwork only when explicitly requested.                              |
 | Deployment or release                | Verify environment, credentials, signing, and target first. Prepare and validate the deliverable; request user approval before publishing or deploying unless already explicitly authorized. |
 
 For HeartGold reproductions, start with the pinned source in `.agents/references/heartgold-sources.md` and the existing extraction scripts. Record the source revision and resource IDs. Verify artwork and animation timing separately. If a source asset is missing, report the gap and ask before substituting custom art.
@@ -41,13 +41,16 @@ If requirements materially affect architecture, privacy, data migration, or publ
 
 `make harness-sync` (also part of `make claude-setup`) installs the owner's harness from the Obsidian vault folder `PokeAIlday/` when it exists: skills in `.claude/skills/` and `.agents/skills/`, the `ui-qa` agent in `.claude/agents/` and `.codex/agents/`, and rules. HeartGold source maps are linked at `.agents/references/`. Claude Code loads `.claude/rules/` itself. Other agents: before editing these paths, read the matching rule in `.agents/rules/`; skip this when the folder is absent. Repository contracts win over a rule that disagrees.
 
-| Path                                                                                                                                                   | Rule                  |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
-| `apps/macos/Projects/Platform/DesktopPetWindow/**`; Presentation `PetView`, `PixelGamePanelPresenter`, `PetDisplayPreferences`, `HGSSFieldExclamation` | `pet-window.md`       |
-| `apps/macos/Projects/Domains/Pet/Presentation/Sources/**`                                                                                              | `hgss-ui-layout.md`   |
-| `apps/macos/Projects/Platform/TokenUsageTracking/**`                                                                                                   | `session-activity.md` |
-| `**/localization-*.json`, `**/L10n.swift`                                                                                                              | `localization.md`     |
-| `apps/macos/Projects/Domains/Pet/Presentation/Sources/**`, `**/localization-*.json`, `apps/web/src/app/**`                                             | `ux-writing.md`       |
+| Path                                                                                                                                                                                                 | Rule                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `apps/macos/Projects/Platform/DesktopPetWindow/**`; Presentation `PetView`, `PixelGamePanelPresenter`, `PetDisplayPreferences`, `HGSSFieldExclamation`                                               | `pet-window.md`         |
+| `apps/macos/Projects/Domains/Pet/Presentation/Sources/**`                                                                                                                                            | `hgss-ui-layout.md`     |
+| `apps/macos/Projects/Platform/TokenUsageTracking/**`                                                                                                                                                 | `session-activity.md`   |
+| `**/localization-*.json`, `**/L10n.swift`                                                                                                                                                            | `localization.md`       |
+| `apps/macos/Projects/Domains/Pet/Presentation/Sources/**`, `**/localization-*.json`, `apps/web/src/app/**`                                                                                           | `ux-writing.md`         |
+| `apps/macos/Projects/Platform/LocalTrade/**`; Domain `TradeExchange`, `PokemonLegality`, `LocalGameSaveStore`, `LocalSaveCipher`, `TrainerGame+Codec`; Presentation `TradeCenter`, `HGSSTradeScreen` | `trade-and-save.md`     |
+| Domain `Sources/Local*.swift`, `Sources/TrainerGame+*.swift`; Presentation `RecoveryItemPanel`                                                                                                       | `game-rules.md`         |
+| `apps/macos/Projects/Domains/Pet/Presentation/Tests/**`                                                                                                                                              | `presentation-tests.md` |
 
 ## Verification and handoff
 
