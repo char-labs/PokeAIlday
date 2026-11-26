@@ -7,6 +7,11 @@ public enum LearningText {
     public static func nominative(_ name: String) -> String { joined(name, consonant: "이", vowel: "가") }
     public static func comitative(_ name: String) -> String { joined(name, consonant: "과", vowel: "와") }
     public static func direction(_ name: String) -> String { joined(name, consonant: "으로", vowel: "로", rieulUsesVowel: true) }
+    /// HGSS msg_0747_00015: the move relearner's "wants to remember" line.
+    public static func rememberInvitation(pokemon: String, move: String) -> String {
+        L10n.t("{pokemon|은/는} {move|을/를} 떠올리고 싶다!", ["pokemon": pokemon, "move": move])
+    }
+
     public static func invitation(pokemon: String, move: String) -> String {
         L10n.t("{pokemon|은/는} 새로 {move|을/를} 배우고 싶다!", ["pokemon": pokemon, "move": move])
     }

@@ -55,4 +55,66 @@ struct HeartScaleTests {
         #expect(loaded.inventory.fieldBagPockets.contains(.items))
         #expect(InventoryItem.heartScale.displayName == "하트비늘")
     }
+
+    private func local(_ species: String, level: Int) -> TrainerGame {
+        var game = TrainerGame()
+        var pet = GamePokemon(species: species, level: level)
+        var random = LocalBattleRandom(state: 42)
+        pet.refreshLocalStats(random: &random)
+        game.pokemon = [pet]
+        game.activeID = pet.id
+        return game
+    }
+
+    /// HGSS MoveRelearner_GetEligibleLevelUpMoves: learnset order, Lv.1 moves included, known moves left out.
+    @Test func relearnableMovesFollowTheLearnsetUpToTheCurrentLevel() throws {
+        let game = local("Bulbasaur", level: 20)
+        let pet = try #require(game.pokemon.first)
+        #expect(pet.moves.compactMap(\.moveId) == [77, 79, 36, 75])
+        #expect(game.relearnableMoves(for: pet.id).compactMap(\.moveId) == [33, 45, 73, 22])
+    }
+
+    @Test func evolvedSpeciesDoNotRememberPreEvolutionOnlyMoves() throws {
+        let game = local("Raichu", level: 60)
+        let id = try #require(game.pokemon.first?.id)
+        #expect(!game.relearnableMoves(for: id).contains { $0.moveId == 87 })
+    }
+
+    /// App choice (2026-11-27): every remembered move is listed; HGSS stops at 20.
+    @Test func everyKantoSpeciesListsEveryForgottenLevelUpMoveAndAllArePlayable() {
+        for species in KantoSpecies.catalog {
+            let game = local(species.name, level: 100)
+            let moves = game.relearnableMoves(for: game.pokemon[0].id)
+            let learnset = LocalMoveCatalog.data.species.first { $0.dexNumber == species.dexNumber }?.learnset ?? []
+            let known = Set(game.pokemon[0].moves.compactMap(\.moveId))
+            #expect(moves.count == Set(learnset.map(\.moveId)).subtracting(known).count, "\(species.name)")
+            #expect(moves.allSatisfy { $0.supported == true }, "\(species.name)")
+        }
+    }
+
+    @Test func relearningTakesOneHeartScaleAndGivesAFullPPMove() throws {
+        var game = local("Bulbasaur", level: 20)
+        let id = try #require(game.pokemon.first?.id)
+        do { let taught = game.relearnMove(33, to: id, replacing: 0); #expect(!taught) }
+        game.inventory.add(.heartScale, count: 2)
+        do { let taught = game.relearnMove(77, to: id, replacing: 0); #expect(!taught) }
+        do { let taught = game.relearnMove(33, to: id, replacing: 4); #expect(!taught) }
+        do { let taught = game.relearnMove(33, to: id, replacing: 0); #expect(taught) }
+        let tackle = game.pokemon[0].moves[0]
+        #expect(tackle.moveId == 33 && tackle.pp == tackle.maxPP && tackle.ppUps == 0)
+        #expect(game.inventory.quantity(of: .heartScale) == 1)
+        #expect(!game.relearnableMoves(for: id).contains { $0.moveId == 33 })
+        #expect(game.relearnableMoves(for: id).contains { $0.moveId == 77 })
+    }
+
+    @Test func relearningWithFewerThanFourMovesFillsTheNextSlot() throws {
+        var game = local("Bulbasaur", level: 20)
+        game.pokemon[0].moves.removeLast(2)
+        game.inventory.add(.heartScale)
+        let id = game.pokemon[0].id
+        do { let taught = game.relearnMove(33, to: id, replacing: 0); #expect(!taught) }
+        do { let taught = game.relearnMove(33, to: id, replacing: 2); #expect(taught) }
+        #expect(game.pokemon[0].moves.compactMap(\.moveId) == [77, 79, 33])
+        #expect(game.inventory.quantity(of: .heartScale) == 0)
+    }
 }

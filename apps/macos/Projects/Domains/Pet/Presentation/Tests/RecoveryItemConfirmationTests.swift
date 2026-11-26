@@ -181,6 +181,7 @@ private final class FakeRecoveryStore: TokenUsageViewState {
     func chooseLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {}
     func teachMachine(_ item: InventoryItem, pokemonID: UUID, replacing slot: Int) -> Bool { false }
     func useEvolutionStone(_ item: InventoryItem, pokemonID: UUID, expecting targetID: Int) -> Bool { false }
+    func relearnMove(_ moveID: Int, pokemonID: UUID, replacing slot: Int) -> Bool { false }
     func resolveRosterRelease(releasing id: UUID) {}
     func prepareStarter(_ species: String) async {}
     func chooseStarter(_ species: String) {}

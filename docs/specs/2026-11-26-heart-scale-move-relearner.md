@@ -18,7 +18,7 @@ Related: [진화의 돌 도구](2026-11-24-evolution-stone-items.md), [진화의
 
 | 항목 | 원작 | 출처 |
 | --- | --- | --- |
-| 떠올릴 기술 | 현재 종·폼의 레벨업 기술표에서 습득 레벨 ≤ 현재 레벨인 기술. Lv.1 기술 포함. 지금 아는 4개와 중복은 제외. 알·TM·가르침 기술은 보지 않음. 기술표 순서(레벨 오름차순), 최대 20개 | `src/move_relearner.c:17-60` `MoveRelearner_GetEligibleLevelUpMoves`, `include/pokemon.h:17-26` |
+| 떠올릴 기술 | 현재 종·폼의 레벨업 기술표에서 습득 레벨 ≤ 현재 레벨인 기술. Lv.1 기술 포함. 지금 아는 4개와 중복은 제외. 알·TM·가르침 기술은 보지 않음. 기술표 순서(레벨 오름차순), 원작은 최대 20개(앱은 상한 없음) | `src/move_relearner.c:17-60` `MoveRelearner_GetEligibleLevelUpMoves`, `include/pokemon.h:17-26` |
 | 비용·차감 | 기술 1개에 하트비늘 1개. 실제로 배운 뒤에만 차감, 기술 화면에서 포기하면 차감 없음 | `scr_seq_0948_T30R0601.s:104-176` |
 | 막는 경우 | 하트비늘 없음, 알, 떠올릴 기술 없음 | 같은 스크립트, `msg_0635_T30R0601.json` |
 | 기술 4개일 때 | 기술 화면 안에서 잊을 기술을 고른다. 3개 이하면 첫 빈 칸 | `asm/overlay_68.s` `ov68_021E6CD8`, `msg_0747.json` |
@@ -43,7 +43,7 @@ Related: [진화의 돌 도구](2026-11-24-evolution-stone-items.md), [진화의
 ### 2단계: 기술 떠올리기
 
 1. 대상: 파티의 포켓몬. 떠올릴 기술이 없으면 원작 문구 "그 포켓몬에게 떠올리게 할 수 있는 기술은 없는 것 같구나"를 보여 주고 차감하지 않는다.
-2. 목록: 위 원작 규칙. 1세대 151종 모두 `LocalMoveCatalog`의 레벨업 기술표를 쓰고, 380개 기술이 모두 실행 가능하므로 모든 종에 적용된다. 진화 전 단계에서만 배우는 기술은 원작처럼 넣지 않는다.
+2. 목록: 위 원작 규칙에서 20개 상한만 뺀다(2026-11-27 사용자 결정: "최대 20개 제약사항 빼. 제약사항은 없을거야", 원작에 없는 앱의 선택). 1세대 151종 모두 `LocalMoveCatalog`의 레벨업 기술표를 쓰고, 380개 기술이 모두 실행 가능하므로 모든 종에 적용된다. 진화 전 단계에서만 배우는 기술은 원작처럼 넣지 않는다.
 3. 기술 화면: 기술마다 타입·분류·위력·명중·PP·설명을 보여 주고 "떠올린다"/"돌아가기"를 둔다(결정 C). 확정 전 "{포켓몬}에게 {기술}을 떠올리게 하겠습니까?" 예/아니요를 묻는다(회복 도구 확인과 같은 앱의 선택).
 4. 기술이 4개면 기존 잊기 흐름(`MoveLearningPanel`)으로 잊을 기술을 고른다. 비전 기술은 `MachineLearning.canForget` 기준을 따른다. 잊기를 포기하면 아무것도 바뀌지 않는다.
 5. 확정: 하트비늘 1개 차감, 기술 추가(최대 PP, 포인트업 0), 같은 기술이 학습 대기열에 있으면 빼기를 한 번의 로컬 저장으로 한다. 저장에 실패하면 차감하지 않는다. 배틀 중·서버 권위 세이브에서는 열지 않는다.
@@ -70,7 +70,9 @@ Related: [진화의 돌 도구](2026-11-24-evolution-stone-items.md), [진화의
 
 - 2026-11-26 1단계 구현: `InventoryItem.heartScale`(도구 포켓, 원작 영어 이름·설명 `game-text-en.json`, 한국어 설명은 원문 번역), 원작 아이콘 `item-heart-scale.png`(item_icon 138/139, 32×32, private-assets), 야생 승리 드롭(`TrainerGame+LocalBattleTurn.swift`, 픽업 판정 뒤 같은 난수열). 2단계 전까지 가방의 "사용한다"는 비활성이다.
 - 테스트: `HeartScaleTests`(시드 200개에서 드롭 횟수·문구·수량 일치, 세이브 왕복과 도구 포켓), `HGSSVisualAuditTests` 아이콘 32×32. `PetDomain` 495개, `PetPresentation` 630개 통과, `PokeAIlday` Debug 빌드 성공.
-- 남은 것: 2단계 전체, 실제 앱 확인, `make ui-check`·`make macos-audit-en` 렌더 확인.
+- 2026-11-27 2단계 구현: `MoveRelearner.swift`(`relearnableMoves`, `relearnMove`), `TokenUsageStore.relearnMove`(로컬 저장 실패 시 차감 없음), `MoveRelearnerPanel`(파티 → 기술 목록과 세부 정보 → 공용 `MoveLearningPanel` 배우기·잊기 흐름). 배우기 화면의 첫 문구는 원작 `msg_0747_00015`처럼 "{포켓몬}은 {기술}을 떠올리고 싶다!"("wants to remember the move")이고(2026-11-27 사용자 결정), 확인 단계는 별도 문구 대신 공용 흐름의 "새로운 기술을 배우겠습니까?"/"다른 기술을 잊게 하겠습니까?" 예/아니요를 쓴다. 대사는 원작 `msg_0635_T30R0601` 12~14, `msg_0747` 11·14의 영어를 쓰고 한국어는 번역이다.
+- 테스트: `HeartScaleTests` 7개(이상해씨 Lv.20 목록 [33, 45, 73, 22], 라이츄의 피카츄 전용 기술 제외, 151종 Lv.100에서 잊은 레벨업 기술이 모두 나오고 실행 가능, 차감·최대 PP·포인트업 0, 빈 칸 채우기), `MoveRelearnerPanelTests` 4개(키보드로 4개일 때 잊기까지, 떠올릴 기술 없음, 포기 시 차감 없음, 한·영 렌더 `move-relearner-*.png`). `PetDomain` 500개, `PetPresentation` 634개 통과, `PokeAIlday` Debug 빌드 성공.
+- 남은 것: 실제 앱 확인(2026-11-27 시도 때 Mac 화면이 잠겨 GUI 조작 불가, 격리 홈 세이브는 준비함), `make ui-check` 전체 렌더. `make layout-check`는 저장소 루트의 무시된 `Projects/` 폴더 때문에 HEAD에서도 실패한다(이 변경과 무관).
 
 ## 검증 계획
 

@@ -109,6 +109,7 @@ struct MoveLearningPanel: View {
     var busy = false
     var inBattle = false
     var levelOverride: Int? = nil
+    var remembering = false
     @State var flow = MoveLearningFlow()
     @Environment(\.hgssAssetBundle) private var assetBundle
     private var replacementsVisible: Bool {
@@ -129,7 +130,9 @@ struct MoveLearningPanel: View {
         if let feedback { return feedback }
         switch flow.phase {
         case .invitation:
-            return LearningText.invitation(pokemon: PokemonDisplayName.name(of: pokemon), move: MoveDisplayName.name(for: move))
+            let name = PokemonDisplayName.name(of: pokemon), moveName = MoveDisplayName.name(for: move)
+            return remembering ? LearningText.rememberInvitation(pokemon: name, move: moveName)
+                : LearningText.invitation(pokemon: name, move: moveName)
         case .capacity: return L10n.t("하지만 기술을 4개 알고 있으므로\n더 이상 기술을 배울 수 없다!")
         case .offer: return pokemon.moves.count < 4 ? L10n.t("새로운 기술을 배우겠습니까?") : L10n.t("다른 기술을 잊게 하겠습니까?")
         case .replacement: return L10n.t("어느 기술을 잊게 하겠습니까?")
