@@ -111,6 +111,9 @@ def verify_pair(args):
             old_app, new_app = (volume / "PokeAIlday.app" for volume in (old_volume, new_volume))
             old_info = verify_bundle(old_app, previous)
             new_info = verify_bundle(new_app, candidate)
+            checked = subprocess.run([new_app / "Contents/MacOS/PokeAIlday", "--verify-battle-catalogs"],
+                                     check=True, stdout=subprocess.PIPE, text=True, timeout=30)
+            require(checked.stdout.strip() == "Battle catalogs verified", "Candidate did not verify its battle catalogs")
             verify_release_analytics(new_app)
             public_key = old_info["SUPublicEDKey"]
             require(new_info["SUPublicEDKey"] == public_key, "Sparkle signing key changed")

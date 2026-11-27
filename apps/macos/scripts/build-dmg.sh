@@ -93,6 +93,9 @@ swift "$SCRIPT_DIRECTORY/render-dmg-background.swift" "$PACKAGED_APP/Contents/Re
   "$PACKAGED_APP/Contents/Resources/InstallBackground.tiff"
 codesign --force --sign "$SIGNING_IDENTITY" --preserve-metadata=entitlements "${PACKAGE_SIGNING_FLAGS[@]}" "$PACKAGED_APP"
 codesign --verify --deep --strict "$PACKAGED_APP"
+if [[ "$CONFIGURATION" == Release ]]; then
+  "$PACKAGED_APP/Contents/MacOS/PokeAIlday" --verify-battle-catalogs
+fi
 # dmgbuild writes the Finder layout on headless build hosts as well as desktop Macs.
 python3 -m venv "$STAGING_DIRECTORY/dmg-tooling"
 "$STAGING_DIRECTORY/dmg-tooling/bin/pip" --disable-pip-version-check install \

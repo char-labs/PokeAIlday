@@ -19,11 +19,8 @@ enum BattleExperienceCatalog {
         let species: [Species]
         let growthTables: [String: [Int]]
     }
-    private final class ResourceAnchor {}
-    static let definition: Definition = {
-        let url = Bundle(for: ResourceAnchor.self).url(forResource:"local-battle-experience-v1",withExtension:"json")!
-        return try! JSONDecoder().decode(Definition.self,from:Data(contentsOf:url))
-    }()
+    static let file = BattleCatalogFile<Definition>("local-battle-experience-v1")
+    static let definition = try! file.read()
     static func species(dex: Int) -> Species? {
         definition.species.first { $0.dexNumber == dex }
     }

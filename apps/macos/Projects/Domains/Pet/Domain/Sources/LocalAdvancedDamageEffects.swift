@@ -15,12 +15,9 @@ enum LocalAdvancedDamageEffects {
         let naturalGiftType: String
         let berry: Bool
     }
-    private struct Definition: Decodable { let weights: [Int]; let items: [String: Item] }
-    private final class Anchor {}
-    private static let data: Definition = {
-        let url = Bundle(for: Anchor.self).url(forResource: "local-advanced-damage-v1", withExtension: "json")!
-        return try! JSONDecoder().decode(Definition.self, from: Data(contentsOf: url))
-    }()
+    struct Definition: Decodable { let weights: [Int]; let items: [String: Item] }
+    static let file = BattleCatalogFile<Definition>("local-advanced-damage-v1")
+    static let data = try! file.read()
     static func item(_ identifier: String?) -> Item? { identifier.flatMap { data.items[$0] } }
     static func itemIdentifier(_ id: Int) -> String? { data.items.first { $0.value.id == id }?.key }
 

@@ -8,6 +8,21 @@ import SwiftUI
 import CoreText
 
 @main
+enum PokeAIldayLauncher {
+    @MainActor static func main() {
+        if CommandLine.arguments.dropFirst().elementsEqual(["--verify-battle-catalogs"]) {
+            do { try verifyBundledBattleCatalogs() }
+            catch {
+                FileHandle.standardError.write(Data("Battle catalog check failed: \(error as NSError)\n".utf8))
+                exit(EXIT_FAILURE)
+            }
+            print("Battle catalogs verified")
+            return
+        }
+        PokeAIldayApp.main()
+    }
+}
+
 struct PokeAIldayApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 

@@ -1,8 +1,22 @@
 import Foundation
 
+private final class BattleResourceAnchor {}
+
+struct BattleCatalogFile<Value: Decodable> {
+    let name: String
+
+    init(_ name: String) { self.name = name }
+
+    func read() throws -> Value {
+        guard let url = Bundle(for: BattleResourceAnchor.self).url(forResource: name, withExtension: "json")
+        else { throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: name + ".json"]) }
+        do { return try JSONDecoder().decode(Value.self, from: Data(contentsOf: url)) }
+        catch { throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: url.path, NSUnderlyingErrorKey: error]) }
+    }
+}
+
 /// Pinned copies of the repository's HGSS catalog. No runtime network dependency.
 enum LocalBattleCatalog {
-    private final class ResourceAnchor {}
     struct Species: Decodable {
         let dexNumber: Int
         let name: String
@@ -49,21 +63,23 @@ enum LocalBattleCatalog {
     struct AbilitySlot: Decodable { let slot: Int; let abilityId: Int }
     struct Abilities: Decodable { let abilities: [Ability]; let species: [String: [AbilitySlot]]; let soundMoves: [Int] }
     struct AbilityMetadata: Decodable { let contactMoves: [Int]; let punchMoves: [Int]; let genderRates: [String: Int]; let itemNames: [String: String] }
-    static let abilityMetadata: AbilityMetadata = load("local-ability-metadata")
-    static let stats: Stats = load("local-species-v1")
-    static let battle: Battle = load("local-battle-v1")
-    static let machineCompatibility: [String: Set<Int>] = load("local-hgss-machine-compatibility")
-    static let encounters: Encounters = load("local-encounters-v1")
-    static let abilities: Abilities = load("local-abilities-v1")
+    static let abilityMetadataFile = BattleCatalogFile<AbilityMetadata>("local-ability-metadata")
+    static let abilityMetadata = try! abilityMetadataFile.read()
+    static let statsFile = BattleCatalogFile<Stats>("local-species-v1")
+    static let stats = try! statsFile.read()
+    static let battleFile = BattleCatalogFile<Battle>("local-battle-v1")
+    static let battle = try! battleFile.read()
+    static let machineCompatibilityFile = BattleCatalogFile<[String: Set<Int>]>("local-hgss-machine-compatibility")
+    static let machineCompatibility = try! machineCompatibilityFile.read()
+    static let encountersFile = BattleCatalogFile<Encounters>("local-encounters-v1")
+    static let encounters = try! encountersFile.read()
+    static let abilitiesFile = BattleCatalogFile<Abilities>("local-abilities-v1")
+    static let abilities = try! abilitiesFile.read()
     static let supportedHandlers: Set<String> = ["trick-room", "advanced-support", "advanced-control", "advanced-damage", "escape", "ohko", "damage", "multi", "double", "stage", "ailment", "heal", "rest", "splash", "struggle", "fixed-20", "fixed-40", "fixed-level", "half-hp", "reset-stages", "self-faint",
         "minimize", "swagger", "stockpile", "memento", "charge", "copy-stages", "swap-offense", "swap-defense",
         "leech-seed", "light-screen", "reflect", "focus-energy", "protect", "endure", "ingrain", "aqua-ring",
         "refresh", "false-swipe", "dream-eater", "brine", "endeavor", "tri-attack", "recharge", "trap", "spit-up", "swallow", "rain", "sun", "sandstorm", "hail", "two-turn", "flail", "payback", "revenge", "wake-up-slap", "wring-out", "punishment", "trump-card"]
 
-    private static func load<T: Decodable>(_ name: String) -> T {
-        let url = Bundle(for: ResourceAnchor.self).url(forResource: name, withExtension: "json")!
-        return try! JSONDecoder().decode(T.self, from: Data(contentsOf: url))
-    }
     static func types(_ pokemon: GamePokemon) -> [String] {
         if let types = pokemon.battleTypes { return types }
         return battle.species.first { $0.dexNumber == KantoSpecies.species(named: pokemon.name)?.dexNumber }?.types ?? []
@@ -73,6 +89,31 @@ enum LocalBattleCatalog {
             result * Double(battle.matchups.first { $0.attack == type && $0.defense == defense }?.factor ?? 100) / 100
         }
     }
+}
+
+/// Preflight the packaged framework with the same Decodable models as gameplay.
+public func verifyBundledBattleCatalogs() throws {
+    _ = try LocalBattleCatalog.abilityMetadataFile.read()
+    let stats = try LocalBattleCatalog.statsFile.read()
+    _ = try LocalBattleCatalog.battleFile.read()
+    _ = try LocalBattleCatalog.machineCompatibilityFile.read()
+    let encounters = try LocalBattleCatalog.encountersFile.read()
+    _ = try LocalBattleCatalog.abilitiesFile.read()
+    let experience = try BattleExperienceCatalog.file.read()
+    _ = try LocalAdvancedDamageEffects.file.read()
+    let species = Set(stats.species.map(\.dexNumber))
+    guard !stats.natures.isEmpty, stats.species.allSatisfy({ $0.baseStats.count == 6 }),
+          KantoSpecies.catalog.allSatisfy({ known in
+              stats.species.contains { $0.dexNumber == known.dexNumber && $0.name == known.name }
+          })
+    else { throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: LocalBattleCatalog.statsFile.name]) }
+    guard encounters.tiers.map(\.badgeCount).sorted() == Array(0...GymBadge.allCases.count),
+          !encounters.species.isEmpty,
+          encounters.species.allSatisfy({ species.contains($0.dexNumber) && ($0.category == "G" ? $0.weight >= 0 : $0.weight > 0) })
+    else { throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: LocalBattleCatalog.encountersFile.name]) }
+    guard !experience.species.isEmpty,
+          experience.species.allSatisfy({ experience.growthTables[$0.growthRate]?.count == 101 })
+    else { throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: BattleExperienceCatalog.file.name]) }
 }
 
 /// Saved with each battle; replaying a saved turn consumes the same random stream.
