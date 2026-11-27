@@ -65,6 +65,20 @@ PokeAIlday는 비공식·비상업 macOS 포켓몬 팬 펫이에요. Claude Code
 - 원작 화면을 재현할 때는 원작 에셋과 고정된 하트골드 소스를 기준으로 하고 임의로 그린 그림으로 바꾸지 않아요.
 - 토큰 처리는 로컬에서만 해요. 프롬프트·응답 수집, 원격 측정, CLI 로그 업로드를 더하지 마세요.
 
+### 세이브 키 없이 빌드하기
+
+앱 세이브는 오너만 가진 키로 잠가요. 키는 저장소에 없고, 없어도 개발할 수 있어요.
+
+- **키가 없을 때:** Debug 빌드는 그대로 돼요. 저장소에 공개된 개발용 키를 자동으로 써요. 새 모험으로 시작해서 모든 화면을 시험할 수 있어요.
+  - 배포 앱으로 만든 세이브는 열지 못해요. 같은 Mac에서 배포 앱을 쓰고 있었다면 "저장한 모험을 불러오지 못했어요"가 나와요. 세이브 파일은 건드리지 않으니 안심해도 돼요.
+  - 배포 세이브와 섞이지 않게 하려면 다른 홈 폴더로 띄워요: `env CFFIXED_USER_HOME=<빈 폴더> <빌드한 앱>/Contents/MacOS/PokeAIlday`
+  - Release 빌드와 DMG는 키가 있어야 해서, 키 없이는 일부러 빌드가 실패해요.
+- **오너에게 키를 받았을 때:** 키 파일과 키 도구 두 개를 받아요. 둘 다 git에서 제외된 경로에 두고, 커밋하거나 이슈·PR·채팅에 올리지 마세요.
+  1. 키 파일 → `build/local-save-key`
+  2. 키 도구 → `apps/macos/scripts/local-save-key.swift`
+  3. `swift apps/macos/scripts/local-save-key.swift generate-source`를 실행한 뒤 `cd apps/macos && tuist generate --no-open`으로 다시 만들고 빌드해요. 이 빌드는 배포 앱과 같은 세이브를 열어요.
+  4. 키를 받은 사람은 다른 사용자의 세이브도 열 수 있어요. 키가 필요한 작업이 끝나면 `swift apps/macos/scripts/local-save-key.swift clean-source`로 생성 파일을 지우고 `tuist generate --no-open`을 다시 실행해요. 그러면 Debug 빌드가 개발용 키로 돌아가요.
+
 ### 로컬 검사
 
 바꾼 곳에 맞는 검사를 돌리고 결과를 PR에 적어요.
