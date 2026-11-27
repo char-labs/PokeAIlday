@@ -1,18 +1,18 @@
 {
-  "version": "0.2.13",
-  "build": 35,
+  "version": "0.2.14",
+  "build": 36,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "야생 포켓몬을 만나는 화면이 풀숲 게이지와 원작 같은 대화창으로 바뀌었어요. 야생 포켓몬이 기다리고 있어도 교환할 수 있고, 교환할 수 없을 때는 그 이유를 알려 줘요. 교환 목록에 내 트레이너 카드가 나오지 않고, 교환하는 포켓몬이 발판 가운데에 서요.",
-    "en": "The wild encounter screen now has a grass gauge and an HGSS-style text window. You can now trade while a wild Pokémon is waiting, and the game tells you why when a trade isn't possible. Your own Trainer Card no longer appears in the trade list, and traded Pokémon now stand in the middle of the platform."
+    "ko": "하트비늘로 잊은 기술을 떠올리고, 가방에서 기술머신을 써서 기술을 가르칠 수 있어요. 야생에서 전설·희귀 포켓몬을 만날 수 있고, 포켓몬을 잡으면 경험치를 받아요. 펫이 화면 아래 Dock 위를 걸어 다니고, Dock 끝에서는 점프해서 오르내려요.",
+    "en": "You can now remember forgotten moves with a Heart Scale and teach moves by using TMs from the Bag. Legendary and rare Pokémon can now appear in the wild, and catching a Pokémon gives Exp. Points. Your pet now walks along a Dock at the bottom of the screen and hops on and off at its ends."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.13/pokeAIlday.dmg",
-    "bytes": 26240247,
-    "sha256": "729d1361fc82f44e21acebf971723fc55a67bb5109ff905fc54dd1c0146e3e07",
-    "edSignature": "GfTjWCxvvUUtBVY0MBE05WhqOTqsF3dpDudUZK3odUt2R7PkYGG0EHzslLY7l0kIu4in29Uc/FhRgxb0wSiwAw=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.14/pokeAIlday.dmg",
+    "bytes": 26685253,
+    "sha256": "299a67dfb88ab46a37f16633c6b0c9280c27090ee7e298e97d036f866b04d27c",
+    "edSignature": "4jspIHEK7OLJh+DEBTbQh+EjS+9Uv01cMNQNefGJrGb/qPEJyzBi9doIORHcQqmxbQlcbFJIJUBj3464zrT4Cg=="
   }
 }
