@@ -208,6 +208,30 @@ struct AgentActivityCodexCommandTests {
         #expect(observed.confirmedTokens == 0)
     }
 
+    /// The pet was relaunched while Codex kept working (2026-11-27): the turn started before launch and only
+    /// tool calls follow. Like Claude's resumed turn (922c420), it dances without earning and stops when it ends.
+    @Test func aTurnStartedBeforeLaunchDancesWhileItWorksWithoutEarning() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appending(path: "rollout.jsonl")
+        let usage = #"{"total_token_usage":{"input_tokens":900,"output_tokens":100},"last_token_usage":{"input_tokens":90,"output_tokens":10}}"#
+        try write(row(#""type":"event_msg","payload":{"type":"task_started","turn_id":"turn"}"#, at: 10), to: file, modifiedAt: 10)
+        let reader = AgentActivityReader(provider: .codex, roots: [root], collectionStartedAt: start.addingTimeInterval(100),
+            childProcesses: { [] })
+        #expect(!reader.read(now: start.addingTimeInterval(105)).isActive)
+        try write(row(#""type":"response_item","payload":{"type":"custom_tool_call","name":"exec","call_id":"c1","input":""}"#, at: 110)
+            + row(#""type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"c1","output":"done"}"#, at: 111)
+            + row(#""type":"event_msg","payload":{"type":"item_completed","turn_id":"turn","item":{"type":"Reasoning"}}"#, at: 112)
+            + row(#""type":"event_msg","payload":{"type":"token_count","turn_id":"turn","info":"# + usage + "}}", at: 112)
+            + row(#""type":"event_msg","payload":{"type":"token_count","info":"# + usage + "}}", at: 113),
+            to: file, modifiedAt: 113)
+        let working = reader.read(now: start.addingTimeInterval(115))
+        #expect(working.isActive)
+        #expect(working.confirmedTokens == 0)
+        try write(row(#""type":"event_msg","payload":{"type":"task_complete","turn_id":"turn"}"#, at: 120), to: file, modifiedAt: 120)
+        #expect(!reader.read(now: start.addingTimeInterval(125)).isActive)
+    }
+
     @Test func aTurnFinishedBeforeLaunchLeavesNoCommandBehind() throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }

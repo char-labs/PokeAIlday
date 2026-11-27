@@ -383,7 +383,10 @@ final class AgentActivityReader {
             session.awaitingUser.removeAll()
             // A command still running is kept: the next turn may wait for it.
             session.commandCalls.removeAll()
-            if session.codexResumedTurn == endedTurn { session.codexResumedTurn = nil }
+            if session.codexResumedTurn == endedTurn {
+                session.codexResumedTurn = nil
+                session.turns.removeValue(forKey: Self.resumedTurn)
+            }
             session.computerUseCalls = session.computerUseCalls.filter { $0.value.turn != endedTurn }
             if let last = session.turns.removeValue(forKey: endedTurn), completed,
                let date, date >= last, date.timeIntervalSince(last) < Self.toolCallLimit {
@@ -430,6 +433,9 @@ final class AgentActivityReader {
                   let last = session.turns[turnID], date >= last,
                   date.timeIntervalSince(last) < Self.toolCallLimit || Self.codexWorkEvents.contains(kind) {
             session.turns[turnID] = date
+        } else if let resumed = session.codexResumedTurn, (id ?? resumed) == resumed, Self.codexWorkEvents.contains(kind) {
+            // Launched mid-turn, as Claude's resumed turn: it animates but never earns (isEligibleUsage skips this key).
+            session.turns[Self.resumedTurn] = date
         }
     }
 
@@ -514,7 +520,7 @@ final class AgentActivityReader {
             }
             return false
         }
-        let active = session.turns.values.filter { date >= $0 && date.timeIntervalSince($0) < usageWindow }
+        let active = session.turns.filter { $0.key != Self.resumedTurn }.values.filter { date >= $0 && date.timeIntervalSince($0) < usageWindow }
         if !active.isEmpty { return active.count == 1 }
         return session.completed.values.filter { date >= $0 && date.timeIntervalSince($0) <= Self.finalUsageGrace }.count == 1
     }
