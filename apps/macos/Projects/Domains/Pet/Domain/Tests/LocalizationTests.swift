@@ -103,7 +103,7 @@ struct LocalizationTests {
             #expect(missing.isEmpty, "\(language.rawValue) is missing \(missing.count) keys:\n\(missing.prefix(40).joined(separator: "\n"))")
             for key in keys {
                 guard let translation = catalog[key] else { continue }
-                // A translation may omit a value (HGSS: "It hurt itself in its confusion!") but never invent one.
+                // A translation may omit a value but never invent one.
                 #expect(Set(L10n.placeholders(in: translation)).isSubset(of: Set(L10n.placeholders(in: key))),
                         "Unknown placeholder: \(key) -> \(translation)")
                 #expect(!translation.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) },

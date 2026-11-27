@@ -39,7 +39,7 @@ enum LocalMoveEffects {
                     let attack = pet.serverStats?.values[1] ?? 10, defense = pet.serverStats?.values[2] ?? 10
                     let damage = max(1, ((2 * pet.progression.profile.level / 5 + 2) * 40 * attack / max(1, defense) / 50 + 2) * (85 + random.next(16)) / 100)
                     pet.hp = max(0, pet.hp - damage)
-                    logs.append(L10n.t("{name|은/는} 혼란으로 자신을 공격했다!", ["name": name])); return false
+                    logs.append(L10n.t("영문도 모른 채\n자신을 공격했다!")); return false
                 }
             }
         }

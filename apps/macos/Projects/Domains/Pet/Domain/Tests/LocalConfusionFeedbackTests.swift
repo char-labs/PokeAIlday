@@ -27,9 +27,10 @@ struct LocalConfusionFeedbackTests {
             #expect(check.initialPlayerHP == nil || check.initialPlayerHP == check.player.hp)
             #expect(check.initialOpponentHP == nil || check.initialOpponentHP == check.opponent.hp)
             let following = try #require(steps.dropFirst(index + 1).first)
-            if following.message.contains("자신을 공격") {
+            if following.confusion?.phase == .selfHit {
                 sawSelfHit = true
-                #expect(following.move == nil && following.confusion?.phase == .selfHit)
+                #expect(following.message == "영문도 모른 채\n자신을 공격했다!")
+                #expect(following.move == nil)
                 if isPlayer { #expect((following.initialPlayerHP ?? 0) > following.player.hp) }
                 else { #expect((following.initialOpponentHP ?? 0) > following.opponent.hp) }
             } else {
@@ -93,7 +94,7 @@ struct LocalConfusionFeedbackTests {
             found = true
             let check = try #require(steps.first { $0.confusion?.phase == .active })
             #expect(check.player.hp == 1)
-            let damage = try #require(steps.first { $0.message.contains("자신을 공격") })
+            let damage = try #require(steps.first { $0.confusion?.phase == .selfHit })
             #expect(damage.initialPlayerHP == 1 && damage.player.hp == 0)
             #expect(damage.move == nil)
             break

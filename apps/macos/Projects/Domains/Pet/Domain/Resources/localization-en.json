@@ -361,7 +361,6 @@
  "{name|은/는} 풀이 죽어서 움직일 수 없다!": "{name} flinched!",
  "{name|은/는} 혼란에 빠져 있다!": "{name} is confused!",
  "{name|은/는} 혼란에서 벗어났다!": "{name} snapped out of confusion!",
- "{name|은/는} 혼란으로 자신을 공격했다!": "It hurt itself in its confusion!",
  "{name|은/는} 화상에 의해 데미지를 입었다!": "{name} is hurt\nby its burn!",
  "{name|은/는} 회복봉인 때문에\nHP를 회복할 수 없다!": "{name} can’t recover HP\nbecause of Heal Block!",
  "{name|을/를} 꿰뚫어봤다!": "{name} was identified!",
@@ -1200,5 +1199,6 @@
  "대표로": "Set Lead",
  "대표 중": "Lead",
  "← 이전 페이지": "← Previous page",
- "→ 다음 페이지": "→ Next page"
+ "→ 다음 페이지": "→ Next page",
+ "영문도 모른 채\n자신을 공격했다!": "It hurt itself in its confusion!"
 }

@@ -59,7 +59,7 @@ MainActor.assumeIsolated {
         let beforePlayer = hurtPlayer.hp, beforeOpponent = hurtOpponent.hp
         if index == 0 { hurtPlayer.hp -= 20 } else { hurtOpponent.hp -= 20 }
         let hurt = LocalConfusionTimeline(step: .init(player: hurtPlayer, opponent: hurtOpponent,
-            message: "혼란으로 자신을 공격했다!", initialPlayerHP: beforePlayer, initialOpponentHP: beforeOpponent,
+            message: "영문도 모른 채\n자신을 공격했다!", initialPlayerHP: beforePlayer, initialOpponentHP: beforeOpponent,
             confusion: .init(isPlayer: index == 0, phase: .selfHit)), reducedMotion: false, bundle: bundle)!
         for tick in [0, 15, 18, 30, 32, hurt.duration] {
             let frame = hurt.frame(at: tick)

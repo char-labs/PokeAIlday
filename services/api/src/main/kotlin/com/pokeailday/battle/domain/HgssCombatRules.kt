@@ -132,7 +132,7 @@ class HgssCombatRules : HgssCombatEngine {
                     amount += 2
                     amount = (amount * rng.nextInt(85, 101) / 100).coerceAtLeast(1)
                     user.hp = (user.hp - amount.toInt()).coerceAtLeast(0)
-                    events.add(CombatEvent("status", user.side, before, user.hp, user.maximumHP, message = "혼란으로 자신을 공격했다!"))
+                    events.add(CombatEvent("status", user.side, before, user.hp, user.maximumHP, message = "영문도 모른 채\n자신을 공격했다!"))
                     faint(user)
                     return MoveExecution(false, events)
                 }
