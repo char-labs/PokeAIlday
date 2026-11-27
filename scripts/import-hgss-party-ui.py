@@ -19,7 +19,7 @@ for index, suffix in [(2, "NCGR"), (8, "NCLR"), (15, "NCGR"), (16, "NCLR"), (17,
     sources[path] = hashlib.sha256(files[index]).hexdigest()
 palette = list(struct.unpack_from("<256H", files[16], 40))
 
-def render(map_index, row, width, height, selected=False):
+def render(map_index, row, width, height, selected=False, compat=False):
     colors = palette.copy()
     if selected:
         colors[48:56] = palette[112:120]
@@ -27,6 +27,9 @@ def render(map_index, row, width, height, selected=False):
     for y in range(height):
         for x in range(width):
             entry = struct.unpack_from("<H", files[map_index], 36 + ((y // 8 + row) * 32 + x // 8) * 2)[0]
+            # party_menu.c sub_0207A174(..., FALSE): TM/HM use fills tiles (6..14, 3) with 0x4B, keeping the palette.
+            if compat and y // 8 == 3 and 6 <= x // 8 < 15:
+                entry = (entry & 0xF000) | 0x4B
             xx, yy = x % 8, y % 8
             if entry & 1024: xx = 7 - xx
             if entry & 2048: yy = 7 - yy
@@ -39,13 +42,17 @@ def render(map_index, row, width, height, selected=False):
 
 for name, row in [("lead", 0), ("member", 6), ("empty", 12)]:
     render(22, row, 128, 48).save(OUT / f"party-{name}.png")
-    if name != "empty":
-        selected = render(22, row, 128, 48, True)
+    if name == "empty":
+        continue
+    for suffix, compat in [("", False), ("-compat", True)]:
+        if compat:
+            render(22, row, 128, 48, compat=True).save(OUT / f"party-{name}{suffix}.png")
+        selected = render(22, row, 128, 48, True, compat)
         # Follow the actual card silhouette, including the curved lead edge.
         outline = Image.new("RGBA", selected.size, (255, 32, 24, 0))
         outline.putalpha(selected.getchannel("A").filter(ImageFilter.MaxFilter(5)))
         outline.alpha_composite(selected)
-        outline.save(OUT / f"party-{name}-selected.png")
+        outline.save(OUT / f"party-{name}{suffix}-selected.png")
 render(17, 0, 256, 192).save(OUT / "party-background.png")
 ball = Image.new("RGBA", (32, 32))
 ball_palette = struct.unpack_from("<16H", files[8], 40)
@@ -78,4 +85,4 @@ for name, offset, width in [(str(n), n * 32, 8) for n in range(10)] + [("slash",
             glyph.putpixel((x, y), colors[(packed >> (4 * (x % 2))) & 15])
     glyph.save(OUT / f"party-number-{name}.png")
 (OUT / "party-ui-manifest.json").write_text(json.dumps({"revision": REVISION, "sourceSHA256": sources,
-    "derivation": "4bpp NCGR + NSCR maps; selected palette 48..55 <- 112..119, alpha silhouette expanded 2px red; party ball first 32x32 cell of NCGR2 with NCLR8"}, indent=2) + "\n")
+    "derivation": "4bpp NCGR + NSCR maps; selected palette 48..55 <- 112..119, alpha silhouette expanded 2px red; TM/HM -compat panels fill tiles (6..14,3) with 0x4B; party ball first 32x32 cell of NCGR2 with NCLR8"}, indent=2) + "\n")

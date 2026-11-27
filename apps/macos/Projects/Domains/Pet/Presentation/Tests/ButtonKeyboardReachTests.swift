@@ -34,7 +34,7 @@ struct ButtonKeyboardReachTests {
         let window = host(MachineTeachingPanel(item: .tm03, party: party, canUse: true, icon: { _ in AnyView(Color.clear) },
             onBack: { backs += 1 }, onTeach: { _, _ in false }))
         defer { window.close() }
-        try press(down, in: window); try press(down, in: window) // Squirtle → Pikachu → RETURN.
+        try press(down, in: window) // Two-column party grid: below the only row is RETURN.
         try press(enter, in: window)
         #expect(backs == 1)
     }

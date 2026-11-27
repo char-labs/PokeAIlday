@@ -17,6 +17,8 @@ struct HGSSItemBrowser: View {
         /// Why a shop entry cannot be bought, and the unlock condition shown under its held count.
         var refusal: String? = nil
         var requirement: String? = nil
+        /// Bag pages shown after the action and before it runs; the last one asks YES/NO (HGSS TM/HM boot-up).
+        var confirmation: [String] = []
         var id: InventoryItem { item }
     }
 
@@ -41,6 +43,7 @@ struct HGSSItemBrowser: View {
     @State private var dismissNotice: String?
     @State private var purchaseCompleted = false
     @State private var actionNavigation = ItemActionNavigation()
+    @State private var confirmationPage: Int?
     @Environment(\.hgssAssetBundle) private var assetBundle
 
     private var pageCount: Int { max(1, (entries.count + 5) / 6) }
@@ -75,7 +78,7 @@ struct HGSSItemBrowser: View {
         .gameKeyboard(priority: 20, handle: handleKey)
         .onAppear { actionNavigation.reset(hasAction: selected != nil || emptyAction != nil) }
         .onChange(of: actionVisible) { _, visible in
-            quantity = 1; confirmingQuantity = false; confirmYes = true
+            quantity = 1; confirmingQuantity = false; confirmYes = true; confirmationPage = nil
             if visible { actionNavigation.reset(hasAction: selected != nil || emptyAction != nil) }
         }
         .onChange(of: money) { old, new in
@@ -164,7 +167,9 @@ struct HGSSItemBrowser: View {
         .disabled(actionVisible && !entries.isEmpty)
         .accessibilityHidden(actionVisible && !entries.isEmpty)
         .overlay(alignment: .bottom) {
-            if actionVisible {
+            if let selected, let page = confirmationPage, Self.dialoguePages(selected.confirmation).indices.contains(page) {
+                confirmationDialogue(selected, page: page)
+            } else if actionVisible {
               VStack(alignment: .leading, spacing: HGSS.Metrics.gap) {
                 if let openingNotice {
                     Text(openingNotice).hgssDialogue()
@@ -190,7 +195,7 @@ struct HGSSItemBrowser: View {
                             .accessibilityValue(actionNavigation.index == 0 ? L10n.t("선택됨") : "")
                         Spacer()
                         Button(purchaseCompleted ? L10n.t("확인") : selected.actionTitle) {
-                            if purchaseCompleted { dismissAction() } else { action(selected.item) }
+                            if purchaseCompleted { dismissAction() } else { activate(selected) }
                         }
                             .buttonStyle(HGSSButtonStyle(selected: actionNavigation.index == 1))
                             .accessibilityValue(actionNavigation.index == 1 ? L10n.t("선택됨") : "")
@@ -256,7 +261,65 @@ struct HGSSItemBrowser: View {
 
     private var actionVisible: Bool { showsAction || (money != nil && entries.isEmpty) || activeNotice != nil }
 
+    /// The bag's fixed two-line dialogue box; Enter or a click shows the next page, the last one asks YES/NO.
+    private func confirmationDialogue(_ entry: Entry, page: Int) -> some View {
+        let pages = Self.dialoguePages(entry.confirmation)
+        let asks = page == pages.count - 1
+        return VStack(alignment: .trailing, spacing: HGSS.Metrics.gap) {
+            if asks {
+                VStack(spacing: 4) {
+                    answerButton(L10n.t("예"), yes: true) { activate(entry) }
+                    answerButton(L10n.t("아니요"), yes: false, action: dismissAction)
+                }
+                .padding(6)
+                .frame(width: MoveLearningLayout.answers.width, height: MoveLearningLayout.answers.height)
+                .background(HGSSFrame().fill(.white))
+                .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+                .padding(.trailing, HGSS.Metrics.gap)
+            }
+            Button { if !asks { activate(entry) } } label: {
+                HGSSBattleMessageBox(text: pages[page], showsContinue: !asks)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func answerButton(_ title: String, yes: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text("▶").font(HGSS.text(.secondary)).frame(width: HGSS.ds(9))
+                    .opacity(confirmYes == yes ? 1 : 0).accessibilityHidden(true)
+                Text(title).hgssDialogue().lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(confirmYes == yes ? .isSelected : [])
+    }
+
+    /// Splits each message into pages of at most two lines, the size of the dialogue box.
+    static func dialoguePages(_ messages: [String]) -> [String] {
+        messages.flatMap { message -> [String] in
+            let lines = message.components(separatedBy: "\n")
+            return stride(from: 0, to: lines.count, by: 2).map { lines[$0..<min($0 + 2, lines.count)].joined(separator: "\n") }
+        }
+    }
+
+    /// Runs the action, or first walks the entry's confirmation pages; YES on the last page runs it.
+    private func activate(_ entry: Entry) {
+        let next = (confirmationPage ?? -1) + 1
+        if next < Self.dialoguePages(entry.confirmation).count {
+            confirmationPage = next
+            confirmYes = true
+        } else {
+            confirmationPage = nil
+            action(entry.item)
+        }
+    }
+
     private func dismissAction() {
+        confirmationPage = nil
         purchaseCompleted = false
         if entries.isEmpty { onCancel() }
         else { showsAction = false; dismissNotice = notice }
@@ -303,6 +366,18 @@ struct HGSSItemBrowser: View {
             }
             return true
         }
+        if let page = confirmationPage, let selected {
+            let asks = page == Self.dialoguePages(selected.confirmation).count - 1
+            switch key {
+            case .help: return false
+            case .confirm: if !asks || confirmYes { activate(selected) } else { dismissAction() }
+            // Esc closes the dialogue (and answers NO); the bag behind it stays.
+            case .cancel, .back: dismissAction()
+            case .up, .down: if asks { confirmYes.toggle() }
+            default: break
+            }
+            return true
+        }
         if actionVisible {
             // Empty pockets remain explorable; a real item confirmation owns all other input.
             if entries.isEmpty, case .pocket(let backwards) = key { return changePocket(backwards: backwards) }
@@ -311,7 +386,7 @@ struct HGSSItemBrowser: View {
             case .dismiss: dismissAction()
             case .activate:
                 if purchaseCompleted { dismissAction(); return true }
-                if let selected { action(selected.item) } else { emptyAction?() }
+                if let selected { activate(selected) } else { emptyAction?() }
             case .help: return false
             case .consumed: break
             }

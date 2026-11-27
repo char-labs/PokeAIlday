@@ -348,8 +348,9 @@ extension PetView {
                         explanation: item.technicalMachineMoveID.flatMap { id in
                             MoveInformation.catalog.first { $0.id == id }?.localizedDescription
                         } ?? item.effectDescription,
-                        actionTitle: isMachinePocket ? L10n.t("호환 확인") : item.category == .balls ? L10n.t("배틀용") : L10n.t("사용한다"),
-                        canAct: item.category != .balls && (item.category != .items || store.game.battle == nil))
+                        actionTitle: item.category == .balls ? L10n.t("배틀용") : L10n.t("사용한다"),
+                        canAct: item.category != .balls && (item.category != .items || store.game.battle == nil),
+                        confirmation: isMachinePocket && !showsMachineSamples ? MachineTeachingPanel.bootMessages(item) : [])
                 },
                 money: nil, notice: nil,
                 // An empty pocket shows only its empty slots, as in HGSS.
@@ -362,7 +363,7 @@ extension PetView {
     @ViewBuilder func recoverySelection(_ item: InventoryItem) -> some View {
         if item == .heartScale {
             MoveRelearnerPanel(party: store.game.pokemon, scales: store.game.inventory.quantity(of: item),
-                relearnable: { store.game.relearnableMoves(for: $0) }, icon: { AnyView(menuIconView($0.name, size: 32)) },
+                relearnable: { store.game.relearnableMoves(for: $0) }, icon: { AnyView(menuIconView($0.name)) },
                 portrait: { AnyView(spriteView($0.name, size: HGSS.ds(80))) },
                 onBack: { selectedRecoveryItem = nil },
                 onRelearn: { store.relearnMove($0, pokemonID: $1, replacing: $2) })

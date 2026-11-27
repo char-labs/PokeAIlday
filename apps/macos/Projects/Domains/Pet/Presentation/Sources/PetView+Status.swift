@@ -93,7 +93,7 @@ extension PetView {
                 if item.category == .technicalMachines {
                     MachineTeachingPanel(item: item, party: store.game.pokemon,
                         canUse: store.game.inventory.quantity(of: item) > 0 && store.game.battle == nil && store.canPresentMoveLearning,
-                        icon: { AnyView(menuIconView($0.name, size: 32)) }, onBack: { selectedRecoveryItem = nil },
+                        icon: { AnyView(menuIconView($0.name)) }, onBack: { selectedRecoveryItem = nil },
                         onTeach: { store.teachMachine(item, pokemonID: $0, replacing: $1) })
                 } else {
                     recoverySelection(item).frame(width: 512, height: usesRelearnerCanvas ? 768 : 384)
