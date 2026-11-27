@@ -241,6 +241,24 @@ struct TradeExchangeTests {
         #expect(gold == before)
     }
 
+    /// Spec 2026-11-27-tampered-trade-notice: an edited Pokémon is not offered, and a refusal reaches the sender.
+    @Test func anEditedPokemonIsNotOfferedAndARefusalEndsTheSendersSession() throws {
+        var gold = adventure("Gold", starter: "Squirtle", seed: 1)
+        let mine = try #require(gold.activeID)
+        #expect(gold.tradeRejection(giving: mine, receiving: nil) == nil)
+        gold.pokemon[0].hp = gold.pokemon[0].maxHP + 500
+        #expect(!gold.pokemon[0].followsGameRules)
+        #expect(gold.tradeRejection(giving: mine, receiving: nil) == .tamperedPokemon)
+
+        let refusal = try JSONDecoder().decode(TradeMessage.self, from: JSONEncoder().encode(TradeMessage.offerRefused))
+        #expect(refusal == .offerRefused)
+        let lyraCard = try #require(adventure("Lyra", starter: "Charmander", seed: 2).tradeTrainer)
+        var session = TradeSession(requesting: lyraCard)
+        session.receive(.accept(lyraCard))
+        session.receive(.offerRefused)
+        #expect(session.phase == .ended(.failed(.offerRefused)))
+    }
+
     /// A Pokémon with a move its species cannot learn is refused when offered and again when the trade is saved;
     /// one that is only described wrongly is kept as this app rebuilds it.
     @Test func anOfferThatBreaksTheMoveRulesChangesNothingAndAClaimedDefinitionIsNotKept() throws {

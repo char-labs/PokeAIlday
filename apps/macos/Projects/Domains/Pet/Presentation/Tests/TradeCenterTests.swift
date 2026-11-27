@@ -1,5 +1,8 @@
+import AppKit
+import CoreText
 import Foundation
 import PetDomain
+import SwiftUI
 import Testing
 @testable import PetPresentation
 
@@ -238,8 +241,55 @@ struct TradeCenterTests {
         forged.hp = forged.maxHP + 500
         lyra.link.send(.offer(forged, revision: UUID()))
         #expect(gold.center.session?.phase == .ended(.failed(.illegalPokemon)))
-        #expect(lyra.center.session?.phase == .ended(.peerCancelled))
+        // The sender is told why (spec 2026-11-27-tampered-trade-notice), not just that the trade was cancelled.
+        #expect(lyra.center.session?.phase == .ended(.failed(.offerRefused)))
         #expect(gold.game.pokemon.map(\.name) == ["Squirtle"])
+    }
+
+    /// An edited Pokémon is stopped on the owner's side with the reason, before the other trainer ever sees it.
+    @Test func anEditedPokemonCannotBeOfferedAndTheOwnerIsToldWhy() throws {
+        let (gold, lyra) = pair()
+        gold.center.request(try #require(lyra.game.tradeTrainer))
+        lyra.center.accept()
+        // An edited save: the starter's HP is above what its stats allow.
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(lyra.game)) as? [String: Any])
+        var party = try #require(json["pokemon"] as? [[String: Any]])
+        party[0]["hp"] = 999
+        json["pokemon"] = party
+        lyra.game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(lyra.game.pokemon[0].hp == 999)
+        #expect(lyra.center.offer(lyra.game.pokemon[0].id) == .tamperedPokemon)
+        #expect(gold.center.session?.theirOffer == nil && gold.game.blockedTraders.isEmpty)
+        #expect(lyra.center.session?.phase == .choosing)
+
+        // Enter on the dimmed card shows the reason in the screen's own line; saved for the UI audit.
+        let bundle = Bundle(for: PairedTradeLink.self)
+        for name in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
+            let url = try #require(bundle.url(forResource: name, withExtension: "ttf"))
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        let screen = HGSSTradeScreen(center: lyra.center, game: lyra.game, icon: { _, size in AnyView(Circle().fill(HGSS.ink.opacity(0.25)).frame(width: size, height: size)) }, sprite: { _ in nil }, onClose: {})
+            .environment(\.colorScheme, .light).environment(\.hgssAssetBundle, bundle)
+        let host = NSHostingView(rootView: AnyView(screen))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        let enter = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 36))
+        #expect(GameKeyboardRouter.shared.route(enter, in: window))
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        #expect(gold.center.session?.theirOffer == nil)
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
+        let directory = AuditOutput.directory(root: root)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try #require(bitmap.representation(using: .png, properties: [:])).write(to: directory.appendingPathComponent("trade-tampered-notice.png"))
     }
 
     /// Offering a Pokémon that breaks the rules blocks that trainer (spec 2026-11-23-offline-save-and-trade-protection):

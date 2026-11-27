@@ -32,6 +32,10 @@ public enum TradeRejection: Error, Equatable, Sendable {
     case saveFailed, pendingTrade, notInParty, lastHealthy, illegalPokemon, alreadyOwned
     /// The other side could not save the trade, so this side took it back.
     case peerFailed
+    /// This side's Pokémon breaks the game's rules (an edited save), so it is not offered (spec 2026-11-27-tampered-trade-notice).
+    case tamperedPokemon
+    /// The other side refused this side's offer because it breaks the game's rules.
+    case offerRefused
 
     public var message: String {
         switch self {
@@ -48,6 +52,8 @@ public enum TradeRejection: Error, Equatable, Sendable {
         case .illegalPokemon: L10n.t("이 포켓몬은 받을 수 없어요.")
         case .alreadyOwned: L10n.t("이미 가지고 있는 포켓몬이에요.")
         case .peerFailed: L10n.t("상대가 교환을 마치지 못해 원래대로 되돌렸어요.")
+        case .tamperedPokemon: L10n.t("조작된 포켓몬은\n교환할 수 없어요.")
+        case .offerRefused: L10n.t("보낸 포켓몬이 규칙에 맞지 않아요.\n조작된 포켓몬은 교환할 수 없어요.")
         }
     }
 }
@@ -78,7 +84,9 @@ extension TrainerGame {
     public func tradeRejection(giving id: UUID, receiving received: GamePokemon? = nil) -> TradeRejection? {
         if let block = tradeBlock { return block }
         guard unsettledTrade == nil else { return .pendingTrade }
-        guard pokemon.contains(where: { $0.id == id }) else { return .notInParty }
+        guard let mine = pokemon.first(where: { $0.id == id }) else { return .notInParty }
+        // The same check the other side runs: an edited Pokémon is stopped here, with the reason, before it is offered.
+        guard mine.followsGameRules else { return .tamperedPokemon }
         let healthyAfter = pokemon.contains { $0.id != id && $0.hp > 0 } || (received.map { $0.hp > 0 } ?? true)
         guard healthyAfter else { return .lastHealthy }
         return received.flatMap { tradeRejection(receiving: $0, giving: id) }
@@ -211,6 +219,9 @@ public enum TradeMessage: Codable, Equatable, Sendable {
     case outcome(UUID, saved: Bool)
     /// Ends the session from any step.
     case cancel
+    /// Ends the session because the other side's offer breaks the rules. Older apps cannot read it and drop the
+    /// connection, which also ends the trade.
+    case offerRefused
 }
 
 /// Both sides run the same steps; the trade is settled once each has confirmed the pair on screen.
@@ -334,6 +345,7 @@ public struct TradeSession: Equatable, Sendable {
         case (.committed, .settled): theyCommitted = true
         case (.cancel, .settled) where !theyCommitted: phase = .ended(.failed(.peerFailed))
         case (.cancel, _) where !isOver: phase = .ended(.peerCancelled)
+        case (.offerRefused, .choosing): phase = .ended(.failed(.offerRefused))
         default: break
         }
     }

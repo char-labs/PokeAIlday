@@ -902,6 +902,9 @@ struct HGSSVisualAuditTests {
         forged.hp = forged.maxHP + 500
         lyra.link.send(.offer(forged, revision: UUID()))
         try render(screen(gold), name: "trade-blocked-notice")
+        // The sender's side of the same refusal (spec 2026-11-27-tampered-trade-notice).
+        #expect(lyra.center.session?.phase == .ended(.failed(.offerRefused)))
+        try render(screen(lyra), name: "trade-offer-refused")
         gold.center.dismissEnding(); lyra.center.dismissEnding()
         try render(screen(gold), name: "trade-blocked-list")
         gold.center.unblock(try #require(lyra.game.tradeTrainer))

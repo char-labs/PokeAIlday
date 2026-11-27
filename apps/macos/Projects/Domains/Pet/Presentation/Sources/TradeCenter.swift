@@ -218,7 +218,8 @@ public final class TradeCenter {
                 // A Pokémon that breaks the rules ends the trade and blocks the trainer who offered it.
                 if rejection == .illegalPokemon, let offender = session?.peer.id { _ = apply("trade-block") { $0.blockTrader(offender) } }
                 session?.fail(rejection)
-                link.send(.cancel)
+                // Tell the sender why, so an edited Pokémon's owner sees the reason instead of a plain cancel.
+                link.send(rejection == .illegalPokemon ? .offerRefused : .cancel)
             } else {
                 session?.receive(message)
             }

@@ -115,3 +115,8 @@ enum PokemonLegality {
         })
     }
 }
+
+public extension GamePokemon {
+    /// Whether a trade partner would accept this Pokémon: the check `PokemonLegality` runs on arrival.
+    var followsGameRules: Bool { PokemonLegality.verified(self) != nil }
+}
