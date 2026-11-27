@@ -299,4 +299,11 @@ struct FloatingPetPanelTests {
         #expect(!WindowEdgeWalk.isFoothold(CGRect(x: 0, y: 0, width: 400, height: 60)))
         #expect(WindowEdgeWalk.isFoothold(CGRect(x: 0, y: 0, width: 400, height: 80)))
     }
+
+    @Test func dockShelfWidthFollowsTilesAndShrinksToFit() {
+        // Measured with the accessibility API: 36 tiles and 2 separators shrank to 27.3 pt tiles on a 1019 pt shelf.
+        #expect(abs(DockFoothold.width(tileSize: 66, tiles: 36, separators: 2, maximum: 1019) - 1019) < 0.5)
+        #expect(abs(DockFoothold.width(tileSize: 27.3, tiles: 36, separators: 2, maximum: 2000) - 1019) < 2)
+        #expect(abs(DockFoothold.width(tileSize: 48, tiles: 10, separators: 1, maximum: 2000) - 48 * 10.87) < 0.01)
+    }
 }

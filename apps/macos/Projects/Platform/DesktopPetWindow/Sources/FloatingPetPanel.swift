@@ -63,7 +63,7 @@ public final class FloatingPetPanel: NSPanel {
     public var bottomContentInset: CGFloat = 0 {
         didSet {
             guard bottomContentInset != oldValue, let screen = screen ?? NSScreen.main else { return }
-            let floor = screen.visibleFrame.minY + surfaceGap(on: screen)
+            let floor = walkingArea(on: screen).minY + surfaceGap(on: screen)
             // A pet on the old floor, or pushed under the new one, moves to the new floor.
             if frame.minY <= floor - oldValue + 0.5 || frame.minY < floor - bottomContentInset {
                 setFrameOrigin(CGPoint(x: frame.minX, y: floor - bottomContentInset))
@@ -78,6 +78,17 @@ public final class FloatingPetPanel: NSPanel {
 
     private func surfaceGap(on screen: NSScreen) -> CGFloat {
         allowsWalking ? 2 / screen.backingScaleFactor : 0
+    }
+
+    /// Where walking happens: with a bottom Dock the floor is the screen's lower edge beside the Dock, and the Dock
+    /// itself is a foothold (`DockFoothold`). Other Dock positions and a hidden Dock keep the visible frame.
+    private func walkingArea(on screen: NSScreen) -> CGRect {
+        var area = screen.visibleFrame
+        if DockFoothold.bounds(on: screen) != nil {
+            area.size.height += area.minY - screen.frame.minY
+            area.origin.y = screen.frame.minY
+        }
+        return area
     }
 
     public func positioningArea(on screen: NSScreen) -> CGRect {
@@ -193,10 +204,18 @@ public final class FloatingPetPanel: NSPanel {
         body.size.height += gap
         let elapsed = min(0.1, max(0, now - lastStep))
         lastStep = now
-        let area = screen.visibleFrame
+        let area = walkingArea(on: screen)
         if var floorWalk {
-            let left = area.minX - body.minX
-            let right = max(left, area.maxX - body.maxX)
+            var left = area.minX - body.minX
+            var right = max(left, area.maxX - body.maxX)
+            // Beside a bottom Dock the floor ends at the Dock's side; the pet never walks behind it.
+            if let dock = visibleWindows.first(where: { $0.id == DockFoothold.id })?.bounds {
+                if frame.minX + body.midX < dock.midX {
+                    right = max(left, min(right, dock.minX - body.maxX))
+                } else {
+                    left = min(right, max(left, dock.maxX - body.minX))
+                }
+            }
             let x = floorWalk.advance(in: left...right, elapsed: elapsed)
             self.floorWalk = floorWalk
             if let direction = floorWalk.walkingRight { reportWalkingDirection(direction) }
@@ -207,7 +226,7 @@ public final class FloatingPetPanel: NSPanel {
             refreshVisibleWindows(now: now)
         } else if let walk, let index = visibleWindows.firstIndex(where: { $0.id == walk.windowID }) {
             // Follow the supporting window every tick. Other windows only need an occasional scan for occlusion.
-            if let bounds = walkingWindowBounds(walk.windowID) {
+            if let bounds = walk.windowID == DockFoothold.id ? DockFoothold.bounds(on: screen) : walkingWindowBounds(walk.windowID) {
                 visibleWindows[index] = .init(id: walk.windowID, bounds: bounds)
             } else {
                 refreshVisibleWindows(now: now)
@@ -276,7 +295,9 @@ public final class FloatingPetPanel: NSPanel {
 
     private func refreshVisibleWindows(now: TimeInterval) {
         lastWindowLookup = now
-        visibleWindows = walkingWindows()
+        // The Dock sits above every window, so it goes first and hides window edges behind it.
+        let dock = (screen ?? NSScreen.main).flatMap(DockFoothold.bounds(on:)).map { WindowEdgeWalk.Target(id: DockFoothold.id, bounds: $0) }
+        visibleWindows = (dock.map { [$0] } ?? []) + walkingWindows()
     }
 
     private func placePet(x: CGFloat, y: CGFloat, on screen: NSScreen) {
@@ -422,5 +443,38 @@ struct WindowEdgeWalk {
               let bounds = CGRect(dictionaryRepresentation: dictionary as CFDictionary),
               !bounds.isEmpty else { return nil }
         return CGRect(x: bounds.minX, y: screenTop - bounds.maxY, width: bounds.width, height: bounds.height)
+    }
+}
+
+/// The bottom Dock's shelf, estimated from public Dock preferences (no accessibility permission). Measured on
+/// macOS 27: each tile is `tilesize` wide unless the Dock shrinks to fit, a separator is 0.45 tile, and the
+/// shelf adds 0.42 tile of padding. Minimised windows and magnification are not counted.
+enum DockFoothold {
+    static let id = CGWindowID.max
+
+    /// A Dock this short is hidden (auto-hide leaves a few points) or not at the bottom.
+    private static let minimumHeight: CGFloat = 8
+
+    static func bounds(on screen: NSScreen) -> CGRect? {
+        let height = screen.visibleFrame.minY - screen.frame.minY
+        guard height > minimumHeight, let dock = UserDefaults(suiteName: "com.apple.dock") else { return nil }
+        let pinned = (dock.array(forKey: "persistent-apps") as? [[String: Any]]) ?? []
+        let pinnedIDs = Set(pinned.compactMap { ($0["tile-data"] as? [String: Any])?["bundle-identifier"] as? String })
+        let running = NSWorkspace.shared.runningApplications.filter {
+            $0.activationPolicy == .regular && $0.bundleIdentifier != "com.apple.finder"
+                && !pinnedIDs.contains($0.bundleIdentifier ?? "")
+        }.count
+        let showsRecents = dock.object(forKey: "show-recents") as? Bool ?? true
+        let recent = (dock.array(forKey: "recent-apps") ?? []).count
+        let recents = showsRecents ? max(running, min(3, recent)) : 0
+        let tiles = 1 + pinned.count + (showsRecents ? recents : running) + (dock.array(forKey: "persistent-others") ?? []).count + 1
+        let tileSize = dock.object(forKey: "tilesize") as? CGFloat ?? 48
+        let width = width(tileSize: tileSize, tiles: tiles, separators: recents > 0 ? 2 : 1, maximum: screen.frame.width)
+        return CGRect(x: screen.frame.midX - width / 2, y: screen.frame.minY, width: width, height: height)
+    }
+
+    static func width(tileSize: CGFloat, tiles: Int, separators: Int, maximum: CGFloat) -> CGFloat {
+        let units = CGFloat(tiles) + 0.45 * CGFloat(separators) + 0.42
+        return min(tileSize, maximum / units) * units
     }
 }
