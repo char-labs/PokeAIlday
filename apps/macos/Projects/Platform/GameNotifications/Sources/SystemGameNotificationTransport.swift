@@ -24,7 +24,8 @@ public final class SystemGameNotificationTransport: NSObject, GameNotificationTr
         let content = UNMutableNotificationContent()
         content.title = notice.title; content.body = notice.body; content.sound = .default
         // Routing lives in app-private storage; no species or raw state is sent in userInfo.
-        try await center.add(UNNotificationRequest(identifier: notice.id, content: content, trigger: nil))
+        let trigger = notice.weekly.map { UNCalendarNotificationTrigger(dateMatching: $0, repeats: true) }
+        try await center.add(UNNotificationRequest(identifier: notice.id, content: content, trigger: trigger))
     }
     public func remove(ids: [String]) { center.removeDeliveredNotifications(withIdentifiers: ids); center.removePendingNotificationRequests(withIdentifiers: ids) }
     public nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) { completionHandler([.banner, .sound, .list]) }

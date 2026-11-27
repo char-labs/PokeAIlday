@@ -1,6 +1,7 @@
 import Foundation
 import PetDomain
 import Testing
+import UserNotifications
 @testable import GameNotifications
 
 @MainActor
@@ -25,6 +26,71 @@ private final class NoticeTransport: GameNotificationTransport {
 @MainActor
 struct GameNotificationTests {
     private func defaults() -> UserDefaults { UserDefaults(suiteName: "notices-\(UUID())")! }
+    @Test func weeklyRematchesUseBattleHoursAndPersistTheLeaderRoute() async throws {
+        let transport = NoticeTransport(), storage = defaults(), owner = UUID()
+        let coordinator = GameNotificationCoordinator(transport: transport, defaults: storage)
+        coordinator.switchAccount(owner)
+        await coordinator.refreshPermission()
+        #expect(await coordinator.scheduleRematches(unlocked: false, accountId: owner))
+        #expect(transport.notices.isEmpty)
+        #expect(await coordinator.scheduleRematches(unlocked: true, accountId: owner))
+        #expect(await coordinator.scheduleRematches(unlocked: true, accountId: owner))
+        #expect(transport.notices.count == 8)
+        let restored = GameNotificationCoordinator(transport: transport, defaults: storage)
+        restored.switchAccount(owner)
+        var opened: GameNotificationRoute?
+        restored.onOpen = { opened = $0 }
+        for notice in transport.notices {
+            restored.open(notice.id)
+            let badge = try #require(opened?.badge)
+            let (weekday, slot) = GymRematch.schedule(for: badge)
+            #expect(opened?.kind == .gymRematch && opened?.accountId == owner)
+            let weekly = try #require(notice.weekly)
+            let trigger = UNCalendarNotificationTrigger(dateMatching: weekly, repeats: true)
+            let next = try #require(trigger.nextTriggerDate())
+            #expect(GymRematch.isOpen(badge, at: next))
+            #expect(Calendar.current.component(.hour, from: next) == slot.hours.lowerBound)
+            #expect(weekly.weekday == weekday && weekly.hour == slot.hours.lowerBound)
+            #expect(weekly.minute == 0 && weekly.second == 0 && weekly.timeZone == nil)
+            #expect(notice.title.contains(badge.leaderName))
+            #expect(notice.body.contains(slot == .afternoon ? "12:00~17:59" : "18:00~23:59"))
+            #expect(notice.body.contains(GymRematch.invitation(for: badge)))
+        }
+        await restored.refreshPermission()
+        let originalIDs = transport.liveIDs
+        await L10n.$scopedLanguage.withValue(.english) {
+            #expect(await restored.scheduleRematches(unlocked: true, accountId: owner))
+        }
+        #expect(transport.liveIDs == originalIDs && transport.notices.count == 16)
+        #expect(transport.notices.last?.title.contains("Giovanni") == true)
+        #expect(transport.notices.last?.body.contains("18:00–23:59") == true)
+        #expect(await restored.scheduleRematches(unlocked: false, accountId: owner))
+        #expect(transport.liveIDs.isEmpty)
+        opened = nil
+        restored.open(transport.notices[0].id)
+        #expect(opened == nil)
+    }
+
+    @Test func rematchesFollowPermissionAndRetryUnregisteredRequests() async {
+        let transport = NoticeTransport(), owner = UUID()
+        let coordinator = GameNotificationCoordinator(transport: transport, defaults: defaults())
+        coordinator.switchAccount(owner)
+        transport.allowed = .denied
+        await coordinator.refreshPermission()
+        #expect(await coordinator.scheduleRematches(unlocked: true, accountId: owner))
+        #expect(transport.notices.isEmpty)
+        transport.allowed = .allowed; transport.shouldFail = true
+        await coordinator.refreshPermission()
+        #expect(await !coordinator.scheduleRematches(unlocked: true, accountId: owner))
+        transport.shouldFail = false
+        #expect(await coordinator.scheduleRematches(unlocked: true, accountId: owner))
+        #expect(transport.liveIDs.count == 8)
+        transport.allowed = .denied
+        await coordinator.refreshPermission()
+        #expect(await coordinator.scheduleRematches(unlocked: true, accountId: owner))
+        #expect(transport.liveIDs.isEmpty)
+    }
+
     @Test func wildIdentityIsOpaqueAndDuplicateSurvivesRestart() async {
         let transport = NoticeTransport(), storage = defaults(), account = UUID(), encounter = UUID()
         let first = GameNotificationCoordinator(transport: transport, defaults: storage)

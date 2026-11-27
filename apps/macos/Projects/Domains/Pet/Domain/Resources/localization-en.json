@@ -1200,5 +1200,16 @@
  "대표 중": "Lead",
  "← 이전 페이지": "← Previous page",
  "→ 다음 페이지": "→ Next page",
- "영문도 모른 채\n자신을 공격했다!": "It hurt itself in its confusion!"
+ "영문도 모른 채\n자신을 공격했다!": "It hurt itself in its confusion!",
+ "{leader} 관장의 재대결 신청!": "Gym Leader {leader} wants a rematch!",
+ "오늘 {start}~{end} · {city} 체육관": "Today {start}–{end} · {city} Gym",
+ "오늘의 재대결 시간이 지났어요. 배지에서 다음 일정을 확인해 주세요.": "That rematch window has closed. Check the Badge Case for the next one.",
+ "내 바위 포켓몬들이 얼마나 단단해졌는지 보러 와!": "Come see how tough my Rock Pokémon have grown!",
+ "우리 애들, 물살을 타는 솜씨가 늘었어. 한판 어때?": "My team’s been making waves. How about a rematch?",
+ "찌릿한 승부, 한 번 더 해 보자고!": "How about another electrifying battle, kid?",
+ "꽃들이 활짝 피었어요. 다시 한 번 겨뤄 보실래요?": "The flowers are in full bloom. Shall we battle again?",
+ "내 독을 돌파할 비책은 세웠는가?": "Have you found a way past my poison?",
+ "오늘 네가 올 것 같은 예감이 들었어.": "I had a feeling you would come today.",
+ "퀴즈다! 지난번보다 더 뜨거운 건? 바로 오늘의 배틀이다!": "Quiz time! What’s hotter than our last battle? Our next one!",
+ "다시 왔을 때 네가 얼마나 강해졌을지 궁금하군.": "Come show me how much stronger you’ve become."
 }

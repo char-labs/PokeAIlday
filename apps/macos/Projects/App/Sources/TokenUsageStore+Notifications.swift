@@ -27,10 +27,30 @@ extension TokenUsageStore {
 
     func refreshNotificationPermission(request: Bool = false) async {
         await gameNotifications.refreshPermission(requestIfNeeded: request)
+        if isLocalOnly { queueRematchNotifications() }
         switch gameNotifications.permission {
         case .allowed: notificationStatus = gameNotifications.error ?? L10n.t("알림이 켜져 있습니다")
         case .denied: notificationStatus = L10n.t("알림이 꺼져 있습니다. 시스템 설정에서 허용해 주세요.")
         case .notDetermined: notificationStatus = gameNotifications.error ?? L10n.t("알림을 허용하면 모험 소식을 받을 수 있어요.")
+        }
+    }
+
+    /// Use the current committed save when this reaches the queue (including after backup import).
+    func queueRematchNotifications() {
+        let previous = notificationTask
+        notificationTask = Task { [weak self] in
+            await previous?.value
+            guard let self, self.isLocalOnly else { return }
+            let complete = await self.gameNotifications.scheduleRematches(
+                unlocked: self.game.rematchUnlocked && !self.localSaveBlocked, accountId: Self.localOwner)
+            self.rematchRetryTask?.cancel()
+            self.rematchRetryTask = nil
+            if !complete {
+                self.rematchRetryTask = Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(60))
+                    if !Task.isCancelled { self?.queueRematchNotifications() }
+                }
+            }
         }
     }
 

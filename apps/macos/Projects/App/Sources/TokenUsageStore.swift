@@ -28,6 +28,7 @@ final class TokenUsageStore: TokenUsageViewState {
         didSet {
             gameRevision &+= 1
             gameSubject.send(game)
+            if isLocalOnly, game.rematchUnlocked != oldValue.rematchUnlocked { queueRematchNotifications() }
         }
     }
     @ObservationIgnored private let gameSubject = PassthroughSubject<TrainerGame, Never>()
@@ -106,6 +107,7 @@ final class TokenUsageStore: TokenUsageViewState {
     var notificationRoute: GameNotificationRoute?
     var notificationMessage: String?
     @ObservationIgnored var notificationTask: Task<Void, Never>?
+    @ObservationIgnored var rematchRetryTask: Task<Void, Never>?
     var appliedAgentTokens = 0
     private var migrationMarker: LegacySaveMigrationMarker?
 
@@ -188,7 +190,7 @@ final class TokenUsageStore: TokenUsageViewState {
         }
     }
 
-    deinit { agentActivityTask?.cancel(); notificationTask?.cancel() }
+    deinit { agentActivityTask?.cancel(); notificationTask?.cancel(); rematchRetryTask?.cancel() }
 
     func start() {
         guard agentActivityTask == nil else { return }

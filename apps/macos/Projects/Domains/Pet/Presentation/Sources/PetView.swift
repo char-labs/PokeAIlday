@@ -244,6 +244,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             if let route { applyNotificationRoute(route) }
         }
         .onChange(of: updateState.blocksGameplay) { _, blocked in
+        .onChange(of: languagePreference) { _, _ in
+            Task { await store.refreshNotificationPermission(request: false) }
+        }
             if !blocked, let route = store.notificationRoute { applyNotificationRoute(route) }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -403,6 +406,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             destination = .battle
             showsPartySummary = false
             return
+        case .gymRematch:
+            guard let badge = route.badge, store.game.rematchUnlocked else { openMainMenu(); return }
+            if store.game.battle != nil || !store.localBattleSteps.isEmpty { destination = .battle; return }
+            navigate(to: .badges)
+            badgeSelection = GymBadge.allCases.firstIndex(of: badge)
+            if !store.game.canRematch(badge, at: Date()) {
+                routeMessage = L10n.t("오늘의 재대결 시간이 지났어요. 배지에서 다음 일정을 확인해 주세요.")
+            }
         }
         switch route.kind {
         case .encounter:

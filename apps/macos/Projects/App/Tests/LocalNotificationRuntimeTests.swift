@@ -6,6 +6,31 @@ import Testing
 
 @MainActor
 struct LocalNotificationRuntimeTests {
+    @Test func eighthSavedBadgeSchedulesRematchesAndOlderProgressCancelsThem() async throws {
+        let suite = "rematch-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        var game = TrainerGame()
+        game.chooseLocalStarter("Squirtle", seed: 1)
+        for badge in GymBadge.allCases.dropLast() { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        try LocalGameSaveStore(url: url).save(game)
+        let transport = RuntimeNoticeTransport()
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: transport)
+        store.gameNotifications.switchAccount(TokenUsageStore.localOwner)
+        await store.refreshNotificationPermission()
+        await store.notificationTask?.value
+        #expect(transport.notices.isEmpty)
+        #expect(store.changeLocal { $0.applyGymBattleResult(.init(badge: .earth, outcome: .victory)) } == .saved)
+        await store.notificationTask?.value
+        #expect(transport.notices.filter { $0.weekly != nil }.count == 8)
+        #expect(try LocalGameSaveStore(url: url).load()?.snapshot.game.rematchUnlocked == true)
+        store.game = game
+        await store.notificationTask?.value
+        #expect(Set(transport.removed) == Set(transport.notices.compactMap { $0.weekly == nil ? nil : $0.id }))
+    }
+
     @Test(arguments: [0, 4]) func claudeDesktopTimePublishesAndPersistsARealEncounterWithoutGrowth(initialSeconds: Int) async throws {
         let suite = "desktop-encounter-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))

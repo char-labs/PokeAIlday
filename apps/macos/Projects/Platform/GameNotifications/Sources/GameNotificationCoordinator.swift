@@ -6,6 +6,7 @@ import PetDomain
 @MainActor
 public final class GameNotificationCoordinator: ObservableObject {
     private struct Ledger: Codable {
+        var rematches: [String: GameNotificationRoute]?
         var initialized = false
         var active: Set<String> = []
         var seen: [String] = []
@@ -21,11 +22,19 @@ public final class GameNotificationCoordinator: ObservableObject {
     private var ledger = Ledger()
     private var inFlight: Set<String> = []
     private var retryAfter: [String: Date] = [:]
+    // Resubmit once per launch with the same OS identifiers, and when the localized content changes.
+    private var scheduledRematches: [GymBadge: GameNotice] = [:]
     private var unsentEncounter: UUID?
     public init(transport: GameNotificationTransport, defaults: UserDefaults = .standard) { self.transport = transport; self.defaults = defaults }
     private var key: String { "game-notices-v1-\(account?.uuidString ?? "none")" }
     public func switchAccount(_ accountId: UUID?) {
         guard account != accountId else { return }
+        if let rematches = ledger.rematches {
+            transport.remove(ids: rematches.values.map(\.id))
+            ledger.rematches = nil
+            persist()
+        }
+        scheduledRematches.removeAll()
         transport.remove(ids: Array(ledger.routes.keys)); inFlight = []; retryAfter = [:]; unsentEncounter = nil
         account = accountId
         ledger = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Ledger.self, from: $0) } ?? Ledger()
@@ -43,9 +52,59 @@ public final class GameNotificationCoordinator: ObservableObject {
         }
     }
     public func open(_ id: String) {
-        guard let route = ledger.routes[id], route.accountId == account else { return }
+        guard let route = ledger.routes[id] ?? ledger.rematches?.values.first(where: { $0.id == id }), route.accountId == account else { return }
         onOpen?(route)
     }
+    /// Called serially by the local store. Keep weekly routes separate from the bounded one-shot ledger.
+    public func scheduleRematches(unlocked: Bool, accountId: UUID) async -> Bool {
+        guard accountId == account else { return true }
+        guard unlocked, permission == .allowed else {
+            if let routes = ledger.rematches {
+                transport.remove(ids: routes.values.map(\.id))
+                ledger.rematches = nil
+                scheduledRematches.removeAll()
+                persist()
+            }
+            return true
+        }
+
+        var complete = true
+        for badge in GymBadge.allCases {
+            guard account == accountId else { return true }
+            let route: GameNotificationRoute
+            if let existing = ledger.rematches?[badge.rawValue] {
+                route = existing
+            } else {
+                let id = UUID()
+                route = .init(id: id.uuidString, kind: .gymRematch, accountId: accountId, targetId: id, badge: badge)
+                var routes = ledger.rematches ?? [:]
+                routes[badge.rawValue] = route
+                ledger.rematches = routes
+                persist()
+            }
+            let (weekday, slot) = GymRematch.schedule(for: badge)
+            let hours = slot.hours
+            let time = L10n.t("오늘 {start}~{end} · {city} 체육관", [
+                "start": "\(hours.lowerBound):00", "end": "\(hours.upperBound - 1):59", "city": GymLeaderParty.party(for: badge).city])
+            let notice = GameNotice(id: route.id, title: L10n.t("{leader} 관장의 재대결 신청!", ["leader": badge.leaderName]),
+                                    body: time + "\n" + GymRematch.invitation(for: badge),
+                                    weekly: DateComponents(hour: hours.lowerBound, minute: 0, second: 0, weekday: weekday))
+            guard scheduledRematches[badge] != notice else { continue }
+            do {
+                try await transport.deliver(notice)
+                guard account == accountId, ledger.rematches?[badge.rawValue] == route else {
+                    transport.remove(ids: [notice.id])
+                    return true
+                }
+                scheduledRematches[badge] = notice
+            } catch {
+                complete = false
+                Self.log.error("Could not schedule a gym rematch reminder: \(String(describing: error), privacy: .public)")
+            }
+        }
+        return complete
+    }
+
     public func observe(game: TrainerGame, accountId: UUID) async {
         switchAccount(accountId)
         let encounterID = game.pendingEncounter?.pokemon.id

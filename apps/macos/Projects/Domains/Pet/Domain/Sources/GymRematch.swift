@@ -35,6 +35,20 @@ public enum GymRematch {
         return parts.weekday == schedule.weekday && schedule.slot.hours.contains(parts.hour ?? -1)
     }
 
+    /// Original invitation copy written for this app.
+    public static func invitation(for badge: GymBadge) -> String {
+        switch badge {
+        case .boulder: L10n.t("내 바위 포켓몬들이 얼마나 단단해졌는지 보러 와!")
+        case .cascade: L10n.t("우리 애들, 물살을 타는 솜씨가 늘었어. 한판 어때?")
+        case .thunder: L10n.t("찌릿한 승부, 한 번 더 해 보자고!")
+        case .rainbow: L10n.t("꽃들이 활짝 피었어요. 다시 한 번 겨뤄 보실래요?")
+        case .soul: L10n.t("내 독을 돌파할 비책은 세웠는가?")
+        case .marsh: L10n.t("오늘 네가 올 것 같은 예감이 들었어.")
+        case .volcano: L10n.t("퀴즈다! 지난번보다 더 뜨거운 건? 바로 오늘의 배틀이다!")
+        case .earth: L10n.t("다시 왔을 때 네가 얼마나 강해졌을지 궁금하군.")
+        }
+    }
+
     public static func members(for badge: GymBadge) -> [GymLeaderParty.Member] {
         entries(for: badge).map { .init($0.species, $0.level) }
     }
