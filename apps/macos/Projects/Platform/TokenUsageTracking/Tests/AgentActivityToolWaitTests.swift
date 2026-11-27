@@ -252,6 +252,11 @@ struct AgentActivityToolWaitTests {
         try #"{"pid":123,"sessionId":"asking","status":"busy"}"#.write(to: status, atomically: true, encoding: .utf8)
         #expect(reader.read(now: start.addingTimeInterval(120)).isActive)
 
+        for pid in [0, -1, Int.max] {
+            try "{\"pid\":\(pid),\"sessionId\":\"asking\",\"status\":\"waiting\"}".write(to: status, atomically: true, encoding: .utf8)
+            #expect(reader.read(now: start.addingTimeInterval(120)).isActive)
+        }
+
         // A status file left behind by a process that no longer exists is ignored.
         try #"{"pid":2147483646,"sessionId":"asking","status":"waiting"}"#.write(to: status, atomically: true, encoding: .utf8)
         #expect(reader.read(now: start.addingTimeInterval(121)).isActive)

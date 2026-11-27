@@ -255,7 +255,8 @@ final class AgentActivityReader {
                 ?? SessionStatus(version: version, session: Self.statusSession(in: file))
             statuses[file] = status
             // A crashed process leaves its file behind; a resumed session must not stay muted by it.
-            guard let session = status.session, kill(pid_t(session.pid), 0) == 0 || errno == EPERM else { continue }
+            guard let session = status.session, let pid = pid_t(exactly: session.pid), pid > 0,
+                  kill(pid, 0) == 0 || errno == EPERM else { continue }
             pids[session.id] = session.pid
             if session.isWaiting { waiting.insert(session.id) }
         }
