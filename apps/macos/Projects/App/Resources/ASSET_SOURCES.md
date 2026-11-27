@@ -24,6 +24,7 @@ The Pokémon sprite import contains numbered Gen 1 sprite image files and matchi
 - `ItemSprites/item-revive.png`, `item-revival-herb.png` and `item-heart-scale.png` are decoded unmodified (32×32) by `scripts/export-hgss-revival-items.py` from pret/pokeheartgold commit `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`: item_icon NCGR/NCLR 40/42, 56/57 and 138/139 (Heart Scale, item ID 93). `HGSSRevivalItemSprites.json` records source and image hashes. Internal artwork only.
 - `EvolutionStoneIcons/*.png`: original 30×30 evolution-stone designs generated for PokeAIlday and packaged locally. These icons are included in both app builds and public source snapshots.
 - `HGSSBagArtwork/*.png`: original HGSS bag pocket icons (open/closed palettes), TM/HM disc item icons and the TM/HM row glyphs ("No.", digits, "HM" label), exported unmodified at DS pixel size by `scripts/export-hgss-bag-artwork.py` from pinned pret/pokeheartgold; sources and hashes are in `bag-artwork-manifest.json`. Without them (public snapshots) the bag falls back to the code-drawn pocket glyphs and discs.
+- `HGSSMoveRelearnerArtwork/*.png`: the HGSS move relearner (overlay 68, NARC `a/1/1/0`) top and touch screens, the empty move row and TEACH button strip, page arrows and red cursors, exported unmodified at DS pixel size by `scripts/export-hgss-move-relearner-artwork.py` from pinned pret/pokeheartgold; sources, hashes and anchors are in `move-relearner-manifest.json`. Without them (public snapshots) the Heart Scale screen falls back to plain HGSS colours.
 
 ## Battle presentation
 

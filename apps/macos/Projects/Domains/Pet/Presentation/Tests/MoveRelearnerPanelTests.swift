@@ -22,10 +22,10 @@ struct MoveRelearnerPanelTests {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
         let view = MoveRelearnerPanel(party: party, scales: 2, relearnable: relearnable, icon: { _ in AnyView(Color.clear) },
-                                      onBack: onBack, onRelearn: onRelearn)
+                                      portrait: { _ in AnyView(Color.green.opacity(0.4)) }, onBack: onBack, onRelearn: onRelearn)
             .environment(\.colorScheme, .light).environment(\.hgssAssetBundle, bundle)
         let host = NSHostingView(rootView: AnyView(view))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 768), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
         host.layoutSubtreeIfNeeded()
@@ -77,6 +77,33 @@ struct MoveRelearnerPanelTests {
         let directory = AuditOutput.directory(root: root)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try #require(bitmap.representation(using: .png, properties: [:])).write(to: directory.appendingPathComponent("move-relearner-list.png"))
+    }
+
+    private func save(_ host: NSHostingView<AnyView>, _ name: String) throws {
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
+        let directory = AuditOutput.directory(root: root)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try #require(bitmap.representation(using: .png, properties: [:])).write(to: directory.appendingPathComponent(name))
+    }
+
+    /// Both DS screens: party cards with the count of moves to remember, then a list longer than one page.
+    @Test func bothScreensShowThePartyAndAScrollingMoveList() throws {
+        let bulbasaur = try HGSSBattleFixture.pokemon("Bulbasaur", level: 20, moves: ["Vine Whip", "Growl"])
+        let pikachu = try HGSSBattleFixture.pokemon("Pikachu", level: 12, moves: ["Thunder Shock"])
+        let list = [tackle,
+            GameMove(name: "Leech Seed", power: 0, pp: 10, maxPP: 10, moveId: 73, type: "grass", damageClass: "status"),
+            GameMove(name: "Poison Powder", power: 0, pp: 35, maxPP: 35, moveId: 77, type: "poison", damageClass: "status"),
+            GameMove(name: "Sleep Powder", power: 0, pp: 15, maxPP: 15, moveId: 79, type: "grass", damageClass: "status"),
+            GameMove(name: "Razor Leaf", power: 55, pp: 25, maxPP: 25, moveId: 75, type: "grass", damageClass: "physical")]
+        let (window, host) = try host([bulbasaur, pikachu], relearnable: { $0 == bulbasaur.id ? list : [] }) { _, _, _ in false }
+        defer { window.close() }
+        try save(host, "move-relearner-party.png")
+        try press(36, in: window)
+        for _ in 0..<4 { try press(125, in: window) } // Down past the first page.
+        try save(host, "move-relearner-list-scrolled.png")
     }
 
     @Test func nothingToRememberStaysOnThePartyAndBackLeaves() throws {

@@ -343,6 +343,7 @@ extension PetView {
         if item == .heartScale {
             MoveRelearnerPanel(party: store.game.pokemon, scales: store.game.inventory.quantity(of: item),
                 relearnable: { store.game.relearnableMoves(for: $0) }, icon: { AnyView(menuIconView($0.name, size: 32)) },
+                portrait: { AnyView(spriteView($0.name, size: HGSS.ds(80))) },
                 onBack: { selectedRecoveryItem = nil },
                 onRelearn: { store.relearnMove($0, pokemonID: $1, replacing: $2) })
         } else if item.category == .items {

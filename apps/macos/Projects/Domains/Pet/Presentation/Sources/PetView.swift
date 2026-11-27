@@ -309,6 +309,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         return destination == .trainerCard || (usesStarterCanvas && startsNewAdventure && store.game.trainer == nil && store.canChooseStarter)
     }
 
+    /// The Heart Scale move relearner uses both DS screens, like HGSS overlay 68.
+    var usesRelearnerCanvas: Bool {
+        !showsMainMenu && selectedRecoveryItem == .heartScale && destination == .bag
+    }
+
     /// The settled trade plays on both DS screens, like a battle.
     var usesTradeSequenceCanvas: Bool {
         usesTrainerCanvas && destination == .trade && !promptsTrainerSetup && store.tradeCenter?.completed != nil

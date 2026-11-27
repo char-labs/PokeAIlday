@@ -32,6 +32,8 @@ struct HGSSPartyCard<Sprite: View>: View {
     var isLead = false
     /// The slot chosen with SWITCH while the player picks where it goes.
     var isSwapSource = false
+    /// Shown in place of the HP numbers, like HGSS "ABLE"/"NOT ABLE" when a TM picks a Pokémon.
+    var note: String? = nil
     @ViewBuilder let sprite: () -> Sprite
     private var ratio: Double { min(1, max(0, Double(pokemon.hp) / Double(max(1, pokemon.maxHP)))) }
     var body: some View {
@@ -66,11 +68,17 @@ struct HGSSPartyCard<Sprite: View>: View {
                     HGSSPartyNumber(value: pokemon.progression.profile.level)
                 }.offset(x: 10, y: 68)
             }
-            HGSSPartyNumber(value: pokemon.hp)
-                .frame(width: 48, alignment: .trailing).offset(x: 112, y: 68)
-            HGSSPartyArtwork(name: "party-number-slash").frame(width: 16, height: 16)
-                .offset(x: 168, y: 68)
-            HGSSPartyNumber(value: pokemon.maxHP).offset(x: 184, y: 68)
+            if let note {
+                Text(note).font(HGSS.font(22)).hgssFit()
+                    .shadow(color: .black.opacity(0.65), radius: 0, x: 2, y: 2)
+                    .frame(width: 156, alignment: .trailing).offset(x: 92, y: 62)
+            } else {
+                HGSSPartyNumber(value: pokemon.hp)
+                    .frame(width: 48, alignment: .trailing).offset(x: 112, y: 68)
+                HGSSPartyArtwork(name: "party-number-slash").frame(width: 16, height: 16)
+                    .offset(x: 168, y: 68)
+                HGSSPartyNumber(value: pokemon.maxHP).offset(x: 184, y: 68)
+            }
             if pokemon.learning?.pending.isEmpty == false {
                 Text("!").font(HGSS.text()).foregroundStyle(.yellow).offset(x: 70, y: 4)
             }
@@ -90,7 +98,7 @@ struct HGSSPartyCard<Sprite: View>: View {
                 "pokemon": PokemonDisplayName.name(of: pokemon), "level": "\(pokemon.progression.profile.level)",
                 "hp": "\(pokemon.hp)", "maxHP": "\(pokemon.maxHP)",
                 "status": pokemon.hp <= 0 ? L10n.t("기절") : pokemon.status?.displayName ?? L10n.t("정상"),
-            ]) + (isActive ? L10n.t(", 대표 포켓몬") : "") + (isSwapSource ? L10n.t(", 이동할 포켓몬") : ""))
+            ]) + (isActive ? L10n.t(", 대표 포켓몬") : "") + (isSwapSource ? L10n.t(", 이동할 포켓몬") : "") + (note.map { ", " + $0 } ?? ""))
     }
 }
 

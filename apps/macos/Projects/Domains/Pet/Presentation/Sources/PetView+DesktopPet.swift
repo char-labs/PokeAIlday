@@ -50,7 +50,7 @@ extension PetView {
             DragGesture(minimumDistance: 5)
                 .exclusively(before: TapGesture().onEnded { toggleStatusByUser() })
         )
-        .pixelGamePanel(isPresented: $showsStatus, dualScreen: (usesBattleCanvas || usesStorageCanvas || usesTradeSequenceCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay,
+        .pixelGamePanel(isPresented: $showsStatus, dualScreen: (usesBattleCanvas || usesStorageCanvas || usesTradeSequenceCanvas || usesRelearnerCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay,
                         keepsWaitingPanelOpen: store.online == nil && destination == .battle && !showsMainMenu && !showsConnectionPanel
                             && !updateState.visible && !updateState.blocksGameplay && versionNoticeLines.isEmpty && evolutionPlayback == nil,
                         petPicture: petPicture) {
@@ -76,7 +76,7 @@ extension PetView {
                         .disabled(store.gameCommandInFlight || (store.online?.accountOperationInFlight == true))
                 }
             }
-            .frame(width: 512, height: (usesBattleCanvas || usesStorageCanvas || usesTradeSequenceCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay ? 768 : 384)
+            .frame(width: 512, height: (usesBattleCanvas || usesStorageCanvas || usesTradeSequenceCanvas || usesRelearnerCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay ? 768 : 384)
             .overlay { namingOverlay }
             // Rebuild the panel in the new language; navigation state above this view is kept.
             .id(LanguagePreference(storedValue: languagePreference).resolved())

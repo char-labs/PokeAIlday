@@ -96,7 +96,7 @@ extension PetView {
                         icon: { AnyView(menuIconView($0.name, size: 32)) }, onBack: { selectedRecoveryItem = nil },
                         onTeach: { store.teachMachine(item, pokemonID: $0, replacing: $1) })
                 } else {
-                    recoverySelection(item).frame(width: 512, height: 384)
+                    recoverySelection(item).frame(width: 512, height: usesRelearnerCanvas ? 768 : 384)
                 }
             } else if usesTrainerCanvas {
                 trainerCardContent.id(screenEntry)
