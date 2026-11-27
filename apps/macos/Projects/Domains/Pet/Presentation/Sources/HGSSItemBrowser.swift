@@ -39,6 +39,8 @@ struct HGSSItemBrowser: View {
     @State private var confirmYes = true
     @State private var selectedID: InventoryItem?
     @State private var returnSelected = false
+    /// Bag only: the arrows leave the grid upward to the pocket icons and downward to the page arrows.
+    @State private var bagFocus = BagFocus.grid
     @State var showsAction = false
     @State private var dismissNotice: String?
     @State private var purchaseCompleted = false
@@ -117,6 +119,7 @@ struct HGSSItemBrowser: View {
                         pocketTab(pocket)
                     }
                     .buttonStyle(.plain)
+                    .overlay { if bagFocus == .pockets && category == pocket { focusFrame } }
                     .accessibilityLabel(L10n.t("{pocket} 포켓", ["pocket": pocket.displayName]))
                     .accessibilityAddTraits(category == pocket ? .isSelected : [])
                 }
@@ -145,11 +148,14 @@ struct HGSSItemBrowser: View {
             Spacer().frame(height: showsBagInspector ? rowGap : HGSS.ds(8))
 
             HStack(spacing: 16) {
-                Button { changePage(-1) } label: { HGSSPageArrow(pointsRight: false) }
-                    .disabled(currentPage == 0).accessibilityLabel(L10n.t("이전 페이지"))
-                Text("\(currentPage + 1) / \(pageCount)").hgssDialogue(ink: .white, compact: true)
-                Button { changePage(1) } label: { HGSSPageArrow(pointsRight: true) }
-                    .disabled(currentPage + 1 == pageCount).accessibilityLabel(L10n.t("다음 페이지"))
+                HStack(spacing: 16) {
+                    Button { changePage(-1) } label: { HGSSPageArrow(pointsRight: false) }
+                        .disabled(currentPage == 0).accessibilityLabel(L10n.t("이전 페이지"))
+                    Text("\(currentPage + 1) / \(pageCount)").hgssDialogue(ink: .white, compact: true)
+                    Button { changePage(1) } label: { HGSSPageArrow(pointsRight: true) }
+                        .disabled(currentPage + 1 == pageCount).accessibilityLabel(L10n.t("다음 페이지"))
+                }
+                .overlay { if bagFocus == .pages && !returnSelected { focusFrame.padding(-4) } }
                 Spacer()
                 Button(L10n.t("돌아가기"), action: onCancel)
                     .buttonStyle(HGSSButtonStyle(selected: returnSelected))
@@ -249,7 +255,7 @@ struct HGSSItemBrowser: View {
     }
 
     private func open(_ entry: Entry) {
-        returnSelected = false
+        returnSelected = false; bagFocus = .grid
         selectedID = entry.id
         dismissNotice = notice; purchaseCompleted = false; showsAction = true
         actionNavigation.reset(hasAction: true)
@@ -396,13 +402,10 @@ struct HGSSItemBrowser: View {
         switch key {
         case .confirm:
             if returnSelected { onCancel() }
+            else if money == nil, bagFocus != .grid { break }
             else if selected != nil { showsAction = true; actionNavigation.reset(hasAction: true) }
         case .up, .down, .left, .right, .number:
-            if money != nil { moveShopSelection(key) }
-            else if key == .left || key == .right { return changePocket(backwards: key == .left) }
-            else if let index = visible.firstIndex(where: { $0.id == selected?.id }) {
-                selectedID = visible[GameListNavigation.move(key, index: index, selectable: Array(visible.indices))].id
-            }
+            if money != nil { moveShopSelection(key) } else { moveBagSelection(key) }
         case .previousPage: changePage(-1)
         case .nextPage: changePage(1)
         case .pocket(let backwards):
@@ -410,6 +413,60 @@ struct HGSSItemBrowser: View {
         default: return false
         }
         return true
+    }
+
+    /// Bag arrows: ← → walk the two columns and turn the page at the edges; ↑ from the top row reaches the pocket
+    /// icons (← → change pocket), ↓ from the bottom row the page arrows (← → change page, then RETURN).
+    private func moveBagSelection(_ key: GameKey) {
+        if case .number(let number) = key {
+            guard visible.indices.contains(number - 1) else { return }
+            selectedID = visible[number - 1].id; bagFocus = .grid; returnSelected = false
+            return
+        }
+        if returnSelected {
+            switch key {
+            case .left: returnSelected = false; bagFocus = .pages
+            case .up: returnSelected = false; bagFocus = visible.isEmpty ? .pockets : .grid
+            default: break
+            }
+            return
+        }
+        switch bagFocus {
+        case .pockets:
+            switch key {
+            case .left, .right: _ = changePocket(backwards: key == .left)
+            case .down: bagFocus = visible.isEmpty ? .pages : .grid
+            default: break
+            }
+        case .pages:
+            switch key {
+            case .left: changePage(-1)
+            case .right: if currentPage + 1 < pageCount { changePage(1) } else { returnSelected = true }
+            case .down: returnSelected = true
+            case .up: bagFocus = visible.isEmpty ? .pockets : .grid
+            default: break
+            }
+        case .grid:
+            guard let index = visible.firstIndex(where: { $0.id == selected?.id }) else {
+                if key == .up { bagFocus = .pockets } else if key == .down { bagFocus = .pages }
+                return
+            }
+            switch key {
+            case .up where index < 2: bagFocus = .pockets
+            case .down where !visible.indices.contains(index + 2): bagFocus = .pages
+            case .left where index.isMultiple(of: 2): changePage(-1)
+            case .right where !index.isMultiple(of: 2): changePage(1)
+            default: selectedID = visible[GameGridNavigation.move(key, index: index, count: visible.count)].id
+            }
+        }
+    }
+
+    private var focusFrame: some View {
+        ZStack {
+            HGSSFrame().stroke(HGSS.selection, lineWidth: 4)
+            HGSSFrame().stroke(.white, lineWidth: 1).padding(3)
+        }
+        .allowsHitTesting(false)
     }
 
     private func moveShopSelection(_ key: GameKey) {
@@ -434,7 +491,7 @@ struct HGSSItemBrowser: View {
     }
 
     private func slot(_ entry: Entry) -> some View {
-        let isSelected = !returnSelected && selected?.id == entry.id
+        let isSelected = !returnSelected && (money != nil || bagFocus == .grid) && selected?.id == entry.id
         let typeLabel = entry.item.technicalMachineType.flatMap { PokemonTypeName.name(for: $0) }
         let accessibilityDescription = [entry.item.displayName, typeLabel, entry.detail].compactMap { $0 }.joined(separator: ", ")
         return Button { open(entry) } label: {
@@ -838,3 +895,5 @@ private extension InventoryCategory {
         }
     }
 }
+
+private enum BagFocus { case grid, pockets, pages }
