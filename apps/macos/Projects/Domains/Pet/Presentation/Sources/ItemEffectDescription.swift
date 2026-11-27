@@ -2,7 +2,10 @@ import PetDomain
 
 extension InventoryItem {
     var effectDescription: String {
-        gameDescription ?? localizedEffectDescription
+        let description = gameDescription ?? localizedEffectDescription
+        // The original text only describes the scale; this app opens the move relearner from the bag.
+        guard self == .heartScale else { return description }
+        return description + " " + L10n.t("포켓몬에게 사용하면 잊은 기술이나 지금 레벨까지 배울 수 있었던 기술을 1개 떠올린다.")
     }
 
     var shopUsageDescription: String {

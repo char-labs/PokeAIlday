@@ -179,6 +179,12 @@ struct HGSSVisualAuditTests {
             entries: medicine, money: nil, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
             showsBagInspector: true)
         try render(browser.environment(\.hgssAssetBundle, bundle), name: "bag-original-medicine-pocket")
+        let scale = HGSSItemBrowser(categories: InventoryCategory.bagPockets + [.items], category: .constant(.items),
+            entries: [.init(item: .heartScale, detail: "×10", explanation: InventoryItem.heartScale.effectDescription,
+                            actionTitle: L10n.t("사용한다"), canAct: true)],
+            money: nil, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
+            showsBagInspector: true, showsAction: true)
+        try render(scale.environment(\.hgssAssetBundle, bundle), name: "bag-original-items-pocket-heart-scale")
     }
 
     @Test func machineDescriptionOnlyAppearsInTheOpenedDetail() throws {

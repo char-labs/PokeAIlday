@@ -558,6 +558,7 @@
  "{pokemon|은/는} {move|을/를} 떠올리고 싶다!": "{pokemon} wants to remember the move {move}.",
  "{item|을/를} 손에 넣었다!": "You obtained a {item}!",
  "매우 드문 하트 모양의 예쁜 비늘. 무지개색으로 희미하게 빛난다.": "A pretty, heart-shaped scale that is extremely rare. It glows faintly in the colors of the rainbow.",
+ "포켓몬에게 사용하면 잊은 기술이나 지금 레벨까지 배울 수 있었던 기술을 1개 떠올린다.": "Use it on a Pokémon to remember one move it forgot or could have learned by now.",
  "{item|으로/로} 특정 포켓몬을 진화시킨다.": "Use a {item} to evolve certain Pokémon.",
  "진화 완료": "Evolution complete",
  "진화 후 특성은 {ability}예요.": "New Ability: {ability}",
