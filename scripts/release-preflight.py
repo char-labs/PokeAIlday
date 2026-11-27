@@ -25,10 +25,15 @@ def git(root: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True).stdout.strip()
 
 
+def is_repository_file(name: str) -> bool:
+    """The asset repository's own guide and GitHub templates are not artwork (same rule in prepare-private-assets.py)."""
+    return name == "CONTRIBUTING.md" or name.startswith(".github/")
+
+
 def stale_assets(root: Path, files: List[str]) -> List[str]:
     """Pinned artwork files whose restored copy is missing or differs (make private-assets refuses to overwrite)."""
-    return [name for name in files
-            if not (root / name).is_file() or (root / name).read_bytes() != (root / ASSETS / name).read_bytes()]
+    return [name for name in files if not is_repository_file(name) and (
+            not (root / name).is_file() or (root / name).read_bytes() != (root / ASSETS / name).read_bytes())]
 
 
 def updates_disabled(root: Path) -> bool:

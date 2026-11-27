@@ -42,6 +42,12 @@ class PreflightTests(unittest.TestCase):
         self.write("art/a.png", "old")
         self.assertEqual(preflight.stale_assets(self.root, ["art/a.png"]), ["art/a.png"])
 
+    def test_ignores_asset_repository_guide_and_templates(self):
+        self.write("private-assets/CONTRIBUTING.md", "assets guide")
+        self.write("CONTRIBUTING.md", "main guide")
+        files = ["art/a.png", "CONTRIBUTING.md", ".github/CODEOWNERS"]
+        self.assertEqual(preflight.stale_assets(self.root, files), [])
+
     def test_flags_missing_asset_copy(self):
         (self.root / "art/a.png").unlink()
         self.assertEqual(preflight.stale_assets(self.root, ["art/a.png"]), ["art/a.png"])

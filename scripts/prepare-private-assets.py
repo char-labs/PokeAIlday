@@ -37,6 +37,9 @@ def main():
     pending = []
     for name in filter(None, git("ls-files", "-z").decode().split("\0")):
         path = Path(name)
+        # The asset repository's own guide and GitHub templates stay there (same rule in release-preflight.py).
+        if name == "CONTRIBUTING.md" or name.startswith(".github/"):
+            continue
         source, target = MODULE / path, ROOT / path
         if not managed(path) or source.resolve() != source or not source.is_file() or target.resolve() != target:
             raise ValueError(f"Unexpected private asset path: {path}")
