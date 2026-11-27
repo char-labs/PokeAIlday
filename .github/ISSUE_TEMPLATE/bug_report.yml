@@ -48,7 +48,9 @@ body:
     id: evidence
     attributes:
       label: 스크린샷·로그
-      description: 개인정보를 지운 뒤 붙여 주세요.
+      description: 문제가 보이는 화면을 붙여 주세요. 화면에 드러나지 않는 문제면 그렇다고 적고 로그를 붙여 주세요. 개인정보는 지운 뒤 붙여요.
+    validations:
+      required: true
   - type: checkboxes
     id: contribute
     attributes:
