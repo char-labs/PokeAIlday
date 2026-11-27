@@ -82,17 +82,7 @@ extension PetView {
             return true
         }
         guard selectedRecoveryItem == nil, !showsPartySummary else { return false }
-        if destination == .badges {
-            switch key {
-            case .up, .down, .left, .right:
-                // Four badges a row, then the boss/complete card (slot 8) under them.
-                let slots = HGSSGymChallengeView.selectableSlots(for: store.game)
-                let current = HGSSGymChallengeView.slot(badgeSelection, game: store.game)
-                badgeSelection = GameGridNavigation.move(key, index: current, count: 9, columns: 4, selectable: slots)
-                return true
-            default: return false
-            }
-        }
+        if destination == .badges { return badgeCaseContent.handle(key) }
         if destination == .account, store.online == nil { return handleSettingsKey(key) }
         if destination == .party {
             let members = Array(store.game.pokemon.prefix(store.rosterMaximumPokemonCount))

@@ -54,6 +54,100 @@ struct GymBadgeCaseVisualTests {
         #expect(GameGridNavigation.move(.down, index: 5, count: 9, columns: 4, selectable: all) == 8)
     }
 
+    @Test func arrowsReachChallengeAndBackWithTwoBadges() {
+        var game = TrainerGame()
+        game.chooseStarter("Bulbasaur")
+        for badge in GymBadge.allCases.prefix(2) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        var focus = BadgeCaseFocus.badges
+        var selection: Int?
+        var battles: [GymBadge] = []
+        var returns = 0
+        func press(_ key: GameKey) {
+            let screen = HGSSGymChallengeView(game: game, signedIn: true, busy: false, selection: selection,
+                focus: focus, onSelect: { selection = $0 }, onFocus: { focus = $0 }, onBack: { returns += 1 },
+                onStart: { battles.append($0) })
+            #expect(screen.handle(key))
+        }
+        press(.left)
+        #expect(selection == 1)
+        press(.down) // Already beaten, no rematch yet.
+        #expect(focus == .back)
+        press(.up)
+        press(.right)
+        #expect(selection == 2 && focus == .badges)
+        press(.down)
+        #expect(focus == .challenge)
+        press(.down)
+        #expect(focus == .back)
+        press(.confirm)
+        #expect(returns == 1 && battles.isEmpty)
+        press(.up)
+        press(.confirm)
+        #expect(battles == [GymBadge.allCases[2]] && returns == 1)
+    }
+
+    @Test func bossAndRematchRespectAvailabilityOnEnter() throws {
+        var game = TrainerGame()
+        game.chooseStarter("Bulbasaur")
+        for badge in GymBadge.allCases { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        let saturday = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 28, hour: 20)))
+        let monday = try #require(Calendar.current.date(byAdding: .day, value: 2, to: saturday))
+        var rematches: [GymBadge] = []
+        var bosses: [SpecialTrainer] = []
+        var nextFocus: BadgeCaseFocus?
+        var screen = HGSSGymChallengeView(game: game, signedIn: true, busy: false, focus: .challenge,
+            onFocus: { nextFocus = $0 }, onStartTrainer: { bosses.append($0) }, onRematch: { rematches.append($0) },
+            now: saturday, onStart: { _ in Issue.record("Unexpected first-time gym battle") })
+        let boss = try #require(game.nextSpecialTrainer)
+        #expect(screen.handle(.confirm))
+        #expect(bosses == [boss])
+        screen.selection = 0
+        screen.focus = .badges
+        #expect(screen.handle(.down))
+        #expect(nextFocus == .challenge)
+        screen.focus = .challenge
+        #expect(screen.handle(.confirm))
+        #expect(rematches == [.boulder])
+        screen.now = monday
+        #expect(screen.handle(.confirm))
+        screen = HGSSGymChallengeView(game: game, signedIn: true, busy: true, selection: 0, focus: .challenge,
+            onFocus: { nextFocus = $0 }, onRematch: { rematches.append($0) }, now: saturday,
+            onStart: { _ in Issue.record("Busy gym started") })
+        #expect(screen.handle(.confirm))
+        screen.focus = .badges
+        #expect(screen.handle(.confirm))
+        #expect(nextFocus == .back && rematches == [.boulder])
+    }
+
+    @Test func onlyTheFocusedButtonUsesTheCoralFill() throws {
+        var game = TrainerGame()
+        game.chooseStarter("Bulbasaur")
+        for badge in GymBadge.allCases.prefix(2) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("poke-badge-case-frames", isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        for focus in [BadgeCaseFocus.badges, .challenge, .back] {
+            let panel = VStack(spacing: 6) {
+                HGSSGymChallengeView(game: game, signedIn: true, busy: false, focus: focus, onStart: { _ in })
+                HGSSPromptBar(text: L10n.t("배지를 모아 보세요."), backSelected: focus == .back, onBack: {})
+            }
+            .padding(8).frame(width: 492).background(HGSS.aqua)
+            .environment(\.hgssAssetBundle, Bundle(for: Anchor.self))
+            let renderer = ImageRenderer(content: panel)
+            renderer.scale = 1
+            let image = try #require(renderer.cgImage)
+            let pixels = PixelMeasure(image)
+            let coralRows = pixels.rows(inColumns: 458..<475) {
+                $0.redComponent > 0.8 && $0.greenComponent < 0.58 && $0.blueComponent < 0.55
+            }
+            // The two controls are right-aligned; their fills must appear in only the selected row.
+            let footerStart = pixels.height - 8 - Int(HGSS.Metrics.buttonHeight)
+            #expect(coralRows.contains(where: { $0 < footerStart }) == (focus == .challenge))
+            #expect(coralRows.contains(where: { $0 >= footerStart }) == (focus == .back))
+            try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+                .write(to: output.appendingPathComponent("focus-\(focus).png"))
+        }
+    }
+
     @Test func beatenLeaderCardShowsTheRematchScheduleAndOpensOnTime() throws {
         let bundle = Bundle(for: Anchor.self)
         var game = TrainerGame()

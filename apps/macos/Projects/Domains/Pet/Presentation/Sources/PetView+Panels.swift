@@ -259,12 +259,12 @@ extension PetView {
         .background(HGSS.paper)
     }
 
-    var badgeCaseContent: some View {
+    var badgeCaseContent: HGSSGymChallengeView {
         HGSSGymChallengeView(game: store.game, signedIn: store.online == nil || (store.online?.isSignedIn == true),
             busy: store.gameCommandInFlight || (store.online?.hasSyncConflict == true) || store.online?.pvpBattle?.isActive == true,
             feedback: store.battleFeedback,
-            selection: badgeSelection,
-            onSelect: { badgeSelection = $0 },
+            selection: badgeSelection, focus: badgeFocus,
+            onSelect: { badgeSelection = $0 }, onFocus: { badgeFocus = $0 }, onBack: openMainMenu,
             onStartTrainer: { trainer in
                 battleMenu = "main"; battleCursor = 0
                 destination = .battle

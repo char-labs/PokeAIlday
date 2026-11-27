@@ -2,6 +2,8 @@ import AppKit
 import PetDomain
 import SwiftUI
 
+enum BadgeCaseFocus { case badges, challenge, back }
+
 /// The badge case shows collection progress in a velvet case and the one sequential challenge below it.
 struct HGSSGymChallengeView: View {
     let game: TrainerGame
@@ -10,7 +12,10 @@ struct HGSSGymChallengeView: View {
     var feedback: String?
     /// The keyboard-selected slot (see `slot`); nil follows the current challenge.
     var selection: Int? = nil
+    var focus: BadgeCaseFocus = .badges
     var onSelect: (Int) -> Void = { _ in }
+    var onFocus: (BadgeCaseFocus) -> Void = { _ in }
+    var onBack: () -> Void = {}
     var onStartTrainer: (SpecialTrainer) -> Void = { _ in }
     var onRematch: (GymBadge) -> Void = { _ in }
     /// The moment the rematch schedule is checked against; the domain checks again when the battle starts.
@@ -36,25 +41,77 @@ struct HGSSGymChallengeView: View {
         return slots.last ?? 0
     }
 
+    private var challengeAction: (() -> Void)? {
+        if slot < tier {
+            let badge = GymBadge.allCases[slot]
+            guard game.canRematch(badge, at: now) else { return nil }
+            return { onRematch(badge) }
+        }
+        if let next { return { onStart(next) } }
+        if let trainer = game.nextSpecialTrainer { return { onStartTrainer(trainer) } }
+        return nil
+    }
+
+    private var challengeEnabled: Bool { canChallenge && challengeAction != nil }
+
+    private func startChallenge() {
+        guard canChallenge else { return }
+        challengeAction?()
+    }
+
+    func handle(_ key: GameKey) -> Bool {
+        let actionFocus: BadgeCaseFocus = challengeEnabled ? .challenge : .back
+        switch (focus, key) {
+        case (.badges, .down) where challengeEnabled:
+            onFocus(.challenge)
+        case (.badges, .up), (.badges, .down), (.badges, .left), (.badges, .right):
+            let selectable = Self.selectableSlots(for: game)
+            let slots = key == .left || key == .right ? selectable.filter { $0 / 4 == slot / 4 } : selectable
+            let target = GameGridNavigation.move(key, index: slot, count: 9, columns: 4, selectable: slots)
+            if target != slot { onSelect(target) }
+            else if key == .down { onFocus(actionFocus) }
+        case (.badges, .confirm): onFocus(actionFocus)
+        case (.challenge, .up), (.challenge, .left): onFocus(.badges)
+        case (.challenge, .down), (.challenge, .right): onFocus(.back)
+        case (.challenge, .confirm): startChallenge()
+        case (.back, .up), (.back, .left): onFocus(actionFocus == .challenge ? .challenge : .badges)
+        case (.back, .down), (.back, .right): break
+        case (.back, .confirm): onBack()
+        default: return false
+        }
+        return true
+    }
+
     var body: some View {
         // Tight enough that the leader card and its bottom border fit the panel without scrolling.
         VStack(alignment: .leading, spacing: 4) {
             header
             badgeCase
-            if slot < tier {
-                leaderCard(GymBadge.allCases[slot], cleared: true)
-            } else if let next {
-                leaderCard(next, cleared: false)
-            } else if let trainer = game.nextSpecialTrainer {
-                trainerCard(trainer)
-            } else {
-                completeCard
+            Group {
+                if slot < tier {
+                    leaderCard(GymBadge.allCases[slot], cleared: true)
+                } else if let next {
+                    leaderCard(next, cleared: false)
+                } else if let trainer = game.nextSpecialTrainer {
+                    trainerCard(trainer)
+                } else {
+                    completeCard
+                }
+            }
+            .overlay {
+                if slot == 8 && focus == .badges {
+                    HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.ballGold, lineWidth: 2)
+                        .allowsHitTesting(false)
+                }
             }
             if let feedback, !feedback.isEmpty { Text(feedback).font(HGSS.font(14)).foregroundStyle(HGSS.ink) }
             if game.earnedGymBadges.count > tier {
                 Text(L10n.t("이전 배지 기록 보관 중")).font(HGSS.font(12)).foregroundStyle(HGSS.ink)
                     .help(L10n.t("이전 로컬 배지 기록은 보존되며 서버 체육관 승리로 해금 진행을 확인합니다."))
             }
+        }
+        .onChange(of: challengeEnabled) { _, enabled in
+            if !enabled && focus == .challenge { onFocus(.back) }
         }
         .accessibilityElement(children: .contain)
     }
@@ -94,7 +151,7 @@ struct HGSSGymChallengeView: View {
     private func badgeSlot(_ badge: GymBadge, index: Int, blinkOn: Bool) -> some View {
         let earned = index < tier
         let upcoming = index == tier
-        let selected = index == slot
+        let selected = focus == .badges && index == slot
         let state = earned ? L10n.t("획득") : upcoming ? L10n.t("도전 가능") : L10n.t("잠김, 앞선 관장 승리 필요")
         return VStack(spacing: 3) {
             ZStack {
@@ -117,8 +174,9 @@ struct HGSSGymChallengeView: View {
         }
         .frame(maxWidth: .infinity, minHeight: 48)
         .contentShape(Rectangle())
-        .onTapGesture { if earned || upcoming { onSelect(index) } }
+        .onTapGesture { if earned || upcoming { onSelect(index); onFocus(.badges) } }
         .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityLabel("\(badge.displayName), \(badge.leaderName), \(state)")
         .help("\(badge.displayName) · \(badge.leaderName) · \(state)")
     }
@@ -141,7 +199,7 @@ struct HGSSGymChallengeView: View {
         let members = rematch ? GymRematch.members(for: badge) : party.members
         // The leader's representative: the highest level, the later one on a tie (the ace usually comes last).
         let top = members.map(\.level).max()
-        let open = rematch && game.canRematch(badge, at: now)
+        let open = rematch && challengeAction != nil
         let caption = !cleared ? L10n.t("다음 관장")
             : !rematch ? L10n.t("이긴 관장")
             : open ? L10n.t("지금 재대결할 수 있어요")
@@ -153,7 +211,7 @@ struct HGSSGymChallengeView: View {
             caption: caption, title: "\(badge.leaderName) · \(party.city)",
             count: members.count, ace: members.last { $0.level == top },
             prize: L10n.t("상금 ¥{prize}", ["prize": "\(prize)"]), stake: badge,
-            cleared: cleared, rematchParty: rematch, rematch: open ? { onRematch(badge) } : nil) { onStart(badge) }
+            cleared: cleared, rematchParty: rematch)
         return opponentCard(opponent)
     }
 
@@ -172,7 +230,7 @@ struct HGSSGymChallengeView: View {
             portrait: Self.trimmed("boss-\(trainer.rawValue)") { HGSSGymLeaderArtwork.image("gym-front-\(trainer.rawValue)-0", bundle: assetBundle) },
             silhouette: !known,
             name: name, portraitLabel: name, caption: L10n.t("보스"), title: name,
-            count: trainer.partySize, ace: nil, prize: nil, stake: nil) { onStartTrainer(trainer) }
+            count: trainer.partySize, ace: nil, prize: nil, stake: nil)
         return opponentCard(opponent)
     }
 
@@ -187,9 +245,6 @@ struct HGSSGymChallengeView: View {
         var cleared = false
         /// The card shows the stronger rematch party, so its ace line says so.
         var rematchParty = false
-        /// Set while a beaten leader's rematch is open.
-        var rematch: (() -> Void)? = nil
-        let start: () -> Void
     }
 
     private func opponentCard(_ opponent: Opponent) -> some View {
@@ -251,22 +306,16 @@ struct HGSSGymChallengeView: View {
                     Text(prize).font(HGSS.font(12)).monospacedDigit().foregroundStyle(HGSS.ink).fixedSize()
                 }
                 Spacer(minLength: 0)
-                if let rematch = opponent.rematch {
-                    Button(L10n.t("재대결"), action: rematch)
-                        .buttonStyle(HGSSButtonStyle(selected: true))
-                        .fixedSize()
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(!canChallenge)
-                        .accessibilityLabel(L10n.t("{leaderName}에게 재대결", ["leaderName": opponent.name]))
-                } else if opponent.cleared {
+                if opponent.cleared && challengeAction == nil {
                     Text(L10n.t("승리")).font(HGSS.font(16, bold: true)).foregroundStyle(HGSS.ballGold).fixedSize()
                 } else {
-                    Button(L10n.t("도전"), action: opponent.start)
-                        .buttonStyle(HGSSButtonStyle(selected: true))
+                    Button(opponent.cleared ? L10n.t("재대결") : L10n.t("도전"), action: startChallenge)
+                        .buttonStyle(HGSSButtonStyle(selected: focus == .challenge && canChallenge))
                         .fixedSize()
-                        .keyboardShortcut(.defaultAction)
                         .disabled(!canChallenge)
-                        .accessibilityLabel(L10n.t("{leaderName}에게 도전", ["leaderName": opponent.name]))
+                        .accessibilityLabel(opponent.cleared
+                            ? L10n.t("{leaderName}에게 재대결", ["leaderName": opponent.name])
+                            : L10n.t("{leaderName}에게 도전", ["leaderName": opponent.name]))
                 }
             }
         }
@@ -276,7 +325,7 @@ struct HGSSGymChallengeView: View {
     /// Shows why the button is disabled, otherwise the leader's representative Pokémon, in coral when the
     /// player's lead is below it. A boss shows neither its representative nor a comparison.
     @ViewBuilder private func aceSummary(_ opponent: Opponent) -> some View {
-        let challengeable = !opponent.cleared || opponent.rematch != nil
+        let challengeable = challengeAction != nil
         if challengeable, !canChallenge {
             Text(challengeHint).font(HGSS.font(12)).foregroundStyle(HGSS.coral)
         } else if let ace = opponent.ace {

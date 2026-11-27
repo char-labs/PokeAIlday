@@ -60,7 +60,7 @@ extension PetView {
                 HGSSMenuHeading(title: menuTitle(showsMainMenu ? PopoverDestination.menuOrder[menuCursor] : destination),
                                 icon: showsMainMenu ? PopoverDestination.menuOrder[menuCursor].icon : destination.icon)
                 Spacer()
-                if !showsMainMenu {
+                if !showsMainMenu && destination != .badges {
                     Button(L10n.t("메뉴")) { showsMainMenu = true }
                         .buttonStyle(HGSSButtonStyle(minimumHeight: HGSS.Metrics.menuButtonHeight))
                 }
@@ -131,7 +131,7 @@ extension PetView {
                         case .battle: battleContent
                         case .bag: bagContent
                         case .store: storeContent
-                        case .badges: badgeCaseContent
+                        case .badges: badgeCaseContent.onAppear { badgeSelection = nil; badgeFocus = .badges }
                         case .storage: Text(popoverPrompt).padding(12)
                         case .trainerCard, .trade: Text(popoverPrompt).padding(12)
                         case .account:
@@ -153,11 +153,13 @@ extension PetView {
             }
             }
             if selectedRecoveryItem == nil && !usesItemCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas && !usesTrainerCanvas && !usesStorageCanvas {
-            HGSSPromptBar(text: popoverPrompt, backSelected: usesPartyCanvas && partyBackSelected,
+            HGSSPromptBar(text: popoverPrompt, backSelected: (usesPartyCanvas && partyBackSelected) ||
+                (!showsMainMenu && destination == .badges && badgeFocus == .back),
                 buttonHeight: showsMainMenu ? HGSS.Metrics.menuButtonHeight : HGSS.Metrics.buttonHeight) {
                     if selectedRecoveryItem != nil { selectedRecoveryItem = nil }
                     else if showsPartySummary { showsPartySummary = false }
                     else if partyMenuID != nil || partySwapSourceID != nil { if !partySwapping { closePartyFlow() } }
+                    else if destination == .badges { openMainMenu() }
                     else { showsMainMenu = true }
             }
             .padding(4)

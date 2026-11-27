@@ -24,3 +24,7 @@ Status: Implemented; 실제 앱 화면 확인 남음 — 2026-11-15 사용자 �
 - `GymBattlePresentationTests.nextGymCaseAndForcedSwitchFitTheirExistingSurfaces`: 492×294로 0개·3개·8개 상태를 렌더링한다. `GymBadgeCaseVisualTests`는 0·1·4·7·8개와 도전 불가 상태가 이 높이를 넘지 않는지 확인한다(`docs/generated/hgss-audit/gym-next-brock.png`, `gym-next-surge.png`, `gym-case-complete.png`).
 - `MainMenuAttentionTests`: 새 안내 문구.
 - 남은 확인: 실제 앱 패널에서의 스크롤 없음, 깜빡임, 키보드 Enter 도전.
+
+## 2026-11-27 배지 화면 조작
+
+사용자 요청에 따라 상단 메뉴 버튼을 없애고 하단 돌아가기로 메인 메뉴를 연다. 방향키로 열린 배지를 탐색하고 현재 상대에게 도전할 수 있으면 아래 방향키로 도전 또는 재대결, 이어서 돌아가기를 선택한다. 진행할 수 없는 대결은 건너뛴다. 배지에서 Enter를 누르면 해당 카드의 버튼으로 바로 이동하고, 버튼에서 Enter를 눌러 실행한다. 한 번에 한 곳에만 선택 표시를 둔다.

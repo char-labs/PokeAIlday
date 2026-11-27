@@ -131,6 +131,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var settingsCursor = 0
     /// The badge case slot under the arrow keys; nil follows the current challenge.
     @State var badgeSelection: Int?
+    @State var badgeFocus = BadgeCaseFocus.badges
     /// HGSS party flow: context menu for one Pokémon, then SWITCH target selection and its slide animation.
     @State var partyMenuID: UUID?
     @State var partyMenuCursor = 0
@@ -374,7 +375,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             notificationLearningTarget = learner.id
         }
         menuCursor = PopoverDestination.menuOrder.firstIndex(of: target) ?? 0
-        if target == .badges { badgeSelection = nil }
+        if target == .badges { badgeSelection = nil; badgeFocus = .badges }
         selectedRecoveryItem = nil
         showsPartySummary = false
         partyBackSelected = false
