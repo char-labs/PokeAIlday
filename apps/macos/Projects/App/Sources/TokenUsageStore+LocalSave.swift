@@ -154,7 +154,7 @@ extension TokenUsageStore {
         panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            let restored = try localSave.decodeBackup(Data(contentsOf: url)).game
+            let restored = try localSave.decodeBackup(at: url).game
             let baseline = reader.readAgentActivity().confirmedTokens
             try localSave.restore(restored)
             appliedAgentTokens = baseline

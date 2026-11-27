@@ -95,6 +95,18 @@ struct PokemonStorageTests {
         #expect(game.storage.isFull && !game.canStoreCapture)
     }
 
+    @Test func schemaOneRejectsDamagedBoxesBeforeMovingThePartyOverflow() throws {
+        let legacy = try game(party: 7, pending: true)
+        var root = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(LocalGameSaveStore.Snapshot(game: legacy))) as? [String: Any])
+        var payload = try #require(root["game"] as? [String: Any])
+        payload["storage"] = ["currentBox": 0, "boxes": []] as [String: Any]
+        root["game"] = payload
+        root["schemaVersion"] = 1
+        let data = try JSONSerialization.data(withJSONObject: root)
+        let store = LocalGameSaveStore(url: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        #expect(throws: LocalGameSaveStore.Failure.invalidGame) { try store.decode(data) }
+    }
+
     @Test func schemaOneSavesMoveThePendingCaptureAndOverflowIntoBoxOne() throws {
         let legacy = try game(party: 8, pending: true)
         let overflow = legacy.pokemon[6...].map(\.id) + [try #require(legacy.pendingCapturedPokemon).id]

@@ -34,6 +34,22 @@ struct LocalSaveSealingTests {
         return Data(bytes)
     }
 
+    @Test func pickerChecksFileSizeAndEnvelopeBeforeImport() throws {
+        let (store, directory) = temporaryStore()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("backup")
+        let game = starterGame()
+        try store.encode(game).write(to: file)
+        #expect(try store.decodeBackup(at: file).game == game)
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.truncate(atOffset: UInt64(LocalGameSaveStore.maximumBackupBytes + 1))
+        try handle.close()
+        #expect(throws: LocalSaveCipher.Failure.malformed) { try store.decodeBackup(at: file) }
+        try Data(repeating: 0, count: 128).write(to: file)
+        #expect(throws: LocalSaveCipher.Failure.malformed) { try store.decodeBackup(at: file) }
+    }
+
     @Test func sealedSaveRoundTripsWithoutReadableGameFields() throws {
         let (store, directory) = temporaryStore()
         defer { try? FileManager.default.removeItem(at: directory) }

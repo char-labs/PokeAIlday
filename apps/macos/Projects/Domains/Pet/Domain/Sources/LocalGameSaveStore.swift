@@ -44,6 +44,31 @@ public struct LocalGameSaveStore: Sendable {
         return try validate(open(data))
     }
 
+    /// Bound the picker input before reading the ciphertext, even when the file grows during the read.
+    static let maximumBackupBytes = 64 * 1024 * 1024
+
+    public func decodeBackup(at url: URL) throws -> Snapshot {
+        let fd = Darwin.open(url.path, O_RDONLY | O_CLOEXEC | O_NONBLOCK)
+        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
+              info.st_size >= LocalSaveCipher.headerLength + LocalSaveCipher.tagLength,
+              info.st_size <= Self.maximumBackupBytes else { throw LocalSaveCipher.Failure.malformed }
+        let size = Int(info.st_size)
+        guard let prefix = try handle.read(upToCount: LocalSaveCipher.magic.count),
+              LocalSaveCipher.isEnvelope(prefix) else { throw LocalSaveCipher.Failure.malformed }
+        var data = prefix
+        while data.count < size {
+            guard let chunk = try handle.read(upToCount: min(256 * 1024, size - data.count)), !chunk.isEmpty
+            else { throw LocalSaveCipher.Failure.malformed }
+            data.append(chunk)
+        }
+        if let extra = try handle.read(upToCount: 1), !extra.isEmpty { throw LocalSaveCipher.Failure.malformed }
+        return try decodeBackup(data)
+    }
+
     public func encode(_ game: TrainerGame) throws -> Data {
         let plaintext = try JSONEncoder().encode(Snapshot(game: game))
         _ = try validate(plaintext)
@@ -63,7 +88,13 @@ public struct LocalGameSaveStore: Sendable {
         guard (1...Snapshot.currentVersion).contains(version) else { throw Failure.unsupportedVersion(version) }
         let decoded = try JSONDecoder().decode(Snapshot.self, from: data)
         var game = clampingLegacyInventory ? decoded.game.clampingLegacyInventory() : decoded.game
-        if version == 1 { game.migrateIntoStorage() }
+        if version == 1 {
+            guard game.storage.isWellFormed else { throw Failure.invalidGame }
+            let incoming = max(0, game.pokemon.count - TrainerGame.maximumPokemonCount) + (game.pendingCapturedPokemon == nil ? 0 : 1)
+            let available = game.storage.boxes.reduce(0) { $0 + PokemonStorage.slotsPerBox - $1.count }
+            guard incoming <= available else { throw Failure.invalidGame }
+            game.migrateIntoStorage()
+        }
         let snapshot = version == 1 || clampingLegacyInventory ? Snapshot(game: game) : decoded
         guard !snapshot.game.serverAuthority, snapshot.game.activitySyncVersion == 0 else { throw Failure.onlineSave }
         guard Self.isLegal(snapshot.game) else { throw Failure.invalidGame }
