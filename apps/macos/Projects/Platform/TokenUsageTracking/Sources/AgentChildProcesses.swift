@@ -35,20 +35,25 @@ extension AgentActivityReader {
 
     /// Whether a process holds the file open: `nil` when its open files cannot be listed.
     static func hasOpenFile(_ path: String, pid: Int) -> Bool? {
-        guard pid > 0 else { return nil }
-        let bufferSize = proc_pidinfo(Int32(pid), PROC_PIDLISTFDS, 0, nil, 0)
-        guard bufferSize > 0 else { return nil }
-        var fds = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(bufferSize) / MemoryLayout<proc_fdinfo>.stride)
-        let used = fds.withUnsafeMutableBytes { proc_pidinfo(Int32(pid), PROC_PIDLISTFDS, 0, $0.baseAddress, bufferSize) }
-        guard used > 0 else { return nil }
         let infoSize = Int32(MemoryLayout<vnode_fdinfowithpath>.size)
-        return fds.prefix(Int(used) / MemoryLayout<proc_fdinfo>.stride).contains { fd in
+        return openDescriptors(pid)?.contains { fd in
             guard fd.proc_fdtype == PROX_FDTYPE_VNODE else { return false }
             var info = vnode_fdinfowithpath()
             guard proc_pidfdinfo(Int32(pid), fd.proc_fd, PROC_PIDFDVNODEPATHINFO, &info, infoSize) == infoSize else { return false }
             let open = withUnsafeBytes(of: info.pvip.vip_path) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
             return canonicalPath(open) == canonicalPath(path)
         }
+    }
+
+    /// The process's open file descriptors: `nil` when they cannot be listed.
+    static func openDescriptors(_ pid: Int) -> [proc_fdinfo]? {
+        guard pid > 0 else { return nil }
+        let bufferSize = proc_pidinfo(Int32(pid), PROC_PIDLISTFDS, 0, nil, 0)
+        guard bufferSize > 0 else { return nil }
+        var fds = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(bufferSize) / MemoryLayout<proc_fdinfo>.stride)
+        let used = fds.withUnsafeMutableBytes { proc_pidinfo(Int32(pid), PROC_PIDLISTFDS, 0, $0.baseAddress, bufferSize) }
+        guard used > 0 else { return nil }
+        return Array(fds.prefix(Int(used) / MemoryLayout<proc_fdinfo>.stride))
     }
 
     /// The kernel reports `/private/tmp/…` where Foundation shortens to `/tmp/…`; compare without the prefix.

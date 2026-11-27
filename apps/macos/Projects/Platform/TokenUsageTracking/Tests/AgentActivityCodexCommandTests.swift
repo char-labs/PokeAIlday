@@ -70,6 +70,36 @@ struct AgentActivityCodexCommandTests {
         #expect(!reader.read(now: start.addingTimeInterval(30 * 60 + 1)).isActive)
     }
 
+    /// A dev server is not work, and polling it later does not make it one; a build started by the same call still is
+    /// (2026-11-27 decision). Each command process is judged by its own command line.
+    @Test func aBackgroundDevServerDoesNotKeepThePetDancingButABuildBesideItDoes() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = try runningCommand(in: root)
+        let lines = [7: "/bin/zsh -lc pnpm run dev", 8: "/bin/zsh -lc xcodebuild test"]
+        let live = ProcessList([11])
+        var pids = [7]
+        let reader = AgentActivityReader(provider: .codex, roots: [root], collectionStartedAt: start,
+            childProcesses: { pids.map { ChildProcess(parentPID: 1, parentName: "codex", startedAt: start.addingTimeInterval(live.starts[0]), pid: $0) } },
+            hasOpenFile: { _, _ in nil },
+            serviceProbe: ServiceProcessProbe(arguments: { lines[$0] }, isListening: { _ in false }, cpuSeconds: { _ in 0 }))
+        #expect(!reader.read(now: start.addingTimeInterval(30 * 60)).isActive)
+        try write(row(#""type":"response_item","payload":{"type":"custom_tool_call","name":"exec","call_id":"c2","input":"text(await tools.write_stdin({session_id:45744}))"}"#, at: 1_801)
+            + row(#""type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"c2","output":"# + execChunk(#"\"session_id\":45744"#) + "}", at: 1_802),
+            to: file, modifiedAt: 1_802)
+        #expect(!reader.read(now: start.addingTimeInterval(1_922)).isActive) // Past the 60 s the poll itself keeps the turn alive.
+
+        let second = root.appending(path: "second")
+        try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
+        _ = try runningCommand(in: second)
+        pids = [7, 8]
+        let both = AgentActivityReader(provider: .codex, roots: [second], collectionStartedAt: start,
+            childProcesses: { pids.map { ChildProcess(parentPID: 1, parentName: "codex", startedAt: start.addingTimeInterval(11), pid: $0) } },
+            hasOpenFile: { _, _ in nil },
+            serviceProbe: ServiceProcessProbe(arguments: { lines[$0] }, isListening: { _ in false }, cpuSeconds: { _ in 0 }))
+        #expect(both.read(now: start.addingTimeInterval(30 * 60)).isActive)
+    }
+
     @Test func codexReportingTheCommandFinishedStopsTheDance() throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }

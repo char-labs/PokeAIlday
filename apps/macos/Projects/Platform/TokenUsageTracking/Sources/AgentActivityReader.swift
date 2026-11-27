@@ -114,6 +114,8 @@ final class AgentActivityReader {
     private let childProcesses: () -> [ChildProcess]
     /// Whether a process holds a file open (`nil`: its open files cannot be listed).
     private let hasOpenFile: (String, Int) -> Bool?
+    /// Drops command processes that serve (a dev server, a follower) rather than work.
+    private let serviceProbe: ServiceProcessProbe
     /// Transcripts found only by the first walk (written before launch), read deeper than a usual tail.
     private var catchUpReads: Set<URL> = []
     private static let catchUpTail = 64 * maximumRead
@@ -125,7 +127,8 @@ final class AgentActivityReader {
 
     init(provider: Provider, roots: [URL], collectionStartedAt: Date, sessionStatusRoot: URL? = nil,
          claudeWorkRoot: URL? = nil, childProcesses: @escaping () -> [ChildProcess] = AgentActivityReader.runningChildProcesses,
-         hasOpenFile: @escaping (String, Int) -> Bool? = AgentActivityReader.hasOpenFile) {
+         hasOpenFile: @escaping (String, Int) -> Bool? = AgentActivityReader.hasOpenFile,
+         serviceProbe: ServiceProcessProbe = ServiceProcessProbe()) {
         self.provider = provider
         self.roots = roots
         self.sessionStatusRoot = sessionStatusRoot
@@ -133,6 +136,7 @@ final class AgentActivityReader {
         self.collectionStartedAt = collectionStartedAt
         self.childProcesses = childProcesses
         self.hasOpenFile = hasOpenFile
+        self.serviceProbe = serviceProbe
     }
 
     func read(now: Date = Date()) -> AgentActivityObservation {
@@ -172,15 +176,17 @@ final class AgentActivityReader {
                 // Claude Work runs commands in a VM the process list cannot see: trust the transcript for a while.
                 if isWorkTranscript(url) { return now < command.span.upperBound.addingTimeInterval(Self.toolCallLimit) }
                 if children == nil { children = childProcesses() }
+                guard let processes = children else { return false }
                 // A Claude session's own process is its commands' parent; otherwise any agent CLI process may be.
                 let parent = provider == .claude ? statuses.pids[url.deletingPathExtension().lastPathComponent] : nil
                 // Process start times are whole seconds.
                 let window = command.span.lowerBound.addingTimeInterval(-1)...command.span.upperBound.addingTimeInterval(1)
-                return children?.contains { child in
+                return processes.contains { child in
                     guard window.contains(child.startedAt),
                           parent.map({ child.parentPID == $0 }) ?? (child.parentName == agentName) else { return false }
                     return isCommandProcess(child, of: url, command: command)
-                } == true
+                        && !serviceProbe.isService(child, among: processes, now: now)
+                }
             }
             let isActive = recent.contains { url, session in
                 !statuses.waiting.contains(url.deletingPathExtension().lastPathComponent)
@@ -655,6 +661,8 @@ final class AgentActivityReader {
         if kind == "assistant" {
             for block in Self.contentBlocks(row) where block["type"] as? String == "tool_use"
                 && (block["input"] as? [String: Any])?["run_in_background"] as? Bool == true {
+                // A dev server or log follower is left running, not worked on.
+                if let command = (block["input"] as? [String: Any])?["command"] as? String, Self.isServiceCommand(command) { continue }
                 if let id = block["id"] as? String { session.commandCalls[id] = date }
             }
         } else if kind == "user", let task = (row["toolUseResult"] as? [String: Any])?["backgroundTaskId"] as? String {

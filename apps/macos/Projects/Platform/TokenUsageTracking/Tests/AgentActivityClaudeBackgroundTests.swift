@@ -41,9 +41,10 @@ struct AgentActivityClaudeBackgroundTests {
     }
 
     /// A prompt whose Bash call at `call` s started task `bstarx8uy` in the background, then the turn ended.
-    private func backgroundCommand(call: TimeInterval = 2, output: String = "/private/tmp/claude-501/p/tasks/bstarx8uy.output") -> String {
+    private func backgroundCommand(call: TimeInterval = 2, output: String = "/private/tmp/claude-501/p/tasks/bstarx8uy.output",
+                                   command: String = "make") -> String {
         row(#""type":"user","promptId":"p1","turnOrigin":"human","promptSource":"typed""#, at: call - 1)
-            + row(#""type":"assistant","message":{"id":"m1","stop_reason":"tool_use","content":[{"type":"tool_use","id":"bg","name":"Bash","input":{"command":"make","run_in_background":true}}],"usage":{"input_tokens":10,"output_tokens":20}}"#, at: call)
+            + row(#""type":"assistant","message":{"id":"m1","stop_reason":"tool_use","content":[{"type":"tool_use","id":"bg","name":"Bash","input":{"command":"\#(command)","run_in_background":true}}],"usage":{"input_tokens":10,"output_tokens":20}}"#, at: call)
             + row(#""type":"user","promptId":"p1","toolUseResult":{"stdout":"","backgroundTaskId":"bstarx8uy"},"sourceToolAssistantUUID":"u","message":{"content":[{"type":"tool_result","tool_use_id":"bg","content":"Command running in background with ID: bstarx8uy. Output is being written to: \#(output). You will be notified when it completes."}]}"#, at: call + 0.2)
             + row(#""type":"assistant","message":{"id":"m2","stop_reason":"end_turn","content":[{"type":"text","text":"x"}],"usage":{"input_tokens":1,"output_tokens":1}}"#, at: call + 3)
             + row(#""type":"system","subtype":"turn_duration""#, at: call + 3)
@@ -62,6 +63,16 @@ struct AgentActivityClaudeBackgroundTests {
         #expect(reader.read(now: start.addingTimeInterval(30 * 60)).isActive)
         children.starts = [-86_400]
         #expect(!reader.read(now: start.addingTimeInterval(30 * 60 + 1)).isActive)
+    }
+
+    /// A dev server left running is not work: the pet rests once the turn is over (2026-11-27 decision).
+    @Test func aBackgroundDevServerDoesNotKeepThePetDancing() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try write(backgroundCommand(command: "cd fe && pnpm dev:only --port 3002 --strictPort"), to: root.appending(path: "s.jsonl"), modifiedAt: 5)
+        let reader = reader(root: root, children: ProcessList([2]))
+        #expect(!reader.read(now: start.addingTimeInterval(120)).isActive)
+        #expect(!reader.read(now: start.addingTimeInterval(30 * 60)).isActive)
     }
 
     @Test func theNotificationTurnEndsTheCommandAndDancesAndEarnsLikeAPrompt() throws {
