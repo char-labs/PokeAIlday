@@ -6,6 +6,7 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [낮은 창은 펫 발판에서 뺀다](2026-11-27-low-window-footholds.md) — Implemented — 높이 60pt 이하 창(보이지 않는 Chrome 띠 등)에는 착지하지 않는다.
 - [조작된 포켓몬 교환 차단과 안내](2026-11-27-tampered-trade-notice.md) — Implemented — 보내기 전 자기 검사와 "조작된 포켓몬은 교환할 수 없어요" 안내, 받는 쪽 거절 이유 전달(`offerRefused`). 두 앱 실측 남음.
 - [하트비늘과 기술 떠올리기](2026-11-26-heart-scale-move-relearner.md) — Approved — 원작 레벨업 기술표 기준 떠올리기, 하트비늘 원작 도구, 야생 승리 드롭 10%와 가방 사용.
 - [야생 조우 게이지와 배틀 선택](2026-11-25-wild-encounter-prompt.md) — 활동 표본을 게이지에 반영하고 출현 시 예·아니요를 선택한다.

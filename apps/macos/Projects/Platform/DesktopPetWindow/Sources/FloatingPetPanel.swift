@@ -398,6 +398,12 @@ struct WindowEdgeWalk {
         return bounds(of: entry, screenTop: top)
     }
 
+    /// Windows this low are toolbar strips or empty overlays (an untitled 47 pt Chrome window sat invisible over a
+    /// terminal), not surfaces a person sees; the pet neither stands on them nor treats them as covering others.
+    static let minimumFootholdHeight: CGFloat = 60
+
+    static func isFoothold(_ bounds: CGRect) -> Bool { bounds.height > minimumFootholdHeight }
+
     static func visibleWindows() -> [Target] {
         guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
                 as? [[String: Any]], let top = NSScreen.screens.first?.frame.maxY else { return [] }
@@ -406,7 +412,7 @@ struct WindowEdgeWalk {
             guard entry[kCGWindowLayer as String] as? Int == 0,
                   let pid = entry[kCGWindowOwnerPID as String] as? Int32, pid != ownPID,
                   let id = entry[kCGWindowNumber as String] as? CGWindowID,
-                  let bounds = Self.bounds(of: entry, screenTop: top) else { return nil }
+                  let bounds = Self.bounds(of: entry, screenTop: top), isFoothold(bounds) else { return nil }
             return Target(id: id, bounds: bounds)
         }
     }

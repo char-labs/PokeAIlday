@@ -293,4 +293,10 @@ struct FloatingPetPanelTests {
         #expect(walk.advance(bounds: window, originRange: range, elapsed: 1) == -60)
         #expect(walk.advance(bounds: window, originRange: range, elapsed: 1) == -90)
     }
+
+    @Test func lowStripsAreNotFootholds() {
+        #expect(!WindowEdgeWalk.isFoothold(CGRect(x: 0, y: 32, width: 1512, height: 47))) // Invisible Chrome strip.
+        #expect(!WindowEdgeWalk.isFoothold(CGRect(x: 0, y: 0, width: 400, height: 60)))
+        #expect(WindowEdgeWalk.isFoothold(CGRect(x: 0, y: 0, width: 400, height: 80)))
+    }
 }
