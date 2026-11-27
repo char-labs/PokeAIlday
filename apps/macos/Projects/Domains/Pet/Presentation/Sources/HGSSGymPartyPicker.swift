@@ -18,6 +18,23 @@ struct HGSSGymPartyPicker: View {
 
     var exitTitle: String { isGym ? L10n.t("포기") : L10n.t("도망") }
 
+    /// Cursor slots after the party: CANCEL (not on a forced switch), then the exit.
+    static func controlCount(forced: Bool) -> Int { forced ? 1 : 2 }
+    private var cancelIndex: Int? { forced ? nil : pokemon.count }
+
+    /// Cards move like the party screen; ↓ (or → on the last card) reaches the buttons, ←/→ walk them, ↑ returns.
+    static func cursor(after key: GameKey, from index: Int, count: Int, forced: Bool) -> Int {
+        let buttons = Array(count..<(count + controlCount(forced: forced)))
+        if case .number = key { return GamePartyNavigation.move(key, index: min(index, count), count: count) }
+        guard buttons.contains(index) else { return GamePartyNavigation.move(key, index: index, count: count) }
+        switch key {
+        case .up: return count - 1
+        case .left, .right: return GameListNavigation.move(key, index: index, selectable: buttons)
+        default: return index
+        }
+    }
+    private var exitIndex: Int { pokemon.count + (forced ? 0 : 1) }
+
     /// battle_party line 6 ("Choose a Pokémon."), the same for every switch. Korean follows the Korean Platinum ROM.
     var selectionPrompt: String { L10n.t("포켓몬을 선택해 주십시오") }
 
@@ -48,8 +65,12 @@ struct HGSSGymPartyPicker: View {
                 Text(forced ? L10n.t("강제 교대는 상대의 추가 공격을 받지 않습니다.") : L10n.t("교대하면 상대가 한 번 행동합니다."))
                     .font(HGSS.font(12))
                 Spacer()
-                if !forced { Button(L10n.t("취소"), action: onCancel).disabled(busy) }
+                if !forced {
+                    Button(L10n.t("취소"), action: onCancel).disabled(busy)
+                        .buttonStyle(HGSSButtonStyle(selected: selectedIndex == cancelIndex))
+                }
                 Button(exitTitle, action: onExit).disabled(busy)
+                    .buttonStyle(HGSSButtonStyle(selected: selectedIndex == exitIndex))
             }.padding(.horizontal, 10).frame(height: 48)
         }
         .frame(width: 512, height: 384, alignment: .top)

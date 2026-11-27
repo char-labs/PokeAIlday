@@ -131,6 +131,21 @@ extension PetView {
         return learner
     }
 
+    /// Arrow keys walk the local settings in screen order; Enter presses the focused control.
+    func handleSettingsKey(_ key: GameKey) -> Bool {
+        let last = LanguagePreference.all.count + 1
+        switch key {
+        case .up, .down, .left, .right:
+            settingsCursor = GameListNavigation.move(key, index: settingsCursor, selectable: Array(0...last))
+        case .confirm:
+            if settingsCursor == 0 { store.openNotificationSettings() }
+            else if settingsCursor == last { onCheckUpdates(true) }
+            else { LanguageSettingRow.select(LanguagePreference.all[settingsCursor - 1]) }
+        default: return false
+        }
+        return true
+    }
+
     @ViewBuilder var accountContent: some View {
         if store.online == nil {
             VStack(alignment: .leading, spacing: 16) {
@@ -140,10 +155,12 @@ extension PetView {
                 // Button("백업 내보내기") { store.exportLocalSave() }
                 // Button("백업 불러오기") { confirmationCursor = 0; showsRestoreConfirmation = true }
                 Text(store.notificationStatus).font(HGSS.font(14))
-                Button(L10n.t("알림 설정")) { store.openNotificationSettings() }
+                Button(L10n.t("알림 설정")) { settingsCursor = 0; store.openNotificationSettings() }
+                    .buttonStyle(HGSSButtonStyle(selected: settingsCursor == 0))
                 if let message = store.accountMessage { Text(message).font(HGSS.font(14)) }
-                LanguageSettingRow()
-                AppUpdateSettingsRow { onCheckUpdates(true) }
+                LanguageSettingRow(focused: LanguagePreference.all.indices.contains(settingsCursor - 1)
+                    ? LanguagePreference.all[settingsCursor - 1] : nil)
+                AppUpdateSettingsRow(isFocused: settingsCursor == LanguagePreference.all.count + 1) { onCheckUpdates(true) }
             }
         } else {
         // GitHub, account deletion, device sessions and PvP stay hidden in local v0.1.0.

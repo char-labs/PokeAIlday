@@ -11,6 +11,15 @@ struct HGSSAppUpdateView: View {
     var onOpenInstalled: () -> Void = {}
     var currentVersion = HGSSVersionNoticeView.currentVersion
     @State private var showingSupport = false
+    /// Arrow-key focus over `actions`, in screen order; the primary action starts focused.
+    @State private var cursor = 0
+
+    private struct Action {
+        let title: String
+        var isPrimary = false
+        var isEnabled = true
+        let run: () -> Void
+    }
     var body: some View {
         VStack(spacing: 12) {
             Text(state.policy?.isRequired == true ? L10n.t("업데이트가 필요합니다") : L10n.t("앱 업데이트"))
@@ -61,9 +70,10 @@ struct HGSSAppUpdateView: View {
         .gameKeyboard(priority: 200) { key in
             switch key {
             case .confirm:
-                if state.canOpenInstalled { onOpenInstalled() }
-                else if let page = downloadPage { NSWorkspace.shared.open(page) }
-                else if state.canInstall { onInstall() }
+                if let focused { actions[focused].run() }
+            case .up, .down, .left, .right:
+                let enabled = actions.indices.filter { actions[$0].isEnabled }
+                cursor = GameListNavigation.move(key, index: focused ?? 0, selectable: enabled)
             case .cancel, .back: if !state.blocksGameplay { onLater() }
             case .pocket: return false
             default: break
@@ -77,26 +87,52 @@ struct HGSSAppUpdateView: View {
         state.stage == .available && state.policy?.decision == .optional && state.canInstall && !state.needsRelocation ? 16 : 0
     }
 
+    private var actions: [Action] {
+        var list: [Action] = []
+        if state.canOpenInstalled {
+            list.append(Action(title: L10n.t("설치된 앱 열기"), isPrimary: true, run: onOpenInstalled))
+        } else if let page = downloadPage {
+            list.append(Action(title: L10n.t("다운로드 페이지 열기"), isPrimary: true) { NSWorkspace.shared.open(page) })
+        }
+        if state.installedVersion == nil, downloadPage == nil,
+           state.policy?.targetRelease != nil && [.available, .failed].contains(state.stage) {
+            list.append(Action(title: L10n.t("업데이트"), isPrimary: true, isEnabled: state.canInstall, run: onInstall))
+        }
+        if state.canCancel { list.append(Action(title: L10n.t("다운로드 취소"), run: onCancel)) }
+        if [.failed, .available].contains(state.stage) { list.append(Action(title: L10n.t("다시 확인"), run: onRetry)) }
+        if state.blocksGameplay && [.available, .failed].contains(state.stage) {
+            list.append(Action(title: L10n.t("지원 안내")) { showingSupport = true })
+        }
+        if !state.blocksGameplay {
+            list.append(Action(title: state.policy?.decision == .optional ? L10n.t("나중에") : L10n.t("닫기"), run: onLater))
+        } else {
+            list.append(Action(title: L10n.t("앱 종료")) { NSApplication.shared.terminate(nil) })
+        }
+        return list
+    }
+
+    /// The cursor, moved off an action that disappeared or is disabled.
+    private var focused: Int? {
+        let enabled = actions.indices.filter { actions[$0].isEnabled }
+        return enabled.contains(cursor) ? cursor : enabled.first
+    }
+
+    private func actionButton(_ index: Int) -> some View {
+        let action = actions[index]
+        return Button(action.title) { cursor = index; action.run() }
+            .buttonStyle(HGSSButtonStyle(selected: focused == index))
+            .disabled(!action.isEnabled)
+    }
+
     private var updateActions: some View {
         VStack(spacing: 12) {
-            if state.canOpenInstalled {
-                Button(L10n.t("설치된 앱 열기"), action: onOpenInstalled).buttonStyle(HGSSButtonStyle(selected: true))
-            } else if let page = downloadPage {
-                Button(L10n.t("다운로드 페이지 열기")) { NSWorkspace.shared.open(page) }.buttonStyle(HGSSButtonStyle(selected: true))
-            } else if !state.installationConfigured, state.policy?.targetRelease != nil {
+            if !state.canOpenInstalled, downloadPage == nil, !state.installationConfigured, state.policy?.targetRelease != nil {
                 Text(L10n.t("서명된 업데이트 배포가 아직 준비되지 않았습니다.")).font(HGSS.font(14)).multilineTextAlignment(.center)
             }
-            if state.installedVersion == nil, downloadPage == nil,
-               state.policy?.targetRelease != nil && [.available, .failed].contains(state.stage) {
-                Button(L10n.t("업데이트"), action: onInstall).buttonStyle(HGSSButtonStyle(selected: true)).disabled(!state.canInstall)
-            }
+            ForEach(actions.indices.filter { actions[$0].isPrimary }, id: \.self, content: actionButton)
             HStack(spacing: 12) {
-                if state.canCancel { Button(L10n.t("다운로드 취소"), action: onCancel) }
-                if [.failed, .available].contains(state.stage) { Button(L10n.t("다시 확인"), action: onRetry) }
-                if state.blocksGameplay && [.available, .failed].contains(state.stage) { Button(L10n.t("지원 안내")) { showingSupport = true } }
-                if !state.blocksGameplay { Button(state.policy?.decision == .optional ? L10n.t("나중에") : L10n.t("닫기"), action: onLater) }
-                else { Button(L10n.t("앱 종료")) { NSApplication.shared.terminate(nil) } }
-            }.buttonStyle(HGSSButtonStyle())
+                ForEach(actions.indices.filter { !actions[$0].isPrimary }, id: \.self, content: actionButton)
+            }
         }
     }
     /// Releases without a signed artifact (or builds without Sparkle configured) are downloaded from the web page.
@@ -114,13 +150,14 @@ struct HGSSAppUpdateView: View {
 
 struct AppUpdateSettingsRow: View {
     var version = HGSSVersionNoticeView.currentVersion
+    var isFocused = false
     let onCheck: () -> Void
 
     var body: some View {
         // Text above a left-aligned button, like the notification row.
         VStack(alignment: .leading, spacing: HGSS.Metrics.gap) {
             Text(L10n.t("버전 {version}", ["version": version])).font(HGSS.font(14))
-            Button(L10n.t("업데이트 확인"), action: onCheck).buttonStyle(HGSSButtonStyle())
+            Button(L10n.t("업데이트 확인"), action: onCheck).buttonStyle(HGSSButtonStyle(selected: isFocused))
         }
     }
 }

@@ -267,7 +267,7 @@ extension PetView {
             message: battleControlsMessage,
             onFight: { selectBattleFight(pet) },
             onBag: { battleMenu = "bag" },
-            onRun: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { runFromWildBattle() } },
+            onRun: exitBattle,
             onParty: { if isGymBattle || store.online == nil { battleMenu = "party"; battleCursor = 0; battleSelectedPokemonID = nil } else { destination = .party } },
             onStart: { battleMenu = "main"; Task { await store.startBattle() } }, onTakeControl: { store.online?.takeBattleControl() },
             onMove: { useBattleMove(pet, at: $0) },
@@ -291,12 +291,19 @@ extension PetView {
                 onBack: { battleSelectedPokemonID = nil })
         } else {
             HGSSGymPartyPicker(pokemon: members, activeID: store.game.activeID,
-                selectedIndex: members.indices.contains(battleCursor) ? battleCursor : 0, forced: forced,
+                selectedIndex: battleCursor, forced: forced,
                 busy: store.gameCommandInFlight, menuIcon: menuIcon, isGym: isGymBattle,
                 onSwitch: { id in battleCursor = members.firstIndex { $0.id == id } ?? 0; battleSelectedPokemonID = id },
-                onCancel: { battleMenu = "main"; battleCursor = 0 },
-                onExit: { if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { runFromWildBattle() } })
+                onCancel: closeBattleParty,
+                onExit: exitBattle)
         }
+    }
+
+    func closeBattleParty() { battleMenu = "main"; battleCursor = 0 }
+
+    /// Gym battles ask before forfeiting; wild battles try to run.
+    func exitBattle() {
+        if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { runFromWildBattle() }
     }
 
     private var battleInventory: some View {

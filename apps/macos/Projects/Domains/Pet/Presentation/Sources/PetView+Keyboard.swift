@@ -93,6 +93,7 @@ extension PetView {
             default: return false
             }
         }
+        if destination == .account, store.online == nil { return handleSettingsKey(key) }
         if destination == .party {
             let members = Array(store.game.pokemon.prefix(store.rosterMaximumPokemonCount))
             if members.isEmpty {
@@ -119,15 +120,19 @@ extension PetView {
             guard !isBattlePlaying else { return true }
             guard battleSelectedPokemonID == nil else { return true }
             let members = store.game.pokemon
-            let selectable = Array(members.indices)
-            guard let first = selectable.first else { return true }
-            if !selectable.contains(battleCursor) { battleCursor = first }
+            let forced = store.game.battle?.awaitsPlayerSwitch == true
+            // CANCEL and RUN/FORFEIT follow the party in cursor order (HGSSGymPartyPicker).
+            let controls = members.count..<(members.count + HGSSGymPartyPicker.controlCount(forced: forced))
+            guard !members.isEmpty else { return true }
+            if !members.indices.contains(battleCursor) && !controls.contains(battleCursor) { battleCursor = 0 }
             if key == .confirm {
-                battleSelectedPokemonID = members[battleCursor].id
+                if members.indices.contains(battleCursor) { battleSelectedPokemonID = members[battleCursor].id }
+                else if battleCursor == controls.upperBound - 1 { exitBattle() }
+                else { closeBattleParty() }
             } else {
                 switch key {
                 case .up, .down, .left, .right, .number:
-                    battleCursor = GameGridNavigation.move(key, index: battleCursor, count: members.count, selectable: selectable)
+                    battleCursor = HGSSGymPartyPicker.cursor(after: key, from: battleCursor, count: members.count, forced: forced)
                 default: return false
                 }
             }

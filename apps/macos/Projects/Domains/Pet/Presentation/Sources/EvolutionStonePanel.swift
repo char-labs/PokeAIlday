@@ -18,6 +18,8 @@ struct EvolutionStonePanel: View {
     @State private var selectedID: UUID?
     @State private var confirmation: Choice?
     @State private var confirmsUse = false
+    /// ↓ past the last row focuses RETURN, like the HGSS party's CANCEL.
+    @State private var returnSelected = false
     @State private var result: GamePokemon?
     @State private var saveFailed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -70,13 +72,16 @@ struct EvolutionStonePanel: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .buttonStyle(.bordered)
-                        .background(selected?.id == choice.id ? Color.accentColor.opacity(0.2) : .clear,
+                        .background(!returnSelected && selected?.id == choice.id ? Color.accentColor.opacity(0.2) : .clear,
                                     in: RoundedRectangle(cornerRadius: HGSS.Radius.panel))
                         .accessibilityAddTraits(selected?.id == choice.id ? .isSelected : [])
                     }
                 }
                 Spacer(minLength: 0)
                 Button(L10n.t("돌아가기")) { goBack() }
+                    .background(returnSelected || choices.isEmpty ? Color.accentColor.opacity(0.2) : .clear,
+                                in: RoundedRectangle(cornerRadius: HGSS.Radius.panel))
+                    .accessibilityAddTraits(returnSelected || choices.isEmpty ? .isSelected : [])
             }
         }
         .padding(HGSS.Metrics.menuSpacing)
@@ -172,10 +177,13 @@ struct EvolutionStonePanel: View {
             if result != nil { goBack() }
             else if let confirmation {
                 if confirmsUse { evolve(confirmation) } else { goBack() }
-            } else if let selected { showConfirmation(selected) }
+            } else if returnSelected || choices.isEmpty { goBack() }
+            else if let selected { showConfirmation(selected) }
         case .left, .up, .right, .down:
             if confirmation != nil && result == nil {
                 confirmsUse = key == .right || key == .down
+            } else if result == nil, returnSelected {
+                if key == .up { returnSelected = false }
             } else if result == nil, let selected, let index = choices.firstIndex(where: { $0.id == selected.id }) {
                 let columnCount = 2
                 let offset = switch key {
@@ -185,6 +193,7 @@ struct EvolutionStonePanel: View {
                 default: 1
                 }
                 if choices.indices.contains(index + offset) { selectedID = choices[index + offset].id }
+                else if key == .down { returnSelected = true }
             }
         default: return false
         }

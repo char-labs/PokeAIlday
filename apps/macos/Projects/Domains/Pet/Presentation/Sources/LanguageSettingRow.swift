@@ -5,6 +5,8 @@ import SwiftUI
 /// panel when the stored preference changes.
 struct LanguageSettingRow: View {
     @AppStorage(LanguagePreference.storageKey) private var stored = LanguagePreference.system.storedValue
+    /// The option under the settings cursor (arrow keys), drawn like a selected HGSS button.
+    var focused: LanguagePreference?
 
     private var selection: LanguagePreference { LanguagePreference(storedValue: stored) }
 
@@ -13,10 +15,11 @@ struct LanguageSettingRow: View {
             Text(L10n.t("언어")).font(HGSS.font(18, bold: true))
             HStack(spacing: 8) {
                 ForEach(LanguagePreference.all) { option in
-                    Button { select(option) } label: {
+                    Button { Self.select(option) } label: {
                         Text((option == selection ? "▶ " : "") + option.label)
                             .font(HGSS.font(14, bold: option == selection))
                     }
+                    .buttonStyle(HGSSButtonStyle(selected: option == focused))
                     .accessibilityLabel(option.label)
                     .accessibilityAddTraits(option == selection ? .isSelected : [])
                 }
@@ -30,9 +33,9 @@ struct LanguageSettingRow: View {
         .accessibilityLabel(L10n.t("언어"))
     }
 
-    private func select(_ option: LanguagePreference) {
+    static func select(_ option: LanguagePreference) {
         // Text lookups read L10n.language, so switch it before the stored value triggers the redraw.
         L10n.language = option.resolved()
-        stored = option.storedValue
+        UserDefaults.standard.set(option.storedValue, forKey: LanguagePreference.storageKey)
     }
 }

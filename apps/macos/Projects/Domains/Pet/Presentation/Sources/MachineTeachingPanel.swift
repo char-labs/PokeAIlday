@@ -21,7 +21,7 @@ struct MachineTeachingPanel: View {
         switch phase {
         case .confirm: !confirms
         case .done: true
-        default: false
+        default: index == labels.count
         }
     }
     private var labels: [String] {
@@ -156,8 +156,9 @@ struct MachineTeachingPanel: View {
         if key == .back || key == .cancel { back(); return true }
         switch phase {
         case .party, .moves:
-            if key == .confirm { select(index) }
-            else { index = GameListNavigation.move(key, index: index, selectable: Array(labels.indices)) }
+            // The row after the list is RETURN (index == labels.count).
+            if key == .confirm { index == labels.count ? back() : select(index) }
+            else { index = GameListNavigation.move(key, index: index, selectable: Array(0...labels.count)) }
         case .confirm(let slot):
             switch key {
             case .left, .right, .up, .down: confirms.toggle()
