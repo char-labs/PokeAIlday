@@ -40,7 +40,7 @@ enum LocalBattleDialoguePresentation {
             player.hp = value.initialPlayerHP ?? player.hp
             opponent.hp = value.initialOpponentHP ?? opponent.hp
         }
-        var frame = LocalBattleIdlePresentation.frame(player: player, opponent: opponent)
+        var frame = LocalBattleIdlePresentation.frame(player: player, opponent: opponent, opponentCaptured: step.opponentCaptured)
         frame.message = step.message
         if !LocalBattleExperiencePresentation.isBenched(step) {
             frame.playerHUDPokemon = step.experienceRecipient
@@ -50,7 +50,6 @@ enum LocalBattleDialoguePresentation {
         } else if player.hp > 0 { frame.playerHUDX = 0 }
         if pendingFaints.contains(player.id) { frame.playerOpacity = 1; frame.playerHUDX = 0 }
         if pendingFaints.contains(opponent.id) { frame.opponentOpacity = 1; frame.opponentHUDX = 0 }
-        if value.opponentCaptured { frame.opponentOpacity = 0 }
         return frame
     }
 }

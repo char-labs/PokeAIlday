@@ -35,6 +35,21 @@ struct BattleExperienceExitTests {
         }
     }
 
+    @Test func capturedOpponentAndHUDStayHiddenOnGrowthPages() {
+        let sample = awardStep()
+        var caught = sample.opponent
+        caught.hp = 1
+        for award in [sample.experienceAward, nil] {
+            let step = LocalBattleStep(player: sample.player, opponent: caught, message: sample.message,
+                experienceAward: award, opponentCaptured: true, experienceRecipient: sample.experienceRecipient)
+            for completed in [false, true] {
+                let frame = LocalBattleDialoguePresentation.frame(step: step, completed: completed, pendingFaints: [], reducedMotion: false)
+                #expect(frame.opponentOpacity == 0 && frame.opponentHUDX == -256)
+                #expect(frame.opponent.hp == 1)
+            }
+        }
+    }
+
     @Test func fieldRecipientAnimatesItsOwnEXPBarAndSettlesCorrectly() {
         let benched = awardStep()
         let fieldStep = LocalBattleStep(player: benched.player, opponent: benched.opponent, message: benched.message,

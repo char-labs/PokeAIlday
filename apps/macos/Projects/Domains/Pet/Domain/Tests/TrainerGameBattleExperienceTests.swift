@@ -134,27 +134,51 @@ struct TrainerGameBattleExperienceTests {
         #expect(game.pokemon[0].progression == active.progression)
     }
 
-    @Test func captureAndEscapeDoNotGrantDefeatExperience() throws {
-        let active = pokemon("Bulbasaur")
-        var battle = BattleState(wild: foe(), log: "")
-        battle.localRandomState = 1
-        var escaped = try game(roster: [active], battle: battle)
-        escaped.performLocalCommand(.runAway)
-        #expect(escaped.pokemon[0].progression == active.progression)
-        var observedCapture = false
-        for seed in UInt64(1)...30 {
-            battle.localRandomState = seed
-            var captured = try game(roster: [active], battle: battle)
-            var awards: [BattleExperienceAward] = []
-            captured.performLocalCommand(.capture(ball: .pokeBall)) { if let award = $0.experienceAward { awards.append(award) } }
-            if captured.battle == nil {
-                observedCapture = true
-                #expect(awards.isEmpty)
-                #expect(captured.pokemon[0].progression == active.progression)
-                break
-            }
+    @Test(arguments: [1, 2, 6]) func captureScalesExperienceForTheSameParticipants(rosterSize: Int) throws {
+        let lead = pokemon("Bulbasaur")
+        var roster = [lead]
+        if rosterSize > 1 { roster.append(pokemon("Squirtle")) }
+        if rosterSize == 6 {
+            roster += [pokemon("Metapod", hp: 0), pokemon("Weedle"), pokemon("Mew", level: 100), pokemon("Kakuna")]
         }
-        #expect(observedCapture)
+        var opponent = GamePokemon(species: "Geodude", level: 5)
+        var random = LocalBattleRandom(state: 1)
+        opponent.refreshLocalStats(random: &random, initialIVs: Array(repeating: 20, count: 6))
+        #expect(opponent.maxHP == 20)
+        opponent.hp = 5
+        opponent.moves = foe().moves
+        var battle = BattleState(wild: opponent, log: "")
+        battle.localRandomState = 1
+        battle.experienceParticipantIDs = Set(roster.filter { $0.name != "Weedle" && $0.name != "Kakuna" }.map(\.id))
+        var caught = try game(roster: roster, battle: battle)
+        caught.inventory.add(.masterBall)
+        var defeated = caught, directThrow = caught
+        var knockoutPages: [LocalBattleStep] = [], capturePages: [LocalBattleStep] = []
+        defeated.performLocalCommand(.strike(slot: 0)) { knockoutPages.append($0) }
+        caught.performLocalCommand(.capture(ball: .masterBall)) { capturePages.append($0) }
+        #expect(directThrow.throwBall(.masterBall)?.success == true)
+        #expect(directThrow.pokemon.prefix(rosterSize).map(\.progression) == caught.pokemon.prefix(rosterSize).map(\.progression))
+        let awards = capturePages.compactMap(\.experienceAward)
+        let knockoutShares = knockoutPages.compactMap(\.experienceAward).filter { $0.rawExperience > 0 }
+        #expect(awards.filter { $0.rawExperience > 0 }.map(\.pokemonID) == knockoutShares.map(\.pokemonID))
+        let shares = awards.filter { $0.rawExperience > 0 }.map(\.rawExperience)
+        let expectedShares = rosterSize == 1 ? [65] : (rosterSize == 2 ? [33, 33] : [22, 22])
+        #expect(knockoutShares.map(\.rawExperience) == expectedShares)
+        // At 5/20 HP the pool is 48.75. The level 100 participant counts in the three-way split.
+        let captureShares = rosterSize == 1 ? [49] : (rosterSize == 2 ? [24, 24] : [16, 16])
+        #expect(shares == captureShares)
+        #expect(capturePages[1].opponentCaptured && capturePages.dropFirst(2).first?.experienceAward != nil)
+        #expect(!capturePages.contains { $0.faintedSideIsPlayer != nil })
+        #expect(capturePages.dropFirst().allSatisfy { $0.opponentCaptured })
+        let newMember = try #require((caught.pokemon + caught.storage.boxes.flatMap { $0.slots.compactMap { $0 } }).first { $0.id == battle.wild.id })
+        #expect(newMember.progression == battle.wild.progression && newMember.hp == battle.wild.hp)
+    }
+
+    @Test func escapingDoesNotAwardExperience() throws {
+        let lead = pokemon("Bulbasaur")
+        var game = try game(roster: [lead], battle: BattleState(wild: foe(), log: ""))
+        game.performLocalCommand(.runAway)
+        #expect(game.pokemon[0].progression == lead.progression)
     }
 
     @Test func levelUpPagesFollowExperienceAndNameEveryReachedLevel() throws {

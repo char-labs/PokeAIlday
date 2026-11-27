@@ -290,6 +290,9 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         if resolution.success {
             var caught = battle.wild
             caught.captureBall = ball
+            if !serverAuthority && activitySyncVersion == 0 {
+                awardOpponentExperience(in: &battle, captured: true, onStep: { _ in })
+            }
             caught.hp = caught.maxHP
             if pokemon.count < maximumPokemonCount {
                 pokemon.append(caught)

@@ -42,7 +42,7 @@ extension TokenUsageStore {
             displayedRecipient.learning = updated.learning
             let receipts = pages.map { message in
                 LocalBattleStep(player: step.player, opponent: step.opponent, message: message, gymID: step.gymID,
-                    experienceRecipient: displayedRecipient, experienceDisplayLevel: step.experienceDisplayLevel, followsEvolution: step.followsEvolution)
+                    opponentCaptured: step.opponentCaptured, experienceRecipient: displayedRecipient, experienceDisplayLevel: step.experienceDisplayLevel, followsEvolution: step.followsEvolution)
             }
             localBattleSteps.replaceSubrange(0...0, with: receipts)
             game = next
@@ -220,7 +220,7 @@ extension TokenUsageStore {
                 let offers = (recipient.learning?.pending ?? []).map { move in
                     LocalBattleStep(player: scene.player, opponent: scene.opponent,
                         message: LearningText.invitation(pokemon: PokemonDisplayName.name(of: recipient), move: MoveDisplayName.name(for: move)),
-                        gymID: scene.gymID, experienceRecipient: recipient, learningMove: move, followsEvolution: true)
+                        gymID: scene.gymID, opponentCaptured: scene.opponentCaptured, experienceRecipient: recipient, learningMove: move, followsEvolution: true)
                 }
                 steps.insert(contentsOf: offers, at: 0)
             }

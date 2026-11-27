@@ -213,6 +213,7 @@ extension TrainerGame {
                 restoreLocalBattleParty(battle)
                 var transfer: (box: Int, previous: Int)?
                 if pokemon.count < Self.maximumPokemonCount { pokemon.append(current.wild) }
+                awardOpponentExperience(in: &current, captured: true, onStep: onStep)
                 else if let stored = storeCaptured(current.wild) { transfer = stored }
                 else { pendingCapturedPokemon = current.wild }
                 if pendingCapturedPokemon?.id != current.wild.id { nicknameOfferID = current.wild.id }

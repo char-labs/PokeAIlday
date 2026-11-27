@@ -40,7 +40,10 @@ struct LocalCaptureRuntimeTests {
             #expect(store.localBattleSteps.filter(\.fadesBattleOut).count == (success ? 1 : 0))
             if success { #expect(store.localBattleSteps.last?.opponentCaptured == true) }
             #expect(receipt.initialPartyCount == 1)
+            let awards = store.localBattleSteps.compactMap(\.experienceAward).filter { $0.rawExperience > 0 }
+            #expect(awards.count == (success ? 1 : 0))
             let committed = store.game
+            #expect(try LocalGameSaveStore(url: url).load()?.snapshot.game == committed)
             store.throwBall(.pokeBall)
             #expect(store.game == committed)
             #expect(store.localBattleSteps.filter { $0.capture != nil }.count == 1)

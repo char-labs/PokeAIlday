@@ -6,7 +6,7 @@ enum LocalTrainerVictoryPresentation {
     static let slideFrames = 23
 
     static func frame(step: LocalBattleStep, tick: Int) -> BattleAnimationFrame {
-        var frame = LocalBattleIdlePresentation.frame(player: step.player, opponent: step.opponent)
+        var frame = LocalBattleIdlePresentation.frame(player: step.player, opponent: step.opponent, opponentCaptured: step.opponentCaptured)
         frame.message = step.message
         if let id = step.gymID, let appearance = step.trainerAppearance {
             if appearance == .fieldDialogue || appearance == .wonBattle {
@@ -28,7 +28,6 @@ struct LocalBattleExitTimeline {
     var duration: Int { reducedMotion ? 1 : 24 }
     func frame(step: LocalBattleStep, at tick: Int) -> BattleAnimationFrame {
         var frame = LocalTrainerVictoryPresentation.frame(step: step, tick: LocalTrainerVictoryPresentation.slideFrames)
-        if step.opponentCaptured { frame.opponentOpacity = 0 }
         frame.battleExitOpacity = min(1, max(0, Double(tick) / Double(duration)))
         return frame
     }

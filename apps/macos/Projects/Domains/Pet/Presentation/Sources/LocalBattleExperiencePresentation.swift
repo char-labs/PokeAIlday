@@ -8,7 +8,7 @@ enum LocalBattleExperiencePresentation {
     }
 
     static func frame(step: LocalBattleStep, tick: Int) -> BattleAnimationFrame {
-        var frame = LocalBattleIdlePresentation.frame(player: step.player, opponent: step.opponent)
+        var frame = LocalBattleIdlePresentation.frame(player: step.player, opponent: step.opponent, opponentCaptured: step.opponentCaptured)
         frame.message = step.message
         frame.playerHUDPokemon = step.experienceRecipient ?? step.player
         guard let award = step.experienceAward, !isBenched(step) else {

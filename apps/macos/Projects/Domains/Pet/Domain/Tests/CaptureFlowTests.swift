@@ -50,7 +50,8 @@ struct CaptureFlowTests {
             if attempt.result.success {
                 #expect(game.battle == nil)
                 #expect(game.pokemon.count == 2)
-                #expect(pages.count == 3)
+                #expect(pages.filter { $0.experienceRecipient == nil }.count == 3)
+                #expect(!pages.contains { $0.experienceAward != nil })
             } else {
                 #expect(game.battle?.wild.moves[0].pp == 39)
                 #expect(pages.filter { $0.move?.moveId == 150 }.count == 1)
@@ -71,7 +72,8 @@ struct CaptureFlowTests {
         game.performLocalCommand(.capture(ball: .pokeBall)) { pages.append($0) }
         #expect(pages.first?.capture?.result.success == true)
         #expect(pages.first?.capture?.result.shakes == 4)
-        #expect(pages.count == 3)
+        #expect(pages.filter { $0.experienceRecipient == nil }.count == 3)
+        #expect(pages[2].experienceAward != nil)
         #expect(game.battle == nil)
     }
 

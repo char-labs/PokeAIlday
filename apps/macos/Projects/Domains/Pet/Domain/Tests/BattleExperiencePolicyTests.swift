@@ -2,6 +2,22 @@ import Testing
 @testable import PetDomain
 
 struct BattleExperiencePolicyTests {
+    @Test func wildCaptureUsesMissingHPAndRoundsEachFinalShareOnce() {
+        // A level 5 Geodude has a boosted wild pool of 65 XP.
+        func capture(_ current: Int, _ maximum: Int = 100, participants: Int = 1) -> Int {
+            BattleExperiencePolicy.share(defeatedDex: 74, level: 5, isTrainer: false, participants: participants,
+                                         captureHP: (current, maximum))
+        }
+        #expect(capture(100) == 0)
+        #expect(capture(75) == 16)
+        #expect(capture(50) == 33)
+        #expect(capture(25) == 49)
+        #expect(capture(25, participants: 2) == 24)
+        #expect(capture(1, 2, participants: 2) == 16)
+        #expect(capture(239, 240, participants: 6) == 1)
+        #expect(capture(1, 3) == 43)
+    }
+
     @Test func geodudeWildBonusRoundsEachParticipantShare() {
         #expect(BattleExperiencePolicy.share(defeatedDex:74,level:5,isTrainer:false,participants:1) == 65)
         #expect(BattleExperiencePolicy.share(defeatedDex:74,level:5,isTrainer:true,participants:1) == 78)
