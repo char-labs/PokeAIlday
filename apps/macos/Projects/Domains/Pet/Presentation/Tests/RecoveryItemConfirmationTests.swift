@@ -11,6 +11,17 @@ private final class RecoveryConfirmationResources: NSObject {}
 /// Offscreen capture of the YES/NO question before a recovery item is used (spec 2026-11-23).
 @MainActor
 struct RecoveryItemConfirmationTests {
+    @Test func ppTargetFollowsTheSelectedMoveAcrossDisplayUpdates() throws {
+        var pet = try HGSSBattleFixture.pokemon("Ivysaur", level: 29, moves: ["Tackle", "Growl"])
+        let target = RecoveryItemTarget(id: pet.id, slot: 1, move: pet.moves[1])
+        pet.moves[1].pp = 1
+        #expect(target.matches(pet))
+        pet.moves.swapAt(0, 1)
+        #expect(!target.matches(pet))
+        pet.moves.removeLast()
+        #expect(!target.matches(pet))
+    }
+
     @Test func partyScreenAsksBeforeUsingTheItem() throws {
         let bundle = Bundle(for: RecoveryConfirmationResources.self)
         for name in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
@@ -26,7 +37,7 @@ struct RecoveryItemConfirmationTests {
         party[0].hp = 41
         let store = try FakeRecoveryStore(party: party, item: .superPotion)
         let view = RecoveryItemPanel(store: store, item: .superPotion, selectedPokemonID: .constant(party[0].id),
-            sprite: { _ in Color.clear }, onBack: {}, onUse: { _, _ in }, pending: (party[0].id, nil))
+            sprite: { _ in Color.clear }, onBack: {}, onUse: { _, _ in }, pending: .init(id: party[0].id))
             .frame(width: 512, height: 384).background(HGSS.aqua)
             .environment(\.colorScheme, .light).environment(\.hgssAssetBundle, bundle)
         let host = NSHostingView(rootView: view)
@@ -57,7 +68,7 @@ struct RecoveryItemConfirmationTests {
                 uses += 1
                 store.recoveryMessage = "used"
                 store.game = store.game.curing(id)
-            }, pending: (party[0].id, nil))
+            }, pending: .init(id: party[0].id))
         let host = NSHostingView(rootView: view)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -78,6 +89,41 @@ struct RecoveryItemConfirmationTests {
         #expect(uses == 1 && returns == 1)
     }
 
+    @Test(arguments: [false, true])
+    func etherConsumesOnlyOnFinalInputForTheOriginalMove(replaced: Bool) async throws {
+        var pet = try HGSSBattleFixture.pokemon("Ivysaur", level: 29, moves: ["Tackle", "Growl"])
+        pet.moves[0].pp = pet.moves[0].maxPP - 2
+        let store = try FakeRecoveryStore(party: [pet], item: .ether)
+        var uses = 0
+        let target = RecoveryItemTarget(id: pet.id, slot: 0, move: pet.moves[0])
+        let view = RecoveryItemPanel(store: store, item: .ether, selectedPokemonID: .constant(pet.id),
+            sprite: { _ in Color.clear }, onBack: {}, onUse: { id, slot in
+                #expect(id == pet.id && slot == 0)
+                uses += 1
+            }, pending: target)
+        let host = NSHostingView(rootView: view)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        func enter() throws {
+            let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "",
+                charactersIgnoringModifiers: "", isARepeat: false, keyCode: 36))
+            #expect(GameKeyboardRouter.shared.route(key, in: window))
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        try enter()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(uses == 0)
+        if replaced {
+            pet.moves.swapAt(0, 1)
+            store.game = try FakeRecoveryStore(party: [pet], item: .ether).game
+        }
+        try enter()
+        #expect(uses == (replaced ? 0 : 1))
+    }
+
     /// QA 2026-11-26: clicking a usable move right after "It won't have any effect." opened YES/NO
     /// while the prompt bar still showed the no-effect line instead of the question.
     @Test func confirmationReplacesTheNoEffectLine() throws {
@@ -86,7 +132,7 @@ struct RecoveryItemConfirmationTests {
             RecoveryMoveOption(slot: 0, name: "Tackle", pp: 20, maxPP: 35, canUse: true, reason: nil),
             RecoveryMoveOption(slot: 1, name: "Growl", pp: 40, maxPP: 40, canUse: false, reason: "FULL_PP"),
         ])
-        func show(pending: (id: UUID, slot: Int?)?) -> (NSHostingView<RecoveryItemPanel<FakeRecoveryStore, Color>>, NSWindow) {
+        func show(pending: RecoveryItemTarget?) -> (NSHostingView<RecoveryItemPanel<FakeRecoveryStore, Color>>, NSWindow) {
             let host = NSHostingView(rootView: RecoveryItemPanel(store: store, item: .ether, selectedPokemonID: .constant(party[0].id),
                 sprite: { _ in Color.clear }, onBack: {}, onUse: { _, _ in }, pending: pending))
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
@@ -119,7 +165,7 @@ struct RecoveryItemConfirmationTests {
                 timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
         }
         settle(host)
-        let (expected, expectedWindow) = show(pending: (party[0].id, 0))
+        let (expected, expectedWindow) = show(pending: .init(id: party[0].id, slot: 0, move: party[0].moves[0]))
         defer { expectedWindow.close() }
         #expect(try lowerHalf(host) == lowerHalf(expected))
     }

@@ -1,6 +1,22 @@
 import PetDomain
 import SwiftUI
 
+/// The move the player selected can change while the confirmation or PP animation is open.
+struct RecoveryItemTarget {
+    let id: UUID
+    var slot: Int?
+    var move: GameMove?
+
+    func matches(_ pet: GamePokemon) -> Bool {
+        guard pet.id == id else { return false }
+        guard let slot else { return true }
+        guard let move, pet.moves.indices.contains(slot) else { return false }
+        let current = pet.moves[slot]
+        if let moveID = move.moveId { return current.moveId == moveID }
+        return current.moveId == nil && current.name == move.name
+    }
+}
+
 struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
     var store: Store
     let item: InventoryItem
@@ -19,7 +35,7 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
     /// The move the cursor left for the return button; up returns there, as in the original.
     @State private var moveBeforeReturn: Int?
     /// Target waiting for YES/NO. HGSS uses the item at once; the app asks first (2026-11-23).
-    @State var pending: (id: UUID, slot: Int?)?
+    @State var pending: RecoveryItemTarget?
     @State private var confirmCursor = 0
     /// Set when a field use was sent; the result message then waits for input and returns to the bag,
     /// as HGSS does (`PartyMenu_ItemUseFunc_WaitTextPrinterThenExit`).
@@ -180,7 +196,12 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
 
     private func ask(_ id: UUID, _ slot: Int?) {
         guard !animating else { return }
-        pending = (id, slot); confirmCursor = 0; moveSelection = false; message = nil
+        var target = RecoveryItemTarget(id: id, slot: slot)
+        if let slot {
+            guard let pet = displayed.first(where: { $0.id == id }), pet.moves.indices.contains(slot) else { return }
+            target.move = pet.moves[slot]
+        }
+        pending = target; confirmCursor = 0; moveSelection = false; message = nil
     }
 
     /// NO returns to the step the target came from: the party, or the move list for PP items.
@@ -189,27 +210,37 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
         pending = nil
         if target.slot != nil { moveSelection = true }
         guard yes else { return }
-        if let slot = target.slot, item.ppRestoreAmount != nil, let pet = displayed.first(where: { $0.id == target.id }) {
-            Task { await restorePP(pet, slot) }
+        guard store.game.pokemon.contains(where: target.matches) else { cancelStaleTarget(); return }
+        if target.move != nil, item.ppRestoreAmount != nil {
+            Task { await restorePP(target) }
         } else { apply(target.id, target.slot) }
     }
 
-    /// The move's PP counts up one point per frame under "PP was restored.", then the item is used on the next input.
-    /// The field returns to the bag afterwards; battle hands the turn back through `onUse`.
-    @MainActor private func restorePP(_ pet: GamePokemon, _ slot: Int) async {
-        guard !animating else { return }
-        animating = true
-        message = L10n.t("PP가 회복되었다.")
+    private func cancelStaleTarget() {
+        displayed = store.game.pokemon
+        moveSelection = false
+        message = HGSSBattleRestorePPScreen<EmptyView>.noEffect
+    }
+
+    /// Apply only on the next input, and only to the move originally confirmed.
+    @MainActor private func restorePP(_ target: RecoveryItemTarget) async {
+        guard let slot = target.slot, !animating else { return }
+        guard let pet = store.game.pokemon.first(where: target.matches) else { cancelStaleTarget(); return }
         let move = pet.moves[slot]
+        animating = true
+        defer { animating = false }
+        message = L10n.t("PP가 회복되었다.")
         for pp in HGSSBattleRestorePPScreen<EmptyView>.countUp(item, pp: move.pp, maxPP: move.maxPP) {
-            try? await Task.sleep(for: .seconds(1.0 / 60))
-            if let index = displayed.firstIndex(where: { $0.id == pet.id }) { displayed[index].moves[slot].pp = pp }
+            do { try await Task.sleep(for: .seconds(1.0 / 60)) } catch { return }
+            guard store.game.pokemon.contains(where: target.matches),
+                  let index = displayed.firstIndex(where: target.matches) else { cancelStaleTarget(); return }
+            displayed[index].moves[slot].pp = pp
         }
-        animating = false
         let inBattle = store.game.battle != nil
         onNextInput = {
             onNextInput = nil
-            onUse(pet.id, slot)
+            guard store.game.pokemon.contains(where: target.matches) else { cancelStaleTarget(); return }
+            onUse(target.id, slot)
             if !inBattle { onBack() }
         }
     }
