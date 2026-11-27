@@ -42,6 +42,7 @@ struct FloatingPetPanelTests {
         let panel = FloatingPetPanel(content: Color.clear)
         defer { panel.allowsWalking = false; panel.close() }
         panel.walkingWindows = { [] }
+        panel.dockShelf = { _ in nil } // Independent of where this Mac's Dock is.
         panel.walkingBounds = CGRect(x: 30, y: 39, width: 28, height: 30)
         panel.bottomContentInset = 39
         let floor = screen.visibleFrame.minY
@@ -101,6 +102,7 @@ struct FloatingPetPanelTests {
         var windows: [WindowEdgeWalk.Target] = [.init(id: 91, bounds: bounds)]
         var fullScans = 0
         panel.walkingWindows = { fullScans += 1; return windows }
+        panel.dockShelf = { _ in nil }
         panel.walkingWindowBounds = { id in windows.first(where: { $0.id == id })?.bounds }
         let body = CGRect(x: 12, y: 12, width: 80, height: 66)
         panel.walkingBounds = body
@@ -300,10 +302,161 @@ struct FloatingPetPanelTests {
         #expect(WindowEdgeWalk.isFoothold(CGRect(x: 0, y: 0, width: 400, height: 80)))
     }
 
-    @Test func dockShelfWidthFollowsTilesAndShrinksToFit() {
-        // Measured with the accessibility API: 36 tiles and 2 separators shrank to 27.3 pt tiles on a 1019 pt shelf.
-        #expect(abs(DockFoothold.width(tileSize: 66, tiles: 36, separators: 2, maximum: 1019) - 1019) < 0.5)
-        #expect(abs(DockFoothold.width(tileSize: 27.3, tiles: 36, separators: 2, maximum: 2000) - 1019) < 2)
-        #expect(abs(DockFoothold.width(tileSize: 48, tiles: 10, separators: 1, maximum: 2000) - 48 * 10.87) < 0.01)
+    @Test func dockShelfSizeFollowsTilesAndShrinksToFit() {
+        // Measured with the accessibility API and a screenshot on 2026-11-27 (36 tiles, 2 separators):
+        // bottom Dock tilesize 35 → 1372 pt; tilesize 19 → 786 pt wide, shelf top 43 pt above the screen's bottom;
+        // left Dock tilesize 66 with too many tiles → shrank to 1019 pt.
+        let large = DockFoothold.size(tileSize: 35, tiles: 36, separators: 2, maximum: 1512)
+        #expect(abs(large.width - 1372) < 2)
+        let small = DockFoothold.size(tileSize: 19, tiles: 36, separators: 2, maximum: 1512)
+        #expect(abs(small.width - 786) < 2 && abs(small.height - 43) < 1)
+        #expect(abs(DockFoothold.size(tileSize: 66, tiles: 36, separators: 2, maximum: 1019).width - 1019) < 0.5)
+    }
+
+    /// Report 2026-11-27: the Dock moved to the bottom while the pet walked the floor, and the pet kept walking
+    /// behind it, out of reach of the mouse.
+    @Test func aPetOnTheFloorUnderABottomDockClimbsOntoIt() throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        let panel = FloatingPetPanel(content: Color.clear)
+        defer { panel.allowsWalking = false; panel.close() }
+        panel.walkingWindows = { [] }
+        var dock: CGRect?
+        panel.dockShelf = { _ in dock }
+        panel.walkingBounds = CGRect(x: 30, y: 39, width: 28, height: 30)
+        panel.isRoamingActive = true
+        panel.setFrameOrigin(CGPoint(x: screen.frame.midX - 44, y: screen.frame.minY + 200))
+        panel.allowsWalking = true
+        let now = ProcessInfo.processInfo.systemUptime
+        for step in 1...200 { panel.stepWalking(now: now + Double(step) / 30) } // Lands on the floor: no Dock yet.
+        #expect(panel.frame.minY <= screen.visibleFrame.minY + 2) // On the floor.
+        let shelf = CGRect(x: screen.frame.midX - 300, y: screen.frame.minY, width: 600, height: 60)
+        dock = shelf // The Dock appears at the bottom, around the pet.
+        for step in 201...215 { panel.stepWalking(now: now + Double(step) / 30) }
+        #expect(panel.frame.minY + 39 >= shelf.maxY) // The feet stand on the shelf, not behind it.
+    }
+
+    /// Report 2026-11-27: the pet walked the floor behind the Dock's end tile (Finder). Beside the Dock the body stays
+    /// clear of it, and walking into its side climbs onto the shelf.
+    @Test func aPetBesideABottomDockNeverWalksBehindItAndClimbsAtItsSide() throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        let panel = FloatingPetPanel(content: Color.clear)
+        defer { panel.allowsWalking = false; panel.close() }
+        let body = CGRect(x: 30, y: 39, width: 28, height: 30)
+        let shelf = CGRect(x: screen.frame.minX + 400, y: screen.frame.minY, width: 600, height: 60)
+        panel.walkingWindows = { [] }
+        panel.dockShelf = { _ in shelf }
+        panel.walkingBounds = body
+        panel.isRoamingActive = true
+        panel.setFrameOrigin(CGPoint(x: shelf.minX - body.maxX - 20, y: screen.frame.minY)) // On the floor, left of it.
+        panel.allowsWalking = true
+        let now = ProcessInfo.processInfo.systemUptime
+        var climbed = false
+        // Random legs turn back within 120 pt of the side, so reaching it can take minutes of simulated time.
+        for step in 1...30_000 {
+            panel.stepWalking(now: now + Double(step) / 30)
+            let sprite = body.offsetBy(dx: panel.frame.minX, dy: panel.frame.minY)
+            if sprite.minY < shelf.maxY { #expect(sprite.maxX <= shelf.minX + 0.5 || sprite.minX >= shelf.maxX - 0.5) }
+            if sprite.minY >= shelf.maxY { climbed = true; break }
+        }
+        #expect(climbed)
+    }
+
+    /// 2026-11-27 request: a Dock made shorter is noticed, and a pet past its new end falls to the floor.
+    @Test func aPetOnABottomDockFallsWhenTheDockShrinksUnderIt() throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        let panel = FloatingPetPanel(content: Color.clear)
+        defer { panel.allowsWalking = false; panel.close() }
+        let body = CGRect(x: 30, y: 39, width: 28, height: 30)
+        var shelf = CGRect(x: screen.frame.midX - 400, y: screen.frame.minY, width: 800, height: 60)
+        panel.walkingWindows = { [] }
+        panel.dockShelf = { _ in shelf }
+        panel.missesWindowEdge = { false }
+        panel.walkingBounds = body
+        panel.isRoamingActive = true // Walking pets rescan; an idle pet stays put, as on a window.
+        panel.setFrameOrigin(CGPoint(x: shelf.minX + 20 - body.minX, y: shelf.maxY + 100)) // Above the Dock's left end.
+        panel.allowsWalking = true
+        let now = ProcessInfo.processInfo.systemUptime
+        for step in 1...120 { panel.stepWalking(now: now + Double(step) / 30) }
+        #expect(abs(panel.frame.minY + body.minY - shelf.maxY) <= 2) // Standing on the Dock.
+        #expect(panel.frame.minX + body.maxX < shelf.minX + 200) // Still within what will be cut off (≤ 120 pt walked).
+        shelf = shelf.insetBy(dx: 200, dy: 0) // The Dock gets shorter; the pet is now past its left end.
+        for step in 121...300 { panel.stepWalking(now: now + Double(step) / 30) }
+        #expect(panel.frame.minY + body.minY < shelf.maxY) // Fell beside it.
+        let sprite = body.offsetBy(dx: panel.frame.minX, dy: panel.frame.minY)
+        #expect(sprite.maxX <= shelf.minX + 0.5)
+    }
+
+    /// Report 2026-11-27: an idle pet dropped over the Dock's end tile (body partly past the end) fell behind the
+    /// Dock and stayed there, because only walking pets climb from the floor.
+    @Test func anIdlePetDroppedOverTheDocksEndStandsOnIt() throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        let panel = FloatingPetPanel(content: Color.clear)
+        defer { panel.allowsWalking = false; panel.close() }
+        let body = CGRect(x: 30, y: 39, width: 28, height: 30)
+        let shelf = CGRect(x: screen.frame.midX - 300, y: screen.frame.minY, width: 600, height: 43)
+        panel.walkingWindows = { [] }
+        panel.dockShelf = { _ in shelf }
+        panel.walkingBounds = body
+        panel.setFrameOrigin(CGPoint(x: shelf.minX - body.minX - 10, y: shelf.maxY + 200)) // Middle inside, edge out.
+        panel.allowsWalking = true // Not roaming: no AI activity.
+        let now = ProcessInfo.processInfo.systemUptime
+        for step in 1...200 { panel.stepWalking(now: now + Double(step) / 30) }
+        let sprite = body.offsetBy(dx: panel.frame.minX, dy: panel.frame.minY)
+        #expect(abs(sprite.minY - shelf.maxY) <= 2 && sprite.minX >= shelf.minX)
+    }
+
+    /// 2026-11-27 request: a pet behind the Dock could not be dragged. The pet now sits above the Dock.
+    @Test func thePetSitsAboveTheDockAndBelowTheMenuBar() {
+        let panel = FloatingPetPanel(content: Color.clear)
+        defer { panel.close() }
+        #expect(panel.level.rawValue > Int(CGWindowLevelForKey(.dockWindow)))
+        #expect(panel.level.rawValue < Int(CGWindowLevelForKey(.mainMenuWindow)))
+    }
+
+    @Test func aDockJumpArcsOverTheCornerFromStartToEnd() {
+        let up = DockJump(start: CGPoint(x: 0, y: 0), end: CGPoint(x: 32, y: 43), startTime: 0, landsOnDock: true)
+        #expect(up.position(at: 0) == CGPoint(x: 0, y: 0))
+        #expect(abs(up.position(at: up.duration).x - 32) < 0.001 && abs(up.position(at: up.duration).y - 43) < 0.001)
+        let samples = stride(from: 0.0, through: up.duration, by: up.duration / 60).map { up.position(at: $0) }
+        #expect(abs(samples.map(\.y).max()! - 61) < 0.5) // Peaks 18 pt above the Dock's top.
+        #expect(samples.allSatisfy { $0.y >= 43 - 0.001 || $0.x == 0 }) // No sideways move below the Dock's top.
+        let down = DockJump(start: CGPoint(x: 0, y: 43), end: CGPoint(x: -32, y: 0), startTime: 0, landsOnDock: false)
+        let fall = stride(from: 0.0, through: down.duration, by: down.duration / 60).map { down.position(at: $0) }
+        #expect(fall.allSatisfy { $0.y >= 43 - 0.001 || abs($0.x + 32) < 0.001 }) // Crosses before dropping.
+    }
+
+    /// 2026-11-27 request: at the Dock's end the pet hops down instead of stopping, and hops back up from the floor.
+    @Test func aRoamingPetHopsBetweenTheFloorAndABottomDock() throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        let panel = FloatingPetPanel(content: Color.clear)
+        defer { panel.allowsWalking = false; panel.close() }
+        let body = CGRect(x: 30, y: 39, width: 28, height: 30)
+        let shelf = CGRect(x: screen.frame.midX - 150, y: screen.frame.minY, width: 300, height: 43)
+        panel.walkingWindows = { [] }
+        panel.dockShelf = { _ in shelf }
+        panel.walkingBounds = body
+        panel.bottomContentInset = 39 // Feet at the window's floor line, as in the app with labels hidden.
+        panel.isRoamingActive = true
+        panel.setFrameOrigin(CGPoint(x: shelf.midX - body.midX, y: shelf.maxY + 100))
+        panel.allowsWalking = true
+        let now = ProcessInfo.processInfo.systemUptime
+        var onShelf: Bool?, hopsUp = 0, hopsDown = 0, previous = panel.frame.origin
+        for step in 1...30_000 {
+            panel.stepWalking(now: now + Double(step) / 30)
+            let sprite = body.offsetBy(dx: panel.frame.minX, dy: panel.frame.minY)
+            if sprite.minY < shelf.maxY - 0.5 { #expect(sprite.maxX <= shelf.minX + 0.5 || sprite.minX >= shelf.maxX - 0.5) }
+            if step > 120 { #expect(hypot(panel.frame.minX - previous.x, panel.frame.minY - previous.y) <= 25) }
+            previous = panel.frame.origin
+            let standing = abs(sprite.minY - shelf.maxY) <= 3 ? true : sprite.minY <= screen.frame.minY + 3 ? false : nil
+            if let standing, let was = onShelf, standing != was { if standing { hopsUp += 1 } else { hopsDown += 1 } }
+            if let standing { onShelf = standing }
+            if hopsUp > 0 && hopsDown > 0 { break }
+        }
+        #expect(hopsDown > 0 && hopsUp > 0)
     }
 }

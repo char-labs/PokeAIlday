@@ -7,11 +7,16 @@ private final class FirstMouseHostingView<Content: View>: NSHostingView<Content>
 }
 
 public final class FloatingPetPanel: NSPanel {
+    /// Above the Dock (which sits above every app window), so a pet standing on or beside the Dock can be seen and
+    /// dragged. Still below the menu bar. The game panel (`PixelGamePanelPresenter`) stays one level higher.
+    static let petLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1)
+
     private var mouseDown: (pointer: CGPoint, origin: CGPoint)?
     private var isDragging = false
     private var walk: WindowEdgeWalk?
     private var fallSpeed: CGFloat?
     private var floorWalk: PetRoam?
+    private var dockJump: DockJump?
     private var walkingTimer: Timer?
     private var lastWindowLookup = -Double.infinity
     private var lastStep: TimeInterval = 0
@@ -26,6 +31,7 @@ public final class FloatingPetPanel: NSPanel {
             guard allowsWalking != oldValue else { return }
             walk = nil
             floorWalk = nil
+            dockJump = nil
             fallSpeed = allowsWalking ? 0 : nil
             if !allowsWalking { reportWalkingDirection(nil) }
             lastWindowLookup = -.infinity
@@ -48,6 +54,7 @@ public final class FloatingPetPanel: NSPanel {
     var walkingWindows: () -> [WindowEdgeWalk.Target] = WindowEdgeWalk.visibleWindows
     var walkingWindowBounds: (CGWindowID) -> CGRect? = WindowEdgeWalk.visibleBounds
     var missesWindowEdge = { Int.random(in: 0..<5) < 2 }
+    var dockShelf: (NSScreen) -> CGRect? = DockFoothold.bounds(on:)
 
     /// Top padding above the visible pet and its current alerts, in window points.
     public var topContentInset: CGFloat = 0 {
@@ -84,7 +91,7 @@ public final class FloatingPetPanel: NSPanel {
     /// itself is a foothold (`DockFoothold`). Other Dock positions and a hidden Dock keep the visible frame.
     private func walkingArea(on screen: NSScreen) -> CGRect {
         var area = screen.visibleFrame
-        if DockFoothold.bounds(on: screen) != nil {
+        if dockShelf(screen) != nil {
             area.size.height += area.minY - screen.frame.minY
             area.origin.y = screen.frame.minY
         }
@@ -125,7 +132,7 @@ public final class FloatingPetPanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
-        level = .floating
+        level = FloatingPetPanel.petLevel
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         isMovableByWindowBackground = false
         contentView = FirstMouseHostingView(rootView: content)
@@ -155,6 +162,7 @@ public final class FloatingPetPanel: NSPanel {
                     walk = nil
                     fallSpeed = nil
                     floorWalk = nil
+                    dockJump = nil
                     let desired = CGPoint(x: mouseDown.origin.x + dx, y: mouseDown.origin.y + dy)
                     let destination = NSScreen.screens.first { $0.frame.contains(pointer) } ?? screen
                     setFrameOrigin(destination.map { limitTop(desired, size: frame.size, on: $0) } ?? desired)
@@ -176,7 +184,7 @@ public final class FloatingPetPanel: NSPanel {
 
     private var shouldStep: Bool {
         allowsWalking && walkingBounds != nil && mouseDown == nil
-            && (fallSpeed != nil || (isRoamingActive && (walk != nil || floorWalk != nil)))
+            && (fallSpeed != nil || dockJump != nil || (isRoamingActive && (walk != nil || floorWalk != nil)))
     }
 
     private func updateWalkingTimer() {
@@ -205,16 +213,49 @@ public final class FloatingPetPanel: NSPanel {
         let elapsed = min(0.1, max(0, now - lastStep))
         lastStep = now
         let area = walkingArea(on: screen)
+        if let jump = dockJump {
+            let point = jump.position(at: now)
+            placePet(x: point.x, y: point.y, on: screen)
+            guard jump.isFinished(at: now) else { return }
+            dockJump = nil
+            if jump.landsOnDock, let dock = visibleWindows.first(where: { $0.id == DockFoothold.id })?.bounds {
+                walk = WindowEdgeWalk(windowID: DockFoothold.id, x: point.x - dock.minX)
+            } else if jump.landsOnDock {
+                fallSpeed = 0 // The Dock went away mid-jump.
+            } else {
+                floorWalk = PetRoam(x: point.x)
+            }
+            updateWalkingTimer()
+            return
+        }
         if var floorWalk {
             var left = area.minX - body.minX
             var right = max(left, area.maxX - body.maxX)
-            // Beside a bottom Dock the floor ends at the Dock's side; the pet never walks behind it.
+            // The floor runs under a bottom Dock, so look for it while walking there too (the Dock may have moved).
+            if now - lastWindowLookup >= 0.25 { refreshVisibleWindows(now: now) }
             if let dock = visibleWindows.first(where: { $0.id == DockFoothold.id })?.bounds {
-                if frame.minX + body.midX < dock.midX {
-                    right = max(left, min(right, dock.minX - body.maxX))
-                } else {
-                    left = min(right, max(left, dock.maxX - body.minX))
+                let start = frame.minX
+                if (dock.minX...dock.maxX).contains(start + body.midX) {
+                    // Already behind the Dock (it appeared or moved here): climb onto the shelf.
+                    climbDock(dock, x: start, body: body, on: screen)
+                    return
                 }
+                // Beside the Dock the whole body stays clear of it; walking into its side climbs onto it.
+                let leftOfDock = start + body.midX < dock.midX
+                if leftOfDock { right = max(left, min(right, dock.minX - body.maxX)) } else { left = min(right, max(left, dock.maxX - body.minX)) }
+                let x = floorWalk.advance(in: left...right, elapsed: elapsed)
+                let reachedSide = leftOfDock ? start < right && x >= right : start > left && x <= left
+                if reachedSide && floorWalk.walkingRight == leftOfDock {
+                    // Walking into the Dock's side: hop up onto it, one body width in.
+                    let landing = leftOfDock ? dock.minX - body.minX + 4 : dock.maxX - body.maxX - 4
+                    startDockJump(from: CGPoint(x: x, y: frame.minY), to: CGPoint(x: landing, y: dock.maxY - body.minY),
+                                  onDock: true, now: now)
+                    return
+                }
+                self.floorWalk = floorWalk
+                if let direction = floorWalk.walkingRight { reportWalkingDirection(direction) }
+                placePet(x: x, y: area.minY + gap - bottomContentInset + walkingLift(distance: floorWalk.distance), on: screen)
+                return
             }
             let x = floorWalk.advance(in: left...right, elapsed: elapsed)
             self.floorWalk = floorWalk
@@ -224,9 +265,10 @@ public final class FloatingPetPanel: NSPanel {
         }
         if now - lastWindowLookup >= 0.25 {
             refreshVisibleWindows(now: now)
-        } else if let walk, let index = visibleWindows.firstIndex(where: { $0.id == walk.windowID }) {
+        } else if let walk, walk.windowID != DockFoothold.id,
+                  let index = visibleWindows.firstIndex(where: { $0.id == walk.windowID }) {
             // Follow the supporting window every tick. Other windows only need an occasional scan for occlusion.
-            if let bounds = walk.windowID == DockFoothold.id ? DockFoothold.bounds(on: screen) : walkingWindowBounds(walk.windowID) {
+            if let bounds = walkingWindowBounds(walk.windowID) {
                 visibleWindows[index] = .init(id: walk.windowID, bounds: bounds)
             } else {
                 refreshVisibleWindows(now: now)
@@ -239,9 +281,24 @@ public final class FloatingPetPanel: NSPanel {
                 let centre = target.bounds.minX + walk.x + body.midX
                 if let range = WindowEdgeWalk.support(target, in: visibleWindows[..<index], around: centre,
                                                       area: area, body: body, topLimit: topLimit) {
-                    let dropRange = WindowEdgeWalk.dropRange(bounds: target.bounds, supported: range, body: body, area: area)
+                    let onDock = target.id == DockFoothold.id
+                    // The Dock is left by a hop (below), never by walking off its end.
+                    let dropRange = onDock ? range
+                        : WindowEdgeWalk.dropRange(bounds: target.bounds, supported: range, body: body, area: area)
+                    let start = frame.minX
                     let x = walk.advance(bounds: target.bounds, originRange: range, elapsed: elapsed,
                                          dropRange: dropRange, missesEdge: missesWindowEdge)
+                    // Reaching the Dock's end in the middle of a leg means the pet wanted to go further: hop down
+                    // to the floor beside it, if there is floor there.
+                    let atLeft = start > range.lowerBound && x <= range.lowerBound && walk.walkingRight == false
+                    let atRight = start < range.upperBound && x >= range.upperBound && walk.walkingRight == true
+                    let floorX = atLeft ? target.bounds.minX - body.maxX - 4 : target.bounds.maxX - body.minX + 4
+                    if onDock, atLeft || atRight, floorX + body.minX >= area.minX, floorX + body.maxX <= area.maxX {
+                        self.walk = nil
+                        startDockJump(from: CGPoint(x: x, y: frame.minY),
+                                      to: CGPoint(x: floorX, y: area.minY + gap - bottomContentInset), onDock: false, now: now)
+                        return
+                    }
                     let y = target.bounds.maxY - body.minY
                     let bob = walkingLift(distance: walk.distance)
                     if let direction = walk.walkingRight { reportWalkingDirection(direction) }
@@ -263,7 +320,7 @@ public final class FloatingPetPanel: NSPanel {
         let nextSpeed = min(speed + 900 * elapsed, 1_000)
         let nextY = max(floor, frame.minY - (speed + nextSpeed) * elapsed / 2)
         let feet = frame.minY + body.minY
-        let x = frame.minX
+        var x = frame.minX
         let landing = visibleWindows.enumerated().filter { index, target in
             let edge = target.bounds.maxY
             return edge <= feet && edge >= nextY + body.minY
@@ -278,9 +335,34 @@ public final class FloatingPetPanel: NSPanel {
             return
         }
         fallSpeed = nextY > floor ? nextSpeed : nil
+        // Reaching the floor under a bottom Dock's end: stand on the Dock, or step out beside it. Idle pets stop
+        // stepping after this, so it cannot wait for the floor walk.
+        if fallSpeed == nil, let dock = visibleWindows.first(where: { $0.id == DockFoothold.id })?.bounds,
+           x + body.maxX > dock.minX, x + body.minX < dock.maxX {
+            if (dock.minX...dock.maxX).contains(x + body.midX) {
+                climbDock(dock, x: x, body: body, on: screen)
+                updateWalkingTimer()
+                return
+            }
+            x = x + body.midX < dock.midX ? dock.minX - body.maxX : dock.maxX - body.minX
+        }
         if fallSpeed == nil { floorWalk = PetRoam(x: x) }
         placePet(x: x, y: nextY, on: screen)
         if fallSpeed == nil { updateWalkingTimer() }
+    }
+
+    private func startDockJump(from start: CGPoint, to end: CGPoint, onDock: Bool, now: TimeInterval) {
+        floorWalk = nil
+        dockJump = DockJump(start: start, end: end, startTime: now, landsOnDock: onDock)
+        reportWalkingDirection(end.x > start.x)
+        updateWalkingTimer()
+    }
+
+    private func climbDock(_ dock: CGRect, x: CGFloat, body: CGRect, on screen: NSScreen) {
+        let x = min(max(x, dock.minX - body.minX), max(dock.minX - body.minX, dock.maxX - body.maxX))
+        floorWalk = nil
+        walk = WindowEdgeWalk(windowID: DockFoothold.id, x: x - dock.minX)
+        placePet(x: x, y: dock.maxY - body.minY, on: screen)
     }
 
     private func walkingLift(distance: CGFloat) -> CGFloat {
@@ -296,7 +378,19 @@ public final class FloatingPetPanel: NSPanel {
     private func refreshVisibleWindows(now: TimeInterval) {
         lastWindowLookup = now
         // The Dock sits above every window, so it goes first and hides window edges behind it.
-        let dock = (screen ?? NSScreen.main).flatMap(DockFoothold.bounds(on:)).map { WindowEdgeWalk.Target(id: DockFoothold.id, bounds: $0) }
+        let dock = (screen ?? NSScreen.main).flatMap(dockShelf).map { WindowEdgeWalk.Target(id: DockFoothold.id, bounds: $0) }
+        // A resized Dock grows or shrinks around the screen centre: keep the pet where it is on screen instead of
+        // carrying it along like a moved window. A pet whose middle is past a shorter Dock's end falls at once.
+        if let walk, walk.windowID == DockFoothold.id,
+           let old = visibleWindows.first(where: { $0.id == DockFoothold.id }), old.bounds != dock?.bounds {
+            let centre = frame.minX + (walkingBounds?.midX ?? frame.width / 2)
+            if let dock, (dock.bounds.minX...dock.bounds.maxX).contains(centre) {
+                self.walk = WindowEdgeWalk(windowID: DockFoothold.id, x: frame.minX - dock.bounds.minX)
+            } else {
+                self.walk = nil
+                fallSpeed = 0
+            }
+        }
         visibleWindows = (dock.map { [$0] } ?? []) + walkingWindows()
     }
 
@@ -313,6 +407,34 @@ public final class FloatingPetPanel: NSPanel {
 
     private func limitTop(_ origin: CGPoint, size: CGSize, on screen: NSScreen) -> CGPoint {
         CGPoint(x: origin.x, y: min(origin.y, positioningArea(on: screen).maxY - size.height))
+    }
+}
+
+/// A hop between the floor and a bottom Dock, like a ledge jump: a parabola that rises `height` above the higher
+/// end, so the pet clears the Dock's corner instead of passing behind it.
+struct DockJump {
+    let start: CGPoint
+    let end: CGPoint
+    let startTime: TimeInterval
+    let landsOnDock: Bool
+    var duration: TimeInterval { landsOnDock ? 0.45 : 0.4 }
+    private let height: CGFloat = 18
+
+    func isFinished(at now: TimeInterval) -> Bool { now - startTime >= duration }
+
+    func position(at now: TimeInterval) -> CGPoint {
+        let t = CGFloat(min(1, max(0, (now - startTime) / duration)))
+        // y(0) = start, y(1) = end, peak `height` above the higher end.
+        let top = max(start.y, end.y) + height
+        let a = sqrt(top - start.y), b = sqrt(top - end.y)
+        let peak = a / (a + b)
+        let y = t <= peak ? top - (top - start.y) * pow(1 - t / peak, 2) : top - (top - end.y) * pow((t - peak) / (1 - peak), 2)
+        // Move sideways only while above the higher end, so the body clears the Dock's corner: going up it rises
+        // first, going down it crosses first and then drops.
+        let c = sqrt(height)
+        let rise = peak * (1 - c / a), fall = peak + (1 - peak) * c / b
+        let u = min(1, max(0, (t - rise) / max(0.001, fall - rise)))
+        return CGPoint(x: start.x + (end.x - start.x) * u, y: y)
     }
 }
 
@@ -446,9 +568,12 @@ struct WindowEdgeWalk {
     }
 }
 
-/// The bottom Dock's shelf, estimated from public Dock preferences (no accessibility permission). Measured on
-/// macOS 27: each tile is `tilesize` wide unless the Dock shrinks to fit, a separator is 0.45 tile, and the
-/// shelf adds 0.42 tile of padding. Minimised windows and magnification are not counted.
+/// The bottom Dock's shelf, estimated from public Dock preferences (no accessibility permission). Measured with
+/// the accessibility API on macOS 27: tiles are 0.988 × `tilesize` + 2.42 pt apart (35 → 37, 19 → 21.19) unless
+/// the Dock shrinks to fit, a separator is 0.45 tile and the shelf adds 0.2 tile of padding. The shelf's top is a
+/// tile pitch + 22 pt above the screen's bottom (21.19 → 43 pt). The visible frame kept the larger Dock's inset
+/// after the Dock was made smaller, so it only caps the height. Minimised windows and magnification are not counted,
+/// so the estimate can be a tile short per minimised window.
 enum DockFoothold {
     static let id = CGWindowID.max
 
@@ -457,7 +582,10 @@ enum DockFoothold {
 
     static func bounds(on screen: NSScreen) -> CGRect? {
         let height = screen.visibleFrame.minY - screen.frame.minY
-        guard height > minimumHeight, let dock = UserDefaults(suiteName: "com.apple.dock") else { return nil }
+        guard height > minimumHeight else { return nil }
+        // The Dock writes these from its own process; re-read them so a resized Dock is seen on the next scan.
+        CFPreferencesAppSynchronize("com.apple.dock" as CFString)
+        guard let dock = UserDefaults(suiteName: "com.apple.dock") else { return nil }
         let pinned = (dock.array(forKey: "persistent-apps") as? [[String: Any]]) ?? []
         let pinnedIDs = Set(pinned.compactMap { ($0["tile-data"] as? [String: Any])?["bundle-identifier"] as? String })
         let running = NSWorkspace.shared.runningApplications.filter {
@@ -469,12 +597,14 @@ enum DockFoothold {
         let recents = showsRecents ? max(running, min(3, recent)) : 0
         let tiles = 1 + pinned.count + (showsRecents ? recents : running) + (dock.array(forKey: "persistent-others") ?? []).count + 1
         let tileSize = dock.object(forKey: "tilesize") as? CGFloat ?? 48
-        let width = width(tileSize: tileSize, tiles: tiles, separators: recents > 0 ? 2 : 1, maximum: screen.frame.width)
-        return CGRect(x: screen.frame.midX - width / 2, y: screen.frame.minY, width: width, height: height)
+        let shelf = size(tileSize: tileSize, tiles: tiles, separators: recents > 0 ? 2 : 1, maximum: screen.frame.width)
+        return CGRect(x: screen.frame.midX - shelf.width / 2, y: screen.frame.minY,
+                      width: shelf.width, height: min(height, shelf.height))
     }
 
-    static func width(tileSize: CGFloat, tiles: Int, separators: Int, maximum: CGFloat) -> CGFloat {
-        let units = CGFloat(tiles) + 0.45 * CGFloat(separators) + 0.42
-        return min(tileSize, maximum / units) * units
+    static func size(tileSize: CGFloat, tiles: Int, separators: Int, maximum: CGFloat) -> CGSize {
+        let units = CGFloat(tiles) + 0.45 * CGFloat(separators) + 0.2
+        let pitch = min(0.988 * tileSize + 2.42, maximum / units)
+        return CGSize(width: pitch * units, height: pitch + 22)
     }
 }

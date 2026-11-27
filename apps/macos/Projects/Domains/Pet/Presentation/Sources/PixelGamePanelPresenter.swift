@@ -294,8 +294,9 @@ private final class PixelGamePanel: NSPanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         isMovableByWindowBackground = false
-        // One level above the floating pet, so the panel stays on top without being the pet's child window.
-        level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
+        // One level above the pet (Dock + 1, FloatingPetPanel.petLevel), so the panel stays on top without being the
+        // pet's child window.
+        level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 2)
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         animationBehavior = .none
         // Set explicitly so transparent corner and edge pixels still reach the panel instead of the app behind it.
