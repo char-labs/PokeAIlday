@@ -222,7 +222,7 @@ public struct Inventory: Codable, Equatable, Sendable {
     public func quantity(of item: InventoryItem) -> Int { stacks[item, default: 0] }
 
     public var fieldBagPockets: [InventoryCategory] {
-        bagItems(in: .items).isEmpty ? InventoryCategory.bagPockets : InventoryCategory.bagPockets + [.items]
+        InventoryCategory.bagPockets + [.items] // Shown even when empty, like the other pockets.
     }
 
     /// Held items in a bag pocket, the most recently obtained first, then unrecorded ones in catalog order.

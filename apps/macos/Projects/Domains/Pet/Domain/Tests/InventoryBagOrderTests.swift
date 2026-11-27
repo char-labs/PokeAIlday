@@ -26,7 +26,7 @@ struct InventoryBagOrderTests {
         }
         let restored = try JSONDecoder().decode(Inventory.self, from: JSONEncoder().encode(inventory))
         let pocket = try #require(InventoryCategory(rawValue: "items"))
-        #expect(Inventory().fieldBagPockets == InventoryCategory.bagPockets)
+        #expect(Inventory().fieldBagPockets == InventoryCategory.bagPockets + [pocket]) // Shown empty like the other pockets.
         #expect(restored.fieldBagPockets == InventoryCategory.bagPockets + [pocket])
         #expect(restored.bagItems(in: pocket).map(\.rawValue) == Array(ids.reversed()))
         #expect(restored.bagItems(in: pocket).allSatisfy { restored.quantity(of: $0) == 1 })
