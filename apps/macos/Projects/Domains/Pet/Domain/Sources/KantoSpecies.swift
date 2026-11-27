@@ -16,12 +16,7 @@ public struct KantoSpecies: Equatable, Sendable {
     public let evolution: LevelEvolution?
 
     public var captureRate: Int {
-        switch dexNumber {
-        case 144, 145, 146, 150, 151: 3
-        case 1, 4, 7, 25, 35, 39, 54, 58, 92, 95, 111, 115, 127, 128, 131, 132, 133, 137, 143, 147: 45
-        case 10, 13, 16, 19, 21, 23, 27, 29, 32, 41, 43, 46, 48, 50, 52, 60, 69, 72, 74, 77, 81, 84, 86, 88, 98, 100, 104, 109, 116, 118, 120, 129, 138, 140: 190
-        default: 120
-        }
+        LocalBattleCatalog.stats.species.first { $0.dexNumber == dexNumber }?.captureRate ?? 120
     }
 
     public static let catalog: [KantoSpecies] = names.enumerated().map { index, name in

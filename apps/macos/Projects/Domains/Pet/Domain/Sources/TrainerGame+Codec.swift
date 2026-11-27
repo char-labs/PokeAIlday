@@ -6,7 +6,7 @@ extension TrainerGame {
         case serverAuthority
         case activitySyncVersion, encounterEpochId, activityRemainder, battleControlDeviceId, battleControlGeneration, encounterNotificationClaimed
         case pokemon, pendingCapturedPokemon, activeID, money, inventory, balls, potions, ethers, earnedGymBadges, lastFreeRestAt
-        case gymProgress, caughtSpecies, legendaryEncounterCount
+        case gymProgress, caughtSpecies, wildCaughtUniqueSpecies, legendaryEncounterCount
         case encounterProgressRemainder, encounterProgressVersion
         case processedTokens, encounterXP, pendingEncounter, battle, lastResolvedAt, message
         case analyticsProfile, analyticsMilestones, starterPokemonID, encounterDesktopUnits, dailyTokenGrowth, tokenGrowthWindows
@@ -83,6 +83,16 @@ extension TrainerGame {
            let first = pokemon.firstIndex(where: { $0.hp > 0 }), index != first {
             pokemon.swapAt(first, index)
         }
+        if let history = try values.decodeIfPresent(Set<Int>.self, forKey: .wildCaughtUniqueSpecies) {
+            wildCaughtUniqueSpecies = history
+        } else if !serverAuthority {
+            // Both traded and caught Pokémon carry a ball. Only unfinished capture prompts prove local origin.
+            if let pendingCapturedPokemon { recordUniqueWildCapture(pendingCapturedPokemon) }
+            if let nicknameOfferID, let caught = pokemon.first(where: { $0.id == nicknameOfferID })
+                ?? storage.allPokemon.first(where: { $0.id == nicknameOfferID }) {
+                recordUniqueWildCapture(caught)
+            }
+        }
         settleLead()
     }
 
@@ -117,6 +127,9 @@ extension TrainerGame {
         try values.encode(earnedGymBadges, forKey: .earnedGymBadges)
         try values.encodeIfPresent(gymProgress, forKey: .gymProgress)
         try values.encode(caughtSpecies, forKey: .caughtSpecies)
+        if !wildCaughtUniqueSpecies.isEmpty {
+            try values.encode(wildCaughtUniqueSpecies.sorted(), forKey: .wildCaughtUniqueSpecies)
+        }
         try values.encode(legendaryEncounterCount, forKey: .legendaryEncounterCount)
         try values.encodeIfPresent(lastFreeRestAt, forKey: .lastFreeRestAt)
         try values.encode(processedTokens, forKey: .processedTokens)

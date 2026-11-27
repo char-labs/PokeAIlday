@@ -13,6 +13,134 @@ struct TradeExchangeTests {
         return game
     }
 
+    @Test func uniqueSpeciesCountIncludesBoxesAndAllowsOneForOneSwaps() throws {
+        for name in ["Articuno", "Zapdos", "Moltres", "Mewtwo", "Mew"] {
+            var game = adventure("Gold", starter: "Squirtle", seed: 1)
+            let starter = try #require(game.activeID)
+            let mine = GamePokemon(species: name, level: 70), other = GamePokemon(species: name, level: 70)
+            game.storage.boxes[17].slots[29] = mine
+            #expect(game.tradeRejection(receiving: other) == .alreadyOwned)
+            #expect(game.trade(giving: starter, receiving: other) == .alreadyOwned)
+            game.storage.boxes[17].slots[29] = nil
+            game.pokemon.append(mine)
+            #expect(game.trade(giving: starter, receiving: other) == .alreadyOwned)
+            #expect(game.trade(giving: mine.id, receiving: other) == nil)
+            let record = (id: UUID(), peer: UUID())
+            #expect(game.trade(giving: other.id, receiving: GamePokemon(species: "Pidgey", level: 10), record: record) == nil)
+            #expect(game.holdsUniqueSpecies(named: name))
+            game.settleTrade(record.id)
+            #expect(!game.holdsUniqueSpecies(named: name))
+        }
+    }
+
+    @Test func onlyLocalBallCapturesPermanentlyCloseTheSpeciesSlot() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = LocalGameSaveStore(url: directory.appendingPathComponent("trainer.json"))
+        for row in LocalBattleCatalog.uniqueEncounters {
+            let species = try #require(KantoSpecies.species(dexNumber: row.dexNumber))
+            var owner = adventure("Gold", starter: "Squirtle", seed: 1)
+            var recipient = adventure("Lyra", starter: "Bulbasaur", seed: 2)
+            for badge in GymBadge.allCases {
+                owner.applyGymBattleResult(.init(badge: badge, outcome: .victory))
+                recipient.applyGymBattleResult(.init(badge: badge, outcome: .victory))
+            }
+            owner.defeatedSpecialTrainers = ["green", "red"]
+            recipient.defeatedSpecialTrainers = ["green", "red"]
+            let slot = try #require((9970..<10000).first { owner.localUniqueEncounter(for: $0)?.dexNumber == row.dexNumber })
+            let wild = GamePokemon(species: species.name, level: 50)
+            owner.battle = BattleState(wild: wild, log: "")
+            owner.inventory.add(.masterBall)
+            owner.performLocalCommand(.capture(ball: .masterBall))
+            #expect(owner.wildCaughtUniqueSpecies == [row.dexNumber])
+            owner.dismissNicknameOffer()
+            let gift = try #require(owner.pokemonForTrade(wild.id))
+            let offered = try #require(recipient.active)
+            #expect(owner.trade(giving: gift.id, receiving: offered) == nil)
+            #expect(recipient.trade(giving: offered.id, receiving: gift) == nil)
+            try store.save(owner)
+            owner = try #require(store.load()?.snapshot.game)
+            #expect(!owner.holdsUniqueSpecies(named: species.name))
+            #expect(owner.localUniqueEncounter(for: slot) == nil)
+            #expect(recipient.localUniqueEncounter(for: slot) == nil)
+
+            // Return the gift. Only the first trainer personally caught it.
+            #expect(owner.trade(giving: offered.id, receiving: gift) == nil)
+            #expect(recipient.trade(giving: gift.id, receiving: offered) == nil)
+            recipient = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(recipient))
+            #expect(recipient.caughtSpecies.contains(row.dexNumber))
+            #expect(recipient.localUniqueEncounter(for: slot)?.dexNumber == row.dexNumber)
+            let index = try #require(owner.pokemon.firstIndex { $0.id == gift.id })
+            #expect(owner.release(at: .party(index)) == nil)
+            #expect(owner.localUniqueEncounter(for: slot) == nil)
+
+            owner.battle = BattleState(wild: wild, log: "")
+            owner.inventory.add(.masterBall)
+            let bag = owner.inventory
+            owner.performLocalCommand(.capture(ball: .masterBall))
+            #expect(owner.message == L10n.t("이미 직접 잡은 포켓몬이에요."))
+            #expect(owner.throwBall(.masterBall) == nil)
+            #expect(owner.inventory == bag)
+        }
+    }
+
+    @Test func escapingAfterFailedUniqueCaptureLeavesItEligible() throws {
+        var game = adventure("Gold", starter: "Squirtle", seed: 1)
+        for badge in GymBadge.allCases { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        let wild = GamePokemon(species: "Articuno", level: 5)
+        let slot = try #require((9970..<10000).first { game.localUniqueEncounter(for: $0)?.dexNumber == 144 })
+        game.pendingEncounter = WildEncounter(pokemon: wild, createdAt: Date())
+        game.runAway()
+        #expect(game.localUniqueEncounter(for: slot)?.dexNumber == 144)
+        game.battle = BattleState(wild: wild, log: "")
+        var attempt: CaptureResolution?
+        game.performLocalCommand(.capture(ball: .pokeBall), seed: 12) { step in
+            if let result = step.capture?.result { attempt = result }
+        }
+        #expect(attempt?.success == false)
+        #expect(game.wildCaughtUniqueSpecies.isEmpty)
+        #expect(game.localUniqueEncounter(for: slot)?.dexNumber == 144)
+    }
+
+    @Test func legacyCaptureEvidenceAndBallEntryPointRecordOnlyConfirmedUniqueCatches() throws {
+        let wild = GamePokemon(species: "Mew", level: 50)
+        var game = adventure("Gold", starter: "Squirtle", seed: 1)
+        game.battle = BattleState(wild: wild, log: "")
+        game.inventory.add(.masterBall)
+        #expect(game.throwBall(.masterBall)?.success == true)
+        #expect(game.wildCaughtUniqueSpecies == [151])
+        game.wildCaughtUniqueSpecies = []  // Encode a save that predates the history field.
+        let saved = try JSONEncoder().encode(game)
+        let restored = try JSONDecoder().decode(TrainerGame.self, from: saved)
+        #expect(restored.wildCaughtUniqueSpecies == [151])
+        game.dismissNicknameOffer()
+        game.caughtSpecies = [151]
+        let ambiguous = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
+        #expect(ambiguous.wildCaughtUniqueSpecies.isEmpty)
+        #expect(ambiguous.holdsUniqueSpecies(named: wild.name))
+        game.battle = BattleState(wild: GamePokemon(species: "Pidgey"), log: "")
+        game.inventory.add(.masterBall)
+        #expect(game.throwBall(.masterBall)?.success == true)
+        #expect(game.wildCaughtUniqueSpecies.isEmpty)
+    }
+
+    @Test func tradingForPendingWildSpeciesPreventsDuplicateCaptureWithoutSpendingABall() throws {
+        var game = adventure("Gold", starter: "Squirtle", seed: 1)
+        let starter = try #require(game.activeID)
+        let wild = GamePokemon(species: "Mew", level: 50)
+        game.pendingEncounter = WildEncounter(pokemon: wild, createdAt: Date())
+        #expect(game.trade(giving: starter, receiving: GamePokemon(species: "Mew", level: 50)) == nil)
+        game.activeID = game.pokemon[0].id
+        game.performLocalCommand(.startBattle)
+        game.inventory.add(.masterBall)
+        let inventory = game.inventory
+        var steps: [LocalBattleStep] = []
+        game.performLocalCommand(.capture(ball: .masterBall)) { steps.append($0) }
+        #expect(steps.last?.message == TradeRejection.alreadyOwned.message)
+        #expect(game.throwBall(.masterBall) == nil)
+        #expect(game.inventory == inventory && game.pokemon.count == 1 && game.battle?.wild.id == wild.id)
+    }
+
     @Test func tradeSwapsTheSlotRegistersTheSpeciesAndKeepsEverythingElse() throws {
         var gold = adventure("Gold", starter: "Squirtle", seed: 1)
         var lyra = adventure("Lyra", starter: "Charmander", seed: 2)

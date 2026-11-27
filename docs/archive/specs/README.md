@@ -84,4 +84,12 @@
 - [macOS 앱 구조 단계적 리팩토링](2026-11-19-macos-architecture-refactor.md) — `docs/specs/2026-11-19-macos-architecture-refactor.md`에서 이동(Verified). 타입·파일 책임 경계는 [macOS 상태·표시·자원 수명](../../architecture/macos-runtime.md), 세이브 호환 제약은 `SaveCompatibilityTests` 골든 세이브, 관문 측정과 측정 방법·한계는 [QA 기록](../../qa/2026-11-19-macos-refactor-baseline.md)에 남는다. 미달로 수용한 줄 수 관문과 "구현 하나뿐인 프로토콜·전달 래퍼 금지" 반목표는 이 문서에만 있다.
 
 - [2026-11-25-wild-knockout-experience.md](2026-11-25-wild-knockout-experience.md) — `docs/specs/2026-11-25-wild-knockout-experience.md`에서 이동. [야생 처치 경험치와 참여자 분배](../../domain/local-single-player.md#배틀-경험치와-능력-변화-피드백).
+
+- [로컬 전설·환상 포켓몬 출현](2026-11-27-local-unique-encounters.md) — `docs/specs/2026-11-27-local-unique-encounters.md`에서 보관. [현행 로컬 출현 계약](../../domain/battle/kanto-gyms-and-encounters.md#로컬-전설환상-포켓몬).
+- [라프라스·갸라도스·잠만보의 야생 출현 조건](2026-11-27-six-badge-wild-pokemon.md) — `docs/specs/2026-11-27-six-badge-wild-pokemon.md`에서 보관. [현행 로컬 초희귀 출현 계약](../../domain/battle/kanto-gyms-and-encounters.md#로컬-초희귀-포켓몬).
+- [럭키와 캥카의 야생 출현](2026-11-27-five-badge-chansey-kangaskhan.md) — `docs/specs/2026-11-27-five-badge-chansey-kangaskhan.md`에서 보관. [현행 로컬 초희귀 출현 계약](../../domain/battle/kanto-gyms-and-encounters.md#로컬-초희귀-포켓몬).
+- [초희귀 야생 조우의 확률 상한](2026-11-27-extra-rare-encounter-order.md) — `docs/specs/2026-11-27-extra-rare-encounter-order.md`에서 보관. [현행 출현 계약](../../domain/battle/kanto-gyms-and-encounters.md#로컬-초희귀-포켓몬).
+- [정전기 선두의 야생 조우](2026-11-27-static-wild-encounters.md) — `docs/specs/2026-11-27-static-wild-encounters.md`에서 보관. [현행 출현 계약](../../domain/battle/kanto-gyms-and-encounters.md#로컬-초희귀-포켓몬).
+- [야생 조우 선두와 종별 포획 수치](2026-11-27-hgss-field-lead-and-capture.md) — [현재 계약](../../domain/battle/hgss-probability-policy.md)
+- [전설·환상 직접 포획 이력](2026-11-27-unique-wild-capture-history.md) — [현재 계약](../../domain/battle/kanto-gyms-and-encounters.md)
 - [체육관 관장의 재대결 알림](2026-11-27-gym-rematch-notifications.md) — [게임 알림](../../operations/game-notifications.md)

@@ -214,7 +214,7 @@ public final class TradeCenter {
             return
         case .offer(let pokemon, _):
             guard session?.phase == .choosing else { return }
-            if let rejection = game().tradeRejection(receiving: pokemon) {
+            if let rejection = game().tradeRejection(receiving: pokemon, giving: session?.myOffer?.id) {
                 // A Pokémon that breaks the rules ends the trade and blocks the trainer who offered it.
                 if rejection == .illegalPokemon, let offender = session?.peer.id { _ = apply("trade-block") { $0.blockTrader(offender) } }
                 session?.fail(rejection)

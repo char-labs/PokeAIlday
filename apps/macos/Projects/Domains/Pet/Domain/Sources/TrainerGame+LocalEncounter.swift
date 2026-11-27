@@ -84,31 +84,88 @@ extension TrainerGame {
         return .mixed
     }
 
+    /// Each unique species owns fixed slots at the top of the 10,000-point roll.
+    /// A locked, owned or previously caught species leaves its slots to the common pool.
+    func localUniqueEncounter(for roll: Int) -> LocalBattleCatalog.Encounter? {
+        var lowerBound = 10_000
+        for entry in LocalBattleCatalog.uniqueEncounters {
+            lowerBound -= entry.weight
+            guard roll >= lowerBound else { continue }
+            guard gymBadgeTier >= entry.minimumBadges,
+                  entry.requiresSpecialVictories != true || (hasDefeated(.green) && hasDefeated(.red)),
+                  let species = KantoSpecies.species(dexNumber: entry.dexNumber),
+                  !wildCaughtUniqueSpecies.contains(entry.dexNumber), !holdsUniqueSpecies(named: species.name) else { return nil }
+            return entry
+        }
+        return nil
+    }
+
+    mutating func recordUniqueWildCapture(_ caught: GamePokemon) {
+        guard !serverAuthority, LocalBattleCatalog.uniqueSpeciesNames.contains(caught.name),
+              let species = KantoSpecies.species(named: caught.name) else { return }
+        wildCaughtUniqueSpecies.insert(species.dexNumber)
+    }
+
+    func uniqueWildCaptureBlock(for name: String) -> String? {
+        guard LocalBattleCatalog.uniqueSpeciesNames.contains(name) else { return nil }
+        if holdsUniqueSpecies(named: name) { return TradeRejection.alreadyOwned.message }
+        if let species = KantoSpecies.species(named: name), wildCaughtUniqueSpecies.contains(species.dexNumber) {
+            return L10n.t("이미 직접 잡은 포켓몬이에요.")
+        }
+        return nil
+    }
+
+    /// Keep a slot for an outbound Pokémon until the nearby trade can no longer roll back.
+    func holdsUniqueSpecies(named name: String, excluding outgoingID: UUID? = nil) -> Bool {
+        guard LocalBattleCatalog.uniqueSpeciesNames.contains(name) else { return false }
+        return pokemon.contains { $0.name == name && $0.id != outgoingID }
+            || storage.boxes.contains { box in box.slots.contains { $0?.name == name } }
+            || unsettledTrade?.given.name == name
+    }
+
+    private func localEncounterSpecies(random: inout LocalBattleRandom) -> LocalBattleCatalog.Encounter? {
+        let policy = LocalBattleCatalog.encounters
+        let tier = gymBadgeTier
+        guard let groups = policy.tiers.first(where: { $0.badgeCount == tier })?.basisPoints else { return nil }
+        var roll = random.next(10_000)
+        if roll >= 10_000 - groups["L", default: 0], let unique = localUniqueEncounter(for: roll) { return unique }
+        var category = "C"
+        for key in ["C", "U", "R", "E"] {
+            roll -= groups[key, default: 0]
+            if roll < 0 { category = key; break }
+        }
+        let favoredType: String? = switch pokemon.first?.ability?.identifier {
+        case "static": "electric"
+        case "magnet-pull": "steel"
+        default: nil
+        }
+        let bias = LocalBattleCatalog.fieldEncounterBias[tier]?[favoredType ?? ""] ?? .init()
+        func select(from category: String, random: inout LocalBattleRandom) -> LocalBattleCatalog.Encounter? {
+            var candidates = policy.species.filter { $0.minimumBadges <= tier && $0.category == category }
+            if let favoredType, bias.prefersType(in: category, random: &random) {
+                let favored = candidates.filter { candidate in
+                    LocalBattleCatalog.battle.species.first { $0.dexNumber == candidate.dexNumber }?.types.contains(favoredType) == true
+                }
+                if !favored.isEmpty { candidates = favored }
+            }
+            var choice = random.next(candidates.reduce(0) { $0 + $1.weight })
+            return candidates.first { candidate in choice -= candidate.weight; return choice < 0 }
+        }
+        let selected = select(from: category, random: &random)
+        if category == "E", let selected,
+           let keep = bias.extraRareAcceptance[selected.dexNumber],
+           random.next(LocalBattleCatalog.acceptanceScale) >= keep {
+            return select(from: "C", random: &random)
+        }
+        return selected
+    }
+
     @discardableResult
     mutating func createLocalEncounter(now: Date, seed: UInt64 = UInt64.random(in: .min ... .max)) -> Bool {
         guard encounterXP >= Self.localEncounterCredits, pendingEncounter == nil, battle == nil, pendingCapturedPokemon == nil,
               lastResolvedAt.map({ now.timeIntervalSince($0) >= 180 }) ?? true, active != nil else { return false }
         var random = LocalBattleRandom(state: seed)
-        let policy = LocalBattleCatalog.encounters
-        let eligible = policy.species.filter { $0.minimumBadges <= gymBadgeTier }
-        let uncaught = eligible.filter { $0.category == "L" && !caughtSpecies.contains($0.dexNumber) }
-        let groups = policy.tiers.first { $0.badgeCount == gymBadgeTier }!.basisPoints
-        var roll = random.next(10_000)
-        var category = "C"
-        for key in ["C", "U", "R", "E", "L"] {
-            roll -= groups[key, default: 0]
-            if roll < 0 { category = key; break }
-        }
-        if !uncaught.isEmpty && legendaryEncounterCount >= policy.legendaryGuarantee - 1 { category = "L" }
-        var candidates = category == "L" && !uncaught.isEmpty ? uncaught : eligible.filter { $0.category == category }
-        let favoredType = active?.ability?.identifier == "static" ? "electric" : active?.ability?.identifier == "magnet-pull" ? "steel" : nil
-        if let favoredType, random.next(2) == 0 {
-            let favored = candidates.filter { candidate in LocalBattleCatalog.battle.species.first(where: { $0.dexNumber == candidate.dexNumber })?.types.contains(favoredType) == true }
-            if !favored.isEmpty { candidates = favored }
-        }
-        guard !candidates.isEmpty else { return false }
-        roll = random.next(candidates.reduce(0) { $0 + $1.weight })
-        let selected = candidates.first { candidate in roll -= candidate.weight; return roll < 0 }!
+        guard let selected = localEncounterSpecies(random: &random) else { return false }
         let levels = pokemon.map { $0.progression.profile.level }.sorted()
         let median = levels.count.isMultiple(of: 2) ? (levels[levels.count / 2 - 1] + levels[levels.count / 2]) / 2 : levels[levels.count / 2]
         let species = LocalBattleCatalog.stats.species.first { $0.dexNumber == selected.dexNumber }!
@@ -126,11 +183,91 @@ extension TrainerGame {
         let synchronizedNature = active?.ability?.identifier == "synchronize" && random.next(2) == 0 ? active?.serverStats?.nature : nil
         wild.refreshLocalStats(random: &random, initialIVs: ivs, initialNature: synchronizedNature)
         if !serverAuthority, activitySyncVersion == 0, LocalWildEncounterPolicy.rollShiny(seed: seed) { wild.shiny = true }
-        legendaryEncounterCount = uncaught.isEmpty || category == "L" ? 0 : legendaryEncounterCount + 1
         pendingEncounter = WildEncounter(pokemon: wild, createdAt: now, analyticsID: UUID(),
                                          analyticsDesktopContribution: desktopContributionBucket())
         resetLocalEncounterGauge()
         message = PokemonDisplayName.wildAnnouncement(for: wild)
         return true
     }
+}
+
+extension LocalBattleCatalog {
+    static let acceptanceScale = 1_000_000
+
+    struct FieldEncounterBias {
+        var preference: [String: Int] = [:]
+        var extraRareAcceptance: [Int: Int] = [:]
+
+        func prefersType(in category: String, random: inout LocalBattleRandom) -> Bool {
+            guard let strength = preference[category] else { return random.next(2) == 0 }
+            return random.next(acceptanceScale) < strength
+        }
+    }
+
+    /// Species odds in group basis points: ordinary + strength × delta.
+    private struct SpeciesOdds {
+        let dex: Int
+        let ordinary: Double
+        let delta: Double
+
+        func at(_ strength: Double) -> Double { ordinary + strength * delta }
+    }
+
+    static let fieldEncounterBias: [Int: [String: FieldEncounterBias]] = {
+        let types = Dictionary(uniqueKeysWithValues: battle.species.map { ($0.dexNumber, $0.types) })
+        var result: [Int: [String: FieldEncounterBias]] = [:]
+        for tier in encounters.tiers where tier.basisPoints["E", default: 0] > 0 {
+            let groups = Dictionary(grouping: encounters.species.filter { $0.minimumBadges <= tier.badgeCount }, by: \.category)
+            for favoredType in ["", "electric", "steel"] {
+                func odds(for category: String) -> [SpeciesOdds] {
+                    let group = groups[category, default: []]
+                    let total = group.reduce(0) { $0 + $1.weight }
+                    let favored = group.filter { types[$0.dexNumber]?.contains(favoredType) == true }
+                    let favoredTotal = favored.reduce(0) { $0 + $1.weight }
+                    return group.map { entry in
+                        let points = Double(tier.basisPoints[category, default: 0] * entry.weight)
+                        let ordinary = points / Double(total)
+                        let matches = types[entry.dexNumber]?.contains(favoredType) == true
+                        let preferred = matches ? points / Double(favoredTotal) : 0
+                        return SpeciesOdds(dex: entry.dexNumber, ordinary: ordinary, delta: favoredTotal == 0 ? 0 : preferred - ordinary)
+                    }
+                }
+                let lowerGroups = ["C", "U", "R"].map { (category: $0, species: odds(for: $0)) }
+                let lower = lowerGroups.flatMap(\.species)
+                let extra = odds(for: "E")
+                var bias = FieldEncounterBias()
+                if favoredType == "electric", extra.contains(where: { $0.delta > 0 }) {
+                    // Find where a rising extra-rare probability would first cross a lower rarity.
+                    var strength = 0.5
+                    for rare in extra {
+                        for other in lower where rare.delta > other.delta {
+                            strength = min(strength, (other.ordinary - rare.ordinary) / (rare.delta - other.delta))
+                        }
+                    }
+                    if strength < 0.5 {
+                        let tickets = Int(max(0, strength) * Double(acceptanceScale))
+                        let safeStrength = Double(tickets) / Double(acceptanceScale)
+                        let highestExtra = extra.map { $0.at(safeStrength) }.max() ?? 0
+                        bias.preference["E"] = tickets
+                        for group in lowerGroups where group.species.contains(where: { $0.at(0.5) < highestExtra }) {
+                            bias.preference[group.category] = tickets
+                        }
+                    }
+                }
+
+                // Only surplus above the actual lower-rarity floor needs a common reroll.
+                func strength(for category: String) -> Double {
+                    Double(bias.preference[category] ?? acceptanceScale / 2) / Double(acceptanceScale)
+                }
+                let ceiling = lowerGroups.flatMap { group in group.species.map { $0.at(strength(for: group.category)) } }
+                    .filter { $0 > 0 }.min() ?? .infinity
+                for entry in extra {
+                    let points = entry.at(strength(for: "E"))
+                    if points > ceiling { bias.extraRareAcceptance[entry.dex] = Int(Double(acceptanceScale) * ceiling / points) }
+                }
+                result[tier.badgeCount, default: [:]][favoredType] = bias
+            }
+        }
+        return result
+    }()
 }

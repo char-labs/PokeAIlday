@@ -3,6 +3,157 @@ import Testing
 @testable import PetDomain
 
 struct LocalWildLevelTests {
+    @Test func uniqueSpeciesHaveExactSharesPerTenThousandEncounters() throws {
+        var game = try readyGame(levels: [50])
+        func shares(_ game: TrainerGame) -> [Int: Int] {
+            var counts: [Int: Int] = [:]
+            for roll in 0..<10_000 {
+                if let selected = game.localUniqueEncounter(for: roll) { counts[selected.dexNumber, default: 0] += 1 }
+            }
+            return counts
+        }
+        for badge in GymBadge.allCases.prefix(7) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        game.legendaryEncounterCount = 39
+        #expect(shares(game).isEmpty)
+        game.applyGymBattleResult(.init(badge: .earth, outcome: .victory))
+        let birds = [144: 8, 145: 8, 146: 8]
+        for defeated in [[], ["green"], ["red"]] {
+            game.defeatedSpecialTrainers = defeated
+            #expect(shares(game) == birds)
+        }
+        game.defeatedSpecialTrainers = ["green", "red"]
+        game.caughtSpecies += [144, 145, 146, 150, 151]
+        #expect(shares(game) == [144: 8, 145: 8, 146: 8, 150: 5, 151: 1])
+        game.pokemon.append(GamePokemon(species: "Articuno", level: 50))
+        game.storage.boxes[17].slots[29] = GamePokemon(species: "Mewtwo", level: 70)
+        #expect(shares(game) == [145: 8, 146: 8, 151: 1])
+        game.storage.boxes[17].slots[29] = nil
+        #expect(shares(game)[150] == 5)
+        // Exercise real wild generation for each reserved slot and a blocked species' fallback.
+        var seen = Set<Int>()
+        for seed in UInt64(0)..<100_000 {
+            var rng = LocalBattleRandom(state: seed)
+            let roll = rng.next(10_000)
+            guard roll >= 9_970, seen.insert(roll).inserted else { continue }
+            var copy = game
+            let created = copy.createLocalEncounter(now: Date(), seed: seed)
+            #expect(created)
+            let dex = try #require(copy.pendingEncounter?.pokemon.serverStats?.dexNumber)
+            if let target = game.localUniqueEncounter(for: roll) { #expect(dex == target.dexNumber) }
+            else { #expect(![144, 145, 146, 150, 151].contains(dex)) }
+            if seen.count == 30 { break }
+        }
+        #expect(seen.count == 30)
+        var ordinary = game
+        _ = ordinary.createLocalEncounter(now: Date(), seed: 1)
+        #expect(![144, 145, 146, 150, 151].contains(try #require(ordinary.pendingEncounter?.pokemon.serverStats?.dexNumber)))
+    }
+
+    @Test func chanseyAndKangaskhanFirstAppearAfterTheFifthBadge() throws {
+        var game = try readyGame(levels: [25])
+        for badge in GymBadge.allCases.prefix(4) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        // Both seeds roll the top 0.5% of the tier, choosing opposite halves of the fifth badge's rarest pool.
+        let encounters: [(UInt64, String)] = [(399, "Chansey"), (274, "Kangaskhan")]
+        for badgeCount in [4, 5] {
+            if badgeCount == 5 { game.applyGymBattleResult(.init(badge: .soul, outcome: .victory)) }
+            for (seed, expected) in encounters {
+                var copy = game
+                let created = copy.createLocalEncounter(now: Date(), seed: seed)
+                #expect(created)
+                let name = try #require(copy.pendingEncounter?.pokemon.name)
+                if badgeCount == 5 { #expect(name == expected) }
+                else { #expect(!["Chansey", "Kangaskhan"].contains(name)) }
+            }
+        }
+    }
+
+    @Test func extraRareOddsStayBelowEveryUnlockedLowerRarityWithEachFieldAbility() throws {
+        let catalog = LocalBattleCatalog.encounters
+        let types = Dictionary(uniqueKeysWithValues: LocalBattleCatalog.battle.species.map { ($0.dexNumber, $0.types) })
+        for tier in catalog.tiers {
+            let unlocked = catalog.species.filter { $0.minimumBadges <= tier.badgeCount }
+            for favoredType in ["", "electric", "steel"] {
+                var highestExtraRare = 0.0
+                var lowestOther = Double.infinity
+                for category in ["C", "U", "R", "E"] {
+                    let group = unlocked.filter { $0.category == category }
+                    let points = tier.basisPoints[category, default: 0]
+                    guard points > 0 else { continue }
+                    #expect(!group.isEmpty)
+                    let weight = Double(group.reduce(0) { $0 + $1.weight })
+                    let favored = group.filter { types[$0.dexNumber]?.contains(favoredType) == true }
+                    let favoredWeight = Double(favored.reduce(0) { $0 + $1.weight })
+                    for species in group {
+                        let ordinary = Double(points * species.weight) / weight
+                        let boosted = favored.contains { $0.dexNumber == species.dexNumber }
+                            ? Double(points * species.weight) / favoredWeight : 0
+                        let policy = LocalBattleCatalog.fieldEncounterBias[tier.badgeCount]?[favoredType]
+                        let strength = Double(policy?.preference[category] ?? 500_000) / Double(LocalBattleCatalog.acceptanceScale)
+                        let odds = favored.isEmpty ? ordinary : ordinary + strength * (boosted - ordinary)
+                        if category == "E" {
+                            let acceptance = policy?.extraRareAcceptance[species.dexNumber]
+                            let actual = odds * Double(acceptance ?? LocalBattleCatalog.acceptanceScale) / Double(LocalBattleCatalog.acceptanceScale)
+                            highestExtraRare = max(highestExtraRare, actual)
+                            if favoredType == "electric" && types[species.dexNumber]?.contains("electric") == true {
+                                #expect(actual >= ordinary)
+                                #expect(actual > ordinary || favored.count == group.count)
+                            }
+                        } else {
+                            if favoredType == "electric" && types[species.dexNumber]?.contains("electric") == true { #expect(odds >= ordinary) }
+                            lowestOther = min(lowestOther, odds)
+                            #expect(points >= tier.basisPoints["E", default: 0])
+                        }
+                    }
+                }
+                #expect(highestExtraRare <= lowestOther)
+            }
+        }
+    }
+
+    @Test func staticKeepsTheExtraRareGroupWhenElectricExtrasAreUnlocked() throws {
+        var game = try readyGame(levels: [25])
+        game.pokemon[0] = GamePokemon(species: "Pikachu", level: 25)
+        game.pokemon[0].ability = .init(catalogVersion: "local-abilities-v1", dexNumber: 25, slot: 1,
+                                        abilityId: 9, identifier: "static", displayName: "정전기", supported: true)
+        for badge in GymBadge.allCases.prefix(6) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        // The first two draws keep the full pool. The latter two select the electric subset.
+        for (seed, expectedDex) in [(UInt64(33), 134), (38, 121), (903, 135), (3283, 26)] {
+            var copy = game
+            let created = copy.createLocalEncounter(now: Date(), seed: seed)
+            #expect(created)
+            let dex = try #require(copy.pendingEncounter?.pokemon.serverStats?.dexNumber)
+            #expect(dex == expectedDex)
+        }
+    }
+
+    @Test func typeAttractionUsesFirstSlotEvenWhenFainted() throws {
+        func encounters(_ party: TrainerGame) throws -> [String] {
+            try (1...32).map { seed in
+                var game = party
+                let created = game.createLocalEncounter(now: Date(), seed: UInt64(seed))
+                #expect(created)
+                return try #require(game.pendingEncounter?.pokemon.name)
+            }
+        }
+        var game = try readyGame(levels: [25, 25])
+        for badge in GymBadge.allCases.prefix(6) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        let baseline = try encounters(game)
+        for (ability, id, dex) in [("static", 9, 25), ("magnet-pull", 42, 81)] {
+            var copy = game
+            copy.pokemon[0].ability = .init(catalogVersion: "local-abilities-v1", dexNumber: dex, slot: 1,
+                                            abilityId: id, identifier: ability, displayName: ability, supported: true)
+            let favored = try encounters(copy)
+            #expect(favored != baseline)
+            copy.pokemon[0].hp = 0
+            copy.settleLead()
+            #expect(copy.active?.id == copy.pokemon[1].id)
+            #expect(try encounters(copy) == favored)
+            copy.pokemon[1].ability = copy.pokemon[0].ability
+            copy.pokemon[0].ability = nil
+            #expect(try encounters(copy) == baseline)
+        }
+    }
+
     private func readyGame(levels: [Int]) throws -> TrainerGame {
         var base = TrainerGame()
         base.chooseLocalStarter("Bulbasaur", seed: 1)

@@ -198,6 +198,11 @@ extension TrainerGame {
                 finishLocalTurn(now: now, onStep: onStep)
                 return
             }
+            if let reason = uniqueWildCaptureBlock(for: current.wild.name) {
+                message = reason
+                onStep(.init(player: pokemon[index], opponent: current.wild, message: message))
+                return
+            }
             guard !requiresRosterCapacityResolution(), canStoreCapture, inventory.consume(value) else { return }
             current.captureAttempts += 1
             let result = CapturePolicy.resolve(currentHP: current.wild.hp, maxHP: current.wild.maxHP,
@@ -208,16 +213,17 @@ extension TrainerGame {
                 capture: .init(ball: value, result: result, initialPartyCount: pokemon.count)))
             onStep(.init(player: pokemon[index], opponent: current.wild, message: outcome, opponentCaptured: result.success))
             if result.success {
+                awardOpponentExperience(in: &current, captured: true, onStep: onStep)
                 current.wild.captureBall = value
                 current.wild.restoreTemporaryBattleForm()
+                recordUniqueWildCapture(current.wild)
                 restoreLocalBattleParty(battle)
                 var transfer: (box: Int, previous: Int)?
                 if pokemon.count < Self.maximumPokemonCount { pokemon.append(current.wild) }
-                awardOpponentExperience(in: &current, captured: true, onStep: onStep)
                 else if let stored = storeCaptured(current.wild) { transfer = stored }
                 else { pendingCapturedPokemon = current.wild }
                 if pendingCapturedPokemon?.id != current.wild.id { nicknameOfferID = current.wild.id }
-                if let dex = current.wild.serverStats?.dexNumber, !caughtSpecies.contains(dex) {
+                if let dex = KantoSpecies.species(named: current.wild.name)?.dexNumber, !caughtSpecies.contains(dex) {
                     caughtSpecies.append(dex)
                     onStep(.init(player: pokemon[index], opponent: current.wild,
                         message: L10n.t("{pokemon}의 데이터가 새로\n포켓몬 도감에 등록됩니다!", ["pokemon": PokemonDisplayName.name(for: current.wild.name)]), opponentCaptured: true))

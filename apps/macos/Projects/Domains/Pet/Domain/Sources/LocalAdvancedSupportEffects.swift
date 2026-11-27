@@ -43,7 +43,7 @@ enum LocalAdvancedSupportEffects {
             user.beginTemporaryBattleForm(copyAllMoves:true)
             user.serverStats = .init(catalogVersion:old?.catalogVersion ?? "local-v1",
                 dexNumber:target.serverStats?.dexNumber ?? KantoSpecies.species(named:target.name)?.dexNumber ?? 0,
-                ivs:old?.ivs ?? [0,0,0,0,0,0],nature:old?.nature ?? "hardy",values:values,captureRate:old?.captureRate ?? 120)
+                ivs:old?.ivs ?? [0,0,0,0,0,0],nature:old?.nature ?? "hardy",values:values,captureRate:target.baseCatchRate)
             user.battleTypes = LocalBattleCatalog.types(target); user.battleSpeciesName = target.battleAppearanceName; user.battleGender = target.battleAppearanceGender
             user.moves = target.moves.map { original in var move = original; move.pp = min(5,move.maxPP); return move }
             user.ability = own["ability-suppressed"] == nil ? target.ability : nil; ownStages = otherStages; own["transformed"] = 1

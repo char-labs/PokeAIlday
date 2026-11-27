@@ -46,6 +46,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var earnedGymBadges: [EarnedGymBadge] = []
     public internal(set) var gymProgress: GymProgress?
     public internal(set) var caughtSpecies: [Int] = []
+    var wildCaughtUniqueSpecies: Set<Int> = []
     public internal(set) var legendaryEncounterCount = 0
     public internal(set) var lastFreeRestAt: Date?
     public internal(set) var processedTokens = -1
@@ -277,6 +278,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     @discardableResult
     public mutating func throwBall(_ ball: InventoryItem, maximumPokemonCount: Int = Self.maximumPokemonCount, now: Date = Date()) -> CaptureResolution? {
         guard !requiresRosterCapacityResolution(maximumPokemonCount: maximumPokemonCount), canStoreCapture, ball.category == .balls, var battle, battle.wild.hp > 0, battle.gym == nil, !battle.awaitsPlayerSwitch,
+              serverAuthority || uniqueWildCaptureBlock(for: battle.wild.name) == nil,
               let index = pokemon.firstIndex(where: { $0.id == activeID && $0.hp > 0 }), inventory.consume(ball) else { return nil }
         battle.captureAttempts += 1
         let resolution = CapturePolicy.resolve(
@@ -288,11 +290,13 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             seed: "\(battle.wild.id.uuidString):\(battle.captureAttempts):\(ball.rawValue)",
         )
         if resolution.success {
-            var caught = battle.wild
-            caught.captureBall = ball
             if !serverAuthority && activitySyncVersion == 0 {
                 awardOpponentExperience(in: &battle, captured: true, onStep: { _ in })
             }
+            var caught = battle.wild
+            caught.restoreTemporaryBattleForm()
+            recordUniqueWildCapture(caught)
+            caught.captureBall = ball
             caught.hp = caught.maxHP
             if pokemon.count < maximumPokemonCount {
                 pokemon.append(caught)

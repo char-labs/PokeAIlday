@@ -56,9 +56,10 @@ enum LocalBattleCatalog {
     struct Battle: Decodable { let species: [Types]; let moves: [Move]; let matchups: [Matchup] }
     struct Encounter: Decodable {
         let dexNumber: Int; let minimumBadges: Int; let category: String; let weight: Int; let minimumLevel: Int
+        let requiresSpecialVictories: Bool?
     }
     struct Tier: Decodable { let badgeCount: Int; let basisPoints: [String: Int] }
-    struct Encounters: Decodable { let species: [Encounter]; let tiers: [Tier]; let legendaryGuarantee: Int }
+    struct Encounters: Decodable { let species: [Encounter]; let tiers: [Tier] }
     struct Ability: Decodable { let id: Int; let identifier: String; let displayName: String; let effect: String }
     struct AbilitySlot: Decodable { let slot: Int; let abilityId: Int }
     struct Abilities: Decodable { let abilities: [Ability]; let species: [String: [AbilitySlot]]; let soundMoves: [Int] }
@@ -73,6 +74,8 @@ enum LocalBattleCatalog {
     static let machineCompatibility = try! machineCompatibilityFile.read()
     static let encountersFile = BattleCatalogFile<Encounters>("local-encounters-v1")
     static let encounters = try! encountersFile.read()
+    static let uniqueEncounters = encounters.species.filter { $0.category == "L" }
+    static let uniqueSpeciesNames = Set(uniqueEncounters.compactMap { KantoSpecies.species(dexNumber: $0.dexNumber)?.name })
     static let abilitiesFile = BattleCatalogFile<Abilities>("local-abilities-v1")
     static let abilities = try! abilitiesFile.read()
     static let supportedHandlers: Set<String> = ["trick-room", "advanced-support", "advanced-control", "advanced-damage", "escape", "ohko", "damage", "multi", "double", "stage", "ailment", "heal", "rest", "splash", "struggle", "fixed-20", "fixed-40", "fixed-level", "half-hp", "reset-stages", "self-faint",
@@ -108,6 +111,10 @@ public func verifyBundledBattleCatalogs() throws {
           })
     else { throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: LocalBattleCatalog.statsFile.name]) }
     guard encounters.tiers.map(\.badgeCount).sorted() == Array(0...GymBadge.allCases.count),
+          encounters.tiers.allSatisfy({ tier in
+              let unique = encounters.species.filter { $0.category == "L" && $0.minimumBadges <= tier.badgeCount }
+              return tier.basisPoints.values.reduce(0, +) == 10_000 && tier.basisPoints["L"] == unique.reduce(0) { $0 + $1.weight }
+          }),
           !encounters.species.isEmpty,
           encounters.species.allSatisfy({ species.contains($0.dexNumber) && ($0.category == "G" ? $0.weight >= 0 : $0.weight > 0) })
     else { throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: LocalBattleCatalog.encountersFile.name]) }

@@ -81,12 +81,15 @@ extension TrainerGame {
         guard pokemon.contains(where: { $0.id == id }) else { return .notInParty }
         let healthyAfter = pokemon.contains { $0.id != id && $0.hp > 0 } || (received.map { $0.hp > 0 } ?? true)
         guard healthyAfter else { return .lastHealthy }
-        return received.flatMap(tradeRejection(receiving:))
+        return received.flatMap { tradeRejection(receiving: $0, giving: id) }
     }
 
     /// The other Mac is a trust boundary: its Pokémon passes the same checks as one read from a save file.
-    public func tradeRejection(receiving received: GamePokemon) -> TradeRejection? {
+    public func tradeRejection(receiving received: GamePokemon, giving outgoingID: UUID? = nil) -> TradeRejection? {
+        // Offers can cross before the player chooses. A same-species swap may still be legal.
         guard PokemonLegality.verified(received) != nil else { return .illegalPokemon }
+        let possibleOutgoing = outgoingID ?? pokemon.first { $0.name == received.name }?.id
+        if holdsUniqueSpecies(named: received.name, excluding: possibleOutgoing) { return .alreadyOwned }
         let owned = pokemon + storage.allPokemon
         return owned.contains { $0.id == received.id } ? .alreadyOwned : nil
     }

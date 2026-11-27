@@ -19,6 +19,25 @@ struct ServerPokemonTests {
         #expect(restored.serverStats == decoded.serverStats)
     }
 
+    @Test func missingCaptureRatesUseSpeciesData() throws {
+        #expect(KantoSpecies.catalog.count == 151)
+        for row in LocalBattleCatalog.stats.species {
+            #expect(GamePokemon(species: row.name).baseCatchRate == row.captureRate)
+        }
+        let mew = GamePokemon(species: "Mew")
+        #expect(mew.baseCatchRate == 45)
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(mew)) as? [String: Any])
+        var stats: [String: Any] = ["catalogVersion": "local-v1", "dexNumber": 151, "ivs": [0,0,0,0,0,0],
+                                   "nature": "hardy", "values": [26,15,15,15,15,15]]
+        for savedRate in [nil, 75] as [Int?] {
+            stats["captureRate"] = savedRate
+            json["serverStats"] = stats
+            let restored = try JSONDecoder().decode(GamePokemon.self, from: JSONSerialization.data(withJSONObject: json))
+            #expect(restored.baseCatchRate == (savedRate ?? 45))
+            #expect(restored.maxHP == 26)
+        }
+    }
+
     @Test func legacyPokemonRemainsReadableWithoutInventingIVs() throws {
         let legacy = GamePokemon(species: "Squirtle")
         let restored = try JSONDecoder().decode(GamePokemon.self, from: JSONEncoder().encode(legacy))

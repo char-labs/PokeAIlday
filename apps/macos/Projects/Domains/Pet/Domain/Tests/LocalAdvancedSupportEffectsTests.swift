@@ -24,6 +24,7 @@ struct LocalAdvancedSupportEffectsTests {
         #expect(user.name == "Ditto" && user.battleAppearanceName == "Charizard")
         #expect(user.id == original.id && user.progression.profile.level == 20 && user.hp == hp && user.status == nil)
         #expect(user.maxHP == original.maxHP)
+        #expect(original.baseCatchRate == 35 && user.baseCatchRate == 45)
         #expect(user.serverStats?.values.dropFirst() == target.serverStats?.values.dropFirst())
         #expect(user.moves.allSatisfy { $0.pp == min(5,$0.maxPP) })
         #expect(stages == targetStages && user.battleTypes == LocalBattleCatalog.types(target))
@@ -31,8 +32,29 @@ struct LocalAdvancedSupportEffectsTests {
         user.restoreTemporaryBattleForm()
         #expect(user.name == original.name && user.battleAppearanceName == original.name)
         #expect(user.serverStats == original.serverStats && user.moves == original.moves)
+        #expect(user.baseCatchRate == 35)
         #expect(user.hp == hp && user.status == .poison && user.heldItem == "oran-berry")
     }
+    @Test func captureOfTransformedDittoUsesCopiedRateAndStoresDitto() throws {
+        var game = TrainerGame()
+        game.chooseLocalStarter("Squirtle", seed: 1)
+        var ditto = pokemon("Ditto"), target = pokemon("Mewtwo")
+        var own: [String:Int] = [:], other: [String:Int] = [:], stages: [String:Int] = [:], targetStages: [String:Int] = [:]
+        _ = run(144,user:&ditto,target:&target,own:&own,other:&other,stages:&stages,targetStages:&targetStages)
+        game.battle = BattleState(wild: ditto, log: "")
+        var attempt: CaptureResolution?
+        game.performLocalCommand(.capture(ball: .pokeBall), seed: 12) { step in
+            if let result = step.capture?.result { attempt = result }
+        }
+        #expect(attempt?.modifiedCatchValue == 1)
+        #expect(attempt?.success == false)
+        game.inventory.add(.masterBall)
+        game.performLocalCommand(.capture(ball: .masterBall))
+        let caught = try #require(game.pokemon.first { $0.id == ditto.id })
+        #expect(caught.battleAppearanceName == "Ditto" && caught.baseCatchRate == 35)
+        #expect(game.wildCaughtUniqueSpecies.isEmpty)
+    }
+
     @Test func temporaryFormRoundTripsAndExperienceRefreshDoesNotEraseCopiedStats() throws {
         var user = pokemon("Ditto",level:5), target = pokemon("Charizard",level:80)
         let stats = try #require(target.serverStats)

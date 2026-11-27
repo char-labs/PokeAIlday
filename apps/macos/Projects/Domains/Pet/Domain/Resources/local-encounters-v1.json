@@ -1,6 +1,5 @@
 {
-  "version": "badge-encounters-v1",
-  "legendaryGuarantee": 40,
+  "version": "local-unique-encounters-v2",
   "species": [
     {
       "dexNumber": 1,
@@ -788,7 +787,7 @@
     },
     {
       "dexNumber": 113,
-      "minimumBadges": 4,
+      "minimumBadges": 5,
       "category": "E",
       "weight": 2,
       "minimumLevel": 2
@@ -802,7 +801,7 @@
     },
     {
       "dexNumber": 115,
-      "minimumBadges": 4,
+      "minimumBadges": 5,
       "category": "E",
       "weight": 2,
       "minimumLevel": 2
@@ -907,14 +906,14 @@
     },
     {
       "dexNumber": 130,
-      "minimumBadges": 5,
+      "minimumBadges": 6,
       "category": "E",
       "weight": 2,
       "minimumLevel": 20
     },
     {
       "dexNumber": 131,
-      "minimumBadges": 4,
+      "minimumBadges": 6,
       "category": "E",
       "weight": 2,
       "minimumLevel": 2
@@ -998,30 +997,30 @@
     },
     {
       "dexNumber": 143,
-      "minimumBadges": 5,
+      "minimumBadges": 6,
       "category": "E",
       "weight": 2,
       "minimumLevel": 2
     },
     {
       "dexNumber": 144,
-      "minimumBadges": 7,
+      "minimumBadges": 8,
       "category": "L",
-      "weight": 3,
+      "weight": 8,
       "minimumLevel": 50
     },
     {
       "dexNumber": 145,
-      "minimumBadges": 7,
+      "minimumBadges": 8,
       "category": "L",
-      "weight": 3,
+      "weight": 8,
       "minimumLevel": 50
     },
     {
       "dexNumber": 146,
-      "minimumBadges": 7,
+      "minimumBadges": 8,
       "category": "L",
-      "weight": 3,
+      "weight": 8,
       "minimumLevel": 50
     },
     {
@@ -1049,15 +1048,17 @@
       "dexNumber": 150,
       "minimumBadges": 8,
       "category": "L",
-      "weight": 1,
-      "minimumLevel": 70
+      "weight": 5,
+      "minimumLevel": 70,
+      "requiresSpecialVictories": true
     },
     {
       "dexNumber": 151,
       "minimumBadges": 8,
-      "category": "G",
-      "weight": 0,
-      "minimumLevel": 5
+      "category": "L",
+      "weight": 1,
+      "minimumLevel": 5,
+      "requiresSpecialVictories": true
     }
   ],
   "tiers": [
@@ -1104,20 +1105,20 @@
     {
       "badgeCount": 4,
       "basisPoints": {
-        "C": 6500,
+        "C": 6550,
         "U": 2700,
         "R": 750,
-        "E": 50,
+        "E": 0,
         "L": 0
       }
     },
     {
       "badgeCount": 5,
       "basisPoints": {
-        "C": 6100,
+        "C": 6152,
         "U": 2900,
         "R": 900,
-        "E": 100,
+        "E": 48,
         "L": 0
       }
     },
@@ -1134,21 +1135,21 @@
     {
       "badgeCount": 7,
       "basisPoints": {
-        "C": 5560,
+        "C": 5600,
         "U": 2900,
         "R": 900,
         "E": 600,
-        "L": 40
+        "L": 0
       }
     },
     {
       "badgeCount": 8,
       "basisPoints": {
-        "C": 5350,
+        "C": 5370,
         "U": 3000,
         "R": 1000,
         "E": 600,
-        "L": 50
+        "L": 30
       }
     }
   ]

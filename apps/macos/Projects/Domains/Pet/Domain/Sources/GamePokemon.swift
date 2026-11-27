@@ -57,7 +57,11 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
         guard let learning else { return true }
         return learning.level < progression.profile.level || learning.species != KantoSpecies.species(named: name)?.dexNumber
     }
-    public var baseCatchRate: Int { serverStats?.captureRate ?? KantoSpecies.species(named: name)?.captureRate ?? 120 }
+    public var baseCatchRate: Int {
+        // HGSS uses the battle species even when resuming a transformed wild encounter.
+        if let battleSpeciesName, let form = KantoSpecies.species(named: battleSpeciesName) { return form.captureRate }
+        return serverStats?.captureRate ?? KantoSpecies.species(named: name)?.captureRate ?? 120
+    }
 
     public init(species: String, level: Int = 5, id: UUID = UUID()) {
         self.id = id
@@ -207,3 +211,16 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
 }
 
 public enum PokemonGender: String, Codable, Sendable { case male, female, genderless }
+
+extension GamePokemon.ServerStats {
+    public init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        dexNumber = try fields.decode(Int.self, forKey: .dexNumber)
+        catalogVersion = try fields.decode(String.self, forKey: .catalogVersion)
+        ivs = try fields.decode([Int].self, forKey: .ivs)
+        nature = try fields.decode(String.self, forKey: .nature)
+        values = try fields.decode([Int].self, forKey: .values)
+        captureRate = try fields.decodeIfPresent(Int.self, forKey: .captureRate)
+            ?? KantoSpecies.species(dexNumber: dexNumber)?.captureRate ?? 120
+    }
+}
