@@ -3,11 +3,12 @@ import PetDomain
 import SwiftUI
 
 /// Heart Scale move relearner on both DS screens (spec 2026-11-26, decision C2): HGSS overlay 68 artwork.
-/// Party: party cards with how many moves each can remember below, the highlighted Pokémon on top.
+/// Party: the HGSS party cards (dimmed when nothing can be remembered), the highlighted Pokémon on top.
 /// Moves: the touch-screen list with CATEGORY/POWER/ACCURACY and the description, the Pokémon's
 /// LEARNED MOVES on top. Learning a fifth move uses the shared HGSS learn/forget flow on the lower screen.
 struct MoveRelearnerPanel: View {
     private enum Phase: Equatable { case party, moves, learning, done }
+    private enum Control: Int, CaseIterable { case nextPage, previousPage, teach, back }
     /// Coordinates are overlay 68 window, sprite and touch positions in DS pixels (decision C2).
     private enum Layout {
         static let rows = 4
@@ -27,11 +28,17 @@ struct MoveRelearnerPanel: View {
     @State private var firstRow = 0
     @State private var recipientID: UUID?
     @State private var message: String?
+    /// Move screen D-pad focus below the list, in screen order (ov68 cursor cells 7/8; the list's last row leads here).
+    @State private var control: Control?
+    /// Pages after `message` once the move is remembered (MoveLearningReceipt: forgot / And... / learned).
+    @State private var receipt: [String] = []
     @Environment(\.hgssAssetBundle) private var bundle
 
     private var recipient: GamePokemon? { party.first { $0.id == recipientID } }
     private var moves: [GameMove] { recipientID.map(relearnable) ?? [] }
-    private var shown: GamePokemon? { phase == .party ? (party.indices.contains(index) ? party[index] : nil) : recipient }
+    private var shown: GamePokemon? {
+        phase == .party ? (party.indices.contains(index) ? party[index] : party.last) : recipient
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -77,7 +84,7 @@ struct MoveRelearnerPanel: View {
         .frame(width: 512, height: 384, alignment: .topLeading)
     }
 
-    // MARK: Bottom screen, party: cards with the number of moves to remember
+    // MARK: Bottom screen, party: the HGSS party cards
 
     private var partyScreen: some View {
         // Same as the party screen: rows end at 304 and the background runs on to the prompt bar.
@@ -85,19 +92,20 @@ struct MoveRelearnerPanel: View {
             HGSSPartyGrid(maximum: 6, height: 328) { slot in
                 if party.indices.contains(slot) {
                     let pet = party[slot]
-                    let count = relearnable(pet.id).count
+                    let canRemember = !relearnable(pet.id).isEmpty
                     Button { index == slot ? select(slot) : (index = slot) } label: {
-                        HGSSPartyCard(pokemon: pet, isSelected: index == slot, isActive: false, isLead: slot == 0,
-                                      note: count == 0 ? L10n.t("떠올릴 기술 없음") : L10n.t("떠올릴 기술 {count}개", ["count": "\(count)"])) {
+                        HGSSPartyCard(pokemon: pet, isSelected: index == slot, isActive: false, isLead: slot == 0) {
                             icon(pet).frame(width: 64, height: 64)
                         }
-                        .opacity(count == 0 ? 0.55 : 1)
+                        // Nothing to remember: shown dimmed, still selectable for the original "no move" line.
+                        .opacity(canRemember ? 1 : 0.55)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(index == slot ? .isSelected : [])
                 } else { Color.clear.frame(width: HGSS.ds(128), height: HGSS.ds(48)) }
             }
-            HGSSPromptBar(text: message ?? L10n.t("어느 포켓몬에게 기술을 떠올리게 할까?"), onBack: back)
+            HGSSPromptBar(text: message ?? L10n.t("어느 포켓몬에게 기술을 떠올리게 할까?"),
+                          backSelected: index == party.count && message == nil, onBack: back)
         }
         .frame(width: 512, height: 384, alignment: .top)
     }
@@ -110,9 +118,11 @@ struct MoveRelearnerPanel: View {
             label(L10n.t("어느 기술을 떠올릴까?"), x: 8, y: 0, width: 240, height: 24)
             ForEach(0..<Layout.rows, id: \.self) { row in moveRow(row) }
             if moves.indices.contains(index) {
-                let y = Layout.listTop + CGFloat(index - firstRow) * Layout.rowPitch
-                art("relearner-cursor-move").frame(width: HGSS.ds(128), height: HGSS.ds(48)).offset(y: HGSS.ds(y - 8))
-                    .allowsHitTesting(false)
+                if control == nil {
+                    let y = Layout.listTop + CGFloat(index - firstRow) * Layout.rowPitch
+                    art("relearner-cursor-move").frame(width: HGSS.ds(128), height: HGSS.ds(48)).offset(y: HGSS.ds(y - 8))
+                        .allowsHitTesting(false)
+                }
                 details(moves[index])
             }
             arrow(up: false, enabled: firstRow + Layout.rows < moves.count).offset(x: 0, y: HGSS.ds(168))
@@ -132,6 +142,7 @@ struct MoveRelearnerPanel: View {
                     .frame(width: HGSS.ds(64), height: HGSS.ds(26)).contentShape(Rectangle())
             }
             .buttonStyle(.plain).offset(x: HGSS.ds(192), y: HGSS.ds(166))
+            if let control, message == nil { controlCursor(control) }
             if let message {
                 HGSSBattleMessageBox(text: message, showsContinue: phase == .done).offset(y: 288)
                     .onTapGesture(perform: back)
@@ -146,7 +157,7 @@ struct MoveRelearnerPanel: View {
         return Group {
             if moves.indices.contains(item) {
                 let move = moves[item]
-                Button { index == item ? select(item) : (index = item) } label: {
+                Button { control = nil; index == item ? select(item) : (index = item) } label: {
                     ZStack(alignment: .topLeading) {
                         Color.clear
                         typeIcon(MoveInformation.find(move)?.type ?? move.type ?? "normal").offset(x: HGSS.ds(6))
@@ -192,6 +203,25 @@ struct MoveRelearnerPanel: View {
         }
         .buttonStyle(.plain).disabled(!enabled)
         .accessibilityLabel(up ? L10n.t("이전 기술") : L10n.t("다음 기술"))
+    }
+
+    /// Arrows take the small cursor at their own origin, the buttons the wide one over their plate.
+    private func controlCursor(_ control: Control) -> some View {
+        let small = control == .nextPage || control == .previousPage
+        let x: CGFloat = switch control { case .nextPage: 0; case .previousPage: 40; case .teach: 120; case .back: 192 }
+        return art(small ? "relearner-cursor-small" : "relearner-cursor-button")
+            .frame(width: HGSS.ds(small ? 48 : 64), height: HGSS.ds(32))
+            .offset(x: HGSS.ds(x), y: HGSS.ds(small ? 168 : 160))
+            .allowsHitTesting(false)
+    }
+
+    private func press(_ control: Control) {
+        switch control {
+        case .nextPage: scroll(1)
+        case .previousPage: scroll(-1)
+        case .teach: if !moves.isEmpty { select(index) }
+        case .back: back()
+        }
     }
 
     // MARK: Drawing helpers
@@ -256,7 +286,7 @@ struct MoveRelearnerPanel: View {
                 return
             }
             recipientID = party[row].id
-            phase = .moves; index = 0; firstRow = 0
+            phase = .moves; index = 0; firstRow = 0; control = nil
         case .moves:
             guard moves.indices.contains(row) else { return }
             index = row; phase = .learning
@@ -268,24 +298,41 @@ struct MoveRelearnerPanel: View {
         // Giving up in the shared flow (slot -1) costs nothing and returns to the list.
         guard slot >= 0 else { phase = .moves; return }
         guard let pet = recipient else { return }
-        let name = moves.first { $0.moveId == moveID }.map(MoveDisplayName.name(for:)) ?? ""
+        guard let move = moves.first(where: { $0.moveId == moveID }) else { return }
         guard onRelearn(moveID, pet.id, slot) else {
             message = L10n.t("기술을 떠올리지 못했어요. 하트비늘과 포켓몬은 그대로예요.")
             phase = .moves
             return
         }
-        message = L10n.t("{pokemon|은/는} 잊고 있던 {move|을/를} 떠올렸다!", ["pokemon": PokemonDisplayName.name(of: pet), "move": name])
+        var after = pet.moves
+        if slot < after.count { after[slot] = move } else { after.append(move) }
+        // The panel owns these lines; PetView skips its field notice while this screen is open.
+        var pages = MoveLearningReceipt.messages(pokemon: PokemonDisplayName.name(of: pet), previous: pet.moves, current: after)
+        message = pages.isEmpty ? nil : pages.removeFirst()
+        receipt = pages
         phase = .done
     }
 
     private func back() {
         switch phase {
-        case .done: onBack()
+        case .done: if receipt.isEmpty { onBack() } else { message = receipt.removeFirst() }
         case .party: if message != nil { message = nil } else { onBack() }
         case .moves, .learning:
             if message != nil { message = nil; return }
-            phase = .party; index = party.firstIndex { $0.id == recipientID } ?? 0; recipientID = nil
+            phase = .party; control = nil; index = party.firstIndex { $0.id == recipientID } ?? 0; recipientID = nil
         }
+    }
+
+    /// Bottom row: ←/→ walk the arrows and buttons, ↑ returns to the list, Enter presses.
+    private func handleControl(_ key: GameKey, _ focused: Control) -> Bool {
+        switch key {
+        case .left: control = Control(rawValue: max(0, focused.rawValue - 1))
+        case .right: control = Control(rawValue: min(Control.allCases.count - 1, focused.rawValue + 1))
+        case .up: control = nil
+        case .confirm: press(focused)
+        default: return false
+        }
+        return true
     }
 
     private func handle(_ key: GameKey) -> Bool {
@@ -293,14 +340,17 @@ struct MoveRelearnerPanel: View {
         if key == .back || key == .cancel { back(); return true }
         switch phase {
         case .party:
-            if key == .confirm { message == nil ? select(index) : (message = nil) }
-            else { index = GameGridNavigation.move(key, index: index, count: party.count) }
+            if message != nil { if key == .confirm { message = nil }; return true }
+            if key == .confirm { index == party.count ? back() : select(index) }
+            else { index = GamePartyNavigation.move(key, index: index, count: party.count) }
         case .moves:
             if message != nil { if key == .confirm { message = nil }; return true }
+            if let focused = control { return handleControl(key, focused) }
             switch key {
             case .confirm: select(index)
             case .up: moveCursor(to: index - 1)
-            case .down: moveCursor(to: index + 1)
+            case .down:
+                if index >= moves.count - 1 { control = .teach } else { moveCursor(to: index + 1) }
             case .left: moveCursor(to: max(0, index - Layout.rows))
             case .right: moveCursor(to: min(moves.count - 1, index + Layout.rows))
             default: return false

@@ -45,7 +45,8 @@ struct MoveRelearnerPanelTests {
     @Test func fourMovesRememberThroughTheForgetFlow() throws {
         let pet = try HGSSBattleFixture.pokemon("Bulbasaur", level: 20, moves: ["Poison Powder", "Sleep Powder", "Take Down", "Razor Leaf"])
         var taught: [(Int, UUID, Int)] = []
-        let (window, host) = try host([pet], relearnable: { [tackle] _ in [tackle] }) { taught.append(($0, $1, $2)); return true }
+        var backs = 0
+        let (window, host) = try host([pet], relearnable: { [tackle] _ in [tackle] }, onBack: { backs += 1 }) { taught.append(($0, $1, $2)); return true }
         defer { window.close() }
         try press(36, in: window) // Party: Bulbasaur.
         try press(36, in: window) // Move list: Tackle.
@@ -63,6 +64,11 @@ struct MoveRelearnerPanelTests {
         let directory = AuditOutput.directory(root: root)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try #require(bitmap.representation(using: .png, properties: [:])).write(to: directory.appendingPathComponent("move-relearner-done.png"))
+        // The panel shows the receipt pages itself, one box at a time: "1, 2, ... Poof!", forgot, "And...", learned.
+        for _ in 0..<3 { try press(36, in: window) }
+        #expect(backs == 0)
+        try press(36, in: window)
+        #expect(backs == 1)
     }
 
     @Test func listScreenRendersTheMoveDetails() throws {
@@ -104,6 +110,26 @@ struct MoveRelearnerPanelTests {
         try press(36, in: window)
         for _ in 0..<4 { try press(125, in: window) } // Down past the first page.
         try save(host, "move-relearner-list-scrolled.png")
+    }
+
+    /// ↓ past the last move reaches the bottom row (ov68 cursor table: the list leads to RETURN); ←/→ walk it.
+    @Test func arrowKeysReachTeachAndReturn() throws {
+        let pet = try HGSSBattleFixture.pokemon("Bulbasaur", level: 20, moves: ["Vine Whip"])
+        var backs = 0, taught = 0
+        let (window, host) = try host([pet], relearnable: { [tackle] _ in [tackle] }, onBack: { backs += 1 }) { _, _, _ in taught += 1; return true }
+        defer { window.close() }
+        try press(36, in: window) // Party → move list.
+        try press(125, in: window) // ↓ past Tackle: TEACH.
+        try save(host, "move-relearner-teach-focus.png")
+        try press(36, in: window) // TEACH opens the learn flow like Enter on the row.
+        try press(53, in: window) // Later: back to the list, still on TEACH.
+        try press(124, in: window) // → RETURN.
+        try save(host, "move-relearner-return-focus.png")
+        try press(36, in: window) // RETURN: back to the party.
+        #expect(taught == 0 && backs == 0)
+        try press(125, in: window) // ↓ from the only card: the party's RETURN.
+        try press(36, in: window)
+        #expect(backs == 1)
     }
 
     @Test func nothingToRememberStaysOnThePartyAndBackLeaves() throws {

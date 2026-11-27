@@ -228,6 +228,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
         .onChange(of: store.game.active) { old, new in
             guard let old, let new, old.id == new.id, old.learning?.pending.isEmpty == false else { return }
+            // The Heart Scale relearner shows these pages in its own message box; a second box would stack on it.
+            guard !usesRelearnerCanvas else { return }
             showLearnedMoveNotice(previous: old.moves, current: new.moves)
         }
         .onAppear { if let route = store.notificationRoute { applyNotificationRoute(route) } }
