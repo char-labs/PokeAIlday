@@ -76,5 +76,10 @@ struct HGSSGymPartyPicker: View {
         .frame(width: 512, height: 384, alignment: .top)
         .background(HGSS.paper)
         .buttonStyle(HGSSButtonStyle())
+        .gameKeyboard(priority: 20) { key in
+            guard key == .cancel || key == .back else { return false }
+            if !forced && !busy { onCancel() }
+            return true
+        }
     }
 }

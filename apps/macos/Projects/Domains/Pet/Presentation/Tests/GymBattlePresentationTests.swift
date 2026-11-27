@@ -10,6 +10,31 @@ private final class GymFixtureResources: NSObject {}
 @MainActor
 @Suite(.serialized)
 struct GymBattlePresentationTests {
+    @Test(arguments: [false, true]) func escapeInBattlePartyStaysInTheBattleWindow(forced: Bool) throws {
+        let pet = GamePokemon(species: "Pikachu", level: 18)
+        var cancellations = 0
+        var reachedWindow = false
+        let picker = HGSSGymPartyPicker(pokemon: [pet], activeID: pet.id, selectedIndex: 0,
+            forced: forced, busy: false, menuIcon: { _ in nil }, isGym: false,
+            onSwitch: { _ in Issue.record("Escape switched Pokémon") },
+            onCancel: { cancellations += 1 }, onExit: { Issue.record("Escape exited the battle") })
+            .gameKeyboard { _ in reachedWindow = true; return true }
+        let host = NSHostingView(rootView: picker)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        let escape = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "\u{1B}",
+            charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53))
+        #expect(GameKeyboardRouter.shared.route(escape, in: window))
+        #expect(!reachedWindow)
+        #expect(cancellations == (forced ? 0 : 1))
+    }
+
     @Test func healthyBatonPassReplacementDoesNotClaimTheActorFainted() {
         var active = GamePokemon(species: "Bulbasaur", level: 30)
         let reserve = GamePokemon(species: "Squirtle", level: 30)
