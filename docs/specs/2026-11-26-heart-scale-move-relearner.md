@@ -86,6 +86,8 @@ Related: [진화의 돌 도구](2026-11-24-evolution-stone-items.md), [진화의
 
 - 2026-11-27 방향키: 원작 overlay 68 커서 표(목록 마지막 칸에서 아래로 RETURN)를 따라, 마지막 기술에서 `↓`로 아래 줄(다음·이전 화살표, 떠올리기, 돌아가기)에 커서(OBJ 셀 7·8)를 두고 `←`·`→`로 옮긴다. 파티는 `GamePartyNavigation`으로 돌아가기까지 간다. 테스트: `arrowKeysReachTeachAndReturn`.
 
+- 2026-11-27 드롭 확률 하향(사용자 결정): "하트비늘 야생 포켓몬을 통해 얻는 확률 좀만 낮추자 6.66 퍼센트정도". 결정 A의 10%를 1/15(약 6.67%)로 낮췄다. 원작 근거 없음(앱의 선택). 테스트: `HeartScaleTests.wildVictoryDropsOneHeartScaleAboutOneInFifteen`.
+
 - 2026-11-27 전체 버튼 방향키 점검(사용자 요청): `Presentation/Sources`의 버튼을 화면별로 키 처리와 대조했다. 마우스로만 누를 수 있던 곳을 고쳤다 — 기술머신·진화의 돌 화면의 돌아가기(목록 다음 칸), 업데이트 화면의 보조 버튼(다시 확인·다운로드 취소·지원 안내·나중에/앱 종료), 로컬 설정(알림 설정·언어·업데이트 확인), 배틀 포켓몬 고르기의 취소·도망/포기. 테스트: `ButtonKeyboardReachTests`(수정 전 3개 실패 확인). 남은 것: 온라인 전용 화면(`AccountPanel`·`PvpBattlePanel`·`BattleInvitationPanel`, 로컬 앱에서 숨김), 파티 정원 초과 해결 버튼(로컬 저장에서는 거의 생기지 않음), 진화 취소는 `⌘C` 단축키.
 
 ## 검증 계획

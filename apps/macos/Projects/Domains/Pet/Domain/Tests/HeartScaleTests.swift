@@ -31,11 +31,10 @@ struct HeartScaleTests {
         return game
     }
 
-    /// App choice (spec 2026-11-26): HGSS has no wild-win drop, so a wild victory borrows the
-    /// Rock Smash Heart Scale rate (rock_smash_item.c, 10%).
-    @Test func wildVictoryDropsOneHeartScaleAboutOneInTen() throws {
+    /// App choice (spec 2026-11-26): HGSS has no wild-win drop. 1 in 15 (about 6.67%) since 2026-11-27.
+    @Test func wildVictoryDropsOneHeartScaleAboutOneInFifteen() throws {
         var drops = 0
-        for seed in UInt64(1)...200 {
+        for seed in UInt64(1)...600 {
             let game = try wildWin(seed: seed)
             let count = game.inventory.quantity(of: .heartScale)
             #expect(count <= 1)
@@ -43,7 +42,7 @@ struct HeartScaleTests {
             #expect(game.message.hasSuffix("\n하트비늘을 손에 넣었다!") == (count == 1))
             drops += count
         }
-        #expect((8...35).contains(drops))
+        #expect((25...52).contains(drops)) // 600 wins: about 40 at 1/15, about 60 at the old 10%.
     }
 
     @Test func heartScaleSurvivesTheSaveAndSitsInTheItemsPocket() throws {
