@@ -22,6 +22,9 @@ enum LocalBattleDialoguePresentation {
             let timeline = LocalBattleExitTimeline(reducedMotion: reducedMotion)
             return timeline.frame(step: step, at: completed ? timeline.duration : 0)
         }
+        if step.trainerAppearance != nil {
+            return LocalTrainerVictoryPresentation.frame(step: step, tick: completed || reducedMotion ? LocalTrainerVictoryPresentation.slideFrames : 0)
+        }
         if let award = step.experienceAward {
             let timeline = BattleExperienceTimeline(initial: award.initialNormalizedExperience, final: award.finalNormalizedExperience)
             return LocalBattleExperiencePresentation.frame(step: step, tick: completed || reducedMotion ? timeline.duration : 0)

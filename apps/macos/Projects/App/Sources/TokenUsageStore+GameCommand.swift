@@ -292,7 +292,8 @@ extension TokenUsageStore {
                 }
                 steps.append(.init(player: player, opponent: opponent, message: steps.last?.message ?? game.message,
                                    gymID: before.battle?.gym?.gymId,
-                                   opponentCaptured: steps.contains { $0.capture?.result.success == true }, fadesBattleOut: true))
+                                   opponentCaptured: steps.contains { $0.capture?.result.success == true }, fadesBattleOut: true,
+                                   trainerAppearance: steps.last?.trainerAppearance.map { $0 == .fieldDialogue ? .fieldDialogue : .standing }))
             }
             evolutionBattleContext.removeAll()
             localBattleSteps = steps

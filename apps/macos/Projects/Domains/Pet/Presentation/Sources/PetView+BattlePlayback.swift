@@ -23,7 +23,8 @@ extension PetView {
 
     var battleEntranceKey: String {
         let opponent = store.game.pendingEncounter?.pokemon.id ?? store.game.battle?.wild.id
-        return "\(blocksBattleEntrance)-" +
+        let readyAfterOpening = store.gymEntranceOpponentID != nil && store.localBattleSteps.isEmpty
+        return "\(blocksBattleEntrance)-\(readyAfterOpening)-" +
             "\(store.gameCommandInFlight)-\(store.gymEntranceOpponentID?.uuidString ?? "none")-\(opponent?.uuidString ?? "none")-\(showsStatus)-\(usesBattleCanvas)-\(battleSurfaceAvailable)-\(store.online?.battlePresentation?.id.uuidString ?? "none")-\(reduceMotion)"
     }
 
@@ -193,21 +194,25 @@ extension PetView {
         await playLocalDamageStep(step)
     }
 
-    /// Plays a 30Hz page timeline (weather, confusion, end-of-turn residual) into the battle frame.
-    @MainActor private func playLocalTicks(_ duration: Int, keepBusyBetweenHits: Bool, frame: (Int) -> BattleAnimationFrame) async {
+    /// Play page timelines at their source cadence (30 Hz by default).
+    @MainActor private func playLocalTicks(_ duration: Int, keepBusyBetweenHits: Bool, nanosecondsPerTick: Int64 = 33_333_333, frame: (Int) -> BattleAnimationFrame) async {
         localPlaybackBusy = true
         defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
         let clock = ContinuousClock()
         let start = clock.now
         for tick in 0...duration {
             guard !Task.isCancelled else { return }
-            if FramePacing.passed(tick, last: duration, clock: clock, start: start, nanoseconds: 33_333_333) { continue }
+            if FramePacing.passed(tick, last: duration, clock: clock, start: start, nanoseconds: nanosecondsPerTick) { continue }
             localPlaybackFrame = frame(tick)
-            do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 33_333_333))) } catch { return }
+            do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * nanosecondsPerTick))) } catch { return }
         }
     }
 
     @MainActor private func playLocalDamageStep(_ step: LocalBattleStep, keepBusyBetweenHits: Bool = false) async {
+        if step.trainerAppearance?.slidesIn == true, !reduceMotion {
+            return await playLocalTicks(LocalTrainerVictoryPresentation.slideFrames, keepBusyBetweenHits: keepBusyBetweenHits,
+                nanosecondsPerTick: 16_666_667) { LocalTrainerVictoryPresentation.frame(step: step, tick: $0) }
+        }
         if let timeline = LocalWeatherTimeline(step: step, reducedMotion: reduceMotion) {
             return await playLocalTicks(timeline.duration, keepBusyBetweenHits: keepBusyBetweenHits, frame: timeline.frame(at:))
         }

@@ -225,6 +225,7 @@ extension PetView {
         if let gymLeaderFrame, !gymLeaderFrame.message.isEmpty { return gymLeaderFrame.message }
         if let entranceFrame { return entranceFrame.message }
         if let step = store.localBattleSteps.first {
+            if step.trainerAppearance?.slidesIn == true { return (currentLocalPlaybackFrame ?? localDialogueFrame)?.message ?? "" }
             // Confusion and residual pages show their message only at the original point in the subscript.
             if step.confusion != nil || step.residual != nil || step.weather?.healsHP == true || step.weather?.phase == .overworldStart, let frame = localPlaybackFrame { return frame.message }
             if step.confusion?.phase == .inflicted || step.weather?.phase == .overworldStart, completedLocalBattleStepID != step.id { return "" }

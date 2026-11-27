@@ -12,6 +12,11 @@ extension TrainerGame {
         next.rulesVersion = "local-battle-v1"
         next.experienceParticipantIDs = [lead.id]
         LocalCombat.planOpponent(in: &next, lead: lead, party: pokemon, seed: seed)
+        if let trainer = SpecialTrainer(rawValue: id) {
+            for page in trainer.openingPages {
+                onStep(.init(player: lead, opponent: first, message: page, gymID: id, trainerAppearance: .fieldDialogue))
+            }
+        }
         if let weather {
             onStep(.init(player: lead, opponent: first, message: WeatherDialogue.starts(weather.kind), gymID: id,
                          startsBattle: true, weather: .init(kind: weather.kind, phase: .overworldStart)))

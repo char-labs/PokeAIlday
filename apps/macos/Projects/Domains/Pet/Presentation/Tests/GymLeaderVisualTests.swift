@@ -113,6 +113,55 @@ struct GymLeaderVisualTests {
         }
     }
 
+    @Test func defeatedTrainersRenderOnTheOpponentPlatformDuringTheirDialogue() throws {
+        let bundle = Bundle(for: GymLeaderFixtureResources.self)
+        let player = GamePokemon(species: "Charmeleon", level: 25)
+        var foe = GamePokemon(species: "Raichu", level: 24)
+        foe.hp = 0
+        for id in GymBadge.allCases.map(\.rawValue) + SpecialTrainer.allCases.map(\.rawValue) {
+            let text = GymBadge(rawValue: id)?.victoryDialogue ?? id
+            let step = LocalBattleStep(player: player, opponent: foe, message: text, gymID: id, trainerAppearance: .entering)
+            let entry = LocalTrainerVictoryPresentation.frame(step: step, tick: 0)
+            let moving = LocalTrainerVictoryPresentation.frame(step: step, tick: 10)
+            let frame = LocalBattleDialoguePresentation.frame(step: step, completed: true, pendingFaints: [], reducedMotion: false)
+            let reduced = LocalBattleDialoguePresentation.frame(step: step, completed: false, pendingFaints: [], reducedMotion: true)
+            #expect(entry.opponentTrainer?.x == 336 && moving.opponentTrainer?.x == 286 && moving.message.isEmpty)
+            #expect(frame.opponentTrainer?.gymId == id && frame.opponentTrainer?.x == 224 && frame.message == text)
+            #expect(reduced.opponentTrainer?.x == 224 && reduced.message == text)
+            func scene(_ value: BattleAnimationFrame) -> HGSSBattleScene {
+                HGSSBattleScene(frame: value, sprite: { _ in nil }, mode: .trainer, bundle: bundle)
+            }
+            var without = frame
+            without.opponentTrainer = nil
+            let baseline = try #require(ImageRenderer(content: scene(without)).cgImage)
+            let rendered = try capture(scene(frame), name: "local-victory-\(id)", expectedSize: CGSize(width: 512, height: 384))
+            let empty = PixelMeasure(baseline), shown = PixelMeasure(rendered)
+            var differences = 0
+            for y in stride(from: 30, to: 182, by: 4) {
+                for x in stride(from: 368, to: 512, by: 4) where empty.color(x: x, y: y) != shown.color(x: x, y: y) {
+                    differences += 1
+                }
+            }
+            #expect(differences > 50)
+        }
+    }
+
+    @Test func fieldDialogueShowsTheSpeakerBeforeEitherPokemonAppears() throws {
+        let player = GamePokemon(species: "Blastoise", level: 80)
+        let opponent = GamePokemon(species: "Pikachu", level: 88)
+        for (trainer, text) in [("green", "그린: 여어 왔구나"), ("red", "...... ...... ......\n...... ...... ......")] {
+            let step = LocalBattleStep(player: player, opponent: opponent, message: text, gymID: trainer, trainerAppearance: .fieldDialogue)
+            let frame = LocalBattleDialoguePresentation.frame(step: step, completed: false, pendingFaints: [], reducedMotion: false)
+            #expect(frame.opponentTrainer?.gymId == trainer && frame.message == text)
+            #expect(frame.playerOpacity == 0 && frame.opponentOpacity == 0)
+            #expect(frame.playerHUDX == 256 && frame.opponentHUDX == -256)
+            let bundle = Bundle(for: GymLeaderFixtureResources.self)
+            let scene = HGSSBattleScene(frame: frame, sprite: { _ in nil }, message: text, mode: .trainer,
+                                        battlefieldResource: HGSSBattleBackdrop.resource(trainerID: trainer, palette: 0), bundle: bundle)
+            try capture(scene, name: "special-trainer-opening-\(trainer)", expectedSize: CGSize(width: 512, height: 384))
+        }
+    }
+
     @Test func specialTrainerEntrancesUseTheirOwnArtworkAndLocation() throws {
         let bundle = Bundle(for: GymLeaderFixtureResources.self)
         let artwork = try #require(HGSSGymLeaderArtwork.load(bundle: bundle))
@@ -146,7 +195,7 @@ struct GymLeaderVisualTests {
         }
     }
 
-    private func capture<V: View>(_ view: V, name: String, expectedSize: CGSize = CGSize(width: 512, height: 288)) throws {
+    @discardableResult private func capture<V: View>(_ view: V, name: String, expectedSize: CGSize = CGSize(width: 512, height: 288)) throws -> CGImage {
         let renderer = ImageRenderer(content: view.background(HGSS.paper).environment(\.colorScheme, .light))
         renderer.scale = 1
         let image = try #require(renderer.cgImage)
@@ -160,5 +209,6 @@ struct GymLeaderVisualTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let data = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
         try data.write(to: directory.appendingPathComponent("\(name).png"))
+        return image
     }
 }

@@ -167,6 +167,41 @@ struct SpecialTrainerTests {
         }
     }
 
+    @Test func greenCommentsOnceAtHalfHPEvenAfterHealingAndReloading() throws {
+        var game = game()
+        game.performLocalCommand(.startTrainerBattle(.green), seed: 1)
+        game.battle?.gym?.remainingOpponents.removeAll()
+        func comments(_ game: inout TrainerGame) -> [String] {
+            var lines: [String] = []
+            game.finishLocalTurn(now: .distantPast) { if $0.trainerAppearance != nil { lines.append($0.message) } }
+            return lines
+        }
+        let half = try #require(game.battle?.wild.maxHP) / 2
+        #expect(comments(&game) == ["후후후... 이렇게\n방심하게 한 후... 쓰러뜨린다!"])
+        game.battle?.wild.hp = half + 1
+        #expect(comments(&game).isEmpty)
+        game.battle?.wild.hp = half
+        #expect(comments(&game) == ["방심한 것은 나인가?"])
+        var restored = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
+        restored.battle?.wild.hp = half + 4
+        #expect(comments(&restored).isEmpty)
+        restored.battle?.wild.hp = 1
+        #expect(comments(&restored).isEmpty)
+    }
+
+    @Test func redOnlySpeaksAfterWinningWhenThePartyBlacksOut() throws {
+        for trainer in SpecialTrainer.allCases {
+            var game = game(for: trainer)
+            game.performLocalCommand(.startTrainerBattle(trainer), seed: 3)
+            game.pokemon[0].hp = 0
+            var steps: [LocalBattleStep] = []
+            game.finishLocalTurn(now: .distantPast) { steps.append($0) }
+            #expect(steps.filter { $0.trainerAppearance == .wonBattle }.map(\.message) ==
+                    (trainer == .red ? ["...... ...... ......"] : []))
+            #expect(game.battle == nil && !game.hasDefeated(trainer))
+        }
+    }
+
     @Test func allSixOpponentsResolveWithoutIssuingGymRewards() throws {
         for trainer in SpecialTrainer.allCases {
             var game = game(for: trainer)
@@ -184,7 +219,20 @@ struct SpecialTrainerTests {
             for _ in 0..<6 {
                 let opponent = try #require(game.battle?.wild)
                 defeated.insert(opponent.id)
-                game.performLocalCommand(.strike(slot: 0))
+                var entries = [LocalBattleStep]()
+                game.performLocalCommand(.strike(slot: 0)) { entries.append($0) }
+                let lines = entries.filter { $0.trainerAppearance == .entering }.map(\.message)
+                if game.battle == nil {
+                    #expect(lines == [trainer.defeatLine])
+                    let win = try #require(entries.firstIndex { $0.message.contains("에게 승리했다!") })
+                    #expect(entries[win + 1].message == trainer.defeatLine)
+                    #expect(entries.filter { $0.trainerAppearance == .fieldDialogue }.map(\.message) == trainer.afterBattlePages)
+                    if trainer == .green { #expect(entries.last?.message.contains("기다리고 있다는 이야기") == true) }
+                } else if trainer == .green && defeated.count == 5 {
+                    #expect(lines == ["후후후... 이렇게\n방심하게 한 후... 쓰러뜨린다!"])
+                } else {
+                    #expect(lines.isEmpty)
+                }
             }
             #expect(defeated.count == 6 && game.battle == nil)
             #expect(game.message.contains(trainer.name))

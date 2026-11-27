@@ -89,6 +89,25 @@ struct LocalGymPrizeTests {
         }
     }
 
+    @Test(arguments: [false, true]) func allLeadersAppearAfterVictoryAnnouncement(rematch: Bool) throws {
+        for (index, badge) in GymBadge.allCases.enumerated() {
+            var game = try fixture(badge: badge, cleared: rematch ? GymBadge.allCases : Array(GymBadge.allCases.prefix(index)))
+            if rematch {
+                game.battle?.gym = GymChallenge(gymId: badge.rawValue, rulesVersion: GymRematch.rulesVersion,
+                    remainingOpponents: [], opponentCount: 1)
+            }
+            var steps = [LocalBattleStep]()
+            game.performLocalCommand(.strike(slot: 0)) { steps.append($0) }
+            let entry = try #require(steps.firstIndex { $0.trainerAppearance == .entering })
+            #expect(entry > 0)
+            #expect(steps.prefix(entry).allSatisfy { $0.trainerAppearance == nil })
+            #expect(steps[entry - 1].message.contains(badge.leaderName))
+            #expect(rematch ? steps[entry].message.contains("상금") : steps[entry].message == badge.victoryDialogue)
+            #expect(steps[entry...].allSatisfy { $0.gymID == badge.rawValue && $0.opponent.hp == 0 })
+            #expect(steps.dropFirst(entry + 1).allSatisfy { $0.trainerAppearance == .standing })
+        }
+    }
+
     @Test func previouslySavedSkillSwapRemainsItsOwnPsychicMachine() throws {
         let data = Data(#"{"stacks":["tm48",1]}"#.utf8)
         let saved = try JSONDecoder().decode(Inventory.self, from: data)
@@ -101,7 +120,7 @@ struct LocalGymPrizeTests {
 
     @Test func intermediateDuplicateOutOfOrderAndForfeitDoNotPayPrize() throws {
         var intermediate = try fixture(badge: .boulder, cleared: [], intermediate: true)
-        intermediate.performLocalCommand(.strike(slot: 0))
+        intermediate.performLocalCommand(.strike(slot: 0)) { #expect($0.trainerAppearance == nil) }
         #expect(intermediate.battle != nil && intermediate.money == 3000 && intermediate.earnedGymBadges.isEmpty)
         #expect(intermediate.pokemon[0].moves[0].pp == 19)
         #expect(intermediate.inventory.bagItems(in: .technicalMachines).isEmpty)
@@ -113,7 +132,7 @@ struct LocalGymPrizeTests {
             #expect(invalid.inventory.bagItems(in: .technicalMachines).isEmpty)
         }
         var forfeited = try fixture(badge: .boulder, cleared: [])
-        forfeited.performLocalCommand(.forfeitGym)
+        forfeited.performLocalCommand(.forfeitGym) { #expect($0.trainerAppearance == nil) }
         #expect(forfeited.money <= 3000 && forfeited.earnedGymBadges.isEmpty)
         #expect(!forfeited.message.contains("원을 받았다!"))
         #expect(forfeited.inventory.bagItems(in: .technicalMachines).isEmpty)

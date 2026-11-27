@@ -63,6 +63,8 @@ struct LocalGymPrizeRuntimeTests {
             #expect(committed.money == 6680 && committed.gymBadgeTier == 1 && committed.battle == nil)
             #expect(committed.inventory.quantity(of: .tm80) == 1)
             #expect(store.localBattleSteps.filter(\.fadesBattleOut).count == 1 && store.localBattleSteps.last?.fadesBattleOut == true)
+            #expect(store.localBattleSteps.last?.trainerAppearance == .standing)
+            #expect(store.localBattleSteps.filter { $0.trainerAppearance == .entering }.map(\.message) == [GymBadge.boulder.victoryDialogue])
             let pages = store.localBattleSteps.filter { !$0.fadesBattleOut }.map(\.message)
             #expect(Array(pages.suffix(5)) == ["웅에게 승리했다!", GymBadge.boulder.victoryDialogue,
                 "상금으로 1680원을 손에 넣었다!", "그레이배지를 받았다!", "TM80 스톤샤워를 받았다!"])
@@ -121,6 +123,11 @@ struct LocalGymPrizeRuntimeTests {
             let store = TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: GymPrizeNotificationTransport(), reader: reader)
             store.performGameCommand(.startTrainerBattle(trainer))
             let battle = try #require(store.game.battle)
+            let opening = store.localBattleSteps.prefix { $0.trainerAppearance == .fieldDialogue }
+            #expect(opening.first?.message == (trainer == .green ? "그린: 여어 왔구나" : "...... ...... ......\n...... ...... ......"))
+            #expect(opening.count == (trainer == .green ? 8 : 1))
+            for _ in opening { store.advanceLocalBattleDialogue() }
+            if trainer == .red { #expect(store.localBattleSteps.first?.startsBattle == true) }
             #expect(store.gymEntranceOpponentID == battle.wild.id)
             #expect(store.localBattleSteps.filter { $0.weather?.phase == .overworldStart }.count == (trainer == .red ? 1 : 0))
             let resumed = TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: GymPrizeNotificationTransport(), reader: reader)

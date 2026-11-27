@@ -264,6 +264,23 @@ extension TrainerGame {
         return false
     }
 
+    private func presentLastOpponentDialogue(_ current: inout BattleState, onStep: (LocalBattleStep) -> Void) {
+        guard let active, var gym = current.gym, gym.gymId == SpecialTrainer.green.rawValue,
+              gym.remainingOpponents.isEmpty, current.wild.hp > 0 else { return }
+        let line: String
+        switch gym.lastOpponentDialogue {
+        case nil:
+            gym.lastOpponentDialogue = .appeared
+            line = L10n.t("후후후... 이렇게\n방심하게 한 후... 쓰러뜨린다!")
+        case .appeared where current.wild.hp <= current.wild.maxHP / 2:
+            gym.lastOpponentDialogue = .reachedHalfHP
+            line = L10n.t("방심한 것은 나인가?")
+        default: return
+        }
+        current.gym = gym
+        onStep(.init(player: active, opponent: current.wild, message: line, gymID: gym.gymId, trainerAppearance: .entering))
+    }
+
     private mutating func resolveLocalDefeat(_ current: BattleState, now: Date, onStep: (LocalBattleStep) -> Void) {
         guard let outgoing = active else { return }
         let gymID = current.gym?.gymId
@@ -274,6 +291,10 @@ extension TrainerGame {
             message: L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(of: outgoing)]),
             gymID: gymID, faintedSideIsPlayer: true))
         page(L10n.t("더 이상 싸울 수 있는 포켓몬이 없다!"))
+        if gymID == SpecialTrainer.red.rawValue {
+            onStep(.init(player: outgoing, opponent: current.wild, message: L10n.t("...... ...... ......"),
+                         gymID: gymID, trainerAppearance: .wonBattle))
+        }
         // A rematch is optional and pays only a prize, so losing it costs nothing (2026-11-24 user decision).
         let rematch = current.gym?.rulesVersion == GymRematch.rulesVersion
         let loss = rematch ? 0 : LocalDefeatPolicy.moneyLoss(highestLevel: pokemon.map { $0.progression.profile.level }.max() ?? 1,
@@ -329,6 +350,10 @@ extension TrainerGame {
             message = current.log.components(separatedBy: "\n").last ?? L10n.t("무사히 도망쳤다!")
             return
         }
+        if current.gym?.gymId == SpecialTrainer.green.rawValue, current.wild.hp > 0 {
+            presentLastOpponentDialogue(&current, onStep: onStep)
+            battle = current
+        }
         if active.hp <= 0, pokemon.contains(where: { $0.hp > 0 }) {
             onStep(.init(player:active,opponent:current.wild,message:L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(of: active)]),gymID:current.gym?.gymId,faintedSideIsPlayer:true))
             if current.wild.hp > 0 {
@@ -365,12 +390,22 @@ extension TrainerGame {
                 current.gym?.awaitingSwitch = active.hp <= 0
                 current.experienceParticipantIDs = current.experienceParticipantsByOpponent?[current.wild.id] ?? []
                 if active.hp > 0 { registerActiveExperienceParticipant(in:&current) }
+                presentLastOpponentDialogue(&current, onStep: onStep)
                 let resumed = resumeLocalPlayerAction(&current,onStep:onStep)
                 battle = current
                 if active.hp <= 0, current.wild.hp > 0 {
                     current.pendingPlayerSwitch = "faint"; battle = current
                 } else if current.wild.hp == 0 || resumed { finishLocalTurn(now:now,onStep:onStep) }
             } else {
+                // BattleWin: announce the win, slide the defeated trainer in, then keep them through the payout.
+                func presentVictory(_ text: String, entersOn entryPage: Int) {
+                    for (index, page) in text.split(separator: "\n").enumerated() {
+                        let appearance: LocalBattleStep.TrainerAppearance? = index < entryPage ? nil
+                            : (index == entryPage ? .entering : .standing)
+                        onStep(.init(player: active, opponent: current.wild, message: String(page),
+                            gymID: gym.gymId, trainerAppearance: appearance))
+                    }
+                }
                 if let badge = gym.badge, applyGymBattleResult(.init(badge: badge, outcome: .victory, resolvedAt: now)) {
                     recoverLocalBattleParty(current)
                     let prize = LocalGymPrizePolicy.amount(for: badge)
@@ -393,6 +428,7 @@ extension TrainerGame {
                     if badge == .rainbow, let notice = takeEvolutionStoneNotice() {
                         message += "\n" + notice
                     }
+                    presentVictory(message, entersOn: 1)
                 }
                 if gym.rulesVersion == GymRematch.rulesVersion, let badge = gym.badge {
                     // A rematch pays the prize only; the badge, TM and first-win rewards stay with the first battle.
@@ -400,12 +436,24 @@ extension TrainerGame {
                     let prize = GymRematch.prize(for: badge)
                     money = min(Self.maximumMoney, money + prize)
                     message = L10n.t("{leaderName}에게 승리했다!\n상금으로 {prize}원을 손에 넣었다!", ["leaderName": badge.leaderName, "prize": "\(prize)"])
+                    presentVictory(message, entersOn: 1)
                 }
                 if let trainer = SpecialTrainer(rawValue: gym.gymId) {
                     message = L10n.t("{trainer}에게 승리했다!", ["trainer": trainer.name])
+                    func page(_ text: String, _ appearance: LocalBattleStep.TrainerAppearance? = nil) {
+                        onStep(.init(player: active, opponent: current.wild, message: text,
+                                     gymID: gym.gymId, trainerAppearance: appearance))
+                    }
+                    page(message)
+                    page(trainer.defeatLine, .entering)
+                    for line in trainer.afterBattlePages { page(line, .fieldDialogue) }
                     if !defeatedSpecialTrainers.contains(trainer.rawValue) {
                         defeatedSpecialTrainers.append(trainer.rawValue)
-                        if trainer == .green { message += "\n" + L10n.t("그보다 더 강한 누군가가 기다리고 있다는 이야기가 들린다…") }
+                        if trainer == .green {
+                            let rumor = L10n.t("그보다 더 강한 누군가가 기다리고 있다는 이야기가 들린다…")
+                            message += "\n" + rumor
+                            page(rumor)
+                        }
                     }
                 }
                 var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? 0)

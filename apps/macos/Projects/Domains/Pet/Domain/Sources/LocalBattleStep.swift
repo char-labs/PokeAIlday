@@ -8,6 +8,12 @@ public struct LocalBattleStep: Equatable, Sendable {
     /// Keep post-evolution learning and its result pages together before the next evolution starts.
     public let followsEvolution: Bool
     public let levelUp: LocalBattleLevelUp?
+    public enum TrainerAppearance: Sendable {
+        case entering, standing, fieldDialogue, wonBattle
+
+        public var slidesIn: Bool { self == .entering || self == .wonBattle }
+    }
+    public let trainerAppearance: TrainerAppearance?
     public let fadesBattleOut: Bool
     public let experienceRecipient: GamePokemon?
     public let experienceDisplayLevel: Int?
@@ -37,7 +43,8 @@ public struct LocalBattleStep: Equatable, Sendable {
     public let experienceAward: BattleExperienceAward?
     public let faintedSideIsPlayer: Bool?
 
-    public init(player: GamePokemon, opponent: GamePokemon, message: String, gymID: String? = nil, initialPlayerHP: Int? = nil, initialOpponentHP: Int? = nil, move: GameMove? = nil, playerActs: Bool = true, animationVariant: Int = 0, statChange: LocalBattleStatChange? = nil, experienceAward: BattleExperienceAward? = nil, faintedSideIsPlayer: Bool? = nil, initialPlayerSubstitute: Bool? = nil, initialOpponentSubstitute: Bool? = nil, playsMoveAnimation: Bool = true, capture: LocalCaptureAttempt? = nil, opponentCaptured: Bool = false, pokemonTransition: LocalPokemonTransition? = nil, defeatStage: LocalDefeatStage? = nil, startsBattle: Bool = false, fadesBattleOut: Bool = false, experienceRecipient: GamePokemon? = nil, experienceDisplayLevel: Int? = nil, hitSteps: [LocalBattleStep] = [], confusion: LocalBattleConfusion? = nil, weather: LocalBattleWeatherFeedback? = nil, residual: LocalBattleResidualFeedback? = nil, learningMove: GameMove? = nil, levelUp: LocalBattleLevelUp? = nil, followsEvolution: Bool = false) {
+    public init(player: GamePokemon, opponent: GamePokemon, message: String, gymID: String? = nil, initialPlayerHP: Int? = nil, initialOpponentHP: Int? = nil, move: GameMove? = nil, playerActs: Bool = true, animationVariant: Int = 0, statChange: LocalBattleStatChange? = nil, experienceAward: BattleExperienceAward? = nil, faintedSideIsPlayer: Bool? = nil, initialPlayerSubstitute: Bool? = nil, initialOpponentSubstitute: Bool? = nil, playsMoveAnimation: Bool = true, capture: LocalCaptureAttempt? = nil, opponentCaptured: Bool = false, pokemonTransition: LocalPokemonTransition? = nil, defeatStage: LocalDefeatStage? = nil, startsBattle: Bool = false, fadesBattleOut: Bool = false, experienceRecipient: GamePokemon? = nil, experienceDisplayLevel: Int? = nil, hitSteps: [LocalBattleStep] = [], confusion: LocalBattleConfusion? = nil, weather: LocalBattleWeatherFeedback? = nil, residual: LocalBattleResidualFeedback? = nil, learningMove: GameMove? = nil, levelUp: LocalBattleLevelUp? = nil, followsEvolution: Bool = false, trainerAppearance: TrainerAppearance? = nil) {
+        self.trainerAppearance = trainerAppearance
         self.learningMove = learningMove
         self.followsEvolution = followsEvolution
         self.levelUp = levelUp

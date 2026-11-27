@@ -9,6 +9,9 @@ public struct GymChallenge: Codable, Equatable, Sendable {
     public var battlefieldPalette: Int?
     public var awaitingSwitch: Bool
     public var playerStatusConditions: [String: [String: Int]]?
+    // A missing phase is also the starting state for saves from before trainer dialogue.
+    enum LastOpponentDialogue: String, Codable { case appeared, reachedHalfHP }
+    var lastOpponentDialogue: LastOpponentDialogue?
     var opponentSleepTurns: [UUID: Int]?
 
     public init(gymId: String, rulesVersion: String = "kanto-gym-v1", remainingOpponents: [GamePokemon], opponentCount: Int, awaitingSwitch: Bool = false) {
