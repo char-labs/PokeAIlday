@@ -131,7 +131,7 @@ extension PetView {
                         case .battle: battleContent
                         case .bag: bagContent
                         case .store: storeContent
-                        case .badges: badgeCaseContent.onAppear { badgeSelection = nil; badgeFocus = .badges }
+                        case .badges: badgeCaseContent.onDisappear { badgeSelection = nil; badgeFocus = .badges }
                         case .storage: Text(popoverPrompt).padding(12)
                         case .trainerCard, .trade: Text(popoverPrompt).padding(12)
                         case .account:
@@ -172,33 +172,6 @@ extension PetView {
         .font(HGSS.font(16))
         .buttonStyle(HGSSButtonStyle())
         .environment(\.colorScheme, .light)
-        .overlay {
-            if let message = routeMessage {
-                VStack(spacing: 12) { Text(message).hgssDialogue(); Button(L10n.t("확인")) { routeMessage = nil } }
-                    .padding(20).frame(width: 440).background(HGSS.paper)
-            } else if let message = learnedMoveNotice.first {
-                Button { learnedMoveNotice.removeFirst() } label: {
-                    VStack(spacing: 0) {
-                        Spacer(minLength: 0)
-                        HGSSBattleMessageBox(text: message, showsContinue: true).frame(width: 512, height: 96)
-                    }.frame(width: 512, height: 384).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .gameKeyboard(priority: 80) { key in
-                    if key == .confirm || key == .cancel || key == .back { learnedMoveNotice.removeFirst() }
-                    return true
-                }
-            } else if let pet = learningPanelPokemon, let move = pet.learning?.pending.first {
-                MoveLearningPanel(pokemon: pet, move: move,
-                    onLearn: { id, slot in store.chooseLearnedMove(pokemonID: pet.id, moveID: id, replacing: slot) },
-                    onLater: {
-                        deferredLearningID = move.moveId
-                        postEvolutionLearnerID = nil
-                    }, feedback: store.online == nil ? nil : store.battleFeedback, busy: store.gameCommandInFlight)
-                .id("\(pet.id)-\(move.moveId ?? 0)")
-                .onAppear { recordLearningShown(pokemonID: pet.id, move: move, surface: .party) }
-            }
-        }
         .gameKeyboard(handle: handleGameKey)
         .onExitCommand { _ = handleGameKey(.cancel) }
         .onChange(of: destination) { _, next in
@@ -208,41 +181,9 @@ extension PetView {
             battleCursor = 0
             if next == .party, selectedPartyID == nil { selectedPartyID = store.game.activeID }
         }
-        .overlay {
-            if showsGymForfeitConfirmation {
-                VStack(spacing: 18) {
-                    Text(L10n.t("관장전을 포기하시겠습니까?")).font(HGSS.font(22))
-                    Text(L10n.t("배지는 지급되지 않습니다.")).font(HGSS.font(18))
-                    HStack {
-                        Button(L10n.t("계속 싸운다")) { showsGymForfeitConfirmation = false }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 0))
-                        Button(L10n.t("포기한다")) {
-                            showsGymForfeitConfirmation = false
-                            store.forfeitGym(); battleMenu = "main"; destination = .badges
-                        }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 1))
-                    }
-                }.padding(24).background(HGSS.paper)
-                    .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
-                    .buttonStyle(HGSSButtonStyle())
-                    .gameKeyboard(priority: 80) { key in
-                        handleConfirmationKey(key, restore: false)
-                    }
-            } else if showsRestoreConfirmation {
-                VStack(spacing: 18) {
-                    Text(L10n.t("백업으로 모험을 복원할까요?"))
-                        .font(HGSS.font(22))
-                    Text(L10n.t("선택한 백업으로 교체합니다. 현재 모험은 직전 백업으로 보존됩니다."))
-                        .font(HGSS.font(18)).fixedSize(horizontal: false, vertical: true)
-                    HStack {
-                        Button(L10n.t("취소")) { showsRestoreConfirmation = false }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 0))
-                        Button(L10n.t("파일 선택")) { showsRestoreConfirmation = false; store.importLocalSave() }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 1))
-                    }
-                }.padding(24).frame(width: 440).background(HGSS.paper)
-                    .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
-                    .buttonStyle(HGSSButtonStyle())
-                    .gameKeyboard(priority: 80) { key in
-                        handleConfirmationKey(key, restore: true)
-                    }
-            }
+        .panelModal(isPresented: presentsStatusModal) { statusModalContent }
+        .onChange(of: presentsStatusModal) { _, presented in
+            if presented { closePartyFlow() }
         }
         .confirmationDialog(
             rosterReleaseDialogTitle,
@@ -257,6 +198,81 @@ extension PetView {
                 rosterReleaseChoice = nil
             }
             Button(L10n.t("취소"), role: .cancel) { rosterReleaseChoice = nil }
+        }
+    }
+
+    var presentsStatusModal: Bool {
+        showsGymForfeitConfirmation || showsRestoreConfirmation || routeMessage != nil ||
+            !learnedMoveNotice.isEmpty || learningPanelPokemon != nil
+    }
+
+    private func advanceLearnedMoveNotice(_ displayed: String) {
+        guard learnedMoveNotice.first == displayed else { return }
+        learnedMoveNotice.removeFirst()
+    }
+
+    @ViewBuilder private var statusModalContent: some View {
+        if showsGymForfeitConfirmation {
+            VStack(spacing: 18) {
+                Text(L10n.t("관장전을 포기하시겠습니까?")).font(HGSS.font(22))
+                Text(L10n.t("배지는 지급되지 않습니다.")).font(HGSS.font(18))
+                HStack {
+                    Button(L10n.t("계속 싸운다")) { showsGymForfeitConfirmation = false }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 0))
+                    Button(L10n.t("포기한다")) {
+                        showsGymForfeitConfirmation = false
+                        store.forfeitGym(); battleMenu = "main"; destination = .badges
+                    }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 1))
+                }
+            }.padding(24).background(HGSS.paper)
+                .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+                .buttonStyle(HGSSButtonStyle())
+                .gameKeyboard(priority: 80) { key in
+                    handleConfirmationKey(key, restore: false)
+                }
+        } else if showsRestoreConfirmation {
+            VStack(spacing: 18) {
+                Text(L10n.t("백업으로 모험을 복원할까요?"))
+                    .font(HGSS.font(22))
+                Text(L10n.t("선택한 백업으로 교체합니다. 현재 모험은 직전 백업으로 보존됩니다."))
+                    .font(HGSS.font(18)).fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button(L10n.t("취소")) { showsRestoreConfirmation = false }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 0))
+                    Button(L10n.t("파일 선택")) { showsRestoreConfirmation = false; store.importLocalSave() }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 1))
+                }
+            }.padding(24).frame(width: 440).background(HGSS.paper)
+                .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+                .buttonStyle(HGSSButtonStyle())
+                .gameKeyboard(priority: 80) { key in
+                    handleConfirmationKey(key, restore: true)
+                }
+        } else if let message = routeMessage {
+            VStack(spacing: 12) { Text(message).hgssDialogue(); Button(L10n.t("확인")) { routeMessage = nil } }
+                .padding(20).frame(width: 440).background(HGSS.paper)
+                .gameKeyboard(priority: 80) { key in
+                    if key == .confirm || key == .cancel || key == .back { routeMessage = nil }
+                    return true
+                }
+        } else if let message = learnedMoveNotice.first {
+            Button { advanceLearnedMoveNotice(message) } label: {
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    HGSSBattleMessageBox(text: message, showsContinue: true).frame(width: 512, height: 96)
+                }.frame(width: 512, height: 384).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .gameKeyboard(priority: 80) { key in
+                if key == .confirm || key == .cancel || key == .back { advanceLearnedMoveNotice(message) }
+                return true
+            }
+        } else if let pet = learningPanelPokemon, let move = pet.learning?.pending.first {
+            MoveLearningPanel(pokemon: pet, move: move,
+                onLearn: { id, slot in store.chooseLearnedMove(pokemonID: pet.id, moveID: id, replacing: slot) },
+                onLater: {
+                    deferredLearningID = move.moveId
+                    postEvolutionLearnerID = nil
+                }, feedback: store.online == nil ? nil : store.battleFeedback, busy: store.gameCommandInFlight)
+            .id("\(pet.id)-\(move.moveId ?? 0)")
+            .onAppear { recordLearningShown(pokemonID: pet.id, move: move, surface: .party) }
         }
     }
 
@@ -298,13 +314,14 @@ extension PetView {
     }
 
     func showLearnedMoveNotice(previous: [GameMove]?, current: [GameMove]?, pokemonName: String? = nil) {
-        guard store.localBattleSteps.isEmpty else { return }
+        // The relearner and TM panels show their own result for any party member.
+        guard store.localBattleSteps.isEmpty, !usesRelearnerCanvas,
+              selectedRecoveryItem?.category != .technicalMachines else { return }
         guard let previous, let current,
               let name = pokemonName ?? store.game.active.map({ PokemonDisplayName.name(of: $0) }) else { return }
-        let previousNames = Set(previous.map(\.name))
-        let added = current.filter { !previousNames.contains($0.name) }
-        guard !added.isEmpty else { return }
-        learnedMoveNotice = MoveLearningReceipt.messages(pokemon: name, previous: previous, current: current)
+        let pages = MoveLearningReceipt.messages(pokemon: name, previous: previous, current: current)
+        guard !pages.isEmpty else { return }
+        learnedMoveNotice.append(contentsOf: pages)
         showsStatus = true
     }
 }

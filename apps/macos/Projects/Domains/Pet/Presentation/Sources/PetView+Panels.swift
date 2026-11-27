@@ -231,8 +231,11 @@ extension PetView {
         return pokemon(withID: id)
     }
 
+    var pokemonBeingNamed: GamePokemon? { namingPokemonID.flatMap { pokemon(withID: $0) } }
+
     @ViewBuilder var namingOverlay: some View {
-        if let id = namingPokemonID, let pokemon = pokemon(withID: id) {
+        if let pokemon = pokemonBeingNamed {
+            let id = pokemon.id
             let dual = (usesBattleCanvas || usesStorageCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay
             HGSSNamingScreen(
                 prompt: L10n.t("{pokemon}의 이름은?", ["pokemon": PokemonDisplayName.name(for: pokemon.name)]),

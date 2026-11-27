@@ -77,7 +77,7 @@ extension PetView {
                 }
             }
             .frame(width: 512, height: (usesBattleCanvas || usesStorageCanvas || usesTradeSequenceCanvas || usesRelearnerCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay ? 768 : 384)
-            .overlay { namingOverlay }
+            .panelModal(isPresented: pokemonBeingNamed != nil) { namingOverlay }
             // Rebuild the panel in the new language; navigation state above this view is kept.
             .id(LanguagePreference(storedValue: languagePreference).resolved())
         }

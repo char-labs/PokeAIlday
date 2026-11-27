@@ -21,20 +21,23 @@ extension PetView {
 
     /// A click or Enter on a slot: opens the context menu, or completes SWITCH when a source is chosen.
     func selectPartySlot(_ id: UUID) {
-        guard !partySwapping else { return }
+        guard !presentsStatusModal, namingPokemonID == nil, !partySwapping else { return }
         partyBackSelected = false
         selectedPartyID = id
         if let source = partySwapSourceID {
             partySwapSourceID = nil
             // Choosing the source again cancels without a swap, as in HGSS.
-            if source != id { Task { await animatePartySwap(source, id) } }
+            if source != id {
+                partySwapping = true
+                Task { await animatePartySwap(source, id) }
+            }
         } else {
             partyMenuID = id; partyMenuCursor = 0
         }
     }
 
     private func choosePartyMenu(_ option: HGSSPartyContextMenu.Option) {
-        guard let id = partyMenuID else { return }
+        guard !presentsStatusModal, namingPokemonID == nil, let id = partyMenuID else { return }
         partyMenuID = nil; partyMenuCursor = 0
         switch option {
         case .summary: openPartySummary(id)
@@ -75,11 +78,10 @@ extension PetView {
     /// HGSS `sub_0207FD6C`: both panels slide out in 16 steps of 8 DS pixels (left column left, right column right),
     /// trade contents, then slide back. Reduced motion swaps at once.
     private func animatePartySwap(_ source: UUID, _ target: UUID) async {
+        defer { partySwapping = false; partySwapOffsets = [:] }
         guard let a = store.game.pokemon.firstIndex(where: { $0.id == source }),
               let b = store.game.pokemon.firstIndex(where: { $0.id == target }) else { return }
         guard !reduceMotion else { store.swapPokemon(source, target); return }
-        partySwapping = true
-        defer { partySwapping = false; partySwapOffsets = [:] }
         func place(_ step: Int) {
             partySwapOffsets = [a: CGFloat(a % 2 == 0 ? -step : step) * HGSS.ds(8),
                                 b: CGFloat(b % 2 == 0 ? -step : step) * HGSS.ds(8)]

@@ -27,9 +27,13 @@ struct HGSSPartyContextMenu: View {
     let selectedIndex: Int
     let onSelect: (Option) -> Void
 
+    @Environment(\.isEnabled) private var enabled
+
     var body: some View {
-        HGSSContextMenuWindow(titles: options.map(\.title), selectedIndex: selectedIndex,
-                              accessibilityLabel: L10n.t("포켓몬 메뉴")) { onSelect(options[$0]) }
+        if enabled {
+            HGSSContextMenuWindow(titles: options.map(\.title), selectedIndex: selectedIndex,
+                                  accessibilityLabel: L10n.t("포켓몬 메뉴")) { onSelect(options[$0]) }
+        }
     }
 }
 

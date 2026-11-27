@@ -642,6 +642,50 @@ struct HGSSVisualAuditTests {
         }
     }
 
+    @Test func moveReceiptCoversAnAlreadyOpenPartyMenu() throws {
+        let bundle = try resources()
+        let team = [("Bulbasaur", 1), ("Eevee", 133), ("Vaporeon", 134), ("Eevee", 133), ("Bulbasaur", 1), ("Vaporeon", 134)]
+        let icons = try team.map { member in
+            try #require(bundle.url(forResource: "menu-\(member.1)", withExtension: "png").flatMap(NSImage.init(contentsOf:)))
+        }
+        func scene(menu: Bool) -> some View {
+            VStack(spacing: 0) {
+                HGSSPartyGrid(maximum: team.count, height: 328) { index in
+                    var pet = GamePokemon(species: team[index].0, level: 18)
+                    if [0, 1, 2, 5].contains(index) { pet.hp = 0 }
+                    return HGSSPartyCard(pokemon: pet, isSelected: index == 2, isActive: index == 0, isLead: index == 0) {
+                        Image(nsImage: icons[index]).resizable().interpolation(.none).scaledToFit().frame(width: 64, height: 64)
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if menu {
+                        HGSSPartyContextMenu(options: [.summary, .swap, .nickname, .quit], selectedIndex: 0) { _ in }
+                    }
+                }
+                HGSSPromptBar(text: "포켓몬을 선택해 주세요.", onBack: {})
+            }
+            .frame(width: 512, height: 384)
+            .environment(\.hgssAssetBundle, bundle)
+            .panelModal(isPresented: true) {
+                VStack(spacing: 0) {
+                    Spacer()
+                    HGSSBattleMessageBox(text: "그리고...", showsContinue: true)
+                }
+            }
+        }
+        let control = scene(menu: false).environment(\.colorScheme, .light).buttonStyle(HGSSButtonStyle())
+        let baseline = try #require(ImageRenderer(content: control).cgImage)
+        let shown = try render(scene(menu: true), name: "party-learning-result")
+        let expected = PixelMeasure(baseline), actual = PixelMeasure(shown)
+        var differences = 0
+        for y in stride(from: 100, to: 288, by: 4) {
+            for x in stride(from: 344, to: 504, by: 4) where actual.color(x: x, y: y) != expected.color(x: x, y: y) {
+                differences += 1
+            }
+        }
+        #expect(differences == 0)
+    }
+
     @Test func fullPartyFitsWithoutCompressingSlots() throws {
         let bundle = try resources()
         let iconURL = try #require(bundle.url(forResource: "menu-1", withExtension: "png"))

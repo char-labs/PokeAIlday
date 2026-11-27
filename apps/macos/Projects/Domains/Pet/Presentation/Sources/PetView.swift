@@ -231,8 +231,6 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
         .onChange(of: store.game.active) { old, new in
             guard let old, let new, old.id == new.id, old.learning?.pending.isEmpty == false else { return }
-            // The Heart Scale relearner shows these pages in its own message box; a second box would stack on it.
-            guard !usesRelearnerCanvas else { return }
             showLearnedMoveNotice(previous: old.moves, current: new.moves)
         }
         .onAppear { if let route = store.notificationRoute { applyNotificationRoute(route) } }
@@ -244,10 +242,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             if let route { applyNotificationRoute(route) }
         }
         .onChange(of: updateState.blocksGameplay) { _, blocked in
+            if !blocked, let route = store.notificationRoute { applyNotificationRoute(route) }
+        }
         .onChange(of: languagePreference) { _, _ in
             Task { await store.refreshNotificationPermission(request: false) }
-        }
-            if !blocked, let route = store.notificationRoute { applyNotificationRoute(route) }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await store.refreshNotificationPermission(request: false) }
@@ -406,6 +404,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             destination = .battle
             showsPartySummary = false
             return
+        }
+        switch route.kind {
         case .gymRematch:
             guard let badge = route.badge, store.game.rematchUnlocked else { openMainMenu(); return }
             if store.game.battle != nil || !store.localBattleSteps.isEmpty { destination = .battle; return }
@@ -414,8 +414,6 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             if !store.game.canRematch(badge, at: Date()) {
                 routeMessage = L10n.t("오늘의 재대결 시간이 지났어요. 배지에서 다음 일정을 확인해 주세요.")
             }
-        }
-        switch route.kind {
         case .encounter:
             destination = .battle
             if store.game.pendingEncounter?.pokemon.id != route.targetId { routeMessage = L10n.t("이미 지나간 만남이에요. 현재 모험을 확인해 주세요.") }

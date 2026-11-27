@@ -221,3 +221,14 @@ struct HGSSChoiceTabs<Value: Hashable>: View {
         }
     }
 }
+
+extension View {
+    /// Subviews register game shortcuts using isEnabled. Block pointer input separately,
+    /// including plain gestures and clicks outside a smaller foreground panel.
+    func panelModal<Panel: View>(isPresented: Bool, @ViewBuilder panel: () -> Panel) -> some View {
+        disabled(isPresented)
+            .allowsHitTesting(!isPresented)
+            .accessibilityHidden(isPresented)
+            .overlay { if isPresented { panel() } }
+    }
+}
