@@ -307,10 +307,20 @@ struct MoveRelearnerPanel: View {
         var after = pet.moves
         if slot < after.count { after[slot] = move } else { after.append(move) }
         // The panel owns these lines; PetView skips its field notice while this screen is open.
-        var pages = MoveLearningReceipt.messages(pokemon: PokemonDisplayName.name(of: pet), previous: pet.moves, current: after)
+        var pages = Self.receipt(pokemon: PokemonDisplayName.name(of: pet), previous: pet.moves, current: after, remembered: move)
         message = pages.isEmpty ? nil : pages.removeFirst()
         receipt = pages
         phase = .done
+    }
+
+    /// Shared receipt pages, ending with HGSS msg_0747_00014 "remembered" instead of the level-up "learned".
+    static func receipt(pokemon: String, previous: [GameMove], current: [GameMove], remembered move: GameMove) -> [String] {
+        var pages = MoveLearningReceipt.messages(pokemon: pokemon, previous: previous, current: current)
+        if !pages.isEmpty {
+            pages[pages.count - 1] = L10n.t("{pokemon|은/는}\n잊고 있던 {move|을/를} 떠올렸다!",
+                                            ["pokemon": pokemon, "move": MoveDisplayName.name(for: move)])
+        }
+        return pages
     }
 
     private func back() {
@@ -340,7 +350,8 @@ struct MoveRelearnerPanel: View {
         if key == .back || key == .cancel { back(); return true }
         switch phase {
         case .party:
-            if message != nil { if key == .confirm { message = nil }; return true }
+            // Arrows dismiss the "nothing to remember" line and still move the cursor.
+            if message != nil { message = nil; if key == .confirm { return true } }
             if key == .confirm { index == party.count ? back() : select(index) }
             else { index = GamePartyNavigation.move(key, index: index, count: party.count) }
         case .moves:

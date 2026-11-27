@@ -78,7 +78,20 @@ Related: [진화의 돌 도구](2026-11-24-evolution-stone-items.md), [진화의
 - 테스트: `HeartScaleTests`(시드 200개에서 드롭 횟수·문구·수량 일치, 세이브 왕복과 도구 포켓), `HGSSVisualAuditTests` 아이콘 32×32. `PetDomain` 495개, `PetPresentation` 630개 통과, `PokeAIlday` Debug 빌드 성공.
 - 2026-11-27 2단계 구현: `MoveRelearner.swift`(`relearnableMoves`, `relearnMove`), `TokenUsageStore.relearnMove`(로컬 저장 실패 시 차감 없음), `MoveRelearnerPanel`(파티 → 기술 목록과 세부 정보 → 공용 `MoveLearningPanel` 배우기·잊기 흐름). 배우기 화면의 첫 문구는 원작 `msg_0747_00015`처럼 "{포켓몬}은 {기술}을 떠올리고 싶다!"("wants to remember the move")이고(2026-11-27 사용자 결정), 확인 단계는 별도 문구 대신 공용 흐름의 "새로운 기술을 배우겠습니까?"/"다른 기술을 잊게 하겠습니까?" 예/아니요를 쓴다. 대사는 원작 `msg_0635_T30R0601` 12~14, `msg_0747` 11·14의 영어를 쓰고 한국어는 번역이다.
 - 테스트: `HeartScaleTests` 7개(이상해씨 Lv.20 목록 [33, 45, 73, 22], 라이츄의 피카츄 전용 기술 제외, 151종 Lv.100에서 잊은 레벨업 기술이 모두 나오고 실행 가능, 차감·최대 PP·포인트업 0, 빈 칸 채우기), `MoveRelearnerPanelTests` 4개(키보드로 4개일 때 잊기까지, 떠올릴 기술 없음, 포기 시 차감 없음, 한·영 렌더 `move-relearner-*.png`). `PetDomain` 500개, `PetPresentation` 634개 통과, `PokeAIlday` Debug 빌드 성공.
-- 남은 것: 실제 앱 확인(2026-11-27 시도 때 Mac 화면이 잠겨 GUI 조작 불가, 격리 홈 세이브는 준비함), `make ui-check` 전체 렌더. `make layout-check`는 저장소 루트의 무시된 `Projects/` 폴더 때문에 HEAD에서도 실패한다(이 변경과 무관).
+- 2026-11-27 실제 앱 확인(`main` af6373f Debug 빌드, 격리 홈, `pokeailday-app-qa`, 키보드 조작). 세이브: 이상해씨 Lv.5 두 마리. A는 몸통박치기·덩굴채찍·씨뿌리기·독가루(4개, 울음소리를 잊음), B는 몸통박치기만. 하트비늘 2개.
+
+  | 항목 | 결과 |
+  | --- | --- |
+  | 도구 포켓의 원작 아이콘·"하트비늘 ×2", 설명(원작 문구 + 효과 설명)과 **사용한다** | 통과 |
+  | 위 화면 "배운 기술"(앞모습·Lv.·기술 4칸), 아래 화면 HGSS 파티 카드 2장 | 통과 |
+  | A 선택 → 아래 화면 목록에 울음소리만, 분류 아이콘·위력 ---·명중 100·설명, 다음/이전 화살표 비활성, 떠올리기·돌아가기 | 통과 |
+  | "떠올리고 싶다!" → "4개 알고 있으므로…" → "다른 기술을 잊게 하겠습니까?" 예 → 잊을 기술 목록 → 독가루 → "독가루를 잊게 하겠습니까?" 예 → "1, 2, ... 짠!" 메시지 상자 → 가방, ×1 | 통과 |
+  | 다시 열면 A 카드가 흐리고, 고르면 "미안하구나... 떠올릴 수 있는 기술은 없는 것 같구나." | 통과 |
+  | B 선택 → 울음소리 → 예 → 위 화면 2칸째에 울음소리, "이상해씨는 울음소리를 배웠다!" → 가방, 하트비늘 0 | 통과 |
+  | 종료 뒤 세이브: A [몸통박치기, 덩굴채찍, 씨뿌리기, 울음소리 40/40], B [몸통박치기, 울음소리 40/40], 포인트업 0, `heartScale` 없음 | 통과 |
+
+- 실제 앱에서 찾은 차이 2건(2026-11-27 사용자 요청으로 고침): ① 마지막 쪽이 레벨업과 같은 "배웠다!"였다. 원작 `msg_0747_00014`를 따라 "{포켓몬}은 잊고 있던 {기술}을 떠올렸다!"로 바꿨다(`MoveRelearnerPanel.receipt`, 영어 "remembered the move … it had forgotten!"). ② "떠올릴 수 있는 기술은 없는 것 같구나" 안내가 떠 있으면 `→`가 안내만 닫고 커서는 그대로였다. 방향키는 안내를 닫고 바로 커서를 옮긴다(`Enter`는 닫기만). 테스트: `lastReceiptPageSaysRemembered`, `arrowMovesPastTheNothingToRememberLine`(수정을 되돌리면 실패 확인). 고친 뒤 실제 앱은 다시 확인하지 않았다.
+- 보지 못한 것: 야생 승리 드롭(조우가 활동 틱에서만 생김, `HeartScaleTests`로만 확인), 마우스 조작, 영어 실제 앱, 결과 문구 중 "잊었다"·"그리고..." 쪽(접근성 트리에 글자가 없어 화면으로 첫 쪽만 봄). `make ui-check` 전체 렌더도 남았다. 이전 확인(08:13 빌드, 단일 화면)은 이 구현 이전이라 기록하지 않았다.
 
 - 2026-11-27 결정 C2 구현: `scripts/export-hgss-move-relearner-artwork.py`(NARC `a/1/1/0` 위·아래 화면, 빈 칸, TEACH 버튼 띠, 화살표, 커서, private-assets `HGSSMoveRelearnerArtwork/`), `MoveRelearnerPanel` 두 화면(512×768, `PetView.usesRelearnerCanvas`), 파티는 원래 `HGSSPartyCard`(떠올릴 기술이 없으면 흐리게). 타입·분류 아이콘은 기존 `HGSSBoxArtwork`·`HGSSSummaryArtwork` 원작 그림을 쓴다. 테스트: `MoveRelearnerPanelTests` 5개(두 화면 파티·스크롤 목록 렌더 추가), `PetPresentation` 638개 통과. 원작 캡처와 픽셀 비교는 하지 않았다(소스 좌표 배치).
 

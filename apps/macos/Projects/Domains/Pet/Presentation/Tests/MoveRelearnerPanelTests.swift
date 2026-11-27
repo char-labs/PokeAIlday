@@ -156,4 +156,28 @@ struct MoveRelearnerPanelTests {
         try press(53, in: window) // Party → bag.
         #expect(taught == 0 && backs == 1)
     }
+
+    @Test func lastReceiptPageSaysRemembered() {
+        let growl = GameMove(name: "Growl", power: 0, pp: 40, maxPP: 40, moveId: 45, type: "normal", damageClass: "status")
+        let pages = MoveRelearnerPanel.receipt(pokemon: "이상해씨", previous: [tackle], current: [tackle, growl], remembered: growl)
+        #expect(pages == ["이상해씨는\n잊고 있던 울음소리를 떠올렸다!"])
+        let swapped = MoveRelearnerPanel.receipt(pokemon: "이상해씨", previous: [tackle], current: [growl], remembered: growl)
+        #expect(swapped.count == 4 && swapped[3] == "이상해씨는\n잊고 있던 울음소리를 떠올렸다!")
+    }
+
+    /// An arrow on the "nothing to remember" line closes it and moves the cursor in one press.
+    @Test func arrowMovesPastTheNothingToRememberLine() throws {
+        let empty = try HGSSBattleFixture.pokemon("Bulbasaur", level: 20, moves: ["Vine Whip"])
+        let other = try HGSSBattleFixture.pokemon("Pikachu", level: 12, moves: ["Thunder Shock"])
+        var taught: [(Int, UUID, Int)] = []
+        let (window, _) = try host([empty, other], relearnable: { [tackle] in $0 == other.id ? [tackle] : [] }) { taught.append(($0, $1, $2)); return true }
+        defer { window.close() }
+        try press(36, in: window) // Empty Bulbasaur: the notice.
+        try press(124, in: window) // → Pikachu.
+        try press(36, in: window) // Move list: Tackle.
+        try press(36, in: window) // "wants to remember".
+        try press(36, in: window) // "learn a new move?"
+        try press(126, in: window); try press(36, in: window) // YES.
+        #expect(taught.count == 1 && taught.first?.1 == other.id && taught.first?.2 == 1)
+    }
 }
