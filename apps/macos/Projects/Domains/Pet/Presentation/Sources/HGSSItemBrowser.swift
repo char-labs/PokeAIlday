@@ -758,7 +758,8 @@ private extension InventoryCategory {
         case .medicine: "medicine"
         case .balls: "balls"
         case .technicalMachines: "machines"
-        case .pp, .items: nil
+        case .items: "items"
+        case .pp: nil
         }
     }
 }

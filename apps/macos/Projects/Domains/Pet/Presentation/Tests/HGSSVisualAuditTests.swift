@@ -152,7 +152,7 @@ struct HGSSVisualAuditTests {
     /// Original HGSS pocket icons and TM/HM discs (`scripts/export-hgss-bag-artwork.py`).
     @Test func bagUsesTheOriginalPocketIconsAndMachineArtwork() throws {
         let bundle = try resources()
-        for pocket in ["medicine", "balls", "machines"] {
+        for pocket in ["items", "medicine", "balls", "machines"] {
             for suffix in ["", "-selected"] {
                 let image = try #require(HGSSBagArtwork.image("bag-pocket-\(pocket)\(suffix)", in: bundle))
                 #expect(image.representations.first.map { [$0.pixelsWide, $0.pixelsHigh] } == [32, 32])
