@@ -65,7 +65,7 @@ Current contract: [로컬 싱글플레이](../domain/local-single-player.md)(파
 | 원작 기능 | 이 앱 | 단계 |
 |---|---|---|
 | 18박스 × 30칸, 현재 박스 저장 | 같게 | 1 |
-| 파티가 가득 찰 때 자동 전송 | 같게. 기존 "놓아주기를 골라야 받는" 흐름을 대체 | 1 |
+| 파티가 가득 찰 때 자동 전송 | 2026-11-27 사용자 요청으로 박스 1부터 번호순으로 첫 빈칸을 사용한다. PC에서 마지막으로 본 박스는 탐색 순서에 영향을 주지 않는다. | 1 |
 | 맡기기 / 데려가기 / 이동 / 교체 | 모드를 나누지 않고 하나의 화면에서 메뉴로 처리 | 1 |
 | 놓아주기(기본값 아니요) | 같게 | 1 |
 | 마지막 포켓몬 보호 | 같게(알 조건 제외) | 1 |
@@ -117,7 +117,7 @@ public enum StorageRejection: Error, Equatable { case inBattle, lastHealthy, box
 
 | CRUD | 연산 | 규칙 |
 |---|---|---|
-| Create | `storeCaptured(_:) -> (box: Int, movedFrom: Int?)` | 포획할 때 파티가 6마리면 호출된다. 현재 박스 → 다음 박스 순으로 빈칸을 찾고, 찾은 박스를 현재 박스로 정한다. 전부 차 있으면 포획 전에 볼 사용을 막는다(`allBoxesFull`). |
+| Create | `storeCaptured(_:)` | 파티가 6마리면 박스 1의 첫 빈칸부터 채우고, 가득 차면 박스 2부터 차례로 찾는다. 앞쪽 박스에 빈칸이 다시 생기면 다음 포획에 그 칸을 쓴다. 전송된 박스가 현재 박스가 된다. 전부 차 있으면 포획 전에 볼 사용을 막는다. |
 | Create | `deposit(partyIndex:, toBox:)` | 대상 박스의 첫 빈칸에 넣는다. 마지막 건강한 포켓몬은 막는다. 대표를 맡기면 1번 칸의 건강한 포켓몬이 대표가 된다. |
 | Read | `storage.boxes[n]`, `pokemon(at: StorageLocation)` | 화면과 요약 보기에 쓴다. |
 | Update | `withdraw(box:, slot:)` | 파티가 6마리면 `partyFull`. 파티 맨 뒤에 붙는다. |

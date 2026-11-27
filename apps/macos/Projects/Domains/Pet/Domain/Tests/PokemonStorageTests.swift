@@ -74,9 +74,9 @@ struct PokemonStorageTests {
         #expect(boxed.release(at: .box(1, 0)) == nil && boxed.storage.allPokemon.isEmpty)
     }
 
-    @Test func fullPartyCapturesFillTheCurrentBoxThenWrapAndStopWhenEverythingIsFull() throws {
+    @Test func fullPartyCapturesFillFromBoxOneAndReuseEarlierGaps() throws {
         var game = try game(party: 6)
-        game.selectBox(17)
+        game.selectBox(4)
         let pet = game.pokemon[0]
         let template = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(pet)) as? [String: Any])
         func fresh() throws -> GamePokemon {
@@ -84,13 +84,27 @@ struct PokemonStorageTests {
             object["id"] = UUID().uuidString
             return try JSONDecoder().decode(GamePokemon.self, from: JSONSerialization.data(withJSONObject: object))
         }
-        for _ in 0..<PokemonStorage.slotsPerBox {
-            let stored = game.storeCaptured(try fresh())
-            #expect(stored?.box == 17)
+        let first = try fresh()
+        let firstDestination = game.storeCaptured(first)
+        let transfer = try #require(firstDestination)
+        #expect(transfer.box == 0 && game.storage.currentBox == 0)
+        #expect(game.storage.boxes[0].slots[0]?.id == first.id && game.storage.boxes[4].count == 0)
+        let message = TrainerGame.transferMessage(first, box: transfer.box, previous: transfer.previous, storage: game.storage)
+        #expect(message.contains("박스 1") && !message.contains("가득"))
+        for slot in 1..<PokemonStorage.slotsPerBox {
+            let caught = try fresh()
+            let stored = game.storeCaptured(caught)
+            #expect(stored?.box == 0 && game.storage.boxes[0].slots[slot]?.id == caught.id)
         }
-        let wrapped = game.storeCaptured(try fresh())
-        #expect(wrapped?.box == 0 && wrapped?.previous == 17 && game.storage.currentBox == 0)
-        #expect(TrainerGame.transferMessage(pet, box: 0, previous: 17, storage: game.storage).contains("박스 18"))
+        let nextDestination = game.storeCaptured(try fresh())
+        let overflow = try #require(nextDestination)
+        #expect(overflow.box == 1 && game.storage.currentBox == 1)
+        let fullMessage = TrainerGame.transferMessage(pet, box: overflow.box, previous: overflow.previous, storage: game.storage)
+        #expect(fullMessage.contains("박스 1") && fullMessage.contains("박스 2") && fullMessage.contains("가득"))
+        #expect(game.release(at: .box(0, 8)) == nil)
+        let next = try fresh()
+        let refilled = game.storeCaptured(next)
+        #expect(refilled?.box == 0 && game.storage.boxes[0].slots[8]?.id == next.id)
         while game.storeCaptured(try fresh()) != nil {}
         #expect(game.storage.isFull && !game.canStoreCapture)
     }

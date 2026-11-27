@@ -17,9 +17,9 @@ extension TrainerGame {
     /// Local saves send a full-party capture to the boxes; with every box full no ball can be thrown.
     var canStoreCapture: Bool { serverAuthority || pokemon.count < Self.maximumPokemonCount || !storage.isFull }
 
-    /// HGSS: the box that received the capture becomes the current box.
+    /// Fill from Box 1 and open the receiving box on the next PC visit.
     mutating func storeCaptured(_ caught: GamePokemon) -> (box: Int, previous: Int)? {
-        guard !serverAuthority, let spot = storage.firstEmptySlot(from: storage.currentBox) else { return nil }
+        guard !serverAuthority, let spot = storage.firstEmptySlot(from: 0) else { return nil }
         let previous = storage.currentBox
         storage.boxes[spot.box].slots[spot.slot] = caught
         storage.currentBox = spot.box
@@ -28,7 +28,8 @@ extension TrainerGame {
 
     static func transferMessage(_ pet: GamePokemon, box: Int, previous: Int, storage: PokemonStorage) -> String {
         let name = PokemonDisplayName.name(of: pet)
-        return box == previous
+        // A destination after the previous box proves that the scan found that previous box full.
+        return box <= previous
             ? L10n.t("{pokemon|은/는}\n{box|으로/로} 전송되었다!", ["pokemon": name, "box": storage.name(of: box)])
             : L10n.t("{previous|이/가} 가득 차서\n{pokemon|은/는} {box|으로/로} 전송되었다!", ["previous": storage.name(of: previous), "pokemon": name, "box": storage.name(of: box)])
     }
