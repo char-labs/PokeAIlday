@@ -69,9 +69,16 @@ struct MachineTeachingPanel: View {
                     .accessibilityAddTraits(index == slot ? .isSelected : [])
                 } else { Color.clear.frame(width: HGSS.ds(128), height: HGSS.ds(48)) }
             }
-            HGSSPromptBar(text: pages.first ?? prompt, backSelected: index == party.count && pages.isEmpty, onBack: back)
+            HGSSPromptBar(text: prompt, backSelected: index == party.count && pages.isEmpty, onBack: back)
         }
         .frame(width: 512, height: 384, alignment: .top)
+        // HGSS party menu window 34 (src/party_context_menu.c: x 2, y 19, 27×4 tiles, DrawFrameAndWindow2): messages
+        // take a full-width two-line text window over the prompt and its CANCEL button.
+        .overlay(alignment: .topLeading) {
+            if let page = pages.first {
+                HGSSBattleMessageBox(text: page, showsContinue: true).offset(y: 288).onTapGesture(perform: advance)
+            }
+        }
     }
 
     private func select(_ row: Int) {

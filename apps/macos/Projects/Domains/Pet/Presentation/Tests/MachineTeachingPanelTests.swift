@@ -49,6 +49,21 @@ struct MachineTeachingPanelTests {
         try #require(bitmap.representation(using: .png, properties: [:])).write(to: directory.appendingPathComponent("\(name).png"))
     }
 
+    /// Pixels of the prompt bar's gold border in the bottom strip; zero when a message window covers it.
+    private func promptBarBorderPixels(_ host: NSHostingView<AnyView>) throws -> Int {
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
+        var count = 0
+        for y in stride(from: 300, to: 384, by: 2) {
+            for x in stride(from: 0, to: 512, by: 2) {
+                guard let color = bitmap.colorAt(x: Int(CGFloat(x) * scale), y: Int(CGFloat(y) * scale))?.usingColorSpace(.deviceRGB) else { continue }
+                if color.redComponent > 0.8, (0.66...0.75).contains(color.greenComponent), color.blueComponent < 0.4 { count += 1 }
+            }
+        }
+        return count
+    }
+
     @Test func aCompatiblePokemonWithAFreeSlotLearnsAtOnce() throws {
         let squirtle = GamePokemon(species: "Squirtle", level: 5)
         var taught: [(UUID, Int)] = []
@@ -58,9 +73,13 @@ struct MachineTeachingPanelTests {
         }
         defer { window.close() }
         try save(host, "tm-teaching-party")
+        #expect(try promptBarBorderPixels(host) > 0) // The plain prompt bar is there before any message.
         try press(36, in: window) // Squirtle: ABLE!, learns without another question.
         #expect(taught.count == 1)
         #expect(taught.first.map { $0.0 == squirtle.id && $0.1 == squirtle.moves.count } == true)
+        // HGSS party window 34: the line covers the prompt bar and its RETURN button with a full-width text window.
+        try save(host, "tm-teaching-learned")
+        #expect(try promptBarBorderPixels(host) == 0)
         try press(36, in: window) // "Squirtle learned Water Pulse!" → back to the bag.
         #expect(backs == 1)
     }

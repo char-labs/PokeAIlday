@@ -104,10 +104,16 @@ struct MoveRelearnerPanel: View {
                     .accessibilityAddTraits(index == slot ? .isSelected : [])
                 } else { Color.clear.frame(width: HGSS.ds(128), height: HGSS.ds(48)) }
             }
-            HGSSPromptBar(text: message ?? L10n.t("어느 포켓몬에게 기술을 떠올리게 할까?"),
+            HGSSPromptBar(text: L10n.t("어느 포켓몬에게 기술을 떠올리게 할까?"),
                           backSelected: index == party.count && message == nil, onBack: back)
         }
         .frame(width: 512, height: 384, alignment: .top)
+        // Lines take the full-width HGSS party message window, like the TM party screen.
+        .overlay(alignment: .topLeading) {
+            if let message {
+                HGSSBattleMessageBox(text: message).offset(y: 288).onTapGesture { self.message = nil }
+            }
+        }
     }
 
     // MARK: Bottom screen, moves: the list, its details and RETURN / TEACH

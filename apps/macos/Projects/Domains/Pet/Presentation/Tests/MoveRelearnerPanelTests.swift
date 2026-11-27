@@ -170,9 +170,10 @@ struct MoveRelearnerPanelTests {
         let empty = try HGSSBattleFixture.pokemon("Bulbasaur", level: 20, moves: ["Vine Whip"])
         let other = try HGSSBattleFixture.pokemon("Pikachu", level: 12, moves: ["Thunder Shock"])
         var taught: [(Int, UUID, Int)] = []
-        let (window, _) = try host([empty, other], relearnable: { [tackle] in $0 == other.id ? [tackle] : [] }) { taught.append(($0, $1, $2)); return true }
+        let (window, host) = try host([empty, other], relearnable: { [tackle] in $0 == other.id ? [tackle] : [] }) { taught.append(($0, $1, $2)); return true }
         defer { window.close() }
-        try press(36, in: window) // Empty Bulbasaur: the notice.
+        try press(36, in: window) // Empty Bulbasaur: the notice, in the full-width HGSS party message window.
+        try save(host, "move-relearner-party-notice.png")
         try press(124, in: window) // → Pikachu.
         try press(36, in: window) // Move list: Tackle.
         try press(36, in: window) // "wants to remember".
