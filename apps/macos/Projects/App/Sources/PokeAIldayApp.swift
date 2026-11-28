@@ -35,7 +35,8 @@ struct PokeAIldayApp: App {
 
 @MainActor
 private final class AppDelegate: NSObject, NSApplicationDelegate {
-    private static let existingPetNotification = Notification.Name("com.pokeailday.macos.showExistingPet")
+    private static let bundleID = Bundle.main.bundleIdentifier ?? "com.pokeailday.macos"
+    private static let existingPetNotification = Notification.Name("\(bundleID).showExistingPet")
     private var instanceLock: SingleInstanceLock?
     private var petPanel: FloatingPetPanel?
     private var petSizeSubscription: AnyCancellable?
@@ -54,12 +55,17 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private var loginItemSubscription: AnyCancellable?
 
     private static func updateFetch() -> (AppUpdateIdentity) async throws -> AppUpdatePolicy {
+        #if DEBUG
+        // A Debug build runs beside the installed app under its own bundle ID; an update would replace it with a release.
+        return { AppUpdatePolicy(decision: .upToDate, currentBuild: $0.build, minimumSupportedBuild: 0, policyVersion: 0, targetRelease: nil) }
+        #else
         if let feed = (Bundle.main.object(forInfoDictionaryKey: "PokeAIldayReleaseFeedURL") as? String).flatMap(URL.init(string:)),
            feed.scheme == "https" {
             return AppUpdateCoordinator.staticFeedFetch(url: feed, fallbackHost: AppUpdateConfiguration.load().fallbackHost)
         }
         return AppUpdateCoordinator.networkFetch(
             baseURL: URL(string: Bundle.main.object(forInfoDictionaryKey: "PokeAIldayAPIBaseURL") as? String ?? "https://api.pokeailday.example")!)
+        #endif
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -97,7 +103,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                 appropriateFor: nil, create: true)
-            instanceLock = try SingleInstanceLock(at: support.appendingPathComponent("com.pokeailday.macos/instance.lock"))
+            instanceLock = try SingleInstanceLock(at: support.appendingPathComponent("\(Self.bundleID)/instance.lock"))
             guard instanceLock != nil else {
                 DistributedNotificationCenter.default().postNotificationName(Self.existingPetNotification,
                     object: nil, userInfo: nil, deliverImmediately: true)

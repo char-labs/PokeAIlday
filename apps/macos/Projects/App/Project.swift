@@ -16,7 +16,7 @@ let project = Project(
             infoPlist: .extendingDefault(with: [
                 "CFBundleVersion": .string("$(CURRENT_PROJECT_VERSION)"),
                 "CFBundleShortVersionString": .string("$(MARKETING_VERSION)"),
-                "CFBundleDisplayName": .string("PokeAIlday"),
+                "CFBundleDisplayName": .string("$(POKEAILDAY_DISPLAY_NAME)"),
                 "CFBundleIconFile": .string("AppIcon"),
                 "PokeAIldayUpdatesEnabled": .string("$(POKEAILDAY_UPDATES_ENABLED)"),
                 "PokeAIldayUpdateArtifactHosts": .string("$(POKEAILDAY_UPDATE_ARTIFACT_HOSTS)"),
@@ -68,9 +68,15 @@ let project = Project(
                 "POKEAILDAY_UPDATE_ARTIFACT_HOSTS": "github.com",
                 "POKEAILDAY_UPDATE_FALLBACK_HOST": "pokeailday.vercel.app"
             ], configurations: [
-                .debug(name: .debug, settings: ["POKEAILDAY_MIXPANEL_TOKEN": "$(POKEAILDAY_MIXPANEL_TOKEN_DEBUG)"],
+                // A separate app beside the installed one (own save, settings and single-instance lock), so two can
+                // trade and battle on one Mac. It never updates itself (`updateFetch` reports it up to date).
+                .debug(name: .debug, settings: ["POKEAILDAY_MIXPANEL_TOKEN": "$(POKEAILDAY_MIXPANEL_TOKEN_DEBUG)",
+                                                "PRODUCT_BUNDLE_IDENTIFIER": "com.pokeailday.macos.debug",
+                                                "POKEAILDAY_UPDATES_ENABLED": "NO",
+                                                "POKEAILDAY_DISPLAY_NAME": "PokeAIlday Debug"],
                        xcconfig: "Config/Analytics.xcconfig"),
-                .release(name: .release, settings: ["POKEAILDAY_MIXPANEL_TOKEN": "$(POKEAILDAY_MIXPANEL_TOKEN_RELEASE)"],
+                .release(name: .release, settings: ["POKEAILDAY_MIXPANEL_TOKEN": "$(POKEAILDAY_MIXPANEL_TOKEN_RELEASE)",
+                                                    "POKEAILDAY_DISPLAY_NAME": "PokeAIlday"],
                          xcconfig: "Config/Analytics.xcconfig")
             ])
         ),

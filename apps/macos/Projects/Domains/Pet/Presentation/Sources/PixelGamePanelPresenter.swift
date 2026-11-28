@@ -167,7 +167,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             }
             globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
                 guard NSApp.modalWindow == nil else { return }
-                guard let self, self.dismissesOnOutsideClick else { return }
+                guard let self, self.dismissesOnOutsideClick, !Self.isAnotherPokeAIlday(at: NSEvent.mouseLocation) else { return }
                 self.dismiss()
             }
             let center = NotificationCenter.default
@@ -216,6 +216,20 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             PetDisplayPreferences.savePanel(frame: panel.frame, baseScale: baseScale, unscaledWidth: unscaledWidth)
             restingTopLeft = CGPoint(x: panel.frame.minX, y: panel.frame.maxY)
             synchronize()
+        }
+
+        /// A click on another copy of the app (the Debug build beside the installed one) is not outside: both
+        /// panels stay open to trade or battle on one Mac. Reads only the clicked window's owner, never its contents.
+        static func isAnotherPokeAIlday(at point: NSPoint) -> Bool {
+            let number = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+            guard number > 0,
+                  let info = (CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number)) as? [[String: Any]])?.first,
+                  let pid = info[kCGWindowOwnerPID as String] as? pid_t else { return false }
+            return isPokeAIlday(bundleID: NSRunningApplication(processIdentifier: pid)?.bundleIdentifier)
+        }
+
+        static func isPokeAIlday(bundleID: String?) -> Bool {
+            bundleID.map { $0 == "com.pokeailday.macos" || $0.hasPrefix("com.pokeailday.macos.") } ?? false
         }
 
         private func observe(_ center: NotificationCenter, name: Notification.Name, object: Any? = nil,

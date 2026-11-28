@@ -67,7 +67,7 @@ v0.2.9 이하 빌드는 `.com`만 읽어 앱 안에서 새 버전을 알 수 없
 | --- | --- |
 | `CURRENT_PROJECT_VERSION` | 단조 증가하는 양의 정수 build |
 | `MARKETING_VERSION` | 사용자에게 보이는 버전 |
-| `POKEAILDAY_UPDATES_ENABLED` | 서명 검증과 배포 점검 후 YES |
+| `POKEAILDAY_UPDATES_ENABLED` | 서명 검증과 배포 점검 후 YES. Debug 구성은 NO이고, Debug 빌드는 업데이트를 확인하지 않고 항상 최신으로 본다(2026-11-28, 설치판 옆에서 도는 별도 앱이라 업데이트하면 릴리스 앱으로 바뀐다) |
 | `POKEAILDAY_UPDATE_FEED_URL` | 고정 HTTPS appcast URL |
 | `POKEAILDAY_UPDATE_PUBLIC_KEY` | Sparkle Ed25519 공개키, base64 32 bytes |
 | `POKEAILDAY_UPDATE_ARTIFACT_HOSTS` | 허용 아카이브 호스트 목록 |
