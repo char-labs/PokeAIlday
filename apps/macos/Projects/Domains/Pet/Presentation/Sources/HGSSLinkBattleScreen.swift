@@ -1,0 +1,354 @@
+import PetDomain
+import SwiftUI
+
+/// Nearby battle (spec 2026-11-28-local-network-battle, screens 2–4): the list of trainers with the score against each,
+/// the Colosseum's rule windows, the wait for an answer, and the incoming request.
+/// The entry choice (Task 11) and the battle itself (Task 12) draw over the minimal steps below.
+struct HGSSLinkBattleScreen: View {
+    let center: LinkBattleCenter
+    let game: TrainerGame
+    /// Whether the panel is on screen. A hidden panel keeps the battle; leaving this screen ends it.
+    var isPanelVisible: () -> Bool = { true }
+    let onClose: () -> Void
+
+    /// What the rule windows ask, before anything is sent.
+    enum Picking: Equatable {
+        case level(TradeTrainer)
+        case size(TradeTrainer, LinkBattleRule)
+    }
+
+    @State private var cursor = 0
+    @State private var picking: Picking?
+    /// Dialogue pages the player reads through before going back to `picking` (or the list).
+    @State private var pages: [String] = []
+
+    init(center: LinkBattleCenter, game: TrainerGame, isPanelVisible: @escaping () -> Bool = { true },
+         onClose: @escaping () -> Void, picking: Picking? = nil, pages: [String] = []) {
+        self.center = center; self.game = game; self.isPanelVisible = isPanelVisible; self.onClose = onClose
+        _picking = State(initialValue: picking); _pages = State(initialValue: pages)
+    }
+
+    private var session: LinkBattleSession? { center.session }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            HGSSTrainerCardArt(name: "lower-background")
+            content
+        }
+        .frame(width: 512, height: 384, alignment: .topLeading)
+        .clipped()
+        .environment(\.colorScheme, .light)
+        .onAppear { center.open() }
+        .onDisappear { if isPanelVisible() { center.close() } }
+        .onChange(of: session?.phase) { _, _ in cursor = 0; picking = nil; pages = [] }
+        .gameKeyboard(priority: 20, handle: handle)
+    }
+
+    @ViewBuilder private var content: some View {
+        if let block = game.linkBattleBlocker, session == nil {
+            dialogue(block.message, buttons: [(L10n.t("돌아가기"), onClose)])
+        } else if let session {
+            switch session.phase {
+            case .requesting:
+                dialogue(L10n.t("{name}의 응답을 기다리고 있습니다...", ["name": session.peer.name]), peer: session.peer,
+                         buttons: [(L10n.t("그만두기"), center.cancel)])
+            case .incoming:
+                dialogue(Self.incomingText(session), peer: session.peer,
+                         buttons: [(L10n.t("예"), { center.answer(true) }), (L10n.t("아니요"), { center.answer(false) })])
+            case .choosingEntries:
+                // Task 11 replaces this with the original ENTER screen.
+                dialogue(session.isReady ? L10n.t("상대의 선택을 기다리고 있습니다.\n잠시 기다려 주십시오.")
+                                         : L10n.t("포켓몬을 고르고 결정해 주세요."), peer: session.peer,
+                         buttons: [(L10n.t("그만두기"), center.cancel)])
+            case .exchangingParties, .battling, .finished(nil):
+                // Task 12 plays the battle here.
+                dialogue(L10n.t("통신 중입니다.\n잠시 기다려 주십시오..."), peer: session.peer, buttons: [])
+            case .finished(let outcome?):
+                dialogue(Self.resultText(outcome, peer: session.peer, me: game.trainer?.name ?? ""), peer: session.peer,
+                         buttons: [(L10n.t("확인"), center.dismissEnding)])
+            case .ended(let ending):
+                dialogue(Self.text(for: ending, session: session), peer: session.peer,
+                         buttons: [(L10n.t("확인"), center.dismissEnding)])
+            }
+        } else {
+            lobby
+            if let page = pages.first {
+                dialogueBox(page, buttons: []).background(Color.black.opacity(0.001))
+            } else if let picking {
+                ruleWindow(picking)
+            }
+        }
+    }
+
+    // MARK: Words
+
+    static func ruleName(_ rule: LinkBattleRule) -> String {
+        rule == .single ? L10n.t("싱글배틀") : L10n.t("플랫배틀")
+    }
+
+    static func sizeName(_ size: LinkBattleSize) -> String {
+        switch size {
+        case .three: "3vs3"
+        case .six: "6vs6"
+        case .free: L10n.t("자유")
+        }
+    }
+
+    static func incomingText(_ session: LinkBattleSession) -> String {
+        L10n.t("{name}에게서 연락이 왔습니다.\n{mode}({size})을 시작하겠습니까?",
+               ["name": session.peer.name, "mode": ruleName(session.rule), "size": sizeName(session.size)])
+    }
+
+    /// "3승 1패", with draws "3승 1패 1무"; nothing yet is "첫 대전".
+    static func recordText(_ record: LinkBattleRecord?) -> String {
+        guard let record, record.wins + record.losses + record.draws > 0 else { return L10n.t("첫 대전") }
+        return totalsText(wins: record.wins, losses: record.losses, draws: record.draws)
+    }
+
+    static func totalsText(wins: Int, losses: Int, draws: Int) -> String {
+        draws > 0 ? L10n.t("{wins}승 {losses}패 {draws}무", ["wins": "\(wins)", "losses": "\(losses)", "draws": "\(draws)"])
+                  : L10n.t("{wins}승 {losses}패", ["wins": "\(wins)", "losses": "\(losses)"])
+    }
+
+    static func resultText(_ outcome: LinkBattleOutcome, peer: TradeTrainer, me: String) -> String {
+        switch outcome {
+        case .win: L10n.t("{me|은/는} {name}에게 이겼다!", ["me": me, "name": peer.name])
+        case .loss: L10n.t("{me|은/는} {name}에게 졌다!", ["me": me, "name": peer.name])
+        case .draw: L10n.t("{me|은/는} {name|과/와} 비겼다!", ["me": me, "name": peer.name])
+        }
+    }
+
+    static func text(for ending: LinkBattleSession.Ending, session: LinkBattleSession) -> String {
+        let name = session.peer.name
+        switch ending {
+        case .declined:
+            switch session.declineReason {
+            case .notEnoughPokemon: return L10n.t("{name}의 포켓몬 수가 이 규칙에 맞지 않아요.", ["name": name])
+            case .busy: return L10n.t("{name|은/는} 지금 대전할 수 없어요.", ["name": name])
+            case .refused, nil: return L10n.t("{name}에게 거절당했습니다...", ["name": name])
+            }
+        case .cancelled: return L10n.t("대전을 그만두었어요.")
+        case .peerCancelled: return L10n.t("{name|이/가} 대전을 그만두었어요.", ["name": name])
+        case .disconnected:
+            return session.engine == nil ? L10n.t("연결이 끊어졌어요.\n아무것도 바뀌지 않았어요.")
+                                         : L10n.t("연결이 끊어졌어요. 이번 대전은 기록하지 않았어요.")
+        case .timedOut: return L10n.t("답이 없어서 신청을 거두었어요.")
+        case .versionMismatch: return L10n.t("대전하려면 두 Mac 모두 같은 버전으로 업데이트해 주세요.")
+        case .desynced: return L10n.t("두 Mac의 대전 결과가 달라 이번 대전은 기록하지 않았어요.")
+        case .refusedParty: return L10n.t("{name}의 포켓몬이 규칙에 맞지 않아요.\n대전을 끝내고 이 트레이너를 차단했어요.", ["name": name])
+        }
+    }
+
+    /// The Colosseum explanation (msg_0046 6, Single and Flat only) and one line for each size.
+    static var explanation: [String] {
+        [L10n.t("싱글배틀은 포켓몬을 1마리 이상 가진\n두 트레이너가 하는 배틀입니다."),
+         L10n.t("트레이너마다 한 번에\n포켓몬 1마리로 싸웁니다."),
+         L10n.t("플랫배틀은 레벨 50을 넘는\n포켓몬을 위한 배틀입니다."),
+         L10n.t("모든 포켓몬이 배틀 동안\n레벨 50이 됩니다."),
+         L10n.t("3vs3은 각자 포켓몬 3마리로 배틀합니다."),
+         L10n.t("6vs6은 각자 포켓몬 6마리로 배틀합니다."),
+         L10n.t("자유는 각자 포켓몬 1~6마리로 배틀합니다.\n두 트레이너의 수가 달라도 됩니다.")]
+    }
+
+    // MARK: Lobby
+
+    /// ponytail: three trainers fit under the player's own card, as on the trade list; more are counted, not scrolled.
+    private static let visiblePeers = 3
+
+    private var shownPeers: [TradeTrainer] { Array(center.peers.prefix(Self.visiblePeers)) }
+
+    private var lobby: some View {
+        let shown = shownPeers
+        let totals = game.linkBattleTotals
+        return ZStack(alignment: .topLeading) {
+            heading(L10n.t("대전"))
+            if let me = game.tradeTrainer {
+                HGSSTradeTrainerRow(trainer: me, caption: L10n.t("나"),
+                                    record: Self.totalsText(wins: totals.wins, losses: totals.losses, draws: totals.draws))
+                    .frame(width: 496).offset(x: 8, y: 36)
+            }
+            label(!center.peers.isEmpty ? L10n.t("근처 트레이너") : center.status == .searching ? L10n.t("근처 트레이너를 찾고 있어요…") : "")
+                .offset(x: 12, y: 104)
+            ForEach(Array(shown.enumerated()), id: \.element.id) { index, peer in
+                let matches = center.versionMatches(peer)
+                Button { choose(peer) } label: {
+                    HGSSTradeTrainerRow(trainer: peer, selected: picking == nil && pages.isEmpty && cursor == index,
+                                        record: matches ? Self.recordText(game.linkBattleRecords[peer.id]) : L10n.t("버전 다름"),
+                                        dimmed: !matches)
+                        .frame(width: 496)
+                }
+                .buttonStyle(.plain)
+                .onHover { if $0, picking == nil { cursor = index } }
+                .offset(x: 8, y: CGFloat(126 + 68 * index))
+            }
+            if center.peers.isEmpty {
+                Text(Self.emptyText(for: center.status))
+                    .hgssDialogue().hgssFit(lines: 3)
+                    .frame(width: 448, alignment: .topLeading)
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
+                    .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+                    .offset(x: 16, y: 150)
+            }
+            if picking == nil, pages.isEmpty {
+                strip(text: center.notice ?? (center.peers.count > shown.count
+                        ? L10n.t("대전할 트레이너를 골라 주세요. (외 {count}명)", ["count": "\(center.peers.count - shown.count)"])
+                        : center.peers.isEmpty ? "" : L10n.t("대전할 트레이너를 골라 주세요.")),
+                      buttons: lobbyButtons, firstIndex: shown.count)
+            }
+        }
+    }
+
+    static func emptyText(for status: TradeLinkStatus) -> String {
+        status == .searching
+            ? L10n.t("근처에 대전할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi에서 상대도 대전 화면을 열어야 해요.")
+            : HGSSTradeScreen.emptyText(for: status)
+    }
+
+    private var lobbyButtons: [(String, () -> Void)] {
+        let back = (L10n.t("돌아가기"), onClose)
+        guard center.status == .permissionDenied, center.peers.isEmpty else { return [back] }
+        return [(L10n.t("설정 열기"), HGSSTradeScreen.openLocalNetworkSettings), back]
+    }
+
+    private func choose(_ peer: TradeTrainer) {
+        cursor = 0
+        if center.versionMatches(peer) { picking = .level(peer) }
+        else { pages = [L10n.t("대전하려면 두 Mac 모두 같은 버전으로 업데이트해 주세요.")] }
+    }
+
+    // MARK: Rule windows
+
+    private struct Option {
+        let title: String
+        var dimmed = false
+        let action: () -> Void
+    }
+
+    private func options(_ picking: Picking) -> [Option] {
+        switch picking {
+        case .level(let peer):
+            [Option(title: Self.ruleName(.single)) { pick(.size(peer, .single)) },
+             Option(title: Self.ruleName(.flat)) { pick(.size(peer, .flat)) },
+             Option(title: L10n.t("설명 듣기")) { pages = Self.explanation },
+             Option(title: L10n.t("그만두기")) { pick(nil) }]
+        case .size(let peer, let rule):
+            [LinkBattleSize.three, .six, .free].map { size in
+                let fits = size.allowsParty(count: game.pokemon.count)
+                return Option(title: Self.sizeName(size), dimmed: !fits) {
+                    if fits { pick(nil); center.request(peer, rule: rule, size: size) }
+                    else { pages = [LinkBattleCenter.partyNeeded(size)] }
+                }
+            } + [Option(title: L10n.t("그만두기")) { pick(nil) }]
+        }
+    }
+
+    private func pick(_ next: Picking?) { picking = next; cursor = 0 }
+
+    /// The field list window at the right above the dialogue box, as at the Colosseum counter.
+    private func ruleWindow(_ picking: Picking) -> some View {
+        let options = options(picking)
+        let question: String = if case .level = picking { L10n.t("어떤 배틀 모드로 하겠습니까?") } else { L10n.t("몇 마리로 배틀하겠습니까?") }
+        return ZStack(alignment: .topLeading) {
+            HGSSContextMenuWindow(titles: options.map(\.title), selectedIndex: cursor,
+                                  isEnabled: { !options[$0].dimmed }, width: HGSS.ds(84),
+                                  accessibilityLabel: question) { options[$0].action() }
+                .frame(width: 512, height: 280, alignment: .bottomTrailing)
+                .padding(.trailing, 12)
+            dialogueBox(question, buttons: [])
+        }
+    }
+
+    // MARK: Shared pieces (the trade screen's)
+
+    private func heading(_ text: String) -> some View {
+        label(text, size: 11).offset(x: 12, y: 8)
+    }
+
+    private func label(_ text: String, size: CGFloat = 9) -> some View {
+        Text(text).font(HGSS.font(HGSS.ds(size))).foregroundStyle(Color.white)
+            .shadow(color: HGSSTrainerCardScreen.ink, radius: 0, x: 2, y: 2)
+    }
+
+    private func dialogue(_ text: String, peer: TradeTrainer? = nil, buttons: [(String, () -> Void)]) -> some View {
+        ZStack(alignment: .topLeading) {
+            heading(L10n.t("대전"))
+            if let peer {
+                HGSSTradeTrainerRow(trainer: peer, record: Self.recordText(game.linkBattleRecords[peer.id]))
+                    .frame(width: 496).offset(x: 8, y: 100)
+            }
+            dialogueBox(text, buttons: buttons)
+        }
+    }
+
+    private func dialogueBox(_ text: String, buttons: [(String, () -> Void)]) -> some View {
+        HStack(alignment: .bottom, spacing: 12) {
+            Text(text).hgssDialogue().hgssFit(lines: 2)
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
+                .padding(.horizontal, 24).padding(.vertical, 12)
+                .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
+                .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+            if !buttons.isEmpty {
+                HGSSContextMenuWindow(titles: buttons.map(\.0), selectedIndex: cursor, width: HGSS.ds(44),
+                                      accessibilityLabel: text) { buttons[$0].1() }
+            }
+        }
+        .padding(12)
+        .frame(width: 512, height: 384, alignment: .bottom)
+    }
+
+    private func strip(text: String, buttons: [(String, () -> Void)], firstIndex: Int) -> some View {
+        HStack(spacing: 8) {
+            label(text).hgssFit(lines: 2).frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(Array(buttons.enumerated()), id: \.offset) { index, button in
+                Button(button.0, action: button.1)
+                    .buttonStyle(HGSSButtonStyle(selected: cursor == firstIndex + index, minimumHeight: HGSS.ds(18)))
+                    .onHover { if $0 { cursor = firstIndex + index } }
+            }
+        }
+        .frame(width: 496, height: 44).offset(x: 8, y: 336)
+    }
+
+    // MARK: Keyboard
+
+    /// Every step is one column of choices; arrows walk it and Enter picks.
+    private var actions: [() -> Void] {
+        if game.linkBattleBlocker != nil, session == nil { return [onClose] }
+        guard let session else {
+            if !pages.isEmpty { return [{ pages.removeFirst() }] }
+            if let picking { return options(picking).map(\.action) }
+            return shownPeers.map { peer in { choose(peer) } } + lobbyButtons.map(\.1)
+        }
+        switch session.phase {
+        case .requesting, .choosingEntries: return [center.cancel]
+        case .incoming: return [{ center.answer(true) }, { center.answer(false) }]
+        case .exchangingParties, .battling, .finished(nil): return []
+        case .finished(.some), .ended: return [center.dismissEnding]
+        }
+    }
+
+    private func handle(_ key: GameKey) -> Bool {
+        let actions = actions
+        switch key {
+        case .up, .left, .down, .right:
+            guard !actions.isEmpty else { return true }
+            let step = key == .up || key == .left ? actions.count - 1 : 1
+            cursor = (min(cursor, actions.count - 1) + step) % actions.count
+        case .confirm:
+            if !actions.isEmpty { actions[min(cursor, actions.count - 1)]() }
+        case .cancel, .back:
+            if !pages.isEmpty { pages.removeFirst() }
+            else if picking != nil { pick(nil) }
+            else if let session {
+                switch session.phase {
+                case .requesting, .choosingEntries: center.cancel()
+                case .incoming: center.answer(false)
+                case .finished(.some), .ended: center.dismissEnding()
+                default: break
+                }
+            } else { onClose() }
+        default: return false
+        }
+        return true
+    }
+}

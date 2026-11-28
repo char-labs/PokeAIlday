@@ -115,6 +115,8 @@ final class TokenUsageStore: TokenUsageViewState {
     /// Made on first use: opening the trade screen is what starts Bonjour.
     @ObservationIgnored private lazy var localTradeCenter = makeTradeCenter()
     var tradeCenter: TradeCenter? { isLocalOnly ? localTradeCenter : nil }
+    @ObservationIgnored private lazy var localLinkBattleCenter = makeLinkBattleCenter()
+    var linkBattleCenter: LinkBattleCenter? { isLocalOnly ? localLinkBattleCenter : nil }
     var notificationStatus = L10n.t("알림 권한 확인 중")
     var notificationRoute: GameNotificationRoute?
     var notificationMessage: String?

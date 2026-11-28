@@ -145,11 +145,12 @@ public final class GameNotificationCoordinator: ObservableObject {
             title: L10n.t("풀숲에서 바스락…!"), body: L10n.t("야생 포켓몬이 나타났어요! 누가 찾아왔는지 확인해 볼까요?"))
         if ledger.seen.contains("encounter-\(id)"), unsentEncounter == id { unsentEncounter = nil }
     }
-    /// A nearby trade needs the player while the panel is hidden. Each event is announced once.
-    public func trade(peer: UUID, title: String, body: String, accountId: UUID) async {
+    /// A nearby trade (or, with `kind: .linkBattle`, a nearby battle) needs the player while the panel is hidden.
+    /// Each event is announced once.
+    public func trade(peer: UUID, title: String, body: String, accountId: UUID, kind: GameNotificationRoute.Kind = .trade) async {
         switchAccount(accountId)
-        let key = "trade-\(UUID())"
-        await send(eventKey: key, route: .init(id: opaqueID(for: key), kind: .trade, accountId: accountId, targetId: peer), title: title, body: body)
+        let key = "\(kind.rawValue)-\(UUID())"
+        await send(eventKey: key, route: .init(id: opaqueID(for: key), kind: kind, accountId: accountId, targetId: peer), title: title, body: body)
     }
     public func invitations(_ values: [BattleInvitation], accountId: UUID) async {
         switchAccount(accountId)

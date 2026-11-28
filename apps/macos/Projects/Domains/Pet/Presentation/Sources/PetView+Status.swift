@@ -296,6 +296,12 @@ extension PetView {
             else if store.tradeCenter?.isOpen == true {
                 // The nearby trade went on while the panel was hidden: come back to it, not to the menu.
                 destination = .trade
+                communicationMode = .trade
+                showsMainMenu = false
+            }
+            else if store.linkBattleCenter?.isOpen == true {
+                destination = .trade
+                communicationMode = .battle
                 showsMainMenu = false
             }
             else if !store.localBattleSteps.isEmpty {

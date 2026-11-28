@@ -261,7 +261,12 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             // A hidden panel keeps the nearby trade going; showing it again returns to the trade screen.
             if let center = store.tradeCenter, center.isOpen {
                 center.setHidden(!visible)
-                if visible, !updateState.blocksGameplay, !promptsTrainerSetup { destination = .trade; showsMainMenu = false }
+                if visible, !updateState.blocksGameplay, !promptsTrainerSetup { destination = .trade; communicationMode = .trade; showsMainMenu = false }
+            }
+            // The same for a nearby battle: it goes on hidden and the panel returns to the battle screen.
+            if let center = store.linkBattleCenter, center.isOpen {
+                center.setHidden(!visible)
+                if visible, !updateState.blocksGameplay, !promptsTrainerSetup { destination = .trade; communicationMode = .battle; showsMainMenu = false }
             }
             if !visible {
                 selectedPartyID = nil
@@ -432,7 +437,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             guard let pet = store.game.pokemon.first(where: { $0.id == route.targetId }) else { routeMessage = L10n.t("현재 파티에 없는 포켓몬이에요."); return }
             if pet.progression.pendingEvolution == nil { routeMessage = L10n.t("이미 처리된 진화 소식이에요.") }
         case .trade:
-            destination = .trade
+            destination = .trade; communicationMode = .trade
+        case .linkBattle:
+            destination = .trade; communicationMode = .battle
         case .learning:
             destination = .party; selectedPartyID = route.targetId; showsPartySummary = true
             guard let pet = store.game.pokemon.first(where: { $0.id == route.targetId }) else { routeMessage = L10n.t("현재 파티에 없는 포켓몬이에요."); return }

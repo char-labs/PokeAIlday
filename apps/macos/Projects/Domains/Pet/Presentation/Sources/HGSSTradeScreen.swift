@@ -6,6 +6,10 @@ struct HGSSTradeTrainerRow: View {
     let trainer: TradeTrainer
     var caption: String? = nil
     var selected = false
+    /// The battle list's score against this trainer. With it the ID moves under the name so the score fits on the right.
+    var record: String? = nil
+    /// A trainer who cannot be asked (another app version) is drawn under a slate wash.
+    var dimmed = false
 
     /// The card art's own reds (palette 0 of a/0/4/9).
     static let cardFill = Color(red: 255 / 255, green: 173 / 255, blue: 156 / 255)
@@ -19,27 +23,48 @@ struct HGSSTradeTrainerRow: View {
                 .frame(width: 512, height: 384).offset(x: -344, y: -100)
                 .frame(width: 72, height: 52, alignment: .topLeading).clipped()
             VStack(alignment: .leading, spacing: 4) {
-                if let caption {
+                if let caption, record == nil {
                     Text(caption).font(HGSS.font(HGSS.ds(8))).foregroundStyle(Self.cardEdge)
                 }
                 Text(trainer.name).font(HGSS.font(HGSS.ds(11))).foregroundStyle(HGSSTrainerCardScreen.ink)
+                if record != nil {
+                    HStack(spacing: 8) {
+                        if let caption { Text(caption).foregroundStyle(Self.cardEdge) }
+                        idNumber
+                    }
+                    .font(HGSS.font(HGSS.ds(8)))
+                }
             }
+            // Names are at most seven letters: they keep their width and the score shrinks instead.
+            .fixedSize(horizontal: record != nil, vertical: false)
             Spacer(minLength: 0)
-            HStack(spacing: 8) {
-                Text("ID No.").foregroundStyle(HGSSTrainerCardScreen.ink.opacity(0.75))
-                Text(trainer.idText).foregroundStyle(HGSSTrainerCardScreen.ink)
+            if let record {
+                Text(record).font(HGSS.font(HGSS.ds(10))).foregroundStyle(HGSSTrainerCardScreen.ink)
+                    .hgssFit(minimumScale: HGSS.Fit.tight)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(Self.cardBand, in: HGSSFrame(radius: 6))
+            } else {
+                idNumber
+                    .font(HGSS.font(HGSS.ds(10)))
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(Self.cardBand, in: HGSSFrame(radius: 6))
             }
-            .font(HGSS.font(HGSS.ds(10)))
-            .padding(.horizontal, 10).padding(.vertical, 4)
-            .background(Self.cardBand, in: HGSSFrame(radius: 6))
         }
         .padding(.horizontal, 10)
         .frame(height: 60)
         .background(Self.cardFill, in: HGSSFrame(radius: 6))
+        .overlay { if dimmed { HGSSFrame(radius: 6).fill(HGSS.slate.opacity(0.6)) } }
         .overlay { HGSSFrame(radius: 6).stroke(selected ? Color.white : Self.cardEdge, lineWidth: selected ? 3 : 2) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.t("{name}, ID {id}", ["name": trainer.name, "id": trainer.idText]))
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var idNumber: some View {
+        HStack(spacing: 8) {
+            Text("ID No.").foregroundStyle(HGSSTrainerCardScreen.ink.opacity(0.75))
+            Text(trainer.idText).foregroundStyle(HGSSTrainerCardScreen.ink)
+        }
     }
 }
 

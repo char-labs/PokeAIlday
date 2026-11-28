@@ -1,13 +1,14 @@
 import PetDomain
 import SwiftUI
 
-/// Which part of 통신 is open. Task 10 renders `.battle`.
+/// Which part of 통신 is open.
 enum CommunicationMode: Equatable {
     case menu, trade, battle
 
-    /// A trade in progress (or one the panel returns to) skips the chooser. Task 10 adds the battle session here.
-    static func resolved(_ mode: CommunicationMode, tradeInProgress: Bool) -> CommunicationMode {
-        mode == .menu && tradeInProgress ? .trade : mode
+    /// A trade or a battle in progress (or one the panel returns to) skips the chooser.
+    static func resolved(_ mode: CommunicationMode, tradeInProgress: Bool, battleInProgress: Bool = false) -> CommunicationMode {
+        guard mode == .menu else { return mode }
+        return tradeInProgress ? .trade : battleInProgress ? .battle : mode
     }
 }
 

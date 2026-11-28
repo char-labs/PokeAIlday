@@ -197,7 +197,8 @@ extension PetView {
 
     @ViewBuilder var trainerCardContent: some View {
         if destination == .trade, !promptsTrainerSetup, store.game.trainer != nil, let center = store.tradeCenter {
-            switch CommunicationMode.resolved(communicationMode, tradeInProgress: center.isOpen) {
+            switch CommunicationMode.resolved(communicationMode, tradeInProgress: center.isOpen,
+                                              battleInProgress: store.linkBattleCenter?.isOpen == true) {
             case .menu:
                 HGSSCommunicationMenu(onTrade: { communicationMode = .trade }, onBattle: { communicationMode = .battle },
                     onBack: { menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
@@ -206,7 +207,10 @@ extension PetView {
                     isPanelVisible: { showsStatus },
                     onClose: { communicationMode = .menu; menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
             case .battle:
-                Color.clear // Task 10 draws the battle screen here.
+                if let battle = store.linkBattleCenter {
+                    HGSSLinkBattleScreen(center: battle, game: store.game, isPanelVisible: { showsStatus },
+                        onClose: { communicationMode = .menu; menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
+                }
             }
         } else if let trainer = store.game.trainer, !editsTrainer {
             HGSSTrainerCardScreen(game: store.game, trainer: trainer, onEdit: { editsTrainer = true },

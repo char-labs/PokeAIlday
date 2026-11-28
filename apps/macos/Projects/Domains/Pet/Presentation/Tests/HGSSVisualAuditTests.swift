@@ -861,6 +861,47 @@ struct HGSSVisualAuditTests {
         }
     }
 
+    /// Nearby battle (spec 2026-11-28, screens 2–4): the list with scores, the rule windows, the explanation,
+    /// the wait for an answer and the incoming request, with the longest name and score.
+    @Test(arguments: AppLanguage.allCases) func linkBattleScreenRenders(_ language: AppLanguage) throws {
+        let bundle = try resources()
+        try L10n.with(language) {
+            let suffix = "-\(language.rawValue)"
+            @MainActor func screen(_ player: LinkBattleCenterTests.Player, picking: HGSSLinkBattleScreen.Picking? = nil, pages: [String] = []) -> some View {
+                HGSSLinkBattleScreen(center: player.center, game: player.game, onClose: {}, picking: picking, pages: pages)
+                    .environment(\.hgssAssetBundle, bundle)
+            }
+            let alone = LinkBattleCenterTests.Player("금빛", party: [("Charizard", 90)])
+            alone.center.open()
+            try render(screen(alone), name: "link-battle-empty" + suffix)
+
+            let (gold, lyra) = LinkBattleCenterTests.pair(gold: [("Charizard", 90), ("Pikachu", 30), ("Geodude", 30)])
+            let longest = LinkBattleCenterTests.Player("은빛하트골드친", party: [("Caterpie", 2)]).card
+            let newcomer = LinkBattleCenterTests.Player("Silver", party: [("Caterpie", 2)]).card
+            let other = LinkBattleCenterTests.Player("Kris", party: [("Caterpie", 2)]).card
+            for _ in 0..<999 {
+                for outcome in [LinkBattleOutcome.win, .loss, .draw] {
+                    gold.game.recordLinkBattle(id: UUID(), peer: longest, outcome: outcome, at: Date())
+                }
+            }
+            gold.game.recordLinkBattle(id: UUID(), peer: lyra.card, outcome: .win, at: Date())
+            gold.link.peerVersions = [longest.id: gold.link.version, newcomer.id: gold.link.version, other.id: "0.1.0 (1)", lyra.card.id: gold.link.version]
+            gold.link.onPeers?([gold.card, longest, newcomer, other, lyra.card])
+            try render(screen(gold), name: "link-battle-list" + suffix)
+            try render(screen(gold, picking: .level(lyra.card)), name: "link-battle-level" + suffix)
+            // One Pokémon: 3vs3 and 6vs6 are dimmed.
+            try render(screen(alone, picking: .size(lyra.card, .flat)), name: "link-battle-size" + suffix)
+            try render(screen(gold, pages: [HGSSLinkBattleScreen.explanation.last!]), name: "link-battle-explanation" + suffix)
+            try render(screen(gold, pages: [LinkBattleCenter.partyNeeded(.three)]), name: "link-battle-party-needed" + suffix)
+            gold.link.onPeers?([lyra.card])
+            gold.center.request(lyra.card, rule: .flat, size: .three)
+            PairedBattleLink.flush()
+            try render(screen(gold), name: "link-battle-requesting" + suffix)
+            try render(screen(lyra), name: "link-battle-incoming" + suffix)
+            gold.center.close(); lyra.center.close()
+        }
+    }
+
     /// Nearby trade (spec 2026-11-22): the list of trainer cards, an incoming request, and the pair being confirmed.
     @Test func tradeScreenRendersTheListTheRequestAndTheOffers() throws {
         let bundle = try resources()

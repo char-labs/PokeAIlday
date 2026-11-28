@@ -53,4 +53,10 @@ struct HGSSCommunicationMenuTests {
         #expect(CommunicationMode.resolved(.menu, tradeInProgress: false) == .menu)
         #expect(CommunicationMode.resolved(.battle, tradeInProgress: false) == .battle)
     }
+
+    @Test func anActiveBattleSkipsTheChooser() {
+        #expect(CommunicationMode.resolved(.menu, tradeInProgress: false, battleInProgress: true) == .battle)
+        // A notification sets the mode itself, so a trade one is not drawn as the battle screen.
+        #expect(CommunicationMode.resolved(.trade, tradeInProgress: false, battleInProgress: true) == .trade)
+    }
 }

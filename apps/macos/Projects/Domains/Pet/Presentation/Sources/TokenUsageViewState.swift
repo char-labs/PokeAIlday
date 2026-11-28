@@ -21,6 +21,8 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     var online: (any OnlineViewState)? { get }
     /// Nearby trade over the local network; nil where it is not available.
     var tradeCenter: TradeCenter? { get }
+    /// Nearby battle over the local network; nil where it is not available.
+    var linkBattleCenter: LinkBattleCenter? { get }
     func advanceLocalBattleDialogue()
     func chooseBattleLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int)
     func exportLocalSave()
@@ -94,6 +96,8 @@ public protocol TokenUsageViewState: AnyObject, Observable {
 }
 
 public extension TokenUsageViewState {
+    var linkBattleCenter: LinkBattleCenter? { nil }
+
     var encounterDisplayProgress: Double { game.encounterProgress(observedDesktopSeconds: 0) }
 
     // Match the domain learning guard and finish battle receipts before opening a decision.
