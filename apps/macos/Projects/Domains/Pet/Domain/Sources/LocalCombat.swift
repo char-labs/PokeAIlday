@@ -514,13 +514,13 @@ enum LocalCombat {
         let blocksSecondary = targetAbility == "shield-dust" && move.damageClass != "status"
         if LocalBattleMoveFlags.mirrorable(move.moveId ?? 0) { targetConditions["mirror-move"] = move.moveId }
         if calledDepth < 4, targetConditions["magic-coat"] != nil, LocalBattleMoveFlags.reflectable(move.moveId ?? 0) {
-            logs.append(L10n.t("매직코트로 기술을 되받아쳤다!"))
+            logs.append(L10n.t("{name}의 {move|은/는}\n매직코트로 되받아쳐졌다!", ["name": name, "move": MoveDisplayName.name(for: move)]))
             forwarded = true
             attack(&target,target:&user,slot:nil,ownStages:&targetStages,targetStages:&ownStages,ownConditions:&targetConditions,targetConditions:&ownConditions,weather:&weather,random:&random,logs:&logs,onMoveAnnouncement:onMoveAnnouncement,onMoveAnimation:onMoveAnimation,onMoveHits:onMoveHits,playerActs:!playerActs,canEscape:canEscape,onStatChange:onStatChange,onStatusChange:onStatusChange,onHPChange:onHPChange,onConfusion:onConfusion,calledMove:move,calledDepth:calledDepth + 1)
             return
         }
         if targetAbility == "soundproof", LocalBattleCatalog.abilities.soundMoves.contains(move.moveId ?? -1) {
-            logs.append(L10n.t("{targetName}의 방음 때문에\n기술이 통하지 않는다!", ["targetName": targetName])); return
+            logs.append(L10n.t("{targetName}의 방음 때문에\n{move|은/는} 통하지 않는다!", ["targetName": targetName, "move": MoveDisplayName.name(for: move)])); return
         }
         if handler == "escape" {
             let ignoresTrapping = user.ability?.identifier == "run-away"
@@ -539,7 +539,7 @@ enum LocalCombat {
             user.hp = 0
         }
         if LocalBattleMoveFlags.affectedByProtect(move.moveId ?? 165), targetConditions["protect"] != nil {
-            logs.append(L10n.t("상대는 공격으로부터 몸을 지켰다!"))
+            logs.append(L10n.t("{name|은/는} 공격으로부터 몸을 지켰다!", ["name": targetName]))
             if [26, 136].contains(move.moveId ?? 0) { crashMiss = true } else { return }
         }
         if handler == "dream-eater", target.status != .sleep { logs.append(L10n.t("그러나 실패했다!")); return }
@@ -568,7 +568,7 @@ enum LocalCombat {
             let canHit = charging == 91 ? [89, 222].contains(move.moveId ?? -1)
                 : charging == 291 ? [57, 250].contains(move.moveId ?? -1)
                 : charging == 340 ? [16, 87, 239, 327].contains(move.moveId ?? -1) : true
-            if !canHit { logs.append(L10n.t("공격은 빗나갔다!")); return }
+            if !canHit { logs.append(L10n.t("{name}의 공격은 빗나갔다!", ["name": name])); return }
         }
         func effectiveSpeed(_ pet: GamePokemon, _ stages: [String: Int]) -> Int {
             max(1, Int(Double(pet.serverStats?.values.last ?? pet.progression.profile.level) * stage(stages["speed", default: 0]) * (pet.status == .paralysis ? 0.25 : 1) * LocalAbilityEffects.speedMultiplier(pet, weather: activeWeather)))
@@ -595,7 +595,7 @@ enum LocalCombat {
         }
         if rollsMiss() {
             if handler == "spit-up" { LocalMoveEffects.clearStockpile(conditions: &ownConditions, stages: &ownStages) }
-            logs.append(L10n.t("공격은 빗나갔다!"))
+            logs.append(L10n.t("{name}의 공격은 빗나갔다!", ["name": name]))
             if [26, 136].contains(move.moveId ?? 0) { crashMiss = true } else { return }
         }
         if move.moveId == 280 { targetConditions.removeValue(forKey: "light-screen"); targetConditions.removeValue(forKey: "reflect") }
@@ -605,12 +605,12 @@ enum LocalCombat {
             }
             if id == 445, targetConditions["mist"] != nil { logs.append(L10n.t("그러나 실패했다!")); return }
             var helperFailed = false
-            if LocalAdvancedControlEffects.apply(id:id,user:&user,target:&target,own:&ownConditions,other:&targetConditions,ownStages:&ownStages,otherStages:&targetStages,random:&random,logs:&logs,trainerBattle:!canEscape,onFailure:{ helperFailed = true }) { moveAnimationAllowed = !helperFailed; return }
-            if LocalAdvancedSupportEffects.apply(id:id,user:&user,target:&target,own:&ownConditions,other:&targetConditions,ownStages:&ownStages,otherStages:&targetStages,random:&random,logs:&logs,canReplace:ownConditions["replacement-count",default:0] > 0,onFailure:{ helperFailed = true }) { moveAnimationAllowed = !helperFailed; return }
+            if LocalAdvancedControlEffects.apply(id:id,user:&user,target:&target,own:&ownConditions,other:&targetConditions,ownStages:&ownStages,otherStages:&targetStages,random:&random,logs:&logs,trainerBattle:!canEscape,names:(name,targetName),onFailure:{ helperFailed = true }) { moveAnimationAllowed = !helperFailed; return }
+            if LocalAdvancedSupportEffects.apply(id:id,user:&user,target:&target,own:&ownConditions,other:&targetConditions,ownStages:&ownStages,otherStages:&targetStages,random:&random,logs:&logs,canReplace:ownConditions["replacement-count",default:0] > 0,names:(name,targetName),onFailure:{ helperFailed = true }) { moveAnimationAllowed = !helperFailed; return }
         }
         var localEffectFailed = false
         if let rule, LocalMoveEffects.apply(rule, user: &user, target: &target, own: &ownConditions, other: &targetConditions,
-                                            ownStages: &ownStages, otherStages: &targetStages, random: &random, logs: &logs, onFailure: { localEffectFailed = true }) {
+                                            ownStages: &ownStages, otherStages: &targetStages, random: &random, logs: &logs, names: (name, targetName), onFailure: { localEffectFailed = true }) {
             moveAnimationAllowed = !localEffectFailed
             if ["copy-stages", "swap-offense", "swap-defense"].contains(handler) { moveAnimationAllowed = ownStages != initialOwnStages || targetStages != initialTargetStages }
             return
@@ -631,16 +631,25 @@ enum LocalCombat {
         if handler == "reset-stages" { moveAnimationAllowed = true; ownStages = [:]; targetStages = [:]; return }
         if handler == "splash" { moveAnimationAllowed = true; logs.append(L10n.t("그러나 아무 일도 일어나지 않았다!")); return }
         let type = resolvedType
-        if LocalAbilityEffects.absorbs(type, ability: targetAbility) {
-            target.hp = min(target.maxHP, target.hp + max(1, target.maxHP / 4))
-            logs.append(L10n.t("상대의 특성으로 HP가 회복되었다!")); return
+        // HGSS ov12 absorb check → subscript_0178_ResoreHpAbility: Water Absorb and Dry Skin take damaging Water
+        // moves only; at full HP the ability makes the move useless (msg_0197 635-640).
+        if LocalAbilityEffects.absorbs(type, ability: targetAbility), type != "water" || move.power > 0 {
+            let ability = LocalStatusEffect.abilityName(targetAbility ?? "")
+            if target.hp >= target.maxHP {
+                logs.append(L10n.t("{name}의 {ability|으로/로} {move|은/는} 효과가 없었다!",
+                                   ["name": targetName, "ability": ability, "move": MoveDisplayName.name(for: move)]))
+            } else {
+                target.hp = min(target.maxHP, target.hp + max(1, target.maxHP / 4))
+                logs.append(L10n.t("{name|은/는} {ability|으로/로} HP를 회복했다!", ["name": targetName, "ability": ability]))
+            }
+            return
         }
         if move.damageClass != "status", type == "ground", LocalAbilityEffects.avoidsGround(target, ability: targetAbility, conditions: targetConditions) {
-            logs.append(L10n.t("상대의 특성으로 효과가 없다!")); return
+            logs.append(L10n.t("{name}의 {ability|으로/로} {move|은/는} 효과가 없게 되었다!", ["name": targetName, "ability": LocalStatusEffect.abilityName(targetAbility ?? ""), "move": MoveDisplayName.name(for: move)])); return
         }
         if type == "fire" && targetAbility == "flash-fire" {
             targetStages["flash-fire"] = 1
-            logs.append(L10n.t("상대의 타오르는불꽃이 발동했다!")); return
+            logs.append(L10n.t("{name}의 타오르는불꽃으로\n불꽃 타입 기술의 위력이 올라갔다!", ["name": targetName])); return
         }
         let futureSight = move.moveId == 248
         let ignoresTypeChart = move.damageClass == "status" && move.moveId != 86
@@ -668,7 +677,7 @@ enum LocalCombat {
         if handler == "ohko" {
             guard user.progression.profile.level >= target.progression.profile.level, targetAbility != "sturdy", effectiveness > 0 else { logs.append(L10n.t("효과가 없다!")); return }
             moveAnimationAllowed = true
-            if targetConditions.removeValue(forKey:"substitute-hp") != nil { target.battleSubstitute = false; logs.append(L10n.t("분신이 사라졌다!")); return }
+            if targetConditions.removeValue(forKey:"substitute-hp") != nil { target.battleSubstitute = false; logs.append(L10n.t("{name}의 분신이 사라졌다!", ["name": targetName])); return }
             if targetConditions["endure"] == nil { target.hp = 0 } else { target.hp = min(1, target.hp) }
             logs.append(L10n.t("일격필살!")); return
         }
@@ -800,7 +809,7 @@ enum LocalCombat {
                 if targetConditions["substitute-hp"] == nil, handler == "false-swipe" || targetConditions["endure"] != nil { damage = min(damage, max(0, target.hp - 1)) }
                 damage = min(damage,targetConditions["substitute-hp"] ?? target.hp)
                 if let remaining = LocalAdvancedControlEffects.substituteDamage(damage,conditions:&targetConditions) {
-                    logs.append(remaining == 0 ? L10n.t("분신이 사라졌다!") : L10n.t("분신이 공격을 대신 받았다!"))
+                    logs.append(remaining == 0 ? L10n.t("{name}의 분신이 사라졌다!", ["name": targetName]) : L10n.t("분신이 {name} 대신에 공격을 받았다!", ["name": targetName]))
                     hitSubstitute = true
                     target.battleSubstitute = remaining > 0
                 }
@@ -809,8 +818,8 @@ enum LocalCombat {
                     targetConditions["last-hit-move"] = move.moveId
                     if move.moveId == 229 { LocalAdvancedControlEffects.rapidSpin(conditions:&ownConditions) }
                     if target.hp == 0 {
-                        if targetConditions["destiny-bond"] != nil { user.hp = 0; logs.append(L10n.t("길동무로 함께 쓰러졌다!")) }
-                        if targetConditions["grudge"] != nil, let selectedSlot { user.moves[selectedSlot].pp = 0; logs.append(L10n.t("원념으로 기술의 PP가 없어졌다!")) }
+                        if targetConditions["destiny-bond"] != nil { user.hp = 0; logs.append(L10n.t("{name|은/는} {other|을/를} 길동무로 삼았다!", ["name": targetName, "other": name])) }
+                        if targetConditions["grudge"] != nil, let selectedSlot { user.moves[selectedSlot].pp = 0; logs.append(L10n.t("{name}의 {move|은/는} 원념으로 PP가 없어졌다!", ["name": name, "move": MoveDisplayName.name(for: user.moves[selectedSlot])])) }
                     }
                 }
                 if !hitSubstitute { targetConditions["damage-this-turn", default: 0] += damage }
@@ -832,7 +841,7 @@ enum LocalCombat {
                 contactReaction = !hitSubstitute && damage > 0 ? (move, critical > 1) : nil
                 if !hitSubstitute, handler == "wake-up-slap", damage > 0, target.status == .sleep { target.status = nil; targetConditions.removeValue(forKey: "sleep") }
                 if critical > 1 { logs.append(L10n.t("급소에 맞았다!")) }
-                if effectiveness == 0 { logs.append(L10n.t("효과가 없는 것 같다…")) }
+                if effectiveness == 0 { logs.append(LocalStatusEffect.unaffected(targetName)) }
                 else if isMultiHit {}
                 else if effectiveness > 1 { logs.append(L10n.t("효과가 굉장했다!")) }
                 else if effectiveness < 1 { logs.append(L10n.t("효과가 별로인 듯하다…")) }
@@ -847,7 +856,7 @@ enum LocalCombat {
                             logs.append(L10n.t("해감액을 빨아들였다!"))
                         }
                     } else if ownConditions["heal-block"] != nil {
-                        logs.append(L10n.t("{name|은/는} 회복봉인 때문에\nHP를 회복할 수 없다!", ["name": name]))
+                        logs.append(L10n.t("{name|은/는} 회복봉인 때문에\n{move|을/를} 쓸 수 없다!", ["name": name, "move": MoveDisplayName.name(for: move)]))
                     } else {
                         user.hp = min(user.maxHP, user.hp + amount)
                         if user.hp != before { onHPChange(logs.count, .init(isPlayer: playerActs, before: before, after: user.hp)) }
@@ -899,7 +908,7 @@ enum LocalCombat {
                     let after = min(6, max(-6, before + change.change))
                     let prevented = !rule.selfStats && change.change < 0 && LocalAbilityEffects.preventsDrop(change.stat, ability: targetAbility)
                     if prevented {
-                        if move.damageClass == "status" { logs.append(L10n.t("상대의 특성으로 능력이 떨어지지 않는다!")) }
+                        if move.damageClass == "status" { logs.append(L10n.t("{name}의 {ability} 때문에\n능력이 떨어지지 않는다!", ["name": targetName, "ability": LocalStatusEffect.abilityName(targetAbility ?? "")])) }
                     } else if rule.selfStats || target.hp > 0 && (move.power == 0 || damage > 0) {
                         if rule.selfStats { ownStages[change.stat] = after }
                         else { targetStages[change.stat] = after }

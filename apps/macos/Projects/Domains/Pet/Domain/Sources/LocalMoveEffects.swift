@@ -49,33 +49,36 @@ enum LocalMoveEffects {
     /// Returns true when the effect fully resolves the move without the normal damage path.
     static func apply(_ rule: LocalBattleCatalog.Move, user: inout GamePokemon, target: inout GamePokemon,
                       own: inout [String: Int], other: inout [String: Int], ownStages: inout [String: Int], otherStages: inout [String: Int],
-                      random: inout LocalBattleRandom, logs: inout [String], onFailure: () -> Void = {}) -> Bool {
+                      random: inout LocalBattleRandom, logs: inout [String], names: (user: String, target: String)? = nil, onFailure: () -> Void = {}) -> Bool {
         func failed() { onFailure(); logs.append(L10n.t("그러나 실패했다!")) }
+        // Battle text follows HGSS msg_0197, which names the Pokémon (with the wild/foe prefix) in each line.
+        let userName = names?.user ?? PokemonDisplayName.name(of: user), targetName = names?.target ?? PokemonDisplayName.name(of: target)
         switch rule.handler {
         case "leech-seed":
             if LocalBattleCatalog.types(target).contains("grass") || other["leech-seed"] != nil { failed() }
-            else { other["leech-seed"] = 1; logs.append(L10n.t("{pokemon}에게 씨가 심어졌다!", ["pokemon": PokemonDisplayName.name(of: target)])) }
+            else { other["leech-seed"] = 1; logs.append(L10n.t("{pokemon}에게 씨가 심어졌다!", ["pokemon": targetName])) }
         case "light-screen", "reflect":
             if own[rule.handler] != nil { failed() }
             else { own[rule.handler] = 5; logs.append(rule.handler == "reflect" ? L10n.t("리플렉터로 물리 공격에 강해졌다!") : L10n.t("빛의장막으로 특수 공격에 강해졌다!")) }
         case "focus-energy":
-            if own["focus-energy"] != nil { failed() } else { own["focus-energy"] = 2; logs.append(L10n.t("급소를 노리기 시작했다!")) }
+            if own["focus-energy"] != nil { failed() } else { own["focus-energy"] = 2; logs.append(L10n.t("{name|은/는} 급소를 노리기 시작했다!", ["name": userName])) }
         case "ingrain", "aqua-ring":
             if own[rule.handler] != nil { failed() }
-            else { own[rule.handler] = 1; logs.append(rule.handler == "ingrain" ? L10n.t("뿌리를 박았다!") : L10n.t("물의 고리로 몸을 감쌌다!")) }
+            else { own[rule.handler] = 1; logs.append(rule.handler == "ingrain" ? L10n.t("{name|은/는} 뿌리를 박았다!", ["name": userName]) : L10n.t("{name|은/는} 물의 고리로 몸을 감쌌다!", ["name": userName])) }
         case "protect", "endure":
             let streak = min(8, own["protection-streak", default: 0])
             if random.next(1 << streak) != 0 { own["protection-streak"] = 0; failed() }
-            else { own[rule.handler] = 1; own["protection-streak"] = streak + 1; logs.append(rule.handler == "protect" ? L10n.t("방어 태세를 취했다!") : L10n.t("공격을 버틸 태세를 취했다!")) }
+            else { own[rule.handler] = 1; own["protection-streak"] = streak + 1; logs.append(rule.handler == "protect" ? L10n.t("{name|은/는} 방어 태세를 취했다!", ["name": userName]) : L10n.t("{name|은/는} 공격을 버틸 태세를 취했다!", ["name": userName])) }
         case "refresh":
-            if [.poison, .burn, .paralysis].contains(user.status) { user.status = nil; own.removeValue(forKey: "toxic"); logs.append(L10n.t("상태이상이 회복되었다!")) } else { failed() }
-        case "copy-stages": ownStages = otherStages; logs.append(L10n.t("능력치 변화를 복사했다!"))
+            if [.poison, .burn, .paralysis].contains(user.status) { user.status = nil; own.removeValue(forKey: "toxic"); logs.append(L10n.t("{name}의 상태 이상이 원래대로 돌아왔다!", ["name": userName])) } else { failed() }
+        case "copy-stages": ownStages = otherStages; logs.append(L10n.t("{name|은/는} {target}의 능력 변화를 복사했다!", ["name": userName, "target": targetName]))
         case "swap-offense", "swap-defense":
             for key in rule.handler == "swap-offense" ? ["attack", "special-attack"] : ["defense", "special-defense"] {
                 let previous = ownStages[key, default: 0]
                 ownStages[key] = otherStages[key, default: 0]; otherStages[key] = previous
             }
-            logs.append(L10n.t("능력치 변화를 교환했다!"))
+            logs.append(rule.handler == "swap-offense" ? L10n.t("{name|은/는} 상대와 공격·특수공격의 능력 변화를 바꿨다!", ["name": userName])
+                                                   : L10n.t("{name|은/는} 상대와 방어·특수방어의 능력 변화를 바꿨다!", ["name": userName]))
         case "stockpile":
             guard own["stockpile", default: 0] < 3 else { failed(); return true }
             own["stockpile", default: 0] += 1
@@ -84,7 +87,7 @@ enum LocalMoveEffects {
                 ownStages[key] = min(6, before + 1)
                 own["stockpile-\(key)", default: 0] += ownStages[key, default: 0] - before
             }
-            logs.append(L10n.t("힘을 비축했다!"))
+            logs.append(L10n.t("{name|은/는} {count}개 비축했다!", ["name": userName, "count": "\(own["stockpile", default: 0])"]))
         case "swallow":
             guard let count = own["stockpile"], count > 0, user.hp < user.maxHP else { failed(); return true }
             user.hp = min(user.maxHP, user.hp + max(1, user.maxHP / (count == 3 ? 1 : count == 2 ? 2 : 4)))

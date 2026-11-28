@@ -22,11 +22,11 @@ enum LocalAbilityLifecycle {
         var ability = user.ability?.identifier
         if ability == "trace", let other = target.ability, other.identifier != "trace" {
             own["traced-ability"] = other.abilityId; ability = other.identifier
-            logs.append(L10n.t("{pokemon|은/는} {other|을/를} 트레이스했다!", ["pokemon": PokemonDisplayName.name(of: user), "other": other.localizedName]))
+            logs.append(L10n.t("{pokemon|은/는} {target}의 {other|을/를} 트레이스했다!", ["pokemon": PokemonDisplayName.name(of: user), "target": PokemonDisplayName.name(of: target), "other": other.localizedName]))
         }
         if ability == "intimidate", !LocalAbilityEffects.preventsDrop("attack", ability: target.ability?.identifier) {
             otherStages["attack"] = max(-6, otherStages["attack", default: 0] - 1)
-            logs.append(L10n.t("위협으로 상대의 공격이 떨어졌다!"))
+            logs.append(L10n.t("{pokemon}의 위협으로\n{target}의 공격이 떨어졌다!", ["pokemon": PokemonDisplayName.name(of: user), "target": PokemonDisplayName.name(of: target)]))
         }
         if ability == "download" {
             let values = target.serverStats?.values ?? [10, 10, 10, 10, 10, 10]
@@ -38,7 +38,7 @@ enum LocalAbilityLifecycle {
             logs.append(L10n.t("다운로드로 능력이 올라갔다!"))
         }
         if ability == "forewarn", let move = target.moves.max(by: { forewarnPower($0) < forewarnPower($1) }) {
-            logs.append(L10n.t("예지몽으로 {move|을/를} 알아냈다!", ["move": MoveDisplayName.name(for: move)]))
+            logs.append(L10n.t("{pokemon}의 예지몽으로\n{move|을/를} 알아냈다!", ["pokemon": PokemonDisplayName.name(of: user), "move": MoveDisplayName.name(for: move)]))
         }
     }
 
@@ -60,7 +60,7 @@ enum LocalAbilityLifecycle {
             if before < 6 {
                 targetStages["attack"] = 6
                 onStageChange(logs.count, "attack", 6 - before)
-                logs.append(L10n.t("분노의경혈로 공격이 크게 올라갔다!"))
+                logs.append(L10n.t("{pokemon|은/는} 분노의경혈로\n공격을 최대로 올렸다!", ["pokemon": PokemonDisplayName.name(of: target)]))
             }
         }
         guard LocalBattleCatalog.abilityMetadata.contactMoves.contains(move.moveId ?? -1), user.hp > 0 else { return }

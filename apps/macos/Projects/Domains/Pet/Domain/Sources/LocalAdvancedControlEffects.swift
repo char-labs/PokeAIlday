@@ -7,8 +7,10 @@ enum LocalAdvancedControlEffects {
     static func apply(id: Int, user: inout GamePokemon, target: inout GamePokemon,
                       own: inout [String:Int], other: inout [String:Int],
                       ownStages: inout [String:Int], otherStages: inout [String:Int],
-                      random: inout LocalBattleRandom, logs: inout [String], trainerBattle: Bool = false, onFailure: () -> Void = {}) -> Bool {
-        let name = PokemonDisplayName.name(of: target)
+                      random: inout LocalBattleRandom, logs: inout [String], trainerBattle: Bool = false,
+                      names: (user: String, target: String)? = nil, onFailure: () -> Void = {}) -> Bool {
+        // `name` is the target; both carry the wild/foe prefix from HGSS msg_0197 when the battle passes them.
+        let name = names?.target ?? PokemonDisplayName.name(of: target), userName = names?.user ?? PokemonDisplayName.name(of: user)
         func failed() { onFailure(); logs.append(L10n.t("그러나 실패했다!")) }
         switch id {
         case 18,46:
@@ -21,7 +23,9 @@ enum LocalAdvancedControlEffects {
             logs.append(L10n.t("{name|은/는} 날려졌다!", ["name": name]))
         case 102:
             guard own["transformed"] == nil, other["substitute-hp"] == nil else { failed(); return true }
-            if mimic(user:&user,target:target,lastMove:other["last-used-move"]) { logs.append(L10n.t("상대의 기술을 흉내 냈다!")) }
+            if mimic(user:&user,target:target,lastMove:other["last-used-move"]) {
+                logs.append(L10n.t("{name|은/는} {move|을/를} 배웠다!", ["name": userName, "move": MoveDisplayName.name(for: "", moveId: other["last-used-move"])]))
+            }
             else { failed() }
         case 226:
             guard own["replacement-count",default:0] > 0 else { failed(); return true }
@@ -37,7 +41,7 @@ enum LocalAdvancedControlEffects {
             other[key + "-turns"] = id == 50 ? 3 + random.next(4) : 3 + random.next(5)
             let values: KeyValuePairs<String, String> = ["pokemon": name, "move": MoveDisplayName.name(for: move)]
             logs.append(id == 50 ? L10n.t("{pokemon}의 {move} 기술을 사용할 수 없게 되었다!", values)
-                                 : L10n.t("{pokemon}의 {move} 기술에 앵콜이 걸렸다!", values))
+                                 : L10n.t("{pokemon|은/는} 앵콜을 받았다!", ["pokemon": name]))
         case 54,219:
             let key = id == 54 ? "mist" : "safeguard"
             guard own[key] == nil else { failed(); return true }
@@ -48,11 +52,11 @@ enum LocalAdvancedControlEffects {
             guard own["substitute-hp"] == nil, user.hp > cost else { failed(); return true }
             user.hp -= cost; own["substitute-hp"] = cost; user.battleSubstitute = true
             own.removeValue(forKey: "trap")
-            logs.append(L10n.t("{pokemon|은/는} 분신을 만들었다!", ["pokemon": PokemonDisplayName.name(of: user)]))
+            logs.append(L10n.t("{pokemon|은/는} 분신을 만들었다!", ["pokemon": userName]))
         case 170,199:
             guard own["lock-on"] == nil else { failed(); return true }
             own["lock-on"] = 2
-            logs.append(L10n.t("{name|을/를} 조준했다!", ["name": name]))
+            logs.append(L10n.t("{user|은/는} {name|을/를} 조준했다!", ["user": userName, "name": name]))
         case 171:
             guard target.status == .sleep, other["nightmare"] == nil else { failed(); return true }
             other["nightmare"] = 1; logs.append(L10n.t("{name|은/는} 악몽을 꾸기 시작했다!", ["name": name]))
@@ -60,7 +64,7 @@ enum LocalAdvancedControlEffects {
             if LocalBattleCatalog.types(user).contains("ghost") {
                 guard other["curse"] == nil else { failed(); return true }
                 user.hp = max(0,user.hp - max(1,user.maxHP / 2)); other["curse"] = 1
-                logs.append(L10n.t("{name|은/는} 저주에 걸렸다!", ["name": name]))
+                logs.append(L10n.t("{user|은/는} 자신의 HP를 깎아서\n{name}에게 저주를 걸었다!", ["user": userName, "name": name]))
             } else {
                 guard ownStages["attack",default:0] < 6 || ownStages["defense",default:0] < 6 || ownStages["speed",default:0] > -6 else { failed(); return true }
                 ownStages["attack"] = min(6,ownStages["attack",default:0] + 1)
@@ -82,9 +86,9 @@ enum LocalAdvancedControlEffects {
             logs.append(id == 191 ? L10n.t("상대 발밑에 압정을 뿌렸다!") : L10n.t("상대 발밑에 독압정을 뿌렸다!"))
         case 193,316:
             guard other["foresight"] == nil else { failed(); return true }
-            other["foresight"] = 1; logs.append(L10n.t("{name|을/를} 꿰뚫어봤다!", ["name": name]))
+            other["foresight"] = 1; logs.append(L10n.t("{user|은/는} {name|을/를} 꿰뚫어봤다!", ["user": userName, "name": name]))
         case 194:
-            own["destiny-bond"] = 1; logs.append(L10n.t("상대를 길동무로 삼으려 하고 있다!"))
+            own["destiny-bond"] = 1; logs.append(L10n.t("{name|은/는} 상대를 길동무로 삼으려 하고 있다!", ["name": userName]))
         case 195:
             var affected = false
             if user.ability?.identifier != "soundproof", own["perish"] == nil { own["perish"] = 4; affected = true }
@@ -100,12 +104,12 @@ enum LocalAdvancedControlEffects {
         case 281:
             guard target.status == nil, other["yawn"] == nil, other["safeguard"] == nil,
                   !["insomnia","vital-spirit"].contains(target.ability?.identifier ?? "") else { failed(); return true }
-            other["yawn"] = 2; logs.append(L10n.t("{name|은/는} 졸음에 빠졌다!", ["name": name]))
+            other["yawn"] = 2; logs.append(L10n.t("{user|은/는} {name|을/를} 졸리게 만들었다!", ["user": userName, "name": name]))
         case 286:
             guard own["imprison"] == nil, user.moves.contains(where: { a in target.moves.contains { $0.moveId == a.moveId } }) else { failed(); return true }
-            own["imprison"] = 1; logs.append(L10n.t("상대의 기술을 봉인했다!"))
+            own["imprison"] = 1; logs.append(L10n.t("{name|은/는} 상대의 기술을 봉인했다!", ["name": userName]))
         case 288:
-            own["grudge"] = 1; logs.append(L10n.t("상대에게 원념을 품었다!"))
+            own["grudge"] = 1; logs.append(L10n.t("{name|은/는} 상대에게 원념을 품었다!", ["name": userName]))
         default: return false
         }
         return true

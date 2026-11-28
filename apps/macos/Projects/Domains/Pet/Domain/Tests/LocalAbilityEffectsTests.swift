@@ -114,6 +114,50 @@ struct LocalAbilityEffectsTests {
         else { #expect(battle.wild.hp < baseline.wild.hp) }
     }
 
+    /// HGSS `subscript_0178_ResoreHpAbility.s`: a damaging Water move into Dry Skin restores a quarter of the target's
+    /// HP with msg_0197 635-637 ("{0} restored HP using its {1}!", wild/foe variants), or, at full HP, says the
+    /// ability made the move useless (638-640) without restoring anything.
+    @Test func drySkinAbsorbsWaterWithTheOriginalMessages() throws {
+        var user = try pokemon("overgrow", move: 55)
+        var paras = try pokemon("dry-skin", move: 150, species: "Paras")
+        paras.hp = paras.maxHP / 2
+        let hp = paras.hp
+        var battle = BattleState(wild: paras, log: "")
+        battle.localRandomState = 9
+        LocalCombat.turn(player: &user, battle: &battle, slot: 0)
+        #expect(battle.wild.hp == hp + paras.maxHP / 4)
+        #expect(battle.log.contains("야생 파라스는 건조피부로 HP를 회복했다!"))
+        #expect(!battle.log.contains("상대의 특성으로"))
+
+        battle = BattleState(wild: try pokemon("dry-skin", move: 150, species: "Paras"), log: "")
+        battle.localRandomState = 9
+        LocalCombat.turn(player: &user, battle: &battle, slot: 0)
+        #expect(battle.wild.hp == battle.wild.maxHP)
+        #expect(battle.log.contains("야생 파라스의 건조피부로 물대포는 효과가 없었다!"))
+        #expect(!battle.log.contains("회복했다"))
+
+        // The player's own Pokémon is named without a prefix.
+        var own = try pokemon("dry-skin", move: 150, species: "Paras")
+        own.hp = own.maxHP / 2
+        battle = BattleState(wild: try pokemon("overgrow", move: 55), log: "")
+        battle.localRandomState = 9
+        LocalCombat.turn(player: &own, battle: &battle, slot: 0)
+        #expect(battle.log.contains("파라스는 건조피부로 HP를 회복했다!") && !battle.log.contains("야생 파라스는"))
+    }
+
+    /// HGSS msg_0197 names the Pokémon in move lines: 282 "{0} protected itself!", 378 "{0} took aim at {1}!", with the
+    /// wild/foe prefix on the opponent's side.
+    @Test func moveMessagesNameTheUserAndTargetLikeTheOriginal() throws {
+        var user = try pokemon("overgrow", move: 182)
+        var battle = BattleState(wild: try pokemon("overgrow", move: 199, species: "Paras"), log: "")
+        battle.localRandomState = 9
+        LocalCombat.turn(player: &user, battle: &battle, slot: 0)
+        #expect(battle.log.contains("이상해씨는 방어 태세를 취했다!"))
+        user.moves = [try #require(LocalMoveCatalog.data.moves.first { $0.moveId == 199 })]
+        LocalCombat.turn(player: &user, battle: &battle, slot: 0)
+        #expect(battle.log.contains("이상해씨는 야생 파라스를 조준했다!"))
+    }
+
     @Test func drySkinWeatherHealsAndHurtsWithoutReviving() throws {
         var pet = try pokemon("dry-skin")
         var opponent = try pokemon("overgrow")

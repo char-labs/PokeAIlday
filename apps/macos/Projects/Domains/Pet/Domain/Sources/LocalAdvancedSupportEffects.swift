@@ -25,9 +25,10 @@ enum LocalAdvancedSupportEffects {
     static func apply(id: Int, user: inout GamePokemon, target: inout GamePokemon,
                       own: inout [String:Int], other: inout [String:Int],
                       ownStages: inout [String:Int], otherStages: inout [String:Int],
-                      random: inout LocalBattleRandom, logs: inout [String], canReplace: Bool = true, onFailure: () -> Void = {}) -> Bool {
+                      random: inout LocalBattleRandom, logs: inout [String], canReplace: Bool = true,
+                      names: (user: String, target: String)? = nil, onFailure: () -> Void = {}) -> Bool {
         guard moveIDs.contains(id) else { return false }
-        let userName = PokemonDisplayName.name(of: user), targetName = PokemonDisplayName.name(of: target)
+        let userName = names?.user ?? PokemonDisplayName.name(of: user), targetName = names?.target ?? PokemonDisplayName.name(of: target)
         func failed() { onFailure(); logs.append(L10n.t("그러나 실패했다!")) }
         func ability(_ id: Int, pokemon: GamePokemon) -> GameAbility? {
             guard let entry = LocalBattleCatalog.abilities.abilities.first(where: { $0.id == id }) else { return nil }
@@ -98,7 +99,7 @@ enum LocalAdvancedSupportEffects {
             logs.append(L10n.t("중력이 강해졌다!"))
         case 357:
             guard other["miracle-eye"] == nil else { failed(); return true }
-            other["miracle-eye"] = 1; logs.append(L10n.t("{targetName|을/를} 꿰뚫어봤다!", ["targetName": targetName]))
+            other["miracle-eye"] = 1; logs.append(L10n.t("{user|은/는} {name|을/를} 꿰뚫어봤다!", ["user": userName, "name": targetName]))
         case 361:
             guard canReplace else { failed(); return true }
             own["healing-wish"] = 1; user.hp = 0

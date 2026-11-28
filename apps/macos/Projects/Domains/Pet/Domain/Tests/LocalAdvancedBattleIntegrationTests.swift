@@ -73,7 +73,7 @@ struct LocalAdvancedBattleIntegrationTests {
         LocalCombat.turn(player: &player, battle: &current, slot: 0) { pages.append($0) }
         #expect(player.status == nil)
         #expect(current.wild.status != nil)
-        #expect(pages.contains { $0.message.contains("되받아쳤다") })
+        #expect(pages.contains { $0.message.contains("매직코트로 되받아쳐졌다!") })
         #expect(current.wild.moves[0].pp == current.wild.moves[0].maxPP - 1)
     }
 
@@ -167,7 +167,7 @@ struct LocalAdvancedBattleIntegrationTests {
         var steps: [LocalBattleStep] = []
         trainer.performLocalCommand(.strike(slot: 0)) { steps.append($0) }
         let target = playerUsesMove ? opponent : player
-        let result = L10n.t("{name|은/는} 날려졌다!", ["name": PokemonDisplayName.name(of: target)])
+        let result = L10n.t("{name|은/는} 날려졌다!", ["name": LocalStatusEffect.name(target, isPlayer: !playerUsesMove, wild: false)])
         #expect(steps.filter { $0.message == result }.count == 1)
         #expect(steps.filter { $0.move?.moveId == move }.count == 1)
         let transitions = steps.compactMap(\.pokemonTransition)

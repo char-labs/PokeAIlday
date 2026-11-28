@@ -78,7 +78,7 @@ struct LocalBattleStatChangeTests {
             if let change = changes.first {
                 observedCritical = true
                 #expect(changes.count == 1)
-                #expect(change.message == "분노의경혈로 공격이 크게 올라갔다!")
+                #expect(change.message.hasSuffix("분노의경혈로\n공격을 최대로 올렸다!"))
                 #expect(change.statChange == .init(isPlayer: true, stat: "attack", amount: 6))
             }
         }
@@ -102,7 +102,7 @@ struct LocalBattleStatChangeTests {
             #expect(capped.allSatisfy { $0.statChange == nil })
             #expect(!capped.contains { $0.message.contains("더 이상") })
             let (_, missed) = try run(51, stages: ["evasion": 6], opponentStages: ["accuracy": -6], seed: seed)
-            if missed.contains(where: { $0.message == "공격은 빗나갔다!" }) {
+            if missed.contains(where: { $0.message.hasSuffix("의 공격은 빗나갔다!") }) {
                 observedMiss = true
                 #expect(missed.allSatisfy { $0.statChange == nil })
             }
