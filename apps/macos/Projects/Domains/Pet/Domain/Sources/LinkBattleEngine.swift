@@ -39,7 +39,7 @@ public enum BattleLinkAction: Codable, Equatable, Sendable {
 /// (the requester is always the player side) so the same seed and actions give the same `digest`;
 /// only the text depends on `viewer`. Both sides follow the same rules: every move, switch and
 /// replacement comes from `apply`, and a mid-turn choice pauses the battle until it arrives.
-public struct LinkBattleEngine {
+public struct LinkBattleEngine: Equatable, Sendable {
     public private(set) var game: TrainerGame
     public let viewer: LinkBattleSide
     /// Opening steps (entry abilities such as Intimidate) for the battle screen to play.
