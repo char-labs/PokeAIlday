@@ -198,8 +198,11 @@ public struct LinkBattleSession: Equatable, Sendable {
             phase = .finished(.win)
         case let (.recorded(battleID), .finished(.some)) where battleID == id:
             peerRecorded = battleID
-        case (.cancel, _) where isBeforeBattle || phase == .battling || phase == .finished(nil):
+        case (.cancel, _) where isBeforeBattle:
             phase = .ended(.peerCancelled)
+        case (.cancel, .battling), (.cancel, .finished(nil)):
+            // Leaving a running battle forfeits it first, so a cancel now means the other app's digests differed.
+            phase = .ended(.desynced)
         default: break
         }
         return []

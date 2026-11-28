@@ -206,6 +206,17 @@ struct LinkBattleScreenTests {
         #expect(lyra.center.session == nil && lyra.game.linkBattleRecords.isEmpty)
     }
 
+    /// During a battle the other app sends `cancel` only when its digests differed: this side shows the void notice,
+    /// not "{name} stopped the battle".
+    @Test func aCancelDuringTheBattleShowsItWasNotRecorded() throws {
+        let (gold, lyra) = try Self.battling()
+        gold.link.send(.cancel)
+        PairedBattleLink.flush()
+        let session = try #require(lyra.center.session)
+        #expect(LinkBattlePresentation.endingPages(session, me: "Lyra") == ["두 Mac의 대전 결과가 달라 이번 대전은 기록하지 않았어요."])
+        #expect(lyra.game.linkBattleRecords.isEmpty)
+    }
+
     @Test func eachResolutionPlaysOnce() throws {
         let (gold, lyra) = try Self.battling()
         var playback = LinkBattlePlayback()
