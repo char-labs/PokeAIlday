@@ -13,6 +13,8 @@ struct PartyPokemonSummaryView: View {
     let onHeal: () -> Void
     let onChooseActive: () -> Void
     let canChooseActive: Bool
+    /// False where healing cannot happen (the battle entry screen shows healed copies): the button is left out.
+    var showsHeal = true
     var spriteScale: CGFloat = 1
     var onLearn: ((Int, Int) -> Void)? = nil
     var learningFeedback: String? = nil
@@ -120,7 +122,7 @@ struct PartyPokemonSummaryView: View {
                 case .down: break
                 case .cancel, .back: onBack()
                 case .active: if !isActive && canChooseActive { onChooseActive() }
-                case .heal: onHeal()
+                case .heal: if showsHeal { onHeal() }
                 default: return false
                 }
                 return true
@@ -141,7 +143,7 @@ struct PartyPokemonSummaryView: View {
             case .left, .right: turnPage(key == .left ? -1 : 1)
             case .active:
                 if !isActive && canChooseActive { onChooseActive() }
-            case .heal: onHeal()
+            case .heal: if showsHeal { onHeal() }
             default: return false
             }
             return true
@@ -150,7 +152,7 @@ struct PartyPokemonSummaryView: View {
         .onChange(of: pokemon.moves.count) { _, count in moveCursor = min(moveCursor, max(0, count - 1)) }
         // Choosing the representative disables that button; keep focus on one that still works.
         .onChange(of: footerEnabled) { _, enabled in
-            if let cursor = footerCursor, !enabled[cursor] { footerCursor = 1 }
+            if let cursor = footerCursor, !enabled[cursor] { footerCursor = showsHeal ? 1 : 0 }
         }
     }
 
@@ -430,8 +432,10 @@ struct PartyPokemonSummaryView: View {
                 .accessibilityLabel(PokemonDisplayName.name(of: member))
                 .accessibilityAddTraits(member.id == pokemon.id ? .isSelected : [])
             }
-            actionButton(L10n.t("회복"), rect: Self.heal, index: 1, action: onHeal)
-                .help(L10n.t("회복 도구"))
+            if showsHeal {
+                actionButton(L10n.t("회복"), rect: Self.heal, index: 1, action: onHeal)
+                    .help(L10n.t("회복 도구"))
+            }
             actionButton(isActive ? L10n.t("대표 중") : L10n.t("대표로"), rect: Self.representative, index: 2, action: onChooseActive)
                 .disabled(isActive || !canChooseActive)
                 .help(isActive ? L10n.t("현재 대표 펫") : L10n.t("대표 펫으로 변경"))
@@ -485,9 +489,9 @@ struct PartyPokemonSummaryView: View {
         }
     }
 
-    /// Back and heal are always available; the third button follows its own disabled state.
+    /// Back is always available, heal wherever it is shown; the third button follows its own disabled state.
     private var footerEnabled: [Bool] {
-        [true, true, !isActive && canChooseActive]
+        [true, showsHeal, !isActive && canChooseActive]
     }
 
     private func activateFooter(_ index: Int) {

@@ -1,3 +1,4 @@
+import AppKit
 import PetDomain
 import SwiftUI
 
@@ -10,7 +11,7 @@ struct HGSSLinkBattleScreen: View {
     /// Whether the panel is on screen. A hidden panel keeps the battle; leaving this screen ends it.
     var isPanelVisible: () -> Bool = { true }
     /// Party icons for the entry screen, as on the trade screen.
-    var icon: (String, CGFloat) -> AnyView = { _, _ in AnyView(EmptyView()) }
+    var menuIcon: (String) -> NSImage? = { _ in nil }
     let onClose: () -> Void
 
     /// What the rule windows ask, before anything is sent.
@@ -27,9 +28,9 @@ struct HGSSLinkBattleScreen: View {
     @State private var chosen: TradeTrainer?
 
     init(center: LinkBattleCenter, game: TrainerGame, isPanelVisible: @escaping () -> Bool = { true },
-         icon: @escaping (String, CGFloat) -> AnyView = { _, _ in AnyView(EmptyView()) },
+         menuIcon: @escaping (String) -> NSImage? = { _ in nil },
          onClose: @escaping () -> Void, picking: Picking? = nil, pages: [String] = []) {
-        self.center = center; self.game = game; self.isPanelVisible = isPanelVisible; self.icon = icon; self.onClose = onClose
+        self.center = center; self.game = game; self.isPanelVisible = isPanelVisible; self.menuIcon = menuIcon; self.onClose = onClose
         _picking = State(initialValue: picking); _pages = State(initialValue: pages)
         // As `pick` does: the size window starts on the first size the party can enter.
         if case .size = picking {
@@ -66,7 +67,7 @@ struct HGSSLinkBattleScreen: View {
                          buttons: [(L10n.t("예"), { center.answer(true) }), (L10n.t("아니요"), { center.answer(false) })])
             case .choosingEntries:
                 HGSSLinkBattleEntryScreen(party: game.pokemon, size: session.size, rule: session.rule, waiting: session.isReady,
-                                          icon: icon, onConfirm: center.enter, onCancel: center.cancel)
+                                          menuIcon: menuIcon, onConfirm: center.enter, onCancel: center.cancel)
             case .exchangingParties, .battling, .finished(nil):
                 // Task 12 plays the battle here.
                 dialogue(L10n.t("통신 중입니다.\n잠시 기다려 주십시오..."), peer: session.peer, buttons: [])

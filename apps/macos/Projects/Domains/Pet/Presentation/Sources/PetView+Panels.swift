@@ -209,7 +209,7 @@ extension PetView {
             case .battle:
                 if let battle = store.linkBattleCenter {
                     HGSSLinkBattleScreen(center: battle, game: store.game, isPanelVisible: { showsStatus },
-                        icon: { AnyView(menuIconView($0, size: $1)) },
+                        menuIcon: menuIcon,
                         onClose: { communicationMode = .menu; menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
                 }
             }

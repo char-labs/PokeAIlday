@@ -930,7 +930,7 @@ struct HGSSVisualAuditTests {
             func screen(_ party: [GamePokemon], _ size: LinkBattleSize, rule: LinkBattleRule = .single, waiting: Bool = false,
                         entries: [Int]? = nil, message: String? = nil, cursor: Int = 0, menuOpen: Bool = false, summaryOpen: Bool = false) -> some View {
                 HGSSLinkBattleEntryScreen(party: party, size: size, rule: rule, waiting: waiting,
-                                          icon: { name, size in AnyView(Image(nsImage: icons[name]!).resizable().interpolation(.none).scaledToFit().frame(width: size, height: size)) },
+                                          menuIcon: { icons[$0] },
                                           onConfirm: { _ in }, onCancel: {}, entries: entries, message: message, cursor: cursor,
                                           menuOpen: menuOpen, summaryOpen: summaryOpen)
                     .environment(\.hgssAssetBundle, bundle)

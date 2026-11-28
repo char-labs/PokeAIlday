@@ -1,3 +1,4 @@
+import AppKit
 import PetDomain
 import SwiftUI
 
@@ -10,7 +11,7 @@ struct HGSSLinkBattleEntryScreen: View {
     let party: [GamePokemon]
     let size: LinkBattleSize
     let waiting: Bool
-    let icon: (String, CGFloat) -> AnyView
+    let menuIcon: (String) -> NSImage?
     let onConfirm: ([GamePokemon]) -> Void
     let onCancel: () -> Void
     /// What the cards show: each Pokémon's battle copy, or itself if it has none.
@@ -27,10 +28,10 @@ struct HGSSLinkBattleEntryScreen: View {
     @State private var summaryOpen = false
 
     init(party: [GamePokemon], size: LinkBattleSize, rule: LinkBattleRule = .single, waiting: Bool,
-         icon: @escaping (String, CGFloat) -> AnyView = { _, _ in AnyView(EmptyView()) },
+         menuIcon: @escaping (String) -> NSImage? = { _ in nil },
          onConfirm: @escaping ([GamePokemon]) -> Void, onCancel: @escaping () -> Void,
          entries: [Int]? = nil, message: String? = nil, cursor: Int = 0, menuOpen: Bool = false, summaryOpen: Bool = false) {
-        self.party = party; self.size = size; self.waiting = waiting; self.icon = icon
+        self.party = party; self.size = size; self.waiting = waiting; self.menuIcon = menuIcon
         self.onConfirm = onConfirm; self.onCancel = onCancel
         shown = party.map { LinkBattleParty.prepared([$0], rule: rule)?.first ?? $0 }
         // 6vs6 with exactly six: all are in, in party order; only the order can change.
@@ -65,8 +66,11 @@ struct HGSSLinkBattleEntryScreen: View {
     var body: some View {
         if summaryOpen, party.indices.contains(cursor) {
             // Its own keys (priority 20) close it; the battle screen leaves this phase's keys to this screen.
+            // As the party screen's summary: the party on the right, and picking one moves the summary to it.
             PartyPokemonSummaryView(pokemon: shown[cursor], sprite: HGSSBattleSpriteStore.image(name: shown[cursor].name, back: false),
-                isActive: false, onBack: { summaryOpen = false }, onHeal: {}, onChooseActive: {}, canChooseActive: false)
+                isActive: false, onBack: { summaryOpen = false }, onHeal: {}, onChooseActive: {}, canChooseActive: false,
+                showsHeal: false, party: shown, menuIcon: menuIcon,
+                onSelectPokemon: { id in if let index = shown.firstIndex(where: { $0.id == id }) { cursor = index } })
         } else {
             partyScreen
         }
@@ -79,7 +83,9 @@ struct HGSSLinkBattleEntryScreen: View {
                     Button { select(slot) } label: {
                         HGSSPartyCard(pokemon: shown[slot], isSelected: !waiting && cursor == slot, isActive: false, isLead: slot == 0,
                                       compatibility: Self.orderText(entries.firstIndex(of: slot))) {
-                            icon(party[slot].name, 64).frame(width: 64, height: 64)
+                            if let image = menuIcon(party[slot].name) {
+                                Image(nsImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 64, height: 64)
+                            }
                         }
                     }
                     .buttonStyle(.plain)

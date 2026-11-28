@@ -151,6 +151,49 @@ struct HGSSLinkBattleEntryScreenTests {
         #expect(try screen(host) == screen(grid))
     }
 
+    private func region(_ host: NSHostingView<AnyView>, _ rect: CGRect) throws -> Data {
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let image = try #require(bitmap.cgImage)
+        let scale = CGFloat(image.height) / host.bounds.height
+        let crop = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale)
+        return try #require(image.cropping(to: crop)?.dataProvider?.data as Data?)
+    }
+
+    private func summaryHost(_ pokemon: GamePokemon, showsHeal: Bool) throws -> (NSWindow, NSHostingView<AnyView>) {
+        let view = PartyPokemonSummaryView(pokemon: pokemon, sprite: nil, isActive: false, onBack: {}, onHeal: {},
+                                           onChooseActive: {}, canChooseActive: false, showsHeal: showsHeal)
+            .environment(\.colorScheme, .light).environment(\.hgssAssetBundle, Bundle(for: LinkBattleEntryResources.self))
+        let host = NSHostingView(rootView: AnyView(view))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        return (window, host)
+    }
+
+    /// The healed copies cannot be healed: the summary leaves its heal button out here, and lists the party on the right.
+    @Test func summaryHasNoHealButtonAndWalksTheParty() throws {
+        let party = Array(Self.party.prefix(3))
+        let (window, host) = try host(party, size: .three, summaryOpen: true)
+        defer { window.close() }
+        let (withoutWindow, without) = try summaryHost(party[0], showsHeal: false)
+        defer { withoutWindow.close() }
+        let (withWindow, with) = try summaryHost(party[0], showsHeal: true)
+        defer { withWindow.close() }
+        // The heal button (`PartyPokemonSummaryView.heal`), in image coordinates.
+        let heal = CGRect(x: 320, y: 288, width: 80, height: 36)
+        #expect(try region(without, heal) != region(with, heal))
+        #expect(try region(host, heal) == region(without, heal))
+        // ↓ on the info page walks the party, as on the party screen's summary.
+        let (secondWindow, second) = try self.host(party, size: .three, cursor: 1, summaryOpen: true)
+        defer { secondWindow.close() }
+        #expect(try screen(host) != screen(second))
+        try press(down, in: window)
+        #expect(try screen(host) == screen(second))
+    }
+
     @Test func flatConfirmSendsTheSavedPokemonNotTheBattleCopy() throws {
         var pet = GamePokemon(species: "Charizard", level: 88)
         pet.hp = 10
