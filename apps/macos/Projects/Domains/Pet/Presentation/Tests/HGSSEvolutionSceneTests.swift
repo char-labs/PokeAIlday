@@ -1,5 +1,6 @@
 import AppKit
 import CoreText
+import PetDomain
 import SwiftUI
 import Testing
 @testable import PetPresentation
@@ -126,6 +127,55 @@ struct HGSSEvolutionSceneTests {
         }
     }
 
+    /// 2026-11-28 request: after an evolution the "wants to learn" lines showed on an empty panel. In HGSS the
+    /// evolution scene itself asks (asm/unk_020755E8.s calls MonTryLearnMoveOnLevelUp before it closes), so the
+    /// evolved Pokémon and its background stay behind the dialogue until the learning is settled.
+    @Test func learningAfterTheCongratulationsKeepsTheSceneUntilItIsSettled() async throws {
+        let bundle = try resources()
+        let messages = HGSSEvolutionScene.Messages(evolving: "오잉..? 파이리의 상태가...!",
+            congratulations: "축하합니다! 리자드로 진화했습니다!", stopped: "어라…? 파이리의 변화가 멈췄다!")
+        let end = HGSSEvolutionScreen.timeline(sourceName: "Charmander", targetName: "Charmeleon", messages: messages,
+                                               reduced: false, bundle: bundle).endFrame
+        let host = EvolutionLearningHost()
+        let view = NSHostingView(rootView: EvolutionLearningHostView(host: host, messages: messages, startTick: end)
+            .environment(\.hgssAssetBundle, bundle).environment(\.colorScheme, .light))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = view
+        // The scene's playback runs on the main actor: wait by suspending, not by spinning the run loop.
+        func settle(_ seconds: Double) async throws { window.contentView?.layoutSubtreeIfNeeded(); try await Task.sleep(for: .seconds(seconds)) }
+        func learningShown() -> Bool {
+            guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            return rep.colorAt(x: 256, y: 192)?.usingColorSpace(.sRGB).map { $0.redComponent > 0.8 && $0.greenComponent < 0.4 && $0.blueComponent < 0.4 } ?? false
+        }
+        try await settle(0.3)
+        #expect(!learningShown())
+        host.confirm += 1
+        try await settle(0.5)
+        #expect(learningShown())
+        #expect(host.finished == nil)
+        host.learning = false
+        try await settle(1)
+        #expect(host.finished == true)
+        let timeline = HGSSEvolutionScreen.timeline(sourceName: "Charmander", targetName: "Charmeleon", messages: messages,
+                                                    reduced: false, bundle: bundle)
+        var pokemon = GamePokemon(species: "Charmeleon")
+        pokemon.moves = [.init(name: "Scratch", power: 40, pp: 35, maxPP: 35, moveId: 10)]
+        let shot = HGSSEvolutionScene(frame: timeline.frame(at: end), sourceName: "Charmander", targetName: "Charmeleon",
+                                      messages: messages, showsPrompt: false)
+            .overlay { MoveLearningPanel(pokemon: pokemon, move: .init(name: "Ember", power: 40, pp: 25, maxPP: 25, moveId: 52),
+                                         onLearn: { _, _ in }, onLater: {}) }
+            .environment(\.hgssAssetBundle, bundle)
+        // The panel registers its keys through an AppKit view, which ImageRenderer cannot draw.
+        let shotView = NSHostingView(rootView: shot.environment(\.colorScheme, .light))
+        shotView.frame = CGRect(x: 0, y: 0, width: 512, height: 384)
+        window.contentView = shotView
+        try await settle(0.3)
+        let rep = try #require(shotView.bitmapImageRepForCachingDisplay(in: shotView.bounds))
+        shotView.cacheDisplay(in: shotView.bounds, to: rep)
+        try write(try #require(rep.cgImage), name: "evolution-learning")
+    }
+
     private func resources() throws -> Bundle {
         let bundle = Bundle(for: EvolutionFixtureResources.self)
         for name in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
@@ -145,5 +195,22 @@ struct HGSSEvolutionSceneTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let data = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
         try data.write(to: directory.appendingPathComponent("\(name).png"))
+    }
+}
+
+@MainActor private final class EvolutionLearningHost: ObservableObject {
+    @Published var confirm = 0
+    @Published var learning = true
+    var finished: Bool?
+}
+
+private struct EvolutionLearningHostView: View {
+    @ObservedObject var host: EvolutionLearningHost
+    let messages: HGSSEvolutionScene.Messages
+    let startTick: Int
+    var body: some View {
+        HGSSEvolutionScreen(sourceName: "Charmander", targetName: "Charmeleon", messages: messages,
+                            confirmSignal: host.confirm, cancelSignal: 0, onCommit: {}, onFinish: { host.finished = $0 },
+                            learning: host.learning ? AnyView(Color.red.frame(width: 512, height: 384)) : nil, startTick: startTick)
     }
 }

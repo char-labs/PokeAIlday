@@ -141,12 +141,18 @@ struct HGSSEvolutionScreen: View {
     var allowsCancel = true
     let onCommit: () -> Void
     let onFinish: (_ evolved: Bool) -> Void
+    /// The move the evolved Pokémon wants to learn. HGSS asks inside the scene after the congratulations
+    /// (asm/unk_020755E8.s, MonTryLearnMoveOnLevelUp), so the scene stays until this is gone, then closes.
+    var learning: AnyView? = nil
+    /// Tests start at a later frame instead of playing the whole scene.
+    var startTick = 0
     @Environment(\.hgssAssetBundle) private var bundle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tick = 0
     @State private var openingConfirmed = false
     @State private var cancelTick: Int?
     @State private var closeTick: Int?
+    @State private var learningOpened = false
 
     static func timeline(sourceName: String, targetName: String, messages: HGSSEvolutionScene.Messages,
                          reduced: Bool, bundle: Bundle) -> HGSSEvolutionTimeline {
@@ -175,7 +181,7 @@ struct HGSSEvolutionScreen: View {
     var body: some View {
         let frame = timeline.frame(at: tick, cancelledAt: cancelTick, closedAt: closeTick)
         return HGSSEvolutionScene(frame: frame, sourceName: sourceName, targetName: targetName, messages: messages,
-                                  printsInstantly: reduceMotion, showsPrompt: waitsToStart || (waitsForConfirm && tick / 8 % 2 == 0))
+                                  printsInstantly: reduceMotion, showsPrompt: waitsToStart || (waitsForConfirm && !learningOpened && tick / 8 % 2 == 0))
             .contentShape(Rectangle())
             .onTapGesture { confirm() }
             .overlay(alignment: .topTrailing) {
@@ -189,17 +195,24 @@ struct HGSSEvolutionScreen: View {
                         .padding(4)
                 }
             }
+            .overlay { if learningOpened, let learning { learning } }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(frame.message.map(messages.text) ?? "")
+            .accessibilityLabel(learningOpened ? "" : frame.message.map(messages.text) ?? "")
             .accessibilityIdentifier("evolution-scene")
             .onChange(of: confirmSignal) { confirm() }
             .onChange(of: cancelSignal) { cancel() }
+            .onChange(of: learning == nil) { _, settled in
+                if settled, learningOpened { learningOpened = false; closeTick = tick }
+            }
+            .onAppear { if startTick > 0 { tick = startTick; openingConfirmed = true } }
             .task(id: openingReleased) { await play() }
     }
 
     private func confirm() {
         if waitsToStart { openingConfirmed = true }
-        else if waitsForConfirm { closeTick = tick }
+        else if waitsForConfirm, !learningOpened {
+            if learning != nil { learningOpened = true } else { closeTick = tick }
+        }
     }
 
     private func cancel() {

@@ -29,8 +29,23 @@ extension PetView {
             onFinish: { evolved in
                 if !evolved { cancelEvolution() }
                 finishEvolutionPlayback(offerLearning: evolved)
-            })
+            },
+            learning: evolutionLearning(playback))
         .id(playback.id)
+    }
+
+    /// 2026-11-28 request: the evolved Pokémon's new move is offered on the evolution scene, as in HGSS,
+    /// not on an empty panel after it closes.
+    private func evolutionLearning(_ playback: EvolutionPlayback) -> AnyView? {
+        guard !isEvolving, store.canPresentMoveLearning,
+              let pet = store.game.pokemon.first(where: { $0.id == playback.pokemonID }),
+              let move = pet.learning?.pending.first, move.moveId != deferredLearningID else { return nil }
+        return AnyView(MoveLearningPanel(pokemon: pet, move: move,
+            onLearn: { id, slot in store.chooseLearnedMove(pokemonID: pet.id, moveID: id, replacing: slot) },
+            onLater: { deferredLearningID = move.moveId },
+            feedback: store.online == nil ? nil : store.battleFeedback, busy: store.gameCommandInFlight)
+            .id("\(pet.id)-\(move.moveId ?? 0)")
+            .onAppear { recordLearningShown(pokemonID: pet.id, move: move, surface: .evolution) })
     }
 
     /// The Pokémon whose evolution scene is due: one is waiting (party order) and the open panel shows
@@ -73,6 +88,8 @@ extension PetView {
         guard !isEvolving, evolutionPlayback == nil, let pokemon = store.game.pokemon.first(where: { $0.id == id }),
               let evolution = pokemon.progression.pendingEvolution else { return }
         isEvolving = true
+        // The scene asks again for a move put off before the evolution, as the panel did after it.
+        deferredLearningID = nil
         evolutionKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard event.modifierFlags.contains(.command),
                   event.charactersIgnoringModifiers?.lowercased() == "c" else { return event }
@@ -115,7 +132,9 @@ extension PetView {
             if !store.localBattleSteps.isEmpty {
                 destination = .battle
                 showsMainMenu = false
-            } else if store.game.pokemon.contains(where: { $0.id == playback.pokemonID && $0.learning?.pending.isEmpty == false }) {
+            } else if let move = store.game.pokemon.first(where: { $0.id == playback.pokemonID })?.learning?.pending.first,
+                      move.moveId != deferredLearningID {
+                // Only a move the scene could not offer (the learning panel was unavailable) waits for the panel.
                 postEvolutionLearnerID = playback.pokemonID
                 deferredLearningID = nil
             }
