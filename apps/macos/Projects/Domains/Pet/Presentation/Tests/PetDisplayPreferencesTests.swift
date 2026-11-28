@@ -104,6 +104,80 @@ struct PetDisplayPreferencesTests {
         }
     }
 
+    /// 2026-11-28 report: the walking pet's body and head were cut off at the screen's sides and top. The panel keeps
+    /// `walkingBounds` on screen, so they must hold the sprite through its whole dance, not only standing still.
+    @Test func walkingBoundsHoldTheDancingSprite() throws {
+        for mini in [false, true] {
+            let layout = DesktopPetLayout(mini: mini, imageSize: CGSize(width: 32, height: 32), imageScale: 0.75, footRow: 28, nameplateHeight: 0)
+            let zoom: CGFloat = 2
+            let bounds = try #require(layout.walkingBounds(columnTops: [CGPoint(x: 4, y: 2), CGPoint(x: 27, y: 9)], zoom: zoom))
+            let fit = min(layout.canvas.width, layout.canvas.height) / 32 * layout.imageScale
+            func onSurface(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                CGPoint(x: layout.surface.width / 2 + (x - 16) * fit, y: layout.surface.height / 2 + layout.spriteOffset + (y - 16) * fit)
+            }
+            // The standing body's corners: columns 4...27, rows 2 (head) to 28 (feet).
+            let corners = [onSurface(4, 2), onSurface(28, 2), onSurface(4, 28), onSurface(28, 28)]
+            let centre = CGPoint(x: layout.surface.width / 2, y: layout.surface.height / 2)
+            for bounce in stride(from: CGFloat(0), through: 1, by: 0.1) {
+                for sign in [-1.0, 1.0] {
+                    // `desktopPetSprite`: lifted by the bounce, then turned around the surface centre.
+                    let angle = sign * Double(bounce) * DesktopPetLayout.tilt * .pi / 180
+                    for corner in corners {
+                        let dx = corner.x - centre.x, dy = corner.y - layout.bounce * bounce - centre.y
+                        let x = centre.x + dx * cos(angle) - dy * sin(angle)
+                        let y = centre.y + dx * sin(angle) + dy * cos(angle)
+                        let panel = CGPoint(x: x * zoom, y: (layout.surface.height - y) * zoom)
+                        #expect(panel.x >= bounds.minX - 0.01 && panel.x <= bounds.maxX + 0.01, "mini \(mini) x \(panel.x)")
+                        #expect(panel.y <= bounds.maxY + 0.01, "mini \(mini) y \(panel.y)")
+                    }
+                }
+            }
+            // The feet stay where the pet stands.
+            #expect(abs(bounds.minY - (layout.surface.height - onSurface(0, 28).y) * zoom) < 0.01)
+        }
+    }
+
+    /// 2026-11-28 report: the fainted plate sat at the sprite's lower left and was wider than a small Pokémon. It sits
+    /// over the head, centred on the visible sprite, sized to it.
+    @Test func theFaintedPlateSitsOverTheHeadSizedToTheSprite() throws {
+        for mini in [false, true] {
+            let layout = DesktopPetLayout(mini: mini, imageSize: CGSize(width: 32, height: 32), imageScale: 0.75, footRow: 28, nameplateHeight: 15)
+            let fit = min(layout.canvas.width, layout.canvas.height) / 32 * layout.imageScale
+            func onSurface(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                CGPoint(x: layout.surface.width / 2 + (x - 16) * fit, y: layout.surface.height / 2 + layout.spriteOffset + (y - 16) * fit)
+            }
+            let narrow = (14...19).map { CGPoint(x: CGFloat($0), y: 10) }, wide = (2...29).map { CGPoint(x: CGFloat($0), y: 6) }
+            let small = try #require(layout.faintBadge(columnTops: narrow)), large = try #require(layout.faintBadge(columnTops: wide))
+            for (badge, columns) in [(small, narrow), (large, wide)] {
+                let left = onSurface(columns.first!.x, 0).x, right = onSurface(columns.last!.x + 1, 0).x
+                let head = onSurface(0, columns[0].y).y
+                let size = CGSize(width: HGSSStatusBadge.size.width * badge.scale, height: HGSSStatusBadge.size.height * badge.scale)
+                #expect(abs(badge.center.x - (left + right) / 2) <= 1, "mini \(mini): centred on the sprite")
+                #expect(abs(badge.center.y + size.height / 2 - (head - 4)) <= 0.5, "mini \(mini): bottom 4 pt above the head")
+                #expect(badge.center.y - size.height / 2 >= 0, "mini \(mini): inside the surface")
+                #expect(badge.scale >= DesktopPetLayout.minimumFaintScale && badge.scale <= 1)
+                #expect(size.width <= max((right - left) * 0.6, HGSSStatusBadge.size.width * DesktopPetLayout.minimumFaintScale) + 0.01)
+            }
+            #expect(small.scale < large.scale)
+        }
+    }
+
+    /// 2026-11-28 request: jumps looked stiff. The sprite crouches, stretches as it leaves the ground and squashes on
+    /// landing, changing smoothly and widening as it flattens.
+    @Test func aJumpSquashesAndStretchesTheSprite() {
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        let jump = PetJump(start: start, crouch: 0.08, air: 0.4)
+        func height(_ t: TimeInterval) -> CGFloat { jump.scale(at: start + t).height }
+        #expect(height(0.08) < 0.9) // Crouched at take-off.
+        #expect(height(0.15) > 1.08) // Stretched while rising.
+        #expect(height(0.54) < 0.9) // Squashed just after landing.
+        #expect(jump.scale(at: start - 0.01) == CGSize(width: 1, height: 1))
+        #expect(jump.scale(at: jump.end) == CGSize(width: 1, height: 1))
+        let samples = stride(from: 0.0, through: jump.end.timeIntervalSince(start), by: 0.005).map { jump.scale(at: start + $0) }
+        #expect(zip(samples.dropFirst(), samples).allSatisfy { abs($0.height - $1.height) < 0.04 }) // No step between 5 ms samples.
+        #expect(samples.allSatisfy { ($0.width - 1) * ($0.height - 1) <= 0 }) // Wider when shorter, narrower when taller.
+    }
+
     @Test func alertsTrackTheSpriteInBothModesAndLeaveRoomForTheNameplate() {
         let tall = (12...25).map { CGPoint(x: CGFloat($0), y: 4) }
         let short = tall.map { CGPoint(x: $0.x - 5, y: $0.y + 8) }

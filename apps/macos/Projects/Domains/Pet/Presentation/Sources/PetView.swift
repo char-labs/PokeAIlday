@@ -62,6 +62,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     let menuIcon: (String) -> NSImage?
     let spriteMetrics: (String) -> SpriteDisplayMetrics?
     let walkingRight: Bool?
+    let jump: PetJump?
     let onTopContentInsetChange: (CGFloat) -> Void
     let onBottomContentInsetChange: (CGFloat) -> Void
     let onWalkingEnabledChange: (Bool) -> Void
@@ -170,6 +171,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         spriteMetrics: @escaping (String) -> SpriteDisplayMetrics? = { _ in nil },
         menuIcon: @escaping (String) -> NSImage? = { _ in nil },
         walkingRight: Bool? = nil,
+        jump: PetJump? = nil,
         updateState: AppUpdateDisplayState = .init(),
         onCheckUpdates: @escaping (Bool) -> Void = { _ in },
         onInstallUpdate: @escaping () -> Void = {}, onOpenInstalledApp: @escaping () -> Void = {},
@@ -188,6 +190,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         self.menuIcon = menuIcon
         self.spriteMetrics = spriteMetrics
         self.walkingRight = walkingRight
+        self.jump = jump
         self.onTopContentInsetChange = onTopContentInsetChange
         self.onBottomContentInsetChange = onBottomContentInsetChange
         self.onWalkingEnabledChange = onWalkingEnabledChange

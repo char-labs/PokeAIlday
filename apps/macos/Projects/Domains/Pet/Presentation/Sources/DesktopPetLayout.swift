@@ -1,5 +1,6 @@
 import AppKit
 import PetDomain
+import SwiftUI
 
 /// Desktop pet pixel art (sprite, name, EXP bar) is drawn in pet points and then zoomed. When one art pixel
 /// covers a fractional number of screen pixels, columns come out 4 and 5 pixels wide and the edges blur.
@@ -40,6 +41,10 @@ struct DesktopPetLayout {
     let footRow: CGFloat
     let nameplateHeight: CGFloat
 
+    /// The active pet's dance (`desktopPetSprite`): it rises this far and tilts up to `tilt` degrees.
+    static let tilt = 4.0
+    var bounce: CGFloat { mini ? 3 : 6 }
+
     var canvas: CGSize { PetSurfaceMetrics.canvas(mini: mini) }
     var surface: CGSize { PetSurfaceMetrics.size(hasPokemon: true, mini: mini) }
     private var spriteDrop: CGFloat { mini ? 6 : PetNameplate.spriteDrop }
@@ -72,20 +77,33 @@ struct DesktopPetLayout {
         return min(canvas.width / imageSize.width, canvas.height / imageSize.height) * imageScale
     }
 
+    /// The feet within the sprite canvas, so a jump squashes the sprite onto the ground instead of its canvas edge.
+    var footAnchor: UnitPoint {
+        guard fit > 0, canvas.height > 0 else { return .bottom }
+        return UnitPoint(x: 0.5, y: 0.5 + (footRow - imageSize.height / 2) * fit / canvas.height)
+    }
+
     private func pointOnSurface(_ point: CGPoint) -> CGPoint {
         CGPoint(x: surface.width / 2 + (point.x - imageSize.width / 2) * fit,
                 y: spriteCenterY + (point.y - imageSize.height / 2) * fit)
     }
 
-    /// Sprite bounds in AppKit panel coordinates, with the lower edge at its feet.
+    /// Sprite bounds in AppKit panel coordinates, with the lower edge at its feet. They include the room the dance
+    /// takes (rising `bounce`, turning `tilt` around the surface centre), so the panel keeps all of it on screen.
     func walkingBounds(columnTops: [CGPoint], zoom: CGFloat) -> CGRect? {
         guard let first = columnTops.first, let last = columnTops.last,
               let top = columnTops.map(\.y).min(), fit > 0 else { return nil }
         let left = pointOnSurface(first).x
+        let right = left + (last.x - first.x + 1) * fit
+        let head = pointOnSurface(CGPoint(x: 0, y: top)).y - bounce
         let feet = pointOnSurface(CGPoint(x: 0, y: footRow)).y
-        return CGRect(x: left * zoom, y: (surface.height - feet) * zoom,
-                      width: (last.x - first.x + 1) * fit * zoom,
-                      height: (footRow - top) * fit * zoom)
+        // A turn moves a point sideways by at most sin × its height off the centre, and up by sin × its offset.
+        let sine = sin(Self.tilt * .pi / 180)
+        let side = sine * max(abs(head - surface.height / 2), abs(feet - surface.height / 2))
+        let up = sine * max(abs(left - surface.width / 2), abs(right - surface.width / 2))
+        return CGRect(x: (left - side) * zoom, y: (surface.height - feet) * zoom,
+                      width: (right - left + 2 * side) * zoom,
+                      height: (feet - head + up) * zoom)
     }
 
     /// Empty room between the lowest visible content (the nameplate, or the feet without one) and the window's lower edge.
@@ -108,6 +126,21 @@ struct DesktopPetLayout {
                                           gap: mini ? 9 : HGSSFieldExclamation.gap)
     }
 
+    /// The fainted plate (`HGSSStatusBadge`) over the head, 4 pt above it and centred on the visible sprite. It is
+    /// 60 % of the sprite's width, between `minimumFaintScale` and full size, so it follows each Pokémon's width in
+    /// both pet sizes (the mini pet's sprites are half as wide).
+    static let minimumFaintScale: CGFloat = 0.35
+
+    func faintBadge(columnTops: [CGPoint]) -> (center: CGPoint, scale: CGFloat)? {
+        guard let first = columnTops.first, let last = columnTops.last, let top = columnTops.map(\.y).min(), fit > 0 else { return nil }
+        let left = pointOnSurface(first).x
+        let right = left + (last.x - first.x + 1) * fit
+        let head = pointOnSurface(CGPoint(x: 0, y: top)).y
+        let scale = min(1, max(Self.minimumFaintScale, (right - left) * 0.6 / HGSSStatusBadge.size.width))
+        let height = HGSSStatusBadge.size.height * scale
+        return (CGPoint(x: (left + right) / 2, y: max(height / 2, head - 4 - height / 2)), scale)
+    }
+
     var evolutionAlertScale: CGFloat { mini ? 0.7 : 1 }
 
     /// The bubble's top and right edges. Keep enough room for the localized text on narrow sprites.
@@ -117,5 +150,36 @@ struct DesktopPetLayout {
         let right = pixels.last?.x ?? (surface.width + canvas.width) / 2
         return CGPoint(x: min(surface.width - 6, max(64 * evolutionAlertScale, right + 12 * evolutionAlertScale)),
                        y: max(6, (head - 28 * evolutionAlertScale).rounded(.down)))
+    }
+}
+
+/// The sprite's squash and stretch through one jump of the desktop pet window (2026-11-28 request for a natural
+/// jump): it crouches before take-off, stretches while rising, settles at the top, and squashes briefly on landing.
+public struct PetJump: Equatable {
+    public let start: Date
+    public let crouch: TimeInterval
+    public let air: TimeInterval
+
+    public init(start: Date, crouch: TimeInterval, air: TimeInterval) {
+        self.start = start
+        self.crouch = crouch
+        self.air = air
+    }
+
+    public var end: Date { start + crouch + air + 0.18 }
+
+    /// Height scale at each moment; the width is its inverse square root, keeping the area about the same.
+    private var keys: [(time: TimeInterval, height: CGFloat)] {
+        [(0, 1), (crouch, 0.82), (crouch + 0.07, 1.12), (crouch + air * 0.5, 1), (crouch + air, 1.03),
+         (crouch + air + 0.06, 0.86), (crouch + air + 0.18, 1)]
+    }
+
+    public func scale(at date: Date) -> CGSize {
+        let t = date.timeIntervalSince(start)
+        guard t > 0, let next = keys.firstIndex(where: { $0.time >= t }), next > 0 else { return CGSize(width: 1, height: 1) }
+        let (a, b) = (keys[next - 1], keys[next])
+        let v = CGFloat((t - a.time) / (b.time - a.time))
+        let height = a.height + (b.height - a.height) * v * v * (3 - 2 * v)
+        return CGSize(width: 1 / height.squareRoot(), height: height)
     }
 }

@@ -6,6 +6,7 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [걷다가 점프하기와 화면 가장자리 잘림](2026-11-28-walking-hop-and-screen-edges.md) — Implemented — 걷는 펫이 8~20초마다 앞으로 나아가며 Dock 점프와 같은 포물선으로 뛴다. 춤추는 몸짓까지 화면 안에 들어오게 걷기 범위를 잡는다.
 - [하단 Dock 위 걷기](2026-11-27-bottom-dock-foothold.md) — Implemented — 하단 Dock 선반을 발판으로 쓰고 Dock 옆 바닥은 화면 맨 아래, Dock 끝과 옆면에서 점프로 오르내린다. 폭은 Dock 설정으로 추정.
 - [낮은 창은 펫 발판에서 뺀다](2026-11-27-low-window-footholds.md) — Implemented — 높이 60pt 이하 창(보이지 않는 Chrome 띠 등)에는 착지하지 않는다.
 - [조작된 포켓몬 교환 차단과 안내](2026-11-27-tampered-trade-notice.md) — Implemented — 보내기 전 자기 검사와 "조작된 포켓몬은 교환할 수 없어요" 안내, 받는 쪽 거절 이유 전달(`offerRefused`). 두 앱 실측 남음.

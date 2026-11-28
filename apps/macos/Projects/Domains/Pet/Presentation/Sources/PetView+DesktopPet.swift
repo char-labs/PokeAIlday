@@ -184,7 +184,9 @@ extension PetView {
             : nil
         let walkingBounds = !showsStatus && !reduceMotion && pet.hp > 0
             ? layout.walkingBounds(columnTops: columns, zoom: zoom) : nil
-        let topInset = layout.topContentInset(columnTops: columns, alertTop: evolution?.y ?? encounter?.y, zoom: zoom)
+        let faintBadge = pet.hp == 0 && !unseenLocalFaintIDs.contains(pet.id) ? layout.faintBadge(columnTops: columns) : nil
+        let faintTop = faintBadge.map { $0.center.y - HGSSStatusBadge.size.height * $0.scale / 2 }
+        let topInset = layout.topContentInset(columnTops: columns, alertTop: evolution?.y ?? encounter?.y ?? faintTop, zoom: zoom)
         let bottomInset = layout.bottomContentInset(zoom: zoom)
         return ZStack {
             if showsPetCompletionEffect, pet.hp > 0 {
@@ -209,6 +211,12 @@ extension PetView {
                     .scaleEffect(effectScale)
                     .offset(x: 32 * effectScale, y: effectY - 32 * effectScale)
             }
+            if let badge = faintBadge {
+                HGSSStatusBadge(status: nil, fainted: true)
+                    .scaleEffect(badge.scale)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .offset(x: badge.center.x - HGSSStatusBadge.size.width / 2, y: badge.center.y - HGSSStatusBadge.size.height / 2)
+            }
             if let anchor = evolution {
                 evolutionAlert
                     .scaleEffect(layout.evolutionAlertScale, anchor: .topTrailing)
@@ -230,9 +238,13 @@ extension PetView {
         let name = pet.name
         let fainted = pet.hp == 0 && !unseenLocalFaintIDs.contains(pet.id)
         let dancing = !fainted && store.isAgentActive && !reduceMotion
-        return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !dancing)) { context in
+        let jump = reduceMotion ? nil : jump.flatMap { Date() < $0.end ? $0 : nil }
+        return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !dancing && jump == nil)) { context in
             let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.36) / 0.36
-            let bounce = dancing ? (1 - cos(phase * 2 * .pi)) / 2 : 0
+            let jumping = jump.map { context.date < $0.end } ?? false
+            // The dance pauses in the air so the jump's own squash and stretch reads clearly.
+            let bounce = dancing && !jumping ? (1 - cos(phase * 2 * .pi)) / 2 : 0
+            let squash = jump?.scale(at: context.date) ?? CGSize(width: 1, height: 1)
             Group {
                 if let image {
                     Image(nsImage: image)
@@ -245,13 +257,11 @@ extension PetView {
                 }
             }
             .frame(width: layout.canvas.width, height: layout.canvas.height)
+            .scaleEffect(x: squash.width, y: squash.height, anchor: layout.footAnchor)
             .saturation(fainted ? 0 : 1)
             .opacity(fainted ? 0.55 : 1)
-            .offset(y: layout.spriteOffset - bounce * (layout.mini ? 3 : 6))
-            .rotationEffect(.degrees(bounce * (mirrored ? -4 : 4)))
-            .overlay(alignment: .bottomLeading) {
-                if fainted { HGSSStatusBadge(status: nil, fainted: true).padding(.leading, 6) }
-            }
+            .offset(y: layout.spriteOffset - bounce * layout.bounce)
+            .rotationEffect(.degrees(bounce * (mirrored ? -DesktopPetLayout.tilt : DesktopPetLayout.tilt)))
             .transaction { $0.animation = nil }
         }
     }

@@ -57,6 +57,78 @@ struct FloatingPetPanelTests {
         #expect(panel.frame.minY == floor - 20 + gap)
     }
 
+    /// 2026-11-28 report: switching an unlocked pet from the normal to the mini size left it floating where it was
+    /// until it was dragged. The app shrinks the window around its centre, which lifts the feet; the content insets
+    /// arrive before or after that resize.
+    @Test(arguments: [false, true])
+    func anUnlockedPetFallsBackToTheFloorAfterShrinkingToTheMiniSize(insetsFirst: Bool) throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        let panel = FloatingPetPanel(content: Color.clear)
+        defer { panel.close() }
+        panel.walkingWindows = { [] }
+        panel.dockShelf = { _ in nil }
+        panel.setContentSize(CGSize(width: 144, height: 156))
+        panel.walkingBounds = CGRect(x: 44, y: 39, width: 56, height: 60)
+        panel.bottomContentInset = 39
+        let floor = screen.visibleFrame.minY
+        panel.setFrameOrigin(CGPoint(x: screen.visibleFrame.midX, y: floor + 200))
+        panel.allowsWalking = true
+        var now = ProcessInfo.processInfo.systemUptime
+        for _ in 1...200 { now += 1.0 / 30; panel.stepWalking(now: now) }
+        let gap = 2 / screen.backingScaleFactor
+        #expect(panel.frame.minY == floor - 39 + gap)
+
+        let mini = CGRect(x: panel.frame.midX - 42, y: panel.frame.midY - 54, width: 84, height: 108)
+        func insets() {
+            panel.walkingBounds = CGRect(x: 27, y: 30, width: 30, height: 28)
+            panel.bottomContentInset = 30
+        }
+        if insetsFirst { insets() }
+        panel.setFrame(mini, display: false)
+        if !insetsFirst { insets() }
+        for _ in 1...200 { now += 1.0 / 30; panel.stepWalking(now: now) }
+        #expect(panel.frame.minY == floor - 30 + gap)
+    }
+
+    /// Same report, on a window: growing back from the mini size around the centre sank the feet below the window's
+    /// top edge, and the pet fell through to the floor. It stays on the window it stood on, in both directions.
+    @Test(arguments: [false, true], [false, true])
+    func aPetOnAWindowStaysOnItWhenItsSizeChanges(grows: Bool, insetsFirst: Bool) throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        let panel = FloatingPetPanel(content: Color.clear)
+        defer { panel.allowsWalking = false; panel.close() }
+        let area = screen.visibleFrame
+        let shelf = WindowEdgeWalk.Target(id: 1, bounds: CGRect(x: area.midX - 250, y: area.minY + 200, width: 500, height: 300))
+        panel.walkingWindows = { [shelf] }
+        panel.walkingWindowBounds = { $0 == shelf.id ? shelf.bounds : nil }
+        panel.dockShelf = { _ in nil }
+        let normal = (size: CGSize(width: 144, height: 156), body: CGRect(x: 44, y: 39, width: 56, height: 60), inset: CGFloat(39))
+        let mini = (size: CGSize(width: 84, height: 108), body: CGRect(x: 27, y: 30, width: 30, height: 28), inset: CGFloat(30))
+        let (from, to) = grows ? (mini, normal) : (normal, mini)
+        panel.setContentSize(from.size)
+        panel.walkingBounds = from.body
+        panel.bottomContentInset = from.inset
+        panel.setFrameOrigin(CGPoint(x: shelf.bounds.midX - from.body.midX, y: shelf.bounds.maxY + 60))
+        panel.allowsWalking = true
+        var now = ProcessInfo.processInfo.systemUptime
+        for _ in 1...60 { now += 1.0 / 30; panel.stepWalking(now: now) }
+        #expect(abs(panel.frame.minY + from.body.minY - shelf.bounds.maxY) <= 2)
+
+        let resized = CGRect(x: panel.frame.midX - to.size.width / 2, y: panel.frame.midY - to.size.height / 2,
+                             width: to.size.width, height: to.size.height)
+        func insets() {
+            panel.walkingBounds = to.body
+            panel.bottomContentInset = to.inset
+        }
+        if insetsFirst { insets() }
+        panel.setFrame(resized, display: false)
+        if !insetsFirst { insets() }
+        for _ in 1...60 { now += 1.0 / 30; panel.stepWalking(now: now) }
+        #expect(abs(panel.frame.minY + to.body.minY - shelf.bounds.maxY) <= 2)
+    }
+
     @Test func dragKeepsMouseDownAnchorThroughReversalsAndRelease() throws {
         _ = NSApplication.shared
         let panel = FloatingPetPanel(content: Color.clear)
@@ -420,13 +492,37 @@ struct FloatingPetPanelTests {
     @Test func aDockJumpArcsOverTheCornerFromStartToEnd() {
         let up = DockJump(start: CGPoint(x: 0, y: 0), end: CGPoint(x: 32, y: 43), startTime: 0, landsOnDock: true)
         #expect(up.position(at: 0) == CGPoint(x: 0, y: 0))
-        #expect(abs(up.position(at: up.duration).x - 32) < 0.001 && abs(up.position(at: up.duration).y - 43) < 0.001)
-        let samples = stride(from: 0.0, through: up.duration, by: up.duration / 60).map { up.position(at: $0) }
+        #expect(abs(up.position(at: up.total).x - 32) < 0.001 && abs(up.position(at: up.total).y - 43) < 0.001)
+        let samples = stride(from: 0.0, through: up.total, by: up.total / 60).map { up.position(at: $0) }
         #expect(abs(samples.map(\.y).max()! - 61) < 0.5) // Peaks 18 pt above the Dock's top.
         #expect(samples.allSatisfy { $0.y >= 43 - 0.001 || $0.x == 0 }) // No sideways move below the Dock's top.
         let down = DockJump(start: CGPoint(x: 0, y: 43), end: CGPoint(x: -32, y: 0), startTime: 0, landsOnDock: false)
-        let fall = stride(from: 0.0, through: down.duration, by: down.duration / 60).map { down.position(at: $0) }
+        let fall = stride(from: 0.0, through: down.total, by: down.total / 60).map { down.position(at: $0) }
         #expect(fall.allSatisfy { $0.y >= 43 - 0.001 || abs($0.x + 32) < 0.001 }) // Crosses before dropping.
+    }
+
+    /// 2026-11-28 request: jumps looked stiff. A jump crouches before leaving the ground, and its sideways speed
+    /// rises and falls smoothly instead of switching on and off at the corner.
+    @Test func aDockJumpCrouchesAndMovesSidewaysWithoutJerks() {
+        for jump in [DockJump(start: .zero, end: CGPoint(x: 32, y: 43), startTime: 0, landsOnDock: true),
+                     DockJump(start: CGPoint(x: 0, y: 43), end: CGPoint(x: -32, y: 0), startTime: 0, landsOnDock: false)] {
+            #expect(jump.position(at: DockJump.crouch * 0.9) == jump.start)
+            #expect(jump.isFinished(at: jump.total) && !jump.isFinished(at: jump.total - 0.01))
+            let step = jump.total / 400
+            let xs = stride(from: 0.0, through: jump.total, by: step).map { jump.position(at: $0).x }
+            let speeds = zip(xs.dropFirst(), xs).map { abs($0 - $1) }
+            let fastest = speeds.max()!
+            let jerk = zip(speeds.dropFirst(), speeds).map { abs($0 - $1) }.max()!
+            #expect(jerk < fastest * 0.1) // Linear sideways motion jumps from 0 to full speed in one sample.
+        }
+    }
+
+    @Test func aWalkingHopSpeedsUpAndSlowsDownSmoothly() {
+        let samples = stride(from: 0.0, through: FloatingPetPanel.hopTotal, by: FloatingPetPanel.hopTotal / 200)
+            .map(FloatingPetPanel.hopPace(at:))
+        #expect(abs(samples.first! - 1) < 0.05 && abs(samples.last! - 1) < 0.05) // Walking speed at both ends.
+        #expect(zip(samples.dropFirst(), samples).allSatisfy { abs($0 - $1) < 0.15 })
+        #expect(samples.max()! > 3)
     }
 
     /// 2026-11-27 request: at the Dock's end the pet hops down instead of stopping, and hops back up from the floor.
@@ -458,5 +554,74 @@ struct FloatingPetPanelTests {
             if hopsUp > 0 && hopsDown > 0 { break }
         }
         #expect(hopsDown > 0 && hopsUp > 0)
+    }
+
+    /// 2026-11-28 request: the pet hops onto the Dock from the floor in the app, where it moves 0.5 pt a frame at
+    /// 60 fps, the window origin snaps to whole points and the Dock's ends fall between points.
+    @Test func aPetOnTheFloorHopsOntoTheDockAtAppFrameRate() throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        let body = CGRect(x: 30, y: 39, width: 28, height: 30)
+        let shelf = CGRect(x: screen.frame.midX - 393.3, y: screen.frame.minY, width: 786.4, height: 43)
+        for startsLeft in [true, false] {
+            let panel = FloatingPetPanel(content: Color.clear)
+            defer { panel.allowsWalking = false; panel.close() }
+            panel.walkingWindows = { [] }
+            panel.dockShelf = { _ in shelf }
+            panel.walkingBounds = body
+            panel.bottomContentInset = 39
+            panel.isRoamingActive = true
+            // On the floor beside the Dock, 50 pt from its side.
+            let x = startsLeft ? shelf.minX - body.maxX - 50 : shelf.maxX - body.minX + 50
+            panel.setFrameOrigin(CGPoint(x: x, y: screen.frame.minY))
+            panel.allowsWalking = true
+            let now = ProcessInfo.processInfo.systemUptime
+            var climbed = false
+            for step in 1...(60 * 600) {
+                panel.stepWalking(now: now + Double(step) / 60)
+                if panel.frame.minY + body.minY >= shelf.maxY - 0.5, panel.frame.minY + body.minY <= shelf.maxY + 3,
+                   (shelf.minX...shelf.maxX).contains(panel.frame.minX + body.midX) { climbed = true; break }
+            }
+            #expect(climbed, "starting \(startsLeft ? "left" : "right") of the Dock")
+        }
+    }
+}
+
+extension FloatingPetPanelTests {
+    /// 2026-11-28 request: while walking the pet sometimes hops, like the Dock hop, carried forward along an arc.
+    @Test func aWalkingPetHopsForwardAlongTheDockHopsArc() throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        let panel = FloatingPetPanel(content: Color.clear)
+        defer { panel.allowsWalking = false; panel.close() }
+        let body = CGRect(x: 30, y: 39, width: 28, height: 30)
+        panel.walkingWindows = { [] }
+        panel.dockShelf = { _ in nil }
+        panel.hopInterval = { 1 }
+        panel.walkingBounds = body
+        panel.bottomContentInset = 39
+        panel.isRoamingActive = true
+        panel.setFrameOrigin(CGPoint(x: screen.visibleFrame.midX - body.midX, y: screen.visibleFrame.minY))
+        panel.allowsWalking = true
+        let now = ProcessInfo.processInfo.systemUptime
+        // Land on the floor first.
+        for step in 1...60 { panel.stepWalking(now: now + Double(step) / 60) }
+        let floor = panel.frame.minY
+        var hops: [(peak: CGFloat, span: CGFloat)] = [], airborne: (start: CGFloat, peak: CGFloat)?
+        for step in 61...(60 * 30) {
+            panel.stepWalking(now: now + Double(step) / 60)
+            let lift = panel.frame.minY - floor
+            if lift > 3 {
+                airborne = (airborne?.start ?? panel.frame.minX, max(airborne?.peak ?? 0, lift))
+            } else if let jump = airborne {
+                hops.append((jump.peak, abs(panel.frame.minX - jump.start)))
+                airborne = nil
+            }
+        }
+        #expect(hops.count >= 5)
+        for hop in hops {
+            #expect(hop.peak > 26 && hop.peak < 30.5) // 28 pt, plus the walking bob.
+            #expect(hop.span > 25) // Forward along the arc, not in place.
+        }
     }
 }

@@ -209,6 +209,7 @@ struct HGSSBattleMessageBox: View {
 
 /// Shared 24×10 DS-pixel status plate. Healthy Pokémon do not render a plate.
 struct HGSSStatusBadge: View {
+    static let size = CGSize(width: 48, height: 20)
     let status: BattleStatus?
     var fainted = false
     var language = L10n.language
@@ -240,7 +241,7 @@ struct HGSSStatusBadge: View {
         if fainted || status != nil {
             Text(label).font(.custom("Galmuri9", fixedSize: 18))
                 .foregroundStyle(.white)
-                .frame(width: 48, height: 20)
+                .frame(width: Self.size.width, height: Self.size.height)
                 .background(color)
                 .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.35)).frame(height: 2) }
                 .overlay(alignment: .bottom) { Rectangle().fill(.black.opacity(0.25)).frame(height: 2) }
