@@ -51,7 +51,9 @@ struct HGSSLinkBattleEntryScreen: View {
     }
 
     private var maximum: Int { size == .three ? 3 : 6 }
-    private var canConfirm: Bool { size.allowsEntry(count: entries.count) }
+    private var canConfirm: Bool { size.allowsEntry(count: chosen.count) }
+    /// The entries still in the party: it can shrink while this screen is open.
+    private var chosen: [Int] { entries.filter(party.indices.contains) }
     private var confirmIndex: Int { party.count }
     private var cancelIndex: Int { party.count + 1 }
     private var menuOptions: [HGSSPartyContextMenu.Option] {
@@ -158,7 +160,7 @@ struct HGSSLinkBattleEntryScreen: View {
             message = size == .free ? L10n.t("포켓몬을 선택해 주십시오") : LinkBattleCenter.partyNeeded(size)
             return
         }
-        onConfirm(entries.map { party[$0] })
+        onConfirm(chosen.map { party[$0] })
     }
 
     private func handle(_ key: GameKey) -> Bool {

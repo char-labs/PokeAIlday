@@ -415,7 +415,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         store.consumeNotificationRoute()
         showsMainMenu = false; selectedRecoveryItem = nil; routeMessage = nil
         notificationLearningTarget = nil
-        // During a nearby battle every notification opens the battle; the others wait (spec "흐름").
+        // During a nearby battle every notification opens the battle, and its own route is dropped, not kept for later.
         if linkBattle != nil { destination = .battle; return }
         if route.kind == .learning, store.localBattleSteps.contains(where: { $0.learningMove != nil }) {
             destination = .battle

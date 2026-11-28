@@ -19,8 +19,9 @@ public struct LinkBattleContext: Codable, Equatable, Sendable {
 
 public enum LinkBattleSide: String, Codable, Sendable { case requester, accepter }
 
-/// Set only while the accepter's app writes battle text: the name and send-out wording read the
-/// requester's side as the foe. It must never touch state or random draws, so both apps stay identical.
+/// Set on the accepter's app for the whole of the opening and of each resolution, not only around text.
+/// Only text helpers may read it: the name and send-out wording read the requester's side as the foe.
+/// Nothing that changes state or draws random numbers may read it, so both apps stay identical.
 public enum LinkBattleViewpoint {
     @TaskLocal public static var mirrored = false
     /// The viewer's opponent while a nearby battle writes its text, for "{name} withdrew {pokemon}!" (msg_0197 990).
