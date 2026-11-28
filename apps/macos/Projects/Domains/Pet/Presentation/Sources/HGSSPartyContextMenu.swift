@@ -10,7 +10,7 @@ struct HGSSPartyContextMenu: View {
             case .summary: L10n.t("능력 보기")
             case .lead: L10n.t("대표 펫으로")
             case .swap: L10n.t("순서 바꾸기")
-            case .nickname: L10n.t("닉네임")
+            case .nickname: L10n.t("이름 바꾸기")
             case .quit: L10n.t("그만두기")
             }
         }

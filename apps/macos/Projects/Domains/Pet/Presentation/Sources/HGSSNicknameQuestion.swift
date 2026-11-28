@@ -15,7 +15,7 @@ struct HGSSNicknameQuestion<Sprite: View>: View {
             sprite().frame(height: 160)
             Spacer()
             HStack(alignment: .bottom, spacing: 12) {
-                Text(L10n.t("{pokemon}에게 닉네임을 붙이겠습니까?", ["pokemon": name]))
+                Text(L10n.t("{pokemon}에게 이름을 붙이겠습니까?", ["pokemon": name]))
                     .hgssDialogue().hgssFit(lines: 2)
                     .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
                     .padding(.horizontal, 24).padding(.vertical, 16)

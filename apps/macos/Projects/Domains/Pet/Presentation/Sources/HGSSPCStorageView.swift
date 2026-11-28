@@ -596,7 +596,7 @@ struct HGSSPCStorageView: View {
         case .move: L10n.t("이동")
         case .withdraw: L10n.t("데려가기")
         case .deposit: L10n.t("맡기기")
-        case .nickname: L10n.t("닉네임")
+        case .nickname: L10n.t("이름 바꾸기")
         case .release: L10n.t("놓아주기")
         case .cancel: L10n.t("그만두기")
         }
