@@ -146,6 +146,7 @@ struct HGSSLinkBattleScreen: View {
         case .versionMismatch: return L10n.t("대전하려면 두 Mac 모두 같은 버전으로 업데이트해 주세요.")
         case .desynced: return L10n.t("두 Mac의 대전 결과가 달라 이번 대전은 기록하지 않았어요.")
         case .refusedParty: return L10n.t("{name}의 포켓몬이 규칙에 맞지 않아요.\n대전을 끝내고 이 트레이너를 차단했어요.", ["name": name])
+        case .peerVoided: return L10n.t("{name}의 Mac에서 대전을 이어 갈 수 없어 이번 대전은 기록하지 않았어요.", ["name": name])
         }
     }
 

@@ -193,6 +193,23 @@ struct LinkBattleSessionTests {
         #expect(pair.requester.phase == .ended(.refusedParty))
     }
 
+    /// The other side refused this side's party after this side had already started: its `cancel` arrives in
+    /// `.battling`, and nothing says the two results differed.
+    @Test func aCancelAfterThePeerRefusedMyPartyIsNotADesync() throws {
+        var pair = try accepted()
+        var forged = pokemon("Pidgey", level: 10)
+        forged.moves[0].pp = forged.moves[0].maxPP + 5
+        #expect(pair.requester.enter(strong) == [.ready])
+        #expect(pair.accepter.enter(strong) == [.ready])
+        #expect(pair.requester.receive(.ready) == [.party(strong)])
+        _ = pair.accepter.receive(.ready)
+        #expect(pair.requester.receive(.party(strong)).isEmpty && pair.requester.phase == .battling)
+        let refusal = pair.accepter.receive(.party([forged]))
+        #expect(refusal == [.cancel] && pair.accepter.phase == .ended(.refusedParty))
+        _ = pair.requester.receive(refusal[0])
+        #expect(pair.requester.phase == .ended(.peerVoided) && pair.requester.resultToSave == nil)
+    }
+
     // MARK: Turns and digests
 
     @Test func aDigestMismatchVoidsTheBattle() throws {

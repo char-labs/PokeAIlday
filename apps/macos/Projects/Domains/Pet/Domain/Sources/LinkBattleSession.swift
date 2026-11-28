@@ -46,6 +46,9 @@ public struct LinkBattleSession: Equatable, Sendable {
 
     public enum Ending: Equatable, Sendable {
         case declined, cancelled, peerCancelled, disconnected, timedOut, versionMismatch, desynced, refusedParty
+        /// The other app ended the running battle with `cancel`: it read an impossible line from this side, or it
+        /// refused this side's party after this side had started. Void, like a desync.
+        case peerVoided
     }
 
     public let id: UUID
@@ -201,8 +204,10 @@ public struct LinkBattleSession: Equatable, Sendable {
         case (.cancel, _) where isBeforeBattle:
             phase = .ended(.peerCancelled)
         case (.cancel, .battling), (.cancel, .finished(nil)):
-            // Leaving a running battle forfeits it first, so a cancel now means the other app's digests differed.
-            phase = .ended(.desynced)
+            // Leaving a running battle forfeits it first, and a digest mismatch sends nothing (each side compares).
+            // A cancel now comes from the other app's `desync()` (an impossible line from this side) or from its
+            // refusing this side's party after this side had started: void either way.
+            phase = .ended(.peerVoided)
         default: break
         }
         return []
