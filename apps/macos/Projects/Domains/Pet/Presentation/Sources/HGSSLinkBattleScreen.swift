@@ -25,6 +25,8 @@ struct HGSSLinkBattleScreen: View {
     @State private var picking: Picking?
     /// Dialogue pages the player reads through before going back to `picking` (or the list).
     @State private var pages: [String] = []
+    /// The result page being read, when this list shows the result: after a first record the Trainer Card line follows.
+    @State private var resultPage = 0
     /// The trainer last picked from the list; it stays marked while the windows ask about the battle.
     @State private var chosen: TradeTrainer?
 
@@ -52,7 +54,7 @@ struct HGSSLinkBattleScreen: View {
         .onAppear { center.open() }
         // The battle itself moves to the battle screen; leaving that asks to forfeit there.
         .onDisappear { if isPanelVisible(), center.engine == nil { center.close() } }
-        .onChange(of: session?.phase) { _, _ in cursor = 0; picking = nil; pages = [] }
+        .onChange(of: session?.phase) { _, _ in cursor = 0; picking = nil; pages = []; resultPage = 0 }
         .gameKeyboard(priority: 20, handle: handle)
     }
 
@@ -74,8 +76,9 @@ struct HGSSLinkBattleScreen: View {
                 // Until the parties arrive; the battle screen takes over from the first turn.
                 dialogue(L10n.t("통신 중입니다.\n잠시 기다려 주십시오..."), peer: session.peer, buttons: [])
             case .finished(let outcome?):
-                dialogue(Self.resultText(outcome, peer: session.peer, me: game.trainer?.name ?? ""), peer: session.peer,
-                         buttons: [(L10n.t("확인"), center.dismissEnding)])
+                let lines = resultLines(outcome, session: session)
+                dialogue(lines[min(resultPage, lines.count - 1)], peer: session.peer,
+                         buttons: [(L10n.t("확인"), { readResult(outcome, session: session) })])
             case .ended(let ending):
                 dialogue(Self.text(for: ending, session: session), peer: session.peer,
                          buttons: [(L10n.t("확인"), center.dismissEnding)])
@@ -361,8 +364,19 @@ struct HGSSLinkBattleScreen: View {
         case .requesting, .choosingEntries: return [center.cancel]
         case .incoming: return [{ center.answer(true) }, { center.answer(false) }]
         case .exchangingParties, .battling, .finished(nil): return []
-        case .finished(.some), .ended: return [center.dismissEnding]
+        case .finished(let outcome?): return [{ readResult(outcome, session: session) }]
+        case .ended: return [center.dismissEnding]
         }
+    }
+
+    /// The result, then the Trainer Card line once after this save's first record (as on the battle screen).
+    private func resultLines(_ outcome: LinkBattleOutcome, session: LinkBattleSession) -> [String] {
+        [Self.resultText(outcome, peer: session.peer, me: game.trainer?.name ?? "")]
+            + (center.savedFirstRecord ? LinkBattlePresentation.recordNotice : [])
+    }
+
+    private func readResult(_ outcome: LinkBattleOutcome, session: LinkBattleSession) {
+        if resultPage + 1 < resultLines(outcome, session: session).count { resultPage += 1 } else { center.dismissEnding() }
     }
 
     private func handle(_ key: GameKey) -> Bool {
@@ -383,7 +397,8 @@ struct HGSSLinkBattleScreen: View {
                 switch session.phase {
                 case .requesting, .choosingEntries: center.cancel()
                 case .incoming: center.answer(false)
-                case .finished(.some), .ended: center.dismissEnding()
+                case .finished(let outcome?): readResult(outcome, session: session)
+                case .ended: center.dismissEnding()
                 default: break
                 }
             } else { onClose() }

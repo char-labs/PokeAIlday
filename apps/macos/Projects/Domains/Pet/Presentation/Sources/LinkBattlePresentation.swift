@@ -53,10 +53,10 @@ enum LinkBattlePresentation {
     /// msg_0197 955, for Run and for leaving the battle screen.
     static var forfeitQuestion: String { L10n.t("기권하시겠습니까?") }
 
-    /// The message box once nothing is left to play: the ending, a command's answer, the wait for the other trainer,
-    /// or nil for the usual "What will {pokemon} do?".
-    static func message(_ session: LinkBattleSession, playback: LinkBattlePlayback, me: String) -> String? {
-        let pages = endingPages(session, me: me)
+    /// The message box once nothing is left to play: the ending (with the Trainer Card line after a first record),
+    /// a command's answer, the wait for the other trainer, or nil for the usual "What will {pokemon} do?".
+    static func message(_ session: LinkBattleSession, playback: LinkBattlePlayback, me: String, firstRecord: Bool = false) -> String? {
+        let pages = endingPages(session, me: me, firstRecord: firstRecord)
         if !pages.isEmpty { return pages[min(playback.page, pages.count - 1)] }
         if let notice = playback.notice { return notice }
         return isWaiting(session) ? communicating : nil

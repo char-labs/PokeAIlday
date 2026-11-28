@@ -237,8 +237,57 @@ struct LinkBattleScreenTests {
         let (gold, lyra) = LinkBattleCenterTests.pair()
         _ = try Self.finishedBattle(gold, lyra)
         let view = PetView(tokenUsageStore: FakeLinkStore(game: gold.game, center: gold.center))
-        #expect(view.linkEndingPages == ["Gold은(는) Lyra에게 이겼다!", "통신대전 횟수와 결과 같은 대전 기록은",
-                                         "트레이너 카드 뒷면에 기록됩니다."])
+        let expected = ["Gold은(는) Lyra에게 이겼다!", "통신대전 횟수와 결과 같은 대전 기록은", "트레이너 카드 뒷면에 기록됩니다."]
+        #expect(view.linkEndingPages == expected)
+        // The message box reads the same pages as Enter steps through (`linkBattleMessage`, then `advance`).
+        #expect(view.linkBattleMessage == expected[0])
+        let session = try #require(gold.center.session)
+        var playback = LinkBattlePlayback()
+        var shown: [String?] = []
+        for _ in expected {
+            shown.append(LinkBattlePresentation.message(session, playback: playback, me: "Gold", firstRecord: gold.center.savedFirstRecord))
+            _ = playback.advance(endingPages: view.linkEndingPages.count)
+        }
+        #expect(shown == expected)
+        // The accepter saved its first record too.
+        #expect(lyra.center.savedFirstRecord)
+        let lyraView = PetView(tokenUsageStore: FakeLinkStore(game: lyra.game, center: lyra.center))
+        #expect(lyraView.linkEndingPages == ["Lyra은(는) Gold에게 졌다!"] + expected.dropFirst())
+    }
+
+    /// The battle list shows the result when the battle screen did not: Enter reads the Trainer Card line there too
+    /// before going back to the list.
+    @Test func theListReadsTheNoticeAfterTheResult() throws {
+        let (gold, lyra) = LinkBattleCenterTests.pair()
+        _ = try Self.finishedBattle(gold, lyra)
+        try #require(gold.center.savedFirstRecord)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let host = NSHostingView(rootView: HGSSLinkBattleScreen(center: gold.center, game: gold.game, onClose: {})
+            .environment(\.hgssAssetBundle, Bundle(for: PairedBattleLink.self)))
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        func image() throws -> Data? {
+            host.layoutSubtreeIfNeeded()
+            let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            return rep.representation(using: .png, properties: [:])
+        }
+        let enter = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                                                   context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+        var pages = [try image()]
+        for _ in 0..<2 {
+            #expect(GameKeyboardRouter.shared.route(enter, in: window))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            #expect(gold.center.session != nil)
+            pages.append(try image())
+        }
+        #expect(Set(pages.compactMap { $0 }).count == 3)
+        #expect(GameKeyboardRouter.shared.route(enter, in: window))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        #expect(gold.center.session == nil)
     }
 
     @Test func theSecondRecordedBattleShowsOnlyTheResult() throws {

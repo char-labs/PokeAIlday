@@ -959,8 +959,17 @@ struct HGSSVisualAuditTests {
                 let line = LinkBattlePresentation.resultPages(outcome, peer: lyra.card, me: "Gold", peerForfeited: false)[0]
                 try render(screen(goldGame, line, .reading), name: "link-battle-result-\(outcome.rawValue)" + suffix, size: size)
             }
-            for (index, line) in LinkBattlePresentation.recordNotice.enumerated() {
-                try render(screen(goldGame, line, .reading), name: "link-battle-record-notice-\(index + 1)" + suffix, size: size)
+            // The first recorded battle, read through the message box as the battle screen does (result, then the
+            // Trainer Card line).
+            let (first, firstPeer) = LinkBattleCenterTests.pair()
+            let finished = try LinkBattleScreenTests.finishedBattle(first, firstPeer)
+            let firstGame = try #require(first.center.engine?.viewerGame)
+            let pageCount = LinkBattlePresentation.endingPages(finished, me: "Gold", firstRecord: first.center.savedFirstRecord).count
+            var reading = LinkBattlePlayback()
+            for index in 0..<pageCount {
+                let line = LinkBattlePresentation.message(finished, playback: reading, me: "Gold", firstRecord: first.center.savedFirstRecord)
+                try render(screen(firstGame, line, .reading), name: "link-battle-record-notice-\(index)" + suffix, size: size)
+                _ = reading.advance(endingPages: pageCount)
             }
             // Seven-character names, the longest a trainer name takes.
             let long = language == .korean ? ("은빛하트골드친", "금빛하트골드친") : ("WWWWWWW", "MMMMMMM")

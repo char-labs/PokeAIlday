@@ -54,7 +54,8 @@ extension PetView {
 
     var linkBattleMessage: String? {
         guard let session = linkBattle?.session else { return nil }
-        return LinkBattlePresentation.message(session, playback: linkPlayback, me: store.game.trainer?.name ?? "")
+        return LinkBattlePresentation.message(session, playback: linkPlayback, me: store.game.trainer?.name ?? "",
+                                              firstRecord: linkBattle?.savedFirstRecord == true)
     }
 
     /// A step or an ending line waits for Enter or a click.
