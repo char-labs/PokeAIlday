@@ -145,7 +145,7 @@ extension PetView {
                         HGSSLevelUpStats(summary: summary, nameplate: benched.map { pokemon in
                             .init(name: PokemonDisplayName.name(of: pokemon), level: step.experienceDisplayLevel ?? pokemon.progression.profile.level,
                                   icon: menuIcon(pokemon.name))
-                        }).padding(.top, 64).padding(.trailing, 8)
+                        }).padding(.top, HGSSLevelUpStats.origin.y)
                             .allowsHitTesting(false)
                     }
                 }

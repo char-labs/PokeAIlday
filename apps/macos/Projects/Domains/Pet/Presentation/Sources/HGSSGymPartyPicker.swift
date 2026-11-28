@@ -41,7 +41,7 @@ struct HGSSGymPartyPicker: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(selectionPrompt)
-                .font(HGSS.font(18)).frame(height: 32)
+                .hgssDialogue(compact: true).frame(height: 32)
             HGSSPartyGrid(maximum: 6) { index in
                 if pokemon.indices.contains(index) {
                     let member = pokemon[index]

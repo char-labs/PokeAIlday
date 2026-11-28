@@ -325,9 +325,9 @@ struct HGSSTradeScreen: View {
 
     private func dialogueBox(_ text: String, buttons: [(String, () -> Void)]) -> some View {
         HStack(alignment: .bottom, spacing: 12) {
-            Text(text).hgssDialogue().hgssFit(lines: 2)
-                .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
-                .padding(.horizontal, 24).padding(.vertical, 12)
+            Text(HGSS.dialogueLines(text)).hgssDialogue(window: true).hgssFit(lines: 2)
+                .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
+                .padding(.horizontal, 24).padding(.vertical, 8)
                 .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
                 .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
             VStack(spacing: HGSS.Metrics.inset) {

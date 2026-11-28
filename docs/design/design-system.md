@@ -60,6 +60,7 @@ PokeAIlday macOS 화면을 새로 만들거나 고칠 때 쓰는 토큰·컴포�
 | `HGSS.text(.secondary)`                                    | Galmuri9 Regular 18pt                  | 수량·가격 같은 보조 숫자                                                       |
 | `hgssDialogue()`                                           | Galmuri11 20pt, 중간 굵기, 줄 간격 4pt | 대화·버튼 글자                                                                 |
 | `hgssDialogue(compact: true)`                              | 같은 모양 18pt                         | 프롬프트 바, 가방 수량                                                         |
+| `hgssDialogue(window: true)` + `HGSS.dialogueLines`        | 같은 모양, 줄 간격 `HGSS.Metrics.dialogueLine`(32pt) | 원작 메시지 창(전투·진화·PC·상점·교환·이름 붙이기·트레이너 설정, 글 영역 높이 64pt). `\n`을 줄 구분 문자로 바꿔 줄 간격을 지킨다 |
 | `HGSS.font(size, bold:)`                                   | Galmuri11 임의 크기                    | 위 역할에 맞지 않는 원작 고정 크기(HP 라벨 등)만                               |
 | `hgssFit(lines:minimumScale:)`                             | 줄 수 제한 후 축소                     | 고정 상자 안 한두 줄 글자. `lineLimit`·`minimumScaleFactor`를 직접 쓰지 않는다 |
 | `HGSS.Fit.gentle` / `HGSS.Fit.standard` / `HGSS.Fit.tight` | 0.8 / 0.7(기본) / 0.6                  | `hgssFit`의 최소 축소 비율                                                     |

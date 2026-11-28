@@ -180,7 +180,7 @@ struct HGSSShopScreen: View {
     /// Dialogue window (2,1) 27×4 with its 8 px frame, covering the money header as in the original.
     private func dialogue(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(message).hgssDialogue(ink: Self.ink)
+            Text(HGSS.dialogueLines(message)).hgssDialogue(ink: Self.ink, window: true)
                 .hgssFit(lines: productDescription == nil ? 2 : 1)
                 .layoutPriority(1)
             if let productDescription {
@@ -189,9 +189,9 @@ struct HGSSShopScreen: View {
             }
         }
             // Leave room for the shell's menu button and keep the original dialogue footprint.
-            .frame(width: 376, height: productDescription == nil ? 56 : 72,
+            .frame(width: 376, height: productDescription == nil ? HGSS.Metrics.dialogueLine * 2 : 72,
                    alignment: productDescription == nil ? .topLeading : .leading)
-            .padding(.horizontal, 24).padding(.vertical, productDescription == nil ? 16 : 8)
+            .padding(.horizontal, 24).padding(.vertical, productDescription == nil ? 12 : 8)
             .background(HGSSFrame().fill(.white))
             .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
             .offset(x: 16, y: 4)

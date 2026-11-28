@@ -64,10 +64,10 @@ struct HGSSTrainerSetupFlow: View {
             }
             .padding(.top, 8).frame(maxHeight: .infinity, alignment: .top)
             HStack(alignment: .bottom, spacing: 12) {
-                Text(failed ? StorageRejection.notSaved.message : Self.line(step, appearance: appearance, name: name))
-                    .hgssDialogue().hgssFit(lines: 2)
-                    .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
-                    .padding(.horizontal, 24).padding(.vertical, 12)
+                Text(HGSS.dialogueLines(failed ? StorageRejection.notSaved.message : Self.line(step, appearance: appearance, name: name)))
+                    .hgssDialogue(window: true).hgssFit(lines: 2)
+                    .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
+                    .padding(.horizontal, 24).padding(.vertical, 8)
                     .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
                     .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
                 if step != .appearance {

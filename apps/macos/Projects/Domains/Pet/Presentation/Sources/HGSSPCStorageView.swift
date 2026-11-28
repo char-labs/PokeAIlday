@@ -441,8 +441,8 @@ struct HGSSPCStorageView: View {
             ZStack(alignment: .topLeading) {
                 artwork("pc-message", width: 512, height: 96, fallback: Self.cream)
                 // The window art is transparent above DS y 9; text starts inside its frame, not at the art's top.
-                Text(prompt).hgssDialogue(ink: Self.text).hgssFit(lines: 2)
-                    .frame(width: 464, height: 56, alignment: .topLeading).offset(x: 24, y: 30)
+                Text(HGSS.dialogueLines(prompt)).hgssDialogue(ink: Self.text, window: true).hgssFit(lines: 2)
+                    .frame(width: 464, height: 64, alignment: .topLeading).offset(x: 24, y: 26)
             }
             .frame(width: 512, height: 96, alignment: .topLeading)
             .offset(y: Self.messageY)

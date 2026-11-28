@@ -27,6 +27,8 @@ enum HGSS {
         static let buttonLabelInset = ds(4)
         /// One step between the parts of a menu row: frame edge, icon, title, badges, frame edge (and the header's icon and title).
         static let menuSpacing = ds(6)
+        /// FONT_SYSTEM advances 16 DS px a line in the original message windows.
+        static let dialogueLine = ds(16)
     }
     enum Lettering { case body, secondary }
     static func text(_ role: Lettering = .body) -> Font {
@@ -86,6 +88,12 @@ extension HGSS {
     }
 }
 
+extension HGSS {
+    /// SwiftUI starts a paragraph at "\n" and does not apply `lineSpacing` there (dialogue lines came out 27 pt
+    /// apart instead of 32). A line separator keeps the lines in one paragraph.
+    static func dialogueLines(_ text: String) -> String { text.replacingOccurrences(of: "\n", with: "\u{2028}") }
+}
+
 extension View {
     /// Text inside a fixed DS box: wrap to at most `lines`, then shrink down to `minimumScale` instead of clipping.
     /// Use this (not raw `lineLimit`/`minimumScaleFactor`) so every screen copes with longer translations the same way.
@@ -100,9 +108,13 @@ extension View {
             .shadow(color: ink.opacity(0.85), radius: 0, x: 0.8)
     }
 
-    func hgssDialogue(ink: Color = HGSS.ink, compact: Bool = false) -> some View {
+    /// `window` spaces the lines like an original message window (`HGSS.Metrics.dialogueLine`); pass the text
+    /// through `HGSS.dialogueLines` so its "\n" breaks get that spacing too.
+    func hgssDialogue(ink: Color = HGSS.ink, compact: Bool = false, window: Bool = false) -> some View {
         hgssMediumText(size: compact ? HGSS.ds(9) : HGSS.ds(10), ink: ink)
-            .multilineTextAlignment(.leading).lineSpacing(HGSS.ds(2))
+            .multilineTextAlignment(.leading)
+            // SwiftUI stacks Galmuri11 lines by ascent plus descent (7/6 of its size), leaving out the font's leading.
+            .lineSpacing(window ? HGSS.Metrics.dialogueLine - HGSS.ds(10) * 7 / 6 : HGSS.ds(2))
     }
 }
 

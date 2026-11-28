@@ -127,12 +127,11 @@ struct StarterBriefcaseView: View {
         VStack(alignment: .leading, spacing: selection.phase == .choosing ? 8 : 3) {
             if selection.phase != .choosing {
                 Text("\(selection.candidate.classification)  \(selection.candidate.name)")
-                    .font(HGSS.font(18))
-                    .foregroundStyle(Color(red: 0.78, green: 0.22, blue: 0.16))
+                    .hgssDialogue(ink: Color(red: 0.78, green: 0.22, blue: 0.16), compact: true)
                     .lineLimit(1)
             }
             Text(failure ?? (selection.phase == .choosing ? L10n.t("어느 포켓몬과 함께할까요?") : L10n.t("이 포켓몬으로 하겠습니까?")))
-                .font(HGSS.font(selection.phase == .choosing ? 24 : 20)).hgssFit(minimumScale: HGSS.Fit.gentle)
+                .hgssDialogue().hgssFit(minimumScale: HGSS.Fit.gentle)
             if selection.phase == .choosing {
                 HStack {
                     Text(L10n.t("← → 선택   Enter 확인")).font(HGSS.text(.secondary))

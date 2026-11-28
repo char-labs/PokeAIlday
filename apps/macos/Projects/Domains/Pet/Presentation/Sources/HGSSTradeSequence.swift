@@ -365,9 +365,9 @@ struct HGSSTradeSequenceView: View {
 
     /// The message window of main BG1: tiles (2, 19) 27×4, i.e. x 16…231, y 152…183.
     private func messageWindow(_ text: String) -> some View {
-        Text(text).hgssDialogue().hgssFit(lines: 2)
-            .frame(width: 416, height: 56, alignment: .topLeading)
-            .padding(.horizontal, 12).padding(.vertical, 6)
+        Text(HGSS.dialogueLines(text)).hgssDialogue(window: true).hgssFit(lines: 2)
+            .frame(width: 416, height: 64, alignment: .topLeading)
+            .padding(.horizontal, 12).padding(.vertical, 2)
             .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
             .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
             .offset(x: 28, y: 300)

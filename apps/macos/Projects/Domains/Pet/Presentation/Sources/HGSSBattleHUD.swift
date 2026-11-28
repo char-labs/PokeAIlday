@@ -193,7 +193,7 @@ struct HGSSBattleMessageBox: View {
                     context.fill(HGSSFrame(radius: 2, insetAmount: 0).path(in: rect), with: .color(color))
                 }
             }
-            Text(text).hgssDialogue().lineLimit(2)
+            Text(HGSS.dialogueLines(text)).hgssDialogue(window: true).lineLimit(2)
                 .frame(width: 440, height: 64, alignment: .topLeading)
                 .offset(x: 24, y: 16)
             if showsContinue {

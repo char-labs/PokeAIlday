@@ -60,6 +60,60 @@ struct BattleLearningVisualTests {
         #expect(ink(bitmaps[0], x: 408..<428, y: 209..<236) != ink(bitmaps[1], x: 408..<428, y: 209..<236))
     }
 
+    /// 2026-11-28 audit against battle_command.c (STATE_GET_EXP_LEVEL_UP_SUMMARY_*): a 14×12-tile window
+    /// (112×96 DS px) inside DrawFrameAndWindow1's 8 px frame, FONT_SYSTEM rows every 16 px, stat names at x 0,
+    /// "+N" at x 80, totals right-aligned in x 72–108. The stat names had a thinner face than the battle dialogue.
+    @Test func levelUpStatsUseTheOriginalWindowAndTheDialogueFace() throws {
+        let bundle = Bundle(for: LearningVisualResources.self)
+        for font in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
+            let url = try #require(bundle.url(forResource: font, withExtension: "ttf"))
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        var pokemon = GamePokemon(species: "Bulbasaur", level: 7)
+        var random = LocalBattleRandom(state: 1)
+        pokemon.refreshLocalStats(random: &random)
+        func render<V: View>(_ view: V) throws -> CGImage {
+            let renderer = ImageRenderer(content: view.environment(\.colorScheme, .light))
+            renderer.scale = 1
+            return try #require(renderer.cgImage)
+        }
+        let increases = try render(HGSSLevelUpStats(summary: LocalBattleLevelUp(pokemon: pokemon, level: 7, showsTotals: false)))
+        let totals = try render(HGSSLevelUpStats(summary: LocalBattleLevelUp(pokemon: pokemon, level: 7, showsTotals: true)))
+        #expect(increases.width == 256 && increases.height == 224)
+        let dark: (NSColor) -> Bool = { $0.alphaComponent > 0.5 && $0.redComponent < 0.5 && $0.greenComponent < 0.5 }
+        // First row: 16 pt frame + 32 pt row.
+        let rows = 16..<48
+        let plus = PixelMeasure(increases).columns(inRows: rows, where: dark).filter { $0 >= 16 + 100 && $0 < 240 }
+        #expect(abs((plus.first ?? 0) - (16 + 160)) <= 1)
+        let total = PixelMeasure(totals).columns(inRows: rows, where: dark).filter { $0 >= 16 + 100 && $0 < 240 }
+        #expect(abs((total.last ?? 0) - (16 + 216 - 1)) <= 2)
+        // The stat name is drawn exactly like dialogue text at the same place.
+        let reference = try render(Text("HP").hgssDialogue().padding(.leading, 16).padding(.top, 16)
+            .frame(width: 256, height: 224, alignment: .topLeading).background(.white))
+        func ink(_ image: CGImage) -> Int {
+            let measure = PixelMeasure(image)
+            return rows.reduce(0) { sum, y in sum + (16..<116).filter { x in measure.color(x: x, y: y).map(dark) ?? false }.count }
+        }
+        #expect(ink(increases) == ink(reference))
+    }
+
+    /// FONT_SYSTEM advances 16 DS px a line (32 pt); the dialogue lines were 30 pt apart.
+    @Test func dialogueLinesAdvanceSixteenOriginalPixels() throws {
+        let bundle = Bundle(for: LearningVisualResources.self)
+        for font in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
+            let url = try #require(bundle.url(forResource: font, withExtension: "ttf"))
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        let renderer = ImageRenderer(content: HGSSBattleMessageBox(text: "가\n가").environment(\.colorScheme, .light))
+        renderer.scale = 1
+        let measure = PixelMeasure(try #require(renderer.cgImage))
+        let rows = measure.rows(inColumns: 24..<60) { $0.redComponent < 0.5 && $0.greenComponent < 0.5 }.filter { (12..<84).contains($0) }
+        // The top row of each line: the first ink row after a blank one.
+        let tops = rows.enumerated().filter { $0.offset == 0 || rows[$0.offset - 1] != $0.element - 1 }.map(\.element)
+        #expect(tops.count == 2)
+        #expect(tops.count == 2 && tops[1] - tops[0] == 32, "\(tops)")
+    }
+
     @Test func detailPaneOutsidePixelsRemainTransparent() throws {
         let bundle = Bundle(for: LearningVisualResources.self)
         let url = try #require(bundle.url(forResource: "summary-move-details", withExtension: "png"))
@@ -96,11 +150,11 @@ struct BattleLearningVisualTests {
                 flow: MoveLearningFlow(phase: .replacement, selectedSlot: 2)))),
             ("stat-increases", AnyView(scene.overlay(alignment: .topTrailing) {
                 HGSSLevelUpStats(summary: LocalBattleLevelUp(pokemon: pokemon, level: 7, showsTotals: false))
-                    .padding(.top, 64).padding(.trailing, 8)
+                    .padding(.top, HGSSLevelUpStats.origin.y)
             })),
             ("stat-totals", AnyView(scene.overlay(alignment: .topTrailing) {
                 HGSSLevelUpStats(summary: LocalBattleLevelUp(pokemon: pokemon, level: 7, showsTotals: true))
-                    .padding(.top, 64).padding(.trailing, 8)
+                    .padding(.top, HGSSLevelUpStats.origin.y)
             })),
             ("learn-invitation", AnyView(scene.overlay {
                 MoveLearningPanel(pokemon: pokemon, move: move, onLearn: { _, _ in }, onLater: {}, inBattle: true)
