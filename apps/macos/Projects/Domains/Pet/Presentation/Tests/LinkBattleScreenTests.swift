@@ -115,7 +115,9 @@ struct LinkBattleScreenTests {
     /// Gold asked to forfeit while waiting for Lyra; her choice resolves the turn. Its lines must not play under the
     /// question, so the question closes and the turn plays.
     @Test func theOtherTrainersChoiceClosesTheForfeitQuestion() throws {
-        let (gold, lyra) = try Self.battling()
+        // Gold brings a second Pokémon: each session draws a random seed, and a critical hit can knock out a lone
+        // Charizard in the first turn, which would end the battle before the step this test checks.
+        let (gold, lyra) = try Self.battling(gold: [("Charizard", 50), ("Venusaur", 50)])
         var playback = LinkBattlePlayback()
         playback.sync(pending: gold.center.pendingSteps, phase: .battling)
         while !playback.steps.isEmpty { _ = playback.advance(endingPages: 0) }
@@ -184,7 +186,9 @@ struct LinkBattleScreenTests {
     }
 
     @Test func disconnectStopsPlaybackAndShowsTheNotice() throws {
-        let (gold, lyra) = try Self.battling()
+        // Gold brings a second Pokémon: each session draws a random seed, and a critical hit can knock out a lone
+        // Charizard in the first turn, which would end the battle before the step this test checks.
+        let (gold, lyra) = try Self.battling(gold: [("Charizard", 50), ("Venusaur", 50)])
         var playback = LinkBattlePlayback()
         gold.center.choose(.move(slot: 0)); lyra.center.choose(.move(slot: 0))
         PairedBattleLink.flush()
