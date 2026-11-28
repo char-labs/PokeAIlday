@@ -889,8 +889,10 @@ struct HGSSVisualAuditTests {
             gold.link.onPeers?([gold.card, longest, newcomer, other, lyra.card])
             try render(screen(gold), name: "link-battle-list" + suffix)
             try render(screen(gold, picking: .level(lyra.card)), name: "link-battle-level" + suffix)
-            // One Pokémon: 3vs3 and 6vs6 are dimmed.
-            try render(screen(alone, picking: .size(lyra.card, .flat)), name: "link-battle-size" + suffix)
+            // One Pokémon: 3vs3 and 6vs6 are dimmed and the cursor starts on Free, over a list with trainers.
+            alone.link.peerVersions = gold.link.peerVersions
+            alone.link.onPeers?([alone.card, longest, newcomer, other])
+            try render(screen(alone, picking: .size(newcomer, .flat)), name: "link-battle-size" + suffix)
             try render(screen(gold, pages: [HGSSLinkBattleScreen.explanation.last!]), name: "link-battle-explanation" + suffix)
             try render(screen(gold, pages: [LinkBattleCenter.partyNeeded(.three)]), name: "link-battle-party-needed" + suffix)
             gold.link.onPeers?([lyra.card])
@@ -898,7 +900,15 @@ struct HGSSVisualAuditTests {
             PairedBattleLink.flush()
             try render(screen(gold), name: "link-battle-requesting" + suffix)
             try render(screen(lyra), name: "link-battle-incoming" + suffix)
+            lyra.center.answer(false)
+            PairedBattleLink.flush()
+            #expect(gold.center.session?.phase == .ended(.declined))
+            try render(screen(gold), name: "link-battle-declined" + suffix)
             gold.center.close(); lyra.center.close()
+            let battling = LinkBattleCenterTests.Player("Gold", party: [("Squirtle", 5)])
+            battling.game.performLocalCommand(.startGym(.boulder), seed: 1)
+            #expect(battling.game.linkBattleBlocker == .battleInProgress)
+            try render(screen(battling), name: "link-battle-blocked" + suffix)
         }
     }
 

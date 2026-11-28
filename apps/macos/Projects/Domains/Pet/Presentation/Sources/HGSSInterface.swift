@@ -132,9 +132,12 @@ extension EnvironmentValues {
 struct HGSSButtonStyle: ButtonStyle {
     var selected = false
     var minimumHeight = HGSS.Metrics.buttonHeight
+    /// Drawn like a disabled button but still pressable (it explains why it cannot be used); the cursor shows as a coral edge.
+    var dimmed = false
     @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let isEnabled = isEnabled && !dimmed
+        return configuration.label
             .hgssDialogue(ink: isEnabled ? .white : HGSS.ink)
             .hgssFit()
             .padding(.horizontal, 8).padding(.vertical, 5)
@@ -147,6 +150,7 @@ struct HGSSButtonStyle: ButtonStyle {
             }
             .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
             .overlay { HGSSFrame().stroke(.white.opacity(0.65), lineWidth: 1).padding(3) }
+            .overlay { if dimmed && selected { HGSSFrame().stroke(HGSS.coral, lineWidth: 4) } }
             .offset(y: configuration.isPressed ? 2 : 0)
     }
 }

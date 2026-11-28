@@ -38,6 +38,8 @@ public final class LinkBattleCenter {
     @ObservationIgnored private var asking: UUID?
     /// Battles already asked about since `open()`: one whose answer could not be saved is not asked again in a loop.
     @ObservationIgnored private var asked: Set<UUID> = []
+    /// Battles this side let the other trainer ask about first (it has the larger trainer ID).
+    @ObservationIgnored private var waited: Set<UUID> = []
     /// The battle whose result is saved here; `peerRecorded` confirms it only after that.
     @ObservationIgnored private var savedHere: UUID?
     @ObservationIgnored private var confirmed: UUID?
@@ -68,7 +70,7 @@ public final class LinkBattleCenter {
         link.onDisconnect = { [weak self] in self?.peerDisconnected() }
         link.onStatus = { [weak self] in self?.status = $0 }
         isOpen = true
-        asked = []
+        asked = []; waited = []
         link.start(as: me)
     }
 
@@ -94,7 +96,10 @@ public final class LinkBattleCenter {
         let current = game()
         guard isOpen, session == nil, current.linkBattleBlocker == nil, !current.isBlocked(peer.id), versionMatches(peer),
               size.allowsParty(count: current.pokemon.count), let me = current.tradeTrainer, peer.id != me.id else { return }
-        if asking != nil { asking = nil; link.disconnect() }
+        // Drop whatever connection is held (a reconciliation, or the one a declined request came in on):
+        // the request must go to this peer, not over an older connection.
+        asking = nil
+        link.disconnect()
         notice = nil
         let started = LinkBattleSession(requesting: peer, as: me, rule: rule, size: size, appVersion: appVersion)
         session = started
@@ -165,9 +170,13 @@ public final class LinkBattleCenter {
 
     private func receive(_ message: BattleLinkMessage) {
         switch message {
-        case .battleOutcome(_, nil):
+        case .battleOutcome(let id, nil):
             // Asked from the list, outside any session: answer from the save and let them hang up.
             if let answer = LinkBattleSession.answer(message, in: game()) { link.send(answer) }
+            // They only ask about a battle they saved; if it waits here too, both sides have it.
+            if game().unconfirmedLinkBattles.contains(where: { $0.id == id }) {
+                _ = apply("link-battle-confirm") { $0.confirmLinkBattle(id) }
+            }
             return
         case .battleOutcome(let id, let recorded?):
             guard asking == id else { return }
@@ -224,7 +233,8 @@ public final class LinkBattleCenter {
     /// confirm it once both sides saved, block a trainer whose party was refused, and tell a hidden panel.
     private func settle(after before: LinkBattleSession?) {
         guard let current = session else { return }
-        if current.phase != .requesting, current.phase != .incoming { cancelTimer() }
+        // Only a step forward ends a wait; later lines (the other side's `recorded`) leave the idle timer running.
+        if current.phase != before?.phase, current.phase != .requesting, current.phase != .incoming { cancelTimer() }
         if let engine = current.engine, before?.engine == nil { pendingSteps = engine.startSteps }
         else if current.lastSteps != before?.lastSteps, !current.lastSteps.isEmpty { pendingSteps = current.lastSteps }
         if let result = current.resultToSave {
@@ -242,8 +252,9 @@ public final class LinkBattleCenter {
         if isHidden, current.phase != before?.phase, let text = attention(for: current, after: before) {
             onAttention?(current.peer, text)
         }
-        if isHidden, case .ended = current.phase, current.phase != before?.phase {
-            if before?.phase == .incoming { dismissEnding() } else { setIdleTimer() }
+        // With nothing left to play (ended, or a result already shown), a hidden panel stops announcing in time.
+        if isHidden, !hasLiveSession, current.phase != before?.phase {
+            if case .ended = current.phase, before?.phase == .incoming { dismissEnding() } else { setIdleTimer() }
         }
     }
 
@@ -276,13 +287,28 @@ public final class LinkBattleCenter {
     private func askAboutUnconfirmedBattle() {
         guard isOpen, !isHidden, session == nil, asking == nil else { return }
         let current = game()
-        guard let entry = current.unconfirmedLinkBattles.first(where: { entry in
+        guard let me = current.tradeTrainer,
+              let entry = current.unconfirmedLinkBattles.first(where: { entry in
                   !asked.contains(entry.id) && nearby.contains { $0.id == entry.peer } }),
               let peer = nearby.first(where: { $0.id == entry.peer }) else { return }
+        // Both apps may hold the same battle and see each other at once: the smaller trainer ID asks first,
+        // the other waits a moment and is usually answered (and confirmed) by the question it receives.
+        if peer.id.uuidString < me.id.uuidString, !waited.contains(entry.id) {
+            waited.insert(entry.id)
+            schedule(after: timing.reconcileWait) { $0.askAboutUnconfirmedBattle() }
+            return
+        }
         asking = entry.id
         asked.insert(entry.id)
         link.connect(to: peer)
         link.send(.battleOutcome(entry.id, recorded: nil))
+        // An unanswered question gives up, so the list is not held by a silent connection.
+        schedule(after: timing.reconcileAnswer) { center in
+            guard center.asking == entry.id else { return }
+            center.asking = nil
+            center.link.disconnect()
+            center.askAboutUnconfirmedBattle()
+        }
     }
 
     // MARK: Waits

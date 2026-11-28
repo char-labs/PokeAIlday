@@ -5,7 +5,8 @@ import SwiftUI
 import Testing
 @testable import PetPresentation
 
-/// Two battle links wired to each other in memory, so a whole nearby battle runs without a network.
+/// Battle links wired to each other in memory, so a whole nearby battle runs without a network.
+/// Like the Bonjour link, a link holds one connection at a time: `connect` while one is held keeps the old one.
 @MainActor
 final class PairedBattleLink: BattleLink {
     var onPeers: (([TradeTrainer]) -> Void)?
@@ -19,20 +20,29 @@ final class PairedBattleLink: BattleLink {
     var drops: (BattleLinkMessage) -> Bool = { _ in false }
     private(set) var sent: [BattleLinkMessage] = []
     weak var other: PairedBattleLink?
+    /// More trainers on the same network.
+    var neighbours: [PairedBattleLink] = []
     private(set) var trainer: TradeTrainer?
-    private var connected = false
+    private weak var connection: PairedBattleLink?
+    var isConnected: Bool { connection != nil }
+
+    private var everyone: [PairedBattleLink] { ([other].compactMap { $0 } + neighbours).filter { $0.trainer != nil } }
 
     func start(as trainer: TradeTrainer) {
         self.trainer = trainer
-        announce(); other?.announce()
+        announce(); for link in everyone { link.announce() }
     }
-    func stop() { disconnect(); trainer = nil; other?.announce() }
-    func connect(to peer: TradeTrainer) { connected = true; other?.connected = true }
+    func stop() { disconnect(); let others = everyone; trainer = nil; for link in others { link.announce() } }
+    func connect(to peer: TradeTrainer) {
+        guard connection == nil, let link = everyone.first(where: { $0.trainer?.id == peer.id }) else { return }
+        connection = link
+        if link.connection == nil { link.connection = self }
+    }
     func send(_ message: BattleLinkMessage) {
         sent.append(message)
-        guard connected, !drops(message), let other else { return }
+        guard let connection, !drops(message) else { return }
         // Lines wait for `flush()`: they arrive in order and never inside the sender's own call, as over a socket.
-        Self.queue.append((other, message))
+        Self.queue.append((connection, message))
     }
     private static var queue: [(PairedBattleLink, BattleLinkMessage)] = []
 
@@ -44,13 +54,14 @@ final class PairedBattleLink: BattleLink {
         }
     }
     func disconnect() {
-        guard connected else { return }
-        connected = false
-        if other?.connected == true { other?.connected = false; other?.onDisconnect?() }
+        guard let link = connection else { return }
+        connection = nil
+        if link.connection === self { link.connection = nil; link.onDisconnect?() }
     }
     func announce() {
-        if let other, let trainer = other.trainer { peerVersions = [trainer.id: other.version] } else { peerVersions = [:] }
-        onPeers?([other?.trainer].compactMap { $0 })
+        let others = everyone
+        peerVersions = Dictionary(uniqueKeysWithValues: others.compactMap { link in link.trainer.map { ($0.id, link.version) } })
+        onPeers?(others.compactMap(\.trainer))
     }
 }
 
@@ -192,8 +203,29 @@ struct LinkBattleCenterTests {
         #expect(gold.link.sent.contains { if case .accept = $0 { true } else { false } })
     }
 
-    @Test func anUnconfirmedBattleIsRetractedWhenThePeerDidNotRecordIt() throws {
+    static var quickReconcile: TradeCenter.Timing {
+        var timing = TradeCenter.Timing()
+        timing.reconcileWait = .milliseconds(50); timing.reconcileAnswer = .milliseconds(150); timing.hiddenIdle = .milliseconds(100)
+        return timing
+    }
+
+    /// Lets the waiting side's turn come and delivers what it sends.
+    /// Lines keep arriving while the timers run, as over a socket.
+    static func settleReconciliation() async throws {
+        for _ in 0..<20 {
+            PairedBattleLink.flush()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        PairedBattleLink.flush()
+    }
+
+    static func questions(_ link: PairedBattleLink) -> Int {
+        link.sent.filter { if case .battleOutcome(_, nil) = $0 { true } else { false } }.count
+    }
+
+    @Test func anUnconfirmedBattleIsRetractedWhenThePeerDidNotRecordIt() async throws {
         let gold = Player("Gold", party: [("Charizard", 90)]), lyra = Player("Lyra", party: [("Caterpie", 2)])
+        gold.timing = Self.quickReconcile; lyra.timing = Self.quickReconcile
         let battle = UUID()
         gold.game.recordLinkBattle(id: battle, peer: lyra.card, outcome: .win, at: Date())
         let kept = UUID()
@@ -203,7 +235,7 @@ struct LinkBattleCenterTests {
         lyra.center.open()
         PairedBattleLink.flush()
         gold.center.open()
-        PairedBattleLink.flush()
+        try await Self.settleReconciliation()
         // Both were asked about on sight, without a request: one is confirmed, the other taken back.
         #expect(gold.game.unconfirmedLinkBattles.isEmpty)
         #expect(gold.game.linkBattleRecords[lyra.card.id]?.wins == 1)
@@ -257,11 +289,17 @@ struct LinkBattleCenterTests {
             return rep.cgImage?.cropping(to: CGRect(x: 0, y: 280 * scale, width: 512 * scale, height: 104 * scale))
                 .flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
         }
-        // Enter on 3vs3 (the first option, dimmed) shows the original line instead of asking.
+        // The window opens on Free (the first size two Pokémon can enter); Up twice reaches the dimmed 3vs3,
+        // and Enter there shows the original line instead of asking.
         let (window, host) = hosted(.size(lyra.card, .single))
-        let enter = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
-                                                  context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
-        #expect(GameKeyboardRouter.shared.route(enter, in: window))
+        func key(_ code: UInt16, _ character: String) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                                          context: nil, characters: character, charactersIgnoringModifiers: character, isARepeat: false, keyCode: code))
+        }
+        let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
+        #expect(GameKeyboardRouter.shared.route(try key(126, up), in: window))
+        #expect(GameKeyboardRouter.shared.route(try key(126, up), in: window))
+        #expect(GameKeyboardRouter.shared.route(try key(36, "\r"), in: window))
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         let (expectedWindow, expected) = hosted(nil, pages: [LinkBattleCenter.partyNeeded(.three)])
         let (unchangedWindow, unchanged) = hosted(.size(lyra.card, .single))
@@ -272,5 +310,79 @@ struct LinkBattleCenterTests {
         PairedBattleLink.flush()
         #expect(gold.center.session == nil)
         window.close(); expectedWindow.close(); unchangedWindow.close()
+    }
+
+    @Test func aDeclinedRequestDoesNotHoldTheNextOne() throws {
+        let (gold, lyra) = Self.pair()
+        let kris = Player("Kris", party: [("Pikachu", 30)], seed: 5)
+        lyra.link.neighbours = [kris.link]; kris.link.neighbours = [lyra.link]
+        kris.center.open()
+        PairedBattleLink.flush()
+        gold.center.request(lyra.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        lyra.center.answer(false)
+        PairedBattleLink.flush()
+        // Lyra still holds the connection Gold's request came in on; her own request must reach Kris anyway.
+        lyra.center.request(kris.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        #expect(kris.center.session?.phase == .incoming && kris.center.session?.peer.name == "Lyra")
+        #expect(lyra.center.session?.phase == .requesting)
+    }
+
+    @Test func bothSidesHoldingTheSameBattleConfirmItWithOneQuestion() async throws {
+        let gold = Player("Gold", party: [("Charizard", 90)]), lyra = Player("Lyra", party: [("Caterpie", 2)])
+        gold.timing = Self.quickReconcile; lyra.timing = Self.quickReconcile
+        let battle = UUID()
+        gold.game.recordLinkBattle(id: battle, peer: lyra.card, outcome: .win, at: Date())
+        lyra.game.recordLinkBattle(id: battle, peer: gold.card, outcome: .loss, at: Date())
+        gold.link.other = lyra.link; lyra.link.other = gold.link
+        gold.center.open(); lyra.center.open()
+        try await Self.settleReconciliation()
+        #expect(gold.game.unconfirmedLinkBattles.isEmpty && lyra.game.unconfirmedLinkBattles.isEmpty)
+        #expect(Self.questions(gold.link) + Self.questions(lyra.link) == 1)
+        #expect(gold.game.linkBattleRecords[lyra.card.id]?.wins == 1 && lyra.game.linkBattleRecords[gold.card.id]?.losses == 1)
+    }
+
+    @Test func aBattleWhoseAnswerCannotBeSavedIsAskedOnce() async throws {
+        let gold = Player("Gold", party: [("Charizard", 90)]), lyra = Player("Lyra", party: [("Caterpie", 2)])
+        gold.timing = Self.quickReconcile; lyra.timing = Self.quickReconcile
+        gold.game.recordLinkBattle(id: UUID(), peer: lyra.card, outcome: .win, at: Date())
+        gold.savesFail = true
+        gold.link.other = lyra.link; lyra.link.other = gold.link
+        lyra.center.open(); gold.center.open()
+        try await Self.settleReconciliation()
+        try await Self.settleReconciliation()
+        #expect(Self.questions(gold.link) == 1)
+        #expect(gold.game.unconfirmedLinkBattles.count == 1)
+    }
+
+    @Test func anUnansweredQuestionHangsUp() async throws {
+        let gold = Player("Gold", party: [("Charizard", 90)]), lyra = Player("Lyra", party: [("Caterpie", 2)])
+        gold.timing = Self.quickReconcile; lyra.timing = Self.quickReconcile
+        gold.game.recordLinkBattle(id: UUID(), peer: lyra.card, outcome: .win, at: Date())
+        lyra.link.drops = { if case .battleOutcome = $0 { true } else { false } }
+        gold.link.other = lyra.link; lyra.link.other = gold.link
+        lyra.center.open(); gold.center.open()
+        try await Self.settleReconciliation()
+        try await Self.settleReconciliation()
+        #expect(Self.questions(gold.link) == 1)
+        #expect(!gold.link.isConnected && !lyra.link.isConnected)
+        #expect(gold.game.unconfirmedLinkBattles.count == 1)
+    }
+
+    @Test func aHiddenFinishedBattleStopsAdvertisingInTime() async throws {
+        let (gold, lyra) = Self.pair(timing: Self.quickReconcile)
+        gold.center.request(lyra.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        lyra.center.answer(true)
+        PairedBattleLink.flush()
+        gold.center.enter(gold.game.pokemon); lyra.center.enter(lyra.game.pokemon)
+        PairedBattleLink.flush()
+        gold.center.setHidden(true)
+        Self.play(gold, lyra)
+        #expect(outcome(gold) == .win && gold.center.isOpen)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(!gold.center.isOpen)
+        #expect(gold.game.linkBattleRecords[lyra.card.id]?.wins == 1)
     }
 }

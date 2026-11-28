@@ -24,6 +24,10 @@ public final class TradeCenter {
         public var commit: Duration = .seconds(5)
         /// Advertising with the panel hidden and no session.
         public var hiddenIdle: Duration = .seconds(600)
+        /// A nearby battle's question about an unconfirmed result, before giving up on the answer.
+        public var reconcileAnswer: Duration = .seconds(10)
+        /// How long the trainer with the larger ID lets the other ask first about the same battle.
+        public var reconcileWait: Duration = .seconds(2)
         public init() {}
     }
 

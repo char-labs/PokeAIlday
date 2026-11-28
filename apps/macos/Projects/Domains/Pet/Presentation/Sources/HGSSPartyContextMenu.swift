@@ -43,6 +43,8 @@ struct HGSSContextMenuWindow: View {
     let titles: [String]
     let selectedIndex: Int
     var isEnabled: (Int) -> Bool = { _ in true }
+    /// Options shown as unavailable that can still be picked, to say why.
+    var isDimmed: (Int) -> Bool = { _ in false }
     var width = HGSS.ds(88)
     let accessibilityLabel: String
     let onSelect: (Int) -> Void
@@ -51,7 +53,8 @@ struct HGSSContextMenuWindow: View {
         VStack(spacing: HGSS.Metrics.inset) {
             ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
                 Button { onSelect(index) } label: { Text(title).frame(maxWidth: .infinity) }
-                    .buttonStyle(HGSSButtonStyle(selected: index == selectedIndex, minimumHeight: HGSS.Metrics.menuButtonHeight))
+                    .buttonStyle(HGSSButtonStyle(selected: index == selectedIndex, minimumHeight: HGSS.Metrics.menuButtonHeight,
+                                                 dimmed: isDimmed(index)))
                     .disabled(!isEnabled(index))
                     .accessibilityAddTraits(index == selectedIndex ? .isSelected : [])
             }

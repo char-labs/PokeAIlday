@@ -21,11 +21,17 @@ struct HGSSLinkBattleScreen: View {
     @State private var picking: Picking?
     /// Dialogue pages the player reads through before going back to `picking` (or the list).
     @State private var pages: [String] = []
+    /// The trainer last picked from the list; it stays marked while the windows ask about the battle.
+    @State private var chosen: TradeTrainer?
 
     init(center: LinkBattleCenter, game: TrainerGame, isPanelVisible: @escaping () -> Bool = { true },
          onClose: @escaping () -> Void, picking: Picking? = nil, pages: [String] = []) {
         self.center = center; self.game = game; self.isPanelVisible = isPanelVisible; self.onClose = onClose
         _picking = State(initialValue: picking); _pages = State(initialValue: pages)
+        // As `pick` does: the size window starts on the first size the party can enter.
+        if case .size = picking {
+            _cursor = State(initialValue: [LinkBattleSize.three, .six, .free].firstIndex { $0.allowsParty(count: game.pokemon.count) } ?? 0)
+        }
     }
 
     private var session: LinkBattleSession? { center.session }
@@ -167,19 +173,21 @@ struct HGSSLinkBattleScreen: View {
                                     record: Self.totalsText(wins: totals.wins, losses: totals.losses, draws: totals.draws))
                     .frame(width: 496).offset(x: 8, y: 36)
             }
-            label(!center.peers.isEmpty ? L10n.t("근처 트레이너") : center.status == .searching ? L10n.t("근처 트레이너를 찾고 있어요…") : "")
-                .offset(x: 12, y: 104)
-            ForEach(Array(shown.enumerated()), id: \.element.id) { index, peer in
+            // An empty list says so once, in its own box below.
+            if !center.peers.isEmpty { label(L10n.t("근처 트레이너")).offset(x: 12, y: 104) }
+            ForEach(rowSlots, id: \.index) { slot, index in
+                let peer = shown[index]
                 let matches = center.versionMatches(peer)
                 Button { choose(peer) } label: {
-                    HGSSTradeTrainerRow(trainer: peer, selected: picking == nil && pages.isEmpty && cursor == index,
+                    HGSSTradeTrainerRow(trainer: peer, selected: isAsking ? peer.id == focusedPeer?.id : cursor == index,
                                         record: matches ? Self.recordText(game.linkBattleRecords[peer.id]) : L10n.t("버전 다름"),
                                         dimmed: !matches)
                         .frame(width: 496)
                 }
                 .buttonStyle(.plain)
-                .onHover { if $0, picking == nil { cursor = index } }
-                .offset(x: 8, y: CGFloat(126 + 68 * index))
+                .disabled(isAsking)
+                .onHover { if $0, !isAsking { cursor = index } }
+                .offset(x: 8, y: CGFloat(126 + 68 * slot))
             }
             if center.peers.isEmpty {
                 Text(Self.emptyText(for: center.status))
@@ -190,7 +198,7 @@ struct HGSSLinkBattleScreen: View {
                     .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
                     .offset(x: 16, y: 150)
             }
-            if picking == nil, pages.isEmpty {
+            if !isAsking {
                 strip(text: center.notice ?? (center.peers.count > shown.count
                         ? L10n.t("대전할 트레이너를 골라 주세요. (외 {count}명)", ["count": "\(center.peers.count - shown.count)"])
                         : center.peers.isEmpty ? "" : L10n.t("대전할 트레이너를 골라 주세요.")),
@@ -212,9 +220,29 @@ struct HGSSLinkBattleScreen: View {
     }
 
     private func choose(_ peer: TradeTrainer) {
-        cursor = 0
-        if center.versionMatches(peer) { picking = .level(peer) }
-        else { pages = [L10n.t("대전하려면 두 Mac 모두 같은 버전으로 업데이트해 주세요.")] }
+        chosen = peer
+        if center.versionMatches(peer) { pick(.level(peer)) }
+        else { cursor = 0; pages = [L10n.t("대전하려면 두 Mac 모두 같은 버전으로 업데이트해 주세요.")] }
+    }
+
+    /// A window or a message box is open over the list.
+    private var isAsking: Bool { picking != nil || !pages.isEmpty }
+
+    private var focusedPeer: TradeTrainer? {
+        switch picking {
+        case .level(let peer)?, .size(let peer, _)?: peer
+        case nil: chosen
+        }
+    }
+
+    /// Which list row sits in which slot. With a box open it covers the third slot, so two rows show,
+    /// keeping the chosen trainer in view.
+    private var rowSlots: [(slot: Int, index: Int)] {
+        let shown = shownPeers
+        guard isAsking, shown.count > 2 else { return shown.indices.map { ($0, $0) } }
+        let focus = shown.firstIndex { $0.id == focusedPeer?.id } ?? 0
+        let start = max(0, focus - 1)
+        return [(0, start), (1, start + 1)]
     }
 
     // MARK: Rule windows
@@ -243,7 +271,11 @@ struct HGSSLinkBattleScreen: View {
         }
     }
 
-    private func pick(_ next: Picking?) { picking = next; cursor = 0 }
+    /// Opens a window with the cursor on its first option that can be chosen.
+    private func pick(_ next: Picking?) {
+        picking = next
+        cursor = next.flatMap { options($0).firstIndex { !$0.dimmed } } ?? 0
+    }
 
     /// The field list window at the right above the dialogue box, as at the Colosseum counter.
     private func ruleWindow(_ picking: Picking) -> some View {
@@ -251,7 +283,7 @@ struct HGSSLinkBattleScreen: View {
         let question: String = if case .level = picking { L10n.t("어떤 배틀 모드로 하겠습니까?") } else { L10n.t("몇 마리로 배틀하겠습니까?") }
         return ZStack(alignment: .topLeading) {
             HGSSContextMenuWindow(titles: options.map(\.title), selectedIndex: cursor,
-                                  isEnabled: { !options[$0].dimmed }, width: HGSS.ds(84),
+                                  isDimmed: { options[$0].dimmed }, width: HGSS.ds(84),
                                   accessibilityLabel: question) { options[$0].action() }
                 .frame(width: 512, height: 280, alignment: .bottomTrailing)
                 .padding(.trailing, 12)
