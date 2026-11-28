@@ -342,3 +342,10 @@
 ## 확인 기록
 
 (Task 8·10에서 찾은 원작 멤버 번호, 좌표, 배경, 가방 문구, 한국어 대조 근거를 여기에 적는다.)
+
+**Task 8 (2026-11-28, pret/pokeheartgold `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`)**
+
+- 주인공 정면 그림: `files/a/0/5/8`(SHA-256 `f3d726e4…640fdb`)에서 트레이너 종류 0(`TRAINERCLASS_PKMN_TRAINER_ETHAN`) 멤버 0~4, 종류 1(`…_LYRA`) 멤버 5~9(종류 × 5: NCGR, NCLR, NCER, NANR, NCBR). 각각 80×80 셀 하나, 시퀀스 하나. 매니페스트 `leaders`의 `link-trainer-male`·`link-trainer-female`, 그림 `link-trainer-male-0`·`link-trainer-female-0`. 원작 통신대전은 상대의 유니온룸 모습 종류(`battle_setup.c` 378~382행 `GetUnionRoomAvatarAttrBySprite`)를 쓰지만, 이 앱의 모습은 남·여 둘뿐이라 스펙대로 주인공 그림을 쓴다. 관장 그림과 달리 등장 시퀀스 1이 없다(시퀀스 0만).
+- 카드 뒷면 LINK BATTLES: `asm/overlay_trainer_card_main.s` 창 9(0부터 센 창 표 9번 `07 02 08 1C 02`: 타일 x2·y8, 28×2 타일 → DS x16·y64, 폭 224). `ov51_021E7208`이 라벨 `msg_0727` 9를 창 x0, "W"(23)를 x112, 승(`+0x3C`)을 오른쪽 끝 x160, "L"(24)을 x176, 패(`+0x40`)를 오른쪽 끝 x224에 4자리로 찍는다. 승·패는 `sub_020693AC`에서 9999로 자르고 지역+Wi-Fi 합(`GAME_STAT` 22+27, 23+28). 무승부 칸은 없다. 앱 좌표: 기존 뒷면 줄처럼 y = 64+1 = 65, 라벨은 뒷면 라벨 열 x22, 나머지는 뒷면 값 열과 같은 +2 이동 → "승/W" x130, 승 오른쪽 x178, "패/L" x194, 패 오른쪽 x242.
+- 콜로세움 배경: `battle_setup.c` `sub_020520B0`(통신대전 준비, 325행) `BATTLE_BG_BUILDING_1`(6), `TERRAIN_BUILDING`. 이미 추출한 `HGSSBattlefieldArtwork/battlefield-building-0`(char 9, palette 194, 그린 전투에서 사용)과 같은 배경이므로 새로 추출하지 않는다. 일반 배경 대체 없음.
+- 가방 문구: `battle_controller_player.c` 408~409행, 배틀 종류에 `BATTLE_TYPE_LINK | BATTLE_TYPE_FRONTIER`가 있으면 `msg_0197` 593 "Items can't be used here."를 띄운다(확인).

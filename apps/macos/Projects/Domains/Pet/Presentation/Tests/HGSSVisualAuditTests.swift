@@ -821,6 +821,28 @@ struct HGSSVisualAuditTests {
         #expect(HGSSTrainerSetupFlow.line(.confirmName, appearance: .male, name: "하나") == "너의 이름은 하나구나?")
     }
 
+    /// Nearby battle (spec 2026-11-28): the card back's LINK BATTLES band (DS y 64…80) prints the total W and L.
+    @Test func theBackShowsLinkBattleWinsAndLosses() throws {
+        let bundle = try resources()
+        var game = TrainerGame()
+        game.setTrainer(name: "금빛", appearance: .male, id: UUID(uuidString: "9E3A6C51-0000-0000-0000-000000000000")!)
+        let trainer = try #require(game.trainer)
+        let fresh = try render(HGSSTrainerCardScreen(game: game, trainer: trainer, startsOnBack: true, onEdit: {}, onClose: {})
+            .environment(\.hgssAssetBundle, bundle), name: "trainer-card-back-no-link-battles")
+        let peer = try JSONDecoder().decode(TradeTrainer.self, from: Data(#"{"id":"0B7F2E10-0000-0000-0000-000000000000","name":"하나","appearance":"female"}"#.utf8))
+        for index in 0..<15 {
+            game.recordLinkBattle(id: UUID(), peer: peer, outcome: index < 12 ? .win : .loss, at: Date(timeIntervalSince1970: 1_795_000_000))
+        }
+        #expect(game.linkBattleTotals.wins == 12 && game.linkBattleTotals.losses == 3)
+        let played = try render(HGSSTrainerCardScreen(game: game, trainer: trainer, startsOnBack: true, onEdit: {}, onClose: {})
+            .environment(\.hgssAssetBundle, bundle), name: "trainer-card-back-link-battles")
+        func band(_ image: CGImage) throws -> Data? {
+            let crop = try #require(image.cropping(to: CGRect(x: HGSS.ds(120), y: HGSS.ds(64), width: HGSS.ds(122), height: HGSS.ds(16))))
+            return NSBitmapImageRep(cgImage: crop).representation(using: .png, properties: [:])
+        }
+        #expect(try band(fresh) != band(played))
+    }
+
     /// Nearby trade (spec 2026-11-22): the list of trainer cards, an incoming request, and the pair being confirmed.
     @Test func tradeScreenRendersTheListTheRequestAndTheOffers() throws {
         let bundle = try resources()

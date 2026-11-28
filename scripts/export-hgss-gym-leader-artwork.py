@@ -9,6 +9,11 @@
   each Kanto leader uses the banner of the Johto leader in the same slot. VS emblem = 0x3B..0x3E.
 - Party gauge (src/battle/party_gauge.c): NARC a/0/0/8 palette 110, char 340, cells 341, anim 342.
 
+- Link battle opponents (spec 2026-11-28-local-network-battle): the protagonists' front pictures, trainer classes 0
+  (PKMN TRAINER Ethan) and 1 (Lyra), members 0..4 and 5..9, stored as leaders `link-trainer-male` / `-female`.
+
+`--verify` checks offline that every manifest PNG matches its recorded SHA-256 and that the link trainers exist.
+
 This game's fifth and eighth leaders are Koga and Giovanni; HGSS has no cut-in mugshot for them, so the app crops
 their front picture instead (product decision 2026-11-23). Their banners are those of Janine's and Blue's slots.
 """
@@ -34,6 +39,7 @@ LEADERS = {
     'soul': (89, 4, False), 'marsh': (107, 5, True), 'volcano': (108, 6, True), 'earth': (124, 7, False),
     'green': (110, 7, True), 'red': (109, None, False),
 }
+LINK_TRAINERS = {'link-trainer-male': 0, 'link-trainer-female': 1}
 
 
 def fetch(path, name):
@@ -122,6 +128,10 @@ def main():
         elif slot is not None:
             entry['mugshot'] = synthesized_mugshot(gym, entry['front']['cells'][0], files)
         leaders[gym] = entry
+    for name, trainer_class in LINK_TRAINERS.items():
+        base = trainer_class * 5
+        leaders[name] = dict(trainerClass=trainer_class, resourceIDs=list(range(base, base + 5)), bannerSlot=None,
+                             front=sprite(front, base + 1, base, base + 2, base + 3, name, files))
     banners = [banner(cut, slot, files) for slot in range(8)]
     vs = sprite(cut, 0x3B, 0x3C, 0x3D, 0x3E, 'gym-vs', files)
     text_palette = HELPER['palette'](cut[0x10])
@@ -137,5 +147,15 @@ def main():
     print(f'Exported {len(files)} gym leader images')
 
 
+def verify():
+    manifest = json.loads((OUT / 'gym-leader-artwork-manifest.json').read_text())
+    missing = [name for name in LINK_TRAINERS if name not in manifest['leaders']]
+    changed = [name for name, digest in manifest['files'].items()
+               if not (OUT / f'{name}.png').exists() or hashlib.sha256((OUT / f'{name}.png').read_bytes()).hexdigest() != digest]
+    assert manifest['sourceCommit'] == PIN, manifest['sourceCommit']
+    assert not missing and not changed, f'missing {missing}, changed {changed}'
+    print(f'Verified {len(manifest["files"])} gym leader images')
+
+
 if __name__ == '__main__':
-    main()
+    verify() if '--verify' in sys.argv else main()

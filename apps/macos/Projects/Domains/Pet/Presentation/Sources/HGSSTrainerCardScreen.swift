@@ -116,6 +116,7 @@ struct HGSSTrainerCardScreen: View {
                     HGSSTrainerCardArt(name: "card-back-0")
                     row(L10n.t("배지를 모두 모은 때"), Self.dateText(game.allBadgesEarnedAt), x: 22, y: 9, right: 242)
                     row(L10n.t("첫 배지를 받은 때"), Self.dateText(game.firstBadgeEarnedAt), x: 22, y: 25, right: 242)
+                    linkBattlesRow
                 } else {
                     HGSSTrainerCardArt(name: "card-front-0")
                     HGSSTrainerCardArt(name: trainer.appearance == .male ? "card-trainer-male" : "card-trainer-female")
@@ -169,6 +170,27 @@ struct HGSSTrainerCardScreen: View {
         .offset(x: HGSS.ds(x), y: HGSS.ds(y))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(label) \(value)")
+        .allowsHitTesting(false)
+    }
+
+    /// The LINK BATTLES band: window 9 of overlay_trainer_card_main (tile 2, 8) prints "W" at +112 with the wins right
+    /// to +160 and "L" at +176 with the losses right to +224, each capped at 9999 (ov51_021E7208, sub_020693AC).
+    /// Moved by the same +2 as this side's value column; the label stays in this side's label column.
+    private var linkBattlesRow: some View {
+        let totals = game.linkBattleTotals
+        let label = L10n.t("통신 배틀"), win = L10n.t("승"), loss = L10n.t("패")
+        let wins = "\(min(totals.wins, 9999))", losses = "\(min(totals.losses, 9999))"
+        return ZStack(alignment: .topLeading) {
+            text(label).hgssFit().frame(width: HGSS.ds(104), alignment: .leading).offset(x: HGSS.ds(22))
+            text(win).offset(x: HGSS.ds(130))
+            text(wins).frame(width: HGSS.ds(36), alignment: .trailing).offset(x: HGSS.ds(142))
+            text(loss).offset(x: HGSS.ds(194))
+            text(losses).frame(width: HGSS.ds(36), alignment: .trailing).offset(x: HGSS.ds(206))
+        }
+        .frame(height: HGSS.ds(14))
+        .offset(y: HGSS.ds(65))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label) \(win) \(wins) \(loss) \(losses)")
         .allowsHitTesting(false)
     }
 
