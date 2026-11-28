@@ -28,6 +28,15 @@ extension PetView {
         return linkPlayback.queue(pending: center.pendingSteps, phase: center.session?.phase)
     }
 
+    /// The key `enteredOpponents` remembers an opponent by. A nearby opponent keeps its save ID from one battle to the
+    /// next while the set lives as long as the panel, so a nearby battle mixes in its own ID: a rematch against the
+    /// same trainer plays the intro again. Wild and Gym battles key by the Pokémon's ID, as before.
+    func enteredOpponentKey(_ opponent: GamePokemon) -> UUID {
+        guard let battle = linkBattle?.session?.id else { return opponent.id }
+        let bytes = zip(withUnsafeBytes(of: opponent.id.uuid, Array.init), withUnsafeBytes(of: battle.uuid, Array.init)).map { $0 ^ $1 }
+        return bytes.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }
+    }
+
     /// Moves are still being chosen; leaving now forfeits.
     var linkBattleRunning: Bool { linkBattle?.session?.phase == .battling }
 

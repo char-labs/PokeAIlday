@@ -251,6 +251,23 @@ struct LinkBattleScreenTests {
         #expect(view.linkEndingPages == ["Gold은(는) Lyra에게 이겼다!"])
     }
 
+    /// A nearby opponent keeps its save ID from one battle to the next, and `enteredOpponents` lives as long as the
+    /// panel. Each nearby battle remembers its opponents apart, so a rematch against the same trainer plays the intro
+    /// again; outside a nearby battle the key stays the Pokémon's ID (wild and Gym battles unchanged).
+    @Test func aRematchAgainstTheSameTrainerPlaysTheIntroAgain() throws {
+        let (gold, lyra) = LinkBattleCenterTests.pair()
+        let lead = try #require(lyra.game.pokemon.first)
+        _ = try Self.finishedBattle(gold, lyra)
+        let view = PetView(tokenUsageStore: FakeLinkStore(game: gold.game, center: gold.center))
+        let first = view.enteredOpponentKey(lead)
+        gold.center.dismissEnding(); lyra.center.dismissEnding()
+        _ = try Self.finishedBattle(gold, lyra)
+        let second = view.enteredOpponentKey(lead)
+        #expect(first != second)
+        let wild = PetView(tokenUsageStore: FakeLinkStore(game: gold.game, center: nil))
+        #expect(wild.enteredOpponentKey(lead) == lead.id)
+    }
+
     /// The battle screen's steps never trail the battle it draws. When the other trainer's replacement arrives,
     /// `battleGame` already shows the new Pokémon; its send-out must be in `battleSteps` in that same read, before
     /// `syncLinkPlayback` runs, or `playBattleEntrance` sees a new opponent with nothing to play and replays the

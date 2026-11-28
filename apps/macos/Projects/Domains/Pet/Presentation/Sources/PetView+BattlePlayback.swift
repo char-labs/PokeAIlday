@@ -37,7 +37,7 @@ extension PetView {
               let player = battleGame.active, player.hp > 0,
               battleGame.battle?.awaitsPlayerSwitch != true,
               let opponent = battleGame.pendingEncounter?.pokemon ?? battleGame.battle?.wild else { return }
-        guard enteredOpponents.insert(opponent.id).inserted else { return }
+        guard enteredOpponents.insert(enteredOpponentKey(opponent)).inserted else { return }
         let appearance = store.game.trainer?.appearance ?? .male
         let timeline = BattleEntranceTimeline(player: player, opponent: opponent, reducedMotion: reduceMotion,
             mode: isGymBattle ? .trainer : .wild, appearance: appearance)
@@ -267,7 +267,7 @@ extension PetView {
         if let transition = step.pokemonTransition {
             localPlaybackBusy = true
             defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
-            if !transition.isPlayer { enteredOpponents.insert(step.opponent.id) }
+            if !transition.isPlayer { enteredOpponents.insert(enteredOpponentKey(step.opponent)) }
             let timeline = HGSSSwitchTimeline(transition: transition, reducedMotion: reduceMotion,
                 entryDuration: HGSSPokemonEntry.shared?.duration(pokemon: transition.isPlayer ? step.player : step.opponent, back: transition.isPlayer) ?? 0)
             let clock = ContinuousClock()
