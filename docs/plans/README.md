@@ -44,3 +44,4 @@
 - 로컬 저장 암호화 계획 (로컬 전용) — 9/11 checked
 - [2026-11-13-macos-localization.md](2026-11-13-macos-localization.md) — 6/7 checked
 - [2026-11-19-harness-vault-and-ui-check.md](2026-11-19-harness-vault-and-ui-check.md) — Obsidian 하네스·UI 검사·릴리스 점검 실행 계획
+- [2026-11-28-local-network-battle.md](2026-11-28-local-network-battle.md) — 0/65 checked — 근처 Mac 통신대전
