@@ -86,13 +86,17 @@ extension PetView {
     func syncLinkPlayback() {
         guard let center = store.linkBattleCenter else { return }
         linkPlayback.sync(pending: center.pendingSteps, phase: center.session?.phase)
-        if center.session?.phase != .battling { showsLinkForfeitConfirmation = false }
+    }
+
+    /// The forfeit question, kept by the playback so the other trainer's turn closes it before playing.
+    var showsLinkForfeitConfirmation: Bool {
+        get { linkPlayback.asksToForfeit }
+        nonmutating set { linkPlayback.asksToForfeit = newValue }
     }
 
     /// The battle screen takes over when the battle starts, and gives the battle list back when it is gone.
     func linkBattleStarted(_ started: Bool) {
         linkPlayback = LinkBattlePlayback()
-        showsLinkForfeitConfirmation = false
         battleMenu = "main"; battleCursor = 0; battleSelectedPokemonID = nil
         if started {
             syncLinkPlayback()

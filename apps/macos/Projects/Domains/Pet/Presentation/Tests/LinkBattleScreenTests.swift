@@ -112,6 +112,26 @@ struct LinkBattleScreenTests {
         #expect(L10n.t("{name|이/가} 승부를 포기했다!", in: .english, ["name": "Gold"]) == "Gold\nforfeited the match!")
     }
 
+    /// Gold asked to forfeit while waiting for Lyra; her choice resolves the turn. Its lines must not play under the
+    /// question, so the question closes and the turn plays.
+    @Test func theOtherTrainersChoiceClosesTheForfeitQuestion() throws {
+        let (gold, lyra) = try Self.battling()
+        var playback = LinkBattlePlayback()
+        playback.sync(pending: gold.center.pendingSteps, phase: .battling)
+        while !playback.steps.isEmpty { _ = playback.advance(endingPages: 0) }
+        gold.center.choose(.move(slot: 0))
+        PairedBattleLink.flush()
+        playback.asksToForfeit = true
+        // Nothing new to play keeps it open.
+        playback.sync(pending: gold.center.pendingSteps, phase: gold.center.session?.phase)
+        #expect(playback.asksToForfeit)
+        lyra.center.choose(.move(slot: 0))
+        PairedBattleLink.flush()
+        playback.sync(pending: gold.center.pendingSteps, phase: gold.center.session?.phase)
+        #expect(!playback.steps.isEmpty && !playback.asksToForfeit)
+        #expect(gold.center.session?.phase == .battling)
+    }
+
     /// The question keeps the battle's lower screen (striped backdrop, party gauges, disabled commands) and lays the
     /// YES/NO window over its corner, as item confirmations do.
     @Test func theForfeitQuestionKeepsTheCommandBackdrop() throws {

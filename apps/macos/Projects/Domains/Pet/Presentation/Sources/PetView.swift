@@ -103,7 +103,6 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var gameConfirmation: GameConfirmation?
     /// A nearby battle's steps and ending lines on the battle screen (`PetView+LinkBattle`).
     @State var linkPlayback = LinkBattlePlayback()
-    @State var showsLinkForfeitConfirmation = false
     @State var showsRestoreConfirmation = false
     @State var confirmationCursor = 0
     @State var storeCategory: InventoryCategory = .balls
