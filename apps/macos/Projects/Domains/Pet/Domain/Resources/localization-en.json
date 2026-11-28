@@ -1292,5 +1292,11 @@
  "네 번째": "FOURTH",
  "다섯 번째": "FIFTH",
  "여섯 번째": "SIXTH",
- "포켓몬은 3마리까지만\n참가할 수 있습니다.": "No more than three Pokémon\nmay enter."
+ "포켓몬은 3마리까지만\n참가할 수 있습니다.": "No more than three Pokémon\nmay enter.",
+ "{name|은/는} {pokemon|을/를} 불러들였다!": "{name} withdrew\n{pokemon}!",
+ "{name|과/와}의 대전에서 행동을 고를 차례예요.": "It's your turn in the battle with {name}.",
+ "여기서는 도구를 사용할 수 없습니다.": "Items can’t be used here.",
+ "기권하시겠습니까?": "Would you like to forfeit the match\nand quit now?",
+ "{name|이/가} 승부를 포기했다!": "{name}\nforfeited the match!",
+ "{name|이/가} 승부를 걸어왔다!": "You are challenged by\n{name}!"
 }

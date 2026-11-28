@@ -17,4 +17,13 @@ public struct LocalPokemonTransition: Equatable, Sendable {
         return isPlayer != LinkBattleViewpoint.mirrored
             ? L10n.t("{pokemon}, 나와라!", ["pokemon": name]) : L10n.t("{pokemon|이/가} 나왔다!", ["pokemon": name])
     }
+
+    /// "잘했어! {pokemon}, 돌아와!"; in a nearby battle the other trainer's recall names them (msg_0197 990).
+    static func recallMessage(_ pokemon: GamePokemon, isPlayer: Bool) -> String {
+        let name = PokemonDisplayName.name(of: pokemon)
+        if isPlayer == LinkBattleViewpoint.mirrored, let foe = LinkBattleViewpoint.foeName {
+            return L10n.t("{name|은/는} {pokemon|을/를} 불러들였다!", ["name": foe, "pokemon": name])
+        }
+        return L10n.t("잘했어! {pokemon}, 돌아와!", ["pokemon": name])
+    }
 }

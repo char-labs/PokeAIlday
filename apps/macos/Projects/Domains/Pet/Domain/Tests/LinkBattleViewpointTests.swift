@@ -114,4 +114,29 @@ struct LinkBattleViewpointTests {
         #expect(shown.pokemon.first?.hp == 0)
         #expect(link.digest != digest && link.game.pokemon.map(\.id) == requester.map(\.id))
     }
+
+    /// msg_0197 990 "{name} withdrew {pokemon}!": each app names the other trainer when that trainer recalls,
+    /// and keeps its own recall line for itself.
+    @Test func theOtherTrainerWithdrawsByName() throws {
+        try L10n.with(.korean) {
+            let requester = [try pet("Bulbasaur", moves: [tackle]), try pet("Pikachu", moves: [tackle])]
+            let accepter = [try pet("Charmander", moves: [tackle]), try pet("Squirtle", moves: [tackle])]
+            let bulbasaur = PokemonDisplayName.name(of: requester[0]), charmander = PokemonDisplayName.name(of: accepter[0])
+            func recalls(viewer: LinkBattleSide, opponentName: String) -> [String] {
+                var link = LinkBattleEngine(context: context, requesterParty: requester, accepterParty: accepter,
+                                            seed: 0xC0FFEE, viewer: viewer, opponentName: opponentName)
+                _ = link.apply(.switchTo(requester[1].id), from: .requester)
+                let steps = link.apply(.switchTo(accepter[1].id), from: .accepter) ?? []
+                return steps.filter { $0.pokemonTransition?.kind == .recall }.map(\.message)
+            }
+            let gold = recalls(viewer: .requester, opponentName: "Lyra")
+            #expect(gold.contains("Lyra는 \(charmander)를 불러들였다!"))
+            #expect(gold.contains("잘했어! \(bulbasaur), 돌아와!"))
+            let lyra = recalls(viewer: .accepter, opponentName: "Gold")
+            #expect(lyra.contains("Gold는 \(bulbasaur)를 불러들였다!"))
+            #expect(lyra.contains("잘했어! \(charmander), 돌아와!"))
+        }
+        #expect(L10n.t("{name|은/는} {pokemon|을/를} 불러들였다!", in: .english, ["name": "Lyra", "pokemon": "Charmander"])
+                == "Lyra withdrew\nCharmander!")
+    }
 }

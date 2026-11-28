@@ -4,7 +4,7 @@ import SwiftUI
 
 extension PetView {
     func battleAvailableMoves(_ pet: GamePokemon) -> [GameMove] {
-        guard store.online == nil, let battle = store.game.battle else { return pet.moves }
+        guard store.online == nil, let battle = battleGame.battle else { return pet.moves }
         return LocalBattleMoveAvailability.moves(pokemon:pet,opponent:battle.wild,
             conditions:battle.playerConditions ?? [:],opponentConditions:battle.opponentConditions ?? [:])
     }
@@ -15,13 +15,13 @@ extension PetView {
 
     func battleOptionCount(_ pet: GamePokemon) -> Int {
         if (store.online?.battleControlledElsewhere == true) { return 1 }
-        if store.game.pendingEncounter != nil { return 2 }
+        if battleGame.pendingEncounter != nil { return 2 }
         return battleMenu == "moves" ? battleAvailableMoves(pet).count + (canUseBattleStruggle(pet) ? 2 : 1) : 4
     }
 
     func enabledBattleSlots(_ pet: GamePokemon) -> [Int] {
         if (store.online?.battleControlledElsewhere == true) { return [0] }
-        if store.game.pendingEncounter != nil { return [0, 1] }
+        if battleGame.pendingEncounter != nil { return [0, 1] }
         if battleMenu == "moves" {
             var slots = battleAvailableMoves(pet).indices.filter { pet.hp > 0 && battleAvailableMoves(pet)[$0].pp > 0 && (isGymBattle ? GymMoveEligibility.isExecutable(battleAvailableMoves(pet)[$0]) : battleAvailableMoves(pet)[$0].supported != false) }
             if canUseBattleStruggle(pet), pet.hp > 0 { slots.append(battleAvailableMoves(pet).count) }
@@ -29,6 +29,7 @@ extension PetView {
             return slots
         }
         var enabled = pet.hp > 0 ? [0, 1, 3] : [1, 3]
+        if linkBattle != nil, !LinkBattlePresentation.canSwitch(battleGame) { enabled.removeAll { $0 == 3 } }
         if store.online == nil || isGymBattle || store.game.activitySyncVersion == 1 { enabled.append(2) }
         return enabled.sorted()
     }
@@ -40,17 +41,17 @@ extension PetView {
 
     private var canSubmitBattleInput: Bool {
         destination == .battle && !showsMainMenu && !isBattlePlaying && !store.gameCommandInFlight
-            && !(store.online?.battleControlledElsewhere == true) && store.game.battle != nil
+            && !(store.online?.battleControlledElsewhere == true) && battleGame.battle != nil
     }
 
     func selectBattleFight(_ pet: GamePokemon) {
-        guard canSubmitBattleInput, battleMenu == "main", store.game.activeID == pet.id,
-              store.game.battle?.awaitsPlayerSwitch != true else { return }
-        if store.online == nil, let action = LocalBattleFightPolicy.forcedAction(player: pet, battle: store.game.battle) {
+        guard canSubmitBattleInput, battleMenu == "main", battleGame.activeID == pet.id,
+              battleGame.battle?.awaitsPlayerSwitch != true else { return }
+        if store.online == nil, let action = LocalBattleFightPolicy.forcedAction(player: pet, battle: battleGame.battle) {
             battleMenu = "main"; battleCursor = 0
             switch action {
-            case let .move(slot): store.useMove(at: slot)
-            case .recharge: store.useMove(at: -1)
+            case let .move(slot): useMove(at: slot)
+            case .recharge: useMove(at: -1)
             }
         } else {
             battleMenu = "moves"; battleCursor = lastBattleMove[pet.id] ?? 0
@@ -58,14 +59,20 @@ extension PetView {
     }
 
     func useBattleMove(_ pet: GamePokemon, at slot: Int) {
-        guard canSubmitBattleInput, battleMenu == "moves", store.game.activeID == pet.id,
-              store.game.battle?.awaitsPlayerSwitch != true else { return }
+        guard canSubmitBattleInput, battleMenu == "moves", battleGame.activeID == pet.id,
+              battleGame.battle?.awaitsPlayerSwitch != true else { return }
         if slot >= 0 { lastBattleMove[pet.id] = slot }
-        store.useMove(at: slot)
+        useMove(at: slot)
+    }
+
+    /// The store's move, or the nearby battle's choice.
+    private func useMove(at slot: Int) {
+        if linkBattle != nil { sendLinkCommand(.fight(slot: slot)) } else { store.useMove(at: slot) }
     }
 
     func switchBattlePokemon(to id: UUID) {
-        guard canSubmitBattleInput, battleMenu == "party" || store.game.battle?.awaitsPlayerSwitch == true else { return }
+        guard canSubmitBattleInput, battleMenu == "party" || battleGame.battle?.awaitsPlayerSwitch == true else { return }
+        if linkBattle != nil { sendLinkCommand(.switchTo(id)); return }
         store.switchGym(to: id)
         battleSelectedPokemonID = nil
         battleMenu = "main"
@@ -90,7 +97,7 @@ extension PetView {
         guard !isBattlePlaying, !store.gameCommandInFlight else { return }
         if (store.online?.battleControlledElsewhere == true) { store.online?.takeBattleControl(); return }
         let index = selectedBattleSlot(pet)
-        if store.game.pendingEncounter != nil {
+        if battleGame.pendingEncounter != nil {
             guard store.online != nil else { return } // The local waiting panel owns the encounter choice.
             if index == 0 { battleMenu = "main"; Task { await store.startBattle() } } else { runFromWildBattle() }
         } else if battleMenu == "moves" {
@@ -100,9 +107,10 @@ extension PetView {
         } else {
             switch index {
             case 0: selectBattleFight(pet)
-            case 1: battleMenu = "bag"
+            case 1: if linkBattle != nil { sendLinkCommand(.bag) } else { battleMenu = "bag" }
             case 2:
-                if isGymBattle { confirmationCursor = 0; gameConfirmation = .forfeit }
+                if linkBattle != nil { sendLinkCommand(.run) }
+                else if isGymBattle { confirmationCursor = 0; gameConfirmation = .forfeit }
                 else if store.online == nil || store.game.activitySyncVersion == 1 { runFromWildBattle() }
             case 3:
                 if isGymBattle || store.online == nil { battleMenu = "party"; battleCursor = 0; battleSelectedPokemonID = nil } else { destination = .party }

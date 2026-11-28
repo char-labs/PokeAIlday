@@ -23,6 +23,8 @@ public enum LinkBattleSide: String, Codable, Sendable { case requester, accepter
 /// requester's side as the foe. It must never touch state or random draws, so both apps stay identical.
 public enum LinkBattleViewpoint {
     @TaskLocal public static var mirrored = false
+    /// The viewer's opponent while a nearby battle writes its text, for "{name} withdrew {pokemon}!" (msg_0197 990).
+    @TaskLocal public static var foeName: String?
 }
 
 /// One trainer's choice: a move slot or a switch at the start of a turn, or a mid-turn replacement
@@ -48,6 +50,7 @@ public struct LinkBattleEngine: Equatable, Sendable {
     public private(set) var turn = 1
     public private(set) var step = 0
     private let seed: UInt64
+    private let opponentName: String
     private var chosen: [LinkBattleSide: BattleLinkAction] = [:]
     /// The accepter's party order, and the last state of a fainted Pokémon (a send-out drops it from the battle).
     private let accepterParty: [GamePokemon]
@@ -59,6 +62,7 @@ public struct LinkBattleEngine: Equatable, Sendable {
                 seed: UInt64, viewer: LinkBattleSide, opponentName: String = "") {
         self.viewer = viewer
         self.seed = seed
+        self.opponentName = opponentName
         self.accepterParty = accepterParty
         var scratch = TrainerGame()
         scratch.pokemon = requesterParty
@@ -139,7 +143,9 @@ public struct LinkBattleEngine: Equatable, Sendable {
         var steps: [LocalBattleStep] = []
         fallenAccepters[battle.wild.id] = battle.wild
         LinkBattleViewpoint.$mirrored.withValue(viewer == .accepter) {
-            resolve(actions, midTurn: !midTurn(battle).isEmpty) { steps.append($0) }
+            LinkBattleViewpoint.$foeName.withValue(opponentName.isEmpty ? nil : opponentName) {
+                resolve(actions, midTurn: !midTurn(battle).isEmpty) { steps.append($0) }
+            }
         }
         if viewer == .accepter { steps = steps.map { $0.mirrored() } }
         if outcome == nil, let next = game.battle, midTurn(next).isEmpty { turn += 1; step = 0 } else { step += 1 }

@@ -127,7 +127,7 @@ extension TrainerGame {
             if let oldIndex = pokemon.firstIndex(where: { $0.id == activeID }), LocalAbilityLifecycle.effective(pokemon[oldIndex], conditions: current.playerConditions ?? [:]) == "natural-cure" { pokemon[oldIndex].status = nil }
             if !batonPass, let outgoing = active, outgoing.hp > 0 {
                 onStep(.init(player: outgoing, opponent: current.wild,
-                    message: L10n.t("잘했어! {pokemon}, 돌아와!", ["pokemon": PokemonDisplayName.name(of: outgoing)]), gymID: current.gym?.gymId,
+                    message: LocalPokemonTransition.recallMessage(outgoing, isPlayer: true), gymID: current.gym?.gymId,
                     pokemonTransition: .init(kind: .recall, isPlayer: true, ball: outgoing.captureBall ?? .pokeBall)))
             }
             if let oldIndex = pokemon.firstIndex(where: { $0.id == activeID }) { pokemon[oldIndex].restoreTemporaryBattleForm() }

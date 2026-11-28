@@ -913,6 +913,47 @@ struct HGSSVisualAuditTests {
         }
     }
 
+    /// A nearby battle on the battle screen (spec 2026-11-28, screen 5): the opening, the wait, the Bag's refusal, the
+    /// forfeit question, the accepter's side, each result and a lost connection.
+    @Test(arguments: AppLanguage.allCases) func linkBattleBattleScreenRenders(_ language: AppLanguage) throws {
+        let bundle = try resources()
+        try L10n.with(language) {
+            let suffix = "-\(language.rawValue)"
+            func screen(_ game: TrainerGame, _ message: String?, forfeit: Bool = false, mode: HGSSBattleCommandScreen.Mode = .main) throws -> some View {
+                let player = try #require(game.active), opponent = try #require(game.battle?.wild)
+                return VStack(spacing: 0) {
+                    HGSSBattleScene(frame: LocalBattleIdlePresentation.frame(player: player, opponent: opponent), sprite: { _ in nil },
+                                    message: message ?? LocalBattleIdlePresentation.message(for: player), mode: .trainer,
+                                    partyCount: game.pokemon.count, battlefieldResource: "battlefield-building-0", bundle: bundle)
+                    HGSSBattleCommandScreen(mode: mode, moves: player.moves, trainerBattle: true, partyCount: game.pokemon.count,
+                                            opponentPartyCount: LinkBattlePresentation.opponentCount(game), runTitle: L10n.t("도망"))
+                }.background(HGSS.paper)
+                    // As `panelModal` lays the status modal over the whole panel.
+                    .overlay { if forfeit { HGSSLinkForfeitConfirmation(onYes: {}, onNo: {}) } }
+                    .environment(\.hgssAssetBundle, bundle)
+            }
+            let size = CGSize(width: 512, height: 768)
+            let (gold, lyra) = try LinkBattleScreenTests.battling()
+            let goldGame = try #require(gold.center.engine?.viewerGame), lyraGame = try #require(lyra.center.engine?.viewerGame)
+            let opening = try #require(gold.center.pendingSteps.first?.message ?? Optional(L10n.t("{name|이/가} 승부를 걸어왔다!", ["name": "Lyra"])))
+            try render(screen(goldGame, opening), name: "link-battle-opening" + suffix, size: size)
+            try render(screen(lyraGame, nil), name: "link-battle-accepter" + suffix, size: size)
+            try render(screen(goldGame, LinkBattlePresentation.communicating, mode: .linkWaiting), name: "link-battle-waiting" + suffix, size: size)
+            try render(screen(goldGame, LinkBattlePresentation.itemsCannotBeUsed), name: "link-battle-items" + suffix, size: size)
+            try render(screen(goldGame, nil, forfeit: true), name: "link-battle-forfeit" + suffix, size: size)
+            let forfeited = LinkBattlePresentation.resultPages(.win, peer: gold.card, me: "Lyra", peerForfeited: true)
+            try render(screen(lyraGame, forfeited[0]), name: "link-battle-forfeited" + suffix, size: size)
+            for outcome in [LinkBattleOutcome.win, .loss, .draw] {
+                let line = LinkBattlePresentation.resultPages(outcome, peer: lyra.card, me: "Gold", peerForfeited: false)[0]
+                try render(screen(goldGame, line), name: "link-battle-result-\(outcome.rawValue)" + suffix, size: size)
+            }
+            gold.link.disconnect()
+            let session = try #require(lyra.center.session)
+            try render(screen(lyraGame, LinkBattlePresentation.message(session, playback: LinkBattlePlayback(), me: "Lyra")),
+                       name: "link-battle-disconnected" + suffix, size: size)
+        }
+    }
+
     /// Nearby battle entries (spec 2026-11-28, screen 4-1): the HGSS party screen in its ENTER context for each size,
     /// with none, some and all entered, the ENTER and NO ENTRY menus, the limit message and the wait for the other side.
     @Test(arguments: AppLanguage.allCases) func linkBattleEntryScreenRenders(_ language: AppLanguage) throws {

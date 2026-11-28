@@ -102,7 +102,7 @@ public extension TokenUsageViewState {
 
     // Match the domain learning guard and finish battle receipts before opening a decision.
     var canPresentMoveLearning: Bool {
-        guard localBattleSteps.isEmpty, online?.battlePresentation == nil, online?.pvpBattle == nil else { return false }
+        guard localBattleSteps.isEmpty, linkBattleCenter?.engine == nil, online?.battlePresentation == nil, online?.pvpBattle == nil else { return false }
         if game.battle == nil { return true }
         return online == nil && gymEntranceOpponentID == nil && game.canLearnPendingMovesBetweenTurns
             && game.pokemon.contains { $0.learning?.pending.isEmpty == false }

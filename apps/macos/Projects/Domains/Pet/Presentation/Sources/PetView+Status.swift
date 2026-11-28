@@ -191,7 +191,7 @@ extension PetView {
     }
 
     var presentsStatusModal: Bool {
-        gameConfirmation != nil || showsRestoreConfirmation || routeMessage != nil ||
+        gameConfirmation != nil || showsLinkForfeitConfirmation || showsRestoreConfirmation || routeMessage != nil ||
             !learnedMoveNotice.isEmpty || learningPanelPokemon != nil
     }
 
@@ -230,7 +230,9 @@ extension PetView {
     }
 
     @ViewBuilder private var statusModalContent: some View {
-        if let confirmation = gameConfirmation {
+        if showsLinkForfeitConfirmation {
+            HGSSLinkForfeitConfirmation(onYes: forfeitLinkBattle, onNo: { showsLinkForfeitConfirmation = false })
+        } else if let confirmation = gameConfirmation {
             gameConfirmationPanel(confirmation)
         } else if showsRestoreConfirmation {
             VStack(spacing: 18) {
@@ -300,7 +302,7 @@ extension PetView {
                 showsMainMenu = false
             }
             else if store.linkBattleCenter?.isOpen == true {
-                destination = .trade
+                destination = linkBattleDestination
                 communicationMode = .battle
                 showsMainMenu = false
             }

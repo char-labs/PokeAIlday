@@ -52,7 +52,8 @@ extension PetView {
     /// the menu or the battle with nothing else in front. During a battle that is the moment the turn's
     /// dialogue ends; outside one it is the moment the pet is clicked.
     var dueEvolutionID: UUID? {
-        guard showsStatus, evolutionPlayback == nil, showsMainMenu || destination == .battle,
+        // A nearby battle's screen is not the save's battle: the save's Pokémon evolve after it.
+        guard showsStatus, evolutionPlayback == nil, showsMainMenu || destination == .battle, linkBattle == nil,
               store.localBattleSteps.isEmpty || evolutionHoldsBattleDialogue, store.online?.battlePresentation == nil, store.online?.pvpBattle == nil,
               !localPlaybackBusy, battleFrame == nil, entranceFrame == nil, gymLeaderFrame == nil,
               namingPokemonID == nil, nicknameOfferPokemon == nil, !store.gameCommandInFlight,

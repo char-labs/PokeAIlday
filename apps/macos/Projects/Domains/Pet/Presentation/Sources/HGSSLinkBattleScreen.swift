@@ -4,7 +4,8 @@ import SwiftUI
 
 /// Nearby battle (spec 2026-11-28-local-network-battle, screens 2–4): the list of trainers with the score against each,
 /// the Colosseum's rule windows, the wait for an answer, and the incoming request.
-/// The entry choice draws the original party screen (`HGSSLinkBattleEntryScreen`); the battle itself (Task 12) draws over the minimal step below.
+/// The entry choice draws the original party screen (`HGSSLinkBattleEntryScreen`); the battle plays on the battle screen
+/// (`PetView+LinkBattle`) once both parties are in.
 struct HGSSLinkBattleScreen: View {
     let center: LinkBattleCenter
     let game: TrainerGame
@@ -49,7 +50,8 @@ struct HGSSLinkBattleScreen: View {
         .clipped()
         .environment(\.colorScheme, .light)
         .onAppear { center.open() }
-        .onDisappear { if isPanelVisible() { center.close() } }
+        // The battle itself moves to the battle screen; leaving that asks to forfeit there.
+        .onDisappear { if isPanelVisible(), center.engine == nil { center.close() } }
         .onChange(of: session?.phase) { _, _ in cursor = 0; picking = nil; pages = [] }
         .gameKeyboard(priority: 20, handle: handle)
     }
@@ -69,7 +71,7 @@ struct HGSSLinkBattleScreen: View {
                 HGSSLinkBattleEntryScreen(party: game.pokemon, size: session.size, rule: session.rule, waiting: session.isReady,
                                           menuIcon: menuIcon, onConfirm: center.enter, onCancel: center.cancel)
             case .exchangingParties, .battling, .finished(nil):
-                // Task 12 plays the battle here.
+                // Until the parties arrive; the battle screen takes over from the first turn.
                 dialogue(L10n.t("통신 중입니다.\n잠시 기다려 주십시오..."), peer: session.peer, buttons: [])
             case .finished(let outcome?):
                 dialogue(Self.resultText(outcome, peer: session.peer, me: game.trainer?.name ?? ""), peer: session.peer,

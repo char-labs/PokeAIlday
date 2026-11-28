@@ -7,7 +7,7 @@ extension PetView {
     var battleStallKey: String? {
         guard showsStatus, usesBattleCanvas,
               localPlaybackBusy || battleFrame != nil || entranceFrame != nil else { return nil }
-        return store.localBattleSteps.first?.id.uuidString ?? "entrance"
+        return battleSteps.first?.id.uuidString ?? "entrance"
     }
 
     var battlePlaybackKey: String {
@@ -18,12 +18,14 @@ extension PetView {
         if showsConnectionPanel || updateState.visible || updateState.blocksGameplay || routeMessage != nil || !learnedMoveNotice.isEmpty { return true }
         // The evolution scene comes right after the level-up dialogue, before the next opponent enters.
         if evolutionPlayback != nil || waitingEvolutionID != nil { return true }
+        // A nearby battle that ended without a result stops its opening too.
+        if case .ended = linkBattle?.session?.phase { return true }
         return learningPanelPokemon != nil
     }
 
     var battleEntranceKey: String {
-        let opponent = store.game.pendingEncounter?.pokemon.id ?? store.game.battle?.wild.id
-        let readyAfterOpening = store.gymEntranceOpponentID != nil && store.localBattleSteps.isEmpty
+        let opponent = battleGame.pendingEncounter?.pokemon.id ?? battleGame.battle?.wild.id
+        let readyAfterOpening = store.gymEntranceOpponentID != nil && battleSteps.isEmpty
         return "\(blocksBattleEntrance)-\(readyAfterOpening)-" +
             "\(store.gameCommandInFlight)-\(store.gymEntranceOpponentID?.uuidString ?? "none")-\(opponent?.uuidString ?? "none")-\(showsStatus)-\(usesBattleCanvas)-\(battleSurfaceAvailable)-\(store.online?.battlePresentation?.id.uuidString ?? "none")-\(reduceMotion)"
     }
@@ -31,10 +33,10 @@ extension PetView {
     @MainActor
     func playBattleEntrance(beforeLocalDialogue: Bool = false) async {
         guard showsStatus, usesBattleCanvas, battleSurfaceAvailable, !blocksBattleEntrance, !store.gameCommandInFlight,
-              (store.localBattleSteps.isEmpty || beforeLocalDialogue), store.online?.battlePresentation == nil,
-              let player = store.game.active, player.hp > 0,
-              store.game.battle?.awaitsPlayerSwitch != true,
-              let opponent = store.game.pendingEncounter?.pokemon ?? store.game.battle?.wild else { return }
+              (battleSteps.isEmpty || beforeLocalDialogue), store.online?.battlePresentation == nil,
+              let player = battleGame.active, player.hp > 0,
+              battleGame.battle?.awaitsPlayerSwitch != true,
+              let opponent = battleGame.pendingEncounter?.pokemon ?? battleGame.battle?.wild else { return }
         guard enteredOpponents.insert(opponent.id).inserted else { return }
         let appearance = store.game.trainer?.appearance ?? .male
         let timeline = BattleEntranceTimeline(player: player, opponent: opponent, reducedMotion: reduceMotion,
@@ -49,6 +51,16 @@ extension PetView {
                 entranceConfirmation = .inactive
                 store.acknowledgeGymEntrance(opponent.id)
             }
+        }
+        if let peer = linkBattle?.session?.peer, let battle = battleGame.battle {
+            // A nearby battle: the other trainer's picture (no intro sequence), their party gauge and send-out,
+            // without a Gym cut-in.
+            let gym = BattleEntranceTimeline.Gym(gymId: LinkBattlePresentation.trainerArt(peer), leaderName: peer.name, intro: nil,
+                opponentBalls: HGSSPartyGauge.balls(for: [battle.wild] + (battle.gym?.remainingOpponents ?? [])),
+                playerBalls: HGSSPartyGauge.balls(for: battleGame.pokemon))
+            try? await playEntranceFrames(BattleEntranceTimeline(player: player, opponent: opponent, reducedMotion: reduceMotion,
+                mode: .trainer, appearance: appearance, gym: gym))
+            return
         }
         if store.gymEntranceOpponentID == opponent.id, let challenge = store.game.battle?.gym, let name = challenge.badge?.leaderName ?? SpecialTrainer(rawValue: challenge.gymId)?.name {
             // HGSS: the leader's cut-in, then the trainer battle start (docs/specs/2026-11-23-hgss-gym-leader-battle-start.md).
@@ -96,7 +108,7 @@ extension PetView {
             }
             if !FramePacing.passed(tick, last: last, clock: clock, start: start, nanoseconds: 16_666_667) {
                 var value = timeline.frame(at: tick)
-                value.weather = store.game.battle?.weather
+                value.weather = battleGame.battle?.weather
                 value.weatherMotion = !reduceMotion
                 entranceFrame = value
                 entranceConfirmation = timeline.canConfirmAnnouncement(at: tick) ? .available : .inactive
@@ -154,7 +166,7 @@ extension PetView {
 
     func canonicalBattleFrame(player: GamePokemon, opponent: GamePokemon) -> BattleAnimationFrame {
         var frame = LocalBattleIdlePresentation.frame(player: player, opponent: opponent)
-        frame.weather = store.game.battle?.weather
+        frame.weather = battleGame.battle?.weather
         frame.weatherMotion = !reduceMotion
         return frame
     }
@@ -162,7 +174,7 @@ extension PetView {
     @MainActor func playLocalDamage() async {
         localPlaybackFrame = nil
         localPlaybackBusy = false
-        guard let step = store.localBattleSteps.first, !evolutionHoldsBattleDialogue else { return }
+        guard let step = battleSteps.first, !evolutionHoldsBattleDialogue else { return }
         // Start receipts may already contain entry abilities. Finish the initial send-out
         // before showing them; commands and dialogue advance stay blocked throughout.
         if step.startsBattle {
@@ -174,7 +186,7 @@ extension PetView {
         completedLocalBattleStepID = nil
         localPlaybackStepID = step.id
         defer {
-            if !Task.isCancelled, store.localBattleSteps.first?.id == step.id {
+            if !Task.isCancelled, battleSteps.first?.id == step.id {
                 completedLocalBattleStepID = step.id
                 if step.capture == nil, step.pokemonTransition == nil, step.defeatStage == nil, !step.fadesBattleOut {
                     localPlaybackFrame = LocalBattleDialoguePresentation.frame(step: step, completed: true,
@@ -234,7 +246,7 @@ extension PetView {
                 localPlaybackFrame = timeline.frame(step: step, at: tick)
                 do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
             }
-            if store.localBattleSteps.first?.id == step.id { store.advanceLocalBattleDialogue() }
+            if battleSteps.first?.id == step.id { advanceBattleDialogue() }
             return
         }
         if let stage = step.defeatStage {
@@ -249,7 +261,7 @@ extension PetView {
                 localPlaybackFrame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
                 do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
             }
-            if stage.advancesAutomatically, store.localBattleSteps.first?.id == step.id { store.advanceLocalBattleDialogue() }
+            if stage.advancesAutomatically, battleSteps.first?.id == step.id { advanceBattleDialogue() }
             return
         }
         if let transition = step.pokemonTransition {
@@ -266,7 +278,7 @@ extension PetView {
                 localPlaybackFrame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
                 do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
             }
-            if store.localBattleSteps.first?.id == step.id { store.advanceLocalBattleDialogue() }
+            if battleSteps.first?.id == step.id { advanceBattleDialogue() }
             return
         }
         if let capture = step.capture {
@@ -281,7 +293,7 @@ extension PetView {
                 localPlaybackFrame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
                 do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
             }
-            if store.localBattleSteps.first?.id == step.id { store.advanceLocalBattleDialogue() }
+            if battleSteps.first?.id == step.id { advanceBattleDialogue() }
             return
         }
         let animatedMove = step.playsMoveAnimation ? step.move : nil
@@ -321,7 +333,7 @@ extension PetView {
         if let award = step.experienceAward {
             // A page without text only fills the rest of the bar; it moves on by itself, as in HGSS.
             defer {
-                if step.message.isEmpty, !Task.isCancelled, store.localBattleSteps.first?.id == step.id { store.advanceLocalBattleDialogue() }
+                if step.message.isEmpty, !Task.isCancelled, battleSteps.first?.id == step.id { advanceBattleDialogue() }
             }
             guard !reduceMotion, !LocalBattleExperiencePresentation.isBenched(step),
                   award.finalNormalizedExperience > award.initialNormalizedExperience else { return }
@@ -423,24 +435,24 @@ extension PetView {
     }
 
     var displayedBattlePartyCount: Int {
-        store.localBattleSteps.first?.capture?.initialPartyCount ?? store.game.pokemon.count
+        battleSteps.first?.capture?.initialPartyCount ?? battleGame.pokemon.count
     }
 
-    func showsFainted(_ pet: GamePokemon) -> Bool { LocalBattleDialoguePresentation.showsFainted(pet, in: store.localBattleSteps) }
+    func showsFainted(_ pet: GamePokemon) -> Bool { LocalBattleDialoguePresentation.showsFainted(pet, in: battleSteps) }
 
     var currentLocalPlaybackFrame: BattleAnimationFrame? {
-        localPlaybackStepID == store.localBattleSteps.first?.id ? localPlaybackFrame : nil
+        localPlaybackStepID == battleSteps.first?.id ? localPlaybackFrame : nil
     }
 
     private var pendingLocalFaintIDs: Set<UUID> {
-        Set(store.localBattleSteps.compactMap { page -> UUID? in
+        Set(battleSteps.compactMap { page -> UUID? in
             guard let side = page.faintedSideIsPlayer else { return nil }
             return side ? page.player.id : page.opponent.id
         })
     }
 
     var localDialogueFrame: BattleAnimationFrame? {
-        guard let step = store.localBattleSteps.first else { return nil }
+        guard let step = battleSteps.first else { return nil }
         if let stage = step.defeatStage {
             return HGSSDefeatTimeline(stage: stage, reducedMotion: reduceMotion)
                 .frame(player: step.player, opponent: step.opponent, message: step.message, at: 0)
@@ -459,6 +471,6 @@ extension PetView {
     }
 
     var isBattlePlaying: Bool {
-        !store.localBattleSteps.isEmpty || battleFrame != nil || entranceFrame != nil || store.online?.battlePresentation != nil
+        !battleSteps.isEmpty || battleFrame != nil || entranceFrame != nil || store.online?.battlePresentation != nil || linkBattleHoldsCommands
     }
 }

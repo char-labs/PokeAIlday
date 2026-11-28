@@ -32,14 +32,24 @@ extension PetView {
             confirmEntranceAnnouncement()
             return true
         }
-        if destination == .battle, !store.localBattleSteps.isEmpty {
-            let defeatDialogue = store.localBattleSteps.contains { $0.defeatStage != nil }
+        if destination == .battle, awaitsBattleDialogue {
+            let defeatDialogue = battleSteps.contains { $0.defeatStage != nil }
             if !localPlaybackBusy, key == .confirm || defeatDialogue && (key == .cancel || key == .back) {
-                store.advanceLocalBattleDialogue()
+                advanceBattleDialogue()
             }
             return true
         }
-        guard !store.gameCommandInFlight, gameConfirmation == nil else { return false }
+        guard !store.gameCommandInFlight, gameConfirmation == nil, !showsLinkForfeitConfirmation else { return false }
+        // During a nearby battle the menu and its shortcuts ask to forfeit instead of leaving (spec "흐름").
+        if destination == .battle, linkBattle != nil {
+            switch key {
+            case .destination, .menu: askToForfeitLinkBattle(); return true
+            // Back on the command menu has nowhere to go.
+            case .cancel, .back where battleMenu == "main" && battleSelectedPokemonID == nil && battleGame.battle?.awaitsPlayerSwitch != true:
+                return true
+            default: break
+            }
+        }
         if routeMessage != nil {
             if key == .confirm || key == .cancel || key == .back { routeMessage = nil }
             if case .pocket = key { return false }
@@ -103,11 +113,11 @@ extension PetView {
             return true
         }
         if destination == .battle, (isGymBattle || store.online == nil),
-           battleMenu == "party" || store.game.battle?.awaitsPlayerSwitch == true {
+           battleMenu == "party" || battleGame.battle?.awaitsPlayerSwitch == true {
             guard !isBattlePlaying else { return true }
             guard battleSelectedPokemonID == nil else { return true }
-            let members = store.game.pokemon
-            let forced = store.game.battle?.awaitsPlayerSwitch == true
+            let members = battleGame.pokemon
+            let forced = battleGame.battle?.awaitsPlayerSwitch == true
             // CANCEL and RUN/FORFEIT follow the party in cursor order (HGSSGymPartyPicker).
             let controls = members.count..<(members.count + HGSSGymPartyPicker.controlCount(forced: forced))
             guard !members.isEmpty else { return true }
@@ -125,18 +135,18 @@ extension PetView {
             }
             return true
         }
-        if destination == .battle, let pet = store.game.active {
+        if destination == .battle, let pet = battleGame.active {
             guard !isBattlePlaying else { return true }
-            if store.game.pendingEncounter == nil, store.game.battle == nil, key == .confirm {
+            if battleGame.pendingEncounter == nil, battleGame.battle == nil, key == .confirm {
                 showsMainMenu = true
                 return true
             }
-            guard store.game.pendingEncounter != nil || store.game.battle != nil else { return false }
+            guard battleGame.pendingEncounter != nil || battleGame.battle != nil else { return false }
             if key == .confirm { activateBattleSelection(pet) }
             else {
                 switch key {
                 case .up, .down, .left, .right, .number:
-                    if battleMenu == "main", store.game.pendingEncounter == nil, !(store.online?.battleControlledElsewhere == true) {
+                    if battleMenu == "main", battleGame.pendingEncounter == nil, !(store.online?.battleControlledElsewhere == true) {
                         let current = selectedBattleSlot(pet)
                         let next: Int
                         switch key {

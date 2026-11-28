@@ -22,6 +22,8 @@ struct HGSSBattleCommandScreen: View {
     var canAct = true
     var canFight = true
     var canRun = true
+    /// False while a move holds the Pokémon in a nearby battle (HGSS offers no switch then).
+    var canSwitch = true
     var runDisabledReason: String? = nil
     var runTitle = L10n.t("도망")
     var partyHelp = L10n.t("포켓몬 정보 확인 · 교대 불가")
@@ -114,7 +116,7 @@ struct HGSSBattleCommandScreen: View {
                 actionButton(runTitle, color: blue, index: mode == .pendingEncounter ? 1 : 2,
                     enabled: (mode == .main || mode == .pendingEncounter) && canRun, action: onRun)
                     .help(canRun ? (runTitle == L10n.t("포기") ? L10n.t("관장전을 포기하고 패배로 종료합니다") : L10n.t("배틀에서 도망을 시도합니다")) : runDisabledReason ?? L10n.t("현재 배틀에서는 도망칠 수 없습니다"))
-                actionButton(L10n.t("포켓몬"), color: green, index: 3, enabled: mode == .main, action: onParty)
+                actionButton(L10n.t("포켓몬"), color: green, index: 3, enabled: mode == .main && canSwitch, action: onParty)
                     .help(partyHelp)
             }
             .frame(width: 480, height: 76)

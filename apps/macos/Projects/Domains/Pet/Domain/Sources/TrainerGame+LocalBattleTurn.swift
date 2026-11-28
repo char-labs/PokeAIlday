@@ -37,7 +37,7 @@ extension TrainerGame {
         current.opponentStrategy?.switchCooldown = 2
         var outgoing = current.wild
         onStep(.init(player: pokemon[playerIndex], opponent: outgoing,
-            message: L10n.t("잘했어! {pokemon}, 돌아와!", ["pokemon": PokemonDisplayName.name(of: outgoing)]), gymID: gym.gymId,
+            message: LocalPokemonTransition.recallMessage(outgoing, isPlayer: false), gymID: gym.gymId,
             pokemonTransition: .init(kind: .recall, isPlayer: false, ball: outgoing.captureBall ?? .pokeBall)))
 
         if LocalAbilityLifecycle.effective(outgoing, conditions: current.opponentConditions ?? [:]) == "natural-cure" {

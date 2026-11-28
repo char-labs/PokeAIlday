@@ -267,6 +267,26 @@ struct LinkBattleCenterTests {
         #expect(HGSSLinkBattleScreen.recordText(gold.game.linkBattleRecords[lyra.card.id]) == "1승 0패")
     }
 
+    /// Spec "흐름": with the panel hidden, the player hears when the battle needs their choice: at the start,
+    /// once the other trainer has chosen, and after a turn resolves. A shown panel is not told.
+    @Test func aHiddenPanelHearsWhenItIsItsTurn() throws {
+        let (gold, lyra) = Self.pair(lyra: [("Caterpie", 50), ("Weedle", 50)])
+        gold.center.request(lyra.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        lyra.center.answer(true)
+        PairedBattleLink.flush()
+        gold.center.setHidden(true)
+        gold.center.enter(gold.game.pokemon); lyra.center.enter(lyra.game.pokemon)
+        PairedBattleLink.flush()
+        let turn = "Lyra와의 대전에서 행동을 고를 차례예요."
+        #expect(gold.notices == [turn])
+        lyra.center.choose(.move(slot: 0))
+        PairedBattleLink.flush()
+        #expect(gold.notices == [turn, turn])
+        #expect(lyra.notices.isEmpty)
+        #expect(L10n.t("{name|과/와}의 대전에서 행동을 고를 차례예요.", in: .english, ["name": "Lyra"]) == "It's your turn in the battle with Lyra.")
+    }
+
     @Test func aShortPartyDimsThreeAndSix() throws {
         let (gold, lyra) = Self.pair(gold: [("Charizard", 90), ("Pikachu", 30)])
         let bundle = Bundle(for: PairedBattleLink.self)

@@ -1,4 +1,5 @@
 import AppKit
+import PetDomain
 import SwiftUI
 
 /// Shared backdrop pixels for direct display and the native BG colour-target compositor.
@@ -13,6 +14,8 @@ struct HGSSBattleBackdrop: View {
     static func resource(trainerID: String?, palette: Int?) -> String {
         switch trainerID {
         case "green": return "battlefield-building-0"
+        // The Colosseum's BATTLE_BG_BUILDING_1 is the same picture.
+        case LinkBattleContext.gymID: return "battlefield-building-0"
         case "red": return "battlefield-snow-\(min(2, max(0, palette ?? 0)))"
         default: return "battlefield-general-0"
         }

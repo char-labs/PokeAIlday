@@ -363,3 +363,9 @@
 - CONFIRM / CANCEL: `party_context_menu.c` 93~95·415~422행. CONFIRM 창 30 = 타일 x25·y20, 7×2(DS x200·y160), CANCEL 창 31 = 이 문맥에서 top 22로 내려 타일 x26·y22, 5×2(DS x208·y176). 글자는 창 가운데, 색 `MAKE_TEXT_COLOR(15, 14, 0)`(`sub_0207D998`). 앱은 파티 화면과 같은 하단 줄(안내 + `HGSSButtonStyle` 버튼)에 "결정"·"취소"를 오른쪽에 둔다.
 - 동작: ENTER는 첫 빈 자리에 넣고, 마지막 자리를 채우면 커서를 CONFIRM으로 옮긴다(`party_menu_list_items.c` 561~575행, `sub_0207AB84(partyMenu, 6)`). 자리가 다 찼으면 `msg_0300` 112~115(3마리면 113 "No more than three Pokémon may enter.")를 창 34에 띄운다. NO ENTRY는 그 자리를 빼고 뒤를 당긴다(605~628행). CONFIRM에서 수가 모자라면 `PartyMenu_SelectedBattleTeamComplianceCheck`(`party_menu.c` 1957행)가 108(3)·111(6)·30("Choose a Pokémon.", 그 밖)을 띄운다. 자유 규칙은 원작에 없어 30을 쓴다.
 - 한국어(번째·참가하기·참가 취소·참가 안 함·"포켓몬은 3마리까지만 참가할 수 있습니다.")는 한국어판 ROM·Bulbapedia와 대조하지 못했다(Task 10과 같은 이유). 앱 메뉴 말투로 옮겼다.
+
+**Task 12 (2026-11-28, pret/pokeheartgold `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`)**
+
+- 배틀 화면 문구는 `msg_0197`에서 가져왔다. 923 "Communicating.\nPlease stand by..."(내가 고른 뒤), 593 "Items can’t be used here."(가방), 955 "Would you like to forfeit the match\nand quit now?"(도망·화면 나가기), 956 "{name}\nforfeited the match!"(상대 기권, 결과 앞), 970 "You are challenged by\n{name}!"(시작), 974 "{name} sent out\n{pokemon}!", 990 "{name} withdrew\n{pokemon}!"(상대 교대 때 불러들임), 785·787·789 결과. 한국어("통신 중입니다.", "여기서는 도구를 사용할 수 없습니다.", "기권하시겠습니까?", "…이/가 승부를 포기했다!", "…이/가 승부를 걸어왔다!", "…은/는 …을/를 불러들였다!")는 한국어판 ROM과 대조하지 못했다(Task 10과 같은 이유).
+- 상대 그림은 Task 8의 `link-trainer-male`/`-female`이고 시퀀스 1이 없어 등장 컷인 없이(`intro: nil`) 트레이너 등장만 재생한다. 배경은 Task 8의 `battlefield-building-0`.
+- 원작은 반동·연속 기술처럼 기술이 포켓몬을 붙잡는 턴에 명령 창을 건너뛰어 교대할 수 없다. 엔진은 그 턴의 교대를 받아 주므로 통신대전 화면이 포켓몬 버튼을 흐리게 하고 교대를 보내지 않는다(`LinkBattlePresentation.canSwitch`). 야생·체육관 화면은 이 경우에도 교대를 막지 않는다(기존 동작, 바꾸지 않음).

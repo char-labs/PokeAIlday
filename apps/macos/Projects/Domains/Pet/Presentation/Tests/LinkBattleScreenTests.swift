@@ -1,0 +1,283 @@
+import AppKit
+import Foundation
+@testable import PetDomain
+import SwiftUI
+import Testing
+@testable import PetPresentation
+
+/// A nearby battle on the battle screen (spec 2026-11-28-local-network-battle, screen 5): what the message box says,
+/// what commands send, and which side the screen reads.
+@MainActor
+struct LinkBattleScreenTests {
+    typealias Player = LinkBattleCenterTests.Player
+
+    /// Gold (requester) and Lyra (accepter) at their first turn.
+    static func battling(gold: [(String, Int)] = [("Charizard", 50)],
+                         lyra: [(String, Int)] = [("Blastoise", 50), ("Pikachu", 50)]) throws -> (Player, Player) {
+        let (gold, lyra) = LinkBattleCenterTests.pair(gold: gold, lyra: lyra)
+        gold.center.request(lyra.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        lyra.center.answer(true)
+        PairedBattleLink.flush()
+        gold.center.enter(gold.game.pokemon); lyra.center.enter(lyra.game.pokemon)
+        PairedBattleLink.flush()
+        try #require(gold.center.session?.phase == .battling && lyra.center.session?.phase == .battling)
+        return (gold, lyra)
+    }
+
+    /// The top screen's message box (HGSSBattleLayout.message) with `line`, or the usual question when nil.
+    static func box(_ line: String?, _ game: TrainerGame) throws -> Data? {
+        let player = try #require(game.active), opponent = try #require(game.battle?.wild)
+        let scene = HGSSBattleScene(frame: LocalBattleIdlePresentation.frame(player: player, opponent: opponent), sprite: { _ in nil },
+                                    message: line ?? LocalBattleIdlePresentation.message(for: player), mode: .trainer,
+                                    bundle: Bundle(for: PairedBattleLink.self))
+            .frame(width: 512, height: 384).environment(\.colorScheme, .light)
+        let renderer = ImageRenderer(content: scene)
+        renderer.scale = 1
+        let image = try #require(renderer.cgImage)
+        return image.cropping(to: HGSSBattleLayout.message).flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
+    }
+
+    @Test func waitingShowsTheCommunicatingLine() throws {
+        let (gold, lyra) = try Self.battling()
+        let playback = LinkBattlePlayback()
+        #expect(LinkBattlePresentation.message(try #require(gold.center.session), playback: playback, me: "Gold") == nil)
+        gold.center.choose(.move(slot: 0))
+        PairedBattleLink.flush()
+        let line = LinkBattlePresentation.message(try #require(gold.center.session), playback: playback, me: "Gold")
+        #expect(line == "통신 중입니다.\n잠시 기다려 주십시오...")
+        let game = try #require(gold.center.engine?.viewerGame)
+        #expect(try Self.box(line, game) == Self.box("통신 중입니다.\n잠시 기다려 주십시오...", game))
+        #expect(try Self.box(line, game) != Self.box(nil, game))
+        // Lyra still chooses and is asked as usual.
+        #expect(LinkBattlePresentation.message(try #require(lyra.center.session), playback: playback, me: "Lyra") == nil)
+        #expect(L10n.t("통신 중입니다.\n잠시 기다려 주십시오...", in: .english) == "Communicating.\nPlease stand by...")
+    }
+
+    @Test func bagShowsItemsCannotBeUsed() throws {
+        let (gold, lyra) = try Self.battling()
+        let game = try #require(gold.center.engine?.viewerGame)
+        let reply = LinkBattlePresentation.reply(to: .bag, in: game)
+        #expect(reply == .say("여기서는 도구를 사용할 수 없습니다."))
+        var playback = LinkBattlePlayback()
+        playback.notice = LinkBattlePresentation.itemsCannotBeUsed
+        let line = LinkBattlePresentation.message(try #require(gold.center.session), playback: playback, me: "Gold")
+        #expect(line == "여기서는 도구를 사용할 수 없습니다.")
+        #expect(try Self.box(line, game) != Self.box(nil, game))
+        #expect(L10n.t("여기서는 도구를 사용할 수 없습니다.", in: .english) == "Items can’t be used here.")
+        // The next resolution replaces the line.
+        gold.center.choose(.move(slot: 0)); lyra.center.choose(.move(slot: 0)); PairedBattleLink.flush()
+        playback.sync(pending: gold.center.pendingSteps, phase: .battling)
+        #expect(playback.notice == nil)
+    }
+
+    @Test func runAsksToForfeit() throws {
+        let (gold, lyra) = try Self.battling()
+        #expect(LinkBattlePresentation.reply(to: .run, in: try #require(gold.center.engine?.viewerGame)) == .askToForfeit)
+        var noes = 0
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: HGSSLinkForfeitConfirmation(onYes: { gold.center.forfeit() }, onNo: { noes += 1 }))
+        window.contentView?.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        func key(_ code: UInt16, _ character: String) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                                          context: nil, characters: character, charactersIgnoringModifiers: character, isARepeat: false, keyCode: code))
+        }
+        // The cursor starts on No: Enter stays in the battle.
+        #expect(GameKeyboardRouter.shared.route(try key(36, "\r"), in: window))
+        #expect(noes == 1 && gold.center.session?.phase == .battling)
+        #expect(GameKeyboardRouter.shared.route(try key(123, String(UnicodeScalar(NSLeftArrowFunctionKey)!)), in: window))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        #expect(GameKeyboardRouter.shared.route(try key(36, "\r"), in: window))
+        PairedBattleLink.flush()
+        window.close()
+        let goldSession = try #require(gold.center.session), lyraSession = try #require(lyra.center.session)
+        #expect(goldSession.phase == .finished(.loss) && lyraSession.phase == .finished(.win))
+        #expect(LinkBattlePresentation.endingPages(goldSession, me: "Gold") == ["Gold는 Lyra에게 졌다!"])
+        #expect(LinkBattlePresentation.endingPages(lyraSession, me: "Lyra") == ["Gold가 승부를 포기했다!", "Lyra는 Gold에게 이겼다!"])
+        #expect(gold.game.linkBattleRecords[lyra.card.id]?.losses == 1 && lyra.game.linkBattleRecords[gold.card.id]?.wins == 1)
+        #expect(L10n.t("기권하시겠습니까?", in: .english) == "Would you like to forfeit the match\nand quit now?")
+        #expect(L10n.t("{name|이/가} 승부를 포기했다!", in: .english, ["name": "Gold"]) == "Gold\nforfeited the match!")
+    }
+
+    @Test func theAccepterSeesItsOwnPokemonAtTheBottom() throws {
+        let (gold, lyra) = try Self.battling(gold: [("Gyarados", 50)])
+        let view = PetView(tokenUsageStore: FakeLinkStore(game: lyra.game, center: lyra.center))
+        let shown = view.battleGame
+        #expect(view.linkBattle != nil)
+        #expect(shown.active?.id == lyra.game.pokemon[0].id && shown.pokemon.map(\.id) == lyra.game.pokemon.map(\.id))
+        #expect(shown.battle?.wild.id == gold.game.pokemon[0].id)
+        // The opening (Gyarados's Intimidate) is mirrored too: Lyra's Pokémon is the player side.
+        let opening = try #require(lyra.center.pendingSteps.first)
+        #expect(opening.player.id == lyra.game.pokemon[0].id && opening.opponent.id == gold.game.pokemon[0].id)
+        let requesterSide = try #require(lyra.center.engine?.game)
+        #expect(try Self.box(nil, shown) != Self.box(nil, requesterSide))
+        #expect(PetView(tokenUsageStore: FakeLinkStore(game: gold.game, center: gold.center)).battleGame.active?.id == gold.game.pokemon[0].id)
+    }
+
+    /// Not in a nearby battle the screen reads the save, so wild and Gym battles are unchanged.
+    @Test func withoutANearbyBattleTheScreenReadsTheSave() throws {
+        let game = LinkBattleCenterTests.Player("Gold", party: [("Squirtle", 5)]).game
+        let store = FakeLinkStore(game: game, center: nil)
+        let view = PetView(tokenUsageStore: store)
+        #expect(view.linkBattle == nil && view.battleGame == store.game && view.battleSteps == store.localBattleSteps)
+        let idle = LinkBattleCenterTests.Player("Gold", party: [("Pikachu", 10)])
+        let open = PetView(tokenUsageStore: FakeLinkStore(game: game, center: idle.center))
+        #expect(open.linkBattle == nil && open.battleGame == game)
+    }
+
+    @Test func disconnectStopsPlaybackAndShowsTheNotice() throws {
+        let (gold, lyra) = try Self.battling()
+        var playback = LinkBattlePlayback()
+        gold.center.choose(.move(slot: 0)); lyra.center.choose(.move(slot: 0))
+        PairedBattleLink.flush()
+        playback.sync(pending: lyra.center.pendingSteps, phase: lyra.center.session?.phase)
+        #expect(!playback.steps.isEmpty)
+        let game = try #require(lyra.center.engine?.viewerGame)
+        gold.link.disconnect()
+        let session = try #require(lyra.center.session)
+        #expect(session.phase == .ended(.disconnected))
+        playback.sync(pending: lyra.center.pendingSteps, phase: session.phase)
+        #expect(playback.steps.isEmpty)
+        let line = LinkBattlePresentation.message(session, playback: playback, me: "Lyra")
+        #expect(line == "연결이 끊어졌어요. 이번 대전은 기록하지 않았어요.")
+        #expect(try Self.box(line, game) == Self.box("연결이 끊어졌어요. 이번 대전은 기록하지 않았어요.", game))
+        // OK returns to the list, with nothing recorded.
+        let closes = playback.advance(endingPages: LinkBattlePresentation.endingPages(session, me: "Lyra").count)
+        #expect(closes)
+        lyra.center.dismissEnding()
+        #expect(lyra.center.session == nil && lyra.game.linkBattleRecords.isEmpty)
+    }
+
+    @Test func eachResolutionPlaysOnce() throws {
+        let (gold, lyra) = try Self.battling()
+        var playback = LinkBattlePlayback()
+        gold.center.choose(.move(slot: 0)); lyra.center.choose(.move(slot: 0))
+        PairedBattleLink.flush()
+        let steps = gold.center.pendingSteps
+        playback.sync(pending: steps, phase: .battling)
+        #expect(playback.steps.count == steps.count)
+        let closes = playback.advance(endingPages: 0)
+        #expect(!closes)
+        playback.sync(pending: steps, phase: .battling)
+        #expect(playback.steps.count == steps.count - 1)
+    }
+
+    @Test func resultLinesMatchTheOriginal() throws {
+        let lyra = LinkBattleCenterTests.Player("Lyra", party: [("Caterpie", 2)]).card
+        let lines: [(LinkBattleOutcome, String, String)] = [
+            (.win, "Gold는 Lyra에게 이겼다!", "Gold defeated Lyra!"),
+            (.loss, "Gold는 Lyra에게 졌다!", "Gold lost against Lyra!"),
+            (.draw, "Gold는 Lyra와 비겼다!", "Gold battled to a draw against Lyra!")]
+        var boxes: [Data?] = []
+        let game = try Self.battling().0.center.engine!.viewerGame
+        for (outcome, korean, english) in lines {
+            #expect(LinkBattlePresentation.resultPages(outcome, peer: lyra, me: "Gold", peerForfeited: false) == [korean])
+            #expect(L10n.with(.english) { LinkBattlePresentation.resultPages(outcome, peer: lyra, me: "Gold", peerForfeited: false) } == [english])
+            boxes.append(try Self.box(korean, game))
+        }
+        let idle = try Self.box(nil, game)
+        #expect(Set(boxes).count == 3 && !boxes.contains(idle))
+        // A battle played to the end shows its own result, with no forfeit line.
+        let (gold, other) = try Self.battling(gold: [("Charizard", 90)], lyra: [("Caterpie", 2)])
+        LinkBattleCenterTests.play(gold, other)
+        let session = try #require(gold.center.session)
+        guard case let .finished(outcome?) = session.phase else { Issue.record("not finished"); return }
+        #expect(LinkBattlePresentation.endingPages(session, me: "Gold")
+                == LinkBattlePresentation.resultPages(outcome, peer: other.card, me: "Gold", peerForfeited: false))
+    }
+
+    /// HGSS offers no switch while a move holds the Pokémon; the engine would take one, so the screen refuses it.
+    @Test func aForcedMoveOffersNoSwitch() throws {
+        let (gold, _) = try Self.battling(gold: [("Charizard", 50), ("Pikachu", 50)])
+        var game = try #require(gold.center.engine?.viewerGame)
+        let bench = gold.game.pokemon[1].id
+        #expect(LinkBattlePresentation.canSwitch(game))
+        #expect(LinkBattlePresentation.reply(to: .switchTo(bench), in: game) == .send(.switchTo(bench)))
+        game.battle?.playerConditions = ["recharge": 1]
+        #expect(!LinkBattlePresentation.canSwitch(game))
+        #expect(LinkBattlePresentation.reply(to: .switchTo(bench), in: game) == .say("지금은 교대할 수 없습니다."))
+        #expect(LinkBattlePresentation.reply(to: .fight(slot: -1), in: game) == .send(.move(slot: 0)))
+        // The command screen greys the POKéMON button then.
+        func screen(_ canSwitch: Bool) throws -> Data? {
+            let renderer = ImageRenderer(content: HGSSBattleCommandScreen(mode: .main, canSwitch: canSwitch).environment(\.colorScheme, .light))
+            renderer.scale = 1
+            return NSBitmapImageRep(cgImage: try #require(renderer.cgImage)).representation(using: .png, properties: [:])
+        }
+        #expect(try screen(false) != screen(true))
+    }
+}
+
+final class FakeLinkStore: TokenUsageViewState {
+    var game: TrainerGame
+    let center: LinkBattleCenter?
+    init(game: TrainerGame, center: LinkBattleCenter?) { self.game = game; self.center = center }
+    var linkBattleCenter: LinkBattleCenter? { center }
+    var localBattleSteps: [LocalBattleStep] { [] }
+    var online: (any OnlineViewState)? { nil }
+    var tradeCenter: TradeCenter? { nil }
+    func advanceLocalBattleDialogue() {}
+    func chooseBattleLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {}
+    func exportLocalSave() {}
+    func retryLocalSave() {}
+    func importLocalSave() {}
+    var notificationStatus: String { "" }
+    var notificationRoute: GameNotificationRoute? { nil }
+    func consumeNotificationRoute() {}
+    var notificationMessage: String? { nil }
+    func refreshNotificationPermission(request: Bool) async {}
+    func openNotificationSettings() {}
+    var syncStatus: String? { nil }
+    var connectionIssue: String? { nil }
+    var canChooseStarter: Bool { false }
+    var savedAdventureUnreadable: Bool { false }
+    var firstPokemonGuide: String? { nil }
+    func dismissFirstPokemonGuide() {}
+    func dismissConnectionIssue() {}
+    var rosterMaximumPokemonCount: Int { 6 }
+    var isAgentActive: Bool { false }
+    var accountMessage: String? { nil }
+    var serverStoreOffers: [StoreOffer] { [] }
+    var gameCommandInFlight: Bool { false }
+    var recoveryOptions: RecoveryItemOptions? { nil }
+    var isLoadingRecoveryOptions: Bool { false }
+    var recoveryMessage: String? { nil }
+    var gymEntranceOpponentID: UUID? { nil }
+    func acknowledgeGymEntrance(_ id: UUID) {}
+    var battleFeedback: String? { nil }
+    func refreshLearnedMoves() {}
+    func chooseLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {}
+    func teachMachine(_ item: InventoryItem, pokemonID: UUID, replacing slot: Int) -> Bool { false }
+    func useEvolutionStone(_ item: InventoryItem, pokemonID: UUID, expecting targetID: Int) -> Bool { false }
+    func relearnMove(_ moveID: Int, pokemonID: UUID, replacing slot: Int) -> Bool { false }
+    func resolveRosterRelease(releasing id: UUID) {}
+    func prepareStarter(_ species: String) async {}
+    func chooseStarter(_ species: String) {}
+    func chooseActive(_ id: UUID) {}
+    func swapPokemon(_ first: UUID, _ second: UUID) {}
+    func changeStorage(_ change: (inout TrainerGame) -> StorageRejection?) -> StorageRejection? { nil }
+    func renamePokemon(_ id: UUID, to nickname: String) -> StorageRejection? { nil }
+    func dismissNicknameOffer() {}
+    func startBattle() {}
+    func startGym(_ badge: GymBadge) {}
+    func rematchGym(_ badge: GymBadge) {}
+    func startTrainerBattle(_ trainer: SpecialTrainer) {}
+    func switchGym(to id: UUID) {}
+    func forfeitGym() {}
+    func runAway() {}
+    func useMove(at slot: Int) {}
+    func resolveVictory(capture: Bool) {}
+    func takeEvolutionStoneShopNotice() -> String? { nil }
+    func purchase(_ item: InventoryItem, quantity: Int) {}
+    func useItem(_ item: InventoryItem, moveSlot: Int?) {}
+    func useItem(_ item: InventoryItem, on pokemonID: UUID, moveSlot: Int?) {}
+    func loadRecoveryOptions(for item: InventoryItem) async {}
+    func throwBall(_ ball: InventoryItem) {}
+    func usePotion() {}
+    func useEther() {}
+    func freeRest() {}
+    func acceptPendingEvolution(of pokemonID: UUID) {}
+    func cancelPendingEvolution(of pokemonID: UUID) {}
+    func recordDisplay(_ display: AnalyticsDisplay) {}
+}

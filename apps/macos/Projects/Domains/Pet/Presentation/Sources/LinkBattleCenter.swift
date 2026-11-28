@@ -254,6 +254,7 @@ public final class LinkBattleCenter {
         if isHidden, current.phase != before?.phase, let text = attention(for: current, after: before) {
             onAttention?(current.peer, text)
         }
+        if isHidden, let text = turnAttention(for: current, after: before) { onAttention?(current.peer, text) }
         // With nothing left to play (ended, or a result already shown), a hidden panel stops announcing in time.
         if isHidden, !hasLiveSession, current.phase != before?.phase {
             if case .ended = current.phase, before?.phase == .incoming { dismissEnding() } else { setIdleTimer() }
@@ -277,6 +278,14 @@ public final class LinkBattleCenter {
         case .ended(let ending): return HGSSLinkBattleScreen.text(for: ending, session: session)
         default: return nil
         }
+    }
+
+    /// The battle waits on this side's choice again: it started, the other trainer chose, or a turn resolved.
+    private func turnAttention(for session: LinkBattleSession, after before: LinkBattleSession?) -> String? {
+        guard session.phase == .battling, let engine = session.engine, engine.awaiting.contains(session.side) else { return nil }
+        if before?.phase == .battling, let old = before?.engine,
+           old.awaiting == engine.awaiting, old.turn == engine.turn, old.step == engine.step { return nil }
+        return L10n.t("{name|과/와}의 대전에서 행동을 고를 차례예요.", ["name": session.peer.name])
     }
 
     /// The original "Three Pokémon are needed." line for a size the party is too small for.

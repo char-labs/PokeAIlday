@@ -101,6 +101,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var rosterReleaseChoice: UUID?
     /// The open challenge or forfeit question (spec 2026-11-28-gym-challenge-confirmation).
     @State var gameConfirmation: GameConfirmation?
+    /// A nearby battle's steps and ending lines on the battle screen (`PetView+LinkBattle`).
+    @State var linkPlayback = LinkBattlePlayback()
+    @State var showsLinkForfeitConfirmation = false
     @State var showsRestoreConfirmation = false
     @State var confirmationCursor = 0
     @State var storeCategory: InventoryCategory = .balls
@@ -206,7 +209,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     public var body: some View {
-        battleObservedSurface
+        linkBattleObservedSurface
         .onChange(of: store.game.active?.id) { _, id in
             starterCandidate = StarterSelectionState()
             if id == nil {
@@ -241,7 +244,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .onAppear { if let route = store.notificationRoute { applyNotificationRoute(route) } }
         .onAppear { evaluateVersionNotice() }
         .onChange(of: store.notificationMessage) { _, message in
-            if message != nil { showsStatus = true; showsMainMenu = false; destination = .account; showsBattleInvitations = false }
+            if message != nil, linkBattle == nil { showsStatus = true; showsMainMenu = false; destination = .account; showsBattleInvitations = false }
         }
         .onChange(of: store.notificationRoute) { _, route in
             if let route { applyNotificationRoute(route) }
@@ -266,7 +269,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             // The same for a nearby battle: it goes on hidden and the panel returns to the battle screen.
             if let center = store.linkBattleCenter, center.isOpen {
                 center.setHidden(!visible)
-                if visible, !updateState.blocksGameplay, !promptsTrainerSetup { destination = .trade; communicationMode = .battle; showsMainMenu = false }
+                if visible, !updateState.blocksGameplay, !promptsTrainerSetup { destination = linkBattleDestination; communicationMode = .battle; showsMainMenu = false }
             }
             if !visible {
                 selectedPartyID = nil
@@ -346,11 +349,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     var isBattleInProgress: Bool {
-        !store.localBattleSteps.isEmpty || store.game.battle != nil || store.online?.pvpBattle != nil || store.online?.battlePresentation != nil
+        !battleSteps.isEmpty || battleGame.battle != nil || store.online?.pvpBattle != nil || store.online?.battlePresentation != nil
     }
 
     var hasBattleActivity: Bool {
-        !store.localBattleSteps.isEmpty || store.online?.pvpBattle != nil || battleFrame != nil || store.online?.battlePresentation != nil || store.game.battle != nil || store.game.pendingEncounter != nil
+        !battleSteps.isEmpty || store.online?.pvpBattle != nil || battleFrame != nil || store.online?.battlePresentation != nil || battleGame.battle != nil || battleGame.pendingEncounter != nil
     }
 
     var localBattleReadyToReturnToMenu: Bool {
@@ -380,6 +383,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     func navigate(to target: PopoverDestination) {
+        // A nearby battle keeps the screen until it is over; leaving asks to forfeit (spec "흐름").
+        if linkBattle != nil { askToForfeitLinkBattle(); return }
         if let surface = AnalyticsSurface(rawValue: target.rawValue) { store.recordDisplay(.panel(surface, byUser: true)) }
         if target == .party, let learner = menuAttention.learningTarget {
             deferredLearningID = nil
@@ -411,6 +416,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         store.consumeNotificationRoute()
         showsMainMenu = false; selectedRecoveryItem = nil; routeMessage = nil
         notificationLearningTarget = nil
+        // During a nearby battle every notification opens the battle; the others wait (spec "흐름").
+        if linkBattle != nil { destination = .battle; return }
         if route.kind == .learning, store.localBattleSteps.contains(where: { $0.learningMove != nil }) {
             destination = .battle
             showsPartySummary = false
