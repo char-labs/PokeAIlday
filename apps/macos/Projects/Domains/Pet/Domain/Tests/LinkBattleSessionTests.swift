@@ -36,12 +36,16 @@ struct LinkBattleSessionTests {
         mutating func send(fromRequester lines: [BattleLinkMessage]) { toAccepter += lines }
         mutating func send(fromAccepter lines: [BattleLinkMessage]) { toRequester += lines }
 
-        /// Delivers every waiting line, including the replies they cause.
+        /// Delivers every waiting line, including the replies they cause. Each line goes through JSON, as on the wire.
         mutating func flush() {
             while !toRequester.isEmpty || !toAccepter.isEmpty {
-                if !toRequester.isEmpty { toAccepter += requester.receive(toRequester.removeFirst()) }
-                if !toAccepter.isEmpty { toRequester += accepter.receive(toAccepter.removeFirst()) }
+                if !toRequester.isEmpty { toAccepter += requester.receive(Self.wire(toRequester.removeFirst())) }
+                if !toAccepter.isEmpty { toRequester += accepter.receive(Self.wire(toAccepter.removeFirst())) }
             }
+        }
+
+        static func wire(_ line: BattleLinkMessage) -> BattleLinkMessage {
+            try! JSONDecoder().decode(BattleLinkMessage.self, from: JSONEncoder().encode(line))
         }
 
         /// A move with power and PP, or the replacement a mid-turn pause asks for.
