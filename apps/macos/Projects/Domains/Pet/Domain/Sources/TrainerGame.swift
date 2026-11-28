@@ -27,6 +27,12 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var unsettledTrade: TradeRecord?
     /// The last nearby trades saved here, newest last; answers a trainer asking whether a trade went through.
     public internal(set) var recentTradeIDs: [UUID] = []
+    /// Nearby battle score per trainer ID (spec 2026-11-28-local-network-battle).
+    public internal(set) var linkBattleRecords: [UUID: LinkBattleRecord] = [:]
+    /// Results saved here that the other side has not confirmed saving.
+    public internal(set) var unconfirmedLinkBattles: [UnconfirmedLinkBattle] = []
+    /// The last nearby battles counted here, newest last, so one battle is never counted twice.
+    public internal(set) var recentLinkBattleIDs: [UUID] = []
     /// Trainers this player no longer trades with: they offered a Pokémon that breaks the game's rules
     /// (spec 2026-11-23-offline-save-and-trade-protection). Newest last.
     public internal(set) var blockedTraders: [UUID] = []

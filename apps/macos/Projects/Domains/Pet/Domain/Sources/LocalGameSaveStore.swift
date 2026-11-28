@@ -116,6 +116,8 @@ public struct LocalGameSaveStore: Sendable {
             && pets.allSatisfy(isLegal)
             && (game.unsettledTrade.map { isLegal($0.given) && !owned.contains(where: { $0.id == game.unsettledTrade?.given.id }) } ?? true)
             && game.recentTradeIDs.count <= TrainerGame.tradeHistoryLimit
+            && game.recentLinkBattleIDs.count <= TrainerGame.linkBattleHistoryLimit
+            && game.linkBattleRecords.values.allSatisfy { $0.wins >= 0 && $0.losses >= 0 && $0.draws >= 0 }
             && game.blockedTraders.count <= TrainerGame.blockedTraderLimit
     }
 

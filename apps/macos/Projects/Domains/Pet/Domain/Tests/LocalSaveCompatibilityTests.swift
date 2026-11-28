@@ -30,4 +30,11 @@ struct LocalSaveCompatibilityTests {
             #expect(PokemonLegality.verified(pet) == pet, "\(pet.name)")
         }
     }
+
+    @Test func aSaveWithoutLinkBattleFieldsOpensUnchanged() throws {
+        let game = try LocalGameSaveStore(url: URL(fileURLWithPath: "/dev/null"), cipher: .development).decode(LocalSaveCompatibilityFixtures.plaintext).game
+        #expect(game.linkBattleRecords.isEmpty && game.unconfirmedLinkBattles.isEmpty && game.recentLinkBattleIDs.isEmpty)
+        let json = try #require(String(data: JSONEncoder().encode(game), encoding: .utf8))
+        for key in ["linkBattleRecords", "unconfirmedLinkBattles", "recentLinkBattleIDs"] { #expect(!json.contains(key)) }
+    }
 }

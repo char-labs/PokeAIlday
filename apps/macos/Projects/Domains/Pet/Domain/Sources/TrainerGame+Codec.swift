@@ -16,6 +16,7 @@ extension TrainerGame {
         case metSpecialTrainers, defeatedSpecialTrainers
         case trainer, adventureStartedAt
         case unsettledTrade, recentTradeIDs, blockedTraders
+        case linkBattleRecords, unconfirmedLinkBattles, recentLinkBattleIDs
     }
 
     public init(from decoder: Decoder) throws {
@@ -38,6 +39,9 @@ extension TrainerGame {
         adventureStartedAt = try values.decodeIfPresent(Date.self, forKey: .adventureStartedAt)
         unsettledTrade = try values.decodeIfPresent(TradeRecord.self, forKey: .unsettledTrade)
         recentTradeIDs = try values.decodeIfPresent([UUID].self, forKey: .recentTradeIDs) ?? []
+        linkBattleRecords = try values.decodeIfPresent([UUID: LinkBattleRecord].self, forKey: .linkBattleRecords) ?? [:]
+        unconfirmedLinkBattles = try values.decodeIfPresent([UnconfirmedLinkBattle].self, forKey: .unconfirmedLinkBattles) ?? []
+        recentLinkBattleIDs = try values.decodeIfPresent([UUID].self, forKey: .recentLinkBattleIDs) ?? []
         blockedTraders = try values.decodeIfPresent([UUID].self, forKey: .blockedTraders) ?? []
         activeID = try values.decodeIfPresent(UUID.self, forKey: .activeID)
         let savedMoney = try values.decode(Int.self, forKey: .money)
@@ -117,6 +121,9 @@ extension TrainerGame {
         try values.encodeIfPresent(adventureStartedAt, forKey: .adventureStartedAt)
         try values.encodeIfPresent(unsettledTrade, forKey: .unsettledTrade)
         if !recentTradeIDs.isEmpty { try values.encode(recentTradeIDs, forKey: .recentTradeIDs) }
+        if !linkBattleRecords.isEmpty { try values.encode(linkBattleRecords, forKey: .linkBattleRecords) }
+        if !unconfirmedLinkBattles.isEmpty { try values.encode(unconfirmedLinkBattles, forKey: .unconfirmedLinkBattles) }
+        if !recentLinkBattleIDs.isEmpty { try values.encode(recentLinkBattleIDs, forKey: .recentLinkBattleIDs) }
         if !blockedTraders.isEmpty { try values.encode(blockedTraders, forKey: .blockedTraders) }
         try values.encodeIfPresent(activeID, forKey: .activeID)
         try values.encode(money, forKey: .money)
