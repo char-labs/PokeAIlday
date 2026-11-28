@@ -912,6 +912,34 @@ struct HGSSVisualAuditTests {
         }
     }
 
+    /// Nearby battle entries (spec 2026-11-28, screen 4-1): the HGSS party screen in its ENTER context for each size,
+    /// with none, some and all entered, the ENTER and NO ENTRY menus, the limit message and the wait for the other side.
+    @Test(arguments: AppLanguage.allCases) func linkBattleEntryScreenRenders(_ language: AppLanguage) throws {
+        let bundle = try resources()
+        try L10n.with(language) {
+            let suffix = "-\(language.rawValue)"
+            let party = [("Ivysaur", 88), ("Pikachu", 30), ("Magikarp", 12), ("Mankey", 25), ("Geodude", 60), ("Zubat", 40)]
+                .map { GamePokemon(species: $0.0, level: $0.1) }
+            func screen(_ party: [GamePokemon], _ size: LinkBattleSize, rule: LinkBattleRule = .single, waiting: Bool = false,
+                        entries: [Int]? = nil, message: String? = nil, cursor: Int = 0, menuOpen: Bool = false) -> some View {
+                HGSSLinkBattleEntryScreen(party: party, size: size, rule: rule, waiting: waiting,
+                                          icon: { _, size in AnyView(Circle().fill(HGSS.ink.opacity(0.25)).frame(width: size, height: size)) },
+                                          onConfirm: { _ in }, onCancel: {}, entries: entries, message: message, cursor: cursor, menuOpen: menuOpen)
+                    .environment(\.hgssAssetBundle, bundle)
+            }
+            let four = Array(party.prefix(4))
+            try render(screen(four, .three, cursor: 0, menuOpen: true), name: "link-battle-entry-three-none" + suffix)
+            try render(screen(four, .three, entries: [2, 0], cursor: 2, menuOpen: true), name: "link-battle-entry-three-some" + suffix)
+            try render(screen(four, .three, entries: [0, 1, 2], cursor: 4), name: "link-battle-entry-three-all" + suffix)
+            try render(screen(four, .three, entries: [0, 1, 2], message: HGSSLinkBattleEntryScreen.tooMany, cursor: 3),
+                       name: "link-battle-entry-three-too-many" + suffix)
+            try render(screen(party, .six, rule: .flat), name: "link-battle-entry-six-flat" + suffix)
+            try render(screen(party, .free, entries: [4], cursor: 5, menuOpen: true), name: "link-battle-entry-free-some" + suffix)
+            try render(screen(party, .free, entries: [5, 4, 3, 2, 1, 0], cursor: 6), name: "link-battle-entry-free-all" + suffix)
+            try render(screen(party, .free, waiting: true, entries: [1, 0]), name: "link-battle-entry-waiting" + suffix)
+        }
+    }
+
     /// Nearby trade (spec 2026-11-22): the list of trainer cards, an incoming request, and the pair being confirmed.
     @Test func tradeScreenRendersTheListTheRequestAndTheOffers() throws {
         let bundle = try resources()

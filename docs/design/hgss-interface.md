@@ -148,3 +148,4 @@ HP는 50% 초과 녹색, 20% 초과 황색, 그 이하는 적색이고 0이면 �
 - 버전이 다른 상대의 줄은 `HGSS.slate`로 덮어 흐리게 보인다.
 - 규칙 창(싱글배틀·플랫배틀 / 3vs3·6vs6·자유)과 받기 예/아니요는 원작 콜로세움 접수처 창 그림 대신 앱의 목록 창(`HGSSContextMenuWindow`)을 쓴다. 고를 수 없는 인원 규칙은 흐린 버튼으로 남겨 커서가 닿고, 고르면 원작 "Three/Six Pokémon are needed." 문구를 띄운다.
 - 창이나 대화 상자가 열리면 대화 상자가 가리는 세 번째 줄을 숨기고 두 줄만 보인다(고른 상대의 줄은 계속 보이고 선택 표시를 유지한다).
+- 참가 포켓몬 고르기는 원작 ENTER 문맥의 파티 화면(HP 막대 없는 카드, 기술머신 ABLE!과 같은 자리의 FIRST~SIXTH/NOT ENTERED)을 쓴다. 다른 점: 선택 창에 SUMMARY가 없고(ENTER 또는 NO ENTRY, QUIT), CONFIRM·CANCEL은 원작 오른쪽 아래 버튼 그림 대신 파티 화면 하단 줄의 `HGSSButtonStyle` 버튼이다. 수가 모자라도 CONFIRM은 흐린 버튼으로 남아 커서가 닿고, 누르면 원작 문구를 띄운다. 결정한 뒤에는 같은 줄에 "Awaiting your friend's selection."과 CANCEL만 남는다.

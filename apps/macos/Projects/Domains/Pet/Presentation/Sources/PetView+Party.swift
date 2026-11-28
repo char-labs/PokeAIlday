@@ -44,7 +44,7 @@ extension PetView {
         case .lead: store.chooseActive(id)
         case .swap: partySwapSourceID = id
         case .nickname: namingPokemonID = id
-        case .quit: break
+        case .quit, .enter, .noEntry: break
         }
     }
 

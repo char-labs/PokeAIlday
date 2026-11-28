@@ -3,12 +3,14 @@ import SwiftUI
 
 /// Nearby battle (spec 2026-11-28-local-network-battle, screens 2–4): the list of trainers with the score against each,
 /// the Colosseum's rule windows, the wait for an answer, and the incoming request.
-/// The entry choice (Task 11) and the battle itself (Task 12) draw over the minimal steps below.
+/// The entry choice draws the original party screen (`HGSSLinkBattleEntryScreen`); the battle itself (Task 12) draws over the minimal step below.
 struct HGSSLinkBattleScreen: View {
     let center: LinkBattleCenter
     let game: TrainerGame
     /// Whether the panel is on screen. A hidden panel keeps the battle; leaving this screen ends it.
     var isPanelVisible: () -> Bool = { true }
+    /// Party icons for the entry screen, as on the trade screen.
+    var icon: (String, CGFloat) -> AnyView = { _, _ in AnyView(EmptyView()) }
     let onClose: () -> Void
 
     /// What the rule windows ask, before anything is sent.
@@ -25,8 +27,9 @@ struct HGSSLinkBattleScreen: View {
     @State private var chosen: TradeTrainer?
 
     init(center: LinkBattleCenter, game: TrainerGame, isPanelVisible: @escaping () -> Bool = { true },
+         icon: @escaping (String, CGFloat) -> AnyView = { _, _ in AnyView(EmptyView()) },
          onClose: @escaping () -> Void, picking: Picking? = nil, pages: [String] = []) {
-        self.center = center; self.game = game; self.isPanelVisible = isPanelVisible; self.onClose = onClose
+        self.center = center; self.game = game; self.isPanelVisible = isPanelVisible; self.icon = icon; self.onClose = onClose
         _picking = State(initialValue: picking); _pages = State(initialValue: pages)
         // As `pick` does: the size window starts on the first size the party can enter.
         if case .size = picking {
@@ -62,10 +65,8 @@ struct HGSSLinkBattleScreen: View {
                 dialogue(Self.incomingText(session), peer: session.peer,
                          buttons: [(L10n.t("예"), { center.answer(true) }), (L10n.t("아니요"), { center.answer(false) })])
             case .choosingEntries:
-                // Task 11 replaces this with the original ENTER screen.
-                dialogue(session.isReady ? L10n.t("상대의 선택을 기다리고 있습니다.\n잠시 기다려 주십시오.")
-                                         : L10n.t("포켓몬을 고르고 결정해 주세요."), peer: session.peer,
-                         buttons: [(L10n.t("그만두기"), center.cancel)])
+                HGSSLinkBattleEntryScreen(party: game.pokemon, size: session.size, rule: session.rule, waiting: session.isReady,
+                                          icon: icon, onConfirm: center.enter, onCancel: center.cancel)
             case .exchangingParties, .battling, .finished(nil):
                 // Task 12 plays the battle here.
                 dialogue(L10n.t("통신 중입니다.\n잠시 기다려 주십시오..."), peer: session.peer, buttons: [])

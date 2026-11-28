@@ -1281,5 +1281,16 @@
  "근처에 대전할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi에서 상대도 대전 화면을 열어야 해요.": "No Trainers nearby to battle.\nThe other Trainer also needs the battle screen open on the same Wi‑Fi.",
  "설명 듣기": "Info",
  "어떤 배틀 모드로 하겠습니까?": "Which Battle Mode would you like\nto play?",
- "몇 마리로 배틀하겠습니까?": "How many Pokémon will battle?"
+ "몇 마리로 배틀하겠습니까?": "How many Pokémon will battle?",
+ "참가하기": "Enter",
+ "참가 취소": "No Entry",
+ "결정#참가 포켓몬": "Confirm",
+ "참가 안 함": "NOT ENTERED",
+ "첫 번째": "FIRST",
+ "두 번째": "SECOND",
+ "세 번째": "THIRD",
+ "네 번째": "FOURTH",
+ "다섯 번째": "FIFTH",
+ "여섯 번째": "SIXTH",
+ "포켓몬은 3마리까지만\n참가할 수 있습니다.": "No more than three Pokémon\nmay enter."
 }

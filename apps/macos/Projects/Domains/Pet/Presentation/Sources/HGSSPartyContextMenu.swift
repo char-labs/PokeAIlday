@@ -5,8 +5,12 @@ import SwiftUI
 struct HGSSPartyContextMenu: View {
     enum Option: CaseIterable {
         case summary, lead, swap, nickname, quit
+        /// The ENTER context's entries (msg_0300 137/138).
+        case enter, noEntry
         var title: String {
             switch self {
+            case .enter: L10n.t("참가하기")
+            case .noEntry: L10n.t("참가 취소")
             case .summary: L10n.t("능력 보기")
             case .lead: L10n.t("대표 펫으로")
             case .swap: L10n.t("순서 바꾸기")
@@ -22,6 +26,10 @@ struct HGSSPartyContextMenu: View {
         guard !inBattle else { return [.summary, .quit] }
         return [.summary] + (canLead ? [.lead] : []) + [.swap] + (isLocalOnly ? [.nickname] : []) + [.quit]
     }
+
+    /// ENTER context (party_menu.c `sub_0207B23C`): ENTER or NO ENTRY first, then QUIT.
+    /// ponytail: HGSS lists SUMMARY between them; left out until the screen can open the summary.
+    static func entryOptions(entered: Bool) -> [Option] { [entered ? .noEntry : .enter, .quit] }
 
     let options: [Option]
     let selectedIndex: Int
