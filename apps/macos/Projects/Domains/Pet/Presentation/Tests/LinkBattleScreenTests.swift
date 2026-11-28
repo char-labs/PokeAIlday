@@ -14,7 +14,18 @@ struct LinkBattleScreenTests {
     /// Gold (requester) and Lyra (accepter) at their first turn.
     static func battling(gold: [(String, Int)] = [("Charizard", 50)],
                          lyra: [(String, Int)] = [("Blastoise", 50), ("Pikachu", 50)]) throws -> (Player, Player) {
+        let (goldParty, lyraParty) = (gold, lyra)
         let (gold, lyra) = LinkBattleCenterTests.pair(gold: gold, lyra: lyra)
+        // Fixed IDs: gender follows the ID, so renders in each language match.
+        for (player, party, base) in [(gold, goldParty, 0), (lyra, lyraParty, 8)] {
+            player.game.pokemon = party.enumerated().map { index, entry in
+                var pet = GamePokemon(species: entry.0, level: entry.1,
+                                      id: UUID(uuidString: "00000000-0000-0000-0000-0000000000\(10 + base + index)")!)
+                var random = LocalBattleRandom(state: 1 + UInt64(base + index))
+                pet.refreshLocalStats(random: &random)
+                return pet
+            }
+        }
         gold.center.request(lyra.card, rule: .single, size: .free)
         PairedBattleLink.flush()
         lyra.center.answer(true)
@@ -87,15 +98,15 @@ struct LinkBattleScreenTests {
         // The cursor starts on No: Enter stays in the battle.
         #expect(GameKeyboardRouter.shared.route(try key(36, "\r"), in: window))
         #expect(noes == 1 && gold.center.session?.phase == .battling)
-        #expect(GameKeyboardRouter.shared.route(try key(123, String(UnicodeScalar(NSLeftArrowFunctionKey)!)), in: window))
+        #expect(GameKeyboardRouter.shared.route(try key(126, String(UnicodeScalar(NSUpArrowFunctionKey)!)), in: window))
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         #expect(GameKeyboardRouter.shared.route(try key(36, "\r"), in: window))
         PairedBattleLink.flush()
         window.close()
         let goldSession = try #require(gold.center.session), lyraSession = try #require(lyra.center.session)
         #expect(goldSession.phase == .finished(.loss) && lyraSession.phase == .finished(.win))
-        #expect(LinkBattlePresentation.endingPages(goldSession, me: "Gold") == ["Gold는 Lyra에게 졌다!"])
-        #expect(LinkBattlePresentation.endingPages(lyraSession, me: "Lyra") == ["Gold가 승부를 포기했다!", "Lyra는 Gold에게 이겼다!"])
+        #expect(LinkBattlePresentation.endingPages(goldSession, me: "Gold") == ["Gold은(는) Lyra에게 졌다!"])
+        #expect(LinkBattlePresentation.endingPages(lyraSession, me: "Lyra") == ["Gold이(가) 승부를 포기했다!", "Lyra은(는) Gold에게 이겼다!"])
         #expect(gold.game.linkBattleRecords[lyra.card.id]?.losses == 1 && lyra.game.linkBattleRecords[gold.card.id]?.wins == 1)
         #expect(L10n.t("기권하시겠습니까?", in: .english) == "Would you like to forfeit the match\nand quit now?")
         #expect(L10n.t("{name|이/가} 승부를 포기했다!", in: .english, ["name": "Gold"]) == "Gold\nforfeited the match!")
@@ -167,9 +178,9 @@ struct LinkBattleScreenTests {
     @Test func resultLinesMatchTheOriginal() throws {
         let lyra = LinkBattleCenterTests.Player("Lyra", party: [("Caterpie", 2)]).card
         let lines: [(LinkBattleOutcome, String, String)] = [
-            (.win, "Gold는 Lyra에게 이겼다!", "Gold defeated Lyra!"),
-            (.loss, "Gold는 Lyra에게 졌다!", "Gold lost against Lyra!"),
-            (.draw, "Gold는 Lyra와 비겼다!", "Gold battled to a draw against Lyra!")]
+            (.win, "Gold은(는) Lyra에게 이겼다!", "Gold defeated Lyra!"),
+            (.loss, "Gold은(는) Lyra에게 졌다!", "Gold lost against Lyra!"),
+            (.draw, "Gold은(는) Lyra와(과) 비겼다!", "Gold battled to a draw against Lyra!")]
         var boxes: [Data?] = []
         let game = try Self.battling().0.center.engine!.viewerGame
         for (outcome, korean, english) in lines {
@@ -186,6 +197,22 @@ struct LinkBattleScreenTests {
         guard case let .finished(outcome?) = session.phase else { Issue.record("not finished"); return }
         #expect(LinkBattlePresentation.endingPages(session, me: "Gold")
                 == LinkBattlePresentation.resultPages(outcome, peer: other.card, me: "Gold", peerForfeited: false))
+    }
+
+    /// A Latin trainer name has no single Korean reading, so link lines give both particles (ruling R12); labels such
+    /// as HP and Hangul names keep the one particle.
+    @Test func latinTrainerNamesTakeBothParticles() throws {
+        let gold = LinkBattleCenterTests.Player("Gold", party: [("Caterpie", 2)]).card
+        let hangul = LinkBattleCenterTests.Player("금빛", party: [("Caterpie", 2)]).card
+        #expect(LinkBattlePresentation.resultPages(.win, peer: hangul, me: "Lyra", peerForfeited: true)
+                == ["금빛이 승부를 포기했다!", "Lyra은(는) 금빛에게 이겼다!"])
+        #expect(LinkBattlePresentation.resultPages(.draw, peer: gold, me: "은빛", peerForfeited: false) == ["은빛은 Gold와(과) 비겼다!"])
+        #expect(BattleEntranceTimeline.challengeMessage(gymId: "link-trainer-male", name: "Gold") == "Gold이(가) 승부를 걸어왔다!")
+        #expect(LearningText.attachToName("을/를", to: "Gold") == "Gold을(를)" && LearningText.attachToName("으로/로", to: "Gold") == "Gold(으)로")
+        #expect(LearningText.attachToName("이/가", to: "Red2") == "Red2가" && LearningText.attachToName("이/가", to: "Gold♂") == "Gold♂이(가)")
+        // The shared path still reads Latin labels letter by letter.
+        #expect(L10n.t("{name|이/가} 승부를 포기했다!", ["name": "HP"]) == "HP가 승부를 포기했다!")
+        #expect(L10n.t("{name|이/가} 승부를 포기했다!", in: .english, names: ["name"], ["name": "Gold"]) == "Gold\nforfeited the match!")
     }
 
     /// HGSS offers no switch while a move holds the Pokémon; the engine would take one, so the screen refuses it.

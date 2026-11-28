@@ -122,9 +122,9 @@ struct HGSSLinkBattleScreen: View {
 
     static func resultText(_ outcome: LinkBattleOutcome, peer: TradeTrainer, me: String) -> String {
         switch outcome {
-        case .win: L10n.t("{me|은/는} {name}에게 이겼다!", ["me": me, "name": peer.name])
-        case .loss: L10n.t("{me|은/는} {name}에게 졌다!", ["me": me, "name": peer.name])
-        case .draw: L10n.t("{me|은/는} {name|과/와} 비겼다!", ["me": me, "name": peer.name])
+        case .win: L10n.t("{me|은/는} {name}에게 이겼다!", names: ["me", "name"], ["me": me, "name": peer.name])
+        case .loss: L10n.t("{me|은/는} {name}에게 졌다!", names: ["me", "name"], ["me": me, "name": peer.name])
+        case .draw: L10n.t("{me|은/는} {name|과/와} 비겼다!", names: ["me", "name"], ["me": me, "name": peer.name])
         }
     }
 
@@ -134,11 +134,11 @@ struct HGSSLinkBattleScreen: View {
         case .declined:
             switch session.declineReason {
             case .notEnoughPokemon: return L10n.t("{name}의 포켓몬 수가 이 규칙에 맞지 않아요.", ["name": name])
-            case .busy: return L10n.t("{name|은/는} 지금 대전할 수 없어요.", ["name": name])
+            case .busy: return L10n.t("{name|은/는} 지금 대전할 수 없어요.", names: ["name"], ["name": name])
             case .refused, nil: return L10n.t("{name}에게 거절당했습니다...", ["name": name])
             }
         case .cancelled: return L10n.t("대전을 그만두었어요.")
-        case .peerCancelled: return L10n.t("{name|이/가} 대전을 그만두었어요.", ["name": name])
+        case .peerCancelled: return L10n.t("{name|이/가} 대전을 그만두었어요.", names: ["name"], ["name": name])
         case .disconnected:
             return session.engine == nil ? L10n.t("연결이 끊어졌어요.\n아무것도 바뀌지 않았어요.")
                                          : L10n.t("연결이 끊어졌어요. 이번 대전은 기록하지 않았어요.")

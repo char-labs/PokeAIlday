@@ -37,14 +37,25 @@ public enum L10n {
         t(source, in: language, key: source, values)
     }
 
+    /// `names` are trainer names the player typed: in Korean a name that does not end in Hangul or a digit takes
+    /// both particle forms ("Gold이(가)"), since its reading is unknown (`LearningText.attachToName`).
+    public static func t(_ source: String, names: Set<String>, _ values: KeyValuePairs<String, String>) -> String {
+        t(source, in: language, key: source, values, names: names)
+    }
+
+    public static func t(_ source: String, in language: AppLanguage, names: Set<String>, _ values: KeyValuePairs<String, String>) -> String {
+        t(source, in: language, key: source, values, names: names)
+    }
+
     /// A key missing from `language` falls back to `AppLanguage.fallback`, then to the Korean source.
-    private static func t(_ source: String, in language: AppLanguage, key: String, _ values: KeyValuePairs<String, String>) -> String {
+    private static func t(_ source: String, in language: AppLanguage, key: String, _ values: KeyValuePairs<String, String>,
+                          names: Set<String> = []) -> String {
         let values = Dictionary(values.map { ($0, $1) }, uniquingKeysWith: { _, last in last })
         guard language != .source,
               let match = lookup(key, in: [language, AppLanguage.fallback], catalog: catalog(for:)) else {
-            return render(source, language: .source, values: values)
+            return render(source, language: .source, values: values, names: names)
         }
-        return render(match.template, language: match.language, values: values)
+        return render(match.template, language: match.language, values: values, names: names)
     }
 
     static func lookup(_ key: String, in chain: [AppLanguage],
@@ -76,14 +87,16 @@ public enum L10n {
         tokens(in: template).map(\.name)
     }
 
-    static func render(_ template: String, language: AppLanguage, values: [String: String]) -> String {
+    static func render(_ template: String, language: AppLanguage, values: [String: String], names: Set<String> = []) -> String {
         guard template.contains("{") else { return template }
         var result = ""
         var index = template.startIndex
         for token in tokens(in: template) {
             result += template[index..<token.range.lowerBound]
             if let value = values[token.name] {
-                result += language == .korean ? LearningText.attach(token.particle, to: value) : value
+                result += language != .korean ? value
+                    : names.contains(token.name) ? LearningText.attachToName(token.particle, to: value)
+                    : LearningText.attach(token.particle, to: value)
             } else {
                 result += template[token.range]
             }

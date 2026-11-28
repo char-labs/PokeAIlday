@@ -130,10 +130,10 @@ struct LinkBattleViewpointTests {
                 return steps.filter { $0.pokemonTransition?.kind == .recall }.map(\.message)
             }
             let gold = recalls(viewer: .requester, opponentName: "Lyra")
-            #expect(gold.contains("Lyra는 \(charmander)를 불러들였다!"))
+            #expect(gold.contains("Lyra은(는) \(charmander)를 불러들였다!"))
             #expect(gold.contains("잘했어! \(bulbasaur), 돌아와!"))
             let lyra = recalls(viewer: .accepter, opponentName: "Gold")
-            #expect(lyra.contains("Gold는 \(bulbasaur)를 불러들였다!"))
+            #expect(lyra.contains("Gold은(는) \(bulbasaur)를 불러들였다!"))
             #expect(lyra.contains("잘했어! \(charmander), 돌아와!"))
         }
         #expect(L10n.t("{name|은/는} {pokemon|을/를} 불러들였다!", in: .english, ["name": "Lyra", "pokemon": "Charmander"])

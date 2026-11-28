@@ -258,7 +258,7 @@ struct LinkBattleCenterTests {
         Self.play(gold, lyra)
         #expect(gold.game.linkBattleRecords[lyra.card.id]?.wins == 1)
         #expect(gold.game.unconfirmedLinkBattles.isEmpty)
-        #expect(gold.notices.last == "Gold는 Lyra에게 이겼다!")
+        #expect(gold.notices.last == "Gold은(는) Lyra에게 이겼다!")
         // Shown again, the screen still has the result to show, and the list then carries the new score.
         gold.center.setHidden(false)
         PairedBattleLink.flush()
@@ -278,7 +278,7 @@ struct LinkBattleCenterTests {
         gold.center.setHidden(true)
         gold.center.enter(gold.game.pokemon); lyra.center.enter(lyra.game.pokemon)
         PairedBattleLink.flush()
-        let turn = "Lyra와의 대전에서 행동을 고를 차례예요."
+        let turn = "Lyra와(과)의 대전에서 행동을 고를 차례예요."
         #expect(gold.notices == [turn])
         lyra.center.choose(.move(slot: 0))
         PairedBattleLink.flush()

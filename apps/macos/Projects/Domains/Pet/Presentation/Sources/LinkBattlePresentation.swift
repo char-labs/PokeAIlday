@@ -70,7 +70,7 @@ enum LinkBattlePresentation {
     /// msg_0197 785, 787, 789; a win by forfeit says so first (956).
     static func resultPages(_ outcome: LinkBattleOutcome, peer: TradeTrainer, me: String, peerForfeited: Bool) -> [String] {
         let result = HGSSLinkBattleScreen.resultText(outcome, peer: peer, me: me)
-        return peerForfeited ? [L10n.t("{name|이/가} 승부를 포기했다!", ["name": peer.name]), result] : [result]
+        return peerForfeited ? [L10n.t("{name|이/가} 승부를 포기했다!", names: ["name"], ["name": peer.name]), result] : [result]
     }
 
     /// A win the battle itself did not decide: the other trainer forfeited.
@@ -121,33 +121,28 @@ enum LinkBattlePresentation {
     }
 }
 
-/// "Would you like to forfeit the match and quit now?" (msg_0197 955) with Yes and No, laid out as the Gym forfeit
-/// question. The cursor starts on No.
+/// The lower screen while the message box asks "Would you like to forfeit the match and quit now?" (msg_0197 955):
+/// the original YES/NO list window, as the battle rule question uses. The cursor starts on No.
 struct HGSSLinkForfeitConfirmation: View {
     let onYes: () -> Void
     let onNo: () -> Void
-    @State private var cursor = 1
+    @State var cursor = 1
 
     var body: some View {
-        VStack(spacing: 18) {
-            Text(LinkBattlePresentation.forfeitQuestion).font(HGSS.font(22))
-            HStack {
-                Button(L10n.t("예"), action: onYes).buttonStyle(HGSSButtonStyle(selected: cursor == 0))
-                Button(L10n.t("아니요"), action: onNo).buttonStyle(HGSSButtonStyle(selected: cursor == 1))
+        HGSSContextMenuWindow(titles: [L10n.t("예"), L10n.t("아니요")], selectedIndex: cursor, width: HGSS.ds(44),
+                              accessibilityLabel: LinkBattlePresentation.forfeitQuestion) { $0 == 0 ? onYes() : onNo() }
+            .padding(12)
+            .frame(width: 512, height: 384, alignment: .bottomTrailing)
+            .background(HGSS.paper)
+            .gameKeyboard(priority: 80) { key in
+                switch key {
+                case .up: cursor = 0
+                case .down: cursor = 1
+                case .cancel, .back: onNo()
+                case .confirm: if cursor == 0 { onYes() } else { onNo() }
+                default: break
+                }
+                return true
             }
-        }
-        .padding(24).background(HGSS.paper)
-        .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
-        .buttonStyle(HGSSButtonStyle())
-        .gameKeyboard(priority: 80) { key in
-            switch key {
-            case .left, .up: cursor = 0
-            case .right, .down: cursor = 1
-            case .cancel, .back: onNo()
-            case .confirm: if cursor == 0 { onYes() } else { onNo() }
-            default: break
-            }
-            return true
-        }
     }
 }

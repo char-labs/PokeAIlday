@@ -68,7 +68,7 @@ public struct LinkBattleEngine: Equatable, Sendable {
         scratch.pokemon = requesterParty
         let foeLead = viewer == .requester ? accepterParty.first : requesterParty.first
         let log = foeLead.map {
-            L10n.t("{name|이/가} {pokemon|을/를} 내보냈다!", ["name": opponentName, "pokemon": PokemonDisplayName.name(of: $0)])
+            L10n.t("{name|이/가} {pokemon|을/를} 내보냈다!", names: ["name"], ["name": opponentName, "pokemon": PokemonDisplayName.name(of: $0)])
         } ?? ""
         var steps: [LocalBattleStep] = []
         LinkBattleViewpoint.$mirrored.withValue(viewer == .accepter) {

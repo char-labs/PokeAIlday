@@ -919,37 +919,53 @@ struct HGSSVisualAuditTests {
         let bundle = try resources()
         try L10n.with(language) {
             let suffix = "-\(language.rawValue)"
-            func screen(_ game: TrainerGame, _ message: String?, forfeit: Bool = false, mode: HGSSBattleCommandScreen.Mode = .main) throws -> some View {
+            /// The lower screen as `PetView.battleControls` shows it: commands to choose, disabled while waiting or while
+            /// lines are read (with the playback hints), or the forfeit question's YES/NO window.
+            enum Lower { case choose, waiting, reading, forfeit(cursor: Int) }
+            func screen(_ game: TrainerGame, _ message: String?, _ lower: Lower = .choose) throws -> some View {
                 let player = try #require(game.active), opponent = try #require(game.battle?.wild)
                 return VStack(spacing: 0) {
                     HGSSBattleScene(frame: LocalBattleIdlePresentation.frame(player: player, opponent: opponent), sprite: { _ in nil },
                                     message: message ?? LocalBattleIdlePresentation.message(for: player), mode: .trainer,
                                     partyCount: game.pokemon.count, battlefieldResource: "battlefield-building-0", bundle: bundle)
-                    HGSSBattleCommandScreen(mode: mode, moves: player.moves, trainerBattle: true, partyCount: game.pokemon.count,
-                                            opponentPartyCount: LinkBattlePresentation.opponentCount(game), runTitle: L10n.t("도망"))
-                }.background(HGSS.paper)
-                    // As `panelModal` lays the status modal over the whole panel.
-                    .overlay { if forfeit { HGSSLinkForfeitConfirmation(onYes: {}, onNo: {}) } }
-                    .environment(\.hgssAssetBundle, bundle)
+                    switch lower {
+                    case .forfeit(let cursor):
+                        HGSSLinkForfeitConfirmation(onYes: {}, onNo: {}, cursor: cursor)
+                    case .choose, .waiting, .reading:
+                        let choosing = if case .choose = lower { true } else { false }
+                        let reading = if case .reading = lower { true } else { false }
+                        HGSSBattleCommandScreen(mode: choosing ? .main : .waiting, moves: player.moves, trainerBattle: true,
+                                                partyCount: game.pokemon.count, opponentPartyCount: LinkBattlePresentation.opponentCount(game),
+                                                canAct: choosing, runTitle: L10n.t("도망"),
+                                                message: choosing ? nil : reading ? L10n.t("화면 클릭 · Enter 다음") : L10n.t("잠시 기다려 주세요"))
+                    }
+                }.background(HGSS.paper).environment(\.hgssAssetBundle, bundle)
             }
             let size = CGSize(width: 512, height: 768)
             let (gold, lyra) = try LinkBattleScreenTests.battling()
             let goldGame = try #require(gold.center.engine?.viewerGame), lyraGame = try #require(lyra.center.engine?.viewerGame)
-            let opening = try #require(gold.center.pendingSteps.first?.message ?? Optional(L10n.t("{name|이/가} 승부를 걸어왔다!", ["name": "Lyra"])))
-            try render(screen(goldGame, opening), name: "link-battle-opening" + suffix, size: size)
+            let challenge = { (name: String) in BattleEntranceTimeline.challengeMessage(gymId: LinkBattlePresentation.trainerArt(lyra.card), name: name) }
+            try render(screen(goldGame, challenge("Lyra"), .reading), name: "link-battle-opening" + suffix, size: size)
             try render(screen(lyraGame, nil), name: "link-battle-accepter" + suffix, size: size)
-            try render(screen(goldGame, LinkBattlePresentation.communicating, mode: .linkWaiting), name: "link-battle-waiting" + suffix, size: size)
+            try render(screen(goldGame, LinkBattlePresentation.communicating, .waiting), name: "link-battle-waiting" + suffix, size: size)
             try render(screen(goldGame, LinkBattlePresentation.itemsCannotBeUsed), name: "link-battle-items" + suffix, size: size)
-            try render(screen(goldGame, nil, forfeit: true), name: "link-battle-forfeit" + suffix, size: size)
+            try render(screen(goldGame, LinkBattlePresentation.forfeitQuestion, .forfeit(cursor: 1)), name: "link-battle-forfeit" + suffix, size: size)
+            try render(screen(goldGame, LinkBattlePresentation.forfeitQuestion, .forfeit(cursor: 0)), name: "link-battle-forfeit-yes" + suffix, size: size)
             let forfeited = LinkBattlePresentation.resultPages(.win, peer: gold.card, me: "Lyra", peerForfeited: true)
-            try render(screen(lyraGame, forfeited[0]), name: "link-battle-forfeited" + suffix, size: size)
+            try render(screen(lyraGame, forfeited[0], .reading), name: "link-battle-forfeited" + suffix, size: size)
             for outcome in [LinkBattleOutcome.win, .loss, .draw] {
                 let line = LinkBattlePresentation.resultPages(outcome, peer: lyra.card, me: "Gold", peerForfeited: false)[0]
-                try render(screen(goldGame, line), name: "link-battle-result-\(outcome.rawValue)" + suffix, size: size)
+                try render(screen(goldGame, line, .reading), name: "link-battle-result-\(outcome.rawValue)" + suffix, size: size)
             }
+            // Seven-character names, the longest a trainer name takes.
+            let long = language == .korean ? ("은빛하트골드친", "금빛하트골드친") : ("WWWWWWW", "MMMMMMM")
+            let longPeer = LinkBattleCenterTests.Player(long.0, party: [("Caterpie", 2)]).card
+            try render(screen(goldGame, challenge(long.0), .reading), name: "link-battle-opening-long" + suffix, size: size)
+            try render(screen(goldGame, LinkBattlePresentation.resultPages(.draw, peer: longPeer, me: long.1, peerForfeited: false)[0], .reading),
+                       name: "link-battle-result-long" + suffix, size: size)
             gold.link.disconnect()
             let session = try #require(lyra.center.session)
-            try render(screen(lyraGame, LinkBattlePresentation.message(session, playback: LinkBattlePlayback(), me: "Lyra")),
+            try render(screen(lyraGame, LinkBattlePresentation.message(session, playback: LinkBattlePlayback(), me: "Lyra"), .reading),
                        name: "link-battle-disconnected" + suffix, size: size)
         }
     }

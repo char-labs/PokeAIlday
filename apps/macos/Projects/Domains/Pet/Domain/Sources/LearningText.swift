@@ -24,6 +24,23 @@ public enum LearningText {
         return joined(name, consonant: forms[0], vowel: forms[1], rieulUsesVowel: forms[0] == "으로")
     }
 
+    /// A trainer name the player typed. HGSS names are Hangul in the Korean game; a Latin name has no single
+    /// reading, so it takes both forms ("Gold이(가)", "Lyra와(과)"). Labels such as HP keep `attach`'s letter reading.
+    public static func attachToName(_ particle: String?, to name: String) -> String {
+        guard let particle,
+              let last = name.precomposedStringWithCanonicalMapping.unicodeScalars.last(where: {
+                  CharacterSet.letters.contains($0) || CharacterSet.decimalDigits.contains($0)
+              }),
+              !(0xAC00...0xD7A3).contains(last.value), !(48...57).contains(last.value) else { return attach(particle, to: name) }
+        let forms = particle.split(separator: "/").map(String.init)
+        guard forms.count == 2 else { return name + particle }
+        switch forms[0] {
+        case "으로": return name + "(으)로"
+        case "과": return name + "와(과)"
+        default: return name + "\(forms[0])(\(forms[1]))"
+        }
+    }
+
     private static func joined(_ name: String, consonant: String, vowel: String, rieulUsesVowel: Bool = false) -> String {
         guard !name.isEmpty else { return name }
         let final = finalConsonant(name)

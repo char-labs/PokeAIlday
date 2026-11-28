@@ -271,8 +271,8 @@ public final class LinkBattleCenter {
     private func attention(for session: LinkBattleSession, after before: LinkBattleSession?) -> String? {
         let name = session.peer.name
         switch session.phase {
-        case .incoming: return L10n.t("{name|이/가} 대전을 신청했어요.", ["name": name])
-        case .choosingEntries where before?.phase == .requesting: return L10n.t("{name|이/가} 대전을 수락했어요.", ["name": name])
+        case .incoming: return L10n.t("{name|이/가} 대전을 신청했어요.", names: ["name"], ["name": name])
+        case .choosingEntries where before?.phase == .requesting: return L10n.t("{name|이/가} 대전을 수락했어요.", names: ["name"], ["name": name])
         case .finished(let outcome?): return HGSSLinkBattleScreen.resultText(outcome, peer: session.peer, me: game().trainer?.name ?? "")
         case .ended(.disconnected) where session.engine != nil: return L10n.t("연결이 끊어져 대전을 기록하지 않았어요.")
         case .ended(let ending): return HGSSLinkBattleScreen.text(for: ending, session: session)
@@ -285,7 +285,7 @@ public final class LinkBattleCenter {
         guard session.phase == .battling, let engine = session.engine, engine.awaiting.contains(session.side) else { return nil }
         if before?.phase == .battling, let old = before?.engine,
            old.awaiting == engine.awaiting, old.turn == engine.turn, old.step == engine.step { return nil }
-        return L10n.t("{name|과/와}의 대전에서 행동을 고를 차례예요.", ["name": session.peer.name])
+        return L10n.t("{name|과/와}의 대전에서 행동을 고를 차례예요.", names: ["name"], ["name": session.peer.name])
     }
 
     /// The original "Three Pokémon are needed." line for a size the party is too small for.

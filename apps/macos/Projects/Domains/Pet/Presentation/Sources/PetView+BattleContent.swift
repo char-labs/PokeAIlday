@@ -163,7 +163,9 @@ extension PetView {
                     }
                 }
                 .zIndex(battleSteps.first?.learningMove == nil ? 0 : 1)
-                if let item = selectedRecoveryItem {
+                if showsLinkForfeitConfirmation {
+                    HGSSLinkForfeitConfirmation(onYes: forfeitLinkBattle, onNo: { showsLinkForfeitConfirmation = false })
+                } else if let item = selectedRecoveryItem {
                     recoverySelection(item).frame(width: 512, height: 384)
                 } else if (isGymBattle || store.online == nil) && (battleMenu == "party" || battleGame.battle?.awaitsPlayerSwitch == true), !isBattlePlaying, !(store.online?.battleControlledElsewhere == true) {
                     gymPartyPicker
@@ -232,6 +234,7 @@ extension PetView {
             return step.message
         }
         if let frame = battleFrame ?? entranceFrame, !frame.message.isEmpty { return frame.message }
+        if showsLinkForfeitConfirmation { return LinkBattlePresentation.forfeitQuestion }
         if let line = linkBattleMessage { return line }
         if store.gameCommandInFlight { return L10n.t("잠시 기다려 주세요.") }
         if let feedback = store.battleFeedback { return MoveDisplayName.localizeKnownNames(in: feedback) }
@@ -253,8 +256,7 @@ extension PetView {
 
     private func battleControls(_ pet: GamePokemon) -> some View {
         let waiting = isBattlePlaying || store.gameCommandInFlight
-        let linkWaiting = linkBattle?.session.map(LinkBattlePresentation.isWaiting) == true && battleSteps.isEmpty
-        let mode: HGSSBattleCommandScreen.Mode = linkWaiting ? .linkWaiting : waiting ? .waiting :
+        let mode: HGSSBattleCommandScreen.Mode = waiting ? .waiting :
             (store.online?.battleControlledElsewhere == true) ? .takeover :
             battleGame.pendingEncounter != nil ? .pendingEncounter : battleMenu == "moves" ? .moves : .main
         return HGSSBattleCommandScreen(

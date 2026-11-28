@@ -44,9 +44,9 @@ extension PetView {
         if destination == .battle, linkBattle != nil {
             switch key {
             case .destination, .menu: askToForfeitLinkBattle(); return true
-            // Back on the command menu has nowhere to go.
-            case .cancel, .back where battleMenu == "main" && battleSelectedPokemonID == nil && battleGame.battle?.awaitsPlayerSwitch != true:
-                return true
+            // Backspace on the command menu has nowhere to go (Esc already hid the panel above).
+            case .cancel, .back:
+                if battleMenu == "main" && battleSelectedPokemonID == nil && battleGame.battle?.awaitsPlayerSwitch != true { return true }
             default: break
             }
         }
