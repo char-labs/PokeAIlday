@@ -8,7 +8,7 @@ struct FloatingPetPanelTests {
     @Test func shownPetCanOverlapTheMenuBarWithinItsTopLimit() throws {
         _ = NSApplication.shared
         let screen = try #require(NSScreen.main)
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel.forTesting()
         defer { panel.close() }
         panel.setFrameOrigin(CGPoint(x: screen.frame.midX, y: screen.visibleFrame.minY + 32))
         panel.topContentInset = 40
@@ -39,7 +39,7 @@ struct FloatingPetPanelTests {
     @Test func unlockedPetLeavesTwoDisplayPixelsBelowItsLowestContent() throws {
         _ = NSApplication.shared
         let screen = try #require(NSScreen.main)
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel.forTesting()
         defer { panel.allowsWalking = false; panel.close() }
         panel.walkingWindows = { [] }
         panel.dockShelf = { _ in nil } // Independent of where this Mac's Dock is.
@@ -64,7 +64,7 @@ struct FloatingPetPanelTests {
     func anUnlockedPetFallsBackToTheFloorAfterShrinkingToTheMiniSize(insetsFirst: Bool) throws {
         _ = NSApplication.shared
         let screen = try #require(NSScreen.main)
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel.forTesting()
         defer { panel.close() }
         panel.walkingWindows = { [] }
         panel.dockShelf = { _ in nil }
@@ -97,7 +97,7 @@ struct FloatingPetPanelTests {
     func aPetOnAWindowStaysOnItWhenItsSizeChanges(grows: Bool, insetsFirst: Bool) throws {
         _ = NSApplication.shared
         let screen = try #require(NSScreen.main)
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel.forTesting()
         defer { panel.allowsWalking = false; panel.close() }
         let area = screen.visibleFrame
         let shelf = WindowEdgeWalk.Target(id: 1, bounds: CGRect(x: area.midX - 250, y: area.minY + 200, width: 500, height: 300))
@@ -131,7 +131,7 @@ struct FloatingPetPanelTests {
 
     @Test func dragKeepsMouseDownAnchorThroughReversalsAndRelease() throws {
         _ = NSApplication.shared
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel.forTesting()
         defer { panel.close() }
         let origin = panel.frame.origin
         let down = CGPoint(x: origin.x + 56, y: origin.y + 53)
@@ -162,7 +162,7 @@ struct FloatingPetPanelTests {
     @Test func idleDropLandsAndRoamingStartsOnlyWithActivity() throws {
         _ = NSApplication.shared
         let screen = try #require(NSScreen.main)
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel.forTesting()
         defer {
             panel.allowsWalking = false
             panel.close()
@@ -285,7 +285,7 @@ struct FloatingPetPanelTests {
     @Test func unlockingFallsPastNarrowWindowOntoLowerWindow() throws {
         _ = NSApplication.shared
         let screen = try #require(NSScreen.main)
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel.forTesting()
         defer {
             panel.allowsWalking = false
             panel.close()
@@ -313,7 +313,7 @@ struct FloatingPetPanelTests {
     func roamingTurnsOrWalksOffTheWindowEdge(missesEdge: Bool) throws {
         _ = NSApplication.shared
         let screen = try #require(NSScreen.main)
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel.forTesting()
         defer {
             panel.allowsWalking = false
             panel.close()
@@ -390,7 +390,7 @@ struct FloatingPetPanelTests {
     @Test func aPetOnTheFloorUnderABottomDockClimbsOntoIt() throws {
         _ = NSApplication.shared
         let screen = try #require(NSScreen.main)
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel.forTesting()
         defer { panel.allowsWalking = false; panel.close() }
         panel.walkingWindows = { [] }
         var dock: CGRect?
@@ -413,7 +413,7 @@ struct FloatingPetPanelTests {
     @Test func aPetBesideABottomDockNeverWalksBehindItAndClimbsAtItsSide() throws {
         _ = NSApplication.shared
         let screen = try #require(NSScreen.main)
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel.forTesting()
         defer { panel.allowsWalking = false; panel.close() }
         let body = CGRect(x: 30, y: 39, width: 28, height: 30)
         let shelf = CGRect(x: screen.frame.minX + 400, y: screen.frame.minY, width: 600, height: 60)
@@ -439,7 +439,7 @@ struct FloatingPetPanelTests {
     @Test func aPetOnABottomDockFallsWhenTheDockShrinksUnderIt() throws {
         _ = NSApplication.shared
         let screen = try #require(NSScreen.main)
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel.forTesting()
         defer { panel.allowsWalking = false; panel.close() }
         let body = CGRect(x: 30, y: 39, width: 28, height: 30)
         var shelf = CGRect(x: screen.frame.midX - 400, y: screen.frame.minY, width: 800, height: 60)
@@ -466,7 +466,7 @@ struct FloatingPetPanelTests {
     @Test func anIdlePetDroppedOverTheDocksEndStandsOnIt() throws {
         _ = NSApplication.shared
         let screen = try #require(NSScreen.main)
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel.forTesting()
         defer { panel.allowsWalking = false; panel.close() }
         let body = CGRect(x: 30, y: 39, width: 28, height: 30)
         let shelf = CGRect(x: screen.frame.midX - 300, y: screen.frame.minY, width: 600, height: 43)
@@ -483,7 +483,7 @@ struct FloatingPetPanelTests {
 
     /// 2026-11-27 request: a pet behind the Dock could not be dragged. The pet now sits above the Dock.
     @Test func thePetSitsAboveTheDockAndBelowTheMenuBar() {
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel.forTesting()
         defer { panel.close() }
         #expect(panel.level.rawValue > Int(CGWindowLevelForKey(.dockWindow)))
         #expect(panel.level.rawValue < Int(CGWindowLevelForKey(.mainMenuWindow)))
@@ -526,7 +526,7 @@ struct FloatingPetPanelTests {
     @Test func aRoamingPetHopsBetweenTheFloorAndABottomDock() throws {
         _ = NSApplication.shared
         let screen = try #require(NSScreen.main)
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel.forTesting()
         defer { panel.allowsWalking = false; panel.close() }
         let body = CGRect(x: 30, y: 39, width: 28, height: 30)
         let shelf = CGRect(x: screen.frame.midX - 150, y: screen.frame.minY, width: 300, height: 43)
@@ -561,7 +561,7 @@ struct FloatingPetPanelTests {
         let body = CGRect(x: 30, y: 39, width: 28, height: 30)
         let shelf = CGRect(x: screen.frame.midX - 393.3, y: screen.frame.minY, width: 786.4, height: 43)
         for startsLeft in [true, false] {
-            let panel = FloatingPetPanel(content: Color.clear)
+            let panel = FloatingPetPanel.forTesting()
             defer { panel.allowsWalking = false; panel.close() }
             panel.walkingWindows = { [] }
             panel.dockShelf = { _ in shelf }
@@ -592,7 +592,7 @@ extension FloatingPetPanelTests {
         let screen = try #require(NSScreen.main)
         let body = CGRect(x: 30, y: 39, width: 28, height: 30)
         let shelf = CGRect(x: screen.frame.midX - 150, y: screen.frame.minY, width: 300, height: 43)
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel.forTesting()
         defer { panel.allowsWalking = false; panel.close() }
         panel.walkingWindows = { [] }
         panel.dockShelf = { _ in shelf }
@@ -640,7 +640,7 @@ extension FloatingPetPanelTests {
         let screen = try #require(NSScreen.main)
         let body = CGRect(x: 30, y: 39, width: 28, height: 30)
         let shelf = CGRect(x: screen.frame.midX - 150, y: screen.frame.minY, width: 300, height: 43)
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel.forTesting()
         defer { panel.allowsWalking = false; panel.close() }
         var fullScreen = false
         panel.walkingWindows = { [] }
@@ -673,7 +673,7 @@ extension FloatingPetPanelTests {
     @Test func aWalkingPetHopsForwardAlongTheDockHopsArc() throws {
         _ = NSApplication.shared
         let screen = try #require(NSScreen.main)
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel.forTesting()
         defer { panel.allowsWalking = false; panel.close() }
         let body = CGRect(x: 30, y: 39, width: 28, height: 30)
         panel.walkingWindows = { [] }
@@ -704,5 +704,14 @@ extension FloatingPetPanelTests {
             #expect(hop.peak > 26 && hop.peak < 30.5) // 28 pt, plus the walking bob.
             #expect(hop.span > 25) // Forward along the arc, not in place.
         }
+    }
+}
+
+extension FloatingPetPanel {
+    /// Tests describe their own screen: a full-screen app on the machine running them must not take the Dock away.
+    static func forTesting() -> FloatingPetPanel {
+        let panel = FloatingPetPanel(content: Color.clear)
+        panel.isFullScreenSpace = { _ in false }
+        return panel
     }
 }

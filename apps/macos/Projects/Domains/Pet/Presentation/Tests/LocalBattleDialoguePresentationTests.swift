@@ -31,6 +31,11 @@ struct LocalBattleDialoguePresentationTests {
         #expect(LocalBattleDialoguePresentation.unseenFaints(in: [hit, faint]) == [player.id])
         #expect(LocalBattleDialoguePresentation.unseenFaints(in: [faint]).isEmpty)
         #expect(LocalBattleDialoguePresentation.unseenFaints(in: []).isEmpty)
+        // 2026-11-28 audit: the desktop pet reads this too (walking, alerts, accessibility label), not the saved HP alone.
+        #expect(!LocalBattleDialoguePresentation.showsFainted(player, in: [attack, hit, faint]))
+        #expect(LocalBattleDialoguePresentation.showsFainted(player, in: [faint]))
+        #expect(LocalBattleDialoguePresentation.showsFainted(player, in: []))
+        #expect(!LocalBattleDialoguePresentation.showsFainted(foe, in: []))
     }
     @Test func experienceIsHeldUntilItsPageIsOnScreen() {
         let player = GamePokemon(species: "Pidgeotto")

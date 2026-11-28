@@ -214,6 +214,100 @@ struct LocalNotificationRuntimeTests {
 }
 
 @MainActor
+extension LocalNotificationRuntimeTests {
+    /// 2026-11-28 request: a battle that ends in a level-up with a new move shows the level-up first and then
+    /// "wants to learn"; the notification comes with that line, not when the battle result is saved.
+    @Test func battleLearningNotifiesWhenTheLearningLineAppears() async throws {
+        let suite = "battle-learning-notice-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        var game = TrainerGame(); game.chooseLocalStarter("Bulbasaur", seed: 1)
+        var player = try #require(game.active)
+        player.moves = [.init(name: "Swift", power: 10_000, pp: 20, maxPP: 20, moveId: 129, type: "normal", damageClass: "special")]
+        var foe = GamePokemon(species: "Rattata", level: 100); foe.hp = 1
+        foe.moves = [.init(name: "Splash", power: 0, pp: 40, maxPP: 40, moveId: 150)]
+        var battle = BattleState(wild: foe, log: "")
+        battle.localRandomState = 1; battle.playerStages = ["speed": 6]; battle.opponentStages = ["speed": -6]
+        battle.playerConditions = ["ability-entered": 1]; battle.opponentConditions = ["ability-entered": 1]
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
+        json["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode([player]))
+        json["battle"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(battle))
+        game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+        let url = folder.appendingPathComponent("game.json")
+        try LocalGameSaveStore(url: url).save(game)
+        let transport = RuntimeNoticeTransport()
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: transport,
+            reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")))
+        await store.refreshNotificationPermission()
+        await store.notificationTask?.value
+        // As at launch (`TokenUsageStore.start`), the saved game is the baseline.
+        await store.gameNotifications.observe(game: store.game, accountId: TokenUsageStore.localOwner)
+        let title = L10n.t("새로운 기술이 떠올랐어요!")
+        store.useMove(at: 0)
+        await store.notificationTask?.value
+        #expect(store.localBattleSteps.contains { $0.learningMove != nil })
+        #expect(!transport.notices.contains { $0.title == title }) // Still on the battle and level-up lines.
+        for _ in 0..<300 where store.localBattleSteps.first?.learningMove == nil && !store.localBattleSteps.isEmpty {
+            store.advanceLocalBattleDialogue()
+            await store.notificationTask?.value
+            if store.localBattleSteps.first?.learningMove == nil { #expect(!transport.notices.contains { $0.title == title }) }
+        }
+        let prompt = try #require(store.localBattleSteps.first)
+        let move = try #require(prompt.learningMove)
+        await store.notificationTask?.value
+        let notices = transport.notices.filter { $0.title == title }
+        #expect(notices.count == 1)
+        #expect(notices.first?.body == LearningText.invitation(pokemon: PokemonDisplayName.name(of: try #require(store.game.active)),
+                                                              move: MoveDisplayName.name(for: move)))
+    }
+}
+
+extension LocalNotificationRuntimeTests {
+    /// 2026-11-28 audit: the evolution notice waited for nothing and came with the saved result, while the desktop pet's
+    /// "오잉..?" bubble waits until that Pokémon's level-up lines are done. Both now wait for the dialogue.
+    @Test func battleEvolutionNotifiesAfterTheLevelUpLines() async throws {
+        let suite = "battle-evolution-notice-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        var game = TrainerGame(); game.chooseLocalStarter("Bulbasaur", seed: 1)
+        var player = try #require(game.active)
+        player.progression = PetProgression(profile: PetProfile(speciesName: "Bulbasaur", level: 15, experience: 1599))
+        player.moves = [.init(name: "Swift", power: 10_000, pp: 20, maxPP: 20, moveId: 129, type: "normal", damageClass: "special")]
+        var foe = GamePokemon(species: "Rattata", level: 30); foe.hp = 1
+        foe.moves = [.init(name: "Splash", power: 0, pp: 40, maxPP: 40, moveId: 150)]
+        var battle = BattleState(wild: foe, log: "")
+        battle.localRandomState = 1; battle.playerStages = ["speed": 6]; battle.opponentStages = ["speed": -6]
+        battle.playerConditions = ["ability-entered": 1]; battle.opponentConditions = ["ability-entered": 1]
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
+        json["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode([player]))
+        json["battle"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(battle))
+        game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+        let url = folder.appendingPathComponent("game.json")
+        try LocalGameSaveStore(url: url).save(game)
+        let transport = RuntimeNoticeTransport()
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: transport,
+            reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")))
+        await store.refreshNotificationPermission()
+        await store.notificationTask?.value
+        await store.gameNotifications.observe(game: store.game, accountId: TokenUsageStore.localOwner)
+        let title = L10n.t("어라? 몸이 반짝이고 있어요!")
+        store.useMove(at: 0)
+        await store.notificationTask?.value
+        try #require(store.game.active?.progression.pendingEvolution != nil)
+        for _ in 0..<300 where store.localBattleSteps.contains(where: { $0.experienceRecipient?.id == player.id }) {
+            #expect(!transport.notices.contains { $0.title == title })
+            if let step = store.localBattleSteps.first, let move = step.learningMove?.moveId {
+                store.chooseBattleLearnedMove(pokemonID: player.id, moveID: move, replacing: -1)
+            } else { store.advanceLocalBattleDialogue() }
+            await store.notificationTask?.value
+        }
+        await store.notificationTask?.value
+        #expect(transport.notices.filter { $0.title == title }.count == 1)
+    }
+}
+
 private final class RuntimeNoticeTransport: GameNotificationTransport {
     var notices: [GameNotice] = []
     var removed: [String] = []

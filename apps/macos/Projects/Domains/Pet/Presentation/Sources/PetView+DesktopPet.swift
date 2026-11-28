@@ -86,7 +86,7 @@ extension PetView {
     private var petAccessibilityLabel: String {
         guard let pet = store.game.active else { return L10n.t("가방을 열어 첫 포켓몬 고르기") }
         let displayName = PokemonDisplayName.name(of: pet)
-        if pet.hp == 0 { return L10n.t("{displayName}, 기절", ["displayName": displayName]) }
+        if showsFainted(pet) { return L10n.t("{displayName}, 기절", ["displayName": displayName]) }
         return store.isAgentActive ? L10n.t("AI와 함께 작업 중인 {displayName}", ["displayName": displayName]) : displayName
     }
 
@@ -174,22 +174,23 @@ extension PetView {
             let tops = HGSSBattleSpriteStore.columnTops($0)
             return mirrored ? DesktopPetLayout.mirrorColumns(tops, imageWidth: $0.size.width) : tops
         } ?? []
-        let evolution = pet.hp > 0 && pet.progression.pendingEvolution != nil && !awaitsLevelUpDialogue(pet.id)
+        let fainted = showsFainted(pet)
+        let evolution = !fainted && pet.progression.pendingEvolution != nil && !awaitsLevelUpDialogue(pet.id)
             ? layout.evolutionAnchor(columnTops: columns) : nil
-        let encounter = pet.hp > 0 && evolution == nil && store.game.pendingEncounter != nil
+        let encounter = !fainted && evolution == nil && store.game.pendingEncounter != nil
             ? layout.encounterOrigin(columnTops: columns, bodyColumns: image.map { image -> [CGPoint] in
                 let body = HGSSBattleSpriteStore.encounterBodyColumns(image)
                 return mirrored ? DesktopPetLayout.mirrorColumns(body, imageWidth: image.size.width) : body
             } ?? [])
             : nil
-        let walkingBounds = !showsStatus && !reduceMotion && pet.hp > 0
+        let walkingBounds = !showsStatus && !reduceMotion && !fainted
             ? layout.walkingBounds(columnTops: columns, zoom: zoom) : nil
-        let faintBadge = pet.hp == 0 && !unseenLocalFaintIDs.contains(pet.id) ? layout.faintBadge(columnTops: columns) : nil
+        let faintBadge = fainted ? layout.faintBadge(columnTops: columns) : nil
         let faintTop = faintBadge.map { $0.center.y - HGSSStatusBadge.size.height * $0.scale / 2 }
         let topInset = layout.topContentInset(columnTops: columns, alertTop: evolution?.y ?? encounter?.y ?? faintTop, zoom: zoom)
         let bottomInset = layout.bottomContentInset(zoom: zoom)
         return ZStack {
-            if showsPetCompletionEffect, pet.hp > 0 {
+            if showsPetCompletionEffect, !fainted {
                 Circle().fill(.white.opacity(0.85))
                     .frame(width: 76, height: 76).blur(radius: 6)
                     .scaleEffect(effectScale).offset(y: effectY)
@@ -203,7 +204,7 @@ extension PetView {
                          heldExperience: LocalBattleDialoguePresentation.heldExperience(of: pet.id, in: store.localBattleSteps))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .offset(y: layout.nameplate.top)
-            if showsPetCompletionEffect, pet.hp > 0 {
+            if showsPetCompletionEffect, !fainted {
                 Image(systemName: "sparkles")
                     .font(.system(size: 27, weight: .bold))
                     .foregroundStyle(.white)
@@ -236,7 +237,7 @@ extension PetView {
 
     private func desktopPetSprite(_ pet: GamePokemon, image: NSImage?, layout: DesktopPetLayout, mirrored: Bool) -> some View {
         let name = pet.name
-        let fainted = pet.hp == 0 && !unseenLocalFaintIDs.contains(pet.id)
+        let fainted = showsFainted(pet)
         let dancing = !fainted && store.isAgentActive && !reduceMotion
         let jump = reduceMotion ? nil : jump.flatMap { Date() < $0.end ? $0 : nil }
         return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !dancing && jump == nil)) { context in

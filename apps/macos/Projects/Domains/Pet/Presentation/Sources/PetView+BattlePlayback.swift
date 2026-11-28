@@ -426,7 +426,7 @@ extension PetView {
         store.localBattleSteps.first?.capture?.initialPartyCount ?? store.game.pokemon.count
     }
 
-    var unseenLocalFaintIDs: Set<UUID> { LocalBattleDialoguePresentation.unseenFaints(in: store.localBattleSteps) }
+    func showsFainted(_ pet: GamePokemon) -> Bool { LocalBattleDialoguePresentation.showsFainted(pet, in: store.localBattleSteps) }
 
     var currentLocalPlaybackFrame: BattleAnimationFrame? {
         localPlaybackStepID == store.localBattleSteps.first?.id ? localPlaybackFrame : nil

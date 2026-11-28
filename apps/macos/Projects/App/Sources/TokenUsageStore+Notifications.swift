@@ -14,6 +14,20 @@ extension TokenUsageStore {
         }
     }
 
+    /// Growth the queued battle dialogue has not reached: an evolution while its Pokémon still has level-up pages
+    /// (the desktop pet's evolution bubble waits the same way), a move until its "wants to learn" page is first.
+    static func heldGrowth(in steps: [LocalBattleStep]) -> Set<String> {
+        var held = Set(steps.compactMap { $0.experienceRecipient.map { growthKey(.evolution, $0.id, nil) } })
+        for step in steps.dropFirst() {
+            if let id = step.experienceRecipient?.id, let move = step.learningMove { held.insert(growthKey(.learning, id, move)) }
+        }
+        return held
+    }
+
+    static func growthKey(_ kind: GameNotificationRoute.Kind, _ id: UUID, _ move: GameMove?) -> String {
+        "\(kind)-\(id)-\(move?.moveId.map(String.init) ?? move?.name ?? "")"
+    }
+
     func observeGrowthNotifications(_ state: TrainerGame) {
         if let onlineSession { onlineSession.observeGrowthNotifications(state); return }
         let previous = notificationTask

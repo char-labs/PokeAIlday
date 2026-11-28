@@ -15,6 +15,9 @@ public final class GameNotificationCoordinator: ObservableObject {
     @Published public private(set) var permission: GameNotificationPermission = .notDetermined
     @Published public private(set) var error: String?
     public var onOpen: ((GameNotificationRoute) -> Void)?
+    /// Growth the battle dialogue has not shown yet: an evolution before its Pokémon's level-up lines are done, a move
+    /// before its "wants to learn" line is on screen. Its notice waits, like the desktop pet's alerts.
+    public var holdsGrowth: (GameNotificationRoute.Kind, UUID, GameMove?) -> Bool = { _, _, _ in false }
     private static let log = Logger(subsystem: "com.pokeailday.macos", category: "notifications")
     private let transport: GameNotificationTransport
     private let defaults: UserDefaults
@@ -116,11 +119,11 @@ public final class GameNotificationCoordinator: ObservableObject {
         var signals: [String: (GameNotificationRoute.Kind, UUID, String, String)] = [:]
         for pokemon in game.pokemon {
             let name = PokemonDisplayName.name(of: pokemon)
-            if let evolution = pokemon.progression.pendingEvolution {
+            if let evolution = pokemon.progression.pendingEvolution, !holdsGrowth(.evolution, pokemon.id, nil) {
                 let id = "evolution-\(pokemon.id)-\(evolution.targetSpeciesName)-\(evolution.level)"
                 signals[id] = (.evolution, pokemon.id, L10n.t("어라? 몸이 반짝이고 있어요!"), L10n.t("{name|이/가} 진화를 하고 싶어요! 새로운 모습이 궁금하지 않나요?", ["name": name]))
             }
-            if let move = pokemon.learning?.pending.first {
+            if let move = pokemon.learning?.pending.first, !holdsGrowth(.learning, pokemon.id, move) {
                 let id = "learning-\(pokemon.id)-\(move.moveId.map(String.init) ?? move.name)"
                 signals[id] = (.learning, pokemon.id, L10n.t("새로운 기술이 떠올랐어요!"), LearningText.invitation(pokemon: name, move: MoveDisplayName.name(for: move)))
             }

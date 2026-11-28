@@ -59,7 +59,12 @@ final class TokenUsageStore: TokenUsageViewState {
     var isLoadingRecoveryOptions = false
     var recoveryMessage: String?
     var gymEntranceOpponentID: UUID?
-    var localBattleSteps: [LocalBattleStep] = []
+    var localBattleSteps: [LocalBattleStep] = [] {
+        didSet {
+            // A held growth notice goes out once the dialogue reaches it, or the dialogue is cleared.
+            if Self.heldGrowth(in: oldValue) != Self.heldGrowth(in: localBattleSteps) { observeGrowthNotifications(game) }
+        }
+    }
     var evolutionBattleContext: [UUID: LocalBattleStep] = [:]
 
     var battleFeedback: String?
@@ -99,7 +104,14 @@ final class TokenUsageStore: TokenUsageViewState {
     var preparingAppUpdate = false
     var appUpdateBlocked = false
     private let notificationTransport: any GameNotificationTransport
-    @ObservationIgnored lazy var gameNotifications = GameNotificationCoordinator(transport: notificationTransport, defaults: defaults)
+    @ObservationIgnored lazy var gameNotifications: GameNotificationCoordinator = {
+        let coordinator = GameNotificationCoordinator(transport: notificationTransport, defaults: defaults)
+        // 2026-11-28: growth notices follow the battle dialogue, not the moment its result is saved.
+        coordinator.holdsGrowth = { [weak self] kind, id, move in
+            self.map { Self.heldGrowth(in: $0.localBattleSteps).contains(Self.growthKey(kind, id, move)) } ?? false
+        }
+        return coordinator
+    }()
     /// Made on first use: opening the trade screen is what starts Bonjour.
     @ObservationIgnored private lazy var localTradeCenter = makeTradeCenter()
     var tradeCenter: TradeCenter? { isLocalOnly ? localTradeCenter : nil }

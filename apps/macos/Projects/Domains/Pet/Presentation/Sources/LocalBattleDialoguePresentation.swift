@@ -10,6 +10,11 @@ enum LocalBattleDialoguePresentation {
         steps.dropFirst().lazy.compactMap(\.experienceAward).first { $0.pokemonID == id }?.initialNormalizedExperience
     }
 
+    /// Fainted as the player has seen it: the saved HP is 0 and the battle has shown its faint page.
+    static func showsFainted(_ pet: GamePokemon, in steps: [LocalBattleStep]) -> Bool {
+        pet.hp == 0 && !unseenFaints(in: steps).contains(pet.id)
+    }
+
     static func unseenFaints(in steps: [LocalBattleStep]) -> Set<UUID> {
         Set(steps.dropFirst().compactMap { page -> UUID? in
             guard let side = page.faintedSideIsPlayer else { return nil }
