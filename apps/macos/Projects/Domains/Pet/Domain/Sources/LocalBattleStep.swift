@@ -22,26 +22,26 @@ public struct LocalBattleStep: Equatable, Sendable {
     public private(set) var hitSteps: [LocalBattleStep]
     public let defeatStage: LocalDefeatStage?
     public let capture: LocalCaptureAttempt?
-    public let pokemonTransition: LocalPokemonTransition?
+    public private(set) var pokemonTransition: LocalPokemonTransition?
     public let opponentCaptured: Bool
-    public let initialPlayerSubstitute: Bool?
-    public let initialOpponentSubstitute: Bool?
+    public private(set) var initialPlayerSubstitute: Bool?
+    public private(set) var initialOpponentSubstitute: Bool?
     public private(set) var initialPlayerHP: Int?
-    public let initialOpponentHP: Int?
+    public private(set) var initialOpponentHP: Int?
     public private(set) var player: GamePokemon
-    public let opponent: GamePokemon
+    public private(set) var opponent: GamePokemon
     public private(set) var message: String
     public let move: GameMove?
     public let playsMoveAnimation: Bool
-    public let playerActs: Bool
+    public private(set) var playerActs: Bool
     public let animationVariant: Int
     public let gymID: String?
-    public let confusion: LocalBattleConfusion?
-    public let weather: LocalBattleWeatherFeedback?
-    public let residual: LocalBattleResidualFeedback?
-    public let statChange: LocalBattleStatChange?
+    public private(set) var confusion: LocalBattleConfusion?
+    public private(set) var weather: LocalBattleWeatherFeedback?
+    public private(set) var residual: LocalBattleResidualFeedback?
+    public private(set) var statChange: LocalBattleStatChange?
     public let experienceAward: BattleExperienceAward?
-    public let faintedSideIsPlayer: Bool?
+    public private(set) var faintedSideIsPlayer: Bool?
 
     public init(player: GamePokemon, opponent: GamePokemon, message: String, gymID: String? = nil, initialPlayerHP: Int? = nil, initialOpponentHP: Int? = nil, move: GameMove? = nil, playerActs: Bool = true, animationVariant: Int = 0, statChange: LocalBattleStatChange? = nil, experienceAward: BattleExperienceAward? = nil, faintedSideIsPlayer: Bool? = nil, initialPlayerSubstitute: Bool? = nil, initialOpponentSubstitute: Bool? = nil, playsMoveAnimation: Bool = true, capture: LocalCaptureAttempt? = nil, opponentCaptured: Bool = false, pokemonTransition: LocalPokemonTransition? = nil, defeatStage: LocalDefeatStage? = nil, startsBattle: Bool = false, fadesBattleOut: Bool = false, experienceRecipient: GamePokemon? = nil, experienceDisplayLevel: Int? = nil, hitSteps: [LocalBattleStep] = [], confusion: LocalBattleConfusion? = nil, weather: LocalBattleWeatherFeedback? = nil, residual: LocalBattleResidualFeedback? = nil, learningMove: GameMove? = nil, levelUp: LocalBattleLevelUp? = nil, followsEvolution: Bool = false, trainerAppearance: TrainerAppearance? = nil) {
         self.trainerAppearance = trainerAppearance
@@ -69,6 +69,30 @@ public struct LocalBattleStep: Equatable, Sendable {
         self.move = move; self.playerActs = playerActs; self.animationVariant = animationVariant
         self.initialPlayerHP = initialPlayerHP; self.initialOpponentHP = initialOpponentHP
         self.player = player; self.opponent = opponent; self.message = message; self.gymID = gymID
+    }
+
+    /// The same page seen from the other side (a nearby battle's accepter): every player/opponent
+    /// pair and side flag swapped. The message is already written for that side (`LinkBattleViewpoint`).
+    public func mirrored() -> LocalBattleStep {
+        var step = self
+        swap(&step.player, &step.opponent)
+        swap(&step.initialPlayerHP, &step.initialOpponentHP)
+        swap(&step.initialPlayerSubstitute, &step.initialOpponentSubstitute)
+        step.playerActs.toggle()
+        step.faintedSideIsPlayer = faintedSideIsPlayer.map { !$0 }
+        step.hitSteps = hitSteps.map { $0.mirrored() }
+        step.pokemonTransition = pokemonTransition.map { .init(kind: $0.kind, isPlayer: !$0.isPlayer, ball: $0.ball) }
+        step.confusion = confusion.map { .init(isPlayer: !$0.isPlayer, phase: $0.phase) }
+        step.residual = residual.map { .init(battleAnimationID: $0.battleAnimationID, isPlayer: !$0.isPlayer, order: $0.order) }
+        step.statChange = statChange.map { .init(isPlayer: !$0.isPlayer, stat: $0.stat, amount: $0.amount) }
+        step.weather = weather.map { weather in
+            switch weather.phase {
+            case let .damage(isPlayer): .init(kind: weather.kind, phase: .damage(isPlayer: !isPlayer))
+            case let .heal(isPlayer): .init(kind: weather.kind, phase: .heal(isPlayer: !isPlayer))
+            default: weather
+            }
+        }
+        return step
     }
 
     /// This already-resolved page as shown after `evolved` evolved in the middle of the queue: its

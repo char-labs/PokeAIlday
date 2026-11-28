@@ -19,6 +19,12 @@ public struct LinkBattleContext: Codable, Equatable, Sendable {
 
 public enum LinkBattleSide: String, Codable, Sendable { case requester, accepter }
 
+/// Set only while the accepter's app writes battle text: the name and send-out wording read the
+/// requester's side as the foe. It must never touch state or random draws, so both apps stay identical.
+public enum LinkBattleViewpoint {
+    @TaskLocal public static var mirrored = false
+}
+
 /// One trainer's choice: a move slot or a switch at the start of a turn, or a mid-turn replacement
 /// (after fainting, or the Baton Pass target).
 public enum BattleLinkAction: Codable, Equatable, Sendable {
@@ -43,6 +49,9 @@ public struct LinkBattleEngine {
     public private(set) var step = 0
     private let seed: UInt64
     private var chosen: [LinkBattleSide: BattleLinkAction] = [:]
+    /// The accepter's party order, and the last state of a fainted Pokémon (a send-out drops it from the battle).
+    private let accepterParty: [GamePokemon]
+    private var fallenAccepters: [UUID: GamePokemon] = [:]
 
     /// `seed` is the requester's half XOR the accepter's half. `opponentName` is the viewer's opponent,
     /// shown in the opening "{name} sent out {pokemon}!" (msg_0197 974).
@@ -50,6 +59,7 @@ public struct LinkBattleEngine {
                 seed: UInt64, viewer: LinkBattleSide, opponentName: String = "") {
         self.viewer = viewer
         self.seed = seed
+        self.accepterParty = accepterParty
         var scratch = TrainerGame()
         scratch.pokemon = requesterParty
         let foeLead = viewer == .requester ? accepterParty.first : requesterParty.first
@@ -57,9 +67,34 @@ public struct LinkBattleEngine {
             L10n.t("{name|이/가} {pokemon|을/를} 내보냈다!", ["name": opponentName, "pokemon": PokemonDisplayName.name(of: $0)])
         } ?? ""
         var steps: [LocalBattleStep] = []
-        scratch.beginLinkBattle(context, opponents: accepterParty, seed: seed, log: log) { steps.append($0) }
+        LinkBattleViewpoint.$mirrored.withValue(viewer == .accepter) {
+            scratch.beginLinkBattle(context, opponents: accepterParty, seed: seed, log: log) { steps.append($0) }
+        }
         game = scratch
-        startSteps = steps
+        startSteps = viewer == .accepter ? steps.map { $0.mirrored() } : steps
+    }
+
+    /// The battle as the viewer's screen shows it; never fed back into the engine. The accepter sees its
+    /// own party (in its order) as the player side and the requester's active Pokémon and bench as the foe.
+    public var viewerGame: TrainerGame {
+        guard viewer == .accepter, var battle = game.battle else { return game }
+        var shown = game
+        let bench = battle.gym?.remainingOpponents ?? []
+        shown.pokemon = accepterParty.map { original in
+            ([battle.wild] + bench).first { $0.id == original.id } ?? fallenAccepters[original.id] ?? original
+        }
+        shown.activeID = battle.wild.id
+        let requesterChooses = battle.awaitsPlayerSwitch
+        battle.wild = game.active ?? battle.wild
+        battle.gym?.remainingOpponents = game.pokemon.filter { $0.id != game.activeID && $0.hp > 0 }
+        battle.gym?.awaitingSwitch = false
+        swap(&battle.playerStages, &battle.opponentStages)
+        swap(&battle.playerConditions, &battle.opponentConditions)
+        let accepterChoice = battle.pendingOpponentSwitch
+        battle.pendingOpponentSwitch = requesterChooses ? battle.pendingPlayerSwitch ?? "faint" : nil
+        battle.pendingPlayerSwitch = accepterChoice
+        shown.battle = battle
+        return shown
     }
 
     public var digest: String { LinkBattleDigest.make(game) }
@@ -102,7 +137,11 @@ public struct LinkBattleEngine {
         let actions = chosen
         chosen = [:]
         var steps: [LocalBattleStep] = []
-        resolve(actions, midTurn: !midTurn(battle).isEmpty) { steps.append($0) }
+        fallenAccepters[battle.wild.id] = battle.wild
+        LinkBattleViewpoint.$mirrored.withValue(viewer == .accepter) {
+            resolve(actions, midTurn: !midTurn(battle).isEmpty) { steps.append($0) }
+        }
+        if viewer == .accepter { steps = steps.map { $0.mirrored() } }
         if outcome == nil, let next = game.battle, midTurn(next).isEmpty { turn += 1; step = 0 } else { step += 1 }
         return steps
     }

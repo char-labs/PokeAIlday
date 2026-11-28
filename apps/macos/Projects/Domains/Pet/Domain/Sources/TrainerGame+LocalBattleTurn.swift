@@ -58,7 +58,7 @@ extension TrainerGame {
         registerActiveExperienceParticipant(in: &current)
         prepareLocalBattleContext(&current)
         onStep(.init(player: pokemon[playerIndex], opponent: current.wild,
-            message: L10n.t("{pokemon|이/가} 나왔다!", ["pokemon": PokemonDisplayName.name(of: current.wild)]), gymID: gym.gymId,
+            message: LocalPokemonTransition.sendOutMessage(current.wild, isPlayer: false), gymID: gym.gymId,
             pokemonTransition: .init(kind: .sendOut, isPlayer: false, ball: current.wild.captureBall ?? .pokeBall)))
         applyLocalOpponentEntry(&current, onStep: onStep)
         if pursuit || !playerActs {
@@ -245,7 +245,7 @@ extension TrainerGame {
             activeID = pokemon[next].id
             current.playerStages = [:]; current.playerConditions = LocalMoveEffects.afterSwitch(current.playerConditions)
             registerActiveExperienceParticipant(in: &current)
-            onStep(.init(player: pokemon[next],opponent:current.wild,message:L10n.t("{pokemon}, 나와라!", ["pokemon": PokemonDisplayName.name(of: pokemon[next])]),gymID:current.gym?.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: true, ball: pokemon[next].captureBall ?? .pokeBall)))
+            onStep(.init(player: pokemon[next],opponent:current.wild,message:LocalPokemonTransition.sendOutMessage(pokemon[next], isPlayer: true),gymID:current.gym?.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: true, ball: pokemon[next].captureBall ?? .pokeBall)))
             applyLocalEntry(to:next,in:&current,onStep:onStep)
         }
         if opponentForced || opponentBaton, var gym = current.gym {
@@ -271,7 +271,7 @@ extension TrainerGame {
             current.experienceParticipantIDs = current.experienceParticipantsByOpponent?[current.wild.id] ?? []
             registerActiveExperienceParticipant(in: &current)
             current.wild.battleSubstitute = current.opponentConditions?["substitute-hp"] != nil
-            current.log = L10n.t("{pokemon|이/가} 나왔다!", ["pokemon": PokemonDisplayName.name(of: current.wild)])
+            current.log = LocalPokemonTransition.sendOutMessage(current.wild, isPlayer: false)
             if let active { onStep(.init(player:active,opponent:current.wild,message:current.log,gymID:gym.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: false, ball: current.wild.captureBall ?? .pokeBall))) }
             applyLocalOpponentEntry(&current,onStep:onStep)
         }
@@ -289,7 +289,7 @@ extension TrainerGame {
         let healingWish = current.opponentConditions?["healing-wish"] != nil
         current.wild = gym.remainingOpponents.remove(at: index)
         current.gym = gym; current.opponentStages = [:]; current.opponentConditions = LocalMoveEffects.afterSwitch(current.opponentConditions)
-        current.log = L10n.t("{pokemon|이/가} 나왔다!", ["pokemon": PokemonDisplayName.name(of: current.wild)])
+        current.log = LocalPokemonTransition.sendOutMessage(current.wild, isPlayer: false)
         if healingWish { current.opponentConditions?["healing-wish"] = 1 }
         onStep(.init(player:active,opponent:current.wild,message:current.log,gymID:gym.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: false, ball: current.wild.captureBall ?? .pokeBall)))
         applyLocalOpponentEntry(&current,onStep:onStep)

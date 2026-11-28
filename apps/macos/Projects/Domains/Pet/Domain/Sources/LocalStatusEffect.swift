@@ -4,7 +4,7 @@ import Foundation
 enum LocalStatusEffect {
     static func name(_ pokemon: GamePokemon, isPlayer: Bool, wild: Bool) -> String {
         let name = PokemonDisplayName.name(of: pokemon)
-        if isPlayer { return name }
+        if isPlayer != LinkBattleViewpoint.mirrored { return name }
         return wild ? L10n.t("야생 {pokemon}", ["pokemon": name]) : L10n.t("상대 {pokemon}", ["pokemon": name])
     }
 

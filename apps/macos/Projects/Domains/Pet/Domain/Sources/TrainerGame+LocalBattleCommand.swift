@@ -142,7 +142,7 @@ extension TrainerGame {
             current.playerConditions = batonPass ? LocalAdvancedControlEffects.afterBatonPass(current.playerConditions) : LocalMoveEffects.afterSwitch(current.playerConditions)
             if healingWish { current.playerConditions?["healing-wish"] = 1 }
             pokemon[index].battleSubstitute = current.playerConditions?["substitute-hp"] != nil
-            current.log = L10n.t("{pokemon}, 나와라!", ["pokemon": PokemonDisplayName.name(of: pokemon[index])])
+            current.log = LocalPokemonTransition.sendOutMessage(pokemon[index], isPlayer: true)
             onStep(.init(player:pokemon[index],opponent:current.wild,message:current.log,gymID:current.gym?.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: true, ball: pokemon[index].captureBall ?? .pokeBall)))
             applyLocalEntry(to:index,in:&current,onStep:onStep)
             if pokemon[index].hp > 0, !forced || batonPass {
