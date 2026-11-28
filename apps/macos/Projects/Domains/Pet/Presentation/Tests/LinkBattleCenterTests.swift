@@ -6,7 +6,8 @@ import Testing
 @testable import PetPresentation
 
 /// Battle links wired to each other in memory, so a whole nearby battle runs without a network.
-/// Like the Bonjour link, a link holds one connection at a time: `connect` while one is held keeps the old one.
+/// Like the Bonjour link, a link holds one connection at a time: `connect` while one is held keeps the old one,
+/// every line goes through JSON, and a line still on its way when its connection is dropped is lost.
 @MainActor
 final class PairedBattleLink: BattleLink {
     var onPeers: (([TradeTrainer]) -> Void)?
@@ -42,15 +43,16 @@ final class PairedBattleLink: BattleLink {
         sent.append(message)
         guard let connection, !drops(message) else { return }
         // Lines wait for `flush()`: they arrive in order and never inside the sender's own call, as over a socket.
-        Self.queue.append((connection, message))
+        Self.queue.append((self, connection, try! JSONEncoder().encode(message)))
     }
-    private static var queue: [(PairedBattleLink, BattleLinkMessage)] = []
+    private static var queue: [(from: PairedBattleLink, to: PairedBattleLink, line: Data)] = []
 
     /// Delivers every waiting line, including the replies they cause.
     static func flush() {
         while !queue.isEmpty {
-            let (target, line) = queue.removeFirst()
-            target.onMessage?(line)
+            let (sender, target, line) = queue.removeFirst()
+            guard target.connection === sender else { continue }
+            target.onMessage?(try! JSONDecoder().decode(BattleLinkMessage.self, from: line))
         }
     }
     func disconnect() {
@@ -347,6 +349,32 @@ struct LinkBattleCenterTests {
         PairedBattleLink.flush()
         #expect(kris.center.session?.phase == .incoming && kris.center.session?.peer.name == "Lyra")
         #expect(lyra.center.session?.phase == .requesting)
+    }
+
+    /// A declined request leaves its connection held until the asking side dismisses. The question about a battle
+    /// with someone else must reach that trainer, not the one still connected, or a good result is taken back.
+    @Test func aQuestionGoesToTheTrainerItIsAbout() async throws {
+        let (gold, lyra) = Self.pair(timing: Self.quickReconcile)
+        let kris = Player("Kris", party: [("Pikachu", 30)], seed: 5)
+        kris.timing = Self.quickReconcile
+        let battle = UUID()
+        gold.game.recordLinkBattle(id: battle, peer: kris.card, outcome: .win, at: Date())
+        kris.game.recordLinkBattle(id: battle, peer: gold.card, outcome: .loss, at: Date())
+        kris.game.confirmLinkBattle(battle)
+        lyra.center.request(gold.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        gold.center.answer(false)
+        PairedBattleLink.flush()
+        #expect(lyra.center.session?.phase == .ended(.declined) && gold.link.isConnected)
+        // Kris comes into view while Lyra has not dismissed her refusal yet.
+        gold.link.neighbours = [kris.link]; kris.link.neighbours = [gold.link]
+        kris.center.open()
+        try await Self.settleReconciliation()
+        try await Self.settleReconciliation()
+        #expect(Self.questions(gold.link) == 1)
+        #expect(gold.game.unconfirmedLinkBattles.isEmpty)
+        #expect(gold.game.linkBattleRecords[kris.card.id]?.wins == 1)
+        #expect(gold.center.notice == nil)
     }
 
     @Test func bothSidesHoldingTheSameBattleConfirmItWithOneQuestion() async throws {

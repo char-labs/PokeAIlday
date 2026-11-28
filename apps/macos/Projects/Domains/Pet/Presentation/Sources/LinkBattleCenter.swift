@@ -181,6 +181,7 @@ public final class LinkBattleCenter {
             }
             return
         case .battleOutcome(let id, let recorded?):
+            // Only the asked trainer's answer: the question went out on a connection opened to them alone.
             guard asking == id else { return }
             asking = nil
             link.disconnect()
@@ -311,6 +312,10 @@ public final class LinkBattleCenter {
         }
         asking = entry.id
         asked.insert(entry.id)
+        // A held connection (a request declined here that its sender has not dismissed) would carry the question
+        // to the wrong trainer, whose "not recorded" would take back a good result: drop it, as `request` does.
+        // The answer is then read only from this connection, opened to the trainer asked.
+        link.disconnect()
         link.connect(to: peer)
         link.send(.battleOutcome(entry.id, recorded: nil))
         // An unanswered question gives up, so the list is not held by a silent connection.
