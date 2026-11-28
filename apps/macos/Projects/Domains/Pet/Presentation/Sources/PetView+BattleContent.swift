@@ -164,7 +164,8 @@ extension PetView {
                 }
                 .zIndex(battleSteps.first?.learningMove == nil ? 0 : 1)
                 if showsLinkForfeitConfirmation {
-                    HGSSLinkForfeitConfirmation(onYes: forfeitLinkBattle, onNo: { showsLinkForfeitConfirmation = false })
+                    HGSSLinkForfeitConfirmation(backdrop: battleControls(pet), onYes: forfeitLinkBattle,
+                                                onNo: { showsLinkForfeitConfirmation = false })
                 } else if let item = selectedRecoveryItem {
                     recoverySelection(item).frame(width: 512, height: 384)
                 } else if (isGymBattle || store.online == nil) && (battleMenu == "party" || battleGame.battle?.awaitsPlayerSwitch == true), !isBattlePlaying, !(store.online?.battleControlledElsewhere == true) {
@@ -247,6 +248,8 @@ extension PetView {
     }
 
     private var battleControlsMessage: String? {
+        // The commands wait behind the YES/NO window, which takes the keys.
+        if showsLinkForfeitConfirmation { return L10n.t("방향키 · Enter 선택") }
         if entrancePlaybackID != nil {
             return entranceConfirmation == .available ? L10n.t("화면 클릭 · Enter 다음") : L10n.t("잠시 기다려 주세요")
         }
@@ -255,7 +258,7 @@ extension PetView {
     }
 
     private func battleControls(_ pet: GamePokemon) -> some View {
-        let waiting = isBattlePlaying || store.gameCommandInFlight
+        let waiting = isBattlePlaying || store.gameCommandInFlight || showsLinkForfeitConfirmation
         let mode: HGSSBattleCommandScreen.Mode = waiting ? .waiting :
             (store.online?.battleControlledElsewhere == true) ? .takeover :
             battleGame.pendingEncounter != nil ? .pendingEncounter : battleMenu == "moves" ? .moves : .main

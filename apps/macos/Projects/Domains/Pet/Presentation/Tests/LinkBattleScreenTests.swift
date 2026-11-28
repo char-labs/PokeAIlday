@@ -88,7 +88,7 @@ struct LinkBattleScreenTests {
         var noes = 0
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: HGSSLinkForfeitConfirmation(onYes: { gold.center.forfeit() }, onNo: { noes += 1 }))
+        window.contentView = NSHostingView(rootView: HGSSLinkForfeitConfirmation(backdrop: Color.clear, onYes: { gold.center.forfeit() }, onNo: { noes += 1 }))
         window.contentView?.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         func key(_ code: UInt16, _ character: String) throws -> NSEvent {
@@ -110,6 +110,31 @@ struct LinkBattleScreenTests {
         #expect(gold.game.linkBattleRecords[lyra.card.id]?.losses == 1 && lyra.game.linkBattleRecords[gold.card.id]?.wins == 1)
         #expect(L10n.t("기권하시겠습니까?", in: .english) == "Would you like to forfeit the match\nand quit now?")
         #expect(L10n.t("{name|이/가} 승부를 포기했다!", in: .english, ["name": "Gold"]) == "Gold\nforfeited the match!")
+    }
+
+    /// The question keeps the battle's lower screen (striped backdrop, party gauges, disabled commands) and lays the
+    /// YES/NO window over its corner, as item confirmations do.
+    @Test func theForfeitQuestionKeepsTheCommandBackdrop() throws {
+        func image(_ view: some View) throws -> NSBitmapImageRep {
+            let renderer = ImageRenderer(content: view.frame(width: 512, height: 384).environment(\.colorScheme, .light))
+            renderer.scale = 1
+            return NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        }
+        let commands = HGSSBattleCommandScreen(mode: .waiting, trainerBattle: true, partyCount: 2, opponentPartyCount: 1, canAct: false)
+        let below = try image(commands)
+        let asked = try image(HGSSLinkForfeitConfirmation(backdrop: commands, onYes: {}, onNo: {}))
+        let bare = try image(HGSSLinkForfeitConfirmation(backdrop: Color.clear, onYes: {}, onNo: {}))
+        func pixels(_ rep: NSBitmapImageRep, _ rect: CGRect) -> [NSColor?] {
+            stride(from: Int(rect.minY), to: Int(rect.maxY), by: 2).flatMap { y in
+                stride(from: Int(rect.minX), to: Int(rect.maxX), by: 2).map { rep.colorAt(x: $0, y: y) } }
+        }
+        // Party gauges and the FIGHT button, away from the window, are the command screen's.
+        let gauges = CGRect(x: 0, y: 0, width: 512, height: 60), fight = CGRect(x: 80, y: 80, width: 300, height: 120)
+        #expect(pixels(asked, gauges) == pixels(below, gauges) && pixels(asked, fight) == pixels(below, fight))
+        #expect(pixels(bare, fight) != pixels(below, fight))
+        // The YES/NO window covers the lower-right corner.
+        let corner = CGRect(x: 420, y: 300, width: 60, height: 60)
+        #expect(pixels(asked, corner) != pixels(below, corner))
     }
 
     @Test func theAccepterSeesItsOwnPokemonAtTheBottom() throws {

@@ -928,16 +928,18 @@ struct HGSSVisualAuditTests {
                     HGSSBattleScene(frame: LocalBattleIdlePresentation.frame(player: player, opponent: opponent), sprite: { _ in nil },
                                     message: message ?? LocalBattleIdlePresentation.message(for: player), mode: .trainer,
                                     partyCount: game.pokemon.count, battlefieldResource: "battlefield-building-0", bundle: bundle)
-                    switch lower {
-                    case .forfeit(let cursor):
-                        HGSSLinkForfeitConfirmation(onYes: {}, onNo: {}, cursor: cursor)
-                    case .choose, .waiting, .reading:
-                        let choosing = if case .choose = lower { true } else { false }
-                        let reading = if case .reading = lower { true } else { false }
-                        HGSSBattleCommandScreen(mode: choosing ? .main : .waiting, moves: player.moves, trainerBattle: true,
-                                                partyCount: game.pokemon.count, opponentPartyCount: LinkBattlePresentation.opponentCount(game),
-                                                canAct: choosing, runTitle: L10n.t("도망"),
-                                                message: choosing ? nil : reading ? L10n.t("화면 클릭 · Enter 다음") : L10n.t("잠시 기다려 주세요"))
+                    let choosing = if case .choose = lower { true } else { false }
+                    let reading = if case .reading = lower { true } else { false }
+                    let waitingHint = if case .waiting = lower { true } else { false }
+                    let commands = HGSSBattleCommandScreen(mode: choosing ? .main : .waiting, moves: player.moves, trainerBattle: true,
+                                                           partyCount: game.pokemon.count, opponentPartyCount: LinkBattlePresentation.opponentCount(game),
+                                                           canAct: choosing, runTitle: L10n.t("도망"),
+                                                           message: choosing ? nil : reading ? L10n.t("화면 클릭 · Enter 다음")
+                                                               : waitingHint ? L10n.t("잠시 기다려 주세요") : L10n.t("방향키 · Enter 선택"))
+                    if case .forfeit(let cursor) = lower {
+                        HGSSLinkForfeitConfirmation(backdrop: commands, onYes: {}, onNo: {}, cursor: cursor)
+                    } else {
+                        commands
                     }
                 }.background(HGSS.paper).environment(\.hgssAssetBundle, bundle)
             }

@@ -122,8 +122,10 @@ enum LinkBattlePresentation {
 }
 
 /// The lower screen while the message box asks "Would you like to forfeit the match and quit now?" (msg_0197 955):
-/// the original YES/NO list window, as the battle rule question uses. The cursor starts on No.
-struct HGSSLinkForfeitConfirmation: View {
+/// the original YES/NO list window, as the battle rule question uses, over the disabled command screen
+/// (`backdrop`), as item confirmations sit over their screen. The cursor starts on No.
+struct HGSSLinkForfeitConfirmation<Backdrop: View>: View {
+    let backdrop: Backdrop
     let onYes: () -> Void
     let onNo: () -> Void
     @State var cursor = 1
@@ -133,7 +135,7 @@ struct HGSSLinkForfeitConfirmation: View {
                               accessibilityLabel: LinkBattlePresentation.forfeitQuestion) { $0 == 0 ? onYes() : onNo() }
             .padding(12)
             .frame(width: 512, height: 384, alignment: .bottomTrailing)
-            .background(HGSS.paper)
+            .background { backdrop }
             .gameKeyboard(priority: 80) { key in
                 switch key {
                 case .up: cursor = 0
