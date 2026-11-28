@@ -888,7 +888,7 @@ struct HGSSVisualAuditTests {
             gold.link.peerVersions = [longest.id: gold.link.version, newcomer.id: gold.link.version, other.id: "0.1.0 (1)", lyra.card.id: gold.link.version]
             gold.link.onPeers?([gold.card, longest, newcomer, other, lyra.card])
             try render(screen(gold), name: "link-battle-list" + suffix)
-            try render(screen(gold, picking: .level(lyra.card)), name: "link-battle-level" + suffix)
+            try render(screen(gold, picking: .level(newcomer)), name: "link-battle-level" + suffix)
             // One Pokémon: 3vs3 and 6vs6 are dimmed and the cursor starts on Free, over a list with trainers.
             alone.link.peerVersions = gold.link.peerVersions
             alone.link.onPeers?([alone.card, longest, newcomer, other])

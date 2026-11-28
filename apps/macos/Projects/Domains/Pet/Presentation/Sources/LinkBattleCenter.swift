@@ -34,6 +34,8 @@ public final class LinkBattleCenter {
     @ObservationIgnored private let apply: (_ command: String, _ change: (inout TrainerGame) -> Void) -> Bool
     @ObservationIgnored private let timing: TradeCenter.Timing
     @ObservationIgnored private var timer: Task<Void, Never>?
+    /// The reconciliation wait and answer timeout, apart from `timer` so hiding or showing the panel cannot drop them.
+    @ObservationIgnored private var questionTimer: Task<Void, Never>?
     /// The unconfirmed battle being asked about over a connection opened only for that.
     @ObservationIgnored private var asking: UUID?
     /// Battles already asked about since `open()`: one whose answer could not be saved is not asked again in a loop.
@@ -77,7 +79,7 @@ public final class LinkBattleCenter {
     /// The player left the battle screen. Leaving a running battle forfeits it; an earlier step is cancelled.
     public func close() {
         if session?.phase == .battling { forfeit() }
-        cancelTimer()
+        cancelTimer(); questionTimer?.cancel(); questionTimer = nil
         if let lines = session?.cancel() { send(lines) }
         link.stop()
         isOpen = false; isHidden = false; nearby = []; session = nil; asking = nil; notice = nil; pendingSteps = []
@@ -295,7 +297,7 @@ public final class LinkBattleCenter {
         // the other waits a moment and is usually answered (and confirmed) by the question it receives.
         if peer.id.uuidString < me.id.uuidString, !waited.contains(entry.id) {
             waited.insert(entry.id)
-            schedule(after: timing.reconcileWait) { $0.askAboutUnconfirmedBattle() }
+            schedule(after: timing.reconcileWait, on: \.questionTimer) { $0.askAboutUnconfirmedBattle() }
             return
         }
         asking = entry.id
@@ -303,7 +305,7 @@ public final class LinkBattleCenter {
         link.connect(to: peer)
         link.send(.battleOutcome(entry.id, recorded: nil))
         // An unanswered question gives up, so the list is not held by a silent connection.
-        schedule(after: timing.reconcileAnswer) { center in
+        schedule(after: timing.reconcileAnswer, on: \.questionTimer) { center in
             guard center.asking == entry.id else { return }
             center.asking = nil
             center.link.disconnect()
@@ -327,12 +329,13 @@ public final class LinkBattleCenter {
     private func setIdleTimer() { schedule(after: timing.hiddenIdle) { $0.close() } }
     private func cancelTimer() { timer?.cancel(); timer = nil }
 
-    private func schedule(after delay: Duration, _ action: @escaping (LinkBattleCenter) -> Void) {
-        timer?.cancel()
-        timer = Task { [weak self] in
+    private func schedule(after delay: Duration, on slot: ReferenceWritableKeyPath<LinkBattleCenter, Task<Void, Never>?> = \.timer,
+                          _ action: @escaping (LinkBattleCenter) -> Void) {
+        self[keyPath: slot]?.cancel()
+        self[keyPath: slot] = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled, let self else { return }
-            self.timer = nil
+            self[keyPath: slot] = nil
             action(self)
         }
     }

@@ -363,6 +363,11 @@ struct LinkBattleCenterTests {
         lyra.link.drops = { if case .battleOutcome = $0 { true } else { false } }
         gold.link.other = lyra.link; lyra.link.other = gold.link
         lyra.center.open(); gold.center.open()
+        // The larger trainer ID first lets the other side ask; wait for the question either way.
+        for _ in 0..<20 where Self.questions(gold.link) == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(Self.questions(gold.link) == 1)
+        // Hiding and showing the panel while waiting for the answer must not drop the timeout.
+        gold.center.setHidden(true); gold.center.setHidden(false)
         try await Self.settleReconciliation()
         try await Self.settleReconciliation()
         #expect(Self.questions(gold.link) == 1)

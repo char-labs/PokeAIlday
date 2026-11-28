@@ -185,7 +185,8 @@ struct HGSSLinkBattleScreen: View {
                         .frame(width: 496)
                 }
                 .buttonStyle(.plain)
-                .disabled(isAsking)
+                // Not `.disabled`: that greys every row, the chosen one too.
+                .allowsHitTesting(!isAsking)
                 .onHover { if $0, !isAsking { cursor = index } }
                 .offset(x: 8, y: CGFloat(126 + 68 * slot))
             }
