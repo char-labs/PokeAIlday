@@ -651,7 +651,8 @@ struct HGSSVisualAuditTests {
         func scene(menu: Bool) -> some View {
             VStack(spacing: 0) {
                 HGSSPartyGrid(maximum: team.count, height: 328) { index in
-                    var pet = GamePokemon(species: team[index].0, level: 18)
+                    // A fixed ID per slot: gender follows the ID, and the two renders are compared pixel for pixel.
+                    var pet = GamePokemon(species: team[index].0, level: 18, id: UUID(uuidString: "00000000-0000-0000-0000-00000000010\(index)")!)
                     if [0, 1, 2, 5].contains(index) { pet.hp = 0 }
                     return HGSSPartyCard(pokemon: pet, isSelected: index == 2, isActive: index == 0, isLead: index == 0) {
                         Image(nsImage: icons[index]).resizable().interpolation(.none).scaledToFit().frame(width: 64, height: 64)
@@ -918,13 +919,20 @@ struct HGSSVisualAuditTests {
         let bundle = try resources()
         try L10n.with(language) {
             let suffix = "-\(language.rawValue)"
-            let party = [("Ivysaur", 88), ("Pikachu", 30), ("Magikarp", 12), ("Mankey", 25), ("Geodude", 60), ("Zubat", 40)]
-                .map { GamePokemon(species: $0.0, level: $0.1) }
+            // Fixed IDs: gender follows the ID, so Korean and English renders match.
+            let team = [("Ivysaur", 88, 2), ("Pikachu", 30, 25), ("Magikarp", 12, 129), ("Mankey", 25, 56), ("Geodude", 60, 74), ("Zubat", 40, 41)]
+            let party = team.enumerated().map { index, member in
+                GamePokemon(species: member.0, level: member.1, id: UUID(uuidString: "00000000-0000-0000-0000-00000000000\(index)")!)
+            }
+            let icons = try Dictionary(uniqueKeysWithValues: team.map { member in
+                (member.0, try #require(bundle.url(forResource: "menu-\(member.2)", withExtension: "png").flatMap(NSImage.init(contentsOf:))))
+            })
             func screen(_ party: [GamePokemon], _ size: LinkBattleSize, rule: LinkBattleRule = .single, waiting: Bool = false,
-                        entries: [Int]? = nil, message: String? = nil, cursor: Int = 0, menuOpen: Bool = false) -> some View {
+                        entries: [Int]? = nil, message: String? = nil, cursor: Int = 0, menuOpen: Bool = false, summaryOpen: Bool = false) -> some View {
                 HGSSLinkBattleEntryScreen(party: party, size: size, rule: rule, waiting: waiting,
-                                          icon: { _, size in AnyView(Circle().fill(HGSS.ink.opacity(0.25)).frame(width: size, height: size)) },
-                                          onConfirm: { _ in }, onCancel: {}, entries: entries, message: message, cursor: cursor, menuOpen: menuOpen)
+                                          icon: { name, size in AnyView(Image(nsImage: icons[name]!).resizable().interpolation(.none).scaledToFit().frame(width: size, height: size)) },
+                                          onConfirm: { _ in }, onCancel: {}, entries: entries, message: message, cursor: cursor,
+                                          menuOpen: menuOpen, summaryOpen: summaryOpen)
                     .environment(\.hgssAssetBundle, bundle)
             }
             let four = Array(party.prefix(4))
@@ -937,6 +945,8 @@ struct HGSSVisualAuditTests {
             try render(screen(party, .free, entries: [4], cursor: 5, menuOpen: true), name: "link-battle-entry-free-some" + suffix)
             try render(screen(party, .free, entries: [5, 4, 3, 2, 1, 0], cursor: 6), name: "link-battle-entry-free-all" + suffix)
             try render(screen(party, .free, waiting: true, entries: [1, 0]), name: "link-battle-entry-waiting" + suffix)
+            try render(screen(four, .three, entries: [1, 3], cursor: 4), name: "link-battle-entry-three-confirm-dimmed" + suffix)
+            try render(screen(party, .six, rule: .flat, summaryOpen: true), name: "link-battle-entry-summary" + suffix)
         }
     }
 

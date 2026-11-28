@@ -27,9 +27,8 @@ struct HGSSPartyContextMenu: View {
         return [.summary] + (canLead ? [.lead] : []) + [.swap] + (isLocalOnly ? [.nickname] : []) + [.quit]
     }
 
-    /// ENTER context (party_menu.c `sub_0207B23C`): ENTER or NO ENTRY first, then QUIT.
-    /// ponytail: HGSS lists SUMMARY between them; left out until the screen can open the summary.
-    static func entryOptions(entered: Bool) -> [Option] { [entered ? .noEntry : .enter, .quit] }
+    /// ENTER context (party_menu.c `sub_0207B23C`): ENTER or NO ENTRY, SUMMARY, QUIT (msg_0300 137/138, 129, 135).
+    static func entryOptions(entered: Bool) -> [Option] { [entered ? .noEntry : .enter, .summary, .quit] }
 
     let options: [Option]
     let selectedIndex: Int

@@ -362,6 +362,8 @@ struct HGSSLinkBattleScreen: View {
     }
 
     private func handle(_ key: GameKey) -> Bool {
+        // The entry screen and the summary it opens take every key of this phase.
+        if session?.phase == .choosingEntries { return false }
         let actions = actions
         switch key {
         case .up, .left, .down, .right:

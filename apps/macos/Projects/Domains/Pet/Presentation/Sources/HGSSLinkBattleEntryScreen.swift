@@ -23,11 +23,13 @@ struct HGSSLinkBattleEntryScreen: View {
     @State private var menuOpen = false
     @State private var menuCursor = 0
     @State private var message: String?
+    /// SUMMARY from the menu: the battle copy of the card under the cursor.
+    @State private var summaryOpen = false
 
     init(party: [GamePokemon], size: LinkBattleSize, rule: LinkBattleRule = .single, waiting: Bool,
          icon: @escaping (String, CGFloat) -> AnyView = { _, _ in AnyView(EmptyView()) },
          onConfirm: @escaping ([GamePokemon]) -> Void, onCancel: @escaping () -> Void,
-         entries: [Int]? = nil, message: String? = nil, cursor: Int = 0, menuOpen: Bool = false) {
+         entries: [Int]? = nil, message: String? = nil, cursor: Int = 0, menuOpen: Bool = false, summaryOpen: Bool = false) {
         self.party = party; self.size = size; self.waiting = waiting; self.icon = icon
         self.onConfirm = onConfirm; self.onCancel = onCancel
         shown = party.map { LinkBattleParty.prepared([$0], rule: rule)?.first ?? $0 }
@@ -35,6 +37,7 @@ struct HGSSLinkBattleEntryScreen: View {
         _entries = State(initialValue: entries ?? (size == .six && party.count == 6 ? Array(party.indices) : []))
         _message = State(initialValue: message)
         _cursor = State(initialValue: cursor); _menuOpen = State(initialValue: menuOpen)
+        _summaryOpen = State(initialValue: summaryOpen)
     }
 
     /// msg_0300 113.
@@ -54,10 +57,24 @@ struct HGSSLinkBattleEntryScreen: View {
         HGSSPartyContextMenu.entryOptions(entered: entries.contains(cursor))
     }
 
+    /// Rows end at 304; the background runs on to the bar, which keeps room for the two-line msg_0018 24.
+    private static let gridHeight = HGSS.ds(156)
+    /// Both buttons keep one width in every state and language, so the notice never reflows.
+    private static let buttonWidth = HGSS.ds(36)
+
     var body: some View {
-        // Same as the party screen: rows end at 304 and the background runs on to the prompt bar.
+        if summaryOpen, party.indices.contains(cursor) {
+            // Its own keys (priority 20) close it; the battle screen leaves this phase's keys to this screen.
+            PartyPokemonSummaryView(pokemon: shown[cursor], sprite: HGSSBattleSpriteStore.image(name: shown[cursor].name, back: false),
+                isActive: false, onBack: { summaryOpen = false }, onHeal: {}, onChooseActive: {}, canChooseActive: false)
+        } else {
+            partyScreen
+        }
+    }
+
+    private var partyScreen: some View {
         VStack(spacing: HGSS.Metrics.gap) {
-            HGSSPartyGrid(maximum: 6, height: 328) { slot in
+            HGSSPartyGrid(maximum: 6, height: Self.gridHeight) { slot in
                 if party.indices.contains(slot) {
                     Button { select(slot) } label: {
                         HGSSPartyCard(pokemon: shown[slot], isSelected: !waiting && cursor == slot, isActive: false, isLead: slot == 0,
@@ -98,15 +115,15 @@ struct HGSSLinkBattleEntryScreen: View {
             Text(waiting ? L10n.t("상대의 선택을 기다리고 있습니다.\n잠시 기다려 주십시오.") : L10n.t("포켓몬을 고르고 결정해 주세요."))
                 .hgssDialogue(compact: true).minimumScaleFactor(HGSS.Fit.standard)
                 .padding(.vertical, HGSS.Metrics.inset)
-                .frame(maxWidth: .infinity, minHeight: HGSS.Metrics.buttonHeight, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(.horizontal, HGSS.Metrics.gap)
                 .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
                 .overlay { HGSSFrame().stroke(Color(red: 0.91, green: 0.64, blue: 0.03), lineWidth: 4) }
             if !waiting {
-                Button(L10n.t("결정", context: "참가 포켓몬"), action: confirm)
+                Button(action: confirm) { Text(L10n.t("결정", context: "참가 포켓몬")).frame(minWidth: Self.buttonWidth) }
                     .buttonStyle(HGSSButtonStyle(selected: cursor == confirmIndex, minimumHeight: HGSS.Metrics.buttonHeight, dimmed: !canConfirm))
             }
-            Button(L10n.t("취소"), action: onCancel)
+            Button(action: onCancel) { Text(L10n.t("취소")).frame(minWidth: Self.buttonWidth) }
                 .buttonStyle(HGSSButtonStyle(selected: waiting || cursor == cancelIndex, minimumHeight: HGSS.Metrics.buttonHeight))
         }
     }
@@ -124,6 +141,7 @@ struct HGSSLinkBattleEntryScreen: View {
             // HGSS moves the cursor to CONFIRM once the last place is filled.
             if entries.count == maximum { cursor = confirmIndex }
         case .noEntry: entries.removeAll { $0 == cursor }
+        case .summary: summaryOpen = true
         default: break
         }
     }
@@ -144,7 +162,8 @@ struct HGSSLinkBattleEntryScreen: View {
             return true
         }
         if waiting {
-            if key == .confirm || key == .cancel || key == .back { onCancel() }
+            // Enter does nothing here: only Esc (or a click on CANCEL) leaves after confirming.
+            if key == .cancel || key == .back { onCancel() }
             return true
         }
         if menuOpen {

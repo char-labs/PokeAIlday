@@ -13,15 +13,16 @@ private final class LinkBattleEntryResources: NSObject {}
 struct HGSSLinkBattleEntryScreenTests {
     private static let party = ["Bulbasaur", "Pikachu", "Geodude", "Magikarp", "Mankey", "Zubat"].map { GamePokemon(species: $0, level: 20) }
 
-    private func host(_ party: [GamePokemon], size: LinkBattleSize, waiting: Bool = false, entries: [Int]? = nil, message: String? = nil,
+    private func host(_ party: [GamePokemon], size: LinkBattleSize, rule: LinkBattleRule = .single, waiting: Bool = false,
+                      entries: [Int]? = nil, message: String? = nil, cursor: Int = 0, summaryOpen: Bool = false,
                       onConfirm: @escaping ([GamePokemon]) -> Void = { _ in }, onCancel: @escaping () -> Void = {}) throws -> (NSWindow, NSHostingView<AnyView>) {
         let bundle = Bundle(for: LinkBattleEntryResources.self)
         for name in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
             let url = try #require(bundle.url(forResource: name, withExtension: "ttf"))
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
-        let view = HGSSLinkBattleEntryScreen(party: party, size: size, waiting: waiting, onConfirm: onConfirm, onCancel: onCancel,
-                                             entries: entries, message: message)
+        let view = HGSSLinkBattleEntryScreen(party: party, size: size, rule: rule, waiting: waiting, onConfirm: onConfirm, onCancel: onCancel,
+                                             entries: entries, message: message, cursor: cursor, summaryOpen: summaryOpen)
             .environment(\.colorScheme, .light).environment(\.hgssAssetBundle, bundle)
         let host = NSHostingView(rootView: AnyView(view))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
@@ -41,6 +42,12 @@ struct HGSSLinkBattleEntryScreenTests {
             window.contentView?.layoutSubtreeIfNeeded()
             RunLoop.main.run(until: Date().addingTimeInterval(0.15))
         }
+    }
+
+    private func screen(_ host: NSHostingView<AnyView>) throws -> Data {
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        return try #require(bitmap.cgImage?.dataProvider?.data as Data?)
     }
 
     /// The bottom strip (prompt bar or message window), y 288–384.
@@ -122,10 +129,40 @@ struct HGSSLinkBattleEntryScreenTests {
         let (choosingWindow, choosing) = try self.host(party, size: .three, entries: [0, 1, 2])
         defer { choosingWindow.close() }
         #expect(try bottom(host) != bottom(choosing))
-        try press(enter, in: window) // Only CANCEL is left.
-        #expect(confirmed == 0 && cancelled == 1)
+        try press(enter, in: window) // Enter does nothing once confirmed: it must not leave the battle.
+        #expect(confirmed == 0 && cancelled == 0)
+        try press(esc, in: window) // Only Esc leaves.
+        #expect(cancelled == 1)
+    }
+
+    @Test func summaryOpensFromTheMenuAndEscReturnsToTheParty() throws {
+        var cancelled = 0
+        let party = Array(Self.party.prefix(3))
+        let (window, host) = try host(party, size: .three, onCancel: { cancelled += 1 })
+        defer { window.close() }
+        let (summaryWindow, summary) = try self.host(party, size: .three, summaryOpen: true)
+        defer { summaryWindow.close() }
+        let (gridWindow, grid) = try self.host(party, size: .three)
+        defer { gridWindow.close() }
+        try press(enter, down, enter, in: window) // Card 1 → SUMMARY (ENTER, SUMMARY, QUIT).
+        #expect(try screen(host) == screen(summary))
         try press(esc, in: window)
-        #expect(cancelled == 2)
+        #expect(cancelled == 0)
+        #expect(try screen(host) == screen(grid))
+    }
+
+    @Test func flatConfirmSendsTheSavedPokemonNotTheBattleCopy() throws {
+        var pet = GamePokemon(species: "Charizard", level: 88)
+        pet.hp = 10
+        var confirmed: [GamePokemon] = []
+        let (window, _) = try host([pet], size: .free, rule: .flat, onConfirm: { confirmed = $0 })
+        defer { window.close() }
+        try press(enter, enter, in: window) // ENTER; the only place in Free is not full, so the cursor stays.
+        try press(down, enter, in: window)
+        #expect(confirmed.count == 1)
+        #expect(confirmed.first?.progression.profile.level == 88)
+        #expect(confirmed.first?.hp == 10)
+        #expect(confirmed.first?.id == pet.id)
     }
 
     @Test func escClosesTheMenuThenLeaves() throws {
