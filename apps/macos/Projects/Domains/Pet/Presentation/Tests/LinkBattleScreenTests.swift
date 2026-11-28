@@ -217,6 +217,28 @@ struct LinkBattleScreenTests {
         #expect(lyra.game.linkBattleRecords.isEmpty)
     }
 
+    /// The battle screen's steps never trail the battle it draws. When the other trainer's replacement arrives,
+    /// `battleGame` already shows the new Pokémon; its send-out must be in `battleSteps` in that same read, before
+    /// `syncLinkPlayback` runs, or `playBattleEntrance` sees a new opponent with nothing to play and replays the
+    /// opening ("{name} would like to battle!").
+    @Test func aReplacementArrivesWithItsSendOut() throws {
+        let (gold, lyra) = try Self.battling(gold: [("Charizard", 90)], lyra: [("Caterpie", 2), ("Weedle", 2)])
+        gold.center.choose(.move(slot: 0)); lyra.center.choose(.move(slot: 0))
+        PairedBattleLink.flush()
+        try #require(lyra.center.engine?.awaiting == [.accepter])
+        let view = PetView(tokenUsageStore: FakeLinkStore(game: gold.game, center: gold.center))
+        let before = try #require(view.battleGame.battle?.wild.id)
+        lyra.center.choose(LinkBattleCenterTests.autoAction(try #require(lyra.center.engine)))
+        PairedBattleLink.flush()
+        let sendOut = try #require(gold.center.session?.lastSteps)
+        #expect(view.battleGame.battle?.wild.id != before)
+        #expect(!sendOut.isEmpty && Set(sendOut.map(\.id)).isSubset(of: view.battleSteps.map(\.id)))
+        // Once synced, the queue is the same and nothing plays twice.
+        var playback = LinkBattlePlayback()
+        playback.sync(pending: gold.center.pendingSteps, phase: .battling)
+        #expect(playback.queue(pending: gold.center.pendingSteps, phase: .battling).map(\.id) == playback.steps.map(\.id))
+    }
+
     @Test func eachResolutionPlaysOnce() throws {
         let (gold, lyra) = try Self.battling()
         var playback = LinkBattlePlayback()

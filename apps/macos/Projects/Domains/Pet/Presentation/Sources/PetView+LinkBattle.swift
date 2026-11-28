@@ -22,7 +22,12 @@ extension PetView {
     var battleGame: TrainerGame { linkBattle?.engine?.viewerGame ?? store.game }
 
     /// The steps the battle screen plays: a nearby battle's from its center, otherwise the store's.
-    var battleSteps: [LocalBattleStep] { linkBattle != nil ? linkPlayback.steps : store.localBattleSteps }
+    /// A nearby battle's queue includes the center's steps not synced yet, so they never trail `battleGame`.
+    var battleSteps: [LocalBattleStep] {
+        guard let center = linkBattle else { return store.localBattleSteps }
+        return linkPlayback.queue(pending: center.pendingSteps, phase: center.session?.phase)
+    }
+
 
     /// Moves are still being chosen; leaving now forfeits.
     var linkBattleRunning: Bool { linkBattle?.session?.phase == .battling }
@@ -48,6 +53,8 @@ extension PetView {
 
     func advanceBattleDialogue() {
         guard let center = linkBattle else { store.advanceLocalBattleDialogue(); return }
+        // Take the steps `battleSteps` already shows, so Enter skips the line on screen.
+        syncLinkPlayback()
         guard linkPlayback.advance(endingPages: linkEndingPages.count) else { return }
         // After the result the battle closes and the battle list returns (spec screen 6).
         center.dismissEnding()

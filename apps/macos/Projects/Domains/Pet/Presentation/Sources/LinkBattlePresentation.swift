@@ -28,6 +28,14 @@ struct LinkBattlePlayback: Equatable {
         asksToForfeit = false
     }
 
+    /// What the screen plays now: the queue, then the center's steps not taken yet. The battle the screen draws
+    /// (`engine.viewerGame`) changes in the same update as `pending`, before `sync` runs, so reading only `steps`
+    /// would show a new opponent with nothing to play for a moment.
+    func queue(pending: [LocalBattleStep], phase: LinkBattleSession.Phase?) -> [LocalBattleStep] {
+        if case .ended = phase { return [] }
+        return steps + pending.filter { !taken.contains($0.id) }
+    }
+
     /// Enter or a click on the message box. True once the last ending line is read: back to the battle list.
     mutating func advance(endingPages: Int) -> Bool {
         if !steps.isEmpty { steps.removeFirst(); return false }
