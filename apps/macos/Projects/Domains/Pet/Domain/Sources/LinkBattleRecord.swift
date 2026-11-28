@@ -49,7 +49,7 @@ extension TrainerGame {
     public mutating func retractLinkBattle(_ id: UUID) {
         guard let entry = unconfirmedLinkBattles.first(where: { $0.id == id }) else { return }
         unconfirmedLinkBattles.removeAll { $0.id == id }
-        recentLinkBattleIDs.removeAll { $0 == id }
+        // The ID stays in the recent list: it keeps being refused as a duplicate and the list stays full for `hasRecordedLinkBattle`.
         guard var record = linkBattleRecords[entry.peer] else { return }
         switch entry.outcome {
         case .win: record.wins = max(0, record.wins - 1)

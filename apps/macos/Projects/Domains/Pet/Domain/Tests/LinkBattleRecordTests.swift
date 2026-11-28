@@ -74,4 +74,27 @@ struct LinkBattleRecordTests {
         #expect(back.linkBattleRecords == game.linkBattleRecords && back.recentLinkBattleIDs == game.recentLinkBattleIDs
             && back.unconfirmedLinkBattles == game.unconfirmedLinkBattles)
     }
+
+    @Test func retractKeepsOlderBattlesAnsweredAsRecordedAndTheRetractedIDRefused() {
+        var game = TrainerGame()
+        let other = peer(), oldest = UUID(), last = UUID()
+        _ = game.recordLinkBattle(id: oldest, peer: other, outcome: .win, at: now)
+        for _ in 0..<15 { _ = game.recordLinkBattle(id: UUID(), peer: other, outcome: .win, at: now) }
+        _ = game.recordLinkBattle(id: last, peer: other, outcome: .loss, at: now)
+        #expect(!game.recentLinkBattleIDs.contains(oldest))
+        game.retractLinkBattle(last)
+        #expect(game.recentLinkBattleIDs.count == 16 && game.hasRecordedLinkBattle(oldest))
+        let again = game.recordLinkBattle(id: last, peer: other, outcome: .loss, at: now)
+        #expect(!again && game.linkBattleRecords[other.id]?.losses == 0)
+    }
+
+    @Test func theSaveStoreRejectsTooLongHistoryAndNegativeCounts() {
+        var game = TrainerGame()
+        #expect(LocalGameSaveStore.isLegal(game))
+        game.recentLinkBattleIDs = (0..<17).map { _ in UUID() }
+        #expect(!LocalGameSaveStore.isLegal(game))
+        game.recentLinkBattleIDs = []
+        game.linkBattleRecords[UUID()] = LinkBattleRecord(name: "Gold", wins: 0, losses: -1, draws: 0, lastBattleAt: now)
+        #expect(!LocalGameSaveStore.isLegal(game))
+    }
 }
