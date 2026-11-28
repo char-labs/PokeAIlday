@@ -66,6 +66,10 @@ public final class FloatingPetPanel: NSPanel {
     var walkingWindowBounds: (CGWindowID) -> CGRect? = WindowEdgeWalk.visibleBounds
     var missesWindowEdge = { Int.random(in: 0..<5) < 2 }
     var dockShelf: (NSScreen) -> CGRect? = DockFoothold.bounds(on:)
+    /// A full-screen app's Space has no Dock, but the screen's visible frame still keeps the Dock's inset.
+    var isFullScreenSpace: (NSScreen) -> Bool = DockFoothold.isFullScreenSpace(on:)
+    /// Read with the window scan, so the per-frame walk doesn't list windows again.
+    private var inFullScreenSpace = false
     var hopInterval: () -> TimeInterval = { .random(in: 8...20) }
 
     /// Top padding above the visible pet and its current alerts, in window points.
@@ -119,7 +123,7 @@ public final class FloatingPetPanel: NSPanel {
     /// itself is a foothold (`DockFoothold`). Other Dock positions and a hidden Dock keep the visible frame.
     private func walkingArea(on screen: NSScreen) -> CGRect {
         var area = screen.visibleFrame
-        if dockShelf(screen) != nil {
+        if inFullScreenSpace || dockShelf(screen) != nil {
             area.size.height += area.minY - screen.frame.minY
             area.origin.y = screen.frame.minY
         }
@@ -165,6 +169,31 @@ public final class FloatingPetPanel: NSPanel {
         isMovableByWindowBackground = false
         contentView = FirstMouseHostingView(rootView: content)
         setFrameOrigin(NSPoint(x: 110, y: 32))
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification,
+                                                          object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.spaceDidChange() }
+        }
+    }
+
+    /// The pet shows on every Space, but the windows and the Dock under it are the new Space's (2026-11-28 request):
+    /// stand on the Dock if it is now under the pet, otherwise fall onto whatever is below in this Space.
+    func spaceDidChange() {
+        guard allowsWalking, mouseDown == nil, let body = walkingBounds, let screen = screen ?? NSScreen.main else { return }
+        walk = nil
+        floorWalk = nil
+        dockJump = nil
+        hopStart = nil
+        resizeFoothold = nil
+        refreshVisibleWindows(now: ProcessInfo.processInfo.systemUptime)
+        let centre = frame.minX + body.midX
+        if let dock = visibleWindows.first(where: { $0.id == DockFoothold.id })?.bounds,
+           (dock.minX...dock.maxX).contains(centre), frame.minY + body.minY < dock.maxY {
+            fallSpeed = nil
+            climbDock(dock, x: frame.minX, body: body, on: screen)
+        } else {
+            fallSpeed = 0
+        }
+        updateWalkingTimer()
     }
 
     /// A click makes the pet the key window (without activating the app), so ⌘Q reaches the app after clicking it.
@@ -272,16 +301,22 @@ public final class FloatingPetPanel: NSPanel {
                 }
                 // Beside the Dock the whole body stays clear of it; walking into its side climbs onto it.
                 let leftOfDock = start + body.midX < dock.midX
-                if leftOfDock { right = max(left, min(right, dock.minX - body.maxX)) } else { left = min(right, max(left, dock.maxX - body.minX)) }
+                // It takes off a little way short of the Dock rather than from right against its side.
+                let floorY = area.minY + gap - bottomContentInset, top = dock.maxY - body.minY
+                let climb = Self.dockClimb(from: floorY, to: top, bodyWidth: body.width)
+                if leftOfDock { right = max(left, min(right, dock.minX - body.maxX - climb.gap)) } else { left = min(right, max(left, dock.maxX - body.minX + climb.gap)) }
                 // Compare the walk's own x: the window origin snaps to whole points, and at 0.5 pt a frame the
                 // snapped origin can already sit past a Dock end between points.
                 let before = floorWalk.x
                 let x = floorWalk.advance(in: left...right, elapsed: elapsed * hopPace(floorWalk, now: now))
                 let reachedSide = leftOfDock ? before < right && x >= right : before > left && x <= left
                 if reachedSide && floorWalk.walkingRight == leftOfDock {
-                    // Walking into the Dock's side: hop up onto it, one body width in.
-                    let landing = leftOfDock ? dock.minX - body.minX + 4 : dock.maxX - body.maxX - 4
-                    startDockJump(from: CGPoint(x: x, y: frame.minY), to: CGPoint(x: landing, y: dock.maxY - body.minY),
+                    // Walking towards the Dock's side: hop up onto it at `DockJump.takeOffAngle`, landing at least
+                    // `dockLandingInset` in from its end and never past its other end.
+                    let run = climb.run
+                    let onDock = dock.minX - body.minX...max(dock.minX - body.minX, dock.maxX - body.maxX)
+                    let landing = min(max(leftOfDock ? x + run : x - run, onDock.lowerBound), onDock.upperBound)
+                    startDockJump(from: CGPoint(x: x, y: frame.minY), to: CGPoint(x: landing, y: top),
                                   onDock: true, now: now)
                     return
                 }
@@ -327,11 +362,16 @@ public final class FloatingPetPanel: NSPanel {
                     // to the floor beside it, if there is floor there.
                     let atLeft = start > range.lowerBound && x <= range.lowerBound && walk.walkingRight == false
                     let atRight = start < range.upperBound && x >= range.upperBound && walk.walkingRight == true
-                    let floorX = atLeft ? target.bounds.minX - body.maxX - 4 : target.bounds.maxX - body.minX + 4
+                    // Leave at `DockJump.takeOffAngle`, far enough that the whole body clears the Dock's corner
+                    // before dropping below its top and lands at least `dockJumpGap` away from its side.
+                    let floorY = area.minY + gap - bottomContentInset
+                    let run = max(DockJump.run(from: frame.minY, to: floorY), body.width + Self.dockJumpGap,
+                                  body.width / (2 * DockJump.peak(from: frame.minY, to: floorY)))
+                    let floorX = atLeft ? x - run : x + run
                     if onDock, atLeft || atRight, floorX + body.minX >= area.minX, floorX + body.maxX <= area.maxX {
                         self.walk = nil
                         startDockJump(from: CGPoint(x: x, y: frame.minY),
-                                      to: CGPoint(x: floorX, y: area.minY + gap - bottomContentInset), onDock: false, now: now)
+                                      to: CGPoint(x: floorX, y: floorY), onDock: false, now: now)
                         return
                     }
                     let y = target.bounds.maxY - body.minY
@@ -389,6 +429,22 @@ public final class FloatingPetPanel: NSPanel {
         if fallSpeed == nil { floorWalk = PetRoam(x: x) }
         placePet(x: x, y: nextY, on: screen)
         if fallSpeed == nil { updateWalkingTimer() }
+    }
+
+    /// Room between the body and the Dock's side when the pet takes off for it or lands beside it (2026-11-28 request:
+    /// jump from a little way off, and don't land right against the Dock).
+    static let dockJumpGap: CGFloat = 20
+    /// How far onto the Dock the pet lands from its end.
+    static let dockLandingInset: CGFloat = 12
+
+    /// A climb onto the Dock: how far from its side the body takes off, and how far it travels. The 60° arc reaches the
+    /// Dock's top only after `clearance` of its run, so the gap grows to keep the body off the Dock's corner, and the
+    /// run grows so the pet still lands `dockLandingInset` onto the Dock.
+    static func dockClimb(from floorY: CGFloat, to top: CGFloat, bodyWidth: CGFloat) -> (gap: CGFloat, run: CGFloat) {
+        let clearance = DockJump.clearance(from: floorY, to: top)
+        let run = max(DockJump.run(from: floorY, to: top), (bodyWidth + dockLandingInset + 1) / (1 - clearance),
+                      dockJumpGap + bodyWidth + dockLandingInset)
+        return (max(dockJumpGap, clearance * run + 1), run)
     }
 
     private func startDockJump(from start: CGPoint, to end: CGPoint, onDock: Bool, now: TimeInterval) {
@@ -449,7 +505,10 @@ public final class FloatingPetPanel: NSPanel {
     private func refreshVisibleWindows(now: TimeInterval) {
         lastWindowLookup = now
         // The Dock sits above every window, so it goes first and hides window edges behind it.
-        let dock = (screen ?? NSScreen.main).flatMap(dockShelf).map { WindowEdgeWalk.Target(id: DockFoothold.id, bounds: $0) }
+        let current = screen ?? NSScreen.main
+        inFullScreenSpace = current.map(isFullScreenSpace) ?? false
+        let dock = inFullScreenSpace ? nil
+            : current.flatMap(dockShelf).map { WindowEdgeWalk.Target(id: DockFoothold.id, bounds: $0) }
         // A resized Dock grows or shrinks around the screen centre: keep the pet where it is on screen instead of
         // carrying it along like a moved window. A pet whose middle is past a shorter Dock's end falls at once.
         if let walk, walk.windowID == DockFoothold.id,
@@ -496,21 +555,38 @@ struct DockJump {
 
     func isFinished(at now: TimeInterval) -> Bool { now - startTime >= total }
 
+    /// Dock jumps leave the ground at this angle (2026-11-28 request: "60도 각도로 점프하게 해줘", up and down). Before,
+    /// the pet rose straight up to the Dock's top and only then moved sideways, which looked like 90°.
+    static let takeOffAngle: CGFloat = 60
+
+    /// Share of the air time spent rising: y(t) is a parabola from `startY` up to `height` above the higher end.
+    static func peak(from startY: CGFloat, to endY: CGFloat, height: CGFloat = 18) -> CGFloat {
+        let top = max(startY, endY) + height
+        let a = sqrt(top - startY), b = sqrt(top - endY)
+        return a / (a + b)
+    }
+
+    /// Sideways distance that makes the jump leave at `takeOffAngle`: x moves evenly through the air, so the take-off
+    /// slope is y'(0) / x'(0) = 2 (top − start) / (peak × distance).
+    static func run(from startY: CGFloat, to endY: CGFloat, height: CGFloat = 18) -> CGFloat {
+        let rise = max(startY, endY) + height - startY
+        return 2 * rise / (peak(from: startY, to: endY, height: height) * tan(takeOffAngle * .pi / 180))
+    }
+
+    /// Share of a climb's sideways run covered before it reaches the higher end's height.
+    static func clearance(from startY: CGFloat, to endY: CGFloat, height: CGFloat = 18) -> CGFloat {
+        let top = max(startY, endY) + height
+        return peak(from: startY, to: endY, height: height) * (1 - sqrt(height / (top - startY)))
+    }
+
     func position(at now: TimeInterval) -> CGPoint {
         let t = CGFloat(min(1, max(0, (now - startTime - Self.crouch) / duration)))
         // y(0) = start, y(1) = end, peak `height` above the higher end.
         let top = max(start.y, end.y) + height
-        let a = sqrt(top - start.y), b = sqrt(top - end.y)
-        let peak = a / (a + b)
+        let peak = Self.peak(from: start.y, to: end.y, height: height)
         let y = t <= peak ? top - (top - start.y) * pow(1 - t / peak, 2) : top - (top - end.y) * pow((t - peak) / (1 - peak), 2)
-        // Move sideways only while above the higher end, so the body clears the Dock's corner: going up it rises
-        // first, going down it crosses first and then drops.
-        let c = sqrt(height)
-        let rise = peak * (1 - c / a), fall = peak + (1 - peak) * c / b
-        let v = min(1, max(0, (t - rise) / max(0.001, fall - rise)))
-        // Ease in and out so the sideways speed grows from and returns to zero instead of switching on at the corner.
-        let u = v * v * v * (v * (6 * v - 15) + 10)
-        return CGPoint(x: start.x + (end.x - start.x) * u, y: y)
+        // Like a thrown body, it moves sideways at an even speed the whole time it is in the air.
+        return CGPoint(x: start.x + (end.x - start.x) * t, y: y)
     }
 }
 
@@ -679,6 +755,22 @@ enum DockFoothold {
         let shelf = size(tileSize: tileSize, tiles: tiles, separators: recents > 0 ? 2 : 1, maximum: screen.frame.width)
         return CGRect(x: screen.frame.midX - shelf.width / 2, y: screen.frame.minY,
                       width: shelf.width, height: min(height, shelf.height))
+    }
+
+    /// Another app's window covers the whole screen, menu bar included: only a full-screen window does that.
+    static func isFullScreenSpace(on screen: NSScreen) -> Bool {
+        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]], let top = NSScreen.screens.first?.frame.maxY else { return false }
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        // Window bounds are in display coordinates with the origin at the primary screen's top left.
+        let full = CGRect(x: screen.frame.minX, y: top - screen.frame.maxY, width: screen.frame.width, height: screen.frame.height)
+        return windows.contains { entry in
+            guard entry[kCGWindowLayer as String] as? Int == 0,
+                  entry[kCGWindowOwnerPID as String] as? Int32 != ownPID,
+                  let dictionary = entry[kCGWindowBounds as String] as? [String: CGFloat],
+                  let bounds = CGRect(dictionaryRepresentation: dictionary as CFDictionary) else { return false }
+            return bounds.insetBy(dx: -1, dy: -1).contains(full)
+        }
     }
 
     static func size(tileSize: CGFloat, tiles: Int, separators: Int, maximum: CGFloat) -> CGSize {
