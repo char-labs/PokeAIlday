@@ -959,6 +959,9 @@ struct HGSSVisualAuditTests {
                 let line = LinkBattlePresentation.resultPages(outcome, peer: lyra.card, me: "Gold", peerForfeited: false)[0]
                 try render(screen(goldGame, line, .reading), name: "link-battle-result-\(outcome.rawValue)" + suffix, size: size)
             }
+            for (index, line) in LinkBattlePresentation.recordNotice.enumerated() {
+                try render(screen(goldGame, line, .reading), name: "link-battle-record-notice-\(index + 1)" + suffix, size: size)
+            }
             // Seven-character names, the longest a trainer name takes.
             let long = language == .korean ? ("은빛하트골드친", "금빛하트골드친") : ("WWWWWWW", "MMMMMMM")
             let longPeer = LinkBattleCenterTests.Player(long.0, party: [("Caterpie", 2)]).card

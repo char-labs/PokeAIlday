@@ -1267,6 +1267,8 @@
  "연결이 끊어졌어요. 이번 대전은 기록하지 않았어요.": "The connection was lost. This battle wasn't recorded.",
  "대전하려면 두 Mac 모두 같은 버전으로 업데이트해 주세요.": "To battle, update both Macs to the same version.",
  "두 Mac의 대전 결과가 달라 이번 대전은 기록하지 않았어요.": "The two Macs got different results, so this battle wasn't recorded.",
+ "통신대전 횟수와 결과 같은 대전 기록은": "Battle records, such as how many times\nyou had link battles and the results,",
+ "트레이너 카드 뒷면에 기록됩니다.": "are recorded on the back of your\nTrainer Card.",
  "{name}의 포켓몬이 규칙에 맞지 않아요.\n대전을 끝내고 이 트레이너를 차단했어요.": "{name}'s Pokémon break the rules.\nThe battle ended and this Trainer is blocked.",
  "싱글배틀은 포켓몬을 1마리 이상 가진\n두 트레이너가 하는 배틀입니다.": "Single Battle is for two Trainers\nwith one or more Pokémon each.",
  "트레이너마다 한 번에\n포켓몬 1마리로 싸웁니다.": "Each Trainer can have one Pokémon\nin battle at a time.",

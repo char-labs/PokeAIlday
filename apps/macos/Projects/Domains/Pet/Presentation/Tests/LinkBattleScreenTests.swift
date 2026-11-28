@@ -217,6 +217,40 @@ struct LinkBattleScreenTests {
         #expect(lyra.game.linkBattleRecords.isEmpty)
     }
 
+    /// Requests, enters every Pokémon and plays to the end; returns Gold's finished session.
+    static func finishedBattle(_ gold: LinkBattleCenterTests.Player, _ lyra: LinkBattleCenterTests.Player) throws -> LinkBattleSession {
+        gold.center.request(lyra.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        lyra.center.answer(true)
+        PairedBattleLink.flush()
+        gold.center.enter(gold.game.pokemon); lyra.center.enter(lyra.game.pokemon)
+        PairedBattleLink.flush()
+        LinkBattleCenterTests.play(gold, lyra)
+        let session = try #require(gold.center.session)
+        try #require(session.phase == .finished(.win))
+        return session
+    }
+
+    /// The first nearby battle recorded on this save is followed by the original Trainer Card line (msg_0583 0),
+    /// once, after the result; the battle screen reads it as `PetView` does.
+    @Test func theFirstRecordedBattleExplainsTheTrainerCard() throws {
+        let (gold, lyra) = LinkBattleCenterTests.pair()
+        _ = try Self.finishedBattle(gold, lyra)
+        let view = PetView(tokenUsageStore: FakeLinkStore(game: gold.game, center: gold.center))
+        #expect(view.linkEndingPages == ["Gold은(는) Lyra에게 이겼다!", "통신대전 횟수와 결과 같은 대전 기록은",
+                                         "트레이너 카드 뒷면에 기록됩니다."])
+    }
+
+    @Test func theSecondRecordedBattleShowsOnlyTheResult() throws {
+        let (gold, lyra) = LinkBattleCenterTests.pair()
+        _ = try Self.finishedBattle(gold, lyra)
+        gold.center.dismissEnding(); lyra.center.dismissEnding()
+        _ = try Self.finishedBattle(gold, lyra)
+        #expect(gold.game.linkBattleRecords[lyra.card.id]?.wins == 2)
+        let view = PetView(tokenUsageStore: FakeLinkStore(game: gold.game, center: gold.center))
+        #expect(view.linkEndingPages == ["Gold은(는) Lyra에게 이겼다!"])
+    }
+
     /// The battle screen's steps never trail the battle it draws. When the other trainer's replacement arrives,
     /// `battleGame` already shows the new Pokémon; its send-out must be in `battleSteps` in that same read, before
     /// `syncLinkPlayback` runs, or `playBattleEntrance` sees a new opponent with nothing to play and replays the

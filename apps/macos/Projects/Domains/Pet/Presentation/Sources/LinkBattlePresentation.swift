@@ -72,12 +72,19 @@ enum LinkBattlePresentation {
     }
 
     /// The lines read before the battle closes. Empty while it goes on.
-    static func endingPages(_ session: LinkBattleSession, me: String) -> [String] {
+    /// `firstRecord`: this result is the save's first nearby battle record, so the Trainer Card line follows it.
+    static func endingPages(_ session: LinkBattleSession, me: String, firstRecord: Bool = false) -> [String] {
         switch session.phase {
-        case .finished(let outcome?): resultPages(outcome, peer: session.peer, me: me, peerForfeited: peerForfeited(session))
+        case .finished(let outcome?):
+            resultPages(outcome, peer: session.peer, me: me, peerForfeited: peerForfeited(session)) + (firstRecord ? recordNotice : [])
         case .ended(let ending): [HGSSLinkBattleScreen.text(for: ending, session: session)]
         default: []
         }
+    }
+
+    /// msg_0583 0, the second sentence: shown once, after the first result this save records (spec screen 6).
+    static var recordNotice: [String] {
+        [L10n.t("통신대전 횟수와 결과 같은 대전 기록은"), L10n.t("트레이너 카드 뒷면에 기록됩니다.")]
     }
 
     /// msg_0197 785, 787, 789; a win by forfeit says so first (956).

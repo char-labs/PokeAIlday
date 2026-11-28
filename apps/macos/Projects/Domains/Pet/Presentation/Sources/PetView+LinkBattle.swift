@@ -28,7 +28,6 @@ extension PetView {
         return linkPlayback.queue(pending: center.pendingSteps, phase: center.session?.phase)
     }
 
-
     /// Moves are still being chosen; leaving now forfeits.
     var linkBattleRunning: Bool { linkBattle?.session?.phase == .battling }
 
@@ -40,7 +39,8 @@ extension PetView {
 
     var linkEndingPages: [String] {
         guard let session = linkBattle?.session else { return [] }
-        return LinkBattlePresentation.endingPages(session, me: store.game.trainer?.name ?? "")
+        return LinkBattlePresentation.endingPages(session, me: store.game.trainer?.name ?? "",
+                                                  firstRecord: linkBattle?.savedFirstRecord == true)
     }
 
     var linkBattleMessage: String? {

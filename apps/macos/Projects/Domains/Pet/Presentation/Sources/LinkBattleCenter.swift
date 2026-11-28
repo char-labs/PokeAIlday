@@ -25,6 +25,10 @@ public final class LinkBattleCenter {
     /// replacement) adds to the turn, as it may arrive while that turn's lines are still read; the screen plays
     /// each step once.
     public private(set) var pendingSteps: [LocalBattleStep] = []
+    /// The result just saved is this save's first nearby battle record (all totals were 0 before), so the ending
+    /// adds the Trainer Card line. No save field: if reconciliation later takes that only record back, the totals are
+    /// 0 again and the line can show once more.
+    public private(set) var savedFirstRecord = false
     /// Shown once on the list, for example after an unconfirmed result was taken back.
     public private(set) var notice: String?
     /// Called while the panel is hidden and the other trainer did something the player should see.
@@ -85,6 +89,7 @@ public final class LinkBattleCenter {
         if let lines = session?.cancel() { send(lines) }
         link.stop()
         isOpen = false; isHidden = false; nearby = []; session = nil; asking = nil; notice = nil; pendingSteps = []
+        savedFirstRecord = false
     }
 
     /// The panel was hidden or shown again with the battle screen on it. Hidden, the battle goes on;
@@ -154,7 +159,7 @@ public final class LinkBattleCenter {
         default: return
         }
         link.disconnect()
-        session = nil; pendingSteps = []
+        session = nil; pendingSteps = []; savedFirstRecord = false
         if isHidden { setIdleTimer() }
         askAboutUnconfirmedBattle()
     }
@@ -246,8 +251,9 @@ public final class LinkBattleCenter {
             pendingSteps = (continuesTurn ? pendingSteps : []) + current.lastSteps
         }
         if let result = current.resultToSave {
+            let recordedBefore = Self.recordCount(game())
             let ok = apply("link-battle") { $0.recordLinkBattle(id: result.id, peer: result.peer, outcome: result.outcome, at: Date()) }
-            if ok { savedHere = result.id }
+            if ok { savedHere = result.id; savedFirstRecord = recordedBefore == 0 && Self.recordCount(game()) > 0 }
             if var saving = session { send(saving.saved(ok)); session = saving }
         }
         if let id = session?.peerRecorded, id == savedHere, confirmed != id,
@@ -292,6 +298,11 @@ public final class LinkBattleCenter {
         if before?.phase == .battling, let old = before?.engine,
            old.awaiting == engine.awaiting, old.turn == engine.turn, old.step == engine.step { return nil }
         return L10n.t("{name|과/와}의 대전에서 행동을 고를 차례예요.", names: ["name"], ["name": session.peer.name])
+    }
+
+    private static func recordCount(_ game: TrainerGame) -> Int {
+        let totals = game.linkBattleTotals
+        return totals.wins + totals.losses + totals.draws
     }
 
     /// The original "Three Pokémon are needed." line for a size the party is too small for.
