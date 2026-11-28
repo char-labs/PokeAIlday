@@ -217,7 +217,7 @@ final class AgentActivityReader {
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey]
         var urls: [URL] = []
         for root in roots + workTranscriptRoots() {
-            guard let entries = FileManager.default.enumerator(at: root, includingPropertiesForKeys: Array(keys),
+            guard let entries = FileManager.default.enumerator(at: root.followingRootLink, includingPropertiesForKeys: Array(keys),
                 options: [.skipsHiddenFiles]) else { continue }
             for case let url as URL in entries where url.pathExtension == "jsonl" {
                 guard let values = try? url.resourceValues(forKeys: keys), values.isRegularFile == true,
@@ -701,5 +701,13 @@ final class AgentActivityReader {
         let cached = max(0, usage["cached_input_tokens"] as? Int ?? 0)
         let uncached = max(0, input - cached)
         return uncached + min(output, Int.max - uncached)
+    }
+}
+
+extension URL {
+    /// `FileManager.enumerator` does not descend into a root that is itself a symbolic link (a linked
+    /// `~/.claude/projects`), so such a root is enumerated at its destination.
+    var followingRootLink: URL {
+        (try? resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true ? resolvingSymlinksInPath() : self
     }
 }

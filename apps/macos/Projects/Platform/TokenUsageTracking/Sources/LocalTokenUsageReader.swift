@@ -166,7 +166,7 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
 
     private func tokens(in root: URL, seen: inout Set<URL>, provider: String, extractor: ([String: Any]) -> Int) -> FileRead {
         guard let enumerator = FileManager.default.enumerator(
-            at: root,
+            at: root.followingRootLink,
             includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey],
             options: [.skipsHiddenFiles]
         ) else {

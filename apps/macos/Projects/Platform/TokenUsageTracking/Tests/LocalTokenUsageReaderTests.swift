@@ -341,3 +341,23 @@ struct LocalTokenUsageReaderTests {
         #expect(reader.readSnapshot().codexTokens == 20)
     }
 }
+
+extension LocalTokenUsageReaderTests {
+    /// 2026-11-28: with `~/.claude/projects` a symbolic link (dotfiles, or a QA home linked to the real one), the pet
+    /// never saw any work. `FileManager.enumerator` does not descend into a root that is itself a link.
+    @Test func transcriptsUnderALinkedRootAreRead() throws {
+        let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let real = base.appending(path: "real"), link = base.appending(path: "projects")
+        try FileManager.default.createDirectory(at: real.appending(path: "-Users-me-app"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        let prompt = "{\"type\":\"user\",\"timestamp\":\"\(stamp)\",\"promptId\":\"p\",\"turnOrigin\":\"sdk\"}\n"
+        let reply = "{\"type\":\"assistant\",\"timestamp\":\"\(stamp)\",\"message\":{\"id\":\"reply\",\"stop_reason\":\"tool_use\",\"usage\":{\"input_tokens\":10,\"output_tokens\":20}}}\n"
+        try (prompt + reply).write(to: real.appending(path: "-Users-me-app/session.jsonl"), atomically: true, encoding: .utf8)
+        let reader = LocalTokenUsageReader(claudeRoot: link, codexRoot: base.appending(path: "none"),
+            collectionStartedAt: Date().addingTimeInterval(-2))
+        #expect(reader.readAgentActivity().isActive)
+        #expect(reader.readSnapshot().claudeTokens == 30)
+    }
+}
