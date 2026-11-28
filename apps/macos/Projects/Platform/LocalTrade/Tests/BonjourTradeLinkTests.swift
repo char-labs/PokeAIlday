@@ -70,6 +70,40 @@ struct BonjourTradeLinkTests {
         #expect(try await waitUntil { heard == [.request(lyra, session: lyra.id)] })
     }
 
+    /// Battles use their own message type over the same TCP framing.
+    @Test func battleMessagesRoundTripOverTCP() async throws {
+        let host = BonjourLink<BattleLinkMessage>(serviceType: BonjourLink<BattleLinkMessage>.battleServiceType, appVersion: "1.0 (1)", advertises: false)
+        let guest = BonjourLink<BattleLinkMessage>(serviceType: BonjourLink<BattleLinkMessage>.battleServiceType, advertises: false)
+        defer { host.stop(); guest.stop() }
+        var hostHeard: [BattleLinkMessage] = [], guestHeard: [BattleLinkMessage] = []
+        host.onMessage = { hostHeard.append($0) }
+        guest.onMessage = { guestHeard.append($0) }
+        host.start(as: try trainer("Gold")); guest.start(as: try trainer("Lyra"))
+        #expect(try await waitUntil { host.listeningPort != nil })
+        let port = try #require(host.listeningPort.flatMap(NWEndpoint.Port.init(rawValue:)))
+        guest.connect(to: .hostPort(host: "127.0.0.1", port: port))
+        let action = BattleLinkMessage.action(turn: 1, step: 0, .move(slot: 2))
+        let digest = BattleLinkMessage.digest(turn: 1, "abc")
+        guest.send(action); guest.send(digest)
+        #expect(try await waitUntil { hostHeard.count == 2 })
+        #expect(hostHeard == [action, digest])
+        host.send(.ready)
+        #expect(try await waitUntil { guestHeard == [.ready] })
+    }
+
+    /// Two advertising battle links see each other's app version from the TXT record.
+    @Test func battlePeersReportTheirAppVersion() async throws {
+        let gold = try trainer("Gold"), lyra = try trainer("Lyra")
+        let type = BonjourLink<BattleLinkMessage>.battleServiceType
+        let host = BonjourLink<BattleLinkMessage>(serviceType: type, appVersion: "0.2.15 (37)")
+        let guest = BonjourLink<BattleLinkMessage>(serviceType: type, appVersion: "0.2.14 (36)")
+        defer { host.stop(); guest.stop() }
+        var versionsAtPeers: [UUID: String] = [:]
+        guest.onPeers = { _ in versionsAtPeers = guest.peerVersions }
+        host.start(as: gold); guest.start(as: lyra)
+        #expect(try await waitUntil { versionsAtPeers[gold.id] == "0.2.15 (37)" })
+    }
+
     @Test func closingOneSideTellsTheOther() async throws {
         let host = BonjourTradeLink(advertises: false), guest = BonjourTradeLink(advertises: false)
         defer { host.stop(); guest.stop() }

@@ -7,27 +7,36 @@ import PetDomain
 /// Messages are JSON with a 4-byte big-endian length prefix. No pairing code or encryption yet (spec 2026-11-22).
 /// A peer that vanishes without closing (Wi‑Fi off, lid closed) is noticed by TCP keepalive within about ten seconds.
 @MainActor
-public final class BonjourTradeLink: TradeLink {
-    public static let serviceType = "_pokeailday-trade._tcp"
-    /// A trade message carries one Pokémon; anything larger is not ours.
-    static let maximumMessageLength = 256 * 1024
+public final class BonjourLink<Message: Codable & Sendable> {
+    public static var tradeServiceType: String { "_pokeailday-trade._tcp" }
+    public static var battleServiceType: String { "_pokeailday-battle._tcp" }
+    /// A message carries one Pokémon or a party of six; anything larger is not ours.
+    static var maximumMessageLength: Int { 256 * 1024 }
 
     public var onPeers: (([TradeTrainer]) -> Void)?
-    public var onMessage: ((TradeMessage) -> Void)?
+    public var onMessage: ((Message) -> Void)?
     public var onDisconnect: (() -> Void)?
     public var onStatus: ((TradeLinkStatus) -> Void)?
     /// A connection that is not ready by then is given up.
-    static let connectTimeout: Duration = .seconds(10)
+    static var connectTimeout: Duration { .seconds(10) }
 
     private var trainer: TradeTrainer?
     private var listener: NWListener?
     private var browser: NWBrowser?
     private var connection: NWConnection?
     private var endpoints: [UUID: NWEndpoint] = [:]
+    private let serviceType: String
+    private let appVersion: String?
     private let advertises: Bool
+    /// App versions read from the TXT records of the peers last reported to `onPeers`.
+    public private(set) var peerVersions: [UUID: String] = [:]
 
     /// `advertises: false` keeps Bonjour off for tests that connect to a known port.
-    public init(advertises: Bool = true) { self.advertises = advertises }
+    public init(serviceType: String, appVersion: String? = nil, advertises: Bool = true) {
+        self.serviceType = serviceType
+        self.appVersion = appVersion
+        self.advertises = advertises
+    }
 
     /// The port the listener got, once it is ready.
     public var listeningPort: UInt16? { listener?.port.map(\.rawValue).flatMap { $0 == 0 ? nil : $0 } }
@@ -45,8 +54,10 @@ public final class BonjourTradeLink: TradeLink {
         }
         if advertises {
             // The TXT record lets the list show a trainer before any connection is made.
-            let record = NWTXTRecord(["id": trainer.id.uuidString, "name": trainer.name, "look": trainer.appearance.rawValue])
-            listener.service = NWListener.Service(name: trainer.id.uuidString, type: Self.serviceType, txtRecord: record)
+            var fields = ["id": trainer.id.uuidString, "name": trainer.name, "look": trainer.appearance.rawValue]
+            if let appVersion { fields["v"] = appVersion }
+            let record = NWTXTRecord(fields)
+            listener.service = NWListener.Service(name: trainer.id.uuidString, type: serviceType, txtRecord: record)
         }
         listener.newConnectionHandler = { [weak self, weak listener] incoming in
             Task { @MainActor in
@@ -57,7 +68,7 @@ public final class BonjourTradeLink: TradeLink {
         listener.start(queue: .main)
         self.listener = listener
         guard advertises else { return }
-        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: Self.serviceType, domain: nil), using: parameters)
+        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: serviceType, domain: nil), using: parameters)
         browser.browseResultsChangedHandler = { [weak self, weak browser] results, _ in
             Task { @MainActor in
                 guard let self, let browser, self.browser === browser else { return }
@@ -111,7 +122,7 @@ public final class BonjourTradeLink: TradeLink {
         return .unavailable
     }
 
-    public func send(_ message: TradeMessage) {
+    public func send(_ message: Message) {
         guard let connection, let body = try? JSONEncoder().encode(message) else { return }
         var length = UInt32(body.count).bigEndian
         connection.send(content: Data(bytes: &length, count: 4) + body, completion: .contentProcessed { _ in })
@@ -126,10 +137,12 @@ public final class BonjourTradeLink: TradeLink {
     private func update(_ results: Set<NWBrowser.Result>) {
         var found: [TradeTrainer] = []
         endpoints = [:]
+        peerVersions = [:]
         for result in results {
             guard case .bonjour(let record) = result.metadata, let id = record["id"].flatMap(UUID.init(uuidString:)),
                   id != trainer?.id, let peer = Self.trainer(id: id, name: record["name"], look: record["look"]) else { continue }
             endpoints[id] = result.endpoint
+            if let version = record["v"] { peerVersions[id] = version }
             found.append(peer)
         }
         onPeers?(found.sorted { ($0.name, $0.idText) < ($1.name, $1.idText) })
@@ -172,7 +185,7 @@ public final class BonjourTradeLink: TradeLink {
             connection.receive(minimumIncompleteLength: length, maximumLength: length) { body, _, _, error in
                 Task { @MainActor in
                     guard let self, self.connection === connection else { return }
-                    guard error == nil, let body, let message = try? JSONDecoder().decode(TradeMessage.self, from: body) else {
+                    guard error == nil, let body, let message = try? JSONDecoder().decode(Message.self, from: body) else {
                         self.drop(connection); return
                     }
                     self.onMessage?(message)
@@ -190,3 +203,15 @@ public final class BonjourTradeLink: TradeLink {
         onDisconnect?()
     }
 }
+
+/// Nearby trade: the original service, record and behaviour.
+public typealias BonjourTradeLink = BonjourLink<TradeMessage>
+
+extension BonjourLink where Message == TradeMessage {
+    public convenience init(advertises: Bool = true) {
+        self.init(serviceType: Self.tradeServiceType, advertises: advertises)
+    }
+}
+
+extension BonjourLink: TradeLink where Message == TradeMessage {}
+extension BonjourLink: BattleLink where Message == BattleLinkMessage {}

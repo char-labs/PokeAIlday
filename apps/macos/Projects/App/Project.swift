@@ -39,7 +39,7 @@ let project = Project(
                 "LSUIElement": .boolean(true),
                 // Nearby trade (spec 2026-11-22-local-network-trade) finds other Macs over Bonjour.
                 "NSLocalNetworkUsageDescription": .string("근처 Mac의 트레이너와 포켓몬을 교환하기 위해 로컬 네트워크를 사용합니다."),
-                "NSBonjourServices": .array([.string("_pokeailday-trade._tcp")]),
+                "NSBonjourServices": .array([.string("_pokeailday-trade._tcp"), .string("_pokeailday-battle._tcp")]),
                 "CFBundleURLTypes": .array([
                     .dictionary([
                         "CFBundleURLName": .string("PokeAIlday GitHub Login"),
