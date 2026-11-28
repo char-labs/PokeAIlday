@@ -41,6 +41,13 @@ extension TrainerGame {
     public mutating func performLocalCommand(_ command: GameCommand,
                                             now: Date = Date(), seed: UInt64 = UInt64.random(in: .min ... .max), onStep: (LocalBattleStep) -> Void = { _ in }) {
         guard !serverAuthority, activitySyncVersion == 0 else { return }
+        if battle?.link != nil {
+            // Nearby battle: no bag, capture or running; the run slot asks to forfeit instead.
+            switch command {
+            case .capture, .useItem, .runAway: return
+            default: break
+            }
+        }
         switch command {
         case .startBattle:
             guard active?.hp ?? 0 > 0, battle == nil else { return }
@@ -141,6 +148,9 @@ extension TrainerGame {
             if pokemon[index].hp > 0, !forced || batonPass {
                 if pursuitIntercepted || (batonPass && batonOpponentActed) {
                     LocalCombat.finishSwitchTurn(player: &pokemon[index], battle: &current, onStep: onStep)
+                } else if !batonPass, current.link != nil, let replacement = LocalCombat.opponentSwitchIndex(in: &current, facing: pokemon[index]) {
+                    // Both nearby trainers switched: the accepter's Pokémon comes in, then the turn ends.
+                    switchLocalOpponent(in: &current, to: replacement, playerIndex: index, playerSlot: nil, playerActs: false, onStep: onStep)
                 } else {
                     LocalCombat.opponentTurn(player: &pokemon[index], battle: &current, continuingTurn: batonPass, playerJustSwitched: true, onStep: onStep)
                 }

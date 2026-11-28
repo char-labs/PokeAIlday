@@ -37,8 +37,8 @@ public enum LinkBattleDigest {
                 .map { Entry(id: $0.key.uuidString, value: $0.value) }.sorted { $0.id < $1.id })
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        // Every field is plain Codable data, so encoding cannot fail.
-        let data = (try? encoder.encode(snapshot)) ?? Data()
+        // Every field is plain Codable data; a failure must not hash empty data on both sides and "match".
+        guard let data = try? encoder.encode(snapshot) else { preconditionFailure("Link battle digest could not encode the battle") }
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }

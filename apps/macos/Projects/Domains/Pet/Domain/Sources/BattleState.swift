@@ -10,6 +10,10 @@ struct LocalOpponentStrategy: Codable, Equatable, Sendable {
 
 public struct BattleState: Codable, Equatable, Sendable {
     public var pendingPlayerSwitch: String?
+    /// The trainer side's pause in a nearby battle ("faint" or "baton-pass"); the accepter picks the Pokémon.
+    public var pendingOpponentSwitch: String?
+    /// The accepter's received choice while the engine resolves it. Never encoded, so never in the digest.
+    var linkOpponentChoice: BattleLinkAction? = nil
     public var awaitsPlayerSwitch: Bool { pendingPlayerSwitch != nil || gym?.awaitingSwitch == true }
     public var experienceParticipantsByOpponent: [UUID: Set<UUID>]?
     public var localRandomState: UInt64?
@@ -37,11 +41,12 @@ public struct BattleState: Codable, Equatable, Sendable {
         rulesVersion = nil; playerStages = nil; opponentStages = nil; playerConditions = nil; opponentConditions = nil
     }
 
-    private enum CodingKeys: String, CodingKey { case pendingPlayerSwitch, experienceParticipantsByOpponent, localRandomState, experienceParticipantIDs, experienceAwardedOpponentIDs, wild, log, captureAttempts, rulesVersion, playerStages, opponentStages, playerConditions, opponentConditions, weather, opponentPolicy, opponentStrategy, gym, link }
+    private enum CodingKeys: String, CodingKey { case pendingPlayerSwitch, pendingOpponentSwitch, experienceParticipantsByOpponent, localRandomState, experienceParticipantIDs, experienceAwardedOpponentIDs, wild, log, captureAttempts, rulesVersion, playerStages, opponentStages, playerConditions, opponentConditions, weather, opponentPolicy, opponentStrategy, gym, link }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         pendingPlayerSwitch = try values.decodeIfPresent(String.self, forKey: .pendingPlayerSwitch)
+        pendingOpponentSwitch = try values.decodeIfPresent(String.self, forKey: .pendingOpponentSwitch)
         experienceParticipantsByOpponent = try values.decodeIfPresent([UUID: Set<UUID>].self, forKey: .experienceParticipantsByOpponent)
         localRandomState = try values.decodeIfPresent(UInt64.self, forKey: .localRandomState)
         experienceParticipantIDs = try values.decodeIfPresent(Set<UUID>.self,forKey:.experienceParticipantIDs)

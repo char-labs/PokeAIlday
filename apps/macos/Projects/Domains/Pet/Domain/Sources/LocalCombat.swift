@@ -1010,6 +1010,11 @@ extension LocalCombat {
     }
 
     static func opponentSwitchIndex(in battle: inout BattleState, facing player: GamePokemon) -> Int? {
+        if battle.link != nil {
+            // Nearby battle: the accepter's received switch, never the AI.
+            guard case let .switchTo(id)? = battle.linkOpponentChoice else { return nil }
+            return battle.gym?.remainingOpponents.firstIndex { $0.id == id && $0.hp > 0 }
+        }
         guard battle.opponentPolicy == "local-adaptive-v1", let gym = battle.gym,
               let strategy = battle.opponentStrategy else { return nil }
         if let cooldown = strategy.switchCooldown, cooldown > 0 {
@@ -1066,6 +1071,16 @@ extension LocalCombat {
     private static func chooseOpponentSlot(in battle: inout BattleState, actor: GamePokemon, target: GamePokemon, slots: [Int],
         own: [String: Int], other: [String: Int], ownStages: [String: Int], otherStages: [String: Int],
         random: inout LocalBattleRandom) -> Int? {
+        if battle.link != nil {
+            // Nearby battle: forced actions as for the player, otherwise the accepter's received slot.
+            switch LocalBattleMoveAvailability.forcedAction(pokemon: actor, conditions: own) {
+            case .recharge: return nil
+            case let .move(slot): return slot
+            case nil: break
+            }
+            guard case let .move(slot)? = battle.linkOpponentChoice else { return nil }
+            return slots.contains(slot) ? slot : slots.first
+        }
         guard var strategy = battle.opponentStrategy, battle.opponentPolicy == "local-adaptive-v1" else {
             return own["locked-slot"] ?? (slots.isEmpty ? nil : slots[random.next(slots.count)])
         }
