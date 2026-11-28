@@ -200,6 +200,29 @@ struct LinkBattleScreenTests {
         #expect(playback.steps.count == steps.count - 1)
     }
 
+    /// Only the side whose Pokémon fainted chooses a replacement. Arriving while the other side still reads that turn's
+    /// attack and faint lines, its send-out queues behind them instead of replacing them.
+    @Test func aOneSidedReplacementKeepsTheUnreadLines() throws {
+        let (gold, lyra) = try Self.battling(gold: [("Charizard", 90)], lyra: [("Caterpie", 2), ("Weedle", 2)])
+        var playback = LinkBattlePlayback()
+        playback.sync(pending: gold.center.pendingSteps, phase: .battling)
+        while !playback.steps.isEmpty { _ = playback.advance(endingPages: 0) }
+        gold.center.choose(.move(slot: 0)); lyra.center.choose(.move(slot: 0))
+        PairedBattleLink.flush()
+        let turn = gold.center.pendingSteps.map(\.id)
+        try #require(lyra.center.engine?.awaiting == [.accepter] && !turn.isEmpty)
+        playback.sync(pending: gold.center.pendingSteps, phase: .battling)
+        _ = playback.advance(endingPages: 0)
+        let unread = Array(turn.dropFirst())
+        lyra.center.choose(LinkBattleCenterTests.autoAction(try #require(lyra.center.engine)))
+        PairedBattleLink.flush()
+        let sendOut = try #require(gold.center.session?.lastSteps.map(\.id))
+        #expect(!sendOut.isEmpty && Set(sendOut).isDisjoint(with: turn))
+        #expect(gold.center.pendingSteps.map(\.id) == turn + sendOut)
+        playback.sync(pending: gold.center.pendingSteps, phase: .battling)
+        #expect(playback.steps.map(\.id) == unread + sendOut)
+    }
+
     @Test func resultLinesMatchTheOriginal() throws {
         let lyra = LinkBattleCenterTests.Player("Lyra", party: [("Caterpie", 2)]).card
         let lines: [(LinkBattleOutcome, String, String)] = [

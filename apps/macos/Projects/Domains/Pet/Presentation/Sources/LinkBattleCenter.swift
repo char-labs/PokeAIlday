@@ -21,7 +21,9 @@ public final class LinkBattleCenter {
     public private(set) var session: LinkBattleSession?
     /// The running battle. The screen draws `engine.viewerGame` only: `engine.game` holds the other side's hidden party.
     public var engine: LinkBattleEngine? { session?.engine }
-    /// The steps to play next: the battle's opening, then the latest resolution.
+    /// The steps of the turn being read: the opening, then each turn's resolutions. A mid-turn choice (a one-sided
+    /// replacement) adds to the turn, as it may arrive while that turn's lines are still read; the screen plays
+    /// each step once.
     public private(set) var pendingSteps: [LocalBattleStep] = []
     /// Shown once on the list, for example after an unconfirmed result was taken back.
     public private(set) var notice: String?
@@ -239,7 +241,10 @@ public final class LinkBattleCenter {
         // Only a step forward ends a wait; later lines (the other side's `recorded`) leave the idle timer running.
         if current.phase != before?.phase, current.phase != .requesting, current.phase != .incoming { cancelTimer() }
         if let engine = current.engine, before?.engine == nil { pendingSteps = engine.startSteps }
-        else if current.lastSteps != before?.lastSteps, !current.lastSteps.isEmpty { pendingSteps = current.lastSteps }
+        else if current.lastSteps != before?.lastSteps {
+            let continuesTurn = (before?.engine?.step ?? 0) > 0
+            pendingSteps = (continuesTurn ? pendingSteps : []) + current.lastSteps
+        }
         if let result = current.resultToSave {
             let ok = apply("link-battle") { $0.recordLinkBattle(id: result.id, peer: result.peer, outcome: result.outcome, at: Date()) }
             if ok { savedHere = result.id }

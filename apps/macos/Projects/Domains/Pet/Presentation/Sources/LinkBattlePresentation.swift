@@ -10,16 +10,16 @@ struct LinkBattlePlayback: Equatable {
     private(set) var page = 0
     /// A line a command answered with (the Bag's), until the next command.
     var notice: String?
-    private var taken: [UUID] = []
+    private var taken: Set<UUID> = []
 
-    /// Takes the center's newest steps once. A battle that ends without a result (lost connection, digests that
-    /// differ, the other side leaving) stops what is playing at once.
+    /// Queues the center's steps not taken yet behind the unread ones, each once. A battle that ends without a result
+    /// (lost connection, digests that differ, the other side leaving) stops what is playing at once.
     mutating func sync(pending: [LocalBattleStep], phase: LinkBattleSession.Phase?) {
         if case .ended = phase { steps = []; notice = nil; return }
-        let ids = pending.map(\.id)
-        guard ids != taken else { return }
-        taken = ids
-        steps = pending
+        let new = pending.filter { !taken.contains($0.id) }
+        guard !new.isEmpty else { return }
+        taken.formUnion(new.map(\.id))
+        steps += new
         notice = nil
     }
 
