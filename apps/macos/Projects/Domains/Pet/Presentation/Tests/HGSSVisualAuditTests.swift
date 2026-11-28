@@ -843,6 +843,24 @@ struct HGSSVisualAuditTests {
         #expect(try band(fresh) != band(played))
     }
 
+    /// 통신 chooser (spec 2026-11-28): the heading, the two rows and the prompt bar fit in both languages.
+    @Test(arguments: AppLanguage.allCases) func communicationMenuRenders(_ language: AppLanguage) throws {
+        let bundle = try resources()
+        try L10n.with(language) {
+            // The menu registers keyboard input through an NSView, which ImageRenderer draws as a placeholder.
+            let host = NSHostingView(rootView: HGSSCommunicationMenu(onTrade: {}, onBattle: {}, onBack: {})
+                .background(HGSS.aqua).environment(\.hgssAssetBundle, bundle))
+            host.frame = NSRect(x: 0, y: 0, width: 512, height: 384)
+            host.layoutSubtreeIfNeeded()
+            let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            let image = try #require(rep.cgImage)
+            try #require(rep.representation(using: .png, properties: [:]))
+                .write(to: artifactDirectory().appendingPathComponent("communication-menu-\(language.rawValue).png"))
+            #expect(image.width >= 512)
+        }
+    }
+
     /// Nearby trade (spec 2026-11-22): the list of trainer cards, an incoming request, and the pair being confirmed.
     @Test func tradeScreenRendersTheListTheRequestAndTheOffers() throws {
         let bundle = try resources()

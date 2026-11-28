@@ -58,6 +58,10 @@ extension PetView {
            partySwapping || partyMenuID != nil || partySwapSourceID != nil {
             return handlePartyFlowKey(key)
         }
+        if key == .cancel || key == .back, destination == .trade, !showsMainMenu, communicationMode == .battle {
+            communicationMode = .menu
+            return true
+        }
         if key == .cancel || key == .back {
             if showsMainMenu { showsStatus = false }
             else if selectedRecoveryItem != nil { selectedRecoveryItem = nil }

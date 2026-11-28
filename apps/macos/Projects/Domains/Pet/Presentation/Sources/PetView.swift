@@ -19,7 +19,7 @@ enum PopoverDestination: String, CaseIterable, Identifiable {
         case .account: L10n.t("계정")
         case .storage: L10n.t("PC")
         case .trainerCard: L10n.t("트레이너 카드")
-        case .trade: L10n.t("교환")
+        case .trade: L10n.t("통신")
         }
     }
     var icon: String {
@@ -72,6 +72,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var showsStatus = false
     @State var statusOpenedByUser = false
     @State var showsMainMenu = false
+    @State var communicationMode: CommunicationMode = .menu
     @State var destination: PopoverDestination = .party
     @State var selectedPartyID: UUID?
     @State var partyBackSelected = false
@@ -393,6 +394,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         closePartyFlow(); selectedPartyID = store.game.activeID
         battleMenu = "main"
         editsTrainer = false
+        communicationMode = .menu
         screenEntry += 1
         destination = target
         showsMainMenu = false
