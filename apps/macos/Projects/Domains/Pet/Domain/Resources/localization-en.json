@@ -61,6 +61,7 @@
   "데스크톱 포켓몬 크게 / 작게": "Desktop Pokémon larger / smaller",
   "포켓몬 트레이너 {leaderName|이/가} 승부를 걸어왔다!": "You are challenged by Pokémon Trainer {leaderName}!",
   "포켓몬 트레이너 {leaderName|은/는}\n{pokemon|을/를} 내보냈다!": "Pokémon Trainer {leaderName} sent out {pokemon}!",
+  "{name|이/가} {pokemon|을/를} 내보냈다!": "{name} sent out {pokemon}!",
   "그린#trainer": "Blue",
   "레드": "Red",
   "{trainer}에게 승리했다!": "You defeated {trainer}!",

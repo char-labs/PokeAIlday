@@ -16,6 +16,8 @@ public struct BattleState: Codable, Equatable, Sendable {
     public var experienceParticipantIDs: Set<UUID>?
     public var experienceAwardedOpponentIDs: Set<UUID>?
     public var gym: GymChallenge?
+    /// Set only on a nearby battle's scratch game; never saved.
+    public var link: LinkBattleContext?
     public var weather: BattleWeatherState?
     public var opponentPolicy: String?
     var opponentStrategy: LocalOpponentStrategy?
@@ -35,7 +37,7 @@ public struct BattleState: Codable, Equatable, Sendable {
         rulesVersion = nil; playerStages = nil; opponentStages = nil; playerConditions = nil; opponentConditions = nil
     }
 
-    private enum CodingKeys: String, CodingKey { case pendingPlayerSwitch, experienceParticipantsByOpponent, localRandomState, experienceParticipantIDs, experienceAwardedOpponentIDs, wild, log, captureAttempts, rulesVersion, playerStages, opponentStages, playerConditions, opponentConditions, weather, opponentPolicy, opponentStrategy, gym }
+    private enum CodingKeys: String, CodingKey { case pendingPlayerSwitch, experienceParticipantsByOpponent, localRandomState, experienceParticipantIDs, experienceAwardedOpponentIDs, wild, log, captureAttempts, rulesVersion, playerStages, opponentStages, playerConditions, opponentConditions, weather, opponentPolicy, opponentStrategy, gym, link }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -56,5 +58,6 @@ public struct BattleState: Codable, Equatable, Sendable {
         weather = try values.decodeIfPresent(BattleWeatherState.self, forKey: .weather)
         opponentPolicy = try values.decodeIfPresent(String.self, forKey: .opponentPolicy)
         opponentStrategy = try values.decodeIfPresent(LocalOpponentStrategy.self, forKey: .opponentStrategy)
+        link = try values.decodeIfPresent(LinkBattleContext.self, forKey: .link)
     }
 }

@@ -3,10 +3,12 @@ import Foundation
 extension TrainerGame {
     private mutating func beginTrainerBattle(id: String, name: String, opponents: [GamePokemon], seed: UInt64,
                                              random: LocalBattleRandom, weather: BattleWeatherState? = nil,
-                                             rulesVersion: String = "kanto-gym-v1", onStep: (LocalBattleStep) -> Void) {
+                                             rulesVersion: String = "kanto-gym-v1", link: LinkBattleContext? = nil, log: String? = nil,
+                                             onStep: (LocalBattleStep) -> Void) {
         guard let first = opponents.first, let lead = active else { return }
-        var next = BattleState(wild: first, log: L10n.t("{leaderName|과/와}의 배틀 시작!", ["leaderName": name]))
+        var next = BattleState(wild: first, log: log ?? L10n.t("{leaderName|과/와}의 배틀 시작!", ["leaderName": name]))
         next.gym = GymChallenge(gymId: id, rulesVersion: rulesVersion, remainingOpponents: Array(opponents.dropFirst()), opponentCount: opponents.count)
+        next.link = link
         next.weather = weather
         next.localRandomState = random.state
         next.rulesVersion = "local-battle-v1"
@@ -25,6 +27,15 @@ extension TrainerGame {
         battle = next
         message = next.log
         resetLocalEncounterGauge()
+    }
+
+    /// A nearby battle on a scratch game: the requester's party is `pokemon`, the accepter's is the trainer side.
+    /// `LinkBattleContext.gymID` matches no badge or special trainer, so no leader text, prize or badge applies.
+    mutating func beginLinkBattle(_ context: LinkBattleContext, opponents: [GamePokemon], seed: UInt64, log: String,
+                                  onStep: (LocalBattleStep) -> Void = { _ in }) {
+        beginTrainerBattle(id: LinkBattleContext.gymID, name: "", opponents: opponents, seed: seed,
+                           random: LocalBattleRandom(state: seed), rulesVersion: LinkBattleContext.rulesVersion,
+                           link: context, log: log, onStep: onStep)
     }
 
     public mutating func performLocalCommand(_ command: GameCommand,
