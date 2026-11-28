@@ -304,7 +304,7 @@ extension PetView {
 
     /// Gym battles ask before forfeiting; wild battles try to run.
     func exitBattle() {
-        if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true } else { runFromWildBattle() }
+        if isGymBattle { confirmationCursor = 0; gameConfirmation = .forfeit } else { runFromWildBattle() }
     }
 
     private var battleInventory: some View {

@@ -142,6 +142,12 @@ extension TrainerGame {
             }
             if command == .runAway, let active, let target = battle?.wild, active.ability?.identifier != "run-away", LocalAbilityLifecycle.trapped(active, by: target) { message = L10n.t("상대의 특성 때문에 도망칠 수 없습니다."); return }
             guard battle != nil || pendingEncounter != nil else { return }
+            // Forfeiting a gym or trainer battle is a defeat with its usual penalty (kanto-gyms contract).
+            if command == .forfeitGym, let current = battle, current.gym != nil {
+                resolveLocalDefeat(current, now: now, forfeited: true, onStep: onStep)
+                encounterXP = 0; encounterDesktopUnits = nil
+                return
+            }
             let specialTrainer = battle?.gym.flatMap { SpecialTrainer(rawValue: $0.gymId) }
             restoreLocalBattleParty(battle)
             battle = nil; pendingEncounter = nil; encounterXP = 0; lastResolvedAt = now

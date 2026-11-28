@@ -3,18 +3,15 @@ import PetDomain
 import SwiftUI
 
 extension PetView {
-    func handleConfirmationKey(_ key: GameKey, restore: Bool) -> Bool {
+    func handleConfirmationKey(_ key: GameKey) -> Bool {
         switch key {
         case .left, .up: confirmationCursor = 0
         case .right, .down: confirmationCursor = 1
         case .cancel, .back:
-            showsRestoreConfirmation = false; showsGymForfeitConfirmation = false
+            showsRestoreConfirmation = false
         case .confirm:
-            showsRestoreConfirmation = false; showsGymForfeitConfirmation = false
-            if confirmationCursor == 1 {
-                if restore { store.importLocalSave() }
-                else { store.forfeitGym(); battleMenu = "main"; destination = .badges }
-            }
+            showsRestoreConfirmation = false
+            if confirmationCursor == 1 { store.importLocalSave() }
         default: break
         }
         return true
@@ -42,7 +39,7 @@ extension PetView {
             }
             return true
         }
-        guard !store.gameCommandInFlight, !showsGymForfeitConfirmation else { return false }
+        guard !store.gameCommandInFlight, gameConfirmation == nil else { return false }
         if routeMessage != nil {
             if key == .confirm || key == .cancel || key == .back { routeMessage = nil }
             if case .pocket = key { return false }

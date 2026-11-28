@@ -28,6 +28,29 @@ struct ButtonKeyboardReachTests {
 
     private let down: UInt16 = 125, up: UInt16 = 126, right: UInt16 = 124, enter: UInt16 = 36
 
+    /// Spec 2026-11-28-gym-challenge-confirmation: the challenge/forfeit question starts on the cancel button, so a
+    /// second Enter does not start (or forfeit) the battle; → reaches the action.
+    @Test func confirmationStartsOnCancelAndReachesTheAction() throws {
+        struct Harness: View {
+            @State var cursor = 0
+            let onCancel: () -> Void, onConfirm: () -> Void
+            var body: some View {
+                HGSSConfirmationPanel(title: "웅에게 도전할까요?", cancelTitle: "그만둔다", confirmTitle: "도전한다",
+                                      cursor: $cursor, onCancel: onCancel, onConfirm: onConfirm)
+            }
+        }
+        var cancels = 0, confirms = 0
+        let window = host(Harness(onCancel: { cancels += 1 }, onConfirm: { confirms += 1 }))
+        defer { window.close() }
+        try press(enter, in: window)
+        #expect(cancels == 1 && confirms == 0)
+        try press(right, in: window)
+        try press(enter, in: window)
+        #expect(confirms == 1)
+        try press(53, in: window) // Esc
+        #expect(cancels == 2)
+    }
+
     @Test func machineTeachingReturnFollowsTheParty() throws {
         var backs = 0
         let party = ["Squirtle", "Pikachu"].map { GamePokemon(species: $0, level: 5) }

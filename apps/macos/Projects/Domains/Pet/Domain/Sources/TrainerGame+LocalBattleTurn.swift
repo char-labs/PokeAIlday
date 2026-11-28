@@ -286,24 +286,37 @@ extension TrainerGame {
         onStep(.init(player: active, opponent: current.wild, message: line, gymID: gym.gymId, trainerAppearance: .entering))
     }
 
-    private mutating func resolveLocalDefeat(_ current: BattleState, now: Date, onStep: (LocalBattleStep) -> Void) {
+    /// What forfeiting the current local gym or trainer battle costs; the confirmation shows this same amount.
+    public var localForfeitMoneyLoss: Int? {
+        guard !serverAuthority, let current = battle, current.gym != nil else { return nil }
+        return localDefeatMoneyLoss(current)
+    }
+
+    private func localDefeatMoneyLoss(_ current: BattleState) -> Int {
+        // A rematch is optional and pays only a prize, so losing it costs nothing (2026-11-24 user decision).
+        if current.gym?.rulesVersion == GymRematch.rulesVersion { return 0 }
+        return LocalDefeatPolicy.moneyLoss(highestLevel: pokemon.map { $0.progression.profile.level }.max() ?? 1,
+            badges: gymBadgeTier, money: money)
+    }
+
+    /// A forfeit skips the fainting lines but is otherwise the same defeat (spec 2026-11-28-gym-challenge-confirmation).
+    mutating func resolveLocalDefeat(_ current: BattleState, now: Date, forfeited: Bool = false, onStep: (LocalBattleStep) -> Void) {
         guard let outgoing = active else { return }
         let gymID = current.gym?.gymId
         func page(_ text: String, stage: LocalDefeatStage? = nil) {
             onStep(.init(player: outgoing, opponent: current.wild, message: text, gymID: gymID, defeatStage: stage))
         }
-        onStep(.init(player: outgoing, opponent: current.wild,
-            message: L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(of: outgoing)]),
-            gymID: gymID, faintedSideIsPlayer: true))
-        page(L10n.t("더 이상 싸울 수 있는 포켓몬이 없다!"))
+        if !forfeited {
+            onStep(.init(player: outgoing, opponent: current.wild,
+                message: L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(of: outgoing)]),
+                gymID: gymID, faintedSideIsPlayer: true))
+            page(L10n.t("더 이상 싸울 수 있는 포켓몬이 없다!"))
+        }
         if gymID == SpecialTrainer.red.rawValue {
             onStep(.init(player: outgoing, opponent: current.wild, message: L10n.t("...... ...... ......"),
                          gymID: gymID, trainerAppearance: .wonBattle))
         }
-        // A rematch is optional and pays only a prize, so losing it costs nothing (2026-11-24 user decision).
-        let rematch = current.gym?.rulesVersion == GymRematch.rulesVersion
-        let loss = rematch ? 0 : LocalDefeatPolicy.moneyLoss(highestLevel: pokemon.map { $0.progression.profile.level }.max() ?? 1,
-            badges: gymBadgeTier, money: money)
+        let loss = localDefeatMoneyLoss(current)
         money -= loss
         if loss > 0 {
             page(gymID == nil ? L10n.t("당황해서\n¥{loss|을/를} 떨어뜨렸다!", ["loss": "\(String(loss))"]) : L10n.t("상금으로 ¥{loss|을/를} 건네주었다!", ["loss": "\(String(loss))"]))

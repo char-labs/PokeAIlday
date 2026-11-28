@@ -60,10 +60,7 @@ extension PetView {
                 HGSSMenuHeading(title: menuTitle(showsMainMenu ? PopoverDestination.menuOrder[menuCursor] : destination),
                                 icon: showsMainMenu ? PopoverDestination.menuOrder[menuCursor].icon : destination.icon)
                 Spacer()
-                if !showsMainMenu && destination != .badges {
-                    Button(L10n.t("메뉴")) { showsMainMenu = true }
-                        .buttonStyle(HGSSButtonStyle(minimumHeight: HGSS.Metrics.menuButtonHeight))
-                }
+                // No 메뉴 button: the prompt bar's 돌아가기 below already returns to the menu.
             }
             .padding(.horizontal, 6)
             }
@@ -111,15 +108,7 @@ extension PetView {
                     if usesBattleCanvas { battleContent }
                     else if destination == .bag { bagContent.id(screenEntry) } else { storeContent.id(screenEntry) }
                 }
-                .overlay(alignment: .topTrailing) {
-                    if !usesBattleCanvas {
-                        // Fixed slot: centred on the bag's pocket-icon row and flush with the item grid's right edge.
-                        Button(L10n.t("메뉴")) { showsMainMenu = true }
-                            .buttonStyle(HGSSButtonStyle(minimumHeight: HGSS.Metrics.menuButtonHeight))
-                            .frame(height: HGSS.Metrics.itemHeader)
-                            .padding(HGSS.Metrics.inset)
-                    }
-                }
+                // The bag and shop leave through their own 돌아가기 button.
             } else {
             ScrollView {
                 Group {
@@ -202,8 +191,37 @@ extension PetView {
     }
 
     var presentsStatusModal: Bool {
-        showsGymForfeitConfirmation || showsRestoreConfirmation || routeMessage != nil ||
+        gameConfirmation != nil || showsRestoreConfirmation || routeMessage != nil ||
             !learnedMoveNotice.isEmpty || learningPanelPokemon != nil
+    }
+
+    /// Asks before a gym/trainer battle starts; a forfeit asks twice, the second time showing the defeat penalty
+    /// (spec 2026-11-28-gym-challenge-confirmation). Each question starts on its cancel button.
+    private func gameConfirmationPanel(_ confirmation: GameConfirmation) -> some View {
+        let close = { gameConfirmation = nil }
+        switch confirmation {
+        case let .challenge(title, start):
+            return HGSSConfirmationPanel(title: title, cancelTitle: L10n.t("그만둔다"), confirmTitle: L10n.t("도전한다"),
+                cursor: $confirmationCursor, onCancel: close) { close(); start() }
+        case .forfeit:
+            return HGSSConfirmationPanel(title: L10n.t("관장전을 포기하시겠습니까?"), details: [L10n.t("배지는 지급되지 않습니다.")],
+                cancelTitle: L10n.t("계속 싸운다"), confirmTitle: L10n.t("포기한다"), cursor: $confirmationCursor, onCancel: close) {
+                    confirmationCursor = 0
+                    // Server gyms keep their own forfeit rule and skip the local penalty notice.
+                    if store.game.localForfeitMoneyLoss == nil {
+                        close(); store.forfeitGym(); battleMenu = "main"; destination = .badges
+                    } else { gameConfirmation = .forfeitPenalty }
+                }
+        case .forfeitPenalty:
+            let loss = store.game.localForfeitMoneyLoss ?? 0
+            return HGSSConfirmationPanel(title: L10n.t("포기하면 패배로 처리돼요."),
+                details: [loss > 0 ? L10n.t("소지금 일부를 잃어요.") : L10n.t("잃는 소지금은 없어요."),
+                          L10n.t("포켓몬은 모두 회복돼요.")],
+                cancelTitle: L10n.t("계속 싸운다"), confirmTitle: L10n.t("패배를 받아들인다"), cursor: $confirmationCursor, onCancel: close) {
+                    // The defeat pages play on the battle screen, then the panel returns to the menu as after a blackout.
+                    close(); battleMenu = "main"; store.forfeitGym()
+                }
+        }
     }
 
     private func advanceLearnedMoveNotice(_ displayed: String) {
@@ -212,23 +230,8 @@ extension PetView {
     }
 
     @ViewBuilder private var statusModalContent: some View {
-        if showsGymForfeitConfirmation {
-            VStack(spacing: 18) {
-                Text(L10n.t("관장전을 포기하시겠습니까?")).font(HGSS.font(22))
-                Text(L10n.t("배지는 지급되지 않습니다.")).font(HGSS.font(18))
-                HStack {
-                    Button(L10n.t("계속 싸운다")) { showsGymForfeitConfirmation = false }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 0))
-                    Button(L10n.t("포기한다")) {
-                        showsGymForfeitConfirmation = false
-                        store.forfeitGym(); battleMenu = "main"; destination = .badges
-                    }.buttonStyle(HGSSButtonStyle(selected: confirmationCursor == 1))
-                }
-            }.padding(24).background(HGSS.paper)
-                .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
-                .buttonStyle(HGSSButtonStyle())
-                .gameKeyboard(priority: 80) { key in
-                    handleConfirmationKey(key, restore: false)
-                }
+        if let confirmation = gameConfirmation {
+            gameConfirmationPanel(confirmation)
         } else if showsRestoreConfirmation {
             VStack(spacing: 18) {
                 Text(L10n.t("백업으로 모험을 복원할까요?"))
@@ -243,7 +246,7 @@ extension PetView {
                 .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
                 .buttonStyle(HGSSButtonStyle())
                 .gameKeyboard(priority: 80) { key in
-                    handleConfirmationKey(key, restore: true)
+                    handleConfirmationKey(key)
                 }
         } else if let message = routeMessage {
             VStack(spacing: 12) { Text(message).hgssDialogue(); Button(L10n.t("확인")) { routeMessage = nil } }

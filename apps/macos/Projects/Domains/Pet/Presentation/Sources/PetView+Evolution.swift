@@ -57,7 +57,7 @@ extension PetView {
               !localPlaybackBusy, battleFrame == nil, entranceFrame == nil, gymLeaderFrame == nil,
               namingPokemonID == nil, nicknameOfferPokemon == nil, !store.gameCommandInFlight,
               !showsConnectionPanel, !updateState.visible, !updateState.blocksGameplay,
-              routeMessage == nil, learnedMoveNotice.isEmpty, learningPanelPokemon == nil, !showsGymForfeitConfirmation,
+              routeMessage == nil, learnedMoveNotice.isEmpty, learningPanelPokemon == nil, gameConfirmation == nil,
               // A finished trade plays its sequence first; the traded Pokémon evolves after it, as in the original.
               store.tradeCenter?.completed == nil else { return nil }
         return waitingEvolutionID

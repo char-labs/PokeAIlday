@@ -188,7 +188,7 @@ struct HGSSShopScreen: View {
                     .hgssFit(lines: 2, minimumScale: HGSS.Fit.gentle)
             }
         }
-            // Leave room for the shell's menu button and keep the original dialogue footprint.
+            // Keep the original dialogue footprint.
             .frame(width: 376, height: productDescription == nil ? HGSS.Metrics.dialogueLine * 2 : 72,
                    alignment: productDescription == nil ? .topLeading : .leading)
             .padding(.horizontal, 24).padding(.vertical, productDescription == nil ? 12 : 8)

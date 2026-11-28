@@ -40,6 +40,36 @@ struct GymBadgeCaseVisualTests {
         }
     }
 
+    /// Spec 2026-11-28-gym-challenge-confirmation: the challenge question and both forfeit steps keep the fixed
+    /// 440 pt width and fit the 384 pt panel in Korean and English (`make macos-audit-en`).
+    @Test func challengeAndForfeitQuestionsFitThePanel() throws {
+        let bundle = Bundle(for: Anchor.self)
+        for font in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
+            let url = try #require(bundle.url(forResource: font, withExtension: "ttf"))
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        let questions: [(String, HGSSConfirmationPanel)] = [
+            ("challenge", .init(title: L10n.t("{name}에게 재대결을 신청할까요?", ["name": GymBadge.earth.leaderName]),
+                cancelTitle: L10n.t("그만둔다"), confirmTitle: L10n.t("도전한다"), cursor: .constant(0), onCancel: {}, onConfirm: {})),
+            ("forfeit", .init(title: L10n.t("관장전을 포기하시겠습니까?"), details: [L10n.t("배지는 지급되지 않습니다.")],
+                cancelTitle: L10n.t("계속 싸운다"), confirmTitle: L10n.t("포기한다"), cursor: .constant(0), onCancel: {}, onConfirm: {})),
+            ("forfeit-penalty", .init(title: L10n.t("포기하면 패배로 처리돼요."),
+                details: [L10n.t("소지금 일부를 잃어요."), L10n.t("포켓몬은 모두 회복돼요.")],
+                cancelTitle: L10n.t("계속 싸운다"), confirmTitle: L10n.t("패배를 받아들인다"), cursor: .constant(0), onCancel: {}, onConfirm: {})),
+        ]
+        var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
+        let directory = AuditOutput.directory(root: root)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        for (name, panel) in questions {
+            let renderer = ImageRenderer(content: panel.environment(\.colorScheme, .light)); renderer.scale = 1
+            let image = try #require(renderer.cgImage)
+            #expect(image.width == 440 && image.height <= 384, "\(name): \(image.width)×\(image.height)")
+            try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+                .write(to: directory.appendingPathComponent("gym-confirmation-\(name).png"))
+        }
+    }
+
     @Test func arrowKeysVisitBeatenLeadersAndTheNextChallengeOnly() {
         var game = TrainerGame()
         game.chooseStarter("Bulbasaur")

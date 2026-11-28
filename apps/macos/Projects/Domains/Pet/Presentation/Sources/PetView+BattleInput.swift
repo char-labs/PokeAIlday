@@ -102,7 +102,7 @@ extension PetView {
             case 0: selectBattleFight(pet)
             case 1: battleMenu = "bag"
             case 2:
-                if isGymBattle { confirmationCursor = 0; showsGymForfeitConfirmation = true }
+                if isGymBattle { confirmationCursor = 0; gameConfirmation = .forfeit }
                 else if store.online == nil || store.game.activitySyncVersion == 1 { runFromWildBattle() }
             case 3:
                 if isGymBattle || store.online == nil { battleMenu = "party"; battleCursor = 0; battleSelectedPokemonID = nil } else { destination = .party }

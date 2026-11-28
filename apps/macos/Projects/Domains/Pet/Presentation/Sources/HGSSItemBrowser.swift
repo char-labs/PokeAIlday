@@ -166,7 +166,7 @@ struct HGSSItemBrowser: View {
             .frame(height: showsBagInspector ? 48 : HGSS.Metrics.itemFooter)
         }
         .padding(HGSS.Metrics.inset)
-        // Top-anchored so the header row sits where the overlaid menu button expects it.
+        // Top-anchored so the header row stays at the top of the canvas.
         .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height, alignment: .top)
         .foregroundStyle(HGSS.ink)
         .background(money == nil ? pocketColor : HGSS.shopBlue)

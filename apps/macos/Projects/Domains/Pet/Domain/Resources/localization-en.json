@@ -1218,5 +1218,14 @@
  "{pokemon|은/는} {target}의 {other|을/를} 트레이스했다!": "{pokemon} traced {target}’s {other}!",
  "{pokemon}의 위협으로\n{target}의 공격이 떨어졌다!": "{pokemon}’s Intimidate cuts {target}’s Attack!",
  "{pokemon}의 예지몽으로\n{move|을/를} 알아냈다!": "{pokemon}’s Forewarn alerted it to {move}!",
- "{pokemon|은/는} 분노의경혈로\n공격을 최대로 올렸다!": "{pokemon} maxed its Attack with its Anger Point!"
+ "{pokemon|은/는} 분노의경혈로\n공격을 최대로 올렸다!": "{pokemon} maxed its Attack with its Anger Point!",
+ "{name}에게 도전할까요?": "Challenge {name}?",
+ "{name}에게 재대결을 신청할까요?": "Ask {name} for a rematch?",
+ "그만둔다": "Not now",
+ "도전한다": "Challenge",
+ "포기하면 패배로 처리돼요.": "Forfeiting counts as a loss.",
+ "소지금 일부를 잃어요.": "You'll lose some money.",
+ "잃는 소지금은 없어요.": "You won't lose any money.",
+ "포켓몬은 모두 회복돼요.": "Your Pokémon will all be healed.",
+ "패배를 받아들인다": "Accept the loss"
 }

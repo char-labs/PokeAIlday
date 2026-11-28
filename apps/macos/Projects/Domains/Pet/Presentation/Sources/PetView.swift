@@ -98,7 +98,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var showsConnectionPanel = false
     @State var restoreAttempted = false
     @State var rosterReleaseChoice: UUID?
-    @State var showsGymForfeitConfirmation = false
+    /// The open challenge or forfeit question (spec 2026-11-28-gym-challenge-confirmation).
+    @State var gameConfirmation: GameConfirmation?
     @State var showsRestoreConfirmation = false
     @State var confirmationCursor = 0
     @State var storeCategory: InventoryCategory = .balls

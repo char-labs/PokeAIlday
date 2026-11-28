@@ -262,6 +262,16 @@ extension PetView {
         .background(HGSS.paper)
     }
 
+    /// The badge case's challenge buttons ask first (spec 2026-11-28-gym-challenge-confirmation).
+    private func askToChallenge(_ title: String, start: @escaping () -> Void) {
+        confirmationCursor = 0
+        gameConfirmation = .challenge(title: title) {
+            battleMenu = "main"; battleCursor = 0
+            destination = .battle
+            start()
+        }
+    }
+
     var badgeCaseContent: HGSSGymChallengeView {
         HGSSGymChallengeView(game: store.game, signedIn: store.online == nil || (store.online?.isSignedIn == true),
             busy: store.gameCommandInFlight || (store.online?.hasSyncConflict == true) || store.online?.pvpBattle?.isActive == true,
@@ -269,18 +279,12 @@ extension PetView {
             selection: badgeSelection, focus: badgeFocus,
             onSelect: { badgeSelection = $0 }, onFocus: { badgeFocus = $0 }, onBack: openMainMenu,
             onStartTrainer: { trainer in
-                battleMenu = "main"; battleCursor = 0
-                destination = .battle
-                store.startTrainerBattle(trainer)
+                askToChallenge(L10n.t("{name}에게 도전할까요?", ["name": trainer.name])) { store.startTrainerBattle(trainer) }
             },
             onRematch: { badge in
-                battleMenu = "main"; battleCursor = 0
-                destination = .battle
-                store.rematchGym(badge)
+                askToChallenge(L10n.t("{name}에게 재대결을 신청할까요?", ["name": badge.leaderName])) { store.rematchGym(badge) }
             }) { badge in
-                battleMenu = "main"; battleCursor = 0
-                destination = .battle
-                store.startGym(badge)
+                askToChallenge(L10n.t("{name}에게 도전할까요?", ["name": badge.leaderName])) { store.startGym(badge) }
             }
     }
 
