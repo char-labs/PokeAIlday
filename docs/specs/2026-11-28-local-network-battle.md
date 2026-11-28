@@ -78,13 +78,13 @@ ADR-0002와 [책임 명세](2026-11-09-client-server-responsibilities.md)는 PvP
 
 ### 언제 끊겼는지에 따른 처리
 
-| 끊긴 시점 | 이쪽 처리 | 화면 |
-| --- | --- | --- |
-| 신청·수락·파티 주고받기 도중 | 대전을 시작하지 않는다. | 교환과 같은 연결 끊김 안내 |
+| 끊긴 시점                                                               | 이쪽 처리                                                                   | 화면                                                                                      |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 신청·수락·파티 주고받기 도중                                            | 대전을 시작하지 않는다.                                                     | 교환과 같은 연결 끊김 안내                                                                |
 | 대전 도중(행동 고르기, 상대 기다리기, 연출 재생, 턴 도중 선택 기다리기) | 무효. 아무것도 저장하지 않는다. 이미 재생 중인 연출은 멈추고 바로 안내한다. | "연결이 끊어졌어요. 이번 대전은 기록하지 않았어요." 확인을 누르면 대전 목록으로 돌아간다. |
-| 마지막 턴의 해시를 받지 못한 채 끊김 | 무효. 이쪽 계산으로는 결과가 났더라도 저장하지 않는다. | 위와 같다. |
-| 이쪽은 저장했는데 상대의 `recorded`를 받지 못한 채 끊김 | 기록은 **확인 전**으로 남긴다(아래 정산). | 결과 화면은 그대로 보여 준다. |
-| 기권을 보냈는데 상대의 `recorded`를 받지 못함 | 기권한 쪽은 패배를 **확인 전**으로 저장한다(아래 정산). | 결과 화면 |
+| 마지막 턴의 해시를 받지 못한 채 끊김                                    | 무효. 이쪽 계산으로는 결과가 났더라도 저장하지 않는다.                      | 위와 같다.                                                                                |
+| 이쪽은 저장했는데 상대의 `recorded`를 받지 못한 채 끊김                 | 기록은 **확인 전**으로 남긴다(아래 정산).                                   | 결과 화면은 그대로 보여 준다.                                                             |
+| 기권을 보냈는데 상대의 `recorded`를 받지 못함                           | 기권한 쪽은 패배를 **확인 전**으로 저장한다(아래 정산).                     | 결과 화면                                                                                 |
 
 패널이 닫혀 있을 때 끊기면 시스템 알림으로 "연결이 끊어져 대전을 기록하지 않았어요."를 보낸다. 알림을 누르면 대전 목록이 열린다.
 
@@ -107,12 +107,12 @@ ADR-0002와 [책임 명세](2026-11-09-client-server-responsibilities.md)는 PvP
 
 교환 표의 신청 60초 시간 초과, 10초 연결 실패, keepalive 끊김 감지, 권한 거부, 네트워크 없음 문구를 그대로 쓴다. 대전에서 추가되는 것만 적는다.
 
-| 상황 | 동작 |
-| --- | --- |
-| 대전 중 연결이 끊김 | [중간에 끊겼을 때](#중간에-끊겼을-때)를 따른다. |
-| 결과 대조가 어긋남 | "두 Mac의 대전 결과가 달라 이번 대전은 기록하지 않았어요." 원인 분석용으로 어긋난 턴과 해시만 `os.Logger`에 남긴다. |
-| 상대 앱 버전이 다름 | 목록에 그 트레이너를 보여 주되 고르면 "대전하려면 두 Mac 모두 같은 버전으로 업데이트해 주세요."를 보여 준다. |
-| 상대 파티가 검증을 통과하지 못함 | 교환과 같은 차단 안내. |
+| 상황                             | 동작                                                                                                                                                                                     |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 대전 중 연결이 끊김              | [중간에 끊겼을 때](#중간에-끊겼을-때)를 따른다.                                                                                                                                          |
+| 결과 대조가 어긋남               | "두 Mac의 대전 결과가 달라 이번 대전은 기록하지 않았어요." 원인 분석용으로 어긋난 턴과 해시만 `os.Logger`에 남긴다. 어긋남을 알아챈 앱이 보내는 `cancel`을 받은 쪽도 같은 안내를 띄운다. |
+| 상대 앱 버전이 다름              | 목록에 그 트레이너를 보여 주되 고르면 "대전하려면 두 Mac 모두 같은 버전으로 업데이트해 주세요."를 보여 준다.                                                                             |
+| 상대 파티가 검증을 통과하지 못함 | 교환과 같은 차단 안내.                                                                                                                                                                   |
 
 ## 만드는 방법
 
@@ -125,10 +125,10 @@ ADR-0002와 [책임 명세](2026-11-09-client-server-responsibilities.md)는 PvP
 
 ### 검토한 다른 방식
 
-| 방식 | 장점 | 단점 | 결정 |
-| --- | --- | --- | --- |
+| 방식                                | 장점                      | 단점                                                                                                    | 결정 |
+| ----------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------- | ---- |
 | 신청 쪽만 계산하고 결과 단계를 전송 | 버전 차이로 어긋나지 않음 | `LocalBattleStep` 전체를 전송 가능하게 만들어야 함, 받는 쪽에 왕복 지연, 신청 쪽이 결과를 조작하기 쉬움 | 제외 |
-| 기존 서버 PvP 경로 재사용 | 판정 코드가 이미 있음 | 서버를 쓰지 않기로 함 | 제외 |
+| 기존 서버 PvP 경로 재사용           | 판정 코드가 이미 있음     | 서버를 쓰지 않기로 함                                                                                   | 제외 |
 
 ### 연결 (`Platform/LocalTrade`)
 
@@ -160,24 +160,24 @@ ADR-0002와 [책임 명세](2026-11-09-client-server-responsibilities.md)는 PvP
 
 ### 원작 근거 (pret/pokeheartgold `e1d5a46`, 영어 문구)
 
-| 쓰는 곳 | 원작 | 위치 |
-| --- | --- | --- |
-| 규칙 고르기 질문 | "Which Battle Mode would you like to play?" | `msg_0046` 1 |
-| 규칙 설명 | "Flat Battle is for Pokémon over Lv. 50. All Pokémon will become Lv. 50 for the battle." (싱글·플랫 부분만) | `msg_0046` 6 |
-| 신청하고 기다림 | "Waiting for {name}'s response..." | `msg_0182` 1 |
-| 신청을 받음 | "{name} has contacted you. Start a Single Battle? / Start a Flat Battle?" (뒤에 인원 규칙을 붙인다) | `msg_0182` 25·28 |
-| 참가 포켓몬 고르기 | "Choose Pokémon and confirm.", ENTER / NO ENTRY, FIRST~SIXTH, NOT ENTERED, CONFIRM / CANCEL | `msg_0300` 35·137·138·150·152~157·0·1 |
-| 수가 맞지 않음 | "Three Pokémon are needed." / "Six Pokémon are needed." / "No more than three Pokémon may enter." | `msg_0300` 108·111·113 |
-| 상대가 고르는 중 | "Awaiting your friend's selection. Please wait a moment." | `msg_0018` 24 |
-| 거절당함 | "{name} refused..." | `msg_0182` 5 |
-| 배틀 중 상대를 기다림 | "Communicating. Please stand by..." | `msg_0197` 923 |
-| 상대가 내보냄 | "{name} sent out {pokemon}!" | `msg_0197` 974 |
-| 가방을 누름 | "Items can't be used here." | `msg_0197` 593 (통신대전에서 실제로 이 문구인지 `battle_controller_player.c`에서 확인한다) |
-| 기권 확인 | "Would you like to forfeit the match and quit now?" 예/아니요 | `msg_0197` 955 |
-| 상대가 기권 | "{name} forfeited the match!" | `msg_0197` 956 |
-| 승·패·무 | "Player defeated {name}!" / "Player lost against {name}!" / "Player battled to a draw against {name}!" | `msg_0197` 785·787·789 |
-| 전적 안내 | "Battle records, such as how many times you had link battles and the results, are recorded on the back of your Trainer Card." | `msg_0583` 0 |
-| 카드 뒷면 | LINK BATTLES, W, L | `msg_0727` 9·23·24 |
+| 쓰는 곳               | 원작                                                                                                                          | 위치                                                                                       |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 규칙 고르기 질문      | "Which Battle Mode would you like to play?"                                                                                   | `msg_0046` 1                                                                               |
+| 규칙 설명             | "Flat Battle is for Pokémon over Lv. 50. All Pokémon will become Lv. 50 for the battle." (싱글·플랫 부분만)                   | `msg_0046` 6                                                                               |
+| 신청하고 기다림       | "Waiting for {name}'s response..."                                                                                            | `msg_0182` 1                                                                               |
+| 신청을 받음           | "{name} has contacted you. Start a Single Battle? / Start a Flat Battle?" (뒤에 인원 규칙을 붙인다)                           | `msg_0182` 25·28                                                                           |
+| 참가 포켓몬 고르기    | "Choose Pokémon and confirm.", ENTER / NO ENTRY, FIRST~SIXTH, NOT ENTERED, CONFIRM / CANCEL                                   | `msg_0300` 35·137·138·150·152~157·0·1                                                      |
+| 수가 맞지 않음        | "Three Pokémon are needed." / "Six Pokémon are needed." / "No more than three Pokémon may enter."                             | `msg_0300` 108·111·113                                                                     |
+| 상대가 고르는 중      | "Awaiting your friend's selection. Please wait a moment."                                                                     | `msg_0018` 24                                                                              |
+| 거절당함              | "{name} refused..."                                                                                                           | `msg_0182` 5                                                                               |
+| 배틀 중 상대를 기다림 | "Communicating. Please stand by..."                                                                                           | `msg_0197` 923                                                                             |
+| 상대가 내보냄         | "{name} sent out {pokemon}!"                                                                                                  | `msg_0197` 974                                                                             |
+| 가방을 누름           | "Items can't be used here."                                                                                                   | `msg_0197` 593 (통신대전에서 실제로 이 문구인지 `battle_controller_player.c`에서 확인한다) |
+| 기권 확인             | "Would you like to forfeit the match and quit now?" 예/아니요                                                                 | `msg_0197` 955                                                                             |
+| 상대가 기권           | "{name} forfeited the match!"                                                                                                 | `msg_0197` 956                                                                             |
+| 승·패·무              | "Player defeated {name}!" / "Player lost against {name}!" / "Player battled to a draw against {name}!"                        | `msg_0197` 785·787·789                                                                     |
+| 전적 안내             | "Battle records, such as how many times you had link battles and the results, are recorded on the back of your Trainer Card." | `msg_0583` 0                                                                               |
+| 카드 뒷면             | LINK BATTLES, W, L                                                                                                            | `msg_0727` 9·23·24                                                                         |
 
 "Player"는 원작 문자열의 이름 자리이며 이쪽 트레이너 이름으로 바꾼다. 한국어는 Bulbapedia 4세대 표기와 대조해 확정하고, 원작 한국어판에서 찾지 못한 문장은 기존 앱 문구의 말투(하네스의 UX 문구 규칙이 설치돼 있으면 그 규칙)로 옮긴다.
 
@@ -255,7 +255,7 @@ ADR-0002와 [책임 명세](2026-11-09-client-server-responsibilities.md)는 PvP
 │ [카드] 잉어킹 NOT ENT.│ [카드] 망키    THIRD  │
 │ [카드] …              │ [카드] …             │
 ├──────────────────────────────────────────────┤
-│ 포켓몬을 고르고 결정해 주세요.  [결정] [그만두기] │
+│ 포켓몬을 고르고 결정해 주세요.  [결정] [취소]     │
 └──────────────────────────────────────────────┘
 ```
 
@@ -317,7 +317,10 @@ ADR-0002와 [책임 명세](2026-11-09-client-server-responsibilities.md)는 PvP
 
 ### 확인한 것
 
-- 단위·화면 테스트(같은 Mac TCP 왕복 포함): `PetDomain` 575, `PetPresentation` 708, `DesktopPetWindow` 19, `TokenUsageTracking` 72, `AppUpdates` 24, `GameNotifications` 11개 통과. `make ui-check`·`make macos-audit-en`으로 1~7번 화면을 한국어·영어로 렌더해 넘침을 쟀다. 결과와 명령별 기록은 Task 13 보고에 있다.
+- 단위·화면 테스트(같은 Mac TCP 왕복 포함): `make macos-test`에서 `PetDomain` 575, `PetPresentation` 708, `DesktopPetWindow` 19, `TokenUsageTracking` 72, `AppUpdates` 24, `GameNotifications` 11, `GameSyncClient` 82개가 통과했다. 첫 실행에서 이 브랜치가 바꾸지 않은 `DesktopPetWindow`의 `aRoamingPetHopsBetweenTheFloorAndABottomDock`가 한 번 실패했고, 그 suite만 세 번 다시 돌려 모두 통과했다(부하에 따른 타이밍 흔들림).
+- `make ui-check`: 233개 테스트 통과, PNG 341개. `make macos-audit-en`: 영어 PNG 364개(`link-battle-*` 포함)를 렌더했고 넘침 실패는 없었다(영어 모드에서는 한국어 문구를 그대로 비교하는 단언이 다른 suite와 마찬가지로 어긋난다).
+- `make check`와 `make layout-check`는 `docs/operations/local-save-key.md`(gitignore 대상이라 저장소에 없음)를 가리키는 이 브랜치 이전부터 있던 링크 2개(`2026-11-23-offline-save-and-trade-protection.md`, `2026-11-27-tampered-trade-notice.md`)에서만 실패한다. 나머지 단계(`check-design-tokens.py`, web-build, contract-lint, api-lint, api-test)는 따로 돌려 통과했다.
+- 최종 검토 수정(2026-11-29): 정산 질문을 묻는 상대에게만 보내고, 한쪽만 고르는 턴 도중 교체가 아직 읽지 않은 줄을 지우지 않고, 대전 중 상대의 `cancel`을 무효 안내로 보여 준다. 세션·센터 테스트는 모든 메시지를 JSON으로 왕복한다. 수정 뒤 `PetDomain` 575, `PetPresentation` 712, `LocalTrade` 6개가 통과했다.
 - 현재 계약에 반영: [ADR-0002](../adr/0002-local-game-and-online-services.md)·[책임 명세](2026-11-09-client-server-responsibilities.md)의 서버 없는 예외, [로컬 모험](../domain/local-single-player.md#근처-대전), [조작 가이드](../guides/macos-controls.md), [차이 목록](../design/hgss-interface.md#근처-대전-목록-2026-11-28), [트레이너 카드](2026-11-21-trainer-card.md) 뒷면 칸.
 
 ### 확인하지 못한 것
@@ -329,6 +332,6 @@ ADR-0002와 [책임 명세](2026-11-09-client-server-responsibilities.md)는 PvP
 
 ### 알려진 한계
 
-- **R4:** 최근 대전 ID가 16개 이상 쌓인 쪽은 모르는 대전 ID에도 "기록함"으로 답한다. 그래서 그 뒤에는 한쪽에만 남은 기록이 정산으로 고쳐지지 않고 남을 수 있다(승인된 "밀려난 대전은 기록함" 규칙을 그대로 따른 결과).
+- **R4:** 이쪽이 기록한 근처 대전이 상대별이 아니라 모두 합쳐 16번 이상이 되면, 이쪽은 모르는 대전 ID에도 "기록함"으로 답한다. 그 뒤로는 상대에게만 남은 이쪽과의 기록을 정산으로 고칠 수 없다(승인된 "밀려난 대전은 기록함" 규칙을 그대로 따른 결과, 동작은 바꾸지 않음).
 - **R5:** 양쪽이 동시에 기권하면 두 쪽 모두 패배로 기록한다.
 - 화면 차이 세 가지(목록 줄의 ID를 이름 아래로, 기권 질문을 메시지 상자와 예/아니요 목록 창으로, 라틴 문자로 끝나는 이름의 조사 두 꼴)는 위 각 화면 절과 차이 목록에 적었고 사용자 검토 대상이다.
