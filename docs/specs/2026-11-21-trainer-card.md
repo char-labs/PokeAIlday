@@ -85,7 +85,7 @@ Current contracts: [로컬 모험](../domain/local-single-player.md), [macOS 조
 
 ### 카드 뒷면
 
-`card-back-N`. y9 "배지를 모두 모은 때"(원작 HALL OF FAME DEBUT 자리), y25 "첫 배지를 받은 때", y49 이하 세 칸(TIMES LINKED·LINK BATTLES·LINK TRADES)은 교환 기능이 생길 때 채우고 그 전에는 비워 둔다. 흰 서명 칸(x72–232, y96–160)은 원작처럼 빈 채로 둔다. 안내 문구는 원작 "Touch Card to flip."에 맞춰 "카드를 클릭하면 뒤집혀요."로 한다.
+`card-back-N`. y9 "배지를 모두 모은 때"(원작 HALL OF FAME DEBUT 자리), y25 "첫 배지를 받은 때", y49 이하 세 칸(TIMES LINKED·LINK BATTLES·LINK TRADES) 중 LINK BATTLES(통신 배틀)는 [근처 대전](2026-11-28-local-network-battle.md)의 전체 승/패로 채운다. TIMES LINKED·LINK TRADES는 교환 횟수를 저장하지 않으므로 비워 둔다. 흰 서명 칸(x72–232, y96–160)은 원작처럼 빈 채로 둔다. 안내 문구는 원작 "Touch Card to flip."에 맞춰 "카드를 클릭하면 뒤집혀요."로 한다.
 
 ### 배지 케이스
 
