@@ -128,13 +128,17 @@ def type_icons():
         inks = Counter(v for row in values[4:12] for v in row[1:31] if v != fill).most_common(2)
         ink, shade = sorted((v for v, _ in inks), key=lambda v: -sum(rgb(colors[v])[:3]))
         blank = [[fill if 3 <= y <= 12 else v for v in row] for y, row in enumerate(values)]
-        mask = Image.new('1', (32, 16))
-        draw = ImageDraw.Draw(mask)
-        draw.fontmode = '1'
+        # Centre the drawn ink, not textbbox (whose advance box sat the lettering 1-2 px left).
+        # An odd spare pixel goes left: the drop shadow already weights the right side.
         label = KOREAN_TYPES[name]
-        left, top, right, bottom = draw.textbbox((0, 0), label, font=font)
-        x, y = (31 - (right - left)) // 2 - left, 3 + (9 - (bottom - top)) // 2 - top
-        draw.text((x, y), label, fill=1, font=font)
+        drawn = Image.new('1', (64, 32))
+        draw = ImageDraw.Draw(drawn)
+        draw.fontmode = '1'
+        draw.text((16, 8), label, fill=1, font=font)
+        left, top, right, bottom = drawn.getbbox()
+        x, y = (33 - (right - left)) // 2 - left, 3 + (9 - (bottom - top)) // 2 - top
+        mask = Image.new('1', (32, 16))
+        mask.paste(drawn, (x, y))
         for py in range(16):
             for px in range(32):
                 if mask.getpixel((px, py)):
