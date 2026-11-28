@@ -369,9 +369,11 @@ struct HGSSLinkBattleScreen: View {
         }
     }
 
-    /// The result, then the Trainer Card line once after this save's first record (as on the battle screen).
+    /// The result pages (a forfeit first), then the Trainer Card line once after this save's first record, as on the
+    /// battle screen.
     private func resultLines(_ outcome: LinkBattleOutcome, session: LinkBattleSession) -> [String] {
-        [Self.resultText(outcome, peer: session.peer, me: game.trainer?.name ?? "")]
+        LinkBattlePresentation.resultPages(outcome, peer: session.peer, me: game.trainer?.name ?? "",
+                                           peerForfeited: LinkBattlePresentation.peerForfeited(session))
             + (center.savedFirstRecord ? LinkBattlePresentation.recordNotice : [])
     }
 

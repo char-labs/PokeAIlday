@@ -101,7 +101,8 @@ public final class LinkBattleCenter {
         if !hidden { askAboutUnconfirmedBattle() }
     }
 
-    public func request(_ peer: TradeTrainer, rule: LinkBattleRule, size: LinkBattleSize) {
+    /// `seedHalf` is this side's half of the battle seed; tests fix it, the app draws it.
+    public func request(_ peer: TradeTrainer, rule: LinkBattleRule, size: LinkBattleSize, seedHalf: UInt64 = .random(in: .min ... .max)) {
         let current = game()
         guard isOpen, session == nil, current.linkBattleBlocker == nil, !current.isBlocked(peer.id), versionMatches(peer),
               size.allowsParty(count: current.pokemon.count), let me = current.tradeTrainer, peer.id != me.id else { return }
@@ -110,7 +111,7 @@ public final class LinkBattleCenter {
         asking = nil
         link.disconnect()
         notice = nil
-        let started = LinkBattleSession(requesting: peer, as: me, rule: rule, size: size, appVersion: appVersion)
+        let started = LinkBattleSession(requesting: peer, as: me, rule: rule, size: size, appVersion: appVersion, seedHalf: seedHalf)
         session = started
         link.connect(to: peer)
         if let message = started.requestMessage { link.send(message) }
@@ -118,7 +119,7 @@ public final class LinkBattleCenter {
     }
 
     /// Answers an incoming request. A save that cannot battle now, or a party too small for the size, says no for the player.
-    public func answer(_ accept: Bool) {
+    public func answer(_ accept: Bool, seedHalf: UInt64 = .random(in: .min ... .max)) {
         guard let current = session, current.phase == .incoming else { return }
         let game = game()
         let before = session
@@ -135,7 +136,7 @@ public final class LinkBattleCenter {
             if isHidden { setIdleTimer() }
             return
         }
-        if let me = game.tradeTrainer { send(session?.accept(as: me) ?? []) }
+        if let me = game.tradeTrainer { send(session?.accept(as: me, seedHalf: seedHalf) ?? []) }
         settle(after: before)
     }
 

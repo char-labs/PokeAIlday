@@ -259,16 +259,13 @@ struct LinkBattleScreenTests {
         #expect(lyraView.linkEndingPages == ["Lyra은(는) Gold에게 졌다!"] + expected.dropFirst())
     }
 
-    /// The battle list shows the result when the battle screen did not: Enter reads the Trainer Card line there too
-    /// before going back to the list.
-    @Test func theListReadsTheNoticeAfterTheResult() throws {
-        let (gold, lyra) = LinkBattleCenterTests.pair()
-        _ = try Self.finishedBattle(gold, lyra)
-        try #require(gold.center.savedFirstRecord)
+    /// Opens the battle list on `player`'s finished battle and presses Enter until it closes. Returns how many
+    /// different screens were read before the list came back (nil if it never did).
+    static func readListResult(_ player: LinkBattleCenterTests.Player) throws -> Int? {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        let host = NSHostingView(rootView: HGSSLinkBattleScreen(center: gold.center, game: gold.game, onClose: {})
+        let host = NSHostingView(rootView: HGSSLinkBattleScreen(center: player.center, game: player.game, onClose: {})
             .environment(\.hgssAssetBundle, Bundle(for: PairedBattleLink.self)))
         window.contentView = host
         host.layoutSubtreeIfNeeded()
@@ -281,17 +278,69 @@ struct LinkBattleScreenTests {
         }
         let enter = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
                                                    context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
-        var pages = [try image()]
-        for _ in 0..<2 {
+        var screens: Set<Data> = []
+        for _ in 0..<8 {
+            guard player.center.session != nil else { return screens.count }
+            if let shown = try image() { screens.insert(shown) }
             #expect(GameKeyboardRouter.shared.route(enter, in: window))
             RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-            #expect(gold.center.session != nil)
-            pages.append(try image())
         }
-        #expect(Set(pages.compactMap { $0 }).count == 3)
-        #expect(GameKeyboardRouter.shared.route(enter, in: window))
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-        #expect(gold.center.session == nil)
+        return nil
+    }
+
+    /// The battle list shows the result when the battle screen did not: Enter reads the Trainer Card line there too
+    /// before going back to the list.
+    @Test func theListReadsTheNoticeAfterTheResult() throws {
+        let (gold, lyra) = LinkBattleCenterTests.pair()
+        _ = try Self.finishedBattle(gold, lyra)
+        try #require(gold.center.savedFirstRecord)
+        #expect(try Self.readListResult(gold) == 3)
+    }
+
+    /// A win by the other trainer's forfeit reads "{name} forfeited the match!" first on the list too, as on the
+    /// battle screen (`resultPages`), then the result and the Trainer Card line.
+    @Test func theListReadsAForfeitBeforeTheResult() throws {
+        let (gold, lyra) = try Self.battling()
+        lyra.center.forfeit()
+        PairedBattleLink.flush()
+        let session = try #require(gold.center.session)
+        try #require(session.phase == .finished(.win) && gold.center.savedFirstRecord)
+        #expect(LinkBattlePresentation.endingPages(session, me: "Gold", firstRecord: true).count == 4)
+        #expect(try Self.readListResult(gold) == 4)
+    }
+
+    /// A battle decided on its very first turn, with fixed seeds: a Lv.100 Charizard against a Lv.1 Magikarp.
+    /// Both sides finish, save opposite records, and read the result and the Trainer Card line on the message box.
+    @Test func aBattleDecidedOnTheFirstTurnRecordsAndExplainsOnBothSides() throws {
+        let (gold, lyra) = LinkBattleCenterTests.pair(gold: [("Charizard", 100)], lyra: [("Magikarp", 1)])
+        gold.center.request(lyra.card, rule: .single, size: .free, seedHalf: 0x1234_5678)
+        PairedBattleLink.flush()
+        lyra.center.answer(true, seedHalf: 0x9ABC_DEF0)
+        PairedBattleLink.flush()
+        gold.center.enter(gold.game.pokemon); lyra.center.enter(lyra.game.pokemon)
+        PairedBattleLink.flush()
+        try #require(gold.center.session?.phase == .battling && lyra.center.session?.phase == .battling)
+        gold.center.choose(LinkBattleCenterTests.autoAction(try #require(gold.center.engine)))
+        lyra.center.choose(LinkBattleCenterTests.autoAction(try #require(lyra.center.engine)))
+        PairedBattleLink.flush()
+        #expect(gold.center.session?.phase == .finished(.win) && lyra.center.session?.phase == .finished(.loss))
+        #expect(gold.game.linkBattleRecords[lyra.card.id]?.wins == 1 && lyra.game.linkBattleRecords[gold.card.id]?.losses == 1)
+        let notice = LinkBattlePresentation.recordNotice
+        for (player, result, me) in [(gold, "Gold은(는) Lyra에게 이겼다!", "Gold"), (lyra, "Lyra은(는) Gold에게 졌다!", "Lyra")] {
+            #expect(player.center.savedFirstRecord)
+            let session = try #require(player.center.session)
+            let pages = LinkBattlePresentation.endingPages(session, me: me, firstRecord: player.center.savedFirstRecord)
+            #expect(pages == [result] + notice)
+            let view = PetView(tokenUsageStore: FakeLinkStore(game: player.game, center: player.center))
+            #expect(view.linkEndingPages == pages && view.linkBattleMessage == result)
+            var playback = LinkBattlePlayback()
+            var shown: [String?] = []
+            for _ in pages {
+                shown.append(LinkBattlePresentation.message(session, playback: playback, me: me, firstRecord: player.center.savedFirstRecord))
+                _ = playback.advance(endingPages: pages.count)
+            }
+            #expect(shown == pages)
+        }
     }
 
     @Test func theSecondRecordedBattleShowsOnlyTheResult() throws {
