@@ -68,6 +68,7 @@ xcodebuild \
 APP="$DERIVED_DATA/Build/Products/$CONFIGURATION/PokeAIlday.app"
 if [[ "$CONFIGURATION" == Release ]]; then
   python3 "$REPOSITORY_ROOT/scripts/release_analytics.py" "$APP"
+  test ! -e "$APP/Contents/Resources/AppIcon-Debug.icns"
 fi
 codesign --verify --deep --strict "$APP"
 test -f "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle"

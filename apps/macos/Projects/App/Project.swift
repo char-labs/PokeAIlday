@@ -17,7 +17,7 @@ let project = Project(
                 "CFBundleVersion": .string("$(CURRENT_PROJECT_VERSION)"),
                 "CFBundleShortVersionString": .string("$(MARKETING_VERSION)"),
                 "CFBundleDisplayName": .string("$(POKEAILDAY_DISPLAY_NAME)"),
-                "CFBundleIconFile": .string("AppIcon"),
+                "CFBundleIconFile": .string("$(POKEAILDAY_APP_ICON)"),
                 "PokeAIldayUpdatesEnabled": .string("$(POKEAILDAY_UPDATES_ENABLED)"),
                 "PokeAIldayUpdateArtifactHosts": .string("$(POKEAILDAY_UPDATE_ARTIFACT_HOSTS)"),
                 // Some networks block pokeailday.com; the same feed files are served here too.
@@ -73,10 +73,14 @@ let project = Project(
                 .debug(name: .debug, settings: ["POKEAILDAY_MIXPANEL_TOKEN": "$(POKEAILDAY_MIXPANEL_TOKEN_DEBUG)",
                                                 "PRODUCT_BUNDLE_IDENTIFIER": "com.pokeailday.macos.debug",
                                                 "POKEAILDAY_UPDATES_ENABLED": "NO",
-                                                "POKEAILDAY_DISPLAY_NAME": "PokeAIlday Debug"],
+                                                "POKEAILDAY_DISPLAY_NAME": "PokeAIlday Debug",
+                                                "POKEAILDAY_APP_ICON": "AppIcon-Debug"],
                        xcconfig: "Config/Analytics.xcconfig"),
                 .release(name: .release, settings: ["POKEAILDAY_MIXPANEL_TOKEN": "$(POKEAILDAY_MIXPANEL_TOKEN_RELEASE)",
-                                                    "POKEAILDAY_DISPLAY_NAME": "PokeAIlday"],
+                                                    "POKEAILDAY_DISPLAY_NAME": "PokeAIlday",
+                                                    "POKEAILDAY_APP_ICON": "AppIcon",
+                                                    // Release ships only its own icon.
+                                                    "EXCLUDED_SOURCE_FILE_NAMES": "AppIcon-Debug.icns"],
                          xcconfig: "Config/Analytics.xcconfig")
             ])
         ),

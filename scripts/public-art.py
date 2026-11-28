@@ -207,5 +207,6 @@ def generate(root):
         png = icon.png(scale)
         elements.append(kind + struct.pack(">I", len(png) + 8) + png)
     body = b"".join(elements)
-    write(root, f"{mac}AppIcon.icns", b"icns" + struct.pack(">I", len(body) + 8) + body)
+    for name in ("AppIcon", "AppIcon-Debug"):
+        write(root, f"{mac}{name}.icns", b"icns" + struct.pack(">I", len(body) + 8) + body)
     write(root, "docs/design/assets/app-icon/pixel-pokeball-v1.png", icon.png(8))
