@@ -1,18 +1,18 @@
 {
-  "version": "0.2.14",
-  "build": 36,
+  "version": "0.3.0",
+  "build": 37,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "하트비늘로 잊은 기술을 떠올리고, 가방에서 기술머신을 써서 기술을 가르칠 수 있어요. 야생에서 전설·희귀 포켓몬을 만날 수 있고, 포켓몬을 잡으면 경험치를 받아요. 펫이 화면 아래 Dock 위를 걸어 다니고, Dock 끝에서는 점프해서 오르내려요.",
-    "en": "You can now remember forgotten moves with a Heart Scale and teach moves by using TMs from the Bag. Legendary and rare Pokémon can now appear in the wild, and catching a Pokémon gives Exp. Points. Your pet now walks along a Dock at the bottom of the screen and hops on and off at its ends."
+    "ko": "근처 Mac의 트레이너와 원작 배틀 화면으로 대전할 수 있어요. 대전하려면 두 Mac 모두 업데이트해 주세요. 관장에게 도전하기 전에 한 번 더 묻고, 진화하면 새 기술을 바로 배울 수 있어요. 가방과 상점의 도구가 원작 아이콘으로 보이고, AI가 작업하는 동안 펫이 더 정확하게 움직여요.",
+    "en": "Battle a nearby trainer on another Mac on the original battle screen. Both Macs need this update to battle. You're asked once more before a Gym challenge, and an evolved Pokémon can learn its new move right away. Bag and shop items use their original icons, and the pet follows your AI work more reliably."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.2.14/pokeAIlday.dmg",
-    "bytes": 26685253,
-    "sha256": "299a67dfb88ab46a37f16633c6b0c9280c27090ee7e298e97d036f866b04d27c",
-    "edSignature": "4jspIHEK7OLJh+DEBTbQh+EjS+9Uv01cMNQNefGJrGb/qPEJyzBi9doIORHcQqmxbQlcbFJIJUBj3464zrT4Cg=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.0/pokeAIlday.dmg",
+    "bytes": 28189496,
+    "sha256": "bdac02eae2f6c48b738e978baf9e6717926cf121274e8672b6e05dd772439a7f",
+    "edSignature": "bdYaKBsX9OWRoGQhDnP7pLoKEf2HPrm9SZLEfEkldEZiRVO3HeeE0C8D85n3rnk3sOvG+We43XSzcZ2HvjrqAw=="
   }
 }

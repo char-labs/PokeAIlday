@@ -118,3 +118,14 @@ Finder에서 배경 파일을 별도 아이콘으로 표시해 가로 스크롤�
 | 공개 DMG                               | `PokeAIlday-downloads` v0.2.14에서 다시 받은 DMG의 SHA-256이 위 값과 같다.                                                                 |
 | 웹 배포                                | `make web-deploy` 직후 CDN이 아직 0.2.13을 돌려줘 비교에 실패했다. 잠시 뒤 두 도메인의 `latest.json`·`appcast.xml`이 저장소 파일과 같았고 vercel.app 루트는 200이다. |
 | 0.2.13 → 0.2.14 Sparkle 앱 내 업데이트 | 수행하지 않았다. 사용자가 DMG 빌드 뒤 배포까지 진행하도록 요청했다.                                                                         |
+
+## 0.3.0(build 37) 배포 기록
+
+2026-11-29. `9239603`(준비 커밋)에서 작업 트리가 깨끗한 저장소로 빌드했다. 0.2.14 이후 사용자에게 보이는 변경은 근처 대전(`feat(macos): find, challenge and answer nearby trainers for battle` 외), 관장 도전 확인(`feat(macos): ask before a gym challenge …`), 진화 화면의 새 기술 배우기, 가방·상점 원작 도구 아이콘, 작업 감지 개선(Orca 프로필 권한 대기, 백그라운드 Bash, 이미지를 붙인 프롬프트: `1254df6`)과 노치 화면 전체화면 바닥(`11e8ad8`)이다. 근처 대전은 같은 Mac의 두 앱으로만 확인했고, 사용자가 Mac 두 대 확인 전에 배포하기로 결정했다. 배포한 DMG는 SHA-256 `bdac02eae2f6c48b738e978baf9e6717926cf121274e8672b6e05dd772439a7f`, 28,189,496바이트, Developer ID 서명·공증(`spctl`: Notarized Developer ID)이다.
+
+| 경로                                   | 관찰 결과                                                                                                                                       |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 자동 테스트                            | TokenUsageTracking 77, DesktopPetWindow 28, PetDomain `LocalizationTests`·`AppVersionNoticeTests` 18 통과. 같은 날 앞선 macOS 전체 실행은 733 통과. |
+| 릴리스 쌍 검증                         | `make macos-release-verify STYLED_DMG=1`이 0.2.14(36)에서 후보(37)로 PASS. 후보 번들의 `PokeAIldayUpdatesEnabled`는 YES다.                       |
+| 비공개 자산                            | 후보 번들의 macOS 자산 3,766개가 `private-assets`와 같다.                                                                                        |
+| 0.2.14 → 0.3.0 Sparkle 앱 내 업데이트 | 수행하지 않았다. 사용자가 검증 뒤 바로 배포하도록 요청했다.                                                                                      |
