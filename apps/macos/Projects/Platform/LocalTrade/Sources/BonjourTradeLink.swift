@@ -49,7 +49,7 @@ public final class BonjourLink<Message: Codable & Sendable> {
         listener.stateUpdateHandler = { [weak self] state in
             Task { @MainActor in
                 guard let self, self.listener === listener else { return }
-                if case .failed = state { self.onStatus?(.unavailable) }
+                if let status = Self.listenerStatus(for: state) { self.onStatus?(status) }
             }
         }
         if advertises {
@@ -116,7 +116,17 @@ public final class BonjourLink<Message: Codable & Sendable> {
         return parameters
     }
 
-    /// Browsing reports a refused local network permission as a DNS-SD policy error.
+    /// Advertising meets a refused permission as the browser does. A listener only waiting for a network leaves the
+    /// status alone; nil means no change.
+    static func listenerStatus(for state: NWListener.State) -> TradeLinkStatus? {
+        switch state {
+        case .failed(let error): status(for: error)
+        case .waiting(let error): status(for: error) == .permissionDenied ? .permissionDenied : nil
+        default: nil
+        }
+    }
+
+    /// Bonjour reports a refused local network permission as a DNS-SD policy error (TN3179).
     static func status(for error: NWError) -> TradeLinkStatus {
         if case .dns(let code) = error, code == DNSServiceErrorType(kDNSServiceErr_PolicyDenied) { return .permissionDenied }
         return .unavailable

@@ -1,3 +1,4 @@
+import dnssd
 import Foundation
 import Network
 import PetDomain
@@ -118,6 +119,18 @@ struct BonjourTradeLinkTests {
         #expect(try await waitUntil { heard == 1 })
         guest.disconnect()
         #expect(try await waitUntil { hostDropped })
+    }
+
+    /// A refused local network permission reaches Bonjour as a DNS-SD policy error (TN3179), whether the listener
+    /// advertising this trainer or the browser looking for others hits it first.
+    @Test func refusedLocalNetworkPermissionIsReportedAsPermission() {
+        let denied = NWError.dns(DNSServiceErrorType(kDNSServiceErr_PolicyDenied))
+        #expect(BonjourTradeLink.status(for: denied) == .permissionDenied)
+        #expect(BonjourTradeLink.listenerStatus(for: .waiting(denied)) == .permissionDenied)
+        #expect(BonjourTradeLink.listenerStatus(for: .failed(denied)) == .permissionDenied)
+        #expect(BonjourTradeLink.listenerStatus(for: .failed(.posix(.ENETDOWN))) == .unavailable)
+        #expect(BonjourTradeLink.listenerStatus(for: .waiting(.posix(.ENETDOWN))) == nil)
+        #expect(BonjourTradeLink.listenerStatus(for: .ready) == nil)
     }
 
     /// Names and looks in a Bonjour record come from another Mac and are cleaned like a typed name.
