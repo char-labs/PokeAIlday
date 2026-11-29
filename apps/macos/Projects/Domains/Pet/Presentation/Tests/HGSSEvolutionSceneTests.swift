@@ -209,8 +209,10 @@ private struct EvolutionLearningHostView: View {
     let messages: HGSSEvolutionScene.Messages
     let startTick: Int
     var body: some View {
+        // Pure sRGB red: the system `Color.red` is a different shade on each macOS (macOS 27: 0.82, 0.36, 0.27).
         HGSSEvolutionScreen(sourceName: "Charmander", targetName: "Charmeleon", messages: messages,
                             confirmSignal: host.confirm, cancelSignal: 0, onCommit: {}, onFinish: { host.finished = $0 },
-                            learning: host.learning ? AnyView(Color.red.frame(width: 512, height: 384)) : nil, startTick: startTick)
+                            learning: host.learning ? AnyView(Color(red: 1, green: 0, blue: 0).frame(width: 512, height: 384)) : nil,
+                            startTick: startTick)
     }
 }
