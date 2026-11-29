@@ -188,6 +188,15 @@ struct BonjourTradeLinkTests {
         #expect(BonjourTradeLink.listenerStatus(for: .ready) == nil)
     }
 
+    /// mDNSResponder refuses a service type it does not find in the app's `NSBonjourServices` with NoAuth (seen in
+    /// real-app QA, 2026-11-29): the app is kept off the local network, not missing Wi‑Fi.
+    @Test func aNoAuthRefusalIsReportedAsPermission() {
+        let noAuth = NWError.dns(DNSServiceErrorType(kDNSServiceErr_NoAuth))
+        #expect(BonjourTradeLink.status(for: noAuth) == .permissionDenied)
+        #expect(BonjourTradeLink.listenerStatus(for: .waiting(noAuth)) == .permissionDenied)
+        #expect(BonjourTradeLink.listenerStatus(for: .failed(noAuth)) == .permissionDenied)
+    }
+
     /// Names and looks in a Bonjour record come from another Mac and are cleaned like a typed name.
     @Test func advertisedTrainersAreRebuiltFromUntrustedRecords() throws {
         let id = UUID()

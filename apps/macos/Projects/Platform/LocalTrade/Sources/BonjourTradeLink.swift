@@ -129,9 +129,13 @@ public final class BonjourLink<Message: Codable & Sendable> {
         }
     }
 
-    /// Bonjour reports a refused local network permission as a DNS-SD policy error (TN3179).
+    /// Bonjour reports a refused local network permission as a DNS-SD policy error (TN3179). NoAuth is mDNSResponder
+    /// not letting the app use the service type: the app record it checks lacks it in `NSBonjourServices` (in QA,
+    /// 2026-11-29, an older Debug build with the same bundle ID). Either way the app is kept off the local network,
+    /// so neither is a Wi‑Fi problem.
     static func status(for error: NWError) -> TradeLinkStatus {
-        if case .dns(let code) = error, code == DNSServiceErrorType(kDNSServiceErr_PolicyDenied) { return .permissionDenied }
+        let refusals = [kDNSServiceErr_PolicyDenied, kDNSServiceErr_NoAuth].map { DNSServiceErrorType($0) }
+        if case .dns(let code) = error, refusals.contains(code) { return .permissionDenied }
         return .unavailable
     }
 
