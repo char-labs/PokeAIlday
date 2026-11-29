@@ -139,4 +139,42 @@ struct LinkBattleViewpointTests {
         #expect(L10n.t("{name|은/는} {pokemon|을/를} 불러들였다!", in: .english, ["name": "Lyra", "pokemon": "Charmander"])
                 == "Lyra withdrew\nCharmander!")
     }
+
+    /// msg_0197 974 "{name} sent out {pokemon}!": the other trainer's send-out names them after a switch (990, then 974)
+    /// and after a faint, on both apps; this side's own send-out stays "{pokemon}, 나와라!".
+    @Test func theOtherTrainerSendsOutByName() throws {
+        try L10n.with(.korean) {
+            let requester = [try pet("Bulbasaur", moves: [tackle]), try pet("Pikachu", moves: [tackle])]
+            let accepter = [try pet("Charmander", moves: [tackle]), try pet("Squirtle", moves: [tackle])]
+            let pikachu = PokemonDisplayName.name(of: requester[1]), squirtle = PokemonDisplayName.name(of: accepter[1])
+            func sendOuts(_ link: inout LinkBattleEngine, _ requesterAction: BattleLinkAction, _ accepterAction: BattleLinkAction) -> [String] {
+                _ = link.apply(requesterAction, from: .requester)
+                let steps = link.apply(accepterAction, from: .accepter) ?? []
+                return steps.filter { $0.pokemonTransition?.kind == .sendOut }.map(\.message)
+            }
+            // Both switch at the start of a turn.
+            for (viewer, foe, mine, theirs) in [(LinkBattleSide.requester, "Lyra", pikachu, squirtle), (.accepter, "Gold", squirtle, pikachu)] {
+                var link = LinkBattleEngine(context: context, requesterParty: requester, accepterParty: accepter,
+                                            seed: 0xC0FFEE, viewer: viewer, opponentName: foe)
+                let lines = sendOuts(&link, .switchTo(requester[1].id), .switchTo(accepter[1].id))
+                #expect(lines.contains("\(foe)이(가) \(theirs)를 내보냈다!"))
+                #expect(lines.contains("\(mine), 나와라!"))
+            }
+            // The foe's lead faints and it sends out its last Pokémon.
+            let strong = [try pet("Mewtwo", moves: [tackle], level: 100)]
+            let weak = [try pet("Caterpie", moves: [splash], level: 2, hp: 1), try pet("Weedle", moves: [splash], level: 2)]
+            let weedle = PokemonDisplayName.name(of: weak[1])
+            var gold = LinkBattleEngine(context: context, requesterParty: strong, accepterParty: weak,
+                                        seed: 0xC0FFEE, viewer: .requester, opponentName: "Lyra")
+            _ = sendOuts(&gold, .move(slot: 0), .move(slot: 0))
+            #expect(gold.awaiting == [.accepter])
+            #expect(L10n.with(.korean) { gold.apply(.replacement(weak[1].id), from: .accepter) }?.map(\.message).contains("Lyra이(가) \(weedle)를 내보냈다!") == true)
+            // On the accepter's app the requester's replacement names Gold.
+            var lyra = LinkBattleEngine(context: context, requesterParty: weak, accepterParty: strong,
+                                        seed: 0xC0FFEE, viewer: .accepter, opponentName: "Gold")
+            _ = sendOuts(&lyra, .move(slot: 0), .move(slot: 0))
+            #expect(lyra.awaiting == [.requester])
+            #expect(L10n.with(.korean) { lyra.apply(.replacement(weak[1].id), from: .requester) }?.map(\.message).contains("Gold이(가) \(weedle)를 내보냈다!") == true)
+        }
+    }
 }

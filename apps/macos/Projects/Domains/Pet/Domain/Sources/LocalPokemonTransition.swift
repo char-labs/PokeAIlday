@@ -11,11 +11,15 @@ public struct LocalPokemonTransition: Equatable, Sendable {
         self.ball = ball
     }
 
-    /// "{pokemon}, 나와라!" for the viewer's own side, "{pokemon|이/가} 나왔다!" for the foe's.
+    /// "{pokemon}, 나와라!" for the viewer's own side, "{pokemon|이/가} 나왔다!" for the foe's; in a nearby battle the
+    /// other trainer's send-out names them (msg_0197 974), after a switch and after a faint alike.
     static func sendOutMessage(_ pokemon: GamePokemon, isPlayer: Bool) -> String {
         let name = PokemonDisplayName.name(of: pokemon)
-        return isPlayer != LinkBattleViewpoint.mirrored
-            ? L10n.t("{pokemon}, 나와라!", ["pokemon": name]) : L10n.t("{pokemon|이/가} 나왔다!", ["pokemon": name])
+        if isPlayer != LinkBattleViewpoint.mirrored { return L10n.t("{pokemon}, 나와라!", ["pokemon": name]) }
+        if let foe = LinkBattleViewpoint.foeName {
+            return L10n.t("{name|이/가} {pokemon|을/를} 내보냈다!", names: ["name"], ["name": foe, "pokemon": name])
+        }
+        return L10n.t("{pokemon|이/가} 나왔다!", ["pokemon": name])
     }
 
     /// "잘했어! {pokemon}, 돌아와!"; in a nearby battle the other trainer's recall names them (msg_0197 990).

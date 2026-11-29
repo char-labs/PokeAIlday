@@ -24,7 +24,8 @@ public enum LinkBattleSide: String, Codable, Sendable { case requester, accepter
 /// Nothing that changes state or draws random numbers may read it, so both apps stay identical.
 public enum LinkBattleViewpoint {
     @TaskLocal public static var mirrored = false
-    /// The viewer's opponent while a nearby battle writes its text, for "{name} withdrew {pokemon}!" (msg_0197 990).
+    /// The viewer's opponent while a nearby battle writes its text, for "{name} withdrew {pokemon}!" (msg_0197 990)
+    /// and "{name} sent out {pokemon}!" (974).
     @TaskLocal public static var foeName: String?
 }
 
