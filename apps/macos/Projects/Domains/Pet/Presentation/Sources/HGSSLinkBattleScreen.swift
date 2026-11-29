@@ -39,7 +39,12 @@ struct HGSSLinkBattleScreen: View {
         if case .size = picking {
             _cursor = State(initialValue: [LinkBattleSize.three, .six, .free].firstIndex { $0.allowsParty(count: game.pokemon.count) } ?? 0)
         }
+        if center.session?.phase == .incoming { _cursor = State(initialValue: Self.incomingCursor) }
     }
+
+    /// An incoming question starts on No, as the forfeit question does: it can replace a window the player was
+    /// pressing Enter in.
+    static let incomingCursor = 1
 
     private var session: LinkBattleSession? { center.session }
 
@@ -54,7 +59,9 @@ struct HGSSLinkBattleScreen: View {
         .onAppear { center.open() }
         // The battle itself moves to the battle screen; leaving that asks to forfeit there.
         .onDisappear { if isPanelVisible(), center.engine == nil { center.close() } }
-        .onChange(of: session?.phase) { _, _ in cursor = 0; picking = nil; pages = []; resultPage = 0 }
+        .onChange(of: session?.phase) { _, phase in
+            cursor = phase == .incoming ? Self.incomingCursor : 0; picking = nil; pages = []; resultPage = 0
+        }
         .gameKeyboard(priority: 20, handle: handle)
     }
 

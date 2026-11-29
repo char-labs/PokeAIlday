@@ -288,6 +288,54 @@ struct LinkBattleScreenTests {
         return nil
     }
 
+    /// A request that arrives while this side's rule window is open must not take the Enter meant for the window:
+    /// the question starts on No, as the forfeit question does, both when it replaces a window and when the screen
+    /// opens on it.
+    @Test func anIncomingQuestionStartsOnNo() throws {
+        let (gold, lyra) = LinkBattleCenterTests.pair()
+        func onScreen(_ test: (NSWindow) throws -> Void) throws {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            let host = NSHostingView(rootView: HGSSLinkBattleScreen(center: gold.center, game: gold.game, onClose: {})
+                .environment(\.hgssAssetBundle, Bundle(for: PairedBattleLink.self)))
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            try test(window)
+        }
+        func enter(_ window: NSWindow) throws {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                                                       context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+            #expect(GameKeyboardRouter.shared.route(event, in: window))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        func lyraAsks() {
+            lyra.center.request(gold.card, rule: .single, size: .free)
+            PairedBattleLink.flush()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        }
+        func declined() -> Bool {
+            PairedBattleLink.flush()
+            defer { lyra.center.dismissEnding() }
+            return gold.center.session == nil && lyra.center.session?.phase == .ended(.declined) && lyra.center.session?.declineReason == .refused
+        }
+        try onScreen { window in
+            // Lyra's row, then Single Battle: the size window is open when her request comes in.
+            try enter(window); try enter(window)
+            lyraAsks()
+            try #require(gold.center.session?.phase == .incoming)
+            try enter(window)
+            #expect(declined())
+        }
+        lyraAsks()
+        try #require(gold.center.session?.phase == .incoming)
+        try onScreen { window in
+            try enter(window)
+            #expect(declined())
+        }
+    }
+
     /// The battle list shows the result when the battle screen did not: Enter reads the Trainer Card line there too
     /// before going back to the list.
     @Test func theListReadsTheNoticeAfterTheResult() throws {
