@@ -757,20 +757,27 @@ enum DockFoothold {
                       width: shelf.width, height: min(height, shelf.height))
     }
 
-    /// Another app's window covers the whole screen, menu bar included: only a full-screen window does that.
+    /// Another app's window covers the whole screen, menu bar included (beside a camera housing, everything below it):
+    /// only a full-screen window does that.
     static func isFullScreenSpace(on screen: NSScreen) -> Bool {
         guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
                 as? [[String: Any]], let top = NSScreen.screens.first?.frame.maxY else { return false }
         let ownPID = ProcessInfo.processInfo.processIdentifier
-        // Window bounds are in display coordinates with the origin at the primary screen's top left.
-        let full = CGRect(x: screen.frame.minX, y: top - screen.frame.maxY, width: screen.frame.width, height: screen.frame.height)
         return windows.contains { entry in
             guard entry[kCGWindowLayer as String] as? Int == 0,
                   entry[kCGWindowOwnerPID as String] as? Int32 != ownPID,
                   let dictionary = entry[kCGWindowBounds as String] as? [String: CGFloat],
                   let bounds = CGRect(dictionaryRepresentation: dictionary as CFDictionary) else { return false }
-            return bounds.insetBy(dx: -1, dy: -1).contains(full)
+            return coversScreen(bounds, screen: screen.frame, primaryTop: top, cameraHousing: screen.safeAreaInsets.top)
         }
+    }
+
+    /// Whether window `bounds` (display coordinates, origin at the primary screen's top left) cover `screen`. A
+    /// full-screen window on a display with a camera housing starts below the housing, so that strip is not required.
+    static func coversScreen(_ bounds: CGRect, screen: CGRect, primaryTop: CGFloat, cameraHousing: CGFloat) -> Bool {
+        let full = CGRect(x: screen.minX, y: primaryTop - screen.maxY + cameraHousing,
+                          width: screen.width, height: screen.height - cameraHousing)
+        return bounds.insetBy(dx: -1, dy: -1).contains(full)
     }
 
     static func size(tileSize: CGFloat, tiles: Int, separators: Int, maximum: CGFloat) -> CGSize {

@@ -633,6 +633,21 @@ extension FloatingPetPanelTests {
         }
     }
 
+    /// 2026-11-29 report: on a MacBook display with a camera housing a full-screen window starts below it, so it never
+    /// covered the whole screen and the pet kept the hidden Dock's inset. Values measured on a 1512×982 built-in display
+    /// below a 2048×1152 primary display (safe area top 32 pt).
+    @Test func aFullScreenWindowBelowTheCameraHousingCountsAsFullScreen() {
+        let builtIn = CGRect(x: 0, y: -982, width: 1512, height: 982)
+        let fullScreen = CGRect(x: 0, y: 1185, width: 1512, height: 949)
+        #expect(DockFoothold.coversScreen(fullScreen, screen: builtIn, primaryTop: 1152, cameraHousing: 32))
+        // A zoomed window stops at the Dock; a screen without a housing still needs its whole height covered.
+        #expect(!DockFoothold.coversScreen(CGRect(x: 0, y: 1185, width: 1512, height: 896), screen: builtIn, primaryTop: 1152,
+                                           cameraHousing: 32))
+        #expect(!DockFoothold.coversScreen(fullScreen, screen: builtIn, primaryTop: 1152, cameraHousing: 0))
+        #expect(DockFoothold.coversScreen(CGRect(x: 0, y: 1152, width: 1512, height: 982), screen: builtIn, primaryTop: 1152,
+                                          cameraHousing: 0))
+    }
+
     /// 2026-11-28 report: in a full-screen app's Space the pet stood on a Dock that isn't there. A full-screen Space has
     /// no Dock, so the pet goes down to the screen's bottom; back in a Space with the Dock, it stands on the Dock again.
     @Test func switchingToAFullScreenSpaceDropsThePetOffTheDockAndBackOnIt() throws {
