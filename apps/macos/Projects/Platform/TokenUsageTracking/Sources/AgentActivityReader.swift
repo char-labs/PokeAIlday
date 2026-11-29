@@ -13,6 +13,9 @@ final class AgentActivityReader {
     private static let toolCallLimit: TimeInterval = 11 * 60
     private static let finalUsageGrace: TimeInterval = 5
     private static let maximumRead = 512 * 1024
+    /// A row longer than one read (a prompt with pasted images) is still read whole up to this size, so the turn it
+    /// starts is seen; a longer row is skipped.
+    private static let maximumRow = 64 * 1024 * 1024
     private static let codexEventMarker = Data("\"event_msg\"".utf8)
     private static let codexCallMarker = Data("\"function_call".utf8)
     private static let codexCustomCallMarker = Data("\"custom_tool_call".utf8)
@@ -334,8 +337,7 @@ final class AgentActivityReader {
             }
             start = data.index(after: newline)
         }
-        while let newline = data.nextLineFeed(from: start) {
-            let line = data[start..<newline]
+        func record(_ line: Data) {
             autoreleasepool {
                 switch provider {
                 case .codex:
@@ -351,7 +353,16 @@ final class AgentActivityReader {
                     }
                 }
             }
+        }
+        while let newline = data.nextLineFeed(from: start) {
+            record(data[start..<newline])
             start = data.index(after: newline)
+        }
+        // One row fills the whole read: read it to its end if it is complete and not too long.
+        var wholeRow: Data?
+        if start == data.startIndex, session.hasUnreadBytes {
+            wholeRow = Self.row(in: handle, from: UInt64(offset), size: size)
+            wholeRow.map(record)
         }
         session.completed = session.completed.filter { now.timeIntervalSince($0.value) <= Self.finalUsageGrace }
         session.pendingTools = session.pendingTools.filter { now.timeIntervalSince($0.value) < Self.toolCallLimit }
@@ -365,12 +376,18 @@ final class AgentActivityReader {
                 || !session.pendingTools.isEmpty || !session.awaitingUser.isEmpty
                 || (provider == .claude && $0.key == Self.foregroundTurn) || !session.backgroundCommands.isEmpty
         }
-        if start == data.startIndex, count == Self.maximumRead {
-            // Skip an oversized JSONL row in chunks without losing the preceding turn.
+        if let wholeRow {
+            session.offset += wholeRow.count + 1
+            session.hasUnreadBytes = session.offset < size
+        } else if start == data.startIndex, session.hasUnreadBytes, size - offset > Self.maximumRow {
+            // Skip an oversized JSONL row in chunks without losing the preceding turn. A shorter row without its line
+            // feed yet is still being written: read it again on the next poll.
             session.offset += count
             session.discardingLine = true
         } else {
             session.offset += start
+            // An unfinished long row is read again once the file changes, not on every poll.
+            if start == data.startIndex, session.hasUnreadBytes { session.hasUnreadBytes = false }
         }
         return session
     }
@@ -530,6 +547,21 @@ final class AgentActivityReader {
         let active = session.turns.filter { $0.key != Self.resumedTurn }.values.filter { date >= $0 && date.timeIntervalSince($0) < usageWindow }
         if !active.isEmpty { return active.count == 1 }
         return session.completed.values.filter { date >= $0 && date.timeIntervalSince($0) <= Self.finalUsageGrace }.count == 1
+    }
+
+    /// The row starting at `offset`, without its line feed, or nil when it is unfinished or longer than `maximumRow`.
+    private static func row(in handle: FileHandle, from offset: UInt64, size: Int) -> Data? {
+        guard (try? handle.seek(toOffset: offset)) != nil else { return nil }
+        var row = Data()
+        while row.count <= maximumRow, Int(offset) + row.count < size {
+            guard let chunk = try? handle.read(upToCount: maximumRead), !chunk.isEmpty else { return nil }
+            if let newline = chunk.firstIndex(of: 0x0A) {
+                row.append(chunk[chunk.startIndex..<newline])
+                return row.count <= maximumRow ? row : nil
+            }
+            row.append(chunk)
+        }
+        return nil
     }
 
     private static let claudeRowMarkers = ["user", "assistant", "system", "api-request"].map {
