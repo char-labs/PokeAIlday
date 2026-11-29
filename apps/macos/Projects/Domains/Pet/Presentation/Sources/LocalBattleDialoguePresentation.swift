@@ -15,6 +15,14 @@ enum LocalBattleDialoguePresentation {
         pet.hp == 0 && !unseenFaints(in: steps).contains(pet.id)
     }
 
+    /// The Pokémon the desktop pet shows. A defeat is saved healed with the lead restored before its pages play, so
+    /// until the recovery page is on screen the pet stays the Pokémon on the battle page (fainted on its faint page).
+    static func desktopPokemon(_ active: GamePokemon?, in steps: [LocalBattleStep]) -> GamePokemon? {
+        guard let page = steps.first, page.defeatStage != .recovered,
+              steps.contains(where: { $0.defeatStage == .recovered }) else { return active }
+        return page.player
+    }
+
     static func unseenFaints(in steps: [LocalBattleStep]) -> Set<UUID> {
         Set(steps.dropFirst().compactMap { page -> UUID? in
             guard let side = page.faintedSideIsPlayer else { return nil }

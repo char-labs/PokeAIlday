@@ -37,6 +37,27 @@ struct LocalBattleDialoguePresentationTests {
         #expect(LocalBattleDialoguePresentation.showsFainted(player, in: []))
         #expect(!LocalBattleDialoguePresentation.showsFainted(foe, in: []))
     }
+    /// Report 2026-11-29 (release app): a defeat heals the party and restores the lead when it is saved, so the desktop
+    /// pet showed the healthy lead while the battle still read "송이부기는 쓰러졌다!". It now follows the battle until
+    /// the "체력이 모두 회복되었다!" page is on screen.
+    @Test func defeatKeepsTheDesktopPetOnTheBattleUntilTheRecoveryPage() {
+        var fainted = GamePokemon(species: "Ivysaur"); fainted.hp = 0
+        let lead = GamePokemon(species: "Gengar")
+        let foe = GamePokemon(species: "Alakazam")
+        let faint = LocalBattleStep(player: fainted, opponent: foe, message: "송이부기는 쓰러졌다!", faintedSideIsPlayer: true)
+        let blackout = LocalBattleStep(player: fainted, opponent: foe, message: "눈앞이 깜깜해졌다!", defeatStage: .blackout)
+        let recovered = LocalBattleStep(player: lead, opponent: foe, message: "포켓몬의 체력이\n모두 회복되었다!", defeatStage: .recovered)
+        let shown = LocalBattleDialoguePresentation.desktopPokemon(lead, in: [faint, blackout, recovered])
+        #expect(shown?.id == fainted.id && shown?.hp == 0)
+        #expect(LocalBattleDialoguePresentation.showsFainted(fainted, in: [faint, blackout, recovered]))
+        #expect(LocalBattleDialoguePresentation.desktopPokemon(lead, in: [blackout, recovered])?.id == fainted.id)
+        #expect(LocalBattleDialoguePresentation.desktopPokemon(lead, in: [recovered])?.id == lead.id)
+        #expect(LocalBattleDialoguePresentation.desktopPokemon(lead, in: [])?.id == lead.id)
+        // Other battle dialogue keeps showing the saved active Pokémon as before.
+        let attack = LocalBattleStep(player: fainted, opponent: foe, message: "후딘의 사이코키네시스!")
+        #expect(LocalBattleDialoguePresentation.desktopPokemon(lead, in: [attack])?.id == lead.id)
+    }
+
     @Test func experienceIsHeldUntilItsPageIsOnScreen() {
         let player = GamePokemon(species: "Pidgeotto")
         let foe = GamePokemon(species: "Koffing")

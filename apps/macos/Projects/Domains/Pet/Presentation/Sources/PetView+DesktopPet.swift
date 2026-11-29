@@ -3,12 +3,15 @@ import PetDomain
 import SwiftUI
 
 extension PetView {
+    /// The saved active Pokémon, except during a defeat's pages (`LocalBattleDialoguePresentation.desktopPokemon`).
+    var desktopPokemon: GamePokemon? { LocalBattleDialoguePresentation.desktopPokemon(store.game.active, in: battleSteps) }
+
     var petSurface: some View {
         let hasPokemon = store.game.active != nil
         let surface = PetSurfaceMetrics.size(hasPokemon: hasPokemon, mini: usesMiniPet)
         let scaled = PetSurfaceMetrics.size(hasPokemon: hasPokemon, scale: petScale, mini: usesMiniPet)
         return ZStack(alignment: .center) {
-            if let pet = store.game.active {
+            if let pet = desktopPokemon {
                 desktopPet(pet, zoom: scaled.width / surface.width)
             } else {
                 StarterInvitationView()
@@ -84,7 +87,7 @@ extension PetView {
     }
 
     private var petAccessibilityLabel: String {
-        guard let pet = store.game.active else { return L10n.t("가방을 열어 첫 포켓몬 고르기") }
+        guard let pet = desktopPokemon else { return L10n.t("가방을 열어 첫 포켓몬 고르기") }
         let displayName = PokemonDisplayName.name(of: pet)
         if showsFainted(pet) { return L10n.t("{displayName}, 기절", ["displayName": displayName]) }
         return store.isAgentActive ? L10n.t("AI와 함께 작업 중인 {displayName}", ["displayName": displayName]) : displayName
@@ -150,7 +153,7 @@ extension PetView {
 
     /// Screen pixels per art pixel at a pet scale, for `PetDisplayPreferences.stepPetScale`.
     private var petPicture: ((Double) -> CGFloat)? {
-        guard let pet = store.game.active else { return nil }
+        guard let pet = desktopPokemon else { return nil }
         let artwork = petArtwork(pet)
         guard let fit = artwork.fit else { return nil }
         let design = fit * artwork.scale, displayScale = displayScale
