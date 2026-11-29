@@ -129,6 +129,17 @@ make api-test
 검사는 변경 범위부터 실행하며, 전체 비 macOS 검사는 `make check`, macOS 검사는 `make macos-test`를 사용한다.
 커밋·푸시·배포는 사용자가 명시적으로 요청한 경우에만 한다.
 
+### Debug 빌드 서명
+
+Debug 빌드는 기본으로 ad hoc 서명된다. ad hoc 서명은 빌드마다 바뀌어서 키체인이 매번 접근을 다시 묻고("항상 허용" 없음), 로컬 네트워크 권한도 앱을 알아보지 못해 근처 교환·대전이 연결되지 않는다([TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)). 내 Apple Development 인증서로 서명하려면 저장소 루트에 Git이 무시하는 `build/debug-signing.xcconfig`를 만든다(체크아웃·worktree마다 하나).
+
+```
+POKEAILDAY_DEBUG_CODE_SIGN_IDENTITY = Apple Development: <이름> (<인증서 ID>)
+CODE_SIGN_STYLE = Manual
+```
+
+이름은 `security find-identity -v -p codesigning`에 나온 그대로 쓰고, `tuist generate --no-open` 뒤 다시 빌드한다. 파일이 없으면 ad hoc 서명 그대로 빌드된다. Release와 배포 DMG(`build-dmg.sh`)는 이 파일을 읽지 않는다. 터미널에서 실행 파일을 직접 띄운 앱은 터미널의 권한으로 로컬 네트워크를 쓸 수 있으므로, 권한 동작은 Finder·Xcode·`open`으로 띄운 앱으로 확인한다.
+
 ## 8. 장기 후속 작업
 
 아래 체크박스는 후속 출시·연결 작업을 뜻한다.
