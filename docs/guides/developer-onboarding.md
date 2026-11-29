@@ -140,6 +140,12 @@ CODE_SIGN_STYLE = Manual
 
 이름은 `security find-identity -v -p codesigning`에 나온 그대로 쓰고, `tuist generate --no-open` 뒤 다시 빌드한다. 파일이 없으면 ad hoc 서명 그대로 빌드된다. Release와 배포 DMG(`build-dmg.sh`)는 이 파일을 읽지 않는다. 터미널에서 실행 파일을 직접 띄운 앱은 터미널의 권한으로 로컬 네트워크를 쓸 수 있으므로, 권한 동작은 Finder·Xcode·`open`으로 띄운 앱으로 확인한다.
 
+같은 Debug 번들 ID(`com.pokeailday.macos.debug`)로 빌드한 앱이 여러 개(다른 worktree, `build/DerivedData`, 임시 복사본) LaunchServices에 등록돼 있으면, mDNSResponder가 실행 중인 앱이 아닌 다른 등록의 `NSBonjourServices`로 서비스를 검사할 수 있다. 그 등록이 새 서비스(예: `_pokeailday-battle._tcp`)를 모르는 오래된 빌드이면 Bonjour가 `NoAuth(-65555)`로 거절하고, 앱은 로컬 네트워크 권한 안내를 보인다(2026-11-29). `log show --predicate 'process == "mDNSResponder" AND eventMessage CONTAINS "does not allow"'`로 확인하고, 쓰는 빌드 하나만 남기고 등록을 지운다. 파일은 지우지 않고 등록만 지우며, 지운 앱도 다시 열면 다시 등록된다.
+
+```
+apps/macos/scripts/unregister-stale-debug-apps.sh <남길 PokeAIlday.app> [--dry-run]
+```
+
 ## 8. 장기 후속 작업
 
 아래 체크박스는 후속 출시·연결 작업을 뜻한다.
