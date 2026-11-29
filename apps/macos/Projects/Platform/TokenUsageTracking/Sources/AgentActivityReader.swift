@@ -665,15 +665,17 @@ final class AgentActivityReader {
     /// the command's process, not the transcript's age, says whether it still runs.
     private func recordClaudeBackground(_ row: [String: Any], kind: String, date: Date, session: inout Session) {
         if kind == "assistant" {
-            for block in Self.contentBlocks(row) where block["type"] as? String == "tool_use"
-                && (block["input"] as? [String: Any])?["run_in_background"] as? Bool == true {
+            // Any Bash call may end in the background: `run_in_background`, or a foreground call Claude Code moves
+            // there after its timeout (or a subagent's 180 s cap). Only the result's task id says which.
+            for block in Self.contentBlocks(row) where block["type"] as? String == "tool_use" && block["name"] as? String == "Bash" {
                 // A dev server or log follower is left running, not worked on.
                 if let command = (block["input"] as? [String: Any])?["command"] as? String, Self.isServiceCommand(command) { continue }
                 if let id = block["id"] as? String { session.commandCalls[id] = date }
             }
-        } else if kind == "user", let task = (row["toolUseResult"] as? [String: Any])?["backgroundTaskId"] as? String {
+        } else if kind == "user", row["toolUseResult"] != nil {
+            let task = (row["toolUseResult"] as? [String: Any])?["backgroundTaskId"] as? String
             for id in Self.contentIDs(row, type: "tool_result", key: "tool_use_id") {
-                if let started = session.commandCalls.removeValue(forKey: id) {
+                if let started = session.commandCalls.removeValue(forKey: id), let task {
                     session.backgroundCommands[task] = BackgroundCommand(span: started...max(started, date),
                                                                          outputPath: Self.outputPath(in: row, toolUseID: id))
                 }

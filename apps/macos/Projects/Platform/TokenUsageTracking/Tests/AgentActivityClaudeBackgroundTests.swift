@@ -107,10 +107,38 @@ struct AgentActivityClaudeBackgroundTests {
         #expect(reader(root: root, children: ProcessList([-86_400, 0, 30, 2])).read(now: start.addingTimeInterval(120)).isActive)
     }
 
+    /// Claude Code 2.1.332 moves a foreground Bash call to the background when it outlives its timeout, or a
+    /// subagent's 180 s cap: the call has no `run_in_background`, only its result names the task.
+    /// Rows from a subagent transcript of 2026-11-29, trimmed; the subagent then waited silently for the notification.
+    @Test(arguments: [
+        #"Command was moved to the background (ID: bstarx8uy) after running for 180s. Output is being written to: /private/tmp/claude-501/p/tasks/bstarx8uy.output. You will be notified when it completes."#,
+        #"Command did not complete within its 120s timeout and was moved to the background (ID: bstarx8uy). Output is being written to: /private/tmp/claude-501/p/tasks/bstarx8uy.output. You will be notified when it completes."#,
+    ])
+    func aCommandMovedToTheBackgroundKeepsThePetDancing(result: String) throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let subagents = root.appending(path: "s/subagents")
+        try FileManager.default.createDirectory(at: subagents, withIntermediateDirectories: true)
+        let rows = row(#""type":"user","isSidechain":true,"agentId":"a1","promptId":"p1","message":{"role":"user","content":"Run the tests"}"#, at: 1)
+            + row(#""type":"assistant","isSidechain":true,"agentId":"a1","message":{"id":"m1","stop_reason":"tool_use","content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"xcodebuild test -scheme TokenUsageTracking","description":"Run tests"}}],"usage":{"input_tokens":2,"output_tokens":132}}"#, at: 2)
+            + row(#""type":"user","isSidechain":true,"agentId":"a1","promptId":"p1","message":{"role":"user","content":[{"tool_use_id":"toolu_1","type":"tool_result","content":"\#(result)","is_error":false}]},"toolUseResult":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false,"backgroundTaskId":"bstarx8uy","subagentCapApplied":true,"timedOutAfterMs":180000},"sourceToolAssistantUUID":"u1""#, at: 182)
+            + row(#""type":"assistant","isSidechain":true,"agentId":"a1","message":{"id":"m2","stop_reason":"tool_use","content":[{"type":"text","text":"I'll wait for the completion notification."}],"usage":{"input_tokens":1,"output_tokens":9}}"#, at: 184)
+        try write(rows, to: subagents.appending(path: "agent-a1.jsonl"), modifiedAt: 184)
+        let children = ProcessList([-86_400, 2])
+        let reader = reader(root: root, children: children)
+
+        #expect(reader.read(now: start.addingTimeInterval(300)).isActive)
+        #expect(reader.read(now: start.addingTimeInterval(30 * 60)).isActive)
+        children.starts = [-86_400]
+        #expect(!reader.read(now: start.addingTimeInterval(30 * 60 + 1)).isActive)
+    }
+
     @Test func aForegroundCallStartsNoBackgroundCommand() throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
+        // A call that finished in the foreground: its result names no background task.
         let foreground = backgroundCommand().replacingOccurrences(of: #","run_in_background":true"#, with: "")
+            .replacingOccurrences(of: #","backgroundTaskId":"bstarx8uy""#, with: "")
 
         try write(foreground, to: root.appending(path: "s.jsonl"), modifiedAt: 5)
         #expect(!reader(root: root, children: ProcessList([2])).read(now: start.addingTimeInterval(120)).isActive)
