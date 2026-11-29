@@ -128,4 +128,6 @@ Finder에서 배경 파일을 별도 아이콘으로 표시해 가로 스크롤�
 | 자동 테스트                            | TokenUsageTracking 77, DesktopPetWindow 28, PetDomain `LocalizationTests`·`AppVersionNoticeTests` 18 통과. 같은 날 앞선 macOS 전체 실행은 733 통과. |
 | 릴리스 쌍 검증                         | `make macos-release-verify STYLED_DMG=1`이 0.2.14(36)에서 후보(37)로 PASS. 후보 번들의 `PokeAIldayUpdatesEnabled`는 YES다.                       |
 | 비공개 자산                            | 후보 번들의 macOS 자산 3,766개가 `private-assets`와 같다.                                                                                        |
+| 공개 DMG                               | `PokeAIlday-downloads` v0.3.0에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같다. 본 저장소 v0.3.0 태그는 `9239603`이다.                         |
+| 웹 배포                                | `make web-deploy` 직후 CDN이 아직 0.2.14를 돌려줘 비교에 실패했다. 30초 뒤 두 도메인의 `latest.json`·`appcast.xml`이 저장소 파일과 같았고 vercel.app 루트는 200이다. |
 | 0.2.14 → 0.3.0 Sparkle 앱 내 업데이트 | 수행하지 않았다. 사용자가 검증 뒤 바로 배포하도록 요청했다.                                                                                      |
