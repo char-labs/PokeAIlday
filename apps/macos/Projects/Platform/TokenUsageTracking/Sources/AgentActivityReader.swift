@@ -29,6 +29,8 @@ final class AgentActivityReader {
     private let roots: [URL]
     /// Claude Code's per-process status files (`~/.claude/sessions/<pid>.json`).
     private let sessionStatusRoot: URL?
+    /// Orca's Claude profiles (`<profile>/home/sessions` each hold that profile's status files).
+    private let claudeProfilesRoot: URL?
     private let claudeWorkRoot: URL?
     private let collectionStartedAt: Date
     private let lock = NSLock()
@@ -126,12 +128,13 @@ final class AgentActivityReader {
     private static let launchLookback: TimeInterval = 24 * 60 * 60
 
     init(provider: Provider, roots: [URL], collectionStartedAt: Date, sessionStatusRoot: URL? = nil,
-         claudeWorkRoot: URL? = nil, childProcesses: @escaping () -> [ChildProcess] = AgentActivityReader.runningChildProcesses,
+         claudeProfilesRoot: URL? = nil, claudeWorkRoot: URL? = nil, childProcesses: @escaping () -> [ChildProcess] = AgentActivityReader.runningChildProcesses,
          hasOpenFile: @escaping (String, Int) -> Bool? = AgentActivityReader.hasOpenFile,
          serviceProbe: ServiceProcessProbe = ServiceProcessProbe()) {
         self.provider = provider
         self.roots = roots
         self.sessionStatusRoot = sessionStatusRoot
+        self.claudeProfilesRoot = claudeProfilesRoot
         self.claudeWorkRoot = claudeWorkRoot
         self.collectionStartedAt = collectionStartedAt
         self.childProcesses = childProcesses
@@ -230,16 +233,18 @@ final class AgentActivityReader {
         return urls
     }
 
+    private static func directories(in folder: URL) -> [URL] {
+        let key = URLResourceKey.isDirectoryKey
+        let entries = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [key],
+                                                                    options: [.skipsHiddenFiles])
+        return (entries ?? []).filter { (try? $0.resourceValues(forKeys: [key]).isDirectory) == true }
+    }
+
     private func workTranscriptRoots() -> [URL] {
         guard let claudeWorkRoot else { return [] }
-        func directories(in folder: URL) -> [URL] {
-            let key = URLResourceKey.isDirectoryKey
-            let entries = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [key],
-                                                                        options: [.skipsHiddenFiles])
-            return (entries ?? []).filter { (try? $0.resourceValues(forKeys: [key]).isDirectory) == true }
-        }
+        let directories = Self.directories(in:)
         // Work stores one hidden Claude project directory per local session under account/workspace.
-        return directories(in: claudeWorkRoot).flatMap(directories(in:)).flatMap(directories(in:))
+        return directories(claudeWorkRoot).flatMap(directories).flatMap(directories)
             .filter { $0.lastPathComponent.hasPrefix("local_") }
             .map { $0.appending(path: ".claude/projects") }
     }
@@ -247,9 +252,11 @@ final class AgentActivityReader {
     /// Live Claude Code sessions: their process ids, and the ids of those blocked on the user (a permission
     /// prompt, a question or another dialog). The transcript shows such a wait only as a running tool call.
     private func readSessionStatuses() -> (waiting: Set<String>, pids: [String: Int]) {
-        guard let sessionStatusRoot,
-              let files = try? FileManager.default.contentsOfDirectory(at: sessionStatusRoot,
-                  includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey]) else { return ([], [:]) }
+        let profileRoots = claudeProfilesRoot.map { Self.directories(in: $0).map { $0.appending(path: "home/sessions") } } ?? []
+        let files = ([sessionStatusRoot].compactMap { $0 } + profileRoots).flatMap {
+            (try? FileManager.default.contentsOfDirectory(at: $0,
+                includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey])) ?? []
+        }
         var waiting: Set<String> = []
         var pids: [String: Int] = [:]
         var statuses: [URL: SessionStatus] = [:]

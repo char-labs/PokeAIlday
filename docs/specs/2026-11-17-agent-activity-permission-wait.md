@@ -12,6 +12,7 @@ Current contract: [성장 · 확인된 작업과 펫 반응](../domain/progressi
 - 상태 파일의 `status`가 `waiting`인 세션(`sessionId` = 기록 파일 이름)은 작업 중으로 치지 않는다. 승인해서 상태가 바뀌면 기존 규칙(도구 대기 최대 11분, 60초 침묵)으로 바로 돌아간다.
 - 다른 세션이 작업 중이면 계속 춤춘다.
 - 상태 파일의 `pid`가 살아 있지 않으면 무시한다(비정상 종료로 남은 파일이 이어받은 세션을 막지 않게).
+- Orca는 프로필마다 Claude 설정 폴더를 따로 쓴다. 기록 폴더(`projects`)는 `~/.claude/projects`로 링크하지만 상태 파일은 `~/Library/Application Support/orca/claude-profiles/<프로필>/home/sessions`에 쓰므로 이 폴더들도 읽는다(2026-11-29 추가, `AgentActivityToolWaitTests.aPermissionPromptInAnOrcaProfileStopsTheDance`).
 - XP 적립 규칙은 바뀌지 않는다.
 
 Non-goals: Codex 승인 대기(Codex에는 도구 대기 유지 규칙이 없어 기록이 60초 조용하면 이미 정지한다).

@@ -262,6 +262,27 @@ struct AgentActivityToolWaitTests {
         #expect(reader.read(now: start.addingTimeInterval(121)).isActive)
     }
 
+    /// Orca runs Claude Code with its own config home per profile; transcripts are shared through a link to
+    /// `~/.claude/projects`, but each profile writes its status files in `<profile>/home/sessions`.
+    @Test func aPermissionPromptInAnOrcaProfileStopsTheDance() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let projects = root.appending(path: "projects"), profiles = root.appending(path: "claude-profiles")
+        let sessions = profiles.appending(path: "ebffa61b/home/sessions")
+        try FileManager.default.createDirectory(at: projects, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
+        let reader = AgentActivityReader(provider: .claude, roots: [projects], collectionStartedAt: start,
+            sessionStatusRoot: root.appending(path: "sessions"), claudeProfilesRoot: profiles)
+        try write(toolCall(at: 2), to: projects.appending(path: "asking.jsonl"), modifiedAt: 2)
+        let status = sessions.appending(path: "123.json")
+
+        try "{\"pid\":\(ProcessInfo.processInfo.processIdentifier),\"sessionId\":\"asking\",\"status\":\"waiting\",\"waitingFor\":\"approve Bash\"}".write(to: status, atomically: true, encoding: .utf8)
+        #expect(!reader.read(now: start.addingTimeInterval(10)).isActive)
+
+        try "{\"pid\":\(ProcessInfo.processInfo.processIdentifier),\"sessionId\":\"asking\",\"status\":\"busy\"}".write(to: status, atomically: true, encoding: .utf8)
+        #expect(reader.read(now: start.addingTimeInterval(20)).isActive)
+    }
+
     /// One long response writes nothing for minutes with no tool running. The turn rests after the
     /// silence limit and dances again as soon as its transcript continues.
     @Test func aTurnThatWentQuietRevivesWhenItsTranscriptContinues() throws {

@@ -100,12 +100,15 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         self.codexRoots = roots
         self.codexActivity = AgentActivityReader(provider: .codex, roots: roots, collectionStartedAt: collectionStartedAt)
         let defaultClaudeRoot = home.appending(path: ".claude/projects")
-        let workRoot = claudeRoot.standardizedFileURL == defaultClaudeRoot.standardizedFileURL
+        let isDefaultClaudeRoot = claudeRoot.standardizedFileURL == defaultClaudeRoot.standardizedFileURL
+        let workRoot = isDefaultClaudeRoot
             ? home.appending(path: "Library/Application Support/Claude/local-agent-mode-sessions")
             : nil
+        // Orca profiles link their transcripts to ~/.claude/projects but keep their own status files.
+        let profilesRoot = isDefaultClaudeRoot ? home.appending(path: "Library/Application Support/orca/claude-profiles") : nil
         self.claudeActivity = AgentActivityReader(provider: .claude, roots: [claudeRoot], collectionStartedAt: collectionStartedAt,
             sessionStatusRoot: claudeRoot.deletingLastPathComponent().appending(path: "sessions"),
-            claudeWorkRoot: workRoot)
+            claudeProfilesRoot: profilesRoot, claudeWorkRoot: workRoot)
         self.collectionStartedAt = collectionStartedAt
     }
 
