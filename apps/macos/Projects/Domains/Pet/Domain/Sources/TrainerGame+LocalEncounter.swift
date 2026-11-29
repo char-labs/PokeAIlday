@@ -91,7 +91,7 @@ extension TrainerGame {
         for entry in LocalBattleCatalog.uniqueEncounters {
             lowerBound -= entry.weight
             guard roll >= lowerBound else { continue }
-            guard gymBadgeTier >= entry.minimumBadges,
+            guard gymBadgeTier >= entry.minimumBadges, entry.minimumLevel <= localWildLevelRange.upperBound,
                   entry.requiresSpecialVictories != true || (hasDefeated(.green) && hasDefeated(.red)),
                   let species = KantoSpecies.species(dexNumber: entry.dexNumber),
                   !wildCaughtUniqueSpecies.contains(entry.dexNumber), !holdsUniqueSpecies(named: species.name) else { return nil }
@@ -140,8 +140,11 @@ extension TrainerGame {
         default: nil
         }
         let bias = LocalBattleCatalog.fieldEncounterBias[tier]?[favoredType ?? ""] ?? .init()
+        let maximumLevel = localWildLevelRange.upperBound
         func select(from category: String, random: inout LocalBattleRandom) -> LocalBattleCatalog.Encounter? {
-            var candidates = policy.species.filter { $0.minimumBadges <= tier && $0.category == category }
+            // A species whose floor is above the window would appear over-levelled; it waits until the party catches up.
+            var candidates = policy.species.filter { $0.minimumBadges <= tier && $0.category == category && $0.minimumLevel <= maximumLevel }
+            if candidates.isEmpty, category != "C" { return select(from: "C", random: &random) }
             if let favoredType, bias.prefersType(in: category, random: &random) {
                 let favored = candidates.filter { candidate in
                     LocalBattleCatalog.battle.species.first { $0.dexNumber == candidate.dexNumber }?.types.contains(favoredType) == true
@@ -160,19 +163,24 @@ extension TrainerGame {
         return selected
     }
 
+    /// New wild levels: the party median −2…+1, one lower until any owned Pokémon reaches Lv.25, within Lv.2–100.
+    var localWildLevelRange: ClosedRange<Int> {
+        let levels = pokemon.map { $0.progression.profile.level }.sorted()
+        guard !levels.isEmpty else { return 2...2 }
+        let median = levels.count.isMultiple(of: 2) ? (levels[levels.count / 2 - 1] + levels[levels.count / 2]) / 2 : levels[levels.count / 2]
+        let center = highestOwnedLevel >= 25 ? median : median - 1
+        return max(2, center - 2)...min(100, max(2, center + 1))
+    }
+
     @discardableResult
     mutating func createLocalEncounter(now: Date, seed: UInt64 = UInt64.random(in: .min ... .max)) -> Bool {
         guard encounterXP >= Self.localEncounterCredits, pendingEncounter == nil, battle == nil, pendingCapturedPokemon == nil,
               lastResolvedAt.map({ now.timeIntervalSince($0) >= 180 }) ?? true, active != nil else { return false }
         var random = LocalBattleRandom(state: seed)
         guard let selected = localEncounterSpecies(random: &random) else { return false }
-        let levels = pokemon.map { $0.progression.profile.level }.sorted()
-        let median = levels.count.isMultiple(of: 2) ? (levels[levels.count / 2 - 1] + levels[levels.count / 2]) / 2 : levels[levels.count / 2]
         let species = LocalBattleCatalog.stats.species.first { $0.dexNumber == selected.dexNumber }!
-        // Until a party or boxed Pokémon reaches Lv.25, wild Pokémon appear one level lower.
-        let center = highestOwnedLevel >= 25 ? median : median - 1
-        let lowerLevel = max(2, center - 2), upperLevel = min(100, max(2, center + 1))
-        var wild = GamePokemon(species: species.name, level: max(selected.minimumLevel, lowerLevel + random.next(upperLevel - lowerLevel + 1)))
+        let window = localWildLevelRange
+        var wild = GamePokemon(species: species.name, level: max(selected.minimumLevel, window.lowerBound + random.next(window.count)))
         let ivs = (0..<6).map { stat -> Int in
             let known = pokemon.compactMap { $0.serverStats?.ivs[stat] }.sorted()
             guard !known.isEmpty else { return random.next(32) }

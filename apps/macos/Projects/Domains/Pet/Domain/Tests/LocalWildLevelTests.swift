@@ -4,7 +4,8 @@ import Testing
 
 struct LocalWildLevelTests {
     @Test func uniqueSpeciesHaveExactSharesPerTenThousandEncounters() throws {
-        var game = try readyGame(levels: [50])
+        // Lv.70 so that every legendary floor (Mewtwo and Mew Lv.70) is inside the wild window.
+        var game = try readyGame(levels: [70, 70, 70])
         func shares(_ game: TrainerGame) -> [Int: Int] {
             var counts: [Int: Int] = [:]
             for roll in 0..<10_000 {
@@ -188,6 +189,32 @@ struct LocalWildLevelTests {
             if levels == [20] { #expect(observed == Set(17...20)) }
             if levels == [5, 20, 90] { #expect(observed == Set(18...21)) }
         }
+    }
+
+    /// Spec 2026-11-29-wild-level-range-candidates: report — a Lv.42 Rhydon appeared beside a party whose window was
+    /// Lv.29–32. A species whose floor is above the window is no longer a candidate, legendaries included.
+    @Test func speciesAboveTheWindowAreNotCandidates() throws {
+        var game = try readyGame(levels: [29, 30, 30, 33, 35])
+        for badge in GymBadge.allCases.prefix(5) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        #expect(game.localWildLevelRange == 28...31)
+        for seed in UInt64(1)...3000 {
+            var copy = game
+            let created = copy.createLocalEncounter(now: Date(timeIntervalSince1970: 1_000_000), seed: seed)
+            #expect(created)
+            let wild = try #require(copy.pendingEncounter?.pokemon)
+            #expect(wild.progression.profile.level <= 31, "\(wild.name) Lv.\(wild.progression.profile.level)")
+            #expect(wild.name != "Rhydon")
+        }
+        // Mew now has the same Lv.70 floor as Mewtwo; with the eighth badge, Green and Red beaten, a Lv.50 party
+        // meets only the birds, and a Lv.70 party meets all five.
+        #expect(LocalBattleCatalog.encounters.species.first { $0.dexNumber == 151 }?.minimumLevel == 70)
+        var legends = try readyGame(levels: [50])
+        for badge in GymBadge.allCases { legends.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        legends.defeatedSpecialTrainers = ["green", "red"]
+        func uniques(_ game: TrainerGame) -> Set<Int> { Set((9_900..<10_000).compactMap { game.localUniqueEncounter(for: $0)?.dexNumber }) }
+        #expect(uniques(legends) == [144, 145, 146])
+        legends.pokemon[0] = GamePokemon(species: "Bulbasaur", level: 70)
+        #expect(uniques(legends) == [144, 145, 146, 150, 151])
     }
 
     @Test func aLevel25PokemonInAPCBoxKeepsTheRegularWindow() throws {

@@ -13,6 +13,11 @@ struct TradeExchangeTests {
         return game
     }
 
+    /// Two Lv.70 companions put the wild window at Lv.70, where every legendary floor is a candidate.
+    private func legendaryLevelParty(_ game: inout TrainerGame) {
+        game.pokemon += [GamePokemon(species: "Pidgey", level: 70), GamePokemon(species: "Rattata", level: 70)]
+    }
+
     @Test func uniqueSpeciesCountIncludesBoxesAndAllowsOneForOneSwaps() throws {
         for name in ["Articuno", "Zapdos", "Moltres", "Mewtwo", "Mew"] {
             var game = adventure("Gold", starter: "Squirtle", seed: 1)
@@ -47,6 +52,7 @@ struct TradeExchangeTests {
             }
             owner.defeatedSpecialTrainers = ["green", "red"]
             recipient.defeatedSpecialTrainers = ["green", "red"]
+            legendaryLevelParty(&owner); legendaryLevelParty(&recipient)
             let slot = try #require((9970..<10000).first { owner.localUniqueEncounter(for: $0)?.dexNumber == row.dexNumber })
             let wild = GamePokemon(species: species.name, level: 50)
             owner.battle = BattleState(wild: wild, log: "")
@@ -87,6 +93,7 @@ struct TradeExchangeTests {
     @Test func escapingAfterFailedUniqueCaptureLeavesItEligible() throws {
         var game = adventure("Gold", starter: "Squirtle", seed: 1)
         for badge in GymBadge.allCases { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        legendaryLevelParty(&game)
         let wild = GamePokemon(species: "Articuno", level: 5)
         let slot = try #require((9970..<10000).first { game.localUniqueEncounter(for: $0)?.dexNumber == 144 })
         game.pendingEncounter = WildEncounter(pokemon: wild, createdAt: Date())
