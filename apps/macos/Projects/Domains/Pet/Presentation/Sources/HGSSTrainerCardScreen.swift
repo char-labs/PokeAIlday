@@ -149,7 +149,7 @@ struct HGSSTrainerCardScreen: View {
                     .shadow(color: Self.ink, radius: 0, x: 2, y: 2).hgssFit()
             }
             Spacer(minLength: 0)
-            ForEach(Array([showsBadges ? L10n.t("카드") : L10n.t("배지"), L10n.t("이름 바꾸기"), L10n.t("돌아가기")].enumerated()), id: \.offset) { index, title in
+            ForEach(Array([showsBadges ? L10n.t("카드") : L10n.t("배지"), L10n.t("이름 바꾸기", context: "trainer-card"), L10n.t("돌아가기")].enumerated()), id: \.offset) { index, title in
                 Button(title) { select(index + 1) }
                     .buttonStyle(HGSSButtonStyle(selected: cursor == index + 1, minimumHeight: HGSS.ds(18)))
                     .onHover { if $0 { cursor = index + 1 } }

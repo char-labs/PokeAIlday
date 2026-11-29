@@ -125,6 +125,22 @@ struct LocalizationTests {
         #expect(L10n.t("마비", in: .korean, context: "status-badge") == "마비")
     }
 
+    /// JSON keeps only the last of two equal keys, so a duplicate silently replaces the other screen's text.
+    @Test func noCatalogRepeatsAKey() throws {
+        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Resources")
+        let files = try FileManager.default.contentsOfDirectory(at: resources, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("localization-") && $0.pathExtension == "json" }
+        #expect(!files.isEmpty)
+        let key = try Regex(#"^\s*"((?:[^"\\]|\\.)*)"\s*:"#)
+        for file in files {
+            let keys = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+                .compactMap { try? key.firstMatch(in: String($0))?.output[1].substring.map(String.init) }
+            let repeated = Dictionary(grouping: keys, by: { $0 }).filter { $0.value.count > 1 }.keys.sorted()
+            #expect(repeated.isEmpty, "\(file.lastPathComponent) repeats \(repeated)")
+        }
+    }
+
     @Test func contextSeparatesIdenticalKoreanSourceText() {
         #expect(L10n.t("상태", in: .korean) == "상태")
         L10n.with(.korean) { #expect(L10n.t("상태", context: "summary-tab") == "상태") }
