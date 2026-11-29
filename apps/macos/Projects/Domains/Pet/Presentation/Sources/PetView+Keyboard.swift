@@ -136,6 +136,8 @@ extension PetView {
             return true
         }
         if destination == .battle, let pet = battleGame.active {
+            // Waiting on the other trainer, the cursor rests on Run, the one command left (it asks to forfeit).
+            if linkBattleWaitsForPeer { if key == .confirm { askToForfeitLinkBattle() }; return true }
             guard !isBattlePlaying else { return true }
             if battleGame.pendingEncounter == nil, battleGame.battle == nil, key == .confirm {
                 showsMainMenu = true

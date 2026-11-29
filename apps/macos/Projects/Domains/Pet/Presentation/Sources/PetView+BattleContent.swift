@@ -259,15 +259,16 @@ extension PetView {
 
     private func battleControls(_ pet: GamePokemon) -> some View {
         let waiting = isBattlePlaying || store.gameCommandInFlight || showsLinkForfeitConfirmation
-        let mode: HGSSBattleCommandScreen.Mode = waiting ? .waiting :
+        let waitsForPeer = linkBattleWaitsForPeer && !showsLinkForfeitConfirmation
+        let mode: HGSSBattleCommandScreen.Mode = waitsForPeer ? .linkWaiting : waiting ? .waiting :
             (store.online?.battleControlledElsewhere == true) ? .takeover :
             battleGame.pendingEncounter != nil ? .pendingEncounter : battleMenu == "moves" ? .moves : .main
         return HGSSBattleCommandScreen(
             mode: mode, moves: battleAvailableMoves(pet),
-            struggleAvailable: (store.online == nil || isGymBattle) ? GymMoveEligibility.canUseStruggle(battleAvailableMoves(pet)) : nil, trainerBattle: isGymBattle, selectedIndex: selectedBattleSlot(pet),
+            struggleAvailable: (store.online == nil || isGymBattle) ? GymMoveEligibility.canUseStruggle(battleAvailableMoves(pet)) : nil, trainerBattle: isGymBattle, selectedIndex: waitsForPeer ? 2 : selectedBattleSlot(pet),
             partyCount: displayedBattlePartyCount,
             opponentPartyCount: linkBattle != nil ? LinkBattlePresentation.opponentCount(battleGame) : battleGame.battle?.gym?.remainingCount,
-            canAct: !waiting, canFight: pet.hp > 0 && battleGame.battle?.awaitsPlayerSwitch != true,
+            canAct: !waiting || waitsForPeer, canFight: pet.hp > 0 && battleGame.battle?.awaitsPlayerSwitch != true,
             canRun: store.online == nil || isGymBattle || store.game.activitySyncVersion == 1 || battleGame.pendingEncounter != nil,
             canSwitch: linkBattle == nil || LinkBattlePresentation.canSwitch(battleGame),
             runDisabledReason: L10n.t("지금은 도망칠 수 없습니다."),

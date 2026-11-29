@@ -40,6 +40,13 @@ extension PetView {
     /// Moves are still being chosen; leaving now forfeits.
     var linkBattleRunning: Bool { linkBattle?.session?.phase == .battling }
 
+    /// This side has chosen and nothing is left to play: the commands wait on the other trainer, but Run stays on
+    /// and asks to forfeit (spec screen 5, controls guide "통신").
+    var linkBattleWaitsForPeer: Bool {
+        guard let session = linkBattle?.session, session.phase == .battling else { return false }
+        return LinkBattlePresentation.isWaiting(session) && battleSteps.isEmpty && battleFrame == nil && entranceFrame == nil
+    }
+
     /// Commands wait: this side has chosen, or the battle is over and only its lines are left.
     var linkBattleHoldsCommands: Bool {
         guard let session = linkBattle?.session else { return false }

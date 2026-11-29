@@ -114,7 +114,7 @@ struct HGSSBattleCommandScreen: View {
             HStack(spacing: 12) {
                 actionButton(L10n.t("가방"), color: yellow, index: 1, enabled: mode == .main, action: onBag)
                 actionButton(runTitle, color: blue, index: mode == .pendingEncounter ? 1 : 2,
-                    enabled: (mode == .main || mode == .pendingEncounter) && canRun, action: onRun)
+                    enabled: (mode == .main || mode == .pendingEncounter || mode == .linkWaiting) && canRun, action: onRun)
                     .help(canRun ? (runTitle == L10n.t("포기") ? L10n.t("관장전을 포기하고 패배로 종료합니다") : L10n.t("배틀에서 도망을 시도합니다")) : runDisabledReason ?? L10n.t("현재 배틀에서는 도망칠 수 없습니다"))
                 actionButton(L10n.t("포켓몬"), color: green, index: 3, enabled: mode == .main && canSwitch, action: onParty)
                     .help(partyHelp)
@@ -139,7 +139,7 @@ struct HGSSBattleCommandScreen: View {
                 .font(HGSS.text())
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .buttonStyle(HGSSCommandButtonStyle(color: color, selected: selectedIndex == index && [.main, .pendingEncounter, .badgeAwarded].contains(mode), darkLettering: title == L10n.t("가방")))
+        .buttonStyle(HGSSCommandButtonStyle(color: color, selected: selectedIndex == index && [.main, .pendingEncounter, .badgeAwarded, .linkWaiting].contains(mode), darkLettering: title == L10n.t("가방")))
         .frame(width: 152, height: 76)
         .disabled(!canAct || !enabled)
     }

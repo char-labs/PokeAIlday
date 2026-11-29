@@ -134,6 +134,43 @@ struct LinkBattleScreenTests {
         #expect(gold.center.session?.phase == .battling)
     }
 
+    /// While this side waits for the other trainer ("통신 중입니다."), Run stays on: it asks to forfeit, as the
+    /// controls guide says, instead of leaving only the ⌘ shortcuts.
+    @Test func runStaysOnWhileWaitingForTheOtherTrainer() throws {
+        let (gold, lyra) = try Self.battling()
+        let view = PetView(tokenUsageStore: FakeLinkStore(game: gold.game, center: gold.center))
+        #expect(!view.linkBattleWaitsForPeer)
+        gold.center.choose(.move(slot: 0))
+        PairedBattleLink.flush()
+        #expect(view.linkBattleWaitsForPeer)
+        // Once the turn resolves there are lines to read, and Run waits for them as every command does.
+        lyra.center.choose(.move(slot: 0))
+        PairedBattleLink.flush()
+        #expect(!view.linkBattleWaitsForPeer)
+
+        func runs(in mode: HGSSBattleCommandScreen.Mode) throws -> Int {
+            var runs = 0
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            window.contentView = NSHostingView(rootView: HGSSBattleCommandScreen(mode: mode, trainerBattle: true, selectedIndex: 2,
+                                                                                 partyCount: 1, opponentPartyCount: 2, onRun: { runs += 1 }))
+            window.orderFrontRegardless()
+            window.contentView?.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            // The middle of the three lower buttons (RUN): x 180–332, y 270–346 from the top, so (256, 384 - 308).
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                let event = try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 256, y: 76), modifierFlags: [], timestamp: 0,
+                                                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+                window.sendEvent(event)
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            return runs
+        }
+        #expect(try runs(in: .linkWaiting) == 1)
+        #expect(try runs(in: .waiting) == 0)
+    }
+
     /// The question keeps the battle's lower screen (striped backdrop, party gauges, disabled commands) and lays the
     /// YES/NO window over its corner, as item confirmations do.
     @Test func theForfeitQuestionKeepsTheCommandBackdrop() throws {
