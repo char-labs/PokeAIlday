@@ -142,6 +142,8 @@ CODE_SIGN_STYLE = Manual
 
 같은 Debug 번들 ID(`com.pokeailday.macos.debug`)로 빌드한 앱이 여러 개(다른 worktree, `build/DerivedData`, 임시 복사본) LaunchServices에 등록돼 있으면, mDNSResponder가 실행 중인 앱이 아닌 다른 등록의 `NSBonjourServices`로 서비스를 검사할 수 있다. 그 등록이 새 서비스(예: `_pokeailday-battle._tcp`)를 모르는 오래된 빌드이면 Bonjour가 `NoAuth(-65555)`로 거절하고, 앱은 로컬 네트워크 권한 안내를 보인다(2026-11-29). `log show --predicate 'process == "mDNSResponder" AND eventMessage CONTAINS "does not allow"'`로 확인하고, 쓰는 빌드 하나만 남기고 등록을 지운다. 파일은 지우지 않고 등록만 지우며, 지운 앱도 다시 열면 다시 등록된다.
 
+등록을 정리한 뒤에도 같은 경로의 앱이 계속 거절되면 mDNSResponder가 그 경로의 오래된 앱 기록을 붙들고 있는 것이다. 로그에 `bundle 0x… node has changed`와 `afpAccessDenied`가 함께 나온다(2026-11-29, 기본 DerivedData 경로를 다시 빌드한 뒤). 같은 번들을 다른 경로(예: `/private/tmp` 아래)로 복사해 띄우면 광고된다. 원래 경로를 다시 쓰려면 `sudo killall mDNSResponder` 또는 재시동으로 mDNSResponder를 새로 띄운다(아직 확인하지 못함).
+
 ```
 apps/macos/scripts/unregister-stale-debug-apps.sh <남길 PokeAIlday.app> [--dry-run]
 ```
