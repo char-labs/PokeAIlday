@@ -77,6 +77,11 @@ public final class LinkBattleCenter {
         link.onMessage = { [weak self] in self?.receive($0) }
         link.onDisconnect = { [weak self] in self?.peerDisconnected() }
         link.onStatus = { [weak self] in self?.status = $0 }
+        // Another trainer asks while this one is connected: tell them so, as an answer, not a dropped connection.
+        link.onBusyMessage = { [weak self] message in
+            guard let self, case .request(let trainer, _, _, _, _, _) = message else { return nil }
+            return .decline(self.game().isBlocked(trainer.id) ? .refused : .busy)
+        }
         isOpen = true
         asked = []; waited = []
         link.start(as: me)

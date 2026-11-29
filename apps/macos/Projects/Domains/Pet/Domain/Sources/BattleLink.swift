@@ -7,6 +7,9 @@ public protocol BattleLink: AnyObject {
     var onMessage: ((BattleLinkMessage) -> Void)? { get set }
     var onDisconnect: (() -> Void)? { get set }
     var onStatus: ((TradeLinkStatus) -> Void)? { get set }
+    /// A line from a second trainer while a connection is held. The reply, if any, goes back to them alone and
+    /// their connection closes; the held one is not touched.
+    var onBusyMessage: ((BattleLinkMessage) -> BattleLinkMessage?)? { get set }
     /// The app version (`v` in the Bonjour record) of each peer last reported to `onPeers`.
     var peerVersions: [UUID: String] { get }
     func start(as trainer: TradeTrainer)

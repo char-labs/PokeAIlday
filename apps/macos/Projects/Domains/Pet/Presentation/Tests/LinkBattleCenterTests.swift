@@ -8,12 +8,15 @@ import Testing
 /// Battle links wired to each other in memory, so a whole nearby battle runs without a network.
 /// Like the Bonjour link, a link holds one connection at a time: `connect` while one is held keeps the old one,
 /// every line goes through JSON, and a line still on its way when its connection is dropped is lost.
+/// A caller that reaches a link holding someone else gets `onBusyMessage`'s reply to its first line (if any),
+/// then is hung up on.
 @MainActor
 final class PairedBattleLink: BattleLink {
     var onPeers: (([TradeTrainer]) -> Void)?
     var onMessage: ((BattleLinkMessage) -> Void)?
     var onDisconnect: (() -> Void)?
     var onStatus: ((TradeLinkStatus) -> Void)?
+    var onBusyMessage: ((BattleLinkMessage) -> BattleLinkMessage?)?
     var peerVersions: [UUID: String] = [:]
     /// The version this side advertises.
     var version = "0.2.14 (36)"
@@ -25,6 +28,8 @@ final class PairedBattleLink: BattleLink {
     var neighbours: [PairedBattleLink] = []
     private(set) var trainer: TradeTrainer?
     private weak var connection: PairedBattleLink?
+    /// Links that connected while this one held another connection; each is answered once and hung up on.
+    private var busyCallers: [PairedBattleLink] = []
     var isConnected: Bool { connection != nil }
 
     private var everyone: [PairedBattleLink] { ([other].compactMap { $0 } + neighbours).filter { $0.trainer != nil } }
@@ -37,7 +42,7 @@ final class PairedBattleLink: BattleLink {
     func connect(to peer: TradeTrainer) {
         guard connection == nil, let link = everyone.first(where: { $0.trainer?.id == peer.id }) else { return }
         connection = link
-        if link.connection == nil { link.connection = self }
+        if link.connection == nil { link.connection = self } else if link.connection !== self { link.busyCallers.append(self) }
     }
     func send(_ message: BattleLinkMessage) {
         sent.append(message)
@@ -45,19 +50,29 @@ final class PairedBattleLink: BattleLink {
         // Lines wait for `flush()`: they arrive in order and never inside the sender's own call, as over a socket.
         Self.queue.append((self, connection, try! JSONEncoder().encode(message)))
     }
-    private static var queue: [(from: PairedBattleLink, to: PairedBattleLink, line: Data)] = []
+    /// A nil line hangs up: `to` hears its connection to `from` end.
+    private static var queue: [(from: PairedBattleLink, to: PairedBattleLink, line: Data?)] = []
 
     /// Delivers every waiting line, including the replies they cause.
     static func flush() {
         while !queue.isEmpty {
             let (sender, target, line) = queue.removeFirst()
-            guard target.connection === sender else { continue }
-            target.onMessage?(try! JSONDecoder().decode(BattleLinkMessage.self, from: line))
+            guard let line else {
+                if target.connection === sender { target.connection = nil; target.onDisconnect?() }
+                continue
+            }
+            let message = try! JSONDecoder().decode(BattleLinkMessage.self, from: line)
+            if target.connection === sender { target.onMessage?(message); continue }
+            guard let index = target.busyCallers.firstIndex(where: { $0 === sender }) else { continue }
+            target.busyCallers.remove(at: index)
+            if let reply = target.onBusyMessage?(message) { queue.append((target, sender, try! JSONEncoder().encode(reply))) }
+            queue.append((target, sender, nil))
         }
     }
     func disconnect() {
         guard let link = connection else { return }
         connection = nil
+        link.busyCallers.removeAll { $0 === self }
         if link.connection === self { link.connection = nil; link.onDisconnect?() }
     }
     func announce() {
@@ -349,6 +364,32 @@ struct LinkBattleCenterTests {
         PairedBattleLink.flush()
         #expect(kris.center.session?.phase == .incoming && kris.center.session?.peer.name == "Lyra")
         #expect(lyra.center.session?.phase == .requesting)
+    }
+
+    /// Lyra is choosing entries with Kris when Gold asks her: Gold hears that she cannot battle now (not a lost
+    /// connection), and her battle with Kris goes on untouched.
+    @Test func aBusyTrainerSaysSoAndKeepsHerBattle() throws {
+        let (gold, lyra) = Self.pair()
+        let kris = Player("Kris", party: [("Pikachu", 30)], seed: 5)
+        lyra.link.neighbours = [kris.link]; kris.link.neighbours = [lyra.link]
+        kris.center.open()
+        PairedBattleLink.flush()
+        kris.center.request(lyra.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        lyra.center.answer(true)
+        PairedBattleLink.flush()
+        try #require(lyra.center.session?.phase == .choosingEntries && kris.center.session?.phase == .choosingEntries)
+        gold.center.request(lyra.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        let asked = try #require(gold.center.session)
+        #expect(asked.phase == .ended(.declined) && asked.declineReason == .busy)
+        #expect(HGSSLinkBattleScreen.text(for: .declined, session: asked) == "Lyra은(는) 지금 대전할 수 없어요.")
+        #expect(lyra.center.session?.phase == .choosingEntries && lyra.center.session?.peer.id == kris.card.id)
+        #expect(kris.center.session?.phase == .choosingEntries && lyra.link.isConnected && kris.link.isConnected)
+        // The battle Gold could not join still starts.
+        lyra.center.enter(lyra.game.pokemon); kris.center.enter(kris.game.pokemon)
+        PairedBattleLink.flush()
+        #expect(lyra.center.session?.phase == .battling && kris.center.session?.phase == .battling)
     }
 
     /// A declined request leaves its connection held until the asking side dismisses. The question about a battle

@@ -121,6 +121,61 @@ struct BonjourTradeLinkTests {
         #expect(try await waitUntil { hostDropped })
     }
 
+    /// One battle at a time: while a connection is held, a second caller hears the busy reply to its first line and is
+    /// closed, and the held connection carries on untouched.
+    @Test func aSecondCallerHearsTheBusyReplyAndTheHeldConnectionStays() async throws {
+        let type = BonjourLink<BattleLinkMessage>.battleServiceType
+        let host = BonjourLink<BattleLinkMessage>(serviceType: type, advertises: false)
+        let first = BonjourLink<BattleLinkMessage>(serviceType: type, advertises: false)
+        let second = BonjourLink<BattleLinkMessage>(serviceType: type, advertises: false)
+        defer { host.stop(); first.stop(); second.stop() }
+        var hostHeard: [BattleLinkMessage] = [], secondHeard: [BattleLinkMessage] = []
+        var hostDropped = false, secondDropped = false
+        host.onMessage = { hostHeard.append($0) }
+        host.onDisconnect = { hostDropped = true }
+        host.onBusyMessage = { message in
+            if case .request = message { return .decline(.busy) }
+            return nil
+        }
+        second.onMessage = { secondHeard.append($0) }
+        second.onDisconnect = { secondDropped = true }
+        let kris = try trainer("Kris")
+        host.start(as: try trainer("Lyra")); first.start(as: kris); second.start(as: try trainer("Gold"))
+        #expect(try await waitUntil { host.listeningPort != nil })
+        let port = try #require(host.listeningPort.flatMap(NWEndpoint.Port.init(rawValue:)))
+        first.connect(to: .hostPort(host: "127.0.0.1", port: port))
+        first.send(.ready)
+        #expect(try await waitUntil { hostHeard == [.ready] })
+        second.connect(to: .hostPort(host: "127.0.0.1", port: port))
+        second.send(.request(try trainer("Gold"), battleID: UUID(), rule: .single, size: .free, appVersion: "1.0 (1)", seedHalf: 1))
+        #expect(try await waitUntil { secondHeard == [.decline(.busy)] && secondDropped })
+        first.send(.forfeit)
+        #expect(try await waitUntil { hostHeard == [.ready, .forfeit] })
+        #expect(!hostDropped)
+    }
+
+    /// A trade link has no busy reply: a second caller is closed, as before, and the held trade goes on.
+    @Test func aTradeLinkClosesASecondCaller() async throws {
+        let host = BonjourTradeLink(advertises: false), first = BonjourTradeLink(advertises: false), second = BonjourTradeLink(advertises: false)
+        defer { host.stop(); first.stop(); second.stop() }
+        var hostHeard: [TradeMessage] = [], hostDropped = false, secondDropped = false
+        host.onMessage = { hostHeard.append($0) }
+        host.onDisconnect = { hostDropped = true }
+        second.onDisconnect = { secondDropped = true }
+        host.start(as: try trainer("Lyra")); first.start(as: try trainer("Kris")); second.start(as: try trainer("Gold"))
+        #expect(try await waitUntil { host.listeningPort != nil })
+        let port = try #require(host.listeningPort.flatMap(NWEndpoint.Port.init(rawValue:)))
+        first.connect(to: .hostPort(host: "127.0.0.1", port: port))
+        first.send(.decline)
+        #expect(try await waitUntil { hostHeard == [.decline] })
+        second.connect(to: .hostPort(host: "127.0.0.1", port: port))
+        second.send(.cancel)
+        #expect(try await waitUntil { secondDropped })
+        first.send(.cancel)
+        #expect(try await waitUntil { hostHeard == [.decline, .cancel] })
+        #expect(!hostDropped)
+    }
+
     /// A refused local network permission reaches Bonjour as a DNS-SD policy error (TN3179), whether the listener
     /// advertising this trainer or the browser looking for others hits it first.
     @Test func refusedLocalNetworkPermissionIsReportedAsPermission() {

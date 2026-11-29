@@ -17,6 +17,9 @@ public final class BonjourLink<Message: Codable & Sendable> {
     public var onMessage: ((Message) -> Void)?
     public var onDisconnect: (() -> Void)?
     public var onStatus: ((TradeLinkStatus) -> Void)?
+    /// A line that comes in on a second connection while one is held. The reply, if any, goes back on that
+    /// connection before it is closed; nil (trade) closes it at once. The held connection is not touched.
+    public var onBusyMessage: ((Message) -> Message?)?
     /// A connection that is not ready by then is given up.
     static var connectTimeout: Duration { .seconds(10) }
 
@@ -133,9 +136,15 @@ public final class BonjourLink<Message: Codable & Sendable> {
     }
 
     public func send(_ message: Message) {
-        guard let connection, let body = try? JSONEncoder().encode(message) else { return }
+        guard let connection else { return }
+        Self.write(message, on: connection)
+    }
+
+    /// One message: a 4-byte big-endian length, then the JSON.
+    private static func write(_ message: Message, on connection: NWConnection, then done: @escaping @Sendable () -> Void = {}) {
+        guard let body = try? JSONEncoder().encode(message) else { done(); return }
         var length = UInt32(body.count).bigEndian
-        connection.send(content: Data(bytes: &length, count: 4) + body, completion: .contentProcessed { _ in })
+        connection.send(content: Data(bytes: &length, count: 4) + body, completion: .contentProcessed { _ in done() })
     }
 
     public func disconnect() {
@@ -165,9 +174,9 @@ public final class BonjourLink<Message: Codable & Sendable> {
         return try? JSONDecoder().decode(TradeTrainer.self, from: data)
     }
 
-    /// One trade at a time: a second connection is refused while one is open.
+    /// One trade or battle at a time: a second connection is answered by `onBusyMessage` and closed while one is open.
     private func adopt(_ candidate: NWConnection) {
-        guard connection == nil else { candidate.cancel(); return }
+        guard connection == nil else { answerBusy(candidate); return }
         connection = candidate
         candidate.stateUpdateHandler = { [weak self] state in
             Task { @MainActor in
@@ -187,20 +196,39 @@ public final class BonjourLink<Message: Codable & Sendable> {
         }
     }
 
+    /// The held connection is left alone. The caller's first line gets the busy reply, if there is one, and the
+    /// connection closes once that is sent; one that says nothing is given up like any other connection.
+    private func answerBusy(_ candidate: NWConnection) {
+        guard onBusyMessage != nil else { candidate.cancel(); return }
+        candidate.start(queue: .main)
+        Self.read(on: candidate) { [weak self] message in
+            guard let message, let reply = self?.onBusyMessage?(message) else { candidate.cancel(); return }
+            Self.write(reply, on: candidate) { candidate.cancel() }
+        }
+        Task {
+            try? await Task.sleep(for: Self.connectTimeout)
+            candidate.cancel()
+        }
+    }
+
     private func receive(on connection: NWConnection) {
-        connection.receive(minimumIncompleteLength: 4, maximumLength: 4) { [weak self] header, _, _, error in
-            guard error == nil, let header, header.count == 4 else { Task { @MainActor in self?.drop(connection) }; return }
+        Self.read(on: connection) { [weak self] message in
+            guard let self, self.connection === connection else { return }
+            guard let message else { self.drop(connection); return }
+            self.onMessage?(message)
+            self.receive(on: connection)
+        }
+    }
+
+    /// Reads one message; nil when the connection ended or sent something that is not ours.
+    private static func read(on connection: NWConnection, _ done: @escaping @MainActor (Message?) -> Void) {
+        connection.receive(minimumIncompleteLength: 4, maximumLength: 4) { header, _, _, error in
+            guard error == nil, let header, header.count == 4 else { Task { @MainActor in done(nil) }; return }
             let length = Int(header.reduce(UInt32(0)) { $0 << 8 | UInt32($1) })
-            guard length > 0, length <= Self.maximumMessageLength else { Task { @MainActor in self?.drop(connection) }; return }
+            guard length > 0, length <= Self.maximumMessageLength else { Task { @MainActor in done(nil) }; return }
             connection.receive(minimumIncompleteLength: length, maximumLength: length) { body, _, _, error in
-                Task { @MainActor in
-                    guard let self, self.connection === connection else { return }
-                    guard error == nil, let body, let message = try? JSONDecoder().decode(Message.self, from: body) else {
-                        self.drop(connection); return
-                    }
-                    self.onMessage?(message)
-                    self.receive(on: connection)
-                }
+                let message = error == nil ? body.flatMap { try? JSONDecoder().decode(Message.self, from: $0) } : nil
+                Task { @MainActor in done(message) }
             }
         }
     }
