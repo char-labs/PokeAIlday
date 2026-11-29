@@ -208,7 +208,8 @@ struct HGSSPromptBar: View {
     let text: String
     var backSelected = false
     var buttonHeight = HGSS.Metrics.buttonHeight
-    let onBack: () -> Void
+    /// Nil draws no Back button (the main menu has nothing to go back to).
+    let onBack: (() -> Void)?
     var body: some View {
         HStack(spacing: HGSS.Metrics.gap) {
             Text(text).hgssDialogue(compact: true).minimumScaleFactor(HGSS.Fit.standard)
@@ -217,8 +218,10 @@ struct HGSSPromptBar: View {
                 .padding(.horizontal, HGSS.Metrics.gap)
                 .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
                 .overlay { HGSSFrame().stroke(Color(red: 0.91, green: 0.64, blue: 0.03), lineWidth: 4) }
-            Button(L10n.t("돌아가기"), action: onBack).buttonStyle(HGSSButtonStyle(selected: backSelected, minimumHeight: buttonHeight))
-                .accessibilityValue(backSelected ? L10n.t("선택됨") : "")
+            if let onBack {
+                Button(L10n.t("돌아가기"), action: onBack).buttonStyle(HGSSButtonStyle(selected: backSelected, minimumHeight: buttonHeight))
+                    .accessibilityValue(backSelected ? L10n.t("선택됨") : "")
+            }
         }
     }
 }

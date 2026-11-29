@@ -144,13 +144,14 @@ extension PetView {
             if selectedRecoveryItem == nil && !usesItemCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas && !usesTrainerCanvas && !usesStorageCanvas {
             HGSSPromptBar(text: popoverPrompt, backSelected: (usesPartyCanvas && partyBackSelected) ||
                 (!showsMainMenu && destination == .badges && badgeFocus == .back),
-                buttonHeight: showsMainMenu ? HGSS.Metrics.menuButtonHeight : HGSS.Metrics.buttonHeight) {
+                buttonHeight: showsMainMenu ? HGSS.Metrics.menuButtonHeight : HGSS.Metrics.buttonHeight,
+                onBack: showsMainMenu ? nil : {
                     if selectedRecoveryItem != nil { selectedRecoveryItem = nil }
                     else if showsPartySummary { showsPartySummary = false }
                     else if partyMenuID != nil || partySwapSourceID != nil { if !partySwapping { closePartyFlow() } }
                     else if destination == .badges { openMainMenu() }
                     else { showsMainMenu = true }
-            }
+            })
             .padding(4)
             }
             }

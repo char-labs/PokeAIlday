@@ -14,6 +14,19 @@ struct MainMenuAttentionTests {
         #expect(Set(PopoverDestination.menuOrder) == Set(PopoverDestination.allCases))
     }
 
+    /// The main menu has nowhere to go back to, so its prompt bar draws no Back button and the text box takes the row.
+    @Test func aPromptWithoutBackLetsTheTextBoxFillTheRow() throws {
+        // Mean brightness of the row's right end (where the Back button sits), across its middle.
+        func rightEndBrightness(_ bar: HGSSPromptBar) throws -> CGFloat {
+            let renderer = ImageRenderer(content: bar.frame(width: 320).environment(\.colorScheme, .light)); renderer.scale = 1
+            let rep = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+            let colors = (rep.pixelsWide - 70..<rep.pixelsWide - 10).compactMap { rep.colorAt(x: $0, y: rep.pixelsHigh / 2)?.usingColorSpace(.sRGB) }
+            return colors.map { ($0.redComponent + $0.greenComponent + $0.blueComponent) / 3 }.reduce(0, +) / CGFloat(colors.count)
+        }
+        #expect(try rightEndBrightness(HGSSPromptBar(text: "무엇을 할까요?", onBack: nil)) > 0.98)
+        #expect(try rightEndBrightness(HGSSPromptBar(text: "무엇을 할까요?", onBack: {})) < 0.9)
+    }
+
     private final class Resources: NSObject {}
     private func game(encounter: Bool = false, learning: Bool = false, evolution: Bool = false, battle: Bool = false) throws -> TrainerGame {
         var base = TrainerGame(); base.chooseLocalStarter("Bulbasaur", seed: 1)
