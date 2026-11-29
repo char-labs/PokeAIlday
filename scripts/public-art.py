@@ -121,7 +121,8 @@ def generate(root):
         write(root, f"{web}{number:03}.png", pet(number).png(2))
 
     items = ("antidote awakening burn-heal ether full-heal great-ball hyper-potion ice-heal max-ether "
-             "max-potion paralyze-heal poke-ball potion pp-up revival-herb revive super-potion ultra-ball heart-scale").split()
+             "max-potion paralyze-heal poke-ball potion pp-up revival-herb revive super-potion ultra-ball heart-scale "
+             "fire-stone water-stone thunder-stone leaf-stone moon-stone").split()
     for index, name in enumerate(items):
         art = item(name, index)
         write(root, f"{mac}ItemSprites/item-{name}.png", art.png())

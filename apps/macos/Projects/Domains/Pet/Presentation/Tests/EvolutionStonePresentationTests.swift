@@ -72,7 +72,8 @@ struct EvolutionStonePresentationTests {
         for (stone, englishName) in zip(stones, englishNames) {
             let url = try #require(bundle.url(forResource: stone.hgssSpriteName, withExtension: "png"))
             let bitmap = try #require(NSBitmapImageRep(data: Data(contentsOf: url)))
-            #expect(bitmap.pixelsWide == 30 && bitmap.pixelsHigh == 30)
+            // The original item_icon OBJ (2026-11-29; the app-drawn 30×30 stones were replaced).
+            #expect(bitmap.pixelsWide == 32 && bitmap.pixelsHigh == 32)
             #expect(bitmap.colorAt(x: 0, y: 0)?.alphaComponent == 0)
             #expect(bitmap.colorAt(x: 15, y: 15)?.alphaComponent == 1)
             #expect(L10n.with(.english) { stone.displayName } == englishName)

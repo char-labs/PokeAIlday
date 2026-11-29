@@ -38,6 +38,8 @@ PokeAIlday macOS 화면을 새로 만들거나 고칠 때 쓰는 토큰·컴포�
 | `HGSS.Metrics.partySlot`        |  42 |  84 | 파티 카드 최소 높이                                               |
 | `HGSS.Metrics.partyRowGap`      |   6 |  12 | 파티 카드 줄 간격                                                 |
 | `HGSS.Metrics.partyStagger`     |   9 |  18 | 파티 오른쪽 열 단차                                               |
+| `HGSS.Metrics.dialogueLine`     |  16 |  32 | 원작 메시지 창 한 줄 간격(`FONT_SYSTEM`)                          |
+| `HGSS.Metrics.itemIcon`         |  32 |  64 | 원작 item_icon OBJ를 정확히 2배로 그리는 크기                      |
 
 한 묶음의 간격은 한 토큰으로 맞춘다. 한 곳만 숫자를 바꾸면 그 묶음 전체가 어긋난다.
 

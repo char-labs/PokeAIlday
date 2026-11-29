@@ -455,7 +455,7 @@ struct HGSSBattleScene: View {
             let shaking = frame.effectProgress >= 18 && frame.effectProgress < Double(18 + frame.captureShakeFrames)
             let shake = shaking ? floor(sin((frame.effectProgress - 18) / 12 * .pi * 2) * 4) * 2 : 0
             let ball = InventoryItem(rawValue: frame.move) ?? .pokeBall
-            HGSSResourceSprite(name: ball.hgssSpriteName, size: 60)
+            HGSSResourceSprite(name: ball.hgssSpriteName, size: HGSS.Metrics.itemIcon)
                 .position(x: floor(x / 2) * 2 + shake, y: floor(y / 2) * 2)
                 .allowsHitTesting(false)
         }

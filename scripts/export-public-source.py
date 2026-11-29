@@ -31,7 +31,7 @@ def retain(path):
     if path in {Path(".gitmodules"), Path("private-assets"), Path("scripts/prepare-private-assets.py")}:
         return False
     if path.is_relative_to(APP):
-        return any(path.is_relative_to(APP / directory) for directory in ("Fonts", "EvolutionStoneIcons")) or path == APP / "BattleAnimationCatalog.json"
+        return any(path.is_relative_to(APP / directory) for directory in ("Fonts",)) or path == APP / "BattleAnimationCatalog.json"
     if path.is_relative_to(WEB) or path.suffix.lower() in MEDIA:
         return False
     if path.parent == Path("scripts") and path.name.startswith(REFERENCE_PREFIXES):

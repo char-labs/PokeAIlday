@@ -29,7 +29,7 @@ struct EvolutionStonePanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: HGSS.Metrics.gap) {
             HStack {
-                HGSSResourceSprite(name: item.hgssSpriteName, size: HGSS.ds(24))
+                HGSSResourceSprite(name: item.hgssSpriteName, size: HGSS.Metrics.itemIcon)
                 Text(item.displayName).font(.title2.bold())
                 Spacer()
             }

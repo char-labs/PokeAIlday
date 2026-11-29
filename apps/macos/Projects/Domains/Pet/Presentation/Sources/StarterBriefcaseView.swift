@@ -109,7 +109,7 @@ struct StarterBriefcaseView: View {
                             Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
                         } else {
                             VStack(spacing: 12) {
-                                HGSSResourceSprite(name: "item-poke-ball", size: 48)
+                                HGSSResourceSprite(name: "item-poke-ball", size: HGSS.Metrics.itemIcon)
                                 Text(selection.candidate.name).font(HGSS.text(.secondary))
                             }
                         }

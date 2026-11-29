@@ -237,8 +237,8 @@ struct HGSSShopScreen: View {
     }
 
     private func icon(_ entry: HGSSItemBrowser.Entry, center: CGPoint) -> some View {
-        HGSSResourceSprite(name: entry.item.hgssSpriteName, size: 60)
-            .offset(x: center.x * 2 - 30, y: center.y * 2 - 30).allowsHitTesting(false)
+        HGSSResourceSprite(name: entry.item.hgssSpriteName, size: HGSS.Metrics.itemIcon)
+            .offset(x: center.x * 2 - HGSS.Metrics.itemIcon / 2, y: center.y * 2 - HGSS.Metrics.itemIcon / 2).allowsHitTesting(false)
     }
 
     /// One 16 px text line at a window position.

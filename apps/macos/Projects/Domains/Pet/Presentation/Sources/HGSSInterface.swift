@@ -29,6 +29,8 @@ enum HGSS {
         static let menuSpacing = ds(6)
         /// FONT_SYSTEM advances 16 DS px a line in the original message windows.
         static let dialogueLine = ds(16)
+        /// An HGSS item_icon OBJ (32×32, drawn centred on its sprite position) at exactly 2×.
+        static let itemIcon = ds(32)
     }
     enum Lettering { case body, secondary }
     static func text(_ role: Lettering = .body) -> Font {

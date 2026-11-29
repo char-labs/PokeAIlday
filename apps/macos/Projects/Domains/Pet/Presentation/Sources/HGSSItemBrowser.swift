@@ -601,7 +601,7 @@ struct HGSSItemBrowser: View {
         if item.category == .technicalMachines {
             TechnicalMachineIcon(item: item).frame(width: 64, height: 64)
         } else {
-            HGSSResourceSprite(name: item.hgssSpriteName, size: 60).frame(width: 64, height: 64)
+            HGSSResourceSprite(name: item.hgssSpriteName, size: HGSS.Metrics.itemIcon)
         }
     }
 
