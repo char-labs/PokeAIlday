@@ -1,0 +1,5 @@
+#include "Analytics.xcconfig"
+// Debug signs ad hoc unless an ignored local file names a stable Apple Development identity, so the keychain and
+// local network privacy keep recognizing the app across rebuilds (docs/guides/developer-onboarding.md).
+POKEAILDAY_DEBUG_CODE_SIGN_IDENTITY = -
+#include? "../../../../../build/debug-signing.xcconfig"
