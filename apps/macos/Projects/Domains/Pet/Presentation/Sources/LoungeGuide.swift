@@ -76,11 +76,12 @@ enum LoungeGuide: CaseIterable {
 
 /// A guide walking about its start tile like an HGSS type-3 field object (MV_RND, sub_020613A0 → sub_020613F8):
 /// wait 16, 32, 48 or 64 frames (_020FD7B8), turn one of the four ways (_020FD740), then step that way unless the
-/// tile leaves the range (sub_02060D94) or is taken; a turn without a step waits again.
+/// tile leaves the range (sub_02060D94) or is taken; a turn without a step waits again. Those counts are the field's
+/// 30 Hz frames; the Lounge ticks at 60 Hz, so each doubles.
 struct LoungeWanderer: Equatable {
-    /// Walk normal, MapObjectMovementCmd012_Step0: 2 units a frame for 8 frames.
-    static let framesPerStep = 8
-    static let waits = [16, 32, 48, 64]
+    /// Walk normal, MapObjectMovementCmd012_Step0: 2 units a frame for 8 frames at 30 Hz.
+    static let framesPerStep = 16
+    static let waits = [32, 64, 96, 128]
     /// xRange and yRange 1, the commonest among HGSS walkers (73 of 177 events), the Center guests' included.
     static let range = 1
 

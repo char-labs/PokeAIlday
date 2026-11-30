@@ -23,7 +23,7 @@ struct LoungeMartTests {
     }
 
     /// Enter from `place` (and Enter past the line that follows); returns the services the Lounge opened.
-    private func talk(from place: LoungePlace) throws -> [LoungeService] {
+    private func talk(from place: LoungePlace, keyCode: UInt16 = 36) throws -> [LoungeService] {
         final class Box { var walker: LoungeWalker; var used: [LoungeService] = []; init(_ w: LoungeWalker) { walker = w } }
         let box = Box(LoungeWalker(place: place))
         box.walker.guides = []
@@ -36,13 +36,19 @@ struct LoungeMartTests {
         window.contentView?.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         let enter = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
-            windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 36))
+            windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: keyCode))
         for _ in 0...1 {
             #expect(GameKeyboardRouter.shared.route(enter, in: window))
             RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         }
         #expect(box.walker.place == place)
         return box.used
+    }
+
+    /// In the field Space is the run key, as HGSS's B: it talks to nobody (spec 2026-11-30-lounge-running-shoes).
+    @Test func spaceDoesNotTalkInTheField() throws {
+        let clerk = try #require(LoungeSpot.all.first { $0.service == .shop })
+        #expect(try talk(from: .init(floor: .first, tile: clerk.stand, facing: clerk.facing), keyCode: 49).isEmpty)
     }
 
     @Test func theClerkTalksFromTheRightAndFromBelowTheCounterAndIsDrawnOnce() throws {

@@ -162,6 +162,8 @@ struct LoungePlace: Equatable {
 struct LoungeWalker: Equatable {
     /// HGSS walks one tile in 16 frames at 60 Hz (assumed; see the spec's unverified list).
     static let framesPerStep = 16
+    /// Running shoes: the dash (MapObjectMovementCmd088…091) moves 4 units a frame for 4 frames at 30 Hz.
+    static let framesPerRunStep = 8
 
     var place: LoungePlace
     /// The step in progress: its start tile and frames done.
@@ -169,6 +171,9 @@ struct LoungeWalker: Equatable {
     private(set) var stepFrame = 0
     /// Alternates the left and right foot between steps.
     private(set) var steps = 0
+    /// The step in progress is a dash; the run key is read when a step starts.
+    private(set) var running = false
+    private var runRequested = false
     /// Directions still to walk, and the spot to use at the end.
     private(set) var plan: [LoungeFacing] = []
     private(set) var goal: LoungeSpot?
@@ -209,7 +214,8 @@ struct LoungeWalker: Equatable {
     /// The warp is under way: input waits, as the original's transition task holds the field.
     var isWarping: Bool { leaving != nil || arriving != nil || hasLeft }
     var isWalking: Bool { stepFrom != nil || leaving != nil }
-    var progress: Float { stepFrom == nil ? 0 : Float(stepFrame) / Float(Self.framesPerStep) }
+    var progress: Float { stepFrom == nil ? 0 : Float(stepFrame) / Float(stepFrames) }
+    private var stepFrames: Int { running ? Self.framesPerRunStep : Self.framesPerStep }
     /// How dark the field is this frame, 0...1.
     var darkness: Double {
         if hasLeft { return 1 }
@@ -235,7 +241,7 @@ struct LoungeWalker: Equatable {
 
     /// What a frame draws, so the frames that only count a wait down are not drawn again.
     var look: [Float] {
-        [position.x, position.z, Float(place.facing.rawValue), Float(frameColumn), Float(darkness), Float(stillFrames / 16)]
+        [position.x, position.z, Float(frameRow), Float(frameColumn), Float(darkness), Float(stillFrames / 16)]
             + guides.filter { $0.floor == place.floor }
                 .flatMap { [$0.position.x, $0.position.z, Float($0.facing.rawValue), Float($0.frameColumn)] }
     }
@@ -256,9 +262,9 @@ struct LoungeWalker: Equatable {
     }
 
     /// An arrow press: face it and step if the tile is open; a step already under way finishes first.
-    mutating func press(_ facing: LoungeFacing, layout: LoungeLayout) {
+    mutating func press(_ facing: LoungeFacing, layout: LoungeLayout, running: Bool = false) {
         guard !isWarping else { return }
-        plan = [facing]; goal = nil; destination = nil
+        plan = [facing]; goal = nil; destination = nil; runRequested = running
         if !isWalking { startNext(layout: layout) }
     }
 
@@ -266,6 +272,7 @@ struct LoungeWalker: Equatable {
     /// Mid-step the route starts from the tile being entered, so the current step finishes first.
     mutating func walk(to tile: LoungeTile, layout: LoungeLayout) -> Event? {
         guard !isWarping else { return nil }
+        runRequested = false
         // A guide: up to the tile before it, which stays put until the talk.
         if let guide = guides.first(where: { $0.floor == place.floor && $0.tile == tile }) {
             guard var route = route(to: tile, layout: layout), !route.isEmpty else { return nil }
@@ -287,7 +294,8 @@ struct LoungeWalker: Equatable {
     }
 
     /// One frame. Returns what happened when a step ends.
-    mutating func advance(layout: LoungeLayout, held: (LoungeFacing) -> Bool = { _ in false }) -> Event? {
+    mutating func advance(layout: LoungeLayout, held: (LoungeFacing) -> Bool = { _ in false },
+                          running: () -> Bool = { false }) -> Event? {
         advanceGuides(layout: layout)
         if let frame = leaving {
             guard frame + 1 == Self.fadeOut.count else { leaving = frame + 1; return nil }
@@ -297,19 +305,20 @@ struct LoungeWalker: Equatable {
             arriving = 0
             place = LoungePlace.arrival(from: place.floor)
             stepFrom = place.tile.moved(place.facing.opposite)
+            self.running = false
             return .changedFloor
         }
         // The last level is full brightness, so input returns on the frame that shows it.
         if let frame = arriving { arriving = frame + 2 < Self.fadeIn.count ? frame + 1 : nil }
         guard stepFrom != nil else { stillFrames += 1; return nil }
         stepFrame += 1
-        guard stepFrame >= Self.framesPerStep else { return nil }
+        guard stepFrame >= stepFrames else { return nil }
         stepFrom = nil; stepFrame = 0; steps += 1
         if layout.isStairs(place.floor, place.tile) {
             plan = []; goal = nil; destination = nil; leaving = 0
             return nil
         }
-        if plan.isEmpty, held(place.facing) { plan = [place.facing] }
+        if plan.isEmpty, held(place.facing) { plan = [place.facing]; runRequested = running() }
         return startNext(layout: layout)
     }
 
@@ -353,6 +362,7 @@ struct LoungeWalker: Equatable {
         }
         stepFrom = place.tile
         place.tile = next
+        self.running = runRequested
         stillFrames = 0
         return nil
     }
@@ -392,6 +402,9 @@ struct LoungeWalker: Equatable {
         let there = layout.height(place.floor, from)
         return there + (here - there) * progress
     }
+
+    /// The sheet row: the facing's walking row, or its running row (4 below) during a dash.
+    var frameRow: Int { place.facing.rawValue + (running && stepFrom != nil ? 4 : 0) }
 
     /// The sheet column: stand, or one of the two step frames in the first half of a step.
     var frameColumn: Int {

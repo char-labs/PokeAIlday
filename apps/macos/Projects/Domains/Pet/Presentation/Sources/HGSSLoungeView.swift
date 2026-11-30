@@ -55,10 +55,12 @@ struct HGSSLoungeView: View {
         if dialogue != nil { return handleDialogue(key) }
         guard let layout = renderer?.layout else { return false }
         if let facing = LoungeFacing(key) {
-            walker.press(facing, layout: layout)
+            walker.press(facing, layout: layout, running: isRunHeld())
             afterInput()
             return true
         }
+        // Space is the run key, as HGSS's B: it talks to nobody; Enter does.
+        if key == .confirm, GameKeyboardRouter.shared.keyCode == 49 { return true }
         if key == .confirm {
             if !walker.isWalking, let spot = walker.facingSpot { use(spot) }
             return true
@@ -90,7 +92,7 @@ struct HGSSLoungeView: View {
             let look = walker.look
             while done < due, needsFrames, let layout = renderer?.layout {
                 done += 1
-                if let event = walker.advance(layout: layout, held: isHeld) { handle(event) }
+                if let event = walker.advance(layout: layout, held: isHeld, running: isRunHeld) { handle(event) }
             }
             if walker.look != look { redraw() }
         }
@@ -109,6 +111,11 @@ struct HGSSLoungeView: View {
         let codes: [LoungeFacing: CGKeyCode] = [.up: 126, .down: 125, .left: 123, .right: 124]
         guard NSApp.isActive, let code = codes[facing] else { return false }
         return CGEventSource.keyState(.combinedSessionState, key: code)
+    }
+
+    /// Running shoes: Space or Shift held, in place of HGSS's B.
+    private func isRunHeld() -> Bool {
+        NSApp.isActive && (NSEvent.modifierFlags.contains(.shift) || CGEventSource.keyState(.combinedSessionState, key: 49))
     }
 
     // MARK: Staff and PCs

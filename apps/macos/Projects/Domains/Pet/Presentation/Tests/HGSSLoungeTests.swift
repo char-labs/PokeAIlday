@@ -120,7 +120,8 @@ struct HGSSLoungeTests {
     }
 
     /// HGSS type-3 walkers (MV_RND): a wait of 16, 32, 48 or 64 frames, a turn, then an 8-frame step unless it would
-    /// leave the start tile's range of 1 or enter a taken tile.
+    /// leave the start tile's range of 1 or enter a taken tile. Those are the field's 30 Hz frames; the Lounge ticks at
+    /// 60 Hz, so each count doubles (the guides moved twice as often and fast before, user report 2026-11-30).
     @Test func guidesWanderWithinOneTileOfTheirStartLikeHGSS() throws {
         let layout = try layout()
         // Parked inside a Center guest's range, so that guest has to keep off the player's tile.
@@ -144,7 +145,7 @@ struct HGSSLoungeTests {
                 }
             }
         }
-        #expect(LoungeWanderer.framesPerStep == 8 && LoungeWanderer.waits == [16, 32, 48, 64])
+        #expect(LoungeWanderer.framesPerStep == 16 && LoungeWanderer.waits == [32, 64, 96, 128])
         #expect(moved == Set(LoungeGuide.allCases))
     }
 
@@ -354,6 +355,43 @@ struct HGSSLoungeTests {
             #expect(walker.place.tile == LoungeTile(x: x, z: 12))
             #expect(try visiblePlayerPixels(renderer, at: walker.place) > 0, "(\(x), 12)")
         }
+    }
+
+    /// Running shoes: with the run key held a step takes 8 frames at 60 Hz (HGSS dash, MapObjectMovementCmd088…091:
+    /// 4 frames at 30 Hz) and draws the sheet's running rows 4…7; standing, the walking rows return. Walking stays 16.
+    @Test func theRunKeyDashesATileInEightFramesOnTheRunningRows() throws {
+        let layout = try layout()
+        func step(running: Bool) -> (frames: Int, rows: Set<Int>, walker: LoungeWalker) {
+            var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 15, z: 18), facing: .up))
+            walker.guides = []
+            walker.press(.left, layout: layout, running: running)
+            var frames = 0, rows = Set<Int>()
+            while walker.isWalking {
+                rows.insert(walker.frameRow)
+                _ = walker.advance(layout: layout)
+                frames += 1
+            }
+            return (frames, rows, walker)
+        }
+        let run = step(running: true), walk = step(running: false)
+        #expect(LoungeWalker.framesPerRunStep == 8)
+        #expect(run.frames == 8 && run.rows == [LoungeFacing.left.rawValue + 4])
+        #expect(run.walker.place.tile == LoungeTile(x: 14, z: 18))
+        #expect(run.walker.frameRow == LoungeFacing.left.rawValue && run.walker.frameColumn == 0)
+        #expect(walk.frames == LoungeWalker.framesPerStep && walk.rows == [LoungeFacing.left.rawValue])
+
+        // Held: the next step reads the run key when it starts.
+        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 15, z: 18), facing: .up))
+        walker.guides = []
+        walker.press(.left, layout: layout)
+        for _ in 0..<LoungeWalker.framesPerStep { _ = walker.advance(layout: layout, held: { $0 == .left }, running: { true }) }
+        #expect(walker.place.tile == LoungeTile(x: 13, z: 18) && walker.frameRow == LoungeFacing.left.rawValue + 4)
+    }
+
+    /// Shift held with an arrow still moves: Shift is a run key.
+    @Test func shiftWithAnArrowDecodesToTheArrow() {
+        #expect(GameKey.decode(code: 123, modifiers: .shift) == .left)
+        #expect(GameKey.decode(code: 126, modifiers: [.shift, .numericPad, .function]) == .up)
     }
 
     /// South-west of the left booth the lobby ended in a block 62 units high. From this camera its black top hid the

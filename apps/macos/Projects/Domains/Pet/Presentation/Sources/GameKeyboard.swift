@@ -18,6 +18,9 @@ enum GameKey: Equatable {
         if flags == .command { return (code == 26 ? 7 : code == 28 ? 8 : code == 25 ? 9 : digits[code]).map { .destination($0 - 1) } }
         if code == 48, flags.isEmpty || flags == .shift { return .pocket(backwards: flags == .shift) }
         if code == 44, flags == .shift { return .help }
+        // Shift is the Lounge's run key, held with the arrows.
+        let arrows: [UInt16: GameKey] = [123: .left, 124: .right, 125: .down, 126: .up]
+        if flags == .shift, let arrow = arrows[code] { return arrow }
         guard flags.isEmpty else { return nil }
         if let digit = digits[code] { return .number(digit) }
         return [123: .left, 124: .right, 125: .down, 126: .up, 36: .confirm, 76: .confirm,
@@ -110,6 +113,8 @@ final class GameKeyboardRouter {
         let handle: (GameKey) -> Bool
     }
     private var entries: [UUID: Entry] = [:]
+    /// The key being routed, for a handler that tells Space from Enter.
+    private(set) var keyCode: UInt16?
     func register(_ id: UUID, entry: Entry) { entries[id] = entry }
     func remove(_ id: UUID) { entries.removeValue(forKey: id) }
 
@@ -122,6 +127,8 @@ final class GameKeyboardRouter {
               !Self.isTextInput(window.firstResponder),
               let key = GameKey.decode(code: event.keyCode, modifiers: event.modifierFlags) else { return false }
         let handlers = entries.values.filter { $0.view?.window === window }
+        keyCode = event.keyCode
+        defer { keyCode = nil }
         return dispatch(key, repeatEvent: event.isARepeat, handlers: handlers)
     }
 

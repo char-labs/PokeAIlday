@@ -97,7 +97,7 @@ final class HGSSLoungeRenderer {
         let feet = Self.feet(x: x, z: z, y: walker.height(layout: layout))
         player.simdPosition = Self.feet(x: x, z: z + Self.spriteSouth, y: feet.y)
         playerShadow.simdPosition = Self.shadowSpot(x: x, z: z, y: feet.y)
-        show(sheet, row: walker.place.facing.rawValue, column: walker.frameColumn, on: player, camera: camera)
+        show(sheet, row: walker.frameRow, column: walker.frameColumn, on: player, camera: camera)
         cameraNode.simdPosition = camera.position(target: feet)
         cameraNode.simdLook(at: feet, up: SIMD3(0, 1, 0), localFront: SIMD3(0, 0, -1))
         renderer.scene = scene
