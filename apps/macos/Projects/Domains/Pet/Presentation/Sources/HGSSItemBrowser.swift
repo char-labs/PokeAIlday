@@ -499,7 +499,8 @@ struct HGSSItemBrowser: View {
         return Button { open(entry) } label: {
             HStack(spacing: money == nil ? 4 : 11) {
                 itemIcon(entry.item)
-                if entry.item.category == .technicalMachines {
+                // The shop lists a TM like any product (name, then price), as `HGSSShopScreen` does; the bag keeps "No.".
+                if entry.item.category == .technicalMachines && money == nil {
                     machineLabel(entry)
                 } else if showsBagInspector {
                     itemLabel(entry)

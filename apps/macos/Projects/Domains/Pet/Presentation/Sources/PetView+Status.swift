@@ -109,8 +109,7 @@ extension PetView {
                 starterSelection
             } else if usesItemCanvas || usesBattleCanvas {
                 Group {
-                    if usesBattleCanvas { battleContent }
-                    else if destination == .bag { bagContent.id(screenEntry) } else { storeContent.id(screenEntry) }
+                    if usesBattleCanvas { battleContent } else { itemCanvasContent(for: destination) }
                 }
                 // The bag and shop leave through their own 돌아가기 button.
             } else {
@@ -122,9 +121,7 @@ extension PetView {
                         switch destination {
                         case .party: partyContent
                         case .battle: battleContent
-                        case .bag: bagContent
-                        case .store: storeContent
-                        case .exchange: exchangeContent
+                        case .bag, .store, .exchange: itemCanvasContent(for: destination)
                         case .badges: badgeCaseContent.onDisappear { badgeSelection = nil; badgeFocus = .badges }
                         case .storage: Text(popoverPrompt).padding(12)
                         case .trainerCard, .trade, .lounge: Text(popoverPrompt).padding(12)

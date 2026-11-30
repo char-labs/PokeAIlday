@@ -303,6 +303,15 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         !showsMainMenu && selectedRecoveryItem == nil && (destination == .bag || destination == .store || destination == .exchange)
     }
 
+    /// The bag, the yen shop or the BP exchange, each drawn over the whole panel.
+    @ViewBuilder func itemCanvasContent(for destination: PopoverDestination) -> some View {
+        switch destination {
+        case .bag: bagContent.id(screenEntry)
+        case .exchange: exchangeContent.id(screenEntry)
+        default: storeContent.id(screenEntry)
+        }
+    }
+
     var usesStarterCanvas: Bool {
         !showsMainMenu && selectedRecoveryItem == nil && destination == .party && store.game.pokemon.isEmpty
     }
