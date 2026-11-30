@@ -4,7 +4,9 @@ import SwiftUI
 /// HGSS party context menu (`party_context_menu.c`): a small window at the lower right of the party screen.
 struct HGSSPartyContextMenu: View {
     enum Option: CaseIterable {
-        case summary, lead, swap, nickname, quit
+        case summary, lead, item, swap, nickname, quit
+        /// The entries behind `item`.
+        case give, take
         /// The ENTER context's entries (msg_0300 137/138).
         case enter, noEntry
         var title: String {
@@ -13,6 +15,9 @@ struct HGSSPartyContextMenu: View {
             case .noEntry: L10n.t("참가 취소")
             case .summary: L10n.t("능력 보기")
             case .lead: L10n.t("대표 펫으로")
+            case .item: L10n.t("도구")
+            case .give: L10n.t("지니게 하다")
+            case .take: L10n.t("맡다")
             case .swap: L10n.t("순서 바꾸기")
             case .nickname: L10n.t("이름 바꾸기")
             case .quit: L10n.t("그만두기")
@@ -24,8 +29,10 @@ struct HGSSPartyContextMenu: View {
     /// `canLead` is false for the current lead and for a fainted Pokémon, so the entry is left out.
     static func options(inBattle: Bool, isLocalOnly: Bool, canLead: Bool) -> [Option] {
         guard !inBattle else { return [.summary, .quit] }
-        return [.summary] + (canLead ? [.lead] : []) + [.swap] + (isLocalOnly ? [.nickname] : []) + [.quit]
+        return [.summary] + (canLead ? [.lead] : []) + (isLocalOnly ? [.item] : []) + [.swap] + (isLocalOnly ? [.nickname] : []) + [.quit]
     }
+
+    static let itemOptions: [Option] = [.give, .take, .quit]
 
     /// ENTER context (party_menu.c `sub_0207B23C`): ENTER or NO ENTRY, SUMMARY, QUIT (msg_0300 137/138, 129, 135).
     static func entryOptions(entered: Bool) -> [Option] { [entered ? .noEntry : .enter, .summary, .quit] }
@@ -60,7 +67,7 @@ struct HGSSContextMenuWindow: View {
         VStack(spacing: HGSS.Metrics.inset) {
             ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
                 Button { onSelect(index) } label: { Text(title).frame(maxWidth: .infinity) }
-                    .buttonStyle(HGSSButtonStyle(selected: index == selectedIndex, minimumHeight: HGSS.Metrics.menuButtonHeight,
+                    .buttonStyle(HGSSButtonStyle(selected: index == selectedIndex, minimumHeight: titles.count > 5 ? HGSS.Metrics.buttonHeight : HGSS.Metrics.menuButtonHeight,
                                                  dimmed: isDimmed(index)))
                     .disabled(!isEnabled(index))
                     .accessibilityAddTraits(index == selectedIndex ? .isSelected : [])

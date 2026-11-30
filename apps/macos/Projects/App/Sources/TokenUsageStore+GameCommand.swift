@@ -126,6 +126,13 @@ extension TokenUsageStore {
         }
     }
 
+    func changeHeldItem(_ change: (inout TrainerGame) -> HeldItemRejection?) -> HeldItemRejection? {
+        guard isLocalOnly, !gameCommandInFlight, !preparingAppUpdate, !appUpdateBlocked else { return .unavailable }
+        var probe = game
+        if let rejection = change(&probe) { return rejection }
+        return changeLocal({ _ = change(&$0) }) == .saved ? nil : .notSaved
+    }
+
     func renamePokemon(_ id: UUID, to nickname: String) -> StorageRejection? {
         changeStorage { $0.renamePokemon(id, to: nickname) }
     }

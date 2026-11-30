@@ -8,6 +8,7 @@ extension PetView {
     }
 
     private var partyMenuOptions: [HGSSPartyContextMenu.Option] {
+        if partyMenuShowsItems { return HGSSPartyContextMenu.itemOptions }
         let target = store.game.pokemon.first { $0.id == partyMenuID }
         return HGSSPartyContextMenu.options(
             inBattle: store.game.battle != nil, isLocalOnly: store.online == nil,
@@ -16,13 +17,14 @@ extension PetView {
 
     func closePartyFlow() {
         guard !partySwapping else { return }
-        partyMenuID = nil; partySwapSourceID = nil; partyMenuCursor = 0
+        partyMenuID = nil; partySwapSourceID = nil; partyMenuCursor = 0; partyMenuShowsItems = false; partyNotice = nil
     }
 
     /// A click or Enter on a slot: opens the context menu, or completes SWITCH when a source is chosen.
     func selectPartySlot(_ id: UUID) {
         guard !presentsStatusModal, namingPokemonID == nil, !partySwapping else { return }
         partyBackSelected = false
+        partyNotice = nil; partyMenuShowsItems = false
         selectedPartyID = id
         if let source = partySwapSourceID {
             partySwapSourceID = nil
@@ -38,18 +40,51 @@ extension PetView {
 
     private func choosePartyMenu(_ option: HGSSPartyContextMenu.Option) {
         guard !presentsStatusModal, namingPokemonID == nil, let id = partyMenuID else { return }
-        partyMenuID = nil; partyMenuCursor = 0
+        partyMenuID = nil; partyMenuCursor = 0; partyMenuShowsItems = false
         switch option {
         case .summary: openPartySummary(id)
         case .lead: store.chooseActive(id)
+        case .item: partyMenuID = id; partyMenuShowsItems = true
+        case .give: openBagToGive(id)
+        case .take: takeHeldItem(id)
         case .swap: partySwapSourceID = id
         case .nickname: namingPokemonID = id
         case .quit, .enter, .noEntry: break
         }
     }
 
+    private func openBagToGive(_ id: UUID) {
+        heldItemRecipientID = id
+        bagRecoveryOnly = false; bagCategory = .medicine
+        screenEntry += 1
+        destination = .bag
+    }
+
+    private func takeHeldItem(_ id: UUID) {
+        guard let pet = store.game.pokemon.first(where: { $0.id == id }) else { return }
+        let name = PokemonDisplayName.name(of: pet)
+        partyNotice = store.changeHeldItem { $0.takeItem(from: id) }?.message(pokemon: name)
+            ?? L10n.t("{pokemon}에게서 {item|을/를} 맡았다.", ["pokemon": name, "item": pet.heldItemDisplayName ?? ""])
+    }
+
+    /// Back to the screen GIVE started from: the bag, or the party when it already named the Pokémon.
+    func closeHeldItemPanel() {
+        selectedRecoveryItem = nil; givingItem = nil
+        if heldItemRecipientID != nil { leaveBagToParty() }
+    }
+
+    func leaveBagToParty() {
+        heldItemRecipientID = nil
+        destination = .party
+    }
+
     func handlePartyFlowKey(_ key: GameKey) -> Bool {
         if partySwapping { return true }
+        if partyNotice != nil {
+            guard [.confirm, .cancel, .back].contains(key) else { partyNotice = nil; return false }
+            partyNotice = nil
+            return true
+        }
         if partyMenuID != nil {
             let options = partyMenuOptions
             switch key {

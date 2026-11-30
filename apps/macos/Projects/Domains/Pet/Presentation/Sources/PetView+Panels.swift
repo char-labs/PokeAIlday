@@ -428,6 +428,8 @@ extension PetView {
         let isMachinePocket = category == .technicalMachines
         let showsMachineSamples = isMachinePocket && previewsMachineTypes
         let items = showsMachineSamples ? InventoryItem.technicalMachineTypeSamples : store.game.inventory.bagItems(in: category)
+        let gives = store.online == nil && store.game.battle == nil && !bagRecoveryOnly
+        let givesOnly = heldItemRecipientID != nil
         return VStack(spacing: 4) {
             HGSSItemBrowser(
                 categories: categories,
@@ -438,16 +440,18 @@ extension PetView {
                             MoveInformation.catalog.first { $0.id == id }?.localizedDescription
                         } ?? item.effectDescription,
                         actionTitle: item.category == .balls ? L10n.t("배틀용") : L10n.t("사용한다"),
-                        // Held items and berries wait for the hold UI (issue #1); vitamins work outside battle only.
-                        canAct: [.medicine, .pp, .technicalMachines].contains(item.category)
-                            || ([.items, .vitamins].contains(item.category) && store.game.battle == nil),
+                        // Held items and berries are only held; vitamins work outside battle only.
+                        canAct: !givesOnly && ([.medicine, .pp, .technicalMachines].contains(item.category)
+                            || ([.items, .vitamins].contains(item.category) && store.game.battle == nil)),
+                        canGive: gives && item.isHoldable,
                         confirmation: isMachinePocket && !showsMachineSamples ? MachineTeachingPanel.bootMessages(item) : [])
                 },
                 money: nil, notice: nil,
                 // An empty pocket shows only its empty slots, as in HGSS.
                 emptyMessage: "", emptyAction: nil,
-                onCancel: { showsMainMenu = true },
-                action: { selectedRecoveryItem = $0 }, showsBagInspector: !bagRecoveryOnly)
+                onCancel: { if givesOnly { leaveBagToParty() } else { showsMainMenu = true } },
+                action: { givingItem = nil; selectedRecoveryItem = $0 }, showsBagInspector: !bagRecoveryOnly,
+                onGive: gives ? { givingItem = $0; selectedRecoveryItem = $0 } : nil)
         }
     }
 

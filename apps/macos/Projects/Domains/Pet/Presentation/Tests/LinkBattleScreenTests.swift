@@ -631,6 +631,7 @@ final class FakeLinkStore: TokenUsageViewState {
     func chooseActive(_ id: UUID) {}
     func swapPokemon(_ first: UUID, _ second: UUID) {}
     func changeStorage(_ change: (inout TrainerGame) -> StorageRejection?) -> StorageRejection? { nil }
+    func changeHeldItem(_ change: (inout TrainerGame) -> HeldItemRejection?) -> HeldItemRejection? { nil }
     func renamePokemon(_ id: UUID, to nickname: String) -> StorageRejection? { nil }
     func dismissNicknameOffer() {}
     func startBattle() {}

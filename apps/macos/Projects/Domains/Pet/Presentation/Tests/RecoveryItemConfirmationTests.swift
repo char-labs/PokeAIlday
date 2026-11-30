@@ -188,7 +188,7 @@ private extension TrainerGame {
 }
 
 @Observable
-private final class FakeRecoveryStore: TokenUsageViewState {
+final class FakeRecoveryStore: TokenUsageViewState {
     var game: TrainerGame
     let recoveryOptions: RecoveryItemOptions?
     var recoveryMessage: String?
@@ -240,6 +240,7 @@ private final class FakeRecoveryStore: TokenUsageViewState {
     func chooseActive(_ id: UUID) {}
     func swapPokemon(_ first: UUID, _ second: UUID) {}
     func changeStorage(_ change: (inout TrainerGame) -> StorageRejection?) -> StorageRejection? { nil }
+    func changeHeldItem(_ change: (inout TrainerGame) -> HeldItemRejection?) -> HeldItemRejection? { change(&game) }
     func renamePokemon(_ id: UUID, to nickname: String) -> StorageRejection? { nil }
     func dismissNicknameOffer() {}
     func startBattle() {}

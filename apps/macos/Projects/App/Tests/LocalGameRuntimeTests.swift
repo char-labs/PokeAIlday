@@ -229,6 +229,34 @@ struct LocalGameRuntimeTests {
         #expect(relaunched.game.active?.id == old.activeID)
     }
 
+    /// The bag and the Pokémon change in one save; a save that cannot be written leaves both as they were.
+    @Test func heldItemChangesAreSavedTogetherOrNotAtAll() async throws {
+        let suite = "held-item-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        func makeStore() -> TokenUsageStore {
+            TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: LocalTestNotificationTransport(),
+                reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")))
+        }
+        let store = makeStore()
+        await store.prepareStarter("Squirtle")
+        let id = try #require(store.game.activeID)
+        let count = store.game.inventory.quantity(of: .potion)
+        #expect(store.changeHeldItem { $0.giveItem(.potion, to: id) } == nil)
+        let relaunched = makeStore()
+        #expect(relaunched.game.active?.heldItem == "potion")
+        #expect(relaunched.game.inventory.quantity(of: .potion) == count - 1)
+
+        // A file where the directory was fails on any permission setup.
+        try FileManager.default.removeItem(at: folder)
+        try Data("not-a-directory".utf8).write(to: folder)
+        #expect(relaunched.changeHeldItem { $0.takeItem(from: id) } == .notSaved)
+        #expect(relaunched.game.active?.heldItem == "potion")
+        #expect(relaunched.game.inventory.quantity(of: .potion) == count - 1)
+    }
+
     @Test func gymVictoryAndBadgeAreSeparateDialoguePages() throws {
         let suite = "local-gym-dialogue-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))

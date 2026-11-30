@@ -1445,5 +1445,20 @@
   "교환 코너입니다.\n근처 트레이너와 교환할 수 있습니다.": "This is the Trade Corner.\nYou can trade with nearby Trainers.",
   "대전 코너입니다.\n근처 트레이너와 대전할 수 있습니다.": "This is the Battle Corner.\nYou can battle nearby Trainers.",
   "방에 들어가시겠습니까?": "Would you like to enter the room?",
-  "또 이용해 주십시오.": "Please do visit again."
+  "또 이용해 주십시오.": "Please do visit again.",
+  "지니게 하다": "GIVE",
+  "맡다": "TAKE",
+  "어느 포켓몬에게 지니게 할까요?": "Which Pokémon should hold it?",
+  "{pokemon|은/는} 이미\n{item|을/를} 지니고 있다.": "{pokemon} already has\n{item}.",
+  "지닌 도구를 바꿀까요?": "Swap the held item?",
+  "{old|을/를} 가방에 넣고\n{new|을/를} 지니게 했다.": "{old} went to the Bag.\nNow holding: {new}.",
+  "{pokemon}에게\n{item|을/를} 지니게 했다.": "{pokemon} now holds\n{item}.",
+  "{pokemon}에게서 {item|을/를} 맡았다.": "Took {item} from {pokemon}.",
+  "{pokemon|은/는} 아무것도 지니고 있지 않다.": "{pokemon} holds nothing.",
+  "지금은 지닌 도구를 바꿀 수 없어요.": "Held items can't be changed right now.",
+  "이 도구는 지니게 할 수 없어요.": "This item can't be held.",
+  "가방에 그 도구가 없어요.": "That item isn't in your Bag.",
+  "이 도구는 가방에 넣을 수 없어요.": "This item can't go in the Bag.",
+  "가방이 가득 찼다.": "Your Bag is full.",
+  ", 지닌 도구 {item}": ", holding {item}"
 }

@@ -1,7 +1,7 @@
 import Foundation
 
 public enum HeldItemRejection: Error, Equatable, Sendable {
-    case unavailable, notHoldable, notInBag, notHolding, unknownItem, bagFull
+    case unavailable, notHoldable, notInBag, notHolding, unknownItem, bagFull, notSaved
 }
 
 public extension InventoryItem {

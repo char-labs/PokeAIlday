@@ -6,11 +6,20 @@ import Testing
 struct HGSSPartyContextMenuTests {
     @Test func leadEntryAppearsOnlyForAHealthyNonLeadOutsideBattle() {
         typealias Menu = HGSSPartyContextMenu
-        #expect(Menu.options(inBattle: false, isLocalOnly: true, canLead: true) == [.summary, .lead, .swap, .nickname, .quit])
+        #expect(Menu.options(inBattle: false, isLocalOnly: true, canLead: true) == [.summary, .lead, .item, .swap, .nickname, .quit])
         // The current lead or a fainted Pokémon: no lead entry.
-        #expect(Menu.options(inBattle: false, isLocalOnly: true, canLead: false) == [.summary, .swap, .nickname, .quit])
+        #expect(Menu.options(inBattle: false, isLocalOnly: true, canLead: false) == [.summary, .item, .swap, .nickname, .quit])
         #expect(Menu.options(inBattle: false, isLocalOnly: false, canLead: true) == [.summary, .lead, .swap, .quit])
         #expect(Menu.options(inBattle: true, isLocalOnly: true, canLead: true) == [.summary, .quit])
+    }
+}
+
+@MainActor
+struct HGSSPartyContextMenuLayoutTests {
+    @Test func theLongestMenuFitsAboveThePromptBar() {
+        let options = HGSSPartyContextMenu.options(inBattle: false, isLocalOnly: true, canLead: true)
+        let host = NSHostingView(rootView: HGSSPartyContextMenu(options: options, selectedIndex: 0) { _ in }.padding(HGSS.Metrics.gap))
+        #expect(host.fittingSize.height <= 328)
     }
 }
 

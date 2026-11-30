@@ -26,6 +26,7 @@ extension PetView {
         case .party:
             if showsPartySummary { return L10n.t("포켓몬의 상태를 확인해 주세요.") }
             if partySwapSourceID != nil { return L10n.t("어디로 이동할까요?") }
+            if let partyNotice { return partyNotice }
             if let notice = menuAttention.learningAfterBattle { return notice }
             if let id = partyMenuID, let pokemon = store.game.pokemon.first(where: { $0.id == id }) {
                 return L10n.t("{pokemon|을/를} 어떻게 할까요?", ["pokemon": PokemonDisplayName.name(of: pokemon)])
@@ -95,7 +96,11 @@ extension PetView {
               .padding(EdgeInsets(top: HGSS.Metrics.inset, leading: 12, bottom: HGSS.Metrics.inset, trailing: 12))
               Spacer(minLength: 0)
             } else if let item = selectedRecoveryItem, !usesBattleCanvas {
-                if item.category == .technicalMachines {
+                if givingItem == item {
+                    HeldItemPanel(item: item, party: store.game.pokemon, recipientID: heldItemRecipientID,
+                        icon: { AnyView(menuIconView($0.name)) }, onBack: closeHeldItemPanel,
+                        onGive: { id in store.changeHeldItem { $0.giveItem(item, to: id) } })
+                } else if item.category == .technicalMachines {
                     MachineTeachingPanel(item: item, party: store.game.pokemon,
                         canUse: store.game.inventory.quantity(of: item) > 0 && store.game.battle == nil && store.canPresentMoveLearning,
                         icon: { AnyView(menuIconView($0.name)) }, onBack: { selectedRecoveryItem = nil },
@@ -156,7 +161,7 @@ extension PetView {
                 onBack: showsMainMenu ? nil : {
                     if selectedRecoveryItem != nil { selectedRecoveryItem = nil }
                     else if showsPartySummary { showsPartySummary = false }
-                    else if partyMenuID != nil || partySwapSourceID != nil { if !partySwapping { closePartyFlow() } }
+                    else if partyNotice != nil || partyMenuID != nil || partySwapSourceID != nil { if !partySwapping { closePartyFlow() } }
                     else if destination == .badges { openMainMenu() }
                     else { showsMainMenu = true }
             })

@@ -44,6 +44,9 @@ struct HGSSPartyCard<Sprite: View>: View {
             HGSSPartyBouncingIcon(selected: isSelected, hp: pokemon.hp,
                 maximumHP: pokemon.maxHP, hasStatus: pokemon.status != nil, icon: sprite)
                 .offset(x: 32, y: 0)
+            if pokemon.heldItem != nil {
+                HGSSPartyArtwork(name: "party-held-item").frame(width: 16, height: 16).offset(x: 60, y: 48)
+            }
             Text(PokemonDisplayName.markedName(of: pokemon)).font(HGSS.font(22))
                 .hgssFit()
                 .shadow(color: .black.opacity(0.65), radius: 0, x: 2, y: 2)
@@ -101,7 +104,8 @@ struct HGSSPartyCard<Sprite: View>: View {
                 "pokemon": PokemonDisplayName.name(of: pokemon), "level": "\(pokemon.progression.profile.level)",
                 "hp": "\(pokemon.hp)", "maxHP": "\(pokemon.maxHP)",
                 "status": pokemon.hp <= 0 ? L10n.t("기절") : pokemon.status?.displayName ?? L10n.t("정상"),
-            ]) + (isActive ? L10n.t(", 대표 포켓몬") : "") + (isSwapSource ? L10n.t(", 이동할 포켓몬") : "") + (compatibility.map { ", \($0)" } ?? ""))
+            ]) + (isActive ? L10n.t(", 대표 포켓몬") : "") + (isSwapSource ? L10n.t(", 이동할 포켓몬") : "") + (compatibility.map { ", \($0)" } ?? "")
+            + (pokemon.heldItemDisplayName.map { L10n.t(", 지닌 도구 {item}", ["item": $0]) } ?? ""))
     }
 }
 

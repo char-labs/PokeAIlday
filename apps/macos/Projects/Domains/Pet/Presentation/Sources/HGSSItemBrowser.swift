@@ -10,6 +10,7 @@ struct HGSSItemBrowser: View {
         let explanation: String
         let actionTitle: String
         let canAct: Bool
+        var canGive = false
         /// Shop entries with a ceiling open the HGSS quantity box before the purchase confirmation.
         var maximumQuantity: Int? = nil
         var unitPrice = 0
@@ -34,6 +35,8 @@ struct HGSSItemBrowser: View {
     var onPurchase: ((InventoryItem, Int) -> Void)? = nil
     var showsBagInspector = false
     var currency = HGSSCurrency.yen
+    /// Field bag: the item menu becomes one column (USE, GIVE, cancel), leaving out what the item cannot do.
+    var onGive: ((InventoryItem) -> Void)? = nil
     @State private var page = 0
     @State var quantity = 1
     @State var confirmingQuantity = false
@@ -46,6 +49,7 @@ struct HGSSItemBrowser: View {
     @State private var dismissNotice: String?
     @State private var purchaseCompleted = false
     @State private var actionNavigation = ItemActionNavigation()
+    @State private var menuIndex = 0
     @State private var confirmationPage: Int?
     @Environment(\.hgssAssetBundle) private var assetBundle
 
@@ -82,7 +86,7 @@ struct HGSSItemBrowser: View {
         .gameKeyboard(priority: 20, handle: handleKey)
         .onAppear { actionNavigation.reset(hasAction: selected != nil || emptyAction != nil) }
         .onChange(of: actionVisible) { _, visible in
-            quantity = 1; confirmingQuantity = false; confirmYes = true; confirmationPage = nil
+            quantity = 1; confirmingQuantity = false; confirmYes = true; confirmationPage = nil; menuIndex = 0
             if visible { actionNavigation.reset(hasAction: selected != nil || emptyAction != nil) }
         }
         .onChange(of: money) { old, new in
@@ -187,16 +191,23 @@ struct HGSSItemBrowser: View {
                         itemIcon(selected.item)
                         Text(selected.item.displayName).hgssDialogue()
                     }
-                    HGSSDialogueText(text: activeNotice ?? quantityPrompt(selected) ?? selected.explanation, lines: nil)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .top) {
+                        HGSSDialogueText(text: activeNotice ?? quantityPrompt(selected) ?? selected.explanation, lines: nil)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if onGive != nil {
+                            let menu = itemMenu(selected)
+                            HGSSContextMenuWindow(titles: menu.map(\.title), selectedIndex: menuIndex,
+                                                  accessibilityLabel: selected.item.displayName) { menu[$0].run() }
+                        }
+                    }
                     if let shopProductDescription {
                         Text(shopProductDescription).hgssDialogue(compact: true)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if let maximum = quantityMaximum {
                         quantityControls(selected, maximum: maximum)
-                    } else {
+                    } else if onGive == nil {
                     HStack {
                         Button(L10n.t("취소"), action: dismissAction)
                             .buttonStyle(HGSSButtonStyle(selected: actionNavigation.index == 0))
@@ -225,7 +236,8 @@ struct HGSSItemBrowser: View {
                         }
                     }
                 }
-                Text(quantityMaximum != nil && !confirmingQuantity ? L10n.t("↑↓ 1개 · ←→ 10개 · Enter 결정 · Esc 취소") : L10n.t("← → 선택 · Enter 확인 · Esc 돌아가기")).font(HGSS.font(12))
+                Text(quantityMaximum != nil && !confirmingQuantity ? L10n.t("↑↓ 1개 · ←→ 10개 · Enter 결정 · Esc 취소")
+                     : onGive != nil && selected != nil ? L10n.t("↑ ↓ 선택 · Enter 확인 · Esc 돌아가기") : L10n.t("← → 선택 · Enter 확인 · Esc 돌아가기")).font(HGSS.font(12))
               }
               .padding(12).frame(width: HGSS.Metrics.canvas.width - 16)
               .background(HGSSFrame().fill(.white))
@@ -307,6 +319,14 @@ struct HGSSItemBrowser: View {
         }
     }
 
+    private func itemMenu(_ entry: Entry) -> [(title: String, run: () -> Void)] {
+        var menu: [(title: String, run: () -> Void)] = []
+        if entry.canAct { menu.append((entry.actionTitle, { activate(entry) })) }
+        if entry.canGive, let onGive { menu.append((L10n.t("지니게 하다"), { onGive(entry.item) })) }
+        menu.append((L10n.t("취소"), dismissAction))
+        return menu
+    }
+
     private func dismissAction() {
         confirmationPage = nil
         purchaseCompleted = false
@@ -370,6 +390,18 @@ struct HGSSItemBrowser: View {
         if actionVisible {
             // Empty pockets remain explorable; a real item confirmation owns all other input.
             if entries.isEmpty, case .pocket(let backwards) = key { return changePocket(backwards: backwards) }
+            if onGive != nil, let selected {
+                let menu = itemMenu(selected)
+                switch key {
+                case .help: return false
+                case .up: menuIndex = (menuIndex + menu.count - 1) % menu.count
+                case .down: menuIndex = (menuIndex + 1) % menu.count
+                case .confirm: menu[min(menuIndex, menu.count - 1)].run()
+                case .cancel, .back: dismissAction()
+                default: break
+                }
+                return true
+            }
             let hasAction = selected != nil || emptyAction != nil
             switch actionNavigation.handle(key, hasAction: hasAction, canAct: purchaseCompleted || (selected?.canAct ?? (emptyAction != nil))) {
             case .dismiss: dismissAction()

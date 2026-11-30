@@ -210,7 +210,7 @@ final class HGSSInputSourceMonitor: ObservableObject {
         observer = DistributedNotificationCenter.default().addObserver(
             forName: NSNotification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+            MainActor.assumeIsolated { _ = self?.refresh() }
         }
     }
 

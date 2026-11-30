@@ -167,6 +167,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     /// HGSS party flow: context menu for one Pokémon, then SWITCH target selection and its slide animation.
     @State var partyMenuID: UUID?
     @State var partyMenuCursor = 0
+    /// The menu shows GIVE/TAKE instead of the commands.
+    @State var partyMenuShowsItems = false
+    /// What the last TAKE did, shown in the prompt bar until the next input.
+    @State var partyNotice: String?
+    /// The Pokémon the bag is choosing an item for (party GIVE).
+    @State var heldItemRecipientID: UUID?
+    /// Equal to `selectedRecoveryItem` while that item is being given instead of used.
+    @State var givingItem: InventoryItem?
     @State var partySwapSourceID: UUID?
     @State var partySwapOffsets: [Int: CGFloat] = [:]
     @State var partySwapping = false
@@ -369,7 +377,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     /// The Heart Scale move relearner uses both DS screens, like HGSS overlay 68.
     var usesRelearnerCanvas: Bool {
-        !showsMainMenu && selectedRecoveryItem == .heartScale && destination == .bag
+        !showsMainMenu && selectedRecoveryItem == .heartScale && givingItem != .heartScale && destination == .bag
     }
 
     /// The settled trade plays on both DS screens, like a battle.
@@ -433,6 +441,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         if target == .badges { badgeSelection = nil; badgeFocus = .badges }
         if target == .lounge { loungeWalker = .entry(round: loungeGuestRound); loungeGuestRound += 1 }
         selectedRecoveryItem = nil
+        heldItemRecipientID = nil
         showsPartySummary = false
         partyBackSelected = false
         bagRecoveryOnly = false
@@ -454,7 +463,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         showsStatus = true
         guard !updateState.blocksGameplay else { return }
         store.consumeNotificationRoute()
-        showsMainMenu = false; selectedRecoveryItem = nil; routeMessage = nil
+        showsMainMenu = false; selectedRecoveryItem = nil; heldItemRecipientID = nil; routeMessage = nil
         notificationLearningTarget = nil
         // During a nearby battle every notification opens the battle, and its own route is dropped, not kept for later.
         if linkBattle != nil { destination = .battle; return }
