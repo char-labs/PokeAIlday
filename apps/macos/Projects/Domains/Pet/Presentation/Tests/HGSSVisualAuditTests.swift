@@ -69,8 +69,41 @@ struct HGSSVisualAuditTests {
         #expect(HGSSBattleRestorePPScreen<EmptyView>.image("restore-pp-background", bundle: bundle)?.size == CGSize(width: 256, height: 192))
         #expect(HGSSBattleRestorePPScreen<EmptyView>.image("cursor-0", bundle: bundle)?.size == CGSize(width: 16, height: 16))
         let view = HGSSBattleRestorePPScreen(pokemon: pikachu, icon: Color.clear, selectedIndex: 0,
-            message: HGSSBattleRestorePPScreen<EmptyView>.prompt, onMove: { _ in }, onCancel: {})
+            message: nil, onMove: { _ in }, onCancel: {})
         try render(view.environment(\.hgssAssetBundle, bundle), name: "battle-restore-pp")
+    }
+
+    @Test func battleResultFootersCoverButtonsForDifferentPokemon() throws {
+        let bundle = try resources()
+        let pokemon = GamePokemon(species: "Charizard", level: 36)
+        for text in [HGSSBattleRestorePPScreen<EmptyView>.noEffect, L10n.t("PP가 회복되었다.")] {
+            let screen = HGSSBattleRestorePPScreen(pokemon: pokemon, icon: Color.clear, selectedIndex: 0,
+                message: text, onMove: { _ in }, onCancel: {})
+            let pixels = PixelMeasure(try render(screen.environment(\.hgssAssetBundle, bundle),
+                name: text == HGSSBattleRestorePPScreen<EmptyView>.noEffect ? "battle-pp-no-effect" : "battle-pp-restored"))
+            #expect(pixels.columns(inRows: 304..<384) { $0.blueComponent - $0.redComponent > 0.20 }.isEmpty)
+        }
+        for (species, fainted) in [("Blastoise", true), ("Pikachu", false), ("Gyarados", false)] {
+            var pet = GamePokemon(species: species)
+            if fainted { pet.hp = 0 }
+            if species == "Gyarados" { pet.nickname = "ABCDEFGHIJKL" }
+            let message = try #require(HGSSBattleSelectPokemonScreen<EmptyView>.cantSwitchMessage(for: pet,
+                activeID: fainted ? nil : pet.id))
+            let screen = HGSSBattleSelectPokemonScreen(pokemon: pet, icon: Color.clear, selectedIndex: 3,
+                message: message, onSelect: { _ in })
+            let pixels = PixelMeasure(try render(screen.environment(\.hgssAssetBundle, bundle), name: "battle-refusal-" + species))
+            #expect(pixels.columns(inRows: 304..<384) { abs($0.blueComponent - $0.redComponent) > 0.20 }.isEmpty)
+        }
+    }
+
+    @Test func sharedBattleMessageFooterHasOpaqueCorners() throws {
+        let box = HGSSBattleMessageBox(text: "OK")
+        let pixels = PixelMeasure(try #require(ImageRenderer(content: box).cgImage))
+        for x in [0, pixels.width - 1] {
+            for y in [0, pixels.height - 1] {
+                #expect(pixels.color(x: x, y: y)?.alphaComponent == 1)
+            }
+        }
     }
 
     /// HGSS battle party select-Pokémon screen (b_plist_gra screens 18+19): Shift, Summary, Check moves, return.
@@ -83,6 +116,16 @@ struct HGSSVisualAuditTests {
         let blocked = HGSSBattleSelectPokemonScreen(pokemon: pikachu, icon: Color.clear, selectedIndex: 0,
             message: HGSSBattleSelectPokemonScreen<EmptyView>.cantSwitchMessage(for: pikachu, activeID: pikachu.id), onSelect: { _ in })
         try render(blocked.environment(\.hgssAssetBundle, bundle), name: "battle-select-pokemon-already-in-battle")
+        var fainted = GamePokemon(species: "Bulbasaur", level: 5)
+        fainted.hp = 0
+        let unavailable = HGSSBattleSelectPokemonScreen(pokemon: fainted, icon: Color.clear, selectedIndex: 0,
+            message: HGSSBattleSelectPokemonScreen<EmptyView>.cantSwitchMessage(for: fainted, activeID: nil), onSelect: { _ in })
+        let refusal = try render(unavailable.environment(\.hgssAssetBundle, bundle), name: "battle-select-pokemon-fainted")
+        // The blue action buttons are baked into the artwork and must be covered edge to edge.
+        let exposed = PixelMeasure(refusal).columns(inRows: 304..<384) {
+            $0.blueComponent - $0.redComponent > 0.20
+        }
+        #expect(exposed.isEmpty)
     }
 
     /// sSelectPokemonScreenCursorPositions: Shift over three bottom buttons; down from Shift returns to the last bottom button.

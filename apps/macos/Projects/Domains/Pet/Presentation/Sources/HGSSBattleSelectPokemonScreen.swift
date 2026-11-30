@@ -49,8 +49,8 @@ struct HGSSBattleSelectPokemonScreen<Icon: View>: View {
             button(2, x: 208, y: 304, width: 208, height: 80)
             label(L10n.t("기술을 본다")).hgssFit().frame(width: 176).offset(x: 224, y: 332)
             button(Self.cancelIndex, x: 432, y: 304, width: 80, height: 80)
-            if let message { messageBox(message) }
             HGSSBattleSubMenuCursor(rect: Self.cursorRects[min(max(selectedIndex, 0), Self.cancelIndex)])
+            if let message { HGSSBattlePartyResultBox(text: message) }
         }
         .frame(width: 512, height: 384, alignment: .topLeading)
         .clipped()
@@ -81,20 +81,29 @@ struct HGSSBattleSelectPokemonScreen<Icon: View>: View {
             .offset(x: x, y: y)
     }
 
-    /// Error message box: tiles (2,19) 27×4 inside the window frame.
-    private func messageBox(_ text: String) -> some View {
-        ZStack(alignment: .topLeading) {
-            HGSSFrame(radius: 2, insetAmount: 0).fill(Color(white: 0.22))
-            HGSSFrame(radius: 2, insetAmount: 0).fill(Color.white).padding(4)
-            Text(text).hgssDialogue().hgssFit()
-                .frame(width: 416, height: 64, alignment: .topLeading).offset(x: 16, y: 10)
-        }
-        .frame(width: 448, height: 80).offset(x: 24, y: 296)
-        .allowsHitTesting(false)
-    }
-
     private func label(_ text: String) -> some View {
         Text(text).font(HGSS.font(24)).foregroundStyle(Color.white)
             .shadow(color: Color(red: 82 / 255, green: 99 / 255, blue: 99 / 255), radius: 0, x: 2, y: 2)
+    }
+}
+
+/// Covers the command artwork beneath a battle party result.
+struct HGSSBattlePartyResultBox: View {
+    let text: String
+
+    var body: some View {
+        let footer = HGSSBattleLayout.message
+        return Text(text)
+            .hgssDialogue()
+            .hgssFit(lines: 2)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.horizontal, HGSS.ds(8))
+            .padding(.vertical, HGSS.ds(5))
+            .background(Color.white)
+            .padding(HGSS.Metrics.inset)
+            .background(Color(white: 0.22))
+            .frame(width: footer.width, height: footer.height)
+            .offset(x: footer.minX, y: footer.minY)
+            .allowsHitTesting(false)
     }
 }

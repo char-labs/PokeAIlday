@@ -18,6 +18,7 @@
 - 포켓몬을 고르면 배틀 파티의 "Restore which move?" 화면(`HGSSBattleRestorePPScreen`)을 연다. 배경은 화면 8·9, 기술 버튼 4개(128×48)에 기술 이름·타입 아이콘·"PP 현재/최대", 빈 칸은 비활성 버튼, 위쪽에 포켓몬 아이콘·이름·성별·타입, 아래 메시지 상자와 돌아가기 버튼이다.
 - 커서는 원작 빨간 꼭짓점 4개이며 6프레임마다 바깥으로 0·1·2·1px 움직인다. 방향키는 `sRestoreMovePPScreenCursorPositions`를 따른다(기술 2×2 → 아래로 돌아가기, 돌아가기에서 위는 직전 기술).
 - 안내는 "어느 기술을 회복하겠습니까?"(94 "Restore which move?")다.
+- 기술을 고르는 동안에는 하단 안내 옆의 돌아가기 버튼을 사용한다. 배틀에서 효과 없음·PP 회복 결과가 나오면 전체 하단을 결과창으로 덮고 다음 입력을 기다린다.
 - PP가 가득 찬 기술: "사용해도 효과가 없다!"(81 "It won’t have any effect.")를 띄우고 가방으로 돌아간다. 턴을 쓰지 않는다. 돌아가기는 포켓몬 선택, 포켓몬 선택에서 취소는 가방으로 돌아간다.
 - 회복할 기술을 고르면 같은 화면에서 "PP가 회복되었다."(`BattleParty_Text_ItemRestoredPP` "PP was restored.")를 띄우고, 기술 버튼의 PP를 1프레임(1/60초)에 1씩 회복된 값까지 올린다(`BattlePartyTask_UseRestorationItem`). 그다음 버튼·클릭 입력에 도구를 쓰고 배틀로 돌아간다.
 - 그림은 `scripts/export-hgss-battle-party-artwork.py`로 `HGSSBattlePartyArtwork/`에 뽑고 `private-assets`에 고정한다.

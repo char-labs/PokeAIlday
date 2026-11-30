@@ -202,6 +202,7 @@ struct HGSSBattleMessageBox: View {
             }
         }
         .frame(width: 512, height: 96)
+        .background(Color(white: 0.22))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)
     }

@@ -45,7 +45,7 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
         Group {
             if moveSelection, store.game.battle != nil, let pet = displayed.first(where: { $0.id == selectedPokemonID }) {
                 HGSSBattleRestorePPScreen(pokemon: pet, icon: sprite(pet.name), selectedIndex: moveCursor,
-                    message: message ?? movePrompt, onMove: { chooseMove(pet, $0) }, onCancel: { moveSelection = false })
+                    message: message, onMove: { chooseMove(pet, $0) }, onCancel: { moveSelection = false })
                     .allowsHitTesting(!animating)
             } else {
                 partySelection
@@ -101,7 +101,12 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
                 guard !animating else { return }
                 if pending != nil { answer(false) } else if moveSelection { moveSelection = false } else { onBack() }
             }
-
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .overlay(alignment: .bottom) {
+            if onNextInput != nil, let message {
+                HGSSBattleMessageBox(text: message, showsContinue: true)
+            }
         }
     }
 

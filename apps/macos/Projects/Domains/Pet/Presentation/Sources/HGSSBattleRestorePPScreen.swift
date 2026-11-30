@@ -11,7 +11,7 @@ struct HGSSBattleRestorePPScreen<Icon: View>: View {
     let icon: Icon
     /// 0…3 are move slots, 4 is the return button.
     let selectedIndex: Int
-    let message: String
+    let message: String?
     let onMove: (Int) -> Void
     let onCancel: () -> Void
 
@@ -56,14 +56,18 @@ struct HGSSBattleRestorePPScreen<Icon: View>: View {
             Button(action: onCancel) { Color.clear.frame(width: 80, height: 80).contentShape(Rectangle()) }
                 .buttonStyle(.plain).accessibilityLabel(L10n.t("돌아가기"))
                 .offset(x: 432, y: 304)
-            messageBox
-            HGSSBattleSubMenuCursor(rect: Self.cursorRects[min(max(selectedIndex, 0), Self.cancelIndex)])
+            if let message {
+                HGSSBattlePartyResultBox(text: message)
+            } else {
+                messageBox
+                HGSSBattleSubMenuCursor(rect: Self.cursorRects[min(max(selectedIndex, 0), Self.cancelIndex)])
+            }
         }
         .frame(width: 512, height: 384, alignment: .topLeading)
         .clipped()
         .environment(\.colorScheme, .light)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(message)
+        .accessibilityLabel(message ?? Self.prompt)
     }
 
     private var header: some View {
@@ -71,6 +75,7 @@ struct HGSSBattleRestorePPScreen<Icon: View>: View {
             icon.frame(width: 64, height: 64).offset(x: 16, y: -8)
             HStack(spacing: 0) {
                 shadowed(PokemonDisplayName.name(of: pokemon), size: 24, shadow: Self.darkShadow)
+                    .hgssFit(minimumScale: HGSS.Fit.tight)
                 Spacer(minLength: 0)
                 Text(pokemon.gender == .female ? "♀" : pokemon.gender == .male ? "♂" : "")
                     .font(HGSS.font(24))
@@ -115,7 +120,7 @@ struct HGSSBattleRestorePPScreen<Icon: View>: View {
         ZStack(alignment: .topLeading) {
             HGSSFrame(radius: 2, insetAmount: 0).fill(Color(white: 0.22))
             HGSSFrame(radius: 2, insetAmount: 0).fill(Color.white).padding(4)
-            Text(message).hgssDialogue().hgssFit()
+            Text(Self.prompt).hgssDialogue().hgssFit()
                 .frame(width: 352, height: 32, alignment: .leading).offset(x: 16, y: 16)
         }
         .frame(width: 384, height: 64).offset(x: 8, y: 320)

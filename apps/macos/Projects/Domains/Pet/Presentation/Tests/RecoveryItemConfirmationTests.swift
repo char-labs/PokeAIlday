@@ -85,6 +85,12 @@ struct RecoveryItemConfirmationTests {
         settle()
         try pressEnter() // YES
         #expect(uses == 1 && returns == 0)
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let pixels = PixelMeasure(try #require(bitmap.cgImage))
+        // The former Back button sits in the right half. The result window is white here.
+        let fill = try #require(pixels.color(x: pixels.width * 9 / 10, y: pixels.height * 9 / 10))
+        #expect(min(fill.redComponent, fill.greenComponent, fill.blueComponent) > 0.95)
         try pressEnter() // Dismiss the result message.
         #expect(uses == 1 && returns == 1)
     }
