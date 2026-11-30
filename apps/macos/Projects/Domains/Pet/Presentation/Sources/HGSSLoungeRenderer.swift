@@ -137,6 +137,17 @@ final class HGSSLoungeRenderer {
             }
             if best != nil { break }
         }
+        // A PC, the drink shelf or the glass coolers also take a click on their body: the front face of the tile, three
+        // tiles (48) tall, as high as the coolers in the wall. Behind each there is only wall, and anything in front of
+        // it, nearer the camera, keeps the click.
+        for spot in LoungeSpot.all where spot.floor == walker.place.floor && spot.sheet == nil {
+            guard best.map({ $0.z < spot.target.z }) ?? true else { continue }
+            let x = Float(spot.target.x), z = Float(spot.target.z + 1), y = layout.height(walker.place.floor, spot.target)
+            let face = CGMutablePath()
+            face.addLines(between: [screen(x, z, y), screen(x + 1, z, y), screen(x + 1, z, y + 48), screen(x, z, y + 48)].map(\.point))
+            face.closeSubpath()
+            if face.contains(point) { return spot.target }
+        }
         return best
     }
 

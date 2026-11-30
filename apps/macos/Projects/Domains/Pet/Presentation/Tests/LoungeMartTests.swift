@@ -178,6 +178,31 @@ struct LoungeMartTests {
         }
     }
 
+    /// A click on the glass coolers' or the shelf's body, not only on its foot on the floor, walks up and talks
+    /// (user report 2026-12-01: a click on the coolers from the middle of the Mart did nothing). The points are on the
+    /// drawn bodies, from (55, 12): the coolers' glass and the shelf's bottles.
+    @Test func clickingTheMachinesBodyWalksUpToItAndTalks() throws {
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        for (point, target) in [(CGPoint(x: 172, y: 6), LoungeTile(x: 58, z: 6)), (CGPoint(x: 90, y: 14), LoungeTile(x: 53, z: 7))] {
+            var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 55, z: 12), facing: .right))
+            walker.guides = []
+            let tile = try #require(renderer.tile(at: point, walker: walker), "\(point)")
+            #expect(tile == target)
+            #expect(walker.walk(to: tile, layout: renderer.layout) == nil)
+            let spot = try #require(LoungeSpot.all.first { $0.target == target })
+            #expect(settle(&walker, renderer.layout) == [.use(spot)])
+            #expect(walker.place == LoungePlace(floor: .first, tile: spot.stand, facing: .up))
+        }
+        // The body's click area rises three tiles; behind every such spot those tiles are wall, so no floor loses a click.
+        let layout = renderer.layout
+        for spot in LoungeSpot.all where spot.sheet == nil {
+            for back in 1...3 {
+                let tile = LoungeTile(x: spot.target.x, z: spot.target.z - back)
+                #expect(!layout.isFloor(spot.floor, tile) && !layout.isStairs(spot.floor, tile), "\(spot.service) \(tile)")
+            }
+        }
+    }
+
     private func snapshot(_ window: NSWindow) throws -> NSImage {
         let view = try #require(window.contentView)
         let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
