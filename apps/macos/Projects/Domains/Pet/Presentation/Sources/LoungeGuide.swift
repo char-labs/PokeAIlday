@@ -92,7 +92,7 @@ struct LoungeWanderer: Equatable {
         LoungeWanderer(guide: .centerLead, floor: .first, home: .init(x: 41, z: 17), sheet: "lounge-actor-gswoman1"),
         LoungeWanderer(guide: .centerBox, floor: .first, home: .init(x: 36, z: 17), sheet: "lounge-actor-gsoldman1"),
         LoungeWanderer(guide: .martSleep, floor: .first, home: .init(x: 58, z: 14), sheet: "lounge-actor-gsboy1"),
-        LoungeWanderer(guide: .martHeartScale, floor: .first, home: .init(x: 58, z: 8), sheet: "lounge-actor-gsoldwoman1"),
+        LoungeWanderer(guide: .martHeartScale, floor: .first, home: .init(x: 58, z: 9), sheet: "lounge-actor-gsoldwoman1"),
         LoungeWanderer(guide: .frontierSash, floor: .first, home: .init(x: 16, z: 10), sheet: "lounge-actor-cowgirl"),
         LoungeWanderer(guide: .frontierBP, floor: .first, home: .init(x: 7, z: 11), sheet: "lounge-actor-gsfighter"),
         LoungeWanderer(guide: .tradeEvolve, floor: .basement, home: .init(x: 6, z: 8), sheet: "lounge-actor-picnicgirl-2"),

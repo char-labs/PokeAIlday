@@ -11,6 +11,9 @@ struct HGSSLoungeView: View {
     let playerName: String
     let healProgress: () -> Double
     let onHeal: () -> CenterHealOutcome
+    let money: () -> Int
+    /// The Mart's vending machine; the cans and the money are saved together.
+    let onVend: (InventoryItem) -> VendingOutcome
     let onUse: (LoungeService) -> Void
     /// Left through a doormat that leads out of the Lounge; the field is black by now.
     let onLeave: () -> Void
@@ -35,9 +38,12 @@ struct HGSSLoungeView: View {
             .onTapGesture(coordinateSpace: .local) { location in click(location) }
             .accessibilityLabel(L10n.t("라운지"))
             if let dialogue { dialogueView(dialogue) }
+            if let dialogue { fieldWindows(dialogue) }
         }
         .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height)
         .clipped()
+        // The ▶ cursors take the default ink; in Dark Mode they vanished on the white windows.
+        .environment(\.colorScheme, .light)
         .onAppear {
             if renderer == nil { renderer = HGSSLoungeRenderer(bundle: bundle) }
             redraw()
@@ -135,8 +141,7 @@ struct HGSSLoungeView: View {
         case .shop:
             dialogue = LoungeDialogue(pages: [L10n.t("어서 오세요!\n무엇을 도와드릴까요?")], then: .open(.shop))
         case .drinks:
-            // The second line is the HGSS vending machine's question (msg_0499_T07R0106_00003).
-            dialogue = LoungeDialogue(pages: [L10n.t("음료 진열장이다.\n어떤 음료를 살까?")], then: .open(.drinks))
+            dialogue = vendingMenu()
         case .pc:
             dialogue = LoungeDialogue(pages: [L10n.t("{name|은/는} PC의 전원을 켰다!", ["name": playerName])], then: .open(.pc))
         case .trade:
@@ -154,6 +159,16 @@ struct HGSSLoungeView: View {
 
     private func handleDialogue(_ key: GameKey) -> Bool {
         guard let current = dialogue else { return false }
+        if current.isChoosing {
+            switch key {
+            case .confirm: choose(current.cursor)
+            case .cancel, .back: choose(current.menu.count - 1)
+            case .up, .down: dialogue?.cursor = GameListNavigation.move(key, index: current.cursor, selectable: Array(current.menu.indices))
+            case .left, .right, .number, .pocket, .previousPage, .nextPage, .active, .heal, .help: break
+            default: return false
+            }
+            return true
+        }
         switch key {
         case .confirm: advance(current)
         case .cancel, .back: answer(false, current)
@@ -166,10 +181,47 @@ struct HGSSLoungeView: View {
     }
 
     private func advance(_ current: LoungeDialogue) {
+        if current.isChoosing { choose(current.cursor); return }
         if current.isAsking { answer(current.yes, current); return }
         if current.page + 1 < current.pages.count { dialogue?.page += 1; return }
         dialogue = nil
+        if current.then == .vending { dialogue = vendingMenu() }
         if case .open(let service) = current.then { onUse(service) }
+    }
+
+    // MARK: Vending machine (HGSS scr_seq_0794_T07R0106 script 3)
+
+    private func vendingMenu() -> LoungeDialogue {
+        let drinks = StoreCatalog.drinkOffers.map { LoungeChoice(title: $0.item.displayName, detail: L10n.t("¥{price}", ["price": "\($0.price)"])) }
+        // msg_0499_T07R0106_00003, the menu msg_0191_00209…00212 and ShowMoneyBox.
+        return LoungeDialogue(pages: [L10n.t("자판기다.\n어떤 음료를 살까?")], menu: drinks + [LoungeChoice(title: L10n.t("그만둔다"))],
+                              money: money())
+    }
+
+    private func choose(_ index: Int) {
+        guard index < StoreCatalog.drinkOffers.count else {
+            dialogue = LoungeDialogue(pages: [L10n.t("음료를 사지 않기로 했다.")])
+            return
+        }
+        let item = StoreCatalog.drinkOffers[index].item
+        let name = item.displayName
+        let full = L10n.t("안타깝게도\n가방이 가득 찼다...")
+        let dropped = [L10n.t("덜컹!"), L10n.t("{item|이/가} 나왔다!", ["item": name])]
+        let bonus = [L10n.t("덜컹!"), L10n.t("덤으로 {item|이/가}\n하나 더 나왔다!", ["item": name])]
+        let pages: [String], then: LoungeDialogue.Then
+        switch onVend(item) {
+        case .notEnoughMoney: (pages, then) = ([L10n.t("돈이 모자란다...")], .close)
+        case .bagFull: (pages, then) = ([full], .close)
+        case .notSaved: (pages, then) = ([L10n.t("구입을 저장하지 못했다.\n돈과 가방은 그대로다.")], .close)
+        case .dropped(.none): (pages, then) = (dropped, .vending)
+        case .dropped(.bagFull): (pages, then) = (dropped + bonus + [full], .close)
+        case .dropped(.given):
+            // std_give_item_verbose: msg_0040_00025, then 00089 with the pocket's name.
+            let put = L10n.t("{name|은/는} {item|을/를}\n{pocket} 포켓에 넣었다.",
+                             ["name": playerName, "item": name, "pocket": item.bagPocket.displayName])
+            (pages, then) = (dropped + bonus + [L10n.t("{item|을/를} 얻었다!", ["item": name]), put], .vending)
+        }
+        dialogue = LoungeDialogue(pages: pages, money: money(), then: then)
     }
 
     private func answer(_ yes: Bool, _ current: LoungeDialogue) {
@@ -184,6 +236,48 @@ struct HGSSLoungeView: View {
         case .notSaved: L10n.t("회복을 저장하지 못했습니다.\n포켓몬은 맡기기 전 그대로입니다.")
         }
         dialogue = LoungeDialogue(pages: [line])
+    }
+
+    /// The menu at the top left and the money at the top right, where the original opens them.
+    private func fieldWindows(_ current: LoungeDialogue) -> some View {
+        HStack(alignment: .top) {
+            if current.isChoosing {
+                VStack(spacing: HGSS.ds(2)) {
+                    ForEach(Array(current.menu.enumerated()), id: \.offset) { index, choice in
+                        menuButton(choice, index: index, selected: current.cursor == index)
+                    }
+                }
+                .padding(HGSS.ds(3))
+                .frame(width: HGSS.Metrics.loungeMenuWidth)
+                .background(HGSSFrame().fill(.white))
+                .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+            }
+            Spacer(minLength: 0)
+            if let money = current.money {
+                Text(L10n.t("소지금\n¥{money}", ["money": "\(money)"])).hgssDialogue().lineLimit(2)
+                    .padding(.horizontal, HGSS.ds(6)).padding(.vertical, HGSS.ds(3))
+                    .background(HGSSFrame().fill(.white))
+                    .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+            }
+        }
+        .padding(HGSS.Metrics.gap)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private func menuButton(_ choice: LoungeChoice, index: Int, selected: Bool) -> some View {
+        Button { choose(index) } label: {
+            HStack(spacing: HGSS.ds(2)) {
+                Text("▶").font(HGSS.text(.secondary)).frame(width: HGSS.ds(9))
+                    .opacity(selected ? 1 : 0).accessibilityHidden(true)
+                Text(choice.title).hgssDialogue().lineLimit(1)
+                Spacer(minLength: 0)
+                Text(choice.detail).hgssDialogue().lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, minHeight: HGSS.ds(15), alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func dialogueView(_ current: LoungeDialogue) -> some View {
@@ -205,7 +299,7 @@ struct HGSSLoungeView: View {
                 .padding(.trailing, HGSS.Metrics.gap)
             }
             Button { advance(current) } label: {
-                HGSSBattleMessageBox(text: current.pages[current.page], showsContinue: !current.isAsking)
+                HGSSBattleMessageBox(text: current.pages[current.page], showsContinue: !current.isAsking && !current.isChoosing)
             }
             .buttonStyle(.plain)
         }
@@ -228,17 +322,29 @@ struct HGSSLoungeView: View {
 
 /// Pages of one conversation; the last may ask YES/NO and carry the heal gauge.
 struct LoungeDialogue: Equatable {
-    enum Then: Equatable { case close, heal, open(LoungeService) }
+    /// `vending` opens the vending machine's menu again.
+    enum Then: Equatable { case close, heal, open(LoungeService), vending }
     var pages: [String]
     var page = 0
     var asks = false
     var gauge: Double?
+    /// A menu on the last page, and the money window while the conversation lasts.
+    var menu: [LoungeChoice] = []
+    var cursor = 0
+    var money: Int?
     var then: Then = .close
     var yes = true
 
     var isLast: Bool { page == pages.count - 1 }
     var isAsking: Bool { asks && isLast }
+    var isChoosing: Bool { !menu.isEmpty && isLast }
     var gaugeShown: Double? { isLast ? gauge : nil }
+}
+
+/// One line of a field menu: a name and, right-aligned, its price.
+struct LoungeChoice: Equatable {
+    var title: String
+    var detail = ""
 }
 
 /// The nurse's gauge: a bar, the floored percent and whether healing is ready. Nothing else, by design.

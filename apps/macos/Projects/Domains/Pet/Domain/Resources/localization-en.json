@@ -1341,7 +1341,6 @@
   "회복을 저장하지 못했습니다.\n포켓몬은 맡기기 전 그대로입니다.": "The healing couldn't be saved.\nYour Pokémon are as they were.",
   "또 오십시오!": "We hope to see you again!",
   "어서 오세요!\n무엇을 도와드릴까요?": "Hi there!\nMay I help you?",
-  "음료 진열장이다.\n어떤 음료를 살까?": "It's a drink cooler.\nWhich drink would you like?",
   "{name|은/는} PC의 전원을 켰다!": "{name} booted up the PC.",
   "근처 트레이너와\n포켓몬을 교환할 수 있습니다.": "Trade Pokémon with\na nearby trainer here.",
   "근처 트레이너와\n배틀할 수 있습니다.": "Battle a nearby\ntrainer here.",
@@ -1415,5 +1414,16 @@
   "{pokemon|은/는} {item|으로/로}\n화상이 나았다!": "{pokemon}’s {item}\nhealed its burn!",
   "{pokemon|은/는} {item|으로/로}\n얼음 상태가 나았다!": "{pokemon}’s {item}\ndefrosted it!",
   "기초 포인트를 더 올릴 수 없습니다": "Its base points can’t go higher",
-  "{pokemon}의 {stat} 기초 포인트가 올랐다!": "{pokemon}’s base {stat}\nrose!"
+  "{pokemon}의 {stat} 기초 포인트가 올랐다!": "{pokemon}’s base {stat}\nrose!",
+  "자판기다.\n어떤 음료를 살까?": "It’s a vending machine.\nWhich drink would you like?",
+  "¥{price}": "${price}",
+  "음료를 사지 않기로 했다.": "Decided not to buy a drink.",
+  "안타깝게도\n가방이 가득 찼다...": "Too bad!\nThe Bag is full...",
+  "덜컹!": "Clang!",
+  "{item|이/가} 나왔다!": "A can of {item} dropped down.",
+  "덤으로 {item|이/가}\n하나 더 나왔다!": "Bonus! Another can of {item}\ndropped down.",
+  "돈이 모자란다...": "Not enough money...",
+  "구입을 저장하지 못했다.\n돈과 가방은 그대로다.": "The purchase wasn’t saved.\nYour money and Bag are unchanged.",
+  "{item|을/를} 얻었다!": "Obtained the {item}!",
+  "{name|은/는} {item|을/를}\n{pocket} 포켓에 넣었다.": "{name} put the {item}\nin the {pocket} Pocket."
 }

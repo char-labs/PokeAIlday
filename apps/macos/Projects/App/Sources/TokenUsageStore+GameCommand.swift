@@ -221,6 +221,15 @@ extension TokenUsageStore {
         }
     }
 
+    func vend(_ item: InventoryItem) -> VendingOutcome {
+        guard isLocalOnly else { return .notSaved }
+        var outcome: VendingOutcome?
+        switch changeLocal({ outcome = $0.vend(item) }) {
+        case .saved, .unchanged: return outcome ?? .notSaved
+        case .notAttempted, .failed: return .notSaved
+        }
+    }
+
     func acceptPendingEvolution(of pokemonID: UUID) {
         guard !preparingAppUpdate, !appUpdateBlocked else { return }
         if let onlineSession { onlineSession.acceptPendingEvolution(of: pokemonID); return }

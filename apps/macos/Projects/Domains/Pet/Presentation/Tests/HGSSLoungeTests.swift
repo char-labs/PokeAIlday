@@ -683,7 +683,7 @@ struct HGSSLoungeTests {
         let view = HGSSLoungeView(walker: Binding(get: { walker }, set: { walker = $0 }),
             playerSheet: "lounge-actor-hero", playerName: "골드", healProgress: { 1 },
             onHeal: { Issue.record("Unexpected heal"); return .notReady },
-            onUse: { _ in Issue.record("Unexpected service") }, onLeave: { Issue.record("Unexpected exit") })
+            money: { 0 }, onVend: { _ in .notSaved }, onUse: { _ in Issue.record("Unexpected service") }, onLeave: { Issue.record("Unexpected exit") })
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: HGSS.Metrics.canvas),
                               styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -726,7 +726,7 @@ struct HGSSLoungeTests {
         let box = Box()
         var heals = 0
         let view = HGSSLoungeView(walker: Binding(get: { box.walker }, set: { box.walker = $0 }), playerSheet: "lounge-actor-hero",
-            playerName: "골드", healProgress: { 1 }, onHeal: { heals += 1; return .healed }, onUse: { _ in Issue.record("no service") },
+            playerName: "골드", healProgress: { 1 }, onHeal: { heals += 1; return .healed }, money: { 0 }, onVend: { _ in .notSaved }, onUse: { _ in Issue.record("no service") },
             onLeave: { Issue.record("no exit") })
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -767,7 +767,7 @@ struct HGSSLoungeTests {
             let onLeave: () -> Void
             var body: some View {
                 HGSSLoungeView(walker: $walker, playerSheet: "lounge-actor-hero", playerName: "골드", healProgress: { 1 },
-                               onHeal: { .healed }, onUse: { _ in Issue.record("no service") }, onLeave: onLeave)
+                               onHeal: { .healed }, money: { 0 }, onVend: { _ in .notSaved }, onUse: { _ in Issue.record("no service") }, onLeave: onLeave)
             }
         }
         let box = Box()
@@ -793,7 +793,7 @@ struct HGSSLoungeTests {
             final class Box { var walker: LoungeWalker; var used: [LoungeService] = []; init(_ w: LoungeWalker) { walker = w } }
             let box = Box(LoungeWalker(place: .init(floor: spot.floor, tile: spot.stand, facing: spot.facing)))
             let view = HGSSLoungeView(walker: Binding(get: { box.walker }, set: { box.walker = $0 }), playerSheet: "lounge-actor-hero",
-                playerName: "골드", healProgress: { 1 }, onHeal: { .healed }, onUse: { box.used.append($0) }, onLeave: {})
+                playerName: "골드", healProgress: { 1 }, onHeal: { .healed }, money: { 0 }, onVend: { _ in .notSaved }, onUse: { box.used.append($0) }, onLeave: {})
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: view.environment(\.hgssAssetBundle, bundle))
@@ -886,7 +886,7 @@ struct HGSSLoungeTests {
         let view = HGSSLoungeView(walker: Binding(get: { walker }, set: { walker = $0 }),
             playerSheet: "lounge-actor-hero", playerName: "골드", healProgress: { 1 },
             onHeal: { Issue.record("Unexpected heal"); return .notReady },
-            onUse: { _ in Issue.record("Unexpected service") }, onLeave: { Issue.record("Unexpected exit") })
+            money: { 0 }, onVend: { _ in .notSaved }, onUse: { _ in Issue.record("Unexpected service") }, onLeave: { Issue.record("Unexpected exit") })
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: HGSS.Metrics.canvas),
                               styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

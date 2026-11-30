@@ -8,7 +8,8 @@ import Testing
 private final class LoungeMartResources: NSObject {}
 
 /// The Lounge Poké Mart (docs/specs/2026-11-30-lounge-frontier-mart-additions.md B): the clerk talks from the right
-/// and from below the counter, and the drink cooler (prop shelf_fs04 on the back wall) sells the HGSS vending drinks.
+/// and from below the counter, and the drink shelf (prop shelf_fs04) and the glass coolers are the HGSS vending machine
+/// (docs/specs/2026-12-01-lounge-vending-machine.md).
 @MainActor
 struct LoungeMartTests {
     private let bundle = Bundle(for: LoungeMartResources.self)
@@ -28,7 +29,7 @@ struct LoungeMartTests {
         let box = Box(LoungeWalker(place: place))
         box.walker.guides = []
         let view = HGSSLoungeView(walker: Binding(get: { box.walker }, set: { box.walker = $0 }), playerSheet: "lounge-actor-hero",
-            playerName: "골드", healProgress: { 1 }, onHeal: { .healed }, onUse: { box.used.append($0) }, onLeave: {})
+            playerName: "골드", healProgress: { 1 }, onHeal: { .healed }, money: { 0 }, onVend: { _ in .notSaved }, onUse: { box.used.append($0) }, onLeave: {})
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: view.environment(\.hgssAssetBundle, bundle))
@@ -80,17 +81,26 @@ struct LoungeMartTests {
     }
 
     /// shelf_fs04 (prop 48, texture fs_s02 with the bottles) stands twice on the Mart's back wall at room tiles
-    /// (4–7, 2–3), global (52–55, 6–7); the player talks to its front row from (52–55, 8), facing up.
-    @Test func theDrinkCoolerTalksThenOpensTheDrinkShop() throws {
+    /// (4–7, 2–3), global (52–55, 6–7); the player talks to its front row from (52–55, 8), facing up. The glass
+    /// coolers in the wall to its right, (56–59, 6), are talked to from (56–59, 7). Both are the vending machine.
+    @Test func theShelfAndTheGlassCoolersAreTheVendingMachine() throws {
         let layout = try layout()
-        let cooler = LoungeSpot.all.filter { $0.service == .drinks }
-        #expect(cooler.map(\.target) == (52...55).map { LoungeTile(x: $0, z: 7) })
-        #expect(cooler.map(\.stand) == (52...55).map { LoungeTile(x: $0, z: 8) })
-        #expect(cooler.allSatisfy { $0.facing == .up && $0.sheet == nil && !layout.isFloor(.first, $0.target) })
-        #expect(try talk(from: .init(floor: .first, tile: .init(x: 53, z: 8), facing: .up)) == [.drinks])
-        // The rest of the Mart is as before: the clerk and the cooler are its only spots.
+        let machine = LoungeSpot.all.filter { $0.service == .drinks }
+        #expect(machine.map(\.target) == (52...55).map { LoungeTile(x: $0, z: 7) } + (56...59).map { LoungeTile(x: $0, z: 6) })
+        #expect(machine.map(\.stand) == (52...55).map { LoungeTile(x: $0, z: 8) } + (56...59).map { LoungeTile(x: $0, z: 7) })
+        #expect(machine.allSatisfy { $0.facing == .up && $0.sheet == nil && !layout.isFloor(.first, $0.target) && layout.isFloor(.first, $0.stand) })
+        for spot in machine {
+            #expect(LoungeWalker(place: .init(floor: .first, tile: spot.stand, facing: .up)).facingSpot == spot)
+        }
+        // The machine sells in the field: no screen opens.
+        #expect(try talk(from: .init(floor: .first, tile: .init(x: 57, z: 7), facing: .up)).isEmpty)
+        // The rest of the Mart is as before: the clerk and the machine are its only spots.
         #expect(LoungeSpot.all.filter { $0.floor == .first && $0.target.x >= 48 }.map(\.service)
-                == [.shop, .shop] + Array(repeating: LoungeService.drinks, count: 4))
+                == [.shop, .shop] + Array(repeating: LoungeService.drinks, count: 8))
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 57, z: 7), facing: .up))
+        walker.guides = []
+        try write(renderer.render(walker, sheet: "lounge-actor-hero"), "lounge-mart-glass-cooler")
     }
 
     /// A click on the cooler's front, as drawn, walks to the tile in front of it and talks once.
@@ -112,27 +122,69 @@ struct LoungeMartTests {
                                   sheet: "lounge-actor-hero"), "lounge-mart-clerk-below")
     }
 
-    /// The cooler's shop lists only the three drinks, in the medicine pocket; the clerk's list is unchanged.
-    @Test func theCoolerShopListsOnlyDrinks() throws {
-        var game = LinkBattleCenterTests.Player("Gold", party: [("Bulbasaur", 5)]).game
-        game.money = 5_000
-        let view = PetView(tokenUsageStore: FakeLinkStore(game: game, center: nil))
-        #expect(view.shopOffers(drinks: true) == StoreCatalog.drinkOffers)
-        #expect(view.shopOffers(drinks: false) == StoreCatalog.visibleOffers(in: game))
+    /// HGSS scr_seq_0794_T07R0106 script 3 with the keyboard: the menu and the money window open on talking, a can
+    /// (and the bonus pages, msg_0040_00025 and 00089) comes back to the same menu, Esc buys nothing, and a refusal
+    /// ends the conversation.
+    @Test func theVendingMachineSellsOneCanAtATimeAndAsksAgain() throws {
         registerFonts()
         for language in [AppLanguage.korean, .english] {
             try L10n.with(language) {
-                let drinks = try render(view.shopContent(drinks: true).environment(\.hgssAssetBundle, bundle))
-                let clerk = try render(view.shopContent(drinks: false).environment(\.hgssAssetBundle, bundle))
-                #expect(drinks.tiffRepresentation != clerk.tiffRepresentation)
-                try write(drinks, "lounge-drink-shop-\(language.rawValue)")
-                // Fixed name column: no drink name is wider than a name the clerk's shop already fits.
-                let font = try #require(NSFont(name: "Galmuri11-Regular", size: HGSS.ds(10)))
-                func width(_ item: InventoryItem) -> CGFloat { (item.displayName as NSString).size(withAttributes: [.font: font]).width }
-                let widest = StoreCatalog.offers.map { width($0.item) }.max() ?? 0
-                for offer in StoreCatalog.drinkOffers { #expect(width(offer.item) <= widest, "\(offer.item.displayName)") }
+                final class Box { var walker: LoungeWalker; var vended: [InventoryItem] = []; var used: [LoungeService] = []
+                    var outcomes: [VendingOutcome] = [.dropped(bonus: .given), .notEnoughMoney]; init(_ w: LoungeWalker) { walker = w } }
+                let box = Box(LoungeWalker(place: .init(floor: .first, tile: .init(x: 57, z: 7), facing: .up)))
+                box.walker.guides = []
+                let view = HGSSLoungeView(walker: Binding(get: { box.walker }, set: { box.walker = $0 }), playerSheet: "lounge-actor-hero",
+                    playerName: "골드", healProgress: { 1 }, onHeal: { .healed }, money: { 1_234 },
+                    onVend: { box.vended.append($0); return box.outcomes.removeFirst() }, onUse: { box.used.append($0) }, onLeave: {})
+                let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.contentView = NSHostingView(rootView: view.environment(\.hgssAssetBundle, bundle))
+                defer { window.close() }
+                window.contentView?.layoutSubtreeIfNeeded()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+                @MainActor func press(_ code: UInt16) throws {
+                    let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                        windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code))
+                    #expect(GameKeyboardRouter.shared.route(key, in: window))
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+                }
+                let field = try snapshot(window)
+                try press(36)
+                let menu = try snapshot(window)
+                #expect(menu.tiffRepresentation != field.tiffRepresentation)
+                try write(menu, "lounge-vending-menu-\(language.rawValue)")
+                // The ▶ on the first drink is drawn in ink, whatever the system appearance (Dark Mode hid it).
+                let rep = try #require(menu.representations.first as? NSBitmapImageRep)
+                let ink = (28..<48).flatMap { x in (45..<70).map { (x, $0) } }.filter { x, y in
+                    (rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB)?.brightnessComponent ?? 1) < 0.4
+                }
+                #expect(ink.count > 20)
+                // Soda Pop, then Clang!, the can, Clang!, the bonus, obtained and put away: the same menu again.
+                try press(125); try press(36)
+                #expect(box.vended == [.sodaPop])
+                for _ in 0..<6 { try press(36) }
+                #expect(try snapshot(window).tiffRepresentation == menu.tiffRepresentation)
+                // Esc: "Decided not to buy a drink." and nothing more.
+                try press(53); try press(36)
+                #expect(try snapshot(window).tiffRepresentation == field.tiffRepresentation)
+                // Not enough money ends the conversation after its line.
+                try press(36); try press(36)
+                #expect(box.vended == [.sodaPop, .freshWater])
+                try write(try snapshot(window), "lounge-vending-no-money-\(language.rawValue)")
+                try press(36)
+                #expect(try snapshot(window).tiffRepresentation == field.tiffRepresentation)
+                #expect(box.used.isEmpty && box.walker.place.tile == LoungeTile(x: 57, z: 7))
             }
         }
+    }
+
+    private func snapshot(_ window: NSWindow) throws -> NSImage {
+        let view = try #require(window.contentView)
+        let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: rep)
+        let image = NSImage(size: view.bounds.size)
+        image.addRepresentation(rep)
+        return image
     }
 
     private func registerFonts() {

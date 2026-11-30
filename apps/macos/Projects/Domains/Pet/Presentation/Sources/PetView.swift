@@ -114,8 +114,6 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var showsRestoreConfirmation = false
     @State var confirmationCursor = 0
     @State var storeCategory: InventoryCategory = .balls
-    /// The Friendly Shop opened at the Lounge Mart's drink cooler rather than its clerk.
-    @State var sellsDrinks = false
     /// The Battle Frontier exchange clerk the BP screen belongs to.
     @State var exchangeCounter = BattlePointCounter.technicalMachines
     @State var bagCategory: InventoryCategory = .medicine

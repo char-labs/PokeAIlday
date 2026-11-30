@@ -106,7 +106,9 @@ struct LoungeSpot: Equatable {
     /// exchange clerks (BFSW2) stand in the Pokéathlon Dome shop booths set into the lobby on both sides of its
     /// emblem, where the dome's clerks stand in theirs (D49R0101 (11, 8) and (36, 8), behind the counter row).
     /// The Mart's drink cooler is prop 48 (shelf_fs04, the bottle texture fs_s02), placed twice on the back wall at
-    /// room tiles (4–7, 2–3); D32FS0101 has no event there, so talking to it is the app's (same spec).
+    /// room tiles (4–7, 2–3); D32FS0101 has no event there, so talking to it is the app's (same spec). The glass
+    /// coolers drawn into the back wall to its right, room (8–11, 2), are the same machine. Both run HGSS's vending
+    /// machine (docs/specs/2026-12-01-lounge-vending-machine.md).
     /// The lobby receptionists are D31R0201's BFSW1 (11, 5), BFSM (15, 5) and WIFISF (19, 5), facing down.
     static let all: [LoungeSpot] = [
         .init(floor: .first, target: .init(x: 39, z: 11), stand: .init(x: 39, z: 13), facing: .up, service: .heal,
@@ -137,6 +139,9 @@ struct LoungeSpot: Equatable {
               sheet: "lounge-actor-wifi-reception", staffFacing: .down),
     ] + (52...55).map {
         .init(floor: .first, target: .init(x: $0, z: 7), stand: .init(x: $0, z: 8), facing: .up, service: .drinks,
+              sheet: nil, staffFacing: .down)
+    } + (56...59).map {
+        .init(floor: .first, target: .init(x: $0, z: 6), stand: .init(x: $0, z: 7), facing: .up, service: .drinks,
               sheet: nil, staffFacing: .down)
     }
 }

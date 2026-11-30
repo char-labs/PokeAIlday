@@ -31,6 +31,8 @@ enum HGSS {
         static let dialogueLine = ds(16)
         /// An HGSS item_icon OBJ (32×32, drawn centred on its sprite position) at exactly 2×.
         static let itemIcon = ds(32)
+        /// The Lounge vending machine's menu window: a drink name and its price on one row (msg_0191_00209…).
+        static let loungeMenuWidth = ds(120)
     }
     enum Lettering { case body, secondary }
     static func text(_ role: Lettering = .body) -> Font {

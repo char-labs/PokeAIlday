@@ -93,6 +93,8 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     func healAtCenter() -> CenterHealOutcome
     /// Battle Frontier exchange: true when the BP and the item were saved together.
     func exchangeBattlePoints(for item: InventoryItem, quantity: Int) -> Bool
+    /// The Lounge Mart vending machine: the money and the cans are saved together, or nothing changes.
+    func vend(_ item: InventoryItem) -> VendingOutcome
     func acceptPendingEvolution(of pokemonID: UUID)
     func cancelPendingEvolution(of pokemonID: UUID)
     func recordDisplay(_ display: AnalyticsDisplay)
