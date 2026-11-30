@@ -201,12 +201,24 @@ struct HGSSShopScreen: View {
     /// Dialogue window (2,1) 27×4 with its 8 px frame, covering the money header as in the original.
     private func dialogue(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(HGSS.dialogueLines(message)).hgssDialogue(ink: Self.ink, window: true)
-                .hgssFit(lines: productDescription == nil ? 2 : 1)
-                .layoutPriority(1)
+            Group {
+                if mode == .confirm, currency == .yen, productDescription == nil, L10n.language == .korean {
+                    // Prefer a whole sentence per line when the price sentence fits at native size.
+                    ViewThatFits(in: .horizontal) {
+                        Text(message).hgssDialogue(ink: Self.ink, window: true).fixedSize()
+                        Text(message.replacingOccurrences(of: ". ", with: ".\u{2028}"))
+                            .hgssDialogue(ink: Self.ink, window: true).fixedSize()
+                        Text(message).hgssDialogue(ink: Self.ink, window: true).hgssFit(lines: 2)
+                    }
+                } else {
+                    Text(HGSS.dialogueLines(message)).hgssDialogue(ink: Self.ink, window: true)
+                        .hgssFit(lines: productDescription == nil ? 2 : 1)
+                }
+            }
+            .layoutPriority(1)
             if let productDescription {
                 Text(productDescription).hgssDialogue(compact: true)
-                    .hgssFit(lines: 2, minimumScale: HGSS.Fit.gentle)
+                    .hgssFit(lines: 2, minimumScale: HGSS.Fit.tight)
             }
         }
             // Keep the original dialogue footprint.

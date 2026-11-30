@@ -567,6 +567,46 @@ struct HGSSVisualAuditTests {
         }
         #expect(CGImageDestinationFinalize(destination))
     }
+    @Test func shopPriceAndEndingShareTheFirstLineWhenTheyFit() throws {
+        try L10n.with(.korean) {
+            let bundle = try resources()
+            let font = try #require(NSFont(name: "Galmuri11-Regular", size: HGSS.ds(10)))
+            func fits(_ line: String) -> Bool {
+                (line as NSString).size(withAttributes: [.font: font]).width <= 376
+            }
+            func screen(_ prompt: String, mode: HGSSShopScreen.Mode) -> some View {
+                HGSSShopScreen(mode: mode, money: 300, visible: [], selected: nil, returnSelected: false,
+                    page: 0, pageCount: 1, quantity: 1, prompt: prompt, productDescription: nil, confirmYes: true,
+                    onSlot: { _ in }, onPage: { _ in }, onBack: {}, onStep: { _ in }, onBuy: {}, onYes: {}, onNo: {})
+                    .environment(\.hgssAssetBundle, bundle)
+            }
+            let dialogue = CGRect(x: 40, y: 16, width: 376, height: 64)
+            for offer in StoreCatalog.offers {
+                for quantity in [1, 99] {
+                    let item = offer.item.displayName
+                    let total = offer.price * quantity
+                    let priceLine = "\(item) \(quantity)개, 모두 ¥\(total)이에요."
+                    let whole = priceLine + " 괜찮을까요?"
+                    let reference = !fits(whole) && fits(priceLine) ? priceLine + "\n괜찮을까요?" : whole
+                    let prompt = HGSSCurrency.yen.confirmation(item: item, quantity: quantity, total: total)
+                    let view = screen(prompt, mode: .confirm)
+                    let actual: CGImage
+                    if offer.item == .pokeBall && quantity == 1 {
+                        actual = try render(view, name: "shop-poke-ball-confirm-ko")
+                    } else {
+                        actual = try #require(ImageRenderer(content: view).cgImage)
+                    }
+                    let expected = try #require(ImageRenderer(content: screen(reference, mode: .message(reference))).cgImage)
+                    let actualText = try #require(actual.cropping(to: dialogue))
+                    let expectedText = try #require(expected.cropping(to: dialogue))
+                    #expect(NSBitmapImageRep(cgImage: actualText).representation(using: .png, properties: [:])
+                            == NSBitmapImageRep(cgImage: expectedText).representation(using: .png, properties: [:]),
+                            "\(item) × \(quantity)")
+                }
+            }
+        }
+    }
+
     @Test func itemConfirmationAndEmptyActionsFitTheDSCanvas() throws {
         let bundle = try resources()
         for enabled in [true, false] {
