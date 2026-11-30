@@ -120,7 +120,8 @@ enum LocalAdvancedControlEffects {
     }
     static func blocked(_ move: GameMove, own: [String:Int], other: [String:Int], opponent: GamePokemon) -> Bool {
         guard let id = move.moveId else { return false }
-        return own["disable"] == id || own["encore"].map { $0 != id } == true
+        // Choice items (`STRUGGLE_CHECK_CHOICED`) lock the holder into its first move until it switches out.
+        return own["disable"] == id || own["encore"].map { $0 != id } == true || own["choice-move"].map { $0 != id } == true
             || own["taunt"] != nil && move.damageClass == "status"
             || other["imprison"] != nil && opponent.moves.contains { $0.moveId == id }
             || fieldBlocked(id,own:own)
@@ -170,7 +171,7 @@ enum LocalAdvancedControlEffects {
     }
 
     static func enter(_ pet: inout GamePokemon, side: inout [String:Int], logs: inout [String]) {
-        defer { LocalAbilityLifecycle.consumeSitrusBerry(&pet, conditions: &side, logs: &logs) }
+        defer { LocalHeldItems.use(&pet, conditions: &side, logs: &logs) }
         let grounded = LocalAdvancedSupportEffects.grounded(pet,conditions:side)
         guard grounded else { return }
         let name = PokemonDisplayName.name(of: pet)

@@ -55,7 +55,10 @@ enum LocalCombat {
         let ps = speed(player, stages: playerStages, conditions: playerConditions, weather: speedWeather)
         let os = speed(opponent, stages: opponentStages, conditions: opponentConditions, weather: speedWeather)
         let reversed = playerConditions["trick-room"] != nil
-        let playerFirst = p != o ? p > o : ps != os ? (reversed ? ps < os : ps > os) : random.next(2) == 0
+        let playerClaw = LocalHeldItems.quickClaw(player, playerConditions, random: &random)
+        let opponentClaw = LocalHeldItems.quickClaw(opponent, opponentConditions, random: &random)
+        let playerFirst = p != o ? p > o : playerClaw != opponentClaw ? playerClaw
+            : ps != os ? (reversed ? ps < os : ps > os) : random.next(2) == 0
         LocalMoveEffects.prepare(&playerConditions); LocalMoveEffects.prepare(&opponentConditions)
         LocalAdvancedSupportEffects.prepareRound(&playerConditions); LocalAdvancedSupportEffects.prepareRound(&opponentConditions)
         LocalAdvancedDamageEffects.prepareRound(&playerConditions, plannedMove: playerSlot.flatMap { player.moves.indices.contains($0) ? player.moves[$0] : nil })
@@ -283,6 +286,7 @@ enum LocalCombat {
     private static func speed(_ pet: GamePokemon, stages: [String: Int], conditions: [String: Int], weather: String?) -> Double {
         Double(pet.serverStats?.values.last ?? pet.progression.profile.level) * stage(stages["speed", default: 0]) * (pet.status == .paralysis ? 0.25 : 1)
             * LocalAbilityEffects.speedMultiplier(pet, weather: weather) * (conditions["tailwind"] == nil ? 1 : 2)
+            * LocalHeldItems.speedMultiplier(pet, conditions)
     }
 
     private static func stage(_ value: Int) -> Double {
@@ -328,12 +332,28 @@ enum LocalCombat {
         LocalAbilityLifecycle.endTurn(&player, conditions: &playerConditions, weather: LocalAbilityEffects.weather(weather, player, opponent), random: &random, logs: &logs)
         LocalAbilityLifecycle.endTurn(&opponent, conditions: &opponentConditions, weather: LocalAbilityEffects.weather(weather, player, opponent), random: &random, logs: &logs)
         for message in logs.dropFirst(endStart) { onStep(.init(player: player, opponent: opponent, message: message, gymID: gymID)) }
+        // HGSS UpdateMonCondition: Leftovers before the status damage, the Orbs after it, then any berry that now applies.
+        for playerSide in playerFirst ? [true, false] : [false, true] {
+            let before = playerSide ? player.hp : opponent.hp
+            let healed = playerSide ? LocalHeldItems.leftovers(&player, conditions: playerConditions, logs: &logs)
+                : LocalHeldItems.leftovers(&opponent, conditions: opponentConditions, logs: &logs)
+            if healed {
+                onStep(.init(player: player, opponent: opponent, message: logs.last!, gymID: gymID,
+                             initialPlayerHP: playerSide ? before : nil, initialOpponentHP: playerSide ? nil : before))
+            }
+        }
         residualSteps(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions, weather: weather, random: &random, gymID: gymID, logs: &logs, onStep: onStep)
+        let orbWeather = LocalAbilityEffects.weather(weather, player, opponent)
+        for playerSide in playerFirst ? [true, false] : [false, true] {
+            let status = playerSide ? LocalHeldItems.orb(&player, conditions: &playerConditions, weather: orbWeather, logs: &logs)
+                : LocalHeldItems.orb(&opponent, conditions: &opponentConditions, weather: orbWeather, logs: &logs)
+            if status != nil { onStep(.init(player: player, opponent: opponent, message: logs.last!, gymID: gymID)) }
+        }
         let playerHP = player.hp, opponentHP = opponent.hp
-        if LocalAbilityLifecycle.consumeSitrusBerry(&player, conditions: &playerConditions, logs: &logs) {
+        if LocalHeldItems.use(&player, conditions: &playerConditions, logs: &logs) {
             onStep(.init(player: player, opponent: opponent, message: logs.last!, gymID: gymID, initialPlayerHP: playerHP))
         }
-        if LocalAbilityLifecycle.consumeSitrusBerry(&opponent, conditions: &opponentConditions, logs: &logs) {
+        if LocalHeldItems.use(&opponent, conditions: &opponentConditions, logs: &logs) {
             onStep(.init(player: player, opponent: opponent, message: logs.last!, gymID: gymID, initialOpponentHP: opponentHP))
         }
         if let turns = playerConditions["trick-room"] {
@@ -402,14 +422,22 @@ enum LocalCombat {
         var attemptedMoveIndex: Int?
         var moveAnimationAllowed = false
         var hitSteps: [LocalBattleStep] = []
+        var dealtDamage = 0
         defer {
+            if let change = LocalHeldItems.afterMove(&user, conditions: ownConditions, damageDealt: dealtDamage,
+                                                     damaging: executedMove.map { $0.damageClass != "status" } ?? false, logs: &logs) {
+                onHPChange(logs.count - 1, .init(isPlayer: playerActs, before: change.before, after: change.after))
+            }
             let targetHP = target.hp, userHP = user.hp
-            if LocalAbilityLifecycle.consumeSitrusBerry(&target, conditions: &targetConditions, logs: &logs) {
+            if LocalHeldItems.use(&target, conditions: &targetConditions, stages: &targetStages, logs: &logs) {
                 onHPChange(logs.count - 1, .init(isPlayer: !playerActs, before: targetHP, after: target.hp))
             }
-            if LocalAbilityLifecycle.consumeSitrusBerry(&user, conditions: &ownConditions, logs: &logs) {
+            if LocalHeldItems.use(&user, conditions: &ownConditions, stages: &ownStages, logs: &logs) {
                 onHPChange(logs.count - 1, .init(isPlayer: playerActs, before: userHP, after: user.hp))
             }
+            // A Choice lock ends once the item is gone (Trick, Knock Off, Thief).
+            if !LocalHeldItems.choiceItems.contains(LocalHeldItems.active(user, ownConditions) ?? "") { ownConditions.removeValue(forKey: "choice-move") }
+            if !LocalHeldItems.choiceItems.contains(LocalHeldItems.active(target, targetConditions) ?? "") { targetConditions.removeValue(forKey: "choice-move") }
         }
         defer {
             for ownSide in forwarded ? [] : [true, false] {
@@ -476,6 +504,8 @@ enum LocalCombat {
             move = user.moves[selectedSlot]
             if chargingSlot == nil && lockedSlot == nil { user.moves[selectedSlot].pp = max(0, user.moves[selectedSlot].pp - LocalAbilityEffects.ppCost(move, target: target)) }
         } else { move = GameMove(name: "Struggle", power: 50, pp: 1, maxPP: 1) }
+        if calledMove == nil, !isStruggle, ownConditions["choice-move"] == nil,
+           LocalHeldItems.choiceItems.contains(LocalHeldItems.active(user, ownConditions) ?? "") { ownConditions["choice-move"] = move.moveId }
         ownConditions.removeValue(forKey:"destiny-bond")
         ownConditions.removeValue(forKey:"grudge")
         let lockedOn = ownConditions.removeValue(forKey:"lock-on") != nil
@@ -558,10 +588,13 @@ enum LocalCombat {
         }
         if handler == "two-turn", chargingSlot == nil, !(move.moveId == 76 && activeWeather == "sun"), let selectedSlot {
             moveAnimationAllowed = true
-            ownConditions["charging-slot"] = selectedSlot + 1
-            ownConditions["charging-move"] = move.moveId
             if move.moveId == 130 { ownStages["defense"] = min(6, ownStages["defense", default: 0] + 1) }
-            logs.append(L10n.t("{name|은/는} 다음 공격을 준비하고 있다!", ["name": name])); return
+            logs.append(L10n.t("{name|은/는} 다음 공격을 준비하고 있다!", ["name": name]))
+            if !LocalHeldItems.skipsCharge(&user, conditions: &ownConditions, logs: &logs) {
+                ownConditions["charging-slot"] = selectedSlot + 1
+                ownConditions["charging-move"] = move.moveId
+                return
+            }
         }
         ownConditions.removeValue(forKey: "charging-slot"); ownConditions.removeValue(forKey: "charging-move")
         if !selfEffect, user.ability?.identifier != "no-guard", targetAbility != "no-guard", let charging = targetConditions["charging-move"] {
@@ -571,7 +604,8 @@ enum LocalCombat {
             if !canHit { logs.append(L10n.t("{name}의 공격은 빗나갔다!", ["name": name])); return }
         }
         func effectiveSpeed(_ pet: GamePokemon, _ stages: [String: Int]) -> Int {
-            max(1, Int(Double(pet.serverStats?.values.last ?? pet.progression.profile.level) * stage(stages["speed", default: 0]) * (pet.status == .paralysis ? 0.25 : 1) * LocalAbilityEffects.speedMultiplier(pet, weather: activeWeather)))
+            max(1, Int(Double(pet.serverStats?.values.last ?? pet.progression.profile.level) * stage(stages["speed", default: 0]) * (pet.status == .paralysis ? 0.25 : 1) * LocalAbilityEffects.speedMultiplier(pet, weather: activeWeather)
+                * LocalHeldItems.speedMultiplier(pet, pet.id == user.id ? ownConditions : targetConditions)))
         }
         let advancedPower = LocalAdvancedDamageEffects.power(move: move, user: user, target: target, own: ownConditions, other: targetConditions, ownSpeed: effectiveSpeed(user, ownStages), targetSpeed: effectiveSpeed(target, targetStages), random: &random, logs: &logs)
         if move.moveId == 222 {
@@ -587,6 +621,7 @@ enum LocalCombat {
         let stageAccuracy = accuracyStage >= 0 ? Double(3 + accuracyStage) / 3 : 3 / Double(3 - accuracyStage)
         let micle = rule?.accuracy == nil || ownConditions.removeValue(forKey:"micle-berry") == nil ? 1.0 : 1.2
         let accuracyMultiplier = stageAccuracy * micle * (ownConditions["gravity"] == nil ? 1 : 5.0 / 3)
+            * LocalHeldItems.accuracyMultiplier(target: target, targetConditions)
         let weatherHits = move.moveId == 87 && activeWeather == "rain" || move.moveId == 59 && activeWeather == "hail"
         let accuracy: Int? = handler == "ohko" ? 30 + user.progression.profile.level - target.progression.profile.level : move.moveId == 87 && activeWeather == "sun" ? 50 : rule?.accuracy
         func rollsMiss() -> Bool {
@@ -678,8 +713,11 @@ enum LocalCombat {
             guard user.progression.profile.level >= target.progression.profile.level, targetAbility != "sturdy", effectiveness > 0 else { logs.append(L10n.t("효과가 없다!")); return }
             moveAnimationAllowed = true
             if targetConditions.removeValue(forKey:"substitute-hp") != nil { target.battleSubstitute = false; logs.append(L10n.t("{name}의 분신이 사라졌다!", ["name": targetName])); return }
-            if targetConditions["endure"] == nil { target.hp = 0 } else { target.hp = min(1, target.hp) }
-            logs.append(L10n.t("일격필살!")); return
+            let heldOn = targetConditions["endure"] == nil ? LocalHeldItems.endure(&target, conditions: &targetConditions, damage: target.hp, random: &random) : nil
+            if targetConditions["endure"] == nil && heldOn == nil { target.hp = 0 } else { target.hp = min(1, target.hp) }
+            logs.append(L10n.t("일격필살!"))
+            if let heldOn { logs.append(LocalHeldItems.endureMessage(target, item: heldOn)) }
+            return
         }
         let multiHit = LocalMultiHit(handler: handler, effectId: rule?.effectId)
         let isMultiHit = multiHit != nil
@@ -741,6 +779,7 @@ enum LocalCombat {
                     attack *= 2
                 }
                 if !special, user.status != nil, user.ability?.identifier == "guts" { attack *= 1.5 }
+                attack *= LocalHeldItems.attackMultiplier(user, ownConditions, special: special)
                 var defense = Double(target.serverStats?.values[special ? 4 : 2] ?? 10) * stage(targetStages[special ? "special-defense" : "defense", default: 0])
                 if handler == "self-faint" { defense = max(1, floor(defense / 2)) }
                 if special, activeWeather == "sandstorm", LocalBattleCatalog.types(target).contains("rock") { defense *= 1.5 }
@@ -759,6 +798,7 @@ enum LocalCombat {
                 if handler == "punishment" { power = min(200, 60 + targetStages.filter { ["attack", "defense", "special-attack", "special-defense", "speed", "accuracy", "evasion"].contains($0.key) }.values.reduce(0) { $0 + max(0, $1) } * 20) }
                 if handler == "trump-card", let selectedSlot { power = [200, 80, 60, 50, 40][min(4, user.moves[selectedSlot].pp)] }
                 if move.moveId == 76, let activeWeather, activeWeather != "sun" { power /= 2 }
+                power = LocalHeldItems.power(power, user, ownConditions, special: special)
                 if let charging = targetConditions["charging-move"],
                    charging == 91 && [89, 222].contains(move.moveId ?? -1) || charging == 291 && [57, 250].contains(move.moveId ?? -1) || charging == 340 && [16, 239].contains(move.moveId ?? -1) { power *= 2 }
                 let rivalry = user.ability?.identifier == "rivalry" && user.gender != .genderless && target.gender != .genderless ? (user.gender == target.gender ? 1.25 : 0.75) : 1.0
@@ -781,7 +821,8 @@ enum LocalCombat {
                 let weatherMultiplier = activeWeather == "rain" ? (type == "water" ? 1.5 : type == "fire" ? 0.5 : 1) : activeWeather == "sun" ? (type == "fire" ? 1.5 : type == "water" ? 0.5 : 1) : 1
                 let filter = targetAbility == "filter" && effectiveness > 1 ? 0.75 : 1.0
                 let tintedLens = user.ability?.identifier == "tinted-lens" && effectiveness > 0 && effectiveness < 1 ? 2.0 : 1.0
-                damage = effectiveness == 0 ? 0 : max(1, Int(((base - 2) * criticalRanks + 2) * filter * tintedLens * stab * effectiveness * critical * burn * flash * drySkin * charge * screen * weatherMultiplier * Double(85 + random.next(16)) / 100))
+                let itemMultiplier = LocalHeldItems.damageMultiplier(user, ownConditions, effectiveness: effectiveness)
+                damage = effectiveness == 0 ? 0 : max(1, Int(((base - 2) * criticalRanks + 2) * filter * tintedLens * stab * effectiveness * critical * burn * flash * drySkin * charge * screen * weatherMultiplier * itemMultiplier * Double(85 + random.next(16)) / 100))
                 if effectiveness > 0 {
                     if handler == "fixed-20" { damage = 20 }
                     if handler == "fixed-40" { damage = 40 }
@@ -807,13 +848,18 @@ enum LocalCombat {
                 }
                 moveAnimationAllowed = moveAnimationAllowed || effectiveness > 0 && !(handler == "endeavor" && damage == 0)
                 if targetConditions["substitute-hp"] == nil, handler == "false-swipe" || targetConditions["endure"] != nil { damage = min(damage, max(0, target.hp - 1)) }
+                var heldOn: String?
+                if targetConditions["substitute-hp"] == nil, targetConditions["endure"] == nil, damage > 0,
+                   let item = LocalHeldItems.endure(&target, conditions: &targetConditions, damage: damage, random: &random) {
+                    heldOn = item; damage = target.hp - 1
+                }
                 damage = min(damage,targetConditions["substitute-hp"] ?? target.hp)
                 if let remaining = LocalAdvancedControlEffects.substituteDamage(damage,conditions:&targetConditions) {
                     logs.append(remaining == 0 ? L10n.t("{name}의 분신이 사라졌다!", ["name": targetName]) : L10n.t("분신이 {name} 대신에 공격을 받았다!", ["name": targetName]))
                     hitSubstitute = true
                     target.battleSubstitute = remaining > 0
                 }
-                if !hitSubstitute { target.hp -= damage }
+                if !hitSubstitute { target.hp -= damage; dealtDamage += damage }
                 if !hitSubstitute, damage > 0 {
                     targetConditions["last-hit-move"] = move.moveId
                     if move.moveId == 229 { LocalAdvancedControlEffects.rapidSpin(conditions:&ownConditions) }
@@ -845,6 +891,7 @@ enum LocalCombat {
                 else if isMultiHit {}
                 else if effectiveness > 1 { logs.append(L10n.t("효과가 굉장했다!")) }
                 else if effectiveness < 1 { logs.append(L10n.t("효과가 별로인 듯하다…")) }
+                if let heldOn { logs.append(LocalHeldItems.endureMessage(target, item: heldOn)) }
                 let drain = rule?.drain ?? 0
                 if drain > 0 && damage > 0 && user.hp > 0 {
                     let amount = max(1, damage * drain / 100)

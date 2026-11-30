@@ -1,17 +1,6 @@
 import Foundation
 
 enum LocalAbilityLifecycle {
-    @discardableResult
-    static func consumeSitrusBerry(_ pet: inout GamePokemon, conditions: inout [String: Int], logs: inout [String]) -> Bool {
-        guard pet.heldItem == "sitrus-berry", pet.hp > 0, pet.hp * 2 <= pet.maxHP,
-              effective(pet, conditions: conditions) != "klutz", conditions["embargo"] == nil,
-              conditions["heal-block"] == nil else { return false }
-        pet.heldItem = nil
-        conditions["recycle-item"] = LocalAdvancedDamageEffects.item("sitrus-berry")?.id
-        pet.hp = min(pet.maxHP, pet.hp + max(1, pet.maxHP / 4))
-        logs.append(L10n.t("{pokemon|은/는} 자뭉열매로 HP를 회복했다!", ["pokemon": PokemonDisplayName.name(of: pet)]))
-        return true
-    }
     static func effective(_ pokemon: GamePokemon, conditions: [String: Int]) -> String? {
         LocalAbilityEffects.copiedAbility(pokemon,conditions:conditions)?.identifier
     }
