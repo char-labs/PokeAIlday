@@ -2,7 +2,7 @@
 
 Status: Approved
 Owner: sumi-0011
-Approval: 이슈 [#1](https://github.com/char-labs/PokeAIlday/issues/1). 오너가 2026-11-28 댓글로 화면 1·2·3·5에 동의했다. 2026-11-30 기여자가 오너 승인(가방 세로 메뉴 포함)을 받았다고 전달했고, 이슈에는 아직 승인 라벨·댓글이 없다. 배틀 뒤 도구 처리는 같은 날 기여자 결정으로 이 변경에서 뺐다.
+Approval: 이슈 [#1](https://github.com/char-labs/PokeAIlday/issues/1). 오너가 2026-11-28 댓글로 화면 1·2·3·5에 동의했다. 2026-11-30 가방 세로 메뉴와 배틀 뒤 도구 처리를 물은 답글에 "넵 확인했습니다! 원작대로 고쳐도 좋을 거 같네요"라고 답하고 `approved` 라벨과 담당자(sumi-0011)를 지정했다. 배틀 뒤 도구 처리는 같은 날 기여자 결정으로 별도 변경으로 나눴다.
 Current contract: [로컬 모험](../domain/local-single-player.md), [macOS 조작](../guides/macos-controls.md), [HGSS 인터페이스](../design/hgss-interface.md)
 
 ## Change and acceptance
