@@ -365,12 +365,13 @@ STAFF_TILES = {"battle-tower": {(11, 5), (15, 5), (19, 5)}}
 # Props left out (room tiles): the lobby chair where the right booth stands.
 DROPPED_PROPS = {"battle-tower": {(22, 11)}}
 # Collision tiles opened again (room tiles): what the dropped chair blocked north of and behind the right booth.
-# The floor rows 16–17 in front of the flattened south-west corner open too: they show now.
-OPENED_TILES = {"battle-tower": {(22, 9), (22, 10), (22, 11)} | {(x, z) for x in range(1, 9) for z in (16, 17)}}
-# Flattened corners (room column, room row): west of the column and south of the row the room's black block loses
-# its walls and its black top drops to the floor. The Tower lobby's south-west block stands 62 units high; from this
-# camera its top hid the walkable row 15 in front of it. Flat, it still hides the elevator shafts below the floor.
-FLATTENED = {"battle-tower": (9, 18)}
+# The floor rows 16–17 in front of the flattened south corners open too: they show now.
+OPENED_TILES = {"battle-tower": {(22, 9), (22, 10), (22, 11)}
+                | {(x, z) for x in [*range(1, 9), *range(22, 30)] for z in (16, 17)}}
+# Flattened corners (first and last room column, room row): in those columns south of the row the room's black block
+# loses its walls and its black top drops to the floor. The Tower lobby's south blocks stand 62 units high; from this
+# camera their tops hid the floor rows in front of them. Flat, they still hide the elevator shafts below the floor.
+FLATTENED = {"battle-tower": [(0, 8, 18), (22, 30, 18)]}
 # Pokéathlon Dome 1F shop booths (D49R0101) set into the Frontier lobby on both sides of its emblem
 # (docs/specs/2026-11-30-lounge-pokeathlon-booths.md): dome top-left tile -> 1F top-left tile, 6×3 tiles each
 # (inside, clerk row, counter); the dome's back wall row stays out. The lobby floor stays under them; every booth
@@ -553,15 +554,28 @@ def shape_room(room, model, props):
     _, _, columns, _ = ROOMS[room]
     keep = lambda groups: [(key, [t for t in tris if 0 <= tile_of(centroid(t))[0] < columns]) for key, tris in groups]
     walls_and_floor, shaped = keep(model), keep(props)
-    if room in FLATTENED:
-        col, row = FLATTENED[room]
+    for first, last, row in FLATTENED.get(room, []):
         floor_y = min(v[0][1] for _, tris in walls_and_floor for t in tris for v in t if v[0][1] > -3)
 
         def flatten(key, t):
-            if max(v[0][0] for v in t) > col * 16 - 256 or min(v[0][2] for v in t) < row * 16 - 256:
+            xs = [v[0][0] for v in t]
+            if (first and min(xs) < first * 16 - 256) or max(xs) > (last + 1) * 16 - 256 \
+                    or min(v[0][2] for v in t) < row * 16 - 256:
                 return [t]
             return [[((p[0], floor_y, p[2]), *rest) for p, *rest in t]] if str(key).startswith("None|") else []
         walls_and_floor = [(key, [piece for t in tris for piece in flatten(key, t)]) for key, tris in walls_and_floor]
+    if room in FLATTENED:
+        # Below the floor hang the elevator shafts (m_tower_05 down to -196). The tall blocks hid them; past the
+        # flattened blocks their edges showed as thin lines between the floor's edge and the flat black. Cut at the floor.
+        floor_y = min(v[0][1] for _, tris in walls_and_floor for t in tris for v in t if v[0][1] > -3)
+
+        def above_floor(t):
+            if min(v[0][1] for v in t) >= floor_y - 0.01:
+                return [t]
+            poly = clip(list(t), lambda v: v[0][1] - floor_y + 0.01)
+            return [f for f in ([poly[0], poly[k], poly[k + 1]] for k in range(1, len(poly) - 1)) if area(f) > 1e-6]
+        walls_and_floor, shaped = ([(key, [piece for t in tris for piece in above_floor(t)]) for key, tris in groups]
+                                   for groups in (walls_and_floor, shaped))
     for _, col, first, last, _ in (o for o in OPENINGS if o[0] == room):
         # Wall faces sit on the opening column's edges and the wall top spans the tile beyond it. The wall
         # south of the opening goes too: from this camera its tall end face would hide the passage floor.

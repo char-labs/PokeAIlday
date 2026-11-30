@@ -500,6 +500,21 @@ struct HGSSLoungeTests {
             #expect(walker.place.tile == LoungeTile(x: 1, z: z))
             #expect(try playerRows(renderer, at: walker.place)[feet].reduce(0, +) * 4 >= open * 3, "(1, \(z))")
         }
+        // The south-east block is the same: south of the right booth the player could not go down (user report
+        // 2026-12-01). Its two fronted rows open and show, out to the wall by the Center's passage.
+        walker.place = .init(floor: .first, tile: .init(x: 23, z: 17), facing: .down)
+        for z in 18...19 {
+            walker.press(.down, layout: layout)
+            _ = settle(&walker, layout)
+            #expect(walker.place.tile == LoungeTile(x: 23, z: z))
+            #expect(try playerRows(renderer, at: walker.place)[feet].reduce(0, +) * 4 >= open * 3, "(23, \(z))")
+        }
+        for x in 24...29 {
+            walker.press(.right, layout: layout)
+            _ = settle(&walker, layout)
+            #expect(walker.place.tile == LoungeTile(x: x, z: 19))
+            #expect(try playerRows(renderer, at: walker.place)[feet].reduce(0, +) * 4 >= open * 3, "(\(x), 19)")
+        }
     }
 
     /// Per frame row, the pixels where the player facing up and facing down differ. The camera follows the player, so
@@ -525,7 +540,7 @@ struct HGSSLoungeTests {
         while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
         let directory = AuditOutput.directory(root: root)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        for tile in [LoungeTile(x: 4, z: 16), .init(x: 9, z: 18), .init(x: 5, z: 19), .init(x: 7, z: 12), .init(x: 15, z: 14), .init(x: 15, z: 10), .init(x: 24, z: 15), .init(x: 10, z: 12), .init(x: 10, z: 10)] {
+        for tile in [LoungeTile(x: 4, z: 16), .init(x: 9, z: 18), .init(x: 5, z: 19), .init(x: 7, z: 12), .init(x: 15, z: 14), .init(x: 15, z: 10), .init(x: 24, z: 15), .init(x: 10, z: 12), .init(x: 10, z: 10), .init(x: 23, z: 19)] {
             let image = try #require(renderer.render(LoungeWalker(place: .init(floor: .first, tile: tile, facing: .up)),
                                                      sheet: "lounge-actor-hero"))
             let rep = try #require(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
@@ -614,6 +629,22 @@ struct HGSSLoungeTests {
         let image = try #require(renderer.render(walker, sheet: "lounge-actor-hero"))
         let rep = try #require(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
         try #require(rep.representation(using: .png, properties: [:])).write(to: directory.appendingPathComponent("lounge-shadow-day.png"))
+    }
+
+    /// Below the Tower lobby floor hang the elevator shafts. Past the flattened south blocks their edges showed as
+    /// one-pixel lines between the floor's edge and the black, at some camera positions (user report 2026-12-01, at
+    /// (24, 19)). Along the south row nothing lit stands alone in the black.
+    @Test func noShaftEdgeShowsBelowTheLobbyFloor() throws {
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        for x in 1...29 {
+            var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: x, z: 19), facing: .up))
+            walker.guides = []
+            let p = try pixels(try #require(renderer.render(walker, sheet: "lounge-actor-hero")))
+            let lit = { (x: Int, y: Int) in Int(p[(y * 256 + x) * 4]) + Int(p[(y * 256 + x) * 4 + 1]) + Int(p[(y * 256 + x) * 4 + 2]) }
+            // Below the player's feet: the floor's last row and the black south of it.
+            let lines = (101..<192).flatMap { y in (1..<255).filter { lit($0, y) > 60 && lit($0 - 1, y) < 15 && lit($0 + 1, y) < 15 } }
+            #expect(lines.isEmpty, "(\(x), 19)")
+        }
     }
 
     /// RGBA bytes of a 256×192 frame.
