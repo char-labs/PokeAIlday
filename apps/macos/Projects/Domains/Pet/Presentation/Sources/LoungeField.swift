@@ -165,12 +165,14 @@ struct LoungeWalker: Equatable {
     /// Running shoes: the dash (MapObjectMovementCmd088…091) moves 4 units a frame for 4 frames at 30 Hz.
     static let framesPerRunStep = 8
 
-    var place: LoungePlace
+    /// A turn starts the walking and running cycle again, as the original's draw does on a new facing.
+    var place: LoungePlace { didSet { if place.facing != oldValue.facing { cycle = 0 } } }
     /// The step in progress: its start tile and frames done.
     private(set) var stepFrom: LoungeTile?
     private(set) var stepFrame = 0
-    /// Alternates the left and right foot between steps.
-    private(set) var steps = 0
+    /// The original's 16-frame walking and running cycle in its 4-frame pictures, 0...3: a walk step moves it two
+    /// pictures (standing, then the left or right foot), a dash step one (ov01_021F7FC8, ov01_021F829C).
+    private var cycle = 0
     /// The step in progress is a dash; the run key is read when a step starts.
     private(set) var running = false
     private var runRequested = false
@@ -305,7 +307,7 @@ struct LoungeWalker: Equatable {
             arriving = 0
             place = LoungePlace.arrival(from: place.floor)
             stepFrom = place.tile.moved(place.facing.opposite)
-            self.running = false
+            self.running = false; cycle &= ~1
             return .changedFloor
         }
         // The last level is full brightness, so input returns on the frame that shows it.
@@ -313,13 +315,16 @@ struct LoungeWalker: Equatable {
         guard stepFrom != nil else { stillFrames += 1; return nil }
         stepFrame += 1
         guard stepFrame >= stepFrames else { return nil }
-        stepFrom = nil; stepFrame = 0; steps += 1
+        stepFrom = nil; stepFrame = 0; cycle = (cycle + (self.running ? 1 : 2)) % 4
         if layout.isStairs(place.floor, place.tile) {
             plan = []; goal = nil; destination = nil; leaving = 0
             return nil
         }
         if plan.isEmpty, held(place.facing) { plan = [place.facing]; runRequested = running() }
-        return startNext(layout: layout)
+        let event = startNext(layout: layout)
+        // A stop rounds the cycle down to 8 frames, a standing picture (ov01_021F8C30).
+        if stepFrom == nil { cycle &= ~1 }
+        return event
     }
 
     /// Starts the next planned step, or uses the goal when the plan is done.
@@ -363,6 +368,8 @@ struct LoungeWalker: Equatable {
         stepFrom = place.tile
         place.tile = next
         self.running = runRequested
+        // A walk after a dash keeps the cycle at a whole step (ov01_021F8C64).
+        if !runRequested { cycle &= ~1 }
         stillFrames = 0
         return nil
     }
@@ -406,10 +413,10 @@ struct LoungeWalker: Equatable {
     /// The sheet row: the facing's walking row, or its running row (4 below) during a dash.
     var frameRow: Int { place.facing.rawValue + (running && stepFrom != nil ? 4 : 0) }
 
-    /// The sheet column: stand, or one of the two step frames in the first half of a step.
+    /// The sheet column: stand, a walk step's standing picture then its foot, or a dash step's picture.
     var frameColumn: Int {
-        guard stepFrom != nil, progress < 0.5 else { return 0 }
-        return steps % 2 == 0 ? 1 : 3
+        guard stepFrom != nil else { return 0 }
+        return running || progress < 0.5 ? cycle : cycle + 1
     }
 
     /// Breadth-first over floor tiles; a stair may only end the route, since stepping on it changes floors.

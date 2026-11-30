@@ -149,6 +149,51 @@ struct HGSSLoungeTests {
         #expect(moved == Set(LoungeGuide.allCases))
     }
 
+    /// HGSS walk (ov01_021F79DC for the guides, ov01_021F7FC8 for the player): the 16-frame cycle advances a frame a
+    /// tick and shows a picture for 4 frames, so a walk step shows a standing picture, then a foot. A turn restarts it.
+    @Test func aWalkStepShowsStandingThenAFootLikeHGSS() throws {
+        let layout = try layout()
+        func pictures(_ walker: inout LoungeWalker, _ facing: LoungeFacing) -> [Int] {
+            walker.press(facing, layout: layout)
+            var shown = [Int]()
+            while walker.isWalking {
+                if shown.last != walker.frameColumn { shown.append(walker.frameColumn) }
+                _ = walker.advance(layout: layout)
+            }
+            return shown
+        }
+        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 20, z: 17), facing: .left))
+        walker.guides = []
+        #expect(pictures(&walker, .left) == [0, 1])
+        #expect(pictures(&walker, .left) == [2, 3])
+        #expect(pictures(&walker, .left) == [0, 1])
+        #expect(pictures(&walker, .down) == [0, 1])
+        // The guides walk the same way.
+        var lounge = LoungeWalker(place: .init(floor: .first, tile: .init(x: 37, z: 16), facing: .up), seed: 7)
+        var steps = [LoungeGuide: (facing: LoungeFacing, shown: [Int])]()
+        var checked = 0
+        for _ in 0..<3_600 {
+            let before = Dictionary(uniqueKeysWithValues: lounge.guides.map { ($0.guide, $0) })
+            _ = lounge.advance(layout: layout)
+            for guide in lounge.guides {
+                guard guide.isWalking else {
+                    if let step = steps.removeValue(forKey: guide.guide) {
+                        #expect(step.shown == [0, 1] || step.shown == [2, 3], "\(guide.guide): \(step.shown)")
+                        checked += 1
+                    }
+                    continue
+                }
+                if steps[guide.guide] == nil {
+                    // A turn restarts the cycle on the standing picture.
+                    if before[guide.guide]?.facing != guide.facing { #expect(guide.frameColumn == 0) }
+                    steps[guide.guide] = (guide.facing, [])
+                }
+                if steps[guide.guide]?.shown.last != guide.frameColumn { steps[guide.guide]?.shown.append(guide.frameColumn) }
+            }
+        }
+        #expect(checked > 20)
+    }
+
     @Test func aGuideThatStepsIntoTheRouteIsWalkedAround() throws {
         let layout = try layout()
         var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 33, z: 16), facing: .right))
@@ -386,6 +431,40 @@ struct HGSSLoungeTests {
         walker.press(.left, layout: layout)
         for _ in 0..<LoungeWalker.framesPerStep { _ = walker.advance(layout: layout, held: { $0 == .left }, running: { true }) }
         #expect(walker.place.tile == LoungeTile(x: 13, z: 18) && walker.frameRow == LoungeFacing.left.rawValue + 4)
+    }
+
+    /// HGSS dash (ov01_021F829C): the running row's 16-frame cycle advances a frame a tick and shows a texture for 4
+    /// frames (mmodel_00000281), so each 4-tick dash step shows one picture whole and the next step the next one.
+    /// The cycle carries on from the walk, a turn restarts it (ov01_021F8C3C), and a stop rounds it to 8 frames.
+    @Test func eachDashStepShowsTheNextRunningPictureWhole() throws {
+        let layout = try layout()
+        func columns(_ walker: inout LoungeWalker, steps: Int, facing: LoungeFacing, running: Bool) -> [Set<Int>] {
+            walker.press(facing, layout: layout, running: running)
+            var shown = [Set<Int>]()
+            for n in 0..<steps {
+                var step = Set<Int>()
+                while walker.isWalking, step.count < 99 {
+                    step.insert(walker.frameColumn)
+                    _ = walker.advance(layout: layout, held: { $0 == facing && n + 1 < steps }, running: { running })
+                    if walker.stepFrame == 0 { break }
+                }
+                shown.append(step)
+            }
+            return shown
+        }
+        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 20, z: 18), facing: .left))
+        walker.guides = []
+        #expect(columns(&walker, steps: 5, facing: .left, running: true) == [[0], [1], [2], [3], [0]])
+        // Stopped after the fifth (cycle at frame 20, rounded to 16): the next dash starts on the first picture again.
+        #expect(walker.frameColumn == 0 && walker.frameRow == LoungeFacing.left.rawValue)
+        #expect(columns(&walker, steps: 2, facing: .left, running: true) == [[0], [1]])
+        // A turn restarts the cycle.
+        #expect(columns(&walker, steps: 1, facing: .down, running: true) == [[0]])
+        // A walk step moves the cycle 8 frames: the dash after it shows the third picture.
+        var walked = LoungeWalker(place: .init(floor: .first, tile: .init(x: 20, z: 18), facing: .left))
+        walked.guides = []
+        #expect(columns(&walked, steps: 1, facing: .left, running: false) == [[1, 0]])
+        #expect(columns(&walked, steps: 1, facing: .left, running: true) == [[2]])
     }
 
     /// Shift held with an arrow still moves: Shift is a run key.

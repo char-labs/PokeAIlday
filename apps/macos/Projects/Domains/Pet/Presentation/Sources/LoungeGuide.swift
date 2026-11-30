@@ -106,11 +106,13 @@ struct LoungeWanderer: Equatable {
     let home: LoungeTile
     let sheet: String
     var tile: LoungeTile
-    var facing = LoungeFacing.down
+    /// A turn starts the walking cycle again (ov01_021F79DC).
+    var facing = LoungeFacing.down { didSet { if facing != oldValue { cycle = 0 } } }
     var wait = 0
     private(set) var stepFrom: LoungeTile?
     private(set) var stepFrame = 0
-    private(set) var steps = 0
+    /// The original's 16-frame walking cycle in its 4-frame pictures, 0...3; a step moves it two (ov01_021F79DC).
+    private var cycle = 0
 
     init(guide: LoungeGuide, floor: LoungeFloor, home: LoungeTile, sheet: String) {
         self.guide = guide; self.floor = floor; self.home = home; self.sheet = sheet; tile = home
@@ -125,10 +127,10 @@ struct LoungeWanderer: Equatable {
         return (Float(from.x) + Float(tile.x - from.x) * t, Float(from.z) + Float(tile.z - from.z) * t)
     }
 
-    /// The sheet column, as the player's: a step frame in the first half of a step.
+    /// The sheet column, as the player's: a step's standing picture, then its foot.
     var frameColumn: Int {
-        guard stepFrom != nil, stepFrame * 2 < Self.framesPerStep else { return 0 }
-        return steps % 2 == 0 ? 1 : 3
+        guard stepFrom != nil else { return 0 }
+        return stepFrame * 2 < Self.framesPerStep ? cycle : cycle + 1
     }
 
     /// Talking from `place`: the guide's tile is the target and the player's tile the stand.
@@ -148,7 +150,7 @@ struct LoungeWanderer: Equatable {
         if stepFrom != nil {
             stepFrame += 1
             guard stepFrame == Self.framesPerStep else { return }
-            stepFrom = nil; stepFrame = 0; steps += 1
+            stepFrom = nil; stepFrame = 0; cycle = (cycle + 2) % 4
             wait = Self.waits[Self.roll(&random) % Self.waits.count]
             return
         }
