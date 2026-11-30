@@ -84,8 +84,8 @@ struct LoungeSpot: Equatable {
     /// Global tiles: Battle Tower lobby (0, 2), Pokémon Center (31, 0), Poké Mart (48, 4); B1F communication room (0, 0).
     /// Original events: Center nurse PCWOMAN1 (8, 11); Mart SHOPM1 (2, 6); B1F PCWOMAN2 (8, 4) and (12, 4); PCs from
     /// the terrain behaviour 0x83 at Center (11, 12) and B1F (15, 5). The BP clerks are the app's: the original D32
-    /// exchange clerks (BFSW2) stand at the two ends of the lobby's north wall, where its TV was and beside its PC,
-    /// as the DP Battle Park exchange corner puts its two clerks at the ends of its north wall.
+    /// exchange clerks (BFSW2) stand in the Pokéathlon Dome shop booths set into the lobby on both sides of its
+    /// emblem, where the dome's clerks stand in theirs (D49R0101 (11, 8) and (36, 8), behind the counter row).
     static let all: [LoungeSpot] = [
         .init(floor: .first, target: .init(x: 39, z: 11), stand: .init(x: 39, z: 13), facing: .up, service: .heal,
               sheet: "lounge-actor-nurse", staffFacing: .down),
@@ -100,9 +100,9 @@ struct LoungeSpot: Equatable {
         .init(floor: .basement, target: .init(x: 15, z: 5), stand: .init(x: 15, z: 6), facing: .up, service: .pc,
               sheet: nil, staffFacing: .down),
         // D32 exchange service corner: scr_seq_D32_022 (items) left and scr_seq_D32_024 (TMs) right.
-        .init(floor: .first, target: .init(x: 6, z: 8), stand: .init(x: 6, z: 9), facing: .up, service: .exchange(.items),
+        .init(floor: .first, target: .init(x: 11, z: 15), stand: .init(x: 11, z: 17), facing: .up, service: .exchange(.items),
               sheet: "lounge-actor-bp-clerk", staffFacing: .down),
-        .init(floor: .first, target: .init(x: 24, z: 8), stand: .init(x: 24, z: 9), facing: .up,
+        .init(floor: .first, target: .init(x: 20, z: 15), stand: .init(x: 20, z: 17), facing: .up,
               service: .exchange(.technicalMachines), sheet: "lounge-actor-bp-clerk", staffFacing: .down),
     ]
 }

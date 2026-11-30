@@ -359,11 +359,17 @@ FLOORS = {"1F": ["battle-tower", "pokemon-center", "poke-mart"], "B1F": ["commun
 # The centre's west opening sits below its slope decoration (pc_slopea, rows 12–14).
 OPENINGS = [("battle-tower", 30, 13, 15, 29), ("pokemon-center", 0, 15, 17, 1),
             ("pokemon-center", 16, 12, 13, 15), ("poke-mart", 0, 8, 9, 1)]
-# Closed floor tiles: where the original staff stood behind the Tower counters (no staff there in the Lounge), and
-# where the app's TM clerk stands beside the lobby PC.
-STAFF_TILES = {"battle-tower": {(11, 5), (15, 5), (19, 5), (24, 6)}}
-# Props left out (room tiles): the lobby TV makes room for the app's item clerk.
-DROPPED_PROPS = {"battle-tower": {(7, 6)}}
+# Closed floor tiles: where the original staff stood behind the Tower counters (no staff there in the Lounge).
+STAFF_TILES = {"battle-tower": {(11, 5), (15, 5), (19, 5)}}
+# Props left out (room tiles): the lobby chair where the right booth stands.
+DROPPED_PROPS = {"battle-tower": {(22, 11)}}
+# Collision tiles opened again (room tiles): what the dropped chair blocked north of the right booth.
+OPENED_TILES = {"battle-tower": {(22, 9), (22, 10)}}
+# Pokéathlon Dome 1F shop booths (D49R0101) set into the Frontier lobby on both sides of its emblem
+# (docs/specs/2026-11-30-lounge-pokeathlon-booths.md): dome top-left tile -> 1F top-left tile, 6×4 tiles each, back
+# wall, inside, counter. The lobby floor stays under them; every booth tile is closed.
+BOOTHS = [((8, 6), (8, 13)), ((33, 6), (17, 13))]
+BOOTH_SIZE = (6, 4)
 # Tile behaviours (constants/metatile_behavior.h): 0x65 is a doormat left by pressing south (WARP_ENTRANCE_SOUTH),
 # 0x6A is the stair warp.
 EXIT, STAIRS = 0x65, 0x6A
@@ -566,6 +572,28 @@ def shape_room(room, model, props):
     return shaped
 
 
+def booth_groups(groups, x0, z0):
+    """The dome's groups cut to one booth box (dome tiles x0…, z0…, BOOTH_SIZE) in block units, without its
+    floor and the potted palms beside it, which the box would halve: the faces on the box edges stay, so the
+    booth stands on its own."""
+    lo_x, hi_x = x0 * 16 - 256, (x0 + BOOTH_SIZE[0]) * 16 - 256
+    lo_z, hi_z = z0 * 16 - 256, (z0 + BOOTH_SIZE[1]) * 16 - 256
+    planes = [lambda v: v[0][0] - lo_x, lambda v: hi_x - v[0][0], lambda v: v[0][2] - lo_z, lambda v: hi_z - v[0][2]]
+    out = []
+    for key, tris in groups:
+        kept = []
+        for tri in tris if "plant" not in str(key) else []:
+            if all(v[0][1] < 0.5 for v in tri):
+                continue
+            poly = list(tri)
+            for keep in planes:
+                poly = clip(poly, keep) if len(poly) >= 3 else poly
+            kept += [t for t in ([poly[0], poly[k], poly[k + 1]] for k in range(1, len(poly) - 1)) if area(t) > 1e-6]
+        out.append((key, kept))
+    assert any(tris for _, tris in out), f"no dome geometry in the booth at ({x0}, {z0})"
+    return out
+
+
 def append_meshes(meshes, materials, groups, shift):
     """Add groups as meshes; shift moves block units (block centre at the origin) to floor units."""
     for key, tris in groups:
@@ -620,6 +648,7 @@ def main():
             inside, steps, exits = walkable_tiles(tiles, seed, STAFF_TILES.get(room, set()))
             assert exits == {t for t, value in tiles.items() if value & 0xFF == EXIT}
             opened = {(col, z) for r, col, first, last, _ in OPENINGS if r == room for z in range(first, last + 1)}
+            opened |= OPENED_TILES.get(room, set())
             walk |= {(x + gx, z + gz) for x, z in inside | opened}
             stairs |= {(x + gx, z + gz) for x, z in steps}
             mats |= {(x + gx, z + gz) for x, z in exits}
@@ -640,6 +669,12 @@ def main():
                 ys = plate_heights(plates, x * 16 - 248, z * 16 - 248)
                 heights[(x + gx, z + gz)] = round(min(ys, key=lambda h: abs(h - y)) if ys else y, 2) + 0.0  # + 0.0 drops BDHC's -0
             append_meshes(meshes, materials, shaped, shift)
+        if floor == "1F":
+            model, props = room_groups(args.art, manifest, "pokeathlon-dome", light, scenes, texture_files)
+            for (dx, dz), (bx, bz) in BOOTHS:
+                append_meshes(meshes, materials, booth_groups(model + props, dx, dz),
+                              (256 + 16 * (bx - dx), 0, 256 + 16 * (bz - dz)))
+                walk -= {(bx + i, bz + j) for i in range(BOOTH_SIZE[0]) for j in range(BOOTH_SIZE[1])}
         # Ground height per tile in world units; the player's feet follow it.
         rows, ground = grid(walk, stairs, heights, mats)
         layout["floors"][floor] = dict(rooms=placed, rows=rows, heights=ground)

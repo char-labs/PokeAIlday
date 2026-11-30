@@ -25,6 +25,9 @@ ROOMS = [
     ("pokemon-center", "MAP_FRONTIER_ACCESS_POKECENTER_1F", 73, 480, 26),
     ("poke-mart", "MAP_FRONTIER_ACCESS_POKEMART", 104, 482, 27),
     ("communication", "MAP_FRONTIER_ACCESS_POKECENTER_B1F", 77, 481, 26),
+    # Pokéathlon Dome 1F, source of the Frontier lobby's shop booths. Its 2×1 matrix keeps the whole room model in
+    # the first block (282); the second (283) carries no model of its own.
+    ("pokeathlon-dome", "MAP_POKEATHLON_DOME_INTERIOR_1F", 154, 252, 37),
 ]
 # overlay_01_sprite_data.s -> constants/mmodel.h
 ACTORS = {"hero": 69, "heroine": 70, "nurse": 133, "link-reception": 134,
@@ -165,7 +168,7 @@ def main():
         base = f"rooms/{room}"
         matrix = next((source / "fielddata/mapmatrix/map_matrix").glob(f"*_{matrix_id:04}_*.bin"))
         matrix_data = matrix.read_bytes()
-        assert matrix_data[:4] == bytes([1, 1, 0, 0])
+        assert matrix_data[:4] in (bytes([1, 1, 0, 0]), bytes([2, 1, 0, 0]))
         land_id, = struct.unpack_from("<H", matrix_data, 5 + matrix_data[4])
         land, start = export_land(base, land_id)
         assert start == 20

@@ -189,11 +189,17 @@ struct HGSSLoungeTests {
         }
     }
 
-    /// The two BP clerks stand at the ends of the Battle Frontier lobby's north wall; clicking the TM clerk from the
-    /// entrance walks across the Center into the lobby and talks once, facing the clerk.
-    @Test func theBPClerksStandAtTheEndsOfTheLobby() throws {
+    /// The two BP clerks stand in the Pokéathlon Dome shop booths on both sides of the lobby emblem, as the dome's
+    /// clerks do (D49R0101): behind the counter, the player one tile beyond it, facing up. Clicking the TM clerk
+    /// from the entrance walks across the Center into the lobby and talks once, facing the clerk.
+    @Test func theBPClerksStandInThePokeathlonBooths() throws {
         let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
         let layout = renderer.layout
+        for (counter, x) in [(BattlePointCounter.items, 11), (.technicalMachines, 20)] {
+            let spot = try #require(LoungeSpot.all.first { $0.service == .exchange(counter) })
+            #expect((spot.target, spot.stand, spot.facing) == (LoungeTile(x: x, z: 15), LoungeTile(x: x, z: 17), .up))
+            #expect(!layout.isFloor(.first, LoungeTile(x: x, z: 16))) // The booth counter between them.
+        }
         var walker = LoungeWalker(place: .entrance)
         let clerk = try #require(LoungeSpot.all.first { $0.service == .exchange(.technicalMachines) })
         #expect(walker.walk(to: clerk.target, layout: layout) == nil)
