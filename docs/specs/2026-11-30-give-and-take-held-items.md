@@ -1,0 +1,59 @@
+# Change spec: 지니게 하다와 맡다
+
+Status: Approved
+Owner: sumi-0011
+Approval: 이슈 [#1](https://github.com/char-labs/PokeAIlday/issues/1). 오너가 2026-11-28 댓글로 화면 1·2·3·5에 동의했다. 2026-11-30 기여자가 오너 승인(가방 세로 메뉴 포함)을 받았다고 전달했고, 이슈에는 아직 승인 라벨·댓글이 없다. 배틀 뒤 도구 처리는 같은 날 기여자 결정으로 이 변경에서 뺐다.
+Current contract: [로컬 모험](../domain/local-single-player.md), [macOS 조작](../guides/macos-controls.md), [HGSS 인터페이스](../design/hgss-interface.md)
+
+## Change and acceptance
+
+플레이어가 파티 포켓몬에게 가방의 도구를 지니게 하거나 맡을 수 없다. 원작 HGSS 흐름으로 추가한다.
+
+1. 파티 메뉴의 「능력 보기」 다음(대표 펫으로가 있으면 그다음)에 「도구」가 있다. 누르면 「지니게 하다 / 맡다 / 그만두기」로 바뀐다. 「지니게 하다」는 가방을 연다.
+2. 필드 가방에서 도구를 열면 「사용한다 / 지니게 하다 / 취소」 세로 메뉴가 나온다. 쓸 수 없는 도구에는 「사용한다」가 없다. 「지니게 하다」는 파티 선택을 연다.
+3. 빈손에 주면 가방 1개가 줄고 지닌다. 이미 지녔으면 바꿀지 묻고, 예면 옛 도구가 가방으로 간다.
+4. 맡으면 가방 1개가 늘고 빈손이 된다. 빈손이면 안내만 한다.
+5. 맡거나 바꿀 도구가 가방에 99개 있으면 아무것도 바뀌지 않고 "가방이 가득 찼다"를 보여 준다.
+6. 비전머신은 지니게 할 수 없다. 기술머신은 할 수 있다.
+7. 가방 목록에 없는 도구(픽업 등)는 맡거나 바꿀 수 없고 이유를 보여 준다. 도구는 그대로 남는다.
+8. 배틀 중, 통신대전 참가 화면, 서버 권위 세이브에서는 메뉴가 없고 도메인 명령도 거절한다.
+9. 지닌 포켓몬의 파티 카드에 원작 표시가 나온다.
+10. 가방과 포켓몬은 한 번의 로컬 저장으로 바뀐다. 저장에 실패하면 둘 다 그대로다.
+
+비목표: 배틀 뒤 도구 처리(아래 표, 별도 변경), 학습장치(#2), 픽업 변경과 도구 추가(#3), 야생 지닌 도구, PC 도구 이동, 메일.
+
+## 원작 근거 (`pret/pokeheartgold` `8946577`)
+
+| 항목 | 원작 | 출처 |
+| --- | --- | --- |
+| 진입 | 파티 「도구」, 가방 GIVE | `party_menu.c` 1615-1660, `bag_app_main.c` 1663-1690 |
+| 주기·바꾸기·맡기 | 위 3~5 | `party_menu.c` 2461-2660, `party_menu_list_items.c` 125-160 |
+| 못 지니는 도구 | `prevent_toss`. HM01·HM08은 true, TM02·TM56은 false | `item_data.csv` |
+| 문구 | 78·79·82·83·84·85·107 | `msg_0300.json` (한국어는 번역) |
+| 지닌 도구 표시 | `plist_gra` 18(NANR)·19(NCER)·20(NCGR)·21(NCLR). 8×8 타일 3개 중 0번(1번 메일, 2번 볼캡슐) | `resdat_00000048·49·51`, `party_menu_sprites.c` 514-538 |
+| 표시 위치 | 아이콘 중심 + (8, 8)이 기준점이고 타일은 x −8, y 0에 놓인다. 첫 카드 기준 DS (30,24)~(38,32) | `party_menu.c` 139-155, `plist_gra` 19 |
+
+## 배틀 뒤 도구 (관찰과 원작)
+
+| 상황 | 원작 | 관찰한 앱 동작 (`fe11839`~`1044b42`, 코드 읽기) |
+| --- | --- | --- |
+| 쓴 나무열매·던진 도구 | 사라진다(`battle_io_command.c` 462) | 사라진다 |
+| 탁쳐서떨구기 | 배틀 뒤 돌아온다(같은 곳, `battlerBitKnockedOffItem`) | **영구히 사라진다** (`LocalCombat`, move 282가 파티 개체를 바로 바꿈) |
+| 상대 NPC의 도둑질·탐내다 | 실패한다(`battle_command.c` 3095, 통신·프런티어 제외) | **빼앗아 갈 수 있다** (`LocalAbilityLifecycle.steal`에 제한 없음) |
+| 상대 NPC의 트릭·바꿔치기 | 실패한다(`battle_command.c` 3880) | **바뀐다** (`LocalAdvancedSupportEffects` 271·415) |
+
+도구를 지니게 할 수 있으면 이 차이로 사용자 도구가 사라진다. 실제 배틀 재현은 아직 하지 않았다.
+
+## Constraints and open decisions
+
+- 저장: `heldItem`은 문자열을 유지하고 스키마를 올리지 않는다. `InventoryItem` 이름을 kebab-case로 바꾼 ID 하나로 잇는다. 지닐 수 있는 43종은 모두 `itemNames`에 있어 교환 검증이 거절하지 않는다. 지닐 수 없는 비전머신 중 `hm08`은 `itemNames`에 없다. `HeldItemTests`가 고정한다.
+- 그림: 공개 소스에서 추출해 `private-assets`에 넣는다. 서브모듈 변경이 따로 필요하다.
+- 배틀 차이 세 건은 별도 변경으로 고친다. 학습장치(#2)보다 먼저 끝낸다. 그 전까지 지닌 도구는 상대 기술로 사라질 수 있다.
+- 픽업을 끄는 일은 #3에서 따로 다룬다.
+
+## Evidence and completion
+
+- Targeted checks and acceptance evidence: 도메인 규칙(3~8, ID 매핑)은 `HeldItemTests` 7개. 화면(1·2·9)과 저장 실패(10)는 미구현·미확인이다.
+- Verification scope/date and skipped checks: `PetDomain`은 Xcode 26.6에서 빌드·테스트된다. `PetPresentation`은 Xcode 27.2가 필요해 아직 확인하지 못했다.
+- Current contracts/tests/ADR/QA updated with valid intent, constraints and limits: 구현과 같은 PR에서 위 계약 문서를 고친다.
+- Unresolved follow-ups and their active destination: 배틀 뒤 도구 처리(이슈 미등록), #2, #3.
