@@ -6,6 +6,7 @@ enum BattleExperienceCatalog {
         let dexNumber: Int
         let baseExperienceYield: Int
         let growthRate: String
+        let effortYield: [Int]
     }
     struct SourceFile: Decodable {
         let path: String

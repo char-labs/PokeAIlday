@@ -139,6 +139,10 @@ extension TrainerGame {
         guard let dex = battle.wild.serverStats?.dexNumber ?? KantoSpecies.species(named: battle.wild.name)?.dexNumber else { return }
         let amount = BattleExperiencePolicy.share(defeatedDex: dex, level: battle.wild.progression.profile.level, isTrainer: battle.gym != nil,
             participants: participants.count, captureHP: captured ? (battle.wild.hp, battle.wild.maxHP) : nil)
+        // HGSS gives base points only for a knockout (`BattleScript_CalcEffortValues` in the faint EXP flow), not a capture.
+        if !captured, let yield = BattleExperienceCatalog.species(dex: dex)?.effortYield {
+            for index in participants { pokemon[index].gainEffort(yield) }
+        }
         guard amount > 0 else { return }
         for index in participants {
             var initialRecipient = pokemon[index]

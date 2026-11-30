@@ -28,6 +28,8 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
     public var learning: MoveLearningState?
     public var ability: GameAbility?
     public var heldItem: String?
+    /// Effort values (base points) in stat order HP, Atk, Def, SpA, SpD, Spe; nil means none yet.
+    public var effortValues: [Int]?
     public var captureBall: InventoryItem?
     var shiny: Bool?
     public var isShiny: Bool { shiny == true }

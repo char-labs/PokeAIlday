@@ -432,7 +432,9 @@ extension PetView {
                             MoveInformation.catalog.first { $0.id == id }?.localizedDescription
                         } ?? item.effectDescription,
                         actionTitle: item.category == .balls ? L10n.t("배틀용") : L10n.t("사용한다"),
-                        canAct: item.category != .balls && (item.category != .items || store.game.battle == nil),
+                        // Held items and berries wait for the hold UI (issue #1); vitamins work outside battle only.
+                        canAct: [.medicine, .pp, .technicalMachines].contains(item.category)
+                            || ([.items, .vitamins].contains(item.category) && store.game.battle == nil),
                         confirmation: isMachinePocket && !showsMachineSamples ? MachineTeachingPanel.bootMessages(item) : [])
                 },
                 money: nil, notice: nil,

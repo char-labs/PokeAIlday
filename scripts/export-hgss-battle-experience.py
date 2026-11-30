@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export original Kanto HGSS experience yields and cumulative growth tables."""
+"""Export original Kanto HGSS experience and effort yields and cumulative growth tables."""
 import argparse
 import csv
 import hashlib
@@ -27,7 +27,10 @@ def main():
         else:
             data[path] = urlopen(f'https://raw.githubusercontent.com/pret/pokeheartgold/{PIN}/{path}').read()
     personal = json.loads(data[SOURCES[0]])['baseStats']
-    species = [dict(dexNumber=dex, baseExperienceYield=personal[dex]['expYield'], growthRate=personal[dex]['growthRate'])
+    # Effort yields in the app's stat order (HP, Atk, Def, SpA, SpD, Spe); personal.json keeps Speed before SpA.
+    effort = ['hp_yield', 'atk_yield', 'def_yield', 'spatk_yield', 'spdef_yield', 'speed_yield']
+    species = [dict(dexNumber=dex, baseExperienceYield=personal[dex]['expYield'], growthRate=personal[dex]['growthRate'],
+                    effortYield=[personal[dex][key] for key in effort])
                for dex in range(1, 152)]
     rates = {entry['growthRate'] for entry in species}
     tables = {}
@@ -37,6 +40,7 @@ def main():
             tables[rate] = [int(row[f'lv{level:03d}']) for level in range(101)]
     assert len(species) == 151 and set(tables) == rates
     assert all(0 < entry['baseExperienceYield'] <= 255 for entry in species)
+    assert all(0 < sum(entry['effortYield']) <= 3 for entry in species)
     assert all(len(table) == 101 and table[1] == 0 and all(table[level + 1] > table[level] for level in range(1, 100))
                for table in tables.values())
     result = dict(sourceRepository=REPOSITORY, sourceCommit=PIN, generation=4,

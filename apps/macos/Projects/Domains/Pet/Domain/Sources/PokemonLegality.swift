@@ -10,20 +10,26 @@ enum PokemonLegality {
     static let historyLimit = 512
     static let nicknameLimit = 10
 
+    /// HGSS limits: 255 per stat, 510 in total (`BattleScript_CalcEffortValues`).
+    static func isLegalEffort(_ evs: [Int]) -> Bool {
+        evs.count == 6 && evs.allSatisfy { (0...GamePokemon.maxEffortPerStat).contains($0) } && evs.reduce(0, +) <= GamePokemon.maxEffortTotal
+    }
+
     static func verified(_ pet: GamePokemon) -> GamePokemon? {
         let profile = pet.progression.profile
         guard LocalGameSaveStore.isLegal(pet), pet.temporaryBattleForm == nil, pet.battleSubstitute == nil,
               let species = KantoSpecies.species(named: pet.name),
               let entry = LocalBattleCatalog.stats.species.first(where: { $0.dexNumber == species.dexNumber }),
               (pet.nickname?.count ?? 0) <= nicknameLimit,
-              pet.heldItem.map({ LocalBattleCatalog.abilityMetadata.itemNames[$0] != nil }) ?? true else { return nil }
+              pet.heldItem.map({ LocalBattleCatalog.abilityMetadata.itemNames[$0] != nil }) ?? true,
+              pet.effortValues.map(isLegalEffort) ?? true else { return nil }
         var result = pet
         result.battleTypes = nil; result.battleSpeciesName = nil; result.battleGender = nil
         if let claimed = pet.serverStats {
             guard claimed.ivs.count == 6, claimed.ivs.allSatisfy({ (0...31).contains($0) }),
                   let nature = LocalBattleCatalog.stats.natures.first(where: { $0.name == claimed.nature }) else { return nil }
             result.serverStats = GamePokemon.ServerStats(catalogVersion: "local-v1", dexNumber: entry.dexNumber, ivs: claimed.ivs,
-                nature: nature.name, values: GamePokemon.localStats(base: entry.baseStats, ivs: claimed.ivs, nature: nature, level: profile.level),
+                nature: nature.name, values: GamePokemon.localStats(base: entry.baseStats, ivs: claimed.ivs, evs: pet.effortValues, nature: nature, level: profile.level),
                 captureRate: entry.captureRate)
             guard result.hp <= result.maxHP else { return nil }
             let slots = LocalBattleCatalog.abilities.species[String(entry.dexNumber)] ?? []

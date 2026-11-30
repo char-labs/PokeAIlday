@@ -108,6 +108,13 @@ extension TrainerGame {
             pokemon[index].moves[slot].pp = min(pokemon[index].moves[slot].maxPP, pokemon[index].moves[slot].pp + amount)
             return true
         }
+        if let stat = item.effortStat {
+            guard battle == nil, let evs = GamePokemon.vitaminEffort(pokemon[index].effortValues, stat: stat), inventory.consume(item) else { return false }
+            pokemon[index].effortValues = evs
+            var random = LocalBattleRandom(state: 1)
+            pokemon[index].refreshLocalStats(random: &random)
+            return true
+        }
         guard pokemon[index].hp > 0 else { return false }
         if let healingAmount = item.healingAmount {
             guard pokemon[index].hp < pokemon[index].maxHP, inventory.consume(item) else { return false }
@@ -127,6 +134,10 @@ extension TrainerGame {
     static func fieldUseMessage(_ item: InventoryItem, before: GamePokemon, after: GamePokemon) -> String {
         let name = PokemonDisplayName.name(of: after)
         if item.ppRestoreAmount != nil { return L10n.t("PP가 회복되었다.") }
+        if let stat = item.effortStat {
+            let names = ["HP", L10n.t("공격"), L10n.t("방어"), L10n.t("특수공격"), L10n.t("특수방어"), L10n.t("스피드")]
+            return L10n.t("{pokemon}의 {stat} 기초 포인트가 올랐다!", ["pokemon": name, "stat": names[stat]])
+        }
         if before.hp == 0 { return L10n.t("{pokemon|은/는} 기력을 회복했다.", ["pokemon": name]) }
         if after.hp != before.hp {
             return L10n.t("{pokemon}의 HP가 {amount} 회복되었다.", ["pokemon": name, "amount": "\(after.hp - before.hp)"])

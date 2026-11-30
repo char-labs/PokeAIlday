@@ -187,6 +187,19 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         }
     }
 
+    /// Vitamin stat in the app's order (HP, Atk, Def, SpA, SpD, Spe); `UseItemOnPokemon` adds 10 base points.
+    public var effortStat: Int? {
+        switch self {
+        case .hpUp: 0
+        case .protein: 1
+        case .iron: 2
+        case .calcium: 3
+        case .zinc: 4
+        case .carbos: 5
+        default: nil
+        }
+    }
+
     public var healingAmount: Int? {
         switch self {
         case .potion: 20

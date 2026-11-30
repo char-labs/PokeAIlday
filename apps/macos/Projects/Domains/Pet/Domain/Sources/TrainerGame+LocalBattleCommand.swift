@@ -272,7 +272,7 @@ extension TrainerGame {
             guard canShop else { return }
             if !purchase(value, quantity: quantity) { message = L10n.t("잔액이 부족하거나 아직 구입할 수 없는 도구입니다.") }
         case let .useItem(value, pokemonID, moveSlot):
-            guard value.bagPocket == .medicine,
+            guard [.medicine, .pp].contains(value.category) || value.category == .vitamins && battle == nil,
                   let index = pokemon.firstIndex(where: { $0.id == (pokemonID ?? activeID) }),
                   battle?.awaitsPlayerSwitch != true,
                   pokemon[index].localRecoveryReason(value, moveSlot: moveSlot) == nil,

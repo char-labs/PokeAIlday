@@ -34,6 +34,7 @@ public enum RecoveryReason {
         case "NO_MATCHING_STATUS": L10n.t("치료할 수 있는 상태이상이 없습니다")
         case "FULL_PP": L10n.t("이 기술의 PP가 가득 차 있습니다")
         case "MAX_PP_UPS": L10n.t("이미 최대 3회 강화했습니다")
+        case "MAX_EFFORT": L10n.t("기초 포인트를 더 올릴 수 없습니다")
         case "NOT_IN_BATTLE": L10n.t("배틀 중에는 사용할 수 없습니다")
         case "NO_ELIGIBLE_MOVE": L10n.t("사용할 수 있는 기술이 없습니다")
         case "INVALID_MOVE": L10n.t("기술을 다시 선택해 주세요")
@@ -51,7 +52,8 @@ public extension RecoveryItemOptions {
                 let reason = !stock ? "NO_STOCK" : game.battle?.awaitsPlayerSwitch == true ? "MUST_SWITCH" : item == .ppUp && game.battle != nil ? "NOT_IN_BATTLE" : pet.localRecoveryReason(item, moveSlot: slot)
                 return RecoveryMoveOption(slot: slot, name: MoveDisplayName.name(for: move), pp: move.pp, maxPP: move.maxPP, canUse: reason == nil, reason: reason)
             }
-            let reason = !stock ? "NO_STOCK" : game.battle?.awaitsPlayerSwitch == true ? "MUST_SWITCH" : item.category == .pp ? (moves.contains { $0.canUse } ? nil : "NO_ELIGIBLE_MOVE") : pet.localRecoveryReason(item)
+            let reason = !stock ? "NO_STOCK" : game.battle?.awaitsPlayerSwitch == true ? "MUST_SWITCH"
+                : item.category == .vitamins && game.battle != nil ? "NOT_IN_BATTLE" : item.category == .pp ? (moves.contains { $0.canUse } ? nil : "NO_ELIGIBLE_MOVE") : pet.localRecoveryReason(item)
             return RecoveryTargetOption(pokemonId: pet.id, canUse: reason == nil, reason: reason, moves: item.category == .pp ? moves : [])
         })
     }
