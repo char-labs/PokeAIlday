@@ -17,6 +17,7 @@ from pathlib import Path
 
 from ndspy import color
 from ndspy.texture import NSBTX
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "private-assets/apps/macos/Projects/App/Resources/HGSSLoungeArtwork"
@@ -363,13 +364,31 @@ OPENINGS = [("battle-tower", 30, 13, 15, 29), ("pokemon-center", 0, 15, 17, 1),
 STAFF_TILES = {"battle-tower": {(11, 5), (15, 5), (19, 5)}}
 # Props left out (room tiles): the lobby chair where the right booth stands.
 DROPPED_PROPS = {"battle-tower": {(22, 11)}}
-# Collision tiles opened again (room tiles): what the dropped chair blocked north of the right booth.
-OPENED_TILES = {"battle-tower": {(22, 9), (22, 10)}}
+# Collision tiles opened again (room tiles): what the dropped chair blocked north of and behind the right booth.
+# The floor rows 16–17 in front of the flattened south-west corner open too: they show now.
+OPENED_TILES = {"battle-tower": {(22, 9), (22, 10), (22, 11)} | {(x, z) for x in range(1, 9) for z in (16, 17)}}
+# Flattened corners (room column, room row): west of the column and south of the row the room's black block loses
+# its walls and its black top drops to the floor. The Tower lobby's south-west block stands 62 units high; from this
+# camera its top hid the walkable row 15 in front of it. Flat, it still hides the elevator shafts below the floor.
+FLATTENED = {"battle-tower": (9, 18)}
 # Pokéathlon Dome 1F shop booths (D49R0101) set into the Frontier lobby on both sides of its emblem
-# (docs/specs/2026-11-30-lounge-pokeathlon-booths.md): dome top-left tile -> 1F top-left tile, 6×4 tiles each, back
-# wall, inside, counter. The lobby floor stays under them; every booth tile is closed.
-BOOTHS = [((8, 6), (8, 13)), ((33, 6), (17, 13))]
-BOOTH_SIZE = (6, 4)
+# (docs/specs/2026-11-30-lounge-pokeathlon-booths.md): dome top-left tile -> 1F top-left tile, 6×3 tiles each
+# (inside, clerk row, counter); the dome's back wall row stays out. The lobby floor stays under them; every booth
+# tile is closed.
+BOOTHS = [((8, 7), (8, 14)), ((33, 7), (17, 14))]
+BOOTH_SIZE = (6, 3)
+# Above the booth counter's top only the screen (p_room_movei*) stays, lowered to stand on it: hung at its dome
+# height it hid three lobby rows behind the booth. The lobby tiles right behind the booth that it still covers close.
+COUNTER_TOP = 14
+# The screen's sprite layer (p_room_movei2, 64×64) holds follower frames drawn mirrored, faded and on a shadow:
+# (Johto starter on it, Kanto starter drawn in its place, frame, frame origin in the texture, rows lower). Charmander
+# is one row taller than Cyndaquil and sits one row lower to stay inside its quad's band.
+SCREEN_SWAPS = [("cyndaquil", "charmander", "tsure_poke.14", (12, -15), 1),
+                ("totodile", "squirtle", "tsure_poke.14", (26, 7), 0),
+                ("chikorita", "bulbasaur", "tsure_poke.13", (-6, 30), 0)]
+SCREEN_SHADOW = (165, 148, 140)
+# How far the Kanto frames take the layer's fade: the full fade left Charmander's orange in the peach track.
+SCREEN_FADE = 0.7
 # Tile behaviours (constants/metatile_behavior.h): 0x65 is a doormat left by pressing south (WARP_ENTRANCE_SOUTH),
 # 0x6A is the stair warp.
 EXIT, STAIRS = 0x65, 0x6A
@@ -534,6 +553,15 @@ def shape_room(room, model, props):
     _, _, columns, _ = ROOMS[room]
     keep = lambda groups: [(key, [t for t in tris if 0 <= tile_of(centroid(t))[0] < columns]) for key, tris in groups]
     walls_and_floor, shaped = keep(model), keep(props)
+    if room in FLATTENED:
+        col, row = FLATTENED[room]
+        floor_y = min(v[0][1] for _, tris in walls_and_floor for t in tris for v in t if v[0][1] > -3)
+
+        def flatten(key, t):
+            if max(v[0][0] for v in t) > col * 16 - 256 or min(v[0][2] for v in t) < row * 16 - 256:
+                return [t]
+            return [[((p[0], floor_y, p[2]), *rest) for p, *rest in t]] if str(key).startswith("None|") else []
+        walls_and_floor = [(key, [piece for t in tris for piece in flatten(key, t)]) for key, tris in walls_and_floor]
     for _, col, first, last, _ in (o for o in OPENINGS if o[0] == room):
         # Wall faces sit on the opening column's edges and the wall top spans the tile beyond it. The wall
         # south of the opening goes too: from this camera its tall end face would hide the passage floor.
@@ -575,23 +603,83 @@ def shape_room(room, model, props):
 def booth_groups(groups, x0, z0):
     """The dome's groups cut to one booth box (dome tiles x0…, z0…, BOOTH_SIZE) in block units, without its
     floor and the potted palms beside it, which the box would halve: the faces on the box edges stay, so the
-    booth stands on its own."""
+    booth stands on its own. Above the counter only the screen stays, lowered onto the counter top."""
     lo_x, hi_x = x0 * 16 - 256, (x0 + BOOTH_SIZE[0]) * 16 - 256
     lo_z, hi_z = z0 * 16 - 256, (z0 + BOOTH_SIZE[1]) * 16 - 256
     planes = [lambda v: v[0][0] - lo_x, lambda v: hi_x - v[0][0], lambda v: v[0][2] - lo_z, lambda v: hi_z - v[0][2]]
+    inside = lambda p: lo_x <= p[0] <= hi_x and lo_z <= p[2] <= hi_z
+    drop = min(v[0][1] for key, tris in groups if "movei" in str(key) for tri in tris for v in tri
+               if inside(v[0])) - COUNTER_TOP
     out = []
     for key, tris in groups:
         kept = []
+        screen = "movei" in str(key)
         for tri in tris if "plant" not in str(key) else []:
-            if all(v[0][1] < 0.5 for v in tri):
+            if all(v[0][1] < 0.5 for v in tri) or not screen and max(v[0][1] for v in tri) > COUNTER_TOP + 0.5:
                 continue
-            poly = list(tri)
+            poly = [((p[0], p[1] - drop, p[2]), uv, c) for p, uv, c in tri] if screen else list(tri)
             for keep in planes:
                 poly = clip(poly, keep) if len(poly) >= 3 else poly
             kept += [t for t in ([poly[0], poly[k], poly[k + 1]] for k in range(1, len(poly) - 1)) if area(t) > 1e-6]
         out.append((key, kept))
     assert any(tris for _, tris in out), f"no dome geometry in the booth at ({x0}, {z0})"
     return out
+
+
+def kanto_screen(art, manifest, key, texture_dir, texture_files):
+    """The key of the booth screen's sprite layer redrawn with the Kanto starters (SCREEN_SWAPS): each Johto frame
+    is checked against the layer, cleared over its shadow, and the Kanto frame is drawn in the same place with
+    SCREEN_FADE of the per-channel fade the layer gives the Johto one (least squares, RGB555). The Johto layer is
+    not shipped."""
+    info = materials_info[key]
+    image = Image.open(texture_dir / info["texture"]).convert("RGBA")
+    layer, out = image.load(), image.copy()
+    drawn = out.load()
+
+    def frame(mon, name):
+        btx = NSBTX((art / manifest["boothScreen"]["followers"][mon]).read_bytes())
+        palette = dict(btx.palettes)["tsure_poke0"]  # tsure_poke1 is the shiny palette.
+        palette.colors = [color.pack(*entry) for entry in palette.colors]
+        return dict(btx.textures)[name].renderAsImage(palette).convert("RGBA").transpose(Image.FLIP_LEFT_RIGHT).load()
+
+    def opaque(x, y):
+        return 0 <= x < 64 and 0 <= y < 64 and layer[x, y][3] and layer[x, y][:3] != SCREEN_SHADOW
+
+    for johto, kanto, name, (fx, fy), lower in SCREEN_SWAPS:
+        old = frame(johto, name)
+        cells = [(x, y) for x in range(32) for y in range(32) if old[x, y][3]]
+        pairs = [(old[x, y][:3], layer[fx + x, fy + y][:3]) for x, y in cells if opaque(fx + x, fy + y)]
+        assert len(pairs) >= 0.95 * len(cells), f"{johto} is not on the screen at ({fx}, {fy})"
+        fit = []
+        for ch in range(3):
+            xs, ys = [a[ch] for a, _ in pairs], [b[ch] for _, b in pairs]
+            mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+            slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)
+            fit.append((slope, my - slope * mx))
+        rows = sorted({fy + y for _, y in cells})
+        for x, y in cells:
+            if opaque(fx + x, fy + y):
+                drawn[fx + x, fy + y] = (0, 0, 0, 0)
+        # The shadow ellipse under the cleared frame: each row spans its outermost shadow texels.
+        for y in rows:
+            xs = [x for x in range(fx, fx + 32) if 0 <= x < 64 and layer[x, y][3] and layer[x, y][:3] == SCREEN_SHADOW]
+            for x in range(min(xs), max(xs) + 1) if xs else []:
+                if layer[x, y][3] and not drawn[x, y][3]:
+                    drawn[x, y] = SCREEN_SHADOW + (255,)
+        new = frame(kanto, name)
+        for x in range(32):
+            for y in range(32):
+                if new[x, y][3]:
+                    assert 0 <= fx + x < 64 and 0 <= fy + y + lower < 64, f"{kanto} leaves the screen layer"
+                    rgb = (max(0, min(31, round((new[x, y][ch] + SCREEN_FADE * (a * new[x, y][ch] + b - new[x, y][ch])) * 31 / 255))) for ch, (a, b) in enumerate(fit))
+                    drawn[fx + x, fy + y + lower] = tuple(int(c * 255 / 31 + 0.5) for c in rgb) + (255,)
+    name = f"lounge-p_room_movei2-kanto-{hashlib.sha256(out.tobytes()).hexdigest()[:12]}.png"
+    out.save(texture_dir / name)
+    texture_files.add(name)
+    (texture_dir / info["texture"]).unlink()
+    texture_files.discard(info["texture"])
+    materials_info[key.replace(info["texture"], name, 1)] = dict(info, texture=name)
+    return key.replace(info["texture"], name, 1)
 
 
 def append_meshes(meshes, materials, groups, shift):
@@ -629,11 +717,8 @@ def main():
     scenes.mkdir(parents=True, exist_ok=True)
     for old in scenes.glob("lounge-*"):
         old.unlink()
-    # The D32 bystanders stay with the export; only BFSW2 is used, as the Tower lobby's BP clerks.
-    bystanders = set(manifest["plaza"]["sprites"].values()) - {"bp-clerk"}
+    # Every actor sheet ships: the D32 bystanders are the Lounge's guests, BFSW2 the Tower lobby's BP clerks.
     for role, actor in manifest["actors"].items():
-        if role in bystanders:
-            continue
         (scenes / f"lounge-actor-{role}.png").write_bytes((args.art / actor["sheet"]).read_bytes())
     texture_files = set()
     layout = dict(source="scripts/convert-hgss-lounge-scenes.py", tileSize=16, floors={})
@@ -671,15 +756,21 @@ def main():
             append_meshes(meshes, materials, shaped, shift)
         if floor == "1F":
             model, props = room_groups(args.art, manifest, "pokeathlon-dome", light, scenes, texture_files)
+            screen, = {key for key, _ in model + props if "p_room_movei2" in str(key)}
+            kanto = kanto_screen(args.art, manifest, screen, scenes, texture_files)
+            dome = [(kanto if key == screen else key, tris) for key, tris in model + props]
             for (dx, dz), (bx, bz) in BOOTHS:
-                append_meshes(meshes, materials, booth_groups(model + props, dx, dz),
-                              (256 + 16 * (bx - dx), 0, 256 + 16 * (bz - dz)))
+                groups = booth_groups(dome, dx, dz)
+                append_meshes(meshes, materials, groups, (256 + 16 * (bx - dx), 0, 256 + 16 * (bz - dz)))
                 walk -= {(bx + i, bz + j) for i in range(BOOTH_SIZE[0]) for j in range(BOOTH_SIZE[1])}
+                xs = [v[0][0] for key, tris in groups if "movei" in str(key) for tri in tris for v in tri]
+                walk -= {(bx + i, bz - 1) for i in range(BOOTH_SIZE[0]) if min(xs) <= (dx + i) * 16 - 248 <= max(xs)}
         # Ground height per tile in world units; the player's feet follow it.
         rows, ground = grid(walk, stairs, heights, mats)
         layout["floors"][floor] = dict(rooms=placed, rows=rows, heights=ground)
         write_scene(scenes, floor, meshes, materials)
     exit_arrow(args.art / manifest["exitArrow"]["model"], scenes)
+    shadow(args.art / manifest["shadow"]["model"], scenes)
     (scenes / "lounge-layout.json").write_text(json.dumps(layout, indent=1) + "\n")
 
 
@@ -693,6 +784,26 @@ def exit_arrow(model, scenes):
     ((_, texture),), ((_, palette),) = btx.textures, btx.palettes
     palette.colors = [color.pack(*entry) for entry in palette.colors]
     texture.renderAsImage(palette).save(scenes / "lounge-exit-arrow.png")
+
+
+def shadow(model, scenes):
+    """kage's 16×16 quad as the app draws it: the texture repeats and the quad's v runs 2.5625…18.5 north to south,
+    so the image starts at texel row 2; the app sets the time-of-day alpha (ov01_02208EB4) itself."""
+    data = model.read_bytes()
+    tex0 = struct.unpack_from("<I", data, 0x14)[0]
+    block = data[tex0:tex0 + struct.unpack_from("<I", data, tex0 + 4)[0]]
+    btx = NSBTX(b"BTX0" + struct.pack("<HHIHHI", 0xFEFF, 1, 0x14 + len(block), 0x10, 1, 0x14) + block)
+    ((_, texture),), ((_, palette),) = btx.textures, btx.palettes
+    assert (texture.width, texture.height, texture.format) == (16, 16, 2)  # 2 bits a texel, colour 0 clear
+    texels = [(byte >> shift) & 3 for byte in texture.data1 for shift in (0, 2, 4, 6)]
+    image = Image.new("RGBA", (16, 16))
+    for y in range(16):
+        for x in range(16):
+            index = texels[(y + 2) % 16 * 16 + x]
+            r, g, b, _ = palette.colors[index]
+            image.putpixel((x, y), (r * 255 // 31, g * 255 // 31, b * 255 // 31, 255 if index else 0))
+    assert image.getbbox() == (1, 2, 15, 11)  # The 14×9 ellipse.
+    image.save(scenes / "lounge-field-shadow.png")
 
 
 def write_scene(scenes, floor, meshes, materials):

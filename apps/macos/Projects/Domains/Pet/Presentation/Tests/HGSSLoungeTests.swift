@@ -67,10 +67,107 @@ struct HGSSLoungeTests {
         // Every floor tile is reachable from the entrance: nothing walkable is cut off or outside.
         let rows = try #require(layout.floors["1F"]?.rows)
         for (z, row) in rows.enumerated() {
-            for (x, cell) in row.enumerated() where cell == "." {
+            for x in 0..<row.count where layout.isFloor(.first, .init(x: x, z: z)) {
                 #expect(LoungeWalker.route(from: LoungePlace.entrance.tile, to: .init(x: x, z: z), floor: .first, layout: layout) != nil)
             }
         }
+    }
+
+    @Test func guidesAreReachableAndBlockTheirOwnTile() throws {
+        let layout = try layout()
+        #expect(Set(LoungeWanderer.all.map(\.guide)) == Set(LoungeGuide.allCases))
+        for home in LoungeWanderer.all {
+            let start: LoungePlace = home.floor == .first ? .entrance : .arrival(from: .first)
+            var walker = LoungeWalker(place: start)
+            // A click walks up to the guide, who waits there, and talks once.
+            _ = walker.walk(to: home.home, layout: layout)
+            let events = settle(&walker, layout)
+            let guide = try #require(walker.guides.first { $0.guide == home.guide })
+            #expect(guide.tile == home.home)
+            #expect(walker.place.tile.moved(walker.place.facing) == home.home)
+            #expect(events == [.use(guide.spot(talkedFrom: walker.place))])
+            #expect(walker.facingSpot?.service == .guide(home.guide))
+            for side in LoungeFacing.allCases {
+                let adjacent = home.home.moved(side)
+                guard layout.isFloor(home.floor, adjacent) else { continue }
+                var neighbor = LoungeWalker(place: .init(floor: home.floor, tile: adjacent, facing: side.opposite))
+                neighbor.press(side.opposite, layout: layout)
+                #expect(neighbor.place.tile == adjacent && neighbor.facingSpot?.service == .guide(home.guide))
+            }
+            #expect(!home.guide.pages.isEmpty)
+        }
+    }
+
+    @Test func guestsKeepTheirRangesClearOfCountersStairsAndEachOther() throws {
+        let layout = try layout()
+        let stands = LoungeSpot.all.map { ($0.floor, $0.stand) } + [(LoungeFloor.basement, LoungePlace.arrival(from: .first).tile),
+                                                                     (.first, LoungePlace.arrival(from: .basement).tile)]
+        func range(_ guest: LoungeWanderer) -> Set<LoungeTile> {
+            Set((-1...1).flatMap { dx in (-1...1).map { dz in LoungeTile(x: guest.home.x + dx, z: guest.home.z + dz) } })
+        }
+        for guest in LoungeWanderer.all {
+            #expect(layout.isFloor(guest.floor, guest.home) && !layout.isMat(guest.floor, guest.home))
+            for tile in range(guest) {
+                #expect(!layout.isStairs(guest.floor, tile) && !layout.isMat(guest.floor, tile), "\(guest.guide) \(tile)")
+                #expect(!stands.contains { $0.0 == guest.floor && $0.1 == tile }, "\(guest.guide) \(tile)")
+            }
+            for other in LoungeWanderer.all where other.guide != guest.guide && other.floor == guest.floor {
+                #expect(range(guest).isDisjoint(with: range(other)), "\(guest.guide) \(other.guide)")
+            }
+        }
+        // Each facility has more than one guest.
+        #expect(LoungeWanderer.all.count == 11 && Set(LoungeWanderer.all.map(\.sheet)).count == 11)
+    }
+
+    /// HGSS type-3 walkers (MV_RND): a wait of 16, 32, 48 or 64 frames, a turn, then an 8-frame step unless it would
+    /// leave the start tile's range of 1 or enter a taken tile.
+    @Test func guidesWanderWithinOneTileOfTheirStartLikeHGSS() throws {
+        let layout = try layout()
+        // Parked inside a Center guest's range, so that guest has to keep off the player's tile.
+        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 37, z: 16), facing: .up), seed: 7)
+        var moved = Set<LoungeGuide>()
+        var stepFrames: [LoungeGuide: Int] = [:]
+        for _ in 0..<3_600 {
+            let before = walker.guides
+            _ = walker.advance(layout: layout)
+            for (old, guide) in zip(before, walker.guides) {
+                #expect(abs(guide.tile.x - guide.home.x) <= 1 && abs(guide.tile.z - guide.home.z) <= 1)
+                #expect(layout.isFloor(guide.floor, guide.tile) && !layout.isMat(guide.floor, guide.tile))
+                #expect(!(guide.floor == walker.place.floor && guide.tile == walker.place.tile))
+                #expect(walker.guides.filter { $0.floor == guide.floor && $0.tile == guide.tile }.count == 1)
+                if guide.tile != guide.home { moved.insert(guide.guide) }
+                if guide.isWalking { stepFrames[guide.guide, default: 0] += 1 }
+                if old.isWalking, !guide.isWalking {
+                    #expect(stepFrames[guide.guide] == LoungeWanderer.framesPerStep)
+                    #expect(LoungeWanderer.waits.contains(guide.wait))
+                    stepFrames[guide.guide] = 0
+                }
+            }
+        }
+        #expect(LoungeWanderer.framesPerStep == 8 && LoungeWanderer.waits == [16, 32, 48, 64])
+        #expect(moved == Set(LoungeGuide.allCases))
+    }
+
+    @Test func aGuideThatStepsIntoTheRouteIsWalkedAround() throws {
+        let layout = try layout()
+        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 33, z: 16), facing: .right))
+        let center = try #require(walker.guides.firstIndex { $0.guide == .centerStroll })
+        for index in walker.guides.indices { walker.guides[index].wait = .max }
+        walker.guides[center].tile = .init(x: 36, z: 15)
+        _ = walker.walk(to: .init(x: 38, z: 16), layout: layout)
+        _ = walker.advance(layout: layout)
+        walker.guides[center].tile = .init(x: 36, z: 16) // Now on the planned row.
+        _ = settle(&walker, layout)
+        #expect(walker.place.tile == LoungeTile(x: 38, z: 16))
+    }
+
+    @Test func aGuideTurnsToThePlayerWhoTalksToIt() throws {
+        let home = try #require(LoungeWanderer.all.first { $0.guide == .martSleep })
+        var walker = LoungeWalker(place: .init(floor: home.floor, tile: home.home.moved(.left), facing: .right))
+        for index in walker.guides.indices { walker.guides[index].wait = .max }
+        let spot = try #require(walker.facingSpot)
+        walker.turnGuide(toward: spot)
+        #expect(walker.guides.first { $0.guide == .martSleep }?.facing == .left)
     }
 
     @Test func theCenterStairsLeadToB1FAndBack() throws {
@@ -161,6 +258,7 @@ struct HGSSLoungeTests {
         let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
         let layout = renderer.layout
         var walker = LoungeWalker(place: inside)
+        for index in walker.guides.indices { walker.guides[index].wait = .max } // Only the arrow changes between frames.
         walker.press(.down, layout: layout)
         #expect(walker.exitArrow(layout: layout) == nil) // Not mid-step.
         _ = settle(&walker, layout)
@@ -219,13 +317,114 @@ struct HGSSLoungeTests {
         }
     }
 
+    /// Pixels of the player's sprite that show at this place: the frames facing up and down differ only there.
+    private func visiblePlayerPixels(_ renderer: HGSSLoungeRenderer, at place: LoungePlace) throws -> Int {
+        var up = LoungeWalker(place: .init(floor: place.floor, tile: place.tile, facing: .up)), down = up
+        up.guides = []; down.guides = []
+        down.place.facing = .down
+        let a = try pixels(try #require(renderer.render(up, sheet: "lounge-actor-hero")))
+        let b = try pixels(try #require(renderer.render(down, sheet: "lounge-actor-hero")))
+        return stride(from: 0, to: a.count, by: 4).filter { a[$0] != b[$0] || a[$0 + 1] != b[$0 + 1] || a[$0 + 2] != b[$0 + 2] }.count
+    }
+
+    /// The booths' tall back (the dome's back wall, the dark panels beside the screen and the screen hung at its dome
+    /// height) hid the lobby rows behind them, so the walk from the west side past the TV to the east side vanished
+    /// there. No lobby floor tile may hide the player completely.
+    @Test func noFrontierLobbyTileHidesThePlayer() throws {
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        let rows = try #require(renderer.layout.floors["1F"]?.rows)
+        for z in rows.indices {
+            for x in 0..<31 where renderer.layout.isFloor(.first, .init(x: x, z: z)) {
+                let place = LoungePlace(floor: .first, tile: .init(x: x, z: z), facing: .up)
+                #expect(try visiblePlayerPixels(renderer, at: place) > 0, "(\(x), \(z))")
+            }
+        }
+    }
+
+    /// By keyboard from the west side under the TV along the row behind both booths to the east side, with the
+    /// Frontier guests in place: every step is taken and the player stays in sight.
+    @Test func theWestSideWalksBehindTheBoothsToTheEastSideInSight() throws {
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        let layout = renderer.layout
+        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 5, z: 12), facing: .right))
+        for index in walker.guides.indices { walker.guides[index].wait = .max }
+        for x in 6...23 {
+            walker.press(.right, layout: layout)
+            _ = settle(&walker, layout)
+            #expect(walker.place.tile == LoungeTile(x: x, z: 12))
+            #expect(try visiblePlayerPixels(renderer, at: walker.place) > 0, "(\(x), 12)")
+        }
+    }
+
+    /// South-west of the left booth the lobby ended in a block 62 units high. From this camera its black top hid the
+    /// walkable row in front of it, so the walk from the booth's south side to the west side showed only the player's
+    /// head (user report 2026-11-30). Along that row and the two opened below it the player shows as on open floor.
+    @Test func theRowSouthOfTheLeftBoothShowsThePlayersFeet() throws {
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        let layout = renderer.layout
+        // On open floor in front of the emblem the player's rows give the box; its lower half holds legs and feet.
+        let rows = try playerRows(renderer, at: .init(floor: .first, tile: .init(x: 15, z: 18), facing: .up))
+        let drawn = try #require(rows.indices.first { rows[$0] > 0 })..<(try #require(rows.indices.last { rows[$0] > 0 }) + 1)
+        let feet = (drawn.lowerBound + drawn.upperBound) / 2..<drawn.upperBound
+        let open = rows[feet].reduce(0, +)
+        #expect(open > 20)
+        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 9, z: 17), facing: .left))
+        for index in walker.guides.indices { walker.guides[index].wait = .max }
+        for x in stride(from: 8, through: 1, by: -1) {
+            walker.press(.left, layout: layout)
+            _ = settle(&walker, layout)
+            #expect(walker.place.tile == LoungeTile(x: x, z: 17))
+            #expect(try playerRows(renderer, at: walker.place)[feet].reduce(0, +) * 4 >= open * 3, "(\(x), 17)")
+        }
+        // The two floor rows the block fronted are open: they show now.
+        for z in 18...19 {
+            walker.press(.down, layout: layout)
+            _ = settle(&walker, layout)
+            #expect(walker.place.tile == LoungeTile(x: 1, z: z))
+            #expect(try playerRows(renderer, at: walker.place)[feet].reduce(0, +) * 4 >= open * 3, "(1, \(z))")
+        }
+    }
+
+    /// Per frame row, the pixels where the player facing up and facing down differ. The camera follows the player, so
+    /// on flat tiles the player covers the same rows.
+    private func playerRows(_ renderer: HGSSLoungeRenderer, at place: LoungePlace) throws -> [Int] {
+        var up = LoungeWalker(place: .init(floor: place.floor, tile: place.tile, facing: .up)), down = up
+        up.guides = []; down.guides = []
+        down.place.facing = .down
+        let a = try pixels(try #require(renderer.render(up, sheet: "lounge-actor-hero")))
+        let b = try pixels(try #require(renderer.render(down, sheet: "lounge-actor-hero")))
+        return (0..<192).map { y in
+            (0..<256).filter { x in
+                let i = (y * 256 + x) * 4
+                return a[i] != b[i] || a[i + 1] != b[i + 1] || a[i + 2] != b[i + 2]
+            }.count
+        }
+    }
+
+    /// The Frontier lobby for review: from the west side, the TV on the north wall, the emblem and the east side.
+    @Test func theFrontierLobbyRendersForReview() throws {
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
+        let directory = AuditOutput.directory(root: root)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        for tile in [LoungeTile(x: 4, z: 16), .init(x: 9, z: 18), .init(x: 5, z: 19), .init(x: 7, z: 12), .init(x: 15, z: 14), .init(x: 15, z: 10), .init(x: 24, z: 15), .init(x: 10, z: 12), .init(x: 10, z: 10)] {
+            let image = try #require(renderer.render(LoungeWalker(place: .init(floor: .first, tile: tile, facing: .up)),
+                                                     sheet: "lounge-actor-hero"))
+            let rep = try #require(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
+            try rep.representation(using: .png, properties: [:])?
+                .write(to: directory.appendingPathComponent("lounge-frontier-lobby-\(tile.x)-\(tile.z).png"))
+        }
+    }
+
     @Test func clickingStaffWalksAroundTheCounterAndUsesItOnce() throws {
         let layout = try layout()
         var walker = LoungeWalker(place: .entrance)
-        let clerk = try #require(LoungeSpot.all.first { $0.service == .shop })
+        // From the Center the stand below the counter is the nearer one (spec 2026-11-30-lounge-frontier-mart-additions).
+        let clerk = try #require(LoungeSpot.all.first { $0.service == .shop && $0.facing == .up })
         #expect(walker.walk(to: clerk.target, layout: layout) == nil)
         #expect(settle(&walker, layout) == [.use(clerk)])
-        #expect(walker.place == LoungePlace(floor: .first, tile: clerk.stand, facing: .left))
+        #expect(walker.place == LoungePlace(floor: .first, tile: clerk.stand, facing: .up))
         #expect(walker.facingSpot == clerk)
         // Clicking it again from its stand tile uses it at once.
         #expect(walker.walk(to: clerk.target, layout: layout) == .use(clerk))
@@ -258,6 +457,7 @@ struct HGSSLoungeTests {
     func theCameraFollowsEveryFrameAcrossTheSeams(_ name: String, _ start: LoungeTile, _ endX: Int) throws {
         let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
         var walker = LoungeWalker(place: .init(floor: .first, tile: start, facing: .right))
+        for index in walker.guides.indices { walker.guides[index].wait = .max } // Only the camera moves the room.
         _ = walker.walk(to: .init(x: endX, z: start.z), layout: renderer.layout)
         var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
@@ -281,6 +481,33 @@ struct HGSSLoungeTests {
         #expect(walker.place.tile == LoungeTile(x: endX, z: start.z))
         #expect(shifts.count == (endX - start.x) * LoungeWalker.framesPerStep)
         #expect(shifts.allSatisfy { $0 == 1 }, "per-frame scroll: \(shifts)")
+    }
+
+    @Test func fieldObjectsCastTheHGSSShadowForTheHour() throws {
+        #expect(HGSSLoungeRenderer.shadowLook(hour: 3) == (2 / 31, 0.875, 0.875))
+        #expect(HGSSLoungeRenderer.shadowLook(hour: 4) == (7 / 31, 1, 1))
+        #expect(HGSSLoungeRenderer.shadowLook(hour: 12) == (9 / 31, 1.25, 1.25))
+        #expect(HGSSLoungeRenderer.shadowLook(hour: 17) == (9 / 31, 1.25, 1))
+        #expect(HGSSLoungeRenderer.shadowLook(hour: 23) == (4 / 31, 1.125, 1))
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 37, z: 15), facing: .down))
+        for index in walker.guides.indices { walker.guides[index].wait = .max }
+        renderer.hour = 12
+        let day = try pixels(try #require(renderer.render(walker, sheet: "lounge-actor-hero")))
+        renderer.hour = 2
+        let late = try pixels(try #require(renderer.render(walker, sheet: "lounge-actor-hero")))
+        // Only shadows change with the hour, and they darken the floor under the player at the centre of the frame.
+        let changed = stride(from: 0, to: day.count, by: 4).filter { day[$0] != late[$0] }.map { ($0 / 4 % 256, $0 / 4 / 256) }
+        #expect(changed.contains { abs($0.0 - 128) <= 8 && abs($0.1 - 96) <= 16 })
+        #expect(changed.allSatisfy { day[($0.1 * 256 + $0.0) * 4] < late[($0.1 * 256 + $0.0) * 4] })
+        var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
+        let directory = AuditOutput.directory(root: root)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        renderer.hour = 12
+        let image = try #require(renderer.render(walker, sheet: "lounge-actor-hero"))
+        let rep = try #require(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
+        try #require(rep.representation(using: .png, properties: [:])).write(to: directory.appendingPathComponent("lounge-shadow-day.png"))
     }
 
     /// RGBA bytes of a 256×192 frame.
@@ -307,6 +534,52 @@ struct HGSSLoungeTests {
             if error < best.error { best = (shift, error) }
         }
         return best.shift
+    }
+
+    @Test(arguments: LoungeGuide.allCases)
+    func guideConversationReturnsControlAfterItsLastPage(_ guide: LoungeGuide) throws {
+        let home = try #require(LoungeWanderer.all.first { $0.guide == guide })
+        let spot = LoungeSpot(floor: home.floor, target: home.home, stand: home.home.moved(.down), facing: .up,
+                              service: .guide(guide), sheet: home.sheet, staffFacing: .down)
+        var walker = LoungeWalker(place: .init(floor: spot.floor, tile: spot.stand, facing: spot.facing))
+        for index in walker.guides.indices { walker.guides[index].wait = .max } // Keep the guide where it is.
+        let view = HGSSLoungeView(walker: Binding(get: { walker }, set: { walker = $0 }),
+            playerSheet: "lounge-actor-hero", playerName: "골드", healProgress: { 1 },
+            onHeal: { Issue.record("Unexpected heal"); return .notReady },
+            onUse: { _ in Issue.record("Unexpected service") }, onLeave: { Issue.record("Unexpected exit") })
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: HGSS.Metrics.canvas),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: view.environment(\.hgssAssetBundle, bundle))
+        defer { window.close() }
+        window.contentView?.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        func press(_ code: UInt16) throws {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
+                isARepeat: false, keyCode: code))
+            #expect(GameKeyboardRouter.shared.route(event, in: window))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        try press(36)
+        let content = try #require(window.contentView)
+        content.layoutSubtreeIfNeeded()
+        let rep = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+        content.cacheDisplay(in: content.bounds, to: rep)
+        var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
+        let directory = AuditOutput.directory(root: root)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try #require(rep.representation(using: .png, properties: [:])).write(to: directory.appendingPathComponent("lounge-guide-\(guide).png"))
+        try press(53) // Leave early, then start the same conversation again.
+        try press(36)
+        for _ in guide.pages {
+            try press(123)
+            #expect(walker.place.tile == spot.stand && walker.place.facing == spot.facing)
+            try press(36)
+        }
+        try press(123)
+        #expect(walker.place.facing == .left)
     }
 
     /// The nurse by keyboard: every Enter moves the talk one page, arrows during it do not walk, NO heals nothing,
@@ -405,7 +678,8 @@ struct HGSSLoungeTests {
     /// screen centre spans 8 px either side horizontally and about 6 px (8·sin 50°) vertically.
     @Test func aClickMapsToTheTileDrawnUnderIt() throws {
         let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
-        let walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 42, z: 15), facing: .down))
+        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 42, z: 15), facing: .down))
+        walker.guides = [] // Floor tiles only; a guest's card would take the click (41, 17) draws over.
         for point in [CGPoint(x: 121, y: 91), CGPoint(x: 135, y: 101), CGPoint(x: 128, y: 96)] {
             #expect(renderer.tile(at: point, walker: walker) == LoungeTile(x: 42, z: 15), "\(point)")
         }
@@ -438,5 +712,78 @@ struct HGSSLoungeTests {
         // The nurse's card moves with her: the gap above her drawn head (y 42) no longer talks to her.
         let walker = LoungeWalker(place: .init(floor: .first, tile: tile, facing: .up))
         #expect(renderer.tile(at: CGPoint(x: 128, y: 42), walker: walker) != LoungeTile(x: 39, z: 11))
+    }
+
+    /// The Battle Tower lobby's three receptionists (D31R0201: BFSW1 (11, 5), BFSM (15, 5), WIFISF (19, 5), the room
+    /// at global (0, 2)) stand behind their counters facing down; each is talked to from the tile below the counter,
+    /// facing up, and a click from the entrance walks there and talks once.
+    @Test(arguments: [(FrontierReception.multi, 11, "lounge-actor-frontier-female"),
+                      (.singleDouble, 15, "lounge-actor-frontier-male"), (.wifi, 19, "lounge-actor-wifi-reception")])
+    func theFrontierReceptionistsStandBehindTheLobbyCounters(_ reception: FrontierReception, _ x: Int, _ sheet: String) throws {
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        let layout = renderer.layout
+        let spots = LoungeSpot.all.filter { $0.service == .reception(reception) }
+        let spot = try #require(spots.first)
+        #expect(spots.count == 1)
+        #expect((spot.floor, spot.target, spot.stand, spot.facing) == (.first, LoungeTile(x: x, z: 7), LoungeTile(x: x, z: 8), .up))
+        #expect(spot.sheet == sheet && spot.staffFacing == .down)
+        // One card on the counter tile.
+        #expect(LoungeSpot.all.filter { $0.floor == .first && $0.target == spot.target && $0.sheet != nil }.count == 1)
+        var walker = LoungeWalker(place: .entrance)
+        walker.guides = [] // A wandering guest may cross the route; the route itself is what this checks.
+        #expect(walker.walk(to: spot.target, layout: layout) == nil)
+        #expect(settle(&walker, layout) == [.use(spot)])
+        #expect(walker.place == LoungePlace(floor: .first, tile: spot.stand, facing: .up))
+        #expect(walker.facingSpot == spot)
+        // A card stands on the counter: a click on the sprite's head, above the counter tile (over the wall), hits it.
+        #expect(renderer.tile(at: CGPoint(x: 128, y: 64), walker: walker) == spot.target)
+    }
+
+    /// Talking to a receptionist by keyboard: the greeting pages only, no service, then the field has the keys again.
+    @Test(arguments: FrontierReception.allCases)
+    func aFrontierReceptionistTalksThenReturnsControl(_ reception: FrontierReception) throws {
+        let spot = try #require(LoungeSpot.all.first { $0.service == .reception(reception) })
+        #expect(reception.pages.count == 3)
+        var walker = LoungeWalker(place: .init(floor: spot.floor, tile: spot.stand, facing: spot.facing))
+        for index in walker.guides.indices { walker.guides[index].wait = .max }
+        let view = HGSSLoungeView(walker: Binding(get: { walker }, set: { walker = $0 }),
+            playerSheet: "lounge-actor-hero", playerName: "골드", healProgress: { 1 },
+            onHeal: { Issue.record("Unexpected heal"); return .notReady },
+            onUse: { _ in Issue.record("Unexpected service") }, onLeave: { Issue.record("Unexpected exit") })
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: HGSS.Metrics.canvas),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: view.environment(\.hgssAssetBundle, bundle))
+        defer { window.close() }
+        window.contentView?.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        func press(_ code: UInt16) throws {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
+                isARepeat: false, keyCode: code))
+            #expect(GameKeyboardRouter.shared.route(event, in: window))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
+        let directory = AuditOutput.directory(root: root)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try press(36)
+        try press(53) // Leave early, then start the same conversation again.
+        try press(36)
+        // Every page for review; the arrows stay with the talk.
+        for page in reception.pages.indices {
+            let content = try #require(window.contentView)
+            content.layoutSubtreeIfNeeded()
+            let rep = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+            content.cacheDisplay(in: content.bounds, to: rep)
+            try #require(rep.representation(using: .png, properties: [:]))
+                .write(to: directory.appendingPathComponent("lounge-reception-\(reception)-\(page + 1).png"))
+            try press(123)
+            #expect(walker.place.tile == spot.stand && walker.place.facing == spot.facing)
+            try press(36)
+        }
+        try press(123)
+        #expect(walker.place.facing == .left)
     }
 }

@@ -302,12 +302,20 @@ extension PetView {
             }
     }
 
-    var storeContent: some View {
-        let offers = store.online == nil ? StoreCatalog.visibleOffers(in: store.game) : store.serverStoreOffers.filter { $0.item != .ether && $0.item != .maxEther }
+    var storeContent: some View { shopContent(drinks: sellsDrinks) }
+
+    /// The clerk's list, or the Lounge Mart drink cooler's (docs/specs/2026-11-30-lounge-frontier-mart-additions.md).
+    func shopOffers(drinks: Bool) -> [StoreOffer] {
+        if drinks { return StoreCatalog.drinkOffers }
+        return store.online == nil ? StoreCatalog.visibleOffers(in: store.game) : store.serverStoreOffers.filter { $0.item != .ether && $0.item != .maxEther }
+    }
+
+    func shopContent(drinks: Bool) -> some View {
+        let offers = shopOffers(drinks: drinks)
         // A waiting wild encounter or unread battle dialogue blocks the local purchase; say so instead of failing silently.
         let inBattle = store.online == nil && (!store.game.canShop || !store.localBattleSteps.isEmpty)
         return HGSSItemBrowser(
-            categories: InventoryCategory.shopPockets, category: $storeCategory,
+            categories: drinks ? [.medicine] : InventoryCategory.shopPockets, category: drinks ? .constant(.medicine) : $storeCategory,
             entries: offers.map { offer in
                 let unlocked = offer.isUnlocked(in: store.game)
                 let quantity = "\(store.game.inventory.quantity(of: offer.item))"
@@ -345,7 +353,8 @@ extension PetView {
             store.purchase(item, quantity: quantity)
             shopNotice = store.connectionIssue ?? store.game.message
         }
-        .onAppear { shopNotice = store.takeEvolutionStoneShopNotice() }
+        // The evolution stones are the clerk's, so the cooler leaves their one-time notice for the clerk.
+        .onAppear { shopNotice = drinks ? nil : store.takeEvolutionStoneShopNotice() }
         .onChange(of: storeCategory) { _, _ in shopNotice = nil }
         .accessibilityLabel(L10n.t("프렌들리숍, 보유 금액 {money}엔", ["money": "\(store.game.money)"]))
     }
@@ -406,12 +415,13 @@ extension PetView {
     func openLoungeService(_ service: LoungeService) {
         screenEntry += 1
         switch service {
-        case .shop: storeCategory = .balls; shopNotice = nil; destination = .store
+        case .shop: sellsDrinks = false; storeCategory = .balls; shopNotice = nil; destination = .store
+        case .drinks: sellsDrinks = true; storeCategory = .medicine; shopNotice = nil; destination = .store
         case .pc: destination = .storage
         case .trade: communicationMode = .trade; destination = .trade
         case .battle: communicationMode = .battle; destination = .trade
         case .exchange(let counter): exchangeCounter = counter; shopNotice = nil; destination = .exchange
-        case .heal: break
+        case .heal, .guide, .reception: break
         }
     }
 

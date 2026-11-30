@@ -14,7 +14,14 @@ final class HGSSLoungeRenderer {
     private var images: [String: NSImage] = [:]
     private let player = SCNNode()
     private lazy var exitArrow = makeExitArrow()
+    /// One kage quad shared by every field object's shadow, so the time of day changes them all at once.
+    private lazy var shadow = makeShadow()
+    private lazy var playerShadow = shadowNode()
     private var playerFloor: LoungeFloor?
+    private var guides: [LoungeGuide: SCNNode] = [:]
+    private var guideShadows: [LoungeGuide: SCNNode] = [:]
+    /// The hour the shadows follow; nil reads the Mac's clock, as HGSS reads the DS's.
+    var hour: Int?
 
     init?(bundle: Bundle) {
         guard let layout = LoungeLayout.load(bundle: bundle), let device = MTLCreateSystemDefaultDevice() else { return nil }
@@ -37,6 +44,17 @@ final class HGSSLoungeRenderer {
             staff.simdPosition = Self.feet(x: Float(spot.target.x), z: Float(spot.target.z) + Self.spriteSouth,
                                            y: layout.height(floor, spot.target))
             scene.rootNode.addChildNode(staff)
+            let shade = shadowNode()
+            shade.simdPosition = Self.shadowSpot(x: Float(spot.target.x), z: Float(spot.target.z), y: layout.height(floor, spot.target))
+            scene.rootNode.addChildNode(shade)
+        }
+        for guide in LoungeWanderer.all where guide.floor == floor {
+            let node = SCNNode(geometry: Self.card(floor.camera))
+            guides[guide.guide] = node
+            scene.rootNode.addChildNode(node)
+            let shade = shadowNode()
+            guideShadows[guide.guide] = shade
+            scene.rootNode.addChildNode(shade)
         }
         scenes[floor] = scene
         return scene
@@ -48,6 +66,13 @@ final class HGSSLoungeRenderer {
         if player.parent !== scene.rootNode { player.removeFromParentNode(); scene.rootNode.addChildNode(player) }
         if cameraNode.parent !== scene.rootNode { cameraNode.removeFromParentNode(); scene.rootNode.addChildNode(cameraNode) }
         if exitArrow.parent !== scene.rootNode { exitArrow.removeFromParentNode(); scene.rootNode.addChildNode(exitArrow) }
+        if playerShadow.parent !== scene.rootNode { playerShadow.removeFromParentNode(); scene.rootNode.addChildNode(playerShadow) }
+        let look = Self.shadowLook(hour: hour ?? Calendar.current.component(.hour, from: Date()))
+        if let plane = shadow as? SCNPlane, plane.width != 16 * look.x || plane.height != 16 * look.z {
+            plane.width = 16 * look.x
+            plane.height = 16 * look.z
+        }
+        shadow.firstMaterial?.transparency = look.alpha
         let arrow = walker.exitArrow(layout: layout)
         exitArrow.isHidden = arrow == nil
         if let arrow {
@@ -61,9 +86,17 @@ final class HGSSLoungeRenderer {
             player.geometry = Self.card(camera)
             if let lens = cameraNode.camera { camera.apply(to: lens) }
         }
+        for guide in walker.guides where guide.floor == walker.place.floor {
+            guard let node = guides[guide.guide] else { continue }
+            let (x, z) = guide.position
+            node.simdPosition = Self.feet(x: x, z: z + Self.spriteSouth, y: layout.height(guide.floor, guide.tile))
+            guideShadows[guide.guide]?.simdPosition = Self.shadowSpot(x: x, z: z, y: layout.height(guide.floor, guide.tile))
+            show(guide.sheet, row: guide.facing.rawValue, column: guide.frameColumn, on: node, camera: camera)
+        }
         let (x, z) = walker.position
         let feet = Self.feet(x: x, z: z, y: walker.height(layout: layout))
         player.simdPosition = Self.feet(x: x, z: z + Self.spriteSouth, y: feet.y)
+        playerShadow.simdPosition = Self.shadowSpot(x: x, z: z, y: feet.y)
         show(sheet, row: walker.place.facing.rawValue, column: walker.frameColumn, on: player, camera: camera)
         cameraNode.simdPosition = camera.position(target: feet)
         cameraNode.simdLook(at: feet, up: SIMD3(0, 1, 0), localFront: SIMD3(0, 0, -1))
@@ -81,18 +114,21 @@ final class HGSSLoungeRenderer {
         func screen(_ x: Float, _ z: Float, _ y: Float) -> (point: CGPoint, scale: CGFloat) {
             camera.project(SIMD3(x * 16, y, z * 16), target: target, screen: Self.screen)
         }
-        for spot in LoungeSpot.all where spot.floor == walker.place.floor && spot.sheet != nil {
-            // A staff card covers its 32×32 sprite above the feet, scaled by its depth in perspective.
-            let (feet, scale) = screen(Float(spot.target.x) + 0.5, Float(spot.target.z) + 0.5 + Self.spriteSouth,
-                                       layout.height(spot.floor, spot.target))
+        // A card covers its 32×32 sprite above the feet, scaled by its depth in perspective.
+        let cards = LoungeSpot.all.filter { $0.floor == walker.place.floor && $0.sheet != nil }
+            .map { (tile: $0.target, x: Float($0.target.x), z: Float($0.target.z)) }
+            + walker.guides.filter { $0.floor == walker.place.floor }.map { (tile: $0.tile, x: $0.position.x, z: $0.position.z) }
+        for card in cards {
+            let (feet, scale) = screen(card.x + 0.5, card.z + 0.5 + Self.spriteSouth, layout.height(walker.place.floor, card.tile))
             let side = 32 * scale
-            if CGRect(x: feet.x - side / 2, y: feet.y - side, width: side, height: side).contains(point) { return spot.target }
+            if CGRect(x: feet.x - side / 2, y: feet.y - side, width: side, height: side).contains(point) { return card.tile }
         }
         var best: LoungeTile?
         for z in rows.indices.reversed() {
             for x in 0..<rows[z].count {
                 let tile = LoungeTile(x: x, z: z)
                 let isTarget = LoungeSpot.all.contains { $0.floor == walker.place.floor && $0.target == tile }
+                    || walker.guides.contains { $0.floor == walker.place.floor && $0.tile == tile }
                 guard isTarget || layout.isFloor(walker.place.floor, tile) || layout.isStairs(walker.place.floor, tile) else { continue }
                 let y = layout.height(walker.place.floor, tile)
                 // In perspective a tile projects to a trapezoid, so test the four projected corners.
@@ -122,6 +158,51 @@ final class HGSSLoungeRenderer {
         // Flat on the ground with the image's top to the north, so the arrow's point faces south.
         node.eulerAngles.x = -.pi / 2
         return node
+    }
+
+    /// A field object's shadow: renderer 0 (ov01_021FD41C) draws a/1/0/3 0x1F kage, a flat 16×16 quad, at the object's
+    /// own position (not the sprite's) moved 0.5 west and 1 south (ov01_021FD7D4). Every Lounge sprite asks for it
+    /// (shadow type 1 in ov01_02206D00), indoors too. Unlit, depth tested but not written, drawn after the sprites.
+    private func makeShadow() -> SCNGeometry {
+        let plane = SCNPlane(width: 16, height: 16)
+        let material = SCNMaterial()
+        material.lightingModel = .constant
+        material.diffuse.contents = HGSSLoungeArtwork.image("lounge-field-shadow.png", bundle: bundle)
+        material.diffuse.magnificationFilter = .nearest
+        material.diffuse.minificationFilter = .nearest
+        material.diffuse.mipFilter = .none
+        material.blendMode = .alpha
+        material.writesToDepthBuffer = false
+        material.shaderModifiers = [.fragment: "if (_output.color.a < 0.01) { discard_fragment(); }"]
+        plane.firstMaterial = material
+        return plane
+    }
+
+    private func shadowNode() -> SCNNode {
+        let node = SCNNode(geometry: shadow)
+        node.eulerAngles.x = -.pi / 2
+        node.renderingOrder = 1
+        return node
+    }
+
+    /// Follows the sprite, which stands 6 south of the object: from the object's own position the ellipse would sit
+    /// wholly behind the body here, where HGSS shows it under the feet. Just above the ground, where the DS puts it 3 below.
+    private static func shadowSpot(x: Float, z: Float, y: Float) -> SIMD3<Float> {
+        feet(x: x, z: z + spriteSouth, y: y + 1.0 / 16) + SIMD3(-0.5, 0, 1)
+    }
+
+    /// The shadow's alpha and x/z scale for the hour, from ov01_02208EB4 (alpha of 31) and ov01_02208F38 by time of day
+    /// (GF_RTC_GetTimeOfDayByHour). The alpha is half the original's, so it only hints at a shadow on the light floor
+    /// (owner's call, 2026-11-30). HGSS eases into a new time of day over a few frames; the Lounge just switches.
+    static func shadowLook(hour: Int) -> (alpha: CGFloat, x: CGFloat, z: CGFloat) {
+        let (alpha, x, z): (CGFloat, CGFloat, CGFloat) = switch hour {
+        case 4..<10: (14, 1, 1)        // morning
+        case 10..<17: (18, 1.25, 1.25) // day
+        case 17..<20: (18, 1.25, 1)    // evening
+        case 20..<24: (8, 1.125, 1)    // night
+        default: (4, 0.875, 0.875)     // late night
+        }
+        return (alpha / 31 / 2, x, z)
     }
 
     /// Field sprites are drawn 6 units south of their position, in tiles (ov5_021EDEB4; HGSS adds 6 << 12 to z after

@@ -33,6 +33,8 @@ ROOMS = [
 ACTORS = {"hero": 69, "heroine": 70, "nurse": 133, "link-reception": 134,
           "mart-clerk": 132, "frontier-male": 108, "frontier-female": 109, "bp-clerk": 110,
           "wifi-reception": 102, "hero-heal": 89, "heroine-heal": 90}
+# Follower sprites behind the booth screen: the original's Johto starters and the Kanto starters drawn in their place.
+SCREEN_STARTERS = ["chikorita", "cyndaquil", "totodile", "bulbasaur", "charmander", "squirtle"]
 # The outdoor Battle Frontier; its matrix, events and area come from the map header.
 PLAZA_HEADER = "MAP_BATTLE_FRONTIER"
 LAND_MAGIC = 0x1234
@@ -115,6 +117,10 @@ def main():
 
     def member(path, index, dest):
         write(dest, archive(path)[index], f"files/{path}#{index}")
+        return dest
+
+    def member_file(path, dest):
+        write(dest, (source / path).read_bytes(), f"files/{path}")
         return dest
 
     def asm_bytes(path, start, end):
@@ -214,6 +220,10 @@ def main():
     # model with its texture inside; ov01_02209354 nudges it along the exit direction on alternate 16-frame phases.
     manifest["exitArrow"] = dict(model=member("a/1/0/3", 0x55, "effects/85-h_exit.nsbmd"),
                                  source="asm/overlay_01_02200858.s:ov01_02200A08")
+    # Field object shadows: renderer 0 (ov01_021FD41C) loads a/1/0/3 0x1F kage; every Lounge sprite's graphics
+    # info picks shadow type 1 (ov01_02206D00), drawn by ov01_021FD7D4 with the time-of-day alpha and scale.
+    manifest["shadow"] = dict(model=member("a/1/0/3", 0x1F, "effects/31-kage.nsbmd"),
+                              source="asm/overlay_01_021FD41C.s:ov01_021FD7D4")
     manifest["sound"] = export_sound(source, write)
     manifest["bpCounters"] = frontier_stock(args.checkout)
     # Both exchange NPCs are in the center cell of the outdoor Frontier matrix.
@@ -280,6 +290,14 @@ def main():
         return name, int(re.search(rf"^#define {name}\s+(\d+)\s*$", mmodels, re.M)[1])
 
     assert mmodel("SPRITE_BFSW2")[1] == ACTORS["bp-clerk"]
+    # The booth screen's starters are walking-Pokémon (follower) frames; the converter swaps the Johto three for the
+    # Kanto three (docs/specs/2026-11-30-lounge-frontier-mart-additions.md), so both sets ship as their textures.
+    followers = {}
+    for mon in SCREEN_STARTERS:
+        name = f"MMODEL_FOLLOWER_MON_{mon.upper()}"
+        idx = int(re.search(rf"^#define {name}\s+(\d+)\s*$", mmodels, re.M)[1])
+        followers[mon] = member_file(f"data/mmodel/mmodel/mmodel_{idx:08}.NSBTX", f"screen/{idx}-{mon}.nsbtx")
+    manifest["boothScreen"] = dict(followers=followers, source="include/constants/mmodel.h")
     actors, roles, sprites = dict(ACTORS), {idx: role for role, idx in ACTORS.items()}, {}
     for sprite in sorted({obj["spriteId"] for obj in events["objects"]}):
         name, idx = mmodel(sprite)

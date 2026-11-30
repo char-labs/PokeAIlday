@@ -77,7 +77,8 @@ struct HGSSLoungeView: View {
 
     private func afterInput() { redraw() }
 
-    private var needsFrames: Bool { renderer.map { walker.needsFrames(layout: $0.layout) } ?? false }
+    /// A conversation stops the field, the guides included, as the original's scripts lock every field object.
+    private var needsFrames: Bool { dialogue == nil && (renderer.map { walker.needsFrames(layout: $0.layout) } ?? false) }
 
     private func tick() async {
         // Frames follow the clock, so a late wake-up catches up instead of slowing the walk.
@@ -86,11 +87,12 @@ struct HGSSLoungeView: View {
         while !Task.isCancelled, needsFrames {
             try? await Task.sleep(nanoseconds: 1_000_000_000 / 120)
             let due = Int(Date().timeIntervalSince(start) * 60)
+            let look = walker.look
             while done < due, needsFrames, let layout = renderer?.layout {
                 done += 1
                 if let event = walker.advance(layout: layout, held: isHeld) { handle(event) }
             }
-            redraw()
+            if walker.look != look { redraw() }
         }
     }
 
@@ -113,6 +115,10 @@ struct HGSSLoungeView: View {
 
     private func use(_ spot: LoungeSpot) {
         switch spot.service {
+        case .guide(let guide):
+            walker.turnGuide(toward: spot)
+            redraw()
+            dialogue = LoungeDialogue(pages: guide.pages)
         case .heal:
             let progress = healProgress()
             let ready = progress >= 1
@@ -121,6 +127,9 @@ struct HGSSLoungeView: View {
                                       asks: ready, gauge: progress, then: ready ? .heal : .close)
         case .shop:
             dialogue = LoungeDialogue(pages: [L10n.t("어서 오세요!\n무엇을 도와드릴까요?")], then: .open(.shop))
+        case .drinks:
+            // The second line is the HGSS vending machine's question (msg_0499_T07R0106_00003).
+            dialogue = LoungeDialogue(pages: [L10n.t("음료 진열장이다.\n어떤 음료를 살까?")], then: .open(.drinks))
         case .pc:
             dialogue = LoungeDialogue(pages: [L10n.t("{name|은/는} PC의 전원을 켰다!", ["name": playerName])], then: .open(.pc))
         case .trade:
@@ -131,6 +140,8 @@ struct HGSSLoungeView: View {
             // msg_0100_D32_00021, the greeting of both exchange clerks (scr_seq_D32_022 / 024).
             let greeting = L10n.t("교환 서비스 코너입니다.\n모으신 BP를 상품과 교환해 드립니다.")
             dialogue = LoungeDialogue(pages: [greeting], then: .open(.exchange(counter)))
+        case .reception(let reception):
+            dialogue = LoungeDialogue(pages: reception.pages)
         }
     }
 
