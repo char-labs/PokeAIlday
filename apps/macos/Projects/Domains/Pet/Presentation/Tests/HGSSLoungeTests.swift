@@ -600,28 +600,17 @@ struct HGSSLoungeTests {
         #expect(shifts.allSatisfy { $0 == 1 }, "per-frame scroll: \(shifts)")
     }
 
-    @Test func fieldObjectsCastTheHGSSShadowForTheHour() throws {
-        #expect(HGSSLoungeRenderer.shadowLook(hour: 3) == (2 / 31, 0.875, 0.875))
-        #expect(HGSSLoungeRenderer.shadowLook(hour: 4) == (7 / 31, 1, 1))
-        #expect(HGSSLoungeRenderer.shadowLook(hour: 12) == (9 / 31, 1.25, 1.25))
-        #expect(HGSSLoungeRenderer.shadowLook(hour: 17) == (9 / 31, 1.25, 1))
-        #expect(HGSSLoungeRenderer.shadowLook(hour: 23) == (4 / 31, 1.125, 1))
+    /// The facilities are indoors, so the shadow keeps the original's daytime look at any hour (owner's call,
+    /// 2026-12-01): after midnight HGSS's late-night alpha, halved, left nothing to see.
+    @Test func fieldObjectsCastTheHGSSDaytimeShadowAtAnyHour() throws {
+        #expect(HGSSLoungeRenderer.shadowLook == (9 / 31, 1.25, 1.25))
         let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
         var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 37, z: 15), facing: .down))
         for index in walker.guides.indices { walker.guides[index].wait = .max }
-        renderer.hour = 12
-        let day = try pixels(try #require(renderer.render(walker, sheet: "lounge-actor-hero")))
-        renderer.hour = 2
-        let late = try pixels(try #require(renderer.render(walker, sheet: "lounge-actor-hero")))
-        // Only shadows change with the hour, and they darken the floor under the player at the centre of the frame.
-        let changed = stride(from: 0, to: day.count, by: 4).filter { day[$0] != late[$0] }.map { ($0 / 4 % 256, $0 / 4 / 256) }
-        #expect(changed.contains { abs($0.0 - 128) <= 8 && abs($0.1 - 96) <= 16 })
-        #expect(changed.allSatisfy { day[($0.1 * 256 + $0.0) * 4] < late[($0.1 * 256 + $0.0) * 4] })
         var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
         let directory = AuditOutput.directory(root: root)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        renderer.hour = 12
         let image = try #require(renderer.render(walker, sheet: "lounge-actor-hero"))
         let rep = try #require(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
         try #require(rep.representation(using: .png, properties: [:])).write(to: directory.appendingPathComponent("lounge-shadow-day.png"))

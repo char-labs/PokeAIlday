@@ -20,8 +20,6 @@ final class HGSSLoungeRenderer {
     private var playerFloor: LoungeFloor?
     private var guides: [LoungeGuide: SCNNode] = [:]
     private var guideShadows: [LoungeGuide: SCNNode] = [:]
-    /// The hour the shadows follow; nil reads the Mac's clock, as HGSS reads the DS's.
-    var hour: Int?
 
     init?(bundle: Bundle) {
         guard let layout = LoungeLayout.load(bundle: bundle), let device = MTLCreateSystemDefaultDevice() else { return nil }
@@ -67,7 +65,7 @@ final class HGSSLoungeRenderer {
         if cameraNode.parent !== scene.rootNode { cameraNode.removeFromParentNode(); scene.rootNode.addChildNode(cameraNode) }
         if exitArrow.parent !== scene.rootNode { exitArrow.removeFromParentNode(); scene.rootNode.addChildNode(exitArrow) }
         if playerShadow.parent !== scene.rootNode { playerShadow.removeFromParentNode(); scene.rootNode.addChildNode(playerShadow) }
-        let look = Self.shadowLook(hour: hour ?? Calendar.current.component(.hour, from: Date()))
+        let look = Self.shadowLook
         if let plane = shadow as? SCNPlane, plane.width != 16 * look.x || plane.height != 16 * look.z {
             plane.width = 16 * look.x
             plane.height = 16 * look.z
@@ -191,19 +189,11 @@ final class HGSSLoungeRenderer {
         feet(x: x, z: z + spriteSouth, y: y + 1.0 / 16) + SIMD3(-0.5, 0, 1)
     }
 
-    /// The shadow's alpha and x/z scale for the hour, from ov01_02208EB4 (alpha of 31) and ov01_02208F38 by time of day
-    /// (GF_RTC_GetTimeOfDayByHour). The alpha is half the original's, so it only hints at a shadow on the light floor
-    /// (owner's call, 2026-11-30). HGSS eases into a new time of day over a few frames; the Lounge just switches.
-    static func shadowLook(hour: Int) -> (alpha: CGFloat, x: CGFloat, z: CGFloat) {
-        let (alpha, x, z): (CGFloat, CGFloat, CGFloat) = switch hour {
-        case 4..<10: (14, 1, 1)        // morning
-        case 10..<17: (18, 1.25, 1.25) // day
-        case 17..<20: (18, 1.25, 1)    // evening
-        case 20..<24: (8, 1.125, 1)    // night
-        default: (4, 0.875, 0.875)     // late night
-        }
-        return (alpha / 31 / 2, x, z)
-    }
+    /// The shadow's alpha and x/z scale: the original's daytime look, ov01_02208EB4 (alpha 18 of 31) and ov01_02208F38
+    /// (1.25, 1.25). HGSS follows the time of day (ov01_021FD4F4) indoors too; the Lounge's facilities are indoors, so it
+    /// keeps the day's shadow at any hour (owner's call, 2026-12-01). The alpha is half the original's, so it only hints
+    /// at a shadow on the light floor (owner's call, 2026-11-30).
+    static let shadowLook: (alpha: CGFloat, x: CGFloat, z: CGFloat) = (18 / 31 / 2, 1.25, 1.25)
 
     /// Field sprites are drawn 6 units south of their position, in tiles (ov5_021EDEB4; HGSS adds 6 << 12 to z after
     /// ov01_021F93AC). The camera keeps following the position itself.
