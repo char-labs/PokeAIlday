@@ -203,7 +203,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                 let old = shownSize ?? panel.frame.size
                 shownSize = size
                 let current = CGRect(x: panel.frame.minX, y: panel.frame.maxY - old.height, width: old.width, height: old.height)
-                guard let screen = panel.screen ?? NSScreen.main else { return panel.setContentSize(size) }
+                guard let screen = panel.petScreen else { return panel.setContentSize(size) }
                 panel.setFrame(PetDisplayPreferences.petFrame(current: current, size: size, visibleFrame: panel.positioningArea(on: screen)),
                                display: true)
             }

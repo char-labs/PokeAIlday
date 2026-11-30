@@ -57,6 +57,66 @@ struct FloatingPetPanelTests {
         #expect(panel.frame.minY == floor - 20 + gap)
     }
 
+    @Test func droppingAtEitherBottomCornerKeepsThePetOnItsDisplay() throws {
+        _ = NSApplication.shared
+        let panel = FloatingPetPanel.forTesting()
+        defer { panel.allowsWalking = false; panel.close() }
+        panel.walkingWindows = { [] }
+        panel.dockShelf = { _ in nil }
+        panel.setContentSize(CGSize(width: 144, height: 156))
+        panel.orderFrontRegardless()
+        let primaryTop = try #require(NSScreen.screens.first).frame.maxY
+        func mouse(_ type: CGEventType, at point: CGPoint) throws {
+            let event = try #require(CGEvent(mouseEventSource: nil, mouseType: type,
+                mouseCursorPosition: CGPoint(x: point.x, y: primaryTop - point.y), mouseButton: .left))
+            panel.sendEvent(try #require(NSEvent(cgEvent: event)))
+        }
+        // Finish on the primary display so the test window does not leave another screen main.
+        for screen in NSScreen.screens.reversed() {
+            let area = screen.visibleFrame
+            for body in [CGRect(x: 45, y: 40, width: 54, height: 58),
+                         CGRect(x: 16, y: 20, width: 112, height: 112)] {
+                panel.walkingBounds = body
+                panel.bottomContentInset = 16
+                for edge in [area.minX - body.minX, area.maxX - body.maxX] {
+                    panel.isRoamingActive = false
+                    panel.allowsWalking = false
+                    panel.setFrameOrigin(CGPoint(x: area.midX, y: area.midY))
+                    panel.allowsWalking = true
+                    let grab = CGPoint(x: panel.frame.midX, y: panel.frame.midY)
+                    let drop = CGPoint(x: edge + panel.frame.width / 2, y: area.minY + 84)
+                    try mouse(.leftMouseDown, at: grab)
+                    try mouse(.leftMouseDragged, at: drop)
+                    let held = panel.frame.origin
+                    // AppKit delivers a second, same-size screen adjustment after a move at a seam.
+                    let adjustment = panel.frame.offsetBy(dx: 0, dy: 52)
+                    #expect(panel.constrainFrameRect(adjustment, to: screen).origin == held)
+                    var now = ProcessInfo.processInfo.systemUptime
+                    for _ in 0..<15 { now += 1.0 / 30; panel.stepWalking(now: now) }
+                    #expect(panel.frame.origin == held)
+                    try mouse(.leftMouseUp, at: drop)
+                    let floor = area.minY + 2 / screen.backingScaleFactor - panel.bottomContentInset
+                    var heights: [CGFloat] = [panel.frame.minY]
+                    for _ in 0..<60 {
+                        now += 1.0 / 30
+                        panel.stepWalking(now: now)
+                        heights.append(panel.frame.minY)
+                    }
+                    #expect(heights == heights.sorted(by: >))
+                    #expect(panel.frame.minY == floor)
+                    #expect(panel.frame.minX == edge)
+                    panel.isRoamingActive = true
+                    for _ in 0..<30 {
+                        now += 1.0 / 30
+                        panel.stepWalking(now: now)
+                        #expect((floor ... floor + 2).contains(panel.frame.minY))
+                    }
+                    #expect(abs(panel.frame.minX - edge) > 20)
+                }
+            }
+        }
+    }
+
     /// 2026-11-28 report: switching an unlocked pet from the normal to the mini size left it floating where it was
     /// until it was dragged. The app shrinks the window around its centre, which lifts the feet; the content insets
     /// arrive before or after that resize.
@@ -452,10 +512,14 @@ struct FloatingPetPanelTests {
         panel.allowsWalking = true
         let now = ProcessInfo.processInfo.systemUptime
         for step in 1...120 { panel.stepWalking(now: now + Double(step) / 30) }
-        #expect(abs(panel.frame.minY + body.minY - shelf.maxY) <= 2) // Standing on the Dock.
+        let restingFeet = shelf.maxY + 2 / screen.backingScaleFactor
+        #expect(abs(panel.frame.minY + body.minY - restingFeet) <= 2) // Walking bob above the shelf.
         #expect(panel.frame.minX + body.maxX < shelf.minX + 200) // Still within what will be cut off (≤ 120 pt walked).
         shelf = shelf.insetBy(dx: 200, dy: 0) // The Dock gets shorter; the pet is now past its left end.
-        for step in 121...300 { panel.stepWalking(now: now + Double(step) / 30) }
+        for step in 121...300 {
+            panel.stepWalking(now: now + Double(step) / 30)
+            if panel.frame.minY + body.minY < shelf.maxY { break } // A later step can hop back onto the Dock.
+        }
         #expect(panel.frame.minY + body.minY < shelf.maxY) // Fell beside it.
         let sprite = body.offsetBy(dx: panel.frame.minX, dy: panel.frame.minY)
         #expect(sprite.maxX <= shelf.minX + 0.5)

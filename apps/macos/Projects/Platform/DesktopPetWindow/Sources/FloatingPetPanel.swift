@@ -13,6 +13,7 @@ public final class FloatingPetPanel: NSPanel {
 
     private var mouseDown: (pointer: CGPoint, origin: CGPoint)?
     private var isDragging = false
+    private var edgePlacement: (frame: CGRect, visibleScreen: CGRect)?
     private var walk: WindowEdgeWalk?
     private var fallSpeed: CGFloat?
     private var floorWalk: PetRoam?
@@ -38,6 +39,7 @@ public final class FloatingPetPanel: NSPanel {
     public var allowsWalking = false {
         didSet {
             guard allowsWalking != oldValue else { return }
+            edgePlacement = nil
             walk = nil
             floorWalk = nil
             dockJump = nil
@@ -75,7 +77,7 @@ public final class FloatingPetPanel: NSPanel {
     /// Top padding above the visible pet and its current alerts, in window points.
     public var topContentInset: CGFloat = 0 {
         didSet {
-            guard let screen = screen ?? NSScreen.main else { return }
+            guard let screen = petScreen else { return }
             let origin = limitTop(frame.origin, size: frame.size, on: screen)
             if origin != frame.origin { setFrameOrigin(origin) }
         }
@@ -85,7 +87,7 @@ public final class FloatingPetPanel: NSPanel {
     /// this far below the screen floor so the pet stands on the floor instead of floating above it.
     public var bottomContentInset: CGFloat = 0 {
         didSet {
-            guard bottomContentInset != oldValue, let screen = screen ?? NSScreen.main else { return }
+            guard bottomContentInset != oldValue, let screen = petScreen else { return }
             let floor = walkingArea(on: screen).minY + surfaceGap(on: screen)
             // A pet on the old floor, or pushed under the new one, moves to the new floor.
             if frame.minY <= floor - oldValue + 0.5 || frame.minY < floor - bottomContentInset {
@@ -99,9 +101,24 @@ public final class FloatingPetPanel: NSPanel {
         }
     }
 
+    public override func setFrameOrigin(_ point: NSPoint) {
+        let proposed = CGRect(origin: point, size: frame.size)
+        // The transparent margin may extend beyond the screen while the pet is fully visible.
+        // AppKit can asynchronously reposition this window after a move; keep the app's
+        // requested edge position until the next move, resize, or display layout change.
+        if allowsWalking, let destination = displayContainingPet(in: proposed) ?? screen,
+           !destination.visibleFrame.contains(proposed) {
+            edgePlacement = (proposed, destination.visibleFrame)
+        } else {
+            edgePlacement = nil
+        }
+        super.setFrameOrigin(point)
+    }
+
     /// A new size (mini pet, ⌘+/⌘−) is applied around the pet's centre, which lifts or sinks its feet. An unlocked
     /// pet drops again from there and lands on the floor or the window edge below it (2026-11-28 report).
     public override func setFrame(_ frameRect: NSRect, display flag: Bool) {
+        edgePlacement = nil
         let resized = frameRect.size != frame.size
         let edge = walk.flatMap { walk in visibleWindows.first { $0.id == walk.windowID }?.bounds.maxY }
         super.setFrame(frameRect, display: flag)
@@ -114,6 +131,16 @@ public final class FloatingPetPanel: NSPanel {
         fallSpeed = 0
         updateWalkingTimer()
     }
+
+    // At a display seam AppKit can assign the transparent panel to the neighbouring
+    // display even when the visible Pokémon is wholly on this one.
+    private func displayContainingPet(in rect: CGRect) -> NSScreen? {
+        let centre = walkingBounds.map { CGPoint(x: rect.minX + $0.midX, y: rect.minY + $0.midY) }
+            ?? CGPoint(x: rect.midX, y: rect.midY)
+        return NSScreen.screens.first { $0.frame.contains(centre) }
+    }
+
+    public var petScreen: NSScreen? { displayContainingPet(in: frame) ?? screen ?? NSScreen.main }
 
     private func surfaceGap(on screen: NSScreen) -> CGFloat {
         allowsWalking ? 2 / screen.backingScaleFactor : 0
@@ -143,10 +170,13 @@ public final class FloatingPetPanel: NSPanel {
     }
 
     public override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        if let placed = edgePlacement, placed.frame.size == frameRect.size,
+           NSScreen.screens.contains(where: { $0.visibleFrame == placed.visibleScreen }) {
+            return placed.frame
+        }
         var constrained = super.constrainFrameRect(frameRect, to: screen)
         // AppKit can omit the screen when moving a visible window across displays.
-        let center = CGPoint(x: frameRect.midX, y: frameRect.midY)
-        let destination = screen ?? NSScreen.screens.first { $0.frame.contains(center) } ?? self.screen
+        let destination = displayContainingPet(in: frameRect) ?? screen ?? self.screen
         if let destination {
             constrained.origin.y = max(constrained.minY, limitTop(frameRect.origin, size: frameRect.size, on: destination).y)
         }
@@ -178,13 +208,13 @@ public final class FloatingPetPanel: NSPanel {
     /// The pet shows on every Space, but the windows and the Dock under it are the new Space's (2026-11-28 request):
     /// stand on the Dock if it is now under the pet, otherwise fall onto whatever is below in this Space.
     func spaceDidChange() {
-        guard allowsWalking, mouseDown == nil, let body = walkingBounds, let screen = screen ?? NSScreen.main else { return }
+        guard allowsWalking, mouseDown == nil, let body = walkingBounds, let screen = petScreen else { return }
         walk = nil
         floorWalk = nil
         dockJump = nil
         hopStart = nil
         resizeFoothold = nil
-        refreshVisibleWindows(now: ProcessInfo.processInfo.systemUptime)
+        refreshVisibleWindows(now: ProcessInfo.processInfo.systemUptime, on: screen)
         let centre = frame.minX + body.midX
         if let dock = visibleWindows.first(where: { $0.id == DockFoothold.id })?.bounds,
            (dock.minX...dock.maxX).contains(centre), frame.minY + body.minY < dock.maxY {
@@ -264,7 +294,7 @@ public final class FloatingPetPanel: NSPanel {
 
     func stepWalking(now: TimeInterval) {
         guard shouldStep, var body = walkingBounds,
-              let screen = screen ?? NSScreen.main else { return }
+              let screen = petScreen else { return }
         // Include the air below the feet in the landing bounds on window edges.
         let gap = surfaceGap(on: screen)
         body.origin.y -= gap
@@ -291,7 +321,7 @@ public final class FloatingPetPanel: NSPanel {
             var left = area.minX - body.minX
             var right = max(left, area.maxX - body.maxX)
             // The floor runs under a bottom Dock, so look for it while walking there too (the Dock may have moved).
-            if now - lastWindowLookup >= 0.25 { refreshVisibleWindows(now: now) }
+            if now - lastWindowLookup >= 0.25 { refreshVisibleWindows(now: now, on: screen) }
             if let dock = visibleWindows.first(where: { $0.id == DockFoothold.id })?.bounds {
                 let start = frame.minX
                 if (dock.minX...dock.maxX).contains(start + body.midX) {
@@ -334,14 +364,14 @@ public final class FloatingPetPanel: NSPanel {
             return
         }
         if now - lastWindowLookup >= 0.25 {
-            refreshVisibleWindows(now: now)
+            refreshVisibleWindows(now: now, on: screen)
         } else if let walk, walk.windowID != DockFoothold.id,
                   let index = visibleWindows.firstIndex(where: { $0.id == walk.windowID }) {
             // Follow the supporting window every tick. Other windows only need an occasional scan for occlusion.
             if let bounds = walkingWindowBounds(walk.windowID) {
                 visibleWindows[index] = .init(id: walk.windowID, bounds: bounds)
             } else {
-                refreshVisibleWindows(now: now)
+                refreshVisibleWindows(now: now, on: screen)
             }
         }
         let topLimit = positioningArea(on: screen).maxY - frame.height
@@ -502,13 +532,12 @@ public final class FloatingPetPanel: NSPanel {
         onWalkingDirectionChange(direction)
     }
 
-    private func refreshVisibleWindows(now: TimeInterval) {
+    private func refreshVisibleWindows(now: TimeInterval, on screen: NSScreen) {
         lastWindowLookup = now
         // The Dock sits above every window, so it goes first and hides window edges behind it.
-        let current = screen ?? NSScreen.main
-        inFullScreenSpace = current.map(isFullScreenSpace) ?? false
+        inFullScreenSpace = isFullScreenSpace(screen)
         let dock = inFullScreenSpace ? nil
-            : current.flatMap(dockShelf).map { WindowEdgeWalk.Target(id: DockFoothold.id, bounds: $0) }
+            : dockShelf(screen).map { WindowEdgeWalk.Target(id: DockFoothold.id, bounds: $0) }
         // A resized Dock grows or shrinks around the screen centre: keep the pet where it is on screen instead of
         // carrying it along like a moved window. A pet whose middle is past a shorter Dock's end falls at once.
         if let walk, walk.windowID == DockFoothold.id,
