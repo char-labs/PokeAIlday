@@ -407,4 +407,30 @@ struct HGSSLoungeTests {
         #expect(renderer.tile(at: CGPoint(x: 118, y: 96), walker: walker) == LoungeTile(x: 41, z: 15))
         #expect(renderer.tile(at: CGPoint(x: 128, y: 105), walker: walker) == LoungeTile(x: 42, z: 16))
     }
+
+    /// The original draws every field sprite 6 units south of its tile centre (ov5_021EDEB4 in Platinum, the same
+    /// add after ov01_021F93AC in HGSS), while the camera keeps following the tile centre. Under the type 4 camera
+    /// that puts the feet 6·sin 49.9° ≈ 4.6 px below the screen centre, and the nurse's feet below the counter's
+    /// back edge, as in the original Center capture.
+    @Test func spritesStandSixUnitsSouthOfTheirTileLikeTheOriginal() throws {
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        let tile = LoungeTile(x: 39, z: 13)
+        let up = try pixels(try #require(renderer.render(.init(place: .init(floor: .first, tile: tile, facing: .up)),
+                                                          sheet: "lounge-actor-hero")))
+        let down = try pixels(try #require(renderer.render(.init(place: .init(floor: .first, tile: tile, facing: .down)),
+                                                            sheet: "lounge-actor-hero")))
+        // Only the player's sprite changes between the two facings; its shoes match, so the last changed row sits
+        // about 5 rows above the feet (91 with the feet on the tile centre).
+        func changed(_ y: Int) -> Bool {
+            (96..<160).contains { (x: Int) -> Bool in
+                let i = (y * 256 + x) * 4
+                return up[i] != down[i] || up[i + 1] != down[i + 1] || up[i + 2] != down[i + 2]
+            }
+        }
+        let lowest = (0..<192).last(where: changed)
+        #expect(lowest.map { $0 >= 95 } == true, "lowest sprite row \(String(describing: lowest))")
+        // The nurse's card moves with her: the gap above her drawn head (y 42) no longer talks to her.
+        let walker = LoungeWalker(place: .init(floor: .first, tile: tile, facing: .up))
+        #expect(renderer.tile(at: CGPoint(x: 128, y: 42), walker: walker) != LoungeTile(x: 39, z: 11))
+    }
 }

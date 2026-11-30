@@ -34,7 +34,8 @@ final class HGSSLoungeRenderer {
             guard let sheet = spot.sheet else { continue }
             let staff = SCNNode(geometry: Self.card(floor.camera))
             show(sheet, row: spot.staffFacing.rawValue, column: 0, on: staff, camera: floor.camera)
-            staff.simdPosition = Self.feet(x: Float(spot.target.x), z: Float(spot.target.z), y: layout.height(floor, spot.target))
+            staff.simdPosition = Self.feet(x: Float(spot.target.x), z: Float(spot.target.z) + Self.spriteSouth,
+                                           y: layout.height(floor, spot.target))
             scene.rootNode.addChildNode(staff)
         }
         scenes[floor] = scene
@@ -62,7 +63,7 @@ final class HGSSLoungeRenderer {
         }
         let (x, z) = walker.position
         let feet = Self.feet(x: x, z: z, y: walker.height(layout: layout))
-        player.simdPosition = feet
+        player.simdPosition = Self.feet(x: x, z: z + Self.spriteSouth, y: feet.y)
         show(sheet, row: walker.place.facing.rawValue, column: walker.frameColumn, on: player, camera: camera)
         cameraNode.simdPosition = camera.position(target: feet)
         cameraNode.simdLook(at: feet, up: SIMD3(0, 1, 0), localFront: SIMD3(0, 0, -1))
@@ -82,7 +83,8 @@ final class HGSSLoungeRenderer {
         }
         for spot in LoungeSpot.all where spot.floor == walker.place.floor && spot.sheet != nil {
             // A staff card covers its 32×32 sprite above the feet, scaled by its depth in perspective.
-            let (feet, scale) = screen(Float(spot.target.x) + 0.5, Float(spot.target.z) + 0.5, layout.height(spot.floor, spot.target))
+            let (feet, scale) = screen(Float(spot.target.x) + 0.5, Float(spot.target.z) + 0.5 + Self.spriteSouth,
+                                       layout.height(spot.floor, spot.target))
             let side = 32 * scale
             if CGRect(x: feet.x - side / 2, y: feet.y - side, width: side, height: side).contains(point) { return spot.target }
         }
@@ -121,6 +123,10 @@ final class HGSSLoungeRenderer {
         node.eulerAngles.x = -.pi / 2
         return node
     }
+
+    /// Field sprites are drawn 6 units south of their position, in tiles (ov5_021EDEB4; HGSS adds 6 << 12 to z after
+    /// ov01_021F93AC). The camera keeps following the position itself.
+    private static let spriteSouth: Float = 6.0 / 16
 
     private static func feet(x: Float, z: Float, y: Float) -> SIMD3<Float> {
         SIMD3(x * 16 + 8, y, z * 16 + 8)
