@@ -2780,6 +2780,18 @@
    "name": "Sitrus Berry",
    "description": "It may be used or held by a Pokémon to heal the user’s HP a little."
   },
+  "freshWater": {
+   "name": "Fresh Water",
+   "description": "Water with a high mineral content. It restores the HP of one Pokémon by 50 points."
+  },
+  "sodaPop": {
+   "name": "Soda Pop",
+   "description": "A fizzy soda drink. It restores the HP of one Pokémon by 60 points."
+  },
+  "lemonade": {
+   "name": "Lemonade",
+   "description": "A very sweet drink. It restores the HP of one Pokémon by 80 points."
+  },
   "fireStone": {
    "name": "Fire Stone",
    "description": "A stone used to evolve certain Pokémon."

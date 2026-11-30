@@ -19,6 +19,8 @@ CACHE = ROOT / 'build/hgss-revival-items'
 ICONS = {
     'poke-ball': (8, 9), 'great-ball': (6, 7), 'ultra-ball': (4, 5),
     'potion': (24, 25), 'super-potion': (24, 37), 'hyper-potion': (24, 36), 'max-potion': (33, 35),
+    # Lounge Mart drink cooler (docs/specs/2026-11-30-lounge-frontier-mart-additions.md).
+    'fresh-water': (43, 44), 'soda-pop': (45, 46), 'lemonade': (47, 48),
     'antidote': (26, 27), 'burn-heal': (30, 28), 'ice-heal': (30, 29), 'awakening': (30, 31),
     'paralyze-heal': (30, 32), 'full-heal': (38, 39), 'revive': (40, 42), 'revival-herb': (56, 57),
     'ether': (58, 59), 'max-ether': (58, 60), 'pp-up': (92, 93),

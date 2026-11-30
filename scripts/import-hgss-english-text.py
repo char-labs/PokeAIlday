@@ -35,6 +35,8 @@ ITEMS = {
     'lifeOrb': 270, 'choiceSpecs': 297, 'expertBelt': 268, 'quickClaw': 217, 'shellBell': 253, 'wiseGlasses': 267,
     'mentalHerb': 219, 'cheriBerry': 149, 'chestoBerry': 150, 'pechaBerry': 151, 'rawstBerry': 152,
     'aspearBerry': 153, 'leppaBerry': 154, 'oranBerry': 155, 'lumBerry': 157, 'sitrusBerry': 158,
+    # Lounge Mart drink cooler.
+    'freshWater': 30, 'sodaPop': 31, 'lemonade': 32,
 }
 APP_ITEM_NAMES = {
     'fireStone': 'Fire Stone', 'waterStone': 'Water Stone', 'thunderStone': 'Thunder Stone',

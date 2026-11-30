@@ -55,7 +55,15 @@ public enum StoreCatalog {
         StoreOffer(item: $0, price: 4_200, requiredBadgeTier: 4, requiredPetLevel: 25, usesOwnedPokemonLevel: true)
     }
 
+    /// The Lounge Mart's drink cooler, apart from the clerk's list. Prices are the HGSS item prices
+    /// (pret/pokeheartgold e1d5a46 files/itemtool/itemdata/item_data.csv).
+    public static let drinkOffers: [StoreOffer] = [
+        .init(item: .freshWater, price: 200, requiredBadgeTier: 0, requiredPetLevel: 5),
+        .init(item: .sodaPop, price: 300, requiredBadgeTier: 0, requiredPetLevel: 5),
+        .init(item: .lemonade, price: 350, requiredBadgeTier: 0, requiredPetLevel: 5),
+    ]
+
     public static func offer(for item: InventoryItem) -> StoreOffer? {
-        offers.first { $0.item == item }
+        (offers + drinkOffers).first { $0.item == item }
     }
 }

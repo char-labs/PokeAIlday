@@ -42,6 +42,8 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
     case superPotion
     case hyperPotion
     case maxPotion
+    /// HGSS vending drinks, sold at the Lounge Mart's drink cooler.
+    case freshWater, sodaPop, lemonade
     case antidote
     case burnHeal
     case iceHeal
@@ -67,7 +69,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
     public var category: InventoryCategory {
         switch self {
         case .pokeBall, .greatBall, .ultraBall, .masterBall: .balls
-        case .potion, .superPotion, .hyperPotion, .maxPotion,
+        case .potion, .superPotion, .hyperPotion, .maxPotion, .freshWater, .sodaPop, .lemonade,
              .antidote, .burnHeal, .iceHeal, .awakening, .paralyzeHeal, .fullHeal, .revive, .revivalHerb: .medicine
         case .ether, .maxEther, .ppUp: .pp
         case .fireStone, .waterStone, .thunderStone, .leafStone, .moonStone, .heartScale: .items
@@ -206,6 +208,10 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .superPotion: 50
         case .hyperPotion: 200
         case .maxPotion: .max
+        // hp_restore_param in pret/pokeheartgold item_data.csv.
+        case .freshWater: 50
+        case .sodaPop: 60
+        case .lemonade: 80
         default: nil
         }
     }
