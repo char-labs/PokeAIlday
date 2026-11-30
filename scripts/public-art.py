@@ -122,7 +122,11 @@ def generate(root):
 
     items = ("antidote awakening burn-heal ether full-heal great-ball hyper-potion ice-heal max-ether "
              "max-potion paralyze-heal poke-ball potion pp-up revival-herb revive super-potion ultra-ball heart-scale "
-             "fire-stone water-stone thunder-stone leaf-stone moon-stone").split()
+             "fire-stone water-stone thunder-stone leaf-stone moon-stone "
+             "hp-up protein iron calcium zinc carbos focus-sash focus-band choice-band choice-scarf scope-lens "
+             "muscle-band bright-powder white-herb power-herb toxic-orb flame-orb leftovers life-orb choice-specs "
+             "expert-belt quick-claw shell-bell wise-glasses mental-herb cheri-berry chesto-berry pecha-berry "
+             "rawst-berry aspear-berry leppa-berry oran-berry lum-berry sitrus-berry").split()
     for index, name in enumerate(items):
         art = item(name, index)
         write(root, f"{mac}ItemSprites/item-{name}.png", art.png())

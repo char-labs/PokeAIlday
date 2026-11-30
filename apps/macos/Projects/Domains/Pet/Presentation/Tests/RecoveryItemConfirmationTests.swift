@@ -259,7 +259,8 @@ private final class FakeRecoveryStore: TokenUsageViewState {
     func throwBall(_ ball: InventoryItem) {}
     func usePotion() {}
     func useEther() {}
-    func freeRest() {}
+    func healAtCenter() -> CenterHealOutcome { .notReady }
+    func exchangeBattlePoints(for item: InventoryItem, quantity: Int) -> Bool { false }
     func acceptPendingEvolution(of pokemonID: UUID) {}
     func cancelPendingEvolution(of pokemonID: UUID) {}
     func recordDisplay(_ display: AnalyticsDisplay) {}

@@ -73,6 +73,7 @@ extension PetView {
             else if selectedRecoveryItem != nil { selectedRecoveryItem = nil }
             else if showsPartySummary { showsPartySummary = false }
             else if destination == .battle && battleMenu != "main" { battleMenu = "main"; battleCursor = 0 }
+            else if destination.isLoungeService { returnToLounge() }
             else { showsMainMenu = true; menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0 }
             return true
         }

@@ -105,6 +105,19 @@ public struct LinkBattleEngine: Equatable, Sendable {
 
     public var digest: String { LinkBattleDigest.make(game) }
 
+    /// BP the viewer earns if it won (`TrainerGame.linkBattlePoints`); levels do not change in a link battle.
+    public var viewerBattlePoints: Int {
+        guard let battle = game.battle else { return 0 }
+        let requesterLevels = game.pokemon.map(\.progression.profile.level)
+        let accepterLevels = accepterParty.map(\.progression.profile.level)
+        let requesterLeft = game.pokemon.filter { $0.hp > 0 }.count
+        let accepterLeft = ([battle.wild] + (battle.gym?.remainingOpponents ?? [])).filter { $0.hp > 0 }.count
+        return viewer == .requester
+            ? TrainerGame.linkBattlePoints(survivors: requesterLeft, ownLevels: requesterLevels, foeLevels: accepterLevels)
+            : TrainerGame.linkBattlePoints(survivors: accepterLeft, ownLevels: accepterLevels, foeLevels: requesterLevels)
+    }
+
+
     /// The requester's result; the accepter reads it the other way round. nil while the battle goes on.
     public var outcome: LinkBattleOutcome? {
         guard let battle = game.battle else { return nil }

@@ -35,11 +35,30 @@ struct InventoryBagOrderTests {
 
     @Test func theBagShowsPPItemsInTheRecoveryPocket() {
         let inventory = Inventory(stacks: [.pokeBall: 1, .potion: 1, .ether: 1, .ppUp: 1])
-        #expect(InventoryCategory.bagPockets == [.medicine, .balls, .technicalMachines])
+        #expect(InventoryCategory.bagPockets == [.medicine, .balls, .technicalMachines, .berries])
         #expect(Set(inventory.bagItems(in: .medicine)) == [.potion, .ether, .ppUp])
         #expect(inventory.bagItems(in: .balls) == [.pokeBall])
         #expect(inventory.bagItems(in: .technicalMachines).isEmpty)
         #expect(InventoryCategory.shopPockets == [.balls, .medicine, .pp])
+    }
+
+    /// HGSS pockets: vitamins in Medicine (field only), held items in Items, berries in Berries; the battle bag
+    /// shows none of them. Names come from the battle catalog, ids match the battle engine's.
+    @Test func exchangePrizesLandInTheirHGSSPockets() throws {
+        let inventory = Inventory(stacks: [.protein: 1, .focusSash: 1, .sitrusBerry: 1, .potion: 1])
+        #expect(Set(inventory.bagItems(in: .medicine)) == [.protein, .potion])
+        #expect(inventory.bagItems(in: .items) == [.focusSash])
+        #expect(inventory.bagItems(in: .berries) == [.sitrusBerry])
+        #expect(InventoryItem.choiceBand.heldID == "choice-band")
+        #expect(InventoryItem.sitrusBerry.heldID == "sitrus-berry")
+        #expect(InventoryItem.focusSash.displayName == "기합의띠")
+        #expect(InventoryItem.toxicOrb.displayName == "맹독구슬")
+        #expect(L10n.with(.english) { InventoryItem.quickClaw.displayName } == "Quick Claw")
+        for item in InventoryItem.allCases where [.vitamins, .heldItems, .berries].contains(item.category) {
+            #expect(item.displayName != item.rawValue.uppercased(), "\(item) has no name")
+        }
+        let restored = try JSONDecoder().decode(Inventory.self, from: JSONEncoder().encode(inventory))
+        #expect(restored == inventory)
     }
 
     @Test func theMostRecentlyObtainedItemComesFirst() {

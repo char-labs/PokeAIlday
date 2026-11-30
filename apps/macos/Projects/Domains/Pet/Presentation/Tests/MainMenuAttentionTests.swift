@@ -9,9 +9,11 @@ import Testing
 @MainActor
 struct MainMenuAttentionTests {
     @Test func settingsIsTheLastMenuItem() {
-        #expect(PopoverDestination.menuOrder.last == .account)
-        #expect(PopoverDestination.menuOrder.count == PopoverDestination.allCases.count)
-        #expect(Set(PopoverDestination.menuOrder) == Set(PopoverDestination.allCases))
+        // Spec 2026-11-30-lounge-v1: seven buttons; the shop, PC and communication open inside the Lounge, so ⌘8/⌘9 open nothing.
+        #expect(PopoverDestination.menuOrder == [.party, .battle, .bag, .lounge, .badges, .trainerCard, .account])
+        // The BP exchange (spec 2026-11-30-lounge-frontier-bp) opens from the Battle Frontier lobby clerk only.
+        #expect(PopoverDestination.allCases.filter(\.isLoungeService) == [.storage, .trade, .store, .exchange])
+        #expect(!PopoverDestination.menuOrder.contains(.exchange))
     }
 
     /// The main menu has nowhere to go back to, so its prompt bar draws no Back button and the text box takes the row.

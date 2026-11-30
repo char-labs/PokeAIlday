@@ -111,6 +111,8 @@ struct LinkBattleSessionTests {
         #expect(mine.id == theirs.id && mine.id == pair.requester.id)
         #expect(mine.peer.name == "Lyra" && theirs.peer.name == "Gold")
         #expect(mine.outcome == .win && theirs.outcome == .loss)
+        // The winner is paid by the app rule (3…9), the loser nothing.
+        #expect((3...9).contains(mine.battlePoints) && theirs.battlePoints == 0)
         pair.send(fromRequester: pair.requester.saved(true))
         pair.send(fromAccepter: pair.accepter.saved(true))
         #expect(pair.requester.resultToSave == nil)

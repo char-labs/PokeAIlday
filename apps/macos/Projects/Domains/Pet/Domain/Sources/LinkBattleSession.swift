@@ -161,9 +161,9 @@ public struct LinkBattleSession: Equatable, Sendable {
     }
 
     /// The result to record, until `saved` is called.
-    public var resultToSave: (id: UUID, peer: TradeTrainer, outcome: LinkBattleOutcome)? {
+    public var resultToSave: (id: UUID, peer: TradeTrainer, outcome: LinkBattleOutcome, battlePoints: Int)? {
         guard case let .finished(outcome?) = phase, !resultHandled else { return nil }
-        return (id, peer, outcome)
+        return (id, peer, outcome, outcome == .win ? engine?.viewerBattlePoints ?? 0 : 0)
     }
 
     /// After trying to save `resultToSave`; only a saved result is announced.

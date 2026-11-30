@@ -4,7 +4,7 @@
 Sources (pinned pret/pokeheartgold, read from src/application/bag/*.c and src/item.c):
 - Pocket icons: bag_graphics OBJ char 51, cells 49 (cell = pocket id), palette 48. The bag loads
   bank 8+pocket for every icon and bank `pocket` for the open pocket (BagApp_LoadObjPaletteByPocket).
-  HGSS pocket ids (include/constants/items.h): 0 items, 1 medicine, 2 balls, 3 TMs & HMs.
+  HGSS pocket ids (include/constants/items.h): 0 items, 1 medicine, 2 balls, 3 TMs & HMs, 4 berries.
 - Disc icons: item_icon NCGR 397 (TM) / 414 (HM) with the per-item NCLR from sItemIndexMappings.
 - TM/HM row: BagApp_PrintTMorHMNumberOnWindow draws the "No." glyph (graphic/font member 5,
   glyph 2) and two digits from the same sheet; HMs use the 24x16 "HM" label from bag_graphics
@@ -25,7 +25,7 @@ PIN = HELPER['PIN']
 CACHE = ROOT / 'build/hgss-bag-artwork'
 OUT = ROOT / 'apps/macos/Projects/App/Resources/HGSSBagArtwork'
 INVENTORY = ROOT / 'apps/macos/Projects/Domains/Pet/Domain/Sources/Inventory.swift'
-POCKETS = {'items': 0, 'medicine': 1, 'balls': 2, 'machines': 3}
+POCKETS = {'items': 0, 'medicine': 1, 'balls': 2, 'machines': 3, 'berries': 4}
 SOURCES = []
 
 

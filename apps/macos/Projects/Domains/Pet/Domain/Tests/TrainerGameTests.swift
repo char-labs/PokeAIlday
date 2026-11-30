@@ -155,21 +155,14 @@ struct TrainerGameTests {
         #expect(escapedSpecies != nil)
     }
 
-    @Test func purchasesAndFreeRestRespectBalanceAndCooldown() {
+    @Test func purchasesRespectBalance() {
         var game = TrainerGame()
         game.chooseStarter("Bulbasaur")
-        let start = Date(timeIntervalSince1970: 1_000_000)
         game.buyPotion()
         game.buyEther()
         #expect(game.money == 4_500)
         #expect(game.potions == 3)
         #expect(game.ethers == 2)
-        game.freeRest(now: start)
-        #expect(game.lastFreeRestAt == start)
-        game.freeRest(now: start.addingTimeInterval(30))
-        #expect(game.lastFreeRestAt == start)
-        game.freeRest(now: start.addingTimeInterval(1_200))
-        #expect(game.lastFreeRestAt == start.addingTimeInterval(1_200))
     }
 
     @Test func shopQuantityIsCappedByMoneyAndBagAndBuysAllOrNothing() {

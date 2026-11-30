@@ -328,7 +328,7 @@ extension PetView {
         let serverBlocksBalls = store.online != nil && isGymBattle
         let category = categories.contains(bagCategory) ? bagCategory : .medicine
         return HGSSItemBrowser(categories: categories, category: Binding(get: { category }, set: { bagCategory = $0 }),
-            entries: store.game.inventory.bagItems(in: category).map { item in
+            entries: store.game.inventory.bagItems(in: category).filter { $0.category != .vitamins }.map { item in
                 .init(item: item, detail: "×\(store.game.inventory.quantity(of: item))",
                     explanation: serverBlocksBalls && item.category == .balls ? L10n.t("관장 포켓몬은 포획할 수 없습니다.") : item.effectDescription,
                     actionTitle: L10n.t("사용한다"), canAct: item != .ppUp && !(item.category == .balls && (serverBlocksBalls || store.game.battle?.awaitsPlayerSwitch == true)))

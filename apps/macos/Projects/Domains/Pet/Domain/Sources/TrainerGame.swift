@@ -54,7 +54,12 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var caughtSpecies: [Int] = []
     var wildCaughtUniqueSpecies: Set<Int> = []
     public internal(set) var legendaryEncounterCount = 0
+    /// The last successful Pokémon Center heal; the Lounge gauge counts from here.
     public internal(set) var lastFreeRestAt: Date?
+    /// Tokens since `lastFreeRestAt`, capped at the gauge goal; nil in saves from before the Lounge.
+    var centerHealTokens: Int?
+    /// Battle Points, kept apart from money; saves from before the BP exchange open with 0.
+    public internal(set) var battlePoints = 0
     public internal(set) var processedTokens = -1
     /// Local wild encounters need this many token credits (100 tokens each).
     static let localEncounterCredits = 400
@@ -207,6 +212,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             return false
         }
         guard total > processedTokens else { return createsLocalEncounter && createEncounterIfReady(now: now) }
+        countCenterHealTokens(upTo: total)
         let oldXP = processedTokens / 100
         let newXP = total / 100
         processedTokens = total
@@ -356,17 +362,6 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         message = capture ? "A fainted Pokémon cannot be captured." : "Encounter complete"
         self.battle = nil
         lastResolvedAt = now
-    }
-
-    public mutating func freeRest(now: Date = Date()) {
-        guard battle == nil, lastFreeRestAt.map({ now.timeIntervalSince($0) >= 1_200 }) ?? true,
-              let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return }
-        pokemon[index].hp = pokemon[index].maxHP
-        for slot in pokemon[index].moves.indices {
-            pokemon[index].moves[slot].pp = pokemon[index].moves[slot].maxPP
-        }
-        lastFreeRestAt = now
-        message = "Rested and restored HP/PP."
     }
 
     public var canLearnPendingMovesBetweenTurns: Bool {

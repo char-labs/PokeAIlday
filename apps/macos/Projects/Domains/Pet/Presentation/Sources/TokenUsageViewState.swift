@@ -89,7 +89,10 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     func throwBall(_ ball: InventoryItem)
     func usePotion()
     func useEther()
-    func freeRest()
+    /// The Lounge nurse; a failed save keeps the party and the gauge as they were.
+    func healAtCenter() -> CenterHealOutcome
+    /// Battle Frontier exchange: true when the BP and the item were saved together.
+    func exchangeBattlePoints(for item: InventoryItem, quantity: Int) -> Bool
     func acceptPendingEvolution(of pokemonID: UUID)
     func cancelPendingEvolution(of pokemonID: UUID)
     func recordDisplay(_ display: AnalyticsDisplay)

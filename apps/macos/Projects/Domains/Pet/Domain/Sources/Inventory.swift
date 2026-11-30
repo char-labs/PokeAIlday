@@ -6,6 +6,11 @@ public enum InventoryCategory: String, CaseIterable, Codable, Sendable, Identifi
     case pp
     case technicalMachines
     case items
+    case berries
+    /// Shown in the medicine pocket, as in HGSS, but used only outside battle.
+    case vitamins
+    /// Shown in the items pocket; held in battle (docs/specs/2026-11-30-lounge-frontier-bp.md).
+    case heldItems
 
     public var id: String { rawValue }
 
@@ -15,14 +20,16 @@ public enum InventoryCategory: String, CaseIterable, Codable, Sendable, Identifi
         case .medicine: L10n.t("회복")
         case .pp: "PP"
         case .technicalMachines: "TM/HM"
-        case .items: L10n.t("도구")
+        case .items, .heldItems: L10n.t("도구")
+        case .berries: L10n.t("나무열매")
+        case .vitamins: L10n.t("회복")
         }
     }
 
     /// The bag shows PP items in the recovery pocket; the shop keeps its separate PP pocket.
-    /// HGSS pocket order: medicine, balls, then TMs & HMs.
+    /// HGSS pocket order: medicine, balls, then TMs & HMs, then berries.
     public static let battleBagPockets: [InventoryCategory] = [.medicine, .balls]
-    public static let bagPockets = battleBagPockets + [.technicalMachines]
+    public static let bagPockets = battleBagPockets + [.technicalMachines, .berries]
     public static let shopPockets: [InventoryCategory] = [.balls, .medicine, .pp]
 }
 
@@ -48,6 +55,10 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
     case ppUp
     case fireStone, waterStone, thunderStone, leafStone, moonStone
     case heartScale
+    case hpUp, protein, iron, calcium, zinc, carbos
+    case focusSash, focusBand, choiceBand, choiceScarf, scopeLens, muscleBand, brightPowder, whiteHerb, powerHerb,
+         toxicOrb, flameOrb, leftovers, lifeOrb, choiceSpecs, expertBelt, quickClaw, shellBell, wiseGlasses, mentalHerb
+    case cheriBerry, chestoBerry, pechaBerry, rawstBerry, aspearBerry, leppaBerry, oranBerry, lumBerry, sitrusBerry
     case tm02, tm03, tm06, tm13, tm17, tm19, tm26, tm29, tm30, tm31, tm34, tm40, tm48, tm50, tm79, tm80, tm81, tm91
     case hm01, hm02, hm03, hm04, hm05, hm06, hm07, hm08
 
@@ -60,13 +71,32 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
              .antidote, .burnHeal, .iceHeal, .awakening, .paralyzeHeal, .fullHeal, .revive, .revivalHerb: .medicine
         case .ether, .maxEther, .ppUp: .pp
         case .fireStone, .waterStone, .thunderStone, .leafStone, .moonStone, .heartScale: .items
+        case .hpUp, .protein, .iron, .calcium, .zinc, .carbos: .vitamins
+        case .focusSash, .focusBand, .choiceBand, .choiceScarf, .scopeLens, .muscleBand, .brightPowder, .whiteHerb,
+             .powerHerb, .toxicOrb, .flameOrb, .leftovers, .lifeOrb, .choiceSpecs, .expertBelt, .quickClaw, .shellBell,
+             .wiseGlasses, .mentalHerb: .heldItems
+        case .cheriBerry, .chestoBerry, .pechaBerry, .rawstBerry, .aspearBerry, .leppaBerry, .oranBerry, .lumBerry,
+             .sitrusBerry: .berries
         case .tm02, .tm03, .tm06, .tm13, .tm17, .tm19, .tm26, .tm29, .tm30, .tm31, .tm34, .tm40,
              .tm48, .tm50, .tm79, .tm80, .tm81, .tm91,
              .hm01, .hm02, .hm03, .hm04, .hm05, .hm06, .hm07, .hm08: .technicalMachines
         }
     }
 
-    public var bagPocket: InventoryCategory { category == .pp ? .medicine : category }
+    public var bagPocket: InventoryCategory {
+        switch category {
+        case .pp, .vitamins: .medicine
+        case .heldItems: .items
+        default: category
+        }
+    }
+
+    /// The battle engine's item id (`choiceBand` → `choice-band`), as `GamePokemon.heldItem` stores it.
+    public var heldID: String {
+        rawValue.reduce(into: "") { id, character in
+            id += character.isUppercase ? "-" + character.lowercased() : String(character)
+        }
+    }
 
     /// The Korean name, or the HGSS item name in a translated language.
     public var displayName: String {
@@ -145,7 +175,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .leafStone: "리프의돌"
         case .moonStone: "달의돌"
         case .heartScale: "하트비늘"
-        default: rawValue.uppercased()
+        default: LocalBattleCatalog.abilityMetadata.itemNames[heldID] ?? rawValue.uppercased()
         }
     }
 

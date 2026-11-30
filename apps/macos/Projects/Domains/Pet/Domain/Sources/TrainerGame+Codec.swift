@@ -5,7 +5,7 @@ extension TrainerGame {
         case localDesktopSeconds, localDesktopDay, localDesktopXP
         case serverAuthority
         case activitySyncVersion, encounterEpochId, activityRemainder, battleControlDeviceId, battleControlGeneration, encounterNotificationClaimed
-        case pokemon, pendingCapturedPokemon, activeID, money, inventory, balls, potions, ethers, earnedGymBadges, lastFreeRestAt
+        case pokemon, pendingCapturedPokemon, activeID, money, inventory, balls, potions, ethers, earnedGymBadges, lastFreeRestAt, centerHealTokens, battlePoints
         case gymProgress, caughtSpecies, wildCaughtUniqueSpecies, legendaryEncounterCount
         case encounterProgressRemainder, encounterProgressVersion
         case processedTokens, encounterXP, pendingEncounter, battle, lastResolvedAt, message
@@ -62,6 +62,8 @@ extension TrainerGame {
         caughtSpecies = try values.decodeIfPresent([Int].self, forKey: .caughtSpecies) ?? []
         legendaryEncounterCount = try values.decodeIfPresent(Int.self, forKey: .legendaryEncounterCount) ?? 0
         lastFreeRestAt = try values.decodeIfPresent(Date.self, forKey: .lastFreeRestAt)
+        centerHealTokens = try values.decodeIfPresent(Int.self, forKey: .centerHealTokens)
+        battlePoints = min(max(0, try values.decodeIfPresent(Int.self, forKey: .battlePoints) ?? 0), Self.maximumBattlePoints)
         processedTokens = try values.decode(Int.self, forKey: .processedTokens)
         encounterXP = try values.decode(Int.self, forKey: .encounterXP)
         encounterProgressRemainder = try values.decodeIfPresent(Int.self, forKey: .encounterProgressRemainder) ?? 0
@@ -139,6 +141,8 @@ extension TrainerGame {
         }
         try values.encode(legendaryEncounterCount, forKey: .legendaryEncounterCount)
         try values.encodeIfPresent(lastFreeRestAt, forKey: .lastFreeRestAt)
+        try values.encodeIfPresent(centerHealTokens, forKey: .centerHealTokens)
+        if battlePoints > 0 { try values.encode(battlePoints, forKey: .battlePoints) }
         try values.encode(processedTokens, forKey: .processedTokens)
         try values.encode(encounterXP, forKey: .encounterXP)
         try values.encode(encounterProgressRemainder, forKey: .encounterProgressRemainder)

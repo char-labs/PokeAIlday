@@ -17,6 +17,8 @@ public struct UnconfirmedLinkBattle: Codable, Equatable, Sendable {
     public let id: UUID
     public let peer: UUID
     public let outcome: LinkBattleOutcome
+    /// BP this win added, taken back with the result; nil for a battle without BP.
+    public var battlePoints: Int? = nil
 }
 
 extension TrainerGame {
@@ -24,7 +26,8 @@ extension TrainerGame {
 
     /// Adds one result. False, changing nothing, when this battle is already counted.
     @discardableResult
-    public mutating func recordLinkBattle(id: UUID, peer: TradeTrainer, outcome: LinkBattleOutcome, at date: Date) -> Bool {
+    public mutating func recordLinkBattle(id: UUID, peer: TradeTrainer, outcome: LinkBattleOutcome, at date: Date,
+                                          battlePoints: Int = 0) -> Bool {
         guard !recentLinkBattleIDs.contains(id) else { return false }
         var record = linkBattleRecords[peer.id] ?? LinkBattleRecord(name: peer.name, wins: 0, losses: 0, draws: 0, lastBattleAt: date)
         record.name = peer.name
@@ -35,7 +38,11 @@ extension TrainerGame {
         case .draw: record.draws += 1
         }
         linkBattleRecords[peer.id] = record
-        unconfirmedLinkBattles.append(UnconfirmedLinkBattle(id: id, peer: peer.id, outcome: outcome))
+        // Only a win pays, once per battle ID (the recent list refuses a repeat).
+        let before = self.battlePoints
+        if outcome == .win { addBattlePoints(battlePoints) }
+        let paid = self.battlePoints - before
+        unconfirmedLinkBattles.append(UnconfirmedLinkBattle(id: id, peer: peer.id, outcome: outcome, battlePoints: paid > 0 ? paid : nil))
         recentLinkBattleIDs = Array((recentLinkBattleIDs + [id]).suffix(Self.linkBattleHistoryLimit))
         return true
     }
@@ -49,6 +56,7 @@ extension TrainerGame {
     public mutating func retractLinkBattle(_ id: UUID) {
         guard let entry = unconfirmedLinkBattles.first(where: { $0.id == id }) else { return }
         unconfirmedLinkBattles.removeAll { $0.id == id }
+        addBattlePoints(-(entry.battlePoints ?? 0))
         // The ID stays in the recent list: it keeps being refused as a duplicate and the list stays full for `hasRecordedLinkBattle`.
         guard var record = linkBattleRecords[entry.peer] else { return }
         switch entry.outcome {

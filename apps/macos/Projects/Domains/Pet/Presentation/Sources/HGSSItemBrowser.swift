@@ -33,6 +33,7 @@ struct HGSSItemBrowser: View {
     let action: (InventoryItem) -> Void
     var onPurchase: ((InventoryItem, Int) -> Void)? = nil
     var showsBagInspector = false
+    var currency = HGSSCurrency.yen
     @State private var page = 0
     @State var quantity = 1
     @State var confirmingQuantity = false
@@ -55,8 +56,8 @@ struct HGSSItemBrowser: View {
     private var pocketColor: Color {
         switch category {
         case .balls: HGSS.ballGold
-        case .technicalMachines, .items: Color(red: 0.60, green: 0.81, blue: 0.76)
-        case .medicine, .pp: HGSS.medicineOrange
+        case .technicalMachines, .items, .heldItems, .berries: Color(red: 0.60, green: 0.81, blue: 0.76)
+        case .medicine, .pp, .vitamins: HGSS.medicineOrange
         }
     }
 
@@ -72,7 +73,8 @@ struct HGSSItemBrowser: View {
                     onStep: { quantity = Self.tap(quantity, by: $0, maximum: quantityMaximum ?? 1) },
                     onBuy: { confirmYes = true; confirmingQuantity = true },
                     onYes: { if quantityMaximum != nil { buy() } else if let selected { action(selected.item) } },
-                    onNo: { if quantityMaximum != nil { confirmingQuantity = false } else { dismissAction() } })
+                    onNo: { if quantityMaximum != nil { confirmingQuantity = false } else { dismissAction() } },
+                    currency: currency)
             } else {
                 classic
             }
@@ -109,7 +111,7 @@ struct HGSSItemBrowser: View {
             // HGSS pocket icons sit on a 32 DS px grid with no extra gap.
             HStack(spacing: money == nil ? 0 : 6) {
                 if let money {
-                    Text(L10n.t("소지금\n¥{money}", ["money": "\(money)"])).hgssDialogue(ink: .white)
+                    Text(currency == .yen ? L10n.t("소지금\n¥{money}", ["money": "\(money)"]) : "BP\n\(money) BP").hgssDialogue(ink: .white)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                 ForEach(categories) { pocket in
@@ -245,13 +247,13 @@ struct HGSSItemBrowser: View {
     }
 
     private func shopPrompt(_ entry: Entry) -> String {
-        quantityPrompt(entry) ?? L10n.t("{item} {quantity}개, 모두 ¥{total}이에요. 괜찮을까요?",
-            ["item": entry.item.displayName, "quantity": "1", "total": "\(entry.unitPrice)"])
+        quantityPrompt(entry) ?? currency.confirmation(item: entry.item.displayName, quantity: 1, total: entry.unitPrice)
     }
 
     private var shopProductDescription: String? {
         guard money != nil, showsAction, !confirmingQuantity, !purchaseCompleted, activeNotice == nil else { return nil }
-        return selected?.item.shopUsageDescription
+        // A BP prize reads its own line (a TM's move); the yen shop its usage line.
+        return currency == .yen ? selected?.item.shopUsageDescription : selected?.explanation
     }
 
     private func open(_ entry: Entry) {
@@ -632,10 +634,9 @@ struct HGSSItemBrowser: View {
     private func quantityPrompt(_ entry: Entry) -> String? {
         guard quantityMaximum != nil else { return nil }
         if confirmingQuantity {
-            return L10n.t("{item} {quantity}개, 모두 ¥{total}이에요. 괜찮을까요?",
-                ["item": entry.item.displayName, "quantity": "\(quantity)", "total": "\(entry.unitPrice * quantity)"])
+            return currency.confirmation(item: entry.item.displayName, quantity: quantity, total: entry.unitPrice * quantity)
         }
-        return L10n.t("{item|을/를} 몇 개 살까요?", ["item": entry.item.displayName])
+        return currency.quantityQuestion(item: entry.item.displayName)
     }
 
     private func buy() {
@@ -663,7 +664,7 @@ struct HGSSItemBrowser: View {
                 Button("+1") { quantity = Self.step(quantity, key: .up, maximum: maximum) }
                 Button("+10") { quantity = Self.step(quantity, key: .right, maximum: maximum) }
                 Spacer()
-                Text("¥\(total)").hgssDialogue()
+                Text(currency.amount(total)).hgssDialogue()
             }
             HStack {
                 Button(L10n.t("취소"), action: dismissAction)
@@ -854,17 +855,8 @@ extension InventoryItem {
         }
     }
 
-    var hgssSpriteName: String {
-        let names: [InventoryItem: String] = [
-            .pokeBall: "poke-ball", .greatBall: "great-ball", .ultraBall: "ultra-ball", .masterBall: "master-ball",
-            .potion: "potion", .superPotion: "super-potion", .hyperPotion: "hyper-potion", .maxPotion: "max-potion",
-            .antidote: "antidote", .burnHeal: "burn-heal", .iceHeal: "ice-heal", .awakening: "awakening",
-            .paralyzeHeal: "paralyze-heal", .fullHeal: "full-heal", .ether: "ether", .maxEther: "max-ether", .ppUp: "pp-up", .revive: "revive", .revivalHerb: "revival-herb",
-            .fireStone: "fire-stone", .waterStone: "water-stone", .thunderStone: "thunder-stone",
-            .leafStone: "leaf-stone", .moonStone: "moon-stone", .heartScale: "heart-scale",
-        ]
-        return "item-\(names[self] ?? rawValue)"
-    }
+    /// `item-<kebab id>` from `scripts/export-hgss-revival-items.py`.
+    var hgssSpriteName: String { "item-\(heldID)" }
 }
 
 /// Original HGSS bag images exported by `scripts/export-hgss-bag-artwork.py`, drawn at 2× DS pixels.
@@ -891,7 +883,8 @@ private extension InventoryCategory {
         case .balls: "balls"
         case .technicalMachines: "machines"
         case .items: "items"
-        case .pp: nil
+        case .berries: "berries"
+        case .pp, .vitamins, .heldItems: nil
         }
     }
 }

@@ -29,6 +29,8 @@ public final class LinkBattleCenter {
     /// adds the Trainer Card line. No save field: if reconciliation later takes that only record back, the totals are
     /// 0 again and the line can show once more.
     public private(set) var savedFirstRecord = false
+    /// BP the saved result paid here, for the result pages.
+    public private(set) var savedBattlePoints = 0
     /// Shown once on the list, for example after an unconfirmed result was taken back.
     public private(set) var notice: String?
     /// Called while the panel is hidden and the other trainer did something the player should see.
@@ -94,7 +96,7 @@ public final class LinkBattleCenter {
         if let lines = session?.cancel() { send(lines) }
         link.stop()
         isOpen = false; isHidden = false; nearby = []; session = nil; asking = nil; notice = nil; pendingSteps = []
-        savedFirstRecord = false
+        savedFirstRecord = false; savedBattlePoints = 0
     }
 
     /// The panel was hidden or shown again with the battle screen on it. Hidden, the battle goes on;
@@ -165,7 +167,7 @@ public final class LinkBattleCenter {
         default: return
         }
         link.disconnect()
-        session = nil; pendingSteps = []; savedFirstRecord = false
+        session = nil; pendingSteps = []; savedFirstRecord = false; savedBattlePoints = 0
         if isHidden { setIdleTimer() }
         askAboutUnconfirmedBattle()
     }
@@ -257,9 +259,14 @@ public final class LinkBattleCenter {
             pendingSteps = (continuesTurn ? pendingSteps : []) + current.lastSteps
         }
         if let result = current.resultToSave {
-            let recordedBefore = Self.recordCount(game())
-            let ok = apply("link-battle") { $0.recordLinkBattle(id: result.id, peer: result.peer, outcome: result.outcome, at: Date()) }
-            if ok { savedHere = result.id; savedFirstRecord = recordedBefore == 0 && Self.recordCount(game()) > 0 }
+            let recordedBefore = Self.recordCount(game()), pointsBefore = game().battlePoints
+            let ok = apply("link-battle") {
+                $0.recordLinkBattle(id: result.id, peer: result.peer, outcome: result.outcome, at: Date(), battlePoints: result.battlePoints)
+            }
+            if ok {
+                savedHere = result.id; savedFirstRecord = recordedBefore == 0 && Self.recordCount(game()) > 0
+                savedBattlePoints = game().battlePoints - pointsBefore
+            }
             if var saving = session { send(saving.saved(ok)); session = saving }
         }
         if let id = session?.peerRecorded, id == savedHere, confirmed != id,

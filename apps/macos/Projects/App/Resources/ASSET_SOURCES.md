@@ -175,3 +175,40 @@ Eight Kanto badge illustrations from [PokeAPI/sprites](https://github.com/PokeAP
 The special trainer keys are `green` (Viridian first battle) and `red` (Mt. Silver summit). At the pinned HeartGold revision `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`, trainer classes 110/109 use five consecutive members starting at 550/545 in `a/0/5/8`. Green uses mugshot 123–126 and Kanto banner slot 7. Red uses encounter transition 46, with palette 1, character 10, cells 12 and animation 11 in `a/1/0/9`. The eight-by-six randomized window tiles follow overlay 120. The app uses the battle location as the surface behind the transition.
 
 `export-hgss-normal-battlefield.py` uses screen 2 of `a/0/0/7`, character 9 and palette 194 for Viridian Gym, and character 8 and palettes 191–193 for Mt. Silver. It relocates the original platform characters 143/144 (building, OBJ palette 19) or 141/142 (snow, palettes 16–18) from `a/0/0/8` into BG3. The manifests record the input archive digests and filenames.
+
+## Lounge field artwork
+
+Prepared under `private-assets/apps/macos/Projects/App/Resources/HGSSLoungeArtwork/`. The manifest records the map headers, matrix, event, area and land IDs, the source member or byte range of each exported file, and its SHA-256. Source: [pret/pokeheartgold, pinned revision](https://github.com/pret/pokeheartgold/tree/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd).
+
+| Room | Map source | Land member | Event |
+| --- | --- | ---: | ---: |
+| Frontier interior | Battle Tower reception lobby | 339 | 240 |
+| Pokémon Center | Frontier Access 1F | 221 | 480 |
+| Poké Mart | Frontier Access Mart | 220 | 482 |
+| Communication room | Frontier Access Center B1F | 245 | 481 |
+| Frontier plaza | Battle Frontier outdoors (D32, matrix 230, 3×3 blocks, row-major) | 337, 347, 348, 349, 350, 351, 352, 353, 354 | 243 |
+
+Each room includes the DS model, terrain attributes, prop placements, height data, event layout and texture references. Prop 33 is the usable PC terminal model (`pc01`). The battle tower lobby is a visual base for the Lounge's proposed BP counter. The adjacent openings, walkable Lounge boundary and any upstairs use of the communication room are app-designed. Use source events as references when designing the Lounge; their original exits lead to other game maps.
+
+The plaza (`plaza/`) keeps all nine D32 land blocks the same way, skipping each outdoor block's extra header section (ambient sound tiles). Area 92 supplies the terrain textures (`a/0/4/4` member 92) and outdoor build-model textures (`a/0/7/0` member 90). Nine outdoor build models come from `a/0/4/0`: 34, 262–267, 269 and 270. Camera type 8 comes from the map header. The plaza uses the same lighting template as the rooms. [Map header](https://github.com/pret/pokeheartgold/blob/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd/src/data/map_headers.h)
+
+Twenty-eight transparent actor sheets use 32×32 cells in four columns: the eleven room actors and the seventeen other sprites of the D32 objects. The manifest lists texture names in sheet order (numeric suffix, row-major); this order indexes artwork and does not specify animation timing. The exporter uses the sprite-to-model mapping in the pinned overlay_01_sprite_data.s and constants/mmodel.h.
+
+### Lounge source audit
+
+- **BP exchange.** The two original clerks use BFSW2, model 110, at (45,43) and (52,43) in outdoor map D32. The Tower lobby remains the interior reference. The separate reference/bp-counter directory contains the central source cell (matrix 230, land 350), textures, placements and its three distinct prop models. Its exits and terrain are outside the playable Lounge. The two merchant branches list 26 items and 16 TMs. The manifest preserves price, granted quantity and capacity check separately. Rare Candy checks space for 48 and grants one. This table describes the source game only. [D32 events](https://github.com/pret/pokeheartgold/blob/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd/files/fielddata/eventdata/zone_event/243_D32.json) · [Exchange scripts](https://github.com/pret/pokeheartgold/blob/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd/files/fielddata/script/scr_seq/scr_seq_0076_D32.s)
+- **Center recovery.** The nurse counts non-egg party members. The normal player model changes to the healing pose (89/90). Prop 36 anchors six fixed-point positions. The routine spawns ball prop 107 at those offsets, plays its animation 7 with machine prop 37's animation 8, then removes the spawned balls. The manifest records offsets in original 20.12 fixed-point units. The service also has distinct placement and healing sounds. [Nurse script](https://github.com/pret/pokeheartgold/blob/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd/files/fielddata/script/scr_seq/scr_seq_0003.s) · [PokecenterAnimRun](https://github.com/pret/pokeheartgold/blob/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd/asm/overlay_02_02248728.s)
+- **PC and communication.** The center 1F terminal has metatile behavior 131 at (11,12). The original player faces north from (11,13). Terminal prop 33 already included both animation slots (102,103). The basement Wi-Fi reception uses WIFISF, model 102. Local Union Room and wireless Colosseum reception use PCWOMAN2 in the original center 1F event data. The Lounge can reuse the app's local communication service there. [Field interaction](https://github.com/pret/pokeheartgold/blob/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd/src/field/field_control.c)
+- **Rendering and audio.** Source camera types are 16 for the lobby and 4 for the other three rooms. The original 36-byte camera records, indoor lighting template and room material/shape table are provided. A continuous Lounge camera will need an explicit choice at the seam. Eleven original sound sequences cover room music, healing, PC, selection, stairs and purchase. Sound files are original SDAT FAT members. For playback use the manifest's sequence, bank and ordered wave archive dependencies. [Camera records](https://github.com/pret/pokeheartgold/blob/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd/asm/overlay_01_021EABA8.s)
+
+Rebuild from a clean pinned checkout using Python with ndspy 4.2.0 and Pillow 13.0.0:
+
+```sh
+python3 scripts/export-hgss-lounge-artwork.py /path/to/pokeheartgold
+```
+
+The app ships only the converted `scenes/` folder (`App/Project.swift` excludes the rest of `HGSSLoungeArtwork/`). `convert-hgss-lounge-scenes.py` places the four rooms on two floors (1F: Tower lobby, Center, Mart from the left; B1F: communication room), cuts the two app-designed passages, and writes per-floor meshes, textures, actor sheets and `lounge-layout.json` (walkable rows and floor heights). Floor heights come from each room's BDHC plates, as the original engine uses them; the room mesh only chooses between overlapping plates at stair edges, so floor decals such as the Center's Poké Ball emblem do not lift the player. The D32 plaza export is kept as reference only: the converter draws no outdoor map, and of its actor sheets ships only BFSW2, whose clerks the app places at the two ends of the Tower lobby's north wall, after the DP Battle Park exchange corner (the lobby TV prop is left out for the left one). Doormats (tile behaviour 0x65, `WARP_ENTRANCE_SOUTH`) become `M` cells; every mat leaves the Lounge. The doormat arrow texture is taken from `effects/85-h_exit.nsbmd` (`a/1/0/3` member 85, field effect 0x55), whose model carries it inside. It reads only the exported artwork above:
+
+```sh
+python3 scripts/convert-hgss-lounge-scenes.py   # --art DIR to read another export
+```

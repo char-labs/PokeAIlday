@@ -3,10 +3,14 @@ import PetDomain
 import SwiftUI
 
 enum PopoverDestination: String, CaseIterable, Identifiable {
-    case party, battle, bag, store, badges, account, storage, trainerCard, trade
+    case party, battle, bag, lounge, badges, account, storage, trainerCard, trade, store, exchange
 
     // Command-number shortcuts follow this menu order. The settings/account button is always the last menu item.
-    static let menuOrder = allCases.filter { $0 != .account } + [.account]
+    // The shop, PC and communication screens open from their counters in the Lounge (spec 2026-11-30-lounge-v1).
+    static let menuOrder: [PopoverDestination] = [.party, .battle, .bag, .lounge, .badges, .trainerCard, .account]
+
+    /// Screens the Lounge staff and PCs open; closing one returns to the Lounge.
+    var isLoungeService: Bool { self == .store || self == .exchange || self == .storage || self == .trade }
 
     var id: Self { self }
     var title: String {
@@ -14,7 +18,9 @@ enum PopoverDestination: String, CaseIterable, Identifiable {
         case .party: L10n.t("포켓몬")
         case .battle: L10n.t("배틀")
         case .bag: L10n.t("가방")
+        case .lounge: L10n.t("라운지")
         case .store: L10n.t("프렌들리숍")
+        case .exchange: L10n.t("BP 교환")
         case .badges: L10n.t("배지")
         case .account: L10n.t("계정")
         case .storage: L10n.t("PC")
@@ -27,7 +33,7 @@ enum PopoverDestination: String, CaseIterable, Identifiable {
         case .party: "hgss-menu-pokemon"
         case .battle: "hgss-menu-battle"
         case .bag: "hgss-menu-bag"
-        case .store: "hgss-menu-store"
+        case .store, .exchange, .lounge: "hgss-menu-store"
         case .trainerCard: "hgss-menu-account"
         case .account: "hgss-menu-options"
         case .storage: "hgss-menu-storage"
@@ -74,6 +80,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var showsMainMenu = false
     @State var communicationMode: CommunicationMode = .menu
     @State var destination: PopoverDestination = .party
+    /// The Lounge place, kept while a counter's screen is open; a menu entry starts over at the entrance.
+    @State var loungeWalker = LoungeWalker(place: .entrance)
     @State var selectedPartyID: UUID?
     @State var partyBackSelected = false
     @State var showsPartySummary = false
@@ -106,6 +114,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var showsRestoreConfirmation = false
     @State var confirmationCursor = 0
     @State var storeCategory: InventoryCategory = .balls
+    /// The Battle Frontier exchange clerk the BP screen belongs to.
+    @State var exchangeCounter = BattlePointCounter.technicalMachines
     @State var bagCategory: InventoryCategory = .medicine
     @State var localPlaybackFrame: BattleAnimationFrame?
     @State var completedLocalBattleStepID: UUID?
@@ -290,7 +300,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     var usesItemCanvas: Bool {
-        !showsMainMenu && selectedRecoveryItem == nil && (destination == .bag || destination == .store)
+        !showsMainMenu && selectedRecoveryItem == nil && (destination == .bag || destination == .store || destination == .exchange)
     }
 
     var usesStarterCanvas: Bool {
@@ -303,6 +313,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     var usesSummaryCanvas: Bool {
         !showsMainMenu && selectedRecoveryItem == nil && destination == .party && showsPartySummary
+    }
+
+    var usesLoungeCanvas: Bool {
+        !showsMainMenu && selectedRecoveryItem == nil && destination == .lounge && !promptsTrainerSetup
     }
 
     var usesStorageCanvas: Bool {
@@ -391,6 +405,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
         menuCursor = PopoverDestination.menuOrder.firstIndex(of: target) ?? 0
         if target == .badges { badgeSelection = nil; badgeFocus = .badges }
+        if target == .lounge { loungeWalker = .entry }
         selectedRecoveryItem = nil
         showsPartySummary = false
         partyBackSelected = false
@@ -455,6 +470,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 routeMessage = menuAttention.learningAfterBattle
             } else { routeMessage = L10n.t("이미 처리된 기술 학습 소식이에요.") }
         }
+    }
+
+    /// A Lounge counter's screen closed: back on the same tile, facing the same way.
+    func returnToLounge() {
+        communicationMode = .menu
+        editsTrainer = false
+        destination = .lounge
+        showsMainMenu = false
     }
 
     func openMainMenu() {

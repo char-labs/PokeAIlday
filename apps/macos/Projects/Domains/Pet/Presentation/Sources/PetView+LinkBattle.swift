@@ -56,13 +56,15 @@ extension PetView {
     var linkEndingPages: [String] {
         guard let session = linkBattle?.session else { return [] }
         return LinkBattlePresentation.endingPages(session, me: store.game.trainer?.name ?? "",
-                                                  firstRecord: linkBattle?.savedFirstRecord == true)
+                                                  firstRecord: linkBattle?.savedFirstRecord == true,
+                                                  battlePoints: linkBattle?.savedBattlePoints ?? 0)
     }
 
     var linkBattleMessage: String? {
         guard let session = linkBattle?.session else { return nil }
         return LinkBattlePresentation.message(session, playback: linkPlayback, me: store.game.trainer?.name ?? "",
-                                              firstRecord: linkBattle?.savedFirstRecord == true)
+                                              firstRecord: linkBattle?.savedFirstRecord == true,
+                                              battlePoints: linkBattle?.savedBattlePoints ?? 0)
     }
 
     /// A step or an ending line waits for Enter or a click.

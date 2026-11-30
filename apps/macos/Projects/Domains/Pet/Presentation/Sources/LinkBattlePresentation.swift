@@ -55,8 +55,9 @@ enum LinkBattlePresentation {
 
     /// The message box once nothing is left to play: the ending (with the Trainer Card line after a first record),
     /// a command's answer, the wait for the other trainer, or nil for the usual "What will {pokemon} do?".
-    static func message(_ session: LinkBattleSession, playback: LinkBattlePlayback, me: String, firstRecord: Bool = false) -> String? {
-        let pages = endingPages(session, me: me, firstRecord: firstRecord)
+    static func message(_ session: LinkBattleSession, playback: LinkBattlePlayback, me: String, firstRecord: Bool = false,
+                        battlePoints: Int = 0) -> String? {
+        let pages = endingPages(session, me: me, firstRecord: firstRecord, battlePoints: battlePoints)
         if !pages.isEmpty { return pages[min(playback.page, pages.count - 1)] }
         if let notice = playback.notice { return notice }
         return isWaiting(session) ? communicating : nil
@@ -73,10 +74,12 @@ enum LinkBattlePresentation {
 
     /// The lines read before the battle closes. Empty while it goes on.
     /// `firstRecord`: this result is the save's first nearby battle record, so the Trainer Card line follows it.
-    static func endingPages(_ session: LinkBattleSession, me: String, firstRecord: Bool = false) -> [String] {
+    /// `battlePoints`: what this saved win paid, read after the result.
+    static func endingPages(_ session: LinkBattleSession, me: String, firstRecord: Bool = false, battlePoints: Int = 0) -> [String] {
         switch session.phase {
         case .finished(let outcome?):
-            resultPages(outcome, peer: session.peer, me: me, peerForfeited: peerForfeited(session)) + (firstRecord ? recordNotice : [])
+            resultPages(outcome, peer: session.peer, me: me, peerForfeited: peerForfeited(session))
+                + battlePointsPage(battlePoints, me: me) + (firstRecord ? recordNotice : [])
         case .ended(let ending): [HGSSLinkBattleScreen.text(for: ending, session: session)]
         default: []
         }
@@ -85,6 +88,11 @@ enum LinkBattlePresentation {
     /// msg_0583 0, the second sentence: shown once, after the first result this save records (spec screen 6).
     static var recordNotice: [String] {
         [L10n.t("통신대전 횟수와 결과 같은 대전 기록은"), L10n.t("트레이너 카드 뒷면에 기록됩니다.")]
+    }
+
+    /// The BP a won link battle paid (app rule; the original pays BP only in Frontier facilities).
+    static func battlePointsPage(_ points: Int, me: String) -> [String] {
+        points > 0 ? [L10n.t("{me|은/는} {points} BP를 받았다!", names: ["me"], ["me": me, "points": "\(points)"])] : []
     }
 
     /// msg_0197 785, 787, 789; a win by forfeit says so first (956).

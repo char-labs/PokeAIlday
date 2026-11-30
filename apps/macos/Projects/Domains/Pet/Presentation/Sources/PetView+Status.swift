@@ -32,6 +32,8 @@ extension PetView {
             }
             return L10n.t("포켓몬을 선택해 주세요.")
         case .store: return L10n.t("어떤 도구를 구입할까요?")
+        case .exchange: return L10n.t("어떤 상품으로 교환할까요?")
+        case .lounge: return ""
         case .bag: return L10n.t("사용할 도구를 선택해 주세요.")
         case .battle: return L10n.t("다음 행동을 선택해 주세요.")
         case .badges: return L10n.t("배지를 모아 보세요.")
@@ -51,11 +53,11 @@ extension PetView {
     }
 
     var statusContent: some View {
-        VStack(spacing: usesItemCanvas || usesBattleCanvas || usesStarterCanvas || usesTrainerCanvas || usesStorageCanvas ? 0 : 4) {
+        VStack(spacing: usesItemCanvas || usesBattleCanvas || usesStarterCanvas || usesTrainerCanvas || usesStorageCanvas || usesLoungeCanvas ? 0 : 4) {
             if let evolutionPlayback {
                 evolutionScene(evolutionPlayback)
             } else {
-            if selectedRecoveryItem == nil && !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas && !usesTrainerCanvas && !usesStorageCanvas {
+            if selectedRecoveryItem == nil && !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas && !usesTrainerCanvas && !usesStorageCanvas && !usesLoungeCanvas {
             HStack {
                 HGSSMenuHeading(title: menuTitle(showsMainMenu ? PopoverDestination.menuOrder[menuCursor] : destination),
                                 icon: showsMainMenu ? PopoverDestination.menuOrder[menuCursor].icon : destination.icon)
@@ -97,6 +99,8 @@ extension PetView {
                 }
             } else if usesTrainerCanvas {
                 trainerCardContent.id(screenEntry)
+            } else if usesLoungeCanvas {
+                loungeContent
             } else if usesStorageCanvas {
                 storageContent.id(screenEntry)
             } else if usesSummaryCanvas {
@@ -120,9 +124,10 @@ extension PetView {
                         case .battle: battleContent
                         case .bag: bagContent
                         case .store: storeContent
+                        case .exchange: exchangeContent
                         case .badges: badgeCaseContent.onDisappear { badgeSelection = nil; badgeFocus = .badges }
                         case .storage: Text(popoverPrompt).padding(12)
-                        case .trainerCard, .trade: Text(popoverPrompt).padding(12)
+                        case .trainerCard, .trade, .lounge: Text(popoverPrompt).padding(12)
                         case .account:
                             if showsBattleInvitations {
                                 BattleInvitationPanel(owner: store.online?.invitationOwnerID, invitations: (store.online?.battleInvitations ?? []),
@@ -141,7 +146,7 @@ extension PetView {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             }
-            if selectedRecoveryItem == nil && !usesItemCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas && !usesTrainerCanvas && !usesStorageCanvas {
+            if selectedRecoveryItem == nil && !usesItemCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas && !usesTrainerCanvas && !usesStorageCanvas && !usesLoungeCanvas {
             HGSSPromptBar(text: popoverPrompt, backSelected: (usesPartyCanvas && partyBackSelected) ||
                 (!showsMainMenu && destination == .badges && badgeFocus == .back),
                 buttonHeight: showsMainMenu ? HGSS.Metrics.menuButtonHeight : HGSS.Metrics.buttonHeight,
@@ -156,7 +161,7 @@ extension PetView {
             }
             }
         }
-        .padding(evolutionPlayback != nil || selectedRecoveryItem != nil || usesItemCanvas || usesPartyCanvas || usesSummaryCanvas || usesBattleCanvas || usesStarterCanvas || usesTrainerCanvas || usesStorageCanvas ? 0 : 4)
+        .padding(evolutionPlayback != nil || selectedRecoveryItem != nil || usesItemCanvas || usesPartyCanvas || usesSummaryCanvas || usesBattleCanvas || usesStarterCanvas || usesTrainerCanvas || usesStorageCanvas || usesLoungeCanvas ? 0 : 4)
         .background(HGSS.aqua, in: HGSSFrame(radius: HGSS.Radius.panel))
         .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.slate, lineWidth: 2) }
         .font(HGSS.font(16))

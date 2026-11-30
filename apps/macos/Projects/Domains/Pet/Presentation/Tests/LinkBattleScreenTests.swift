@@ -278,7 +278,10 @@ struct LinkBattleScreenTests {
         let (gold, lyra) = LinkBattleCenterTests.pair()
         _ = try Self.finishedBattle(gold, lyra)
         let view = PetView(tokenUsageStore: FakeLinkStore(game: gold.game, center: gold.center))
-        let expected = ["Gold은(는) Lyra에게 이겼다!", "통신대전 횟수와 결과 같은 대전 기록은", "트레이너 카드 뒷면에 기록됩니다."]
+        // The winner reads the BP it was paid between the result and the Trainer Card line.
+        let points = gold.center.savedBattlePoints
+        #expect((3...9).contains(points) && gold.game.battlePoints == points)
+        let expected = ["Gold은(는) Lyra에게 이겼다!", "Gold은(는) \(points) BP를 받았다!", "통신대전 횟수와 결과 같은 대전 기록은", "트레이너 카드 뒷면에 기록됩니다."]
         #expect(view.linkEndingPages == expected)
         // The message box reads the same pages as Enter steps through (`linkBattleMessage`, then `advance`).
         #expect(view.linkBattleMessage == expected[0])
@@ -286,14 +289,16 @@ struct LinkBattleScreenTests {
         var playback = LinkBattlePlayback()
         var shown: [String?] = []
         for _ in expected {
-            shown.append(LinkBattlePresentation.message(session, playback: playback, me: "Gold", firstRecord: gold.center.savedFirstRecord))
+            shown.append(LinkBattlePresentation.message(session, playback: playback, me: "Gold", firstRecord: gold.center.savedFirstRecord,
+                                                        battlePoints: points))
             _ = playback.advance(endingPages: view.linkEndingPages.count)
         }
         #expect(shown == expected)
         // The accepter saved its first record too.
         #expect(lyra.center.savedFirstRecord)
         let lyraView = PetView(tokenUsageStore: FakeLinkStore(game: lyra.game, center: lyra.center))
-        #expect(lyraView.linkEndingPages == ["Lyra은(는) Gold에게 졌다!"] + expected.dropFirst())
+        #expect(lyra.center.savedBattlePoints == 0 && lyra.game.battlePoints == 0)
+        #expect(lyraView.linkEndingPages == ["Lyra은(는) Gold에게 졌다!"] + expected.dropFirst(2))
     }
 
     /// Opens the battle list on `player`'s finished battle and presses Enter until it closes. Returns how many
@@ -379,7 +384,7 @@ struct LinkBattleScreenTests {
         let (gold, lyra) = LinkBattleCenterTests.pair()
         _ = try Self.finishedBattle(gold, lyra)
         try #require(gold.center.savedFirstRecord)
-        #expect(try Self.readListResult(gold) == 3)
+        #expect(try Self.readListResult(gold) == 4)
     }
 
     /// A win by the other trainer's forfeit reads "{name} forfeited the match!" first on the list too, as on the
@@ -390,8 +395,9 @@ struct LinkBattleScreenTests {
         PairedBattleLink.flush()
         let session = try #require(gold.center.session)
         try #require(session.phase == .finished(.win) && gold.center.savedFirstRecord)
-        #expect(LinkBattlePresentation.endingPages(session, me: "Gold", firstRecord: true).count == 4)
-        #expect(try Self.readListResult(gold) == 4)
+        #expect(LinkBattlePresentation.endingPages(session, me: "Gold", firstRecord: true,
+                                                   battlePoints: gold.center.savedBattlePoints).count == 5)
+        #expect(try Self.readListResult(gold) == 5)
     }
 
     /// A battle decided on its very first turn, with fixed seeds: a Lv.100 Charizard against a Lv.1 Magikarp.
@@ -414,14 +420,16 @@ struct LinkBattleScreenTests {
         for (player, result, me) in [(gold, "Gold은(는) Lyra에게 이겼다!", "Gold"), (lyra, "Lyra은(는) Gold에게 졌다!", "Lyra")] {
             #expect(player.center.savedFirstRecord)
             let session = try #require(player.center.session)
-            let pages = LinkBattlePresentation.endingPages(session, me: me, firstRecord: player.center.savedFirstRecord)
-            #expect(pages == [result] + notice)
+            let points = player.center.savedBattlePoints
+            let pages = LinkBattlePresentation.endingPages(session, me: me, firstRecord: player.center.savedFirstRecord, battlePoints: points)
+            #expect(pages == [result] + (me == "Gold" ? ["Gold은(는) \(points) BP를 받았다!"] : []) + notice)
             let view = PetView(tokenUsageStore: FakeLinkStore(game: player.game, center: player.center))
             #expect(view.linkEndingPages == pages && view.linkBattleMessage == result)
             var playback = LinkBattlePlayback()
             var shown: [String?] = []
             for _ in pages {
-                shown.append(LinkBattlePresentation.message(session, playback: playback, me: me, firstRecord: player.center.savedFirstRecord))
+                shown.append(LinkBattlePresentation.message(session, playback: playback, me: me, firstRecord: player.center.savedFirstRecord,
+                                                            battlePoints: points))
                 _ = playback.advance(endingPages: pages.count)
             }
             #expect(shown == pages)
@@ -435,7 +443,7 @@ struct LinkBattleScreenTests {
         _ = try Self.finishedBattle(gold, lyra)
         #expect(gold.game.linkBattleRecords[lyra.card.id]?.wins == 2)
         let view = PetView(tokenUsageStore: FakeLinkStore(game: gold.game, center: gold.center))
-        #expect(view.linkEndingPages == ["Gold은(는) Lyra에게 이겼다!"])
+        #expect(view.linkEndingPages == ["Gold은(는) Lyra에게 이겼다!", "Gold은(는) \(gold.center.savedBattlePoints) BP를 받았다!"])
     }
 
     /// A nearby opponent keeps its save ID from one battle to the next, and `enteredOpponents` lives as long as the
@@ -642,7 +650,8 @@ final class FakeLinkStore: TokenUsageViewState {
     func throwBall(_ ball: InventoryItem) {}
     func usePotion() {}
     func useEther() {}
-    func freeRest() {}
+    func healAtCenter() -> CenterHealOutcome { .notReady }
+    func exchangeBattlePoints(for item: InventoryItem, quantity: Int) -> Bool { false }
     func acceptPendingEvolution(of pokemonID: UUID) {}
     func cancelPendingEvolution(of pokemonID: UUID) {}
     func recordDisplay(_ display: AnalyticsDisplay) {}

@@ -203,7 +203,23 @@ extension TokenUsageStore {
 
     func useEther() { useItem(.ether, moveSlot: nil) }
 
-    func freeRest() { performGameCommand(.rest) }
+    func healAtCenter() -> CenterHealOutcome {
+        guard isLocalOnly else { return .notSaved }
+        var outcome = CenterHealOutcome.notReady
+        switch changeLocal({ outcome = $0.healAtCenter(now: Date()) }) {
+        case .saved, .unchanged: return outcome
+        case .notAttempted, .failed: return .notSaved
+        }
+    }
+
+    func exchangeBattlePoints(for item: InventoryItem, quantity: Int) -> Bool {
+        guard isLocalOnly else { return false }
+        var exchanged = false
+        switch changeLocal({ exchanged = $0.exchangeBattlePoints(for: item, quantity: quantity) }) {
+        case .saved: return exchanged
+        case .unchanged, .notAttempted, .failed: return false
+        }
+    }
 
     func acceptPendingEvolution(of pokemonID: UUID) {
         guard !preparingAppUpdate, !appUpdateBlocked else { return }

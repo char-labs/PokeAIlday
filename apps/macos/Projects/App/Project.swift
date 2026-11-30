@@ -48,7 +48,9 @@ let project = Project(
                 ])
             ]),
             sources: ["Sources/**"],
-            resources: ["Resources/**"],
+            // The Lounge extraction stays out of the bundle; only its converted scenes ship (ASSET_SOURCES.md).
+            resources: [.glob(pattern: "Resources/**", excluding: ["Resources/HGSSLoungeArtwork/**"]),
+                        "Resources/HGSSLoungeArtwork/scenes/**"],
             dependencies: [
                 .package(product: "Sparkle"),
                 .package(product: "Mixpanel"),

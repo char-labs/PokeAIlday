@@ -381,6 +381,7 @@ struct HGSSLinkBattleScreen: View {
     private func resultLines(_ outcome: LinkBattleOutcome, session: LinkBattleSession) -> [String] {
         LinkBattlePresentation.resultPages(outcome, peer: session.peer, me: game.trainer?.name ?? "",
                                            peerForfeited: LinkBattlePresentation.peerForfeited(session))
+            + LinkBattlePresentation.battlePointsPage(center.savedBattlePoints, me: game.trainer?.name ?? "")
             + (center.savedFirstRecord ? LinkBattlePresentation.recordNotice : [])
     }
 

@@ -2644,6 +2644,142 @@
    "name": "Heart Scale",
    "description": "A pretty, heart-shaped scale that is extremely rare. It glows faintly in the colors of the rainbow."
   },
+  "hpUp": {
+   "name": "HP Up",
+   "description": "A nutritious drink for Pokémon. It raises the base HP of a single Pokémon."
+  },
+  "protein": {
+   "name": "Protein",
+   "description": "A nutritious drink for Pokémon. It raises the base Attack stat of a single Pokémon."
+  },
+  "iron": {
+   "name": "Iron",
+   "description": "A nutritious drink for Pokémon. It raises the base Defense stat of a single Pokémon."
+  },
+  "calcium": {
+   "name": "Calcium",
+   "description": "A nutritious drink for Pokémon. It raises the base Sp. Atk (Special Attack) stat of a single Pokémon."
+  },
+  "zinc": {
+   "name": "Zinc",
+   "description": "A nutritious drink for Pokémon. It raises the base Sp. Def (Special Defense) stat of a single Pokémon."
+  },
+  "carbos": {
+   "name": "Carbos",
+   "description": "A nutritious drink for Pokémon. It raises the base Speed stat of a single Pokémon."
+  },
+  "focusSash": {
+   "name": "Focus Sash",
+   "description": "An item to be held by a Pokémon. If it has full HP, the holder will endure one potential KO attack, leaving 1 HP."
+  },
+  "focusBand": {
+   "name": "Focus Band",
+   "description": "An item to be held by a Pokémon. The holder may endure a potential KO attack, leaving it with just 1 HP."
+  },
+  "choiceBand": {
+   "name": "Choice Band",
+   "description": "An item to be held by a Pokémon. This headband ups Attack, but allows the use of only one kind of move."
+  },
+  "choiceScarf": {
+   "name": "Choice Scarf",
+   "description": "An item to be held by a Pokémon. This scarf boosts Speed, but allows the use of only one kind of move."
+  },
+  "scopeLens": {
+   "name": "Scope Lens",
+   "description": "An item to be held by a Pokémon. It is a lens that boosts the holder’s critical-hit ratio."
+  },
+  "muscleBand": {
+   "name": "Muscle Band",
+   "description": "An item to be held by a Pokémon. It is a headband that slightly boosts the power of physical moves."
+  },
+  "brightPowder": {
+   "name": "BrightPowder",
+   "description": "An item to be held by a Pokémon. It casts a tricky glare that lowers the opponent’s accuracy."
+  },
+  "whiteHerb": {
+   "name": "White Herb",
+   "description": "An item to be held by a Pokémon. It restores any lowered stat in battle. It can be used only once."
+  },
+  "powerHerb": {
+   "name": "Power Herb",
+   "description": "A single-use item to be held by a Pokémon. It allows the immediate use of a move that charges on the first turn."
+  },
+  "toxicOrb": {
+   "name": "Toxic Orb",
+   "description": "An item to be held by a Pokémon. It is a bizarre orb that badly poisons the holder in battle."
+  },
+  "flameOrb": {
+   "name": "Flame Orb",
+   "description": "An item to be held by a Pokémon. It is a bizarre orb that inflicts a burn on the holder in battle."
+  },
+  "leftovers": {
+   "name": "Leftovers",
+   "description": "An item to be held by a Pokémon. The holder’s HP is gradually restored during battle."
+  },
+  "lifeOrb": {
+   "name": "Life Orb",
+   "description": "An item to be held by a Pokémon. It boosts the power of moves, but at the cost of some HP on each hit."
+  },
+  "choiceSpecs": {
+   "name": "Choice Specs",
+   "description": "An item to be held by a Pokémon. These distinctive glasses boost Sp. Atk, but allow only one kind of move to be used."
+  },
+  "expertBelt": {
+   "name": "Expert Belt",
+   "description": "An item to be held by a Pokémon. It is a well-worn belt that slightly boosts the power of supereffective moves."
+  },
+  "quickClaw": {
+   "name": "Quick Claw",
+   "description": "An item to be held by a Pokémon. A light, sharp claw that lets the bearer move first occasionally."
+  },
+  "shellBell": {
+   "name": "Shell Bell",
+   "description": "An item to be held by a Pokémon. The holder’s HP is restored a little every time it inflicts damage."
+  },
+  "wiseGlasses": {
+   "name": "Wise Glasses",
+   "description": "An item to be held by a Pokémon. It is a thick pair of glasses that slightly boosts the power of special moves."
+  },
+  "mentalHerb": {
+   "name": "Mental Herb",
+   "description": "An item to be held by a Pokémon. It snaps the holder out of infatuation. It can be used only once."
+  },
+  "cheriBerry": {
+   "name": "Cheri Berry",
+   "description": "It may be used or held by a Pokémon to recover from paralysis."
+  },
+  "chestoBerry": {
+   "name": "Chesto Berry",
+   "description": "It may be used or held by a Pokémon to recover from sleep."
+  },
+  "pechaBerry": {
+   "name": "Pecha Berry",
+   "description": "It may be used or held by a Pokémon to recover from poison."
+  },
+  "rawstBerry": {
+   "name": "Rawst Berry",
+   "description": "It may be used or held by a Pokémon to recover from a burn."
+  },
+  "aspearBerry": {
+   "name": "Aspear Berry",
+   "description": "It may be used or held by a Pokémon to defrost it."
+  },
+  "leppaBerry": {
+   "name": "Leppa Berry",
+   "description": "It may be used or held by a Pokémon to restore a move’s PP by 10."
+  },
+  "oranBerry": {
+   "name": "Oran Berry",
+   "description": "It may be used or held by a Pokémon to heal the user by just 10 HP."
+  },
+  "lumBerry": {
+   "name": "Lum Berry",
+   "description": "It may be used or held by a Pokémon to recover from any status problem."
+  },
+  "sitrusBerry": {
+   "name": "Sitrus Berry",
+   "description": "It may be used or held by a Pokémon to heal the user’s HP a little."
+  },
   "fireStone": {
    "name": "Fire Stone",
    "description": "A stone used to evolve certain Pokémon."

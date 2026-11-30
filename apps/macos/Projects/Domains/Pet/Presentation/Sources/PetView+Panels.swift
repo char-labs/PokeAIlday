@@ -189,7 +189,7 @@ extension PetView {
     var storageContent: some View {
         HGSSPCStorageView(game: store.game, sprite: sprite, menuIcon: menuIcon,
             apply: { change in store.game.battle != nil ? .inBattle : store.changeStorage(change) },
-            onClose: { menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true },
+            onClose: returnToLounge,
             onNickname: { namingPokemonID = $0 })
     }
 
@@ -201,16 +201,16 @@ extension PetView {
                                               battleInProgress: store.linkBattleCenter?.isOpen == true) {
             case .menu:
                 HGSSCommunicationMenu(onTrade: { communicationMode = .trade }, onBattle: { communicationMode = .battle },
-                    onBack: { menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
+                    onBack: returnToLounge)
             case .trade:
                 HGSSTradeScreen(center: center, game: store.game, icon: { AnyView(menuIconView($0, size: $1)) }, sprite: sprite,
                     isPanelVisible: { showsStatus },
-                    onClose: { communicationMode = .menu; menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
+                    onClose: returnToLounge)
             case .battle:
                 if let battle = store.linkBattleCenter {
                     HGSSLinkBattleScreen(center: battle, game: store.game, isPanelVisible: { showsStatus },
                         menuIcon: menuIcon,
-                        onClose: { communicationMode = .menu; menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
+                        onClose: returnToLounge)
                 }
             }
         } else if let trainer = store.game.trainer, !editsTrainer {
@@ -224,7 +224,8 @@ extension PetView {
             }, onCancel: {
                 if promptsTrainerSetup { trainerSetupDismissed = true }
                 else if store.game.trainer != nil { editsTrainer = false }
-                else if destination == .trainerCard || destination == .trade { showsMainMenu = true }
+                else if destination == .trade { returnToLounge() }
+                else if destination == .trainerCard { showsMainMenu = true }
                 else { showsStatus = false }
             })
         }
@@ -329,7 +330,7 @@ extension PetView {
             },
             money: store.game.money, notice: shopNotice,
             emptyMessage: L10n.t("상품을 불러오지 못했습니다. 다시 시도해 주세요."),
-            emptyAction: nil, onCancel: { showsMainMenu = true }
+            emptyAction: nil, onCancel: returnToLounge
         ) { item in
             guard let offer = offers.first(where: { $0.item == item }) else { return }
             if store.online == nil && store.game.inventory.quantity(of: item) >= Inventory.maximumQuantity {
@@ -347,6 +348,71 @@ extension PetView {
         .onAppear { shopNotice = store.takeEvolutionStoneShopNotice() }
         .onChange(of: storeCategory) { _, _ in shopNotice = nil }
         .accessibilityLabel(L10n.t("프렌들리숍, 보유 금액 {money}엔", ["money": "\(store.game.money)"]))
+    }
+
+    /// Battle Frontier exchange: the shop screen paid in BP (docs/specs/2026-11-30-lounge-frontier-bp.md).
+    var exchangeContent: some View {
+        let offers = exchangeCounter.offers
+        let inBattle = !store.game.canShop || !store.localBattleSteps.isEmpty
+        func fullNotice(_ item: InventoryItem) -> String {
+            L10n.t("{item}은(는) 최대 {maximumQuantity}개까지 가질 수 있습니다.", ["item": item.displayName, "maximumQuantity": "\(Inventory.maximumQuantity)"])
+        }
+        return HGSSItemBrowser(
+            categories: [.technicalMachines], category: .constant(.technicalMachines),
+            entries: offers.map { offer in
+                let held = store.game.inventory.quantity(of: offer.item)
+                let isFull = held >= Inventory.maximumQuantity
+                return .init(item: offer.item, detail: HGSSCurrency.battlePoints.amount(offer.price),
+                    explanation: offer.item.technicalMachineMoveID.flatMap { id in
+                        MoveInformation.catalog.first { $0.id == id }?.localizedDescription } ?? offer.item.shopUsageDescription,
+                    actionTitle: isFull ? L10n.t("최대 보유") : L10n.t("1개 교환"),
+                    canAct: !isFull && !inBattle && !store.gameCommandInFlight,
+                    maximumQuantity: store.game.exchangeableQuantity(of: offer.item), unitPrice: offer.price, heldQuantity: held,
+                    refusal: inBattle ? L10n.t("배틀이 끝나면 교환할 수 있어요.") : isFull ? fullNotice(offer.item) : nil)
+            },
+            money: store.game.battlePoints, notice: shopNotice,
+            emptyMessage: L10n.t("지금은 교환할 수 있는 상품이 없어요."), emptyAction: nil, onCancel: returnToLounge,
+            action: { item in
+                guard let offer = offers.first(where: { $0.item == item }) else { return }
+                if store.game.inventory.quantity(of: item) >= Inventory.maximumQuantity {
+                    shopNotice = fullNotice(item)
+                } else if store.game.battlePoints < offer.price {
+                    shopNotice = L10n.t("BP가 부족합니다. 필요한 BP: {price}", ["price": "\(offer.price)"])
+                } else {
+                    exchange(item, quantity: 1)
+                }
+            },
+            onPurchase: { item, quantity in exchange(item, quantity: quantity) },
+            currency: .battlePoints)
+        .accessibilityLabel(L10n.t("BP 교환, 보유 {points} BP", ["points": "\(store.game.battlePoints)"]))
+    }
+
+    private func exchange(_ item: InventoryItem, quantity: Int) {
+        shopNotice = store.exchangeBattlePoints(for: item, quantity: quantity)
+            ? store.game.message : store.connectionIssue ?? L10n.t("교환하지 못했어요. BP와 가방은 그대로예요.")
+    }
+
+    var loungeContent: some View {
+        HGSSLoungeView(walker: $loungeWalker,
+            playerSheet: store.game.trainer?.appearance == .female ? "lounge-actor-heroine" : "lounge-actor-hero",
+            playerName: store.game.trainer?.name ?? "",
+            healProgress: { store.game.centerHealProgress(now: Date()) },
+            onHeal: { store.healAtCenter() },
+            onUse: openLoungeService,
+            onLeave: openMainMenu)
+    }
+
+    /// A counter opens its existing screen; closing it comes back through `returnToLounge`.
+    func openLoungeService(_ service: LoungeService) {
+        screenEntry += 1
+        switch service {
+        case .shop: storeCategory = .balls; shopNotice = nil; destination = .store
+        case .pc: destination = .storage
+        case .trade: communicationMode = .trade; destination = .trade
+        case .battle: communicationMode = .battle; destination = .trade
+        case .exchange(let counter): exchangeCounter = counter; shopNotice = nil; destination = .exchange
+        case .heal: break
+        }
     }
 
     var bagContent: some View {

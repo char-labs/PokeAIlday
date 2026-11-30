@@ -294,12 +294,7 @@ extension TrainerGame {
                 battle = current; finishLocalTurn(now: now, onStep: onStep)
             }
         case .rest:
-            guard battle == nil, lastFreeRestAt.map({ now.timeIntervalSince($0) >= 1_200 }) ?? true else { message = L10n.t("아직 쉴 수 없습니다."); return }
-            for index in pokemon.indices {
-                pokemon[index].hp = pokemon[index].maxHP; pokemon[index].status = nil
-                for slot in pokemon[index].moves.indices { pokemon[index].moves[slot].pp = pokemon[index].moves[slot].maxPP }
-            }
-            lastFreeRestAt = now; message = L10n.t("포켓몬이 모두 건강해졌습니다!")
+            if healAtCenter(now: now) == .healed { message = L10n.t("포켓몬이 모두 건강해졌습니다!") }
         case .resumeEntry:
             guard var current = battle else { return }
             applyLocalEntryAbilities(&current, onStep: onStep)

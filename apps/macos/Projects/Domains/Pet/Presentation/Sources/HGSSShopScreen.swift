@@ -2,6 +2,26 @@ import AppKit
 import PetDomain
 import SwiftUI
 
+/// What a shop is paid in. BP is Platinum's `MART_TYPE_FRONTIER` (the mart screen paid in Battle Points) and the HGSS
+/// Pokéathlon shop's way of selling for points on the same screen.
+enum HGSSCurrency: Equatable {
+    case yen, battlePoints
+
+    func amount(_ value: Int) -> String { self == .yen ? "¥\(value)" : "\(value) BP" }
+    var balanceTitle: String { self == .yen ? L10n.t("소지금") : "BP" }
+    var buyTitle: String { self == .yen ? L10n.t("산다") : L10n.t("교환") }
+
+    func quantityQuestion(item: String) -> String {
+        self == .yen ? L10n.t("{item|을/를} 몇 개 살까요?", ["item": item]) : L10n.t("{item|을/를} 몇 개 교환할까요?", ["item": item])
+    }
+
+    func confirmation(item: String, quantity: Int, total: Int) -> String {
+        self == .yen
+            ? L10n.t("{item} {quantity}개, 모두 ¥{total}이에요. 괜찮을까요?", ["item": item, "quantity": "\(quantity)", "total": "\(total)"])
+            : L10n.t("{item} {quantity}개,\n모두 {total} BP예요. 괜찮을까요?", ["item": item, "quantity": "\(quantity)", "total": "\(total)"])
+    }
+}
+
 /// HGSS mart touch screen drawn from the original artwork (`HGSSShopArtwork`, exported by
 /// `scripts/export-hgss-shop-artwork.py`). Every coordinate is a DS pixel taken from overlay 31:
 /// window templates (ov31_0225DBD4 / ov31_0225EC58 / ov31_0225EE88), sprite templates
@@ -33,6 +53,7 @@ struct HGSSShopScreen: View {
     let onBuy: () -> Void
     let onYes: () -> Void
     let onNo: () -> Void
+    var currency = HGSSCurrency.yen
     @Environment(\.hgssAssetBundle) private var bundle
 
     static let ink = Color(red: 90 / 255, green: 90 / 255, blue: 107 / 255)
@@ -82,8 +103,8 @@ struct HGSSShopScreen: View {
 
     @ViewBuilder private var list: some View {
         image("shop-list", x: 0, y: 0)
-        text(L10n.t("소지금"), x: 8, y: 0, width: 72, color: .white)
-        text("¥\(money)", x: 8, y: 16, width: 72, alignment: .trailing, color: .white)
+        text(currency.balanceTitle, x: 8, y: 0, width: 72, color: .white)
+        text(currency.amount(money), x: 8, y: 16, width: 72, alignment: .trailing, color: .white)
         ForEach(Array(visible.enumerated()), id: \.element.id) { index, entry in
             let column = CGFloat(index % 2), row = CGFloat(index / 2)
             let isSelected = !returnSelected && selected?.id == entry.id
@@ -138,7 +159,7 @@ struct HGSSShopScreen: View {
     @ViewBuilder private func quantityControls(maximum: Int) -> some View {
         text("\(quantity / 10)", x: 128, y: 116, width: 16, alignment: .center)
         text("\(quantity % 10)", x: 160, y: 116, width: 16, alignment: .center)
-        text("¥\((selected?.unitPrice ?? 0) * quantity)", x: 184, y: 116, width: 64, alignment: .trailing)
+        text(currency.amount((selected?.unitPrice ?? 0) * quantity), x: 184, y: 116, width: 64, alignment: .trailing)
             .accessibilityLabel(L10n.t("{quantity}개", ["quantity": "\(quantity)"]))
         // The original hides the tens arrows below ten purchasable items and every arrow at one.
         if maximum >= 10 {
@@ -150,9 +171,9 @@ struct HGSSShopScreen: View {
             control("shop-down", x: 168, y: 152, label: "−1") { onStep(-1) }
         }
         // The original marks these with the DS A and B buttons; this app confirms with Enter and cancels with Esc.
-        control("shop-buy", x: 136, y: 176, label: L10n.t("산다"), action: onBuy)
+        control("shop-buy", x: 136, y: 176, label: currency.buyTitle, action: onBuy)
         keyCap(x: 105, width: 15) { EnterGlyph().stroke(.white, lineWidth: 2) }
-        text(L10n.t("산다"), x: 123, y: 168, width: 50, color: .white).allowsHitTesting(false)
+        text(currency.buyTitle, x: 123, y: 168, width: 50, color: .white).allowsHitTesting(false)
         control("shop-back-b", x: 224, y: 176, label: L10n.t("돌아가기"), action: onBack)
         keyCap(x: 185, width: 17) { Text(verbatim: "Esc").font(HGSS.font(12)).foregroundStyle(.white) }
         text(L10n.t("돌아가기"), x: 204, y: 168, width: 48, color: .white).allowsHitTesting(false)

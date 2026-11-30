@@ -28,6 +28,13 @@ ITEMS = {
     'pokeBall': 4, 'greatBall': 3, 'ultraBall': 2, 'masterBall': 1, 'potion': 17, 'superPotion': 26, 'hyperPotion': 25,
     'maxPotion': 24, 'antidote': 18, 'burnHeal': 19, 'iceHeal': 20, 'awakening': 21, 'paralyzeHeal': 22,
     'fullHeal': 27, 'revive': 28, 'revivalHerb': 37, 'ether': 38, 'maxEther': 39, 'ppUp': 51, 'heartScale': 93,
+    # Battle Frontier exchange prizes.
+    'hpUp': 45, 'protein': 46, 'iron': 47, 'calcium': 49, 'zinc': 52, 'carbos': 48, 'focusSash': 275,
+    'focusBand': 230, 'choiceBand': 220, 'choiceScarf': 287, 'scopeLens': 232, 'muscleBand': 266,
+    'brightPowder': 213, 'whiteHerb': 214, 'powerHerb': 271, 'toxicOrb': 272, 'flameOrb': 273, 'leftovers': 234,
+    'lifeOrb': 270, 'choiceSpecs': 297, 'expertBelt': 268, 'quickClaw': 217, 'shellBell': 253, 'wiseGlasses': 267,
+    'mentalHerb': 219, 'cheriBerry': 149, 'chestoBerry': 150, 'pechaBerry': 151, 'rawstBerry': 152,
+    'aspearBerry': 153, 'leppaBerry': 154, 'oranBerry': 155, 'lumBerry': 157, 'sitrusBerry': 158,
 }
 APP_ITEM_NAMES = {
     'fireStone': 'Fire Stone', 'waterStone': 'Water Stone', 'thunderStone': 'Thunder Stone',

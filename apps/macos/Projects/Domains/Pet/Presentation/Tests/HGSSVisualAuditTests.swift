@@ -587,6 +587,24 @@ struct HGSSVisualAuditTests {
                 .environment(\.hgssAssetBundle, bundle)
             try render(view, name: name)
         }
+        // Battle Frontier exchange: the same screen paid in BP, with the widest balance (9999 BP).
+        for (name, confirming) in [("exchange-bp", false), ("exchange-bp-confirm", true)] {
+            let view = HGSSItemBrowser(categories: [.technicalMachines], category: .constant(.technicalMachines),
+                entries: [.init(item: .tm26, detail: HGSSCurrency.battlePoints.amount(80), explanation: MoveInformation.catalog.first { $0.id == 89 }?.localizedDescription ?? "", actionTitle: L10n.t("1개 교환"),
+                    canAct: true, maximumQuantity: 99, unitPrice: 80, heldQuantity: 0)],
+                money: 9_999, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
+                currency: .battlePoints, quantity: 99, confirmingQuantity: confirming, showsAction: true)
+                .environment(\.hgssAssetBundle, bundle)
+            try render(view, name: name)
+        }
+        // The left counter's longest prize description (Choice Specs) in the same quantity box.
+        let prize = HGSSItemBrowser(categories: [.items], category: .constant(.items),
+            entries: [.init(item: .choiceSpecs, detail: HGSSCurrency.battlePoints.amount(48), explanation: InventoryItem.choiceSpecs.shopUsageDescription,
+                actionTitle: L10n.t("1개 교환"), canAct: true, maximumQuantity: 99, unitPrice: 48, heldQuantity: 0)],
+            money: 9_999, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
+            currency: .battlePoints, quantity: 99, confirmingQuantity: false, showsAction: true)
+            .environment(\.hgssAssetBundle, bundle)
+        try render(prize, name: "exchange-bp-longest-prize")
         let refused = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.medicine),
             entries: Array(InventoryItem.allCases.prefix(8)).map { .init(item: $0, detail: "¥1200", explanation: "설명", actionTitle: "잠김", canAct: false,
                 refusal: "아직 살 수 없는 상품이에요.", requirement: "배지 2개 · 대표 포켓몬 Lv.8 이상") },

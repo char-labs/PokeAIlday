@@ -1,0 +1,253 @@
+import AppKit
+import PetDomain
+import SwiftUI
+
+/// The Lounge field (docs/specs/2026-11-30-lounge-v1.md): walk the three 1F facilities and B1F with the arrow keys
+/// or the mouse, and use the staff and PCs. Services open the existing screens; the walker keeps the place for the return.
+struct HGSSLoungeView: View {
+    @Binding var walker: LoungeWalker
+    /// `lounge-actor-hero` or `lounge-actor-heroine`, from the Trainer Card.
+    let playerSheet: String
+    let playerName: String
+    let healProgress: () -> Double
+    let onHeal: () -> CenterHealOutcome
+    let onUse: (LoungeService) -> Void
+    /// Left through a doormat that leads out of the Lounge; the field is black by now.
+    let onLeave: () -> Void
+
+    @Environment(\.hgssAssetBundle) private var bundle
+    @State private var renderer: HGSSLoungeRenderer?
+    @State private var frame: NSImage?
+    @State private var dialogue: LoungeDialogue?
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Group {
+                if let frame {
+                    Image(nsImage: frame).resizable().interpolation(.none)
+                } else {
+                    Color.black
+                }
+            }
+            .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height)
+            .overlay { Color.black.opacity(walker.darkness).allowsHitTesting(false) }
+            .contentShape(Rectangle())
+            .onTapGesture(coordinateSpace: .local) { location in click(location) }
+            .accessibilityLabel(L10n.t("라운지"))
+            if let dialogue { dialogueView(dialogue) }
+        }
+        .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height)
+        .clipped()
+        .onAppear {
+            if renderer == nil { renderer = HGSSLoungeRenderer(bundle: bundle) }
+            redraw()
+        }
+        // Restarts whenever frames are needed again and stops with the view, so an idle arrow never ticks offscreen.
+        .task(id: needsFrames) { if needsFrames { await tick() } }
+        .gameKeyboard(priority: 20, handle: handle)
+    }
+
+    // MARK: Field
+
+    private func redraw() { frame = renderer?.render(walker, sheet: playerSheet) ?? frame }
+
+    private func handle(_ key: GameKey) -> Bool {
+        if dialogue != nil { return handleDialogue(key) }
+        guard let layout = renderer?.layout else { return false }
+        if let facing = LoungeFacing(key) {
+            walker.press(facing, layout: layout)
+            afterInput()
+            return true
+        }
+        if key == .confirm {
+            if !walker.isWalking, let spot = walker.facingSpot { use(spot) }
+            return true
+        }
+        return false
+    }
+
+    private func click(_ location: CGPoint) {
+        if let current = dialogue { advance(current); return }
+        guard let renderer else { return }
+        let point = CGPoint(x: location.x / HGSS.ds(1), y: location.y / HGSS.ds(1))
+        guard let tile = renderer.tile(at: point, walker: walker) else { return }
+        if let event = walker.walk(to: tile, layout: renderer.layout) { handle(event) }
+        afterInput()
+    }
+
+    private func afterInput() { redraw() }
+
+    private var needsFrames: Bool { renderer.map { walker.needsFrames(layout: $0.layout) } ?? false }
+
+    private func tick() async {
+        // Frames follow the clock, so a late wake-up catches up instead of slowing the walk.
+        let start = Date()
+        var done = 0
+        while !Task.isCancelled, needsFrames {
+            try? await Task.sleep(nanoseconds: 1_000_000_000 / 120)
+            let due = Int(Date().timeIntervalSince(start) * 60)
+            while done < due, needsFrames, let layout = renderer?.layout {
+                done += 1
+                if let event = walker.advance(layout: layout, held: isHeld) { handle(event) }
+            }
+            redraw()
+        }
+    }
+
+    private func handle(_ event: LoungeWalker.Event) {
+        switch event {
+        case .use(let spot): use(spot)
+        case .changedFloor: break
+        case .left: onLeave()
+        }
+    }
+
+    /// Holding an arrow keeps walking; a hidden or inactive panel lets go.
+    private func isHeld(_ facing: LoungeFacing) -> Bool {
+        let codes: [LoungeFacing: CGKeyCode] = [.up: 126, .down: 125, .left: 123, .right: 124]
+        guard NSApp.isActive, let code = codes[facing] else { return false }
+        return CGEventSource.keyState(.combinedSessionState, key: code)
+    }
+
+    // MARK: Staff and PCs
+
+    private func use(_ spot: LoungeSpot) {
+        switch spot.service {
+        case .heal:
+            let progress = healProgress()
+            let ready = progress >= 1
+            dialogue = LoungeDialogue(pages: [L10n.t("안녕하세요! 포켓몬센터입니다.\n지친 포켓몬의 체력을 회복시켜 드립니다."),
+                                             ready ? L10n.t("포켓몬을 쉬게 하겠습니까?") : L10n.t("지금은 회복을 준비하고 있습니다.\n다음에 다시 와 주십시오.")],
+                                      asks: ready, gauge: progress, then: ready ? .heal : .close)
+        case .shop:
+            dialogue = LoungeDialogue(pages: [L10n.t("어서 오세요!\n무엇을 도와드릴까요?")], then: .open(.shop))
+        case .pc:
+            dialogue = LoungeDialogue(pages: [L10n.t("{name|은/는} PC의 전원을 켰다!", ["name": playerName])], then: .open(.pc))
+        case .trade:
+            dialogue = LoungeDialogue(pages: [L10n.t("근처 트레이너와\n포켓몬을 교환할 수 있습니다.")], then: .open(.trade))
+        case .battle:
+            dialogue = LoungeDialogue(pages: [L10n.t("근처 트레이너와\n배틀할 수 있습니다.")], then: .open(.battle))
+        case .exchange(let counter):
+            // msg_0100_D32_00021, the greeting of both exchange clerks (scr_seq_D32_022 / 024).
+            let greeting = L10n.t("교환 서비스 코너입니다.\n모으신 BP를 상품과 교환해 드립니다.")
+            dialogue = LoungeDialogue(pages: [greeting], then: .open(.exchange(counter)))
+        }
+    }
+
+    private func handleDialogue(_ key: GameKey) -> Bool {
+        guard let current = dialogue else { return false }
+        switch key {
+        case .confirm: advance(current)
+        case .cancel, .back: answer(false, current)
+        case .up, .down: if current.isAsking { dialogue?.yes.toggle() }
+        // Field keys stay with the dialogue; the menu and Command-number shortcuts still work.
+        case .left, .right, .number, .pocket, .previousPage, .nextPage, .active, .heal, .help: break
+        default: return false
+        }
+        return true
+    }
+
+    private func advance(_ current: LoungeDialogue) {
+        if current.isAsking { answer(current.yes, current); return }
+        if current.page + 1 < current.pages.count { dialogue?.page += 1; return }
+        dialogue = nil
+        if case .open(let service) = current.then { onUse(service) }
+    }
+
+    private func answer(_ yes: Bool, _ current: LoungeDialogue) {
+        guard current.isAsking, yes else {
+            dialogue = current.then == .heal && current.isAsking ? LoungeDialogue(pages: [L10n.t("또 오십시오!")]) : nil
+            return
+        }
+        let line: String = switch onHeal() {
+        case .healed: L10n.t("오래 기다리셨습니다!\n맡기신 포켓몬은 모두 건강해졌습니다.")
+        case .alreadyHealthy: L10n.t("맡기신 포켓몬은 모두 건강합니다.\n또 오십시오!")
+        case .notReady: L10n.t("지금은 회복을 준비하고 있습니다.\n다음에 다시 와 주십시오.")
+        case .notSaved: L10n.t("회복을 저장하지 못했습니다.\n포켓몬은 맡기기 전 그대로입니다.")
+        }
+        dialogue = LoungeDialogue(pages: [line])
+    }
+
+    private func dialogueView(_ current: LoungeDialogue) -> some View {
+        VStack(alignment: .trailing, spacing: HGSS.Metrics.gap) {
+            if let gauge = current.gaugeShown {
+                HGSSCenterHealGauge(progress: gauge)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, HGSS.Metrics.gap)
+            }
+            if current.isAsking {
+                VStack(spacing: HGSS.ds(2)) {
+                    answerButton(L10n.t("예"), yes: true, current)
+                    answerButton(L10n.t("아니요"), yes: false, current)
+                }
+                .padding(HGSS.ds(3))
+                .frame(width: MoveLearningLayout.answers.width, height: MoveLearningLayout.answers.height)
+                .background(HGSSFrame().fill(.white))
+                .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+                .padding(.trailing, HGSS.Metrics.gap)
+            }
+            Button { advance(current) } label: {
+                HGSSBattleMessageBox(text: current.pages[current.page], showsContinue: !current.isAsking)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func answerButton(_ title: String, yes: Bool, _ current: LoungeDialogue) -> some View {
+        Button { answer(yes, current) } label: {
+            HStack(spacing: HGSS.ds(2)) {
+                Text("▶").font(HGSS.text(.secondary)).frame(width: HGSS.ds(9))
+                    .opacity(current.yes == yes ? 1 : 0).accessibilityHidden(true)
+                Text(title).hgssDialogue().lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, minHeight: HGSS.ds(15), alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(current.yes == yes ? .isSelected : [])
+    }
+}
+
+/// Pages of one conversation; the last may ask YES/NO and carry the heal gauge.
+struct LoungeDialogue: Equatable {
+    enum Then: Equatable { case close, heal, open(LoungeService) }
+    var pages: [String]
+    var page = 0
+    var asks = false
+    var gauge: Double?
+    var then: Then = .close
+    var yes = true
+
+    var isLast: Bool { page == pages.count - 1 }
+    var isAsking: Bool { asks && isLast }
+    var gaugeShown: Double? { isLast ? gauge : nil }
+}
+
+/// The nurse's gauge: a bar, the floored percent and whether healing is ready. Nothing else, by design.
+struct HGSSCenterHealGauge: View {
+    let progress: Double
+
+    static func percent(_ progress: Double) -> Int { Int((min(1, max(0, progress)) * 100).rounded(.down)) }
+
+    var body: some View {
+        let percent = Self.percent(progress)
+        let ready = progress >= 1
+        let state = ready ? L10n.t("회복 가능") : L10n.t("준비 중")
+        HStack(spacing: HGSS.Metrics.gap) {
+            ZStack(alignment: .leading) {
+                Rectangle().fill(HGSS.slate)
+                Rectangle().fill(ready ? HGSS.selectedGreen : HGSS.green)
+                    .frame(width: HGSS.ds(96) * CGFloat(percent) / 100)
+            }
+            .frame(width: HGSS.ds(96), height: HGSS.ds(6))
+            .overlay { Rectangle().stroke(HGSS.ink, lineWidth: 2) }
+            Text("\(percent)%").hgssDialogue().lineLimit(1)
+            Text(state).hgssDialogue().lineLimit(1)
+        }
+        .padding(.horizontal, HGSS.ds(6)).padding(.vertical, HGSS.ds(3))
+        .background(HGSSFrame().fill(.white))
+        .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(percent)% · \(state)")
+    }
+}
