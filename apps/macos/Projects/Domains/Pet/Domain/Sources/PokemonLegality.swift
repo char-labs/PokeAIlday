@@ -24,7 +24,7 @@ enum PokemonLegality {
               pet.heldItem.map({ LocalBattleCatalog.abilityMetadata.itemNames[$0] != nil }) ?? true,
               pet.effortValues.map(isLegalEffort) ?? true else { return nil }
         var result = pet
-        result.battleTypes = nil; result.battleSpeciesName = nil; result.battleGender = nil
+        result.battleTypes = nil; result.battleSpeciesName = nil; result.battleGender = nil; result.knockedOffItem = nil
         if let claimed = pet.serverStats {
             guard claimed.ivs.count == 6, claimed.ivs.allSatisfy({ (0...31).contains($0) }),
                   let nature = LocalBattleCatalog.stats.natures.first(where: { $0.name == claimed.nature }) else { return nil }

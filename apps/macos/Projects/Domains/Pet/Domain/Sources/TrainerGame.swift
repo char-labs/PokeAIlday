@@ -80,7 +80,10 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var battle: BattleState? {
         didSet {
             // Every battle exit funnels through here: in-battle switches never outlive the battle.
-            if battle == nil, oldValue != nil { settleLead() }
+            if battle == nil, oldValue != nil {
+                for index in pokemon.indices { pokemon[index].restoreKnockedOffItem() }
+                settleLead()
+            }
         }
     }
     public internal(set) var lastResolvedAt: Date?

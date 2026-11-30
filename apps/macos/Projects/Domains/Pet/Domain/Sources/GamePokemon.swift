@@ -33,6 +33,8 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
     public var heldItem: String?
     /// Effort values (base points) in stat order HP, Atk, Def, SpA, SpD, Spe; nil means none yet.
     public var effortValues: [Int]?
+    /// Set by Knock Off until the battle ends (HGSS battlerBitKnockedOffItem).
+    var knockedOffItem: String?
     public var captureBall: InventoryItem?
     var shiny: Bool?
     public var isShiny: Bool { shiny == true }
@@ -96,6 +98,12 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
             }
             temporaryBattleForm?.restoresAllMovePP = true
         }
+    }
+
+    mutating func restoreKnockedOffItem() {
+        guard let item = knockedOffItem else { return }
+        heldItem = item
+        knockedOffItem = nil
     }
 
     /// Switch/end cleanup changes battle-only presentation/combat fields, never

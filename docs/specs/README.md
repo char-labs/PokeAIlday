@@ -21,6 +21,7 @@
 - [라운지 2차 — 배틀프런티어 로비 BP 교환](2026-11-30-lounge-frontier-bp.md) — In progress — 통신 대전 승리로 받은 BP를 배틀프런티어 로비 접수대 점원에게서 쓴다. 노력치·지닌도구.
 - [라운지 3차 — 프런티어 로비의 포켓슬론 숍 부스](2026-11-30-lounge-pokeathlon-booths.md) — Implementing — 로비 문장 바닥 좌우에 포켓슬론 돔 숍 부스를 옮기고 BP 점원을 원작 부스 간격으로 세운다.
 - [지니게 하다와 맡다](2026-11-30-give-and-take-held-items.md) — Approved — 파티 메뉴와 가방에서 도구를 지니게 하거나 맡는다. 배틀 뒤 도구 처리는 별도 변경이다.
+- [배틀이 끝난 뒤의 지닌 도구](2026-11-30-held-items-after-battle.md) — Implementing — 탁쳐서떨구기로 떨어진 도구는 배틀 뒤 돌아오고, 야생·NPC 상대는 도구를 빼앗거나 바꾸지 못한다.
 - [레벨 범위를 넘는 종은 야생 후보에서 뺀다](2026-11-29-wild-level-range-candidates.md) — Implemented — 종별 최소 레벨이 야생 레벨 범위 윗값보다 높은 종(전설·환상 포함)은 출현하지 않는다. 뮤 최소 레벨 70.
 - [관장 도전 확인과 포기 패배 안내](2026-11-28-gym-challenge-confirmation.md) — Implemented; 실제 앱 확인 남음 — 도전·재대결 전 한 번 묻고, 포기는 소지금 일부 손실(금액 비공개)과 전원 회복을 알린 뒤 전멸 패배와 같은 패널티로 처리한다.
 - [걷다가 점프하기와 화면 가장자리 잘림](2026-11-28-walking-hop-and-screen-edges.md) — Implemented — 걷는 펫이 8~20초마다 앞으로 나아가며 Dock 점프와 같은 포물선으로 뛴다. 춤추는 몸짓까지 화면 안에 들어오게 걷기 범위를 잡는다.

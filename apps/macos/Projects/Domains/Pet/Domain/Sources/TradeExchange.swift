@@ -76,7 +76,7 @@ extension TrainerGame {
     public func pokemonForTrade(_ id: UUID) -> GamePokemon? {
         guard var pet = pokemon.first(where: { $0.id == id }) else { return nil }
         pet.battleSubstitute = nil; pet.battleVanished = nil; pet.battleTypes = nil; pet.battleSpeciesName = nil; pet.battleGender = nil
-        pet.temporaryBattleForm = nil
+        pet.temporaryBattleForm = nil; pet.knockedOffItem = nil
         return pet
     }
 

@@ -243,6 +243,7 @@ extension TrainerGame {
                 awardOpponentExperience(in: &current, captured: true, onStep: onStep)
                 current.wild.captureBall = value
                 current.wild.restoreTemporaryBattleForm()
+                current.wild.restoreKnockedOffItem()
                 recordUniqueWildCapture(current.wild)
                 restoreLocalBattleParty(battle)
                 var transfer: (box: Int, previous: Int)?
