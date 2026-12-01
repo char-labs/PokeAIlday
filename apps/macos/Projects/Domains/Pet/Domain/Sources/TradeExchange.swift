@@ -75,7 +75,7 @@ extension TrainerGame {
     /// The Pokémon as it leaves the save: battle-only state never travels.
     public func pokemonForTrade(_ id: UUID) -> GamePokemon? {
         guard var pet = pokemon.first(where: { $0.id == id }) else { return nil }
-        pet.battleSubstitute = nil; pet.battleTypes = nil; pet.battleSpeciesName = nil; pet.battleGender = nil
+        pet.battleSubstitute = nil; pet.battleVanished = nil; pet.battleTypes = nil; pet.battleSpeciesName = nil; pet.battleGender = nil
         pet.temporaryBattleForm = nil
         return pet
     }

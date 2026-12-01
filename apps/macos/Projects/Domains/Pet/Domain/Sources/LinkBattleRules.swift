@@ -38,7 +38,7 @@ public enum LinkBattleParty {
         for original in party {
             var pet = original
             // Battle-only state never travels, as on the trade path.
-            pet.battleSubstitute = nil; pet.battleTypes = nil; pet.battleSpeciesName = nil; pet.battleGender = nil
+            pet.battleSubstitute = nil; pet.battleVanished = nil; pet.battleTypes = nil; pet.battleSpeciesName = nil; pet.battleGender = nil
             pet.temporaryBattleForm = nil
             guard var copy = PokemonLegality.verified(pet) else { return nil }
             if rule == .flat, copy.progression.profile.level > flatLevel {

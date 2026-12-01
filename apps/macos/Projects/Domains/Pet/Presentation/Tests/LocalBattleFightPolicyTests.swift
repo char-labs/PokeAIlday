@@ -67,4 +67,22 @@ struct LocalBattleFightPolicyTests {
         #expect(LocalBattleFightPolicy.forcedAction(player: player, battle: battle) == .move(slot: -1))
     }
 
+    /// Battler_CanSelectAction (overlay_12_0224E4FC.c): recharge, rampage, Uproar and LOCKED_INTO_MOVE (Rollout, a
+    /// two-turn charge) skip the command menu; Struggle is not a lock and still waits for FIGHT.
+    @Test func onlyMoveLocksSkipTheCommandMenu() {
+        var player = GamePokemon(species: "Charizard", level: 30)
+        player.moves = [.init(name: "Dig", power: 80, pp: 10, maxPP: 10, moveId: 91)]
+        var battle = BattleState(wild: GamePokemon(species: "Snorlax", level: 100), log: "")
+        #expect(!LocalBattleFightPolicy.skipsCommandMenu(player: player, battle: battle))
+        for conditions in [["charging-slot": 1, "charging-move": 91], ["recharge": 1],
+                           ["rollout-count": 1, "locked-slot": 0, "locked-move": 91]] {
+            battle.playerConditions = conditions
+            #expect(LocalBattleFightPolicy.skipsCommandMenu(player: player, battle: battle))
+        }
+        player.hp = 0
+        #expect(!LocalBattleFightPolicy.skipsCommandMenu(player: player, battle: battle))
+        player.hp = 50; player.moves[0].pp = 0; battle.playerConditions = [:]
+        #expect(LocalBattleFightPolicy.forcedAction(player: player, battle: battle) == .move(slot: -1))
+        #expect(!LocalBattleFightPolicy.skipsCommandMenu(player: player, battle: battle))
+    }
 }

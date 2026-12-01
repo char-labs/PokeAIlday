@@ -93,9 +93,10 @@ struct HGSSMoveTaskVisuals {
         }
     }
 
-    static func frame(tasks: [HGSSMoveScript.TaskEvent], at frame: Int, reducedMotion: Bool = false, attackerIsPlayer: Bool = true, targetIsActor: Bool = false, spriteSequenceDuration: ((HGSSMoveScript.TaskEvent, Int) -> Int?)? = nil, actorPoint: CGPoint? = nil, targetPoint: CGPoint? = nil, actorFootDistanceDS: Double? = nil, targetFootDistanceDS: Double? = nil, movePower: Int? = nil, actorShadowHeightDS: Int? = nil, targetShadowHeightDS: Int? = nil) -> Frame {
+    static func frame(tasks: [HGSSMoveScript.TaskEvent], at frame: Int, reducedMotion: Bool = false, attackerIsPlayer: Bool = true, targetIsActor: Bool = false, spriteSequenceDuration: ((HGSSMoveScript.TaskEvent, Int) -> Int?)? = nil, actorPoint: CGPoint? = nil, targetPoint: CGPoint? = nil, actorFootDistanceDS: Double? = nil, targetFootDistanceDS: Double? = nil, movePower: Int? = nil, actorShadowHeightDS: Int? = nil, targetShadowHeightDS: Int? = nil, actorStartsHidden: Bool = false) -> Frame {
         guard !reducedMotion else { return Frame() }
         var result = Frame()
+        result.actorOpacity = actorStartsHidden ? 0 : 1
         var nonTargetTint: Tint?
         for (taskIndex, task) in tasks.enumerated() where task.frame <= frame {
             let age = frame - task.frame

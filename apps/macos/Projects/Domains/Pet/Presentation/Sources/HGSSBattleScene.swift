@@ -216,6 +216,9 @@ struct HGSSBattleScene: View {
 
     private func originalOpacity(back: Bool) -> Double {
         let actor = frame.originalPlayerActs ?? (frame.target != "player")
+        let vanished = (back ? frame.player : frame.opponent).battleVanished == true
+        // Func_HideBattler only shows the attacker, so the other side stays hidden through its animation.
+        if vanished, back != actor || frame.originalVisuals == nil { return 0 }
         return (back == actor ? frame.originalVisuals?.actorOpacity : frame.originalVisuals?.targetOpacity) ?? 1
     }
 

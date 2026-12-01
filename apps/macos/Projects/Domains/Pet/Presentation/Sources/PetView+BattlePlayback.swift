@@ -352,6 +352,10 @@ extension PetView {
         }
         guard let playerHP = step.initialPlayerHP, let opponentHP = step.initialOpponentHP,
               animatedMove != nil || playerHP != step.player.hp || opponentHP != step.opponent.hp else { return }
+        // A charge turn's animation page has no line (BATTLE_STATUS_NO_ATTACK_MESSAGE); its line follows by itself.
+        defer {
+            if step.message.isEmpty, !Task.isCancelled, battleSteps.first?.id == step.id { advanceBattleDialogue() }
+        }
         localPlaybackBusy = true
         defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
         // Announce the move first, then scroll HP. This never changes the committed battle result.

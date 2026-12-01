@@ -49,6 +49,9 @@ extension PetView {
         .onChange(of: battleSteps.isEmpty) { _, empty in
             if !empty { battleMenu = "main"; battleCursor = 0; entranceFrame = nil; gymLeaderFrame = nil; gymCutIn = nil }
         }
+        .onChange(of: isBattlePlaying, initial: true) { _, playing in
+            if !playing { continueLockedBattleAction() }
+        }
         .onChange(of: dueEvolutionID, initial: true) { _, id in
             if let id { startEvolution(id) }
         }

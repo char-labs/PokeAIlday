@@ -58,6 +58,12 @@ extension PetView {
         }
     }
 
+    func continueLockedBattleAction() {
+        guard store.online == nil, linkBattle == nil, destination == .battle, !showsMainMenu, let pet = battleGame.active,
+              LocalBattleFightPolicy.skipsCommandMenu(player: pet, battle: battleGame.battle) else { return }
+        selectBattleFight(pet)
+    }
+
     func useBattleMove(_ pet: GamePokemon, at slot: Int) {
         guard canSubmitBattleInput, battleMenu == "moves", battleGame.activeID == pet.id,
               battleGame.battle?.awaitsPlayerSwitch != true else { return }

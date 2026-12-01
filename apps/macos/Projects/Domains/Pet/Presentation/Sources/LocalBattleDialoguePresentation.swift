@@ -52,6 +52,11 @@ enum LocalBattleDialoguePresentation {
         if !completed {
             player.hp = value.initialPlayerHP ?? player.hp
             opponent.hp = value.initialOpponentHP ?? opponent.hp
+            // Until its animation plays, a charge shows its user and a strike keeps it hidden.
+            if step.move?.isSemiInvulnerableCharge == true, step.playsMoveAnimation {
+                if step.playerActs { player.battleVanished = step.animationVariant == 1 ? true : nil }
+                else { opponent.battleVanished = step.animationVariant == 1 ? true : nil }
+            }
         }
         var frame = LocalBattleIdlePresentation.frame(player: player, opponent: opponent, opponentCaptured: step.opponentCaptured)
         frame.message = step.message

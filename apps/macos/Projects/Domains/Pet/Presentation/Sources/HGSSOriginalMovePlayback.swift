@@ -220,6 +220,14 @@ struct HGSSOriginalMovePlayback {
         return (fixedActor,fixedTarget)
     }
 
+    /// The strike of a charged Fly/Dig/Dive/Bounce/Shadow Force starts on a hidden attacker: its script's first
+    /// actor visibility command (native task 40, Func_HideBattler) shows it again rather than hiding it.
+    var actorStartsHidden: Bool {
+        let first = script.tasks.filter { !$0.sprite && $0.id == 40 && $0.arguments.count >= 2 && $0.arguments[0] & 2 != 0 }
+            .min { $0.frame < $1.frame }
+        return first?.arguments[1] == 0
+    }
+
     func visualFrame(at frame: Int, reducedMotion: Bool = false) -> HGSSMoveTaskVisuals.Frame {
         let chained = [263, 378].contains(sourceScriptID) && !reducedMotion
         let affine = chained ? script.tasks.filter { !$0.sprite && $0.id == 42 } : []
@@ -228,7 +236,8 @@ struct HGSSOriginalMovePlayback {
             attackerIsPlayer: actorIsPlayer, targetIsActor: targetIsActor, spriteSequenceDuration: { task, sequence in
                 spriteCatalog?.resource(for: task.spriteResources)?.duration(sequence: sequence)
             }, actorPoint: actorPicturePoint, targetPoint: targetPicturePoint, actorFootDistanceDS: actorFootDistanceDS,
-                targetFootDistanceDS: targetFootDistanceDS, movePower: movePower, actorShadowHeightDS: actorShadowHeightDS, targetShadowHeightDS: targetShadowHeightDS)
+                targetFootDistanceDS: targetFootDistanceDS, movePower: movePower, actorShadowHeightDS: actorShadowHeightDS, targetShadowHeightDS: targetShadowHeightDS,
+                actorStartsHidden: actorStartsHidden)
 
         let affectsTarget = sourceScriptID == 378
         let shadowHeight = affectsTarget ? targetShadowHeightDS : actorShadowHeightDS

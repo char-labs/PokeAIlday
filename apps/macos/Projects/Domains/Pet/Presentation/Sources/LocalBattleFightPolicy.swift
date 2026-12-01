@@ -11,4 +11,11 @@ enum LocalBattleFightPolicy {
         // The strike command uses slot -1 for Struggle.
         return moves.isEmpty || GymMoveEligibility.canUseStruggle(moves) ? .move(slot: -1) : nil
     }
+
+    /// Battler_CanSelectAction: a recharge, rampage, Uproar or two-turn lock skips the command menu and the turn goes on
+    /// by itself. Struggle is not a lock, so it still waits for FIGHT.
+    static func skipsCommandMenu(player: GamePokemon, battle: BattleState?) -> Bool {
+        guard let battle, forcedAction(player: player, battle: battle) != nil else { return false }
+        return LocalBattleMoveAvailability.forcedAction(pokemon: player, conditions: battle.playerConditions ?? [:]) != nil
+    }
 }

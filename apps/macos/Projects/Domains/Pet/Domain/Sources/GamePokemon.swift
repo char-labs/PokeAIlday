@@ -11,6 +11,9 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
         var restoresAllMovePP: Bool
     }
     public var battleSubstitute: Bool?
+    /// Between the charge and the strike of Fly, Dig, Dive, Bounce or Shadow Force the picture is hidden
+    /// (subscript_0013_ChargedTurnVanish `ToggleVanish TRUE`; the strike's animation shows it again).
+    public var battleVanished: Bool?
     public var battleTypes: [String]?
     public var battleSpeciesName: String?
     public var battleGender: PokemonGender?
@@ -97,6 +100,7 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
     /// currentHP, status, held item, identity or permanent growth/profileXP.
     public mutating func restoreTemporaryBattleForm() {
         battleSubstitute = nil
+        battleVanished = nil
         guard let original = temporaryBattleForm else {
             battleTypes = nil; battleSpeciesName = nil; battleGender = nil; return
         }

@@ -74,6 +74,7 @@ enum LocalCombat {
             let initialPlayerHP = player.hp, initialOpponentHP = opponent.hp
             let initialPlayerStatus = player.status, initialOpponentStatus = opponent.status
             let initialPlayerSubstitute = player.battleSubstitute, initialOpponentSubstitute = opponent.battleSubstitute
+            let initialVanished = (player: player.battleVanished, opponent: opponent.battleVanished)
             var statusChanges: [Int: (isPlayer: Bool, status: BattleStatus)] = [:]
             var hpChanges: [Int: HPChange] = [:]
             var confusionChanges: [Int: LocalBattleConfusion] = [:]
@@ -91,7 +92,7 @@ enum LocalCombat {
             playerConditions["last-global-move"] = lastGlobal; opponentConditions["last-global-move"] = lastGlobal
             emitActionSteps(player: player, opponent: opponent, logs: logs, firstIndex: start,
                 actionStart: start, announcements: announcements, animationAllowed: animationAllowed, hitPlayback: hitPlayback, statChanges: statChanges, statusChanges: statusChanges, hpChanges: hpChanges, confusionChanges: confusionChanges, initialPlayerStatus: initialPlayerStatus, initialOpponentStatus: initialOpponentStatus, initialPlayerHP: initialPlayerHP,
-                initialOpponentHP: initialOpponentHP, initialPlayerSubstitute:initialPlayerSubstitute, initialOpponentSubstitute:initialOpponentSubstitute, playerActs: playerActs, gymID: battle.gym?.gymId, onStep: onStep)
+                initialOpponentHP: initialOpponentHP, initialPlayerSubstitute:initialPlayerSubstitute, initialOpponentSubstitute:initialOpponentSubstitute, initialVanished: initialVanished, playerActs: playerActs, gymID: battle.gym?.gymId, onStep: onStep)
             if playerConditions["escaped"] != nil || opponentConditions["escaped"] != nil || playerConditions["forced-out"] != nil || opponentConditions["forced-out"] != nil || playerConditions["baton-pass"] != nil || opponentConditions["baton-pass"] != nil { break }
         }
         if playerConditions["escaped"] == nil && opponentConditions["escaped"] == nil && playerConditions["forced-out"] == nil && opponentConditions["forced-out"] == nil && playerConditions["baton-pass"] == nil && opponentConditions["baton-pass"] == nil {
@@ -205,6 +206,7 @@ enum LocalCombat {
         let initialPlayerHP = player.hp, initialOpponentHP = opponent.hp
         let initialPlayerStatus = player.status, initialOpponentStatus = opponent.status
         let initialPlayerSubstitute = player.battleSubstitute, initialOpponentSubstitute = opponent.battleSubstitute
+        let initialVanished = (player: player.battleVanished, opponent: opponent.battleVanished)
         let attackStart = logs.count
         var statusChanges: [Int: (isPlayer: Bool, status: BattleStatus)] = [:]
         var hpChanges: [Int: HPChange] = [:]
@@ -226,7 +228,7 @@ enum LocalCombat {
             playerConditions["last-global-move"] = lastGlobal; opponentConditions["last-global-move"] = lastGlobal
             emitActionSteps(player: player, opponent: opponent, logs: logs, firstIndex: 0,
                 actionStart: attackStart, announcements: announcements, animationAllowed: animationAllowed, hitPlayback: hitPlayback, statChanges: statChanges, statusChanges: statusChanges, hpChanges: hpChanges, confusionChanges: confusionChanges, initialPlayerStatus: initialPlayerStatus, initialOpponentStatus: initialOpponentStatus, initialPlayerHP: initialPlayerHP,
-                initialOpponentHP: initialOpponentHP, initialPlayerSubstitute:initialPlayerSubstitute, initialOpponentSubstitute:initialOpponentSubstitute, playerActs: actingPlayer, gymID: battle.gym?.gymId, onStep: onStep)
+                initialOpponentHP: initialOpponentHP, initialPlayerSubstitute:initialPlayerSubstitute, initialOpponentSubstitute:initialOpponentSubstitute, initialVanished: initialVanished, playerActs: actingPlayer, gymID: battle.gym?.gymId, onStep: onStep)
         }
         if finishesTurn, playerConditions["escaped"] == nil && opponentConditions["escaped"] == nil && playerConditions["forced-out"] == nil && opponentConditions["forced-out"] == nil && playerConditions["baton-pass"] == nil && opponentConditions["baton-pass"] == nil {
             let speedWeather = LocalAbilityEffects.weather(weather, player, opponent)
@@ -249,14 +251,23 @@ enum LocalCombat {
     /// Wake-up/ability pages before it retain the HP from before that action.
     private static func emitActionSteps(player: GamePokemon, opponent: GamePokemon,
         logs: [String], firstIndex: Int, actionStart: Int, announcements: [Int: (move: GameMove, variant: Int, playerActs: Bool)], animationAllowed: [Int: Bool], hitPlayback: [Int: [LocalBattleStep]], statChanges: [Int: LocalBattleStatChange], statusChanges: [Int: (isPlayer: Bool, status: BattleStatus)], hpChanges: [Int: HPChange], confusionChanges: [Int: LocalBattleConfusion], initialPlayerStatus: BattleStatus?, initialOpponentStatus: BattleStatus?,
-        initialPlayerHP: Int, initialOpponentHP: Int, initialPlayerSubstitute:Bool?, initialOpponentSubstitute:Bool?, playerActs: Bool, gymID: String?,
+        initialPlayerHP: Int, initialOpponentHP: Int, initialPlayerSubstitute:Bool?, initialOpponentSubstitute:Bool?, initialVanished: (player: Bool?, opponent: Bool?), playerActs: Bool, gymID: String?,
         onStep: (LocalBattleStep) -> Void) {
         let playerStatusPage = statusChanges.keys.filter { statusChanges[$0]?.isPlayer == true }.min()
         let opponentStatusPage = statusChanges.keys.filter { statusChanges[$0]?.isPlayer == false }.min()
+        // A charged user whose strike shows no animation (a miss, or it could not move) stays hidden until its action
+        // ends, when ov12_0224E130 runs subscript_0287_VanishOff.
+        let strikeAnimated = announcements.keys.max().map { animationAllowed[$0] ?? false } ?? false
+        let staysHidden = !strikeAnimated && (playerActs ? initialVanished.player : initialVanished.opponent) == true
         for index in firstIndex..<logs.count {
             var displayedPlayer = player, displayedOpponent = opponent
+            if staysHidden, index >= actionStart {
+                if playerActs { displayedPlayer.battleVanished = true } else { displayedOpponent.battleVanished = true }
+            }
             if index < (announcements.keys.max() ?? actionStart) {
                 displayedPlayer.hp = initialPlayerHP; displayedOpponent.hp = initialOpponentHP
+                // The picture hides or shows with the move's animation, not on the pages before it.
+                displayedPlayer.battleVanished = initialVanished.player; displayedOpponent.battleVanished = initialVanished.opponent
             }
             if let page = playerStatusPage, index < page { displayedPlayer.status = initialPlayerStatus }
             if let page = opponentStatusPage, index < page { displayedOpponent.status = initialOpponentStatus }
@@ -484,6 +495,8 @@ enum LocalCombat {
         guard canAct else {
             LocalAdvancedDamageEffects.interrupt(&ownConditions)
             ownConditions.removeValue(forKey: "charging-slot"); ownConditions.removeValue(forKey: "charging-move")
+            // A charged Pokémon that cannot strike shows again at once (subscript_0287_VanishOff).
+            user.battleVanished = nil
             ownConditions["protection-streak"] = 0
             return
         }
@@ -589,14 +602,18 @@ enum LocalCombat {
         if handler == "two-turn", chargingSlot == nil, !(move.moveId == 76 && activeWeather == "sun"), let selectedSlot {
             moveAnimationAllowed = true
             if move.moveId == 130 { ownStages["defense"] = min(6, ownStages["defense", default: 0] + 1) }
-            logs.append(L10n.t("{name|은/는} 다음 공격을 준비하고 있다!", ["name": name]))
+            logs.append(LocalBattleMoveFlags.chargeMessage(moveID: move.moveId ?? 0, name: name))
             if !LocalHeldItems.skipsCharge(&user, conditions: &ownConditions, logs: &logs) {
+                // The charge turn sets BATTLE_STATUS_NO_ATTACK_MESSAGE: the animation plays with no "used" line.
+                logs[moveAnnouncementIndex] = ""
                 ownConditions["charging-slot"] = selectedSlot + 1
                 ownConditions["charging-move"] = move.moveId
+                if move.isSemiInvulnerableCharge { user.battleVanished = true }
                 return
             }
         }
         ownConditions.removeValue(forKey: "charging-slot"); ownConditions.removeValue(forKey: "charging-move")
+        user.battleVanished = nil
         if !selfEffect, user.ability?.identifier != "no-guard", targetAbility != "no-guard", let charging = targetConditions["charging-move"] {
             let canHit = charging == 91 ? [89, 222].contains(move.moveId ?? -1)
                 : charging == 291 ? [57, 250].contains(move.moveId ?? -1)

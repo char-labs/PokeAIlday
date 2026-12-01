@@ -17,7 +17,7 @@ enum PokemonLegality {
 
     static func verified(_ pet: GamePokemon) -> GamePokemon? {
         let profile = pet.progression.profile
-        guard LocalGameSaveStore.isLegal(pet), pet.temporaryBattleForm == nil, pet.battleSubstitute == nil,
+        guard LocalGameSaveStore.isLegal(pet), pet.temporaryBattleForm == nil, pet.battleSubstitute == nil, pet.battleVanished == nil,
               let species = KantoSpecies.species(named: pet.name),
               let entry = LocalBattleCatalog.stats.species.first(where: { $0.dexNumber == species.dexNumber }),
               (pet.nickname?.count ?? 0) <= nicknameLimit,
