@@ -261,8 +261,6 @@ extension TrainerGame {
                         message: Self.transferMessage(current.wild, box: transfer.box, previous: transfer.previous, storage: storage), opponentCaptured: true))
                 }
                 money += max(50, current.wild.progression.profile.level * 20)
-                var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? seed)
-                for index in pokemon.indices { LocalAbilityLifecycle.pickup(&pokemon[index], random: &pickupRandom) }
                 battle = nil; lastResolvedAt = now; message = outcome
             } else {
                 prepareLocalBattleContext(&current)

@@ -94,17 +94,6 @@ enum LocalAbilityLifecycle {
 }
 
 extension LocalAbilityLifecycle {
-    static func pickup(_ pet: inout GamePokemon, random: inout LocalBattleRandom) {
-        guard pet.ability?.identifier == "pickup", pet.heldItem == nil, pet.knockedOffItem == nil, random.next(10) == 0 else { return }
-        // HGSS overlay_12_battle_command.s, level bands and cumulative weights.
-        let common = ["potion", "antidote", "super-potion", "great-ball", "repel", "escape-rope", "full-heal", "hyper-potion", "ultra-ball", "revive", "rare-candy", "sun-stone", "moon-stone", "heart-scale", "full-restore", "max-revive", "pp-up", "max-elixir"]
-        let rare = ["hyper-potion", "nugget", "kings-rock", "full-restore", "ether", "iron-ball", "tm56", "elixir", "tm86", "leftovers", "tm26"]
-        let band = min(9, max(0, (pet.progression.profile.level - 1) / 10))
-        let roll = random.next(100)
-        if roll >= 98 { pet.heldItem = rare[band + 99 - roll] }
-        else { pet.heldItem = common[band + ([30, 40, 50, 60, 70, 80, 90, 94, 98].firstIndex { roll < $0 } ?? 8)] }
-    }
-
     static func steal(from target: inout GamePokemon, to user: inout GamePokemon, ignoringAbility: Bool = false) -> Bool {
         guard user.heldItem == nil, user.knockedOffItem == nil, let item = target.heldItem, ignoringAbility || target.ability?.identifier != "sticky-hold" else { return false }
         user.heldItem = item; target.heldItem = nil

@@ -463,7 +463,7 @@ extension TrainerGame {
                     current.pendingOpponentSwitch = "faint"
                     if active.hp <= 0 { current.pendingPlayerSwitch = "faint"; current.gym?.awaitingSwitch = true }
                 }
-                // Otherwise the accepter is out of Pokémon: keep the state for the result, with no prize or pickup.
+                // Otherwise the accepter is out of Pokémon: keep the state for the result, with no prize.
                 battle = current
                 return
             }
@@ -529,19 +529,16 @@ extension TrainerGame {
                         }
                     }
                 }
-                var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? 0)
-                for index in pokemon.indices { LocalAbilityLifecycle.pickup(&pokemon[index], random: &pickupRandom) }
                 money = min(Self.maximumMoney, money + LocalAdvancedDamageEffects.payDayMoney(current))
                 battle = nil; lastResolvedAt = now
             }
         } else {
             money += LocalAdvancedDamageEffects.payDayMoney(current)
             money += max(50, current.wild.progression.profile.level * 20)
-            var pickupRandom = LocalBattleRandom(state: current.localRandomState ?? 0)
-            for index in pokemon.indices { LocalAbilityLifecycle.pickup(&pokemon[index], random: &pickupRandom) }
+            var dropRandom = LocalBattleRandom(state: current.localRandomState ?? 0)
             battle = nil; lastResolvedAt = now; message = L10n.t("야생 포켓몬과의 배틀에서 승리했다!")
             // App choice: HGSS has no wild-win drop. 1 in 15 (about 6.67%), lowered from Rock Smash's 10% by user request 2026-11-27.
-            if !serverAuthority, pickupRandom.next(15) == 0 {
+            if !serverAuthority, dropRandom.next(15) == 0 {
                 inventory.add(.heartScale)
                 message += "\n" + L10n.t("{item|을/를} 손에 넣었다!", ["item": InventoryItem.heartScale.displayName])
             }

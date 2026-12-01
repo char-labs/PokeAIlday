@@ -106,14 +106,22 @@ struct BattleHeldItemTests {
         #expect(party[0].knockedOffItem == nil)
     }
 
-    @Test func pickupSkipsAKnockedOffPokemon() throws {
-        for seed in 0..<200 {
-            var pet = try pet("Meowth", moves: [splash])
-            pet.ability = GameAbility(catalogVersion: "test", dexNumber: 52, slot: 1, abilityId: 53, identifier: "pickup", displayName: "픽업", supported: true)
-            pet.knockedOffItem = "potion"
-            var random = LocalBattleRandom(state: UInt64(seed))
-            LocalAbilityLifecycle.pickup(&pet, random: &random)
-            #expect(pet.heldItem == nil)
+    /// Pickup is off until the bag knows its items (issue #3); items found before that stay with the holder.
+    @Test func pickupFindsNothingAfterABattle() throws {
+        for held in [nil, "nugget"] as [String?] {
+            for seed in 1...60 {
+                var meowth = try pet("Meowth", moves: [], holding: held)
+                meowth.ability = GameAbility(catalogVersion: "test", dexNumber: 52, slot: 1, abilityId: 53, identifier: "pickup", displayName: "픽업", supported: true)
+                meowth.moves = [.init(name: "Swift", power: 10_000, pp: 20, maxPP: 20, moveId: 129, type: "normal", damageClass: "special")]
+                for command in [.strike(slot: 0), .capture(ball: .masterBall)] as [GameCommand] {
+                    var game = try game(meowth, against: try pet("Pidgey", moves: [splash], level: 10))
+                    game.battle?.localRandomState = UInt64(seed)
+                    game.inventory.add(.masterBall)
+                    game.performLocalCommand(command) { _ in }
+                    try #require(game.battle == nil)
+                    #expect(game.pokemon[0].heldItem == held, "\(seed)")
+                }
+            }
         }
     }
 

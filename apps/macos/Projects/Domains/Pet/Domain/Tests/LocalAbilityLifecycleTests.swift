@@ -83,20 +83,6 @@ struct LocalAbilityLifecycleTests {
         #expect(ability == "poison-point" ? !triggered : triggered)
     }
 
-    @Test func pickupPreservesHeldItemsAndSurvivesSaveEncoding() throws {
-        var found: GamePokemon?
-        for seed in 1...100 {
-            var p = try pet("pickup"), rng = LocalBattleRandom(state: UInt64(seed))
-            LocalAbilityLifecycle.pickup(&p, random: &rng)
-            if p.heldItem != nil { found = p; break }
-        }
-        var p = try #require(found); let item = p.heldItem
-        var rng = LocalBattleRandom(state: 1)
-        LocalAbilityLifecycle.pickup(&p, random: &rng)
-        #expect(p.heldItem == item)
-        #expect(try JSONDecoder().decode(GamePokemon.self, from: JSONEncoder().encode(p)).heldItem == item)
-    }
-
     @Test func stickyHoldAndTrappingRespectActualTypes() throws {
         var p = try pet("overgrow"), target = try pet("sticky-hold")
         target.heldItem = "potion"
