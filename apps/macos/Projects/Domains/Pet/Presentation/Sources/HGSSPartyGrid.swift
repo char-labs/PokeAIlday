@@ -100,12 +100,20 @@ struct HGSSPartyCard<Sprite: View>: View {
         .foregroundStyle(.white)
         .accessibilityElement(children: .ignore)
         .contentShape(Rectangle())
-        .accessibilityLabel(L10n.t("{pokemon}, 레벨 {level}, HP {hp}/{maxHP}, {status}", [
-                "pokemon": PokemonDisplayName.name(of: pokemon), "level": "\(pokemon.progression.profile.level)",
-                "hp": "\(pokemon.hp)", "maxHP": "\(pokemon.maxHP)",
-                "status": pokemon.hp <= 0 ? L10n.t("기절") : pokemon.status?.displayName ?? L10n.t("정상"),
-            ]) + (isActive ? L10n.t(", 대표 포켓몬") : "") + (isSwapSource ? L10n.t(", 이동할 포켓몬") : "") + (compatibility.map { ", \($0)" } ?? "")
-            + (pokemon.heldItemDisplayName.map { L10n.t(", 지닌 도구 {item}", ["item": $0]) } ?? ""))
+        .accessibilityLabel(accessibilityText)
+    }
+
+    /// Joined in parts: one long `+` chain made the CI compiler give up type-checking.
+    private var accessibilityText: String {
+        let status: String = pokemon.hp <= 0 ? L10n.t("기절") : pokemon.status?.displayName ?? L10n.t("정상")
+        let summary: String = L10n.t("{pokemon}, 레벨 {level}, HP {hp}/{maxHP}, {status}", [
+            "pokemon": PokemonDisplayName.name(of: pokemon), "level": "\(pokemon.progression.profile.level)",
+            "hp": "\(pokemon.hp)", "maxHP": "\(pokemon.maxHP)", "status": status,
+        ])
+        let parts: [String?] = [summary, isActive ? L10n.t(", 대표 포켓몬") : nil, isSwapSource ? L10n.t(", 이동할 포켓몬") : nil,
+                                compatibility.map { ", \($0)" },
+                                pokemon.heldItemDisplayName.map { L10n.t(", 지닌 도구 {item}", ["item": $0]) }]
+        return parts.compactMap { $0 }.joined()
     }
 }
 
