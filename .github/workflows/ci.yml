@@ -24,7 +24,7 @@ jobs:
         id: filter
         with:
           filters: |
-            macos: ['apps/macos/**']
+            macos: ['apps/macos/**', '.github/workflows/ci.yml']
             web: ['apps/web/**', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']
             api: ['services/api/**', 'database/migrations/**']
             contract: ['packages/api-contracts/**', 'package.json', 'pnpm-lock.yaml']
@@ -35,6 +35,15 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v6
+      # The private asset submodule is read with a read-only deploy key on char-labs/PokeAllDay-assets.
+      - name: Fetch private assets
+        env:
+          ASSETS_DEPLOY_KEY: ${{ secrets.ASSETS_DEPLOY_KEY }}
+          GIT_SSH_COMMAND: ssh -o StrictHostKeyChecking=accept-new
+        run: |
+          eval "$(ssh-agent -s)"
+          ssh-add - <<< "$ASSETS_DEPLOY_KEY"
+          git -c url."git@github.com:".insteadOf="https://github.com/" submodule update --init private-assets
       - run: brew install tuist
       - run: make macos-test
   web:
