@@ -143,4 +143,5 @@ Finder에서 배경 파일을 별도 아이콘으로 표시해 가로 스크롤�
 | 릴리스 쌍 검증                         | `make macos-release-verify STYLED_DMG=1`이 0.3.0(37)에서 후보(38)로 PASS. 후보 번들의 `PokeAIldayUpdatesEnabled`는 YES다.                         |
 | 비공개 자산                            | 번들에 들어간 macOS 자산 3,928개가 `private-assets`와 같다. 빠진 파일은 번들에서 제외한 라운지 추출물(`HGSSLoungeArtwork/**`, 장면 제외)과 `AppIcon-Debug.icns`·`.gitkeep`뿐이다. |
 | 공개 DMG                               | `PokeAIlday-downloads` v0.3.1에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같다. 본 저장소 v0.3.1 태그는 `a4278c8`이다.                          |
+| 웹 배포                                | `make web-deploy` 직후 CDN이 아직 0.3.0을 돌려줘 비교에 실패했다. 잠시 뒤 두 도메인의 `latest.json`·`appcast.xml`이 저장소 파일과 같았고, 다운로드 링크는 v0.3.1, vercel.app 루트는 200이다. |
 | 0.3.0 → 0.3.1 Sparkle 앱 내 업데이트 | 수행하지 않았다. 사용자가 실기 검증을 건너뛰고 바로 배포하도록 요청했다.                                                                         |
