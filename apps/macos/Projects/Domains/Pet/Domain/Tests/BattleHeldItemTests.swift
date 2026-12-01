@@ -57,6 +57,18 @@ struct BattleHeldItemTests {
         #expect(game.pokemon[0].knockedOffItem == "potion")
     }
 
+    /// A Focus Sash spent on the Knock Off hit itself is used up, not knocked off.
+    @Test func anItemSpentOnTheKnockOffHitStaysGone() throws {
+        var game = try game(try pet("Rattata", moves: [splash], level: 5, holding: "focus-sash"),
+                            against: try pet("Machamp", moves: [knockOff], level: 100))
+        game.performLocalCommand(.strike(slot: 0)) { _ in }
+        try #require(game.battle != nil)
+        #expect(game.pokemon[0].hp == 1)
+        #expect(game.pokemon[0].heldItem == nil)
+        game.battle = nil
+        #expect(game.pokemon[0].heldItem == nil)
+    }
+
     @Test func escapingAlsoReturnsTheItem() throws {
         var game = try game(try pet("Snorlax", moves: [100], holding: "potion"),
                             against: try pet("Pidgey", moves: [knockOff], level: 10))

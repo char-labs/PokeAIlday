@@ -35,7 +35,7 @@ Current contract: [로컬 모험](../domain/local-single-player.md)
 
 ## Evidence and completion
 
-- Targeted checks and acceptance evidence: `BattleHeldItemTests` 10개(포획 포함). 구현 전에 1~3과 교환 테스트가 실패하는 것을 확인했다. 패배로 끝나는 배틀은 같은 `didSet`을 거치지만 따로 테스트하지 않았다.
+- Targeted checks and acceptance evidence: `BattleHeldItemTests` 11개(포획, 탁쳐서떨구기를 버티며 쓴 기합의띠 포함). 구현 전에 1~3과 교환 테스트가 실패하는 것을 확인했다. 패배로 끝나는 배틀은 같은 `didSet`을 거치지만 따로 테스트하지 않았다.
 - Verification scope/date and skipped checks: 2026-11-30 Xcode 26.6 `PetDomain` 스킴 전체 통과. `make macos-test`와 앱 확인은 Xcode 27.2가 없어 하지 않았다.
 - Current contracts/tests/ADR/QA updated with valid intent, constraints and limits: `docs/domain/local-single-player.md`, `docs/domain/local-ability-support.md`.
 - Unresolved follow-ups and their active destination: 서버 권한 배틀(`services/api`)은 범위 밖이다.
