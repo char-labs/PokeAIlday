@@ -12,6 +12,7 @@
 - [라운지 조작·프런티어 PC·TV 뉴스](2026-12-01-lounge-interactions-and-news.md) — Implementing — `Space`로 말 걸기, 로비 PC, 로비 TV의 버전 뉴스(수치 없이).
 - [라운지 길 안내](2026-12-01-lounge-wayfinding.md) — Implementing — 첫 입장 안내 한 번, 시설 카펫과 원작 지역 이름 창, 다음 버전 업데이트 안내 문안(상점·PC·통신이 라운지로, 단축키 번호 변경).
 - [라운지 프렌들리숍 자판기](2026-12-01-lounge-vending-machine.md) — Implementing — 숍 음료 선반과 유리 냉장고가 원작 자판기처럼 한 개씩 팔고(1/64 덤), 사고 나면 메뉴로 돌아온다.
+- [라운지 간호순 회복 연출](2026-12-01-lounge-center-heal-animation.md) — Implementing — 원작 포켓몬센터처럼 볼을 건네고, 기계에 파티 수만큼 볼을 놓고, 볼과 화면이 깜빡인 뒤 돌려받고 인사한다. 소리 없음.
 - [라운지 러닝슈즈와 손님 걸음 속도](2026-11-30-lounge-running-shoes.md) — Implementing — Space·Shift를 누른 채 걸으면 원작 대시(60Hz 8프레임, 달리기 그림)로 달린다. 손님 대기·걸음을 60Hz로 바꿔 원작 속도로 되돌린다.
 - [라운지 프런티어 로비·프렌들리숍 보강](2026-11-30-lounge-frontier-mart-additions.md) — Implementing — 전광판 1세대 스타팅, 부스 뒷벽 어두운 판 제거, 로비 이동, 프런티어 접수원(준비 중 안내), 점원 아래쪽 대화, 음료 진열장 구매.
 - [라운지의 안내 NPC](2026-11-30-lounge-guide-npcs.md) — 시설마다 2~3명의 원작 손님이 자기 일화로 팁을 들려준다. 원작처럼 시작 칸 주변 한 칸 안을 무작위로 걷는다.

@@ -544,8 +544,8 @@ struct HGSSLoungeTests {
     }
 
     /// The nurse by keyboard: every Enter moves the talk one page, arrows during it do not walk, NO heals nothing,
-    /// YES heals exactly once, and after the talk the arrows walk again.
-    @Test func theNurseTalkOwnsTheKeysAndHealsOncePerYes() throws {
+    /// YES plays the heal and heals exactly once, and after the talk the arrows walk again.
+    @Test func theNurseTalkOwnsTheKeysAndHealsOncePerYes() async throws {
         final class Box { var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 15, z: 6), facing: .up)) }
         let box = Box()
         var heals = 0
@@ -574,9 +574,26 @@ struct HGSSLoungeTests {
         try press(enter) // NO → "또 오십시오!"
         try press(enter) // Close.
         #expect(heals == 0)
-        try press(enter); try press(enter); try press(enter) // Greeting, question, YES.
-        #expect(heals == 1)
-        try press(enter) // Close the result.
+        try press(enter); try press(enter)
+        let yes = Date()
+        try press(enter) // Greeting, question, YES.
+        // The heal plays first (spec 2026-12-01-lounge-center-heal-animation): keys do nothing until the machine stops.
+        #expect(heals == 0 && box.walker.healing != nil)
+        try press(down); try press(53)
+        #expect(box.walker.place.tile == stand && box.walker.healing != nil)
+        // Awaiting, not RunLoop.run: the frame task's sleeps resume on the main actor only once the test yields it.
+        func wait(until done: () -> Bool) async throws {
+            let end = Date().addingTimeInterval(8)
+            while !done(), Date() < end { try await Task.sleep(for: .milliseconds(50)) }
+        }
+        try await wait { heals == 1 }
+        // One ball: PlayerGive 21, one ball 14 and the machine 73 frames at 30 Hz.
+        #expect(Date().timeIntervalSince(yes) >= Double(21 + 14 + 73) / 30 - 0.1, "\(Date().timeIntervalSince(yes))")
+        #expect(heals == 1 && box.walker.healing?.stage == .result)
+        try press(enter) // The result line: the player takes the balls back and the nurse bows.
+        try await wait { box.walker.healing == nil }
+        #expect(box.walker.healing == nil)
+        try press(enter) // Close "또 오십시오!".
         #expect(heals == 1 && box.walker.place.tile == stand)
         try press(down) // The field has the keys again.
         #expect(box.walker.place.tile == LoungeTile(x: 15, z: 7))

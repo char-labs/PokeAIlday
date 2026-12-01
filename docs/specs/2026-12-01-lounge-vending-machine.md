@@ -4,7 +4,7 @@ Status: Implementing
 Owner: char-yb
 Approval: 2026-12-01 사용자 요청("여기 음료수 사는 정책과 아이템 구매들도 넣어줘. 원작 하트골드를 그대로 재현해."), 같은 날 질문 답("선반도 자판기로", "자판기 음료 구매")
 Current contract: [macOS 조작](../guides/macos-controls.md#라운지)
-Superseded in part: 자판기는 숍 카운터 위쪽 끝의 하나뿐이고 오른쪽을 보고 말을 건다([라운지 한 방](2026-12-01-lounge-one-room.md)). 판매 규칙은 그대로다.
+Superseded in part: 자판기는 하나뿐이다. 숍 카운터 위쪽의 원작 자판기 모델 (17, 6)에서 위를 보고 말을 건다([라운지 한 방](2026-12-01-lounge-one-room.md) D10). 판매 규칙은 그대로다.
 Related: [라운지 프런티어 로비·프렌들리숍 보강](2026-11-30-lounge-frontier-mart-additions.md)
 
 ## Change and acceptance
@@ -32,6 +32,7 @@ Non-goals: 효과음(`SEQ_SE_DP_JIHANKI`, 아이템 팡파르), 원작의 터치
 - 영어 메뉴의 마지막 줄은 원작 "NO THANKS" 대신 앱에 이미 있는 「그만둔다」 번역 "Not now"를 쓴다(같은 한국어 키).
 - 원작 자판기는 잠금 조건이 없다. 기존 음료 판매의 대표 포켓몬 Lv.5 조건은 쓰지 않는다.
 - 라운지 대화 상자와 메뉴 창은 기존 라운지 대화(`LoungeDialogue`)와 예/아니요 창을 따른다. 원작 창 위치는 메뉴 (1, 1) 타일, 소지금 (20, 2) 타일이다.
+- 2026-12-01 사용자 요청("컴포넌트같은 경우, 원작대로 해줘")으로 메뉴·소지금·예/아니요 창을 원작 필드 창 틀로 바꿨다: `LoadUserFrameGfx1(..., frame 0)`이 읽는 `a/0/3/8` 0번 그림·25번 팔레트(`scripts/export-hgss-field-window.py`, `hgssFieldWindow()`). 창은 원작 위치(메뉴 틀 (0, 0), 소지금 틀 (152, 8))에 두고, 소지금 창은 원작 `FieldSystem_ShowMoneyBox`처럼 10×4 타일 안에 "소지금"을 첫 줄, 금액을 둘째 줄 오른쪽 맞춤으로 쓴다. 줄 간격은 원작 16픽셀이다. 아래 대화 창은 이미 원작 메시지 창 모양이라 그대로 둔다.
 
 ## Evidence and completion
 

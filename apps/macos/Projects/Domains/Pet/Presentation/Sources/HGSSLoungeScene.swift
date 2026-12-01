@@ -49,6 +49,8 @@ struct HGSSLoungeFloorMesh: Decodable {
 
     private func material(_ source: Material, bundle: Bundle, images: inout [String: NSImage]) -> SCNMaterial {
         let material = SCNMaterial()
+        // The texture file names it, so the heal can find machine_pc03's monitor.
+        material.name = source.texture
         material.lightingModel = .constant
         if let name = source.texture {
             if images[name] == nil { images[name] = HGSSLoungeArtwork.image(name, bundle: bundle) }

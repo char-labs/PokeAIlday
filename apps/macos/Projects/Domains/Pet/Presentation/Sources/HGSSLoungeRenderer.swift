@@ -23,6 +23,11 @@ final class HGSSLoungeRenderer {
     /// The link counters' gate (c_pc04_op) and back door (p_door_op) nodes, keyed as `layout.doors`.
     private var gates: [String: SCNNode] = [:]
     private var doors: [String: SCNNode] = [:]
+    /// The nurse's card, posed by the heal; the six balls on machine_pc02 and the monitor's material (lounge-heal.json).
+    private var nurse: (node: SCNNode, sheet: String)?
+    private lazy var heal = HGSSLoungeHeal.load(bundle: bundle)
+    private var healBalls: [SCNNode] = []
+    private var monitors: [SCNMaterial] = []
 
     init?(bundle: Bundle) {
         guard let layout = LoungeLayout.load(bundle: bundle), let device = MTLCreateSystemDefaultDevice() else { return nil }
@@ -45,6 +50,7 @@ final class HGSSLoungeRenderer {
             staff.simdPosition = Self.feet(x: Float(spot.target.x), z: Float(spot.target.z) + Self.spriteSouth,
                                            y: layout.height(floor, spot.target))
             scene.rootNode.addChildNode(staff)
+            if spot.service == .heal { nurse = (staff, sheet) }
             let shade = shadowNode()
             shade.simdPosition = Self.shadowSpot(x: Float(spot.target.x), z: Float(spot.target.z), y: layout.height(floor, spot.target))
             scene.rootNode.addChildNode(shade)
@@ -59,6 +65,17 @@ final class HGSSLoungeRenderer {
                 doorNode.simdPosition = SIMD3(origin.door[0], origin.door[1], origin.door[2])
                 doors[name] = doorNode
                 scene.rootNode.addChildNode(doorNode)
+            }
+        }
+        if let heal, let ball = HGSSLoungeFloorMesh.load("heal-ball", bundle: bundle) {
+            monitors = scene.rootNode.childNodes { node, _ in node.geometry?.firstMaterial?.name == heal.monitor.material }
+                .compactMap { $0.geometry?.firstMaterial }
+            healBalls = heal.offsets.map { offset in
+                let node = ball.node(bundle: bundle, images: &images)
+                node.simdPosition = SIMD3(heal.anchor[0] + offset[0], heal.anchor[1] + offset[1], heal.anchor[2] + offset[2])
+                node.isHidden = true
+                scene.rootNode.addChildNode(node)
+                return node
             }
         }
         for guide in LoungeGuide.allCases {
@@ -111,13 +128,18 @@ final class HGSSLoungeRenderer {
             show(guide.sheet, row: guide.facing.rawValue, column: guide.frameColumn, on: node, camera: camera)
         }
         poseDoors(walker)
+        poseHeal(walker, camera: camera)
         player.isHidden = !walker.isPlayerVisible
         playerShadow.isHidden = player.isHidden
         let (x, z) = walker.position
         let feet = Self.feet(x: x, z: z, y: walker.height(layout: layout))
         player.simdPosition = Self.feet(x: x, z: z + Self.spriteSouth, y: feet.y)
         playerShadow.simdPosition = Self.shadowSpot(x: x, z: z, y: feet.y)
-        show(sheet, row: walker.frameRow, column: walker.frameColumn, on: player, camera: camera)
+        if let picture = walker.healing?.playerPicture {
+            show(sheet + "-heal", row: picture / 4, column: picture % 4, on: player, camera: camera)
+        } else {
+            show(sheet, row: walker.frameRow, column: walker.frameColumn, on: player, camera: camera)
+        }
         cameraNode.simdPosition = camera.position(target: feet)
         cameraNode.simdLook(at: feet, up: SIMD3(0, 1, 0), localFront: SIMD3(0, 0, -1))
         renderer.scene = scene
@@ -159,8 +181,8 @@ final class HGSSLoungeRenderer {
             }
             if best != nil { break }
         }
-        // A PC, the drink shelf or the glass coolers also take a click on their body: the front face of the tile, three
-        // tiles (48) tall, as high as the coolers in the wall. Behind each there is only wall, and anything in front of
+        // A PC, the TV or the vending machine also takes a click on its body: the front face of the tile, three
+        // tiles (48) tall. Behind each there is only wall, and anything in front of
         // it, nearer the camera, keeps the click.
         for spot in LoungeSpot.all where spot.floor == walker.place.floor && spot.sheet == nil {
             guard best.map({ $0.z < spot.target.z }) ?? true else { continue }
@@ -190,6 +212,30 @@ final class HGSSLoungeRenderer {
             door.simdPosition.x = origin + frame
             door.simdScale.x = 1 - frame / Float(LoungeEscort.doorFrames)
         }
+    }
+
+    /// The heal: the nurse's facing or bow, the balls on the tray and the balls' and monitor's pattern pictures.
+    private func poseHeal(_ walker: LoungeWalker, camera: HGSSLoungeCamera) {
+        if let nurse {
+            let picture = walker.healing?.nursePicture ?? LoungeFacing.down.rawValue * 4
+            show(nurse.sheet, row: picture / 4, column: picture % 4, on: nurse.node, camera: camera)
+        }
+        guard let heal else { return }
+        let shown = walker.healing?.ballsShown ?? 0
+        let ball = image(heal.ball.textures[heal.ball.texture(at: walker.healing?.ballFrame ?? 0)])
+        for (index, node) in healBalls.enumerated() {
+            node.isHidden = index >= shown
+            for child in node.childNodes where child.geometry?.firstMaterial?.diffuse.contents as? NSImage !== ball {
+                child.geometry?.firstMaterial?.diffuse.contents = ball
+            }
+        }
+        let screen = image(heal.monitor.textures[heal.monitor.texture(at: walker.healing?.monitorFrame ?? 0)])
+        for monitor in monitors where monitor.diffuse.contents as? NSImage !== screen { monitor.diffuse.contents = screen }
+    }
+
+    private func image(_ name: String) -> NSImage? {
+        if images[name] == nil { images[name] = HGSSLoungeArtwork.image(name, bundle: bundle) }
+        return images[name]
     }
 
     /// The doormat arrow: h_exit (field effect 0x55) is one flat 16×16 quad, unlit, pointing south.

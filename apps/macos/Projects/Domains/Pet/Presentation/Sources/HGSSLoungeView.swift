@@ -21,6 +21,8 @@ struct HGSSLoungeView: View {
     /// The first visit's note is still owed on this Mac; `onIntroShown` records it once it shows.
     var introPending = false
     var onIntroShown: () -> Void = {}
+    /// The balls the heal puts on the machine: the party's size (spec 2026-12-01-lounge-center-heal-animation).
+    var partyCount: () -> Int = { 1 }
 
     @Environment(\.hgssAssetBundle) private var bundle
     @State private var renderer: HGSSLoungeRenderer?
@@ -50,6 +52,8 @@ struct HGSSLoungeView: View {
         .environment(\.colorScheme, .light)
         .onAppear {
             if renderer == nil { renderer = HGSSLoungeRenderer(bundle: bundle) }
+            // A heal cut short by closing the panel does not resume without its conversation.
+            if dialogue == nil { walker.healing = nil }
             redraw()
             showIntroIfDue()
         }
@@ -63,8 +67,8 @@ struct HGSSLoungeView: View {
     private func redraw() { frame = renderer?.render(walker, sheet: playerSheet) ?? frame }
 
     private func handle(_ key: GameKey) -> Bool {
-        // The escort takes no input, Esc included (docs/specs/2026-12-01-lounge-one-room.md).
-        if walker.escort != nil { return true }
+        // The escort and the heal take no input, Esc included (docs/specs/2026-12-01-lounge-one-room.md).
+        if walker.escort != nil || walker.healing?.isRunning == true { return true }
         if dialogue != nil { return handleDialogue(key) }
         guard let layout = renderer?.layout else { return false }
         if let facing = LoungeFacing(key) {
@@ -81,6 +85,7 @@ struct HGSSLoungeView: View {
     }
 
     private func click(_ location: CGPoint) {
+        if walker.healing?.isRunning == true { return }
         if let current = dialogue { advance(current); return }
         guard let renderer else { return }
         let point = CGPoint(x: location.x / HGSS.ds(1), y: location.y / HGSS.ds(1))
@@ -91,9 +96,11 @@ struct HGSSLoungeView: View {
 
     private func afterInput() { redraw() }
 
-    /// A conversation stops the field, the guides included, as the original's scripts lock every field object.
+    /// A conversation stops the field, the guides included, as the original's scripts lock every field object; the
+    /// heal plays on during its own lines. The loop stays up through the heal's result line, so an Enter that hands the
+    /// balls back before SwiftUI draws the line cannot leave `.task(id:)` without a loop.
     private var needsFrames: Bool {
-        dialogue == nil && (renderer.map { walker.needsFrames(layout: $0.layout) } ?? false)
+        (dialogue == nil || walker.healing != nil) && (renderer.map { walker.needsFrames(layout: $0.layout) } ?? false)
     }
 
     private func tick() async {
@@ -102,6 +109,8 @@ struct HGSSLoungeView: View {
         var done = 0
         while !Task.isCancelled, needsFrames {
             try? await Task.sleep(nanoseconds: 1_000_000_000 / 120)
+            // A loop cancelled by a conversation must not wake to the heal it started and replay the time since `start`.
+            guard !Task.isCancelled else { return }
             let due = Int(Date().timeIntervalSince(start) * 60)
             let look = walker.look
             while done < due, needsFrames, let layout = renderer?.layout {
@@ -125,6 +134,18 @@ struct HGSSLoungeView: View {
         case .use(let spot): use(spot)
         case .left: onLeave()
         case .enteredLink(let service): onUse(service)
+        // scr_seq_0003 _0216: msg_0040_00001 prints, and the machine runs under it.
+        case .healTaken: dialogue = LoungeDialogue(pages: [L10n.t("그럼 포켓몬을 잠시 맡겠습니다.")])
+        case .healDone:
+            let line: String = switch onHeal() {
+            case .healed: L10n.t("오래 기다리셨습니다!\n맡기신 포켓몬은 모두 건강해졌습니다.")
+            case .alreadyHealthy: L10n.t("맡기신 포켓몬은 모두 건강합니다.")
+            case .notReady: L10n.t("지금은 회복을 준비하고 있습니다.\n다음에 다시 와 주십시오.")
+            case .notSaved: L10n.t("회복을 저장하지 못했습니다.\n포켓몬은 맡기기 전 그대로입니다.")
+            }
+            dialogue = LoungeDialogue(pages: [line], then: .handBack)
+        // _02B2: NurseJoyBow, then msg_0040_00003.
+        case .healBowed: dialogue = LoungeDialogue(pages: [L10n.t("또 오십시오!")])
         }
     }
 
@@ -191,7 +212,7 @@ struct HGSSLoungeView: View {
         }
         switch key {
         case .confirm: advance(current)
-        case .cancel, .back: answer(false, current)
+        case .cancel, .back: if current.then == .handBack { advance(current) } else { answer(false, current) }
         case .up, .down: if current.isAsking { dialogue?.yes.toggle() }
         // Field keys stay with the dialogue; the menu and Command-number shortcuts still work.
         case .left, .right, .number, .pocket, .previousPage, .nextPage, .active, .heal, .help: break
@@ -203,7 +224,15 @@ struct HGSSLoungeView: View {
     private func advance(_ current: LoungeDialogue) {
         if current.isChoosing { choose(current.cursor); return }
         if current.isAsking { answer(current.yes, current); return }
+        if walker.healing?.isRunning == true { return }
         if current.page + 1 < current.pages.count { dialogue?.page += 1; return }
+        if current.then == .handBack {
+            // The result line stays while the player takes the balls back and the nurse bows (PlayerReceive).
+            dialogue?.then = .close
+            walker.handBack()
+            redraw()
+            return
+        }
         dialogue = nil
         if current.then == .vending { dialogue = vendingMenu() }
         if case .open(let service) = current.then { onUse(service) }
@@ -255,39 +284,39 @@ struct HGSSLoungeView: View {
             dialogue = current.then == .heal && current.isAsking ? LoungeDialogue(pages: [L10n.t("또 오십시오!")]) : nil
             return
         }
-        let line: String = switch onHeal() {
-        case .healed: L10n.t("오래 기다리셨습니다!\n맡기신 포켓몬은 모두 건강해졌습니다.")
-        case .alreadyHealthy: L10n.t("맡기신 포켓몬은 모두 건강합니다.\n또 오십시오!")
-        case .notReady: L10n.t("지금은 회복을 준비하고 있습니다.\n다음에 다시 와 주십시오.")
-        case .notSaved: L10n.t("회복을 저장하지 못했습니다.\n포켓몬은 맡기기 전 그대로입니다.")
-        }
-        dialogue = LoungeDialogue(pages: [line])
+        // scr_seq_0003 _01AA: the question stays up while the heal pose hands the balls over; the heal is saved when
+        // the machine stops (healDone).
+        dialogue = LoungeDialogue(pages: [current.pages[current.page]])
+        walker.startHealing(balls: partyCount())
+        redraw()
     }
 
-    /// The menu at the top left and the money at the top right, where the original opens them.
+    /// The menu window at tile (1, 1) and the money box at tile (20, 2), framed one tile outside as in the original.
     private func fieldWindows(_ current: LoungeDialogue) -> some View {
-        HStack(alignment: .top) {
+        ZStack(alignment: .topLeading) {
             if current.isChoosing {
-                VStack(spacing: HGSS.ds(2)) {
+                VStack(spacing: 0) {
                     ForEach(Array(current.menu.enumerated()), id: \.offset) { index, choice in
                         menuButton(choice, index: index, selected: current.cursor == index)
                     }
                 }
-                .padding(HGSS.ds(3))
                 .frame(width: HGSS.Metrics.loungeMenuWidth)
-                .background(HGSSFrame().fill(.white))
-                .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+                .hgssFieldWindow()
             }
-            Spacer(minLength: 0)
             if let money = current.money {
-                Text(L10n.t("소지금\n¥{money}", ["money": "\(money)"])).hgssDialogue().lineLimit(2)
-                    .padding(.horizontal, HGSS.ds(6)).padding(.vertical, HGSS.ds(3))
-                    .background(HGSSFrame().fill(.white))
-                    .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+                // FieldSystem_ShowMoneyBox: a 10x4-tile window, "Money" at (0, 0), the amount right-aligned on line 2.
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(L10n.t("소지금")).hgssDialogue().lineLimit(1)
+                        .frame(height: HGSS.Metrics.dialogueLine)
+                    Text(L10n.t("¥{price}", ["price": "\(money)"])).hgssDialogue().lineLimit(1)
+                        .frame(maxWidth: .infinity, minHeight: HGSS.Metrics.dialogueLine, alignment: .trailing)
+                }
+                .frame(width: HGSS.Metrics.moneyBox.width, height: HGSS.Metrics.moneyBox.height, alignment: .topLeading)
+                .hgssFieldWindow()
+                .offset(x: HGSS.Metrics.moneyBox.minX, y: HGSS.Metrics.moneyBox.minY)
             }
         }
-        .padding(HGSS.Metrics.gap)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private func menuButton(_ choice: LoungeChoice, index: Int, selected: Bool) -> some View {
@@ -299,7 +328,7 @@ struct HGSSLoungeView: View {
                 Spacer(minLength: 0)
                 Text(choice.detail).hgssDialogue().lineLimit(1)
             }
-            .frame(maxWidth: .infinity, minHeight: HGSS.ds(15), alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: HGSS.Metrics.dialogueLine, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -314,42 +343,25 @@ struct HGSSLoungeView: View {
                     .padding(.leading, HGSS.Metrics.gap)
             }
             if current.isAsking {
-                VStack(spacing: HGSS.ds(2)) {
-                    answerButton(L10n.t("예"), yes: true, current)
-                    answerButton(L10n.t("아니요"), yes: false, current)
+                HGSSFieldChoices(titles: [L10n.t("예"), L10n.t("아니요")], selected: current.yes ? 0 : 1) {
+                    answer($0 == 0, current)
                 }
-                .padding(HGSS.ds(3))
-                .frame(width: MoveLearningLayout.answers.width, height: MoveLearningLayout.answers.height)
-                .background(HGSSFrame().fill(.white))
-                .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
                 .padding(.trailing, HGSS.Metrics.gap)
             }
             Button { advance(current) } label: {
-                HGSSDialogueWindow(text: current.pages[current.page], showsContinue: !current.isAsking && !current.isChoosing)
+                HGSSDialogueWindow(text: current.pages[current.page],
+                                   showsContinue: !current.isAsking && !current.isChoosing && walker.healing?.isRunning != true)
             }
             .buttonStyle(.plain)
         }
-    }
-
-    private func answerButton(_ title: String, yes: Bool, _ current: LoungeDialogue) -> some View {
-        Button { answer(yes, current) } label: {
-            HStack(spacing: HGSS.ds(2)) {
-                Text("▶").font(HGSS.text(.secondary)).frame(width: HGSS.ds(9))
-                    .opacity(current.yes == yes ? 1 : 0).accessibilityHidden(true)
-                Text(title).hgssDialogue().lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, minHeight: HGSS.ds(15), alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(current.yes == yes ? .isSelected : [])
     }
 }
 
 /// Pages of one conversation; the last may ask YES/NO and carry the heal gauge.
 struct LoungeDialogue: Equatable {
-    /// `vending` opens the vending machine's menu again; `escort` walks the player in through a link counter.
-    enum Then: Equatable { case close, heal, open(LoungeService), vending, escort(LoungeSpot) }
+    /// `vending` opens the vending machine's menu again; `escort` walks the player in through a link counter;
+    /// `handBack` plays the player taking the balls back and the nurse's bow.
+    enum Then: Equatable { case close, heal, open(LoungeService), vending, escort(LoungeSpot), handBack }
     var pages: [String]
     var page = 0
     var asks = false

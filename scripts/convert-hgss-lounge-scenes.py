@@ -372,8 +372,8 @@ LAYOUT_ROWS = [
     "####.###############",  # TV x 1…2 and PC (3, 3) on the back wall; the gentleman (4, 3) stands by the PC
     "#....###############",  # the boy (1, 4) watches the TV; behind the link and heal counters
     "#....###############",  # counters x 5…18, gates x 8 and 12
-    "###................#",  # Frontier counter x 2, z 6…9, clerks at x 1
-    "###..............###",  # cooler x 17…18
+    "###..............###",  # Frontier counter x 2, z 6…9, clerks at x 1; vending machine (17, 6)
+    "###...............##",  # the vending machine's front (17, 7); x 18 is cut by the room's east edge
     "###..............###",  # Mart counter x 17, z 8…10, clerk at x 18
     "###..............###",
     "####.............###",  # statue x 2…3
@@ -584,7 +584,7 @@ def build_room(art, manifest, light, scenes, texture_files):
 def side_rooms(art, manifest, light, scenes, texture_files):
     """The Frontier and Mart walls and the props from the other HGSS rooms, in room units."""
     tex = {room: load_textures(art / manifest["rooms"][room]["propTexture"])
-           for room in ("communication", "poke-mart", "battle-tower", "pokemon-center")}
+           for room in ("communication", "poke-mart", "battle-tower", "pokemon-center", "pokeathlon-dome")}
 
     def prop(name, room, x, z, y=0):
         path, = (art / p["model"] for p in manifest["props"].values() if p["model"].endswith(f"-{name}.nsbmd"))
@@ -603,21 +603,75 @@ def side_rooms(art, manifest, light, scenes, texture_files):
         (ax, _, _), (_, _, bz) = bbox(groups)
         return shift(groups, strip_x - ax, south - bz)
 
-    # The TV and the PC side by side on the top-left corner's back wall (spec D9); the PC, made to sit on a counter,
-    # stands on the floor with its foot (3.3 up in the model) at the floor's −2.
+    # The TV and the PC side by side on the top-left corner's back wall (spec D9). The PC is the Frontier lobby's
+    # floor-standing one (pc05, monitor and body, placed on the lobby floor in the original), not the counter-top
+    # pc01: its foot (2.15 up in the model) on the floor's −2 and its back (6.55 behind the origin) where pc01's was.
     return (prop("tv01", "battle-tower", edge(2), centre(3) + 2)
-            + prop("pc01", "communication", centre(3), edge(3) + 6, y=-5.3)
+            + prop("pc05", "battle-tower", centre(3), edge(3) + 7.75, y=-4.15)
             # Battle Frontier on the left wall: the BP clerks at x 1 behind the counter, the Tower statue below.
             + slab(side_counter(counter, edge(3) - strip, edge(10)), 0, edge(1), 1e9)
             + prop("bf_object01", "battle-tower", edge(3), centre(11) - 2)
-            # Poké Mart on the right wall: the drink cooler (the vending machine) on the counter's north end.
-            + prop("shelf_fs04", "poke-mart", edge(18), centre(7) - 2)
+            # The vending machine: the Pokéathlon Dome's own (dispenser01, texture bender), one tile against the back
+            # counter at (17, 6), its back (10 behind the origin) on the tile's north edge. The Mart shelf (shelf_fs04)
+            # that stood at x 17…18 was cut by the room's east edge (user report 2026-12-01).
+            + prop("dispenser01", "pokeathlon-dome", centre(17), edge(6) + 10)
+            # Poké Mart on the right wall.
             + slab(slab(side_counter(mirror(counter), edge(17), edge(11)), 0, -1e9, edge(19)), 2, edge(8), 1e9)
             # The heal machines behind the nurse; the doormat on her axis; a chair where the old doorway was.
             + prop("machine_pc02", "pokemon-center", centre(14), centre(3))
             + prop("machine_pc03", "pokemon-center", centre(15), centre(3))
             + prop("d_mat01", "poke-mart", centre(15), centre(11))
             + prop("chair_pc01", "communication", centre(8), centre(11)))
+
+
+def texture_pattern(path):
+    """A BTP0 file's one material: its frame count, [(frame, texture index)] keys and texture names."""
+    data = path.read_bytes()
+    assert data[:4] == b"BTP0" and data.count(b"M\x00PT") == 1
+    anim = data.index(b"M\x00PT")
+    frames, textures, palettes, names, _ = struct.unpack_from("<HBBHH", data, anim + 4)
+    count = data[anim + 13]
+    assert count == 1
+    # The material dictionary: 8 header bytes, (count + 1) tree nodes, then the data section's 4-byte header.
+    entry = anim + 12 + 8 + 4 * (count + 1) + 4
+    keys, _, _, offset = struct.unpack_from("<4H", data, entry)
+    pairs = [struct.unpack_from("<HBB", data, anim + offset + 4 * k) for k in range(keys)]
+    assert all(texture == palette for _, texture, palette in pairs)
+    texture_names = [data[anim + names + 16 * i:][:16].rstrip(b"\0").decode() for i in range(textures)]
+    return frames, [[frame, texture] for frame, texture, _ in pairs], texture_names
+
+
+def heal_machine(art, manifest, light, scenes, texture_files):
+    """PokecenterAnimRun (asm/overlay_02_02248728.s, spec 2026-12-01-lounge-center-heal-animation): one ball per party
+    Pokémon on machine_pc02's six spots, then the balls' pc_mb and machine_pc03's pc_moni texture patterns.
+    Writes the ball's own scene, each pattern frame's texture and lounge-heal.json for the app."""
+    healing = manifest["healing"]
+    assert (healing["anchorProp"], healing["machineProp"], healing["ballProp"]) == (36, 37, 107)
+    tex = load_textures(art / manifest["rooms"]["pokemon-center"]["propTexture"])
+    ball = convert_model(art / manifest["props"]["107"]["model"], (0, 0, 0), (1, 1, 1), light, tex, scenes, texture_files)
+    meshes, materials = [], {}
+    append_meshes(meshes, materials, ball, (0, 0, 0))
+    write_scene(scenes, "heal-ball", meshes, materials)
+    patterns = {}
+    for role, prop, frames in (("ball", "107", 68), ("monitor", "37", 73)):
+        animation, = manifest["props"][prop]["animations"]
+        count, keys, names = texture_pattern(art / animation)
+        assert count == frames, (role, count)
+        files = []
+        for index, name in enumerate(names):
+            image = tex["textures"][name].renderAsImage(tex["palettes"][f"{name}_pl"])
+            files.append(f"lounge-heal-{role}-{index + 1}.png")
+            image.save(scenes / files[-1])
+        # The model's own material shows the pattern's first texture; the app swaps that material's image.
+        first = next(materials_info[key]["texture"] for key in materials_info
+                     if (materials_info[key]["texture"] or "").startswith(f"lounge-{names[0]}-"))
+        patterns[role] = dict(frames=count, keys=keys, textures=files, material=first)
+    # The ball blinks 1→2→3→4 every 4 frames; the monitor 1→2→3→2 every 4 frames from frame 1, back to 1 at 69.
+    assert patterns["ball"]["keys"] == [[4 * k, k % 4] for k in range(17)]
+    assert patterns["monitor"]["keys"] == [[0, 0]] + [[1 + 4 * k, (1, 2, 3, 2)[k % 4]] for k in range(17)] + [[69, 0]]
+    # machine_pc02 stands at room (centre(14), 0, centre(3)) in side_rooms; the Lounge puts room tile n at n.
+    return dict(source="asm/overlay_02_02248728.s:PokecenterAnimRun", anchor=[centre(14) + 256, 0, centre(3) + 256],
+                offsets=[[v / 4096 for v in spot] for spot in healing["offsetsFx32"]], **patterns)
 
 
 def link_doors(art, manifest, light, scenes, texture_files):
@@ -737,7 +791,7 @@ def walk_steps(start, goals):
 
 # The stands the app uses (LoungeSpot.all), to record each walk from the mat.
 STANDS = {"nurse": (15, 6), "pc": (3, 4), "trade": (7, 6), "battle": (11, 6), "tv": (2, 4), "bpItems": (3, 6),
-          "bpMachines": (3, 8), "shop": (16, 9), "drinks": (16, 7)}
+          "bpMachines": (3, 8), "shop": (16, 9), "drinks": (17, 7)}
 MAT = (15, 11)
 
 
@@ -769,6 +823,8 @@ def main():
         meshes, materials = [], {}
         append_meshes(meshes, materials, part, (0, 0, 0))
         write_scene(scenes, name, meshes, materials)
+    heal = heal_machine(args.art, manifest, light, scenes, texture_files)
+    (scenes / "lounge-heal.json").write_text(json.dumps(heal, indent=1) + "\n")
     exit_arrow(args.art / manifest["exitArrow"]["model"], scenes)
     shadow(args.art / manifest["shadow"]["model"], scenes)
     # The link room's floor is one flat BDHC plate at 0, so every tile stands at 0.

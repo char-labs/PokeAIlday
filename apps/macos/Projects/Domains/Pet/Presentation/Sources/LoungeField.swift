@@ -115,11 +115,11 @@ struct LoungeSpot: Equatable {
         // The TV's two tiles, both used from before the right one: the boy watching it stands before the left.
         .init(floor: .first, target: .init(x: $0, z: 3), stand: .init(x: 2, z: 4), facing: .up, service: .tv,
               sheet: nil, staffFacing: .down)
-    } + (17...18).map {
-        // The cooler's two tiles, both used from its west side (16, 7).
-        .init(floor: .first, target: .init(x: $0, z: 7), stand: .init(x: 16, z: 7), facing: .right, service: .drinks,
-              sheet: nil, staffFacing: .left)
-    }
+    } + [
+        // The vending machine (17, 6), used from before it.
+        .init(floor: .first, target: .init(x: 17, z: 6), stand: .init(x: 17, z: 7), facing: .up, service: .drinks,
+              sheet: nil, staffFacing: .down),
+    ]
 }
 
 /// Where the player stands: floor, tile and facing. Services return to it unchanged.
@@ -161,6 +161,8 @@ struct LoungeWalker: Equatable {
     private var random: UInt32
     /// The link counters' walk in or out (LoungeEscort.swift); nil in the field.
     var escort: LoungeEscort?
+    /// The nurse's heal while it plays (LoungeHealing); the field waits.
+    var healing: LoungeHealing?
 
     init(place: LoungePlace, seed: UInt32 = 0, guides: [LoungeWanderer] = LoungeWanderer.visitors(round: 0)) {
         self.place = place
@@ -206,7 +208,8 @@ struct LoungeWalker: Equatable {
     }
 
     /// `enteredLink` once the escort has faded out behind a link counter's door.
-    enum Event: Equatable { case use(LoungeSpot), left, enteredLink(LoungeService) }
+    /// `healTaken` once the balls are handed over, `healDone` when the machine stops, `healBowed` after the bow.
+    enum Event: Equatable { case use(LoungeSpot), left, enteredLink(LoungeService), healTaken, healDone, healBowed }
 
     /// The arrow over the doorway while the player stands on a doormat facing out (ov01_02200A08): the tile ahead,
     /// and whether this 16-frame phase nudges it 2 units further out (ov01_02209354).
@@ -219,13 +222,14 @@ struct LoungeWalker: Equatable {
     func needsFrames(layout: LoungeLayout) -> Bool {
         let isInside = escort?.stage == .inside
         return stepFrom != nil || leaving != nil || arriving != nil || exitArrow(layout: layout) != nil
-            || escort != nil && !isInside || !hasLeft && !isInside && guides.contains { $0.floor == place.floor }
+            || escort != nil && !isInside || healing != nil || !hasLeft && !isInside && guides.contains { $0.floor == place.floor }
     }
 
     /// What a frame draws, so the frames that only count a wait down are not drawn again.
     var look: [Float] {
         [position.x, position.z, Float(frameRow), Float(frameColumn), Float(darkness), Float(stillFrames / 16),
-         Float(gateAngle), Float(doorFrame), isPlayerVisible ? 1 : 0]
+         Float(gateAngle), Float(doorFrame), isPlayerVisible ? 1 : 0, Float(healing?.playerPicture ?? -1),
+         Float(healing?.nursePicture ?? -1), Float(healing?.ballsShown ?? 0), Float(healing?.ballFrame ?? -1)]
             + guides.filter { $0.floor == place.floor }
                 .flatMap { [$0.position.x, $0.position.z, Float($0.facing.rawValue), Float($0.frameColumn)] }
     }
@@ -280,6 +284,8 @@ struct LoungeWalker: Equatable {
     /// One frame. Returns what happened when a step ends.
     mutating func advance(layout: LoungeLayout, held: (LoungeFacing) -> Bool = { _ in false },
                           running: () -> Bool = { false }) -> Event? {
+        // The heal is a conversation: the guides wait with the rest of the field.
+        if healing != nil { return advanceHealing() }
         advanceGuides(layout: layout)
         if escort != nil { return advanceEscort() }
         if let frame = leaving {

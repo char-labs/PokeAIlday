@@ -25,7 +25,7 @@ struct LoungeOneRoomTests {
     @Test func everyCounterIsReachableFromTheEntranceInItsStepCount() throws {
         let layout = try layout()
         let steps: [(LoungeService, Int)] = [(.heal, 5), (.pc, 19), (.trade, 13), (.battle, 9), (.tv, 20),
-                                             (.exchange(.items), 17), (.exchange(.technicalMachines), 15), (.shop, 3), (.drinks, 5)]
+                                             (.exchange(.items), 17), (.exchange(.technicalMachines), 15), (.shop, 3), (.drinks, 6)]
         for (service, count) in steps {
             let spot = try #require(LoungeSpot.all.first { $0.service == service })
             let route = LoungeWalker.route(from: LoungePlace.entrance.tile, to: spot.stand, floor: .first, layout: layout)
