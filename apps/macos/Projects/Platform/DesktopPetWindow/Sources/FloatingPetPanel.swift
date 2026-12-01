@@ -64,12 +64,16 @@ public final class FloatingPetPanel: NSPanel {
     }
 
     // Read only public window geometry. Never capture pixels or request a window title.
-    var walkingWindows: () -> [WindowEdgeWalk.Target] = WindowEdgeWalk.visibleWindows
+    var windowList = {
+        CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+    }
+    var walkingWindows: ([[String: Any]]) -> [WindowEdgeWalk.Target] = WindowEdgeWalk.visibleWindows
     var walkingWindowBounds: (CGWindowID) -> CGRect? = WindowEdgeWalk.visibleBounds
     var missesWindowEdge = { Int.random(in: 0..<5) < 2 }
+    var hasBottomDock = DockFoothold.isPresent(on:)
     var dockShelf: (NSScreen) -> CGRect? = DockFoothold.bounds(on:)
     /// A full-screen app's Space has no Dock, but the screen's visible frame still keeps the Dock's inset.
-    var isFullScreenSpace: (NSScreen) -> Bool = DockFoothold.isFullScreenSpace(on:)
+    var isFullScreenSpace = DockFoothold.isFullScreenSpace(on:windows:)
     /// Read with the window scan, so the per-frame walk doesn't list windows again.
     private var inFullScreenSpace = false
     var hopInterval: () -> TimeInterval = { .random(in: 8...20) }
@@ -106,9 +110,9 @@ public final class FloatingPetPanel: NSPanel {
         // The transparent margin may extend beyond the screen while the pet is fully visible.
         // AppKit can asynchronously reposition this window after a move; keep the app's
         // requested edge position until the next move, resize, or display layout change.
-        if allowsWalking, let destination = displayContainingPet(in: proposed) ?? screen,
-           !destination.visibleFrame.contains(proposed) {
-            edgePlacement = (proposed, destination.visibleFrame)
+        if allowsWalking, let visible = (displayContainingPet(in: proposed) ?? screen)?.visibleFrame,
+           !visible.contains(proposed) {
+            edgePlacement = (proposed, visible)
         } else {
             edgePlacement = nil
         }
@@ -150,7 +154,7 @@ public final class FloatingPetPanel: NSPanel {
     /// itself is a foothold (`DockFoothold`). Other Dock positions and a hidden Dock keep the visible frame.
     private func walkingArea(on screen: NSScreen) -> CGRect {
         var area = screen.visibleFrame
-        if inFullScreenSpace || dockShelf(screen) != nil {
+        if inFullScreenSpace || hasBottomDock(screen) {
             area.size.height += area.minY - screen.frame.minY
             area.origin.y = screen.frame.minY
         }
@@ -301,7 +305,6 @@ public final class FloatingPetPanel: NSPanel {
         body.size.height += gap
         let elapsed = min(0.1, max(0, now - lastStep))
         lastStep = now
-        let area = walkingArea(on: screen)
         if let jump = dockJump {
             let point = jump.position(at: now)
             placePet(x: point.x, y: point.y, on: screen)
@@ -317,6 +320,7 @@ public final class FloatingPetPanel: NSPanel {
             updateWalkingTimer()
             return
         }
+        let area = walkingArea(on: screen)
         if var floorWalk {
             var left = area.minX - body.minX
             var right = max(left, area.maxX - body.maxX)
@@ -428,13 +432,17 @@ public final class FloatingPetPanel: NSPanel {
         let nextY = max(floor, frame.minY - (speed + nextSpeed) * elapsed / 2)
         let feet = frame.minY + body.minY
         var x = frame.minX
-        let landing = visibleWindows.enumerated().filter { index, target in
+        var landing: WindowEdgeWalk.Target?
+        for (index, target) in visibleWindows.enumerated() {
             let edge = target.bounds.maxY
             let reach = abs(edge - (resizeFoothold ?? -.infinity)) <= 0.5 ? edge : feet
-            return edge <= reach && edge >= nextY + body.minY
-                && WindowEdgeWalk.support(target, in: visibleWindows[..<index], around: x + body.midX,
-                                          area: area, body: body, topLimit: topLimit)?.contains(x) == true
-        }.map(\.element).max { $0.bounds.maxY < $1.bounds.maxY }
+            guard edge <= reach, edge >= nextY + body.minY, edge > (landing?.bounds.maxY ?? -.infinity),
+                  x >= target.bounds.minX - body.minX, x <= target.bounds.maxX - body.maxX else { continue }
+            if WindowEdgeWalk.support(target, in: visibleWindows[..<index], around: x + body.midX,
+                                      area: area, body: body, topLimit: topLimit)?.contains(x) == true {
+                landing = target
+            }
+        }
         if let landing {
             walk = WindowEdgeWalk(windowID: landing.id, x: x - landing.bounds.minX)
             fallSpeed = nil
@@ -535,7 +543,8 @@ public final class FloatingPetPanel: NSPanel {
     private func refreshVisibleWindows(now: TimeInterval, on screen: NSScreen) {
         lastWindowLookup = now
         // The Dock sits above every window, so it goes first and hides window edges behind it.
-        inFullScreenSpace = isFullScreenSpace(screen)
+        let windows = windowList()
+        inFullScreenSpace = isFullScreenSpace(screen, windows)
         let dock = inFullScreenSpace ? nil
             : dockShelf(screen).map { WindowEdgeWalk.Target(id: DockFoothold.id, bounds: $0) }
         // A resized Dock grows or shrinks around the screen centre: keep the pet where it is on screen instead of
@@ -550,7 +559,7 @@ public final class FloatingPetPanel: NSPanel {
                 fallSpeed = 0
             }
         }
-        visibleWindows = (dock.map { [$0] } ?? []) + walkingWindows()
+        visibleWindows = (dock.map { [$0] } ?? []) + walkingWindows(windows)
     }
 
     private func placePet(x: CGFloat, y: CGFloat, on screen: NSScreen) {
@@ -731,9 +740,8 @@ struct WindowEdgeWalk {
 
     static func isFoothold(_ bounds: CGRect) -> Bool { bounds.height > minimumFootholdHeight }
 
-    static func visibleWindows() -> [Target] {
-        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-                as? [[String: Any]], let top = NSScreen.screens.first?.frame.maxY else { return [] }
+    static func visibleWindows(_ windows: [[String: Any]]) -> [Target] {
+        guard let top = NSScreen.screens.first?.frame.maxY else { return [] }
         let ownPID = ProcessInfo.processInfo.processIdentifier
         return windows.compactMap { entry in
             guard entry[kCGWindowLayer as String] as? Int == 0,
@@ -764,12 +772,18 @@ enum DockFoothold {
     /// A Dock this short is hidden (auto-hide leaves a few points) or not at the bottom.
     private static let minimumHeight: CGFloat = 8
 
+    private static let preferences = UserDefaults(suiteName: "com.apple.dock")
+
+    static func isPresent(on screen: NSScreen) -> Bool {
+        screen.visibleFrame.minY - screen.frame.minY > minimumHeight && preferences != nil
+    }
+
     static func bounds(on screen: NSScreen) -> CGRect? {
         let height = screen.visibleFrame.minY - screen.frame.minY
         guard height > minimumHeight else { return nil }
         // The Dock writes these from its own process; re-read them so a resized Dock is seen on the next scan.
         CFPreferencesAppSynchronize("com.apple.dock" as CFString)
-        guard let dock = UserDefaults(suiteName: "com.apple.dock") else { return nil }
+        guard let dock = preferences else { return nil }
         let pinned = (dock.array(forKey: "persistent-apps") as? [[String: Any]]) ?? []
         let pinnedIDs = Set(pinned.compactMap { ($0["tile-data"] as? [String: Any])?["bundle-identifier"] as? String })
         let running = NSWorkspace.shared.runningApplications.filter {
@@ -788,9 +802,8 @@ enum DockFoothold {
 
     /// Another app's window covers the whole screen, menu bar included (beside a camera housing, everything below it):
     /// only a full-screen window does that.
-    static func isFullScreenSpace(on screen: NSScreen) -> Bool {
-        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-                as? [[String: Any]], let top = NSScreen.screens.first?.frame.maxY else { return false }
+    static func isFullScreenSpace(on screen: NSScreen, windows: [[String: Any]]) -> Bool {
+        guard let top = NSScreen.screens.first?.frame.maxY else { return false }
         let ownPID = ProcessInfo.processInfo.processIdentifier
         return windows.contains { entry in
             guard entry[kCGWindowLayer as String] as? Int == 0,

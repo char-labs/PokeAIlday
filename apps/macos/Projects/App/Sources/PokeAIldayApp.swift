@@ -290,5 +290,13 @@ private struct UpdateAwarePetView: View {
             .onReceive(updates.$state) { store.setAppUpdateBlocked($0.blocksGameplay) }
             .onReceive(walkingDirection) { walkingRight = $0 }
             .onReceive(jumps) { jump = $0 }
+            .task(id: jump) {
+                guard let current = jump else { return }
+                let remaining = current.end.timeIntervalSinceNow
+                if remaining > 0 {
+                    do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
+                }
+                if jump == current { jump = nil }
+            }
     }
 }

@@ -41,8 +41,8 @@ struct FloatingPetPanelTests {
         let screen = try #require(NSScreen.main)
         let panel = FloatingPetPanel.forTesting()
         defer { panel.allowsWalking = false; panel.close() }
-        panel.walkingWindows = { [] }
-        panel.dockShelf = { _ in nil } // Independent of where this Mac's Dock is.
+        panel.walkingWindows = { _ in [] }
+        panel.useDockShelf { _ in nil } // Independent of where this Mac's Dock is.
         panel.walkingBounds = CGRect(x: 30, y: 39, width: 28, height: 30)
         panel.bottomContentInset = 39
         let floor = screen.visibleFrame.minY
@@ -61,8 +61,8 @@ struct FloatingPetPanelTests {
         _ = NSApplication.shared
         let panel = FloatingPetPanel.forTesting()
         defer { panel.allowsWalking = false; panel.close() }
-        panel.walkingWindows = { [] }
-        panel.dockShelf = { _ in nil }
+        panel.walkingWindows = { _ in [] }
+        panel.useDockShelf { _ in nil }
         panel.setContentSize(CGSize(width: 144, height: 156))
         panel.orderFrontRegardless()
         let primaryTop = try #require(NSScreen.screens.first).frame.maxY
@@ -126,8 +126,8 @@ struct FloatingPetPanelTests {
         let screen = try #require(NSScreen.main)
         let panel = FloatingPetPanel.forTesting()
         defer { panel.close() }
-        panel.walkingWindows = { [] }
-        panel.dockShelf = { _ in nil }
+        panel.walkingWindows = { _ in [] }
+        panel.useDockShelf { _ in nil }
         panel.setContentSize(CGSize(width: 144, height: 156))
         panel.walkingBounds = CGRect(x: 44, y: 39, width: 56, height: 60)
         panel.bottomContentInset = 39
@@ -161,9 +161,9 @@ struct FloatingPetPanelTests {
         defer { panel.allowsWalking = false; panel.close() }
         let area = screen.visibleFrame
         let shelf = WindowEdgeWalk.Target(id: 1, bounds: CGRect(x: area.midX - 250, y: area.minY + 200, width: 500, height: 300))
-        panel.walkingWindows = { [shelf] }
+        panel.walkingWindows = { _ in [shelf] }
         panel.walkingWindowBounds = { $0 == shelf.id ? shelf.bounds : nil }
-        panel.dockShelf = { _ in nil }
+        panel.useDockShelf { _ in nil }
         let normal = (size: CGSize(width: 144, height: 156), body: CGRect(x: 44, y: 39, width: 56, height: 60), inset: CGFloat(39))
         let mini = (size: CGSize(width: 84, height: 108), body: CGRect(x: 27, y: 30, width: 30, height: 28), inset: CGFloat(30))
         let (from, to) = grows ? (mini, normal) : (normal, mini)
@@ -233,8 +233,12 @@ struct FloatingPetPanelTests {
         let bounds = CGRect(x: base.x + 150, y: base.y, width: 340, height: 220)
         var windows: [WindowEdgeWalk.Target] = [.init(id: 91, bounds: bounds)]
         var fullScans = 0
-        panel.walkingWindows = { fullScans += 1; return windows }
-        panel.dockShelf = { _ in nil }
+        var windowListReads = 0
+        panel.windowList = { windowListReads += 1; return [] }
+        panel.walkingWindows = { _ in fullScans += 1; return windows }
+        var dockGeometryReads = 0
+        panel.dockShelf = { _ in dockGeometryReads += 1; return nil }
+        panel.hasBottomDock = { _ in false }
         panel.walkingWindowBounds = { id in windows.first(where: { $0.id == id })?.bounds }
         let body = CGRect(x: 12, y: 12, width: 80, height: 66)
         panel.walkingBounds = body
@@ -291,6 +295,8 @@ struct FloatingPetPanelTests {
             #expect(abs(panel.frame.minY + body.minY - shaken.maxY - 2 / screen.backingScaleFactor) <= 2)
         }
         #expect(fullScans == scansBeforeShake)
+        #expect(windowListReads == fullScans && fullScans > 0)
+        #expect(dockGeometryReads == fullScans)
         #expect(directions.count == 1)
 
         panel.walkingBounds = nil
@@ -355,7 +361,7 @@ struct FloatingPetPanelTests {
         let y = area.minY + 80
         let narrow = WindowEdgeWalk.Target(id: 1, bounds: CGRect(x: x - 40, y: y + 80, width: 80, height: 100))
         let lower = WindowEdgeWalk.Target(id: 2, bounds: CGRect(x: x - 200, y: y, width: 400, height: 80))
-        panel.walkingWindows = { [narrow, lower] }
+        panel.walkingWindows = { _ in [narrow, lower] }
         panel.walkingWindowBounds = { id in id == lower.id ? lower.bounds : nil }
         panel.walkingBounds = CGRect(x: 12, y: 12, width: 80, height: 66)
         panel.setFrameOrigin(CGPoint(x: x - 50, y: narrow.bounds.maxY + 64))
@@ -382,7 +388,7 @@ struct FloatingPetPanelTests {
         let upper = WindowEdgeWalk.Target(id: 1, bounds: CGRect(x: area.midX - 110, y: area.minY + 200, width: 220, height: 80))
         let lower = WindowEdgeWalk.Target(id: 2, bounds: CGRect(x: area.midX - 210, y: area.minY + 50, width: 420, height: 80))
         let windows = [upper, lower]
-        panel.walkingWindows = { windows }
+        panel.walkingWindows = { _ in windows }
         panel.walkingWindowBounds = { id in windows.first { $0.id == id }?.bounds }
         panel.missesWindowEdge = { missesEdge }
         let body = CGRect(x: 12, y: 12, width: 80, height: 66)
@@ -452,9 +458,9 @@ struct FloatingPetPanelTests {
         let screen = try #require(NSScreen.main)
         let panel = FloatingPetPanel.forTesting()
         defer { panel.allowsWalking = false; panel.close() }
-        panel.walkingWindows = { [] }
+        panel.walkingWindows = { _ in [] }
         var dock: CGRect?
-        panel.dockShelf = { _ in dock }
+        panel.useDockShelf { _ in dock }
         panel.walkingBounds = CGRect(x: 30, y: 39, width: 28, height: 30)
         panel.isRoamingActive = true
         panel.setFrameOrigin(CGPoint(x: screen.frame.midX - 44, y: screen.frame.minY + 200))
@@ -477,8 +483,8 @@ struct FloatingPetPanelTests {
         defer { panel.allowsWalking = false; panel.close() }
         let body = CGRect(x: 30, y: 39, width: 28, height: 30)
         let shelf = CGRect(x: screen.frame.minX + 400, y: screen.frame.minY, width: 600, height: 60)
-        panel.walkingWindows = { [] }
-        panel.dockShelf = { _ in shelf }
+        panel.walkingWindows = { _ in [] }
+        panel.useDockShelf { _ in shelf }
         panel.walkingBounds = body
         panel.isRoamingActive = true
         panel.setFrameOrigin(CGPoint(x: shelf.minX - body.maxX - 20, y: screen.frame.minY)) // On the floor, left of it.
@@ -503,8 +509,8 @@ struct FloatingPetPanelTests {
         defer { panel.allowsWalking = false; panel.close() }
         let body = CGRect(x: 30, y: 39, width: 28, height: 30)
         var shelf = CGRect(x: screen.frame.midX - 400, y: screen.frame.minY, width: 800, height: 60)
-        panel.walkingWindows = { [] }
-        panel.dockShelf = { _ in shelf }
+        panel.walkingWindows = { _ in [] }
+        panel.useDockShelf { _ in shelf }
         panel.missesWindowEdge = { false }
         panel.walkingBounds = body
         panel.isRoamingActive = true // Walking pets rescan; an idle pet stays put, as on a window.
@@ -534,8 +540,8 @@ struct FloatingPetPanelTests {
         defer { panel.allowsWalking = false; panel.close() }
         let body = CGRect(x: 30, y: 39, width: 28, height: 30)
         let shelf = CGRect(x: screen.frame.midX - 300, y: screen.frame.minY, width: 600, height: 43)
-        panel.walkingWindows = { [] }
-        panel.dockShelf = { _ in shelf }
+        panel.walkingWindows = { _ in [] }
+        panel.useDockShelf { _ in shelf }
         panel.walkingBounds = body
         panel.setFrameOrigin(CGPoint(x: shelf.minX - body.minX - 10, y: shelf.maxY + 200)) // Middle inside, edge out.
         panel.allowsWalking = true // Not roaming: no AI activity.
@@ -594,8 +600,8 @@ struct FloatingPetPanelTests {
         defer { panel.allowsWalking = false; panel.close() }
         let body = CGRect(x: 30, y: 39, width: 28, height: 30)
         let shelf = CGRect(x: screen.frame.midX - 150, y: screen.frame.minY, width: 300, height: 43)
-        panel.walkingWindows = { [] }
-        panel.dockShelf = { _ in shelf }
+        panel.walkingWindows = { _ in [] }
+        panel.useDockShelf { _ in shelf }
         panel.walkingBounds = body
         panel.bottomContentInset = 39 // Feet at the window's floor line, as in the app with labels hidden.
         panel.isRoamingActive = true
@@ -627,8 +633,8 @@ struct FloatingPetPanelTests {
         for startsLeft in [true, false] {
             let panel = FloatingPetPanel.forTesting()
             defer { panel.allowsWalking = false; panel.close() }
-            panel.walkingWindows = { [] }
-            panel.dockShelf = { _ in shelf }
+            panel.walkingWindows = { _ in [] }
+            panel.useDockShelf { _ in shelf }
             panel.walkingBounds = body
             panel.bottomContentInset = 39
             panel.isRoamingActive = true
@@ -658,9 +664,9 @@ extension FloatingPetPanelTests {
         let shelf = CGRect(x: screen.frame.midX - 150, y: screen.frame.minY, width: 300, height: 43)
         let panel = FloatingPetPanel.forTesting()
         defer { panel.allowsWalking = false; panel.close() }
-        panel.walkingWindows = { [] }
-        panel.dockShelf = { _ in shelf }
-        panel.isFullScreenSpace = { _ in false }
+        panel.walkingWindows = { _ in [] }
+        panel.useDockShelf { _ in shelf }
+        panel.isFullScreenSpace = { _, _ in false }
         panel.walkingBounds = body
         panel.bottomContentInset = 39
         panel.isRoamingActive = true
@@ -722,9 +728,9 @@ extension FloatingPetPanelTests {
         let panel = FloatingPetPanel.forTesting()
         defer { panel.allowsWalking = false; panel.close() }
         var fullScreen = false
-        panel.walkingWindows = { [] }
-        panel.dockShelf = { _ in shelf }
-        panel.isFullScreenSpace = { _ in fullScreen }
+        panel.walkingWindows = { _ in [] }
+        panel.useDockShelf { _ in shelf }
+        panel.isFullScreenSpace = { _, _ in fullScreen }
         panel.walkingBounds = body
         panel.bottomContentInset = 39
         panel.setFrameOrigin(CGPoint(x: shelf.midX - body.midX, y: shelf.maxY + 100))
@@ -755,8 +761,8 @@ extension FloatingPetPanelTests {
         let panel = FloatingPetPanel.forTesting()
         defer { panel.allowsWalking = false; panel.close() }
         let body = CGRect(x: 30, y: 39, width: 28, height: 30)
-        panel.walkingWindows = { [] }
-        panel.dockShelf = { _ in nil }
+        panel.walkingWindows = { _ in [] }
+        panel.useDockShelf { _ in nil }
         panel.hopInterval = { 1 }
         panel.walkingBounds = body
         panel.bottomContentInset = 39
@@ -790,7 +796,14 @@ extension FloatingPetPanel {
     /// Tests describe their own screen: a full-screen app on the machine running them must not take the Dock away.
     static func forTesting() -> FloatingPetPanel {
         let panel = FloatingPetPanel(content: Color.clear)
-        panel.isFullScreenSpace = { _ in false }
+        panel.isFullScreenSpace = { _, _ in false }
         return panel
+    }
+}
+
+private extension FloatingPetPanel {
+    func useDockShelf(_ shelf: @escaping (NSScreen) -> CGRect?) {
+        dockShelf = shelf
+        hasBottomDock = { shelf($0) != nil }
     }
 }
