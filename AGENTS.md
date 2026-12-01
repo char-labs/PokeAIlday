@@ -36,6 +36,7 @@ If requirements materially affect architecture, privacy, data migration, or publ
 - Hooks are fast guardrails, not substitutes for review or CI. Run only the hook relevant to changed files and the requested scope.
 - Never allow a hook to rewrite or discard user changes. Do not run destructive cleanup commands.
 - Do not commit, push, publish, or deploy unless the user explicitly asks. A request to push authorizes the necessary commit and push for the requested work.
+- When asked to merge a PR, merge it through GitHub, not by pushing to `main`: approve it with `gh pr review <number> --approve --body "LGTM"`, then run `gh pr merge <number> --rebase` so the English commit messages and linear history stay. Merge stacked PRs base first and retarget the next PR to `main` before merging it.
 
 ## Local harness (optional)
 
@@ -60,5 +61,6 @@ If requirements materially affect architecture, privacy, data migration, or publ
 - For every macOS release, build the DMG with `apps/macos/scripts/build-dmg.sh` using the designated production Mixpanel project token (`POKEAILDAY_MIXPANEL_TOKEN_RELEASE`). Follow the [release configuration instructions](docs/operations/app-updates.md) on fresh checkouts. The built app and the app inside the candidate DMG must both pass the pinned project check in `scripts/release_analytics.py`. If the token is missing or mismatched, restore the production configuration and rebuild before publishing. Keep the token value out of Git.
 - Before publishing a macOS DMG or Sparkle feed, run `make macos-release-verify` and the isolated native install/update matrix in `docs/operations/app-updates.md`. Record the previous and candidate builds, relaunch, and save continuity. Stop publication on any failed or unverified release check.
 - Before marking a change Verified, check acceptance evidence, current-contract coverage and internal links. Archive a completed spec/plan only after recording where its valid intent, constraints and verification limits are retained. Do not archive unfinished or unclear work based on date alone.
+- Write commit subjects and bodies in English, including squash and merge commit messages. Use an imperative Conventional Commit subject such as `fix(macos): preserve the active panel on relaunch` or `fix(assets): remove export scripts that block asset restoration`. Apply this to PokeAIlday and PokeAllDay-assets. Write PR titles and descriptions in English using the target repository's PR template. Author new and revised PR templates in English, including headings, instructions, placeholders, and checklist items.
 - Review `git diff` and `git diff --check` before handoff. Keep commits focused and describe the result, checks, and remaining risks.
 - For deployment, preserve the documented unsigned/unnotarized DMG boundary; never imply it is publicly distributable until signed and notarized.
