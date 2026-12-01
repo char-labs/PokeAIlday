@@ -456,9 +456,9 @@ extension PetView {
                 onBack: { selectedRecoveryItem = nil },
                 onRelearn: { store.relearnMove($0, pokemonID: $1, replacing: $2) })
         } else if item.category == .items {
-            EvolutionStonePanel(item: item, choices: store.game.pokemon.compactMap { pokemon in
-                store.game.evolutionStoneTarget(item, for: pokemon.id).map { .init(pokemon: pokemon, target: $0) }
-            }, sprite: menuIcon, onBack: { id in
+            EvolutionStonePanel(item: item, party: store.game.pokemon,
+                target: { store.game.evolutionStoneTarget(item, for: $0.id) },
+                icon: { AnyView(menuIconView($0.name)) }, onBack: { id in
                 selectedRecoveryItem = nil
                 if let id {
                     postEvolutionLearnerID = id

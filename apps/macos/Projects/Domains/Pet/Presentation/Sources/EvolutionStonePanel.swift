@@ -1,202 +1,124 @@
-import AppKit
 import PetDomain
 import SwiftUI
 
+/// Using an evolution stone from the bag, as the HGSS party menu does (party_context_menu.c `sub_0207D710`,
+/// party_menu.c `PartyMenu_HandleUseItemOnMon`): the cards show ABLE!/UNABLE! (msg_0300 161/162) instead of HP,
+/// an able Pokémon evolves at once with no further question, and an unable one gets msg_0300 102 and the bag returns.
 struct EvolutionStonePanel: View {
-    struct Choice: Identifiable {
-        let pokemon: GamePokemon
-        let target: KantoSpecies
-        var id: UUID { pokemon.id }
-    }
-
     let item: InventoryItem
-    let choices: [Choice]
-    let sprite: (String) -> NSImage?
+    let party: [GamePokemon]
+    /// The species the stone turns this Pokémon into, or nil when it is UNABLE!.
+    let target: (GamePokemon) -> KantoSpecies?
+    let icon: (GamePokemon) -> AnyView
     let onBack: (UUID?) -> Void
     let onUse: (UUID, Int) -> GamePokemon?
 
-    @State private var selectedID: UUID?
-    @State private var confirmation: Choice?
-    @State private var confirmsUse = false
-    /// ↓ past the last row focuses RETURN, like the HGSS party's CANCEL.
-    @State private var returnSelected = false
-    @State private var result: GamePokemon?
-    @State private var saveFailed = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var selected: Choice? { choices.first { $0.id == selectedID } ?? choices.first }
+    @State private var index = 0
+    /// The Pokémon whose HGSS evolution scene is playing; the stone is used at the scene's congratulations.
+    @State private var evolving: GamePokemon?
+    @State private var evolvedID: UUID?
+    @State private var sceneConfirmSignal = 0
+    /// One message box at a time; after the last one the bag returns when `closesAfterMessage`.
+    @State private var pages: [String] = []
+    @State private var closesAfterMessage = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: HGSS.Metrics.gap) {
-            HStack {
-                HGSSResourceSprite(name: item.hgssSpriteName, size: HGSS.Metrics.itemIcon)
-                Text(item.displayName).font(.title2.bold())
-                Spacer()
-            }
-            Divider()
-            if let result, let confirmation {
-                Self.resultSummary(before: confirmation.pokemon, after: result, sprite: sprite)
-                Spacer(minLength: 0)
-                Button(L10n.t("확인")) { goBack() }
-            } else if let confirmation {
-                Text(L10n.t("이 포켓몬에게 돌을 사용할까요?")).font(.headline)
-                Self.forms(from: confirmation.pokemon.name, to: confirmation.target.name, sprite: sprite)
-                Spacer(minLength: 0)
-                HStack {
-                    Button(L10n.t("돌아가기")) { goBack() }
-                        .tint(confirmsUse ? nil : .accentColor)
-                    Spacer()
-                    Button(L10n.t("진화시키기")) { evolve(confirmation) }
-                        .buttonStyle(.borderedProminent)
-                        .opacity(confirmsUse ? 1 : 0.75)
-                }
+        Group {
+            if let evolving, let species = target(evolving) {
+                evolutionScene(evolving, into: species)
             } else {
-                Text(choices.isEmpty ? L10n.t("이 돌로 진화할 수 있는 포켓몬이 없어요.") :
-                    L10n.t("돌을 사용할 포켓몬을 골라 주세요.")).font(.headline)
-                if saveFailed { Text(L10n.t("진화를 저장하지 못했어요. 돌은 가방에 남아 있어요.")).foregroundStyle(.red) }
-                LazyVGrid(columns: [
-                    GridItem(.flexible(), spacing: HGSS.Metrics.gap),
-                    GridItem(.flexible(), spacing: HGSS.Metrics.gap),
-                ], spacing: HGSS.Metrics.gap) {
-                    ForEach(choices) { choice in
-                        Button {
-                            showConfirmation(choice)
-                        } label: {
-                            HStack {
-                                    Self.speciesIcon(sprite(choice.pokemon.name))
-                                Text(PokemonDisplayName.name(of: choice.pokemon)).lineLimit(1)
-                                Spacer(minLength: 0)
-                                Image(systemName: "arrow.right").accessibilityHidden(true)
-                                Text(PokemonDisplayName.name(for: choice.target.name))
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                partyScreen.gameKeyboard(priority: 40, handle: handle)
+            }
+        }
+        .frame(width: 512, height: 384, alignment: .top)
+        .foregroundStyle(HGSS.ink)
+    }
+
+    static func compatibility(_ target: KantoSpecies?) -> String {
+        target == nil ? L10n.t("사용할 수 없다!") : L10n.t("사용할 수 있다!")
+    }
+
+    /// HGSS plays the same evolution scene for a stone as for a level-up, without letting B stop it.
+    private func evolutionScene(_ pokemon: GamePokemon, into species: KantoSpecies) -> some View {
+        let name = PokemonDisplayName.name(of: pokemon)
+        return HGSSEvolutionScreen(
+            sourceName: pokemon.name, targetName: species.name,
+            messages: .init(
+                evolving: L10n.t("오잉..? {pokemon}의 상태가...!", ["pokemon": name]),
+                congratulations: L10n.t("축하합니다! {pokemon|으로/로} 진화했습니다!", ["pokemon": PokemonDisplayName.name(for: species.name)]),
+                stopped: L10n.t("어라…? {pokemon}의 변화가 멈췄다!", ["pokemon": name])),
+            confirmSignal: sceneConfirmSignal, cancelSignal: 0, allowsCancel: false,
+            onCommit: { commit(pokemon, into: species) },
+            onFinish: { _ in onBack(evolvedID) })
+        .gameKeyboard(priority: 40) { key in
+            if key == .confirm { sceneConfirmSignal += 1 }
+            return true
+        }
+    }
+
+    private var partyScreen: some View {
+        // Same as the TM party screen: rows end at 304 and the background runs on to the prompt bar.
+        VStack(spacing: 6) {
+            HGSSPartyGrid(maximum: 6, height: 328) { slot in
+                if party.indices.contains(slot) {
+                    let pet = party[slot]
+                    Button { index == slot ? select(slot) : (index = slot) } label: {
+                        HGSSPartyCard(pokemon: pet, isSelected: index == slot, isActive: false, isLead: slot == 0,
+                                      compatibility: Self.compatibility(target(pet))) {
+                            icon(pet).frame(width: 64, height: 64)
                         }
-                        .buttonStyle(.bordered)
-                        .background(!returnSelected && selected?.id == choice.id ? Color.accentColor.opacity(0.2) : .clear,
-                                    in: RoundedRectangle(cornerRadius: HGSS.Radius.panel))
-                        .accessibilityAddTraits(selected?.id == choice.id ? .isSelected : [])
                     }
-                }
-                Spacer(minLength: 0)
-                Button(L10n.t("돌아가기")) { goBack() }
-                    .background(returnSelected || choices.isEmpty ? Color.accentColor.opacity(0.2) : .clear,
-                                in: RoundedRectangle(cornerRadius: HGSS.Radius.panel))
-                    .accessibilityAddTraits(returnSelected || choices.isEmpty ? .isSelected : [])
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(index == slot ? .isSelected : [])
+                } else { Color.clear.frame(width: HGSS.ds(128), height: HGSS.ds(48)) }
             }
+            HGSSPromptBar(text: L10n.t("어느 포켓몬에게 사용할까요?"), backSelected: index == party.count && pages.isEmpty,
+                          onBack: { pages.isEmpty ? onBack(nil) : advance() })
         }
-        .padding(HGSS.Metrics.menuSpacing)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .gameKeyboard(priority: 40, handle: handleKey)
-    }
-
-    static func resultSummary(before: GamePokemon, after: GamePokemon, sprite: (String) -> NSImage?) -> some View {
-        VStack(alignment: .leading, spacing: HGSS.Metrics.gap) {
-            Text(L10n.t("진화 완료")).font(.headline)
-            forms(from: before.name, to: after.name, sprite: sprite)
-            statResults(before: before, after: after)
-            if let ability = after.ability {
-                Text(L10n.t("진화 후 특성은 {ability}예요.", ["ability": ability.summary]))
+        .frame(width: 512, height: 384, alignment: .top)
+        .overlay(alignment: .topLeading) {
+            if let page = pages.first {
+                HGSSDialogueWindow(text: page, showsContinue: true).offset(y: 288).onTapGesture(perform: advance)
             }
         }
     }
 
-    private static func forms(from: String, to: String, sprite: (String) -> NSImage?) -> some View {
-        HStack {
-            form(from, sprite: sprite)
-            Image(systemName: "arrow.right").accessibilityHidden(true)
-            form(to, sprite: sprite)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private static func form(_ name: String, sprite: (String) -> NSImage?) -> some View {
-        VStack {
-            speciesIcon(sprite(name))
-            Text(PokemonDisplayName.name(for: name)).font(.headline)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private static func speciesIcon(_ image: NSImage?) -> some View {
-        let size = HGSS.ds(20)
-        return Group {
-            if let image {
-                Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
-                    .offset(HGSSPCStorageView.centring(image, size: size))
-            } else {
-                Image(systemName: "questionmark.circle")
-            }
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
-    }
-
-    private static func statResults(before: GamePokemon, after: GamePokemon) -> some View {
-        let labels = ["HP", L10n.t("공격"), L10n.t("방어"), L10n.t("특수공격"), L10n.t("특수방어"), L10n.t("스피드")]
-        let stats = Array(zip(before.serverStats?.values ?? [], after.serverStats?.values ?? []).prefix(labels.count))
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: HGSS.Metrics.gap), count: 3),
-                         spacing: HGSS.Metrics.gap) {
-            ForEach(stats.indices, id: \.self) { index in
-                VStack {
-                    Text(labels[index]).font(HGSS.font(HGSS.ds(9))).lineLimit(1)
-                    Text("\(stats[index].0) → \(stats[index].1)").font(HGSS.font(HGSS.ds(9))).monospacedDigit().lineLimit(1)
-                }
-                .frame(maxWidth: .infinity)
-            }
+    private func select(_ row: Int) {
+        guard party.indices.contains(row) else { return }
+        index = row
+        if target(party[row]) == nil {
+            pages = [L10n.t("사용해도 효과가 없다!")]
+            closesAfterMessage = true
+        } else {
+            evolving = party[row]
         }
     }
 
-    private func showConfirmation(_ choice: Choice) {
-        saveFailed = false
-        selectedID = choice.id
-        confirmation = choice
-        confirmsUse = false
-    }
-
-    private func evolve(_ choice: Choice) {
-        guard result == nil else { return }
-        guard let evolved = onUse(choice.id, choice.target.dexNumber) else {
-            saveFailed = true
-            confirmation = nil
+    /// The save is rechecked here; if it fails the scene closes before it congratulates and the stone stays.
+    private func commit(_ pokemon: GamePokemon, into species: KantoSpecies) {
+        guard let evolved = onUse(pokemon.id, species.dexNumber) else {
+            evolving = nil
+            pages = [L10n.t("진화를 저장하지 못했어요. 돌은 가방에 남아 있어요.")]
+            closesAfterMessage = false
             return
         }
-        withAnimation(reduceMotion ? nil : .easeInOut) { result = evolved }
+        evolvedID = evolved.id
     }
 
-    private func goBack() {
-        if let result { onBack(result.id) }
-        else if confirmation != nil { confirmation = nil }
-        else { onBack(nil) }
+    private func advance() {
+        if !pages.isEmpty { pages.removeFirst() }
+        if pages.isEmpty && closesAfterMessage { onBack(nil) }
     }
 
-    private func handleKey(_ key: GameKey) -> Bool {
-        switch key {
-        case .cancel, .back: goBack()
-        case .confirm:
-            if result != nil { goBack() }
-            else if let confirmation {
-                if confirmsUse { evolve(confirmation) } else { goBack() }
-            } else if returnSelected || choices.isEmpty { goBack() }
-            else if let selected { showConfirmation(selected) }
-        case .left, .up, .right, .down:
-            if confirmation != nil && result == nil {
-                confirmsUse = key == .right || key == .down
-            } else if result == nil, returnSelected {
-                if key == .up { returnSelected = false }
-            } else if result == nil, let selected, let index = choices.firstIndex(where: { $0.id == selected.id }) {
-                let columnCount = 2
-                let offset = switch key {
-                case .up: -columnCount
-                case .down: columnCount
-                case .left: -1
-                default: 1
-                }
-                if choices.indices.contains(index + offset) { selectedID = choices[index + offset].id }
-                else if key == .down { returnSelected = true }
-            }
-        default: return false
+    private func handle(_ key: GameKey) -> Bool {
+        if key == .help { return false }
+        if !pages.isEmpty {
+            if key == .confirm || key == .cancel || key == .back { advance() }
+            return true
         }
+        if key == .back || key == .cancel { onBack(nil); return true }
+        if key == .confirm { index == party.count ? onBack(nil) : select(index) }
+        else { index = GamePartyNavigation.move(key, index: index, count: party.count) }
         return true
     }
 }

@@ -62,19 +62,40 @@ struct ButtonKeyboardReachTests {
         #expect(backs == 1)
     }
 
-    @Test func evolutionStoneReturnFollowsTheChoices() throws {
-        var backs = 0
-        let vulpix = GamePokemon(species: "Vulpix", level: 20)
-        let choice = EvolutionStonePanel.Choice(pokemon: vulpix, target: try #require(KantoSpecies.species(named: "Ninetales")))
-        let window = host(EvolutionStonePanel(item: .fireStone, choices: [choice], sprite: { _ in nil },
-            onBack: { _ in backs += 1 }, onUse: { _, _ in nil }))
-        defer { window.close() }
-        try press(down, in: window) // Past the only choice: RETURN.
-        try press(enter, in: window)
-        #expect(backs == 1)
-        try press(up, in: window) // Back on the choice; Enter now asks to confirm instead of leaving.
-        try press(enter, in: window)
-        #expect(backs == 1)
+    /// HGSS stone party menu: ↓ past the row is CANCEL, an ABLE! Pokémon starts the evolution scene with no
+    /// question (the stone is used at its congratulations), and an UNABLE! one shows "no effect" and returns to the bag.
+    @Test func evolutionStonePartyFollowsTheOriginal() throws {
+        var backs: [UUID?] = [], uses = 0
+        let vulpix = GamePokemon(species: "Vulpix", level: 20), pidgey = GamePokemon(species: "Pidgey", level: 20)
+        let ninetales = try #require(KantoSpecies.species(named: "Ninetales"))
+        func panel() -> some View {
+            EvolutionStonePanel(item: .fireStone, party: [vulpix, pidgey],
+                target: { $0.id == vulpix.id ? ninetales : nil }, icon: { _ in AnyView(Color.clear) },
+                onBack: { backs.append($0) }, onUse: { _, _ in uses += 1; return nil })
+        }
+        let cancel = host(panel())
+        try press(down, in: cancel) // Below the only row: CANCEL.
+        try press(enter, in: cancel)
+        cancel.close()
+        #expect(backs == [nil])
+
+        let able = host(panel())
+        try press(enter, in: able) // Vulpix: the scene starts at once.
+        try press(53, in: able) // Esc: a stone evolution cannot be stopped, and the scene does not leave either.
+        #expect(backs == [nil] && uses == 0)
+        // Closing the panel before the congratulations saves nothing: the stone and Vulpix stay as they were.
+        able.contentView = nil
+        able.close()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        #expect(backs == [nil] && uses == 0)
+
+        let unable = host(panel())
+        try press(right, in: unable) // Pidgey: "It won't have any effect." then the bag.
+        try press(enter, in: unable)
+        #expect(backs == [nil])
+        try press(enter, in: unable)
+        unable.close()
+        #expect(backs == [nil, nil] && uses == 0)
     }
 
     @Test func updateScreenWalksEveryButton() throws {
