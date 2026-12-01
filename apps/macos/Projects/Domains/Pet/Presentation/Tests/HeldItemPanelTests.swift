@@ -175,8 +175,7 @@ struct HeldItemPanelTests {
         try await press(escape) // Back to the party, nothing given.
         #expect(store.game.active?.heldItem == nil)
         try await press(confirm, down, confirm, confirm) // GIVE again.
-        try await press(confirm)
-        try await press(confirm) // GIVE the first item.
+        try await press(confirm) // The bag from GIVE gives the first item at once, as in HGSS.
         #expect(store.game.active?.heldItem == "potion")
         #expect(store.game.inventory.quantity(of: .potion) == potions - 1)
         try await press(confirm) // The message closes back to the party.

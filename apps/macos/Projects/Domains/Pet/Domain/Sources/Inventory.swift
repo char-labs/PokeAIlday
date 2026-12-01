@@ -280,6 +280,16 @@ public struct Inventory: Codable, Equatable, Sendable {
         return recentItems.filter(held.contains) + held.filter { !recentItems.contains($0) }
     }
 
+    /// HGSS MOVE (`MoveItemSlotInList`): the pocket's shown order becomes its recorded order, with `item` at `index`.
+    mutating func moveBagItem(_ item: InventoryItem, to index: Int) -> Bool {
+        var order = bagItems(in: item.bagPocket)
+        guard let from = order.firstIndex(of: item) else { return false }
+        order.remove(at: from)
+        order.insert(item, at: min(max(index, 0), order.count))
+        recentItems = order + recentItems.filter { !order.contains($0) }
+        return true
+    }
+
     @discardableResult
     public mutating func consume(_ item: InventoryItem, count: Int = 1) -> Bool {
         guard count > 0, quantity(of: item) >= count else { return false }

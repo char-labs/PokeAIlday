@@ -35,8 +35,13 @@ struct HGSSItemBrowser: View {
     var onPurchase: ((InventoryItem, Int) -> Void)? = nil
     var showsBagInspector = false
     var currency = HGSSCurrency.yen
-    /// Field bag: the item menu becomes one column (USE, GIVE, cancel), leaving out what the item cannot do.
+    /// Field bag: the item opens the HGSS bag item menu (USE, GIVE and the B cancel button) instead of the two buttons.
     var onGive: ((InventoryItem) -> Void)? = nil
+    /// Opened from the party's GIVE (`BAG_VIEW_CONTEXT_GIVE_ITEM`): choosing an item gives it, with no item menu.
+    var givesDirectly = false
+    /// Field bag TRASH (item, count) and MOVE (item, index in the pocket): item menu slots 1 and 3.
+    var onToss: ((InventoryItem, Int) -> Void)? = nil
+    var onMove: ((InventoryItem, Int) -> Void)? = nil
     @State private var page = 0
     @State var quantity = 1
     @State var confirmingQuantity = false
@@ -51,6 +56,12 @@ struct HGSSItemBrowser: View {
     @State private var actionNavigation = ItemActionNavigation()
     @State private var menuIndex = 0
     @State private var confirmationPage: Int?
+    /// HGSS TRASH: the quantity box, the "OK to throw away?" question, then the result line.
+    @State private var tossStep: TossStep?
+    @State private var tossCount = 1
+    /// HGSS MOVE: the lifted item; the grid cursor picks the slot it goes to.
+    @State private var movingItem: InventoryItem?
+    private enum TossStep { case quantity, confirm, done }
     @Environment(\.hgssAssetBundle) private var assetBundle
 
     private var pageCount: Int { max(1, (entries.count + 5) / 6) }
@@ -86,7 +97,7 @@ struct HGSSItemBrowser: View {
         .gameKeyboard(priority: 20, handle: handleKey)
         .onAppear { actionNavigation.reset(hasAction: selected != nil || emptyAction != nil) }
         .onChange(of: actionVisible) { _, visible in
-            quantity = 1; confirmingQuantity = false; confirmYes = true; confirmationPage = nil; menuIndex = 0
+            quantity = 1; confirmingQuantity = false; confirmYes = true; confirmationPage = nil; menuIndex = 0; tossStep = nil
             if visible { actionNavigation.reset(hasAction: selected != nil || emptyAction != nil) }
         }
         .onChange(of: money) { old, new in
@@ -95,7 +106,7 @@ struct HGSSItemBrowser: View {
         .onChange(of: notice) { _, value in
             if money != nil, showsAction, value != nil { purchaseCompleted = true }
         }
-        .onChange(of: category) { _, _ in page = 0; selectedID = nil; showsAction = false; dismissNotice = notice }
+        .onChange(of: category) { _, _ in page = 0; selectedID = nil; showsAction = false; movingItem = nil; dismissNotice = notice }
         .onChange(of: entries.map(\.id)) { _, _ in
             page = min(page, pageCount - 1)
             if !visible.contains(where: { $0.id == selectedID }) { selectedID = nil; showsAction = false }
@@ -142,7 +153,11 @@ struct HGSSItemBrowser: View {
                       spacing: showsBagInspector ? 6 : HGSS.Metrics.gap) {
                 ForEach(0..<6, id: \.self) { index in
                     if index < visible.count {
-                        slot(visible[index])
+                        if let movingItem, visible[index].item != movingItem { moveTargetSlot(visible[index]) }
+                        else { slot(visible[index]) }
+                    } else if movingItem != nil {
+                        // `sMoveModeFillBgParam` clears the slots past the last item.
+                        Color.clear.frame(height: slotHeight)
                     } else {
                         HGSSFrame().stroke(.white.opacity(0.65), style: StrokeStyle(lineWidth: 2, dash: [3, 3]))
                             .frame(height: slotHeight).accessibilityHidden(true)
@@ -181,6 +196,10 @@ struct HGSSItemBrowser: View {
         .overlay(alignment: .bottom) {
             if let selected, let page = confirmationPage, Self.dialoguePages(selected.confirmation).indices.contains(page) {
                 confirmationDialogue(selected, page: page)
+            } else if actionVisible, let step = tossStep, let selected {
+                tossScreen(selected, step: step)
+            } else if actionVisible, usesItemMenu, openingNotice == nil, let selected {
+                itemMenuScreen(selected)
             } else if actionVisible {
               VStack(alignment: .leading, spacing: HGSS.Metrics.gap) {
                 if let openingNotice {
@@ -191,23 +210,16 @@ struct HGSSItemBrowser: View {
                         itemIcon(selected.item)
                         Text(selected.item.displayName).hgssDialogue()
                     }
-                    HStack(alignment: .top) {
-                        HGSSDialogueText(text: activeNotice ?? quantityPrompt(selected) ?? selected.explanation, lines: nil)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if usesItemMenu {
-                            let menu = itemMenu(selected)
-                            HGSSContextMenuWindow(titles: menu.map(\.title), selectedIndex: menuIndex,
-                                                  accessibilityLabel: selected.item.displayName) { menu[$0].run() }
-                        }
-                    }
+                    HGSSDialogueText(text: activeNotice ?? quantityPrompt(selected) ?? selected.explanation, lines: nil)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let shopProductDescription {
                         Text(shopProductDescription).hgssDialogue(compact: true)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if let maximum = quantityMaximum {
                         quantityControls(selected, maximum: maximum)
-                    } else if !usesItemMenu {
+                    } else {
                     HStack {
                         Button(L10n.t("취소"), action: dismissAction)
                             .buttonStyle(HGSSButtonStyle(selected: actionNavigation.index == 0))
@@ -237,7 +249,7 @@ struct HGSSItemBrowser: View {
                     }
                 }
                 Text(quantityMaximum != nil && !confirmingQuantity ? L10n.t("↑↓ 1개 · ←→ 10개 · Enter 결정 · Esc 취소")
-                     : usesItemMenu ? L10n.t("↑ ↓ 선택 · Enter 확인 · Esc 돌아가기") : L10n.t("← → 선택 · Enter 확인 · Esc 돌아가기")).font(HGSS.font(12))
+                     : L10n.t("← → 선택 · Enter 확인 · Esc 돌아가기")).font(HGSS.font(12))
               }
               .padding(12).frame(width: HGSS.Metrics.canvas.width - 16)
               .background(HGSSFrame().fill(.white))
@@ -245,6 +257,14 @@ struct HGSSItemBrowser: View {
               .buttonStyle(HGSSButtonStyle())
               .accessibilityElement(children: .contain)
               .accessibilityAddTraits(.updatesFrequently)
+            }
+        }
+        // HGSS MOVE prints "Move the {item}." on the top screen; here it covers the pocket icons, which MOVE cannot reach.
+        .overlay(alignment: .top) {
+            if let movingItem {
+                messageWindow(L10n.t("{item|을/를} 어디로 옮길까요?", ["item": movingItem.displayName]))
+                    .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.inset + HGSS.Metrics.itemHeader)
+                    .background(pocketColor)
             }
         }
     }
@@ -269,6 +289,8 @@ struct HGSSItemBrowser: View {
     }
 
     private func open(_ entry: Entry) {
+        if givesDirectly, let onGive { onGive(entry.item); return }
+        if movingItem != nil { selectedID = entry.id; placeMovingItem(); return }
         returnSelected = false; bagFocus = .grid
         selectedID = entry.id
         dismissNotice = notice; purchaseCompleted = false; showsAction = true
@@ -321,16 +343,249 @@ struct HGSSItemBrowser: View {
 
     private var usesItemMenu: Bool { onGive != nil && selected != nil }
 
-    private func itemMenu(_ entry: Entry) -> [(title: String, run: () -> Void)] {
-        var menu: [(title: String, run: () -> Void)] = []
-        if entry.canAct { menu.append((entry.actionTitle, { activate(entry) })) }
-        if entry.canGive, let onGive { menu.append((L10n.t("지니게 하다"), { onGive(entry.item) })) }
-        menu.append((L10n.t("취소"), dismissAction))
+    /// The HGSS item menu screen (`BAG_BG_LAYOUT_CONTEXT`, bag_graphics NSCR 45): the top screen's description band
+    /// and "{item} is selected." window, the chosen item's plate centred at DS (67, 53) and the item menu on rows
+    /// 128-191. The app has one screen, so the top-screen parts sit in the bottom screen's empty rows.
+    private func itemMenuScreen(_ entry: Entry) -> some View {
+        let menu = itemMenu(entry)
+        return ZStack(alignment: .topLeading) {
+            itemMenuBackdrop(entry)
+            messageWindow(activeNotice ?? L10n.t("{item|을/를} 어떻게 할까요?", ["item": entry.item.displayName]))
+                .offset(x: HGSS.ds(4), y: HGSS.ds(98))
+            HGSSBagItemMenu(titles: menu.map { $0?.title }, selectedIndex: menuIndex, background: .clear,
+                            accessibilityLabel: entry.item.displayName) { index in
+                if index == HGSSBagItemMenu.cancel { dismissAction() } else { menu[index]?.run() }
+            }
+            .offset(y: HGSS.Metrics.canvas.height - HGSSBagItemMenu.height)
+        }
+        .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height, alignment: .topLeading)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// The pocket colour, the top screen's description band and the chosen item's plate centred at DS (67, 53).
+    private func itemMenuBackdrop(_ entry: Entry) -> some View {
+        ZStack(alignment: .topLeading) {
+            pocketColor
+            Text(entry.explanation).hgssDialogue(ink: .white)
+                .lineLimit(3).minimumScaleFactor(HGSS.Fit.standard)
+                .padding(.horizontal, HGSS.ds(8))
+                .frame(width: HGSS.Metrics.canvas.width, height: HGSS.ds(50), alignment: .leading)
+                .background(Color(white: 0.36))
+            slotFace(entry, isSelected: false, plain: true)
+                .frame(width: HGSS.ds(122))
+                .offset(x: HGSS.ds(67), y: HGSS.ds(53))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel([entry.item.displayName, entry.detail].joined(separator: ", "))
+        }
+    }
+
+    /// The one-line message window with the orange frame ("{item} is selected.").
+    private func messageWindow(_ text: String) -> some View {
+        Text(text).hgssDialogue().lineLimit(1).hgssFit()
+            .padding(.horizontal, HGSS.ds(6))
+            .frame(width: HGSS.Metrics.canvas.width - HGSS.ds(8), height: HGSS.ds(24), alignment: .leading)
+            .background(.white, in: HGSSFrame())
+            .overlay { HGSSFrame().stroke(Color(red: 0.91, green: 0.64, blue: 0.03), lineWidth: 4) }
+    }
+
+    /// HGSS TRASH (`BAG_BG_LAYOUT_TRASH`, bag_graphics NSCR 52): the "× 001" box at DS (96, 104) with digit arrows
+    /// (cells 25/27) at x 136/168/200, A TRASH (cell 37) at (136, 176) and B cancel (cell 39) at (224, 176).
+    /// Counts below 100 hide the hundreds arrows and below 10 the tens arrows (`BagApp_ShowQuantitySelectSpritesUI`).
+    /// The question and the result use the bag's dialogue box with YES/NO.
+    private func tossScreen(_ entry: Entry, step: TossStep) -> some View {
+        let maximum = max(1, entry.heldQuantity)
+        let name = entry.item.displayName, count = "\(tossCount)"
+        return ZStack(alignment: .topLeading) {
+            itemMenuBackdrop(entry)
+            switch step {
+            case .quantity:
+                quantityBox(maximum: maximum)
+                tossButton(L10n.t("버린다"), sprite: "bag-trash-button", left: 96, textLeft: 117, fallback: HGSS.green) {
+                    confirmYes = true; tossStep = .confirm
+                }
+                tossButton(L10n.t("그만둔다", context: "bag"), sprite: "bag-trash-cancel", left: 176, textLeft: 197,
+                           fallback: HGSS.ink, action: dismissAction)
+            case .confirm:
+                VStack(alignment: .trailing, spacing: HGSS.Metrics.gap) {
+                    HGSSFieldChoices(titles: [L10n.t("예"), L10n.t("아니요")], selected: confirmYes ? 0 : 1) {
+                        if $0 == 0 { tossStep = .done } else { dismissAction() }
+                    }
+                    .padding(.trailing, HGSS.Metrics.gap)
+                    HGSSDialogueWindow(text: L10n.t("{item|을/를} {count}개\n버려도 괜찮습니까?", ["item": name, "count": count]),
+                                       showsContinue: false)
+                }
+                .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height, alignment: .bottom)
+            case .done:
+                Button { finishToss(entry) } label: {
+                    HGSSDialogueWindow(text: L10n.t("{item|을/를} {count}개 버렸다.", ["item": name, "count": count]), showsContinue: true)
+                }
+                .buttonStyle(.plain)
+                .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height, alignment: .bottom)
+            }
+        }
+        .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height, alignment: .topLeading)
+        .clipped()
+        .accessibilityElement(children: .contain)
+    }
+
+    private func quantityBox(maximum: Int) -> some View {
+        let digits = Array(String(format: "%03d", tossCount))
+        // Arrow columns shown for the count's width: tens from 10, hundreds from 100.
+        let steps = [(100, 136), (10, 168), (1, 200)].filter { maximum >= $0.0 }
+        return ZStack(alignment: .topLeading) {
+            // NSCR 52 runs the box past the screen's right edge; the screen clips it, as on the DS.
+            HGSSFrame().fill(Color(white: 0.73)).overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+                .frame(width: HGSS.ds(168), height: HGSS.ds(41)).offset(x: HGSS.ds(96), y: HGSS.ds(104))
+            Text("×").hgssDialogue().frame(width: HGSS.ds(24), height: HGSS.ds(20)).offset(x: HGSS.ds(102), y: HGSS.ds(114))
+            RoundedRectangle(cornerRadius: HGSS.ds(3)).fill(.white)
+                .frame(width: HGSS.ds(89), height: HGSS.ds(20)).offset(x: HGSS.ds(123), y: HGSS.ds(114))
+            ForEach(0..<3, id: \.self) { index in
+                Text(String(digits[index])).hgssDialogue()
+                    .frame(width: HGSS.ds(24), height: HGSS.ds(20)).offset(x: HGSS.ds(124 + 32 * CGFloat(index)), y: HGSS.ds(114))
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.t("버릴 개수 {count}", ["count": "\(tossCount)"]))
+            ForEach(steps, id: \.0) { step, x in
+                Button { tossCount = Self.tap(tossCount, by: step, maximum: maximum) } label: { artwork("bag-quantity-up") }
+                    .buttonStyle(.plain).offset(x: HGSS.ds(CGFloat(x - 16)), y: HGSS.ds(88))
+                    .accessibilityLabel("+\(step)")
+                Button { tossCount = Self.tap(tossCount, by: -step, maximum: maximum) } label: { artwork("bag-quantity-down") }
+                    .buttonStyle(.plain).offset(x: HGSS.ds(CGFloat(x - 16)), y: HGSS.ds(136))
+                    .accessibilityLabel("-\(step)")
+            }
+        }
+    }
+
+    /// A 80×32 bag button sprite with its label printed 5 pixels into the text window (`BagApp_PrintCancel(…, 1)`).
+    private func tossButton(_ title: String, sprite: String, left: CGFloat, textLeft: CGFloat, fallback: Color,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            ZStack(alignment: .topLeading) {
+                if let image = HGSSBagArtwork.image(sprite, in: assetBundle) { HGSSBagArtwork.view(image) }
+                else { HGSSFrame().fill(fallback).padding(.vertical, HGSS.ds(4)).frame(width: HGSS.ds(80), height: HGSS.ds(32)) }
+                Text(title).hgssDialogue(ink: .white).lineLimit(1).hgssFit()
+                    .frame(width: HGSS.ds(80 - (textLeft - left)), height: HGSS.ds(16), alignment: .leading)
+                    .offset(x: HGSS.ds(textLeft - left), y: HGSS.ds(8))
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .offset(x: HGSS.ds(left), y: HGSS.ds(160))
+    }
+
+    @ViewBuilder private func artwork(_ name: String) -> some View {
+        if let image = HGSSBagArtwork.image(name, in: assetBundle) { HGSSBagArtwork.view(image) }
+        else { Color.clear.frame(width: HGSS.ds(32), height: HGSS.ds(24)) }
+    }
+
+    private func finishToss(_ entry: Entry) {
+        let count = tossCount
+        dismissAction()
+        onToss?(entry.item, count)
+    }
+
+    /// HGSS MOVE mode (`BAG_BG_LAYOUT_MOVE`, NSCR 44): the other items shrink to name plates inside dotted slots. Their
+    /// names are left-aligned in the name window at DS x 32 (`sItemNameWindowParam`), 13 pixels into the plate.
+    private func moveTargetSlot(_ entry: Entry) -> some View {
+        let isSelected = selected?.id == entry.id
+        return Button { open(entry) } label: {
+            HGSSFrame().stroke(.white.opacity(0.65), style: StrokeStyle(lineWidth: 2, dash: [3, 3]))
+                .overlay {
+                    Text(entry.item.displayName).hgssDialogue().lineLimit(1).hgssFit()
+                        .padding(.leading, HGSS.ds(13)).padding(.trailing, 6)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .background {
+                            HGSSFrame().fill(Color(white: 0.73))
+                                .overlay(alignment: .top) { Color.white.frame(height: HGSS.ds(9)) }
+                                .clipShape(HGSSFrame())
+                        }
+                        .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+                        .padding(.leading, HGSS.ds(15)).padding(.top, HGSS.ds(14)).padding(.bottom, HGSS.ds(1))
+                }
+                .frame(height: slotHeight)
+                .overlay { if isSelected { focusFrame } }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(entry.item.displayName)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func startMove(_ entry: Entry) {
+        showsAction = false
+        movingItem = entry.item; selectedID = entry.id; bagFocus = .grid; returnSelected = false
+    }
+
+    /// `MoveItemSlotInList`: the item leaves its slot and is inserted at the cursor's.
+    private func placeMovingItem() {
+        guard let item = movingItem else { return }
+        movingItem = nil
+        if let target = selected, let index = entries.firstIndex(where: { $0.id == target.id }) { onMove?(item, index) }
+        selectedID = item
+    }
+
+    /// B returns to the page the item came from (`pocket->scroll = moveItemOriginalSlot / 6 * 6`).
+    private func cancelMove() {
+        guard let item = movingItem else { return }
+        movingItem = nil
+        if let index = entries.firstIndex(where: { $0.item == item }) { page = index / 6 }
+        selectedID = item
+    }
+
+    private func handleMoveKey(_ key: GameKey) -> Bool {
+        switch key {
+        case .help: return false
+        case .confirm: placeMovingItem()
+        case .cancel, .back: cancelMove()
+        case .previousPage: changePage(-1)
+        case .nextPage: changePage(1)
+        case .up, .down, .left, .right:
+            guard let index = visible.firstIndex(where: { $0.id == selected?.id }) else { break }
+            switch key {
+            case .left where index.isMultiple(of: 2): changePage(-1)
+            case .right where !index.isMultiple(of: 2): changePage(1)
+            default: selectedID = visible[GameGridNavigation.move(key, index: index, count: visible.count)].id
+            }
+        default: break
+        }
+        return true
+    }
+
+    private func handleTossKey(_ key: GameKey, step: TossStep, entry: Entry) -> Bool {
+        if key == .help { return false }
+        switch (step, key) {
+        case (.quantity, .up), (.quantity, .down), (.quantity, .left), (.quantity, .right):
+            tossCount = Self.step(tossCount, key: key, maximum: max(1, entry.heldQuantity))
+        case (.quantity, .confirm): confirmYes = true; tossStep = .confirm
+        case (.confirm, .up), (.confirm, .down): confirmYes.toggle()
+        case (.confirm, .confirm): if confirmYes { tossStep = .done } else { dismissAction() }
+        case (.done, .confirm), (.done, .cancel), (.done, .back): finishToss(entry)
+        case (_, .cancel), (_, .back): dismissAction()
+        default: break
+        }
+        return true
+    }
+
+    private func startToss(_ entry: Entry) {
+        tossCount = 1; confirmYes = true
+        tossStep = entry.heldQuantity > 1 ? .quantity : .confirm
+    }
+
+    /// HGSS slots (`BagApp_PrepareContextMenu`): 0 USE, 1 TRASH (not in the TM/HM pocket; the app has no REGISTER),
+    /// 2 GIVE, 3 MOVE (not in the TM/HM and berry pockets). A slot the item cannot do stays empty.
+    private func itemMenu(_ entry: Entry) -> [(title: String, run: () -> Void)?] {
+        var menu: [(title: String, run: () -> Void)?] = [nil, nil, nil, nil]
+        if entry.canAct { menu[0] = (entry.actionTitle, { activate(entry) }) }
+        if onToss != nil, category != .technicalMachines { menu[1] = (L10n.t("버린다"), { startToss(entry) }) }
+        if entry.canGive, let onGive { menu[2] = (L10n.t("건네준다"), { onGive(entry.item) }) }
+        if onMove != nil, ![.technicalMachines, .berries].contains(category) {
+            menu[3] = (L10n.t("이동", context: "bag"), { startMove(entry) })
+        }
         return menu
     }
 
     private func dismissAction() {
         confirmationPage = nil
+        tossStep = nil
         purchaseCompleted = false
         if entries.isEmpty { onCancel() }
         else { showsAction = false; dismissNotice = notice }
@@ -348,6 +603,8 @@ struct HGSSItemBrowser: View {
     }
 
     private func handleKey(_ key: GameKey) -> Bool {
+        if actionVisible, let step = tossStep, let selected { return handleTossKey(key, step: step, entry: selected) }
+        if movingItem != nil { return handleMoveKey(key) }
         if openingNotice != nil || (usesShopArtwork && isShopMessage) {
             // The original dialogue closes on A, B or a touch.
             switch key {
@@ -396,8 +653,9 @@ struct HGSSItemBrowser: View {
                 let menu = itemMenu(selected)
                 switch key {
                 case .help: return false
-                case .up, .down: menuIndex = GameListNavigation.move(key, index: menuIndex, selectable: Array(menu.indices))
-                case .confirm: menu[min(menuIndex, menu.count - 1)].run()
+                case .up, .down, .left, .right: menuIndex = HGSSBagItemMenu.move(key, from: menuIndex)
+                case .confirm:
+                    if menuIndex == HGSSBagItemMenu.cancel { dismissAction() } else { menu[menuIndex]?.run() }
                 case .cancel, .back: dismissAction()
                 default: break
                 }
@@ -419,6 +677,7 @@ struct HGSSItemBrowser: View {
         case .confirm:
             if returnSelected { onCancel() }
             else if money == nil, bagFocus != .grid { break }
+            else if givesDirectly, let selected, let onGive { onGive(selected.item) }
             else if selected != nil { showsAction = true; actionNavigation.reset(hasAction: true) }
         case .up, .down, .left, .right, .number:
             if money != nil { moveShopSelection(key) } else { moveBagSelection(key) }
@@ -510,7 +769,15 @@ struct HGSSItemBrowser: View {
         let isSelected = !returnSelected && (money != nil || bagFocus == .grid) && selected?.id == entry.id
         let typeLabel = entry.item.technicalMachineType.flatMap { PokemonTypeName.name(for: $0) }
         let accessibilityDescription = [entry.item.displayName, typeLabel, entry.detail].compactMap { $0 }.joined(separator: ", ")
-        return Button { open(entry) } label: {
+        return Button { open(entry) } label: { slotFace(entry, isSelected: isSelected) }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityDescription)
+        .accessibilityHint(money != nil ? entry.item.shopUsageDescription : "")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// `plain`: the item menu's plate is one grey fill without the list slot's white top band (NSCR 45).
+    private func slotFace(_ entry: Entry, isSelected: Bool, plain: Bool = false) -> some View {
             HStack(spacing: money == nil ? 4 : 11) {
                 itemIcon(entry.item)
                 // The shop lists a TM like any product (name, then price), as `HGSSShopScreen` does; the bag keeps "No.".
@@ -532,16 +799,11 @@ struct HGSSItemBrowser: View {
             .frame(height: slotHeight)
             .background {
                 HGSSFrame().fill(money == nil ? Color(white: 0.73) : HGSS.shopSlot)
-                    .overlay(alignment: .top) { Color.white.frame(height: HGSS.ds(18)) }
+                    .overlay(alignment: .top) { if !plain { Color.white.frame(height: HGSS.ds(18)) } }
                     .clipShape(HGSSFrame())
             }
             .overlay { HGSSFrame().stroke(isSelected ? HGSS.selection : HGSS.ink, lineWidth: isSelected ? 4 : 2) }
             .overlay { if isSelected { HGSSFrame().stroke(.white, lineWidth: 1).padding(3) } }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(accessibilityDescription)
-        .accessibilityHint(money != nil ? entry.item.shopUsageDescription : "")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     /// Every bag pocket shares the TM/HM plate; the opened item's dialogue carries its description.
@@ -872,6 +1134,73 @@ extension InventoryItem {
 
     /// `item-<kebab id>` from `scripts/export-hgss-revival-items.py`.
     var hgssSpriteName: String { "item-\(heldID)" }
+}
+
+/// HGSS bag item menu on touch-screen rows 128-191 (pinned pret `src/application/bag/bag_app_main.c`
+/// `BagApp_PrepareContextMenu`, `bag_app_sprite.c` templates, `bag_app_window.c` `sContextMenuOptionCoords`): four
+/// slot buttons in two rows, the B cancel button bottom right and the red cursor frame. Empty slots show the dotted
+/// outline the background draws when a slot's sprite is hidden.
+struct HGSSBagItemMenu: View {
+    static let cancel = 4
+    static let height = HGSS.ds(64)
+    /// `sContextMenuDPadDestinations`, rows up, down, left, right.
+    private static let destinations = [[2, 2, 1, 1], [3, 3, 0, 0], [0, 0, 4, 3], [1, 1, 2, 4], [4, 4, 3, 2]]
+    /// Top-left DS point of each 96×32 slot sprite and the 64×32 cancel sprite, relative to row 128.
+    private static let origins: [CGPoint] = [CGPoint(x: 0, y: 0), CGPoint(x: 96, y: 0), CGPoint(x: 0, y: 32),
+                                             CGPoint(x: 96, y: 32), CGPoint(x: 192, y: 32)]
+
+    let titles: [String?]
+    let selectedIndex: Int
+    let background: Color
+    let accessibilityLabel: String
+    let onSelect: (Int) -> Void
+    @Environment(\.hgssAssetBundle) private var assetBundle
+
+    static func move(_ key: GameKey, from index: Int) -> Int {
+        let column = switch key { case .up: 0; case .down: 1; case .left: 2; case .right: 3; default: -1 }
+        return column < 0 ? index : destinations[index][column]
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(0...Self.cancel, id: \.self) { index in
+                let title = index == Self.cancel ? L10n.t("그만둔다", context: "bag") : titles[index]
+                let isCancel = index == Self.cancel
+                let size = CGSize(width: HGSS.ds(isCancel ? 64 : 96), height: HGSS.ds(32))
+                Group {
+                    if let title {
+                        Button { onSelect(index) } label: {
+                            ZStack {
+                                sprite(isCancel ? "bag-cancel-button" : "bag-menu-button", fallback: HGSS.ink)
+                                // Centred in a text window 80 (slot) or 48 (cancel, `BagApp_PrintCancel`) pixels wide.
+                                Text(title).hgssDialogue(ink: .white).lineLimit(1).hgssFit()
+                                    .frame(width: HGSS.ds(isCancel ? 48 : 80))
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(title)
+                        .accessibilityAddTraits(index == selectedIndex ? .isSelected : [])
+                    } else {
+                        // Visible sprite rows 4-28; the background's dotted outline sits 2 DS pixels inside.
+                        HGSSFrame().stroke(.white.opacity(0.65), style: StrokeStyle(lineWidth: 2, dash: [3, 3]))
+                            .padding(.horizontal, HGSS.ds(2)).padding(.vertical, HGSS.ds(4)).accessibilityHidden(true)
+                    }
+                }
+                .frame(width: size.width, height: size.height)
+                .overlay { if index == selectedIndex { sprite(isCancel ? "bag-cancel-cursor" : "bag-menu-cursor", fallback: HGSS.coral) } }
+                .offset(x: HGSS.ds(Self.origins[index].x), y: HGSS.ds(Self.origins[index].y))
+            }
+        }
+        .frame(width: HGSS.Metrics.canvas.width, height: Self.height, alignment: .topLeading)
+        .background(background)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(accessibilityLabel)
+    }
+
+    @ViewBuilder private func sprite(_ name: String, fallback: Color) -> some View {
+        if let image = HGSSBagArtwork.image(name, in: assetBundle) { HGSSBagArtwork.view(image) }
+        else { HGSSFrame().stroke(fallback, lineWidth: 2).padding(.vertical, HGSS.ds(4)) }
+    }
 }
 
 /// Original HGSS bag images exported by `scripts/export-hgss-bag-artwork.py`, drawn at 2× DS pixels.

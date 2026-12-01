@@ -69,7 +69,7 @@ struct HeldItemPanel: View {
         } else if let held {
             message = L10n.t("{old|을/를} 가방에 넣고\n{new|을/를} 지니게 했다.", ["old": held, "new": item.displayName])
         } else {
-            message = L10n.t("{pokemon}에게\n{item|을/를} 지니게 했다.", ["pokemon": name, "item": item.displayName])
+            message = L10n.t("{pokemon}에게\n{item|을/를} 지니게 했다!", ["pokemon": name, "item": item.displayName])
         }
         phase = .done
     }

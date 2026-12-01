@@ -8,18 +8,34 @@ import Testing
 /// pocket icons, ↓ past the bottom row the page arrows.
 @MainActor
 struct BagKeyboardNavigationTests {
-    private final class Box { var category = InventoryCategory.technicalMachines; var used: [InventoryItem] = []; var given: [InventoryItem] = [] }
+    private final class Box {
+        var category = InventoryCategory.technicalMachines
+        var used: [InventoryItem] = [], given: [InventoryItem] = [], tossed: [String] = [], moved: [String] = []
+    }
     private let machines: [InventoryItem] = [.tm02, .tm03, .tm06, .tm13, .tm17, .tm19, .tm26, .tm29]
 
     private func host(_ box: Box, canAct: Bool = true, canGive: Bool = false) -> NSWindow {
-        let entries = machines.map { HGSSItemBrowser.Entry(item: $0, detail: "×1", explanation: canGive ? "날카롭고 거대한 손톱으로 상대를 베어 공격한다. 긴 설명도 메뉴 옆에서 줄을 바꾼다." : "", actionTitle: "사용한다", canAct: canAct, canGive: canGive) }
+        host(box, entries: machines.map { HGSSItemBrowser.Entry(item: $0, detail: "×1", explanation: canGive ? "날카롭고 거대한 손톱으로 상대를 베어 공격한다. 긴 설명도 메뉴 옆에서 줄을 바꾼다." : "", actionTitle: "사용한다", canAct: canAct, canGive: canGive, heldQuantity: 1) },
+             canGive: canGive)
+    }
+
+    /// Recovery pocket: Potion ×5, Antidote ×1, Burn Heal ×1.
+    private func medicineHost(_ box: Box) -> NSWindow {
+        box.category = .medicine
+        let stock: [(InventoryItem, Int)] = [(.potion, 5), (.antidote, 1), (.burnHeal, 1)]
+        return host(box, entries: stock.map { HGSSItemBrowser.Entry(item: $0.0, detail: "×\($0.1)", explanation: "HP를 20 회복한다.",
+            actionTitle: "사용한다", canAct: true, canGive: true, heldQuantity: $0.1) }, canGive: true)
+    }
+
+    private func host(_ box: Box, entries: [HGSSItemBrowser.Entry], canGive: Bool) -> NSWindow {
         let browser = HGSSItemBrowser(categories: InventoryCategory.bagPockets,
             category: Binding(get: { box.category }, set: { box.category = $0 }),
             entries: entries, money: nil, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {},
-            action: { box.used.append($0) }, onGive: canGive ? { box.given.append($0) } : nil)
+            action: { box.used.append($0) }, onGive: canGive ? { box.given.append($0) } : nil,
+            onToss: { box.tossed.append("\($0.rawValue)×\($1)") }, onMove: { box.moved.append("\($0.rawValue)→\($1)") })
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: browser)
+        window.contentView = NSHostingView(rootView: browser.environment(\.hgssAssetBundle, Bundle(for: Box.self)))
         window.contentView?.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         return window
@@ -55,7 +71,8 @@ struct BagKeyboardNavigationTests {
         #expect(box.used == [.tm26])
     }
 
-    /// The field bag lists USE, GIVE and cancel in one column; the first is selected when it opens.
+    /// HGSS bag context menu (`BagApp_PrepareContextMenu`, `sContextMenuDPadDestinations`): USE top left, GIVE below
+    /// it, the two right slots empty, and the B cancel button reached by ← from GIVE. The cursor opens on USE.
     @Test func theItemMenuUsesGivesAndCancels() throws {
         let box = Box(), window = host(box, canGive: true)
         defer { window.close() }
@@ -65,16 +82,103 @@ struct BagKeyboardNavigationTests {
         #expect(box.used == [.tm02] && box.given.isEmpty)
         try press(125, in: window); try press(36, in: window) // ↓ GIVE.
         #expect(box.given == [.tm02])
-        try press(126, in: window); try press(126, in: window); try press(36, in: window) // ↑↑ wraps to cancel.
-        try press(36, in: window); try press(36, in: window) // The menu closed: open again, USE.
+        try press(124, in: window); try press(36, in: window) // → the empty slot: nothing happens.
+        #expect(box.used == [.tm02] && box.given == [.tm02])
+        try press(124, in: window); try press(36, in: window) // → from the empty slot: cancel closes the menu.
+        try press(36, in: window); try press(36, in: window) // Open again, USE.
         #expect(box.used == [.tm02, .tm02] && box.given == [.tm02])
     }
 
-    @Test func anItemThatCannotBeUsedOffersGiveFirst() throws {
+    /// Without USE the slot stays empty and the cursor still opens there, as in HGSS; ↓ reaches GIVE.
+    @Test func anItemThatCannotBeUsedLeavesTheUseSlotEmpty() throws {
         let box = Box(), window = host(box, canAct: false, canGive: true)
         defer { window.close() }
         try press(36, in: window); try press(36, in: window)
+        #expect(box.used.isEmpty && box.given.isEmpty)
+        try press(125, in: window); try press(36, in: window)
         #expect(box.used.isEmpty && box.given == [.tm02])
+    }
+
+    /// The menu is drawn with the original bag sprites on DS rows 128-191: green slots (cell 22), the blue B button
+    /// (cell 16) at (224, 176) and the red cursor frame (cell 23) around the selected slot.
+    @Test func theItemMenuDrawsTheOriginalBagButtons() throws {
+        let box = Box(), window = host(box, canGive: true)
+        defer { window.close() }
+        try press(36, in: window)
+        let view = try #require(window.contentView)
+        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let image = try #require(bitmap.cgImage)
+        let scale = CGFloat(image.width) / 512, measure = PixelMeasure(image)
+        func at(_ x: CGFloat, _ y: CGFloat) -> NSColor? { measure.color(x: Int(x * 2 * scale), y: Int(y * 2 * scale)) }
+        let green: (NSColor) -> Bool = { $0.greenComponent > $0.redComponent + 0.2 && $0.greenComponent > $0.blueComponent }
+        let blue: (NSColor) -> Bool = { $0.blueComponent > $0.redComponent + 0.3 }
+        #expect(at(20, 140).map(green) == true, "USE")
+        #expect(at(20, 172).map(green) == true, "GIVE")
+        #expect(at(116, 140).map(green) == false, "empty slot")
+        #expect(at(204, 172).map(blue) == true, "cancel")
+        let cursor = measure.rows(inColumns: Int(40 * 2 * scale)..<Int(56 * 2 * scale)) {
+            $0.redComponent > $0.greenComponent + 0.4 && $0.redComponent > $0.blueComponent + 0.4 }
+        #expect(cursor.contains { abs(CGFloat($0) / (2 * scale) - 131) < 2 }, "cursor frame on USE")
+    }
+
+    /// HGSS TRASH (`BagApp_ItemContextMenu_Trash`): → from USE reaches TRASH; the quantity box steps like the shop's
+    /// (↑ +1), A asks "OK to throw away?", YES shows the result and the items leave when it is closed.
+    @Test func trashChoosesACountAsksAndThrowsAway() throws {
+        let box = Box(), window = medicineHost(box)
+        defer { window.close() }
+        try press(36, in: window)
+        try save(window, "bag-item-menu.png")
+        try press(124, in: window); try press(36, in: window) // Potion → TRASH.
+        try press(126, in: window); try press(126, in: window) // 3.
+        try save(window, "bag-trash-quantity.png")
+        try press(36, in: window)
+        try save(window, "bag-trash-confirm.png")
+        try press(36, in: window) // YES.
+        #expect(box.tossed.isEmpty)
+        try save(window, "bag-trash-done.png")
+        try press(36, in: window)
+        #expect(box.tossed == ["potion×3"])
+        try press(36, in: window) // Back on the list: Enter opens the item menu again.
+        try press(36, in: window)
+        #expect(box.used == [.potion])
+    }
+
+    /// One left: the question comes at once (`Pocket_GetQuantity == 1`); NO and Esc on the quantity box toss nothing.
+    @Test func trashWithOneLeftAsksAtOnceAndNoKeepsIt() throws {
+        let box = Box(), window = medicineHost(box)
+        defer { window.close() }
+        try press(124, in: window); try press(36, in: window); try press(124, in: window); try press(36, in: window) // Antidote → TRASH.
+        try press(125, in: window); try press(36, in: window) // NO.
+        #expect(box.tossed.isEmpty)
+        try press(123, in: window); try press(36, in: window); try press(124, in: window); try press(36, in: window) // Potion → TRASH.
+        try press(53, in: window) // Esc on the quantity box.
+        try press(36, in: window); try press(36, in: window)
+        #expect(box.tossed.isEmpty && box.used == [.potion])
+    }
+
+    /// HGSS MOVE (`BagApp_ItemContextMenu_Move`): slot 3 lifts the item, the arrows pick a slot and A inserts it there;
+    /// B leaves the order as it was.
+    @Test func moveInsertsTheItemAtTheChosenSlot() throws {
+        let box = Box(), window = medicineHost(box)
+        defer { window.close() }
+        try press(36, in: window); try press(124, in: window); try press(125, in: window); try press(36, in: window) // MOVE.
+        try press(124, in: window) // → Antidote's slot.
+        try save(window, "bag-move.png")
+        // `sMoveModeFillBgParam` clears the slots past the last item: no dotted outline on the bottom-right slot.
+        let view = try #require(window.contentView)
+        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let image = try #require(bitmap.cgImage)
+        let scale = CGFloat(image.width) / 512, measure = PixelMeasure(image)
+        let outline = measure.rows(inColumns: Int(270 * scale)..<Int(500 * scale)) { $0.blueComponent > 0.6 }
+            .filter { CGFloat($0) / scale > 228 && CGFloat($0) / scale < 312 }
+        #expect(outline.isEmpty, "empty slot outline rows \(outline.count)")
+        try press(36, in: window)
+        #expect(box.moved == ["potion→1"])
+        try press(36, in: window); try press(124, in: window); try press(125, in: window); try press(36, in: window)
+        try press(53, in: window) // B cancels.
+        #expect(box.moved == ["potion→1"])
     }
 
     @Test func downFromTheBottomRowChangesPages() throws {

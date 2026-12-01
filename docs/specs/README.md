@@ -11,6 +11,7 @@
 
 - [라운지 조작·프런티어 PC·TV 뉴스](2026-12-01-lounge-interactions-and-news.md) — Implementing — `Space`로 말 걸기, 로비 PC, 로비 TV의 버전 뉴스(수치 없이).
 - [라운지 길 안내](2026-12-01-lounge-wayfinding.md) — Implementing — 첫 입장 안내 한 번, 시설 카펫과 원작 지역 이름 창, 다음 버전 업데이트 안내 문안(상점·PC·통신이 라운지로, 단축키 번호 변경).
+- [가방 도구 메뉴의 버린다와 이동](2026-12-02-bag-item-menu-trash-and-move.md) — Implementing — 원작 도구 메뉴의 「버린다」(수량·확인)와 「이동」(포켓 안 순서 저장).
 - [픽업 중지](2026-12-01-turn-off-pickup.md) — Implementing — 픽업 특성이 배틀 뒤 도구를 줍지 않는다. 이미 지닌 도구는 그대로 둔다.
 - [라운지 프렌들리숍 자판기](2026-12-01-lounge-vending-machine.md) — Implementing — 숍 음료 선반과 유리 냉장고가 원작 자판기처럼 한 개씩 팔고(1/64 덤), 사고 나면 메뉴로 돌아온다.
 - [라운지 간호순 회복 연출](2026-12-01-lounge-center-heal-animation.md) — Implementing — 원작 포켓몬센터처럼 볼을 건네고, 기계에 파티 수만큼 볼을 놓고, 볼과 화면이 깜빡인 뒤 돌려받고 인사한다. 소리 없음.

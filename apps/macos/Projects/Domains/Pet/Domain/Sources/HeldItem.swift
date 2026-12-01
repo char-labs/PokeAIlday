@@ -40,6 +40,22 @@ public extension TrainerGame {
         return nil
     }
 
+    /// HGSS bag TRASH (`BagApp_PrepareContextMenu`): not offered in the TM/HM pocket.
+    @discardableResult
+    mutating func tossItem(_ item: InventoryItem, count: Int) -> HeldItemRejection? {
+        guard canEditBag, item.bagPocket != .technicalMachines else { return .unavailable }
+        return inventory.consume(item, count: count) ? nil : .notInBag
+    }
+
+    /// HGSS bag MOVE: not offered in the TM/HM and berry pockets.
+    @discardableResult
+    mutating func moveBagItem(_ item: InventoryItem, to index: Int) -> HeldItemRejection? {
+        guard canEditBag, ![.technicalMachines, .berries].contains(item.bagPocket) else { return .unavailable }
+        return inventory.moveBagItem(item, to: index) ? nil : .notInBag
+    }
+
+    private var canEditBag: Bool { !serverAuthority && battle == nil }
+
     /// A traded Pokémon the other Mac has not saved yet may still go back through `undoTrade`, item and all.
     private func heldItemIndex(of pokemonID: UUID) -> Int? {
         guard !serverAuthority, isLocalCatalog, battle == nil, unsettledTrade?.receivedID != pokemonID else { return nil }

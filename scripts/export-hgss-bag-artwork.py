@@ -9,6 +9,11 @@ Sources (pinned pret/pokeheartgold, read from src/application/bag/*.c and src/it
 - TM/HM row: BagApp_PrintTMorHMNumberOnWindow draws the "No." glyph (graphic/font member 5,
   glyph 2) and two digits from the same sheet; HMs use the 24x16 "HM" label from bag_graphics
   char 37. Both are coloured by the font palette (graphic/font member 8) that the name windows use.
+- Item menu (BagApp_PrepareContextMenu): bag_graphics char 51, cells 49, palette 47 (bag_app_sprite.c sprite
+  templates). Slot button cell 22 and B cancel button cell 16 use bank 8; their cursor frames, cells 23 and 17
+  (sCursorSpriteParam_PocketsItemsContext), use bank 9.
+  The TRASH quantity box (BagApp_ShowQuantitySelectSpritesUI) adds the digit arrows, cells 25 and 27, and the
+  A TRASH and B cancel buttons, cells 37 and 39, all bank 8.
 """
 import hashlib
 import json
@@ -81,6 +86,19 @@ def export_pockets(outputs):
             save(image, f'bag-pocket-{name}{suffix}', outputs)
 
 
+def export_item_menu(outputs):
+    character = HELPER['character'](bag(51, 'NCGR'))
+    banks = HELPER['palette'](bag(47, 'NCLR'))
+    mapping, cells = HELPER['cells'](bag(49, 'NCER'))
+    for name, cell, bank, origin in (('bag-menu-button', 22, 8, (-48, -16)), ('bag-menu-cursor', 23, 9, (-48, -16)),
+                                     ('bag-cancel-button', 16, 8, (-32, -16)), ('bag-cancel-cursor', 17, 9, (-32, -16)),
+                                     ('bag-quantity-up', 25, 8, (-16, -16)), ('bag-quantity-down', 27, 8, (-16, -16)),
+                                     ('bag-trash-button', 37, 8, (-40, -16)), ('bag-trash-cancel', 39, 8, (-48, -16))):
+        image, left, top = HELPER['render_cell']([dict(obj, palette=bank) for obj in cells[cell]], mapping, character, banks)
+        assert (left, top) == origin, (name, left, top)
+        save(image, name, outputs)
+
+
 def machine_palettes():
     """item.c rows `[ITEM_TM01] = { data, NCGR, NCLR, ... }` for every TM/HM."""
     source = fetch('src/item.c').decode()
@@ -117,6 +135,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     outputs = {}
     export_pockets(outputs)
+    export_item_menu(outputs)
     export_discs(outputs)
     export_number_glyphs(outputs)
     unique = {source['path']: source for source in SOURCES}

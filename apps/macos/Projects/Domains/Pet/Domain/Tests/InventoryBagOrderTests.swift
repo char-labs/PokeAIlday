@@ -98,4 +98,33 @@ struct InventoryBagOrderTests {
         #expect(inventory.bagItems(in: .medicine) == [.potion, .ether])
         #expect(inventory.quantity(of: .potion) == 2)
     }
+
+    /// HGSS MOVE (`MoveItemSlotInList`): the item leaves its slot and is inserted at the chosen one; other pockets keep their order.
+    @Test func movingAnItemReordersOnlyItsPocketAndIsSaved() throws {
+        var game = TrainerGame()
+        game.inventory = Inventory()
+        for item in [InventoryItem.potion, .antidote, .burnHeal, .pokeBall, .greatBall] { game.inventory.add(item) }
+        #expect(game.inventory.bagItems(in: .medicine) == [.burnHeal, .antidote, .potion])
+        #expect(game.moveBagItem(.potion, to: 0) == nil)
+        #expect(game.inventory.bagItems(in: .medicine) == [.potion, .burnHeal, .antidote])
+        #expect(game.moveBagItem(.potion, to: 2) == nil)
+        #expect(game.inventory.bagItems(in: .medicine) == [.burnHeal, .antidote, .potion])
+        #expect(game.inventory.bagItems(in: .balls) == [.greatBall, .pokeBall])
+        let restored = try JSONDecoder().decode(Inventory.self, from: JSONEncoder().encode(game.inventory))
+        #expect(restored.bagItems(in: .medicine) == [.burnHeal, .antidote, .potion])
+        #expect(game.moveBagItem(.ether, to: 0) == .notInBag)
+    }
+
+    /// HGSS TRASH (`Pocket_TakeItem`): the chosen count leaves the bag; TMs/HMs and missing counts are refused.
+    @Test func tossingTakesTheChosenCount() {
+        var game = TrainerGame()
+        game.inventory = Inventory(stacks: [.potion: 5, .tm02: 1])
+        #expect(game.tossItem(.potion, count: 3) == nil)
+        #expect(game.inventory.quantity(of: .potion) == 2)
+        #expect(game.tossItem(.potion, count: 3) == .notInBag)
+        #expect(game.tossItem(.potion, count: 2) == nil)
+        #expect(game.inventory.quantity(of: .potion) == 0)
+        #expect(game.tossItem(.tm02, count: 1) == .unavailable)
+        #expect(game.inventory.quantity(of: .tm02) == 1)
+    }
 }

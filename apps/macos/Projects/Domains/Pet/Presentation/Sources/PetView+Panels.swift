@@ -443,7 +443,7 @@ extension PetView {
                         // Held items and berries are only held; vitamins work outside battle only.
                         canAct: !givesOnly && ([.medicine, .pp, .technicalMachines].contains(item.category)
                             || ([.items, .vitamins].contains(item.category) && store.game.battle == nil)),
-                        canGive: item.isHoldable,
+                        canGive: item.isHoldable, heldQuantity: store.game.inventory.quantity(of: item),
                         confirmation: isMachinePocket && !showsMachineSamples ? MachineTeachingPanel.bootMessages(item) : [])
                 },
                 money: nil, notice: nil,
@@ -451,7 +451,9 @@ extension PetView {
                 emptyMessage: "", emptyAction: nil,
                 onCancel: { if givesOnly { destination = .party } else { showsMainMenu = true } },
                 action: { givingItem = nil; selectedRecoveryItem = $0 }, showsBagInspector: !bagRecoveryOnly,
-                onGive: gives ? { givingItem = $0; selectedRecoveryItem = $0 } : nil)
+                onGive: gives ? { givingItem = $0; selectedRecoveryItem = $0 } : nil, givesDirectly: givesOnly,
+                onToss: gives ? { item, count in _ = store.changeHeldItem { $0.tossItem(item, count: count) } } : nil,
+                onMove: gives ? { item, index in _ = store.changeHeldItem { $0.moveBagItem(item, to: index) } } : nil)
         }
     }
 
