@@ -1,0 +1,271 @@
+import AppKit
+import PetDomain
+import SwiftUI
+import Testing
+@testable import PetPresentation
+
+private final class OneRoomResources: NSObject {}
+
+/// The Lounge as one room (docs/specs/2026-12-01-lounge-one-room.md): counters, guests and the first note.
+@MainActor
+struct LoungeOneRoomTests {
+    private let bundle = Bundle(for: OneRoomResources.self)
+
+    private func layout() throws -> LoungeLayout { try #require(LoungeLayout.load(bundle: bundle)) }
+
+    private func auditDirectory() throws -> URL {
+        var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
+        let directory = AuditOutput.directory(root: root)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
+    }
+
+    /// Steps from the mat to each counter's stand, as the converter records them (scripts/convert-hgss-lounge-scenes.py).
+    @Test func everyCounterIsReachableFromTheEntranceInItsStepCount() throws {
+        let layout = try layout()
+        let steps: [(LoungeService, Int)] = [(.heal, 5), (.pc, 19), (.trade, 13), (.battle, 9), (.tv, 20),
+                                             (.exchange(.items), 17), (.exchange(.technicalMachines), 15), (.shop, 3), (.drinks, 5)]
+        for (service, count) in steps {
+            let spot = try #require(LoungeSpot.all.first { $0.service == service })
+            let route = LoungeWalker.route(from: LoungePlace.entrance.tile, to: spot.stand, floor: .first, layout: layout)
+            #expect(route?.count == count, "\(service)")
+        }
+    }
+
+    /// Every plaza tile the escort walks, in and out, taken from the walk itself rather than listed.
+    private func escortTiles(_ service: LoungeService) throws -> Set<LoungeTile> {
+        let spot = try #require(LoungeSpot.all.first { $0.service == service })
+        var walker = LoungeWalker(place: .init(floor: .first, tile: spot.stand, facing: spot.facing), guides: [])
+        var tiles: Set<LoungeTile> = [spot.stand]
+        walker.startEscort(spot)
+        for _ in 0..<1_000 where walker.escort?.stage != .inside {
+            _ = walker.advance(layout: LoungeLayout(floors: [:]))
+            tiles.insert(walker.place.tile)
+        }
+        walker.comeOut()
+        for _ in 0..<1_000 where walker.escort != nil {
+            _ = walker.advance(layout: LoungeLayout(floors: [:]))
+            tiles.insert(walker.place.tile)
+        }
+        return tiles
+    }
+
+    @Test func guestRangesAvoidCountersStandsAndTheEscortPath() throws {
+        let layout = try layout()
+        let path = try escortTiles(.trade).union(try escortTiles(.battle))
+        #expect(path.isSuperset(of: [.init(x: 7, z: 6), .init(x: 8, z: 6), .init(x: 8, z: 2), .init(x: 11, z: 6), .init(x: 12, z: 2)]))
+        let kept = Set(LoungeSpot.all.map(\.stand)).union([LoungePlace.entrance.tile]).union(path)
+            .union(LoungeWanderer.residents.map(\.home))
+        var ranges: [Set<LoungeTile>] = []
+        for slot in LoungeWanderer.slots {
+            let range = Set((-1...1).flatMap { dx in (-1...1).map { dz in LoungeTile(x: slot.x + dx, z: slot.z + dz) } })
+            #expect(layout.isFloor(.first, slot), "\(slot)")
+            #expect(range.isDisjoint(with: kept), "\(slot)")
+            #expect(ranges.allSatisfy { $0.isDisjoint(with: range) }, "\(slot)")
+            ranges.append(range)
+        }
+    }
+
+    @Test func eachVisitBringsTheNextFourGuests() {
+        let all = LoungeGuide.guests
+        #expect(all.count == 11)
+        #expect(LoungeWanderer.visitors(round: 0).map(\.guide) == Array(all[0...3]))
+        #expect(LoungeWanderer.visitors(round: 2).map(\.guide) == [all[8], all[9], all[10], all[0]])
+        #expect(LoungeWanderer.visitors(round: 1).map(\.home) == LoungeWanderer.slots)
+        // The corner's two residents come every visit, after the guests (spec D9).
+        #expect(LoungeWalker.entry(round: 1).guides.map(\.guide) == Array(all[4...7]) + [.tvWatcher, .pcHelper])
+    }
+
+    /// The TV and PC corner (spec D9): the boy watches the TV from before its left tile, the gentleman stands by the
+    /// PC; neither walks or turns about, and each turns to the player who talks to them.
+    @Test func theCornerResidentsStayPutAndTurnToThePlayer() throws {
+        let layout = try layout()
+        var walker = LoungeWalker.entry(round: 0)
+        let residents = walker.guides.filter { [.tvWatcher, .pcHelper].contains($0.guide) }
+        #expect(residents.map(\.tile) == [.init(x: 1, z: 4), .init(x: 4, z: 3)])
+        #expect(residents.map(\.facing) == [.up, .down])
+        #expect(residents.map(\.sheet) == ["lounge-actor-gsbabyboy1", "lounge-actor-gsgentleman"])
+        for resident in residents { #expect(layout.isFloor(.first, resident.tile) && resident.guide.pages.count == 2) }
+        for _ in 0..<2_000 { _ = walker.advance(layout: layout) }
+        #expect(walker.guides.filter { [.tvWatcher, .pcHelper].contains($0.guide) } == residents)
+        // Talked to from below, the boy turns round from the TV.
+        walker.place = .init(floor: .first, tile: .init(x: 1, z: 5), facing: .up)
+        let spot = try #require(walker.facingSpot)
+        #expect(spot.service == .guide(.tvWatcher))
+        walker.turnGuide(toward: spot)
+        #expect(walker.guides.first { $0.guide == .tvWatcher }?.facing == .down)
+    }
+
+    /// Only this visit's four guests are drawn: the other guides' cards stayed at the floor's origin, a white card
+    /// outside the room's north-west corner (seen from the Frontier counter).
+    @Test func onlyTheVisitingGuestsAreDrawn() throws {
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        let walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 3, z: 6), facing: .left), guides: [])
+        let image = try #require(renderer.render(walker, sheet: "lounge-actor-hero"))
+        let cg = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let pixels = PixelMeasure(cg)
+        let scale = pixels.width / 256
+        // The black outside, north-west of the room's walls.
+        let lit = pixels.rows(inColumns: 0..<60 * scale) { $0.brightnessComponent > 0.2 }.filter { $0 < 30 * scale }
+        #expect(lit.isEmpty)
+    }
+
+    /// A walker at `tile` mid-escort at the battle counter, with its gate and door at these frames.
+    private func escorted(_ tile: LoungeTile, facing: LoungeFacing = .up, gate: Int = 0, door: Int = 0, hidden: Bool = false) -> LoungeWalker {
+        var walker = LoungeWalker(place: .init(floor: .first, tile: tile, facing: facing), guides: [])
+        walker.escort = LoungeEscort(service: .battle, column: 12, script: LoungeEscort.goingIn, gateFrame: gate, doorFrame: door,
+                                     isHidden: hidden)
+        return walker
+    }
+
+    /// Where two renders differ, in DS pixels (256 × 192, the camera centred on the player): how many pixels, and the
+    /// share of them inside `area`, so a test can check the change is the door's and not something elsewhere in the
+    /// frame (a stray edge pixel or two differs between any two renders).
+    private func changed(_ a: LoungeWalker, _ b: LoungeWalker, _ renderer: HGSSLoungeRenderer, in area: CGRect) throws -> (count: Int, inside: Double) {
+        let one = PixelMeasure(try #require(renderer.render(a, sheet: "lounge-actor-hero")?.cgImage(forProposedRect: nil, context: nil, hints: nil)))
+        let two = PixelMeasure(try #require(renderer.render(b, sheet: "lounge-actor-hero")?.cgImage(forProposedRect: nil, context: nil, hints: nil)))
+        let scale = CGFloat(one.width) / 256
+        let points = (0..<one.height).flatMap { y in
+            (0..<one.width).filter { x in one.color(x: x, y: y) != two.color(x: x, y: y) }.map { CGPoint(x: CGFloat($0) / scale, y: CGFloat(y) / scale) }
+        }
+        guard !points.isEmpty else { return (0, 0) }
+        return (Int(CGFloat(points.count) / (scale * scale)), Double(points.filter(area.contains).count) / Double(points.count))
+    }
+
+    /// The back door slides open (p_door_op): the open door shows the dark doorway where the closed one was, in the
+    /// door's own column (the player's, at the screen's centre, x 128) above the player.
+    @Test func theOpenBattleDoorShowsTheDoorway() throws {
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        let tile = LoungeTile(x: 12, z: 3)
+        let (count, inside) = try changed(escorted(tile, door: 0), escorted(tile, door: 9), renderer,
+                                          in: CGRect(x: 112, y: 50, width: 32, height: 40))
+        #expect(count > 150 && inside > 0.9, "\(count) \(inside)")
+    }
+
+    /// The counter gate turns 90° (c_pc04_op), leaving the gap in the counter. Seen from the plaza (10, 8), two tiles
+    /// left of the gate's column and three below its row: from the stand below it the player's card covers the gate.
+    @Test func theOpenGateLeavesTheCounterGap() throws {
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        let tile = LoungeTile(x: 10, z: 8)
+        let (count, inside) = try changed(escorted(tile, gate: 0), escorted(tile, gate: 9), renderer,
+                                          in: CGRect(x: 140, y: 30, width: 36, height: 40))
+        #expect(count > 100 && inside > 0.9, "\(count) \(inside)")
+    }
+
+    /// Behind the door the player is hidden: only the player's card, at the screen's centre, differs.
+    @Test func aHiddenPlayerIsNotDrawn() throws {
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        let tile = LoungeTile(x: 10, z: 8)
+        let (count, inside) = try changed(escorted(tile, hidden: false), escorted(tile, hidden: true), renderer,
+                                          in: CGRect(x: 112, y: 60, width: 32, height: 50))
+        #expect(count > 100 && inside > 0.9, "\(count) \(inside)")
+    }
+
+    /// The room and the escort, for review against the spec's mock-up v5 (docs/generated/hgss-audit/lounge-one-room-*).
+    @Test func oneRoomRendersForReview() throws {
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        let stills: [(String, LoungeWalker)] = [
+            ("entrance", LoungeWalker(place: .entrance, guides: [])),
+            ("plaza", LoungeWalker(place: .init(floor: .first, tile: .init(x: 10, z: 8), facing: .up))),
+            ("frontier", LoungeWalker(place: .init(floor: .first, tile: .init(x: 3, z: 7), facing: .left), guides: [])),
+            ("mart", LoungeWalker(place: .init(floor: .first, tile: .init(x: 16, z: 9), facing: .right), guides: [])),
+            ("corner", LoungeWalker(place: .init(floor: .first, tile: .init(x: 3, z: 5), facing: .up), guides: LoungeWanderer.residents)),
+            ("corner-from-plaza", LoungeWalker(place: .init(floor: .first, tile: .init(x: 7, z: 8), facing: .left),
+                                               guides: LoungeWanderer.residents)),
+            ("escort-1-gate-open", escorted(.init(x: 12, z: 6), gate: 9)),
+            ("escort-2-through-gate", escorted(.init(x: 12, z: 5), gate: 9)),
+            ("escort-3-gate-closed", escorted(.init(x: 12, z: 4))),
+            ("escort-4-door-open", escorted(.init(x: 12, z: 3), door: 9)),
+            ("escort-5-in-doorway", escorted(.init(x: 12, z: 2), door: 9)),
+            ("escort-6-hidden", escorted(.init(x: 12, z: 2), door: 9, hidden: true)),
+            ("escort-7-door-closed", escorted(.init(x: 12, z: 2), hidden: true)),
+        ]
+        for (name, walker) in stills {
+            let image = try #require(renderer.render(walker, sheet: "lounge-actor-hero"))
+            let rep = try #require(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
+            try #require(rep.representation(using: .png, properties: [:]))
+                .write(to: try auditDirectory().appendingPathComponent("lounge-one-room-\(name).png"))
+        }
+    }
+
+    @Test func theLayoutHasOneFloorAndNoStairs() throws {
+        let layout = try layout()
+        #expect(Array(layout.floors.keys) == ["1F"])
+        #expect(layout.floors["1F"]?.rows.allSatisfy { !$0.contains("S") } == true)
+    }
+
+    /// The first note's window is the shared HGSSDialogueWindow: a one-line page starts where a two-line page does
+    /// (top left of the text area) and leaves the second line empty (docs/design/design-system.md#대화창을-추가할-때).
+    @Test func aOneLineNoteStartsOnTheTwoLineNotesFirstLine() throws {
+        let first = String(LoungeIntro.pages[0].split(separator: "\n")[0])
+        let ink = { (text: String) throws -> [Int] in
+            let pixels = PixelMeasure(try #require(ImageRenderer(content: HGSSDialogueWindow(text: text)).cgImage))
+            // Inside the frame's side edges: the text area starts 32 pt in (tile x 2) on the 512 pt canvas.
+            let scale = pixels.width / 512
+            return pixels.rows(inColumns: 32 * scale..<480 * scale) { $0.redComponent < 0.5 && $0.greenComponent < 0.5 && $0.blueComponent < 0.5 }
+        }
+        let one = try ink(first), two = try ink(LoungeIntro.pages[0])
+        // The frame's dark edge is in both; the letters are the dark rows inside it.
+        let edge = Set(try ink(""))
+        let oneText = one.filter { !edge.contains($0) }, twoText = two.filter { !edge.contains($0) }
+        #expect(!oneText.isEmpty && oneText.first == twoText.first)
+        #expect(try #require(twoText.last) > (try #require(oneText.last)) + 16)
+    }
+
+    /// The walker lives in @State, as in PetView, so its changes re-render the view and drive the frame task.
+    private struct Host: View {
+        @State var walker: LoungeWalker
+        /// Recorded here as PetView's `@AppStorage` does, so the note owes nothing once shown.
+        @State var introPending = false
+        var onIntroShown: () -> Void = {}
+        var body: some View {
+            HGSSLoungeView(walker: $walker, playerSheet: "lounge-actor-hero", playerName: "골드", healProgress: { 1 },
+                onHeal: { .notReady }, money: { 0 }, onVend: { _ in .notSaved }, onUse: { _ in }, onLeave: {},
+                introPending: introPending, onIntroShown: { introPending = false; onIntroShown() })
+        }
+    }
+
+    private func host(_ view: Host) -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: HGSS.Metrics.canvas), styleMask: .borderless,
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: view.environment(\.hgssAssetBundle, bundle))
+        window.contentView?.layoutSubtreeIfNeeded()
+        return window
+    }
+
+    private func still(_ walker: LoungeWalker) -> LoungeWalker {
+        var walker = walker
+        for index in walker.guides.indices { walker.guides[index].wait = .max }
+        return walker
+    }
+
+    private func snapshot(_ window: NSWindow, _ file: String) throws -> NSBitmapImageRep {
+        let content = try #require(window.contentView)
+        content.layoutSubtreeIfNeeded()
+        let rep = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+        content.cacheDisplay(in: content.bounds, to: rep)
+        try #require(rep.representation(using: .png, properties: [:])).write(to: try auditDirectory().appendingPathComponent(file))
+        return rep
+    }
+
+    @Test func theFirstVisitNoteShowsOnceTheEntryHasFadedIn() async throws {
+        final class Box { var shown = 0 }
+        let box = Box()
+        let window = host(Host(walker: still(.entry(round: 0)), introPending: true, onIntroShown: { box.shown += 1 }))
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(box.shown == 0) // Still fading in.
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(box.shown == 1)
+        for page in 1...LoungeIntro.pages.count {
+            _ = try snapshot(window, "lounge-intro-\(page).png")
+            let enter = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 36))
+            #expect(GameKeyboardRouter.shared.route(enter, in: window))
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(box.shown == 1)
+    }
+}

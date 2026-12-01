@@ -20,6 +20,9 @@ final class HGSSLoungeRenderer {
     private var playerFloor: LoungeFloor?
     private var guides: [LoungeGuide: SCNNode] = [:]
     private var guideShadows: [LoungeGuide: SCNNode] = [:]
+    /// The link counters' gate (c_pc04_op) and back door (p_door_op) nodes, keyed as `layout.doors`.
+    private var gates: [String: SCNNode] = [:]
+    private var doors: [String: SCNNode] = [:]
 
     init?(bundle: Bundle) {
         guard let layout = LoungeLayout.load(bundle: bundle), let device = MTLCreateSystemDefaultDevice() else { return nil }
@@ -46,12 +49,24 @@ final class HGSSLoungeRenderer {
             shade.simdPosition = Self.shadowSpot(x: Float(spot.target.x), z: Float(spot.target.z), y: layout.height(floor, spot.target))
             scene.rootNode.addChildNode(shade)
         }
-        for guide in LoungeWanderer.all where guide.floor == floor {
+        if let gate = HGSSLoungeFloorMesh.load("gate", bundle: bundle), let door = HGSSLoungeFloorMesh.load("door", bundle: bundle) {
+            for (name, origin) in layout.doors where origin.gate.count == 3 && origin.door.count == 3 {
+                let gateNode = gate.node(bundle: bundle, images: &images)
+                gateNode.simdPosition = SIMD3(origin.gate[0], origin.gate[1], origin.gate[2])
+                gates[name] = gateNode
+                scene.rootNode.addChildNode(gateNode)
+                let doorNode = door.node(bundle: bundle, images: &images)
+                doorNode.simdPosition = SIMD3(origin.door[0], origin.door[1], origin.door[2])
+                doors[name] = doorNode
+                scene.rootNode.addChildNode(doorNode)
+            }
+        }
+        for guide in LoungeGuide.allCases {
             let node = SCNNode(geometry: Self.card(floor.camera))
-            guides[guide.guide] = node
+            guides[guide] = node
             scene.rootNode.addChildNode(node)
             let shade = shadowNode()
-            guideShadows[guide.guide] = shade
+            guideShadows[guide] = shade
             scene.rootNode.addChildNode(shade)
         }
         scenes[floor] = scene
@@ -84,6 +99,10 @@ final class HGSSLoungeRenderer {
             player.geometry = Self.card(camera)
             if let lens = cameraNode.camera { camera.apply(to: lens) }
         }
+        // Only this visit's guests show; the other guides' cards wait hidden.
+        let visiting = Set(walker.guides.filter { $0.floor == walker.place.floor }.map(\.guide))
+        for (guide, node) in guides { node.isHidden = !visiting.contains(guide) }
+        for (guide, shade) in guideShadows { shade.isHidden = !visiting.contains(guide) }
         for guide in walker.guides where guide.floor == walker.place.floor {
             guard let node = guides[guide.guide] else { continue }
             let (x, z) = guide.position
@@ -91,6 +110,9 @@ final class HGSSLoungeRenderer {
             guideShadows[guide.guide]?.simdPosition = Self.shadowSpot(x: x, z: z, y: layout.height(guide.floor, guide.tile))
             show(guide.sheet, row: guide.facing.rawValue, column: guide.frameColumn, on: node, camera: camera)
         }
+        poseDoors(walker)
+        player.isHidden = !walker.isPlayerVisible
+        playerShadow.isHidden = player.isHidden
         let (x, z) = walker.position
         let feet = Self.feet(x: x, z: z, y: walker.height(layout: layout))
         player.simdPosition = Self.feet(x: x, z: z + Self.spriteSouth, y: feet.y)
@@ -127,7 +149,7 @@ final class HGSSLoungeRenderer {
                 let tile = LoungeTile(x: x, z: z)
                 let isTarget = LoungeSpot.all.contains { $0.floor == walker.place.floor && $0.target == tile }
                     || walker.guides.contains { $0.floor == walker.place.floor && $0.tile == tile }
-                guard isTarget || layout.isFloor(walker.place.floor, tile) || layout.isStairs(walker.place.floor, tile) else { continue }
+                guard isTarget || layout.isFloor(walker.place.floor, tile) else { continue }
                 let y = layout.height(walker.place.floor, tile)
                 // In perspective a tile projects to a trapezoid, so test the four projected corners.
                 let quad = CGMutablePath()
@@ -149,6 +171,25 @@ final class HGSSLoungeRenderer {
             if face.contains(point) { return spot.target }
         }
         return best
+    }
+
+    /// The escorting counter's gate turns about its hinge toward the staff side (spec D4: +y turns the free end north)
+    /// and its door slides east while narrowing (p_door_op: tx 0…9, sx 1…0.1); the other counter stays shut.
+    private func poseDoors(_ walker: LoungeWalker) {
+        let active: String? = switch walker.escort?.service {
+        case .trade: "trade"
+        case .battle: "battle"
+        default: nil
+        }
+        for (name, gate) in gates {
+            gate.eulerAngles.y = name == active ? CGFloat(walker.gateAngle * .pi / 180) : 0
+        }
+        for (name, door) in doors {
+            guard let origin = layout.doors[name]?.door.first else { continue }
+            let frame = name == active ? Float(walker.doorFrame) : 0
+            door.simdPosition.x = origin + frame
+            door.simdScale.x = 1 - frame / Float(LoungeEscort.doorFrames)
+        }
     }
 
     /// The doormat arrow: h_exit (field effect 0x55) is one flat 16×16 quad, unlit, pointing south.
@@ -190,7 +231,7 @@ final class HGSSLoungeRenderer {
     private func shadowNode() -> SCNNode {
         let node = SCNNode(geometry: shadow)
         node.eulerAngles.x = -.pi / 2
-        node.renderingOrder = 1
+        node.renderingOrder = 2
         return node
     }
 

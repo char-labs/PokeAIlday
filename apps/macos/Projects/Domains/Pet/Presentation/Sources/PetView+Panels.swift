@@ -401,7 +401,9 @@ extension PetView {
             money: { store.game.money },
             onVend: { store.vend($0) },
             onUse: openLoungeService,
-            onLeave: openMainMenu)
+            onLeave: openMainMenu,
+            introPending: !loungeIntroSeen,
+            onIntroShown: { loungeIntroSeen = true })
     }
 
     /// A counter opens its existing screen; closing it comes back through `returnToLounge`.
@@ -413,8 +415,8 @@ extension PetView {
         case .trade: communicationMode = .trade; destination = .trade
         case .battle: communicationMode = .battle; destination = .trade
         case .exchange(let counter): exchangeCounter = counter; shopNotice = nil; destination = .exchange
-        // The vending machine sells in the field (HGSSLoungeView).
-        case .heal, .drinks, .guide, .reception: break
+        // The vending machine sells and the TV shows its news in the field (HGSSLoungeView).
+        case .heal, .drinks, .tv, .guide: break
         }
     }
 

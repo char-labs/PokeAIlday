@@ -4,6 +4,7 @@ Status: Implementing
 Owner: char-yb
 Approval: 2026-11-30 사용자 요청("여기 NPC도 추가해줘… 준비중에 있다는 멘트", "전광판… 1세대로 변경이 가능하면 그렇게 수정", "전광판 양옆에 어두운 느낌… 제거", "왼쪽 사이드에서 TV쪽 사이드 이동이 안돼… 자유롭게 이동", "점원 아래 방향도 말을 걸 수 있게", "음료수 칸에 대화를 시도하면 음료수 회복 아이템들도 살 수 있게", 작업은 서브에이전트로 나눠 진행)
 Current contract: [macOS 조작](../guides/macos-controls.md#라운지), [로컬 게임 규칙](../domain/local-single-player.md#도구와-회복)
+Superseded in part: 프런티어 접수원 세 명(D5)·두 번째 음료 선반·유리 냉장고·로비 TV 자리는 [라운지 한 방](2026-12-01-lounge-one-room.md)에서 빠지거나 옮겼다.
 Related: [라운지 1차](2026-11-30-lounge-v1.md), [BP](2026-11-30-lounge-frontier-bp.md), [포켓슬론 숍 부스](2026-11-30-lounge-pokeathlon-booths.md), [안내 NPC](2026-11-30-lounge-guide-npcs.md)
 
 ## Change and acceptance

@@ -4,6 +4,7 @@ Status: Implementing
 Owner: char-yb
 Approval: 2026-11-30 사용자 "진행"(이 문서 승인). 요청("프런티어 시설 내부에서 포켓슬론 UI를 입히고 싶어. 지금처럼 시설 중앙에서 양측 포켓슬론 UI를 따서 슬론숍들을 넣는거지", 방법 A 선택, "너무 원작 감성을 재현하지 않아도 좋아. 다만 프런티어 감성도 살려야 해", "캐릭터 위치 선정이나 간격들은 원작과 동일하게", 로비 캡처에 문장 바닥 좌우를 표시하며 "약간 이런쪽에 있기를 바랬어").
 Current contract: [macOS 조작](../guides/macos-controls.md), [라운지 2차 — BP 교환](2026-11-30-lounge-frontier-bp.md)
+Superseded: 포켓슬론 숍 부스와 전광판은 [라운지 한 방](2026-12-01-lounge-one-room.md)에서 뺐다. BP 점원은 왼쪽 벽 BP 창구에 선다.
 Replaces in [라운지 2차](2026-11-30-lounge-frontier-bp.md): 로비 BP 점원 자리(북쪽 벽 양 끝 (6, 8)·(24, 8), 카운터 없이 바로 앞 칸에서 대화).
 
 ## Change and acceptance

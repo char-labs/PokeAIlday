@@ -346,55 +346,48 @@ def load_textures(path):
 
 
 
-# App-designed Lounge (docs/plans/2026-11-30-hgss-facility-field.md). Each room keeps its original tiles and is
-# placed at a global tile offset; openings join two rooms through their touching walls.
-# room: (global x, global z, kept columns, flood-fill seed)
-ROOMS = {
-    "battle-tower": (0, 2, 31, (15, 14)),
-    "pokemon-center": (31, 0, 17, (8, 18)),
-    "poke-mart": (48, 4, 14, (6, 9)),
-    "communication": (0, 0, 17, (8, 7)),
-}
-FLOORS = {"1F": ["battle-tower", "pokemon-center", "poke-mart"], "B1F": ["communication"]}
-# (room, wall column, first row, last row, floor column copied into the gap)
-# The centre's west opening sits below its slope decoration (pc_slopea, rows 12–14).
-OPENINGS = [("battle-tower", 30, 13, 15, 29), ("pokemon-center", 0, 15, 17, 1),
-            ("pokemon-center", 16, 12, 13, 15), ("poke-mart", 0, 8, 9, 1)]
-# Closed floor tiles: where the original staff stood behind the Tower counters (no staff there in the Lounge).
-STAFF_TILES = {"battle-tower": {(11, 5), (15, 5), (19, 5)}}
-# Props left out (room tiles): the lobby chair where the right booth stands.
-DROPPED_PROPS = {"battle-tower": {(22, 11)}}
-# Collision tiles opened again (room tiles): what the dropped chair blocked north of and behind the right booth.
-# The floor rows 16–17 in front of the flattened south corners open too: they show now.
-OPENED_TILES = {"battle-tower": {(22, 9), (22, 10), (22, 11)}
-                | {(x, z) for x in [*range(1, 9), *range(22, 30)] for z in (16, 17)}}
-# Flattened corners (first and last room column, room row): in those columns south of the row the room's black block
-# loses its walls and its black top drops to the floor. The Tower lobby's south blocks stand 62 units high; from this
-# camera their tops hid the floor rows in front of them. Flat, they still hide the elevator shafts below the floor.
-FLATTENED = {"battle-tower": [(0, 8, 18), (22, 30, 18)]}
-# Pokéathlon Dome 1F shop booths (D49R0101) set into the Frontier lobby on both sides of its emblem
-# (docs/specs/2026-11-30-lounge-pokeathlon-booths.md): dome top-left tile -> 1F top-left tile, 6×3 tiles each
-# (inside, clerk row, counter); the dome's back wall row stays out. The lobby floor stays under them; every booth
-# tile is closed.
-BOOTHS = [((8, 7), (8, 14)), ((33, 7), (17, 14))]
-BOOTH_SIZE = (6, 3)
-# Above the booth counter's top only the screen (p_room_movei*) stays, lowered to stand on it: hung at its dome
-# height it hid three lobby rows behind the booth. The lobby tiles right behind the booth that it still covers close.
-COUNTER_TOP = 14
-# The screen's sprite layer (p_room_movei2, 64×64) holds follower frames drawn mirrored, faded and on a shadow:
-# (Johto starter on it, Kanto starter drawn in its place, frame, frame origin in the texture, rows lower). Charmander
-# is one row taller than Cyndaquil and sits one row lower to stay inside its quad's band.
-SCREEN_SWAPS = [("cyndaquil", "charmander", "tsure_poke.14", (12, -15), 1),
-                ("totodile", "squirtle", "tsure_poke.14", (26, 7), 0),
-                ("chikorita", "bulbasaur", "tsure_poke.13", (-6, 30), 0)]
-SCREEN_SHADOW = (165, 148, 140)
-# How far the Kanto frames take the layer's fade: the full fade left Charmander's orange in the peach track.
-SCREEN_FADE = 0.7
-# Tile behaviours (constants/metatile_behavior.h): 0x65 is a doormat left by pressing south (WARP_ENTRANCE_SOUTH),
-# 0x6A is the stair warp.
-EXIT, STAIRS = 0x65, 0x6A
+# The Lounge is one room built from the HGSS Pokémon Center 2F link room's walls, floor and counters
+# (docs/specs/2026-12-01-lounge-one-room.md). Room units have the block centre at the origin; room tile n spans
+# edge(n)…edge(n + 1), and the scene puts room tile n at the Lounge's tile n.
+ROOM = "communication"
+# Props left out of the link room (room tiles): the third reception's gate (12, 5), the escalator corner and its
+# plants (2…4, 7…9), the doorway plants (13, 10) and (15, 10), and the PC on the right counter's end (15, 5), which
+# stands by the TV instead (side_rooms). The two counter gates (4, 5), (8, 5) and the two back doors (5, 2), (9, 2)
+# are their own scenes, posed by the app while the link escort plays.
+DROPPED_PROPS = {(12, 5), (2, 7), (3, 7), (4, 8), (4, 9), (3, 9), (13, 10), (15, 10), (15, 5), (4, 5), (8, 5), (5, 2),
+                 (9, 2)}
+# Prop ids (a/1/0/8) of the counter gate (counter_pc04) and the back door (door_wi01).
+GATE, DOOR = 41, 109
+# The link counters slide this many tiles east to meet the heal counter (the room's right counter).
+LINK = 3
 # Floors and ramps stay below this; wall tops start at 96.
 WALL_TOP = 80
+# Where people walk, room tile (x, z) = LAYOUT_ROWS[z][x]: '.' floor, 'M' the entrance mat (south press leaves),
+# '#' closed. Counters, staff, props and the front chairs are closed; the escort's way through the counter gates
+# (x 8 and 12, z 2…5) is closed too, as only the escort walks it. Checked against the geometry in check_layout.
+LAYOUT_ROWS = [
+    "####################",
+    "####################",
+    "####################",
+    "####.###############",  # TV x 1…2 and PC (3, 3) on the back wall; the gentleman (4, 3) stands by the PC
+    "#....###############",  # the boy (1, 4) watches the TV; behind the link and heal counters
+    "#....###############",  # counters x 5…18, gates x 8 and 12
+    "###................#",  # Frontier counter x 2, z 6…9, clerks at x 1
+    "###..............###",  # cooler x 17…18
+    "###..............###",  # Mart counter x 17, z 8…10, clerk at x 18
+    "###..............###",
+    "####.............###",  # statue x 2…3
+    "#####.......#..M..##",  # front row: plant (12, 11), mat (15, 11)
+    "####################",
+]
+
+
+def edge(n):
+    return n * 16 - 256
+
+
+def centre(n):
+    return n * 16 - 248
 
 
 def tile_of(point):
@@ -403,33 +396,6 @@ def tile_of(point):
 
 def centroid(tri):
     return tuple(sum(v[0][a] for v in tri) / 3 for a in range(3))
-
-
-def terrain_tiles(terrain, gx=0, gz=0):
-    """{(x, z): tile} of one 32×32 land block placed at a global tile offset."""
-    return {(gx + i % 32, gz + i // 32): t for i, t in enumerate(struct.unpack("<1024H", terrain))}
-
-
-def walkable_tiles(tiles, seed, blocked=frozenset()):
-    """Interior tiles reachable from the seed, its stairs and its doormats; the outside has no collision bit, so
-    walls bound the fill, and it stops on a doormat, which the player stands on but does not walk past."""
-    seen, mats, todo = set(), set(), [seed]
-    while todo:
-        x, z = todo.pop()
-        if (x, z) in seen or (x, z) not in tiles:
-            continue
-        value = tiles[(x, z)]
-        if value & 0x8000:
-            continue
-        if value & 0xFF == EXIT:
-            mats.add((x, z))
-            continue
-        if (x, z) in blocked:
-            continue
-        seen.add((x, z))
-        todo += [(x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)]
-    stairs = {t for t in seen if tiles[t] & 0xFF == STAIRS}
-    return seen - stairs, stairs, mats
 
 
 def land_groups(art, base, prop_models, room_tex, prop_tex, light, texture_dir, texture_files, dropped=frozenset()):
@@ -456,7 +422,7 @@ def room_groups(art, manifest, room, light, texture_dir, texture_files):
     props = {idx: prop["model"] for idx, prop in manifest["props"].items()}
     return land_groups(art, f"rooms/{room}", props, load_textures(art / info["roomTexture"]),
                        load_textures(art / info["propTexture"]), light, texture_dir, texture_files,
-                       DROPPED_PROPS.get(room, frozenset()))
+                       DROPPED_PROPS if room == ROOM else frozenset())
 
 
 def affine(tri, index):
@@ -494,13 +460,6 @@ def clip(poly, keep):
     return out
 
 
-def north_of(tri, z0):
-    """The part of a triangle north of z0, fanned back into triangles."""
-    poly = clip(list(tri), lambda v: z0 - v[0][2])
-    tris = [[poly[0], poly[k], poly[k + 1]] for k in range(1, len(poly) - 1)]
-    return [t for t in tris if area(t) > 1e-6]
-
-
 def area(tri):
     (a, b, c) = (v[0] for v in tri)
     u, w = [b[i] - a[i] for i in range(3)], [c[i] - a[i] for i in range(3)]
@@ -522,179 +481,6 @@ def surface_height(groups, x, z):
     return best
 
 
-def bdhc_plates(data):
-    """BDHC height plates of a land block: (x0, z0, x1, z1, normal, constant) in block units, centre at the origin.
-
-    Layout as in pokeplatinum src/bdhc.c: counts of points (x, z), normals, constants, plates (two corner points,
-    normal, constant), strips and access lists; strips only speed up the lookup, so they are skipped."""
-    assert data[:4] == b"BDHC"
-    points, normals, constants, plates, _strips, _lists = struct.unpack_from("<6H", data, 4)
-    off = 16
-    xz = [[v / FX for v in struct.unpack_from("<2i", data, off + 8 * i)] for i in range(points)]
-    off += 8 * points
-    nrm = [[v / FX for v in struct.unpack_from("<3i", data, off + 12 * i)] for i in range(normals)]
-    off += 12 * normals
-    cst = [v / FX for v in struct.unpack_from(f"<{constants}i", data, off)]
-    off += 4 * constants
-    out = []
-    for i in range(plates):
-        a, b, n, c = struct.unpack_from("<4H", data, off + 8 * i)
-        out.append((*xz[a], *xz[b], nrm[n], cst[c]))
-    return out
-
-
-def plate_heights(plates, x, z):
-    """Heights of every plate over (x, z): normal · (x, y, z) + constant = 0."""
-    return {round(-(n[0] * x + n[2] * z + c) / n[1], 2) for x0, z0, x1, z1, n, c in plates
-            if x0 <= x <= x1 and z0 <= z <= z1 and n[1]}
-
-
-def shape_room(room, model, props):
-    """Drop geometry outside the kept columns, cut the wall at each opening and floor it like its neighbour."""
-    _, _, columns, _ = ROOMS[room]
-    keep = lambda groups: [(key, [t for t in tris if 0 <= tile_of(centroid(t))[0] < columns]) for key, tris in groups]
-    walls_and_floor, shaped = keep(model), keep(props)
-    for first, last, row in FLATTENED.get(room, []):
-        floor_y = min(v[0][1] for _, tris in walls_and_floor for t in tris for v in t if v[0][1] > -3)
-
-        def flatten(key, t):
-            xs = [v[0][0] for v in t]
-            if (first and min(xs) < first * 16 - 256) or max(xs) > (last + 1) * 16 - 256 \
-                    or min(v[0][2] for v in t) < row * 16 - 256:
-                return [t]
-            return [[((p[0], floor_y, p[2]), *rest) for p, *rest in t]] if str(key).startswith("None|") else []
-        walls_and_floor = [(key, [piece for t in tris for piece in flatten(key, t)]) for key, tris in walls_and_floor]
-    if room in FLATTENED:
-        # Below the floor hang the elevator shafts (m_tower_05 down to -196). The tall blocks hid them; past the
-        # flattened blocks their edges showed as thin lines between the floor's edge and the flat black. Cut at the floor.
-        floor_y = min(v[0][1] for _, tris in walls_and_floor for t in tris for v in t if v[0][1] > -3)
-
-        def above_floor(t):
-            if min(v[0][1] for v in t) >= floor_y - 0.01:
-                return [t]
-            poly = clip(list(t), lambda v: v[0][1] - floor_y + 0.01)
-            return [f for f in ([poly[0], poly[k], poly[k + 1]] for k in range(1, len(poly) - 1)) if area(f) > 1e-6]
-        walls_and_floor, shaped = ([(key, [piece for t in tris for piece in above_floor(t)]) for key, tris in groups]
-                                   for groups in (walls_and_floor, shaped))
-    for _, col, first, last, _ in (o for o in OPENINGS if o[0] == room):
-        # Wall faces sit on the opening column's edges and the wall top spans the tile beyond it. The wall
-        # south of the opening goes too: from this camera its tall end face would hide the passage floor.
-        x0, x1, z0 = col * 16 - 272, col * 16 - 224, first * 16 - 256
-        for _, tris in walls_and_floor:
-            walls = [t for t in tris if any(v[0][1] > 0.5 for v in t)
-                     and min(v[0][0] for v in t) < x1 and max(v[0][0] for v in t) > x0
-                     and max(v[0][2] for v in t) > z0]
-            for t in walls:
-                tris.remove(t)
-                tris.extend(north_of(t, z0))
-    shaped = walls_and_floor + shaped
-    for _, col, first, last, source in (o for o in OPENINGS if o[0] == room):
-        for z in range(first, last + 1):
-            sx, sz = source * 16 - 248, z * 16 - 248
-            # The lowest flat triangle under the source tile centre is its floor.
-            found = [(key, tri) for key, tris in shaped for tri in tris
-                     if all(abs(v[0][1] - tri[0][0][1]) < 0.01 for v in tri) and contains(tri, sx, sz)]
-            assert found, f"no floor under {room} ({source}, {z})"
-            key, tri = min(found, key=lambda item: item[1][0][0][1])
-            uv, rgb, y = affine(tri, 1), affine(tri, 2), tri[0][0][1]
-            dx = (col - source) * 16
-
-            def vertex(x, zz):
-                # Sample the source tile at the matching spot so the copy looks the same.
-                at = lambda rows: tuple(a * (x - dx) + b * zz + c for a, b, c in rows)
-                return ((x, y, zz), at(uv), at(rgb))
-
-            x0, z0 = col * 16 - 256, z * 16 - 256
-            a, b, c, d = vertex(x0, z0), vertex(x0 + 16, z0), vertex(x0 + 16, z0 + 16), vertex(x0, z0 + 16)
-            # Keep the source triangle's winding so the copy faces the camera the same way.
-            (ax, _, az), (bx, _, bz), (cx, _, cz) = (v[0] for v in tri)
-            same = (bx - ax) * (cz - az) - (cx - ax) * (bz - az) > 0  # a→b→c below turns the same way
-            quad = [[a, b, c], [a, c, d]] if same else [[a, c, b], [a, d, c]]
-            next(tris for k, tris in shaped if k == key).extend(quad)
-    return shaped
-
-
-def booth_groups(groups, x0, z0):
-    """The dome's groups cut to one booth box (dome tiles x0…, z0…, BOOTH_SIZE) in block units, without its
-    floor and the potted palms beside it, which the box would halve: the faces on the box edges stay, so the
-    booth stands on its own. Above the counter only the screen stays, lowered onto the counter top."""
-    lo_x, hi_x = x0 * 16 - 256, (x0 + BOOTH_SIZE[0]) * 16 - 256
-    lo_z, hi_z = z0 * 16 - 256, (z0 + BOOTH_SIZE[1]) * 16 - 256
-    planes = [lambda v: v[0][0] - lo_x, lambda v: hi_x - v[0][0], lambda v: v[0][2] - lo_z, lambda v: hi_z - v[0][2]]
-    inside = lambda p: lo_x <= p[0] <= hi_x and lo_z <= p[2] <= hi_z
-    drop = min(v[0][1] for key, tris in groups if "movei" in str(key) for tri in tris for v in tri
-               if inside(v[0])) - COUNTER_TOP
-    out = []
-    for key, tris in groups:
-        kept = []
-        screen = "movei" in str(key)
-        for tri in tris if "plant" not in str(key) else []:
-            if all(v[0][1] < 0.5 for v in tri) or not screen and max(v[0][1] for v in tri) > COUNTER_TOP + 0.5:
-                continue
-            poly = [((p[0], p[1] - drop, p[2]), uv, c) for p, uv, c in tri] if screen else list(tri)
-            for keep in planes:
-                poly = clip(poly, keep) if len(poly) >= 3 else poly
-            kept += [t for t in ([poly[0], poly[k], poly[k + 1]] for k in range(1, len(poly) - 1)) if area(t) > 1e-6]
-        out.append((key, kept))
-    assert any(tris for _, tris in out), f"no dome geometry in the booth at ({x0}, {z0})"
-    return out
-
-
-def kanto_screen(art, manifest, key, texture_dir, texture_files):
-    """The key of the booth screen's sprite layer redrawn with the Kanto starters (SCREEN_SWAPS): each Johto frame
-    is checked against the layer, cleared over its shadow, and the Kanto frame is drawn in the same place with
-    SCREEN_FADE of the per-channel fade the layer gives the Johto one (least squares, RGB555). The Johto layer is
-    not shipped."""
-    info = materials_info[key]
-    image = Image.open(texture_dir / info["texture"]).convert("RGBA")
-    layer, out = image.load(), image.copy()
-    drawn = out.load()
-
-    def frame(mon, name):
-        btx = NSBTX((art / manifest["boothScreen"]["followers"][mon]).read_bytes())
-        palette = dict(btx.palettes)["tsure_poke0"]  # tsure_poke1 is the shiny palette.
-        palette.colors = [color.pack(*entry) for entry in palette.colors]
-        return dict(btx.textures)[name].renderAsImage(palette).convert("RGBA").transpose(Image.FLIP_LEFT_RIGHT).load()
-
-    def opaque(x, y):
-        return 0 <= x < 64 and 0 <= y < 64 and layer[x, y][3] and layer[x, y][:3] != SCREEN_SHADOW
-
-    for johto, kanto, name, (fx, fy), lower in SCREEN_SWAPS:
-        old = frame(johto, name)
-        cells = [(x, y) for x in range(32) for y in range(32) if old[x, y][3]]
-        pairs = [(old[x, y][:3], layer[fx + x, fy + y][:3]) for x, y in cells if opaque(fx + x, fy + y)]
-        assert len(pairs) >= 0.95 * len(cells), f"{johto} is not on the screen at ({fx}, {fy})"
-        fit = []
-        for ch in range(3):
-            xs, ys = [a[ch] for a, _ in pairs], [b[ch] for _, b in pairs]
-            mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
-            slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)
-            fit.append((slope, my - slope * mx))
-        rows = sorted({fy + y for _, y in cells})
-        for x, y in cells:
-            if opaque(fx + x, fy + y):
-                drawn[fx + x, fy + y] = (0, 0, 0, 0)
-        # The shadow ellipse under the cleared frame: each row spans its outermost shadow texels.
-        for y in rows:
-            xs = [x for x in range(fx, fx + 32) if 0 <= x < 64 and layer[x, y][3] and layer[x, y][:3] == SCREEN_SHADOW]
-            for x in range(min(xs), max(xs) + 1) if xs else []:
-                if layer[x, y][3] and not drawn[x, y][3]:
-                    drawn[x, y] = SCREEN_SHADOW + (255,)
-        new = frame(kanto, name)
-        for x in range(32):
-            for y in range(32):
-                if new[x, y][3]:
-                    assert 0 <= fx + x < 64 and 0 <= fy + y + lower < 64, f"{kanto} leaves the screen layer"
-                    rgb = (max(0, min(31, round((new[x, y][ch] + SCREEN_FADE * (a * new[x, y][ch] + b - new[x, y][ch])) * 31 / 255))) for ch, (a, b) in enumerate(fit))
-                    drawn[fx + x, fy + y + lower] = tuple(int(c * 255 / 31 + 0.5) for c in rgb) + (255,)
-    name = f"lounge-p_room_movei2-kanto-{hashlib.sha256(out.tobytes()).hexdigest()[:12]}.png"
-    out.save(texture_dir / name)
-    texture_files.add(name)
-    (texture_dir / info["texture"]).unlink()
-    texture_files.discard(info["texture"])
-    materials_info[key.replace(info["texture"], name, 1)] = dict(info, texture=name)
-    return key.replace(info["texture"], name, 1)
-
 
 def append_meshes(meshes, materials, groups, shift):
     """Add groups as meshes; shift moves block units (block centre at the origin) to floor units."""
@@ -711,13 +497,248 @@ def append_meshes(meshes, materials, groups, shift):
         meshes.append(mesh)
 
 
-def grid(walk, stairs, heights, mats):
-    """Rows of '.', 'S', 'M' and '#' and the ground height per tile (0 where nobody stands)."""
-    width = max(x for x, _ in walk | stairs | mats) + 2
-    height = max(z for _, z in walk | stairs | mats) + 2
-    rows = ["".join("S" if (x, z) in stairs else "M" if (x, z) in mats else "." if (x, z) in walk else "#"
-                    for x in range(width)) for z in range(height)]
-    return rows, [[heights.get((x, z), 0) for x in range(width)] for z in range(height)]
+
+def fan(poly):
+    return [t for t in ([poly[0], poly[k], poly[k + 1]] for k in range(1, len(poly) - 1)) if area(t) > 1e-9]
+
+
+def slab(groups, axis, lo, hi):
+    """The groups cut to lo ≤ coordinate ≤ hi along axis (0 x, 2 z)."""
+    out = []
+    for key, tris in groups:
+        kept = []
+        for t in tris:
+            poly = clip(list(t), lambda v: v[0][axis] - lo)
+            poly = clip(poly, lambda v: hi - v[0][axis]) if len(poly) >= 3 else poly
+            kept += fan(poly) if len(poly) >= 3 else []
+        out.append((key, kept))
+    return out
+
+
+def shift(groups, dx=0, dz=0, dy=0):
+    return [(k, [[((p[0] + dx, p[1] + dy, p[2] + dz), uv, c) for p, uv, c in t] for t in tris]) for k, tris in groups]
+
+
+def mirror(groups):
+    """Mirrored about x = 0, winding kept so the faces still face the camera."""
+    return [(k, [[((-p[0], p[1], p[2]), uv, c) for p, uv, c in reversed(t)] for t in tris]) for k, tris in groups]
+
+
+def bbox(groups):
+    pts = [v[0] for _, tris in groups for t in tris for v in t]
+    return [min(p[a] for p in pts) for a in range(3)], [max(p[a] for p in pts) for a in range(3)]
+
+
+def select(groups, pred):
+    """(the triangles pred keeps, the rest), each still grouped by material."""
+    picked, rest = [], []
+    for key, tris in groups:
+        picked.append((key, [t for t in tris if pred(t)]))
+        rest.append((key, [t for t in tris if not pred(t)]))
+    return picked, rest
+
+
+def insert(groups, axis, at, src_lo, src_hi, count):
+    """The room opened at `at` along axis, the gap filled with `count` copies of the slab src_lo…src_hi."""
+    width = src_hi - src_lo
+    move = (lambda d: dict(dx=d)) if axis == 0 else (lambda d: dict(dz=d))
+    copies = [g for i in range(count) for g in shift(slab(groups, axis, src_lo, src_hi), **move(at + i * width - src_lo))]
+    return slab(groups, axis, -1e9, at) + shift(slab(groups, axis, at, 1e9), **move(count * width)) + copies
+
+
+def top(t):
+    return max(v[0][1] for v in t)
+
+
+def build_room(art, manifest, light, scenes, texture_files):
+    """The Lounge's groups in room units: the link room with its counters moved, and the props of the other rooms."""
+    model, props = room_groups(art, manifest, ROOM, light, scenes, texture_files)
+    tile = lambda t: tile_of(centroid(t))
+    room = [(k, [t for t in tris if 0 <= tile(t)[0] < 17]) for k, tris in model]
+    # The right counter (x 10…15, z 5…6) and its glass partition (x 10…11, z 2…4) become the heal counter.
+    heal, room = select(room, lambda t: 10 <= tile(t)[0] <= 15 and (
+        (5 <= tile(t)[1] <= 6 and top(t) > 0.5) or (2 <= tile(t)[1] <= 4 and 0.5 < top(t) < 23)))
+    # The two link counters slide LINK tiles east, and the back wall's door section (x 4…9) with them; plain wall
+    # (x 2…3) fills where it was.
+    links_model, room = select(room, lambda t: 1 <= tile(t)[0] <= 10 and 2 <= tile(t)[1] <= 6 and -1.5 < top(t) < 20)
+    links_props, props = select(props, lambda t: 1 <= tile(t)[0] <= 10 and tile(t)[1] <= 7)
+    tall, room = select(room, lambda t: top(t) > 20)
+    back, rest = slab(tall, 2, -1e9, edge(3)), slab(tall, 2, edge(3), 1e9)
+    wall = slab(back, 0, -1e9, edge(4)) + slab(back, 0, edge(10) + LINK * 16, 1e9)
+    wall += shift(slab(back, 0, edge(4), edge(10)), dx=LINK * 16)
+    wall += shift(slab(back, 0, edge(2), edge(4)), dx=32) + shift(slab(back, 0, edge(2), edge(3)), dx=64)
+    room = room + rest + wall + props + shift(links_model + links_props, dx=LINK * 16)
+    # Three more plain columns (copies of column 13) before the right wall.
+    room = insert(room, 0, edge(14), edge(13), edge(14), 3)
+    # The original escalator's leftovers lie outside the walls; wall tops that reached past them are cut at the edge.
+    room = [(k, [t for t in tris if 0 <= tile(t)[0] <= 19]) for k, tris in room]
+    room = slab(slab(room, 0, edge(0), edge(20)), 2, edge(0), 1e9)
+    # The floor emblem moves to the plaza's centre; row 11 goes, so the counters show from the entrance.
+    emblem = [(k, tris) for k, tris in room if "pc_wifi_mark" in str(k)]
+    room = [(k, [] if "pc_wifi_mark" in str(k) else tris) for k, tris in room]
+    room = slab(room, 2, -1e9, edge(11)) + shift(slab(room, 2, edge(12), 1e9), dz=-16)
+    extra = shift(heal, dx=LINK * 16) + shift(emblem, dx=24, dz=-16)
+    return room + extra + side_rooms(art, manifest, light, scenes, texture_files)
+
+
+def side_rooms(art, manifest, light, scenes, texture_files):
+    """The Frontier and Mart walls and the props from the other HGSS rooms, in room units."""
+    tex = {room: load_textures(art / manifest["rooms"][room]["propTexture"])
+           for room in ("communication", "poke-mart", "battle-tower", "pokemon-center")}
+
+    def prop(name, room, x, z, y=0):
+        path, = (art / p["model"] for p in manifest["props"].values() if p["model"].endswith(f"-{name}.nsbmd"))
+        return shift(convert_model(path, (0, 0, 0), (1, 1, 1), light, tex[room], scenes, texture_files), dx=x, dz=z, dy=y)
+
+    # The Mart's side counter: a one-tile strip with a foot turning west at its south end (Mart room x 1…4, z 3…8),
+    # its north 1.5 tiles cut; the cut faces north, away from the camera.
+    mart, _ = room_groups(art, manifest, "poke-mart", light, scenes, texture_files)
+    counter = [(k, [t for t in tris if 0.5 < top(t) < 16 and min(v[0][1] for v in t) > -0.5
+                    and 1 <= tile_of(centroid(t))[0] <= 4 and 3 <= tile_of(centroid(t))[1] <= 8]) for k, tris in mart]
+    counter = slab(counter, 2, -190, 1e9)
+    (west, _, _), _ = bbox(counter)
+    strip = -192 - west  # from the foot's west end to the strip's east edge
+
+    def side_counter(groups, strip_x, south):
+        (ax, _, _), (_, _, bz) = bbox(groups)
+        return shift(groups, strip_x - ax, south - bz)
+
+    # The TV and the PC side by side on the top-left corner's back wall (spec D9); the PC, made to sit on a counter,
+    # stands on the floor with its foot (3.3 up in the model) at the floor's −2.
+    return (prop("tv01", "battle-tower", edge(2), centre(3) + 2)
+            + prop("pc01", "communication", centre(3), edge(3) + 6, y=-5.3)
+            # Battle Frontier on the left wall: the BP clerks at x 1 behind the counter, the Tower statue below.
+            + slab(side_counter(counter, edge(3) - strip, edge(10)), 0, edge(1), 1e9)
+            + prop("bf_object01", "battle-tower", edge(3), centre(11) - 2)
+            # Poké Mart on the right wall: the drink cooler (the vending machine) on the counter's north end.
+            + prop("shelf_fs04", "poke-mart", edge(18), centre(7) - 2)
+            + slab(slab(side_counter(mirror(counter), edge(17), edge(11)), 0, -1e9, edge(19)), 2, edge(8), 1e9)
+            # The heal machines behind the nurse; the doormat on her axis; a chair where the old doorway was.
+            + prop("machine_pc02", "pokemon-center", centre(14), centre(3))
+            + prop("machine_pc03", "pokemon-center", centre(15), centre(3))
+            + prop("d_mat01", "poke-mart", centre(15), centre(11))
+            + prop("chair_pc01", "communication", centre(8), centre(11)))
+
+
+def link_doors(art, manifest, light, scenes, texture_files):
+    """The gate and door scenes (model origin at 0) and where each counter's pair stands, in Lounge units."""
+    tex = load_textures(art / manifest["rooms"][ROOM]["propTexture"])
+    model = lambda pid: convert_model(art / manifest["props"][str(pid)]["model"], (0, 0, 0), (1, 1, 1), light, tex,
+                                      scenes, texture_files)
+    placements = (art / f"rooms/{ROOM}/placements.bin").read_bytes()
+    spots = {GATE: [], DOOR: []}
+    for off in range(0, len(placements), 48):
+        model_id, *values = struct.unpack_from("<10i", placements, off)
+        if model_id in spots:
+            x, y, z = (v / FX for v in values[0:3])
+            spots[model_id].append([x + LINK * 16 + 256, y, z + 256])
+    # West to east: the trade counter, the battle counter.
+    gates, doors = sorted(spots[GATE]), sorted(spots[DOOR])
+    assert len(gates) == len(doors) == 2, (gates, doors)
+    return model(GATE), model(DOOR), {service: dict(gate=g, door=d)
+                                       for service, g, d in zip(("trade", "battle"), gates, doors)}
+
+
+def joint_track(path):
+    """The one object's per-frame rotation matrix (3×3, row vectors) or x translation and x scale of a BCA0 joint
+    animation (NNS G3D: JNT0 block, pivot-compressed rotations); only the shapes the two door animations use."""
+    d = path.read_bytes()
+    blk = struct.unpack_from("<I", d, 0x10)[0]
+    assert d[blk:blk + 4] == b"JNT0"
+    dic = blk + 8
+    data = dic + struct.unpack_from("<H", d, dic + 6)[0]
+    a = blk + struct.unpack_from("<I", d, data + 4)[0]
+    frames, objects = struct.unpack_from("<HH", d, a + 4)
+    assert objects == 1
+    p = a + struct.unpack_from("<H", d, a + 20)[0]
+    tag = struct.unpack_from("<H", d, p)[0]
+    p += 4
+
+    def track(fx16, read):
+        nonlocal p
+        info, offset = struct.unpack_from("<II", d, p)
+        p += 8
+        assert info >> 30 == 0, "one value a frame"
+        return [read(a + offset, k) for k in range(frames)]
+
+    out = dict(frames=frames)
+    if not tag & 6:  # translation: x as a track, y and z constant
+        assert not tag >> 3 & 1 and tag >> 4 & 1 and tag >> 5 & 1
+        out["tx"] = track(0, lambda base, k: struct.unpack_from("<i", d, base + 4 * k)[0] / FX)
+        p += 8
+    if not tag & 0xC0:  # rotation as pivot-compressed matrices
+        pivot_table = a + struct.unpack_from("<I", d, a + 12)[0]
+
+        def matrix(base, k):
+            index = struct.unpack_from("<H", d, base + 2 * k)[0] & 0x7FFF
+            info, ca, cb = struct.unpack_from("<Hhh", d, pivot_table + 6 * index)
+            row, col = divmod(info & 15, 3)
+            m = [[0.0] * 3 for _ in range(3)]
+            m[row][col] = -1.0 if info >> 4 & 1 else 1.0
+            values = [ca / FX, cb / FX, (-1 if info >> 5 & 1 else 1) * cb / FX, (-1 if info >> 6 & 1 else 1) * ca / FX]
+            cells = [(i, j) for i in range(3) if i != row for j in range(3) if j != col]
+            for (i, j), v in zip(cells, values):
+                m[i][j] = v
+            return m
+        out["rotation"] = track(0, matrix)
+    if not tag & 0x600:  # scale: x as a track (value pairs), y and z constant
+        assert not tag >> 11 & 1 and tag >> 12 & 1 and tag >> 13 & 1
+        out["sx"] = track(0, lambda base, k: struct.unpack_from("<i", d, base + 8 * k)[0] / FX)
+    return out
+
+
+def check_door_animations(art, manifest):
+    """The app poses the doors itself (LoungeEscort); this checks its numbers against the original animations:
+    the gate turns 10° a frame about its origin to 90°, its far end swinging north (the staff side); the door slides
+    1 a frame in x to 9 while its x scale falls 1 → 0.1. The close animations run the same frames backwards."""
+    gate_open, gate_close = (joint_track(art / a) for a in manifest["props"][str(GATE)]["animations"])
+    door_open, door_close = (joint_track(art / a) for a in manifest["props"][str(DOOR)]["animations"])
+    for anim in (gate_open, gate_close, door_open, door_close):
+        assert anim["frames"] == 10
+    # A row vector (1, 0, 0) turns to (m00, m01, m02): north is −z.
+    angles = [math.degrees(math.atan2(-m[0][2], m[0][0])) for m in gate_open["rotation"]]
+    assert all(abs(angle - 10 * k) < 0.6 for k, angle in enumerate(angles)), angles
+    assert all(abs(m[1][1] - 1) < 1e-3 for m in gate_open["rotation"])  # about the y axis only
+    assert gate_close["rotation"] == gate_open["rotation"][::-1]
+    assert door_open["tx"] == [float(k) for k in range(10)], door_open["tx"]
+    assert [round(v, 2) for v in door_open["sx"]] == [round(1 - k / 10, 2) for k in range(10)], door_open["sx"]
+    assert door_close["tx"] == door_open["tx"][::-1] and door_close["sx"] == door_open["sx"][::-1]
+
+
+def check_layout(groups):
+    """Every open tile has floor under its centre and nothing standing on it; every room tile under a counter top,
+    prop or wall is closed. Returns the walk distances from the mat for the record."""
+    blocked = []
+    for z, row in enumerate(LAYOUT_ROWS):
+        for x, cell in enumerate(row):
+            if cell == "#":
+                continue
+            heights = [surface_height(groups, centre(x) + dx, centre(z) + dz) for dx in (-4, 4) for dz in (-4, 4)]
+            if any(h is None or h > 1.5 for h in heights):
+                blocked.append(((x, z), heights))
+    assert not blocked, f"open tiles with something on them: {blocked}"
+
+
+def walk_steps(start, goals):
+    """Breadth-first steps from start to each goal over LAYOUT_ROWS' open tiles."""
+    seen, todo, steps = {start: 0}, [start], {}
+    while todo:
+        x, z = todo.pop(0)
+        for nx, nz in ((x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)):
+            if (nx, nz) not in seen and 0 <= nz < len(LAYOUT_ROWS) and 0 <= nx < len(LAYOUT_ROWS[nz]) \
+                    and LAYOUT_ROWS[nz][nx] == ".":
+                seen[(nx, nz)] = seen[(x, z)] + 1
+                todo.append((nx, nz))
+    for name, goal in goals.items():
+        assert goal in seen, f"{name} stand {goal} is not reachable from the mat"
+        steps[name] = seen[goal]
+    return steps
+
+
+# The stands the app uses (LoungeSpot.all), to record each walk from the mat.
+STANDS = {"nurse": (15, 6), "pc": (3, 4), "trade": (7, 6), "battle": (11, 6), "tv": (2, 4), "bpItems": (3, 6),
+          "bpMachines": (3, 8), "shop": (16, 9), "drinks": (16, 7)}
+MAT = (15, 11)
 
 
 def main():
@@ -731,60 +752,29 @@ def main():
     scenes.mkdir(parents=True, exist_ok=True)
     for old in scenes.glob("lounge-*"):
         old.unlink()
-    # Every actor sheet ships: the D32 bystanders are the Lounge's guests, BFSW2 the Tower lobby's BP clerks.
+    # Every actor sheet ships: the D32 bystanders are the Lounge's guests, BFSW2 the BP clerks.
     for role, actor in manifest["actors"].items():
         (scenes / f"lounge-actor-{role}.png").write_bytes((args.art / actor["sheet"]).read_bytes())
     texture_files = set()
-    layout = dict(source="scripts/convert-hgss-lounge-scenes.py", tileSize=16, floors={})
-    for floor, rooms in FLOORS.items():
+    check_door_animations(args.art, manifest)
+    groups = build_room(args.art, manifest, light, scenes, texture_files)
+    check_layout(groups)
+    assert LAYOUT_ROWS[MAT[1]][MAT[0]] == "M"
+    print("steps from the mat:", walk_steps(MAT, STANDS))
+    meshes, materials = [], {}
+    append_meshes(meshes, materials, groups, (256, 0, 256))
+    write_scene(scenes, "1F", meshes, materials)
+    gate, door, doors = link_doors(args.art, manifest, light, scenes, texture_files)
+    for name, part in (("gate", gate), ("door", door)):
         meshes, materials = [], {}
-        walk, stairs, mats, placed = set(), set(), set(), []
-        heights = {}
-        for room in rooms:
-            gx, gz, _, seed = ROOMS[room]
-            placed.append(dict(room=room, x=gx, z=gz))
-            tiles = terrain_tiles((args.art / f"rooms/{room}/terrain.bin").read_bytes())
-            inside, steps, exits = walkable_tiles(tiles, seed, STAFF_TILES.get(room, set()))
-            assert exits == {t for t, value in tiles.items() if value & 0xFF == EXIT}
-            opened = {(col, z) for r, col, first, last, _ in OPENINGS if r == room for z in range(first, last + 1)}
-            opened |= OPENED_TILES.get(room, set())
-            walk |= {(x + gx, z + gz) for x, z in inside | opened}
-            stairs |= {(x + gx, z + gz) for x, z in steps}
-            mats |= {(x + gx, z + gz) for x, z in exits}
-            # Room units have the block centre at the origin; the floor's tile (x, z) starts at (16x, 16z).
-            shift = (gx * 16 + 256, 0, gz * 16 + 256)
-            model, props = room_groups(args.art, manifest, room, light, scenes, texture_files)
-            shaped = shape_room(room, model, props)
-            # The player stands on the BDHC plates, as in the original; the mesh lifts decals such as the Center's
-            # Poké Ball emblem (+4 over its floor). The mesh only picks between overlapping plates (stair edges).
-            plates = bdhc_plates((args.art / f"rooms/{room}/heights.bin").read_bytes())
-            for x, z in inside | opened | steps | exits:
-                # The room model comes first in shaped; props (statues, benches) are not ground.
-                # The stair down is a prop over a hole in the room model, so it falls back to the props.
-                y = surface_height(shaped[:len(model)], x * 16 - 248, z * 16 - 248)
-                if y is None and (x, z) in steps:
-                    y = surface_height(shaped, x * 16 - 248, z * 16 - 248)
-                assert y is not None, f"no floor under {room} ({x}, {z})"
-                ys = plate_heights(plates, x * 16 - 248, z * 16 - 248)
-                heights[(x + gx, z + gz)] = round(min(ys, key=lambda h: abs(h - y)) if ys else y, 2) + 0.0  # + 0.0 drops BDHC's -0
-            append_meshes(meshes, materials, shaped, shift)
-        if floor == "1F":
-            model, props = room_groups(args.art, manifest, "pokeathlon-dome", light, scenes, texture_files)
-            screen, = {key for key, _ in model + props if "p_room_movei2" in str(key)}
-            kanto = kanto_screen(args.art, manifest, screen, scenes, texture_files)
-            dome = [(kanto if key == screen else key, tris) for key, tris in model + props]
-            for (dx, dz), (bx, bz) in BOOTHS:
-                groups = booth_groups(dome, dx, dz)
-                append_meshes(meshes, materials, groups, (256 + 16 * (bx - dx), 0, 256 + 16 * (bz - dz)))
-                walk -= {(bx + i, bz + j) for i in range(BOOTH_SIZE[0]) for j in range(BOOTH_SIZE[1])}
-                xs = [v[0][0] for key, tris in groups if "movei" in str(key) for tri in tris for v in tri]
-                walk -= {(bx + i, bz - 1) for i in range(BOOTH_SIZE[0]) if min(xs) <= (dx + i) * 16 - 248 <= max(xs)}
-        # Ground height per tile in world units; the player's feet follow it.
-        rows, ground = grid(walk, stairs, heights, mats)
-        layout["floors"][floor] = dict(rooms=placed, rows=rows, heights=ground)
-        write_scene(scenes, floor, meshes, materials)
+        append_meshes(meshes, materials, part, (0, 0, 0))
+        write_scene(scenes, name, meshes, materials)
     exit_arrow(args.art / manifest["exitArrow"]["model"], scenes)
     shadow(args.art / manifest["shadow"]["model"], scenes)
+    # The link room's floor is one flat BDHC plate at 0, so every tile stands at 0.
+    rows = list(LAYOUT_ROWS)
+    layout = dict(source="scripts/convert-hgss-lounge-scenes.py", tileSize=16,
+                  floors={"1F": dict(rows=rows, heights=[[0] * len(row) for row in rows])}, doors=doors)
     (scenes / "lounge-layout.json").write_text(json.dumps(layout, indent=1) + "\n")
 
 

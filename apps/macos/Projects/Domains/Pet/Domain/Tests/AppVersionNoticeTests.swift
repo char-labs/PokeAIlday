@@ -65,4 +65,14 @@ struct AppVersionNoticeTests {
         #expect(AppVersionNotice.notes(for: "0.2.14")?.isEmpty == false)
         #expect(AppVersionNotice.notes(for: "9.9.9") == nil)
     }
+
+    /// The Lounge TV (docs/specs/2026-12-01-lounge-interactions-and-news.md): the newest news no later than the
+    /// running version, told without numbers.
+    @Test func theTVShowsTheNewestNewsUpToTheRunningVersion() throws {
+        let news = try #require(AppVersionNotice.news(upTo: "0.3.0"))
+        #expect(news.count >= 3)
+        #expect(AppVersionNotice.news(upTo: "0.3.1") == news)
+        #expect(AppVersionNotice.news(upTo: "0.2.14") == nil)
+        #expect(news.allSatisfy { $0.rangeOfCharacter(from: .decimalDigits) == nil })
+    }
 }

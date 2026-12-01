@@ -4,6 +4,7 @@ Status: Implementing
 Owner: char-yb
 Approval: 2026-12-01 사용자 요청("여기 음료수 사는 정책과 아이템 구매들도 넣어줘. 원작 하트골드를 그대로 재현해."), 같은 날 질문 답("선반도 자판기로", "자판기 음료 구매")
 Current contract: [macOS 조작](../guides/macos-controls.md#라운지)
+Superseded in part: 자판기는 숍 카운터 위쪽 끝의 하나뿐이고 오른쪽을 보고 말을 건다([라운지 한 방](2026-12-01-lounge-one-room.md)). 판매 규칙은 그대로다.
 Related: [라운지 프런티어 로비·프렌들리숍 보강](2026-11-30-lounge-frontier-mart-additions.md)
 
 ## Change and acceptance

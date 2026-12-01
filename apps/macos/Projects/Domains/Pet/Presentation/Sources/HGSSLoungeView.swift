@@ -2,8 +2,9 @@ import AppKit
 import PetDomain
 import SwiftUI
 
-/// The Lounge field (docs/specs/2026-11-30-lounge-v1.md): walk the three 1F facilities and B1F with the arrow keys
-/// or the mouse, and use the staff and PCs. Services open the existing screens; the walker keeps the place for the return.
+/// The Lounge field (docs/specs/2026-12-01-lounge-one-room.md): walk the one room with the arrow keys or the mouse,
+/// and use the staff, the PC, the TV and the vending machine; the link counters walk you in first. Services open the
+/// existing screens; the walker keeps the place for the return.
 struct HGSSLoungeView: View {
     @Binding var walker: LoungeWalker
     /// `lounge-actor-hero` or `lounge-actor-heroine`, from the Trainer Card.
@@ -17,6 +18,9 @@ struct HGSSLoungeView: View {
     let onUse: (LoungeService) -> Void
     /// Left through a doormat that leads out of the Lounge; the field is black by now.
     let onLeave: () -> Void
+    /// The first visit's note is still owed on this Mac; `onIntroShown` records it once it shows.
+    var introPending = false
+    var onIntroShown: () -> Void = {}
 
     @Environment(\.hgssAssetBundle) private var bundle
     @State private var renderer: HGSSLoungeRenderer?
@@ -47,6 +51,7 @@ struct HGSSLoungeView: View {
         .onAppear {
             if renderer == nil { renderer = HGSSLoungeRenderer(bundle: bundle) }
             redraw()
+            showIntroIfDue()
         }
         // Restarts whenever frames are needed again and stops with the view, so an idle arrow never ticks offscreen.
         .task(id: needsFrames) { if needsFrames { await tick() } }
@@ -58,6 +63,8 @@ struct HGSSLoungeView: View {
     private func redraw() { frame = renderer?.render(walker, sheet: playerSheet) ?? frame }
 
     private func handle(_ key: GameKey) -> Bool {
+        // The escort takes no input, Esc included (docs/specs/2026-12-01-lounge-one-room.md).
+        if walker.escort != nil { return true }
         if dialogue != nil { return handleDialogue(key) }
         guard let layout = renderer?.layout else { return false }
         if let facing = LoungeFacing(key) {
@@ -65,8 +72,7 @@ struct HGSSLoungeView: View {
             afterInput()
             return true
         }
-        // Space is the run key, as HGSS's B: it talks to nobody; Enter does.
-        if key == .confirm, GameKeyboardRouter.shared.keyCode == 49 { return true }
+        // Space talks as Enter does, and held with an arrow it runs (docs/specs/2026-12-01-lounge-interactions-and-news.md).
         if key == .confirm {
             if !walker.isWalking, let spot = walker.facingSpot { use(spot) }
             return true
@@ -86,7 +92,9 @@ struct HGSSLoungeView: View {
     private func afterInput() { redraw() }
 
     /// A conversation stops the field, the guides included, as the original's scripts lock every field object.
-    private var needsFrames: Bool { dialogue == nil && (renderer.map { walker.needsFrames(layout: $0.layout) } ?? false) }
+    private var needsFrames: Bool {
+        dialogue == nil && (renderer.map { walker.needsFrames(layout: $0.layout) } ?? false)
+    }
 
     private func tick() async {
         // Frames follow the clock, so a late wake-up catches up instead of slowing the walk.
@@ -101,14 +109,22 @@ struct HGSSLoungeView: View {
                 if let event = walker.advance(layout: layout, held: isHeld, running: isRunHeld) { handle(event) }
             }
             if walker.look != look { redraw() }
+            showIntroIfDue()
         }
+    }
+
+    /// Once the entry fade is over, the first visit's note shows in the message box.
+    private func showIntroIfDue() {
+        guard introPending, dialogue == nil, !walker.isWarping else { return }
+        dialogue = LoungeDialogue(pages: LoungeIntro.pages)
+        onIntroShown()
     }
 
     private func handle(_ event: LoungeWalker.Event) {
         switch event {
         case .use(let spot): use(spot)
-        case .changedFloor: break
         case .left: onLeave()
+        case .enteredLink(let service): onUse(service)
         }
     }
 
@@ -144,16 +160,16 @@ struct HGSSLoungeView: View {
             dialogue = vendingMenu()
         case .pc:
             dialogue = LoungeDialogue(pages: [L10n.t("{name|은/는} PC의 전원을 켰다!", ["name": playerName])], then: .open(.pc))
-        case .trade:
-            dialogue = LoungeDialogue(pages: [L10n.t("근처 트레이너와\n포켓몬을 교환할 수 있습니다.")], then: .open(.trade))
-        case .battle:
-            dialogue = LoungeDialogue(pages: [L10n.t("근처 트레이너와\n배틀할 수 있습니다.")], then: .open(.battle))
+        case .tv:
+            // Before any news, the original's line (std_tv, msg_0733_00033).
+            dialogue = LoungeDialogue(pages: AppVersionNotice.news(upTo: HGSSVersionNoticeView.currentVersion) ?? [L10n.t("TV가 있다…")])
+        case .trade, .battle:
+            // Then the escort through the counter gate and door (spec D3, docs/specs/2026-12-01-lounge-one-room.md).
+            dialogue = LoungeDialogue(pages: [L10n.t("이쪽으로 들어오세요.")], then: .escort(spot))
         case .exchange(let counter):
             // msg_0100_D32_00021, the greeting of both exchange clerks (scr_seq_D32_022 / 024).
             let greeting = L10n.t("교환 서비스 코너입니다.\n모으신 BP를 상품과 교환해 드립니다.")
             dialogue = LoungeDialogue(pages: [greeting], then: .open(.exchange(counter)))
-        case .reception(let reception):
-            dialogue = LoungeDialogue(pages: reception.pages)
         }
     }
 
@@ -187,6 +203,7 @@ struct HGSSLoungeView: View {
         dialogue = nil
         if current.then == .vending { dialogue = vendingMenu() }
         if case .open(let service) = current.then { onUse(service) }
+        if case .escort(let spot) = current.then { walker.startEscort(spot); redraw() }
     }
 
     // MARK: Vending machine (HGSS scr_seq_0794_T07R0106 script 3)
@@ -322,8 +339,8 @@ struct HGSSLoungeView: View {
 
 /// Pages of one conversation; the last may ask YES/NO and carry the heal gauge.
 struct LoungeDialogue: Equatable {
-    /// `vending` opens the vending machine's menu again.
-    enum Then: Equatable { case close, heal, open(LoungeService), vending }
+    /// `vending` opens the vending machine's menu again; `escort` walks the player in through a link counter.
+    enum Then: Equatable { case close, heal, open(LoungeService), vending, escort(LoungeSpot) }
     var pages: [String]
     var page = 0
     var asks = false

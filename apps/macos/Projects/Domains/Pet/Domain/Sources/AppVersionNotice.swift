@@ -37,6 +37,28 @@ public enum AppVersionNotice {
         version.split(separator: ".").map { Int($0) ?? 0 }
     }
 
+    /// The Lounge TV's news (docs/specs/2026-12-01-lounge-interactions-and-news.md): the newest entry no later than
+    /// `current`, nil before the first.
+    public static func news(upTo current: String) -> [String]? {
+        newsByVersion.filter { !isVersion($0.key, newerThan: current) }
+            .max { isVersion($1.key, newerThan: $0.key) }?.value
+    }
+
+    /// What changed in each version, told as Pokémon-world news: no numbers, no app words. Add one with the notes
+    /// when bumping `MARKETING_VERSION`.
+    static var newsByVersion: [String: [String]] {
+        [
+            "0.3.0": [
+                L10n.t("포켓몬 뉴스 속보를\n전해 드리겠습니다!"),
+                L10n.t("가까운 곳의 트레이너끼리\n배틀을 겨룰 수 있게 되었다고 합니다."),
+                L10n.t("체육관 관장에게 도전하기 전에\n한 번 더 마음을 다잡게 되었다고 합니다."),
+                L10n.t("진화한 포켓몬은 새 기술을\n곧바로 익힐 수 있게 되었다고 합니다."),
+                L10n.t("가방 속 도구들도 한층\n선명해졌다고 합니다."),
+                L10n.t("이상, 포켓몬 뉴스였습니다!"),
+            ],
+        ]
+    }
+
     /// Localized notes per released version. Add an entry when bumping `MARKETING_VERSION`.
     public static func notes(for version: String) -> [String]? {
         switch version {

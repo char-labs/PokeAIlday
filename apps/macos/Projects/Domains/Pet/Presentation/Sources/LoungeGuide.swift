@@ -7,6 +7,11 @@ enum LoungeGuide: CaseIterable {
     case frontierSash, frontierBP
     case tradeEvolve, tradeAlert
     case battleFlat, battleRecord
+    /// The TV and PC corner's two residents (docs/specs/2026-12-01-lounge-one-room.md D9).
+    case tvWatcher, pcHelper
+
+    /// The eleven who take turns visiting, four at a time (spec D6).
+    static let guests: [LoungeGuide] = allCases.filter { ![.tvWatcher, .pcHelper].contains($0) }
 
     var pages: [String] {
         switch self {
@@ -38,13 +43,13 @@ enum LoungeGuide: CaseIterable {
             ]
         case .frontierSash:
             [
-                L10n.t("친구랑 대전해서 딴 BP로\n왼쪽 창구에서 기합의띠를 바꿨거든."),
+                L10n.t("친구랑 대전해서 딴 BP로\n위쪽 BP 창구에서 기합의띠를 바꿨거든."),
                 L10n.t("피카츄한테 매어 줬지. 체력이 가득할 때\n큰 기술을 맞고도 HP가 1 남은 거야!"),
                 L10n.t("그 한 번을 버틴 덕에\n마지막 전광석화로 이겼다니까!"),
             ]
         case .frontierBP:
             [
-                L10n.t("BP가 어디서 나오냐고?\n지하 통신층에서 친구랑 붙어 보라고."),
+                L10n.t("BP가 어디서 나오냐고?\n안쪽 통신 카운터에서 친구랑 붙어 보라고."),
                 L10n.t("이기기만 하면 BP가 들어오지.\n난 아직 한 번도 못 받았지만 말이야!"),
             ]
         case .tradeEvolve:
@@ -70,6 +75,35 @@ enum LoungeGuide: CaseIterable {
                 L10n.t("친구랑 붙은 대전 결과는\n트레이너 카드 뒷면에 남는다고."),
                 L10n.t("몇 번 이겼냐고? 그건 비밀이야.\n카드를 뒤집어 보면 들키겠지만!"),
             ]
+        case .tvWatcher:
+            [
+                L10n.t("TV에서 포켓몬 뉴스를 하고 있어!"),
+                L10n.t("새로 바뀐 게 생기면\n여기서 제일 먼저 알려 준대!"),
+            ]
+        case .pcHelper:
+            [
+                L10n.t("포켓몬을 맡기거나 찾을 때는\n여기 PC를 쓰면 된다네."),
+                L10n.t("그래서 나는 늘 이 옆에 서 있지.\n헤매는 트레이너가 많거든!"),
+            ]
+        }
+    }
+
+    /// An HGSS bystander from the Frontier plaza (D32) export.
+    var sheet: String {
+        switch self {
+        case .centerStroll: "lounge-actor-gsmiddleman1"
+        case .centerLead: "lounge-actor-gswoman1"
+        case .centerBox: "lounge-actor-gsoldman1"
+        case .martSleep: "lounge-actor-gsboy1"
+        case .martHeartScale: "lounge-actor-gsoldwoman1"
+        case .frontierSash: "lounge-actor-cowgirl"
+        case .frontierBP: "lounge-actor-gsfighter"
+        case .tradeEvolve: "lounge-actor-picnicgirl-2"
+        case .tradeAlert: "lounge-actor-gsman2"
+        case .battleFlat: "lounge-actor-gsman3"
+        case .battleRecord: "lounge-actor-gsbigman"
+        case .tvWatcher: "lounge-actor-gsbabyboy1"
+        case .pcHelper: "lounge-actor-gsgentleman"
         }
     }
 }
@@ -85,21 +119,28 @@ struct LoungeWanderer: Equatable {
     /// xRange and yRange 1, the commonest among HGSS walkers (73 of 177 events), the Center guests' included.
     static let range = 1
 
-    /// Start tiles are the app's, each with no counter stand, stair, doormat, passage between rooms or other guest within
-    /// range. The sheets are HGSS bystanders from the Frontier plaza (D32) export.
-    static let all = [
-        LoungeWanderer(guide: .centerStroll, floor: .first, home: .init(x: 36, z: 13), sheet: "lounge-actor-gsmiddleman1"),
-        LoungeWanderer(guide: .centerLead, floor: .first, home: .init(x: 41, z: 17), sheet: "lounge-actor-gswoman1"),
-        LoungeWanderer(guide: .centerBox, floor: .first, home: .init(x: 36, z: 17), sheet: "lounge-actor-gsoldman1"),
-        LoungeWanderer(guide: .martSleep, floor: .first, home: .init(x: 58, z: 14), sheet: "lounge-actor-gsboy1"),
-        LoungeWanderer(guide: .martHeartScale, floor: .first, home: .init(x: 58, z: 9), sheet: "lounge-actor-gsoldwoman1"),
-        LoungeWanderer(guide: .frontierSash, floor: .first, home: .init(x: 16, z: 10), sheet: "lounge-actor-cowgirl"),
-        LoungeWanderer(guide: .frontierBP, floor: .first, home: .init(x: 7, z: 11), sheet: "lounge-actor-gsfighter"),
-        LoungeWanderer(guide: .tradeEvolve, floor: .basement, home: .init(x: 6, z: 8), sheet: "lounge-actor-picnicgirl-2"),
-        LoungeWanderer(guide: .tradeAlert, floor: .basement, home: .init(x: 6, z: 11), sheet: "lounge-actor-gsman2"),
-        LoungeWanderer(guide: .battleFlat, floor: .basement, home: .init(x: 11, z: 8), sheet: "lounge-actor-gsman3"),
-        LoungeWanderer(guide: .battleRecord, floor: .basement, home: .init(x: 10, z: 11), sheet: "lounge-actor-gsbigman"),
-    ]
+    /// The guests' start tiles in the plaza (docs/specs/2026-12-01-lounge-one-room.md D6): no counter stand, doormat,
+    /// escort tile or other guest within range.
+    static let slots: [LoungeTile] = [.init(x: 5, z: 7), .init(x: 6, z: 10), .init(x: 9, z: 9), .init(x: 13, z: 8)]
+
+    /// One visit's guests: four guides from `round` × 4 on, wrapping round the eleven, in the slots' order.
+    static func visitors(round: Int) -> [LoungeWanderer] {
+        let guides = LoungeGuide.guests
+        return slots.indices.map { index in
+            let guide = guides[((round * slots.count + index) % guides.count + guides.count) % guides.count]
+            return LoungeWanderer(guide: guide, floor: .first, home: slots[index], sheet: guide.sheet)
+        }
+    }
+
+    /// The corner's residents, there every visit and standing still (spec D9): the boy before the TV's left tile
+    /// watching it, the gentleman beside the PC facing the room.
+    static let residents: [LoungeWanderer] = [(LoungeGuide.tvWatcher, LoungeTile(x: 1, z: 4), LoungeFacing.up),
+                                              (.pcHelper, .init(x: 4, z: 3), .down)].map { guide, home, facing in
+        var resident = LoungeWanderer(guide: guide, floor: .first, home: home, sheet: guide.sheet)
+        resident.facing = facing
+        resident.wanders = false
+        return resident
+    }
 
     let guide: LoungeGuide
     let floor: LoungeFloor
@@ -109,6 +150,8 @@ struct LoungeWanderer: Equatable {
     /// A turn starts the walking cycle again (ov01_021F79DC).
     var facing = LoungeFacing.down { didSet { if facing != oldValue { cycle = 0 } } }
     var wait = 0
+    /// False for a resident, who only turns to whoever talks to it.
+    private(set) var wanders = true
     private(set) var stepFrom: LoungeTile?
     private(set) var stepFrame = 0
     /// The original's 16-frame walking cycle in its 4-frame pictures, 0...3; a step moves it two (ov01_021F79DC).
@@ -154,7 +197,7 @@ struct LoungeWanderer: Equatable {
             wait = Self.waits[Self.roll(&random) % Self.waits.count]
             return
         }
-        guard !holds else { return }
+        guard !holds, wanders else { return }
         wait -= 1
         guard wait <= 0 else { return }
         facing = LoungeFacing.allCases[Self.roll(&random) % LoungeFacing.allCases.count]

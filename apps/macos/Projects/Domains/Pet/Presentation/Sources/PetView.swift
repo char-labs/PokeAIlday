@@ -95,6 +95,9 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @AppStorage(PetDisplayPreferences.showsNameKey) var showsPetName = true
     @AppStorage(PetDisplayPreferences.showsExperienceKey) var showsPetExperience = true
     @AppStorage(AppVersionNotice.lastSeenVersionKey) var lastSeenAppVersion = ""
+    @AppStorage(LoungeIntro.seenKey) var loungeIntroSeen = false
+    /// Lounge visits so far, so each brings the next four guests (docs/specs/2026-12-01-lounge-one-room.md D6).
+    @AppStorage("lounge-guest-round") var loungeGuestRound = 0
     @State var versionNoticeLines: [String] = []
     @State var showsBattleInvitations = false
     @State var notificationLearningTarget: UUID?
@@ -414,7 +417,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
         menuCursor = PopoverDestination.menuOrder.firstIndex(of: target) ?? 0
         if target == .badges { badgeSelection = nil; badgeFocus = .badges }
-        if target == .lounge { loungeWalker = .entry }
+        if target == .lounge { loungeWalker = .entry(round: loungeGuestRound); loungeGuestRound += 1 }
         selectedRecoveryItem = nil
         showsPartySummary = false
         partyBackSelected = false
@@ -491,8 +494,10 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
     }
 
-    /// A Lounge counter's screen closed: back on the same tile, facing the same way.
+    /// A Lounge counter's screen closed: back on the same tile, facing the same way, or out through the link
+    /// counter's door after a trade or battle.
     func returnToLounge() {
+        loungeWalker.comeOut()
         communicationMode = .menu
         editsTrainer = false
         destination = .lounge

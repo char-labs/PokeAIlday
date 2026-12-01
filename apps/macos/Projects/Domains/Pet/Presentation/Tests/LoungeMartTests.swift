@@ -7,8 +7,8 @@ import Testing
 
 private final class LoungeMartResources: NSObject {}
 
-/// The Lounge Poké Mart (docs/specs/2026-11-30-lounge-frontier-mart-additions.md B): the clerk talks from the right
-/// and from below the counter, and the drink shelf (prop shelf_fs04) and the glass coolers are the HGSS vending machine
+/// The Lounge Poké Mart on the right wall (docs/specs/2026-12-01-lounge-one-room.md): the clerk talks across the
+/// counter, and the drink cooler (prop shelf_fs04) on the counter's north end is the HGSS vending machine
 /// (docs/specs/2026-12-01-lounge-vending-machine.md).
 @MainActor
 struct LoungeMartTests {
@@ -46,19 +46,19 @@ struct LoungeMartTests {
         return box.used
     }
 
-    /// In the field Space is the run key, as HGSS's B: it talks to nobody (spec 2026-11-30-lounge-running-shoes).
-    @Test func spaceDoesNotTalkInTheField() throws {
+    /// Space talks as Enter does; held with an arrow it still runs (spec 2026-12-01-lounge-interactions-and-news).
+    @Test func spaceTalksInTheField() throws {
         let clerk = try #require(LoungeSpot.all.first { $0.service == .shop })
-        #expect(try talk(from: .init(floor: .first, tile: clerk.stand, facing: clerk.facing), keyCode: 49).isEmpty)
+        #expect(try talk(from: .init(floor: .first, tile: clerk.stand, facing: clerk.facing), keyCode: 49) == [.shop])
     }
 
-    @Test func theClerkTalksFromTheRightAndFromBelowTheCounterAndIsDrawnOnce() throws {
+    @Test func theClerkTalksAcrossTheCounterAndIsDrawnOnce() throws {
         let layout = try layout()
         let clerk = LoungeSpot.all.filter { $0.service == .shop }
-        #expect(clerk.map(\.target) == [LoungeTile(x: 50, z: 10), LoungeTile(x: 50, z: 10)])
-        #expect(clerk.map(\.stand) == [LoungeTile(x: 52, z: 10), LoungeTile(x: 50, z: 12)])
-        #expect(clerk.map(\.facing) == [.left, .up])
-        #expect(!layout.isFloor(.first, LoungeTile(x: 50, z: 11))) // The counter between the clerk and the lower stand.
+        #expect(clerk.map(\.target) == [LoungeTile(x: 18, z: 9)])
+        #expect(clerk.map(\.stand) == [LoungeTile(x: 16, z: 9)])
+        #expect(clerk.map(\.facing) == [.right])
+        #expect(!layout.isFloor(.first, LoungeTile(x: 17, z: 9))) // The counter between them.
         #expect(clerk.compactMap(\.sheet) == ["lounge-actor-mart-clerk"])
         for spot in clerk {
             #expect(LoungeWalker(place: .init(floor: .first, tile: spot.stand, facing: spot.facing)).facingSpot == spot)
@@ -66,60 +66,23 @@ struct LoungeMartTests {
         }
     }
 
-    /// A click on the clerk walks to the stand with the shorter route: below the counter from the Center, the right
-    /// side from the back of the Mart.
-    @Test func clickingTheClerkWalksToTheNearerStand() throws {
-        let layout = try layout()
-        let clerk = LoungeSpot.all.filter { $0.service == .shop }
-        for (start, spot) in [(LoungePlace.entrance.tile, clerk[1]), (LoungeTile(x: 56, z: 9), clerk[0])] {
-            var walker = LoungeWalker(place: .init(floor: .first, tile: start, facing: .up))
-            walker.guides = []
-            #expect(walker.walk(to: spot.target, layout: layout) == nil)
-            #expect(settle(&walker, layout) == [.use(spot)])
-            #expect(walker.place == LoungePlace(floor: .first, tile: spot.stand, facing: spot.facing))
-        }
-    }
-
-    /// shelf_fs04 (prop 48, texture fs_s02 with the bottles) stands twice on the Mart's back wall at room tiles
-    /// (4–7, 2–3), global (52–55, 6–7); the player talks to its front row from (52–55, 8), facing up. The glass
-    /// coolers in the wall to its right, (56–59, 6), are talked to from (56–59, 7). Both are the vending machine.
-    @Test func theShelfAndTheGlassCoolersAreTheVendingMachine() throws {
+    /// shelf_fs04 (prop 48, texture fs_s02 with the bottles) stands on the Mart counter's north end, room tiles
+    /// (17–18, 7); the player talks to it from its west side (16, 7), facing right. It is the vending machine.
+    @Test func theCoolerIsTheVendingMachine() throws {
         let layout = try layout()
         let machine = LoungeSpot.all.filter { $0.service == .drinks }
-        #expect(machine.map(\.target) == (52...55).map { LoungeTile(x: $0, z: 7) } + (56...59).map { LoungeTile(x: $0, z: 6) })
-        #expect(machine.map(\.stand) == (52...55).map { LoungeTile(x: $0, z: 8) } + (56...59).map { LoungeTile(x: $0, z: 7) })
-        #expect(machine.allSatisfy { $0.facing == .up && $0.sheet == nil && !layout.isFloor(.first, $0.target) && layout.isFloor(.first, $0.stand) })
-        for spot in machine {
-            #expect(LoungeWalker(place: .init(floor: .first, tile: spot.stand, facing: .up)).facingSpot == spot)
-        }
+        #expect(machine.map(\.target) == [LoungeTile(x: 17, z: 7), LoungeTile(x: 18, z: 7)])
+        #expect(machine.allSatisfy { $0.stand == LoungeTile(x: 16, z: 7) && $0.facing == .right && $0.sheet == nil })
+        #expect(machine.allSatisfy { !layout.isFloor(.first, $0.target) && layout.isFloor(.first, $0.stand) })
+        #expect(LoungeWalker(place: .init(floor: .first, tile: .init(x: 16, z: 7), facing: .right)).facingSpot?.service == .drinks)
         // The machine sells in the field: no screen opens.
-        #expect(try talk(from: .init(floor: .first, tile: .init(x: 57, z: 7), facing: .up)).isEmpty)
-        // The rest of the Mart is as before: the clerk and the machine are its only spots.
-        #expect(LoungeSpot.all.filter { $0.floor == .first && $0.target.x >= 48 }.map(\.service)
-                == [.shop, .shop] + Array(repeating: LoungeService.drinks, count: 8))
+        #expect(try talk(from: .init(floor: .first, tile: .init(x: 16, z: 7), facing: .right)).isEmpty)
         let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
-        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 57, z: 7), facing: .up))
+        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 16, z: 7), facing: .right))
         walker.guides = []
-        try write(renderer.render(walker, sheet: "lounge-actor-hero"), "lounge-mart-glass-cooler")
-    }
-
-    /// A click on the cooler's front, as drawn, walks to the tile in front of it and talks once.
-    @Test func clickingTheCoolerWalksUpToItAndTalks() throws {
-        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
-        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 56, z: 12), facing: .up))
-        walker.guides = []
-        let target = LoungeTile(x: 54, z: 7)
-        let point = (0..<192).reversed().lazy.flatMap { y in (0..<256).lazy.map { CGPoint(x: $0, y: y) } }
-            .first { renderer.tile(at: $0, walker: walker) == target }
-        let hit = try #require(point)
-        let tile = try #require(renderer.tile(at: hit, walker: walker))
-        #expect(walker.walk(to: tile, layout: renderer.layout) == nil)
-        let spot = try #require(LoungeSpot.all.first { $0.target == target })
-        #expect(settle(&walker, renderer.layout) == [.use(spot)])
-        #expect(walker.place == LoungePlace(floor: .first, tile: .init(x: 54, z: 8), facing: .up))
         try write(renderer.render(walker, sheet: "lounge-actor-hero"), "lounge-mart-cooler")
-        try write(renderer.render(LoungeWalker(place: .init(floor: .first, tile: .init(x: 50, z: 12), facing: .up)),
-                                  sheet: "lounge-actor-hero"), "lounge-mart-clerk-below")
+        try write(renderer.render(LoungeWalker(place: .init(floor: .first, tile: .init(x: 16, z: 9), facing: .right)),
+                                  sheet: "lounge-actor-hero"), "lounge-mart-clerk")
     }
 
     /// HGSS scr_seq_0794_T07R0106 script 3 with the keyboard: the menu and the money window open on talking, a can
@@ -131,7 +94,7 @@ struct LoungeMartTests {
             try L10n.with(language) {
                 final class Box { var walker: LoungeWalker; var vended: [InventoryItem] = []; var used: [LoungeService] = []
                     var outcomes: [VendingOutcome] = [.dropped(bonus: .given), .notEnoughMoney]; init(_ w: LoungeWalker) { walker = w } }
-                let box = Box(LoungeWalker(place: .init(floor: .first, tile: .init(x: 57, z: 7), facing: .up)))
+                let box = Box(LoungeWalker(place: .init(floor: .first, tile: .init(x: 16, z: 7), facing: .right)))
                 box.walker.guides = []
                 let view = HGSSLoungeView(walker: Binding(get: { box.walker }, set: { box.walker = $0 }), playerSheet: "lounge-actor-hero",
                     playerName: "골드", healProgress: { 1 }, onHeal: { .healed }, money: { 1_234 },
@@ -173,34 +136,28 @@ struct LoungeMartTests {
                 try write(try snapshot(window), "lounge-vending-no-money-\(language.rawValue)")
                 try press(36)
                 #expect(try snapshot(window).tiffRepresentation == field.tiffRepresentation)
-                #expect(box.used.isEmpty && box.walker.place.tile == LoungeTile(x: 57, z: 7))
+                #expect(box.used.isEmpty && box.walker.place.tile == LoungeTile(x: 16, z: 7))
             }
         }
     }
 
-    /// A click on the glass coolers' or the shelf's body, not only on its foot on the floor, walks up and talks
-    /// (user report 2026-12-01: a click on the coolers from the middle of the Mart did nothing). The points are on the
-    /// drawn bodies, from (55, 12): the coolers' glass and the shelf's bottles.
-    @Test func clickingTheMachinesBodyWalksUpToItAndTalks() throws {
+    /// A click on the cooler's, the TV's or the PC's body, not only on its foot on the floor, walks up and talks (user report
+    /// 2026-12-01: a click on the coolers did nothing). From the plaza, the topmost point that maps to the object is
+    /// well above its floor tile, and clicking it walks to the stand and talks once.
+    @Test(arguments: [LoungeTile(x: 18, z: 7), LoungeTile(x: 2, z: 3), LoungeTile(x: 3, z: 3)])
+    func clickingTheMachinesBodyWalksUpToItAndTalks(_ target: LoungeTile) throws {
         let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
-        for (point, target) in [(CGPoint(x: 172, y: 6), LoungeTile(x: 58, z: 6)), (CGPoint(x: 90, y: 14), LoungeTile(x: 53, z: 7))] {
-            var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 55, z: 12), facing: .right))
-            walker.guides = []
-            let tile = try #require(renderer.tile(at: point, walker: walker), "\(point)")
-            #expect(tile == target)
-            #expect(walker.walk(to: tile, layout: renderer.layout) == nil)
-            let spot = try #require(LoungeSpot.all.first { $0.target == target })
-            #expect(settle(&walker, renderer.layout) == [.use(spot)])
-            #expect(walker.place == LoungePlace(floor: .first, tile: spot.stand, facing: .up))
-        }
-        // The body's click area rises three tiles; behind every such spot those tiles are wall, so no floor loses a click.
-        let layout = renderer.layout
-        for spot in LoungeSpot.all where spot.sheet == nil {
-            for back in 1...3 {
-                let tile = LoungeTile(x: spot.target.x, z: spot.target.z - back)
-                #expect(!layout.isFloor(spot.floor, tile) && !layout.isStairs(spot.floor, tile), "\(spot.service) \(tile)")
-            }
-        }
+        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 10, z: 7), facing: .up))
+        walker.guides = []
+        let hits = (0..<192).flatMap { y in (0..<256).map { CGPoint(x: $0, y: y) } }
+            .filter { renderer.tile(at: $0, walker: walker) == target }
+        let top = try #require(hits.min { $0.y < $1.y }), bottom = try #require(hits.max { $0.y < $1.y })
+        // A floor tile projects about 12 px tall here; the body adds to that.
+        #expect(bottom.y - top.y > 16, "\(target): \(top.y)…\(bottom.y)")
+        #expect(walker.walk(to: target, layout: renderer.layout) == nil)
+        let spot = try #require(LoungeSpot.all.first { $0.target == target })
+        #expect(settle(&walker, renderer.layout) == [.use(spot)])
+        #expect(walker.place == LoungePlace(floor: .first, tile: spot.stand, facing: spot.facing))
     }
 
     private func snapshot(_ window: NSWindow) throws -> NSImage {
