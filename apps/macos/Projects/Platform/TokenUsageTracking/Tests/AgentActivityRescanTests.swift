@@ -25,6 +25,31 @@ struct AgentActivityRescanTests {
 
     private func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) }
 
+    @Test func discoveryReadsResumedTranscriptsUnderALinkedRootAndSkipsHiddenOrLinkedChildren() throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appending(path: UUID().uuidString)
+        let root = base.appending(path: "projects")
+        let oldFolder = root.appending(path: "old")
+        let hidden = root.appending(path: ".hidden")
+        let outside = base.appending(path: "outside")
+        for folder in [oldFolder, hidden, outside] {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        defer { try? fm.removeItem(at: base) }
+        let link = base.appending(path: "linked-projects")
+        try fm.createSymbolicLink(at: link, withDestinationURL: root)
+        try fm.createSymbolicLink(at: root.appending(path: "external"), withDestinationURL: outside)
+        for folder in [hidden, outside] {
+            try write(prompt(at: 99), to: folder.appending(path: "ignored.jsonl"), modifiedAt: 99)
+        }
+        let resumed = oldFolder.appending(path: "resumed.jsonl")
+        try write(prompt(at: -10), to: resumed, modifiedAt: -10)
+        let reader = AgentActivityReader(provider: .claude, roots: [link], collectionStartedAt: start)
+        #expect(!reader.read(now: at(100)).isActive)
+        try write(prompt(at: 103), to: resumed, modifiedAt: 103)
+        #expect(reader.read(now: at(103)).isActive)
+    }
+
     @Test func aKnownTranscriptIsReadOnEveryPollButNewOnesWaitForTheFolderRescan() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

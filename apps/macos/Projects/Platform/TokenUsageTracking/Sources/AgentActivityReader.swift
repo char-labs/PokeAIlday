@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 public struct AgentActivityObservation: Sendable {
@@ -220,20 +221,54 @@ final class AgentActivityReader {
     }
 
     private func recentTranscripts(since cutoff: Date, orNamed names: Set<String> = []) -> [URL] {
-        let keys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey]
         var urls: [URL] = []
+        // An old transcript can be resumed without changing its parent directory's modification time.
+        // Inspect file timestamps on every discovery pass, but only build URLs for eligible transcripts.
+        var retainedNames = names
+        if provider == .codex {
+            for (url, session) in files where !session.turns.isEmpty {
+                retainedNames.insert(url.deletingPathExtension().lastPathComponent)
+            }
+        }
         for root in roots + workTranscriptRoots() {
-            guard let entries = FileManager.default.enumerator(at: root.followingRootLink, includingPropertiesForKeys: Array(keys),
-                options: [.skipsHiddenFiles]) else { continue }
-            for case let url as URL in entries where url.pathExtension == "jsonl" {
-                guard let values = try? url.resourceValues(forKeys: keys), values.isRegularFile == true,
-                      let modifiedAt = values.contentModificationDate,
-                      modifiedAt >= cutoff || names.contains(url.deletingPathExtension().lastPathComponent)
-                        || (provider == .codex && files[url]?.turns.isEmpty == false) else { continue }
-                urls.append(url)
+            Self.visitTranscripts(in: root.followingRootLink, since: cutoff, orNamed: retainedNames) { url, recent in
+                if recent || names.contains(url.deletingPathExtension().lastPathComponent)
+                    || (provider == .codex && files[url]?.turns.isEmpty == false) {
+                    urls.append(url)
+                }
             }
         }
         return urls
+    }
+
+    /// A physical walk returns the type, timestamp and Finder hidden flag together. Never follow nested symlinks.
+    private static func visitTranscripts(in root: URL, since cutoff: Date, orNamed names: Set<String>,
+                                         visit: (URL, Bool) -> Void) {
+        root.withUnsafeFileSystemRepresentation { path in
+            guard let path else { return }
+            var paths = [UnsafeMutablePointer(mutating: path), nil]
+            guard let tree = fts_open(&paths, FTS_PHYSICAL | FTS_NOCHDIR, nil) else { return }
+            defer { fts_close(tree) }
+            while let entry = fts_read(tree) {
+                let node = entry.pointee
+                guard node.fts_level > 0, node.fts_info == FTS_F || node.fts_info == FTS_D,
+                      let info = node.fts_statp else { continue }
+                let name = node.fts_path.advanced(by: Int(node.fts_pathlen) - Int(node.fts_namelen))
+                if name.pointee == 0x2E || info.pointee.st_flags & UInt32(UF_HIDDEN) != 0 {
+                    if node.fts_info == FTS_D { fts_set(tree, entry, FTS_SKIP) }
+                    continue
+                }
+                guard node.fts_info == FTS_F else { continue }
+                let stamp = info.pointee.st_mtimespec
+                let modified = Double(stamp.tv_sec) + Double(stamp.tv_nsec) / 1_000_000_000
+                let recent = modified >= cutoff.timeIntervalSince1970
+                guard recent || !names.isEmpty else { continue }
+                let filename = String(cString: name)
+                guard filename.hasSuffix(".jsonl"), filename.utf8.count > 6,
+                      recent || names.contains(String(filename.dropLast(6))) else { continue }
+                visit(URL(fileURLWithFileSystemRepresentation: node.fts_path, isDirectory: false, relativeTo: nil), recent)
+            }
+        }
     }
 
     private static func directories(in folder: URL) -> [URL] {
