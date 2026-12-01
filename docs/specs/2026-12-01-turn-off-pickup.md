@@ -22,7 +22,7 @@ Current contract: [특성 지원 현황](../domain/local-ability-support.md), [�
 
 ## Evidence and completion
 
-- Targeted checks and acceptance evidence: `BattleHeldItemTests.pickupFindsNothingAfterABattle`이 야생 승리와 포획을 난수 60개로 본다. 변경 전에 실패하는 것을 확인했다. 트레이너 승리는 따로 테스트하지 않았지만 줍는 함수가 없다.
+- Targeted checks and acceptance evidence: `BattleHeldItemTests.pickupFindsNothingAfterABattle`이 야생 승리·관장 승리·포획을 난수 60개로 보고, 저장 후 다시 열어도 지닌 도구와 픽업 특성이 그대로인지 본다. 야생 승리와 포획은 변경 전에 실패하는 것을 확인했다. 관장 승리와 저장 확인은 나중에 더해 변경 전 실패는 확인하지 않았다.
 - Verification scope/date and skipped checks: 2026-12-01 Xcode 27.2 `PetDomain` 전체 통과, 앱 Debug 빌드 성공. 화면 변경이 없어 앱 조작은 하지 않았다. `make macos-test`는 돌리지 않았다.
 - Current contracts/tests/ADR/QA updated with valid intent, constraints and limits: 위 현재 계약 두 문서.
 - Unresolved follow-ups and their active destination: 픽업 재개와 도구 추가는 이슈 #3.

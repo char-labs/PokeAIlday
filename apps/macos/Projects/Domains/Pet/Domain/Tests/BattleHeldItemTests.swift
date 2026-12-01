@@ -113,13 +113,17 @@ struct BattleHeldItemTests {
                 var meowth = try pet("Meowth", moves: [], holding: held)
                 meowth.ability = GameAbility(catalogVersion: "test", dexNumber: 52, slot: 1, abilityId: 53, identifier: "pickup", displayName: "픽업", supported: true)
                 meowth.moves = [.init(name: "Swift", power: 10_000, pp: 20, maxPP: 20, moveId: 129, type: "normal", damageClass: "special")]
-                for command in [.strike(slot: 0), .capture(ball: .masterBall)] as [GameCommand] {
+                for (command, gym) in [(.strike(slot: 0), false), (.strike(slot: 0), true), (.capture(ball: .masterBall), false)] as [(GameCommand, Bool)] {
                     var game = try game(meowth, against: try pet("Pidgey", moves: [splash], level: 10))
                     game.battle?.localRandomState = UInt64(seed)
+                    if gym { game.battle?.gym = GymChallenge(gymId: "boulder", remainingOpponents: [], opponentCount: 1) }
                     game.inventory.add(.masterBall)
                     game.performLocalCommand(command) { _ in }
                     try #require(game.battle == nil)
-                    #expect(game.pokemon[0].heldItem == held, "\(seed)")
+                    let saved = try reloaded(game)
+                    #expect(saved.pokemon[0].heldItem == held, "\(command) gym \(gym) holding \(held ?? "nothing") seed \(seed)")
+                    #expect(saved.pokemon[0].ability?.identifier == "pickup")
+                    #expect(saved.gymBadgeTier == (gym ? 1 : 0))
                 }
             }
         }
