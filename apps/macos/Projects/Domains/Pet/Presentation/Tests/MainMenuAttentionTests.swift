@@ -9,10 +9,11 @@ import Testing
 @MainActor
 struct MainMenuAttentionTests {
     @Test func settingsIsTheLastMenuItem() {
-        // Spec 2026-11-30-lounge-v1: seven buttons; the shop, PC and communication open inside the Lounge, so ⌘8/⌘9 open nothing.
-        #expect(PopoverDestination.menuOrder == [.party, .battle, .bag, .lounge, .badges, .trainerCard, .account])
+        // The Lounge is hidden for now (2026-12-01): the shop, PC and communication are menu entries again and close to it.
+        #expect(!PopoverDestination.showsLounge)
+        #expect(PopoverDestination.menuOrder == [.party, .battle, .bag, .store, .badges, .storage, .trainerCard, .trade, .account])
+        #expect(PopoverDestination.allCases.filter(\.isLoungeService).isEmpty)
         // The BP exchange (spec 2026-11-30-lounge-frontier-bp) opens from the Battle Frontier lobby clerk only.
-        #expect(PopoverDestination.allCases.filter(\.isLoungeService) == [.storage, .trade, .store, .exchange])
         #expect(!PopoverDestination.menuOrder.contains(.exchange))
     }
 

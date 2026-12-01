@@ -5,12 +5,18 @@ import SwiftUI
 enum PopoverDestination: String, CaseIterable, Identifiable {
     case party, battle, bag, lounge, badges, account, storage, trainerCard, trade, store, exchange
 
+    /// The Lounge is hidden from release builds until the owner opens it (2026-12-01 user decision): the menu keeps the
+    /// shop, PC and communication entries, and their screens close back to the menu. Set to `true` to bring it back.
+    static let showsLounge = false
+
     // Command-number shortcuts follow this menu order. The settings/account button is always the last menu item.
-    // The shop, PC and communication screens open from their counters in the Lounge (spec 2026-11-30-lounge-v1).
-    static let menuOrder: [PopoverDestination] = [.party, .battle, .bag, .lounge, .badges, .trainerCard, .account]
+    // With the Lounge, the shop, PC and communication screens open from its counters (spec 2026-11-30-lounge-v1).
+    static let menuOrder: [PopoverDestination] = showsLounge
+        ? [.party, .battle, .bag, .lounge, .badges, .trainerCard, .account]
+        : [.party, .battle, .bag, .store, .badges, .storage, .trainerCard, .trade, .account]
 
     /// Screens the Lounge staff and PCs open; closing one returns to the Lounge.
-    var isLoungeService: Bool { self == .store || self == .exchange || self == .storage || self == .trade }
+    var isLoungeService: Bool { Self.showsLounge && (self == .store || self == .exchange || self == .storage || self == .trade) }
 
     var id: Self { self }
     var title: String {
@@ -505,6 +511,12 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     /// A Lounge counter's screen closed: back on the same tile, facing the same way, or out through the link
     /// counter's door after a trade or battle.
     func returnToLounge() {
+        guard PopoverDestination.showsLounge else {
+            communicationMode = .menu
+            editsTrainer = false
+            openMainMenu()
+            return
+        }
         loungeWalker.comeOut()
         communicationMode = .menu
         editsTrainer = false
