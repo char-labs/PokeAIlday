@@ -142,14 +142,18 @@ struct DesktopPetLayout {
     }
 
     var evolutionAlertScale: CGFloat { mini ? 0.7 : 1 }
+    /// `PetView.evolutionAlert` at full size: 24 pt frame plus the outer 1 pt of its centred 2 pt outline.
+    static let evolutionBubbleHeight: CGFloat = 25
 
     /// The bubble's top and right edges. Keep enough room for the localized text on narrow sprites.
+    /// Its outline sits the "!" gap above the head (2026-12-01 request).
     func evolutionAnchor(columnTops: [CGPoint]) -> CGPoint {
         let pixels = columnTops.map(pointOnSurface)
         let head = pixels.map(\.y).min() ?? (spriteCenterY - canvas.height / 2)
         let right = pixels.last?.x ?? (surface.width + canvas.width) / 2
+        let gap = mini ? 9 : HGSSFieldExclamation.gap
         return CGPoint(x: min(surface.width - 6, max(64 * evolutionAlertScale, right + 12 * evolutionAlertScale)),
-                       y: max(6, (head - 28 * evolutionAlertScale).rounded(.down)))
+                       y: max(6, (head - gap - Self.evolutionBubbleHeight * evolutionAlertScale).rounded(.down)))
     }
 }
 

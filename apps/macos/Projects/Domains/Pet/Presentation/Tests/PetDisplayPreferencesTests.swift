@@ -197,6 +197,9 @@ struct PetDisplayPreferencesTests {
             let firstBubble = layout.evolutionAnchor(columnTops: tall)
             let secondBubble = layout.evolutionAnchor(columnTops: short)
             #expect(secondBubble.y > firstBubble.y && secondBubble.x <= firstBubble.x)
+            // The bubble keeps the "!" gap above the head.
+            let bubbleBottom = secondBubble.y + DesktopPetLayout.evolutionBubbleHeight * layout.evolutionAlertScale
+            #expect((gap..<(gap + 1)).contains(spriteTop - bubbleBottom))
             #expect(firstBubble.y >= 6)
             #expect(layout.nameplate.top + layout.nameplateHeight <= layout.surface.height - PetNameplate.bottomMargin)
         }
