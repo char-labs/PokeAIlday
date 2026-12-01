@@ -470,6 +470,16 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
             destination = .trade; communicationMode = .trade
         case .linkBattle:
             destination = .trade; communicationMode = .battle
+        case .levelUp:
+            if store.game.battle != nil || !store.localBattleSteps.isEmpty { destination = .battle; return }
+            destination = .party
+            guard store.game.pokemon.contains(where: { $0.id == route.targetId }) else {
+                showsPartySummary = false
+                routeMessage = L10n.t("현재 파티에 없는 포켓몬이에요.")
+                return
+            }
+            selectedPartyID = route.targetId
+            showsPartySummary = true
         case .learning:
             destination = .party; selectedPartyID = route.targetId; showsPartySummary = true
             guard let pet = store.game.pokemon.first(where: { $0.id == route.targetId }) else { routeMessage = L10n.t("현재 파티에 없는 포켓몬이에요."); return }

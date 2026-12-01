@@ -1,7 +1,7 @@
 import Foundation
 
 public struct GameNotificationRoute: Codable, Equatable, Sendable, Identifiable {
-    public enum Kind: String, Codable, Sendable { case encounter, evolution, learning, invitation, trade, gymRematch, linkBattle }
+    public enum Kind: String, Codable, Sendable { case levelUp, encounter, evolution, learning, invitation, trade, gymRematch, linkBattle }
     public let id: String
     public let kind: Kind
     public let accountId: UUID

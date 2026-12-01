@@ -111,14 +111,15 @@ public final class GameNotificationCoordinator: ObservableObject {
     public func observe(game: TrainerGame, accountId: UUID) async {
         switchAccount(accountId)
         let encounterID = game.pendingEncounter?.pokemon.id
-        retireRoutes(keys: Set(ledger.routes.filter {
+        let expiredEncounters = Set(ledger.routes.filter {
             $0.value.kind == .encounter && $0.value.targetId != encounterID
-        }.keys))
+        }.keys)
+        retireRoutes(keys: expiredEncounters)
         // An encounter is announced once; keep trying while it waits if that delivery failed or permission was undecided.
         if let encounterID, unsentEncounter == encounterID { await encounter(id: encounterID, accountId: accountId) }
         var signals: [String: (GameNotificationRoute.Kind, UUID, String, String)] = [:]
         for pokemon in game.pokemon {
-            let name = PokemonDisplayName.name(of: pokemon)
+            lazy var name = PokemonDisplayName.name(of: pokemon)
             if let evolution = pokemon.progression.pendingEvolution, !holdsGrowth(.evolution, pokemon.id, nil) {
                 let id = "evolution-\(pokemon.id)-\(evolution.targetSpeciesName)-\(evolution.level)"
                 signals[id] = (.evolution, pokemon.id, L10n.t("어라? 몸이 반짝이고 있어요!"), L10n.t("{name|이/가} 진화를 하고 싶어요! 새로운 모습이 궁금하지 않나요?", ["name": name]))
@@ -132,12 +133,27 @@ public final class GameNotificationCoordinator: ObservableObject {
         let removed = ledger.active.subtracting(signals.keys)
         retireRoutes(keys: removed)
         // Failed deliveries remain eligible while the pending state exists.
-        let old = ledger.active; ledger.active = Set(signals.keys); persist()
+        let old = ledger.active
+        let active = Set(signals.keys)
+        if old != active || !expiredEncounters.isEmpty {
+            ledger.active = active
+            persist()
+        }
         for (id, signal) in signals where !old.contains(id) || !ledger.seen.contains(id) {
             guard account == accountId else { return }
             await send(eventKey: id, route: .init(id: opaqueID(for: id), kind: signal.0, accountId: accountId, targetId: signal.1), title: signal.2, body: signal.3)
         }
     }
+    public func tokenLevelUp(_ pokemon: GamePokemon, accountId: UUID) async {
+        switchAccount(accountId)
+        let level = pokemon.progression.profile.level
+        let key = "token-level-\(pokemon.id)-\(level)"
+        let route = GameNotificationRoute(id: opaqueID(for: key), kind: .levelUp, accountId: accountId, targetId: pokemon.id)
+        await send(eventKey: key, route: route, title: L10n.t("펫이 토큰을 먹고 레벨업했어요!"),
+                   body: L10n.t("{name|은/는} 레벨 {level|이/가} 되었다!",
+                                ["name": PokemonDisplayName.name(of: pokemon), "level": String(level)]))
+    }
+
     public func encounter(id: UUID, accountId: UUID) async {
         switchAccount(accountId)
         unsentEncounter = id
@@ -156,8 +172,10 @@ public final class GameNotificationCoordinator: ObservableObject {
         switchAccount(accountId)
         let pending = Set(values.filter { $0.recipientId == accountId && $0.isPending() }.map(\.id))
         let stale = ledger.routes.filter { $0.value.kind == .invitation && !pending.contains($0.value.targetId) }
-        retireRoutes(keys: Set(stale.keys))
-        persist()
+        if !stale.isEmpty {
+            retireRoutes(keys: Set(stale.keys))
+            persist()
+        }
         for value in values where value.recipientId == accountId && value.isPending() {
             guard account == accountId else { return }
             let name = value.senderName.trimmingCharacters(in: .whitespacesAndNewlines)

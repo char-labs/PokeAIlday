@@ -5,6 +5,14 @@ import PetDomain
 import PetPresentation
 
 extension TokenUsageStore {
+    func showTokenLevelUpNotification(for pokemon: GamePokemon) {
+        let previous = notificationTask
+        notificationTask = Task { [weak self] in
+            await previous?.value
+            await self?.gameNotifications.tokenLevelUp(pokemon, accountId: Self.localOwner)
+        }
+    }
+
     func showEncounterNotification(id: UUID) {
         if let onlineSession { onlineSession.showEncounterNotification(id: id); return }
         let previous = notificationTask

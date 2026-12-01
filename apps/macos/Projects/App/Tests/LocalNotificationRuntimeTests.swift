@@ -6,6 +6,35 @@ import Testing
 
 @MainActor
 struct LocalNotificationRuntimeTests {
+    @Test func tokenLevelUpYieldsToMoveLearningAndRepeatedScansStayQuiet() async throws {
+        let suite = "token-level-up-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        var game = TrainerGame()
+        game.chooseLocalStarter("Squirtle", seed: 8)
+        try LocalGameSaveStore(url: url).save(game)
+        let transport = RuntimeNoticeTransport()
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: transport)
+        await store.gameNotifications.observe(game: store.game, accountId: TokenUsageStore.localOwner)
+        let levelTitle = L10n.t("펫이 토큰을 먹고 레벨업했어요!")
+        let learningTitle = L10n.t("새로운 기술이 떠올랐어요!")
+        for total in [1_000, 100_000, 244_000, 244_000] {
+            await store.applyAgentActivity(.init(isActive: true, confirmedTokens: total))
+            await store.notificationTask?.value
+            if total == 1_000 { #expect(transport.notices.isEmpty) }
+            if total == 100_000 {
+                #expect(store.game.active?.progression.profile.level == 6)
+                #expect(transport.notices.filter { $0.title == levelTitle }.count == 1)
+            }
+        }
+        #expect(store.game.active?.progression.profile.level == 7)
+        #expect(transport.notices.filter { $0.title == learningTitle }.count == 1)
+        let levels = transport.notices.filter { $0.title == levelTitle }
+        #expect(levels.count == 1 && levels.first?.body.contains("6") == true)
+    }
+
     @Test func eighthSavedBadgeSchedulesRematchesAndOlderProgressCancelsThem() async throws {
         let suite = "rematch-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))

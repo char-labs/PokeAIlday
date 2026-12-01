@@ -23,9 +23,31 @@ private final class NoticeTransport: GameNotificationTransport {
     func remove(ids: [String]) { removed += ids; liveIDs.subtract(ids) }
 }
 
+private final class CountingNoticeDefaults: UserDefaults {
+    var writes = 0
+
+    override func set(_ value: Any?, forKey defaultName: String) {
+        writes += 1
+        super.set(value, forKey: defaultName)
+    }
+}
+
 @MainActor
 struct GameNotificationTests {
     private func defaults() -> UserDefaults { UserDefaults(suiteName: "notices-\(UUID())")! }
+    @Test func unchangedGameObservationsKeepTheStoredLedger() async throws {
+        let suite = "notices-\(UUID())"
+        let storage = try #require(CountingNoticeDefaults(suiteName: suite))
+        defer { storage.removePersistentDomain(forName: suite) }
+        let coordinator = GameNotificationCoordinator(transport: NoticeTransport(), defaults: storage)
+        let owner = UUID(), game = TrainerGame()
+        await coordinator.observe(game: game, accountId: owner)
+        let baseline = storage.writes
+        #expect(baseline > 0)
+        for _ in 0..<100 { await coordinator.observe(game: game, accountId: owner) }
+        #expect(storage.writes == baseline)
+    }
+
     @Test func weeklyRematchesUseBattleHoursAndPersistTheLeaderRoute() async throws {
         let transport = NoticeTransport(), storage = defaults(), owner = UUID()
         let coordinator = GameNotificationCoordinator(transport: transport, defaults: storage)

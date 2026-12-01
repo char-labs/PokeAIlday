@@ -33,6 +33,7 @@ extension TokenUsageStore {
         let hasGrowthToFlush = tracksGrowth &&
             (game.hasCompletedDailyTokenGrowth(at: now) || game.hasCompletedTokenGrowthWindows(at: now))
         guard hasNewTokens || hasGrowthToFlush else { return }
+        let previousLead = game.active
         let previousEncounter = game.pendingEncounter?.pokemon.id
         var completedGrowth: DailyTokenGrowth?
         var completedWindows: [TokenGrowthWindow] = []
@@ -51,7 +52,14 @@ extension TokenUsageStore {
                 next.recordTokenGrowth(for: recipient, tokens: next.processedTokens - baseline, at: now)
             }
         }, onSaved: {
-            if hasNewTokens { appliedAgentTokens = activity.confirmedTokens }
+            if hasNewTokens {
+                appliedAgentTokens = activity.confirmedTokens
+                if let previousLead, let lead = game.active, lead.id == previousLead.id,
+                   lead.progression.profile.level > previousLead.progression.profile.level,
+                   lead.learning?.pending.isEmpty != false {
+                    showTokenLevelUpNotification(for: lead)
+                }
+            }
             if let completedGrowth { recordDailyTokenGrowth(completedGrowth) }
             completedWindows.map(Self.tokenGrowthWindowEvent).forEach(analytics.record)
             if let id = game.pendingEncounter?.pokemon.id, id != previousEncounter { showEncounterNotification(id: id) }

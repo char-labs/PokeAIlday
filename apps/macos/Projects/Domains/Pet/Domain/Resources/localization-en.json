@@ -408,6 +408,8 @@
  "{pokemon|은/는}\n{move|을/를} 잊었다!": "{pokemon} forgot\n{move}.",
  "{pokemon|은/는} 무엇을 할까?": "What will\n{pokemon} do?",
  "{pokemon|은/는} 분신을 만들었다!": "{pokemon} made a substitute!",
+  "펫이 토큰을 먹고 레벨업했어요!": "Your pet ate tokens and leveled up!",
+  "{name|은/는} 레벨 {level|이/가} 되었다!": "{name} grew to Lv. {level}!",
  "{pokemon|은/는} 새로 {move|을/를} 배우고 싶다!": "{pokemon} wants to learn\nthe move {move}!",
  "{pokemon|은/는} 쓰러졌다!": "{pokemon} fainted!",
  "{pokemon|은/는} 지쳐서 혼란에 빠졌다!": "{pokemon} became confused\ndue to fatigue!",
