@@ -53,7 +53,10 @@ extension PetView {
     /// dialogue ends; outside one it is the moment the pet is clicked.
     var dueEvolutionID: UUID? {
         // A nearby battle's screen is not the save's battle: the save's Pokémon evolve after it.
-        guard showsStatus, evolutionPlayback == nil, showsMainMenu || destination == .battle, linkBattle == nil,
+        let waiting = waitingEvolutionID
+        let evolution = store.game.pokemon.first { $0.id == waiting }?.progression.pendingEvolution
+        guard showsStatus, evolutionPlayback == nil, PopoverDestination.evolutionCanPlay(showsMainMenu: showsMainMenu, destination: destination, evolution: evolution),
+              linkBattle == nil,
               store.localBattleSteps.isEmpty || evolutionHoldsBattleDialogue, store.online?.battlePresentation == nil, store.online?.pvpBattle == nil,
               !localPlaybackBusy, battleFrame == nil, entranceFrame == nil, gymLeaderFrame == nil,
               namingPokemonID == nil, nicknameOfferPokemon == nil, !store.gameCommandInFlight,
@@ -61,7 +64,7 @@ extension PetView {
               routeMessage == nil, learnedMoveNotice.isEmpty, learningPanelPokemon == nil, gameConfirmation == nil,
               // A finished trade plays its sequence first; the traded Pokémon evolves after it, as in the original.
               store.tradeCenter?.completed == nil else { return nil }
-        return waitingEvolutionID
+        return waiting
     }
 
     /// The battle dialogue has not yet shown this Pokémon's experience and level-up lines.
@@ -156,5 +159,14 @@ extension PetView {
     func removeEvolutionKeyMonitor() {
         if let evolutionKeyMonitor { NSEvent.removeMonitor(evolutionKeyMonitor) }
         evolutionKeyMonitor = nil
+    }
+}
+
+extension PopoverDestination {
+    /// The screens a waiting evolution plays over: the menu, the battle, and the Lounge for a trade evolution. The
+    /// trade screen closes back to the Lounge, and HGSS evolves a traded Pokémon before the player walks again; other
+    /// evolutions wait for the menu, so none cuts into a Lounge conversation.
+    static func evolutionCanPlay(showsMainMenu: Bool, destination: PopoverDestination, evolution: PendingEvolution?) -> Bool {
+        showsMainMenu || destination == .battle || (destination == .lounge && evolution?.isByTrade == true)
     }
 }

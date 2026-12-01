@@ -273,7 +273,7 @@ struct HGSSTradeScreen: View {
         return L10n.t("이 포켓몬들을 교환할까요?")
     }
 
-    /// HGSS evolves a traded Pokémon right after the trade: leaving for the menu is what starts the evolution scene.
+    /// HGSS evolves a traded Pokémon right after the trade: leaving for the Lounge is what starts the evolution scene.
     private func finishTrade() {
         center.finishTrade()
         if game.pendingEvolutionPokemonID != nil { onClose() }
