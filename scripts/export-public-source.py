@@ -28,7 +28,8 @@ def digest(path):
 
 
 def retain(path):
-    if path in {Path(".gitmodules"), Path("private-assets"), Path("scripts/prepare-private-assets.py")}:
+    if path in {Path(".gitmodules"), Path("private-assets"), Path("scripts/prepare-private-assets.py"),
+                Path("scripts/test-prepare-private-assets.py")}:
         return False
     if path.is_relative_to(APP):
         return any(path.is_relative_to(APP / directory) for directory in ("Fonts",)) or path == APP / "BattleAnimationCatalog.json"

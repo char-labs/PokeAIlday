@@ -65,9 +65,12 @@ make private-assets
 ```
 
 This restores the original resource paths for direct Tuist and Next.js builds.
-The root web and macOS build commands also restore the files. Existing files
-are accepted only when their bytes match the pinned assets. If the submodule
-changes, move any conflicting local files aside before restoring.
+The root web and macOS build commands also restore the files. Run it again
+after pulling a new submodule commit: a copy that matches an earlier committed
+version of the same path is replaced with the pinned one. Any other differing
+file, such as fresh export output, stops the restore; move it aside first.
+Local edits to the asset repository's `CONTRIBUTING.md` and `.github/` do not
+block the restore.
 
 ## Developer ID signing and notarization
 

@@ -23,6 +23,12 @@ def managed(path):
     return (path.is_relative_to(WEB) and path.name != "ATTRIBUTION.md") or path == ICON
 
 
+def earlier_version(path, target):
+    """Whether the copy's bytes were this path's content in an earlier private-assets commit."""
+    blob = git("hash-object", str(target)).strip()
+    return blob in git("log", "--format=", "--raw", "--no-abbrev", "--", str(path)).split()
+
+
 def main():
     if (ROOT / "PUBLIC-SOURCE.json").exists():
         raise ValueError("Private artwork cannot be installed into a public source snapshot.")
@@ -32,7 +38,7 @@ def main():
         pinned = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", ":private-assets"]).strip()
         if git("rev-parse", "HEAD").strip() != pinned:
             raise ValueError("The private-assets checkout differs from the pinned commit. Run git submodule update --init private-assets.")
-    if git("status", "--porcelain"):
+    if git("status", "--porcelain", "--", ".", ":!CONTRIBUTING.md", ":!.github"):
         raise ValueError("The private-assets checkout has local changes.")
     pending = []
     for name in filter(None, git("ls-files", "-z").decode().split("\0")):
@@ -44,14 +50,19 @@ def main():
         if not managed(path) or source.resolve() != source or not source.is_file() or target.resolve() != target:
             raise ValueError(f"Unexpected private asset path: {path}")
         if target.exists():
-            if not target.is_file() or target.read_bytes() != source.read_bytes():
+            if not target.is_file():
                 raise ValueError(f"Move the conflicting local file aside before restoring: {path}")
+            if target.read_bytes() != source.read_bytes():
+                # An earlier pinned copy is replaced; anything else may be fresh export output and stays.
+                if not earlier_version(path, target):
+                    raise ValueError(f"Move the conflicting local file aside before restoring: {path}")
+                pending.append((source, target))
         else:
             pending.append((source, target))
     for source, target in pending:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
-    print(f"Restored {len(pending)} private asset files.")
+    print(f"Restored {len(pending)} private asset files (new or updated).")
 
 
 if __name__ == "__main__":
