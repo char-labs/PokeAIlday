@@ -33,13 +33,21 @@ enum PopoverDestination: String, CaseIterable, Identifiable {
         case .party: "hgss-menu-pokemon"
         case .battle: "hgss-menu-battle"
         case .bag: "hgss-menu-bag"
-        case .store, .exchange, .lounge: "hgss-menu-store"
+        case .store, .exchange: "hgss-menu-store"
+        case .lounge: "hgss-menu-lounge"
         case .trainerCard: "hgss-menu-account"
         case .account: "hgss-menu-options"
         case .storage: "hgss-menu-storage"
         case .trade: "hgss-menu-trade"
-        case .badges: "hgss-menu-badges"
+        case .badges: "hgss-menu-badge-boulder"
         }
+    }
+
+    /// The badge entry's icon (spec 2026-12-01-menu-badge-icon-and-wild-title): the latest Kanto badge, Boulder before
+    /// any, and a crown once Green and Red are both beaten.
+    static func badgeIcon(badges: Int, beatGreenAndRed: Bool) -> String {
+        if beatGreenAndRed { return "hgss-menu-badge-crown" }
+        return "hgss-menu-badge-\(GymBadge.allCases[min(max(badges, 1), GymBadge.allCases.count) - 1].rawValue)"
     }
 }
 

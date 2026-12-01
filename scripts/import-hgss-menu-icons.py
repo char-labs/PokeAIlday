@@ -115,21 +115,6 @@ def main():
         glyph = glyph.resize((glyph.width * 2, glyph.height * 2), Image.Resampling.NEAREST)
         image.alpha_composite(glyph, ((40 - glyph.width) // 2, (32 - glyph.height) // 2))
         images[name] = image
-    # Boulder Badge: Trainer Card badge object 8 (12 frames each), first frame, palette member 32 slot 0.
-    card = archive(fetch("files/a/0/4/9"))
-    chars = card[46][card[46].find(b"RAHC") + 32:]
-    tint = palette(card[32])
-    glyph = Image.new("RGBA", (32, 32))
-    for tile in range(16):
-        for y in range(8):
-            for x in range(8):
-                value = pixel(chars, 8 * 12 * 16 + tile, x, y)
-                if value:
-                    glyph.putpixel(((tile % 4) * 8 + x, (tile // 4) * 8 + y), tint[value])
-    glyph = glyph.crop(glyph.getbbox())
-    image = blank.copy()
-    image.alpha_composite(glyph, ((40 - glyph.width) // 2, (32 - glyph.height) // 2))
-    images["badges"] = image
     OUT.mkdir(parents=True, exist_ok=True)
     hashes = {}
     for name, image in images.items():

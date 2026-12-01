@@ -115,12 +115,14 @@ struct MainMenuAttentionTests {
         }
         let view = VStack(spacing: 8) {
             HGSSMenuButtonLabel(title: "포켓몬", icon: "hgss-menu-pokemon", notices: attention.pokemonBadges)
-            HGSSMenuButtonLabel(title: "배틀", icon: "hgss-menu-battle", notices: [attention.battleBadge!])
+            HGSSMenuButtonLabel(title: "야생 출현", icon: "hgss-menu-battle", notices: [attention.battleBadge!])
+            // The English names, the longest of the menu (spec 2026-12-01-menu-badge-icon-and-wild-title).
+            HGSSMenuButtonLabel(title: "WILD", icon: "hgss-menu-battle", notices: ["New move"])
         }.foregroundStyle(.white).padding(6).frame(width: 240)
             .background(HGSS.menuGreen).environment(\.hgssAssetBundle, bundle)
         let renderer = ImageRenderer(content: view); renderer.scale = 2
         let image = try #require(renderer.cgImage)
-        #expect(image.width == 480 && image.height == 192)
+        #expect(image.width == 480 && image.height == 284, "\(image.height)")
         let file = URL(fileURLWithPath: "/tmp/pokeailday-menu-attention.png")
         try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])).write(to: file)
     }

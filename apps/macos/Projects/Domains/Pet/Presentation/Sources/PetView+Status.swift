@@ -46,10 +46,16 @@ extension PetView {
 
     private func menuTitle(_ destination: PopoverDestination) -> String {
         if store.online == nil && destination == .account { return L10n.t("설정") }
-        if store.online == nil && destination == .battle { return L10n.t("배틀") }
+        if store.online == nil && destination == .battle { return L10n.t("야생 출현") }
         // HGSS lists the Trainer Card under the player's name.
         if destination == .trainerCard, store.online == nil, let name = store.game.trainer?.name { return name }
         return destination.title
+    }
+
+    private func menuIcon(_ destination: PopoverDestination) -> String {
+        guard destination == .badges else { return destination.icon }
+        let game = store.game
+        return PopoverDestination.badgeIcon(badges: game.gymBadgeTier, beatGreenAndRed: game.hasDefeated(.green) && game.hasDefeated(.red))
     }
 
     var statusContent: some View {
@@ -60,7 +66,7 @@ extension PetView {
             if selectedRecoveryItem == nil && !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas && !usesTrainerCanvas && !usesStorageCanvas && !usesLoungeCanvas {
             HStack {
                 HGSSMenuHeading(title: menuTitle(showsMainMenu ? PopoverDestination.menuOrder[menuCursor] : destination),
-                                icon: showsMainMenu ? PopoverDestination.menuOrder[menuCursor].icon : destination.icon)
+                                icon: menuIcon(showsMainMenu ? PopoverDestination.menuOrder[menuCursor] : destination))
                 Spacer()
                 // No 메뉴 button: the prompt bar's 돌아가기 below already returns to the menu.
             }
@@ -75,7 +81,7 @@ extension PetView {
                         bagRecoveryOnly = false
                         navigate(to: item)
                     } label: {
-                        HGSSMenuButtonLabel(title: menuTitle(item), icon: item.icon, notices: menuNotices(item))
+                        HGSSMenuButtonLabel(title: menuTitle(item), icon: menuIcon(item), notices: menuNotices(item))
                         .pixelPanel(fill: PopoverDestination.menuOrder[menuCursor] == item ? HGSS.darkGreen : HGSS.menuGreen, lineWidth: 1)
                         .contentShape(Rectangle())
                     }

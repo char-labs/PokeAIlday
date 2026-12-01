@@ -371,6 +371,45 @@ struct HGSSVisualAuditTests {
         #expect(plainTitle == badgedTitle)
     }
 
+    /// Each main-menu entry has its own icon, and every added picture (the Lounge's Center emblem, the badges and the
+    /// crown) sits inside the button's border (x 2…37, y 2…23), centred to within a pixel.
+    @Test func everyMenuEntryHasItsOwnIconAndAddedPicturesAreCentredInsideTheBorder() throws {
+        let bundle = try resources()
+        let icons = PopoverDestination.menuOrder.map(\.icon)
+        #expect(Set(icons).count == icons.count)
+        func pixels(_ name: String) throws -> NSBitmapImageRep {
+            let url = try #require(bundle.url(forResource: name, withExtension: "png"), "\(name)")
+            return try #require(NSBitmapImageRep(data: try Data(contentsOf: url)))
+        }
+        for icon in icons { #expect(try pixels(icon).size == NSSize(width: 40, height: 32), "\(icon)") }
+        let empty = try pixels("hgss-menu-pokemon")
+        let added = [PopoverDestination.lounge.icon] + (0...8).map { PopoverDestination.badgeIcon(badges: $0, beatGreenAndRed: false) }
+            + [PopoverDestination.badgeIcon(badges: 8, beatGreenAndRed: true)]
+        for name in added {
+            let icon = try pixels(name)
+            // The empty button's colour in each row is the one at x 5, beside the Pokémon button's ball.
+            var ink: [(x: Int, y: Int)] = []
+            for y in 0..<32 { for x in 0..<40 where icon.colorAt(x: x, y: y) != empty.colorAt(x: x < 5 || x > 34 ? x : 5, y: y) {
+                ink.append((x, y))
+            } }
+            let left = try #require(ink.map(\.x).min()), right = try #require(ink.map(\.x).max())
+            let top = try #require(ink.map(\.y).min()), bottom = try #require(ink.map(\.y).max())
+            let place = "\(name): \(left)…\(right), \(top)…\(bottom)"
+            #expect(left >= 2 && right <= 37 && top >= 2 && bottom <= 23, "\(place)")
+            #expect(abs((left - 2) - (37 - right)) <= 1 && abs((top - 2) - (23 - bottom)) <= 1, "\(place)")
+        }
+    }
+
+    /// The badge entry shows the latest badge (Boulder before any: four is Rainbow, eight Earth) and a crown once both
+    /// Green and Red are beaten (spec 2026-12-01-menu-badge-icon-and-wild-title).
+    @Test func theBadgeIconFollowsTheLatestBadgeAndCrownsGreenAndRed() {
+        #expect(PopoverDestination.badgeIcon(badges: 0, beatGreenAndRed: false) == "hgss-menu-badge-boulder")
+        #expect(PopoverDestination.badgeIcon(badges: 1, beatGreenAndRed: false) == "hgss-menu-badge-boulder")
+        #expect(PopoverDestination.badgeIcon(badges: 4, beatGreenAndRed: false) == "hgss-menu-badge-rainbow")
+        #expect(PopoverDestination.badgeIcon(badges: 8, beatGreenAndRed: false) == "hgss-menu-badge-earth")
+        #expect(PopoverDestination.badgeIcon(badges: 8, beatGreenAndRed: true) == "hgss-menu-badge-crown")
+    }
+
     /// Frame edge → icon and badge → frame edge use the same `menuSpacing` step as icon → title.
     @Test func menuButtonKeepsEqualInsetsAroundIconAndBadge() throws {
         let bundle = try resources()

@@ -47,9 +47,16 @@ The Pokémon sprite import contains numbered Gen 1 sprite image files and matchi
 - `hgss-menu-{options,trade,storage}.png`: the original Options, Chat and Log start-menu buttons (NCGR members 39/45/48),
   identified by the action table `ov27_0225CF94` in `asm/overlay_27.s`. Chat and Log are Union Room menu entries; the app uses
   them for Trade and the PC because HGSS has no start-menu button for either.
-- `hgss-menu-badges.png`: the Boulder Badge from the Trainer Card badge objects (`files/a/0/4/9`, char 46, object 8 = 12 × 8,
-  first frame) with palette member 32 slot 0, trimmed and centered on the empty menu-button frame. That palette matches the
-  Boulder Badge's grey in the original; the full per-badge palette selection is still not decoded.
+- `hgss-menu-badge-{boulder,…,earth}.png` and `hgss-menu-badge-crown.png`: the badge entry shows the latest Kanto badge,
+  or a crown once Green and Red are beaten ([spec](../../../../../docs/specs/2026-12-01-menu-badge-icon-and-wild-title.md)).
+  The badges are the PokeAPI pictures below (`gym-badge-*.png`) reduced to 20 pixels, as the Trainer Card's per-badge
+  palette selection is still not decoded; the crown is the app's own pixel art. Both are centred inside the empty
+  button's border by `python3 scripts/export-menu-badge-icons.py`, which records hashes in `MenuUIIcons/MenuBadgeIcons.json`.
+- `hgss-menu-lounge.png`: HGSS has no start-menu button for a Pokémon Center, so the Lounge uses the Center's floor
+  emblem (`pc_room7`, room texture bank `files/a/0/4/4` member 26 with palette `pc_room7_pl`). The 50-pixel emblem is
+  reduced to 20 pixels in its own four colours and centred inside the empty button's border. Export:
+  `build/lounge-tools/bin/python scripts/export-hgss-lounge-menu-icon.py` (reads the private Lounge artwork);
+  `MenuUIIcons/HGSSLoungeMenuIcon.json` records the source and output hashes.
 - Source: [pret/pokeheartgold](https://github.com/pret/pokeheartgold/tree/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd),
   pinned revision `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`. `MenuUIIcons/manifest.json` records source and output SHA-256 hashes.
 - `python3 scripts/import-hgss-menu-icons.py` verifies local files. `--download` reproduces the import from the pinned public files.
@@ -169,6 +176,7 @@ Eight Kanto badge illustrations from [PokeAPI/sprites](https://github.com/PokeAP
 
 - `HGSSEvolutionArtwork/`: the HGSS evolution scene exported by `scripts/export-hgss-evolution-artwork.py` from pret/pokeheartgold at the pinned commit: `files/a/1/1/9` (evolution SPA: 13 emitters, 5 textures), `files/a/1/1/5` (BG3 character, screen and palette), `files/a/0/3/8` (user window frame 0) and font palette 8. `HGSSEvolutionEffects.json` records the particle program, the message colours and every image hash.
 - Generated and git-ignored like the other HGSS artwork; distributed through `private-assets`.
+- `HGSSFieldWindowArtwork/`: the HGSS field menu window frame (menus, YES/NO, the money box) exported by `scripts/export-hgss-field-window.py` from pret/pokeheartgold at the pinned commit: `files/a/0/3/8` member 0 (nine 8x8 tiles) with palette member 25, as `LoadUserFrameGfx1(..., frame 0)` loads them. Generated and git-ignored; distributed through `private-assets`.
 
 ### Green and Red battle artwork
 
@@ -176,7 +184,6 @@ The special trainer keys are `green` (Viridian first battle) and `red` (Mt. Silv
 
 `export-hgss-normal-battlefield.py` uses screen 2 of `a/0/0/7`, character 9 and palette 194 for Viridian Gym, and character 8 and palettes 191–193 for Mt. Silver. It relocates the original platform characters 143/144 (building, OBJ palette 19) or 141/142 (snow, palettes 16–18) from `a/0/0/8` into BG3. The manifests record the input archive digests and filenames.
 
-- `HGSSFieldWindowArtwork/`: the HGSS field menu window frame (menus, YES/NO, the money box) exported by `scripts/export-hgss-field-window.py` from pret/pokeheartgold at the pinned commit: `files/a/0/3/8` member 0 (nine 8x8 tiles) with palette member 25, as `LoadUserFrameGfx1(..., frame 0)` loads them. Generated and git-ignored; distributed through `private-assets`.
 ## Lounge field artwork
 
 Prepared under `private-assets/apps/macos/Projects/App/Resources/HGSSLoungeArtwork/`. The manifest records the map headers, matrix, event, area and land IDs, the source member or byte range of each exported file, and its SHA-256. Source: [pret/pokeheartgold, pinned revision](https://github.com/pret/pokeheartgold/tree/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd).
