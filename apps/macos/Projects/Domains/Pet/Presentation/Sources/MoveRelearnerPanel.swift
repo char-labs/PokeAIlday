@@ -111,7 +111,7 @@ struct MoveRelearnerPanel: View {
         // Lines take the full-width HGSS party message window, like the TM party screen.
         .overlay(alignment: .topLeading) {
             if let message {
-                HGSSBattleMessageBox(text: message).offset(y: 288).onTapGesture { self.message = nil }
+                HGSSDialogueWindow(text: message).offset(y: 288).onTapGesture { self.message = nil }
             }
         }
     }
@@ -150,7 +150,7 @@ struct MoveRelearnerPanel: View {
             .buttonStyle(.plain).offset(x: HGSS.ds(192), y: HGSS.ds(166))
             if let control, message == nil { controlCursor(control) }
             if let message {
-                HGSSBattleMessageBox(text: message, showsContinue: phase == .done).offset(y: 288)
+                HGSSDialogueWindow(text: message, showsContinue: phase == .done).offset(y: 288)
                     .onTapGesture(perform: back)
             }
         }

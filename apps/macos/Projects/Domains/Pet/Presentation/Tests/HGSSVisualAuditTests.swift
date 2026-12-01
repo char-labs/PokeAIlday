@@ -92,12 +92,25 @@ struct HGSSVisualAuditTests {
             let screen = HGSSBattleSelectPokemonScreen(pokemon: pet, icon: Color.clear, selectedIndex: 3,
                 message: message, onSelect: { _ in })
             let pixels = PixelMeasure(try render(screen.environment(\.hgssAssetBundle, bundle), name: "battle-refusal-" + species))
-            #expect(pixels.columns(inRows: 304..<384) { abs($0.blueComponent - $0.redComponent) > 0.20 }.isEmpty)
+            // Former command buttons must be completely covered inside the white dialogue page.
+            let buttons = pixels.columns(inRows: 300..<372) { abs($0.blueComponent - $0.redComponent) > 0.20 }
+            #expect(buttons.filter { (16..<496).contains($0) }.isEmpty)
         }
     }
 
+    @Test func namingPromptKeepsEqualFrameEdges() throws {
+        let screen = HGSSNamingScreen(prompt: "이름을 지어 주세요.", initialText: "", gender: .male,
+            dualScreen: true, onCommit: { _ in }, onCancel: {}) { EmptyView() }
+        let image = try render(screen.environment(\.hgssAssetBundle, try resources()),
+                               name: "naming-dialogue", size: CGSize(width: 512, height: 768))
+        let white = PixelMeasure(image).columns(inRows: 350..<351) {
+            $0.redComponent > 0.98 && $0.greenComponent > 0.98 && $0.blueComponent > 0.98
+        }
+        #expect(white.first == 20 && white.last == 491)
+    }
+
     @Test func sharedBattleMessageFooterHasOpaqueCorners() throws {
-        let box = HGSSBattleMessageBox(text: "OK")
+        let box = HGSSDialogueWindow(text: "OK")
         let pixels = PixelMeasure(try #require(ImageRenderer(content: box).cgImage))
         for x in [0, pixels.width - 1] {
             for y in [0, pixels.height - 1] {
@@ -771,7 +784,7 @@ struct HGSSVisualAuditTests {
             .panelModal(isPresented: true) {
                 VStack(spacing: 0) {
                     Spacer()
-                    HGSSBattleMessageBox(text: "그리고...", showsContinue: true)
+                    HGSSDialogueWindow(text: "그리고...", showsContinue: true)
                 }
             }
         }
@@ -919,8 +932,10 @@ struct HGSSVisualAuditTests {
             .environment(\.hgssAssetBundle, bundle), name: "trainer-card-four-badges-front")
         try render(HGSSTrainerSetupFlow(current: nil, onCommit: { _, _ in true }, onCancel: {})
             .environment(\.hgssAssetBundle, bundle), name: "trainer-setup-appearance")
-        #expect(HGSSTrainerSetupFlow.line(.confirmName, appearance: .male, name: "금빛") == "너의 이름은 금빛이구나?")
-        #expect(HGSSTrainerSetupFlow.line(.confirmName, appearance: .male, name: "하나") == "너의 이름은 하나구나?")
+        L10n.with(.korean) {
+            #expect(HGSSTrainerSetupFlow.line(.confirmName, appearance: .male, name: "금빛") == "너의 이름은 금빛이구나?")
+            #expect(HGSSTrainerSetupFlow.line(.confirmName, appearance: .male, name: "하나") == "너의 이름은 하나구나?")
+        }
     }
 
     /// Nearby battle (spec 2026-11-28): the card back's LINK BATTLES band (DS y 64…80) prints the total W and L.
@@ -1250,7 +1265,7 @@ struct HGSSVisualAuditTests {
             case .wormhole: [50]
             case .receiveBall: [60, 100]
             case .reveal: [40, 100, 170]
-            case .receive: [50, 82, 150]
+            case .receive: [50, 82, 150, 220]
             }
             shots += locals.map { ("\(phase)-\($0)", start + $0) }
             start += phase.frames
@@ -1272,6 +1287,18 @@ struct HGSSVisualAuditTests {
                     (176..<336).contains { x in pixels.color(x: x, y: y) != background.color(x: x, y: y) }
                 }
                 #expect(foot == screenTop + 231)
+            }
+            if name == "receive-150" || name == "receive-220" {
+                let pixels = PixelMeasure(image)
+                // Main BG1 tile (2, 19), printer (0, 0), on both receive messages.
+                let inkRows = (300..<366).filter { y in
+                    (32..<448).contains { x in pixels.color(x: x, y: y).map { $0.redComponent < 0.5 } == true }
+                }
+                let first = try #require(inkRows.first)
+                #expect((304...308).contains(first))
+                if name == "receive-150" {
+                    #expect(inkRows.contains(first + 32))
+                }
             }
             let data = image.dataProvider?.data as Data?
             #expect(data != previous)

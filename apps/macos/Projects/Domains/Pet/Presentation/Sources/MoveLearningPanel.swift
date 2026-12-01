@@ -174,12 +174,12 @@ struct MoveLearningPanel: View {
         ZStack(alignment: .topLeading) {
             Group {
                 if showsAnswers {
-                    HGSSBattleMessageBox(text: message).accessibilityAddTraits(.isStaticText)
+                    HGSSDialogueWindow(text: message).accessibilityAddTraits(.isStaticText)
                 } else {
                     Button {
                         perform(flow.handle(.confirm, moveCount: pokemon.moves.count, busy: busy))
                     } label: {
-                        HGSSBattleMessageBox(text: message, showsContinue: true)
+                        HGSSDialogueWindow(text: message, showsContinue: true)
                     }
                     .buttonStyle(.plain).disabled(busy)
                 }

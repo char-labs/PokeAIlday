@@ -39,6 +39,8 @@ PokeAIlday macOS 화면을 새로 만들거나 고칠 때 쓰는 토큰·컴포�
 | `HGSS.Metrics.partyRowGap`      |   6 |  12 | 파티 카드 줄 간격                                                 |
 | `HGSS.Metrics.partyStagger`     |   9 |  18 | 파티 오른쪽 열 단차                                               |
 | `HGSS.Metrics.dialogueLine`     |  16 |  32 | 원작 메시지 창 한 줄 간격(`FONT_SYSTEM`)                          |
+| `HGSS.Metrics.dialogueInset` | 12 | 24 | 대화창 좌우 글 여백 |
+| `HGSS.Metrics.dialogueVerticalInset` | 8 | 16 | 대화창 위아래 여백(틀 포함) |
 | `HGSS.Metrics.itemIcon`         |  32 |  64 | 원작 item_icon OBJ를 정확히 2배로 그리는 크기                      |
 | `HGSS.Metrics.loungeMenuWidth`  | 120 | 240 | 라운지 자판기 메뉴 창(음료 이름과 가격 한 줄)                      |
 
@@ -61,15 +63,22 @@ PokeAIlday macOS 화면을 새로 만들거나 고칠 때 쓰는 토큰·컴포�
 | ---------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------ |
 | `HGSS.text(.body)`                                         | Galmuri11 Regular 22pt                 | 본문                                                                           |
 | `HGSS.text(.secondary)`                                    | Galmuri9 Regular 18pt                  | 수량·가격 같은 보조 숫자                                                       |
-| `hgssDialogue()`                                           | Galmuri11 20pt, 중간 굵기, 줄 간격 4pt | 대화·버튼 글자                                                                 |
+| `hgssDialogue()`                                           | Galmuri11 20pt, 중간 굵기, 줄 간격 4pt | 버튼·메뉴 라벨                                                                 |
 | `hgssDialogue(compact: true)`                              | 같은 모양 18pt                         | 프롬프트 바, 가방 수량                                                         |
-| `hgssDialogue(window: true)` + `HGSS.dialogueLines`        | 같은 모양, 줄 간격 `HGSS.Metrics.dialogueLine`(32pt) | 원작 메시지 창(전투·진화·PC·상점·교환·이름 붙이기·트레이너 설정, 글 영역 높이 64pt). `\n`을 줄 구분 문자로 바꿔 줄 간격을 지킨다 |
+| `HGSSDialogueText` | Galmuri11 20pt, 줄 시작 간격 32pt | 게임 대사와 질문. 명시적 줄바꿈·자동 줄바꿈·진화 대사의 순차 출력을 처리한다 |
 | `HGSS.font(size, bold:)`                                   | Galmuri11 임의 크기                    | 위 역할에 맞지 않는 원작 고정 크기(HP 라벨 등)만                               |
 | `hgssFit(lines:minimumScale:)`                             | 줄 수 제한 후 축소                     | 고정 상자 안 한두 줄 글자. `lineLimit`·`minimumScaleFactor`를 직접 쓰지 않는다 |
 | `HGSS.Fit.gentle` / `HGSS.Fit.standard` / `HGSS.Fit.tight` | 0.8 / 0.7(기본) / 0.6                  | `hgssFit`의 최소 축소 비율                                                     |
 | `HGSSFittingText`                                          | 16 → 14 → 12pt, 그다음 스크롤          | 고정 패널 안 여러 문단                                                         |
 
 원작 숫자 비트맵이 있는 곳(파티 레벨·HP)은 글꼴 대신 `HGSSPartyNumber`를 쓴다.
+
+## 대화창을 추가할 때
+
+- 시설 직원·안내 NPC·배틀·기술 학습처럼 화면 하단에 대사만 보이면 `HGSSDialogueWindow(text:showsContinue:)`를 쓴다. 다음 페이지가 있을 때만 진행 표시를 켠다. 진행 입력과 선택지는 해당 화면이 처리한다. 필드와 교환의 글 시작점은 원작 타일 (2, 19), 즉 512×384pt 화면의 (32, 304)pt다. 좌우 글 여백은 각각 32pt다.
+- 선택지 옆이나 상점의 대화창에는 `HGSSDialogueText(text:).hgssDialoguePanel()`을 쓴다. 기본 글 영역은 64pt이며, 필드 대화와 같은 테두리에 좌우 24pt·위아래 16pt 여백을 둔다. 첫 줄은 글 영역의 왼쪽 위에서 시작한다. 한 줄 대사는 아래 줄을 비워 두고, 두 줄 대사는 같은 위치에서 시작해 둘째 줄을 32pt 아래에 찍는다.
+- PC·이름 입력·진화처럼 그림에 창이 포함된 화면은 `HGSSDialogueText(text:).hgssDialogueArea()`를 그림 안쪽에 놓는다. 진화·이름 입력 그림은 `hgssSymmetricDialogueArtwork()`로 오른쪽 테두리를 왼쪽과 같은 두께로 그린다. 진행 표시는 그 위에 따로 그린다. 순차 출력은 `visibleCharacters`로 표시할 글자 수를 전달한다. 글자가 나타나는 동안 줄 위치가 유지된다.
+- 제목·상품 설명·버튼이 함께 있는 복합 창은 대사 부분에 `HGSSDialogueText`를 쓴다. 긴 본문은 `lines: nil`로 모두 표시한다. 목록 조작 안내에는 `HGSSPromptBar`를 쓴다.
 
 ## 색
 
@@ -109,7 +118,7 @@ PokeAIlday macOS 화면을 새로 만들거나 고칠 때 쓰는 토큰·컴포�
 | `HGSSItemBrowser`                                          | `HGSSItemBrowser.swift`      | 가방·상점의 주머니, 여섯 칸, 페이지                 |
 | `HGSSPartyGrid`, `HGSSPartyCard`, `HGSSPartyNumber`        | `HGSSPartyGrid.swift`        | 파티 2열 카드와 숫자                                |
 | `HGSSPartyContextMenu`                                     | `HGSSPartyContextMenu.swift` | 파티 오른쪽 아래 작은 선택 창                       |
-| `HGSSBattleHUD`, `HGSSBattleMessageBox`, `HGSSStatusBadge` | `HGSSBattleHUD.swift`        | 배틀 정보·대화·상태 판                              |
+| `HGSSBattleHUD`, `HGSSStatusBadge` | `HGSSBattleHUD.swift`        | 배틀 정보·대화·상태 판                              |
 | `HGSSGameShell`                                            | `HGSSGameShell.swift`        | 데스크톱 패널 바깥 틀(캔버스는 줄이지 않음)         |
 | `HGSSKeyboardHelp`                                         | `HGSSKeyboardHelp.swift`     | `?`/F1 도움말                                       |
 

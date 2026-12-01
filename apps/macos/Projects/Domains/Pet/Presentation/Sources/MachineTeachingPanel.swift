@@ -76,7 +76,7 @@ struct MachineTeachingPanel: View {
         // take a full-width two-line text window over the prompt and its CANCEL button.
         .overlay(alignment: .topLeading) {
             if let page = pages.first {
-                HGSSBattleMessageBox(text: page, showsContinue: true).offset(y: 288).onTapGesture(perform: advance)
+                HGSSDialogueWindow(text: page, showsContinue: true).offset(y: 288).onTapGesture(perform: advance)
             }
         }
     }

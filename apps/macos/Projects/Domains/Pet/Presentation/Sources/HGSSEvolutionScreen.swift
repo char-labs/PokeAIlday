@@ -22,7 +22,7 @@ struct HGSSEvolutionScene: View {
     static let size = CGSize(width: HGSS.ds(256), height: HGSS.ds(192))
     /// The message window sits at tiles (2, 19); its frame starts one tile above.
     private static let messageWindowTop: CGFloat = 144
-    private static let messageOrigin = CGPoint(x: 16, y: 153)
+    private static let messageOrigin = CGPoint(x: 16, y: 152)
     private static let messageWidth: CGFloat = 216
     /// The neutral particle camera with `ParticleSystem_SetCameraProjection(…, 1)`: orthographic.
     private static let projection = HGSSParticleProjection(camera: {
@@ -59,6 +59,7 @@ struct HGSSEvolutionScene: View {
             if let image = artwork.messageWindow {
                 Image(nsImage: image).resizable().interpolation(.none)
                     .frame(width: HGSS.ds(image.size.width), height: HGSS.ds(image.size.height))
+                    .hgssSymmetricDialogueArtwork()
                     .offset(y: HGSS.ds(Self.messageWindowTop))
             }
             if let message = frame.message {
@@ -66,7 +67,7 @@ struct HGSSEvolutionScene: View {
                     .offset(x: HGSS.ds(Self.messageOrigin.x), y: HGSS.ds(Self.messageOrigin.y))
             }
             if showsPrompt {
-                Text("▼").font(HGSS.text(.secondary)).foregroundStyle(.white)
+                Text("▼").font(HGSS.text(.secondary)).foregroundStyle(artwork.messageForeground)
                     .offset(x: HGSS.ds(237), y: HGSS.ds(171))
             }
             Color.black.opacity(Double(frame.black) / Double(HGSSEvolutionTimeline.fadeLevels))
@@ -119,14 +120,10 @@ struct HGSSEvolutionScene: View {
 
     /// Prints one character a frame; the unprinted rest stays laid out so lines never reflow.
     private func messageText(_ message: String, artwork: HGSSEvolutionArtwork) -> some View {
-        let text = HGSS.dialogueLines(message)
-        let printed = printsInstantly ? text.count : min(text.count, frame.messageElapsed)
-        let visible = Text(String(text.prefix(printed)))
-        let hidden = Text(String(text.dropFirst(printed))).foregroundStyle(.clear)
-        return (visible + hidden).hgssDialogue(ink: artwork.messageForeground, window: true)
-            .lineLimit(2)
-            .frame(width: HGSS.ds(Self.messageWidth), alignment: .topLeading)
-        .accessibilityHidden(true)
+        HGSSDialogueText(text: message, ink: artwork.messageForeground,
+                         visibleCharacters: printsInstantly ? nil : frame.messageElapsed)
+            .hgssDialogueArea().frame(width: HGSS.ds(Self.messageWidth))
+            .accessibilityHidden(true)
     }
 }
 

@@ -31,9 +31,9 @@ struct HGSSConfirmationPanel: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            Text(title).font(HGSS.font(22)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            HGSSDialogueText(text: title, lines: nil).fixedSize(horizontal: false, vertical: true)
             ForEach(details, id: \.self) { line in
-                Text(line).font(HGSS.font(18)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                HGSSDialogueText(text: line, lines: nil).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Button(cancelTitle, action: onCancel).buttonStyle(HGSSButtonStyle(selected: cursor == 0))

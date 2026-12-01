@@ -299,7 +299,7 @@ struct HGSSLoungeView: View {
                 .padding(.trailing, HGSS.Metrics.gap)
             }
             Button { advance(current) } label: {
-                HGSSBattleMessageBox(text: current.pages[current.page], showsContinue: !current.isAsking && !current.isChoosing)
+                HGSSDialogueWindow(text: current.pages[current.page], showsContinue: !current.isAsking && !current.isChoosing)
             }
             .buttonStyle(.plain)
         }

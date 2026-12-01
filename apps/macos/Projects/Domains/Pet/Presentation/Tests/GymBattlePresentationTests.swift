@@ -181,8 +181,13 @@ struct GymBattlePresentationTests {
                 Rectangle().fill(HGSS.coral).frame(width: 112, height: 112)
             })
             #expect(height(panel) <= room, "panel would scroll: \(height(panel)) > \(room)")
-            try write(capture(panel.frame(width: 504).background(HGSS.aqua).environment(\.hgssAssetBundle, bundle)),
-                      name: offer == nil ? "encounter-waiting-panel" : "encounter-offer-panel")
+            let image = try capture(panel.frame(width: 504).background(HGSS.aqua).environment(\.hgssAssetBundle, bundle))
+            let pixels = PixelMeasure(image)
+            for edge in [0, image.height - 1] {
+                let background = try #require(pixels.color(x: 0, y: edge))
+                #expect((1..<image.width).allSatisfy { pixels.color(x: $0, y: edge) == background })
+            }
+            try write(image, name: offer == nil ? "encounter-waiting-panel" : "encounter-offer-panel")
         }
     }
 

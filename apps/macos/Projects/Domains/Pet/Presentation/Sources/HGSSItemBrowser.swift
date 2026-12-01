@@ -180,14 +180,14 @@ struct HGSSItemBrowser: View {
             } else if actionVisible {
               VStack(alignment: .leading, spacing: HGSS.Metrics.gap) {
                 if let openingNotice {
-                    Text(openingNotice).hgssDialogue()
+                    HGSSDialogueText(text: openingNotice, lines: nil)
                     Button(L10n.t("확인"), action: dismissAction).buttonStyle(HGSSButtonStyle(selected: true))
                 } else if let selected {
                     HStack {
                         itemIcon(selected.item)
                         Text(selected.item.displayName).hgssDialogue()
                     }
-                    Text(activeNotice ?? quantityPrompt(selected) ?? selected.explanation).hgssDialogue()
+                    HGSSDialogueText(text: activeNotice ?? quantityPrompt(selected) ?? selected.explanation, lines: nil)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                     if let shopProductDescription {
@@ -286,7 +286,7 @@ struct HGSSItemBrowser: View {
                 .padding(.trailing, HGSS.Metrics.gap)
             }
             Button { if !asks { activate(entry) } } label: {
-                HGSSBattleMessageBox(text: pages[page], showsContinue: !asks)
+                HGSSDialogueWindow(text: pages[page], showsContinue: !asks)
             }
             .buttonStyle(.plain)
         }

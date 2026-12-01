@@ -93,16 +93,7 @@ struct HGSSBattlePartyResultBox: View {
 
     var body: some View {
         let footer = HGSSBattleLayout.message
-        return Text(text)
-            .hgssDialogue()
-            .hgssFit(lines: 2)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(.horizontal, HGSS.ds(8))
-            .padding(.vertical, HGSS.ds(5))
-            .background(Color.white)
-            .padding(HGSS.Metrics.inset)
-            .background(Color(white: 0.22))
-            .frame(width: footer.width, height: footer.height)
+        return HGSSDialogueWindow(text: text)
             .offset(x: footer.minX, y: footer.minY)
             .allowsHitTesting(false)
     }

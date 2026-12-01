@@ -176,12 +176,8 @@ struct HGSSTradeScreen: View {
                 .offset(x: 8, y: CGFloat(126 + 68 * index))
             }
             if nearbyCount == 0 {
-                Text(Self.emptyText(for: center.status))
-                    .hgssDialogue().hgssFit(lines: 3)
-                    .frame(width: 448, alignment: .topLeading)
-                    .padding(.horizontal, 16).padding(.vertical, 12)
-                    .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
-                    .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+                HGSSDialogueText(text: Self.emptyText(for: center.status), lines: 3)
+                    .hgssDialoguePanel(height: HGSS.Metrics.dialogueLine * 3).frame(width: 480)
                     .offset(x: 16, y: 150)
             }
             strip(text: game.unsettledTrade != nil ? TradeRejection.pendingTrade.message : center.notice ?? (nearbyCount > shown.count
@@ -350,11 +346,7 @@ struct HGSSTradeScreen: View {
 
     private func dialogueBox(_ text: String, buttons: [(String, () -> Void)]) -> some View {
         HStack(alignment: .bottom, spacing: 12) {
-            Text(HGSS.dialogueLines(text)).hgssDialogue(window: true).hgssFit(lines: 2)
-                .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
-                .padding(.horizontal, 24).padding(.vertical, 8)
-                .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
-                .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+            HGSSDialogueText(text: text).hgssDialoguePanel()
             VStack(spacing: HGSS.Metrics.inset) {
                 ForEach(Array(buttons.enumerated()), id: \.offset) { index, button in
                     Button(action: button.1) { Text(button.0).frame(maxWidth: .infinity) }

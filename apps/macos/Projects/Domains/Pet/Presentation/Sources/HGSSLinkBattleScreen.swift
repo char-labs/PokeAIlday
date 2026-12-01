@@ -206,12 +206,8 @@ struct HGSSLinkBattleScreen: View {
                 .offset(x: 8, y: CGFloat(126 + 68 * slot))
             }
             if center.peers.isEmpty {
-                Text(Self.emptyText(for: center.status))
-                    .hgssDialogue().hgssFit(lines: 3)
-                    .frame(width: 448, alignment: .topLeading)
-                    .padding(.horizontal, 16).padding(.vertical, 12)
-                    .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
-                    .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+                HGSSDialogueText(text: Self.emptyText(for: center.status), lines: 3)
+                    .hgssDialoguePanel(height: HGSS.Metrics.dialogueLine * 3).frame(width: 480)
                     .offset(x: 16, y: 150)
             }
             if !isAsking {
@@ -331,11 +327,7 @@ struct HGSSLinkBattleScreen: View {
 
     private func dialogueBox(_ text: String, buttons: [(String, () -> Void)]) -> some View {
         HStack(alignment: .bottom, spacing: 12) {
-            Text(text).hgssDialogue().hgssFit(lines: 2)
-                .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
-                .padding(.horizontal, 24).padding(.vertical, 12)
-                .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
-                .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+            HGSSDialogueText(text: text).hgssDialoguePanel()
             if !buttons.isEmpty {
                 HGSSContextMenuWindow(titles: buttons.map(\.0), selectedIndex: cursor, width: HGSS.ds(44),
                                       accessibilityLabel: text) { buttons[$0].1() }

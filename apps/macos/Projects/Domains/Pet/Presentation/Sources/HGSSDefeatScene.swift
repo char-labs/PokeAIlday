@@ -8,9 +8,10 @@ struct HGSSDefeatScene: View {
         VStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
                 Color.white
-                Text(message).font(HGSS.text()).foregroundStyle(HGSS.ink)
-                    .multilineTextAlignment(.center).lineSpacing(4)
-                    .frame(width: 400, height: 240, alignment: .top)
+                HGSSDialogueText(text: message, lines: nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .offset(x: -HGSS.ds(4))
+                    .frame(width: HGSS.ds(200), height: HGSS.ds(120), alignment: .top)
                     .offset(x: 64, y: 80)
                 Text("▼").font(HGSS.text(.secondary)).foregroundStyle(HGSS.ink)
                     .position(x: 472, y: 352)

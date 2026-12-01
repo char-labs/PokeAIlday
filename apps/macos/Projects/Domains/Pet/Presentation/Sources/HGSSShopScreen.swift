@@ -205,14 +205,12 @@ struct HGSSShopScreen: View {
                 if mode == .confirm, currency == .yen, productDescription == nil, L10n.language == .korean {
                     // Prefer a whole sentence per line when the price sentence fits at native size.
                     ViewThatFits(in: .horizontal) {
-                        Text(message).hgssDialogue(ink: Self.ink, window: true).fixedSize()
-                        Text(message.replacingOccurrences(of: ". ", with: ".\u{2028}"))
-                            .hgssDialogue(ink: Self.ink, window: true).fixedSize()
-                        Text(message).hgssDialogue(ink: Self.ink, window: true).hgssFit(lines: 2)
+                        HGSSDialogueText(text: message, ink: Self.ink).fixedSize()
+                        HGSSDialogueText(text: message.replacingOccurrences(of: ". ", with: ".\n"), ink: Self.ink).fixedSize()
+                        HGSSDialogueText(text: message, ink: Self.ink)
                     }
                 } else {
-                    Text(HGSS.dialogueLines(message)).hgssDialogue(ink: Self.ink, window: true)
-                        .hgssFit(lines: productDescription == nil ? 2 : 1)
+                    HGSSDialogueText(text: message, ink: Self.ink, lines: productDescription == nil ? 2 : 1)
                 }
             }
             .layoutPriority(1)
@@ -221,13 +219,9 @@ struct HGSSShopScreen: View {
                     .hgssFit(lines: 2, minimumScale: HGSS.Fit.tight)
             }
         }
-            // Keep the original dialogue footprint.
-            .frame(width: 376, height: productDescription == nil ? HGSS.Metrics.dialogueLine * 2 : 72,
-                   alignment: productDescription == nil ? .topLeading : .leading)
-            .padding(.horizontal, 24).padding(.vertical, productDescription == nil ? 12 : 8)
-            .background(HGSSFrame().fill(.white))
-            .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
-            .offset(x: 16, y: 4)
+            .hgssDialoguePanel(height: productDescription == nil ? HGSS.Metrics.dialogueLine * 2 : 72)
+            .frame(width: 424)
+            .offset(x: 16)
             .accessibilityAddTraits(.updatesFrequently)
     }
 

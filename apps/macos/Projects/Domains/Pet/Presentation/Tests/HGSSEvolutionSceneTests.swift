@@ -123,6 +123,15 @@ struct HGSSEvolutionSceneTests {
             renderer.scale = 1
             let image = try #require(renderer.cgImage)
             #expect(image.width == 512 && image.height == 384)
+            if name == "intro" {
+                let pixels = PixelMeasure(image)
+                let interior = pixels.columns(inRows: 350..<351) {
+                    $0.redComponent > 0.98 && $0.greenComponent > 0.98 && $0.blueComponent > 0.98
+                }
+                let left = try #require(interior.first), right = try #require(interior.last)
+                #expect(left == 20)
+                #expect(image.width - 1 - right == left)
+            }
             try write(image, name: "evolution-\(name)")
         }
     }

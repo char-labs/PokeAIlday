@@ -64,12 +64,7 @@ struct HGSSTrainerSetupFlow: View {
             }
             .padding(.top, 8).frame(maxHeight: .infinity, alignment: .top)
             HStack(alignment: .bottom, spacing: 12) {
-                Text(HGSS.dialogueLines(failed ? StorageRejection.notSaved.message : Self.line(step, appearance: appearance, name: name)))
-                    .hgssDialogue(window: true).hgssFit(lines: 2)
-                    .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
-                    .padding(.horizontal, 24).padding(.vertical, 8)
-                    .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
-                    .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+                HGSSDialogueText(text: failed ? StorageRejection.notSaved.message : Self.line(step, appearance: appearance, name: name)).hgssDialoguePanel()
                 if step != .appearance {
                     VStack(spacing: HGSS.Metrics.inset) {
                         ForEach(Array([L10n.t("예"), L10n.t("아니요")].enumerated()), id: \.offset) { index, title in

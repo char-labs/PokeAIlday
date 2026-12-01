@@ -156,7 +156,7 @@ ADR-0002와 [책임 명세](2026-11-09-client-server-responsibilities.md)는 PvP
 원작에서 통신대전은 포켓몬센터 2층 접수처에 말을 걸고, 콜로세움 방으로 걸어 들어가 시작한다. 이 앱에는 필드와 포켓몬센터가 없다. 그래서 화면을 둘로 나눈다.
 
 - **원작을 그대로 쓰는 곳:** 대사, 목록 창과 예/아니요, 배틀 화면 전체(HUD·명령·메시지 상자·트레이너 등장), 기권·승패 문구, 트레이너 카드 뒷면. 원작 문구와 원작 위치를 쓴다.
-- **디자인 시스템으로 채우는 곳:** 원작이 필드를 걸어서 해결하는 부분(통신 메뉴 고르기, 근처 트레이너 목록, 상대별 전적, 끊김 안내). [디자인 시스템](../design/design-system.md)의 부품(`HGSSMenuButtonLabel`, `HGSSMenuHeading`, `HGSSPromptBar`, `HGSSBattleMessageBox`, `HGSSFrame`)과 토큰만 쓰고, 새 시각 언어는 만들지 않는다. 근처 교환 화면이 이미 같은 방식으로 만들어져 있으므로 그 구조를 따른다.
+- **디자인 시스템으로 채우는 곳:** 원작이 필드를 걸어서 해결하는 부분(통신 메뉴 고르기, 근처 트레이너 목록, 상대별 전적, 끊김 안내). [디자인 시스템](../design/design-system.md)의 부품(`HGSSMenuButtonLabel`, `HGSSMenuHeading`, `HGSSPromptBar`, `HGSSDialogueWindow`, `HGSSFrame`)과 토큰만 쓰고, 새 시각 언어는 만들지 않는다. 근처 교환 화면이 이미 같은 방식으로 만들어져 있으므로 그 구조를 따른다.
 - 모든 화면은 메뉴와 같은 한 화면(512×384, DS 256×192)이고, 배틀만 위아래 두 화면이다. 방향키·Enter·Esc로 모두 닿는다.
 - 원작과 다르게 만든 곳은 [hgss-interface.md](../design/hgss-interface.md)의 차이 목록에 적는다.
 

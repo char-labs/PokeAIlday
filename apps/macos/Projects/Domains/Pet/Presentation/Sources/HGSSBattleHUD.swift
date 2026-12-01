@@ -177,37 +177,6 @@ struct HGSSBattleHUD: View {
     }
 }
 
-struct HGSSBattleMessageBox: View {
-    let text: String
-    var showsContinue = false
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            Canvas { context, _ in
-                for (rect, color) in [
-                    (CGRect(x: 0, y: 0, width: 512, height: 96), Color(white: 0.22)),
-                    (CGRect(x: 4, y: 4, width: 504, height: 88), Color(red: 216 / 255, green: 192 / 255, blue: 112 / 255)),
-                    (CGRect(x: 6, y: 6, width: 500, height: 84), Color(white: 0.42)),
-                    (CGRect(x: 14, y: 10, width: 484, height: 76), Color.white),
-                ] {
-                    context.fill(HGSSFrame(radius: 2, insetAmount: 0).path(in: rect), with: .color(color))
-                }
-            }
-            Text(HGSS.dialogueLines(text)).hgssDialogue(window: true).lineLimit(2)
-                .frame(width: 440, height: 64, alignment: .topLeading)
-                .offset(x: 24, y: 16)
-            if showsContinue {
-                Text("▼").font(HGSS.text(.secondary)).foregroundStyle(HGSS.ink)
-                    .offset(x: 480, y: 64)
-            }
-        }
-        .frame(width: 512, height: 96)
-        .background(Color(white: 0.22))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(text)
-    }
-}
-
 /// Shared 24×10 DS-pixel status plate. Healthy Pokémon do not render a plate.
 struct HGSSStatusBadge: View {
     static let size = CGSize(width: 48, height: 20)

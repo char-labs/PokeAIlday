@@ -67,9 +67,8 @@ struct HGSSPCStorageView: View {
         return CGPoint(x: left ? 385 : 464, y: (left ? 137 : 153) + 64 * CGFloat(row))
     }
     static let closeCenter = CGPoint(x: 424, y: 353)
-    /// Message window: its art is transparent above DS row 10 and below row 42, so it sits 5 DS px lower than its
-    /// 48 px band to reach the screen bottom (the bottom buttons no longer show under it). Its frame starts at 318pt.
-    static let messageY: CGFloat = 298
+    /// Extend the cream middle by 12 DS rows while keeping the bottom edge anchored.
+    static let messageY: CGFloat = 298 - HGSS.ds(12)
     static var messageFrameTop: CGFloat { messageY + 20 }
 
     /// The box or party place under a drag point (24 pt = half a 48 pt cell), party only while the tray is open.
@@ -439,12 +438,20 @@ struct HGSSPCStorageView: View {
     @ViewBuilder private var overlayView: some View {
         if messageVisible {
             ZStack(alignment: .topLeading) {
-                artwork("pc-message", width: 512, height: 96, fallback: Self.cream)
-                // The window art is transparent above DS y 9; text starts inside its frame, not at the art's top.
-                Text(HGSS.dialogueLines(prompt)).hgssDialogue(ink: Self.text, window: true).hgssFit(lines: 2)
-                    .frame(width: 464, height: 64, alignment: .topLeading).offset(x: 24, y: 26)
+                if let image = art("pc-message") {
+                    Image(nsImage: image)
+                        .resizable(capInsets: EdgeInsets(top: 24, leading: 0, bottom: 23, trailing: 0))
+                        .interpolation(.none)
+                        .frame(width: 256, height: 60)
+                        .scaleEffect(2, anchor: .topLeading)
+                } else {
+                    Self.cream.frame(width: 512, height: 88).offset(y: HGSS.ds(10))
+                }
+                // Start at the top of the text area inside the cream frame.
+                HGSSDialogueText(text: prompt, ink: Self.text).hgssDialogueArea().frame(width: 464)
+                    .offset(x: 24, y: HGSS.Metrics.dialogueLine)
             }
-            .frame(width: 512, height: 96, alignment: .topLeading)
+            .frame(width: 512, height: HGSS.ds(60), alignment: .topLeading)
             .offset(y: Self.messageY)
             .onTapGesture { if overlay == nil { dismissNotice() } }
         }

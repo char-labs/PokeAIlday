@@ -111,7 +111,7 @@ struct HGSSLinkBattleEntryScreen: View {
         // HGSS party window 34: messages take a full-width two-line window over the prompt and its buttons.
         .overlay(alignment: .topLeading) {
             if let message {
-                HGSSBattleMessageBox(text: message, showsContinue: true).offset(y: 288).onTapGesture { self.message = nil }
+                HGSSDialogueWindow(text: message, showsContinue: true).offset(y: 288).onTapGesture { self.message = nil }
             }
         }
         .gameKeyboard(priority: 30, handle: handle)

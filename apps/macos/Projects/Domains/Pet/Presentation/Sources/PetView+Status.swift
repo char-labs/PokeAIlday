@@ -252,7 +252,10 @@ extension PetView {
                     handleConfirmationKey(key)
                 }
         } else if let message = routeMessage {
-            VStack(spacing: 12) { Text(message).hgssDialogue(); Button(L10n.t("확인")) { routeMessage = nil } }
+            VStack(spacing: 12) {
+                HGSSDialogueText(text: message, lines: nil).fixedSize(horizontal: false, vertical: true)
+                Button(L10n.t("확인")) { routeMessage = nil }
+            }
                 .padding(20).frame(width: 440).background(HGSS.paper)
                 .gameKeyboard(priority: 80) { key in
                     if key == .confirm || key == .cancel || key == .back { routeMessage = nil }
@@ -262,7 +265,7 @@ extension PetView {
             Button { advanceLearnedMoveNotice(message) } label: {
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    HGSSBattleMessageBox(text: message, showsContinue: true).frame(width: 512, height: 96)
+                    HGSSDialogueWindow(text: message, showsContinue: true).frame(width: 512, height: 96)
                 }.frame(width: 512, height: 384).contentShape(Rectangle())
             }
             .buttonStyle(.plain)

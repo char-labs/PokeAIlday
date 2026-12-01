@@ -9,11 +9,46 @@ private final class LearningVisualResources: NSObject {}
 
 @MainActor
 struct BattleLearningVisualTests {
+    @Test(arguments: ["가", "가\n가", "Go!", "Hello,\nTrainer!"])
+    func partyResultsAndFieldDialogueShareTheirTextPosition(_ message: String) throws {
+        let font = try #require(Bundle(for: LearningVisualResources.self).url(forResource: "Galmuri11", withExtension: "ttf"))
+        CTFontManagerRegisterFontsForURL(font as CFURL, .process, nil)
+        let field = HGSSDialogueWindow(text: message)
+        let party = HGSSBattlePartyResultBox(text: message)
+            .frame(width: 512, height: 384, alignment: .topLeading)
+        func inkRows(_ image: CGImage, top: Int) -> [Int] {
+            PixelMeasure(image).rows(inColumns: 24..<180) { $0.redComponent < 0.5 }
+                .filter { (top + 12..<top + 84).contains($0) }.map { $0 - top }
+        }
+        let rows = inkRows(try #require(ImageRenderer(content: field).cgImage), top: 0)
+        let firstLine = message.components(separatedBy: "\n")[0]
+        let single = HGSSDialogueWindow(text: firstLine)
+        let singleRows = inkRows(try #require(ImageRenderer(content: single).cgImage), top: 0)
+        #expect(try #require(rows.first) == singleRows.first)
+        #expect(try #require(rows.first) < 22)
+        let result = try #require(ImageRenderer(content: party).cgImage)
+        #expect(inkRows(result, top: 288) == rows)
+    }
+
+    @Test func printingDialogueKeepsItsFirstLineInPlace() throws {
+        let font = try #require(Bundle(for: LearningVisualResources.self).url(forResource: "Galmuri11", withExtension: "ttf"))
+        CTFontManagerRegisterFontsForURL(font as CFURL, .process, nil)
+        func rows(_ printed: Int?) throws -> [Int] {
+            let text = HGSSDialogueText(text: "가\n가", visibleCharacters: printed)
+                .hgssDialogueArea().frame(width: 160).background(.white)
+            let image = try #require(ImageRenderer(content: text).cgImage)
+            return PixelMeasure(image).rows(inColumns: 0..<40) { $0.redComponent < 0.5 }
+        }
+        let first = try rows(1), complete = try rows(nil)
+        #expect(!first.isEmpty)
+        #expect(complete == first + first.map { $0 + 32 })
+    }
+
     @Test func learnedMoveReceiptAlignsVisibleKoreanInkOnBothLines() throws {
         let bundle = Bundle(for: LearningVisualResources.self)
         let font = try #require(bundle.url(forResource: "Galmuri11", withExtension: "ttf"))
         CTFontManagerRegisterFontsForURL(font as CFURL, .process, nil)
-        let box = HGSSBattleMessageBox(text: "리자드는\n용의분노를 배웠다!")
+        let box = HGSSDialogueWindow(text: "리자드는\n용의분노를 배웠다!")
         let image = try #require(ImageRenderer(content: box).cgImage)
         let bitmap = NSBitmapImageRep(cgImage: image)
         func inkStart(_ rows: Range<Int>) -> Int? {
@@ -104,7 +139,7 @@ struct BattleLearningVisualTests {
             let url = try #require(bundle.url(forResource: font, withExtension: "ttf"))
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
-        let renderer = ImageRenderer(content: HGSSBattleMessageBox(text: "가\n가").environment(\.colorScheme, .light))
+        let renderer = ImageRenderer(content: HGSSDialogueWindow(text: "가\n가").environment(\.colorScheme, .light))
         renderer.scale = 1
         let measure = PixelMeasure(try #require(renderer.cgImage))
         let rows = measure.rows(inColumns: 24..<60) { $0.redComponent < 0.5 && $0.greenComponent < 0.5 }.filter { (12..<84).contains($0) }

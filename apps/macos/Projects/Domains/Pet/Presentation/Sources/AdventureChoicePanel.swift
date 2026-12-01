@@ -28,7 +28,7 @@ struct AdventureChoicePanel: View {
                 Text(title).font(HGSS.text()).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Text(message).font(HGSS.text(.secondary)).lineSpacing(4)
+            HGSSDialogueText(text: message, lines: nil)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let detail {
                 Text(detail).font(HGSS.font(15)).lineSpacing(3)

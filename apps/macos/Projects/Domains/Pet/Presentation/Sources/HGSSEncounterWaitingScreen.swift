@@ -23,7 +23,7 @@ struct HGSSEncounterWaitingScreen<Pet: View>: View {
                     .background(HGSS.paper, in: HGSSFrame())
                     .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
                     .offset(x: 16, y: HGSSBattleLayout.opponentHUD.minY)
-                HGSSBattleMessageBox(text: L10n.t("다음 배틀을 기다리고 있어요") + "\n" + L10n.t("AI 작업을 하면 야생 포켓몬을 만날 수 있어요."))
+                HGSSDialogueWindow(text: L10n.t("다음 배틀을 기다리고 있어요") + "\n" + L10n.t("AI 작업을 하면 야생 포켓몬을 만날 수 있어요."))
                     .offset(y: 288)
             }
             .frame(width: 512, height: 384)
@@ -78,41 +78,40 @@ struct HGSSEncounterWaitingPanel<Pet: View>: View {
     var body: some View {
         VStack(spacing: HGSS.Metrics.inset) {
             Spacer(minLength: 0)
-            petArea
-            HGSSGrassGauge(progress: offer == nil ? encounterProgress : 1)
-            Spacer(minLength: 0)
-            HGSSTextWindow {
-                HStack {
-                    if let offer {
-                        Text(offer.canBattle ? L10n.t("야생 포켓몬이 나타났어요!") + "\n" + L10n.t("배틀할까요?")
-                                             : L10n.t("야생 포켓몬이 나타났어요!") + "\n" + L10n.t("포켓몬을 먼저 회복해 주세요."))
-                        Spacer(minLength: HGSS.Metrics.gap)
-                        VStack(alignment: .leading, spacing: HGSS.Metrics.inset) {
-                            choice(L10n.t("예"), selected: !selectsNo && offer.canBattle, action: offer.onYes)
-                                .disabled(!offer.canBattle)
-                                .opacity(offer.canBattle ? 1 : 0.4)
-                            choice(L10n.t("아니요"), selected: selectsNo || !offer.canBattle, action: offer.onNo)
-                        }
-                        // Zero-size host for the AppKit key bridge, so offscreen renders don't draw its placeholder.
-                        .background { Color.clear.frame(width: 0, height: 0).gameKeyboard(priority: 30) { key in
-                            switch key {
-                            case .left, .up, .number(1): selectsNo = false
-                            case .right, .down, .number(2): selectsNo = true
-                            case .confirm:
-                                if selectsNo || !offer.canBattle { offer.onNo() } else { offer.onYes() }
-                            case .cancel, .back: offer.onNo()
-                            default: return false
-                            }
-                            return true
-                        } }
-                    } else {
-                        Text(L10n.t("다음 배틀을 기다리고 있어요") + "\n" + L10n.t("AI 작업을 하면 풀숲이 흔들려요."))
-                        Spacer(minLength: 0)
-                    }
-                }
-                .hgssDialogue()
-                .lineSpacing(HGSS.Metrics.inset)
+            HStack(spacing: HGSS.Metrics.dialogueInset) {
+                petArea
+                HGSSGrassGauge(progress: offer == nil ? encounterProgress : 1)
             }
+            Spacer(minLength: 0)
+            HStack {
+                if let offer {
+                    HGSSDialogueText(text: offer.canBattle ? L10n.t("야생 포켓몬이 나타났어요!") + "\n" + L10n.t("배틀할까요?")
+                                         : L10n.t("야생 포켓몬이 나타났어요!") + "\n" + L10n.t("포켓몬을 먼저 회복해 주세요."))
+                    Spacer(minLength: HGSS.Metrics.gap)
+                    VStack(alignment: .leading, spacing: HGSS.Metrics.inset) {
+                        choice(L10n.t("예"), selected: !selectsNo && offer.canBattle, action: offer.onYes)
+                            .disabled(!offer.canBattle)
+                            .opacity(offer.canBattle ? 1 : 0.4)
+                        choice(L10n.t("아니요"), selected: selectsNo || !offer.canBattle, action: offer.onNo)
+                    }
+                    // Zero-size host for the AppKit key bridge, so offscreen renders don't draw its placeholder.
+                    .background { Color.clear.frame(width: 0, height: 0).gameKeyboard(priority: 30) { key in
+                        switch key {
+                        case .left, .up, .number(1): selectsNo = false
+                        case .right, .down, .number(2): selectsNo = true
+                        case .confirm:
+                            if selectsNo || !offer.canBattle { offer.onNo() } else { offer.onYes() }
+                        case .cancel, .back: offer.onNo()
+                        default: return false
+                        }
+                        return true
+                    } }
+                } else {
+                    HGSSDialogueText(text: L10n.t("다음 배틀을 기다리고 있어요") + "\n" + L10n.t("AI 작업을 하면 풀숲이 흔들려요."))
+                    Spacer(minLength: 0)
+                }
+            }
+            .hgssDialoguePanel()
         }
         .foregroundStyle(HGSS.ink)
         .padding(.horizontal, HGSS.Metrics.gap)
@@ -123,20 +122,6 @@ struct HGSSEncounterWaitingPanel<Pet: View>: View {
 
     /// Fits between the status panel's heading and prompt bar, so the panel never scrolls.
     static var height: CGFloat { 264 }
-}
-
-/// The HGSS text window: dark rim, gold line, slate line, white page. Same layers as `HGSSBattleMessageBox`.
-private struct HGSSTextWindow<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-    var body: some View {
-        content()
-            .padding(.horizontal, HGSS.ds(9)).padding(.vertical, HGSS.Metrics.menuSpacing)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white, in: HGSSFrame(radius: HGSS.Radius.control))
-            .overlay { HGSSFrame(radius: HGSS.Radius.control).stroke(Color(white: 0.42), lineWidth: 2).padding(5) }
-            .overlay { HGSSFrame(radius: HGSS.Radius.control).stroke(Color(red: 216 / 255, green: 192 / 255, blue: 112 / 255), lineWidth: 2).padding(3) }
-            .overlay { HGSSFrame(radius: HGSS.Radius.control).stroke(Color(white: 0.22), lineWidth: 3) }
-    }
 }
 
 /// How close the next wild encounter is, drawn like the HGSS HP bar with a "풀숲" (grass) tag in the "HP" slot.

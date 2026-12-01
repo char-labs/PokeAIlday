@@ -105,7 +105,7 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .overlay(alignment: .bottom) {
             if onNextInput != nil, let message {
-                HGSSBattleMessageBox(text: message, showsContinue: true)
+                HGSSDialogueWindow(text: message, showsContinue: true)
             }
         }
     }

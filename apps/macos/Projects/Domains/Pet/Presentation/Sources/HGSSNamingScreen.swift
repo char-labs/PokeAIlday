@@ -89,11 +89,11 @@ struct HGSSNamingScreen<Icon: View>: View {
 
     private func topScreen(_ now: Date) -> some View {
         ZStack(alignment: .topLeading) {
-            pixels("naming-top", at: .zero)
+            pixels("naming-top", at: .zero).hgssSymmetricDialogueArtwork()
             // Window 9 at tiles (2, 19), FONT_MESSAGE in font palette 8.
-            Text(prompt).hgssDialogue(ink: artwork.textColor("messageForeground") ?? HGSS.ink)
-                .lineLimit(2).frame(width: HGSS.ds(216), alignment: .topLeading)
-                .offset(x: HGSS.ds(16), y: HGSS.ds(153))
+            HGSSDialogueText(text: prompt, ink: artwork.textColor("messageForeground") ?? HGSS.ink)
+                .hgssDialogueArea().frame(width: HGSS.ds(224))
+                .offset(x: HGSS.ds(16), y: HGSS.ds(152))
             fade(now)
         }
         .frame(width: HGSS.ds(256), height: HGSS.ds(192), alignment: .topLeading)

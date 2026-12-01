@@ -15,12 +15,7 @@ struct HGSSNicknameQuestion<Sprite: View>: View {
             sprite().frame(height: 160)
             Spacer()
             HStack(alignment: .bottom, spacing: 12) {
-                Text(HGSS.dialogueLines(L10n.t("{pokemon}에게 이름을 붙이겠습니까?", ["pokemon": name])))
-                    .hgssDialogue(window: true).hgssFit(lines: 2)
-                    .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
-                    .padding(.horizontal, 24).padding(.vertical, 16)
-                    .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
-                    .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+                HGSSDialogueText(text: L10n.t("{pokemon}에게 이름을 붙이겠습니까?", ["pokemon": name])).hgssDialoguePanel()
                 VStack(spacing: HGSS.Metrics.inset) {
                     ForEach(Array([L10n.t("예"), L10n.t("아니요")].enumerated()), id: \.offset) { index, title in
                         Button { index == 0 ? onYes() : onNo() } label: {

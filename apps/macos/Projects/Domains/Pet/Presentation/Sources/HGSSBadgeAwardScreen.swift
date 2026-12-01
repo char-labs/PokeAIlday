@@ -66,7 +66,7 @@ struct HGSSBadgeAwardScreen: View {
             Color.white.opacity(BadgeAwardTimeline.flash(tick))
                 .frame(width: 512, height: 288)
                 .allowsHitTesting(false)
-            HGSSBattleMessageBox(text: message)
+            HGSSDialogueWindow(text: message)
                 .offset(y: 288)
         }
     }

@@ -130,8 +130,7 @@ struct StarterBriefcaseView: View {
                     .hgssDialogue(ink: Color(red: 0.78, green: 0.22, blue: 0.16), compact: true)
                     .lineLimit(1)
             }
-            Text(failure ?? (selection.phase == .choosing ? L10n.t("어느 포켓몬과 함께할까요?") : L10n.t("이 포켓몬으로 하겠습니까?")))
-                .hgssDialogue().hgssFit(minimumScale: HGSS.Fit.gentle)
+            HGSSDialogueText(text: failure ?? (selection.phase == .choosing ? L10n.t("어느 포켓몬과 함께할까요?") : L10n.t("이 포켓몬으로 하겠습니까?")), lines: 1)
             if selection.phase == .choosing {
                 HStack {
                     Text(L10n.t("← → 선택   Enter 확인")).font(HGSS.text(.secondary))

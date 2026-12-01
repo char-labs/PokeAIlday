@@ -120,7 +120,7 @@ struct HGSSBattleRestorePPScreen<Icon: View>: View {
         ZStack(alignment: .topLeading) {
             HGSSFrame(radius: 2, insetAmount: 0).fill(Color(white: 0.22))
             HGSSFrame(radius: 2, insetAmount: 0).fill(Color.white).padding(4)
-            Text(Self.prompt).hgssDialogue().hgssFit()
+            HGSSDialogueText(text: Self.prompt, lines: 1)
                 .frame(width: 352, height: 32, alignment: .leading).offset(x: 16, y: 16)
         }
         .frame(width: 384, height: 64).offset(x: 8, y: 320)
