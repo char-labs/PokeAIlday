@@ -14,19 +14,12 @@ struct HGSSNicknameQuestion<Sprite: View>: View {
             Spacer()
             sprite().frame(height: 160)
             Spacer()
-            HStack(alignment: .bottom, spacing: 12) {
-                HGSSDialogueText(text: L10n.t("{pokemon}에게 이름을 붙이겠습니까?", ["pokemon": name])).hgssDialoguePanel()
-                VStack(spacing: HGSS.Metrics.inset) {
-                    ForEach(Array([L10n.t("예"), L10n.t("아니요")].enumerated()), id: \.offset) { index, title in
-                        Button { index == 0 ? onYes() : onNo() } label: {
-                            Text(title).frame(maxWidth: .infinity)
-                        }
-                            .buttonStyle(HGSSButtonStyle(selected: index == cursor))
-                            .onHover { if $0 { cursor = index } }
-                            .accessibilityAddTraits(index == cursor ? .isSelected : [])
-                    }
+            // The field question: the message box with the YES/NO window above its right end.
+            VStack(alignment: .trailing, spacing: HGSS.Metrics.gap) {
+                HGSSFieldChoices(titles: [L10n.t("예"), L10n.t("아니요")], selected: cursor, onHover: { cursor = $0 }) {
+                    $0 == 0 ? onYes() : onNo()
                 }
-                .frame(width: 112)
+                HGSSDialogueText(text: L10n.t("{pokemon}에게 이름을 붙이겠습니까?", ["pokemon": name])).hgssDialoguePanel()
             }
             .padding(16)
         }

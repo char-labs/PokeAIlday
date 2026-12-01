@@ -275,14 +275,9 @@ struct HGSSItemBrowser: View {
         let asks = page == pages.count - 1
         return VStack(alignment: .trailing, spacing: HGSS.Metrics.gap) {
             if asks {
-                VStack(spacing: 4) {
-                    answerButton(L10n.t("예"), yes: true) { activate(entry) }
-                    answerButton(L10n.t("아니요"), yes: false, action: dismissAction)
+                HGSSFieldChoices(titles: [L10n.t("예"), L10n.t("아니요")], selected: confirmYes ? 0 : 1) {
+                    $0 == 0 ? activate(entry) : dismissAction()
                 }
-                .padding(6)
-                .frame(width: MoveLearningLayout.answers.width, height: MoveLearningLayout.answers.height)
-                .background(HGSSFrame().fill(.white))
-                .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
                 .padding(.trailing, HGSS.Metrics.gap)
             }
             Button { if !asks { activate(entry) } } label: {
@@ -290,20 +285,6 @@ struct HGSSItemBrowser: View {
             }
             .buttonStyle(.plain)
         }
-    }
-
-    private func answerButton(_ title: String, yes: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Text("▶").font(HGSS.text(.secondary)).frame(width: HGSS.ds(9))
-                    .opacity(confirmYes == yes ? 1 : 0).accessibilityHidden(true)
-                Text(title).hgssDialogue().lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(confirmYes == yes ? .isSelected : [])
     }
 
     /// Splits each message into pages of at most two lines, the size of the dialogue box.

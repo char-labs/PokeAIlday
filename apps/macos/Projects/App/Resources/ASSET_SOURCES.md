@@ -176,6 +176,7 @@ The special trainer keys are `green` (Viridian first battle) and `red` (Mt. Silv
 
 `export-hgss-normal-battlefield.py` uses screen 2 of `a/0/0/7`, character 9 and palette 194 for Viridian Gym, and character 8 and palettes 191–193 for Mt. Silver. It relocates the original platform characters 143/144 (building, OBJ palette 19) or 141/142 (snow, palettes 16–18) from `a/0/0/8` into BG3. The manifests record the input archive digests and filenames.
 
+- `HGSSFieldWindowArtwork/`: the HGSS field menu window frame (menus, YES/NO, the money box) exported by `scripts/export-hgss-field-window.py` from pret/pokeheartgold at the pinned commit: `files/a/0/3/8` member 0 (nine 8x8 tiles) with palette member 25, as `LoadUserFrameGfx1(..., frame 0)` loads them. Generated and git-ignored; distributed through `private-assets`.
 ## Lounge field artwork
 
 Prepared under `private-assets/apps/macos/Projects/App/Resources/HGSSLoungeArtwork/`. The manifest records the map headers, matrix, event, area and land IDs, the source member or byte range of each exported file, and its SHA-256. Source: [pret/pokeheartgold, pinned revision](https://github.com/pret/pokeheartgold/tree/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd).

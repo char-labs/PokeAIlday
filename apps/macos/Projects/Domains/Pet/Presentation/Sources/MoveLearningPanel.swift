@@ -186,14 +186,12 @@ struct MoveLearningPanel: View {
             }
             .offset(x: MoveLearningLayout.dialog.minX, y: MoveLearningLayout.dialog.minY)
             if showsAnswers {
-                VStack(spacing: 4) {
-                    answerButton(L10n.t("예"), yes: true)
-                    answerButton(L10n.t("아니요"), yes: false)
+                HGSSFieldChoices(titles: [L10n.t("예"), L10n.t("아니요")], selected: flow.selectsYes ? 0 : 1,
+                                 isEnabled: { _ in !busy }) {
+                    perform(flow.answer($0 == 0, moveCount: pokemon.moves.count, busy: busy))
                 }
-                .padding(6)
-                .frame(width: MoveLearningLayout.answers.width, height: MoveLearningLayout.answers.height)
-                .background(HGSSFrame().fill(.white))
-                .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+                // The original field window, its bottom right where the old box ended.
+                .frame(width: MoveLearningLayout.answers.width, height: MoveLearningLayout.answers.height, alignment: .bottomTrailing)
                 .offset(x: MoveLearningLayout.answers.minX, y: MoveLearningLayout.answers.minY)
             }
         }
@@ -357,24 +355,6 @@ struct MoveLearningPanel: View {
     }
 
     private func typeBadgeColor(_ type: String) -> Color { HGSS.typeColor(type) }
-
-    private func answerButton(_ title: String, yes: Bool) -> some View {
-        Button {
-            perform(flow.answer(yes, moveCount: pokemon.moves.count, busy: busy))
-        } label: {
-            HStack(spacing: 4) {
-                Text("▶").font(HGSS.text(.secondary))
-                    .frame(width: HGSS.ds(9))
-                    .opacity(flow.selectsYes == yes ? 1 : 0)
-                    .accessibilityHidden(true)
-                Text(title).hgssDialogue().lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).disabled(busy)
-        .accessibilityAddTraits(flow.selectsYes == yes ? .isSelected : [])
-    }
 
     private func perform(_ action: MoveLearningFlow.Action?) {
         switch action {

@@ -62,9 +62,11 @@ struct GymBadgeCaseVisualTests {
         let directory = AuditOutput.directory(root: root)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         for (name, panel) in questions {
-            let renderer = ImageRenderer(content: panel.environment(\.colorScheme, .light)); renderer.scale = 1
+            let renderer = ImageRenderer(content: panel.environment(\.colorScheme, .light).environment(\.hgssAssetBundle, bundle))
+            renderer.scale = 1
             let image = try #require(renderer.cgImage)
-            #expect(image.width == 440 && image.height <= 384, "\(name): \(image.width)×\(image.height)")
+            // The field message box and the choice window fill the 512×384 game panel, as other field questions.
+            #expect(image.width == 512 && image.height == 384, "\(name): \(image.width)×\(image.height)")
             try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
                 .write(to: directory.appendingPathComponent("gym-confirmation-\(name).png"))
         }

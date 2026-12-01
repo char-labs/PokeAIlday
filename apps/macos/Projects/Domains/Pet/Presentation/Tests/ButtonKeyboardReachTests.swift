@@ -44,11 +44,33 @@ struct ButtonKeyboardReachTests {
         defer { window.close() }
         try press(enter, in: window)
         #expect(cancels == 1 && confirms == 0)
-        try press(right, in: window)
+        // The action sits above the cancel choice, as YES above NO in the HGSS field window.
+        try press(up, in: window)
         try press(enter, in: window)
         #expect(confirms == 1)
         try press(53, in: window) // Esc
         #expect(cancels == 2)
+    }
+
+    @Test func confirmationPagesItsMessageBeforeTheChoice() throws {
+        struct Harness: View {
+            @State var cursor = 0
+            let onCancel: () -> Void, onConfirm: () -> Void
+            var body: some View {
+                HGSSConfirmationPanel(title: "포기하면 패배로 처리돼요.", details: ["소지금 일부를 잃어요.", "포켓몬은 모두 회복돼요."],
+                                      cancelTitle: "계속 싸운다", confirmTitle: "패배를 받아들인다",
+                                      cursor: $cursor, onCancel: onCancel, onConfirm: onConfirm)
+            }
+        }
+        var cancels = 0, confirms = 0
+        let window = host(Harness(onCancel: { cancels += 1 }, onConfirm: { confirms += 1 }))
+        defer { window.close() }
+        try press(up, in: window) // No choice on the first page.
+        try press(enter, in: window) // Turns to the second page.
+        #expect(cancels == 0 && confirms == 0)
+        try press(up, in: window)
+        try press(enter, in: window)
+        #expect(confirms == 1 && cancels == 0)
     }
 
     @Test func machineTeachingReturnFollowsTheParty() throws {

@@ -43,6 +43,8 @@ PokeAIlday macOS 화면을 새로 만들거나 고칠 때 쓰는 토큰·컴포�
 | `HGSS.Metrics.dialogueVerticalInset` | 8 | 16 | 대화창 위아래 여백(틀 포함) |
 | `HGSS.Metrics.itemIcon`         |  32 |  64 | 원작 item_icon OBJ를 정확히 2배로 그리는 크기                      |
 | `HGSS.Metrics.loungeMenuWidth`  | 120 | 240 | 라운지 자판기 메뉴 창(음료 이름과 가격 한 줄)                      |
+| `HGSS.Metrics.moneyBox`  | 152, 8, 80×32 | 304, 16, 160×64 | 필드 소지금 창(원작 타일 (20, 2), 10×4 타일 창의 틀 위치와 안쪽 크기) |
+| `HGSS.Metrics.fieldWindowFrame`  | 8 | 16 | 필드 창 틀 한 타일(`hgssFieldWindow()`, `a/0/3/8` 0번) |
 
 한 묶음의 간격은 한 토큰으로 맞춘다. 한 곳만 숫자를 바꾸면 그 묶음 전체가 어긋난다.
 
@@ -78,6 +80,7 @@ PokeAIlday macOS 화면을 새로 만들거나 고칠 때 쓰는 토큰·컴포�
 - 시설 직원·안내 NPC·배틀·기술 학습처럼 화면 하단에 대사만 보이면 `HGSSDialogueWindow(text:showsContinue:)`를 쓴다. 다음 페이지가 있을 때만 진행 표시를 켠다. 진행 입력과 선택지는 해당 화면이 처리한다. 필드와 교환의 글 시작점은 원작 타일 (2, 19), 즉 512×384pt 화면의 (32, 304)pt다. 좌우 글 여백은 각각 32pt다.
 - 선택지 옆이나 상점의 대화창에는 `HGSSDialogueText(text:).hgssDialoguePanel()`을 쓴다. 기본 글 영역은 64pt이며, 필드 대화와 같은 테두리에 좌우 24pt·위아래 16pt 여백을 둔다. 첫 줄은 글 영역의 왼쪽 위에서 시작한다. 한 줄 대사는 아래 줄을 비워 두고, 두 줄 대사는 같은 위치에서 시작해 둘째 줄을 32pt 아래에 찍는다.
 - PC·이름 입력·진화처럼 그림에 창이 포함된 화면은 `HGSSDialogueText(text:).hgssDialogueArea()`를 그림 안쪽에 놓는다. 진화·이름 입력 그림은 `hgssSymmetricDialogueArtwork()`로 오른쪽 테두리를 왼쪽과 같은 두께로 그린다. 진행 표시는 그 위에 따로 그린다. 순차 출력은 `visibleCharacters`로 표시할 글자 수를 전달한다. 글자가 나타나는 동안 줄 위치가 유지된다.
+- 대화 중 예/아니요 같은 선택은 원작 필드처럼 대화창 위 오른쪽에 `HGSSFieldChoices`로 띄운다(한 줄 16px, 커서 ▶). 흰 사각형(`HGSSFrame` 채움)이나 `HGSSButtonStyle` 버튼으로 새 선택 창을 만들지 않는다. 원작 그림으로 그리는 상점·PC·파티 메뉴는 그 그림을 쓴다.
 - 제목·상품 설명·버튼이 함께 있는 복합 창은 대사 부분에 `HGSSDialogueText`를 쓴다. 긴 본문은 `lines: nil`로 모두 표시한다. 목록 조작 안내에는 `HGSSPromptBar`를 쓴다.
 
 ## 색
@@ -118,6 +121,7 @@ PokeAIlday macOS 화면을 새로 만들거나 고칠 때 쓰는 토큰·컴포�
 | `HGSSItemBrowser`                                          | `HGSSItemBrowser.swift`      | 가방·상점의 주머니, 여섯 칸, 페이지                 |
 | `HGSSPartyGrid`, `HGSSPartyCard`, `HGSSPartyNumber`        | `HGSSPartyGrid.swift`        | 파티 2열 카드와 숫자                                |
 | `HGSSPartyContextMenu`                                     | `HGSSPartyContextMenu.swift` | 파티 오른쪽 아래 작은 선택 창                       |
+| `hgssFieldWindow()`, `HGSSFieldChoices`                    | `HGSSFieldWindow.swift`      | 원작 필드 창 틀(`a/0/3/8` 0번): 메뉴·소지금 창, 대화 위 예/아니요 등 선택 창 |
 | `HGSSBattleHUD`, `HGSSStatusBadge` | `HGSSBattleHUD.swift`        | 배틀 정보·대화·상태 판                              |
 | `HGSSGameShell`                                            | `HGSSGameShell.swift`        | 데스크톱 패널 바깥 틀(캔버스는 줄이지 않음)         |
 | `HGSSKeyboardHelp`                                         | `HGSSKeyboardHelp.swift`     | `?`/F1 도움말                                       |

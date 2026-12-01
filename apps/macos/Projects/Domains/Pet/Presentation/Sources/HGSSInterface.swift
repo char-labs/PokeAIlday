@@ -35,6 +35,10 @@ enum HGSS {
         static let itemIcon = ds(32)
         /// The Lounge vending machine's menu window: a drink name and its price on one row (msg_0191_00209…).
         static let loungeMenuWidth = ds(120)
+        /// FieldSystem_ShowMoneyBox: the window at tile (20, 2), 10x4 tiles, so its frame starts at (152, 8).
+        static let moneyBox = CGRect(x: ds(152), y: ds(8), width: ds(80), height: ds(32))
+        /// One 8-pixel tile of the field window frame (files/a/0/3/8 member 0) on each side of the window.
+        static let fieldWindowFrame = ds(8)
     }
     enum Lettering { case body, secondary }
     static func text(_ role: Lettering = .body) -> Font {

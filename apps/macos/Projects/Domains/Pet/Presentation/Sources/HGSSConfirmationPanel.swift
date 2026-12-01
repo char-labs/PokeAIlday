@@ -7,7 +7,9 @@ enum GameConfirmation {
     case forfeitPenalty
 }
 
-/// A two-button question over the game panel: cancel on the left (cursor 0), the action on the right (cursor 1).
+/// A question in the HGSS field message box, with the choice window above its right end as YES/NO opens:
+/// the action on top (cursor 1), the cancel below (cursor 0, where each question starts).
+/// Lines are paged two at a time like field dialogue; the choice opens on the last page.
 /// Used before a gym or trainer battle starts and before a forfeit (spec 2026-11-28-gym-challenge-confirmation).
 struct HGSSConfirmationPanel: View {
     let title: String
@@ -17,32 +19,39 @@ struct HGSSConfirmationPanel: View {
     @Binding var cursor: Int
     let onCancel: () -> Void
     let onConfirm: () -> Void
+    @State private var page = 0
+
+    private var pages: [String] {
+        let lines = [title] + details
+        return stride(from: 0, to: lines.count, by: 2).map { lines[$0..<min($0 + 2, lines.count)].joined(separator: "\n") }
+    }
+    private var isLast: Bool { page >= pages.count - 1 }
 
     func handle(_ key: GameKey) -> Bool {
         switch key {
-        case .left, .up: cursor = 0
-        case .right, .down: cursor = 1
         case .cancel, .back: onCancel()
+        case .confirm where !isLast: page += 1
         case .confirm: if cursor == 1 { onConfirm() } else { onCancel() }
+        case .up, .down: if isLast { cursor = 1 - cursor }
         default: break
         }
         return true
     }
 
     var body: some View {
-        VStack(spacing: 18) {
-            HGSSDialogueText(text: title, lines: nil).fixedSize(horizontal: false, vertical: true)
-            ForEach(details, id: \.self) { line in
-                HGSSDialogueText(text: line, lines: nil).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .trailing, spacing: HGSS.Metrics.gap) {
+            Spacer(minLength: 0)
+            if isLast {
+                HGSSFieldChoices(titles: [confirmTitle, cancelTitle], selected: cursor == 1 ? 0 : 1,
+                                 onHover: { cursor = $0 == 0 ? 1 : 0 }) { $0 == 0 ? onConfirm() : onCancel() }
+                    .padding(.trailing, HGSS.Metrics.gap)
             }
-            HStack {
-                Button(cancelTitle, action: onCancel).buttonStyle(HGSSButtonStyle(selected: cursor == 0))
-                Button(confirmTitle, action: onConfirm).buttonStyle(HGSSButtonStyle(selected: cursor == 1))
+            Button { if !isLast { page += 1 } } label: {
+                HGSSDialogueWindow(text: pages[min(page, pages.count - 1)], showsContinue: !isLast)
             }
+            .buttonStyle(.plain)
         }
-        .padding(24).frame(width: 440).background(HGSS.paper)
-        .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
-        .buttonStyle(HGSSButtonStyle())
+        .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height)
         .gameKeyboard(priority: 80, handle: handle)
     }
 }

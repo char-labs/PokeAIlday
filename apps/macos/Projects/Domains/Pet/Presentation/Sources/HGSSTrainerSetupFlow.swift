@@ -63,18 +63,14 @@ struct HGSSTrainerSetupFlow: View {
                 }
             }
             .padding(.top, 8).frame(maxHeight: .infinity, alignment: .top)
-            HStack(alignment: .bottom, spacing: 12) {
-                HGSSDialogueText(text: failed ? StorageRejection.notSaved.message : Self.line(step, appearance: appearance, name: name)).hgssDialoguePanel()
+            // The field question: the message box with the YES/NO window above its right end.
+            VStack(alignment: .trailing, spacing: HGSS.Metrics.gap) {
                 if step != .appearance {
-                    VStack(spacing: HGSS.Metrics.inset) {
-                        ForEach(Array([L10n.t("예"), L10n.t("아니요")].enumerated()), id: \.offset) { index, title in
-                            Button { answer = index; confirm() } label: { Text(title).frame(maxWidth: .infinity) }
-                                .buttonStyle(HGSSButtonStyle(selected: index == answer))
-                                .onHover { if $0 { answer = index } }
-                        }
+                    HGSSFieldChoices(titles: [L10n.t("예"), L10n.t("아니요")], selected: answer, onHover: { answer = $0 }) {
+                        answer = $0; confirm()
                     }
-                    .frame(width: 112)
                 }
+                HGSSDialogueText(text: failed ? StorageRejection.notSaved.message : Self.line(step, appearance: appearance, name: name)).hgssDialoguePanel()
             }
             .padding(12)
         }
