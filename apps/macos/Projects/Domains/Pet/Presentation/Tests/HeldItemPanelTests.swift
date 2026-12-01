@@ -17,12 +17,17 @@ struct HeldItemPanelTests {
         return pet
     }
 
-    private func host(_ party: [GamePokemon], recipient: UUID? = nil, box: Box) throws -> (NSWindow, NSHostingView<AnyView>) {
+    private func bundleWithFonts() throws -> Bundle {
         let bundle = Bundle(for: HeldItemResources.self)
         for name in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
             let url = try #require(bundle.url(forResource: name, withExtension: "ttf"))
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
+        return bundle
+    }
+
+    private func host(_ party: [GamePokemon], recipient: UUID? = nil, box: Box) throws -> (NSWindow, NSHostingView<AnyView>) {
+        let bundle = try bundleWithFonts()
         let view = HeldItemPanel(item: .potion, party: party, recipientID: recipient, icon: { _ in AnyView(Color.clear) },
                                  onBack: { box.backs += 1 }, onGive: { box.given.append($0); return box.rejection })
             .environment(\.colorScheme, .light).environment(\.hgssAssetBundle, bundle)
@@ -128,10 +133,7 @@ struct HeldItemPanelTests {
 
     /// The whole keyboard route through the real pet panel: party GIVE and TAKE, leaving the bag, and GIVE from the bag.
     @Test func partyAndBagRoutesGiveAndTakeThroughThePetPanel() async throws {
-        let bundle = Bundle(for: HeldItemResources.self)
-        for name in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
-            CTFontManagerRegisterFontsForURL(try #require(bundle.url(forResource: name, withExtension: "ttf")) as CFURL, .process, nil)
-        }
+        let bundle = try bundleWithFonts()
         let store = try FakeRecoveryStore(party: [], item: .potion)
         store.game = TrainerGame()
         store.game.chooseLocalStarter("Squirtle", seed: 8)

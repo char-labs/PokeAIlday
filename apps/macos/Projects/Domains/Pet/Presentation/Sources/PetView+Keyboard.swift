@@ -65,7 +65,7 @@ extension PetView {
         }
         if key == .menu { menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true; return true }
         if destination == .party, !showsMainMenu, !showsPartySummary, selectedRecoveryItem == nil,
-           partySwapping || partyNotice != nil || partyMenuID != nil || partySwapSourceID != nil {
+           partySwapping || isPartyFlowOpen {
             return handlePartyFlowKey(key)
         }
         if key == .cancel || key == .back {

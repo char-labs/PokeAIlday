@@ -46,6 +46,8 @@ struct HGSSPartyContextMenu: View {
     var body: some View {
         if enabled {
             HGSSContextMenuWindow(titles: options.map(\.title), selectedIndex: selectedIndex,
+                                  // Six rows at the normal height run past the party screen's 328 points.
+                                  rowHeight: options.count > 5 ? HGSS.Metrics.buttonHeight : HGSS.Metrics.menuButtonHeight,
                                   accessibilityLabel: L10n.t("포켓몬 메뉴")) { onSelect(options[$0]) }
         }
     }
@@ -60,6 +62,7 @@ struct HGSSContextMenuWindow: View {
     /// Options shown as unavailable that can still be picked, to say why.
     var isDimmed: (Int) -> Bool = { _ in false }
     var width = HGSS.ds(88)
+    var rowHeight = HGSS.Metrics.menuButtonHeight
     let accessibilityLabel: String
     let onSelect: (Int) -> Void
 
@@ -67,7 +70,7 @@ struct HGSSContextMenuWindow: View {
         VStack(spacing: HGSS.Metrics.inset) {
             ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
                 Button { onSelect(index) } label: { Text(title).frame(maxWidth: .infinity) }
-                    .buttonStyle(HGSSButtonStyle(selected: index == selectedIndex, minimumHeight: titles.count > 5 ? HGSS.Metrics.buttonHeight : HGSS.Metrics.menuButtonHeight,
+                    .buttonStyle(HGSSButtonStyle(selected: index == selectedIndex, minimumHeight: rowHeight,
                                                  dimmed: isDimmed(index)))
                     .disabled(!isEnabled(index))
                     .accessibilityAddTraits(index == selectedIndex ? .isSelected : [])

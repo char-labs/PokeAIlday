@@ -56,9 +56,9 @@ struct HeldItemPanel: View {
         guard party.indices.contains(slot) else { return }
         index = slot
         let pet = party[slot]
-        guard pet.heldItem != nil else { give(to: pet); return }
+        guard let held = pet.heldItemDisplayName else { give(to: pet); return }
         message = L10n.t("{pokemon|은/는} 이미\n{item|을/를} 지니고 있다.",
-                         ["pokemon": PokemonDisplayName.name(of: pet), "item": pet.heldItemDisplayName ?? ""])
+                         ["pokemon": PokemonDisplayName.name(of: pet), "item": held])
         phase = .holding
     }
 
@@ -115,7 +115,7 @@ extension HeldItemRejection {
         case .notHolding: L10n.t("{pokemon|은/는} 아무것도 지니고 있지 않다.", ["pokemon": pokemon])
         case .unknownItem: L10n.t("이 도구는 가방에 넣을 수 없어요.")
         case .bagFull: L10n.t("가방이 가득 찼다.")
-        case .notSaved: L10n.t("모험을 저장하지 못해 바꾸지 않았어요.")
+        case .notSaved: StorageRejection.notSaved.message
         }
     }
 }

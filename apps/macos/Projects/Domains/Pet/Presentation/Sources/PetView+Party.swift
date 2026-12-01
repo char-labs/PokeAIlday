@@ -15,6 +15,8 @@ extension PetView {
             canLead: target.map { $0.hp > 0 && $0.id != store.game.activeID } ?? false)
     }
 
+    var isPartyFlowOpen: Bool { partyNotice != nil || partyMenuID != nil || partySwapSourceID != nil }
+
     func closePartyFlow() {
         guard !partySwapping else { return }
         partyMenuID = nil; partySwapSourceID = nil; partyMenuCursor = 0; partyMenuShowsItems = false; partyNotice = nil
@@ -70,20 +72,14 @@ extension PetView {
     /// Back to the screen GIVE started from: the bag, or the party when it already named the Pokémon.
     func closeHeldItemPanel() {
         selectedRecoveryItem = nil; givingItem = nil
-        if heldItemRecipientID != nil { leaveBagToParty() }
-    }
-
-    func leaveBagToParty() {
-        heldItemRecipientID = nil
-        destination = .party
+        if heldItemRecipientID != nil { destination = .party }
     }
 
     func handlePartyFlowKey(_ key: GameKey) -> Bool {
         if partySwapping { return true }
         if partyNotice != nil {
-            guard [.confirm, .cancel, .back].contains(key) else { partyNotice = nil; return false }
             partyNotice = nil
-            return true
+            return [.confirm, .cancel, .back].contains(key)
         }
         if partyMenuID != nil {
             let options = partyMenuOptions

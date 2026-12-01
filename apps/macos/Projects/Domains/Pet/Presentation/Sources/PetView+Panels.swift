@@ -443,13 +443,13 @@ extension PetView {
                         // Held items and berries are only held; vitamins work outside battle only.
                         canAct: !givesOnly && ([.medicine, .pp, .technicalMachines].contains(item.category)
                             || ([.items, .vitamins].contains(item.category) && store.game.battle == nil)),
-                        canGive: gives && item.isHoldable,
+                        canGive: item.isHoldable,
                         confirmation: isMachinePocket && !showsMachineSamples ? MachineTeachingPanel.bootMessages(item) : [])
                 },
                 money: nil, notice: nil,
                 // An empty pocket shows only its empty slots, as in HGSS.
                 emptyMessage: "", emptyAction: nil,
-                onCancel: { if givesOnly { leaveBagToParty() } else { showsMainMenu = true } },
+                onCancel: { if givesOnly { destination = .party } else { showsMainMenu = true } },
                 action: { givingItem = nil; selectedRecoveryItem = $0 }, showsBagInspector: !bagRecoveryOnly,
                 onGive: gives ? { givingItem = $0; selectedRecoveryItem = $0 } : nil)
         }

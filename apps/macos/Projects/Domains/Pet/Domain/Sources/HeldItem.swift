@@ -14,7 +14,7 @@ public extension InventoryItem {
     }
 
     /// HGSS item_data.csv `prevent_toss`: HMs cannot be held, TMs can.
-    var isHoldable: Bool { !rawValue.hasPrefix("hm") }
+    var isHoldable: Bool { !isHiddenMachine }
 }
 
 public extension TrainerGame {

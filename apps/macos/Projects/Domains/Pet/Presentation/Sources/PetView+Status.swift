@@ -161,7 +161,7 @@ extension PetView {
                 onBack: showsMainMenu ? nil : {
                     if selectedRecoveryItem != nil { selectedRecoveryItem = nil }
                     else if showsPartySummary { showsPartySummary = false }
-                    else if partyNotice != nil || partyMenuID != nil || partySwapSourceID != nil { if !partySwapping { closePartyFlow() } }
+                    else if isPartyFlowOpen { closePartyFlow() }
                     else if destination == .badges { openMainMenu() }
                     else { showsMainMenu = true }
             })
@@ -180,6 +180,7 @@ extension PetView {
         .onChange(of: destination) { _, next in
             menuCursor = PopoverDestination.menuOrder.firstIndex(of: next) ?? 0
             selectedRecoveryItem = nil
+            if next != .bag { heldItemRecipientID = nil }
             showsPartySummary = false
             battleCursor = 0
             if next == .party, selectedPartyID == nil { selectedPartyID = store.game.activeID }

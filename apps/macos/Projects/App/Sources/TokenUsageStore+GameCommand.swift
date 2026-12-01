@@ -118,19 +118,21 @@ extension TokenUsageStore {
 
     func changeStorage(_ change: (inout TrainerGame) -> StorageRejection?) -> StorageRejection? {
         guard isLocalOnly, !preparingAppUpdate, !appUpdateBlocked else { return .notSaved }
-        var probe = game
-        if let rejection = change(&probe) { return rejection }
-        switch changeLocal({ _ = change(&$0) }) {
-        case .saved, .unchanged: return nil
-        case .notAttempted, .failed: return .notSaved
-        }
+        return changeLocal(change, notSaved: .notSaved)
     }
 
     func changeHeldItem(_ change: (inout TrainerGame) -> HeldItemRejection?) -> HeldItemRejection? {
         guard isLocalOnly, !gameCommandInFlight, !preparingAppUpdate, !appUpdateBlocked else { return .unavailable }
+        return changeLocal(change, notSaved: .notSaved)
+    }
+
+    private func changeLocal<Rejection>(_ change: (inout TrainerGame) -> Rejection?, notSaved: Rejection) -> Rejection? {
         var probe = game
         if let rejection = change(&probe) { return rejection }
-        return changeLocal({ _ = change(&$0) }) == .saved ? nil : .notSaved
+        switch changeLocal({ _ = change(&$0) }) {
+        case .saved, .unchanged: return nil
+        case .notAttempted, .failed: return notSaved
+        }
     }
 
     func renamePokemon(_ id: UUID, to nickname: String) -> StorageRejection? {

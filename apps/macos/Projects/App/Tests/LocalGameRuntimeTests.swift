@@ -248,6 +248,9 @@ struct LocalGameRuntimeTests {
         let relaunched = makeStore()
         #expect(relaunched.game.active?.heldItem == "potion")
         #expect(relaunched.game.inventory.quantity(of: .potion) == count - 1)
+        // Giving the item already held changes nothing, which is not a failed save.
+        #expect(relaunched.changeHeldItem { $0.giveItem(.potion, to: id) } == nil)
+        #expect(relaunched.changeHeldItem { $0.giveItem(.potion, to: id) } == nil)
 
         // A file where the directory was fails on any permission setup.
         try FileManager.default.removeItem(at: folder)

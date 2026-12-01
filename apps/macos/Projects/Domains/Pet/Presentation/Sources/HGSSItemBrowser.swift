@@ -195,7 +195,7 @@ struct HGSSItemBrowser: View {
                         HGSSDialogueText(text: activeNotice ?? quantityPrompt(selected) ?? selected.explanation, lines: nil)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
-                        if onGive != nil {
+                        if usesItemMenu {
                             let menu = itemMenu(selected)
                             HGSSContextMenuWindow(titles: menu.map(\.title), selectedIndex: menuIndex,
                                                   accessibilityLabel: selected.item.displayName) { menu[$0].run() }
@@ -207,7 +207,7 @@ struct HGSSItemBrowser: View {
                     }
                     if let maximum = quantityMaximum {
                         quantityControls(selected, maximum: maximum)
-                    } else if onGive == nil {
+                    } else if !usesItemMenu {
                     HStack {
                         Button(L10n.t("취소"), action: dismissAction)
                             .buttonStyle(HGSSButtonStyle(selected: actionNavigation.index == 0))
@@ -237,7 +237,7 @@ struct HGSSItemBrowser: View {
                     }
                 }
                 Text(quantityMaximum != nil && !confirmingQuantity ? L10n.t("↑↓ 1개 · ←→ 10개 · Enter 결정 · Esc 취소")
-                     : onGive != nil && selected != nil ? L10n.t("↑ ↓ 선택 · Enter 확인 · Esc 돌아가기") : L10n.t("← → 선택 · Enter 확인 · Esc 돌아가기")).font(HGSS.font(12))
+                     : usesItemMenu ? L10n.t("↑ ↓ 선택 · Enter 확인 · Esc 돌아가기") : L10n.t("← → 선택 · Enter 확인 · Esc 돌아가기")).font(HGSS.font(12))
               }
               .padding(12).frame(width: HGSS.Metrics.canvas.width - 16)
               .background(HGSSFrame().fill(.white))
@@ -319,6 +319,8 @@ struct HGSSItemBrowser: View {
         }
     }
 
+    private var usesItemMenu: Bool { onGive != nil && selected != nil }
+
     private func itemMenu(_ entry: Entry) -> [(title: String, run: () -> Void)] {
         var menu: [(title: String, run: () -> Void)] = []
         if entry.canAct { menu.append((entry.actionTitle, { activate(entry) })) }
@@ -390,12 +392,11 @@ struct HGSSItemBrowser: View {
         if actionVisible {
             // Empty pockets remain explorable; a real item confirmation owns all other input.
             if entries.isEmpty, case .pocket(let backwards) = key { return changePocket(backwards: backwards) }
-            if onGive != nil, let selected {
+            if usesItemMenu, let selected {
                 let menu = itemMenu(selected)
                 switch key {
                 case .help: return false
-                case .up: menuIndex = (menuIndex + menu.count - 1) % menu.count
-                case .down: menuIndex = (menuIndex + 1) % menu.count
+                case .up, .down: menuIndex = GameListNavigation.move(key, index: menuIndex, selectable: Array(menu.indices))
                 case .confirm: menu[min(menuIndex, menu.count - 1)].run()
                 case .cancel, .back: dismissAction()
                 default: break
