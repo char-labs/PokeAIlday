@@ -44,6 +44,19 @@ public struct PetProgression: Codable, Equatable, Sendable {
         suppressesEvolutionForCurrentBatch = false
     }
 
+    /// Original experience units shared by token growth, battle rewards and the summary screen.
+    public var experienceOnGrowthCurve: (total: Int, toNextLevel: Int, fraction: Double)? {
+        let earnedLevel = min(100, max(profile.level, profile.experience / 100))
+        guard let progress = BattleExperienceProgress.current(species: profile.speciesName, level: earnedLevel,
+            normalizedExperience: profile.experience, previous: battleExperienceProgress),
+            let table = BattleExperienceCatalog.definition.growthTables[progress.growthRate] else { return nil }
+        let total = table[earnedLevel] + progress.rawWithinLevel
+        if profile.level < earnedLevel { return (total, 0, 1) }
+        let span = progress.levelSpan
+        let fraction = span > 0 ? Double(progress.rawWithinLevel) / Double(span) : 0
+        return (total, span - progress.rawWithinLevel, pendingEvolution != nil && span > 0 ? 1 : fraction)
+    }
+
     public mutating func applyTokenDelta(_ tokenDelta: Int, now: Date = Date()) -> [PetProgressionEvent] {
         guard tokenDelta > 0 else { return [] }
         guard profile.level < 100 else { return [] }

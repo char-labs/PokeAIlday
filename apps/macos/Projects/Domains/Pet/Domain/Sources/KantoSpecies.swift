@@ -33,12 +33,15 @@ public struct KantoSpecies: Equatable, Sendable {
 
     public var tradeEvolution: KantoSpecies? { Self.tradeEvolutions[dexNumber].flatMap(Self.species(dexNumber:)) }
 
+    private static let dexByName = Dictionary(uniqueKeysWithValues: catalog.map { ($0.name, $0.dexNumber) })
+
     public static func species(dexNumber: Int) -> KantoSpecies? {
-        catalog.first { $0.dexNumber == dexNumber }
+        guard dexNumber > 0, dexNumber <= catalog.count else { return nil }
+        return catalog[dexNumber - 1]
     }
 
     public static func species(named name: String) -> KantoSpecies? {
-        catalog.first { $0.name == name }
+        dexByName[name].flatMap(species(dexNumber:))
     }
 
     // HeartGold/SoulSilver (Generation IV) level-triggered evolutions whose

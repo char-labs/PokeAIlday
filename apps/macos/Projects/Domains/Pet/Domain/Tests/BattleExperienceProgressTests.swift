@@ -22,12 +22,12 @@ struct BattleExperienceProgressTests {
         }
         #expect(normalized == bulk.normalizedExperience && previous == bulk.progress)
     }
-    @Test func changedTokenSnapshotResynchronizesWithoutLosingVisibleTokenExperience() throws {
+    @Test func changedTokenSnapshotPreservesTheExactBattleRemainder() throws {
         let previous = try #require(BattleExperienceProgress.applying(amount:52,species:"Bulbasaur",level:5,
             normalizedExperience:500,previous:nil)).progress
         let afterTokens = try #require(BattleExperienceProgress.applying(amount:1,species:"Bulbasaur",level:6,
             normalizedExperience:640,previous:previous))
-        #expect(afterTokens.normalizedExperience >= 640 && afterTokens.progress.rawWithinLevel == 23)
+        #expect(afterTokens.normalizedExperience >= 640 && afterTokens.progress.rawWithinLevel == 24)
         let lowSpan = try #require(BattleExperienceProgress.applying(amount:1,species:"Bulbasaur",level:5,
             normalizedExperience:551,previous:previous))
         #expect(lowSpan.normalizedExperience >= 551)

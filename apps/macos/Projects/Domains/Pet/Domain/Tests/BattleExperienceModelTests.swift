@@ -3,6 +3,37 @@ import Testing
 @testable import PetDomain
 
 struct BattleExperienceModelTests {
+    @Test func gastlySummaryCountsTokensAndBattleRewardsInTheSameUnits() throws {
+        var pet = PetProgression(profile: PetProfile(speciesName: "Gastly", level: 23, experience: 2344))
+        let start = try #require(pet.experienceOnGrowthCurve)
+        let table = try #require(BattleExperienceCatalog.definition.growthTables["MEDIUM_SLOW"])
+        #expect(start.total + start.toNextLevel == table[24])
+        #expect(start.toNextLevel > 56)
+        _ = pet.applyBattleExperience(7)
+        let afterBattle = try #require(pet.experienceOnGrowthCurve)
+        #expect(afterBattle.total == start.total + 7)
+        _ = pet.applyTokenDelta(40 * 23 * 23)
+        let afterTokens = try #require(pet.experienceOnGrowthCurve)
+        #expect(afterTokens.total > afterBattle.total)
+        #expect(afterTokens.total + afterTokens.toNextLevel == table[24])
+        _ = pet.applyBattleExperience(afterTokens.toNextLevel)
+        #expect(pet.profile.level == 24 && pet.experienceOnGrowthCurve?.total == table[24])
+    }
+
+    @Test func representativeTokenGrowthSurvivesReloadAndRepeatedUsageReading() throws {
+        var game = TrainerGame()
+        game.chooseStarter("Charmander")
+        _ = game.applyTokens(0)
+        let start = try #require(game.active?.progression.experienceOnGrowthCurve)
+        _ = game.applyTokens(50_000)
+        let earned = try #require(game.active?.progression.experienceOnGrowthCurve)
+        #expect(earned.total - start.total == 22)
+        #expect(start.toNextLevel - earned.toNextLevel == 22)
+        var restored = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
+        _ = restored.applyTokens(50_000)
+        #expect(restored.active?.progression.experienceOnGrowthCurve?.total == earned.total)
+    }
+
     @Test func rawBattleCarryPersistsWithoutChangingTokenGrowthMath() throws {
         var progression = PetProgression(profile:PetProfile(speciesName:"Bulbasaur",level:5,experience:500))
         let initialAward = progression.applyBattleExperience(52)

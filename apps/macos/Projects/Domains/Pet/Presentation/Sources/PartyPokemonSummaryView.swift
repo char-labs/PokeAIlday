@@ -250,20 +250,9 @@ struct PartyPokemonSummaryView: View {
         (pokemon.hp == 0 ? L10n.t("기절") : pokemon.status?.displayName ?? L10n.t("정상")).localizedCapitalized
     }
 
-    private var experienceProgress: Double {
-        let profile = pokemon.progression.profile
-        // Lv.100 earns no EXP: empty like the battle HUD and nameplate; a waiting evolution shows full.
-        if profile.level >= 100 { return 0 }
-        if pokemon.progression.pendingEvolution != nil { return 1 }
-        return min(1, max(0, Double(profile.experience - profile.level * 100) / 100))
-    }
-
-    private var experienceToNext: Int {
-        let profile = pokemon.progression.profile
-        return profile.level >= 100 ? 0 : max(0, (profile.level + 1) * 100 - profile.experience)
-    }
-
     private var infoPage: some View {
+        let experience = pokemon.progression.experienceOnGrowthCurve
+        let experienceProgress = experience?.fraction ?? 0
         let dex = KantoSpecies.species(named: pokemon.name).map { String(format: "%03d", $0.dexNumber) } ?? "---"
         let rows: [(String, String?)] = [
             (L10n.t("도감 No."), dex),
@@ -284,9 +273,9 @@ struct PartyPokemonSummaryView: View {
                 }
             }
             cell(L10n.t("경험치"), x: 8, y: 176, width: 276, light: true)
-            cell("\(pokemon.progression.profile.experience)", x: 138, y: 208, width: 146, alignment: .trailing)
+            cell(experience.map { String($0.total) } ?? "—", x: 138, y: 208, width: 146, alignment: .trailing)
             cell(L10n.t("다음 레벨까지"), x: 8, y: 240, width: 276, light: true)
-            cell("\(experienceToNext)", x: 138, y: 272, width: 146, alignment: .trailing)
+            cell(experience.map { String($0.toNextLevel) } ?? "—", x: 138, y: 272, width: 146, alignment: .trailing)
             barFill(experienceProgress, x: 144, y: 310, width: 128, height: 4,
                     colors: (Color(red: 115 / 255, green: 222 / 255, blue: 1), Color(red: 49 / 255, green: 165 / 255, blue: 231 / 255)))
                 .accessibilityLabel(L10n.t("다음 레벨까지 경험치"))

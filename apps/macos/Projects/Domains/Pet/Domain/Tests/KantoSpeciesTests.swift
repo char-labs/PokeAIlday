@@ -2,6 +2,16 @@ import Testing
 @testable import PetDomain
 
 struct KantoSpeciesTests {
+    @Test func lookupMatchesEveryCatalogEntry() {
+        for entry in KantoSpecies.catalog {
+            #expect(KantoSpecies.species(dexNumber: entry.dexNumber) == entry)
+            #expect(KantoSpecies.species(named: entry.name) == entry)
+        }
+        #expect(KantoSpecies.species(dexNumber: Int.min) == nil)
+        #expect(KantoSpecies.species(dexNumber: Int.max) == nil)
+        #expect(KantoSpecies.species(named: "pikachu") == nil)
+    }
+
     @Test func containsEveryGenOneDexNumberExactlyOnce() {
         let dexNumbers = KantoSpecies.catalog.map(\.dexNumber)
 
