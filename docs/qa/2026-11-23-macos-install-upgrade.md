@@ -131,3 +131,16 @@ Finder에서 배경 파일을 별도 아이콘으로 표시해 가로 스크롤�
 | 공개 DMG                               | `PokeAIlday-downloads` v0.3.0에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같다. 본 저장소 v0.3.0 태그는 `9239603`이다.                         |
 | 웹 배포                                | `make web-deploy` 직후 CDN이 아직 0.2.14를 돌려줘 비교에 실패했다. 30초 뒤 두 도메인의 `latest.json`·`appcast.xml`이 저장소 파일과 같았고 vercel.app 루트는 200이다. |
 | 0.2.14 → 0.3.0 Sparkle 앱 내 업데이트 | 수행하지 않았다. 사용자가 검증 뒤 바로 배포하도록 요청했다.                                                                                      |
+
+## 0.3.1(build 38) 배포 기록
+
+2026-12-02. `a4278c8`(준비 커밋)에서 빌드했다. 작업 트리에는 앱 번들과 무관한 문서 변경(`CONTRIBUTING.md`, PR 템플릿, `AGENTS.md`)만 남아 있었다. 0.3.0 이후 사용자에게 보이는 변경은 지니게 하다·맡다(PR #4), 배틀 뒤 탁쳐서떨구기 도구 반환과 야생·NPC의 도구 빼앗기 차단(PR #5), 픽업 중지(PR #7), 지닌 도구의 배틀 효과, AI 작업 레벨 업 알림, 파티 화면의 진화의 돌, 두 턴·연속 기술, 원작 예/아니요 창이다. 라운지는 숨긴 상태(`PopoverDestination.showsLounge = false`)로 내보냈다. 배포한 DMG는 SHA-256 `345df139b1a429edf28f821c822eef14e695353163fe82ad039d971aa6950d30`, 28,768,336바이트, Developer ID 서명·공증(`spctl`: Notarized Developer ID)이다.
+
+| 경로                                   | 관찰 결과                                                                                                                                       |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 자동 테스트                            | 세 PR을 합친 `d8086c8`에서 PetDomain 654, PetPresentation 819, GameSyncClientTests 86 통과. 준비 커밋에서 `AppVersionNoticeTests` 8 통과.          |
+| 운영 분석 토큰                         | 후보 DMG 안의 앱이 `scripts/release_analytics.py` 대조를 통과했다.                                                                                |
+| 릴리스 쌍 검증                         | `make macos-release-verify STYLED_DMG=1`이 0.3.0(37)에서 후보(38)로 PASS. 후보 번들의 `PokeAIldayUpdatesEnabled`는 YES다.                         |
+| 비공개 자산                            | 번들에 들어간 macOS 자산 3,928개가 `private-assets`와 같다. 빠진 파일은 번들에서 제외한 라운지 추출물(`HGSSLoungeArtwork/**`, 장면 제외)과 `AppIcon-Debug.icns`·`.gitkeep`뿐이다. |
+| 공개 DMG                               | `PokeAIlday-downloads` v0.3.1에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같다. 본 저장소 v0.3.1 태그는 `a4278c8`이다.                          |
+| 0.3.0 → 0.3.1 Sparkle 앱 내 업데이트 | 수행하지 않았다. 사용자가 실기 검증을 건너뛰고 바로 배포하도록 요청했다.                                                                         |
