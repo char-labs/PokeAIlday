@@ -118,22 +118,42 @@ struct BattleHeldItemTests {
     }
 
     @Test func thePlayerCanStillTakeAndSwap() throws {
-        for move in [covet, trick, switcheroo] {
-            var game = try game(try pet("Pidgey", moves: [move], level: 5),
+        for (move, left) in [(covet, nil), (trick, "potion"), (switcheroo, "potion")] as [(Int, String?)] {
+            var game = try game(try pet("Pidgey", moves: [move], level: 5, holding: left),
                                 against: try pet("Snorlax", moves: [splash], holding: "ether"))
             game.performLocalCommand(.strike(slot: 0)) { _ in }
+            try #require(game.battle != nil)
             #expect(game.pokemon[0].heldItem == "ether", "\(move)")
+            #expect(game.battle?.wild.heldItem == left, "\(move)")
         }
     }
 
-    @Test func linkOpponentsCanTakeAndSwap() throws {
+    @Test func bothLinkSidesCanTakeAndSwap() throws {
         for move in [covet, trick, switcheroo] {
-            let context = LinkBattleContext(battleID: UUID(), requester: UUID(), accepter: UUID(), rule: .single, size: .three)
-            var engine = LinkBattleEngine(context: context, requesterParty: [try pet("Snorlax", moves: [splash], holding: "potion")],
-                                          accepterParty: [try pet("Pidgey", moves: [move], level: 10)], seed: 3, viewer: .requester)
-            _ = engine.apply(.move(slot: 0), from: .requester)
-            _ = engine.apply(.move(slot: 0), from: .accepter)
-            #expect(engine.game.pokemon[0].heldItem == nil, "\(move)")
+            for requesterAttacks in [true, false] {
+                let attacker = try pet("Pidgey", moves: [move], level: 10), holder = try pet("Snorlax", moves: [splash], holding: "potion")
+                let context = LinkBattleContext(battleID: UUID(), requester: UUID(), accepter: UUID(), rule: .single, size: .three)
+                var engine = LinkBattleEngine(context: context, requesterParty: [requesterAttacks ? attacker : holder],
+                                              accepterParty: [requesterAttacks ? holder : attacker], seed: 3, viewer: .requester)
+                _ = engine.apply(.move(slot: 0), from: .requester)
+                _ = engine.apply(.move(slot: 0), from: .accepter)
+                #expect(engine.game.pokemon[0].heldItem == (requesterAttacks ? "potion" : nil), "\(move)")
+                #expect(engine.game.battle?.wild.heldItem == (requesterAttacks ? nil : "potion"), "\(move)")
+            }
         }
+    }
+
+    /// The end of the battle only restores the party, so the box needs its own restore.
+    @Test func aPokemonCaughtIntoTheBoxGetsItsKnockedOffItemBack() throws {
+        var wild = try pet("Pidgey", moves: [splash], level: 10)
+        wild.knockedOffItem = "ether"
+        var game = try game(try pet("Snorlax", moves: [splash]), against: wild)
+        while game.pokemon.count < TrainerGame.maximumPokemonCount { game.pokemon.append(try pet("Pidgey", moves: [splash])) }
+        game.inventory.add(.masterBall)
+        game.performLocalCommand(.capture(ball: .masterBall)) { _ in }
+        try #require(game.battle == nil)
+        let caught = try #require(game.storage.boxes[0].slots[0])
+        #expect(caught.heldItem == "ether")
+        #expect(caught.knockedOffItem == nil)
     }
 }

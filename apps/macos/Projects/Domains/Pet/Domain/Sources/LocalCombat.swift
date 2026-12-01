@@ -421,7 +421,7 @@ enum LocalCombat {
             pages.removeAll()
         }
     }
-    private static func attack(_ user: inout GamePokemon, target: inout GamePokemon, slot: Int?, ownStages: inout [String: Int], targetStages: inout [String: Int], ownConditions: inout [String: Int], targetConditions: inout [String: Int], weather: inout BattleWeatherState?, random: inout LocalBattleRandom, logs: inout [String], onMoveAnnouncement: (GameMove, Int, Int, Bool) -> Void = { _, _, _, _ in }, onMoveAnimation: (Int, Bool) -> Void = { _, _ in }, onMoveHits: (Int, [LocalBattleStep]) -> Void = { _, _ in }, playerActs: Bool = true, canEscape: Bool = true, isLink: Bool = false, onStatChange: (Int, LocalBattleStatChange) -> Void = { _, _ in }, onStatusChange: (Int, Bool, BattleStatus) -> Void = { _, _, _ in }, onHPChange: (Int, HPChange) -> Void = { _, _ in }, onConfusion: (Int, LocalBattleConfusion) -> Void = { _, _ in }, calledMove: GameMove? = nil, calledDepth: Int = 0) {
+    private static func attack(_ user: inout GamePokemon, target: inout GamePokemon, slot: Int?, ownStages: inout [String: Int], targetStages: inout [String: Int], ownConditions: inout [String: Int], targetConditions: inout [String: Int], weather: inout BattleWeatherState?, random: inout LocalBattleRandom, logs: inout [String], onMoveAnnouncement: (GameMove, Int, Int, Bool) -> Void = { _, _, _, _ in }, onMoveAnimation: (Int, Bool) -> Void = { _, _ in }, onMoveHits: (Int, [LocalBattleStep]) -> Void = { _, _ in }, playerActs: Bool = true, canEscape: Bool = true, isLink: Bool, onStatChange: (Int, LocalBattleStatChange) -> Void = { _, _ in }, onStatusChange: (Int, Bool, BattleStatus) -> Void = { _, _, _ in }, onHPChange: (Int, HPChange) -> Void = { _, _ in }, onConfusion: (Int, LocalBattleConfusion) -> Void = { _, _ in }, calledMove: GameMove? = nil, calledDepth: Int = 0) {
         user.ability = LocalAbilityEffects.copiedAbility(user,conditions:ownConditions)
         let name = LocalStatusEffect.name(user, isPlayer: playerActs, wild: canEscape)
         let targetName = LocalStatusEffect.name(target, isPlayer: !playerActs, wild: canEscape)
@@ -1209,7 +1209,7 @@ extension LocalCombat {
                 defenderConditions.removeValue(forKey: "planned-damaging")
                 attack(&user, target: &defender, slot: slot, ownStages: &userStages, targetStages: &defenderStages,
                     ownConditions: &userConditions, targetConditions: &defenderConditions, weather: &field,
-                    random: &sampleRandom, logs: &notes, playerActs: false, canEscape: !isGym)
+                    random: &sampleRandom, logs: &notes, playerActs: false, canEscape: !isGym, isLink: false)
             }
             simulateAttack()
             let charges = own["charging-slot"] == nil && userConditions["charging-slot"] != nil
