@@ -40,8 +40,9 @@ public extension TrainerGame {
         return nil
     }
 
+    /// A traded Pokémon the other Mac has not saved yet may still go back through `undoTrade`, item and all.
     private func heldItemIndex(of pokemonID: UUID) -> Int? {
-        guard !serverAuthority, isLocalCatalog, battle == nil else { return nil }
+        guard !serverAuthority, isLocalCatalog, battle == nil, unsettledTrade?.receivedID != pokemonID else { return nil }
         return pokemon.firstIndex { $0.id == pokemonID }
     }
 

@@ -16,7 +16,7 @@ Current contract: [로컬 모험](../domain/local-single-player.md), [macOS 조�
 5. 맡거나 바꿀 도구가 가방에 99개 있으면 아무것도 바뀌지 않고 "가방이 가득 찼다"를 보여 준다.
 6. 비전머신은 지니게 할 수 없다. 기술머신은 할 수 있다.
 7. 가방 목록에 없는 도구(픽업 등)는 맡거나 바꿀 수 없고 이유를 보여 준다. 도구는 그대로 남는다.
-8. 배틀 중, 통신대전 참가 화면, 서버 권위 세이브에서는 메뉴가 없고 도메인 명령도 거절한다.
+8. 배틀 중, 통신대전 참가 화면, 서버 권위 세이브에서는 메뉴가 없고 도메인 명령도 거절한다. 교환으로 받았지만 상대 Mac이 아직 저장하지 않은 포켓몬(`unsettledTrade`)도 거절한다. 그 교환은 되돌려질 수 있어 도구가 복제되거나 사라지기 때문이다(2026-12-01 PR 점검).
 9. 지닌 포켓몬의 파티 카드에 원작 표시가 나온다.
 10. 가방과 포켓몬은 한 번의 로컬 저장으로 바뀐다. 저장에 실패하면 둘 다 그대로다.
 
@@ -53,7 +53,7 @@ Current contract: [로컬 모험](../domain/local-single-player.md), [macOS 조�
 
 ## Evidence and completion
 
-- Targeted checks and acceptance evidence: 도메인 규칙(3~8, ID 매핑)은 `HeldItemTests` 7개. 화면(1·2)은 구현했다. 1의 메뉴 순서는 `HGSSPartyContextMenuTests`, 2의 세로 메뉴는 `BagKeyboardNavigationTests`, 3의 확인창은 `HeldItemPanelTests`가 본다. 저장(10)은 `LocalGameRuntimeTests`에 저장과 저장 실패를 확인했다. 9는 `party-held-item.png`를 카드에 연결했고 `HeldItemPanelTests`가 위치를 본다. 서브모듈은 `main`이 가리키는 커밋을 따른다.
+- Targeted checks and acceptance evidence: 도메인 규칙(3~8, ID 매핑)은 `HeldItemTests` 9개(미정산 교환 거절과 지닌 도구 이름의 앱 언어 표시 포함, 둘 다 수정 전 실패 확인). 화면(1·2)은 구현했다. 1의 메뉴 순서는 `HGSSPartyContextMenuTests`, 2의 세로 메뉴는 `BagKeyboardNavigationTests`, 3의 확인창은 `HeldItemPanelTests`가 본다. 저장(10)은 `LocalGameRuntimeTests`에 저장과 저장 실패를 확인했다. 9는 `party-held-item.png`를 카드에 연결했고 `HeldItemPanelTests`가 위치를 본다. 서브모듈은 `main`이 가리키는 커밋을 따른다.
 - Verification scope/date and skipped checks: `PetDomain`은 Xcode 26.6에서 빌드·테스트된다. `PetPresentation`과 `LocalGameRuntimeTests`도 2026-11-30 Xcode 27.2에서 실행했다. 화면 2개(`shopSlotDrawsTheOriginalIconPixelForPixel`, `tradeSequenceRendersEveryPhase`)는 변경 전에도 같은 값으로 실패한다. `FloatingPetPanelTests`는 Dock 테스트가 실행마다 1~3개 실패한다. 변경 전에는 1개가 실패했고, 이 모듈은 바꾸지 않았다. `PetView` 이동(파티 ↔ 가방, 맡다)은 `HeldItemPanelTests`가 테스트 저장소로 실제 패널에 키를 넣어 확인한다. 실제 앱은 2026-11-30 격리 프로필의 Debug 빌드에서 키보드로 파티·가방 양쪽 주기, 바꾸기(예·아니요), 맡기, 빈손에서 맡기, 카드 표시, 재실행 뒤 유지를 확인했다. 마우스 조작과 VoiceOver는 앱에서 확인하지 않았다.
 - Current contracts/tests/ADR/QA updated with valid intent, constraints and limits: 구현과 같은 PR에서 위 계약 문서를 고친다.
 - Unresolved follow-ups and their active destination: 배틀 뒤 도구 처리(이슈 미등록), #2, #3.

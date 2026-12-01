@@ -36,7 +36,9 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
     public var captureBall: InventoryItem?
     var shiny: Bool?
     public var isShiny: Bool { shiny == true }
-    public var heldItemDisplayName: String? { heldItem.map { LocalBattleCatalog.abilityMetadata.itemNames[$0] ?? L10n.t("도구") } }
+    public var heldItemDisplayName: String? {
+        heldItem.map { InventoryItem(heldID: $0)?.displayName ?? LocalBattleCatalog.abilityMetadata.itemNames[$0] ?? L10n.t("도구") }
+    }
     public var gender: PokemonGender {
         let dex = KantoSpecies.species(named: name)?.dexNumber ?? 0
         let rate = LocalBattleCatalog.abilityMetadata.genderRates[String(dex)] ?? -1

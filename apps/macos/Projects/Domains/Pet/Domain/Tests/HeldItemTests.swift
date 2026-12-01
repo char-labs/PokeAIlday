@@ -25,6 +25,34 @@ struct HeldItemTests {
         #expect(InventoryItem(heldID: "lucky-punch") == nil)
     }
 
+    /// A traded Pokémon the other Mac has not saved yet can be taken back by `undoTrade`, so its item stays put:
+    /// taking it would leave a copy in the bag, giving one would lose it with the Pokémon.
+    @Test func aTradeWaitingForTheOtherSaveKeepsItsHeldItem() throws {
+        var game = TrainerGame()
+        game.setTrainer(name: "Gold", appearance: .male)
+        game.chooseLocalStarter("Squirtle", seed: 1)
+        game.inventory = Inventory(stacks: [.potion: 1])
+        var haunter = GamePokemon(species: "Haunter", level: 30)
+        haunter.heldItem = "leftovers"
+        let trade = UUID()
+        #expect(game.trade(giving: try #require(game.activeID), receiving: haunter, record: (trade, UUID())) == nil)
+        expectUnchanged(.unavailable, (game, haunter.id)) { $0.takeItem(from: $1) }
+        expectUnchanged(.unavailable, (game, haunter.id)) { $0.giveItem(.potion, to: $1) }
+        game.settleTrade(trade)
+        #expect(game.takeItem(from: haunter.id) == nil)
+        #expect(game.inventory.quantity(of: .leftovers) == 1)
+    }
+
+    /// Party, summary and PC lines name a held bag item in the app's language.
+    @Test func aHeldBagItemIsNamedInTheAppLanguage() {
+        var pet = GamePokemon(species: "Bulbasaur", level: 5)
+        pet.heldItem = InventoryItem.potion.heldID
+        #expect(L10n.with(.english) { pet.heldItemDisplayName } == "Potion")
+        #expect(L10n.with(.korean) { pet.heldItemDisplayName } == "상처약")
+        pet.heldItem = "lucky-punch"
+        #expect(L10n.with(.korean) { pet.heldItemDisplayName } == LocalBattleCatalog.abilityMetadata.itemNames["lucky-punch"])
+    }
+
     /// item_data.csv prevent_toss: only the HMs among the bag's items.
     @Test func onlyHiddenMachinesCannotBeHeld() {
         #expect(InventoryItem.allCases.filter { !$0.isHoldable } == [.hm01, .hm02, .hm03, .hm04, .hm05, .hm06, .hm07, .hm08])
