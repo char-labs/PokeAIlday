@@ -164,8 +164,12 @@ struct HGSSLoungeView: View {
             // Before any news, the original's line (std_tv, msg_0733_00033).
             dialogue = LoungeDialogue(pages: AppVersionNotice.news(upTo: HGSSVersionNoticeView.currentVersion) ?? [L10n.t("TV가 있다…")])
         case .trade, .battle:
-            // Then the escort through the counter gate and door (spec D3, docs/specs/2026-12-01-lounge-one-room.md).
-            dialogue = LoungeDialogue(pages: [L10n.t("이쪽으로 들어오세요.")], then: .escort(spot))
+            // Which room this is, as the Colosseum greeting does (msg_0046_00000) but in the app's own names, then the
+            // Union Room's question (msg_0046_00071). YES leads to the escort (spec D3, docs/specs/2026-12-01-lounge-one-room.md).
+            let greeting = spot.service == .trade
+                ? L10n.t("교환 코너입니다.\n근처 트레이너와 교환할 수 있습니다.")
+                : L10n.t("대전 코너입니다.\n근처 트레이너와 대전할 수 있습니다.")
+            dialogue = LoungeDialogue(pages: [greeting, L10n.t("방에 들어가시겠습니까?")], asks: true, then: .escort(spot))
         case .exchange(let counter):
             // msg_0100_D32_00021, the greeting of both exchange clerks (scr_seq_D32_022 / 024).
             let greeting = L10n.t("교환 서비스 코너입니다.\n모으신 BP를 상품과 교환해 드립니다.")
@@ -242,6 +246,11 @@ struct HGSSLoungeView: View {
     }
 
     private func answer(_ yes: Bool, _ current: LoungeDialogue) {
+        if case .escort = current.then, current.isAsking {
+            dialogue = yes ? LoungeDialogue(pages: [L10n.t("이쪽으로 들어오세요.")], then: current.then)
+                : LoungeDialogue(pages: [L10n.t("또 이용해 주십시오.")]) // msg_0046_00029
+            return
+        }
         guard current.isAsking, yes else {
             dialogue = current.then == .heal && current.isAsking ? LoungeDialogue(pages: [L10n.t("또 오십시오!")]) : nil
             return
