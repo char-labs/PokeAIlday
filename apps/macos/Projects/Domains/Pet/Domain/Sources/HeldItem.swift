@@ -5,9 +5,6 @@ public enum HeldItemRejection: Error, Equatable, Sendable {
 }
 
 public extension InventoryItem {
-    /// `GamePokemon.heldItem` form: the kebab-case catalog ID (`paralyzeHeal` -> `paralyze-heal`).
-    var heldID: String { rawValue.map { $0.isUppercase ? "-\($0.lowercased())" : String($0) }.joined() }
-
     init?(heldID: String) {
         guard let item = Self.allCases.first(where: { $0.heldID == heldID }) else { return nil }
         self = item

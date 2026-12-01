@@ -22,7 +22,7 @@ struct HeldItemTests {
             #expect(InventoryItem(heldID: item.heldID) == item, "\(item)")
         }
         #expect(InventoryItem.paralyzeHeal.heldID == "paralyze-heal")
-        #expect(InventoryItem(heldID: "sitrus-berry") == nil)
+        #expect(InventoryItem(heldID: "lucky-punch") == nil)
     }
 
     /// item_data.csv prevent_toss: only the HMs among the bag's items.
@@ -71,8 +71,8 @@ struct HeldItemTests {
         expectUnchanged(.unavailable, local([.potion: 1])) { game, _ in game.giveItem(.potion, to: UUID()) }
         expectUnchanged(.bagFull, local([.potion: 99], holding: "potion")) { $0.takeItem(from: $1) }
         expectUnchanged(.bagFull, local([.ether: 1, .potion: 99], holding: "potion")) { $0.giveItem(.ether, to: $1) }
-        expectUnchanged(.unknownItem, local(holding: "sitrus-berry")) { $0.takeItem(from: $1) }
-        expectUnchanged(.unknownItem, local([.potion: 1], holding: "sitrus-berry")) { $0.giveItem(.potion, to: $1) }
+        expectUnchanged(.unknownItem, local(holding: "lucky-punch")) { $0.takeItem(from: $1) }
+        expectUnchanged(.unknownItem, local([.potion: 1], holding: "lucky-punch")) { $0.giveItem(.potion, to: $1) }
     }
 
     @Test func battlesAndServerSavesRejectBothCommands() {

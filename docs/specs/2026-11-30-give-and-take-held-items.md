@@ -46,14 +46,14 @@ Current contract: [로컬 모험](../domain/local-single-player.md), [macOS 조�
 
 ## Constraints and open decisions
 
-- 저장: `heldItem`은 문자열을 유지하고 스키마를 올리지 않는다. `InventoryItem` 이름을 kebab-case로 바꾼 ID 하나로 잇는다. 지닐 수 있는 43종은 모두 `itemNames`에 있어 교환 검증이 거절하지 않는다. 지닐 수 없는 비전머신 중 `hm08`은 `itemNames`에 없다. `HeldItemTests`가 고정한다.
+- 저장: `heldItem`은 문자열을 유지하고 스키마를 올리지 않는다. `InventoryItem` 이름을 kebab-case로 바꾼 ID 하나로 잇는다. 지닐 수 있는 도구(비전머신을 뺀 전부)는 모두 `itemNames`에 있어 교환 검증이 거절하지 않는다. 지닐 수 없는 비전머신 중 `hm08`은 `itemNames`에 없다. `HeldItemTests`가 고정한다.
 - 그림: 공개 소스에서 추출해 `private-assets`에 넣는다. 서브모듈 변경이 따로 필요하다.
 - 배틀 차이 세 건은 별도 변경으로 고친다. 학습장치(#2)보다 먼저 끝낸다. 그 전까지 지닌 도구는 상대 기술로 사라질 수 있다.
 - 픽업을 끄는 일은 #3에서 따로 다룬다.
 
 ## Evidence and completion
 
-- Targeted checks and acceptance evidence: 도메인 규칙(3~8, ID 매핑)은 `HeldItemTests` 7개. 화면(1·2)은 구현했다. 1의 메뉴 순서는 `HGSSPartyContextMenuTests`, 2의 세로 메뉴는 `BagKeyboardNavigationTests`, 3의 확인창은 `HeldItemPanelTests`가 본다. 저장(10)은 `LocalGameRuntimeTests`에 저장과 저장 실패를 확인했다. 9는 `party-held-item.png`를 카드에 연결했고 `HeldItemPanelTests`가 위치를 본다. 본 저장소의 서브모듈 갱신은 남았다.
+- Targeted checks and acceptance evidence: 도메인 규칙(3~8, ID 매핑)은 `HeldItemTests` 7개. 화면(1·2)은 구현했다. 1의 메뉴 순서는 `HGSSPartyContextMenuTests`, 2의 세로 메뉴는 `BagKeyboardNavigationTests`, 3의 확인창은 `HeldItemPanelTests`가 본다. 저장(10)은 `LocalGameRuntimeTests`에 저장과 저장 실패를 확인했다. 9는 `party-held-item.png`를 카드에 연결했고 `HeldItemPanelTests`가 위치를 본다. 서브모듈은 `main`이 가리키는 커밋을 따른다.
 - Verification scope/date and skipped checks: `PetDomain`은 Xcode 26.6에서 빌드·테스트된다. `PetPresentation`과 `LocalGameRuntimeTests`도 2026-11-30 Xcode 27.2에서 실행했다. 화면 2개(`shopSlotDrawsTheOriginalIconPixelForPixel`, `tradeSequenceRendersEveryPhase`)는 변경 전에도 같은 값으로 실패한다. `FloatingPetPanelTests`는 Dock 테스트가 실행마다 1~3개 실패한다. 변경 전에는 1개가 실패했고, 이 모듈은 바꾸지 않았다. `PetView` 이동(파티 ↔ 가방, 맡다)은 `HeldItemPanelTests`가 테스트 저장소로 실제 패널에 키를 넣어 확인한다. 실제 앱은 2026-11-30 격리 프로필의 Debug 빌드에서 키보드로 파티·가방 양쪽 주기, 바꾸기(예·아니요), 맡기, 빈손에서 맡기, 카드 표시, 재실행 뒤 유지를 확인했다. 마우스 조작과 VoiceOver는 앱에서 확인하지 않았다.
 - Current contracts/tests/ADR/QA updated with valid intent, constraints and limits: 구현과 같은 PR에서 위 계약 문서를 고친다.
 - Unresolved follow-ups and their active destination: 배틀 뒤 도구 처리(이슈 미등록), #2, #3.
