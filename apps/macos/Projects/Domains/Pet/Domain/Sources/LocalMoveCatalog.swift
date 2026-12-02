@@ -11,6 +11,13 @@ enum LocalMoveCatalog {
         let machineMoves = [
             GameMove(name: "Toxic", power: 0, pp: 10, maxPP: 10, moveId: 92, type: "poison", damageClass: "status", displayName: "맹독"),
             GameMove(name: "Overheat", power: 140, pp: 5, maxPP: 5, moveId: 315, type: "fire", damageClass: "special", displayName: "오버히트"),
+            GameMove(name: "Cut", power: 50, pp: 30, maxPP: 30, moveId: 15, type: "normal", damageClass: "physical", displayName: "풀베기"),
+            GameMove(name: "Fly", power: 90, pp: 15, maxPP: 15, moveId: 19, type: "flying", damageClass: "physical", displayName: "공중날기"),
+            GameMove(name: "Surf", power: 95, pp: 15, maxPP: 15, moveId: 57, type: "water", damageClass: "special", displayName: "파도타기"),
+            GameMove(name: "Strength", power: 80, pp: 15, maxPP: 15, moveId: 70, type: "normal", damageClass: "physical", displayName: "괴력"),
+            GameMove(name: "Rock Smash", power: 40, pp: 15, maxPP: 15, moveId: 249, type: "fighting", damageClass: "physical", displayName: "바위깨기"),
+            GameMove(name: "Skill Swap", power: 0, pp: 10, maxPP: 10, moveId: 285, type: "psychic", damageClass: "status", displayName: "스킬스웹"),
+            GameMove(name: "Rock Climb", power: 90, pp: 20, maxPP: 20, moveId: 431, type: "normal", damageClass: "physical", displayName: "락클라임"),
         ].map { definition in
             var move = definition
             move.applyLocalSupport()

@@ -19,7 +19,7 @@ struct MachineLearningTests {
         #expect(LocalBattleCatalog.machineCompatibility.count == 100)
         #expect(MachineLearning.status(.tm03, for: GamePokemon(species: "Squirtle", level: 5)) == .compatible)
         #expect(MachineLearning.status(.tm03, for: GamePokemon(species: "Charmander", level: 5)) == .incompatible)
-        #expect(MachineLearning.status(.tm48, for: GamePokemon(species: "Mewtwo", level: 5)) == .unavailable)
+        #expect(MachineLearning.status(.tm48, for: GamePokemon(species: "Mewtwo", level: 5)) == .compatible)
         #expect(MachineLearning.move(.tm06)?.supported == true)
         #expect(MachineLearning.move(.tm50)?.power == 140)
     }
@@ -78,5 +78,78 @@ struct MachineLearningTests {
         #expect(game.teachMachine(.tm03, to: id, replacing: 2) == true)
         #expect(game.inventory.quantity(of: .tm03) == 0)
         #expect(game.active?.moves.map(\.moveId) == [127, 250, 352, 55])
+    }
+}
+
+/// docs/specs/2026-12-02-hm-battle-moves.md: HM moves and Skill Swap run in local battles.
+struct HiddenMachineBattleMoveTests {
+    private func pokemon(_ species: String, move id: Int, level: Int = 50, ability: String? = nil) throws -> GamePokemon {
+        var pet = GamePokemon(species: species, level: level)
+        var random = LocalBattleRandom(state: 1)
+        pet.refreshLocalStats(random: &random)
+        pet.ability = try ability.map { identifier in
+            let entry = try #require(LocalBattleCatalog.abilities.abilities.first { $0.identifier == identifier })
+            return GameAbility(catalogVersion: "local-abilities-v1", dexNumber: 0, slot: 0, abilityId: entry.id,
+                               identifier: entry.identifier, displayName: entry.displayName, supported: true)
+        }
+        pet.moves = [try #require(LocalMoveCatalog.data.moves.first { $0.moveId == id })]
+        return pet
+    }
+
+    @Test func everyCompatibleSpeciesCanLearnEveryMachineInTheBag() {
+        for item in InventoryItem.allCases where item.technicalMachineMoveID != nil {
+            #expect(MachineLearning.move(item) != nil, "\(item.rawValue) runs in local battles")
+        }
+        #expect(MachineLearning.status(.hm03, for: GamePokemon(species: "Rhydon", level: 42)) == .compatible)
+        #expect(MachineLearning.status(.hm03, for: GamePokemon(species: "Rhyhorn", level: 42)) == .incompatible)
+    }
+
+    @Test func hiddenMachineMovesUseTheirHGSSValues() throws {
+        let rules = Dictionary(uniqueKeysWithValues: LocalBattleCatalog.battle.moves.map { ($0.id, $0) })
+        let surf = try #require(rules[57]), rockSmash = try #require(rules[249]), rockClimb = try #require(rules[431])
+        #expect(surf.power == 95 && surf.accuracy == 100)
+        #expect(rockSmash.statChanges.first?.stat == "defense" && rockSmash.statChanges.first?.change == -1 && rockSmash.statChance == 50)
+        #expect(rockClimb.ailment == "confusion" && rockClimb.ailmentChance == 20 && rockClimb.accuracy == 85)
+        #expect(rules[19]?.handler == "two-turn")
+    }
+
+    /// Effect 156 (Fly) shares Bounce's semi-invulnerable check: only Gust, Whirlwind, Thunder, Twister and Sky Uppercut hit.
+    @Test func flyingUserDodgesOrdinaryMovesAndTakesDoubleGust() throws {
+        var player = try pokemon("Pidgeot", move: 33)
+        var battle = BattleState(wild: try pokemon("Snorlax", move: 150, level: 100), log: "")
+        battle.localRandomState = 1; battle.opponentConditions = ["charging-move": 19]
+        var hp = battle.wild.hp
+        LocalCombat.turn(player: &player, battle: &battle, slot: 0)
+        #expect(battle.wild.hp == hp)
+
+        var losses: [Int] = []
+        for charging in [false, true] {
+            var gust = try pokemon("Pidgeot", move: 16)
+            battle = BattleState(wild: try pokemon("Snorlax", move: 150, level: 100), log: "")
+            battle.localRandomState = 1
+            if charging { battle.opponentConditions = ["charging-move": 19] }
+            hp = battle.wild.hp
+            LocalCombat.turn(player: &gust, battle: &battle, slot: 0)
+            losses.append(hp - battle.wild.hp)
+        }
+        #expect(losses[0] > 0 && losses[1] > losses[0])
+    }
+
+    /// subscript_0143_SwapAbility: the swap lasts for the battle through each side's ability override.
+    @Test func skillSwapExchangesAbilitiesAndFailsWhenNeitherHasOne() throws {
+        var player = try pokemon("Mew", move: 285, ability: "synchronize")
+        var battle = BattleState(wild: try pokemon("Snorlax", move: 150, ability: "thick-fat"), log: "")
+        battle.localRandomState = 1
+        LocalCombat.turn(player: &player, battle: &battle, slot: 0)
+        #expect(LocalAbilityEffects.copiedAbility(player, conditions: battle.playerConditions ?? [:])?.identifier == "thick-fat")
+        #expect(LocalAbilityEffects.copiedAbility(battle.wild, conditions: battle.opponentConditions ?? [:])?.identifier == "synchronize")
+        #expect(battle.log.contains("서로의 특성을 바꿨다!"))
+
+        player = try pokemon("Mew", move: 285)
+        battle = BattleState(wild: try pokemon("Snorlax", move: 150), log: "")
+        battle.localRandomState = 1
+        LocalCombat.turn(player: &player, battle: &battle, slot: 0)
+        #expect(battle.playerConditions?["ability-override"] == nil)
+        #expect(battle.log.contains("그러나 실패했다!"))
     }
 }

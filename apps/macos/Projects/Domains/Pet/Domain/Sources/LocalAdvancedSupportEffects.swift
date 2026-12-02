@@ -3,7 +3,7 @@ import Foundation
 /// HGSS single-battle support effects. Battle-local flags are persisted with the
 /// encounter; field timers and called moves are consumed by LocalCombat.
 enum LocalAdvancedSupportEffects {
-    static let moveIDs: Set<Int> = [144,160,176,266,270,271,272,277,278,293,300,312,346,355,356,357,361,366,367,380,381,382,383,388,393,415,445]
+    static let moveIDs: Set<Int> = [144,160,176,266,270,271,272,277,278,285,293,300,312,346,355,356,357,361,366,367,380,381,382,383,388,393,415,445]
     static let types = ["normal","fighting","flying","poison","ground","rock","bug","ghost","steel","fire","water","grass","electric","psychic","ice","dragon","dark"]
 
     static func calledMove(id: Int, user: GamePokemon, own: [String:Int], other: [String:Int]) -> GameMove? {
@@ -75,6 +75,20 @@ enum LocalAdvancedSupportEffects {
                   !["wonder-guard","multitype"].contains(copied.identifier), user.ability?.identifier != "multitype" else { failed(); return true }
             user.beginTemporaryBattleForm(); user.ability = own["ability-suppressed"] == nil ? copied : nil; own["ability-override"] = copied.abilityId
             logs.append(L10n.t("{userName|은/는} {copied} 특성을 복사했다!", ["userName": userName, "copied": copied.localizedName]))
+        case 285:
+            // subscript_0143_SwapAbility: Wonder Guard, Multitype or a Griseous Orb on either side, or no ability on both, fails.
+            // ponytail: under Gastro Acid the pet's ability field is nil, so only an override records what it swaps.
+            let mine = own["ability-override"].flatMap { ability($0, pokemon: user) } ?? user.ability
+            let theirs = other["ability-override"].flatMap { ability($0, pokemon: target) } ?? target.ability
+            let blocked = ["wonder-guard", "multitype"]
+            guard !blocked.contains(mine?.identifier ?? ""), !blocked.contains(theirs?.identifier ?? ""),
+                  user.heldItem != "griseous-orb", target.heldItem != "griseous-orb", mine != nil || theirs != nil else { failed(); return true }
+            user.beginTemporaryBattleForm(); target.beginTemporaryBattleForm()
+            user.ability = own["ability-suppressed"] == nil ? theirs : nil
+            target.ability = other["ability-suppressed"] == nil ? mine : nil
+            if let theirs { own["ability-override"] = theirs.abilityId } else { own.removeValue(forKey: "ability-override") }
+            if let mine { other["ability-override"] = mine.abilityId } else { other.removeValue(forKey: "ability-override") }
+            logs.append(L10n.t("{userName|은/는} 서로의 특성을 바꿨다!", ["userName": userName]))
         case 277: own["magic-coat"] = 1; logs.append(L10n.t("{userName|은/는} 매직코트를 둘렀다!", ["userName": userName]))
         case 278:
             guard user.heldItem == nil, let item = own["recycle-item"], let identifier = LocalAdvancedDamageEffects.itemIdentifier(item) else { failed(); return true }

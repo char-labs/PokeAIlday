@@ -1,7 +1,7 @@
 # 로컬 기술 실행 지원 전수 현황
 
-`scripts/audit-local-move-support.py`로 생성. 총 380개 중 실행 가능 380개, 미구현 0개.
-기존 215개에서 165개를 추가했다. 실행 가능은 로컬 구현 범위를 뜻하며 원작 모든 특성·지닌 도구·더블배틀 조합의 완전 동등성을 뜻하지 않는다.
+`scripts/audit-local-move-support.py`로 생성. 총 387개 중 실행 가능 387개, 미구현 0개.
+기존 215개에서 172개를 추가했다. 실행 가능은 로컬 구현 범위를 뜻하며 원작 모든 특성·지닌 도구·더블배틀 조합의 완전 동등성을 뜻하지 않는다.
 기술 한국어 이름은 하트골드 한국판(4세대) 이름을 쓴다([변경 기록](../specs/2026-11-23-hgss-korean-move-names.md)).
 
 원인: 가져오기 스크립트의 effectId 매핑에서 빠진 기술은 `unsupported`가 되었고, 서버 핸들러 일부도 Swift로 옮겨지지 않았다. 표시 플래그만 수정하지 않고 전투 처리와 상태 저장을 연결했다. 남은 항목은 실제 구현 전까지 사용 가능으로 표시하지 않는다.
@@ -22,9 +22,11 @@
 | 12 | 가위자르기 | ohko | 가능 | 로컬 실행기 연결 (effect 39) |
 | 13 | 칼바람 | two-turn | 가능 | 로컬 실행기 연결 (effect 40) |
 | 14 | 칼춤 | stage | 가능 | 로컬 실행기 연결 (effect 51) |
+| 15 | 풀베기 | damage | 가능 | 로컬 실행기 연결 (effect 1) |
 | 16 | 바람일으키기 | damage | 가능 | 로컬 실행기 연결 (effect 150) |
 | 17 | 날개치기 | damage | 가능 | 로컬 실행기 연결 (effect 1) |
 | 18 | 날려버리기 | advanced-control | 가능 | 로컬 실행기 연결 (effect 29) |
+| 19 | 공중날기 | two-turn | 가능 | 로컬 실행기 연결 (effect 156) |
 | 20 | 조이기 | trap | 가능 | 로컬 실행기 연결 (effect 43) |
 | 21 | 힘껏치기 | damage | 가능 | 로컬 실행기 연결 (effect 1) |
 | 22 | 덩굴채찍 | damage | 가능 | 로컬 실행기 연결 (effect 1) |
@@ -62,6 +64,7 @@
 | 54 | 흰안개 | advanced-control | 가능 | 로컬 실행기 연결 (effect 47) |
 | 55 | 물대포 | damage | 가능 | 로컬 실행기 연결 (effect 1) |
 | 56 | 하이드로펌프 | damage | 가능 | 로컬 실행기 연결 (effect 1) |
+| 57 | 파도타기 | damage | 가능 | 로컬 실행기 연결 (effect 258) |
 | 58 | 냉동빔 | damage | 가능 | 로컬 실행기 연결 (effect 6) |
 | 59 | 눈보라 | damage | 가능 | 로컬 실행기 연결 (effect 261) |
 | 60 | 환상빔 | damage | 가능 | 로컬 실행기 연결 (effect 77) |
@@ -74,6 +77,7 @@
 | 67 | 안다리걸기 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 197) |
 | 68 | 카운터 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 90) |
 | 69 | 지구던지기 | fixed-level | 가능 | 로컬 실행기 연결 (effect 88) |
+| 70 | 괴력 | damage | 가능 | 로컬 실행기 연결 (effect 1) |
 | 71 | 흡수 | damage | 가능 | 로컬 실행기 연결 (effect 4) |
 | 72 | 메가드레인 | damage | 가능 | 로컬 실행기 연결 (effect 4) |
 | 73 | 씨뿌리기 | leech-seed | 가능 | 로컬 실행기 연결 (effect 85) |
@@ -230,6 +234,7 @@
 | 246 | 원시의힘 | damage | 가능 | 로컬 실행기 연결 (effect 141) |
 | 247 | 섀도볼 | damage | 가능 | 로컬 실행기 연결 (effect 73) |
 | 248 | 미래예지 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 149) |
+| 249 | 바위깨기 | damage | 가능 | 로컬 실행기 연결 (effect 70) |
 | 250 | 바다회오리 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 262) |
 | 252 | 속이다 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 159) |
 | 253 | 소란피기 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 160) |
@@ -256,6 +261,7 @@
 | 281 | 하품 | advanced-control | 가능 | 로컬 실행기 연결 (effect 188) |
 | 282 | 탁쳐서떨구기 | damage | 가능 | 로컬 실행기 연결 (effect 189) |
 | 283 | 죽기살기 | endeavor | 가능 | 로컬 실행기 연결 (effect 190) |
+| 285 | 스킬스웹 | advanced-support | 가능 | 로컬 실행기 연결 (effect 192) |
 | 286 | 봉인 | advanced-control | 가능 | 로컬 실행기 연결 (effect 193) |
 | 287 | 리프레쉬 | refresh | 가능 | 로컬 실행기 연결 (effect 194) |
 | 288 | 원념 | advanced-control | 가능 | 로컬 실행기 연결 (effect 195) |
@@ -372,6 +378,7 @@
 | 428 | 사념의박치기 | damage | 가능 | 로컬 실행기 연결 (effect 32) |
 | 429 | 미러숏 | damage | 가능 | 로컬 실행기 연결 (effect 74) |
 | 430 | 러스터캐논 | damage | 가능 | 로컬 실행기 연결 (effect 73) |
+| 431 | 락클라임 | damage | 가능 | 로컬 실행기 연결 (effect 77) |
 | 433 | 트릭룸 | trick-room | 가능 | 로컬 실행기 연결 (effect 260) |
 | 435 | 방전 | damage | 가능 | 로컬 실행기 연결 (effect 7) |
 | 436 | 분연 | damage | 가능 | 로컬 실행기 연결 (effect 5) |
