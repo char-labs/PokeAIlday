@@ -171,11 +171,12 @@ struct LinkBattleScreenTests {
         #expect(try runs(in: .waiting) == 0)
     }
 
-    /// The question keeps the battle's lower screen (striped backdrop, party gauges, disabled commands) and lays the
+    /// The question keeps the battle's lower screen (the original backdrop, as while text plays) and lays the
     /// YES/NO window over its corner, as item confirmations do.
     @Test func theForfeitQuestionKeepsTheCommandBackdrop() throws {
         func image(_ view: some View) throws -> NSBitmapImageRep {
-            let renderer = ImageRenderer(content: view.frame(width: 512, height: 384).environment(\.colorScheme, .light))
+            let renderer = ImageRenderer(content: view.frame(width: 512, height: 384).environment(\.colorScheme, .light)
+                .environment(\.hgssAssetBundle, Bundle(for: PairedBattleLink.self)))
             renderer.scale = 1
             return NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
         }
@@ -187,7 +188,7 @@ struct LinkBattleScreenTests {
             stride(from: Int(rect.minY), to: Int(rect.maxY), by: 2).flatMap { y in
                 stride(from: Int(rect.minX), to: Int(rect.maxX), by: 2).map { rep.colorAt(x: $0, y: y) } }
         }
-        // Party gauges and the FIGHT button, away from the window, are the command screen's.
+        // The backdrop away from the window is the command screen's.
         let gauges = CGRect(x: 0, y: 0, width: 512, height: 60), fight = CGRect(x: 80, y: 80, width: 300, height: 120)
         #expect(pixels(asked, gauges) == pixels(below, gauges) && pixels(asked, fight) == pixels(below, fight))
         #expect(pixels(bare, fight) != pixels(below, fight))

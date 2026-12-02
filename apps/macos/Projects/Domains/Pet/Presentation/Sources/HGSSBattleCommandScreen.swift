@@ -47,10 +47,13 @@ struct HGSSBattleCommandScreen: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             HGSSCommandBackdrop()
-            partyRows
-                .frame(width: 480, height: 28)
-                .offset(x: 16, y: 12)
-            if mode == .moves { moveCommands } else { mainCommands }
+            // HGSS shows BATTLE_MENU_0 while text plays: the backdrop alone, without buttons or the party gauge.
+            if mode != .waiting {
+                partyRows
+                    .frame(width: 480, height: 28)
+                    .offset(x: 16, y: 12)
+                if mode == .moves { moveCommands } else { mainCommands }
+            }
         }
         .frame(width: 512, height: 384)
         .clipped()
@@ -103,7 +106,7 @@ struct HGSSBattleCommandScreen: View {
                 .frame(width: 376, height: 144)
             }
             .buttonStyle(HGSSCommandButtonStyle(color: red, selected: selectedIndex == 0))
-            .disabled(!canAct || (mode == .main && !canFight) || mode == .waiting || mode == .linkWaiting)
+            .disabled(!canAct || (mode == .main && !canFight) || mode == .linkWaiting)
             .frame(width: 392, height: 160)
             .offset(x: 60, y: mode == .idle ? 112 : 68)
 
@@ -149,7 +152,7 @@ struct HGSSBattleCommandScreen: View {
         case .main: L10n.t("싸운다")
         case .moves: L10n.t("기술")
         case .pendingEncounter: L10n.t("배틀 시작")
-        case .waiting: L10n.t("기다리는 중")
+        case .waiting: ""
         case .takeover: L10n.t("이 Mac에서 이어하기")
         case .linkWaiting: L10n.t("통신 대기")
         case .idle: L10n.t("메뉴")
@@ -163,7 +166,7 @@ struct HGSSBattleCommandScreen: View {
         case .main: return L10n.t("방향키 · Enter 선택")
         case .moves: return L10n.t("사용할 기술을 선택하세요")
         case .pendingEncounter: return L10n.t("야생 포켓몬과 배틀할까요?")
-        case .waiting: return L10n.t("잠시 기다려 주세요")
+        case .waiting: return ""
         case .takeover: return L10n.t("다른 기기에서 배틀 중입니다")
         case .linkWaiting: return L10n.t("통신 상대를 기다리고 있습니다")
         case .idle: return L10n.t("Enter · Esc 메뉴")
@@ -295,7 +298,7 @@ struct HGSSBattleCommandScreen: View {
     }
 }
 
-private struct HGSSCommandButtonStyle: ButtonStyle {
+struct HGSSCommandButtonStyle: ButtonStyle {
     let color: Color
     var selected = false
     var darkLettering = false
@@ -326,27 +329,11 @@ private struct HGSSCommandButtonStyle: ButtonStyle {
     }
 }
 
-private struct HGSSCommandBackdrop: View {
+/// a/0/0/7 screen 43 (char 28, palette 246): the battle lower screen under every menu, and alone while text plays.
+struct HGSSCommandBackdrop: View {
     var body: some View {
-        Canvas { context, _ in
-            context.fill(Path(CGRect(x: 0, y: 0, width: 512, height: 384)), with: .color(Color(white: 0.97)))
-            for y in stride(from: 0, to: 384, by: 8) {
-                context.fill(Path(CGRect(x: 0, y: CGFloat(y), width: 512, height: 2)), with: .color(Color(white: 0.91)))
-            }
-            for y in -28...28 {
-                for x in -28...28 {
-                    let distance = x * x + y * y
-                    let ring = distance >= 23 * 23 && distance <= 27 * 27
-                    let middle = abs(y) <= 2 && abs(x) <= 24
-                    let center = distance <= 7 * 7
-                    if ring || middle || center {
-                        let rect = CGRect(x: CGFloat(256 + x * 4), y: CGFloat(180 + y * 4), width: 4, height: 4)
-                        context.fill(Path(rect), with: .color(Color(white: 0.87)))
-                    }
-                }
-            }
-        }
-        .frame(width: 512, height: 384)
-        .accessibilityHidden(true)
+        HGSSBattlePartyArt(name: "command-backdrop")
+            .frame(width: 512, height: 384)
+            .accessibilityHidden(true)
     }
 }

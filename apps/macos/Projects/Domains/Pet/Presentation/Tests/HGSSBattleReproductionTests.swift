@@ -218,6 +218,19 @@ struct HGSSBattleReproductionTests {
         try write(try capture(koga), name: "hgss-gym-cutin-soul")
     }
 
+    /// While battle text plays HGSS switches the lower screen to BATTLE_MENU_0 (battle_io_command.c:592): no buttons,
+    /// no party gauge, no hint, only the bg of a/0/0/7 screen 43 (battle_input.c sBattleMenuTemplates).
+    @Test func lowerScreenShowsOnlyTheOriginalBackdropWhileTextPlays() throws {
+        let bundle = try resources()
+        func pixels(_ view: some View) throws -> Data {
+            let image = try capture(view.frame(width: 512, height: 384).environment(\.hgssAssetBundle, bundle))
+            return try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+        }
+        let waiting = try pixels(HGSSBattleCommandScreen(mode: .waiting, partyCount: 3, canAct: false, message: L10n.t("화면 클릭 · Enter 다음")))
+        #expect(try waiting == pixels(HGSSBattlePartyArt(name: "command-backdrop")))
+        #expect(try waiting != pixels(HGSSBattleCommandScreen(mode: .main, partyCount: 3)))
+    }
+
     private func capture<V: View>(_ view: V) throws -> CGImage {
         let renderer = ImageRenderer(content: view)
         renderer.scale = 1
