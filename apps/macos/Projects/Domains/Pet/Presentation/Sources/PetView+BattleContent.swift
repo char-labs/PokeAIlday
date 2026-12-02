@@ -356,9 +356,9 @@ extension PetView {
         if let step = battleSteps.first {
             if step.trainerAppearance?.slidesIn == true { return (currentLocalPlaybackFrame ?? localDialogueFrame)?.message ?? "" }
             // Confusion and residual pages show their message only at the original point in the subscript.
-            if step.confusion != nil || step.residual != nil || step.weather?.healsHP == true || step.weather?.phase == .overworldStart, let frame = localPlaybackFrame { return frame.message }
-            if step.confusion?.phase == .inflicted || step.weather?.phase == .overworldStart, completedLocalBattleStepID != step.id { return "" }
-            if LocalBattleDialoguePresentation.holdsStatStageMessage(step), completedLocalBattleStepID != step.id { return "" }
+            if step.confusion != nil || step.residual != nil || step.weather?.healsHP == true || step.weather?.phase == .overworldStart, let frame = localPlayback.frame { return frame.message }
+            if step.confusion?.phase == .inflicted || step.weather?.phase == .overworldStart, localPlayback.completedStepID != step.id { return "" }
+            if LocalBattleDialoguePresentation.holdsStatStageMessage(step), localPlayback.completedStepID != step.id { return "" }
             return step.message
         }
         if let frame = battleFrame ?? entranceFrame, !frame.message.isEmpty { return frame.message }
@@ -381,7 +381,7 @@ extension PetView {
             return entranceConfirmation == .available ? L10n.t("화면 클릭 · Enter 다음") : L10n.t("잠시 기다려 주세요")
         }
         if canAdvanceBattleDialogueFromInput { return L10n.t("화면 클릭 · Enter 다음") }
-        return localPlaybackBusy || isBattlePlaying ? L10n.t("잠시 기다려 주세요") : nil
+        return localPlayback.isBusy || isBattlePlaying ? L10n.t("잠시 기다려 주세요") : nil
     }
 
     private func battleControls(_ pet: GamePokemon) -> some View {

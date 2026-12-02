@@ -75,10 +75,10 @@ extension PetView {
     }
 
     private func canAdvanceBattleDialogueFromInput(displayedStepID: UUID?) -> Bool {
-        guard awaitsBattleDialogue, !localPlaybackBusy, !presentsStatusModal else { return false }
+        guard awaitsBattleDialogue, !localPlayback.isBusy, !presentsStatusModal else { return false }
         guard let step = battleSteps.first else { return displayedStepID == nil }
         return LocalBattleDialoguePresentation.acceptsInput(for: step, displayedStepID: displayedStepID,
-                                                             completedStepID: completedLocalBattleStepID)
+                                                             completedStepID: localPlayback.completedStepID)
     }
 
     func advanceBattleDialogueFromInput(displayedStepID: UUID?) {

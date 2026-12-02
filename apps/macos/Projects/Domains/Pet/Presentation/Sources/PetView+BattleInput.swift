@@ -61,7 +61,7 @@ extension PetView {
 
     var canContinueLockedBattleAction: Bool {
         guard canSubmitBattleInput, showsStatus, battleSurfaceAvailable, !presentsStatusModal,
-              battleMenu == "main", !localPlaybackBusy, entrancePlaybackID == nil,
+              battleMenu == "main", !localPlayback.isBusy, entrancePlaybackID == nil,
               store.online == nil, linkBattle == nil, let pet = battleGame.active else { return false }
         return LocalBattleFightPolicy.skipsCommandMenu(player: pet, battle: battleGame.battle)
     }

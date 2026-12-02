@@ -148,10 +148,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     /// The Battle Frontier exchange clerk the BP screen belongs to.
     @State var exchangeCounter = BattlePointCounter.technicalMachines
     @State var bagCategory: InventoryCategory = .medicine
-    @State var localPlaybackFrame: BattleAnimationFrame?
-    @State var completedLocalBattleStepID: UUID?
-    @State var localPlaybackStepID: UUID?
-    @State var localPlaybackBusy = false
+    @State var localPlayback = LocalBattlePlayback()
     @State var battleFrame: BattleAnimationFrame?
     @State var entrancePlaybackID: UUID?
     enum EntranceConfirmation { case inactive, available, requested }
