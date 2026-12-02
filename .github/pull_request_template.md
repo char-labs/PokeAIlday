@@ -1,32 +1,32 @@
-<!-- 오너가 승인한 이슈(status: approved)의 범위만 담아 주세요. 절차: CONTRIBUTING.md -->
+<!-- Write the PR title and description in English. Keep the PR within the scope of an issue approved by the owner (status: approved). See CONTRIBUTING.md. -->
 
 Closes #
 
-## 바꾼 것
+## Changes
 
-<!-- 사용자에게 무엇이 달라지는지 먼저, 구현 방법은 짧게 -->
+<!-- Start with what changes for users, then briefly describe the implementation. -->
 
-## 승인 범위와 다른 점
+## Deviations from approved scope
 
-<!-- 없으면 "없음". 있으면 이슈에서 다시 합의한 댓글 링크 -->
+<!-- Write "None" or link to the issue comment where the revised scope was approved. -->
 
-## 확인
+## Verification
 
-<!-- 실제로 돌린 검사만 체크하고, 돌리지 못한 검사는 이유를 적어 주세요 -->
+<!-- Check only the tests you ran. Explain any skipped checks. -->
 
 - [ ] `make macos-test`
-- [ ] `make ui-check` (화면을 바꾼 경우)
-- [ ] `make check` (웹·API·계약·문서를 바꾼 경우)
-- [ ] 앱에서 직접 확인함:
-- 돌리지 못한 검사와 이유:
+- [ ] `make ui-check` (for UI changes)
+- [ ] `make check` (for web, API, contract, or documentation changes)
+- [ ] Verified in the running app:
+- Skipped checks and reasons:
 
-## 스크린샷
+## Screenshots
 
-<!-- 화면을 바꿨으면 바뀌기 전과 후를 붙여 주세요. 원작을 재현했으면 원작 캡처도 함께. 화면이 바뀌지 않았으면 "해당 없음" -->
+<!-- For UI changes, attach before and after screenshots. Include a reference capture when applicable. For other changes, write "Not applicable". -->
 
-## 체크리스트
+## Checklist
 
-- [ ] 사용자에게 보이는 동작이나 게임 규칙을 바꿨다면 `docs/specs/` 명세와 현재 계약 문서를 같이 고쳤어요.
-- [ ] 방향키·Enter·Esc만으로 바뀐 화면을 조작할 수 있어요. (화면을 바꾼 경우)
-- [ ] 프롬프트·응답 수집, 원격 측정, 로그 업로드를 더하지 않았어요.
-- [ ] 비밀값, 토큰, 세이브 키를 커밋하지 않았어요.
+- [ ] Updated the relevant `docs/specs/` spec and current contract documentation for any user-visible behavior or game rule changes.
+- [ ] Verified that the changed UI can be operated with the arrow keys, Enter, and Esc, if applicable.
+- [ ] Added no prompt or response collection, telemetry, or log uploads.
+- [ ] Committed no secrets, tokens, or save keys.

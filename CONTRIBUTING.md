@@ -93,6 +93,9 @@ PokeAIlday는 비공식·비상업 macOS 포켓몬 팬 펫이에요. Claude Code
 
 ## 4. PR 올리기
 
+- PR 제목과 본문은 영어로 써요. PR 템플릿을 만들거나 고칠 때도 제목, 안내, 입력 예시, 체크리스트를 영어로 써요.
+- 커밋 제목과 본문은 영어로 써요. squash·merge 커밋도 같은 규칙을 따르고, 제목은 `fix(macos): preserve the active panel on relaunch`처럼 Conventional Commits 형식과 명령형 동사를 써요.
+
 - PR 본문은 [템플릿](.github/pull_request_template.md)을 채워요. `Closes #이슈번호`를 꼭 적어요.
 - PR 하나에는 이슈 하나의 범위만 담아요.
 - 화면을 바꿨으면 바뀌기 전과 후 스크린샷을 붙여요. 원작 화면을 재현했으면 비교할 원작 캡처도 함께 붙여요. 화면을 바꾼 PR에 스크린샷이 없으면 리뷰 전에 요청해요.
