@@ -6,7 +6,7 @@ extension PetView {
     /// Identifies a visible battle phase that advances without input; nil while waiting for the user.
     var battleStallKey: String? {
         guard showsStatus, usesBattleCanvas,
-              localPlaybackBusy || battleFrame != nil || entranceFrame != nil else { return nil }
+              localPlayback.isBusy || battleFrame != nil || entranceFrame != nil else { return nil }
         return battleSteps.first?.id.uuidString ?? "entrance"
     }
 
@@ -192,31 +192,29 @@ extension PetView {
     }
 
     @MainActor func playLocalDamage() async {
-        localPlaybackFrame = nil
-        localPlaybackBusy = false
+        localPlayback.clear()
         guard let step = battleSteps.first, !evolutionHoldsBattleDialogue else { return }
         // Start receipts may already contain entry abilities. Finish the initial send-out
         // before showing them; commands and dialogue advance stay blocked throughout.
         if step.startsBattle {
-            localPlaybackBusy = true
+            localPlayback.isBusy = true
             await playBattleEntrance(beforeLocalDialogue: true)
-            guard !Task.isCancelled else { localPlaybackBusy = false; return }
-            localPlaybackBusy = false
+            guard !Task.isCancelled else { localPlayback.isBusy = false; return }
+            localPlayback.isBusy = false
         }
-        completedLocalBattleStepID = nil
-        localPlaybackStepID = step.id
+        localPlayback.begin(step.id)
         defer {
             if !Task.isCancelled, battleSteps.first?.id == step.id {
-                completedLocalBattleStepID = step.id
+                localPlayback.complete(step.id)
                 if step.capture == nil, step.pokemonTransition == nil, step.defeatStage == nil, !step.fadesBattleOut {
-                    localPlaybackFrame = LocalBattleDialoguePresentation.frame(step: step, completed: true,
+                    localPlayback.frame = LocalBattleDialoguePresentation.frame(step: step, completed: true,
                         pendingFaints: pendingLocalFaintIDs, reducedMotion: reduceMotion)
                 }
             }
         }
         if !step.hitSteps.isEmpty {
-            localPlaybackBusy = true
-            defer { localPlaybackFrame = nil; localPlaybackBusy = false }
+            localPlayback.isBusy = true
+            defer { localPlayback.frame = nil; localPlayback.isBusy = false }
             for hit in step.hitSteps {
                 guard !Task.isCancelled else { return }
                 await playLocalDamageStep(hit, keepBusyBetweenHits: true)
@@ -228,9 +226,9 @@ extension PetView {
 
     /// Play page timelines at their source cadence (30 Hz by default).
     @MainActor private func playLocalTicks(_ duration: Int, keepBusyBetweenHits: Bool, nanosecondsPerTick: Int64 = 33_333_333, frame: (Int) -> BattleAnimationFrame) async {
-        localPlaybackBusy = true
-        defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
-        _ = await FramePacing.play(last: duration, nanoseconds: nanosecondsPerTick) { localPlaybackFrame = frame($0) }
+        localPlayback.isBusy = true
+        defer { localPlayback.frame = nil; localPlayback.isBusy = keepBusyBetweenHits }
+        _ = await FramePacing.play(last: duration, nanoseconds: nanosecondsPerTick) { localPlayback.frame = frame($0) }
     }
 
     @MainActor private func playLocalDamageStep(_ step: LocalBattleStep, keepBusyBetweenHits: Bool = false) async {
@@ -248,60 +246,60 @@ extension PetView {
             return await playLocalTicks(timeline.duration, keepBusyBetweenHits: keepBusyBetweenHits, frame: timeline.frame(at:))
         }
         if step.fadesBattleOut {
-            localPlaybackBusy = true
-            defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
+            localPlayback.isBusy = true
+            defer { localPlayback.frame = nil; localPlayback.isBusy = keepBusyBetweenHits }
             let timeline = LocalBattleExitTimeline(reducedMotion: reduceMotion)
             guard await FramePacing.play(last: timeline.duration, nanoseconds: 16_666_667, draw: { tick in
-                localPlaybackFrame = timeline.frame(step: step, at: tick)
+                localPlayback.frame = timeline.frame(step: step, at: tick)
             }) else { return }
             if battleSteps.first?.id == step.id { advanceBattleDialogue() }
             return
         }
         if let stage = step.defeatStage {
-            localPlaybackBusy = true
-            defer { localPlaybackBusy = keepBusyBetweenHits }
+            localPlayback.isBusy = true
+            defer { localPlayback.isBusy = keepBusyBetweenHits }
             let timeline = HGSSDefeatTimeline(stage: stage, reducedMotion: reduceMotion)
             guard await FramePacing.play(last: timeline.duration, nanoseconds: 16_666_667, draw: { tick in
-                localPlaybackFrame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
+                localPlayback.frame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
             }) else { return }
             if stage.advancesAutomatically, battleSteps.first?.id == step.id { advanceBattleDialogue() }
             return
         }
         if let transition = step.pokemonTransition {
-            localPlaybackBusy = true
-            defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
+            localPlayback.isBusy = true
+            defer { localPlayback.frame = nil; localPlayback.isBusy = keepBusyBetweenHits }
             if !transition.isPlayer { enteredOpponents.insert(enteredOpponentKey(step.opponent)) }
             let timeline = HGSSSwitchTimeline(transition: transition, reducedMotion: reduceMotion,
                 entryDuration: HGSSPokemonEntry.shared?.duration(pokemon: transition.isPlayer ? step.player : step.opponent, back: transition.isPlayer) ?? 0)
             guard await FramePacing.play(last: timeline.duration, nanoseconds: 16_666_667, draw: { tick in
-                localPlaybackFrame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
+                localPlayback.frame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
             }) else { return }
             if battleSteps.first?.id == step.id { advanceBattleDialogue() }
             return
         }
         if let capture = step.capture {
-            localPlaybackBusy = true
-            defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
+            localPlayback.isBusy = true
+            defer { localPlayback.frame = nil; localPlayback.isBusy = keepBusyBetweenHits }
             let timeline = HGSSCaptureTimeline(attempt: capture, reducedMotion: reduceMotion)
             guard await FramePacing.play(last: timeline.duration, nanoseconds: 16_666_667, draw: { tick in
-                localPlaybackFrame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
+                localPlayback.frame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
             }) else { return }
             if battleSteps.first?.id == step.id { advanceBattleDialogue() }
             return
         }
         let animatedMove = step.playsMoveAnimation ? step.move : nil
         if let isPlayer = step.faintedSideIsPlayer {
-            localPlaybackBusy = true
-            defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
+            localPlayback.isBusy = true
+            defer { localPlayback.frame = nil; localPlayback.isBusy = keepBusyBetweenHits }
             _ = await FramePacing.play(last: LocalFaintFeedback.duration(reducedMotion: reduceMotion), nanoseconds: 16_666_667) { tick in
-                localPlaybackFrame = LocalFaintFeedback.frame(player: step.player, opponent: step.opponent,
+                localPlayback.frame = LocalFaintFeedback.frame(player: step.player, opponent: step.opponent,
                     message: step.message, isPlayer: isPlayer, tick: tick, reducedMotion: reduceMotion)
             }
             return
         }
         if let change = step.statChange, change.amount != 0 {
-            localPlaybackBusy = true
-            defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
+            localPlayback.isBusy = true
+            defer { localPlayback.frame = nil; localPlayback.isBusy = keepBusyBetweenHits }
             let direction: HGSSStatStageEffects.Direction = change.amount > 0 ? .increase : .decrease
             let timeline = HGSSStatStageEffects.timeline(direction: direction)
             _ = await FramePacing.play(last: timeline.duration - 1, nanoseconds: 16_666_667) { tick in
@@ -309,7 +307,7 @@ extension PetView {
                 frame.message = step.message
                 frame.statStage = .init(isPlayer: change.isPlayer, direction: direction, frame: reduceMotion ? 18 : tick)
                 frame.weatherMotion = !reduceMotion
-                localPlaybackFrame = frame
+                localPlayback.frame = frame
             }
             return
         }
@@ -320,11 +318,11 @@ extension PetView {
             }
             guard !reduceMotion, !LocalBattleExperiencePresentation.isBenched(step),
                   award.finalNormalizedExperience > award.initialNormalizedExperience else { return }
-            localPlaybackBusy = true
-            defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
+            localPlayback.isBusy = true
+            defer { localPlayback.frame = nil; localPlayback.isBusy = keepBusyBetweenHits }
             let timeline = BattleExperienceTimeline(initial: award.initialNormalizedExperience, final: award.finalNormalizedExperience)
             _ = await FramePacing.play(last: timeline.duration, nanoseconds: 16_666_667) {
-                localPlaybackFrame = LocalBattleExperiencePresentation.frame(step: step, tick: $0)
+                localPlayback.frame = LocalBattleExperiencePresentation.frame(step: step, tick: $0)
             }
             return
         }
@@ -334,8 +332,8 @@ extension PetView {
         defer {
             if step.message.isEmpty, !Task.isCancelled, battleSteps.first?.id == step.id { advanceBattleDialogue() }
         }
-        localPlaybackBusy = true
-        defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
+        localPlayback.isBusy = true
+        defer { localPlayback.frame = nil; localPlayback.isBusy = keepBusyBetweenHits }
         // Announce the move first, then scroll HP. This never changes the committed battle result.
         let original = animatedMove?.moveId.flatMap {
             HGSSOriginalMovePlayback.cached(moveID: $0, actorIsPlayer: step.playerActs, animationVariant: step.animationVariant,
@@ -406,7 +404,7 @@ extension PetView {
                     else { frame.opponentX = -displacement }
                 }
             }
-            localPlaybackFrame = frame
+            localPlayback.frame = frame
         }
     }
 
@@ -417,7 +415,7 @@ extension PetView {
     func showsFainted(_ pet: GamePokemon) -> Bool { LocalBattleDialoguePresentation.showsFainted(pet, in: battleSteps) }
 
     var currentLocalPlaybackFrame: BattleAnimationFrame? {
-        localPlaybackStepID == battleSteps.first?.id ? localPlaybackFrame : nil
+        localPlayback.frame(for: battleSteps.first?.id)
     }
 
     private var pendingLocalFaintIDs: Set<UUID> {
@@ -442,7 +440,7 @@ extension PetView {
             let timeline = HGSSCaptureTimeline(attempt: capture, reducedMotion: reduceMotion)
             return timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: timeline.duration)
         }
-        return LocalBattleDialoguePresentation.frame(step: step, completed: completedLocalBattleStepID == step.id,
+        return LocalBattleDialoguePresentation.frame(step: step, completed: localPlayback.completedStepID == step.id,
             pendingFaints: pendingLocalFaintIDs, reducedMotion: reduceMotion)
     }
 
