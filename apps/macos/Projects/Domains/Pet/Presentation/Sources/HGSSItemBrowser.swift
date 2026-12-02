@@ -393,13 +393,13 @@ struct HGSSItemBrowser: View {
     }
 
     /// The top screen's description, which the one-screen app cannot show above. It uses this screen's own parts so
-    /// it does not read as an added band: the plate's frame and ink, filled with a pale tint of the pocket colour.
+    /// it does not read as an added band: the plate's frame and ink on the same white as the prompt window.
     private func descriptionBand(_ text: String) -> some View {
         Text(text).hgssDialogue()
             .lineLimit(3).minimumScaleFactor(HGSS.Fit.standard)
             .padding(.horizontal, HGSS.ds(8)).padding(.vertical, HGSS.ds(5))
             .frame(width: HGSS.ds(240), height: HGSS.ds(45), alignment: .leading)
-            .background(HGSSFrame().fill(.white).overlay { HGSSFrame().fill(pocketColor.opacity(0.2)) })
+            .background(.white, in: HGSSFrame())
             .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
     }
 
