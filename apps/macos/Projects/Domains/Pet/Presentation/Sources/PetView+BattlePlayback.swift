@@ -230,14 +230,7 @@ extension PetView {
     @MainActor private func playLocalTicks(_ duration: Int, keepBusyBetweenHits: Bool, nanosecondsPerTick: Int64 = 33_333_333, frame: (Int) -> BattleAnimationFrame) async {
         localPlaybackBusy = true
         defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
-        let clock = ContinuousClock()
-        let start = clock.now
-        for tick in 0...duration {
-            guard !Task.isCancelled else { return }
-            if FramePacing.passed(tick, last: duration, clock: clock, start: start, nanoseconds: nanosecondsPerTick) { continue }
-            localPlaybackFrame = frame(tick)
-            do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * nanosecondsPerTick))) } catch { return }
-        }
+        _ = await FramePacing.play(last: duration, nanoseconds: nanosecondsPerTick) { localPlaybackFrame = frame($0) }
     }
 
     @MainActor private func playLocalDamageStep(_ step: LocalBattleStep, keepBusyBetweenHits: Bool = false) async {
@@ -258,14 +251,9 @@ extension PetView {
             localPlaybackBusy = true
             defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
             let timeline = LocalBattleExitTimeline(reducedMotion: reduceMotion)
-            let clock = ContinuousClock()
-            let start = clock.now
-            for tick in 0...timeline.duration {
-                guard !Task.isCancelled else { return }
-                if FramePacing.passed(tick, last: timeline.duration, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
+            guard await FramePacing.play(last: timeline.duration, nanoseconds: 16_666_667, draw: { tick in
                 localPlaybackFrame = timeline.frame(step: step, at: tick)
-                do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
-            }
+            }) else { return }
             if battleSteps.first?.id == step.id { advanceBattleDialogue() }
             return
         }
@@ -273,14 +261,9 @@ extension PetView {
             localPlaybackBusy = true
             defer { localPlaybackBusy = keepBusyBetweenHits }
             let timeline = HGSSDefeatTimeline(stage: stage, reducedMotion: reduceMotion)
-            let clock = ContinuousClock()
-            let start = clock.now
-            for tick in 0...timeline.duration {
-                guard !Task.isCancelled else { return }
-                if FramePacing.passed(tick, last: timeline.duration, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
+            guard await FramePacing.play(last: timeline.duration, nanoseconds: 16_666_667, draw: { tick in
                 localPlaybackFrame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
-                do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
-            }
+            }) else { return }
             if stage.advancesAutomatically, battleSteps.first?.id == step.id { advanceBattleDialogue() }
             return
         }
@@ -290,14 +273,9 @@ extension PetView {
             if !transition.isPlayer { enteredOpponents.insert(enteredOpponentKey(step.opponent)) }
             let timeline = HGSSSwitchTimeline(transition: transition, reducedMotion: reduceMotion,
                 entryDuration: HGSSPokemonEntry.shared?.duration(pokemon: transition.isPlayer ? step.player : step.opponent, back: transition.isPlayer) ?? 0)
-            let clock = ContinuousClock()
-            let start = clock.now
-            for tick in 0...timeline.duration {
-                guard !Task.isCancelled else { return }
-                if FramePacing.passed(tick, last: timeline.duration, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
+            guard await FramePacing.play(last: timeline.duration, nanoseconds: 16_666_667, draw: { tick in
                 localPlaybackFrame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
-                do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
-            }
+            }) else { return }
             if battleSteps.first?.id == step.id { advanceBattleDialogue() }
             return
         }
@@ -305,14 +283,9 @@ extension PetView {
             localPlaybackBusy = true
             defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
             let timeline = HGSSCaptureTimeline(attempt: capture, reducedMotion: reduceMotion)
-            let clock = ContinuousClock()
-            let start = clock.now
-            for tick in 0...timeline.duration {
-                guard !Task.isCancelled else { return }
-                if FramePacing.passed(tick, last: timeline.duration, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
+            guard await FramePacing.play(last: timeline.duration, nanoseconds: 16_666_667, draw: { tick in
                 localPlaybackFrame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
-                do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
-            }
+            }) else { return }
             if battleSteps.first?.id == step.id { advanceBattleDialogue() }
             return
         }
@@ -320,14 +293,9 @@ extension PetView {
         if let isPlayer = step.faintedSideIsPlayer {
             localPlaybackBusy = true
             defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
-            let clock = ContinuousClock()
-            let start = clock.now
-            for tick in 0...LocalFaintFeedback.duration(reducedMotion: reduceMotion) {
-                guard !Task.isCancelled else { return }
-                if FramePacing.passed(tick, last: LocalFaintFeedback.duration(reducedMotion: reduceMotion), clock: clock, start: start, nanoseconds: 16_666_667) { continue }
+            _ = await FramePacing.play(last: LocalFaintFeedback.duration(reducedMotion: reduceMotion), nanoseconds: 16_666_667) { tick in
                 localPlaybackFrame = LocalFaintFeedback.frame(player: step.player, opponent: step.opponent,
                     message: step.message, isPlayer: isPlayer, tick: tick, reducedMotion: reduceMotion)
-                do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
             }
             return
         }
@@ -336,17 +304,12 @@ extension PetView {
             defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
             let direction: HGSSStatStageEffects.Direction = change.amount > 0 ? .increase : .decrease
             let timeline = HGSSStatStageEffects.timeline(direction: direction)
-            let statClock = ContinuousClock()
-            let statStart = statClock.now
-            for tick in 0..<timeline.duration {
-                guard !Task.isCancelled else { return }
-                if FramePacing.passed(tick, last: timeline.duration - 1, clock: statClock, start: statStart, nanoseconds: 16_666_667) { continue }
+            _ = await FramePacing.play(last: timeline.duration - 1, nanoseconds: 16_666_667) { tick in
                 var frame = BattleAnimationFrame(player: step.player, opponent: step.opponent)
                 frame.message = step.message
                 frame.statStage = .init(isPlayer: change.isPlayer, direction: direction, frame: reduceMotion ? 18 : tick)
                 frame.weatherMotion = !reduceMotion
                 localPlaybackFrame = frame
-                do { try await statClock.sleep(until:statStart.advanced(by:.nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
             }
             return
         }
@@ -360,13 +323,8 @@ extension PetView {
             localPlaybackBusy = true
             defer { localPlaybackFrame = nil; localPlaybackBusy = keepBusyBetweenHits }
             let timeline = BattleExperienceTimeline(initial: award.initialNormalizedExperience, final: award.finalNormalizedExperience)
-            let clock = ContinuousClock()
-            let start = clock.now
-            for tick in 0...timeline.duration {
-                guard !Task.isCancelled else { return }
-                if FramePacing.passed(tick, last: timeline.duration, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
-                localPlaybackFrame = LocalBattleExperiencePresentation.frame(step: step, tick: tick)
-                do { try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667))) } catch { return }
+            _ = await FramePacing.play(last: timeline.duration, nanoseconds: 16_666_667) {
+                localPlaybackFrame = LocalBattleExperiencePresentation.frame(step: step, tick: $0)
             }
             return
         }
@@ -400,14 +358,9 @@ extension PetView {
         }
         let effectFrames = original.map { $0.duration } ?? (animatedMove == nil ? 0 : 24)
         let windup = original == nil && animatedMove != nil ? 6 : 0
-        let playbackClock = ContinuousClock()
-        let playbackStart = playbackClock.now
         // Original main-loop tasks advance every two DS VBlanks (nominal30Hz).
         // Reference Role Play palette callbacks confirm four display frames per delay1 step.
-        let tickNanoseconds: Int64 = 33_333_333
-        for tick in 0...(windup + effectFrames + 18) {
-            guard !Task.isCancelled else { return }
-            if FramePacing.passed(tick, last: (windup + effectFrames + 18), clock: playbackClock, start: playbackStart, nanoseconds: tickNanoseconds) { continue }
+        _ = await FramePacing.play(last: windup + effectFrames + 18, nanoseconds: 33_333_333) { tick in
             var frame = BattleAnimationFrame(player: step.player, opponent: step.opponent)
             let progress = min(1, max(0, Double(tick - windup - effectFrames) / 18))
             frame.player.hp = playerHP + Int(Double(step.player.hp - playerHP) * progress)
@@ -454,7 +407,6 @@ extension PetView {
                 }
             }
             localPlaybackFrame = frame
-            do { try await playbackClock.sleep(until: playbackStart.advanced(by: .nanoseconds(Int64(tick + 1) * tickNanoseconds))) } catch { return }
         }
     }
 
