@@ -4,6 +4,48 @@ import SwiftUI
 
 extension PetView {
     var battleObservedSurface: some View {
+        battleLifecycleSurface
+        .onChange(of: battleSteps.isEmpty) { _, empty in
+            if !empty { battleMenu = "main"; battleCursor = 0; entranceFrame = nil; gymLeaderFrame = nil; gymCutIn = nil }
+        }
+        .onChange(of: isBattlePlaying, initial: true) { _, playing in
+            if !playing { continueLockedBattleAction() }
+        }
+        .onChange(of: dueEvolutionID, initial: true) { _, id in
+            if let id { startEvolution(id) }
+        }
+        .onChange(of: hasBattleActivity) { _, active in
+            if active { holdsBattleCanvas = true }
+            else if returnsToMenuAfterRun { returnsToMenuAfterRun = false; openMainMenu() }
+        }
+        .onChange(of: localBattleReadyToReturnToMenu) { _, ready in
+            if ready, destination == .battle, !showsMainMenu { openMainMenu() }
+        }
+        .onChange(of: store.gameCommandInFlight) { _, _ in resolveRunResult() }
+        .onChange(of: store.game.earnedGymBadges.count) { previous, count in
+            if count > previous { awardedBadge = store.game.earnedGymBadges.last?.badge }
+        }
+        .onChange(of: store.game.battle?.gym?.battlefieldPalette, initial: true) { _, palette in
+            if let palette { lastBattlefieldPalette = palette }
+        }
+        .onChange(of: destination) { _, current in
+            if current != .battle { holdsBattleCanvas = false; awardedBadge = nil }
+            closePartyFlow()
+        }
+        .onChange(of: showsMainMenu) { _, shown in
+            if shown { holdsBattleCanvas = false; awardedBadge = nil; closePartyFlow() }
+        }
+        .task(id: "\(battleSteps.first?.id.uuidString ?? "none")-\(evolutionHoldsBattleDialogue)") { await playLocalDamage() }
+        .task(id: battlePlaybackKey) { await playBattlePresentation() }
+        .task(id: battleEntranceKey) { await playBattleEntrance() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) { _ in battleSurfaceAvailable = false }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didUnhideNotification)) { _ in battleSurfaceAvailable = true }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)) { _ in battleSurfaceAvailable = false }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in battleSurfaceAvailable = true }
+    }
+
+    /// Split from `battleObservedSurface`: one long modifier chain made the CI compiler give up type-checking.
+    private var battleLifecycleSurface: some View {
         petSurface
         .onAppear {
             if previewsMachineTypes && store.online == nil {
@@ -46,43 +88,6 @@ extension PetView {
         .onChange(of: (store.online?.connectionPhase ?? .local)) { previous, phase in
             if showsStatus, phase.needsAttention, previous != phase { showsConnectionPanel = true }
         }
-        .onChange(of: battleSteps.isEmpty) { _, empty in
-            if !empty { battleMenu = "main"; battleCursor = 0; entranceFrame = nil; gymLeaderFrame = nil; gymCutIn = nil }
-        }
-        .onChange(of: isBattlePlaying, initial: true) { _, playing in
-            if !playing { continueLockedBattleAction() }
-        }
-        .onChange(of: dueEvolutionID, initial: true) { _, id in
-            if let id { startEvolution(id) }
-        }
-        .onChange(of: hasBattleActivity) { _, active in
-            if active { holdsBattleCanvas = true }
-            else if returnsToMenuAfterRun { returnsToMenuAfterRun = false; openMainMenu() }
-        }
-        .onChange(of: localBattleReadyToReturnToMenu) { _, ready in
-            if ready, destination == .battle, !showsMainMenu { openMainMenu() }
-        }
-        .onChange(of: store.gameCommandInFlight) { _, _ in resolveRunResult() }
-        .onChange(of: store.game.earnedGymBadges.count) { previous, count in
-            if count > previous { awardedBadge = store.game.earnedGymBadges.last?.badge }
-        }
-        .onChange(of: store.game.battle?.gym?.battlefieldPalette, initial: true) { _, palette in
-            if let palette { lastBattlefieldPalette = palette }
-        }
-        .onChange(of: destination) { _, current in
-            if current != .battle { holdsBattleCanvas = false; awardedBadge = nil }
-            closePartyFlow()
-        }
-        .onChange(of: showsMainMenu) { _, shown in
-            if shown { holdsBattleCanvas = false; awardedBadge = nil; closePartyFlow() }
-        }
-        .task(id: "\(battleSteps.first?.id.uuidString ?? "none")-\(evolutionHoldsBattleDialogue)") { await playLocalDamage() }
-        .task(id: battlePlaybackKey) { await playBattlePresentation() }
-        .task(id: battleEntranceKey) { await playBattleEntrance() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) { _ in battleSurfaceAvailable = false }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didUnhideNotification)) { _ in battleSurfaceAvailable = true }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)) { _ in battleSurfaceAvailable = false }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in battleSurfaceAvailable = true }
     }
 
     @ViewBuilder var battleContent: some View {
