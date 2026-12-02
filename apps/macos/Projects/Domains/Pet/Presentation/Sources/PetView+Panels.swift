@@ -468,9 +468,9 @@ extension PetView {
                             MoveInformation.catalog.first { $0.id == id }?.localizedDescription
                         } ?? item.effectDescription,
                         actionTitle: item.category == .balls ? L10n.t("배틀용") : L10n.t("사용한다"),
-                        // Held items and berries are only held; vitamins work outside battle only.
+                        // Held items, berries and the Exp. Share are only held; vitamins work outside battle only.
                         canAct: !givesOnly && ([.medicine, .pp, .technicalMachines].contains(item.category)
-                            || ([.items, .vitamins].contains(item.category) && store.game.battle == nil)),
+                            || ([.items, .vitamins].contains(item.category) && item != .expShare && store.game.battle == nil)),
                         canGive: item.isHoldable, heldQuantity: store.game.inventory.quantity(of: item),
                         confirmation: isMachinePocket && !showsMachineSamples ? MachineTeachingPanel.bootMessages(item) : [])
                 },

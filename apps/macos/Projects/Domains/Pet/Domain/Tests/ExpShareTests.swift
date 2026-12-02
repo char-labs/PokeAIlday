@@ -101,6 +101,17 @@ struct ExpShareTests {
         #expect(awards[fainted.id] == nil && awards[master.id] == nil)
     }
 
+    /// Knock Off only parks the item for the battle (`knockedOffItem`), so the holder still shares.
+    @Test func aKnockedOffHolderStillShares() throws {
+        var holder = pet("Rattata"); holder.knockedOffItem = "exp-share"
+        let fighter = pet("Bulbasaur")
+        var game = try game(roster: [fighter, holder], battle: wildBattle())
+        let awards = knockOut(&game)
+        let half = BattleExperiencePolicy.share(defeatedDex: 16, level: 10, isTrainer: false, participants: 1, halved: true)
+        #expect(awards[fighter.id] == half)
+        #expect(awards[holder.id] == half)
+    }
+
     @Test func noHolderKeepsTheWholeShare() throws {
         let fighter = pet("Bulbasaur")
         var game = try game(roster: [fighter, pet("Oddish")], battle: wildBattle())
@@ -166,6 +177,8 @@ struct ExpShareTests {
         #expect(try self.game(roster: [pet("Bulbasaur")], badges: [.boulder, .cascade]).inventory.quantity(of: .expShare) == 0)
         let server = try self.game(roster: [pet("Bulbasaur")], badges: [.boulder, .cascade, .thunder], extra: ["serverAuthority": true])
         #expect(server.inventory.quantity(of: .expShare) == 0)
+        let synced = try self.game(roster: [pet("Bulbasaur")], badges: [.boulder, .cascade, .thunder], extra: ["activitySyncVersion": 1])
+        #expect(synced.inventory.quantity(of: .expShare) == 0)
     }
 
     // MARK: Not losing it

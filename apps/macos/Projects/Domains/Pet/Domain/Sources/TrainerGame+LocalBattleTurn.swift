@@ -140,7 +140,10 @@ extension TrainerGame {
         // Gauge trainers give the wild 1.25× (user decision 2026-12-04); Gym Leaders, Green and Red keep HGSS's 1.5×.
         let isTrainer = battle.gym.map { LocalTrainerClass.with(gymID: $0.gymId) == nil } ?? false
         // Exp. Share (`battle_command.c:1231-1265, 6040-6070`): living holders split the other half.
-        let holders = pokemon.indices.filter { pokemon[$0].hp > 0 && pokemon[$0].heldItem == InventoryItem.expShare.heldID }
+        // A knocked-off Exp. Share is still the holder's (it comes back after the battle).
+        let holders = pokemon.indices.filter {
+            pokemon[$0].hp > 0 && (pokemon[$0].heldItem ?? pokemon[$0].knockedOffItem) == InventoryItem.expShare.heldID
+        }
         func share(_ count: Int) -> Int {
             count == 0 ? 0 : BattleExperiencePolicy.share(defeatedDex: dex, level: battle.wild.progression.profile.level,
                 isTrainer: isTrainer, participants: count, captureHP: captured ? (battle.wild.hp, battle.wild.maxHP) : nil,
