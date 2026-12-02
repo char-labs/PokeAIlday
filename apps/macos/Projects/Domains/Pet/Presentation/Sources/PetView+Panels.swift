@@ -131,24 +131,12 @@ extension PetView {
         return learner
     }
 
-    /// The settings cursor on a waiting-screen option (기존, 들판): it follows the language options.
-    var focusedEncounterTheme: EncounterWaitingTheme? {
-        let index = settingsCursor - LanguagePreference.all.count - 1
-        return EncounterWaitingTheme.allCases.indices.contains(index) ? EncounterWaitingTheme.allCases[index] : nil
-    }
-
     /// Saves the waiting-screen choice and records it, so the themes' popularity can be compared.
     func selectEncounterTheme(_ theme: EncounterWaitingTheme) {
         let previous = EncounterWaitingTheme(storedValue: encounterThemeValue)
         guard theme != previous else { return }
         encounterThemeValue = theme.rawValue
         store.recordEncounterThemeChoice(theme, previous: previous)
-    }
-
-    /// 켜기 (true) or 끄기 (false) under the settings cursor: the two places after the waiting-screen themes.
-    var focusedLoungeOption: Bool? {
-        let index = settingsCursor - LanguagePreference.all.count - EncounterWaitingTheme.allCases.count - 1
-        return [true, false].indices.contains(index) ? [true, false][index] : nil
     }
 
     /// Saves the Lounge on/off choice and records it (spec 2026-12-03-lounge-setting).
@@ -162,19 +150,25 @@ extension PetView {
 
     /// Arrow keys walk the local settings in screen order; Enter presses the focused control.
     func handleSettingsKey(_ key: GameKey) -> Bool {
-        let last = LanguagePreference.all.count + EncounterWaitingTheme.allCases.count + 3
         switch key {
         case .up, .down, .left, .right:
-            settingsCursor = GameListNavigation.move(key, index: settingsCursor, selectable: Array(0...last))
+            settingsCursor = GameListNavigation.move(key, index: settingsCursor, selectable: Array(LocalSettingsRow.all.indices))
         case .confirm:
-            if settingsCursor == 0 { store.openNotificationSettings() }
-            else if settingsCursor == last { onCheckUpdates(true) }
-            else if let theme = focusedEncounterTheme { selectEncounterTheme(theme) }
-            else if let on = focusedLoungeOption { selectLounge(on) }
-            else { LanguageSettingRow.select(LanguagePreference.all[settingsCursor - 1]) }
+            switch focusedSettingsRow {
+            case .notifications: store.openNotificationSettings()
+            case .language(let option): LanguageSettingRow.select(option)
+            case .encounterTheme(let theme): selectEncounterTheme(theme)
+            case .lounge(let on): selectLounge(on)
+            case .update: onCheckUpdates(true)
+            case nil: break
+            }
         default: return false
         }
         return true
+    }
+
+    private var focusedSettingsRow: LocalSettingsRow? {
+        LocalSettingsRow.all.indices.contains(settingsCursor) ? LocalSettingsRow.all[settingsCursor] : nil
     }
 
     @ViewBuilder var accountContent: some View {
@@ -187,15 +181,12 @@ extension PetView {
                 // Button("백업 불러오기") { confirmationCursor = 0; showsRestoreConfirmation = true }
                 Text(store.notificationStatus).font(HGSS.font(14))
                 Button(L10n.t("알림 설정")) { settingsCursor = 0; store.openNotificationSettings() }
-                    .buttonStyle(HGSSButtonStyle(selected: settingsCursor == 0))
+                    .buttonStyle(HGSSButtonStyle(selected: focusedSettingsRow == .notifications))
                 if let message = store.accountMessage { Text(message).font(HGSS.font(14)) }
-                LanguageSettingRow(focused: LanguagePreference.all.indices.contains(settingsCursor - 1)
-                    ? LanguagePreference.all[settingsCursor - 1] : nil)
-                EncounterThemeSettingRow(focused: focusedEncounterTheme, onSelect: selectEncounterTheme)
-                LoungeSettingRow(focused: focusedLoungeOption, onSelect: selectLounge)
-                AppUpdateSettingsRow(isFocused: settingsCursor == LanguagePreference.all.count + EncounterWaitingTheme.allCases.count + 3) {
-                    onCheckUpdates(true)
-                }
+                LanguageSettingRow(focused: focusedSettingsRow?.language)
+                EncounterThemeSettingRow(focused: focusedSettingsRow?.encounterTheme, onSelect: selectEncounterTheme)
+                LoungeSettingRow(focused: focusedSettingsRow?.lounge, onSelect: selectLounge)
+                AppUpdateSettingsRow(isFocused: focusedSettingsRow == .update) { onCheckUpdates(true) }
             }
         } else {
         // GitHub, account deletion, device sessions and PvP stay hidden in local v0.1.0.

@@ -172,7 +172,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     /// A badge earned in the last gym battle, celebrated once its battle dialogue has finished.
     @State var awardedBadge: GymBadge?
     @State var menuCursor = 0
-    /// Local settings: 0 notifications, then each language, then the update check.
+    /// Index into `LocalSettingsRow.all`: notifications, each language, each waiting-screen theme, Lounge on/off, then the update check.
     @State var settingsCursor = 0
     /// The badge case slot under the arrow keys; nil follows the current challenge.
     @State var badgeSelection: Int?
