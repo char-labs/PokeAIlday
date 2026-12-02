@@ -309,29 +309,10 @@ extension TokenUsageStore {
         // 도망 on a wild Pokémon not fought yet ends like a run in battle: the escape line, then the fade.
         let ranFromOffer = if case .runAway = command { before.battle == nil && before.pendingEncounter != nil } else { false }
         if game != before {
-            if let player = game.active, let oldOpponent = before.battle?.wild,
-               (game.battle == nil || game.battle?.wild.id != oldOpponent.id),
-               command.publishesResultPages, !steps.contains(where: { $0.defeatStage != nil }) {
-                let opponent = steps.last?.opponent ?? oldOpponent
-                let resultPlayer = steps.last?.player ?? player
-                let capturing = if case .capture = command { true } else { false }
-                for page in (capturing ? [game.message] : game.message.split(separator: "\n").map(String.init)) where !steps.contains(where: { $0.message == page }) {
-                    steps.append(.init(player: resultPlayer, opponent: opponent,
-                                       message: String(page), gymID: before.battle?.gym?.gymId))
-                }
-            }
-            if before.battle != nil || ranFromOffer, game.battle == nil,
-               !steps.contains(where: { $0.defeatStage != nil }),
-               let player = steps.last?.player ?? before.active,
-               let opponent = steps.last?.opponent ?? before.battle?.wild ?? before.pendingEncounter?.pokemon {
-                if steps.isEmpty {
-                    steps.append(.init(player: player, opponent: opponent, message: game.message, gymID: before.battle?.gym?.gymId))
-                }
-                steps.append(.init(player: player, opponent: opponent, message: steps.last?.message ?? game.message,
-                                   gymID: before.battle?.gym?.gymId,
-                                   opponentCaptured: steps.contains { $0.capture?.result.success == true }, fadesBattleOut: true,
-                                   trainerAppearance: steps.last?.trainerAppearance.map { $0 == .fieldDialogue ? .fieldDialogue : .standing }))
-            }
+            let capturing = if case .capture = command { true } else { false }
+            steps = LocalBattleResultPages.appending(to: steps, before: before, after: game,
+                                                     publishesResultPages: command.publishesResultPages, capturing: capturing,
+                                                     ranFromOffer: ranFromOffer)
             evolutionBattleContext.removeAll()
             localBattleSteps = steps
             if before.battle != nil, game.battle == nil, let last = steps.last, let battle = before.battle {
