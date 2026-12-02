@@ -6,7 +6,12 @@ set -eu
 
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
-VERCEL="npx -y vercel@latest"
+VERCEL=${VERCEL:-"npx -y vercel@latest"}
+FEED=apps/web/public/releases/latest.json
+APPCAST=apps/web/public/releases/appcast.xml
+HOSTS="pokeailday.com pokeailday.vercel.app"
+POLL_SECONDS=10
+POLL_TRIES=60
 GITIGNORE_WAS_CLEAN=$(git diff --quiet -- .gitignore && echo yes || echo no)
 
 cleanup() {
@@ -19,6 +24,22 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Waits until every host serves the committed file at /releases/<name>.
+wait_for_release_file() {
+  name=$1 file=$2 tries=0
+  for host in $HOSTS; do
+    until curl -fsS "https://$host/releases/$name" | cmp -s - "$file"; do
+      tries=$((tries + 1))
+      if [ "$tries" -ge "$POLL_TRIES" ]; then
+        echo "web-deploy: $host still does not serve the committed $name" >&2
+        return 1
+      fi
+      sleep "$POLL_SECONDS"
+    done
+    echo "web-deploy: $host serves the committed $name"
+  done
+}
+
 make private-assets
 # `vercel whoami` reported "Logged out" after a successful login (2026-11-19), so link is the login check.
 if ! $VERCEL link --yes --project pokeailday --scope ybchars-projects </dev/null; then
@@ -27,18 +48,29 @@ if ! $VERCEL link --yes --project pokeailday --scope ybchars-projects </dev/null
 fi
 $VERCEL pull --yes --environment=production </dev/null
 $VERCEL build --prod </dev/null
+BUILT_FEED=$(find .vercel/output apps/web/.vercel/output -path '*/static/releases/latest.json' 2>/dev/null || true)
+if [ -z "$BUILT_FEED" ] || [ "$(printf '%s\n' "$BUILT_FEED" | wc -l)" -ne 1 ]; then
+  echo "web-deploy: expected one built releases/latest.json, found: ${BUILT_FEED:-none}" >&2
+  exit 1
+fi
+
+# A new appcast goes live under the current latest.json first. Apps only start Sparkle after latest.json
+# names a newer build, so they are never sent to a build the appcast does not list yet (0.3.1, 2026-12-02).
+if ! curl -fsS https://pokeailday.com/releases/appcast.xml | cmp -s - "$APPCAST"; then
+  curl -fsS https://pokeailday.com/releases/latest.json -o "$BUILT_FEED"
+  python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$BUILT_FEED"
+  echo "web-deploy: publishing the new appcast.xml under the live latest.json"
+  $VERCEL deploy --prebuilt --prod </dev/null
+  wait_for_release_file appcast.xml "$APPCAST" || {
+    echo "web-deploy: stopped before publishing latest.json; rerun make web-deploy" >&2
+    exit 1
+  }
+  cp "$FEED" "$BUILT_FEED"
+fi
 $VERCEL deploy --prebuilt --prod </dev/null
 
-FEED=apps/web/public/releases/latest.json
 status=0
-for host in pokeailday.com pokeailday.vercel.app; do
-  if curl -fsS "https://$host/releases/latest.json" | cmp -s - "$FEED"; then
-    echo "web-deploy: $host serves the committed latest.json"
-  else
-    echo "web-deploy: $host latest.json differs from $FEED (CDN may still be updating)" >&2
-    status=1
-  fi
-done
+wait_for_release_file latest.json "$FEED" || status=1
 code=$(curl -s -o /dev/null -w '%{http_code}' https://pokeailday.vercel.app/)
 # Networks that block pokeailday.com still open the page here (spec 2026-11-24-update-feed-fallback-host).
 [ "$code" = 200 ] || { echo "web-deploy: pokeailday.vercel.app/ returned $code, expected 200" >&2; status=1; }
