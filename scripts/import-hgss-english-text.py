@@ -27,7 +27,7 @@ TYPES = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'gho
 ITEMS = {
     'pokeBall': 4, 'greatBall': 3, 'ultraBall': 2, 'masterBall': 1, 'potion': 17, 'superPotion': 26, 'hyperPotion': 25,
     'maxPotion': 24, 'antidote': 18, 'burnHeal': 19, 'iceHeal': 20, 'awakening': 21, 'paralyzeHeal': 22,
-    'fullHeal': 27, 'revive': 28, 'revivalHerb': 37, 'ether': 38, 'maxEther': 39, 'ppUp': 51, 'heartScale': 93,
+    'fullHeal': 27, 'revive': 28, 'revivalHerb': 37, 'ether': 38, 'maxEther': 39, 'ppUp': 51, 'heartScale': 93, 'expShare': 216,
     # Battle Frontier exchange prizes.
     'hpUp': 45, 'protein': 46, 'iron': 47, 'calcium': 49, 'zinc': 52, 'carbos': 48, 'focusSash': 275,
     'focusBand': 230, 'choiceBand': 220, 'choiceScarf': 287, 'scopeLens': 232, 'muscleBand': 266,

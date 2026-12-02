@@ -1,6 +1,20 @@
 import Foundation
 
 extension TrainerGame {
+    /// The save's one Exp. Share: Lt. Surge's first win, or the first load of a save past it.
+    @discardableResult
+    mutating func receiveExpShare() -> Bool {
+        guard !serverAuthority, !hasReceivedExpShare else { return false }
+        hasReceivedExpShare = true
+        inventory.add(.expShare)
+        return true
+    }
+
+    /// Releasing or trading away an Exp. Share holder puts the item back in the bag (spec 2026-12-02-exp-share).
+    mutating func keepExpShare(of pokemon: GamePokemon) {
+        if pokemon.heldItem == InventoryItem.expShare.heldID { inventory.add(.expShare) }
+    }
+
     public mutating func takeEvolutionStoneNotice() -> String? {
         guard !serverAuthority, !hasAnnouncedEvolutionStones,
               StoreCatalog.offer(for: .fireStone)?.isUnlocked(in: self) == true else { return nil }
@@ -75,6 +89,7 @@ extension TrainerGame {
         guard !serverAuthority, result.outcome == .victory,
               let expected = GymBadge.next(after: earnedGymBadges.count), expected == result.badge else { return false }
         earnedGymBadges.append(EarnedGymBadge(badge: result.badge, earnedAt: result.resolvedAt))
+        if result.badge == .thunder { receiveExpShare() }
         message = L10n.t("{badge|을/를} 받았다!", ["badge": result.badge.displayName])
         return true
     }

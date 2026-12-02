@@ -77,6 +77,7 @@ extension TrainerGame {
         guard var pet = pokemon.first(where: { $0.id == id }) else { return nil }
         pet.battleSubstitute = nil; pet.battleVanished = nil; pet.battleTypes = nil; pet.battleSpeciesName = nil; pet.battleGender = nil
         pet.temporaryBattleForm = nil; pet.knockedOffItem = nil
+        if pet.heldItem == InventoryItem.expShare.heldID { pet.heldItem = nil }
         return pet
     }
 
@@ -109,9 +110,12 @@ extension TrainerGame {
     public mutating func trade(giving id: UUID, receiving received: GamePokemon, record: (id: UUID, peer: UUID)? = nil) -> TradeRejection? {
         if let rejection = tradeRejection(giving: id, receiving: received) { return rejection }
         guard let index = pokemon.firstIndex(where: { $0.id == id }) else { return .notInParty }
-        let given = pokemon[index]
         // What is kept is the Pokémon as this app rebuilt it, not the other Mac's copy.
         guard var arrived = PokemonLegality.verified(received) else { return .illegalPokemon }
+        // The Exp. Share stays in the bag, also if the trade is undone.
+        var given = pokemon[index]
+        keepExpShare(of: given)
+        if given.heldItem == InventoryItem.expShare.heldID { given.heldItem = nil }
         arrived.progression.arriveByTrade()
         pokemon[index] = arrived
         if let dex = KantoSpecies.species(named: received.name)?.dexNumber, !caughtSpecies.contains(dex) { caughtSpecies.append(dex) }
