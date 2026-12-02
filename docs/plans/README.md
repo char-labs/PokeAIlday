@@ -46,3 +46,4 @@
 - [2026-11-19-harness-vault-and-ui-check.md](2026-11-19-harness-vault-and-ui-check.md) — Obsidian 하네스·UI 검사·릴리스 점검 실행 계획
 - [2026-11-28-local-network-battle.md](2026-11-28-local-network-battle.md) — 0/65 checked — 근처 Mac 통신대전
 - [하트골드 시설 실내 맵](2026-11-30-hgss-facility-field.md) — 1차 구현 중([명세](../specs/2026-11-30-lounge-v1.md)). 한 칸씩 따라가는 카메라, 시설 NPC, 후속 BP 상점
+- [2026-12-01-local-battle-playback-separation.md](2026-12-01-local-battle-playback-separation.md) — 검토 대기, 구현 전
