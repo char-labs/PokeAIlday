@@ -1,18 +1,18 @@
 {
-  "version": "0.3.2",
-  "build": 39,
+  "version": "0.3.3",
+  "build": 40,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "가방의 도구 메뉴가 원작 화면으로 바뀌었어요. 도구를 버리거나 원하는 칸으로 옮길 수 있어요.",
-    "en": "The bag's item menu now uses the original screen. You can trash items or move them to another slot."
+    "ko": "야생 포켓몬을 기다리는 화면이 들판으로 바뀌었어요. 설정에서 기존 화면으로 되돌릴 수 있어요.",
+    "en": "The wild Pokémon wait is now a meadow. You can switch back to the classic screen in Settings."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.2/pokeAIlday.dmg",
-    "bytes": 29031024,
-    "sha256": "c78f0ee42c2730b13433b95cd3c07912b1b54244330bbe3d27cf37ee35587e70",
-    "edSignature": "umfUAt7JVmSvG2pAgwiybdSzT8EZQnQU+CjWg9M2D8GmGuPBExUW3gSMNok7IpkY+C29RLUDg71YcuM3Zvm5Dg=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.3/pokeAIlday.dmg",
+    "bytes": 29638202,
+    "sha256": "6a9ae719644ae0070344b83e8281c99d4e256d2e3562660b7c1f2332bceec5e8",
+    "edSignature": "7L41r/VRad7sU3L/mDvlRq+OMhQ2pSI6F1wRzbgWa9Puvzw1Qs8nXup5esN8WqHe7ok85HmDsSOVCnW6sUDXBw=="
   }
 }
