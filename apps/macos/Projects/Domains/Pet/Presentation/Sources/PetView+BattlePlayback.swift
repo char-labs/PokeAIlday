@@ -287,7 +287,6 @@ extension PetView {
             if battleSteps.first?.id == step.id { advanceBattleDialogue() }
             return
         }
-        let animatedMove = step.playsMoveAnimation ? step.move : nil
         if let isPlayer = step.faintedSideIsPlayer {
             localPlayback.isBusy = true
             defer { localPlayback.frame = nil; localPlayback.isBusy = keepBusyBetweenHits }
@@ -326,8 +325,7 @@ extension PetView {
             }
             return
         }
-        guard let playerHP = step.initialPlayerHP, let opponentHP = step.initialOpponentHP,
-              animatedMove != nil || playerHP != step.player.hp || opponentHP != step.opponent.hp else { return }
+        guard LocalMoveTimeline.plays(step) else { return }
         // A charge turn's animation page has no line (BATTLE_STATUS_NO_ATTACK_MESSAGE); its line follows by itself.
         defer {
             if step.message.isEmpty, !Task.isCancelled, battleSteps.first?.id == step.id { advanceBattleDialogue() }
@@ -335,6 +333,7 @@ extension PetView {
         localPlayback.isBusy = true
         defer { localPlayback.frame = nil; localPlayback.isBusy = keepBusyBetweenHits }
         // Announce the move first, then scroll HP. This never changes the committed battle result.
+        let animatedMove = LocalMoveTimeline.animatedMove(of: step)
         let original = animatedMove?.moveId.flatMap {
             HGSSOriginalMovePlayback.cached(moveID: $0, actorIsPlayer: step.playerActs, animationVariant: step.animationVariant,
                 actorFootDistanceDS: HGSSPokemonPictureMetadata.footDistance(pokemon: step.playerActs ? step.player : step.opponent, back: step.playerActs),
@@ -354,58 +353,10 @@ extension PetView {
                     projection: { original.projection(for: $0, at: tick) }, bundle: .main)
             }
         }
-        let effectFrames = original.map { $0.duration } ?? (animatedMove == nil ? 0 : 24)
-        let windup = original == nil && animatedMove != nil ? 6 : 0
+        guard let timeline = LocalMoveTimeline(step: step, original: original, reducedMotion: reduceMotion) else { return }
         // Original main-loop tasks advance every two DS VBlanks (nominal30Hz).
         // Reference Role Play palette callbacks confirm four display frames per delay1 step.
-        _ = await FramePacing.play(last: windup + effectFrames + 18, nanoseconds: 33_333_333) { tick in
-            var frame = BattleAnimationFrame(player: step.player, opponent: step.opponent)
-            let progress = min(1, max(0, Double(tick - windup - effectFrames) / 18))
-            frame.player.hp = playerHP + Int(Double(step.player.hp - playerHP) * progress)
-            frame.opponent.hp = opponentHP + Int(Double(step.opponent.hp - opponentHP) * progress)
-            frame.message = step.message
-            if tick < windup + effectFrames {
-                if let before = step.initialPlayerSubstitute { frame.player.battleSubstitute = before }
-                if let before = step.initialOpponentSubstitute { frame.opponent.battleSubstitute = before }
-            }
-            if let move = animatedMove, (windup..<(windup + effectFrames)).contains(tick) {
-                frame.target = step.playerActs ? "opponent" : "player"
-                frame.move = move.name
-                frame.effectProgress = Double(tick - windup) / Double(effectFrames)
-                if let original {
-                    frame.originalMoveID = move.moveId
-                    frame.originalPlayerActs = step.playerActs
-                    frame.originalAnimationVariant = step.animationVariant
-                    frame.originalMovePower = move.power
-                    frame.originalFrame = reduceMotion ? original.duration / 2 : tick - windup
-                    let visual = original.visualFrame(at: frame.originalFrame!, reducedMotion: reduceMotion)
-                    frame.originalVisuals = visual
-                    if step.playerActs {
-                        frame.playerX = visual.actorOffset.x; frame.playerY = visual.actorOffset.y
-                        frame.opponentX = visual.targetOffset.x; frame.opponentY = visual.targetOffset.y
-                    } else {
-                        frame.opponentX = visual.actorOffset.x; frame.opponentY = visual.actorOffset.y
-                        frame.playerX = visual.targetOffset.x; frame.playerY = visual.targetOffset.y
-                    }
-                }
-                frame.weatherMotion = !reduceMotion
-                let effects = ["fire": "flame", "water": "water", "electric": "electric", "grass": "leaf", "ice": "ice", "psychic": "psychic", "ghost": "psychic", "dark": "psychic", "poison": "psychic", "flying": "wing", "dragon": "flame", "bug": "leaf", "ground": "impact", "rock": "impact", "steel": "impact", "fighting": "impact", "normal": "impact"]
-                frame.effect = effects[move.type?.lowercased() ?? ""] ?? "impact"
-                if move.damageClass == "status" {
-                    frame.effect = "psychic"
-                    if ["Recover", "Rest", "Synthesis", "Moonlight", "Morning Sun", "Soft-Boiled", "Milk Drink", "Slack Off"].contains(move.name) {
-                        frame.effect = "recovery"
-                        frame.target = step.playerActs ? "player" : "opponent"
-                    }
-                }
-                if original == nil, !reduceMotion, move.damageClass != "status" {
-                    let displacement = CGFloat(sin(frame.effectProgress * .pi) * 12)
-                    if step.playerActs { frame.playerX = displacement }
-                    else { frame.opponentX = -displacement }
-                }
-            }
-            localPlayback.frame = frame
-        }
+        _ = await FramePacing.play(last: timeline.duration, nanoseconds: 33_333_333) { localPlayback.frame = timeline.frame(at: $0) }
     }
 
     var displayedBattlePartyCount: Int {
