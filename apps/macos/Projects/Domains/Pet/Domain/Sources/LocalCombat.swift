@@ -407,6 +407,10 @@ enum LocalCombat {
                 LocalAdvancedSupportEffects.endTurn(&opponentConditions)
             }
             // Every page shows the HPs around its own effect; the residual ones also play their original animation.
+            // UMC_STATE_RAMPAGE follows the binding damage and precedes the Disable/Encore countdowns.
+            let fatigued = playerSide ? LocalAdvancedDamageEffects.endRampage(player, conditions: &playerConditions, random: &random, logs: &logs)
+                : LocalAdvancedDamageEffects.endRampage(opponent, conditions: &opponentConditions, random: &random, logs: &logs)
+            let fatigueLine = fatigued ? logs.count - 1 : nil
             var shown = (pet: playerSide ? before.player : before.opponent, recipient: playerSide ? before.opponent : before.player)
             for (offset, message) in logs.dropFirst(start).enumerated() {
                 let index = start + offset
@@ -427,7 +431,8 @@ enum LocalCombat {
                     shownOpponent.hp = playerSide ? shown.recipient : shown.pet
                 }
                 onStep(.init(player: shownPlayer, opponent: shownOpponent, message: message, gymID: gymID,
-                             initialPlayerHP: initialPlayerHP, initialOpponentHP: initialOpponentHP, residual: residual))
+                             initialPlayerHP: initialPlayerHP, initialOpponentHP: initialOpponentHP,
+                             confusion: index == fatigueLine ? .init(isPlayer: playerSide, phase: .inflicted) : nil, residual: residual))
             }
             pages.removeAll()
         }
@@ -448,6 +453,7 @@ enum LocalCombat {
         defer {
             if let change = LocalHeldItems.afterMove(&user, conditions: ownConditions, damageDealt: dealtDamage,
                                                      damaging: executedMove.map { $0.damageClass != "status" } ?? false, logs: &logs) {
+        var noEffect = false
                 onHPChange(logs.count - 1, .init(isPlayer: playerActs, before: change.before, after: change.after))
             }
             let targetHP = target.hp, userHP = user.hp
@@ -475,7 +481,7 @@ enum LocalCombat {
                     logs.append(change.message(pokemon: displayName))
                 }
             }
-            if let executedMove { LocalAdvancedDamageEffects.finish(move: executedMove, successful: successfulHit, user: user, own: &ownConditions, random: &random, logs: &logs, onConfusion: { onConfusion($0, .init(isPlayer: playerActs, phase: .inflicted)) }) }
+            if let executedMove { LocalAdvancedDamageEffects.finish(move: executedMove, successful: successfulHit, noEffect: noEffect, user: user, own: &ownConditions, random: &random, logs: &logs) }
             if let attemptedMoveIndex {
                 onMoveAnimation(attemptedMoveIndex, moveAnimationAllowed)
                 if !hitSteps.isEmpty { onMoveHits(attemptedMoveIndex, hitSteps) }
@@ -504,7 +510,7 @@ enum LocalCombat {
             onConfusion(logs.count - 1, .init(isPlayer: playerActs, phase: .selfHit))
         }
         guard canAct else {
-            LocalAdvancedDamageEffects.interrupt(&ownConditions)
+            LocalAdvancedDamageEffects.interrupt(&ownConditions, keepsRampage: user.status == .freeze)
             ownConditions.removeValue(forKey: "charging-slot"); ownConditions.removeValue(forKey: "charging-move")
             // A charged Pokémon that cannot strike shows again at once (subscript_0287_VanishOff).
             user.battleVanished = nil
@@ -628,7 +634,7 @@ enum LocalCombat {
         if !selfEffect, user.ability?.identifier != "no-guard", targetAbility != "no-guard", let charging = targetConditions["charging-move"] {
             let canHit = charging == 91 ? [89, 222].contains(move.moveId ?? -1)
                 : charging == 291 ? [57, 250].contains(move.moveId ?? -1)
-                : charging == 340 ? [16, 87, 239, 327].contains(move.moveId ?? -1) : true
+                : [19, 340].contains(charging) ? [16, 87, 239, 327].contains(move.moveId ?? -1) : true
             if !canHit { logs.append(L10n.t("{name}의 공격은 빗나갔다!", ["name": name])); return }
         }
         func effectiveSpeed(_ pet: GamePokemon, _ stages: [String: Int]) -> Int {
@@ -828,7 +834,7 @@ enum LocalCombat {
                 if move.moveId == 76, let activeWeather, activeWeather != "sun" { power /= 2 }
                 power = LocalHeldItems.power(power, user, ownConditions, special: special)
                 if let charging = targetConditions["charging-move"],
-                   charging == 91 && [89, 222].contains(move.moveId ?? -1) || charging == 291 && [57, 250].contains(move.moveId ?? -1) || charging == 340 && [16, 239].contains(move.moveId ?? -1) { power *= 2 }
+                   charging == 91 && [89, 222].contains(move.moveId ?? -1) || charging == 291 && [57, 250].contains(move.moveId ?? -1) || [19, 340].contains(charging) && [16, 239].contains(move.moveId ?? -1) { power *= 2 }
                 let rivalry = user.ability?.identifier == "rivalry" && user.gender != .genderless && target.gender != .genderless ? (user.gender == target.gender ? 1.25 : 0.75) : 1.0
                 let ironFist = user.ability?.identifier == "iron-fist" && LocalBattleCatalog.abilityMetadata.punchMoves.contains(move.moveId ?? -1) ? 1.2 : 1.0
                 let reckless = user.ability?.identifier == "reckless" && ((rule?.drain ?? 0) < 0 || [26, 136].contains(move.moveId ?? 0)) && !isStruggle ? 1.2 : 1.0
@@ -915,7 +921,7 @@ enum LocalCombat {
                 contactReaction = !hitSubstitute && damage > 0 ? (move, critical > 1) : nil
                 if !hitSubstitute, handler == "wake-up-slap", damage > 0, target.status == .sleep { target.status = nil; targetConditions.removeValue(forKey: "sleep") }
                 if critical > 1 { logs.append(L10n.t("급소에 맞았다!")) }
-                if effectiveness == 0 { logs.append(LocalStatusEffect.unaffected(targetName)) }
+                if effectiveness == 0 { noEffect = true; logs.append(LocalStatusEffect.unaffected(targetName)) }
                 else if isMultiHit {}
                 else if effectiveness > 1 { logs.append(L10n.t("효과가 굉장했다!")) }
                 else if effectiveness < 1 { logs.append(L10n.t("효과가 별로인 듯하다…")) }

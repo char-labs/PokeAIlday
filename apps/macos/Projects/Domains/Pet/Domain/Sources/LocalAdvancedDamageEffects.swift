@@ -40,8 +40,11 @@ enum LocalAdvancedDamageEffects {
         conditions["planned-damaging"] = plannedMove?.damageClass == "status" ? 0 : 1
     }
 
-    static func interrupt(_ conditions: inout [String: Int]) {
-        for key in ["locked-slot", "locked-move", "rampage-turns", "rollout-count", "uproar-turns", "fury-cutter-chain"] { conditions.removeValue(forKey: key) }
+    /// A frozen Pokémon keeps its rampage: ov12_02252218 has no freeze case, so the counter still runs out.
+    static func interrupt(_ conditions: inout [String: Int], keepsRampage: Bool = false) {
+        let rampage = keepsRampage && conditions["rampage-turns"] != nil
+        for key in ["locked-slot", "locked-move", "rampage-turns", "rollout-count", "uproar-turns", "fury-cutter-chain"]
+            where !rampage || !["locked-slot", "locked-move", "rampage-turns"].contains(key) { conditions.removeValue(forKey: key) }
     }
 
     static func failure(move: GameMove, user: GamePokemon, own: [String: Int], other: [String: Int]) -> Bool {
@@ -69,28 +72,42 @@ enum LocalAdvancedDamageEffects {
         own["last-used-move"] = id; own["last-used-slot"] = slot
         own["used-move-\(id)"] = 1
         if id == 99 { own["rage"] = 1 }
-        if rampage.contains(id), own["rampage-turns"] == nil { own["rampage-turns"] = 2 + random.next(2) }
         if id == 253, own["uproar-turns"] == nil { own["uproar-turns"] = 2 + random.next(4) }
         if id == 205 { own["rollout-count", default: 0] += 1 }
         if id == 210 { own["fury-cutter-chain"] = min(5, own["fury-cutter-chain", default: 0] + 1) }
-        if rampage.contains(id) || id == 205 || id == 253 { own["locked-slot"] = slot; own["locked-move"] = id }
+        if id == 205 || id == 253 { own["locked-slot"] = slot; own["locked-move"] = id }
     }
 
-    static func finish(move: GameMove, successful: Bool, user: GamePokemon, own: inout [String: Int], random: inout LocalBattleRandom, logs: inout [String], onConfusion: (Int) -> Void = { _ in }) {
+    static func finish(move: GameMove, successful: Bool, noEffect: Bool = false, user: GamePokemon, own: inout [String: Int], random: inout LocalBattleRandom, logs: inout [String]) {
         let id = move.moveId ?? 0
         if !successful, id == 210 { own.removeValue(forKey: "fury-cutter-chain") }
         if id == 205, !successful || own["rollout-count", default: 0] >= 5 { interrupt(&own) }
-        for key in ["rampage-turns", "uproar-turns"] where own[key] != nil {
-            own[key, default: 0] -= 1
-            if own[key, default: 0] <= 0 {
-                own.removeValue(forKey: key); own.removeValue(forKey: "locked-slot"); own.removeValue(forKey: "locked-move")
-                if key == "rampage-turns", user.hp > 0, user.ability?.identifier != "own-tempo" {
-                    own["confusion"] = 2 + random.next(4)
-                    onConfusion(logs.count)
-                    logs.append(L10n.t("{pokemon|은/는} 지쳐서 혼란에 빠졌다!", ["pokemon": PokemonDisplayName.name(of: user)]))
-                }
+        if rampage.contains(id) {
+            // effect_script_0027: the rampage starts only on a hit (subscript_0044_Rampage, 2–3 turns). A move without
+            // effect ends it without fatigue (ov12_02252218); a miss keeps it going.
+            if noEffect { for key in ["rampage-turns", "locked-slot", "locked-move"] { own.removeValue(forKey: key) } }
+            else if successful, own["rampage-turns"] == nil {
+                own["rampage-turns"] = 2 + random.next(2); own["locked-slot"] = own["last-used-slot"]; own["locked-move"] = id
             }
         }
+        if own["uproar-turns"] != nil {
+            own["uproar-turns", default: 0] -= 1
+            if own["uproar-turns", default: 0] <= 0 {
+                for key in ["uproar-turns", "locked-slot", "locked-move"] { own.removeValue(forKey: key) }
+            }
+        }
+    }
+
+    /// HGSS UMC_STATE_RAMPAGE: at the end of each turn the counter drops; at zero subscript_0051_RampageEnd confuses
+    /// the Pokémon for 2–5 turns unless it is already confused (Own Tempo prevents it silently). Returns whether it did.
+    static func endRampage(_ pet: GamePokemon, conditions: inout [String: Int], random: inout LocalBattleRandom, logs: inout [String]) -> Bool {
+        guard pet.hp > 0, let turns = conditions["rampage-turns"] else { return false }
+        guard turns <= 1 else { conditions["rampage-turns"] = turns - 1; return false }
+        for key in ["rampage-turns", "locked-slot", "locked-move"] { conditions.removeValue(forKey: key) }
+        guard conditions["confusion"] == nil, pet.ability?.identifier != "own-tempo" else { return false }
+        conditions["confusion"] = 2 + random.next(4)
+        logs.append(L10n.t("{pokemon|은/는} 지쳐서 혼란에 빠졌다!", ["pokemon": PokemonDisplayName.name(of: pet)]))
+        return true
     }
 
     static func type(move: GameMove, user: GamePokemon) -> String {
