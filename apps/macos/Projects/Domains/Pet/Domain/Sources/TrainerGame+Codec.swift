@@ -59,8 +59,8 @@ extension TrainerGame {
         defeatedSpecialTrainers = try values.decodeIfPresent([String].self, forKey: .defeatedSpecialTrainers) ?? []
         earnedGymBadges = try values.decodeIfPresent([EarnedGymBadge].self, forKey: .earnedGymBadges) ?? []
         hasReceivedExpShare = try values.decodeIfPresent(Bool.self, forKey: .hasReceivedExpShare) ?? false
-        // Saves that beat Lt. Surge before Exp. Share existed get theirs once, on the first load.
-        if gymBadgeTier >= 3 { receiveExpShare() }
+        // Local saves that beat Lt. Surge before Exp. Share existed get theirs once, on the first load.
+        if activitySyncVersion == 0, gymBadgeTier >= 3 { receiveExpShare() }
         gymProgress = try values.decodeIfPresent(GymProgress.self, forKey: .gymProgress)
         caughtSpecies = try values.decodeIfPresent([Int].self, forKey: .caughtSpecies) ?? []
         legendaryEncounterCount = try values.decodeIfPresent(Int.self, forKey: .legendaryEncounterCount) ?? 0
