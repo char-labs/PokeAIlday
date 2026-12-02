@@ -1489,5 +1489,8 @@
  "기존": "Classic",
  "지금 {theme} 화면을 쓰고 있어요": "Using the {theme} screen",
  "{pokemon|은/는} 틀깨기다!": "{pokemon} has Mold Breaker!",
- "{pokemon|은/는} 프레셔를 발산하고 있다!": "{pokemon} is exerting its Pressure!"
+ "{pokemon|은/는} 프레셔를 발산하고 있다!": "{pokemon} is exerting its Pressure!",
+ "야생 포켓몬을 기다리는 화면이 들판으로 바뀌었어요. 설정에서 기존 화면으로 되돌릴 수 있어요.": "The wild Pokémon wait is now a meadow. You can switch back to the classic screen in Settings.",
+ "위협 같은 등장 특성과 난동 같은 기술이 원작 순서와 연출로 진행돼요.": "Entry abilities like Intimidate and moves like Thrash now play in the original order.",
+ "잡은 포켓몬의 이름을 대화창에서 정하고, 비전머신 기술을 배틀에서 쓸 수 있어요.": "Name a caught Pokémon in the dialogue window, and use HM moves in battle."
 }
