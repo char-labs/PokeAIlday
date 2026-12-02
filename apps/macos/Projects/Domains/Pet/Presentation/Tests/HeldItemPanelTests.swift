@@ -190,4 +190,31 @@ struct HeldItemPanelTests {
         #expect(store.game.active?.heldItem == "potion")
         #expect(store.game.inventory.quantity(of: .potion) == potions - 1)
     }
+
+    /// The red cursor frame drawn over the chosen slot must let a click through to that slot's button.
+    @Test func aClickOnTheCursorSlotChoosesIt() throws {
+        var chosen: [Int] = []
+        let menu = HGSSBagItemMenu(titles: ["사용한다", "버린다", "건네준다", "이동"], selectedIndex: 0, background: .clear,
+                                   accessibilityLabel: "상처약") { chosen.append($0) }
+            .environment(\.hgssAssetBundle, Bundle(for: HeldItemResources.self))
+        let host = NSHostingView(rootView: menu)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: HGSSBagItemMenu.height),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        defer { window.close() }
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        // Slot centres in window points (origin bottom left): USE under the cursor at (96, 96), TOSS at (288, 96).
+        for x: CGFloat in [96, 288] {
+            for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+                window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: 96), modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                    eventNumber: 0, clickCount: 1, pressure: 1)))
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        #expect(chosen == [0, 1])
+    }
 }

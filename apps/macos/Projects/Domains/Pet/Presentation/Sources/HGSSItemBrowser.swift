@@ -1187,7 +1187,11 @@ struct HGSSBagItemMenu: View {
                     }
                 }
                 .frame(width: size.width, height: size.height)
-                .overlay { if index == selectedIndex { sprite(isCancel ? "bag-cancel-cursor" : "bag-menu-cursor", fallback: HGSS.coral) } }
+                .overlay {
+                    if index == selectedIndex {
+                        sprite(isCancel ? "bag-cancel-cursor" : "bag-menu-cursor", fallback: HGSS.coral).allowsHitTesting(false)
+                    }
+                }
                 .offset(x: HGSS.ds(Self.origins[index].x), y: HGSS.ds(Self.origins[index].y))
             }
         }
