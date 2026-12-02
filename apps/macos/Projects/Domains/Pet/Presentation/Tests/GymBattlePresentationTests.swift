@@ -313,6 +313,56 @@ struct GymBattlePresentationTests {
         try write(image, name: "gym-brock-battle")
     }
 
+    /// Closing the panel abandons the badge case's challenge question: the panel reopens on the main menu
+    /// without it, so its Enter cannot start the gym battle behind the menu.
+    @Test func closingThePanelDropsTheChallengeQuestion() async throws {
+        let bundle = try resources()
+        let store = try FakeRecoveryStore(party: [], item: .potion)
+        store.game = TrainerGame()
+        store.game.chooseLocalStarter("Squirtle", seed: 8)
+        store.game.setTrainer(name: "Gold", appearance: .male)
+        let app = NSApplication.shared, existing = Set(app.windows.map(\.windowNumber))
+        let host = NSHostingView(rootView: PetView(tokenUsageStore: store).environment(\.hgssAssetBundle, bundle))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.close() }
+        func settle(_ seconds: TimeInterval = 0.3) async throws {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .seconds(seconds))
+        }
+        func clickPet() async throws {
+            for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+                window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 60, y: 60), modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+            }
+            try await settle(1)
+        }
+        try await settle()
+        try await clickPet()
+        let panel = try #require(app.windows.first { $0 is NSPanel && $0.isVisible && !existing.contains($0.windowNumber) })
+        defer { panel.close() }
+        func press(_ codes: UInt16..., command: String? = nil) async throws {
+            for code in codes {
+                let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command == nil ? [] : .command,
+                    timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: command ?? "",
+                    charactersIgnoringModifiers: command ?? "", isARepeat: false, keyCode: code))
+                #expect(GameKeyboardRouter.shared.route(event, in: panel))
+                try await settle()
+            }
+        }
+        let enter: UInt16 = 36, up: UInt16 = 126
+
+        try await press(23, command: "5") // Badges.
+        try await press(enter, enter) // The challenge button asks "Challenge Falkner?".
+        try await clickPet() // Closes the panel with the question open.
+        #expect(!panel.isVisible)
+        try await clickPet() // Reopens on the main menu.
+        try await press(up, enter) // On a leftover question this picks "Challenge".
+        #expect(store.startedGyms.isEmpty)
+    }
+
     private func resources() throws -> Bundle {
         let bundle = Bundle(for: GymFixtureResources.self)
         for name in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {

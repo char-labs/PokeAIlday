@@ -244,7 +244,8 @@ final class FakeRecoveryStore: TokenUsageViewState {
     func renamePokemon(_ id: UUID, to nickname: String) -> StorageRejection? { nil }
     func dismissNicknameOffer() {}
     func startBattle() {}
-    func startGym(_ badge: GymBadge) {}
+    var startedGyms: [GymBadge] = []
+    func startGym(_ badge: GymBadge) { startedGyms.append(badge) }
     func rematchGym(_ badge: GymBadge) {}
     func startTrainerBattle(_ trainer: SpecialTrainer) {}
     func switchGym(to id: UUID) {}

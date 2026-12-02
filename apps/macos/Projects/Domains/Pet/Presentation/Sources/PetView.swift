@@ -306,6 +306,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 if visible, !updateState.blocksGameplay, !promptsTrainerSetup { destination = linkBattleDestination; communicationMode = .battle; showsMainMenu = false }
             }
             if !visible {
+                dropScreenQuestions()
                 selectedPartyID = nil
                 partyBackSelected = false
                 postEvolutionLearnerID = nil
@@ -464,7 +465,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         showsStatus = true
         guard !updateState.blocksGameplay else { return }
         store.consumeNotificationRoute()
-        showsMainMenu = false; selectedRecoveryItem = nil; heldItemRecipientID = nil; routeMessage = nil
+        showsMainMenu = false; selectedRecoveryItem = nil; heldItemRecipientID = nil; dropScreenQuestions()
         notificationLearningTarget = nil
         // During a nearby battle every notification opens the battle, and its own route is dropped, not kept for later.
         if linkBattle != nil { destination = .battle; return }
@@ -516,6 +517,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
                 routeMessage = menuAttention.learningAfterBattle
             } else { routeMessage = L10n.t("이미 처리된 기술 학습 소식이에요.") }
         }
+    }
+
+    /// Questions one screen asked go with that screen: the panel reopens on the main menu, and a notification
+    /// opens another screen, so neither may keep a question that would act on the screen left behind.
+    /// A catch's nickname offer stays in the game and asks again on the battle screen.
+    func dropScreenQuestions() {
+        gameConfirmation = nil; showsRestoreConfirmation = false; rosterReleaseChoice = nil; routeMessage = nil
+        namingPokemonID = nil
     }
 
     /// A Lounge counter's screen closed: back on the same tile, facing the same way, or out through the link
