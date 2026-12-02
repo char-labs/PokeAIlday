@@ -21,6 +21,38 @@ struct LocalBattleDialoguePresentationTests {
         let effect = LocalBattleStep(player: player, opponent: foe, message: "효과가 굉장했다!")
         #expect(LocalBattleDialoguePresentation.frame(step: effect, completed: false, pendingFaints: pending, reducedMotion: false).opponentOpacity == 1)
     }
+    /// A battler a move takes off the field shows until that move's animation, then stays hidden: the user of
+    /// Teleport (subscript_0122) and Baton Pass (subscript_0114), the target of Roar and Whirlwind (subscript_0091).
+    @Test(arguments: [100, 226, 46, 18])
+    func aBattlerTakenOffTheFieldShowsUntilTheAnimationThenStaysHidden(moveID: Int) {
+        let move = GameMove(name: "", power: 0, pp: 20, maxPP: 20, moveId: moveID)
+        for playerActs in [true, false] {
+            let leavingPlayer = playerActs == move.takesUserOffField
+            var player = GamePokemon(species: "Pidgey"), abra = GamePokemon(species: "Abra")
+            if leavingPlayer { player.battleVanished = true } else { abra.battleVanished = true }
+            let page = LocalBattleStep(player: player, opponent: abra, message: "", move: move, playerActs: playerActs)
+            let next = LocalBattleStep(player: player, opponent: abra, message: "", playerActs: playerActs)
+            func vanished(_ step: LocalBattleStep, _ completed: Bool) -> Bool? {
+                let frame = LocalBattleDialoguePresentation.frame(step: step, completed: completed, pendingFaints: [], reducedMotion: false)
+                #expect((leavingPlayer ? frame.opponent : frame.player).battleVanished == nil)
+                return (leavingPlayer ? frame.player : frame.opponent).battleVanished
+            }
+            #expect(vanished(page, false) == nil)
+            #expect(vanished(page, true) == true && vanished(next, false) == true && vanished(next, true) == true)
+        }
+    }
+    /// While the player picks who receives the Baton Pass, the passer and its HUD are gone (subscript_0114_BatonPass).
+    @Test func aBatonPasserIsGoneWhileTheReceiverIsChosen() {
+        let player = GamePokemon(species: "Ninjask"), foe = GamePokemon(species: "Abra")
+        var battle = BattleState(wild: foe, log: "")
+        #expect(LocalBattleIdlePresentation.frame(player: player, opponent: foe, battle: battle).playerOpacity == 1)
+        battle.pendingPlayerSwitch = "baton-pass"
+        let frame = LocalBattleIdlePresentation.frame(player: player, opponent: foe, battle: battle)
+        #expect(frame.playerOpacity == 0 && frame.playerHUDX == 256 && frame.opponentOpacity == 1)
+        battle.pendingPlayerSwitch = nil; battle.pendingOpponentSwitch = "baton-pass"
+        let foeFrame = LocalBattleIdlePresentation.frame(player: player, opponent: foe, battle: battle)
+        #expect(foeFrame.opponentOpacity == 0 && foeFrame.opponentHUDX == -256 && foeFrame.playerOpacity == 1)
+    }
     @Test func aFaintCountsAsSeenOnlyOnceItsPageIsOnScreen() {
         var player = GamePokemon(species: "Pidgeotto"); player.hp = 0
         let foe = GamePokemon(species: "Koffing")

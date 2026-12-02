@@ -26,6 +26,30 @@ struct LocalTeleportTests {
         #expect(battle.log.hasSuffix("캐이시는 배틀에서 도망쳤다!"))
     }
 
+    /// The battler a working move takes off the field stays hidden from that move's page on, through "fled" and the
+    /// fade-out: the user of Teleport (subscript_0122) and Baton Pass (subscript_0114), the target of Roar and
+    /// Whirlwind (subscript_0091).
+    @Test(arguments: [100, 226, 46, 18])
+    func aBattlerTakenOffTheFieldStaysHiddenFromTheMovePageOn(move: Int) throws {
+        for playerActs in [true, false] {
+            var player = try pokemon(playerActs ? "Abra" : "Magikarp", level: playerActs ? 30 : 5, move: playerActs ? move : 150)
+            var battle = BattleState(wild: try pokemon(playerActs ? "Magikarp" : "Abra", level: playerActs ? 5 : 30,
+                                                       move: playerActs ? 150 : move), log: "")
+            battle.localRandomState = 1
+            battle.playerConditions = ["replacement-count": 1]; battle.opponentConditions = ["replacement-count": 1]
+            var steps: [LocalBattleStep] = []
+            LocalCombat.turn(player: &player, battle: &battle, slot: 0) { steps.append($0) }
+            let page = try #require(steps.firstIndex { $0.move?.moveId == move })
+            let used = try #require(steps[page].move)
+            let leavingPlayer = playerActs == used.takesUserOffField
+            #expect(used.takesUserOffField != used.takesTargetOffField)
+            let vanished = steps.map { (leavingPlayer ? $0.player : $0.opponent).battleVanished == true }
+            #expect(vanished[..<page].allSatisfy { !$0 } && vanished[page...].allSatisfy { $0 } && steps.count > page + 1)
+            #expect(steps.allSatisfy { (leavingPlayer ? $0.opponent : $0.player).battleVanished == nil })
+            #expect(player.battleVanished == nil && battle.wild.battleVanished == nil)
+        }
+    }
+
     @Test func trainerTeleportFailsButConsumesItsOwnPP() throws {
         var player = try pokemon("Abra", level: 30, move: 100)
         let pp = player.moves[0].pp

@@ -92,7 +92,7 @@ enum LocalCombat {
             playerConditions["last-global-move"] = lastGlobal; opponentConditions["last-global-move"] = lastGlobal
             emitActionSteps(player: player, opponent: opponent, logs: logs, firstIndex: start,
                 actionStart: start, announcements: announcements, animationAllowed: animationAllowed, hitPlayback: hitPlayback, statChanges: statChanges, statusChanges: statusChanges, hpChanges: hpChanges, confusionChanges: confusionChanges, initialPlayerStatus: initialPlayerStatus, initialOpponentStatus: initialOpponentStatus, initialPlayerHP: initialPlayerHP,
-                initialOpponentHP: initialOpponentHP, initialPlayerSubstitute:initialPlayerSubstitute, initialOpponentSubstitute:initialOpponentSubstitute, initialVanished: initialVanished, playerActs: playerActs, gymID: battle.gym?.gymId, onStep: onStep)
+                initialOpponentHP: initialOpponentHP, initialPlayerSubstitute:initialPlayerSubstitute, initialOpponentSubstitute:initialOpponentSubstitute, initialVanished: initialVanished, leftField: (leftField(playerConditions), leftField(opponentConditions)), playerActs: playerActs, gymID: battle.gym?.gymId, onStep: onStep)
             if playerConditions["escaped"] != nil || opponentConditions["escaped"] != nil || playerConditions["forced-out"] != nil || opponentConditions["forced-out"] != nil || playerConditions["baton-pass"] != nil || opponentConditions["baton-pass"] != nil { break }
         }
         if playerConditions["escaped"] == nil && opponentConditions["escaped"] == nil && playerConditions["forced-out"] == nil && opponentConditions["forced-out"] == nil && playerConditions["baton-pass"] == nil && opponentConditions["baton-pass"] == nil {
@@ -228,7 +228,7 @@ enum LocalCombat {
             playerConditions["last-global-move"] = lastGlobal; opponentConditions["last-global-move"] = lastGlobal
             emitActionSteps(player: player, opponent: opponent, logs: logs, firstIndex: 0,
                 actionStart: attackStart, announcements: announcements, animationAllowed: animationAllowed, hitPlayback: hitPlayback, statChanges: statChanges, statusChanges: statusChanges, hpChanges: hpChanges, confusionChanges: confusionChanges, initialPlayerStatus: initialPlayerStatus, initialOpponentStatus: initialOpponentStatus, initialPlayerHP: initialPlayerHP,
-                initialOpponentHP: initialOpponentHP, initialPlayerSubstitute:initialPlayerSubstitute, initialOpponentSubstitute:initialOpponentSubstitute, initialVanished: initialVanished, playerActs: actingPlayer, gymID: battle.gym?.gymId, onStep: onStep)
+                initialOpponentHP: initialOpponentHP, initialPlayerSubstitute:initialPlayerSubstitute, initialOpponentSubstitute:initialOpponentSubstitute, initialVanished: initialVanished, leftField: (leftField(playerConditions), leftField(opponentConditions)), playerActs: actingPlayer, gymID: battle.gym?.gymId, onStep: onStep)
         }
         if finishesTurn, playerConditions["escaped"] == nil && opponentConditions["escaped"] == nil && playerConditions["forced-out"] == nil && opponentConditions["forced-out"] == nil && playerConditions["baton-pass"] == nil && opponentConditions["baton-pass"] == nil {
             let speedWeather = LocalAbilityEffects.weather(weather, player, opponent)
@@ -247,11 +247,16 @@ enum LocalCombat {
         battle.log = logs.joined(separator: "\n")
     }
 
+    /// Teleport and Baton Pass mark their user's conditions, Roar and Whirlwind their target's.
+    private static func leftField(_ conditions: [String: Int]) -> Bool {
+        ["escaped", "baton-pass", "forced-out"].contains { conditions[$0] != nil }
+    }
+
     /// Attach animation only to the page actually announcing an executed move.
     /// Wake-up/ability pages before it retain the HP from before that action.
     private static func emitActionSteps(player: GamePokemon, opponent: GamePokemon,
         logs: [String], firstIndex: Int, actionStart: Int, announcements: [Int: (move: GameMove, variant: Int, playerActs: Bool)], animationAllowed: [Int: Bool], hitPlayback: [Int: [LocalBattleStep]], statChanges: [Int: LocalBattleStatChange], statusChanges: [Int: (isPlayer: Bool, status: BattleStatus)], hpChanges: [Int: HPChange], confusionChanges: [Int: LocalBattleConfusion], initialPlayerStatus: BattleStatus?, initialOpponentStatus: BattleStatus?,
-        initialPlayerHP: Int, initialOpponentHP: Int, initialPlayerSubstitute:Bool?, initialOpponentSubstitute:Bool?, initialVanished: (player: Bool?, opponent: Bool?), playerActs: Bool, gymID: String?,
+        initialPlayerHP: Int, initialOpponentHP: Int, initialPlayerSubstitute:Bool?, initialOpponentSubstitute:Bool?, initialVanished: (player: Bool?, opponent: Bool?), leftField: (player: Bool, opponent: Bool), playerActs: Bool, gymID: String?,
         onStep: (LocalBattleStep) -> Void) {
         let playerStatusPage = statusChanges.keys.filter { statusChanges[$0]?.isPlayer == true }.min()
         let opponentStatusPage = statusChanges.keys.filter { statusChanges[$0]?.isPlayer == false }.min()
@@ -263,6 +268,12 @@ enum LocalCombat {
             var displayedPlayer = player, displayedOpponent = opponent
             if staysHidden, index >= actionStart {
                 if playerActs { displayedPlayer.battleVanished = true } else { displayedOpponent.battleVanished = true }
+            }
+            // A battler taken off the field (GameMove.takesUserOffField, takesTargetOffField) is not shown again from
+            // its move's page on; the page itself shows it until the animation.
+            if index >= (announcements.keys.max() ?? actionStart) {
+                if leftField.player { displayedPlayer.battleVanished = true }
+                if leftField.opponent { displayedOpponent.battleVanished = true }
             }
             if index < (announcements.keys.max() ?? actionStart) {
                 displayedPlayer.hp = initialPlayerHP; displayedOpponent.hp = initialOpponentHP

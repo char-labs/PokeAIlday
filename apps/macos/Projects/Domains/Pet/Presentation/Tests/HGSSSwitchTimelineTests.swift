@@ -33,6 +33,10 @@ struct HGSSSwitchTimelineTests {
                     #expect((side ? final.playerOpacity : final.opponentOpacity) == 0)
                     #expect((side ? final.opponentOpacity : final.playerOpacity) == 1)
                     #expect(abs(side ? final.playerHUDX : final.opponentHUDX) == 256)
+                    // subscript_0091 already deleted a forced-out picture; only its HUD slides out.
+                    let first = timeline.frame(player: player, opponent: foe, message: "", at: 0)
+                    #expect((side ? first.playerOpacity : first.opponentOpacity) == (kind == .forcedExit ? 0 : 1))
+                    #expect((side ? first.playerHUDX : first.opponentHUDX) == 0)
                     if reduced { #expect(final.pokemonTransition?.flash == 0 && final.pokemonTransition?.recallBeam == 0) }
                 }
             }

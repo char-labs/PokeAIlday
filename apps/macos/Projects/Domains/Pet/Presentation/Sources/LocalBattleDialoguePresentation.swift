@@ -57,6 +57,10 @@ enum LocalBattleDialoguePresentation {
                 if step.playerActs { player.battleVanished = step.animationVariant == 1 ? true : nil }
                 else { opponent.battleVanished = step.animationVariant == 1 ? true : nil }
             }
+            // A battler the move takes off the field is still there until the animation plays.
+            if let move = step.move, step.playsMoveAnimation, move.takesUserOffField || move.takesTargetOffField {
+                if step.playerActs == move.takesUserOffField { player.battleVanished = nil } else { opponent.battleVanished = nil }
+            }
         }
         var frame = LocalBattleIdlePresentation.frame(player: player, opponent: opponent, opponentCaptured: step.opponentCaptured)
         frame.message = step.message

@@ -33,13 +33,12 @@ struct HGSSSwitchTimeline {
         let tick = min(duration, max(0, requested))
         let side = transition.isPlayer
         let center = side ? HGSSBattleLayout.playerTarget : HGSSBattleLayout.opponentTarget
-        let direction = side ? -1.0 : 1.0
         var visual = Visual(isPlayer: side, kind: transition.kind, ball: transition.ball, point: center)
         var result = BattleAnimationFrame(player: player, opponent: opponent)
         result.message = message
         if player.hp == 0 { result.playerOpacity = 0 }
         if opponent.hp == 0 { result.opponentOpacity = 0 }
-        var opacity = 1.0, hud = 0.0, offset = 0.0
+        var opacity = 1.0, hud = 0.0
         let progress = Double(tick) / Double(duration)
         switch transition.kind {
         case .recall:
@@ -50,8 +49,8 @@ struct HGSSSwitchTimeline {
             opacity = tick >= duration ? 0 : 1 - shrink
             hud = reducedMotion ? (tick == duration ? 1 : 0) : min(1, max(0, Double(tick - 36) / 12))
         case .forcedExit:
-            opacity = 1 - progress
-            offset = reducedMotion ? 0 : direction * 240 * progress
+            // subscript_0091_ForceSwitchOrFlee deletes the picture after the move's animation, then slides the HUD out.
+            opacity = 0
             hud = reducedMotion ? (tick == duration ? 1 : 0) : progress
         case .sendOut:
             let release = reducedMotion ? min(1, max(0, Double(tick - 6) / 6)) : min(1, max(0, Double(tick - 40) / 24))
@@ -85,12 +84,12 @@ struct HGSSSwitchTimeline {
         if side {
             result.playerOpacity = opacity
             result.playerHUDX = hudOffset
-            result.playerX = HGSSBattleLayout.pixel(CGFloat(offset))
+            result.playerX = 0
             result.playerY = HGSSBattleLayout.pixel(CGFloat(0))
         } else {
             result.opponentOpacity = opacity
             result.opponentHUDX = hudOffset
-            result.opponentX = HGSSBattleLayout.pixel(CGFloat(offset))
+            result.opponentX = 0
             result.opponentY = HGSSBattleLayout.pixel(CGFloat(0))
         }
         result.pokemonTransition = visual

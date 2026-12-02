@@ -165,7 +165,7 @@ extension PetView {
     }
 
     func canonicalBattleFrame(player: GamePokemon, opponent: GamePokemon) -> BattleAnimationFrame {
-        var frame = LocalBattleIdlePresentation.frame(player: player, opponent: opponent)
+        var frame = LocalBattleIdlePresentation.frame(player: player, opponent: opponent, battle: battleGame.battle)
         frame.weather = battleGame.battle?.weather
         frame.weatherMotion = !reduceMotion
         return frame

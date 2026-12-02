@@ -7,6 +7,11 @@ import Foundation
 public extension GameMove {
     /// The charge hides its user until the strike (Fly, Dig, Dive, Bounce, Shadow Force).
     var isSemiInvulnerableCharge: Bool { LocalBattleMoveFlags.semiInvulnerableCharges.contains(moveId ?? 0) }
+    /// When it works, the user leaves the field with its own animation and is not shown again: Teleport's animation
+    /// hides it (subscript_0122_Teleport), Baton Pass deletes it (subscript_0114_BatonPass).
+    var takesUserOffField: Bool { [100, 226].contains(moveId ?? 0) }
+    /// When it works, the target is deleted right after the animation (subscript_0091_ForceSwitchOrFlee: Roar, Whirlwind).
+    var takesTargetOffField: Bool { [18, 46].contains(moveId ?? 0) }
 }
 
 enum LocalBattleMoveFlags {
