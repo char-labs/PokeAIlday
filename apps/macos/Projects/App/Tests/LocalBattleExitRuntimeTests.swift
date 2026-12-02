@@ -130,6 +130,33 @@ struct LocalBattleExitRuntimeTests {
 }
 
 @MainActor
+struct WildOfferRunRuntimeTests {
+    /// Spec 2026-12-02-wild-waiting-field-and-party: 도망 before the battle starts lets the wild Pokémon go, says so and
+    /// fades the battle out, as running does in a battle.
+    @Test func runningFromTheOfferEndsTheEncounterWithTheEscapeLine() throws {
+        let suite = "offer-run-\(UUID())", folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        var game = TrainerGame(); game.chooseLocalStarter("Bulbasaur", seed: 1)
+        game.setTrainer(name: "Gold", appearance: .male)
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
+        let foe = GamePokemon(species: "Psyduck", level: 27)
+        json["pendingEncounter"] = ["pokemon": try JSONSerialization.jsonObject(with: JSONEncoder().encode(foe)), "createdAt": 0]
+        game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+        let url = folder.appendingPathComponent("game.json")
+        try LocalGameSaveStore(url: url).save(game)
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: ExitTestNotificationTransport(),
+            reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")))
+        #expect(store.game.pendingEncounter != nil)
+        store.runAway()
+        #expect(store.game.pendingEncounter == nil && store.game.battle == nil)
+        #expect(store.localBattleSteps.map(\.message).contains(L10n.t("무사히 도망쳤다!")))
+        #expect(store.localBattleSteps.filter(\.fadesBattleOut).count == 1)
+        #expect(store.localBattleSteps.allSatisfy { $0.opponent.id == foe.id })
+    }
+}
+
+@MainActor
 private final class ExitTestNotificationTransport: GameNotificationTransport {
     func permission() async -> GameNotificationPermission { .denied }
     func requestPermission() async throws -> Bool { false }

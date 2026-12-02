@@ -100,10 +100,14 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     func acceptPendingEvolution(of pokemonID: UUID)
     func cancelPendingEvolution(of pokemonID: UUID)
     func recordDisplay(_ display: AnalyticsDisplay)
+    /// The player switched the wild-encounter waiting screen in settings.
+    func recordEncounterThemeChoice(_ theme: EncounterWaitingTheme, previous: EncounterWaitingTheme)
 }
 
 public extension TokenUsageViewState {
     var linkBattleCenter: LinkBattleCenter? { nil }
+
+    func recordEncounterThemeChoice(_ theme: EncounterWaitingTheme, previous: EncounterWaitingTheme) {}
 
     var encounterDisplayProgress: Double { game.encounterProgress(observedDesktopSeconds: 0) }
 

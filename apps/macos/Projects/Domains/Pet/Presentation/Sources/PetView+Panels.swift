@@ -131,15 +131,30 @@ extension PetView {
         return learner
     }
 
+    /// The settings cursor on a waiting-screen option (기존, 들판): it follows the language options.
+    var focusedEncounterTheme: EncounterWaitingTheme? {
+        let index = settingsCursor - LanguagePreference.all.count - 1
+        return EncounterWaitingTheme.allCases.indices.contains(index) ? EncounterWaitingTheme.allCases[index] : nil
+    }
+
+    /// Saves the waiting-screen choice and records it, so the themes' popularity can be compared.
+    func selectEncounterTheme(_ theme: EncounterWaitingTheme) {
+        let previous = EncounterWaitingTheme(storedValue: encounterThemeValue)
+        guard theme != previous else { return }
+        encounterThemeValue = theme.rawValue
+        store.recordEncounterThemeChoice(theme, previous: previous)
+    }
+
     /// Arrow keys walk the local settings in screen order; Enter presses the focused control.
     func handleSettingsKey(_ key: GameKey) -> Bool {
-        let last = LanguagePreference.all.count + 1
+        let last = LanguagePreference.all.count + EncounterWaitingTheme.allCases.count + 1
         switch key {
         case .up, .down, .left, .right:
             settingsCursor = GameListNavigation.move(key, index: settingsCursor, selectable: Array(0...last))
         case .confirm:
             if settingsCursor == 0 { store.openNotificationSettings() }
             else if settingsCursor == last { onCheckUpdates(true) }
+            else if let theme = focusedEncounterTheme { selectEncounterTheme(theme) }
             else { LanguageSettingRow.select(LanguagePreference.all[settingsCursor - 1]) }
         default: return false
         }
@@ -160,7 +175,10 @@ extension PetView {
                 if let message = store.accountMessage { Text(message).font(HGSS.font(14)) }
                 LanguageSettingRow(focused: LanguagePreference.all.indices.contains(settingsCursor - 1)
                     ? LanguagePreference.all[settingsCursor - 1] : nil)
-                AppUpdateSettingsRow(isFocused: settingsCursor == LanguagePreference.all.count + 1) { onCheckUpdates(true) }
+                EncounterThemeSettingRow(focused: focusedEncounterTheme, onSelect: selectEncounterTheme)
+                AppUpdateSettingsRow(isFocused: settingsCursor == LanguagePreference.all.count + EncounterWaitingTheme.allCases.count + 1) {
+                    onCheckUpdates(true)
+                }
             }
         } else {
         // GitHub, account deletion, device sessions and PvP stay hidden in local v0.1.0.
@@ -273,7 +291,6 @@ extension PetView {
                              onNo: { nicknameQuestionCursor = 0; store.dismissNicknameOffer() }) {
             spriteView(pokemon.name, size: 160)
         }
-        .background(HGSS.paper)
     }
 
     /// The badge case's challenge buttons ask first (spec 2026-11-28-gym-challenge-confirmation).
@@ -449,7 +466,10 @@ extension PetView {
                 money: nil, notice: nil,
                 // An empty pocket shows only its empty slots, as in HGSS.
                 emptyMessage: "", emptyAction: nil,
-                onCancel: { if givesOnly { destination = .party } else { showsMainMenu = true } },
+                onCancel: {
+                    if bagReturnsToEncounter { bagReturnsToEncounter = false; destination = .battle }
+                    else if givesOnly { destination = .party } else { showsMainMenu = true }
+                },
                 action: { givingItem = nil; selectedRecoveryItem = $0 }, showsBagInspector: !bagRecoveryOnly,
                 onGive: gives ? { givingItem = $0; selectedRecoveryItem = $0 } : nil, givesDirectly: givesOnly,
                 onToss: gives ? { item, count in _ = store.changeHeldItem { $0.tossItem(item, count: count) } } : nil,

@@ -70,6 +70,22 @@ extension PetView {
     /// A step or an ending line waits for Enter or a click.
     var awaitsBattleDialogue: Bool { !battleSteps.isEmpty || !linkEndingPages.isEmpty }
 
+    var canAdvanceBattleDialogueFromInput: Bool {
+        canAdvanceBattleDialogueFromInput(displayedStepID: battleSteps.first?.id)
+    }
+
+    private func canAdvanceBattleDialogueFromInput(displayedStepID: UUID?) -> Bool {
+        guard awaitsBattleDialogue, !localPlaybackBusy, !presentsStatusModal else { return false }
+        guard let step = battleSteps.first else { return displayedStepID == nil }
+        return LocalBattleDialoguePresentation.acceptsInput(for: step, displayedStepID: displayedStepID,
+                                                             completedStepID: completedLocalBattleStepID)
+    }
+
+    func advanceBattleDialogueFromInput(displayedStepID: UUID?) {
+        guard canAdvanceBattleDialogueFromInput(displayedStepID: displayedStepID) else { return }
+        advanceBattleDialogue()
+    }
+
     func advanceBattleDialogue() {
         guard let center = linkBattle else { store.advanceLocalBattleDialogue(); return }
         // Take the steps `battleSteps` already shows, so Enter skips the line on screen.

@@ -1354,6 +1354,7 @@ struct HGSSVisualAuditTests {
                 Text(L10n.t("모험은 이 Mac에 자동으로 저장됩니다.")).font(HGSS.font(14))
                 Button(L10n.t("알림 설정")) {}
                 LanguageSettingRow()
+                EncounterThemeSettingRow(onSelect: { _ in })
                 AppUpdateSettingsRow(version: "0.1.18", onCheck: {})
             }
             .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

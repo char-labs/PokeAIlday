@@ -53,7 +53,7 @@ extension PetView {
             DragGesture(minimumDistance: 5)
                 .exclusively(before: TapGesture().onEnded { toggleStatusByUser() })
         )
-        .pixelGamePanel(isPresented: $showsStatus, dualScreen: (usesBattleCanvas || usesStorageCanvas || usesTradeSequenceCanvas || usesRelearnerCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay,
+        .pixelGamePanel(isPresented: $showsStatus, dualScreen: panelIsDualScreen,
                         keepsWaitingPanelOpen: store.online == nil && destination == .battle && !showsMainMenu && !showsConnectionPanel
                             && !updateState.visible && !updateState.blocksGameplay && versionNoticeLines.isEmpty && evolutionPlayback == nil,
                         petPicture: petPicture) {
@@ -79,11 +79,18 @@ extension PetView {
                         .disabled(store.gameCommandInFlight || (store.online?.accountOperationInFlight == true))
                 }
             }
-            .frame(width: 512, height: (usesBattleCanvas || usesStorageCanvas || usesTradeSequenceCanvas || usesRelearnerCanvas) && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay ? 768 : 384)
+            .frame(width: 512, height: panelIsDualScreen ? 768 : 384)
             .panelModal(isPresented: pokemonBeingNamed != nil) { namingOverlay }
             // Rebuild the panel in the new language; navigation state above this view is kept.
             .id(LanguagePreference(storedValue: languagePreference).resolved())
         }
+    }
+
+    /// The one answer to "is the panel two DS screens tall": the panel size and the content height both read it, and
+    /// any two-screen content (battle scene, PC, trade, relearner) must be gated on the flag that feeds it.
+    var panelIsDualScreen: Bool {
+        (usesBattleCanvas || usesStorageCanvas || usesTradeSequenceCanvas || usesRelearnerCanvas)
+            && !showsConnectionPanel && !updateState.visible && !updateState.blocksGameplay
     }
 
     private var petAccessibilityLabel: String {

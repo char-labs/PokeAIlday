@@ -60,11 +60,11 @@ extension PetView {
     }
 
     var statusContent: some View {
-        VStack(spacing: usesItemCanvas || usesBattleCanvas || usesStarterCanvas || usesTrainerCanvas || usesStorageCanvas || usesLoungeCanvas ? 0 : 4) {
+        VStack(spacing: usesItemCanvas || usesBattleSurface || usesStarterCanvas || usesTrainerCanvas || usesStorageCanvas || usesLoungeCanvas ? 0 : 4) {
             if let evolutionPlayback {
                 evolutionScene(evolutionPlayback)
             } else {
-            if selectedRecoveryItem == nil && !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas && !usesTrainerCanvas && !usesStorageCanvas && !usesLoungeCanvas {
+            if selectedRecoveryItem == nil && !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleSurface && !usesStarterCanvas && !usesTrainerCanvas && !usesStorageCanvas && !usesLoungeCanvas {
             HStack {
                 HGSSMenuHeading(title: menuTitle(showsMainMenu ? PopoverDestination.menuOrder[menuCursor] : destination),
                                 icon: menuIcon(showsMainMenu ? PopoverDestination.menuOrder[menuCursor] : destination))
@@ -118,9 +118,9 @@ extension PetView {
                 partyContent
             } else if usesStarterCanvas {
                 starterSelection
-            } else if usesItemCanvas || usesBattleCanvas {
+            } else if usesItemCanvas || usesBattleSurface {
                 Group {
-                    if usesBattleCanvas { battleContent } else { itemCanvasContent(for: destination) }
+                    if usesBattleSurface { battleContent } else { itemCanvasContent(for: destination) }
                 }
                 // The bag and shop leave through their own 돌아가기 button.
             } else {
@@ -154,7 +154,7 @@ extension PetView {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             }
-            if selectedRecoveryItem == nil && !usesItemCanvas && !usesSummaryCanvas && !usesBattleCanvas && !usesStarterCanvas && !usesTrainerCanvas && !usesStorageCanvas && !usesLoungeCanvas {
+            if selectedRecoveryItem == nil && !usesItemCanvas && !usesSummaryCanvas && !usesBattleSurface && !usesStarterCanvas && !usesTrainerCanvas && !usesStorageCanvas && !usesLoungeCanvas {
             HGSSPromptBar(text: popoverPrompt, backSelected: (usesPartyCanvas && partyBackSelected) ||
                 (!showsMainMenu && destination == .badges && badgeFocus == .back),
                 buttonHeight: showsMainMenu ? HGSS.Metrics.menuButtonHeight : HGSS.Metrics.buttonHeight,
@@ -169,7 +169,7 @@ extension PetView {
             }
             }
         }
-        .padding(evolutionPlayback != nil || selectedRecoveryItem != nil || usesItemCanvas || usesPartyCanvas || usesSummaryCanvas || usesBattleCanvas || usesStarterCanvas || usesTrainerCanvas || usesStorageCanvas || usesLoungeCanvas ? 0 : 4)
+        .padding(evolutionPlayback != nil || selectedRecoveryItem != nil || usesItemCanvas || usesPartyCanvas || usesSummaryCanvas || usesBattleSurface || usesStarterCanvas || usesTrainerCanvas || usesStorageCanvas || usesLoungeCanvas ? 0 : 4)
         .background(HGSS.aqua, in: HGSSFrame(radius: HGSS.Radius.panel))
         .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.slate, lineWidth: 2) }
         .font(HGSS.font(16))

@@ -34,8 +34,8 @@ extension PetView {
         }
         if destination == .battle, awaitsBattleDialogue {
             let defeatDialogue = battleSteps.contains { $0.defeatStage != nil }
-            if !localPlaybackBusy, key == .confirm || defeatDialogue && (key == .cancel || key == .back) {
-                advanceBattleDialogue()
+            if key == .confirm || defeatDialogue && (key == .cancel || key == .back) {
+                advanceBattleDialogueFromInput(displayedStepID: battleSteps.first?.id)
             }
             return true
         }
@@ -90,6 +90,7 @@ extension PetView {
             return true
         }
         guard selectedRecoveryItem == nil, !showsPartySummary else { return false }
+        if showsWaitingParty { return handleWaitingPartyKey(key) }
         if destination == .badges { return badgeCaseContent.handle(key) }
         if destination == .account, store.online == nil { return handleSettingsKey(key) }
         if destination == .party {
@@ -149,7 +150,7 @@ extension PetView {
             else {
                 switch key {
                 case .up, .down, .left, .right, .number:
-                    if battleMenu == "main", battleGame.pendingEncounter == nil, !(store.online?.battleControlledElsewhere == true) {
+                    if battleMenu == "main", battleGame.pendingEncounter == nil || localEncounterOffer != nil, !(store.online?.battleControlledElsewhere == true) {
                         let current = selectedBattleSlot(pet)
                         let next: Int
                         switch key {

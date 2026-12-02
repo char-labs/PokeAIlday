@@ -98,12 +98,22 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var loungeWalker = LoungeWalker(place: .entrance)
     @State var selectedPartyID: UUID?
     @State var partyBackSelected = false
+    /// The encounter field's party cursor (the party count is Back); nil starts on the lead.
+    @State var waitingPartyCursor: Int?
+    /// The slot chosen on the encounter field, whose party menu opens once the party screen is shown.
+    @State var waitingPartyMenuID: UUID?
+    /// The wild Pokémon the player chose to battle; until then its encounter is asked on the waiting screen.
+    @State var acceptedEncounterID: UUID?
+    @State var encounterAnswerCursor = 0
     @State var showsPartySummary = false
     @State var selectedRecoveryItem: InventoryItem?
     @State var bagRecoveryOnly = false
+    /// The bag was opened from a wild encounter's commands; closing it returns to that encounter.
+    @State var bagReturnsToEncounter = false
     @State var accountPanel = AccountPanelState()
     @AppStorage(LanguagePreference.storageKey) var languagePreference = LanguagePreference.system.storedValue
     @AppStorage(PetDisplayPreferences.petScaleKey) var petScale = 1.0
+    @AppStorage(EncounterWaitingTheme.storageKey) var encounterThemeValue = EncounterWaitingTheme.field.rawValue
     @AppStorage(PetDisplayPreferences.walkingKey) var allowsPetWalking = false
     @AppStorage(PetDisplayPreferences.miniPetKey) var usesMiniPet = false
     @AppStorage(PetDisplayPreferences.showsNameKey) var showsPetName = true
@@ -184,8 +194,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var battleCursor = 0
     /// The battle party select-Pokémon screen (Shift / Summary / Check moves) is open for this Pokémon.
     @State var battleSelectedPokemonID: UUID?
-    /// HGSS reopens the move list on the move last used by that Pokémon.
-    @State var lastBattleMove: [UUID: Int] = [:]
+    /// BattleInput_CursorSave_FightMenu: HGSS keeps one move cursor for the player's battler, in the battle's own data.
+    @State var lastBattleMove = 0
     @State var shopNotice: String?
     /// Bumped on each menu entry so screen-owned state (cursor, page, open prompt) starts over.
     @State var screenEntry = 0
@@ -393,9 +403,31 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     var usesBattleCanvas: Bool {
         !showsMainMenu && destination == .battle && evolutionPlayback == nil
-        && localEncounterOffer == nil
+        && (usesFieldTheme ? !asksEncounter : localEncounterOffer == nil)
         && (hasBattleActivity || holdsBattleCanvas || awardedBadge != nil || nicknameOfferPokemon != nil)
     }
+
+    /// The meadow waiting screen; the 0.3.2 screens otherwise (spec 2026-12-03-encounter-waiting-theme).
+    var usesFieldTheme: Bool { EncounterWaitingTheme(storedValue: encounterThemeValue) == .field }
+
+    /// A local wild Pokémon has appeared and the player has not chosen to battle it yet.
+    var askedEncounter: WildEncounter? {
+        guard usesFieldTheme, let offer = localEncounterOffer, offer.pokemon.id != acceptedEncounterID, battleSteps.isEmpty else { return nil }
+        return offer
+    }
+
+    var asksEncounter: Bool { askedEncounter != nil }
+
+    /// Waiting for a wild encounter, or asking about one that appeared: one screen, the size of the menu.
+    var usesEncounterField: Bool {
+        usesFieldTheme && !showsMainMenu && destination == .battle && evolutionPlayback == nil && selectedRecoveryItem == nil
+            && !store.game.pokemon.isEmpty
+            // A wild Pokémon is asked about before a badge or nickname question left from an earlier battle (as in 0.3.2).
+            && (asksEncounter || !hasBattleActivity && awardedBadge == nil && nicknameOfferPokemon == nil)
+    }
+
+    /// The battle canvas (two screens) or the encounter field (one screen).
+    var usesBattleSurface: Bool { usesBattleCanvas || usesEncounterField }
 
     var isBattleInProgress: Bool {
         !battleSteps.isEmpty || battleGame.battle != nil || store.online?.pvpBattle != nil || store.online?.battlePresentation != nil

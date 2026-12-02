@@ -79,7 +79,7 @@ struct GameGridNavigation {
 
 /// The return button follows occupied party slots; empty artwork never receives focus.
 struct GamePartyNavigation {
-    static func move(_ key: GameKey, index: Int, count: Int) -> Int {
+    static func move(_ key: GameKey, index: Int, count: Int, columns: Int = 2) -> Int {
         guard count > 0 else { return 0 }
         let current = min(max(index, 0), count)
         if case .number(let number) = key {
@@ -96,7 +96,7 @@ struct GamePartyNavigation {
         case .left: return current > 0 ? current - 1 : count
         case .right: return current + 1
         case .up, .down:
-            let next = GameGridNavigation.move(key, index: current, count: count)
+            let next = GameGridNavigation.move(key, index: current, count: count, columns: columns)
             return next == current ? count : next
         default: return current
         }

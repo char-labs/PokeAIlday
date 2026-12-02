@@ -306,6 +306,8 @@ extension TokenUsageStore {
             analytics.record(AnalyticsEvent(name: "battle_blocked",
                 properties: ["reason": .string("rejected"), "command": .string(action)]))
         }
+        // 도망 on a wild Pokémon not fought yet ends like a run in battle: the escape line, then the fade.
+        let ranFromOffer = if case .runAway = command { before.battle == nil && before.pendingEncounter != nil } else { false }
         if game != before {
             if let player = game.active, let oldOpponent = before.battle?.wild,
                (game.battle == nil || game.battle?.wild.id != oldOpponent.id),
@@ -318,9 +320,10 @@ extension TokenUsageStore {
                                        message: String(page), gymID: before.battle?.gym?.gymId))
                 }
             }
-            if before.battle != nil, game.battle == nil,
+            if before.battle != nil || ranFromOffer, game.battle == nil,
                !steps.contains(where: { $0.defeatStage != nil }),
-               let player = steps.last?.player ?? before.active, let opponent = steps.last?.opponent ?? before.battle?.wild {
+               let player = steps.last?.player ?? before.active,
+               let opponent = steps.last?.opponent ?? before.battle?.wild ?? before.pendingEncounter?.pokemon {
                 if steps.isEmpty {
                     steps.append(.init(player: player, opponent: opponent, message: game.message, gymID: before.battle?.gym?.gymId))
                 }

@@ -3,6 +3,10 @@ import PetDomain
 
 /// A queued KO remains visible until its own faint animation, then stays withdrawn.
 enum LocalBattleDialoguePresentation {
+    static func acceptsInput(for step: LocalBattleStep, displayedStepID: UUID?, completedStepID: UUID?) -> Bool {
+        step.id == displayedStepID && step.id == completedStepID && step.learningMove == nil
+    }
+
     /// Pokémon whose faint page the player has not reached yet. The page on screen counts as reached, so the desktop
     /// pet shows its fainted badge together with the battle's faint, not when the turn is first resolved.
     /// The EXP a Pokémon had before its first EXP page the player has not reached yet; nil once that page is on screen.
@@ -28,6 +32,12 @@ enum LocalBattleDialoguePresentation {
             guard let side = page.faintedSideIsPlayer else { return nil }
             return side ? page.player.id : page.opponent.id
         })
+    }
+
+    /// UpdateStatStage (subscript_0012) plays the stat-stage animation before PrintBufferedMessage, so a page that
+    /// changes a stage keeps its line until that animation has played (Intimidate, Growl, Swords Dance alike).
+    static func holdsStatStageMessage(_ step: LocalBattleStep) -> Bool {
+        (step.statChange?.amount ?? 0) != 0
     }
 
     static func frame(step: LocalBattleStep, completed: Bool, pendingFaints: Set<UUID>, reducedMotion: Bool) -> BattleAnimationFrame {

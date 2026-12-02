@@ -1,7 +1,7 @@
 import AppKit
 import CoreText
 import Observation
-import PetDomain
+@testable import PetDomain
 import SwiftUI
 import Testing
 @testable import PetPresentation
@@ -192,9 +192,12 @@ final class FakeRecoveryStore: TokenUsageViewState {
     var game: TrainerGame
     let recoveryOptions: RecoveryItemOptions?
     var recoveryMessage: String?
-    init(party: [GamePokemon], item: InventoryItem, moves: [RecoveryMoveOption] = []) throws {
+    init(party: [GamePokemon], item: InventoryItem, moves: [RecoveryMoveOption] = [], encounter: GamePokemon? = nil) throws {
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(TrainerGame())) as? [String: Any])
         json["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(party))
+        if let encounter {
+            json["pendingEncounter"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(WildEncounter(pokemon: encounter, createdAt: Date(timeIntervalSince1970: 1_000))))
+        }
         game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
         recoveryOptions = RecoveryItemOptions(item: item.rawValue, saveVersion: 0,
             targets: party.map { RecoveryTargetOption(pokemonId: $0.id, canUse: $0.hp < $0.maxHP || $0.status != nil, reason: nil, moves: moves) })
@@ -237,21 +240,28 @@ final class FakeRecoveryStore: TokenUsageViewState {
     func resolveRosterRelease(releasing id: UUID) {}
     func prepareStarter(_ species: String) async {}
     func chooseStarter(_ species: String) {}
-    func chooseActive(_ id: UUID) {}
+    func chooseActive(_ id: UUID) { game.chooseActive(id) }
     func swapPokemon(_ first: UUID, _ second: UUID) {}
     func changeStorage(_ change: (inout TrainerGame) -> StorageRejection?) -> StorageRejection? { nil }
     func changeHeldItem(_ change: (inout TrainerGame) -> HeldItemRejection?) -> HeldItemRejection? { change(&game) }
     func renamePokemon(_ id: UUID, to nickname: String) -> StorageRejection? { nil }
     func dismissNicknameOffer() {}
-    func startBattle() {}
+    var startedBattles = 0
+    func startBattle() { startedBattles += 1 }
+    var themeChoices: [(EncounterWaitingTheme, EncounterWaitingTheme)] = []
+    func recordEncounterThemeChoice(_ theme: EncounterWaitingTheme, previous: EncounterWaitingTheme) {
+        themeChoices.append((theme, previous))
+    }
     var startedGyms: [GymBadge] = []
     func startGym(_ badge: GymBadge) { startedGyms.append(badge) }
     func rematchGym(_ badge: GymBadge) {}
     func startTrainerBattle(_ trainer: SpecialTrainer) {}
     func switchGym(to id: UUID) {}
     func forfeitGym() {}
-    func runAway() {}
-    func useMove(at slot: Int) {}
+    var runs = 0
+    func runAway() { runs += 1 }
+    var usedMoves: [Int] = []
+    func useMove(at slot: Int) { usedMoves.append(slot) }
     func resolveVictory(capture: Bool) {}
     func takeEvolutionStoneShopNotice() -> String? { nil }
     func purchase(_ item: InventoryItem, quantity: Int) {}

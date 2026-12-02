@@ -6,11 +6,16 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [실행 중인 Claude·Codex의 기록 폴더를 찾아 추적한다](2026-12-02-agent-home-discovery.md) — Implemented; 실제 앱 확인(실제 alias·Orca Codex·재시작 뒤 기억한 폴더) 완료 — alias·Orca 계정/프로필·cmux 프로필로 바꾼 `CODEX_HOME`·`CLAUDE_CONFIG_DIR`을 실행 중인 프로세스에서 찾아 읽고, hardlink 미러를 한 번만 센다.
 - [게임 대화창 공통화](2026-12-01-dialogue-system.md) — 시설·NPC·배틀과 전용 그림 창의 대사 배치.
 - [라운지를 한 방으로](2026-12-01-lounge-one-room.md) — Implementing — 세 시설과 통신층을 통신방 벽·바닥의 한 방으로 합치고 창구를 벽에 붙인다. 통신 접수는 원작처럼 카운터 문과 안쪽 문으로 들어간다. 효과음 없음, 손님은 들어올 때마다 4명, 프런티어 접수원 제외.
 
 - [라운지 조작·프런티어 PC·TV 뉴스](2026-12-01-lounge-interactions-and-news.md) — Implementing — `Space`로 말 걸기, 로비 PC, 로비 TV의 버전 뉴스(수치 없이).
 - [라운지 길 안내](2026-12-01-lounge-wayfinding.md) — Implementing — 첫 입장 안내 한 번, 시설 카펫과 원작 지역 이름 창, 다음 버전 업데이트 안내 문안(상점·PC·통신이 라운지로, 단축키 번호 변경).
+- [배틀 대기 화면 테마 선택](2026-12-03-encounter-waiting-theme.md) — Implementing — 설정에서 들판(새 화면)과 기존(0.3.2) 대기 화면 중 고르고, 바꿀 때 `encounter_theme_selected`를 기록.
+- [야생 출현 대기 화면의 풀숲과 파티](2026-12-02-wild-waiting-field-and-party.md) — Implementing — 대기 화면을 두 화면으로(위는 대표 펫이 선 루트 29 풀숲, 흔들림이 펫에게 다가옴; 아래는 원작 파티 화면). 조우는 원작 배틀 등장과 싸운다·가방·나중에·포켓몬 명령으로.
+- [포획 뒤 이름 질문을 원작 배틀 화면으로](2026-12-02-capture-nickname-question.md) — Implementing — 검은 화면에서 페이드인, 배틀 배경 가운데의 포켓몬과 메시지 창, 아래화면 배틀 예/아니요, 예면 페이드아웃 뒤 이름 입력.
+- [비전머신 기술과 스킬스웹을 배틀에서 쓰기](2026-12-02-hm-battle-moves.md) — Implementing — 풀베기·공중날기·파도타기·괴력·바위깨기·락클라임·스킬스웹을 배틀 규칙에 넣어, 호환되는 포켓몬이 기술머신 화면에서 배울 수 있다.
 - [가방 도구 메뉴의 버린다와 이동](2026-12-02-bag-item-menu-trash-and-move.md) — Implementing — 원작 도구 메뉴의 「버린다」(수량·확인)와 「이동」(포켓 안 순서 저장).
 - [픽업 중지](2026-12-01-turn-off-pickup.md) — Implementing — 픽업 특성이 배틀 뒤 도구를 줍지 않는다. 이미 지닌 도구는 그대로 둔다.
 - [라운지 프렌들리숍 자판기](2026-12-01-lounge-vending-machine.md) — Implementing — 숍 음료 선반과 유리 냉장고가 원작 자판기처럼 한 개씩 팔고(1/64 덤), 사고 나면 메뉴로 돌아온다.

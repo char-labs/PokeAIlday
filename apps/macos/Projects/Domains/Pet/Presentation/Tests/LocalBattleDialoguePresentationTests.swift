@@ -8,6 +8,26 @@ private final class DialogueTestResources: NSObject {}
 
 @MainActor
 struct LocalBattleDialoguePresentationTests {
+    /// subscript_0012: the stat-stage animation plays before its line; a blocked change has no animation and shows at once.
+    @Test func aStatStageLineWaitsForItsAnimation() {
+        let player = GamePokemon(species: "Squirtle"), opponent = GamePokemon(species: "Gyarados")
+        let drop = LocalBattleStep(player: player, opponent: opponent, message: "공격이 떨어졌다!",
+                                   statChange: .init(isPlayer: true, stat: "attack", amount: -1))
+        let blocked = LocalBattleStep(player: player, opponent: opponent, message: "더 이상 떨어지지 않는다!")
+        #expect(LocalBattleDialoguePresentation.holdsStatStageMessage(drop))
+        #expect(!LocalBattleDialoguePresentation.holdsStatStageMessage(blocked))
+    }
+
+    @Test func aSecondClickCannotSkipTheNextRampageAnimation() {
+        let player = GamePokemon(species: "Gyarados"), opponent = GamePokemon(species: "Snorlax")
+        let move = GameMove(name: "Thrash", power: 90, pp: 9, maxPP: 10, moveId: 37)
+        let previous = LocalBattleStep(player: player, opponent: opponent, message: "First turn")
+        let attack = LocalBattleStep(player: player, opponent: opponent, message: "Continued attack", move: move, playerActs: true)
+        #expect(!LocalBattleDialoguePresentation.acceptsInput(for: attack, displayedStepID: previous.id, completedStepID: attack.id))
+        #expect(!LocalBattleDialoguePresentation.acceptsInput(for: attack, displayedStepID: attack.id, completedStepID: previous.id))
+        #expect(LocalBattleDialoguePresentation.acceptsInput(for: attack, displayedStepID: attack.id, completedStepID: attack.id))
+    }
+
     @Test func KOAttackAndEffectPagesKeepTheActorUntilItsQueuedFaint() {
         let player = GamePokemon(species: "Ivysaur")
         var foe = GamePokemon(species: "Rattata"); foe.hp = 0

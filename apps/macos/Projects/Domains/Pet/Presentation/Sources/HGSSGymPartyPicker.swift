@@ -12,6 +12,8 @@ struct HGSSGymPartyPicker: View {
     let menuIcon: (String) -> NSImage?
     /// Gym battles end with a forfeit; wild battles end by trying to run, as in the battle menu.
     let isGym: Bool
+    /// A wild Pokémon waiting to be fought: shifting only picks the lead, and the exit leaves it for later.
+    var beforeBattle = false
     let onSwitch: (UUID) -> Void
     let onCancel: () -> Void
     let onExit: () -> Void
@@ -62,7 +64,7 @@ struct HGSSGymPartyPicker: View {
                 }
             }
             HStack {
-                Text(forced ? L10n.t("강제 교대는 상대의 추가 공격을 받지 않습니다.") : L10n.t("교대하면 상대가 한 번 행동합니다."))
+                Text(beforeBattle ? L10n.t("교체한 포켓몬이 먼저 나가요.") : forced ? L10n.t("강제 교대는 상대의 추가 공격을 받지 않습니다.") : L10n.t("교대하면 상대가 한 번 행동합니다."))
                     .font(HGSS.font(12))
                 Spacer()
                 if !forced {

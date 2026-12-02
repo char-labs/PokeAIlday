@@ -184,115 +184,303 @@ struct GymBattlePresentationTests {
         }
     }
 
-    @Test func encounterWaitingScreenKeepsTheBattleLayoutWithOnlyTheMenuCommand() throws {
-        let bundle = try resources()
-        let view = HGSSEncounterWaitingScreen(partyCount: 2, encounterProgress: 0.42, pet: {
-            Rectangle().fill(HGSS.coral).frame(width: 96, height: 96)
-        }, onMenu: {})
-        .environment(\.hgssAssetBundle, bundle)
-        let image = try capture(view)
-        #expect(image.width == 512 && image.height == 768)
-        try write(image, name: "encounter-waiting")
+    /// The app's 32×32 menu icons, as on the party screen.
+    private func menuIconImage(_ name: String) -> NSImage? {
+        let number = KantoSpecies.species(named: name)?.dexNumber ?? 0
+        return NSImage(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../../App/Resources/PokemonMenuIcons/menu-\(number).png").standardized)
     }
 
-    @Test func encounterPanelFitsBetweenTheHeadingAndThePromptBar() throws {
+    private func encounterParty() -> HGSSEncounterParty {
+        var members = ["Gyarados", "Eevee", "Onix", "Pikachu", "Kadabra"].map { GamePokemon(species: $0, level: 30) }
+        members[2].hp = 0
+        members[3].hp = members[3].maxHP / 3
+        return HGSSEncounterParty(members: members, maximum: 6, activeID: members[0].id, cursor: 0, icon: menuIconImage,
+                                  onSelect: { _ in }, onBack: {})
+    }
+
+    /// Spec 2026-12-02-wild-waiting-field-and-party: one menu-sized pixel scene. The lead stands in the grass, the bush
+    /// appears only once AI work has counted, and the live badge changes while the agent works.
+    @Test func encounterFieldIsOneLivePixelScreen() throws {
         let bundle = try resources()
-        func height<V: View>(_ view: V) -> CGFloat {
-            NSHostingView(rootView: view.frame(width: 504).font(HGSS.font(16)).environment(\.hgssAssetBundle, bundle)).fittingSize.height
+        let party = encounterParty()
+        func render(lead: GamePokemon?, progress: Double = 0.5, working: Bool = true, wild: GamePokemon? = nil) throws -> CGImage {
+            let question = wild.map { HGSSEncounterQuestion(wild: $0, cursor: 0, canBattle: true, onBattle: {}, onLater: {}) }
+            return try capture(HGSSEncounterField(lead: lead, encounterProgress: progress, isWorking: working, question: question,
+                                                  party: party, frozenTime: 1).environment(\.hgssAssetBundle, bundle))
         }
-        // Same pieces as the non-canvas status panel: 4pt outer padding, 4pt between heading, scroll area and prompt bar.
-        let heading = HStack {
-            HGSSMenuHeading(title: "배틀", icon: "hgss-menu-battle")
-            Spacer()
-            Button("메뉴") {}.buttonStyle(HGSSButtonStyle(minimumHeight: HGSS.Metrics.menuButtonHeight))
+        let waiting = try render(lead: party.members[0])
+        #expect(waiting.width == 512 && waiting.height == 384)
+        func differs(_ a: CGImage, _ b: CGImage, _ rect: CGRect) -> Bool {
+            let pa = PixelMeasure(a), pb = PixelMeasure(b)
+            return (Int(rect.minX)..<Int(rect.maxX)).contains { x in (Int(rect.minY)..<Int(rect.maxY)).contains { pa.color(x: x, y: $0) != pb.color(x: x, y: $0) } }
         }
-        .padding(.horizontal, 6)
-        let room = HGSS.Metrics.canvas.height - 16 - height(heading) - height(HGSSPromptBar(text: "Esc", onBack: {}).padding(4))
-        for offer in [nil, WildBattleOffer(canBattle: true, onYes: {}, onNo: {})] {
-            let panel = HGSSEncounterWaitingPanel(encounterProgress: 0.5, offer: offer,
-                alertOrigin: offer == nil ? nil : CGPoint(x: 60, y: 1), pet: {
-                Rectangle().fill(HGSS.coral).frame(width: 112, height: 112)
-            })
-            #expect(height(panel) <= room, "panel would scroll: \(height(panel)) > \(room)")
-            let image = try capture(panel.frame(width: 504).background(HGSS.aqua).environment(\.hgssAssetBundle, bundle))
-            let pixels = PixelMeasure(image)
-            for edge in [0, image.height - 1] {
-                let background = try #require(pixels.color(x: 0, y: edge))
-                #expect((1..<image.width).allSatisfy { pixels.color(x: $0, y: edge) == background })
-            }
-            try write(image, name: offer == nil ? "encounter-waiting-panel" : "encounter-offer-panel")
+        // The lead stands at its feet point (grid 80, 94 → 160, 188).
+        #expect(differs(waiting, try render(lead: nil), CGRect(x: 110, y: 110, width: 100, height: 70)))
+        // The bush is absent before any work counts.
+        let bush = WildWaitScene.bushX(progress: 0.5) * 2
+        #expect(differs(waiting, try render(lead: party.members[0], progress: 0), CGRect(x: bush - 30, y: 130, width: 60, height: 50)))
+        // The live badge at the top right, clear of the lead.
+        #expect(differs(waiting, try render(lead: party.members[0], working: false), CGRect(x: 400, y: 8, width: 104, height: 28)))
+        try write(waiting, name: "encounter-waiting")
+        // A wild Pokémon that came out shakes the bush there, and the question replaces the party.
+        let asking = try render(lead: party.members[0], wild: GamePokemon(species: "Psyduck", level: 27))
+        #expect(differs(asking, waiting, CGRect(x: WildWaitScene.wildX * 2 - 30, y: 120, width: 60, height: 60)))
+        #expect(differs(asking, waiting, CGRect(x: 0, y: 192, width: 512, height: 192)))
+        // Its identity stays hidden: another species asks with the very same pixels.
+        let other = try render(lead: party.members[0], wild: GamePokemon(species: "Pikachu", level: 5))
+        #expect(!differs(asking, other, CGRect(x: 0, y: 0, width: 512, height: 384)))
+        try write(asking, name: "encounter-question")
+    }
+
+    /// The party tray keeps the same 8 pt margin on every side, and each icon's drawn pixels sit in the middle of its
+    /// 64 pt square (user report 2026-12-03: uneven left/right gap, icons off-centre vertically).
+    @Test func waitingPartyTrayHasEvenMarginsAndCentredIcons() throws {
+        let image = try capture(HGSSEncounterField(lead: nil, encounterProgress: 0, party: encounterParty(), frozenTime: 1)
+            .environment(\.hgssAssetBundle, try resources()))
+        let pixels = PixelMeasure(image)
+        let tray = pixels.color(x: 2, y: 382)
+        func plate(x: Int, y: Int) -> Bool { pixels.color(x: x, y: y) != tray }
+        let row = 192 + 8 + 42
+        let left = (0..<40).first { plate(x: $0, y: row) } ?? -1
+        let right = 511 - ((472..<512).reversed().first { plate(x: $0, y: row) } ?? -1)
+        let top = (192..<240).first { plate(x: 80, y: $0) }.map { $0 - 192 } ?? -1
+        let bottom = 383 - ((336..<384).reversed().first { plate(x: 80, y: $0) } ?? -1)
+        #expect(left == 8 && right == 8 && top == 8 && bottom == 8, "left \(left) right \(right) top \(top) bottom \(bottom)")
+        for name in ["Gyarados", "Eevee", "Pikachu"] {
+            let icon = try #require(menuIconImage(name))
+            let offset = WildWaitIcon.offset(icon)
+            let data = try #require(icon.tiffRepresentation)
+            let rep = try #require(NSBitmapImageRep(data: data))
+            let rows = (0..<rep.pixelsHigh).filter { y in (0..<rep.pixelsWide).contains { (rep.colorAt(x: $0, y: y)?.alphaComponent ?? 0) > 0.1 } }
+            let cols = (0..<rep.pixelsWide).filter { x in (0..<rep.pixelsHigh).contains { (rep.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.1 } }
+            let scale = 64 / CGFloat(rep.pixelsWide)
+            let centreY = CGFloat(rows.first! + rows.last! + 1) / 2 * scale + offset.height
+            let centreX = CGFloat(cols.first! + cols.last! + 1) / 2 * scale + offset.width
+            #expect(abs(centreY - 32) <= 1 && abs(centreX - 32) <= 1, "\(name) centre \(centreX), \(centreY)")
         }
     }
 
-    @Test func fieldAlertKeepsTheSameGapAboveSmallAndLargePokemon() throws {
-        let bundle = try resources()
-        for name in ["Charmander", "Gyarados", "Onix"] {
-            let image = try #require(HGSSBattleSpriteStore.image(name: name, back: false, bundle: bundle))
-            let origin = HGSSFieldExclamation.panelOrigin(image: image, scale: 1)
-            let box = HGSSFieldExclamation.panelPetSide
-            let unit = min(box / image.size.width, box / image.size.height)
-            let under = HGSSBattleSpriteStore.columnTops(image).map {
-                CGPoint(x: box / 2 + ($0.x - image.size.width / 2) * unit,
-                        y: HGSSFieldExclamation.panelHeadroom + box / 2 + ($0.y - image.size.height / 2) * unit)
-            }.filter { $0.x + unit > origin.x && $0.x < origin.x + HGSSFieldExclamation.side }
-            let bubbleBottom = origin.y + HGSSFieldExclamation.side - HGSSFieldExclamation.margin
-            // The headroom fits the bubble, so the top limit never pushes it into the sprite: the full gap stays free.
-            #expect((under.map(\.y).min() ?? .infinity) - bubbleBottom >= HGSSFieldExclamation.gap - 1, "\(name)")
-        }
+    /// The bush walks from the right edge to where the wild Pokémon comes out as progress fills.
+    @Test func bushWalksTowardsTheLead() {
+        let xs = [0, 0.25, 0.5, 0.75, 1].map { WildWaitScene.bushX(progress: $0) }
+        #expect(xs == xs.sorted(by: >))
+        #expect(xs.last == WildWaitScene.wildX)
     }
 
-    @Test func encounterGaugeFillsWithinCellsAndReservesTheLastPixelForAnOffer() throws {
-        func greenWidth(_ progress: Double, ready: Bool = false) throws -> Int {
-            let gauge = HGSSEncounterGauge(progress: progress, isReady: ready)
-            let pixels = PixelMeasure(try capture(gauge))
-            return pixels.columns(inRows: (pixels.height - 12)..<(pixels.height - 5)) {
-                $0.greenComponent > 0.6 && $0.redComponent < 0.55 && $0.blueComponent < 0.5
-            }.count
-        }
-        #expect(try greenWidth(0) == 0)
-        #expect(try greenWidth(0.0125) == 2)
-        #expect(try greenWidth(1) == 159)
-        #expect(try greenWidth(1, ready: true) == 160)
-    }
-
-    @Test func encounterOfferWaitsForInputAndRoutesBothAnswers() throws {
+    /// The encounter field's party screen: → picks the next slot and Enter opens that Pokémon's party menu
+    /// (its second entry is "대표 펫으로"); ↓ reaches Back, whose Enter opens the main menu.
+    @Test func waitingPartyRowOpensThePartyMenuAndReachesBack() async throws {
         let bundle = try resources()
-        let sprite = try #require(HGSSBattleSpriteStore.image(name: "Gyarados", back: false, bundle: bundle))
-        var started = 0, returned = 0
-        let panel = HGSSEncounterWaitingPanel(encounterProgress: 1,
-            offer: WildBattleOffer(canBattle: true, onYes: { started += 1 }, onNo: { returned += 1 }),
-            alertOrigin: HGSSFieldExclamation.panelOrigin(image: sprite, scale: 1),
-            pet: { Image(nsImage: sprite).resizable().interpolation(.none).scaledToFit().frame(width: 112, height: 112) })
-            .frame(width: 512).background(HGSS.aqua)
-            .environment(\.hgssAssetBundle, bundle)
-        try write(capture(panel), name: "encounter-waiting-choice")
-        let host = NSHostingView(rootView: panel)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 300),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let store = try FakeRecoveryStore(party: ["Squirtle", "Pikachu"].map { GamePokemon(species: $0, level: 6) }, item: .potion)
+        store.game.setTrainer(name: "Gold", appearance: .male)
+        let first = store.game.pokemon[0].id, second = store.game.pokemon[1].id
+        store.game.chooseActive(first)
+        let app = NSApplication.shared, existing = Set(app.windows.map(\.windowNumber))
+        let host = NSHostingView(rootView: PetView(tokenUsageStore: store).environment(\.hgssAssetBundle, bundle))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
+        window.orderFront(nil)
         defer { window.close() }
-        func settle() {
+        func settle(_ seconds: TimeInterval = 0.3) async throws {
             host.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            try await Task.sleep(for: .seconds(seconds))
         }
-        func press(_ code: UInt16) throws {
-            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
-                timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "",
-                charactersIgnoringModifiers: "", isARepeat: false, keyCode: code))
-            #expect(GameKeyboardRouter.shared.route(event, in: window))
-            settle()
+        try await settle()
+        for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 60, y: 60), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
         }
-        settle()
-        #expect(started == 0 && returned == 0)
-        try press(124) // Right, Enter: keep the encounter and return.
-        try press(36)
-        #expect(started == 0 && returned == 1)
-        try press(123) // Left, Enter: start.
-        try press(36)
-        #expect(started == 1 && returned == 1)
-        try press(53)
-        #expect(started == 1 && returned == 2)
+        try await settle(1)
+        let panel = try #require(app.windows.first { $0 is NSPanel && $0.isVisible && !existing.contains($0.windowNumber) })
+        defer { panel.close() }
+        func press(_ codes: UInt16..., command: String? = nil) async throws {
+            for code in codes {
+                let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command == nil ? [] : .command,
+                    timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: command ?? "",
+                    charactersIgnoringModifiers: command ?? "", isARepeat: false, keyCode: code))
+                #expect(GameKeyboardRouter.shared.route(event, in: panel))
+                try await settle()
+            }
+        }
+        let right: UInt16 = 124, down: UInt16 = 125, enter: UInt16 = 36
+        try await press(19, command: "2") // The encounter field, cursor on the lead.
+        try await press(right, enter) // Pikachu's party menu: 능력 보기, 대표 펫으로, …
+        try await press(down, enter)
+        #expect(store.game.activeID == second)
+        try await press(19, command: "2")
+        try await press(down, enter) // Back opens the main menu, whose cursor rests on 야생 출현.
+        try await press(enter)
+        // The cursor starts on the new lead, so one step towards Squirtle picks it.
+        let leadIndex = try #require(store.game.pokemon.firstIndex { $0.id == second })
+        try await press(leadIndex == 0 ? right : 123, enter)
+        try await press(down, enter)
+        #expect(store.game.activeID == first)
+    }
+
+    /// A nickname question left from an earlier capture must not leave the wild-encounter question nowhere to go: the
+    /// menu-sized waiting screen still asks, in either theme (user report 2026-12-03: the battle commands squeezed into the
+    /// menu-sized panel, and Enter started the battle without asking).
+    @Test(arguments: EncounterWaitingTheme.allCases)
+    func aPendingNicknameOfferStillAsksTheWildEncounter(theme: EncounterWaitingTheme) async throws {
+        UserDefaults.standard.set(theme.rawValue, forKey: EncounterWaitingTheme.storageKey)
+        defer { UserDefaults.standard.removeObject(forKey: EncounterWaitingTheme.storageKey) }
+        let bundle = try resources()
+        let store = try FakeRecoveryStore(party: [GamePokemon(species: "Squirtle", level: 6), GamePokemon(species: "Pidgey", level: 3)],
+                                          item: .potion, encounter: GamePokemon(species: "Rattata", level: 5))
+        store.game.setTrainer(name: "Gold", appearance: .male)
+        var fixture = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(store.game)) as? [String: Any])
+        fixture["nicknameOfferID"] = store.game.pokemon[1].id.uuidString
+        store.game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: fixture))
+        #expect(store.game.nicknameOfferID != nil && store.game.pendingEncounter != nil)
+        let app = NSApplication.shared, existing = Set(app.windows.map(\.windowNumber))
+        let host = NSHostingView(rootView: PetView(tokenUsageStore: store).environment(\.hgssAssetBundle, bundle))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.close() }
+        func settle(_ seconds: TimeInterval = 0.3) async throws {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .seconds(seconds))
+        }
+        try await settle()
+        for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 60, y: 60), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        }
+        try await settle(1)
+        let panel = try #require(app.windows.first { $0 is NSPanel && $0.isVisible && !existing.contains($0.windowNumber) })
+        defer { panel.close() }
+        let menu = panel.frame.height
+        func press(_ code: UInt16, command: String? = nil, wait: TimeInterval = 0.3) async throws {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command == nil ? [] : .command,
+                timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: command ?? "",
+                charactersIgnoringModifiers: command ?? "", isARepeat: false, keyCode: code))
+            #expect(GameKeyboardRouter.shared.route(event, in: panel))
+            try await settle(wait)
+        }
+        try await press(19, command: "2", wait: 1) // 야생 출현 asks on the menu-sized waiting screen.
+        #expect(panel.frame.height == menu && store.startedBattles == 0)
+        try await press(36, wait: 3)
+        switch theme {
+        case .field: // 배틀하기 starts the battle on the battle screens.
+            #expect(store.startedBattles == 1)
+            #expect(panel.frame.height > menu)
+        case .classic: // 예 starts the battle, as in 0.3.2.
+            #expect(store.startedBattles == 1)
+        }
+    }
+
+    /// Spec 2026-12-03-encounter-waiting-theme: settings reach the waiting-screen options by arrow keys, choosing 기존
+    /// records the choice, and the battle menu then asks with the 0.3.2 panel (예 starts the battle on the menu-sized panel).
+    @Test func settingsSwitchToTheClassicWaitingScreen() async throws {
+        UserDefaults.standard.removeObject(forKey: EncounterWaitingTheme.storageKey)
+        defer { UserDefaults.standard.removeObject(forKey: EncounterWaitingTheme.storageKey) }
+        let bundle = try resources()
+        let store = try FakeRecoveryStore(party: [GamePokemon(species: "Squirtle", level: 6)], item: .potion,
+                                          encounter: GamePokemon(species: "Rattata", level: 5))
+        store.game.setTrainer(name: "Gold", appearance: .male)
+        let app = NSApplication.shared, existing = Set(app.windows.map(\.windowNumber))
+        let host = NSHostingView(rootView: PetView(tokenUsageStore: store).environment(\.hgssAssetBundle, bundle))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.close() }
+        func settle(_ seconds: TimeInterval = 0.3) async throws {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .seconds(seconds))
+        }
+        try await settle()
+        for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 60, y: 60), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        }
+        try await settle(1)
+        let panel = try #require(app.windows.first { $0 is NSPanel && $0.isVisible && !existing.contains($0.windowNumber) })
+        defer { panel.close() }
+        let menu = panel.frame.height
+        func press(_ code: UInt16, command: String? = nil, wait: TimeInterval = 0.3) async throws {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command == nil ? [] : .command,
+                timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: command ?? "",
+                charactersIgnoringModifiers: command ?? "", isARepeat: false, keyCode: code))
+            #expect(GameKeyboardRouter.shared.route(event, in: panel))
+            try await settle(wait)
+        }
+        let numberKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
+        let settings = try #require(PopoverDestination.menuOrder.firstIndex(of: .account))
+        try await press(numberKeys[settings], command: "\(settings + 1)")
+        // 알림 설정, the languages, then 기존 (first) and 들판.
+        for _ in 0..<(LanguagePreference.all.count + 1) { try await press(125) }
+        try await press(36)
+        #expect(UserDefaults.standard.string(forKey: EncounterWaitingTheme.storageKey) == EncounterWaitingTheme.classic.rawValue)
+        #expect(store.themeChoices.count == 1 && store.themeChoices.first?.0 == .classic && store.themeChoices.first?.1 == .field)
+
+        try await press(19, command: "2", wait: 1) // 야생 출현 asks with the 0.3.2 YES/NO panel.
+        #expect(panel.frame.height == menu && store.startedBattles == 0)
+        try await press(36, wait: 1) // 예
+        #expect(store.startedBattles == 1)
+    }
+
+    /// A wild encounter is asked about first; 배틀하기 opens the battle as HGSS does. Its commands are 싸운다, 가방, 도망,
+    /// 포켓몬: Esc opens the menu and
+    /// keeps the encounter, 도망 runs from it, the bag closes back to the encounter, and 싸운다 starts the battle.
+    @Test func wildEncounterOpensTheBattleWithFightOrRun() async throws {
+        let bundle = try resources()
+        let store = try FakeRecoveryStore(party: [GamePokemon(species: "Squirtle", level: 6)], item: .potion,
+                                          encounter: GamePokemon(species: "Rattata", level: 5))
+        store.game.setTrainer(name: "Gold", appearance: .male)
+        let app = NSApplication.shared, existing = Set(app.windows.map(\.windowNumber))
+        let host = NSHostingView(rootView: PetView(tokenUsageStore: store).environment(\.hgssAssetBundle, bundle))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.close() }
+        func settle(_ seconds: TimeInterval = 0.3) async throws {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .seconds(seconds))
+        }
+        try await settle()
+        for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 60, y: 60), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        }
+        try await settle(1)
+        let panel = try #require(app.windows.first { $0 is NSPanel && $0.isVisible && !existing.contains($0.windowNumber) })
+        defer { panel.close() }
+        let menu = panel.frame.height
+        func press(_ code: UInt16, command: String? = nil, wait: TimeInterval = 0.3) async throws {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command == nil ? [] : .command,
+                timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: command ?? "",
+                charactersIgnoringModifiers: command ?? "", isARepeat: false, keyCode: code))
+            #expect(GameKeyboardRouter.shared.route(event, in: panel))
+            try await settle(wait)
+        }
+        let down: UInt16 = 125, enter: UInt16 = 36
+        try await press(19, command: "2", wait: 1) // 야생 출현: the wild Pokémon is asked about on the menu-sized screen.
+        #expect(panel.frame.height == menu && store.startedBattles == 0)
+        try await press(enter, wait: 6) // 배틀하기 starts the battle: the entrance plays, then the commands wait.
+        #expect(panel.frame.height > menu && store.startedBattles == 1)
+        let content = try #require(panel.contentView), battle = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+        content.cacheDisplay(in: content.bounds, to: battle)
+        try write(try #require(battle.cgImage), name: "encounter-offer")
+        try await press(53) // Esc opens the menu; the encounter waits.
+        #expect(panel.frame.height == menu && store.runs == 0 && store.game.pendingEncounter != nil)
+        try await press(19, command: "2", wait: 1) // The same Pokémon waits without a second entrance.
+        try await press(down) // 싸운다 → 도망
+        try await press(enter)
+        #expect(store.runs == 1 && store.startedBattles == 1)
+        // The fake store keeps the encounter, so the commands stay: 도망 → 가방, the field bag, whose Esc returns here.
+        try await press(123)
+        try await press(enter)
+        try await press(53)
+        #expect(store.game.pendingEncounter != nil && store.startedBattles == 1)
+        try await press(126) // Back on 가방, ↑ is 싸운다.
+        try await press(enter)
+        #expect(store.startedBattles == 2 && store.runs == 1)
     }
 
     @Test func trainerBattleKeepsTheTwoScreenLayoutAndUsesForfeitInsteadOfCaptureOrEscape() throws {

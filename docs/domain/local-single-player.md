@@ -20,7 +20,7 @@
 
 - 경험치: 펫 실행 중 시작을 확인한 Claude Code·Codex 작업의 유효 토큰 증가분을 반영한다. 로컬 턴·사용량이 남는 Codex Desktop Chat과 Claude Desktop Code·Work도 포함한다. 작업 완료 후 5초 안에 기록된 마지막 사용량을 같은 작업으로 처리한다. 스타터 선택 전 기록은 소급하지 않는다. 레벨별 XP 비용과 진화·기술 습득 규칙을 적용한다.
 - 작업 반응: [확인된 Claude Code·Codex 작업](../archive/specs/2026-11-11-confirmed-agent-activity.md), 로컬 턴 기록이 있는 Desktop 작업, Claude Desktop의 전면 활성과 전용 Computer Use에 춤을 표시한다. ChatGPT·Codex Desktop의 전면 사용 시간은 조우에 사용한다. 일반 ChatGPT 대화에서는 로컬 턴·사용량이 확인되지 않아 춤과 XP를 적용하지 않는다.
-- 조우: 400 credit(40,000 유효 토큰) 또는 Claude Desktop·ChatGPT·Codex Desktop 인정 활동 300초에 해당하는 진행률을 합산한다. 기존에 쌓인 credit과 소수 진행은 보존한다. 한 조우분만 쌓고 종료 후 180초 간격을 둔다. 조우·전투·포획 정리 중에는 새 조우 진행을 적립하지 않는다. 배틀 대기 화면은 이 진행을 숫자 없는 "풀숲" 막대로 보여 준다. 한 화면 패널은 HP 막대 모양, 두 화면 배틀 캔버스는 20칸 미터다([2026-11-20 명세](../specs/2026-11-20-wild-reward-and-settings-order.md)).
+- 조우: 400 credit(40,000 유효 토큰) 또는 Claude Desktop·ChatGPT·Codex Desktop 인정 활동 300초에 해당하는 진행률을 합산한다. 기존에 쌓인 credit과 소수 진행은 보존한다. 한 조우분만 쌓고 종료 후 180초 간격을 둔다. 조우·전투·포획 정리 중에는 새 조우 진행을 적립하지 않는다. 배틀 대기 화면은 이 진행을 숫자 없이 보여 준다. 메뉴 크기(512×384) 한 화면 픽셀 장면에서 대표 펫이 풀숲에 서고, 진행에 비례해 수풀이 다가오며 진행이 늘 때마다 잎이 날아간다. 작업 중 표시와 백분율이 실시간으로 바뀌고, 아래에는 같은 스타일의 파티 칸이 있다([2026-11-20 명세](../specs/2026-11-20-wild-reward-and-settings-order.md), [2026-12-02 명세](../specs/2026-12-02-wild-waiting-field-and-party.md)).
 - 이로치: 야생 포켓몬이 정해지면 개체마다 1/8,192 확률로 한 번 판정한다. 조우 안내에 ‘색이 다른’을 표시하며 배틀과 포획 이후의 파티·요약·PC 화면에 별표를 붙인다. 기존 저장의 개체는 일반으로 읽고, 이미 판정한 결과는 조우를 다시 열거나 포획·저장할 때 그대로 사용한다. [확률 정책](battle/hgss-probability-policy.md#야생-조우).
 - 새 레벨/진화 시 원래 IV·성격을 보존하며 종족값으로 능력치를 재계산한다. 살아 있는 개체는 최대 HP 증가분을 반영한다. 기절 개체는 레벨업으로 부활하지 않는다.
 
@@ -58,7 +58,7 @@
 
 Swift 로컬 엔진은 Kotlin 서버 엔진 전체 이식본이 아니다. 기본 공격·능력치·상태 처리 외에
 씨뿌리기, 지속 회복, 방어막, 선공기, 충전/반동, 날씨와 조건부 위력을 지원한다.
-현재 카탈로그 380개(기술머신과 그린·레드의 고정 기술 포함)가 실행기에 연결되어 있으며 [기술별 지원 현황](local-move-support.md)에 처리 경로를 기록한다. 467개 원작 애니메이션 범위와 151종의 자연 학습 기술을 기준으로 한 전투 카탈로그 범위는 구분한다.
+현재 카탈로그 387개(기술머신·비전머신과 그린·레드의 고정 기술 포함)가 실행기에 연결되어 있으며 [기술별 지원 현황](local-move-support.md)에 처리 경로를 기록한다. 467개 원작 애니메이션 범위와 151종의 자연 학습 기술을 기준으로 한 전투 카탈로그 범위는 구분한다.
 사용 가능한 기술이 없으면 **싸운다**에서 안내를 표시한 뒤 발버둥을 쓴다. 진행 중인 연속 기술·충전·재충전이 우선한다. 발버둥은 PP를 쓰지 않는 위력 50의 물리 공격이며 타입 상성·명중률 랭크를 무시한다. 명중하면 시전자가 최대 HP의 1/4(버림, 최소 1)만큼 반동을 받는다. 수면 지속/연속기/상태 부가효과의 세부 판정과
 서버 전투 이벤트 애니메이션까지 원작 또는 서버와 동일하다고 주장하지 않는다.
 특성은 HGSS 1세대 151종이 가지는 특성 75개를 모두 로컬 실행기에서 처리한다(`LocalAbilityEffects.supported`). 픽업은 중지해 도구를 줍지 않는다([특성 지원 현황](local-ability-support.md)).
@@ -214,7 +214,7 @@ HUD는 원작 OAM우선순위에 맞춰3D 파티클 앞에 그린다. 솔라빔 
 
 Lv.100은 분배 인원에 포함하되 보상은 받지 않는다. 볼로 야생 포켓몬을 잡으면 야생 처치 경험치 총량에 포획 시점의 깎인 HP 비율을 곱한 뒤 참여자별로 나눠 반올림한다. 풀피에서 잡으면 0 XP, HP가 줄었으면 분배 대상당 최소 1 XP다. 새로 잡힌 포켓몬은 분배에서 제외하며 포획 실패나 도주 자체에는 경험치를 주지 않는다. [포획 경험치 명세](../specs/2026-11-27-wild-capture-experience.md). 상대별 참여 기록은 교대 후에도 보존한다. 원본 성장곡선의 다음 레벨 경험치 구간을 기존 100단위 진행률로 변환하고 원본 XP 잔여량을 보존한다.
 
-능력 변화는 기술 사용 다음 대화에서 실제 변화량으로 표시한다. 능력치가 한계에 도달했거나 변화가 막힌 경우 성공 이펙트를 표시하지 않는다. 공통 능력 상승·하락 연출은 원본 스크립트12·13과 빨강 상승/파랑 하락 패턴을 사용한다. 기술의 반투명 도형은 DS의 불투명/반투명 렌더 단계를 구분해 원본 깊이 순서를 보존한다.
+능력 변화는 기술 사용 다음 대화에서 실제 변화량으로 표시한다. 능력치가 한계에 도달했거나 변화가 막힌 경우 성공 이펙트를 표시하지 않는다. 공통 능력 상승·하락 연출은 원본 스크립트12·13과 빨강 상승/파랑 하락 패턴을 사용한다. 능력 변화 대화는 연출이 끝난 뒤에 문구가 나온다(`subscript_0012`의 `PrintBufferedMessage`, 2026-12-03). 기술의 반투명 도형은 DS의 불투명/반투명 렌더 단계를 구분해 원본 깊이 순서를 보존한다.
 
 야생 로컬 배틀의 포켓몬 메뉴도 교대 화면을 사용한다. 교대는 상대 행동을 소비하며, 교대 전후 개체를 해당 상대의 경험치 참여 기록에 포함한다. 처치 뒤 경험치 페이지에서는 기절한 상대 모습을 다시 표시하지 않는다. 경험치 바는 필드에 있는 포켓몬만 움직이고, 필드에 없는 참여 포켓몬은 문구만 나온다. 그 포켓몬이 레벨업하면 능력치 창 위에 아이콘·이름·레벨 명판을 붙인다([2026-11-15 spec](../specs/2026-11-15-gym-victory-and-benched-exp.md)). 오래된 로컬 기술 메타데이터는 현재 전투 구현 여부와 다시 동기화하며, 서버 권한 데이터는 변경하지 않는다.
 
@@ -276,6 +276,8 @@ HGSS sub0009/sub0091의 등장 후72프레임 대기 순서와 기존 NARC8 볼 
 
 Local wild/gym starts and living replacements resolve entry abilities before accepting the next move. Send-out receipts precede replacement ability dialogue; initial entry dialogue waits for the entrance animation. Per-side `ability-entered` flags persist with the atomic game save, so selecting a move or reopening the app does not replay Intimidate. Old saves missing flags reconcile once on load/retry before move selection. No PP, RNG or turn is spent by that reconciliation. Combat retains an idempotent fallback for standalone/legacy callers. See [entry timing spec](../archive/specs/2026-11-09-entry-ability-timing.md).
 
+Entry abilities follow HGSS `TryAbilityOnEntry` (`src/battle/overlay_12_0224E4FC.c`, pinned commit): one kind at a time for every battler that just entered, faster first (a speed tie goes to the player), in the order Trace → Intimidate → Download → Forewarn → Mold Breaker → Pressure. Intimidate and Download use `UpdateStatStage` (`subscript_0012`): the stat-stage animation plays on the affected Pokémon first, then its line appears (the same holds for every stat-stage page, including moves). When an ability prevents the drop (Clear Body, Hyper Cutter) or the stage is already at its limit, only the blocked line appears and the stage stays. Mold Breaker (`subscript_0177`) and Pressure (`subscript_0285`) announce themselves ("○○는 틀깨기다!", "○○는 프레셔를 발산하고 있다!"). Weather abilities, Anticipation, Frisk and Slow Start belong to no species 1–151, and Cloud Nine has no entry line, so none of them has an entry step. The Korean wording of the two new lines matches the Generation IV lines recorded by Korean wikis (namu.wiki 틀깨기: "○○는 틀깨기다!"; Pokémon Fandom 프레셔: "○○는 프레셔를 발산하고 있다!"); no Korean HGSS ROM text was read (2026-12-03 user request: every entry ability, not only Intimidate).
+
 ### Experience playback and battle exit (2026-11-09)
 
 Each KO reward receipt carries its recipient snapshot. Presentation fills that recipient's HUD rail while retaining the field actor, including switched-out participants; completed level rails hold before resetting and the level display advances with the rail. Input waits for playback to finish. Final result/leader/prize/badge pages precede one automatic 24-frame black fade across both screens; intermediate gym KOs do not fade out. Successful capture, escape and forfeit share the ending fade; all-party defeat retains its existing blackout. Reduced Motion settles XP immediately and minimizes the exit fade. Playback does not modify the saved award or recalculate XP. See [XP/exit spec](../archive/specs/2026-11-09-battle-experience-exit.md).
@@ -284,11 +286,25 @@ Each KO reward receipt carries its recipient snapshot. Presentation fills that r
 
 During a valid local rampage lock, Fight continues the locked move directly for both click and keyboard selection. Thrash, Outrage and the existing same-state Petal Dance use this path. PP0 is allowed during continuation; duration, first-use-only PP consumption and completion confusion remain domain-owned. When the lock expires or is interrupted, the normal move grid returns. See [Fight action spec](../archive/specs/2026-11-09-rampage-fight-action.md).
 
+2026-12-03부터 난동부리기·꽃잎댄스·역린의 진행 순서는 원작을 따른다(pret `e1d5a46`).
+- 첫 공격이 맞았을 때만 2~3턴 잠긴다(`effect_script_0027`, `subscript_0044_Rampage`). 빗나가거나 방어에 막히거나 효과가 없으면 한 번으로 끝난다. 잠긴 뒤에 빗나가면 계속된다.
+- 남은 턴은 턴 끝에 준다(`UMC_STATE_RAMPAGE`). 마지막 턴이 끝나면 상대 행동, 독·화상·조이기 데미지 다음에 "○○는 지쳐서 혼란에 빠졌다!"가 혼란 연출과 함께 나온다(`subscript_0051_RampageEnd`). 마지막 공격으로 야생 포켓몬이나 관장의 마지막 포켓몬을 쓰러뜨리면 배틀이 먼저 끝나 혼란에 빠지지 않는다.
+- 이미 혼란 상태이거나 마이페이스면 혼란 문구 없이 끝난다. 효과가 없는 상대(고스트 등)에게 쓰면 혼란 없이 끝난다. 마비·풀죽음·혼란 자해·헤롱헤롱·사용 불가로 멈춰도 혼란 없이 끝난다(`ov12_02252218`). 얼음 상태로 움직이지 못해도 남은 턴은 줄어든다.
+- 2026-12-03 원작 비교에서 남은 차이(아직 고치지 않음):
+  - 턴 끝 효과를 효과별로, 플레이어부터 처리한다. 원작은 포켓몬 하나씩 속도순으로 처리한다(`battle_controller_player.c` UMC 순서). 순서는 뿌리박기·아쿠아링 → 특성·먹다남은음식 → 씨뿌리기·독·화상 → 악몽·저주·조이기 → 소란·난동 → 사슬묶기·앵콜 등이다.
+  - 턴 끝 순서는 턴 시작 속도로 정하고, 같으면 플레이어가 먼저다(원작: 현재 속도, 같으면 무작위).
+  - 조이기 계열은 2~5턴이고 해제 문구가 없다(원작 3~6턴, "풀려났다"). 소란도 한 턴 짧고 문구가 없다.
+  - 행동 전 판정이 반동·풀죽음부터다(원작: 잠듦 → 얼음 → 반동 → 풀죽음 → 사용 불가 → 혼란 → 마비).
+  - 앵콜은 기술을 바꾸지 않고 막는다. 방어는 모으기 턴도 막는다(원작은 모으기 턴에 판정하지 않음).
+  - 분노, 리플렉터 등의 종료 문구가 다르거나 없다.
+
 ### Other forced Fight actions (2026-11-09)
 
 The shared forced-action policy extends Fight's click/Enter continuation to Rollout/Uproar and a valid stored two-turn attack. Recharge is a distinct action with no selected move: it performs the existing rest receipt and opponent action without player PP consumption or attack animation. Normal PP validation remains for uncommitted moves; continuations validate their stored slot/move identity and may complete at PP0. Faints, forced replacement and ended/interrupted state return to ordinary selection. See [forced action spec](../archive/specs/2026-11-09-forced-battle-actions.md).
 
 2026-12-01부터 반동·난동·구르기·소란·모으기 공격으로 잠긴 동안에는 원작처럼 "무엇을 할까?" 명령 선택 화면을 띄우지 않고 앞 턴의 대사가 끝나면 바로 다음 턴을 진행한다(`Battler_CanSelectAction`의 `STATUS2_RECHARGE`/`RAMPAGE`/`UPROAR`/`LOCKED_INTO_MOVE`). 발버둥은 잠김이 아니어서 명령 선택 화면에서 싸운다를 고를 때 쓴다. 통신 대전은 이 동작을 바꾸지 않았다(사용자 요청; `LocalBattleFightPolicyTests.onlyMoveLocksSkipTheCommandMenu`).
+
+배틀 대사는 현재 페이지의 연출이 끝난 뒤에만 클릭이나 Enter로 넘길 수 있다. 이전 페이지에 대한 클릭은 다음 페이지를 넘기지 않는다. 자동으로 이어지는 기술은 확인창을 닫고 배틀 화면에서 입력할 수 있는 상태가 되면 재개하며, 기술 잠김이 끝나면 명령 선택 화면으로 돌아간다.
 
 모으기 공격의 준비 턴은 "○○의 기술!" 대사 없이 빈 메시지 상자에서 애니메이션을 재생하고, 이어서 기술마다 다른 대사를 띄운다(효과 스크립트의 `BATTLE_STATUS_NO_ATTACK_MESSAGE`, 기술 스크립트의 `BufferMessage` → `subscript_0013_ChargedTurnVanish`의 `PrintBufferedMessage`; msg_0197 211 칼바람, 214 솔라빔, 217 로켓박치기, 220 불새, 223 공중날기, 226 구멍파기, 229 다이빙, 232 뛰어오르기, 1082 섀도다이브). 영어는 원작 문구 그대로다. 저장소에 한국어판 원문 자료가 없어 한국어는 영어 원문을 옮긴 문장이고, 한국어판 화면과는 대조하지 않았다(`TrainerGameForcedActionTests.chargeTurnShowsItsOwnLineAfterTheAnimation`).
 
@@ -300,7 +316,7 @@ A single exclusive drag-or-tap gesture separates pet movement from opening/closi
 
 ### Local wild entry before commands (2026-11-09)
 
-로컬 배틀 대기 화면의 "풀숲" 막대는 확인된 토큰과 데스크톱 활동을 반영한다. 마지막 눈금은 조우가 실제로 생성된 시점에 채워진다. 조우가 생기면 한 화면 패널은 막대를 가득 채우고, 펫 머리 위에 원작 필드 "!"를 띄워 글상자 안 ▶예/아니요로 묻는다. "!" 위치는 그 포켓몬 스프라이트의 윤곽으로 정해 종마다 같은 자리, 같은 간격에 둔다. 같은 화면에서 **예**를 누르면 해당 포켓몬과 배틀을 시작하고 등장 연출과 특성 처리가 이어진다. **아니요**를 누르면 조우를 보존하고 주 메뉴로 돌아간다. [야생 조우 선택 명세](../specs/2026-11-25-wild-encounter-prompt.md).
+로컬 배틀 대기 화면의 "풀숲"은 확인된 토큰과 데스크톱 활동을 반영한다. 조우가 실제로 생성되면 같은 대기 화면에서 수풀이 크게 흔들리며 정체를 숨긴 채 "풀숲에서 무언가 나타났어요! 지금 배틀할까요?"를 먼저 묻는다(**배틀하기**·**나중에**, `Esc`는 나중에). **나중에**는 조우를 보존하고 메뉴로 돌아가며, 다시 들어오면 다시 묻는다. **배틀하기**를 고르면 원작 야생 배틀처럼 등장 연출로 상대가 나타나고, 대표 포켓몬을 내보낸 뒤 "○○는 무엇을 할까?"와 명령(**싸운다**·가방·**도망**·포켓몬)을 보인다. 상대의 종·레벨·이로치 여부는 이 명령 화면에서 처음 보인다. **싸운다**를 누르면 그때 배틀을 시작하고 특성 처리가 이어진다(등장 연출은 다시 하지 않는다). **도망**은 원작처럼 "무사히 도망쳤다!"를 보이고 화면을 어둡게 한 뒤 조우를 없앤다(배틀 중 도망과 같다). `Esc`는 조우를 보존하고 주 메뉴로 돌아가며, 다시 들어오면 같은 포켓몬이 등장 연출 없이 기다린다. 가방은 필드 가방을 열고, 닫으면 같은 조우로 돌아온다. 포켓몬은 배틀 파티 화면을 열고, 교체한 포켓몬이 대표가 되어 먼저 나간다. 대표가 기절해 있으면 **싸운다**를 누를 수 없다. [야생 조우 선택 명세](../specs/2026-11-25-wild-encounter-prompt.md), [2026-12-02 명세](../specs/2026-12-02-wild-waiting-field-and-party.md).
 
 ### 혼란 상태 연출 (2026-11-09)
 
