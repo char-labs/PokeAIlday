@@ -199,7 +199,7 @@ final class FakeRecoveryStore: TokenUsageViewState {
         recoveryOptions = RecoveryItemOptions(item: item.rawValue, saveVersion: 0,
             targets: party.map { RecoveryTargetOption(pokemonId: $0.id, canUse: $0.hp < $0.maxHP || $0.status != nil, reason: nil, moves: moves) })
     }
-    var localBattleSteps: [LocalBattleStep] { [] }
+    var localBattleSteps: [LocalBattleStep] = []
     var online: (any OnlineViewState)? { nil }
     var tradeCenter: TradeCenter? { nil }
     func advanceLocalBattleDialogue() {}

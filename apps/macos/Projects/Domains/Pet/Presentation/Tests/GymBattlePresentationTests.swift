@@ -138,6 +138,39 @@ struct GymBattlePresentationTests {
         try write(capture(screen(source: 1, menu: false, offsets: [1: HGSS.ds(64), 2: -HGSS.ds(64)])), name: "party-switch-slide")
     }
 
+    @Test func resumedGymVictoryKeepsBothScreensUntilTheBadgeIsDismissed() async throws {
+        let store = try FakeRecoveryStore(party: [], item: .potion)
+        store.game.chooseLocalStarter("Squirtle", seed: 8)
+        store.game.setTrainer(name: "Gold", appearance: .male)
+        let player = try #require(store.game.active)
+        store.localBattleSteps = [.init(player: player, opponent: GamePokemon(species: "Onix", level: 14),
+                                        message: "웅에게 승리했다!", gymID: GymBadge.boulder.rawValue)]
+        let existing = Set(NSApplication.shared.windows.map(\.windowNumber))
+        let host = NSHostingView(rootView: PetView(tokenUsageStore: store).environment(\.hgssAssetBundle, try resources()))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(500))
+        let panel = try #require(NSApplication.shared.windows.first { $0 is NSPanel && $0.isVisible && !existing.contains($0.windowNumber) })
+        defer { panel.close() }
+        let battleHeight = panel.frame.height
+        let earned = store.game.applyGymBattleResult(.init(badge: .boulder, outcome: .victory))
+        #expect(earned)
+        try await Task.sleep(for: .milliseconds(300))
+        store.localBattleSteps.removeAll()
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(panel.frame.height == battleHeight)
+        let enter = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: "",
+            charactersIgnoringModifiers: "", isARepeat: false, keyCode: 36))
+        #expect(GameKeyboardRouter.shared.route(enter, in: panel))
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(panel.frame.height < battleHeight)
+    }
+
     @Test func badgeAwardLandsTheBadgeThenOffersGymLeadersAndMenu() throws {
         let bundle = try resources()
         #expect(BadgeAwardTimeline.scale(0) < 1 && BadgeAwardTimeline.scale(BadgeAwardTimeline.settled) == 1)

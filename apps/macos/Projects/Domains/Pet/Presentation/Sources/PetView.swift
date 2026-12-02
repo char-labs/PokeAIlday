@@ -392,7 +392,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
 
     var usesBattleCanvas: Bool {
         !showsMainMenu && destination == .battle && evolutionPlayback == nil
-        && localEncounterOffer == nil && (hasBattleActivity || holdsBattleCanvas || nicknameOfferPokemon != nil)
+        && localEncounterOffer == nil
+        && (hasBattleActivity || holdsBattleCanvas || awardedBadge != nil || nicknameOfferPokemon != nil)
     }
 
     var isBattleInProgress: Bool {
