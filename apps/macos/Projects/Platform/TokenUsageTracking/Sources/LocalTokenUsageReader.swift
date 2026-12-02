@@ -31,6 +31,11 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
     private let codexRoots: [URL]
     private let codexActivity: AgentActivityReader
     private let claudeActivity: AgentActivityReader
+    private let homeDiscovery: AgentHomeDiscovery?
+    /// Folders already read once; one first read after the initial scan is history, not new usage.
+    private var scannedRoots = Set<String>()
+    private var lateClaudeBaseline = 0
+    private var lateCodexBaseline = 0
     private let lock = NSLock()
     private var cachedFiles: [URL: CachedFile] = [:]
     private var totalBytesRead = 0
@@ -85,22 +90,31 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         }
     }
 
-    public init(
+    public convenience init(
         claudeRoot: URL = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/projects"),
         codexRoot: URL = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".codex/sessions"),
         collectionStartedAt: Date = Date()
     ) {
+        self.init(claudeRoot: claudeRoot, codexRoot: codexRoot, collectionStartedAt: collectionStartedAt, homeDiscovery: nil)
+    }
+
+    init(claudeRoot: URL, codexRoot: URL, collectionStartedAt: Date, homeDiscovery: AgentHomeDiscovery?) {
         self.claudeRoot = claudeRoot
         let home = FileManager.default.homeDirectoryForCurrentUser
         let defaultRoot = home.appending(path: ".codex/sessions")
+        let isDefaultCodexRoot = codexRoot.standardizedFileURL == defaultRoot.standardizedFileURL
         var roots = [codexRoot]
-        if codexRoot.standardizedFileURL == defaultRoot.standardizedFileURL {
+        if isDefaultCodexRoot {
             roots.append(home.appending(path: "Library/Application Support/orca/codex-runtime-home/home/sessions"))
         }
         self.codexRoots = roots
-        self.codexActivity = AgentActivityReader(provider: .codex, roots: roots, collectionStartedAt: collectionStartedAt)
         let defaultClaudeRoot = home.appending(path: ".claude/projects")
         let isDefaultClaudeRoot = claudeRoot.standardizedFileURL == defaultClaudeRoot.standardizedFileURL
+        // Homes set at launch (an alias, an Orca account or profile, a cmux profile) are read from running agents.
+        let discovery = homeDiscovery ?? (isDefaultCodexRoot && isDefaultClaudeRoot ? AgentHomeDiscovery(defaults: .standard) : nil)
+        self.homeDiscovery = discovery
+        self.codexActivity = AgentActivityReader(provider: .codex, roots: roots, collectionStartedAt: collectionStartedAt,
+            discoveredRoots: { Self.folders(discovery?.homes().codex, "sessions") })
         let workRoot = isDefaultClaudeRoot
             ? home.appending(path: "Library/Application Support/Claude/local-agent-mode-sessions")
             : nil
@@ -108,7 +122,9 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         let profilesRoot = isDefaultClaudeRoot ? home.appending(path: "Library/Application Support/orca/claude-profiles") : nil
         self.claudeActivity = AgentActivityReader(provider: .claude, roots: [claudeRoot], collectionStartedAt: collectionStartedAt,
             sessionStatusRoot: claudeRoot.deletingLastPathComponent().appending(path: "sessions"),
-            claudeProfilesRoot: profilesRoot, claudeWorkRoot: workRoot)
+            claudeProfilesRoot: profilesRoot, claudeWorkRoot: workRoot,
+            discoveredRoots: { Self.folders(discovery?.homes().claude, "projects") },
+            discoveredStatusRoots: { Self.folders(discovery?.homes().claude, "sessions") })
         self.collectionStartedAt = collectionStartedAt
     }
 
@@ -127,13 +143,26 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         lock.withLock {
             baselineSourceKeys.removeAll(keepingCapacity: true)
             var seen = Set<URL>()
-            let claude = tokens(in: claudeRoot, seen: &seen, provider: "claude", extractor: claudeTokens(from:))
-            var codex = FileRead(totalTokens: 0, newlyObservedTokens: 0)
-            for root in codexRoots {
-                let usage = tokens(in: root, seen: &seen, provider: "codex", extractor: codexTokens(from:))
-                codex = FileRead(totalTokens: codex.totalTokens + usage.totalTokens,
-                                 newlyObservedTokens: codex.newlyObservedTokens + usage.newlyObservedTokens)
+            var identities = Set<FileIdentity>()
+            let homes = homeDiscovery?.homes()
+            func read(_ roots: [URL], provider: String, extractor: ([String: Any]) -> Int, lateBaseline: inout Int) -> FileRead {
+                var total = 0, newlyObserved = 0
+                for root in uniqueFolders(roots) {
+                    let usage = tokens(in: root, seen: &seen, identities: &identities, provider: provider, extractor: extractor)
+                    total += usage.totalTokens
+                    // A folder first found after the initial scan (a newly seen agent home) brings its history as a baseline.
+                    if scannedRoots.insert(root.realFolderPath).inserted, hasCompletedInitialScan {
+                        lateBaseline += usage.totalTokens
+                    } else {
+                        newlyObserved += usage.newlyObservedTokens
+                    }
+                }
+                return FileRead(totalTokens: max(0, total - lateBaseline), newlyObservedTokens: newlyObserved)
             }
+            let claude = read([claudeRoot] + Self.folders(homes?.claude, "projects"), provider: "claude",
+                              extractor: claudeTokens(from:), lateBaseline: &lateClaudeBaseline)
+            let codex = read(codexRoots + Self.folders(homes?.codex, "sessions"), provider: "codex",
+                             extractor: codexTokens(from:), lateBaseline: &lateCodexBaseline)
             let snapshot = TokenUsageSnapshot(
                 claudeTokens: claude.totalTokens,
                 codexTokens: codex.totalTokens
@@ -167,7 +196,12 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         let newlyObservedTokens: Int
     }
 
-    private func tokens(in root: URL, seen: inout Set<URL>, provider: String, extractor: ([String: Any]) -> Int) -> FileRead {
+    private static func folders(_ homes: Set<URL>?, _ name: String) -> [URL] {
+        (homes ?? []).sorted { $0.path < $1.path }.map { $0.appending(path: name) }
+    }
+
+    private func tokens(in root: URL, seen: inout Set<URL>, identities: inout Set<FileIdentity>, provider: String,
+                        extractor: ([String: Any]) -> Int) -> FileRead {
         guard let enumerator = FileManager.default.enumerator(
             at: root.followingRootLink,
             includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey],
@@ -179,6 +213,8 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         var total = 0
         var newlyObserved = 0
         for case let fileURL as URL in enumerator where fileURL.pathExtension == "jsonl" {
+            // Orca hardlinks `~/.codex/sessions` rollouts into its runtime home: one file, two paths.
+            if let identity = fileURL.fileIdentity, !identities.insert(identity).inserted { continue }
             seen.insert(fileURL)
             let file = tokens(inFile: fileURL, provider: provider, extractor: extractor)
             total += file.totalTokens

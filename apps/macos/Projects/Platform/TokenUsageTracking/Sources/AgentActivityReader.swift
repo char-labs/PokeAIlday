@@ -36,6 +36,9 @@ final class AgentActivityReader {
     /// Orca's Claude profiles (`<profile>/home/sessions` each hold that profile's status files).
     private let claudeProfilesRoot: URL?
     private let claudeWorkRoot: URL?
+    /// Transcript and status folders found from running agents' home variables (`AgentHomeDiscovery`).
+    private let discoveredRoots: () -> [URL]
+    private let discoveredStatusRoots: () -> [URL]
     private let collectionStartedAt: Date
     private let lock = NSLock()
     private var confirmedTokens = 0
@@ -132,7 +135,9 @@ final class AgentActivityReader {
     private static let launchLookback: TimeInterval = 24 * 60 * 60
 
     init(provider: Provider, roots: [URL], collectionStartedAt: Date, sessionStatusRoot: URL? = nil,
-         claudeProfilesRoot: URL? = nil, claudeWorkRoot: URL? = nil, childProcesses: @escaping () -> [ChildProcess] = AgentActivityReader.runningChildProcesses,
+         claudeProfilesRoot: URL? = nil, claudeWorkRoot: URL? = nil,
+         discoveredRoots: @escaping () -> [URL] = { [] }, discoveredStatusRoots: @escaping () -> [URL] = { [] },
+         childProcesses: @escaping () -> [ChildProcess] = AgentActivityReader.runningChildProcesses,
          hasOpenFile: @escaping (String, Int) -> Bool? = AgentActivityReader.hasOpenFile,
          serviceProbe: ServiceProcessProbe = ServiceProcessProbe()) {
         self.provider = provider
@@ -140,6 +145,8 @@ final class AgentActivityReader {
         self.sessionStatusRoot = sessionStatusRoot
         self.claudeProfilesRoot = claudeProfilesRoot
         self.claudeWorkRoot = claudeWorkRoot
+        self.discoveredRoots = discoveredRoots
+        self.discoveredStatusRoots = discoveredStatusRoots
         self.collectionStartedAt = collectionStartedAt
         self.childProcesses = childProcesses
         self.hasOpenFile = hasOpenFile
@@ -209,8 +216,8 @@ final class AgentActivityReader {
     }
 
     /// Confirms a candidate is the command itself when possible; otherwise the start-time match stands.
-    /// A Claude background command holds its output file open. A Codex command has no such mark the app can read:
-    /// macOS hides other processes' environments (where Codex puts `CODEX_THREAD_ID`) and its output is a terminal.
+    /// A Claude background command holds its output file open. A Codex command's output is a terminal, so it has no
+    /// such file; its `CODEX_THREAD_ID` environment value is not read here (`AgentHomes` reads only the home variables).
     private func isCommandProcess(_ child: ChildProcess, of url: URL, command: BackgroundCommand) -> Bool {
         guard let path = command.outputPath, let isOpen = hasOpenFile(path, child.pid) else { return true }
         return isOpen
@@ -230,8 +237,11 @@ final class AgentActivityReader {
                 retainedNames.insert(url.deletingPathExtension().lastPathComponent)
             }
         }
-        for root in roots + workTranscriptRoots() {
-            Self.visitTranscripts(in: root.followingRootLink, since: cutoff, orNamed: retainedNames) { url, recent in
+        // A hardlinked or linked copy of a transcript (Orca mirrors `~/.codex/sessions`) is read once.
+        var identities = Set<FileIdentity>()
+        for root in uniqueFolders(roots + discoveredRoots()) + workTranscriptRoots() {
+            Self.visitTranscripts(in: root.followingRootLink, since: cutoff, orNamed: retainedNames) { url, recent, identity in
+                guard identities.insert(identity).inserted else { return }
                 if recent || names.contains(url.deletingPathExtension().lastPathComponent)
                     || (provider == .codex && files[url]?.turns.isEmpty == false) {
                     urls.append(url)
@@ -243,7 +253,7 @@ final class AgentActivityReader {
 
     /// A physical walk returns the type, timestamp and Finder hidden flag together. Never follow nested symlinks.
     private static func visitTranscripts(in root: URL, since cutoff: Date, orNamed names: Set<String>,
-                                         visit: (URL, Bool) -> Void) {
+                                         visit: (URL, Bool, FileIdentity) -> Void) {
         root.withUnsafeFileSystemRepresentation { path in
             guard let path else { return }
             var paths = [UnsafeMutablePointer(mutating: path), nil]
@@ -266,7 +276,8 @@ final class AgentActivityReader {
                 let filename = String(cString: name)
                 guard filename.hasSuffix(".jsonl"), filename.utf8.count > 6,
                       recent || names.contains(String(filename.dropLast(6))) else { continue }
-                visit(URL(fileURLWithFileSystemRepresentation: node.fts_path, isDirectory: false, relativeTo: nil), recent)
+                visit(URL(fileURLWithFileSystemRepresentation: node.fts_path, isDirectory: false, relativeTo: nil), recent,
+                      FileIdentity(device: UInt64(bitPattern: Int64(info.pointee.st_dev)), inode: info.pointee.st_ino))
             }
         }
     }
@@ -291,7 +302,7 @@ final class AgentActivityReader {
     /// prompt, a question or another dialog). The transcript shows such a wait only as a running tool call.
     private func readSessionStatuses() -> (waiting: Set<String>, pids: [String: Int]) {
         let profileRoots = claudeProfilesRoot.map { Self.directories(in: $0).map { $0.appending(path: "home/sessions") } } ?? []
-        let files = ([sessionStatusRoot].compactMap { $0 } + profileRoots).flatMap {
+        let files = uniqueFolders([sessionStatusRoot].compactMap { $0 } + profileRoots + discoveredStatusRoots()).flatMap {
             (try? FileManager.default.contentsOfDirectory(at: $0,
                 includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey])) ?? []
         }
