@@ -176,9 +176,11 @@ extension TrainerGame {
         switch location {
         case .party(let index):
             guard partyCanLose(index) else { return .lastHealthy }
+            keepExpShare(of: pet)
             pokemon.remove(at: index)
             reassignActiveIfNeeded()
         case .box(let box, let slot):
+            keepExpShare(of: pet)
             storage.boxes[box].slots[slot] = nil
             storage.clearRest(for: pet.id)
         }

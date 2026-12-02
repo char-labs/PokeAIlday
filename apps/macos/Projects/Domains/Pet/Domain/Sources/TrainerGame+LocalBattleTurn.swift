@@ -139,14 +139,22 @@ extension TrainerGame {
         guard let dex = battle.wild.serverStats?.dexNumber ?? KantoSpecies.species(named: battle.wild.name)?.dexNumber else { return }
         // Gauge trainers give the wild 1.25× (user decision 2026-12-04); Gym Leaders, Green and Red keep HGSS's 1.5×.
         let isTrainer = battle.gym.map { LocalTrainerClass.with(gymID: $0.gymId) == nil } ?? false
-        let amount = BattleExperiencePolicy.share(defeatedDex: dex, level: battle.wild.progression.profile.level, isTrainer: isTrainer,
-            participants: participants.count, captureHP: captured ? (battle.wild.hp, battle.wild.maxHP) : nil)
+        // Exp. Share (`battle_command.c:1231-1265, 6040-6070`): living holders split the other half.
+        let holders = pokemon.indices.filter { pokemon[$0].hp > 0 && pokemon[$0].heldItem == InventoryItem.expShare.heldID }
+        func share(_ count: Int) -> Int {
+            count == 0 ? 0 : BattleExperiencePolicy.share(defeatedDex: dex, level: battle.wild.progression.profile.level,
+                isTrainer: isTrainer, participants: count, captureHP: captured ? (battle.wild.hp, battle.wild.maxHP) : nil,
+                halved: !holders.isEmpty)
+        }
+        let battlerShare = share(participants.count), holderShare = share(holders.count)
+        let recipients = pokemon.indices.filter { participants.contains($0) || holders.contains($0) }
         // HGSS gives base points only for a knockout (`BattleScript_CalcEffortValues` in the faint EXP flow), not a capture.
         if !captured, let yield = BattleExperienceCatalog.species(dex: dex)?.effortYield {
-            for index in participants { pokemon[index].gainEffort(yield) }
+            for index in recipients { pokemon[index].gainEffort(yield) }
         }
-        guard amount > 0 else { return }
-        for index in participants {
+        for index in recipients {
+            let amount = (participants.contains(index) ? battlerShare : 0) + (holders.contains(index) ? holderShare : 0)
+            guard amount > 0 else { continue }
             var initialRecipient = pokemon[index]
             initialRecipient.restoreTemporaryBattleForm()
             guard let award = pokemon[index].grantBattleExperience(amount: amount), let displayedActive = self.active else { continue }
@@ -481,6 +489,7 @@ extension TrainerGame {
                             gymID: gym.gymId, trainerAppearance: appearance))
                     }
                 }
+                let hadExpShare = hasReceivedExpShare
                 if let badge = gym.badge, applyGymBattleResult(.init(badge: badge, outcome: .victory, resolvedAt: now)) {
                     recoverLocalBattleParty(current)
                     let prize = LocalGymPrizePolicy.amount(for: badge)
@@ -499,6 +508,9 @@ extension TrainerGame {
                             message += "\n" + L10n.t("관장들이 한층 강해진 포켓몬으로 재대결을 기다린다는 소문이 들린다…")
                             message += "\n" + L10n.t("어딘가에 무시무시하게 강한 트레이너가 나타났다는 소문이 들린다…")
                         }
+                    }
+                    if !hadExpShare, hasReceivedExpShare {
+                        message += "\n" + L10n.t("{item|을/를} 손에 넣었다!", ["item": InventoryItem.expShare.displayName])
                     }
                     if badge == .rainbow, let notice = takeEvolutionStoneNotice() {
                         message += "\n" + notice

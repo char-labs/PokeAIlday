@@ -126,7 +126,7 @@ def generate(root):
              "hp-up protein iron calcium zinc carbos focus-sash focus-band choice-band choice-scarf scope-lens "
              "muscle-band bright-powder white-herb power-herb toxic-orb flame-orb leftovers life-orb choice-specs "
              "expert-belt quick-claw shell-bell wise-glasses mental-herb cheri-berry chesto-berry pecha-berry "
-             "rawst-berry aspear-berry leppa-berry oran-berry lum-berry sitrus-berry").split()
+             "rawst-berry aspear-berry leppa-berry oran-berry lum-berry sitrus-berry exp-share").split()
     for index, name in enumerate(items):
         art = item(name, index)
         write(root, f"{mac}ItemSprites/item-{name}.png", art.png())

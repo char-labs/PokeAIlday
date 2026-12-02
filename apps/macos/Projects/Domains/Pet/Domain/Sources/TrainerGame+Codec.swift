@@ -12,7 +12,7 @@ extension TrainerGame {
         case analyticsProfile, analyticsMilestones, starterPokemonID, encounterDesktopUnits, dailyTokenGrowth, tokenGrowthWindows
         case storage
         case nicknameOfferID
-        case hasAnnouncedEvolutionStones
+        case hasAnnouncedEvolutionStones, hasReceivedExpShare
         case metSpecialTrainers, defeatedSpecialTrainers
         case trainer, adventureStartedAt
         case unsettledTrade, recentTradeIDs, blockedTraders
@@ -58,6 +58,9 @@ extension TrainerGame {
         metSpecialTrainers = try values.decodeIfPresent([String].self, forKey: .metSpecialTrainers) ?? []
         defeatedSpecialTrainers = try values.decodeIfPresent([String].self, forKey: .defeatedSpecialTrainers) ?? []
         earnedGymBadges = try values.decodeIfPresent([EarnedGymBadge].self, forKey: .earnedGymBadges) ?? []
+        hasReceivedExpShare = try values.decodeIfPresent(Bool.self, forKey: .hasReceivedExpShare) ?? false
+        // Saves that beat Lt. Surge before Exp. Share existed get theirs once, on the first load.
+        if gymBadgeTier >= 3 { receiveExpShare() }
         gymProgress = try values.decodeIfPresent(GymProgress.self, forKey: .gymProgress)
         caughtSpecies = try values.decodeIfPresent([Int].self, forKey: .caughtSpecies) ?? []
         legendaryEncounterCount = try values.decodeIfPresent(Int.self, forKey: .legendaryEncounterCount) ?? 0
@@ -132,6 +135,7 @@ extension TrainerGame {
         try values.encode(money, forKey: .money)
         try values.encode(inventory, forKey: .inventory)
         if hasAnnouncedEvolutionStones { try values.encode(true, forKey: .hasAnnouncedEvolutionStones) }
+        if hasReceivedExpShare { try values.encode(true, forKey: .hasReceivedExpShare) }
         if !metSpecialTrainers.isEmpty { try values.encode(metSpecialTrainers, forKey: .metSpecialTrainers) }
         if !defeatedSpecialTrainers.isEmpty { try values.encode(defeatedSpecialTrainers, forKey: .defeatedSpecialTrainers) }
         try values.encode(earnedGymBadges, forKey: .earnedGymBadges)

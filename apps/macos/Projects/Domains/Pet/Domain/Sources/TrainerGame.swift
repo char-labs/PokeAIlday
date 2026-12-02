@@ -46,6 +46,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     }
     public internal(set) var inventory = Inventory(stacks: [.pokeBall: 5, .potion: 2, .ether: 1])
     var hasAnnouncedEvolutionStones = false
+    /// Set when the one Exp. Share of a save is given (spec 2026-12-02-exp-share), even if it is later tossed.
+    public internal(set) var hasReceivedExpShare = false
     /// Raw values of the special trainers the player has started a battle with, and has beaten.
     public internal(set) var metSpecialTrainers: [String] = []
     public internal(set) var defeatedSpecialTrainers: [String] = []
@@ -347,6 +349,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             guard pokemon.count == maximumPokemonCount,
                   let index = pokemon.firstIndex(where: { $0.id == id }) else { return }
             let released = pokemon.remove(at: index)
+            keepExpShare(of: released)
             pokemon.append(pending)
             if activeID == released.id { activeID = pending.id }
             pendingCapturedPokemon = nil
@@ -358,6 +361,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         guard pokemon.count > maximumPokemonCount,
               let index = pokemon.firstIndex(where: { $0.id == id }) else { return }
         let released = pokemon.remove(at: index)
+        keepExpShare(of: released)
         if activeID == released.id { activeID = pokemon.first?.id }
         message = L10n.t("{pokemon|을/를} 놓아주었다.", ["pokemon": PokemonDisplayName.name(of: released)])
     }

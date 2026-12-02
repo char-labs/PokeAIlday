@@ -50,6 +50,7 @@ extension InventoryItem {
         case .calcium: return L10n.t("포켓몬 1마리의 특수공격 기초 포인트를 올리는 영양 드링크.")
         case .zinc: return L10n.t("포켓몬 1마리의 특수방어 기초 포인트를 올리는 영양 드링크.")
         case .carbos: return L10n.t("포켓몬 1마리의 스피드 기초 포인트를 올리는 영양 드링크.")
+        case .expShare: return L10n.t("지니게 하는 도구. 배틀에 나가지 않아도 경험치를 나눠 받는다.")
         case .focusSash: return L10n.t("지니게 하는 도구. HP가 가득할 때 기절할 공격을 받아도 1번은 HP 1로 버틴다.")
         case .focusBand: return L10n.t("지니게 하는 도구. 기절할 공격을 받아도 가끔 HP 1로 버틴다.")
         case .choiceBand: return L10n.t("지니게 하는 도구. 공격이 오르지만 같은 기술밖에 쓸 수 없다.")

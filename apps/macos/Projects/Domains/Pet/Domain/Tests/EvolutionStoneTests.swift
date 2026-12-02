@@ -48,6 +48,7 @@ struct EvolutionStoneTests {
         let purchasedWhileLocked = game.purchase(.waterStone)
         #expect(!purchasedWhileLocked)
         game.earnedGymBadges = GymBadge.allCases.prefix(4).map { .init(badge: $0, earnedAt: Date()) }
+        game.hasReceivedExpShare = true // Lt. Surge is beaten, so the save has had its Exp. Share.
         #expect(visibleStones(game) == stones)
         #expect(game.purchasableQuantity(of: .waterStone) == 1)
         try #require(game.withdraw(box: 2, slot: 0) == nil)

@@ -2,18 +2,20 @@
 /// conversion into the product's existing100-point level and token policy.
 public enum BattleExperiencePolicy {
     /// Lv.100 participants remain in the divisor. The caller skips their award.
+    /// `halved`: an Exp. Share is held, so this group shares half the pool (`battle_command.c:1249-1258`).
     public static func share(defeatedDex: Int, level: Int, isTrainer: Bool, participants: Int,
-                             captureHP: (current: Int, maximum: Int)? = nil) -> Int {
+                             captureHP: (current: Int, maximum: Int)? = nil, halved: Bool = false) -> Int {
         guard (1...100).contains(level), participants > 0,
               let species = BattleExperienceCatalog.species(dex:defeatedDex) else { return 0 }
-        let total = species.baseExperienceYield * level / 7
+        let divisor = halved ? 2 : 1
+        let total = species.baseExperienceYield * level / 7 / (isTrainer ? divisor : 1)
         if isTrainer {
             // HGSS truncates the share before applying the trainer multiplier.
             let share = max(1, total / participants)
             return share * 150 / 100
         }
         // Truncate the boosted pool, then round each share (65 / 2 → 33 each).
-        let wildTotal = total * 125 / 100
+        let wildTotal = total * 125 / 100 / divisor
         if let hp = captureHP {
             guard hp.current > 0, hp.current < hp.maximum else { return 0 }
             // Use the exact HP counts and round only the final participant share.

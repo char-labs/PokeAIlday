@@ -57,6 +57,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
     case ppUp
     case fireStone, waterStone, thunderStone, leafStone, moonStone
     case heartScale
+    case expShare
     case hpUp, protein, iron, calcium, zinc, carbos
     case focusSash, focusBand, choiceBand, choiceScarf, scopeLens, muscleBand, brightPowder, whiteHerb, powerHerb,
          toxicOrb, flameOrb, leftovers, lifeOrb, choiceSpecs, expertBelt, quickClaw, shellBell, wiseGlasses, mentalHerb
@@ -73,7 +74,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .potion, .superPotion, .hyperPotion, .maxPotion, .freshWater, .sodaPop, .lemonade,
              .antidote, .burnHeal, .iceHeal, .awakening, .paralyzeHeal, .fullHeal, .revive, .revivalHerb: .medicine
         case .ether, .maxEther, .ppUp: .pp
-        case .fireStone, .waterStone, .thunderStone, .leafStone, .moonStone, .heartScale: .items
+        case .fireStone, .waterStone, .thunderStone, .leafStone, .moonStone, .heartScale, .expShare: .items
         case .hpUp, .protein, .iron, .calcium, .zinc, .carbos: .vitamins
         case .focusSash, .focusBand, .choiceBand, .choiceScarf, .scopeLens, .muscleBand, .brightPowder, .whiteHerb,
              .powerHerb, .toxicOrb, .flameOrb, .leftovers, .lifeOrb, .choiceSpecs, .expertBelt, .quickClaw, .shellBell,
