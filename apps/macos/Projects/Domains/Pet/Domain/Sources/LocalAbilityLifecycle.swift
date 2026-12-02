@@ -5,29 +5,70 @@ enum LocalAbilityLifecycle {
         LocalAbilityEffects.copiedAbility(pokemon,conditions:conditions)?.identifier
     }
 
-    static func entry(_ user: GamePokemon, target: GamePokemon, own: inout [String: Int], otherStages: inout [String: Int], ownStages: inout [String: Int], logs: inout [String]) {
-        guard own["ability-entered"] == nil else { return }
-        own["ability-entered"] = 1
-        var ability = user.ability?.identifier
-        if ability == "trace", let other = target.ability, other.identifier != "trace" {
-            own["traced-ability"] = other.abilityId; ability = other.identifier
-            logs.append(L10n.t("{pokemon|은/는} {target}의 {other|을/를} 트레이스했다!", ["pokemon": PokemonDisplayName.name(of: user), "target": PokemonDisplayName.name(of: target), "other": other.localizedName]))
+    /// TryAbilityOnEntry (overlay_12_0224E4FC.c): each kind of entry ability resolves for every battler that just
+    /// entered, faster first, before the next kind: Trace, Intimidate, Download, Forewarn, Mold Breaker, Pressure.
+    /// (Weather abilities, Anticipation, Frisk and Slow Start belong to no Kanto species; Cloud Nine has no message.)
+    /// Intimidate and Download go through UpdateStatStage (subscript_0012): the stat animation, then the message, or
+    /// the blocked message when an ability prevents the drop or the stage is already at its limit.
+    static func entries(player: GamePokemon, opponent: GamePokemon, playerFirst: Bool,
+                        playerConditions: inout [String: Int], opponentConditions: inout [String: Int],
+                        playerStages: inout [String: Int], opponentStages: inout [String: Int],
+                        logs: inout [String], statChanges: inout [Int: LocalBattleStatChange]) {
+        var entering: [Bool] = []
+        for isPlayer in playerFirst ? [true, false] : [false, true] {
+            if isPlayer, playerConditions["ability-entered"] == nil { playerConditions["ability-entered"] = 1; entering.append(true) }
+            if !isPlayer, opponentConditions["ability-entered"] == nil { opponentConditions["ability-entered"] = 1; entering.append(false) }
         }
-        if ability == "intimidate", !LocalAbilityEffects.preventsDrop("attack", ability: target.ability?.identifier) {
-            otherStages["attack"] = max(-6, otherStages["attack", default: 0] - 1)
-            logs.append(L10n.t("{pokemon}의 위협으로\n{target}의 공격이 떨어졌다!", ["pokemon": PokemonDisplayName.name(of: user), "target": PokemonDisplayName.name(of: target)]))
+        guard !entering.isEmpty else { return }
+        func pokemon(_ isPlayer: Bool) -> GamePokemon { isPlayer ? player : opponent }
+        func name(_ isPlayer: Bool) -> String { PokemonDisplayName.name(of: pokemon(isPlayer)) }
+        func ability(_ isPlayer: Bool) -> String? {
+            let traced = (isPlayer ? playerConditions : opponentConditions)["traced-ability"] != nil
+            return (traced ? pokemon(!isPlayer) : pokemon(isPlayer)).ability?.identifier
         }
-        if ability == "download" {
-            let values = target.serverStats?.values ?? [10, 10, 10, 10, 10, 10]
+        func stage(_ isPlayer: Bool, _ stat: String) -> Int { (isPlayer ? playerStages : opponentStages)[stat, default: 0] }
+        func change(_ isPlayer: Bool, _ stat: String, by amount: Int, message: String) {
+            let before = stage(isPlayer, stat), after = min(6, max(-6, before + amount))
+            if isPlayer { playerStages[stat] = after } else { opponentStages[stat] = after }
+            statChanges[logs.count] = .init(isPlayer: isPlayer, stat: stat, amount: after - before)
+            logs.append(message)
+        }
+        for side in entering where pokemon(side).ability?.identifier == "trace" {
+            guard let other = pokemon(!side).ability, other.identifier != "trace" else { continue }
+            if side { playerConditions["traced-ability"] = other.abilityId } else { opponentConditions["traced-ability"] = other.abilityId }
+            logs.append(L10n.t("{pokemon|은/는} {target}의 {other|을/를} 트레이스했다!", ["pokemon": name(side), "target": name(!side), "other": other.localizedName]))
+        }
+        for side in entering where ability(side) == "intimidate" && pokemon(!side).hp > 0 {
+            let target = !side, targetAbility = ability(target)
+            if LocalAbilityEffects.preventsDrop("attack", ability: targetAbility) {
+                logs.append(L10n.t("{name}의 {ability} 때문에\n능력이 떨어지지 않는다!", ["name": name(target), "ability": LocalStatusEffect.abilityName(targetAbility ?? "")]))
+            } else if stage(target, "attack") <= -6 {
+                logs.append(L10n.t("{pokemon}의 {stat|이/가} 더 이상 떨어지지 않는다!", ["pokemon": name(target), "stat": LocalBattleStatChange.name("attack")]))
+            } else {
+                change(target, "attack", by: -1, message: L10n.t("{pokemon}의 위협으로\n{target}의 공격이 떨어졌다!", ["pokemon": name(side), "target": name(target)]))
+            }
+        }
+        for side in entering where ability(side) == "download" {
+            let values = pokemon(!side).serverStats?.values ?? [10, 10, 10, 10, 10, 10]
             func factor(_ stage: Int) -> Double { stage >= 0 ? Double(2 + stage) / 2 : 2 / Double(2 - stage) }
-            let defense = Double(values[2]) * factor(otherStages["defense", default: 0])
-            let specialDefense = Double(values[4]) * factor(otherStages["special-defense", default: 0])
+            let defense = Double(values[2]) * factor(stage(!side, "defense"))
+            let specialDefense = Double(values[4]) * factor(stage(!side, "special-defense"))
             let stat = defense < specialDefense ? "attack" : "special-attack"
-            ownStages[stat] = min(6, ownStages[stat, default: 0] + 1)
-            logs.append(L10n.t("다운로드로 능력이 올라갔다!"))
+            if stage(side, stat) >= 6 {
+                logs.append(L10n.t("{pokemon}의 {stat|이/가} 더 이상 올라가지 않는다!", ["pokemon": name(side), "stat": LocalBattleStatChange.name(stat)]))
+            } else {
+                change(side, stat, by: 1, message: L10n.t("다운로드로 능력이 올라갔다!"))
+            }
         }
-        if ability == "forewarn", let move = target.moves.max(by: { forewarnPower($0) < forewarnPower($1) }) {
-            logs.append(L10n.t("{pokemon}의 예지몽으로\n{move|을/를} 알아냈다!", ["pokemon": PokemonDisplayName.name(of: user), "move": MoveDisplayName.name(for: move)]))
+        for side in entering where ability(side) == "forewarn" {
+            guard let move = pokemon(!side).moves.max(by: { forewarnPower($0) < forewarnPower($1) }) else { continue }
+            logs.append(L10n.t("{pokemon}의 예지몽으로\n{move|을/를} 알아냈다!", ["pokemon": name(side), "move": MoveDisplayName.name(for: move)]))
+        }
+        for side in entering where ability(side) == "mold-breaker" { // subscript_0177, msg_0197_01087
+            logs.append(L10n.t("{pokemon|은/는} 틀깨기다!", ["pokemon": name(side)]))
+        }
+        for side in entering where ability(side) == "pressure" { // subscript_0285, msg_0197_01238
+            logs.append(L10n.t("{pokemon|은/는} 프레셔를 발산하고 있다!", ["pokemon": name(side)]))
         }
     }
 

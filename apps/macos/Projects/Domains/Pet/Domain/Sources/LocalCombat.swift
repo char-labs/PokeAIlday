@@ -18,14 +18,20 @@ enum LocalCombat {
         guard player.hp > 0, battle.wild.hp > 0 else { return }
         var own = battle.playerConditions ?? [:], other = battle.opponentConditions ?? [:]
         var ownStages = battle.playerStages ?? [:], otherStages = battle.opponentStages ?? [:]
-        var logs: [String] = []
-        LocalAbilityLifecycle.entry(player, target: battle.wild, own: &own, otherStages: &otherStages, ownStages: &ownStages, logs: &logs)
-        LocalAbilityLifecycle.entry(battle.wild, target: player, own: &other, otherStages: &ownStages, ownStages: &otherStages, logs: &logs)
+        var logs: [String] = [], statChanges: [Int: LocalBattleStatChange] = [:]
+        LocalAbilityLifecycle.entries(player: player, opponent: battle.wild, playerFirst: entersFirst(player, battle.wild, ownStages, otherStages),
+            playerConditions: &own, opponentConditions: &other, playerStages: &ownStages, opponentStages: &otherStages, logs: &logs, statChanges: &statChanges)
         battle.playerConditions = own; battle.opponentConditions = other
         battle.playerStages = ownStages; battle.opponentStages = otherStages
         for (index, line) in logs.enumerated() {
-            onStep(.init(player: player, opponent: battle.wild, message: line, gymID: battle.gym?.gymId, startsBattle: startsBattle && index == 0))
+            onStep(.init(player: player, opponent: battle.wild, message: line, gymID: battle.gym?.gymId, statChange: statChanges[index],
+                         startsBattle: startsBattle && index == 0))
         }
+    }
+
+    /// Entry abilities resolve in speed order (TryAbilityOnEntry walks ctx->turnOrder); a tie goes to the player.
+    private static func entersFirst(_ player: GamePokemon, _ opponent: GamePokemon, _ playerStages: [String: Int], _ opponentStages: [String: Int]) -> Bool {
+        speed(player, stages: playerStages, conditions: [:], weather: nil) >= speed(opponent, stages: opponentStages, conditions: [:], weather: nil)
     }
 
     static func turn(player: inout GamePokemon, battle: inout BattleState, slot: Int?, onStep: (LocalBattleStep) -> Void = { _ in }) {
@@ -34,9 +40,10 @@ enum LocalCombat {
         var weather = battle.weather
         var playerConditions = battle.playerConditions ?? [:], opponentConditions = battle.opponentConditions ?? [:]
         var entryPlayerStages = battle.playerStages ?? [:], entryOpponentStages = battle.opponentStages ?? [:]
-        var entryLogs: [String] = []
-        LocalAbilityLifecycle.entry(player, target: opponent, own: &playerConditions, otherStages: &entryOpponentStages, ownStages: &entryPlayerStages, logs: &entryLogs)
-        LocalAbilityLifecycle.entry(opponent, target: player, own: &opponentConditions, otherStages: &entryPlayerStages, ownStages: &entryOpponentStages, logs: &entryLogs)
+        var entryLogs: [String] = [], entryStatChanges: [Int: LocalBattleStatChange] = [:]
+        LocalAbilityLifecycle.entries(player: player, opponent: opponent, playerFirst: entersFirst(player, opponent, entryPlayerStages, entryOpponentStages),
+            playerConditions: &playerConditions, opponentConditions: &opponentConditions, playerStages: &entryPlayerStages, opponentStages: &entryOpponentStages,
+            logs: &entryLogs, statChanges: &entryStatChanges)
         let originalPlayerAbility = player.ability, originalOpponentAbility = opponent.ability
         player.ability = LocalAbilityEffects.copiedAbility(player, conditions: playerConditions)
         opponent.ability = LocalAbilityEffects.copiedAbility(opponent, conditions: opponentConditions)
@@ -66,7 +73,7 @@ enum LocalCombat {
         playerConditions["planned-slot"] = playerSlot
         opponentConditions["planned-slot"] = opponentSlot
         var logs: [String] = entryLogs
-        for message in entryLogs { onStep(.init(player: player, opponent: opponent, message: message, gymID: battle.gym?.gymId)) }
+        for (index, message) in entryLogs.enumerated() { onStep(.init(player: player, opponent: opponent, message: message, gymID: battle.gym?.gymId, statChange: entryStatChanges[index])) }
         let sides = playerFirst ? [true, false] : [false, true]
         for playerActs in sides {
             guard player.hp > 0 && opponent.hp > 0 else { break }
@@ -166,9 +173,10 @@ enum LocalCombat {
         var playerConditions = battle.playerConditions ?? [:], opponentConditions = battle.opponentConditions ?? [:]
         let performsAction = requestedAction && (!continuingTurn || (actingPlayer ? playerConditions : opponentConditions)["acted"] != 1)
         var entryPlayerStages = battle.playerStages ?? [:], entryOpponentStages = battle.opponentStages ?? [:]
-        var entryLogs: [String] = []
-        LocalAbilityLifecycle.entry(player, target: opponent, own: &playerConditions, otherStages: &entryOpponentStages, ownStages: &entryPlayerStages, logs: &entryLogs)
-        LocalAbilityLifecycle.entry(opponent, target: player, own: &opponentConditions, otherStages: &entryPlayerStages, ownStages: &entryOpponentStages, logs: &entryLogs)
+        var entryLogs: [String] = [], entryStatChanges: [Int: LocalBattleStatChange] = [:]
+        LocalAbilityLifecycle.entries(player: player, opponent: opponent, playerFirst: entersFirst(player, opponent, entryPlayerStages, entryOpponentStages),
+            playerConditions: &playerConditions, opponentConditions: &opponentConditions, playerStages: &entryPlayerStages, opponentStages: &entryOpponentStages,
+            logs: &entryLogs, statChanges: &entryStatChanges)
         let originalPlayerAbility = player.ability, originalOpponentAbility = opponent.ability
         player.ability = LocalAbilityEffects.copiedAbility(player, conditions: playerConditions)
         opponent.ability = LocalAbilityEffects.copiedAbility(opponent, conditions: opponentConditions)
@@ -201,7 +209,7 @@ enum LocalCombat {
         }
         var logs: [String] = entryLogs
         if !performsAction {
-            for message in entryLogs { onStep(.init(player: player, opponent: opponent, message: message, gymID: battle.gym?.gymId)) }
+            for (index, message) in entryLogs.enumerated() { onStep(.init(player: player, opponent: opponent, message: message, gymID: battle.gym?.gymId, statChange: entryStatChanges[index])) }
         }
         let initialPlayerHP = player.hp, initialOpponentHP = opponent.hp
         let initialPlayerStatus = player.status, initialOpponentStatus = opponent.status
@@ -399,6 +407,10 @@ enum LocalCombat {
             let before = (player: player.hp, opponent: opponent.hp)
             if playerSide { LocalMoveEffects.residual(&player, recipient: &opponent, conditions: &playerConditions, logs: &logs) { pages.append($0) } }
             else { LocalMoveEffects.residual(&opponent, recipient: &player, conditions: &opponentConditions, logs: &logs) { pages.append($0) } }
+            // UMC_STATE_RAMPAGE follows the binding damage and precedes the Disable/Encore countdowns.
+            let fatigued = playerSide ? LocalAdvancedDamageEffects.endRampage(player, conditions: &playerConditions, random: &random, logs: &logs)
+                : LocalAdvancedDamageEffects.endRampage(opponent, conditions: &opponentConditions, random: &random, logs: &logs)
+            let fatigueLine = fatigued ? logs.count - 1 : nil
             if playerSide {
                 LocalAdvancedControlEffects.endTurn(&player,conditions:&playerConditions,random:&random,logs:&logs,weather:activeWeather,uproar:uproar) { pages.append($0) }
                 LocalAdvancedSupportEffects.endTurn(&playerConditions)
@@ -407,10 +419,6 @@ enum LocalCombat {
                 LocalAdvancedSupportEffects.endTurn(&opponentConditions)
             }
             // Every page shows the HPs around its own effect; the residual ones also play their original animation.
-            // UMC_STATE_RAMPAGE follows the binding damage and precedes the Disable/Encore countdowns.
-            let fatigued = playerSide ? LocalAdvancedDamageEffects.endRampage(player, conditions: &playerConditions, random: &random, logs: &logs)
-                : LocalAdvancedDamageEffects.endRampage(opponent, conditions: &opponentConditions, random: &random, logs: &logs)
-            let fatigueLine = fatigued ? logs.count - 1 : nil
             var shown = (pet: playerSide ? before.player : before.opponent, recipient: playerSide ? before.opponent : before.player)
             for (offset, message) in logs.dropFirst(start).enumerated() {
                 let index = start + offset
@@ -445,6 +453,7 @@ enum LocalCombat {
         var announcedTargetChanges: [String: Int] = [:]
         var executedMove: GameMove?
         var successfulHit = false
+        var noEffect = false
         var forwarded = false
         var attemptedMoveIndex: Int?
         var moveAnimationAllowed = false
@@ -453,7 +462,6 @@ enum LocalCombat {
         defer {
             if let change = LocalHeldItems.afterMove(&user, conditions: ownConditions, damageDealt: dealtDamage,
                                                      damaging: executedMove.map { $0.damageClass != "status" } ?? false, logs: &logs) {
-        var noEffect = false
                 onHPChange(logs.count - 1, .init(isPlayer: playerActs, before: change.before, after: change.after))
             }
             let targetHP = target.hp, userHP = user.hp

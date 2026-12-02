@@ -83,6 +83,47 @@ struct LocalEntryTimingTests {
         #expect(!pages.contains { $0.message.contains("위협") })
     }
 
+    private func wildStart(_ player: GamePokemon, _ foe: GamePokemon) throws -> (TrainerGame, [LocalBattleStep]) {
+        var trainer = try game([player])
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(trainer)) as? [String: Any])
+        json["pendingEncounter"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(WildEncounter(pokemon: foe, createdAt: Date())))
+        trainer = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+        var pages: [LocalBattleStep] = []
+        trainer.performLocalCommand(.startBattle, seed: 123) { pages.append($0) }
+        return (trainer, pages)
+    }
+
+    /// UpdateStatStage (subscript_0012) plays the stat-down animation on the target before the Intimidate line.
+    @Test func intimidatePlaysTheStatDropOnItsTarget() throws {
+        let (_, pages) = try wildStart(try pet("Bulbasaur"), try pet("Gyarados", ability: "intimidate"))
+        #expect(pages.first?.statChange == LocalBattleStatChange(isPlayer: true, stat: "attack", amount: -1))
+    }
+
+    /// TryAbilityOnEntry resolves one kind of ability for every battler, faster first, before the next kind:
+    /// a slow Porygon traces Intimidate first, then the faster Tauros intimidates, then Porygon does.
+    @Test func entryAbilitiesResolveByKindThenSpeed() throws {
+        let (trainer, pages) = try wildStart(try pet("Porygon", ability: "trace"), try pet("Tauros", ability: "intimidate"))
+        let lines = pages.map(\.message)
+        #expect(lines.count == 3)
+        #expect(lines.first?.contains("트레이스") == true)
+        #expect(pages.dropFirst().first?.statChange?.isPlayer == true)
+        #expect(pages.last?.statChange?.isPlayer == false)
+        #expect(trainer.battle?.playerStages?["attack"] == -1 && trainer.battle?.opponentStages?["attack"] == -1)
+    }
+
+    /// Hyper Cutter blocks Intimidate through the failed UpdateStatStage branch: a message and no animation.
+    @Test func hyperCutterBlocksIntimidateWithAMessage() throws {
+        let (trainer, pages) = try wildStart(try pet("Krabby", ability: "hyper-cutter"), try pet("Gyarados", ability: "intimidate"))
+        #expect(pages.count == 1 && pages.first?.statChange == nil && pages.first?.message.contains("떨어지지 않는다") == true)
+        #expect(trainer.battle?.playerStages?["attack"] ?? 0 == 0)
+    }
+
+    /// Mold Breaker (subscript_0177) and Pressure (subscript_0285) announce themselves on entry.
+    @Test func moldBreakerAndPressureAnnounceThemselves() throws {
+        let (_, pages) = try wildStart(try pet("Pinsir", ability: "mold-breaker"), try pet("Zapdos", ability: "pressure"))
+        #expect(pages.map(\.message) == ["쁘사이저는 틀깨기다!", "썬더는 프레셔를 발산하고 있다!"])
+    }
+
     @Test func leavingAndReenteringCanIntimidateAgain() throws {
         let first = try pet("Gyarados", ability: "intimidate"), second = try pet("Bulbasaur"), foe = try pet("Rattata")
         var trainer = try game([first, second], opponent: foe)
