@@ -823,7 +823,12 @@ struct HGSSItemBrowser: View {
             .frame(height: slotHeight)
             .background {
                 HGSSFrame().fill(money == nil ? Color(white: 0.73) : HGSS.shopSlot)
-                    .overlay(alignment: .top) { Color.white.frame(height: HGSS.ds(18)) }
+                    .overlay {
+                        // White name row meeting the grey quantity row through a short fade: soft, but the edge still shows.
+                        LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.42),
+                                               .init(color: .white.opacity(0), location: 0.6)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
                     .clipShape(HGSSFrame())
             }
             .overlay { HGSSFrame().stroke(isSelected ? HGSS.selection : HGSS.ink, lineWidth: isSelected ? 4 : 2) }
