@@ -78,6 +78,8 @@ The Pokémon sprite import contains numbered Gen 1 sprite image files and matchi
 - `HGSSBattlePartyArtwork/restore-pp-background.png`: the battle party "Restore which move?" touch screen (screens 8 and 9
   composited) and `move-button-disabled.png` (an empty move slot, from button sheet 21), decoded from
   `files/pbr/b_plist_gra.narc` (char 22, palette 23) at original DS pixel size.
+- `HGSSBattlePartyArtwork/command-backdrop.png`: the battle lower-screen backdrop (`BATTLE_MENU_0`), `files/a/0/0/7`
+  char 28, palette 246, screen 43, the top 256×192 of the 256×256 map. It uses palette bank 0 only.
 - Source: pret/pokeheartgold pinned revision `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`; the layout follows pokeplatinum's
   decompiled `src/battle_sub_menus/battle_party*.c`, which ships a byte-identical NARC. `battle-party-artwork-manifest.json`
   records sizes and SHA-256 hashes. `python3 scripts/export-hgss-battle-party-artwork.py` reproduces the export.
@@ -121,6 +123,14 @@ Original Pokémon graphics belong to their respective rights holders.
 - Original movement75 (`EmoteExclamationMark`) routes through `MapObjectMovementCmd075_Step0` / `ov01_02200540` to `ov01_02200260`; the loader references model118, animation140 and texture17. The app uses the original raster at2×, including its original border/tail/alpha; it does not bundle the model, animation archive or audio.
 - Export: `scripts/export-hgss-field-exclamation.py` with an isolated ndspy4.2.0/Pillow tools environment. `MenuUIIcons/HGSSFieldExclamation.json` records archive/member/output hashes.
 - Sources: https://github.com/pret/pokeheartgold/blob/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd/asm/unk_02062108.s and https://github.com/pret/pokeheartgold/blob/e1d5a4606640e31c44d36714ad0b5cdd9c8763fd/asm/overlay_01_022001E4.s .
+
+## HGSS encounter field (2026-12-02)
+
+- `HGSSFieldArtwork/`: original textures from pinned pret/pokeheartgold `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`, drawn at 2× on the wild-encounter field (docs/specs/2026-12-02-wild-waiting-field-and-party.md). No texture is redrawn.
+- Route 29 map textures: `MAP_ROUTE_29` uses `areaDataBank` 2, and `files/a/0/4/2` member 2 names texture set 2 of `files/a/0/4/4`. From it: `hgss-field-ground` (`grass02`), `hgss-field-road` (`road01`), `hgss-field-flower-{0,1}` (`flower01`, `flower02`), `hgss-field-tall-grass-top` (`egrass`), `hgss-field-tall-grass` (`egrass_u`). Palettes are read from their start offset to the end of the palette block, because the textures share palette data.
+- Field effects, `files/a/1/0/3`: `hgss-field-grass-cover` (member 22 `ngrass_ani1.1`, the tall grass over a standing object's feet) and `hgss-field-grass-shake-{0,1,2}` (member 16 `e_kusaeff1.1…3`).
+- Walking Pokémon: `hgss-field-follower-<dex>.png` for the Kanto 151 from `files/data/mmodel/mmodel` (`MMODEL_FOLLOWER_MON_*` in `include/constants/mmodel.h`). Each sheet holds the two frames facing the camera (third and fourth by texture suffix), in row 0 with palette `tsure_poke0` and in row 1 with the shiny `tsure_poke1`. `-f` sheets are the `_F` female models (Venusaur, Pikachu).
+- Export: `scripts/export-hgss-encounter-field.py build/hgss-pret` (a checkout at the pinned commit) with an isolated ndspy 4.2.0/Pillow tools environment. `HGSSFieldArtwork/HGSSFieldArtwork.json` records the source and SHA-256 of every image.
 
 ## HeartGold confusion common animation (2026-11-09)
 

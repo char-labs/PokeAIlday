@@ -7,6 +7,9 @@ The restore-PP screen draws screen 8 on BG3 and screen 9 on BG2, the select-Pok√
 (move button 16x6 tiles: unpressed (0,51), pressing (16,51), pressed (0,57), disabled (16,57)).
 The sub-menu cursor is BattleCursor_LoadResources (src/battle/battle_cursor.c): NARC a/0/0/8 palette 80,
 char 250, cells 251 (four 16x16 corners centred on their anchor), animations 252.
+The command screen backdrop is BATTLE_MENU_0 (src/battle/battle_input.c sBattleMenuTemplates): NARC a/0/0/7
+char 28 (BattleInput_LoadDefaultResources), palette 246 (BattleInput_NewInit), screen 43 (sBottomScreenBgTilemapId[0]),
+the only layer shown while battle text plays. It uses palette bank 0 alone, so the terrain banks do not change it.
 """
 import hashlib
 import json
@@ -22,6 +25,7 @@ CACHE = ROOT / 'build/hgss-original-animations'
 OUT = ROOT / 'apps/macos/Projects/App/Resources/HGSSBattlePartyArtwork'
 SOURCE = 'files/pbr/b_plist_gra.narc'
 CURSOR = 'files/a/0/0/8'
+BACKDROP = 'files/a/0/0/7'
 
 
 def tilemap(data):
@@ -67,6 +71,10 @@ def main():
     buttons = raster(char, banks, tilemap(members[21]))
     images = {'restore-pp-background': background, 'select-pokemon-background': select,
               'move-button-disabled': buttons.crop((128, 456, 256, 504))}
+    backgrounds = fetch(BACKDROP, 'background-7.narc')
+    backdrop = raster(helper['character'](helper['decompress'](backgrounds[28])), helper['palette'](backgrounds[246]),
+                      tilemap(helper['decompress'](backgrounds[43])))
+    images['command-backdrop'] = backdrop.crop((0, 0, 256, 192))
     objects = fetch(CURSOR, 'type-icons-008.narc')
     mapping, cells = helper['cells'](objects[251])
     pixels, colors = helper['character'](objects[250]), helper['palette'](objects[80])
@@ -81,7 +89,7 @@ def main():
         image.save(target)
         exported.append(dict(name=name, size=list(image.size), sha256=hashlib.sha256(target.read_bytes()).hexdigest()))
     (OUT / 'battle-party-artwork-manifest.json').write_text(json.dumps(dict(
-        source=f'pret/pokeheartgold@{PIN} {SOURCE} (char 22, palette 23, screens 8+9 and 18+19, button sheet 21); {CURSOR} (cursor: palette 80, char 250, cells 251)',
+        source=f'pret/pokeheartgold@{PIN} {SOURCE} (char 22, palette 23, screens 8+9 and 18+19, button sheet 21); {CURSOR} (cursor: palette 80, char 250, cells 251); {BACKDROP} (command backdrop: char 28, palette 246, screen 43)',
         images=exported), indent=1) + '\n')
     for item in exported:
         print(item['name'], item['size'])
