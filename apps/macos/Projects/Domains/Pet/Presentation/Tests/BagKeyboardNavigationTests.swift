@@ -122,6 +122,17 @@ struct BagKeyboardNavigationTests {
         #expect(cursor.contains { abs(CGFloat($0) / (2 * scale) - 131) < 2 }, "cursor frame on USE")
     }
 
+    /// The longest bag description (Heart Scale, three lines) still fits the item menu's description window.
+    @Test func theItemMenuFitsALongDescription() throws {
+        let box = Box()
+        box.category = .items
+        let window = host(box, entries: [.init(item: .heartScale, detail: "×15", explanation: InventoryItem.heartScale.effectDescription,
+            actionTitle: "사용한다", canAct: true, canGive: true, heldQuantity: 15)], canGive: true)
+        defer { window.close() }
+        try press(36, in: window)
+        try save(window, "bag-item-menu-long-description.png")
+    }
+
     /// HGSS TRASH (`BagApp_ItemContextMenu_Trash`): → from USE reaches TRASH; the quantity box steps like the shop's
     /// (↑ +1), A asks "OK to throw away?", YES shows the result and the items leave when it is closed.
     @Test func trashChoosesACountAsksAndThrowsAway() throws {

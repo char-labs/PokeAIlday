@@ -343,15 +343,20 @@ struct HGSSItemBrowser: View {
 
     private var usesItemMenu: Bool { onGive != nil && selected != nil }
 
-    /// The HGSS item menu screen (`BAG_BG_LAYOUT_CONTEXT`, bag_graphics NSCR 45): the top screen's description band
-    /// and "{item} is selected." window, the chosen item's plate centred at DS (67, 53) and the item menu on rows
-    /// 128-191. The app has one screen, so the top-screen parts sit in the bottom screen's empty rows.
+    /// The HGSS item menu screen (`BAG_BG_LAYOUT_CONTEXT`, bag_graphics NSCR 45): the "{item} is selected." window
+    /// over the header, the chosen item's plate and the item menu on rows 128-191. The app has one screen, so the top
+    /// screen's item description sits in a framed window in the empty rows above the menu, and the plate
+    /// moves up from DS y 53 to 40 to make room.
     private func itemMenuScreen(_ entry: Entry) -> some View {
         let menu = itemMenu(entry)
         return ZStack(alignment: .topLeading) {
-            itemMenuBackdrop(entry)
-            messageWindow(activeNotice ?? L10n.t("{item|을/를} 어떻게 할까요?", ["item": entry.item.displayName]))
-                .offset(x: HGSS.ds(4), y: HGSS.ds(98))
+            itemMenuBackdrop(entry, plateTop: HGSS.ds(40))
+            descriptionBand(entry.explanation)
+                .offset(x: HGSS.ds(8), y: HGSS.ds(81))
+            // BAG_APP_WINDOW_MAIN_ITEM_ACTION sits at DS y 0-32 (frame x 8-240); widened to x 8-248 so both windows are centred.
+            messageWindow(activeNotice ?? L10n.t("{item|을/를} 어떻게 할까요?", ["item": entry.item.displayName]),
+                          width: HGSS.ds(240), height: HGSS.ds(32))
+                .offset(x: HGSS.ds(8))
             HGSSBagItemMenu(titles: menu.map { $0?.title }, selectedIndex: menuIndex, background: .clear,
                             accessibilityLabel: entry.item.displayName) { index in
                 if index == HGSSBagItemMenu.cancel { dismissAction() } else { menu[index]?.run() }
@@ -362,28 +367,48 @@ struct HGSSItemBrowser: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// The pocket colour, the top screen's description band and the chosen item's plate centred at DS (67, 53).
-    private func itemMenuBackdrop(_ entry: Entry) -> some View {
+    /// The pocket colour, the NSCR 45 header and the chosen item's plate centred at DS x 67 (y 53 on the original).
+    /// The plate keeps the list slot's white name row instead of NSCR 45's all-grey plate, which read too dark.
+    private func itemMenuBackdrop(_ entry: Entry, plateTop: CGFloat = HGSS.ds(53)) -> some View {
         ZStack(alignment: .topLeading) {
             pocketColor
-            Text(entry.explanation).hgssDialogue(ink: .white)
-                .lineLimit(3).minimumScaleFactor(HGSS.Fit.standard)
-                .padding(.horizontal, HGSS.ds(8))
-                .frame(width: HGSS.Metrics.canvas.width, height: HGSS.ds(50), alignment: .leading)
-                .background(Color(white: 0.36))
-            slotFace(entry, isSelected: false, plain: true)
+            // NSCR 45/52 rows 0-37 with the pocket palette (NCLR 41): white, light grey band, dark lines, then two
+            // darker pocket-colour rows. shortcut: the darker rows tint the app's pocket colour, not NCLR 41's exact shades.
+            VStack(spacing: 0) {
+                Color.white.frame(height: HGSS.ds(16))
+                Color(white: 222 / 255).frame(height: HGSS.ds(2))
+                Color(white: 189 / 255).frame(height: HGSS.ds(12))
+                Color(white: 140 / 255).frame(height: HGSS.ds(2))
+                Color(white: 74 / 255).frame(height: HGSS.ds(2))
+                Color.black.opacity(0.14).frame(height: HGSS.ds(2))
+                Color.black.opacity(0.07).frame(height: HGSS.ds(2))
+            }
+            .frame(width: HGSS.Metrics.canvas.width)
+            slotFace(entry, isSelected: false)
                 .frame(width: HGSS.ds(122))
-                .offset(x: HGSS.ds(67), y: HGSS.ds(53))
+                .offset(x: HGSS.ds(67), y: plateTop)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel([entry.item.displayName, entry.detail].joined(separator: ", "))
         }
     }
 
+    /// The top screen's description, which the one-screen app cannot show above. It uses this screen's own parts so
+    /// it does not read as an added band: the plate's frame and ink, filled with a pale tint of the pocket colour.
+    private func descriptionBand(_ text: String) -> some View {
+        Text(text).hgssDialogue()
+            .lineLimit(3).minimumScaleFactor(HGSS.Fit.standard)
+            .padding(.horizontal, HGSS.ds(8)).padding(.vertical, HGSS.ds(5))
+            .frame(width: HGSS.ds(240), height: HGSS.ds(45), alignment: .leading)
+            .background(HGSSFrame().fill(.white).overlay { HGSSFrame().fill(pocketColor.opacity(0.2)) })
+            .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+    }
+
     /// The one-line message window with the orange frame ("{item} is selected.").
-    private func messageWindow(_ text: String) -> some View {
+    private func messageWindow(_ text: String, width: CGFloat = HGSS.Metrics.canvas.width - HGSS.ds(8),
+                               height: CGFloat = HGSS.ds(24)) -> some View {
         Text(text).hgssDialogue().lineLimit(1).hgssFit()
             .padding(.horizontal, HGSS.ds(6))
-            .frame(width: HGSS.Metrics.canvas.width - HGSS.ds(8), height: HGSS.ds(24), alignment: .leading)
+            .frame(width: width, height: height, alignment: .leading)
             .background(.white, in: HGSSFrame())
             .overlay { HGSSFrame().stroke(Color(red: 0.91, green: 0.64, blue: 0.03), lineWidth: 4) }
     }
@@ -776,8 +801,7 @@ struct HGSSItemBrowser: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    /// `plain`: the item menu's plate is one grey fill without the list slot's white top band (NSCR 45).
-    private func slotFace(_ entry: Entry, isSelected: Bool, plain: Bool = false) -> some View {
+    private func slotFace(_ entry: Entry, isSelected: Bool) -> some View {
             HStack(spacing: money == nil ? 4 : 11) {
                 itemIcon(entry.item)
                 // The shop lists a TM like any product (name, then price), as `HGSSShopScreen` does; the bag keeps "No.".
@@ -799,7 +823,7 @@ struct HGSSItemBrowser: View {
             .frame(height: slotHeight)
             .background {
                 HGSSFrame().fill(money == nil ? Color(white: 0.73) : HGSS.shopSlot)
-                    .overlay(alignment: .top) { if !plain { Color.white.frame(height: HGSS.ds(18)) } }
+                    .overlay(alignment: .top) { Color.white.frame(height: HGSS.ds(18)) }
                     .clipShape(HGSSFrame())
             }
             .overlay { HGSSFrame().stroke(isSelected ? HGSS.selection : HGSS.ink, lineWidth: isSelected ? 4 : 2) }
