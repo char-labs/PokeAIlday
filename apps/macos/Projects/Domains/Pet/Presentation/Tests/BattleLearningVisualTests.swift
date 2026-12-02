@@ -149,6 +149,24 @@ struct BattleLearningVisualTests {
         #expect(tops.count == 2 && tops[1] - tops[0] == 32, "\(tops)")
     }
 
+    /// App choice, not the original: text starts 24 pt from the window's left edge (the original printer is at 32 pt).
+    @Test func dialogueTextStartsTwentyFourPointsIn() throws {
+        let bundle = Bundle(for: LearningVisualResources.self)
+        let url = try #require(bundle.url(forResource: "Galmuri11", withExtension: "ttf"))
+        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        func firstInk(_ view: some View, rows: Range<Int> = 0..<48) throws -> Int {
+            let renderer = ImageRenderer(content: view.environment(\.colorScheme, .light))
+            renderer.scale = 1
+            let measure = PixelMeasure(try #require(renderer.cgImage))
+            // Inside the window's white area: x 14 is its edge, and rows 16..<48 skip the top frame.
+            return measure.columns(inRows: rows) { $0.redComponent < 0.5 && $0.greenComponent < 0.5 }.filter { (16..<496).contains($0) }.first ?? 0
+        }
+        // The same glyph drawn at x 16 on white measures its own side bearing.
+        let bearing = try firstInk(HGSSDialogueText(text: "ㅣ").padding(.leading, 16).frame(width: 512, height: 48, alignment: .topLeading).background(.white)) - 16
+        let start = try firstInk(HGSSDialogueWindow(text: "ㅣ"), rows: 16..<48) - bearing
+        #expect(start == 24, "start \(start), bearing \(bearing)")
+    }
+
     @Test func detailPaneOutsidePixelsRemainTransparent() throws {
         let bundle = Bundle(for: LearningVisualResources.self)
         let url = try #require(bundle.url(forResource: "summary-move-details", withExtension: "png"))

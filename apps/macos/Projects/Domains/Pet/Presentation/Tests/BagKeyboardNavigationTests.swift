@@ -214,3 +214,71 @@ struct BagKeyboardNavigationTests {
         #expect(box.category != .technicalMachines)
     }
 }
+
+/// docs/specs/2026-12-02-capture-nickname-question.md: the HGSS battle screen asks for a nickname after a catch.
+@MainActor
+struct CaptureNicknameQuestionTests {
+    private final class Box { var cursor = 0; var answers: [String] = [] }
+
+    private func host(_ box: Box) -> NSWindow {
+        let question = HGSSNicknameQuestion(name: "에레브", cursor: Binding(get: { box.cursor }, set: { box.cursor = $0 }), animates: false,
+                                            onYes: { box.answers.append("yes") }, onNo: { box.answers.append("no") }) {
+            Color.red.frame(width: 160, height: 160)
+        }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 768), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: question.environment(\.hgssAssetBundle, Bundle(for: Box.self)))
+        window.contentView?.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        return window
+    }
+
+    private func press(_ keyCode: UInt16, in window: NSWindow) throws {
+        let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "",
+            charactersIgnoringModifiers: "", isARepeat: false, keyCode: keyCode))
+        #expect(GameKeyboardRouter.shared.route(event, in: window))
+        window.contentView?.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+    }
+
+    /// Task_GetPokemon: the caught Pokémon alone at DS (128, 72) over the battle background, the question in the battle
+    /// message window, and BATTLE_MENU_YES_NO's two buttons at DS y 40–96 and 112–168 on the lower screen.
+    @Test func questionUsesTheBattleScreens() throws {
+        let window = host(Box())
+        let view = try #require(window.contentView)
+        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let image = try #require(bitmap.cgImage)
+        let measure = PixelMeasure(image)
+        let scale = CGFloat(image.width) / 512
+        func color(_ x: CGFloat, _ y: CGFloat) -> NSColor? { measure.color(x: Int(x * scale), y: Int(y * scale)) }
+        let sprite = try #require(color(256, 144))
+        #expect(sprite.redComponent > sprite.greenComponent + 0.3, "\(sprite)")
+        // The battle background, not the blank paper the old question used.
+        let sky = try #require(color(40, 40))
+        #expect(abs(sky.redComponent - sky.blueComponent) > 0.02 || sky.greenComponent < 0.9, "\(sky)")
+        // Left of each label, inside the button (DS x 8–248).
+        for y: CGFloat in [384 + 136, 384 + 280] {
+            let button = try #require(color(100, y))
+            #expect(button.blueComponent > button.redComponent + 0.2, "button at \(y): \(button)")
+        }
+        let gap = try #require(color(100, 384 + 208))
+        #expect(abs(gap.blueComponent - gap.redComponent) < 0.05, "gap: \(gap)")
+    }
+
+    @Test func arrowsEnterAndEscapeAnswer() throws {
+        var box = Box()
+        var window = host(box)
+        try press(36, in: window)
+        #expect(box.answers == ["yes"])
+        box = Box(); window = host(box)
+        try press(125, in: window)
+        #expect(box.cursor == 1)
+        try press(36, in: window)
+        #expect(box.answers == ["no"])
+        box = Box(); window = host(box)
+        try press(53, in: window)
+        #expect(box.answers == ["no"])
+    }
+}

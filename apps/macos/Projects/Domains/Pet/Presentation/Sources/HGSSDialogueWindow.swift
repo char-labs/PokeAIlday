@@ -60,7 +60,8 @@ struct HGSSDialogueWindow: View {
 
     var body: some View {
         HGSSDialogueText(text: text)
-            .padding(.horizontal, HGSS.ds(16) - HGSS.Metrics.dialogueInset)
+            // App choice: text starts 24 pt in (the original printer is at 32 pt); the right keeps room for ▼.
+            .padding(.trailing, HGSS.ds(16) - HGSS.Metrics.dialogueInset)
             .hgssDialoguePanel()
             .frame(width: HGSS.Metrics.canvas.width)
             .overlay(alignment: .topLeading) {
