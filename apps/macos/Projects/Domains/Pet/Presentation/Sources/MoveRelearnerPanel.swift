@@ -335,7 +335,8 @@ struct MoveRelearnerPanel: View {
         case .party: if message != nil { message = nil } else { onBack() }
         case .moves, .learning:
             if message != nil { message = nil; return }
-            phase = .party; control = nil; index = party.firstIndex { $0.id == recipientID } ?? 0; recipientID = nil
+            // Overlay 68's RETURN ends the relearner; here that is back to the bag (user choice 2026-12-03).
+            onBack()
         }
     }
 

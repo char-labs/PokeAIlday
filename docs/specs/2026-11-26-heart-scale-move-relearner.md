@@ -60,6 +60,7 @@ Related: [진화의 돌 도구](2026-11-24-evolution-stone-items.md), [진화의
   - 문구: `msg_0747` 22~25(CATEGORY·POWER·ACCURACY·PP), 33(---), 34 RETURN, 35 TEACH, 36 TEACH WHICH MOVE?, 38 Lv., 39 LEARNED MOVES. 한국어는 번역이다.
   - 파티 고르기(원작은 파티 메뉴): 아래 화면은 원래 HGSS 파티 카드 2×3 그대로이고, 떠올릴 기술이 없는 포켓몬만 흐리게 보인다(고르면 원작 문구로 알린다). 위 화면은 커서가 있는 포켓몬의 앞모습과 아는 기술(위 화면 그림 그대로). 앱의 선택이다(2026-11-27 사용자: 기술 수 표시는 빼고 원래 파티 UI로).
   - 4개일 때 잊기·예/아니요는 기존 공용 흐름(`MoveLearningPanel`)을 쓴다. 원작 화면과 픽셀을 맞춘 캡처는 없다(소스 좌표로 배치).
+- **E. 기술 목록의 RETURN (2026-12-03 사용자 결정).** 사용자 지적 "배울 수 있는 기술 리스트에서 esc하니까 이 화면이던데… 좀 다른 화면 같거든?". 원작 오버레이 68의 RETURN(B)은 기술 떠올리기를 끝내고 대화로 돌아간다. 앱은 목록에서 `Esc`·「돌아가기」를 누르면 파티 고르기로 돌아가던 것을, 기술 떠올리기를 끝내고 가방으로 돌아가게 바꿨다(사용자 선택 "가방으로 돌아가기"). 확인: `MoveRelearnerPanelTests.arrowKeysReachTeachAndReturn`, `givingUpOnTheMoveReturnsWithoutTeaching`.
 - **D. 처음 방문 소개는 재현하지 않는다.** 처음부터 바로 포켓몬을 고른다.
 
 ## 영향 범위

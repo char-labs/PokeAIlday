@@ -125,11 +125,9 @@ struct MoveRelearnerPanelTests {
         try press(53, in: window) // Later: back to the list, still on TEACH.
         try press(124, in: window) // → RETURN.
         try save(host, "move-relearner-return-focus.png")
-        try press(36, in: window) // RETURN: back to the party.
-        #expect(taught == 0 && backs == 0)
-        try press(125, in: window) // ↓ from the only card: the party's RETURN.
+        // RETURN leaves the relearner for the bag, as overlay 68's RETURN ends it (user choice 2026-12-03).
         try press(36, in: window)
-        #expect(backs == 1)
+        #expect(taught == 0 && backs == 1)
     }
 
     @Test func nothingToRememberStaysOnThePartyAndBackLeaves() throws {
@@ -151,9 +149,9 @@ struct MoveRelearnerPanelTests {
         defer { window.close() }
         try press(36, in: window) // Party.
         try press(36, in: window) // Tackle.
-        try press(53, in: window) // Esc on the invitation: later.
-        try press(53, in: window) // Move list → party.
-        try press(53, in: window) // Party → bag.
+        try press(53, in: window) // Esc on the invitation: later, back on the list.
+        #expect(backs == 0)
+        try press(53, in: window) // Esc on the list: straight back to the bag (user choice 2026-12-03).
         #expect(taught == 0 && backs == 1)
     }
 
