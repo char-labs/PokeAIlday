@@ -130,7 +130,7 @@ extension PetView {
     }
 
     /// The pet's first frame; a shiny Pokémon's comes from `PokemonSprites/<dex>-shiny.png`
-    /// (`scripts/export-shiny-pet-colors.py`). The mini pet keeps its icon: HGSS icons ignore shininess.
+    /// (`scripts/export-shiny-pet-colors.py`). A shiny mini pet uses `ShinyPetSprite.menuIcon` (`petArtwork`).
     private func petSprite(_ name: String, shiny: Bool) -> NSImage? {
         (shiny ? ShinyPetSprite.image(name: name, bundle: environmentAssetBundle) : nil) ?? sprite(name)
     }
@@ -145,7 +145,8 @@ extension PetView {
 
     /// The desktop pet's artwork with its scale and canvas fit before the zoom and pixel snapping.
     private func petArtwork(_ pet: GamePokemon) -> (icon: NSImage?, image: NSImage?, scale: CGFloat, fit: CGFloat?) {
-        let icon = usesMiniPet ? menuIcon(pet.name) : nil
+        let shinyIcon = usesMiniPet && pet.isShiny ? ShinyPetSprite.menuIcon(name: pet.name, bundle: environmentAssetBundle) : nil
+        let icon = usesMiniPet ? shinyIcon ?? menuIcon(pet.name) : nil
         let regular = petSprite(pet.name, shiny: pet.isShiny)
         let image = icon ?? regular
         let canvas = PetSurfaceMetrics.canvas(mini: usesMiniPet)

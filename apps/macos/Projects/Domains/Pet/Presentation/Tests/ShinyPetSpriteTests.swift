@@ -45,6 +45,30 @@ struct ShinyPetSpriteTests {
         }
     }
 
+    /// A shiny mini pet is the HGSS icon in shiny colours (`docs/specs/2026-12-03-shiny-mini-pet-icon.md`): the same
+    /// size and shape, each colour turned into exactly one other colour, so it keeps the mini pet's size and pose.
+    @Test func everyMiniPetHasTheHGSSIconInShinyColours() throws {
+        let url = try #require(bundle.url(forResource: "PokemonShinyMenuIcons", withExtension: "json"))
+        let manifest = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        #expect((manifest["species"] as? [String: Any])?.count == 151)
+        let icons = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../../App/Resources/PokemonMenuIcons").standardized
+        for entry in KantoSpecies.catalog {
+            let shiny = try pixels(try #require(ShinyPetSprite.menuIcon(name: entry.name, bundle: bundle), "\(entry.name)"))
+            let normal = try pixels(try #require(NSImage(contentsOf: icons.appendingPathComponent("menu-\(entry.dexNumber).png"))))
+            #expect(shiny.width == normal.width && shiny.height == normal.height, "\(entry.name)")
+            #expect(shiny.bytes != normal.bytes, "\(entry.name)")
+            var map: [UInt32: UInt32] = [:]
+            for i in stride(from: 0, to: normal.bytes.count, by: 4) {
+                #expect(normal.bytes[i + 3] == shiny.bytes[i + 3], "\(entry.name) alpha")
+                guard normal.bytes[i + 3] > 0 else { continue }
+                let from = rgb(normal.bytes, i), to = rgb(shiny.bytes, i)
+                #expect(map[from, default: to] == to, "\(entry.name) colour \(from)")
+                map[from] = to
+            }
+        }
+    }
+
     private func rgb(_ bytes: [UInt8], _ i: Int) -> UInt32 {
         UInt32(bytes[i]) << 16 | UInt32(bytes[i + 1]) << 8 | UInt32(bytes[i + 2])
     }

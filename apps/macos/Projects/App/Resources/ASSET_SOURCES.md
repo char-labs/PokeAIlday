@@ -241,4 +241,8 @@ python3 scripts/convert-hgss-lounge-scenes.py   # --art DIR to read another expo
 
 - `PokemonSprites/<dex>-shiny.png` (151) are the desktop pet's first frame in shiny colours, made by `scripts/export-shiny-pet-colors.py` from PokeAPI/sprites commit `1b3b7c0a538dd2226ae08d0d2f8955125075bbd4`, `sprites/pokemon/versions/generation-v/black-white/animated/{dex}.gif` and `shiny/{dex}.gif`.
 - 101 species are the pet frame recoloured: each pet colour is one normal Black/White colour (within 3 per channel) with exactly one shiny colour, paired from normal/shiny frames of the same shape. The other 50 pet frames carry retouched colours the original lacks, so they use the original shiny frame closest in shape (user decision 2026-12-03). `PokemonShinySprites.json` records the method, frame, shift and SHA-256 of each source and output.
-- The mini pet keeps its menu icon, as HGSS icons ignore shininess (`GetMonIconPaletteEx`).
+
+## Shiny mini pet icons (2026-12-03)
+
+- `PokemonMenuIcons/menu-<dex>-shiny.png` (151) are the HGSS menu icons `menu-<dex>.png` with colours changed by hand; pixels and shape are unchanged. HGSS has no shiny icons (`Boxmon_GetIconNaix`, `GetMonIconPaletteEx`) and the icons share three palettes, so `scripts/shiny-mini-pet-icon-colours.json` maps each species' icon colours to the colour of the same part in the HGSS shiny battle picture (`HGSSPokemonEntry/<dex>-front-*-shiny.png`). User decision 2026-12-03: colour the HGSS icon, not another picture.
+- `PokemonShinyMenuIcons.json` records the SHA-256 of each input and output. Export: `uv run --with pillow python scripts/export-shiny-mini-pet-icons.py`.
