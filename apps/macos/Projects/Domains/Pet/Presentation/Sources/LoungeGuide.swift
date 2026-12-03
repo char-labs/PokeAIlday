@@ -7,7 +7,8 @@ enum LoungeGuide: CaseIterable {
     case frontierSash, frontierBP
     case tradeEvolve, tradeAlert
     case battleFlat, battleRecord
-    /// The TV and PC corner's two residents (docs/specs/2026-12-01-lounge-one-room.md D9).
+    /// The two who come every visit: the boy at the TV (docs/specs/2026-12-01-lounge-one-room.md D9) and the gentleman
+    /// by the PC (D14).
     case tvWatcher, pcHelper
 
     /// The eleven who take turns visiting, five at a time (spec D6, D13).
@@ -82,8 +83,8 @@ enum LoungeGuide: CaseIterable {
             ]
         case .pcHelper:
             [
-                L10n.t("포켓몬을 맡기거나 찾을 때는\n여기 PC를 쓰면 된다네."),
-                L10n.t("그래서 나는 늘 이 옆에 서 있지.\n헤매는 트레이너가 많거든!"),
+                L10n.t("포켓몬을 맡기거나 찾을 때는\n간호사 옆 PC를 쓰면 된다네."),
+                L10n.t("회복을 마치고 그 자리에서\n파티를 바꿀 수 있어 편하지!"),
             ]
         }
     }
@@ -137,15 +138,14 @@ struct LoungeWanderer: Equatable {
         }
     }
 
-    /// The corner's residents, there every visit and standing still (spec D9): the boy before the TV's left tile
-    /// watching it, the gentleman beside the PC facing the room.
-    static let residents: [LoungeWanderer] = [(LoungeGuide.tvWatcher, LoungeTile(x: 1, z: 4), LoungeFacing.up),
-                                              (.pcHelper, .init(x: 4, z: 3), .down)].map { guide, home, facing in
-        var resident = LoungeWanderer(guide: guide, floor: .first, home: home, sheet: guide.sheet)
-        resident.facing = facing
-        resident.wanders = false
-        return resident
-    }
+    /// The two who come every visit: the boy before the TV's left tile, watching it and standing still (spec D9), and
+    /// the gentleman walking about before the PC and the vending machines like the guests (spec D14).
+    static let residents: [LoungeWanderer] = {
+        var boy = LoungeWanderer(guide: .tvWatcher, floor: .first, home: .init(x: 2, z: 4), sheet: LoungeGuide.tvWatcher.sheet)
+        boy.facing = .up
+        boy.wanders = false
+        return [boy, LoungeWanderer(guide: .pcHelper, floor: .first, home: .init(x: 17, z: 7), sheet: LoungeGuide.pcHelper.sheet)]
+    }()
 
     let guide: LoungeGuide
     let floor: LoungeFloor
@@ -194,6 +194,7 @@ struct LoungeWanderer: Equatable {
     }
 
     /// One frame. `taken` holds the tiles of the player and the other guides on this floor; `holds` keeps it still.
+    /// A guide never steps onto a counter's stand, so the gentleman's range can border the PC and vending machines.
     mutating func advance(layout: LoungeLayout, taken: Set<LoungeTile>, holds: Bool, random: inout UInt32) {
         if stepFrom != nil {
             stepFrame += 1
@@ -208,7 +209,8 @@ struct LoungeWanderer: Equatable {
         facing = LoungeFacing.allCases[Self.roll(&random) % LoungeFacing.allCases.count]
         let next = tile.moved(facing)
         if abs(next.x - home.x) <= Self.range, abs(next.z - home.z) <= Self.range, layout.isFloor(floor, next),
-           !layout.isMat(floor, next), !taken.contains(next) {
+           !layout.isMat(floor, next), !taken.contains(next),
+           !LoungeSpot.all.contains(where: { $0.floor == floor && $0.stand == next }) {
             stepFrom = tile
             tile = next
         } else {

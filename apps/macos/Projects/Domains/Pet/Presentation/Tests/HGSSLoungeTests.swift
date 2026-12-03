@@ -631,10 +631,10 @@ struct HGSSLoungeTests {
     /// Space talks as Enter does (docs/specs/2026-12-01-lounge-interactions-and-news.md): the PC opens the PC after
     /// its line, and the TV holds the keys with its news.
     @Test func spaceTalksToThePCAndTV() throws {
-        // The PC and the TV's two tiles stand against the top-left corner's back wall (spec D9); both TV tiles are used
-        // from the right one's front, as the boy watching it stands before the left one.
-        for (service, target, stand) in [(LoungeService.pc, LoungeTile(x: 3, z: 3), LoungeTile(x: 3, z: 4)),
-                                         (.tv, .init(x: 1, z: 3), .init(x: 2, z: 4)), (.tv, .init(x: 2, z: 3), .init(x: 2, z: 4))] {
+        // The PC stands beside the heal counter's end (spec D16); the TV's two tiles stand against the top-left corner's
+        // back wall (spec D9), both used from the right one's front, as the boy watching it stands before the left one.
+        for (service, target, stand) in [(LoungeService.pc, LoungeTile(x: 17, z: 5), LoungeTile(x: 17, z: 6)),
+                                         (.tv, .init(x: 2, z: 3), .init(x: 3, z: 4)), (.tv, .init(x: 3, z: 3), .init(x: 3, z: 4))] {
             let spot = try #require(LoungeSpot.all.first { $0.floor == .first && $0.target == target })
             #expect(spot.service == service && spot.stand == stand && spot.facing == .up)
             final class Box { var walker: LoungeWalker; var used: [LoungeService] = []; init(_ w: LoungeWalker) { walker = w } }

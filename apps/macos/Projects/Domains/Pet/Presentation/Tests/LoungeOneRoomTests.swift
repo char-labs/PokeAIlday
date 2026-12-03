@@ -24,8 +24,8 @@ struct LoungeOneRoomTests {
     /// Steps from the mat to each counter's stand, as the converter records them (scripts/convert-hgss-lounge-scenes.py).
     @Test func everyCounterIsReachableFromTheEntranceInItsStepCount() throws {
         let layout = try layout()
-        let steps: [(LoungeService, Int)] = [(.heal, 5), (.pc, 19), (.trade, 13), (.battle, 9), (.tv, 20),
-                                             (.exchange(.items), 17), (.exchange(.technicalMachines), 15), (.shop, 3), (.drinks, 7)]
+        let steps: [(LoungeService, Int)] = [(.heal, 5), (.pc, 7), (.trade, 13), (.battle, 9), (.tv, 19),
+                                             (.exchange(.items), 17), (.exchange(.technicalMachines), 15), (.shop, 3), (.drinks, 8)]
         for (service, count) in steps {
             let spot = try #require(LoungeSpot.all.first { $0.service == service })
             let route = LoungeWalker.route(from: LoungePlace.entrance.tile, to: spot.stand, floor: .first, layout: layout)
@@ -68,6 +68,9 @@ struct LoungeOneRoomTests {
         // The seated guest's chair is open floor clear of the walkers, the stands and the escort path (spec D13).
         let seat = LoungeWanderer.seat
         #expect(layout.isFloor(.first, seat) && !kept.contains(seat) && ranges.allSatisfy { !$0.contains(seat) })
+        // The gentleman's range borders the PC and vending stands, which he never steps on (spec D14), but no guest's.
+        let gentleman = Set((-1...1).flatMap { dx in (-1...1).map { dz in LoungeTile(x: 17 + dx, z: 7 + dz) } })
+        #expect(ranges.allSatisfy { $0.isDisjoint(with: gentleman) } && gentleman.isDisjoint(with: path.union([LoungePlace.entrance.tile])))
     }
 
     @Test func eachVisitBringsTheNextFiveGuests() {
@@ -99,20 +102,30 @@ struct LoungeOneRoomTests {
         }
     }
 
-    /// The TV and PC corner (spec D9): the boy watches the TV from before its left tile, the gentleman stands by the
-    /// PC; neither walks or turns about, and each turns to the player who talks to them.
+    /// The two who come every visit: the boy watches the TV from before its left tile and never walks or turns about
+    /// (spec D9); the gentleman walks about before the PC on the heal counter's end and the vending machines, never on
+    /// their stands (spec D14). Each turns to the player who talks to them.
     @Test func theCornerResidentsStayPutAndTurnToThePlayer() throws {
         let layout = try layout()
         var walker = LoungeWalker.entry(round: 0)
         let residents = walker.guides.filter { [.tvWatcher, .pcHelper].contains($0.guide) }
-        #expect(residents.map(\.tile) == [.init(x: 1, z: 4), .init(x: 4, z: 3)])
+        #expect(residents.map(\.tile) == [.init(x: 2, z: 4), .init(x: 17, z: 7)])
         #expect(residents.map(\.facing) == [.up, .down])
         #expect(residents.map(\.sheet) == ["lounge-actor-gsbabyboy1", "lounge-actor-gsgentleman"])
         for resident in residents { #expect(layout.isFloor(.first, resident.tile) && resident.guide.pages.count == 2) }
-        for _ in 0..<2_000 { _ = walker.advance(layout: layout) }
-        #expect(walker.guides.filter { [.tvWatcher, .pcHelper].contains($0.guide) } == residents)
-        // Talked to from his right (below him the Frontier counter now turns to the wall), the boy turns from the TV.
-        walker.place = .init(floor: .first, tile: .init(x: 2, z: 4), facing: .left)
+        let stands = Set(LoungeSpot.all.map(\.stand))
+        var visited = Set<LoungeTile>()
+        for _ in 0..<6_000 {
+            _ = walker.advance(layout: layout)
+            let gentleman = try #require(walker.guides.first { $0.guide == .pcHelper })
+            #expect(!stands.contains(gentleman.tile), "\(gentleman.tile)")
+            visited.insert(gentleman.tile)
+        }
+        #expect(visited.count > 1 && visited.allSatisfy { abs($0.x - 17) <= 1 && abs($0.z - 7) <= 1 })
+        #expect(walker.guides.first { $0.guide == .tvWatcher } == residents[0])
+        // Talked to from his right, the TV's stand (below him the Frontier counter turns to the wall), the boy turns
+        // from the TV (spec D15).
+        walker.place = .init(floor: .first, tile: .init(x: 3, z: 4), facing: .left)
         let spot = try #require(walker.facingSpot)
         #expect(spot.service == .guide(.tvWatcher))
         walker.turnGuide(toward: spot)

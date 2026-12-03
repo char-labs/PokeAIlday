@@ -351,9 +351,9 @@ def load_textures(path):
 # edge(n)…edge(n + 1), and the scene puts room tile n at the Lounge's tile n.
 ROOM = "communication"
 # Props left out of the link room (room tiles): the third reception's gate (12, 5), the escalator corner and its
-# plants (2…4, 7…9), the doorway plants (13, 10) and (15, 10), and the PC on the right counter's end (15, 5), which
-# stands by the TV instead (side_rooms). The two counter gates (4, 5), (8, 5) and the two back doors (5, 2), (9, 2)
-# are their own scenes, posed by the app while the link escort plays.
+# plants (2…4, 7…9), the doorway plants (13, 10) and (15, 10), and the PC on the right counter's end (15, 5); a
+# floor-standing PC stands beside the heal counter instead (side_rooms, spec D16). The two counter gates (4, 5),
+# (8, 5) and the two back doors (5, 2), (9, 2) are their own scenes, posed by the app while the link escort plays.
 DROPPED_PROPS = {(12, 5), (2, 7), (3, 7), (4, 8), (4, 9), (3, 9), (13, 10), (15, 10), (15, 5), (4, 5), (8, 5), (5, 2),
                  (9, 2)}
 # Prop ids (a/1/0/8) of the counter gate (counter_pc04) and the back door (door_wi01).
@@ -369,10 +369,10 @@ LAYOUT_ROWS = [
     "####################",
     "####################",
     "####################",
-    "####.###############",  # TV x 1…2 and PC (3, 3) on the back wall; the gentleman (4, 3) stands by the PC
-    "#....###############",  # the boy (1, 4) watches the TV; behind the link and heal counters
-    "###..###############",  # Frontier counter's north turn (1…2, 5); counters x 5…16, gates x 8 and 12; vending (17…18, 5)
-    "###................#",  # Frontier counter x 2, z 5…9, clerks at x 1; the vending machines' fronts (17…18, 6)
+    "####.###############",  # TV x 2…3 on the back wall (user request 2026-12-03: one tile right)
+    "#....###############",  # the boy (2, 4) watches the TV; behind the link and heal counters
+    "###..###############",  # Frontier counter's north turn (1…2, 5); counters x 5…16, gates x 8 and 12; PC (17, 5), vending (18, 5)
+    "###................#",  # Frontier counter x 2, z 5…9, clerks at x 1; the PC's and vending machine's fronts (17…18, 6)
     "###................#",
     "###..............###",  # Mart counter x 17, z 8…10, its north turn (18, 8), clerk at x 18
     "###..............###",
@@ -634,9 +634,7 @@ def side_rooms(art, manifest, light, scenes, texture_files):
 
     heal = heal_props(art, manifest)
 
-    # The TV and the PC side by side on the top-left corner's back wall (spec D9). The PC is the Frontier lobby's
-    # floor-standing one (pc05, monitor and body, placed on the lobby floor in the original), not the counter-top
-    # pc01: its foot (2.15 up in the model) on the floor's −2 and its back (6.55 behind the origin) where pc01's was.
+    # The TV on the top-left corner's back wall (spec D9), x 2…3 (spec D15).
     # Battle Frontier on the left wall, the Poké Mart on the right (the counter mirrored). Each counter turns to its
     # wall at the north end as at the south, so the clerks' side reads closed (user report 2026-12-03): the south
     # foot's arm is copied north (cut just off the strip's side face so the face is not copied with it). The Frontier
@@ -647,17 +645,18 @@ def side_rooms(art, manifest, light, scenes, texture_files):
     mart_counter = slab(slab(side_counter(mirror(counter), edge(17), edge(11)), 0, -1e9, edge(19)), 2, edge(8), 1e9)
     mart_counter += shift(slab(mart_counter, 0, edge(18) + 0.01, 1e9), dz=edge(8) - edge(10))
 
-    return (prop("tv01", "battle-tower", edge(2), centre(3) + 2)
-            + prop("pc05", "battle-tower", centre(3), edge(3) + 7.75, y=-4.15)
+    return (prop("tv01", "battle-tower", edge(3), centre(3) + 2)
             # Battle Frontier on the left wall: the BP clerks at x 1 behind the counter, the Tower statue below.
             + frontier
             + prop("bf_object01", "battle-tower", edge(3), centre(11) - 2)
+            # The PC beside the heal counter's end at (17, 5), a tile clear of the nurse (spec D16; on the counter at
+            # (16, 5) it hid her side): the Frontier lobby's floor-standing pc05, its foot (2.15 up in the model) on the
+            # floor's −2 and its back (6.55 behind the origin) on the tile's north edge.
+            + prop("pc05", "battle-tower", centre(17), edge(5) + 6.55, y=-4.15)
             # The vending machine: dispenser01 (texture bender), the model the Celadon rooftop (T07R0106) lines against
-            # its wall, taken with the Pokéathlon Dome's textures. It stands in the heal counter's row at (17, 5), its
-            # back (10 behind the origin) on the tile's north edge. The Mart shelf (shelf_fs04) that stood at x 17…18
-            # was cut by the room's east edge (user report 2026-12-01). A second one fills (18, 5) up to the east wall,
-            # paired as the rooftop pairs them (user report 2026-12-03: the gap beside one machine looked empty).
-            + prop("dispenser01", "pokeathlon-dome", centre(17), edge(5) + 10)
+            # its wall, taken with the Pokéathlon Dome's textures, at (18, 5) up to the east wall, its back (10 behind
+            # the origin) on the tile's north edge. The Mart shelf (shelf_fs04) that stood at x 17…18 was cut by the
+            # room's east edge (user report 2026-12-01).
             + prop("dispenser01", "pokeathlon-dome", centre(18), edge(5) + 10)
             # Poké Mart on the right wall.
             + mart_counter
@@ -836,8 +835,8 @@ def walk_steps(start, goals):
 
 
 # The stands the app uses (LoungeSpot.all), to record each walk from the mat.
-STANDS = {"nurse": (15, 6), "pc": (3, 4), "trade": (7, 6), "battle": (11, 6), "tv": (2, 4), "bpItems": (3, 6),
-          "bpMachines": (3, 8), "shop": (16, 9), "drinks": (17, 6)}
+STANDS = {"nurse": (15, 6), "pc": (17, 6), "trade": (7, 6), "battle": (11, 6), "tv": (3, 4), "bpItems": (3, 6),
+          "bpMachines": (3, 8), "shop": (16, 9), "drinks": (18, 6)}
 MAT = (15, 11)
 
 

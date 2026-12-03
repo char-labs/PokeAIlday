@@ -97,8 +97,8 @@ struct LoungeSpot: Equatable {
     static let all: [LoungeSpot] = [
         .init(floor: .first, target: .init(x: 15, z: 4), stand: .init(x: 15, z: 6), facing: .up, service: .heal,
               sheet: "lounge-actor-nurse", staffFacing: .down),
-        // The PC against the top-left corner's back wall, right of the TV (spec D9).
-        .init(floor: .first, target: .init(x: 3, z: 3), stand: .init(x: 3, z: 4), facing: .up, service: .pc,
+        // The PC beside the heal counter's end, a tile right of the nurse so it never hides her (spec D16).
+        .init(floor: .first, target: .init(x: 17, z: 5), stand: .init(x: 17, z: 6), facing: .up, service: .pc,
               sheet: nil, staffFacing: .down),
         .init(floor: .first, target: .init(x: 7, z: 4), stand: .init(x: 7, z: 6), facing: .up, service: .trade,
               sheet: "lounge-actor-link-reception", staffFacing: .down),
@@ -111,15 +111,16 @@ struct LoungeSpot: Equatable {
               service: .exchange(.technicalMachines), sheet: "lounge-actor-bp-clerk", staffFacing: .right),
         .init(floor: .first, target: .init(x: 18, z: 9), stand: .init(x: 16, z: 9), facing: .right, service: .shop,
               sheet: "lounge-actor-mart-clerk", staffFacing: .left),
-    ] + (1...2).map {
-        // The TV's two tiles, both used from before the right one: the boy watching it stands before the left.
-        .init(floor: .first, target: .init(x: $0, z: 3), stand: .init(x: 2, z: 4), facing: .up, service: .tv,
+    ] + (2...3).map {
+        // The TV's two tiles (x 2…3, spec D15), both used from before the right one: the boy watching it stands before
+        // the left.
+        .init(floor: .first, target: .init(x: $0, z: 3), stand: .init(x: 3, z: 4), facing: .up, service: .tv,
               sheet: nil, staffFacing: .down)
-    } + (17...18).map {
-        // The two vending machines at the heal counter's end, each used from before it.
-        .init(floor: .first, target: .init(x: $0, z: 5), stand: .init(x: $0, z: 6), facing: .up, service: .drinks,
-              sheet: nil, staffFacing: .down)
-    }
+    } + [
+        // The vending machine against the east wall beside the PC (spec D16), used from before it.
+        .init(floor: .first, target: .init(x: 18, z: 5), stand: .init(x: 18, z: 6), facing: .up, service: .drinks,
+              sheet: nil, staffFacing: .down),
+    ]
 }
 
 /// Where the player stands: floor, tile and facing. Services return to it unchanged.
@@ -174,7 +175,7 @@ struct LoungeWalker: Equatable {
     }
 
     /// Opening the Lounge from the menu: on the entrance mat while the field fades in (sub_020565FC → ov01_021EA128).
-    /// `round` counts the visits, so each brings the next five guests (spec D6, D13); the corner's residents always come.
+    /// `round` counts the visits, so each brings the next five guests (spec D6, D13); the two residents always come.
     static func entry(round: Int) -> LoungeWalker {
         var walker = LoungeWalker(place: .entrance, seed: .random(in: .min ... .max),
                                   guides: LoungeWanderer.visitors(round: round) + LoungeWanderer.residents)
