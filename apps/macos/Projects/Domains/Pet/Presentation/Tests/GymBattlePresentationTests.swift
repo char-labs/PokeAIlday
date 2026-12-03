@@ -451,6 +451,55 @@ struct GymBattlePresentationTests {
         }
     }
 
+    /// Spec 2026-12-03-lounge-setting: 끄기 is reached by the arrows alone, saves once, records once and turns the menu
+    /// into the one without the Lounge.
+    @Test func settingsTurnTheLoungeOff() async throws {
+        let saved = UserDefaults.standard.object(forKey: LoungeSetting.storageKey)
+        UserDefaults.standard.removeObject(forKey: LoungeSetting.storageKey)
+        defer { UserDefaults.standard.set(saved, forKey: LoungeSetting.storageKey) }
+        let bundle = try resources()
+        let store = try FakeRecoveryStore(party: [GamePokemon(species: "Squirtle", level: 6)], item: .potion)
+        store.game.setTrainer(name: "Gold", appearance: .male)
+        let app = NSApplication.shared, existing = Set(app.windows.map(\.windowNumber))
+        let host = NSHostingView(rootView: PetView(tokenUsageStore: store).environment(\.hgssAssetBundle, bundle))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.close() }
+        func settle(_ seconds: TimeInterval = 0.3) async throws {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .seconds(seconds))
+        }
+        try await settle()
+        for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 60, y: 60), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        }
+        try await settle(1)
+        let panel = try #require(app.windows.first { $0 is NSPanel && $0.isVisible && !existing.contains($0.windowNumber) })
+        defer { panel.close() }
+        func press(_ code: UInt16, command: String? = nil) async throws {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command == nil ? [] : .command,
+                timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: command ?? "",
+                charactersIgnoringModifiers: command ?? "", isARepeat: false, keyCode: code))
+            #expect(GameKeyboardRouter.shared.route(event, in: panel))
+            try await settle()
+        }
+        let numberKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
+        let settings = try #require(PopoverDestination.menuOrder.firstIndex(of: .account))
+        #expect(settings == 6)
+        try await press(numberKeys[settings], command: "\(settings + 1)")
+        // 알림 설정, the languages, the two waiting screens and 켜기, then 끄기.
+        for _ in 0..<(LanguagePreference.all.count + EncounterWaitingTheme.allCases.count + 2) { try await press(125) }
+        try await press(36)
+        #expect(UserDefaults.standard.object(forKey: LoungeSetting.storageKey) as? Bool == false)
+        #expect(store.loungeChoices == [false])
+        #expect(PopoverDestination.menuOrder.firstIndex(of: .account) == 8)
+        try await press(36) // 끄기 again: already off, nothing recorded.
+        #expect(store.loungeChoices == [false])
+    }
+
     /// Spec 2026-12-03-encounter-waiting-theme: settings reach the waiting-screen options by arrow keys, choosing 기존
     /// records the choice, and the battle menu then asks with the 0.3.2 panel (예 starts the battle on the menu-sized panel).
     @Test func settingsSwitchToTheClassicWaitingScreen() async throws {

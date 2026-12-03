@@ -5,15 +5,15 @@ import SwiftUI
 enum PopoverDestination: String, CaseIterable, Identifiable {
     case party, battle, bag, lounge, badges, account, storage, trainerCard, trade, store, exchange
 
-    /// The Lounge is hidden from release builds until the owner opens it (2026-12-01 user decision): the menu keeps the
-    /// shop, PC and communication entries, and their screens close back to the menu. Set to `true` to bring it back.
-    static let showsLounge = false
+    /// The Lounge is on unless turned off in settings (spec 2026-12-03-lounge-setting). Off, the menu keeps the shop,
+    /// PC and communication entries, and their screens close back to the menu.
+    static var showsLounge: Bool { LoungeSetting.isOn() }
 
     // Command-number shortcuts follow this menu order. The settings/account button is always the last menu item.
     // With the Lounge, the shop, PC and communication screens open from its counters (spec 2026-11-30-lounge-v1).
-    static let menuOrder: [PopoverDestination] = showsLounge
+    static var menuOrder: [PopoverDestination] { showsLounge
         ? [.party, .battle, .bag, .lounge, .badges, .trainerCard, .account]
-        : [.party, .battle, .bag, .store, .badges, .storage, .trainerCard, .trade, .account]
+        : [.party, .battle, .bag, .store, .badges, .storage, .trainerCard, .trade, .account] }
 
     /// Screens the Lounge staff and PCs open; closing one returns to the Lounge.
     var isLoungeService: Bool { Self.showsLounge && (self == .store || self == .exchange || self == .storage || self == .trade) }
@@ -122,6 +122,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @AppStorage(PetDisplayPreferences.showsExperienceKey) var showsPetExperience = true
     @AppStorage(AppVersionNotice.lastSeenVersionKey) var lastSeenAppVersion = ""
     @AppStorage(LoungeIntro.seenKey) var loungeIntroSeen = false
+    /// Read so the menu redraws when settings turn the Lounge on or off.
+    @AppStorage(LoungeSetting.storageKey) var loungeEnabled = true
     /// Lounge visits so far, so each brings the next four guests (docs/specs/2026-12-01-lounge-one-room.md D6).
     @AppStorage("lounge-guest-round") var loungeGuestRound = 0
     @State var versionNoticeLines: [String] = []

@@ -1387,6 +1387,7 @@ struct HGSSVisualAuditTests {
                 Button(L10n.t("알림 설정")) {}
                 LanguageSettingRow()
                 EncounterThemeSettingRow(onSelect: { _ in })
+                LoungeSettingRow(onSelect: { _ in })
                 AppUpdateSettingsRow(version: "0.1.18", onCheck: {})
             }
             .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

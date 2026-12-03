@@ -102,12 +102,16 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     func recordDisplay(_ display: AnalyticsDisplay)
     /// The player switched the wild-encounter waiting screen in settings.
     func recordEncounterThemeChoice(_ theme: EncounterWaitingTheme, previous: EncounterWaitingTheme)
+    /// The player turned the Lounge on or off in settings.
+    func recordLoungeChoice(enabled: Bool)
 }
 
 public extension TokenUsageViewState {
     var linkBattleCenter: LinkBattleCenter? { nil }
 
     func recordEncounterThemeChoice(_ theme: EncounterWaitingTheme, previous: EncounterWaitingTheme) {}
+
+    func recordLoungeChoice(enabled: Bool) {}
 
     var encounterDisplayProgress: Double { game.encounterProgress(observedDesktopSeconds: 0) }
 

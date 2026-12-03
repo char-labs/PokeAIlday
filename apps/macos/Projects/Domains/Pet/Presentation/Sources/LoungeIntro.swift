@@ -4,8 +4,9 @@ import PetDomain
 enum LoungeIntro {
     static var pages: [String] {
         [L10n.t("라운지에서 회복·PC·상점·BP 교환·통신을\n한 곳에서 이용해요."),
-         L10n.t("통신은 안쪽 카운터에서\n접수하면 문 안으로 들어가요.")]
+         L10n.t("통신은 안쪽 카운터에서\n접수하면 문 안으로 들어가요."),
+         L10n.t("라운지를 사용하고 싶지 않다면\n설정에서 끌 수 있어요.")]
     }
-    /// The key the wayfinding note used: a Mac that saw it does not see this one (spec constraints).
-    static let seenKey = "lounge-intro-seen-v1"
+    /// v2 since the settings page joined (spec 2026-12-03-lounge-setting): a Mac that saw the first note sees this once.
+    static let seenKey = "lounge-intro-seen-v2"
 }

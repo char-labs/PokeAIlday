@@ -68,6 +68,19 @@ struct AnalyticsRuntimeTests {
         #expect(event.properties == ["theme": .string("classic"), "previousTheme": .string("field")])
     }
 
+    /// Spec 2026-12-03-lounge-setting: turning the Lounge off records the new value only.
+    @Test func turningTheLoungeOffRecordsTheChoice() throws {
+        let suite = "analytics-lounge-\(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let analytics = RecordingAnalytics()
+        let store = try makeStore(suite, url: folder.appendingPathComponent("game.json"), analytics: analytics)
+        store.recordLoungeChoice(enabled: false)
+        let event = try #require(analytics.events.last)
+        #expect(event.name == "lounge_setting_changed")
+        #expect(event.properties == ["enabled": .bool(false)])
+    }
+
     @Test func anEvolutionLaterUsesTheWindowThatUnlockedIt() async throws {
         let suite = "analytics-window-\(UUID())"
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)

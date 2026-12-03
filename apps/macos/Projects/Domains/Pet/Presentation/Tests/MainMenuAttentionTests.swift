@@ -9,8 +9,15 @@ import Testing
 @MainActor
 struct MainMenuAttentionTests {
     @Test func settingsIsTheLastMenuItem() {
-        // The Lounge is hidden for now (2026-12-01): the shop, PC and communication are menu entries again and close to it.
-        #expect(!PopoverDestination.showsLounge)
+        let saved = UserDefaults.standard.object(forKey: LoungeSetting.storageKey)
+        defer { UserDefaults.standard.set(saved, forKey: LoungeSetting.storageKey) }
+        // On by default (spec 2026-12-03-lounge-setting): the shop, PC and communication open from the Lounge's counters.
+        UserDefaults.standard.removeObject(forKey: LoungeSetting.storageKey)
+        #expect(PopoverDestination.showsLounge)
+        #expect(PopoverDestination.menuOrder == [.party, .battle, .bag, .lounge, .badges, .trainerCard, .account])
+        #expect(PopoverDestination.allCases.filter(\.isLoungeService) == [.storage, .trade, .store, .exchange])
+        // Turned off: they are menu entries again and close back to the menu.
+        UserDefaults.standard.set(false, forKey: LoungeSetting.storageKey)
         #expect(PopoverDestination.menuOrder == [.party, .battle, .bag, .store, .badges, .storage, .trainerCard, .trade, .account])
         #expect(PopoverDestination.allCases.filter(\.isLoungeService).isEmpty)
         // The BP exchange (spec 2026-11-30-lounge-frontier-bp) opens from the Battle Frontier lobby clerk only.

@@ -145,9 +145,22 @@ extension PetView {
         store.recordEncounterThemeChoice(theme, previous: previous)
     }
 
+    /// 켜기 (true) or 끄기 (false) under the settings cursor: the two places after the waiting-screen themes.
+    var focusedLoungeOption: Bool? {
+        let index = settingsCursor - LanguagePreference.all.count - EncounterWaitingTheme.allCases.count - 1
+        return [true, false].indices.contains(index) ? [true, false][index] : nil
+    }
+
+    /// Saves the Lounge on/off choice and records it (spec 2026-12-03-lounge-setting).
+    func selectLounge(_ on: Bool) {
+        guard on != loungeEnabled else { return }
+        loungeEnabled = on
+        store.recordLoungeChoice(enabled: on)
+    }
+
     /// Arrow keys walk the local settings in screen order; Enter presses the focused control.
     func handleSettingsKey(_ key: GameKey) -> Bool {
-        let last = LanguagePreference.all.count + EncounterWaitingTheme.allCases.count + 1
+        let last = LanguagePreference.all.count + EncounterWaitingTheme.allCases.count + 3
         switch key {
         case .up, .down, .left, .right:
             settingsCursor = GameListNavigation.move(key, index: settingsCursor, selectable: Array(0...last))
@@ -155,6 +168,7 @@ extension PetView {
             if settingsCursor == 0 { store.openNotificationSettings() }
             else if settingsCursor == last { onCheckUpdates(true) }
             else if let theme = focusedEncounterTheme { selectEncounterTheme(theme) }
+            else if let on = focusedLoungeOption { selectLounge(on) }
             else { LanguageSettingRow.select(LanguagePreference.all[settingsCursor - 1]) }
         default: return false
         }
@@ -176,7 +190,8 @@ extension PetView {
                 LanguageSettingRow(focused: LanguagePreference.all.indices.contains(settingsCursor - 1)
                     ? LanguagePreference.all[settingsCursor - 1] : nil)
                 EncounterThemeSettingRow(focused: focusedEncounterTheme, onSelect: selectEncounterTheme)
-                AppUpdateSettingsRow(isFocused: settingsCursor == LanguagePreference.all.count + EncounterWaitingTheme.allCases.count + 1) {
+                LoungeSettingRow(focused: focusedLoungeOption, onSelect: selectLounge)
+                AppUpdateSettingsRow(isFocused: settingsCursor == LanguagePreference.all.count + EncounterWaitingTheme.allCases.count + 3) {
                     onCheckUpdates(true)
                 }
             }

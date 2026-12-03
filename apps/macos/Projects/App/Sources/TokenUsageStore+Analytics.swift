@@ -62,6 +62,15 @@ extension TokenUsageStore {
         ])
     }
 
+    /// `lounge_setting_changed`: who turns the Lounge off or back on (spec 2026-12-03-lounge-setting).
+    func recordLoungeChoice(enabled: Bool) {
+        analytics.record(Self.loungeSettingEvent(enabled: enabled))
+    }
+
+    static func loungeSettingEvent(enabled: Bool) -> AnalyticsEvent {
+        AnalyticsEvent(name: "lounge_setting_changed", properties: ["enabled": .bool(enabled)])
+    }
+
     func recordDisplay(_ display: AnalyticsDisplay) {
         guard isLocalOnly else { return }
         let items = displayTracker.resolve(display, game: game)
