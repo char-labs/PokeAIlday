@@ -360,6 +360,8 @@ DROPPED_PROPS = {(12, 5), (2, 7), (3, 7), (4, 8), (4, 9), (3, 9), (13, 10), (15,
 GATE, DOOR = 41, 109
 # The link counters slide this many tiles east to meet the heal counter (the room's right counter).
 LINK = 3
+# The back doorway strip, jambs and threshold included: 2 tiles from half a tile into the trade door section.
+DOOR_STRIP = 32
 # Floors and ramps stay below this; wall tops start at 96.
 WALL_TOP = 80
 # Where people walk, room tile (x, z) = LAYOUT_ROWS[z][x]: '.' floor, 'M' the entrance mat (south press leaves),
@@ -572,6 +574,21 @@ def build_room(art, manifest, light, scenes, texture_files):
     room = room + rest + wall + props + shift(links_model + links_props, dx=LINK * 16)
     # Three more plain columns (copies of column 13) before the right wall.
     room = insert(room, 0, edge(14), edge(13), edge(14), 3)
+    # The battle doorway is the trade doorway's copy, 4 tiles east: the section cut at tile 10's edge took the right
+    # doorway's jamb, and only the trade doorway had its sunken threshold, so the two doors' dark feet differed
+    # (user report 2026-12-03). It is copied after the plain columns are inserted, which copy column 13 where the
+    # strip ends.
+    # Only the wall, door frame and floor are copied; the link counters' ends, which reach into the strip, stay.
+    shell = lambda t: top(t) > 20 or top(t) < 0.5
+    trade = edge(4) + LINK * 16 + 8
+    battle = trade + 64
+    near = lambda lo: slab(slab(room, 0, lo, lo + DOOR_STRIP), 2, -1e9, edge(3))
+    copy, _ = select(near(trade), shell)
+    _, kept = select(near(battle), shell)
+    # Each material group stays one mesh, in its place.
+    parts = [slab(room, 0, -1e9, battle), slab(room, 0, battle + DOOR_STRIP, 1e9),
+             slab(slab(room, 0, battle, battle + DOOR_STRIP), 2, edge(3), 1e9), kept, shift(copy, dx=64)]
+    room = [(groups[0][0], [t for _, tris in groups for t in tris]) for groups in zip(*parts)]
     # The original escalator's leftovers lie outside the walls; wall tops that reached past them are cut at the edge.
     room = [(k, [t for t in tris if 0 <= tile(t)[0] <= 19]) for k, tris in room]
     room = slab(slab(room, 0, edge(0), edge(20)), 2, edge(0), 1e9)
