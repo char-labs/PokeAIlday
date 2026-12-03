@@ -72,6 +72,42 @@ struct AnalyticsTransitionTests {
         #expect(nextEvents.first { $0.name == "encounter_available" }?.properties["desktopContribution"] == .string("desktop_only"))
     }
 
+    /// A shiny wild Pokémon records when it appears and when it is caught; a regular one records neither.
+    @Test func shinyEncounterAndCaptureAreRecorded() throws {
+        var previous = starter()
+        var next = previous
+        _ = next.applyTokens(5_000_000)
+        let regular = AnalyticsTransition.prepare(previous: previous, next: &next, command: nil, steps: [])
+        #expect(regular.contains { $0.name == "encounter_available" })
+        #expect(!regular.contains { $0.name.hasPrefix("shiny_") })
+
+        next = previous
+        _ = next.applyTokens(5_000_000)
+        var save = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(next)) as? [String: Any])
+        var encounter = try #require(save["pendingEncounter"] as? [String: Any])
+        var wild = try #require(encounter["pokemon"] as? [String: Any])
+        wild["shiny"] = true
+        encounter["pokemon"] = wild
+        save["pendingEncounter"] = encounter
+        var inventory = try #require(save["inventory"] as? [String: Any])
+        inventory["stacks"] = ((inventory["stacks"] as? [Any]) ?? []) + ["masterBall", 1]
+        save["inventory"] = inventory
+        next = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: save))
+        let appeared = AnalyticsTransition.prepare(previous: previous, next: &next, command: nil, steps: [])
+        let pending = try #require(next.pendingEncounter)
+        let dex = try #require(KantoSpecies.species(named: pending.pokemon.name)?.dexNumber)
+        let shiny = try #require(appeared.first { $0.name == "shiny_encounter_available" })
+        #expect(shiny.properties == ["speciesId": .int(dex), "encounterId": .string(try #require(pending.analyticsID).uuidString)])
+
+        next.startBattle()
+        previous = next
+        var steps: [LocalBattleStep] = []
+        next.performLocalCommand(.capture(ball: .masterBall)) { steps.append($0) }
+        let caught = AnalyticsTransition.prepare(previous: previous, next: &next, command: "capture", steps: steps)
+        #expect(caught.contains { $0.name == "capture_completed" })
+        #expect(caught.first { $0.name == "shiny_capture_completed" }?.properties == ["speciesId": .int(dex)])
+    }
+
     @Test func legacySaveDoesNotGuessStarterOrEncounterAttribution() throws {
         var game = starter()
         _ = game.applyTokens(20_000)

@@ -130,6 +130,9 @@ enum AnalyticsTransition {
                 properties["encounterRulesVersion"] = .string(TrainerGame.localEncounterAnalyticsRulesVersion)
             }
             events.append(AnalyticsEvent(name: "encounter_available", properties: properties))
+            if let wild = next.pendingEncounter?.pokemon, wild.isShiny {
+                events.append(shinyEvent("shiny_encounter_available", wild, encounterID: id))
+            }
         }
         if previous.battle == nil, let battle = next.battle {
             var properties: [String: AnalyticsEvent.Value] = ["battleKind": .string(battle.gym == nil ? "wild" : "gym")]
@@ -144,7 +147,16 @@ enum AnalyticsTransition {
                 "battleKind": .string(battle.gym == nil ? "wild" : "gym"), "outcome": .string(result),
             ]))
             if captured { events.append(AnalyticsEvent(name: "capture_completed")) }
+            if captured, battle.wild.isShiny { events.append(shinyEvent("shiny_capture_completed", battle.wild, encounterID: nil)) }
         }
         return events
+    }
+
+    /// Shiny Pokémon are rare (spec 2026-12-03-shiny-analytics): the species only, no nickname or game IDs.
+    private static func shinyEvent(_ name: String, _ pokemon: GamePokemon, encounterID: UUID?) -> AnalyticsEvent {
+        var properties: [String: AnalyticsEvent.Value] = [:]
+        if let dex = KantoSpecies.species(named: pokemon.name)?.dexNumber { properties["speciesId"] = .int(dex) }
+        if let encounterID { properties["encounterId"] = .string(encounterID.uuidString) }
+        return AnalyticsEvent(name: name, properties: properties)
     }
 }
