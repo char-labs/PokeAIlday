@@ -279,11 +279,11 @@ struct HGSSItemBrowser: View {
     }
 
     private func shopPrompt(_ entry: Entry) -> String {
-        quantityPrompt(entry) ?? currency.confirmation(item: entry.item.displayName, quantity: 1, total: entry.unitPrice)
+        quantityPrompt(entry) ?? currency.confirmation(item: entry.item.itemName, quantity: 1, total: entry.unitPrice)
     }
 
     private var shopProductDescription: String? {
-        guard money != nil, showsAction, !confirmingQuantity, !purchaseCompleted, activeNotice == nil else { return nil }
+        guard money != nil, showsAction, !purchaseCompleted, activeNotice == nil else { return nil }
         // A BP prize reads its own line (a TM's move); the yen shop its usage line.
         return currency == .yen ? selected?.item.shopUsageDescription : selected?.explanation
     }
@@ -940,9 +940,9 @@ struct HGSSItemBrowser: View {
     private func quantityPrompt(_ entry: Entry) -> String? {
         guard quantityMaximum != nil else { return nil }
         if confirmingQuantity {
-            return currency.confirmation(item: entry.item.displayName, quantity: quantity, total: entry.unitPrice * quantity)
+            return currency.confirmation(item: entry.item.itemName, quantity: quantity, total: entry.unitPrice * quantity)
         }
-        return currency.quantityQuestion(item: entry.item.displayName)
+        return currency.quantityQuestion(item: entry.item.itemName)
     }
 
     private func buy() {

@@ -380,8 +380,11 @@ extension PetView {
                 let held = store.game.inventory.quantity(of: offer.item)
                 let isFull = held >= Inventory.maximumQuantity
                 return .init(item: offer.item, detail: HGSSCurrency.battlePoints.amount(offer.price),
+                    // The slot shows the TM by number as in the original, so the description names its move.
                     explanation: offer.item.technicalMachineMoveID.flatMap { id in
-                        MoveInformation.catalog.first { $0.id == id }?.localizedDescription } ?? offer.item.shopUsageDescription,
+                        MoveInformation.catalog.first { $0.id == id }.map { L10n.t("{move}: {description}",
+                            ["move": MoveDisplayName.name(for: "", moveId: id), "description": $0.localizedDescription]) }
+                    } ?? offer.item.shopUsageDescription,
                     actionTitle: isFull ? L10n.t("최대 보유") : L10n.t("1개 교환"),
                     canAct: !isFull && !inBattle && !store.gameCommandInFlight,
                     maximumQuantity: store.game.exchangeableQuantity(of: offer.item), unitPrice: offer.price, heldQuantity: held,

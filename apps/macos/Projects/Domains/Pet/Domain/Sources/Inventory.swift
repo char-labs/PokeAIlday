@@ -61,7 +61,8 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
     case focusSash, focusBand, choiceBand, choiceScarf, scopeLens, muscleBand, brightPowder, whiteHerb, powerHerb,
          toxicOrb, flameOrb, leftovers, lifeOrb, choiceSpecs, expertBelt, quickClaw, shellBell, wiseGlasses, mentalHerb
     case cheriBerry, chestoBerry, pechaBerry, rawstBerry, aspearBerry, leppaBerry, oranBerry, lumBerry, sitrusBerry
-    case tm02, tm03, tm06, tm13, tm17, tm19, tm26, tm29, tm30, tm31, tm34, tm40, tm48, tm50, tm79, tm80, tm81, tm91
+    case tm02, tm03, tm04, tm06, tm13, tm14, tm15, tm17, tm19, tm22, tm23, tm24, tm25, tm26, tm29, tm30, tm31, tm32, tm34,
+         tm35, tm36, tm38, tm40, tm44, tm48, tm50, tm52, tm59, tm61, tm68, tm71, tm73, tm75, tm79, tm80, tm81, tm90, tm91
     case hm01, hm02, hm03, hm04, hm05, hm06, hm07, hm08
 
     public var id: String { rawValue }
@@ -79,8 +80,10 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
              .wiseGlasses, .mentalHerb: .heldItems
         case .cheriBerry, .chestoBerry, .pechaBerry, .rawstBerry, .aspearBerry, .leppaBerry, .oranBerry, .lumBerry,
              .sitrusBerry: .berries
-        case .tm02, .tm03, .tm06, .tm13, .tm17, .tm19, .tm26, .tm29, .tm30, .tm31, .tm34, .tm40,
-             .tm48, .tm50, .tm79, .tm80, .tm81, .tm91,
+        case .tm02, .tm03, .tm04, .tm06, .tm13, .tm14, .tm15, .tm17, .tm19, .tm22, .tm23, .tm24,
+             .tm25, .tm26, .tm29, .tm30, .tm31, .tm32, .tm34, .tm35, .tm36, .tm38, .tm40, .tm44,
+             .tm48, .tm50, .tm52, .tm59, .tm61, .tm68, .tm71, .tm73, .tm75, .tm79, .tm80, .tm81,
+             .tm90, .tm91,
              .hm01, .hm02, .hm03, .hm04, .hm05, .hm06, .hm07, .hm08: .technicalMachines
         }
     }
@@ -100,6 +103,12 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         }
     }
 
+    /// The HGSS item name, a TM by its number only ("기술머신29", "TM29"), as the original shop slots show it.
+    public var itemName: String {
+        guard technicalMachineMoveID != nil else { return displayName }
+        return GameText.isTranslated() ? rawValue.uppercased() : koreanName
+    }
+
     /// The Korean name, or the HGSS item name in a translated language.
     public var displayName: String {
         if let id = technicalMachineMoveID {
@@ -113,21 +122,41 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         switch self {
         case .tm02: (337, "dragon")
         case .tm03: (352, "water")
+        case .tm04: (347, "psychic")
         case .tm06: (92, "poison")
         case .tm13: (58, "ice")
+        case .tm14: (59, "ice")
+        case .tm15: (63, "normal")
         case .tm17: (182, "normal")
         case .tm19: (202, "grass")
+        case .tm22: (76, "grass")
+        case .tm23: (231, "steel")
+        case .tm24: (85, "electric")
+        case .tm25: (87, "electric")
         case .tm26: (89, "ground")
         case .tm29: (94, "psychic")
         case .tm30: (247, "ghost")
         case .tm31: (280, "fighting")
+        case .tm32: (104, "normal")
         case .tm34: (351, "electric")
+        case .tm35: (53, "fire")
+        case .tm36: (188, "poison")
+        case .tm38: (126, "fire")
         case .tm40: (332, "flying")
+        case .tm44: (156, "psychic")
         case .tm48: (285, "psychic")
         case .tm50: (315, "fire")
+        case .tm52: (411, "fighting")
+        case .tm59: (406, "dragon")
+        case .tm61: (261, "fire")
+        case .tm68: (416, "normal")
+        case .tm71: (444, "rock")
+        case .tm73: (86, "electric")
+        case .tm75: (14, "normal")
         case .tm79: (399, "dark")
         case .tm80: (157, "rock")
         case .tm81: (404, "bug")
+        case .tm90: (164, "normal")
         case .tm91: (430, "steel")
         case .hm01: (15, "normal")
         case .hm02: (19, "flying")

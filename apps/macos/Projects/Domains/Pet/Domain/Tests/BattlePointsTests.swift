@@ -39,8 +39,12 @@ struct BattlePointsTests {
         for (item, price) in hgss { #expect(TrainerGame.battlePointOffer(for: item)?.price == price) }
         let machines = InventoryItem.allCases.filter { $0.technicalMachineMoveID != nil && !$0.isHiddenMachine }
         #expect(BattlePointCounter.technicalMachines.offers.map(\.item) == machines)
-        let original: [InventoryItem: Int] = [.tm40: 40, .tm31: 40, .tm81: 64, .tm26: 80, .tm30: 64, .tm06: 32]
+        let original: [InventoryItem: Int] = [.tm40: 40, .tm31: 40, .tm81: 64, .tm26: 80, .tm30: 64, .tm06: 32,
+            .tm04: 48, .tm36: 80, .tm59: 80, .tm61: 32, .tm71: 80, .tm73: 32]
         for (item, price) in original { #expect(TrainerGame.battlePointOffer(for: item)?.price == price) }
+        // 2026-12-03: the popular TMs added on request, each one the battle engine can run.
+        #expect(machines.count == 38 && [.tm35, .tm24, .tm14].allSatisfy(machines.contains))
+        for machine in machines { #expect(MachineLearning.move(machine) != nil, "\(machine)") }
     }
 
     @Test func anExchangeTakesTheBPAndGivesTheItemTogether() {

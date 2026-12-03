@@ -6,6 +6,7 @@ import Foundation
 /// Platinum's `MART_TYPE_FRONTIER`. Stock is the app's: left, the Kanto evolution stones, the vitamins, held battle
 /// items and battle berries; right, every TM in the app. Prizes the HGSS exchange also sells keep their original
 /// prices (`scr_seq_D32_022`/`_024`); the rest are priced by how sought-after they are (app rule, no original source).
+/// Popular TMs outside the HGSS exchange were added on user request (2026-12-03).
 public enum BattlePointCounter: String, CaseIterable, Sendable {
     case items
     case technicalMachines
@@ -25,12 +26,19 @@ public enum BattlePointCounter: String, CaseIterable, Sendable {
                 + [InventoryItem.oranBerry, .cheriBerry, .chestoBerry, .pechaBerry, .rawstBerry, .aspearBerry, .leppaBerry]
                     .map { .init(item: $0, price: 1) }
         case .technicalMachines:
-            [.init(item: .tm02, price: 64), .init(item: .tm03, price: 48), .init(item: .tm06, price: 32),
-             .init(item: .tm13, price: 80), .init(item: .tm17, price: 48), .init(item: .tm19, price: 48),
-             .init(item: .tm26, price: 80), .init(item: .tm29, price: 80), .init(item: .tm30, price: 64),
-             .init(item: .tm31, price: 40), .init(item: .tm34, price: 32), .init(item: .tm40, price: 40),
-             .init(item: .tm48, price: 32), .init(item: .tm50, price: 64), .init(item: .tm79, price: 48),
-             .init(item: .tm80, price: 64), .init(item: .tm81, price: 64), .init(item: .tm91, price: 64)]
+            [.init(item: .tm02, price: 64), .init(item: .tm03, price: 48), .init(item: .tm04, price: 48),
+             .init(item: .tm06, price: 32), .init(item: .tm13, price: 80), .init(item: .tm14, price: 64),
+             .init(item: .tm15, price: 64), .init(item: .tm17, price: 48), .init(item: .tm19, price: 48),
+             .init(item: .tm22, price: 48), .init(item: .tm23, price: 40), .init(item: .tm24, price: 80),
+             .init(item: .tm25, price: 64), .init(item: .tm26, price: 80), .init(item: .tm29, price: 80),
+             .init(item: .tm30, price: 64), .init(item: .tm31, price: 40), .init(item: .tm32, price: 32),
+             .init(item: .tm34, price: 32), .init(item: .tm35, price: 80), .init(item: .tm36, price: 80),
+             .init(item: .tm38, price: 64), .init(item: .tm40, price: 40), .init(item: .tm44, price: 32),
+             .init(item: .tm48, price: 32), .init(item: .tm50, price: 64), .init(item: .tm52, price: 64),
+             .init(item: .tm59, price: 80), .init(item: .tm61, price: 32), .init(item: .tm68, price: 64),
+             .init(item: .tm71, price: 80), .init(item: .tm73, price: 32), .init(item: .tm75, price: 48),
+             .init(item: .tm79, price: 48), .init(item: .tm80, price: 64), .init(item: .tm81, price: 64),
+             .init(item: .tm90, price: 48), .init(item: .tm91, price: 64)]
         }
     }
 }

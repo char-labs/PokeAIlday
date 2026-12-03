@@ -20,7 +20,8 @@ struct HGSSVisualAuditTests {
             "normal", "fire", "water", "electric", "grass", "ice", "fighting", "poison", "ground",
             "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel",
         ])
-        #expect(samples.contains(.tm29))
+        // The first TM of each type: TM04 (Calm Mind) for psychic since the 2026-12-03 BP additions.
+        #expect(samples.contains(.tm04))
         #expect(samples.allSatisfy { $0.bagPocket == .technicalMachines && $0.technicalMachineMoveID != nil })
         let bundle = try resources()
         for offset in stride(from: 0, to: samples.count, by: 6) {
@@ -637,7 +638,7 @@ struct HGSSVisualAuditTests {
                 for quantity in [1, 99] {
                     let item = offer.item.displayName
                     let total = offer.price * quantity
-                    let priceLine = "\(item) \(quantity)개, 모두 ¥\(total)이에요."
+                    let priceLine = "\(item) \(quantity)개, ¥\(total)이에요."
                     let whole = priceLine + " 괜찮을까요?"
                     let reference = !fits(whole) && fits(priceLine) ? priceLine + "\n괜찮을까요?" : whole
                     let prompt = HGSSCurrency.yen.confirmation(item: item, quantity: quantity, total: total)
@@ -656,6 +657,37 @@ struct HGSSVisualAuditTests {
                             "\(item) × \(quantity)")
                 }
             }
+        }
+    }
+
+    /// docs/specs/2026-11-30-lounge-frontier-bp.md: the BP confirmation shows its whole two-line question, no longer
+    /// squeezed into one line ending in "…", and the prize description sits in the bottom window as in the original
+    /// (2026-12-03).
+    @Test func bpConfirmationShowsTheWholeQuestionAndTheDescriptionBelow() throws {
+        try L10n.with(.korean) {
+            let bundle = try resources()
+            func screen(description: String?) -> some View {
+                HGSSShopScreen(mode: .confirm, money: 300, visible: [], selected: nil, returnSelected: false,
+                    page: 0, pageCount: 1, quantity: 1,
+                    prompt: HGSSCurrency.battlePoints.confirmation(item: "기합의머리띠", quantity: 1, total: 48),
+                    productDescription: description, confirmYes: true,
+                    onSlot: { _ in }, onPage: { _ in }, onBack: {}, onStep: { _ in }, onBuy: {}, onYes: {}, onNo: {},
+                    currency: .battlePoints)
+                    .environment(\.hgssAssetBundle, bundle)
+            }
+            let actual = try render(screen(description: "지니게 하는 도구. 기절할 공격을 받아도 가끔 HP 1로 버틴다."),
+                                    name: "exchange-bp-confirm-held-item")
+            let expected = try #require(ImageRenderer(content: screen(description: nil)).cgImage)
+            let dialogue = CGRect(x: 0, y: 0, width: 512, height: 96)
+            let actualText = try #require(actual.cropping(to: dialogue))
+            let expectedText = try #require(expected.cropping(to: dialogue))
+            #expect(NSBitmapImageRep(cgImage: actualText).representation(using: .png, properties: [:])
+                    == NSBitmapImageRep(cgImage: expectedText).representation(using: .png, properties: [:]))
+            let bottom = CGRect(x: 16, y: 288, width: 480, height: 96)
+            let withDescription = try #require(actual.cropping(to: bottom))
+            let withoutDescription = try #require(expected.cropping(to: bottom))
+            #expect(NSBitmapImageRep(cgImage: withDescription).representation(using: .png, properties: [:])
+                    != NSBitmapImageRep(cgImage: withoutDescription).representation(using: .png, properties: [:]))
         }
     }
 

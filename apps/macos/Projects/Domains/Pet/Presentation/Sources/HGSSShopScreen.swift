@@ -17,8 +17,8 @@ enum HGSSCurrency: Equatable {
 
     func confirmation(item: String, quantity: Int, total: Int) -> String {
         self == .yen
-            ? L10n.t("{item} {quantity}개, 모두 ¥{total}이에요. 괜찮을까요?", ["item": item, "quantity": "\(quantity)", "total": "\(total)"])
-            : L10n.t("{item} {quantity}개,\n모두 {total} BP예요. 괜찮을까요?", ["item": item, "quantity": "\(quantity)", "total": "\(total)"])
+            ? L10n.t("{item} {quantity}개, ¥{total}이에요. 괜찮을까요?", ["item": item, "quantity": "\(quantity)", "total": "\(total)"])
+            : L10n.t("{item} {quantity}개,\n{total} BP예요. 괜찮을까요?", ["item": item, "quantity": "\(quantity)", "total": "\(total)"])
     }
 }
 
@@ -87,6 +87,7 @@ struct HGSSShopScreen: View {
                 chosen(background: "shop-confirm")
                 confirmation
                 dialogue(prompt)
+                confirmDescription
             case .message(let text):
                 if selected == nil { list.disabled(true).accessibilityHidden(true) }
                 else { chosen(background: "shop-confirm") }
@@ -111,13 +112,13 @@ struct HGSSShopScreen: View {
             Button { onSlot(entry) } label: {
                 ZStack(alignment: .topLeading) {
                     image("shop-slot", x: 0, y: 0)
-                    text(entry.item.displayName, x: 40, y: 3, width: 80)
+                    text(entry.item.itemName, x: 40, y: 3, width: 80)
                     text(entry.detail, x: 66, y: 19, width: 54)
                 }
                 .frame(width: 248, height: 76, alignment: .topLeading).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(entry.item.displayName), \(entry.detail)")
+            .accessibilityLabel("\(entry.item.itemName), \(entry.detail)")
             .accessibilityHint(entry.item.shopUsageDescription)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .offset(x: (2 + 128 * column) * 2, y: (37 + 40 * row) * 2)
@@ -143,7 +144,7 @@ struct HGSSShopScreen: View {
     @ViewBuilder private func chosen(background: String) -> some View {
         image(background, x: 0, y: 0)
         if let selected {
-            text(selected.item.displayName, x: 96, y: 56, width: 90)
+            text(selected.item.itemName, x: 96, y: 56, width: 90)
             text(selected.detail, x: 132, y: 72, width: 54)
             icon(selected, center: CGPoint(x: 86, y: 76))
             text(L10n.t("가진 수"), x: 8, y: 108, width: 64)
@@ -198,9 +199,24 @@ struct HGSSShopScreen: View {
         .offset(x: 416, y: y * 2)
     }
 
+    /// While asking, the prize description keeps the original's own window at the bottom (window (5,18) 27×6).
+    @ViewBuilder private var confirmDescription: some View {
+        if let productDescription {
+            Text(productDescription).hgssDialogue(compact: true)
+                .hgssFit(lines: 2, minimumScale: HGSS.Fit.tight)
+                .hgssDialoguePanel()
+                // Spans the screen like the dialogue above, flush with the bottom edge as that one is with the top.
+                .frame(width: HGSS.Metrics.canvas.width - 32)
+                .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height, alignment: .bottom)
+                .allowsHitTesting(false)
+        }
+    }
+
     /// Dialogue window (2,1) 27×4 with its 8 px frame, covering the money header as in the original.
     private func dialogue(_ message: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        // The confirmation needs both lines; its prize was described while choosing the quantity.
+        let productDescription = mode == .confirm ? nil : productDescription
+        return VStack(alignment: .leading, spacing: 6) {
             Group {
                 if mode == .confirm, currency == .yen, productDescription == nil, L10n.language == .korean {
                     // Prefer a whole sentence per line when the price sentence fits at native size.
