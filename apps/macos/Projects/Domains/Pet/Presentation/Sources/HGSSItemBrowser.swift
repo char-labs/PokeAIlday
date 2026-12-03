@@ -353,10 +353,10 @@ struct HGSSItemBrowser: View {
             itemMenuBackdrop(entry, plateTop: HGSS.ds(40))
             descriptionBand(entry.explanation)
                 .offset(x: HGSS.ds(8), y: HGSS.ds(81))
-            // BAG_APP_WINDOW_MAIN_ITEM_ACTION sits at DS y 0-32 (frame x 8-240); widened to x 8-248 so both windows are centred.
+            // BAG_APP_WINDOW_MAIN_ITEM_ACTION sits at DS y 0-32 (frame x 8-240); widened to the full width with no
+            // side margins (user report 2026-12-03).
             messageWindow(activeNotice ?? L10n.t("{item|을/를} 어떻게 할까요?", ["item": entry.item.displayName]),
-                          width: HGSS.ds(240), height: HGSS.ds(32))
-                .offset(x: HGSS.ds(8))
+                          height: HGSS.ds(32))
             HGSSBagItemMenu(titles: menu.map { $0?.title }, selectedIndex: menuIndex, background: .clear,
                             accessibilityLabel: entry.item.displayName) { index in
                 if index == HGSSBagItemMenu.cancel { dismissAction() } else { menu[index]?.run() }
@@ -404,7 +404,7 @@ struct HGSSItemBrowser: View {
     }
 
     /// The one-line message window with the orange frame ("{item} is selected.").
-    private func messageWindow(_ text: String, width: CGFloat = HGSS.Metrics.canvas.width - HGSS.ds(8),
+    private func messageWindow(_ text: String, width: CGFloat = HGSS.Metrics.canvas.width,
                                height: CGFloat = HGSS.ds(24)) -> some View {
         Text(text).hgssDialogue().lineLimit(1).hgssFit()
             .padding(.horizontal, HGSS.ds(6))

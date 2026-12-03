@@ -122,6 +122,25 @@ struct BagKeyboardNavigationTests {
         #expect(cursor.contains { abs(CGFloat($0) / (2 * scale) - 131) < 2 }, "cursor frame on USE")
     }
 
+    /// The "{item} — what to do?" window spans the screen's full width (user report 2026-12-03: margins on both sides).
+    @Test func theItemMenuQuestionFillsTheWidth() throws {
+        let box = Box(), window = host(box, canGive: true)
+        defer { window.close() }
+        try press(36, in: window)
+        let view = try #require(window.contentView)
+        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let image = try #require(bitmap.cgImage)
+        let scale = CGFloat(image.width) / 512, measure = PixelMeasure(image)
+        // The window's white inside on its middle row, DS y 16, reaches within its frame of both screen edges.
+        let row = Int(16 * 2 * scale)
+        let white = (0..<image.width).filter { x in
+            measure.color(x: x, y: row).map { min($0.redComponent, $0.greenComponent, $0.blueComponent) > 0.95 } == true
+        }
+        let left = try #require(white.first), right = try #require(white.last)
+        #expect(CGFloat(left) / (2 * scale) < 4 && CGFloat(right) / (2 * scale) > 252, "\(left)…\(right)")
+    }
+
     /// The longest bag description (Heart Scale, three lines) still fits the item menu's description window.
     @Test func theItemMenuFitsALongDescription() throws {
         let box = Box()
