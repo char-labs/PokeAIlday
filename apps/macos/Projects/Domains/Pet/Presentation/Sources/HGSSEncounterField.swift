@@ -35,6 +35,8 @@ struct HGSSEncounterField: View {
     let party: HGSSEncounterParty
     /// Tests freeze the scene's clock (seconds).
     var frozenTime: Double? = nil
+    /// 배틀하기's HGSS wild-battle transition over the whole screen.
+    var transition: HGSSWildEncounterTransition.Frame? = nil
 
     static let size = CGSize(width: 512, height: 384)
     /// Half the screen: the party tray below takes two rows of party cards (`HGSS.Metrics.partySlot`).
@@ -57,10 +59,11 @@ struct HGSSEncounterField: View {
             }
             .frame(width: Self.size.width, height: Self.sceneHeight)
             .clipped()
-            if let question { WildWaitQuestionBox(question: question) } else { WildWaitPartyTray(party: party) }
+            if let question { WildWaitQuestionBox(question: question, lead: lead, icon: lead.flatMap { party.icon($0.name) }) } else { WildWaitPartyTray(party: party) }
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .background(WildWaitPalette.tray)
+        .overlay { if let transition { HGSSWildEncounterTransitionView(frame: transition) } }
         .environment(\.colorScheme, .light)
     }
 }
@@ -81,7 +84,7 @@ enum WildWaitPalette {
     static let bush = rgb(0x1E5A33), bushLight = rgb(0x3C8F4E), leaf = rgb(0xB7E36B), shadow = rgb(0x1A3D25)
     static let tray = rgb(0x22303F), plate = rgb(0x31465A), plateEdge = rgb(0x0F1821), plateLight = rgb(0x4C6680)
     static let ink = rgb(0xF2F6FA), dim = rgb(0x8EA3B6), cursor = rgb(0xFFD23F), live = rgb(0x5BE37D), rest = rgb(0x7D8C99)
-    static let alert = rgb(0xE8483B)
+    static let alert = rgb(0xE8483B), male = rgb(0x7DB4FF), female = rgb(0xFF8A80)
     static let hpGood = rgb(0x58D86A), hpMid = rgb(0xF2C744), hpLow = rgb(0xEF5B4C), hpEmpty = rgb(0x16212B)
 }
 
@@ -444,35 +447,82 @@ struct WildWaitIcon: View {
     }
 }
 
-/// The question under the scene: who came out, and 배틀하기 / 나중에.
+/// The question under the scene: the lead's state on top (what the battle would be fought with), then 배틀하기 / 나중에.
 private struct WildWaitQuestionBox: View {
     let question: HGSSEncounterQuestion
+    let lead: GamePokemon?
+    let icon: NSImage?
 
     var body: some View {
-        // The species, level and shininess stay hidden until the battle entrance.
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(L10n.t("풀숲에서 무언가 나타났어요!")).font(HGSS.font(16, bold: true))
-                Text(question.canBattle ? L10n.t("지금 배틀할까요?") : L10n.t("대표 포켓몬이 기절해서 배틀할 수 없어요"))
-                    .font(HGSS.font(12)).foregroundStyle(WildWaitPalette.dim)
+        VStack(spacing: HGSS.Metrics.gap) {
+            if let lead { WildWaitLeadCard(pokemon: lead, icon: icon) }
+            // The species, level and shininess stay hidden until the battle entrance.
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L10n.t("풀숲에서 야생 포켓몬이 나타났어요!")).font(HGSS.font(16, bold: true))
+                    Text(question.canBattle ? L10n.t("지금 배틀할까요?") : L10n.t("대표 포켓몬이 기절해서 배틀할 수 없어요"))
+                        .font(HGSS.font(12)).foregroundStyle(WildWaitPalette.dim)
+                }
+                Spacer(minLength: 0)
+                VStack(spacing: 6) {
+                    choice(L10n.t("배틀하기"), index: 0, action: question.onBattle).disabled(!question.canBattle)
+                    choice(L10n.t("나중에"), index: 1, action: question.onLater)
+                }
             }
-            Spacer(minLength: 0)
-            VStack(spacing: 6) {
-                choice(L10n.t("배틀하기"), index: 0, action: question.onBattle).disabled(!question.canBattle)
-                choice(L10n.t("나중에"), index: 1, action: question.onLater)
-            }
+            .padding(.horizontal, HGSS.Metrics.gap)
+            .frame(maxHeight: .infinity)
         }
         .foregroundStyle(WildWaitPalette.ink)
-        .padding(.horizontal, 16)
+        .padding(HGSS.Metrics.gap)
         .frame(width: HGSSEncounterField.size.width, height: HGSSEncounterField.size.height - HGSSEncounterField.sceneHeight)
     }
 
     private func choice(_ title: String, index: Int, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(HGSS.font(16, bold: true))
-                .frame(width: 128, height: 40)
+                .frame(width: 128, height: 36)
                 .background(WildWaitPlateBackground(selected: question.cursor == index))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// The lead's state while the question waits: icon, name, gender, ★, level, HP, status and held item.
+private struct WildWaitLeadCard: View {
+    let pokemon: GamePokemon
+    let icon: NSImage?
+
+    var body: some View {
+        let fainted = pokemon.hp <= 0
+        HStack(spacing: HGSS.Metrics.gap) {
+            WildWaitIcon(image: icon).saturation(fainted ? 0 : 1).opacity(fainted ? 0.5 : 1)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 4) {
+                    Text(PokemonDisplayName.name(of: pokemon)).font(HGSS.font(16, bold: true)).lineLimit(1).hgssFit()
+                    if pokemon.gender != .genderless {
+                        Text(pokemon.gender == .female ? "♀" : "♂").font(HGSS.font(16, bold: true))
+                            .foregroundStyle(pokemon.gender == .female ? WildWaitPalette.female : WildWaitPalette.male)
+                    }
+                    Text("★").font(HGSS.font(12)).foregroundStyle(WildWaitPalette.cursor)
+                    Spacer(minLength: 0)
+                    Text("Lv.\(pokemon.progression.profile.level)").font(HGSS.font(16, bold: true))
+                }
+                HStack(spacing: HGSS.Metrics.gap) {
+                    HGSSHPBar(current: pokemon.hp, maximum: pokemon.maxHP)
+                    Text("\(max(0, pokemon.hp))/\(pokemon.maxHP)").font(HGSS.font(12)).monospacedDigit()
+                    HGSSStatusBadge(status: pokemon.status, fainted: fainted)
+                }
+                Text(pokemon.heldItemDisplayName.map { L10n.t("지닌 도구 {item}", ["item": $0]) } ?? L10n.t("지닌 도구 없음"))
+                    .font(HGSS.font(12)).foregroundStyle(WildWaitPalette.dim).lineLimit(1).hgssFit()
+            }
+        }
+        .padding(.horizontal, HGSS.Metrics.menuSpacing)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 84)
+        .background {
+            HGSSFrame(radius: HGSS.Radius.control, insetAmount: 2).fill(WildWaitPalette.plate)
+            HGSSFrame(radius: HGSS.Radius.control, insetAmount: 2).stroke(WildWaitPalette.plateEdge, lineWidth: 4)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

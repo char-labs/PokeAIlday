@@ -104,6 +104,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var waitingPartyMenuID: UUID?
     /// The wild Pokémon the player chose to battle; until then its encounter is asked on the waiting screen.
     @State var acceptedEncounterID: UUID?
+    /// The HGSS wild-battle transition frame while 배틀하기 covers the field.
+    @State var encounterTransitionFrame: HGSSWildEncounterTransition.Frame?
     @State var encounterAnswerCursor = 0
     @State var showsPartySummary = false
     @State var selectedRecoveryItem: InventoryItem?

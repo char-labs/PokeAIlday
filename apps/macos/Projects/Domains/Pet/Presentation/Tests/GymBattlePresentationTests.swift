@@ -233,6 +233,62 @@ struct GymBattlePresentationTests {
         try write(asking, name: "encounter-question")
     }
 
+    /// 배틀하기's HGSS grass transition over the field: a white flash, bars from the corners, then a black screen.
+    @Test func encounterTransitionCoversTheField() throws {
+        let bundle = try resources()
+        let party = encounterParty()
+        let question = HGSSEncounterQuestion(wild: GamePokemon(species: "Psyduck", level: 27), cursor: 0, canBattle: true,
+                                             onBattle: {}, onLater: {})
+        let transition = HGSSWildEncounterTransition(night: false)
+        func render(_ tick: Int) throws -> PixelMeasure {
+            let image = try capture(HGSSEncounterField(lead: party.members[0], encounterProgress: 1, question: question, party: party,
+                frozenTime: 1, transition: transition.frame(at: tick)).environment(\.hgssAssetBundle, bundle))
+            try write(image, name: "encounter-transition-\(tick)")
+            return PixelMeasure(image)
+        }
+        // Brightness 16: the whole screen is white at the flash's peak.
+        func red(_ pixels: PixelMeasure, _ x: Int, _ y: Int) -> CGFloat { pixels.color(x: x, y: y)?.redComponent ?? -1 }
+        let flash = try render(5)
+        #expect([(4, 4), (300, 300), (160, 140)].allSatisfy { red(flash, $0.0, $0.1) > 0.99 })
+        // Mid-wipe: the top-left cell (2×) is black, the centre is still the field.
+        let wipe = try render(36)
+        #expect(red(wipe, 32, 32) == 0 && red(wipe, 256, 200) > 0.01)
+        // The last frame is black from corner to corner.
+        let black = try render(HGSSWildEncounterTransition.totalFrames)
+        #expect([(0, 0), (511, 0), (256, 192), (0, 383), (511, 383)].allSatisfy { red(black, $0.0, $0.1) == 0 })
+    }
+
+    /// User request 2026-12-03: the question's empty lower area shows the lead's state (what the battle is fought with).
+    @Test func encounterQuestionShowsTheLeadsState() throws {
+        let bundle = try resources()
+        let party = encounterParty()
+        let wild = GamePokemon(species: "Psyduck", level: 27)
+        func render(_ lead: GamePokemon) throws -> CGImage {
+            let question = HGSSEncounterQuestion(wild: wild, cursor: 0, canBattle: lead.hp > 0, onBattle: {}, onLater: {})
+            return try capture(HGSSEncounterField(lead: lead, encounterProgress: 1, question: question, party: party, frozenTime: 1)
+                .environment(\.hgssAssetBundle, bundle))
+        }
+        func differs(_ a: CGImage, _ b: CGImage) -> Bool {
+            let pa = PixelMeasure(a), pb = PixelMeasure(b)
+            // The lead card: below the scene, above the question line.
+            return (0..<512).contains { x in (200..<292).contains { pa.color(x: x, y: $0) != pb.color(x: x, y: $0) } }
+        }
+        let gyarados = party.members[0]
+        let healthy = try render(gyarados)
+        var hurt = gyarados
+        hurt.hp = gyarados.maxHP / 3
+        var poisoned = gyarados
+        poisoned.status = .poison
+        var fainted = gyarados
+        fainted.hp = 0
+        #expect(differs(healthy, try render(party.members[1])), "species")
+        #expect(differs(healthy, try render(hurt)), "hp")
+        #expect(differs(healthy, try render(poisoned)), "status")
+        #expect(differs(healthy, try render(fainted)), "fainted")
+        try write(healthy, name: "encounter-question-lead")
+        try write(try render(fainted), name: "encounter-question-lead-fainted")
+    }
+
     /// The party tray keeps the same 8 pt margin on every side, and each icon's drawn pixels sit in the middle of its
     /// 64 pt square (user report 2026-12-03: uneven left/right gap, icons off-centre vertically).
     @Test func waitingPartyTrayHasEvenMarginsAndCentredIcons() throws {
@@ -462,7 +518,9 @@ struct GymBattlePresentationTests {
         let down: UInt16 = 125, enter: UInt16 = 36
         try await press(19, command: "2", wait: 1) // 야생 출현: the wild Pokémon is asked about on the menu-sized screen.
         #expect(panel.frame.height == menu && store.startedBattles == 0)
-        try await press(enter, wait: 6) // 배틀하기 starts the battle: the entrance plays, then the commands wait.
+        try await press(enter, wait: 0.3) // 배틀하기: HGSS's grass transition covers the field first (51 frames)...
+        #expect(panel.frame.height == menu && store.startedBattles == 0)
+        try await settle(6) // ...then the battle starts: the entrance plays, then the commands wait.
         #expect(panel.frame.height > menu && store.startedBattles == 1)
         let content = try #require(panel.contentView), battle = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
         content.cacheDisplay(in: content.bounds, to: battle)

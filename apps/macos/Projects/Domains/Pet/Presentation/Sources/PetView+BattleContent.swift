@@ -246,10 +246,11 @@ extension PetView {
         return HGSSEncounterField(lead: store.game.active, encounterProgress: store.encounterDisplayProgress, isWorking: store.isAgentActive,
             question: askedEncounter.map { offer in HGSSEncounterQuestion(wild: offer.pokemon, cursor: encounterAnswerCursor,
                 canBattle: (store.game.active?.hp ?? 0) > 0,
-                onBattle: { acceptEncounter(offer.pokemon.id) }, onLater: { encounterAnswerCursor = 0; openMainMenu() }) },
+                onBattle: { acceptEncounter(offer.pokemon.id) }, onLater: { guard encounterTransitionFrame == nil else { return }; encounterAnswerCursor = 0; openMainMenu() }) },
             party: HGSSEncounterParty(members: members, maximum: store.rosterMaximumPokemonCount, activeID: store.game.activeID,
                 cursor: waitingPartySlot, icon: menuIcon,
-                onSelect: openWaitingPartyMenu, onBack: openMainMenu))
+                onSelect: openWaitingPartyMenu, onBack: openMainMenu),
+            transition: encounterTransitionFrame)
     }
 
     /// 싸운다 on a wild encounter: the battle starts against the Pokémon already on screen.
@@ -288,17 +289,32 @@ extension PetView {
         navigate(to: .party)
     }
 
-    /// 배틀하기 on the question: the battle entrance plays, then the commands.
-    /// 배틀하기 starts the battle at once, as HGSS does after a wild Pokémon appears: the entrance and its ability lines
+    /// 배틀하기 on the question: HGSS's wild-battle transition covers the field (spec 2026-12-02-wild-waiting-field-and-party),
+    /// then the battle starts at once, as HGSS does after a wild Pokémon appears: the entrance and its ability lines
     /// play first, then the commands wait (user report 2026-12-03: 싸운다 started it, so the commands came twice).
     func acceptEncounter(_ id: UUID) {
-        guard (store.game.active?.hp ?? 0) > 0, !store.gameCommandInFlight else { return }
+        guard (store.game.active?.hp ?? 0) > 0, !store.gameCommandInFlight, encounterTransitionFrame == nil else { return }
         encounterAnswerCursor = 0
-        acceptedEncounterID = id
-        battleMenu = "main"
-        battleCursor = 0
+        // Reduce Motion skips the flashing transition.
+        let transition = reduceMotion ? nil : HGSSWildEncounterTransition(night: HGSSWildEncounterTransition.isNight(
+            hour: Calendar.current.component(.hour, from: Date())))
+        // Set at once so a second 배틀하기 before the first frame is ignored.
+        encounterTransitionFrame = transition?.frame(at: 0)
         Task { @MainActor in
+            if let transition {
+                let clock = ContinuousClock(), start = clock.now
+                for tick in 0...HGSSWildEncounterTransition.totalFrames {
+                    if FramePacing.passed(tick, last: HGSSWildEncounterTransition.totalFrames, clock: clock, start: start,
+                                          nanoseconds: HGSSWildEncounterTransition.frameNanoseconds) { continue }
+                    encounterTransitionFrame = transition.frame(at: tick)
+                    try? await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * HGSSWildEncounterTransition.frameNanoseconds)))
+                }
+            }
+            defer { encounterTransitionFrame = nil }
             guard localEncounterOffer?.pokemon.id == id else { return }
+            acceptedEncounterID = id
+            battleMenu = "main"
+            battleCursor = 0
             await store.startBattle()
         }
     }
@@ -307,6 +323,8 @@ extension PetView {
     /// asked about, ← → choose 배틀하기 or 나중에 and Esc is 나중에.
     func handleWaitingPartyKey(_ key: GameKey) -> Bool {
         if let offer = askedEncounter {
+            // Keys wait while the transition covers the field.
+            if encounterTransitionFrame != nil { return true }
             switch key {
             case .left, .right, .up, .down: encounterAnswerCursor = 1 - encounterAnswerCursor
             case .confirm:
