@@ -242,7 +242,7 @@ struct GymBattlePresentationTests {
         let transition = HGSSWildEncounterTransition(night: false)
         func render(_ tick: Int) throws -> PixelMeasure {
             let image = try capture(HGSSEncounterField(lead: party.members[0], encounterProgress: 1, question: question, party: party,
-                frozenTime: 1, transition: transition.frame(at: tick)).environment(\.hgssAssetBundle, bundle))
+                frozenTime: 1, hour: 12, transition: transition.frame(at: tick)).environment(\.hgssAssetBundle, bundle))
             try write(image, name: "encounter-transition-\(tick)")
             return PixelMeasure(image)
         }
@@ -287,6 +287,28 @@ struct GymBattlePresentationTests {
         #expect(differs(healthy, try render(fainted)), "fainted")
         try write(healthy, name: "encounter-question-lead")
         try write(try render(fainted), name: "encounter-question-lead-fainted")
+    }
+
+    /// Spec 2026-12-03-field-time-of-day: dawn, dusk and night change the sky and ground, never the lead or the tray.
+    @Test func encounterFieldFollowsTheTimeOfDay() throws {
+        let bundle = try resources()
+        let party = encounterParty()
+        func render(hour: Double) throws -> CGImage {
+            try capture(HGSSEncounterField(lead: party.members[0], encounterProgress: 0.5, party: party, frozenTime: 1, hour: hour)
+                .environment(\.hgssAssetBundle, bundle))
+        }
+        let noon = PixelMeasure(try render(hour: 12))
+        for (hour, name) in [(5.0, "encounter-dawn"), (18.5, "encounter-dusk"), (23.0, "encounter-night")] {
+            let image = try render(hour: hour)
+            let scene = PixelMeasure(image)
+            // Sky (top left corner) and meadow (left of the lead) change.
+            #expect(scene.color(x: 4, y: 4) != noon.color(x: 4, y: 4), "\(name) sky")
+            #expect(scene.color(x: 20, y: 150) != noon.color(x: 20, y: 150), "\(name) meadow")
+            // The lead's body (grid 80, 70 → 160, 140) and the party tray stay as they are at noon.
+            #expect(scene.color(x: 160, y: 140) == noon.color(x: 160, y: 140), "\(name) lead")
+            #expect(scene.color(x: 2, y: 382) == noon.color(x: 2, y: 382), "\(name) tray")
+            try write(image, name: name)
+        }
     }
 
     /// The party tray keeps the same 8 pt margin on every side, and each icon's drawn pixels sit in the middle of its

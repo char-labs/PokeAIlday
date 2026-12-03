@@ -12,6 +12,7 @@
 
 - [라운지 조작·프런티어 PC·TV 뉴스](2026-12-01-lounge-interactions-and-news.md) — Implementing — `Space`로 말 걸기, 로비 PC, 로비 TV의 버전 뉴스(수치 없이).
 - [라운지 길 안내](2026-12-01-lounge-wayfinding.md) — Implementing — 첫 입장 안내 한 번, 시설 카펫과 원작 지역 이름 창, 다음 버전 업데이트 안내 문안(상점·PC·통신이 라운지로, 단축키 번호 변경).
+- [들판 대기 화면의 시간대 하늘](2026-12-03-field-time-of-day.md) — Implementing — Mac 시스템 시간대 기준으로 새벽(4–6)·낮·노을(17–20)·밤(20–4) 하늘과 땅 색, 경계 앞뒤 30분 동안 섞임.
 - [배틀 대기 화면 테마 선택](2026-12-03-encounter-waiting-theme.md) — Implementing — 설정에서 들판(새 화면)과 기존(0.3.2) 대기 화면 중 고르고, 바꿀 때 `encounter_theme_selected`를 기록.
 - [야생 출현 대기 화면의 풀숲과 파티](2026-12-02-wild-waiting-field-and-party.md) — Implementing — 대기 화면을 두 화면으로(위는 대표 펫이 선 루트 29 풀숲, 흔들림이 펫에게 다가옴; 아래는 원작 파티 화면). 조우는 원작 배틀 등장과 싸운다·가방·나중에·포켓몬 명령으로.
 - [포획 뒤 이름 질문을 원작 배틀 화면으로](2026-12-02-capture-nickname-question.md) — Implementing — 검은 화면에서 페이드인, 배틀 배경 가운데의 포켓몬과 메시지 창, 아래화면 배틀 예/아니요, 예면 페이드아웃 뒤 이름 입력.

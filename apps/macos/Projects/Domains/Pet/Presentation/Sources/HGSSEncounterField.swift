@@ -35,6 +35,8 @@ struct HGSSEncounterField: View {
     let party: HGSSEncounterParty
     /// Tests freeze the scene's clock (seconds).
     var frozenTime: Double? = nil
+    /// Tests fix the hour of day (`WildWaitSky`); live screens read the clock.
+    var hour: Double? = nil
     /// 배틀하기's HGSS wild-battle transition over the whole screen.
     var transition: HGSSWildEncounterTransition.Frame? = nil
 
@@ -46,7 +48,7 @@ struct HGSSEncounterField: View {
         VStack(spacing: 0) {
             ZStack(alignment: .bottomTrailing) {
                 WildWaitScene(lead: lead, progress: question == nil ? encounterProgress : 1, isWorking: isWorking,
-                              wild: question?.wild, frozenTime: frozenTime)
+                              wild: question?.wild, frozenTime: frozenTime, hour: hour)
                 if question == nil {
                     Button(action: party.onBack) {
                         Text(L10n.t("돌아가기")).font(HGSS.font(12, bold: true)).foregroundStyle(WildWaitPalette.ink)
@@ -73,9 +75,8 @@ enum WildWaitPalette {
     static func rgb(_ hex: UInt32) -> Color {
         Color(red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
-    static let sky = [0x4F97DA, 0x5FA6E2, 0x74B5E8, 0x8DC4EC, 0xA9D3EF, 0xC7E3F1].map(rgb)
-    static let sun = rgb(0xFFF3B0), sunGlow = rgb(0xFFF8D8), cloud = rgb(0xF6FBFF), cloudShade = rgb(0xD6E7F3)
-    static let mountain = rgb(0x8EAFCF), mountainLight = rgb(0xAAC5DE), snow = rgb(0xF2F7FB)
+    // Sky, sun, cloud and mountain colours change with the hour: `WildWaitSky`.
+    static let moon = rgb(0xF4EFC8), star = rgb(0xFFFFFF)
     static let hill = rgb(0x6FB57C), hillShade = rgb(0x5FA56E)
     static let canopy = rgb(0x2E6E42), canopyLight = rgb(0x4C9358), canopyShade = rgb(0x24593A), trunk = rgb(0x6B4A2E)
     static let meadow = rgb(0x5BAA5C), meadowStripe = rgb(0x64B363), patch = rgb(0x4A9A50)
@@ -95,6 +96,8 @@ struct WildWaitScene: View {
     let isWorking: Bool
     var wild: GamePokemon? = nil
     var frozenTime: Double? = nil
+    /// Fixed hour of day for renders; frozen renders without one draw noon.
+    var hour: Double? = nil
     @Environment(\.hgssAssetBundle) private var bundle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// When each progress gain arrived, for the leaves it sends flying.
@@ -116,12 +119,14 @@ struct WildWaitScene: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: frozenTime != nil || reduceMotion)) { context in
+        // Reduce Motion still ticks once a minute so the sky follows the clock.
+        TimelineView(.animation(minimumInterval: reduceMotion ? 60 : 1.0 / 15, paused: frozenTime != nil)) { context in
             let t = frozenTime ?? (reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate)
+            let sky = WildWaitSky.at(hour: hour ?? (frozenTime != nil ? 12 : WildWaitSky.hour(of: context.date)))
             ZStack(alignment: .topLeading) {
-                Canvas { gc, _ in drawBack(gc, t: t) }
+                Canvas { gc, _ in drawBack(gc, t: t, sky: sky) }
                 sprite(lead, back: false, x: Self.leadFeet.x, t: t, hops: isWorking)
-                Canvas { gc, _ in drawFront(gc, t: t) }
+                Canvas { gc, _ in tinted(gc, sky) { drawFront($0, t: t) } }
                 if wild != nil { alertBubble(t: t) }
                 hud(t: t)
             }
@@ -157,20 +162,26 @@ struct WildWaitScene: View {
 
     private var sway: Double { 0.3 + progress * 1.2 + (isWorking ? 0.5 : 0) }
 
-    private func drawBack(_ gc: GraphicsContext, t: Double) {
-        let p = WildWaitPalette.self
+    private func drawBack(_ gc: GraphicsContext, t: Double, sky: WildWaitSky) {
+        let c = WildWaitPalette.rgb
         // Sky: six bands, checker-dithered where they meet.
-        for (index, color) in p.sky.enumerated() {
+        for (index, hex) in sky.bands.enumerated() {
             let top = CGFloat(index * 11)
-            px(gc, 0, top, 256, 11, color)
-            if index > 0 { for x in stride(from: 0, to: 256, by: 2) { px(gc, CGFloat(x), top, 1, 1, p.sky[index - 1]) } }
+            px(gc, 0, top, 256, 11, c(hex))
+            if index > 0 { for x in stride(from: 0, to: 256, by: 2) { px(gc, CGFloat(x), top, 1, 1, c(sky.bands[index - 1])) } }
         }
-        disc(gc, 132, 18, 12, p.sunGlow.opacity(0.5)); disc(gc, 132, 18, 8, p.sun); disc(gc, 130, 16, 4, p.sunGlow)
+        drawNightSky(gc, t: t, sky: sky)
+        if sky.sunAmount > 0 {
+            let x = CGFloat(sky.sunX), y = CGFloat(sky.sunY), r = CGFloat(sky.sunRadius).rounded()
+            disc(gc, x, y, r + 4, c(sky.sunGlow).opacity(0.5 * sky.sunAmount))
+            disc(gc, x, y, r, c(sky.sunColor).opacity(sky.sunAmount))
+            disc(gc, x - 2, y - 2, (r / 2).rounded(.down), c(sky.sunGlow).opacity(sky.sunAmount))
+        }
         for (offset, y, scale) in [(0.0, 12.0, 1.0), (110.0, 28.0, 0.7), (190.0, 8.0, 0.8)] {
             let x = CGFloat((t * 2 + offset).truncatingRemainder(dividingBy: 320)) - 40
             let w = CGFloat(28 * scale)
-            px(gc, x + 6, y - 4, w * 0.45, 4, p.cloud); px(gc, x + w * 0.4, y - 7, w * 0.35, 7, p.cloud)
-            px(gc, x, y, w, 5, p.cloud); px(gc, x + 2, y + 5, w - 4, 2, p.cloudShade)
+            px(gc, x + 6, y - 4, w * 0.45, 4, c(sky.cloud)); px(gc, x + w * 0.4, y - 7, w * 0.35, 7, c(sky.cloud))
+            px(gc, x, y, w, 5, c(sky.cloud)); px(gc, x + 2, y + 5, w - 4, 2, c(sky.cloudShade))
         }
         // Mountains with lit left faces and snow caps.
         let peaks: [(CGFloat, CGFloat)] = [(18, 34), (62, 26), (108, 36), (152, 24), (200, 32), (244, 28)]
@@ -178,9 +189,44 @@ struct WildWaitScene: View {
             let fx = CGFloat(x)
             var top = Self.horizon, owner = peaks[0]
             for peak in peaks { let y = peak.1 + abs(fx - peak.0) * 0.9; if y < top { top = y; owner = peak } }
-            px(gc, fx, top, 1, Self.horizon - top, fx < owner.0 ? p.mountainLight : p.mountain)
-            if top < owner.1 + 5 { px(gc, fx, top, 1, owner.1 + 5 - top, p.snow) }
+            px(gc, fx, top, 1, Self.horizon - top, c(fx < owner.0 ? sky.mountainLight : sky.mountain))
+            if top < owner.1 + 5 { px(gc, fx, top, 1, owner.1 + 5 - top, c(sky.snow)) }
         }
+        tinted(gc, sky) { drawGround($0, t: t) }
+    }
+
+    /// Stars that twinkle and a crescent moon, faded in by the hour.
+    private func drawNightSky(_ gc: GraphicsContext, t: Double, sky: WildWaitSky) {
+        let moon = CGPoint(x: 200, y: 17)
+        if sky.stars > 0 {
+            for index in 0..<36 {
+                let x = CGFloat(hash(index * 17 + 3, 256)), y = CGFloat(hash(index * 31 + 7, 46))
+                if abs(x - moon.x) < 10, y < 27 { continue }
+                let twinkle = sin(t * 1.3 + Double(index) * 2.1) > 0.55 ? 0.35 : 1
+                let color = WildWaitPalette.star.opacity(sky.stars * twinkle * (index % 3 == 0 ? 1 : 0.7))
+                px(gc, x, y, 1, 1, color)
+                if index % 9 == 0 { px(gc, x - 1, y, 3, 1, color); px(gc, x, y - 1, 1, 3, color) }
+            }
+        }
+        if sky.moon > 0 {
+            disc(gc, moon.x, moon.y, 6, WildWaitPalette.moon.opacity(sky.moon))
+            disc(gc, moon.x + 3, moon.y - 1, 5, WildWaitPalette.rgb(sky.bands[1]).opacity(sky.moon))
+        }
+    }
+
+    /// Draws into a layer, then lays the hour's tint over only what was drawn.
+    private func tinted(_ gc: GraphicsContext, _ sky: WildWaitSky, draw: (GraphicsContext) -> Void) {
+        guard sky.tintAmount > 0 else { return draw(gc) }
+        gc.drawLayer { layer in
+            draw(layer)
+            layer.blendMode = .sourceAtop
+            layer.fill(Path(CGRect(x: 0, y: 0, width: 256 * Self.unit, height: 192 * Self.unit)),
+                       with: .color(WildWaitPalette.rgb(sky.tint).opacity(sky.tintAmount)))
+        }
+    }
+
+    private func drawGround(_ gc: GraphicsContext, t: Double) {
+        let p = WildWaitPalette.self
         for x in 0..<256 {
             let y = (54 + 3 * sin(Double(x) * 0.05) + 2 * sin(Double(x) * 0.13)).rounded()
             px(gc, CGFloat(x), CGFloat(y), 1, Self.horizon - CGFloat(y), p.hill); px(gc, CGFloat(x), CGFloat(y) + 6, 1, Self.horizon - CGFloat(y) - 6, p.hillShade)
