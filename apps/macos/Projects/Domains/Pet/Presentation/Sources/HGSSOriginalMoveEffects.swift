@@ -178,71 +178,82 @@ struct HGSSOriginalParticleOverlay: View {
                 actorPoint: source, targetPoint: target, actorFootDistanceDS: actorFootDistanceDS,
                 targetFootDistanceDS: targetFootDistanceDS, movePower: movePower, actorPicturePoint: actorPicturePoint, targetPicturePoint: targetPicturePoint, actorShadowHeightDS: actorShadowHeightDS, targetShadowHeightDS: targetShadowHeightDS, bundle: bundle)
         }
-        Canvas { context, _ in
-            if let receipt {
-                let requested = tick ?? Int(progress * Double(receipt.duration))
-                let frame = reducedMotion ? receipt.duration / 2 : requested
-                // The presented SPL buffer trails the background palette by one main tick.
-                let particleFrame = reducedMotion ? frame : frame - 1
-                let brightnessEvent = receipt.script.backgrounds.last { $0.opcode == 85 && $0.frame <= frame }
-                let brightnessUnblended = brightnessEvent.flatMap { event in
-                    event.arguments.first.flatMap { HGSSMoveScreenTracks.brightness85(argument: $0, at: frame - event.frame) }
-                }.map { !$0.completed } ?? false
-                // Tasks 44 and 45 select BG2 alone as the first blend target until their cleanup frame.
-                // BG0 still blends with BG3 above the wave but replaces the BG2 wave pixels beneath it
-                // (move 57 and 330 captures).
-                let waveUnblended = receipt.script.tasks.contains {
-                    !$0.sprite && [44, 45].contains($0.id) && $0.frame <= frame && frame < $0.frame + $0.duration - 1
-                }
-                // Task 12 keeps the Acid Armor picture on BG2 the same way for as long as its layer exists
-                // (move 151 capture); `bg0UnblendedMask` is nil outside that window.
-                let acidArmorUnblended = receipt.script.tasks.contains { !$0.sprite && $0.id == 12 }
-                let waveMask = waveUnblended || acidArmorUnblended ? bg0UnblendedMask.flatMap { HGSSSpritePlaneCompositor.coverage($0) } : nil
-                let objectMask = bg0UnblendedObjectMask.flatMap { HGSSSpritePlaneCompositor.coverage($0) }
-                let unblendedMask = waveMask.map { wave in objectMask.map { zip(wave, $0).map { $0 || $1 } } ?? wave } ?? objectMask
-                // The script's end clears BLDCNT before the last SPL buffer leaves the screen, so its
-                // particles replace the 2D layers on that frame (move 292 capture).
-                let unblended = brightnessUnblended || frame >= receipt.duration
-                if drawsParticles, let plane = HGSSParticleCompositor.render(samples: receipt.presentedSamples(at: particleFrame), programs: receipt.programs,
-                    projection: { receipt.projection(for: $0, at: particleFrame) }, pokepics: pokepics, unblended: unblended, unblendedMask: unblendedMask,
-                    underlay: bg0Underlay.flatMap { HGSSSpritePlaneCompositor.pixels($0) }, brightness: bg0Brightness, bundle: bundle) {
-                    let visible = bg0WindowMask.flatMap { HGSSSpritePlaneCompositor.applyWindowMask(image:plane,mask:$0,inside:false) } ?? plane
-                    context.draw(Image(nsImage: visible).interpolation(.none), in: CGRect(x: 0, y: 0, width: 512, height: 384))
-                }
-                if drawsSprites, let catalog = receipt.spriteCatalog {
-                    for task in receipt.script.tasks where task.sprite {
-                        guard let resource = catalog.resource(for: task.spriteResources) else { continue }
-                        let points = receipt.spritePoints(taskID:task.id)
-                        let samples = HGSSMoveSpriteTracks.samples(for: task, at: frame,
-                            actor: points.actor, target: points.target,
-                            attackerIsPlayer: receipt.actorIsPlayer, animationDuration: resource.duration(), sequenceDuration: { resource.duration(sequence: $0) },
-                            siblings: receipt.script.tasks)
-                        for sample in samples where spriteBehindActor.map({ $0 == sample.behindActor }) ?? true {
-                            guard let cell = resource.frame(at: sample.tick, sequence: sample.sequence),
-                                  let originalImage = catalog.image(for: cell, bundle: bundle) else { continue }
-                            let image = sample.tintRGB555.map { HGSSSpritePalette.image(originalImage, tint: $0, amount: sample.tintAmount) } ?? originalImage
-                            var layer = context
-                            layer.blendMode = .normal; layer.opacity = sample.opacity
-                            layer.translateBy(x: sample.position.x + sample.pivot.x, y: sample.position.y + sample.pivot.y)
-                            layer.rotate(by: .degrees(sample.rotation))
-                            layer.scaleBy(x: sample.scaleX, y: sample.scaleY)
-                            layer.translateBy(x: -sample.pivot.x, y: -sample.pivot.y)
-                            layer.draw(Image(nsImage: image).interpolation(.none),
-                                in: CGRect(x: cell.originX * 2, y: cell.originY * 2, width: cell.width * 2, height: cell.height * 2))
+        ZStack(alignment: .topLeading) {
+            // An Image layer keeps nearest-neighbour sampling when the shell scales the screen down; a Canvas
+            // layer is resampled linearly and blurs the Pokémon (user report 2026-12-03).
+            if let receipt, let plane = plane(receipt) {
+                Image(nsImage: plane).resizable().interpolation(.none).frame(width: 512, height: 384)
+            }
+            Canvas { context, _ in
+                if let receipt {
+                    let requested = tick ?? Int(progress * Double(receipt.duration))
+                    let frame = reducedMotion ? receipt.duration / 2 : requested
+                    if drawsSprites, let catalog = receipt.spriteCatalog {
+                        for task in receipt.script.tasks where task.sprite {
+                            guard let resource = catalog.resource(for: task.spriteResources) else { continue }
+                            let points = receipt.spritePoints(taskID:task.id)
+                            let samples = HGSSMoveSpriteTracks.samples(for: task, at: frame,
+                                actor: points.actor, target: points.target,
+                                attackerIsPlayer: receipt.actorIsPlayer, animationDuration: resource.duration(), sequenceDuration: { resource.duration(sequence: $0) },
+                                siblings: receipt.script.tasks)
+                            for sample in samples where spriteBehindActor.map({ $0 == sample.behindActor }) ?? true {
+                                guard let cell = resource.frame(at: sample.tick, sequence: sample.sequence),
+                                      let originalImage = catalog.image(for: cell, bundle: bundle) else { continue }
+                                let image = sample.tintRGB555.map { HGSSSpritePalette.image(originalImage, tint: $0, amount: sample.tintAmount) } ?? originalImage
+                                var layer = context
+                                layer.blendMode = .normal; layer.opacity = sample.opacity
+                                layer.translateBy(x: sample.position.x + sample.pivot.x, y: sample.position.y + sample.pivot.y)
+                                layer.rotate(by: .degrees(sample.rotation))
+                                layer.scaleBy(x: sample.scaleX, y: sample.scaleY)
+                                layer.translateBy(x: -sample.pivot.x, y: -sample.pivot.y)
+                                layer.draw(Image(nsImage: image).interpolation(.none),
+                                    in: CGRect(x: cell.originX * 2, y: cell.originY * 2, width: cell.width * 2, height: cell.height * 2))
+                            }
                         }
                     }
-                }
-            } else if let program {
-                // Isolated resource preview only; in-game playback always uses its script-selected instances.
-                let timeline = HGSSParticleSimulation.simulate(program)
-                let frame = min(timeline.duration, max(0, Int(progress * Double(timeline.duration))))
-                for sample in timeline.frames[frame] {
-                    HGSSParticlePainter.draw(sample, program: program, emitter: program.emitters[sample.emitter],
-                        projection: HGSSParticleProjection(), mirror: false, context: &context, bundle: bundle)
+                } else if let program {
+                    // Isolated resource preview only; in-game playback always uses its script-selected instances.
+                    let timeline = HGSSParticleSimulation.simulate(program)
+                    let frame = min(timeline.duration, max(0, Int(progress * Double(timeline.duration))))
+                    for sample in timeline.frames[frame] {
+                        HGSSParticlePainter.draw(sample, program: program, emitter: program.emitters[sample.emitter],
+                            projection: HGSSParticleProjection(), mirror: false, context: &context, bundle: bundle)
+                    }
                 }
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// Pokémon pictures and particles composited on the DS planes, as the screen shows them.
+    private func plane(_ receipt: HGSSOriginalMovePlayback) -> NSImage? {
+        let requested = tick ?? Int(progress * Double(receipt.duration))
+        let frame = reducedMotion ? receipt.duration / 2 : requested
+        // The presented SPL buffer trails the background palette by one main tick.
+        let particleFrame = reducedMotion ? frame : frame - 1
+        let brightnessEvent = receipt.script.backgrounds.last { $0.opcode == 85 && $0.frame <= frame }
+        let brightnessUnblended = brightnessEvent.flatMap { event in
+            event.arguments.first.flatMap { HGSSMoveScreenTracks.brightness85(argument: $0, at: frame - event.frame) }
+        }.map { !$0.completed } ?? false
+        // Tasks 44 and 45 select BG2 alone as the first blend target until their cleanup frame.
+        // BG0 still blends with BG3 above the wave but replaces the BG2 wave pixels beneath it
+        // (move 57 and 330 captures).
+        let waveUnblended = receipt.script.tasks.contains {
+            !$0.sprite && [44, 45].contains($0.id) && $0.frame <= frame && frame < $0.frame + $0.duration - 1
+        }
+        // Task 12 keeps the Acid Armor picture on BG2 the same way for as long as its layer exists
+        // (move 151 capture); `bg0UnblendedMask` is nil outside that window.
+        let acidArmorUnblended = receipt.script.tasks.contains { !$0.sprite && $0.id == 12 }
+        let waveMask = waveUnblended || acidArmorUnblended ? bg0UnblendedMask.flatMap { HGSSSpritePlaneCompositor.coverage($0) } : nil
+        let objectMask = bg0UnblendedObjectMask.flatMap { HGSSSpritePlaneCompositor.coverage($0) }
+        let unblendedMask = waveMask.map { wave in objectMask.map { zip(wave, $0).map { $0 || $1 } } ?? wave } ?? objectMask
+        // The script's end clears BLDCNT before the last SPL buffer leaves the screen, so its
+        // particles replace the 2D layers on that frame (move 292 capture).
+        let unblended = brightnessUnblended || frame >= receipt.duration
+        guard drawsParticles, let plane = HGSSParticleCompositor.render(samples: receipt.presentedSamples(at: particleFrame), programs: receipt.programs,
+            projection: { receipt.projection(for: $0, at: particleFrame) }, pokepics: pokepics, unblended: unblended, unblendedMask: unblendedMask,
+            underlay: bg0Underlay.flatMap { HGSSSpritePlaneCompositor.pixels($0) }, brightness: bg0Brightness, bundle: bundle) else { return nil }
+        return bg0WindowMask.flatMap { HGSSSpritePlaneCompositor.applyWindowMask(image:plane,mask:$0,inside:false) } ?? plane
     }
 }

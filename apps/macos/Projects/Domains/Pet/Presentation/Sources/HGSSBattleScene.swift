@@ -364,14 +364,12 @@ struct HGSSBattleScene: View {
                 actorFootDistanceDS: actorFootDistanceDS, targetFootDistanceDS: targetFootDistanceDS, movePower: nativeMovePower, actorPicturePoint: actorPicturePoint, targetPicturePoint: targetPicturePoint, actorShadowHeightDS: actorShadowHeightDS, targetShadowHeightDS: targetShadowHeightDS, bg0WindowMask: bg0WindowMask, bg0UnblendedMask: bg0UnblendedMask, bg0UnblendedObjectMask: bg0UnblendedObjectMask, bg0Underlay: bg0Underlay, bg0Brightness: Int((brightness(for: 1) * 16).rounded()), originalPlayback: nativeReceipt)
         } else {
             ZStack(alignment: .topLeading) {
-                if usesNativePokepics {
-                    let commands = nativePokepicCommands
-                    Canvas { context, _ in
-                        if let image = HGSSParticleCompositor.render(samples: [], programs: [:], projection: { _ in .init() },
-                            pokepics: commands, bundle: assetBundle) {
-                            context.draw(Image(nsImage: image).interpolation(.none), in: CGRect(x: 0, y: 0, width: 512, height: 384))
-                        }
-                    }.allowsHitTesting(false).accessibilityHidden(true)
+                // An Image layer keeps nearest-neighbour sampling when the shell scales the screen down; a Canvas
+                // layer is resampled linearly and blurs the Pokémon (user report 2026-12-03).
+                if usesNativePokepics, let image = HGSSParticleCompositor.render(samples: [], programs: [:],
+                    projection: { _ in .init() }, pokepics: nativePokepicCommands, bundle: assetBundle) {
+                    Image(nsImage: image).resizable().interpolation(.none).frame(width: 512, height: 384)
+                        .allowsHitTesting(false).accessibilityHidden(true)
                 }
                 fallbackEffects
             }
