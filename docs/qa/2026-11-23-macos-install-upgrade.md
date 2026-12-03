@@ -220,3 +220,20 @@ Finder에서 배경 파일을 별도 아이콘으로 표시해 가로 스크롤�
 ### 자동 재실행
 
 설치본(`/Applications/PokeAIlday.app`)을 먼저 종료하고, 실제 세이브를 백업한 뒤 공개 0.3.2 사본을 격리 홈에서 업데이트했다. **업데이트**를 누른 지 약 12초 뒤 같은 경로가 build 40(0.3.3, Notarized Developer ID)으로 바뀌었고, launchd(ppid 1)가 그 앱을 바로 다시 실행했다. 다시 실행된 앱은 격리 변수를 이어받지 않아 실제 홈의 단일 실행 잠금(`com.pokeailday.macos/instance.lock`)을 잡았다. 실제 세이브의 펫(후딘)을 띄운 채 26초 넘게 실행이 유지됐다. 그 앱을 종료하고 설치본을 다시 열었으며, 실제 `game.json`은 백업과 바이트 단위로 같았다. 앞선 기록의 "재실행 뒤 종료"는 설치본이 같은 잠금을 잡고 있었기 때문이고, 결함이 아니다.
+
+## 0.3.4(build 41) 배포 기록
+
+2026-12-03. `d51527f`(준비 커밋)에서 빌드했다. `release-preflight.py` 통과. 배포한 DMG는 SHA-256 `481f11bd2d08271fc77c100f983550cb5d335ff4bbe3b15723865fd4d0451955`, 31,766,101바이트다.
+
+| 경로 | 관찰 결과 |
+| --- | --- |
+| 자동 테스트 | 준비 커밋의 내용으로 PetDomain 671, GameSyncClientTests 90, LocalizationTests·AppVersionNoticeTests 19 통과. |
+| 서명·공증 | `build-dmg.sh`가 Developer ID 서명, 공증(Accepted), staple을 마쳤다. |
+| 운영 분석 토큰 | 후보 DMG 안 앱이 `scripts/release_analytics.py` 대조를 통과했다. |
+| 릴리스 쌍 검증 | `make macos-release-verify STYLED_DMG=1`이 0.3.3(40)에서 후보(41)로 PASS. |
+| 0.3.3 → 0.3.4 Sparkle 앱 내 업데이트(게시 전) | 공개 0.3.3 DMG에서 꺼낸 앱의 `SUFeedURL`·`PokeAIldayReleaseFeedURL`을 `PokeAIlday-downloads` v0.3.4 사전 릴리스의 서명된 `appcast.xml`·`latest.json`으로 바꾸고 Developer ID로 다시 서명했다. 격리 홈(`CFFIXED_USER_HOME`, `POKEAILDAY_ANALYTICS_QA=1`)에서 트레이너 `1`·이상해씨 Lv.5(HP 20/20)로 새 모험을 만들었다. 업데이트 창에 "현재 버전 0.3.3 → 새 버전 0.3.4"와 새 문구가 나왔고, **업데이트** 뒤 같은 경로가 build 41(Notarized Developer ID)으로 바뀌었다. |
+| 자동 재실행 | 설치본이 실행 중이라 다시 실행된 앱은 실제 홈의 잠금에 막혀 종료됐다(0.3.3 기록과 같다). |
+| 업데이트 뒤 세이브 | 같은 격리 홈으로 build 41을 다시 열자 0.3.4 "새로워진 점" 세 줄이 나왔고, 메뉴에 **라운지**가 있었으며, 파티에 이상해씨 Lv.5(HP 20/20)가 그대로 있었다. |
+| 공개 DMG | 검증용 피드 파일을 지우고 v0.3.4를 정식 최신 릴리스로 바꾼 뒤 두 저장소에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같다. 본 저장소 v0.3.4 태그는 `d51527f`이다. |
+
+확인하지 못한 것: 처음 설치의 DMG 창, 0.3.3 이전 버전에서의 업데이트.

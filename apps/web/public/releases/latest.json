@@ -1,18 +1,18 @@
 {
-  "version": "0.3.3",
-  "build": 40,
+  "version": "0.3.4",
+  "build": 41,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "야생 포켓몬을 기다리는 화면이 들판으로 바뀌었어요. 설정에서 기존 화면으로 되돌릴 수 있어요.",
-    "en": "The wild Pokémon wait is now a meadow. You can switch back to the classic screen in Settings."
+    "ko": "라운지가 열렸어요. 회복·PC·상점·통신을 한 곳에서 이용하고, 설정에서 끌 수 있어요.",
+    "en": "The Lounge is open: heal, use the PC, shop and Link in one place. You can turn it off in Settings."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.3/pokeAIlday.dmg",
-    "bytes": 29638202,
-    "sha256": "6a9ae719644ae0070344b83e8281c99d4e256d2e3562660b7c1f2332bceec5e8",
-    "edSignature": "7L41r/VRad7sU3L/mDvlRq+OMhQ2pSI6F1wRzbgWa9Puvzw1Qs8nXup5esN8WqHe7ok85HmDsSOVCnW6sUDXBw=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.4/pokeAIlday.dmg",
+    "bytes": 31766101,
+    "sha256": "481f11bd2d08271fc77c100f983550cb5d335ff4bbe3b15723865fd4d0451955",
+    "edSignature": "jyzTCQpt1QsnmoSzXMuKtrbF/P/I2Xg7pL0tfqpZ/qAVmCf4uxif5EtPsinleP7qQ5NFL+uHMEkPm2kKmdGLAA=="
   }
 }
