@@ -5,6 +5,8 @@ Owner: char-yb
 Approval: 2026-11-15 사용자 요청 — HGSS PC 보관함 기능 전체 분석과 로컬 CRUD 설계.
 Current contract: [로컬 싱글플레이](../domain/local-single-player.md)(파티 6마리, 초과 포획은 놓아주기), [파티 순서 바꾸기](2026-11-15-party-reorder.md), [HGSS 인터페이스](../design/hgss-interface.md)
 
+2026-12-04에 D1의 회복 정책을 [로컬 모험의 24시간 박스 회복 규칙](../domain/local-single-player.md#규칙과-전투)으로 대체했다.
+
 ## 1. 문제
 
 파티는 6마리이고, 7번째를 잡으면 `pendingCapturedPokemon`에 보류한 뒤 한 마리를 놓아주어야 한다(`TrainerGame.resolveRosterRelease`). 잡을수록 손해를 보는 구조라 포획 동기가 떨어지고, 관동 151종을 모을 방법이 없다.

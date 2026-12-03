@@ -93,3 +93,4 @@
 - [야생 조우 선두와 종별 포획 수치](2026-11-27-hgss-field-lead-and-capture.md) — [현재 계약](../../domain/battle/hgss-probability-policy.md)
 - [전설·환상 직접 포획 이력](2026-11-27-unique-wild-capture-history.md) — [현재 계약](../../domain/battle/kanto-gyms-and-encounters.md)
 - [체육관 관장의 재대결 알림](2026-11-27-gym-rematch-notifications.md) — [게임 알림](../../operations/game-notifications.md)
+- [PC 보관함 시간제 회복](2026-12-04-pc-storage-rest.md) — `docs/specs/2026-12-04-pc-storage-rest.md`에서 보관. [현행 회복 규칙](../../domain/local-single-player.md#규칙과-전투)과 [PC 조작 가이드](../../guides/macos-controls.md#pc-보관함).

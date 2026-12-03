@@ -665,7 +665,8 @@ struct HGSSPCStorageView: View {
         guard let location = focusedLocation else { return }
         if let source = held {
             let target: StorageLocation = if case .party(let index) = location, index >= game.pokemon.count { .party(game.pokemon.count) } else { location }
-            if run({ $0.move(from: source, to: target) }) { held = nil }
+            let now = Date()
+            if run({ $0.move(from: source, to: target, now: now) }) { held = nil }
             return
         }
         guard game.pokemon(at: location) != nil else { return }
@@ -685,11 +686,15 @@ struct HGSSPCStorageView: View {
                 focus = .party(min(game.pokemon.count, TrainerGame.maximumPokemonCount - 1))
             }
         case .withdraw:
-            if case .box(let box, let slot) = location { _ = run { $0.withdraw(box: box, slot: slot) } }
+            if case .box(let box, let slot) = location {
+                let now = Date()
+                _ = run { $0.withdraw(box: box, slot: slot, now: now) }
+            }
         case .deposit:
             if case .party(let index) = location {
                 let target = box
-                _ = run { $0.deposit(partyIndex: index, toBox: target) }
+                let now = Date()
+                _ = run { $0.deposit(partyIndex: index, toBox: target, now: now) }
             }
         case .nickname: if let pet = game.pokemon(at: location) { onNickname(pet.id) }
         case .release:

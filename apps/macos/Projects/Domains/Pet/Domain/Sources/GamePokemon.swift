@@ -57,6 +57,14 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
     public var status: BattleStatus?
 
     public var maxHP: Int { serverStats?.values.first ?? (20 + progression.profile.level * 2) }
+    var needsHealing: Bool { hp < maxHP || status != nil || moves.contains { $0.pp < $0.maxPP } }
+
+    mutating func restoreHealthAndPP() {
+        hp = maxHP
+        status = nil
+        for slot in moves.indices { moves[slot].pp = moves[slot].maxPP }
+    }
+
     public var name: String { progression.profile.speciesName }
     public var battleAppearanceName: String { battleSpeciesName ?? name }
     public var battlePreviousAppearanceName: String { temporaryBattleForm?.speciesName ?? name }

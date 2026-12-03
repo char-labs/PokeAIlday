@@ -21,9 +21,7 @@ extension TrainerGame {
     public func canHealAtCenter(now: Date) -> Bool { centerHealProgress(now: now) >= 1 }
 
     var partyNeedsHealing: Bool {
-        pokemon.contains { member in
-            member.hp < member.maxHP || member.status != nil || member.moves.contains { $0.pp < $0.maxPP }
-        }
+        pokemon.contains(where: \.needsHealing)
     }
 
     /// Restores faint, HP, PP and status for the whole party and starts a new cycle, or changes nothing.
@@ -31,10 +29,7 @@ extension TrainerGame {
     public mutating func healAtCenter(now: Date) -> CenterHealOutcome {
         guard battle == nil, canHealAtCenter(now: now) else { return .notReady }
         guard partyNeedsHealing else { return .alreadyHealthy }
-        for index in pokemon.indices {
-            pokemon[index].hp = pokemon[index].maxHP; pokemon[index].status = nil
-            for slot in pokemon[index].moves.indices { pokemon[index].moves[slot].pp = pokemon[index].moves[slot].maxPP }
-        }
+        for index in pokemon.indices { pokemon[index].restoreHealthAndPP() }
         lastFreeRestAt = now
         centerHealTokens = 0
         return .healed

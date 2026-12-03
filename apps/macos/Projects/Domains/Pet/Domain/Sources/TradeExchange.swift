@@ -144,7 +144,7 @@ extension TrainerGame {
     /// back as it left (its old party slot, else the party's end, else the first free box slot).
     /// Returns false, changing nothing, when there is no such trade or no room for the Pokémon.
     @discardableResult
-    public mutating func undoTrade(_ id: UUID) -> Bool {
+    public mutating func undoTrade(_ id: UUID, now: Date = Date()) -> Bool {
         guard let record = unsettledTrade, record.id == id, battle == nil, !serverAuthority else { return false }
         var next = self
         let slot = next.pokemon.firstIndex { $0.id == record.receivedID }
@@ -153,7 +153,9 @@ extension TrainerGame {
         if let slot { next.pokemon[slot] = record.given }
         else if owned {}
         else if next.pokemon.count < Self.maximumPokemonCount { next.pokemon.append(record.given) }
-        else if let free = next.storage.firstEmptySlot(from: next.storage.currentBox) { next.storage.boxes[free.box].slots[free.slot] = record.given }
+        else if let free = next.storage.firstEmptySlot(from: next.storage.currentBox) {
+            next.storage.place(record.given, box: free.box, slot: free.slot, now: now)
+        }
         else { return false }
         next.unsettledTrade = nil
         next.recentTradeIDs.removeAll { $0 == id }

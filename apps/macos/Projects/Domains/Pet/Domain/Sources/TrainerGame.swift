@@ -316,7 +316,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             if pokemon.count < maximumPokemonCount {
                 pokemon.append(caught)
                 nicknameOfferID = caught.id
-            } else if storeCaptured(caught) == nil {
+            } else if storeCaptured(caught, now: now) == nil {
                 pendingCapturedPokemon = caught
             } else {
                 nicknameOfferID = caught.id

@@ -457,6 +457,25 @@ struct TradeExchangeTests {
         #expect(LocalGameSaveStore.isLegal(gold))
     }
 
+    @Test func aTradeUndoIntoAFullPartyStartsBoxRestForTheReturnedPokemon() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var game = adventure("Gold", starter: "Squirtle", seed: 1)
+        game.pokemon[0].hp -= 1
+        let given = game.pokemon[0]
+        let received = GamePokemon(species: "Pidgey")
+        let tradeID = UUID()
+        try #require(game.trade(giving: given.id, receiving: received, record: (tradeID, UUID())) == nil)
+        game.pokemon.append(GamePokemon(species: "Rattata"))
+        try #require(game.deposit(partyIndex: 0, toBox: 0, now: now) == nil)
+        game.pokemon += (1..<TrainerGame.maximumPokemonCount).map { _ in GamePokemon(species: "Rattata") }
+        let restored = game.undoTrade(tradeID, now: now)
+        try #require(restored)
+
+        #expect(!game.storage.allPokemon.contains { $0.id == received.id })
+        #expect(game.pokemon(at: .box(0, 0), now: now) == given)
+        #expect(game.pokemon(at: .box(0, 0), now: now.addingTimeInterval(86_400))?.hp == given.maxHP)
+    }
+
     @Test func afterBothConfirmedACancelMeansTheOtherSideDidNotSave() throws {
         let gold = try #require(adventure("Gold", starter: "Squirtle", seed: 1).tradeTrainer)
         var session = TradeSession(requesting: gold)

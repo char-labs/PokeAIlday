@@ -7,6 +7,16 @@ extension TrainerGame {
     var highestOwnedLevel: Int { (pokemon + storage.allPokemon).lazy.map { $0.progression.profile.level }.max() ?? 0 }
 
     public func pokemon(at location: StorageLocation) -> GamePokemon? {
+        pokemon(at: location, now: Date())
+    }
+
+    func pokemon(at location: StorageLocation, now: Date) -> GamePokemon? {
+        guard let pet = storedPokemon(at: location) else { return nil }
+        if case .box = location { return storage.rested(pet, now: now) }
+        return pet
+    }
+
+    private func storedPokemon(at location: StorageLocation) -> GamePokemon? {
         switch location {
         case .party(let index): pokemon.indices.contains(index) ? pokemon[index] : nil
         case .box(let box, let slot):
@@ -18,10 +28,10 @@ extension TrainerGame {
     var canStoreCapture: Bool { serverAuthority || pokemon.count < Self.maximumPokemonCount || !storage.isFull }
 
     /// Fill from Box 1 and open the receiving box on the next PC visit.
-    mutating func storeCaptured(_ caught: GamePokemon) -> (box: Int, previous: Int)? {
+    mutating func storeCaptured(_ caught: GamePokemon, now: Date = Date()) -> (box: Int, previous: Int)? {
         guard !serverAuthority, let spot = storage.firstEmptySlot(from: 0) else { return nil }
         let previous = storage.currentBox
-        storage.boxes[spot.box].slots[spot.slot] = caught
+        storage.place(caught, box: spot.box, slot: spot.slot, now: now)
         storage.currentBox = spot.box
         return (spot.box, previous)
     }
@@ -97,53 +107,59 @@ extension TrainerGame {
 
     /// Party → first empty slot of `box`.
     @discardableResult
-    public mutating func deposit(partyIndex: Int, toBox box: Int) -> StorageRejection? {
+    public mutating func deposit(partyIndex: Int, toBox box: Int, now: Date = Date()) -> StorageRejection? {
         guard battle == nil else { return .inBattle }
         guard pokemon.indices.contains(partyIndex), (0..<PokemonStorage.boxCount).contains(box) else { return .invalid }
         guard partyCanLose(partyIndex) else { return .lastHealthy }
         guard let slot = storage.boxes[box].slots.firstIndex(where: { $0 == nil }) else { return .boxFull }
-        storage.boxes[box].slots[slot] = pokemon.remove(at: partyIndex)
+        let pet = pokemon.remove(at: partyIndex)
+        storage.place(pet, box: box, slot: slot, now: now)
         reassignActiveIfNeeded()
         return nil
     }
 
     /// Box → end of the party.
     @discardableResult
-    public mutating func withdraw(box: Int, slot: Int) -> StorageRejection? {
+    public mutating func withdraw(box: Int, slot: Int, now: Date = Date()) -> StorageRejection? {
         guard pokemon.count < Self.maximumPokemonCount || battle != nil else { return .partyFull }
-        return move(from: .box(box, slot), to: .party(pokemon.count))
+        return move(from: .box(box, slot), to: .party(pokemon.count), now: now)
     }
 
     /// Moves into an empty slot or swaps with the occupant. `.party(pokemon.count)` appends to the party.
     @discardableResult
-    public mutating func move(from source: StorageLocation, to target: StorageLocation) -> StorageRejection? {
+    public mutating func move(from source: StorageLocation, to target: StorageLocation, now: Date = Date()) -> StorageRejection? {
         guard battle == nil else { return .inBattle }
         guard isValid(source), isValid(target) else { return .invalid }
         guard source != target else { return nil }
-        guard let moving = pokemon(at: source) else { return .empty }
-        let occupant = pokemon(at: target)
+        guard let moving = storedPokemon(at: source) else { return .empty }
+        let occupant = storedPokemon(at: target)
         switch (source, target) {
         case (.party, .party):
             guard let occupant else { return .invalid }
             swapPokemon(moving.id, occupant.id)
         case let (.party(from), .box(box, slot)):
             if let occupant {
-                guard occupant.hp > 0 || partyCanLose(from) else { return .lastHealthy }
-                pokemon[from] = occupant
+                let arriving = storage.rested(occupant, now: now)
+                guard arriving.hp > 0 || partyCanLose(from) else { return .lastHealthy }
+                pokemon[from] = arriving
+                storage.clearRest(for: occupant.id)
             } else {
                 guard partyCanLose(from) else { return .lastHealthy }
                 pokemon.remove(at: from)
             }
-            storage.boxes[box].slots[slot] = moving
+            storage.place(moving, box: box, slot: slot, now: now)
         case let (.box(box, slot), .party(to)):
+            let arriving = storage.rested(moving, now: now)
             if let occupant {
-                guard moving.hp > 0 || partyCanLose(to) else { return .lastHealthy }
-                pokemon[to] = moving
+                guard arriving.hp > 0 || partyCanLose(to) else { return .lastHealthy }
+                pokemon[to] = arriving
+                storage.place(occupant, box: box, slot: slot, now: now)
             } else {
                 guard pokemon.count < Self.maximumPokemonCount else { return .partyFull }
-                pokemon.append(moving)
+                pokemon.append(arriving)
+                storage.boxes[box].slots[slot] = nil
             }
-            storage.boxes[box].slots[slot] = occupant
+            storage.clearRest(for: moving.id)
         case let (.box(fromBox, fromSlot), .box(toBox, toSlot)):
             storage.boxes[fromBox].slots[fromSlot] = occupant
             storage.boxes[toBox].slots[toSlot] = moving
@@ -156,7 +172,7 @@ extension TrainerGame {
     public mutating func release(at location: StorageLocation) -> StorageRejection? {
         guard battle == nil else { return .inBattle }
         guard isValid(location) else { return .invalid }
-        guard pokemon(at: location) != nil else { return .empty }
+        guard let pet = storedPokemon(at: location) else { return .empty }
         switch location {
         case .party(let index):
             guard partyCanLose(index) else { return .lastHealthy }
@@ -164,6 +180,7 @@ extension TrainerGame {
             reassignActiveIfNeeded()
         case .box(let box, let slot):
             storage.boxes[box].slots[slot] = nil
+            storage.clearRest(for: pet.id)
         }
         return nil
     }

@@ -1,7 +1,7 @@
 import Foundation
 
 /// HGSS Pokémon Storage System (pret/pokeheartgold `NUM_BOXES`, `MONS_PER_BOX`): 18 boxes of 6×5 slots
-/// and the last viewed box. Boxed Pokémon keep their HP/PP/status as stored (spec D1: no PC healing).
+/// and the last viewed box.
 public struct PokemonStorage: Codable, Equatable, Sendable {
     public static let boxCount = 18
     public static let slotsPerBox = 30
@@ -23,6 +23,9 @@ public struct PokemonStorage: Codable, Equatable, Sendable {
 
     public var boxes: [Box]
     public var currentBox: Int
+    /// Only newly boxed Pokémon that need healing have a deadline. Older saves omit this field.
+    private var restEndsAt: [String: Date]?
+    private static let restDuration: TimeInterval = 24 * 60 * 60
 
     public init() {
         boxes = (0..<Self.boxCount).map { _ in Box() }
@@ -34,6 +37,27 @@ public struct PokemonStorage: Codable, Equatable, Sendable {
     public func wallpaper(of index: Int) -> Int { boxes[index].wallpaper ?? index % Self.wallpaperCount }
     public var allPokemon: [GamePokemon] { boxes.flatMap { $0.slots.compactMap { $0 } } }
     public var isFull: Bool { boxes.allSatisfy { $0.count == Self.slotsPerBox } }
+
+    func rested(_ pet: GamePokemon, now: Date) -> GamePokemon {
+        if let deadline = restEndsAt?[pet.id.uuidString], deadline > now { return pet }
+        guard pet.needsHealing else { return pet }
+        var rested = pet
+        rested.restoreHealthAndPP()
+        return rested
+    }
+
+    mutating func place(_ pet: GamePokemon, box: Int, slot: Int, now: Date) {
+        boxes[box].slots[slot] = pet
+        if pet.needsHealing {
+            if restEndsAt == nil { restEndsAt = [:] }
+            restEndsAt?[pet.id.uuidString] = now.addingTimeInterval(Self.restDuration)
+        }
+    }
+
+    mutating func clearRest(for id: UUID) {
+        restEndsAt?.removeValue(forKey: id.uuidString)
+        if restEndsAt?.isEmpty == true { restEndsAt = nil }
+    }
 
     /// HGSS `PCStorage_FindFirstBoxWithEmptySlot`: the given box first, then the following boxes, wrapping around.
     public func firstEmptySlot(from start: Int) -> (box: Int, slot: Int)? {
@@ -49,6 +73,7 @@ public struct PokemonStorage: Codable, Equatable, Sendable {
         for box in boxes.indices {
             if let slot = boxes[box].slots.firstIndex(where: { $0?.id == id }) { boxes[box].slots[slot] = nil }
         }
+        clearRest(for: id)
     }
 
     var isWellFormed: Bool {
