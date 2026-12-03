@@ -10,6 +10,7 @@ Current contract: [포켓몬 닉네임](2026-11-16-pokemon-nickname.md), [HGSS �
 고정 커밋 `e1d5a46` `src/battle/battle_command.c` `Task_GetPokemon`:
 
 - 잡은 뒤 윗화면을 검게 페이드아웃한다(`PaletteData_BeginPaletteFade(…, 5, …, 1, 0, 16, RGB_BLACK)`). 이미 잡아 본 종(`STATE_GET_POKEMON_ALREADY_CAUGHT`)은 배틀 HUD를 지우고(`ov12_02237CC4`), 배틀 배경을 다시 그리고(`ov12_02237D00`), 잡은 포켓몬 앞모습 하나를 DS (128, 72)에 둔 채 페이드인한다(16 → 0).
+- `ov12_02237D00`은 BG3 그림(NARC 7 `3 + 배경 번호`)과 화면(2번)·팔레트를 NARC에서 새로 읽는다. 발판을 BG3에 옮겨 넣는 `BattleSystem_SetBackground`를 다시 거치지 않으므로 이 화면의 배경에는 발판이 없다(앱 그림 `battlefield-general-0-intro`). 2026-12-03 사용자 지적 "백그라운드가 원작과 다른데"로 발판 있는 배경을 바로잡았다.
 - 이어서 배틀 메시지 창에 「{포켓몬}에게 이름을 붙이겠습니까?」(msg 0x364), 아래화면에 배틀 두 버튼 메뉴(`BATTLE_MENU_YES_NO`, `battle_input.c`)를 띄운다. 버튼 영역은 DS (8, 40)–(248, 96)이 「예」, (8, 112)–(248, 168)이 「아니요」이고, B는 「아니요」다.
 - 「예」면 두 화면을 검게 페이드아웃하고(`0xF`) 이름 입력 화면을 연다.
 - 페이드는 2프레임마다 2단계씩 진행해 16프레임에 끝난다(`src/palette.c` `SelectedPaletteData_SetTimedFadeParams`, wait 1 → step 2).

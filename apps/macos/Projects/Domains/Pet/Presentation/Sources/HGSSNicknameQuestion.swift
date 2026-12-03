@@ -2,8 +2,8 @@ import PetDomain
 import SwiftUI
 
 /// "Give a nickname to the caught Pokémon?" after a catch, as HGSS `Task_GetPokemon` asks an already-registered species:
-/// the battle background with the caught Pokémon alone at DS (128, 72), the question in the battle message window, and
-/// the lower screen's `BATTLE_MENU_YES_NO`. The screens fade in from black, and YES fades them out before naming.
+/// the battle background without platforms, the caught Pokémon alone at DS (128, 72), the question in the battle
+/// message window, and the lower screen's `BATTLE_MENU_YES_NO`. The screens fade in from black, and YES fades them out before naming.
 struct HGSSNicknameQuestion<Sprite: View>: View {
     let name: String
     @Binding var cursor: Int
@@ -21,7 +21,8 @@ struct HGSSNicknameQuestion<Sprite: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
-                HGSSBattleBackdrop(bundle: bundle, resource: battlefieldResource)
+                // ov12_02237D00 reloads BG3 from NARC7 without BattleSystem_SetBackground's platforms (the "-intro" picture).
+                HGSSBattleBackdrop(bundle: bundle, resource: battlefieldResource + "-intro")
                 sprite()
                     .frame(width: HGSS.ds(80), height: HGSS.ds(80))
                     .position(x: HGSS.ds(128), y: HGSS.ds(72))

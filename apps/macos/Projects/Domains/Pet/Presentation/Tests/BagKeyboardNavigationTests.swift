@@ -277,6 +277,10 @@ struct CaptureNicknameQuestionTests {
         // The battle background, not the blank paper the old question used.
         let sky = try #require(color(40, 40))
         #expect(abs(sky.redComponent - sky.blueComponent) > 0.02 || sky.greenComponent < 0.9, "\(sky)")
+        // ov12_02237D00 reloads BG3 without BattleSystem_SetBackground's platforms: the field's light green, not the
+        // enemy platform's dark green (99, 214, 132), at DS (240, 88) (user report 2026-12-03).
+        let field = try #require(color(480, 176))
+        #expect(field.redComponent > 0.6, "\(field)")
         // Left of each label, inside the button (DS x 8–248).
         for y: CGFloat in [384 + 136, 384 + 280] {
             let button = try #require(color(100, y))
