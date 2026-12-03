@@ -24,5 +24,18 @@ class KoreanTypeIconTests(unittest.TestCase):
                 self.assertLessEqual(abs(left - right), 1)
 
 
+class TypeIconCoverageTests(unittest.TestCase):
+    def test_every_move_type_has_a_badge(self):
+        # Curse is TYPE_MYSTERY ("unknown"); its row showed no badge (user report 2026-12-03).
+        import re
+        catalog = (ART.parents[2] / 'Domains/Pet/Domain/Sources/LocalMoveCatalog.swift').read_text(encoding='utf-8')
+        types = set(re.findall(r'"type":"([a-z]+)"', catalog))
+        self.assertIn('unknown', types)
+        for name in sorted(types):
+            for suffix in ('', '-ko'):
+                with self.subTest(name + suffix):
+                    self.assertTrue((ART / f'pc-type-{name}{suffix}.png').exists())
+
+
 if __name__ == '__main__':
     unittest.main()

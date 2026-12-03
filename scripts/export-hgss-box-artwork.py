@@ -26,7 +26,8 @@ FONT = ROOT / 'apps/macos/Projects/App/Resources/Fonts/Galmuri9.ttf'
 # TypeIconGfx (unk_02077678.s): NARC a/0/0/8, palette 74, char ids and palette bank per type id.
 TYPE_CHARS = [234, 225, 227, 235, 229, 237, 231, 228, 238, 236, 226, 241, 233, 222, 223, 230, 221, 224]
 TYPE_BANKS = [0, 0, 1, 1, 0, 0, 2, 1, 0, 2, 0, 1, 2, 0, 1, 1, 2, 0]
-TYPES = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', None,
+# Type 9 is TYPE_MYSTERY (???), the type of Curse.
+TYPES = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'unknown',
          'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark']
 KOREAN_TYPES = dict(normal='노말', fighting='격투', flying='비행', poison='독', ground='땅', rock='바위',
                     bug='벌레', ghost='고스트', steel='강철', fire='불꽃', water='물', grass='풀',
@@ -123,6 +124,10 @@ def type_icons():
                     image.putpixel((x, y), rgb(colors[grid[y][x]], 255 if grid[y][x] else 0))
             return image
         images[f'pc-type-{name}'] = paint(values)
+        if name == 'unknown':
+            # "???" needs no translation: the Korean badge keeps the original lettering.
+            images[f'pc-type-{name}-ko'] = images[f'pc-type-{name}']
+            continue
         from collections import Counter
         fill = values[3][1]
         inks = Counter(v for row in values[4:12] for v in row[1:31] if v != fill).most_common(2)
