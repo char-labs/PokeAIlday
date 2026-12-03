@@ -115,11 +115,11 @@ struct LoungeSpot: Equatable {
         // The TV's two tiles, both used from before the right one: the boy watching it stands before the left.
         .init(floor: .first, target: .init(x: $0, z: 3), stand: .init(x: 2, z: 4), facing: .up, service: .tv,
               sheet: nil, staffFacing: .down)
-    } + [
-        // The vending machine (17, 6), used from before it.
-        .init(floor: .first, target: .init(x: 17, z: 6), stand: .init(x: 17, z: 7), facing: .up, service: .drinks,
-              sheet: nil, staffFacing: .down),
-    ]
+    } + (17...18).map {
+        // The two vending machines at the heal counter's end, each used from before it.
+        .init(floor: .first, target: .init(x: $0, z: 5), stand: .init(x: $0, z: 6), facing: .up, service: .drinks,
+              sheet: nil, staffFacing: .down)
+    }
 }
 
 /// Where the player stands: floor, tile and facing. Services return to it unchanged.

@@ -371,10 +371,10 @@ LAYOUT_ROWS = [
     "####################",
     "####.###############",  # TV x 1…2 and PC (3, 3) on the back wall; the gentleman (4, 3) stands by the PC
     "#....###############",  # the boy (1, 4) watches the TV; behind the link and heal counters
-    "#....###############",  # counters x 5…18, gates x 8 and 12
-    "###..............###",  # Frontier counter x 2, z 6…9, clerks at x 1; vending machine (17, 6)
-    "###...............##",  # the vending machine's front (17, 7); x 18 is cut by the room's east edge
-    "###..............###",  # Mart counter x 17, z 8…10, clerk at x 18
+    "###..###############",  # Frontier counter's north turn (1…2, 5); counters x 5…16, gates x 8 and 12; vending (17…18, 5)
+    "###................#",  # Frontier counter x 2, z 5…9, clerks at x 1; the vending machines' fronts (17…18, 6)
+    "###................#",
+    "###..............###",  # Mart counter x 17, z 8…10, its north turn (18, 8), clerk at x 18
     "###..............###",
     "####.............###",  # statue x 2…3
     "#####.......#..M..##",  # front row: plant (12, 11), mat (15, 11)
@@ -555,9 +555,11 @@ def build_room(art, manifest, light, scenes, texture_files):
     model, props = room_groups(art, manifest, ROOM, light, scenes, texture_files)
     tile = lambda t: tile_of(centroid(t))
     room = [(k, [t for t in tris if 0 <= tile(t)[0] < 17]) for k, tris in model]
-    # The right counter (x 10…15, z 5…6) and its glass partition (x 10…11, z 2…4) become the heal counter.
-    heal, room = select(room, lambda t: 10 <= tile(t)[0] <= 15 and (
-        (5 <= tile(t)[1] <= 6 and top(t) > 0.5) or (2 <= tile(t)[1] <= 4 and 0.5 < top(t) < 23)))
+    # The right counter (x 10…15, z 5…6) becomes the heal counter. Its glass partition (p_screen, x 10…11, z 2…4) is
+    # dropped: it ran through machine_pc02 standing where the Pokémon Center stands it, and the Pokémon Center has no
+    # partition there (user report 2026-12-03, "원래 이게 맞나?").
+    heal, room = select(room, lambda t: 10 <= tile(t)[0] <= 15 and 5 <= tile(t)[1] <= 6 and top(t) > 0.5)
+    _, room = select(room, lambda t: 10 <= tile(t)[0] <= 15 and 2 <= tile(t)[1] <= 4 and 0.5 < top(t) < 23)
     # The two link counters slide LINK tiles east, and the back wall's door section (x 4…9) with them; plain wall
     # (x 2…3) fills where it was.
     links_model, room = select(room, lambda t: 1 <= tile(t)[0] <= 10 and 2 <= tile(t)[1] <= 6 and -1.5 < top(t) < 20)
@@ -577,8 +579,35 @@ def build_room(art, manifest, light, scenes, texture_files):
     emblem = [(k, tris) for k, tris in room if "pc_wifi_mark" in str(k)]
     room = [(k, [] if "pc_wifi_mark" in str(k) else tris) for k, tris in room]
     room = slab(room, 2, -1e9, edge(11)) + shift(slab(room, 2, edge(12), 1e9), dz=-16)
-    extra = shift(heal, dx=LINK * 16) + shift(emblem, dx=24, dz=-16)
+    # The heal counter ends at x 16: its last two tiles (the terminal, x 17…18) give way to the vending machine, which
+    # then has the wall behind it as on the Celadon rooftop instead of standing in front of the counter (user report
+    # 2026-12-03: it looked stacked on the counter).
+    extra = slab(shift(heal, dx=LINK * 16), 0, -1e9, edge(17)) + shift(emblem, dx=24, dz=-16)
     return room + extra + side_rooms(art, manifest, light, scenes, texture_files)
+
+
+# The Lounge nurse's tile; the heal machines keep their Pokémon Center places around her.
+NURSE = (15, 4)
+
+
+def heal_props(art, manifest):
+    """machine_pc02 (the ball tray) and machine_pc03 (the monitor) where the Pokémon Center places them around its
+    nurse (pcwoman1), moved with her to the Lounge nurse: {prop id: (x, y, z)} in room units. The monitor hangs 32
+    above the floor there (user report 2026-12-03: on the floor it was buried in the tray and never showed)."""
+    healing = manifest["healing"]
+    room = art / "rooms/pokemon-center"
+    nurse, = (o for o in json.loads((room / "events.json").read_text())["objects"] if o["id"].endswith("_pcwoman1"))
+    origin = (nurse["x"] * 16 + 8 - 256, nurse["z"] * 16 + 8 - 256)
+    placements = (room / "placements.bin").read_bytes()
+    spots = {}
+    for off in range(0, len(placements), 48):
+        model_id, *values = struct.unpack_from("<10i", placements, off)
+        if model_id in (healing["anchorProp"], healing["machineProp"]):
+            assert values[3:6] == [0, 0, 0] and model_id not in spots
+            x, y, z = (v / FX for v in values[0:3])
+            spots[model_id] = (centre(NURSE[0]) + x - origin[0], y, centre(NURSE[1]) + z - origin[1])
+    assert len(spots) == 2
+    return spots
 
 
 def side_rooms(art, manifest, light, scenes, texture_files):
@@ -603,23 +632,39 @@ def side_rooms(art, manifest, light, scenes, texture_files):
         (ax, _, _), (_, _, bz) = bbox(groups)
         return shift(groups, strip_x - ax, south - bz)
 
+    heal = heal_props(art, manifest)
+
     # The TV and the PC side by side on the top-left corner's back wall (spec D9). The PC is the Frontier lobby's
     # floor-standing one (pc05, monitor and body, placed on the lobby floor in the original), not the counter-top
     # pc01: its foot (2.15 up in the model) on the floor's −2 and its back (6.55 behind the origin) where pc01's was.
+    # Battle Frontier on the left wall, the Poké Mart on the right (the counter mirrored). Each counter turns to its
+    # wall at the north end as at the south, so the clerks' side reads closed (user report 2026-12-03): the south
+    # foot's arm is copied north (cut just off the strip's side face so the face is not copied with it). The Frontier
+    # strip first grows a tile north (z 5) so its turn sits above the top clerk (1, 6).
+    frontier = slab(side_counter(counter, edge(3) - strip, edge(10)), 0, edge(1), 1e9)
+    frontier += shift(slab(slab(frontier, 0, edge(2), 1e9), 2, edge(7), edge(8)), dz=edge(5) - edge(7))
+    frontier += shift(slab(slab(frontier, 2, edge(9), 1e9), 0, -1e9, edge(2) - 0.01), dz=edge(5) - edge(9))
+    mart_counter = slab(slab(side_counter(mirror(counter), edge(17), edge(11)), 0, -1e9, edge(19)), 2, edge(8), 1e9)
+    mart_counter += shift(slab(mart_counter, 0, edge(18) + 0.01, 1e9), dz=edge(8) - edge(10))
+
     return (prop("tv01", "battle-tower", edge(2), centre(3) + 2)
             + prop("pc05", "battle-tower", centre(3), edge(3) + 7.75, y=-4.15)
             # Battle Frontier on the left wall: the BP clerks at x 1 behind the counter, the Tower statue below.
-            + slab(side_counter(counter, edge(3) - strip, edge(10)), 0, edge(1), 1e9)
+            + frontier
             + prop("bf_object01", "battle-tower", edge(3), centre(11) - 2)
-            # The vending machine: the Pokéathlon Dome's own (dispenser01, texture bender), one tile against the back
-            # counter at (17, 6), its back (10 behind the origin) on the tile's north edge. The Mart shelf (shelf_fs04)
-            # that stood at x 17…18 was cut by the room's east edge (user report 2026-12-01).
-            + prop("dispenser01", "pokeathlon-dome", centre(17), edge(6) + 10)
+            # The vending machine: dispenser01 (texture bender), the model the Celadon rooftop (T07R0106) lines against
+            # its wall, taken with the Pokéathlon Dome's textures. It stands in the heal counter's row at (17, 5), its
+            # back (10 behind the origin) on the tile's north edge. The Mart shelf (shelf_fs04) that stood at x 17…18
+            # was cut by the room's east edge (user report 2026-12-01). A second one fills (18, 5) up to the east wall,
+            # paired as the rooftop pairs them (user report 2026-12-03: the gap beside one machine looked empty).
+            + prop("dispenser01", "pokeathlon-dome", centre(17), edge(5) + 10)
+            + prop("dispenser01", "pokeathlon-dome", centre(18), edge(5) + 10)
             # Poké Mart on the right wall.
-            + slab(slab(side_counter(mirror(counter), edge(17), edge(11)), 0, -1e9, edge(19)), 2, edge(8), 1e9)
-            # The heal machines behind the nurse; the doormat on her axis; a chair where the old doorway was.
-            + prop("machine_pc02", "pokemon-center", centre(14), centre(3))
-            + prop("machine_pc03", "pokemon-center", centre(15), centre(3))
+            + mart_counter
+            # The heal machines around the nurse as in the Pokémon Center; the doormat on her axis; a chair where the
+            # old doorway was.
+            + [g for (x, y, z), name in zip((heal[36], heal[37]), ("machine_pc02", "machine_pc03"))
+               for g in prop(name, "pokemon-center", x, z, y=y)]
             + prop("d_mat01", "poke-mart", centre(15), centre(11))
             + prop("chair_pc01", "communication", centre(8), centre(11)))
 
@@ -669,8 +714,9 @@ def heal_machine(art, manifest, light, scenes, texture_files):
     # The ball blinks 1→2→3→4 every 4 frames; the monitor 1→2→3→2 every 4 frames from frame 1, back to 1 at 69.
     assert patterns["ball"]["keys"] == [[4 * k, k % 4] for k in range(17)]
     assert patterns["monitor"]["keys"] == [[0, 0]] + [[1 + 4 * k, (1, 2, 3, 2)[k % 4]] for k in range(17)] + [[69, 0]]
-    # machine_pc02 stands at room (centre(14), 0, centre(3)) in side_rooms; the Lounge puts room tile n at n.
-    return dict(source="asm/overlay_02_02248728.s:PokecenterAnimRun", anchor=[centre(14) + 256, 0, centre(3) + 256],
+    # The balls sit on machine_pc02 where side_rooms stands it; the Lounge scene is the room shifted by 256.
+    x, y, z = heal_props(art, manifest)[healing["anchorProp"]]
+    return dict(source="asm/overlay_02_02248728.s:PokecenterAnimRun", anchor=[x + 256, y, z + 256],
                 offsets=[[v / 4096 for v in spot] for spot in healing["offsetsFx32"]], **patterns)
 
 
@@ -791,7 +837,7 @@ def walk_steps(start, goals):
 
 # The stands the app uses (LoungeSpot.all), to record each walk from the mat.
 STANDS = {"nurse": (15, 6), "pc": (3, 4), "trade": (7, 6), "battle": (11, 6), "tv": (2, 4), "bpItems": (3, 6),
-          "bpMachines": (3, 8), "shop": (16, 9), "drinks": (17, 7)}
+          "bpMachines": (3, 8), "shop": (16, 9), "drinks": (17, 6)}
 MAT = (15, 11)
 
 

@@ -80,7 +80,8 @@ struct LoungeHealingTests {
     @Test func theBallsAndTheMonitorFollowPokecenterAnimRun() throws {
         let layout = try layout()
         let heal = try #require(HGSSLoungeHeal.load(bundle: bundle))
-        #expect(heal.offsets.count == 6 && heal.anchor == [232, 0, 56])
+        // machine_pc02 keeps its Pokémon Center place beside the nurse (15, 4): 22 left of and 18 behind her centre.
+        #expect(heal.offsets.count == 6 && heal.anchor == [226, 0, 54])
         #expect(LoungeHealing.machineFrames == max(heal.ball.frames, heal.monitor.frames))
         var walker = LoungeWalker(place: counter, guides: [])
         walker.startHealing(balls: 3)

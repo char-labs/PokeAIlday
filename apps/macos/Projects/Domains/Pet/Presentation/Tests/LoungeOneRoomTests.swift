@@ -25,7 +25,7 @@ struct LoungeOneRoomTests {
     @Test func everyCounterIsReachableFromTheEntranceInItsStepCount() throws {
         let layout = try layout()
         let steps: [(LoungeService, Int)] = [(.heal, 5), (.pc, 19), (.trade, 13), (.battle, 9), (.tv, 20),
-                                             (.exchange(.items), 17), (.exchange(.technicalMachines), 15), (.shop, 3), (.drinks, 6)]
+                                             (.exchange(.items), 17), (.exchange(.technicalMachines), 15), (.shop, 3), (.drinks, 7)]
         for (service, count) in steps {
             let spot = try #require(LoungeSpot.all.first { $0.service == service })
             let route = LoungeWalker.route(from: LoungePlace.entrance.tile, to: spot.stand, floor: .first, layout: layout)
@@ -89,12 +89,12 @@ struct LoungeOneRoomTests {
         for resident in residents { #expect(layout.isFloor(.first, resident.tile) && resident.guide.pages.count == 2) }
         for _ in 0..<2_000 { _ = walker.advance(layout: layout) }
         #expect(walker.guides.filter { [.tvWatcher, .pcHelper].contains($0.guide) } == residents)
-        // Talked to from below, the boy turns round from the TV.
-        walker.place = .init(floor: .first, tile: .init(x: 1, z: 5), facing: .up)
+        // Talked to from his right (below him the Frontier counter now turns to the wall), the boy turns from the TV.
+        walker.place = .init(floor: .first, tile: .init(x: 2, z: 4), facing: .left)
         let spot = try #require(walker.facingSpot)
         #expect(spot.service == .guide(.tvWatcher))
         walker.turnGuide(toward: spot)
-        #expect(walker.guides.first { $0.guide == .tvWatcher }?.facing == .down)
+        #expect(walker.guides.first { $0.guide == .tvWatcher }?.facing == .right)
     }
 
     /// Only this visit's four guests are drawn: the other guides' cards stayed at the floor's origin, a white card
