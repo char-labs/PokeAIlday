@@ -36,11 +36,21 @@ struct BattleEntranceTimeline {
         var playerBalls: [HGSSPartyGauge.Ball]
     }
 
-    /// Product decision (2026-11-23): the wild Pokémon appears in place (no 34-frame slide), so it "arrives" at once.
-    static let arrival = 0
+    /// HGSS `ov12_0225B494` (wild Pokémon) and `ov12_0225CE78` (trainer): after 28 frames the platform OBJs slide
+    /// 8 px a frame, the opponent's from x −80 to 192 and the player's from 336 to 64; the Pokémon and the trainer's
+    /// back picture follow their platform (user request 2026-12-03: restore the slide with the platforms).
+    static let slideWait = 28, slideFrames = 34
+    /// The wait and slide run 1.1× the original pace, 20/11 ticks a frame (user request 2026-12-03: entry felt slow).
+    private static func slideFrame(at tick: Int) -> Int { tick * 11 / 20 }
+    static let arrival = ((slideWait + slideFrames) * 20 + 10) / 11
+    /// The platforms' x (DS px) on a tick before arrival.
+    static func platformX(at tick: Int) -> (opponent: CGFloat, player: CGFloat) {
+        let frame = CGFloat(min(slideFrames, max(0, slideFrame(at: tick) - slideWait)))
+        return (-80 + 8 * frame, 336 - 8 * frame)
+    }
     /// In wild battles the HUD starts as soon as the opponent has brightened in place.
     static let opponentHUDStart = 16
-    private var hudStart: Int { mode == .wild ? Self.opponentHUDStart : (122 - 28 - 34) * 2 }
+    private var hudStart: Int { mode == .wild ? Self.arrival + Self.opponentHUDStart : (122 - 28 - 34) * 2 }
     static let hudDuration = 18
     /// WaitButtonABTime 30.
     static let announcementHold = 60
@@ -197,12 +207,21 @@ struct BattleEntranceTimeline {
     }
 
     private func encounter(_ result: inout BattleAnimationFrame, tick: Int) {
+        if tick < Self.arrival {
+            // StartFade(8, 8) holds the opponent half dark while it slides in.
+            let platforms = Self.platformX(at: tick)
+            result.introPlatforms = platforms
+            result.opponentX = (platforms.opponent - 192) * 2
+            result.opponentDarkness = 8.0 / 16
+            result.opponentHUDX = -256
+            if sendsOut { result.playerTrainer = HGSSTrainerBackPose(appearance: appearance, x: platforms.player) }
+            return
+        }
         // StartFade(8, 0): from half dark to normal, one level per frame, with the cry and entry animation.
         result.opponentEntryTick = tick - Self.arrival
         result.opponentDarkness = Double(max(0, 8 - (tick - Self.arrival) / 2)) / 16
         let hud = min(1, max(0, Double(tick - hudStart) / Double(Self.hudDuration)))
         result.opponentHUDX = opponent.hp == 0 ? -256 : -quantize(256 * (1 - hud))
-        // Product decision (2026-11-23): the player's back picture waits in place instead of sliding in.
         if sendsOut { result.playerTrainer = HGSSTrainerBackPose(appearance: appearance) }
     }
 

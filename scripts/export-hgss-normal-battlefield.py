@@ -47,7 +47,8 @@ def render_field(members, platform_archive, location, bg_id, player_id, opponent
     p = char[24:16 + section_length]
     height, width, depth, mapping, layout, length, offset = struct.unpack_from('<HHIIIII', p)
     assert depth == 4 and layout == 0 and length == 65536 and offset + length <= len(p)
-    pixels = relocate_platforms(p[offset:offset + length],
+    intro_pixels = p[offset:offset + length]
+    pixels = relocate_platforms(intro_pixels,
                                HELPER['character'](platform_archive[player_id])['data'],
                                HELPER['character'](platform_archive[opponent_id])['data'])
     screen = HELPER['sections'](members[2], b'RCSN')[b'NRCS']
@@ -60,20 +61,25 @@ def render_field(members, platform_archive, location, bg_id, player_id, opponent
         colors = list(HELPER['palette'](members[pal_id])[0])
         # ov12_02265E28 loads the terrain/time OBJ palette into mainBG bank7 too.
         colors[0x70:0x80] = HELPER['palette'](platform_archive[platform_palette + variant])[0]
-        image = Image.new('RGBA', (w, h)); dest = image.load()
-        for ty in range(h // 8):
-            for tx in range(w // 8):
-                entry = tiles[(tx // 32) * 1024 + ty * 32 + tx % 32]
-                tile = entry & 1023
-                for y in range(8):
-                    for x in range(8):
-                        sx, sy = (7-x if entry & 1024 else x), (7-y if entry & 2048 else y)
-                        index = pixels[tile * 64 + sy * 8 + sx]
-                        c = colors[index]
-                        dest[tx*8+x, ty*8+y] = tuple(round(((c >> bit) & 31)*255/31) for bit in [0,5,10]) + (255 if index else 0,)
+        def draw(source):
+            image = Image.new('RGBA', (w, h)); dest = image.load()
+            for ty in range(h // 8):
+                for tx in range(w // 8):
+                    entry = tiles[(tx // 32) * 1024 + ty * 32 + tx % 32]
+                    tile = entry & 1023
+                    for y in range(8):
+                        for x in range(8):
+                            sx, sy = (7-x if entry & 1024 else x), (7-y if entry & 2048 else y)
+                            index = source[tile * 64 + sy * 8 + sx]
+                            c = colors[index]
+                            dest[tx*8+x, ty*8+y] = tuple(round(((c >> bit) & 31)*255/31) for bit in [0,5,10]) + (255 if index else 0,)
+            return image
         name = f'battlefield-{location}-{variant}'
-        HELPER['save_png_if_changed'](image, OUT / f'{name}.png')
-        resources[str(variant)] = dict(image=name, characterID=3 + bg_id, paletteID=pal_id, screenID=2, width=w, height=h, backdropRGB555=colors[0])
+        HELPER['save_png_if_changed'](draw(pixels), OUT / f'{name}.png')
+        # Before BattleSystem_SetBackground: the BG3 the intro shows while the platform OBJs slide in.
+        HELPER['save_png_if_changed'](draw(intro_pixels), OUT / f'{name}-intro.png')
+        resources[str(variant)] = dict(image=name, introImage=f'{name}-intro', characterID=3 + bg_id, paletteID=pal_id, screenID=2,
+                                       width=w, height=h, backdropRGB555=colors[0])
     return resources
 
 

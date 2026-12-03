@@ -528,6 +528,9 @@ private extension HGSSBattleScene {
         if offset != .zero, let texture = HGSSBattleBackdrop.texture(bundle:spriteBundle, resource:battlefieldResource) {
             return HGSSNativeBackgroundSampler.sample(image:backgroundPalette(texture,bank:0),scrollDS:CGPoint(x:offset.x / 2,y:offset.y / 2))
         }
+        if frame.introPlatforms != nil, let intro = HGSSBattleBackdrop.introBackground(bundle:spriteBundle, resource:battlefieldResource) {
+            return backgroundPalette(intro,bank:0)
+        }
         return HGSSBattleBackdrop.backgroundImage(bundle:spriteBundle, resource:battlefieldResource).map { backgroundPalette($0,bank:0) }
     }
     /// Texels outside the BG3 artwork show the backdrop, colour 0 of the faded background palette.
@@ -554,6 +557,9 @@ private extension HGSSBattleScene {
             if let image = normalBackgroundImage {
                 Image(nsImage:image).resizable().interpolation(.none).frame(width:512,height:384)
             } else { HGSSBattleBackdrop(bundle:spriteBundle, resource:battlefieldResource) }
+            if let platforms = frame.introPlatforms {
+                HGSSBattleIntroPlatforms(bundle:spriteBundle, resource:battlefieldResource, opponentX:platforms.opponent, playerX:platforms.player)
+            }
             sourceBackground
         }
         .frame(width: 512, height: 384)

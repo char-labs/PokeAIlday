@@ -136,9 +136,12 @@ struct BattleTimelineTests {
     @Test func entranceUsesQuantizedSlidesAndReturnsToCanonicalGeometry() {
         let value = presentation(events: [])
         let timeline = BattleEntranceTimeline(player: value.player, opponent: value.opponent, reducedMotion: false)
-        // The wild Pokémon and the player's back picture both start in place.
-        #expect(timeline.frame(at: 0).opponentX == 0)
-        #expect(timeline.frame(at: 0).playerTrainer?.x == HGSSTrainerBackPose.restX)
+        // Both start off-screen on their platforms and are in place on arrival (HGSS ov12_0225B494).
+        let offScreen: CGFloat = (-80 - 192) * 2
+        #expect(timeline.frame(at: 0).opponentX == offScreen)
+        #expect(timeline.frame(at: 0).playerTrainer?.x == 336)
+        #expect(timeline.frame(at: BattleEntranceTimeline.arrival).opponentX == 0)
+        #expect(timeline.frame(at: BattleEntranceTimeline.arrival).playerTrainer?.x == HGSSTrainerBackPose.restX)
         #expect(timeline.frame(at: 0).playerOpacity == 0)
         for tick in 0...timeline.totalFrames {
             let frame = timeline.frame(at: tick)

@@ -13,27 +13,38 @@ struct BattleEntranceTimelineTests {
         BattleEntranceTimeline(player: player ?? self.player, opponent: foe, reducedMotion: reduced,
             appearance: appearance, gym: gym, entryCatalog: nil)
     }
-    private var throwStart: Int { BattleEntranceTimeline.opponentHUDStart + BattleEntranceTimeline.hudDuration
+    private var throwStart: Int { BattleEntranceTimeline.arrival + BattleEntranceTimeline.opponentHUDStart + BattleEntranceTimeline.hudDuration
         + BattleEntranceTimeline.announcementHold + BattleEntranceTimeline.goLead }
 
-    @Test func wildPokemonBrightensInPlaceWhileTheTrainerWaits() {
+    /// HGSS ov12_0225B494 / ov12_0225CE78: 28 frames, then the platforms slide 8 px a frame with the Pokémon and the
+    /// trainer on them, at 1.1× pace; the wild Pokémon stays half dark until it arrives, then brightens (user request 2026-12-03).
+    @Test func wildPokemonAndTrainerSlideInOnTheirPlatforms() {
         let entrance = timeline()
-        let start = entrance.frame(at: 0)
-        for tick in [0, 34, 68] {
+        let arrival = BattleEntranceTimeline.arrival
+        // 1.1× the original pace: 62 frames in 113 ticks instead of 124.
+        #expect(arrival == 113)
+        for (tick, opponent, player) in [(0, -80, 336), (52, -80, 336), (53, -72, 328), (112, 184, 72)] as [(Int, CGFloat, CGFloat)] {
             let frame = entrance.frame(at: tick)
-            #expect(frame.opponentX == 0 && frame.playerTrainer?.x == 64 && frame.playerTrainer?.cell == 0)
+            #expect(frame.introPlatforms?.opponent == opponent && frame.introPlatforms?.player == player, "\(tick)")
+            // The wild Pokémon sits on its platform (2 pt per DS px) and the trainer on theirs.
+            #expect(frame.opponentX == (opponent - 192) * 2 && frame.playerTrainer?.x == player && frame.playerTrainer?.cell == 0)
+            #expect(frame.opponentDarkness == 0.5 && frame.opponentEntryTick == nil && frame.message == " ")
+            #expect(frame.opponentHUDX == -256)
         }
-        #expect(start.opponentDarkness == 0.5 && entrance.frame(at: 2).opponentDarkness == 7.0 / 16)
-        #expect(entrance.frame(at: 16).opponentDarkness == 0)
-        #expect(start.opponentEntryTick == 0 && entrance.frame(at: 10).opponentEntryTick == 10)
-        #expect(start.playerOpacity == 0 && start.playerHUDX == 256)
+        let arrived = entrance.frame(at: arrival)
+        #expect(arrived.introPlatforms == nil && arrived.opponentX == 0 && arrived.playerTrainer?.x == 64)
+        #expect(arrived.opponentDarkness == 0.5 && entrance.frame(at: arrival + 2).opponentDarkness == 7.0 / 16)
+        #expect(entrance.frame(at: arrival + 16).opponentDarkness == 0)
+        #expect(arrived.opponentEntryTick == 0 && entrance.frame(at: arrival + 10).opponentEntryTick == 10)
+        #expect(arrived.playerOpacity == 0 && arrived.playerHUDX == 256)
     }
 
     @Test func messagesFollowTheHUDAndGo() throws {
         let entrance = timeline()
-        let announced = BattleEntranceTimeline.opponentHUDStart + BattleEntranceTimeline.hudDuration
+        let hudStart = BattleEntranceTimeline.arrival + BattleEntranceTimeline.opponentHUDStart
+        let announced = hudStart + BattleEntranceTimeline.hudDuration
         #expect(entrance.frame(at: announced - 1).message == " ")
-        #expect(entrance.frame(at: BattleEntranceTimeline.opponentHUDStart).opponentHUDX == -256)
+        #expect(entrance.frame(at: hudStart).opponentHUDX == -256)
         try L10n.with(.korean) {
             #expect(entrance.frame(at: announced).message == PokemonDisplayName.wildAnnouncement(for: foe))
             #expect(entrance.frame(at: announced).opponentHUDX == 0)
@@ -47,7 +58,7 @@ struct BattleEntranceTimelineTests {
         let automatic = timeline()
         for reduced in [false, true] {
             let normal = reduced ? timeline(reduced: true) : automatic
-            let first = reduced ? 0 : 34
+            let first = reduced ? 0 : BattleEntranceTimeline.arrival + 34
             for tick in [first - 1, first, first + 28, first + 59, first + 60] {
                 var entrance = normal
                 let eligible = (first..<first + 60).contains(tick)

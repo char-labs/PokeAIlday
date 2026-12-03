@@ -66,7 +66,7 @@ struct HGSSBattleReproductionTests {
         try L10n.with(.korean) {
             for reduced in [false, true] {
                 let entrance = BattleEntranceTimeline(player: player, opponent: shiny, reducedMotion: reduced)
-                let announced = reduced ? 0 : BattleEntranceTimeline.opponentHUDStart + BattleEntranceTimeline.hudDuration
+                let announced = reduced ? 0 : BattleEntranceTimeline.arrival + BattleEntranceTimeline.opponentHUDStart + BattleEntranceTimeline.hudDuration
                 #expect(entrance.frame(at: announced).message.contains("색이 다른"))
             }
             let regularHUD = try capture(HGSSBattleHUD(pokemon: regular, isPlayer: false).environment(\.hgssAssetBundle, bundle))

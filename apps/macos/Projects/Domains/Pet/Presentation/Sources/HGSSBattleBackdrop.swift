@@ -121,6 +121,13 @@ struct HGSSBattleBackdrop: View {
         return image
     }
 
+    /// The BG3 before `BattleSystem_SetBackground` moves the platforms into it: the battle start shows it while the
+    /// platform OBJs slide in. Only the general field has intro platforms here (`HGSSBattleIntroPlatforms`).
+    @MainActor static func introBackground(bundle: Bundle = .main, resource: String) -> NSImage? {
+        guard HGSSBattleIntroPlatforms.variant(resource) != nil else { return nil }
+        return backgroundImage(bundle: bundle, resource: resource + "-intro")
+    }
+
     @MainActor static func image(bundle: Bundle = .main) -> NSImage? {
         backgroundImage(bundle: bundle)
     }
@@ -133,4 +140,51 @@ struct HGSSBattleBackdrop: View {
         context.makeImage().map { NSImage(cgImage: $0, size: CGSize(width: 512, height: 384)) }
     }
     @MainActor static var image: NSImage? { image(bundle: .main) }
+}
+
+/// The grass platform OBJs (`ov12_02265E28`, NARC8 characters 127/130) at their sliding x, centred like the original:
+/// the player's 256 × 32 cell at (x − 128, 120), the opponent's 128 × 64 cell at (x − 64, 56), in DS px at 2×.
+struct HGSSBattleIntroPlatforms: View {
+    let bundle: Bundle
+    let resource: String
+    let opponentX: CGFloat
+    let playerX: CGFloat
+
+    /// `battlefield-general-N` uses grass platforms of palette variant N.
+    static func variant(_ resource: String) -> Int? {
+        guard resource.hasPrefix("battlefield-general-") else { return nil }
+        return Int(resource.dropFirst("battlefield-general-".count))
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if let variant = Self.variant(resource) {
+                platform("platform-grass-player-\(variant)", x: playerX - 128, y: 120, width: 256, height: 32)
+                platform("platform-grass-opponent-\(variant)", x: opponentX - 64, y: 56, width: 128, height: 64)
+            }
+        }
+        .frame(width: 512, height: 384, alignment: .topLeading)
+        .clipped()
+    }
+
+    @MainActor private static var images: [String: NSImage] = [:]
+
+    @MainActor private func image(_ name: String) -> NSImage? {
+        let key = bundle.bundlePath + "/" + name
+        if let image = Self.images[key] { return image }
+        guard let url = bundle.url(forResource: name, withExtension: "png", subdirectory: "HGSSBattlefieldArtwork")
+                ?? bundle.url(forResource: name, withExtension: "png"),
+              let artwork = NSImage(contentsOf: url) else { return nil }
+        let image = HGSSSpritePalette.display(artwork)
+        Self.images[key] = image
+        return image
+    }
+
+    @ViewBuilder private func platform(_ name: String, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat) -> some View {
+        if let image = image(name) {
+            Image(nsImage: image).resizable().interpolation(.none)
+                .frame(width: width * 2, height: height * 2)
+                .offset(x: x * 2, y: y * 2)
+        }
+    }
 }

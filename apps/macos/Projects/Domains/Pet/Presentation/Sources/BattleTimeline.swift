@@ -37,6 +37,8 @@ struct BattleAnimationFrame {
     var pokemonTransition: HGSSSwitchTimeline.Visual?
     /// The player's back picture during the battle start; nil once it has left the screen.
     var playerTrainer: HGSSTrainerBackPose?
+    /// Battle start: the platform OBJs' x (DS px) while they slide in over the BG3 without platforms.
+    var introPlatforms: (opponent: CGFloat, player: CGFloat)?
     /// The Gym Leader's front picture: cell and DS centre (192, 50) plus the NANR offset.
     var opponentTrainer: (gymId: String, cell: Int, x: CGFloat, y: CGFloat)?
     var partyGauges: [HGSSPartyGauge.Side] = []
