@@ -90,6 +90,14 @@ def pose_frames(script):
     raise ValueError('Pose duration exceeds safety bound')
 
 
+def save_transparent(image, path):
+    assert image.mode == 'P'
+    transparent = image.convert('RGBA')
+    pixels, indices = list(transparent.get_flattened_data()), list(image.get_flattened_data())
+    transparent.putdata([(r, g, b, 0 if index == 0 else 255) for (r, g, b, a), index in zip(pixels, indices)])
+    transparent.save(path)
+
+
 def export_species(dex, records):
     record = records[dex * 89:(dex + 1) * 89]
     entry = {}
@@ -121,12 +129,16 @@ def export_species(dex, records):
                     palette_raw = fetch(palette_path)
                 image.putpalette(Image.open(io.BytesIO(palette_raw)).getpalette())
                 hashes[palette_path] = hashlib.sha256(palette_raw).hexdigest()
-            transparent = image.convert('RGBA')
-            pixels, indices = list(transparent.get_flattened_data()), list(image.get_flattened_data())
-            assert image.mode == 'P'
-            transparent.putdata([(r, g, b, 0 if index == 0 else 255) for (r, g, b, a), index in zip(pixels, indices)])
             name = f'{dex:03d}-{side}-{gender}'
-            transparent.save(OUT / f'{name}.png')
+            save_transparent(image, OUT / f'{name}.png')
+            # The same characters with the shiny palette, which make_pokegra.py stores in the back PNG.
+            shiny_path = source_path.replace(f'/{side}.png', '/back.png')
+            shiny_raw = fetch(shiny_path)
+            assert Image.open(io.BytesIO(shiny_raw)).size == (160, 80), shiny_path
+            shiny = image.copy()
+            shiny.putpalette(Image.open(io.BytesIO(shiny_raw)).getpalette())
+            save_transparent(shiny, OUT / f'{name}-shiny.png')
+            hashes[shiny_path] = hashlib.sha256(shiny_raw).hexdigest()
             sheets[gender] = name
             hashes[source_path] = hashlib.sha256(raw).hexdigest()
         if 'male' not in sheets: sheets['male'] = sheets['female']

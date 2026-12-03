@@ -84,8 +84,8 @@ public struct HGSSBattleSpriteStore {
         return profile
     }
 
-    public static func image(name: String, back: Bool, tick: Int = 0, bundle: Bundle = .main) -> NSImage? {
-        if let original = HGSSPokemonEntry.image(name: name, back: back, bundle: bundle) { return original }
+    public static func image(name: String, back: Bool, shiny: Bool = false, tick: Int = 0, bundle: Bundle = .main) -> NSImage? {
+        if let original = HGSSPokemonEntry.image(name: name, back: back, shiny: shiny, bundle: bundle) { return original }
         guard let dex = KantoSpecies.species(named: name)?.dexNumber else { return nil }
         let number = String(format: "%03d", dex)
         return SpriteAnimation.load(name: "hgss-\(back ? "back" : "front")-\(number)", directory: "BattleSprites", bundle: bundle)?.image(tick: 0)

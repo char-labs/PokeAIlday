@@ -160,7 +160,7 @@ struct HGSSBattleScene: View {
         let point = playerActs ? playerPoint : opponentPoint
         let baseline = playerActs ? HGSSBattleLayout.playerBaseline : HGSSBattleLayout.opponentBaseline
         guard let ghosts = frame.originalVisuals?.ghosts,
-              let source = HGSSBattleSpriteStore.image(name: actor.battleAppearanceName, back: playerActs, bundle: assetBundle) else { return [] }
+              let source = HGSSBattleSpriteStore.image(name: actor.battleAppearanceName, back: playerActs, shiny: actor.isShiny, bundle: assetBundle) else { return [] }
         return ghosts.compactMap { ghost in
             guard ghost.blendAlphaA != nil || ghost.opacity > 0 else { return nil }
             var image = ghost.paletteTone.map { HGSSSpritePalette.tone(source, tone: $0) } ?? source
@@ -333,7 +333,7 @@ struct HGSSBattleScene: View {
                 let name = pokemon.battlePreviousAppearanceName, gender = pokemon.battlePreviousAppearanceGender
                 pokemon.battleSpeciesName = name; pokemon.battleGender = gender
             }
-            let image = HGSSBattleSpriteStore.image(name: pokemon.battleAppearanceName, back: player, tick: 0, bundle: bundle)
+            let image = HGSSBattleSpriteStore.image(name: pokemon.battleAppearanceName, back: player, shiny: pokemon.isShiny, tick: 0, bundle: bundle)
             let point = player ? playerPoint : opponentPoint
             let baseline = player ? HGSSBattleLayout.playerBaseline : HGSSBattleLayout.opponentBaseline
             let y = HGSSPokemonPictureMetadata.bodyCenter(pokemon: pokemon, back: player, bundle: bundle)?.y
@@ -1054,7 +1054,8 @@ private extension HGSSBattleScene {
         // Local move receipts contain committed post-action Pokémon. Transform's
         // actor choice before opcode68 must still show its captured pre-form art.
         let actorName = frame.originalMoveID == 144 ? actor.battlePreviousAppearanceName : actor.battleAppearanceName
-        return HGSSBattleSpriteStore.image(name: choice.source == .actor ? actorName : target.battleAppearanceName, back: choice.back, tick: tick, bundle: spriteBundle)
+        return HGSSBattleSpriteStore.image(name: choice.source == .actor ? actorName : target.battleAppearanceName, back: choice.back,
+            shiny: (choice.source == .actor ? actor : target).isShiny, tick: tick, bundle: spriteBundle)
     }
     private func displaysSubstitute(_ pokemon: GamePokemon, back: Bool) -> Bool {
         guard let receipt = nativeReceipt, back == receipt.actorIsPlayer, let choice = pictureFrame?.actor else {
@@ -1074,7 +1075,7 @@ private extension HGSSBattleScene {
         }
         return HGSSPokemonEntry.image(pokemon: pokemon, back: back,
             tick: back ? frame.playerEntryTick : frame.opponentEntryTick, bundle: bundle)
-            ?? HGSSBattleSpriteStore.image(name: pokemon.battleAppearanceName, back: back, tick: 0, bundle: bundle)
+            ?? HGSSBattleSpriteStore.image(name: pokemon.battleAppearanceName, back: back, shiny: pokemon.isShiny, tick: 0, bundle: bundle)
             ?? (back ? nil : sprite(pokemon.battleAppearanceName))
     }
 

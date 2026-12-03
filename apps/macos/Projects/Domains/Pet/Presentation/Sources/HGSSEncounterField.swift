@@ -315,7 +315,7 @@ struct WildWaitScene: View {
 
     @ViewBuilder private func sprite(_ pokemon: GamePokemon?, back: Bool, x: CGFloat, t: Double, hops: Bool) -> some View {
         if let pokemon, let image = HGSSPokemonEntry.image(pokemon: pokemon, back: back, tick: nil, bundle: bundle)
-            ?? HGSSBattleSpriteStore.image(name: pokemon.battleAppearanceName, back: back, bundle: bundle) {
+            ?? HGSSBattleSpriteStore.image(name: pokemon.battleAppearanceName, back: back, shiny: pokemon.isShiny, bundle: bundle) {
             let width = floor(image.size.width) * 2, height = floor(image.size.height) * 2
             // The lead hops while the agent works and breathes while it rests.
             let hop: CGFloat = hops ? (Int(t * 4) % 2 == 0 ? -4 : 0) : (Int(t * 1.2) % 2 == 0 ? 0 : -2)

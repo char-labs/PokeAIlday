@@ -72,11 +72,14 @@ struct HGSSPokemonEntry: Decodable {
         let cache = NSCache<NSString, NSImage>(); cache.countLimit = 512; return cache
     }()
     @MainActor static func image(pokemon: GamePokemon, back: Bool, tick: Int?, bundle: Bundle) -> NSImage? {
-        image(name: pokemon.battleAppearanceName, back: back, female: pokemon.battleAppearanceGender == .female, tick: tick, bundle: bundle)
+        image(name: pokemon.battleAppearanceName, back: back, female: pokemon.battleAppearanceGender == .female,
+              shiny: pokemon.isShiny, tick: tick, bundle: bundle)
     }
-    @MainActor static func image(name: String, back: Bool, female: Bool = false, tick: Int? = nil, bundle: Bundle) -> NSImage? {
+    /// `shiny` picks the `-shiny` sheet: the same characters with the shiny palette (`GetMonSpriteCharAndPlttNarcIdsEx`).
+    @MainActor static func image(name: String, back: Bool, female: Bool = false, shiny: Bool = false, tick: Int? = nil, bundle: Bundle) -> NSImage? {
         guard let animation = cached(bundle: bundle)?.animation(name: name, back: back),
-              let sheet = animation.sheets[female ? "female" : "male"] ?? animation.sheets["male"] else { return nil }
+              let normal = animation.sheets[female ? "female" : "male"] ?? animation.sheets["male"] else { return nil }
+        let sheet = shiny ? normal + "-shiny" : normal
         let pose = animation.sample(at: tick).pose
         let key = "\(bundle.bundlePath):\(sheet):\(pose)" as NSString
         if let hit = images.object(forKey: key) { return hit }

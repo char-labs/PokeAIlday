@@ -131,7 +131,7 @@ extension PetView {
     var partyContent: some View {
       Group {
         if showsPartySummary, let selected = store.game.pokemon.first(where: { $0.id == selectedPartyID }) {
-            PartyPokemonSummaryView(pokemon: selected, sprite: HGSSBattleSpriteStore.image(name: selected.name, back: false) ?? sprite(selected.name),
+            PartyPokemonSummaryView(pokemon: selected, sprite: HGSSBattleSpriteStore.image(name: selected.name, back: false, shiny: selected.isShiny) ?? sprite(selected.name),
                 isActive: selected.id == store.game.activeID,
                 onBack: { showsPartySummary = false },
                 onHeal: { bagRecoveryOnly = true; destination = .bag },

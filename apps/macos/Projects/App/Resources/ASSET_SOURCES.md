@@ -132,6 +132,11 @@ Original Pokémon graphics belong to their respective rights holders.
 - Walking Pokémon: `hgss-field-follower-<dex>.png` for the Kanto 151 from `files/data/mmodel/mmodel` (`MMODEL_FOLLOWER_MON_*` in `include/constants/mmodel.h`). Each sheet holds the two frames facing the camera (third and fourth by texture suffix), in row 0 with palette `tsure_poke0` and in row 1 with the shiny `tsure_poke1`. `-f` sheets are the `_F` female models (Venusaur, Pikachu).
 - Export: `scripts/export-hgss-encounter-field.py build/hgss-pret` (a checkout at the pinned commit) with an isolated ndspy 4.2.0/Pillow tools environment. `HGSSFieldArtwork/HGSSFieldArtwork.json` records the source and SHA-256 of every image.
 
+## HeartGold shiny Pokémon (2026-12-03)
+
+- Pictures: `HGSSPokemonEntry/<dex>-<side>-<gender>-shiny.png` are the same characters as the normal sheets with the shiny palette, which `tools/scripts/make_pokegra.py` stores in each species' `back.png` under `files/poketool/pokegra/pokegra/` (pret/pokeheartgold `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`). Export: `uv run --with pillow python scripts/export-hgss-pokemon-entry.py`; the normal sheets stay byte-identical.
+- Sparkle: `files/a/0/6/1` member 11 (`BATTLE_ANIMATION_SHINY`), which loads particle file 31 (`hgss-spa-031-00.png`) and emitters 0 and 1. Export: `scripts/export-hgss-confusion.py`, then `scripts/export-hgss-move-effects.py` (it now also exports the particle files common animations load). The encounter and send-out tasks (`ov12_0225B494`, `ov12_0225B960`) play it after the cry and entry animation.
+
 ## HeartGold confusion common animation (2026-11-09)
 
 - Source: pret/pokeheartgold `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`, `files/a/0/6/1`, member6 (`BATTLE_ANIMATION_CONFUSED`).
@@ -231,3 +236,9 @@ The app ships only the converted `scenes/` folder (`App/Project.swift` excludes 
 ```sh
 python3 scripts/convert-hgss-lounge-scenes.py   # --art DIR to read another export
 ```
+
+## Shiny desktop pets (2026-12-03)
+
+- `PokemonSprites/<dex>-shiny.png` (151) are the desktop pet's first frame in shiny colours, made by `scripts/export-shiny-pet-colors.py` from PokeAPI/sprites commit `1b3b7c0a538dd2226ae08d0d2f8955125075bbd4`, `sprites/pokemon/versions/generation-v/black-white/animated/{dex}.gif` and `shiny/{dex}.gif`.
+- 101 species are the pet frame recoloured: each pet colour is one normal Black/White colour (within 3 per channel) with exactly one shiny colour, paired from normal/shiny frames of the same shape. The other 50 pet frames carry retouched colours the original lacks, so they use the original shiny frame closest in shape (user decision 2026-12-03). `PokemonShinySprites.json` records the method, frame, shift and SHA-256 of each source and output.
+- The mini pet keeps its menu icon, as HGSS icons ignore shininess (`GetMonIconPaletteEx`).

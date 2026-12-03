@@ -39,8 +39,12 @@ extension PetView {
               let opponent = battleGame.pendingEncounter?.pokemon ?? battleGame.battle?.wild else { return }
         guard enteredOpponents.insert(enteredOpponentKey(opponent)).inserted else { return }
         let appearance = store.game.trainer?.appearance ?? .male
-        let timeline = BattleEntranceTimeline(player: player, opponent: opponent, reducedMotion: reduceMotion,
+        var timeline = BattleEntranceTimeline(player: player, opponent: opponent, reducedMotion: reduceMotion,
             mode: isGymBattle ? .trainer : .wild, appearance: appearance)
+        if !reduceMotion {
+            timeline.opponentSparkle = BattleEntranceTimeline.shinySparkle(opponent, isPlayer: false, bundle: environmentAssetBundle)
+            timeline.playerSparkle = BattleEntranceTimeline.shinySparkle(player, isPlayer: true, bundle: environmentAssetBundle)
+        }
         let playbackID = UUID()
         entrancePlaybackID = playbackID
         entranceConfirmation = .inactive
@@ -58,8 +62,10 @@ extension PetView {
             let gym = BattleEntranceTimeline.Gym(gymId: LinkBattlePresentation.trainerArt(peer), leaderName: peer.name, intro: nil,
                 opponentBalls: HGSSPartyGauge.balls(for: [battle.wild] + (battle.gym?.remainingOpponents ?? [])),
                 playerBalls: HGSSPartyGauge.balls(for: battleGame.pokemon))
-            try? await playEntranceFrames(BattleEntranceTimeline(player: player, opponent: opponent, reducedMotion: reduceMotion,
-                mode: .trainer, appearance: appearance, gym: gym))
+            var link = BattleEntranceTimeline(player: player, opponent: opponent, reducedMotion: reduceMotion,
+                mode: .trainer, appearance: appearance, gym: gym)
+            link.playerSparkle = timeline.playerSparkle
+            try? await playEntranceFrames(link)
             return
         }
         if store.gymEntranceOpponentID == opponent.id, let challenge = store.game.battle?.gym, let name = challenge.badge?.leaderName ?? SpecialTrainer(rawValue: challenge.gymId)?.name {
@@ -70,8 +76,9 @@ extension PetView {
                 intro: intro.flatMap { $0.count > 1 ? $0[1] : $0.first },
                 opponentBalls: HGSSPartyGauge.balls(for: [], count: challenge.opponentCount),
                 playerBalls: HGSSPartyGauge.balls(for: store.game.pokemon))
-            let sendOut = BattleEntranceTimeline(player: player, opponent: opponent, reducedMotion: reduceMotion,
+            var sendOut = BattleEntranceTimeline(player: player, opponent: opponent, reducedMotion: reduceMotion,
                 mode: .trainer, appearance: appearance, gym: gym)
+            sendOut.playerSparkle = timeline.playerSparkle
             do {
                 let clock = ContinuousClock(), start = clock.now
                 for tick in 0...cutIn.totalFrames {

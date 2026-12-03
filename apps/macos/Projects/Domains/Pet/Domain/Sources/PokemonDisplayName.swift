@@ -11,11 +11,9 @@ public enum PokemonDisplayName {
         return pokemon.isShiny ? "★ \(name)" : name
     }
 
+    /// HGSS prints the same line for a shiny Pokémon (`msg_0197_00965`); only the picture and sparkle differ.
     public static func wildAnnouncement(for pokemon: GamePokemon) -> String {
-        let name = name(of: pokemon)
-        return pokemon.isShiny
-            ? L10n.t("야생의 색이 다른 {pokemon|이/가} 나타났다!", ["pokemon": name])
-            : L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": name])
+        L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": name(of: pokemon)])
     }
 
     public static func name(for species: String, language: AppLanguage = L10n.language) -> String {

@@ -23,6 +23,7 @@ extension PetView {
                 evolving: L10n.t("오잉..? {pokemon}의 상태가...!", ["pokemon": playback.displayName]),
                 congratulations: L10n.t("축하합니다! {pokemon|으로/로} 진화했습니다!", ["pokemon": PokemonDisplayName.name(for: playback.targetSpeciesName)]),
                 stopped: L10n.t("어라…? {pokemon}의 변화가 멈췄다!", ["pokemon": playback.displayName])),
+            shiny: store.game.pokemon.first(where: { $0.id == playback.pokemonID })?.isShiny ?? false,
             confirmSignal: evolutionConfirmSignal, cancelSignal: evolutionCancelSignal,
             allowsCancel: !PendingEvolution(sourceSpeciesName: playback.sourceSpeciesName, targetSpeciesName: playback.targetSpeciesName, level: 1).isByTrade,
             onCommit: { commitEvolution(playback) },

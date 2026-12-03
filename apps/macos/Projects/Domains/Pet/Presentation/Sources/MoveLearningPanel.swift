@@ -215,7 +215,7 @@ struct MoveLearningPanel: View {
             Text(PokemonDisplayName.name(of: pokemon)).hgssDialogue().hgssFit()
                 .frame(width: 176, alignment: .leading).offset(x: 320, y: 62)
             Text("Lv.\(levelOverride ?? pokemon.progression.profile.level)").hgssDialogue(compact: true).offset(x: 320, y: 94)
-            if let image = HGSSBattleSpriteStore.image(name: pokemon.name, back: false, bundle: assetBundle) {
+            if let image = HGSSBattleSpriteStore.image(name: pokemon.name, back: false, shiny: pokemon.isShiny, bundle: assetBundle) {
                 Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
                     .frame(width: 160, height: 160).offset(x: 328, y: 130)
                     .accessibilityLabel(PokemonDisplayName.name(of: pokemon))

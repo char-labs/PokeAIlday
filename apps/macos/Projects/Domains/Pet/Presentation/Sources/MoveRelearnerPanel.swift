@@ -65,7 +65,7 @@ struct MoveRelearnerPanel: View {
             art("relearner-top", fallback: Color(red: 0.78, green: 0.90, blue: 0.94))
             label(L10n.t("배운 기술"), x: 8, y: 0, width: 160, height: 24)
             if let pet = shown {
-                label(PokemonDisplayName.markedName(of: pet), x: 16, y: 40, width: 72, height: 16)
+                label(PokemonDisplayName.name(of: pet), x: 16, y: 40, width: 72, height: 16)
                 label(L10n.t("Lv. {level}", ["level": "\(pet.progression.profile.level)"]), x: 16, y: 56, width: 72, height: 16)
                 portrait(pet).frame(width: HGSS.ds(80), height: HGSS.ds(80)).offset(x: HGSS.ds(12), y: HGSS.ds(88))
                 ForEach(0..<Layout.rows, id: \.self) { row in

@@ -47,7 +47,7 @@ struct HGSSPartyCard<Sprite: View>: View {
             if pokemon.heldItem != nil {
                 HGSSPartyArtwork(name: "party-held-item").frame(width: 16, height: 16).offset(x: 60, y: 48)
             }
-            Text(PokemonDisplayName.markedName(of: pokemon)).font(HGSS.font(22))
+            Text(PokemonDisplayName.name(of: pokemon)).font(HGSS.font(22))
                 .hgssFit()
                 .shadow(color: .black.opacity(0.65), radius: 0, x: 2, y: 2)
                 .frame(width: 142, alignment: .leading).offset(x: 92, y: 20)

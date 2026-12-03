@@ -69,7 +69,7 @@ struct HGSSLinkBattleEntryScreen: View {
         if summaryOpen, party.indices.contains(cursor) {
             // Its own keys (priority 20) close it; the battle screen leaves this phase's keys to this screen.
             // As the party screen's summary: the party on the right, and picking one moves the summary to it.
-            PartyPokemonSummaryView(pokemon: shown[cursor], sprite: HGSSBattleSpriteStore.image(name: shown[cursor].name, back: false),
+            PartyPokemonSummaryView(pokemon: shown[cursor], sprite: HGSSBattleSpriteStore.image(name: shown[cursor].name, back: false, shiny: shown[cursor].isShiny),
                 isActive: false, onBack: { summaryOpen = false }, onHeal: {}, onChooseActive: {}, canChooseActive: false,
                 showsHeal: false, party: shown, menuIcon: menuIcon,
                 onSelectPokemon: { id in if let index = shown.firstIndex(where: { $0.id == id }) { cursor = index } })

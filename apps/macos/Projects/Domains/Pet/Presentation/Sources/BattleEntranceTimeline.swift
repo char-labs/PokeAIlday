@@ -15,6 +15,30 @@ struct BattleEntranceTimeline {
     var gym: Gym?
 
     var entryCatalog: HGSSPokemonEntry? = .shared
+    /// BATTLE_ANIMATION_SHINY on each side, from `shinySparkle(_:isPlayer:)`; nil when that Pokémon is not shiny.
+    var opponentSparkle: Sparkle?
+    var playerSparkle: Sparkle?
+
+    /// The sparkle's frames, resolved up front so the timeline stays a plain value.
+    struct Sparkle {
+        let frames: [HGSSMoveTaskVisuals.Frame]
+        var duration: Int { frames.count }
+    }
+
+    /// The encounter and send-out tasks (`ov12_0225B494`, `ov12_0225B960`) wait for the cry and the entry animation,
+    /// then play BATTLE_ANIMATION_SHINY on a shiny battler (attacker == defender) before clearing their command.
+    @MainActor static func shinySparkle(_ pokemon: GamePokemon, isPlayer: Bool, bundle: Bundle = .main) -> Sparkle? {
+        guard pokemon.isShiny else { return nil }
+        let foot = HGSSPokemonPictureMetadata.footDistance(pokemon: pokemon, back: isPlayer, bundle: bundle)
+        let point = HGSSPokemonPictureMetadata.picturePoint(pokemon: pokemon, back: isPlayer, bundle: bundle)
+        let shadow = HGSSPokemonPictureMetadata.shadowHeight(pokemon: pokemon, back: isPlayer, bundle: bundle)
+        let dex = KantoSpecies.species(named: pokemon.battleAppearanceName)?.dexNumber
+        guard let playback = HGSSOriginalMovePlayback.cached(moveID: 0, battleAnimationID: shinyAnimationID, actorIsPlayer: isPlayer,
+            actorFootDistanceDS: foot, targetFootDistanceDS: foot, actorPicturePoint: point, targetPicturePoint: point,
+            actorShadowHeightDS: shadow, targetShadowHeightDS: shadow, actorDex: dex, targetDex: dex, bundle: bundle) else { return nil }
+        return Sparkle(frames: (0..<playback.duration).map { playback.visualFrame(at: $0) })
+    }
+    static let shinyAnimationID = 11
 
     static func challengeMessage(gymId: String, name: String) -> String {
         // A nearby battle names the other trainer alone (msg_0197 970).
@@ -88,7 +112,13 @@ struct BattleEntranceTimeline {
     }
     private var gymSendOut: Int { gymReady + holdTicks }
     private var gymAppear: Int { gymSendOut + (reducedMotion ? 0 : Self.gymAppearFrame * 2) }
-    private var announcementStart: Int { reducedMotion ? 0 : hudStart + Self.hudDuration }
+    /// Original frames of the battle animation queue run at 30 Hz: two ticks each.
+    private var opponentSparkleStart: Int { Self.arrival + (entryCatalog?.duration(pokemon: opponent, back: false) ?? 0) }
+    private var opponentSparkleEnd: Int {
+        gym == nil ? opponentSparkle.map { opponentSparkleStart + $0.duration * 2 } ?? 0 : 0
+    }
+    /// The script's Wait after HealthbarSlideInDelay also waits for the encounter task, so the sparkle delays the message.
+    private var announcementStart: Int { reducedMotion ? 0 : max(hudStart + Self.hudDuration, opponentSparkleEnd) }
     private var goStart: Int {
         if gym != nil { return gymSendOut + (reducedMotion ? Self.reducedAnnouncement : Self.gymHUDDelay + Self.hudDuration) }
         return announcementStart + holdTicks
@@ -107,12 +137,13 @@ struct BattleEntranceTimeline {
     private var throwStart: Int { goStart + (reducedMotion ? 0 : Self.goLead) }
     private var appearTick: Int { throwStart + Self.appearFrame * 2 }
     private var fadeStart: Int { appearTick + 9 * 2 }
+    private var playerSparkleStart: Int { fadeStart + (entryCatalog?.duration(pokemon: player, back: true) ?? 0) }
 
     var totalFrames: Int {
         guard sendsOut else { return reducedMotion && gym == nil ? Self.reducedAnnouncement : goStart }
         if reducedMotion { return goStart + Self.reducedSendOut }
         let hud = throwStart + playerHUDStart + Self.hudDuration
-        let playerEntry = fadeStart + (entryCatalog?.duration(pokemon: player, back: true) ?? 0)
+        let playerEntry = playerSparkleStart + (playerSparkle?.duration ?? 0) * 2
         let opponentStart = gym == nil ? Self.arrival : gymAppear + 9 * 2
         let opponentEntry = opponentStart + (entryCatalog?.duration(pokemon: opponent, back: false) ?? 0)
         return max(hud, playerEntry, opponentEntry)
@@ -138,6 +169,8 @@ struct BattleEntranceTimeline {
         if gym == nil { encounter(&result, tick: tick) }
         else if sendsOut { result.playerTrainer = HGSSTrainerBackPose(appearance: appearance) }
         if sendsOut { sendOut(&result, tick: tick - throwStart) }
+        if gym == nil, let opponentSparkle { sparkle(&result, opponentSparkle, isPlayer: false, age: tick - opponentSparkleStart) }
+        if sendsOut, let playerSparkle { sparkle(&result, playerSparkle, isPlayer: true, age: tick - playerSparkleStart) }
         return result
     }
 
@@ -223,6 +256,15 @@ struct BattleEntranceTimeline {
         let hud = min(1, max(0, Double(tick - hudStart) / Double(Self.hudDuration)))
         result.opponentHUDX = opponent.hp == 0 ? -256 : -quantize(256 * (1 - hud))
         if sendsOut { result.playerTrainer = HGSSTrainerBackPose(appearance: appearance) }
+    }
+
+    private func sparkle(_ result: inout BattleAnimationFrame, _ playback: Sparkle, isPlayer: Bool, age: Int) {
+        guard age >= 0, age < playback.duration * 2 else { return }
+        result.originalBattleAnimationID = Self.shinyAnimationID
+        result.originalPlayerActs = isPlayer
+        result.originalFrame = age / 2
+        result.effectProgress = Double(age / 2) / Double(playback.duration)
+        result.originalVisuals = playback.frames[age / 2]
     }
 
     private func sendOut(_ result: inout BattleAnimationFrame, tick: Int) {

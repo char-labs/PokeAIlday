@@ -106,8 +106,8 @@ extension PetView {
     }
 
     @ViewBuilder
-    func spriteView(_ name: String, size: CGFloat, maxWidth: CGFloat? = nil) -> some View {
-        if let image = sprite(name) {
+    func spriteView(_ name: String, size: CGFloat, maxWidth: CGFloat? = nil, shiny: Bool = false) -> some View {
+        if let image = petSprite(name, shiny: shiny) {
             let width = maxWidth ?? size
             let scale = spriteScale(name, width: width, height: size)
             Image(nsImage: image)
@@ -126,7 +126,13 @@ extension PetView {
     /// The wild-encounter "!" over the pet in the battle panel, placed from this species' own sprite.
     func waitingAlertOrigin(_ pet: GamePokemon) -> CGPoint? {
         let side = HGSSFieldExclamation.panelPetSide
-        return sprite(pet.name).map { HGSSFieldExclamation.panelOrigin(image: $0, scale: spriteScale(pet.name, width: side, height: side)) }
+        return petSprite(pet.name, shiny: pet.isShiny).map { HGSSFieldExclamation.panelOrigin(image: $0, scale: spriteScale(pet.name, width: side, height: side)) }
+    }
+
+    /// The pet's first frame; a shiny Pokémon's comes from `PokemonSprites/<dex>-shiny.png`
+    /// (`scripts/export-shiny-pet-colors.py`). The mini pet keeps its icon: HGSS icons ignore shininess.
+    private func petSprite(_ name: String, shiny: Bool) -> NSImage? {
+        (shiny ? ShinyPetSprite.image(name: name, bundle: environmentAssetBundle) : nil) ?? sprite(name)
     }
 
     private func spriteScale(_ name: String, width: CGFloat, height: CGFloat) -> CGFloat {
@@ -140,7 +146,7 @@ extension PetView {
     /// The desktop pet's artwork with its scale and canvas fit before the zoom and pixel snapping.
     private func petArtwork(_ pet: GamePokemon) -> (icon: NSImage?, image: NSImage?, scale: CGFloat, fit: CGFloat?) {
         let icon = usesMiniPet ? menuIcon(pet.name) : nil
-        let regular = sprite(pet.name)
+        let regular = petSprite(pet.name, shiny: pet.isShiny)
         let image = icon ?? regular
         let canvas = PetSurfaceMetrics.canvas(mini: usesMiniPet)
         let standardCanvas = PetSurfaceMetrics.spriteCanvas

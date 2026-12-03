@@ -150,6 +150,15 @@ for script in decoded_scripts.values():
             if str(index) not in programs:
                 spa=(ROOT/f'particle-{index:04}.spa').read_bytes()
                 programs[str(index)]=dict(textures=textures(spa,index),textureParameters=texture_parameters(spa),emitters=emitters(spa))
+# Common battle animations (status, shiny, weather) load SPA programs no move script loads.
+common=json.loads((OUT/'HGSSCommonBattleAnimations.json').read_text())['scripts']
+for script in common.values():
+    for command in script['commands']:
+        if command['opcode']==51:
+            index=command['arguments'][1]
+            if str(index) not in programs:
+                spa=(ROOT/f'particle-{index:04}.spa').read_bytes()
+                programs[str(index)]=dict(textures=textures(spa,index),textureParameters=texture_parameters(spa),emitters=emitters(spa))
 used={name+'.png' for program in programs.values() for name in program['textures']}
 for path in OUT.glob('hgss-spa-*.png'):
     if path.name not in used: path.unlink()

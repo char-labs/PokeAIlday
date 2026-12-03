@@ -224,7 +224,7 @@ extension PetView {
         } else if usesBattleCanvas {
             HGSSEncounterWaitingScreen(partyCount: store.game.pokemon.count, encounterProgress: store.encounterDisplayProgress, pet: {
                 if let pet = store.game.active, sprite(pet.name) != nil {
-                    spriteView(pet.name, size: 128)
+                    spriteView(pet.name, size: 128, shiny: pet.isShiny)
                         .accessibilityLabel(PokemonDisplayName.name(of: pet))
                 }
             }, onMenu: { menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
@@ -236,7 +236,7 @@ extension PetView {
 
     @ViewBuilder private var waitingPet: some View {
         if let pet = store.game.active, sprite(pet.name) != nil {
-            spriteView(pet.name, size: HGSSFieldExclamation.panelPetSide, maxWidth: HGSSFieldExclamation.panelPetSide)
+            spriteView(pet.name, size: HGSSFieldExclamation.panelPetSide, maxWidth: HGSSFieldExclamation.panelPetSide, shiny: pet.isShiny)
                 .accessibilityLabel(PokemonDisplayName.name(of: pet))
         }
     }
@@ -421,7 +421,7 @@ extension PetView {
         let forced = battleGame.battle?.awaitsPlayerSwitch == true
         if let chosen = members.first(where: { $0.id == battleSelectedPokemonID }) {
             HGSSBattleSelectPokemonPanel(pokemon: chosen, activeID: battleGame.activeID, icon: menuIconView(chosen.name),
-                summarySprite: HGSSBattleSpriteStore.image(name: chosen.name, back: false),
+                summarySprite: HGSSBattleSpriteStore.image(name: chosen.name, back: false, shiny: chosen.isShiny),
                 onShift: {
                     battleSelectedPokemonID = nil
                     // Before the battle starts, the chosen Pokémon simply leads.

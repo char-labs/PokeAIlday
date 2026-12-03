@@ -289,7 +289,7 @@ extension PetView {
         HGSSNicknameQuestion(name: PokemonDisplayName.name(of: pokemon), cursor: $nicknameQuestionCursor,
                              onYes: { nicknameQuestionCursor = 0; namingPokemonID = pokemon.id },
                              onNo: { nicknameQuestionCursor = 0; store.dismissNicknameOffer() }) {
-            spriteView(pokemon.name, size: 160)
+            spriteView(pokemon.name, size: 160, shiny: pokemon.isShiny)
         }
     }
 
@@ -484,7 +484,7 @@ extension PetView {
         if item == .heartScale {
             MoveRelearnerPanel(party: store.game.pokemon, scales: store.game.inventory.quantity(of: item),
                 relearnable: { store.game.relearnableMoves(for: $0) }, icon: { AnyView(menuIconView($0.name)) },
-                portrait: { AnyView(spriteView($0.name, size: HGSS.ds(80))) },
+                portrait: { AnyView(spriteView($0.name, size: HGSS.ds(80), shiny: $0.isShiny)) },
                 onBack: { selectedRecoveryItem = nil },
                 onRelearn: { store.relearnMove($0, pokemonID: $1, replacing: $2) })
         } else if item.category == .items {

@@ -47,6 +47,7 @@ struct EvolutionStonePanel: View {
                 evolving: L10n.t("오잉..? {pokemon}의 상태가...!", ["pokemon": name]),
                 congratulations: L10n.t("축하합니다! {pokemon|으로/로} 진화했습니다!", ["pokemon": PokemonDisplayName.name(for: species.name)]),
                 stopped: L10n.t("어라…? {pokemon}의 변화가 멈췄다!", ["pokemon": name])),
+            shiny: pokemon.isShiny,
             confirmSignal: sceneConfirmSignal, cancelSignal: 0, allowsCancel: false,
             onCommit: { commit(pokemon, into: species) },
             onFinish: { _ in onBack(evolvedID) })

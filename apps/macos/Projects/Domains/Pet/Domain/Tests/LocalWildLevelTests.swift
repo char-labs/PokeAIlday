@@ -256,8 +256,11 @@ struct LocalWildLevelTests {
         let legacy = try decoder.decode(GamePokemon.self, from: encoder.encode(regular))
         #expect(!legacy.isShiny)
         #expect(PokemonDisplayName.markedName(of: encountered).hasPrefix("★ "))
-        #expect(L10n.with(.korean) { PokemonDisplayName.wildAnnouncement(for: encountered).contains("색이 다른") })
-        #expect(L10n.with(.english) { PokemonDisplayName.wildAnnouncement(for: encountered).contains("wild shiny") })
+        // HGSS prints the same encounter line for a shiny Pokémon (msg_0197_00965).
+        L10n.with(.korean) {
+            #expect(PokemonDisplayName.wildAnnouncement(for: encountered)
+                == L10n.t("야생 {pokemon|이/가} 나타났다!", ["pokemon": PokemonDisplayName.name(of: encountered)]))
+        }
 
         game = try decoder.decode(TrainerGame.self, from: encoder.encode(game))
         let recreated = game.createLocalEncounter(now: now, seed: 1_246)

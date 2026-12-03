@@ -137,7 +137,7 @@ struct HGSSPCStorageView: View {
                 // the markings here; only five full-frame sprites still reach the ability window, so that
                 // window's art is drawn again above the sprite and stays in front.
                 Group {
-                    if let image = HGSSBattleSpriteStore.image(name: pet.name, back: false) ?? sprite(pet.name) {
+                    if let image = HGSSBattleSpriteStore.image(name: pet.name, back: false, shiny: pet.isShiny) ?? sprite(pet.name) {
                         Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
                     } else { Color.clear }
                 }

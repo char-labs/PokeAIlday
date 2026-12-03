@@ -35,6 +35,7 @@ struct HGSSEvolutionScene: View {
     let sourceName: String
     let targetName: String
     let messages: Messages
+    var shiny = false
     /// Shows every character at once instead of printing them one a frame.
     var printsInstantly = false
     /// The ▼ prompt while the scene waits for the player.
@@ -95,11 +96,11 @@ struct HGSSEvolutionScene: View {
     }
 
     private func pokepic(_ name: String, scale: Int, animationTick: Int?, polygonID: Int) -> HGSSParticleCompositor.PokepicCommand? {
-        guard scale > 0, let picture = HGSSBattleSpriteStore.image(name: name, back: false, bundle: bundle) else { return nil }
+        guard scale > 0, let picture = HGSSBattleSpriteStore.image(name: name, back: false, shiny: shiny, bundle: bundle) else { return nil }
         let animation = HGSSPokemonEntry.cached(bundle: bundle)?.animation(name: name, back: false)
         let sample = animation?.sample(at: animationTick) ?? .init()
         let posed = animationTick == nil ? picture
-            : HGSSPokemonEntry.image(name: name, back: false, tick: animationTick, bundle: bundle) ?? picture
+            : HGSSPokemonEntry.image(name: name, back: false, shiny: shiny, tick: animationTick, bundle: bundle) ?? picture
         let image = HGSSSpritePalette.image(posed, tint: 0x7FFF,
             amount: Double(frame.spriteWhite) / Double(HGSSEvolutionTimeline.fadeLevels))
         // PokepicManager_DrawAll submits an integer quad (size · affine) >> 8 wide, from centre − size / 2.
@@ -132,6 +133,7 @@ struct HGSSEvolutionScreen: View {
     let sourceName: String
     let targetName: String
     let messages: HGSSEvolutionScene.Messages
+    var shiny = false
     /// Bumped by the host for its confirm and cancel keys.
     let confirmSignal: Int
     let cancelSignal: Int
@@ -178,7 +180,7 @@ struct HGSSEvolutionScreen: View {
 
     var body: some View {
         let frame = timeline.frame(at: tick, cancelledAt: cancelTick, closedAt: closeTick)
-        return HGSSEvolutionScene(frame: frame, sourceName: sourceName, targetName: targetName, messages: messages,
+        return HGSSEvolutionScene(frame: frame, sourceName: sourceName, targetName: targetName, messages: messages, shiny: shiny,
                                   printsInstantly: reduceMotion, showsPrompt: waitsToStart || (waitsForConfirm && !learningOpened && tick / 8 % 2 == 0))
             .contentShape(Rectangle())
             .onTapGesture { confirm() }

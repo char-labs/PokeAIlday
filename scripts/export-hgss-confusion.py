@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export HeartGold common battle animations (6 confusion, 19-22 weather, end-of-turn residuals), without rewriting move catalogs."""
+"""Export HeartGold common battle animations (6 confusion, 11 shiny, 19-22 weather, end-of-turn residuals), without rewriting move catalogs."""
 import hashlib
 import json
 import struct
@@ -21,6 +21,8 @@ RESIDUAL_PARTICLES = {2: 27, 3: 27, 14: 27, 30: 194, 31: None, 32: 102, 33: 51, 
                       38: 268, 39: 346, 40: 293}
 # sub0069 PlayBattleAnimationOnMons(attacker = seeder, defender = seeded); every other residual targets its own battler.
 BETWEEN_BATTLERS = {32}
+# BATTLE_ANIMATION_SHINY: the sparkle on a shiny battler as it appears; loads particle file 31.
+SHINY_PARTICLES = 31
 
 
 def main():
@@ -39,7 +41,7 @@ def main():
         position += length
     scripts = {}
     members = []
-    indices = [6, *WEATHER_PARTICLES, *RESIDUAL_PARTICLES]
+    indices = [6, 11, *WEATHER_PARTICLES, *RESIDUAL_PARTICLES]
     for index in indices:
         start, end = struct.unpack_from('<II', data, table + index * 8)
         member = payload[start:end]
@@ -52,6 +54,7 @@ def main():
     confusion = scripts['6']['commands']
     assert any(c['opcode'] == 51 and c['arguments'] == [0, 27] for c in confusion)
     assert any(c['opcode'] == 46 and c['arguments'] == [0, 5, 17] for c in confusion)
+    assert any(c['opcode'] == 51 and c['arguments'] == [0, SHINY_PARTICLES] for c in scripts['11']['commands'])
     for index, particle in WEATHER_PARTICLES.items():
         assert any(c['opcode'] == 51 and c['arguments'] == [0, particle] for c in scripts[str(index)]['commands'])
     for index, particle in RESIDUAL_PARTICLES.items():

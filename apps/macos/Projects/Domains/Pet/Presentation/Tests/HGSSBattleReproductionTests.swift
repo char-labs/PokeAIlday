@@ -57,7 +57,7 @@ struct HGSSBattleReproductionTests {
         }
     }
 
-    @Test func shinyWildEntranceAnnouncesRarityAndRendersTheMarker() throws {
+    @Test func shinyWildEntranceKeepsTheOriginalLineAndHPBox() throws {
         let bundle = try resources()
         let (player, regular) = try participants()
         var data = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(regular)) as? [String: Any])
@@ -67,14 +67,86 @@ struct HGSSBattleReproductionTests {
             for reduced in [false, true] {
                 let entrance = BattleEntranceTimeline(player: player, opponent: shiny, reducedMotion: reduced)
                 let announced = reduced ? 0 : BattleEntranceTimeline.arrival + BattleEntranceTimeline.opponentHUDStart + BattleEntranceTimeline.hudDuration
-                #expect(entrance.frame(at: announced).message.contains("색이 다른"))
+                // msg_0197_00965 is the same line for a shiny Pokémon.
+                #expect(entrance.frame(at: announced).message == "야생 거북왕이 나타났다!")
             }
             let regularHUD = try capture(HGSSBattleHUD(pokemon: regular, isPlayer: false).environment(\.hgssAssetBundle, bundle))
             let shinyHUD = try capture(HGSSBattleHUD(pokemon: shiny, isPlayer: false).environment(\.hgssAssetBundle, bundle))
             #expect(shinyHUD.width == 256 && shinyHUD.height == 64)
-            #expect(regularHUD.dataProvider?.data != shinyHUD.dataProvider?.data)
+            // battle_hp_bar.c draws no shiny mark: the HP box is the same.
+            #expect(regularHUD.dataProvider?.data == shinyHUD.dataProvider?.data)
             try write(shinyHUD, name: "battle-hud-shiny")
         }
+    }
+
+    private func shinyCopy(_ pokemon: GamePokemon) throws -> GamePokemon {
+        var data = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(pokemon)) as? [String: Any])
+        data["shiny"] = true
+        return try JSONDecoder().decode(GamePokemon.self, from: JSONSerialization.data(withJSONObject: data))
+    }
+
+    /// Shiny art is the same characters with the shiny palette, on both sides and every species with art.
+    @Test func shinyPokemonDrawWithTheShinyPaletteOnBothSides() throws {
+        let bundle = try resources()
+        for species in KantoSpecies.catalog.map(\.name) {
+            for back in [false, true] {
+                let regular = try #require(HGSSBattleSpriteStore.image(name: species, back: back, bundle: bundle), "\(species)")
+                let shiny = try #require(HGSSBattleSpriteStore.image(name: species, back: back, shiny: true, bundle: bundle), "\(species)")
+                let a = try #require(regular.cgImage(forProposedRect: nil, context: nil, hints: nil))
+                let b = try #require(shiny.cgImage(forProposedRect: nil, context: nil, hints: nil))
+                #expect(a.width == b.width && a.height == b.height)
+                // Magikarp-like palettes can share colours, but no species keeps every colour.
+                #expect(a.dataProvider?.data != b.dataProvider?.data, "\(species) back: \(back)")
+            }
+        }
+        let (player, regular) = try participants()
+        let shiny = try shinyCopy(regular)
+        let entry = HGSSPokemonEntry.image(pokemon: shiny, back: false, tick: nil, bundle: bundle)
+        #expect(entry === HGSSPokemonEntry.image(name: shiny.battleAppearanceName, back: false, shiny: true, bundle: bundle))
+        let plain = try capture(screen(LocalBattleIdlePresentation.frame(player: player, opponent: regular), bundle: bundle))
+        let sparkling = try capture(screen(LocalBattleIdlePresentation.frame(player: player, opponent: shiny), bundle: bundle))
+        #expect(plain.dataProvider?.data != sparkling.dataProvider?.data)
+        try write(sparkling, name: "battle-shiny-opponent")
+    }
+
+    /// `ov12_0225B494`: after the cry and entry animation, a shiny wild Pokémon plays BATTLE_ANIMATION_SHINY, and the
+    /// script's Wait holds "A wild … appeared!" until it ends. `ov12_0225B960` does the same for the player's send-out.
+    @Test func shinyBattlersSparkleAfterTheirEntryAnimation() throws {
+        let bundle = try resources()
+        let (regularPlayer, regular) = try participants()
+        let shiny = try shinyCopy(regular), shinyPlayer = try shinyCopy(regularPlayer)
+        #expect(BattleEntranceTimeline.shinySparkle(regular, isPlayer: false, bundle: bundle) == nil)
+        let sparkle = try #require(BattleEntranceTimeline.shinySparkle(shiny, isPlayer: false, bundle: bundle))
+        #expect(sparkle.duration > 0)
+        let catalog = HGSSPokemonEntry.cached(bundle: bundle)
+        var plain = BattleEntranceTimeline(player: regularPlayer, opponent: shiny, reducedMotion: false)
+        plain.entryCatalog = catalog
+        var timeline = plain
+        timeline.opponentSparkle = sparkle
+        let start = BattleEntranceTimeline.arrival + (catalog?.duration(pokemon: shiny, back: false) ?? 0)
+        let end = start + sparkle.duration * 2
+        #expect(timeline.frame(at: start - 1).originalBattleAnimationID == nil)
+        #expect(timeline.frame(at: start).originalBattleAnimationID == BattleEntranceTimeline.shinyAnimationID)
+        #expect(timeline.frame(at: start).originalPlayerActs == false)
+        #expect(timeline.frame(at: end - 1).originalFrame == sparkle.duration - 1)
+        #expect(timeline.frame(at: end).originalBattleAnimationID == nil)
+        // The announcement waits for the sparkle.
+        #expect(timeline.frame(at: end - 1).message == " ")
+        #expect(timeline.frame(at: end).message.contains(PokemonDisplayName.name(of: shiny)))
+        #expect(timeline.totalFrames > plain.totalFrames)
+        // Mid-sparkle render, through the same pixel-exact particle plane as moves.
+        let middle = timeline.frame(at: start + sparkle.duration)
+        let image = try capture(screen(middle, bundle: bundle))
+        let still = try capture(screen(plain.frame(at: start + sparkle.duration), bundle: bundle))
+        #expect(image.dataProvider?.data != still.dataProvider?.data)
+        try write(image, name: "battle-shiny-sparkle")
+        // The player's shiny send-out sparkles too, on the player's side.
+        var player = BattleEntranceTimeline(player: shinyPlayer, opponent: regular, reducedMotion: false)
+        player.entryCatalog = catalog
+        player.playerSparkle = try #require(BattleEntranceTimeline.shinySparkle(shinyPlayer, isPlayer: true, bundle: bundle))
+        let frames = (0...player.totalFrames).map { player.frame(at: $0) }
+        #expect(frames.contains { $0.originalBattleAnimationID == BattleEntranceTimeline.shinyAnimationID && $0.originalPlayerActs == true })
+        #expect(frames.last?.originalBattleAnimationID == nil)
     }
 
     @Test func nicknamesOfEveryLengthRenderInTheHUD() throws {
