@@ -10,7 +10,7 @@ enum LoungeGuide: CaseIterable {
     /// The TV and PC corner's two residents (docs/specs/2026-12-01-lounge-one-room.md D9).
     case tvWatcher, pcHelper
 
-    /// The eleven who take turns visiting, four at a time (spec D6).
+    /// The eleven who take turns visiting, five at a time (spec D6, D13).
     static let guests: [LoungeGuide] = allCases.filter { ![.tvWatcher, .pcHelper].contains($0) }
 
     var pages: [String] {
@@ -122,13 +122,18 @@ struct LoungeWanderer: Equatable {
     /// The guests' start tiles in the plaza (docs/specs/2026-12-01-lounge-one-room.md D6): no counter stand, doormat,
     /// escort tile or other guest within range.
     static let slots: [LoungeTile] = [.init(x: 5, z: 7), .init(x: 6, z: 10), .init(x: 9, z: 9), .init(x: 13, z: 8)]
+    /// A fifth guest sits on the front row's seats facing up and stays there (spec D13), outside every walker's range.
+    static let seat = LoungeTile(x: 9, z: 11)
+    static let homes = slots + [seat]
 
-    /// One visit's guests: four guides from `round` × 4 on, wrapping round the eleven, in the slots' order.
+    /// One visit's guests: five guides from `round` × 5 on, wrapping round the eleven, in the homes' order.
     static func visitors(round: Int) -> [LoungeWanderer] {
         let guides = LoungeGuide.guests
-        return slots.indices.map { index in
-            let guide = guides[((round * slots.count + index) % guides.count + guides.count) % guides.count]
-            return LoungeWanderer(guide: guide, floor: .first, home: slots[index], sheet: guide.sheet)
+        return homes.indices.map { index in
+            let guide = guides[((round * homes.count + index) % guides.count + guides.count) % guides.count]
+            var guest = LoungeWanderer(guide: guide, floor: .first, home: homes[index], sheet: guide.sheet)
+            if homes[index] == seat { guest.facing = .up; guest.wanders = false }
+            return guest
         }
     }
 
@@ -150,7 +155,7 @@ struct LoungeWanderer: Equatable {
     /// A turn starts the walking cycle again (ov01_021F79DC).
     var facing = LoungeFacing.down { didSet { if facing != oldValue { cycle = 0 } } }
     var wait = 0
-    /// False for a resident, who only turns to whoever talks to it.
+    /// False for a resident or the seated guest, who only turns to whoever talks to it.
     private(set) var wanders = true
     private(set) var stepFrom: LoungeTile?
     private(set) var stepFrame = 0

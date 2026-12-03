@@ -174,7 +174,7 @@ struct LoungeWalker: Equatable {
     }
 
     /// Opening the Lounge from the menu: on the entrance mat while the field fades in (sub_020565FC → ov01_021EA128).
-    /// `round` counts the visits, so each brings the next four guests (spec D6); the corner's residents always come.
+    /// `round` counts the visits, so each brings the next five guests (spec D6, D13); the corner's residents always come.
     static func entry(round: Int) -> LoungeWalker {
         var walker = LoungeWalker(place: .entrance, seed: .random(in: .min ... .max),
                                   guides: LoungeWanderer.visitors(round: round) + LoungeWanderer.residents)

@@ -65,16 +65,38 @@ struct LoungeOneRoomTests {
             #expect(ranges.allSatisfy { $0.isDisjoint(with: range) }, "\(slot)")
             ranges.append(range)
         }
+        // The seated guest's chair is open floor clear of the walkers, the stands and the escort path (spec D13).
+        let seat = LoungeWanderer.seat
+        #expect(layout.isFloor(.first, seat) && !kept.contains(seat) && ranges.allSatisfy { !$0.contains(seat) })
     }
 
-    @Test func eachVisitBringsTheNextFourGuests() {
+    @Test func eachVisitBringsTheNextFiveGuests() {
         let all = LoungeGuide.guests
         #expect(all.count == 11)
-        #expect(LoungeWanderer.visitors(round: 0).map(\.guide) == Array(all[0...3]))
-        #expect(LoungeWanderer.visitors(round: 2).map(\.guide) == [all[8], all[9], all[10], all[0]])
-        #expect(LoungeWanderer.visitors(round: 1).map(\.home) == LoungeWanderer.slots)
+        #expect(LoungeWanderer.visitors(round: 0).map(\.guide) == Array(all[0...4]))
+        #expect(LoungeWanderer.visitors(round: 2).map(\.guide) == [all[10], all[0], all[1], all[2], all[3]])
+        #expect(LoungeWanderer.visitors(round: 1).map(\.home) == LoungeWanderer.slots + [LoungeWanderer.seat])
         // The corner's two residents come every visit, after the guests (spec D9).
-        #expect(LoungeWalker.entry(round: 1).guides.map(\.guide) == Array(all[4...7]) + [.tvWatcher, .pcHelper])
+        #expect(LoungeWalker.entry(round: 1).guides.map(\.guide) == Array(all[5...9]) + [.tvWatcher, .pcHelper])
+    }
+
+    /// Spec D13: the fifth guest sits on the front row facing up, never walks or turns about, and faces whoever talks.
+    @Test func theSeatedGuestFacesUpAndTurnsToThePlayer() throws {
+        let layout = try layout()
+        var walker = LoungeWalker.entry(round: 0)
+        let seated = try #require(walker.guides.first { $0.home == LoungeWanderer.seat })
+        #expect(seated.guide == LoungeGuide.guests[4] && seated.facing == .up)
+        for _ in 0..<2_000 { _ = walker.advance(layout: layout) }
+        #expect(walker.guides.first { $0.guide == seated.guide } == seated)
+        // Talked to from the tile above, the guest turns up to the player; from beside, sideways.
+        for (tile, facing, turned) in [(LoungeTile(x: 9, z: 10), LoungeFacing.down, LoungeFacing.up),
+                                       (.init(x: 10, z: 11), .left, .right), (.init(x: 8, z: 11), .right, .left)] {
+            walker.place = .init(floor: .first, tile: tile, facing: facing)
+            let spot = try #require(walker.facingSpot)
+            #expect(spot.service == .guide(seated.guide))
+            walker.turnGuide(toward: spot)
+            #expect(walker.guides.first { $0.guide == seated.guide }?.facing == turned)
+        }
     }
 
     /// The TV and PC corner (spec D9): the boy watches the TV from before its left tile, the gentleman stands by the
@@ -97,7 +119,7 @@ struct LoungeOneRoomTests {
         #expect(walker.guides.first { $0.guide == .tvWatcher }?.facing == .right)
     }
 
-    /// Only this visit's four guests are drawn: the other guides' cards stayed at the floor's origin, a white card
+    /// Only this visit's guests are drawn: the other guides' cards stayed at the floor's origin, a white card
     /// outside the room's north-west corner (seen from the Frontier counter).
     @Test func onlyTheVisitingGuestsAreDrawn() throws {
         let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
@@ -109,6 +131,13 @@ struct LoungeOneRoomTests {
         // The black outside, north-west of the room's walls.
         let lit = pixels.rows(inColumns: 0..<60 * scale) { $0.brightnessComponent > 0.2 }.filter { $0 < 30 * scale }
         #expect(lit.isEmpty)
+    }
+
+    /// The seated guest (spec D13) turned up to a player talking from the tile above.
+    private func talkedToTheSeatedGuest() -> LoungeWalker {
+        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 9, z: 10), facing: .down))
+        if let spot = walker.facingSpot { walker.turnGuide(toward: spot) }
+        return walker
     }
 
     /// A walker at `tile` mid-escort at the battle counter, with its gate and door at these frames.
@@ -173,6 +202,8 @@ struct LoungeOneRoomTests {
             ("corner", LoungeWalker(place: .init(floor: .first, tile: .init(x: 3, z: 5), facing: .up), guides: LoungeWanderer.residents)),
             ("corner-from-plaza", LoungeWalker(place: .init(floor: .first, tile: .init(x: 7, z: 8), facing: .left),
                                                guides: LoungeWanderer.residents)),
+            ("seated", LoungeWalker(place: .init(floor: .first, tile: .init(x: 9, z: 9), facing: .down))),
+            ("seated-talked", talkedToTheSeatedGuest()),
             ("escort-1-gate-open", escorted(.init(x: 12, z: 6), gate: 9)),
             ("escort-2-through-gate", escorted(.init(x: 12, z: 5), gate: 9)),
             ("escort-3-gate-closed", escorted(.init(x: 12, z: 4))),

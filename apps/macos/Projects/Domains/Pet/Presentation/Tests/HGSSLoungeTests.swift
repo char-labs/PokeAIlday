@@ -114,7 +114,8 @@ struct HGSSLoungeTests {
             }
         }
         #expect(LoungeWanderer.framesPerStep == 16 && LoungeWanderer.waits == [32, 64, 96, 128])
-        #expect(moved == Set(walker.guides.map(\.guide)))
+        // Every guest but the seated one (spec D13) walks about.
+        #expect(moved == Set(walker.guides.filter { $0.home != LoungeWanderer.seat }.map(\.guide)))
     }
 
     /// HGSS walk (ov01_021F79DC for the guides, ov01_021F7FC8 for the player): the 16-frame cycle advances a frame a
@@ -498,7 +499,7 @@ struct HGSSLoungeTests {
 
     @Test(arguments: LoungeGuide.allCases)
     func guideConversationReturnsControlAfterItsLastPage(_ guide: LoungeGuide) throws {
-        let guests = LoungeWalker.entry(round: (LoungeGuide.guests.firstIndex(of: guide) ?? 0) / LoungeWanderer.slots.count).guides
+        let guests = LoungeWalker.entry(round: (LoungeGuide.guests.firstIndex(of: guide) ?? 0) / LoungeWanderer.homes.count).guides
         let home = try #require(guests.first { $0.guide == guide })
         let spot = LoungeSpot(floor: home.floor, target: home.home, stand: home.home.moved(.down), facing: .up,
                               service: .guide(guide), sheet: home.sheet, staffFacing: .down)
