@@ -42,6 +42,11 @@ struct LoungeHealing: Equatable {
 
     init(balls: Int) { self.balls = min(max(balls, 0), 6) }
 
+    /// pc_moni's picture on the idle heal machine's screen (docs/specs/2026-12-03-lounge-heal-machine-charge.md): dim
+    /// under half the charge, the middle picture from half, and the brightest only when the heal is ready. It never
+    /// shows off, so an empty charge still reads as a machine at work.
+    static func idleMonitorPicture(_ progress: Double) -> Int { progress >= 1 ? 3 : progress >= 0.5 ? 2 : 1 }
+
     var isRunning: Bool { stage != .result }
     private var frame: Int { tick / Self.ticksPerFrame }
 

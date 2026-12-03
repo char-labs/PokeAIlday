@@ -295,6 +295,54 @@ struct HGSSLoungeTests {
         }
     }
 
+    /// The heal's wait shows on the heal machine's wall screen, not as a widget or on the tray
+    /// (docs/specs/2026-12-03-lounge-heal-machine-charge.md): pc_moni's dim, middle and brightest pictures for under
+    /// half, at least half and ready. The tray stays empty as in the original.
+    @Test func theHealMachineScreenBrightensWithTheCharge() throws {
+        #expect([0, 0.49, 0.5, 0.99, 1, 1.5].map(LoungeHealing.idleMonitorPicture) == [1, 1, 2, 2, 3, 3])
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        let nurse = try #require(LoungeSpot.all.first { $0.service == .heal })
+        var walker = LoungeWalker(place: .init(floor: .first, tile: nurse.stand, facing: nurse.facing))
+        walker.guides = []
+        var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
+        let directory = AuditOutput.directory(root: root)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var frames: [[UInt8]] = []
+        for (name, charge) in [("0", 0.0), ("50", 0.5), ("ready", 1.0)] {
+            let image = try #require(renderer.render(walker, sheet: "lounge-actor-hero", healCharge: charge))
+            frames.append(try pixels(image))
+            let rep = try #require(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
+            try rep.representation(using: .png, properties: [:])?
+                .write(to: directory.appendingPathComponent("lounge-heal-machine-\(name).png"))
+        }
+        #expect(Set(frames).count == 3)
+        // Only the screen changes: the charge never puts balls on the tray, so half and ready change the same pixels.
+        func changed(_ a: [UInt8], _ b: [UInt8]) -> Set<Int> { Set(a.indices.filter { a[$0] != b[$0] }.map { $0 / 4 }) }
+        #expect(!changed(frames[0], frames[2]).isEmpty && changed(frames[0], frames[2]) == changed(frames[0], frames[1]))
+        // A running heal shows its own balls and screen, whatever the charge was.
+        walker.startHealing(balls: 2)
+        #expect(try pixels(try #require(renderer.render(walker, sheet: "lounge-actor-hero", healCharge: 1)))
+            == pixels(try #require(renderer.render(walker, sheet: "lounge-actor-hero", healCharge: 0))))
+    }
+
+    /// The PC's screen shares pc_moni with the heal machine's but not its charge: it stays off until the player turns
+    /// the PC on (docs/specs/2026-12-03-lounge-heal-machine-charge.md).
+    @Test func thePCScreenLightsOnlyWhenTurnedOn() throws {
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        let pc = try #require(LoungeSpot.all.first { $0.service == .pc })
+        var walker = LoungeWalker(place: .init(floor: .first, tile: pc.stand, facing: pc.facing))
+        walker.guides = []
+        func frame(_ charge: Double, _ on: Bool) throws -> NSImage {
+            try #require(renderer.render(walker, sheet: "lounge-actor-hero", healCharge: charge, pcOn: on))
+        }
+        let off = try pixels(try frame(0, false)), on = try pixels(try frame(0, true))
+        let screen = off.indices.filter { off[$0] != on[$0] }
+        #expect(!screen.isEmpty)
+        let ready = try pixels(try frame(1, false))
+        #expect(screen.allSatisfy { ready[$0] == off[$0] })
+    }
+
     /// Pixels of the player's sprite that show at this place: the frames facing up and down differ only there.
     private func visiblePlayerPixels(_ renderer: HGSSLoungeRenderer, at place: LoungePlace) throws -> Int {
         var up = LoungeWalker(place: .init(floor: place.floor, tile: place.tile, facing: .up)), down = up

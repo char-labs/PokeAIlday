@@ -28,6 +28,9 @@ final class HGSSLoungeRenderer {
     private lazy var heal = HGSSLoungeHeal.load(bundle: bundle)
     private var healBalls: [SCNNode] = []
     private var monitors: [SCNMaterial] = []
+    private var pcScreens: [SCNMaterial] = []
+    /// machine_pc03's screen stands about 23 units from the heal's anchor; the PC's about 60.
+    private static let healScreenReach: CGFloat = 40
 
     init?(bundle: Bundle) {
         guard let layout = LoungeLayout.load(bundle: bundle), let device = MTLCreateSystemDefaultDevice() else { return nil }
@@ -68,8 +71,15 @@ final class HGSSLoungeRenderer {
             }
         }
         if let heal, let ball = HGSSLoungeFloorMesh.load("heal-ball", bundle: bundle) {
-            monitors = scene.rootNode.childNodes { node, _ in node.geometry?.firstMaterial?.name == heal.monitor.material }
-                .compactMap { $0.geometry?.firstMaterial }
+            // pc_moni dresses two screens: machine_pc03's on the wall behind the nurse, and the PC's beside the counter.
+            // Only the heal machine's follows the heal; the PC's lights when it is used.
+            let screens = scene.rootNode.childNodes { node, _ in node.geometry?.firstMaterial?.name == heal.monitor.material }
+            for screen in screens {
+                guard let material = screen.geometry?.firstMaterial else { continue }
+                let (low, high) = screen.boundingBox
+                let x = (low.x + high.x) / 2 - CGFloat(heal.anchor[0]), z = (low.z + high.z) / 2 - CGFloat(heal.anchor[2])
+                if (x * x + z * z).squareRoot() < Self.healScreenReach { monitors.append(material) } else { pcScreens.append(material) }
+            }
             healBalls = heal.offsets.map { offset in
                 let node = ball.node(bundle: bundle, images: &images)
                 node.simdPosition = SIMD3(heal.anchor[0] + offset[0], heal.anchor[1] + offset[1], heal.anchor[2] + offset[2])
@@ -90,8 +100,9 @@ final class HGSSLoungeRenderer {
         return scene
     }
 
-    /// The frame for this walker state; nil when the converted artwork is missing.
-    func render(_ walker: LoungeWalker, sheet: String) -> NSImage? {
+    /// The frame for this walker state; nil when the converted artwork is missing. `healCharge` sets the idle heal
+    /// machine's screen (`LoungeHealing.idleMonitorPicture`); `pcOn` lights the PC's screen while the player turns it on.
+    func render(_ walker: LoungeWalker, sheet: String, healCharge: Double = 0, pcOn: Bool = false) -> NSImage? {
         guard let scene = scene(walker.place.floor) else { return nil }
         if player.parent !== scene.rootNode { player.removeFromParentNode(); scene.rootNode.addChildNode(player) }
         if cameraNode.parent !== scene.rootNode { cameraNode.removeFromParentNode(); scene.rootNode.addChildNode(cameraNode) }
@@ -128,7 +139,8 @@ final class HGSSLoungeRenderer {
             show(guide.sheet, row: guide.facing.rawValue, column: guide.frameColumn, on: node, camera: camera)
         }
         poseDoors(walker)
-        poseHeal(walker, camera: camera)
+        poseHeal(walker, camera: camera, charge: healCharge)
+        posePC(on: pcOn)
         player.isHidden = !walker.isPlayerVisible
         playerShadow.isHidden = player.isHidden
         let (x, z) = walker.position
@@ -214,8 +226,10 @@ final class HGSSLoungeRenderer {
         }
     }
 
-    /// The heal: the nurse's facing or bow, the balls on the tray and the balls' and monitor's pattern pictures.
-    private func poseHeal(_ walker: LoungeWalker, camera: HGSSLoungeCamera) {
+    /// The heal: the nurse's facing or bow, the balls on the tray and the balls' and monitor's pattern pictures. With no
+    /// heal running the tray is empty, as in the original, and the screen shows the charge
+    /// (docs/specs/2026-12-03-lounge-heal-machine-charge.md).
+    private func poseHeal(_ walker: LoungeWalker, camera: HGSSLoungeCamera, charge: Double) {
         if let nurse {
             let picture = walker.healing?.nursePicture ?? LoungeFacing.down.rawValue * 4
             show(nurse.sheet, row: picture / 4, column: picture % 4, on: nurse.node, camera: camera)
@@ -229,8 +243,16 @@ final class HGSSLoungeRenderer {
                 child.geometry?.firstMaterial?.diffuse.contents = ball
             }
         }
-        let screen = image(heal.monitor.textures[heal.monitor.texture(at: walker.healing?.monitorFrame ?? 0)])
+        let picture = walker.healing.map { heal.monitor.texture(at: $0.monitorFrame ?? 0) } ?? LoungeHealing.idleMonitorPicture(charge)
+        let screen = image(heal.monitor.textures[picture])
         for monitor in monitors where monitor.diffuse.contents as? NSImage !== screen { monitor.diffuse.contents = screen }
+    }
+
+    /// The PC's screen: off (pc_moni's first picture) until the player turns it on, then its brightest.
+    private func posePC(on: Bool) {
+        guard let heal else { return }
+        let screen = image(heal.monitor.textures[on ? heal.monitor.textures.count - 1 : 0])
+        for material in pcScreens where material.diffuse.contents as? NSImage !== screen { material.diffuse.contents = screen }
     }
 
     private func image(_ name: String) -> NSImage? {

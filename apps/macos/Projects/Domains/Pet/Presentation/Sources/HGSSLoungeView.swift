@@ -64,7 +64,10 @@ struct HGSSLoungeView: View {
 
     // MARK: Field
 
-    private func redraw() { frame = renderer?.render(walker, sheet: playerSheet) ?? frame }
+    private func redraw() {
+        frame = renderer?.render(walker, sheet: playerSheet, healCharge: healProgress(),
+                                 pcOn: dialogue?.then == .open(.pc)) ?? frame
+    }
 
     private func handle(_ key: GameKey) -> Bool {
         // The escort and the heal take no input, Esc included (docs/specs/2026-12-01-lounge-one-room.md).
@@ -173,14 +176,17 @@ struct HGSSLoungeView: View {
             let progress = healProgress()
             let ready = progress >= 1
             dialogue = LoungeDialogue(pages: [L10n.t("안녕하세요! 포켓몬센터입니다.\n지친 포켓몬의 체력을 회복시켜 드립니다."),
-                                             ready ? L10n.t("포켓몬을 쉬게 하겠습니까?") : L10n.t("지금은 회복을 준비하고 있습니다.\n다음에 다시 와 주십시오.")],
-                                      asks: ready, gauge: progress, then: ready ? .heal : .close)
+                                             ready ? L10n.t("포켓몬을 쉬게 하겠습니까?") : L10n.t("지금은 회복을 준비하고 있습니다.")]
+                                      + (ready ? [] : [L10n.t("회복 기계는 시간이 지나거나\n트레이너님이 AI 작업을 하시면 충전됩니다."),
+                                                       L10n.t("회복 기계 화면이 환하게 켜지면\n다시 와 주십시오.")]),
+                                      asks: ready, then: ready ? .heal : .close)
         case .shop:
             dialogue = LoungeDialogue(pages: [L10n.t("어서 오세요!\n무엇을 도와드릴까요?")], then: .open(.shop))
         case .drinks:
             dialogue = vendingMenu()
         case .pc:
             dialogue = LoungeDialogue(pages: [L10n.t("{name|은/는} PC의 전원을 켰다!", ["name": playerName])], then: .open(.pc))
+            redraw()
         case .tv:
             // Before any news, the original's line (std_tv, msg_0733_00033).
             dialogue = LoungeDialogue(pages: AppVersionNotice.news(upTo: HGSSVersionNoticeView.currentVersion) ?? [L10n.t("TV가 있다…")])
@@ -337,11 +343,6 @@ struct HGSSLoungeView: View {
 
     private func dialogueView(_ current: LoungeDialogue) -> some View {
         VStack(alignment: .trailing, spacing: HGSS.Metrics.gap) {
-            if let gauge = current.gaugeShown {
-                HGSSCenterHealGauge(progress: gauge)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, HGSS.Metrics.gap)
-            }
             if current.isAsking {
                 HGSSFieldChoices(titles: [L10n.t("예"), L10n.t("아니요")], selected: current.yes ? 0 : 1) {
                     answer($0 == 0, current)
@@ -357,7 +358,7 @@ struct HGSSLoungeView: View {
     }
 }
 
-/// Pages of one conversation; the last may ask YES/NO and carry the heal gauge.
+/// Pages of one conversation; the last may ask YES/NO.
 struct LoungeDialogue: Equatable {
     /// `vending` opens the vending machine's menu again; `escort` walks the player in through a link counter;
     /// `handBack` plays the player taking the balls back and the nurse's bow.
@@ -365,7 +366,6 @@ struct LoungeDialogue: Equatable {
     var pages: [String]
     var page = 0
     var asks = false
-    var gauge: Double?
     /// A menu on the last page, and the money window while the conversation lasts.
     var menu: [LoungeChoice] = []
     var cursor = 0
@@ -376,40 +376,10 @@ struct LoungeDialogue: Equatable {
     var isLast: Bool { page == pages.count - 1 }
     var isAsking: Bool { asks && isLast }
     var isChoosing: Bool { !menu.isEmpty && isLast }
-    var gaugeShown: Double? { isLast ? gauge : nil }
 }
 
 /// One line of a field menu: a name and, right-aligned, its price.
 struct LoungeChoice: Equatable {
     var title: String
     var detail = ""
-}
-
-/// The nurse's gauge: a bar, the floored percent and whether healing is ready. Nothing else, by design.
-struct HGSSCenterHealGauge: View {
-    let progress: Double
-
-    static func percent(_ progress: Double) -> Int { Int((min(1, max(0, progress)) * 100).rounded(.down)) }
-
-    var body: some View {
-        let percent = Self.percent(progress)
-        let ready = progress >= 1
-        let state = ready ? L10n.t("회복 가능") : L10n.t("준비 중")
-        HStack(spacing: HGSS.Metrics.gap) {
-            ZStack(alignment: .leading) {
-                Rectangle().fill(HGSS.slate)
-                Rectangle().fill(ready ? HGSS.selectedGreen : HGSS.green)
-                    .frame(width: HGSS.ds(96) * CGFloat(percent) / 100)
-            }
-            .frame(width: HGSS.ds(96), height: HGSS.ds(6))
-            .overlay { Rectangle().stroke(HGSS.ink, lineWidth: 2) }
-            Text("\(percent)%").hgssDialogue().lineLimit(1)
-            Text(state).hgssDialogue().lineLimit(1)
-        }
-        .padding(.horizontal, HGSS.ds(6)).padding(.vertical, HGSS.ds(3))
-        .background(HGSSFrame().fill(.white))
-        .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(percent)% · \(state)")
-    }
 }

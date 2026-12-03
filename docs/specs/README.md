@@ -22,6 +22,7 @@
 - [가방 도구 메뉴의 버린다와 이동](2026-12-02-bag-item-menu-trash-and-move.md) — Implementing — 원작 도구 메뉴의 「버린다」(수량·확인)와 「이동」(포켓 안 순서 저장).
 - [픽업 중지](2026-12-01-turn-off-pickup.md) — Implementing — 픽업 특성이 배틀 뒤 도구를 줍지 않는다. 이미 지닌 도구는 그대로 둔다.
 - [라운지 프렌들리숍 자판기](2026-12-01-lounge-vending-machine.md) — Implementing — 숍 음료 선반과 유리 냉장고가 원작 자판기처럼 한 개씩 팔고(1/64 덤), 사고 나면 메뉴로 돌아온다.
+- [라운지 회복 기계 충전 표시](2026-12-03-lounge-heal-machine-charge.md) — Implementing — 간호사 대사 위의 막대·퍼센트 대신 회복 기계의 벽 화면이 충전에 따라 어두운 청록 → 청록 → 밝은 청록으로 켜진다. 트레이는 원작처럼 비고, PC 화면은 말을 걸 때만 켜진다.
 - [라운지 간호순 회복 연출](2026-12-01-lounge-center-heal-animation.md) — Implementing — 원작 포켓몬센터처럼 볼을 건네고, 기계에 파티 수만큼 볼을 놓고, 볼과 화면이 깜빡인 뒤 돌려받고 인사한다. 소리 없음.
 - [메뉴 배지 아이콘과 야생 출현 이름](2026-12-01-menu-badge-icon-and-wild-title.md) — Implementing — 메뉴 "배틀"을 "야생 출현"으로, 배지 아이콘은 마지막으로 얻은 배지, 그린·레드를 모두 이기면 왕관.
 - [라운지 러닝슈즈와 손님 걸음 속도](2026-11-30-lounge-running-shoes.md) — Implementing — Space·Shift를 누른 채 걸으면 원작 대시(60Hz 8프레임, 달리기 그림)로 달린다. 손님 대기·걸음을 60Hz로 바꿔 원작 속도로 되돌린다.
