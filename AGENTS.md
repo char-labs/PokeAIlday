@@ -40,7 +40,7 @@ If requirements materially affect architecture, privacy, data migration, or publ
 
 ## Local harness (optional)
 
-`make harness-sync` (also part of `make claude-setup`) installs the owner's harness from the Obsidian vault folder `PokeAIlday/` when it exists: skills in `.claude/skills/` and `.agents/skills/`, the `ui-qa` agent in `.claude/agents/` and `.codex/agents/`, and rules. HeartGold source maps are linked at `.agents/references/`. Claude Code loads `.claude/rules/` itself. Other agents: before editing these paths, read the matching rule in `.agents/rules/`; skip this when the folder is absent. Repository contracts win over a rule that disagrees.
+`make harness-sync` (also part of `make claude-setup`) installs the owner's harness from the Obsidian vault folder `PokeAIlday/` when it exists: skills in `.claude/skills/` and `.agents/skills/`, the `ui-qa` and `crash-audit` agents in `.claude/agents/` and `.codex/agents/`, and rules. HeartGold source maps are linked at `.agents/references/`. Claude Code loads `.claude/rules/` itself. Other agents: before editing these paths, read the matching rule in `.agents/rules/`; skip this when the folder is absent. Repository contracts win over a rule that disagrees.
 
 | Path                                                                                                                                                                                                 | Rule                    |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
@@ -52,6 +52,7 @@ If requirements materially affect architecture, privacy, data migration, or publ
 | `apps/macos/Projects/Platform/LocalTrade/**`; Domain `TradeExchange`, `PokemonLegality`, `LocalGameSaveStore`, `LocalSaveCipher`, `TrainerGame+Codec`; Presentation `TradeCenter`, `HGSSTradeScreen` | `trade-and-save.md`     |
 | Domain `Sources/Local*.swift`, `Sources/TrainerGame+*.swift`; Presentation `RecoveryItemPanel`                                                                                                       | `game-rules.md`         |
 | `apps/macos/Projects/Domains/Pet/Presentation/Tests/**`                                                                                                                                              | `presentation-tests.md` |
+| `apps/macos/Projects/Domains/Pet/Presentation/Sources/**`, `apps/macos/Projects/App/Sources/**`, `apps/macos/Projects/Platform/**/Sources/**`; crash reports (`crash-audit` agent)                   | `crash-safety.md`       |
 
 ## Verification and handoff
 
