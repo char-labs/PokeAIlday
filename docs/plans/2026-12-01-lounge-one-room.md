@@ -77,7 +77,7 @@
   - `LoungeWanderer.slots: [LoungeTile] = [(5, 7), (6, 10), (9, 9), (13, 8)]` — 시작값. `guestRangesAvoidCountersStandsAndTheEscortPath`가 실패하면 광장(x 3…16, z 6…10) 안에서 옮기고 렌더로 붐비지 않는지 본다.
   - `static func LoungeWanderer.visitors(round: Int) -> [LoungeWanderer]` — `LoungeGuide.allCases`를 `round * 4`부터 원형으로 4명 골라 `slots` 순서로 놓는다(시트는 지금 손님 시트 그대로).
   - `static func LoungeWalker.entry(round: Int) -> LoungeWalker` — 기존 `entry`를 대체. `guides = LoungeWanderer.visitors(round:)`.
-  - 문구: `frontierSash` 첫 쪽 "친구랑 대전해서 딴 BP로\n위쪽 BP 창구에서 기합의띠를 바꿨거든.", `frontierBP` 첫 쪽 "BP가 어디서 나오냐고?\n안쪽 통신 카운터에서 친구랑 붙어 보라고.". 첫 안내 `LoungeIntro.pages` = ["라운지에서 회복·PC·상점·BP 교환·통신을\n한 곳에서 이용해요.", "통신은 안쪽 카운터에서\n접수하면 문 안으로 들어가요."]. 영어는 같은 뜻으로 `localization-en.json`에 더한다.
+  - 문구: `frontierSash` 첫 쪽 "친구랑 대전해서 딴 BP로\n왼쪽 위 BP 창구에서 기합의띠를 바꿨거든.", `frontierBP` 첫 쪽 "BP가 어디서 나오냐고?\n안쪽 통신 카운터에서 친구랑 붙어 보라고.". 첫 안내 `LoungeIntro.pages` = ["라운지에서 회복·PC·상점·BP 교환·통신을\n한 곳에서 이용해요.", "통신은 안쪽 카운터에서\n접수하면 문 안으로 들어가요."]. 영어는 같은 뜻으로 `localization-en.json`에 더한다.
 
 - [ ] **Step 1: 실패하는 테스트 쓰기** — `LoungeOneRoomTests`:
   - `everyCounterIsReachableFromTheEntranceInItsStepCount`: 입구 (15, 11)에서 `LoungeWalker.route`(손님 없음) 길이가 Task 1 Step 6이 출력한 값과 같다(창구마다 하나씩 `#expect`).
