@@ -36,7 +36,8 @@ struct LocalTrainerBattleTests {
     @Test func classesUseTheOriginalPrizeFactorsLoseLinesAndKantoParties() {
         let factors = Dictionary(uniqueKeysWithValues: LocalTrainerClass.all.map { ($0.id, $0.prizeFactor) })
         #expect(factors == ["youngster": 4, "lass": 4, "camper": 4, "picnicker": 4, "bug-catcher": 4, "hiker": 8,
-                            "fisherman": 8, "black-belt": 6, "psychic": 8, "firebreather": 8, "biker": 4, "bird-keeper": 8])
+                            "fisherman": 8, "black-belt": 6, "psychic": 8, "firebreather": 8, "biker": 4, "bird-keeper": 8,
+                            "ace-trainer-m": 15, "ace-trainer-f": 15])
         let legendary: Set = [144, 145, 146, 150, 151]
         #expect(LocalTrainerClass.all.allSatisfy { trainer in
             !trainer.parties.isEmpty && trainer.parties.allSatisfy { $0.allSatisfy { (1...151).contains($0) && !legendary.contains($0) } }

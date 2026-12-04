@@ -45,6 +45,7 @@ public struct LocalTrainerClass: Decodable, Equatable, Sendable {
         case "psychic": L10n.t("초능력자")
         case "firebreather": L10n.t("불놀이꾼")
         case "biker": L10n.t("폭주족")
+        case "ace-trainer-m", "ace-trainer-f": L10n.t("엘리트트레이너")
         default: L10n.t("새 조련사")
         }
     }
@@ -63,6 +64,8 @@ public struct LocalTrainerClass: Decodable, Equatable, Sendable {
         case "psychic": [L10n.t("네 정신력이\n나보다 강하구나!")]
         case "firebreather": [L10n.t("날은 맑은데\n내 마음엔 비가 내려…")]
         case "biker": [L10n.t("미, 미안!")]
+        case "ace-trainer-m": [L10n.t("이럴 수가!")]
+        case "ace-trainer-f": [L10n.t("말도 안 돼! 믿을 수 없어!")]
         default: [L10n.t("끄아악!")]
         }
     }

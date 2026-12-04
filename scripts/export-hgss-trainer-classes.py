@@ -23,6 +23,8 @@ CLASSES = {
     'youngster': 'YOUNGSTER', 'lass': 'LASS', 'camper': 'CAMPER', 'picnicker': 'PICNICKER',
     'bug-catcher': 'BUG_CATCHER', 'hiker': 'HIKER', 'fisherman': 'FISHERMAN', 'black-belt': 'BLACK_BELT',
     'psychic': 'PSYCHIC_M', 'firebreather': 'FIREBREATHER', 'biker': 'BIKER', 'bird-keeper': 'BIRD_KEEPER_GS',
+    # HGSS's own Ace Trainers are classes 24/25 (the _GS pair has no trainers). User decision 2026-12-04: original prize.
+    'ace-trainer-m': 'ACE_TRAINER_M', 'ace-trainer-f': 'ACE_TRAINER_F',
 }
 # Legendary and mythical Kanto species never join an ordinary trainer's party in the app.
 EXCLUDED = {144, 145, 146, 150, 151}
@@ -64,7 +66,7 @@ def main():
             if lose is None:
                 lose = next((pages(m['message']) for m in trainer['messages'] if m['type'] == 'TRMSG_LOSE'), None)
         assert parties and lose, app_id
-        assert 1 <= prize[constant] <= 8, (app_id, prize[constant])
+        assert 1 <= prize[constant] <= (15 if app_id.startswith('ace-trainer') else 8), (app_id, prize[constant])
         classes.append(dict(id=app_id, trainerClass=class_numbers[constant], prizeFactor=prize[constant],
                             losePages=lose, parties=parties))
     # The lowest level each Kanto species has in any original trainer party: stone and trade evolutions have no level
