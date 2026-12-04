@@ -156,6 +156,13 @@ struct LocalTrainerBattleTests {
         game.activeID = lead.id
         game.pokemon[1].hp = 1
         game.performLocalCommand(.startBattle, seed: 5)
+        // The class drawn depends on the class list; plain damaging moves keep every class's turns comparable (no Sing).
+        var started = try #require(game.battle)
+        started.wild.moves = started.wild.moves.filter { $0.power > 0 }
+        for index in started.gym!.remainingOpponents.indices {
+            started.gym!.remainingOpponents[index].moves = started.gym!.remainingOpponents[index].moves.filter { $0.power > 0 }
+        }
+        game.battle = started
 
         let before = try #require(game.battle)
         game.performLocalCommand(.runAway)
