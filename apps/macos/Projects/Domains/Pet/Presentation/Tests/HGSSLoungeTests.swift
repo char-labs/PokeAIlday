@@ -350,7 +350,9 @@ struct HGSSLoungeTests {
         down.place.facing = .down
         let a = try pixels(try #require(renderer.render(up, sheet: "lounge-actor-hero")))
         let b = try pixels(try #require(renderer.render(down, sheet: "lounge-actor-hero")))
-        return stride(from: 0, to: a.count, by: 4).filter { a[$0] != b[$0] || a[$0 + 1] != b[$0 + 1] || a[$0 + 2] != b[$0 + 2] }.count
+        // One RGB comparison per pixel; the chained `||` over six subscripts timed out the type checker on CI.
+        let differs: (Int) -> Bool = { i in a[i..<i + 3] != b[i..<i + 3] }
+        return stride(from: 0, to: a.count, by: 4).filter(differs).count
     }
 
     /// No floor tile hides the player completely behind a counter, prop or wall.
