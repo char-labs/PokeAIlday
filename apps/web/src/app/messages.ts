@@ -61,9 +61,9 @@ const ko = {
     "설치했나요? 이 탭에서 앱을 열면 방문과 첫 실행이 사용 통계에 연결돼요. Finder에서 바로 열어도 시작할 수 있어요.",
   openInstalledApp: "PokeAIlday 열기",
   faqTitle: "출발 전에 궁금한 점",
-  faqTokensQuestion: "ChatGPT나 Claude에서 채팅해도 포켓몬이 자라나요?",
+  faqTokensQuestion: "ChatGPT나 Claude를 웹에서 써도 포켓몬이 자라나요?",
   faqTokensAnswer:
-    "경험치는 Claude Code와 Codex가 작업할 때 쌓여요. ChatGPT나 Claude에서 평소처럼 채팅할 때는 경험치가 오르지 않아요.",
+    "Mac에서 실행한 Claude Code와 Codex의 작업만 경험치가 돼요. ChatGPT·Claude 채팅과 웹에서 실행한 Claude Code·Codex 작업은 Mac에 기록이 남지 않아 경험치가 오르지 않아요.",
   faqPrivacyQuestion: "내 대화나 코드도 보내나요?",
   faqPrivacyAnswer:
     "PokeAIlday는 대화와 코드를 보내지 않아요. 제품 분석에는 앱을 열거나 스타터를 고른 시점 같은 사용 이벤트를 보내요.",
@@ -208,9 +208,10 @@ const en: SiteCopy = {
     "Installed? Open the app from this tab to link your visit and first launch in our usage stats. You can also start from Finder.",
   openInstalledApp: "Open PokeAIlday",
   faqTitle: "Before you set off",
-  faqTokensQuestion: "Will chatting in ChatGPT or Claude help my Pokémon grow?",
+  faqTokensQuestion:
+    "Will using ChatGPT or Claude on the web help my Pokémon grow?",
   faqTokensAnswer:
-    "Your Pokémon earns XP when Claude Code or Codex does work. Regular chats in ChatGPT or Claude don’t earn XP.",
+    "Only Claude Code and Codex work that runs on your Mac earns XP. Chats in ChatGPT or Claude, and Claude Code or Codex tasks run on the web, leave no record on your Mac, so they don’t earn XP.",
   faqPrivacyQuestion: "Do you send my chats or code anywhere?",
   faqPrivacyAnswer:
     "PokeAIlday keeps your chats and code private. Product analytics records actions like opening the app or choosing a starter.",
