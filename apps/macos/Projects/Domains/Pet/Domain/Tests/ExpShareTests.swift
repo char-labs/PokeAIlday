@@ -135,6 +135,37 @@ struct ExpShareTests {
         #expect(game.pokemon[1].effortValues == nil)
     }
 
+    /// A fighter holding the share takes both halves of the capture experience.
+    @Test func aFightingHolderTakesBothCaptureHalves() throws {
+        let fighter = pet("Bulbasaur", holding: "exp-share")
+        var battle = wildBattle()
+        battle.wild.hp = max(1, battle.wild.maxHP / 2)
+        var game = try game(roster: [fighter, pet("Oddish")], battle: battle)
+        var copy = try #require(game.battle)
+        var awarded = 0
+        game.awardOpponentExperience(in: &copy, captured: true) { step in
+            if let award = step.experienceAward, award.pokemonID == fighter.id { awarded += award.rawExperience }
+        }
+        let half = BattleExperiencePolicy.share(defeatedDex: 16, level: 10, isTrainer: false, participants: 1,
+                                                captureHP: (battle.wild.hp, battle.wild.maxHP), halved: true)
+        #expect(half > 0)
+        #expect(awarded == half * 2)
+    }
+
+    /// `battle_command.c:6050-6062`: the two shares are added before the trainer ×1.5, so
+    /// Lv.10 Onix (154 → 77 each) gives (77 + 77) × 1.5 = 231, not 115 + 115.
+    @Test func aGymFighterHoldingTheShareGetsTheBonusOnTheSum() throws {
+        let fighter = pet("Bulbasaur", holding: "exp-share")
+        var battle = wildBattle()
+        var foe = pet("Onix", level: 10)
+        foe.hp = 1
+        foe.moves = battle.wild.moves
+        battle.wild = foe
+        battle.gym = GymChallenge(gymId: GymBadge.boulder.rawValue, remainingOpponents: [], opponentCount: 1)
+        var game = try game(roster: [fighter, pet("Oddish")], battle: battle)
+        #expect(knockOut(&game)[fighter.id] == 231)
+    }
+
     // MARK: Getting it
 
     private func gymWin(_ badge: GymBadge, cleared: [GymBadge]) throws -> TrainerGame {
