@@ -287,7 +287,10 @@ extension TrainerGame {
                     : L10n.t("{pokemon}에게 {item|을/를} 사용했다!", ["pokemon": PokemonDisplayName.name(of: before), "item": value.displayName])
             }
             if var current = battle, let activeIndex = pokemon.firstIndex(where: { $0.id == activeID }) {
-                onStep(.init(player: pokemon[activeIndex], opponent: current.wild, message: message, gymID: current.gym?.gymId))
+                // subscript_0224_BagItemRestoreHp → BATTLE_SUBSCRIPT_UPDATE_HP: the bar on the field scrolls up.
+                let fieldHP = index == activeIndex ? before.hp : nil
+                onStep(.init(player: pokemon[activeIndex], opponent: current.wild, message: message, gymID: current.gym?.gymId,
+                             initialPlayerHP: fieldHP, initialOpponentHP: fieldHP.map { _ in current.wild.hp }))
                 prepareLocalBattleContext(&current)
                 LocalCombat.opponentTurn(player: &pokemon[activeIndex], battle: &current, onStep: onStep)
                 battle = current; finishLocalTurn(now: now, onStep: onStep)

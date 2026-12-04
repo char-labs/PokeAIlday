@@ -69,6 +69,9 @@ struct DrinkItemTests {
             #expect(game.active?.hp == 10 + hp)
             #expect(game.inventory.quantity(of: item) == 0)
             #expect(steps.filter { !$0.playerActs && $0.move?.moveId == 150 }.count == 1)
+            // subscript_0224_BagItemRestoreHp calls BATTLE_SUBSCRIPT_UPDATE_HP: the bar scrolls up from the old HP.
+            let use = try #require(steps.first)
+            #expect(use.initialPlayerHP == 10 && use.player.hp == 10 + hp && use.initialOpponentHP == use.opponent.hp)
             #expect(InventoryCategory.battleBagPockets.contains(item.bagPocket))
         }
     }
