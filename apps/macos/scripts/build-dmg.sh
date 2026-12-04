@@ -110,4 +110,12 @@ if [[ -n "$NOTARY_PROFILE" ]]; then
   xcrun stapler validate "$DMG_PATH"
 fi
 
+if [[ "$CONFIGURATION" == Release ]]; then
+  # app_crashed sends only frame offsets; this dSYM turns them into lines (spec 2026-12-04-crash-diagnostics). Not uploaded.
+  DSYM_PATH="${DMG_PATH%.dmg}.app.dSYM"
+  rm -rf -- "$DSYM_PATH"
+  ditto "$APP.dSYM" "$DSYM_PATH"
+  print "Kept $DSYM_PATH"
+fi
+
 print "Created $DMG_PATH"

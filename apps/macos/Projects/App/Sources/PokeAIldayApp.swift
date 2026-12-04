@@ -53,6 +53,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private var updateAnalytics = AppUpdateAnalytics(canReplace: !AppRelocator.isOnReadOnlyVolume(Bundle.main.bundleURL))
     private var updateAnalyticsSubscription: AnyCancellable?
     private var loginItemSubscription: AnyCancellable?
+    private var crashDiagnostics: CrashDiagnosticSubscriber?
 
     private static func updateFetch() -> (AppUpdateIdentity) async throws -> AppUpdatePolicy {
         #if DEBUG
@@ -152,6 +153,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         [AppUpdateAnalytics.launchEvent(defaults: .standard, build: AppUpdateIdentity.current.build),
          AppUpdateAnalytics.moveLaunchEvent(defaults: .standard, canReplace: updateAnalytics.canReplace)]
             .compactMap { $0 }.forEach(tokenUsageStore.recordAppEvent)
+        crashDiagnostics = CrashDiagnosticSubscriber { [weak tokenUsageStore] in tokenUsageStore?.recordAppEvent($0) }
         updateAnalyticsSubscription = updates.$state.sink { [weak self] state in
             guard let self else { return }
             self.updateAnalytics.events(for: state).forEach(self.tokenUsageStore.recordAppEvent)
