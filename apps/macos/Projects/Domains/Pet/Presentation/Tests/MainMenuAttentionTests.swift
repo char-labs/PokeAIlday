@@ -54,6 +54,19 @@ struct MainMenuAttentionTests {
         return try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
     }
 
+    /// User request 2026-12-04: a waiting gauge trainer is named instead of a wild Pokémon; a wild one keeps its line.
+    @Test func aWaitingTrainerIsNamedOnTheMenuLine() throws {
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(try game(encounter: true))) as? [String: Any] ?? [:]
+        var encounter = json["pendingEncounter"] as? [String: Any] ?? [:]
+        encounter["trainer"] = ["classID": "youngster", "remainingOpponents": [Any]()]
+        json["pendingEncounter"] = encounter
+        let trainer = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+        let attention = MainMenuAttention(game: trainer)
+        #expect(attention.battleBadge == "새 출현" && attention.prompt == "반바지 꼬마가 승부를 걸어왔다!")
+        #expect(MainMenuAttention(game: try game(encounter: true)).prompt == "야생 포켓몬이 출현했다!")
+        #expect(L10n.with(.english) { MainMenuAttention(game: trainer).prompt } == "You are challenged by Youngster!")
+    }
+
     @Test func idleAndResolvedStatesHaveNoStaleBadges() throws {
         let idle = MainMenuAttention(game: try game())
         #expect(idle.battleBadge == nil && idle.pokemonBadges.isEmpty)
@@ -123,7 +136,7 @@ struct MainMenuAttentionTests {
         }
         let view = VStack(spacing: 8) {
             HGSSMenuButtonLabel(title: "포켓몬", icon: "hgss-menu-pokemon", notices: attention.pokemonBadges)
-            HGSSMenuButtonLabel(title: "야생 출현", icon: "hgss-menu-battle", notices: [attention.battleBadge!])
+            HGSSMenuButtonLabel(title: "배틀", icon: "hgss-menu-battle", notices: [attention.battleBadge!])
             // The English names, the longest of the menu (spec 2026-12-01-menu-badge-icon-and-wild-title).
             HGSSMenuButtonLabel(title: "WILD", icon: "hgss-menu-battle", notices: ["New move"])
         }.foregroundStyle(.white).padding(6).frame(width: 240)

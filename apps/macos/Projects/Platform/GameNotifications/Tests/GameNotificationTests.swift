@@ -113,6 +113,15 @@ struct GameNotificationTests {
         #expect(transport.liveIDs.isEmpty)
     }
 
+    /// A gauge trainer is announced as a challenge (spec 2026-12-04-local-trainer-battles).
+    @Test func aTrainerEncounterIsAnnouncedAsAChallenge() async {
+        let transport = NoticeTransport()
+        let coordinator = GameNotificationCoordinator(transport: transport, defaults: defaults())
+        await coordinator.encounter(id: UUID(), accountId: UUID(), trainerName: "반바지 꼬마")
+        #expect(transport.notices.map(\.title) == ["트레이너와 눈이 마주쳤어요!"])
+        #expect(transport.notices.first?.body == "반바지 꼬마가 승부를 걸어왔어요! 배틀에서 맞서 볼까요?")
+    }
+
     @Test func wildIdentityIsOpaqueAndDuplicateSurvivesRestart() async {
         let transport = NoticeTransport(), storage = defaults(), account = UUID(), encounter = UUID()
         let first = GameNotificationCoordinator(transport: transport, defaults: storage)

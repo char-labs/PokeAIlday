@@ -49,6 +49,7 @@ final class TokenUsageStore: TokenUsageViewState {
         defaults.removeObject(forKey: isLocalOnly ? "local-first-pokemon-guide-id" : Self.guideKey)
     }
     func dismissConnectionIssue() { connectionIssue = nil }
+    func dismissBattleFeedback() { battleFeedback = nil }
     var rosterMaximumPokemonCount = TrainerGame.maximumPokemonCount
     var isAgentActive = false
     var accountMessage: String?

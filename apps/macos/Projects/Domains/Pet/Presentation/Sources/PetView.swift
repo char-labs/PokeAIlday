@@ -164,6 +164,8 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var battlePlayingID: UUID?
     @State var battlePlaybackGate = BattlePlaybackGate()
     @State var battleMenu = "main"
+    /// How long a refused command's line stays before the menu's line returns (app choice; HGSS waits for A).
+    static var battleFeedbackDuration: Duration { .seconds(2) }
     /// Keep the two-screen size for post-battle prompts and the online encounter waiting screen.
     @State var holdsBattleCanvas = false
     /// A run command whose result is not known yet (server commands answer asynchronously).
@@ -288,6 +290,14 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         .onChange(of: store.game.active) { old, new in
             guard let old, let new, old.id == new.id, old.learning?.pending.isEmpty == false else { return }
             showLearnedMoveNotice(previous: old.moves, current: new.moves)
+        }
+        // A local refusal line (no running from a trainer, trapped) is read once: another command screen or a moment
+        // later gives the box back to the menu's line ("…은 무엇을 할까?").
+        .onChange(of: battleMenu) { _, _ in if store.online == nil, store.battleFeedback != nil { store.dismissBattleFeedback() } }
+        .task(id: store.battleFeedback) {
+            guard store.online == nil, let shown = store.battleFeedback else { return }
+            try? await Task.sleep(for: Self.battleFeedbackDuration)
+            if !Task.isCancelled, store.battleFeedback == shown { store.dismissBattleFeedback() }
         }
         .onAppear { if let route = store.notificationRoute { applyNotificationRoute(route) } }
         .onAppear { evaluateVersionNotice() }

@@ -18,7 +18,8 @@ extension TokenUsageStore {
         let previous = notificationTask
         notificationTask = Task { [weak self] in
             await previous?.value
-            await self?.gameNotifications.encounter(id: id, accountId: Self.localOwner)
+            await self?.gameNotifications.encounter(id: id, accountId: Self.localOwner,
+                                                    trainerName: self?.game.pendingEncounter?.trainer?.trainerClass?.name)
         }
     }
 

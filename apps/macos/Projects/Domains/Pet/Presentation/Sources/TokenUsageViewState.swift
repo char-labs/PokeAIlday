@@ -55,6 +55,8 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     var gymEntranceOpponentID: UUID? { get }
     func acknowledgeGymEntrance(_ id: UUID)
     var battleFeedback: String? { get }
+    /// A refused command's line (e.g. no running from a trainer) is shown once, then the menu's own line returns.
+    func dismissBattleFeedback()
     func refreshLearnedMoves()
     func chooseLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int)
     func teachMachine(_ item: InventoryItem, pokemonID: UUID, replacing slot: Int) -> Bool

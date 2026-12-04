@@ -621,6 +621,7 @@ final class FakeLinkStore: TokenUsageViewState {
     var gymEntranceOpponentID: UUID? { nil }
     func acknowledgeGymEntrance(_ id: UUID) {}
     var battleFeedback: String? { nil }
+    func dismissBattleFeedback() {}
     func refreshLearnedMoves() {}
     func chooseLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {}
     func teachMachine(_ item: InventoryItem, pokemonID: UUID, replacing slot: Int) -> Bool { false }

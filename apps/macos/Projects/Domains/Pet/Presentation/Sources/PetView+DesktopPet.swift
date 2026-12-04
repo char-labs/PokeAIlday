@@ -102,7 +102,8 @@ extension PetView {
 
     private var encounterAlert: some View {
         HGSSFieldExclamation()
-            .accessibilityLabel(L10n.t("야생 포켓몬이 나타났습니다"))
+            .accessibilityLabel(store.game.pendingEncounter?.trainer?.trainerClass.map { L10n.t("{name|이/가} 승부를 걸어왔어요!", ["name": $0.name]) }
+                ?? L10n.t("야생 포켓몬이 나타났습니다"))
     }
 
     @ViewBuilder

@@ -47,7 +47,6 @@ extension PetView {
 
     private func menuTitle(_ destination: PopoverDestination) -> String {
         if store.online == nil && destination == .account { return L10n.t("설정") }
-        if store.online == nil && destination == .battle { return L10n.t("야생 출현") }
         // HGSS lists the Trainer Card under the player's name.
         if destination == .trainerCard, store.online == nil, let name = store.game.trainer?.name { return name }
         return destination.title

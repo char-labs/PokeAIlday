@@ -116,7 +116,9 @@ public final class GameNotificationCoordinator: ObservableObject {
         }.keys)
         retireRoutes(keys: expiredEncounters)
         // An encounter is announced once; keep trying while it waits if that delivery failed or permission was undecided.
-        if let encounterID, unsentEncounter == encounterID { await encounter(id: encounterID, accountId: accountId) }
+        if let encounterID, unsentEncounter == encounterID {
+            await encounter(id: encounterID, accountId: accountId, trainerName: game.pendingEncounter?.trainer?.trainerClass?.name)
+        }
         var signals: [String: (GameNotificationRoute.Kind, UUID, String, String)] = [:]
         for pokemon in game.pokemon {
             lazy var name = PokemonDisplayName.name(of: pokemon)
@@ -154,11 +156,15 @@ public final class GameNotificationCoordinator: ObservableObject {
                                 ["name": PokemonDisplayName.name(of: pokemon), "level": String(level)]))
     }
 
-    public func encounter(id: UUID, accountId: UUID) async {
+    /// A wild Pokémon keeps the grass line; a gauge trainer (`trainerName`) is announced as a challenge.
+    public func encounter(id: UUID, accountId: UUID, trainerName: String? = nil) async {
         switchAccount(accountId)
         unsentEncounter = id
+        let title = trainerName == nil ? L10n.t("풀숲에서 바스락…!") : L10n.t("트레이너와 눈이 마주쳤어요!")
+        let body = trainerName.map { L10n.t("{name|이/가} 승부를 걸어왔어요! 배틀에서 맞서 볼까요?", ["name": $0]) }
+            ?? L10n.t("야생 포켓몬이 나타났어요! 누가 찾아왔는지 확인해 볼까요?")
         await send(eventKey: "encounter-\(id)", route: .init(id: opaqueID(for: "encounter-\(id)"), kind: .encounter, accountId: accountId, targetId: id),
-            title: L10n.t("풀숲에서 바스락…!"), body: L10n.t("야생 포켓몬이 나타났어요! 누가 찾아왔는지 확인해 볼까요?"))
+            title: title, body: body)
         if ledger.seen.contains("encounter-\(id)"), unsentEncounter == id { unsentEncounter = nil }
     }
     /// A nearby trade (or, with `kind: .linkBattle`, a nearby battle) needs the player while the panel is hidden.
