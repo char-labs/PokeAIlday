@@ -21,10 +21,15 @@ public final class AppUpdateCoordinator: ObservableObject {
     private var checkID = UUID()
     private var nextCheck = Date.distantPast
     private var failures = 0
-    private var dismissedBuild: Int64?
+    /// The optional build the user chose "later" for; kept across launches so it asks once per new build.
+    private var dismissedBuild: Int64? {
+        get { defaults.object(forKey: Self.dismissedKey) as? Int64 }
+        set { defaults.set(newValue, forKey: Self.dismissedKey) }
+    }
     private var observer: AnyCancellable?
     private static let cacheKey = "app-update-policy-v1"
     private static let resumeKey = "app-update-resume-build"
+    private static let dismissedKey = "app-update-dismissed-build"
 
     public init(identity: AppUpdateIdentity = .current, configuration: AppUpdateConfiguration = .load(), defaults: UserDefaults = .standard,
                 engine: AppUpdateEngine? = nil, relocation: AppRelocation = .live, fetch: @escaping (AppUpdateIdentity) async throws -> AppUpdatePolicy) {

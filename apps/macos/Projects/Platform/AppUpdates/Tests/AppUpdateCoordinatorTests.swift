@@ -54,6 +54,31 @@ struct AppUpdateCoordinatorTests {
         #expect(coordinator.state.visible && coordinator.state.canInstall)
     }
 
+    @Test func laterStaysClosedAfterRelaunchUntilANewerBuild() async {
+        let storage = defaults()
+        let first = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: storage, engine: UpdateEngineMock()) { [self] _ in
+            policy(release: release())
+        }
+        await first.check()
+        first.dismiss()
+        let relaunched = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: storage, engine: UpdateEngineMock()) { [self] _ in
+            policy(release: release())
+        }
+        await relaunched.check()
+        #expect(!relaunched.state.visible)
+        await relaunched.check(force: true)
+        #expect(relaunched.state.visible)
+        let newer = AppUpdateRelease(id: UUID(), version: "0.3.0", buildNumber: 3, minimumOSVersion: "14.0.0", architecture: "universal",
+                                     artifactURL: URL(string: "https://updates.example.test/app.zip")!, artifactBytes: 100,
+                                     sha256: String(repeating: "a", count: 64),
+                                     edSignature: Data(repeating: 1, count: 64).base64EncodedString(), releaseNotes: "새 내용")
+        let nextRelease = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: storage, engine: UpdateEngineMock()) { [self] _ in
+            policy(release: newer)
+        }
+        await nextRelease.check()
+        #expect(nextRelease.state.visible)
+    }
+
     @Test func requiredPolicySurvivesRestartAndCheckFailure() async {
         let expected = policy(required: true, release: release())
         let storage = defaults()
