@@ -155,6 +155,8 @@ extension PetView {
     func selectLounge(_ on: Bool) {
         guard on != loungeEnabled else { return }
         loungeEnabled = on
+        // The menu gains or loses entries; an old cursor (settings is 8 of 9 with it off) would index past the end.
+        menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0
         store.recordLoungeChoice(enabled: on)
     }
 
