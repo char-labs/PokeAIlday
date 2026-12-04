@@ -245,4 +245,21 @@ struct BattleEntranceTimelineTests {
             #expect(BattleEntranceTimeline.challengeMessage(gymId: "boulder", name: "웅") == "체육관 관장 웅이 승부를 걸어왔다!")
         }
     }
+
+    /// Gauge trainers are named by class alone, in the challenge and the send-out (spec 2026-12-04-local-trainer-battles).
+    @Test func gaugeTrainersChallengeAndSendOutByClassName() throws {
+        let trainer = try #require(LocalTrainerClass.with(gymID: "trainer-youngster"))
+        let entrance = timeline(gym: .init(gymId: trainer.gymID, leaderName: trainer.name, intro: nil,
+            opponentBalls: HGSSPartyGauge.balls(for: [], count: 2), playerBalls: HGSSPartyGauge.balls(for: [player])))
+        let challenge = BattleEntranceTimeline.gymChallengeFrame * 2
+        let sendOut = challenge + HGSSPartyGauge.settled(isPlayer: false) * 2 + BattleEntranceTimeline.announcementHold
+        L10n.with(.korean) {
+            #expect(BattleEntranceTimeline.challengeMessage(gymId: trainer.gymID, name: trainer.name) == "반바지 꼬마가 승부를 걸어왔다!")
+            #expect(entrance.frame(at: challenge).message == "반바지 꼬마가 승부를 걸어왔다!")
+            #expect(entrance.frame(at: sendOut).message.hasPrefix("반바지 꼬마가 ") && entrance.frame(at: sendOut).message.hasSuffix("내보냈다!"))
+        }
+        L10n.with(.english) {
+            #expect(BattleEntranceTimeline.challengeMessage(gymId: trainer.gymID, name: trainer.name) == "You are challenged by\nYoungster!")
+        }
+    }
 }

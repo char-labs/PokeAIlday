@@ -104,7 +104,7 @@ public struct LocalGameSaveStore: Sendable {
     static func isLegal(_ game: TrainerGame) -> Bool {
         let owned = game.pokemon + game.storage.allPokemon + [game.pendingCapturedPokemon].compactMap { $0 }
         let pets = owned + [game.pendingEncounter?.pokemon, game.battle?.wild].compactMap { $0 }
-            + (game.battle?.gym?.remainingOpponents ?? [])
+            + (game.battle?.gym?.remainingOpponents ?? []) + (game.pendingEncounter?.trainer?.remainingOpponents ?? [])
         let badges = game.earnedGymBadges.map(\.badge)
         return game.money >= 0 && game.money <= TrainerGame.maximumMoney && game.pokemon.count <= TrainerGame.maximumPokemonCount
             && Set(owned.map(\.id)).count == owned.count
@@ -114,6 +114,7 @@ public struct LocalGameSaveStore: Sendable {
             && game.inventory.isWithinLimits
             && (0...60).contains(game.localDesktopXP) && (0..<60).contains(game.localDesktopSeconds)
             && pets.allSatisfy(isLegal)
+            && (game.pendingEncounter?.trainer.map { $0.trainerClass != nil && $0.remainingOpponents.count < LocalTrainerClass.maximumPartySize } ?? true)
             && (game.unsettledTrade.map { isLegal($0.given) && !owned.contains(where: { $0.id == game.unsettledTrade?.given.id }) } ?? true)
             && game.recentTradeIDs.count <= TrainerGame.tradeHistoryLimit
             && game.recentLinkBattleIDs.count <= TrainerGame.linkBattleHistoryLimit

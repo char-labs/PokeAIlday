@@ -137,7 +137,9 @@ extension TrainerGame {
         // Nearby battles award no experience (and so no level-up, learning or evolution).
         if battle.link != nil { return }
         guard let dex = battle.wild.serverStats?.dexNumber ?? KantoSpecies.species(named: battle.wild.name)?.dexNumber else { return }
-        let amount = BattleExperiencePolicy.share(defeatedDex: dex, level: battle.wild.progression.profile.level, isTrainer: battle.gym != nil,
+        // Gauge trainers give the wild 1.25× (user decision 2026-12-04); Gym Leaders, Green and Red keep HGSS's 1.5×.
+        let isTrainer = battle.gym.map { LocalTrainerClass.with(gymID: $0.gymId) == nil } ?? false
+        let amount = BattleExperiencePolicy.share(defeatedDex: dex, level: battle.wild.progression.profile.level, isTrainer: isTrainer,
             participants: participants.count, captureHP: captured ? (battle.wild.hp, battle.wild.maxHP) : nil)
         // HGSS gives base points only for a knockout (`BattleScript_CalcEffortValues` in the faint EXP flow), not a capture.
         if !captured, let yield = BattleExperienceCatalog.species(dex: dex)?.effortYield {
@@ -528,6 +530,20 @@ extension TrainerGame {
                             page(rumor)
                         }
                     }
+                }
+                if let trainer = LocalTrainerClass.with(gymID: gym.gymId) {
+                    // BattleWin: win line, the trainer slides back in with TRMSG_LOSE, then CalcPrizeMoney. No party heal.
+                    let prize = trainer.prize(lastLevel: current.wild.progression.profile.level)
+                    money = min(Self.maximumMoney, money + prize)
+                    func page(_ text: String, _ appearance: LocalBattleStep.TrainerAppearance? = nil) {
+                        onStep(.init(player: active, opponent: current.wild, message: text, gymID: gym.gymId, trainerAppearance: appearance))
+                    }
+                    let prizeLine = L10n.t("상금으로 {prize}원을 손에 넣었다!", ["prize": "\(prize)"])
+                    message = L10n.t("{trainer}에게 승리했다!", ["trainer": trainer.name])
+                    page(message)
+                    for (index, line) in trainer.losePagesText.enumerated() { page(line, index == 0 ? .entering : .standing) }
+                    page(prizeLine, .standing)
+                    message += "\n" + prizeLine
                 }
                 money = min(Self.maximumMoney, money + LocalAdvancedDamageEffects.payDayMoney(current))
                 battle = nil; lastResolvedAt = now

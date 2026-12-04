@@ -68,6 +68,19 @@ extension PetView {
             try? await playEntranceFrames(link)
             return
         }
+        if store.gymEntranceOpponentID == opponent.id, let challenge = store.game.battle?.gym, let trainer = LocalTrainerClass.with(gymID: challenge.gymId) {
+            // A gauge trainer: HGSS's ordinary trainer start, with no Gym cut-in (spec 2026-12-04-local-trainer-battles).
+            let intro = HGSSGymLeaderArtwork.load(bundle: environmentAssetBundle)?.leaders[challenge.gymId]?.front.sequences
+            let gym = BattleEntranceTimeline.Gym(gymId: challenge.gymId, leaderName: trainer.name,
+                intro: intro.flatMap { $0.count > 1 ? $0[1] : $0.first },
+                opponentBalls: HGSSPartyGauge.balls(for: [], count: challenge.opponentCount),
+                playerBalls: HGSSPartyGauge.balls(for: store.game.pokemon))
+            var sendOut = BattleEntranceTimeline(player: player, opponent: opponent, reducedMotion: reduceMotion,
+                mode: .trainer, appearance: appearance, gym: gym)
+            sendOut.playerSparkle = timeline.playerSparkle
+            try? await playEntranceFrames(sendOut)
+            return
+        }
         if store.gymEntranceOpponentID == opponent.id, let challenge = store.game.battle?.gym, let name = challenge.badge?.leaderName ?? SpecialTrainer(rawValue: challenge.gymId)?.name {
             // HGSS: the leader's cut-in, then the trainer battle start (docs/specs/2026-11-23-hgss-gym-leader-battle-start.md).
             let cutIn = HGSSGymCutInTimeline(reducedMotion: reduceMotion, red: challenge.gymId == SpecialTrainer.red.rawValue)

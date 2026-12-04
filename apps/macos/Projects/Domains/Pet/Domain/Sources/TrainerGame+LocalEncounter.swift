@@ -165,37 +165,78 @@ extension TrainerGame {
 
     /// New wild levels: the party median −2…+1, one lower until any owned Pokémon reaches Lv.25, within Lv.2–100.
     var localWildLevelRange: ClosedRange<Int> {
-        let levels = pokemon.map { $0.progression.profile.level }.sorted()
-        guard !levels.isEmpty else { return 2...2 }
-        let median = levels.count.isMultiple(of: 2) ? (levels[levels.count / 2 - 1] + levels[levels.count / 2]) / 2 : levels[levels.count / 2]
-        let center = highestOwnedLevel >= 25 ? median : median - 1
+        guard !pokemon.isEmpty else { return 2...2 }
+        let center = localLevelCenter
         return max(2, center - 2)...min(100, max(2, center + 1))
     }
 
-    @discardableResult
-    mutating func createLocalEncounter(now: Date, seed: UInt64 = UInt64.random(in: .min ... .max)) -> Bool {
-        guard encounterXP >= Self.localEncounterCredits, pendingEncounter == nil, battle == nil, pendingCapturedPokemon == nil,
-              lastResolvedAt.map({ now.timeIntervalSince($0) >= 180 }) ?? true, active != nil else { return false }
-        var random = LocalBattleRandom(state: seed)
-        guard let selected = localEncounterSpecies(random: &random) else { return false }
-        let species = LocalBattleCatalog.stats.species.first { $0.dexNumber == selected.dexNumber }!
-        let window = localWildLevelRange
-        var wild = GamePokemon(species: species.name, level: max(selected.minimumLevel, window.lowerBound + random.next(window.count)))
-        let ivs = (0..<6).map { stat -> Int in
+    /// The party's median level, one lower until any owned Pokémon reaches Lv.25; wild and trainer levels start here.
+    var localLevelCenter: Int {
+        let levels = pokemon.map { $0.progression.profile.level }.sorted()
+        guard !levels.isEmpty else { return 2 }
+        let median = levels.count.isMultiple(of: 2) ? (levels[levels.count / 2 - 1] + levels[levels.count / 2]) / 2 : levels[levels.count / 2]
+        return highestOwnedLevel >= 25 ? median : median - 1
+    }
+
+    /// Each stat's IV within ±5 of the party's median IV for that stat, or 0…31 with no known IVs.
+    func localWildIVs(random: inout LocalBattleRandom) -> [Int] {
+        (0..<6).map { stat -> Int in
             let known = pokemon.compactMap { $0.serverStats?.ivs[stat] }.sorted()
             guard !known.isEmpty else { return random.next(32) }
             let center = known.count.isMultiple(of: 2) ? (known[known.count / 2 - 1] + known[known.count / 2]) / 2 : known[known.count / 2]
             let lower = max(0, center - 5), upper = min(31, center + 5)
             return lower + random.next(upper - lower + 1)
         }
+    }
+
+    @discardableResult
+    mutating func createLocalEncounter(now: Date, seed: UInt64 = UInt64.random(in: .min ... .max)) -> Bool {
+        guard encounterXP >= Self.localEncounterCredits, pendingEncounter == nil, battle == nil, pendingCapturedPokemon == nil,
+              lastResolvedAt.map({ now.timeIntervalSince($0) >= 180 }) ?? true, active != nil else { return false }
+        if localWildEncountersSinceTrainer >= LocalTrainerClass.wildEncountersBeforeTrainer, createLocalTrainerEncounter(now: now, seed: seed) {
+            return true
+        }
+        var random = LocalBattleRandom(state: seed)
+        guard let selected = localEncounterSpecies(random: &random) else { return false }
+        let species = LocalBattleCatalog.stats.species.first { $0.dexNumber == selected.dexNumber }!
+        let window = localWildLevelRange
+        var wild = GamePokemon(species: species.name, level: max(selected.minimumLevel, window.lowerBound + random.next(window.count)))
+        let ivs = localWildIVs(random: &random)
         let synchronizedNature = active?.ability?.identifier == "synchronize" && random.next(2) == 0 ? active?.serverStats?.nature : nil
         wild.refreshLocalStats(random: &random, initialIVs: ivs, initialNature: synchronizedNature)
         if !serverAuthority, activitySyncVersion == 0, LocalWildEncounterPolicy.rollShiny(seed: seed) { wild.shiny = true }
         pendingEncounter = WildEncounter(pokemon: wild, createdAt: now, analyticsID: UUID(),
                                          analyticsDesktopContribution: desktopContributionBucket())
         resetLocalEncounterGauge()
+        localWildEncountersSinceTrainer += 1
         message = PokemonDisplayName.wildAnnouncement(for: wild)
         return true
+    }
+
+    /// Spec 2026-12-04-local-trainer-battles item 1: the whole party is drawn now so the saved encounter stays the same.
+    private mutating func createLocalTrainerEncounter(now: Date, seed: UInt64) -> Bool {
+        // Kept off the wild stream so wild encounters for a seed do not change.
+        var random = LocalBattleRandom(state: seed ^ 0x5452_4149_4E45_5231)
+        // Classes whose original Pokémon are all above the party's level (Bikers at Lv.5) wait until it catches up.
+        let start = random.next(LocalTrainerClass.all.count)
+        var drawn: (trainer: LocalTrainerClass, party: [GamePokemon])?
+        for offset in LocalTrainerClass.all.indices where drawn == nil {
+            let trainer = LocalTrainerClass.all[(start + offset) % LocalTrainerClass.all.count]
+            let party = localTrainerParty(trainer, random: &random)
+            if !party.isEmpty { drawn = (trainer, party) }
+        }
+        guard let (trainer, party) = drawn, let first = party.first else { return false }
+        pendingEncounter = WildEncounter(pokemon: first, createdAt: now,
+                                         trainer: .init(classID: trainer.id, remainingOpponents: Array(party.dropFirst())))
+        resetLocalEncounterGauge()
+        localWildEncountersSinceTrainer = 0
+        message = L10n.t("{name|이/가} 승부를 걸어왔다!", ["name": trainer.name])
+        return true
+    }
+
+    /// The next gauge encounter is a trainer (the waiting field says so before it comes).
+    public var isLocalTrainerNext: Bool {
+        isLocalCatalog && localWildEncountersSinceTrainer >= LocalTrainerClass.wildEncountersBeforeTrainer
     }
 }
 

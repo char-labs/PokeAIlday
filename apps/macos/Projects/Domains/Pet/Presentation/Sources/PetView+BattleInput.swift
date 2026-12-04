@@ -131,7 +131,7 @@ extension PetView {
             case 1: if linkBattle != nil { sendLinkCommand(.bag) } else { battleMenu = "bag" }
             case 2:
                 if linkBattle != nil { sendLinkCommand(.run) }
-                else if isGymBattle { confirmationCursor = 0; gameConfirmation = .forfeit }
+                else if isGymBattle && !isGaugeTrainerBattle { confirmationCursor = 0; gameConfirmation = .forfeit }
                 else if store.online == nil || store.game.activitySyncVersion == 1 { runFromWildBattle() }
             case 3:
                 if isGymBattle || store.online == nil { battleMenu = "party"; battleCursor = 0; battleSelectedPokemonID = nil } else { destination = .party }

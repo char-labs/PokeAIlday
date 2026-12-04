@@ -12,6 +12,29 @@ struct HGSSWildEncounterTransition: Equatable {
         var brightness: Int
         /// Black bars on the 256 × 192 screen.
         var bars: [CGRect]
+        /// Trainer transitions (`HGSSTrainerEncounterTransition`): Poké Balls over the field, the field's two windows and
+        /// the camera moving in.
+        var balls: [Ball] = []
+        var halves: Halves? = nil
+        var zoom: CGFloat = 1
+    }
+
+    /// One cell of a transition Poké Ball at a DS position; `degrees` turns clockwise.
+    struct Ball: Equatable {
+        var night: Bool
+        var cell: Int
+        var x: CGFloat
+        var y: CGFloat
+        var scale: CGFloat = 1
+        var degrees: Double = 0
+    }
+
+    /// The field seen through window 0 above line 96 and window 1 below it; black elsewhere. The upper half scrolls left
+    /// and the lower half right by `shift`.
+    struct Halves: Equatable {
+        var top: CGRect
+        var bottom: CGRect
+        var shift: CGFloat = 0
     }
 
     /// `GF_RTC_GetTimeOfDayByHour`: 20:00–3:59 is night or late night, which take effect 1.
@@ -25,7 +48,7 @@ struct HGSSWildEncounterTransition: Equatable {
 
     /// Flash steps as the brightness task writes them (`ov01_021EFD3C`): an idle first frame, then for each of two flashes
     /// one set-up frame and four steps up, one set-up frame and four steps down. Set-up frames keep the last value.
-    private static let flash = [0, 0, 0, 5, 10, 16, 16, 16, 11, 6, 0, 0, 0, 5, 10, 16, 16, 16, 11, 6, 0]
+    static let flash = [0, 0, 0, 5, 10, 16, 16, 16, 11, 6, 0, 0, 0, 5, 10, 16, 16, 16, 11, 6, 0]
     /// The flash task reports done on the next frame, the effect task sees it one frame later and sets up the window a
     /// frame after that (`ov120_0225FA74` cases 2 and 3).
     private static let barsStart = flash.count + 3
@@ -60,8 +83,24 @@ struct HGSSWildEncounterTransition: Equatable {
 /// The transition over a screen twice the DS size (512 × 384): the bars at 2×, the brightness as a white or black veil.
 struct HGSSWildEncounterTransitionView: View {
     let frame: HGSSWildEncounterTransition.Frame
+    @Environment(\.hgssAssetBundle) private var bundle
 
     var body: some View {
+        ZStack {
+            ForEach(Array(frame.balls.enumerated()), id: \.offset) { _, ball in
+                let artwork = HGSSGymLeaderArtwork.load(bundle: bundle)
+                if let cell = (ball.night ? artwork?.trainerNightTransition : artwork?.trainerDayTransition)?.cells[ball.cell] {
+                    HGSSArtworkCell(cell: cell, x: ball.x, y: ball.y, bundle: bundle, scale: ball.scale, rotation: .degrees(ball.degrees))
+                }
+            }
+            canvas
+        }
+        .frame(width: HGSSEncounterField.size.width, height: HGSSEncounterField.size.height)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var canvas: some View {
         Canvas { context, size in
             let scale = size.width / 256
             for bar in frame.bars {
@@ -73,7 +112,32 @@ struct HGSSWildEncounterTransitionView: View {
                              with: .color((frame.brightness > 0 ? Color.white : .black).opacity(Double(abs(frame.brightness)) / 16)))
             }
         }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+    }
+}
+
+/// The field under a transition: zoomed in by the camera and, once a trainer transition opens its windows, seen only
+/// through them on black.
+struct HGSSEncounterTransitionEffect: ViewModifier {
+    let frame: HGSSWildEncounterTransition.Frame?
+
+    func body(content: Content) -> some View {
+        if let frame, let halves = frame.halves {
+            ZStack(alignment: .topLeading) {
+                half(content, zoom: frame.zoom, window: halves.top, shift: -halves.shift)
+                half(content, zoom: frame.zoom, window: halves.bottom, shift: halves.shift)
+            }
+            .background(Color.black)
+            .overlay { HGSSWildEncounterTransitionView(frame: frame) }
+        } else {
+            content.scaleEffect(frame?.zoom ?? 1).overlay { if let frame { HGSSWildEncounterTransitionView(frame: frame) } }
+        }
+    }
+
+    private func half(_ content: Content, zoom: CGFloat, window: CGRect, shift: CGFloat) -> some View {
+        content.scaleEffect(zoom).offset(x: shift * 2)
+            .mask(alignment: .topLeading) {
+                Rectangle().frame(width: max(0, window.width) * 2, height: max(0, window.height) * 2)
+                    .offset(x: window.minX * 2, y: window.minY * 2)
+            }
     }
 }

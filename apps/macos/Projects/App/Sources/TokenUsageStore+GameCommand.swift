@@ -337,7 +337,7 @@ extension TokenUsageStore {
             if before.battle != nil, game.battle == nil, let last = steps.last, let battle = before.battle {
                 let captured = game.pokemon.contains { $0.id == battle.wild.id } || game.pendingCapturedPokemon?.id == battle.wild.id
                 displayTracker.expectBattleResult(stepID: last.id, properties: [
-                    "battleKind": .string(battle.gym == nil ? "wild" : "gym"),
+                    "battleKind": .string(AnalyticsTransition.battleKind(battle)),
                     "outcome": .string(AnalyticsTransition.outcome(command: action, steps: steps, capturedWildID: captured)),
                 ])
             }
@@ -352,8 +352,9 @@ extension TokenUsageStore {
 #endif
         battleFeedback = command.showsBattleFeedback && !game.message.isEmpty ? game.message : nil
         switch command {
-        case .startGym, .startTrainerBattle, .rematchGym:
-            if before.battle == nil { gymEntranceOpponentID = game.battle?.wild.id }
+        case .startGym, .startTrainerBattle, .rematchGym, .startBattle:
+            // A gauge trainer starts from the encounter like a wild Pokémon but enters like a Gym Leader.
+            if before.battle == nil, game.battle?.gym != nil { gymEntranceOpponentID = game.battle?.wild.id }
         default: break
         }
         if case let .useItem(value, _, _) = command {

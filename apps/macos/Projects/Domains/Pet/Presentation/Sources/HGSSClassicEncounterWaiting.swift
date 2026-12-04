@@ -38,6 +38,8 @@ struct HGSSEncounterWaitingScreen<Pet: View>: View {
 
 struct WildBattleOffer {
     let canBattle: Bool
+    /// A gauge trainer's class name; nil for a wild Pokémon.
+    var trainerName: String? = nil
     let onYes: () -> Void
     let onNo: () -> Void
 }
@@ -59,7 +61,7 @@ struct HGSSEncounterWaitingPanel<Pet: View>: View {
             if offer != nil, let alertOrigin {
                 HGSSFieldExclamation()
                     .offset(x: alertOrigin.x, y: alertOrigin.y)
-                    .accessibilityLabel(L10n.t("야생 포켓몬이 나타났습니다"))
+                    .accessibilityLabel(offer?.trainerName.map { L10n.t("{name|이/가} 승부를 걸어왔어요!", ["name": $0]) } ?? L10n.t("야생 포켓몬이 나타났습니다"))
             }
         }
         .frame(width: side, height: side + headroom, alignment: .topLeading)
@@ -107,7 +109,8 @@ struct HGSSEncounterWaitingPanel<Pet: View>: View {
 
     private var message: String {
         guard let offer else { return L10n.t("다음 배틀을 기다리고 있어요") + "\n" + L10n.t("AI 작업을 하면 풀숲이 흔들려요.") }
-        return L10n.t("야생 포켓몬이 나타났어요!") + "\n" + (offer.canBattle ? L10n.t("배틀할까요?") : L10n.t("포켓몬을 먼저 회복해 주세요."))
+        let title = offer.trainerName.map { L10n.t("{name|이/가} 승부를 걸어왔어요!", ["name": $0]) } ?? L10n.t("야생 포켓몬이 나타났어요!")
+        return title + "\n" + (offer.canBattle ? L10n.t("배틀할까요?") : L10n.t("포켓몬을 먼저 회복해 주세요."))
     }
 
     /// Fits between the status panel's heading and prompt bar, so the panel never scrolls.

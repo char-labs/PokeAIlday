@@ -258,6 +258,65 @@ struct GymBattlePresentationTests {
         #expect([(0, 0), (511, 0), (256, 192), (0, 383), (511, 383)].allSatisfy { red(black, $0.0, $0.1) == 0 })
     }
 
+    /// User request 2026-12-04: a full gauge says a trainer is coming when the next encounter is one; the plate stays in the
+    /// scene's top-right corner in both languages.
+    @Test(arguments: [AppLanguage.korean, .english])
+    func fullGaugeNamesAComingTrainer(language: AppLanguage) throws {
+        let bundle = try resources()
+        let party = encounterParty()
+        func render(trainer: Bool) throws -> PixelMeasure {
+            let image = try L10n.with(language) {
+                try MainActor.assumeIsolated {
+                    try capture(HGSSEncounterField(lead: party.members[0], encounterProgress: 1, party: party, frozenTime: 1, hour: 12,
+                                                   isTrainerNext: trainer).environment(\.hgssAssetBundle, bundle))
+                }
+            }
+            if trainer { try write(image, name: "encounter-gauge-trainer-\(language == .english ? "en" : "ko")") }
+            return PixelMeasure(image)
+        }
+        let wild = try render(trainer: false), trainer = try render(trainer: true)
+        func changed(_ rows: Range<Int>, _ columns: Range<Int>) -> Bool {
+            rows.contains { y in columns.contains { x in
+                guard let a = wild.color(x: x, y: y), let b = trainer.color(x: x, y: y) else { return false }
+                return abs(a.redComponent - b.redComponent) + abs(a.greenComponent - b.greenComponent) + abs(a.blueComponent - b.blueComponent) > 0.05
+            } }
+        }
+        // Only the caption under the percentage changes; the meadow's left half and the party tray stay the same.
+        #expect(changed(40..<110, 200..<512))
+        #expect(!changed(0..<192, 0..<150) && !changed(192..<384, 0..<512))
+    }
+
+    /// A trainer's question takes the trainer transition (`HGSSTrainerEncounterTransition`): Poké Balls, then black.
+    @Test func trainerTransitionDrawsTheBallsAndOpensBlackWindows() throws {
+        let bundle = try resources()
+        let party = encounterParty()
+        let question = HGSSEncounterQuestion(wild: GamePokemon(species: "Psyduck", level: 27), cursor: 0, canBattle: true,
+                                             trainerName: "불놀이꾼", onBattle: {}, onLater: {})
+        func render(night: Bool, _ tick: Int) throws -> PixelMeasure {
+            let frame = HGSSTrainerEncounterTransition(night: night).frame(at: tick)
+            let image = try capture(HGSSEncounterField(lead: party.members[0], encounterProgress: 1, question: question, party: party,
+                frozenTime: 1, hour: 12, transition: frame).environment(\.hgssAssetBundle, bundle))
+            try write(image, name: "encounter-trainer-transition-\(night ? "night" : "day")-\(tick)")
+            return PixelMeasure(image)
+        }
+        func isBallRed(_ pixels: PixelMeasure, _ x: Int, _ y: Int) -> Bool {
+            guard let color = pixels.color(x: x, y: y) else { return false }
+            return color.redComponent > 0.8 && color.greenComponent < 0.4
+        }
+        func isBlack(_ pixels: PixelMeasure, _ x: Int, _ y: Int) -> Bool { pixels.color(x: x, y: y)?.redComponent == 0 }
+        // Day, mid-roll: both balls cross the centre line, red tops 20 DS px above their centres (128, 64) and (128, 128).
+        let roll = try render(night: false, 28)
+        #expect(isBallRed(roll, 256, 88) && isBallRed(roll, 256, 216))
+        // Night, splitting by 78 px: black right of the upper half and left of the lower half; the upper ball half moved left.
+        let split = try render(night: true, 39)
+        #expect(isBlack(split, 480, 40) && isBlack(split, 40, 340) && !isBlack(split, 200, 300))
+        #expect(isBallRed(split, 60, 120))
+        for night in [false, true] {
+            let black = try render(night: night, HGSSTrainerEncounterTransition.totalFrames)
+            #expect([(0, 0), (511, 0), (256, 192), (0, 383), (511, 383)].allSatisfy { isBlack(black, $0.0, $0.1) })
+        }
+    }
+
     /// User request 2026-12-03: the question's empty lower area shows the lead's state (what the battle is fought with).
     @Test func encounterQuestionShowsTheLeadsState() throws {
         let bundle = try resources()
@@ -287,6 +346,38 @@ struct GymBattlePresentationTests {
         #expect(differs(healthy, try render(fainted)), "fainted")
         try write(healthy, name: "encounter-question-lead")
         try write(try render(fainted), name: "encounter-question-lead-fainted")
+    }
+
+    /// Spec 2026-12-04-local-trainer-battles: a gauge trainer asks with its class name; every name keeps the layout.
+    @Test(arguments: [AppLanguage.korean, .english])
+    func encounterQuestionNamesTheTrainer(language: AppLanguage) throws {
+        let bundle = try resources()
+        let party = encounterParty()
+        func render(_ trainer: LocalTrainerClass?) throws -> CGImage {
+            try L10n.with(language) {
+                try MainActor.assumeIsolated {
+                    let question = HGSSEncounterQuestion(wild: GamePokemon(species: "Psyduck", level: 27), cursor: 0, canBattle: true,
+                                                         trainerName: trainer?.name, onBattle: {}, onLater: {})
+                    return try capture(HGSSEncounterField(lead: party.members[0], encounterProgress: 1, question: question,
+                        party: party, frozenTime: 1).environment(\.hgssAssetBundle, bundle))
+                }
+            }
+        }
+        let wild = PixelMeasure(try render(nil))
+        for trainer in LocalTrainerClass.all {
+            let image = try render(trainer)
+            if trainer.id == "firebreather" { try write(image, name: "encounter-question-trainer-\(language.rawValue)") }
+            // The title changes; the question line below it and the two buttons stay where the wild question has them.
+            // Text antialiasing varies by 1/255 between renders, so only visible changes count.
+            let b = PixelMeasure(image)
+            func changed(_ x: Int, _ y: Int) -> Bool {
+                guard let p = wild.color(x: x, y: y), let q = b.color(x: x, y: y) else { return true }
+                return max(abs(p.redComponent - q.redComponent), abs(p.greenComponent - q.greenComponent), abs(p.blueComponent - q.blueComponent)) > 0.05
+            }
+            #expect((0..<300).contains { x in (300..<336).contains { changed(x, $0) } }, "\(trainer.id)")
+            #expect(!(0..<512).contains { x in (336..<384).contains { changed(x, $0) } }, "\(trainer.id)")
+            #expect(!(360..<512).contains { x in (292..<384).contains { changed(x, $0) } }, "\(trainer.id)")
+        }
     }
 
     /// Spec 2026-12-03-field-time-of-day: dawn, dusk and night change the sky and ground, never the lead or the tray.
@@ -388,7 +479,7 @@ struct GymBattlePresentationTests {
         try await press(down, enter)
         #expect(store.game.activeID == second)
         try await press(19, command: "2")
-        try await press(down, enter) // Back opens the main menu, whose cursor rests on 야생 출현.
+        try await press(down, enter) // Back opens the main menu, whose cursor rests on 배틀.
         try await press(enter)
         // The cursor starts on the new lead, so one step towards Squirtle picks it.
         let leadIndex = try #require(store.game.pokemon.firstIndex { $0.id == second })
@@ -439,7 +530,7 @@ struct GymBattlePresentationTests {
             #expect(GameKeyboardRouter.shared.route(event, in: panel))
             try await settle(wait)
         }
-        try await press(19, command: "2", wait: 1) // 야생 출현 asks on the menu-sized waiting screen.
+        try await press(19, command: "2", wait: 1) // 배틀 asks on the menu-sized waiting screen.
         #expect(panel.frame.height == menu && store.startedBattles == 0)
         try await press(36, wait: 3)
         switch theme {
@@ -498,6 +589,25 @@ struct GymBattlePresentationTests {
         #expect(PopoverDestination.menuOrder.firstIndex(of: .account) == 8)
         try await press(36) // 끄기 again: already off, nothing recorded.
         #expect(store.loungeChoices == [false])
+        // Reported crash: off, open settings (9th of 9), turn it on and go back to the 7-entry menu.
+        try await press(53)
+        try await press(numberKeys[8], command: "9")
+        try await press(126) // The settings cursor is kept on 끄기; ↑ reaches 켜기.
+        try await press(36)
+        #expect(store.loungeChoices == [false, true])
+        // Mouse 돌아가기 keeps the old menu cursor; Esc recomputes it. The button sits at (578, 52) of a 665×540 render
+        // of the settings panel, lower right in the prompt bar.
+        panel.orderFrontRegardless()
+        let bounds = try #require(panel.contentView).bounds
+        let back = NSPoint(x: bounds.width * 578 / 665, y: bounds.height * 52 / 540)
+        for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+            panel.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: back, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        }
+        try await settle()
+        #expect(PopoverDestination.menuOrder.count == 7)
+        try await press(36) // The cursor stays on 계정, the last of the 7 entries.
+        #expect(PopoverDestination.menuOrder.firstIndex(of: .account) == 6)
     }
 
     /// Spec 2026-12-03-encounter-waiting-theme: settings reach the waiting-screen options by arrow keys, choosing 기존
@@ -545,7 +655,7 @@ struct GymBattlePresentationTests {
         #expect(UserDefaults.standard.string(forKey: EncounterWaitingTheme.storageKey) == EncounterWaitingTheme.classic.rawValue)
         #expect(store.themeChoices.count == 1 && store.themeChoices.first?.0 == .classic && store.themeChoices.first?.1 == .field)
 
-        try await press(19, command: "2", wait: 1) // 야생 출현 asks with the 0.3.2 YES/NO panel.
+        try await press(19, command: "2", wait: 1) // 배틀 asks with the 0.3.2 YES/NO panel.
         #expect(panel.frame.height == menu && store.startedBattles == 0)
         try await press(36, wait: 1) // 예
         #expect(store.startedBattles == 1)
@@ -587,7 +697,7 @@ struct GymBattlePresentationTests {
             try await settle(wait)
         }
         let down: UInt16 = 125, enter: UInt16 = 36
-        try await press(19, command: "2", wait: 1) // 야생 출현: the wild Pokémon is asked about on the menu-sized screen.
+        try await press(19, command: "2", wait: 1) // 배틀: the wild Pokémon is asked about on the menu-sized screen.
         #expect(panel.frame.height == menu && store.startedBattles == 0)
         try await press(enter, wait: 0.3) // 배틀하기: HGSS's grass transition covers the field first (51 frames)...
         #expect(panel.frame.height == menu && store.startedBattles == 0)

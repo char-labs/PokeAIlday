@@ -5,6 +5,12 @@ import PetDomain
 /// `prepare` runs before the save so milestone IDs are stored with it; the caller records the
 /// returned events only after that save succeeds.
 enum AnalyticsTransition {
+    /// `wild`, `gym` (Gym Leaders, Green and Red) or `trainer` (encounter-gauge trainers, spec 2026-12-04-local-trainer-battles).
+    static func battleKind(_ battle: BattleState) -> String {
+        guard let gym = battle.gym else { return "wild" }
+        return LocalTrainerClass.with(gymID: gym.gymId) == nil ? "gym" : "trainer"
+    }
+
     /// Commands that represent a deliberate user action (spec: "의미 있는 행동", 2026-11-11 decision).
     private static let actionKinds: [String: String] = [
         "startBattle": "battle", "strike": "battle", "capture": "battle", "runAway": "battle", "switchGym": "battle",
@@ -135,7 +141,7 @@ enum AnalyticsTransition {
             }
         }
         if previous.battle == nil, let battle = next.battle {
-            var properties: [String: AnalyticsEvent.Value] = ["battleKind": .string(battle.gym == nil ? "wild" : "gym")]
+            var properties: [String: AnalyticsEvent.Value] = ["battleKind": .string(battleKind(battle))]
             if let id = previous.pendingEncounter?.analyticsID { properties["encounterId"] = .string(id.uuidString) }
             events.append(AnalyticsEvent(name: "battle_started", properties: properties))
         }
@@ -144,7 +150,7 @@ enum AnalyticsTransition {
             let captured = next.pokemon.contains { $0.id == wildID } || next.pendingCapturedPokemon?.id == wildID
             let result = outcome(command: command, steps: steps, capturedWildID: captured)
             events.append(AnalyticsEvent(name: "battle_resolved", properties: [
-                "battleKind": .string(battle.gym == nil ? "wild" : "gym"), "outcome": .string(result),
+                "battleKind": .string(battleKind(battle)), "outcome": .string(result),
             ]))
             if captured { events.append(AnalyticsEvent(name: "capture_completed")) }
             if captured, battle.wild.isShiny { events.append(shinyEvent("shiny_capture_completed", battle.wild, encounterID: nil)) }

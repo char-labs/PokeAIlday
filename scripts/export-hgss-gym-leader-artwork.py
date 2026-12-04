@@ -11,8 +11,12 @@
 
 - Link battle opponents (spec 2026-11-28-local-network-battle): the protagonists' front pictures, trainer classes 0
   (PKMN TRAINER Ethan) and 1 (Lyra), members 0..4 and 5..9, stored as leaders `link-trainer-male` / `-female`.
+- Gauge trainers (spec 2026-12-04-local-trainer-battles): each class in `local-trainers-v1.json`, members class × 5,
+  stored as leaders `trainer-<id>`.
+- Trainer encounter transitions (`ov119_0225F37C` by day, `ov119_0225F020` at night, from NARC 0x6D = a/1/0/9 opened by
+  `ov01_021EFB38`): palette 0 with tiles, cells, anim 4, 6, 5 (day ball) and 7, 9, 8 (night ball and its halves).
 
-`--verify` checks offline that every manifest PNG matches its recorded SHA-256 and that the link trainers exist.
+`--verify` checks offline that every manifest PNG matches its recorded SHA-256 and that the link and gauge trainers exist.
 
 This game's fifth and eighth leaders are Koga and Giovanni; HGSS has no cut-in mugshot for them, so the app crops
 their front picture instead (product decision 2026-11-23). Their banners are those of Janine's and Blue's slots.
@@ -40,6 +44,8 @@ LEADERS = {
     'green': (110, 7, True), 'red': (109, None, False),
 }
 LINK_TRAINERS = {'link-trainer-male': 0, 'link-trainer-female': 1}
+GAUGE_TRAINERS = {f'trainer-{c["id"]}': c['trainerClass'] for c in json.loads(
+    (ROOT / 'apps/macos/Projects/Domains/Pet/Domain/Resources/local-trainers-v1.json').read_text())['classes']}
 
 
 def fetch(path, name):
@@ -128,7 +134,7 @@ def main():
         elif slot is not None:
             entry['mugshot'] = synthesized_mugshot(gym, entry['front']['cells'][0], files)
         leaders[gym] = entry
-    for name, trainer_class in LINK_TRAINERS.items():
+    for name, trainer_class in (LINK_TRAINERS | GAUGE_TRAINERS).items():
         base = trainer_class * 5
         leaders[name] = dict(trainerClass=trainer_class, resourceIDs=list(range(base, base + 5)), bannerSlot=None,
                              front=sprite(front, base + 1, base, base + 2, base + 3, name, files))
@@ -137,7 +143,10 @@ def main():
     text_palette = HELPER['palette'](cut[0x10])
     party_gauge = sprite(gauge, 110, 340, 341, 342, 'party-gauge', files)
     red_transition = sprite(cut, 1, 10, 12, 11, 'red-transition', files)
-    manifest = dict(redTransition=red_transition, sourceCommit=PIN, sources={
+    trainer_day = sprite(cut, 0, 4, 6, 5, 'trainer-transition-day', files)
+    trainer_night = sprite(cut, 0, 7, 9, 8, 'trainer-transition-night', files)
+    manifest = dict(redTransition=red_transition, trainerDayTransition=trainer_day, trainerNightTransition=trainer_night,
+        sourceCommit=PIN, sources={
         'files/a/0/5/8': hashlib.sha256(front_raw).hexdigest(), 'files/a/1/0/9': hashlib.sha256(cut_raw).hexdigest(),
         'files/a/0/0/8': hashlib.sha256(gauge_raw).hexdigest()},
         leaders=leaders, banners=banners, vs=vs, partyGauge=party_gauge,
@@ -149,10 +158,11 @@ def main():
 
 def verify():
     manifest = json.loads((OUT / 'gym-leader-artwork-manifest.json').read_text())
-    missing = [name for name in LINK_TRAINERS if name not in manifest['leaders']]
+    missing = [name for name in LINK_TRAINERS | GAUGE_TRAINERS if name not in manifest['leaders']]
     changed = [name for name, digest in manifest['files'].items()
                if not (OUT / f'{name}.png').exists() or hashlib.sha256((OUT / f'{name}.png').read_bytes()).hexdigest() != digest]
     assert manifest['sourceCommit'] == PIN, manifest['sourceCommit']
+    assert 'trainerDayTransition' in manifest and 'trainerNightTransition' in manifest
     assert not missing and not changed, f'missing {missing}, changed {changed}'
     print(f'Verified {len(manifest["files"])} gym leader images')
 

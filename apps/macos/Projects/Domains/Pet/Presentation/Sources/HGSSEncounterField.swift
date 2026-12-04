@@ -19,6 +19,8 @@ struct HGSSEncounterQuestion {
     /// 0 배틀하기, 1 나중에.
     let cursor: Int
     let canBattle: Bool
+    /// A gauge trainer's class name; nil for a wild Pokémon.
+    var trainerName: String? = nil
     let onBattle: () -> Void
     let onLater: () -> Void
 }
@@ -37,7 +39,9 @@ struct HGSSEncounterField: View {
     var frozenTime: Double? = nil
     /// Tests fix the hour of day (`WildWaitSky`); live screens read the clock.
     var hour: Double? = nil
-    /// 배틀하기's HGSS wild-battle transition over the whole screen.
+    /// The next encounter is a trainer: the caption says so.
+    var isTrainerNext = false
+    /// 배틀하기's HGSS wild- or trainer-battle transition over the whole screen.
     var transition: HGSSWildEncounterTransition.Frame? = nil
 
     static let size = CGSize(width: 512, height: 384)
@@ -48,7 +52,7 @@ struct HGSSEncounterField: View {
         VStack(spacing: 0) {
             ZStack(alignment: .bottomTrailing) {
                 WildWaitScene(lead: lead, progress: question == nil ? encounterProgress : 1, isWorking: isWorking,
-                              wild: question?.wild, frozenTime: frozenTime, hour: hour)
+                              wild: question?.wild, isTrainerNext: isTrainerNext, frozenTime: frozenTime, hour: hour)
                 if question == nil {
                     Button(action: party.onBack) {
                         Text(L10n.t("돌아가기")).font(HGSS.font(12, bold: true)).foregroundStyle(WildWaitPalette.ink)
@@ -65,7 +69,7 @@ struct HGSSEncounterField: View {
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .background(WildWaitPalette.tray)
-        .overlay { if let transition { HGSSWildEncounterTransitionView(frame: transition) } }
+        .modifier(HGSSEncounterTransitionEffect(frame: transition))
         .environment(\.colorScheme, .light)
     }
 }
@@ -95,6 +99,7 @@ struct WildWaitScene: View {
     let progress: Double
     let isWorking: Bool
     var wild: GamePokemon? = nil
+    var isTrainerNext = false
     var frozenTime: Double? = nil
     /// Fixed hour of day for renders; frozen renders without one draw noon.
     var hour: Double? = nil
@@ -368,7 +373,8 @@ struct WildWaitScene: View {
 
     private var caption: String {
         progress <= 0 ? L10n.t("작업을 시작하면 풀숲이 움직여요")
-            : progress < 0.75 ? L10n.t("풀숲에서 무언가 다가오고 있어요") : L10n.t("곧 야생 포켓몬이 나와요!")
+            : progress < 0.75 ? L10n.t("풀숲에서 무언가 다가오고 있어요")
+            : isTrainerNext ? L10n.t("곧 트레이너가 승부를 걸어와요!") : L10n.t("곧 야생 포켓몬이 나와요!")
     }
 }
 
@@ -505,7 +511,7 @@ private struct WildWaitQuestionBox: View {
             // The species, level and shininess stay hidden until the battle entrance.
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(L10n.t("풀숲에서 야생 포켓몬이 나타났어요!")).font(HGSS.font(16, bold: true))
+                    Text(question.trainerName.map { L10n.t("{name|이/가} 승부를 걸어왔어요!", ["name": $0]) } ?? L10n.t("풀숲에서 야생 포켓몬이 나타났어요!")).font(HGSS.font(16, bold: true))
                     Text(question.canBattle ? L10n.t("지금 배틀할까요?") : L10n.t("대표 포켓몬이 기절해서 배틀할 수 없어요"))
                         .font(HGSS.font(12)).foregroundStyle(WildWaitPalette.dim)
                 }

@@ -14,6 +14,9 @@ struct HGSSGymLeaderArtwork: Decodable {
     let banners: [Banner]
     let vs: Sprite
     let redTransition: Sprite?
+    /// The trainer encounter transitions' Poké Balls (`HGSSTrainerEncounterTransition`).
+    let trainerDayTransition: Sprite?
+    let trainerNightTransition: Sprite?
     let partyGauge: Sprite
 
     @MainActor private static var cache: [URL: HGSSGymLeaderArtwork] = [:]
@@ -57,12 +60,16 @@ struct HGSSArtworkCell: View {
     let y: CGFloat
     let bundle: Bundle
     var scale: CGFloat = 1
+    /// Clockwise, around the same point as `scale`.
+    var rotation: Angle = .zero
 
     var body: some View {
         if let image = HGSSGymLeaderArtwork.image(cell.image, bundle: bundle) {
+            let anchor = UnitPoint(x: -cell.originX / cell.width, y: -cell.originY / cell.height)
             Image(nsImage: image).resizable().interpolation(.none)
                 .frame(width: cell.width * 2, height: cell.height * 2)
-                .scaleEffect(scale, anchor: UnitPoint(x: -cell.originX / cell.width, y: -cell.originY / cell.height))
+                .scaleEffect(scale, anchor: anchor)
+                .rotationEffect(rotation, anchor: anchor)
                 .position(x: (x + cell.originX + cell.width / 2) * 2, y: (y + cell.originY + cell.height / 2) * 2)
         }
     }

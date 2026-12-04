@@ -114,7 +114,7 @@ extension PetView {
         }
         else if !usesFieldTheme, let offer = localEncounterOffer {
             HGSSEncounterWaitingPanel(encounterProgress: 1, offer: .init(canBattle: (store.game.active?.hp ?? 0) > 0,
-                onYes: {
+                trainerName: offer.trainer?.trainerClass?.name, onYes: {
                     Task { @MainActor in
                         guard localEncounterOffer?.pokemon.id == offer.pokemon.id, !store.gameCommandInFlight else { return }
                         battleMenu = "main"
@@ -245,12 +245,12 @@ extension PetView {
         let members = waitingPartyMembers
         return HGSSEncounterField(lead: store.game.active, encounterProgress: store.encounterDisplayProgress, isWorking: store.isAgentActive,
             question: askedEncounter.map { offer in HGSSEncounterQuestion(wild: offer.pokemon, cursor: encounterAnswerCursor,
-                canBattle: (store.game.active?.hp ?? 0) > 0,
+                canBattle: (store.game.active?.hp ?? 0) > 0, trainerName: offer.trainer?.trainerClass?.name,
                 onBattle: { acceptEncounter(offer.pokemon.id) }, onLater: { guard encounterTransitionFrame == nil else { return }; encounterAnswerCursor = 0; openMainMenu() }) },
             party: HGSSEncounterParty(members: members, maximum: store.rosterMaximumPokemonCount, activeID: store.game.activeID,
                 cursor: waitingPartySlot, icon: menuIcon,
                 onSelect: openWaitingPartyMenu, onBack: openMainMenu),
-            transition: encounterTransitionFrame)
+            isTrainerNext: store.game.isLocalTrainerNext, transition: encounterTransitionFrame)
     }
 
     /// 싸운다 on a wild encounter: the battle starts against the Pokémon already on screen.
@@ -296,17 +296,21 @@ extension PetView {
         guard (store.game.active?.hp ?? 0) > 0, !store.gameCommandInFlight, encounterTransitionFrame == nil else { return }
         encounterAnswerCursor = 0
         // Reduce Motion skips the flashing transition.
-        let transition = reduceMotion ? nil : HGSSWildEncounterTransition(night: HGSSWildEncounterTransition.isNight(
-            hour: Calendar.current.component(.hour, from: Date())))
+        let night = HGSSWildEncounterTransition.isNight(hour: Calendar.current.component(.hour, from: Date()))
+        // Trainers have their own Poké Ball transition (spec 2026-12-04-local-trainer-battles).
+        let isTrainer = localEncounterOffer?.trainer != nil
+        let last = isTrainer ? HGSSTrainerEncounterTransition.totalFrames : HGSSWildEncounterTransition.totalFrames
+        let transition: ((Int) -> HGSSWildEncounterTransition.Frame)? = reduceMotion ? nil
+            : isTrainer ? HGSSTrainerEncounterTransition(night: night).frame(at:) : HGSSWildEncounterTransition(night: night).frame(at:)
         // Set at once so a second 배틀하기 before the first frame is ignored.
-        encounterTransitionFrame = transition?.frame(at: 0)
+        encounterTransitionFrame = transition?(0)
         Task { @MainActor in
             if let transition {
                 let clock = ContinuousClock(), start = clock.now
-                for tick in 0...HGSSWildEncounterTransition.totalFrames {
-                    if FramePacing.passed(tick, last: HGSSWildEncounterTransition.totalFrames, clock: clock, start: start,
+                for tick in 0...last {
+                    if FramePacing.passed(tick, last: last, clock: clock, start: start,
                                           nanoseconds: HGSSWildEncounterTransition.frameNanoseconds) { continue }
-                    encounterTransitionFrame = transition.frame(at: tick)
+                    encounterTransitionFrame = transition(tick)
                     try? await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * HGSSWildEncounterTransition.frameNanoseconds)))
                 }
             }
@@ -396,7 +400,7 @@ extension PetView {
             canSwitch: linkBattle == nil || LinkBattlePresentation.canSwitch(battleGame),
             runDisabledReason: L10n.t("지금은 도망칠 수 없습니다."),
             // A nearby battle keeps the original RUN, which asks to forfeit.
-            runTitle: isGymBattle && linkBattle == nil ? L10n.t("포기") : L10n.t("도망"),
+            runTitle: isGymBattle && linkBattle == nil && !isGaugeTrainerBattle ? L10n.t("포기") : L10n.t("도망"),
             partyHelp: (isGymBattle || store.online == nil) ? L10n.t("포켓몬을 교대합니다. 자발 교대는 상대 턴을 소비합니다.") : L10n.t("포켓몬 정보를 확인합니다."),
             unavailableMoveReason: store.online == nil ? L10n.t("지금은 이 기술을 사용할 수 없습니다.") : isGymBattle ? L10n.t("이 기술은 현재 관장전에서 사용할 수 없습니다.") : nil,
             message: battleControlsMessage,
@@ -414,6 +418,8 @@ extension PetView {
     }
 
     var isGymBattle: Bool { battleSteps.first?.gymID != nil || battleGame.battle?.gym != nil || store.online?.battlePresentation?.gymId != nil }
+    /// A trainer from the encounter gauge: 도망 stays and answers that there is no running (spec 2026-12-04-local-trainer-battles).
+    var isGaugeTrainerBattle: Bool { LocalTrainerClass.with(gymID: battleGame.battle?.gym?.gymId ?? battleSteps.first?.gymID ?? "") != nil }
 
     /// HGSS lets every Pokémon be chosen; the select-Pokémon screen refuses fainted or active ones on Shift.
     @ViewBuilder private var gymPartyPicker: some View {
@@ -437,7 +443,7 @@ extension PetView {
         } else {
             HGSSGymPartyPicker(pokemon: members, activeID: battleGame.activeID,
                 selectedIndex: battleCursor, forced: forced,
-                busy: store.gameCommandInFlight, menuIcon: menuIcon, isGym: isGymBattle && linkBattle == nil,
+                busy: store.gameCommandInFlight, menuIcon: menuIcon, isGym: isGymBattle && linkBattle == nil && !isGaugeTrainerBattle,
                 beforeBattle: localEncounterOffer != nil,
                 onSwitch: { id in battleCursor = members.firstIndex { $0.id == id } ?? 0; battleSelectedPokemonID = id },
                 onCancel: closeBattleParty,
@@ -450,7 +456,7 @@ extension PetView {
     /// Gym battles ask before forfeiting; wild battles try to run, as does a wild Pokémon not yet fought (it leaves).
     func exitBattle() {
         if linkBattle != nil { sendLinkCommand(.run) }
-        else if isGymBattle { confirmationCursor = 0; gameConfirmation = .forfeit } else { runFromWildBattle() }
+        else if isGymBattle && !isGaugeTrainerBattle { confirmationCursor = 0; gameConfirmation = .forfeit } else { runFromWildBattle() }
     }
 
     private var battleInventory: some View {

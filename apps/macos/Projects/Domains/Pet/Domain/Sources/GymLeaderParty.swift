@@ -12,6 +12,24 @@ public struct GymLeaderParty: Equatable, Sendable {
     public let city: String
     public let members: [Member]
 
+    /// The last four supported level-up moves up to `pet`'s level, keeping at least one attack.
+    static func levelUpMoves(for pet: GamePokemon) -> [GameMove] {
+        let level = pet.progression.profile.level
+        guard let dex = pet.serverStats?.dexNumber,
+              let learnset = LocalMoveCatalog.data.species.first(where: { $0.dexNumber == dex })?.learnset else { return [] }
+        var eligible: [GameMove] = []
+        for id in learnset.filter({ $0.level <= level }).map(\.moveId) {
+            if var move = LocalMoveCatalog.data.moves.first(where: { $0.moveId == id }), LocalCombat.executable(move), !eligible.contains(where: { $0.moveId == id }) {
+                move.applyLocalSupport(); eligible.append(move)
+            }
+        }
+        var moves = Array(eligible.suffix(4))
+        if !moves.contains(where: { $0.damageClass != "status" }), let attack = eligible.last(where: { $0.damageClass != "status" }) {
+            moves = Array(moves.suffix(3)) + [attack]
+        }
+        return moves
+    }
+
     public static func party(for badge: GymBadge) -> GymLeaderParty {
         switch badge {
         case .boulder: .init(badge: badge, city: L10n.t("회색시티"), members: [.init("Geodude", 12), .init("Onix", 14)])

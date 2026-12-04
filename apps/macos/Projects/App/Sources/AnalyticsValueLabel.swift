@@ -32,7 +32,7 @@ enum AnalyticsValueLabel {
             "mostly_desktop": "데스크톱 위주", "desktop_only": "데스크톱만", "unknown": "알 수 없음",
         ],
         "kind": ["levelUp": "레벨업", "moveLearning": "기술 습득", "evolution": "진화"],
-        "battleKind": ["wild": "야생", "gym": "관장전"],
+        "battleKind": ["wild": "야생", "gym": "관장전", "trainer": "트레이너전"],
         "outcome": ["won": "승리", "lost": "패배", "captured": "포획", "fled": "도주", "forfeited": "기권"],
         "actionKind": ["battle": "전투", "manage": "관리", "gym": "관장", "panel": "패널 열기"],
         "command": commands,

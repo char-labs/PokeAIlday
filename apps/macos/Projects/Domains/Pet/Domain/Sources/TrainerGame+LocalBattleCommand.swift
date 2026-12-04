@@ -1,6 +1,9 @@
 import Foundation
 
 extension TrainerGame {
+    /// HGSS msg_0197_00793. The Korean wording is not checked against a Korean ROM.
+    public static var noRunningFromTrainerMessage: String { L10n.t("안 돼! 승부 도중에 상대에게 등을 보일 수는 없어!") }
+
     private mutating func beginTrainerBattle(id: String, name: String, opponents: [GamePokemon], seed: UInt64,
                                              random: LocalBattleRandom, weather: BattleWeatherState? = nil,
                                              rulesVersion: String = "kanto-gym-v1", link: LinkBattleContext? = nil, log: String? = nil,
@@ -51,6 +54,13 @@ extension TrainerGame {
         switch command {
         case .startBattle:
             guard active?.hp ?? 0 > 0, battle == nil else { return }
+            if let encounter = pendingEncounter, let pending = encounter.trainer, let trainer = pending.trainerClass {
+                beginTrainerBattle(id: trainer.gymID, name: trainer.name, opponents: [encounter.pokemon] + pending.remainingOpponents,
+                                   seed: seed, random: LocalBattleRandom(state: seed), rulesVersion: LocalTrainerClass.rulesVersion,
+                                   onStep: onStep)
+                if battle != nil { pendingEncounter = nil }
+                return
+            }
             startBattle()
             battle?.localRandomState = seed
             battle?.rulesVersion = "local-battle-v1"
@@ -71,18 +81,7 @@ extension TrainerGame {
             let opponents = GymLeaderParty.party(for: badge).members.map { member in
                 var pet = GamePokemon(species: member.species, level: member.level)
                 pet.refreshLocalStats(random: &random, initialIVs: Array(repeating: 15, count: 6), initialNature: "hardy")
-                let dex = pet.serverStats!.dexNumber
-                let learned = LocalMoveCatalog.data.species.first { $0.dexNumber == dex }!.learnset.filter { $0.level <= member.level }.map(\.moveId)
-                var eligible: [GameMove] = []
-                for id in learned {
-                    if var move = LocalMoveCatalog.data.moves.first(where: { $0.moveId == id }), LocalCombat.executable(move), !eligible.contains(where: { $0.moveId == id }) {
-                        move.applyLocalSupport(); eligible.append(move)
-                    }
-                }
-                pet.moves = Array(eligible.suffix(4))
-                if !pet.moves.contains(where: { $0.damageClass != "status" }), let attack = eligible.last(where: { $0.damageClass != "status" }) {
-                    pet.moves = Array(pet.moves.suffix(3)) + [attack]
-                }
+                pet.moves = GymLeaderParty.levelUpMoves(for: pet)
                 return pet
             }
             beginTrainerBattle(id: badge.rawValue, name: badge.leaderName, opponents: opponents, seed: seed, random: random, onStep: onStep)
@@ -157,7 +156,10 @@ extension TrainerGame {
             }
             battle = current; finishLocalTurn(now: now, onStep: onStep)
         case .forfeitGym, .runAway:
-            if battle?.gym != nil && command == .runAway { message = L10n.t("관장전에서는 도망칠 수 없습니다."); return }
+            // msg_0197_00793 for every trainer battle, and for a gauge trainer who is still waiting to battle.
+            if command == .runAway, battle?.gym != nil || battle == nil && pendingEncounter?.trainer != nil {
+                message = Self.noRunningFromTrainerMessage; return
+            }
             if command == .runAway, active?.ability?.identifier != "run-away", battle?.playerConditions?["ingrain"] != nil || battle?.playerConditions?["trap"] != nil || battle?.playerConditions?["mean-look"] != nil {
                 message = L10n.t("지금은 도망칠 수 없습니다."); return
             }
