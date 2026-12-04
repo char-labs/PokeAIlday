@@ -467,7 +467,8 @@ struct FloatingPetPanelTests {
         panel.allowsWalking = true
         let now = ProcessInfo.processInfo.systemUptime
         for step in 1...200 { panel.stepWalking(now: now + Double(step) / 30) } // Lands on the floor: no Dock yet.
-        #expect(panel.frame.minY <= screen.visibleFrame.minY + 2) // On the floor.
+        // On the floor: the walking gap (2 pt on a 1x display) plus the walking bob (up to 1.8 pt), not 200 pt up.
+        #expect(panel.frame.minY <= screen.visibleFrame.minY + 2 / screen.backingScaleFactor + 2)
         let shelf = CGRect(x: screen.frame.midX - 300, y: screen.frame.minY, width: 600, height: 60)
         dock = shelf // The Dock appears at the bottom, around the pet.
         for step in 201...215 { panel.stepWalking(now: now + Double(step) / 30) }
