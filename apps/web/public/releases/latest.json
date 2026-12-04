@@ -6,8 +6,8 @@
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "라운지가 열렸어요. 회복·PC·상점·통신을 한 곳에서 이용하고, 설정에서 끌 수 있어요.",
-    "en": "The Lounge is open: heal, use the PC, shop and Link in one place. You can turn it off in Settings."
+    "ko": "라운지가 열렸어요. 회복·PC·상점·통신을 한 곳에서 이용하고, 설정에서 끌 수 있어요. 업데이트해도 지금까지의 모험은 그대로 이어져요.",
+    "en": "The Lounge is open: heal, use the PC, shop and Link in one place. You can turn it off in Settings. Updating keeps your adventure as it is."
   },
   "artifact": {
     "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.4/pokeAIlday.dmg",

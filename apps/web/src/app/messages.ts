@@ -78,7 +78,7 @@ const ko = {
   downloadTitle: "곧 첫 동료를 만나요",
   downloadBody: "Mac 설치 파일을 준비 중이에요.",
   downloadNews:
-    "응용 프로그램 폴더에 설치한 PokeAIlday에서 업데이트를 확인할 수 있어요. 앱 안에서 업데이트할 수 없는 버전은 앱을 종료한 뒤 새 DMG의 앱으로 교체하면 돼요. 모험 데이터는 유지돼요.",
+    "응용 프로그램 폴더에 설치한 PokeAIlday에서 업데이트를 확인할 수 있어요. v0.1.7 이하처럼 앱 안에서 업데이트 알림이 오지 않는 버전은 앱을 종료한 뒤 새 DMG의 앱으로 교체하면 돼요. 모험 데이터는 유지돼요.",
   downloadAlreadyInstalled:
     "이전 DMG나 사본에서 다른 PokeAIlday가 이미 있다고 나오면, 그 사본을 종료하고 Finder의 응용 프로그램 폴더에서 PokeAIlday를 열어 주세요.",
   downloadStatus: "공개 다운로드 준비 중",
@@ -225,7 +225,7 @@ const en: SiteCopy = {
   downloadTitle: "Your first Pokémon is on its way",
   downloadBody: "We’re getting the Mac installer ready.",
   downloadNews:
-    "Check for updates from the PokeAIlday app in Applications. If your version can’t update in the app, quit and replace it with the app from the new DMG. Your adventure data stays on your Mac.",
+    "Check for updates from the PokeAIlday app in Applications. If your version doesn’t show update notices, such as v0.1.7 or earlier, quit and replace it with the app from the new DMG. Your adventure data stays on your Mac.",
   downloadAlreadyInstalled:
     "If an older DMG or copy says another PokeAIlday is already installed, quit that copy and open PokeAIlday from the Applications folder in Finder.",
   downloadStatus: "Public download coming soon",
