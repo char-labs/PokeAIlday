@@ -130,6 +130,51 @@ struct RecoveryItemConfirmationTests {
         #expect(uses == (replaced ? 0 : 1))
     }
 
+    /// BattlePartyTask_UseRestorationItem: in battle the card's HP rises one a frame under the result line, and the
+    /// item is used only on the next input (spec 2026-12-04-battle-party-hp-restore).
+    @Test func battlePotionFillsTheCardBeforeTheNextInputUsesIt() async throws {
+        var pet = try HGSSBattleFixture.pokemon("Gyarados", level: 33, moves: ["Bite"])
+        pet.hp = pet.maxHP - 20
+        let store = try FakeRecoveryStore(party: [pet], item: .potion,
+            battle: HGSSBattleFixture.pokemon("Rattata", level: 5, moves: ["Tackle"]))
+        var uses = 0
+        let bundle = Bundle(for: RecoveryConfirmationResources.self)
+        let view = RecoveryItemPanel(store: store, item: .potion, selectedPokemonID: .constant(pet.id),
+            sprite: { _ in Color.clear }, onBack: {}, onUse: { id, slot in
+                #expect(id == pet.id && slot == nil)
+                uses += 1
+            }, pending: .init(id: pet.id))
+            .frame(width: 512, height: 384).background(HGSS.aqua).environment(\.hgssAssetBundle, bundle)
+        let host = NSHostingView(rootView: view)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        func enter() throws {
+            let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "",
+                charactersIgnoringModifiers: "", isARepeat: false, keyCode: 36))
+            #expect(GameKeyboardRouter.shared.route(key, in: window))
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        try enter() // YES
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(uses == 0)
+        try enter() // Ignored while the HP is still rising.
+        try await Task.sleep(for: .milliseconds(600)) // 20 HP at one a frame.
+        #expect(uses == 0)
+        host.layoutSubtreeIfNeeded()
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
+        let directory = AuditOutput.directory(root: root)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try #require(bitmap.representation(using: .png, properties: [:])).write(to: directory.appendingPathComponent("recovery-item-battle-hp.png"))
+        try enter() // Dismiss the result line.
+        #expect(uses == 1)
+    }
+
     /// QA 2026-11-26: clicking a usable move right after "It won't have any effect." opened YES/NO
     /// while the prompt bar still showed the no-effect line instead of the question.
     @Test func confirmationReplacesTheNoEffectLine() throws {
@@ -192,9 +237,14 @@ final class FakeRecoveryStore: TokenUsageViewState {
     var game: TrainerGame
     let recoveryOptions: RecoveryItemOptions?
     var recoveryMessage: String?
-    init(party: [GamePokemon], item: InventoryItem, moves: [RecoveryMoveOption] = [], encounter: GamePokemon? = nil) throws {
+    init(party: [GamePokemon], item: InventoryItem, moves: [RecoveryMoveOption] = [], encounter: GamePokemon? = nil,
+         battle opponent: GamePokemon? = nil) throws {
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(TrainerGame())) as? [String: Any])
         json["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(party))
+        json["inventory"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(Inventory(stacks: [item: 1])))
+        if let opponent {
+            json["battle"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(BattleState(wild: opponent, log: "")))
+        }
         if let encounter {
             json["pendingEncounter"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(WildEncounter(pokemon: encounter, createdAt: Date(timeIntervalSince1970: 1_000))))
         }

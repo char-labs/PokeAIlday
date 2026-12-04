@@ -263,8 +263,31 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
 
     private func apply(_ id: UUID, _ slot: Int?) {
         guard !animating, canUse(id, slot) else { return }
+        if store.game.battle != nil, item.ppRestoreAmount == nil { Task { await restoreInBattle(id) }; return }
         usedInField = store.game.battle == nil
         onUse(id, slot)
+    }
+
+    /// `BattlePartyTask_UseRestorationItem`: the result line, the card's HP rising one a frame, then the next input
+    /// uses the item. Like PP items, nothing is saved until that input.
+    @MainActor private func restoreInBattle(_ id: UUID) async {
+        guard !animating, let effect = store.game.battlePartyItemEffect(item, on: id),
+              let index = displayed.firstIndex(where: { $0.id == id }) else { cancelStaleTarget(); return }
+        animating = true
+        defer { animating = false }
+        message = effect.message
+        displayed[index].status = effect.pokemon.status
+        while displayed[index].hp < effect.pokemon.hp {
+            do { try await Task.sleep(for: .seconds(1.0 / 60)) } catch { return }
+            guard store.game.pokemon.contains(where: { $0.id == id }), displayed.indices.contains(index),
+                  displayed[index].id == id else { cancelStaleTarget(); return }
+            displayed[index].hp += 1
+        }
+        onNextInput = {
+            onNextInput = nil
+            guard store.game.pokemon.contains(where: { $0.id == id }) else { cancelStaleTarget(); return }
+            onUse(id, nil)
+        }
     }
 
     @MainActor private func updateDisplay() async {

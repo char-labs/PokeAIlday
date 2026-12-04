@@ -129,6 +129,21 @@ extension TrainerGame {
         return false
     }
 
+    /// What a battle bag item would do on the battle party screen, without saving: the Pokémon afterwards and the
+    /// line `BattlePartyText_PrintUseItemEffect` prints (revival, then HP restored, then the cure), or nil if it
+    /// has no effect. Lines shared with the field party menu reuse its text.
+    public func battlePartyItemEffect(_ item: InventoryItem, on id: UUID) -> (pokemon: GamePokemon, message: String)? {
+        var preview = self
+        guard let index = preview.pokemon.firstIndex(where: { $0.id == id }) else { return nil }
+        let before = preview.pokemon[index]
+        guard preview.applyRecoveryItem(item, to: index, moveSlot: nil) else { return nil }
+        let after = preview.pokemon[index]
+        // BattleParty_Text_ItemRevivedPokemon; the Korean ROM line was not available.
+        let message = before.hp == 0 ? L10n.t("{pokemon|은/는} 기절에서 회복했다!", ["pokemon": PokemonDisplayName.name(of: after)])
+            : Self.fieldUseMessage(item, before: before, after: after)
+        return (after, message)
+    }
+
     /// HGSS party menu result lines (`PartyMenu_GetItemUseMessage` and `PartyMenu_ItemUseFunc_HPRestore`,
     /// msg_0300 65–72 and 92). English is the original text; the Korean ROM text was not available.
     static func fieldUseMessage(_ item: InventoryItem, before: GamePokemon, after: GamePokemon) -> String {

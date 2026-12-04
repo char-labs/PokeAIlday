@@ -6,6 +6,7 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [배틀 파티 화면의 HP 회복 연출](2026-12-04-battle-party-hp-restore.md) — Implemented; 실제 앱 확인 완료 — 배틀 중 회복 도구는 배틀 파티 화면에서 원작 결과 문구와 함께 카드 HP가 한 프레임에 1씩 오르고, 입력 뒤 쓰고 배틀로 돌아간다.
 - [선택 업데이트 "나중에"를 빌드마다 한 번만](2026-12-04-update-later-once-per-build.md) — Implementing — 나중에 누른 빌드는 재실행해도 다시 띄우지 않고, 더 새 빌드에서 한 번 다시 보인다.
 - [실행 중인 Claude·Codex의 기록 폴더를 찾아 추적한다](2026-12-02-agent-home-discovery.md) — Implemented; 실제 앱 확인(실제 alias·Orca Codex·재시작 뒤 기억한 폴더) 완료 — alias·Orca 계정/프로필·cmux 프로필로 바꾼 `CODEX_HOME`·`CLAUDE_CONFIG_DIR`을 실행 중인 프로세스에서 찾아 읽고, hardlink 미러를 한 번만 센다.
 - [게임 대화창 공통화](2026-12-01-dialogue-system.md) — 시설·NPC·배틀과 전용 그림 창의 대사 배치.

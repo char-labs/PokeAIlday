@@ -446,6 +446,7 @@
  "{pokemon}, 정면 이미지 없음": "{pokemon}, no front image",
  "{pokemon}에게 {item|을/를} 사용했다!": "Used the {item} on {pokemon}!",
  "{pokemon|은/는} 기력을 회복했다.": "{pokemon} regained health.",
+ "{pokemon|은/는} 기절에서 회복했다!": "{pokemon} recovered from fainting!",
  "{pokemon}의 HP가 {amount} 회복되었다.": "{pokemon}’s HP was restored by {amount} point(s).",
  "{pokemon}의 독은 깨끗이 사라졌다.": "{pokemon} was cured of its poisoning.",
  "{pokemon}의 마비가 풀렸다.": "{pokemon} was cured of paralysis.",

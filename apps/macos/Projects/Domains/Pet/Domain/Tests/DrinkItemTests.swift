@@ -76,6 +76,26 @@ struct DrinkItemTests {
         }
     }
 
+    /// BattlePartyText_PrintUseItemEffect: revival first, then the HP restored, then the cure; nothing is saved.
+    @Test func theBattlePartyScreenPreviewsTheResultWithoutUsingTheItem() throws {
+        let game = try fixture(activeHP: 10, stock: [.potion: 1, .revive: 1], inBattle: true)
+        let id = try #require(game.active?.id)
+        let healed = try #require(game.battlePartyItemEffect(.potion, on: id))
+        #expect(healed.pokemon.hp == 30 && healed.message == L10n.t("{pokemon}의 HP가 {amount} 회복되었다.",
+            ["pokemon": PokemonDisplayName.name(of: healed.pokemon), "amount": "20"]))
+        #expect(game.active?.hp == 10 && game.inventory.quantity(of: .potion) == 1)
+        #expect(game.battlePartyItemEffect(.revive, on: id) == nil)
+
+        let fainted = try fixture(activeHP: 0, stock: [.revive: 1], inBattle: true)
+        let faintedID = try #require(fainted.active?.id)
+        let revived = try #require(fainted.battlePartyItemEffect(.revive, on: faintedID))
+        #expect(revived.pokemon.hp > 0 && revived.message == L10n.t("{pokemon|은/는} 기절에서 회복했다!",
+            ["pokemon": PokemonDisplayName.name(of: revived.pokemon)]))
+        L10n.with(.english) {
+            #expect(fainted.battlePartyItemEffect(.revive, on: faintedID)?.message.hasSuffix("recovered from fainting!") == true)
+        }
+    }
+
     @Test func namesAreTheOfficialKoreanAndHGSSEnglishOnes() {
         #expect(drinks.map(\.0.displayName) == ["맛있는물", "미네랄사이다", "후르츠밀크"])
         L10n.with(.english) {
