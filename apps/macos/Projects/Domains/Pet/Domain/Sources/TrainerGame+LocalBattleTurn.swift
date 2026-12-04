@@ -147,7 +147,7 @@ extension TrainerGame {
         func share(_ count: Int) -> Int {
             count == 0 ? 0 : BattleExperiencePolicy.share(defeatedDex: dex, level: battle.wild.progression.profile.level,
                 isTrainer: isTrainer, participants: count, captureHP: captured ? (battle.wild.hp, battle.wild.maxHP) : nil,
-                halved: !holders.isEmpty)
+                halved: !holders.isEmpty, trainerBonus: false)
         }
         let battlerShare = share(participants.count), holderShare = share(holders.count)
         let recipients = pokemon.indices.filter { participants.contains($0) || holders.contains($0) }
@@ -156,7 +156,9 @@ extension TrainerGame {
             for index in recipients { pokemon[index].gainEffort(yield) }
         }
         for index in recipients {
-            let amount = (participants.contains(index) ? battlerShare : 0) + (holders.contains(index) ? holderShare : 0)
+            var amount = (participants.contains(index) ? battlerShare : 0) + (holders.contains(index) ? holderShare : 0)
+            // HGSS adds both shares, then applies the trainer ×1.5 once (`battle_command.c:6050-6062`).
+            if isTrainer { amount = amount * 150 / 100 }
             guard amount > 0 else { continue }
             var initialRecipient = pokemon[index]
             initialRecipient.restoreTemporaryBattleForm()
