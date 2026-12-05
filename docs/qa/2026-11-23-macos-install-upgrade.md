@@ -258,3 +258,20 @@ Finder에서 배경 파일을 별도 아이콘으로 표시해 가로 스크롤�
 ### 격리 홈이 나누지 못하는 설정
 
 `CFFIXED_USER_HOME`은 세이브 폴더만 나누고 `UserDefaults`는 나누지 않는다. 격리 앱의 설정 값은 실제 `~/Library/Preferences/com.pokeailday.macos.plist`에 쓰이고, 격리 홈의 `Library/Preferences`는 비어 있었다. 게시 전 0.3.3 → 0.3.4 확인에서 "새로워진 점"의 **확인**을 누르자 실제 설정의 `app-version-notice-last-seen-v1`이 `0.3.4`가 됐고, 그 뒤 버전별 확인에서는 "새로워진 점"이 한 번도 나오지 않았다. 버전별 "새로워진 점"은 이번에 보지 못했다. 이전 기록의 격리 실행도 같은 설정을 공유했다. 설정까지 나누려면 다른 사용자 계정이나 앱 사본의 번들 ID 변경이 필요하다.
+
+## 0.3.5(build 42) 배포 기록
+
+2026-12-05. `0e7a8ab`(준비 커밋)에서 빌드했다. `release-preflight.py` 통과. 배포한 DMG는 SHA-256 `31b0f596d3437db012f03592c0826e9fe0379743780433a88f5a071d414beff0`, 32,017,494바이트다.
+
+| 경로 | 관찰 결과 |
+| --- | --- |
+| 자동 테스트 | 준비 커밋 직전 내용으로 PetPresentation 870 통과(등장 연출 변경), PetDomain `LocalTrainerBattleTests` 8·`AppVersionNoticeTests` 8 통과. |
+| 서명·공증 | `build-dmg.sh`가 Developer ID 서명, 공증(Accepted), staple, 전투 카탈로그 검증을 마쳤다. |
+| 운영 분석 토큰 | 후보 DMG 안 앱이 `scripts/release_analytics.py` 대조를 통과했다. Info.plist는 0.3.5·42·`PokeAIldayUpdatesEnabled` YES. |
+| 릴리스 쌍 검증 | `make macos-release-verify STYLED_DMG=1`이 0.3.4(41)에서 후보(42)로 PASS. |
+| 0.3.4 → 0.3.5 Sparkle 앱 내 업데이트(게시 전) | 공개 0.3.4 DMG에서 꺼낸 앱의 `SUFeedURL`·`PokeAIldayReleaseFeedURL`을 `PokeAIlday-downloads` v0.3.5 사전 릴리스의 서명된 `appcast.xml`·`latest.json`으로 바꾸고 Developer ID로 다시 서명했다. 격리 홈(`CFFIXED_USER_HOME`, `POKEAILDAY_ANALYTICS_QA=1`)에서 시작 시 "현재 버전 0.3.4 → 새 버전 0.3.5"와 새 문구가 나왔다. **나중에** 뒤 트레이너 `1`·이상해씨 Lv.5(HP 20/20)로 새 모험을 만들고, 설정의 **업데이트 확인**에서 **업데이트**를 누르자 약 15초에 같은 경로가 build 42(Notarized Developer ID)로 바뀌었다. |
+| 자동 재실행 | 다시 실행된 앱이 남아 있지 않았다(설치본이 실행 중이라 실제 홈의 잠금에 막힘, 0.3.4 기록과 같다). |
+| 업데이트 뒤 세이브 | 같은 격리 홈으로 build 42를 다시 열자 펫으로 이상해씨가 나왔고, 0.3.5 "새로워진 점" 세 줄이 상자 안에 들어갔다. 실제 설정을 공유하므로 **확인**은 누르지 않았다. |
+| 공개 DMG | 검증용 피드 파일을 지우고 v0.3.5를 정식 최신 릴리스로 바꾼 뒤 두 저장소에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같다. 본 저장소 v0.3.5 태그는 `0e7a8ab`이다. |
+
+확인하지 못한 것: 처음 설치의 DMG 창, 0.3.4 이전 버전에서의 업데이트, 업데이트 뒤 파티 화면(펫 그림으로만 확인).

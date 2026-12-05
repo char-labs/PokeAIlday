@@ -1,18 +1,18 @@
 {
-  "version": "0.3.4",
-  "build": 41,
+  "version": "0.3.5",
+  "build": 42,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "라운지가 열렸어요. 회복·PC·상점·통신을 한 곳에서 이용하고, 설정에서 끌 수 있어요. 업데이트해도 지금까지의 모험은 그대로 이어져요.",
-    "en": "The Lounge is open: heal, use the PC, shop and Link in one place. You can turn it off in Settings. Updating keeps your adventure as it is."
+    "ko": "야생 포켓몬을 세 번 만나면 다음에는 반바지 꼬마나 엘리트트레이너 같은 트레이너가 승부를 걸어와요. 업데이트해도 지금까지의 모험은 그대로 이어져요.",
+    "en": "After three wild Pokémon, a Trainer such as a Youngster or an Ace Trainer challenges you next. Updating keeps your adventure as it is."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.4/pokeAIlday.dmg",
-    "bytes": 31766101,
-    "sha256": "481f11bd2d08271fc77c100f983550cb5d335ff4bbe3b15723865fd4d0451955",
-    "edSignature": "jyzTCQpt1QsnmoSzXMuKtrbF/P/I2Xg7pL0tfqpZ/qAVmCf4uxif5EtPsinleP7qQ5NFL+uHMEkPm2kKmdGLAA=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.5/pokeAIlday.dmg",
+    "bytes": 32017494,
+    "sha256": "31b0f596d3437db012f03592c0826e9fe0379743780433a88f5a071d414beff0",
+    "edSignature": "Wu9DdDoO4n5pwJT4OK2J8fp5cLHacYhFpYuwrr0qsD0zjOW+uWd0v9cwe2KXEqXRzgMJ1Z5FuYDjx0k/4QJHBQ=="
   }
 }
