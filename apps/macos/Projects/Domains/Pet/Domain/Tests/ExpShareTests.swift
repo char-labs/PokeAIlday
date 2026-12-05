@@ -166,6 +166,24 @@ struct ExpShareTests {
         #expect(knockOut(&game)[fighter.id] == 231)
     }
 
+    /// Gauge trainers pay the wild 1.25× (docs/specs/2026-12-04-local-trainer-battles.md #12), so a
+    /// fighting holder gets two halved wild shares and no trainer ×1.5.
+    @Test func aGaugeTrainerFighterHoldingTheShareGetsTheWildRate() throws {
+        let fighter = pet("Bulbasaur", holding: "exp-share")
+        var battle = wildBattle()
+        var foe = pet("Onix", level: 10)
+        foe.hp = 1
+        foe.moves = battle.wild.moves
+        battle.wild = foe
+        let trainer = try #require(LocalTrainerClass.all.first)
+        battle.gym = GymChallenge(gymId: trainer.gymID, rulesVersion: LocalTrainerClass.rulesVersion,
+                                  remainingOpponents: [], opponentCount: 1)
+        var game = try game(roster: [fighter, pet("Oddish")], battle: battle)
+        let half = BattleExperiencePolicy.share(defeatedDex: 95, level: 10, isTrainer: false, participants: 1, halved: true)
+        #expect(half == 96)
+        #expect(knockOut(&game)[fighter.id] == half * 2)
+    }
+
     // MARK: Getting it
 
     private func gymWin(_ badge: GymBadge, cleared: [GymBadge]) throws -> TrainerGame {
