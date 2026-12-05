@@ -70,8 +70,9 @@ public struct LocalTrainerClass: Decodable, Equatable, Sendable {
         }
     }
 
-    /// HGSS `CalcPrizeMoney`: last party member's level × 4 × the class's prize factor.
-    func prize(lastLevel: Int) -> Int { lastLevel * 4 * prizeFactor }
+    /// HGSS `CalcPrizeMoney` (last party member's level × 4 × the class's prize factor), doubled as an app choice
+    /// so a trainer pays about what beating the same number of wild Pokémon would.
+    func prize(lastLevel: Int) -> Int { lastLevel * 4 * prizeFactor * 2 }
 
     /// Base level for the class (spec item 7): two below the centre for factor 4, one below otherwise, one lower again
     /// for three or more Pokémon.

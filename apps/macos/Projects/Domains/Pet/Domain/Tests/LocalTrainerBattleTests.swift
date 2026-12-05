@@ -46,9 +46,9 @@ struct LocalTrainerBattleTests {
             #expect(L10n.with(.english) { trainer.losePagesText } == trainer.losePages)
             #expect(L10n.with(.english) { trainer.name } != trainer.name)
         }
-        // CalcPrizeMoney: Lv.20 Youngster ¥320 and Bird Keeper ¥640, against ¥400 for a Lv.20 wild Pokémon.
-        #expect(LocalTrainerClass.with(gymID: "trainer-youngster")?.prize(lastLevel: 20) == 320)
-        #expect(LocalTrainerClass.with(gymID: "trainer-bird-keeper")?.prize(lastLevel: 20) == 640)
+        // CalcPrizeMoney doubled (app choice): Lv.20 Youngster ¥640 and Bird Keeper ¥1,280, against ¥400 for a Lv.20 wild Pokémon.
+        #expect(LocalTrainerClass.with(gymID: "trainer-youngster")?.prize(lastLevel: 20) == 640)
+        #expect(LocalTrainerClass.with(gymID: "trainer-bird-keeper")?.prize(lastLevel: 20) == 1_280)
     }
 
     @Test func speciesFollowTheLevelBackwardAndThroughLevelEvolutions() {

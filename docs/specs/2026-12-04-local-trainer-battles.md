@@ -2,7 +2,7 @@
 
 Status: Implementing
 Owner: char-yb
-Approval: 2026-12-04 사용자 요청. "반바지 꼬마나 새조련사 같은 사람들과의 배틀"을 넣되 직접 모험하지 않는 앱에 맞게 도입한다. 목적은 "야생 포켓몬만으로 얻는 경험치·보상의 한계"를 보완하고 "상점을 많이 사용하도록 유도"하는 것이다. 상금은 "너무 많은 상금을 주고 싶지는 않아"에 따라 야생과 비슷한 수준으로 두고, 상점 이용은 소모(여러 마리와 연달아 싸워 줄어드는 HP·PP·상태이상)로 만든다(같은 날 "응 그 방향으로 진행해줘"). 만나는 방식은 조우 게이지를 나눠 쓰고, 관장전 구조(`GymChallenge`)를 재사용한다. 도망은 "도망 버튼은 있지만 도망갈 수 없다는 대화창". 볼 던지기·마릿수·직업 컨셉별 구성·파티 레벨 밸런스·경험치는 "fix해서 진행해줘"로 아래처럼 정했다.
+Approval: 2026-12-04 사용자 요청. "반바지 꼬마나 새조련사 같은 사람들과의 배틀"을 넣되 직접 모험하지 않는 앱에 맞게 도입한다. 목적은 "야생 포켓몬만으로 얻는 경험치·보상의 한계"를 보완하고 "상점을 많이 사용하도록 유도"하는 것이다. 상금은 "너무 많은 상금을 주고 싶지는 않아"에 따라 야생과 비슷한 수준으로 두고, 상점 이용은 소모(여러 마리와 연달아 싸워 줄어드는 HP·PP·상태이상)로 만든다(같은 날 "응 그 방향으로 진행해줘"). 만나는 방식은 조우 게이지를 나눠 쓰고, 관장전 구조(`GymChallenge`)를 재사용한다. 도망은 "도망 버튼은 있지만 도망갈 수 없다는 대화창". 볼 던지기·마릿수·직업 컨셉별 구성·파티 레벨 밸런스·경험치는 "fix해서 진행해줘"로 아래처럼 정했다. 2026-12-05 사용자 결정("×2로 진행해줘"): 상금 계수 4 트레이너가 야생 한 번보다 적게 주고 소모를 메우지 못해, 상금을 원작 공식의 2배로 올린다(3마리 트레이너가 야생 세 마리와 비슷하게 준다).
 Current contract: [로컬 모험](../domain/local-single-player.md), [관동 체육관과 조우](../domain/battle/kanto-gyms-and-encounters.md), [macOS 조작](../guides/macos-controls.md)
 Related plan: [구현 체크리스트](../plans/2026-12-04-local-trainer-battles.md)
 
@@ -37,7 +37,7 @@ Related plan: [구현 체크리스트](../plans/2026-12-04-local-trainer-battles
 
 5. 구성은 원작 그 직업의 실제 트레이너 한 명을 골라 그 파티의 종과 순서를 쓴다(`trainers.json`). 관동 밖 종은 빼고, 남는 종이 없으면 다른 트레이너를 고른다. 전설·환상은 쓰지 않는다.
 6. 마릿수는 최대 5마리이고, 4~5마리는 드물다(2026-12-04 사용자 요청 "5마리까지로 제한… 4~5마리의 대한 확률은 낮게"). 먼저 목표 마릿수를 정한다: 5마리 5%, 4마리 10%, 그 밖 85%는 3마리까지(원작에 없는 앱의 선택). 목표가 4 이상이면 그 직업의 원작 파티 중 그만큼 긴 파티에서 고르고, 그런 파티가 없으면 가장 긴 원작 파티 길이까지만 쓴다. 내 파티 마릿수를 넘지 않는다. 원작 파티가 더 길면 앞에서부터 쓴다(마지막 포켓몬은 원작 마지막 포켓몬으로 둔다).
-7. 레벨은 야생과 같은 기준점 c(보유 파티 레벨 중앙값, Lv.25 이상이 없으면 −1)에서 정한다. 기본 b = c − 2(상금 계수 4) 또는 c − 1(계수 6·8), 세 마리 이상이면 b를 1 더 낮춘다. 마지막 포켓몬은 b+1, 나머지는 b−1…b 중 무작위다. Lv.2–100으로 자른다(원작에 없는 앱의 선택).
+7. 레벨은 야생과 같은 기준점 c(보유 파티 레벨 중앙값, Lv.25 이상이 없으면 −1)에서 정한다. 기본 b = c − 2(상금 계수 4) 또는 c − 1(계수 6 이상), 세 마리 이상이면 b를 1 더 낮춘다. 마지막 포켓몬은 b+1, 나머지는 b−1…b 중 무작위다. Lv.2–100으로 자른다(원작에 없는 앱의 선택).
 8. 종은 레벨에 맞는 진화 단계로 바꾼다. 그 레벨이 종의 최소 레벨(`local-encounters-v1`의 야생 최소 레벨과, 원작 트레이너 파티에서 그 종이 나오는 가장 낮은 레벨 중 높은 값)보다 낮으면 진화 전으로 되돌리고, 레벨 진화 조건을 넘으면 레벨 진화를 따라간다(돌·통신 진화는 원작 종이 이미 그 단계일 때만 둔다).
 9. 개체값은 야생과 같은 규칙(보유 포켓몬 능력치별 중앙값 ±5), 성격은 무작위, 기술은 관장전과 같은 규칙(그 레벨까지의 레벨업 기술 중 지원 기술 마지막 넷, 공격기 하나 이상; 원작처럼 레벨이 낮은 잉어킹·캐이시는 튀어오르기·순간이동만 알 수 있다)이다. 지닌 도구는 없다.
 
@@ -46,7 +46,7 @@ Related plan: [구현 체크리스트](../plans/2026-12-04-local-trainer-battles
 10. **도망**: 버튼은 남고, 누르면 원작 문구(`msg_0197_00793` "No! There’s no running from a Trainer battle!")를 보이고 턴은 넘어가지 않는다. 한국어는 "안 돼! 승부 도중에 상대에게 등을 보일 수는 없어!"이다. 원작은 관장전도 같은 문구라서 관장·그린·레드전의 "관장전에서는 도망칠 수 없습니다."도 이 문구로 바꾼다.
 11. **볼**: 관장전과 같이 트레이너가 튕겨내고("트레이너가 볼을 튕겨내 버렸다!", "남의 것에 손대면 도둑!") 볼은 줄지 않는다.
 12. **경험치**: 야생과 같은 1.25배다(2026-12-04 사용자 결정 "트레이너전은 야생과 동일한 1.25배"; 원작 트레이너 배율 1.5배보다 낮다). 관장·그린·레드전은 원작 1.5배(`BattleExperiencePolicy.share(isTrainer: true)`)를 그대로 쓴다. 쓰러뜨린 마리 수만큼 받으므로 한 번의 트레이너전이 야생 한 번보다 경험치가 많다.
-13. **상금**: 원작 `CalcPrizeMoney`대로 마지막 포켓몬 레벨 × 4 × 상금 계수다(Lv.20 반바지 꼬마 ¥320, 새 조련사 ¥640; 같은 레벨 야생 ¥400). 고양이돈받기는 더한다. 승리 뒤 파티는 회복하지 않는다(관장전 회복은 관장전에만 있다).
+13. **상금**: 원작 `CalcPrizeMoney`(마지막 포켓몬 레벨 × 4 × 상금 계수)의 2배다(2026-12-05 사용자 결정, 원작에 없는 앱의 선택; Lv.20 반바지 꼬마 ¥640, 새 조련사 ¥1,280; 같은 레벨 야생 ¥400). 고양이돈받기는 더한다. 승리 뒤 파티는 회복하지 않는다(관장전 회복은 관장전에만 있다).
 14. **승리 화면**: "{직업}에게 승리했다!" → 트레이너가 다시 들어오며 패배 대사 → "상금으로 {금액}원을 손에 넣었다!".
 15. **패배**: 관장전과 같은 소지금 손실·암전·전원 회복이다. 트레이너전 명령 화면의 그 자리는 **포기**가 아니라 **도망**이므로(10번) 포기 확인은 없다.
 16. **저장**: 진행 중 트레이너 조우와 배틀은 저장·재시작 뒤 같은 상대로 이어진다. 이전 저장은 그대로 읽는다.
@@ -69,13 +69,14 @@ Related plan: [구현 체크리스트](../plans/2026-12-04-local-trainer-battles
 ## Constraints and open decisions
 
 - 원작 근거: pret/pokeheartgold `e1d5a4606640e31c44d36714ad0b5cdd9c8763fd`의 `files/poketool/trainer/trainers.json`, `include/constants/trainer_class.h`, `asm/overlay_12_battle_command.s` `sPrizeMoneyTbl`, `src/battle/battle_command.c` `CalcPrizeMoney`, `files/msgdata/msg` 0197, `asm/overlay_01_021EFB38.s` `ov01_021F0D20`.
-- 원작에 없는 앱의 선택: 야생 세 번 뒤 트레이너, 마릿수 상한과 4~5마리 확률, 경험치 1.25배, 레벨 공식, 진화 단계 맞춤, 개체값 규칙, 트레이너 이름 생략.
+- 원작에 없는 앱의 선택: 야생 세 번 뒤 트레이너, 마릿수 상한과 4~5마리 확률, 경험치 1.25배, 상금 2배, 레벨 공식, 진화 단계 맞춤, 개체값 규칙, 트레이너 이름 생략.
 - 한국어 직업 이름은 한국어 포켓몬 위키(pokemon.fandom.com/ko "포켓몬 트레이너/종류")에서 확인했다. 한국판 ROM이나 플레이 영상으로는 확인하지 않았다. 도망 문구의 한국어도 영상으로 확인하지 않았다.
 - 개인정보·서버 경계는 바뀌지 않는다. 로컬 저장에 선택 필드만 더한다.
 
 ## Evidence and completion
 
 - Targeted checks and acceptance evidence: 2026-12-04 `PetDomainTests/LocalTrainerBattleTests` 8개(상금 계수·패배 대사·관동 파티, 진화 단계, 직업별 마릿수·레벨·적법성, 4~5마리 확률(낚시꾼 2000회), Lv.5 파티의 직업, 네 번째 조우·나중에·도망 불가, 볼 튕김·야생 배율 경험치·상금·회복 없음·재등장 대사, 패배 손실·회복). `PetPresentationTests/BattleEntranceTimelineTests/gaugeTrainersChallengeAndSendOutByClassName()`(한·영 등장 문구), `GymBattlePresentationTests/encounterQuestionNamesTheTrainer(language:)`(12직업 한·영 질문이 한 줄에 들어가고 버튼이 움직이지 않음).
+- 상금 2배(2026-12-05): `PetDomainTests/LocalTrainerBattleTests` 8개 통과(Lv.20 반바지 꼬마 ¥640·새 조련사 ¥1,280을 먼저 실패로 확인한 뒤 수정, 승리 상금 지급·문구는 같은 `prize(lastLevel:)` 값으로 확인). 실제 앱에서는 보지 않았다.
 - Verification scope/date and skipped checks: 2026-12-04 PetDomain(684)·TokenUsageTracking·PetPresentation(860)·AppUpdates·GameNotifications·DesktopPetWindow·GameSyncClientTests 스킴 전체 통과. `make macos-test`는 `private-assets` 복원 단계가 새로 뽑은 그림 목록과 충돌해 멈춰서, 같은 스킴을 직접 돌렸다. 실제 앱 확인은 하지 못했다(화면이 잠겨 GUI 조작 불가). 기존 테마 대기 화면의 트레이너 문구는 렌더 테스트가 없다.
 - Current contracts/tests/ADR/QA updated with valid intent, constraints and limits: [로컬 모험](../domain/local-single-player.md), [관동 체육관과 조우](../domain/battle/kanto-gyms-and-encounters.md)(도망 문구), [macOS 조작](../guides/macos-controls.md), `ASSET_SOURCES.md`.
 - 트레이너 전환: `PetPresentationTests/HGSSTrainerEncounterTransitionTests` 5개(깜빡임이 야생과 같음, 낮 공 위치·회전 방향, 창이 모서리로 닫히는 단계와 카메라 4배, 밤 공 크기·회전·분리, 같은 프레임에 검은 화면), `GymBattlePresentationTests/trainerTransitionDrawsTheBallsAndOpensBlackWindows()`(낮 굴러가는 공, 밤 분리 틈, 마지막 검은 화면 렌더). 원작 캡처와의 프레임 비교는 하지 않았다(캡처 없음).
