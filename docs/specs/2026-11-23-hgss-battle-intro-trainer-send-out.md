@@ -13,7 +13,8 @@ Current contract: [HGSS 배틀 UI 기준](../design/hgss-battle-reference.md), [
 
 배틀이 시작되면 아군 포켓몬 대신 트레이너 카드의 주인공(남·여) 뒷모습이 먼저 들어오고, "가랏! {포켓몬}!" 다음에 몬스터볼을 던져 아군 포켓몬을 꺼낸다. 순서와 수치는 원작 HGSS 야생전 시작 스크립트를 따른다.
 
-1. 야생 배틀은 원작처럼 받침과 함께 미끄러져 들어온다(2026-12-03 사용자 요청: "받침까지 같이 미끄러지게 원작대로 되돌려줘", 2026-11-23의 생략 결정을 대체). 28프레임 동안 받침 없는 배경만 보인 뒤, 상대 받침과 상대 포켓몬은 왼쪽(x −80)에서 192로, 플레이어 받침과 트레이너 뒷모습은 오른쪽(x 336)에서 64로 프레임당 8px씩 34프레임에 걸쳐 들어온다. 대기와 미끄러짐은 원작보다 1.1배 빠르게(1프레임 20/11틱) 재생한다(2026-12-03 사용자 요청: 진입이 너무 느림). 도착 이후 진행 속도는 원작 그대로다. 상대 포켓몬은 들어오는 동안 반쯤 어둡고 상대 HP 상자는 아직 없다. 도착하면 받침이 배경에 합쳐지고, 상대는 원작 `StartFade(8,0)`처럼 8프레임에 걸쳐 밝아지며 등장 모션을 재생한다. 관장전 입장은 바꾸지 않는다.
+1. 야생 배틀은 원작처럼 받침과 함께 미끄러져 들어온다(2026-12-03 사용자 요청: "받침까지 같이 미끄러지게 원작대로 되돌려줘", 2026-11-23의 생략 결정을 대체). 28프레임 동안 받침 없는 배경만 보인 뒤, 상대 받침과 상대 포켓몬은 왼쪽(x −80)에서 192로, 플레이어 받침과 트레이너 뒷모습은 오른쪽(x 336)에서 64로 프레임당 8px씩 34프레임에 걸쳐 들어온다. 대기와 미끄러짐은 원작보다 1.1배 빠르게(1프레임 20/11틱) 재생한다(2026-12-03 사용자 요청: 진입이 너무 느림). 2026-12-05부터 미끄러지기 전 28프레임 대기는 없애고 화면이 열리면 바로 미끄러진다(사용자 요청: "미끄러지기 전 조우하여 시작하는데 너무 늦어. 그래서 게임 플레이가 루즈해"). 그래서 도착은 34프레임을 1.1배속으로 재생한 62틱이다. 도착 이후 진행 속도는 원작 그대로다. 상대 포켓몬은 들어오는 동안 반쯤 어둡고 상대 HP 상자는 아직 없다. 도착하면 받침이 배경에 합쳐지고, 상대는 원작 `StartFade(8,0)`처럼 8프레임에 걸쳐 밝아지며 등장 모션을 재생한다.
+2. 트레이너전도 일반 들판 배경이면 같은 방식으로 받침과 함께 들어온다(2026-12-05 사용자 요청: "야생 포켓몬처럼 트레이너들도 미끄러지는 것도 애니메이션 추가해. 대신 배속 1.1배로"). 관장과 조우 게이지 트레이너가 해당한다. 상대 트레이너는 상대 받침과 함께 x −80에서 192로, 내 트레이너 뒷모습은 336에서 64로 야생과 같이 대기 없이 1.1배속(62틱)으로 들어온다. 원작 `ov12_0225CE28`처럼 상대 트레이너는 어두워지지 않는다. 관장의 등장 동작은 도착한 뒤 시작하고, "승부를 걸어왔다!"와 파티 볼 줄은 도착 8프레임 뒤에 나온다(원작 WaitTime 96의 남은 34프레임을 2026-12-05 사용자 요청 "승부를 걸어왔다 나오기 전 대기도 줄여줘"로 줄임). 그린·레드·근처 배틀도 시작 8프레임 뒤에 나온다. 그린·레드와 근처 배틀은 건물·눈 배경이라 받침 없는 배경 그림이 없으므로 지금처럼 처음부터 서 있다.
 2. 상대 상태창이 들어온 뒤 "야생 {포켓몬}이(가) 나타났다!"를 최대 1초 보여 준다. 그 전까지 대사창은 비어 있다.
 3. "가랏! {포켓몬}!"과 함께 트레이너가 던지기 동작을 하며 왼쪽으로 빠져나가고, 팔을 앞으로 뻗는 순간(던지기 셀 3, 15프레임) 볼이 손에서 출발해 포물선을 그리며 아군 자리로 날아간다(2026-11-23 사용자 결정: 원작처럼 던지기 시작과 동시에 출발하면 볼이 손에서 던져지는 것으로 보이지 않아 늦춤).
 4. 볼이 하얗게 빛나며 사라지면 아군 포켓몬이 볼 색으로 물든 채 커지고, 원래 색으로 돌아오며 등장 모션을 재생한다. 그다음 아군 상태창이 들어오고 명령 메뉴가 열린다.
@@ -28,7 +29,7 @@ Current contract: [HGSS 배틀 UI 기준](../design/hgss-battle-reference.md), [
 | 항목 | 원작 근거 | 앱 재현 |
 | --- | --- | --- |
 | 시작 순서 | pokeheartgold `subscript_0000_StartEncounter.s`: SetPokemonEncounter·SetTrainerEncounter → WaitTime 122 → 상대 HP바 → "A wild {0} appeared!" → WaitButtonABTime 30 → "Go! {0}!" → ThrowPokeball·PokemonSlideIn 동시 → WaitTime 96 → 아군 HP바 | 야생전은 상대가 밝아진 16틱에 HP 바 진입을 시작하고 34틱에 출현 문구를 표시한다 |
-| 입장 슬라이드 | pokeheartgold e1d5a46 `ov12_0225B494`(야생)·`ov12_0225CE78`(트레이너): 28프레임 대기 뒤 받침 OBJ가 프레임당 ±8px, 상대 −80→192·플레이어 336→64, 포켓몬·트레이너는 받침 x를 따름. 대기 중 배경은 `BattleSystem_SetBackground` 이전 BG3(받침 없음, `battlefield-general-N-intro.png`, `scripts/export-hgss-normal-battlefield.py`) | 28+34프레임을 1.1배속으로 113틱, 약 1.8틱마다 16pt |
+| 입장 슬라이드 | pokeheartgold e1d5a46 `ov12_0225B494`(야생)·`ov12_0225CE28`(트레이너): 28프레임 대기 뒤 받침 OBJ가 프레임당 ±8px, 상대 −80→192·플레이어 336→64, 포켓몬·트레이너는 받침 x를 따름. 대기 중 배경은 `BattleSystem_SetBackground` 이전 BG3(받침 없음, `battlefield-general-N-intro.png`, `scripts/export-hgss-normal-battlefield.py`) | 28프레임 대기는 생략(2026-12-05), 34프레임을 1.1배속으로 62틱, 약 1.8틱마다 16pt |
 | 상대 어두움 | `PokemonSprite_StartFade(8, 8)` 후 도착 시 `StartFade(8, 0)` | 도착 전 검정 8/16, 도착 후 8프레임에 걸쳐 0 |
 | 트레이너 그림 | HGSS `files/a/0/0/6`, `TrainerClassToBackpicID`(Ethan 0, Lyra 1). 80×80 셀 8장, 던지기 시퀀스 8·16·6·2·4·2·2·52·2 | `scripts/export-hgss-trainer-back-artwork.py`가 원본 셀 16장을 추출 |
 | 트레이너 퇴장 | `Task_ThrowTrainerBall`(HGSS `ov12_0225D138`): 프레임당 −5px, x ≤ −40에서 삭제 | 21프레임(42틱) |
@@ -39,7 +40,7 @@ Current contract: [HGSS 배틀 UI 기준](../design/hgss-battle-reference.md), [
 ## Constraints and open decisions
 
 - 원작 볼 개봉 파티클(BallCapsuleSealEffect의 SPL 파티클)은 기존 교체 연출의 흰 반짝임으로 대신한다. 원작과 프레임 단위로 같다고 표현하지 않는다.
-- 받침 슬라이드는 야생전의 일반 들판(grass 받침)에만 쓴다. 관장전 배경(건물·눈)은 바꾸지 않는다. 소리(울음·던지기 효과음)는 이 변경에서 다루지 않는다.
+- 받침 슬라이드는 일반 들판(grass 받침)을 쓰는 야생전·트레이너전에만 쓴다. 건물·눈 배경(그린·레드·근처 배틀)은 바꾸지 않는다. 소리(울음·던지기 효과음)는 이 변경에서 다루지 않는다.
 - 상태창이 들어오는 속도는 기존 18틱을 유지한다.
 - 확인 키나 화면 클릭으로 출현 문구를 넘길 수 있고, 입력이 없으면 1초 뒤 진행한다.
 - 원작 트레이너 그림은 private-assets에 커밋해야 릴리즈 빌드에 들어간다.
@@ -51,3 +52,6 @@ Current contract: [HGSS 배틀 UI 기준](../design/hgss-battle-reference.md), [
 - 남은 확인: 실제 앱에서 야생전·관장전 시작 장면을 원작 영상과 비교.
 - 2026-12-03 받침 슬라이드 복원: `BattleEntranceTimelineTests.wildPokemonAndTrainerSlideInOnTheirPlatforms`, `BattleTimelineTests.entranceUsesQuantizedSlidesAndReturnsToCanonicalGeometry` 통과. Debug 앱(사용자 Debug 세이브, 갸라도스 vs 쥬쥬)에서 받침 없는 배경 → 상대·트레이너가 받침과 함께 교차해 들어옴 → 등장 문구를 녹화로 확인. 첫 녹화에서 슬라이드 중 상대 HP 상자가 미리 보이는 결함을 찾아 고쳤다.
 - 2026-12-03 슬라이드 배속: 사용자가 Debug 앱에서 받침 슬라이드를 확인한 뒤 1.25배를 요청했고, 다시 1.1배로 바꿨다. `wildPokemonAndTrainerSlideInOnTheirPlatforms`가 도착 113틱과 구간별 위치를 잰다.
+- 2026-12-05 트레이너 받침 슬라이드: `BattleEntranceTimelineTests.trainersSlideInOnTheirPlatforms`(관장·엘리트트레이너(여)의 구간별 위치, 어두워지지 않음, 도착 뒤 등장 동작, 34프레임 뒤 도전 문구, 모션 감소, 그린·레드·근처 배틀은 미끄러지지 않음)와 바뀐 시점에 맞춘 관장 테스트가 통과했다.
+- 2026-12-05 미끄러지기 전 대기 생략: `wildPokemonAndTrainerSlideInOnTheirPlatforms`·`trainersSlideInOnTheirPlatforms`가 첫 틱부터의 위치와 도착 62틱을 잰다. PetPresentation 전체 870개 중 869개가 통과했고, 남은 `HGSSBattleReproductionTests.shinyPokemonDrawWithTheShinyPaletteOnBothSides`(이미지 캐시 동일성)는 단독 실행에서 통과했다.
+- 2026-12-05 도전 문구 전 대기 단축: `trainersSlideInOnTheirPlatforms`가 도전 문구 시점(도착 62틱 + 16틱)을 잰다. PetPresentation 전체 870개 통과.

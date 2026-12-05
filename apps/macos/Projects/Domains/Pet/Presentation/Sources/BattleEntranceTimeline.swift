@@ -65,7 +65,8 @@ struct BattleEntranceTimeline {
     /// HGSS `ov12_0225B494` (wild Pokémon) and `ov12_0225CE78` (trainer): after 28 frames the platform OBJs slide
     /// 8 px a frame, the opponent's from x −80 to 192 and the player's from 336 to 64; the Pokémon and the trainer's
     /// back picture follow their platform (user request 2026-12-03: restore the slide with the platforms).
-    static let slideWait = 28, slideFrames = 34
+    /// The original 28-frame wait before the slide is cut (user request 2026-12-05: the start felt slow).
+    static let slideWait = 0, slideFrames = 34
     /// The wait and slide run 1.1× the original pace, 20/11 ticks a frame (user request 2026-12-03: entry felt slow).
     private static func slideFrame(at tick: Int) -> Int { tick * 11 / 20 }
     static let arrival = ((slideWait + slideFrames) * 20 + 10) / 11
@@ -93,9 +94,11 @@ struct BattleEntranceTimeline {
     private var playerHUDStart: Int { mode == .wild || gym != nil ? Self.playerHUDDelay : 96 * 2 }
     static let reducedAnnouncement = 60, reducedSendOut = 16
 
-    // Trainer branch (subscript_0000 _118), with the 62-frame slide-in removed like the wild one.
-    /// WaitTime 96 after SetTrainerEncounter, less the 28-frame delay and the 34-frame slide.
-    static let gymChallengeFrame = 96 - 28 - 34
+    // Trainer branch (subscript_0000 _118). `ov12_0225CE28` slides the trainer in on the platforms like the wild
+    // Pokémon, at the same 1.1× pace and without the half-dark fade (user request 2026-12-05).
+    /// WaitTime 96 after SetTrainerEncounter leaves 34 frames after the slide; the app waits 8 (user request
+    /// 2026-12-05: the wait before "challenged" felt slow).
+    static let gymChallengeFrame = 8
     /// Enemy ball (type 1): shown the frame after the throw starts, opens on 13, whitens from 18, mon on 22.
     static let gymAppearFrame = 22
     /// HealthbarSlideInDelay for the enemy after "sent out", then the player's "Go!".
@@ -103,14 +106,23 @@ struct BattleEntranceTimeline {
     static let leaderX: CGFloat = 192, leaderY: CGFloat = 50
 
     private var sendsOut: Bool { player.hp > 0 }
-    private var gymChallenge: Int { reducedMotion ? 0 : Self.gymChallengeFrame * 2 }
+    /// Only the ordinary field has the platform OBJs and the platform-less background; Green, Red and nearby battles
+    /// (building and snow backgrounds) keep the trainer standing from the start.
+    private var trainerSlides: Bool {
+        guard let gym, !reducedMotion, !Self.isLinkTrainer(gym.gymId) else { return false }
+        return HGSSBattleIntroPlatforms.variant(HGSSBattleBackdrop.resource(trainerID: gym.gymId, palette: nil)) != nil
+    }
+    private var slideTicks: Int { trainerSlides ? Self.arrival : 0 }
+    private var gymChallenge: Int { reducedMotion ? 0 : slideTicks + Self.gymChallengeFrame * 2 }
+    /// The leader's intro starts once the platforms have arrived.
+    private var introStart: Int { slideTicks }
     /// "{leader} sent out {mon}!" once the message, gauges and intro have finished, plus WaitButtonABTime 30.
     private var gymReady: Int {
         guard let gym else { return 0 }
         if reducedMotion { return 0 }
         let gauges = gymChallenge + HGSSPartyGauge.settled(isPlayer: false) * 2
         let intro = gym.intro.map(HGSSGymLeaderArtwork.duration) ?? 0
-        return max(gauges, intro)
+        return max(gauges, introStart + intro)
     }
     private var gymSendOut: Int { gymReady + holdTicks }
     private var gymAppear: Int { gymSendOut + (reducedMotion ? 0 : Self.gymAppearFrame * 2) }
@@ -169,7 +181,7 @@ struct BattleEntranceTimeline {
             return result
         }
         if gym == nil { encounter(&result, tick: tick) }
-        else if sendsOut { result.playerTrainer = HGSSTrainerBackPose(appearance: appearance) }
+        else if sendsOut, tick >= slideTicks { result.playerTrainer = HGSSTrainerBackPose(appearance: appearance) }
         if sendsOut { sendOut(&result, tick: tick - throwStart) }
         if gym == nil, let opponentSparkle { sparkle(&result, opponentSparkle, isPlayer: false, age: tick - opponentSparkleStart) }
         if sendsOut, let playerSparkle { sparkle(&result, playerSparkle, isPlayer: true, age: tick - playerSparkleStart) }
@@ -210,8 +222,15 @@ struct BattleEntranceTimeline {
             else { result.opponentOpacity = 1; result.opponentHUDX = 0 }
             return
         }
-        // The leader stands in place and plays its intro, then leaves right at 5 px per frame (gone at x ≥ 296).
-        let step = gym.intro.flatMap { HGSSGymLeaderArtwork.step($0, at: tick) }
+        if tick < slideTicks {
+            let platforms = Self.platformX(at: tick)
+            result.introPlatforms = platforms
+            result.opponentTrainer = (gym.gymId, 0, platforms.opponent, Self.leaderY)
+            if sendsOut { result.playerTrainer = HGSSTrainerBackPose(appearance: appearance, x: platforms.player) }
+            return
+        }
+        // The leader plays its intro on arrival, then leaves right at 5 px per frame (gone at x ≥ 296).
+        let step = gym.intro.flatMap { HGSSGymLeaderArtwork.step($0, at: tick - introStart) }
         let leaving = tick >= gymSendOut ? CGFloat(5 * ((tick - gymSendOut) / 2)) : 0
         if Self.leaderX + leaving < 296 {
             result.opponentTrainer = (gym.gymId, step?.cell ?? 0, Self.leaderX + leaving + (step?.x ?? 0), Self.leaderY + (step?.y ?? 0))

@@ -21,9 +21,10 @@ struct BattleEntranceTimelineTests {
     @Test func wildPokemonAndTrainerSlideInOnTheirPlatforms() {
         let entrance = timeline()
         let arrival = BattleEntranceTimeline.arrival
-        // 1.1× the original pace: 62 frames in 113 ticks instead of 124.
-        #expect(arrival == 113)
-        for (tick, opponent, player) in [(0, -80, 336), (52, -80, 336), (53, -72, 328), (112, 184, 72)] as [(Int, CGFloat, CGFloat)] {
+        // The original 28-frame wait is cut (user request 2026-12-05: the start felt slow); the 34-frame slide runs
+        // at 1.1× in 62 ticks instead of 68.
+        #expect(arrival == 62)
+        for (tick, opponent, player) in [(0, -80, 336), (1, -80, 336), (2, -72, 328), (61, 184, 72)] as [(Int, CGFloat, CGFloat)] {
             let frame = entrance.frame(at: tick)
             #expect(frame.introPlatforms?.opponent == opponent && frame.introPlatforms?.player == player, "\(tick)")
             // The wild Pokémon sits on its platform (2 pt per DS px) and the trainer on theirs.
@@ -80,9 +81,9 @@ struct BattleEntranceTimelineTests {
         for fixture in [gym, longIntro] {
             for reduced in [false, true] {
                 let normal = timeline(gym: fixture, reduced: reduced)
-                let challenge = reduced ? 0 : BattleEntranceTimeline.gymChallengeFrame * 2
+                let challenge = reduced ? 0 : gymChallenge
                 let ready = reduced ? 0 : max(challenge + HGSSPartyGauge.settled(isPlayer: false) * 2,
-                                               HGSSGymLeaderArtwork.duration(fixture.intro!))
+                                               BattleEntranceTimeline.arrival + HGSSGymLeaderArtwork.duration(fixture.intro!))
                 var entrance = normal
                 entrance.confirmAnnouncement(at: challenge - 1)
                 #expect(entrance.totalFrames == normal.totalFrames)
@@ -160,6 +161,41 @@ struct BattleEntranceTimelineTests {
         }
     }
 
+    /// The challenge comes 8 frames after the trainer arrives.
+    private var gymChallenge: Int { BattleEntranceTimeline.arrival + BattleEntranceTimeline.gymChallengeFrame * 2 }
+
+    /// HGSS ov12_0225CE28: trainers slide in on the platforms like wild Pokémon, at the same 1.1× pace, without the
+    /// wild half-dark fade (user request 2026-12-05). Covers Gym Leaders and gauge trainers (no intro).
+    @Test func trainersSlideInOnTheirPlatforms() throws {
+        let trainer = try #require(LocalTrainerClass.with(gymID: "trainer-ace-trainer-f"))
+        let gauge = BattleEntranceTimeline.Gym(gymId: trainer.gymID, leaderName: trainer.name, intro: nil,
+            opponentBalls: HGSSPartyGauge.balls(for: [], count: 2), playerBalls: HGSSPartyGauge.balls(for: [player]))
+        for fixture in [gym, gauge] {
+            let entrance = timeline(gym: fixture)
+            for (tick, opponent, player) in [(0, -80, 336), (1, -80, 336), (2, -72, 328), (61, 184, 72)] as [(Int, CGFloat, CGFloat)] {
+                let frame = entrance.frame(at: tick)
+                #expect(frame.introPlatforms?.opponent == opponent && frame.introPlatforms?.player == player, "\(tick)")
+                #expect(frame.opponentTrainer?.x == opponent && frame.opponentTrainer?.y == 50 && frame.opponentTrainer?.cell == 0)
+                #expect(frame.playerTrainer?.x == player && frame.playerTrainer?.cell == 0)
+                #expect(frame.opponentOpacity == 0 && frame.opponentDarkness == 0 && frame.message == " " && frame.partyGauges.isEmpty)
+            }
+            // The challenge waits 8 frames after arrival instead of the original 34 (user request 2026-12-05).
+            #expect(gymChallenge == 62 + 16)
+            let arrived = entrance.frame(at: BattleEntranceTimeline.arrival)
+            #expect(arrived.introPlatforms == nil && arrived.opponentTrainer?.x == 192 && arrived.playerTrainer?.x == 64)
+            #expect(entrance.frame(at: gymChallenge - 1).message == " " && entrance.frame(at: gymChallenge).message != " ")
+        }
+        // Reduced motion keeps the trainer still from the first frame.
+        #expect(timeline(gym: gauge, reduced: true).frame(at: 0).introPlatforms == nil)
+        // Green, Red and nearby battles have no platform art for their building and snow backgrounds: no slide.
+        for id in ["green", "red", "link-trainer-0"] {
+            let still = timeline(gym: .init(gymId: id, leaderName: "N", intro: nil,
+                opponentBalls: HGSSPartyGauge.balls(for: [], count: 2), playerBalls: HGSSPartyGauge.balls(for: [player])))
+            #expect(still.frame(at: 0).introPlatforms == nil && still.frame(at: 0).opponentTrainer?.x == 192, "\(id)")
+            #expect(still.frame(at: BattleEntranceTimeline.gymChallengeFrame * 2).message != " ")
+        }
+    }
+
     private var gym: BattleEntranceTimeline.Gym {
         .init(gymId: "boulder", leaderName: "웅",
               intro: .init(frames: [.init(cell: 0, duration: 4, x: 0, y: 0), .init(cell: 2, duration: 2, x: 0, y: 0), .init(cell: 1, duration: 2, x: 2, y: 0)]),
@@ -168,11 +204,13 @@ struct BattleEntranceTimelineTests {
 
     @Test func gymLeaderChallengesShowsGaugesThenSendsOutFromAnOpeningBall() throws {
         let entrance = timeline(gym: gym)
-        let challenge = BattleEntranceTimeline.gymChallengeFrame * 2
-        let start = entrance.frame(at: 0)
+        let challenge = gymChallenge
+        // The leader arrives with the platforms, then plays the intro.
+        let arrival = BattleEntranceTimeline.arrival
+        let start = entrance.frame(at: arrival)
         #expect(start.message == " " && start.opponentOpacity == 0 && start.opponentHUDX == -256 && start.partyGauges.isEmpty)
         #expect(start.opponentTrainer?.cell == 0 && start.opponentTrainer?.x == 192 && start.opponentTrainer?.y == 50)
-        #expect(entrance.frame(at: 6).opponentTrainer?.cell == 1 && entrance.frame(at: 6).opponentTrainer?.x == 194)
+        #expect(entrance.frame(at: arrival + 6).opponentTrainer?.cell == 1 && entrance.frame(at: arrival + 6).opponentTrainer?.x == 194)
         #expect(start.playerTrainer?.x == 64 && start.playerOpacity == 0)
         try L10n.with(.korean) {
             #expect(entrance.frame(at: challenge).message == "체육관 관장 웅이 승부를 걸어왔다!")
@@ -251,7 +289,7 @@ struct BattleEntranceTimelineTests {
         let trainer = try #require(LocalTrainerClass.with(gymID: "trainer-youngster"))
         let entrance = timeline(gym: .init(gymId: trainer.gymID, leaderName: trainer.name, intro: nil,
             opponentBalls: HGSSPartyGauge.balls(for: [], count: 2), playerBalls: HGSSPartyGauge.balls(for: [player])))
-        let challenge = BattleEntranceTimeline.gymChallengeFrame * 2
+        let challenge = gymChallenge
         let sendOut = challenge + HGSSPartyGauge.settled(isPlayer: false) * 2 + BattleEntranceTimeline.announcementHold
         L10n.with(.korean) {
             #expect(BattleEntranceTimeline.challengeMessage(gymId: trainer.gymID, name: trainer.name) == "반바지 꼬마가 승부를 걸어왔다!")
