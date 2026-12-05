@@ -1533,5 +1533,8 @@
   "라운지를 사용하고 싶지 않다면\n설정에서 끌 수 있어요.": "If you'd rather not use the Lounge,\nturn it off in Settings.",
   "라운지가 열렸어요. 회복·PC·상점·통신을 한 곳에서 이용하고, 설정에서 끌 수 있어요.": "The Lounge is open: heal, use the PC, shop and Link in one place. You can turn it off in Settings.",
   "이로치 포켓몬이 원작 색과 반짝임으로 나오고, 미니 펫도 이로치 색으로 보여요.": "Shiny Pokémon appear in their HeartGold colours with the sparkle, and so does the mini pet.",
-  "야생 배틀이 원작 화면 전환과 발판 연출로 시작하고, 들판 하늘이 시간에 따라 바뀌어요.": "Wild battles open with the HeartGold transition and sliding platforms, and the field sky follows the time of day."
+  "야생 배틀이 원작 화면 전환과 발판 연출로 시작하고, 들판 하늘이 시간에 따라 바뀌어요.": "Wild battles open with the HeartGold transition and sliding platforms, and the field sky follows the time of day.",
+  "야생 포켓몬을 세 번 만나면 다음에는 반바지 꼬마나 엘리트트레이너 같은 트레이너가 승부를 걸어와요.": "After three wild Pokémon, a Trainer such as a Youngster or an Ace Trainer challenges you next.",
+  "PC 박스에 맡긴 포켓몬은 24시간이 지나면 HP·상태·PP가 회복돼요.": "Pokémon left in a PC Box recover their HP, status and PP after 24 hours.",
+  "업데이트를 '나중에'로 미루면 같은 버전은 다시 실행해도 또 묻지 않아요.": "If you choose Later on an update, that version won't ask again when you relaunch."
 }
