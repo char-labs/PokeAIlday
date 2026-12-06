@@ -1172,6 +1172,7 @@
  "{pokemon|은/는}\n{box|으로/로} 전송되었다!": "{pokemon} was transferred\nto {box}!",
  "{previous|이/가} 가득 차서\n{pokemon|은/는} {box|으로/로} 전송되었다!": "{previous} is full, so\n{pokemon} was transferred to {box}!",
  "마지막 포켓몬이에요!": "That's your last Pokémon!",
+ "학습장치를 지니고 있어서 놓아줄 수 없어요.": "It's holding the Exp. Share, so it can't be released.",
  "모험을 저장하지 못해 바꾸지 않았어요.": "Couldn't save your adventure, so nothing changed.",
  "박스 {number}": "Box {number}",
  "박스가 가득 찼어요.": "The Box is full.",

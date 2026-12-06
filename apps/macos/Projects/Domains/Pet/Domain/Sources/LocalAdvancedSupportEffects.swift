@@ -66,7 +66,7 @@ enum LocalAdvancedSupportEffects {
         case 266: own["follow-me"] = 1; logs.append(L10n.t("{userName|은/는} 중심이 되었다!", ["userName": userName]))
         case 270: failed() // Source TryHelpingHand requires a live doubles partner.
         case 271,415:
-            guard canSwapItems, user.knockedOffItem == nil, target.knockedOffItem == nil,
+            guard canSwapItems, user.knockedOffItem == nil, target.knockedOffItem == nil, !user.holdsExpShare, !target.holdsExpShare,
                   (user.heldItem != nil || target.heldItem != nil), target.ability?.identifier != "sticky-hold",
                   user.ability?.identifier != "multitype", target.ability?.identifier != "multitype", other["substitute-hp"] == nil else { failed(); return true }
             swap(&user.heldItem,&target.heldItem); logs.append(L10n.t("서로의 도구를 교환했다!"))

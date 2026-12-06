@@ -12,6 +12,16 @@ public extension InventoryItem {
 
     /// HGSS item_data.csv `prevent_toss`: HMs cannot be held, TMs can.
     var isHoldable: Bool { !isHiddenMachine }
+
+    /// HGSS bag TRASH is not offered in the TM/HM pocket. The Exp. Share is given only once, so it cannot be
+    /// tossed either (2026-12-06 user decision; HGSS lets it be tossed).
+    var isTossable: Bool { bagPocket != .technicalMachines && self != .expShare }
+}
+
+extension GamePokemon {
+    /// The save's one Exp. Share stays with the player: a holder cannot be released, and Fling, Trick and Switcheroo
+    /// fail on it (2026-12-06 user decision).
+    var holdsExpShare: Bool { heldItem == InventoryItem.expShare.heldID }
 }
 
 public extension TrainerGame {
@@ -40,10 +50,10 @@ public extension TrainerGame {
         return nil
     }
 
-    /// HGSS bag TRASH (`BagApp_PrepareContextMenu`): not offered in the TM/HM pocket.
+    /// HGSS bag TRASH (`BagApp_PrepareContextMenu`) for a tossable item (`isTossable`).
     @discardableResult
     mutating func tossItem(_ item: InventoryItem, count: Int) -> HeldItemRejection? {
-        guard canEditBag, item.bagPocket != .technicalMachines else { return .unavailable }
+        guard canEditBag, item.isTossable else { return .unavailable }
         return inventory.consume(item, count: count) ? nil : .notInBag
     }
 

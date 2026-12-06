@@ -115,10 +115,11 @@ struct InventoryBagOrderTests {
         #expect(game.moveBagItem(.ether, to: 0) == .notInBag)
     }
 
-    /// HGSS TRASH (`Pocket_TakeItem`): the chosen count leaves the bag; TMs/HMs and missing counts are refused.
+    /// HGSS TRASH (`Pocket_TakeItem`): the chosen count leaves the bag; TMs/HMs, the Exp. Share (2026-12-06 user
+    /// decision: it is given once) and missing counts are refused.
     @Test func tossingTakesTheChosenCount() {
         var game = TrainerGame()
-        game.inventory = Inventory(stacks: [.potion: 5, .tm02: 1])
+        game.inventory = Inventory(stacks: [.potion: 5, .tm02: 1, .expShare: 1])
         #expect(game.tossItem(.potion, count: 3) == nil)
         #expect(game.inventory.quantity(of: .potion) == 2)
         #expect(game.tossItem(.potion, count: 3) == .notInBag)
@@ -126,5 +127,7 @@ struct InventoryBagOrderTests {
         #expect(game.inventory.quantity(of: .potion) == 0)
         #expect(game.tossItem(.tm02, count: 1) == .unavailable)
         #expect(game.inventory.quantity(of: .tm02) == 1)
+        #expect(game.tossItem(.expShare, count: 1) == .unavailable)
+        #expect(game.inventory.quantity(of: .expShare) == 1)
     }
 }

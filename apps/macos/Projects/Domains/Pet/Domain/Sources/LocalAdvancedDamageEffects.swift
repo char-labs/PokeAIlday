@@ -56,7 +56,7 @@ enum LocalAdvancedDamageEffects {
         case 252: return own["active-turns", default: 1] > 1
         case 363: return (item(user.heldItem)?.naturalGiftPower ?? 0) == 0 || user.ability?.identifier == "klutz" || own["embargo"] != nil
         case 364: return other["protect"] == nil
-        case 374: return (item(user.heldItem)?.flingPower ?? 0) == 0 || user.ability?.identifier == "klutz" || own["embargo"] != nil
+        case 374: return (item(user.heldItem)?.flingPower ?? 0) == 0 || user.holdsExpShare || user.ability?.identifier == "klutz" || own["embargo"] != nil
         case 387:
             let others = user.moves.compactMap(\.moveId).filter { $0 != 387 }
             return others.isEmpty || others.contains { own["used-move-\($0)"] == nil }

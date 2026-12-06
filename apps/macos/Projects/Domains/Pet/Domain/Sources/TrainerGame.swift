@@ -348,8 +348,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             }
             guard pokemon.count == maximumPokemonCount,
                   let index = pokemon.firstIndex(where: { $0.id == id }) else { return }
+            guard !pokemon[index].holdsExpShare else { message = StorageRejection.holdsExpShare.message; return }
             let released = pokemon.remove(at: index)
-            keepExpShare(of: released)
             pokemon.append(pending)
             if activeID == released.id { activeID = pending.id }
             pendingCapturedPokemon = nil
@@ -360,8 +360,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         // Older local saves may already contain more than six Pokémon; retain them until the player chooses whom to release.
         guard pokemon.count > maximumPokemonCount,
               let index = pokemon.firstIndex(where: { $0.id == id }) else { return }
+        guard !pokemon[index].holdsExpShare else { message = StorageRejection.holdsExpShare.message; return }
         let released = pokemon.remove(at: index)
-        keepExpShare(of: released)
         if activeID == released.id { activeID = pokemon.first?.id }
         message = L10n.t("{pokemon|을/를} 놓아주었다.", ["pokemon": PokemonDisplayName.name(of: released)])
     }

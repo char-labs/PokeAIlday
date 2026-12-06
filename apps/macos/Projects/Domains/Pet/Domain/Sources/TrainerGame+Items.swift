@@ -10,9 +10,9 @@ extension TrainerGame {
         return true
     }
 
-    /// Releasing or trading away an Exp. Share holder puts the item back in the bag (spec 2026-12-02-exp-share).
+    /// Trading away an Exp. Share holder puts the item back in the bag (spec 2026-12-02-exp-share).
     mutating func keepExpShare(of pokemon: GamePokemon) {
-        if pokemon.heldItem == InventoryItem.expShare.heldID { inventory.add(.expShare) }
+        if pokemon.holdsExpShare { inventory.add(.expShare) }
     }
 
     public mutating func takeEvolutionStoneNotice() -> String? {

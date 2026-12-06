@@ -173,14 +173,13 @@ extension TrainerGame {
         guard battle == nil else { return .inBattle }
         guard isValid(location) else { return .invalid }
         guard let pet = storedPokemon(at: location) else { return .empty }
+        guard !pet.holdsExpShare else { return .holdsExpShare }
         switch location {
         case .party(let index):
             guard partyCanLose(index) else { return .lastHealthy }
-            keepExpShare(of: pet)
             pokemon.remove(at: index)
             reassignActiveIfNeeded()
         case .box(let box, let slot):
-            keepExpShare(of: pet)
             storage.boxes[box].slots[slot] = nil
             storage.clearRest(for: pet.id)
         }

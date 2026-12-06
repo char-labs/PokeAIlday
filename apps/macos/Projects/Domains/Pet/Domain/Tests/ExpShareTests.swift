@@ -219,9 +219,10 @@ struct ExpShareTests {
         #expect(game.hasReceivedExpShare)
         #expect(try reloaded(game).inventory.quantity(of: .expShare) == 1)
 
-        var tossed = game
-        _ = tossed.tossItem(.expShare, count: 1)
-        #expect(try reloaded(tossed).inventory.quantity(of: .expShare) == 0)
+        // It cannot be tossed; a bag that lost it some other way does not get another.
+        var lost = game
+        _ = lost.inventory.consume(.expShare)
+        #expect(try reloaded(lost).inventory.quantity(of: .expShare) == 0)
 
         #expect(try self.game(roster: [pet("Bulbasaur")], badges: [.boulder, .cascade]).inventory.quantity(of: .expShare) == 0)
         let server = try self.game(roster: [pet("Bulbasaur")], badges: [.boulder, .cascade, .thunder], extra: ["serverAuthority": true])
@@ -232,20 +233,49 @@ struct ExpShareTests {
 
     // MARK: Not losing it
 
-    @Test func releasingAHolderPutsItBackInTheBag() throws {
+    /// Like HGSS Mail ("Please remove the Mail."), a holder cannot be released from the party, a box or the full-party
+    /// choice (2026-12-06 user decision).
+    @Test func aHolderCannotBeReleased() throws {
         let holder = pet("Rattata", holding: "exp-share")
         var game = try game(roster: [pet("Bulbasaur"), holder])
-        let rejection = game.release(at: .party(1))
-        #expect(rejection == nil)
-        #expect(game.inventory.quantity(of: .expShare) == 1)
+        #expect(game.release(at: .party(1)) == .holdsExpShare)
+        #expect(game.pokemon.map(\.id).contains(holder.id))
+        #expect(game.deposit(partyIndex: 1, toBox: 0) == nil)
+        let slot = try #require(game.storage.boxes[0].slots.firstIndex { $0?.id == holder.id })
+        #expect(game.release(at: .box(0, slot)) == .holdsExpShare)
+        #expect(game.storage.boxes[0].slots[slot]?.id == holder.id)
 
         var overflow = try self.game(roster: [pet("Bulbasaur")] + (0..<6).map { _ in pet("Oddish") } + [holder])
         overflow.resolveRosterRelease(releasing: holder.id)
-        #expect(overflow.inventory.quantity(of: .expShare) == 1)
+        #expect(overflow.pokemon.map(\.id).contains(holder.id))
+        #expect(overflow.message == StorageRejection.holdsExpShare.message)
 
         var potion = try self.game(roster: [pet("Bulbasaur"), pet("Rattata", holding: "potion")])
-        potion.release(at: .party(1))
+        #expect(potion.release(at: .party(1)) == nil)
         #expect(potion.inventory == (try self.game(roster: [pet("Bulbasaur")])).inventory)
+    }
+
+    /// The player's Fling, Trick and Switcheroo fail while the user holds it, so it never leaves the party in battle.
+    @Test func battleMovesCannotTakeIt() throws {
+        for (move, targetItem) in [(374, nil), (271, "potion"), (415, "potion")] as [(Int, String?)] {
+            var user = GamePokemon(species: "Snorlax", level: 50)
+            var random = LocalBattleRandom(state: 1)
+            user.refreshLocalStats(random: &random)
+            user.ability = nil
+            user.moves = [try #require(LocalMoveCatalog.data.moves.first { $0.moveId == move })]
+            user.heldItem = "exp-share"
+            var wild = GamePokemon(species: "Snorlax", level: 50)
+            wild.refreshLocalStats(random: &random)
+            wild.ability = nil
+            wild.moves = [try #require(LocalMoveCatalog.data.moves.first { $0.moveId == 150 })]
+            wild.heldItem = targetItem
+            var battle = BattleState(wild: wild, log: "")
+            battle.localRandomState = 1
+            LocalCombat.turn(player: &user, battle: &battle, slot: 0)
+            #expect(user.heldItem == "exp-share", "move \(move)")
+            #expect(battle.wild.heldItem == targetItem, "move \(move)")
+            #expect(battle.playerConditions?["recycle-item"] == nil, "move \(move)")
+        }
     }
 
     @Test func tradingAHolderAwayKeepsItEvenIfTheTradeIsUndone() throws {

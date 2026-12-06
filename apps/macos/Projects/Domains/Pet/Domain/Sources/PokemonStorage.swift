@@ -89,7 +89,7 @@ public enum StorageLocation: Hashable, Sendable {
 }
 
 public enum StorageRejection: Error, Equatable, Sendable {
-    case inBattle, lastHealthy, boxFull, partyFull, empty, invalid, notSaved
+    case inBattle, lastHealthy, boxFull, partyFull, empty, invalid, notSaved, holdsExpShare
 
     /// Meaning translations of the HGSS box messages (msg_0025).
     public var message: String {
@@ -100,6 +100,8 @@ public enum StorageRejection: Error, Equatable, Sendable {
         case .partyFull: L10n.t("파티가 가득 찼어요.")
         case .empty, .invalid: L10n.t("포켓몬을 선택해 주세요.")
         case .notSaved: L10n.t("모험을 저장하지 못해 바꾸지 않았어요.")
+        // Like HGSS "Please remove the Mail." (msg_0025): the save's one Exp. Share never leaves with a Pokémon.
+        case .holdsExpShare: L10n.t("학습장치를 지니고 있어서 놓아줄 수 없어요.")
         }
     }
 }
