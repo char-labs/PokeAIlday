@@ -64,10 +64,13 @@ struct HGSSGymChallengeView: View {
         switch (focus, key) {
         case (.badges, .down) where challengeEnabled:
             onFocus(.challenge)
-        case (.badges, .up), (.badges, .down), (.badges, .left), (.badges, .right):
+        case (.badges, .left), (.badges, .right):
+            // Reading order across the row break (user request 2026-12-06), skipping locked badges.
             let selectable = Self.selectableSlots(for: game)
-            let slots = key == .left || key == .right ? selectable.filter { $0 / 4 == slot / 4 } : selectable
-            let target = GameGridNavigation.move(key, index: slot, count: 9, columns: 4, selectable: slots)
+            let target = key == .left ? selectable.last { $0 < slot } : selectable.first { $0 > slot }
+            if let target { onSelect(target) }
+        case (.badges, .up), (.badges, .down):
+            let target = GameGridNavigation.move(key, index: slot, count: 9, columns: 4, selectable: Self.selectableSlots(for: game))
             if target != slot { onSelect(target) }
             else if key == .down { onFocus(actionFocus) }
         case (.badges, .confirm): onFocus(actionFocus)

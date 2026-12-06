@@ -118,6 +118,30 @@ struct GymBadgeCaseVisualTests {
         #expect(battles == [GymBadge.allCases[2]] && returns == 1)
     }
 
+    /// ← and → run through the badges in reading order, across the row break (user request 2026-12-06): from the
+    /// lower row's first badge ← reaches the upper row's last, and back.
+    @Test func leftAndRightCrossTheRowBreak() {
+        var game = TrainerGame()
+        game.chooseStarter("Bulbasaur")
+        for badge in GymBadge.allCases.prefix(6) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        var selection: Int? = 4
+        func press(_ key: GameKey) {
+            let screen = HGSSGymChallengeView(game: game, signedIn: true, busy: false, selection: selection,
+                onSelect: { selection = $0 }, onStart: { _ in })
+            #expect(screen.handle(key))
+        }
+        press(.left)
+        #expect(selection == 3)
+        press(.right)
+        #expect(selection == 4)
+        selection = 0
+        press(.left) // The first badge has nothing before it.
+        #expect(selection == 0)
+        selection = 6
+        press(.right) // The next leader is the last selectable slot; the locked green badge is skipped.
+        #expect(selection == 6)
+    }
+
     @Test func bossAndRematchRespectAvailabilityOnEnter() throws {
         var game = TrainerGame()
         game.chooseStarter("Bulbasaur")
