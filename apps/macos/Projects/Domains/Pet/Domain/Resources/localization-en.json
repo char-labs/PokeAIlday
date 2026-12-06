@@ -1539,5 +1539,8 @@
   "야생 배틀이 원작 화면 전환과 발판 연출로 시작하고, 들판 하늘이 시간에 따라 바뀌어요.": "Wild battles open with the HeartGold transition and sliding platforms, and the field sky follows the time of day.",
   "야생 포켓몬을 세 번 만나면 다음에는 반바지 꼬마나 엘리트트레이너 같은 트레이너가 승부를 걸어와요.": "After three wild Pokémon, a Trainer such as a Youngster or an Ace Trainer challenges you next.",
   "PC 박스에 맡긴 포켓몬은 24시간이 지나면 HP·상태·PP가 회복돼요.": "Pokémon left in a PC Box recover their HP, status and PP after 24 hours.",
-  "업데이트를 '나중에'로 미루면 같은 버전은 다시 실행해도 또 묻지 않아요.": "If you choose Later on an update, that version won't ask again when you relaunch."
+  "업데이트를 '나중에'로 미루면 같은 버전은 다시 실행해도 또 묻지 않아요.": "If you choose Later on an update, that version won't ask again when you relaunch.",
+  "마티스를 처음 이기면 학습장치를 받아요. 지니게 하면 배틀에 나가지 않아도 경험치를 받아요. 배지가 3개 이상이면 가방에 이미 들어 있어요.": "Beat Lt. Surge for the first time to get the Exp. Share. A Pokémon holding it gains Exp. without battling. With three or more Badges, it's already in your Bag.",
+  "라운지 첫 안내에 상점·BP 교환소·PC 위치와 사람들에게 말을 걸면 꿀팁을 들을 수 있다는 내용을 더했어요.": "The Lounge's first-visit note now shows where the Mart, BP exchange and PC are, and that people there have tips.",
+  "트레이너 등장 도중 패널을 닫았다 열어도 등장이 처음부터 다시 나와요.": "If you close the panel while a Trainer is appearing, the entrance plays again from the start when you reopen it."
 }
