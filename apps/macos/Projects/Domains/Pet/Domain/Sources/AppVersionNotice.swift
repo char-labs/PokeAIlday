@@ -44,10 +44,20 @@ public enum AppVersionNotice {
             .max { isVersion($1.key, newerThan: $0.key) }?.value
     }
 
-    /// What changed in each version, told as Pokémon-world news: no numbers, no app words. Add one with the notes
+    /// What changed in each version, told as Pokémon-world news: no numbers, no app words. The tone follows HGSS's
+    /// Pokégear radio shows (msg_0412–msg_0420): a catchphrase that names the show, a host who talks to the listener, "Ta-da!",
+    /// and "Tune in next time". Add one with the notes
     /// when bumping `MARKETING_VERSION`.
     static var newsByVersion: [String: [String]] {
         [
+            "0.3.6": [
+                L10n.t("관동과 성도의 새 소식을 한자리에!\n포켓몬 뉴스 시간입니다!"),
+                L10n.t("첫 소식은 갈색시티에서 전해 드립니다!\n마티스 관장을 처음 꺾은 트레이너에게는…"),
+                L10n.t("짜잔! 학습장치를 준다고 하네요!\n지니게 하면 싸우지 않아도 쑥쑥 자란답니다!"),
+                L10n.t("다음은 라운지 소식입니다!\n사람들에게 말을 걸어 보셨나요?"),
+                L10n.t("상점과 PC가 어디 있는지는 물론,\n쏠쏠한 꿀팁까지 알려 준다고 합니다!"),
+                L10n.t("다음 소식도 기대해 주세요!\n이상, 포켓몬 뉴스였습니다!"),
+            ],
             "0.3.0": [
                 L10n.t("포켓몬 뉴스 속보를\n전해 드리겠습니다!"),
                 L10n.t("가까운 곳의 트레이너끼리\n배틀을 겨룰 수 있게 되었다고 합니다."),

@@ -1542,5 +1542,11 @@
   "업데이트를 '나중에'로 미루면 같은 버전은 다시 실행해도 또 묻지 않아요.": "If you choose Later on an update, that version won't ask again when you relaunch.",
   "마티스를 처음 이기면 학습장치를 받아요. 지니게 하면 배틀에 나가지 않아도 경험치를 받아요. 배지가 3개 이상이면 가방에 이미 들어 있어요.": "Beat Lt. Surge for the first time to get the Exp. Share. A Pokémon holding it gains Exp. without battling. With three or more Badges, it's already in your Bag.",
   "라운지 첫 안내에 상점·BP 교환소·PC 위치와 사람들에게 말을 걸면 꿀팁을 들을 수 있다는 내용을 더했어요.": "The Lounge's first-visit note now shows where the Mart, BP exchange and PC are, and that people there have tips.",
-  "트레이너 등장 도중 패널을 닫았다 열어도 등장이 처음부터 다시 나와요.": "If you close the panel while a Trainer is appearing, the entrance plays again from the start when you reopen it."
+  "트레이너 등장 도중 패널을 닫았다 열어도 등장이 처음부터 다시 나와요.": "If you close the panel while a Trainer is appearing, the entrance plays again from the start when you reopen it.",
+  "관동과 성도의 새 소식을 한자리에!\n포켓몬 뉴스 시간입니다!": "All the latest from Kanto and Johto!\nIt's time for Pokémon News!",
+  "첫 소식은 갈색시티에서 전해 드립니다!\n마티스 관장을 처음 꺾은 트레이너에게는…": "First, news from Vermilion City!\nTrainers who first beat Lt. Surge...",
+  "짜잔! 학습장치를 준다고 하네요!\n지니게 하면 싸우지 않아도 쑥쑥 자란답니다!": "Ta-da! They get an Exp. Share!\nIts holder grows without even battling!",
+  "다음은 라운지 소식입니다!\n사람들에게 말을 걸어 보셨나요?": "Next, news from the Lounge!\nHave you talked to the people there?",
+  "상점과 PC가 어디 있는지는 물론,\n쏠쏠한 꿀팁까지 알려 준다고 합니다!": "They'll tell you where the Mart and PC are,\nand share handy tips too!",
+  "다음 소식도 기대해 주세요!\n이상, 포켓몬 뉴스였습니다!": "Tune in next time!\nThat's all for Pokémon News!"
 }
