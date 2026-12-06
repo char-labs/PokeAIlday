@@ -207,8 +207,8 @@ struct HGSSLinkBattleScreen: View {
             }
             if center.peers.isEmpty {
                 HGSSDialogueText(text: Self.emptyText(for: center.status), lines: 3)
-                    .hgssDialoguePanel(height: HGSS.Metrics.dialogueLine * 3).frame(width: 480)
-                    .offset(x: 16, y: 150)
+                    .hgssDialoguePanel(height: HGSS.Metrics.dialogueLine * 3).frame(width: HGSS.Metrics.canvas.width)
+                    .offset(y: 150)
             }
             if !isAsking {
                 strip(text: center.notice ?? (center.peers.count > shown.count
@@ -333,7 +333,7 @@ struct HGSSLinkBattleScreen: View {
                                       accessibilityLabel: text) { buttons[$0].1() }
             }
         }
-        .padding(12)
+        // Edge to edge like `HGSSDialogueWindow` (user report 2026-12-06: gaps on both sides).
         .frame(width: 512, height: 384, alignment: .bottom)
     }
 

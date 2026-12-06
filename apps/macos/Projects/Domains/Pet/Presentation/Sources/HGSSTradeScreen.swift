@@ -177,8 +177,8 @@ struct HGSSTradeScreen: View {
             }
             if nearbyCount == 0 {
                 HGSSDialogueText(text: Self.emptyText(for: center.status), lines: 3)
-                    .hgssDialoguePanel(height: HGSS.Metrics.dialogueLine * 3).frame(width: 480)
-                    .offset(x: 16, y: 150)
+                    .hgssDialoguePanel(height: HGSS.Metrics.dialogueLine * 3).frame(width: HGSS.Metrics.canvas.width)
+                    .offset(y: 150)
             }
             strip(text: game.unsettledTrade != nil ? TradeRejection.pendingTrade.message : center.notice ?? (nearbyCount > shown.count
                     ? L10n.t("교환할 상대를 골라 주세요. (외 {count}명)", ["count": "\(nearbyCount - shown.count)"])
@@ -356,7 +356,7 @@ struct HGSSTradeScreen: View {
             }
             .frame(width: 112)
         }
-        .padding(12)
+        // Edge to edge like `HGSSDialogueWindow` (user report 2026-12-06: gaps on both sides).
         .frame(width: 512, height: 384, alignment: .bottom)
     }
 

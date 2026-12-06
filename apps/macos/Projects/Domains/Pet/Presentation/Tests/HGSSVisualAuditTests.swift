@@ -624,8 +624,10 @@ struct HGSSVisualAuditTests {
         try L10n.with(.korean) {
             let bundle = try resources()
             let font = try #require(NSFont(name: "Galmuri11-Regular", size: HGSS.ds(10)))
+            // The window spans the screen (2026-12-06); its text starts `dialogueInset` in from each edge.
+            let textWidth = HGSS.Metrics.canvas.width - 2 * HGSS.Metrics.dialogueInset
             func fits(_ line: String) -> Bool {
-                (line as NSString).size(withAttributes: [.font: font]).width <= 376
+                (line as NSString).size(withAttributes: [.font: font]).width <= textWidth
             }
             func screen(_ prompt: String, mode: HGSSShopScreen.Mode) -> some View {
                 HGSSShopScreen(mode: mode, money: 300, visible: [], selected: nil, returnSelected: false,
@@ -633,7 +635,7 @@ struct HGSSVisualAuditTests {
                     onSlot: { _ in }, onPage: { _ in }, onBack: {}, onStep: { _ in }, onBuy: {}, onYes: {}, onNo: {})
                     .environment(\.hgssAssetBundle, bundle)
             }
-            let dialogue = CGRect(x: 40, y: 16, width: 376, height: 64)
+            let dialogue = CGRect(x: HGSS.Metrics.dialogueInset, y: 16, width: textWidth, height: 64)
             for offer in StoreCatalog.offers {
                 for quantity in [1, 99] {
                     let item = offer.item.displayName
@@ -709,7 +711,10 @@ struct HGSSVisualAuditTests {
                 money: 18000, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
                 quantity: quantity, confirmingQuantity: confirming, showsAction: true)
                 .environment(\.hgssAssetBundle, bundle)
-            try render(view, name: name)
+            let image = try render(view, name: name)
+            // User report 2026-12-06: the question window had gaps on both sides; it spans the screen like the bag's.
+            try expectEdgeToEdgeWindow(image, top: true, name)
+            if confirming { try expectEdgeToEdgeWindow(image, top: false, name) }
         }
         // Battle Frontier exchange: the same screen paid in BP, with the widest balance (9999 BP).
         for (name, confirming) in [("exchange-bp", false), ("exchange-bp-confirm", true)] {
@@ -1001,8 +1006,8 @@ struct HGSSVisualAuditTests {
             .environment(\.hgssAssetBundle, bundle), name: "trainer-card-four-badges")
         try render(HGSSTrainerCardScreen(game: fourBadges, trainer: trainer, onEdit: {}, onClose: {})
             .environment(\.hgssAssetBundle, bundle), name: "trainer-card-four-badges-front")
-        try render(HGSSTrainerSetupFlow(current: nil, onCommit: { _, _ in true }, onCancel: {})
-            .environment(\.hgssAssetBundle, bundle), name: "trainer-setup-appearance")
+        try expectEdgeToEdgeWindow(try render(HGSSTrainerSetupFlow(current: nil, onCommit: { _, _ in true }, onCancel: {})
+            .environment(\.hgssAssetBundle, bundle), name: "trainer-setup-appearance"), top: false, "trainer-setup-appearance")
         L10n.with(.korean) {
             #expect(HGSSTrainerSetupFlow.line(.confirmName, appearance: .male, name: "금빛") == "너의 이름은 금빛이구나?")
             #expect(HGSSTrainerSetupFlow.line(.confirmName, appearance: .male, name: "하나") == "너의 이름은 하나구나?")
@@ -1076,7 +1081,8 @@ struct HGSSVisualAuditTests {
             gold.link.peerVersions = [longest.id: gold.link.version, newcomer.id: gold.link.version, other.id: "0.1.0 (1)", lyra.card.id: gold.link.version]
             gold.link.onPeers?([gold.card, longest, newcomer, other, lyra.card])
             try render(screen(gold), name: "link-battle-list" + suffix)
-            try render(screen(gold, picking: .level(newcomer)), name: "link-battle-level" + suffix)
+            try expectEdgeToEdgeWindow(try render(screen(gold, picking: .level(newcomer)), name: "link-battle-level" + suffix),
+                                       top: false, "link-battle-level")
             // One Pokémon: 3vs3 and 6vs6 are dimmed and the cursor starts on Free, over a list with trainers.
             alone.link.peerVersions = gold.link.peerVersions
             alone.link.onPeers?([alone.card, longest, newcomer, other])
@@ -1086,7 +1092,8 @@ struct HGSSVisualAuditTests {
             gold.link.onPeers?([lyra.card])
             gold.center.request(lyra.card, rule: .flat, size: .three)
             PairedBattleLink.flush()
-            try render(screen(gold), name: "link-battle-requesting" + suffix)
+            try expectEdgeToEdgeWindow(try render(screen(gold), name: "link-battle-requesting" + suffix), top: false,
+                                       beside: true, "link-battle-requesting")
             try render(screen(lyra), name: "link-battle-incoming" + suffix)
             lyra.center.answer(false)
             PairedBattleLink.flush()
@@ -1263,7 +1270,7 @@ struct HGSSVisualAuditTests {
         #expect(list.dataProvider?.data != incoming.dataProvider?.data && list.dataProvider?.data != offers.dataProvider?.data)
         #expect(gold.game.pokemon[3].name == "Haunter" && lyra.game.pokemon[1].name == "Gyarados")
         gold.center.finishTrade(); gold.center.close(); lyra.center.close()
-        try render(screen(gold), name: "trade-empty")
+        try expectEdgeToEdgeWindow(try render(screen(gold), name: "trade-empty"), top: false, beside: true, "trade-empty")
         // What the screen says when the network or the other side lets the trade down.
         gold.game.acceptEvolution(of: gold.game.pokemon[3].id)
         gold.center.open()
@@ -1433,6 +1440,30 @@ struct HGSSVisualAuditTests {
     }
 
     @discardableResult
+    /// A message window at the top or bottom of the screen reaches both screen edges, like `HGSSDialogueWindow`: its
+    /// white inside starts within 16 pt of each edge (the frame itself is 14 pt). `beside` windows share their row with
+    /// buttons on the right, so only the left edge is checked.
+    private func expectEdgeToEdgeWindow(_ image: CGImage, top: Bool, beside: Bool = false, _ name: String) throws {
+        let measure = PixelMeasure(image), width = image.width
+        let rows = top ? stride(from: 0, to: image.height * 3 / 10, by: 2) : stride(from: image.height * 7 / 10, to: image.height, by: 2)
+        var widest: Range<Int>?
+        for y in rows {
+            var start: Int?
+            for x in 0...width {
+                let white = x < width && measure.color(x: x, y: y).map { min($0.redComponent, $0.greenComponent, $0.blueComponent) > 0.94 } == true
+                if white, start == nil { start = x }
+                if !white, let first = start {
+                    if x - first > (widest?.count ?? width * 2 / 5) { widest = first..<x }
+                    start = nil
+                }
+            }
+        }
+        let window = try #require(widest, "\(name): no message window")
+        let scale = CGFloat(width) / HGSS.Metrics.canvas.width
+        #expect(CGFloat(window.lowerBound) / scale <= 16, "\(name): left gap \(window.lowerBound)")
+        if !beside { #expect(CGFloat(width - window.upperBound) / scale <= 16, "\(name): right gap \(width - window.upperBound)") }
+    }
+
     private func render<V: View>(_ view: V, name: String, size: CGSize = HGSS.Metrics.canvas) throws -> CGImage {
         let content = view.environment(\.colorScheme, .light).buttonStyle(HGSSButtonStyle())
             .frame(width: size.width, height: size.height)

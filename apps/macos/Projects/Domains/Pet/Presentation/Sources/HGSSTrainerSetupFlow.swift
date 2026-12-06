@@ -69,10 +69,11 @@ struct HGSSTrainerSetupFlow: View {
                     HGSSFieldChoices(titles: [L10n.t("예"), L10n.t("아니요")], selected: answer, onHover: { answer = $0 }) {
                         answer = $0; confirm()
                     }
+                    .padding(.trailing, HGSS.Metrics.gap)
                 }
+                // Edge to edge like `HGSSDialogueWindow` (user report 2026-12-06: gaps on both sides).
                 HGSSDialogueText(text: failed ? StorageRejection.notSaved.message : Self.line(step, appearance: appearance, name: name)).hgssDialoguePanel()
             }
-            .padding(12)
         }
         .frame(width: 512, height: 384)
         .clipped()

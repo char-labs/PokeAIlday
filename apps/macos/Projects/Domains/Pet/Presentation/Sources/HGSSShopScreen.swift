@@ -206,13 +206,14 @@ struct HGSSShopScreen: View {
                 .hgssFit(lines: 2, minimumScale: HGSS.Fit.tight)
                 .hgssDialoguePanel()
                 // Spans the screen like the dialogue above, flush with the bottom edge as that one is with the top.
-                .frame(width: HGSS.Metrics.canvas.width - 32)
+                .frame(width: HGSS.Metrics.canvas.width)
                 .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height, alignment: .bottom)
                 .allowsHitTesting(false)
         }
     }
 
-    /// Dialogue window (2,1) 27×4 with its 8 px frame, covering the money header as in the original.
+    /// Dialogue window (2,1) 27×4 with its 8 px frame, covering the money header as in the original. It spans the
+    /// screen's full width instead of DS x 8-240, like the bag's windows (user report 2026-12-06).
     private func dialogue(_ message: String) -> some View {
         // The confirmation needs both lines; its prize was described while choosing the quantity.
         let productDescription = mode == .confirm ? nil : productDescription
@@ -236,8 +237,7 @@ struct HGSSShopScreen: View {
             }
         }
             .hgssDialoguePanel(height: productDescription == nil ? HGSS.Metrics.dialogueLine * 2 : 72)
-            .frame(width: 424)
-            .offset(x: 16)
+            .frame(width: HGSS.Metrics.canvas.width)
             .accessibilityAddTraits(.updatesFrequently)
     }
 

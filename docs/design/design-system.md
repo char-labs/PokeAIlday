@@ -79,6 +79,7 @@ PokeAIlday macOS 화면을 새로 만들거나 고칠 때 쓰는 토큰·컴포�
 
 - 시설 직원·안내 NPC·배틀·기술 학습처럼 화면 하단에 대사만 보이면 `HGSSDialogueWindow(text:showsContinue:)`를 쓴다. 다음 페이지가 있을 때만 진행 표시를 켠다. 진행 입력과 선택지는 해당 화면이 처리한다. 글은 창 왼쪽에서 24pt 안쪽에서 시작하고, 오른쪽은 진행 표시 자리를 포함해 32pt를 비운다. 원작 프린터 위치(타일 (2, 19), 32pt)보다 8pt 왼쪽이며, 2026-12-02 사용자 요청에 따른 원작에 없는 앱의 선택이다(`BattleLearningVisualTests.dialogueTextStartsTwentyFourPointsIn`).
 - 선택지 옆이나 상점의 대화창에는 `HGSSDialogueText(text:).hgssDialoguePanel()`을 쓴다. 기본 글 영역은 64pt이며, 필드 대화와 같은 테두리에 좌우 24pt·위아래 16pt 여백을 둔다. 첫 줄은 글 영역의 왼쪽 위에서 시작한다. 한 줄 대사는 아래 줄을 비워 두고, 두 줄 대사는 같은 위치에서 시작해 둘째 줄을 32pt 아래에 찍는다.
+- 화면 위나 아래에 붙는 대화창은 `HGSSDialogueWindow`처럼 화면 양 끝까지 채운다. 원작 창 위치(DS x 8~240 등)의 좌우 여백을 남기지 않는다. 오른쪽에 버튼이 붙는 창은 왼쪽 끝부터 버튼 앞까지 채운다(2026-12-03 가방, 2026-12-06 상점·BP 교환·통신 대전·교환·트레이너 설정, `HGSSVisualAuditTests.expectEdgeToEdgeWindow`). 원작 그림에 창이 그려진 이름 짓기 화면은 예외다.
 - PC·이름 입력·진화처럼 그림에 창이 포함된 화면은 `HGSSDialogueText(text:).hgssDialogueArea()`를 그림 안쪽에 놓는다. 진화·이름 입력 그림은 `hgssSymmetricDialogueArtwork()`로 오른쪽 테두리를 왼쪽과 같은 두께로 그린다. 진행 표시는 그 위에 따로 그린다. 순차 출력은 `visibleCharacters`로 표시할 글자 수를 전달한다. 글자가 나타나는 동안 줄 위치가 유지된다.
 - 대화 중 예/아니요 같은 선택은 원작 필드처럼 대화창 위 오른쪽에 `HGSSFieldChoices`로 띄운다(한 줄 16px, 커서 ▶). 흰 사각형(`HGSSFrame` 채움)이나 `HGSSButtonStyle` 버튼으로 새 선택 창을 만들지 않는다. 원작 그림으로 그리는 상점·PC·파티 메뉴는 그 그림을 쓴다.
 - 제목·상품 설명·버튼이 함께 있는 복합 창은 대사 부분에 `HGSSDialogueText`를 쓴다. 긴 본문은 `lines: nil`로 모두 표시한다. 목록 조작 안내에는 `HGSSPromptBar`를 쓴다.
