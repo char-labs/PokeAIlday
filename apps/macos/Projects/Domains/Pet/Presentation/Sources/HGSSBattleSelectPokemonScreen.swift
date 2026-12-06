@@ -84,6 +84,8 @@ struct HGSSBattleSelectPokemonScreen<Icon: View>: View {
     private func label(_ text: String) -> some View {
         Text(text).font(HGSS.font(24)).foregroundStyle(Color.white)
             .shadow(color: Color(red: 82 / 255, green: 99 / 255, blue: 99 / 255), radius: 0, x: 2, y: 2)
+            // Drawn over its button, so a click on the words reaches the button (user report 2026-12-06).
+            .allowsHitTesting(false)
     }
 }
 
