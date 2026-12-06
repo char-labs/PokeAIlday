@@ -107,6 +107,50 @@ struct PCStoragePresentationTests {
         }
     }
 
+    /// RELEASE on a Pokémon holding the Exp. Share shows the refusal instead of the YES/NO question, and nothing is
+    /// released (2026-12-06 user decision, like HGSS Mail).
+    @Test func releasingAnExpShareHolderShowsTheRefusal() throws {
+        let bundle = try resources()
+        var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(Self.game())) as? [String: Any])
+        var party = try #require(object["pokemon"] as? [[String: Any]])
+        party[1]["heldItem"] = InventoryItem.expShare.heldID
+        object["pokemon"] = party
+        let game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(game.pokemon[1].heldItem == InventoryItem.expShare.heldID)
+        var applied = 0
+        func window(_ view: HGSSPCStorageView) -> NSWindow {
+            let window = NSWindow(contentRect: NSRect(x: -4000, y: -4000, width: 512, height: 768), styleMask: .borderless,
+                                  backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: view.environment(\.hgssAssetBundle, bundle).environment(\.colorScheme, .light))
+            window.contentView?.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            return window
+        }
+        func snapshot(_ window: NSWindow) throws -> Data {
+            let view = try #require(window.contentView)
+            let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            return try #require(bitmap.representation(using: .png, properties: [:]))
+        }
+        let release = try #require(HGSSPCStorageView(game: game, sprite: { _ in nil }, menuIcon: Self.menuIcon, apply: { _ in nil },
+                                                     onClose: {}, focus: .party(1)).menuItems.firstIndex(of: .release))
+        let pressed = window(HGSSPCStorageView(game: game, sprite: { _ in nil }, menuIcon: Self.menuIcon,
+                                               apply: { _ in applied += 1; return nil }, onClose: {},
+                                               focus: .party(1), overlay: .menu(release), partyOpen: true))
+        defer { pressed.close() }
+        let enter = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: pressed.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 36))
+        #expect(GameKeyboardRouter.shared.route(enter, in: pressed))
+        pressed.contentView?.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        let refusal = window(HGSSPCStorageView(game: game, sprite: { _ in nil }, menuIcon: Self.menuIcon, apply: { _ in nil }, onClose: {},
+                                               focus: .party(1), notice: StorageRejection.holdsExpShare.message, partyOpen: true))
+        defer { refusal.close() }
+        #expect(try snapshot(pressed) == snapshot(refusal))
+        #expect(applied == 0)
+    }
+
     /// Party of four, box 1 holding three (one fainted).
     static func game() -> TrainerGame {
         var starter = TrainerGame()
