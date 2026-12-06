@@ -85,7 +85,7 @@ v0.2.9 이하 빌드는 `.com`만 읽어 앱 안에서 새 버전을 알 수 없
 6. 업데이터 포함 기준 버전을 먼저 배포한다. 이전 버전에는 업데이터 자체가 없을 수 있으므로 바로 강제 정책을 켜지 않는다.
 7. 서명된 이전 버전에서 다운로드, 서명 실패, 취소, 설치, 재실행, 세이브/Keychain/활동 큐 보존을 실제 검증한다. 이후 게시/필수 최소 build 활성화는 별도 승인으로 진행한다.
 
-Release `build-dmg.sh`는 DMG 옆에 같은 빌드의 `PokeAIlday.app.dSYM`(공개 미리보기는 `PokeAIlday-public-preview.app.dSYM`)을 남긴다. 공개 저장소·다운로드에는 올리지 않고 릴리스마다 보관한다. Mixpanel `app_crashed`의 `appBinaryUUID`가 `dwarfdump --uuid`와 같은 dSYM을 골라 `atos -arch arm64 -o <dSYM>/Contents/Resources/DWARF/PokeAIlday -l 0x100000000 <0x100000000 + appFrames 값>`으로 줄을 찾는다([크래시 진단 명세](../specs/2026-12-04-crash-diagnostics.md)).
+Release `build-dmg.sh`는 DMG 옆에 같은 빌드의 `PokeAIlday.app.dSYM`(공개 미리보기는 `PokeAIlday-public-preview.app.dSYM`)을 남긴다. 공개 저장소·다운로드에는 올리지 않고, 배포 Mac의 `~/Library/Application Support/PokeAIlday-release/dSYMs/vX.Y.Z-<build>/`에 릴리스마다 보관한다(다음 빌드가 DMG 옆 dSYM을 덮어쓴다). 보관 뒤 `dwarfdump --uuid`가 DMG 안 앱의 실행 파일과 같은지 확인한다. Mixpanel `app_crashed`의 `appBinaryUUID`가 `dwarfdump --uuid`와 같은 dSYM을 골라 `atos -arch arm64 -o <dSYM>/Contents/Resources/DWARF/PokeAIlday -l 0x100000000 <0x100000000 + appFrames 값>`으로 줄을 찾는다([크래시 진단 명세](../specs/2026-12-04-crash-diagnostics.md)).
 
 최소 버전을 올릴 때 호환 가능한 published 릴리스가 필요하다. 문제가 생기면 enforcement를 끄고 더 큰 policyVersion으로 복구한다. 이미 배포한 build 번호를 재사용하지 않는다.
 
