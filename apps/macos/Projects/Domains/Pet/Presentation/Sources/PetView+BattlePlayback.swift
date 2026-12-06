@@ -53,7 +53,10 @@ extension PetView {
                 entranceFrame = nil; gymLeaderFrame = nil; gymCutIn = nil
                 entrancePlaybackID = nil
                 entranceConfirmation = .inactive
-                store.acknowledgeGymEntrance(opponent.id)
+                // Closing the panel cancels an unfinished trainer entrance; it plays again from the start when the panel
+                // reopens. A wild Pokémon still waits without a second entrance.
+                if Task.isCancelled, store.gymEntranceOpponentID == opponent.id { enteredOpponents.remove(enteredOpponentKey(opponent)) }
+                else { store.acknowledgeGymEntrance(opponent.id) }
             }
         }
         if let peer = linkBattle?.session?.peer, let battle = battleGame.battle {

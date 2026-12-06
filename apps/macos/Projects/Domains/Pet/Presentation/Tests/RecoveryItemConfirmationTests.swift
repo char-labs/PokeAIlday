@@ -277,10 +277,14 @@ final class FakeRecoveryStore: TokenUsageViewState {
     var isAgentActive: Bool { false }
     var accountMessage: String? { nil }
     var serverStoreOffers: [StoreOffer] { [] }
-    var gameCommandInFlight: Bool { false }
+    var gameCommandInFlight = false
     var isLoadingRecoveryOptions: Bool { false }
-    var gymEntranceOpponentID: UUID? { nil }
-    func acknowledgeGymEntrance(_ id: UUID) {}
+    var gymEntranceOpponentID: UUID?
+    var acknowledgedEntrances: [UUID] = []
+    func acknowledgeGymEntrance(_ id: UUID) {
+        acknowledgedEntrances.append(id)
+        if gymEntranceOpponentID == id { gymEntranceOpponentID = nil }
+    }
     var battleFeedback: String? { nil }
     func dismissBattleFeedback() {}
     func refreshLearnedMoves() {}
@@ -298,7 +302,8 @@ final class FakeRecoveryStore: TokenUsageViewState {
     func renamePokemon(_ id: UUID, to nickname: String) -> StorageRejection? { nil }
     func dismissNicknameOffer() {}
     var startedBattles = 0
-    func startBattle() { startedBattles += 1 }
+    var onStartBattle: (() async -> Void)?
+    func startBattle() async { startedBattles += 1; await onStartBattle?() }
     var themeChoices: [(EncounterWaitingTheme, EncounterWaitingTheme)] = []
     var loungeChoices: [Bool] = []
     func recordLoungeChoice(enabled: Bool) { loungeChoices.append(enabled) }
