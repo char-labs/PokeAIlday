@@ -275,3 +275,20 @@ Finder에서 배경 파일을 별도 아이콘으로 표시해 가로 스크롤�
 | 공개 DMG | 검증용 피드 파일을 지우고 v0.3.5를 정식 최신 릴리스로 바꾼 뒤 두 저장소에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같다. 본 저장소 v0.3.5 태그는 `0e7a8ab`이다. |
 
 확인하지 못한 것: 처음 설치의 DMG 창, 0.3.4 이전 버전에서의 업데이트, 업데이트 뒤 파티 화면(펫 그림으로만 확인).
+
+## 0.3.6(build 43) 배포 기록
+
+2026-12-06. `62d1657`(라운지 TV 뉴스 커밋)에서 빌드했다. TV 뉴스가 빠진 첫 빌드는 버리고 다시 만들었다. `release-preflight.py` 통과(이번부터 TV 뉴스도 확인). 배포한 DMG는 SHA-256 `debb5b245533e0292de912bc644addba934d4d91c830781cd59906172edefc01`, 32,111,803바이트다.
+
+| 경로 | 관찰 결과 |
+| --- | --- |
+| 자동 테스트 | PetPresentation 887 통과(트레이너 등장 수정·라운지·배지 변경 포함, 준비 커밋 전). 준비 뒤 `AppVersionNoticeTests` 8, 라운지 46(`HGSSLoungeTests`·`LoungeOneRoomTests`), `test-release-preflight.py` 11 통과. 새로워진 점과 TV 뉴스는 게임 글꼴 한·영 렌더로 상자 안에 들어가는 것을 봤다. |
+| 서명·공증 | `build-dmg.sh`가 Developer ID 서명, 공증(Accepted), staple, 전투 카탈로그 검증을 마쳤다. |
+| 운영 분석 토큰 | 후보 DMG 안 앱이 `scripts/release_analytics.py` 대조를 통과했다. Info.plist는 0.3.6·43·`PokeAIldayUpdatesEnabled` YES. 앱 안 영어 리소스에 0.3.6 안내와 TV 뉴스가 들어 있다. |
+| 릴리스 쌍 검증 | `make macos-release-verify STYLED_DMG=1`이 0.3.5(42)에서 후보(43)로 PASS. |
+| 0.3.5 → 0.3.6 Sparkle 앱 내 업데이트(게시 전) | 공개 0.3.5 DMG에서 꺼낸 앱의 `SUFeedURL`·`PokeAIldayReleaseFeedURL`을 `PokeAIlday-downloads` v0.3.6 사전 릴리스의 서명된 `appcast.xml`·`latest.json`으로 바꾸고 Developer ID로 다시 서명했다. 격리 홈(`CFFIXED_USER_HOME`, `POKEAILDAY_ANALYTICS_QA=1`)에 트레이너 「가」·배지 2개·이상해꽃 Lv.100·이상해씨 Lv.5 세이브를 넣었다(QA 모드는 `PokeAIlday-QA/local-v1`을 읽는다). 펫을 눌러 패널을 열자 "현재 버전 0.3.5 → 새 버전 0.3.6"과 새 문구가 나왔고, **업데이트**를 누르자 약 13초에 같은 경로가 build 43(Notarized Developer ID)으로 바뀌었다. 조작은 백그라운드 접근성 클릭으로 했다. |
+| 자동 재실행 | 다시 실행된 앱이 남아 있지 않았다(설치본이 실행 중이라 실제 홈의 잠금에 막힘, 0.3.5 기록과 같다). |
+| 업데이트 뒤 세이브 | 0.3.5가 설치 직전에 저장했다. 같은 격리 홈으로 build 43을 열자 펫으로 이상해꽃이 나왔고, 0.3.6 "새로워진 점" 세 줄이 나왔다. 복호화한 세이브의 트레이너·배지·파티·HP·가방이 업데이트 전과 같고, 배지가 2개라 학습장치 백필은 없었다(기대대로). 실제 설정을 공유하므로 **확인**은 누르지 않았다. |
+| 공개 DMG | 검증용 피드 파일을 지우고 v0.3.6을 정식 최신 릴리스로 바꾼 뒤 두 저장소에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같다(본 저장소는 비공개라 `gh release download`). 본 저장소 v0.3.6 태그는 `62d1657`이다. |
+
+확인하지 못한 것: 처음 설치의 DMG 창, 0.3.5 이전 버전에서의 업데이트, 배지 3개 이상 세이브의 업데이트 뒤 백필(테스트와 Debug 앱 확인에만 근거), 업데이트 뒤 라운지 TV 화면.
