@@ -1,18 +1,18 @@
 {
-  "version": "0.3.6",
-  "build": 43,
+  "version": "0.3.7",
+  "build": 44,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "마티스를 처음 이기면 학습장치를 받아요(배지가 3개 이상이면 가방에 들어 있어요). 업데이트해도 지금까지의 모험은 그대로 이어져요.",
-    "en": "Beat Lt. Surge for the first time to get the Exp. Share (with three or more Badges, it's already in your Bag). Updating keeps your adventure as it is."
+    "ko": "학습장치는 이제 버리거나 잃지 않아요. 학습장치를 지닌 포켓몬은 놓아줄 수 없어요. 업데이트해도 지금까지의 모험은 그대로 이어져요.",
+    "en": "The Exp. Share can no longer be tossed or lost, and a Pokémon holding it can't be released. Updating keeps your adventure as it is."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.6/pokeAIlday.dmg",
-    "bytes": 32111803,
-    "sha256": "debb5b245533e0292de912bc644addba934d4d91c830781cd59906172edefc01",
-    "edSignature": "+MHZMhMSEmNGTAPdCR9YAtBQBjK7DD/y/5cnx5OJv0lTaeFgSLWOkDv7qB3G8FBMWvfxlmlSNl5v9cOJK3huAQ=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.7/pokeAIlday.dmg",
+    "bytes": 32121269,
+    "sha256": "38dc1f23bbc8a20d3774070fc5509ed5640afe6177c8f4989b54ba608be5f619",
+    "edSignature": "X7qOWqNcBudkzXyZ03o/pW7Oxac8L5XEYVZGhFhukkrn807k6ar2GY6ubJWXZrQ1oJcWbZzTw0SOQaIUi0wqBQ=="
   }
 }

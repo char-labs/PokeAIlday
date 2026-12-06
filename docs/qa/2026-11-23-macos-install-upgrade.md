@@ -292,3 +292,20 @@ Finder에서 배경 파일을 별도 아이콘으로 표시해 가로 스크롤�
 | 공개 DMG | 검증용 피드 파일을 지우고 v0.3.6을 정식 최신 릴리스로 바꾼 뒤 두 저장소에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같다(본 저장소는 비공개라 `gh release download`). 본 저장소 v0.3.6 태그는 `62d1657`이다. |
 
 확인하지 못한 것: 처음 설치의 DMG 창, 0.3.5 이전 버전에서의 업데이트, 배지 3개 이상 세이브의 업데이트 뒤 백필(테스트와 Debug 앱 확인에만 근거), 업데이트 뒤 라운지 TV 화면.
+
+## 0.3.7(build 44) 배포 기록
+
+2026-12-06. `49fd956`(준비 커밋)에서 빌드했다. `release-preflight.py` 통과. 배포한 DMG는 SHA-256 `38dc1f23bbc8a20d3774070fc5509ed5640afe6177c8f4989b54ba608be5f619`, 32,121,269바이트다.
+
+| 경로 | 관찰 결과 |
+| --- | --- |
+| 자동 테스트 | PetPresentation 890 통과(준비 커밋 전), PetDomain 707 통과(학습장치 변경 뒤), `make ui-check`·`make layout-check` 통과. 준비 뒤 `AppVersionNoticeTests` 8, `test-release-preflight.py` 통과. 새로워진 점과 TV 뉴스는 게임 글꼴 한·영 렌더로 상자 안에 들어가는 것을 봤다. |
+| 서명·공증 | `build-dmg.sh`가 Developer ID 서명, 공증(Accepted), staple, 전투 카탈로그 검증을 마쳤다. |
+| 운영 분석 토큰 | 후보 DMG 안 앱이 `scripts/release_analytics.py` 대조를 통과했다. Info.plist는 0.3.7·44·`PokeAIldayUpdatesEnabled` YES. 앱 안 영어 리소스에 0.3.7 TV 뉴스가, 리소스에 `bag-move-cursor.png`가 들어 있다. |
+| 릴리스 쌍 검증 | `make macos-release-verify STYLED_DMG=1`이 0.3.6(43)에서 후보(44)로 PASS. |
+| 0.3.6 → 0.3.7 Sparkle 앱 내 업데이트(게시 전) | 공개 0.3.6 DMG에서 꺼낸 앱의 `SUFeedURL`·`PokeAIldayReleaseFeedURL`을 `PokeAIlday-downloads` v0.3.7 사전 릴리스의 서명된 `appcast.xml`·`latest.json`으로 바꾸고 Developer ID로 다시 서명했다. 0.3.6 기록의 격리 홈(트레이너 「가」·배지 2개·이상해꽃 Lv.100·이상해씨 Lv.5)을 복사해 썼다. 패널을 열자 "현재 버전 0.3.6 → 새 버전 0.3.7"과 새 문구, **업데이트** 버튼이 나왔고, 누르자 약 12초에 같은 경로가 build 44(Notarized Developer ID)로 바뀌었다. 조작은 백그라운드 접근성 클릭으로 했다. |
+| 자동 재실행 | 다시 실행된 앱이 남아 있지 않았다(0.3.5·0.3.6 기록과 같다). |
+| 업데이트 뒤 세이브 | 같은 격리 홈으로 build 44를 열자 0.3.7 "새로워진 점" 두 줄이 나왔다. 복호화한 세이브의 트레이너·배지·파티·돈이 업데이트 전과 같고, 가방은 같은 도구·수량에서 순서만 0.3.6의 설치 직전 저장으로 정렬됐다. **확인**은 누르지 않았다. |
+| 공개 DMG | 검증용 피드 파일을 지우고 v0.3.7을 정식 최신 릴리스로 바꾼 뒤 두 저장소에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같다. 본 저장소 v0.3.7 태그는 `49fd956`이다. |
+
+확인하지 못한 것: 처음 설치의 DMG 창, 0.3.6 이전 버전에서의 업데이트, 실제 앱 화면에서의 PC 놓아주기 거절 문구(오프스크린 테스트에만 근거), 업데이트 뒤 라운지 TV 화면.
