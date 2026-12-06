@@ -19,6 +19,7 @@
 - [들판 대기 화면의 시간대 하늘](2026-12-03-field-time-of-day.md) — Implementing — Mac 시스템 시간대 기준으로 새벽(4–6)·낮·노을(17–20)·밤(20–4) 하늘과 땅 색, 경계 앞뒤 30분 동안 섞임.
 - [이로치 미니 펫 아이콘](2026-12-03-shiny-mini-pet-icon.md) — Implementing — 이로치 대표의 미니 펫을 같은 하트골드 아이콘에 종별로 직접 정한 이로치 색을 칠해 그림.
 - [이로치 출현·포획 분석](2026-12-03-shiny-analytics.md) — Implementing — 이로치 조우 저장 때 `shiny_encounter_available`, 포획 저장 때 `shiny_capture_completed`(도감 번호만).
+- [라운지 첫 안내와 옆벽 창구 카펫](2026-12-06-lounge-intro-and-counter-mats.md) — Implementing — 첫 안내에 상점·BP 교환소·PC 위치와 NPC 꿀팁 두 쪽을 더하고 다시 한 번 보이며, BP·상점 점원 앞에 돌린 입구 매트를 깐다.
 - [라운지 켜기·끄기 설정](2026-12-03-lounge-setting.md) — Implementing — 라운지를 기본으로 켜고, 설정에서 끌 수 있게 하며, 첫 방문 안내에 그 사실을 한 번 알리고, 바꿀 때 `lounge_setting_changed`를 기록.
 - [배틀 대기 화면 테마 선택](2026-12-03-encounter-waiting-theme.md) — Implementing — 설정에서 들판(새 화면)과 기존(0.3.2) 대기 화면 중 고르고, 바꿀 때 `encounter_theme_selected`를 기록.
 - [야생 출현 대기 화면의 풀숲과 파티](2026-12-02-wild-waiting-field-and-party.md) — Implementing — 대기 화면을 두 화면으로(위는 대표 펫이 선 루트 29 풀숲, 흔들림이 펫에게 다가옴; 아래는 원작 파티 화면). 조우는 원작 배틀 등장과 싸운다·가방·나중에·포켓몬 명령으로.

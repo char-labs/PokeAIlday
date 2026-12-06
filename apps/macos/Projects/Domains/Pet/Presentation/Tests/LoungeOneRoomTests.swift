@@ -233,6 +233,22 @@ struct LoungeOneRoomTests {
         }
     }
 
+    /// Spec 2026-12-06-lounge-intro-and-counter-mats item 4: the doormat, turned lengthwise (16 wide, 28 deep), lies
+    /// under each side-wall clerk's stand tile, and the entrance mat stays crosswise.
+    @Test func theSideWallClerksHaveATurnedMatBeforeThem() throws {
+        let scene = try #require(HGSSLoungeFloorMesh.load("1F", bundle: bundle))
+        let mat = try #require(scene.materials.firstIndex { $0.texture?.contains("d_mat01") == true })
+        let footprints = scene.meshes.filter { $0.material == mat }.map { mesh in
+            let xs = stride(from: 0, to: mesh.positions.count, by: 3).map { mesh.positions[$0] }
+            let zs = stride(from: 2, to: mesh.positions.count, by: 3).map { mesh.positions[$0] }
+            return (x: Int(xs.max()! + xs.min()!) / 32, z: Int(zs.max()! + zs.min()!) / 32,
+                    width: xs.max()! - xs.min()!, depth: zs.max()! - zs.min()!)
+        }
+        let turned = footprints.filter { $0.width == 16 && $0.depth == 28 }.map { [$0.x, $0.z] }
+        #expect(Set(turned) == [[3, 6], [3, 8], [16, 9]])
+        #expect(footprints.filter { $0.width == 28 && $0.depth == 16 }.count == 1)
+    }
+
     @Test func theLayoutHasOneFloorAndNoStairs() throws {
         let layout = try layout()
         #expect(Array(layout.floors.keys) == ["1F"])
@@ -292,6 +308,21 @@ struct LoungeOneRoomTests {
         content.cacheDisplay(in: content.bounds, to: rep)
         try #require(rep.representation(using: .png, properties: [:])).write(to: try auditDirectory().appendingPathComponent(file))
         return rep
+    }
+
+    /// Spec 2026-12-06-lounge-intro-and-counter-mats items 1–3: the note says where the Mart, the BP exchange and the PC
+    /// are and that the guests have tips, and a Mac that saw the older note sees it once more.
+    @Test func theFirstVisitNoteNamesThePlacesAndTheGuests() {
+        L10n.with(.korean) {
+            #expect(LoungeIntro.pages.count == 5)
+            #expect(LoungeIntro.pages[1] == "오른쪽은 상점, 왼쪽은 BP 교환소예요.\nPC는 회복 카운터 옆에 있어요.")
+            #expect(LoungeIntro.pages[2] == "라운지 사람들에게 말을 걸면\n꿀팁이나 조언을 들을 수 있어요.")
+        }
+        L10n.with(.english) {
+            #expect(LoungeIntro.pages.allSatisfy { !$0.contains(where: { $0.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) } }) })
+            #expect(LoungeIntro.pages.allSatisfy { $0.split(separator: "\n").count <= 2 })
+        }
+        #expect(LoungeIntro.seenKey == "lounge-intro-seen-v3")
     }
 
     @Test func theFirstVisitNoteShowsOnceTheEntryHasFadedIn() async throws {

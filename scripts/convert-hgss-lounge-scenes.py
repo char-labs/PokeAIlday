@@ -526,6 +526,19 @@ def mirror(groups):
     return [(k, [[((-p[0], p[1], p[2]), uv, c) for p, uv, c in reversed(t)] for t in tris]) for k, tris in groups]
 
 
+def turn(groups, east):
+    """A quarter turn about the y axis: the model's north (−z) ends up facing east (+x) or west. A rotation keeps the
+    winding."""
+    sign = 1 if east else -1
+    return [(k, [[((-sign * p[2], p[1], sign * p[0]), uv, c) for p, uv, c in t] for t in tris]) for k, tris in groups]
+
+
+def centred(groups, x, z):
+    """The groups moved so their footprint's centre is at (x, z)."""
+    (ax, _, az), (bx, _, bz) = bbox(groups)
+    return shift(groups, x - (ax + bx) / 2, z - (az + bz) / 2)
+
+
 def bbox(groups):
     pts = [v[0] for _, tris in groups for t in tris for v in t]
     return [min(p[a] for p in pts) for a in range(3)], [max(p[a] for p in pts) for a in range(3)]
@@ -682,6 +695,10 @@ def side_rooms(art, manifest, light, scenes, texture_files):
             + [g for (x, y, z), name in zip((heal[36], heal[37]), ("machine_pc02", "machine_pc03"))
                for g in prop(name, "pokemon-center", x, z, y=y)]
             + prop("d_mat01", "poke-mart", centre(15), centre(11))
+            # The doormat turned to lie lengthwise before each side-wall clerk's stand tile, facing the counter
+            # (spec 2026-12-06-lounge-intro-and-counter-mats): the BP clerks' (3, 6), (3, 8) and the Mart clerk's (16, 9).
+            + [g for x, z, east in ((3, 6, False), (3, 8, False), (16, 9, True))
+               for g in centred(turn(prop("d_mat01", "poke-mart", 0, 0), east), centre(x), centre(z))]
             + prop("chair_pc01", "communication", centre(8), centre(11)))
 
 
