@@ -716,9 +716,13 @@ struct HGSSLoungeTests {
         }
     }
 
-    /// Each page of the TV's news in the field window, for review in Korean and English.
+    /// Each page of the newest TV news in the field window, for review in Korean and English before each release.
     @Test func theTVNewsRendersForReview() throws {
-        let pages = try #require(AppVersionNotice.news(upTo: "0.3.0"))
+        let pages = try #require(AppVersionNotice.news(upTo: "999"))
+        // The game font, so the review sees the real line width.
+        for name in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
+            if let url = bundle.url(forResource: name, withExtension: "ttf") { CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil) }
+        }
         var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
         let directory = AuditOutput.directory(root: root)

@@ -73,6 +73,8 @@ struct AppVersionNoticeTests {
         #expect(news.count >= 3)
         #expect(AppVersionNotice.news(upTo: "0.3.1") == news)
         #expect(AppVersionNotice.news(upTo: "0.2.14") == nil)
-        #expect(news.allSatisfy { $0.rangeOfCharacter(from: .decimalDigits) == nil })
+        #expect(AppVersionNotice.newsByVersion.values.allSatisfy { pages in
+            pages.allSatisfy { $0.rangeOfCharacter(from: .decimalDigits) == nil && $0.split(separator: "\n").count <= 2 }
+        })
     }
 }

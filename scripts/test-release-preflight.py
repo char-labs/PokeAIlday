@@ -12,6 +12,13 @@ preflight = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(preflight)
 
 NOTE = "메뉴 간격을 맞췄어요."
+NEWS = "관장들이 한층\\n강해졌다고 합니다."
+
+
+def news_table(version: str, line: str) -> str:
+    """The Lounge TV table as AppVersionNotice writes it, one version entry."""
+    return (f'    static var newsByVersion: [String: [String]] {{\n        [\n            "{version}": [\n'
+            f'                L10n.t("{line}"),\n            ],\n        ]\n    }}\n')
 
 
 class PreflightTests(unittest.TestCase):
@@ -20,8 +27,11 @@ class PreflightTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.write(preflight.PROJECT, '"CURRENT_PROJECT_VERSION": "19", "MARKETING_VERSION": "0.1.17",\n'
                                       '"POKEAILDAY_UPDATES_ENABLED": "YES",\n')
-        self.write(preflight.NOTICE, f'case "0.1.17":\n    [\n        L10n.t("{NOTE}"),\n    ]\ncase "0.1.16":\n')
-        self.write(preflight.ENGLISH, json.dumps({NOTE: "Menu spacing is even."}, ensure_ascii=False))
+        self.write(preflight.NOTICE, news_table("0.1.17", NEWS)
+                   + f'case "0.1.17":\n    [\n        L10n.t("{NOTE}"),\n    ]\ncase "0.1.16":\n')
+        self.write(preflight.ENGLISH, json.dumps({NOTE: "Menu spacing is even.",
+                                                  NEWS.replace("\\n", "\n"): "Gym Leaders are said\nto be tougher."},
+                                                 ensure_ascii=False))
         self.write("private-assets/art/a.png", "new")
         self.write("art/a.png", "new")
 
@@ -37,6 +47,7 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(preflight.stale_assets(self.root, ["art/a.png"]), [])
         self.assertFalse(preflight.updates_disabled(self.root))
         self.assertEqual(preflight.version_notice_missing(self.root), [])
+        self.assertEqual(preflight.version_news_missing(self.root), [])
 
     def test_flags_stale_asset_copy(self):
         self.write("art/a.png", "old")
@@ -67,6 +78,26 @@ class PreflightTests(unittest.TestCase):
         problems = preflight.version_notice_missing(self.root)
         self.assertEqual(len(problems), 1)
         self.assertIn(NOTE, problems[0])
+
+    def test_flags_missing_lounge_tv_news(self):
+        self.write(preflight.NOTICE, news_table("0.1.16", NEWS) + f'case "0.1.17":\n    [\n        L10n.t("{NOTE}"),\n    ]\n')
+        problems = preflight.version_news_missing(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn('"0.1.17"', problems[0])
+
+    def test_flags_untranslated_lounge_tv_news(self):
+        self.write(preflight.ENGLISH, json.dumps({NOTE: "Menu spacing is even."}))
+        problems = preflight.version_news_missing(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("English", problems[0])
+
+    def test_flags_numbers_in_lounge_tv_news(self):
+        line = "관장 8명이\\n강해졌다고 합니다."
+        self.write(preflight.NOTICE, news_table("0.1.17", line))
+        self.write(preflight.ENGLISH, json.dumps({line.replace("\\n", "\n"): "All Gym Leaders\ngot tougher."}, ensure_ascii=False))
+        problems = preflight.version_news_missing(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("number", problems[0])
 
     def test_notary_profile(self):
         ok = lambda *a, **k: subprocess.CompletedProcess(a, 0, "", "")

@@ -2,8 +2,9 @@
 """Checks a macOS release can be built before bumping, building or publishing anything.
 
 Catches what was found by hand before: artwork restored from an older private-assets pin, a build
-with in-app updates switched off, a version without what's-new notes or their English text, and a
-notary keychain profile that is missing (POKEAILDAY_NOTARY_PROFILE, default "pokeailday").
+with in-app updates switched off, a version without what's-new notes or their English text, a version
+without Lounge TV news (no numbers, English text), and a notary keychain profile that is missing
+(POKEAILDAY_NOTARY_PROFILE, default "pokeailday").
 
     python3 scripts/release-preflight.py
 """
@@ -58,6 +59,25 @@ def version_notice_missing(root: Path) -> List[str]:
     return [f"no English text in localization-en.json for: {line}" for line in lines if line not in english]
 
 
+def version_news_missing(root: Path) -> List[str]:
+    """The Lounge TV tells each version's changes as news (spec 2026-12-01-lounge-interactions-and-news): without an
+    entry for this version it keeps showing the previous version's news."""
+    version = marketing_version(root)
+    table = re.search(r"newsByVersion: \[String: \[String\]\] \{(.*?)\n    \}", (root / NOTICE).read_text(), re.DOTALL)
+    entry = table and re.search(rf'"{re.escape(version)}": \[(.*?)\n\s*\],', table.group(1), re.DOTALL)
+    if not entry:
+        return [f'AppVersionNotice.newsByVersion has no "{version}" entry (add Lounge TV news for this version)']
+    english = json.loads((root / ENGLISH).read_text())
+    problems = []
+    for line in re.findall(r'L10n\.t\("((?:[^"\\]|\\.)*)"', entry.group(1)):
+        text = line.replace("\\n", "\n").replace('\\"', '"')
+        if text not in english:
+            problems.append(f"no English text in localization-en.json for the TV news: {line}")
+        elif re.search(r"\d", text + english[text]):
+            problems.append(f"the TV news tells no numbers: {line}")
+    return problems or ([] if "L10n.t" in entry.group(1) else [f'newsByVersion "{version}" has no L10n.t lines'])
+
+
 def notary_profile_missing(profile: str, run=subprocess.run) -> List[str]:
     """build-dmg.sh notarizes with this keychain profile; a deleted profile otherwise fails only after the build."""
     result = run(["xcrun", "notarytool", "history", "--keychain-profile", profile], capture_output=True, text=True)
@@ -80,6 +100,7 @@ def check(root: Path) -> List[str]:
     if updates_disabled(root):
         problems.append(f'{PROJECT}: POKEAILDAY_UPDATES_ENABLED is not "YES" (in-app updates would be off)')
     problems += version_notice_missing(root)
+    problems += version_news_missing(root)
     problems += notary_profile_missing(os.environ.get("POKEAILDAY_NOTARY_PROFILE", "pokeailday"))
     if git(root, "status", "--porcelain"):
         problems.append("working tree has uncommitted changes")
