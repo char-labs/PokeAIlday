@@ -509,26 +509,36 @@ struct HGSSItemBrowser: View {
         onToss?(entry.item, count)
     }
 
-    /// HGSS MOVE mode (`BAG_BG_LAYOUT_MOVE`, NSCR 44): the other items shrink to name plates inside dotted slots. Their
-    /// names are left-aligned in the name window at DS x 32 (`sItemNameWindowParam`), 13 pixels into the plate.
+    /// HGSS move mode (`BAG_BG_LAYOUT_MOVE`, bag_graphics NSCR 44): another item's slot is only its name plate, DS x
+    /// 16-123 of the 124-wide slot, 24 high and 2 above the slot's bottom; the name starts 14 in (item name window at
+    /// x 32). The cursor on it is the round pointer (cell 20), whose image sits 2 left of and 5 above the slot (sprite
+    /// at DS (48, 56), cell origin (-48, -24)); the app's slot is 36 high, not 41, so it overlaps the plate 5 more.
     private func moveTargetSlot(_ entry: Entry) -> some View {
         let isSelected = selected?.id == entry.id
         return Button { open(entry) } label: {
-            HGSSFrame().stroke(.white.opacity(0.65), style: StrokeStyle(lineWidth: 2, dash: [3, 3]))
-                .overlay {
-                    Text(entry.item.displayName).hgssDialogue().lineLimit(1).hgssFit()
-                        .padding(.leading, HGSS.ds(13)).padding(.trailing, 6)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                        .background {
-                            HGSSFrame().fill(Color(white: 0.73))
-                                .overlay(alignment: .top) { Color.white.frame(height: HGSS.ds(9)) }
-                                .clipShape(HGSSFrame())
-                        }
-                        .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
-                        .padding(.leading, HGSS.ds(15)).padding(.top, HGSS.ds(14)).padding(.bottom, HGSS.ds(1))
+            Text(entry.item.displayName).hgssDialogue().lineLimit(1).hgssFit()
+                .padding(.leading, HGSS.ds(14)).padding(.trailing, HGSS.ds(4))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: HGSS.ds(24))
+                .background {
+                    HGSSFrame().fill(Color(white: 0.73))
+                        .overlay(alignment: .top) { Color.white.frame(height: HGSS.ds(9)) }
+                        .clipShape(HGSSFrame())
                 }
+                .overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
+                .overlay(alignment: .topLeading) {
+                    if isSelected {
+                        if let image = HGSSBagArtwork.image("bag-move-cursor", in: assetBundle) {
+                            HGSSBagArtwork.view(image).offset(x: HGSS.ds(-18), y: HGSS.ds(-15)).allowsHitTesting(false)
+                        } else {
+                            focusFrame
+                        }
+                    }
+                }
+                .padding(.leading, HGSS.ds(16)).padding(.bottom, HGSS.ds(2))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .frame(height: slotHeight)
-                .overlay { if isSelected { focusFrame } }
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(entry.item.displayName)
@@ -595,15 +605,20 @@ struct HGSSItemBrowser: View {
         tossStep = entry.heldQuantity > 1 ? .quantity : .confirm
     }
 
-    /// HGSS slots (`BagApp_PrepareContextMenu`): 0 USE, 1 TRASH (not in the TM/HM pocket; the app has no REGISTER),
-    /// 2 GIVE, 3 MOVE (not in the TM/HM and berry pockets). A slot the item cannot do stays empty.
+    /// HGSS slots (`BagApp_PrepareContextMenu`): 0 USE, 1 TRASH (`isTossable`; the app has no REGISTER), 2 GIVE,
+    /// 3 MOVE (not in the TM/HM and berry pockets). A slot the item cannot do stays empty, except for the Exp. Share,
+    /// which has neither USE nor TRASH: its GIVE and MOVE take the first two slots (2026-12-06 user decision).
     private func itemMenu(_ entry: Entry) -> [(title: String, run: () -> Void)?] {
         var menu: [(title: String, run: () -> Void)?] = [nil, nil, nil, nil]
         if entry.canAct { menu[0] = (entry.actionTitle, { activate(entry) }) }
-        if onToss != nil, category != .technicalMachines { menu[1] = (L10n.t("버린다"), { startToss(entry) }) }
+        if onToss != nil, entry.item.isTossable { menu[1] = (L10n.t("버린다"), { startToss(entry) }) }
         if entry.canGive, let onGive { menu[2] = (L10n.t("건네준다"), { onGive(entry.item) }) }
         if onMove != nil, ![.technicalMachines, .berries].contains(category) {
             menu[3] = (L10n.t("이동", context: "bag"), { startMove(entry) })
+        }
+        if entry.item == .expShare {
+            let actions = menu.compactMap { $0 }
+            menu = actions.map { Optional($0) } + Array(repeating: nil, count: menu.count - actions.count)
         }
         return menu
     }

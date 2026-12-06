@@ -14,6 +14,8 @@ Sources (pinned pret/pokeheartgold, read from src/application/bag/*.c and src/it
   (sCursorSpriteParam_PocketsItemsContext), use bank 9.
   The TRASH quantity box (BagApp_ShowQuantitySelectSpritesUI) adds the digit arrows, cells 25 and 27, and the
   A TRASH and B cancel buttons, cells 37 and 39, all bank 8.
+- Move mode (BagApp_SetCursorSpritePos_ItemsOnly): the cursor on another item's slot is cell 20 (anim 20), the round
+  pointer at the slot's top left, bank 9.
 """
 import hashlib
 import json
@@ -93,7 +95,8 @@ def export_item_menu(outputs):
     for name, cell, bank, origin in (('bag-menu-button', 22, 8, (-48, -16)), ('bag-menu-cursor', 23, 9, (-48, -16)),
                                      ('bag-cancel-button', 16, 8, (-32, -16)), ('bag-cancel-cursor', 17, 9, (-32, -16)),
                                      ('bag-quantity-up', 25, 8, (-16, -16)), ('bag-quantity-down', 27, 8, (-16, -16)),
-                                     ('bag-trash-button', 37, 8, (-40, -16)), ('bag-trash-cancel', 39, 8, (-48, -16))):
+                                     ('bag-trash-button', 37, 8, (-40, -16)), ('bag-trash-cancel', 39, 8, (-48, -16)),
+                                     ('bag-move-cursor', 20, 9, (-48, -24))):
         image, left, top = HELPER['render_cell']([dict(obj, palette=bank) for obj in cells[cell]], mapping, character, banks)
         assert (left, top) == origin, (name, left, top)
         save(image, name, outputs)

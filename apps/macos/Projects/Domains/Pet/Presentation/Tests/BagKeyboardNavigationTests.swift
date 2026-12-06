@@ -122,6 +122,26 @@ struct BagKeyboardNavigationTests {
         #expect(cursor.contains { abs(CGFloat($0) / (2 * scale) - 131) < 2 }, "cursor frame on USE")
     }
 
+    /// The Exp. Share has no USE and cannot be tossed (2026-12-06 user decision): GIVE and MOVE take the first two
+    /// slots, so the cursor opens on GIVE and → reaches MOVE.
+    @Test func theExpShareMenuOffersGiveThenMove() throws {
+        let box = Box()
+        box.category = .items
+        let window = host(box, entries: [
+            HGSSItemBrowser.Entry(item: .expShare, detail: "×1", explanation: "", actionTitle: "", canAct: false, canGive: true, heldQuantity: 1),
+            HGSSItemBrowser.Entry(item: .heartScale, detail: "×1", explanation: "", actionTitle: "", canAct: false, canGive: true, heldQuantity: 1),
+        ], canGive: true)
+        defer { window.close() }
+        try press(36, in: window)
+        try save(window, "bag-exp-share-menu.png")
+        try press(36, in: window) // GIVE.
+        #expect(box.given == [.expShare])
+        try press(124, in: window); try press(36, in: window) // → MOVE.
+        try press(124, in: window); try press(36, in: window) // → the Heart Scale's slot.
+        #expect(box.moved == ["\(InventoryItem.expShare.rawValue)→1"])
+        #expect(box.tossed.isEmpty)
+    }
+
     /// The "{item} — what to do?" window spans the screen's full width (user report 2026-12-03: margins on both sides).
     @Test func theItemMenuQuestionFillsTheWidth() throws {
         let box = Box(), window = host(box, canGive: true)
@@ -195,6 +215,23 @@ struct BagKeyboardNavigationTests {
         try press(36, in: window); try press(124, in: window); try press(125, in: window); try press(36, in: window) // MOVE.
         try press(124, in: window) // → Antidote's slot.
         try save(window, "bag-move.png")
+        // HGSS move mode (`BagApp_SetCursorSpritePos_ItemsOnly`): on another item's slot the cursor is the round pointer
+        // (cell 20) at the slot's top left, not a frame around the slot (user report 2026-12-06: the plate looked
+        // shifted inside a red frame).
+        do {
+            let view = try #require(window.contentView)
+            let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            let image = try #require(bitmap.cgImage)
+            let scale = CGFloat(image.width) / 512, measure = PixelMeasure(image)
+            let red: (NSColor) -> Bool = { $0.redComponent > $0.greenComponent + 0.4 && $0.redComponent > $0.blueComponent + 0.4 }
+            let frame = measure.rows(inColumns: Int(400 * scale)..<Int(500 * scale), where: red)
+                .filter { CGFloat($0) / scale > 56 && CGFloat($0) / scale < 160 }
+            #expect(frame.isEmpty, "red frame across the target slot, rows \(frame.count)")
+            let pointer = measure.rows(inColumns: Int(262 * scale)..<Int(316 * scale), where: red)
+                .filter { CGFloat($0) / scale > 56 && CGFloat($0) / scale < 160 }
+            #expect(!pointer.isEmpty, "no round pointer at the target slot's top left")
+        }
         // `sMoveModeFillBgParam` clears the slots past the last item: no dotted outline on the bottom-right slot.
         let view = try #require(window.contentView)
         let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
