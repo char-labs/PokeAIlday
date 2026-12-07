@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { messages } from "../messages";
 import { shareImageAlt, shareImageSize } from "../share-image";
-import { siteUrl } from "../site";
+import { siteUrl, themeBootScript } from "../site";
 import "../globals.css";
 
 const shareImage = {
@@ -43,7 +43,10 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       <body>{children}</body>
     </html>
   );

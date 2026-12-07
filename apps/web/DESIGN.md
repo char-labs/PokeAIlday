@@ -1,36 +1,244 @@
-# Pixel companion landing
+---
+name: PokeAIlday 랜딩
+description: 종이 위에 펼친 DS와 조우 화면 색띠로 보여 주는 픽셀 포켓몬 펫 다운로드 페이지
+colors:
+  forest-accent: "#376c53"
+  forest-accent-deep: "#2b5843"
+  heading-green: "#37724d"
+  ember-gold: "#f5ce6a"
+  alert-red: "#c0392b"
+  ink: "#293c36"
+  ink-muted: "#46534b"
+  paper: "#f4f1dd"
+  window-cream: "#fffdf0"
+  sage-line: "#b8bf9f"
+  soon-cream: "#ecead6"
+  field-sage: "#c8dea5"
+  device-body: "#293c36"
+  device-edge: "#17231f"
+  night-page: "#141c33"
+  night-text: "#e9ecd6"
+  night-muted: "#b6bfcd"
+  night-heading: "#a9dca0"
+  night-rule: "#3a4665"
+  night-device: "#0d1226"
+typography:
+  display:
+    fontFamily: "Galmuri, monospace"
+    fontSize: "clamp(36px, 4.2vw, 58px)"
+    fontWeight: 700
+    lineHeight: 1.35
+    letterSpacing: "-0.03em"
+  headline:
+    fontFamily: "Galmuri, monospace"
+    fontSize: "clamp(28px, 3vw, 40px)"
+    fontWeight: 700
+    lineHeight: 1.35
+    letterSpacing: "-0.02em"
+  title:
+    fontFamily: "Galmuri, monospace"
+    fontSize: "18px"
+    fontWeight: 700
+    lineHeight: 1.4
+  body:
+    fontFamily: "Galmuri, monospace"
+    fontSize: "17px"
+    fontWeight: 400
+    lineHeight: 1.6
+  label:
+    fontFamily: "Galmuri, monospace"
+    fontSize: "13px"
+    fontWeight: 700
+    lineHeight: 1.4
+rounded:
+  none: "0px"
+  device: "16px"
+spacing:
+  page-gutter: "24px"
+  section: "112px"
+  content-max: "1200px"
+components:
+  button-primary:
+    backgroundColor: "{colors.ember-gold}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.none}"
+    padding: "0 18px"
+    height: "44px"
+  platform-ready:
+    backgroundColor: "{colors.forest-accent}"
+    textColor: "{colors.window-cream}"
+    rounded: "{rounded.none}"
+    padding: "10px 16px"
+    height: "64px"
+  platform-ready-hover:
+    backgroundColor: "{colors.forest-accent-deep}"
+  platform-soon:
+    backgroundColor: "{colors.soon-cream}"
+    textColor: "{colors.ink-muted}"
+    rounded: "{rounded.none}"
+    padding: "10px 16px"
+    height: "64px"
+  game-dialog:
+    backgroundColor: "{colors.window-cream}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.none}"
+    padding: "12px 40px 12px 16px"
+  site-notice:
+    backgroundColor: "{colors.ember-gold}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+  ds-device:
+    backgroundColor: "{colors.device-body}"
+    rounded: "{rounded.device}"
+    padding: "18px 18px 14px"
+---
 
-사용자가 거부한 다크 SaaS 구성을 대체한다. 한글 Galmuri11과 실제 HGSS 스프라이트를 사용한 게임 메뉴 스타일이다.
+# Design System: PokeAIlday 랜딩
 
-- 배경 #f4f1dd, 본문 #293c36, 녹색 #376c53, 필드 #c8dea5.
-- 2–3px 프레임, 사각 버튼, 대화창 이중 테두리. 이미지 pixelated.
-- 첫 화면은 소개와 포켓몬 선택 미리보기. 상단 다운로드 버튼만 유지한다.
-- 미리보기는 실제 앱 캡처로 표시하지 않는다. 6개 선택 버튼은 이름과 aria-pressed 상태를 제공한다.
-- 모바일은 한 열, 700px 전환. 모션 감소 시 스프라이트 움직임을 끈다.
-- 한국어·영어 정적 페이지의 데스크톱·모바일 Chrome 렌더링을 확인했다. 검증 근거는 [웹 다국어 사양](../../docs/archive/specs/2026-11-10-web-localization.md)에 기록한다.
+## Overview
 
-## Mobile refinement
+**Creative North Star: "종이 위에 펼친 DS"**
 
-700px 이하 본문·FAQ 14px, 보조 문구 11–12px. 주요 터치 높이 44px 이상. 파티 선택은 3열 2행. 지원 범위 표는 세로 정보 묶음으로 전환하며 각 셀에 라벨을 표시한다. 이전 CUA 검증은 중단되었지만 2026-11-10 Playwright로 320–1440px 뷰포트 및 양 언어 스크린샷을 확인했다. 실물 휴대폰 검증은 수행하지 않았다.
+사용자가 거부한 다크 SaaS 구성을 대체한 게임 메뉴 세계다. 한글 픽셀 글꼴 Galmuri11과 실제 HGSS 스프라이트를 쓰고, 종이색 바탕 위에 게임 창(이중 테두리 대화창, 사각 버튼, 3px 그림자)을 얹는다. 첫 화면은 왼쪽 소개와 오른쪽에 펼친 DS다. 위 화면은 필드·포켓몬·대사 창이고, 아래 화면은 포켓몬 고르기와 운영체제별 받기 칸(macOS 바로 받기, Windows 준비 중 점선 칸)이다.
+
+첫 화면, 다운로드 띠, DS 위 화면, 그림 장면은 포켓몬 조우 화면의 구도를 빌린 가로 색띠와 풀 받침을 배경으로 쓴다. 게임 이미지를 옮기지 않고 이 프로젝트에서 새로 그렸다. 읽는 구간(소개 글, 지원 표, 가이드, 소식, FAQ)은 종이 바탕 그대로 두어 읽기를 방해하지 않는다. 라이트가 기본이고 밤 모드에서는 같은 페이지가 별이 뜬 남색 하늘 아래로 바뀐다.
+
+**Key Characteristics:**
+- 모서리는 각지고(0px), 둥근 것은 DS 몸체와 앱 아이콘 타일(16px)뿐이다.
+- 깊이는 흐림 없는 3px 오프셋 그림자와 2–3px 선으로 만든다.
+- 이미지는 모두 `image-rendering: pixelated`로 픽셀을 살린다.
+- 게임 창은 밤에도 밝은 창(#fffdf0 바탕, #293c36 글자)으로 남는다.
+- 모션은 포켓몬을 고를 때 스프라이트가 튀어나오는 한 번과 대화창 ▼ 깜빡임뿐이고, 모션 감소 설정에서 모두 끈다.
+
+## Colors
+
+종이색과 짙은 숲색 잉크 위에 녹색 하나와 금색 하나만 강조로 쓰는 차분한 게임 팔레트다.
+
+### Primary
+- **숲 녹색** (forest-accent): 지금 받을 수 있는 macOS 받기 칸, 현재 언어 표시, 열린 상태 강조. 눌러서 진행하는 곳에만 쓴다. hover는 forest-accent-deep.
+- **제목 녹색** (heading-green): 큰 제목의 두 번째 줄 강조.
+
+### Secondary
+- **불씨 금색** (ember-gold): 헤더 다운로드 버튼과 맨 위 알림 띠, 레벨 표시. 페이지에서 가장 먼저 눈에 띄어야 하는 한두 곳에만 쓴다.
+
+### Neutral
+- **잉크** (ink): 본문, 테두리, 그림자. 라이트 모드의 모든 선과 그림자는 이 색이다.
+- **흐린 잉크** (ink-muted): 날짜·버전 같은 짧은 메타 줄과 준비 중 칸 글자에만 쓴다. 본문에는 쓰지 않는다.
+- **종이** (paper): 페이지 바탕.
+- **창 크림** (window-cream): 대화창, 지원 표, DS 화면, 상태 창 같은 게임 창 바탕.
+- **세이지 선** (sage-line): 점선 구분선과 약한 경계.
+- **준비 중 크림** (soon-cream): Windows 준비 중 점선 칸 바탕.
+- **필드 세이지** (field-sage): 선택된 파티 칸. 밤에도 이 값을 고정해 글자가 읽히게 한다.
+- **밤 팔레트**: 바탕 night-page, 본문 night-text, 보조 night-muted, 제목 강조 night-heading, 점선 night-rule, DS 몸체 night-device. `html[data-theme="night"]`에서 페이지 토큰만 바뀐다.
+
+### 조우 색띠
+`--bands`는 경계가 딱 끊기는 12단 색 단계다. 라이트는 위 청록 하늘(#b9ece4~#eaf6d6)에서 아래 풀밭(#c5e6a0~#9bcf77)으로, 밤은 남색(#141c33)에서 보라(#303566)를 거쳐 짙은 청록 풀밭(#18323f)으로 내려간다. 풀 받침은 `public/scene/platform-day.svg`(주황 테두리, 녹색 타원, 픽셀 풀잎)와 `platform-night.svg`(청회색 테두리, 청록 타원)다.
+
+### Named Rules
+**The Lit Window Rule.** 게임 창(대화창·지원 표·DS 화면·상태 창)은 테마와 관계없이 창 크림 바탕에 잉크 글자다. 밤 모드는 페이지만 어두워진다.
+
+**The Full Ink Rule.** 색띠 위 글자는 보조색 없이 본문색으로 쓴다(`.stage`, `.download` 안에서 `--text-muted: var(--text)`). 줄무늬 위 회색 글자는 대비가 무너진다.
+
+## Typography
+
+**Display Font:** Galmuri11-Bold (with monospace)
+**Body Font:** Galmuri11 regular (with monospace)
+
+**Character:** 한 가족의 픽셀 글꼴을 굵기 두 개로만 쓴다. 게임 메뉴처럼 또박또박하고, 굵기 대비로만 위계를 만든다.
+
+### Hierarchy
+- **Display** (700, clamp(36px, 4.2vw, 58px), 1.35): 첫 화면 제목. `text-wrap: balance`, `word-break: keep-all`.
+- **Headline** (700, clamp(28px, 3vw, 40px), 1.35): 섹션 제목.
+- **Title** (700, 18px, 1.4): 소개 세 열 제목, 가이드 단계 이름.
+- **Body** (400, 17px, 1.6): 본문. 700px 이하에서는 14px.
+- **Label** (700, 13–15px): 알림 띠 꼬리표, 버튼, 표 머리, 메뉴, 날짜·버전 메타.
+
+### Named Rules
+**The Two Weights Rule.** 본문은 regular(400), 제목·메뉴·버튼·표 머리·게임 창 이름·FAQ 질문은 실제 Bold 파일(700)이다. 굵은 글꼴을 본문 전체에 쓰면 너무 무겁다. 합성 볼드와 글자 외곽선은 쓰지 않는다.
+
+**The Smooth Pixel Rule.** `-webkit-font-smoothing: none`으로 글꼴 매끄럽게 처리를 끄지 않는다. 획이 실처럼 가늘어져 읽기 어렵다.
+
+## Layout
+
+본문 폭은 `min(1200px, 100% - 48px)` 가운데 정렬이고, 섹션 사이 위 여백은 112px다. 1000px 이하에서는 첫 화면이 한 열이 되고 밤 별을 끈다. 세로로 길어진 첫 화면과 다운로드 띠는 색띠를 아래쪽에 고정 높이(첫 화면 1100px, 다운로드 440px)로 붙이고 그 위는 맨 위 하늘색(`--sky-top`) 한 색으로 채워, 줄무늬가 제목과 본문을 가로지르지 않게 한다. 420px 이하에서는 섹션 메뉴를 가로 스크롤 대신 줄바꿈해 FAQ가 화면 밖으로 숨지 않게 한다. 글 안의 링크(사용 가이드 보기, DMG 다운로드)도 터치 높이 44px를 지킨다. 700px 이하에서는 헤더가 브랜드, 언어·테마, 섹션 메뉴의 세 줄로 나뉘고 헤더의 다운로드 버튼을 숨긴다. 지원 표는 칸마다 라벨이 붙은 세로 묶음으로 바뀌고 파티 선택은 3열 2행이 된다. 주요 터치 높이는 44px 이상이다.
+
+섹션마다 틀을 바꾼다. 같은 "왼쪽 제목·오른쪽 목록" 틀을 반복하지 않는다.
+- **소개:** 제목 아래 작업→경험치→레벨업 그림 장면 세 칸과 세 열 설명
+- **지원 표:** 이중 테두리 창 하나
+- **가이드:** 그림 장면이 있는 가로 세 칸
+- **업데이트 소식과 FAQ:** 나란히 두 열
+- **다운로드:** 색띠 위 제목, 받기 칸, 설치 도움말 순서
+
+## Elevation & Depth
+
+흐림 없는 오프셋 그림자로 깊이를 만드는 평면 픽셀 세계다. 예외는 DS 몸체 하나로, 종이 위에 놓인 물건처럼 부드러운 그림자를 받는다.
+
+### Shadow Vocabulary
+- **픽셀 들림** (`box-shadow: 3px 3px 0 var(--edge)`): 버튼, 받기 칸, 그림 장면 창. 누를 수 있거나 화면처럼 보이는 것에 쓴다.
+- **큰 들림** (`box-shadow: 4px 4px 0 var(--edge)`): 강조된 단일 창.
+- **DS 그림자** (`box-shadow: 0 28px 48px -24px rgba(10, 20, 16, 0.55)`): DS 몸체 전용.
+
+### Named Rules
+**The Hard Shadow Rule.** 흐림 반경이 있는 그림자는 DS 몸체에만 쓴다. 나머지는 모두 흐림 0의 오프셋 그림자다.
+
+## Shapes
+
+모서리는 기본적으로 직각이다. 테두리는 2–3px 실선이고, 게임 창은 6px 이중 테두리(`6px double`)다. 준비 중인 것은 점선 테두리로 표시한다. 둥근 모서리는 DS 몸체와 앱 아이콘 타일(16px)에만 있다. 화살표와 다운로드 표시는 `clip-path` 다각형 픽셀 모양으로 그린다.
+
+## Components
+
+### Buttons
+- **Shape:** 직각(0px), 2px 잉크 테두리, 최소 높이 44px.
+- **Primary:** 금색 바탕, 잉크 글자, 3px 오프셋 그림자. 헤더 다운로드와 "PokeAIlday 열기"에 쓴다.
+- **Hover / Focus:** hover는 위로 2px 올라간다. 포커스는 3px 본문색 윤곽선(밤에는 금색)에 3px 간격.
+
+### 운영체제 받기 칸 (Signature)
+- **macOS (준비됨):** 숲 녹색 바탕, 크림 글자, 3px 잉크 테두리와 오프셋 그림자, 픽셀 화살표. 운영체제 이름을 굵게, 동작("DMG 다운로드")을 그 아래에 쓴다.
+- **Windows (준비 중):** 준비 중 크림 바탕, 흐린 잉크 글자, 점선 테두리. 누를 수 없고 커서도 바뀌지 않는다.
+- 첫 화면 DS 아래 화면과 맨 아래 다운로드 띠에 같은 짝으로 나온다. macOS만 지원하는 페이지처럼 보이지 않게 두 칸을 늘 함께 둔다.
+
+### 대화창 (Signature)
+- 창 크림 바탕, 6px 이중 잉크 테두리, 오른쪽 아래 ▼ 깜빡임. 포켓몬 대사(반말)만 담고 제품 안내 문구와 섞지 않는다.
+
+### DS (Signature)
+- 16px 둥근 몸체, 위 화면(제목 줄, 조우 색띠 필드와 받침 위 포켓몬, 대화창), 경첩, 아래 화면(포켓몬 6마리 선택, 받기 칸). 선택 버튼은 이름과 `aria-pressed`를 갖는다. 실제 앱 캡처로 표시하지 않는다.
+
+### 그림 장면
+- 높이 164px의 조우 색띠 창에 3px 테두리와 오프셋 그림자를 준다. 안에는 마크업과 기존 스프라이트로 그린 터미널, EXP 막대, 받침 위 레벨업, DMG 파일, 응용 프로그램 폴더, 스타터 고르기가 들어간다(`scenes.tsx`). 장식이라 `aria-hidden`이고 밤 모드에서 함께 바뀐다.
+
+### Navigation
+- 헤더 왼쪽은 브랜드와 굵은 섹션 링크다. 오른쪽은 차례로 테마 스위치(해·달 픽셀 트랙, `role="switch"`), 언어 버튼(한국어 `언어`, 영어 `Language`), 다운로드 버튼이다. 언어 목록은 현재 언어를 녹색 바탕과 `aria-current`로 표시하고, Esc·바깥 클릭·포커스 이탈로 닫힌다.
+
+### 알림 띠
+- 금색 바탕, 잉크 아래 선, 잉크 바탕 꼬리표("알림"), 굵은 링크. `messages.ts`의 `siteNotice`가 null이면 나오지 않는다.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** 모든 스프라이트와 그림에 `image-rendering: pixelated`를 준다.
+- **Do** 색띠 위 글자는 본문색으로 쓴다(The Full Ink Rule).
+- **Do** macOS와 Windows 받기 칸을 늘 짝으로 둔다.
+- **Do** 새 배경 그림은 이 프로젝트에서 새로 그리고, 게임 이미지를 옮기지 않는다.
+- **Do** 모션 감소 설정에서 스프라이트 튀어나옴과 ▼ 깜빡임을 끈다.
+
+### Don't:
+- **Don't** 다크 SaaS 구성(어두운 그라디언트 바탕, 유리 카드, 둥근 큰 카드 격자)으로 되돌리지 않는다.
+- **Don't** 본문 전체를 Bold로 쓰거나 글꼴 매끄럽게 처리를 끄지 않는다.
+- **Don't** 흐림 있는 그림자를 DS 몸체 밖에서 쓰지 않는다.
+- **Don't** 같은 "왼쪽 제목·오른쪽 목록" 섹션 틀을 반복하지 않는다.
 
 ## Korean voice
 
 기능 설명은 짧고 구체적인 해요체. CLI·토큰·XP 같은 대상 사용자에게 익숙한 용어는 유지한다. 모험이라는 추상어를 모든 섹션에서 반복하지 않는다. 캐릭터 대사는 반말로 분리하고 제품의 실제 상태 안내와 혼동하지 않는다. 공개 배포 전에는 즉시 설치가 가능하다고 표현하지 않는다.
 
-## Font weight
-
-Galmuri11 regular를 400, Galmuri11-Bold를 700으로 각각 등록한다. 제목·브랜드·주 메뉴·버튼·포켓몬 이름·FAQ 질문은 실제 볼드 파일을 사용하고 긴 본문은 regular로 유지한다. 사용자 요청에 따른 두께 보완이며 합성 볼드나 텍스트 외곽선은 사용하지 않는다.
-
 ## 비영리 운영 안내
 
-푸터에 비공식·비영리 팬 프로젝트임을 상시 표시한다. 광고·유료 판매·인앱 결제·후원을 포함해 어떠한 방식으로도 수익을 창출하지 않는다는 운영 원칙과 권리 귀속을 함께 명시한다. FAQ의 공식 서비스 여부 답변에도 같은 내용을 유지한다. 비영리 운영을 저작권 허가나 법적 면책으로 표현하지 않는다. 사용자 요청에 따른 문구 명확화이며 기능이나 수익 모델을 새로 추가하는 변경이 아니다.
-
-## Language selection
-
-헤더 맨 오른쪽에 다운로드를 두고 그 왼쪽에 `Language` 버튼을 배치한다. 버튼 아래로 `한국어`, `English` 링크가 펼쳐지며 현재 언어는 녹색 배경과 `aria-current`로 표시한다. 버튼·언어 링크는 최소 44px 터치 영역과 키보드 포커스를 제공한다. Esc·외부 클릭·포커스 이탈로 닫힌다. 좁은 모바일에서는 브랜드, 언어·다운로드, 섹션 탐색을 각각 한 행에 배치한다. 언어 목록은 왼쪽, 다운로드 목록은 오른쪽에 맞춰 화면 밖으로 벗어나지 않게 한다. 영문에서도 기존 Galmuri와 픽셀 레이아웃을 유지한다.
-
-언어 메뉴 버튼은 한국어 페이지에서 `언어`, 영어 페이지에서 `Language`로 표시한다.
+푸터에 비공식·비영리 팬 프로젝트임을 상시 표시한다. 광고·유료 판매·인앱 결제·후원을 포함해 어떠한 방식으로도 수익을 창출하지 않는다는 운영 원칙과 권리 귀속을 함께 명시한다. FAQ의 공식 서비스 여부 답변에도 같은 내용을 유지한다. 비영리 운영을 저작권 허가나 법적 면책으로 표현하지 않는다.
 
 ## Share image and icons
 
-Link previews use a 1200×630 OG/Twitter image per language (`/og-image.png`, `/en/og-image.png`): the paper background, the bold Galmuri brand with a small framed macOS-only note (`macOnlyNote`), the hero copy in a framed dialog box, and the six landing sprites on the field band. The favicon (`/icon.png`, transparent 32px) and Apple touch icon (`/apple-icon.png`, 180px on the paper colour) use the Poké Ball item sprite. All four are rendered at build time by `src/app/share-image.tsx` from `public/sprites` and the Galmuri fonts, so the internal build uses its restored sprites and the public source uses its generated replacements; no image files are committed. Sprites are drawn through SVG with nearest-neighbour scaling to keep pixels sharp. Files use `.png` paths so plain static hosting serves `image/png`, and absolute URLs use the production domain `https://pokeailday.vercel.app`.
+Link previews use a 1200×630 OG/Twitter image per language (`/og-image.png`, `/en/og-image.png`): the paper background, the bold Galmuri brand with a small framed platform note (`platformNote`, "macOS · Windows in development"), the hero copy in a framed dialog box, and the six landing sprites on the field band. The favicon (`/icon.png`, transparent 32px) and Apple touch icon (`/apple-icon.png`, 180px on the paper colour) use the Poké Ball item sprite. All four are rendered at build time by `src/app/share-image.tsx` from `public/sprites` and the Galmuri fonts, so the internal build uses its restored sprites and the public source uses its generated replacements; no image files are committed. Sprites are drawn through SVG with nearest-neighbour scaling to keep pixels sharp. Files use `.png` paths so plain static hosting serves `image/png`, and absolute URLs use the production domain `https://pokeailday.vercel.app`.
+
+## 검증 기록
+
+한국어·영어 정적 페이지의 데스크톱·모바일 Chrome 렌더링을 확인했다. 2026-11-10 Playwright로 320–1440px 뷰포트와 두 언어 스크린샷을 확인했고 근거는 [웹 다국어 사양](../../docs/archive/specs/2026-11-10-web-localization.md)에 있다. 2026-12-07 재구성은 [DS·밤 모드 재구성 사양](../../docs/specs/2026-12-07-web-redesign-ds-night.md)에 기록한다. 실물 휴대폰 검증은 하지 않았다.

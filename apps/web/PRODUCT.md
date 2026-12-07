@@ -1,20 +1,53 @@
 # PokeAIlday web
 
+<!-- impeccable:product-schema 1 -->
+
 ## Platform
 
 web
 
+## Users
+
+Claude Code·Codex 같은 AI 도구로 일하는 포켓몬 팬. 한국어 사용자가 우선이고 영어 페이지도 제공한다. 이 사이트의 일은 처음 온 방문자가 무엇인지 이해하고 설치 파일을 받게 하는 것이다(2026-12-07 사용자 확인).
+
+## Product Purpose
+
+AI 도구로 일하는 동안 화면 한쪽에 포켓몬 펫이 함께 있게 하는 데스크톱 앱을 소개하고 내려받게 한다. 성공은 첫 방문자가 운영체제에 맞는 설치 파일을 받는 것이다.
+
+## Positioning
+
+- 실제 AI 작업이 경험치다. Mac에 남은 Claude Code·Codex 토큰 사용량이 포켓몬 경험치가 되고, AI가 작업하는 동안 펫이 뛰어다닌다.
+- 대화와 코드는 기기 밖으로 나가지 않는다. 토큰 처리는 로컬에서만 하고 원본 대화·코드·로그를 올리지 않는다.
+- 비공식·비영리 팬 프로젝트다. 광고·판매·인앱 결제·후원 등 어떤 수익도 내지 않는다.
+
+## Operating Context
+
+방문자는 Claude Code·Codex를 쓰는 개발 환경에서 링크나 검색으로 들어온다. 지금은 macOS 14 이상(Apple Silicon·Intel) DMG를 받을 수 있고 Windows는 준비 중이다. 웹·클라우드에서 실행한 AI 작업과 ChatGPT·Claude 채팅은 경험치가 되지 않는다.
+
+## Evidence on Hand
+
+후기, 사용자 수, 언론 보도, 추천 문구는 없다. 페이지에 지어내 쓰지 않는다. 실제로 있는 근거는 업데이트 기록(`src/app/updates.json`)과 GitHub 다운로드 수뿐이며, 다운로드 수는 내부 지표로만 쓴다.
+
+## Product Principles
+
+- 무엇이 경험치가 되고 무엇이 안 되는지 정확히 말한다. 지원 범위를 부풀리지 않는다.
+- 사생활 약속(대화·코드를 보내지 않음)과 실제로 보내는 제품 분석 이벤트를 함께 밝힌다.
+- macOS 전용으로 읽히게 쓰지 않는다. 받을 수 없는 운영체제는 준비 중으로 정직하게 보인다.
+- 공식 서비스로 보이게 하지 않는다. 비공식·비영리와 권리 귀속을 늘 밝힌다.
+
 ## Product
 
-한국어 우선 개발자 대상 macOS 팬 펫 소개. 확인된 Claude Code·Codex 작업에 펫이 반응하고 그 작업의 유효 토큰으로 성장한다. 원본 대화·코드·로그를 업로드하지 않으며 계정·게임 상태·활동 크레딧 동기화는 존재한다.
+한국어 우선 개발자 대상 데스크톱 팬 펫 소개. 지금은 macOS 설치 파일을 받을 수 있고 Windows 버전은 준비 중으로 표시한다. 확인된 Claude Code·Codex 작업에 펫이 반응하고 그 작업의 유효 토큰으로 성장한다. 원본 대화·코드·로그를 업로드하지 않으며 계정·게임 상태·활동 크레딧 동기화는 존재한다.
 
 ## Confirmed brief
 
-사용자는 PokéRogue와 https://zamarrowski.github.io/claudemon/ 의 도트 게임 감성을 요청했다. TokenPet은 안티 레퍼런스. 왼쪽 홈 로고·소개·가이드, 오른쪽 DMG 다운로드 동선. 일반 다크 SaaS 구성은 거부되었다. 포켓몬·회복·볼 에셋 활용을 명시적으로 허용했다.
+사용자는 PokéRogue와 https://zamarrowski.github.io/claudemon/ 의 도트 게임 감성을 요청했다. TokenPet은 안티 레퍼런스. 왼쪽 홈 로고·소개·가이드, 오른쪽 DS 두 화면에서 포켓몬을 고르고 운영체제별로 받는 동선. 일반 다크 SaaS 구성은 거부되었다. 포켓몬·회복·볼 에셋 활용을 명시적으로 허용했다.
 
 ## Stack and boundaries
 
-Next.js 정적 빌드의 한국어와 영어 다운로드 버튼은 기본으로 `PokeAIlday-downloads`의 v0.1.6 DMG에 직접 연결된다. 설치 파일은 macOS 14 이상과 Apple Silicon 및 Intel을 지원한다. 빌드 환경에서 `POKEAILDAY_DMG_URL`로 주소를 바꿀 수 있고, 빈 값으로 지정하면 공개 준비 상태를 표시한다. 실제 제품 화면이 아닌 조합 장면은 콘셉트로 표시한다.
+Next.js 정적 빌드의 한국어와 영어 다운로드 버튼은 기본으로 `PokeAIlday-downloads`의 v0.3.7 DMG(`landing-page.tsx`의 `releaseDmgUrl`)에 직접 연결된다. 설치 파일은 macOS 14 이상과 Apple Silicon 및 Intel을 지원한다. 빌드 환경에서 `POKEAILDAY_DMG_URL`로 주소를 바꿀 수 있고, 빈 값으로 지정하면 공개 준비 상태를 표시한다. Windows 칸은 `releaseWindowsUrl`이나 `POKEAILDAY_WINDOWS_URL`에 GitHub 릴리스의 `.exe`·`.msi`·`.zip` 주소가 있을 때만 받기 링크가 되고, 없거나 다른 주소면 준비 중으로 남는다. Windows 클릭은 `download_clicked`에 `platform=windows`를 더해 보내고 macOS 클릭 이벤트 모양은 바뀌지 않는다. 출시 때는 `description`·`windowsNote` 등 "준비 중" 문구도 함께 고친다.
+
+없는 주소는 `src/app/global-not-found.tsx`의 404 페이지(한국어·영어 한 화면, `noindex`)를 보여 준다. 언어별 루트 레이아웃이 둘이라 `experimental.globalNotFound`를 쓴다. 실제 제품 화면이 아닌 조합 장면은 콘셉트로 표시한다.
 
 공개 소스 스냅샷의 웹 빌드는 프로젝트가 제작한 배포용 픽셀 아트를 사용한다.
 
@@ -23,6 +56,16 @@ Next.js 정적 빌드의 한국어와 영어 다운로드 버튼은 기본으로
 기본 URL `/`은 한국어, `/en/`은 영어다. 헤더 맨 오른쪽 다운로드 버튼 왼쪽의 `Language` 버튼을 누르면 `한국어`, `English` 목록이 펼쳐진다. 목록의 언어 링크로 전환하며 새로고침해도 URL의 언어를 유지한다. 브라우저 언어 감지·자동 리다이렉트는 하지 않는다. 본문, 미리보기, 다운로드 메뉴, 접근성 문구와 문서 메타데이터를 함께 번역한다. macOS 앱 언어 설정에는 영향을 주지 않는다.
 
 언어 메뉴 버튼은 한국어 페이지에서 `언어`, 영어 페이지에서 `Language`로 표시한다.
+
+## 운영체제와 테마
+
+받기 칸은 macOS(DMG 다운로드)와 Windows(준비 중, 누를 수 없음)를 나란히 보여 준다. 첫 화면 DS 아래 화면과 페이지 끝 다운로드 칸에 같은 칸을 두고, 헤더 다운로드는 다운로드 칸으로 이동한다. 페이지 문구는 macOS 전용으로 읽히지 않게 쓰고, 실제 지원 범위(macOS 14 이상, Apple Silicon 및 Intel)만 macOS 칸 옆에 적는다.
+
+라이트가 기본이다. 헤더 스위치로 밤 모드를 켜면 남색 하늘과 픽셀 별이 깔리고, 선택은 이 브라우저에 남는다. 시스템 다크 설정은 따르지 않는다. [재구성 사양](../../docs/specs/2026-12-07-web-redesign-ds-night.md)
+
+## 업데이트 소식과 알림 배너
+
+헤더 메뉴는 서비스 소개 · 사용 가이드 · 업데이트 소식 · FAQ다. 업데이트 소식(`#updates`)은 버전·날짜·바뀐 점을 최신순으로 보여 주고, 최근 3개 밖은 "이전 소식"을 눌러 연다. 내용은 `src/app/updates.json`이며 각 버전 `latest.json`의 `notes`에서 업데이트 창의 안심 문장을 뺀 것이다. 맨 앞 버전이 `public/releases/latest.json`과 다르면 빌드가 실패한다. `messages.ts`의 `siteNotice`가 있으면 헤더 위에 한 줄 알림 배너를 띄우고, `null`이면 그리지 않는다. 배너는 문구를 `null`로 바꿔 다시 배포해 내린다. 근거는 [업데이트 소식·알림 배너 스펙](../../docs/specs/2026-12-07-web-update-news-and-notice.md)에 있다.
 
 ## 검색 노출(SEO)
 
@@ -35,7 +78,7 @@ Next.js 정적 빌드의 한국어와 영어 다운로드 버튼은 기본으로
 Mixpanel Funnels에서 방문과 클릭을 순서대로 조회한다. GitHub 다운로드 수는 공개 DMG 첨부물의 `download_count`로 조회한다. 직접 링크 유입과 검증 다운로드도 이 수치에 들어갈 수 있으며, 첨부물을 교체하면 새 첨부물의 수치가 집계된다.
 
 ```sh
-gh api repos/char-labs/PokeAIlday-downloads/releases/tags/v0.1.6 \
+gh api repos/char-labs/PokeAIlday-downloads/releases/tags/v0.3.7 \
   --jq '.assets[] | select(.name == "pokeAIlday.dmg") | .download_count'
 ```
 

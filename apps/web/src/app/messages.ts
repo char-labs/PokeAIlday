@@ -1,4 +1,6 @@
 export type Locale = "ko" | "en";
+// A one-line banner above the header; null shows none. Remove it by setting null and deploying.
+type SiteNotice = { text: string; link: string; href: string } | null;
 
 const ko = {
   skip: "본문으로 건너뛰기",
@@ -6,13 +8,22 @@ const ko = {
   mainNavigation: "주 메뉴",
   aboutLink: "서비스 소개",
   guideLink: "사용 가이드",
+  updatesLink: "업데이트 소식",
+  updatesTitle: "업데이트 소식",
+  updatesEarlier: "이전 소식",
+  noticeLabel: "알림",
+  siteNotice: {
+    text: "12월 4~5일에 받은 설치 파일은 첫 버전이라 스스로 업데이트되지 않아요. 다시 받아 설치하면 모험은 그대로 이어져요.",
+    link: "다시 받기 ↓",
+    href: "#download",
+  } as SiteNotice,
   heroTitle: "내 AI 작업 공간에",
   heroAccent: "포켓몬이 찾아왔다.",
   heroBody:
-    "Claude Code나 Codex로 일하는 동안, 화면 한쪽에서 포켓몬이 함께해요.",
-  heroCompanion: "Mac에 사는 작은 동료, PokeAIlday.",
+    "Claude Code나 Codex로 일하는 동안 화면 한쪽에서 포켓몬이 함께해요.",
+  heroCompanion: "데스크톱에 사는 작은 동료, PokeAIlday.",
   viewGuide: "사용 가이드 보기 →",
-  desktopSupport: "AI가 작업을 시작하면 펫이 춤춰요.",
+  desktopSupport: "AI가 작업을 시작하면 펫이 뛰어다녀요.",
   inventoryLabel: "모험의 아이템",
   inventoryTitle: "모험 속 아이템",
   pokeBall: "몬스터볼",
@@ -24,7 +35,6 @@ const ko = {
   routeWork: "AI로 작업하기",
   routeXP: "경험치 쌓기",
   routeLevel: "포켓몬 레벨업",
-  routeAbout: "성장 비결 보기 ↓",
   aboutTitle: "나는 작업하고,",
   aboutAccent: "포켓몬은 레벨업!",
   aboutBody:
@@ -32,12 +42,12 @@ const ko = {
   tokensTitle: "작업 한 번, 경험치 한 걸음",
   tokensBody:
     "토큰은 AI가 글이나 코드를 읽고 쓸 때 쓰는 단위예요. 앱이 Claude Code와 Codex의 작업량을 Mac에서 읽어 포켓몬 경험치로 바꿔요.",
-  desktopTitle: "AI가 일하면 펫이 춤춰요",
+  desktopTitle: "AI가 일하면 펫이 뛰어다녀요",
   desktopBody:
     "Claude Code나 Codex가 작업하는 동안 펫이 움직여요. 작업이 끝나면 펫도 쉬어요.",
   privacyTitle: "PokeAIlday는 대화와 코드를 보내지 않아요",
   privacyBody:
-    "AI에게 보낸 글, 답변, 코드, 도구의 원본 기록은 업로드하지 않아요. 앱 사용 여부 같은 제품 분석 이벤트는 별도로 전송해요.",
+    "AI에게 보낸 글, 답변, 코드, 도구의 원본 기록은 업로드하지 않아요. 앱 사용 여부 같은 제품 분석 이벤트는 따로 보내요.",
   supportTitle: "어떤 작업으로 포켓몬이 자라나요?",
   supportLabel: "도구별 지원 범위",
   toolColumn: "사용하는 도구",
@@ -45,13 +55,16 @@ const ko = {
   noteColumn: "알아둘 점",
   cliActivity: "네, AI가 작업할 때 올라요",
   cliNote: "Mac에 남은 토큰 사용량으로 계산해요.",
+  appActivity: "네, 작업 기록이 남으면 올라요",
+  appNote: "Claude Desktop의 Code·Work 세션과 Codex Desktop 채팅은 이 Mac에 남은 사용량으로 계산해요.",
+  chatTools: "ChatGPT · Claude 채팅",
   desktopActivity: "채팅만 하면 오르지 않아요",
-  desktopNote: "채팅 앱에서 주고받는 메시지는 경험치 계산에 쓰지 않아요.",
+  desktopNote: "경험치는 오르지 않지만 앱을 앞에 두고 쓰는 시간만큼 야생 포켓몬이 가까워져요.",
   guideTitle: "첫 동료를 만나는 세 단계",
   guideBody: "설치하고 첫 포켓몬을 골라 보세요.",
   guideRelease: "설치 파일이 공개되면 여기서 받을 수 있어요.",
   releaseLink: "배포 상태 확인 ↗",
-  getDMG: "Mac 설치 파일 받기",
+  getDMG: "설치 파일 받기",
   getDMGBody: "설치 파일이 나오면 아래 다운로드 영역에 표시돼요.",
   moveApp: "응용 프로그램에 넣기",
   moveAppBody:
@@ -63,7 +76,7 @@ const ko = {
   faqTitle: "출발 전에 궁금한 점",
   faqTokensQuestion: "ChatGPT나 Claude를 웹에서 써도 포켓몬이 자라나요?",
   faqTokensAnswer:
-    "Mac에서 실행한 Claude Code와 Codex의 작업만 경험치가 돼요. ChatGPT·Claude 채팅과 웹·클라우드에서 실행한 Claude Code·Codex 작업(Claude 앱의 클라우드 세션, Codex Cloud 포함)은 Mac에 기록이 남지 않아 경험치가 오르지 않아요.",
+    "Mac에서 실행한 Claude Code·Codex 작업, 그리고 Mac에 기록이 남는 Claude Desktop의 Code·Work 세션과 Codex Desktop 채팅이 경험치가 돼요. ChatGPT·Claude 채팅과 웹·클라우드에서 실행한 Claude Code·Codex 작업(Claude 앱의 클라우드 세션, Codex Cloud 포함)은 Mac에 기록이 남지 않아 경험치가 오르지 않아요.",
   faqPrivacyQuestion: "내 대화나 코드도 보내나요?",
   faqPrivacyAnswer:
     "PokeAIlday는 대화와 코드를 보내지 않아요. 제품 분석에는 앱을 열거나 스타터를 고른 시점 같은 사용 이벤트를 보내요.",
@@ -72,30 +85,38 @@ const ko = {
     "지금은 공개 설치 파일을 준비 중이에요. 준비되면 아래에서 받을 수 있어요.",
   faqOfficialQuestion: "공식 서비스인가요?",
   faqOfficialAnswer:
-    "PokeAIlday는 비공식·비영리 팬 프로젝트예요. 광고, 유료 판매, 인앱 결제, 후원 등 어떠한 방식으로도 수익을 창출하지 않아요. 관련 상표와 저작권은 각 권리자에게 귀속됩니다.",
+    "PokeAIlday는 비공식·비영리 팬 프로젝트예요. 광고, 유료 판매, 인앱 결제, 후원 등 어떤 방식으로도 수익을 내지 않아요. 관련 상표와 저작권은 각 권리자에게 있어요.",
   downloadDmg: "macOS DMG 다운로드",
   downloadAvailableNote: "v0.3.7 · macOS 14 이상 · Apple Silicon 및 Intel",
-  downloadTitle: "곧 첫 동료를 만나요",
   downloadBody: "Mac 설치 파일을 준비 중이에요.",
   downloadNews:
-    "응용 프로그램 폴더에 설치한 PokeAIlday에서 업데이트를 확인할 수 있어요. v0.1.7 이하처럼 앱 안에서 업데이트 알림이 오지 않는 버전은 앱을 종료한 뒤 새 DMG의 앱으로 교체하면 돼요. 모험 데이터는 유지돼요.",
+    "응용 프로그램 폴더에 설치한 PokeAIlday에서 업데이트를 확인할 수 있어요. v0.1.7 이하처럼 앱 안에서 업데이트 알림이 오지 않는 버전은 앱을 종료한 뒤 새 DMG의 앱으로 바꾸면 돼요. 모험 데이터는 유지돼요.",
   downloadAlreadyInstalled:
     "이전 DMG나 사본에서 다른 PokeAIlday가 이미 있다고 나오면, 그 사본을 종료하고 Finder의 응용 프로그램 폴더에서 PokeAIlday를 열어 주세요.",
   downloadStatus: "공개 다운로드 준비 중",
-  githubDevelopment: "GitHub에서 개발 현황 보기",
-  downloadNote: "공개되면 설치 파일과 지원하는 macOS 버전을 안내할게요.",
-  footerUnofficial: "PokeAIlday는 비공식·비영리 팬 프로젝트입니다.",
+  footerUnofficial: "PokeAIlday는 비공식·비영리 팬 프로젝트예요.",
   footerNonprofit:
-    "광고, 유료 판매, 인앱 결제, 후원 등 어떠한 방식으로도 수익을 창출하지 않습니다.",
-  footerRights: "관련 상표와 저작권은 각 권리자에게 귀속됩니다.",
+    "광고, 유료 판매, 인앱 결제, 후원 등 어떤 방식으로도 수익을 내지 않아요.",
+  footerRights: "관련 상표와 저작권은 각 권리자에게 있어요.",
   languageLabel: "언어",
+  themeLabel: "밤 모드",
+  downloadPick: "PokeAIlday 받기",
+  macPlatform: "macOS",
+  macAction: "DMG 다운로드",
+  windowsPlatform: "Windows",
+  windowsStatus: "준비 중",
+  windowsAction: "설치 파일 다운로드",
+  notFoundTitle: "찾는 페이지가 없어요",
+  notFoundBody: "주소가 바뀌었거나 없는 페이지예요. 홈에서 다시 시작해 주세요.",
+  notFoundHome: "홈으로 가기",
+  notFoundDialog: "잠만보가 길을 막고 자고 있다…",
+  windowsNote: "Windows 버전을 만들고 있어요. 나오면 여기서 받을 수 있어요.",
   seoTitle: "PokeAIlday · Claude Code·Codex와 함께 자라는 포켓몬 펫",
   description:
-    "Claude Code와 Codex로 일하는 동안 화면 옆에서 춤추고 함께 자라는 macOS 포켓몬 펫. 대화와 코드는 보내지 않는 비공식 팬 프로젝트예요.",
-  macOnlyNote: "macOS 전용 앱 · macOS 14 이상",
+    "Claude Code와 Codex로 일하는 동안 화면 옆에서 뛰어다니고 함께 자라는 데스크톱 포켓몬 펫. 지금은 macOS에서 쓸 수 있고 Windows 버전을 만들고 있어요. 대화와 코드는 보내지 않는 비공식 팬 프로젝트예요.",
+  platformNote: "macOS · Windows 준비 중",
   downloadMenu: {
     button: "다운로드",
-    status: "배포 상태 확인",
   },
   preview: {
     title: "포켓몬을 만나보세요",
@@ -153,13 +174,22 @@ const en: SiteCopy = {
   mainNavigation: "Main navigation",
   aboutLink: "About",
   guideLink: "Guide",
+  updatesLink: "Updates",
+  updatesTitle: "Updates",
+  updatesEarlier: "Earlier updates",
+  noticeLabel: "Notice",
+  siteNotice: {
+    text: "The installer downloaded on Dec 4–5 is the first version, which can't update itself. Install it again and your adventure carries over.",
+    link: "Download again ↓",
+    href: "#download",
+  },
   heroTitle: "Your AI workspace,",
   heroAccent: "now with Pokémon.",
   heroBody:
     "Put a Pokémon on your desktop while you work in Claude Code or Codex.",
-  heroCompanion: "Meet PokeAIlday, your new Mac companion.",
+  heroCompanion: "Meet PokeAIlday, your new desktop companion.",
   viewGuide: "Read the guide →",
-  desktopSupport: "When the AI gets to work, your pet dances.",
+  desktopSupport: "When the AI gets to work, your pet runs around.",
   inventoryLabel: "Adventure items",
   inventoryTitle: "Items for the journey",
   pokeBall: "Poké Ball",
@@ -171,7 +201,6 @@ const en: SiteCopy = {
   routeWork: "Work with AI",
   routeXP: "Earn XP",
   routeLevel: "Level up your Pokémon",
-  routeAbout: "See how it grows ↓",
   aboutTitle: "You get to work.",
   aboutAccent: "Your Pokémon levels up.",
   aboutBody:
@@ -179,7 +208,7 @@ const en: SiteCopy = {
   tokensTitle: "AI work earns XP",
   tokensBody:
     "Tokens are the bits of text an AI reads and writes. PokeAIlday reads how many tokens Claude Code or Codex used on your Mac and turns that activity into XP.",
-  desktopTitle: "When the AI works, your pet dances",
+  desktopTitle: "When the AI works, your pet runs around",
   desktopBody:
     "Your pet moves while Claude Code or Codex is working. When the task is done, your pet takes a break too.",
   privacyTitle: "PokeAIlday keeps your chats and code private",
@@ -192,13 +221,16 @@ const en: SiteCopy = {
   noteColumn: "Good to know",
   cliActivity: "Yes, when the AI is working",
   cliNote: "XP is based on token usage recorded on your Mac.",
+  appActivity: "Yes, when the session leaves a record",
+  appNote: "Code and Work sessions in Claude Desktop and Codex Desktop chats count from the usage they leave on your Mac.",
+  chatTools: "ChatGPT · Claude chats",
   desktopActivity: "Chats earn no XP",
-  desktopNote: "Messages in the chat apps are left out of the XP calculation.",
+  desktopNote: "They earn no XP, but time with the app in front brings the next wild Pokémon closer.",
   guideTitle: "Meet your first Pokémon in three steps",
   guideBody: "Install the app, then pick your starter.",
   guideRelease: "The Mac installer will be here when it’s ready.",
   releaseLink: "Check release status ↗",
-  getDMG: "Download the Mac installer",
+  getDMG: "Download the installer",
   getDMGBody: "Look below for the installer when the public release is ready.",
   moveApp: "Drop it into Applications",
   moveAppBody:
@@ -211,7 +243,7 @@ const en: SiteCopy = {
   faqTokensQuestion:
     "Will using ChatGPT or Claude on the web help my Pokémon grow?",
   faqTokensAnswer:
-    "Only Claude Code and Codex work that runs on your Mac earns XP. Chats in ChatGPT or Claude, and Claude Code or Codex tasks run on the web or in the cloud (including cloud sessions in the Claude app and Codex Cloud), leave no record on your Mac, so they don’t earn XP.",
+    "Claude Code and Codex work that runs on your Mac earns XP, and so do Claude Desktop Code and Work sessions and Codex Desktop chats that leave a record on your Mac. Chats in ChatGPT or Claude, and Claude Code or Codex tasks run on the web or in the cloud (including cloud sessions in the Claude app and Codex Cloud), leave no record on your Mac, so they don’t earn XP.",
   faqPrivacyQuestion: "Do you send my chats or code anywhere?",
   faqPrivacyAnswer:
     "PokeAIlday keeps your chats and code private. Product analytics records actions like opening the app or choosing a starter.",
@@ -223,29 +255,36 @@ const en: SiteCopy = {
     "PokeAIlday is an unofficial, non-profit fan project. It generates no revenue from advertising, sales, in-app purchases, donations, or any other source. All related trademarks and copyrights belong to their respective owners.",
   downloadDmg: "Download macOS DMG",
   downloadAvailableNote: "v0.3.7 · macOS 14 or later · Apple Silicon and Intel",
-  downloadTitle: "Your first Pokémon is on its way",
   downloadBody: "We’re getting the Mac installer ready.",
   downloadNews:
     "Check for updates from the PokeAIlday app in Applications. If your version doesn’t show update notices, such as v0.1.7 or earlier, quit and replace it with the app from the new DMG. Your adventure data stays on your Mac.",
   downloadAlreadyInstalled:
     "If an older DMG or copy says another PokeAIlday is already installed, quit that copy and open PokeAIlday from the Applications folder in Finder.",
   downloadStatus: "Public download coming soon",
-  githubDevelopment: "Follow development on GitHub",
-  downloadNote:
-    "The installer and supported macOS versions will appear here at release.",
   footerUnofficial: "PokeAIlday is an unofficial, non-profit fan project.",
   footerNonprofit:
     "It generates no revenue from advertising, sales, in-app purchases, donations, or any other source.",
   footerRights:
     "All related trademarks and copyrights belong to their respective owners.",
   languageLabel: "Language",
+  themeLabel: "Night mode",
+  downloadPick: "Get PokeAIlday",
+  macPlatform: "macOS",
+  macAction: "Download DMG",
+  windowsPlatform: "Windows",
+  windowsStatus: "In development",
+  windowsAction: "Download installer",
+  notFoundTitle: "Page not found",
+  notFoundBody: "This address moved or never existed. Start again from the home page.",
+  notFoundHome: "Go to the home page",
+  notFoundDialog: "Snorlax is asleep, blocking the path…",
+  windowsNote: "We're building the Windows version. It will be available here.",
   seoTitle: "PokeAIlday · The Pokémon pet that grows with Claude Code & Codex",
   description:
-    "A Pokémon pet for macOS that dances and grows with you while you work in Claude Code or Codex. Your chats and code are never uploaded. Unofficial fan project.",
-  macOnlyNote: "macOS only · macOS 14 or later",
+    "A desktop Pokémon pet that runs around and grows with you while you work in Claude Code or Codex. Available on macOS, with a Windows version in development. Your chats and code are never uploaded. Unofficial fan project.",
+  platformNote: "macOS · Windows in development",
   downloadMenu: {
     button: "Download",
-    status: "Check release status",
   },
   preview: {
     title: "Meet your Pokémon",

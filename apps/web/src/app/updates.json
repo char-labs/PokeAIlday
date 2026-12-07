@@ -1,0 +1,346 @@
+[
+  {
+    "version": "0.3.7",
+    "date": "2026-12-06",
+    "notes": {
+      "ko": "학습장치는 이제 버리거나 잃지 않아요. 학습장치를 지닌 포켓몬은 놓아줄 수 없어요.",
+      "en": "The Exp. Share can no longer be tossed or lost, and a Pokémon holding it can't be released."
+    }
+  },
+  {
+    "version": "0.3.6",
+    "date": "2026-12-06",
+    "notes": {
+      "ko": "마티스를 처음 이기면 학습장치를 받아요(배지가 3개 이상이면 가방에 들어 있어요).",
+      "en": "Beat Lt. Surge for the first time to get the Exp. Share (with three or more Badges, it's already in your Bag)."
+    }
+  },
+  {
+    "version": "0.3.5",
+    "date": "2026-12-05",
+    "notes": {
+      "ko": "야생 포켓몬을 세 번 만나면 다음에는 반바지 꼬마나 엘리트트레이너 같은 트레이너가 승부를 걸어와요.",
+      "en": "After three wild Pokémon, a Trainer such as a Youngster or an Ace Trainer challenges you next."
+    }
+  },
+  {
+    "version": "0.3.4",
+    "date": "2026-12-03",
+    "notes": {
+      "ko": "라운지가 열렸어요. 회복·PC·상점·통신을 한 곳에서 이용하고, 설정에서 끌 수 있어요.",
+      "en": "The Lounge is open: heal, use the PC, shop and Link in one place. You can turn it off in Settings."
+    }
+  },
+  {
+    "version": "0.3.3",
+    "date": "2026-12-03",
+    "notes": {
+      "ko": "야생 포켓몬을 기다리는 화면이 들판으로 바뀌었어요. 설정에서 기존 화면으로 되돌릴 수 있어요.",
+      "en": "The wild Pokémon wait is now a meadow. You can switch back to the classic screen in Settings."
+    }
+  },
+  {
+    "version": "0.3.2",
+    "date": "2026-12-02",
+    "notes": {
+      "ko": "가방의 도구 메뉴가 원작 화면으로 바뀌었어요. 도구를 버리거나 원하는 칸으로 옮길 수 있어요.",
+      "en": "The bag's item menu now uses the original screen. You can trash items or move them to another slot."
+    }
+  },
+  {
+    "version": "0.3.1",
+    "date": "2026-12-02",
+    "notes": {
+      "ko": "파티 포켓몬에게 도구를 지니게 하거나 맡을 수 있어요. 탁쳐서떨구기로 떨어진 도구는 배틀 뒤 돌아오고, 픽업은 더 이상 도구를 줍지 않아요. AI 작업으로 레벨이 오르면 알려 주고, 파티 화면에서 진화의 돌을 쓸 수 있어요. 두 턴 기술과 연속 기술이 원작처럼 진행되고, 예/아니요 창이 원작 틀로 바뀌었어요.",
+      "en": "Give your party Pokémon items to hold, or take them back. Items knocked off in battle come back afterwards, and Pickup no longer finds items. You're told when your pet levels up from AI work, and evolution stones can be used from the party screen. Two-turn and locked moves play out as in the original, and YES/NO windows use the original frame."
+    }
+  },
+  {
+    "version": "0.3.0",
+    "date": "2026-11-29",
+    "notes": {
+      "ko": "근처 Mac의 트레이너와 원작 배틀 화면으로 대전할 수 있어요. 대전하려면 두 Mac 모두 업데이트해 주세요. 관장에게 도전하기 전에 한 번 더 묻고, 진화하면 새 기술을 바로 배울 수 있어요. 가방과 상점의 도구가 원작 아이콘으로 보이고, AI가 작업하는 동안 펫이 더 정확하게 움직여요.",
+      "en": "Battle a nearby trainer on another Mac on the original battle screen. Both Macs need this update to battle. You're asked once more before a Gym challenge, and an evolved Pokémon can learn its new move right away. Bag and shop items use their original icons, and the pet follows your AI work more reliably."
+    }
+  },
+  {
+    "version": "0.2.14",
+    "date": "2026-11-27",
+    "notes": {
+      "ko": "하트비늘로 잊은 기술을 떠올리고, 가방에서 기술머신을 써서 기술을 가르칠 수 있어요. 야생에서 전설·희귀 포켓몬을 만날 수 있고, 포켓몬을 잡으면 경험치를 받아요. 펫이 화면 아래 Dock 위를 걸어 다니고, Dock 끝에서는 점프해서 오르내려요.",
+      "en": "You can now remember forgotten moves with a Heart Scale and teach moves by using TMs from the Bag. Legendary and rare Pokémon can now appear in the wild, and catching a Pokémon gives Exp. Points. Your pet now walks along a Dock at the bottom of the screen and hops on and off at its ends."
+    }
+  },
+  {
+    "version": "0.2.13",
+    "date": "2026-11-26",
+    "notes": {
+      "ko": "야생 포켓몬을 만나는 화면이 풀숲 게이지와 원작 같은 대화창으로 바뀌었어요. 야생 포켓몬이 기다리고 있어도 교환할 수 있고, 교환할 수 없을 때는 그 이유를 알려 줘요. 교환 목록에 내 트레이너 카드가 나오지 않고, 교환하는 포켓몬이 발판 가운데에 서요.",
+      "en": "The wild encounter screen now has a grass gauge and an HGSS-style text window. You can now trade while a wild Pokémon is waiting, and the game tells you why when a trade isn't possible. Your own Trainer Card no longer appears in the trade list, and traded Pokémon now stand in the middle of the platform."
+    }
+  },
+  {
+    "version": "0.2.12",
+    "date": "2026-11-26",
+    "notes": {
+      "ko": "야생 포켓몬이 나타나면 배틀할지 고를 수 있고, 기척이 쌓이는 모습도 볼 수 있어요. 야생 포켓몬을 쓰러뜨리면 경험치를 더 받고, 관장에게 이기면 파티가 모두 회복돼요. PC에서 박스의 포켓몬을 이동하면 지닌 포켓몬 목록이 바로 열려요. 배지 8개를 모으면 요일과 시간대에 따라 관장과 재대결할 수 있어요.",
+      "en": "When a wild Pokémon appears, you can choose whether to battle, and you can watch the encounter gauge fill up. Knocking out wild Pokémon now gives more Exp. Points, and beating a Gym Leader fully restores your party. In the PC, moving a boxed Pokémon now opens your party list right away. After collecting all eight Badges, you can rematch Gym Leaders on certain days and times."
+    }
+  },
+  {
+    "version": "0.2.11",
+    "date": "2026-11-24",
+    "notes": {
+      "ko": "PC에서 포켓몬을 마우스로 끌어 박스와 파티 사이로 옮길 수 있어요. 데스크톱 포켓몬을 우클릭해 크기를 바꿀 수 있고, 업데이트해도 메뉴창 크기가 유지돼요. 네 번째 배지를 받고 Lv.25 이상인 포켓몬이 있으면 프렌들리숍에서 진화의 돌을 살 수 있어요. 여덟 번째 배지를 받으면 마스터볼도 함께 받아요.",
+      "en": "In the PC, drag Pokémon with the mouse to move them between Boxes and your party. Right-click the desktop Pokémon to resize it. The menu window now keeps its size after updates. After the fourth Badge, with a Pokémon at Lv. 25 or higher, the Poké Mart sells evolution stones. The eighth Badge now comes with a Master Ball."
+    }
+  },
+  {
+    "version": "0.2.10",
+    "date": "2026-11-24",
+    "notes": {
+      "ko": "pokeailday.com이 막힌 네트워크에서도 업데이트 알림을 받을 수 있어요.",
+      "en": "Update alerts now reach you on networks that block pokeailday.com."
+    }
+  },
+  {
+    "version": "0.2.9",
+    "date": "2026-11-23",
+    "notes": {
+      "ko": "배틀이 원작처럼 시작돼요. 트레이너가 몬스터볼을 던지고, 체육관에서는 관장 컷인이 나와요. 근처 교환에서 규칙에 맞지 않는 포켓몬은 받지 않고, 그런 포켓몬을 보낸 트레이너는 차단해요. 회복 도구를 쓰기 전에 한 번 더 물어봐요. 기술 이름을 하트골드 한국판 이름으로 바꿨어요.",
+      "en": "Battles now open as in the original: your Trainer throws the Poké Ball, and Gyms show the Leader's cut-in. Nearby trades now refuse Pokémon that break the rules and block the Trainer who offered them. The app now asks before using a recovery item. Korean move names now follow the HeartGold release."
+    }
+  },
+  {
+    "version": "0.2.8",
+    "date": "2026-11-23",
+    "notes": {
+      "ko": "근처 교환에서 상대가 고르고 있는 포켓몬이 미리 보여요. 교환하려면 두 Mac 모두 업데이트해 주세요. AI가 백그라운드 명령을 실행하는 동안에도 펫이 춤춰요. Lv.100 포켓몬의 요약 화면 경험치 바를 바로잡았어요.",
+      "en": "Nearby trades now preview the Pokémon the other Trainer is looking at. Update both Macs to trade. Your pet keeps dancing while AI runs background commands. Fixed the EXP bar on the summary screen for Lv. 100 Pokémon."
+    }
+  },
+  {
+    "version": "0.2.7",
+    "date": "2026-11-23",
+    "notes": {
+      "ko": "새 DMG 설치 화면에서 화살표를 따라 앱을 응용 프로그램으로 옮겨요. DMG에서 바로 열면 설치를 안내해요. 앱 업데이트 화면의 버튼과 하단 테두리 사이 간격을 조정했어요.",
+      "en": "The new DMG guides you to drag PokeAIlday into Applications. Opening the app from the disk image shows installation instructions. The update buttons now sit a little lower, with room above the bottom edge."
+    }
+  },
+  {
+    "version": "0.2.6",
+    "date": "2026-11-23",
+    "notes": {
+      "ko": "교환 장면에서 포켓몬이 Mac에서 나가고 Mac으로 들어옵니다. 0.2.5에서 생긴 근처 교환도 그대로 쓸 수 있습니다. 같은 Wi‑Fi의 트레이너와 메뉴의 교환에서 포켓몬을 바꿀 수 있습니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+      "en": "In the trade scene, Pokémon now leave from a Mac and arrive on a Mac. Nearby trades from 0.2.5 work as before: trade Pokémon with a Trainer on the same Wi‑Fi from Trade in the menu. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    }
+  },
+  {
+    "version": "0.2.5",
+    "date": "2026-11-23",
+    "notes": {
+      "ko": "근처 교환이 생겼습니다. 같은 Wi‑Fi의 트레이너와 메뉴의 교환에서 포켓몬을 바꿀 수 있습니다. 교환하면 원작 교환 장면이 나오고, 윤겔라·근육몬·데구리·고우스트는 교환으로 진화합니다. 교환 중에 펫 화면을 닫아도 교환이 이어지고, 상대의 소식은 알림으로 옵니다. 펫 고정을 풀면 AI가 일하는 동안 펫이 창 위를 걸어 다닙니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+      "en": "Nearby trades are here: trade Pokémon with a Trainer on the same Wi‑Fi from Trade in the menu. A trade plays the original trade scene, and Kadabra, Machoke, Graveler and Haunter evolve when traded. Closing the pet screen keeps a trade going, and news from the other Trainer arrives as a notification. Unpin your pet and it walks along window tops while AI is working. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    }
+  },
+  {
+    "version": "0.2.4",
+    "date": "2026-11-21",
+    "notes": {
+      "ko": "트레이너 카드가 생겼습니다. 트레이너의 모습과 이름을 정하고, 메뉴에서 원작 트레이너 카드와 배지 케이스를 볼 수 있습니다. 이미 모험 중이라면 메뉴를 열 때 물어봅니다. 배틀 중 펫의 경험치 바와 기절 표시가 배틀 장면에 맞춰 바뀝니다. Claude 서브에이전트가 일하는 동안에도 펫이 춤추고 경험치를 얻습니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+      "en": "The Trainer Card is here: choose your trainer's look and name, then open the original card and the League Badges case from the menu. If your adventure has already begun, you are asked when you open the menu. The desktop pet's EXP bar and faint mark now follow the battle scene. Your pet dances and earns EXP while Claude subagents work. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    }
+  },
+  {
+    "version": "0.2.3",
+    "date": "2026-11-20",
+    "notes": {
+      "ko": "PP를 회복하는 도구는 원작처럼 기술을 골라 쓰고, 회복한 PP가 올라가는 모습이 보입니다. 기절한 포켓몬의 기술 PP도 도구로 회복할 수 있습니다. 배틀 중 포켓몬을 바꿀 때 원작과 같은 포켓몬 선택 화면이 열립니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+      "en": "PP-restoring items now let you pick the move as in the original, and the restored PP counts up. Items can restore the PP of a fainted Pokémon's moves. Switching Pokémon in battle opens the original select-Pokémon screen. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    }
+  },
+  {
+    "version": "0.2.2",
+    "date": "2026-11-20",
+    "notes": {
+      "ko": "펫 크기를 키워도 포켓몬과 이름, 경험치 바가 선명하게 보입니다. 상대를 쓰러뜨리면 원작처럼 경험치를 먼저 받고, 배틀이 끝나면 독 같은 턴 끝 피해를 받지 않습니다. 새 모험은 5,000원으로 시작합니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+      "en": "Your Pokémon, its name and the EXP bar now stay sharp when you enlarge the pet. Knocking out a foe grants EXP first, as in the original, and a finished battle skips end-of-turn damage such as poison. A new adventure starts with ¥5,000. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    }
+  },
+  {
+    "version": "0.2.1",
+    "date": "2026-11-20",
+    "notes": {
+      "ko": "배틀을 기다리는 화면에서 다음 야생 포켓몬이 얼마나 가까이 왔는지 풀숲 게이지로 볼 수 있습니다. 게임 창 크기를 바꿔도 화면 밖으로 나가지 않고, 앱을 다시 켜면 기본 크기와 위치로 열립니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+      "en": "The battle waiting screen now shows a grass meter for how close the next wild Pokémon is. Resizing the game panel keeps it on screen, and it opens at its default size and place on each launch. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    }
+  },
+  {
+    "version": "0.2.0",
+    "date": "2026-11-20",
+    "notes": {
+      "ko": "배틀 대사는 아래 화면을 눌러도 넘어갑니다. 배틀 중에는 상점에서 살 수 없는 이유를 알려 주고, 메뉴에서 고른 화면은 처음 상태로 열립니다. 야생 포켓몬 레벨이 조금 올라 이기거나 잡으면 받는 돈도 늘었습니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+      "en": "Battle lines now also advance when you click the bottom screen. The shop says why it can't sell during a battle, and screens opened from the menu start fresh. Wild Pokémon are a little higher level, so wins and catches pay a bit more. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    }
+  },
+  {
+    "version": "0.1.19",
+    "date": "2026-11-19",
+    "notes": {
+      "ko": "저장·설정에서 업데이트를 직접 확인할 수 있습니다. 응용 프로그램 폴더에 새 버전이 이미 있으면 이전 사본에서 '설치된 앱 열기'로 바로 열 수 있습니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+      "en": "You can now check for updates from Save & Settings. If a newer version is already in Applications, an older copy offers Open Installed App. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    }
+  },
+  {
+    "version": "0.1.18",
+    "date": "2026-11-19",
+    "notes": {
+      "ko": "야생 포켓몬이 토큰 40,000개 또는 활동 5분마다 나타나고, 배틀이 끝나면 메인 메뉴로 돌아갑니다. 야생 배틀의 교체 화면에서 도망칠 수 있고, 배틀 대사가 반복되던 문제와 메뉴 위치가 바뀌던 문제를 고쳤습니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+      "en": "A wild Pokémon now appears after 40,000 tokens or 5 minutes of activity, and the main menu opens when a battle ends. The wild-battle switch screen offers Run, and repeated battle lines and the menu moving after a battle are fixed. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    }
+  },
+  {
+    "version": "0.1.17",
+    "date": "2026-11-18",
+    "notes": {
+      "ko": "메뉴 버튼과 제목의 아이콘·글자 간격을 고르게 맞추고 아이콘을 가운데에 놓았습니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+      "en": "Menu buttons and headings now space their icon and text evenly, with the icon centred. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    }
+  },
+  {
+    "version": "0.1.16",
+    "date": "2026-11-18",
+    "notes": {
+      "ko": "Mac을 다시 켜거나 로그인하면 펫이 자동으로 함께 켜지고, 씨뿌리기·독·화상 같은 턴 끝 효과가 원작처럼 애니메이션과 체력 변화로 보입니다. 긴 글자도 화면의 상자 안에 맞춰 보입니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+      "en": "Your pet now starts automatically when you turn on or log in to your Mac, and end-of-turn effects such as Leech Seed, poison and burns play their animation and HP change as in the original. Longer text fits inside its box. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    }
+  },
+  {
+    "version": "0.1.15",
+    "date": "2026-11-18",
+    "notes": {
+      "ko": "Claude Desktop·ChatGPT·Codex Desktop을 쓰는 동안에도 펫이 춤추고, 가방의 기술머신, 색이 다른 야생 포켓몬, 작은 데스크톱 펫이 추가됐습니다. 상대가 상황에 맞는 기술을 고르고, 원작처럼 파티 1번 칸이 대표가 됩니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+      "en": "Your pet now dances while you use Claude Desktop, ChatGPT or Codex Desktop, and the bag gains TMs, with shiny wild Pokémon and a mini desktop pet. Opponents pick moves that suit the situation, and your first party slot is your lead as in the original. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    }
+  },
+  {
+    "version": "0.1.14",
+    "date": "2026-11-18",
+    "notes": {
+      "ko": "상점을 원작 터치스크린 그림으로 새로 그렸고, 펫은 도구를 쓰는 동안 계속 춤추고 권한이나 답을 기다리는 동안 쉽니다. 연속 공격 횟수 표시, 급소 계산, 도망친 뒤 메뉴, 긴 별명 표시를 다듬었습니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+      "en": "The shop is redrawn with the original touch-screen artwork, and the pet keeps dancing while a tool runs and rests while a session waits. Multi-hit counts, critical hits, fleeing and long nicknames are refined. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    }
+  },
+  {
+    "version": "0.1.13",
+    "date": "2026-11-16",
+    "notes": {
+      "ko": "앱을 어디에서 실행했든 업데이트 버튼 한 번으로 업데이트되고, 배지 화면의 다음 관장이 더 크게 보입니다. 업데이트가 안 되면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+      "en": "Update with a single press wherever the app was opened from, and the next Gym Leader on the Badges screen is larger. If updating fails, move PokeAIlday to your Applications folder and open it again."
+    }
+  },
+  {
+    "version": "0.1.12",
+    "date": "2026-11-16",
+    "notes": {
+      "ko": "야생 포켓몬 알림이 전달되지 못하면 다시 보내고, 펫을 빠르게 눌러도 메뉴가 정확히 열리고 닫힙니다. 포켓몬 정보에서 위·아래 방향키로 파티의 다른 포켓몬을 볼 수 있고, 파티·PC 화면을 다듬었습니다.",
+      "en": "Wild Pokémon notifications are sent again when a delivery fails, and the menu opens and closes once per click. In Pokémon info, the up and down arrow keys show your other party Pokémon. Party and PC screens are tidied."
+    }
+  },
+  {
+    "version": "0.1.11",
+    "date": "2026-11-16",
+    "notes": {
+      "ko": "파티에서 포켓몬을 고르고 '대표 펫으로'를 누르면 순서를 바꾸지 않고 대표 펫을 정할 수 있습니다.",
+      "en": "Pick a Pokémon in your party and choose Set Lead to make it your lead pet without changing the order."
+    }
+  },
+  {
+    "version": "0.1.10",
+    "date": "2026-11-16",
+    "notes": {
+      "ko": "포켓몬에게 닉네임을 지어 줄 수 있고, 레벨이 올라 진화할 때 원작 진화 장면이 바로 나옵니다. 펫 아래에 이름과 경험치가 보이고, 야생 포켓몬 느낌표가 포켓몬 가까이에 뜹니다.",
+      "en": "Adds Pokémon nicknames, opens the original evolution scene right after a level-up, shows your pet's name and EXP below it, and floats the wild Pokémon alert close to your pet."
+    }
+  },
+  {
+    "version": "0.1.9",
+    "date": "2026-11-16",
+    "notes": {
+      "ko": "PC 보관함이 생겼고, 포켓몬 상세 화면을 원작처럼 정보·능력·싸울 기술 화면으로 바꿨습니다. 배틀에서는 마지막에 쓴 기술에 커서가 있습니다.",
+      "en": "Adds the PC box, a summary screen that follows the original Info, Skills and Moves pages, and a battle cursor that remembers your last move."
+    }
+  },
+  {
+    "version": "0.1.8",
+    "date": "2026-11-15",
+    "notes": {
+      "ko": "관장에게 이기면 배지를 받는 장면이 나오고, 교대해서 이겼을 때 경험치 표시를 원작처럼 고쳤습니다.",
+      "en": "Beating a Gym Leader now shows the badge award, and EXP after a switch-in win shows as in the original."
+    }
+  },
+  {
+    "version": "0.1.7",
+    "date": "2026-11-15",
+    "notes": {
+      "ko": "파티 순서 바꾸기와 앱 안 업데이트를 추가했습니다. 이 버전부터는 다음 버전을 업데이트 버튼 하나로 설치합니다.",
+      "en": "Reorder your party, and from this version install future releases with one Update button."
+    }
+  },
+  {
+    "version": "0.1.6",
+    "date": "2026-11-14",
+    "notes": {
+      "ko": "배틀 사이의 대기 화면을 배틀과 같은 위아래 두 화면으로 바꾸고, 메뉴 버튼과 Enter·Esc로 메뉴를 열 수 있게 했습니다.",
+      "en": "The screen between battles now uses the battle's two screens, with a menu button and Enter/Esc to open the menu."
+    }
+  },
+  {
+    "version": "0.1.5",
+    "date": "2026-11-14",
+    "notes": {
+      "ko": "포켓몬을 옮기는 동안 게임 패널이 함께 움직이던 문제를 고치고, 패널 가장자리에 크기 조절 커서를 추가했습니다.",
+      "en": "Fixed the game panel moving while you drag the Pokémon, and added resize cursors on the panel edges."
+    }
+  },
+  {
+    "version": "0.1.4",
+    "date": "2026-11-14",
+    "notes": {
+      "ko": "포켓몬이 가운데를 기준으로 커지고, 게임 패널이 포켓몬과 분리되며, 패널의 모든 가장자리에서 크기를 조절하고 위치를 기억합니다.",
+      "en": "The Pokémon scales from its center, the game panel is separate from it, and the panel resizes from every edge and remembers its position."
+    }
+  },
+  {
+    "version": "0.1.3",
+    "date": "2026-11-14",
+    "notes": {
+      "ko": "패널 크기를 드래그로 조절할 때 내용이 실시간으로 함께 커지고 줄어듭니다.",
+      "en": "The game panel content now scales live while you drag to resize it."
+    }
+  },
+  {
+    "version": "0.1.2",
+    "date": "2026-11-14",
+    "notes": {
+      "ko": "펫을 클릭해 패널을 열 때 앱이 종료되던 문제를 고쳤습니다.",
+      "en": "Fixed a crash when opening the game panel by clicking the pet."
+    }
+  },
+  {
+    "version": "0.1.1",
+    "date": "2026-11-14",
+    "notes": {
+      "ko": "영어 지원과 언어 설정, 패널 이동·크기 조절, 배틀 중 Esc로 숨기기, 새 버전 알림을 추가했습니다.",
+      "en": "Added English and a language setting, panel move and resize, hiding the panel with Esc during a battle, and new-version notices."
+    }
+  },
+  {
+    "version": "0.1.0",
+    "date": "2026-11-13",
+    "notes": {
+      "ko": "첫 공개 버전입니다.",
+      "en": "The first public release."
+    }
+  }
+]

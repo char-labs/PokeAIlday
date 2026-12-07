@@ -1,29 +1,117 @@
 import { messages, type Locale } from "./messages";
 import LanguageSwitcher from "./language-switcher";
 import DownloadLink, { OpenInstalledApp, WebPageVisit } from "./download-link";
-import DownloadMenu from "./download-menu";
 import PartyPreview from "./party-preview";
+import ThemeSwitch from "./theme-switch";
+import {
+  DmgScene,
+  ExpScene,
+  InstallScene,
+  LevelScene,
+  StarterScene,
+  WorkScene,
+} from "./scenes";
+import UpdateNews from "./update-news";
 import { siteUrl } from "./site";
 const repository = "https://github.com/char-labs/pokeAIlday";
 const releaseDmgUrl =
   "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.7/pokeAIlday.dmg";
+// Empty until the Windows build ships; set it (or POKEAILDAY_WINDOWS_URL) to turn the in-development slot into a download.
+const releaseWindowsUrl = "";
+const githubReleaseAsset =
+  /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/(?:download\/[\w.+%-]+|latest\/download)\/[\w.+%-]+\.(dmg|exe|msi|zip)$/;
+
+// Only a GitHub release asset of the expected type is linked; anything else falls back to the placeholder.
+function releaseUrl(
+  configured: string | undefined,
+  fallback: string,
+  extensions: string[],
+) {
+  const url = (configured ?? fallback).trim();
+  const extension = githubReleaseAsset.exec(url)?.[1];
+  return extension && extensions.includes(extension) ? url : undefined;
+}
 
 function Mark() {
   return <img src="/sprites/poke-ball.png" width="32" height="32" alt="" />;
 }
 
+type SiteCopy = (typeof messages)[Locale];
+
+// macOS downloads now; Windows is shown as in development so the page never reads as Mac-only.
+function Platforms({
+  copy,
+  downloadUrl,
+  windowsUrl,
+  locale,
+  placement,
+}: {
+  copy: SiteCopy;
+  downloadUrl: string | undefined;
+  windowsUrl: string | undefined;
+  locale: Locale;
+  placement: "hero" | "download_section";
+}) {
+  const mac = (
+    <>
+      <strong>{copy.macPlatform}</strong>
+      <span>{downloadUrl ? copy.macAction : copy.downloadStatus}</span>
+    </>
+  );
+  return (
+    <div className="platforms">
+      {placement === "hero" && (
+        <p className="platforms-title">{copy.downloadPick}</p>
+      )}
+      <div className="platform-list">
+        {downloadUrl ? (
+          <DownloadLink
+            className="platform is-ready"
+            href={downloadUrl}
+            locale={locale}
+            placement={placement}
+          >
+            {mac}
+          </DownloadLink>
+        ) : (
+          <a className="platform is-ready" href={repository}>
+            {mac}
+          </a>
+        )}
+        {windowsUrl ? (
+          <DownloadLink
+            className="platform is-ready"
+            href={windowsUrl}
+            locale={locale}
+            placement={placement}
+            platform="windows"
+          >
+            <strong>{copy.windowsPlatform}</strong>
+            <span>{copy.windowsAction}</span>
+          </DownloadLink>
+        ) : (
+          <div className="platform is-soon">
+            <strong>{copy.windowsPlatform}</strong>
+            <span>{copy.windowsStatus}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function LandingPage({ locale }: { locale: Locale }) {
   const copy = messages[locale];
-  const configuredUrl = (
-    process.env.POKEAILDAY_DMG_URL ?? releaseDmgUrl
-  ).trim();
-  const downloadUrl =
-    configuredUrl &&
-    /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/(?:download\/[\w.+%-]+|latest\/download)\/[\w.+%-]+\.dmg$/.test(
-      configuredUrl,
-    )
-      ? configuredUrl
-      : undefined;
+  const downloadUrl = releaseUrl(
+    process.env.POKEAILDAY_DMG_URL,
+    releaseDmgUrl,
+    ["dmg"],
+  );
+  const windowsUrl = releaseUrl(
+    process.env.POKEAILDAY_WINDOWS_URL,
+    releaseWindowsUrl,
+    ["exe", "msi", "zip"],
+  );
   const home = locale === "ko" ? "/" : "/en/";
   const structuredData = {
     "@context": "https://schema.org",
@@ -34,7 +122,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
     image: `${siteUrl}${home}og-image.png`,
     inLanguage: locale,
     applicationCategory: "EntertainmentApplication",
-    operatingSystem: "macOS 14 or later",
+    operatingSystem: windowsUrl ? "macOS 14 or later, Windows" : "macOS 14 or later",
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     ...(downloadUrl && { downloadUrl }),
   };
@@ -50,6 +138,15 @@ export default function LandingPage({ locale }: { locale: Locale }) {
       <a className="skip" href="#main">
         {copy.skip}
       </a>
+      {copy.siteNotice && (
+        <div className="site-notice" role="note">
+          <p className="wrap">
+            <strong>{copy.noticeLabel}</strong>
+            <span>{copy.siteNotice.text}</span>
+            <a href={copy.siteNotice.href}>{copy.siteNotice.link}</a>
+          </p>
+        </div>
+      )}
       <header className="site-header wrap">
         <a className="brand" href={home} aria-label={copy.home}>
           <Mark />
@@ -58,27 +155,19 @@ export default function LandingPage({ locale }: { locale: Locale }) {
         <nav aria-label={copy.mainNavigation}>
           <a href="#about">{copy.aboutLink}</a>
           <a href="#guide">{copy.guideLink}</a>
+          <a href="#updates">{copy.updatesLink}</a>
           <a href="#faq">FAQ</a>
         </nav>
         <div className="header-actions">
+          <ThemeSwitch label={copy.themeLabel} />
           <LanguageSwitcher locale={locale} label={copy.languageLabel} />
-          {downloadUrl ? (
-            <div className="download-menu">
-              <DownloadLink
-                className="button compact"
-                href={downloadUrl}
-                locale={locale}
-                placement="header"
-              >
-                {copy.downloadMenu.button}
-              </DownloadLink>
-            </div>
-          ) : (
-            <DownloadMenu labels={copy.downloadMenu} />
-          )}
+          <a className="button compact header-download" href="#download">
+            {copy.downloadMenu.button}
+          </a>
         </div>
       </header>
       <main id="main">
+        <div className="stage">
         <section className="hero wrap" aria-labelledby="hero-title">
           <div className="hero-copy">
             <h1 id="hero-title">
@@ -130,19 +219,25 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               ))}
             </div>
           </div>
-          <PartyPreview labels={copy.preview} />
-        </section>
-        <div className="route-strip">
-          <div className="wrap">
-            <span>{copy.routeWork}</span>
-            <span>{copy.routeXP}</span>
-            <span>{copy.routeLevel}</span>
-            <a href="#about">{copy.routeAbout}</a>
+          <div className="hero-device">
+            <PartyPreview labels={copy.preview}>
+              <Platforms
+                copy={copy}
+                downloadUrl={downloadUrl}
+                windowsUrl={windowsUrl}
+                locale={locale}
+                placement="hero"
+              />
+            </PartyPreview>
+            {downloadUrl && (
+              <p className="device-note">{copy.downloadAvailableNote}</p>
+            )}
           </div>
+        </section>
         </div>
 
         <section className="section wrap about" id="about">
-          <div>
+          <div className="section-head">
             <h2>
               {copy.aboutTitle}
               <br />
@@ -150,6 +245,20 @@ export default function LandingPage({ locale }: { locale: Locale }) {
             </h2>
             <p>{copy.aboutBody}</p>
           </div>
+          <ol className="route">
+            <li>
+              <WorkScene />
+              <span>{copy.routeWork}</span>
+            </li>
+            <li>
+              <ExpScene />
+              <span>{copy.routeXP}</span>
+            </li>
+            <li>
+              <LevelScene />
+              <span>{copy.routeLevel}</span>
+            </li>
+          </ol>
           <div className="editorial">
             <article>
               <h3>
@@ -178,7 +287,16 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               <p>{copy.desktopBody}</p>
             </article>
             <article>
-              <h3>{copy.privacyTitle}</h3>
+              <h3>
+                <img
+                  className="section-item"
+                  src="/sprites/full-heal.png"
+                  width="40"
+                  height="40"
+                  alt=""
+                />
+                {copy.privacyTitle}
+              </h3>
               <p>{copy.privacyBody}</p>
             </article>
           </div>
@@ -207,7 +325,12 @@ export default function LandingPage({ locale }: { locale: Locale }) {
                   <td data-label={copy.noteColumn}>{copy.cliNote}</td>
                 </tr>
                 <tr>
-                  <th scope="row">Claude Desktop · ChatGPT</th>
+                  <th scope="row">Claude Desktop · Codex Desktop</th>
+                  <td data-label={copy.growthColumn}>{copy.appActivity}</td>
+                  <td data-label={copy.noteColumn}>{copy.appNote}</td>
+                </tr>
+                <tr>
+                  <th scope="row">{copy.chatTools}</th>
                   <td data-label={copy.growthColumn}>{copy.desktopActivity}</td>
                   <td data-label={copy.noteColumn}>{copy.desktopNote}</td>
                 </tr>
@@ -217,7 +340,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
         </section>
 
         <section className="section wrap guide" id="guide">
-          <div>
+          <div className="section-head">
             <h2>{copy.guideTitle}</h2>
             <p>
               {copy.guideBody}
@@ -241,6 +364,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
           </div>
           <ol>
             <li>
+              <DmgScene />
               <span>01</span>
               <div>
                 <h3>{copy.getDMG}</h3>
@@ -250,6 +374,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               </div>
             </li>
             <li>
+              <InstallScene />
               <span>02</span>
               <div>
                 <h3>{copy.moveApp}</h3>
@@ -257,6 +382,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               </div>
             </li>
             <li>
+              <StarterScene />
               <span>03</span>
               <div>
                 <h3>{copy.openApp}</h3>
@@ -269,7 +395,14 @@ export default function LandingPage({ locale }: { locale: Locale }) {
           </ol>
         </section>
 
-        <section className="section wrap faq" id="faq">
+        <div className="wrap news-faq">
+        <UpdateNews
+          locale={locale}
+          title={copy.updatesTitle}
+          earlier={copy.updatesEarlier}
+        />
+
+        <section className="section faq" id="faq">
           <h2>{copy.faqTitle}</h2>
           <div>
             {[
@@ -286,7 +419,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               <details key={question}>
                 <summary>
                   {question}
-                  <span aria-hidden="true">+</span>
+                  <span className="plus" aria-hidden="true" />
                 </summary>
                 <p>{answer}</p>
               </details>
@@ -294,37 +427,27 @@ export default function LandingPage({ locale }: { locale: Locale }) {
           </div>
         </section>
 
+        </div>
+
         <section className="download" id="download">
           <div className="wrap download-inner">
-            <div>
-              <h2>{downloadUrl ? copy.downloadDmg : copy.downloadTitle}</h2>
+            <div className="download-copy">
+              <h2>{copy.downloadPick}</h2>
               <p>
                 {downloadUrl ? copy.downloadAvailableNote : copy.downloadBody}
-                <br />
-                {copy.downloadNews}
               </p>
-              {downloadUrl && <p>{copy.downloadAlreadyInstalled}</p>}
+              {!windowsUrl && <p>{copy.windowsNote}</p>}
             </div>
-            <div className="download-action">
-              {downloadUrl ? (
-                <DownloadLink
-                  className="button"
-                  href={downloadUrl}
-                  locale={locale}
-                  placement="download_section"
-                >
-                  {copy.downloadDmg}
-                </DownloadLink>
-              ) : (
-                <>
-                  <span className="release-status">{copy.downloadStatus}</span>
-                  <a className="button" href={repository}>
-                    {copy.githubDevelopment}
-                    <span aria-hidden="true">↗</span>
-                  </a>
-                  <p>{copy.downloadNote}</p>
-                </>
-              )}
+            <Platforms
+              copy={copy}
+              downloadUrl={downloadUrl}
+              windowsUrl={windowsUrl}
+              locale={locale}
+              placement="download_section"
+            />
+            <div className="download-help">
+              <p>{copy.downloadNews}</p>
+              {downloadUrl && <p>{copy.downloadAlreadyInstalled}</p>}
             </div>
           </div>
         </section>

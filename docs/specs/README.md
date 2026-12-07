@@ -6,6 +6,8 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [웹 페이지 DS 두 화면 재구성과 밤 모드](2026-12-07-web-redesign-ds-night.md) — Implemented; 배포 전 — 첫 화면을 DS 두 화면으로, macOS 받기와 Windows 준비 중 칸, 라이트 기본·밤 모드 스위치, 지원 표를 현재 경험치 규칙 세 줄로.
+- [웹 업데이트 소식과 알림 배너](2026-12-07-web-update-news-and-notice.md) — Implemented; 배포 전 — 헤더에 업데이트 소식 메뉴와 `#updates` 칸(버전별 `latest.json` 안내, 최근 3개 + 이전 소식), `siteNotice`가 있을 때만 헤더 위 한 줄 배너.
 - [조우 간격을 진행률에 넣기](2026-12-07-encounter-cooldown-in-progress.md) — Implemented; 실제 앱 확인 남음 — 대기 화면 진행률이 쌓인 진행과 조우 종료 뒤 180초 경과 중 느린 쪽이고, 100%가 되면 바로 조우가 생긴다.
 - [웹·클라우드 작업은 세지 않는다고 안내](2026-12-07-cloud-usage-share.md) — Implemented — Claude·Codex의 웹·클라우드 작업은 이 Mac에 기록이 없어 세지 않는다고 앱 첫 안내와 웹 FAQ에 적는다. 계정 사용률(%)은 채팅과 섞여 쓰지 않기로 했다.
 - [그린·레드 클리어 분석](2026-12-07-boss-clear-analytics.md) — 구현 완료, 운영 수집 확인 남음 — 보스별 첫 승리와 기존 클리어 보고를 기존 가명 세이브 ID로 집계한다.

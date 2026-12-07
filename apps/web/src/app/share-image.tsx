@@ -77,7 +77,7 @@ export async function renderShareImage(locale: Locale) {
               background: "#ffffff",
             }}
           >
-            {copy.macOnlyNote}
+            {copy.platformNote}
           </div>
         </div>
         <div

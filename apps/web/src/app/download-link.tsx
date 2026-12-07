@@ -7,7 +7,9 @@ type DownloadLinkProps = {
   href: string;
   className: string;
   locale: Locale;
-  placement: "header" | "guide" | "download_section";
+  placement: "hero" | "guide" | "download_section";
+  // Sent only for non-macOS links, so existing macOS download events keep their shape.
+  platform?: "windows";
   children: ReactNode;
 };
 
@@ -46,6 +48,7 @@ function trackWebEvent(
   event: "web_page_viewed" | "download_clicked",
   locale: Locale,
   placement?: DownloadLinkProps["placement"],
+  platform?: DownloadLinkProps["platform"],
 ) {
   const token = process.env.NEXT_PUBLIC_POKEAILDAY_MIXPANEL_TOKEN?.trim();
   if (!token || !window.crypto.randomUUID || navigator.doNotTrack === "1")
@@ -72,6 +75,7 @@ function trackWebEvent(
             source: "web",
             locale,
             ...(placement && { placement }),
+            ...(platform && { platform }),
           },
         },
       ]),
@@ -118,11 +122,12 @@ export default function DownloadLink({
   className,
   locale,
   placement,
+  platform,
   children,
 }: DownloadLinkProps) {
   function trackDownload(event: MouseEvent<HTMLAnchorElement>) {
     if (event.defaultPrevented || event.button > 1) return;
-    trackWebEvent("download_clicked", locale, placement);
+    trackWebEvent("download_clicked", locale, placement, platform);
   }
 
   return (
