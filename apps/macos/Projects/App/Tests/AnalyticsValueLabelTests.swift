@@ -30,6 +30,8 @@ struct AnalyticsValueLabelTests {
 
     @Test func outcomeIsShownInKoreanAndIDsAreUnchanged() {
         #expect(AnalyticsValueLabel.korean(property: "outcome", value: "won") == "승리")
+        #expect(AnalyticsValueLabel.korean(property: "boss", value: "green") == "그린")
+        #expect(AnalyticsValueLabel.korean(property: "boss", value: "red") == "레드")
         let id = "6F9619FF-8B86-D011-B42D-00C04FC964FF"
         #expect(AnalyticsValueLabel.korean(property: "milestoneId", value: id) == id)
     }

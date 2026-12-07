@@ -90,6 +90,7 @@ final class TokenUsageStore: TokenUsageViewState {
     @ObservationIgnored var encounterDisplaySave: (id: UUID, task: Task<Void, Never>)?
     var displayTracker = AnalyticsDisplayTracker(game: TrainerGame())
     private var analyticsProfileIDAtLaunch: UUID?
+    private let isAnalyticsQARun: Bool
     var tracksTokenGrowth: Bool {
         // After importing another profile, wait for launch to identify it before collecting or publishing its totals.
         analyticsProfileIDAtLaunch != nil && analyticsProfileIDAtLaunch == game.analyticsProfile?.id
@@ -142,6 +143,7 @@ final class TokenUsageStore: TokenUsageViewState {
          firstLaunchAnalyticsID: UUID? = nil, isQARun: Bool = false, readDesktopSample: (() -> DesktopSample)? = nil) {
         self.defaults = defaults
         self.analytics = analytics ?? DisabledAnalyticsRecorder()
+        isAnalyticsQARun = isQARun
         self.reader = reader
         self.readDesktopSample = readDesktopSample ?? Self.systemDesktopSample
         self.notificationTransport = notificationTransport ?? SystemGameNotificationTransport()
@@ -188,6 +190,7 @@ final class TokenUsageStore: TokenUsageViewState {
             }
             self.analytics.record(AnalyticsEvent(name: "startup_result",
                 properties: ["result": .string(connectionIssue == nil ? "ok" : "recoveredFromBackup")]))
+            recordBossClears()
             guidePokemonID = AdventureOnboardingPolicy.guideID(storedID: defaults.string(forKey: "local-first-pokemon-guide-id"), ownedIDs: game.pokemon.map(\.id))
         } catch {
             localSaveBlocked = true
@@ -204,6 +207,23 @@ final class TokenUsageStore: TokenUsageViewState {
             default:
                 connectionIssue = L10n.t("로컬 저장을 열지 못했습니다. 원본을 보존했습니다. 저장 폴더와 접근 권한을 확인한 뒤 다시 시도해 주세요.")
             }
+        }
+    }
+
+    func recordBossClears(previousClears: [String]? = nil) {
+        guard let profileID = analyticsProfileIDAtLaunch, profileID == game.analyticsProfile?.id,
+              isLocalOnly, !game.serverAuthority, game.activitySyncVersion == 0,
+              !game.defeatedSpecialTrainers.isEmpty, !(analytics is DisabledAnalyticsRecorder) else { return }
+
+        let key = "analytics-reported-boss-clears.\(profileID.uuidString)\(isAnalyticsQARun ? ".qa" : "")"
+        var reported = Set(defaults.stringArray(forKey: key) ?? [])
+        for boss in SpecialTrainer.allCases where game.hasDefeated(boss) {
+            guard reported.insert(boss.rawValue).inserted else { continue }
+            analytics.record(AnalyticsEvent(name: "boss_cleared", properties: [
+                "boss": .string(boss.rawValue),
+                "backfilled": .bool(previousClears?.contains(boss.rawValue) ?? true),
+            ]))
+            defaults.set(reported.sorted(), forKey: key)
         }
     }
 

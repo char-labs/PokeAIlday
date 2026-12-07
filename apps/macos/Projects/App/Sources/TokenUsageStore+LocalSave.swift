@@ -74,11 +74,13 @@ extension TokenUsageStore {
     }
 
     private func publishLocalChange(_ next: TrainerGame, events: [AnalyticsEvent]) {
+        let previousClears = game.defeatedSpecialTrainers
         recordSaveResult(nil)
         connectionIssue = nil
         game = next
         observeGrowthNotifications(next)
         events.forEach(analytics.record)
+        if previousClears != next.defeatedSpecialTrainers { recordBossClears(previousClears: previousClears) }
     }
 
     private func reportLocalSaveFailure(_ error: Error) {

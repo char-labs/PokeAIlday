@@ -46,13 +46,90 @@ struct AnalyticsRuntimeTests {
         #expect(persisted.inventory.quantity(of: .waterStone) == 0)
     }
 
-    private func makeStore(_ suite: String, url: URL, analytics: RecordingAnalytics) throws -> TokenUsageStore {
+    private func makeStore(_ suite: String, url: URL, analytics: RecordingAnalytics, isQARun: Bool = false) throws -> TokenUsageStore {
         let defaults = try #require(UserDefaults(suiteName: suite))
         let folder = url.deletingLastPathComponent()
         return TokenUsageStore(defaults: defaults, localSaveURL: url,
             notificationTransport: AnalyticsTestNotificationTransport(),
             reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")),
-            analytics: analytics, readDesktopSample: { .init(bundleID: nil, idleSeconds: 0, sessionActive: false) })
+            analytics: analytics, isQARun: isQARun, readDesktopSample: { .init(bundleID: nil, idleSeconds: 0, sessionActive: false) })
+    }
+
+    private func bossClearFixture(_ cleared: [SpecialTrainer], battle: BattleState? = nil) throws -> TrainerGame {
+        var game = TrainerGame()
+        game.chooseLocalStarter("Bulbasaur", seed: 1)
+        var fields = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
+        fields["defeatedSpecialTrainers"] = cleared.map(\.rawValue)
+        if let battle {
+            var player = GamePokemon(species: "Bulbasaur", level: 31)
+            player.moves = [.init(name: "Swift", power: 10000, pp: 20, maxPP: 20, moveId: 129, type: "normal", damageClass: "special")]
+            fields["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode([player]))
+            fields["activeID"] = player.id.uuidString
+            fields["battle"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(battle))
+        }
+        return try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: fields))
+    }
+
+    @Test func existingBossClearsAreReportedOncePerSave() throws {
+        let suite = "analytics-boss-backfill-\(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        let save = LocalGameSaveStore(url: url, cipher: LocalSaveKey.cipher)
+        try save.save(bossClearFixture([.green, .red]))
+
+        let qa = RecordingAnalytics(), first = RecordingAnalytics()
+        let reopened = RecordingAnalytics(), differentSave = RecordingAnalytics()
+        _ = try makeStore(suite, url: url, analytics: qa, isQARun: true)
+        let firstStore = try makeStore(suite, url: url, analytics: first)
+        _ = try makeStore(suite, url: url, analytics: reopened)
+        let anotherURL = folder.appendingPathComponent("another.json")
+        try LocalGameSaveStore(url: anotherURL, cipher: LocalSaveKey.cipher).save(bossClearFixture([.green]))
+        let anotherStore = try makeStore(suite, url: anotherURL, analytics: differentSave)
+
+        #expect(first.identified.first?.id == firstStore.game.analyticsProfile?.id)
+        #expect(qa.events.filter { $0.name == "boss_cleared" }.count == 2)
+        #expect(first.events.filter { $0.name == "boss_cleared" }.map(\.properties) == [
+            ["boss": .string("green"), "backfilled": .bool(true)],
+            ["boss": .string("red"), "backfilled": .bool(true)],
+        ])
+        #expect(!reopened.events.contains { $0.name == "boss_cleared" })
+        #expect(anotherStore.game.analyticsProfile?.id != firstStore.game.analyticsProfile?.id)
+        #expect(differentSave.events.filter { $0.name == "boss_cleared" }.map(\.properties) == [
+            ["boss": .string("green"), "backfilled": .bool(true)],
+        ])
+    }
+
+    @Test func aBossClearIsReportedOnlyAfterTheWinningSaveSucceeds() throws {
+        let suite = "analytics-boss-win-\(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        let save = LocalGameSaveStore(url: url, cipher: LocalSaveKey.cipher)
+        var opponent = GamePokemon(species: "Blastoise", level: 31)
+        opponent.hp = 1
+        opponent.moves = [.init(name: "Splash", power: 0, pp: 40, maxPP: 40, moveId: 150, type: "normal", damageClass: "status")]
+        var battle = BattleState(wild: opponent, log: "")
+        battle.localRandomState = 1
+        battle.gym = GymChallenge(gymId: SpecialTrainer.red.rawValue, remainingOpponents: [], opponentCount: 6)
+        try save.save(bossClearFixture([.green], battle: battle))
+        let analytics = RecordingAnalytics()
+        let store = try makeStore(suite, url: url, analytics: analytics)
+        let parked = folder.appendingPathComponent("parked.json")
+        try FileManager.default.moveItem(at: url, to: parked)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+
+        store.useMove(at: 0)
+        #expect(!store.game.hasDefeated(.red))
+        #expect(!analytics.events.contains { $0.name == "boss_cleared" && $0.properties["boss"] == .string("red") })
+
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.moveItem(at: parked, to: url)
+        store.useMove(at: 0)
+        #expect(try save.load()?.snapshot.game.hasDefeated(.red) == true)
+        #expect(analytics.events.filter { $0.name == "boss_cleared" && $0.properties["boss"] == .string("red") }.map(\.properties) == [
+            ["boss": .string("red"), "backfilled": .bool(false)],
+        ])
     }
 
     /// Spec 2026-12-03-encounter-waiting-theme: switching the waiting screen records the new and previous theme only.
