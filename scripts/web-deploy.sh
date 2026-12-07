@@ -54,6 +54,16 @@ if [ -z "$BUILT_FEED" ] || [ "$(printf '%s\n' "$BUILT_FEED" | wc -l)" -ne 1 ]; t
   exit 1
 fi
 
+# The download buttons must link the DMG committed in landing-page.tsx. A local apps/web/.env.production
+# once set POKEAILDAY_DMG_URL to v0.1.0, so this deploy sent new players to v0.1.0 (2026-12-04).
+DMG_URL=$(grep -oE 'https://github\.com/[^"]+\.dmg' apps/web/src/app/landing-page.tsx | head -n 1)
+BUILT_DMGS=$(grep -rhoE 'https://github\.com/[^"\\ ]+\.dmg' "$(dirname "$(dirname "$BUILT_FEED")")" --include='*.html' | sort -u)
+if [ -z "$DMG_URL" ] || [ "$BUILT_DMGS" != "$DMG_URL" ]; then
+  echo "web-deploy: the built page links ${BUILT_DMGS:-no DMG}, expected ${DMG_URL:-the landing-page.tsx DMG}." >&2
+  echo "web-deploy: check POKEAILDAY_DMG_URL in your shell and apps/web/.env*." >&2
+  exit 1
+fi
+
 # A new appcast goes live under the current latest.json first. Apps only start Sparkle after latest.json
 # names a newer build, so they are never sent to a build the appcast does not list yet (0.3.1, 2026-12-02).
 if ! curl -fsS https://pokeailday.com/releases/appcast.xml | cmp -s - "$APPCAST"; then
