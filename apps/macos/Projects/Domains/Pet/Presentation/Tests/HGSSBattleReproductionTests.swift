@@ -102,7 +102,9 @@ struct HGSSBattleReproductionTests {
         let (player, regular) = try participants()
         let shiny = try shinyCopy(regular)
         let entry = HGSSPokemonEntry.image(pokemon: shiny, back: false, tick: nil, bundle: bundle)
-        #expect(entry === HGSSPokemonEntry.image(name: shiny.battleAppearanceName, back: false, shiny: true, bundle: bundle))
+        // The fixture's gender comes from its random id; a female Blastoise uses the female sheet.
+        #expect(entry === HGSSPokemonEntry.image(name: shiny.battleAppearanceName, back: false,
+                                                 female: shiny.battleAppearanceGender == .female, shiny: true, bundle: bundle))
         let plain = try capture(screen(LocalBattleIdlePresentation.frame(player: player, opponent: regular), bundle: bundle))
         let sparkling = try capture(screen(LocalBattleIdlePresentation.frame(player: player, opponent: shiny), bundle: bundle))
         #expect(plain.dataProvider?.data != sparkling.dataProvider?.data)
