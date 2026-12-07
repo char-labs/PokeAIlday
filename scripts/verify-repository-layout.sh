@@ -6,6 +6,7 @@ ROOT_DIRECTORY=$(CDPATH= cd -- "$SCRIPT_DIRECTORY/.." && pwd)
 
 for required_path in \
   apps/macos \
+  apps/windows \
   apps/web \
   services/api \
   packages/api-contracts \

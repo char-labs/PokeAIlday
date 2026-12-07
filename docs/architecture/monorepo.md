@@ -6,6 +6,7 @@
 
 ```text
 apps/macos       네이티브 Swift/Tuist 앱
+apps/windows     네이티브 Rust/Win32 앱(1차 구현 중)
 apps/web         정적 Next.js 랜딩
 services/api     Spring Boot Kotlin API
 packages/api-contracts
@@ -21,6 +22,7 @@ infra/railway
   설치판과 함께 실행되고, 세이브(`Application Support/com.pokeailday.macos.debug`)와 설정도 따로 쓴다
   (2026-11-28, 한 Mac에서 교환·배틀 확인용).
   [단일 실행 정책](../archive/specs/2026-11-05-single-app-instance.md)을 따른다.
+- `apps/windows`는 Rust와 Win32 API로 만든 별도 앱이다. 게임 규칙의 정본은 macOS Swift 코드이고, Windows는 [1차 명세](../specs/2026-12-06-windows-app.md)의 범위만 같은 규칙으로 다시 구현한다. 메모리·CPU·배터리 효율이 기능보다 우선한다. 언어 결정과 macOS 전환 검토는 [ADR-0003](../adr/0003-windows-app-language.md)을 따른다.
 - `apps/web`은 Vercel에 독립 배포한다.
 - `services/api`는 Railway에 독립 배포한다.
 - `packages/api-contracts`의 OpenAPI가 Swift·웹·서버 통신의 유일한 계약이다.
