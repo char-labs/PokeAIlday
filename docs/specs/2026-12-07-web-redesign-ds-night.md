@@ -32,7 +32,7 @@ Non-goals:
 ## Evidence and completion
 
 - Targeted checks and acceptance evidence: `make web-build` 통과. 한국어·영어 데스크톱(1440)·모바일(375) 라이트·밤 스크린샷 확인, 모바일 가로 넘침 없음(scrollWidth 375). 디자인 검사기(크림 바탕 지적은 의도된 선택)와 마감 검토를 돌렸고, 검토가 짚은 여섯 가지(첫 화면 받기 버튼 높이, 라이트 포커스 테두리 대비, 글자 위 별, Windows 칸의 불필요한 비활성 표시, 밤 첫 그리기의 스위치 위치, 모바일 헤더 세 줄)를 고쳤다.
-- Verification scope/date and skipped checks: 2026-12-07 로컬 정적 빌드. 배포·실기 휴대폰·Safari·Firefox 확인은 하지 않았다.
+- Verification scope/date and skipped checks: 2026-12-07 로컬 정적 빌드와 운영 배포(`make web-deploy`, aab4f6fd). 배포 뒤 `pokeailday.com/`·`/en/`·`pokeailday.vercel.app/`이 새 화면을, 없는 주소가 404와 잠만보 페이지를 내는 것을 확인했다. 실기 휴대폰·Safari·Firefox 확인은 하지 않았다.
 - Current contracts/tests/ADR/QA updated: [웹 제품 계약](../../apps/web/PRODUCT.md), [웹 디자인](../../apps/web/DESIGN.md).
 - 이브이·잠만보 누락: 파일은 정상이었고, 로컬 확인용 `python3 -m http.server`의 연결 대기열(5)이 넘쳐 마지막 이미지 요청이 끊긴 것이었다. 배포 환경과 무관하며 확인용 서버를 대기열 128로 바꿨다.
 - 모바일 재점검(320·375·768·1024px, 한국어·영어, 라이트·밤): 가로 넘침 없음, 화면 밖 메뉴 없음, 44px 미만 터치 대상은 로고 링크(32px)뿐. Windows 칸은 올바른 주소·잘못된 주소·주소 없음 세 빌드로 확인했다. 404는 `out/404.html`로 나오고 라이트·밤·모바일을 확인했다.
