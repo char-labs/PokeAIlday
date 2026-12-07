@@ -309,3 +309,20 @@ Finder에서 배경 파일을 별도 아이콘으로 표시해 가로 스크롤�
 | 공개 DMG | 검증용 피드 파일을 지우고 v0.3.7을 정식 최신 릴리스로 바꾼 뒤 두 저장소에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같다. 본 저장소 v0.3.7 태그는 `49fd956`이다. |
 
 확인하지 못한 것: 처음 설치의 DMG 창, 0.3.6 이전 버전에서의 업데이트, 실제 앱 화면에서의 PC 놓아주기 거절 문구(오프스크린 테스트에만 근거), 업데이트 뒤 라운지 TV 화면.
+
+## 0.3.8(build 45) 배포 기록
+
+2026-12-08. `860322c`(준비 커밋)에서 빌드했다. `release-preflight.py` 통과(공증 키체인 프로필이 사라져 사용자가 다시 저장한 뒤). 배포한 DMG는 SHA-256 `f09542b4bef86352a9a8a4a4ef1e16dfd87c763165b5b78f2637564a4b8c8012`, 32,167,760바이트다. dSYM은 배포 Mac의 `PokeAIlday-release/dSYMs/v0.3.8-45/`에 보관했고 UUID가 DMG 안 앱과 같다.
+
+| 경로 | 관찰 결과 |
+| --- | --- |
+| 자동 테스트 | 준비 커밋 전 PetDomain 713 통과. PetPresentation 894 중 `shinyPokemonDrawWithTheShinyPaletteOnBothSides` 1개 실패(이미지 캐시 동일성 검사), 단독 3회 통과. 이 테스트와 소스는 0.3.7 뒤 바뀌지 않았다. 준비 뒤 `AppVersionNoticeTests` 8, `test-release-preflight.py` 통과. 새로워진 점과 TV 뉴스는 게임 글꼴 한·영 렌더로 상자 안에 들어가는 것을 봤다. |
+| 서명·공증 | `build-dmg.sh`가 Developer ID 서명, 공증(Accepted), staple, 전투 카탈로그 검증을 마쳤다. |
+| 운영 분석 토큰 | 후보 DMG 안 앱이 `scripts/release_analytics.py` 대조를 통과했다. Info.plist는 0.3.8·45·`PokeAIldayUpdatesEnabled` YES. 앱 안 영어 리소스에 0.3.8 TV 뉴스가 들어 있다. |
+| 릴리스 쌍 검증 | `make macos-release-verify STYLED_DMG=1`이 0.3.7(44)에서 후보(45)로 PASS. |
+| 0.3.7 → 0.3.8 Sparkle 앱 내 업데이트(게시 전) | 공개 0.3.7 DMG에서 꺼낸 앱의 피드를 `PokeAIlday-downloads` v0.3.8 사전 릴리스의 서명된 `appcast.xml`·`latest.json`으로 바꾸고 Developer ID로 다시 서명했다. 0.3.7 기록의 격리 홈을 복사해 썼다. 패널을 열자 "현재 버전 0.3.7 → 새 버전 0.3.8"과 새 문구, **업데이트** 버튼이 나왔고, 누르자 약 15초에 같은 경로가 build 45(Notarized Developer ID)로 바뀌었다. |
+| 자동 재실행 | 다시 실행된 앱이 남아 있지 않았다(이전 기록과 같다). |
+| 업데이트 뒤 세이브 | 같은 격리 홈으로 build 45를 열자 0.3.8 "새로워진 점" 두 줄이 나왔다. 복호화한 세이브는 업데이트 전과 모든 값이 같다. **확인**은 누르지 않았다. |
+| 공개 DMG | 검증용 피드 파일을 지우고 v0.3.8을 정식 최신 릴리스로 바꾼 뒤 두 저장소에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같다. 본 저장소 v0.3.8 태그는 `860322c`이다. |
+
+확인하지 못한 것: 처음 설치의 DMG 창, 0.3.7 이전 버전에서의 업데이트, 실제 앱에서 볼트태클 피카츄와의 배틀과 구버전 상대와의 교환, 업데이트 뒤 라운지 TV 화면.

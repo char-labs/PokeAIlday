@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.3.8",
+    "date": "2026-12-08",
+    "notes": {
+      "ko": "대기 화면 진행률이 다음 야생 포켓몬까지 남은 시간을 반영해요. 100%가 되면 바로 나타나요.",
+      "en": "The waiting progress now counts the time until the next wild Pokémon. At 100%, one appears right away."
+    }
+  },
+  {
     "version": "0.3.7",
     "date": "2026-12-06",
     "notes": {
