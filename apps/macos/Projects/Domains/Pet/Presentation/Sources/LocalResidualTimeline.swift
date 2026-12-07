@@ -8,12 +8,15 @@ struct LocalResidualTimeline {
     let feedback: LocalBattleResidualFeedback
     let reducedMotion: Bool
     let playback: HGSSOriginalMovePlayback?
+    private let initialFrame: BattleAnimationFrame
 
-    init?(step: LocalBattleStep, reducedMotion: Bool, bundle: Bundle = .main) {
+    init?(step: LocalBattleStep, reducedMotion: Bool, pendingFaints: Set<UUID> = [], bundle: Bundle = .main) {
         guard let feedback = step.residual else { return nil }
         self.step = step
         self.feedback = feedback
         self.reducedMotion = reducedMotion
+        initialFrame = LocalBattleDialoguePresentation.frame(step: step, completed: false,
+            pendingFaints: pendingFaints, reducedMotion: reducedMotion)
         // sub0069 animates from the seeder to the seeded battler; the others play on their own battler (actor == target).
         let actorIsPlayer = feedback.drains ? !feedback.isPlayer : feedback.isPlayer
         func place(_ isPlayer: Bool) -> (pokemon: GamePokemon, foot: Double?, point: CGPoint?, shadow: Int?, dex: Int?) {
@@ -56,9 +59,7 @@ struct LocalResidualTimeline {
     }
 
     func frame(at tick: Int) -> BattleAnimationFrame {
-        var frame = BattleAnimationFrame(player: step.player, opponent: step.opponent)
-        frame.player.hp = step.initialPlayerHP ?? step.player.hp
-        frame.opponent.hp = step.initialOpponentHP ?? step.opponent.hp
+        var frame = initialFrame
         frame.weatherMotion = !reducedMotion
         let progress = reducedMotion ? Double(max(0, min(duration, tick))) / Double(duration)
             : min(1, max(0, Double(tick - hpStart) / Double(Self.hpDuration)))

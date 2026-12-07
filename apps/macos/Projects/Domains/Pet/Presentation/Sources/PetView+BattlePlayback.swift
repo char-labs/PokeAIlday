@@ -245,7 +245,7 @@ extension PetView {
         if let timeline = LocalConfusionTimeline(step: step, reducedMotion: reduceMotion) {
             return await playLocalTicks(timeline.duration, keepBusyBetweenHits: keepBusyBetweenHits, frame: timeline.frame(at:))
         }
-        if let timeline = LocalResidualTimeline(step: step, reducedMotion: reduceMotion) {
+        if let timeline = LocalResidualTimeline(step: step, reducedMotion: reduceMotion, pendingFaints: pendingLocalFaintIDs) {
             return await playLocalTicks(timeline.duration, keepBusyBetweenHits: keepBusyBetweenHits, frame: timeline.frame(at:))
         }
         if step.fadesBattleOut {

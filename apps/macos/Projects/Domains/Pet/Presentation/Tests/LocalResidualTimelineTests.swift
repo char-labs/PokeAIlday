@@ -43,6 +43,23 @@ struct LocalResidualTimelineTests {
         #expect(timeline.frame(at: timeline.duration).opponent.hp == step.opponent.hp)
     }
 
+    @Test(arguments: [true, false])
+    func poisonKeepsTheDefeatedOpponentOffscreen(reducedMotion: Bool) throws {
+        var poisoned = player, defeated = opponent
+        poisoned.status = .poison
+        poisoned.hp = 0
+        defeated.hp = 0
+        let step = LocalBattleStep(player: poisoned, opponent: defeated, message: "독에 의해 데미지를 입었다!",
+            initialPlayerHP: 1, initialOpponentHP: 0, residual: .init(battleAnimationID: 2, isPlayer: true, order: .messageFirst))
+        let timeline = try #require(LocalResidualTimeline(step: step, reducedMotion: reducedMotion, bundle: bundle))
+        if !reducedMotion { _ = try #require(timeline.playback) }
+        let frames = (0...timeline.duration).map { timeline.frame(at: $0) }
+        #expect(frames.allSatisfy { $0.opponentOpacity == 0 && $0.opponentHUDX == -256 })
+        #expect(frames.allSatisfy { $0.playerOpacity == 1 && $0.playerHUDX == 0 })
+        #expect(frames.first?.player.hp == 1)
+        #expect(frames.last?.player.hp == 0)
+    }
+
     @Test func leechSeedDrainsBothBarsBeforeTheMessage() throws {
         let step = page(32, order: .drainBeforeMessage)
         let timeline = try #require(LocalResidualTimeline(step: step, reducedMotion: false, bundle: bundle))
