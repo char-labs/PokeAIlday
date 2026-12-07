@@ -27,6 +27,16 @@ struct StarterBriefcaseVisualTests {
             detail: "이 Mac에 저장됨 · 로그인하면 온라인 모험을 이어갈 수 있어요.", pokemon: "Bulbasaur",
             actions: [.init(id: "connect", title: "GitHub 연결하기") {}, .init(id: "dismiss", title: "나중에") {}])
             .environment(\.hgssAssetBundle, bundle), name: "onboarding-welcome")
+        // The local guide's copy (`PetView.firstPokemonGuide`), Korean and English.
+        let localGuide = [
+            ("ko", "이상해씨를 선택했어요!", "Claude Code·Codex의 로컬 토큰으로 성장해요. 웹·클라우드 작업은 기록이 없어 세지 않아요.\nClaude·ChatGPT 앱 활동도 성장에 반영해요. 대화 내용이나 앱의 토큰은 수집하지 않아요.", "모험 시작"),
+            ("en", "You chose Bulbasaur!", "It grows from local Claude Code and Codex tokens. Web and cloud tasks leave no local record, so they don't count.\nClaude and ChatGPT app activity counts too. Conversations and app tokens are never collected.", "Start")
+        ]
+        for (language, title, message, start) in localGuide {
+            try capture(AdventureChoicePanel(title: title, message: message, pokemon: "Bulbasaur",
+                actions: [.init(id: "start", title: start) {}])
+                .environment(\.hgssAssetBundle, bundle), name: "onboarding-local-guide-\(language)")
+        }
         for phase in [GameConnectionPhase.pending, .conflict, .needsReview] {
             try capture(AdventureChoicePanel(title: phase.title, message: "기존 모험과 저장본을 먼저 확인해 주세요",
                 detail: "다시 확인은 저장 상태만 확인해요. 구매나 배틀 행동을 새로 실행하지 않아요.",

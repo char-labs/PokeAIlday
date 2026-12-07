@@ -309,7 +309,7 @@
  "5분 안에 답장해 주세요. 수락하면 대표 포켓몬으로 실전 대전을 시작합니다. 아이템과 HP·PP가 저장됩니다.": "Reply within 5 minutes. Accepting starts a real battle with your lead Pokémon. Items, HP and PP are saved.",
  "AI와 함께 작업 중인 {displayName}": "{displayName}, working with AI",
  "B · Esc 취소": "B · Esc Cancel",
- "Claude Code·Codex의 로컬 토큰으로 성장해요.\nClaude·ChatGPT 앱 활동도 성장에 반영해요. 대화 내용이나 앱의 토큰은 수집하지 않아요.": "It grows from local Claude Code and Codex tokens.\nClaude and ChatGPT app activity counts too. Conversations and app tokens are never collected.",
+ "Claude Code·Codex의 로컬 토큰으로 성장해요. 웹·클라우드 작업은 기록이 없어 세지 않아요.\nClaude·ChatGPT 앱 활동도 성장에 반영해요. 대화 내용이나 앱의 토큰은 수집하지 않아요.": "It grows from local Claude Code and Codex tokens. Web and cloud tasks leave no local record, so they don't count.\nClaude and ChatGPT app activity counts too. Conversations and app tokens are never collected.",
  "Claude Code나 Codex 작업이 확인되면 펫이 춤춰요.\n그 작업에서 사용한 토큰으로 경험치가 쌓여요.": "Your pet dances when Claude Code or Codex work is detected.\nThe tokens used there turn into Exp. Points.",
  "Esc · 돌아가기": "Esc · Back",
  "Esc/B 취소": "Esc/B Cancel",
