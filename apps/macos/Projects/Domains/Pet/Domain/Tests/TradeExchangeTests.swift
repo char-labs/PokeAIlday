@@ -431,6 +431,43 @@ struct TradeExchangeTests {
         #expect(try JSONDecoder().decode(TradeMessage.self, from: JSONEncoder().encode(oldAccept)) == .accept(card))
     }
 
+    /// Spec 2026-12-07-wild-pikachu-volt-tackle: older apps refuse a Volt Tackle Pikachu as edited and block the sender.
+    @Test func aVoltTacklePokemonIsOfferedOnlyToAnAppThatSaysItAcceptsIt() throws {
+        enum PreviousMessage: Codable, Equatable {
+            case request(TradeTrainer, session: UUID, previewsFocus: Bool?)
+            case accept(TradeTrainer, previewsFocus: Bool?)
+        }
+        var gold = adventure("Gold", starter: "Squirtle", seed: 1)
+        let card = try #require(gold.tradeTrainer)
+        // The handshake stays readable both ways.
+        let newAccept = TradeMessage.accept(card, previewsFocus: true, acceptsVoltTackle: true)
+        #expect(try JSONDecoder().decode(PreviousMessage.self, from: JSONEncoder().encode(newAccept)) == .accept(card, previewsFocus: true))
+        let newRequest = TradeMessage.request(card, session: card.id, previewsFocus: true, acceptsVoltTackle: true)
+        #expect(try JSONDecoder().decode(PreviousMessage.self, from: JSONEncoder().encode(newRequest)) == .request(card, session: card.id, previewsFocus: true))
+        let oldAccept = try JSONDecoder().decode(TradeMessage.self, from: JSONEncoder().encode(PreviousMessage.accept(card, previewsFocus: true)))
+
+        // An old peer never says it accepts Volt Tackle; a new one does, on either side of the request.
+        var toOld = TradeSession(requesting: card)
+        toOld.receive(oldAccept)
+        #expect(toOld.phase == .choosing && !toOld.peerAcceptsVoltTackle)
+        var toNew = TradeSession(requesting: card)
+        toNew.receive(newAccept)
+        #expect(toNew.peerAcceptsVoltTackle)
+        #expect(!TradeSession(incomingFrom: card, id: card.id).peerAcceptsVoltTackle)
+        var incoming = TradeSession(incomingFrom: card, id: card.id, acceptsVoltTackle: true)
+        #expect(incoming.peerAcceptsVoltTackle && incoming.accept(as: card) == newAccept)
+
+        var pikachu = GamePokemon(species: "Pikachu", level: 25)
+        var random = LocalBattleRandom(state: 3)
+        pikachu.refreshLocalStats(random: &random)
+        pikachu.moves[0] = try #require(LocalMoveCatalog.data.moves.first { $0.moveId == LocalWildEncounterPolicy.voltTackleMoveID })
+        gold.pokemon.append(pikachu)
+        #expect(gold.tradeRejection(giving: pikachu.id, peerAcceptsVoltTackle: false) == .peerNeedsUpdate)
+        #expect(gold.tradeRejection(giving: pikachu.id, peerAcceptsVoltTackle: true) == nil)
+        // Other Pokémon are offered to an old app as before.
+        #expect(gold.tradeRejection(giving: try #require(gold.activeID), peerAcceptsVoltTackle: false) == nil)
+    }
+
     @Test func aRecordedTradeIsSettledOrTakenBackExactly() throws {
         var gold = adventure("Gold", starter: "Squirtle", seed: 1)
         let before = gold
