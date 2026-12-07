@@ -24,6 +24,19 @@ printf '%s\n' "$staged_files" | while IFS= read -r file; do
         exit 1
       fi
       ;;
+    apps/windows/src/app/mod.rs)
+      # The UI thread must not block: file I/O, sleeps, joins and channel waits belong to workers.
+      if git show ":$file" | grep -nE 'std::fs::|thread::sleep|\.recv\(|\.store\(|ReadDirectoryChangesW|SendMessageW' >&2; then
+        printf 'error: %s blocks the Windows UI thread. Move it to a worker (see apps/windows/AGENTS.md).\n' "$file" >&2
+        exit 1
+      fi
+      ;;
+    apps/windows/Cargo.toml)
+      if git show ":$file" | grep -nE '^panic[[:space:]]*=[[:space:]]*"abort"' >&2; then
+        printf 'error: %s sets panic = "abort"; a worker panic would close the Windows app.\n' "$file" >&2
+        exit 1
+      fi
+      ;;
     *.md)
       if git show ":$file" | grep -nE '\]\([^)]*(docs/)?superpowers/|\]\([^)]*\.\./superpowers/' >/dev/null; then
         printf 'error: %s references a Superpowers-specific documentation path. Use a neutral repository path.\n' "$file" >&2
