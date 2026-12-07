@@ -2,6 +2,7 @@
 
 현재 작업에 해당하는 체크리스트만 연다. 이 목록에는 미완료·후속·상태 확인이 필요한 기록이 포함되며, 목록에 있다는 이유로 모두 진행 중이라고 단정하지 않는다. 완료가 명시된 37개 체크리스트는 [이력](../archive/plans/README.md)으로 옮겼다. [현재 계약](../README.md) · [절차](../operations/sdd-pilot.md).
 
+- [2026-12-06-windows-app.md](2026-12-06-windows-app.md) — Windows 앱 1차 구현 체크리스트(S1 완료, S2~S6 코드 작성·Windows 확인 남음)
 - [2026-10-31-local-token-usage.md](2026-10-31-local-token-usage.md) — 0/12 checked
 - [2026-10-31-pokepet-bootstrap.md](2026-10-31-pokepet-bootstrap.md) — 0/10 checked
 - [2026-11-01-kanto-battle-implementation.md](2026-11-01-kanto-battle-implementation.md) — 0/10 checked
