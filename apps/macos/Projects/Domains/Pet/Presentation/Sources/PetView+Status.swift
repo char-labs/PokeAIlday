@@ -38,7 +38,7 @@ extension PetView {
         case .bag: return L10n.t("사용할 도구를 선택해 주세요.")
         case .battle: return L10n.t("다음 행동을 선택해 주세요.")
         case .badges: return L10n.t("배지를 모아 보세요.")
-        case .account: return store.online == nil ? L10n.t("모험을 안전하게 보관하세요.") : L10n.t("연결 상태를 확인해 주세요.")
+        case .account: return store.online == nil ? "" : L10n.t("연결 상태를 확인해 주세요.")
         case .storage: return store.online == nil ? L10n.t("포켓몬을 선택해 주세요.") : L10n.t("PC 보관함은 로컬 모험에서 쓸 수 있어요.")
         case .trade: return L10n.t("교환은 로컬 모험에서 쓸 수 있어요.")
         case .trainerCard: return store.online == nil ? L10n.t("카드를 클릭하면 뒤집혀요.") : L10n.t("트레이너 카드는 로컬 모험에서 쓸 수 있어요.")

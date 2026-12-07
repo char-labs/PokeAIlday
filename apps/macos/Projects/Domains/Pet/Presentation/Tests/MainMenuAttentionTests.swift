@@ -37,6 +37,17 @@ struct MainMenuAttentionTests {
         #expect(try rightEndBrightness(HGSSPromptBar(text: "무엇을 할까요?", onBack: {})) < 0.9)
     }
 
+    /// Settings has nothing to say in the prompt bar (2026-12-07 user request), so only 돌아가기 stays on the right.
+    @Test func anEmptyPromptDrawsNoTextBox() throws {
+        func leftAlpha(_ bar: HGSSPromptBar) throws -> CGFloat {
+            let renderer = ImageRenderer(content: bar.frame(width: 320).environment(\.colorScheme, .light)); renderer.scale = 1
+            let rep = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+            return try #require(rep.colorAt(x: 40, y: rep.pixelsHigh / 2)).alphaComponent
+        }
+        #expect(try leftAlpha(HGSSPromptBar(text: "무엇을 할까요?", onBack: {})) > 0.99)
+        #expect(try leftAlpha(HGSSPromptBar(text: "", onBack: {})) < 0.01)
+    }
+
     private final class Resources: NSObject {}
     private func game(encounter: Bool = false, learning: Bool = false, evolution: Bool = false, battle: Bool = false) throws -> TrainerGame {
         var base = TrainerGame(); base.chooseLocalStarter("Bulbasaur", seed: 1)

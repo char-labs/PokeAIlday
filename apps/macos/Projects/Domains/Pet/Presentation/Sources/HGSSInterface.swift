@@ -211,12 +211,17 @@ struct HGSSPromptBar: View {
     let onBack: (() -> Void)?
     var body: some View {
         HStack(spacing: HGSS.Metrics.gap) {
-            Text(text).hgssDialogue(compact: true).minimumScaleFactor(HGSS.Fit.standard)
-                .padding(.vertical, HGSS.Metrics.inset)
-                .frame(maxWidth: .infinity, minHeight: buttonHeight, alignment: .leading)
-                .padding(.horizontal, HGSS.Metrics.gap)
-                .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
-                .overlay { HGSSFrame().stroke(Color(red: 0.91, green: 0.64, blue: 0.03), lineWidth: 4) }
+            // An empty prompt (settings) draws no text box; 돌아가기 keeps its place on the right.
+            if text.isEmpty {
+                Spacer(minLength: 0)
+            } else {
+                Text(text).hgssDialogue(compact: true).minimumScaleFactor(HGSS.Fit.standard)
+                    .padding(.vertical, HGSS.Metrics.inset)
+                    .frame(maxWidth: .infinity, minHeight: buttonHeight, alignment: .leading)
+                    .padding(.horizontal, HGSS.Metrics.gap)
+                    .background(.white, in: HGSSFrame(radius: HGSS.Radius.panel))
+                    .overlay { HGSSFrame().stroke(Color(red: 0.91, green: 0.64, blue: 0.03), lineWidth: 4) }
+            }
             if let onBack {
                 Button(L10n.t("돌아가기"), action: onBack).buttonStyle(HGSSButtonStyle(selected: backSelected, minimumHeight: buttonHeight))
                     .accessibilityValue(backSelected ? L10n.t("선택됨") : "")
