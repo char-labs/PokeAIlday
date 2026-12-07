@@ -487,6 +487,11 @@ struct LocalGameRuntimeTests {
         store.useItem(.revive, on: first.id, moveSlot: nil)
         #expect(store.game.pokemon[1].hp == first.maxHP / 2)
         #expect(store.game.inventory.quantity(of: .revive) == 0)
+        // Reopening the same medicine starts without the last use's line, as the online path does
+        // (0.3.7: a battle turn's line came back on the next battle's party screen).
+        #expect(store.recoveryMessage != nil)
+        await store.loadRecoveryOptions(for: .revive)
+        #expect(store.recoveryMessage == nil)
         await store.loadRecoveryOptions(for: .revivalHerb)
         #expect(store.recoveryOptions?.targets.first { $0.pokemonId == first.id }?.canUse == false)
         #expect(store.recoveryOptions?.targets.first { $0.pokemonId == second.id }?.canUse == true)

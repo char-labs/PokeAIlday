@@ -291,6 +291,10 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
     }
 
     @MainActor private func updateDisplay() async {
+        // In battle the count-up and result line belong to restoreInBattle/restorePP until the next input uses the item.
+        // A party change meanwhile (token experience for the lead) must not count the card back to the saved HP or
+        // replace the line with `recoveryMessage`, which still holds the last battle turn (0.3.7 report 2026-12-07).
+        if store.game.battle != nil, animating || onNextInput != nil { return }
         let target = store.game.pokemon
         guard !displayed.isEmpty else { displayed = target; return }
         let before = displayed

@@ -175,6 +175,59 @@ struct RecoveryItemConfirmationTests {
         #expect(uses == 1)
     }
 
+    /// 0.3.7 report 2026-12-07: tokens arriving while the card's HP rose changed the party, so the field count-up
+    /// ran too. The card fell back to the saved HP and the result line became the last battle's leftover line
+    /// ("야생 두두의 더블어택!") until the next input used the item. The report came with a double click on YES, which
+    /// must also leave the same result line waiting for the next input.
+    @Test func theBattleResultStaysThroughAPartyChangeOrADoubleClick() async throws {
+        var pet = try HGSSBattleFixture.pokemon("Gyarados", level: 33, moves: ["Bite"])
+        pet.hp = pet.maxHP - 20
+        let bundle = Bundle(for: RecoveryConfirmationResources.self)
+        func resultScreen(changingThePartyMidway: Bool = false, doubleClickingYes: Bool = false) async throws -> (Data, uses: Int) {
+            let store = try FakeRecoveryStore(party: [pet], item: .potion,
+                battle: HGSSBattleFixture.pokemon("Rattata", level: 5, moves: ["Tackle"]))
+            store.recoveryMessage = "야생 두두의 더블어택!\n급소에 맞았다!"
+            var uses = 0
+            let view = RecoveryItemPanel(store: store, item: .potion, selectedPokemonID: .constant(pet.id),
+                sprite: { _ in Color.clear }, onBack: {}, onUse: { _, _ in uses += 1 }, pending: .init(id: pet.id))
+                .frame(width: 512, height: 384).background(HGSS.aqua).environment(\.hgssAssetBundle, bundle)
+            let host = NSHostingView(rootView: view)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            defer { window.close() }
+            if doubleClickingYes { window.orderFrontRegardless() }
+            try await Task.sleep(for: .milliseconds(300))
+            if doubleClickingYes {
+                // YES (예) in the window over the lower-right cards, see recovery-item-confirmation.png.
+                for (type, count) in [(NSEvent.EventType.leftMouseDown, 1), (.leftMouseUp, 1), (.leftMouseDown, 2), (.leftMouseUp, 2)] {
+                    window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 407, y: 172), modifierFlags: [],
+                        timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: count, pressure: 1)))
+                    try await Task.sleep(for: .milliseconds(40))
+                }
+            } else {
+                let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                    timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "",
+                    charactersIgnoringModifiers: "", isARepeat: false, keyCode: 36))
+                #expect(GameKeyboardRouter.shared.route(key, in: window)) // YES
+            }
+            try await Task.sleep(for: .milliseconds(120))
+            // Token experience for the lead: the party changes, its HP does not.
+            if changingThePartyMidway { store.game = store.game.gainingExperience(pet.id) }
+            try await Task.sleep(for: .milliseconds(1_200))
+            host.layoutSubtreeIfNeeded()
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            return (try #require(bitmap.representation(using: .png, properties: [:])), uses)
+        }
+        let steady = try await resultScreen()
+        let changed = try await resultScreen(changingThePartyMidway: true)
+        let doubleClicked = try await resultScreen(doubleClickingYes: true)
+        #expect(steady.uses == 0 && changed.uses == 0 && doubleClicked.uses == 0)
+        #expect(changed.0 == steady.0)
+        #expect(doubleClicked.0 == steady.0)
+    }
+
     /// QA 2026-11-26: clicking a usable move right after "It won't have any effect." opened YES/NO
     /// while the prompt bar still showed the no-effect line instead of the question.
     @Test func confirmationReplacesTheNoEffectLine() throws {
@@ -226,6 +279,15 @@ private extension TrainerGame {
     func curing(_ id: UUID) -> TrainerGame {
         var party = pokemon
         for index in party.indices where party[index].id == id { party[index].status = nil }
+        var json = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(self)) as! [String: Any]
+        json["pokemon"] = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(party))
+        return try! JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    /// A few tokens' experience within the same level: nothing on the party card changes.
+    func gainingExperience(_ id: UUID) -> TrainerGame {
+        var party = pokemon
+        for index in party.indices where party[index].id == id { _ = party[index].progression.applyTokenDelta(50) }
         var json = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(self)) as! [String: Any]
         json["pokemon"] = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(party))
         return try! JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))

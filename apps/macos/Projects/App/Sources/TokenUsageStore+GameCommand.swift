@@ -202,7 +202,7 @@ extension TokenUsageStore {
 
     func loadRecoveryOptions(for item: InventoryItem) async {
         if let onlineSession { await onlineSession.loadRecoveryOptions(for: item); return }
-        if recoveryOptions?.item != item.rawValue { recoveryMessage = nil }
+        recoveryMessage = nil
         recoveryOptions = RecoveryItemOptions.local(item: item, game: game)
     }
 
