@@ -4,7 +4,7 @@ export DEVELOPER_DIR
 
 .DEFAULT_GOAL := help
 
-.PHONY: help web-build contract-lint api-lint api-test api-load-test api-load-constrained api-load-k6 macos-test macos-release-verify macos-audit-en ui-check web-footage web-deploy layout-check check harness-setup harness-sync claude-setup
+.PHONY: help windows-check windows-build web-build contract-lint api-lint api-test api-load-test api-load-constrained api-load-k6 macos-test macos-release-verify macos-audit-en ui-check web-footage web-deploy layout-check check harness-setup harness-sync claude-setup
 
 help:
 	@printf '%s\n' 'PokeAIlday monorepo commands:' \
@@ -18,6 +18,8 @@ help:
 		'  make macos-test    Generate and test the macOS workspace' \
 		'  make macos-release-verify    Check signed macOS release artifacts and Finder replacement' \
 		'  make macos-audit-en Render audited macOS screens in English for overflow review' \
+		'  make windows-check Test the Windows core and lint it for the host and the Windows target' \
+		'  make windows-build Cross-build the Windows ARM exe into apps/windows/dist for a VM (cargo-xwin)' \
 		'  make ui-check      Run render and geometry tests for changed macOS UI files' \
 		'  make web-footage   Draw the website game clips offscreen with the app screens' \
 		'  make web-deploy    Build the web locally and deploy it to Vercel production (owner only)' \
@@ -76,6 +78,16 @@ else
 	cd apps/macos && xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetDomain -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme TokenUsageTracking -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetPresentation -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme AppUpdates -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme GameNotifications -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme GitHubProfilePet -destination 'platform=macOS' test
 
 endif
+
+windows-check:
+	cd apps/windows && cargo test && cargo clippy --all-targets -- -D warnings && cargo clippy --target x86_64-pc-windows-msvc --all-targets -- -D warnings
+
+# Run dist/pokeailday.exe in a Windows ARM VM through a shared folder; see apps/windows/README.md.
+windows-build:
+	cd apps/windows && cargo xwin build --release --target aarch64-pc-windows-msvc
+	mkdir -p apps/windows/dist
+	cp apps/windows/target/aarch64-pc-windows-msvc/release/pokeailday.exe apps/windows/scripts/soak.ps1 apps/windows/dist/
+	rsync -a --delete private-assets/apps/macos/Projects/App/Resources/PokemonSprites/ apps/windows/dist/PokemonSprites/
 
 macos-release-verify:
 	python3 scripts/verify-macos-release-pair.py "$(PREVIOUS_DMG)" "$(PREVIOUS_MANIFEST)" "$(CANDIDATE_DMG)" "$(CANDIDATE_MANIFEST)" "$(CANDIDATE_APPCAST)" $(if $(filter 1,$(STYLED_DMG)),--styled-dmg)
