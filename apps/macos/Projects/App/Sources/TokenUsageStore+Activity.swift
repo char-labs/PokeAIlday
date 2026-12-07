@@ -8,7 +8,20 @@ import TokenUsageTracking
 
 extension TokenUsageStore {
     var encounterDisplayProgress: Double {
-        game.encounterProgress(observedDesktopSeconds: desktopEncounterSeconds)
+        game.encounterProgress(observedDesktopSeconds: desktopEncounterSeconds, now: encounterClock)
+    }
+
+    /// Advances the cooldown part of the gauge and creates the encounter as soon as the shown progress reaches 100%.
+    func advanceEncounterCooldown(now: Date) async {
+        if let end = game.lastResolvedAt?.addingTimeInterval(TrainerGame.localEncounterCooldown), encounterClock < end {
+            encounterClock = now
+        }
+        guard game.pendingEncounter == nil, game.encounterProgress >= 1, encounterDisplayProgress >= 1,
+              !gameCommandInFlight, now >= nextAgentSaveRetry else { return }
+        let result = await changeLocalInBackground({ _ = $0.createEncounterIfReady(now: now) }, onSaved: {
+            if let id = game.pendingEncounter?.pokemon.id { showEncounterNotification(id: id) }
+        })
+        if result == .failed { nextAgentSaveRetry = now.addingTimeInterval(2) }
     }
 
     func applyAgentActivity(_ activity: AgentActivityObservation, now: Date = Date()) async {
@@ -26,6 +39,7 @@ extension TokenUsageStore {
                 await observeDesktopEncounterActivity(bundleID: sample.bundleID, idleSeconds: sample.idleSeconds,
                     sessionActive: sample.sessionActive, claudeComputerUseActive: sample.claudeComputerUseActive, now: now)
             }
+            await advanceEncounterCooldown(now: now)
         }
         guard isLocalOnly, !gameCommandInFlight, now >= nextAgentSaveRetry else { return }
         let hasNewTokens = game.activeID != nil && activity.confirmedTokens > appliedAgentTokens

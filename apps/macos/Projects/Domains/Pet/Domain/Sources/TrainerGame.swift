@@ -68,6 +68,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     /// Local wild encounters need this many token credits (100 tokens each).
     static let localEncounterCredits = 400
     static let desktopEncounterDuration = 300
+    /// Seconds after the last encounter ends before the next local encounter can appear.
+    public static let localEncounterCooldown: TimeInterval = 180
     public static let localEncounterAnalyticsRulesVersion = "local-v1"
     var isLocalCatalog: Bool { active?.serverStats?.catalogVersion == "local-v1" }
     private var encounterThreshold: Int { isLocalCatalog ? Self.localEncounterCredits : 75 }

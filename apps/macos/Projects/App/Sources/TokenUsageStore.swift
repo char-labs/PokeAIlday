@@ -132,6 +132,8 @@ final class TokenUsageStore: TokenUsageViewState {
     var desktopEncounterActivity = DesktopActivityTracker()
     var nextDesktopEncounterObservation = Date.distantPast
     var desktopEncounterSeconds = 0
+    /// Moves only during the post-encounter cooldown, so the waiting screen redraws while the cooldown fills the gauge.
+    var encounterClock = Date()
     @ObservationIgnored var agentActivityTask: Task<Void, Never>?
     static let gameKey = "trainer-game"
 

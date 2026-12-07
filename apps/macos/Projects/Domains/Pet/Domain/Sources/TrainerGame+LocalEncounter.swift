@@ -45,13 +45,15 @@ extension TrainerGame {
             / (Self.desktopEncounterDuration * (ability == "stench" ? 2 : 1))
     }
 
-    /// Includes observed desktop seconds that are waiting for the next save batch.
-    public func encounterProgress(observedDesktopSeconds: Int) -> Double {
+    /// Includes observed desktop seconds that are waiting for the next save batch, and is held back by the
+    /// cooldown after the last encounter so 100% means the next save creates the encounter.
+    public func encounterProgress(observedDesktopSeconds: Int, now: Date = Date()) -> Double {
         if pendingEncounter != nil { return 1 }
-        guard isLocalCatalog, !serverAuthority, battle == nil, pendingCapturedPokemon == nil,
-              (1...30).contains(observedDesktopSeconds) else { return encounterProgress }
-        let units = localEncounterGaugeUnits + desktopEncounterUnits(seconds: observedDesktopSeconds)
-        return min(1, Double(units) / Double(Self.localEncounterCredits * EncounterGauge.unitsPerCredit))
+        guard isLocalCatalog, !serverAuthority, battle == nil, pendingCapturedPokemon == nil else { return encounterProgress }
+        let observedUnits = (1...30).contains(observedDesktopSeconds) ? desktopEncounterUnits(seconds: observedDesktopSeconds) : 0
+        let gauge = min(1, Double(localEncounterGaugeUnits + observedUnits) / Double(Self.localEncounterCredits * EncounterGauge.unitsPerCredit))
+        let cooldown = lastResolvedAt.map { min(1, max(0, now.timeIntervalSince($0)) / Self.localEncounterCooldown) } ?? 1
+        return min(gauge, cooldown)
     }
 
     var localEncounterGaugeUnits: Int {
@@ -192,7 +194,7 @@ extension TrainerGame {
     @discardableResult
     mutating func createLocalEncounter(now: Date, seed: UInt64 = UInt64.random(in: .min ... .max)) -> Bool {
         guard encounterXP >= Self.localEncounterCredits, pendingEncounter == nil, battle == nil, pendingCapturedPokemon == nil,
-              lastResolvedAt.map({ now.timeIntervalSince($0) >= 180 }) ?? true, active != nil else { return false }
+              lastResolvedAt.map({ now.timeIntervalSince($0) >= Self.localEncounterCooldown }) ?? true, active != nil else { return false }
         if localWildEncountersSinceTrainer >= LocalTrainerClass.wildEncountersBeforeTrainer, createLocalTrainerEncounter(now: now, seed: seed) {
             return true
         }

@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import PetDomain
 
@@ -28,5 +29,26 @@ struct EncounterGaugeTests {
         game.encounterXP = 400
         game.encounterProgressRemainder = 0
         #expect(game.encounterProgress == 1)
+    }
+
+    @Test func shownProgressWaitsForTheCooldownAndReachesOneOnlyWhenTheEncounterCanAppear() {
+        var game = TrainerGame()
+        game.chooseLocalStarter("Bulbasaur", seed: 1)
+        let resolved = Date(timeIntervalSince1970: 1_000_000)
+        game.lastResolvedAt = resolved
+        game.encounterXP = 400
+        #expect(game.encounterProgress(observedDesktopSeconds: 0, now: resolved.addingTimeInterval(90)) == 0.5)
+        let createdEarly = game.createEncounterIfReady(now: resolved.addingTimeInterval(179))
+        #expect(!createdEarly)
+        #expect(game.encounterProgress(observedDesktopSeconds: 0, now: resolved.addingTimeInterval(180)) == 1)
+        let createdAtOneHundredPercent = game.createEncounterIfReady(now: resolved.addingTimeInterval(180))
+        #expect(createdAtOneHundredPercent)
+
+        // The slower of the gauge and the cooldown decides what is shown.
+        var tokenBound = TrainerGame()
+        tokenBound.chooseLocalStarter("Bulbasaur", seed: 1)
+        tokenBound.lastResolvedAt = resolved
+        tokenBound.encounterXP = 100
+        #expect(tokenBound.encounterProgress(observedDesktopSeconds: 0, now: resolved.addingTimeInterval(170)) == 0.25)
     }
 }

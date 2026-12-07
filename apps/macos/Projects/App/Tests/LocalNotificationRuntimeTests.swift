@@ -113,6 +113,38 @@ struct LocalNotificationRuntimeTests {
         #expect(encounters == ["encounter_opened", "battle_started"])
     }
 
+    @Test func fullGaugeWaitsOnTheShownCooldownAndTheEncounterAppearsTheTickItReachesOneHundredPercent() async throws {
+        let suite = "encounter-cooldown-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        let resolved = Date()
+        var game = TrainerGame()
+        game.chooseLocalStarter("Squirtle", seed: 8)
+        _ = game.applyTokens(0, now: resolved)
+        _ = game.applyTokens(40_000, now: resolved)
+        #expect(game.pendingEncounter != nil)
+        game.runAway(now: resolved)
+        _ = game.applyTokens(80_000, now: resolved)
+        #expect(game.pendingEncounter == nil && game.encounterProgress == 1)
+        try LocalGameSaveStore(url: url).save(game)
+        let idle = TokenUsageStore.DesktopSample(bundleID: nil, idleSeconds: 600, sessionActive: true, claudeComputerUseActive: false)
+        let store = TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: RuntimeNoticeTransport(),
+                                    reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"),
+                                                                  codexRoot: folder.appendingPathComponent("codex")),
+                                    readDesktopSample: { idle })
+
+        await store.applyAgentActivity(.init(isActive: false, confirmedTokens: 0), now: resolved.addingTimeInterval(90))
+        #expect(abs(store.encounterDisplayProgress - 0.5) < 0.0001 && store.game.pendingEncounter == nil)
+        await store.applyAgentActivity(.init(isActive: false, confirmedTokens: 0), now: resolved.addingTimeInterval(179.9))
+        #expect(store.encounterDisplayProgress < 1 && store.game.pendingEncounter == nil)
+        await store.applyAgentActivity(.init(isActive: false, confirmedTokens: 0), now: resolved.addingTimeInterval(180))
+        let encounter = try #require(store.game.pendingEncounter)
+        #expect(store.encounterDisplayProgress == 1)
+        #expect(try LocalGameSaveStore(url: url).load()?.snapshot.game.pendingEncounter?.pokemon.id == encounter.pokemon.id)
+    }
+
     @Test func desktopEncounterTimePausesForCliAndDoesNotCountLockedOrIdleIntervals() async throws {
         let suite = "desktop-encounter-paused-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))
