@@ -12,9 +12,30 @@ public enum LocalWildEncounterPolicy {
         return random.next(8_192) == 0
     }
 
+    static let pikachuDexNumber = 25
+    static let voltTackleMoveID = 344
+    static let voltTackleMinimumLevel = 20
+
+    /// Easter egg (spec 2026-12-07-wild-pikachu-volt-tackle, not in HGSS): a wild Pikachu at Lv.20 or higher
+    /// knows Volt Tackle 1 time in 100, in place of one of its moves.
+    static func teachVoltTackle(to wild: inout GamePokemon, seed: UInt64) {
+        guard KantoSpecies.species(named: wild.name)?.dexNumber == pikachuDexNumber,
+              wild.progression.profile.level >= voltTackleMinimumLevel, !wild.moves.isEmpty,
+              var move = LocalMoveCatalog.data.moves.first(where: { $0.moveId == voltTackleMoveID }) else { return }
+        // Own stream, like the shiny roll, so a seed's species, stats and shininess stay the same.
+        var random = LocalBattleRandom(state: seed ^ 0x564F_4C54_5441_434B)
+        guard random.next(100) == 0 else { return }
+        move.applyLocalSupport()
+        wild.moves[random.next(wild.moves.count)] = move
+    }
+
     public static func species(for roll: Int) -> KantoSpecies {
         precondition((0..<totalWeight).contains(roll))
         let dex = roll < 360 ? common[roll / 45] : uncommon[(roll - 360) / 10]
         return KantoSpecies.species(dexNumber: dex)!
     }
+}
+
+public extension GamePokemon {
+    var knowsVoltTackle: Bool { moves.contains { $0.moveId == LocalWildEncounterPolicy.voltTackleMoveID } }
 }

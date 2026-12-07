@@ -205,6 +205,7 @@ extension TrainerGame {
         let synchronizedNature = active?.ability?.identifier == "synchronize" && random.next(2) == 0 ? active?.serverStats?.nature : nil
         wild.refreshLocalStats(random: &random, initialIVs: ivs, initialNature: synchronizedNature)
         if !serverAuthority, activitySyncVersion == 0, LocalWildEncounterPolicy.rollShiny(seed: seed) { wild.shiny = true }
+        if !serverAuthority, activitySyncVersion == 0 { LocalWildEncounterPolicy.teachVoltTackle(to: &wild, seed: seed) }
         pendingEncounter = WildEncounter(pokemon: wild, createdAt: now, analyticsID: UUID(),
                                          analyticsDesktopContribution: desktopContributionBucket())
         resetLocalEncounterGauge()

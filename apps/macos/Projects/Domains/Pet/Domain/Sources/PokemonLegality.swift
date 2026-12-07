@@ -55,7 +55,10 @@ enum PokemonLegality {
 
         let lineage = lineage(of: species.dexNumber)
         let levelUp = levelUpMoves(lineage: lineage, level: profile.level)
-        let teachable = levelUp.union(machineMoves(lineage: lineage))
+        // A Lv.20+ wild Pikachu can arrive knowing Volt Tackle (`LocalWildEncounterPolicy.teachVoltTackle`).
+        let voltTackle: Set<Int> = lineage.contains(LocalWildEncounterPolicy.pikachuDexNumber)
+            && profile.level >= LocalWildEncounterPolicy.voltTackleMinimumLevel ? [LocalWildEncounterPolicy.voltTackleMoveID] : []
+        let teachable = levelUp.union(machineMoves(lineage: lineage)).union(voltTackle)
         guard (1...4).contains(pet.moves.count) else { return nil }
         var moves: [GameMove] = []
         for claimedMove in pet.moves {
