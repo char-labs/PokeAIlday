@@ -9,7 +9,7 @@ Agent skills, including Superpowers, can be used as optional workflow guidance. 
 ## Claude Code compatibility
 
 The root `CLAUDE.md` imports `AGENTS.md` using Claude's native import syntax.
-`apps/web/CLAUDE.md` and `services/api/CLAUDE.md` import their sibling `AGENTS.md` files for package-specific rules.
+`apps/web/CLAUDE.md`, `apps/windows/CLAUDE.md` and `services/api/CLAUDE.md` import their sibling `AGENTS.md` files for package-specific rules.
 Common rules remain in `AGENTS.md`; do not maintain a second copy in Claude files.
 This explicit bridge also works when a user-level `CLAUDE.md` prevents the default
 AGENTS.md fallback. Instructions can still be excluded by managed settings or
@@ -85,7 +85,7 @@ On another PC: sync the vault with Obsidian Sync, clone the repository, run `mak
 | Rules (`rules/*.md`, `paths` frontmatter)                      | copied to `.claude/rules/`; path rules load when a matching file is read or edited. Rules linked from outside the project are not loaded, hence the copy | no rules folder: the `AGENTS.md` "Local harness" table points to `.agents/rules/` (a link)                                                                                                                             |
 | Skills (`skills/<name>/SKILL.md`, `name` + `description` only) | `.claude/skills/<name>` link                                                                                                                             | `.agents/skills/<name>` link                                                                                                                                                                                           |
 | Agents (`agents/<name>.md`)                                    | `.claude/agents/<name>.md` link                                                                                                                          | `.codex/agents/<name>.toml` generated with the same name, description and instructions; Codex uses its default model with `model_reasoning_effort = "medium"`. Project `.codex/` layers load only for trusted projects |
-| References (`references/*.md`) | read by path through the `.agents/references/` link | same link |
+| References (`references/*.md`)                                 | read by path through the `.agents/references/` link                                                                                                      | same link                                                                                                                                                                                                              |
 
 Writing rules, the evaluation prompts to rerun in both tools after a harness change, and the reasons for each repeated-fix rule are in the vault `README.md`. Sources checked 2026-11-19: Claude Code [memory](https://code.claude.com/docs/en/memory), [skills](https://code.claude.com/docs/en/skills), [sub-agents](https://code.claude.com/docs/en/sub-agents); Codex [AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md), [skills](https://learn.chatgpt.com/docs/build-skills), [subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents). [Change spec](../specs/2026-11-19-harness-vault-and-ui-check.md).
 

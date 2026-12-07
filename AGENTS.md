@@ -29,7 +29,7 @@ If requirements materially affect architecture, privacy, data migration, or publ
 
 ## Agent and hook policy
 
-- Before editing a package, read its nested `AGENTS.md`. API-specific persistence, Kotlin, configuration and module rules live in `services/api/AGENTS.md`; web rules live in `apps/web/AGENTS.md`.
+- Before editing a package, read its nested `AGENTS.md`. API-specific persistence, Kotlin, configuration and module rules live in `services/api/AGENTS.md`; web rules live in `apps/web/AGENTS.md`; Windows app rules (no UI-thread blocking, no polling, bounded memory, soak check) live in `apps/windows/AGENTS.md`.
 
 - Use one primary agent by default. Delegate only when the user asks for agents/parallel work or when independent tasks can be safely separated; define file ownership and integrate/review results yourself.
 - Keep delegated tasks bounded, with their own acceptance criteria and no overlapping edits where possible.
@@ -42,17 +42,18 @@ If requirements materially affect architecture, privacy, data migration, or publ
 
 `make harness-sync` (also part of `make claude-setup`) installs the owner's harness from the Obsidian vault folder `PokeAIlday/` when it exists: skills in `.claude/skills/` and `.agents/skills/`, the `ui-qa` and `crash-audit` agents in `.claude/agents/` and `.codex/agents/`, and rules. HeartGold source maps are linked at `.agents/references/`. Claude Code loads `.claude/rules/` itself. Other agents: before editing these paths, read the matching rule in `.agents/rules/`; skip this when the folder is absent. Repository contracts win over a rule that disagrees.
 
-| Path                                                                                                                                                                                                 | Rule                    |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| `apps/macos/Projects/Platform/DesktopPetWindow/**`; Presentation `PetView`, `PixelGamePanelPresenter`, `PetDisplayPreferences`, `HGSSFieldExclamation`                                               | `pet-window.md`         |
+| Path                                                                                                                                                                                                 | Rule                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `apps/macos/Projects/Platform/DesktopPetWindow/**`; Presentation `PetView`, `PixelGamePanelPresenter`, `PetDisplayPreferences`, `HGSSFieldExclamation`                                               | `pet-window.md`                         |
 | `apps/macos/Projects/Domains/Pet/Presentation/Sources/**`                                                                                                                                            | `hgss-ui-layout.md`, `game-director.md` |
-| `apps/macos/Projects/Platform/TokenUsageTracking/**`                                                                                                                                                 | `session-activity.md`   |
-| `**/localization-*.json`, `**/L10n.swift`                                                                                                                                                            | `localization.md`       |
-| `apps/macos/Projects/Domains/Pet/Presentation/Sources/**`, `**/localization-*.json`, `apps/web/src/app/**`                                                                                           | `ux-writing.md`         |
-| `apps/macos/Projects/Platform/LocalTrade/**`; Domain `TradeExchange`, `PokemonLegality`, `LocalGameSaveStore`, `LocalSaveCipher`, `TrainerGame+Codec`; Presentation `TradeCenter`, `HGSSTradeScreen` | `trade-and-save.md`     |
-| Domain `Sources/Local*.swift`, `Sources/TrainerGame+*.swift`; Presentation `RecoveryItemPanel`                                                                                                       | `game-rules.md`         |
-| `apps/macos/Projects/Domains/Pet/Presentation/Tests/**`                                                                                                                                              | `presentation-tests.md` |
-| `apps/macos/Projects/Domains/Pet/Presentation/Sources/**`, `apps/macos/Projects/App/Sources/**`, `apps/macos/Projects/Platform/**/Sources/**`; crash reports (`crash-audit` agent)                   | `crash-safety.md`       |
+| `apps/macos/Projects/Platform/TokenUsageTracking/**`                                                                                                                                                 | `session-activity.md`                   |
+| `**/localization-*.json`, `**/L10n.swift`                                                                                                                                                            | `localization.md`                       |
+| `apps/macos/Projects/Domains/Pet/Presentation/Sources/**`, `**/localization-*.json`, `apps/web/src/app/**`                                                                                           | `ux-writing.md`                         |
+| `apps/macos/Projects/Platform/LocalTrade/**`; Domain `TradeExchange`, `PokemonLegality`, `LocalGameSaveStore`, `LocalSaveCipher`, `TrainerGame+Codec`; Presentation `TradeCenter`, `HGSSTradeScreen` | `trade-and-save.md`                     |
+| Domain `Sources/Local*.swift`, `Sources/TrainerGame+*.swift`; Presentation `RecoveryItemPanel`                                                                                                       | `game-rules.md`                         |
+| `apps/macos/Projects/Domains/Pet/Presentation/Tests/**`                                                                                                                                              | `presentation-tests.md`                 |
+| `apps/macos/Projects/Domains/Pet/Presentation/Sources/**`, `apps/macos/Projects/App/Sources/**`, `apps/macos/Projects/Platform/**/Sources/**`; crash reports (`crash-audit` agent)                   | `crash-safety.md`                       |
+| `apps/windows/**`                                                                                                                                                                                    | `windows-runtime.md`                    |
 
 ## Verification and handoff
 
