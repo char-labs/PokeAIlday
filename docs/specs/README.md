@@ -6,6 +6,7 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [요약의 능력 페이지를 마우스로 열기](2026-12-08-summary-stats-by-mouse.md) — Verified (2026-12-08 화면 테스트) — 파티 칸에서 보고 있는 포켓몬을 한 번 더 누르면 능력 페이지로 바뀐다.
 - [웹 페이지 DS 두 화면 재구성과 밤 모드](2026-12-07-web-redesign-ds-night.md) — Implemented; 2026-12-07 배포 — 첫 화면을 DS 두 화면으로, macOS 받기와 Windows 준비 중 칸, 라이트 기본·밤 모드 스위치, 지원 표를 현재 경험치 규칙 세 줄로.
 - [웹 업데이트 소식과 알림 배너](2026-12-07-web-update-news-and-notice.md) — Implemented; 2026-12-07 배포 — 헤더에 업데이트 소식 메뉴와 `#updates` 칸(버전별 `latest.json` 안내, 최근 3개 + 이전 소식), `siteNotice`가 있을 때만 헤더 위 한 줄 배너.
 - [조우 간격을 진행률에 넣기](2026-12-07-encounter-cooldown-in-progress.md) — Verified (2026-12-08 실제 앱 확인) — 대기 화면 진행률이 쌓인 진행과 조우 종료 뒤 180초 경과 중 느린 쪽이고, 100%가 되면 바로 조우가 생긴다.

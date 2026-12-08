@@ -404,7 +404,10 @@ struct PartyPokemonSummaryView: View {
             tabButton(.moves, rect: Self.tabs[1])
             ForEach(Array(party.prefix(6).enumerated()), id: \.element.id) { index, member in
                 let slot = Self.partySlot(index)
-                Button { if member.id != pokemon.id { onSelectPokemon(member.id) } } label: {
+                // Clicking the shown Pokémon again opens its stats page, the top screen with no touch entry (app choice).
+                Button {
+                    if member.id != pokemon.id { onSelectPokemon(member.id) } else { page = .stats; footerCursor = nil }
+                } label: {
                     Group {
                         if let icon = menuIcon(member.name) {
                             Image(nsImage: icon).resizable().interpolation(.none).frame(width: 64, height: 64)
