@@ -33,6 +33,23 @@ struct LocalWeatherTimelineTests {
         #expect(playing.player.hp == player.hp && playing.opponent.hp == opponent.hp)
     }
 
+    /// With more trainer Pokémon left, the weather runs after the foe's faint page: the withdrawn foe stays off the field.
+    @Test(arguments: [false, true]) func weatherAfterAKnockoutKeepsTheFaintedFoeWithdrawn(reducedMotion: Bool) throws {
+        var fainted = opponent
+        fainted.hp = 0
+        var hurt = player
+        hurt.hp -= 8
+        for (phase, initialPlayerHP) in [(LocalBattleWeatherFeedback.Phase.continues, nil), (.damage(isPlayer: true), player.hp)] {
+            let step = LocalBattleStep(player: hurt, opponent: fainted, message: WeatherDialogue.continues("sandstorm"),
+                initialPlayerHP: initialPlayerHP, weather: .init(kind: "sandstorm", phase: phase))
+            let timeline = try #require(LocalWeatherTimeline(step: step, reducedMotion: reducedMotion, bundle: bundle))
+            for tick in 0...timeline.duration {
+                let frame = timeline.frame(at: tick)
+                #expect(frame.opponentOpacity == 0 && frame.opponentHUDX == -256, "\(phase) tick \(tick)")
+            }
+        }
+    }
+
     @Test(arguments: [true, false]) func healScrollsHPWithoutBlinkThenShowsTheMessage(isPlayer: Bool) throws {
         var startPlayer = player.hp, startOpponent = opponent.hp
         if isPlayer { startPlayer -= 8 } else { startOpponent -= 8 }

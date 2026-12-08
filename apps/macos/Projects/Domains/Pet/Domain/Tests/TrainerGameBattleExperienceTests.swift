@@ -380,4 +380,23 @@ struct TrainerGameBattleExperienceTests {
         #expect(game.battle?.awaitsPlayerSwitch == true)
     }
 
+    // UMC_STATE_RAMPAGE runs in the deferred end of turn, after the foe's faint page and the EXP receipt.
+    @Test func aLastThrashThatKnocksOutATrainerPokemonConfusesAfterItsFaintPage() throws {
+        var active = pokemon("Gyarados", level: 30)
+        active.moves = [try #require(LocalMoveCatalog.data.moves.first { $0.moveId == 37 })]
+        var battle = BattleState(wild: foe(), log: "")
+        battle.localRandomState = 1
+        battle.playerConditions = ["ability-entered": 1, "rampage-turns": 1, "locked-slot": 0, "locked-move": 37]
+        battle.opponentConditions = ["ability-entered": 1]
+        battle.gym = GymChallenge(gymId: "boulder", remainingOpponents: [foe("Rattata")], opponentCount: 2)
+        var game = try game(roster: [active], battle: battle)
+        var steps: [LocalBattleStep] = []
+        game.performLocalCommand(.strike(slot: 0)) { steps.append($0) }
+        let faint = try #require(steps.firstIndex { $0.faintedSideIsPlayer == false })
+        let fatigue = try #require(steps.firstIndex { $0.message.contains("지쳐서 혼란에 빠졌다") })
+        #expect(faint < fatigue)
+        #expect(steps[fatigue].confusion == .init(isPlayer: true, phase: .inflicted))
+        #expect(steps[fatigue].opponent.hp == 0)
+    }
+
 }

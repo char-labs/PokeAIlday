@@ -72,4 +72,20 @@ struct HGSSConfusionTests {
         #expect((isPlayer ? reduced.frame(at: reduced.duration).player.hp : reduced.frame(at: reduced.duration).opponent.hp) == 0)
     }
 
+    /// A last Thrash that knocks out a trainer's Pokémon confuses its user after the foe's faint page (deferred end of
+    /// turn): the withdrawn foe must not come back with an empty HP bar while the confusion plays.
+    @Test(arguments: [false, true]) func fatigueAfterAKnockoutKeepsTheFaintedFoeWithdrawn(reducedMotion: Bool) throws {
+        let player = GamePokemon(species: "Gyarados", level: 30)
+        var opponent = GamePokemon(species: "Pidgey", level: 5)
+        opponent.hp = 0
+        let step = LocalBattleStep(player: player, opponent: opponent, message: "갸라도스는 지쳐서 혼란에 빠졌다!",
+            confusion: .init(isPlayer: true, phase: .inflicted))
+        let timeline = try #require(LocalConfusionTimeline(step: step, reducedMotion: reducedMotion, bundle: bundle))
+        for tick in 0...timeline.duration {
+            let frame = timeline.frame(at: tick)
+            #expect(frame.opponentOpacity == 0 && frame.opponentHUDX == -256, "tick \(tick)")
+            #expect(frame.playerOpacity == 1, "tick \(tick)")
+        }
+    }
+
 }

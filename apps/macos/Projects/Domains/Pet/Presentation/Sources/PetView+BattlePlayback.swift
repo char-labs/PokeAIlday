@@ -239,10 +239,10 @@ extension PetView {
             return await playLocalTicks(LocalTrainerVictoryPresentation.slideFrames, keepBusyBetweenHits: keepBusyBetweenHits,
                 nanosecondsPerTick: 16_666_667) { LocalTrainerVictoryPresentation.frame(step: step, tick: $0) }
         }
-        if let timeline = LocalWeatherTimeline(step: step, reducedMotion: reduceMotion) {
+        if let timeline = LocalWeatherTimeline(step: step, reducedMotion: reduceMotion, pendingFaints: pendingLocalFaintIDs) {
             return await playLocalTicks(timeline.duration, keepBusyBetweenHits: keepBusyBetweenHits, frame: timeline.frame(at:))
         }
-        if let timeline = LocalConfusionTimeline(step: step, reducedMotion: reduceMotion) {
+        if let timeline = LocalConfusionTimeline(step: step, reducedMotion: reduceMotion, pendingFaints: pendingLocalFaintIDs) {
             return await playLocalTicks(timeline.duration, keepBusyBetweenHits: keepBusyBetweenHits, frame: timeline.frame(at:))
         }
         if let timeline = LocalResidualTimeline(step: step, reducedMotion: reduceMotion, pendingFaints: pendingLocalFaintIDs) {

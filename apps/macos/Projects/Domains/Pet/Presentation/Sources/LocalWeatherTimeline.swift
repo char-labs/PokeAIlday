@@ -8,10 +8,14 @@ struct LocalWeatherTimeline {
     let feedback: LocalBattleWeatherFeedback
     let reducedMotion: Bool
     let playback: HGSSOriginalMovePlayback?
+    private let initialFrame: BattleAnimationFrame
 
-    init?(step: LocalBattleStep, reducedMotion: Bool, bundle: Bundle = .main) {
+    init?(step: LocalBattleStep, reducedMotion: Bool, pendingFaints: Set<UUID> = [], bundle: Bundle = .main) {
         guard let feedback = step.weather, feedback.phase != .ends else { return nil }
         self.step = step
+        // A foe already withdrawn by its faint page stays off the field (weather after a trainer Pokémon's knockout).
+        initialFrame = LocalBattleDialoguePresentation.frame(step: step, completed: false,
+            pendingFaints: pendingFaints, reducedMotion: reducedMotion)
         self.feedback = feedback
         self.reducedMotion = reducedMotion
         guard feedback.phase == .continues || feedback.phase == .overworldStart, let animationID = feedback.battleAnimationID else { playback = nil; return }
@@ -38,7 +42,7 @@ struct LocalWeatherTimeline {
     }
 
     func frame(at tick: Int) -> BattleAnimationFrame {
-        var frame = BattleAnimationFrame(player: step.player, opponent: step.opponent)
+        var frame = initialFrame
         frame.message = step.message
         frame.weatherMotion = !reducedMotion
         if case .heal = feedback.phase {

@@ -8,10 +8,14 @@ struct LocalConfusionTimeline {
     let feedback: LocalBattleConfusion
     let reducedMotion: Bool
     let playback: HGSSOriginalMovePlayback?
+    private let initialFrame: BattleAnimationFrame
 
-    init?(step: LocalBattleStep, reducedMotion: Bool, bundle: Bundle = .main) {
+    init?(step: LocalBattleStep, reducedMotion: Bool, pendingFaints: Set<UUID> = [], bundle: Bundle = .main) {
         guard let feedback = step.confusion else { return nil }
         self.step = step
+        // A foe already withdrawn by its faint page stays off the field (a last Thrash's fatigue after a knockout).
+        initialFrame = LocalBattleDialoguePresentation.frame(step: step, completed: false,
+            pendingFaints: pendingFaints, reducedMotion: reducedMotion)
         self.feedback = feedback
         self.reducedMotion = reducedMotion
         let pokemon = feedback.isPlayer ? step.player : step.opponent
@@ -37,7 +41,7 @@ struct LocalConfusionTimeline {
     }
 
     func frame(at tick: Int) -> BattleAnimationFrame {
-        var frame = BattleAnimationFrame(player: step.player, opponent: step.opponent)
+        var frame = initialFrame
         frame.player.hp = step.initialPlayerHP ?? step.player.hp
         frame.opponent.hp = step.initialOpponentHP ?? step.opponent.hp
         // sub0037 animates before the infliction message; sub0038/39 after the active message.
