@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.3.9",
+    "date": "2026-12-08",
+    "notes": {
+      "ko": "요약 화면에서 보고 있는 포켓몬을 한 번 더 누르면 능력 화면이 열려요.",
+      "en": "In the summary, click the Pokémon you are viewing again to open its stats."
+    }
+  },
+  {
     "version": "0.3.8",
     "date": "2026-12-08",
     "notes": {

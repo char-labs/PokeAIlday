@@ -1,18 +1,18 @@
 {
-  "version": "0.3.8",
-  "build": 45,
+  "version": "0.3.9",
+  "build": 46,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "대기 화면 진행률이 다음 야생 포켓몬까지 남은 시간을 반영해요. 100%가 되면 바로 나타나요. 업데이트해도 지금까지의 모험은 그대로 이어져요.",
-    "en": "The waiting progress now counts the time until the next wild Pokémon. At 100%, one appears right away. Updating keeps your adventure as it is."
+    "ko": "요약 화면에서 보고 있는 포켓몬을 한 번 더 누르면 능력 화면이 열려요. 업데이트해도 지금까지의 모험은 그대로 이어져요.",
+    "en": "In the summary, click the Pokémon you are viewing again to open its stats. Updating keeps your adventure as it is."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.8/pokeAIlday.dmg",
-    "bytes": 32167760,
-    "sha256": "f09542b4bef86352a9a8a4a4ef1e16dfd87c763165b5b78f2637564a4b8c8012",
-    "edSignature": "ZfqXkAsAytNgPv+LozXhyI0aUi1m6In4aOZKBQZDyl5fdrPr44Uu4hLZvQPpmjpMLsJT2yEqK8yaRT9fRW22BQ=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.9/pokeAIlday.dmg",
+    "bytes": 32222864,
+    "sha256": "df6217f64d95e7958f89fbcb813d69927d0a6b4134f499caf00dd556a0279bc9",
+    "edSignature": "gX17mj+5UIcDdml4YDd5X1/6HyLvC7GGsXG2wEqQ5IvQLyZ9RPGbWPOQYItGjVezgCMDZL4BboOvXA3wzOR8DQ=="
   }
 }
