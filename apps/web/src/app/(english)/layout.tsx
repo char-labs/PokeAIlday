@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { messages } from "../messages";
 import { shareImageAlt, shareImageSize } from "../share-image";
-import { siteUrl, themeBootScript } from "../site";
+import { noticeBootScript, siteUrl, themeBootScript } from "../site";
 import "../globals.css";
 
 const shareImage = {
@@ -46,6 +46,13 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        {messages.en.siteNotice && (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: noticeBootScript(messages.en.siteNotice.id),
+            }}
+          />
+        )}
       </head>
       <body>{children}</body>
     </html>

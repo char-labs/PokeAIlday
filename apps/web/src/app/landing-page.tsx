@@ -12,6 +12,7 @@ import {
   WorkScene,
 } from "./scenes";
 import UpdateNews from "./update-news";
+import SiteNotice from "./site-notice";
 import { siteUrl } from "./site";
 const repository = "https://github.com/char-labs/pokeAIlday";
 const releaseDmgUrl =
@@ -139,13 +140,14 @@ export default function LandingPage({ locale }: { locale: Locale }) {
         {copy.skip}
       </a>
       {copy.siteNotice && (
-        <div className="site-notice" role="note">
-          <p className="wrap">
-            <strong>{copy.noticeLabel}</strong>
-            <span>{copy.siteNotice.text}</span>
-            <a href={copy.siteNotice.href}>{copy.siteNotice.link}</a>
-          </p>
-        </div>
+        <SiteNotice
+          id={copy.siteNotice.id}
+          closeLabel={copy.noticeClose}
+        >
+          <strong>{copy.noticeLabel}</strong>
+          <span>{copy.siteNotice.text}</span>
+          <a href={copy.siteNotice.href}>{copy.siteNotice.link}</a>
+        </SiteNotice>
       )}
       <header className="site-header wrap">
         <a className="brand" href={home} aria-label={copy.home}>

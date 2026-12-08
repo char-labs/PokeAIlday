@@ -1,6 +1,7 @@
 export type Locale = "ko" | "en";
 // A one-line banner above the header; null shows none. Remove it by setting null and deploying.
-type SiteNotice = { text: string; link: string; href: string } | null;
+type SiteNotice = { id: string; text: string; link: string; href: string } | null;
+const installerNoticeId = "2026-12-04-installer";
 
 const ko = {
   skip: "본문으로 건너뛰기",
@@ -12,7 +13,9 @@ const ko = {
   updatesTitle: "업데이트 소식",
   updatesEarlier: "이전 소식",
   noticeLabel: "알림",
+  noticeClose: "알림 닫기",
   siteNotice: {
+    id: installerNoticeId,
     text: "12월 4~5일에 받은 설치 파일은 첫 버전이라 스스로 업데이트되지 않아요. 다시 받아 설치하면 모험은 그대로 이어져요.",
     link: "다시 받기 ↓",
     href: "#download",
@@ -178,7 +181,9 @@ const en: SiteCopy = {
   updatesTitle: "Updates",
   updatesEarlier: "Earlier updates",
   noticeLabel: "Notice",
+  noticeClose: "Dismiss notice",
   siteNotice: {
+    id: installerNoticeId,
     text: "The installer downloaded on Dec 4–5 is the first version, which can't update itself. Install it again and your adventure carries over.",
     link: "Download again ↓",
     href: "#download",

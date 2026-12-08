@@ -65,7 +65,9 @@ Next.js 정적 빌드의 한국어와 영어 다운로드 버튼은 기본으로
 
 ## 업데이트 소식과 알림 배너
 
-헤더 메뉴는 서비스 소개 · 사용 가이드 · 업데이트 소식 · FAQ다. 업데이트 소식(`#updates`)은 버전·날짜·바뀐 점을 최신순으로 보여 주고, 최근 3개 밖은 "이전 소식"을 눌러 연다. 내용은 `src/app/updates.json`이며 각 버전 `latest.json`의 `notes`에서 업데이트 창의 안심 문장을 뺀 것이다. 맨 앞 버전이 `public/releases/latest.json`과 다르면 빌드가 실패한다. `messages.ts`의 `siteNotice`가 있으면 헤더 위에 한 줄 알림 배너를 띄우고, `null`이면 그리지 않는다. 배너는 문구를 `null`로 바꿔 다시 배포해 내린다. 근거는 [업데이트 소식·알림 배너 스펙](../../docs/specs/2026-12-07-web-update-news-and-notice.md)에 있다.
+헤더 메뉴는 서비스 소개 · 사용 가이드 · 업데이트 소식 · FAQ다. 업데이트 소식(`#updates`)은 버전·날짜·바뀐 점을 최신순으로 보여 주고, 최근 3개 밖은 "이전 소식"을 눌러 연다. 내용은 `src/app/updates.json`이며 각 버전 `latest.json`의 `notes`에서 업데이트 창의 안심 문장을 뺀 것이다. 맨 앞 버전이 `public/releases/latest.json`과 다르면 빌드가 실패한다. [업데이트 소식·알림 배너 스펙](../../docs/specs/2026-12-07-web-update-news-and-notice.md)
+
+`messages.ts`의 `siteNotice`가 있으면 헤더 위에 알림 배너를 띄운다. 관리자는 `siteNotice`를 `null`로 바꿔 다시 배포해 배너를 내린다. 방문자가 오른쪽 X를 누르면 같은 사이트의 한국어·영어 페이지와 이미 열린 탭에서도 닫히고, 새 탭과 새로고침에도 닫힌 상태를 유지한다. 닫기 상태는 공지 ID별로 브라우저에 저장한다. 새 공지에는 새 ID를 쓰고 두 언어는 같은 ID를 쓴다. 저장 기록이 없는 브라우저 프로필이나 새 시크릿 세션에는 배너가 나온다. 저장소 사용이 차단되면 현재 페이지에서 닫을 수 있다. [배너 닫기 검증 기록](../../docs/archive/specs/2026-12-08-web-notice-dismissal.md)
 
 ## 검색 노출(SEO)
 

@@ -94,3 +94,4 @@
 - [전설·환상 직접 포획 이력](2026-11-27-unique-wild-capture-history.md) — [현재 계약](../../domain/battle/kanto-gyms-and-encounters.md)
 - [체육관 관장의 재대결 알림](2026-11-27-gym-rematch-notifications.md) — [게임 알림](../../operations/game-notifications.md)
 - [PC 보관함 시간제 회복](2026-12-04-pc-storage-rest.md) — `docs/specs/2026-12-04-pc-storage-rest.md`에서 보관. [현행 회복 규칙](../../domain/local-single-player.md#규칙과-전투)과 [PC 조작 가이드](../../guides/macos-controls.md#pc-보관함).
+- [웹 알림 배너 닫기](2026-12-08-web-notice-dismissal.md) — `docs/specs/2026-12-08-web-notice-dismissal.md`에서 보관. [웹 제품 계약](../../../apps/web/PRODUCT.md#업데이트-소식과-알림-배너).
