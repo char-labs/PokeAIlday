@@ -129,6 +129,8 @@ def verify_pair(args):
                 require((new_app / "Contents/Resources/InstallBackground.tiff").is_file()
                         and (new_volume / ".DS_Store").is_file(),
                         "Candidate DMG is missing the Finder background or layout")
+                require(b"pBBk" not in (new_volume / ".DS_Store").read_bytes(),
+                        "Candidate DMG has a pBBk bookmark that hides the background on macOS 26.2+")
                 require({item.name for item in new_volume.iterdir()} == {"PokeAIlday.app", "Applications", ".DS_Store"},
                         "Unexpected Finder items in the DMG")
                 require((new_app / "Contents/Resources/Notices/LICENSE").is_file(), "Bundled license is missing")
