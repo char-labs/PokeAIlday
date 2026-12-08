@@ -8,7 +8,7 @@ from subprocess import run
 
 from dmgbuild import build_dmg
 from ds_store import DSStore
-from mac_alias import Alias, Bookmark
+from mac_alias import Alias
 
 
 def package(app: Path, volume_name: str, output: Path) -> None:
@@ -31,7 +31,7 @@ def package(app: Path, volume_name: str, output: Path) -> None:
             view["backgroundType"] = 2
             view["backgroundImageAlias"] = Alias.for_file(str(image)).to_bytes()
             store["."]["icvp"] = view
-            store["."]["pBBk"] = Bookmark.for_file(str(image))
+            # No pBBk bookmark: Finder on macOS 26.2+ fails to resolve it on other Macs and shows a blank window.
         # Finder metadata must never modify the signed app bundle.
         run(["/usr/bin/codesign", "--verify", "--deep", "--strict", store_path.parent / app.name], check=True)
 
