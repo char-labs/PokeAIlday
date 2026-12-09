@@ -407,7 +407,7 @@
  "{name|은/는} 저주 때문에 상처를 입었다!": "{name} is afflicted by the curse!",
  "{name|은/는} 조여 오는 공격에 상처를 입었다!": "{name} is hurt by the squeezing attack!",
  "{name|은/는} 풀이 죽어서 움직일 수 없다!": "{name} flinched!",
- "{name|은/는} 혼란에 빠져 있다!": "{name} is confused!",
+ "{name|은/는}\n혼란에 빠져 있다!": "{name} is\nconfused!",
  "{name|은/는} 혼란에서 벗어났다!": "{name} snapped out of confusion!",
  "{name|은/는} 화상에 의해 데미지를 입었다!": "{name} is hurt\nby its burn!",
  "{name|이/가} 진화를 하고 싶어요! 새로운 모습이 궁금하지 않나요?": "{name} wants to evolve! Want to see its new form?",

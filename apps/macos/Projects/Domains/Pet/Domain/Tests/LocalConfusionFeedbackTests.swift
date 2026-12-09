@@ -24,6 +24,8 @@ struct LocalConfusionFeedbackTests {
             let index = try #require(steps.firstIndex { $0.confusion?.phase == .active && $0.confusion?.isPlayer == isPlayer })
             let check = steps[index]
             #expect(check.move == nil)
+            // msg_0197_00150-152 break after the name: one window, two lines.
+            #expect(check.message.hasSuffix("\n혼란에 빠져 있다!") && check.message.split(separator: "\n").count == 2)
             #expect(check.initialPlayerHP == nil || check.initialPlayerHP == check.player.hp)
             #expect(check.initialOpponentHP == nil || check.initialOpponentHP == check.opponent.hp)
             let following = try #require(steps.dropFirst(index + 1).first)

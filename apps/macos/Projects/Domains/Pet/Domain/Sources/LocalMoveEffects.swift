@@ -33,7 +33,7 @@ enum LocalMoveEffects {
             }
             else {
                 onConfusion(logs.count)
-                logs.append(L10n.t("{name|은/는} 혼란에 빠져 있다!", ["name": name]))
+                logs.append(L10n.t("{name|은/는}\n혼란에 빠져 있다!", ["name": name])) // msg_0197_00150
                 conditions["confusion"] = turns - 1
                 if random.next(2) == 0 {
                     let attack = pet.serverStats?.values[1] ?? 10, defense = pet.serverStats?.values[2] ?? 10
