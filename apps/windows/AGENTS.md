@@ -21,6 +21,7 @@ The pet is always running. A change that adds a bottleneck, a side effect, a slo
 - Launch records transcript sizes only (`Scan::Baseline`); history is never parsed. Per-file state is compacted after 11 quiet minutes and dropped when the file is deleted. Keep the leak tests in `usage.rs` passing when the reader changes.
 - Keep one decoded picture (the current species, unscaled). Scaled pixels and every GDI object made in `draw` are released before it returns.
 - Every handle, power/session registration, timer and tray icon created has a matching release on the exit path (`App::close`, `Watch::drop`).
+- The exe must load on every Windows 10 build. Look up any API newer than Windows 10 1507 with `GetProcAddress` and fall back (`window_dpi`); a static import of one stops the app from starting at all. Version behaviour is listed in the spec under "Windows 버전별 동작".
 - No async runtime, no GUI framework, no new dependency without a reason the spec records.
 
 ## Failures stay contained

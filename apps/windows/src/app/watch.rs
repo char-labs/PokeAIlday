@@ -26,7 +26,8 @@ use windows_sys::Win32::System::Threading::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW;
 
-/// Folders that do not exist yet are checked this often; existing ones are never polled.
+/// Folders that do not exist yet, or that cannot be watched (some network or synced folders), are checked
+/// this often; folders that can be watched are never polled.
 const MISSING_FOLDER_RETRY_MS: u32 = 30_000;
 /// Writes arriving this close together are read together.
 const COALESCE: Duration = Duration::from_millis(250);
@@ -177,6 +178,21 @@ fn run(window: HWND, roots: Vec<Root>) {
         tracker.scan(&root.path, root.provider, Scan::Baseline);
     }
     let mut watches: Vec<Option<Watch>> = roots.iter().map(|r| Watch::open(&r.path)).collect();
+    // A folder that already had its baseline is read for new rows on each retry, so a folder that exists
+    // but cannot be watched still counts, every 30 s, and a watch that broke loses nothing in between.
+    let mut has_baseline: Vec<bool> = roots.iter().map(|r| r.path.is_dir()).collect();
+    let post = |read: pokeailday::usage::ReadResult| {
+        // SAFETY: posting to a window owned by the UI thread; failure means it is gone and we stop.
+        read.rows == 0
+            || unsafe {
+                PostMessageW(
+                    window,
+                    WM_APP_USAGE,
+                    read.tokens as usize,
+                    read.rows as isize,
+                )
+            } != 0
+    };
     let mut last_compact = Instant::now();
     loop {
         let missing = watches.iter().any(Option::is_none);
@@ -201,8 +217,15 @@ fn run(window: HWND, roots: Vec<Root>) {
         if signalled == WAIT_TIMEOUT {
             for (i, root) in roots.iter().enumerate() {
                 if watches[i].is_none() {
-                    // A folder made after launch (an agent installed later) also starts from a baseline.
-                    tracker.scan(&root.path, root.provider, Scan::Baseline);
+                    if has_baseline[i] {
+                        if !post(tracker.scan(&root.path, root.provider, Scan::New)) {
+                            return;
+                        }
+                    } else {
+                        // A folder made after launch (an agent installed later) also starts from a baseline.
+                        tracker.scan(&root.path, root.provider, Scan::Baseline);
+                        has_baseline[i] = root.path.is_dir();
+                    }
                     watches[i] = Watch::open(&root.path);
                 }
             }
@@ -239,19 +262,8 @@ fn run(window: HWND, roots: Vec<Root>) {
             // The change list overflowed: read the whole folder, which still only reads appended bytes.
             None => tracker.scan(&root.path, root.provider, Scan::New),
         };
-        if read.rows > 0 {
-            // SAFETY: posting to a window owned by the UI thread; failure means it is gone and we stop.
-            if unsafe {
-                PostMessageW(
-                    window,
-                    WM_APP_USAGE,
-                    read.tokens as usize,
-                    read.rows as isize,
-                )
-            } == 0
-            {
-                return;
-            }
+        if !post(read) {
+            return;
         }
         if last_compact.elapsed() >= Duration::from_secs(60) {
             tracker.compact(COMPACT_AFTER);
