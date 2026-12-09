@@ -21,6 +21,6 @@ Current contract: [관동 체육관과 출현](../domain/battle/kanto-gyms-and-e
 ## Evidence and completion
 
 - Targeted checks and acceptance evidence: `PetDomainTests/LocalGymPrizeTests/forfeitTakesTheDefeatPenaltyItAnnounced`(손실, 암전 대사, 복귀·회복 대사 없음, HP 1·PP 0·독 유지).
-- Verification scope/date and skipped checks: 2026-12-09 단위 테스트와 실제 앱(Debug, 번들 ID를 바꾼 QA 사본, 격리 홈, 설치판 세이브 사본). 그린전에서 명령 화면과 괴력몬이 쓰러진 강제 교대 화면 모두 포기 확인창이 아래 끝에 붙었다. 포기 뒤 "상금으로 ¥56을 건네주었다!" → "…… ……" → "눈앞이 깜깜해졌다!"로 끝났고 복귀·회복 대사는 없었다. 저장된 괴력몬은 HP 0·쓴 PP 그대로였고 대표가 이상해꽃으로 바뀌었다. 관장(8명) 포기는 실제 앱에서 보지 않았다(같은 코드 경로).
+- Verification scope/date and skipped checks: 2026-12-09 단위 테스트와 실제 앱(Debug, 번들 ID를 바꾼 QA 사본, 격리 홈, 설치판 세이브 사본). 그린전에서 명령 화면과 괴력몬이 쓰러진 강제 교대 화면 모두 포기 확인창이 아래 끝에 붙었다. 포기 뒤 "상금으로 ¥56을 건네주었다!" → "…… ……" → "눈앞이 깜깜해졌다!"로 끝났고 복귀·회복 대사는 없었다. 저장된 괴력몬은 HP 0·쓴 PP 그대로였고 대표가 이상해꽃으로 바뀌었다. 같은 날 배포한 v0.3.10 앱에서 비주기전 포기도 확인했다: 확인창이 아래 끝에 붙고, 패배 대사 뒤 회복 없이 HP·PP가 그대로 남았다([설치·업데이트 QA](../qa/2026-11-23-macos-install-upgrade.md#0310-배포본-추가-확인2026-12-09)).
 - Current contracts/tests/ADR/QA updated: 위 두 계약 문서, [관장 도전 확인](2026-11-28-gym-challenge-confirmation.md).
 - Unresolved follow-ups: 없음.

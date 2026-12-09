@@ -1,6 +1,6 @@
 # Change spec: 비주기 첫 관장전의 기술을 직접 정하기
 
-Status: Implemented (테스트 확인, 실제 앱 대전 확인 남음)
+Status: Verified (2026-12-09 테스트·배포본 확인)
 Owner: char-yb
 Approval: 2026-12-09 사용자 요청. 팬텀을 선봉으로 세웠더니 비주기 파티가 팬텀을 거의 공격하지 못했다. 원인과 대안 세 가지를 보고했고, 사용자가 "1번대로 해줘"로 1번(비주기 기술을 직접 정하기)을 골랐다.
 Current contract: [관동 체육관과 출현](../domain/battle/kanto-gyms-and-encounters.md)
@@ -30,6 +30,6 @@ Current contract: [관동 체육관과 출현](../domain/battle/kanto-gyms-and-e
 ## Evidence and completion
 
 - Targeted checks and acceptance evidence: `PetDomainTests/GymProgressTests` — 비주기 상대 기술이 위 표와 같고, 모두 배울 수 있는 기술이며 실행 가능하고, 다른 관장의 기술은 레벨업 자동 선택과 같다.
-- Verification scope/date and skipped checks: 2026-12-09 단위 테스트만 확인했다. 실제 앱에서 비주기전은 하지 않았다.
+- Verification scope/date and skipped checks: 2026-12-09 단위 테스트와 배포한 v0.3.10 앱(격리 홈, 배지 7개 세이브)을 확인했다. 비주기전을 시작하자 저장된 상대 파티 다섯 마리의 기술이 위 표와 같았다([설치·업데이트 QA](../qa/2026-11-23-macos-install-upgrade.md#0310-배포본-추가-확인2026-12-09)). 한 턴만 진행했고, 팬텀 같은 고스트 포켓몬과의 대전은 하지 않았다.
 - Current contracts/tests/ADR/QA updated: [관동 체육관과 출현](../domain/battle/kanto-gyms-and-encounters.md).
 - Unresolved follow-ups: 없음.
