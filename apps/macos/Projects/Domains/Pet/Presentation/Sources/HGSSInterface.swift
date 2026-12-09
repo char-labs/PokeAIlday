@@ -39,6 +39,8 @@ enum HGSS {
         static let moneyBox = CGRect(x: ds(152), y: ds(8), width: ds(80), height: ds(32))
         /// One 8-pixel tile of the field window frame (files/a/0/3/8 member 0) on each side of the window.
         static let fieldWindowFrame = ds(8)
+        /// The badge screen's page arrow, as tall as its 18pt title.
+        static let badgePageArrow = ds(9)
     }
     enum Lettering { case body, secondary }
     static func text(_ role: Lettering = .body) -> Font {

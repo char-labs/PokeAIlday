@@ -81,9 +81,85 @@ struct GymBadgeCaseVisualTests {
         #expect(HGSSGymChallengeView.slot(6, game: game) == 4) // a locked leader falls back to the next one
         #expect(GameGridNavigation.move(.up, index: 4, count: 9, columns: 4, selectable: [0, 1, 2, 3, 4]) == 0)
         for badge in GymBadge.allCases.dropFirst(4) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
-        let all = HGSSGymChallengeView.selectableSlots(for: game)
-        #expect(all == Array(0...8))
-        #expect(GameGridNavigation.move(.down, index: 5, count: 9, columns: 4, selectable: all) == 8)
+        #expect(HGSSGymChallengeView.selectableSlots(for: game) == Array(0...9))
+    }
+
+    /// Spec 2026-12-09-boss-page: eight badges, then Green and Red met/beaten as named.
+    private func bossGame(met: [SpecialTrainer] = [], beaten: [SpecialTrainer] = []) throws -> TrainerGame {
+        var game = TrainerGame()
+        game.chooseStarter("Bulbasaur")
+        for badge in GymBadge.allCases { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        var fields = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
+        fields["metSpecialTrainers"] = met.map(\.rawValue)
+        fields["defeatedSpecialTrainers"] = beaten.map(\.rawValue)
+        return try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: fields))
+    }
+
+    /// Spec 2026-12-09-boss-page: → from the last badge turns to the boss page, ← turns back, and ↓ from the
+    /// second badge row goes to the buttons instead of the boss page.
+    @Test func arrowKeysTurnToTheBossPageAndBack() throws {
+        let game = try bossGame()
+        var focus = BadgeCaseFocus.badges
+        var selection: Int?
+        var bosses: [SpecialTrainer] = []
+        func press(_ key: GameKey) {
+            let screen = HGSSGymChallengeView(game: game, signedIn: true, busy: false, selection: selection,
+                focus: focus, onSelect: { selection = $0 }, onFocus: { focus = $0 },
+                onStartTrainer: { bosses.append($0) }, onStart: { _ in })
+            #expect(screen.handle(key))
+        }
+        #expect(HGSSGymChallengeView.slot(nil, game: game) == 8) // the next boss, Green
+        press(.left)
+        #expect(selection == 7)
+        press(.right)
+        #expect(selection == 8)
+        press(.right)
+        #expect(selection == 9 && focus == .badges)
+        press(.down) // Red waits for Green: no challenge, so ↓ goes to the back button.
+        #expect(focus == .back && bosses.isEmpty)
+        press(.up)
+        press(.left)
+        press(.down)
+        #expect(selection == 8 && focus == .challenge)
+        press(.confirm)
+        #expect(bosses == [.green])
+        selection = 5; focus = .badges
+        press(.down)
+        #expect(selection == 5 && focus == .back)
+        #expect(HGSSGymChallengeView.slot(nil, game: try bossGame(met: [.green, .red], beaten: [.green, .red])) == 9)
+    }
+
+    /// Spec 2026-12-09-boss-page: a boss is a silhouette until its first battle; the boss page is as tall as the
+    /// badge page and both fit the popover. PNGs go to `poke-badge-case-frames`.
+    @Test func bossPageRevealsMetBossesAndKeepsThePageHeight() throws {
+        let bundle = Bundle(for: Anchor.self)
+        for font in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
+            let url = try #require(bundle.url(forResource: font, withExtension: "ttf"))
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("poke-badge-case-frames", isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let states: [(String, [SpecialTrainer], [SpecialTrainer], Int)] = [
+            ("badges", [], [], 7), ("unknown", [], [], 8), ("unknown-red", [], [], 9),
+            ("green-met", [.green], [], 8), ("green-beaten", [.green], [.green], 9),
+            ("conquered", [.green, .red], [.green, .red], 9),
+        ]
+        var heights: Set<Int> = []
+        for (name, met, beaten, selection) in states {
+            let game = try bossGame(met: met, beaten: beaten)
+            #expect(SpecialTrainer.allCases.map { HGSSGymChallengeView.isKnown($0, game: game) }
+                == SpecialTrainer.allCases.map { met.contains($0) || beaten.contains($0) })
+            let view = HGSSGymChallengeView(game: game, signedIn: true, busy: false, selection: selection, onStart: { _ in })
+                .padding(8).frame(width: 492).background(HGSS.aqua)
+                .environment(\.hgssAssetBundle, bundle)
+            let renderer = ImageRenderer(content: view); renderer.scale = 1
+            let image = try #require(renderer.cgImage)
+            #expect(image.width == 492 && image.height <= 294, "\(name): \(image.height)")
+            heights.insert(image.height)
+            try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+                .write(to: output.appendingPathComponent("bosses-\(name).png"))
+        }
+        #expect(heights.count == 1, "\(heights)")
     }
 
     @Test func arrowsReachChallengeAndBackWithTwoBadges() {

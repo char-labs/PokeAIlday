@@ -1004,8 +1004,9 @@ struct HGSSItemBrowser: View {
     }
 }
 
-private struct HGSSPageArrow: View {
+struct HGSSPageArrow: View {
     let pointsRight: Bool
+    var size = HGSS.ds(22)
     @Environment(\.isEnabled) private var isEnabled
     var body: some View {
         Canvas { context, size in
@@ -1017,7 +1018,7 @@ private struct HGSSPageArrow: View {
             context.fill(path, with: .color(.blue.opacity(0.5)))
             context.stroke(path, with: .color(.white), lineWidth: 2)
         }
-        .frame(width: HGSS.ds(22), height: HGSS.ds(22))
+        .frame(width: size, height: size)
         .scaleEffect(x: pointsRight ? 1 : -1, y: 1)
         .opacity(isEnabled ? 1 : 0.3)
         .contentShape(Rectangle())

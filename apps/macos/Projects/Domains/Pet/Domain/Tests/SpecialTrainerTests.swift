@@ -132,6 +132,16 @@ struct SpecialTrainerTests {
         }
     }
 
+    @Test func aceIsTheHighestLevelMemberOfTheParty() {
+        for trainer in SpecialTrainer.allCases {
+            var random = LocalBattleRandom(state: 1)
+            let party = trainer.party(random: &random).map(\.progression.profile)
+            let top = party.map(\.level).max()
+            let ace = party.last { $0.level == top }
+            #expect(ace?.speciesName == trainer.ace.species && ace?.level == trainer.ace.level)
+        }
+    }
+
     @Test func eightBadgesUnlockBothOriginalTeamsIndependently() throws {
         for trainer in SpecialTrainer.allCases {
             var locked = game(badges: 7, for: trainer)

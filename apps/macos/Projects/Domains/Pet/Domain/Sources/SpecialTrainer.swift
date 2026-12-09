@@ -13,6 +13,14 @@ public enum SpecialTrainer: String, Sendable, CaseIterable {
     /// Shown before the battle, which keeps the party itself a surprise; a test pins it to `party`.
     public var partySize: Int { 6 }
 
+    /// The representative shown once the trainer is known: like a gym leader's, the highest level; a test pins it to `party`.
+    public var ace: GymLeaderParty.Member {
+        switch self {
+        case .green: GymLeaderParty.Member("Pidgeot", 60)
+        case .red: GymLeaderParty.Member("Pikachu", 88)
+        }
+    }
+
     /// pret/pokeheartgold trainers 261 and 260. Nature and ability slot follow trainer_data.c's
     /// fixed personality. All twelve have difficulty 250 (30 IVs) and maximum friendship.
     func party(random: inout LocalBattleRandom) -> [GamePokemon] {

@@ -28,17 +28,35 @@ struct HGSSGymChallengeView: View {
     private var next: GymBadge? { GymBadge.next(after: tier) }
     private var slot: Int { Self.slot(selection, game: game) }
 
-    /// Badge slots 0–7 in the 4-column case, then 8 for the card after all eight badges.
+    /// The first slot after the eight badges: the complete card online, else Green and Red on the boss page.
+    static let bossSlot = GymBadge.allCases.count
+
+    /// Green and Red share the page after the badge case once they are revealed (spec 2026-12-09-boss-page),
+    /// each a silhouette until its first battle.
+    static func bosses(for game: TrainerGame) -> [SpecialTrainer] {
+        game.revealedSpecialTrainers.isEmpty ? [] : SpecialTrainer.allCases
+    }
+
+    /// Badge slots 0–7 in the 4-column case, then 8 for the card after all eight badges, or 8 and 9 for the bosses.
     /// Beaten leaders and the next one can be selected; later leaders stay locked.
     static func selectableSlots(for game: TrainerGame) -> [Int] {
         let tier = game.gymBadgeTier
-        return Array(0...min(tier, GymBadge.allCases.count - 1)) + (tier == GymBadge.allCases.count ? [8] : [])
+        guard tier == GymBadge.allCases.count else { return Array(0...tier) }
+        return Array(0...bossSlot) + (bosses(for: game).count > 1 ? [bossSlot + 1] : [])
     }
 
+    /// Without a selection the cursor follows the current challenge, the next boss included.
     static func slot(_ selection: Int?, game: TrainerGame) -> Int {
         let slots = selectableSlots(for: game)
         if let selection, slots.contains(selection) { return selection }
+        if let trainer = game.nextSpecialTrainer, let index = bosses(for: game).firstIndex(of: trainer) { return bossSlot + index }
         return slots.last ?? 0
+    }
+
+    private var bosses: [SpecialTrainer] { Self.bosses(for: game) }
+    private var showsBossPage: Bool { !bosses.isEmpty && slot >= Self.bossSlot }
+    private var selectedBoss: SpecialTrainer? {
+        showsBossPage && bosses.indices.contains(slot - Self.bossSlot) ? bosses[slot - Self.bossSlot] : nil
     }
 
     private var challengeAction: (() -> Void)? {
@@ -48,7 +66,7 @@ struct HGSSGymChallengeView: View {
             return { onRematch(badge) }
         }
         if let next { return { onStart(next) } }
-        if let trainer = game.nextSpecialTrainer { return { onStartTrainer(trainer) } }
+        if let trainer = selectedBoss, trainer == game.nextSpecialTrainer { return { onStartTrainer(trainer) } }
         return nil
     }
 
@@ -70,7 +88,11 @@ struct HGSSGymChallengeView: View {
             let target = key == .left ? selectable.last { $0 < slot } : selectable.first { $0 > slot }
             if let target { onSelect(target) }
         case (.badges, .up), (.badges, .down):
-            let target = GameGridNavigation.move(key, index: slot, count: 9, columns: 4, selectable: Self.selectableSlots(for: game))
+            // The boss page is a page of its own: ↓ from the second badge row goes to the buttons, not to it.
+            let count = bosses.isEmpty ? Self.bossSlot + 1 : Self.bossSlot
+            let selectable = Self.selectableSlots(for: game).filter { $0 < count }
+            let target = selectable.contains(slot)
+                ? GameGridNavigation.move(key, index: slot, count: count, columns: 4, selectable: selectable) : slot
             if target != slot { onSelect(target) }
             else if key == .down { onFocus(actionFocus) }
         case (.badges, .confirm): onFocus(actionFocus)
@@ -88,21 +110,26 @@ struct HGSSGymChallengeView: View {
     var body: some View {
         // Tight enough that the leader card and its bottom border fit the panel without scrolling.
         VStack(alignment: .leading, spacing: 4) {
-            header
-            badgeCase
+            if showsBossPage {
+                bossHeader
+                bossCase
+            } else {
+                header
+                badgeCase
+            }
             Group {
                 if slot < tier {
                     leaderCard(GymBadge.allCases[slot], cleared: true)
                 } else if let next {
                     leaderCard(next, cleared: false)
-                } else if let trainer = game.nextSpecialTrainer {
+                } else if let trainer = selectedBoss {
                     trainerCard(trainer)
                 } else {
                     completeCard
                 }
             }
             .overlay {
-                if slot == 8 && focus == .badges {
+                if slot == Self.bossSlot && bosses.isEmpty && focus == .badges {
                     HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.ballGold, lineWidth: 2)
                         .allowsHitTesting(false)
                 }
@@ -132,23 +159,101 @@ struct HGSSGymChallengeView: View {
             .accessibilityHidden(true)
             Text("\(tier)/8").font(HGSS.font(16, bold: true)).monospacedDigit()
                 .accessibilityLabel(L10n.t("배지 8개 중 {tier}개 획득", ["tier": "\(tier)"]))
+            if !bosses.isEmpty {
+                // The next page holds the bosses; → from the last badge, or this arrow, turns to it.
+                Button { onSelect(max(Self.slot(nil, game: game), Self.bossSlot)) } label: {
+                    HGSSPageArrow(pointsRight: true, size: HGSS.Metrics.badgePageArrow)
+                }
+                .buttonStyle(.plain).accessibilityLabel(L10n.t("다음 페이지"))
+            }
         }
     }
 
-    // MARK: Badge case
+    /// The boss page's header: the arrow back to the badges, then the bosses beaten out of two.
+    private var bossHeader: some View {
+        let beaten = bosses.filter(game.hasDefeated).count
+        return HStack(spacing: 8) {
+            Button { onSelect(Self.bossSlot - 1) } label: {
+                HGSSPageArrow(pointsRight: false, size: HGSS.Metrics.badgePageArrow)
+            }
+            .buttonStyle(.plain).accessibilityLabel(L10n.t("이전 페이지"))
+            Text(beaten == bosses.count ? L10n.t("관동 정복!") : L10n.t("보스")).font(HGSS.font(18, bold: true))
+            Spacer()
+            HStack(spacing: 3) {
+                ForEach(bosses.indices, id: \.self) { index in
+                    Rectangle().fill(index < beaten ? HGSS.ballGold : HGSS.slate.opacity(0.35)).frame(width: 10, height: 6)
+                }
+            }
+            .accessibilityHidden(true)
+            Text("\(beaten)/\(bosses.count)").font(HGSS.font(16, bold: true)).monospacedDigit()
+        }
+    }
 
-    private var badgeCase: some View {
-        TimelineView(.periodic(from: .now, by: 0.5)) { context in
-            let blinkOn = reduceMotion || Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 4) {
-                ForEach(Array(GymBadge.allCases.enumerated()), id: \.element) { index, badge in
-                    badgeSlot(badge, index: index, blinkOn: blinkOn)
+    /// Green and Red in the velvet case, as tall as the badge case so turning the page does not move the card.
+    private var bossCase: some View {
+        badgeGrid(blinkOn: true).hidden().overlay {
+            HStack(spacing: 4) {
+                ForEach(Array(bosses.enumerated()), id: \.element) { index, trainer in
+                    bossSlotView(trainer, selected: focus == .badges && slot == Self.bossSlot + index)
+                        .onTapGesture { onSelect(Self.bossSlot + index) }
                 }
             }
         }
         .padding(6)
         .background(HGSS.badgeCase, in: HGSSFrame(radius: HGSS.Radius.panel))
         .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.ink, lineWidth: 2) }
+    }
+
+    private func bossSlotView(_ trainer: SpecialTrainer, selected: Bool) -> some View {
+        let known = Self.isKnown(trainer, game: game)
+        return VStack(spacing: 3) {
+            Group {
+                if let image = bossPortrait(trainer) {
+                    // A black silhouette disappears into the navy case, so the unknown figure is slate here.
+                    Image(nsImage: image).resizable().renderingMode(known ? .original : .template)
+                        .interpolation(.none).scaledToFit().foregroundStyle(HGSS.slate)
+                }
+            }
+            .frame(maxHeight: .infinity)
+            Text(known ? trainer.name : "???").font(HGSS.font(12, bold: true)).foregroundStyle(.white)
+        }
+        .padding(4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay {
+            if selected { HGSSFrame(radius: HGSS.Radius.control).stroke(HGSS.ballGold, lineWidth: 2).allowsHitTesting(false) }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(known ? trainer.name : L10n.t("알 수 없는 보스"))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// A boss stays a silhouette until its first battle starts; a beaten one is always shown.
+    static func isKnown(_ trainer: SpecialTrainer, game: TrainerGame) -> Bool {
+        game.metSpecialTrainers.contains(trainer.rawValue) || game.hasDefeated(trainer)
+    }
+
+    private func bossPortrait(_ trainer: SpecialTrainer) -> NSImage? {
+        Self.trimmed("boss-\(trainer.rawValue)") { HGSSGymLeaderArtwork.image("gym-front-\(trainer.rawValue)-0", bundle: assetBundle) }
+    }
+
+    // MARK: Badge case
+
+    private var badgeCase: some View {
+        TimelineView(.periodic(from: .now, by: 0.5)) { context in
+            badgeGrid(blinkOn: reduceMotion || Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0)
+        }
+        .padding(6)
+        .background(HGSS.badgeCase, in: HGSSFrame(radius: HGSS.Radius.panel))
+        .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.ink, lineWidth: 2) }
+    }
+
+    private func badgeGrid(blinkOn: Bool) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 4) {
+            ForEach(Array(GymBadge.allCases.enumerated()), id: \.element) { index, badge in
+                badgeSlot(badge, index: index, blinkOn: blinkOn)
+            }
+        }
     }
 
     private func badgeSlot(_ badge: GymBadge, index: Int, blinkOn: Bool) -> some View {
@@ -227,13 +332,14 @@ struct HGSSGymChallengeView: View {
 
     private func trainerCard(_ trainer: SpecialTrainer) -> some View {
         // Unknown until the first battle starts: a black silhouette and "???", revealed by the battle entrance.
-        let known = game.metSpecialTrainers.contains(trainer.rawValue)
+        let known = Self.isKnown(trainer, game: game)
         let name = known ? trainer.name : "???"
+        let beaten = game.hasDefeated(trainer)
         let opponent = Opponent(
-            portrait: Self.trimmed("boss-\(trainer.rawValue)") { HGSSGymLeaderArtwork.image("gym-front-\(trainer.rawValue)-0", bundle: assetBundle) },
-            silhouette: !known,
-            name: name, portraitLabel: name, caption: L10n.t("보스"), title: name,
-            count: trainer.partySize, ace: nil, prize: nil, stake: nil)
+            portrait: bossPortrait(trainer), silhouette: !known,
+            name: name, portraitLabel: name, caption: beaten ? L10n.t("이긴 보스") : L10n.t("보스"), title: name,
+            count: trainer.partySize, ace: known ? trainer.ace : nil, prize: nil, stake: nil, cleared: beaten,
+            locked: !beaten && trainer != game.nextSpecialTrainer)
         return opponentCard(opponent)
     }
 
@@ -241,13 +347,15 @@ struct HGSSGymChallengeView: View {
         let portrait: NSImage?
         var silhouette = false
         let name: String, portraitLabel: String, caption: String, title: String
-        /// The representative Pokémon; a boss keeps it hidden.
+        /// The representative Pokémon; a boss shows it once known.
         let count: Int, ace: GymLeaderParty.Member?
         let prize: String?
         let stake: GymBadge?
         var cleared = false
         /// The card shows the stronger rematch party, so its ace line says so.
         var rematchParty = false
+        /// A boss after one not yet beaten: no button, only what opens it.
+        var locked = false
     }
 
     private func opponentCard(_ opponent: Opponent) -> some View {
@@ -294,7 +402,11 @@ struct HGSSGymChallengeView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(L10n.t("포켓몬 {count}마리", ["count": "\(opponent.count)"]))
                 Spacer(minLength: 0)
-                aceSummary(opponent).lineLimit(1)
+                if opponent.locked {
+                    Text(L10n.t("앞의 보스를 이기면 도전할 수 있어요.")).font(HGSS.font(12)).foregroundStyle(HGSS.ink).lineLimit(1)
+                } else {
+                    aceSummary(opponent).lineLimit(1)
+                }
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -309,7 +421,9 @@ struct HGSSGymChallengeView: View {
                     Text(prize).font(HGSS.font(12)).monospacedDigit().foregroundStyle(HGSS.ink).fixedSize()
                 }
                 Spacer(minLength: 0)
-                if opponent.cleared && challengeAction == nil {
+                if opponent.locked {
+                    EmptyView()
+                } else if opponent.cleared && challengeAction == nil {
                     Text(L10n.t("승리")).font(HGSS.font(16, bold: true)).foregroundStyle(HGSS.ballGold).fixedSize()
                 } else {
                     Button(opponent.cleared ? L10n.t("재대결") : L10n.t("도전"), action: startChallenge)
@@ -326,7 +440,7 @@ struct HGSSGymChallengeView: View {
     }
 
     /// Shows why the button is disabled, otherwise the leader's representative Pokémon, in coral when the
-    /// player's lead is below it. A boss shows neither its representative nor a comparison.
+    /// player's lead is below it. A boss shows it only once known (met or beaten).
     @ViewBuilder private func aceSummary(_ opponent: Opponent) -> some View {
         let challengeable = challengeAction != nil
         if challengeable, !canChallenge {
@@ -367,9 +481,8 @@ struct HGSSGymChallengeView: View {
 
     private var completeCard: some View {
         VStack(alignment: .leading, spacing: 6) {
-            let conquered = game.hasDefeated(.red)
-            Text(conquered ? L10n.t("관동 정복!") : L10n.t("관동 배지 완성!")).font(HGSS.font(18, bold: true))
-            Text(conquered ? L10n.t("관장 8명과 그린, 레드를 모두 이겼어요.") : L10n.t("관동의 관장 8명을 모두 이겼어요."))
+            Text(L10n.t("관동 배지 완성!")).font(HGSS.font(18, bold: true))
+            Text(L10n.t("관동의 관장 8명을 모두 이겼어요."))
                 .font(HGSS.font(14)).foregroundStyle(HGSS.ink)
             HStack(spacing: 0) {
                 ForEach(GymBadge.allCases) { badge in

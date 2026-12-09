@@ -31,6 +31,7 @@ PokeAIlday macOS 화면을 새로 만들거나 고칠 때 쓰는 토큰·컴포�
 | `HGSS.Metrics.buttonHeight`     |  22 |  44 | 틀 있는 버튼 최소 높이                                            |
 | `HGSS.Metrics.menuButtonHeight` |  24 |  48 | 메뉴 항목·돌아가기·파티 선택 메뉴 버튼                            |
 | `HGSS.Metrics.buttonLabelInset` |   4 |   8 | `pc-button` 나인슬라이스 테두리 안쪽 글자 여백                    |
+| `HGSS.Metrics.badgePageArrow`   |   9 |  18 | 배지 화면 머리의 페이지 화살표(배지 ↔ 보스)                       |
 | `HGSS.Metrics.itemHeader`       |  32 |  64 | 가방·상점 주머니/금액 머리                                        |
 | `HGSS.Metrics.itemSlot`         |  36 |  72 | 가방·상점 칸 높이                                                 |
 | `HGSS.Metrics.itemGrid`         | 116 | 232 | 세 줄 칸 영역                                                     |
