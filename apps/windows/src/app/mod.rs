@@ -6,7 +6,6 @@ mod saver;
 mod watch;
 
 use pokeailday::growth::Pet;
-use pokeailday::motion::dance_lift;
 use pokeailday::save::{GameSave, SaveStore};
 use pokeailday::sprite::{self, Bitmap};
 use pokeailday::usage::Provider;
@@ -21,9 +20,10 @@ use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
 use windows_sys::Win32::Graphics::Gdi::{
     AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION,
     CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC,
-    MONITOR_DEFAULTTONULL, MonitorFromPoint, ReleaseDC, SelectObject,
+    GetDeviceCaps, LOGPIXELSX, MONITOR_DEFAULTTONULL, MonitorFromPoint, ReleaseDC, SelectObject,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::LibraryLoader::GetProcAddress;
 use windows_sys::Win32::System::Power::{
     HPOWERNOTIFY, POWERBROADCAST_SETTING, RegisterPowerSettingNotification,
     UnregisterPowerSettingNotification,
@@ -31,7 +31,6 @@ use windows_sys::Win32::System::Power::{
 use windows_sys::Win32::System::RemoteDesktop::{
     NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification, WTSUnRegisterSessionNotification,
 };
-use windows_sys::Win32::System::SystemInformation::GetTickCount64;
 use windows_sys::Win32::System::SystemServices::{
     GUID_ACDC_POWER_SOURCE, GUID_CONSOLE_DISPLAY_STATE, GUID_POWER_SAVING_STATUS,
 };
@@ -39,7 +38,6 @@ use windows_sys::Win32::System::Threading::CreateMutexW;
 use windows_sys::Win32::UI::Controls::{
     TASKDIALOG_BUTTON, TASKDIALOGCONFIG, TDF_USE_COMMAND_LINKS, TaskDialogIndirect,
 };
-use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
 use windows_sys::Win32::UI::Shell::{
     NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW,
     Shell_NotifyIconW,
@@ -59,8 +57,11 @@ const TIMER_SAVE: usize = 3;
 const IDLE_AFTER_MS: u32 = 60_000;
 /// Progress is written at most this often, and on exit, so streaming replies do not keep the disk busy.
 const SAVE_AFTER_MS: u32 = 30_000;
-const DANCE_FRAME_MS: u32 = 66; // 15 moves a second
-const DANCE_FRAME_SAVER_MS: u32 = 250; // 4 a second on battery or energy saver
+// The dance is a two-step pixel hop on macOS's 0.36 s beat: up for half the beat, down for the other half.
+// Each step moves the window once, and a move costs kernel and compositor time (VM measurement 2026-12-08:
+// a smooth 15-moves-a-second bob took 2.6% of a core, mostly kernel), so only the two positions are used.
+const DANCE_FRAME_MS: u32 = 180; // 5.5 moves a second
+const DANCE_FRAME_SAVER_MS: u32 = 360; // 2.8 a second on battery or energy saver
 /// Art pixels the pet rises at the top of its dance (macOS rises 6 points at 2×).
 const DANCE_HEIGHT: u32 = 3;
 
@@ -68,6 +69,8 @@ const MENU_TOGGLE: usize = 1;
 const MENU_QUIT: usize = 2;
 
 const CLASS_NAME: &str = "PokeAIldayPet";
+/// Energy saver on Windows 11 24H2 and later, which replaces `GUID_POWER_SAVING_STATUS` (not in windows-sys yet).
+const GUID_ENERGY_SAVER_STATUS: GUID = GUID::from_u128(0x550e8400_e29b_41d4_a716_446655440000);
 const STARTERS: [(&str, &str, u32); 3] = [
     ("Bulbasaur", "이상해씨", 1),
     ("Charmander", "파이리", 4),
@@ -105,7 +108,7 @@ struct App {
     /// The window's top-left corner when the pet is standing on the ground.
     rest: POINT,
     lift: i32,
-    dance_started: Option<u64>,
+    dancing: bool,
     dance_frame_ms: u32,
     working: bool,
     shown: bool,
@@ -113,6 +116,7 @@ struct App {
     locked: bool,
     dragging: bool,
     energy_saver: bool,
+    battery_saver: bool,
     on_battery: bool,
     taskbar_created: u32,
     power: Vec<HPOWERNOTIFY>,
@@ -201,7 +205,7 @@ pub fn run() {
             picture,
             rest: POINT { x: 0, y: 0 },
             lift: 0,
-            dance_started: None,
+            dancing: false,
             dance_frame_ms: DANCE_FRAME_MS,
             working: false,
             shown: true,
@@ -209,6 +213,7 @@ pub fn run() {
             locked: false,
             dragging: false,
             energy_saver: false,
+            battery_saver: false,
             on_battery: false,
             taskbar_created: RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()),
             power: Vec::new(),
@@ -220,6 +225,7 @@ pub fn run() {
         for guid in [
             &GUID_CONSOLE_DISPLAY_STATE,
             &GUID_POWER_SAVING_STATUS,
+            &GUID_ENERGY_SAVER_STATUS,
             &GUID_ACDC_POWER_SOURCE,
         ] {
             app.power.push(RegisterPowerSettingNotification(
@@ -282,6 +288,32 @@ fn sprite_folder() -> Option<PathBuf> {
         .find(|p| p.is_dir())
 }
 
+/// `GetDpiForWindow` exists from Windows 10 1607. A static import would stop the exe from loading on older
+/// builds, so it is looked up once; before 1607 the screen DPI is used.
+fn window_dpi(window: HWND) -> u32 {
+    static GET_DPI: std::sync::OnceLock<Option<unsafe extern "system" fn(HWND) -> u32>> =
+        std::sync::OnceLock::new();
+    let get = GET_DPI.get_or_init(|| {
+        // SAFETY: user32 is loaded in every GUI process; the symbol, if present, has this signature.
+        unsafe {
+            let user32 = GetModuleHandleW(wide("user32.dll").as_ptr());
+            GetProcAddress(user32, c"GetDpiForWindow".as_ptr().cast())
+                .map(|f| std::mem::transmute::<_, unsafe extern "system" fn(HWND) -> u32>(f))
+        }
+    });
+    if let Some(get) = get {
+        // SAFETY: plain query on our window.
+        return unsafe { get(window) };
+    }
+    // SAFETY: the screen DC is released right after the query.
+    unsafe {
+        let screen = GetDC(std::ptr::null_mut());
+        let dpi = GetDeviceCaps(screen, LOGPIXELSX as i32);
+        ReleaseDC(std::ptr::null_mut(), screen);
+        dpi.max(0) as u32
+    }
+}
+
 fn load_picture(species: &str) -> Option<Bitmap> {
     let dex = STARTERS.iter().find(|s| s.0 == species)?.2;
     sprite::load(&sprite_folder()?, dex)
@@ -336,8 +368,7 @@ fn choose_starter(text: &Text) -> Option<String> {
 
 impl App {
     fn scale(&self) -> u32 {
-        // SAFETY: plain query on our window.
-        let dpi = unsafe { GetDpiForWindow(self.window) }.max(96);
+        let dpi = window_dpi(self.window).max(96);
         ((2 * dpi + 48) / 96).max(1)
     }
 
@@ -440,17 +471,35 @@ impl App {
     }
 
     fn place(&self) {
-        // SAFETY: moves our own window; no redraw is needed for a layered window.
+        let to = POINT {
+            x: self.rest.x,
+            y: self.rest.y - self.lift,
+        };
+        // SAFETY: moves our own layered window. With no source DC the picture it already holds is kept, so
+        // this is a move without the WM_WINDOWPOS* round trips of SetWindowPos; that is the fallback.
         unsafe {
-            SetWindowPos(
+            if UpdateLayeredWindow(
                 self.window,
                 std::ptr::null_mut(),
-                self.rest.x,
-                self.rest.y - self.lift,
+                &to,
+                std::ptr::null(),
+                std::ptr::null_mut(),
+                std::ptr::null(),
                 0,
+                std::ptr::null(),
                 0,
-                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
-            );
+            ) == 0
+            {
+                SetWindowPos(
+                    self.window,
+                    std::ptr::null_mut(),
+                    to.x,
+                    to.y,
+                    0,
+                    0,
+                    SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+            }
         }
     }
 
@@ -458,20 +507,20 @@ impl App {
     fn update_dance(&mut self) {
         let wanted =
             self.working && self.shown && self.display_on && !self.locked && !self.dragging;
-        let frame = if self.energy_saver || self.on_battery {
+        let frame = if self.energy_saver || self.battery_saver || self.on_battery {
             DANCE_FRAME_SAVER_MS
         } else {
             DANCE_FRAME_MS
         };
         // SAFETY: timers on our own window.
         unsafe {
-            if wanted && (self.dance_started.is_none() || frame != self.dance_frame_ms) {
+            if wanted && (!self.dancing || frame != self.dance_frame_ms) {
                 self.dance_frame_ms = frame;
-                self.dance_started.get_or_insert_with(|| GetTickCount64());
+                self.dancing = true;
                 SetCoalescableTimer(self.window, TIMER_DANCE, frame, None, frame / 4);
-            } else if !wanted && self.dance_started.is_some() {
+            } else if !wanted && self.dancing {
                 KillTimer(self.window, TIMER_DANCE);
-                self.dance_started = None;
+                self.dancing = false;
                 if self.lift != 0 {
                     self.lift = 0;
                     self.place();
@@ -481,15 +530,15 @@ impl App {
     }
 
     fn dance_step(&mut self) {
-        let Some(started) = self.dance_started else {
+        if !self.dancing {
             return;
-        };
-        let elapsed = unsafe { GetTickCount64() } - started;
-        let lift = dance_lift(elapsed, DANCE_HEIGHT * self.scale());
-        if lift != self.lift {
-            self.lift = lift;
-            self.place();
         }
+        self.lift = if self.lift == 0 {
+            (DANCE_HEIGHT * self.scale()) as i32
+        } else {
+            0
+        };
+        self.place();
     }
 
     fn mark_dirty(&mut self) {
@@ -598,7 +647,9 @@ impl App {
         if is(&GUID_CONSOLE_DISPLAY_STATE) {
             self.display_on = value != 0;
         } else if is(&GUID_POWER_SAVING_STATUS) {
-            self.energy_saver = value != 0;
+            self.battery_saver = value != 0;
+        } else if is(&GUID_ENERGY_SAVER_STATUS) {
+            self.energy_saver = value != 0; // standard or high savings
         } else if is(&GUID_ACDC_POWER_SOURCE) {
             self.on_battery = value != 0;
         }
