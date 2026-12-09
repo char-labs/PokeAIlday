@@ -190,7 +190,7 @@ final class TokenUsageStore: TokenUsageViewState {
             }
             self.analytics.record(AnalyticsEvent(name: "startup_result",
                 properties: ["result": .string(connectionIssue == nil ? "ok" : "recoveredFromBackup")]))
-            recordBossClears()
+            recordClears()
             guidePokemonID = AdventureOnboardingPolicy.guideID(storedID: defaults.string(forKey: "local-first-pokemon-guide-id"), ownedIDs: game.pokemon.map(\.id))
         } catch {
             localSaveBlocked = true
@@ -210,18 +210,27 @@ final class TokenUsageStore: TokenUsageViewState {
         }
     }
 
-    func recordBossClears(previousClears: [String]? = nil) {
+    /// Spec 2026-12-07-boss-clear-analytics and 2026-12-09-gym-badge-analytics: each Green/Red clear and Gym badge of
+    /// the launch save is reported once per install; `previous*` are the values before a just-saved change.
+    func recordClears(previousClears: [String]? = nil, previousBadges: [String]? = nil) {
         guard let profileID = analyticsProfileIDAtLaunch, profileID == game.analyticsProfile?.id,
               isLocalOnly, !game.serverAuthority, game.activitySyncVersion == 0,
-              !game.defeatedSpecialTrainers.isEmpty, !(analytics is DisabledAnalyticsRecorder) else { return }
+              !(analytics is DisabledAnalyticsRecorder) else { return }
+        reportOnce("boss_cleared", property: "boss", keyPrefix: "analytics-reported-boss-clears", profileID: profileID,
+                   values: SpecialTrainer.allCases.filter(game.hasDefeated).map(\.rawValue), previous: previousClears)
+        reportOnce("gym_badge_earned", property: "badge", keyPrefix: "analytics-reported-gym-badges", profileID: profileID,
+                   values: game.earnedGymBadges.map(\.badge.rawValue), previous: previousBadges)
+    }
 
-        let key = "analytics-reported-boss-clears.\(profileID.uuidString)\(isAnalyticsQARun ? ".qa" : "")"
+    private func reportOnce(_ name: String, property: String, keyPrefix: String, profileID: UUID,
+                            values: [String], previous: [String]?) {
+        let key = "\(keyPrefix).\(profileID.uuidString)\(isAnalyticsQARun ? ".qa" : "")"
         var reported = Set(defaults.stringArray(forKey: key) ?? [])
-        for boss in SpecialTrainer.allCases where game.hasDefeated(boss) {
-            guard reported.insert(boss.rawValue).inserted else { continue }
-            analytics.record(AnalyticsEvent(name: "boss_cleared", properties: [
-                "boss": .string(boss.rawValue),
-                "backfilled": .bool(previousClears?.contains(boss.rawValue) ?? true),
+        for value in values {
+            guard reported.insert(value).inserted else { continue }
+            analytics.record(AnalyticsEvent(name: name, properties: [
+                property: .string(value),
+                "backfilled": .bool(previous?.contains(value) ?? true),
             ]))
             defaults.set(reported.sorted(), forKey: key)
         }

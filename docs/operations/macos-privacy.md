@@ -10,7 +10,7 @@ PokeAIlday는 지원하는 Claude Code와 Codex 로그에서 토큰 사용량과
 
 단시간 성장 분석에는 성장 구간의 경과 시간 구간도 보냅니다. 토큰으로 처음 열린 진화를 수락하면 전후 도감 번호와 진화까지의 경과 시간 구간을 그 성장 구간의 분석 ID로 연결합니다.
 
-그린·레드 클리어 집계에는 보스 이름과 기존 클리어를 뒤늦게 보고하는지 여부만 추가합니다. 분석을 켠 버전을 실행하면 이전 세이브에 남은 클리어도 같은 가명 프로필로 보고합니다.
+그린·레드 클리어와 관장 배지 집계에는 보스·배지 이름과 기존 기록을 뒤늦게 보고하는지 여부만 추가합니다. 분석을 켠 버전을 실행하면 이전 세이브에 남은 클리어와 배지도 같은 가명 프로필로 보고합니다.
 
 새 버전 확인을 위해 앱은 시작할 때와 패널을 열 때(15분 캐시) `https://pokeailday.com/releases/latest.json`(v0.1.14 이하는 `https://pokeailday.vercel.app/releases/latest.json`)을 GET 요청합니다. 이 요청이 실패하면 같은 파일을 `https://pokeailday.vercel.app/releases/latest.json`에서 한 번 더 요청합니다(차단된 네트워크용). 쿼리, 쿠키, 계정·분석 ID는 보내지 않으며 비교는 기기에서 합니다. 일반 웹 요청처럼 Vercel이 IP 주소와 User-Agent를 받을 수 있습니다. v0.1.7부터 업데이트 창에서 **업데이트**를 누르면 Sparkle이 새 버전 정보를 받은 주소의 `/releases/appcast.xml`(`pokeailday.com` 또는 예비 주소 `pokeailday.vercel.app`)과 GitHub 릴리스의 DMG를 받습니다. 이 요청의 User-Agent에는 앱과 Sparkle 버전이 들어가며, 시스템 프로파일과 계정·분석 ID는 보내지 않습니다.
 

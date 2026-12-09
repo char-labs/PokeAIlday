@@ -55,11 +55,13 @@ struct AnalyticsRuntimeTests {
             analytics: analytics, isQARun: isQARun, readDesktopSample: { .init(bundleID: nil, idleSeconds: 0, sessionActive: false) })
     }
 
-    private func bossClearFixture(_ cleared: [SpecialTrainer], battle: BattleState? = nil) throws -> TrainerGame {
+    private func bossClearFixture(_ cleared: [SpecialTrainer], badges: Int = 0, battle: BattleState? = nil) throws -> TrainerGame {
         var game = TrainerGame()
         game.chooseLocalStarter("Bulbasaur", seed: 1)
         var fields = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as? [String: Any])
         fields["defeatedSpecialTrainers"] = cleared.map(\.rawValue)
+        fields["earnedGymBadges"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(
+            GymBadge.allCases.prefix(badges).map { EarnedGymBadge(badge: $0, earnedAt: .distantPast) }))
         if let battle {
             var player = GamePokemon(species: "Bulbasaur", level: 31)
             player.moves = [.init(name: "Swift", power: 10000, pp: 20, maxPP: 20, moveId: 129, type: "normal", damageClass: "special")]
@@ -129,6 +131,44 @@ struct AnalyticsRuntimeTests {
         #expect(try save.load()?.snapshot.game.hasDefeated(.red) == true)
         #expect(analytics.events.filter { $0.name == "boss_cleared" && $0.properties["boss"] == .string("red") }.map(\.properties) == [
             ["boss": .string("red"), "backfilled": .bool(false)],
+        ])
+    }
+
+    /// Spec 2026-12-09-gym-badge-analytics: earned badges are reported once per save, a new one only after its save.
+    @Test func gymBadgesAreBackfilledOnceAndANewBadgeAfterItsSave() throws {
+        let suite = "analytics-gym-badge-\(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("game.json")
+        let save = LocalGameSaveStore(url: url, cipher: LocalSaveKey.cipher)
+        var opponent = GamePokemon(species: "Rhydon", level: 50)
+        opponent.hp = 1
+        opponent.moves = [.init(name: "Splash", power: 0, pp: 40, maxPP: 40, moveId: 150, type: "normal", damageClass: "status")]
+        var battle = BattleState(wild: opponent, log: "")
+        battle.localRandomState = 1
+        battle.gym = GymChallenge(gymId: GymBadge.earth.rawValue, remainingOpponents: [], opponentCount: 5)
+        try save.save(bossClearFixture([], badges: 7, battle: battle))
+
+        let first = RecordingAnalytics(), reopened = RecordingAnalytics()
+        _ = try makeStore(suite, url: url, analytics: first)
+        let store = try makeStore(suite, url: url, analytics: reopened)
+        #expect(first.events.filter { $0.name == "gym_badge_earned" }.map(\.properties) == GymBadge.allCases.prefix(7).map {
+            ["badge": .string($0.rawValue), "backfilled": .bool(true)]
+        })
+        #expect(!reopened.events.contains { $0.name == "gym_badge_earned" })
+
+        let parked = folder.appendingPathComponent("parked.json")
+        try FileManager.default.moveItem(at: url, to: parked)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        store.useMove(at: 0)
+        #expect(!reopened.events.contains { $0.name == "gym_badge_earned" })
+
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.moveItem(at: parked, to: url)
+        store.useMove(at: 0)
+        #expect(try save.load()?.snapshot.game.gymBadgeTier == 8)
+        #expect(reopened.events.filter { $0.name == "gym_badge_earned" }.map(\.properties) == [
+            ["badge": .string("earth"), "backfilled": .bool(false)],
         ])
     }
 
