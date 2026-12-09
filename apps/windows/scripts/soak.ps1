@@ -54,7 +54,7 @@ $process = Start-Process -FilePath $exePath -PassThru
 $window = [IntPtr]::Zero
 for ($i = 0; $i -lt 50 -and $window -eq [IntPtr]::Zero; $i++) {
     Start-Sleep -Milliseconds 100
-    $window = [Probe]::FindWindowW('PokeAIldayPet', $null)
+    $window = [Probe]::FindWindowW('PokeAIldayPet', [NullString]::Value) # $null would become "" and match only untitled windows
 }
 if ($window -eq [IntPtr]::Zero) { $process | Stop-Process -Force; throw 'The pet window did not appear within 5 s.' }
 

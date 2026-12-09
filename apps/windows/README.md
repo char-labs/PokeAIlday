@@ -28,20 +28,21 @@ pwsh scripts\soak.ps1 -Exe target\release\pokeailday.exe -Assets $env:POKEAILDAY
 
 ## Mac에서 빌드하고 무료 VM에서 실행
 
-Apple Silicon Mac에서는 Windows 11 ARM VM에서 실행한다. 모두 무료 도구다.
+Apple Silicon Mac에서는 Windows 11 ARM VM에서 실행한다. 모두 무료 도구이고, 2026-12-08에 이 순서로 확인했다([QA 기록](../../docs/qa/2026-12-08-windows-vm-check.md)).
 
-1. Mac 도구(처음 한 번): `rustup target add aarch64-pc-windows-msvc && cargo install --locked cargo-xwin`. `cargo-xwin`은 첫 빌드 때 Microsoft CRT·SDK를 받는다.
+1. Mac 도구(처음 한 번): `rustup target add aarch64-pc-windows-msvc && cargo install --locked cargo-xwin && brew install --cask utm`. `cargo-xwin`은 첫 빌드 때 Microsoft CRT·SDK를 받는다.
 2. 루트에서 `make windows-build`: `apps/windows/dist/`에 `pokeailday.exe`(ARM64, CRT 정적 링크라 재배포 패키지 불필요), `PokemonSprites/`, `soak.ps1`을 모은다. `dist/`는 Git에 넣지 않는다.
-3. VM: [UTM](https://mac.getutm.app)에 Windows 11 ARM을 설치한다. ISO는 CrystalFetch로 Microsoft에서 받고, 라이선스는 무료 Windows Insider Program을 쓴다. 메모리 6 GB, 디스크 64 GB면 충분하다.
-4. UTM 공유 폴더를 `apps/windows/dist`로 지정한다. VM 안에서는 공유 폴더를 로컬 폴더(예: `C:\pet`)로 복사해 실행한다. 네트워크 경로에서 실행하면 느리고 SmartScreen이 막을 수 있다. 서명하지 않은 exe라 처음 한 번은 "추가 정보 → 실행"을 누른다.
+3. 받을 것: Microsoft [Windows 11 Arm64 다운로드](https://www.microsoft.com/software-download/windows11arm64) 페이지의 ISO(브라우저에서 받는다. 스크립트 요청은 거부된다), UTM 게스트 도구 ISO(`https://getutm.app/downloads/utm-guest-tools-latest.iso`).
+4. `apps/windows/scripts/vm/make-payload.sh <게스트 도구 ISO> <폴더>`로 `payload.iso`를 만든다. 무인 설치 파일(한국어, 로컬 계정 `pet`, 자동 로그인, 제품 키 없이 설치해 정품 인증은 하지 않음), 첫 로그인 준비 스크립트, 게스트 도구, 펫과 검사 스크립트가 들어 있다.
+5. UTM에서 새 VM을 만든다: Windows, ARM64, 메모리 6 GB, CPU 4, TPM·UEFI, NVMe 디스크 64 GB, USB 드라이브 두 개(Windows ISO, `payload.iso`). 켜고 "Press any key to boot from CD"에서 키를 누르면 약 20분 뒤 바탕화면에 `pet`으로 로그인되고 `C:\pet`에 파일이 놓인다.
+6. VM 안 PowerShell(관리자 아님)에서 검사한다. 서명하지 않은 exe라 SmartScreen이 막으면 "추가 정보 → 실행"을 누른다.
 
 ```powershell
-robocopy \\Mac\dist C:\pet /MIR     # 공유 폴더 이름은 UTM 설정에 따른다
-C:\pet\pokeailday.exe
-pwsh C:\pet\soak.ps1 -Exe C:\pet\pokeailday.exe -Assets C:\pet\PokemonSprites
+powershell -ExecutionPolicy Bypass -File C:\pet\functional-check.ps1   # 결과·스크린샷: C:\pet\out
+powershell -ExecutionPolicy Bypass -File C:\pet\soak.ps1 -Exe C:\pet\pokeailday.exe -Assets C:\pet\PokemonSprites
 ```
 
-VM 수치(CPU·메모리)는 실기기 근사치이고, 배터리·절전 동작은 VM에서 재현되지 않는다. QA 기록에 VM에서 쟀다고 적는다. Claude Code·Codex를 VM에서 쓰지 않으면 `%USERPROFILE%\.claude\projects\<폴더>\<파일>.jsonl`에 줄을 직접 추가해 춤과 성장을 본다.
+`functional-check.ps1`은 이 사용자의 PokeAIlday 세이브와 `~/.claude`를 지우고 시작하므로 테스트 VM에서만 쓴다. 트레이 메뉴 글자는 UI Automation으로 읽히지 않아 `03-tray-menu.png`로 확인한다. VM 수치(CPU·메모리)는 GPU 가속이 없는 VM의 값이라 실기기보다 높게 나올 수 있고, 배터리·절전 동작은 VM에서 재현되지 않는다. QA 기록에 VM에서 쟀다고 적는다.
 
 ## 확인
 
