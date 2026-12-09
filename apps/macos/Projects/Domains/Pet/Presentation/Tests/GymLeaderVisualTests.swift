@@ -153,6 +153,8 @@ struct GymLeaderVisualTests {
             let step = LocalBattleStep(player: player, opponent: opponent, message: text, gymID: trainer, trainerAppearance: .fieldDialogue)
             let frame = LocalBattleDialoguePresentation.frame(step: step, completed: false, pendingFaints: [], reducedMotion: false)
             #expect(frame.opponentTrainer?.gymId == trainer && frame.message == text)
+            // On the platform like a leader's intro, not at the victory position (2026-12-09 user report).
+            #expect(frame.opponentTrainer?.x == BattleEntranceTimeline.leaderX)
             #expect(frame.playerOpacity == 0 && frame.opponentOpacity == 0)
             #expect(frame.playerHUDX == 256 && frame.opponentHUDX == -256)
             let bundle = Bundle(for: GymLeaderFixtureResources.self)

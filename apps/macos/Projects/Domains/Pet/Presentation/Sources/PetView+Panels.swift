@@ -318,7 +318,9 @@ extension PetView {
             selection: badgeSelection, focus: badgeFocus,
             onSelect: { badgeSelection = $0 }, onFocus: { badgeFocus = $0 }, onBack: openMainMenu,
             onStartTrainer: { trainer in
-                askToChallenge(L10n.t("{name}에게 도전할까요?", ["name": trainer.name])) { store.startTrainerBattle(trainer) }
+                // Unknown until the first battle starts, like its card (spec 2026-12-09-boss-page).
+                let name = HGSSGymChallengeView.isKnown(trainer, game: store.game) ? trainer.name : "???"
+                askToChallenge(L10n.t("{name}에게 도전할까요?", ["name": name])) { store.startTrainerBattle(trainer) }
             },
             onRematch: { badge in
                 askToChallenge(L10n.t("{name}에게 재대결을 신청할까요?", ["name": badge.leaderName])) { store.rematchGym(badge) }

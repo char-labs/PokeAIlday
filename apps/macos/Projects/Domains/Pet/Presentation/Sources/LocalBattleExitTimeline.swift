@@ -16,7 +16,9 @@ enum LocalTrainerVictoryPresentation {
                 frame.playerHUDX = 256
             }
             let slideTick = appearance.slidesIn ? min(slideFrames, max(0, tick)) : slideFrames
-            frame.opponentTrainer = (id, 0, max(224, CGFloat(336 - 5 * slideTick)), 50)
+            // The pre-battle lines stand on the platform like a leader's intro; 224 is the victory position.
+            let x = appearance == .fieldDialogue ? BattleEntranceTimeline.leaderX : max(224, CGFloat(336 - 5 * slideTick))
+            frame.opponentTrainer = (id, 0, x, 50)
             if slideTick < slideFrames { frame.message = "" }
         }
         return frame

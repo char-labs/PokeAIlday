@@ -55,17 +55,19 @@ public enum SpecialTrainer: String, Sendable, CaseIterable {
 }
 
 extension SpecialTrainer {
-    // HGSS field banks 449/125 (KO), 454/126 (EN). Each receipt fits the two-line dialogue window.
+    // HGSS field banks 449/125 (KO), 454/126 (EN), in Blue's voice. The lines about Cinnabar and Johto's Gyms are
+    // rewritten for this app, where Green waits after the eight Kanto badges (2026-12-09 user request).
+    // Each receipt fits the two-line dialogue window.
     var openingPages: [String] {
         switch self {
         case .green:
             return [
                 L10n.t("그린: 여어 왔구나"),
-                L10n.t("홍련에서는 조금\n신경이 예민해져 있었지만"),
+                L10n.t("네가 관장들이랑 싸우는 동안\n나도 놀고만 있진 않았어"),
                 L10n.t("지금은 한없이\n싸우고 싶은 기분인걸!"),
                 L10n.t("...... ...... ......"),
-                L10n.t("네가 성도의 체육관을\n전부 제패했다고?"),
-                L10n.t("하하하 성도의 레벨은\n그 정도밖에 안 되나!"),
+                L10n.t("네가 관동의 배지를\n전부 모았다고?"),
+                L10n.t("하하하 그 정도로\n벌써 우쭐해진 거냐!"),
                 L10n.t("뭐 좋아\n싸우면 알게 되는 거야"),
                 L10n.t("네 실력인지\n포켓몬의 실력인지 말이야!"),
             ]
@@ -84,7 +86,7 @@ extension SpecialTrainer {
 
     var defeatLine: String {
         switch self {
-        case .green: return L10n.t("그것이 성도\n최강의 실력...")
+        case .green: return L10n.t("그것이 관동\n최강의 실력...")
         case .red: return L10n.t("...... ...... ......!")
         }
     }
