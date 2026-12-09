@@ -542,12 +542,14 @@ tbody th {
   font-size: 12px;
 }
 .field-sprite {
+  --field-sprite-size: 160px;
   position: absolute;
   inset: 0;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-bottom: 22px;
+  /* Center of the ground ellipse in the day and night platform art. */
+  padding-bottom: 30px;
 }
 .field-sprite::before {
   content: "";
@@ -561,10 +563,8 @@ tbody th {
 }
 .field-sprite img {
   position: relative;
-}
-.field-sprite img {
-  width: 160px;
-  height: 160px;
+  width: var(--field-sprite-size);
+  height: var(--field-sprite-size);
   animation: pet-in 0.5s var(--ease-out);
 }
 @keyframes pet-in {
@@ -1357,9 +1357,8 @@ footer p {
   .game-field {
     height: 190px;
   }
-  .field-sprite img {
-    width: 136px;
-    height: 136px;
+  .field-sprite {
+    --field-sprite-size: 136px;
   }
   .party-picker {
     grid-template-columns: repeat(3, minmax(0, 1fr));

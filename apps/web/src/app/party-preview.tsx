@@ -2,6 +2,16 @@
 import { useState, type ReactNode } from "react";
 import type { SiteCopy } from "./messages";
 
+// Bottom transparent rows in each 80px sprite, before CSS scaling.
+const spriteBottomInset: Record<string, number> = {
+  "001": 22,
+  "004": 19,
+  "007": 20,
+  "025": 14,
+  "133": 18,
+  "143": 7,
+};
+
 // The hero is a DS held open: the field on the top screen, picking and downloading on the touch screen.
 export default function PartyPreview({
   labels,
@@ -32,6 +42,9 @@ export default function PartyPreview({
               src={`/sprites/${pet.id}.png`}
               width="160"
               height="160"
+              style={{
+                top: `calc(var(--field-sprite-size) * ${(spriteBottomInset[pet.id] ?? 0) / 80})`,
+              }}
               alt={pet.name}
               fetchPriority="high"
             />
