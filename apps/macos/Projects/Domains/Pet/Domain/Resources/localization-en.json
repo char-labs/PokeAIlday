@@ -1317,7 +1317,7 @@
  "포기하면 패배로 처리돼요.": "Forfeiting counts as a loss.",
  "소지금 일부를 잃어요.": "You'll lose some money.",
  "잃는 소지금은 없어요.": "You won't lose any money.",
- "포켓몬은 모두 회복돼요.": "Your Pokémon will all be healed.",
+ "포켓몬은 회복되지 않아요.": "Your Pokémon won't be healed.",
  "패배를 받아들인다": "Accept the loss",
  "지난 대전이 상대에게 기록되지 않아 전적에서 뺐어요.": "Your last battle wasn't recorded on the other Mac, so it was taken off your record.",
  "{name}의 신청을 받을 수 없었어요.": "Couldn't take {name}'s request.",

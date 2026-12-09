@@ -138,20 +138,22 @@ struct LocalGymPrizeTests {
         #expect(forfeited.inventory.bagItems(in: .technicalMachines).isEmpty)
     }
 
-    /// Forfeiting is a defeat (kanto-gyms contract; spec 2026-11-28-gym-challenge-confirmation): the same money loss,
-    /// blackout pages and full recovery as `resolveLocalDefeat`, without the fainting lines. A rematch loses nothing.
+    /// Forfeiting is a defeat (kanto-gyms contract; spec 2026-11-28-gym-challenge-confirmation): the same money loss and
+    /// blackout pages as `resolveLocalDefeat`, without the fainting lines. Spec 2026-12-09-gym-forfeit-keeps-damage: no
+    /// Pokémon Center pages and no recovery, so HP, PP and status stay as the battle left them. A rematch loses nothing.
     @Test func forfeitTakesTheDefeatPenaltyItAnnounced() throws {
         var game = try fixture(badge: .boulder, cleared: [])
         let id = try #require(game.activeID)
-        game.pokemon[0].hp = 1; game.pokemon[0].moves[0].pp = 0
+        game.pokemon[0].hp = 1; game.pokemon[0].moves[0].pp = 0; game.pokemon[0].status = .poison
         let announced = try #require(game.localForfeitMoneyLoss)
         #expect(announced == LocalDefeatPolicy.moneyLoss(highestLevel: 100, badges: 0, money: 3000) && announced > 0)
         var lines: [String] = []
         game.performLocalCommand(.forfeitGym) { lines.append($0.message) }
         #expect(game.battle == nil && game.earnedGymBadges.isEmpty && game.money == 3000 - announced)
-        let recovered = try #require(game.pokemon.first { $0.id == id })
-        #expect(recovered.hp == recovered.maxHP && recovered.moves[0].pp == recovered.moves[0].maxPP)
+        let kept = try #require(game.pokemon.first { $0.id == id })
+        #expect(kept.hp == 1 && kept.moves[0].pp == 0 && kept.status == .poison)
         #expect(lines.contains(L10n.t("눈앞이 깜깜해졌다!")))
+        #expect(!lines.contains { $0 == L10n.t("상처 입고 쓰러진\n포켓몬을 보호하며\n포켓몬센터로\n서둘러 돌아왔다…") || $0 == L10n.t("포켓몬의 체력이\n모두 회복되었다!") })
         #expect(lines.contains(L10n.t("상금으로 ¥{loss|을/를} 건네주었다!", ["loss": "\(announced)"])))
         #expect(!lines.contains(L10n.t("더 이상 싸울 수 있는 포켓몬이 없다!")))
         #expect(game.localForfeitMoneyLoss == nil)

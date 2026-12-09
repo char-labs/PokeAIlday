@@ -402,6 +402,17 @@ extension TrainerGame {
         page("…… ……", stage: .sceneFade)
         page(L10n.t("눈앞이 깜깜해졌다!"), stage: .blackout)
         page(L10n.t("눈앞이 깜깜해졌다!"), stage: .exitFade)
+        if forfeited {
+            // Spec 2026-12-09-gym-forfeit-keeps-damage: no Pokémon Center pages and no recovery after a forfeit.
+            restoreLocalBattleParty(current)
+            for index in pokemon.indices { pokemon[index].battleSubstitute = false }
+            if active?.hp == 0, let replacement = nextHealthyPokemonID { activeID = replacement }
+            battle = nil; pendingEncounter = nil; resetLocalEncounterGauge()
+            lastResolvedAt = now
+            let trainer = gymID.flatMap(SpecialTrainer.init(rawValue:))
+            message = trainer.map { L10n.t("{trainer|과/와}의 배틀을 마쳤다.", ["trainer": $0.name]) } ?? L10n.t("체육관 도전을 마쳤습니다.")
+            return
+        }
         let rescue = L10n.t("상처 입고 쓰러진\n포켓몬을 보호하며\n포켓몬센터로\n서둘러 돌아왔다…")
         page(rescue, stage: .rescue)
         page(rescue, stage: .rescueExit)

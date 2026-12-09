@@ -54,7 +54,7 @@ struct GymBadgeCaseVisualTests {
             ("forfeit", .init(title: L10n.t("관장전을 포기하시겠습니까?"), details: [L10n.t("배지는 지급되지 않습니다.")],
                 cancelTitle: L10n.t("계속 싸운다"), confirmTitle: L10n.t("포기한다"), cursor: .constant(0), onCancel: {}, onConfirm: {})),
             ("forfeit-penalty", .init(title: L10n.t("포기하면 패배로 처리돼요."),
-                details: [L10n.t("소지금 일부를 잃어요."), L10n.t("포켓몬은 모두 회복돼요.")],
+                details: [L10n.t("소지금 일부를 잃어요."), L10n.t("포켓몬은 회복되지 않아요.")],
                 cancelTitle: L10n.t("계속 싸운다"), confirmTitle: L10n.t("패배를 받아들인다"), cursor: .constant(0), onCancel: {}, onConfirm: {})),
         ]
         var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()

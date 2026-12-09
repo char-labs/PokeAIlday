@@ -57,7 +57,7 @@ struct ButtonKeyboardReachTests {
             @State var cursor = 0
             let onCancel: () -> Void, onConfirm: () -> Void
             var body: some View {
-                HGSSConfirmationPanel(title: "포기하면 패배로 처리돼요.", details: ["소지금 일부를 잃어요.", "포켓몬은 모두 회복돼요."],
+                HGSSConfirmationPanel(title: "포기하면 패배로 처리돼요.", details: ["소지금 일부를 잃어요.", "포켓몬은 회복되지 않아요."],
                                       cancelTitle: "계속 싸운다", confirmTitle: "패배를 받아들인다",
                                       cursor: $cursor, onCancel: onCancel, onConfirm: onConfirm)
             }

@@ -230,7 +230,7 @@ extension PetView {
             let loss = store.game.localForfeitMoneyLoss ?? 0
             return HGSSConfirmationPanel(title: L10n.t("포기하면 패배로 처리돼요."),
                 details: [loss > 0 ? L10n.t("소지금 일부를 잃어요.") : L10n.t("잃는 소지금은 없어요."),
-                          L10n.t("포켓몬은 모두 회복돼요.")],
+                          L10n.t("포켓몬은 회복되지 않아요.")],
                 cancelTitle: L10n.t("계속 싸운다"), confirmTitle: L10n.t("패배를 받아들인다"), cursor: $confirmationCursor, onCancel: close) {
                     // The defeat pages play on the battle screen, then the panel returns to the menu as after a blackout.
                     close(); battleMenu = "main"; store.forfeitGym()
@@ -245,7 +245,8 @@ extension PetView {
 
     @ViewBuilder private var statusModalContent: some View {
         if let confirmation = gameConfirmation {
-            gameConfirmationPanel(confirmation)
+            // The battle canvas is two screens tall: keep the message box at the bottom of the lower screen.
+            gameConfirmationPanel(confirmation).frame(maxHeight: .infinity, alignment: .bottom)
         } else if showsRestoreConfirmation {
             VStack(spacing: 18) {
                 Text(L10n.t("백업으로 모험을 복원할까요?"))
