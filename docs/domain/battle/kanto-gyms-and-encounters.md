@@ -47,7 +47,7 @@
 | 7    | 홍련섬     | 강연   | 가디42 → 포니타40 → 날쌩마42 → 윈디47                  |
 | 8    | 상록시티   | 비주기 | 뿔카노45 → 닥트리오42 → 니드퀸44 → 니드킹45 → 코뿌리50 |
 
-종/레벨 근거: [원작 트레이너 파티](https://github.com/pret/pokered/blob/master/data/trainers/parties.asm), 보조 [Red/Blue 공략](https://www.serebii.net/rb/gyms.shtml). 관장의 기술은 해당 종·레벨에서 습득 가능한 HGSS 레벨업 기술 중 지원 기술을 사용한다. 미지원 원작 TM을 임의 부여하지 않는다. IV는 각 15, 성격은 능력치 보정 없는 성격으로 고정하며 최신 배틀 카탈로그를 도전 시점에 고정한다.
+종/레벨 근거: [원작 트레이너 파티](https://github.com/pret/pokered/blob/master/data/trainers/parties.asm), 보조 [Red/Blue 공략](https://www.serebii.net/rb/gyms.shtml). 관장의 기술은 해당 종·레벨에서 습득 가능한 HGSS 레벨업 기술 중 지원 기술을 사용한다. 예외로 비주기는 4세대 규칙에서 팬텀 한 마리에게 막히지 않도록 앱이 정한 레벨업·HGSS 기술머신 기술을 쓴다([비주기 기술 명세](../../specs/2026-12-09-giovanni-gym-moves.md)). 미지원 원작 TM을 임의 부여하지 않는다. IV는 각 15, 성격은 능력치 보정 없는 성격으로 고정하며 최신 배틀 카탈로그를 도전 시점에 고정한다.
 
 ### 진행과 전투 규칙
 

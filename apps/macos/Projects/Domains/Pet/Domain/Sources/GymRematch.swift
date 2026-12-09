@@ -65,11 +65,7 @@ public enum GymRematch {
             pet.refreshLocalStats(random: &random, initialIVs: Array(repeating: 24, count: 6),
                                   initialNature: entry.nature, initialAbilitySlot: entry.abilitySlot)
             pet.heldItem = entry.item
-            pet.moves = entry.moves.map { id in
-                var move = LocalMoveCatalog.data.moves.first { $0.moveId == id }!
-                move.applyLocalSupport()
-                return move
-            }
+            pet.moves = GymLeaderParty.moves(entry.moves)
             return pet
         }
     }

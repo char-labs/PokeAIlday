@@ -81,7 +81,7 @@ extension TrainerGame {
             let opponents = GymLeaderParty.party(for: badge).members.map { member in
                 var pet = GamePokemon(species: member.species, level: member.level)
                 pet.refreshLocalStats(random: &random, initialIVs: Array(repeating: 15, count: 6), initialNature: "hardy")
-                pet.moves = GymLeaderParty.levelUpMoves(for: pet)
+                pet.moves = member.moves.isEmpty ? GymLeaderParty.levelUpMoves(for: pet) : GymLeaderParty.moves(member.moves)
                 return pet
             }
             beginTrainerBattle(id: badge.rawValue, name: badge.leaderName, opponents: opponents, seed: seed, random: random, onStep: onStep)

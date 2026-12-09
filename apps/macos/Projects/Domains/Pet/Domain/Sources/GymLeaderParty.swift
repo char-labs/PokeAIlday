@@ -4,13 +4,26 @@ public struct GymLeaderParty: Equatable, Sendable {
     public struct Member: Equatable, Sendable {
         public let species: String
         public let level: Int
+        /// Fixed move IDs; empty means `levelUpMoves(for:)` picks them.
+        public let moves: [Int]
 
-        public init(_ species: String, _ level: Int) { self.species = species; self.level = level }
+        public init(_ species: String, _ level: Int, moves: [Int] = []) {
+            self.species = species; self.level = level; self.moves = moves
+        }
     }
 
     public let badge: GymBadge
     public let city: String
     public let members: [Member]
+
+    /// Catalog moves by ID with the app's local support applied; IDs are fixed party data the tests check.
+    static func moves(_ ids: [Int]) -> [GameMove] {
+        ids.map { id in
+            var move = LocalMoveCatalog.data.moves.first { $0.moveId == id }!
+            move.applyLocalSupport()
+            return move
+        }
+    }
 
     /// The last four supported level-up moves up to `pet`'s level, keeping at least one attack.
     static func levelUpMoves(for pet: GamePokemon) -> [GameMove] {
@@ -39,7 +52,12 @@ public struct GymLeaderParty: Equatable, Sendable {
         case .soul: .init(badge: badge, city: L10n.t("연분홍시티"), members: [.init("Koffing", 37), .init("Muk", 39), .init("Koffing", 37), .init("Weezing", 43)])
         case .marsh: .init(badge: badge, city: L10n.t("노랑시티"), members: [.init("Kadabra", 38), .init("Mr. Mime", 37), .init("Venomoth", 38), .init("Alakazam", 43)])
         case .volcano: .init(badge: badge, city: L10n.t("홍련섬"), members: [.init("Growlithe", 42), .init("Ponyta", 40), .init("Rapidash", 42), .init("Arcanine", 47)])
-        case .earth: .init(badge: badge, city: L10n.t("상록시티"), members: [.init("Rhyhorn", 45), .init("Dugtrio", 42), .init("Nidoqueen", 44), .init("Nidoking", 45), .init("Rhydon", 50)])
+        case .earth: .init(badge: badge, city: L10n.t("상록시티"), members: [
+            // App-chosen level-up or HGSS TM moves (spec 2026-12-09-giovanni-gym-moves): level-up picks were walled by Gengar.
+            .init("Rhyhorn", 45, moves: [444, 89, 92, 36]), .init("Dugtrio", 42, moves: [89, 389, 444, 163]),
+            .init("Nidoqueen", 44, moves: [414, 58, 247, 85]), .init("Nidoking", 45, moves: [414, 247, 53, 85]),
+            .init("Rhydon", 50, moves: [89, 444, 421, 359]),
+        ])
         }
     }
 }

@@ -53,9 +53,33 @@ struct GymProgressTests {
         let parties = GymBadge.allCases.map { GymLeaderParty.party(for: $0) }
         #expect(parties.map { $0.members.count } == [2, 2, 3, 3, 4, 4, 4, 5])
         #expect(parties[0].members == [.init("Geodude", 12), .init("Onix", 14)])
-        #expect(parties[7].members.last == .init("Rhydon", 50))
+        #expect(parties[7].members.last.map { [$0.species: $0.level] } == ["Rhydon": 50])
         #expect(parties[5].members.contains(.init("Venomoth", 38)))
         #expect(parties.flatMap(\.members).allSatisfy { KantoSpecies.species(named: $0.species) != nil })
+    }
+
+    /// Spec 2026-12-09-giovanni-gym-moves: Giovanni's moves are fixed and learnable; other leaders keep level-up picks.
+    @Test func giovanniUsesFixedLearnableMovesAndOthersKeepLevelUpMoves() throws {
+        func opponents(_ badge: GymBadge) throws -> [GamePokemon] {
+            var game = TrainerGame()
+            game.chooseLocalStarter("Squirtle", seed: 7)
+            game.earnedGymBadges = GymBadge.allCases.prefix { $0 != badge }.map { .init(badge: $0, earnedAt: .distantPast) }
+            game.performLocalCommand(.startGym(badge), seed: 3)
+            let battle = try #require(game.battle)
+            return [battle.wild] + (battle.gym?.remainingOpponents ?? [])
+        }
+        let giovanni = try opponents(.earth)
+        #expect(giovanni.map { $0.moves.map(\.moveId) } == [[444, 89, 92, 36], [89, 389, 444, 163],
+                                                            [414, 58, 247, 85], [414, 247, 53, 85], [89, 444, 421, 359]])
+        for pet in giovanni {
+            let dex = try #require(pet.serverStats?.dexNumber), lineage = PokemonLegality.lineage(of: dex)
+            let learnable = PokemonLegality.levelUpMoves(lineage: lineage, level: pet.progression.profile.level).union(
+                LocalBattleCatalog.machineCompatibility.filter { !$0.value.isDisjoint(with: lineage) }.compactMap { Int($0.key) })
+            #expect(pet.moves.allSatisfy { $0.moveId.map(learnable.contains) == true && LocalCombat.executable($0) }, "\(pet.name)")
+        }
+        for pet in try opponents(.volcano) {
+            #expect(pet.moves == GymLeaderParty.levelUpMoves(for: pet))
+        }
     }
 
     @Test func offlineLegacyUsesOnlyThePublishedZeroBadgeDistribution() {
