@@ -36,7 +36,7 @@ Related plan: [Windows 앱 1차 구현 체크리스트](../plans/2026-12-06-wind
 3. **보이지 않으면 멈춤**: 펫을 숨겼거나, 화면이 꺼졌거나, 세션이 잠겼으면(`WM_POWERBROADCAST`·`GUID_CONSOLE_DISPLAY_STATE`, `WTSRegisterSessionNotification`) 애니메이션 타이머를 끈다. 토큰 적립은 계속한다.
 4. **합칠 수 있는 타이머**: 애니메이션·60초 대기 복귀 타이머는 `SetCoalescableTimer`에 허용 오차를 줘서 OS가 다른 깨움과 묶을 수 있게 한다. 60초 타이머는 작업 중일 때만 건다.
 5. **파일 감시는 이벤트로**: 기록 폴더는 `ReadDirectoryChangesW`로 변경 알림을 받고, 바뀐 파일만 마지막 offset부터 읽는다. macOS의 350ms·3초 주기 탐색을 옮기지 않는다. 알림이 안 되는 폴더(네트워크 드라이브 등)만 30초 주기로 확인한다.
-6. **배터리 모드**: 배터리 절약 모드(`GUID_POWER_SAVING_STATUS`)나 배터리 전원일 때 애니메이션을 초당 4회 이하로 낮춘다. 파일 읽기 작업 스레드는 EcoQoS(`SetThreadInformation`의 `ThreadPowerThrottling`)로 효율 코어·저전력 스케줄을 요청한다.
+6. **배터리 모드**: 배터리 절약 모드(`GUID_POWER_SAVING_STATUS`)나 배터리 전원일 때 애니메이션을 초당 4회 이하로 낮춘다(춤은 0.36초마다 한 번, 초당 약 2.8회). 파일 읽기 작업 스레드는 EcoQoS(`SetThreadInformation`의 `ThreadPowerThrottling`)로 효율 코어·저전력 스케줄을 요청한다.
 7. **스레드 셋**: UI 스레드, 기록 읽기 스레드, 세이브 쓰기 스레드만 둔다. UI 스레드에서는 파일 입출력·DPAPI·대기를 하지 않는다(2026-12-06 "응답 없음" 방지 요구, [Windows 앱 지침](../../apps/windows/AGENTS.md)). async 런타임(tokio 등)을 넣지 않는다.
 8. **메모리 상한**: 현재 대표 펫의 프레임만 미리 곱한 BGRA로 디코딩해 보관하고, 다른 종의 그림은 들고 있지 않는다. JSONL은 64 KiB 청크로 읽고 행 단위로 파싱한 뒤 버린다. 중복 제거용 ID는 파일별로 두고, 오래된(11분 넘게 바뀌지 않은) 파일의 상태는 offset만 남긴다.
 9. **측정으로 확인**: 효율 목표는 아래 수용 기준의 수치로 검증하고, 회귀를 막기 위해 측정 방법(작업 관리자·`Get-Process`·Windows Performance Recorder의 CPU/깨움 추적)과 결과를 QA 기록에 남긴다.
@@ -45,7 +45,7 @@ Related plan: [Windows 앱 1차 구현 체크리스트](../plans/2026-12-06-wind
 
 macOS 앱 전체(배틀·라운지·교환 등)를 옮기지 않는다. 1차는 "작업하면 펫이 반응하고 토큰으로 자란다"는 핵심 경험만 Windows에 만든다.
 
-1. `apps/windows`에 cargo 프로젝트가 있고, Windows 10/11 x64에서 실행 파일 하나로 실행된다.
+1. `apps/windows`에 cargo 프로젝트가 있고, Windows 10/11에서 실행 파일 하나로 실행된다. 지원 범위와 버전별 차이는 아래 "Windows 버전별 동작"에 둔다.
 2. 실행하면 작업 표시줄 위 바탕화면에 배경이 투명한 펫 창이 항상 위에 뜬다. 창은 드래그로 옮길 수 있고, 위치는 다음 실행에 유지된다.
 3. 트레이 아이콘이 있고, 메뉴에 펫 보이기/숨기기와 종료가 있다.
 4. 첫 실행에서 스타터 3종 중 하나를 고른다. 스타터 확정 전 사용량은 소급하지 않는다([성장 계약](../domain/progression.md#현재-로컬-성장-계약)).
@@ -61,9 +61,23 @@ macOS 앱 전체(배틀·라운지·교환 등)를 옮기지 않는다. 1차는 
     - 배터리: `powercfg /energy` 보고서에 이 앱이 타이머 해상도 상향·과도한 CPU 사용 항목으로 나오지 않는다
     - 시작: 실행 뒤 펫 창이 1초 안에 보인다
 
+Windows 버전별 동작:
+
+| 환경                             | 동작                                                                                                                                                                                                  |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows 7·8·8.1                  | 지원하지 않는다. Rust 표준 라이브러리가 Windows 10 이상만 지원해 실행 파일이 로드되지 않는다.                                                                                                         |
+| Windows 10 1507·1511             | 실행된다. `GetDpiForWindow`(1607부터)는 실행 중에 찾아 쓰고, 없으면 화면 DPI를 쓴다. 매니페스트의 `dpiAware`(`true/pm`)로 흐리게 확대되지 않는다.                                                     |
+| Windows 10 1607                  | 모니터별 DPI(`PerMonitor`)로 그린다.                                                                                                                                                                  |
+| Windows 10 1703 이상, Windows 11 | `PerMonitorV2`로 그린다.                                                                                                                                                                              |
+| Windows 10 1709 미만             | 감시 스레드의 EcoQoS 힌트가 무시된다. 백그라운드 우선순위는 그대로 쓴다.                                                                                                                              |
+| Windows 11 24H2 이상             | 절전 상태를 `GUID_ENERGY_SAVER_STATUS`로 받는다(전원 연결 중 에너지 절약 포함). 이전 버전은 `GUID_POWER_SAVING_STATUS`(배터리 절약)로 받는다. 둘 중 하나라도 켜지면 춤을 0.36초마다 한 번으로 줄인다. |
+| ARM64 PC                         | ARM64 빌드를 쓴다. Windows 10 on ARM은 x64 실행 파일을 에뮬레이션하지 못한다(Windows 11 on ARM은 가능하지만 느리다). 배포 때 x64와 ARM64를 따로 낸다.                                                 |
+| S 모드                           | 서명되지 않은 실행 파일은 실행되지 않는다. 코드 서명은 1차 범위 밖이다.                                                                                                                               |
+
 실패·복구 경우:
 
 - 기록 폴더가 없거나 읽을 수 없으면 해당 폴더만 건너뛰고 앱은 계속 실행한다.
+- 폴더는 있지만 변경 감시(`ReadDirectoryChangesW`)를 열 수 없거나(일부 네트워크·동기화 폴더) 감시가 끊기면, 그 폴더만 30초마다 새로 붙은 줄을 읽는다. 지난 기록을 기준점으로 다시 잡지 않으므로 그 사이 토큰을 잃지 않는다.
 - 세이브 쓰기가 실패하면 이전 파일을 그대로 두고, 진행은 메모리에 둔 채 30초 뒤 다시 쓴다(macOS는 저장 실패 시 상태를 공개하지 않는다. Windows는 UI를 막지 않으려고 이렇게 다르게 한다).
 
 Non-goals (1차에서 하지 않는다):
@@ -73,7 +87,7 @@ Non-goals (1차에서 하지 않는다):
 - 제품 분석(Mixpanel) 전송, 자동 업데이트, 설치 프로그램, 코드 서명
 - WSL 안에서 실행하는 에이전트 기록 추적
 - 진화와 기술 습득. 레벨만 오르고 종은 바뀌지 않는다(2차에서 다룬다).
-- 춤의 기울기(macOS 4도 회전). 회전은 매 프레임 그림을 다시 그려야 해서 위아래 흔들림만 한다.
+- 춤의 기울기(macOS 4도 회전)와 부드러운 흔들림. 회전은 매 프레임 그림을 다시 그려야 한다. 창을 옮기는 것도 한 번마다 커널·합성 비용이 들어, VM 측정(2026-12-08)에서 초당 15번 옮기는 부드러운 흔들림이 코어 하나의 2.6%를 썼다. 그래서 macOS와 같은 0.36초 박자에 맞춰 0.18초마다 위·아래 두 자리만 오가는 픽셀아트식 콩콩 뛰기로 한다(초당 약 5.5번 이동).
 - 펫 모양 트레이 아이콘. 1차는 Windows 기본 앱 아이콘을 쓴다.
 - 실행 중인 다른 프로세스의 환경 변수 읽기(macOS의 에이전트 홈 탐색). 앱 자신의 환경 변수만 본다.
 - Claude Desktop·Codex Desktop 앱의 전면 활성 신호
@@ -99,6 +113,6 @@ Non-goals (1차에서 하지 않는다):
 ## Evidence and completion
 
 - Targeted checks and acceptance evidence: Mac에서 `cargo test`(토큰 파서·성장 공식·세이브 복구)와 `cargo check --target x86_64-pc-windows-msvc`, Windows에서 실제 실행(창 투명·드래그·트레이·중복 실행)과 효율 수용 기준 측정(작업 관리자·`Get-Process`·WPR·`powercfg /energy`)
-- Verification scope/date and skipped checks: 2026-12-06 S1~S6 코드 — Mac에서 `make windows-check` 통과(코어 테스트 22개, 호스트·Windows 대상 clippy `-D warnings`, 실제 스타터 스프라이트 디코딩). Win32 셸(창·트레이·감시·전원·DPAPI)은 Windows에서 실행하지 않았다. 효율 수용 기준은 `apps/windows/scripts/soak.ps1`(CI `windows-latest`)로 처음 잰다. Windows 측정 전에는 효율 기준을 만족했다고 보지 않는다.
+- Verification scope/date and skipped checks: 2026-12-06 S1~S6 코드 — Mac에서 `make windows-check` 통과(코어 테스트 22개, 호스트·Windows 대상 clippy `-D warnings`, 실제 스타터 스프라이트 디코딩). 2026-12-08 Windows 11 Pro ARM64 VM(UTM, GPU 가속 없음)에서 `functional-check.ps1`·`soak.ps1`로 창·트레이·스타터·춤·드래그·세이브·탐색기 재시작을 확인했다([QA](../qa/2026-12-08-windows-vm-check.md)). 효율은 메모리(작업 집합 12.8 MB)와 대기 CPU(0.092%)를 만족했고, 춤 중 CPU는 1.6%로 1% 기준에 못 미쳤다. 2026-12-09 Windows 10 Pro 22H2 x64 에뮬레이션 VM에서 x64 빌드로 같은 기능·soak를 통과했다(CPU 수치는 에뮬레이션이라 제외). 배터리·절전·화면 꺼짐·잠금·실기기와 Windows 10 1507~21H2는 재지 않았다. 실기기에서 재기 전에는 춤 중 CPU 기준을 만족했다고 보지 않는다.
 - Current contracts/tests/ADR/QA updated with valid intent, constraints and limits: `docs/architecture/monorepo.md` 앱 목록, `scripts/verify-repository-layout.sh`, CI `windows` 작업, `make windows-check`, [ADR-0003](../adr/0003-windows-app-language.md)(언어와 macOS 전환 검토)을 갱신했다.
 - Unresolved follow-ups and their active destination: S2~S6은 [체크리스트](../plans/2026-12-06-windows-app.md). 2차 범위(진화·조우·배틀)는 1차 검증 뒤 새 spec에서 다룬다.
