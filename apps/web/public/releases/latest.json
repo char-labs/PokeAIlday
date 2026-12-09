@@ -1,18 +1,18 @@
 {
-  "version": "0.3.9",
-  "build": 46,
+  "version": "0.3.10",
+  "build": 47,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "요약 화면에서 보고 있는 포켓몬을 한 번 더 누르면 능력 화면이 열려요. 업데이트해도 지금까지의 모험은 그대로 이어져요.",
-    "en": "In the summary, click the Pokémon you are viewing again to open its stats. Updating keeps your adventure as it is."
+    "ko": "관장 배틀을 포기하면 포켓몬이 회복되지 않아요. 비주기의 포켓몬이 더 다양한 타입의 기술을 써요. 업데이트해도 지금까지의 모험은 그대로 이어져요.",
+    "en": "Forfeiting a gym battle no longer heals your Pokémon. Giovanni's Pokémon now use moves of more types. Updating keeps your adventure as it is."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.9/pokeAIlday.dmg",
-    "bytes": 32222864,
-    "sha256": "df6217f64d95e7958f89fbcb813d69927d0a6b4134f499caf00dd556a0279bc9",
-    "edSignature": "gX17mj+5UIcDdml4YDd5X1/6HyLvC7GGsXG2wEqQ5IvQLyZ9RPGbWPOQYItGjVezgCMDZL4BboOvXA3wzOR8DQ=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.10/pokeAIlday.dmg",
+    "bytes": 32287008,
+    "sha256": "591d41f79f74fbaff484b98e7601e046f24d63c08854962fa419adae798e239f",
+    "edSignature": "B5HH9rnCGMnGJ7tczIkbQyvpQYjSZsKWpmS3oHPgrBVbbu97/XroBB7CNOQ6tezJ8rebtvvTSJsbHbThRCpVBg=="
   }
 }
