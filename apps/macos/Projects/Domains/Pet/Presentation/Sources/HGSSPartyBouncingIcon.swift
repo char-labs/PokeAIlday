@@ -34,12 +34,14 @@ struct HGSSPartyBouncingIcon<Icon: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        // Built once per body, not per timeline entry: building the icon can read its image.
+        let icon = icon()
         if selected && hp > 0 && !hasStatus && !reduceMotion {
             TimelineView(HGSSPartyBounce.timeline(hp: hp, maximumHP: maximumHP)) { context in
-                icon().offset(y: HGSSPartyBounce.frameOffset(at: context.date, hp: hp, maximumHP: maximumHP))
+                icon.offset(y: HGSSPartyBounce.frameOffset(at: context.date, hp: hp, maximumHP: maximumHP))
             }
         } else {
-            icon()
+            icon
         }
     }
 }
