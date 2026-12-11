@@ -9,12 +9,11 @@ final class PokemonSpriteLoader {
     init(bundle: Bundle = .main) { self.bundle = bundle }
     func menuIcon(for name: String) -> NSImage? {
         guard let number = KantoSpecies.species(named: name)?.dexNumber else { return nil }
-        let key = NSNumber(value: number)
-        if let image = icons.object(forKey: key) { return image }
+        if let image = icons[number] { return image }
         guard let url = bundle.url(forResource: "menu-\(number)", withExtension: "png", subdirectory: "PokemonMenuIcons")
                 ?? bundle.url(forResource: "menu-\(number)", withExtension: "png") else { return nil }
         guard let image = NSImage(contentsOf: url) else { return nil }
-        icons.setObject(image, forKey: key)
+        icons[number] = image
         return image
     }
     private final class Sprite {
@@ -28,11 +27,9 @@ final class PokemonSpriteLoader {
         cache.totalCostLimit = 8 * 1_024 * 1_024
         return cache
     }()
-    private let icons: NSCache<NSNumber, NSImage> = {
-        let cache = NSCache<NSNumber, NSImage>()
-        cache.countLimit = 32
-        return cache
-    }()
+    /// Kept for the app's lifetime: all 151 icons of 32×32 decode to under 1 MB, and views read them while drawing,
+    /// so an evicted icon would be read from disk on the main thread again.
+    private var icons: [Int: NSImage] = [:]
 
     func image(for speciesName: String) -> NSImage? {
         load(speciesName)?.image
