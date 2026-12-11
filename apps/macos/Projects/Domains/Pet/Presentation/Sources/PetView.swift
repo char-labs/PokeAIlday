@@ -484,7 +484,11 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
         }
         menuCursor = PopoverDestination.menuOrder.firstIndex(of: target) ?? 0
         if target == .badges { badgeSelection = nil; badgeFocus = .badges }
-        if target == .lounge { loungeWalker = .entry(round: loungeGuestRound); loungeGuestRound += 1 }
+        if target == .lounge {
+            loungeWalker = .entry(round: loungeGuestRound)
+            loungeGuestRound += 1
+            store.recordLoungeVisit()
+        }
         selectedRecoveryItem = nil
         heldItemRecipientID = nil
         showsPartySummary = false

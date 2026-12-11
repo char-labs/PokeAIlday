@@ -610,6 +610,47 @@ struct GymBattlePresentationTests {
         #expect(PopoverDestination.menuOrder.firstIndex(of: .account) == 6)
     }
 
+    /// Spec 2026-12-11-lounge-usage-analytics: choosing 라운지 on the menu records one visit.
+    @Test func openingTheLoungeFromTheMenuRecordsOneVisit() async throws {
+        let saved = UserDefaults.standard.object(forKey: LoungeSetting.storageKey)
+        UserDefaults.standard.removeObject(forKey: LoungeSetting.storageKey)
+        defer { UserDefaults.standard.set(saved, forKey: LoungeSetting.storageKey) }
+        let bundle = try resources()
+        let store = try FakeRecoveryStore(party: [GamePokemon(species: "Squirtle", level: 6)], item: .potion)
+        store.game.setTrainer(name: "Gold", appearance: .male)
+        let app = NSApplication.shared, existing = Set(app.windows.map(\.windowNumber))
+        let host = NSHostingView(rootView: PetView(tokenUsageStore: store).environment(\.hgssAssetBundle, bundle))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.close() }
+        func settle(_ seconds: TimeInterval = 0.3) async throws {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .seconds(seconds))
+        }
+        try await settle()
+        for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 60, y: 60), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        }
+        try await settle(1)
+        let panel = try #require(app.windows.first { $0 is NSPanel && $0.isVisible && !existing.contains($0.windowNumber) })
+        defer { panel.close() }
+        func press(_ code: UInt16, command: String) async throws {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+                timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: command,
+                charactersIgnoringModifiers: command, isARepeat: false, keyCode: code))
+            #expect(GameKeyboardRouter.shared.route(event, in: panel))
+            try await settle()
+        }
+        let numberKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
+        let lounge = try #require(PopoverDestination.menuOrder.firstIndex(of: .lounge))
+        #expect(store.loungeVisits == 0)
+        try await press(numberKeys[lounge], command: "\(lounge + 1)")
+        #expect(store.loungeVisits == 1)
+    }
+
     /// Spec 2026-12-03-encounter-waiting-theme: settings reach the waiting-screen options by arrow keys, choosing 기존
     /// records the choice, and the battle menu then asks with the 0.3.2 panel (예 starts the battle on the menu-sized panel).
     @Test func settingsSwitchToTheClassicWaitingScreen() async throws {

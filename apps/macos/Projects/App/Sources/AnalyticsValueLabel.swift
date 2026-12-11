@@ -31,6 +31,8 @@ enum AnalyticsValueLabel {
             "token_only": "토큰만", "mostly_token": "토큰 위주", "mixed": "혼합",
             "mostly_desktop": "데스크톱 위주", "desktop_only": "데스크톱만", "unknown": "알 수 없음",
         ],
+        "facility": ["heal": "회복", "shop": "상점", "drinks": "자판기", "pc": "PC", "tv": "TV", "trade": "교환 코너",
+                     "battle": "대전 코너", "exchange": "BP 교환소", "guide": "손님"],
         "kind": ["levelUp": "레벨업", "moveLearning": "기술 습득", "evolution": "진화"],
         "battleKind": ["wild": "야생", "gym": "관장전", "trainer": "트레이너전"],
         "boss": ["green": "그린", "red": "레드"],

@@ -279,10 +279,11 @@ struct LoungeOneRoomTests {
         /// Recorded here as PetView's `@AppStorage` does, so the note owes nothing once shown.
         @State var introPending = false
         var onIntroShown: () -> Void = {}
+        var onFacility: (LoungeService) -> Void = { _ in }
         var body: some View {
             HGSSLoungeView(walker: $walker, playerSheet: "lounge-actor-hero", playerName: "골드", healProgress: { 1 },
                 onHeal: { .notReady }, money: { 0 }, onVend: { _ in .notSaved }, onUse: { _ in }, onLeave: {},
-                introPending: introPending, onIntroShown: { introPending = false; onIntroShown() })
+                introPending: introPending, onIntroShown: { introPending = false; onIntroShown() }, onFacility: onFacility)
         }
     }
 
@@ -342,5 +343,25 @@ struct LoungeOneRoomTests {
             try await Task.sleep(for: .milliseconds(50))
         }
         #expect(box.shown == 1)
+    }
+
+    /// Spec 2026-12-11-lounge-usage-analytics: Enter at the heal counter reports it once, before its conversation;
+    /// Enter through that conversation reports nothing more.
+    @Test func talkingToAFacilityReportsItOnce() async throws {
+        final class Box { var used: [String] = [] }
+        let box = Box()
+        let spot = try #require(LoungeSpot.all.first { $0.service == .heal })
+        var walker = LoungeWalker(place: .init(floor: spot.floor, tile: spot.stand, facing: spot.facing))
+        walker.guides = []
+        let window = host(Host(walker: walker, onFacility: { box.used.append($0.analyticsName) }))
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(100))
+        for _ in 0..<2 {
+            let enter = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 36))
+            #expect(GameKeyboardRouter.shared.route(enter, in: window))
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(box.used == ["heal"])
     }
 }

@@ -369,6 +369,8 @@ final class FakeRecoveryStore: TokenUsageViewState {
     var themeChoices: [(EncounterWaitingTheme, EncounterWaitingTheme)] = []
     var loungeChoices: [Bool] = []
     func recordLoungeChoice(enabled: Bool) { loungeChoices.append(enabled) }
+    var loungeVisits = 0
+    func recordLoungeVisit() { loungeVisits += 1 }
     func recordEncounterThemeChoice(_ theme: EncounterWaitingTheme, previous: EncounterWaitingTheme) {
         themeChoices.append((theme, previous))
     }

@@ -71,6 +71,15 @@ extension TokenUsageStore {
         AnalyticsEvent(name: "lounge_setting_changed", properties: ["enabled": .bool(enabled)])
     }
 
+    /// `lounge_entered` and `lounge_facility_used` (spec 2026-12-11-lounge-usage-analytics).
+    func recordLoungeVisit() {
+        analytics.record(AnalyticsEvent(name: "lounge_entered", properties: [:]))
+    }
+
+    func recordLoungeFacility(_ facility: String) {
+        analytics.record(AnalyticsEvent(name: "lounge_facility_used", properties: ["facility": .string(facility)]))
+    }
+
     func recordDisplay(_ display: AnalyticsDisplay) {
         guard isLocalOnly else { return }
         let items = displayTracker.resolve(display, game: game)

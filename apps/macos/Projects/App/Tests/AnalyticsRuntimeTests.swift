@@ -198,6 +198,21 @@ struct AnalyticsRuntimeTests {
         #expect(event.properties == ["enabled": .bool(false)])
     }
 
+    /// Spec 2026-12-11-lounge-usage-analytics: an entry carries nothing, a facility only its name.
+    @Test func loungeVisitsAndFacilitiesRecordTheirNames() throws {
+        let suite = "analytics-lounge-use-\(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let analytics = RecordingAnalytics()
+        let store = try makeStore(suite, url: folder.appendingPathComponent("game.json"), analytics: analytics)
+        store.recordLoungeVisit()
+        store.recordLoungeFacility("heal")
+        let events = analytics.events.suffix(2)
+        #expect(events.map(\.name) == ["lounge_entered", "lounge_facility_used"])
+        #expect(events.map(\.properties) == [[:], ["facility": .string("heal")]])
+        #expect(AnalyticsValueLabel.korean(property: "facility", value: "exchange") == "BP 교환소")
+    }
+
     @Test func anEvolutionLaterUsesTheWindowThatUnlockedIt() async throws {
         let suite = "analytics-window-\(UUID())"
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)

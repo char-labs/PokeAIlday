@@ -106,6 +106,10 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     func recordEncounterThemeChoice(_ theme: EncounterWaitingTheme, previous: EncounterWaitingTheme)
     /// The player turned the Lounge on or off in settings.
     func recordLoungeChoice(enabled: Bool)
+    /// The player opened the Lounge from the menu (spec 2026-12-11-lounge-usage-analytics).
+    func recordLoungeVisit()
+    /// The player talked to a Lounge facility; `facility` is a `LoungeService.analyticsName`.
+    func recordLoungeFacility(_ facility: String)
 }
 
 public extension TokenUsageViewState {
@@ -114,6 +118,10 @@ public extension TokenUsageViewState {
     func recordEncounterThemeChoice(_ theme: EncounterWaitingTheme, previous: EncounterWaitingTheme) {}
 
     func recordLoungeChoice(enabled: Bool) {}
+
+    func recordLoungeVisit() {}
+
+    func recordLoungeFacility(_ facility: String) {}
 
     var encounterDisplayProgress: Double { game.encounterProgress(observedDesktopSeconds: 0) }
 

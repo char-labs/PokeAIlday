@@ -434,7 +434,8 @@ extension PetView {
             onLeave: openMainMenu,
             introPending: !loungeIntroSeen,
             onIntroShown: { loungeIntroSeen = true },
-            partyCount: { store.game.pokemon.count })
+            partyCount: { store.game.pokemon.count },
+            onFacility: { store.recordLoungeFacility($0.analyticsName) })
     }
 
     /// A counter opens its existing screen; closing it comes back through `returnToLounge`.

@@ -75,6 +75,21 @@ enum LoungeFacing: Int, CaseIterable {
 
 enum LoungeService: Equatable {
     case heal, shop, drinks, pc, tv, trade, battle, exchange(BattlePointCounter), guide(LoungeGuide)
+
+    /// `lounge_facility_used`'s `facility` (spec 2026-12-11-lounge-usage-analytics); no counter or guest detail.
+    var analyticsName: String {
+        switch self {
+        case .heal: "heal"
+        case .shop: "shop"
+        case .drinks: "drinks"
+        case .pc: "pc"
+        case .tv: "tv"
+        case .trade: "trade"
+        case .battle: "battle"
+        case .exchange: "exchange"
+        case .guide: "guide"
+        }
+    }
 }
 
 /// Someone or something to use from one tile, facing one way; across a counter where the original has one.

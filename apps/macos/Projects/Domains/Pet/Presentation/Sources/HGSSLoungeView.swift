@@ -23,6 +23,8 @@ struct HGSSLoungeView: View {
     var onIntroShown: () -> Void = {}
     /// The balls the heal puts on the machine: the party's size (spec 2026-12-01-lounge-center-heal-animation).
     var partyCount: () -> Int = { 1 }
+    /// Talking to a facility, before its conversation (spec 2026-12-11-lounge-usage-analytics).
+    var onFacility: (LoungeService) -> Void = { _ in }
 
     @Environment(\.hgssAssetBundle) private var bundle
     @State private var renderer: HGSSLoungeRenderer?
@@ -167,6 +169,7 @@ struct HGSSLoungeView: View {
     // MARK: Staff and PCs
 
     private func use(_ spot: LoungeSpot) {
+        onFacility(spot.service)
         switch spot.service {
         case .guide(let guide):
             walker.turnGuide(toward: spot)
