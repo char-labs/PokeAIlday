@@ -165,6 +165,30 @@ extension TrainerGame {
         return selected
     }
 
+    /// Spec 2026-12-11-wild-evolved-encounters: a common or uncommon draw may become its evolved form. Its own stream,
+    /// so encounters below every evolution level keep the species and stats a seed gave before.
+    func localWildEvolution(of selected: LocalBattleCatalog.Encounter, level: inout Int, seed: UInt64) -> Int {
+        guard selected.category == "C" || selected.category == "U" else { return selected.dexNumber }
+        var random = LocalBattleRandom(state: seed ^ 0x4556_4F4C_5645_5749)
+        let tier = gymBadgeTier
+        let acceptance = localExtraRareAcceptance()
+        switch LocalWildEvolution.evolve(selected.dexNumber, level: level, badges: tier, acceptance: acceptance, random: &random) {
+        case .species(let dex): return dex
+        case .drawAgain:
+            let maximumLevel = localWildLevelRange.upperBound
+            let others = LocalBattleCatalog.encounters.species.filter {
+                $0.category == selected.category && $0.minimumBadges <= tier && $0.minimumLevel <= maximumLevel
+                    && $0.dexNumber != selected.dexNumber
+            }
+            var choice = random.next(max(1, others.reduce(0) { $0 + $1.weight }))
+            guard let other = others.first(where: { choice -= $0.weight; return choice < 0 }) else { return selected.dexNumber }
+            level = max(other.minimumLevel, level)
+            if case .species(let dex) = LocalWildEvolution.evolve(other.dexNumber, level: level, badges: tier, acceptance: acceptance,
+                                                                  random: &random) { return dex }
+            return other.dexNumber
+        }
+    }
+
     /// New wild levels: the party median −2…+1, one lower until any owned Pokémon reaches Lv.25, within Lv.2–100.
     var localWildLevelRange: ClosedRange<Int> {
         guard !pokemon.isEmpty else { return 2...2 }
@@ -200,9 +224,11 @@ extension TrainerGame {
         }
         var random = LocalBattleRandom(state: seed)
         guard let selected = localEncounterSpecies(random: &random) else { return false }
-        let species = LocalBattleCatalog.stats.species.first { $0.dexNumber == selected.dexNumber }!
         let window = localWildLevelRange
-        var wild = GamePokemon(species: species.name, level: max(selected.minimumLevel, window.lowerBound + random.next(window.count)))
+        var level = max(selected.minimumLevel, window.lowerBound + random.next(window.count))
+        let dex = localWildEvolution(of: selected, level: &level, seed: seed)
+        let species = LocalBattleCatalog.stats.species.first { $0.dexNumber == dex }!
+        var wild = GamePokemon(species: species.name, level: level)
         let ivs = localWildIVs(random: &random)
         let synchronizedNature = active?.ability?.identifier == "synchronize" && random.next(2) == 0 ? active?.serverStats?.nature : nil
         wild.refreshLocalStats(random: &random, initialIVs: ivs, initialNature: synchronizedNature)

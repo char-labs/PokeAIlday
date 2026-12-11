@@ -1,0 +1,152 @@
+import Foundation
+
+/// Spec 2026-12-11-wild-evolved-encounters (not in HGSS, which uses route tables): a common or uncommon wild
+/// whose level has reached its next form's level becomes that form 80% of the time, one step after another.
+/// An extra-rare form reached this way is held to the rarest common species' share.
+enum LocalWildEvolution {
+    static let evolveShare = 0.8
+    /// Stone and trade evolutions have no level of their own.
+    static let stoneOrTradeLevel = 40
+    /// Kept extra-rare: Arcanine and Gyarados. Growlithe and Magikarp past their level are drawn again instead.
+    static let keptRare: Set<Int> = [59, 130]
+    static let rollScale = 1_000_000
+
+    struct Step: Equatable { let dex: Int; let level: Int }
+
+    /// Every next form in the app's catalog with the wild level it needs.
+    static let nextForms: [Int: [Step]] = {
+        let table = Dictionary(uniqueKeysWithValues: LocalBattleCatalog.encounters.species.map { ($0.dexNumber, $0.minimumLevel) })
+        var edges: [Int: [(dex: Int, level: Int)]] = [:]
+        for species in KantoSpecies.catalog {
+            if let next = species.evolution { edges[species.dexNumber, default: []].append((next.targetDexNumber, next.minimumLevel)) }
+        }
+        let others = KantoSpecies.tradeEvolutions.map { $0 } + KantoSpecies.stoneEvolutions.values.flatMap { $0 }
+        for (source, target) in others { edges[source, default: []].append((target, stoneOrTradeLevel)) }
+        return edges.mapValues { steps in
+            steps.map { Step(dex: $0.dex, level: max($0.level, table[$0.dex] ?? 0)) }.sorted { $0.dex < $1.dex }
+        }
+    }()
+
+    enum Outcome: Hashable {
+        case species(Int)
+        /// A source whose next form is kept rare: draw another species of the group.
+        case drawAgain
+
+        var order: Int { if case .species(let dex) = self { dex } else { .max } }
+    }
+
+    /// What a draw of `dex` at `level` becomes. `acceptance` is the share of each extra-rare form's evolutions kept;
+    /// the rest stay at the form before it.
+    static func distribution(_ dex: Int, level: Int, badges: Int, acceptance: [Int: Double] = [:]) -> [Outcome: Double] {
+        var result: [Outcome: Double] = [:]
+        var pending: [(dex: Int, share: Double)] = [(dex, 1)]
+        while let (current, share) = pending.popLast() {
+            let reached = nextForms[current, default: []].filter { level >= $0.level }
+            let open = reached.filter { !keptRare.contains($0.dex) && isUnlocked($0.dex, badges: badges) }
+            guard !open.isEmpty else {
+                if current == dex, reached.contains(where: { keptRare.contains($0.dex) }) {
+                    result[.drawAgain, default: 0] += share * evolveShare
+                    result[.species(current), default: 0] += share * (1 - evolveShare)
+                } else {
+                    result[.species(current), default: 0] += share
+                }
+                continue
+            }
+            result[.species(current), default: 0] += share * (1 - evolveShare)
+            for step in open {
+                let each = share * evolveShare / Double(open.count)
+                let kept = acceptance[step.dex] ?? 1
+                result[.species(current), default: 0] += each * (1 - kept)
+                pending.append((step.dex, each * kept))
+            }
+        }
+        return result
+    }
+
+    static func evolve(_ dex: Int, level: Int, badges: Int, acceptance: [Int: Double] = [:],
+                       random: inout LocalBattleRandom) -> Outcome {
+        let outcomes = distribution(dex, level: level, badges: badges, acceptance: acceptance).sorted { $0.key.order < $1.key.order }
+        guard outcomes.count > 1 else { return outcomes.first?.key ?? .species(dex) }
+        var roll = Double(random.next(rollScale)) / Double(rollScale)
+        for (outcome, share) in outcomes {
+            roll -= share
+            if roll < 0 { return outcome }
+        }
+        return outcomes[outcomes.count - 1].key
+    }
+
+    private static let entries = Dictionary(uniqueKeysWithValues: LocalBattleCatalog.encounters.species.map { ($0.dexNumber, $0) })
+
+    static func isUnlocked(_ dex: Int, badges: Int) -> Bool {
+        entries[dex].map { $0.minimumBadges <= badges } ?? false
+    }
+
+    static func category(of dex: Int) -> String? { entries[dex]?.category }
+}
+
+extension TrainerGame {
+    struct LocalWildShares {
+        /// Each species' share of a wild encounter.
+        var all: [Int: Double] = [:]
+        /// The part of an extra-rare form's share that came from an evolved common or uncommon draw.
+        var evolvedExtraRare: [Int: Double] = [:]
+    }
+
+    /// Expected shares at this badge count and level window, before the lead's type preference and legendaries.
+    func localWildShares(acceptance: [Int: Double]) -> LocalWildShares {
+        let tier = gymBadgeTier, window = localWildLevelRange
+        guard let basis = LocalBattleCatalog.encounters.tiers.first(where: { $0.badgeCount == tier })?.basisPoints else { return .init() }
+        func candidates(_ category: String) -> [LocalBattleCatalog.Encounter] {
+            LocalBattleCatalog.encounters.species.filter {
+                $0.minimumBadges <= tier && $0.category == category && $0.minimumLevel <= window.upperBound
+            }
+        }
+        var shares = LocalWildShares()
+        func add(_ dex: Int, _ share: Double, evolved: Bool) {
+            shares.all[dex, default: 0] += share
+            if evolved, LocalWildEvolution.category(of: dex) == "E" { shares.evolvedExtraRare[dex, default: 0] += share }
+        }
+        var points = Dictionary(uniqueKeysWithValues: ["C", "U", "R", "E"].map { ($0, Double(basis[$0, default: 0]) / 10_000) })
+        // A rarity with nothing unlocked is drawn from the common pool, as `localEncounterSpecies` does.
+        for category in ["U", "R", "E"] where candidates(category).isEmpty { points["C", default: 0] += points[category] ?? 0 }
+        for category in ["C", "U", "R", "E"] {
+            let group = candidates(category)
+            let total = Double(group.reduce(0) { $0 + $1.weight })
+            for entry in group {
+                let entryShare = (points[category] ?? 0) * Double(entry.weight) / total / Double(window.count)
+                for drawn in window {
+                    let level = max(entry.minimumLevel, drawn)
+                    guard category == "C" || category == "U" else { add(entry.dexNumber, entryShare, evolved: false); continue }
+                    for (outcome, share) in LocalWildEvolution.distribution(entry.dexNumber, level: level, badges: tier, acceptance: acceptance) {
+                        guard case .species(let dex) = outcome else {
+                            let others = group.filter { $0.dexNumber != entry.dexNumber }
+                            let othersTotal = Double(others.reduce(0) { $0 + $1.weight })
+                            for other in others {
+                                let otherShare = entryShare * share * Double(other.weight) / othersTotal
+                                let otherLevel = max(other.minimumLevel, level)
+                                for (redrawn, part) in LocalWildEvolution.distribution(other.dexNumber, level: otherLevel, badges: tier, acceptance: acceptance) {
+                                    guard case .species(let final) = redrawn else { add(other.dexNumber, otherShare * part, evolved: false); continue }
+                                    add(final, otherShare * part, evolved: final != other.dexNumber)
+                                }
+                            }
+                            continue
+                        }
+                        add(dex, entryShare * share, evolved: dex != entry.dexNumber)
+                    }
+                }
+            }
+        }
+        return shares
+    }
+
+    /// The share of each extra-rare form's evolutions kept so that it is no more common than the rarest common species.
+    /// That species' share does not grow when fewer evolutions are kept, so one pass with every evolution kept is enough.
+    func localExtraRareAcceptance() -> [Int: Double] {
+        let open = localWildShares(acceptance: [:])
+        guard let ceiling = open.all.filter({ LocalWildEvolution.category(of: $0.key) == "C" }).values.min() else { return [:] }
+        return Dictionary(uniqueKeysWithValues: open.evolvedExtraRare.map { dex, evolved in
+            let drawn = (open.all[dex] ?? 0) - evolved
+            return (dex, min(1, max(0, (ceiling - drawn) / evolved)))
+        })
+    }
+}
