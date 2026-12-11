@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.3.11",
+    "date": "2026-12-12",
+    "notes": {
+      "ko": "레벨이 높은 야생 포켓몬은 진화한 모습으로도 나와요. 펫 창이 전보다 CPU를 덜 써요.",
+      "en": "Higher-level wild Pokémon can now appear in their evolved forms. The pet window now uses less CPU."
+    }
+  },
+  {
     "version": "0.3.10",
     "date": "2026-12-09",
     "notes": {

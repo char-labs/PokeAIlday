@@ -1,18 +1,18 @@
 {
-  "version": "0.3.10",
-  "build": 47,
+  "version": "0.3.11",
+  "build": 48,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "관장 배틀을 포기하면 포켓몬이 회복되지 않아요. 비주기의 포켓몬이 더 다양한 타입의 기술을 써요. 업데이트해도 지금까지의 모험은 그대로 이어져요.",
-    "en": "Forfeiting a gym battle no longer heals your Pokémon. Giovanni's Pokémon now use moves of more types. Updating keeps your adventure as it is."
+    "ko": "레벨이 높은 야생 포켓몬은 진화한 모습으로도 나와요. 펫 창이 전보다 CPU를 덜 써요. 업데이트해도 지금까지의 모험은 그대로 이어져요.",
+    "en": "Higher-level wild Pokémon can now appear in their evolved forms. The pet window now uses less CPU. Updating keeps your adventure as it is."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.10/pokeAIlday.dmg",
-    "bytes": 32287008,
-    "sha256": "591d41f79f74fbaff484b98e7601e046f24d63c08854962fa419adae798e239f",
-    "edSignature": "B5HH9rnCGMnGJ7tczIkbQyvpQYjSZsKWpmS3oHPgrBVbbu97/XroBB7CNOQ6tezJ8rebtvvTSJsbHbThRCpVBg=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.11/pokeAIlday.dmg",
+    "bytes": 32344578,
+    "sha256": "badf27807318f0acc81aad686414fe18570ec410dd07a98c3e9718fd5c34fa6e",
+    "edSignature": "46X/R8l9GOFH+qu6TuGMlHlopZM7nmxYOLQihHe0d1v4jNH6/GqeRwcolbntRtWgGhYE/tOf4BtefbFz4G7AAg=="
   }
 }
