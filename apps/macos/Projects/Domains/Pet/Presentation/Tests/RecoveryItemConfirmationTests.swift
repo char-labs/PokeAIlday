@@ -57,6 +57,26 @@ struct RecoveryItemConfirmationTests {
         try png.write(to: directory.appendingPathComponent("recovery-item-confirmation.png"))
     }
 
+    /// Report 2026-12-12 (macOS 14): with a Revive the cursor stayed on the healthy lead, whose card is dimmed with it,
+    /// so no target looked selected. It moves to the first Pokémon the item can be used on.
+    @Test func cursorStartsOnAPokemonTheItemCanBeUsedOn() throws {
+        var party = [try HGSSBattleFixture.pokemon("Ivysaur", level: 29, moves: ["Vine Whip"]),
+                     try HGSSBattleFixture.pokemon("Gyarados", level: 33, moves: ["Bite"])]
+        party[1].hp = 0
+        let store = try FakeRecoveryStore(party: party, item: .revive)
+        var selected: UUID? = party[0].id
+        let binding = Binding(get: { selected }, set: { selected = $0 })
+        let host = NSHostingView(rootView: RecoveryItemPanel(store: store, item: .revive, selectedPokemonID: binding,
+            sprite: { _ in Color.clear }, onBack: {}, onUse: { _, _ in }))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        #expect(selected == party[1].id)
+    }
+
     /// Report 2026-11-24: after a Paralyze Heal the party screen asked "Use on which Pokémon?" again with none left.
     @Test func fieldStatusCureShowsTheResultThenReturnsToTheBag() throws {
         var party = [try HGSSBattleFixture.pokemon("Gyarados", level: 33, moves: ["Bite"])]

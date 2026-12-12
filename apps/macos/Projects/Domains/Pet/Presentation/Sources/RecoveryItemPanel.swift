@@ -60,6 +60,11 @@ struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
         .task(id: item.rawValue) {
             displayed = store.game.pokemon
             await store.loadRecoveryOptions(for: item)
+            // An unusable card is dimmed together with its cursor, so start on one the item can be used on.
+            if pending == nil, !(selectedPokemonID.map(canChoose) ?? false),
+               let first = displayed.first(where: { canChoose($0.id) }) {
+                selectedPokemonID = first.id
+            }
         }
         .onChange(of: store.game.pokemon) { _, _ in revision = UUID() }
         .task(id: revision) { await updateDisplay() }
