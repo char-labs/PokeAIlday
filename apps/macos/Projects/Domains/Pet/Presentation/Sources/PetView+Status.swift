@@ -123,6 +123,7 @@ extension PetView {
                 }
                 // The bag and shop leave through their own 돌아가기 button.
             } else {
+            ScrollViewReader { list in
             ScrollView {
                 Group {
                     if let item = selectedRecoveryItem {
@@ -151,6 +152,9 @@ extension PetView {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            // The settings below the panel's edge come into view with the arrow-key cursor.
+            .onChange(of: settingsCursor) { if let row = focusedSettingsRow { list.scrollTo(row.line) } }
             }
             }
             if selectedRecoveryItem == nil && !usesItemCanvas && !usesSummaryCanvas && !usesBattleSurface && !usesStarterCanvas && !usesTrainerCanvas && !usesStorageCanvas && !usesLoungeCanvas {

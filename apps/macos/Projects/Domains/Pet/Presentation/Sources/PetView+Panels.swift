@@ -167,14 +167,15 @@ extension PetView {
         return true
     }
 
-    private var focusedSettingsRow: LocalSettingsRow? {
+    var focusedSettingsRow: LocalSettingsRow? {
         LocalSettingsRow.all.indices.contains(settingsCursor) ? LocalSettingsRow.all[settingsCursor] : nil
     }
 
     @ViewBuilder var accountContent: some View {
         if store.online == nil {
             VStack(alignment: .leading, spacing: 16) {
-                Text(L10n.t("이 Mac의 모험")).font(HGSS.font(18, bold: true))
+                // 알림 설정 scrolls to the title, so going back up shows the top of the list.
+                Text(L10n.t("이 Mac의 모험")).font(HGSS.font(18, bold: true)).id(LocalSettingsRow.notifications.line)
                 Text(L10n.t("모험은 이 Mac에 자동으로 저장됩니다.")).font(HGSS.font(14))
                 // Manual backup UI is reserved for a later release.
                 // Button("백업 내보내기") { store.exportLocalSave() }
@@ -183,10 +184,12 @@ extension PetView {
                 Button(L10n.t("알림 설정")) { settingsCursor = 0; store.openNotificationSettings() }
                     .buttonStyle(HGSSButtonStyle(selected: focusedSettingsRow == .notifications))
                 if let message = store.accountMessage { Text(message).font(HGSS.font(14)) }
-                LanguageSettingRow(focused: focusedSettingsRow?.language)
+                LanguageSettingRow(focused: focusedSettingsRow?.language).id(LocalSettingsRow.language(.system).line)
                 EncounterThemeSettingRow(focused: focusedSettingsRow?.encounterTheme, onSelect: selectEncounterTheme)
-                LoungeSettingRow(focused: focusedSettingsRow?.lounge, onSelect: selectLounge)
+                    .id(LocalSettingsRow.encounterTheme(.classic).line)
+                LoungeSettingRow(focused: focusedSettingsRow?.lounge, onSelect: selectLounge).id(LocalSettingsRow.lounge(true).line)
                 AppUpdateSettingsRow(isFocused: focusedSettingsRow == .update) { onCheckUpdates(true) }
+                    .id(LocalSettingsRow.update.line)
             }
         } else {
         // GitHub, account deletion, device sessions and PvP stay hidden in local v0.1.0.

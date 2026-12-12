@@ -610,6 +610,64 @@ struct GymBattlePresentationTests {
         #expect(PopoverDestination.menuOrder.firstIndex(of: .account) == 6)
     }
 
+    /// Report 2026-12-13: the arrows walked the settings cursor below the panel's edge (끄기, 업데이트 확인) and the list
+    /// stayed put, so the cursor vanished. The list follows the cursor.
+    @Test func settingsListFollowsTheCursorBelowTheEdge() async throws {
+        let bundle = try resources()
+        let store = try FakeRecoveryStore(party: [GamePokemon(species: "Squirtle", level: 6)], item: .potion)
+        store.game.setTrainer(name: "Gold", appearance: .male)
+        let app = NSApplication.shared, existing = Set(app.windows.map(\.windowNumber))
+        let host = NSHostingView(rootView: PetView(tokenUsageStore: store).environment(\.hgssAssetBundle, bundle))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.close() }
+        func settle(_ seconds: TimeInterval = 0.3) async throws {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .seconds(seconds))
+        }
+        try await settle()
+        for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 60, y: 60), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        }
+        try await settle(1)
+        let panel = try #require(app.windows.first { $0 is NSPanel && $0.isVisible && !existing.contains($0.windowNumber) })
+        defer { panel.close() }
+        func press(_ code: UInt16, command: String? = nil) async throws {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command == nil ? [] : .command,
+                timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: command ?? "",
+                charactersIgnoringModifiers: command ?? "", isARepeat: false, keyCode: code))
+            #expect(GameKeyboardRouter.shared.route(event, in: panel))
+            try await settle()
+        }
+        let numberKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
+        let settings = try #require(PopoverDestination.menuOrder.firstIndex(of: .account))
+        try await press(numberKeys[settings], command: "\(settings + 1)")
+        func scrollViews(_ view: NSView) -> [NSScrollView] {
+            (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap(scrollViews)
+        }
+        let content = try #require(panel.contentView)
+        let list = try #require(scrollViews(content).first {
+            ($0.documentView?.frame.height ?? 0) > $0.contentView.bounds.height
+        })
+        let top = list.contentView.bounds
+        // Down to 업데이트 확인, the last control.
+        for _ in 1..<LocalSettingsRow.all.count { try await press(125) }
+        // The list scrolls with an animation; a busy run needs longer than one settle for it to end.
+        func scrolled(_ done: (CGFloat) -> Bool) async throws -> CGFloat {
+            for _ in 0..<20 where !done(list.contentView.bounds.minY) { try await settle(0.1) }
+            return list.contentView.bounds.minY
+        }
+        let bottom = try await scrolled { $0 != top.minY }
+        #expect(bottom != top.minY, "the list did not move from \(top.minY)")
+        // Back up to 알림 설정 brings the top back.
+        for _ in 1..<LocalSettingsRow.all.count { try await press(126) }
+        let back = try await scrolled { abs($0 - top.minY) < 1 }
+        #expect(abs(back - top.minY) < 1, "the list stopped at \(back), not \(top.minY)")
+    }
+
     /// Spec 2026-12-11-lounge-usage-analytics: choosing 라운지 on the menu records one visit.
     @Test func openingTheLoungeFromTheMenuRecordsOneVisit() async throws {
         let saved = UserDefaults.standard.object(forKey: LoungeSetting.storageKey)

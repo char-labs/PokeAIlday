@@ -24,6 +24,17 @@ enum LocalSettingsRow: Equatable {
         return nil
     }
 
+    /// The settings line holding this control, the target the list scrolls to as the cursor moves.
+    var line: String {
+        switch self {
+        case .notifications: "notifications"
+        case .language: "language"
+        case .encounterTheme: "encounterTheme"
+        case .lounge: "lounge"
+        case .update: "update"
+        }
+    }
+
     static var all: [LocalSettingsRow] { [.notifications] + LanguagePreference.all.map(Self.language)
         + EncounterWaitingTheme.allCases.map(Self.encounterTheme) + [.lounge(true), .lounge(false), .update] }
 }
