@@ -494,7 +494,8 @@ extension TrainerGame {
                 return
             }
             if !gym.remainingOpponents.isEmpty {
-                sendOutLocalOpponent(at: 0, in: &current, now: now, onStep: onStep)
+                sendOutLocalOpponent(at: LocalCombat.opponentReplacementIndex(in: current, facing: active) ?? 0,
+                                     in: &current, now: now, onStep: onStep)
             } else {
                 // BattleWin: announce the win, slide the defeated trainer in, then keep them through the payout.
                 func presentVictory(_ text: String, entersOn entryPage: Int) {

@@ -1101,13 +1101,23 @@ extension LocalCombat {
         battle.opponentStrategy = .init(style: style, randomState: random.state)
     }
 
+    /// Spec 2026-12-12-trainer-replacement-after-faint: after a faint, the reserve facing the player's Pokémon best,
+    /// with the weakness weighed first as the voluntary switch does (original Gen 4 `BattleAI_PostKOSwitchIn` looks at
+    /// super-effective moves only). Nil keeps party order: nearby battles, a fainted player, or every reserve fainting on entry.
+    static func opponentReplacementIndex(in battle: BattleState, facing player: GamePokemon) -> Int? {
+        guard battle.link == nil, battle.opponentPolicy == "local-adaptive-v1", player.hp > 0 else { return nil }
+        return reserveMatchups(in: battle, facing: player).candidates.max {
+            ($0.risk, $0.offense, $0.health, -$0.index) < ($1.risk, $1.offense, $1.health, -$1.index)
+        }?.index
+    }
+
     static func opponentSwitchIndex(in battle: inout BattleState, facing player: GamePokemon) -> Int? {
         if battle.link != nil {
             // Nearby battle: the accepter's received switch, never the AI.
             guard case let .switchTo(id)? = battle.linkOpponentChoice else { return nil }
             return battle.gym?.remainingOpponents.firstIndex { $0.id == id && $0.hp > 0 }
         }
-        guard battle.opponentPolicy == "local-adaptive-v1", let gym = battle.gym,
+        guard battle.opponentPolicy == "local-adaptive-v1", battle.gym != nil,
               let strategy = battle.opponentStrategy else { return nil }
         if let cooldown = strategy.switchCooldown, cooldown > 0 {
             battle.opponentStrategy?.switchCooldown = cooldown - 1
@@ -1120,6 +1130,22 @@ extension LocalCombat {
         guard !["ingrain", "trap", "mean-look"].contains(where: { own[$0] != nil }),
               !LocalAbilityLifecycle.trapped(active, by: attacker),
               LocalBattleMoveAvailability.forcedAction(pokemon: active, conditions: own) == nil else { return nil }
+        let matchups = reserveMatchups(in: battle, facing: player)
+        guard matchups.activeRisk > 1 else { return nil }
+        return matchups.candidates.filter { -$0.risk < matchups.activeRisk && $0.offense > 0 }.max {
+            ($0.risk, $0.offense, $0.health, -$0.index) < ($1.risk, $1.offense, $1.health, -$1.index)
+        }?.index
+    }
+
+    /// The player's strongest type matchup against the active opponent, and each reserve that survives entering:
+    /// risk is that matchup negated (higher is safer), offense its own strongest matchup against the player.
+    private static func reserveMatchups(in battle: BattleState, facing player: GamePokemon)
+        -> (activeRisk: Double, candidates: [(index: Int, risk: Double, offense: Double, health: Double)]) {
+        guard let gym = battle.gym else { return (0, []) }
+        let own = battle.opponentConditions ?? [:], other = battle.playerConditions ?? [:]
+        var active = battle.wild, attacker = player
+        active.ability = LocalAbilityEffects.copiedAbility(active, conditions: own)
+        attacker.ability = LocalAbilityEffects.copiedAbility(attacker, conditions: other)
 
         func attackTypes(_ user: GamePokemon, against target: GamePokemon, own: [String: Int], other: [String: Int]) -> [String] {
             user.moves.compactMap { move in
@@ -1139,7 +1165,6 @@ extension LocalCombat {
             }.max() ?? 0
         }
         let activeRisk = strongestMatchup(threats, from: attacker, to: active, own: other, other: own)
-        guard activeRisk > 1 else { return nil }
 
         let benchConditions = LocalMoveEffects.afterSwitch(own)
         let candidates = gym.remainingOpponents.enumerated().compactMap { index, reserve -> (index: Int, risk: Double, offense: Double, health: Double)? in
@@ -1149,15 +1174,11 @@ extension LocalCombat {
             guard pet.hp > 0 else { return nil }
             pet.ability = LocalAbilityEffects.copiedAbility(pet, conditions: conditions)
             let incoming = strongestMatchup(threats, from: attacker, to: pet, own: other, other: conditions)
-            guard incoming < activeRisk else { return nil }
             let moves = attackTypes(pet, against: attacker, own: conditions, other: other)
             let outgoing = strongestMatchup(moves, from: pet, to: attacker, own: conditions, other: other)
-            guard outgoing > 0 else { return nil }
             return (index, -incoming, outgoing, Double(pet.hp) / Double(max(1, pet.maxHP)))
         }
-        return candidates.max {
-            ($0.risk, $0.offense, $0.health, -$0.index) < ($1.risk, $1.offense, $1.health, -$1.index)
-        }?.index
+        return (activeRisk, candidates)
     }
 
     private static func chooseOpponentSlot(in battle: inout BattleState, actor: GamePokemon, target: GamePokemon, slots: [Int],
