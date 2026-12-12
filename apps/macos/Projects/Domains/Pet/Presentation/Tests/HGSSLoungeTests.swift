@@ -773,6 +773,21 @@ struct HGSSLoungeTests {
         #expect(renderer.tile(at: CGPoint(x: 128, y: 105), walker: walker) == LoungeTile(x: 10, z: 9))
     }
 
+    /// Report 2026-12-13: a click on the TV talked to the boy standing before it, as his card took his whole 32×32 cell
+    /// and covered most of the screen. A card takes the clicks on its drawn pixels only.
+    @Test func aClickOnTheTVBehindTheWatcherReachesTheTV() throws {
+        let renderer = try #require(HGSSLoungeRenderer(bundle: bundle))
+        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 4, z: 6), facing: .up))
+        walker.guides = LoungeWanderer.residents
+        let tv: Set<LoungeTile> = [.init(x: 2, z: 3), .init(x: 3, z: 3)]
+        // The middle of the TV's screen, above the boy's head (x 94…114, y 45…57 of this frame).
+        for point in [CGPoint(x: 104, y: 49), CGPoint(x: 98, y: 50)] {
+            #expect(renderer.tile(at: point, walker: walker).map(tv.contains) == true, "\(point)")
+        }
+        // His drawn head still talks to him.
+        #expect(renderer.tile(at: CGPoint(x: 94, y: 61), walker: walker) == LoungeTile(x: 2, z: 4))
+    }
+
     /// The original draws every field sprite 6 units south of its tile centre (ov5_021EDEB4 in Platinum, the same
     /// add after ov01_021F93AC in HGSS), while the camera keeps following the tile centre. Under the type 4 camera
     /// that puts the feet 6·sin 49.9° ≈ 4.6 px below the screen centre, and the nurse's feet below the counter's

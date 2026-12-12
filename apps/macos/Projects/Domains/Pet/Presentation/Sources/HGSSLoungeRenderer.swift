@@ -12,6 +12,8 @@ final class HGSSLoungeRenderer {
     private let cameraNode = SCNNode()
     private var scenes: [LoungeFloor: SCNScene] = [:]
     private var images: [String: NSImage] = [:]
+    /// Actor sheets read for clicks, by name.
+    private var pixels: [String: NSBitmapImageRep] = [:]
     private let player = SCNNode()
     private lazy var exitArrow = makeExitArrow()
     /// One kage quad shared by every field object's shadow, so the time of day changes them all at once.
@@ -168,14 +170,18 @@ final class HGSSLoungeRenderer {
         func screen(_ x: Float, _ z: Float, _ y: Float) -> (point: CGPoint, scale: CGFloat) {
             camera.project(SIMD3(x * 16, y, z * 16), target: target, screen: Self.screen)
         }
-        // A card covers its 32×32 sprite above the feet, scaled by its depth in perspective.
+        // A card stands its 32×32 sprite above the feet, scaled by its depth in perspective, and takes the clicks on the
+        // pixels it draws: the empty rest of the cell would cover what stands behind it (the TV behind its watcher).
         let cards = LoungeSpot.all.filter { $0.floor == walker.place.floor && $0.sheet != nil }
-            .map { (tile: $0.target, x: Float($0.target.x), z: Float($0.target.z)) }
-            + walker.guides.filter { $0.floor == walker.place.floor }.map { (tile: $0.tile, x: $0.position.x, z: $0.position.z) }
+            .map { (tile: $0.target, x: Float($0.target.x), z: Float($0.target.z), sheet: $0.sheet ?? "", row: $0.staffFacing.rawValue, column: 0) }
+            + walker.guides.filter { $0.floor == walker.place.floor }
+            .map { (tile: $0.tile, x: $0.position.x, z: $0.position.z, sheet: $0.sheet, row: $0.facing.rawValue, column: $0.frameColumn) }
         for card in cards {
             let (feet, scale) = screen(card.x + 0.5, card.z + 0.5 + Self.spriteSouth, layout.height(walker.place.floor, card.tile))
             let side = 32 * scale
-            if CGRect(x: feet.x - side / 2, y: feet.y - side, width: side, height: side).contains(point) { return card.tile }
+            let x = Int(((point.x - (feet.x - side / 2)) / scale).rounded(.down))
+            let y = Int(((point.y - (feet.y - side)) / scale).rounded(.down))
+            if draws(card.sheet, row: card.row, column: card.column, x: x, y: y) { return card.tile }
         }
         var best: LoungeTile?
         for z in rows.indices.reversed() {
@@ -334,6 +340,17 @@ final class HGSSLoungeRenderer {
         material.shaderModifiers = [.fragment: "if (_output.color.a < 0.5) { discard_fragment(); }"]
         plane.firstMaterial = material
         return plane
+    }
+
+    /// Whether one 32×32 cell of a 4-column actor sheet draws a pixel at (x, y), counted from the cell's top left.
+    private func draws(_ sheet: String, row: Int, column: Int, x: Int, y: Int) -> Bool {
+        guard (0..<32).contains(x), (0..<32).contains(y) else { return false }
+        if pixels[sheet] == nil, let data = HGSSLoungeArtwork.image(sheet, bundle: bundle)?.tiffRepresentation {
+            pixels[sheet] = NSBitmapImageRep(data: data)
+        }
+        guard let bitmap = pixels[sheet] else { return false }
+        let k = max(1, bitmap.pixelsWide / 128)
+        return (bitmap.colorAt(x: (column * 32 + x) * k, y: (row * 32 + y) * k)?.alphaComponent ?? 0) > 0
     }
 
     /// Points a card at one 32×32 cell of a 4-column actor sheet, standing on its bottom edge.
