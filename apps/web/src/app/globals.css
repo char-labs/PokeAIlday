@@ -610,6 +610,59 @@ tbody th {
     transform: translateY(3px);
   }
 }
+/* The app's right-click pet menu, opened from the field so visitors learn it exists. */
+.pet-menu-hint {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+  padding: 4px 8px;
+  border: 2px solid var(--ink);
+  background: var(--gold);
+  font-size: 12px;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.pet-menu-hint:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+.pet-menu {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: grid;
+  min-width: 150px;
+  padding: 4px 0;
+  border: 2px solid var(--ink);
+  background: var(--panel);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.pet-menu button {
+  position: relative;
+  padding: 3px 12px 3px 26px;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+}
+.pet-menu button:hover,
+.pet-menu button:focus-visible {
+  outline: 0;
+  background: var(--accent);
+  color: var(--panel);
+}
+.pet-menu [aria-checked="true"]::before {
+  content: "✓";
+  position: absolute;
+  left: 10px;
+}
+.pet-menu .pet-menu-divided {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+  padding-top: 7px;
+}
 .ds-hinge {
   height: 14px;
   margin: 10px 0;

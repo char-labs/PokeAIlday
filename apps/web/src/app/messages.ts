@@ -128,6 +128,18 @@ const ko = {
     pickerLabel: "미리 볼 포켓몬 선택",
     buttonLabel: "{name} 미리보기",
     caption: "포켓몬을 골라보는 웹 미리보기예요. 실제 앱 화면은 아니에요.",
+    menu: {
+      hint: "펫을 우클릭해 보세요",
+      label: "펫 메뉴",
+      items: [
+        { label: "펫 고정", checked: true, text: "앱에서 펫은 처음에 그 자리에 고정돼 있어요. 고정을 풀면 화면 바닥으로 내려와 AI가 일할 때 돌아다녀요." },
+        { label: "미니 펫", checked: false, text: "펫을 작은 파티 아이콘으로 바꿔요. 다시 누르면 원래 크기로 돌아와요." },
+        { label: "이름 표시", checked: true, text: "펫 발밑에 포켓몬 이름을 보여 주거나 숨겨요." },
+        { label: "경험치 표시", checked: true, text: "펫 발밑의 경험치 바를 보여 주거나 숨겨요. AI 작업으로 경험치가 오르면 바가 차올라요." },
+        { label: "크게 (⌘+)", text: "펫을 크게 키워요. 게임 창이 열려 있을 때는 ⌘+로도 돼요." },
+        { label: "작게 (⌘−)", text: "펫을 작게 줄여요. 게임 창이 열려 있을 때는 ⌘−로도 돼요." },
+      ] as { label: string; checked?: boolean; text: string }[],
+    },
     party: [
       {
         id: "001",
@@ -298,6 +310,18 @@ const en: SiteCopy = {
     pickerLabel: "Choose a Pokémon to preview",
     buttonLabel: "Preview {name}",
     caption: "An interactive web preview, not an actual app screen.",
+    menu: {
+      hint: "Right-click your pet",
+      label: "Pet menu",
+      items: [
+        { label: "Keep Pet in Place", checked: true, text: "In the app your pet starts out in place. Turn this off and it drops to the bottom of the screen and walks around while your AI works." },
+        { label: "Mini Pet", checked: false, text: "Shows your pet as a small party icon. Choose it again to return to full size." },
+        { label: "Show Name", checked: true, text: "Shows or hides the Pokémon's name under your pet." },
+        { label: "Show EXP", checked: true, text: "Shows or hides the EXP bar under your pet. It fills up as your AI work earns EXP." },
+        { label: "Larger (⌘+)", text: "Makes your pet bigger. While the game panel is open, ⌘+ works too." },
+        { label: "Smaller (⌘−)", text: "Makes your pet smaller. While the game panel is open, ⌘− works too." },
+      ],
+    },
     party: [
       {
         id: "001",
