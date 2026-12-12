@@ -3,14 +3,9 @@ import LanguageSwitcher from "./language-switcher";
 import DownloadLink, { OpenInstalledApp, WebPageVisit } from "./download-link";
 import PartyPreview from "./party-preview";
 import ThemeSwitch from "./theme-switch";
-import {
-  DmgScene,
-  ExpScene,
-  InstallScene,
-  LevelScene,
-  StarterScene,
-  WorkScene,
-} from "./scenes";
+import GuideSteps from "./guide-steps";
+import { ExpCutscene, LevelCutscene, WorkCutscene } from "./cutscenes";
+import PlayWhenVisible from "./play-when-visible";
 import UpdateNews from "./update-news";
 import SiteNotice from "./site-notice";
 import { siteUrl } from "./site";
@@ -247,20 +242,20 @@ export default function LandingPage({ locale }: { locale: Locale }) {
             </h2>
             <p>{copy.aboutBody}</p>
           </div>
-          <ol className="route">
+          <PlayWhenVisible className="route">
             <li>
-              <WorkScene />
+              <div className="scene"><WorkCutscene /></div>
               <span>{copy.routeWork}</span>
             </li>
             <li>
-              <ExpScene />
+              <div className="scene"><ExpCutscene /></div>
               <span>{copy.routeXP}</span>
             </li>
             <li>
-              <LevelScene />
+              <div className="scene"><LevelCutscene /></div>
               <span>{copy.routeLevel}</span>
             </li>
-          </ol>
+          </PlayWhenVisible>
           <div className="editorial">
             <article>
               <h3>
@@ -349,52 +344,37 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               <br />
               {downloadUrl ? copy.downloadAvailableNote : copy.guideRelease}
             </p>
-            {downloadUrl ? (
-              <DownloadLink
-                className="text-link"
-                href={downloadUrl}
-                locale={locale}
-                placement="guide"
-              >
-                {copy.downloadDmg}
-              </DownloadLink>
-            ) : (
-              <a className="text-link" href="#download">
-                {copy.releaseLink}
-              </a>
-            )}
           </div>
-          <ol>
-            <li>
-              <DmgScene />
-              <span>01</span>
-              <div>
-                <h3>{copy.getDMG}</h3>
-                <p>
-                  {downloadUrl ? copy.downloadAvailableNote : copy.getDMGBody}
-                </p>
-              </div>
-            </li>
-            <li>
-              <InstallScene />
-              <span>02</span>
-              <div>
-                <h3>{copy.moveApp}</h3>
-                <p>{copy.moveAppBody}</p>
-              </div>
-            </li>
-            <li>
-              <StarterScene />
-              <span>03</span>
-              <div>
-                <h3>{copy.openApp}</h3>
-                <p>{copy.openAppBody}</p>
-                {downloadUrl && (
+          <GuideSteps
+            steps={[
+              {
+                title: copy.getDMG,
+                body: downloadUrl ? undefined : copy.getDMGBody,
+                action: downloadUrl ? (
+                  <DownloadLink
+                    className="button compact"
+                    href={downloadUrl}
+                    locale={locale}
+                    placement="guide"
+                  >
+                    {copy.downloadDmg}
+                  </DownloadLink>
+                ) : (
+                  <a className="text-link" href="#download">
+                    {copy.releaseLink}
+                  </a>
+                ),
+              },
+              { title: copy.moveApp, body: copy.moveAppBody },
+              {
+                title: copy.openApp,
+                body: copy.openAppBody,
+                action: downloadUrl ? (
                   <OpenInstalledApp>{copy.openInstalledApp}</OpenInstalledApp>
-                )}
-              </div>
-            </li>
-          </ol>
+                ) : undefined,
+              },
+            ]}
+          />
         </section>
 
         <div className="wrap news-faq">
