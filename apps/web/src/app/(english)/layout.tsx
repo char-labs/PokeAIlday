@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { preload } from "react-dom";
 import { messages } from "../messages";
 import { shareImageAlt, shareImageSize } from "../share-image";
 import { noticeBootScript, siteUrl, themeBootScript } from "../site";
@@ -42,6 +43,10 @@ export const metadata: Metadata = {
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // Fetch the pixel font with the HTML so text does not repaint from a fallback font.
+  for (const href of ["/fonts/Galmuri11.woff2", "/fonts/Galmuri11-Bold.woff2"]) {
+    preload(href, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+  }
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
