@@ -28,8 +28,7 @@ struct HGSSFieldWindowFrame: View {
         guard let url = bundle.url(forResource: "field-window", withExtension: "png", subdirectory: "HGSSFieldWindowArtwork")
                 ?? bundle.url(forResource: "field-window", withExtension: "png"),
               let image = NSImage(contentsOf: url) else { return nil }
-        image.size = NSSize(width: HGSS.ds(image.size.width), height: HGSS.ds(image.size.height))
-        return image
+        return HGSS.dsPixelArt(image)
     }
 }
 

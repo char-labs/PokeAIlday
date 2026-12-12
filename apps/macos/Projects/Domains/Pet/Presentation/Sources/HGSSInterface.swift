@@ -4,6 +4,22 @@ import SwiftUI
 enum HGSS {
     /// One DS logical pixel occupies two macOS points, independent of Retina backing scale.
     static func ds(_ pixels: CGFloat) -> CGFloat { pixels * 2 }
+    /// DS-pixel art enlarged to `ds` size with nearest-neighbour pixels, one point per pixel. Nine-slice art needs this:
+    /// macOS 14 measured `resizable(capInsets:)` against the 1× bitmap when only `NSImage.size` was doubled,
+    /// so frames and buttons drew with half-width edges.
+    static func dsPixelArt(_ image: NSImage) -> NSImage? {
+        guard let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let width = Int(ds(CGFloat(source.width))), height = Int(ds(CGFloat(source.height)))
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .none
+        context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let enlarged = context.makeImage() else { return nil }
+        let result = NSImage(size: NSSize(width: width, height: height))
+        result.addRepresentation(NSBitmapImageRep(cgImage: enlarged))
+        return result
+    }
     enum Radius {
         static let control: CGFloat = ds(2)
         static let panel: CGFloat = ds(2)

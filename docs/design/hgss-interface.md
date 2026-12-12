@@ -66,6 +66,7 @@ Screens keep the original fixed DS coordinates, so longer translations, nickname
 
 - One- or two-line labels use `hgssFit(lines:minimumScale:)`: wrap to the line limit, then shrink to `HGSS.Fit.gentle` (0.8), `.standard` (0.7, default) or `.tight` (0.6). Do not add raw `lineLimit`/`minimumScaleFactor` pairs. The battle HUD name keeps its own 0.4 floor for 10-character nicknames.
 - Labels on the `pc-button` nine-slice keep `HGSS.Metrics.buttonLabelInset` (8pt, the border width) on each side, so they shrink inside the border rather than over it.
+- Nine-slice art (`pc-button`, the field window frame) is enlarged with `HGSS.dsPixelArt`, a real 2× nearest-neighbour bitmap with one point per pixel, before `resizable(capInsets:)`. Setting only `NSImage.size` on the 1× bitmap drew half-width borders on macOS 14 (summary 회복·대표로, 2026-12-12); `NineSliceArtworkTests` checks the art, and the summary buttons were confirmed in a macOS 14.8.7 VM.
 - Paragraph lists in a fixed panel (for example the what's-new notice) use `HGSSFittingText`: 16pt, then 14pt, then 12pt with tighter spacing, and only then a scroll view. Titles and buttons stay in place.
 - When a list is shown below a prompt, keep the prompt to one line so the rows and buttons do not move.
 - Check with `make macos-audit-en`: it renders every audited screen in English (usually the longest copy) to `docs/generated/hgss-audit-en/` for comparison with the Korean captures in `docs/generated/hgss-audit/`. Tests that pin Korean text fail in this run; only the images matter.

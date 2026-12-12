@@ -471,8 +471,7 @@ struct PartyPokemonSummaryView: View {
     }
 
     @ViewBuilder private func nineSlice(_ name: String, inset: CGFloat) -> some View {
-        if let image = Self.image(name, bundle: bundle)?.copy() as? NSImage {
-            let _ = image.size = NSSize(width: image.size.width * 2, height: image.size.height * 2)
+        if let image = Self.image(name, bundle: bundle).flatMap(HGSS.dsPixelArt) {
             Image(nsImage: image)
                 .resizable(capInsets: EdgeInsets(top: inset * 2, leading: inset * 2, bottom: inset * 2, trailing: inset * 2))
                 .interpolation(.none)
