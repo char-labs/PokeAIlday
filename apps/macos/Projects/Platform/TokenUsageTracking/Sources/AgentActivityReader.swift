@@ -630,8 +630,9 @@ final class AgentActivityReader {
         // delegated work: they dance and earn like the prompt that delegated them.
         let delegated = row["isSidechain"] as? Bool == true
             || (row["origin"] as? [String: Any])?["handback"] as? Bool == true
-        // `/loop` and scheduled wake-ups start a turn with a meta, system-sourced prompt: work like a notification.
-        let scheduled = row["turnOrigin"] as? String == "scheduled"
+        // `/loop`, scheduled wake-ups and a message from another session start a turn with a meta, system-sourced
+        // prompt: work like a notification.
+        let scheduled = ["scheduled", "peer"].contains(row["turnOrigin"] as? String ?? "")
         if kind == "user", row["isMeta"] as? Bool != true || delegated || scheduled,
            row["toolUseResult"] == nil, row["sourceToolAssistantUUID"] == nil,
            let promptID = row["promptId"] as? String, !promptID.isEmpty {

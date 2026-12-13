@@ -100,7 +100,8 @@ struct AgentActivitySubagentTests {
         #expect(working.confirmedTokens == 50)
     }
 
-    @Test func aPeerMessageThatIsNotAHandBackStaysIgnored() throws {
+    /// A message from another session is work too (2026-12-13 decision; until then only hand-backs counted).
+    @Test func aPeerMessageThatIsNotAHandBackIsWork() throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         try write(row(#""type":"user","promptId":"p1","turnOrigin":"sdk","promptSource":"sdk""#, at: 1)
@@ -110,6 +111,6 @@ struct AgentActivitySubagentTests {
             to: root.appending(path: "session.jsonl"), modifiedAt: 12)
         let reader = AgentActivityReader(provider: .claude, roots: [root], collectionStartedAt: start)
 
-        #expect(!reader.read(now: start.addingTimeInterval(20)).isActive)
+        #expect(reader.read(now: start.addingTimeInterval(20)).isActive)
     }
 }

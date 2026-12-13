@@ -97,9 +97,13 @@ struct AgentActivityClaudeBackgroundTests {
         #expect(!reader.read(now: start.addingTimeInterval(620)).isActive)
     }
 
-    /// `/loop` and scheduled wake-ups start a turn with a meta, system-sourced prompt (Claude Code 2.1.337 row),
-    /// after the user's own turn has ended.
-    @Test func aScheduledTurnDancesAndEarnsLikeAPrompt() throws {
+    /// `/loop`, scheduled wake-ups and a message from another session start a turn with a meta, system-sourced prompt
+    /// (Claude Code 2.1.337 rows), after the user's own turn has ended.
+    @Test(arguments: [
+        #""turnOrigin":"scheduled","promptSource":"system","message":{"role":"user","content":"남은 거 계속 진행"}"#,
+        #""turnOrigin":"peer","promptSource":"system","message":{"role":"user","content":"Another Claude session sent a message:\n<cross-session-message from=\"uds:/tmp/cc-socks/1.sock\">x</cross-session-message>"}"#,
+    ])
+    func aSystemStartedTurnDancesAndEarnsLikeAPrompt(prompt: String) throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let file = root.appending(path: "s.jsonl")
@@ -110,7 +114,7 @@ struct AgentActivityClaudeBackgroundTests {
         let before = reader.read(now: start.addingTimeInterval(5))
         #expect(!before.isActive)
 
-        try write(row(#""type":"user","isMeta":true,"promptId":"p3","turnOrigin":"scheduled","promptSource":"system","message":{"role":"user","content":"남은 거 계속 진행"}"#, at: 10)
+        try write(row(#""type":"user","isMeta":true,"promptId":"p3","# + prompt, at: 10)
             + row(#""type":"assistant","message":{"id":"m5","stop_reason":"tool_use","content":[{"type":"tool_use","id":"t5","name":"Bash"}],"usage":{"input_tokens":100,"output_tokens":200}}"#, at: 12),
             to: file, modifiedAt: 12)
         let working = reader.read(now: start.addingTimeInterval(15))
