@@ -943,9 +943,17 @@ private extension HGSSBattleScene {
         return HGSSMoveNightmareTracks.sample(taskID:79,at:(frame.originalFrame ?? 0) - task.frame,
             targetCenterDS:CGPoint(x:point.x / 2,y:point.y / 2 - CGFloat(height)))
     }
-    func raster<V: View>(_ view: V) -> NSImage? {
-        let renderer = ImageRenderer(content:view.environment(\.colorScheme,.light)); renderer.scale = 0.5
-        return renderer.cgImage.map { NSImage(cgImage:$0,size:CGSize(width:512,height:384)) }
+    /// DS-resolution (256×192) raster of a 512×384 view. AppKit's display cache, not ImageRenderer:
+    /// on macOS 14 ImageRenderer resampled NSImage pixels even at 1:1 and softened the background.
+    internal func raster<V: View>(_ view: V) -> NSImage? {
+        let host = NSHostingView(rootView:view.environment(\.colorScheme,.light))
+        host.frame = NSRect(x:0,y:0,width:512,height:384); host.layoutSubtreeIfNeeded()
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:256,pixelsHigh:192,bitsPerSample:8,samplesPerPixel:4,
+            hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0) else { return nil }
+        rep.size = NSSize(width:512,height:384)
+        host.cacheDisplay(in:host.bounds,to:rep)
+        let image = NSImage(size:NSSize(width:512,height:384)); image.addRepresentation(rep)
+        return image
     }
     func merge(_ layer: BG2Layer, over base: NSImage) -> NSImage? {
         HGSSSpritePlaneCompositor.render(base:base,commands:[.init(image:layer.image,

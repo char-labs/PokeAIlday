@@ -93,6 +93,33 @@ struct HGSSNativeRendererCanaryTests {
             .write(to: folder.appendingPathComponent("manifest.json"))
     }
 
+    /// Move layers composite over a DS-resolution raster of the background. On macOS 14 ImageRenderer
+    /// resampled NSImage pixels even at 1:1, softening the background of every move with sprite layers.
+    @Test func backgroundRasterKeepsEverySourcePixel() throws {
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        func pixels(_ image: CGImage) throws -> [UInt32] {
+            let context = try #require(CGContext(data: nil, width: 256, height: 192, bitsPerComponent: 8, bytesPerRow: 1024,
+                space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: 256, height: 192))
+            let data = try #require(context.data).bindMemory(to: UInt32.self, capacity: 256 * 192)
+            return (0..<(256 * 192)).map { data[$0] }
+        }
+        let noise = try #require(CGContext(data: nil, width: 256, height: 192, bitsPerComponent: 8, bytesPerRow: 1024,
+            space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let data = try #require(noise.data).bindMemory(to: UInt32.self, capacity: 256 * 192)
+        var seed: UInt32 = 7
+        for index in 0..<(256 * 192) { seed = seed &* 1664525 &+ 1013904223; data[index] = (seed >> 8) | 0xFF00_0000 }
+        let source = try #require(noise.makeImage())
+        let scene = HGSSBattleScene(frame: BattleAnimationFrame(player: GamePokemon(species: "Charizard", level: 42),
+            opponent: GamePokemon(species: "Venusaur", level: 100)), sprite: { _ in nil }, bundle: bundle)
+        let raster = try #require(scene.raster(Image(nsImage: NSImage(cgImage: source, size: NSSize(width: 256, height: 192)))
+            .resizable().interpolation(.none).frame(width: 512, height: 384)))
+        let output = try #require(raster.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        #expect(output.width == 256 && output.height == 192)
+        let mismatches = zip(try pixels(output), try pixels(source)).filter { $0 != $1 }.count
+        #expect(mismatches == 0)
+    }
+
     private func render(_ frame: BattleAnimationFrame) throws -> NSBitmapImageRep {
         let renderer = ImageRenderer(content: HGSSBattleScene(frame: frame, sprite: { _ in nil }, bundle: bundle)
             .environment(\.hgssAssetBundle, bundle))
