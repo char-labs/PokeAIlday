@@ -434,3 +434,21 @@ Finder에서 배경 파일을 별도 아이콘으로 표시해 가로 스크롤�
 | 기술 연출 배경(결함) | 배틀 장면은 기술 연출 중 배경을 DS 해상도로 한 번 래스터해 스프라이트·어두워짐을 합성한다(`HGSSBattleScene.raster`). 이 래스터가 쓰던 SwiftUI `ImageRenderer`는 macOS 14에서 `.interpolation(.none)`을 무시하고 `Image(nsImage:)` 픽셀을 1:1에서도 보간했다(256×192 노이즈 그림의 49,152픽셀이 모두 달랐다). 한 프로세스에서 수천 번 래스터한 뒤에는 빈 이미지를 돌려줬다(PetPresentation 전체 테스트에서 기술 450번 이후 프레임이 비었다). 래스터를 `NSHostingView.cacheDisplay`로 바꾼 빌드는 macOS 14와 26에서 원본 픽셀과 같고(`HGSSNativeRendererCanaryTests.backgroundRasterKeepsEverySourcePixel`, 수정 전 macOS 14에서 실패), 빈 프레임도 사라졌다. 고친 Debug 앱으로 비주기전 몸통박치기 연출을 연속 캡처하면, 배경이 어두워지는 프레임에서도 발판과 포켓몬이 픽셀 단위로 선명했다. |
 | 라운지 | 고친 Debug 앱으로 라운지에 들어가면 출구 앞 화면이 이 Mac의 감사 렌더(`lounge-exit-arrow-0`)와 같다. 맵 바깥이 검은 것도 같다. |
 | 테스트만 다른 것 | 같은 테스트 번들을 가상 머신에서 돌리면 남는 실패는 앱 결함이 아니다. ① `ImageRenderer`로 그린 테스트 PNG가 흐려, 테두리 첫 열·발 위치·아이콘 픽셀을 재는 4개(`namingPromptKeepsEqualFrameEdges`, `originalParticleProgramDrivesTheSceneLengthsAndRendersEveryPhase`, `tradeSequenceRendersEveryPhase`, `shopSlotDrawsTheOriginalIconPixelForPixel`)가 실패한다. 같은 화면을 앱에서 열면 선명하다. ② 저장소 파일(`menu-*.png`)을 읽는 2개는 가상 머신에 그 파일이 없어 실패한다. ③ macOS 14는 main 큐 작업 안에서 `RunLoop.main.run`으로 기다리는 동안 SwiftUI `.task`를 돌리지 않는다. 그 방식으로 기다리던 4개(회복 도구 3개, 포획 이름 질문)는 `Task.sleep`으로 기다리게 바꿨다. 감사 PNG를 macOS 14와 픽셀로 비교할 때는 두 이미지를 같은 정도로 흐리게 한 뒤 비교해야 테두리·배치 차이만 남는다. 그렇게 비교한 474장에서 앱 결함은 위 요약 버튼 외에 없었다. |
+
+## 0.3.12(build 49) 배포 기록
+
+2026-12-13. `7b7691b`(준비 커밋)에서 빌드했다. `release-preflight.py` 통과. 배포한 DMG는 SHA-256 `a7701e13dac5adb976a0775ac5c7d2c5f4821c9d48ecc547605272531f8a547c`, 32,381,197바이트다. dSYM은 배포 Mac의 `PokeAIlday-release/dSYMs/v0.3.12-49/`에 보관했고 UUID(arm64 `456F5874-616F-38C9-8A55-F2ACE7D8F555`, x86_64 `9C746B19-E51D-339C-835F-DFE153FF25A1`)가 DMG 안 앱과 같다.
+
+| 경로 | 관찰 결과 |
+| --- | --- |
+| 자동 테스트 | 준비 뒤 PetDomain 725 통과. 새로워진 점과 TV 뉴스는 게임 글꼴 한·영 렌더로 상자 안에 들어가는 것을 봤다. |
+| 서명·공증 | `build-dmg.sh`가 Developer ID 서명, 공증, staple, 전투 카탈로그 검증을 마쳤다. 마운트한 앱은 `codesign --verify --deep --strict` 통과, `spctl` Notarized Developer ID. |
+| 빌드와 커밋 | 빌드 중 작업 트리에 커밋하지 않은 `LocalCombat.swift` 변경이 생겼다. DMG 안 `PetDomain`의 `deferEndOfTurn` 심볼이 커밋된 시그니처(`opponent:`로 시작)여서 DMG는 `7b7691b`과 같은 코드다. |
+| 운영 분석 토큰 | 배포 Mac의 `PokeAIlday-release/analytics.xcconfig`로 빌드했다. 후보 DMG 안 앱이 `scripts/release_analytics.py` 대조를 통과했다. Info.plist는 0.3.12·49·`PokeAIldayUpdatesEnabled` YES. |
+| 릴리스 쌍 검증 | `make macos-release-verify STYLED_DMG=1`이 0.3.11(48)에서 후보(49)로 PASS. |
+| 0.3.11 → 0.3.12 Sparkle 앱 내 업데이트(게시 전) | macOS 14 가상 머신(`pokeailday-qa`)에서 했다. 공개 0.3.11 DMG에서 꺼낸 앱의 피드를 `PokeAIlday-downloads` v0.3.12 사전 릴리스의 서명된 `appcast.xml`·`latest.json`으로 바꾸고 Developer ID로 다시 서명해 VM의 `/Applications`에 넣었다. `POKEAILDAY_ANALYTICS_QA=1`로 열고 패널을 열자 "현재 버전 0.3.11 → 새 버전 0.3.12"와 새 문구, **업데이트** 버튼이 나왔고, 누르자 약 20초에 같은 경로가 build 49(Notarized Developer ID)로 바뀌었다. 이번에는 다시 실행된 앱이 남았는데 QA 표식 없이 떠서(운영 분석·운영 세이브 경로) 바로 종료했다. |
+| 업데이트 뒤 세이브 | QA 표식으로 build 49를 다시 열자 0.3.12 "새로워진 점" 세 줄이 나왔다. **확인**을 누르고 종료한 뒤 VM의 QA 세이브는 업데이트 전과 바이트가 같다(트레이너 1명, 포켓몬 2마리의 작은 세이브). |
+| 공개 DMG | 검증용 피드 파일을 지우고 v0.3.12를 정식 최신 릴리스로 바꾼 뒤 두 저장소에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같다(본 저장소는 비공개라 `gh release download`). 본 저장소 v0.3.12 태그는 `7b7691b`다. |
+| 웹 | `make web-deploy` 뒤 pokeailday.com과 pokeailday.vercel.app 모두 `latest.json` 0.3.12(49), appcast build 49, 다운로드 버튼 v0.3.12 DMG, 루트 200이다. |
+
+확인하지 못한 것: 처음 설치의 DMG 창, 0.3.11 이전 버전에서의 업데이트, 업데이트 뒤 라운지 TV 화면, 배포본에서 예약·`peer` 턴의 펫 반응과 쓰러진 뒤 상대 교체, 큰 세이브(배지·파티 6마리)로 한 업데이트.
