@@ -90,7 +90,7 @@ const ko = {
   faqOfficialAnswer:
     "PokeAIlday는 비공식·비영리 팬 프로젝트예요. 광고, 유료 판매, 인앱 결제, 후원 등 어떤 방식으로도 수익을 내지 않아요. 관련 상표와 저작권은 각 권리자에게 있어요.",
   downloadDmg: "macOS DMG 다운로드",
-  downloadAvailableNote: "v0.3.11 · macOS 14 이상 · Apple Silicon 및 Intel",
+  downloadAvailableNote: "v0.3.12 · macOS 14 이상 · Apple Silicon 및 Intel",
   downloadBody: "Mac 설치 파일을 준비 중이에요.",
   downloadNews:
     "응용 프로그램 폴더에 설치한 PokeAIlday에서 업데이트를 확인할 수 있어요. v0.1.7 이하처럼 앱 안에서 업데이트 알림이 오지 않는 버전은 앱을 종료한 뒤 새 DMG의 앱으로 바꾸면 돼요. 모험 데이터는 유지돼요.",
@@ -271,7 +271,7 @@ const en: SiteCopy = {
   faqOfficialAnswer:
     "PokeAIlday is an unofficial, non-profit fan project. It generates no revenue from advertising, sales, in-app purchases, donations, or any other source. All related trademarks and copyrights belong to their respective owners.",
   downloadDmg: "Download macOS DMG",
-  downloadAvailableNote: "v0.3.11 · macOS 14 or later · Apple Silicon and Intel",
+  downloadAvailableNote: "v0.3.12 · macOS 14 or later · Apple Silicon and Intel",
   downloadBody: "We’re getting the Mac installer ready.",
   downloadNews:
     "Check for updates from the PokeAIlday app in Applications. If your version doesn’t show update notices, such as v0.1.7 or earlier, quit and replace it with the app from the new DMG. Your adventure data stays on your Mac.",
