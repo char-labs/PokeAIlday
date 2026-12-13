@@ -425,10 +425,8 @@ struct HGSSPCStorageView: View {
 
     /// Stretches a DS-pixel artwork at 2× while keeping `inset` DS pixels of each edge crisp.
     @ViewBuilder private func nineSlice(_ name: String, inset: CGFloat) -> some View {
-        if let image = art(name).flatMap(HGSS.dsPixelArt) {
-            Image(nsImage: image)
-                .resizable(capInsets: EdgeInsets(top: inset * 2, leading: inset * 2, bottom: inset * 2, trailing: inset * 2))
-                .interpolation(.none)
+        if let image = art(name) {
+            HGSSNineSlice(art: image, inset: Int(inset))
         } else { Self.cream }
     }
 

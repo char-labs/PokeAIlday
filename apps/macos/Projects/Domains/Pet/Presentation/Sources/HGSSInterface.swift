@@ -4,20 +4,31 @@ import SwiftUI
 enum HGSS {
     /// One DS logical pixel occupies two macOS points, independent of Retina backing scale.
     static func ds(_ pixels: CGFloat) -> CGFloat { pixels * 2 }
-    /// DS-pixel art enlarged to `ds` size with nearest-neighbour pixels, one point per pixel. Nine-slice art needs this:
-    /// macOS 14 measured `resizable(capInsets:)` against the 1× bitmap when only `NSImage.size` was doubled,
-    /// so frames and buttons drew with half-width edges.
-    static func dsPixelArt(_ image: NSImage) -> NSImage? {
+    /// Nine-slice DS-pixel art drawn at `size` points, in DS pixels: the `inset`-pixel corners are copied and the edges
+    /// and middle repeat with nearest-neighbour pixels. Shown with plain `resizable()`, because macOS 14 drew
+    /// `resizable(capInsets:)` caps at about half size (thin borders on the summary, PC buttons and field windows).
+    static func nineSlice(_ image: NSImage, size: CGSize, inset: Int) -> NSImage? {
         guard let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
               let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        let width = Int(ds(CGFloat(source.width))), height = Int(ds(CGFloat(source.height)))
-        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+        let width = max(Int((size.width / ds(1)).rounded()), 2 * inset), height = max(Int((size.height / ds(1)).rounded()), 2 * inset)
+        let sw = source.width, sh = source.height
+        guard sw > 2 * inset, sh > 2 * inset,
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         context.interpolationQuality = .none
-        context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
-        guard let enlarged = context.makeImage() else { return nil }
+        // Columns and rows of the art (top-left origin) and where each lands in the result.
+        let from = [(0, inset), (inset, sw - 2 * inset), (sw - inset, inset)], fromY = [(0, inset), (inset, sh - 2 * inset), (sh - inset, inset)]
+        let to = [(0, inset), (inset, width - 2 * inset), (width - inset, inset)], toY = [(0, inset), (inset, height - 2 * inset), (height - inset, inset)]
+        for r in 0..<3 {
+            for c in 0..<3 where to[c].1 > 0 && toY[r].1 > 0 {
+                guard let piece = source.cropping(to: CGRect(x: from[c].0, y: fromY[r].0, width: from[c].1, height: fromY[r].1)) else { continue }
+                // CGContext counts rows from the bottom.
+                context.draw(piece, in: CGRect(x: to[c].0, y: height - toY[r].0 - toY[r].1, width: to[c].1, height: toY[r].1))
+            }
+        }
+        guard let drawn = context.makeImage() else { return nil }
         let result = NSImage(size: NSSize(width: width, height: height))
-        result.addRepresentation(NSBitmapImageRep(cgImage: enlarged))
+        result.addRepresentation(NSBitmapImageRep(cgImage: drawn))
         return result
     }
     enum Radius {

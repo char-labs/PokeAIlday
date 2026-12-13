@@ -14,11 +14,8 @@ struct HGSSFieldWindowFrame: View {
     @Environment(\.hgssAssetBundle) private var bundle
 
     var body: some View {
-        let inset = HGSS.Metrics.fieldWindowFrame
         if let image = Self.image(bundle) {
-            Image(nsImage: image)
-                .resizable(capInsets: EdgeInsets(top: inset, leading: inset, bottom: inset, trailing: inset))
-                .interpolation(.none)
+            HGSSNineSlice(art: image, inset: Int(HGSS.Metrics.fieldWindowFrame / HGSS.ds(1)))
         } else {
             HGSSFrame().fill(.white).overlay { HGSSFrame().stroke(HGSS.ink, lineWidth: 2) }
         }
@@ -26,9 +23,8 @@ struct HGSSFieldWindowFrame: View {
 
     static func image(_ bundle: Bundle) -> NSImage? {
         guard let url = bundle.url(forResource: "field-window", withExtension: "png", subdirectory: "HGSSFieldWindowArtwork")
-                ?? bundle.url(forResource: "field-window", withExtension: "png"),
-              let image = NSImage(contentsOf: url) else { return nil }
-        return HGSS.dsPixelArt(image)
+                ?? bundle.url(forResource: "field-window", withExtension: "png") else { return nil }
+        return NSImage(contentsOf: url)
     }
 }
 

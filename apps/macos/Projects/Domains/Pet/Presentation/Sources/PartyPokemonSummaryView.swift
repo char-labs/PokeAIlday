@@ -471,10 +471,8 @@ struct PartyPokemonSummaryView: View {
     }
 
     @ViewBuilder private func nineSlice(_ name: String, inset: CGFloat) -> some View {
-        if let image = Self.image(name, bundle: bundle).flatMap(HGSS.dsPixelArt) {
-            Image(nsImage: image)
-                .resizable(capInsets: EdgeInsets(top: inset * 2, leading: inset * 2, bottom: inset * 2, trailing: inset * 2))
-                .interpolation(.none)
+        if let image = Self.image(name, bundle: bundle) {
+            HGSSNineSlice(art: image, inset: Int(inset))
         } else {
             Color(red: 230 / 255, green: 230 / 255, blue: 230 / 255)
         }

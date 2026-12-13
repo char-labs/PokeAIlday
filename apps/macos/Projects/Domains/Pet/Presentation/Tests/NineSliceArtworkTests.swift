@@ -2,44 +2,56 @@ import AppKit
 import Testing
 @testable import PetPresentation
 
-/// macOS 14 drew `resizable(capInsets:)` frames with thin borders (summary 회복·대표로, PC buttons, field windows)
-/// when the art was doubled by setting `NSImage.size` over a 1× bitmap. Nine-slice art must have one point per pixel.
+/// macOS 14 drew `resizable(capInsets:)` caps at about half size (summary 회복·대표로, PC buttons, field windows),
+/// even with one point per pixel. Nine-slice art is drawn by the app at the target size, in DS pixels, and shown
+/// with plain `resizable()` like the party cards that render the same art correctly there.
 @MainActor
 struct NineSliceArtworkTests {
     private final class Anchor {}
     private var bundle: Bundle { Bundle(for: Anchor.self) }
 
-    private func expectOnePointPerPixel(_ image: NSImage?, width: Int, height: Int) throws {
+    private func bitmap(_ image: NSImage?) throws -> NSBitmapImageRep {
         let image = try #require(image)
-        let bitmap = try #require(image.representations.first as? NSBitmapImageRep)
-        #expect(image.representations.count == 1)
-        #expect(bitmap.pixelsWide == width && bitmap.pixelsHigh == height)
-        #expect(image.size == NSSize(width: width, height: height))
+        return try #require(image.representations.first as? NSBitmapImageRep)
     }
 
-    @Test func fieldWindowFrameHasOnePointPerPixel() throws {
-        let source = try #require(bundle.url(forResource: "field-window", withExtension: "png", subdirectory: "HGSSFieldWindowArtwork")
-            ?? bundle.url(forResource: "field-window", withExtension: "png")).path
-        let original = try #require(NSImage(contentsOfFile: source))
-        try expectOnePointPerPixel(HGSSFieldWindowFrame.image(bundle), width: Int(HGSS.ds(original.size.width)),
-                                   height: Int(HGSS.ds(original.size.height)))
+    private func same(_ a: NSBitmapImageRep, _ ax: Int, _ ay: Int, _ b: NSBitmapImageRep, _ bx: Int, _ by: Int) -> Bool {
+        guard let p = a.colorAt(x: ax, y: ay)?.usingColorSpace(.sRGB), let q = b.colorAt(x: bx, y: by)?.usingColorSpace(.sRGB)
+        else { return false }
+        if p.alphaComponent < 0.01, q.alphaComponent < 0.01 { return true }
+        return abs(p.alphaComponent - q.alphaComponent) < 0.01 && abs(p.redComponent - q.redComponent) < 0.01
+            && abs(p.greenComponent - q.greenComponent) < 0.01 && abs(p.blueComponent - q.blueComponent) < 0.01
     }
 
-    @Test func pcButtonIsEnlargedWithCrispPixels() throws {
-        let button = try #require(PartyPokemonSummaryView.image("pc-button", bundle: bundle))
-        let enlarged = HGSS.dsPixelArt(button)
-        try expectOnePointPerPixel(enlarged, width: 48, height: 64)
-        // Nearest neighbour: each DS pixel becomes a 2×2 block of the same colour.
-        let source = try #require(button.representations.first as? NSBitmapImageRep)
-        let bitmap = try #require(enlarged?.representations.first as? NSBitmapImageRep)
-        for (x, y) in [(0, 0), (1, 1), (5, 12), (23, 31)] {
-            let colour = source.colorAt(x: x, y: y)?.usingColorSpace(.sRGB)
-            for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                let pixel = bitmap.colorAt(x: x * 2 + dx, y: y * 2 + dy)?.usingColorSpace(.sRGB)
-                #expect(pixel?.alphaComponent == colour?.alphaComponent, "(\(x),\(y))")
-                if (colour?.alphaComponent ?? 0) > 0.99 {
-                    #expect(abs((pixel?.redComponent ?? 0) - (colour?.redComponent ?? 0)) < 0.01, "(\(x),\(y))")
-                }
+    /// The summary's 회복 button (80×36 pt) from the 24×32 `pc-button`: 40×18 DS pixels whose 8-pixel corners are
+    /// the art's own, so the 2-pixel dark border and the shaded bottom keep their size.
+    @Test func summaryButtonKeepsTheArtsCornersAndBorder() throws {
+        let art = try #require(PartyPokemonSummaryView.image("pc-button", bundle: bundle))
+        let source = try bitmap(art)
+        let drawn = try bitmap(HGSS.nineSlice(art, size: CGSize(width: 80, height: 36), inset: 8))
+        #expect(drawn.pixelsWide == 40 && drawn.pixelsHigh == 18)
+        for y in 0..<8 {
+            for x in 0..<8 {
+                #expect(same(drawn, x, y, source, x, y), "top left (\(x),\(y))")
+                #expect(same(drawn, 32 + x, 10 + y, source, 16 + x, 24 + y), "bottom right (\(x),\(y))")
+            }
+        }
+        // The middle row and column repeat the art's middle: border, cream fill, border.
+        for x in 0..<40 { #expect(same(drawn, x, 9, source, x < 8 ? x : x >= 32 ? x - 16 : 12, 16), "middle row \(x)") }
+    }
+
+    @Test func fieldWindowFrameKeepsItsTiles() throws {
+        let url = try #require(bundle.url(forResource: "field-window", withExtension: "png", subdirectory: "HGSSFieldWindowArtwork")
+            ?? bundle.url(forResource: "field-window", withExtension: "png"))
+        let art = try #require(NSImage(contentsOf: url))
+        let source = try bitmap(art)
+        let drawn = try bitmap(HGSS.nineSlice(art, size: CGSize(width: 120, height: 80), inset: 8))
+        #expect(drawn.pixelsWide == 60 && drawn.pixelsHigh == 40)
+        let w = source.pixelsWide, h = source.pixelsHigh
+        for y in 0..<8 {
+            for x in 0..<8 {
+                #expect(same(drawn, x, y, source, x, y), "top left (\(x),\(y))")
+                #expect(same(drawn, 52 + x, 32 + y, source, w - 8 + x, h - 8 + y), "bottom right (\(x),\(y))")
             }
         }
     }
