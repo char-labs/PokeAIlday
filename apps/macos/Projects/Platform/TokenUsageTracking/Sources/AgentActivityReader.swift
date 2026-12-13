@@ -630,7 +630,9 @@ final class AgentActivityReader {
         // delegated work: they dance and earn like the prompt that delegated them.
         let delegated = row["isSidechain"] as? Bool == true
             || (row["origin"] as? [String: Any])?["handback"] as? Bool == true
-        if kind == "user", row["isMeta"] as? Bool != true || delegated,
+        // `/loop` and scheduled wake-ups start a turn with a meta, system-sourced prompt: work like a notification.
+        let scheduled = row["turnOrigin"] as? String == "scheduled"
+        if kind == "user", row["isMeta"] as? Bool != true || delegated || scheduled,
            row["toolUseResult"] == nil, row["sourceToolAssistantUUID"] == nil,
            let promptID = row["promptId"] as? String, !promptID.isEmpty {
             session.sawPrompt = true
@@ -642,7 +644,7 @@ final class AgentActivityReader {
             session.commandCalls.removeAll()
             // A finished background command wakes Claude with a notification turn: it is work like a prompt.
             let notified = origin == "task_notification"
-            if delegated || notified
+            if delegated || notified || scheduled
                 || (source != "system" && (origin == "human" || origin == "sdk" || source == "typed" || source == "sdk")) {
                 session.turns[turn] = date
                 session.completed.removeValue(forKey: turn)

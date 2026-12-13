@@ -97,6 +97,31 @@ struct AgentActivityClaudeBackgroundTests {
         #expect(!reader.read(now: start.addingTimeInterval(620)).isActive)
     }
 
+    /// `/loop` and scheduled wake-ups start a turn with a meta, system-sourced prompt (Claude Code 2.1.337 row),
+    /// after the user's own turn has ended.
+    @Test func aScheduledTurnDancesAndEarnsLikeAPrompt() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appending(path: "s.jsonl")
+        try write(row(#""type":"user","promptId":"p1","turnOrigin":"human","promptSource":"typed""#, at: 1)
+            + row(#""type":"assistant","message":{"id":"m1","stop_reason":"end_turn","content":[{"type":"text","text":"x"}],"usage":{"input_tokens":1,"output_tokens":1}}"#, at: 3),
+            to: file, modifiedAt: 3)
+        let reader = reader(root: root, children: ProcessList([]))
+        let before = reader.read(now: start.addingTimeInterval(5))
+        #expect(!before.isActive)
+
+        try write(row(#""type":"user","isMeta":true,"promptId":"p3","turnOrigin":"scheduled","promptSource":"system","message":{"role":"user","content":"남은 거 계속 진행"}"#, at: 10)
+            + row(#""type":"assistant","message":{"id":"m5","stop_reason":"tool_use","content":[{"type":"tool_use","id":"t5","name":"Bash"}],"usage":{"input_tokens":100,"output_tokens":200}}"#, at: 12),
+            to: file, modifiedAt: 12)
+        let working = reader.read(now: start.addingTimeInterval(15))
+        #expect(working.isActive)
+        #expect(working.confirmedTokens - before.confirmedTokens == 300)
+
+        try write(row(#""type":"assistant","message":{"id":"m6","stop_reason":"end_turn","content":[{"type":"text","text":"x"}],"usage":{"input_tokens":1,"output_tokens":1}}"#, at: 20),
+            to: file, modifiedAt: 20)
+        #expect(!reader.read(now: start.addingTimeInterval(25)).isActive)
+    }
+
     @Test func onlyAProcessStartedDuringTheCallCounts() throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
