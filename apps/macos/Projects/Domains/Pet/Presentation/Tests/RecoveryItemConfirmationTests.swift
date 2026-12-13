@@ -59,7 +59,7 @@ struct RecoveryItemConfirmationTests {
 
     /// Report 2026-12-12 (macOS 14): with a Revive the cursor stayed on the healthy lead, whose card is dimmed with it,
     /// so no target looked selected. It moves to the first Pokémon the item can be used on.
-    @Test func cursorStartsOnAPokemonTheItemCanBeUsedOn() throws {
+    @Test func cursorStartsOnAPokemonTheItemCanBeUsedOn() async throws {
         var party = [try HGSSBattleFixture.pokemon("Ivysaur", level: 29, moves: ["Vine Whip"]),
                      try HGSSBattleFixture.pokemon("Gyarados", level: 33, moves: ["Bite"])]
         party[1].hp = 0
@@ -73,12 +73,13 @@ struct RecoveryItemConfirmationTests {
         window.contentView = host
         defer { window.close() }
         host.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        // Await rather than spin the run loop: macOS 14 runs the panel's `.task` only when the main actor is free.
+        try await Task.sleep(for: .milliseconds(400))
         #expect(selected == party[1].id)
     }
 
     /// Report 2026-11-24: after a Paralyze Heal the party screen asked "Use on which Pokémon?" again with none left.
-    @Test func fieldStatusCureShowsTheResultThenReturnsToTheBag() throws {
+    @Test func fieldStatusCureShowsTheResultThenReturnsToTheBag() async throws {
         var party = [try HGSSBattleFixture.pokemon("Gyarados", level: 33, moves: ["Bite"])]
         party[0].status = .paralysis
         let store = try FakeRecoveryStore(party: party, item: .paralyzeHeal)
@@ -94,16 +95,16 @@ struct RecoveryItemConfirmationTests {
         window.isReleasedWhenClosed = false
         window.contentView = host
         defer { window.close() }
-        func settle() { host.layoutSubtreeIfNeeded(); RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }
-        func pressEnter() throws {
+        func settle() async throws { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(300)) }
+        func pressEnter() async throws {
             let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "",
                 charactersIgnoringModifiers: "", isARepeat: false, keyCode: 36))
             #expect(GameKeyboardRouter.shared.route(event, in: window))
-            settle()
+            try await settle()
         }
-        settle()
-        try pressEnter() // YES
+        try await settle()
+        try await pressEnter() // YES
         #expect(uses == 1 && returns == 0)
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
@@ -111,7 +112,7 @@ struct RecoveryItemConfirmationTests {
         // The former Back button sits in the right half. The result window is white here.
         let fill = try #require(pixels.color(x: pixels.width * 9 / 10, y: pixels.height * 9 / 10))
         #expect(min(fill.redComponent, fill.greenComponent, fill.blueComponent) > 0.95)
-        try pressEnter() // Dismiss the result message.
+        try await pressEnter() // Dismiss the result message.
         #expect(uses == 1 && returns == 1)
     }
 
@@ -250,23 +251,23 @@ struct RecoveryItemConfirmationTests {
 
     /// QA 2026-11-26: clicking a usable move right after "It won't have any effect." opened YES/NO
     /// while the prompt bar still showed the no-effect line instead of the question.
-    @Test func confirmationReplacesTheNoEffectLine() throws {
+    @Test func confirmationReplacesTheNoEffectLine() async throws {
         let party = [try HGSSBattleFixture.pokemon("Ivysaur", level: 29, moves: ["Tackle", "Growl"])]
         let store = try FakeRecoveryStore(party: party, item: .ether, moves: [
             RecoveryMoveOption(slot: 0, name: "Tackle", pp: 20, maxPP: 35, canUse: true, reason: nil),
             RecoveryMoveOption(slot: 1, name: "Growl", pp: 40, maxPP: 40, canUse: false, reason: "FULL_PP"),
         ])
-        func show(pending: RecoveryItemTarget?) -> (NSHostingView<RecoveryItemPanel<FakeRecoveryStore, Color>>, NSWindow) {
+        func show(pending: RecoveryItemTarget?) async throws -> (NSHostingView<RecoveryItemPanel<FakeRecoveryStore, Color>>, NSWindow) {
             let host = NSHostingView(rootView: RecoveryItemPanel(store: store, item: .ether, selectedPokemonID: .constant(party[0].id),
                 sprite: { _ in Color.clear }, onBack: {}, onUse: { _, _ in }, pending: pending))
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.contentView = host
             window.orderFrontRegardless()
-            settle(host)
+            try await settle(host)
             return (host, window)
         }
-        func settle(_ host: NSView) { host.layoutSubtreeIfNeeded(); RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }
+        func settle(_ host: NSView) async throws { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(300)) }
         /// The YES/NO window and the prompt bar below the party.
         func lowerHalf(_ host: NSView) throws -> Data {
             let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
@@ -274,22 +275,22 @@ struct RecoveryItemConfirmationTests {
             let image = try #require(bitmap.cgImage?.cropping(to: CGRect(x: 0, y: bitmap.pixelsHigh / 2, width: bitmap.pixelsWide, height: bitmap.pixelsHigh / 2)))
             return try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
         }
-        let (host, window) = show(pending: nil)
+        let (host, window) = try await show(pending: nil)
         defer { window.close() }
         for keyCode: UInt16 in [36, 125, 36] { // Choose the Pokémon, down to Growl, choose it: full PP, no effect.
             let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "",
                 charactersIgnoringModifiers: "", isARepeat: false, keyCode: keyCode))
             #expect(GameKeyboardRouter.shared.route(event, in: window))
-            settle(host)
+            try await settle(host)
         }
         // A mouse click on Tackle (top of the move window) skips the key that would clear the line.
         for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
             window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 384, y: 225), modifierFlags: [],
                 timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
         }
-        settle(host)
-        let (expected, expectedWindow) = show(pending: .init(id: party[0].id, slot: 0, move: party[0].moves[0]))
+        try await settle(host)
+        let (expected, expectedWindow) = try await show(pending: .init(id: party[0].id, slot: 0, move: party[0].moves[0]))
         defer { expectedWindow.close() }
         #expect(try lowerHalf(host) == lowerHalf(expected))
     }

@@ -276,7 +276,7 @@ struct BagKeyboardNavigationTests {
 struct CaptureNicknameQuestionTests {
     private final class Box { var cursor = 0; var answers: [String] = [] }
 
-    private func host(_ box: Box) -> NSWindow {
+    private func host(_ box: Box) async throws -> NSWindow {
         let question = HGSSNicknameQuestion(name: "에레브", cursor: Binding(get: { box.cursor }, set: { box.cursor = $0 }), animates: false,
                                             onYes: { box.answers.append("yes") }, onNo: { box.answers.append("no") }) {
             Color.red.frame(width: 160, height: 160)
@@ -285,7 +285,8 @@ struct CaptureNicknameQuestionTests {
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: question.environment(\.hgssAssetBundle, Bundle(for: Box.self)))
         window.contentView?.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        // The fade-in clears in `.task`, which macOS 14 does not run while a test spins the run loop.
+        try await Task.sleep(for: .milliseconds(300))
         return window
     }
 
@@ -300,8 +301,8 @@ struct CaptureNicknameQuestionTests {
 
     /// Task_GetPokemon: the caught Pokémon alone at DS (128, 72) over the battle background, the question in the battle
     /// message window, and BATTLE_MENU_YES_NO's two buttons at DS y 40–96 and 112–168 on the lower screen.
-    @Test func questionUsesTheBattleScreens() throws {
-        let window = host(Box())
+    @Test func questionUsesTheBattleScreens() async throws {
+        let window = try await host(Box())
         let view = try #require(window.contentView)
         let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: bitmap)
@@ -327,17 +328,17 @@ struct CaptureNicknameQuestionTests {
         #expect(abs(gap.blueComponent - gap.redComponent) < 0.05, "gap: \(gap)")
     }
 
-    @Test func arrowsEnterAndEscapeAnswer() throws {
+    @Test func arrowsEnterAndEscapeAnswer() async throws {
         var box = Box()
-        var window = host(box)
+        var window = try await host(box)
         try press(36, in: window)
         #expect(box.answers == ["yes"])
-        box = Box(); window = host(box)
+        box = Box(); window = try await host(box)
         try press(125, in: window)
         #expect(box.cursor == 1)
         try press(36, in: window)
         #expect(box.answers == ["no"])
-        box = Box(); window = host(box)
+        box = Box(); window = try await host(box)
         try press(53, in: window)
         #expect(box.answers == ["no"])
     }
