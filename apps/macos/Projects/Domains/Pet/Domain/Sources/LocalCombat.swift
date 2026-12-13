@@ -103,7 +103,7 @@ enum LocalCombat {
             if playerConditions["escaped"] != nil || opponentConditions["escaped"] != nil || playerConditions["forced-out"] != nil || opponentConditions["forced-out"] != nil || playerConditions["baton-pass"] != nil || opponentConditions["baton-pass"] != nil { break }
         }
         if playerConditions["escaped"] == nil && opponentConditions["escaped"] == nil && playerConditions["forced-out"] == nil && opponentConditions["forced-out"] == nil && playerConditions["baton-pass"] == nil && opponentConditions["baton-pass"] == nil {
-            if !deferEndOfTurn(opponent: opponent, battle: battle, playerFirst: ps >= os, playerConditions: &playerConditions) {
+            if !deferEndOfTurn(player: player, opponent: opponent, battle: battle, playerFirst: ps >= os, playerConditions: &playerConditions) {
                 endOfTurn(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions, playerStages: playerStages, opponentStages: opponentStages, weather: &weather, random: &random, playerFirst: ps >= os, gymID: battle.gym?.gymId, logs: &logs, onStep: onStep)
             }
         }
@@ -242,7 +242,7 @@ enum LocalCombat {
             let speedWeather = LocalAbilityEffects.weather(weather, player, opponent)
             let playerFirst = speed(player, stages: targetStages, conditions: playerConditions, weather: speedWeather)
                 >= speed(opponent, stages: ownStages, conditions: opponentConditions, weather: speedWeather)
-            if !deferEndOfTurn(opponent: opponent, battle: battle, playerFirst: playerFirst, playerConditions: &playerConditions) {
+            if !deferEndOfTurn(player: player, opponent: opponent, battle: battle, playerFirst: playerFirst, playerConditions: &playerConditions) {
                 endOfTurn(player: &player, opponent: &opponent, playerConditions: &playerConditions, opponentConditions: &opponentConditions, playerStages: targetStages, opponentStages: ownStages, weather: &weather, random: &random, playerFirst: playerFirst, gymID: battle.gym?.gymId, logs: &logs, onStep: onStep)
             }
         }
@@ -329,7 +329,10 @@ enum LocalCombat {
     /// HGSS UpdateFieldCondition/UpdateMonCondition handle a faint, its EXP and the battle-over check before any
     /// end-of-turn effect. A knocked-out last opponent therefore skips them; with more trainer Pokémon left they wait
     /// until `finishDeferredEndOfTurn` runs after the EXP receipt.
-    private static func deferEndOfTurn(opponent: GamePokemon, battle: BattleState, playerFirst: Bool, playerConditions: inout [String: Int]) -> Bool {
+    /// A knocked-out last player Pokémon ends the battle the same way (`TryFaintMon` runs before weather), so hail
+    /// never hits the opponent after the player's party is out.
+    private static func deferEndOfTurn(player: GamePokemon, opponent: GamePokemon, battle: BattleState, playerFirst: Bool, playerConditions: inout [String: Int]) -> Bool {
+        if player.hp == 0, playerConditions["replacement-count"] == 0 { return true }
         guard opponent.hp == 0 else { return false }
         if battle.gym?.remainingOpponents.isEmpty == false { playerConditions[deferredEndOfTurnKey] = playerFirst ? 1 : 0 }
         return true

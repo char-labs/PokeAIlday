@@ -88,6 +88,21 @@ struct LocalWeatherTurnTests {
         #expect(battle.weather?.remainingTurns == 2)
     }
 
+    /// HGSS `BattleControllerPlayer_UpdateFieldCondition` runs `TryFaintMon` (and the battle-over check) before weather.
+    @Test(arguments: [0, 1]) func knockedOutLastPokemonEndsTheBattleBeforeHail(replacements: Int) throws {
+        var player = try pokemon("Bulbasaur", move: 150, level: 5)
+        player.hp = 1
+        var battle = BattleState(wild: try pokemon("Jolteon", move: 33, level: 60), log: "")
+        battle.localRandomState = 1
+        battle.weather = .mountSilverHail
+        battle.playerConditions = ["replacement-count": replacements]
+        let opponentHP = battle.wild.hp
+        let steps = turns(1, player: &player, battle: &battle)
+        #expect(player.hp == 0)
+        #expect(steps.contains { $0.weather?.phase == .continues } == (replacements > 0))
+        #expect(replacements > 0 || battle.wild.hp == opponentHP)
+    }
+
     @Test func cloudNineKeepsTheContinuePageWithoutEffects() throws {
         var player = GamePokemon(species: "Bulbasaur", level: 30), opponent = GamePokemon(species: "Psyduck", level: 30)
         let ability = try #require(LocalBattleCatalog.abilities.abilities.first { $0.identifier == "cloud-nine" })
