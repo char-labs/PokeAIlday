@@ -436,11 +436,8 @@ struct HGSSPCStorageView: View {
         if messageVisible {
             ZStack(alignment: .topLeading) {
                 if let image = art("pc-message") {
-                    Image(nsImage: image)
-                        .resizable(capInsets: EdgeInsets(top: 24, leading: 0, bottom: 23, trailing: 0))
-                        .interpolation(.none)
-                        .frame(width: 256, height: 60)
-                        .scaleEffect(2, anchor: .topLeading)
+                    // Rows 23...24 of the 256×48 art are the same, so 23-pixel caps keep its frame.
+                    HGSSNineSlice(art: image, inset: 23).frame(width: 512, height: HGSS.ds(60))
                 } else {
                     Self.cream.frame(width: 512, height: 88).offset(y: HGSS.ds(10))
                 }

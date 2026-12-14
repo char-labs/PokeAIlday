@@ -40,6 +40,24 @@ struct NineSliceArtworkTests {
         for x in 0..<40 { #expect(same(drawn, x, 9, source, x < 8 ? x : x >= 32 ? x - 16 : 12, 16), "middle row \(x)") }
     }
 
+    /// The PC message window (256×60 DS pixels) from the 256×48 `pc-message`: the top 23 and bottom 23 rows are the
+    /// art's own, and the rows between repeat its plain middle.
+    @Test func pcMessageWindowKeepsTheArtsTopAndBottomRows() throws {
+        let url = try #require(bundle.url(forResource: "pc-message", withExtension: "png", subdirectory: "HGSSBoxArtwork")
+            ?? bundle.url(forResource: "pc-message", withExtension: "png"))
+        let art = try #require(NSImage(contentsOf: url))
+        let source = try bitmap(art)
+        let drawn = try bitmap(HGSS.nineSlice(art, size: CGSize(width: 512, height: 120), inset: 23))
+        #expect(drawn.pixelsWide == 256 && drawn.pixelsHigh == 60)
+        for x in stride(from: 0, to: 256, by: 5) {
+            for y in 0..<23 {
+                #expect(same(drawn, x, y, source, x, y), "top (\(x),\(y))")
+                #expect(same(drawn, x, 37 + y, source, x, 25 + y), "bottom (\(x),\(y))")
+            }
+            for y in 23..<37 { #expect(same(drawn, x, y, source, x, 24), "middle (\(x),\(y))") }
+        }
+    }
+
     @Test func fieldWindowFrameKeepsItsTiles() throws {
         let url = try #require(bundle.url(forResource: "field-window", withExtension: "png", subdirectory: "HGSSFieldWindowArtwork")
             ?? bundle.url(forResource: "field-window", withExtension: "png"))

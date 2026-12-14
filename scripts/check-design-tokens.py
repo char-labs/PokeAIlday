@@ -5,6 +5,9 @@ Tokens are the `static let` / `static func` names declared inside `enum HGSS` an
 The document must mention each one inside backticks (for example `HGSS.Metrics.inset`), so a new
 token cannot land without its design-system entry.
 
+Also fails on `.resizable(capInsets:)` in macOS sources: macOS 14 draws its caps at about half size in a window
+(offscreen renders look right, so the PNG audits miss it). Use `HGSSNineSlice` / `HGSS.nineSlice` instead.
+
     python3 scripts/check-design-tokens.py
 """
 import re
@@ -37,7 +40,17 @@ def missing(swift: str, document: str) -> List[str]:
     return [name for name in tokens(swift) if not re.search(rf"\b{name}\b", quoted)]
 
 
+def cap_inset_uses() -> List[str]:
+    sources = (ROOT / "apps/macos/Projects").glob("**/Sources/**/*.swift")
+    return [f"{path.relative_to(ROOT)}:{number}" for path in sources
+            for number, line in enumerate(path.read_text().splitlines(), 1) if ".resizable(capInsets:" in line]
+
+
 def main() -> int:
+    uses = cap_inset_uses()
+    if uses:
+        print("macOS 14 draws resizable(capInsets:) caps at half size; use HGSSNineSlice: " + ", ".join(uses))
+        return 1
     absent = missing(SWIFT.read_text(), DOCUMENT.read_text())
     if absent:
         print(f"{DOCUMENT.relative_to(ROOT)} does not name these HGSS tokens: {', '.join(absent)}")
