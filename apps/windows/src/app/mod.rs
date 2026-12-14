@@ -154,6 +154,8 @@ struct App {
     game: GameSave,
     dirty: bool,
     picture: Option<Bitmap>,
+    /// Points per art pixel of `picture` before the pet's scale (`pet_layout::design`).
+    design: f64,
     /// "미니 펫": the species' menu icon (`PokemonMenuIcons/menu-<dex>.png`).
     mini_icon: Option<Bitmap>,
     /// The name as Galmuri9 pixel art, made at launch and when the lead changes; the font is not kept.
@@ -280,6 +282,7 @@ pub fn run() {
     let shiny = game.party.first().is_some_and(|p| p.shiny);
     let PetArt {
         picture,
+        design,
         mini_icon,
         name,
         label,
@@ -326,6 +329,7 @@ pub fn run() {
             game,
             dirty,
             picture,
+            design,
             mini_icon,
             name,
             label,
@@ -518,6 +522,8 @@ fn window_dpi(window: HWND) -> u32 {
 /// The lead's pictures and name: read at launch and, after an evolution or a new name, on a worker.
 struct PetArt {
     picture: Option<Bitmap>,
+    /// `pet_layout::design` for `picture`: points per art pixel before the pet's scale.
+    design: f64,
     mini_icon: Option<Bitmap>,
     name: Option<Bitmap>,
     label: String,
@@ -570,13 +576,35 @@ fn pet_art(species: &str, nickname: Option<String>, korean: bool, shiny: bool) -
     };
     const BLACK: [u8; 4] = [0, 0, 0, 255];
     const WHITE: [u8; 4] = [255; 4];
+    let picture = dex.zip(folder.as_ref()).and_then(|(dex, f)| {
+        shiny
+            .then(|| shiny_picture(dex, f))
+            .flatten()
+            .or_else(|| sprite::load(f, dex))
+    });
+    // `EvolutionSpriteSizing` reads the plain pictures of the species and its level evolutions.
+    let chain: Vec<(f64, f64, f64)> = dex
+        .zip(folder.as_ref())
+        .map(|(dex, f)| {
+            pokeailday::adventure::evolution_chain(&pokeailday::battle::data::Data::load(), dex)
+                .into_iter()
+                .map_while(|d| {
+                    let image = pokeailday::canvas::Image::first_frame(f, d)?;
+                    Some((
+                        f64::from(image.width),
+                        f64::from(image.height),
+                        image.opaque_pixels() as f64,
+                    ))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let design = picture.as_ref().map_or(1.0, |p| {
+        pokeailday::pet_layout::design((f64::from(p.width), f64::from(p.height)), &chain)
+    });
     PetArt {
-        picture: dex.zip(folder.as_ref()).and_then(|(dex, f)| {
-            shiny
-                .then(|| shiny_picture(dex, f))
-                .flatten()
-                .or_else(|| sprite::load(f, dex))
-        }),
+        picture,
+        design,
         // `PokemonMenuIcons` sits beside `PokemonSprites`, in the dist folder and in private-assets alike.
         mini_icon: dex.zip(folder.as_ref()).and_then(|(dex, f)| {
             shiny
@@ -622,8 +650,12 @@ fn choose_starter(text: &Text) -> Option<(String, Option<pokeailday::save::Train
 
 impl App {
     /// Screen pixels per art pixel: two at 96 DPI and pet scale 1, as macOS draws two points per art pixel.
-    fn scale(&self) -> u32 {
-        pixels_per_art_pixel(window_dpi(self.window), self.game.display.scale())
+    fn scale(&self) -> f64 {
+        pixels_per_art_pixel(
+            window_dpi(self.window),
+            self.game.display.scale(),
+            self.design,
+        )
     }
 
     /// Hands the picture to the compositor once. The window keeps its own copy, so every GDI object
@@ -1310,7 +1342,8 @@ impl App {
         let check = |on: bool| if on { MF_CHECKED } else { MF_UNCHECKED };
         let grey = |enabled: bool| if enabled { MF_ENABLED } else { MF_GRAYED };
         let dpi = window_dpi(self.window);
-        let picture = |scale: f64| pixels_per_art_pixel(dpi, scale);
+        let design = self.design;
+        let picture = |scale: f64| pixels_per_art_pixel(dpi, scale, design);
         // "크게 (⌘+)" -> "크게\tCtrl++".
         let shortcut = |source: &str, keys: &str| {
             let label = language.s(source);
@@ -1351,11 +1384,11 @@ impl App {
     /// "크게"/"작게": redraws at the next scale that looks different, around the pet's centre and inside the
     /// work area (macOS `PetDisplayPreferences.petFrame`).
     fn step_scale(&mut self, steps: i8) {
-        let dpi = window_dpi(self.window);
+        let (dpi, design) = (window_dpi(self.window), self.design);
         let before = self.game.display;
         self.game
             .display
-            .step_scale(steps, |scale| pixels_per_art_pixel(dpi, scale));
+            .step_scale(steps, |scale| pixels_per_art_pixel(dpi, scale, design));
         if self.game.display == before {
             return;
         }
@@ -1383,6 +1416,7 @@ impl App {
 
     fn pet_art_ready(&mut self, art: PetArt) {
         self.picture = art.picture;
+        self.design = art.design;
         self.mini_icon = art.mini_icon;
         self.name = art.name;
         self.label = art.label;
@@ -2553,10 +2587,8 @@ fn local_date(unix: i64) -> Option<(i32, u32, u32)> {
     Some(trainer_card::civil(days as i64))
 }
 
-fn pixels_per_art_pixel(dpi: u32, pet_scale: f64) -> u32 {
-    (2.0 * f64::from(dpi.max(96)) / 96.0 * pet_scale)
-        .round()
-        .max(1.0) as u32
+fn pixels_per_art_pixel(dpi: u32, pet_scale: f64, design: f64) -> f64 {
+    pokeailday::pet_layout::art_pixels(design, f64::from(dpi.max(96)) / 96.0 * pet_scale)
 }
 
 struct MenuItem {

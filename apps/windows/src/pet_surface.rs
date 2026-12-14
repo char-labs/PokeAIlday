@@ -36,8 +36,8 @@ impl Pose {
 pub struct Pet<'a> {
     /// The sprite or the mini icon, unscaled.
     pub art: &'a Image,
-    /// Whole screen pixels per art pixel.
-    pub pixels: u32,
+    /// Screen pixels per art pixel (`pet_layout::art_pixels`).
+    pub pixels: f64,
     /// Screen pixels per point.
     pub ppp: f64,
     pub mini: bool,
@@ -76,7 +76,7 @@ impl Pet<'_> {
             mini: self.mini,
             image,
             // `PetPixelGrid.unit`: whole screen pixels per art pixel.
-            image_scale: f64::from(self.pixels) / self.ppp / fit_only,
+            image_scale: self.pixels / self.ppp / fit_only,
             foot_row,
             nameplate_height,
         }
@@ -336,7 +336,7 @@ mod tests {
     fn pet(art: &Image, pose: Pose) -> Pet<'_> {
         Pet {
             art,
-            pixels: 2,
+            pixels: 2.0,
             ppp: 1.0,
             mini: false,
             mirrored: false,
@@ -429,7 +429,7 @@ mod preview {
         );
         let base = Pet {
             art: &art,
-            pixels: 2,
+            pixels: 2.0,
             ppp: 2.0,
             mini: false,
             mirrored: false,
@@ -477,7 +477,7 @@ mod preview {
                 "pet-mini",
                 Pet {
                     art: &icon,
-                    pixels: 2,
+                    pixels: 2.0,
                     mini: true,
                     alert: Alert::Encounter(&ex),
                     ..base
