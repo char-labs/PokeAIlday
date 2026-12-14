@@ -467,3 +467,6 @@ Finder에서 배경 파일을 별도 아이콘으로 표시해 가로 스크롤�
 | 0.3.12 → 0.3.13 Sparkle 앱 내 업데이트(게시 전) | macOS 14 가상 머신(`pokeailday-qa`)에서 했다. 공개 0.3.12 DMG에서 꺼낸 앱의 피드를 `PokeAIlday-downloads` v0.3.13 사전 릴리스의 서명된 `appcast.xml`·`latest.json`으로 바꾸고 Developer ID로 다시 서명해 VM의 `/Applications`에 넣었다. `POKEAILDAY_ANALYTICS_QA=1`로 열고 패널을 열자 "현재 버전 0.3.12 → 새 버전 0.3.13"과 새 문구, **업데이트** 버튼이 나왔고, 누르자 약 18초에 같은 경로가 build 50(Notarized Developer ID)으로 바뀌었다. 다시 실행된 앱은 QA 표식 없이 떠서 바로 종료했다. |
 | 업데이트 뒤 세이브 | QA 표식으로 build 50을 다시 열자 0.3.13 "새로워진 점" 네 줄이 나왔다. **확인**을 누르고 종료한 뒤 복호화한 QA 세이브는 가방 칸 저장 순서 외에 모든 값이 같다(도구 6종의 개수도 같다). |
 | 공개 DMG | 검증용 피드 파일을 지우고 v0.3.13을 정식 최신 릴리스로 바꾼 뒤 두 저장소에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같다(본 저장소는 비공개라 `gh release download`). 본 저장소 v0.3.13 태그는 `aa4b620`이다. |
+| 웹 | 첫 `make web-deploy`는 `updates.json`에 0.3.13이 없어 빌드에서 멈췄고(배포되지 않음), 항목을 넣어 다시 배포했다. pokeailday.com과 pokeailday.vercel.app 모두 `latest.json` 0.3.13(50), appcast build 50, 다운로드 버튼 v0.3.13 DMG, 루트 200이다. |
+
+확인하지 못한 것: 처음 설치의 DMG 창, 0.3.12 이전 버전에서의 업데이트, 업데이트 뒤 라운지 TV 화면, 큰 세이브(배지·파티 6마리)로 한 업데이트, macOS 15 이상에서의 앱 안 업데이트.
