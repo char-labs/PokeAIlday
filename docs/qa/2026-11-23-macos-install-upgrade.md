@@ -470,3 +470,18 @@ Finder에서 배경 파일을 별도 아이콘으로 표시해 가로 스크롤�
 | 웹 | 첫 `make web-deploy`는 `updates.json`에 0.3.13이 없어 빌드에서 멈췄고(배포되지 않음), 항목을 넣어 다시 배포했다. pokeailday.com과 pokeailday.vercel.app 모두 `latest.json` 0.3.13(50), appcast build 50, 다운로드 버튼 v0.3.13 DMG, 루트 200이다. |
 
 확인하지 못한 것: 처음 설치의 DMG 창, 0.3.12 이전 버전에서의 업데이트, 업데이트 뒤 라운지 TV 화면, 큰 세이브(배지·파티 6마리)로 한 업데이트, macOS 15 이상에서의 앱 안 업데이트.
+
+## 0.3.14(build 51) 배포 기록
+
+2026-12-15. 0.3.13 새로워진 점의 첫 줄이 배지 8개 전까지 숨겨진 그린과 레드를 밝혀서 고친 버전이다. 같은 날 0.3.13의 `latest.json`·웹 업데이트 소식·두 저장소 릴리스 설명에서 그 문구를 먼저 지웠다(`5c1a080`). 0.3.14는 고친 0.3.13 문구와 TV 뉴스를 그대로 다시 쓰고, 웹 업데이트 소식에는 0.3.13 대신 0.3.14 한 줄만 둔다. `842e5ed`(준비 커밋 `f8767bd` 위 문서 커밋)에서 빌드했다. `release-preflight.py` 통과, PetDomain 726 통과. 배포한 DMG는 SHA-256 `64c7224b287c5b3585f3e2b4fe3dc3fea1482f88be794c736df6d37f4a64ba68`, 32,383,202바이트다. dSYM은 `PokeAIlday-release/dSYMs/v0.3.14-51/`에 보관했고 UUID(arm64 `9C6DB27E-0609-3F0A-A27E-E3370F409C90`, x86_64 `600F1739-A90E-3649-93EE-1AA1E0DF91D7`)가 DMG 안 앱과 같다.
+
+| 경로 | 관찰 결과 |
+| --- | --- |
+| 서명·공증·운영 분석 | `build-dmg.sh`가 서명, 공증, staple을 마쳤다. 공개 저장소에서 다시 받은 DMG 안 앱이 `codesign --verify --deep --strict`와 `release_analytics.py` 대조를 통과했다. Info.plist는 0.3.14·51·`PokeAIldayUpdatesEnabled` YES. |
+| 릴리스 쌍 검증 | `make macos-release-verify STYLED_DMG=1`이 0.3.13(50)에서 후보(51)로 PASS. |
+| 0.3.13 → 0.3.14 Sparkle 앱 내 업데이트(게시 전) | macOS 14 VM에서 공개 0.3.13 DMG의 앱을 v0.3.14 사전 릴리스 피드로 바꿔 다시 서명해 썼다. "현재 버전 0.3.13 → 새 버전 0.3.14"와 그린·레드가 빠진 문구가 나왔고, **업데이트** 뒤 약 18초에 build 51로 바뀌었다. 직후 `spctl`은 Unnotarized로 거부했지만, 같은 VM에서 후보 DMG와 그 안 앱은 Notarized였고 몇 분 뒤 설치본도 Notarized로 바뀌었다(공증 직후 조회 지연). |
+| 업데이트 뒤 세이브 | QA 표식으로 다시 열자 0.3.14 "새로워진 점" 네 줄이 그린·레드 없이 나왔다. 복호화한 QA 세이브는 가방 칸 저장 순서 외에 모든 값이 같다. |
+| 공개 DMG | 두 저장소에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같다. 본 저장소 v0.3.14 태그는 `842e5ed`다. |
+| 웹 | pokeailday.com과 pokeailday.vercel.app 모두 `latest.json` 0.3.14(51), appcast build 51, 다운로드 버튼 v0.3.14 DMG, 루트 200이고 그린·레드 문구가 없다. |
+
+확인하지 못한 것: 0.3.12 이전 버전에서 0.3.14로의 업데이트, 처음 설치의 DMG 창, 업데이트 뒤 라운지 TV 화면. 이미 0.3.13으로 업데이트해 첫 안내를 본 사용자의 화면은 되돌릴 수 없다.
