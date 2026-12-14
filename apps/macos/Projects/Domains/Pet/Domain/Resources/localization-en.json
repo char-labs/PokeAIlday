@@ -1049,6 +1049,8 @@
  "체력 {current}, 최대 {maximum}": "HP {current} of {maximum}",
  "체력 {hp}, 최대 {maxHP}": "HP {hp} of {maxHP}",
  "체력 {percent}퍼센트": "HP {percent} percent",
+ "체육관": "GYM",
+ "체육관·보스": "GYM & BOSS",
  "체육관 관장  {leaderName}": "Gym Leader  {leaderName}",
  "체육관 관장 {leaderName|이/가} 승부를 걸어왔다!": "You are challenged by\nGym Leader {leaderName}!",
  "체육관 관장 {leaderName}에게 이겼다!": "You defeated Gym Leader {leaderName}!",

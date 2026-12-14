@@ -411,6 +411,18 @@ struct HGSSVisualAuditTests {
         #expect(PopoverDestination.badgeIcon(badges: 8, beatGreenAndRed: true) == "hgss-menu-badge-crown")
     }
 
+    /// 2026-12-14 request: the badge entry reads 체육관, and 체육관·보스 once Green is revealed (eight badges, local).
+    /// With the "새 보스" notice the longer title still fits its half of the menu in Korean and English.
+    @Test func theGymEntryNamesTheBossesOnceTheyAppear() throws {
+        #expect(PopoverDestination.badgesTitle(bossesRevealed: false) == "체육관")
+        #expect(PopoverDestination.badgesTitle(bossesRevealed: true) == "체육관·보스")
+        let bundle = try resources()
+        let label = HGSSMenuButtonLabel(title: PopoverDestination.badgesTitle(bossesRevealed: true),
+                                        icon: "hgss-menu-badge-earth", notices: [L10n.t("새 보스")])
+            .foregroundStyle(.white).background(HGSS.darkGreen).environment(\.hgssAssetBundle, bundle)
+        _ = try render(label, name: "menu-label-gyms-and-bosses", size: CGSize(width: 244, height: 44))
+    }
+
     /// Frame edge → icon and badge → frame edge use the same `menuSpacing` step as icon → title.
     @Test func menuButtonKeepsEqualInsetsAroundIconAndBadge() throws {
         let bundle = try resources()
