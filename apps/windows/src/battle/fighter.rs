@@ -157,6 +157,10 @@ pub struct Fighter {
     pub pending_evolution: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evolution_stopped_at: Option<u32>,
+    /// A nearby battle's `PetProgression` fields besides the profile and the carry (`remainingTokens`,
+    /// `processedTokenCount`, ...), kept as sent: macOS hashes them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub progression_rest: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 impl Fighter {
@@ -196,6 +200,7 @@ impl Fighter {
             temporary_form: None,
             pending_evolution: None,
             evolution_stopped_at: None,
+            progression_rest: None,
         };
         f.reconcile_moves(data);
         f
