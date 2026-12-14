@@ -171,7 +171,7 @@ pub fn nudge() {
 
 /// Watches `folders`. Transcripts under `work` are Claude Work sessions, whose commands run in a VM the
 /// process list cannot see.
-pub fn spawn(window: HWND, folders: Vec<Folder>, work: Option<PathBuf>) {
+pub fn spawn(window: HWND, folders: Vec<Folder>, work: Vec<PathBuf>) {
     let window = window as isize;
     std::thread::Builder::new()
         .name("transcripts".into())
@@ -279,7 +279,7 @@ fn evaluate(
     activity: &mut Activity,
     statuses: &Statuses,
     commands: &mut Commands,
-    work: Option<&Path>,
+    work: &[PathBuf],
     now: f64,
 ) -> bool {
     let (waiting, pids) = statuses.live();
@@ -298,7 +298,7 @@ fn evaluate(
     let probe = &mut commands.probe;
     let mut running = |path: &Path, provider: Provider, command: &BackgroundCommand| {
         // Claude Work runs commands in a VM the process list cannot see: trust the transcript for a while.
-        if work.is_some_and(|w| path.starts_with(w)) {
+        if work.iter().any(|w| path.starts_with(w)) {
             return now < command.end + activity::TOOL_CALL_LIMIT;
         }
         // A Claude session's own process is its commands' parent; otherwise any agent CLI process may be.
@@ -527,7 +527,7 @@ fn read_folder(
     }
 }
 
-fn run(window: HWND, mut folders: Vec<Folder>, work: Option<PathBuf>) {
+fn run(window: HWND, mut folders: Vec<Folder>, work: Vec<PathBuf>) {
     lower_priority();
     // SAFETY: an auto-reset event kept for the life of the process.
     let nudged = unsafe { CreateEventW(std::ptr::null(), 0, 0, std::ptr::null()) };
@@ -698,7 +698,7 @@ fn run(window: HWND, mut folders: Vec<Folder>, work: Option<PathBuf>) {
             &mut activity,
             &statuses,
             &mut commands,
-            work.as_deref(),
+            &work,
             now,
         );
         let tokens = activity.take_tokens();

@@ -406,7 +406,7 @@ pub fn run() {
         });
         APP.with(|slot| *slot.borrow_mut() = Some(app));
 
-        watch::spawn(window, watched_folders(), work_root());
+        watch::spawn(window, watched_folders(), work_roots());
 
         let mut message = MSG::default();
         while GetMessageW(&mut message, std::ptr::null_mut(), 0, 0) > 0 {
@@ -418,17 +418,20 @@ pub fn run() {
     panel::destroy();
 }
 
-/// Claude Desktop's local Work sessions (`%APPDATA%\Claude\local-agent-mode-sessions`), with the default homes.
-fn work_root() -> Option<PathBuf> {
-    let default = std::env::var_os("CLAUDE_CONFIG_DIR").is_none();
-    default
-        .then(|| std::env::var_os("APPDATA"))
+/// Claude Desktop's local Work sessions, with the default homes. The Store (MSIX) app keeps its data in
+/// `%LOCALAPPDATA%\Claude-Data\<package family>` (its README there); older versions used `%APPDATA%\Claude`.
+fn work_roots() -> Vec<PathBuf> {
+    if std::env::var_os("CLAUDE_CONFIG_DIR").is_some() {
+        return Vec::new();
+    }
+    let local = std::env::var_os("LOCALAPPDATA")
+        .map(|d| PathBuf::from(d).join("Claude-Data").join("anthropicpbc.claude_fnn82j28hfe8t"));
+    let roaming = std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("Claude"));
+    [local, roaming]
+        .into_iter()
         .flatten()
-        .map(|d| {
-            PathBuf::from(d)
-                .join("Claude")
-                .join("local-agent-mode-sessions")
-        })
+        .map(|d| d.join("local-agent-mode-sessions"))
+        .collect()
 }
 
 /// Every watched folder (macOS `LocalTokenUsageReader`): transcripts in `%USERPROFILE%\.claude\projects` and
@@ -471,7 +474,7 @@ fn watched_folders() -> Vec<watch::Folder> {
         if let Some(appdata) = &appdata {
             add(appdata.join("orca").join("claude-profiles"), Kind::Profiles);
         }
-        if let Some(work) = work_root() {
+        for work in work_roots() {
             add(work, Kind::Transcripts(Provider::Claude));
         }
     }
