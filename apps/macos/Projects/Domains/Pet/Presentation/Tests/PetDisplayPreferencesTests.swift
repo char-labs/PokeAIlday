@@ -252,6 +252,10 @@ struct PetDisplayPreferencesTests {
         let large = CGRect(x: 0, y: 0, width: 2560, height: 1400)
         let largeLimits = PetDisplayPreferences.zoomLimits(baseScale: 0.625, unscaled: menu, visibleFrame: large)
         #expect(abs(menu.height * 0.625 * largeLimits.lowerBound - 280) < 0.001)
+        // A portrait display takes the 20% from its shorter (width) side, so the menu can shrink to 288pt, not 507pt.
+        let portrait = CGRect(x: 0, y: 0, width: 1440, height: 2535)
+        let portraitLimits = PetDisplayPreferences.zoomLimits(baseScale: 0.625, unscaled: menu, visibleFrame: portrait)
+        #expect(abs(menu.height * 0.625 * portraitLimits.lowerBound - 288) < 0.001)
         // A small display lowers the maximum so the whole panel stays within 90% of the usable area.
         let small = CGRect(x: 0, y: 0, width: 1280, height: 700)
         let smallLimits = PetDisplayPreferences.zoomLimits(baseScale: 0.5, unscaled: battle, visibleFrame: small)

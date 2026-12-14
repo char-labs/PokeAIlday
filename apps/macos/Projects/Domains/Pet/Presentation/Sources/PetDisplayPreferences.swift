@@ -16,8 +16,8 @@ public enum PetDisplayPreferences {
     static let petScaleStep = 0.25
     /// Multiplier on the default panel scale (menu 0.625, battle 0.5): menu 0.5–1.5×, battle 0.4–1.2×.
     static let panelZoomRange: ClosedRange<CGFloat> = 0.8...2.4
-    /// Screen-relative bounds on top of `panelZoomRange`: the panel is at least 20% of the usable height
-    /// and at most 90% of the usable width and height, so it is never a speck nor covers the whole display.
+    /// Screen-relative bounds on top of `panelZoomRange`: the panel height is at least 20% of the usable area's
+    /// shorter side and at most 90% of the usable width and height, so it is never a speck nor covers the whole display.
     static let panelScreenShare: ClosedRange<CGFloat> = 0.2...0.9
 
     public static func petScale(in defaults: UserDefaults = .standard) -> Double {
@@ -61,7 +61,9 @@ public enum PetDisplayPreferences {
         let width = unscaled.width * baseScale, height = unscaled.height * baseScale
         let fit = panelScreenShare.upperBound * min(visibleFrame.width / width, visibleFrame.height / height)
         let upper = min(panelZoomRange.upperBound, fit)
-        let lower = min(max(panelZoomRange.lowerBound, panelScreenShare.lowerBound * visibleFrame.height / height), upper)
+        // Shorter side, so a portrait display's height does not push the minimum up.
+        let shortSide = min(visibleFrame.width, visibleFrame.height)
+        let lower = min(max(panelZoomRange.lowerBound, panelScreenShare.lowerBound * shortSide / height), upper)
         return lower...upper
     }
 
