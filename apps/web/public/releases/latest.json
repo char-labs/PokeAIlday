@@ -1,18 +1,18 @@
 {
-  "version": "0.3.12",
-  "build": 49,
+  "version": "0.3.13",
+  "build": 50,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "관장과 트레이너가 포켓몬이 쓰러지면 상성이 좋은 포켓몬을 내보내요. 예약 실행이나 다른 세션의 메시지로 시작한 Claude Code 작업에도 펫이 반응해요. macOS 14에서 테두리가 얇게 보이고 배틀 배경이 흐려지던 문제를 고쳤어요. 업데이트해도 지금까지의 모험은 그대로 이어져요.",
-    "en": "Gym Leaders and trainers now send out a Pokémon with a good matchup after one faints. The pet now reacts to Claude Code work started by a schedule or a message from another session. Fixed thin borders and a blurry battle background on macOS 14. Updating keeps your adventure as it is."
+    "ko": "메뉴의 배지가 체육관으로 바뀌고, 그린과 레드가 나타나면 체육관·보스가 돼요. 게임 패널을 ⌘+·⌘−·⌘0으로 확대·축소하고, 가장자리를 끌어 크기를 바꿔요. 펫이 창 가장자리에서 포물선을 그리며 점프해 내려가요. macOS 14에서 고정을 푼 펫이 떨어지지 않던 문제를 고쳤어요. 업데이트해도 지금까지의 모험은 그대로 이어져요.",
+    "en": "The BADGES menu is now GYM, and becomes GYM & BOSS once Green and Red appear. Zoom the game panel with ⌘+, ⌘− and ⌘0, or drag its edges to resize it. Pets now leap off window edges in an arc. Fixed an unpinned pet not falling on macOS 14. Updating keeps your adventure as it is."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.12/pokeAIlday.dmg",
-    "bytes": 32381197,
-    "sha256": "a7701e13dac5adb976a0775ac5c7d2c5f4821c9d48ecc547605272531f8a547c",
-    "edSignature": "t/BWjgl3mObt4D+rV92cvdmqVNudksN52EoCBHsxI0wZC0TIoQe05B+H0Km54Ofv1PtTYOAtw9REK9M86dpoCA=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.13/pokeAIlday.dmg",
+    "bytes": 32381613,
+    "sha256": "f4a0cd5110dea6523ae363def945b7b7ec7e320091b284cf0df41a8953480c53",
+    "edSignature": "BvjJ5t00eEPFG3nSBgjk8CrtmzpSizlQp7QEq0jSIkZkxs9UA0dvvZQ6/uWyhs/KyFupzlgaLSzs+J66Ep5tDg=="
   }
 }
