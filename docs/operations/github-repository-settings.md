@@ -2,7 +2,7 @@
 
 [기여 가이드](../../CONTRIBUTING.md)의 절차를 GitHub 설정으로 강제하는 방법이에요. 목표는 다음 세 가지예요.
 
-- `main`은 PR로만 바뀌고, 오너 승인과 CI 통과가 필요하다.
+- `main`은 PR로만 바뀌고, 오너 승인이 필요하다. CI는 없고, 빌드와 테스트는 푸시 전에 로컬에서 돌린다.
 - Write 권한의 기여자는 `main`에 직접 푸시하거나 PR을 머지할 수 없다.
 - 오너(저장소 Admin)는 지금처럼 머지하고 직접 커밋할 수 있다.
 
@@ -35,19 +35,18 @@ Write 권한만으로는 브랜치 규칙이 없으면 PR을 머지하고 `main`
 
 켤 규칙:
 
-| 규칙                                                               | 설정                                                 | 이유                                                                                                                                  |
-| ------------------------------------------------------------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| **Restrict updates**                                               | 켬                                                   | **핵심이에요.** 우회 목록(Admin)만 `main`을 바꿀 수 있어요. PR 머지도 `main`을 바꾸는 일이라 Write 기여자는 머지 버튼을 쓸 수 없어요. |
-| Restrict deletions                                                 | 켬                                                   | `main` 삭제 금지                                                                                                                      |
-| Block force pushes                                                 | 켬                                                   | 기록 덮어쓰기 금지                                                                                                                    |
-| Require a pull request before merging                              | Required approvals `1`                               | 오너 승인 없이는 머지 불가                                                                                                            |
-| ↳ Dismiss stale pull request approvals when new commits are pushed | 켬                                                   | 승인 뒤 새 커밋을 올리면 다시 승인 필요                                                                                               |
-| ↳ Require review from Code Owners                                  | 켬                                                   | [CODEOWNERS](../../.github/CODEOWNERS)의 오너 승인이 필요                                                                             |
-| ↳ Require approval of the most recent reviewable push              | 켬                                                   | 마지막 푸시를 다른 사람이 승인해야 함                                                                                                 |
-| ↳ Require conversation resolution before merging                   | 켬                                                   | 리뷰 댓글이 모두 해결돼야 함                                                                                                          |
-| Require status checks to pass                                      | `changes`, `macos`, `web`, `api`, `contract`, `docs` | CI 통과 필요. 바뀐 경로가 없어 건너뛴 작업은 통과로 쳐요.                                                                             |
+| 규칙                                                               | 설정                   | 이유                                                                                                                                  |
+| ------------------------------------------------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Restrict updates**                                               | 켬                     | **핵심이에요.** 우회 목록(Admin)만 `main`을 바꿀 수 있어요. PR 머지도 `main`을 바꾸는 일이라 Write 기여자는 머지 버튼을 쓸 수 없어요. |
+| Restrict deletions                                                 | 켬                     | `main` 삭제 금지                                                                                                                      |
+| Block force pushes                                                 | 켬                     | 기록 덮어쓰기 금지                                                                                                                    |
+| Require a pull request before merging                              | Required approvals `1` | 오너 승인 없이는 머지 불가                                                                                                            |
+| ↳ Dismiss stale pull request approvals when new commits are pushed | 켬                     | 승인 뒤 새 커밋을 올리면 다시 승인 필요                                                                                               |
+| ↳ Require review from Code Owners                                  | 켬                     | [CODEOWNERS](../../.github/CODEOWNERS)의 오너 승인이 필요                                                                             |
+| ↳ Require approval of the most recent reviewable push              | 켬                     | 마지막 푸시를 다른 사람이 승인해야 함                                                                                                 |
+| ↳ Require conversation resolution before merging                   | 켬                     | 리뷰 댓글이 모두 해결돼야 함                                                                                                          |
 
-Admin은 우회 목록에 있어서 오너는 지금처럼 `main`에 직접 커밋하고 머지할 수 있어요. 다만 Restrict updates는 머지도 막기 때문에, 오너가 머지할 때도 PR 화면에 "Merging is blocked"와 **Merge without waiting for requirements to be met (bypass rules)** 체크박스가 보여요. 이 표시는 정상이에요. 승인과 CI 통과를 직접 확인한 뒤 체크하고 머지해요. 오너가 올린 PR은 승인해 줄 사람이 없으니 같은 방법으로 머지해요.
+Admin은 우회 목록에 있어서 오너는 지금처럼 `main`에 직접 커밋하고 머지할 수 있어요. 다만 Restrict updates는 머지도 막기 때문에, 오너가 머지할 때도 PR 화면에 "Merging is blocked"와 **Merge without waiting for requirements to be met (bypass rules)** 체크박스가 보여요. 이 표시는 정상이에요. 승인과 로컬 검사 결과를 직접 확인한 뒤 체크하고 머지해요. 오너가 올린 PR은 승인해 줄 사람이 없으니 같은 방법으로 머지해요.
 
 ### 같은 설정을 명령으로 만들기
 
@@ -68,12 +67,7 @@ gh api -X POST repos/char-labs/PokeAIlday/rulesets --input - <<'JSON'
         "dismiss_stale_reviews_on_push": true,
         "require_code_owner_review": true,
         "require_last_push_approval": true,
-        "required_review_thread_resolution": true } },
-    { "type": "required_status_checks", "parameters": {
-        "strict_required_status_checks_policy": false,
-        "required_status_checks": [
-          { "context": "changes" }, { "context": "macos" }, { "context": "web" },
-          { "context": "api" }, { "context": "contract" }, { "context": "docs" } ] } }
+        "required_review_thread_resolution": true } }
   ]
 }
 JSON
@@ -86,7 +80,6 @@ JSON
 **Settings → Branches → Add classic branch protection rule**, Branch name pattern `main`:
 
 - Require a pull request before merging, Require approvals `1`, Dismiss stale approvals, Require review from Code Owners
-- Require status checks to pass
 - **Restrict who can push to matching branches**를 켜고 오너만 넣어요. 이 옵션은 조직 저장소에만 있고, PR 머지도 막아요.
 - Do not allow bypassing the above settings는 끈 채로 둬요. 켜면 오너도 직접 커밋할 수 없어요.
 
@@ -102,7 +95,7 @@ Ruleset과 예전 방식을 함께 쓰면 두 규칙이 모두 적용돼요. 하
 
 **Settings → Actions → General → Fork pull request workflows from outside collaborators**
 
-- **Require approval for first-time contributors** 이상으로 둬요. 처음 온 사람의 PR은 오너가 확인한 뒤에 CI가 돌아요.
+- **Require approval for first-time contributors** 이상으로 둬요. 처음 온 사람의 PR에서 워크플로가 돌기 전에 오너가 확인해요.
 
 **라벨** (이슈 템플릿이 쓰는 라벨이에요. 없으면 템플릿의 라벨은 무시돼요)
 
@@ -117,7 +110,7 @@ gh label create "status: needs-info"   --color D4C5F9 --description "오너 질�
 Write 권한의 테스트 계정으로 확인해요.
 
 1. `main`에 직접 푸시하면 거절돼요.
-2. 테스트 계정이 연 PR에서 머지 버튼이 막혀 있어요. 승인과 CI가 통과한 뒤에도 막혀 있어야 해요.
+2. 테스트 계정이 연 PR에서 머지 버튼이 막혀 있어요. 승인한 뒤에도 막혀 있어야 해요.
 3. 오너 계정에서는 같은 PR을 승인 뒤 머지할 수 있어요.
 
 ## 5. 에셋 저장소 (`char-labs/PokeAllDay-assets`)
@@ -127,7 +120,7 @@ Write 권한의 테스트 계정으로 확인해요.
 | 설정        | 값                                                                                                                                                            |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 기여자 권한 | 원작 그림을 다루는 사람만 Write로 초대해요. 포크 PR을 받으려면 Settings → General → Allow forking을 켜요(조직 설정에서도 비공개 저장소 포크를 허용해야 해요). |
-| Ruleset     | 본 저장소 2번과 같아요. 이 저장소에는 CI가 없어서 **Require status checks to pass**만 빼고 `required_status_checks` 규칙도 빼요.                              |
+| Ruleset     | 본 저장소 2번과 같아요.                                                                                                                                       |
 | 이슈        | Settings → General → Features에서 Issues를 꺼요. 이슈는 본 저장소에서만 받아요.                                                                               |
 
 에셋 저장소의 `CONTRIBUTING.md`와 `.github/`는 그림이 아니어서 `make private-assets`가 본 저장소로 복사하지 않아요. 릴리스 사전 점검(`scripts/release-preflight.py`)도 이 파일들은 비교하지 않아요.

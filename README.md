@@ -74,7 +74,7 @@ commands remain supported.
 Agent workflow and optional local Git hooks are documented in
 [`docs/operations/agent-development-harness.md`](docs/operations/agent-development-harness.md).
 Run `make harness-setup` to enable the non-mutating pre-commit checks in this
-checkout; CI remains responsible for builds and tests.
+checkout. Run the targeted Make checks locally before pushing; there is no CI.
 
 The owner's agent harness (rules, skills and the `ui-qa` agent for Claude Code
 and Codex) lives outside the repository in the Obsidian vault folder

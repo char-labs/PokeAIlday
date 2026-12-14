@@ -1,6 +1,6 @@
 # Agent Development Harness
 
-This repository uses a lightweight, tool-neutral agent workflow. `AGENTS.md` is the source of truth for repository boundaries and request handling. The harness uses the existing Makefile and CI rather than introducing another build orchestrator.
+This repository uses a lightweight, tool-neutral agent workflow. `AGENTS.md` is the source of truth for repository boundaries and request handling. The harness uses the existing Makefile rather than introducing another build orchestrator.
 
 Package-specific API rules live in [services/api/AGENTS.md](../../services/api/AGENTS.md): Kotlin file/import boundaries, typed configuration, jOOQ/JPA ownership, commit-time writes and CLOSED module/event contracts. API work must read that file; macOS/web tasks do not preload it. The existing staged guards and `make api-lint` remain unchanged.
 
@@ -106,7 +106,7 @@ not promote incomplete verification or invalidate still-applicable requirements.
 
 ## Hooks
 
-The optional Git pre-commit hook checks staged whitespace and, when Prettier is already installed, checks staged Markdown formatting. It does not modify files or run the full test suite. CI remains authoritative for builds and tests.
+The optional Git pre-commit hook checks staged whitespace and, when Prettier is already installed, checks staged Markdown formatting. It does not modify files or run the full test suite. Builds and tests run locally through the Make targets before pushing; there is no CI.
 
 The `commit-msg` hook removes AI-tool attribution from commit messages (Claude/Anthropic `Co-Authored-By` trailers and "Generated with Claude" lines) and keeps every other line, including human co-authors; commits carry no AI attribution (owner decision 2026-11-19). `python3 scripts/test-commit-msg-hook.py` covers it.
 
