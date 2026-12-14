@@ -68,9 +68,9 @@ struct HGSSGameShellMetricsTests {
         #expect(PetDisplayPreferences.panelZoom() == zoom)
     }
 
-    /// Spec 2026-12-14-browser-like-panel-resize: a wider window keeps its width with margins, ⌘+ and ⌘0 zoom the
-    /// game screen and fit the window to it again.
-    @MainActor @Test func panelResizesLikeABrowserWindow() async throws {
+    /// Spec 2026-12-14-browser-like-panel-resize: ⌘+ zooms the open panel one step and ⌘0 returns it to the default,
+    /// both from the same top-left corner.
+    @MainActor @Test func commandPlusAndZeroZoomTheOpenPanel() async throws {
         let app = NSApplication.shared
         let screen = try #require(NSScreen.main)
         let visible = screen.visibleFrame
@@ -102,30 +102,31 @@ struct HGSSGameShellMetricsTests {
         let opened = try await waitUntil { app.windows.contains { $0 is NSPanel && $0.isVisible && !knownWindows.contains($0.windowNumber) } }
         try #require(opened)
         let panel = try #require(app.windows.first { $0 is NSPanel && $0.isVisible && !knownWindows.contains($0.windowNumber) })
-        let snug = panel.frame
-
-        // Dragging the right edge out: the window keeps the new width, the game screen keeps its height-limited zoom.
-        panel.setFrame(CGRect(x: snug.minX, y: snug.minY, width: snug.width + 200, height: snug.height), display: true)
-        NotificationCenter.default.post(name: NSWindow.didEndLiveResizeNotification, object: panel)
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(abs(panel.frame.width - (snug.width + 200)) <= 1 && abs(panel.frame.height - snug.height) <= 1)
-        #expect(abs(PetDisplayPreferences.panelZoom() - limits.lowerBound) < 0.001)
-
-        // ⌘+ zooms one step and fits the window to the game screen again.
-        let plus = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
-            windowNumber: panel.windowNumber, context: nil, characters: "=", charactersIgnoringModifiers: "=", isARepeat: false, keyCode: 24))
-        app.postEvent(plus, atStart: false)
-        // Dequeuing runs the app's local key monitors, as the running app's event loop does.
-        if let event = app.nextEvent(matching: .keyDown, until: Date(timeIntervalSinceNow: 0.2), inMode: .default, dequeue: true) {
-            app.sendEvent(event)
+        let start = panel.frame
+        func press(_ character: String, keyCode: UInt16) throws {
+            let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                windowNumber: panel.windowNumber, context: nil, characters: character, charactersIgnoringModifiers: character,
+                isARepeat: false, keyCode: keyCode))
+            app.postEvent(key, atStart: false)
+            // Dequeuing runs the app's local key monitors, as the running app's event loop does.
+            if let event = app.nextEvent(matching: .keyDown, until: Date(timeIntervalSinceNow: 0.2), inMode: .default, dequeue: true) {
+                app.sendEvent(event)
+            }
         }
-        let zoomed = try await waitUntil { PetDisplayPreferences.panelZoom() > limits.lowerBound + 0.001 }
-        try #require(zoomed)
+
+        try press("=", keyCode: 24)
         let stepped = PetDisplayPreferences.steppedZoom(limits.lowerBound, by: .step(1), limits: limits)
+        let zoomed = try await waitUntil { abs(panel.frame.width - unscaled.width * 0.625 * stepped) <= 1 }
+        try #require(zoomed)
         #expect(abs(PetDisplayPreferences.panelZoom() - stepped) < 0.001)
-        let fitted = try await waitUntil { abs(panel.frame.width - unscaled.width * 0.625 * stepped) <= 1 }
-        #expect(fitted)
         #expect(abs(panel.frame.height - unscaled.height * 0.625 * stepped) <= 1)
+        #expect(abs(panel.frame.minX - start.minX) <= 1 && abs(panel.frame.maxY - start.maxY) <= 1)
+
+        try press("0", keyCode: 29)
+        let reset = PetDisplayPreferences.steppedZoom(stepped, by: .reset, limits: limits)
+        let restored = try await waitUntil { abs(panel.frame.width - unscaled.width * 0.625 * reset) <= 1 }
+        #expect(restored)
+        #expect(abs(PetDisplayPreferences.panelZoom() - reset) < 0.001)
     }
 
     private func panelFixture(dualScreen: Bool) -> some View {

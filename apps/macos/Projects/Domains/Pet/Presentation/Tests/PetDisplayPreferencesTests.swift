@@ -277,42 +277,36 @@ struct PetDisplayPreferencesTests {
         #expect(PetDisplayPreferences.clampedZoom(2.4, baseScale: 0.5, unscaled: battle, visibleFrame: small) == smallLimits.upperBound)
     }
 
-    @Test func edgeResizeMovesOnlyTheDraggedEdgesAndStaysOnTheScreen() {
+    @Test func edgeResizeKeepsThePanelOnTheScreen() {
         let laptop = CGRect(x: 0, y: 70, width: 1512, height: 870)
         let start = CGRect(x: 1000, y: 100, width: 332.5, height: 270)
-        let minimum = CGSize(width: 266, height: 216)
-        // The right edge changes only the width, like a browser window.
-        let wider = PetDisplayPreferences.edgeResizeFrame(start: start, delta: CGVector(dx: 100, dy: 0), edges: .right,
-                                                          minimumSize: minimum, visibleFrame: laptop)
-        #expect(wider == CGRect(x: 1000, y: 100, width: 432.5, height: 270))
-        // The top edge changes only the height and keeps the bottom.
-        let taller = PetDisplayPreferences.edgeResizeFrame(start: start, delta: CGVector(dx: 0, dy: 50), edges: .top,
-                                                           minimumSize: minimum, visibleFrame: laptop)
-        #expect(taller == CGRect(x: 1000, y: 100, width: 332.5, height: 320))
+        let range: ClosedRange<CGFloat> = 266...798
         // Dragging the bottom-right corner far out: the bottom edge stops at the Dock, the right edge at the screen.
-        let grown = PetDisplayPreferences.edgeResizeFrame(start: start, delta: CGVector(dx: 2_000, dy: -2_000),
-                                                          edges: [.right, .bottom], minimumSize: minimum, visibleFrame: laptop)
+        let grown = PetDisplayPreferences.edgeResizeFrame(start: start, proposedWidth: 2_000, fromLeft: false, fromTop: false,
+                                                          widthRange: range, visibleFrame: laptop)
         #expect(laptop.contains(grown))
-        #expect(grown.maxX == laptop.maxX && grown.minY == laptop.minY && grown.maxY == start.maxY && grown.minX == start.minX)
+        #expect(abs(grown.maxY - start.maxY) < 0.001 && abs(grown.minX - start.minX) < 0.001)
+        #expect(abs(grown.width / grown.height - start.width / start.height) < 0.001)
         // Dragging the top-left corner up and left keeps the panel under the menu bar and right of the screen edge.
         let corner = CGRect(x: 40, y: 600, width: 332.5, height: 270)
-        let up = PetDisplayPreferences.edgeResizeFrame(start: corner, delta: CGVector(dx: -2_000, dy: 2_000), edges: [.left, .top],
-                                                       minimumSize: minimum, visibleFrame: laptop)
+        let up = PetDisplayPreferences.edgeResizeFrame(start: corner, proposedWidth: 2_000, fromLeft: true, fromTop: true,
+                                                       widthRange: range, visibleFrame: laptop)
         #expect(laptop.contains(up))
-        #expect(up.minY == corner.minY && up.maxX == corner.maxX)
-        // Shrinking stops at the minimum size on each axis.
-        let shrunk = PetDisplayPreferences.edgeResizeFrame(start: start, delta: CGVector(dx: -1_000, dy: 1_000),
-                                                           edges: [.right, .bottom], minimumSize: minimum, visibleFrame: laptop)
-        #expect(shrunk.size == minimum && shrunk.maxY == start.maxY)
-    }
-
-    @Test func theGameScreenFitsTheWindowWithinTheZoomRange() {
-        let menu = CGSize(width: 532, height: 432)
-        // A wide window is limited by its height; the rest is margin.
-        #expect(abs(PetDisplayPreferences.fittedZoom(windowSize: CGSize(width: 800, height: 270), baseScale: 0.625,
-                                                     unscaled: menu, limits: 0.8...2.4) - 1) < 0.0001)
-        #expect(PetDisplayPreferences.fittedZoom(windowSize: CGSize(width: 4_000, height: 4_000), baseScale: 0.625,
-                                                 unscaled: menu, limits: 0.8...2.4) == 2.4)
+        #expect(abs(up.minY - corner.minY) < 0.001 && abs(up.maxX - corner.maxX) < 0.001)
+        // The right edge alone with the bottom on the Dock: the panel slides up to keep growing, like a browser window.
+        let docked = CGRect(x: 300, y: laptop.minY, width: 332.5, height: 270)
+        let side = PetDisplayPreferences.edgeResizeFrame(start: docked, proposedWidth: 532, fromLeft: false, fromTop: false,
+                                                         slidesX: false, slidesY: true, widthRange: range, visibleFrame: laptop)
+        #expect(abs(side.width - 532) < 0.001 && side.minY == laptop.minY && side.minX == docked.minX)
+        // The bottom edge alone with the right side at the screen edge: the panel slides left.
+        let right = CGRect(x: laptop.maxX - 332.5, y: 400, width: 332.5, height: 270)
+        let down = PetDisplayPreferences.edgeResizeFrame(start: right, proposedWidth: 532, fromLeft: false, fromTop: false,
+                                                         slidesX: true, slidesY: false, widthRange: range, visibleFrame: laptop)
+        #expect(abs(down.width - 532) < 0.001 && down.maxX == laptop.maxX && down.maxY == right.maxY)
+        // Shrinking stops at the minimum width.
+        let shrunk = PetDisplayPreferences.edgeResizeFrame(start: start, proposedWidth: 10, fromLeft: false, fromTop: false,
+                                                           widthRange: range, visibleFrame: laptop)
+        #expect(shrunk.width == 266)
     }
 
     @Test func launchResetKeepsThePanelSizeAndForgetsItsPlace() throws {

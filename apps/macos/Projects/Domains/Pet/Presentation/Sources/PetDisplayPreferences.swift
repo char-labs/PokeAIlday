@@ -88,36 +88,29 @@ public enum PetDisplayPreferences {
         return min(max(target, limits.lowerBound), limits.upperBound)
     }
 
-    /// The largest game-screen zoom that fits the window whole, within `limits`.
-    static func fittedZoom(windowSize: CGSize, baseScale: CGFloat, unscaled: CGSize, limits: ClosedRange<CGFloat>) -> CGFloat {
-        let fit = min(windowSize.width / unscaled.width, windowSize.height / unscaled.height) / baseScale
-        return min(max(fit, limits.lowerBound), limits.upperBound)
-    }
-
     /// Each launch (an update relaunch too) opens the panel at its default place; the size the user set is kept and
     /// still clamped to the current screen when the panel opens.
     public static func resetPanelForLaunch(in defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: panelTopLeftKey)
     }
 
-    /// One step of an edge or corner resize, as a browser window does: only the dragged edges move, each axis stays
-    /// at least `minimumSize`, and the moving edges stop at the visible screen area. `delta` is the pointer's move.
-    static func edgeResizeFrame(start: CGRect, delta: CGVector, edges: PanelResizeEdges, minimumSize: CGSize,
-                                visibleFrame: CGRect) -> CGRect {
-        var frame = start
-        if edges.contains(.left) {
-            frame.origin.x = min(max(start.minX + delta.dx, visibleFrame.minX), start.maxX - minimumSize.width)
-            frame.size.width = start.maxX - frame.minX
-        } else if edges.contains(.right) {
-            frame.size.width = min(max(start.width + delta.dx, minimumSize.width), visibleFrame.maxX - start.minX)
-        }
-        if edges.contains(.bottom) {
-            frame.origin.y = min(max(start.minY + delta.dy, visibleFrame.minY), start.maxY - minimumSize.height)
-            frame.size.height = start.maxY - frame.minY
-        } else if edges.contains(.top) {
-            frame.size.height = min(max(start.height + delta.dy, minimumSize.height), visibleFrame.maxY - start.minY)
-        }
-        return frame
+    /// One step of an edge or corner resize: keeps the aspect ratio and the opposite edges, stays in `widthRange`,
+    /// and stops where the moving edges reach the visible screen area. An axis the drag does not move (`slidesX` for a
+    /// top or bottom edge, `slidesY` for a side edge) slides back inside the screen instead of stopping the growth.
+    static func edgeResizeFrame(start: CGRect, proposedWidth: CGFloat, fromLeft: Bool, fromTop: Bool,
+                                slidesX: Bool = false, slidesY: Bool = false,
+                                widthRange: ClosedRange<CGFloat>, visibleFrame: CGRect) -> CGRect {
+        let aspect = start.width / start.height
+        let roomWidth = slidesX ? visibleFrame.width : fromLeft ? start.maxX - visibleFrame.minX : visibleFrame.maxX - start.minX
+        let roomHeight = slidesY ? visibleFrame.height : fromTop ? visibleFrame.maxY - start.minY : start.maxY - visibleFrame.minY
+        let upper = max(widthRange.lowerBound, min(widthRange.upperBound, roomWidth, roomHeight * aspect))
+        let width = min(max(proposedWidth, widthRange.lowerBound), upper)
+        let height = width / aspect
+        var x = fromLeft ? start.maxX - width : start.minX
+        var y = fromTop ? start.minY : start.maxY - height
+        if slidesX { x = min(max(x, visibleFrame.minX), visibleFrame.maxX - width) }
+        if slidesY { y = min(max(y, visibleFrame.minY), visibleFrame.maxY - height) }
+        return CGRect(x: x, y: y, width: width, height: height)
     }
 
     /// Resizes the pet window around its center, then pulls it back inside the visible screen area.
@@ -133,13 +126,6 @@ public enum PetDisplayPreferences {
         let y = max(visibleFrame.minY, min(topLeft.y - size.height, visibleFrame.maxY - size.height))
         return CGRect(origin: CGPoint(x: x.rounded(), y: y.rounded()), size: size)
     }
-}
-
-/// Which edges of the game panel a resize drag moves.
-struct PanelResizeEdges: OptionSet {
-    let rawValue: Int
-    static let left = PanelResizeEdges(rawValue: 1), right = PanelResizeEdges(rawValue: 2)
-    static let bottom = PanelResizeEdges(rawValue: 4), top = PanelResizeEdges(rawValue: 8)
 }
 
 enum PanelZoomCommand: Equatable {
