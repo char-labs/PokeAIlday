@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.3.13",
+    "date": "2026-12-15",
+    "notes": {
+      "ko": "메뉴의 배지가 체육관으로 바뀌고, 그린과 레드가 나타나면 체육관·보스가 돼요. 게임 패널을 ⌘+·⌘−·⌘0으로 확대·축소하고, 가장자리를 끌어 크기를 바꿔요. 펫이 창 가장자리에서 포물선을 그리며 점프해 내려가요. macOS 14에서 고정을 푼 펫이 떨어지지 않던 문제를 고쳤어요.",
+      "en": "The BADGES menu is now GYM, and becomes GYM & BOSS once Green and Red appear. Zoom the game panel with ⌘+, ⌘− and ⌘0, or drag its edges to resize it. Pets now leap off window edges in an arc. Fixed an unpinned pet not falling on macOS 14."
+    }
+  },
+  {
     "version": "0.3.12",
     "date": "2026-12-13",
     "notes": {
