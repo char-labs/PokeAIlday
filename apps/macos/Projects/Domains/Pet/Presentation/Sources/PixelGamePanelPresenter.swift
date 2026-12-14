@@ -328,7 +328,20 @@ private final class PixelGamePanel: NSPanel {
         animationBehavior = .none
         // Set explicitly so transparent corner and edge pixels still reach the panel instead of the app behind it.
         ignoresMouseEvents = false
+        _ = Self.setsCursorInBackground
     }
+
+    /// The panel never activates PokeAIlday, and the window server ignores `NSCursor.set()` from an inactive app, so the
+    /// edge band kept the arrow while another app was active (macOS 14 VM, 2026-12-14). This private window-server
+    /// switch lets a background app set the cursor; if the symbols are missing, the cursor changes only while active.
+    private static let setsCursorInBackground: Void = {
+        typealias MainConnection = @convention(c) () -> Int32
+        typealias SetProperty = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32
+        let handle = UnsafeMutableRawPointer(bitPattern: -2) // RTLD_DEFAULT
+        guard let main = dlsym(handle, "CGSMainConnectionID"), let set = dlsym(handle, "CGSSetConnectionProperty") else { return }
+        let connection = unsafeBitCast(main, to: MainConnection.self)()
+        _ = unsafeBitCast(set, to: SetProperty.self)(connection, connection, "SetsCursorInBackground" as CFString, kCFBooleanTrue)
+    }()
 
     /// Tracks the pointer even while the panel is not key, so the edge band can show a resize cursor.
     override var contentView: NSView? {
