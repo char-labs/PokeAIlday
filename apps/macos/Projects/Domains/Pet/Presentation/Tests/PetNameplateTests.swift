@@ -66,12 +66,9 @@ struct PetNameplateTests {
                 for design in [0.8, 1, 1.4, 1.75, 2.1] {
                     let unit = PetPixelGrid.unit(design, pixelsPerPoint: pixelsPerPoint)
                     let pixels = unit * pixelsPerPoint
-                    if design * pixelsPerPoint >= PetPixelGrid.minimumSnap {
-                        #expect(abs(pixels - pixels.rounded()) < 0.0001, "design \(design) at \(pixelsPerPoint)")
-                        #expect(abs(unit / design - 1) <= 1.0 / 3 + 0.0001)
-                    } else {
-                        #expect(abs(unit - design) < 0.0001)
-                    }
+                    // Every art pixel covers whole screen pixels, at least one, also on a 1× display.
+                    #expect(abs(pixels - pixels.rounded()) < 0.0001 && pixels >= 1, "design \(design) at \(pixelsPerPoint)")
+                    if design * pixelsPerPoint >= 1.5 { #expect(abs(unit / design - 1) <= 1.0 / 3 + 0.0001) }
                 }
             }
         }

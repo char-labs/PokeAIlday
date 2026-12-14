@@ -6,18 +6,15 @@ import SwiftUI
 /// covers a fractional number of screen pixels, columns come out 4 and 5 pixels wide and the edges blur.
 /// `unit` nudges the points per art pixel so it covers whole screen pixels, changing the size by at most a third.
 enum PetPixelGrid {
-    /// Below this many screen pixels per art pixel, snapping would change the size too much; leave it.
-    static let minimumSnap: CGFloat = 1.5
-
     /// Screen pixels one art pixel covers at `zoom`. Two zooms with the same value draw the same picture.
     static func pixels(_ design: CGFloat, zoom: CGFloat, displayScale: CGFloat) -> CGFloat {
         unit(design, pixelsPerPoint: zoom * displayScale) * zoom * displayScale
     }
 
     static func unit(_ design: CGFloat, pixelsPerPoint: CGFloat) -> CGFloat {
-        let pixels = design * pixelsPerPoint
-        guard pixelsPerPoint > 0, pixels >= minimumSnap else { return design }
-        return pixels.rounded() / pixelsPerPoint
+        // At least one whole screen pixel, so a 1× display draws even pixels and readable text too.
+        guard pixelsPerPoint > 0 else { return design }
+        return max(1, (design * pixelsPerPoint).rounded()) / pixelsPerPoint
     }
 }
 
