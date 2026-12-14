@@ -219,16 +219,19 @@ struct HGSSLinkBattleScreen: View {
         }
     }
 
-    static func emptyText(for status: TradeLinkStatus) -> String {
-        status == .searching
-            ? L10n.t("근처에 대전할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi에서 상대도 대전 화면을 열어야 해요.")
-            : HGSSTradeScreen.emptyText(for: status)
+    @MainActor static func emptyText(for status: TradeLinkStatus) -> String {
+        switch status {
+        case .searching where HGSSTradeScreen.guidesFirewall:
+            L10n.t("근처에 대전할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi인지, 시스템 설정 > 네트워크 > 방화벽에서\nPokeAIlday 연결이 허용됐는지 확인해 주세요.")
+        case .searching: L10n.t("근처에 대전할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi에서 상대도 대전 화면을 열어야 해요.")
+        default: HGSSTradeScreen.emptyText(for: status)
+        }
     }
 
     private var lobbyButtons: [(String, () -> Void)] {
         let back = (L10n.t("돌아가기"), onClose)
-        guard center.status == .permissionDenied, center.peers.isEmpty else { return [back] }
-        return [(L10n.t("설정 열기"), HGSSTradeScreen.openLocalNetworkSettings), back]
+        guard center.peers.isEmpty, let open = HGSSTradeScreen.settingsAction(for: center.status) else { return [back] }
+        return [(L10n.t("설정 열기"), open), back]
     }
 
     private func choose(_ peer: TradeTrainer) {

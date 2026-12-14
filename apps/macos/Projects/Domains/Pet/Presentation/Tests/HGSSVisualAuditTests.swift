@@ -1276,6 +1276,15 @@ struct HGSSVisualAuditTests {
         gold.center.open()
         gold.link.onStatus?(.permissionDenied)
         try render(screen(gold), name: "trade-permission")
+        // macOS 14 has no local network permission: an empty lobby points to the firewall and opens Network settings.
+        let guidesFirewall = HGSSTradeScreen.guidesFirewall
+        HGSSTradeScreen.guidesFirewall = true
+        gold.link.onStatus?(.searching)
+        try render(screen(gold), name: "trade-firewall")
+        #expect(HGSSTradeScreen.settingsAction(for: .searching) != nil)
+        HGSSTradeScreen.guidesFirewall = false
+        #expect(HGSSTradeScreen.settingsAction(for: .searching) == nil && HGSSTradeScreen.settingsAction(for: .permissionDenied) != nil)
+        HGSSTradeScreen.guidesFirewall = guidesFirewall
         gold.link.onStatus?(.unavailable)
         try render(screen(gold), name: "trade-offline")
         gold.link.onStatus?(.searching)

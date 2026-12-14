@@ -373,6 +373,14 @@ private final class PixelGamePanel: NSPanel {
             return position.map { NSCursor.frameResize(position: $0, directions: .all) }
         }
         if edges.isEmpty { return nil }
+        // macOS 14 has no public diagonal cursor; these are the ones AppKit shows at a window's corners there
+        // (present on macOS 14.8 and 27). Without them a corner falls back to the left-right cursor.
+        let diagonal = edges == [.top, .left] || edges == [.bottom, .right] ? "_windowResizeNorthWestSouthEastCursor"
+            : edges == [.top, .right] || edges == [.bottom, .left] ? "_windowResizeNorthEastSouthWestCursor" : nil
+        if let diagonal, NSCursor.responds(to: NSSelectorFromString(diagonal)),
+           let cursor = NSCursor.perform(NSSelectorFromString(diagonal))?.takeUnretainedValue() as? NSCursor {
+            return cursor
+        }
         return edges.isDisjoint(with: [.left, .right]) ? .resizeUpDown : .resizeLeftRight
     }
 

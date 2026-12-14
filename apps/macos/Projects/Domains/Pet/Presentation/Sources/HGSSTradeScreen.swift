@@ -196,8 +196,15 @@ struct HGSSTradeScreen: View {
         row.blocked ? center.unblock(row.trainer) : center.request(row.trainer)
     }
 
-    static func emptyText(for status: TradeLinkStatus) -> String {
+    /// macOS 14 has no local network permission (it came with macOS 15), but its firewall can refuse the link, so an
+    /// empty lobby there points to the firewall instead (spec 2026-12-14-sonoma-link-lobby-guide).
+    @MainActor static var guidesFirewall = !ProcessInfo.processInfo.isOperatingSystemAtLeast(
+        OperatingSystemVersion(majorVersion: 15, minorVersion: 0, patchVersion: 0))
+
+    @MainActor static func emptyText(for status: TradeLinkStatus) -> String {
         switch status {
+        case .searching where guidesFirewall:
+            L10n.t("근처에 교환할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi인지, 시스템 설정 > 네트워크 > 방화벽에서\nPokeAIlday 연결이 허용됐는지 확인해 주세요.")
         case .searching: L10n.t("근처에 교환할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi에서 상대도 교환 화면을 열어야 해요.")
         case .permissionDenied: L10n.t("로컬 네트워크 접근이 꺼져 있어요.\n개인정보 보호 및 보안 > 로컬 네트워크에서 켜 주세요.")
         case .unavailable: L10n.t("네트워크에 연결할 수 없어요.\nWi‑Fi 연결을 확인해 주세요.")
@@ -206,12 +213,22 @@ struct HGSSTradeScreen: View {
 
     private var lobbyButtons: [(String, () -> Void)] {
         let back = (L10n.t("돌아가기"), onClose)
-        guard center.status == .permissionDenied, center.peers.isEmpty else { return [back] }
-        return [(L10n.t("설정 열기"), Self.openLocalNetworkSettings), back]
+        guard center.peers.isEmpty, let open = Self.settingsAction(for: center.status) else { return [back] }
+        return [(L10n.t("설정 열기"), open), back]
     }
 
-    static func openLocalNetworkSettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_LocalNetwork") { NSWorkspace.shared.open(url) }
+    /// What **설정 열기** beside an empty lobby opens, if settings can help: the local network permission, or on macOS
+    /// 14 the Network settings that list the firewall (its own pane has no link there).
+    @MainActor static func settingsAction(for status: TradeLinkStatus) -> (() -> Void)? {
+        switch status {
+        case .permissionDenied: { open("x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_LocalNetwork") }
+        case .searching where guidesFirewall: { open("x-apple.systempreferences:com.apple.Network-Settings.extension") }
+        default: nil
+        }
+    }
+
+    private static func open(_ settings: String) {
+        if let url = URL(string: settings) { NSWorkspace.shared.open(url) }
     }
 
     // MARK: Choosing

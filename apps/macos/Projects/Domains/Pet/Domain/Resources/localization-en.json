@@ -168,6 +168,8 @@
  "근처 트레이너를 찾고 있어요…": "Looking for nearby Trainers…",
  "근처 트레이너": "Nearby Trainers",
  "근처에 교환할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi에서 상대도 교환 화면을 열어야 해요.": "No Trainers to trade with nearby.\nThe other Trainer must open Trade on the same Wi‑Fi.",
+ "근처에 교환할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi인지, 시스템 설정 > 네트워크 > 방화벽에서\nPokeAIlday 연결이 허용됐는지 확인해 주세요.": "No Trainers to trade with nearby.\nCheck you share a Wi‑Fi and that PokeAIlday is\nallowed in System Settings > Network > Firewall.",
+ "근처에 대전할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi인지, 시스템 설정 > 네트워크 > 방화벽에서\nPokeAIlday 연결이 허용됐는지 확인해 주세요.": "No Trainers nearby to battle.\nCheck you share a Wi‑Fi and that PokeAIlday is\nallowed in System Settings > Network > Firewall.",
  "교환할 상대를 골라 주세요. (외 {count}명)": "Choose a Trainer to trade with. ({count} more)",
  "교환할 상대를 골라 주세요.": "Choose a Trainer to trade with.",
  "{name|과/와} 교환": "Trade with {name}",
