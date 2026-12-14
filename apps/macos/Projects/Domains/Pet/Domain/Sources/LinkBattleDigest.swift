@@ -20,6 +20,11 @@ public enum LinkBattleDigest {
     private static func sorted(_ ids: Set<UUID>?) -> [String]? { ids?.map(\.uuidString).sorted() }
 
     public static func make(_ game: TrainerGame) -> String {
+        SHA256.hash(data: encoded(game)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The bytes `make` hashes; the Windows fixtures keep them to show where two engines part.
+    static func encoded(_ game: TrainerGame) -> Data {
         let original = game.battle
         var battle = original
         battle?.log = ""
@@ -39,6 +44,6 @@ public enum LinkBattleDigest {
         encoder.outputFormatting = .sortedKeys
         // Every field is plain Codable data; a failure must not hash empty data on both sides and "match".
         guard let data = try? encoder.encode(snapshot) else { preconditionFailure("Link battle digest could not encode the battle") }
-        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        return data
     }
 }
