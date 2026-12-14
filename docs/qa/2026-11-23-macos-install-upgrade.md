@@ -452,3 +452,18 @@ Finder에서 배경 파일을 별도 아이콘으로 표시해 가로 스크롤�
 | 웹 | `make web-deploy` 뒤 pokeailday.com과 pokeailday.vercel.app 모두 `latest.json` 0.3.12(49), appcast build 49, 다운로드 버튼 v0.3.12 DMG, 루트 200이다. |
 
 확인하지 못한 것: 처음 설치의 DMG 창, 0.3.11 이전 버전에서의 업데이트, 업데이트 뒤 라운지 TV 화면, 배포본에서 예약·`peer` 턴의 펫 반응과 쓰러진 뒤 상대 교체, 큰 세이브(배지·파티 6마리)로 한 업데이트.
+
+## 0.3.13(build 50) 배포 기록
+
+2026-12-15. `aa4b620`(준비 커밋)에서 빌드했다. `release-preflight.py` 통과. 배포한 DMG는 SHA-256 `f4a0cd5110dea6523ae363def945b7b7ec7e320091b284cf0df41a8953480c53`, 32,381,613바이트다. dSYM은 배포 Mac의 `PokeAIlday-release/dSYMs/v0.3.13-50/`에 보관했고 UUID(arm64 `84C87197-56F8-309E-86E2-F7F37CD5079C`, x86_64 `BFAC98D3-A7CC-3334-A1C4-A9DC75D274A2`)가 DMG 안 앱과 같다.
+
+| 경로 | 관찰 결과 |
+| --- | --- |
+| 자동 테스트 | 준비 직전 PetPresentation 915 통과. 새로워진 점과 TV 뉴스는 게임 글꼴 한·영 렌더로 상자 안에 들어가는 것을 봤다. |
+| 서명·공증 | `build-dmg.sh`가 Developer ID 서명, 공증, staple, 전투 카탈로그 검증을 마쳤다. 공개 저장소에서 다시 받은 DMG의 앱은 `codesign --verify --deep --strict` 통과, `spctl` Notarized Developer ID, `stapler validate` 통과. |
+| 빌드와 커밋 | 빌드 중 작업 트리는 깨끗했다. |
+| 운영 분석 토큰 | 배포 Mac의 `PokeAIlday-release/analytics.xcconfig`로 빌드했다. 공개 저장소에서 다시 받은 DMG 안 앱이 `scripts/release_analytics.py` 대조를 통과했다. Info.plist는 0.3.13·50·`PokeAIldayUpdatesEnabled` YES. |
+| 릴리스 쌍 검증 | `make macos-release-verify STYLED_DMG=1`이 0.3.12(49)에서 후보(50)로 PASS. |
+| 0.3.12 → 0.3.13 Sparkle 앱 내 업데이트(게시 전) | macOS 14 가상 머신(`pokeailday-qa`)에서 했다. 공개 0.3.12 DMG에서 꺼낸 앱의 피드를 `PokeAIlday-downloads` v0.3.13 사전 릴리스의 서명된 `appcast.xml`·`latest.json`으로 바꾸고 Developer ID로 다시 서명해 VM의 `/Applications`에 넣었다. `POKEAILDAY_ANALYTICS_QA=1`로 열고 패널을 열자 "현재 버전 0.3.12 → 새 버전 0.3.13"과 새 문구, **업데이트** 버튼이 나왔고, 누르자 약 18초에 같은 경로가 build 50(Notarized Developer ID)으로 바뀌었다. 다시 실행된 앱은 QA 표식 없이 떠서 바로 종료했다. |
+| 업데이트 뒤 세이브 | QA 표식으로 build 50을 다시 열자 0.3.13 "새로워진 점" 네 줄이 나왔다. **확인**을 누르고 종료한 뒤 복호화한 QA 세이브는 가방 칸 저장 순서 외에 모든 값이 같다(도구 6종의 개수도 같다). |
+| 공개 DMG | 검증용 피드 파일을 지우고 v0.3.13을 정식 최신 릴리스로 바꾼 뒤 두 저장소에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같다(본 저장소는 비공개라 `gh release download`). 본 저장소 v0.3.13 태그는 `aa4b620`이다. |
