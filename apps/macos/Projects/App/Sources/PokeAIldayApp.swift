@@ -167,20 +167,20 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let walkingDirection = CurrentValueSubject<Bool?, Never>(nil)
         let jumps = CurrentValueSubject<PetJump?, Never>(nil)
-        let panel = FloatingPetPanel(
-            content: UpdateAwarePetView(store: tokenUsageStore, updates: updates,
+        let panel = FloatingPetPanel { panel in
+            UpdateAwarePetView(store: tokenUsageStore, updates: updates,
                 onInstall: { [weak self] in
                     self?.recordUpdateStarted()
                     self?.updates.install()
                 },
                 sprite: spriteLoader.image, metrics: spriteLoader.metrics, menuIcon: spriteLoader.menuIcon,
                 walkingDirection: walkingDirection, jumps: jumps,
-                onTopContentInsetChange: { [weak self] in self?.petPanel?.topContentInset = $0 },
-                onBottomContentInsetChange: { [weak self] in self?.petPanel?.bottomContentInset = $0 },
-                onWalkingEnabledChange: { [weak self] in self?.petPanel?.allowsWalking = $0 },
-                onRoamingActivityChange: { [weak self] in self?.petPanel?.isRoamingActive = $0 },
-                onWalkingBoundsChange: { [weak self] in self?.petPanel?.walkingBounds = $0 })
-        )
+                onTopContentInsetChange: { [weak panel] in panel?.topContentInset = $0 },
+                onBottomContentInsetChange: { [weak panel] in panel?.bottomContentInset = $0 },
+                onWalkingEnabledChange: { [weak panel] in panel?.allowsWalking = $0 },
+                onRoamingActivityChange: { [weak panel] in panel?.isRoamingActive = $0 },
+                onWalkingBoundsChange: { [weak panel] in panel?.walkingBounds = $0 })
+        }
         panel.onWalkingDirectionChange = { walkingDirection.send($0) }
         panel.onJump = { jumps.send(PetJump(start: Date(), crouch: FloatingPetPanel.jumpCrouch, air: $0)) }
         let preferenceChanges = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)

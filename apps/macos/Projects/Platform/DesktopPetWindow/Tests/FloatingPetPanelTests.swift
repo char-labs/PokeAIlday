@@ -532,6 +532,20 @@ struct FloatingPetPanelTests {
         #expect(sprite.maxX <= shelf.minX + 0.5)
     }
 
+    /// Report 2026-12-14 (macOS 14): the pet view's first `onChange(initial:)` ran while the panel was being created,
+    /// before the app stored it, so the walking bounds never arrived and an unlocked pet never fell.
+    @Test func theContentSendsItsFirstValuesToThePanelBeingCreated() {
+        _ = NSApplication.shared
+        let body = CGRect(x: 30, y: 39, width: 28, height: 30)
+        let panel = FloatingPetPanel { panel in
+            Color.clear.onChange(of: body, initial: true) { [weak panel] _, value in panel?.walkingBounds = value }
+        }
+        defer { panel.close() }
+        panel.orderFrontRegardless()
+        panel.contentView?.layoutSubtreeIfNeeded()
+        #expect(panel.walkingBounds == body)
+    }
+
     /// Report 2026-12-14 (Sonoma): shrinking the Dock left an idle (not roaming) unlocked pet floating at the old
     /// Dock height, since only walking pets rescan. The screen-parameters change makes it stand again.
     @Test func anIdlePetOnTheDockFallsOntoItWhenTheDockShrinks() throws {
@@ -822,7 +836,7 @@ extension FloatingPetPanelTests {
 extension FloatingPetPanel {
     /// Tests describe their own screen: a full-screen app on the machine running them must not take the Dock away.
     static func forTesting() -> FloatingPetPanel {
-        let panel = FloatingPetPanel(content: Color.clear)
+        let panel = FloatingPetPanel { _ in Color.clear }
         panel.isFullScreenSpace = { _, _ in false }
         return panel
     }

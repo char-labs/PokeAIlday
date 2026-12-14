@@ -187,7 +187,10 @@ public final class FloatingPetPanel: NSPanel {
         return constrained
     }
 
-    public init<Content: View>(content: Content) {
+    /// `content` gets the panel itself. On macOS 14 the hosting view runs the first `onChange(initial:)` while the
+    /// panel is still being created, before the caller has stored it, so callbacks must reach this panel directly
+    /// (2026-12-14: the walking bounds never arrived and an unlocked pet never fell).
+    public init<Content: View>(content: (FloatingPetPanel) -> Content) {
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 112, height: 112),
             styleMask: [.borderless, .nonactivatingPanel],
@@ -201,7 +204,7 @@ public final class FloatingPetPanel: NSPanel {
         level = FloatingPetPanel.petLevel
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         isMovableByWindowBackground = false
-        contentView = FirstMouseHostingView(rootView: content)
+        contentView = FirstMouseHostingView(rootView: content(self))
         setFrameOrigin(NSPoint(x: 110, y: 32))
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification,
                                                           object: nil, queue: .main) { [weak self] _ in
