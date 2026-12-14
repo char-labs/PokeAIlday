@@ -1,0 +1,211 @@
+[
+  {
+    "request" : {
+      "_0" : {
+        "appearance" : "male",
+        "id" : "00000000-0000-4000-8000-000000000101",
+        "name" : "Gold"
+      },
+      "acceptsVoltTackle" : true,
+      "previewsFocus" : true,
+      "session" : "00000000-0000-4000-8000-000000000201"
+    }
+  },
+  {
+    "request" : {
+      "_0" : {
+        "appearance" : "male",
+        "id" : "00000000-0000-4000-8000-000000000101",
+        "name" : "Gold"
+      },
+      "session" : "00000000-0000-4000-8000-000000000202"
+    }
+  },
+  {
+    "accept" : {
+      "_0" : {
+        "appearance" : "male",
+        "id" : "00000000-0000-4000-8000-000000000101",
+        "name" : "Gold"
+      },
+      "acceptsVoltTackle" : true,
+      "previewsFocus" : true
+    }
+  },
+  {
+    "decline" : {
+
+    }
+  },
+  {
+    "focus" : {
+      "dexNumber" : 25
+    }
+  },
+  {
+    "focus" : {
+
+    }
+  },
+  {
+    "offer" : {
+      "_0" : {
+        "ability" : {
+          "abilityId" : 9,
+          "catalogVersion" : "local-abilities-v1",
+          "dexNumber" : 25,
+          "displayName" : "정전기",
+          "identifier" : "static",
+          "slot" : 1,
+          "supported" : true
+        },
+        "heldItem" : "oran-berry",
+        "hp" : 50,
+        "id" : "00000000-0000-4000-8000-000000000002",
+        "learning" : {
+          "catalogVersion" : "hgss-local-v1",
+          "level" : 22,
+          "pending" : [
+
+          ],
+          "processed" : [
+            84,
+            45,
+            39,
+            86,
+            98,
+            104,
+            21
+          ],
+          "species" : 25
+        },
+        "moves" : [
+          {
+            "basePP" : 20,
+            "damageClass" : "status",
+            "displayName" : "전기자석파",
+            "maxPP" : 20,
+            "moveId" : 86,
+            "name" : "Thunder Wave",
+            "power" : 0,
+            "pp" : 20,
+            "ppUps" : 0,
+            "supported" : true,
+            "type" : "electric"
+          },
+          {
+            "basePP" : 30,
+            "damageClass" : "physical",
+            "displayName" : "전광석화",
+            "maxPP" : 30,
+            "moveId" : 98,
+            "name" : "Quick Attack",
+            "power" : 40,
+            "pp" : 30,
+            "ppUps" : 0,
+            "supported" : true,
+            "type" : "normal"
+          },
+          {
+            "basePP" : 15,
+            "damageClass" : "status",
+            "displayName" : "그림자분신",
+            "maxPP" : 15,
+            "moveId" : 104,
+            "name" : "Double Team",
+            "power" : 0,
+            "pp" : 15,
+            "ppUps" : 0,
+            "supported" : true,
+            "type" : "normal"
+          },
+          {
+            "basePP" : 20,
+            "damageClass" : "physical",
+            "displayName" : "힘껏치기",
+            "maxPP" : 20,
+            "moveId" : 21,
+            "name" : "Slam",
+            "power" : 80,
+            "pp" : 20,
+            "ppUps" : 0,
+            "supported" : true,
+            "type" : "normal"
+          }
+        ],
+        "nickname" : "피카",
+        "progression" : {
+          "learnedMoves" : [
+
+          ],
+          "processedTokenCount" : 0,
+          "profile" : {
+            "experience" : 2200,
+            "level" : 22,
+            "speciesName" : "Pikachu"
+          },
+          "queuedLevelUps" : [
+
+          ],
+          "suppressesEvolutionForCurrentBatch" : false
+        },
+        "serverStats" : {
+          "captureRate" : 190,
+          "catalogVersion" : "local-v1",
+          "dexNumber" : 25,
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful",
+          "values" : [
+            50,
+            29,
+            21,
+            27,
+            24,
+            48
+          ]
+        },
+        "status" : "paralysis"
+      },
+      "revision" : "00000000-0000-4000-8000-000000000203"
+    }
+  },
+  {
+    "confirmOffers" : {
+      "mine" : "00000000-0000-4000-8000-000000000203",
+      "theirs" : "00000000-0000-4000-8000-000000000204"
+    }
+  },
+  {
+    "committed" : {
+
+    }
+  },
+  {
+    "unsettled" : {
+      "_0" : "00000000-0000-4000-8000-000000000201"
+    }
+  },
+  {
+    "outcome" : {
+      "_0" : "00000000-0000-4000-8000-000000000201",
+      "saved" : true
+    }
+  },
+  {
+    "cancel" : {
+
+    }
+  },
+  {
+    "offerRefused" : {
+
+    }
+  }
+]

@@ -1,0 +1,666 @@
+[
+  {
+    "ability" : {
+      "abilityId" : 65,
+      "catalogVersion" : "local-abilities-v1",
+      "dexNumber" : 1,
+      "displayName" : "심록",
+      "identifier" : "overgrow",
+      "slot" : 1,
+      "supported" : true
+    },
+    "hp" : 19,
+    "id" : "00000000-0000-4000-8000-000000000001",
+    "learning" : {
+      "catalogVersion" : "hgss-local-v1",
+      "level" : 5,
+      "pending" : [
+
+      ],
+      "processed" : [
+        33,
+        45
+      ],
+      "species" : 1
+    },
+    "moves" : [
+      {
+        "basePP" : 35,
+        "damageClass" : "physical",
+        "displayName" : "몸통박치기",
+        "maxPP" : 35,
+        "moveId" : 33,
+        "name" : "Tackle",
+        "power" : 35,
+        "pp" : 35,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "normal"
+      },
+      {
+        "basePP" : 40,
+        "damageClass" : "status",
+        "displayName" : "울음소리",
+        "maxPP" : 40,
+        "moveId" : 45,
+        "name" : "Growl",
+        "power" : 0,
+        "pp" : 40,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "normal"
+      }
+    ],
+    "progression" : {
+      "learnedMoves" : [
+
+      ],
+      "processedTokenCount" : 0,
+      "profile" : {
+        "experience" : 500,
+        "level" : 5,
+        "speciesName" : "Bulbasaur"
+      },
+      "queuedLevelUps" : [
+
+      ],
+      "suppressesEvolutionForCurrentBatch" : false
+    },
+    "serverStats" : {
+      "captureRate" : 45,
+      "catalogVersion" : "local-v1",
+      "dexNumber" : 1,
+      "ivs" : [
+        1,
+        7,
+        30,
+        11,
+        25,
+        0
+      ],
+      "nature" : "brave",
+      "values" : [
+        19,
+        11,
+        11,
+        12,
+        12,
+        8
+      ]
+    }
+  },
+  {
+    "ability" : {
+      "abilityId" : 9,
+      "catalogVersion" : "local-abilities-v1",
+      "dexNumber" : 25,
+      "displayName" : "정전기",
+      "identifier" : "static",
+      "slot" : 1,
+      "supported" : true
+    },
+    "heldItem" : "oran-berry",
+    "hp" : 50,
+    "id" : "00000000-0000-4000-8000-000000000002",
+    "learning" : {
+      "catalogVersion" : "hgss-local-v1",
+      "level" : 22,
+      "pending" : [
+
+      ],
+      "processed" : [
+        84,
+        45,
+        39,
+        86,
+        98,
+        104,
+        21
+      ],
+      "species" : 25
+    },
+    "moves" : [
+      {
+        "basePP" : 20,
+        "damageClass" : "status",
+        "displayName" : "전기자석파",
+        "maxPP" : 20,
+        "moveId" : 86,
+        "name" : "Thunder Wave",
+        "power" : 0,
+        "pp" : 20,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "electric"
+      },
+      {
+        "basePP" : 30,
+        "damageClass" : "physical",
+        "displayName" : "전광석화",
+        "maxPP" : 30,
+        "moveId" : 98,
+        "name" : "Quick Attack",
+        "power" : 40,
+        "pp" : 30,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "normal"
+      },
+      {
+        "basePP" : 15,
+        "damageClass" : "status",
+        "displayName" : "그림자분신",
+        "maxPP" : 15,
+        "moveId" : 104,
+        "name" : "Double Team",
+        "power" : 0,
+        "pp" : 15,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "normal"
+      },
+      {
+        "basePP" : 20,
+        "damageClass" : "physical",
+        "displayName" : "힘껏치기",
+        "maxPP" : 20,
+        "moveId" : 21,
+        "name" : "Slam",
+        "power" : 80,
+        "pp" : 20,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "normal"
+      }
+    ],
+    "nickname" : "피카",
+    "progression" : {
+      "learnedMoves" : [
+
+      ],
+      "processedTokenCount" : 0,
+      "profile" : {
+        "experience" : 2200,
+        "level" : 22,
+        "speciesName" : "Pikachu"
+      },
+      "queuedLevelUps" : [
+
+      ],
+      "suppressesEvolutionForCurrentBatch" : false
+    },
+    "serverStats" : {
+      "captureRate" : 190,
+      "catalogVersion" : "local-v1",
+      "dexNumber" : 25,
+      "ivs" : [
+        14,
+        2,
+        15,
+        4,
+        9,
+        19
+      ],
+      "nature" : "bashful",
+      "values" : [
+        50,
+        29,
+        21,
+        27,
+        24,
+        48
+      ]
+    },
+    "status" : "paralysis"
+  },
+  {
+    "ability" : {
+      "abilityId" : 22,
+      "catalogVersion" : "local-abilities-v1",
+      "dexNumber" : 130,
+      "displayName" : "위협",
+      "identifier" : "intimidate",
+      "slot" : 1,
+      "supported" : true
+    },
+    "captureBall" : "ultraBall",
+    "hp" : 67,
+    "id" : "00000000-0000-4000-8000-000000000003",
+    "learning" : {
+      "catalogVersion" : "hgss-local-v1",
+      "level" : 41,
+      "pending" : [
+
+      ],
+      "processed" : [
+        37,
+        44,
+        82,
+        43,
+        239,
+        423,
+        401,
+        240,
+        56
+      ],
+      "species" : 130
+    },
+    "moves" : [
+      {
+        "basePP" : 15,
+        "damageClass" : "physical",
+        "displayName" : "얼음엄니",
+        "maxPP" : 15,
+        "moveId" : 423,
+        "name" : "Ice Fang",
+        "power" : 65,
+        "pp" : 15,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "ice"
+      },
+      {
+        "basePP" : 10,
+        "damageClass" : "physical",
+        "displayName" : "아쿠아테일",
+        "maxPP" : 10,
+        "moveId" : 401,
+        "name" : "Aqua Tail",
+        "power" : 90,
+        "pp" : 10,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "water"
+      },
+      {
+        "basePP" : 5,
+        "damageClass" : "status",
+        "displayName" : "비바라기",
+        "maxPP" : 5,
+        "moveId" : 240,
+        "name" : "Rain Dance",
+        "power" : 0,
+        "pp" : 5,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "water"
+      },
+      {
+        "basePP" : 5,
+        "damageClass" : "special",
+        "displayName" : "하이드로펌프",
+        "maxPP" : 5,
+        "moveId" : 56,
+        "name" : "Hydro Pump",
+        "power" : 120,
+        "pp" : 5,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "water"
+      }
+    ],
+    "progression" : {
+      "learnedMoves" : [
+
+      ],
+      "processedTokenCount" : 0,
+      "profile" : {
+        "experience" : 4100,
+        "level" : 41,
+        "speciesName" : "Gyarados"
+      },
+      "queuedLevelUps" : [
+
+      ],
+      "suppressesEvolutionForCurrentBatch" : false
+    },
+    "serverStats" : {
+      "captureRate" : 45,
+      "catalogVersion" : "local-v1",
+      "dexNumber" : 130,
+      "ivs" : [
+        13,
+        9,
+        1,
+        15,
+        22,
+        7
+      ],
+      "nature" : "quiet",
+      "values" : [
+        134,
+        111,
+        70,
+        66,
+        96,
+        66
+      ]
+    }
+  },
+  {
+    "ability" : {
+      "abilityId" : 28,
+      "catalogVersion" : "local-abilities-v1",
+      "dexNumber" : 64,
+      "displayName" : "싱크로",
+      "identifier" : "synchronize",
+      "slot" : 1,
+      "supported" : true
+    },
+    "hp" : 67,
+    "id" : "00000000-0000-4000-8000-000000000004",
+    "learning" : {
+      "catalogVersion" : "hgss-local-v1",
+      "level" : 30,
+      "pending" : [
+
+      ],
+      "processed" : [
+        100,
+        134,
+        93,
+        93,
+        50,
+        357,
+        60,
+        115,
+        105
+      ],
+      "species" : 64
+    },
+    "moves" : [
+      {
+        "basePP" : 40,
+        "damageClass" : "status",
+        "displayName" : "미라클아이",
+        "maxPP" : 40,
+        "moveId" : 357,
+        "name" : "Miracle Eye",
+        "power" : 0,
+        "pp" : 40,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "psychic"
+      },
+      {
+        "basePP" : 20,
+        "damageClass" : "special",
+        "displayName" : "환상빔",
+        "maxPP" : 20,
+        "moveId" : 60,
+        "name" : "Psybeam",
+        "power" : 65,
+        "pp" : 20,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "psychic"
+      },
+      {
+        "basePP" : 20,
+        "damageClass" : "status",
+        "displayName" : "리플렉터",
+        "maxPP" : 20,
+        "moveId" : 115,
+        "name" : "Reflect",
+        "power" : 0,
+        "pp" : 20,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "psychic"
+      },
+      {
+        "basePP" : 5,
+        "damageClass" : "status",
+        "displayName" : "HP회복",
+        "maxPP" : 5,
+        "moveId" : 105,
+        "name" : "Recover",
+        "power" : 0,
+        "pp" : 5,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "normal"
+      }
+    ],
+    "progression" : {
+      "learnedMoves" : [
+
+      ],
+      "processedTokenCount" : 0,
+      "profile" : {
+        "experience" : 3000,
+        "level" : 30,
+        "speciesName" : "Kadabra"
+      },
+      "queuedLevelUps" : [
+
+      ],
+      "suppressesEvolutionForCurrentBatch" : false
+    },
+    "serverStats" : {
+      "captureRate" : 100,
+      "catalogVersion" : "local-v1",
+      "dexNumber" : 64,
+      "ivs" : [
+        10,
+        16,
+        31,
+        30,
+        25,
+        1
+      ],
+      "nature" : "rash",
+      "values" : [
+        67,
+        30,
+        32,
+        94,
+        48,
+        68
+      ]
+    }
+  },
+  {
+    "ability" : {
+      "abilityId" : 46,
+      "catalogVersion" : "local-abilities-v1",
+      "dexNumber" : 150,
+      "displayName" : "프레셔",
+      "identifier" : "pressure",
+      "slot" : 1,
+      "supported" : true
+    },
+    "captureBall" : "masterBall",
+    "hp" : 246,
+    "id" : "00000000-0000-4000-8000-000000000005",
+    "learning" : {
+      "catalogVersion" : "hgss-local-v1",
+      "level" : 70,
+      "pending" : [
+
+      ],
+      "processed" : [
+        93,
+        50,
+        112,
+        129,
+        248,
+        244,
+        357,
+        54,
+        427,
+        133,
+        384,
+        385
+      ],
+      "species" : 150
+    },
+    "moves" : [
+      {
+        "basePP" : 20,
+        "damageClass" : "physical",
+        "displayName" : "사이코커터",
+        "maxPP" : 20,
+        "moveId" : 427,
+        "name" : "Psycho Cut",
+        "power" : 70,
+        "pp" : 20,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "psychic"
+      },
+      {
+        "basePP" : 20,
+        "damageClass" : "status",
+        "displayName" : "망각술",
+        "maxPP" : 20,
+        "moveId" : 133,
+        "name" : "Amnesia",
+        "power" : 0,
+        "pp" : 20,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "psychic"
+      },
+      {
+        "basePP" : 10,
+        "damageClass" : "status",
+        "displayName" : "파워스웹",
+        "maxPP" : 10,
+        "moveId" : 384,
+        "name" : "Power Swap",
+        "power" : 0,
+        "pp" : 10,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "psychic"
+      },
+      {
+        "basePP" : 10,
+        "damageClass" : "status",
+        "displayName" : "가드스웹",
+        "maxPP" : 10,
+        "moveId" : 385,
+        "name" : "Guard Swap",
+        "power" : 0,
+        "pp" : 10,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "psychic"
+      }
+    ],
+    "progression" : {
+      "learnedMoves" : [
+
+      ],
+      "processedTokenCount" : 0,
+      "profile" : {
+        "experience" : 7000,
+        "level" : 70,
+        "speciesName" : "Mewtwo"
+      },
+      "queuedLevelUps" : [
+
+      ],
+      "suppressesEvolutionForCurrentBatch" : false
+    },
+    "serverStats" : {
+      "captureRate" : 3,
+      "catalogVersion" : "local-v1",
+      "dexNumber" : 150,
+      "ivs" : [
+        26,
+        24,
+        7,
+        5,
+        5,
+        4
+      ],
+      "nature" : "hasty",
+      "values" : [
+        246,
+        175,
+        121,
+        224,
+        134,
+        207
+      ]
+    }
+  },
+  {
+    "ability" : {
+      "abilityId" : 7,
+      "catalogVersion" : "local-abilities-v1",
+      "dexNumber" : 132,
+      "displayName" : "유연",
+      "identifier" : "limber",
+      "slot" : 1,
+      "supported" : true
+    },
+    "hp" : 33,
+    "id" : "00000000-0000-4000-8000-000000000006",
+    "learning" : {
+      "catalogVersion" : "hgss-local-v1",
+      "level" : 12,
+      "pending" : [
+
+      ],
+      "processed" : [
+        144
+      ],
+      "species" : 132
+    },
+    "moves" : [
+      {
+        "basePP" : 10,
+        "damageClass" : "status",
+        "displayName" : "변신",
+        "maxPP" : 10,
+        "moveId" : 144,
+        "name" : "Transform",
+        "power" : 0,
+        "pp" : 10,
+        "ppUps" : 0,
+        "supported" : true,
+        "type" : "normal"
+      }
+    ],
+    "progression" : {
+      "learnedMoves" : [
+
+      ],
+      "processedTokenCount" : 0,
+      "profile" : {
+        "experience" : 1200,
+        "level" : 12,
+        "speciesName" : "Ditto"
+      },
+      "queuedLevelUps" : [
+
+      ],
+      "suppressesEvolutionForCurrentBatch" : false
+    },
+    "serverStats" : {
+      "captureRate" : 35,
+      "catalogVersion" : "local-v1",
+      "dexNumber" : 132,
+      "ivs" : [
+        0,
+        25,
+        6,
+        16,
+        7,
+        16
+      ],
+      "nature" : "brave",
+      "values" : [
+        33,
+        20,
+        17,
+        18,
+        17,
+        16
+      ]
+    }
+  }
+]

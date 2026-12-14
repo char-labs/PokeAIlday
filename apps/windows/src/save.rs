@@ -9,12 +9,163 @@ use std::path::{Path, PathBuf};
 
 pub const VERSION: u32 = 1;
 
+/// The Trainer Card (macOS `TrainerProfile`): a name of up to 7 characters, the picture, and an ID drawn
+/// once (a UUID string) that renaming keeps.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Trainer {
+    pub name: String,
+    /// `male` or `female`, as the macOS save.
+    pub appearance: String,
+    pub id: String,
+}
+
+/// The pet's right-click toggles and size (macOS `PetDisplayPreferences`, kept there in UserDefaults).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Display {
+    /// "펫 고정": the pet does not walk.
+    pub pinned: bool,
+    pub mini: bool,
+    pub shows_name: bool,
+    pub shows_experience: bool,
+    /// The pet scale in quarters: macOS `petScale` 0.5...3 in 0.25 steps, 1 by default.
+    pub scale_quarters: u8,
+    /// `lounge-intro-seen-v3`: the Lounge's first-visit note has shown on this PC.
+    pub lounge_intro_seen: bool,
+    /// Settings (docs/specs/2026-12-13-windows-settings.md): the tray's notifications, on unless turned off.
+    pub notifications_off: bool,
+    /// `LanguagePreference`: the system's, or a fixed language.
+    pub language: LanguageChoice,
+    /// `EncounterWaitingTheme.classic`; the meadow (들판) is the default.
+    pub classic_waiting: bool,
+    /// `LoungeSetting` off: the menu opens the shop, PC and communication itself.
+    pub lounge_off: bool,
+}
+
+/// `LanguagePreference`: follow Windows, or a fixed language.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LanguageChoice {
+    #[default]
+    System,
+    Korean,
+    English,
+}
+
+impl LanguageChoice {
+    /// The language in use; `system_korean` is whether Windows' UI language is Korean.
+    pub fn korean(self, system_korean: bool) -> bool {
+        match self {
+            LanguageChoice::System => system_korean,
+            LanguageChoice::Korean => true,
+            LanguageChoice::English => false,
+        }
+    }
+}
+
+impl Display {
+    pub const SCALE_QUARTERS: std::ops::RangeInclusive<u8> = 2..=12;
+
+    pub fn scale(&self) -> f64 {
+        f64::from(self.scale_quarters.clamp(2, 12)) / 4.0
+    }
+
+    /// macOS `stepPetScale`: moves on to the next scale whose picture (screen pixels per art pixel) differs,
+    /// and stays put if none in the range does.
+    pub fn step_scale(&mut self, steps: i8, picture: impl Fn(f64) -> u32) {
+        let current = self.scale_quarters.clamp(2, 12);
+        let mut next = current;
+        loop {
+            let Some(candidate) = next.checked_add_signed(steps) else {
+                return;
+            };
+            if !Self::SCALE_QUARTERS.contains(&candidate) {
+                return;
+            }
+            next = candidate;
+            if picture(f64::from(next) / 4.0) != picture(f64::from(current) / 4.0) {
+                self.scale_quarters = next;
+                return;
+            }
+        }
+    }
+
+    /// Whether "크게"/"작게" can change the picture at all, for greying the menu item.
+    pub fn can_step(&self, steps: i8, picture: impl Fn(f64) -> u32) -> bool {
+        let mut probe = *self;
+        probe.step_scale(steps, picture);
+        probe.scale_quarters != self.scale_quarters.clamp(2, 12)
+    }
+}
+
+impl Default for Display {
+    fn default() -> Self {
+        Display {
+            pinned: true,
+            mini: false,
+            shows_name: true,
+            shows_experience: true,
+            scale_quarters: 4,
+            lounge_intro_seen: false,
+            notifications_off: false,
+            language: LanguageChoice::System,
+            classic_waiting: false,
+            lounge_off: false,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GameSave {
     pub version: u32,
     pub pet: Option<Pet>,
+    /// Saves from before the Trainer Card have none.
+    #[serde(default)]
+    pub trainer: Option<Trainer>,
+    #[serde(default)]
+    pub display: Display,
+    /// The party; the first member is `pet`. Saves from before the party get it at launch.
+    #[serde(default)]
+    pub party: Vec<crate::pokemon::PartyPokemon>,
+    /// `TrainerGame.money`, 5,000 at the start as on macOS.
+    #[serde(default = "starting_money")]
+    pub money: u32,
+    /// `TrainerGame.battlePoints`, at most 9,999.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub battle_points: u32,
+    /// When the starter was chosen, in Unix seconds (`adventureStartedAt`); saves from before have none.
+    #[serde(default)]
+    pub adventure_started_at: Option<i64>,
+    /// The bag (`TrainerGame.inventory`); saves from before it start with the macOS starting items.
+    #[serde(default)]
+    pub inventory: crate::items::Inventory,
+    /// The wild side of `TrainerGame` (W4): the encounter gauge, the waiting Pokémon and the dex records.
+    #[serde(default)]
+    pub encounter: crate::adventure::Encounter,
+    /// `TrainerGame.unsettledTrade`: a nearby trade the other side may not have saved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unsettled_trade: Option<crate::link::rules::TradeRecord>,
+    /// `recentTradeIDs`, the last 16.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub recent_trade_ids: Vec<String>,
+    /// `blockedTraders`, the last 64 trainer IDs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blocked_traders: Vec<String>,
+    /// `linkBattleRecords`: the running score against each nearby trainer, by trainer ID.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub link_battle_records: std::collections::BTreeMap<String, crate::link::battle::Record>,
+    /// `unconfirmedLinkBattles`: results saved here whose other side has not said it saved too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unconfirmed_link_battles: Vec<crate::link::battle::Unconfirmed>,
+    /// `recentLinkBattleIDs`, the last 16.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub recent_link_battle_ids: Vec<String>,
     pub window_x: i32,
     pub window_y: i32,
+}
+
+fn starting_money() -> u32 {
+    5_000
 }
 
 impl Default for GameSave {
@@ -22,6 +173,20 @@ impl Default for GameSave {
         GameSave {
             version: VERSION,
             pet: None,
+            trainer: None,
+            display: Display::default(),
+            party: Vec::new(),
+            money: starting_money(),
+            battle_points: 0,
+            adventure_started_at: None,
+            inventory: crate::items::Inventory::default(),
+            encounter: crate::adventure::Encounter::default(),
+            unsettled_trade: None,
+            recent_trade_ids: Vec::new(),
+            blocked_traders: Vec::new(),
+            link_battle_records: Default::default(),
+            unconfirmed_link_battles: Vec::new(),
+            recent_link_battle_ids: Vec::new(),
             window_x: i32::MIN,
             window_y: i32::MIN,
         }
@@ -160,9 +325,40 @@ mod dpapi {
     }
 }
 
+fn is_zero(value: &u32) -> bool {
+    *value == 0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pet_scale_skips_steps_that_draw_the_same_picture() {
+        // 96 DPI: twice the art pixels at scale 1, rounded.
+        let picture = |scale: f64| (2.0 * scale).round().max(1.0) as u32;
+        let mut display = Display::default();
+        display.step_scale(1, picture); // 1.25 -> 2.5 rounds to 3
+        assert_eq!(display.scale_quarters, 5);
+        display.step_scale(1, picture); // 1.5 is also 3: skipped to 1.75 (4)
+        assert_eq!(display.scale_quarters, 7);
+        display.scale_quarters = 12;
+        assert!(!display.can_step(1, picture));
+        display.step_scale(1, picture);
+        assert_eq!(display.scale_quarters, 12);
+        display.scale_quarters = 3; // 0.75 -> 1.5 rounds to 2; 0.5 -> 1
+        display.step_scale(-1, picture);
+        assert_eq!(display.scale_quarters, 2);
+        assert!(!display.can_step(-1, picture));
+    }
+
+    #[test]
+    fn saves_without_display_settings_get_the_macos_defaults() {
+        let old: GameSave =
+            serde_json::from_str(r#"{"version":1,"pet":null,"window_x":0,"window_y":0}"#).unwrap();
+        assert_eq!(old.display, Display::default());
+        assert!(old.display.pinned && old.display.shows_name && old.display.shows_experience);
+    }
 
     fn store(name: &str) -> (SaveStore, PathBuf) {
         let dir =

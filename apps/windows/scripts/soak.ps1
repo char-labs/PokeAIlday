@@ -108,12 +108,18 @@ $rest = Watch-Phase 'rest' $RestSeconds $null
 
 $file = Join-Path $transcripts 'session.jsonl'
 $script:row = 0
+# Rows as Claude Code writes them: one prompt opens the turn, replies stream, the end rests the pet.
+function Write-Row([string] $fields) {
+    $stamp = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'")
+    [IO.File]::AppendAllText($file, '{"timestamp":"' + $stamp + '",' + $fields + '}' + "`n")
+}
 $writeRow = {
     $script:row++
-    $line = '{"type":"assistant","message":{"id":"soak-' + $script:row + '","usage":{"input_tokens":400,"output_tokens":100}}}'
-    [IO.File]::AppendAllText($file, $line + "`n")
+    if ($script:row -eq 1) { Write-Row '"type":"user","promptId":"soak","turnOrigin":"human","promptSource":"typed"' }
+    Write-Row ('"type":"assistant","message":{"id":"soak-' + $script:row + '","usage":{"input_tokens":400,"output_tokens":100}}')
 }
 $work = Watch-Phase 'work' $WorkSeconds $writeRow
+Write-Row '"type":"assistant","message":{"id":"soak-end","stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}'
 $cool = Watch-Phase 'cool' $CoolSeconds $null
 
 $quit = Start-Process -FilePath $exePath -ArgumentList '--quit' -PassThru

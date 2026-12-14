@@ -1,0 +1,322 @@
+[
+  {
+    "request" : {
+      "_0" : {
+        "appearance" : "female",
+        "id" : "00000000-0000-4000-8000-000000000102",
+        "name" : "Lyra"
+      },
+      "appVersion" : "0.3.11",
+      "battleID" : "00000000-0000-4000-8000-000000000301",
+      "rule" : "flat",
+      "seedHalf" : 12345678901,
+      "size" : "three"
+    }
+  },
+  {
+    "accept" : {
+      "_0" : {
+        "appearance" : "female",
+        "id" : "00000000-0000-4000-8000-000000000102",
+        "name" : "Lyra"
+      },
+      "appVersion" : "0.3.11",
+      "seedHalf" : 42
+    }
+  },
+  {
+    "decline" : {
+      "_0" : "busy"
+    }
+  },
+  {
+    "ready" : {
+
+    }
+  },
+  {
+    "party" : {
+      "_0" : [
+        {
+          "ability" : {
+            "abilityId" : 65,
+            "catalogVersion" : "local-abilities-v1",
+            "dexNumber" : 1,
+            "displayName" : "심록",
+            "identifier" : "overgrow",
+            "slot" : 1,
+            "supported" : true
+          },
+          "hp" : 19,
+          "id" : "00000000-0000-4000-8000-000000000001",
+          "learning" : {
+            "catalogVersion" : "hgss-local-v1",
+            "level" : 5,
+            "pending" : [
+
+            ],
+            "processed" : [
+              33,
+              45
+            ],
+            "species" : 1
+          },
+          "moves" : [
+            {
+              "basePP" : 35,
+              "damageClass" : "physical",
+              "displayName" : "몸통박치기",
+              "maxPP" : 35,
+              "moveId" : 33,
+              "name" : "Tackle",
+              "power" : 35,
+              "pp" : 35,
+              "ppUps" : 0,
+              "supported" : true,
+              "type" : "normal"
+            },
+            {
+              "basePP" : 40,
+              "damageClass" : "status",
+              "displayName" : "울음소리",
+              "maxPP" : 40,
+              "moveId" : 45,
+              "name" : "Growl",
+              "power" : 0,
+              "pp" : 40,
+              "ppUps" : 0,
+              "supported" : true,
+              "type" : "normal"
+            }
+          ],
+          "progression" : {
+            "learnedMoves" : [
+
+            ],
+            "processedTokenCount" : 0,
+            "profile" : {
+              "experience" : 500,
+              "level" : 5,
+              "speciesName" : "Bulbasaur"
+            },
+            "queuedLevelUps" : [
+
+            ],
+            "suppressesEvolutionForCurrentBatch" : false
+          },
+          "serverStats" : {
+            "captureRate" : 45,
+            "catalogVersion" : "local-v1",
+            "dexNumber" : 1,
+            "ivs" : [
+              1,
+              7,
+              30,
+              11,
+              25,
+              0
+            ],
+            "nature" : "brave",
+            "values" : [
+              19,
+              11,
+              11,
+              12,
+              12,
+              8
+            ]
+          }
+        },
+        {
+          "ability" : {
+            "abilityId" : 9,
+            "catalogVersion" : "local-abilities-v1",
+            "dexNumber" : 25,
+            "displayName" : "정전기",
+            "identifier" : "static",
+            "slot" : 1,
+            "supported" : true
+          },
+          "heldItem" : "oran-berry",
+          "hp" : 50,
+          "id" : "00000000-0000-4000-8000-000000000002",
+          "learning" : {
+            "catalogVersion" : "hgss-local-v1",
+            "level" : 22,
+            "pending" : [
+
+            ],
+            "processed" : [
+              84,
+              45,
+              39,
+              86,
+              98,
+              104,
+              21
+            ],
+            "species" : 25
+          },
+          "moves" : [
+            {
+              "basePP" : 20,
+              "damageClass" : "status",
+              "displayName" : "전기자석파",
+              "maxPP" : 20,
+              "moveId" : 86,
+              "name" : "Thunder Wave",
+              "power" : 0,
+              "pp" : 20,
+              "ppUps" : 0,
+              "supported" : true,
+              "type" : "electric"
+            },
+            {
+              "basePP" : 30,
+              "damageClass" : "physical",
+              "displayName" : "전광석화",
+              "maxPP" : 30,
+              "moveId" : 98,
+              "name" : "Quick Attack",
+              "power" : 40,
+              "pp" : 30,
+              "ppUps" : 0,
+              "supported" : true,
+              "type" : "normal"
+            },
+            {
+              "basePP" : 15,
+              "damageClass" : "status",
+              "displayName" : "그림자분신",
+              "maxPP" : 15,
+              "moveId" : 104,
+              "name" : "Double Team",
+              "power" : 0,
+              "pp" : 15,
+              "ppUps" : 0,
+              "supported" : true,
+              "type" : "normal"
+            },
+            {
+              "basePP" : 20,
+              "damageClass" : "physical",
+              "displayName" : "힘껏치기",
+              "maxPP" : 20,
+              "moveId" : 21,
+              "name" : "Slam",
+              "power" : 80,
+              "pp" : 20,
+              "ppUps" : 0,
+              "supported" : true,
+              "type" : "normal"
+            }
+          ],
+          "nickname" : "피카",
+          "progression" : {
+            "learnedMoves" : [
+
+            ],
+            "processedTokenCount" : 0,
+            "profile" : {
+              "experience" : 2200,
+              "level" : 22,
+              "speciesName" : "Pikachu"
+            },
+            "queuedLevelUps" : [
+
+            ],
+            "suppressesEvolutionForCurrentBatch" : false
+          },
+          "serverStats" : {
+            "captureRate" : 190,
+            "catalogVersion" : "local-v1",
+            "dexNumber" : 25,
+            "ivs" : [
+              14,
+              2,
+              15,
+              4,
+              9,
+              19
+            ],
+            "nature" : "bashful",
+            "values" : [
+              50,
+              29,
+              21,
+              27,
+              24,
+              48
+            ]
+          },
+          "status" : "paralysis"
+        }
+      ]
+    }
+  },
+  {
+    "action" : {
+      "_2" : {
+        "move" : {
+          "slot" : 2
+        }
+      },
+      "step" : 0,
+      "turn" : 1
+    }
+  },
+  {
+    "action" : {
+      "_2" : {
+        "switchTo" : {
+          "_0" : "00000000-0000-4000-8000-000000000002"
+        }
+      },
+      "step" : 1,
+      "turn" : 2
+    }
+  },
+  {
+    "action" : {
+      "_2" : {
+        "replacement" : {
+          "_0" : "00000000-0000-4000-8000-000000000003"
+        }
+      },
+      "step" : 2,
+      "turn" : 3
+    }
+  },
+  {
+    "digest" : {
+      "_1" : "abc",
+      "turn" : 1
+    }
+  },
+  {
+    "forfeit" : {
+
+    }
+  },
+  {
+    "recorded" : {
+      "_0" : "00000000-0000-4000-8000-000000000301"
+    }
+  },
+  {
+    "battleOutcome" : {
+      "_0" : "00000000-0000-4000-8000-000000000301"
+    }
+  },
+  {
+    "battleOutcome" : {
+      "_0" : "00000000-0000-4000-8000-000000000301",
+      "recorded" : true
+    }
+  },
+  {
+    "cancel" : {
+
+    }
+  }
+]

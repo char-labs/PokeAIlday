@@ -19,9 +19,19 @@ impl Pet {
         Pet {
             species: species.to_owned(),
             level: 5,
-            experience: 0,
+            // `PetProfile(level: 5, experience: level × 100)`, as macOS starts its starters.
+            experience: 500,
             remaining_tokens: 0,
         }
+    }
+
+    /// Saves from before the starter kept `level × 100` began at 0 and needed 600 points for the first level;
+    /// they move up to the level's floor so growth matches macOS from here.
+    pub fn normalize(&mut self) -> bool {
+        let floor = self.level.min(100) * 100;
+        let moved = self.experience < floor;
+        self.experience = self.experience.max(floor);
+        moved
     }
 
     /// Adds newly observed tokens and returns the levels gained.
@@ -100,12 +110,23 @@ mod tests {
         assert_eq!(whole, pieces);
     }
 
+    /// macOS starts a starter at `level × 100` (`GamePokemon(species:level:)`), so 100 points (1000 tokens
+    /// each at level 5) reach level 6, as `awards_one_experience_for_each_thousand_new_tokens`.
     #[test]
-    fn the_starter_keeps_level_five_until_six_hundred_points() {
+    fn the_starter_reaches_level_six_after_one_hundred_points() {
         let mut p = Pet::starter("Pikachu");
-        p.apply_tokens(599_999);
+        p.apply_tokens(99_999);
         assert_eq!((p.level, p.experience, p.remaining_tokens), (5, 599, 999));
         p.apply_tokens(1);
         assert_eq!((p.level, p.experience), (6, 600));
+    }
+
+    #[test]
+    fn saves_that_began_at_zero_move_to_the_level_floor() {
+        let mut p = pet(9, 993);
+        assert!(!p.normalize());
+        let mut early = pet(5, 120);
+        assert!(early.normalize());
+        assert_eq!(early.experience, 500);
     }
 }

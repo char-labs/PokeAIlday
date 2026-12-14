@@ -31,7 +31,7 @@ pwsh scripts\soak.ps1 -Exe target\release\pokeailday.exe -Assets $env:POKEAILDAY
 Apple Silicon Mac에서는 Windows 11 ARM VM에서 실행한다. 모두 무료 도구이고, 2026-12-08에 이 순서로 확인했다([QA 기록](../../docs/qa/2026-12-08-windows-vm-check.md)).
 
 1. Mac 도구(처음 한 번): `rustup target add aarch64-pc-windows-msvc && cargo install --locked cargo-xwin && brew install --cask utm`. `cargo-xwin`은 첫 빌드 때 Microsoft CRT·SDK를 받는다.
-2. 루트에서 `make windows-build`: `apps/windows/dist/`에 `pokeailday.exe`(ARM64, CRT 정적 링크라 재배포 패키지 불필요), `PokemonSprites/`, `soak.ps1`을 모은다. `dist/`는 Git에 넣지 않는다.
+2. 루트에서 `make windows-build`: `apps/windows/dist/`에 `pokeailday.exe`(ARM64, CRT 정적 링크라 재배포 패키지 불필요), `PokemonSprites/`, 첫 실행 가방 화면의 글꼴 `Fonts/`(Galmuri, OFL), 게임 패널이 쓰는 HGSS 그림 폴더(배틀·가방·이름 입력·진화 등, 목록은 루트 `Makefile`의 `windows-build`), `soak.ps1`을 모은다. `dist/`는 Git에 넣지 않는다.
 3. 받을 것: Microsoft [Windows 11 Arm64 다운로드](https://www.microsoft.com/software-download/windows11arm64) 페이지의 ISO(브라우저에서 받는다. 스크립트 요청은 거부된다), UTM 게스트 도구 ISO(`https://getutm.app/downloads/utm-guest-tools-latest.iso`).
 4. `apps/windows/scripts/vm/make-payload.sh <게스트 도구 ISO> <폴더>`로 `payload.iso`를 만든다. 무인 설치 파일(한국어, 로컬 계정 `pet`, 자동 로그인, 제품 키 없이 설치해 정품 인증은 하지 않음), 첫 로그인 준비 스크립트, 게스트 도구, 펫과 검사 스크립트가 들어 있다.
 5. UTM에서 새 VM을 만든다: Windows, ARM64, 메모리 6 GB, CPU 4, TPM·UEFI, NVMe 디스크 64 GB, USB 드라이브 두 개(Windows ISO, `payload.iso`). 켜고 "Press any key to boot from CD"에서 키를 누르면 약 20분 뒤 바탕화면에 `pet`으로 로그인되고 `C:\pet`에 파일이 놓인다.
