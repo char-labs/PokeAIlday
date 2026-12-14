@@ -45,6 +45,9 @@
 - [그린·레드 클리어 분석](2026-12-07-boss-clear-analytics.md) — 구현 완료, 운영 수집 확인 남음 — 보스별 첫 승리와 기존 클리어 보고를 기존 가명 세이브 ID로 집계한다.
 - [볼트태클 피카츄 이스터에그](2026-12-07-wild-pikachu-volt-tackle.md) — Verified (2026-12-08 실제 앱 배틀·포획 확인) — Lv.20 이상 야생 피카츄가 1/100 확률로 기술 한 칸을 볼트태클로 바꿔 나온다. 반동·연출은 기존 원작 규칙·스크립트 그대로, 교환 합법성에 예외 추가.
 - [Windows 앱 1차 — 데스크톱 펫과 토큰 성장](2026-12-06-windows-app.md) — Implementing — Rust + Win32로 투명 펫 창·트레이·Claude/Codex 토큰 성장만 만든다. 메모리·CPU·배터리 효율이 최우선(대기 20 MB·CPU 0.1% 미만, 이벤트 기반 파일 감시, 숨김·화면 꺼짐 시 깨움 0회). Rust·DPAPI·대기/춤·네이티브 스타터 대화상자로 확정.
+- [Windows 앱 — macOS 앱 UI 전부 옮기기](2026-12-12-windows-macos-ui-parity.md) — Approved — 1차 non-goal인 게임 화면 전체를 macOS와 같은 모양·동작으로 옮긴다. 우클릭 메뉴는 Windows 메뉴에 macOS 항목, 단축키는 Ctrl. 소프트웨어 캔버스·Rust 규칙 이식·걷기/둥실 효과는 절전 시 정지(P1~P5 승인).
+- [Windows 앱 — 설정 화면 다섯 행](2026-12-13-windows-settings.md) — Approved — 알림(트레이 풍선)·언어·배틀 대기 화면(기존 화면 이식)·라운지 켜기·끄기·업데이트 확인(누를 때만 `latest.json`의 `windows` 항목을 읽음)을 Windows에서 동작하게 한다.
+- [Windows 앱 — 근처 교환과 통신 대전](2026-12-14-windows-trade-and-link-battle.md) — Approved — macOS와 같은 Bonjour 프로토콜로 Windows↔Windows·Windows↔Mac 교환과 통신 대전을 연다. 대전은 전투 엔진을 macOS와 바이트 단위로 맞춘다.
 - [크래시 진단 분석](2026-12-04-crash-diagnostics.md) — Implementing — MetricKit 크래시 진단을 받으면 `app_crashed`에 버전·예외 번호·앱 프레임 오프셋(최대 8개)·실행 파일 UUID만 보낸다. 줄 번호는 릴리스 dSYM으로 푼다.
 - [조우 게이지에서 만나는 일반 트레이너전](2026-12-04-local-trainer-battles.md) — Implementing — 야생 세 번 뒤 네 번째 조우는 HGSS 일반 트레이너 14직업(엘리트트레이너 포함) 중 하나. 원작 파티 구성(최대 5마리, 4~5마리는 드묾)·상금 계수, 파티에 맞춘 레벨, 경험치 야생과 같은 1.25배, 도망 불가 문구, 회복 없음.
 - [배틀 파티 화면의 HP 회복 연출](2026-12-04-battle-party-hp-restore.md) — Implemented; 실제 앱 확인 완료 — 배틀 중 회복 도구는 배틀 파티 화면에서 원작 결과 문구와 함께 카드 HP가 한 프레임에 1씩 오르고, 입력 뒤 쓰고 배틀로 돌아간다.
