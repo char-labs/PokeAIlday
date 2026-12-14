@@ -15,7 +15,12 @@ public final class FloatingPetPanel: NSPanel {
     private var isDragging = false
     private var edgePlacement: (frame: CGRect, visibleScreen: CGRect)?
     private var walk: WindowEdgeWalk?
-    private var fallSpeed: CGFloat?
+    private var fallSpeed: CGFloat? {
+        didSet { if fallSpeed == nil { fallDrift = 0; leapTakeOff = nil } }
+    }
+    /// Sideways speed of a leap off a window edge, and when it leaves the ground after its crouch.
+    private var fallDrift: CGFloat = 0
+    private var leapTakeOff: TimeInterval?
     private var floorWalk: PetRoam?
     private var dockJump: DockJump?
     private var hopStart: TimeInterval?
@@ -425,7 +430,7 @@ public final class FloatingPetPanel: NSPanel {
                     if !range.contains(x) && (x <= dropRange.lowerBound || x >= dropRange.upperBound) {
                         self.walk = nil
                         hopStart = nil
-                        fallSpeed = 0
+                        leap(right: x >= dropRange.upperBound, now: now)
                     } else {
                         self.walk = walk
                     }
@@ -437,11 +442,19 @@ public final class FloatingPetPanel: NSPanel {
             fallSpeed = 0
         }
         guard let speed = fallSpeed else { return }
+        if let takeOff = leapTakeOff {
+            guard now >= takeOff else { return }
+            leapTakeOff = nil
+        }
         let floor = area.minY + gap - bottomContentInset
-        let nextSpeed = min(speed + 900 * elapsed, 1_000)
+        let nextSpeed = min(speed + Self.gravity * elapsed, 1_000)
         let nextY = max(floor, frame.minY - (speed + nextSpeed) * elapsed / 2)
         let feet = frame.minY + body.minY
         var x = frame.minX
+        if fallDrift != 0 {
+            let left = area.minX - body.minX
+            x = min(max(x + fallDrift * elapsed, left), max(left, area.maxX - body.maxX))
+        }
         var landing: WindowEdgeWalk.Target?
         for (index, target) in visibleWindows.enumerated() {
             let edge = target.bounds.maxY
@@ -493,6 +506,21 @@ public final class FloatingPetPanel: NSPanel {
         let run = max(DockJump.run(from: floorY, to: top), (bodyWidth + dockLandingInset + 1) / (1 - clearance),
                       dockJumpGap + bodyWidth + dockLandingInset)
         return (max(dockJumpGap, clearance * run + 1), run)
+    }
+
+    static let gravity: CGFloat = 900
+    /// Take-off speed of a leap off a window edge: it rises a Dock jump's height above the edge.
+    static let leapSpeed = sqrt(2 * gravity * 18)
+
+    /// 2026-12-14 request: a pet walking off a window's edge leaps outward along a parabola ("점프해서 포물선 그리면서")
+    /// instead of dropping straight down. It crouches, takes off at `DockJump.takeOffAngle`, and keeps moving outward
+    /// until it lands on a window, the Dock or the floor.
+    private func leap(right: Bool, now: TimeInterval) {
+        fallSpeed = -Self.leapSpeed
+        fallDrift = (right ? 1 : -1) * Self.leapSpeed / tan(DockJump.takeOffAngle * .pi / 180)
+        leapTakeOff = now + DockJump.crouch
+        onJump(2 * Self.leapSpeed / Self.gravity)
+        reportWalkingDirection(right)
     }
 
     private func startDockJump(from start: CGPoint, to end: CGPoint, onDock: Bool, now: TimeInterval) {

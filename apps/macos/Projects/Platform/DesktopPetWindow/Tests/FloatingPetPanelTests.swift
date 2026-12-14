@@ -375,6 +375,49 @@ struct FloatingPetPanelTests {
         #expect(panel.frame.origin == pinned)
     }
 
+    /// 2026-12-14 request: a pet walking past a window's edge leaps off along an arc ("점프해서 포물선 그리면서"),
+    /// normal and mini alike: it rises above the edge first, keeps moving outward, and lands on the window below.
+    @Test(arguments: [CGRect(x: 12, y: 12, width: 80, height: 66), CGRect(x: 30, y: 39, width: 28, height: 30)])
+    func walkingOffAWindowEdgeLeapsAlongAnArc(body: CGRect) throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        let panel = FloatingPetPanel.forTesting()
+        defer { panel.allowsWalking = false; panel.close() }
+        let area = screen.visibleFrame
+        let upper = WindowEdgeWalk.Target(id: 1, bounds: CGRect(x: area.midX - 110, y: area.minY + 300, width: 220, height: 80))
+        let lower = WindowEdgeWalk.Target(id: 2, bounds: CGRect(x: area.midX - 400, y: area.minY + 50, width: 800, height: 80))
+        let windows = [upper, lower]
+        panel.walkingWindows = { _ in windows }
+        panel.walkingWindowBounds = { id in windows.first { $0.id == id }?.bounds }
+        panel.missesWindowEdge = { true }
+        panel.hopInterval = { 1_000 }
+        panel.walkingBounds = body
+        panel.setFrameOrigin(CGPoint(x: area.midX - body.midX, y: upper.bounds.maxY + 30))
+        panel.allowsWalking = true
+        panel.isRoamingActive = true
+        let now = ProcessInfo.processInfo.systemUptime
+        func feet() -> CGFloat { panel.frame.minY + body.minY }
+        func centre() -> CGFloat { panel.frame.minX + body.midX }
+        var tick = 1
+        while tick < 3_000, abs(feet() - upper.bounds.maxY) > 3 { panel.stepWalking(now: now + Double(tick) / 30); tick += 1 }
+        var leftAt: CGFloat?, highest = -CGFloat.infinity, outward = true, previous = centre()
+        while tick < 6_000 {
+            panel.stepWalking(now: now + Double(tick) / 30); tick += 1
+            if leftAt == nil, centre() < upper.bounds.minX || centre() > upper.bounds.maxX { leftAt = centre() }
+            guard let start = leftAt else { previous = centre(); continue }
+            highest = max(highest, feet())
+            if (start > upper.bounds.midX) != (centre() >= previous) && centre() != previous { outward = false }
+            previous = centre()
+            if feet() < upper.bounds.maxY - 40 && abs(feet() - lower.bounds.maxY) <= 3 { break }
+        }
+        #expect(leftAt != nil)
+        #expect(highest >= upper.bounds.maxY + 10) // Rose above the edge before coming down.
+        #expect(outward)
+        #expect(abs(feet() - lower.bounds.maxY - 2 / screen.backingScaleFactor) <= 2)
+        let edge = leftAt.map { $0 > upper.bounds.midX ? upper.bounds.maxX : upper.bounds.minX } ?? 0
+        #expect(abs(centre() - edge) >= body.width / 2) // Came down clear of the window it left.
+    }
+
     @Test(arguments: [false, true])
     func roamingTurnsOrWalksOffTheWindowEdge(missesEdge: Bool) throws {
         _ = NSApplication.shared
@@ -386,7 +429,8 @@ struct FloatingPetPanelTests {
         }
         let area = screen.visibleFrame
         let upper = WindowEdgeWalk.Target(id: 1, bounds: CGRect(x: area.midX - 110, y: area.minY + 200, width: 220, height: 80))
-        let lower = WindowEdgeWalk.Target(id: 2, bounds: CGRect(x: area.midX - 210, y: area.minY + 50, width: 420, height: 80))
+        // Wide enough below for the leap off the upper edge, which carries the pet about 85 pt outward from this height.
+        let lower = WindowEdgeWalk.Target(id: 2, bounds: CGRect(x: area.midX - 410, y: area.minY + 50, width: 820, height: 80))
         let windows = [upper, lower]
         panel.walkingWindows = { _ in windows }
         panel.walkingWindowBounds = { id in windows.first { $0.id == id }?.bounds }
