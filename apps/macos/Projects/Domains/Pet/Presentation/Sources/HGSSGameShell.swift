@@ -14,6 +14,25 @@ struct HGSSGameShellMetrics {
     var unscaledSize: CGSize { CGSize(width: 532, height: canvas.height + 48) }
     var size: CGSize { CGSize(width: unscaledSize.width * displayScale, height: unscaledSize.height * displayScale) }
     var contentRect: CGRect { CGRect(origin: CGPoint(x: 8, y: 36), size: canvas) }
+    static let bezel = Color(red: 0.08, green: 0.29, blue: 0.30)
+}
+
+/// A panel window dragged larger than the game screen: the screen sits in the middle of one bezel, like a browser
+/// window around a fixed-ratio picture.
+struct HGSSGameShellMargin<Shell: View>: View {
+    let isVisible: Bool
+    @ViewBuilder let shell: () -> Shell
+
+    var body: some View {
+        shell()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                if isVisible {
+                    HGSSFrame(radius: HGSS.Radius.shell).fill(HGSSGameShellMetrics.bezel)
+                        .overlay { HGSSFrame(radius: HGSS.Radius.shell).stroke(HGSS.ink, lineWidth: 2) }
+                }
+            }
+    }
 }
 
 /// Custom chrome surrounds, but never shrinks, the DS canvas.
@@ -24,7 +43,6 @@ struct HGSSGameShell<Content: View>: View {
     private let onClose: () -> Void
     private let metrics: HGSSGameShellMetrics
     private var canvasHeight: CGFloat { metrics.canvas.height }
-    private let bezel = Color(red: 0.08, green: 0.29, blue: 0.30)
 
     init(onClose: @escaping () -> Void, dualScreen: Bool = false, displayScale: CGFloat = 0.625,
          @ViewBuilder content: () -> Content) {
@@ -37,7 +55,7 @@ struct HGSSGameShell<Content: View>: View {
         ZStack(alignment: .topLeading) {
             HGSSFrame(radius: HGSS.Radius.shell).fill(Color.black.opacity(0.32))
                 .frame(width: 528, height: canvasHeight + 44).offset(x: 4, y: 4)
-            HGSSFrame(radius: HGSS.Radius.shell).fill(bezel).frame(width: 528, height: canvasHeight + 44)
+            HGSSFrame(radius: HGSS.Radius.shell).fill(HGSSGameShellMetrics.bezel).frame(width: 528, height: canvasHeight + 44)
                 .overlay { HGSSFrame(radius: HGSS.Radius.shell).stroke(HGSS.ink, lineWidth: 2) }
                 .overlay { HGSSFrame(radius: HGSS.Radius.shell).stroke(HGSS.aqua.opacity(0.55), lineWidth: 2).padding(4) }
             HStack(spacing: 8) {

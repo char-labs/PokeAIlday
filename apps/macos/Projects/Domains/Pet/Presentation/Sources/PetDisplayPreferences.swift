@@ -11,7 +11,7 @@ public enum PetDisplayPreferences {
     static let panelZoomKey = "game-panel-zoom"
     static let panelTopLeftKey = "game-panel-top-left"
 
-    /// ⌘+/⌘− steps. 3× (432×468pt) is about half of a 14" MacBook Pro's usable height (~870pt of 982pt).
+    /// Right-click 크게/작게 steps. 3× (432×468pt) is about half of a 14" MacBook Pro's usable height (~870pt of 982pt).
     public static let petScaleRange: ClosedRange<Double> = 0.5...3
     static let petScaleStep = 0.25
     /// Multiplier on the default panel scale (menu 0.625, battle 0.5): menu 0.5–1.5×, battle 0.4–1.2×.
@@ -19,6 +19,8 @@ public enum PetDisplayPreferences {
     /// Screen-relative bounds on top of `panelZoomRange`: the panel height is at least 20% of the usable area's
     /// shorter side and at most 90% of the usable width and height, so it is never a speck nor covers the whole display.
     static let panelScreenShare: ClosedRange<CGFloat> = 0.2...0.9
+    /// One ⌘+/⌘− step of the panel zoom.
+    static let panelZoomStep: CGFloat = 0.1
 
     public static func petScale(in defaults: UserDefaults = .standard) -> Double {
         let stored = defaults.object(forKey: petScaleKey) as? Double ?? 1
@@ -50,8 +52,8 @@ public enum PetDisplayPreferences {
         return CGPoint(x: values[0], y: values[1])
     }
 
-    static func savePanel(frame: CGRect, baseScale: CGFloat, unscaledWidth: CGFloat, in defaults: UserDefaults = .standard) {
-        let zoom = frame.width / (unscaledWidth * baseScale)
+    /// `zoom` is the game screen's, not the window's: a resized window can hold margins around it.
+    static func savePanel(zoom: CGFloat, frame: CGRect, in defaults: UserDefaults = .standard) {
         defaults.set(Double(min(max(zoom, panelZoomRange.lowerBound), panelZoomRange.upperBound)), forKey: panelZoomKey)
         defaults.set([Double(frame.minX), Double(frame.maxY)], forKey: panelTopLeftKey)
     }
@@ -72,25 +74,50 @@ public enum PetDisplayPreferences {
         return min(max(zoom, limits.lowerBound), limits.upperBound)
     }
 
+    /// ⌘+/⌘− move to the next 0.1 step, ⌘0 to the default; both stay within this screen's `limits`.
+    static func steppedZoom(_ zoom: CGFloat, by command: PanelZoomCommand, limits: ClosedRange<CGFloat>) -> CGFloat {
+        let target: CGFloat
+        switch command {
+        case .reset: target = 1
+        case let .step(steps):
+            let grid = zoom / panelZoomStep
+            // From an off-grid zoom, the first step lands on the neighbouring grid line.
+            let next = steps > 0 ? (grid + 0.0001).rounded(.down) + CGFloat(steps) : (grid - 0.0001).rounded(.up) + CGFloat(steps)
+            target = next * panelZoomStep
+        }
+        return min(max(target, limits.lowerBound), limits.upperBound)
+    }
+
+    /// The largest game-screen zoom that fits the window whole, within `limits`.
+    static func fittedZoom(windowSize: CGSize, baseScale: CGFloat, unscaled: CGSize, limits: ClosedRange<CGFloat>) -> CGFloat {
+        let fit = min(windowSize.width / unscaled.width, windowSize.height / unscaled.height) / baseScale
+        return min(max(fit, limits.lowerBound), limits.upperBound)
+    }
+
     /// Each launch (an update relaunch too) opens the panel at its default place; the size the user set is kept and
     /// still clamped to the current screen when the panel opens.
     public static func resetPanelForLaunch(in defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: panelTopLeftKey)
     }
 
-    /// One step of an edge or corner resize: keeps the aspect ratio and the opposite edges, stays in `widthRange`,
-    /// and stops where the moving edges reach the visible screen area.
-    static func edgeResizeFrame(start: CGRect, proposedWidth: CGFloat, fromLeft: Bool, fromTop: Bool,
-                                widthRange: ClosedRange<CGFloat>, visibleFrame: CGRect) -> CGRect {
-        let aspect = start.width / start.height
-        let roomWidth = fromLeft ? start.maxX - visibleFrame.minX : visibleFrame.maxX - start.minX
-        let roomHeight = fromTop ? visibleFrame.maxY - start.minY : start.maxY - visibleFrame.minY
-        let upper = max(widthRange.lowerBound, min(widthRange.upperBound, roomWidth, roomHeight * aspect))
-        let width = min(max(proposedWidth, widthRange.lowerBound), upper)
-        let height = width / aspect
-        let x = fromLeft ? start.maxX - width : start.minX
-        let y = fromTop ? start.minY : start.maxY - height
-        return CGRect(x: x, y: y, width: width, height: height)
+    /// One step of an edge or corner resize, as a browser window does: only the dragged edges move, each axis stays
+    /// at least `minimumSize`, and the moving edges stop at the visible screen area. `delta` is the pointer's move.
+    static func edgeResizeFrame(start: CGRect, delta: CGVector, edges: PanelResizeEdges, minimumSize: CGSize,
+                                visibleFrame: CGRect) -> CGRect {
+        var frame = start
+        if edges.contains(.left) {
+            frame.origin.x = min(max(start.minX + delta.dx, visibleFrame.minX), start.maxX - minimumSize.width)
+            frame.size.width = start.maxX - frame.minX
+        } else if edges.contains(.right) {
+            frame.size.width = min(max(start.width + delta.dx, minimumSize.width), visibleFrame.maxX - start.minX)
+        }
+        if edges.contains(.bottom) {
+            frame.origin.y = min(max(start.minY + delta.dy, visibleFrame.minY), start.maxY - minimumSize.height)
+            frame.size.height = start.maxY - frame.minY
+        } else if edges.contains(.top) {
+            frame.size.height = min(max(start.height + delta.dy, minimumSize.height), visibleFrame.maxY - start.minY)
+        }
+        return frame
     }
 
     /// Resizes the pet window around its center, then pulls it back inside the visible screen area.
@@ -108,15 +135,28 @@ public enum PetDisplayPreferences {
     }
 }
 
-/// Read only while the game panel is open, so other apps keep their own ⌘+/⌘− zoom.
-enum PetDisplayShortcut {
-    /// ⌘+ (also ⌘= and ⌘⇧=) grows the pet, ⌘− shrinks it.
-    static func steps(for event: NSEvent) -> Int? {
+/// Which edges of the game panel a resize drag moves.
+struct PanelResizeEdges: OptionSet {
+    let rawValue: Int
+    static let left = PanelResizeEdges(rawValue: 1), right = PanelResizeEdges(rawValue: 2)
+    static let bottom = PanelResizeEdges(rawValue: 4), top = PanelResizeEdges(rawValue: 8)
+}
+
+enum PanelZoomCommand: Equatable {
+    case step(Int)
+    case reset
+}
+
+/// Read only while the game panel is open, so other apps keep their own ⌘+/⌘−/⌘0 zoom.
+enum PanelZoomShortcut {
+    /// ⌘+ (also ⌘= and ⌘⇧=) zooms the panel in, ⌘− out, ⌘0 back to the default size, as in a browser.
+    static func command(for event: NSEvent) -> PanelZoomCommand? {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.shift)
         guard flags == .command else { return nil }
         switch event.charactersIgnoringModifiers {
-        case "=", "+": return 1
-        case "-": return -1
+        case "=", "+": return .step(1)
+        case "-": return .step(-1)
+        case "0": return .reset
         default: return nil
         }
     }

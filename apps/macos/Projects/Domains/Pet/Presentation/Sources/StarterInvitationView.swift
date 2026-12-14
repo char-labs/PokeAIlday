@@ -16,7 +16,7 @@ public enum PetSurfaceMetrics {
         return mini ? CGSize(width: 84, height: 108) : CGSize(width: 144, height: 144 + alertHeadroom)
     }
 
-    /// The pet window size after the user's ⌘+/⌘− scale (clamped to the allowed range).
+    /// The pet window size after the user's 크게/작게 scale (clamped to the allowed range).
     public static func size(hasPokemon: Bool, scale: Double, mini: Bool = false) -> CGSize {
         let base = size(hasPokemon: hasPokemon, mini: mini)
         let clamped = min(max(scale, PetDisplayPreferences.petScaleRange.lowerBound), PetDisplayPreferences.petScaleRange.upperBound)

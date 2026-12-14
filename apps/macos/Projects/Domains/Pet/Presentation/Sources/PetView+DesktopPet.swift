@@ -40,10 +40,10 @@ extension PetView {
                 Toggle(L10n.t("이름 표시"), isOn: $showsPetName)
                 Toggle(L10n.t("경험치 표시"), isOn: $showsPetExperience)
                 Divider()
-                // The same steps as ⌘+/⌘− in the game panel; the titles teach the shortcut.
-                Button(L10n.t("크게 (⌘+)")) { PetDisplayPreferences.stepPetScale(by: 1, picture: petPicture) }
+                // ⌘+/⌘−/⌘0 zoom the game panel instead (spec 2026-12-14-browser-like-panel-resize).
+                Button(L10n.t("크게")) { PetDisplayPreferences.stepPetScale(by: 1, picture: petPicture) }
                     .disabled(petScale >= PetDisplayPreferences.petScaleRange.upperBound)
-                Button(L10n.t("작게 (⌘−)")) { PetDisplayPreferences.stepPetScale(by: -1, picture: petPicture) }
+                Button(L10n.t("작게")) { PetDisplayPreferences.stepPetScale(by: -1, picture: petPicture) }
                     .disabled(petScale <= PetDisplayPreferences.petScaleRange.lowerBound)
                 Divider()
             }
@@ -55,8 +55,7 @@ extension PetView {
         )
         .pixelGamePanel(isPresented: $showsStatus, dualScreen: panelIsDualScreen,
                         keepsWaitingPanelOpen: store.online == nil && destination == .battle && !showsMainMenu && !showsConnectionPanel
-                            && !updateState.visible && !updateState.blocksGameplay && versionNoticeLines.isEmpty && evolutionPlayback == nil,
-                        petPicture: petPicture) {
+                            && !updateState.visible && !updateState.blocksGameplay && versionNoticeLines.isEmpty && evolutionPlayback == nil) {
             Group {
                 if updateState.visible || updateState.blocksGameplay {
                     HGSSAppUpdateView(state: updateState, onInstall: onInstallUpdate, onRetry: { onCheckUpdates(true) },

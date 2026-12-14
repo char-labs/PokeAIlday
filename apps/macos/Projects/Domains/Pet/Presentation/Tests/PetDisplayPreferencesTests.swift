@@ -229,18 +229,30 @@ struct PetDisplayPreferencesTests {
                 CGSize(width: 40, height: 20))
     }
 
-    @Test func commandPlusAndMinusAreTheOnlyScaleShortcuts() throws {
+    @Test func commandPlusMinusAndZeroZoomThePanel() throws {
         func key(_ characters: String, _ flags: NSEvent.ModifierFlags) throws -> NSEvent {
             try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
                                           context: nil, characters: characters, charactersIgnoringModifiers: characters,
                                           isARepeat: false, keyCode: 0))
         }
-        typealias Presenter = PetDisplayShortcut
-        #expect(Presenter.steps(for: try key("=", .command)) == 1)
-        #expect(Presenter.steps(for: try key("+", [.command, .shift])) == 1)
-        #expect(Presenter.steps(for: try key("-", .command)) == -1)
-        #expect(Presenter.steps(for: try key("-", [])) == nil)
-        #expect(Presenter.steps(for: try key("=", [.command, .option])) == nil)
+        #expect(PanelZoomShortcut.command(for: try key("=", .command)) == .step(1))
+        #expect(PanelZoomShortcut.command(for: try key("+", [.command, .shift])) == .step(1))
+        #expect(PanelZoomShortcut.command(for: try key("-", .command)) == .step(-1))
+        #expect(PanelZoomShortcut.command(for: try key("0", .command)) == .reset)
+        #expect(PanelZoomShortcut.command(for: try key("-", [])) == nil)
+        #expect(PanelZoomShortcut.command(for: try key("=", [.command, .option])) == nil)
+    }
+
+    @Test func panelZoomStepsByATenthWithinTheScreenLimits() {
+        let limits: ClosedRange<CGFloat> = 1.0667...2.4
+        // Steps land on the 0.1 grid, so 1.0667 goes to 1.1 and back down to the limit.
+        #expect(abs(PetDisplayPreferences.steppedZoom(1.0667, by: .step(1), limits: limits) - 1.1) < 0.0001)
+        #expect(PetDisplayPreferences.steppedZoom(1.1, by: .step(-1), limits: limits) == limits.lowerBound)
+        #expect(abs(PetDisplayPreferences.steppedZoom(1.5, by: .step(-1), limits: limits) - 1.4) < 0.0001)
+        #expect(PetDisplayPreferences.steppedZoom(2.4, by: .step(1), limits: limits) == 2.4)
+        // ⌘0 is the default size, pulled into this screen's range.
+        #expect(PetDisplayPreferences.steppedZoom(2, by: .reset, limits: 0.8...2.4) == 1)
+        #expect(PetDisplayPreferences.steppedZoom(2, by: .reset, limits: limits) == limits.lowerBound)
     }
 
     @Test func panelZoomLimitsFollowTheScreenSize() {
@@ -265,38 +277,53 @@ struct PetDisplayPreferencesTests {
         #expect(PetDisplayPreferences.clampedZoom(2.4, baseScale: 0.5, unscaled: battle, visibleFrame: small) == smallLimits.upperBound)
     }
 
-    @Test func edgeResizeKeepsThePanelOnTheScreen() {
+    @Test func edgeResizeMovesOnlyTheDraggedEdgesAndStaysOnTheScreen() {
         let laptop = CGRect(x: 0, y: 70, width: 1512, height: 870)
         let start = CGRect(x: 1000, y: 100, width: 332.5, height: 270)
-        let range: ClosedRange<CGFloat> = 266...798
+        let minimum = CGSize(width: 266, height: 216)
+        // The right edge changes only the width, like a browser window.
+        let wider = PetDisplayPreferences.edgeResizeFrame(start: start, delta: CGVector(dx: 100, dy: 0), edges: .right,
+                                                          minimumSize: minimum, visibleFrame: laptop)
+        #expect(wider == CGRect(x: 1000, y: 100, width: 432.5, height: 270))
+        // The top edge changes only the height and keeps the bottom.
+        let taller = PetDisplayPreferences.edgeResizeFrame(start: start, delta: CGVector(dx: 0, dy: 50), edges: .top,
+                                                           minimumSize: minimum, visibleFrame: laptop)
+        #expect(taller == CGRect(x: 1000, y: 100, width: 332.5, height: 320))
         // Dragging the bottom-right corner far out: the bottom edge stops at the Dock, the right edge at the screen.
-        let grown = PetDisplayPreferences.edgeResizeFrame(start: start, proposedWidth: 2_000, fromLeft: false, fromTop: false,
-                                                          widthRange: range, visibleFrame: laptop)
+        let grown = PetDisplayPreferences.edgeResizeFrame(start: start, delta: CGVector(dx: 2_000, dy: -2_000),
+                                                          edges: [.right, .bottom], minimumSize: minimum, visibleFrame: laptop)
         #expect(laptop.contains(grown))
-        #expect(abs(grown.maxY - start.maxY) < 0.001 && abs(grown.minX - start.minX) < 0.001)
-        #expect(abs(grown.width / grown.height - start.width / start.height) < 0.001)
+        #expect(grown.maxX == laptop.maxX && grown.minY == laptop.minY && grown.maxY == start.maxY && grown.minX == start.minX)
         // Dragging the top-left corner up and left keeps the panel under the menu bar and right of the screen edge.
         let corner = CGRect(x: 40, y: 600, width: 332.5, height: 270)
-        let up = PetDisplayPreferences.edgeResizeFrame(start: corner, proposedWidth: 2_000, fromLeft: true, fromTop: true,
-                                                       widthRange: range, visibleFrame: laptop)
+        let up = PetDisplayPreferences.edgeResizeFrame(start: corner, delta: CGVector(dx: -2_000, dy: 2_000), edges: [.left, .top],
+                                                       minimumSize: minimum, visibleFrame: laptop)
         #expect(laptop.contains(up))
-        #expect(abs(up.minY - corner.minY) < 0.001 && abs(up.maxX - corner.maxX) < 0.001)
-        // Shrinking stops at the minimum width.
-        let shrunk = PetDisplayPreferences.edgeResizeFrame(start: start, proposedWidth: 10, fromLeft: false, fromTop: false,
-                                                           widthRange: range, visibleFrame: laptop)
-        #expect(shrunk.width == 266)
+        #expect(up.minY == corner.minY && up.maxX == corner.maxX)
+        // Shrinking stops at the minimum size on each axis.
+        let shrunk = PetDisplayPreferences.edgeResizeFrame(start: start, delta: CGVector(dx: -1_000, dy: 1_000),
+                                                           edges: [.right, .bottom], minimumSize: minimum, visibleFrame: laptop)
+        #expect(shrunk.size == minimum && shrunk.maxY == start.maxY)
+    }
+
+    @Test func theGameScreenFitsTheWindowWithinTheZoomRange() {
+        let menu = CGSize(width: 532, height: 432)
+        // A wide window is limited by its height; the rest is margin.
+        #expect(abs(PetDisplayPreferences.fittedZoom(windowSize: CGSize(width: 800, height: 270), baseScale: 0.625,
+                                                     unscaled: menu, limits: 0.8...2.4) - 1) < 0.0001)
+        #expect(PetDisplayPreferences.fittedZoom(windowSize: CGSize(width: 4_000, height: 4_000), baseScale: 0.625,
+                                                 unscaled: menu, limits: 0.8...2.4) == 2.4)
     }
 
     @Test func launchResetKeepsThePanelSizeAndForgetsItsPlace() throws {
         let defaults = try defaults()
-        PetDisplayPreferences.savePanel(frame: CGRect(x: 10, y: 20, width: 532, height: 432), baseScale: 0.625,
-                                        unscaledWidth: 532, in: defaults)
+        PetDisplayPreferences.savePanel(zoom: 1.6, frame: CGRect(x: 10, y: 20, width: 532, height: 432), in: defaults)
         defaults.set(2.0, forKey: PetDisplayPreferences.petScaleKey)
         PetDisplayPreferences.resetPanelForLaunch(in: defaults)
         // The resized panel keeps its size after a relaunch (an update included); only the place resets.
         #expect(abs(PetDisplayPreferences.panelZoom(in: defaults) - 1.6) < 0.001)
         #expect(PetDisplayPreferences.panelTopLeft(in: defaults) == nil)
-        // The desktop pet's own ⌘+/⌘− size is a separate setting and stays.
+        // The desktop pet's own size is a separate setting and stays.
         #expect(PetDisplayPreferences.petScale(in: defaults) == 2)
     }
 
@@ -311,7 +338,7 @@ struct PetDisplayPreferencesTests {
         #expect(battle.height * 0.5 * fitted <= laptop.height)
 
         let frame = CGRect(x: 100, y: 300, width: 532 * 0.625 * 1.5, height: 432 * 0.625 * 1.5)
-        PetDisplayPreferences.savePanel(frame: frame, baseScale: 0.625, unscaledWidth: 532, in: defaults)
+        PetDisplayPreferences.savePanel(zoom: 1.5, frame: frame, in: defaults)
         #expect(abs(PetDisplayPreferences.panelZoom(in: defaults) - 1.5) < 0.0001)
         let topLeft = try #require(PetDisplayPreferences.panelTopLeft(in: defaults))
         #expect(topLeft == CGPoint(x: frame.minX, y: frame.maxY))

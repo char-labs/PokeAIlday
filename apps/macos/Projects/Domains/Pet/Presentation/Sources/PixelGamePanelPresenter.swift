@@ -4,9 +4,9 @@ import SwiftUI
 
 extension View {
     func pixelGamePanel<PanelContent: View>(isPresented: Binding<Bool>, dualScreen: Bool = false,
-                                           keepsWaitingPanelOpen: Bool = false, petPicture: ((Double) -> CGFloat)? = nil,
+                                           keepsWaitingPanelOpen: Bool = false,
                                            @ViewBuilder content: () -> PanelContent) -> some View {
-        background(PixelGamePanelPresenter(isPresented: isPresented, dualScreen: dualScreen, keepsWaitingPanelOpen: keepsWaitingPanelOpen, petPicture: petPicture, content: content()))
+        background(PixelGamePanelPresenter(isPresented: isPresented, dualScreen: dualScreen, keepsWaitingPanelOpen: keepsWaitingPanelOpen, content: content()))
     }
 }
 
@@ -14,7 +14,6 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
     @Binding var isPresented: Bool
     let dualScreen: Bool
     let keepsWaitingPanelOpen: Bool
-    let petPicture: ((Double) -> CGFloat)?
     let content: Content
 
     func makeCoordinator() -> Coordinator { Coordinator(isPresented: $isPresented) }
@@ -31,7 +30,6 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         coordinator.isPresented = $isPresented
         coordinator.dualScreen = dualScreen
         coordinator.dismissesOnOutsideClick = !dualScreen && !keepsWaitingPanelOpen
-        coordinator.petPicture = petPicture
         coordinator.content = AnyView(content)
         // NSViewRepresentable updates must not synchronously mutate the presentation binding.
         DispatchQueue.main.async { [weak coordinator] in coordinator?.synchronize() }
@@ -48,8 +46,6 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         var content = AnyView(EmptyView())
         var dualScreen = false
         var dismissesOnOutsideClick = true
-        /// What the desktop pet draws at a scale, so ⌘+/⌘− skip scales that look the same.
-        var petPicture: ((Double) -> CGFloat)?
         weak var anchor: PanelAnchorView?
         private var panel: PixelGamePanel?
         private var host: NSHostingView<AnyView>?
@@ -58,6 +54,11 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         private var observers: [(NotificationCenter, NSObjectProtocol)] = []
         private var disposed = false
         private var baseScale: CGFloat = 0.625
+        /// The game screen's zoom now (the fitted one while the window is dragged larger) and this screen's range.
+        private var zoom: CGFloat = 1
+        private var zoomLimits: ClosedRange<CGFloat> = PetDisplayPreferences.panelZoomRange
+        /// A window size the user dragged, kept while the panel stays open on the same (menu or two-screen) content.
+        private var draggedSize: (size: CGSize, dualScreen: Bool)?
         private var isApplyingLayout = false
         private var lastAppliedOrigin: CGPoint?
         /// Top-left the panel opened at or the user last moved it to. Size changes (menu ↔ PC/battle) are placed from
@@ -86,12 +87,17 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             let base = dualScreen ? HGSSBattlePanelMetrics.scale(visibleSize: screen.visibleFrame.size) : 0.625
             baseScale = base
             let unscaled = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize
-            let zoom = PetDisplayPreferences.clampedZoom(PetDisplayPreferences.panelZoom(), baseScale: base,
-                                                        unscaled: unscaled, visibleFrame: screen.visibleFrame)
+            let limits = PetDisplayPreferences.zoomLimits(baseScale: base, unscaled: unscaled, visibleFrame: screen.visibleFrame)
+            zoomLimits = limits
+            let dragged = panel?.isVisible == true && draggedSize?.dualScreen == dualScreen ? draggedSize?.size : nil
+            if dragged == nil { draggedSize = nil }
+            zoom = dragged.map { PetDisplayPreferences.fittedZoom(windowSize: $0, baseScale: base, unscaled: unscaled, limits: limits) }
+                ?? PetDisplayPreferences.clampedZoom(PetDisplayPreferences.panelZoom(), baseScale: base,
+                                                     unscaled: unscaled, visibleFrame: screen.visibleFrame)
             let scale = base * zoom
             let metrics = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: scale)
-            let view = AnyView(HGSSGameShell(onClose: { [weak self] in self?.dismiss() },
-                                           dualScreen: dualScreen, displayScale: scale) { content })
+            let windowSize = dragged ?? metrics.size
+            let view = shellView(scale: scale, windowSize: windowSize)
             if let host { host.rootView = view }
             else {
                 let panel = PixelGamePanel()
@@ -111,17 +117,18 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             let topLeft = wasVisible ? restingTopLeft ?? CGPoint(x: panel.frame.minX, y: panel.frame.maxY)
                                      : PetDisplayPreferences.panelTopLeft()
             let frame = topLeft.map {
-                PetDisplayPreferences.frame(topLeft: $0, size: metrics.size, visibleFrame: screen.visibleFrame)
-            } ?? PixelPanelPlacement.frame(anchor: rect, size: metrics.size, visibleFrame: screen.visibleFrame)
-            panel.contentAspectRatio = metrics.size
-            // Same bounds clampedZoom applies, so releasing a resize never snaps the size.
-            let limits = PetDisplayPreferences.zoomLimits(baseScale: base, unscaled: unscaled, visibleFrame: screen.visibleFrame)
-            panel.contentMinSize = NSSize(width: unscaled.width * base * limits.lowerBound, height: unscaled.height * base * limits.lowerBound)
-            panel.contentMaxSize = NSSize(width: unscaled.width * base * limits.upperBound, height: unscaled.height * base * limits.upperBound)
-            panel.widthRange = unscaled.width * base * limits.lowerBound...unscaled.width * base * limits.upperBound
+                PetDisplayPreferences.frame(topLeft: $0, size: windowSize, visibleFrame: screen.visibleFrame)
+            } ?? PixelPanelPlacement.frame(anchor: rect, size: windowSize, visibleFrame: screen.visibleFrame)
+            // Width and height resize separately (browser-like); the game screen is never smaller than the zoom range.
+            let minimum = NSSize(width: unscaled.width * base * limits.lowerBound, height: unscaled.height * base * limits.lowerBound)
+            panel.contentMinSize = minimum
+            panel.contentMaxSize = screen.visibleFrame.size
+            panel.minimumSize = minimum
             panel.resizeArea = screen.visibleFrame
-            panel.dragRegionHeight = 36 * scale
-            panel.dragRegionTrailingInset = 100 * scale
+            // The margin above and beside a dragged-larger screen moves the panel like a title bar.
+            let margin = CGSize(width: (windowSize.width - metrics.size.width) / 2, height: (windowSize.height - metrics.size.height) / 2)
+            panel.dragRegionHeight = margin.height + 36 * scale
+            panel.dragRegionTrailingInset = margin.width + 100 * scale
             if !panel.isResizing {
                 // While open, leave the frame alone unless the size really changed (zoom or menu/battle switch).
                 // Re-placing it on every pet move let sub-point rounding walk the panel across the screen.
@@ -130,7 +137,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                     panel.setFrame(frame, display: false)
                 }
                 // The host is the content view, so resizing it resizes the window; never during a user resize.
-                host?.setFrameSize(metrics.size)
+                host?.setFrameSize(windowSize)
                 host?.layoutSubtreeIfNeeded()
             }
             if !wasVisible {
@@ -150,7 +157,10 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 if NSApp.modalWindow != nil { return event }
                 if event.type == .keyDown {
                     guard event.window === self.panel || event.window === parent else { return event }
-                    if let steps = PetDisplayShortcut.steps(for: event) { PetDisplayPreferences.stepPetScale(by: steps, picture: self.petPicture); return nil }
+                    if let command = PanelZoomShortcut.command(for: event) {
+                        if event.window === self.panel { self.applyZoom(command) }
+                        return nil
+                    }
                     if GameKeyboardRouter.isTextInput(event.window?.firstResponder) { return event }
                     if GameKeyboardRouter.shared.route(event, in: self.panel) { return nil }
                     if event.keyCode == 53, event.window === self.panel { self.dismiss(); return nil }
@@ -189,13 +199,30 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             observe(NSWorkspace.shared.notificationCenter, name: NSWorkspace.willSleepNotification) { [weak self] in self?.dismiss() }
         }
 
-        /// Scales the content with the panel while the user drags a resize edge. Only the SwiftUI scale changes;
+        /// The game screen at `scale`, centred in a window that may be larger than it.
+        private func shellView(scale: CGFloat, windowSize: CGSize) -> AnyView {
+            let size = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: scale).size
+            let shell = HGSSGameShell(onClose: { [weak self] in self?.dismiss() }, dualScreen: dualScreen, displayScale: scale) { content }
+            return AnyView(HGSSGameShellMargin(isVisible: windowSize.width - size.width >= 1 || windowSize.height - size.height >= 1) { shell })
+        }
+
+        /// Fits the game screen to the panel while the user drags a resize edge. Only the SwiftUI scale changes;
         /// the frame stays with AppKit, so this cannot feed back into `setFrame` through `synchronize()`.
         private func applyLiveScale() {
             guard let panel, panel.isResizing, let host else { return }
-            let unscaledWidth = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize.width
-            host.rootView = AnyView(HGSSGameShell(onClose: { [weak self] in self?.dismiss() }, dualScreen: dualScreen,
-                                                  displayScale: panel.frame.width / unscaledWidth) { content })
+            let unscaled = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize
+            zoom = PetDisplayPreferences.fittedZoom(windowSize: panel.frame.size, baseScale: baseScale, unscaled: unscaled, limits: zoomLimits)
+            host.rootView = shellView(scale: baseScale * zoom, windowSize: panel.frame.size)
+        }
+
+        /// ⌘+/⌘−/⌘0: the next zoom step with the window fitted to the game screen again.
+        private func applyZoom(_ command: PanelZoomCommand) {
+            guard let panel, panel.isVisible, !panel.isResizing else { return }
+            let next = PetDisplayPreferences.steppedZoom(zoom, by: command, limits: zoomLimits)
+            guard abs(next - zoom) > 0.0001 || draggedSize != nil else { return }
+            draggedSize = nil
+            PetDisplayPreferences.savePanel(zoom: next, frame: panel.frame)
+            synchronize()
         }
 
         /// Title-bar drags run in the window server (`performDrag` returns before the drop), so moves are saved here.
@@ -204,16 +231,17 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             let origin = panel.frame.origin
             // The window server can report the rounded origin after the layout pass.
             if let lastAppliedOrigin, abs(origin.x - lastAppliedOrigin.x) <= 1, abs(origin.y - lastAppliedOrigin.y) <= 1 { return }
-            let unscaledWidth = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize.width
-            PetDisplayPreferences.savePanel(frame: panel.frame, baseScale: baseScale, unscaledWidth: unscaledWidth)
+            PetDisplayPreferences.savePanel(zoom: zoom, frame: panel.frame)
             lastAppliedOrigin = origin
             restingTopLeft = CGPoint(x: panel.frame.minX, y: panel.frame.maxY)
         }
 
         private func rememberUserFrame() {
             guard let panel, panel.isVisible else { return }
-            let unscaledWidth = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize.width
-            PetDisplayPreferences.savePanel(frame: panel.frame, baseScale: baseScale, unscaledWidth: unscaledWidth)
+            let unscaled = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize
+            zoom = PetDisplayPreferences.fittedZoom(windowSize: panel.frame.size, baseScale: baseScale, unscaled: unscaled, limits: zoomLimits)
+            draggedSize = (panel.frame.size, dualScreen)
+            PetDisplayPreferences.savePanel(zoom: zoom, frame: panel.frame)
             restingTopLeft = CGPoint(x: panel.frame.minX, y: panel.frame.maxY)
             synchronize()
         }
@@ -247,6 +275,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
 
         private func hide() {
             restingTopLeft = nil
+            draggedSize = nil
             panel?.orderOut(nil)
             removeMonitors()
         }
@@ -282,8 +311,8 @@ private final class PixelGamePanel: NSPanel {
     /// The shell's title bar (minus its ? and close buttons) moves the panel.
     var dragRegionHeight: CGFloat = 0
     var dragRegionTrailingInset: CGFloat = 0
-    /// Edge resizes stay within the widths the saved zoom can represent.
-    var widthRange: ClosedRange<CGFloat> = 0...CGFloat.greatestFiniteMagnitude
+    /// Edge resizes keep at least this size, the smallest zoom's game screen.
+    var minimumSize = CGSize.zero
     /// Edge resizes stop at this screen's visible area (menu bar and Dock excluded).
     var resizeArea = CGRect.infinite
     /// AppKit's resize band on a borderless window is only ~2pt wide, so edges within this band resize here.
@@ -293,11 +322,6 @@ private final class PixelGamePanel: NSPanel {
     var onEdgeResize: (@MainActor () -> Void)?
     var onEdgeResizeEnded: (@MainActor () -> Void)?
     var isResizing: Bool { inLiveResize || isEdgeResizing }
-
-    private struct Edges: OptionSet {
-        let rawValue: Int
-        static let left = Edges(rawValue: 1), right = Edges(rawValue: 2), bottom = Edges(rawValue: 4), top = Edges(rawValue: 8)
-    }
 
     init() {
         super.init(contentRect: NSRect(origin: .zero, size: HGSSGameShell<AnyView>.size),
@@ -344,7 +368,7 @@ private final class PixelGamePanel: NSPanel {
         showsResizeCursor = false
     }
 
-    private static func resizeCursor(for edges: Edges) -> NSCursor? {
+    private static func resizeCursor(for edges: PanelResizeEdges) -> NSCursor? {
         if #available(macOS 15.0, *) {
             let position: NSCursor.FrameResizePosition? = switch edges {
             case [.top, .left]: .topLeft
@@ -372,17 +396,17 @@ private final class PixelGamePanel: NSPanel {
         super.sendEvent(event)
     }
 
-    private func resizeEdges(at point: NSPoint) -> Edges {
+    private func resizeEdges(at point: NSPoint) -> PanelResizeEdges {
         let bounds = contentView?.bounds ?? .zero
-        var edges: Edges = []
+        var edges: PanelResizeEdges = []
         if point.x < resizeEdge { edges.insert(.left) } else if point.x > bounds.maxX - resizeEdge { edges.insert(.right) }
         if point.y < resizeEdge { edges.insert(.bottom) } else if point.y > bounds.maxY - resizeEdge { edges.insert(.top) }
         return edges
     }
 
-    /// Resizes with the aspect ratio kept and the opposite edge fixed until the mouse is released.
-    private func trackEdgeResize(_ edges: Edges) {
-        let start = frame, startPoint = NSEvent.mouseLocation, aspect = start.width / start.height
+    /// Moves only the dragged edges until the mouse is released, as a browser window does.
+    private func trackEdgeResize(_ edges: PanelResizeEdges) {
+        let start = frame, startPoint = NSEvent.mouseLocation
         isEdgeResizing = true
         defer {
             isEdgeResizing = false
@@ -390,14 +414,8 @@ private final class PixelGamePanel: NSPanel {
         }
         while let event = nextEvent(matching: [.leftMouseDragged, .leftMouseUp]), event.type == .leftMouseDragged {
             let point = NSEvent.mouseLocation
-            let dx = edges.contains(.left) ? startPoint.x - point.x : edges.contains(.right) ? point.x - startPoint.x : nil
-            let dy = edges.contains(.bottom) ? startPoint.y - point.y : edges.contains(.top) ? point.y - startPoint.y : nil
-            // A corner follows whichever axis moved further.
-            let grow = [dx, dy.map { $0 * aspect }].compactMap { $0 }.max { abs($0) < abs($1) } ?? 0
-            // Keeps the top edge unless dragging it.
-            setFrame(PetDisplayPreferences.edgeResizeFrame(start: start, proposedWidth: start.width + grow,
-                                                           fromLeft: edges.contains(.left), fromTop: edges.contains(.top),
-                                                           widthRange: widthRange, visibleFrame: resizeArea), display: true)
+            setFrame(PetDisplayPreferences.edgeResizeFrame(start: start, delta: CGVector(dx: point.x - startPoint.x, dy: point.y - startPoint.y),
+                                                           edges: edges, minimumSize: minimumSize, visibleFrame: resizeArea), display: true)
             onEdgeResize?()
         }
     }
