@@ -27,3 +27,4 @@ Related plan: [Windows macOS UI 이식 체크리스트](../plans/2026-12-12-wind
 - 메시지 견본 읽기·쓰기, `PokemonLegality`, 교환 세션·세이브 규칙, 대전 digest 견본을 macOS 테스트에서 옮긴 Rust 테스트로 확인한다.
 - VM 두 대(또는 VM과 호스트 Mac)에서 실제로 찾고 교환·대전한다. UTM 공유 네트워크에서 mDNS가 오가지 않으면 그 한계를 적고 같은 PC의 루프백 연결로 대신 확인한다.
 - 각 조각마다 `make windows-check`, VM 기능 점검, 소크를 돌린다.
+- 2026-12-14 실제 macOS 앱(worktree Debug, 격리 홈)과 VM(Windows 11 ARM64) 사이에서 교환 한 번과 통신 대전 한 번을 끝까지 했고 두 쪽 세이브·기록이 맞았다. 대전 첫 시도에서 찾은 digest 불일치(`progression.remainingTokens` 누락)와 수정은 [UI 일치 계획](../plans/2026-12-12-windows-macos-ui-parity.md)의 T6에 적었다.
