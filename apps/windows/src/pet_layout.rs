@@ -44,6 +44,27 @@ pub fn canvas(mini: bool) -> (f64, f64) {
     }
 }
 
+/// `petArtwork`'s design size: points per art pixel once the sprite is fitted into the sprite canvas and shrunk by
+/// `EvolutionSpriteSizing` (`chain`: the species' and its level evolutions' width, height and opaque pixels).
+pub fn design(image: (f64, f64), chain: &[(f64, f64, f64)]) -> f64 {
+    if image.0 <= 0.0 || image.1 <= 0.0 {
+        return 1.0;
+    }
+    (SPRITE_CANVAS.0 / image.0).min(SPRITE_CANVAS.1 / image.1)
+        * crate::sprite::evolution_scale(chain, SPRITE_CANVAS)
+}
+
+/// `PetPixelGrid.pixels`: screen pixels per art pixel at `ppp` screen pixels per point (DPI and the pet's scale),
+/// whole from 1.5 up so the art stays sharp, unsnapped below where rounding would change the size too much.
+pub fn art_pixels(design: f64, ppp: f64) -> f64 {
+    let pixels = design * ppp;
+    if pixels >= 1.5 {
+        pixels.round()
+    } else {
+        pixels
+    }
+}
+
 /// `PetSurfaceMetrics.size(hasPokemon: true, mini:)`.
 pub fn surface(mini: bool) -> (f64, f64) {
     if mini {
@@ -335,6 +356,25 @@ pub fn dance_bounce(t: f64) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    /// The sprite is sized as on macOS and stays inside its surface at every DPI and pet scale: a fixed two points
+    /// per art pixel made Charmeleon 160 points wide on a 144-point surface and cut its tail and feet.
+    #[test]
+    fn the_sprite_fits_its_surface() {
+        let sprite = (80.0, 80.0, 2400.0);
+        let charmeleon = super::design((80.0, 80.0), &[sprite, sprite]);
+        assert!(charmeleon < 1.2, "{charmeleon}");
+        for dpi in [96.0, 120.0, 144.0, 168.0, 192.0, 288.0] {
+            for quarters in 2..=12 {
+                let ppp = dpi / 96.0 * f64::from(quarters) / 4.0;
+                let points = 80.0 * super::art_pixels(charmeleon, ppp) / ppp;
+                assert!(
+                    points <= super::surface(false).0,
+                    "{dpi} {quarters}: {points}"
+                );
+            }
+        }
+    }
+
     use super::*;
 
     /// `HGSSFieldExclamationTests.followsTheSpriteSilhouetteAndStaysInTheTopTrailingInset`.

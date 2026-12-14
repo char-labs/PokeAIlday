@@ -212,17 +212,22 @@ pub fn visible_size(bitmap: &Bitmap) -> (u32, u32) {
 }
 
 /// macOS `DesktopPetLayout.halfSizeScale`: the mini icon at most half the regular sprite's visible size, in
-/// whole screen pixels per icon pixel.
-pub fn mini_pixels(regular: &Bitmap, regular_pixels: u32, icon: &Bitmap) -> u32 {
+/// screen pixels per icon pixel.
+pub fn mini_pixels(regular: &Bitmap, regular_pixels: f64, icon: &Bitmap) -> f64 {
     let (rw, rh) = visible_size(regular);
     let (iw, ih) = visible_size(icon);
     if iw == 0 || ih == 0 {
-        return 1;
+        return 1.0;
     }
     let half = (f64::from(rw) / (2.0 * f64::from(iw)))
         .min(f64::from(rh) / (2.0 * f64::from(ih)))
         .min(1.0);
-    (f64::from(regular_pixels) * half).round().max(1.0) as u32
+    let pixels = regular_pixels * half;
+    if pixels >= 1.5 {
+        pixels.round()
+    } else {
+        pixels
+    }
 }
 
 #[cfg(test)]
@@ -299,11 +304,11 @@ mod tests {
     #[test]
     fn the_mini_icon_is_at_most_half_the_sprite() {
         // A 40×40 sprite at 2 px is 80 px; a 20×20 icon at 2 px is 40 px, half of it.
-        assert_eq!(mini_pixels(&block(40, 40), 2, &block(20, 20)), 2);
+        assert_eq!(mini_pixels(&block(40, 40), 2.0, &block(20, 20)), 2.0);
         // A 20×20 sprite (40 px) leaves 20 px for the icon: 1 px per icon pixel.
-        assert_eq!(mini_pixels(&block(20, 20), 2, &block(20, 20)), 1);
+        assert_eq!(mini_pixels(&block(20, 20), 2.0, &block(20, 20)), 1.0);
         // Never larger than the sprite's own pixel size.
-        assert_eq!(mini_pixels(&block(80, 80), 2, &block(20, 20)), 2);
+        assert_eq!(mini_pixels(&block(80, 80), 2.0, &block(20, 20)), 2.0);
     }
 
     #[test]

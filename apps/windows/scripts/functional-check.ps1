@@ -84,16 +84,27 @@ function Rect($h) { $r = New-Object W+RECT; [W]::GetWindowRect($h, [ref] $r) | O
 # to the window below, so take the centre when it is opaque and otherwise the first opaque point of a 6 px grid.
 function PetPoint($h) {
     $r = Rect $h
-    $at = New-Object W+POINT
-    $at.X = [int](($r.L + $r.R) / 2); $at.Y = [int]($r.T + ($r.B - $r.T) * 0.6)
-    if ([W]::WindowFromPoint($at) -ne $h) {
-        :scan foreach ($y in ($r.T + 4)..($r.B - 4) | Where-Object { $_ % 6 -eq 0 }) {
-            foreach ($x in ($r.L + 4)..($r.R - 4) | Where-Object { $_ % 6 -eq 0 }) {
-                $p = New-Object W+POINT; $p.X = $x; $p.Y = $y
-                if ([W]::WindowFromPoint($p) -eq $h) { $at = $p; break scan }
-            }
+    # The sprite's body, not an edge: transparent pixels pass clicks through, and an edge pixel turns
+    # transparent on the next frame or step. Take the pet pixel nearest the sprite's centre whose
+    # neighbours 6 px away are pet too; the window centre itself can be empty around a small sprite.
+    $hits = @{}
+    for ($y = $r.T; $y -lt $r.B; $y += 2) {
+        for ($x = $r.L; $x -lt $r.R; $x += 2) {
+            $p = New-Object W+POINT; $p.X = $x; $p.Y = $y
+            if ([W]::WindowFromPoint($p) -eq $h) { $hits["$x,$y"] = $true }
         }
     }
+    $at = New-Object W+POINT
+    $at.X = [int](($r.L + $r.R) / 2); $at.Y = [int]($r.T + ($r.B - $r.T) * 0.6)
+    if ($hits.Count -eq 0) { return $at }
+    $points = $hits.Keys | ForEach-Object { $xy = $_ -split ','; [pscustomobject]@{ X = [int]$xy[0]; Y = [int]$xy[1] } }
+    $cx = ($points | Measure-Object X -Average).Average; $cy = ($points | Measure-Object Y -Average).Average
+    $inner = $points | Where-Object {
+        $hits["$($_.X - 6),$($_.Y)"] -and $hits["$($_.X + 6),$($_.Y)"] -and $hits["$($_.X),$($_.Y - 6)"] -and $hits["$($_.X),$($_.Y + 6)"]
+    }
+    if (-not $inner) { $inner = $points }
+    $best = $inner | Sort-Object { [Math]::Pow($_.X - $cx, 2) + [Math]::Pow($_.Y - $cy, 2) } | Select-Object -First 1
+    $at.X = $best.X; $at.Y = $best.Y
     $at
 }
 function Responsive($h) { $x = [IntPtr]::Zero; [W]::SendMessageTimeoutW($h, 0, [IntPtr]::Zero, [IntPtr]::Zero, 2, 2000, [ref] $x) -ne [IntPtr]::Zero }

@@ -72,7 +72,7 @@ impl Display {
 
     /// macOS `stepPetScale`: moves on to the next scale whose picture (screen pixels per art pixel) differs,
     /// and stays put if none in the range does.
-    pub fn step_scale(&mut self, steps: i8, picture: impl Fn(f64) -> u32) {
+    pub fn step_scale(&mut self, steps: i8, picture: impl Fn(f64) -> f64) {
         let current = self.scale_quarters.clamp(2, 12);
         let mut next = current;
         loop {
@@ -91,7 +91,7 @@ impl Display {
     }
 
     /// Whether "크게"/"작게" can change the picture at all, for greying the menu item.
-    pub fn can_step(&self, steps: i8, picture: impl Fn(f64) -> u32) -> bool {
+    pub fn can_step(&self, steps: i8, picture: impl Fn(f64) -> f64) -> bool {
         let mut probe = *self;
         probe.step_scale(steps, picture);
         probe.scale_quarters != self.scale_quarters.clamp(2, 12)
@@ -336,7 +336,7 @@ mod tests {
     #[test]
     fn pet_scale_skips_steps_that_draw_the_same_picture() {
         // 96 DPI: twice the art pixels at scale 1, rounded.
-        let picture = |scale: f64| (2.0 * scale).round().max(1.0) as u32;
+        let picture = |scale: f64| (2.0 * scale).round().max(1.0);
         let mut display = Display::default();
         display.step_scale(1, picture); // 1.25 -> 2.5 rounds to 3
         assert_eq!(display.scale_quarters, 5);
