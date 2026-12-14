@@ -153,6 +153,23 @@ public enum AppRelocator {
         try relaunch(at: destination, arguments: [])
     }
 
+    /// Mounted read-only volumes (install DMGs) that hold this app, including ones earlier versions left mounted.
+    static func diskImageVolumes(holding bundle: URL,
+                                 volumes: [URL] = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil,
+                                                                                        options: [.skipHiddenVolumes]) ?? []) -> [URL] {
+        guard let ours = identity(of: bundle)?.id else { return [] }
+        return volumes.filter {
+            isOnReadOnlyVolume($0) && identity(of: $0.appendingPathComponent(bundle.lastPathComponent))?.id == ours
+        }
+    }
+
+    /// Run once the app starts from a writable folder: whether it was dragged there or moved there and relaunched,
+    /// the install DMGs are no longer needed. A busy volume simply stays mounted; the save never lives on one.
+    public static func ejectInstallDiskImages(bundle: URL = Bundle.main.bundleURL) {
+        guard !isOnReadOnlyVolume(bundle) else { return }
+        for volume in diskImageVolumes(holding: bundle) { run("/usr/bin/hdiutil", ["detach", volume.path, "-quiet"], wait: false) }
+    }
+
     private static func relaunch(at destination: URL, arguments: [String]) throws {
         let script = #"while /bin/kill -0 "$0" 2>/dev/null; do /bin/sleep 0.2; done; app="$1"; shift; /usr/bin/open -n -a "$app" "$@""#
         let launchOptions = arguments.isEmpty ? [] : ["--args"] + arguments

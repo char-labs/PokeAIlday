@@ -124,6 +124,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             presentDiskImageInstallation()
             return
         }
+        AppRelocator.ejectInstallDiskImages()
         PetDisplayPreferences.resetPanelForLaunch()
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(showExistingPet),
             name: Self.existingPetNotification, object: nil)

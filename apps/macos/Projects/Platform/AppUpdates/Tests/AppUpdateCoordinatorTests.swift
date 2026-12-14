@@ -347,6 +347,35 @@ struct AppUpdateCoordinatorTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: target.path) == ["Pet.app"])
         #expect(!AppRelocator.isOnReadOnlyVolume(root) && AppRelocator.isOnReadOnlyVolume(URL(fileURLWithPath: "/System/Library")))
     }
+
+    /// Users saw one "PokeAIlday" volume per past install left in Finder; a launch from Applications ejects every such DMG.
+    @Test func launchEjectsOnlyMountedDiskImagesOfThisApp() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("eject-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        func hdiutil(_ arguments: [String]) throws {
+            let process = try Process.run(URL(fileURLWithPath: "/usr/bin/hdiutil"), arguments: arguments + ["-quiet"])
+            process.waitUntilExit()
+            try #require(process.terminationStatus == 0)
+        }
+        func mountedApp(_ name: String, id: String) throws -> URL {
+            let folder = root.appendingPathComponent(name), mount = root.appendingPathComponent("\(name)-mount")
+            let app = folder.appendingPathComponent("Pet.app/Contents")
+            try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+            try #require(NSDictionary(dictionary: ["CFBundleIdentifier": id, "CFBundleVersion": "1"])
+                .write(to: app.appendingPathComponent("Info.plist"), atomically: true))
+            let image = root.appendingPathComponent("\(name).dmg")
+            try hdiutil(["create", "-srcfolder", folder.path, "-format", "UDZO", "-o", image.path])
+            try hdiutil(["attach", "-nobrowse", "-readonly", "-mountpoint", mount.path, image.path])
+            return mount
+        }
+        let old = try mountedApp("old", id: "pet"), current = try mountedApp("current", id: "pet")
+        let other = try mountedApp("other", id: "another")
+        defer { for mount in [old, current, other] { try? hdiutil(["detach", mount.path, "-force"]) } }
+        let installed = root.appendingPathComponent("old")
+        let volumes = AppRelocator.diskImageVolumes(holding: current.appendingPathComponent("Pet.app"),
+                                                    volumes: [old, current, other, installed])
+        #expect(volumes == [old, current])
+    }
 }
 
 private final class Counter: @unchecked Sendable {
