@@ -25,7 +25,7 @@ Related plan: [Windows 앱 1차 구현 체크리스트](../plans/2026-12-06-wind
 - 개발자가 Mac에서 작업한다. 토큰 계산·세이브·XP 같은 순수 로직은 Mac에서 `cargo test`로 바로 검증하고, Win32 코드는 `cargo check --target x86_64-pc-windows-msvc`로 컴파일 오류까지 확인할 수 있다. 실제 실행은 Windows 기기나 CI `windows-latest`에서 한다.
 - GUI 프레임워크(egui·Slint 등)를 쓰지 않는다. 투명 배경의 펫 창은 Win32 레이어드 창(`UpdateLayeredWindow`)이 표준 방식이고, 프레임워크를 얹으면 메모리와 의존성만 는다. 메뉴는 1차에서 트레이 아이콘의 네이티브 팝업 메뉴로 충분하다.
 
-의존성은 `windows-sys`(Win32), `serde`·`serde_json`(JSONL 파싱·세이브), `png`(스프라이트 디코딩)로 시작한다. 새 의존성은 이 셋으로 안 되는 이유가 있을 때만 추가한다.
+의존성은 `windows-sys`(Win32), `serde`·`serde_json`(JSONL 파싱·세이브), `png`(스프라이트 디코딩)로 시작한다. 새 의존성은 이 셋으로 안 되는 이유가 있을 때만 추가한다. 세션 활동 규칙(2026-12-13)은 새 crate 없이 `windows-sys` 기능 `Win32_System_Diagnostics_ToolHelp`·`Win32_NetworkManagement_IpHelper`·`Win32_Networking_WinSock`만 더했다(프로세스 목록, TCP 대기 소켓). 명령 문구 판정은 regex crate 대신 손으로 옮겼다.
 
 ## 효율 원칙 (최우선 요구)
 
@@ -34,7 +34,7 @@ Related plan: [Windows 앱 1차 구현 체크리스트](../plans/2026-12-06-wind
 1. **바쁜 루프 금지**: 고정 주기로 화면을 다시 그리거나 폴더를 훑는 루프를 두지 않는다. 메인 스레드는 `GetMessageW`로 잠들어 있다가 이벤트가 올 때만 깬다.
 2. **바뀔 때만 그리기**: 스프라이트 프레임이 바뀔 때만 `UpdateLayeredWindow`를 호출한다. 대기 모션은 원본 프레임 지연을 따르되 초당 8회를 넘지 않고, 춤도 원본 지연 이상으로 빨리 그리지 않는다.
 3. **보이지 않으면 멈춤**: 펫을 숨겼거나, 화면이 꺼졌거나, 세션이 잠겼으면(`WM_POWERBROADCAST`·`GUID_CONSOLE_DISPLAY_STATE`, `WTSRegisterSessionNotification`) 애니메이션 타이머를 끈다. 토큰 적립은 계속한다.
-4. **합칠 수 있는 타이머**: 애니메이션·60초 대기 복귀 타이머는 `SetCoalescableTimer`에 허용 오차를 줘서 OS가 다른 깨움과 묶을 수 있게 한다. 60초 타이머는 작업 중일 때만 건다.
+4. **합칠 수 있는 타이머**: 애니메이션 타이머는 `SetCoalescableTimer`에 허용 오차를 줘서 OS가 다른 깨움과 묶을 수 있게 한다. 작업이 쉬는 시점(턴의 60초 무응답, 도구 11분 상한, 서버 판정 3분)은 기록 읽기 스레드가 다음 시각까지만 기다려 판단하고, 백그라운드 명령의 끝은 그 프로세스 핸들을 기다려 안다(2026-12-13).
 5. **파일 감시는 이벤트로**: 기록 폴더는 `ReadDirectoryChangesW`로 변경 알림을 받고, 바뀐 파일만 마지막 offset부터 읽는다. macOS의 350ms·3초 주기 탐색을 옮기지 않는다. 알림이 안 되는 폴더(네트워크 드라이브 등)만 30초 주기로 확인한다.
 6. **배터리 모드**: 배터리 절약 모드(`GUID_POWER_SAVING_STATUS`)나 배터리 전원일 때 애니메이션을 초당 4회 이하로 낮춘다(춤은 0.36초마다 한 번, 초당 약 2.8회). 파일 읽기 작업 스레드는 EcoQoS(`SetThreadInformation`의 `ThreadPowerThrottling`)로 효율 코어·저전력 스케줄을 요청한다.
 7. **스레드 셋**: UI 스레드, 기록 읽기 스레드, 세이브 쓰기 스레드만 둔다. UI 스레드에서는 파일 입출력·DPAPI·대기를 하지 않는다(2026-12-06 "응답 없음" 방지 요구, [Windows 앱 지침](../../apps/windows/AGENTS.md)). async 런타임(tokio 등)을 넣지 않는다.
@@ -48,9 +48,14 @@ macOS 앱 전체(배틀·라운지·교환 등)를 옮기지 않는다. 1차는 
 1. `apps/windows`에 cargo 프로젝트가 있고, Windows 10/11에서 실행 파일 하나로 실행된다. 지원 범위와 버전별 차이는 아래 "Windows 버전별 동작"에 둔다.
 2. 실행하면 작업 표시줄 위 바탕화면에 배경이 투명한 펫 창이 항상 위에 뜬다. 창은 드래그로 옮길 수 있고, 위치는 다음 실행에 유지된다.
 3. 트레이 아이콘이 있고, 메뉴에 펫 보이기/숨기기와 종료가 있다.
-4. 첫 실행에서 스타터 3종 중 하나를 고른다. 스타터 확정 전 사용량은 소급하지 않는다([성장 계약](../domain/progression.md#현재-로컬-성장-계약)).
+4. 첫 실행에서 스타터 3종 중 하나를 고른다. 스타터 확정 전 사용량은 소급하지 않는다([성장 계약](../domain/progression.md#현재-로컬-성장-계약)). 화면은 macOS와 같다(D4).
+   - 펫 자리(작업 표시줄 위 오른쪽)에 작은 가방과 "첫 포켓몬 고르기"가 뜬다(macOS `StarterInvitationView`). 누르면 가방 화면 창이 열린다.
+   - 가방 화면(512×384, DPI 배율 적용)은 macOS `StarterBriefcaseView`를 그대로 옮긴다: 직접 그린 가방 그림(`StarterBriefcaseArtwork`), 몬스터볼 3개와 고른 볼의 들썩임·화살표, 아래에서 위로 4단계로 드러나는 열림, "어느 포켓몬과 함께할까요?" 대화창, 고른 뒤 흰 원 안의 원본 정면 스프라이트(`HGSSPokemonEntry`)와 분류·이름, "이 포켓몬으로 하겠습니까?"와 함께하기(0.5초 뒤 활성)·다시 고르기.
+   - 입력도 같다: ←/→·1~3으로 고르고 Enter로 확인, 미리보기에서 ←/→로 버튼을 옮기고 Esc로 되돌아간다. 마우스는 볼 위에 올리면 고르고 누르면 미리보기, 버튼을 누르면 실행한다.
+   - 글꼴은 macOS와 같은 Galmuri11·Galmuri9(OFL)를 실행 파일 옆 `Fonts`에서 이 프로세스 전용으로 등록한다. 없으면 시스템 글꼴로 그린다. 정면 스프라이트가 없으면 몬스터볼 자리 없이 이름만 보인다.
+   - 가방 화면을 닫으면 앱을 끝낸다(세이브를 만들지 않는다). 다음 실행에 다시 가방이 뜬다.
 5. `%USERPROFILE%\.claude\projects`와 `%USERPROFILE%\.codex\sessions`(그리고 앱을 실행한 환경의 `CLAUDE_CONFIG_DIR`·`CODEX_HOME`이 가리키는 폴더)의 JSONL을 읽어, macOS와 같은 규칙으로 유효 토큰을 센다. Codex는 캐시 입력을 빼고 출력을 더하며, Claude는 응답 ID별로 중복을 제거한다.
-6. 앱 실행 뒤 Claude·Codex 기록에 새 줄이 붙으면 작업 중으로 보고 펫이 춤추며, 마지막 새 줄 뒤 60초가 지나면 대기로 돌아간다. 실행 전부터 있던 기록은 기준점으로만 쓰고 XP로 주지 않는다. macOS의 프로세스·도구 대기 세부 규칙(백그라운드 명령, 사용자 응답 대기 등)은 1차 범위가 아니다.
+6. 펫의 춤과 토큰 적립은 macOS `AgentActivityReader`와 같은 규칙을 따른다([확인된 작업과 펫 반응](../domain/progression.md#확인된-작업과-펫-반응), 2026-12-13 사용자 요청으로 1차의 "새 줄이면 춤, 60초 뒤 대기"를 대체). 프롬프트로 시작한 턴만 춤추고 적립하며, 턴이 끝나면 바로 쉰다. 도구 실행(최대 11분), 조용해졌다 이어지는 턴, 권한 대기(`%USERPROFILE%\.claude\sessions\<pid>.json`)와 사용자 질문 대기, 실행 전에 시작된 턴(춤만, 적립 없음), 서브에이전트·인계 턴, Codex·Claude 백그라운드 명령과 `task_notification` 턴, 끄기 전까지 도는 명령(쉼)을 Claude·Codex 모두 같은 표로 판단한다(`apps/windows/src/activity.rs`, 행마다 테스트). 실행 전부터 있던 기록은 기준점으로만 쓰고, 파일이 다시 자랄 때 끝 256 KiB만 읽어 실행 전 턴·명령을 찾는다. Windows 차이: 프로세스는 Toolhelp32·`GetProcessTimes`로 부모·이름·시작 시각만 보고, 명령 프로세스의 명령줄(`NtQueryInformationProcess`, 8.1 이상)·TCP 대기(`GetExtendedTcpTable`)·CPU 시간을 macOS `ServiceProcessProbe`처럼 쓴다. Claude 명령의 출력 파일을 연 프로세스는 Restart Manager(`RmGetList`)로 확인하고(macOS `hasOpenFile`), 목록을 못 얻으면 시작 시각 일치로 판단한다. 실행 중인 `claude`·`codex`(npm으로 설치한 `node` 포함) 프로세스 환경에서 `CLAUDE_CONFIG_DIR`·`CODEX_HOME` 값만 읽어 홈 폴더를 찾고(`AgentHomes`, PEB 읽기), 찾은 경로는 `%APPDATA%\PokeAIlday\agent-homes.json`에 경로만 남긴다. 다시 찾는 시점은 앞 창이 바뀔 때와 감시 스레드가 깰 때이며 3초에 한 번 이하다(macOS는 3초 주기, Windows는 쉬는 동안 깨지 않는다). 기본 홈에서는 Orca의 Codex 런타임 홈(`%APPDATA%\orca\codex-runtime-home\home\sessions`), Orca 프로필마다의 상태 폴더(`%APPDATA%\orca\claude-profiles\*\home\sessions`), Claude Work(`%APPDATA%\Claude\local-agent-mode-sessions`, 명령은 VM 안이라 기록만 믿고 최대 11분)도 본다. Windows 경로는 macOS `Application Support`에 대응하는 추정 경로이며 실제 Windows판 Orca·Claude Desktop에서 확인하지 못했다. Claude Desktop이 앞 창이고 60초 안에 입력이 있으면 춤추고, Claude Desktop·ChatGPT·Codex 앱 사용 시간은 `DesktopActivityTracker`처럼 만남 게이지를 채운다(300초에 가득, 10초씩 묶음, 토큰 적립 뒤 2분 멈춤). 앞 창은 `EVENT_SYSTEM_FOREGROUND`로 알고, 2초 표본 타이머는 지원 앱이 앞에 있을 때만 돈다. Computer Use 도우미 신호는 Windows판 구조를 확인하지 못해 옮기지 않았다. 실행할 때 살아 있는 Claude 세션(상태 파일의 pid)과 11분 안에 바뀐 Claude 기록, 24시간 안에 바뀐 Codex 기록은 끝 2 MiB만 한 번 읽어 아직 도는 명령과 열린 턴을 되살린다(적립 없음).
 7. 유효 토큰은 [성장 v3](2026-11-05-token-growth-v3.md) 공식(진행도 1점 = `1000 × 레벨² / 25` 토큰, 레벨당 100점, 최대 100)으로 레벨을 올린다. 같은 입력은 macOS와 같은 레벨·진행도를 낸다. 이 동등성을 고정 입력 테스트로 확인한다.
 8. 세이브는 `%APPDATA%\PokeAIlday\local-v1\game.json`에 원자적으로 쓴다(임시 파일에 쓴 뒤 교체, 직전 정상본 백업). 손상된 세이브는 백업으로 복구한다. 디스크와 배터리를 아끼려고 진행은 최대 30초마다, 그리고 종료·로그오프 때 저장 스레드가 쓴다. 따라서 강제 종료 시 최근 30초 이내의 진행은 잃을 수 있다.
 9. 한 사용자 세션에서 한 프로세스만 펫·토큰 감시를 한다(named mutex). 두 번째 실행은 기존 펫을 보이게 한 뒤 종료한다.
@@ -107,7 +112,7 @@ Non-goals (1차에서 하지 않는다):
 - **D1. 언어**: 효율이 최우선이므로 Rust로 정했다([ADR-0003](../adr/0003-windows-app-language.md)). C#(.NET 8 WinForms)은 개발은 더 쉽지만 CLR·GC 때문에 메모리 기준(대기 20 MB)을 맞추기 어렵다.
 - **D2. 세이브 봉인**: macOS는 `LocalSaveCipher`로 세이브를 봉인하고 키 운영은 저장소 밖 문서에 있다. Windows 1차는 평문 JSON과 Windows DPAPI(`CryptProtectData`, 같은 사용자만 해제) 중 무엇을 쓸지 정해야 한다. DPAPI로 정했다. Windows 세이브는 그 사용자 계정에서만 열린다. 추가 의존성이 없고 키를 따로 관리하지 않는다.
 - **D3. 펫 표시 크기와 모션 범위**: macOS의 대기·걷기·춤 모션 중 무엇을 1차에 넣을지 정한다. 대기와 춤 두 가지로 정했다. 걷기는 창 위치를 계속 옮겨 깨움과 합성 비용이 늘어나므로 뺀다.
-- **D4. 스타터 선택 UI**: 네이티브 대화상자(버튼 3개)로 할지, 펫 창 안에 그림으로 그릴지 정한다. 네이티브 대화상자로 정했다.
+- **D4. 스타터 선택 UI**: 처음에는 네이티브 대화상자(버튼 3개)로 정했다. 2026-12-12 사용자 결정("macOS 가방 화면으로")으로 macOS 가방 화면을 Win32로 옮긴다(범위 4). 가방 그림·볼 모양은 macOS 코드가 정본이고, Windows는 같은 도형을 소프트웨어로 그린 뒤 macOS 렌더와 픽셀로 대조한다. 가방 화면의 30fps 타이머는 그 창이 떠 있는 동안만 쓰고, 바탕화면의 작은 가방은 한 번만 그린다(macOS의 둥실 떠오름은 쉬는 동안 깨움 0회 원칙 때문에 뺀다).
 - **D5. 경로 이름**: 사용자 요청의 "window" 경로는 macOS와 맞춰 `apps/windows`로 정했다.
 
 ## Evidence and completion
