@@ -49,6 +49,33 @@ pub fn first_frame(png_bytes: &[u8], sheet_json: &[u8]) -> Option<Bitmap> {
         (_, Some(f)) => f.first()?.frame,
         _ => return None,
     };
+    crop(png_bytes, rect.x, rect.y, rect.w, rect.h)
+}
+
+/// Reads the `width`×`height` region at (`x`, `y`) of a PNG file, e.g. one pose of an `HGSSPokemonEntry` sheet.
+pub fn load_region(
+    path: &std::path::Path,
+    x: u32,
+    y: u32,
+    width: u32,
+    height: u32,
+) -> Option<Bitmap> {
+    crop(&std::fs::read(path).ok()?, x, y, width, height)
+}
+
+/// A whole PNG, premultiplied.
+pub fn load_png(path: &std::path::Path) -> Option<Bitmap> {
+    let bytes = std::fs::read(path).ok()?;
+    let info = png::Decoder::new(Cursor::new(&bytes))
+        .read_info()
+        .ok()?
+        .info()
+        .clone();
+    crop(&bytes, 0, 0, info.width, info.height)
+}
+
+fn crop(png_bytes: &[u8], x: u32, y: u32, w: u32, h: u32) -> Option<Bitmap> {
+    let rect = Rect { x, y, w, h };
     let mut decoder = png::Decoder::new(Cursor::new(png_bytes));
     decoder.set_transformations(png::Transformations::normalize_to_color8());
     let mut reader = decoder.read_info().ok()?;
@@ -86,7 +113,86 @@ pub fn first_frame(png_bytes: &[u8], sheet_json: &[u8]) -> Option<Bitmap> {
     })
 }
 
+/// `EvolutionSpriteSizing.scale`: the shrink applied to a pet sprite fitted into `canvas`, so a species never looks
+/// bigger than its evolution. `chain` holds (width, height, opaque pixels) of the species, then of each level
+/// evolution; it stops at the first picture that did not load.
+pub fn evolution_scale(chain: &[(f64, f64, f64)], canvas: (f64, f64)) -> f64 {
+    let areas = |&(w, h, opaque): &(f64, f64, f64)| {
+        (w > 0.0 && h > 0.0 && opaque > 0.0).then(|| {
+            let fit = (canvas.0 / w).min(canvas.1 / h);
+            (w * h * fit * fit, opaque * fit * fit, fit)
+        })
+    };
+    let Some(source) = chain.first().and_then(areas) else {
+        return 1.0;
+    };
+    let native = (canvas.0.min(canvas.1) / 96.0 / source.2).min(1.0);
+    let Some(target) = chain.get(1).and_then(areas) else {
+        return native;
+    };
+    let evolved = evolution_scale(&chain[1..], canvas);
+    let factor = evolved * evolved / 1.10;
+    native
+        .min((target.0 * factor / source.0).sqrt())
+        .min((target.1 * factor / source.1).sqrt())
+}
+
 impl Bitmap {
+    /// A `side`×`side` square for a notification icon: the opaque bounds, enlarged by the largest whole factor
+    /// that fits (sharp pixels), centred, in straight (not premultiplied) BGRA as icons take it.
+    pub fn icon(&self, side: u32) -> Vec<u8> {
+        let mut out = vec![0u8; (side * side * 4) as usize];
+        let opaque = |x: u32, y: u32| self.pixels[((y * self.width + x) * 4 + 3) as usize] > 0;
+        let (mut left, mut top, mut right, mut bottom) = (self.width, self.height, 0, 0);
+        for y in 0..self.height {
+            for x in 0..self.width {
+                if opaque(x, y) {
+                    (left, top) = (left.min(x), top.min(y));
+                    (right, bottom) = (right.max(x + 1), bottom.max(y + 1));
+                }
+            }
+        }
+        if right <= left || side == 0 {
+            return out;
+        }
+        let (w, h) = (right - left, bottom - top);
+        let factor = (side / w.max(h)).max(1);
+        let (x0, y0) = (
+            (side as i64 - (w * factor) as i64) / 2,
+            (side as i64 - (h * factor) as i64) / 2,
+        );
+        for y in 0..side {
+            for x in 0..side {
+                let (sx, sy) = (x as i64 - x0, y as i64 - y0);
+                if sx < 0 || sy < 0 {
+                    continue;
+                }
+                let (sx, sy) = (sx as u32 / factor + left, sy as u32 / factor + top);
+                if sx >= right || sy >= bottom {
+                    continue;
+                }
+                let at = ((sy * self.width + sx) * 4) as usize;
+                let p = &self.pixels[at..at + 4];
+                let a = p[3];
+                let straight = |c: u8| {
+                    if a == 0 {
+                        0
+                    } else {
+                        ((u16::from(c) * 255 + u16::from(a) / 2) / u16::from(a)).min(255) as u8
+                    }
+                };
+                let to = ((y * side + x) * 4) as usize;
+                out[to..to + 4].copy_from_slice(&[
+                    straight(p[0]),
+                    straight(p[1]),
+                    straight(p[2]),
+                    a,
+                ]);
+            }
+        }
+        out
+    }
+
     /// Nearest-neighbour enlargement, so the pixel art stays sharp.
     pub fn scaled(&self, factor: u32) -> Bitmap {
         let factor = factor.max(1);
@@ -119,7 +225,40 @@ impl Bitmap {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_notification_icon_fills_the_square_with_the_opaque_pixels() {
+        // A 2x1 opaque pair (half-alpha red, white) in a 6x4 transparent picture.
+        let mut pixels = vec![0u8; 6 * 4 * 4];
+        pixels[(6 + 2) * 4..(6 + 2) * 4 + 4].copy_from_slice(&[0, 0, 64, 128]);
+        pixels[(6 + 3) * 4..(6 + 3) * 4 + 4].copy_from_slice(&[255, 255, 255, 255]);
+        let icon = Bitmap {
+            width: 6,
+            height: 4,
+            pixels,
+        }
+        .icon(8);
+        let at = |x: usize, y: usize| &icon[(y * 8 + x) * 4..(y * 8 + x) * 4 + 4];
+        // Factor 4: the pair spans x 0..8, rows 2..6.
+        assert_eq!(at(0, 2), &[0, 0, 128, 128]);
+        assert_eq!(at(3, 5), &[0, 0, 128, 128]);
+        assert_eq!(at(4, 2), &[255, 255, 255, 255]);
+        assert_eq!(at(0, 1), &[0, 0, 0, 0]);
+        assert_eq!(at(7, 6), &[0, 0, 0, 0]);
+    }
+
     use super::*;
+
+    #[test]
+    fn a_species_never_outgrows_its_evolution() {
+        let canvas = (160.0, 160.0);
+        // Small pictures keep their pixels: 48 px fits 160 at 3.33×, the native size is 160 / 96.
+        assert!((evolution_scale(&[(48.0, 48.0, 900.0)], canvas) - 0.5).abs() < 1e-9);
+        assert_eq!(evolution_scale(&[(200.0, 200.0, 900.0)], canvas), 1.0);
+        // A larger, fuller first stage shrinks to 1/1.1 of its evolution's area.
+        let scale = evolution_scale(&[(96.0, 96.0, 4000.0), (96.0, 96.0, 2000.0)], canvas);
+        assert!((scale - (0.5f64 / 1.1).sqrt()).abs() < 1e-9);
+        assert_eq!(evolution_scale(&[], canvas), 1.0);
+    }
 
     /// A 3×2 RGBA sheet: one opaque red pixel at (1, 0), one half-transparent white at (2, 1).
     fn sheet_png() -> Vec<u8> {

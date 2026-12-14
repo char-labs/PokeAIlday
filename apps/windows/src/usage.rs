@@ -9,7 +9,7 @@ use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Provider {
     Claude,
     Codex,
@@ -168,7 +168,13 @@ impl FileState {
 
     /// Restores the cumulative Codex total, the streaming Claude message IDs and an unfinished last line
     /// from the end of the history, so the first new rows count only what is new.
-    fn seed(&mut self, file: &mut File, end: u64, provider: Provider) -> io::Result<()> {
+    fn seed(
+        &mut self,
+        file: &mut File,
+        end: u64,
+        provider: Provider,
+        sink: &mut dyn FnMut(&[u8]),
+    ) -> io::Result<()> {
         let start = end.saturating_sub(SEED_WINDOW);
         let mut window = vec![0; (end - start) as usize];
         file.seek(SeekFrom::Start(start))?;
@@ -182,6 +188,7 @@ impl FileState {
                 self.incomplete = line.to_vec();
             } else {
                 self.tokens_in_line(line, provider);
+                sink(line);
             }
         }
         Ok(())
@@ -199,6 +206,16 @@ impl UsageTracker {
     /// Reads only what was appended since the last call. A truncated or replaced file starts over
     /// and its existing rows count as history, not new usage.
     pub fn read_file(&mut self, path: &Path, provider: Provider) -> io::Result<ReadResult> {
+        self.read_file_with(path, provider, &mut |_| {})
+    }
+
+    /// `read_file`, also handing every complete row (the seeded tail first) to `sink`.
+    pub fn read_file_with(
+        &mut self,
+        path: &Path,
+        provider: Provider,
+        sink: &mut dyn FnMut(&[u8]),
+    ) -> io::Result<ReadResult> {
         let mut file = match File::open(path) {
             Ok(file) => file,
             Err(error) => {
@@ -223,7 +240,7 @@ impl UsageTracker {
             return Ok(ReadResult::default());
         }
         if let Some(end) = state.seed.take() {
-            state.seed(&mut file, end, provider)?;
+            state.seed(&mut file, end, provider, sink)?;
         }
         file.seek(SeekFrom::Start(state.offset))?;
         state.last_growth = Instant::now();
@@ -238,10 +255,12 @@ impl UsageTracker {
             while let Some(newline) = chunk[start..count].iter().position(|&b| b == b'\n') {
                 let end = start + newline;
                 let tokens = if state.incomplete.is_empty() {
+                    sink(&chunk[start..end]);
                     state.tokens_in_line(&chunk[start..end], provider)
                 } else {
                     let mut line = std::mem::take(&mut state.incomplete);
                     line.extend_from_slice(&chunk[start..end]);
+                    sink(&line);
                     state.tokens_in_line(&line, provider)
                 };
                 result.tokens += tokens as u64;
@@ -285,6 +304,17 @@ impl UsageTracker {
     /// Visits every `.jsonl` under `root`; folders that do not exist are skipped. Files whose size has
     /// not changed are not opened.
     pub fn scan(&mut self, root: &Path, provider: Provider, mode: Scan) -> ReadResult {
+        self.scan_with(root, provider, mode, &mut |_, _| {})
+    }
+
+    /// `scan`, also handing every complete row to `sink` with its file.
+    pub fn scan_with(
+        &mut self,
+        root: &Path,
+        provider: Provider,
+        mode: Scan,
+        sink: &mut dyn FnMut(&Path, &[u8]),
+    ) -> ReadResult {
         let mut total = ReadResult::default();
         let mut stack = vec![root.to_path_buf()];
         while let Some(dir) = stack.pop() {
@@ -307,7 +337,9 @@ impl UsageTracker {
                             }
                             _ => {}
                         }
-                        if let Ok(read) = self.read_file(&path, provider) {
+                        if let Ok(read) =
+                            self.read_file_with(&path, provider, &mut |line| sink(&path, line))
+                        {
                             total.tokens += read.tokens;
                             total.rows += read.rows;
                         }
