@@ -1311,6 +1311,23 @@ struct HGSSVisualAuditTests {
         gold.center.close(); lyra.center.close()
     }
 
+    /// A shiny Pokémon leaves in its shiny colours, as in battle.
+    @Test func tradeSequenceDrawsAShinyPokemonInShinyColours() throws {
+        let bundle = try resources()
+        let regular = GamePokemon(species: "Gyarados", level: 24), receiving = GamePokemon(species: "Eevee", level: 24)
+        var fields = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(regular)) as? [String: Any])
+        fields["shiny"] = true
+        let shiny = try JSONDecoder().decode(GamePokemon.self, from: JSONSerialization.data(withJSONObject: fields))
+        #expect(shiny.isShiny)
+        func frame(_ sending: GamePokemon) throws -> Data? {
+            var view = HGSSTradeSequenceView(sending: sending, receiving: receiving, peerName: "은빛",
+                                             sprite: { HGSSBattleSpriteStore.image(name: $0, back: false, bundle: bundle) }, onFinish: {})
+            view.frozenFrame = 60 // send: the outgoing Pokémon stands on the lower screen.
+            return try #require(ImageRenderer(content: view.environment(\.hgssAssetBundle, bundle)).cgImage).dataProvider?.data as Data?
+        }
+        #expect(try frame(shiny) != frame(regular))
+    }
+
     /// The HGSS trade sequence: one frame from each phase, on both screens, with the exported artwork.
     @Test func tradeSequenceRendersEveryPhase() throws {
         let bundle = try resources()
