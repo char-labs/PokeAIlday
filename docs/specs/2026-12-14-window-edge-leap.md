@@ -24,6 +24,6 @@ AI 작업 중 창 위를 걷던 펫이 창 가장자리를 넘어 떨어질 때,
 ## Evidence and completion
 
 - Targeted checks and acceptance evidence: `FloatingPetPanelTests.walkingOffAWindowEdgeLeapsAlongAnArc`(일반·미니 몸 크기, 가장자리보다 10pt 이상 오르는지, 계속 바깥으로 가는지, 아래 창에 착지하는지). 수정 전 실패, 수정 후 통과. `roamingTurnsOrWalksOffTheWindowEdge`는 아래 창을 820pt로 넓혀 착지를 그대로 확인한다. `DesktopPetWindow` 32개, `make ui-check` 통과.
-- Verification scope/date and skipped checks: 2026-12-14 macOS 14.8.7 VM Debug 앱 실기, 미니 펫. TextEdit 창(450×220pt) 위에 펫을 끌어 놓고 가짜 Claude 턴으로 AI 작업 상태를 만든 뒤 펫 창 위치를 기록했다. 창 오른쪽 끝에서 웅크린 뒤 약 15pt 솟아오르고, 계속 오른쪽으로 가며 떨어져 이륙 지점에서 약 92pt 바깥의 Dock에 착지한 뒤 다시 걸었다(창 위에서 Dock까지 약 280pt 낙차). 일반 펫의 실기와 macOS 15 이상의 실기는 하지 않았다(같은 코드 경로이고 테스트는 두 크기를 모두 본다).
+- Verification scope/date and skipped checks: 2026-12-14 macOS 14.8.7 VM Debug 앱 실기, 미니 펫. TextEdit 창(450×220pt) 위에 펫을 끌어 놓고 가짜 Claude 턴으로 AI 작업 상태를 만든 뒤 펫 창 위치를 기록했다. 창 오른쪽 끝에서 웅크린 뒤 약 15pt 솟아오르고, 계속 오른쪽으로 가며 떨어져 이륙 지점에서 약 92pt 바깥의 Dock에 착지한 뒤 다시 걸었다(창 위에서 Dock까지 약 280pt 낙차). 같은 날 일반 펫(`2cdc570e`)도 같은 장면에서 약 15pt 솟아오른 뒤 이륙 지점에서 약 91pt 바깥의 Dock에 착지했다. macOS 15 이상의 실기는 하지 않았다.
 - Current contracts/tests/ADR/QA updated with valid intent, constraints and limits: [macOS 조작](../guides/macos-controls.md) 창 가장자리 단락.
 - Unresolved follow-ups and their active destination: 없음.
