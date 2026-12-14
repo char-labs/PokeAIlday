@@ -205,13 +205,20 @@ public final class FloatingPetPanel: NSPanel {
         setFrameOrigin(NSPoint(x: 110, y: 32))
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification,
                                                           object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.spaceDidChange() }
+            MainActor.assumeIsolated { self?.standAgain() }
+        }
+        // A resized, hidden or shown Dock changes the visible frame. An idle pet does not rescan, so without this it
+        // kept floating at the old Dock height (Sonoma, 2026-12-14 report).
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.standAgain() }
         }
     }
 
-    /// The pet shows on every Space, but the windows and the Dock under it are the new Space's (2026-11-28 request):
-    /// stand on the Dock if it is now under the pet, otherwise fall onto whatever is below in this Space.
-    func spaceDidChange() {
+    /// The pet shows on every Space, but the windows and the Dock under it are the new Space's (2026-11-28 request),
+    /// and the Dock may have changed size: stand on the Dock if it is now under the pet, otherwise fall onto
+    /// whatever is below.
+    func standAgain() {
         guard allowsWalking, mouseDown == nil, let body = walkingBounds, let screen = petScreen else { return }
         walk = nil
         floorWalk = nil

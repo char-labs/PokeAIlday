@@ -514,7 +514,7 @@ struct FloatingPetPanelTests {
         panel.useDockShelf { _ in shelf }
         panel.missesWindowEdge = { false }
         panel.walkingBounds = body
-        panel.isRoamingActive = true // Walking pets rescan; an idle pet stays put, as on a window.
+        panel.isRoamingActive = true // Walking pets rescan; an idle pet waits for the screen-parameters change.
         panel.setFrameOrigin(CGPoint(x: shelf.minX + 20 - body.minX, y: shelf.maxY + 100)) // Above the Dock's left end.
         panel.allowsWalking = true
         let now = ProcessInfo.processInfo.systemUptime
@@ -530,6 +530,32 @@ struct FloatingPetPanelTests {
         #expect(panel.frame.minY + body.minY < shelf.maxY) // Fell beside it.
         let sprite = body.offsetBy(dx: panel.frame.minX, dy: panel.frame.minY)
         #expect(sprite.maxX <= shelf.minX + 0.5)
+    }
+
+    /// Report 2026-12-14 (Sonoma): shrinking the Dock left an idle (not roaming) unlocked pet floating at the old
+    /// Dock height, since only walking pets rescan. The screen-parameters change makes it stand again.
+    @Test func anIdlePetOnTheDockFallsOntoItWhenTheDockShrinks() throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        let panel = FloatingPetPanel.forTesting()
+        defer { panel.allowsWalking = false; panel.close() }
+        let body = CGRect(x: 30, y: 39, width: 28, height: 30)
+        var shelf = CGRect(x: screen.frame.midX - 300, y: screen.frame.minY, width: 600, height: 62)
+        panel.walkingWindows = { _ in [] }
+        panel.useDockShelf { _ in shelf }
+        panel.walkingBounds = body
+        panel.setFrameOrigin(CGPoint(x: shelf.midX - body.midX, y: shelf.maxY + 100))
+        panel.allowsWalking = true // Not roaming: no AI activity.
+        let now = ProcessInfo.processInfo.systemUptime
+        func settle(from start: Int) { for step in start..<(start + 300) { panel.stepWalking(now: now + Double(step) / 30) } }
+        func feet() -> CGFloat { panel.frame.minY + body.minY }
+        settle(from: 1)
+        #expect(abs(feet() - shelf.maxY) <= 3)
+
+        shelf = CGRect(x: screen.frame.midX - 150, y: screen.frame.minY, width: 300, height: 32)
+        NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+        settle(from: 400)
+        #expect(abs(feet() - shelf.maxY) <= 3)
     }
 
     /// Report 2026-11-27: an idle pet dropped over the Dock's end tile (body partly past the end) fell behind the
@@ -743,12 +769,12 @@ extension FloatingPetPanelTests {
         #expect(abs(feet() - shelf.maxY) <= 3)
 
         fullScreen = true
-        panel.spaceDidChange()
+        panel.standAgain()
         settle(from: 400)
         #expect(feet() <= screen.frame.minY + 3)
 
         fullScreen = false
-        panel.spaceDidChange()
+        panel.standAgain()
         settle(from: 800)
         #expect(abs(feet() - shelf.maxY) <= 3)
     }
