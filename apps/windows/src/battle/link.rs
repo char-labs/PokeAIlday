@@ -170,6 +170,7 @@ pub fn pokemon_json(d: &Data, f: &Fighter) -> Value {
     progression.insert("processedTokenCount".into(), json!(0));
     progression.insert("queuedLevelUps".into(), json!([]));
     progression.insert("suppressesEvolutionForCurrentBatch".into(), json!(false));
+    progression.extend(f.progression_rest.clone().unwrap_or_default());
     if let Some(c) = &f.experience_carry {
         progression.insert(
             "battleExperienceProgress".into(),
@@ -290,6 +291,12 @@ pub fn pokemon_from(d: &Data, v: &Value) -> Option<Fighter> {
                 .unwrap_or_default()
         };
         (ids("processed", false), ids("pending", true))
+    });
+    f.progression_rest = v["progression"].as_object().map(|p| {
+        let mut rest = p.clone();
+        rest.remove("profile");
+        rest.remove("battleExperienceProgress");
+        rest
     });
     let carry = &v["progression"]["battleExperienceProgress"];
     f.experience_carry = carry.is_object().then(|| ExperienceCarry {
@@ -932,6 +939,21 @@ mod tests {
             hex(&[b'a'; 1000]),
             "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3"
         );
+    }
+
+    /// A real Mac Pokémon keeps its token progress; macOS hashes it, so dropping it voided the 2026-12-14 VM battle.
+    #[test]
+    fn progression_fields_survive_the_snapshot() {
+        let data = Data::load();
+        let v = json!({"id": "ACB1896E-07B4-46EA-91CE-8E17C7E4FEB3", "hp": 33, "moves": [],
+            "progression": {"profile": {"experience": 1139, "level": 11, "speciesName": "Charmeleon"},
+                "remainingTokens": 4704, "processedTokenCount": 7, "learnedMoves": ["Ember"],
+                "queuedLevelUps": [], "suppressesEvolutionForCurrentBatch": false}});
+        let f = pokemon_from(&data, &v).expect("fighter");
+        let p = &pokemon_json(&data, &f)["progression"];
+        assert_eq!(p["remainingTokens"], json!(4704));
+        assert_eq!(p["processedTokenCount"], json!(7));
+        assert_eq!(p["learnedMoves"], json!(["Ember"]));
     }
 
     fn paths(a: &Value, b: &Value, at: String, out: &mut Vec<String>) {

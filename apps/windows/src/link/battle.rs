@@ -76,6 +76,7 @@ pub fn prepared(party: &[GamePokemon], rule: Rule, data: &Data) -> Option<Vec<Fi
                 f.level = FLAT_LEVEL;
                 f.experience = FLAT_LEVEL * 100;
                 f.experience_carry = None;
+                f.progression_rest = None;
                 f.refresh_stats(data, &mut Random(0), None, None);
                 f.moves = moves;
             }
