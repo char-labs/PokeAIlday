@@ -27,7 +27,8 @@ struct HGSSFieldExclamation: View {
     }
 
     /// Pet box in the battle panel's wild-encounter question, and the room kept above it for the alert.
-    static let panelPetSide: CGFloat = 112
+    /// One 80×80 HGSS front sprite at 2× DS pixels.
+    static let panelPetSide: CGFloat = HGSS.ds(80)
     static let panelHeadroom: CGFloat = side + gap
 
     /// The alert over a pet drawn `scaledToFit` into the panel box and then scaled by `scale` about its centre.

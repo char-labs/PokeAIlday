@@ -232,7 +232,8 @@ extension PetView {
                 HGSSCommunicationMenu(onTrade: { communicationMode = .trade }, onBattle: { communicationMode = .battle },
                     onBack: returnToLounge)
             case .trade:
-                HGSSTradeScreen(center: center, game: store.game, icon: { AnyView(menuIconView($0, size: $1)) }, sprite: sprite,
+                HGSSTradeScreen(center: center, game: store.game, icon: { AnyView(menuIconView($0, size: $1)) },
+                    sprite: { HGSSBattleSpriteStore.image(name: $0, back: false, bundle: environmentAssetBundle) },
                     isPanelVisible: { showsStatus },
                     onClose: returnToLounge)
             case .battle:
@@ -300,7 +301,7 @@ extension PetView {
         HGSSNicknameQuestion(name: PokemonDisplayName.name(of: pokemon), cursor: $nicknameQuestionCursor,
                              onYes: { nicknameQuestionCursor = 0; namingPokemonID = pokemon.id },
                              onNo: { nicknameQuestionCursor = 0; store.dismissNicknameOffer() }) {
-            spriteView(pokemon.name, size: 160, shiny: pokemon.isShiny)
+            frontSpriteView(pokemon)
         }
     }
 
@@ -498,7 +499,7 @@ extension PetView {
         if item == .heartScale {
             MoveRelearnerPanel(party: store.game.pokemon, scales: store.game.inventory.quantity(of: item),
                 relearnable: { store.game.relearnableMoves(for: $0) }, icon: { AnyView(menuIconView($0.name)) },
-                portrait: { AnyView(spriteView($0.name, size: HGSS.ds(80), shiny: $0.isShiny)) },
+                portrait: { AnyView(frontSpriteView($0)) },
                 onBack: { selectedRecoveryItem = nil },
                 onRelearn: { store.relearnMove($0, pokemonID: $1, replacing: $2) })
         } else if item.category == .items {

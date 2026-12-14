@@ -223,10 +223,7 @@ extension PetView {
                 .onAppear { waitingPartyCursor = nil }
         } else if usesBattleCanvas {
             HGSSEncounterWaitingScreen(partyCount: store.game.pokemon.count, encounterProgress: store.encounterDisplayProgress, pet: {
-                if let pet = store.game.active, sprite(pet.name) != nil {
-                    spriteView(pet.name, size: 128, shiny: pet.isShiny)
-                        .accessibilityLabel(PokemonDisplayName.name(of: pet))
-                }
+                if let pet = store.game.active { frontSpriteView(pet, standsOnBottom: true) }
             }, onMenu: { menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
             .background(HGSS.paper)
         } else {
@@ -235,10 +232,7 @@ extension PetView {
     }
 
     @ViewBuilder private var waitingPet: some View {
-        if let pet = store.game.active, sprite(pet.name) != nil {
-            spriteView(pet.name, size: HGSSFieldExclamation.panelPetSide, maxWidth: HGSSFieldExclamation.panelPetSide, shiny: pet.isShiny)
-                .accessibilityLabel(PokemonDisplayName.name(of: pet))
-        }
+        if let pet = store.game.active { frontSpriteView(pet) }
     }
 
     private var encounterField: some View {

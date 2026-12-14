@@ -542,6 +542,56 @@ struct GymBattlePresentationTests {
         }
     }
 
+    /// The nickname question draws the battle's HGSS front sprite, never the desktop pet's Black/White frame.
+    @Test func nicknameQuestionUsesTheBattleSprite() async throws {
+        let bundle = try resources()
+        let store = try FakeRecoveryStore(party: [GamePokemon(species: "Squirtle", level: 6), GamePokemon(species: "Aerodactyl", level: 30)],
+                                          item: .potion)
+        store.game.setTrainer(name: "Gold", appearance: .male)
+        var fixture = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(store.game)) as? [String: Any])
+        fixture["nicknameOfferID"] = store.game.pokemon[1].id.uuidString
+        store.game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: fixture))
+        // The desktop pet's sprite set, painted magenta so any use of it shows up in the render.
+        let magenta = NSImage(size: NSSize(width: 80, height: 80), flipped: false) { rect in
+            NSColor(srgbRed: 1, green: 0, blue: 1, alpha: 1).setFill(); rect.fill(); return true
+        }
+        let app = NSApplication.shared, existing = Set(app.windows.map(\.windowNumber))
+        let host = NSHostingView(rootView: PetView(tokenUsageStore: store, sprite: { _ in magenta }).environment(\.hgssAssetBundle, bundle))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.close() }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .seconds(0.3))
+        for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 60, y: 60), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        }
+        try await Task.sleep(for: .seconds(1))
+        let panel = try #require(app.windows.first { $0 is NSPanel && $0.isVisible && !existing.contains($0.windowNumber) })
+        defer { panel.close() }
+        let menu = panel.frame.height
+        let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+            windowNumber: panel.windowNumber, context: nil, characters: "2", charactersIgnoringModifiers: "2", isARepeat: false, keyCode: 19))
+        #expect(GameKeyboardRouter.shared.route(key, in: panel)) // 배틀 opens the question on the battle screens.
+        try await Task.sleep(for: .seconds(1.5))
+        #expect(panel.frame.height > menu)
+        let view = try #require(panel.contentView)
+        let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: rep)
+        var magentaPixels = 0, opaqueTopPixels = 0
+        for y in stride(from: 0, to: rep.pixelsHigh / 2, by: 2) {
+            for x in stride(from: 0, to: rep.pixelsWide, by: 2) {
+                guard let color = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                if color.redComponent > 0.8, color.greenComponent < 0.4, color.blueComponent > 0.8 { magentaPixels += 1 }
+                if color.alphaComponent > 0.9 { opaqueTopPixels += 1 }
+            }
+        }
+        #expect(opaqueTopPixels > 0)
+        #expect(magentaPixels == 0)
+    }
+
     /// Spec 2026-12-03-lounge-setting: 끄기 is reached by the arrows alone, saves once, records once and turns the menu
     /// into the one without the Lounge.
     @Test func settingsTurnTheLoungeOff() async throws {

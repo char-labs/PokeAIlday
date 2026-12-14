@@ -106,28 +106,26 @@ extension PetView {
                 ?? L10n.t("야생 포켓몬이 나타났습니다"))
     }
 
+    /// Game panel screens draw the battle's HGSS front sprite; the B/W `sprite` set is only the desktop pet's.
+    func frontSprite(_ pokemon: GamePokemon) -> NSImage? {
+        HGSSBattleSpriteStore.image(name: pokemon.name, back: false, shiny: pokemon.isShiny, bundle: environmentAssetBundle)
+    }
+
+    /// The HGSS front sprite at 2× DS pixels, as in battle. `standsOnBottom` moves the feet to the view's bottom edge.
     @ViewBuilder
-    func spriteView(_ name: String, size: CGFloat, maxWidth: CGFloat? = nil, shiny: Bool = false) -> some View {
-        if let image = petSprite(name, shiny: shiny) {
-            let width = maxWidth ?? size
-            let scale = spriteScale(name, width: width, height: size)
-            Image(nsImage: image)
-                .interpolation(.none)
-                .resizable()
-                .scaledToFit()
-                .frame(width: width, height: size)
-                .scaleEffect(scale)
-        } else {
-            Text(String(name.prefix(1)))
-                .font(.system(size: 36, weight: .black))
-                .frame(width: maxWidth ?? size, height: size)
+    func frontSpriteView(_ pokemon: GamePokemon, standsOnBottom: Bool = false) -> some View {
+        if let image = frontSprite(pokemon) {
+            let width = HGSS.ds(floor(image.size.width)), height = HGSS.ds(floor(image.size.height))
+            Image(nsImage: image).resizable().interpolation(.none)
+                .frame(width: width, height: height)
+                .offset(y: standsOnBottom ? height - HGSS.ds(HGSSBattleSpriteStore.footRow(image)) : 0)
+                .accessibilityLabel(PokemonDisplayName.name(of: pokemon))
         }
     }
 
     /// The wild-encounter "!" over the pet in the battle panel, placed from this species' own sprite.
     func waitingAlertOrigin(_ pet: GamePokemon) -> CGPoint? {
-        let side = HGSSFieldExclamation.panelPetSide
-        return petSprite(pet.name, shiny: pet.isShiny).map { HGSSFieldExclamation.panelOrigin(image: $0, scale: spriteScale(pet.name, width: side, height: side)) }
+        frontSprite(pet).map { HGSSFieldExclamation.panelOrigin(image: $0, scale: 1) }
     }
 
     /// The pet's first frame; a shiny Pokémon's comes from `PokemonSprites/<dex>-shiny.png`
