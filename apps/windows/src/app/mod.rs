@@ -482,8 +482,11 @@ fn work_roots() -> Vec<PathBuf> {
     if std::env::var_os("CLAUDE_CONFIG_DIR").is_some() {
         return Vec::new();
     }
-    let local = std::env::var_os("LOCALAPPDATA")
-        .map(|d| PathBuf::from(d).join("Claude-Data").join("anthropicpbc.claude_fnn82j28hfe8t"));
+    let local = std::env::var_os("LOCALAPPDATA").map(|d| {
+        PathBuf::from(d)
+            .join("Claude-Data")
+            .join("anthropicpbc.claude_fnn82j28hfe8t")
+    });
     let roaming = std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("Claude"));
     [local, roaming]
         .into_iter()
