@@ -263,7 +263,7 @@ extension PetView {
             defer { localPlayback.isBusy = keepBusyBetweenHits }
             let timeline = HGSSDefeatTimeline(stage: stage, reducedMotion: reduceMotion)
             guard await FramePacing.play(last: timeline.duration, nanoseconds: 16_666_667, draw: { tick in
-                localPlayback.frame = timeline.frame(player: step.player, opponent: step.opponent, message: step.message, at: tick)
+                localPlayback.frame = timeline.frame(step: step, at: tick)
             }) else { return }
             if stage.advancesAutomatically, battleSteps.first?.id == step.id { advanceBattleDialogue() }
             return
@@ -382,8 +382,7 @@ extension PetView {
     var localDialogueFrame: BattleAnimationFrame? {
         guard let step = battleSteps.first else { return nil }
         if let stage = step.defeatStage {
-            return HGSSDefeatTimeline(stage: stage, reducedMotion: reduceMotion)
-                .frame(player: step.player, opponent: step.opponent, message: step.message, at: 0)
+            return HGSSDefeatTimeline(stage: stage, reducedMotion: reduceMotion).frame(step: step, at: 0)
         }
         if let transition = step.pokemonTransition {
             return HGSSSwitchTimeline(transition: transition, reducedMotion: reduceMotion,

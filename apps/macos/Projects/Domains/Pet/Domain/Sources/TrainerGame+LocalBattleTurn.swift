@@ -380,8 +380,11 @@ extension TrainerGame {
             battle = current
             return
         }
+        // BattleLose: a trainer who slid in to speak stays on screen through the payout and the blackout.
+        var winner: LocalBattleStep.TrainerAppearance?
         func page(_ text: String, stage: LocalDefeatStage? = nil) {
-            onStep(.init(player: outgoing, opponent: current.wild, message: text, gymID: gymID, defeatStage: stage))
+            onStep(.init(player: outgoing, opponent: current.wild, message: text, gymID: gymID, defeatStage: stage,
+                         trainerAppearance: stage?.isRecoveryScreen == true ? nil : winner))
         }
         if !forfeited {
             onStep(.init(player: outgoing, opponent: current.wild,
@@ -392,6 +395,7 @@ extension TrainerGame {
         if gymID == SpecialTrainer.red.rawValue {
             onStep(.init(player: outgoing, opponent: current.wild, message: L10n.t("...... ...... ......"),
                          gymID: gymID, trainerAppearance: .wonBattle))
+            winner = .wonStanding
         }
         let loss = localDefeatMoneyLoss(current)
         money -= loss

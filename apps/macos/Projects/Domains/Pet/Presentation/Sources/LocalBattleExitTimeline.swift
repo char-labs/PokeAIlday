@@ -9,7 +9,7 @@ enum LocalTrainerVictoryPresentation {
         var frame = LocalBattleIdlePresentation.frame(player: step.player, opponent: step.opponent, opponentCaptured: step.opponentCaptured)
         frame.message = step.message
         if let id = step.gymID, let appearance = step.trainerAppearance {
-            if appearance == .fieldDialogue || appearance == .wonBattle {
+            if appearance == .fieldDialogue || appearance == .wonBattle || appearance == .wonStanding {
                 frame.opponentOpacity = 0
                 frame.opponentHUDX = -256
                 frame.playerOpacity = 0

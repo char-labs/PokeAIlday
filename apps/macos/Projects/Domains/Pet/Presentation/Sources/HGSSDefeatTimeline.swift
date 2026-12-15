@@ -12,6 +12,17 @@ struct HGSSDefeatTimeline {
         case .blackout: return 0
         }
     }
+    /// The page's frame; a trainer who won stays where their Pokémon stood (BattleLose has no TrainerSlideOut).
+    func frame(step: LocalBattleStep, at requested: Int) -> BattleAnimationFrame {
+        var frame = frame(player: step.player, opponent: step.opponent, message: step.message, at: requested)
+        guard step.trainerAppearance == .wonStanding, step.defeatStage?.isRecoveryScreen == false else { return frame }
+        let trainer = LocalTrainerVictoryPresentation.frame(step: step, tick: LocalTrainerVictoryPresentation.slideFrames)
+        frame.opponentOpacity = trainer.opponentOpacity
+        frame.opponentHUDX = trainer.opponentHUDX
+        frame.playerHUDX = trainer.playerHUDX
+        frame.opponentTrainer = trainer.opponentTrainer
+        return frame
+    }
     func frame(player: GamePokemon, opponent: GamePokemon, message: String, at requested: Int) -> BattleAnimationFrame {
         let tick = min(duration, max(0, requested))
         let progress = duration == 0 ? 1 : Double(tick) / Double(duration)

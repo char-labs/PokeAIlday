@@ -19,6 +19,22 @@ struct HGSSDefeatTimelineTests {
         let exit = HGSSDefeatTimeline(stage: .exitFade).frame(player: player, opponent: foe, message: "", at: 16)
         #expect(exit.defeatSceneWhite == 1 && exit.defeatDialogueWhite == 1)
     }
+    /// BattleLose: after Red's win line, the payout and fade pages keep Red in place of his Pokémon.
+    @Test func theWinningTrainerStaysThroughThePayoutAndTheFade() {
+        let payout = LocalBattleStep(player: player, opponent: foe, message: "상금으로 ¥16을 건네주었다!", gymID: "red", trainerAppearance: .wonStanding)
+        let pages = [LocalBattleDialoguePresentation.frame(step: payout, completed: false, pendingFaints: [], reducedMotion: false)]
+            + [LocalDefeatStage.sceneFade, .blackout, .exitFade].map { stage in
+                HGSSDefeatTimeline(stage: stage).frame(step: LocalBattleStep(player: player, opponent: foe, message: "…… ……",
+                    gymID: "red", defeatStage: stage, trainerAppearance: .wonStanding), at: 0)
+            }
+        for frame in pages {
+            #expect(frame.opponentTrainer?.gymId == "red" && frame.opponentTrainer?.x == 224)
+            #expect(frame.opponentOpacity == 0 && frame.opponentHUDX == -256)
+        }
+        let rescue = HGSSDefeatTimeline(stage: .rescue).frame(step: LocalBattleStep(player: player, opponent: foe, message: "",
+            gymID: "red", defeatStage: .rescue), at: 0)
+        #expect(rescue.opponentTrainer == nil)
+    }
     @Test func rescueAndRecoveryFadeKeepCommittedStateAndInputSemantics() {
         for reduced in [false, true] {
             for stage in [LocalDefeatStage.sceneFade, .blackout, .exitFade, .rescue, .rescueExit, .recovered] {

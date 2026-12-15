@@ -212,6 +212,20 @@ struct SpecialTrainerTests {
         }
     }
 
+    /// BattleLose never slides the winner out: Red stays on screen through the payout and the blackout.
+    @Test func redStaysOnScreenFromHisWinUntilTheBlackoutEnds() throws {
+        var game = game(for: .red)
+        game.performLocalCommand(.startTrainerBattle(.red), seed: 3)
+        game.pokemon[0].hp = 0
+        var steps: [LocalBattleStep] = []
+        game.finishLocalTurn(now: .distantPast) { steps.append($0) }
+        let entry = try #require(steps.firstIndex { $0.trainerAppearance == .wonBattle })
+        let rescue = try #require(steps.firstIndex { $0.defeatStage == .rescue })
+        let after = steps[(entry + 1)..<rescue]
+        #expect(after.count >= 5)
+        #expect(after.allSatisfy { $0.trainerAppearance != nil && $0.trainerAppearance?.slidesIn == false })
+    }
+
     @Test func allSixOpponentsResolveWithoutIssuingGymRewards() throws {
         for trainer in SpecialTrainer.allCases {
             var game = game(for: trainer)

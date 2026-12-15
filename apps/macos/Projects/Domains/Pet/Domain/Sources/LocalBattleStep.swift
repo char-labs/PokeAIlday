@@ -9,7 +9,8 @@ public struct LocalBattleStep: Equatable, Sendable {
     public let followsEvolution: Bool
     public let levelUp: LocalBattleLevelUp?
     public enum TrainerAppearance: Sendable {
-        case entering, standing, fieldDialogue, wonBattle
+        /// `wonStanding`: the trainer who won stays in place of their Pokémon after `wonBattle` (BattleLose never slides them out).
+        case entering, standing, fieldDialogue, wonBattle, wonStanding
 
         public var slidesIn: Bool { self == .entering || self == .wonBattle }
     }
