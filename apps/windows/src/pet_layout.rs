@@ -102,6 +102,8 @@ pub struct Layout {
     /// Surface points the sprite moves right so its body, not its trimmed frame, is centred
     /// (`docs/specs/2026-12-15-pet-horizontal-centring.md`).
     pub shift: f64,
+    /// The shown picture's body centre in image points, already mirrored; the fainted plate sits over it.
+    pub body_x: Option<f64>,
 }
 
 impl Layout {
@@ -200,7 +202,8 @@ impl Layout {
         )
     }
 
-    /// `faintBadge`: its centre and scale.
+    /// `faintBadge`: its centre and scale. Centred on the body (`body_x`, else the visible sprite), in line with
+    /// the nameplate however long the tail.
     pub fn faint_badge(&self, tops: &[Point]) -> Option<(Point, f64)> {
         let (first, last) = (tops.first()?, tops.last()?);
         let top = tops.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
@@ -213,13 +216,10 @@ impl Layout {
         let head = self.on_surface(pt(0.0, top)).y;
         let scale = ((right - left) * 0.6 / BADGE.0).clamp(MINIMUM_FAINT_SCALE, 1.0);
         let height = BADGE.1 * scale;
-        Some((
-            pt(
-                (left + right) / 2.0,
-                (head - 4.0 - height / 2.0).max(height / 2.0),
-            ),
-            scale,
-        ))
+        let x = self.body_x.map_or((left + right) / 2.0, |body| {
+            self.on_surface(pt(body, 0.0)).x
+        });
+        Some((pt(x, (head - 4.0 - height / 2.0).max(height / 2.0)), scale))
     }
 
     pub fn evolution_alert_scale(&self) -> f64 {
@@ -471,6 +471,7 @@ mod tests {
                 foot_row: 28.0,
                 nameplate_height: 0.0,
                 shift: 0.0,
+                body_x: None,
             };
             assert_eq!(bare.nameplate(), (0.0, bare.surface().1));
             let named = Layout {
@@ -480,6 +481,35 @@ mod tests {
             let (lift, top) = named.nameplate();
             assert!(lift >= 0.0);
             assert!(top + 15.0 <= named.surface().1 - BOTTOM_MARGIN + 1e-9);
+        }
+    }
+
+    /// The fainted plate follows the body, not the middle of body and tail, so it lines up with the body and
+    /// nameplate; where the shift is clamped it stays over the body
+    /// (`docs/specs/2026-12-15-pet-horizontal-centring.md`).
+    #[test]
+    fn the_fainted_plate_sits_over_the_body() {
+        // Body over columns 4..=11, a tail out to column 29: the frame's middle is far right of the body.
+        let tops: Vec<Point> = (4..=29)
+            .map(|x| pt(f64::from(x), if x < 12 { 6.0 } else { 20.0 }))
+            .collect();
+        for (mini, width, shift) in [(false, 32.0, 9.0), (false, 120.0, 12.0), (true, 32.0, 4.5)] {
+            let layout = Layout {
+                mini,
+                image: (width, 32.0),
+                image_scale: 0.75,
+                foot_row: 28.0,
+                nameplate_height: 15.0,
+                shift,
+                body_x: Some(8.0),
+            };
+            let body = layout.on_surface(pt(8.0, 0.0)).x;
+            let (centre, _) = layout.faint_badge(&tops).expect("a plate");
+            assert!(
+                (centre.x - body).abs() < 1e-9,
+                "mini {mini}, width {width}: {} vs body {body}",
+                centre.x
+            );
         }
     }
 }
