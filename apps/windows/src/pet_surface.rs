@@ -72,6 +72,30 @@ impl Pet<'_> {
             .map_or(image.1, |y| f64::from(y + 1));
         let nameplate_height =
             layout::nameplate_height(self.name.is_some(), self.experience.is_some());
+        // The body's mean column as shown, moved to the centre in whole screen pixels.
+        let (mut sum, mut count) = (0.0, 0.0);
+        for y in 0..rows {
+            for x in 0..self.art.width {
+                if alpha(self.art, x, y) > 0.1 {
+                    sum += f64::from(x) + 0.5;
+                    count += 1.0;
+                }
+            }
+        }
+        let body = if count > 0.0 {
+            sum / count
+        } else {
+            image.0 / 2.0
+        };
+        let body = if self.mirrored { image.0 - body } else { body };
+        // Only as far as the whole frame stays on the surface: a wide sprite is not cut at the edge.
+        let room = ((layout::surface(self.mini).0 * self.ppp - image.0 * self.pixels) / 2.0)
+            .floor()
+            .max(0.0);
+        let shift = ((image.0 / 2.0 - body) * self.pixels)
+            .round()
+            .clamp(-room, room)
+            / self.ppp;
         Layout {
             mini: self.mini,
             image,
@@ -79,6 +103,7 @@ impl Pet<'_> {
             image_scale: self.pixels / self.ppp / fit_only,
             foot_row,
             nameplate_height,
+            shift,
         }
     }
 
@@ -331,6 +356,53 @@ mod tests {
             height: h,
             pixels,
         }
+    }
+
+    /// The body (as `block`) on the right of a long, low tail: the frame's centre is far left of the body.
+    fn tailed(w: u32, h: u32) -> Image {
+        let mut art = block(w, h);
+        for y in h * 3 / 4..h * 7 / 8 {
+            for x in 0..w / 4 {
+                art.pixels[(y * w + x) as usize] = 0xFFCC_3322;
+            }
+        }
+        art
+    }
+
+    /// The opaque pixels' mean x on the surface, in screen pixels.
+    fn centroid(surface: &Surface) -> f64 {
+        let b = &surface.bitmap;
+        let (mut sum, mut n) = (0.0, 0.0);
+        for (i, p) in b.pixels.chunks(4).enumerate() {
+            let a = f64::from(p[3]) / 255.0;
+            if a > 0.1 {
+                sum += (i as u32 % b.width) as f64 + 0.5;
+                n += 1.0;
+            }
+        }
+        sum / n
+    }
+
+    /// `docs/specs/2026-12-15-pet-horizontal-centring.md`: the body, not the trimmed frame, sits at the centre.
+    #[test]
+    fn the_body_sits_at_the_centre_however_the_sprite_faces() {
+        let art = tailed(60, 40);
+        for mirrored in [false, true] {
+            let surface = Pet {
+                mirrored,
+                ..pet(&art, Pose::STILL)
+            }
+            .draw();
+            let centre = f64::from(surface.bitmap.width) / 2.0;
+            let off = centroid(&surface) - centre;
+            assert!(off.abs() <= 1.0, "mirrored {mirrored}: {off}");
+        }
+        // As wide as the surface (72 art pixels × 2): no room to move, and nothing is cut.
+        let wide = tailed(72, 40);
+        let opaque = |s: &Surface| s.bitmap.pixels.chunks(4).filter(|p| p[3] > 0).count();
+        let shown = opaque(&pet(&wide, Pose::STILL).draw());
+        let drawn = wide.pixels.iter().filter(|p| *p >> 24 != 0).count() * 4;
+        assert_eq!(shown, drawn);
     }
 
     fn pet(art: &Image, pose: Pose) -> Pet<'_> {
