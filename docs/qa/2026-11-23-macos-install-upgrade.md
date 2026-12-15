@@ -485,3 +485,19 @@ Finder에서 배경 파일을 별도 아이콘으로 표시해 가로 스크롤�
 | 웹 | pokeailday.com과 pokeailday.vercel.app 모두 `latest.json` 0.3.14(51), appcast build 51, 다운로드 버튼 v0.3.14 DMG, 루트 200이고 그린·레드 문구가 없다. |
 
 확인하지 못한 것: 0.3.12 이전 버전에서 0.3.14로의 업데이트, 처음 설치의 DMG 창, 업데이트 뒤 라운지 TV 화면. 이미 0.3.13으로 업데이트해 첫 안내를 본 사용자의 화면은 되돌릴 수 없다.
+
+## 0.3.15(build 52) 배포 기록
+
+2026-12-15. 0.3.14 이후 토큰 경험치 1.8배와 30,000토큰 조우(`83e4466`), Claude·Codex 토큰 집계 통일(`3c117cd`), 배지에 따른 야생 진화(`8f38e9b`), 최근 만난 첫 단계 쉬기(`713b30a`), 드문 무리 확률 이동(`499592b`), 펫 몸 무게중심 가운데 맞춤(`6b7e794`)과 기절 배지 위치(`4f42414`)가 들어갔다. 준비 커밋 `26de0ca`에서 빌드했다. `release-preflight.py` 통과. 배포한 DMG는 SHA-256 `2a47e44b3a712a877af615e9e7aeb0c7f26cdbf75db2b3dd6ee12ccf6ed3cdc3`, 32,412,305바이트다. dSYM은 `PokeAIlday-release/dSYMs/v0.3.15-52/`에 보관했고 UUID(arm64 `E5B094FF-5070-3D0A-8873-1A04EDEC7E6F`, x86_64 `8C51653D-5ACF-3717-9A3D-7FD1C3D3A494`)가 DMG 안 앱과 같다.
+
+| 경로 | 관찰 결과 |
+| --- | --- |
+| 자동 테스트 | PetDomain 730, PetPresentation 918, GameSyncClientTests 98, TokenUsageTracking 87, AppUpdates 26, GameNotifications 13, DesktopPetWindow 32, LocalTrade 10 통과. |
+| 서명·공증·운영 분석 | `build-dmg.sh`가 서명, 공증, staple을 마쳤다. DMG 안 앱이 `codesign --verify --deep --strict`, `spctl`(Notarized Developer ID), `release_analytics.py` 대조, `--verify-battle-catalogs`를 통과했다. Info.plist는 0.3.15·52·`PokeAIldayUpdatesEnabled` YES. |
+| 릴리스 쌍 검증 | `make macos-release-verify STYLED_DMG=1`이 0.3.14(51)에서 후보(52)로 PASS. |
+| 0.3.14 → 0.3.15 Sparkle 앱 내 업데이트(게시 전) | macOS 14 VM에서 공개 0.3.14 DMG의 앱을 v0.3.15 사전 릴리스 피드로 바꿔 다시 서명해 썼다. "현재 버전 0.3.14 → 새 버전 0.3.15"와 새 문구가 나왔고, **업데이트** 뒤 약 29초에 build 52(Notarized)로 바뀌었다. |
+| 업데이트 뒤 세이브 | QA 표식으로 다시 열자 0.3.15 "새로워진 점" 세 줄이 나왔다. 복호화한 QA 세이브는 가방 칸 저장 순서 외에 모든 값이 같다. |
+| 공개 DMG | 두 저장소에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같다. 본 저장소 v0.3.15 태그는 `26de0ca`다. 검증용 `appcast.xml`·`latest.json`은 공개 전에 다운로드 저장소 릴리스에서 지웠다. |
+| 웹 | pokeailday.com과 pokeailday.vercel.app 모두 `latest.json` 0.3.15(52), appcast build 52, 다운로드 버튼 v0.3.15 DMG, 루트 200. 로컬 `.next` 캐시가 깨져 웹 빌드가 Turbopack 내부 오류로 실패해, 캐시를 옮긴 뒤 빌드했다. |
+
+확인하지 못한 것: 0.3.13 이전 버전에서 0.3.15로의 업데이트, 처음 설치의 DMG 창, 업데이트 뒤 라운지 TV 화면.
