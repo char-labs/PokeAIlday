@@ -39,6 +39,8 @@ struct DesktopPetLayout {
     let nameplateHeight: CGFloat
     /// Sideways move of the sprite and everything placed from it, so the body sits over the centred nameplate.
     var shift: CGFloat = 0
+    /// The shown picture's body centre in image points, set with `shift`; the fainted plate sits over it.
+    var bodyX: CGFloat?
 
     /// The active pet's dance (`desktopPetSprite`): it rises this far and tilts up to `tilt` degrees.
     static let tilt = 4.0
@@ -79,10 +81,11 @@ struct DesktopPetLayout {
     /// The same layout with `shift` putting `bodyX` (the shown picture's body centre in image points, already
     /// mirrored) at the surface centre, in whole screen pixels, as far as the frame stays inside the surface.
     func centringBody(at bodyX: CGFloat?, pixelsPerPoint: CGFloat) -> DesktopPetLayout {
-        guard let bodyX, fit > 0, pixelsPerPoint > 0 else { return self }
+        var layout = self
+        layout.bodyX = bodyX
+        guard let bodyX, fit > 0, pixelsPerPoint > 0 else { return layout }
         func pixels(_ value: CGFloat, _ rule: FloatingPointRoundingRule) -> CGFloat { (value * pixelsPerPoint).rounded(rule) / pixelsPerPoint }
         let room = pixels(max(0, (surface.width - imageSize.width * fit) / 2), .down)
-        var layout = self
         layout.shift = min(room, max(-room, pixels((imageSize.width / 2 - bodyX) * fit, .toNearestOrAwayFromZero)))
         return layout
     }
@@ -136,7 +139,8 @@ struct DesktopPetLayout {
                                           gap: mini ? 9 : HGSSFieldExclamation.gap)
     }
 
-    /// The fainted plate (`HGSSStatusBadge`) over the head, 4 pt above it and centred on the visible sprite. It is
+    /// The fainted plate (`HGSSStatusBadge`) over the head, 4 pt above it and centred on the body (`bodyX`, else the
+    /// visible sprite), in line with the nameplate however long the tail (2026-12-15 request). It is
     /// 60 % of the sprite's width, between `minimumFaintScale` and full size, so it follows each Pokémon's width in
     /// both pet sizes (the mini pet's sprites are half as wide).
     static let minimumFaintScale: CGFloat = 0.35
@@ -148,7 +152,8 @@ struct DesktopPetLayout {
         let head = pointOnSurface(CGPoint(x: 0, y: top)).y
         let scale = min(1, max(Self.minimumFaintScale, (right - left) * 0.6 / HGSSStatusBadge.size.width))
         let height = HGSSStatusBadge.size.height * scale
-        return (CGPoint(x: (left + right) / 2, y: max(height / 2, head - 4 - height / 2)), scale)
+        let x = bodyX.map { pointOnSurface(CGPoint(x: $0, y: 0)).x } ?? (left + right) / 2
+        return (CGPoint(x: x, y: max(height / 2, head - 4 - height / 2)), scale)
     }
 
     var evolutionAlertScale: CGFloat { mini ? 0.7 : 1 }

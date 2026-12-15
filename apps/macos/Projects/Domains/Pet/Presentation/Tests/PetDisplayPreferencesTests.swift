@@ -165,6 +165,21 @@ struct PetDisplayPreferencesTests {
         }
     }
 
+    /// 2026-12-15 request: the fainted plate follows the body, not the middle of body and tail, so it lines up with the
+    /// body and nameplate. Where the shift is clamped, it stays over the body rather than the surface centre.
+    @Test func theFaintedPlateSitsOverTheBody() throws {
+        // Body over columns 4...11, a tail out to column 29: the frame's middle is far right of the body.
+        let columns = (4...29).map { CGPoint(x: CGFloat($0), y: $0 < 12 ? 6 : 20) }
+        for (mini, width) in [(false, CGFloat(32)), (false, 120), (true, 32)] {
+            let layout = DesktopPetLayout(mini: mini, imageSize: CGSize(width: width, height: 32), imageScale: 0.75, footRow: 28, nameplateHeight: 15)
+                .centringBody(at: 8, pixelsPerPoint: 2)
+            let fit = min(layout.canvas.width / width, layout.canvas.height / 32) * layout.imageScale
+            let body = layout.surface.width / 2 + layout.shift + (8 - width / 2) * fit
+            let badge = try #require(layout.faintBadge(columnTops: columns))
+            #expect(abs(badge.center.x - body) <= 0.01, "mini \(mini), width \(width): \(badge.center.x) vs body \(body)")
+        }
+    }
+
     /// 2026-11-28 request: jumps looked stiff. The sprite crouches, stretches as it leaves the ground and squashes on
     /// landing, changing smoothly and widening as it flattens.
     @Test func aJumpSquashesAndStretchesTheSprite() {
