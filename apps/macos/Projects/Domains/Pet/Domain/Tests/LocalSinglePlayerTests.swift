@@ -68,20 +68,31 @@ struct LocalSinglePlayerTests {
         game.chooseLocalStarter("Squirtle", seed: 1)
         let now = Date(timeIntervalSince1970: 1_000_000)
         game.establishTokenBaseline(0, resetsGrowth: false)
-        let below = game.applyTokens(39_999, now: now)
+        let below = game.applyTokens(29_999, now: now)
         #expect(!below)
-        let reached = game.applyTokens(40_000, now: now)
+        let reached = game.applyTokens(30_000, now: now)
         #expect(reached)
         let encounter = try #require(game.pendingEncounter)
         #expect(encounter.pokemon.serverStats?.ivs.count == 6)
         let previous = game
-        _ = game.applyTokens(40_000, now: now)
+        _ = game.applyTokens(30_000, now: now)
         #expect(game == previous)
         game.performLocalCommand(.runAway, now: now)
-        let early = game.applyTokens(80_000, now: now.addingTimeInterval(179))
+        let early = game.applyTokens(60_000, now: now.addingTimeInterval(179))
         #expect(!early)
-        let ready = game.applyTokens(80_000, now: now.addingTimeInterval(180))
+        let ready = game.applyTokens(60_000, now: now.addingTimeInterval(180))
         #expect(ready)
+    }
+
+    @Test func localTokensGrowTheActivePokemonNineFifthsAsFast() throws {
+        var game = TrainerGame()
+        game.chooseLocalStarter("Squirtle", seed: 1)
+        game.establishTokenBaseline(0, resetsGrowth: false)
+        let before = try #require(game.active).progression.profile.experience
+        _ = game.applyTokens(1_000)  // Lv.5 costs 1,000 per point; 1,000 tokens count as 1,800
+        #expect(game.active?.progression.profile.experience == before + 1)
+        _ = game.applyTokens(1_200)  // 800 left over + 200 × 1.8 reaches the next point
+        #expect(game.active?.progression.profile.experience == before + 2)
     }
 
     @Test func commandsAndRandomStreamSurviveRestart() throws {
@@ -151,11 +162,11 @@ struct LocalSinglePlayerTests {
         game.chooseLocalStarter("Squirtle", seed: 8)
         game.establishTokenBaseline(0, resetsGrowth: false)
         _ = game.applyTokens(10_000)
-        for _ in 0..<7 { game.applyDesktopActivity(seconds: 30) }
-        game.applyDesktopActivity(seconds: 14)
+        for _ in 0..<6 { game.applyDesktopActivity(seconds: 30) }
+        game.applyDesktopActivity(seconds: 19)
         #expect(game.pendingEncounter == nil)
         game = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
-        #expect(game.encounterXP == 398 && game.encounterProgressRemainder == 120)
+        #expect(game.encounterXP == 299 && game.encounterProgressRemainder == 0)
         game.applyDesktopActivity(seconds: 1)
         #expect(game.pendingEncounter != nil)
         #expect(game.encounterXP == 0)

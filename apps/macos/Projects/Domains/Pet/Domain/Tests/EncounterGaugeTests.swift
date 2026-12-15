@@ -24,9 +24,9 @@ struct EncounterGaugeTests {
         #expect(game.encounterProgress == 0)
         game.encounterXP = 200
         game.encounterProgressRemainder = 90
-        let expected: Double = 36_090.0 / 72_000.0
+        let expected: Double = 36_090.0 / 54_000.0
         #expect(game.encounterProgress == expected)
-        game.encounterXP = 400
+        game.encounterXP = TrainerGame.localEncounterCredits
         game.encounterProgressRemainder = 0
         #expect(game.encounterProgress == 1)
     }
@@ -36,7 +36,7 @@ struct EncounterGaugeTests {
         game.chooseLocalStarter("Bulbasaur", seed: 1)
         let resolved = Date(timeIntervalSince1970: 1_000_000)
         game.lastResolvedAt = resolved
-        game.encounterXP = 400
+        game.encounterXP = TrainerGame.localEncounterCredits
         #expect(game.encounterProgress(observedDesktopSeconds: 0, now: resolved.addingTimeInterval(90)) == 0.5)
         let createdEarly = game.createEncounterIfReady(now: resolved.addingTimeInterval(179))
         #expect(!createdEarly)
@@ -48,7 +48,7 @@ struct EncounterGaugeTests {
         var tokenBound = TrainerGame()
         tokenBound.chooseLocalStarter("Bulbasaur", seed: 1)
         tokenBound.lastResolvedAt = resolved
-        tokenBound.encounterXP = 100
+        tokenBound.encounterXP = TrainerGame.localEncounterCredits / 4
         #expect(tokenBound.encounterProgress(observedDesktopSeconds: 0, now: resolved.addingTimeInterval(170)) == 0.25)
     }
 }

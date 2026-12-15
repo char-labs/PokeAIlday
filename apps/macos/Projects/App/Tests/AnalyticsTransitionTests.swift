@@ -55,7 +55,7 @@ struct AnalyticsTransitionTests {
 
     @Test func mixedEncounterAttributionSurvivesSaveAndResetsAfterSpawn() throws {
         var game = starter()
-        _ = game.applyTokens(20_000)
+        _ = game.applyTokens(15_000)  // half of the 30,000-token gauge
         game = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
         for _ in 0..<4 { game.applyDesktopEncounterActivity(seconds: 30) }
         var next = game

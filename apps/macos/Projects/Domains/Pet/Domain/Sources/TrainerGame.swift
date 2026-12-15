@@ -65,8 +65,11 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     /// Battle Points, kept apart from money; saves from before the BP exchange open with 0.
     public internal(set) var battlePoints = 0
     public internal(set) var processedTokens = -1
-    /// Local wild encounters need this many token credits (100 tokens each).
-    static let localEncounterCredits = 400
+    /// Local play counts each effective token as 1.8 for growth and encounters (spec 2026-12-15-codex-input-weight).
+    static let localTokenBoostPercent = 180
+    /// Local wild encounters need this many token credits (100 tokens each), 30,000 tokens. A multiple of 5,
+    /// so 300 desktop seconds fill the gauge without a rounding gap.
+    static let localEncounterCredits = 300
     static let desktopEncounterDuration = 300
     /// Seconds after the last encounter ends before the next local encounter can appear.
     public static let localEncounterCooldown: TimeInterval = 180
@@ -229,7 +232,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         guard gained > 0, let index = pokemon.firstIndex(where: { $0.id == activeID }) else { return false }
         let previousMaximum = pokemon[index].maxHP
         if !serverAuthority { pokemon[index].reconcileLocalMoves() }
-        _ = pokemon[index].progression.applyTokenDelta(gained * 100, now: now)
+        _ = pokemon[index].progression.applyTokenDelta(gained * (isLocal ? Self.localTokenBoostPercent : 100), now: now)
         if !serverAuthority { pokemon[index].reconcileLocalMoves() }
         if pokemon[index].hp > 0 {
             pokemon[index].hp += max(0, pokemon[index].maxHP - previousMaximum)

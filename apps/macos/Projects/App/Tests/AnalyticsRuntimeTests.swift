@@ -271,7 +271,7 @@ struct AnalyticsRuntimeTests {
         await store.applyAgentActivity(.init(isActive: true, confirmedTokens: 16_000), now: start.addingTimeInterval(10_800))
         await store.applyAgentActivity(.init(isActive: false, confirmedTokens: 16_000), now: start.addingTimeInterval(11_700))
         let windows = analytics.events.filter { $0.name == "token_growth_window" }
-        #expect(windows.map { $0.properties["xpGained"] } == [.int(15), .int(1)])
+        #expect(windows.map { $0.properties["xpGained"] } == [.int(27), .int(1)])  // local tokens grow 1.8× as fast
         #expect(windows.map { $0.properties["durationBucket"] } == [.string("1h_to_3h"), .string("single_sample")])
     }
 
@@ -319,7 +319,7 @@ struct AnalyticsRuntimeTests {
         let summaries = second.events.filter { $0.name == "token_growth_daily" }
         #expect(summaries.map(\.properties) == [
             ["growthDay": .string("2026-11-23"), "speciesId": .int(1), "startingLevel": .int(5),
-             "tokenUsageBucket": .string("10000_to_39999"), "xpGained": .int(16)],
+             "tokenUsageBucket": .string("10000_to_39999"), "xpGained": .int(29)],
             ["growthDay": .string("2026-11-24"), "speciesId": .int(1), "startingLevel": .int(5),
              "tokenUsageBucket": .string("under_10000"), "xpGained": .int(0)],
         ])
@@ -346,7 +346,7 @@ struct AnalyticsRuntimeTests {
         try FileManager.default.moveItem(at: url, to: savedURL)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         await store.applyAgentActivity(.init(isActive: true, confirmedTokens: 10_000), now: midnight.addingTimeInterval(-6))
-        #expect(store.game.active?.progression.profile.experience == 504)
+        #expect(store.game.active?.progression.profile.experience == 507)
         await store.applyAgentActivity(.init(isActive: false, confirmedTokens: 10_000), now: midnight)
         #expect(!analytics.events.contains { $0.name == "token_growth_daily" })
 
@@ -354,10 +354,10 @@ struct AnalyticsRuntimeTests {
         try FileManager.default.moveItem(at: savedURL, to: url)
         await store.applyAgentActivity(.init(isActive: false, confirmedTokens: 10_000), now: midnight.addingTimeInterval(3))
         let prior = try #require(analytics.events.first { $0.name == "token_growth_daily" })
-        #expect(prior.properties["xpGained"] == .int(4))
+        #expect(prior.properties["xpGained"] == .int(7))
         #expect(prior.properties["speciesId"] == .int(4))
         await store.applyAgentActivity(.init(isActive: false, confirmedTokens: 10_000), now: midnight.addingTimeInterval(86_400))
-        #expect(analytics.events.filter { $0.name == "token_growth_daily" }.map { $0.properties["xpGained"] } == [.int(4), .int(6)])
+        #expect(analytics.events.filter { $0.name == "token_growth_daily" }.map { $0.properties["xpGained"] } == [.int(7), .int(11)])
     }
 
     @Test func dailyGrowthSeparatesTheTwoPokemonThatReceivedTokens() async throws {
@@ -385,7 +385,7 @@ struct AnalyticsRuntimeTests {
 
         let summaries = analytics.events.filter { $0.name == "token_growth_daily" }
         #expect(summaries.map { $0.properties["speciesId"] } == [.int(1), .int(7)])
-        #expect(summaries.map { $0.properties["xpGained"] } == [.int(10), .int(40)])
+        #expect(summaries.map { $0.properties["xpGained"] } == [.int(18), .int(72)])
         #expect(summaries.map { $0.properties["tokenUsageBucket"] } == [.string("10000_to_39999"), .string("40000_to_99999")])
     }
 

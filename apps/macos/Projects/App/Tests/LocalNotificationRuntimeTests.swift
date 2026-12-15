@@ -166,15 +166,15 @@ struct LocalNotificationRuntimeTests {
         #expect(store.game.encounterXP == 0 && store.game.encounterProgressRemainder == 0)
         #expect(store.isAgentActive)
         for second in stride(from: 126, through: 134, by: 2) { await sample(second) }
-        #expect(store.game.encounterXP == 13 && store.game.encounterProgressRemainder == 60)
+        #expect(store.game.encounterXP == 10 && store.game.encounterProgressRemainder == 0)
         await sample(136, active: false); await sample(138, idle: 60); await sample(146)
-        #expect(store.game.encounterXP == 13 && store.game.encounterProgressRemainder == 60)
+        #expect(store.game.encounterXP == 10 && store.game.encounterProgressRemainder == 0)
         for second in stride(from: 150, through: 330, by: 2) {
             await store.observeDesktopEncounterActivity(bundleID: "dev.kdrag0n.MacVirt", idleSeconds: 90,
                 sessionActive: true, claudeComputerUseActive: true, now: start.addingTimeInterval(Double(second)))
         }
         #expect(store.isAgentActive)
-        #expect(store.game.encounterXP == 13 && store.game.pendingEncounter == nil)
+        #expect(store.game.encounterXP == 10 && store.game.pendingEncounter == nil)
         await store.observeDesktopEncounterActivity(bundleID: "dev.kdrag0n.MacVirt", idleSeconds: 90,
             sessionActive: false, claudeComputerUseActive: true, now: start.addingTimeInterval(332))
         #expect(!store.isAgentActive)
