@@ -16,6 +16,20 @@ struct HGSSBattleScene: View {
     @Environment(\.hgssAssetBundle) private var environmentBundle
     private let playerPoint = HGSSBattleLayout.playerTarget
     private let opponentPoint = HGSSBattleLayout.opponentTarget
+    /// Rasters this scene value already made. One frame asks for the same background raster from several
+    /// places (and SwiftUI may evaluate the body twice); each costs a full 256×192 pass.
+    private let rasters = RasterMemo()
+    /// Keyed by the asset bundle too: the environment can change while SwiftUI keeps this value.
+    private func memo(_ key: String, _ make: () -> NSImage?) -> NSImage? { rasters.image(key + spriteBundle.bundlePath, make) }
+    final class RasterMemo {
+        private var images: [String: NSImage?] = [:]
+        func image(_ key: String, _ make: () -> NSImage?) -> NSImage? {
+            if let image = images[key] { return image }
+            let image = make()
+            images[key] = .some(image)
+            return image
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -295,8 +309,17 @@ struct HGSSBattleScene: View {
         guard let receipt = nativeReceipt, let tick = frame.originalFrame else { return nil }
         let mosaics = receipt.script.tasks.filter { !$0.sprite && $0.id == 69 }
         guard let start = mosaics.map(\.frame).min(), start < tick else { return nil }
+        // Ticks advance one at a time, so carry on from the last latch instead of replaying from `start`
+        // (that replay grew with every tick: Transform reached 35 ms a frame). The key holds everything
+        // the clone commands read; any change replays from the start as before.
+        let key = MosaicKey(moveID: frame.originalMoveID, animationID: frame.originalBattleAnimationID,
+            variant: frame.originalAnimationVariant, playerActs: frame.originalPlayerActs, player: frame.player,
+            opponent: frame.opponent, light: brightness(for: 16), bundle: spriteBundle.bundlePath, start: start)
         var latch = HGSSSpritePlaneCompositor.MosaicLatch()
-        for time in start..<tick {
+        var from = start
+        if let last = Self.lastMosaic, last.key == key, last.tick <= tick { latch = last.latch; from = last.tick }
+        defer { Self.lastMosaic = (key, tick, latch) }
+        for time in from..<tick {
             guard let task = mosaics.last(where: { $0.frame <= time }),
                   let sample = HGSSMoveMosaicTracks.sample(taskID: 69, args: task.arguments, at: time - task.frame + 1) else { continue }
             let commands = cloneCommands(behindParticles: nil, tick: time)
@@ -308,6 +331,12 @@ struct HGSSBattleScene: View {
         return latch
     }
     static let mosaicDisplayFramesPerTick = 2
+    struct MosaicKey: Equatable {
+        let moveID: Int?, animationID: Int?, variant: Int?, playerActs: Bool?
+        let player: GamePokemon, opponent: GamePokemon
+        let light: Double, bundle: String, start: Int
+    }
+    @MainActor private static var lastMosaic: (key: MosaicKey, tick: Int, latch: HGSSSpritePlaneCompositor.MosaicLatch)?
 
     /// Opcode58 copies the current Pokepic header and original species palette.
     /// Resolve pushes at creation time, so later restore/push operations do not
@@ -541,13 +570,19 @@ private extension HGSSBattleScene {
     }
     /// BG2, BG3 and the backdrop under the master brightness, resolved in five-bit levels.
     @ViewBuilder var backgroundPixels: some View {
-        let coefficient = Int((brightness(for: 4 | 8 | 32) * 16).rounded())
-        // A native background palette fade is base + ((end − base) × c >> 4) on five-bit colours (move 148 capture).
-        let tint = frame.originalVisuals?.backgroundTint.flatMap { $0.amount > 0 ? $0 : nil }
-        if coefficient != 0 || tint != nil, let image = raster(backgroundLayers) {
-            let faded = tint.map { HGSSSpritePalette.fade(image, to: $0.rgb555, coefficient: Int(($0.amount * 16).rounded())) } ?? image
-            Image(nsImage: HGSSSpritePalette.brightness(faded, coefficient: coefficient)).resizable().interpolation(.none).frame(width: 512, height: 384)
+        if let image = backgroundPixelsImage {
+            Image(nsImage: image).resizable().interpolation(.none).frame(width: 512, height: 384)
         } else { backgroundLayers }
+    }
+    private var backgroundPixelsImage: NSImage? {
+        memo("backgroundPixels") {
+            let coefficient = Int((brightness(for: 4 | 8 | 32) * 16).rounded())
+            // A native background palette fade is base + ((end − base) × c >> 4) on five-bit colours (move 148 capture).
+            let tint = frame.originalVisuals?.backgroundTint.flatMap { $0.amount > 0 ? $0 : nil }
+            guard coefficient != 0 || tint != nil, let image = raster(backgroundLayers) else { return nil }
+            let faded = tint.map { HGSSSpritePalette.fade(image, to: $0.rgb555, coefficient: Int(($0.amount * 16).rounded())) } ?? image
+            return HGSSSpritePalette.brightness(faded, coefficient: coefficient)
+        }
     }
     var backgroundLayers: some View {
         ZStack(alignment: .topLeading) {
@@ -566,9 +601,12 @@ private extension HGSSBattleScene {
         backgroundPixels
     }
     @ViewBuilder var backgroundWithSprites: some View {
-        if let image = nativeBackgroundImage ?? compose(backgroundStage, behindActor: true) {
+        if let image = backgroundWithSpritesImage {
             Image(nsImage: image).resizable().interpolation(.none).frame(width: 512, height: 384)
         } else { backgroundStage }
+    }
+    private var backgroundWithSpritesImage: NSImage? {
+        memo("backgroundWithSprites") { nativeBackgroundImage ?? compose(backgroundStage, behindActor: true) }
     }
     var usesNativePokepics: Bool {
         displayImage(frame.player, back: true, tick: frame.spriteTick, bundle: spriteBundle) != nil
@@ -748,16 +786,17 @@ private extension HGSSBattleScene {
     }
 
     @ViewBuilder var composedStage: some View {
-        if let image = compose(actorStage, behindActor: false) {
+        if let image = memo("composedStage", { compose(actorStage, behindActor: false) }) {
             Image(nsImage: image).resizable().interpolation(.none).frame(width: 512, height: 384)
         } else { actorStage }
     }
-    func compose<V: View>(_ view: V, behindActor: Bool) -> NSImage? {
+    /// `view` is built only when there is something to compose: callers draw it themselves on nil.
+    func compose<V: View>(_ view: @autoclosure () -> V, behindActor: Bool) -> NSImage? {
         let sprites = spriteCommands(behindActor: behindActor), clones = cloneCommands(behindParticles: behindActor)
         let commands = behindActor ? sprites + clones : ghostCommands + clones + sprites
         let frontBG = behindActor ? nil : nativeBG2Layer.flatMap { $0.front ? $0 : nil }
         guard !commands.isEmpty || frontBG != nil else { return nil }
-        guard var base = raster(view) else { return nil }
+        guard var base = raster(view()) else { return nil }
         if let frontBG { base = merge(frontBG, over: base) ?? base }
         guard !commands.isEmpty else { return base }
         return HGSSSpritePlaneCompositor.render(base: base, commands: commands,
@@ -915,7 +954,7 @@ private extension HGSSBattleScene {
     /// The 2D screen beneath BG0. Only valid while the Pokémon are drawn inside the BG0 plane.
     var bg0Underlay: NSImage? {
         guard usesNativePokepics else { return nil }
-        return nativeBackgroundImage ?? compose(backgroundStage, behindActor: true) ?? raster(backgroundStage)
+        return backgroundWithSpritesImage ?? memo("backgroundStage") { raster(backgroundStage) }
     }
     /// The Surf and Muddy Water BG2 wave and the Acid Armor BG2 picture: BG0 pixels over them are not blended.
     var bg0UnblendedMask: NSImage? {
@@ -959,7 +998,8 @@ private extension HGSSBattleScene {
         HGSSSpritePlaneCompositor.render(base:base,commands:[.init(image:layer.image,
             corners:[.zero,CGPoint(x:512,y:0),CGPoint(x:512,y:384),CGPoint(x:0,y:384)],alphaA:layer.a,alphaB:layer.b)])
     }
-    var nativeBackgroundImage: NSImage? {
+    var nativeBackgroundImage: NSImage? { memo("nativeBackground") { makeNativeBackgroundImage() } }
+    private func makeNativeBackgroundImage() -> NSImage? {
         guard let layer = nativeBG2Layer ?? (irisSample != nil || hasObjectWindow ? raster(Color.clear.frame(width:512,height:384)).map { BG2Layer(image:$0,a:0,b:16) } : nil),
               var base = raster(backgroundPixels) else { return nil }
         let black = raster(Color.black.frame(width:512,height:384))

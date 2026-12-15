@@ -128,7 +128,7 @@ struct HGSSSpritePlaneCompositor {
     /// lines and frames: the OAM index that last wrote each column and the colour latched for each
     /// column. A column is mosaicked only while its last writer is a mosaic OBJ, and a block copies
     /// whatever its first column latched, even when that column has not been updated this frame.
-    struct MosaicLatch {
+    struct MosaicLatch: Equatable {
         fileprivate var lastWriterIsMosaic = [Bool](repeating: false, count: 256)
         fileprivate var colors = [ObjectPixel](repeating: ObjectPixel(), count: 256)
         init() {}
@@ -190,7 +190,7 @@ struct HGSSSpritePlaneCompositor {
         return pixels
     }
 
-    fileprivate struct ObjectPixel {
+    fileprivate struct ObjectPixel: Equatable {
         var red = 0, green = 0, blue = 0
         var alphaA = 16, alphaB = 0
         var visible = false
