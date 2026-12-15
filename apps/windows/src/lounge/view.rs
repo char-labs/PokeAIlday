@@ -104,6 +104,8 @@ pub struct View {
     pub money: u32,
     /// The first-visit note is still owed (`introPending`).
     pub intro_pending: bool,
+    /// The facility just talked to (`onFacility`), until the panel records `lounge_facility_used`.
+    pub used: Option<Service>,
     trainer: String,
     language: Language,
     frame: Image,
@@ -133,6 +135,7 @@ impl View {
             party,
             money: 0,
             intro_pending: false,
+            used: None,
             trainer,
             language,
             frame: Image {
@@ -520,6 +523,7 @@ impl View {
     }
 
     fn use_spot(&mut self, spot: Spot) -> Option<Action> {
+        self.used = Some(spot.service);
         let language = self.language;
         let pages = |v: &[&str]| v.iter().map(|p| language.s(p)).collect::<Vec<_>>();
         let dialogue = match spot.service {

@@ -1,0 +1,38 @@
+# Windows 앱 제품 분석(Mixpanel)
+
+- 상태: Implemented. 토큰을 넣은 빌드의 실제 전송 확인 남음.
+- 승인: 2026-12-14 사용자 요청. Windows 앱도 macOS와 같은 Mixpanel 이벤트를 보내고, 기기(macOS·Windows)를 구분해 집계하며 두 플랫폼의 값이 겹치지 않게 한다. [Windows 1차 명세](2026-12-06-windows-app.md)의 "제품 분석 전송 제외"를 이 명세가 대체한다.
+
+## 계약
+
+- 이벤트·속성 이름과 값, 한글 값 표기(`AnalyticsValueLabel`), `$insert_id`·`time`(ms)·`metricDefinitionVersion`(1)·`eventSchemaVersion`(4)·`profileOrigin`·`clockAnomaly`·`environment`·`traffic_type`은 macOS([계측 계획](../plans/2026-11-11-product-value-metrics-instrumentation.md), [지표 명세](2026-11-09-product-value-metrics.md))와 같다. 같은 Mixpanel 프로젝트(Debug는 개발, Release는 운영)로 보낸다.
+- 기기 구분: Windows 이벤트는 `$os`에 `Windows`를 보낸다. macOS SDK는 이미 `$os`에 `macOS`를 자동으로 붙이므로, 기존 macOS 데이터도 같은 속성으로 나뉜다. `mp_lib`는 `pokeailday-windows`(macOS SDK는 `swift`), `$os_version`은 Windows 빌드 번호, `$app_version_string`은 Windows 앱 버전이다. 앱 버전 문자열은 두 앱이 따로 매기므로 버전으로 집계할 때는 `$os`와 함께 거른다.
+- ID: 분석 프로필 ID(`distinct_id`)와 `$device_id`, 이벤트·마일스톤·조우·성장 구간 ID는 모두 Windows에서 새로 만든 UUID v4다. Windows 세이브는 macOS 세이브를 가져오지 않으므로 macOS 프로필 ID와 겹치지 않는다. 프로필은 세이브(`GameSave.analytics`)에 두어 재실행·백업 복구에서 유지한다. 처음 실행이면 `newAdventure`, 분석 이전 세이브에 포켓몬이 있으면 `existingSave`이며, 사용자 프로필에 `profileOrigin`을 `$set_once`로 등록한다.
+- 토큰: 빌드할 때 `POKEAILDAY_MIXPANEL_TOKEN_DEBUG`(debug 빌드)·`POKEAILDAY_MIXPANEL_TOKEN_RELEASE`(release 빌드) 환경 변수를 실행 파일에 넣는다. 없으면 아무것도 보내지 않는다. `POKEAILDAY_ANALYTICS_QA=1`이면 `traffic_type`이 `qa`이고 무작위 ID로 보낸다. debug 빌드만 `POKEAILDAY_MIXPANEL_SERVER_URL`로 전송 주소를 바꿀 수 있다(`scripts/analytics-capture-server.py`).
+- 전송: 이벤트는 기록 즉시 분석 스레드의 큐로 가고, 그 스레드가 `%LOCALAPPDATA%\PokeAIlday\analytics\queue.json`에 남긴 뒤 WinHTTP로 `api.mixpanel.com/track`에 50건씩 보낸다. 실패하면 60초에서 600초까지 늘려 다시 보낸다. 큐는 최대 2,000건이고 5일이 지난 이벤트는 버린다(서버가 받지 않는다). UI 스레드는 네트워크·파일을 기다리지 않으며, 종료할 때는 큐 파일만 쓰고 전송은 다음 실행에 한다. 큐가 비면 타이머 없이 기다린다.
+- 저장과의 경계: Windows는 게임 변경을 메모리에 먼저 반영하고 저장 스레드가 나중에 쓴다([1차 명세](2026-12-06-windows-app.md) 실패·복구). 그래서 상태 변화 이벤트는 변경이 메모리에 반영된 때(`mark_dirty`) 기록한다. 저장 실패는 `save_result`로 드러난다.
+
+## 이벤트 대응
+
+| 구분 | 이벤트 |
+| --- | --- |
+| 같은 조건으로 보냄 | `startup_result`(`ok`·`recoveredFromBackup`), `save_result`, `starter_selected`, `growth_applied`, `milestone_created`, `starter_level_up`, `encounter_available`, `shiny_encounter_available`, `battle_started`, `battle_resolved`, `capture_completed`, `shiny_capture_completed`, `meaningful_action`, `gym_badge_earned`, `token_growth_daily`, `token_growth_window`, `token_growth_evolution`, `encounter_theme_selected`, `lounge_setting_changed`, `lounge_entered`, `lounge_facility_used`, `app_first_ui_opened`, `growth_feedback_shown`, `milestone_shown`, `encounter_opened`, `battle_result_shown`, `battle_blocked`(`rejected`: 배틀 중 명령 뒤 게임이 그대로일 때), `app_update_shown`, `app_update_completed`(`inApp`은 항상 false), `$ae_first_open`, `$ae_updated` |
+| Windows에 해당 기능이 없어 보내지 않음 | `app_move_started`·`app_move_completed`·`app_move_failed`(DMG 위치 이동), `app_update_started`·`app_update_failed`(앱 안 설치 없음, 다운로드 페이지를 연다), `login_item_registered`(로그인 항목 없음), `app_crashed`(MetricKit 없음), `boss_cleared`(그린·레드 없음), `battle_blocked`의 `timeout`(자동 진행 단계 대기 감시 없음), `$ae_session`(앱 활성 시간 기준이 macOS 메뉴 막대 앱과 다르다) |
+
+Windows에 빌드 번호가 없어 `app_update_completed`는 `fromBuild`·`targetBuild` 대신 `fromVersion`·`targetVersion`(문자열)을, `app_update_shown`은 `targetVersion`과 `required: false`·`canReplace: false`를 보낸다. `$ae_updated`에는 `$ae_updated_version`을 붙인다. 해당 기능이 Windows에 들어오면 macOS와 같은 이벤트를 같은 변경에서 추가한다.
+
+구현 위치와 macOS 대응:
+
+- `src/analytics.rs`(이벤트·한글 값·페이로드·큐), `analytics/transition.rs`(`AnalyticsTransition`), `analytics/display.rs`(`AnalyticsDisplayTracker`), `analytics/token_growth.rs`(`DailyTokenGrowth`·`TokenGrowthWindows`), `src/app/analytics.rs`(전송 스레드).
+- 상태 변화 이벤트는 `App::mark_changed`가 직전 스냅숏과 비교해 만든다. macOS 명령 이름은 화면 진입점이 넘긴다(배틀 명령, `useItem`, `learnMove`, `chooseActive`, `acceptEvolution`·`cancelEvolution`, `release`, `rest`, `purchase`). BP 교환과 파티 안 순서 바꾸기처럼 macOS에 명령이 없는 변경은 명령 없이 기록한다.
+- 표시 이벤트: 펫 클릭으로 패널 열기(`status`), 메뉴 이동(`party`·`battle`·`bag`·`badges`·`account`·`store`), 요약, 파티 화면의 레벨·경험치, 기술 습득 패널(파티·배틀), 진화 연출, 조우가 있는 배틀 메뉴, 배틀 결과 뒤 화면을 떠날 때(`battle_result_shown`), 배틀 중 레벨업 페이지가 화면에 오를 때(경험치를 받은 포켓몬의 `growth_feedback_shown`·`milestone_shown`, surface `battle`. `Page.level_up_of`가 수령자를 가리킨다).
+- 닫힌 토큰 성장 집계는 다음 세이브 변경이나 다음 실행 때 보낸다(이벤트 시각은 집계 구간 기준). 쉬는 동안 깨우지 않으려고 집계 종료 시각용 타이머는 두지 않는다.
+- 기존 세이브의 스타터는 분석 프로필을 처음 부여할 때의 대표 포켓몬으로 본다(Windows 세이브에는 `starterPokemonID`가 없었다).
+
+## 검증
+
+- [x] `make windows-check`(2026-12-14, Mac): 코어 481개 통과(분석 15개: 페이로드의 `$os`·한글 값·필수 속성, 큐 한도·5일 폐기·직렬화, 시계 어긋남, 실행 이벤트, 마일스톤, 세이브 호환, 스타터·성장·조우·배틀·배지·표시 이벤트, KST 일별·구간 집계, 진화 연결, 배틀 레벨업 페이지의 수령자), 호스트·Windows 대상 clippy `-D warnings` 통과.
+- [x] 토큰 없는 빌드의 회귀 확인(2026-12-15, Windows ARM VM, 작업 트리 08:09 빌드): `functional-check.ps1` 132개 통과, `soak.ps1` 통과(쉬는 동안 CPU 0.05%, 작업 중 2.43%, 식은 뒤 0.15%, 사설 메모리 증가 128 KB). 분석 변경이 없는 빌드는 같은 실행에서 0.05~0.15%였다.
+- [ ] Windows VM에서 토큰을 넣은 debug 빌드로 캡처 서버에 실제 전송된 payload 확인.
+- [ ] 운영 Mixpanel에서 `$os = Windows` 수신 확인.
+- [x] [개인정보 안내](../operations/macos-privacy.md)에 Windows 항목 추가.

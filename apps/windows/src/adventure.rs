@@ -64,6 +64,10 @@ pub struct Encounter {
     /// `hasAnnouncedEvolutionStones`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub announced_evolution_stones: bool,
+    /// `encounterDesktopUnits`: the gauge units desktop activity filled since the gauge was empty; none when the
+    /// gauge started filling before this was kept (analytics only, spec 2026-12-14-windows-analytics).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub desktop_units: Option<i64>,
 }
 
 /// `TrainerGame+CenterHeal`: eight hours or 1.5 million tokens since the last heal, whichever comes first.
@@ -216,6 +220,8 @@ pub struct Page {
     pub opponent: Side,
     /// `HGSSLevelUpStats`: the six increases, or the totals when `true`.
     pub level_up: Option<([i64; 6], bool)>,
+    /// The party member (id) a level-up page is about (`experienceRecipient`), for `growth_feedback_shown`.
+    pub level_up_of: Option<String>,
     /// The blackout recovery screens (`LocalDefeatStage.isRecoveryScreen`) replace both battle screens.
     pub defeat: bool,
     /// `LocalBattleStep.learningMove`: the party member (id) that wants to learn this move.
@@ -903,6 +909,10 @@ pub fn view(cx: &crate::battle::Cx, t: &Trainer, steps: &[Step]) -> Outcome {
                     Some((recipient.id.clone(), u16::try_from(id).ok()?))
                 }),
                 level_up: s.level_up,
+                level_up_of: s
+                    .level_up
+                    .and(s.experience_recipient.as_ref())
+                    .map(|r| r.id.clone()),
                 defeat: matches!(
                     s.defeat_stage,
                     Some(
@@ -965,9 +975,7 @@ impl Encounter {
         }
         let units =
             (ENCOUNTER_CREDITS * UNITS_PER_CREDIT).min(self.units() + gained * UNITS_PER_CREDIT);
-        let before = (self.xp, self.remainder);
-        (self.xp, self.remainder) = (units / UNITS_PER_CREDIT, units % UNITS_PER_CREDIT);
-        before != (self.xp, self.remainder)
+        self.advance(units, false)
     }
 
     /// `centerHealProgress`: 0…1, full before the first heal.
@@ -995,6 +1003,24 @@ impl Encounter {
         self.xp * UNITS_PER_CREDIT + self.remainder
     }
 
+    /// `localEncounterGaugeUnits`.
+    pub fn gauge_units(&self) -> i64 {
+        self.units()
+    }
+
+    /// `advanceLocalEncounterGauge`: moves the gauge to `units`, counting the desktop's share; whether it moved.
+    fn advance(&mut self, units: i64, from_desktop: bool) -> bool {
+        let before = self.units();
+        let desktop = if before == 0 {
+            Some(0)
+        } else {
+            self.desktop_units
+        };
+        (self.xp, self.remainder) = (units / UNITS_PER_CREDIT, units % UNITS_PER_CREDIT);
+        self.desktop_units = desktop.map(|d| d + if from_desktop { units - before } else { 0 });
+        before != units
+    }
+
     /// `applyDesktopEncounterActivity`: 1…30 seconds of a supported desktop app in use advance the gauge so
     /// that 300 seconds fill it (`desktopEncounterDuration`). A waiting wild Pokémon empties it instead.
     pub fn credit_desktop(&mut self, seconds: u32) -> bool {
@@ -1008,9 +1034,7 @@ impl Encounter {
         let gained =
             i64::from(seconds) * ENCOUNTER_CREDITS * UNITS_PER_CREDIT / DESKTOP_ENCOUNTER_SECONDS;
         let units = (ENCOUNTER_CREDITS * UNITS_PER_CREDIT).min(self.units() + gained);
-        let before = (self.xp, self.remainder);
-        (self.xp, self.remainder) = (units / UNITS_PER_CREDIT, units % UNITS_PER_CREDIT);
-        before != (self.xp, self.remainder)
+        self.advance(units, true)
     }
 
     /// `encounterProgress`: 0…1 toward the next encounter, held back by the cooldown.

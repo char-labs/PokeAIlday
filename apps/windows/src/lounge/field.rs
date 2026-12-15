@@ -154,6 +154,23 @@ pub enum Service {
     Guide(Guide),
 }
 
+impl Service {
+    /// `LoungeService.analyticsName` for `lounge_facility_used`.
+    pub fn analytics_name(self) -> &'static str {
+        match self {
+            Service::Heal => "heal",
+            Service::Shop => "shop",
+            Service::Drinks => "drinks",
+            Service::Pc => "pc",
+            Service::Tv => "tv",
+            Service::Trade => "trade",
+            Service::Battle => "battle",
+            Service::Exchange(_) => "exchange",
+            Service::Guide(_) => "guide",
+        }
+    }
+}
+
 /// Someone or something used from one tile, facing one way.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Spot {
