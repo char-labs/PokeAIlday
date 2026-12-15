@@ -157,10 +157,10 @@ struct AgentHomeDiscoveryTests {
         let single = reader(AgentHomes()), linked = reader(AgentHomes(codex: [mirror]))
         _ = single.readObservation(); _ = linked.readObservation()
         try append(codexEvent(#""type":"task_started","turn_id":"turn""#, secondsAgo: 15)
-            + codexEvent(#""type":"token_count","info":{"total_token_usage":{"input_tokens":3000,"output_tokens":0},"last_token_usage":{"input_tokens":3000,"output_tokens":0}}"#, secondsAgo: 14)
+            + codexEvent(#""type":"token_count","info":{"total_token_usage":{"input_tokens":3000,"output_tokens":300},"last_token_usage":{"input_tokens":3000,"output_tokens":300}}"#, secondsAgo: 14)
             + codexEvent(#""type":"task_complete","turn_id":"turn""#, secondsAgo: 12), to: rollout)
-        #expect(linked.readObservation().snapshot.codexTokens == 3_000)
-        #expect(single.readObservation().snapshot.codexTokens == 3_000)
+        #expect(linked.readObservation().snapshot.codexTokens == 3_300)
+        #expect(single.readObservation().snapshot.codexTokens == 3_300)
         let confirmed = linked.readAgentActivity().confirmedTokens
         #expect(confirmed > 0 && confirmed == single.readAgentActivity().confirmedTokens)
     }

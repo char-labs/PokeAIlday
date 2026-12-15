@@ -44,6 +44,7 @@ final class AgentActivityReader {
     private var confirmedTokens = 0
     private var claudeUsage: [URL: [String: Int]] = [:]
     private var cumulativeUsage: [URL: Int] = [:]
+    private var promptTokens: [URL: Int] = [:]
     private var files: [URL: Session] = [:]
     private var sessionStatuses: [URL: SessionStatus] = [:]
     private var lastFolderRescan = Date.distantPast
@@ -471,16 +472,19 @@ final class AgentActivityReader {
         }
 
         if kind == "token_count", let info = payload["info"] as? [String: Any],
-           let total = effectiveTokens(info["total_token_usage"]) {
+           let total = Self.usageTokens(info["total_token_usage"]),
+           let call = Self.usageTokens(info["last_token_usage"]) {
             let previous = cumulativeUsage[url]
-            cumulativeUsage[url] = max(previous ?? 0, total)
-            if let date, date >= collectionStartedAt, date.timeIntervalSince(now) <= 2,
+            cumulativeUsage[url] = max(previous ?? 0, total.input + min(total.output, Int.max - total.input))
+            // A repeated usage row (the same running total) is not a new call.
+            let isNewCall = previous.map { total.input + min(total.output, Int.max - total.input) > $0 } ?? true
+            let previousPrompt = promptTokens[url]
+            if isNewCall { promptTokens[url] = call.input }
+            if isNewCall, let date, date >= collectionStartedAt, date.timeIntervalSince(now) <= 2,
                isEligibleUsage(at: date, turnID: id, session: session) {
-                // If the previous cumulative count is outside the bounded tail, only the
-                // reported last increment can belong to this turn.
-                let delta = previous.map { max(0, total - $0) } ?? 0
-                let last = effectiveTokens(info["last_token_usage"])
-                let earned = previous == nil ? min(last ?? 0, total) : min(delta, last ?? delta)
+                // What the call added to the conversation; unknown for the first call seen.
+                let growth = previousPrompt.map { max(0, call.input - $0) } ?? 0
+                let earned = call.output + min(growth / Self.codexGrowthDivisor, Int.max - call.output)
                 confirmedTokens += min(earned, Int.max - confirmedTokens)
             }
         }
@@ -679,9 +683,8 @@ final class AgentActivityReader {
 
         if let message = row["message"] as? [String: Any], let id = message["id"] as? String,
            !id.isEmpty, let usage = message["usage"] as? [String: Any] {
-            let input = max(0, usage["input_tokens"] as? Int ?? 0)
-            let output = max(0, usage["output_tokens"] as? Int ?? 0)
-            let total = input + min(output, Int.max - input)
+            // Output only: with the cache off, `input_tokens` holds the whole prompt on every call.
+            let total = max(0, usage["output_tokens"] as? Int ?? 0)
             let previous = claudeUsage[url]?[id] ?? 0
             claudeUsage[url, default: [:]][id] = max(previous, total)
             if isEligibleUsage(at: date, turnID: turn, session: session) {
@@ -784,13 +787,16 @@ final class AgentActivityReader {
         }
     }
 
-    private func effectiveTokens(_ value: Any?) -> Int? {
+    /// Earning must not depend on the user's cache settings, which only move input between fields: Claude earns its
+    /// output, Codex its output plus a third of what each call added to the conversation, measured from the whole
+    /// prompt (`input_tokens`, cached or not). A third keeps a minute of either agent about even (spec 2026-12-15).
+    static let codexGrowthDivisor = 3
+
+    private static func usageTokens(_ value: Any?) -> (input: Int, output: Int)? {
         guard let usage = value as? [String: Any],
               let input = usage["input_tokens"] as? Int, input >= 0,
               let output = usage["output_tokens"] as? Int, output >= 0 else { return nil }
-        let cached = max(0, usage["cached_input_tokens"] as? Int ?? 0)
-        let uncached = max(0, input - cached)
-        return uncached + min(output, Int.max - uncached)
+        return (input, output)
     }
 }
 

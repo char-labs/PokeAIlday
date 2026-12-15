@@ -114,11 +114,11 @@ struct LocalGameRuntimeTests {
         for _ in 0..<200 where store.isAgentActive { try await Task.sleep(for: .milliseconds(50)) }
         try #require(!store.isAgentActive)
         #expect(store.game.active?.progression.profile.experience == experience)
-        let finalUsage = event(#""type":"token_count","info":{"total_token_usage":{"input_tokens":1800,"cached_input_tokens":1000,"output_tokens":200},"last_token_usage":{"input_tokens":1800,"cached_input_tokens":1000,"output_tokens":200}}"#)
+        let finalUsage = event(#""type":"token_count","info":{"total_token_usage":{"input_tokens":1800,"cached_input_tokens":1000,"output_tokens":600},"last_token_usage":{"input_tokens":1800,"cached_input_tokens":1000,"output_tokens":600}}"#)
         try handle.write(contentsOf: finalUsage + finalUsage)
         for _ in 0..<200 where store.game.active?.progression.profile.experience == experience { try await Task.sleep(for: .milliseconds(50)) }
         #expect(!store.isAgentActive)
-        #expect(store.game.processedTokens == 1000)
+        #expect(store.game.processedTokens == 600)  // a session's first call earns its output
         #expect(store.game.active?.progression.profile.experience == experience + 1)
         #expect(try LocalGameSaveStore(url: saveURL).load()?.snapshot.game == store.game)
     }

@@ -47,7 +47,7 @@ struct AgentActivityToolWaitTests {
             to: file, modifiedAt: 301)
         let resumed = reader.read(now: start.addingTimeInterval(302))
         #expect(resumed.isActive)
-        #expect(resumed.confirmedTokens == 40)
+        #expect(resumed.confirmedTokens == 25)
     }
 
     @Test func aToolCallThatNeverReturnsStopsAfterTheToolLimit() throws {
@@ -92,7 +92,7 @@ struct AgentActivityToolWaitTests {
             to: file, modifiedAt: 301)
         let resumed = reader.read(now: start.addingTimeInterval(302))
         #expect(resumed.isActive)
-        #expect(resumed.confirmedTokens == 40)
+        #expect(resumed.confirmedTokens == 25)
     }
 
     @Test func anotherWorkingSessionKeepsThePetDancingDuringAQuestion() throws {
@@ -157,9 +157,9 @@ struct AgentActivityToolWaitTests {
         try write(row(#""type":"event_msg","payload":{"type":"agent_message","message":"continued"}"#, at: 730),
             to: file, modifiedAt: 730)
         #expect(reader.read(now: start.addingTimeInterval(731)).isActive)
-        try write(row(#""type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":85,"output_tokens":0},"last_token_usage":{"input_tokens":5,"output_tokens":0}}}"#, at: 732),
+        try write(row(#""type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":175,"output_tokens":0},"last_token_usage":{"input_tokens":95,"output_tokens":0}}}"#, at: 732),
             to: file, modifiedAt: 732)
-        #expect(reader.read(now: start.addingTimeInterval(733)).confirmedTokens == 5)
+        #expect(reader.read(now: start.addingTimeInterval(733)).confirmedTokens == 5)  // the prompt grew by 15: a third
         try write(row(#""type":"event_msg","payload":{"type":"turn_aborted","reason":"interrupted"}"#, at: 735)
             + row(#""type":"event_msg","payload":{"type":"agent_message","turn_id":"open","message":"late"}"#, at: 737),
             to: file, modifiedAt: 737)
@@ -182,7 +182,7 @@ struct AgentActivityToolWaitTests {
             to: file, modifiedAt: 101)
         let done = reader.read(now: start.addingTimeInterval(102))
         #expect(!done.isActive)
-        #expect(done.confirmedTokens == 50)
+        #expect(done.confirmedTokens == 30)  // a session's first call earns only its output
     }
 
     @Test func localClaudeWorkUsesItsNestedClaudeProject() throws {
@@ -199,14 +199,14 @@ struct AgentActivityToolWaitTests {
             to: file, modifiedAt: 2)
         let work = reader.read(now: start.addingTimeInterval(120))
         #expect(work.isActive)
-        #expect(work.confirmedTokens == 30)
+        #expect(work.confirmedTokens == 20)
 
         try write(row(#""type":"user","toolUseResult":{},"message":{"content":[{"type":"tool_result","tool_use_id":"step"}]}"#, at: 121)
             + row(#""type":"assistant","message":{"id":"finished-work","stop_reason":"end_turn","usage":{"input_tokens":4,"output_tokens":6}}"#, at: 122),
             to: file, modifiedAt: 122)
         let finished = reader.read(now: start.addingTimeInterval(123))
         #expect(!finished.isActive)
-        #expect(finished.confirmedTokens == 40)
+        #expect(finished.confirmedTokens == 26)
     }
 
     @Test func aCodexQuestionStopsTheDanceUntilItIsAnswered() throws {

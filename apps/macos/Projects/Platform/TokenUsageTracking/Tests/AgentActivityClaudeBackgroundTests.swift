@@ -89,7 +89,7 @@ struct AgentActivityClaudeBackgroundTests {
             to: file, modifiedAt: 602)
         let working = reader.read(now: start.addingTimeInterval(605))
         #expect(working.isActive)
-        #expect(working.confirmedTokens - before.confirmedTokens == 300)
+        #expect(working.confirmedTokens - before.confirmedTokens == 200)
 
         try write(row(#""type":"assistant","message":{"id":"m4","stop_reason":"end_turn","content":[{"type":"text","text":"x"}],"usage":{"input_tokens":1,"output_tokens":1}}"#, at: 610),
             to: file, modifiedAt: 610)
@@ -119,7 +119,7 @@ struct AgentActivityClaudeBackgroundTests {
             to: file, modifiedAt: 12)
         let working = reader.read(now: start.addingTimeInterval(15))
         #expect(working.isActive)
-        #expect(working.confirmedTokens - before.confirmedTokens == 300)
+        #expect(working.confirmedTokens - before.confirmedTokens == 200)
 
         try write(row(#""type":"assistant","message":{"id":"m6","stop_reason":"end_turn","content":[{"type":"text","text":"x"}],"usage":{"input_tokens":1,"output_tokens":1}}"#, at: 20),
             to: file, modifiedAt: 20)

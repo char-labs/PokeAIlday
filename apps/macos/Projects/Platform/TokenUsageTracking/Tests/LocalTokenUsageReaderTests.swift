@@ -19,7 +19,7 @@ struct LocalTokenUsageReaderTests {
         for _ in 0..<5 { _ = reader.readAgentActivity() }
         let done = reader.readAgentActivity()
         #expect(!done.isActive)
-        #expect(done.confirmedTokens == 30)
+        #expect(done.confirmedTokens == 20)
     }
 
     @Test func claudePromptCreditsWorkAndLateUsageWithoutRestartingDance() throws {
@@ -53,14 +53,14 @@ struct LocalTokenUsageReaderTests {
         #expect(reader.readAgentActivity().isActive)
         try append(assistant("tool", 100, reason: "tool_use", secondsAgo: 10)
             + record(#""type":"user","promptId":"work","toolUseResult":{}"#, secondsAgo: 9))
-        #expect(reader.readAgentActivity().confirmedTokens == 110)
+        #expect(reader.readAgentActivity().confirmedTokens == 100)
         #expect(reader.readAgentActivity().isActive)
         try append(assistant("final", 200, reason: "end_turn", secondsAgo: 4))
         #expect(!reader.readAgentActivity().isActive)
         try append(assistant("final", 250, reason: "end_turn", secondsAgo: 3)
             + assistant("final", 250, reason: "end_turn", secondsAgo: 2))
         #expect(!reader.readAgentActivity().isActive)
-        #expect(reader.readAgentActivity().confirmedTokens == 370)
+        #expect(reader.readAgentActivity().confirmedTokens == 350)
     }
 
     @Test func claudeTurnInProgressAtLaunchAnimatesWithoutEarning() throws {
@@ -108,18 +108,73 @@ struct LocalTokenUsageReaderTests {
             "type":"token_count","info":{"total_token_usage":{"input_tokens":\(total),"output_tokens":0},"last_token_usage":{"input_tokens":\(last),"output_tokens":0}}
             """, secondsAgo: secondsAgo)
         }
+        // `last` is each call's whole prompt: 3,000 added per call, of which a third is earned.
         let log = usage(8_000, 8_000, secondsAgo: 16)
             + event(#""type":"task_started","turn_id":"turn""#, secondsAgo: 15)
-            + usage(9_000, 1_000, secondsAgo: 14)
+            + usage(19_000, 11_000, secondsAgo: 14)
             + event(#""type":"task_complete","turn_id":"turn""#, secondsAgo: 12)
-            + usage(10_000, 1_000, secondsAgo: 10)
-            + usage(10_000, 1_000, secondsAgo: 9)
-            + usage(14_000, 4_000, secondsAgo: 1)
+            + usage(33_000, 14_000, secondsAgo: 10)
+            + usage(33_000, 14_000, secondsAgo: 9)
+            + usage(51_000, 18_000, secondsAgo: 1)
         try log.write(to: file, atomically: true, encoding: .utf8)
         let observation = reader.readAgentActivity()
         #expect(!observation.isActive)
         #expect(observation.confirmedTokens == 2_000)
         #expect(reader.readAgentActivity().confirmedTokens == 2_000)
+    }
+
+    /// Codex earns its output plus a third of what each call added to the conversation, whatever the cache did:
+    /// cache hits reported, a cache that expired mid-session, or a provider that reports no cache (spec 2026-12-15).
+    @Test(arguments: [
+        [#""cached_input_tokens":0,"#, #""cached_input_tokens":25000,"#, #""cached_input_tokens":31000,"#],
+        [#""cached_input_tokens":0,"#, #""cached_input_tokens":25000,"#, #""cached_input_tokens":0,"#],
+        ["", "", ""],
+    ])
+    func codexEarnsOutputAndAThirdOfConversationGrowthWhateverTheCache(cached: [String]) throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let now = Date()
+        let reader = LocalTokenUsageReader(claudeRoot: root.appending(path: "none"), codexRoot: root,
+            collectionStartedAt: now.addingTimeInterval(-40))
+        func event(_ fields: String, secondsAgo: TimeInterval) -> String {
+            let stamp = ISO8601DateFormatter().string(from: now.addingTimeInterval(-secondsAgo))
+            return "{\"type\":\"event_msg\",\"timestamp\":\"\(stamp)\",\"payload\":{\(fields)}}\n"
+        }
+        func usage(total: Int, totalOutput: Int, prompt: Int, cached: String, output: Int, secondsAgo: TimeInterval) -> String {
+            event(#""type":"token_count","info":{"total_token_usage":{"input_tokens":\#(total),"output_tokens":\#(totalOutput)},"#
+                + #""last_token_usage":{"input_tokens":\#(prompt),\#(cached)"output_tokens":\#(output)}}"#, secondsAgo: secondsAgo)
+        }
+        // Prompts of 25,000, 31,000 and 34,000: the first call has nothing before it, then 6,000 and 3,000 are added.
+        try (event(#""type":"task_started","turn_id":"turn""#, secondsAgo: 15)
+            + usage(total: 25_000, totalOutput: 150, prompt: 25_000, cached: cached[0], output: 150, secondsAgo: 14)
+            + usage(total: 56_000, totalOutput: 250, prompt: 31_000, cached: cached[1], output: 100, secondsAgo: 13)
+            + usage(total: 90_000, totalOutput: 310, prompt: 34_000, cached: cached[2], output: 60, secondsAgo: 12))
+            .write(to: root.appending(path: "session.jsonl"), atomically: true, encoding: .utf8)
+
+        #expect(reader.readAgentActivity().confirmedTokens == 3_310)  // 150 + (100 + 2,000) + (60 + 1,000)
+    }
+
+    /// Claude earns only its output: input moves between `input_tokens` and the cache fields with the cache setting.
+    @Test(arguments: [
+        #""input_tokens":2,"cache_creation_input_tokens":50000,"cache_read_input_tokens":0"#,
+        #""input_tokens":50000"#,
+    ])
+    func claudeEarnsOnlyOutputWithOrWithoutItsCache(input: String) throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let now = Date()
+        let reader = LocalTokenUsageReader(claudeRoot: root, codexRoot: root.appending(path: "none"),
+            collectionStartedAt: now.addingTimeInterval(-40))
+        func record(_ fields: String, secondsAgo: TimeInterval) -> String {
+            "{\"timestamp\":\"\(ISO8601DateFormatter().string(from: now.addingTimeInterval(-secondsAgo)))\",\(fields)}\n"
+        }
+        try (record(#""type":"user","promptId":"work","turnOrigin":"human","promptSource":"typed""#, secondsAgo: 15)
+            + record(#""type":"assistant","message":{"id":"reply","stop_reason":"end_turn","usage":{\#(input),"output_tokens":300}}"#, secondsAgo: 14))
+            .write(to: root.appending(path: "session.jsonl"), atomically: true, encoding: .utf8)
+
+        #expect(reader.readAgentActivity().confirmedTokens == 300)
     }
 
     @Test func activeTurnIsReadFromRecentTailBeforeAnyUsageScan() throws {

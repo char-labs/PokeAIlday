@@ -45,7 +45,7 @@ struct AgentActivitySubagentTests {
 
         let working = reader.read(now: start.addingTimeInterval(80))
         #expect(working.isActive)
-        #expect(working.confirmedTokens == 330)
+        #expect(working.confirmedTokens == 220)
         #expect(!reader.read(now: start.addingTimeInterval(101)).isActive)
     }
 
@@ -78,7 +78,7 @@ struct AgentActivitySubagentTests {
 
         let working = reader.read(now: start.addingTimeInterval(200))
         #expect(working.isActive)
-        #expect(working.confirmedTokens == 40)
+        #expect(working.confirmedTokens == 25)
     }
 
     /// A Codex subagent (Codex CLI or the ChatGPT app) gets its own rollout, opened with a copy of the parent's
@@ -97,7 +97,7 @@ struct AgentActivitySubagentTests {
 
         let working = reader.read(now: start.addingTimeInterval(40))
         #expect(working.isActive)
-        #expect(working.confirmedTokens == 50)
+        #expect(working.confirmedTokens == 30)  // a session's first call earns only its output
     }
 
     /// A message from another session is work too (2026-12-13 decision; until then only hand-backs counted).
