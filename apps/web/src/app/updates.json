@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.3.16",
+    "date": "2026-12-16",
+    "notes": {
+      "ko": "배틀에서 일부 기술 연출이 끊기던 문제를 고쳐, 더 부드럽게 재생돼요. 나와 있는 포켓몬이 묶여 있으면 교체할 때 '돌아오게 할 수 없습니다!' 안내가 나와요. 업데이트 준비가 오래 멈추면 '나중에' 버튼이 다시 나와요.",
+      "en": "Fixed some move animations stuttering in battle; they now play smoothly. If your Pokémon in battle is trapped, trying to switch it now says it can't be switched out. If preparing an update stalls for a while, the LATER button comes back."
+    }
+  },
+  {
     "version": "0.3.15",
     "date": "2026-12-15",
     "notes": {
