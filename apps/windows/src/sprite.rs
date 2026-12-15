@@ -139,7 +139,7 @@ pub fn evolution_scale(chain: &[(f64, f64, f64)], canvas: (f64, f64)) -> f64 {
 
 impl Bitmap {
     /// A `side`×`side` square for a notification icon: the opaque bounds, enlarged by the largest whole factor
-    /// that fits (sharp pixels), centred, in straight (not premultiplied) BGRA as icons take it.
+    /// that fits (sharp pixels) or shrunk to fit when larger, centred, in straight (not premultiplied) BGRA as icons take it.
     pub fn icon(&self, side: u32) -> Vec<u8> {
         let mut out = vec![0u8; (side * side * 4) as usize];
         let opaque = |x: u32, y: u32| self.pixels[((y * self.width + x) * 4 + 3) as usize] > 0;
@@ -156,10 +156,16 @@ impl Bitmap {
             return out;
         }
         let (w, h) = (right - left, bottom - top);
-        let factor = (side / w.max(h)).max(1);
+        // Small pictures grow by a whole factor; larger ones shrink to fit, nearest pixel.
+        let big = w.max(h);
+        let (out_w, out_h) = if big <= side {
+            (w * (side / big), h * (side / big))
+        } else {
+            ((w * side / big).max(1), (h * side / big).max(1))
+        };
         let (x0, y0) = (
-            (side as i64 - (w * factor) as i64) / 2,
-            (side as i64 - (h * factor) as i64) / 2,
+            (side as i64 - out_w as i64) / 2,
+            (side as i64 - out_h as i64) / 2,
         );
         for y in 0..side {
             for x in 0..side {
@@ -167,10 +173,14 @@ impl Bitmap {
                 if sx < 0 || sy < 0 {
                     continue;
                 }
-                let (sx, sy) = (sx as u32 / factor + left, sy as u32 / factor + top);
-                if sx >= right || sy >= bottom {
+                let (sx, sy) = (sx as u32, sy as u32);
+                if sx >= out_w || sy >= out_h {
                     continue;
                 }
+                let (sx, sy) = (
+                    left + (2 * sx + 1) * w / (2 * out_w),
+                    top + (2 * sy + 1) * h / (2 * out_h),
+                );
                 let at = ((sy * self.width + sx) * 4) as usize;
                 let p = &self.pixels[at..at + 4];
                 let a = p[3];
@@ -244,6 +254,28 @@ mod tests {
         assert_eq!(at(4, 2), &[255, 255, 255, 255]);
         assert_eq!(at(0, 1), &[0, 0, 0, 0]);
         assert_eq!(at(7, 6), &[0, 0, 0, 0]);
+    }
+
+    /// A sprite larger than the icon is shrunk to fit, not cut to its middle (Charmeleon's 50 px in 32 px).
+    #[test]
+    fn a_large_picture_shrinks_into_the_notification_icon() {
+        // A fully opaque 4x4 picture: columns red, black, black, green.
+        let column = [
+            [0, 0, 255, 255],
+            [0, 0, 0, 255],
+            [0, 0, 0, 255],
+            [0, 255, 0, 255],
+        ];
+        let pixels: Vec<u8> = (0..4).flat_map(|_| column.concat()).collect();
+        let icon = Bitmap {
+            width: 4,
+            height: 4,
+            pixels,
+        }
+        .icon(2);
+        // Every second column from the whole width; the middle crop gave black, black.
+        let row = [[0, 0, 0, 255], [0, 255, 0, 255]].concat();
+        assert_eq!(icon, [row.clone(), row].concat());
     }
 
     use super::*;
