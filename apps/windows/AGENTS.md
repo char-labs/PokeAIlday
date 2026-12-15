@@ -32,6 +32,6 @@ The pet is always running. A change that adds a bottleneck, a side effect, a slo
 ## Checks
 
 - Mac or any OS: `make windows-check` (core tests, clippy for both the host and the Windows target).
-- Windows: `apps/windows/scripts/soak.ps1` runs the release build in an isolated profile, writes transcript rows, and fails on a hang (no reply within 2 s), memory or handle growth, idle CPU, or an exit that does not save. CI runs it on `windows-latest` for every `apps/windows/**` change. Report its numbers in the slice's QA note.
+- Windows: `apps/windows/scripts/soak.ps1` runs the release build in an isolated profile, writes transcript rows, and fails on a hang (no reply within 2 s), memory or handle growth, idle CPU, or an exit that does not save. Run it on a Windows machine or VM for every `apps/windows/**` change; there is no CI. Report its numbers in the slice's QA note.
 - If a change cannot be measured on Windows yet, say so in the handoff; do not claim the efficiency criteria are met.
 - A version bump in `Cargo.toml` adds that version's Lounge TV news (`update.rs` `NEWS_BY_VERSION`, with English in `l10n.rs`); `the_tv_shows_this_version_s_news` fails without it.
