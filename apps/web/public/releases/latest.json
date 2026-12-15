@@ -1,18 +1,18 @@
 {
-  "version": "0.3.15",
-  "build": 52,
+  "version": "0.3.16",
+  "build": 53,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "토큰 경험치가 더 빨리 쌓이고, 야생 포켓몬을 더 자주 만나요. 배지가 많을수록 진화한 야생 포켓몬이 더 자주 나오고, 최근에 만난 포켓몬은 잠시 덜 나와요. 꼬리나 날개가 긴 포켓몬도 몸이 이름표 가운데에 서요. 업데이트해도 지금까지의 모험은 그대로 이어져요.",
-    "en": "Token experience now builds faster, and you meet wild Pokémon more often. With more badges, evolved wild Pokémon appear more often, and ones you met recently show up less for a while. Pokémon with long tails or wings now stand with their body centred over the name tag. Updating keeps your adventure as it is."
+    "ko": "배틀에서 일부 기술 연출이 끊기던 문제를 고쳐, 더 부드럽게 재생돼요. 나와 있는 포켓몬이 묶여 있으면 교체할 때 '돌아오게 할 수 없습니다!' 안내가 나와요. 업데이트 준비가 오래 멈추면 '나중에' 버튼이 다시 나와요. 업데이트해도 지금까지의 모험은 그대로 이어져요.",
+    "en": "Fixed some move animations stuttering in battle; they now play smoothly. If your Pokémon in battle is trapped, trying to switch it now says it can't be switched out. If preparing an update stalls for a while, the LATER button comes back. Updating keeps your adventure as it is."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.15/pokeAIlday.dmg",
-    "bytes": 32412305,
-    "sha256": "2a47e44b3a712a877af615e9e7aeb0c7f26cdbf75db2b3dd6ee12ccf6ed3cdc3",
-    "edSignature": "6FP/CaLJXguqlZNwVNvUuxOYhOq4/2j5bh54kqB1slws8191FfhzphyvLuP3mRndUdPNsxZvWrcBextFUhjWDg=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.16/pokeAIlday.dmg",
+    "bytes": 32843014,
+    "sha256": "d98de9221092b0166dbe288836e16b97db367cde808e7620257e7d4d31609536",
+    "edSignature": "sAsQGFgj3P+89HJYlHsphb/udJh2yhJcitD2iXcuSiueTK5OpnUxdjvE0Ew7qv0s/DtD68FafD4Et0DQdUh/Bw=="
   }
 }
