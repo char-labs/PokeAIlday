@@ -84,6 +84,14 @@ enum LocalWildEvolution {
     }
 
     static func category(of dex: Int) -> String? { entries[dex]?.category }
+
+    private static let evolvedForms = Set(nextForms.values.flatMap { $0.map(\.dex) })
+
+    /// Spec 2026-12-15-wild-first-stage-variety item 2: a common or uncommon species that evolves and is no
+    /// other species' evolution rests while it is among the last wild encounters.
+    static func restsAfterAppearing(_ dex: Int) -> Bool {
+        (category(of: dex) == "C" || category(of: dex) == "U") && nextForms[dex] != nil && !evolvedForms.contains(dex)
+    }
 }
 
 extension TrainerGame {

@@ -58,6 +58,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var legendaryEncounterCount = 0
     /// Wild encounters since the last gauge trainer; the next one after three is a trainer.
     var localWildEncountersSinceTrainer = 0
+    /// Species of the last wild encounters, oldest first (spec 2026-12-15-wild-first-stage-variety).
+    var recentWildSpecies: [Int] = []
     /// The last successful Pokémon Center heal; the Lounge gauge counts from here.
     public internal(set) var lastFreeRestAt: Date?
     /// Tokens since `lastFreeRestAt`, capped at the gauge goal; nil in saves from before the Lounge.

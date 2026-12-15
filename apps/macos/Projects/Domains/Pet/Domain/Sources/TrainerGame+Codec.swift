@@ -6,7 +6,7 @@ extension TrainerGame {
         case serverAuthority
         case activitySyncVersion, encounterEpochId, activityRemainder, battleControlDeviceId, battleControlGeneration, encounterNotificationClaimed
         case pokemon, pendingCapturedPokemon, activeID, money, inventory, balls, potions, ethers, earnedGymBadges, lastFreeRestAt, centerHealTokens, battlePoints
-        case gymProgress, caughtSpecies, wildCaughtUniqueSpecies, legendaryEncounterCount, localWildEncountersSinceTrainer
+        case gymProgress, caughtSpecies, wildCaughtUniqueSpecies, legendaryEncounterCount, localWildEncountersSinceTrainer, recentWildSpecies
         case encounterProgressRemainder, encounterProgressVersion
         case processedTokens, encounterXP, pendingEncounter, battle, lastResolvedAt, message
         case analyticsProfile, analyticsMilestones, starterPokemonID, encounterDesktopUnits, dailyTokenGrowth, tokenGrowthWindows
@@ -65,6 +65,8 @@ extension TrainerGame {
         caughtSpecies = try values.decodeIfPresent([Int].self, forKey: .caughtSpecies) ?? []
         legendaryEncounterCount = try values.decodeIfPresent(Int.self, forKey: .legendaryEncounterCount) ?? 0
         localWildEncountersSinceTrainer = max(0, try values.decodeIfPresent(Int.self, forKey: .localWildEncountersSinceTrainer) ?? 0)
+        recentWildSpecies = Array((try values.decodeIfPresent([Int].self, forKey: .recentWildSpecies) ?? [])
+            .filter { (1...151).contains($0) }.suffix(Self.recentWildSpeciesLimit))
         lastFreeRestAt = try values.decodeIfPresent(Date.self, forKey: .lastFreeRestAt)
         centerHealTokens = try values.decodeIfPresent(Int.self, forKey: .centerHealTokens)
         battlePoints = min(max(0, try values.decodeIfPresent(Int.self, forKey: .battlePoints) ?? 0), Self.maximumBattlePoints)
@@ -146,6 +148,7 @@ extension TrainerGame {
         }
         try values.encode(legendaryEncounterCount, forKey: .legendaryEncounterCount)
         if localWildEncountersSinceTrainer > 0 { try values.encode(localWildEncountersSinceTrainer, forKey: .localWildEncountersSinceTrainer) }
+        if !recentWildSpecies.isEmpty { try values.encode(recentWildSpecies, forKey: .recentWildSpecies) }
         try values.encodeIfPresent(lastFreeRestAt, forKey: .lastFreeRestAt)
         try values.encodeIfPresent(centerHealTokens, forKey: .centerHealTokens)
         if battlePoints > 0 { try values.encode(battlePoints, forKey: .battlePoints) }

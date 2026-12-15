@@ -215,6 +215,9 @@ extension TrainerGame {
         }
     }
 
+    static let recentWildSpeciesLimit = 5
+    static let localWildRedraws = 20
+
     @discardableResult
     mutating func createLocalEncounter(now: Date, seed: UInt64 = UInt64.random(in: .min ... .max)) -> Bool {
         guard encounterXP >= Self.localEncounterCredits, pendingEncounter == nil, battle == nil, pendingCapturedPokemon == nil,
@@ -222,11 +225,20 @@ extension TrainerGame {
         if localWildEncountersSinceTrainer >= LocalTrainerClass.wildEncountersBeforeTrainer, createLocalTrainerEncounter(now: now, seed: seed) {
             return true
         }
+        // Spec 2026-12-15-wild-first-stage-variety item 2: a first stage seen in the last five wilds is drawn again.
+        // The first attempt uses the seed as before, so encounters that do not rest stay the same.
         var random = LocalBattleRandom(state: seed)
-        guard let selected = localEncounterSpecies(random: &random) else { return false }
-        let window = localWildLevelRange
-        var level = max(selected.minimumLevel, window.lowerBound + random.next(window.count))
-        let dex = localWildEvolution(of: selected, level: &level, seed: seed)
+        var level = 0, dex = 0
+        for attempt in 0...Self.localWildRedraws {
+            let attemptSeed = seed &+ UInt64(attempt) &* 0x9E37_79B9_7F4A_7C15
+            random = LocalBattleRandom(state: attemptSeed)
+            guard let selected = localEncounterSpecies(random: &random) else { return false }
+            let window = localWildLevelRange
+            level = max(selected.minimumLevel, window.lowerBound + random.next(window.count))
+            dex = localWildEvolution(of: selected, level: &level, seed: attemptSeed)
+            if !recentWildSpecies.contains(dex) || !LocalWildEvolution.restsAfterAppearing(dex) { break }
+        }
+        recentWildSpecies = Array((recentWildSpecies + [dex]).suffix(Self.recentWildSpeciesLimit))
         let species = LocalBattleCatalog.stats.species.first { $0.dexNumber == dex }!
         var wild = GamePokemon(species: species.name, level: level)
         let ivs = localWildIVs(random: &random)
