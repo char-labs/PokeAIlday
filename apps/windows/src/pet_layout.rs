@@ -99,6 +99,9 @@ pub struct Layout {
     pub image_scale: f64,
     pub foot_row: f64,
     pub nameplate_height: f64,
+    /// Surface points the sprite moves right so its body, not its trimmed frame, is centred
+    /// (`docs/specs/2026-12-15-pet-horizontal-centring.md`).
+    pub shift: f64,
 }
 
 impl Layout {
@@ -169,7 +172,7 @@ impl Layout {
     pub fn on_surface(&self, p: Point) -> Point {
         let fit = self.fit();
         pt(
-            self.surface().0 / 2.0 + (p.x - self.image.0 / 2.0) * fit,
+            self.surface().0 / 2.0 + self.shift + (p.x - self.image.0 / 2.0) * fit,
             self.sprite_centre_y() + (p.y - self.image.1 / 2.0) * fit,
         )
     }
@@ -467,6 +470,7 @@ mod tests {
                 image_scale: 0.75,
                 foot_row: 28.0,
                 nameplate_height: 0.0,
+                shift: 0.0,
             };
             assert_eq!(bare.nameplate(), (0.0, bare.surface().1));
             let named = Layout {
