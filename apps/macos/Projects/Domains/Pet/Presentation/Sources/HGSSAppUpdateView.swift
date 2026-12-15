@@ -74,7 +74,7 @@ struct HGSSAppUpdateView: View {
             case .up, .down, .left, .right:
                 let enabled = actions.indices.filter { actions[$0].isEnabled }
                 cursor = GameListNavigation.move(key, index: focused ?? 0, selectable: enabled)
-            case .cancel, .back: if !state.blocksGameplay { onLater() }
+            case .cancel, .back: if state.canDismiss { onLater() }
             case .pocket: return false
             default: break
             }
@@ -103,9 +103,9 @@ struct HGSSAppUpdateView: View {
         if state.blocksGameplay && [.available, .failed].contains(state.stage) {
             list.append(Action(title: L10n.t("지원 안내")) { showingSupport = true })
         }
-        if !state.blocksGameplay {
+        if state.canDismiss {
             list.append(Action(title: state.policy?.decision == .optional ? L10n.t("나중에") : L10n.t("닫기"), run: onLater))
-        } else {
+        } else if state.blocksGameplay {
             list.append(Action(title: L10n.t("앱 종료")) { NSApplication.shared.terminate(nil) })
         }
         return list

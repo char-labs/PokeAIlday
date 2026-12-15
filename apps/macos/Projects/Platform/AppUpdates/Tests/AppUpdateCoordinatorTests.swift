@@ -157,6 +157,41 @@ struct AppUpdateCoordinatorTests {
         #expect(engine.cancels == 1 && coordinator.state.blocksGameplay && coordinator.state.stage == .available)
     }
 
+    /// LATER is shown only while it can close the screen: not while the download is checked or unpacked.
+    @Test func laterIsOfferedOnlyWhileItCanClose() async {
+        let engine = UpdateEngineMock()
+        let expected = policy(release: release())
+        let coordinator = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: defaults(), engine: engine) { _ in expected }
+        await coordinator.check(); coordinator.install(); engine.callbacks?.progress(1, 100)
+        #expect(coordinator.state.canDismiss)
+        for stage in [AppUpdateDisplayState.Stage.validating, .extracting] {
+            engine.callbacks?.stage(stage)
+            #expect(!coordinator.state.canDismiss, "\(stage)")
+            coordinator.dismiss()
+            #expect(coordinator.state.visible, "\(stage)")
+        }
+    }
+
+    /// Spec 2026-12-15-update-later-after-stall: a check or unpack that does not move on offers LATER, which cancels it.
+    @Test func aStalledUnpackOffersLaterAndCancels() async throws {
+        let engine = UpdateEngineMock()
+        let expected = policy(release: release())
+        let coordinator = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: defaults(), engine: engine,
+                                               stallDelay: .milliseconds(200)) { _ in expected }
+        await coordinator.check(); coordinator.install(); engine.callbacks?.progress(100, 100)
+        engine.callbacks?.stage(.validating)
+        try await Task.sleep(for: .milliseconds(100))
+        engine.callbacks?.stage(.extracting)
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(!coordinator.state.canDismiss)  // The validating timer does not carry into extracting.
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(coordinator.state.canDismiss)
+        coordinator.dismiss()
+        #expect(!coordinator.state.visible && coordinator.state.stage == .available && engine.cancels == 1)
+        await coordinator.check()
+        #expect(!coordinator.state.visible)  // Remembered like any LATER.
+    }
+
     @Test func identityHeadersAndProgressBoundsAreExplicit() {
         var request = URLRequest(url: URL(string: "https://api.example.test")!)
         identity.apply(to: &request)

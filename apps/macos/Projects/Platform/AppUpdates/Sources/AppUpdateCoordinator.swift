@@ -21,6 +21,9 @@ public final class AppUpdateCoordinator: ObservableObject {
     private var checkID = UUID()
     private var nextCheck = Date.distantPast
     private var failures = 0
+    /// How long a download check or unpack may sit still before LATER comes back.
+    private let stallDelay: Duration
+    private var stallID = UUID()
     /// The optional build the user chose "later" for; kept across launches so it asks once per new build.
     private var dismissedBuild: Int64? {
         get { defaults.object(forKey: Self.dismissedKey) as? Int64 }
@@ -32,8 +35,10 @@ public final class AppUpdateCoordinator: ObservableObject {
     private static let dismissedKey = "app-update-dismissed-build"
 
     public init(identity: AppUpdateIdentity = .current, configuration: AppUpdateConfiguration = .load(), defaults: UserDefaults = .standard,
-                engine: AppUpdateEngine? = nil, relocation: AppRelocation = .live, fetch: @escaping (AppUpdateIdentity) async throws -> AppUpdatePolicy) {
+                engine: AppUpdateEngine? = nil, relocation: AppRelocation = .live, stallDelay: Duration = .seconds(60),
+                fetch: @escaping (AppUpdateIdentity) async throws -> AppUpdatePolicy) {
         self.identity = identity; self.configuration = configuration; self.defaults = defaults; self.fetch = fetch
+        self.stallDelay = stallDelay
         self.engine = engine ?? SparkleUpdateEngine(); self.relocation = relocation
         state.installationConfigured = configuration.ready; state.needsRelocation = relocation.needed
         if let data = defaults.data(forKey: Self.cacheKey), let policy = try? JSONDecoder().decode(AppUpdatePolicy.self, from: data),
@@ -151,7 +156,7 @@ public final class AppUpdateCoordinator: ObservableObject {
             state.stage = .checking; state.error = nil; state.received = 0; state.total = nil; state.visible = true
             try engine.start(release: release, callbacks: AppUpdateCallbacks(
                 progress: { [weak self] received, total in self?.state.stage = .downloading; self?.state.received = received; self?.state.total = total },
-                stage: { [weak self] stage in self?.state.stage = stage },
+                stage: { [weak self] stage in self?.enter(stage) },
                 prepare: { [weak self] in
                     guard let self, let prepare = self.prepareForInstallation else { throw AppUpdateFailure.localSaveFailed }
                     self.state.stage = .preparing; try await prepare(); self.state.stage = .installing
@@ -197,6 +202,17 @@ public final class AppUpdateCoordinator: ObservableObject {
             }
         }
     }
+    /// A check or unpack that is still the current stage after `stallDelay` is marked stalled.
+    private func enter(_ stage: AppUpdateDisplayState.Stage) {
+        state.stage = stage; state.stalled = false; stallID = UUID()
+        guard [.validating, .extracting].contains(stage) else { return }
+        let id = stallID, delay = stallDelay
+        Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self, self.stallID == id, self.state.stage == stage else { return }
+            self.state.stalled = true
+        }
+    }
     private func failed(_ message: String) {
         state.stage = .failed; state.error = message; state.visible = true; installationFailed?()
     }
@@ -206,8 +222,12 @@ public final class AppUpdateCoordinator: ObservableObject {
         engine.cancel(); state.stage = .available; state.received = 0; state.total = nil
     }
     public func dismiss() {
-        guard !state.blocksGameplay, ![.validating, .extracting].contains(state.stage) else { return }
+        guard state.canDismiss else { return }
         if state.canCancel { cancel() }
+        else if state.stalled {
+            stallID = UUID(); engine.cancel()
+            state.stage = .available; state.stalled = false; state.received = 0; state.total = nil
+        }
         dismissedBuild = state.policy?.targetRelease?.buildNumber; state.visible = false
     }
 }
