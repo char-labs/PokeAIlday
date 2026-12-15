@@ -104,6 +104,7 @@ impl Pet<'_> {
             foot_row,
             nameplate_height,
             shift,
+            body_x: Some(body),
         }
     }
 
