@@ -17,8 +17,8 @@ struct RecoveryItemTarget {
     }
 }
 
-struct RecoveryItemPanel<Store: TokenUsageViewState, Sprite: View>: View {
-    var store: Store
+struct RecoveryItemPanel<Sprite: View>: View {
+    var store: any TokenUsageViewState
     let item: InventoryItem
     @Binding var selectedPokemonID: UUID?
     let sprite: (String) -> Sprite

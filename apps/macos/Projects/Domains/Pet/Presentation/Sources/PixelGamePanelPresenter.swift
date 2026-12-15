@@ -43,7 +43,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
     @MainActor
     final class Coordinator: NSObject {
         var isPresented: Binding<Bool>
-        var content = AnyView(EmptyView())
+        var content = AnyView(EmptyView()) { didSet { rootIsCurrent = false } }
         var dualScreen = false
         var dismissesOnOutsideClick = true
         weak var anchor: PanelAnchorView?
@@ -62,6 +62,10 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         /// Top-left the panel opened at or the user last moved it to. Size changes (menu ↔ PC/battle) are placed from
         /// here and only clamped onto the screen, so a taller screen pushed up to fit does not leave the menu raised.
         private var restingTopLeft: CGPoint?
+        /// The host already shows `content` at `appliedScale`. Pet moves call `synchronize()` too; rebuilding the root
+        /// there re-laid out the whole game screen on every walking step.
+        private var rootIsCurrent = false
+        private var appliedScale: CGFloat?
 
         init(isPresented: Binding<Bool>) { self.isPresented = isPresented }
 
@@ -92,8 +96,9 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             let metrics = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: scale)
             let view = AnyView(HGSSGameShell(onClose: { [weak self] in self?.dismiss() },
                                            dualScreen: dualScreen, displayScale: scale) { content })
-            if let host { host.rootView = view }
-            else {
+            if let host {
+                if !rootIsCurrent || appliedScale != scale { host.rootView = view }
+            } else {
                 let panel = PixelGamePanel()
                 let host = NSHostingView(rootView: view)
                 // The shell owns window dimensions; stale content ideals must not resize it.
@@ -104,6 +109,8 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 self.panel = panel
                 self.host = host
             }
+            rootIsCurrent = true
+            appliedScale = scale
             guard let panel else { return }
             let wasVisible = panel.isVisible
             // The panel is its own window, not a child of the pet, so moving or scaling the pet never moves it.

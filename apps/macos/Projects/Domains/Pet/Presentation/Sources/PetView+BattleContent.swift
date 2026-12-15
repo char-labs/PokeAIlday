@@ -105,8 +105,10 @@ extension PetView {
             Button {
                 advanceBattleDialogueFromInput(displayedStepID: step.id)
             } label: {
-                HGSSDefeatScene(message: step.message,
-                    blackOpacity: (currentLocalPlaybackFrame ?? localDialogueFrame)?.defeatBlack ?? 0)
+                BattleFrameReader(feed: frames) {
+                    HGSSDefeatScene(message: step.message,
+                        blackOpacity: (currentLocalPlaybackFrame ?? localDialogueFrame)?.defeatBlack ?? 0)
+                }
             }
             .buttonStyle(.plain)
             .disabled(!canAdvanceBattleDialogueFromInput)
@@ -130,10 +132,12 @@ extension PetView {
                 let opponent = battleSteps.first?.opponent ?? battleFrame?.opponent ?? entranceFrame?.opponent ?? store.online?.battlePresentation?.opponent ?? battleGame.battle?.wild ?? battleGame.pendingEncounter?.pokemon {
             let displayedStepID = battleSteps.first?.id
             VStack(spacing: 0) {
-                HGSSBattleScene(frame: entranceFrame ?? currentLocalPlaybackFrame ?? localDialogueFrame ?? battleFrame ?? canonicalBattleFrame(player: pet, opponent: opponent),
-                    sprite: sprite, message: battleMessage, mode: isGymBattle ? .trainer : .wild, partyCount: displayedBattlePartyCount,
-                    battlefieldResource: HGSSBattleBackdrop.resource(trainerID: battleSteps.first?.gymID ?? battleGame.battle?.gym?.gymId,
-                        palette: battleGame.battle?.gym?.battlefieldPalette ?? lastBattlefieldPalette), leaderFrame: gymLeaderFrame, cutIn: gymCutIn)
+                BattleFrameReader(feed: frames) {
+                    HGSSBattleScene(frame: entranceFrame ?? currentLocalPlaybackFrame ?? localDialogueFrame ?? battleFrame ?? canonicalBattleFrame(player: pet, opponent: opponent),
+                        sprite: sprite, message: battleMessage, mode: isGymBattle ? .trainer : .wild, partyCount: displayedBattlePartyCount,
+                        battlefieldResource: HGSSBattleBackdrop.resource(trainerID: battleSteps.first?.gymID ?? battleGame.battle?.gym?.gymId,
+                            palette: battleGame.battle?.gym?.battlefieldPalette ?? lastBattlefieldPalette), leaderFrame: gymLeaderFrame, cutIn: gymCutIn)
+                }
                     .overlay(alignment: .bottomTrailing) {
                         if awaitsBattleDialogue {
                             Button { advanceBattleDialogueFromInput(displayedStepID: displayedStepID) } label: {
@@ -188,7 +192,7 @@ extension PetView {
                     battleInventory
                 } else {
                     battleControls(pet)
-                        .overlay(Color.white.opacity((currentLocalPlaybackFrame ?? localDialogueFrame)?.defeatDialogueWhite ?? 0).allowsHitTesting(false))
+                        .overlay(BattleFrameReader(feed: frames) { Color.white.opacity((currentLocalPlaybackFrame ?? localDialogueFrame)?.defeatDialogueWhite ?? 0) }.allowsHitTesting(false))
                         .overlay {
                             // While dialogue is pending every command is disabled, so a click anywhere below advances it too.
                             if awaitsBattleDialogue {
@@ -210,7 +214,7 @@ extension PetView {
                         .accessibilityHidden(entranceConfirmation != .available)
                 }
             }
-            .overlay(Color.black.opacity((currentLocalPlaybackFrame ?? localDialogueFrame)?.battleExitOpacity ?? 0).allowsHitTesting(false))
+            .overlay(BattleFrameReader(feed: frames) { Color.black.opacity((currentLocalPlaybackFrame ?? localDialogueFrame)?.battleExitOpacity ?? 0) }.allowsHitTesting(false))
         } else if usesBattleCanvas, let caught = nicknameOfferPokemon {
             nicknameQuestion(caught)
         } else if usesBattleCanvas, let badge = awardedBadge {

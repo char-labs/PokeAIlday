@@ -59,7 +59,7 @@ extension PetView {
         guard showsStatus, evolutionPlayback == nil, PopoverDestination.evolutionCanPlay(showsMainMenu: showsMainMenu, destination: destination, evolution: evolution),
               linkBattle == nil,
               store.localBattleSteps.isEmpty || evolutionHoldsBattleDialogue, store.online?.battlePresentation == nil, store.online?.pvpBattle == nil,
-              !localPlayback.isBusy, battleFrame == nil, entranceFrame == nil, gymLeaderFrame == nil,
+              !localPlayback.isBusy, !frames.live.remote, !frames.live.entrance, !frames.live.gymLeader,
               namingPokemonID == nil, nicknameOfferPokemon == nil, !store.gameCommandInFlight,
               !showsConnectionPanel, !updateState.visible, !updateState.blocksGameplay,
               routeMessage == nil, learnedMoveNotice.isEmpty, learningPanelPokemon == nil, gameConfirmation == nil,

@@ -71,8 +71,10 @@ extension View {
     }
 }
 
-public struct PetView<UsageStore: TokenUsageViewState>: View {
-    var store: UsageStore
+/// Not generic over the store: a generic view re-resolves every `some View` type at runtime on each body pass
+/// (about a third of the main thread during battles, 2026-12-15 profile).
+public struct PetView: View {
+    var store: any TokenUsageViewState
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.displayScale) var displayScale
     @Environment(\.hgssAssetBundle) var environmentAssetBundle
@@ -154,14 +156,28 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var exchangeCounter = BattlePointCounter.technicalMachines
     @State var bagCategory: InventoryCategory = .medicine
     @State var localPlayback = LocalBattlePlayback()
-    @State var battleFrame: BattleAnimationFrame?
+    /// Per-tick frames, read in the body only through `BattleFrameReader` (presence through `frames.live`).
+    var frames: BattleFrameFeed { localPlayback.frames }
+    var battleFrame: BattleAnimationFrame? {
+        get { frames.remote }
+        nonmutating set { frames.remote = newValue }
+    }
     @State var entrancePlaybackID: UUID?
     enum EntranceConfirmation { case inactive, available, requested }
     @State var entranceConfirmation = EntranceConfirmation.inactive
-    @State var entranceFrame: BattleAnimationFrame?
-    @State var gymLeaderFrame: GymLeaderFrame?
+    var entranceFrame: BattleAnimationFrame? {
+        get { frames.entrance }
+        nonmutating set { frames.entrance = newValue }
+    }
+    var gymLeaderFrame: GymLeaderFrame? {
+        get { frames.gymLeader }
+        nonmutating set { frames.gymLeader = newValue }
+    }
     @State var lastBattlefieldPalette: Int?
-    @State var gymCutIn: (frame: HGSSGymCutInTimeline.Frame, gymId: String, leaderName: String)?
+    var gymCutIn: BattleFrameFeed.GymCutIn? {
+        get { frames.gymCutIn }
+        nonmutating set { frames.gymCutIn = newValue }
+    }
     @State var enteredOpponents = Set<UUID>()
     @State var battlePlayingID: UUID?
     @State var battlePlaybackGate = BattlePlaybackGate()
@@ -223,7 +239,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     @State var showsPetCompletionEffect = false
 
     public init(
-        tokenUsageStore: UsageStore,
+        tokenUsageStore: any TokenUsageViewState,
         sprite: @escaping (String) -> NSImage? = { _ in nil },
         spriteMetrics: @escaping (String) -> SpriteDisplayMetrics? = { _ in nil },
         menuIcon: @escaping (String) -> NSImage? = { _ in nil },
@@ -413,7 +429,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     var localEncounterOffer: WildEncounter? {
-        guard store.online == nil, !isBattleInProgress, battleFrame == nil else { return nil }
+        guard store.online == nil, !isBattleInProgress, !frames.live.remote else { return nil }
         return store.game.pendingEncounter
     }
 
@@ -450,7 +466,7 @@ public struct PetView<UsageStore: TokenUsageViewState>: View {
     }
 
     var hasBattleActivity: Bool {
-        !battleSteps.isEmpty || store.online?.pvpBattle != nil || battleFrame != nil || store.online?.battlePresentation != nil || battleGame.battle != nil || battleGame.pendingEncounter != nil
+        !battleSteps.isEmpty || store.online?.pvpBattle != nil || frames.live.remote || store.online?.battlePresentation != nil || battleGame.battle != nil || battleGame.pendingEncounter != nil
     }
 
     var localBattleReadyToReturnToMenu: Bool {

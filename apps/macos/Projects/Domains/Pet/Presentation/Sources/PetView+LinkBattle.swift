@@ -44,7 +44,7 @@ extension PetView {
     /// and asks to forfeit (spec screen 5, controls guide "통신").
     var linkBattleWaitsForPeer: Bool {
         guard let session = linkBattle?.session, session.phase == .battling else { return false }
-        return LinkBattlePresentation.isWaiting(session) && battleSteps.isEmpty && battleFrame == nil && entranceFrame == nil
+        return LinkBattlePresentation.isWaiting(session) && battleSteps.isEmpty && !frames.live.remote && !frames.live.entrance
     }
 
     /// Commands wait: this side has chosen, or the battle is over and only its lines are left.

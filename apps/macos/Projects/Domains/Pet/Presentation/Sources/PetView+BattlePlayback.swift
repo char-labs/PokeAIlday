@@ -6,7 +6,7 @@ extension PetView {
     /// Identifies a visible battle phase that advances without input; nil while waiting for the user.
     var battleStallKey: String? {
         guard showsStatus, usesBattleCanvas,
-              localPlayback.isBusy || battleFrame != nil || entranceFrame != nil else { return nil }
+              localPlayback.isBusy || frames.live.remote || frames.live.entrance else { return nil }
         return battleSteps.first?.id.uuidString ?? "entrance"
     }
 
@@ -399,6 +399,6 @@ extension PetView {
     }
 
     var isBattlePlaying: Bool {
-        !battleSteps.isEmpty || battleFrame != nil || entranceFrame != nil || store.online?.battlePresentation != nil || linkBattleHoldsCommands
+        !battleSteps.isEmpty || frames.live.remote || frames.live.entrance || store.online?.battlePresentation != nil || linkBattleHoldsCommands
     }
 }

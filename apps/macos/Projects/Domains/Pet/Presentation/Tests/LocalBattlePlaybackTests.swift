@@ -3,7 +3,7 @@ import PetDomain
 import Testing
 @testable import PetPresentation
 
-struct LocalBattlePlaybackTests {
+@MainActor struct LocalBattlePlaybackTests {
     private let frame = BattleAnimationFrame(player: GamePokemon(species: "Bulbasaur", level: 5),
                                              opponent: GamePokemon(species: "Rattata", level: 3))
 

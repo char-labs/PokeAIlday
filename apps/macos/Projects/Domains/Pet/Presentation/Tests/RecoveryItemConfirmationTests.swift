@@ -257,7 +257,7 @@ struct RecoveryItemConfirmationTests {
             RecoveryMoveOption(slot: 0, name: "Tackle", pp: 20, maxPP: 35, canUse: true, reason: nil),
             RecoveryMoveOption(slot: 1, name: "Growl", pp: 40, maxPP: 40, canUse: false, reason: "FULL_PP"),
         ])
-        func show(pending: RecoveryItemTarget?) async throws -> (NSHostingView<RecoveryItemPanel<FakeRecoveryStore, Color>>, NSWindow) {
+        func show(pending: RecoveryItemTarget?) async throws -> (NSHostingView<RecoveryItemPanel<Color>>, NSWindow) {
             let host = NSHostingView(rootView: RecoveryItemPanel(store: store, item: .ether, selectedPokemonID: .constant(party[0].id),
                 sprite: { _ in Color.clear }, onBack: {}, onUse: { _, _ in }, pending: pending))
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
