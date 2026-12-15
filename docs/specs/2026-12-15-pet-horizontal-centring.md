@@ -1,6 +1,6 @@
 # 데스크톱 펫 가로 중심을 몸 무게중심에 맞추기
 
-- 상태: In progress. Windows는 `feature/window-app`, macOS는 `main`에서 따로 구현한다.
+- 상태: Verified (2026-12-15, macOS 테스트·Debug 앱, Windows 테스트·ARM VM). Windows는 `feature/window-app`(890bd2b4), macOS는 `main`(6b7e7943)에서 따로 구현했다.
 - 승인: 2026-12-15 사용자 요청. 리자드처럼 꼬리가 긴 포켓몬이 이름·경험치 막대와 가로 중심이 맞지 않아 보인다. 두 앱 모두 고친다.
 
 ## 문제
@@ -20,5 +20,5 @@
 ## 검증
 
 - [x] Windows: `pet_surface::tests::the_body_sits_at_the_centre_however_the_sprite_faces`(반전 포함, 창 폭 그림이 잘리지 않음), `make windows-check` 통과. Windows ARM VM(2026-12-15, 1024 × 768)에서 리자드 펫의 몸통이 경험치 막대 위에 오고 꼬리·불꽃·느낌표가 잘리지 않음을 확인했다. 무게중심에 꼬리 픽셀도 들어가므로 몸통 가운데는 막대 가운데보다 화면 약 10 px 머리 쪽에 있다.
-- [x] macOS: `PetDisplayPreferencesTests.theBodySitsOverTheNameplateHoweverThePetFaces`(리자드·아보크·이상해씨, 양쪽 방향, 몸 무게중심과 막대 가운데 차이 1 pt 이하)와 `theShiftKeepsAFrameNearTheSurfaceWidthInside`(창 폭 그림 제한, 반전, 픽셀 반올림). 2026-12-15 `make ui-check` 220개 통과, `desktop-pet-charmeleon*`·`desktop-pet-arbok*` PNG 확인. 실제 앱 화면은 보지 않았다.
+- [x] macOS: `PetDisplayPreferencesTests.theBodySitsOverTheNameplateHoweverThePetFaces`(리자드·아보크·이상해씨, 양쪽 방향, 몸 무게중심과 막대 가운데 차이 1 pt 이하)와 `theShiftKeepsAFrameNearTheSurfaceWidthInside`(창 폭 그림 제한, 반전, 픽셀 반올림). 2026-12-15 `make ui-check` 220개 통과, `desktop-pet-charmeleon*`·`desktop-pet-arbok*` PNG 확인. 실제 앱 확인은 아래 줄에 적었다.
 - macOS 실제 앱(2026-12-15, Debug 빌드를 번들 ID `com.pokeailday.macos.qadebug`로 바꾼 사본, 격리 홈): 사용자 Debug 세이브 사본에서 대표 포켓몬만 아보크·리자드(Lv.100)로 바꿔 띄우고 펫 창을 캡처해 쟀다. 몸 무게중심과 이름·경험치 막대 가운데 차이는 아보크 -0.40 pt, 리자드 -0.27 ~ -1.02 pt(30초 동안 15장)이고 막대는 창 가운데(72 pt)였다. 펫이 걷지 않아 오른쪽을 보는(반전) 모습과 알림이 붙은 모습은 실제 앱에서 보지 못했다. 반전은 렌더 테스트로만 확인했다.
