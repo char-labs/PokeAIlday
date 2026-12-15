@@ -11,6 +11,7 @@ apps/macos/Projects/App/Sources/Generated/
 .next/
 out/
 /.playwright-cli/
+/.playwright-mcp/
 /output/
 node_modules/
 .pnpm-store/
