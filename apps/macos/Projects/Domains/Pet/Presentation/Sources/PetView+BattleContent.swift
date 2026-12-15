@@ -424,7 +424,10 @@ extension PetView {
         let members = battleGame.pokemon
         let forced = battleGame.battle?.awaitsPlayerSwitch == true
         if let chosen = members.first(where: { $0.id == battleSelectedPokemonID }) {
-            HGSSBattleSelectPokemonPanel(pokemon: chosen, activeID: battleGame.activeID, icon: menuIconView(chosen.name),
+            // The server judges online switches; a local or nearby battle refuses a held-in switch here, as the original does.
+            HGSSBattleSelectPokemonPanel(pokemon: chosen, activeID: battleGame.activeID,
+                trappedActive: store.online == nil && localEncounterOffer == nil && battleGame.playerSwitchTrapped ? battleGame.active : nil,
+                icon: menuIconView(chosen.name),
                 summarySprite: HGSSBattleSpriteStore.image(name: chosen.name, back: false, shiny: chosen.isShiny),
                 onShift: {
                     battleSelectedPokemonID = nil

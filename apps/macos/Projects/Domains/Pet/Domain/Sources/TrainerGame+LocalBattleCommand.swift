@@ -4,6 +4,14 @@ extension TrainerGame {
     /// HGSS msg_0197_00793. The Korean wording is not checked against a Korean ROM.
     public static var noRunningFromTrainerMessage: String { L10n.t("안 돼! 승부 도중에 상대에게 등을 보일 수는 없어!") }
 
+    /// BattlerCanSwitch: the voluntary-switch refusals in `switchGym` (binding, Ingrain, Mean Look, a trapping Ability),
+    /// which the battle party screen shows on Shift. A forced switch (fainted, Baton Pass) is never held in.
+    public var playerSwitchTrapped: Bool {
+        guard let current = battle, !current.awaitsPlayerSwitch, let outgoing = active else { return false }
+        let own = current.playerConditions ?? [:]
+        return ["ingrain", "trap", "mean-look"].contains { own[$0] != nil } || LocalAbilityLifecycle.trapped(outgoing, by: current.wild)
+    }
+
     private mutating func beginTrainerBattle(id: String, name: String, opponents: [GamePokemon], seed: UInt64,
                                              random: LocalBattleRandom, weather: BattleWeatherState? = nil,
                                              rulesVersion: String = "kanto-gym-v1", link: LinkBattleContext? = nil, log: String? = nil,

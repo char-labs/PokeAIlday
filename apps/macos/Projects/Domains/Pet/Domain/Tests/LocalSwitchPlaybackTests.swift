@@ -11,10 +11,11 @@ struct LocalSwitchPlaybackTests {
         pet.moves = [try #require(LocalMoveCatalog.data.moves.first { $0.moveId == 150 })]
         return pet
     }
-    private func game(_ party: [GamePokemon], conditions: [String: Int] = [:], pending: String? = nil) throws -> TrainerGame {
+    private func game(_ party: [GamePokemon], conditions: [String: Int] = [:], pending: String? = nil,
+                      wild: GamePokemon? = nil) throws -> TrainerGame {
         var base = TrainerGame()
         base.chooseLocalStarter("Bulbasaur", seed: 1)
-        var battle = BattleState(wild: try pokemon("Snorlax"), log: "")
+        var battle = BattleState(wild: try wild ?? pokemon("Snorlax"), log: "")
         battle.localRandomState = 1
         battle.playerConditions = conditions
         battle.pendingPlayerSwitch = pending
@@ -66,6 +67,20 @@ struct LocalSwitchPlaybackTests {
             #expect(trainer.activeID == outgoing.id)
             incoming.hp = incoming.maxHP
         }
+    }
+    /// BattlerCanSwitch: binding, Ingrain, Mean Look and trapping Abilities keep the active Pokémon in on a voluntary
+    /// switch, which the battle party screen refuses on Shift (user recording 2026-12-15: Dugtrio against Rhyhorn).
+    @Test func trappedActivePokemonBlocksOnlyVoluntarySwitch() throws {
+        let rhyhorn = try pokemon("Rhyhorn"), ponyta = try pokemon("Ponyta")
+        var dugtrio = try pokemon("Dugtrio")
+        let arenaTrap = try #require(LocalBattleCatalog.abilities.abilities.first { $0.identifier == "arena-trap" })
+        dugtrio.ability = GameAbility(catalogVersion: "local-abilities-v1", dexNumber: dugtrio.serverStats!.dexNumber, slot: 2,
+                                      abilityId: arenaTrap.id, identifier: "arena-trap", displayName: arenaTrap.displayName, supported: true)
+        #expect(try game([rhyhorn, ponyta], wild: dugtrio).playerSwitchTrapped)
+        #expect(try !game([try pokemon("Pidgey"), ponyta], wild: dugtrio).playerSwitchTrapped)
+        #expect(try game([rhyhorn, ponyta], conditions: ["mean-look": 1]).playerSwitchTrapped)
+        #expect(try !game([rhyhorn, ponyta]).playerSwitchTrapped)
+        #expect(try !game([rhyhorn, ponyta], pending: "fainted", wild: dugtrio).playerSwitchTrapped)
     }
     @Test func oldSaveWithoutCaptureBallStillDecodes() throws {
         let pet = try pokemon("Bulbasaur")

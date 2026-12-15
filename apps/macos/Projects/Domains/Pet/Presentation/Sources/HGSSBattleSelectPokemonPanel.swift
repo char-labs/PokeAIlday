@@ -7,6 +7,8 @@ import SwiftUI
 struct HGSSBattleSelectPokemonPanel<Icon: View>: View {
     let pokemon: GamePokemon
     let activeID: UUID?
+    /// The active Pokémon when it cannot be switched out (`TrainerGame.playerSwitchTrapped`).
+    var trappedActive: GamePokemon? = nil
     let icon: Icon
     let summarySprite: NSImage?
     let onShift: () -> Void
@@ -50,7 +52,8 @@ struct HGSSBattleSelectPokemonPanel<Icon: View>: View {
         cursor = index
         switch index {
         case 0:
-            if let refusal = HGSSBattleSelectPokemonScreen<EmptyView>.cantSwitchMessage(for: pokemon, activeID: activeID) {
+            if let refusal = HGSSBattleSelectPokemonScreen<EmptyView>.cantSwitchMessage(for: pokemon, activeID: activeID,
+                                                                                               trappedActive: trappedActive) {
                 message = refusal
             } else {
                 onShift()

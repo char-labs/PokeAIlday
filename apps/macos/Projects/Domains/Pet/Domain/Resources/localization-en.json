@@ -924,6 +924,7 @@
  "포켓몬을 선택해 주십시오": "Choose a Pokémon.",
  "{name|은/는} 싸우기 위한 기력이 남아있지 않습니다!": "{name} has no energy left to battle!",
  "{name|은/는} 이미 배틀에 나가 있습니다": "{name} is already in battle!",
+ "{name|을/를} 돌아오게 할 수 없습니다!": "{name} can’t be switched out!",
  "교체한다": "SHIFT",
  "능력치를 본다": "SUMMARY",
  "기술을 본다": "CHECK MOVES",

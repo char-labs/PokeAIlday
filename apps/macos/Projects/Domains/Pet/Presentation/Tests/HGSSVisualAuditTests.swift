@@ -167,6 +167,12 @@ struct HGSSVisualAuditTests {
         #expect(Screen.cantSwitchMessage(for: reserve, activeID: reserve.id)
             == L10n.t("{name|은/는} 이미 배틀에 나가 있습니다", ["name": PokemonDisplayName.name(of: reserve)]))
         #expect(Screen.cantSwitchMessage(for: reserve, activeID: fainted.id) == nil)
+        // CheckCanSwitchPokemon checks the held-in active Pokémon last and names it (BattleParty_Text_CantSwitchPokemon).
+        let active = GamePokemon(species: "Rhyhorn", level: 44)
+        #expect(Screen.cantSwitchMessage(for: reserve, activeID: active.id, trappedActive: active)
+            == L10n.t("{name|을/를} 돌아오게 할 수 없습니다!", ["name": PokemonDisplayName.name(of: active)]))
+        #expect(Screen.cantSwitchMessage(for: fainted, activeID: active.id, trappedActive: active)
+            == L10n.t("{name|은/는} 싸우기 위한 기력이 남아있지 않습니다!", ["name": PokemonDisplayName.name(of: fainted)]))
     }
 
     /// BattlePartyTask_UseRestorationItem: the shown PP rises by one per frame up to the restored value.

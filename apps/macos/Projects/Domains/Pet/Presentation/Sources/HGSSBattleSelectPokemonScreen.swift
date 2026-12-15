@@ -29,12 +29,15 @@ struct HGSSBattleSelectPokemonScreen<Icon: View>: View {
         }
     }
 
-    /// CheckCanSwitchPokemon order: fainted first (line 77), then already in battle (line 76).
-    /// Korean follows the Korean Platinum ROM, which ships the same battle party screen.
-    static func cantSwitchMessage(for pokemon: GamePokemon, activeID: UUID?) -> String? {
+    /// CheckCanSwitchPokemon order: fainted first (line 77), then already in battle (line 76), then the active Pokémon
+    /// held in by `BattlerCanSwitch` (line 78, naming the active one).
+    /// Korean follows the Korean Platinum ROM, which ships the same battle party screen; line 78 follows the official
+    /// Korean line in PSDK `Dialogs/100020.csv` row 37, a later-generation text, not checked against the Platinum ROM.
+    static func cantSwitchMessage(for pokemon: GamePokemon, activeID: UUID?, trappedActive: GamePokemon? = nil) -> String? {
         let name = PokemonDisplayName.name(of: pokemon)
         if pokemon.hp <= 0 { return L10n.t("{name|은/는} 싸우기 위한 기력이 남아있지 않습니다!", ["name": name]) }
         if pokemon.id == activeID { return L10n.t("{name|은/는} 이미 배틀에 나가 있습니다", ["name": name]) }
+        if let trappedActive { return L10n.t("{name|을/를} 돌아오게 할 수 없습니다!", ["name": PokemonDisplayName.name(of: trappedActive)]) }
         return nil
     }
 
