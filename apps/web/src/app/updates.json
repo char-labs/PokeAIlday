@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.3.15",
+    "date": "2026-12-15",
+    "notes": {
+      "ko": "토큰 경험치가 더 빨리 쌓이고, 야생 포켓몬을 더 자주 만나요. 배지가 많을수록 진화한 야생 포켓몬이 더 자주 나오고, 최근에 만난 포켓몬은 잠시 덜 나와요. 꼬리나 날개가 긴 포켓몬도 몸이 이름표 가운데에 서요.",
+      "en": "Token experience now builds faster, and you meet wild Pokémon more often. With more badges, evolved wild Pokémon appear more often, and ones you met recently show up less for a while. Pokémon with long tails or wings now stand with their body centred over the name tag."
+    }
+  },
+  {
     "version": "0.3.14",
     "date": "2026-12-15",
     "notes": {

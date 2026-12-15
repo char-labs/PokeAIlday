@@ -50,6 +50,12 @@ public enum AppVersionNotice {
     /// when bumping `MARKETING_VERSION`.
     static var newsByVersion: [String: [String]] {
         [
+            "0.3.15": [
+                L10n.t("관동과 성도의 새 소식을 한자리에!\n포켓몬 뉴스 시간입니다!"),
+                L10n.t("풀숲 소식입니다! 요즘 풀숲에서\n여러 포켓몬을 만날 수 있대요!"),
+                L10n.t("짜잔! 배지를 많이 모은 트레이너는\n진화한 포켓몬도 자주 만난대요!"),
+                L10n.t("다음 소식도 기대해 주세요!\n이상, 포켓몬 뉴스였습니다!"),
+            ],
             "0.3.14": [
                 L10n.t("관동과 성도의 새 소식을 한자리에!\n포켓몬 뉴스 시간입니다!"),
                 L10n.t("포켓몬들의 몸놀림 소식입니다!\n높은 곳도 무서워하지 않는대요!"),
@@ -176,6 +182,12 @@ public enum AppVersionNotice {
         case "0.1.11":
             [
                 L10n.t("파티에서 포켓몬을 고르고 '대표 펫으로'를 누르면 순서를 바꾸지 않고 대표 펫을 정할 수 있어요."),
+            ]
+        case "0.3.15":
+            [
+                L10n.t("토큰 경험치가 더 빨리 쌓이고, 야생 포켓몬을 더 자주 만나요."),
+                L10n.t("배지가 많을수록 진화한 야생 포켓몬이 더 자주 나오고, 최근에 만난 포켓몬은 잠시 덜 나와요."),
+                L10n.t("꼬리나 날개가 긴 포켓몬도 몸이 이름표 가운데에 서요."),
             ]
         // 0.3.14 only takes the hidden bosses out of the 0.3.13 notes, so it repeats them for anyone skipping 0.3.13.
         case "0.3.14":
