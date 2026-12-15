@@ -17,8 +17,11 @@ struct LocalWildEvolutionTests {
 
     /// Spec 2026-12-15-wild-first-stage-variety item 1: 80% with no badge, two points more per badge.
     @Test func meowthBecomesPersianMoreOftenWithEachBadgeFromLevel28() {
+        #expect(LocalWildEvolution.evolveShare(badges: 0) == 0.8)
         #expect(outcomes(52, level: 27, badges: 3) == [.species(52): 10_000])
-        for (badges, expected) in [(0, 0.80), (3, 0.86), (8, 0.96)] {
+        // Persian unlocks at three badges, so Meowth cannot evolve with fewer.
+        #expect(outcomes(52, level: 28, badges: 2) == [.species(52): 10_000])
+        for (badges, expected) in [(3, 0.86), (5, 0.90), (8, 0.96)] {
             let reached = outcomes(52, level: 28, badges: badges)
             #expect(Set(reached.keys) == [.species(52), .species(53)])
             #expect(abs(share(reached[.species(53)]) - expected) < 0.02, "badges \(badges)")
@@ -63,7 +66,8 @@ struct LocalWildEvolutionTests {
         }
     }
 
-    /// An evolved extra-rare is never more common than the rarest common species, yet still more common than before.
+    /// An evolved extra-rare is never more common than the rarest common species or its own extra-rare draw,
+    /// whichever is larger (spec 2026-12-15-wild-first-stage-variety item 5), and never more common than uncapped.
     @Test func evolvedExtraRaresStayAtOrBelowTheRarestCommon() throws {
         for (badges, level) in [(6, 41), (6, 45), (7, 45), (8, 55), (8, 70)] {
             var game = try readyGame(levels: [level, level, level])
@@ -73,7 +77,8 @@ struct LocalWildEvolutionTests {
             let ceiling = try #require(capped.all.filter { LocalWildEvolution.category(of: $0.key) == "C" }.values.min())
             #expect(!capped.evolvedExtraRare.isEmpty)
             for dex in capped.evolvedExtraRare.keys {
-                #expect((capped.all[dex] ?? 0) <= ceiling + 1e-9, "badges \(badges) Lv.\(level) #\(dex)")
+                let drawn = (uncapped.all[dex] ?? 0) - (uncapped.evolvedExtraRare[dex] ?? 0)
+                #expect((capped.all[dex] ?? 0) <= max(ceiling, drawn) + 1e-9, "badges \(badges) Lv.\(level) #\(dex)")
                 #expect((capped.all[dex] ?? 0) <= (uncapped.all[dex] ?? 0) + 1e-9)
             }
             // Everything but the legendaries' 0.3% at eight badges.

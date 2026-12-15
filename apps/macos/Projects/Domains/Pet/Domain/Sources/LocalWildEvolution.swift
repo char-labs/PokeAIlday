@@ -150,6 +150,7 @@ extension TrainerGame {
     }
 
     /// The share of each extra-rare form's evolutions kept so that it is no more common than the rarest common species.
+    /// When its own extra-rare draw is already above that, none are kept and it stays at that draw.
     /// That species' share does not grow when fewer evolutions are kept, so one pass with every evolution kept is enough.
     func localExtraRareAcceptance() -> [Int: Double] {
         let open = localWildShares(acceptance: [:])
