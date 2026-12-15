@@ -694,13 +694,7 @@ fn run(window: HWND, mut folders: Vec<Folder>, work: Vec<PathBuf>) {
         }
         // A command's process ended (or any other wake): judge again.
         let now = unix_now();
-        let active = evaluate(
-            &mut activity,
-            &statuses,
-            &mut commands,
-            &work,
-            now,
-        );
+        let active = evaluate(&mut activity, &statuses, &mut commands, &work, now);
         let tokens = activity.take_tokens();
         if tokens > 0 || active != posted_active {
             // SAFETY: posting to a window owned by the UI thread; failure means it is gone and we stop.
