@@ -43,6 +43,7 @@ Related plan: 없음
   - 최종 규칙 실기(같은 날, 새로 빌드한 Debug 앱, 격리 홈의 `.claude`를 실제 폴더로 링크, 설치판 세이브 사본): 새 Codex 세션과 새 Claude 세션에 같은 읽기 전용 프롬프트를 한 번씩 넣었다. 세이브 `processedTokens` 증가는 Codex 구간 5,704, Claude 구간 9,670이었다. 같은 시간의 기록 파일을 새 규칙으로 계산한 값과 정확히 같았다(새 Codex 세션 5,704, 새 Claude 세션 3,657, 같은 시간에 돈 다른 Codex 세션 2개 2,166·3,847).
   - `PetDomain` 스킴 727개 테스트 통과. 1.8배 테스트 2개는 수정 전 실패를 확인했다. 조우 게이지 테스트 4개는 300 credit 기준으로 기대값을 바꿨다.
   - `GameSyncClientTests` 스킴(앱 테스트) 98개 통과. 토큰 경험치 분석 이벤트 4개는 1.8배 값으로, Desktop 조우 시간 1개는 300 credit 게이지 값으로, 혼합 조우 1개는 토큰을 기준의 절반(15,000)으로 바꿨다. Codex Desktop 최종 사용량 테스트는 세션 첫 호출이 출력만 적립하므로 출력을 600으로 올려 경험치 1점을 확인한다.
+  - 밸런스 점검(실제 사용자 조우·성장 분포와 개발자 Mac 흉내): 너무 빠르지 않아 30,000과 1.8배를 유지한다. Codex를 주로 쓰던 사용자는 이전 배포보다 느려진다([점검 기록](../qa/2026-12-15-token-balance-review.md)).
 - Verification scope/date and skipped checks: 2026-12-15 단위 테스트, Debug 앱 실기(적립 반영). 1.8배 경험치와 30,000 조우 기준은 단위 테스트로만 확인했다. 최종 규칙으로 게이지를 다시 0부터 채워 조우를 띄우지는 않았다. 조우 생성은 바꾸지 않은 경로로, 첫 단계 규칙에서 기준을 넘은 직후 조우가 생기는 것을 확인했다. 캐시를 끈 Claude(`DISABLE_PROMPT_CACHING`)나 캐시를 보고하지 않는 Codex 제공자는 실제로 돌려 보지 않았고, 해당 기록 형식을 넣은 단위 테스트로 확인했다.
 - Current contracts/tests/ADR/QA updated with valid intent, constraints and limits: [성장과 작업 반응](../domain/progression.md), [활동 기반 조우 v6](../domain/battle/hgss-probability-policy.md#활동-기반-조우-v6).
-- Unresolved follow-ups and their active destination: 없음.
+- Unresolved follow-ups and their active destination: 배포 뒤 Mixpanel 조우 분포 확인과 배포 문구는 [점검 기록](../qa/2026-12-15-token-balance-review.md#배포-뒤-확인할-것)에 둔다.
