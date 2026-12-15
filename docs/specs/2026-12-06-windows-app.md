@@ -22,7 +22,7 @@ Related plan: [Windows 앱 1차 구현 체크리스트](../plans/2026-12-06-wind
 
 - 데스크톱 펫은 항상 떠 있는 프로그램이다. 그래서 상주 메모리와 대기 중 CPU 깨움 횟수가 가장 중요하고, GC나 웹 런타임이 없는 Rust와 C++이 유리하다. GC는 주기적으로 깨어나 힙을 훑고, WebView는 별도 렌더 프로세스를 띄운다.
 - 둘 중 Rust는 표준 빌드 도구(cargo)와 테스트 러너가 내장되어 있고, 메모리 안전성을 컴파일러가 보장한다. 따라서 C++보다 개발 절차가 단순하다.
-- 개발자가 Mac에서 작업한다. 토큰 계산·세이브·XP 같은 순수 로직은 Mac에서 `cargo test`로 바로 검증하고, Win32 코드는 `cargo check --target x86_64-pc-windows-msvc`로 컴파일 오류까지 확인할 수 있다. 실제 실행은 Windows 기기나 CI `windows-latest`에서 한다.
+- 개발자가 Mac에서 작업한다. 토큰 계산·세이브·XP 같은 순수 로직은 Mac에서 `cargo test`로 바로 검증하고, Win32 코드는 `cargo check --target x86_64-pc-windows-msvc`로 컴파일 오류까지 확인할 수 있다. 실제 실행은 Windows 기기나 VM에서 한다(CI는 2026-12 main에서 없앴다).
 - GUI 프레임워크(egui·Slint 등)를 쓰지 않는다. 투명 배경의 펫 창은 Win32 레이어드 창(`UpdateLayeredWindow`)이 표준 방식이고, 프레임워크를 얹으면 메모리와 의존성만 는다. 메뉴는 1차에서 트레이 아이콘의 네이티브 팝업 메뉴로 충분하다.
 
 의존성은 `windows-sys`(Win32), `serde`·`serde_json`(JSONL 파싱·세이브), `png`(스프라이트 디코딩)로 시작한다. 새 의존성은 이 셋으로 안 되는 이유가 있을 때만 추가한다. 세션 활동 규칙(2026-12-13)은 새 crate 없이 `windows-sys` 기능 `Win32_System_Diagnostics_ToolHelp`·`Win32_NetworkManagement_IpHelper`·`Win32_Networking_WinSock`만 더했다(프로세스 목록, TCP 대기 소켓). 명령 문구 판정은 regex crate 대신 손으로 옮겼다.

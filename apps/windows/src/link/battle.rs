@@ -43,7 +43,7 @@ fn wire<T: serde::Serialize>(value: &T) -> String {
 /// The battle version both apps advertise and compare: the macOS build whose engine `link-battles.json` was made
 /// from (`CFBundleShortVersionString (CFBundleVersion)`). Regenerate the fixture and change this together; a Mac on
 /// another build is listed as "버전 다름", and a desync voids the battle anyway.
-pub const VERSION: &str = "0.3.11 (48)";
+pub const VERSION: &str = "0.3.14 (51)";
 
 /// `LinkBattleParty.flatLevel` (battle_setup.c): only Pokémon above it are lowered.
 const FLAT_LEVEL: i64 = 50;
