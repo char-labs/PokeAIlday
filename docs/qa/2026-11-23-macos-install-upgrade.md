@@ -503,3 +503,19 @@ Finder에서 배경 파일을 별도 아이콘으로 표시해 가로 스크롤�
 | 0.1.14 → 0.3.15(게시 뒤, 일부) | 공개 0.1.14 앱이 `pokeailday.vercel.app` 피드에서 "현재 버전 0.1.14 → 새 버전 0.3.15"와 **업데이트** 버튼을 보였다. 누르자 "게임 상태를 저장하지 못했습니다. 설치하지 않고 기존 앱을 유지합니다."로 멈췄고 앱은 build 16 그대로였다. 0.1.14가 VM에 남은 나중 버전의 암호화 세이브(`PKSV5`)를 읽지 못해 새 모험 화면이 됐고, 그 상태에서 저장이 막혔다. 세이브를 옮기고 새 모험을 만들려 해도 첫 포켓몬을 고를 때 "지금은 선택할 수 없어요"가 나와 세이브 폴더가 생기지 않았다(로그에는 키체인 조회만 남았다). 이 VM은 이후 버전의 세이브와 키체인 항목이 있어 0.1.14의 저장 경로를 확인할 수 없었다. |
 
 확인하지 못한 것: 0.1.14처럼 오래된 앱이 저장된 모험을 가진 채 0.3.15로 업데이트하는 경로(깨끗한 계정이 필요하다), 처음 설치의 DMG 창, 업데이트 뒤 라운지 TV 화면.
+
+## 0.3.16(build 53) 배포 기록
+
+2026-12-16. 0.3.15 이후 배틀 틱마다 게임 화면 전체를 다시 계산하던 것을 줄이고(`303d016c`), 한 프레임 안의 배틀 장면 래스터를 재사용해 플래시·아이언테일·메가혼처럼 배경이 바뀌는 기술의 끊김을 고쳤다(`81456293`). 묶인 포켓몬의 교체 거절 문구(`d3c7838f`), 이긴 레드가 전멸 연출 동안 화면에 남기(`6b66a5c7`), 업데이트 검증·압축 해제가 멈추면 **나중에** 다시 보이기(`fc03eb99`)가 들어갔다. 다른 세션의 커밋하지 않은 토큰 적립 감쇠 변경을 빼려고 `2ec7e58a` worktree에서 준비 커밋 `6fe445d`를 만들어 빌드했다. `release-preflight.py` 통과. 배포한 DMG는 SHA-256 `d98de9221092b0166dbe288836e16b97db367cde808e7620257e7d4d31609536`, 32,843,014바이트다. dSYM은 `PokeAIlday-release/dSYMs/v0.3.16-53/`에 보관했고 UUID(arm64 `58EBC7AD-A785-385D-BE99-9145AB348AE1`, x86_64 `11682512-F448-30AB-B5E6-C51D22060C67`)가 DMG 안 앱과 같다.
+
+| 경로 | 관찰 결과 |
+| --- | --- |
+| 자동 테스트 | 바뀐 코드의 대상 테스트(AppUpdates 전체, PetDomain `LocalSwitchPlaybackTests`·`SpecialTrainerTests` 16, PetPresentation `HGSSDefeatTimelineTests`·`HGSSVisualAuditTests` 55)와 `make ui-check` 통과. 성능 수정 커밋(`303d016c`·`81456293`)은 PetPresentation 919 통과. 0.3.16 새로워진 점과 TV 뉴스를 한·영으로 렌더해 상자 안에 들어감을 확인했다. 전체 `make macos-test`는 돌리지 않았다. |
+| 서명·공증·운영 분석 | `build-dmg.sh`가 서명, 공증, staple을 마쳤다. DMG 안 앱이 `codesign --verify --deep --strict`, `spctl`(Notarized Developer ID), `release_analytics.py` 대조, `--verify-battle-catalogs`를 통과했다. Info.plist는 0.3.16·53·`PokeAIldayUpdatesEnabled` YES. |
+| 릴리스 쌍 검증 | `make macos-release-verify STYLED_DMG=1`이 0.3.15(52)에서 후보(53)로 PASS. |
+| 0.3.15 → 0.3.16 Sparkle 앱 내 업데이트(게시 전) | macOS 14 VM에서 공개 0.3.15 DMG의 앱을 v0.3.16 사전 릴리스 피드(`SUFeedURL`과 `PokeAIldayReleaseFeedURL` 둘 다)로 바꿔 다시 서명해 썼다. "현재 버전 0.3.15 → 새 버전 0.3.16"과 새 문구가 나왔고, **업데이트** 뒤 약 27초에 build 53(Notarized)으로 바뀌어 자동 재실행됐다. `SUFeedURL`만 바꾸면 `latest.json`을 공개 피드에서 읽어 "최신 버전입니다"가 나온다. |
+| 업데이트 뒤 세이브 | QA 표식으로 다시 열자 0.3.16 "새로워진 점" 세 줄이 나왔다. 복호화한 QA 세이브는 업데이트 전과 모든 값이 같다. |
+| 공개 DMG | 두 저장소에서 다시 받은 DMG의 SHA-256과 크기가 위 값과 같고, 두 저장소 모두 v0.3.16이 Latest다. 본 저장소 v0.3.16 태그는 `6fe445d`다. 검증용 `appcast.xml`·`latest.json`은 공개 전에 다운로드 저장소 릴리스에서 지웠다. |
+| 웹 | pokeailday.com과 pokeailday.vercel.app 모두 `latest.json` 0.3.16(53)이 저장소 파일과 같고, appcast build 53, 다운로드 버튼 v0.3.16 DMG, 루트 200. |
+
+확인하지 못한 것: 0.3.14 이전 버전에서 0.3.16으로의 업데이트, 처음 설치의 DMG 창, 업데이트 뒤 라운지 TV 화면, 실제 업데이트가 60초 넘게 멈췄을 때 **나중에**가 다시 나오는 화면(0.3.16부터 적용되어 다음 업데이트에서 볼 수 있다).
