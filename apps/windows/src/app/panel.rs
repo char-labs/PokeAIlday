@@ -447,6 +447,10 @@ pub(super) fn toggle(
             return;
         }
         p.open = true;
+        super::record_display(pokeailday::analytics::display::Display::Panel(
+            pokeailday::analytics::display::Surface::Status,
+            true,
+        ));
         p.gauge = gauge;
         p.anchor = pet;
         p.owner = owner;
@@ -1480,6 +1484,15 @@ impl Panel {
 
     /// A key, click or beat asked for something.
     fn battle_action(&mut self, action: Option<fight::Action>) {
+        let grown = self
+            .loaded
+            .as_mut()
+            .and_then(|l| l.battle.as_mut())
+            .and_then(|v| v.grown.take());
+        if let Some(id) = grown {
+            use pokeailday::analytics::display::{Display, Surface};
+            super::record_display(Display::Pokemon(vec![id], Surface::Battle));
+        }
         let link = self
             .loaded
             .as_ref()
@@ -1587,6 +1600,11 @@ impl Panel {
             // A page offers a move: four known moves open `MoveLearningPanel`; fewer learn it at once
             // (`MoveLearningPanel.onAppear` in battle).
             Some(fight::Action::Offer(id, move_id)) => {
+                super::record_display(pokeailday::analytics::display::Display::MoveLearning(
+                    id.clone(),
+                    move_id,
+                    pokeailday::analytics::display::Surface::Battle,
+                ));
                 let Some(loaded) = &mut self.loaded else {
                     return;
                 };
@@ -1664,6 +1682,7 @@ impl Panel {
                 }
             }
             Some(fight::Action::Leave(to_menu)) => {
+                super::record_display(pokeailday::analytics::display::Display::BattleResult);
                 // A first win over this leader: the badge screen comes before the field (`awardedBadge`).
                 let gym = self
                     .loaded
@@ -2346,6 +2365,11 @@ impl Panel {
             Language::English => entry.name.clone(),
         };
         let now = self.clock.elapsed().as_secs_f64();
+        if let Some(member) = self.pokemon.get(i) {
+            super::record_display(pokeailday::analytics::display::Display::Evolution(
+                member.id.clone(),
+            ));
+        }
         let mut scene = Evolution::new(
             i,
             &data.name,
@@ -3097,6 +3121,7 @@ impl Panel {
             return;
         }
         loaded.lounge_pending = true;
+        super::record(pokeailday::analytics::Event::new("lounge_entered", vec![]));
         let window = self.window as usize;
         std::thread::spawn(move || {
             let root = super::starter::resource_root();
@@ -3257,6 +3282,27 @@ impl Panel {
 
     /// A main menu entry.
     fn open_destination(&mut self, destination: Destination) {
+        use pokeailday::analytics::display::{Display, Surface};
+        let surface = match destination {
+            Destination::Party => Some(Surface::Party),
+            Destination::Battle => Some(Surface::Battle),
+            Destination::Bag => Some(Surface::Bag),
+            Destination::Badges => Some(Surface::Badges),
+            Destination::Account => Some(Surface::Account),
+            Destination::Store => Some(Surface::Store),
+            _ => None,
+        };
+        if let Some(surface) = surface {
+            super::record_display(Display::Panel(surface, true));
+        }
+        match destination {
+            Destination::Party => super::record_display(Display::Pokemon(
+                self.pokemon.iter().map(|m| m.id.clone()).collect(),
+                Surface::Party,
+            )),
+            Destination::Battle if self.gauge.pending => super::record_display(Display::Encounter),
+            _ => {}
+        }
         match destination {
             Destination::Battle => self.open_field(),
             Destination::Party => self.open_party(),
@@ -4154,6 +4200,17 @@ impl Panel {
     }
 
     fn lounge_action(&mut self, action: Option<lounge::Action>) {
+        let used = self
+            .loaded
+            .as_mut()
+            .and_then(|l| l.lounge.as_mut())
+            .and_then(|v| v.used.take());
+        if let Some(service) = used {
+            super::record(pokeailday::analytics::Event::new(
+                "lounge_facility_used",
+                vec![("facility", service.analytics_name().into())],
+            ));
+        }
         if action == Some(lounge::Action::Heal) {
             self.center_heal();
         }
@@ -4367,6 +4424,13 @@ impl Panel {
             .map(|d| d.name.clone())
             .unwrap_or_default();
         let known = loaded.learning[i].known.clone();
+        if let Some(member) = self.pokemon.get(i) {
+            super::record_display(pokeailday::analytics::display::Display::MoveLearning(
+                member.id.clone(),
+                first.id,
+                pokeailday::analytics::display::Surface::Party,
+            ));
+        }
         loaded.learn = Some((
             i,
             Learn::new(loaded.learn_art.clone(), name, known, first, false),
@@ -4616,6 +4680,11 @@ impl Panel {
 
     /// `openPartySummary`: the condition page of `slot`, which is the lead when it is slot 0.
     fn show_summary(&mut self, slot: usize) {
+        use pokeailday::analytics::display::{Display, Surface};
+        super::record_display(Display::Panel(Surface::Summary, true));
+        if let Some(member) = self.pokemon.get(slot) {
+            super::record_display(Display::Pokemon(vec![member.id.clone()], Surface::Summary));
+        }
         if let Some(loaded) = &mut self.loaded {
             loaded.shown = Some(slot);
             loaded.party.selected = slot;
@@ -5286,6 +5355,17 @@ unsafe extern "system" fn panel_proc(
             // SAFETY: the worker sent a `Box<settings::Update>` and gave up ownership; taken once borrowed.
             let taken = with_panel(|p| {
                 let update = *unsafe { Box::from_raw(lparam as *mut settings::Update) };
+                // `app_update_shown`: Windows has no build number or in-app install, so the version and no flags.
+                if let settings::Update::Available { version, .. } = &update {
+                    super::record(pokeailday::analytics::Event::new(
+                        "app_update_shown",
+                        vec![
+                            ("targetVersion", version.clone().into()),
+                            ("required", false.into()),
+                            ("canReplace", false.into()),
+                        ],
+                    ));
+                }
                 // The screen may have closed or the panel been rebuilt meanwhile: then the answer is dropped.
                 let language = p.language;
                 if let Some(loaded) = &mut p.loaded

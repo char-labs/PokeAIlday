@@ -151,33 +151,6 @@ fn crop(image: &Image, size: u32) -> Image {
     }
 }
 
-/// A random-enough version 4 UUID for the Trainer ID (not a secret): std's randomly seeded hasher.
-pub(super) fn new_uuid() -> String {
-    use std::hash::{BuildHasher, Hasher};
-    let mut bytes = [0u8; 16];
-    for (i, chunk) in bytes.chunks_mut(8).enumerate() {
-        let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
-        hasher.write_u128(
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_nanos()),
-        );
-        hasher.write_usize(i);
-        chunk.copy_from_slice(&hasher.finish().to_le_bytes());
-    }
-    bytes[6] = (bytes[6] & 0x0F) | 0x40;
-    bytes[8] = (bytes[8] & 0x3F) | 0x80;
-    let hex: String = bytes.iter().map(|b| format!("{b:02X}")).collect();
-    format!(
-        "{}-{}-{}-{}-{}",
-        &hex[0..8],
-        &hex[8..12],
-        &hex[12..16],
-        &hex[16..20],
-        &hex[20..32]
-    )
-}
-
 /// Shows the desktop briefcase and waits for a Trainer Card and a starter. `None` when the app is quit first.
 pub(super) fn choose(language: Language) -> Option<Chosen> {
     let fonts = Fonts::load(&font_folder()?)?;
@@ -740,7 +713,7 @@ impl Flow {
             trainer: Trainer {
                 name,
                 appearance: appearance.to_owned(),
-                id: new_uuid(),
+                id: pokeailday::analytics::new_uuid(),
             },
         }));
         // SAFETY: wakes the loop in `choose`, which is waiting in `GetMessageW`.

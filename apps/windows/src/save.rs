@@ -160,8 +160,15 @@ pub struct GameSave {
     /// `recentLinkBattleIDs`, the last 16.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub recent_link_battle_ids: Vec<String>,
+    /// Product analytics (`analyticsProfile`, `analyticsMilestones`, token growth summaries); game rules never read it.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub analytics: crate::analytics::State,
     pub window_x: i32,
     pub window_y: i32,
+}
+
+fn is_default<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
 }
 
 fn starting_money() -> u32 {
@@ -187,6 +194,7 @@ impl Default for GameSave {
             link_battle_records: Default::default(),
             unconfirmed_link_battles: Vec::new(),
             recent_link_battle_ids: Vec::new(),
+            analytics: Default::default(),
             window_x: i32::MIN,
             window_y: i32::MIN,
         }
@@ -208,9 +216,15 @@ impl SaveStore {
 
     /// The main save, or the backup when the main one is missing or damaged. `None` means a new game.
     pub fn load(&self) -> Option<GameSave> {
+        self.load_reporting().map(|(save, _)| save)
+    }
+
+    /// `load`, and whether the backup stood in for the main save (`startup_result: recoveredFromBackup`).
+    pub fn load_reporting(&self) -> Option<(GameSave, bool)> {
         [&self.main, &self.backup]
             .into_iter()
-            .find_map(|path| decode(&fs::read(path).ok()?))
+            .enumerate()
+            .find_map(|(i, path)| Some((decode(&fs::read(path).ok()?)?, i == 1)))
     }
 
     /// On error nothing is replaced, so the caller keeps its previous state.
@@ -398,8 +412,9 @@ mod tests {
         let (s, dir) = store("damaged");
         s.store(&game(1)).unwrap();
         s.store(&game(2)).unwrap();
+        assert_eq!(s.load_reporting(), Some((game(2), false)));
         fs::write(dir.join("game.json"), b"{broken").unwrap();
-        assert_eq!(s.load(), Some(game(1)));
+        assert_eq!(s.load_reporting(), Some((game(1), true)));
         s.store(&game(3)).unwrap();
         assert_eq!(
             decode(&fs::read(dir.join("game.backup.json")).unwrap()),

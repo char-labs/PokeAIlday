@@ -1,5 +1,6 @@
-//! The update check's one request (docs/specs/2026-12-13-windows-settings.md): WinHTTP on a worker, a plain GET of
-//! the release feed with no cookies, user or device data, at most `update::MAX_BYTES`, 10 s at each step.
+//! WinHTTP on a worker, 10 s at each step, no cookies. The update check (docs/specs/2026-12-13-windows-settings.md)
+//! is a plain GET of the release feed with no user or device data, at most `update::MAX_BYTES`; analytics
+//! (docs/specs/2026-12-14-windows-analytics.md) POSTs its JSON batches.
 
 use super::wide;
 use windows_sys::Win32::Networking::WinHttp::*;
@@ -18,7 +19,24 @@ impl Drop for Handle {
 
 /// The body of `https://{host}{path}` when it answers 200; None on any failure.
 pub fn get(host: &str, path: &str) -> Option<Vec<u8>> {
-    let (agent, host, verb, path) = (wide("PokeAIlday"), wide(host), wide("GET"), wide(path));
+    request("GET", host, INTERNET_DEFAULT_HTTPS_PORT, true, path, None)
+}
+
+/// POSTs a JSON `body` to `{host}:{port}{path}`; the reply body when it answers 200.
+pub fn post_json(host: &str, port: u16, secure: bool, path: &str, body: &[u8]) -> Option<Vec<u8>> {
+    request("POST", host, port, secure, path, Some(body))
+}
+
+fn request(
+    verb: &str,
+    host: &str,
+    port: u16,
+    secure: bool,
+    path: &str,
+    body: Option<&[u8]>,
+) -> Option<Vec<u8>> {
+    let (agent, host, verb, path) = (wide("PokeAIlday"), wide(host), wide(verb), wide(path));
+    let headers = wide("Content-Type: application/json\r\n");
     // SAFETY: WinHTTP calls on our own strings and handles; each handle closes when its guard drops.
     unsafe {
         let session = Handle(WinHttpOpen(
@@ -45,12 +63,7 @@ pub fn get(host: &str, path: &str) -> Option<Vec<u8>> {
             session
         };
         WinHttpSetTimeouts(session.0, 10_000, 10_000, 10_000, 10_000);
-        let connection = Handle(WinHttpConnect(
-            session.0,
-            host.as_ptr(),
-            INTERNET_DEFAULT_HTTPS_PORT,
-            0,
-        ));
+        let connection = Handle(WinHttpConnect(session.0, host.as_ptr(), port, 0));
         if connection.0.is_null() {
             return None;
         }
@@ -61,10 +74,17 @@ pub fn get(host: &str, path: &str) -> Option<Vec<u8>> {
             std::ptr::null(),
             std::ptr::null(),
             std::ptr::null(),
-            WINHTTP_FLAG_SECURE,
+            if secure { WINHTTP_FLAG_SECURE } else { 0 },
         ));
+        let (header, header_len) = match body {
+            Some(_) => (headers.as_ptr(), u32::MAX),
+            None => (std::ptr::null(), 0),
+        };
+        let (data, len) = body.map_or((std::ptr::null(), 0), |b| {
+            (b.as_ptr().cast(), b.len() as u32)
+        });
         if request.0.is_null()
-            || WinHttpSendRequest(request.0, std::ptr::null(), 0, std::ptr::null(), 0, 0, 0) == 0
+            || WinHttpSendRequest(request.0, header, header_len, data, len, len, 0) == 0
             || WinHttpReceiveResponse(request.0, std::ptr::null_mut()) == 0
         {
             return None;

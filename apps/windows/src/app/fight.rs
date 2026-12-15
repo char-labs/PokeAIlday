@@ -73,6 +73,8 @@ pub struct View {
     /// The gym battle ended: the gym, its leader and whether the player won, shown with the ending line.
     pub result: Option<(usize, String, bool)>,
     result_shown: bool,
+    /// The party member whose level-up page just went up (`.pokemon([recipient], surface: .battle)`).
+    pub grown: Option<String>,
     language: Language,
     /// `BattleEntranceTimeline` before the first command.
     pub entrance: Option<Entrance>,
@@ -148,6 +150,7 @@ impl View {
             cut_in: None,
             result: None,
             result_shown: false,
+            grown: None,
             language,
             entrance: None,
             reduced: false,
@@ -418,6 +421,7 @@ impl View {
         Page {
             learning: None,
             level_up: None,
+            level_up_of: None,
             defeat: false,
             motion: None,
             stage: None,
@@ -453,6 +457,7 @@ impl View {
                 message,
                 learning: None,
                 level_up: None,
+                level_up_of: None,
                 motion: None,
                 stage: None,
                 experience: None,
@@ -477,6 +482,9 @@ impl View {
             self.player = page.player.clone();
             self.opponent = page.opponent.clone();
             let offer = page.learning.clone();
+            if page.level_up_of.is_some() {
+                self.grown = page.level_up_of.clone();
+            }
             self.page = Some(page);
             self.started = std::time::Instant::now();
             return offer.map(|(id, m)| Action::Offer(id, m));
@@ -496,6 +504,7 @@ impl View {
                 self.page = (!line.is_empty() || self.result_shown).then(|| Page {
                     learning: None,
                     level_up: None,
+                    level_up_of: None,
                     defeat: false,
                     motion: None,
                     stage: None,
@@ -514,6 +523,7 @@ impl View {
                 self.page = Some(Page {
                     learning: None,
                     level_up: None,
+                    level_up_of: None,
                     defeat: false,
                     motion: None,
                     stage: None,
@@ -1480,6 +1490,7 @@ mod tests {
         let page = |m: &str, learning: Option<(String, u16)>| Page {
             learning,
             level_up: None,
+            level_up_of: None,
             defeat: false,
             motion: None,
             stage: None,
@@ -1507,6 +1518,7 @@ mod tests {
         let page = |m: &str| Page {
             learning: None,
             level_up: None,
+            level_up_of: None,
             defeat: false,
             motion: None,
             stage: None,
@@ -1562,6 +1574,7 @@ mod tests {
         let page = Page {
             learning: None,
             level_up: None,
+            level_up_of: None,
             defeat: false,
             motion: Some(motion),
             stage: None,

@@ -2,6 +2,7 @@
 //! The UI thread sleeps in `GetMessageW`; at rest it has no timer at all. See the efficiency rules in
 //! docs/specs/2026-12-06-windows-app.md.
 
+mod analytics;
 mod evolve;
 mod fight;
 mod link_battle;
@@ -153,6 +154,13 @@ struct App {
     saver: saver::Saver,
     game: GameSave,
     dirty: bool,
+    analytics: analytics::Analytics,
+    /// The save as the last change left it, for the next change's events (`AnalyticsTransition`).
+    seen: pokeailday::analytics::transition::Snapshot,
+    /// `AnalyticsDisplayTracker`.
+    display: pokeailday::analytics::display::Tracker,
+    /// The lead's species and Dex number, so token growth does not load the catalog for every credit.
+    lead_dex: Option<(String, u32)>,
     picture: Option<Bitmap>,
     /// Points per art pixel of `picture` before the pet's scale (`pet_layout::design`).
     design: f64,
@@ -246,9 +254,19 @@ pub fn run() {
         return;
     };
     let store = SaveStore::new(&app_data.join("PokeAIlday").join("local-v1"));
-    let mut game = store.load().unwrap_or_default();
+    let loaded = store.load_reporting();
+    let from_backup = loaded.as_ref().is_some_and(|(_, backup)| *backup);
+    let mut game = loaded.map(|(game, _)| game).unwrap_or_default();
     text.korean = game.display.language.korean(system_korean);
-    let mut dirty = false;
+    let analytics =
+        analytics::Analytics::start(std::env::var_os("LOCALAPPDATA").map(PathBuf::from));
+    // `assignAnalyticsProfileIfNeeded`: before the starter, so a first launch is a new adventure.
+    let mut dirty = game.analytics.assign_profile(
+        game.pet.is_some(),
+        game.party.first().map(|m| m.id.as_str()),
+    );
+    let fresh = game.pet.is_none();
+    let before_starter = pokeailday::analytics::transition::Snapshot::of(&game);
     if game.pet.is_none() {
         let Some((species, trainer)) = choose_starter(&text) else {
             return;
@@ -275,11 +293,43 @@ pub fn run() {
                 &catalog,
                 &species,
                 pet.level,
-                starter::new_uuid(),
+                pokeailday::analytics::new_uuid(),
                 seed,
             ));
             dirty = true;
         }
+    }
+    if let Some(profile) = &game.analytics.profile {
+        analytics.identify(profile);
+    }
+    let result = if from_backup {
+        "recoveredFromBackup"
+    } else {
+        "ok"
+    };
+    let mut launch = vec![pokeailday::analytics::Event::new(
+        "startup_result",
+        vec![("result", result.into())],
+    )];
+    let now = unix_now();
+    if fresh {
+        launch.extend(pokeailday::analytics::transition::events(
+            &before_starter,
+            &mut game,
+            Default::default(),
+            now,
+        ));
+    }
+    let badges = game.encounter.badges.clamp(0, 8) as u32;
+    launch.extend(pokeailday::analytics::transition::badge_events(
+        &mut game.analytics,
+        badges,
+        None,
+    ));
+    launch.extend(game.analytics.take_completed_growth(now));
+    dirty |= launch.len() > 1;
+    for event in launch {
+        analytics.record(event);
     }
     let nickname = game.party.first().and_then(|p| p.nickname.clone());
     let shiny = game.party.first().is_some_and(|p| p.shiny);
@@ -328,9 +378,13 @@ pub fn run() {
             rematch_toasts: None,
             trade: trade::Runtime::default(),
             link_battle: link_battle::Runtime::default(),
-            saver: saver::Saver::start(store),
+            saver: saver::Saver::start(store, analytics.clone()),
+            seen: pokeailday::analytics::transition::Snapshot::of(&game),
+            display: pokeailday::analytics::display::Tracker::new(&game),
             game,
             dirty,
+            analytics,
+            lead_dex: None,
             picture,
             design,
             balloon_icon: std::ptr::null_mut(),
@@ -1064,7 +1118,64 @@ impl App {
         }
     }
 
+    /// `recordTokenGrowth` for the lead: the tokens and the XP they actually gave, and an evolution they unlocked.
+    fn record_token_growth(
+        &mut self,
+        tokens: u64,
+        species: &str,
+        level: u32,
+        experience: u32,
+        pending: Option<String>,
+    ) {
+        if self.lead_dex.as_ref().is_none_or(|(s, _)| s != species) {
+            let catalog = Catalog::load();
+            self.lead_dex = catalog
+                .species(species)
+                .map(|s| (species.to_owned(), s.dex));
+        }
+        let (Some((_, dex)), Some(member), Some(pet)) =
+            (&self.lead_dex, self.game.party.first(), &self.game.pet)
+        else {
+            return;
+        };
+        let xp = pet.experience.saturating_sub(experience);
+        let unlocked = match &member.pending_evolution {
+            Some(target) if xp > 0 && pending.as_ref() != Some(target) => {
+                Catalog::load().species(target).map(|s| s.dex)
+            }
+            _ => None,
+        };
+        let credit = pokeailday::analytics::token_growth::Credit {
+            pokemon: &member.id.clone(),
+            species: *dex,
+            level,
+            tokens,
+            xp,
+            unlocked,
+        };
+        self.game.analytics.record_token_growth(&credit, unix_now());
+        self.mark_dirty();
+    }
+
+    /// A change of the save by tokens, desktop activity or a screen that is not a macOS game command.
     fn mark_dirty(&mut self) {
+        self.mark_changed(Default::default());
+    }
+
+    /// Records the change's analytics events (`AnalyticsTransition`, closed token growth summaries), then saves.
+    fn mark_changed(&mut self, cause: pokeailday::analytics::transition::Cause) {
+        let now = unix_now();
+        let mut events =
+            pokeailday::analytics::transition::events(&self.seen, &mut self.game, cause, now);
+        events.extend(self.game.analytics.take_completed_growth(now));
+        self.seen = pokeailday::analytics::transition::Snapshot::of(&self.game);
+        if let Some(resolved) = events.iter().find(|e| e.name == "battle_resolved") {
+            self.display
+                .expect_battle_result(resolved.properties.clone());
+        }
+        for event in events {
+            self.analytics.record(event);
+        }
         if !self.dirty {
             self.dirty = true;
             // SAFETY: one-shot timer on our own window.
@@ -1126,6 +1237,16 @@ impl App {
     }
 
     fn earn(&mut self, tokens: u64) {
+        let credited = self
+            .game
+            .pet
+            .as_ref()
+            .map(|p| (p.species.clone(), p.level, p.experience));
+        let pending = self
+            .game
+            .party
+            .first()
+            .and_then(|m| m.pending_evolution.clone());
         let mut grew_to = None;
         if let Some(pet) = &mut self.game.pet {
             let before = (pet.level, pet.experience, pet.remaining_tokens);
@@ -1143,6 +1264,9 @@ impl App {
             if before != (pet.level, pet.experience, pet.remaining_tokens) {
                 self.mark_dirty();
             }
+        }
+        if let Some((species, level, experience)) = credited {
+            self.record_token_growth(tokens, &species, level, experience, pending);
         }
         if let Some(level) = grew_to {
             self.tray(NIM_MODIFY);
@@ -1784,7 +1908,7 @@ fn use_item(
                 .clamp(1, stats[0]);
         }
         let result = (line, pokemon.clone(), game.inventory.clone());
-        app.mark_dirty();
+        app.mark_changed(by("useItem"));
         Some(result)
     })
 }
@@ -1843,7 +1967,12 @@ fn pc_apply(
             match pokeailday::adventure::pc_apply(&mut app.game, op, now, language) {
                 Err(line) => Err(line),
                 Ok(lead_changed) => {
-                    app.mark_dirty();
+                    let release = matches!(op, pokeailday::ui::pc::Op::Release(_));
+                    app.mark_changed(if release {
+                        by("release")
+                    } else {
+                        Default::default()
+                    });
                     if lead_changed {
                         app.reload_pet();
                         app.draw();
@@ -1910,8 +2039,28 @@ fn change_setting(action: &pokeailday::ui::settings::Action) -> Option<Language>
                 d.notifications_off = !on;
                 app.schedule_rematches();
             }
-            Action::Theme(classic) => d.classic_waiting = classic,
-            Action::Lounge(on) => d.lounge_off = !on,
+            Action::Theme(classic) => {
+                if d.classic_waiting != classic {
+                    let name = |classic| if classic { "classic" } else { "field" };
+                    app.analytics.record(pokeailday::analytics::Event::new(
+                        "encounter_theme_selected",
+                        vec![
+                            ("theme", name(classic).into()),
+                            ("previousTheme", name(d.classic_waiting).into()),
+                        ],
+                    ));
+                }
+                d.classic_waiting = classic;
+            }
+            Action::Lounge(on) => {
+                if d.lounge_off == on {
+                    app.analytics.record(pokeailday::analytics::Event::new(
+                        "lounge_setting_changed",
+                        vec![("enabled", on.into())],
+                    ));
+                }
+                d.lounge_off = !on;
+            }
             Action::Language(choice) => {
                 d.language = choice;
                 let korean = choice.korean(app.text.system_korean);
@@ -1926,6 +2075,29 @@ fn change_setting(action: &pokeailday::ui::settings::Action) -> Option<Language>
         app.mark_dirty();
         Some(app.language())
     })
+}
+
+/// `recordDisplay`: what a screen showed, as events; a consumed first-display marker is saved with the game.
+fn record_display(display: pokeailday::analytics::display::Display) {
+    with_app(|app| {
+        let events = app.display.resolve(display, &mut app.game);
+        if events.is_empty() {
+            return Some(());
+        }
+        app.mark_dirty();
+        for event in events {
+            app.analytics.record(event);
+        }
+        Some(())
+    });
+}
+
+/// Hands one analytics event from a screen to the sending thread.
+fn record(event: pokeailday::analytics::Event) {
+    with_app(|app| {
+        app.analytics.record(event);
+        Some(())
+    });
 }
 
 fn inventory() -> pokeailday::items::Inventory {
@@ -1969,7 +2141,7 @@ fn center_heal() -> Option<(pokeailday::adventure::CenterHeal, Vec<PartyPokemon>
     with_app(|app| {
         let outcome = pokeailday::adventure::heal_at_center(&mut app.game, unix_now());
         if outcome == pokeailday::adventure::CenterHeal::Healed {
-            app.mark_dirty();
+            app.mark_changed(by("rest"));
         }
         Some((outcome, app.game.party.clone()))
     })
@@ -2045,7 +2217,12 @@ fn buy(
             }
         };
         let line = if bought {
-            app.mark_dirty();
+            // BP prizes are no game command on macOS; the shop is `purchase`.
+            app.mark_changed(if counter.is_none() {
+                by("purchase")
+            } else {
+                Default::default()
+            });
             if counter.is_some() {
                 pokeailday::shop::exchanged_line(item, quantity, language)
             } else {
@@ -2087,8 +2264,37 @@ fn battle_command(
         let seed = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(1, |d| d.as_nanos() as u64);
+        use pokeailday::adventure::Command;
+        let name = match command {
+            Command::Start => "startBattle",
+            Command::Fight(_) => "strike",
+            Command::Run => "runAway",
+            Command::Capture(_) => "capture",
+            Command::Switch(_) => "switchGym",
+            Command::StartGym(_) => "startGym",
+            Command::RematchGym(..) => "rematchGym",
+            Command::Forfeit => "forfeitGym",
+            Command::UseItem { .. } => "useItem",
+        };
+        // The domain refuses a battle command by leaving the game as it was (`battle_blocked: rejected`).
+        let before = app
+            .game
+            .encounter
+            .battle
+            .is_some()
+            .then(|| app.game.clone());
         let outcome = pokeailday::adventure::command(&mut app.game, language, now, seed, command);
-        app.mark_dirty();
+        if before.as_ref() == Some(&app.game) {
+            app.analytics.record(pokeailday::analytics::Event::new(
+                "battle_blocked",
+                vec![("reason", "rejected".into()), ("command", name.into())],
+            ));
+        }
+        let lost = outcome.pages.iter().any(|p| p.stage.is_some());
+        app.mark_changed(pokeailday::analytics::transition::Cause {
+            command: Some(name),
+            lost,
+        });
         app.draw();
         Some(outcome)
     })
@@ -2274,7 +2480,7 @@ fn choose_move(index: usize, learned: pokeailday::pokemon::MoveSlot, slot: i32) 
     with_app(|app| {
         let changed = app.game.party.get_mut(index)?.choose_move(learned, slot);
         if changed {
-            app.mark_dirty();
+            app.mark_changed(by("learnMove"));
         }
         Some(changed)
     })
@@ -2334,7 +2540,12 @@ fn swap_party(a: usize, b: usize) -> bool {
         if !pokeailday::adventure::swap_party(&mut app.game, a, b) {
             return Some(false);
         }
-        app.mark_dirty();
+        // A new lead is `chooseActive`; other moves in the party are no game command on macOS.
+        app.mark_changed(if a == 0 || b == 0 {
+            by("chooseActive")
+        } else {
+            Default::default()
+        });
         if a == 0 || b == 0 {
             app.reload_pet();
         }
@@ -2360,7 +2571,11 @@ fn party_nickname(index: usize) -> Option<Option<String>> {
 fn settle_evolution(index: usize, accept: bool) -> Option<pokeailday::pokemon::PartyPokemon> {
     with_app(|app| {
         let changed = pokeailday::adventure::settle_evolution(&mut app.game, index, accept)?;
-        app.mark_dirty();
+        app.mark_changed(by(if accept {
+            "acceptEvolution"
+        } else {
+            "cancelEvolution"
+        }));
         if index == 0 && changed.0 != changed.1 {
             app.reload_pet();
         }
@@ -2769,6 +2984,14 @@ fn handle(app: &mut App, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option
             Some(0)
         }
         _ => None,
+    }
+}
+
+/// The analytics cause of a macOS game command (`GameCommand.name`).
+fn by(command: &'static str) -> pokeailday::analytics::transition::Cause<'static> {
+    pokeailday::analytics::transition::Cause {
+        command: Some(command),
+        lost: false,
     }
 }
 

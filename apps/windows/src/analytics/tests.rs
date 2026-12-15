@@ -1,0 +1,426 @@
+use super::token_growth::Credit;
+use super::transition::{Cause, Snapshot, desktop_contribution, events};
+use super::*;
+use crate::adventure::{Command, command, create_encounter};
+use crate::battle::data::Data;
+use crate::battle::game::ENCOUNTER_CREDITS;
+use crate::growth::Pet;
+use crate::pokemon::PartyPokemon;
+use crate::save::GameSave;
+
+fn context() -> Context {
+    Context {
+        token: "t".into(),
+        device_id: "D".into(),
+        distinct_id: None,
+        environment: "production",
+        qa: false,
+        os_version: "10.0.22631".into(),
+        app_version: "0.1.0".into(),
+        profile_origin: Some("newAdventure".into()),
+    }
+}
+
+fn names(events: &[Event]) -> Vec<&str> {
+    events.iter().map(|e| e.name).collect()
+}
+
+const LEAD: &str = "00000000-0000-0000-0000-0000000000FF";
+
+fn charmander() -> GameSave {
+    let data = Data::load();
+    let lead = PartyPokemon::new(&data.catalog, "Charmander", 5, LEAD.into(), 8).unwrap();
+    let mut save = GameSave {
+        pet: Some(Pet::starter("Charmander")),
+        party: vec![lead],
+        ..GameSave::default()
+    };
+    save.analytics.starter = Some(LEAD.into());
+    save
+}
+
+#[test]
+fn a_payload_says_windows_and_sends_korean_values() {
+    let event = Event::new(
+        "battle_resolved",
+        vec![("outcome", "won".into()), ("levelsGained", 2i64.into())],
+    );
+    let body = context().track(&event, false);
+    let p = &body["properties"];
+    assert_eq!(body["event"], "battle_resolved");
+    assert_eq!(p["$os"], "Windows");
+    assert_eq!(p["mp_lib"], "pokeailday-windows");
+    assert_eq!(p["outcome"], "승리");
+    assert_eq!(p["levelsGained"], 2);
+    assert_eq!(p["environment"], "운영");
+    assert_eq!(p["traffic_type"], "production");
+    assert_eq!(p["profileOrigin"], "새 모험");
+    assert_eq!(p["eventSchemaVersion"], EVENT_SCHEMA_VERSION);
+    assert_eq!(p["$insert_id"], event.id.as_str());
+    assert_eq!(p["time"], event.time_ms);
+    assert_eq!(p["distinct_id"], "$device:D");
+    assert!(p.get("clockAnomaly").is_none());
+    let mut identified = context();
+    identified.distinct_id = Some("P".into());
+    identified.qa = true;
+    let p = identified.track(&event, true)["properties"].clone();
+    assert_eq!(p["distinct_id"], "P");
+    assert_eq!(p["traffic_type"], "qa");
+    assert_eq!(p["clockAnomaly"], true);
+}
+
+#[test]
+fn values_follow_the_macos_labels() {
+    assert_eq!(korean("result", "writeFailed"), "쓰기 실패");
+    assert_eq!(korean("result", "recoveredFromBackup"), "백업에서 복구");
+    assert_eq!(korean("reason", "rejected"), "명령 거부");
+    assert_eq!(korean("command", "writeFailed"), "writeFailed");
+    assert_eq!(korean("badge", "earth"), "8 그린배지(비주기)");
+    assert_eq!(korean("speciesId", "4"), "4");
+}
+
+#[test]
+fn the_queue_is_bounded_drops_old_events_and_batches_one_endpoint() {
+    let mut q = Queue::default();
+    let item = |endpoint, time_ms| Queued {
+        endpoint,
+        time_ms,
+        body: json!({}),
+    };
+    for i in 0..MAX_QUEUED + 5 {
+        q.push(item(Endpoint::Track, i as i64));
+    }
+    assert_eq!(q.items.len(), MAX_QUEUED);
+    assert_eq!(q.items[0].time_ms, 5);
+    assert!(q.prune(MAX_AGE_MS + 10));
+    assert_eq!(q.items[0].time_ms, 11);
+    let mut q = Queue::default();
+    q.push(item(Endpoint::Engage, 0));
+    q.push(item(Endpoint::Track, 0));
+    let (endpoint, body, count) = q.batch().unwrap();
+    assert_eq!((endpoint, count), (Endpoint::Engage, 1));
+    assert_eq!(body.as_array().unwrap().len(), 1);
+    q.delivered(count);
+    assert_eq!(q.batch().unwrap().0, Endpoint::Track);
+    let text = serde_json::to_string(&q).unwrap();
+    assert_eq!(serde_json::from_str::<Queue>(&text).unwrap(), q);
+}
+
+#[test]
+fn a_clock_set_back_more_than_five_minutes_is_flagged() {
+    let mut last = None;
+    assert!(!clock_anomaly(&mut last, 1_000_000));
+    assert!(!clock_anomaly(&mut last, 1_000_000 - 299_000));
+    assert!(clock_anomaly(&mut last, 1_000_000 - 301_000));
+    assert_eq!(last, Some(1_000_000));
+}
+
+#[test]
+fn launches_report_the_first_open_and_a_newer_version_once() {
+    let mut device = Device::default();
+    assert_eq!(
+        names(&launch_events(&mut device, "0.1.0")),
+        ["$ae_first_open"]
+    );
+    assert!(launch_events(&mut device, "0.1.0").is_empty());
+    let updated = launch_events(&mut device, "0.2.0");
+    assert_eq!(names(&updated), ["$ae_updated", "app_update_completed"]);
+    assert_eq!(
+        updated[1].property("fromVersion"),
+        Some(&Value::from("0.1.0"))
+    );
+    assert!(launch_events(&mut device, "0.1.5").is_empty());
+}
+
+#[test]
+fn milestones_are_kept_once_and_bounded() {
+    let mut state = State::default();
+    assert!(state.assign_profile(false, None));
+    assert!(!state.assign_profile(false, None));
+    assert_eq!(state.profile.as_ref().unwrap().origin, "newAdventure");
+    assert!(state.milestone_id(FIRST_UI_KEY).is_some());
+    let id = state.register("level:a:6", None).unwrap();
+    assert_eq!(state.register("level:a:6", None), None);
+    assert_eq!(state.consume("level:a:6"), Some(id));
+    assert_eq!(state.consume("level:a:6"), None);
+    for i in 0..MAX_MILESTONES + 3 {
+        state.register(&format!("k{i}"), None);
+    }
+    assert_eq!(state.milestones.len(), MAX_MILESTONES);
+    let mut old = State::default();
+    old.assign_profile(true, Some("lead"));
+    assert_eq!(old.profile.unwrap().origin, "existingSave");
+    assert_eq!(old.starter.as_deref(), Some("lead"));
+}
+
+#[test]
+fn a_save_without_analytics_still_reads_and_writes_none() {
+    let save = GameSave::default();
+    let text = serde_json::to_string(&save).unwrap();
+    assert!(!text.contains("analytics"));
+    let back: GameSave = serde_json::from_str(&text).unwrap();
+    assert_eq!(back, save);
+}
+
+#[test]
+fn the_starter_and_token_levels_make_growth_events() {
+    let empty = GameSave::default();
+    let mut save = charmander();
+    save.analytics.starter = None;
+    let picked = events(&Snapshot::of(&empty), &mut save, Cause::default(), 0);
+    assert_eq!(names(&picked), ["starter_selected"]);
+    assert_eq!(picked[0].property("speciesId"), Some(&Value::Int(4)));
+    assert_eq!(save.analytics.starter.as_deref(), Some(LEAD));
+
+    let before = Snapshot::of(&save);
+    let pet = save.pet.as_mut().unwrap();
+    pet.level = 7;
+    pet.experience = 700;
+    let grown = events(&before, &mut save, Cause::default(), 0);
+    assert_eq!(
+        names(&grown),
+        [
+            "growth_applied",
+            "milestone_created",
+            "milestone_created",
+            "starter_level_up"
+        ]
+    );
+    assert_eq!(grown[0].property("source"), Some(&Value::from("activity")));
+    assert_eq!(grown[0].property("levelsGained"), Some(&Value::Int(2)));
+    assert_eq!(
+        grown[3].property("growthSource"),
+        Some(&Value::from("token"))
+    );
+    assert!(
+        save.analytics
+            .milestone_id(&format!("level:{LEAD}:7"))
+            .is_some()
+    );
+}
+
+#[test]
+fn an_encounter_battle_and_capture_are_linked() {
+    let mut save = charmander();
+    save.encounter.xp = ENCOUNTER_CREDITS;
+    save.encounter.desktop_units = Some(0);
+    let ko = crate::l10n::Language::Korean;
+    let before = Snapshot::of(&save);
+    assert!(create_encounter(&mut save, ko, 1_000, 7));
+    let made = events(&before, &mut save, Cause::default(), 1_000);
+    assert_eq!(names(&made)[0], "encounter_available");
+    let encounter = made[0].property("encounterId").cloned().unwrap();
+    assert_eq!(
+        made[0].property("desktopContribution"),
+        Some(&Value::from("token_only"))
+    );
+
+    let before = Snapshot::of(&save);
+    command(&mut save, ko, 1_001, 3, &Command::Start);
+    let started = events(
+        &before,
+        &mut save,
+        Cause {
+            command: Some("startBattle"),
+            lost: false,
+        },
+        1_001,
+    );
+    assert_eq!(names(&started), ["battle_started", "meaningful_action"]);
+    assert_eq!(started[0].property("encounterId"), Some(&encounter));
+    assert_eq!(
+        started[0].property("battleKind"),
+        Some(&Value::from("wild"))
+    );
+    let key = format!(
+        "encounter:{}",
+        match &encounter {
+            Value::Str(s) => s.as_str(),
+            _ => "",
+        }
+    );
+    assert!(
+        save.analytics.milestone_id(&key).is_none(),
+        "a passed encounter drops its marker"
+    );
+
+    let before = Snapshot::of(&save);
+    command(&mut save, ko, 1_002, 4, &Command::Run);
+    let ran = events(
+        &before,
+        &mut save,
+        Cause {
+            command: Some("runAway"),
+            lost: false,
+        },
+        1_002,
+    );
+    if save.encounter.battle.is_none() {
+        assert_eq!(names(&ran)[0], "battle_resolved");
+        assert_eq!(ran[0].property("outcome"), Some(&Value::from("fled")));
+    }
+}
+
+#[test]
+fn badges_are_reported_once_with_backfill_at_launch() {
+    let mut state = State::default();
+    let launch = transition::badge_events(&mut state, 2, None);
+    assert_eq!(names(&launch), ["gym_badge_earned", "gym_badge_earned"]);
+    assert_eq!(launch[0].property("backfilled"), Some(&Value::Bool(true)));
+    let won = transition::badge_events(&mut state, 3, Some(2));
+    assert_eq!(won.len(), 1);
+    assert_eq!(won[0].property("badge"), Some(&Value::from("thunder")));
+    assert_eq!(won[0].property("backfilled"), Some(&Value::Bool(false)));
+    assert!(transition::badge_events(&mut state, 3, Some(3)).is_empty());
+}
+
+#[test]
+fn desktop_share_buckets_match_macos() {
+    assert_eq!(desktop_contribution((100, Some(0))), "token_only");
+    assert_eq!(desktop_contribution((100, Some(100))), "desktop_only");
+    assert_eq!(desktop_contribution((100, Some(24))), "mostly_token");
+    assert_eq!(desktop_contribution((100, Some(76))), "mostly_desktop");
+    assert_eq!(desktop_contribution((100, Some(50))), "mixed");
+    assert_eq!(desktop_contribution((100, None)), "unknown");
+    let mut e = crate::adventure::Encounter::default();
+    e.credit_tokens(100);
+    e.credit_desktop(10);
+    assert!(
+        e.desktop_units
+            .is_some_and(|d| d > 0 && d < e.gauge_units())
+    );
+}
+
+#[test]
+fn token_growth_closes_by_kst_day_and_by_window() {
+    let mut state = State::default();
+    // 2026-12-14 23:00 KST.
+    let night = 1_797_256_800;
+    let credit = |tokens| Credit {
+        pokemon: "a",
+        species: 4,
+        level: 5,
+        tokens,
+        xp: 3,
+        unlocked: None,
+    };
+    state.record_token_growth(&credit(30_000), night);
+    state.record_token_growth(&credit(15_000), night + 600);
+    assert!(state.take_completed_growth(night + 1_000).is_empty());
+    let closed = state.take_completed_growth(night + 3_700);
+    assert_eq!(
+        names(&closed),
+        ["token_growth_daily", "token_growth_window"]
+    );
+    assert_eq!(
+        closed[0].property("growthDay"),
+        Some(&Value::from("2026-12-14"))
+    );
+    assert_eq!(
+        closed[0].property("tokenUsageBucket"),
+        Some(&Value::from("40000_to_99999"))
+    );
+    assert_eq!(closed[0].property("xpGained"), Some(&Value::Int(6)));
+    assert_eq!(closed[0].time_ms, (night + 3_600 - 1) * 1000);
+    assert_eq!(
+        closed[1].property("durationBucket"),
+        Some(&Value::from("5m_to_15m"))
+    );
+    assert!(state.take_completed_growth(night + 3_800).is_empty());
+}
+
+#[test]
+fn an_unlocked_evolution_links_to_its_window_when_accepted() {
+    let mut state = State::default();
+    state.record_token_growth(
+        &Credit {
+            pokemon: "a",
+            species: 4,
+            level: 15,
+            tokens: 50_000,
+            xp: 80,
+            unlocked: Some(5),
+        },
+        1_000,
+    );
+    let done = state.finish_growth_evolution("a", 4, 5, 1_200);
+    assert_eq!(
+        names(&done),
+        ["token_growth_window", "token_growth_evolution"]
+    );
+    assert_eq!(
+        done[0].property("unlockedEvolution"),
+        Some(&Value::Bool(true))
+    );
+    assert_eq!(
+        done[1].property("growthWindowId"),
+        done[0].property("growthWindowId")
+    );
+    assert!(state.finish_growth_evolution("a", 4, 5, 1_300).is_empty());
+}
+
+#[test]
+fn first_displays_count_once_and_growth_only_when_it_moved() {
+    use super::display::{Display, Surface, Tracker};
+    let mut save = charmander();
+    save.analytics.assign_profile(false, None);
+    let mut tracker = Tracker::new(&save);
+    let opened = tracker.resolve(Display::Panel(Surface::Status, true), &mut save);
+    assert_eq!(names(&opened), ["app_first_ui_opened", "meaningful_action"]);
+    let again = tracker.resolve(Display::Panel(Surface::Bag, true), &mut save);
+    assert!(
+        again.is_empty(),
+        "the first UI counts once, the bag is no panel action"
+    );
+
+    let before = Snapshot::of(&save);
+    save.pet.as_mut().unwrap().level = 6;
+    save.pet.as_mut().unwrap().experience = 600;
+    events(&before, &mut save, Cause::default(), 0);
+    let party = Display::Pokemon(vec![LEAD.into()], Surface::Party);
+    let shown = tracker.resolve(party.clone(), &mut save);
+    assert_eq!(names(&shown), ["growth_feedback_shown", "milestone_shown"]);
+    assert_eq!(shown[1].property("surface"), Some(&Value::from("party")));
+    assert!(tracker.resolve(party, &mut save).is_empty());
+
+    tracker.expect_battle_result(vec![("outcome", "won".into())]);
+    assert_eq!(
+        names(&tracker.resolve(Display::BattleResult, &mut save)),
+        ["battle_result_shown"]
+    );
+    assert!(tracker.resolve(Display::BattleResult, &mut save).is_empty());
+}
+
+#[test]
+fn a_level_up_page_names_the_member_it_is_about() {
+    let ko = crate::l10n::Language::Korean;
+    // The first wild Pokémon (by encounter seed) the lead beats; one point short of level 6, the win levels it up.
+    let level_ups = (1..40u64).find_map(|seed| {
+        let mut save = charmander();
+        save.pet.as_mut().unwrap().experience = 599;
+        save.encounter.xp = ENCOUNTER_CREDITS;
+        create_encounter(&mut save, ko, 1_000, seed);
+        command(&mut save, ko, 1_001, 3, &Command::Start);
+        let mut pages = Vec::new();
+        for turn in 0..30 {
+            if save.encounter.battle.is_none() {
+                break;
+            }
+            let outcome = command(
+                &mut save,
+                ko,
+                1_002 + turn,
+                seed + turn as u64,
+                &Command::Fight(0),
+            );
+            pages.extend(outcome.pages.into_iter().filter(|p| p.level_up.is_some()));
+        }
+        (!pages.is_empty()).then_some(pages)
+    });
+    let level_ups = level_ups.expect("some wild Pokémon is beaten");
+    assert!(
+        level_ups
+            .iter()
+            .all(|p| p.level_up_of.as_deref() == Some(LEAD))
+    );
+}

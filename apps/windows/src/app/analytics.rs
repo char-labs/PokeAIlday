@@ -1,0 +1,280 @@
+//! Sends analytics (docs/specs/2026-12-14-windows-analytics.md) on its own thread, like the Mixpanel SDK's queue:
+//! the UI thread only hands events over a channel. The thread keeps the queue in a file, sends batches of 50 over
+//! WinHTTP and backs off 60…600 s while offline; with nothing queued it waits on the channel without a timer.
+
+use pokeailday::analytics::{
+    self, Context, Device, Endpoint, Event, Profile, Queue, Queued, checks_clock, clock_anomaly,
+};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::time::{Duration, Instant};
+
+/// The project token is built in (`POKEAILDAY_MIXPANEL_TOKEN_DEBUG` / `_RELEASE`); without one nothing is sent.
+#[cfg(debug_assertions)]
+const TOKEN: Option<&str> = option_env!("POKEAILDAY_MIXPANEL_TOKEN_DEBUG");
+#[cfg(not(debug_assertions))]
+const TOKEN: Option<&str> = option_env!("POKEAILDAY_MIXPANEL_TOKEN_RELEASE");
+#[cfg(debug_assertions)]
+const ENVIRONMENT: &str = "development";
+#[cfg(not(debug_assertions))]
+const ENVIRONMENT: &str = "production";
+
+/// A burst of events goes out together this long after the first.
+const GATHER: Duration = Duration::from_secs(10);
+const FIRST_RETRY: Duration = Duration::from_secs(60);
+const LAST_RETRY: Duration = Duration::from_secs(600);
+
+enum Message {
+    Identify(Profile),
+    Event(Event),
+}
+
+/// The UI's handle; cheap to clone for other workers (the saver's `save_result`).
+#[derive(Clone, Default)]
+pub struct Analytics {
+    sender: Option<Sender<Message>>,
+}
+
+impl Analytics {
+    /// Starts the thread, or a handle that drops everything when the build has no token.
+    pub fn start(local_app_data: Option<PathBuf>) -> Analytics {
+        let token = TOKEN.map(str::trim).filter(|t| !t.is_empty());
+        let (Some(token), Some(base)) = (token, local_app_data) else {
+            return Analytics::default();
+        };
+        let qa = std::env::var("POKEAILDAY_ANALYTICS_QA").as_deref() == Ok("1");
+        // A QA run keeps its own queue and clock, as the macOS QA instance does.
+        let folder = base
+            .join("PokeAIlday")
+            .join(if qa { "analytics-qa" } else { "analytics" });
+        let context = Context {
+            token: token.to_owned(),
+            device_id: String::new(),
+            distinct_id: qa.then(analytics::new_uuid),
+            environment: ENVIRONMENT,
+            qa,
+            os_version: String::new(),
+            app_version: env!("CARGO_PKG_VERSION").to_owned(),
+            profile_origin: None,
+        };
+        let (sender, receiver) = mpsc::channel();
+        let started = std::thread::Builder::new()
+            .name("analytics".into())
+            .stack_size(256 * 1024)
+            .spawn(move || run(&folder, context, &receiver));
+        Analytics {
+            sender: started.ok().map(|_| sender),
+        }
+    }
+
+    pub fn identify(&self, profile: &Profile) {
+        self.send(Message::Identify(profile.clone()));
+    }
+
+    pub fn record(&self, event: Event) {
+        self.send(Message::Event(event));
+    }
+
+    fn send(&self, message: Message) {
+        if let Some(sender) = &self.sender {
+            let _ = sender.send(message);
+        }
+    }
+}
+
+/// Where requests go: Mixpanel, or in debug builds `POKEAILDAY_MIXPANEL_SERVER_URL` (the local capture server).
+struct Server {
+    host: String,
+    port: u16,
+    secure: bool,
+}
+
+fn server() -> Server {
+    let mixpanel = Server {
+        host: "api.mixpanel.com".into(),
+        port: 443,
+        secure: true,
+    };
+    if !cfg!(debug_assertions) {
+        return mixpanel;
+    }
+    let Ok(url) = std::env::var("POKEAILDAY_MIXPANEL_SERVER_URL") else {
+        return mixpanel;
+    };
+    let (secure, rest) = match url.split_once("://") {
+        Some(("https", rest)) => (true, rest),
+        Some(("http", rest)) => (false, rest),
+        _ => return mixpanel,
+    };
+    let authority = rest.split('/').next().unwrap_or_default();
+    let (host, port) = match authority.rsplit_once(':') {
+        Some((host, port)) => (host, port.parse().ok()),
+        None => (authority, None),
+    };
+    Server {
+        host: host.to_owned(),
+        port: port.unwrap_or(if secure { 443 } else { 80 }),
+        secure,
+    }
+}
+
+fn read<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
+    std::fs::read(path)
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+/// Replaces the file whole, so an exit mid-write leaves the previous one.
+fn write<T: serde::Serialize>(path: &Path, value: &T) {
+    let Ok(bytes) = serde_json::to_vec(value) else {
+        return;
+    };
+    let temp = path.with_extension("tmp");
+    if std::fs::write(&temp, bytes).is_ok() {
+        let _ = std::fs::rename(&temp, path);
+    }
+}
+
+fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
+    super::watch::lower_priority();
+    let _ = std::fs::create_dir_all(folder);
+    let (queue_path, device_path) = (folder.join("queue.json"), folder.join("device.json"));
+    let mut queue: Queue = read(&queue_path);
+    let mut device: Device = read(&device_path);
+    if device.id.is_empty() {
+        device.id = analytics::new_uuid();
+    }
+    context.device_id = device.id.clone();
+    context.os_version = os_version();
+    let server = server();
+    let mut pending = analytics::launch_events(&mut device, &context.app_version);
+    let mut due: Option<Instant> = (!queue.items.is_empty()).then(Instant::now);
+    let mut retry = FIRST_RETRY;
+    loop {
+        let mut messages: Vec<Message> = pending.drain(..).map(Message::Event).collect();
+        let wait = due.map(|d| d.saturating_duration_since(Instant::now()));
+        let first = match wait {
+            // The launch's own events are handled at once.
+            _ if !messages.is_empty() => Err(RecvTimeoutError::Timeout),
+            None => receiver.recv().map_err(|_| RecvTimeoutError::Disconnected),
+            Some(wait) => receiver.recv_timeout(wait),
+        };
+        let closing = match first {
+            Ok(message) => {
+                messages.push(message);
+                false
+            }
+            Err(RecvTimeoutError::Timeout) => false,
+            Err(RecvTimeoutError::Disconnected) => true,
+        };
+        messages.extend(receiver.try_iter());
+        let changed = !messages.is_empty();
+        for message in messages {
+            match message {
+                Message::Identify(profile) => {
+                    context.profile_origin = Some(profile.origin.clone());
+                    if !context.qa {
+                        context.distinct_id = Some(profile.id.clone());
+                        queue.push(Queued {
+                            endpoint: Endpoint::Engage,
+                            time_ms: analytics::now_ms(),
+                            body: context.set_once(&profile.origin),
+                        });
+                    }
+                }
+                Message::Event(event) => {
+                    let anomaly = checks_clock(event.name)
+                        && clock_anomaly(&mut device.last_event_ms, event.time_ms);
+                    queue.push(Queued {
+                        endpoint: Endpoint::Track,
+                        time_ms: event.time_ms,
+                        body: context.track(&event, anomaly),
+                    });
+                }
+            }
+        }
+        let pruned = queue.prune(analytics::now_ms());
+        if changed || pruned {
+            write(&device_path, &device);
+            write(&queue_path, &queue);
+        }
+        if closing {
+            return;
+        }
+        let now = Instant::now();
+        if due.is_some_and(|d| d <= now) {
+            due = None;
+            while let Some((endpoint, body, count)) = queue.batch() {
+                let Ok(bytes) = serde_json::to_vec(&body) else {
+                    queue.delivered(count);
+                    continue;
+                };
+                let path = endpoint.path();
+                if super::net::post_json(&server.host, server.port, server.secure, path, &bytes)
+                    .is_none()
+                {
+                    due = Some(Instant::now() + retry);
+                    retry = (retry * 2).min(LAST_RETRY);
+                    break;
+                }
+                retry = FIRST_RETRY;
+                queue.delivered(count);
+            }
+            write(&queue_path, &queue);
+        }
+        if due.is_none() && !queue.items.is_empty() {
+            due = Some(now + GATHER);
+        }
+    }
+}
+
+/// `$os_version`: the real build (`GetVersionEx` reports 6.2 to unmanifested callers), e.g. `10.0.22631`.
+fn os_version() -> String {
+    use windows_sys::Win32::System::Registry::{
+        HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW,
+    };
+    let key = super::wide(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+    let dword = |name: &str| {
+        let (mut value, mut size) = (0u32, 4u32);
+        // SAFETY: reads one DWORD into our own buffer.
+        let ok = unsafe {
+            RegGetValueW(
+                HKEY_LOCAL_MACHINE,
+                key.as_ptr(),
+                super::wide(name).as_ptr(),
+                RRF_RT_REG_DWORD,
+                std::ptr::null_mut(),
+                (&raw mut value).cast(),
+                &mut size,
+            )
+        } == 0;
+        ok.then_some(value)
+    };
+    let mut build = [0u16; 32];
+    let mut size = (build.len() * 2) as u32;
+    // SAFETY: reads a short string into our own buffer of `size` bytes.
+    let ok = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            key.as_ptr(),
+            super::wide("CurrentBuildNumber").as_ptr(),
+            RRF_RT_REG_SZ,
+            std::ptr::null_mut(),
+            build.as_mut_ptr().cast(),
+            &mut size,
+        )
+    } == 0;
+    let build = if ok {
+        String::from_utf16_lossy(&build[..(size as usize / 2).saturating_sub(1)])
+    } else {
+        String::new()
+    };
+    match (
+        dword("CurrentMajorVersionNumber"),
+        dword("CurrentMinorVersionNumber"),
+    ) {
+        (Some(major), Some(minor)) => format!("{major}.{minor}.{build}"),
+        _ => build,
+    }
+}
