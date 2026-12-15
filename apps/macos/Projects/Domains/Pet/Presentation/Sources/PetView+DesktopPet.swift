@@ -183,6 +183,9 @@ extension PetView {
         let layout = DesktopPetLayout(mini: usesMiniPet, imageSize: image?.size ?? .zero, imageScale: scale,
             footRow: image.map(HGSSBattleSpriteStore.footRow) ?? 0,
             nameplateHeight: PetNameplate.height(showsName: showsPetName, showsExperience: showsPetExperience))
+            .centringBody(at: image.flatMap { image in
+                HGSSBattleSpriteStore.bodyCentreX(image).map { mirrored ? image.size.width - $0 : $0 }
+            }, pixelsPerPoint: pixelsPerPoint)
         let effectScale: CGFloat = usesMiniPet ? 0.5 : 1
         let effectY = PetSurfaceMetrics.alertHeadroom / 2
         let columns: [CGPoint] = image.map {
@@ -276,7 +279,7 @@ extension PetView {
             .scaleEffect(x: squash.width, y: squash.height, anchor: layout.footAnchor)
             .saturation(fainted ? 0 : 1)
             .opacity(fainted ? 0.55 : 1)
-            .offset(y: layout.spriteOffset - bounce * layout.bounce)
+            .offset(x: layout.shift, y: layout.spriteOffset - bounce * layout.bounce)
             .rotationEffect(.degrees(bounce * (mirrored ? -DesktopPetLayout.tilt : DesktopPetLayout.tilt)))
             .transaction { $0.animation = nil }
         }

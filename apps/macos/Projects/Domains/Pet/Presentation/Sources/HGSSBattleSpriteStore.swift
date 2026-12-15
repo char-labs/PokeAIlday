@@ -37,7 +37,8 @@ public struct HGSSBattleSpriteStore {
     private final class ColumnProfile {
         let tops: [CGPoint]
         let body: [CGPoint]
-        init(tops: [CGPoint], body: [CGPoint]) { self.tops = tops; self.body = body }
+        let centreX: CGFloat?
+        init(tops: [CGPoint], body: [CGPoint], centreX: CGFloat?) { self.tops = tops; self.body = body; self.centreX = centreX }
     }
 
     private static let columnProfileCache: NSCache<NSImage, ColumnProfile> = {
@@ -53,12 +54,18 @@ public struct HGSSBattleSpriteStore {
         columnProfile(image)?.body ?? []
     }
 
+    /// Mean x of the visible pixels' centres, in image points: where the body sits, however long the tail.
+    static func bodyCentreX(_ image: NSImage) -> CGFloat? {
+        columnProfile(image)?.centreX
+    }
+
     private static func columnProfile(_ image: NSImage) -> ColumnProfile? {
         if let cached = columnProfileCache.object(forKey: image) { return cached }
         guard let data = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data),
               bitmap.pixelsWide > 0, bitmap.pixelsHigh > 0 else { return nil }
         let sx = image.size.width / CGFloat(bitmap.pixelsWide), sy = image.size.height / CGFloat(bitmap.pixelsHigh)
         var columns: [(top: CGPoint, coverage: Int)] = []
+        var weightedX: CGFloat = 0
         for x in 0..<bitmap.pixelsWide {
             var top: Int?
             var coverage = 0
@@ -66,6 +73,7 @@ public struct HGSSBattleSpriteStore {
                 top = top ?? y
                 coverage += 1
             }
+            weightedX += (CGFloat(x) + 0.5) * sx * CGFloat(coverage)
             if let top {
                 columns.append((CGPoint(x: CGFloat(x) * sx, y: CGFloat(top) * sy), coverage))
             }
@@ -79,7 +87,7 @@ public struct HGSSBattleSpriteStore {
             covered += column.coverage
             return covered * 4 >= total && before * 4 <= 3 * total && column.coverage * 5 >= peak * 2
         }.map(\.top)
-        let profile = ColumnProfile(tops: columns.map(\.top), body: body)
+        let profile = ColumnProfile(tops: columns.map(\.top), body: body, centreX: total > 0 ? weightedX / CGFloat(total) : nil)
         columnProfileCache.setObject(profile, forKey: image)
         return profile
     }

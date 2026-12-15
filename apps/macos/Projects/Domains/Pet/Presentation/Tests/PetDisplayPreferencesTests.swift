@@ -1,4 +1,7 @@
 import AppKit
+import CoreText
+import PetDomain
+import SwiftUI
 import Testing
 @testable import PetPresentation
 
@@ -349,5 +352,75 @@ struct PetDisplayPreferencesTests {
         let pushed = PetDisplayPreferences.frame(topLeft: resting, size: storage, visibleFrame: laptop)
         #expect(pushed.minY == laptop.minY && pushed.maxY > before.maxY)
         #expect(PetDisplayPreferences.frame(topLeft: resting, size: menu, visibleFrame: laptop) == before)
+    }
+
+    /// The body, not the trimmed frame (body + tail), sits over the nameplate (2026-12-15: Charmeleon's body was
+    /// 14 pt off its name and EXP bar). Body centre: mean x of pixels with alpha > 0.1. Rendered to
+    /// `docs/generated/hgss-audit/desktop-pet-<species>[-right].png`.
+    @MainActor @Test(arguments: [("Charmeleon", 5), ("Arbok", 24), ("Bulbasaur", 1)])
+    func theBodySitsOverTheNameplateHoweverThePetFaces(species: String, dex: Int) throws {
+        let bundle = Bundle(for: FakeRecoveryStore.self)
+        for name in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
+            let url = try #require(bundle.url(forResource: name, withExtension: "ttf"))
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        // The first sheet frame, as `PokemonSpriteLoader` crops it.
+        let sheet = try #require(bundle.url(forResource: "\(dex)", withExtension: "json"))
+        let json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: sheet)) as? [String: Any])
+        let texture = try #require((json["textures"] as? [[String: Any]])?.first)
+        let frames = try #require(texture["frames"] as? [[String: Any]])
+        let frame = try #require(frames.first?["frame"] as? [String: Int])
+        let png = try #require(bundle.url(forResource: "\(dex)", withExtension: "png"))
+        let source = try #require(NSImage(contentsOf: png)?.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let cropped = try #require(source.cropping(to: CGRect(x: frame["x"]!, y: frame["y"]!, width: frame["w"]!, height: frame["h"]!)))
+        let sprite = NSImage(cgImage: cropped, size: CGSize(width: cropped.width, height: cropped.height))
+        let surface = PetSurfaceMetrics.size(hasPokemon: true)
+        for walkingRight in [false, true] {
+            let store = try FakeRecoveryStore(party: [GamePokemon(species: species, level: 20)], item: .potion)
+            let name = "desktop-pet-\(species.lowercased())\(walkingRight ? "-right" : "")"
+            // A window, not `ImageRenderer`: the pet view holds AppKit views that the renderer cannot draw.
+            let host = NSHostingView(rootView: PetView(tokenUsageStore: store, sprite: { _ in sprite }, walkingRight: walkingRight)
+                .environment(\.hgssAssetBundle, bundle))
+            host.frame = CGRect(origin: .zero, size: surface)
+            let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.backgroundColor = .clear
+            window.isOpaque = false
+            window.contentView = host
+            defer { window.close() }
+            host.layoutSubtreeIfNeeded()
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            bitmap.size = surface
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
+            let directory = AuditOutput.directory(root: root)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try bitmap.representation(using: .png, properties: [:])?.write(to: directory.appendingPathComponent("\(name).png"))
+
+            func visible(_ x: Int, _ y: Int) -> Bool { (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.1 }
+            let rows = (0..<bitmap.pixelsHigh).filter { y in (0..<bitmap.pixelsWide).contains { visible($0, y) } }
+            // From the bottom: the nameplate's rows, then the empty foot gap, then the sprite.
+            let plateTop = try #require(rows.reversed().first { !rows.contains($0 - 1) })
+            let plateColumns = (0..<bitmap.pixelsWide).filter { x in (plateTop..<bitmap.pixelsHigh).contains { visible(x, $0) } }
+            let plateCentre = CGFloat(plateColumns.first! + plateColumns.last! + 1) / 2
+            var sum = 0.0, count = 0.0
+            for y in 0..<plateTop { for x in 0..<bitmap.pixelsWide where visible(x, y) { sum += Double(x) + 0.5; count += 1 } }
+            let bodyCentre = CGFloat(sum / count), pixels = CGFloat(bitmap.pixelsWide) / surface.width
+            #expect(abs(plateCentre - CGFloat(bitmap.pixelsWide) / 2) <= 1, "\(name): nameplate off the surface centre")
+            // Within the shift's rounding (half a screen pixel) and the art pixel's own sampling.
+            #expect(abs(bodyCentre - plateCentre) / pixels <= 1, "\(name): body \(bodyCentre / pixels) pt, nameplate \(plateCentre / pixels) pt")
+        }
+    }
+
+    @Test func theShiftKeepsAFrameNearTheSurfaceWidthInside() {
+        let wide = DesktopPetLayout(mini: false, imageSize: CGSize(width: 100, height: 40), imageScale: 1, footRow: 40, nameplateHeight: 0)
+            .centringBody(at: 5, pixelsPerPoint: 2)
+        // 100 image points fill the 120 pt canvas: 12 pt each side of the 144 pt surface, and no more.
+        #expect(wide.shift == 12)
+        let mirrored = DesktopPetLayout(mini: false, imageSize: CGSize(width: 100, height: 100), imageScale: 1, footRow: 100, nameplateHeight: 0)
+            .centringBody(at: 100 - 41.3, pixelsPerPoint: 2)
+        // (50 - 58.7) × 1.12 = -9.744, rounded to whole pixels at 2×.
+        #expect(mirrored.shift == -9.5)
     }
 }

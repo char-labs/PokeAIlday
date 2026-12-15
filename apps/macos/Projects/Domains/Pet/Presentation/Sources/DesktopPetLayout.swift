@@ -37,6 +37,8 @@ struct DesktopPetLayout {
     let imageScale: CGFloat
     let footRow: CGFloat
     let nameplateHeight: CGFloat
+    /// Sideways move of the sprite and everything placed from it, so the body sits over the centred nameplate.
+    var shift: CGFloat = 0
 
     /// The active pet's dance (`desktopPetSprite`): it rises this far and tilts up to `tilt` degrees.
     static let tilt = 4.0
@@ -74,6 +76,17 @@ struct DesktopPetLayout {
         return min(canvas.width / imageSize.width, canvas.height / imageSize.height) * imageScale
     }
 
+    /// The same layout with `shift` putting `bodyX` (the shown picture's body centre in image points, already
+    /// mirrored) at the surface centre, in whole screen pixels, as far as the frame stays inside the surface.
+    func centringBody(at bodyX: CGFloat?, pixelsPerPoint: CGFloat) -> DesktopPetLayout {
+        guard let bodyX, fit > 0, pixelsPerPoint > 0 else { return self }
+        func pixels(_ value: CGFloat, _ rule: FloatingPointRoundingRule) -> CGFloat { (value * pixelsPerPoint).rounded(rule) / pixelsPerPoint }
+        let room = pixels(max(0, (surface.width - imageSize.width * fit) / 2), .down)
+        var layout = self
+        layout.shift = min(room, max(-room, pixels((imageSize.width / 2 - bodyX) * fit, .toNearestOrAwayFromZero)))
+        return layout
+    }
+
     /// The feet within the sprite canvas, so a jump squashes the sprite onto the ground instead of its canvas edge.
     var footAnchor: UnitPoint {
         guard fit > 0, canvas.height > 0 else { return .bottom }
@@ -81,7 +94,7 @@ struct DesktopPetLayout {
     }
 
     private func pointOnSurface(_ point: CGPoint) -> CGPoint {
-        CGPoint(x: surface.width / 2 + (point.x - imageSize.width / 2) * fit,
+        CGPoint(x: surface.width / 2 + shift + (point.x - imageSize.width / 2) * fit,
                 y: spriteCenterY + (point.y - imageSize.height / 2) * fit)
     }
 
