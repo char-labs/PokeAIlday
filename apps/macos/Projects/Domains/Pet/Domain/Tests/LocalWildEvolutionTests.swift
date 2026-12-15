@@ -15,18 +15,21 @@ struct LocalWildEvolutionTests {
 
     private func share(_ count: Int?, _ draws: Int = 10_000) -> Double { Double(count ?? 0) / Double(draws) }
 
-    @Test func meowthBecomesPersianFourTimesInFiveFromLevel28() {
+    /// Spec 2026-12-15-wild-first-stage-variety item 1: 80% with no badge, two points more per badge.
+    @Test func meowthBecomesPersianMoreOftenWithEachBadgeFromLevel28() {
         #expect(outcomes(52, level: 27, badges: 3) == [.species(52): 10_000])
-        let reached = outcomes(52, level: 28, badges: 3)
-        #expect(Set(reached.keys) == [.species(52), .species(53)])
-        #expect(abs(share(reached[.species(53)]) - 0.8) < 0.02)
+        for (badges, expected) in [(0, 0.80), (3, 0.86), (8, 0.96)] {
+            let reached = outcomes(52, level: 28, badges: badges)
+            #expect(Set(reached.keys) == [.species(52), .species(53)])
+            #expect(abs(share(reached[.species(53)]) - expected) < 0.02, "badges \(badges)")
+        }
     }
 
     @Test func caterpieAtLevel40ReachesButterfreeInTwoSteps() {
-        let counts = outcomes(10, level: 40, badges: 3)
-        #expect(abs(share(counts[.species(12)]) - 0.64) < 0.02)
-        #expect(abs(share(counts[.species(11)]) - 0.16) < 0.02)
-        #expect(abs(share(counts[.species(10)]) - 0.20) < 0.02)
+        let counts = outcomes(10, level: 40, badges: 3)  // 86% per step at three badges
+        #expect(abs(share(counts[.species(12)]) - 0.7396) < 0.02)
+        #expect(abs(share(counts[.species(11)]) - 0.1204) < 0.02)
+        #expect(abs(share(counts[.species(10)]) - 0.14) < 0.02)
     }
 
     @Test func stoneAndTradeFormsWaitForLevel40AndTheirBadge() {
@@ -34,17 +37,17 @@ struct LocalWildEvolutionTests {
         #expect(outcomes(74, level: 39, badges: 8)[.species(76)] == nil)
         #expect(outcomes(74, level: 45, badges: 6)[.species(76)] == nil)
         let open = outcomes(74, level: 45, badges: 7)
-        #expect(abs(share(open[.species(76)]) - 0.64) < 0.02)
+        #expect(abs(share(open[.species(76)]) - 0.8836) < 0.02)  // 94% per step at seven badges
         // Pikachu to Raichu by Thunder Stone, from Lv.40.
         #expect(outcomes(25, level: 39, badges: 8) == [.species(25): 10_000])
-        #expect(abs(share(outcomes(25, level: 40, badges: 8)[.species(26)]) - 0.8) < 0.02)
+        #expect(abs(share(outcomes(25, level: 40, badges: 8)[.species(26)]) - 0.96) < 0.02)
     }
 
     @Test func arcanineAndGyaradosStayRareAndTheirSourcesAreDrawnAgain() {
         for (source, level) in [(58, 40), (129, 20)] {
             let counts = outcomes(source, level: level, badges: 8)
             #expect(Set(counts.keys) == [.species(source), .drawAgain])
-            #expect(abs(share(counts[.drawAgain]) - 0.8) < 0.02)
+            #expect(abs(share(counts[.drawAgain]) - 0.96) < 0.02)
         }
         #expect(outcomes(129, level: 19, badges: 8) == [.species(129): 10_000])
     }

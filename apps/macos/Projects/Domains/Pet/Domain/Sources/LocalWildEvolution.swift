@@ -1,10 +1,11 @@
 import Foundation
 
 /// Spec 2026-12-11-wild-evolved-encounters (not in HGSS, which uses route tables): a common or uncommon wild
-/// whose level has reached its next form's level becomes that form 80% of the time, one step after another.
+/// whose level has reached its next form's level becomes that form 80% of the time plus 2 points per badge
+/// (spec 2026-12-15-wild-first-stage-variety), one step after another.
 /// An extra-rare form reached this way is held to the rarest common species' share.
 enum LocalWildEvolution {
-    static let evolveShare = 0.8
+    static func evolveShare(badges: Int) -> Double { 0.8 + 0.02 * Double(min(8, max(0, badges))) }
     /// Stone and trade evolutions have no level of their own.
     static let stoneOrTradeLevel = 40
     /// Kept extra-rare: Arcanine and Gyarados. Growlithe and Magikarp past their level are drawn again instead.
@@ -38,6 +39,7 @@ enum LocalWildEvolution {
     /// What a draw of `dex` at `level` becomes. `acceptance` is the share of each extra-rare form's evolutions kept;
     /// the rest stay at the form before it.
     static func distribution(_ dex: Int, level: Int, badges: Int, acceptance: [Int: Double] = [:]) -> [Outcome: Double] {
+        let rate = evolveShare(badges: badges)
         var result: [Outcome: Double] = [:]
         var pending: [(dex: Int, share: Double)] = [(dex, 1)]
         while let (current, share) = pending.popLast() {
@@ -45,16 +47,16 @@ enum LocalWildEvolution {
             let open = reached.filter { !keptRare.contains($0.dex) && isUnlocked($0.dex, badges: badges) }
             guard !open.isEmpty else {
                 if current == dex, reached.contains(where: { keptRare.contains($0.dex) }) {
-                    result[.drawAgain, default: 0] += share * evolveShare
-                    result[.species(current), default: 0] += share * (1 - evolveShare)
+                    result[.drawAgain, default: 0] += share * rate
+                    result[.species(current), default: 0] += share * (1 - rate)
                 } else {
                     result[.species(current), default: 0] += share
                 }
                 continue
             }
-            result[.species(current), default: 0] += share * (1 - evolveShare)
+            result[.species(current), default: 0] += share * (1 - rate)
             for step in open {
-                let each = share * evolveShare / Double(open.count)
+                let each = share * rate / Double(open.count)
                 let kept = acceptance[step.dex] ?? 1
                 result[.species(current), default: 0] += each * (1 - kept)
                 pending.append((step.dex, each * kept))
