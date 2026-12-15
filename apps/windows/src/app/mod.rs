@@ -156,6 +156,9 @@ struct App {
     picture: Option<Bitmap>,
     /// Points per art pixel of `picture` before the pet's scale (`pet_layout::design`).
     design: f64,
+    /// The last notification's picture. Explorer reads it after `Shell_NotifyIconW` returns and drops the
+    /// toast when it is already gone, so it lives until the next notification or the exit.
+    balloon_icon: HICON,
     /// "미니 펫": the species' menu icon (`PokemonMenuIcons/menu-<dex>.png`).
     mini_icon: Option<Bitmap>,
     /// The name as Galmuri9 pixel art, made at launch and when the lead changes; the font is not kept.
@@ -330,6 +333,7 @@ pub fn run() {
             dirty,
             picture,
             design,
+            balloon_icon: std::ptr::null_mut(),
             mini_icon,
             name,
             label,
@@ -1233,7 +1237,7 @@ impl App {
 
     /// A tray balloon (a toast in the notification centre from Windows 10), unless notifications are off. Quiet
     /// hours and full-screen apps hold it back (`NIIF_RESPECT_QUIET_TIME`).
-    fn balloon(&self, notice: &pokeailday::notices::Notice) {
+    fn balloon(&mut self, notice: &pokeailday::notices::Notice) {
         if self.game.display.notifications_off {
             return;
         }
@@ -1276,11 +1280,11 @@ impl App {
         // SAFETY: `data` is fully initialised for this call; it changes only the balloon of our own icon.
         unsafe {
             Shell_NotifyIconW(NIM_MODIFY, &data);
-            // The shell keeps its own copy.
-            if let Some(icon) = owned.filter(|i| !i.is_null()) {
-                DestroyIcon(icon);
+            if !self.balloon_icon.is_null() {
+                DestroyIcon(self.balloon_icon);
             }
         }
+        self.balloon_icon = owned.unwrap_or(std::ptr::null_mut());
     }
 
     fn tray(&self, action: u32) {
@@ -1529,6 +1533,10 @@ impl App {
                 KillTimer(self.window, timer);
             }
             self.tray(NIM_DELETE);
+            if !self.balloon_icon.is_null() {
+                DestroyIcon(self.balloon_icon);
+                self.balloon_icon = std::ptr::null_mut();
+            }
             for handle in self.power.drain(..) {
                 UnregisterPowerSettingNotification(handle);
             }
