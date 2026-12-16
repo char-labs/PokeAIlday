@@ -1,18 +1,18 @@
 {
-  "version": "0.3.16",
-  "build": 53,
+  "version": "0.3.17",
+  "build": 54,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "배틀에서 일부 기술 연출이 끊기던 문제를 고쳐, 더 부드럽게 재생돼요. 나와 있는 포켓몬이 묶여 있으면 교체할 때 '돌아오게 할 수 없습니다!' 안내가 나와요. 업데이트 준비가 오래 멈추면 '나중에' 버튼이 다시 나와요. 업데이트해도 지금까지의 모험은 그대로 이어져요.",
-    "en": "Fixed some move animations stuttering in battle; they now play smoothly. If your Pokémon in battle is trapped, trying to switch it now says it can't be switched out. If preparing an update stalls for a while, the LATER button comes back. Updating keeps your adventure as it is."
+    "ko": "상점, 자판기, 상금의 돈 단위를 모두 '원'으로 맞췄어요. AI 작업을 여러 개 동시에 돌리면 토큰 경험치가 조금 천천히 쌓여요. 업데이트해도 지금까지의 모험은 그대로 이어져요.",
+    "en": "Prices and prize money in the shop, vending machine and battles now all show in dollars. When you run many AI sessions at once, token XP now builds up a little more slowly. Updating keeps your adventure as it is."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.16/pokeAIlday.dmg",
-    "bytes": 32843014,
-    "sha256": "d98de9221092b0166dbe288836e16b97db367cde808e7620257e7d4d31609536",
-    "edSignature": "sAsQGFgj3P+89HJYlHsphb/udJh2yhJcitD2iXcuSiueTK5OpnUxdjvE0Ew7qv0s/DtD68FafD4Et0DQdUh/Bw=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.17/pokeAIlday.dmg",
+    "bytes": 32876554,
+    "sha256": "d9379e3a067c7ee4141620702baa76680e210aedeb896b0344cca6bf0c6e68c2",
+    "edSignature": "/fc9xnVp2oX/vDsvzxf+7mykWbdgbv7XvFjyDYGdzrow6wjxALsKtjV3tDD1dPApuQH0fAiJVoWJyLMbICb0BQ=="
   }
 }
