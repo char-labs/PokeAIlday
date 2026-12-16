@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.3.17",
+    "date": "2026-12-16",
+    "notes": {
+      "ko": "상점, 자판기, 상금의 돈 단위를 모두 '원'으로 맞췄어요. AI 작업을 여러 개 동시에 돌리면 토큰 경험치가 조금 천천히 쌓여요.",
+      "en": "Prices and prize money in the shop, vending machine and battles now all show in dollars. When you run many AI sessions at once, token XP now builds up a little more slowly."
+    }
+  },
+  {
     "version": "0.3.16",
     "date": "2026-12-16",
     "notes": {

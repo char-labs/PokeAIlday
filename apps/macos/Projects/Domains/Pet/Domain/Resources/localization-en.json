@@ -1598,5 +1598,9 @@
   "나와 있는 포켓몬이 묶여 있으면 교체할 때 '돌아오게 할 수 없습니다!' 안내가 나와요.": "If your Pokémon in battle is trapped, trying to switch it now says it can't be switched out.",
   "업데이트 준비가 오래 멈추면 '나중에' 버튼이 다시 나와요.": "If preparing an update stalls for a while, the LATER button comes back.",
   "배틀 소식입니다! 요즘 포켓몬들의\n기술이 한결 매끄러워졌대요!": "Battle news! These days Pokémon\nmoves look smoother than ever!",
-  "짜잔! 몸이 묶인 포켓몬은\n물러날 수 없다고 하네요!": "Ta-da! A Pokémon that's held in place\ncan't pull back, they say!"
+  "짜잔! 몸이 묶인 포켓몬은\n물러날 수 없다고 하네요!": "Ta-da! A Pokémon that's held in place\ncan't pull back, they say!",
+  "상점, 자판기, 상금의 돈 단위를 모두 '원'으로 맞췄어요.": "Prices and prize money in the shop, vending machine and battles now all show in dollars.",
+  "AI 작업을 여러 개 동시에 돌리면 토큰 경험치가 조금 천천히 쌓여요.": "When you run many AI sessions at once, token XP now builds up a little more slowly.",
+  "쇼핑 소식입니다! 이제 어느 가게든\n같은 돈 단위로 값을 적는대요!": "Shopping news! Every shop now\nmarks its prices in the same money!",
+  "짜잔! 한꺼번에 너무 달리면\n포켓몬도 숨을 고른다고 하네요!": "Ta-da! Run too hard all at once,\nand Pokémon stop to catch their breath!"
 }
