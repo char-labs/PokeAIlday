@@ -254,7 +254,7 @@ struct HGSSLoungeView: View {
     // MARK: Vending machine (HGSS scr_seq_0794_T07R0106 script 3)
 
     private func vendingMenu() -> LoungeDialogue {
-        let drinks = StoreCatalog.drinkOffers.map { LoungeChoice(title: $0.item.displayName, detail: L10n.t("¥{price}", ["price": "\($0.price)"])) }
+        let drinks = StoreCatalog.drinkOffers.map { LoungeChoice(title: $0.item.displayName, detail: L10n.t("{money}원", ["money": "\($0.price)"])) }
         // msg_0499_T07R0106_00003, the menu msg_0191_00209…00212 and ShowMoneyBox.
         return LoungeDialogue(pages: [L10n.t("자판기다.\n어떤 음료를 살까?")], menu: drinks + [LoungeChoice(title: L10n.t("그만둔다"))],
                               money: money())
@@ -320,7 +320,7 @@ struct HGSSLoungeView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(L10n.t("소지금")).hgssDialogue().lineLimit(1)
                         .frame(height: HGSS.Metrics.dialogueLine)
-                    Text(L10n.t("¥{price}", ["price": "\(money)"])).hgssDialogue().lineLimit(1)
+                    Text(L10n.t("{money}원", ["money": "\(money)"])).hgssDialogue().lineLimit(1)
                         .frame(maxWidth: .infinity, minHeight: HGSS.Metrics.dialogueLine, alignment: .trailing)
                 }
                 .frame(width: HGSS.Metrics.moneyBox.width, height: HGSS.Metrics.moneyBox.height, alignment: .topLeading)

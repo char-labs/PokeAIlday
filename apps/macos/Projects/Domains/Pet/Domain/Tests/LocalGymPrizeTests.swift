@@ -154,7 +154,7 @@ struct LocalGymPrizeTests {
         #expect(kept.hp == 1 && kept.moves[0].pp == 0 && kept.status == .poison)
         #expect(lines.contains(L10n.t("눈앞이 깜깜해졌다!")))
         #expect(!lines.contains { $0 == L10n.t("상처 입고 쓰러진\n포켓몬을 보호하며\n포켓몬센터로\n서둘러 돌아왔다…") || $0 == L10n.t("포켓몬의 체력이\n모두 회복되었다!") })
-        #expect(lines.contains(L10n.t("상금으로 ¥{loss|을/를} 건네주었다!", ["loss": "\(announced)"])))
+        #expect(lines.contains(L10n.t("상금으로 {loss}원을 건네주었다!", ["loss": "\(announced)"])))
         #expect(!lines.contains(L10n.t("더 이상 싸울 수 있는 포켓몬이 없다!")))
         #expect(game.localForfeitMoneyLoss == nil)
 

@@ -350,7 +350,7 @@ extension PetView {
                     ? L10n.t("보유 ×{quantity} · 구입 조건: {requirement}", ["quantity": quantity, "requirement": requirement])
                     : L10n.t("보유 ×{quantity} · 구입 조건: 배지 {requiredBadgeTier}개, 대표 포켓몬 Lv.{requiredPetLevel} 이상", ["quantity": quantity, "requiredBadgeTier": badges, "requiredPetLevel": level])
                 let isFull = store.online == nil && store.game.inventory.quantity(of: offer.item) >= Inventory.maximumQuantity
-                return .init(item: offer.item, detail: "¥\(offer.price)",
+                return .init(item: offer.item, detail: HGSSCurrency.yen.amount(offer.price),
                     explanation: explanation,
                     actionTitle: !unlocked ? L10n.t("잠김") : isFull ? L10n.t("최대 보유") : L10n.t("1개 구입"), canAct: unlocked && !isFull && !inBattle && !store.gameCommandInFlight,
                     maximumQuantity: store.online == nil ? store.game.purchasableQuantity(of: offer.item) : nil, unitPrice: offer.price,
@@ -367,7 +367,7 @@ extension PetView {
             if store.online == nil && store.game.inventory.quantity(of: item) >= Inventory.maximumQuantity {
                 shopNotice = L10n.t("{item}은(는) 최대 {maximumQuantity}개까지 가질 수 있습니다.", ["item": item.displayName, "maximumQuantity": "\(Inventory.maximumQuantity)"])
             } else if store.game.money < offer.price {
-                shopNotice = L10n.t("잔액이 부족합니다. 필요한 금액: ¥{price}", ["price": "\(offer.price)"])
+                shopNotice = L10n.t("잔액이 부족합니다. 필요한 금액: {price}원", ["price": "\(offer.price)"])
             } else {
                 store.purchase(item, quantity: 1)
                 shopNotice = store.online == nil ? (store.connectionIssue ?? store.game.message) : L10n.t("{item} 구매를 요청했습니다.", ["item": item.displayName])
@@ -378,7 +378,7 @@ extension PetView {
         }
         .onAppear { shopNotice = store.takeEvolutionStoneShopNotice() }
         .onChange(of: storeCategory) { _, _ in shopNotice = nil }
-        .accessibilityLabel(L10n.t("프렌들리숍, 보유 금액 {money}엔", ["money": "\(store.game.money)"]))
+        .accessibilityLabel(L10n.t("프렌들리숍, 보유 금액 {money}원", ["money": "\(store.game.money)"]))
     }
 
     /// Battle Frontier exchange: the shop screen paid in BP (docs/specs/2026-11-30-lounge-frontier-bp.md).

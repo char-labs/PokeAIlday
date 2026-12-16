@@ -21,7 +21,7 @@ struct HGSSDefeatTimelineTests {
     }
     /// BattleLose: after Red's win line, the payout and fade pages keep Red in place of his Pokémon.
     @Test func theWinningTrainerStaysThroughThePayoutAndTheFade() {
-        let payout = LocalBattleStep(player: player, opponent: foe, message: "상금으로 ¥16을 건네주었다!", gymID: "red", trainerAppearance: .wonStanding)
+        let payout = LocalBattleStep(player: player, opponent: foe, message: "상금으로 16원을 건네주었다!", gymID: "red", trainerAppearance: .wonStanding)
         let pages = [LocalBattleDialoguePresentation.frame(step: payout, completed: false, pendingFaints: [], reducedMotion: false)]
             + [LocalDefeatStage.sceneFade, .blackout, .exitFade].map { stage in
                 HGSSDefeatTimeline(stage: stage).frame(step: LocalBattleStep(player: player, opponent: foe, message: "…… ……",

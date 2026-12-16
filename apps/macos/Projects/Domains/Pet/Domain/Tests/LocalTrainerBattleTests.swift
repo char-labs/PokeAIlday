@@ -212,7 +212,7 @@ struct LocalTrainerBattleTests {
         game.finishLocalTurn(now: .distantPast) { lines.append($0.message) }
         #expect(game.battle == nil && game.money == money - loss)
         // msg_0197_00036 → 00035 (a trainer battle pays out; a wild one drops money in panic) → 00037.
-        let paid = L10n.t("상금으로 ¥{loss|을/를} 건네주었다!", ["loss": "\(loss)"])
+        let paid = L10n.t("상금으로 {loss}원을 건네주었다!", ["loss": "\(loss)"])
         let order = [L10n.t("더 이상 싸울 수 있는 포켓몬이 없다!"), paid, L10n.t("눈앞이 깜깜해졌다!")].map { lines.firstIndex(of: $0) }
         #expect(order.allSatisfy { $0 != nil } && order == order.sorted { ($0 ?? 0) < ($1 ?? 0) }, "\(lines)")
         #expect(game.pokemon.allSatisfy { $0.hp == $0.maxHP })

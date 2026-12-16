@@ -318,7 +318,7 @@ struct HGSSGymChallengeView: View {
             name: badge.leaderName, portraitLabel: L10n.t("{leaderName} 관장", ["leaderName": badge.leaderName]),
             caption: caption, title: "\(badge.leaderName) · \(party.city)",
             count: members.count, ace: members.last { $0.level == top },
-            prize: L10n.t("상금 ¥{prize}", ["prize": "\(prize)"]), stake: badge,
+            prize: L10n.t("상금 {prize}원", ["prize": "\(prize)"]), stake: badge,
             cleared: cleared, rematchParty: rematch)
         return opponentCard(opponent)
     }

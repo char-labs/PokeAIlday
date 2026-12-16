@@ -141,6 +141,15 @@ struct LocalizationTests {
         }
     }
 
+    /// Money reads 원 in Korean and $ in English on every screen; ¥ and 엔 had crept into the shop.
+    @Test func moneyUsesOneUnitPerLanguage() {
+        for (key, english) in L10n.catalog(for: .english) {
+            #expect(!key.contains("¥") && !key.contains("}엔") && !english.contains("¥"), "\(key)")
+        }
+        #expect(L10n.t("{money}원", in: .korean, ["money": "500"]) == "500원")
+        #expect(L10n.t("{money}원", in: .english, ["money": "500"]) == "$500")
+    }
+
     @Test func contextSeparatesIdenticalKoreanSourceText() {
         #expect(L10n.t("상태", in: .korean) == "상태")
         L10n.with(.korean) { #expect(L10n.t("상태", context: "summary-tab") == "상태") }

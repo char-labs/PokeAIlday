@@ -199,7 +199,7 @@ extension TrainerGame {
         pokemon[activeIndex].hp = pokemon[activeIndex].maxHP
         self.battle = nil
         lastResolvedAt = now
-        message = "Lost the battle and ¥\(loss)."
+        message = L10n.t("배틀에서 져서 {loss}원을 잃었다.", ["loss": "\(loss)"])
         return true
     }
 }

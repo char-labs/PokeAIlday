@@ -8,7 +8,7 @@ import Testing
 /// every destination but the bag, so the BP exchange never showed.
 @MainActor
 struct LoungeExchangeScreenTests {
-    /// The balance box at the top: "소지금 ¥5000" in the shop, "BP 500 BP" in the exchange.
+    /// The balance box at the top: "소지금 5000원" in the shop, "BP 500 BP" in the exchange.
     private func balance<V: View>(_ view: V) throws -> NSBitmapImageRep {
         let renderer = ImageRenderer(content: view.frame(width: 512, height: 384).environment(\.colorScheme, .light))
         renderer.scale = 1

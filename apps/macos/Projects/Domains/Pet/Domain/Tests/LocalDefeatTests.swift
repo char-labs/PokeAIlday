@@ -77,7 +77,7 @@ struct LocalDefeatTests {
         var pages: [LocalBattleStep] = []
         trainer.performLocalCommand(.strike(slot: 0)) { pages.append($0) }
         #expect(trainer.money == 0 && trainer.battle == nil)
-        #expect(!pages.contains { $0.message.contains("¥") })
+        #expect(!pages.contains { $0.message.contains("떨어뜨렸다") || $0.message.contains("건네주었다") })
         #expect(pages.contains { $0.defeatStage == .blackout })
     }
     @Test func simultaneousRecoilKOIsDefeatWithoutVictoryRewardOrExperience() throws {

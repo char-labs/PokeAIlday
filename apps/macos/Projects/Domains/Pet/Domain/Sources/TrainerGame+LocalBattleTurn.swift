@@ -400,7 +400,7 @@ extension TrainerGame {
         let loss = localDefeatMoneyLoss(current)
         money -= loss
         if loss > 0 {
-            page(gymID == nil ? L10n.t("당황해서\n¥{loss|을/를} 떨어뜨렸다!", ["loss": "\(String(loss))"]) : L10n.t("상금으로 ¥{loss|을/를} 건네주었다!", ["loss": "\(String(loss))"]))
+            page(gymID == nil ? L10n.t("당황해서\n{loss}원을 떨어뜨렸다!", ["loss": "\(String(loss))"]) : L10n.t("상금으로 {loss}원을 건네주었다!", ["loss": "\(String(loss))"]))
         }
         page("…… ……")
         page("…… ……", stage: .sceneFade)

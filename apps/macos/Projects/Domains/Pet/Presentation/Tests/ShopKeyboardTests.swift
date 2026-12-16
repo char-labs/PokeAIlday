@@ -14,7 +14,7 @@ struct ShopKeyboardTests {
         var purchases: [InventoryItem] = []
         var returns = 0
         let browser = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.balls),
-            entries: items.map { .init(item: $0, detail: "100원", explanation: "설명", actionTitle: "구입", canAct: true) },
+            entries: items.map { .init(item: $0, detail: HGSSCurrency.yen.amount(100), explanation: "설명", actionTitle: "구입", canAct: true) },
             money: 10000, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: { returns += 1 },
             action: { purchases.append($0) })
         let host = NSHostingView(rootView: browser)
@@ -97,7 +97,7 @@ struct ShopKeyboardTests {
         let bundle = artwork ? Bundle(for: ShopKeyboardResources.self) : Bundle.main
         #expect(HGSSShopScreen.isAvailable(in: bundle) == artwork)
         let browser = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.balls),
-            entries: [.init(item: .pokeBall, detail: "¥200", explanation: "설명", actionTitle: "구입", canAct: true,
+            entries: [.init(item: .pokeBall, detail: HGSSCurrency.yen.amount(200), explanation: "설명", actionTitle: "구입", canAct: true,
                             maximumQuantity: 15, unitPrice: 200)],
             money: 3000, notice: L10n.t("이제 프렌들리숍에서 진화의 돌을 살 수 있어요."), emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
             onPurchase: { bought.append(($0, $1)) })

@@ -23,7 +23,7 @@ struct RevivalItemPresentationTests {
             }
         }
         let entries = [InventoryItem.revive, .revivalHerb].map { item in
-            HGSSItemBrowser.Entry(item: item, detail: "¥\(StoreCatalog.offer(for: item)!.price)",
+            HGSSItemBrowser.Entry(item: item, detail: HGSSCurrency.yen.amount(StoreCatalog.offer(for: item)!.price),
                 explanation: item.effectDescription, actionTitle: "1개 구입", canAct: true)
         }
         let browser = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.medicine),

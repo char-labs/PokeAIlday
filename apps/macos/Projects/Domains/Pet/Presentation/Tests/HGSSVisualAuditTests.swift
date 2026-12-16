@@ -665,7 +665,7 @@ struct HGSSVisualAuditTests {
                 for quantity in [1, 99] {
                     let item = offer.item.displayName
                     let total = offer.price * quantity
-                    let priceLine = "\(item) \(quantity)개, ¥\(total)이에요."
+                    let priceLine = "\(item) \(quantity)개, \(total)원이에요."
                     let whole = priceLine + " 괜찮을까요?"
                     let reference = !fits(whole) && fits(priceLine) ? priceLine + "\n괜찮을까요?" : whole
                     let prompt = HGSSCurrency.yen.confirmation(item: item, quantity: quantity, total: total)
@@ -722,7 +722,7 @@ struct HGSSVisualAuditTests {
         let bundle = try resources()
         for enabled in [true, false] {
             let view = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.medicine),
-                entries: [.init(item: .hyperPotion, detail: "¥1200", explanation: "보유 ×2 · 배지 3 / Lv.20",
+                entries: [.init(item: .hyperPotion, detail: HGSSCurrency.yen.amount(1200), explanation: "보유 ×2 · 배지 3 / Lv.20",
                     actionTitle: enabled ? "1개 구입" : "잠김", canAct: enabled)],
                 money: 3000, notice: nil, emptyMessage: "상품이 없습니다.", emptyAction: nil,
                 onCancel: {}, action: { _ in }, showsAction: true)
@@ -731,7 +731,7 @@ struct HGSSVisualAuditTests {
         }
         for (name, maximum, quantity, confirming) in [("shop-quantity", 15, 1, false), ("shop-quantity-single", 1, 1, false), ("shop-quantity-confirm", 15, 11, true)] {
             let view = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.medicine),
-                entries: [.init(item: .iceHeal, detail: "¥1200", explanation: "설명", actionTitle: "1개 구입", canAct: true,
+                entries: [.init(item: .iceHeal, detail: HGSSCurrency.yen.amount(1200), explanation: "설명", actionTitle: "1개 구입", canAct: true,
                     maximumQuantity: maximum, unitPrice: 1200, heldQuantity: 3)],
                 money: 18000, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
                 quantity: quantity, confirmingQuantity: confirming, showsAction: true)
@@ -760,7 +760,7 @@ struct HGSSVisualAuditTests {
             .environment(\.hgssAssetBundle, bundle)
         try render(prize, name: "exchange-bp-longest-prize")
         let refused = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.medicine),
-            entries: Array(InventoryItem.allCases.prefix(8)).map { .init(item: $0, detail: "¥1200", explanation: "설명", actionTitle: "잠김", canAct: false,
+            entries: Array(InventoryItem.allCases.prefix(8)).map { .init(item: $0, detail: HGSSCurrency.yen.amount(1200), explanation: "설명", actionTitle: "잠김", canAct: false,
                 refusal: "아직 살 수 없는 상품이에요.", requirement: "배지 2개 · 대표 포켓몬 Lv.8 이상") },
             money: 18000, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in }, showsAction: true)
             .environment(\.hgssAssetBundle, bundle)
@@ -788,7 +788,7 @@ struct HGSSVisualAuditTests {
                     var renderedDescriptions: [Data] = []
                     for item in [InventoryItem.greatBall, .revivalHerb] {
                         let view = HGSSItemBrowser(categories: InventoryCategory.shopPockets, category: .constant(.balls),
-                            entries: [.init(item: item, detail: "¥600", explanation: "구매 조건", actionTitle: "구입", canAct: true,
+                            entries: [.init(item: item, detail: HGSSCurrency.yen.amount(600), explanation: "구매 조건", actionTitle: "구입", canAct: true,
                                 maximumQuantity: 5, unitPrice: 600)],
                             money: 3000, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in },
                             showsAction: true)
@@ -810,7 +810,7 @@ struct HGSSVisualAuditTests {
         let shopItems = StoreCatalog.offers.dropFirst(6).prefix(6).map(\.item)
         for isShop in [false, true] {
             let view = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.medicine),
-                entries: (isShop ? shopItems : bagItems).map { .init(item: $0, detail: isShop ? "¥1200" : "×12",
+                entries: (isShop ? shopItems : bagItems).map { .init(item: $0, detail: isShop ? HGSSCurrency.yen.amount(1200) : "×12",
                     explanation: "포켓몬이나 기술을 골라 사용하세요.", actionTitle: "사용", canAct: true) },
                 money: isShop ? 3000 : nil, notice: nil, emptyMessage: "도구가 없습니다.",
                 emptyAction: nil, onCancel: {}, action: { _ in })
@@ -948,7 +948,7 @@ struct HGSSVisualAuditTests {
         #expect(canvas.greenComponent > 0.7)
         let items: [InventoryItem] = [.potion, .superPotion, .hyperPotion, .maxPotion, .antidote, .iceHeal]
         let shop = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.medicine),
-            entries: items.map { .init(item: $0, detail: "¥1200", explanation: "포켓몬이나 기술을 골라 사용하세요.",
+            entries: items.map { .init(item: $0, detail: HGSSCurrency.yen.amount(1200), explanation: "포켓몬이나 기술을 골라 사용하세요.",
                                       actionTitle: "구입", canAct: true) },
             money: 3000, notice: nil, emptyMessage: "도구가 없습니다.", emptyAction: nil, onCancel: {}, action: { _ in })
             .environment(\.hgssAssetBundle, bundle)

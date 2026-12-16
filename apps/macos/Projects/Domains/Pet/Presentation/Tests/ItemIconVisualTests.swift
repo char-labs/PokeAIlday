@@ -16,7 +16,7 @@ struct ItemIconVisualTests {
         let source = try #require(NSBitmapImageRep(data: Data(contentsOf: url)))
         #expect(source.pixelsWide == 32 && source.pixelsHigh == 32)
         let browser = HGSSItemBrowser(categories: InventoryCategory.allCases, category: .constant(.items),
-            entries: [.init(item: .fireStone, detail: "¥4200", explanation: "설명", actionTitle: "구입", canAct: true)],
+            entries: [.init(item: .fireStone, detail: HGSSCurrency.yen.amount(4200), explanation: "설명", actionTitle: "구입", canAct: true)],
             money: 5000, notice: nil, emptyMessage: "", emptyAction: nil, onCancel: {}, action: { _ in }, showsAction: false)
             .environment(\.hgssAssetBundle, bundle)
         let renderer = ImageRenderer(content: browser)

@@ -7,7 +7,7 @@ import SwiftUI
 enum HGSSCurrency: Equatable {
     case yen, battlePoints
 
-    func amount(_ value: Int) -> String { self == .yen ? "¥\(value)" : "\(value) BP" }
+    func amount(_ value: Int) -> String { self == .yen ? L10n.t("{money}원", ["money": "\(value)"]) : "\(value) BP" }
     var balanceTitle: String { self == .yen ? L10n.t("소지금") : "BP" }
     var buyTitle: String { self == .yen ? L10n.t("산다") : L10n.t("교환") }
 
@@ -17,7 +17,7 @@ enum HGSSCurrency: Equatable {
 
     func confirmation(item: String, quantity: Int, total: Int) -> String {
         self == .yen
-            ? L10n.t("{item} {quantity}개, ¥{total}이에요. 괜찮을까요?", ["item": item, "quantity": "\(quantity)", "total": "\(total)"])
+            ? L10n.t("{item} {quantity}개, {total}원이에요. 괜찮을까요?", ["item": item, "quantity": "\(quantity)", "total": "\(total)"])
             : L10n.t("{item} {quantity}개,\n{total} BP예요. 괜찮을까요?", ["item": item, "quantity": "\(quantity)", "total": "\(total)"])
     }
 }

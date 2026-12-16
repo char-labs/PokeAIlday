@@ -126,7 +126,7 @@ struct HGSSItemBrowser: View {
             // HGSS pocket icons sit on a 32 DS px grid with no extra gap.
             HStack(spacing: money == nil ? 0 : 6) {
                 if let money {
-                    Text(currency == .yen ? L10n.t("소지금\n¥{money}", ["money": "\(money)"]) : "BP\n\(money) BP").hgssDialogue(ink: .white)
+                    Text(currency == .yen ? L10n.t("소지금\n{money}원", ["money": "\(money)"]) : "BP\n\(money) BP").hgssDialogue(ink: .white)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                 ForEach(categories) { pocket in
