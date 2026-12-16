@@ -43,6 +43,7 @@
 - [라운지 첫 안내와 옆벽 창구 카펫](2026-12-06-lounge-intro-and-counter-mats.md) — Implementing — 첫 안내에 상점·BP 교환소·PC 위치와 NPC 꿀팁 두 쪽을 더하고 다시 한 번 보이며, BP·상점 점원 앞에 돌린 입구 매트를 깐다.
 - [레벨에 따라 진화형이 나오는 야생 출현](2026-12-11-wild-evolved-encounters.md) — Verified (2026-12-11 테스트, 2026-12-12 배포본 세이브 확인) — 일반·준희귀 야생이 진화 기준 레벨을 넘으면 80%로 진화형(돌·교환은 Lv.40), 초희귀 진화형은 가장 낮은 일반 종 이하로 상한, 윈디·갸라도스는 초희귀 유지, 가디·잉어킹은 다시 뽑기.
 - [쓰러진 뒤 상성을 보고 다음 포켓몬 내보내기](2026-12-12-trainer-replacement-after-faint.md) — Verified (2026-12-12 테스트, macOS 14 가상 머신 실제 앱) — 관장·트레이너가 쓰러진 뒤 약점이 가장 작고 효과가 굉장한 기술이 있는 포켓몬을 내보내 다음 턴 교대를 없앤다.
+- [배틀 HP 표시 어긋남 분석](2026-12-16-battle-hp-display-mismatch-analytics.md) — Implementing — 맞는 페이지가 HUD가 보여 준 HP와 다른 값에서 시작하면 상대마다 한 번 `battle_hp_display_mismatch`(HP 숫자·화면 종류·배틀 종류만).
 - [라운지 입장·시설 이용 분석](2026-12-11-lounge-usage-analytics.md) — Implementing — 메뉴에서 라운지를 열 때 `lounge_entered`, 시설에 말을 걸 때 `lounge_facility_used`(`facility`만).
 - [라운지 켜기·끄기 설정](2026-12-03-lounge-setting.md) — Implementing — 라운지를 기본으로 켜고, 설정에서 끌 수 있게 하며, 첫 방문 안내에 그 사실을 한 번 알리고, 바꿀 때 `lounge_setting_changed`를 기록.
 - [배틀 대기 화면 테마 선택](2026-12-03-encounter-waiting-theme.md) — Implementing — 설정에서 들판(새 화면)과 기존(0.3.2) 대기 화면 중 고르고, 바꿀 때 `encounter_theme_selected`를 기록.
