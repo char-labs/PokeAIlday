@@ -21,7 +21,7 @@ public final class AppUpdateCoordinator: ObservableObject {
     private var checkID = UUID()
     private var nextCheck = Date.distantPast
     private var failures = 0
-    /// How long a download check or unpack may sit still before LATER comes back.
+    /// How long a download, its check or the unpack may run before LATER comes back.
     private let stallDelay: Duration
     private var stallID = UUID()
     /// The optional build the user chose "later" for; kept across launches so it asks once per new build.
@@ -155,7 +155,11 @@ public final class AppUpdateCoordinator: ObservableObject {
             try configuration.validate(release, identity: identity)
             state.stage = .checking; state.error = nil; state.received = 0; state.total = nil; state.visible = true
             try engine.start(release: release, callbacks: AppUpdateCallbacks(
-                progress: { [weak self] received, total in self?.state.stage = .downloading; self?.state.received = received; self?.state.total = total },
+                progress: { [weak self] received, total in
+                    guard let self else { return }
+                    if self.state.stage != .downloading { self.enter(.downloading) }
+                    self.state.received = received; self.state.total = total
+                },
                 stage: { [weak self] stage in self?.enter(stage) },
                 prepare: { [weak self] in
                     guard let self, let prepare = self.prepareForInstallation else { throw AppUpdateFailure.localSaveFailed }
@@ -202,10 +206,10 @@ public final class AppUpdateCoordinator: ObservableObject {
             }
         }
     }
-    /// A check or unpack that is still the current stage after `stallDelay` is marked stalled.
+    /// A download, check or unpack that is still the current stage after `stallDelay` is marked stalled.
     private func enter(_ stage: AppUpdateDisplayState.Stage) {
         state.stage = stage; state.stalled = false; stallID = UUID()
-        guard [.validating, .extracting].contains(stage) else { return }
+        guard [.downloading, .validating, .extracting].contains(stage) else { return }
         let id = stallID, delay = stallDelay
         Task { [weak self] in
             try? await Task.sleep(for: delay)
@@ -219,7 +223,7 @@ public final class AppUpdateCoordinator: ObservableObject {
     public func cancel() {
         guard state.canCancel else { return }
         checkTask?.cancel(); checkTask = nil; checkID = UUID()
-        engine.cancel(); state.stage = .available; state.received = 0; state.total = nil
+        stallID = UUID(); engine.cancel(); state.stage = .available; state.stalled = false; state.received = 0; state.total = nil
     }
     public func dismiss() {
         guard state.canDismiss else { return }

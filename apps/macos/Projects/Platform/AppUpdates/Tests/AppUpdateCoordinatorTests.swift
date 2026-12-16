@@ -157,13 +157,17 @@ struct AppUpdateCoordinatorTests {
         #expect(engine.cancels == 1 && coordinator.state.blocksGameplay && coordinator.state.stage == .available)
     }
 
-    /// LATER is shown only while it can close the screen: not while the download is checked or unpacked.
-    @Test func laterIsOfferedOnlyWhileItCanClose() async {
+    /// LATER is hidden while the update runs: downloading, checking the download or unpacking it.
+    @Test func laterIsHiddenWhileTheUpdateRuns() async {
         let engine = UpdateEngineMock()
         let expected = policy(release: release())
         let coordinator = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: defaults(), engine: engine) { _ in expected }
-        await coordinator.check(); coordinator.install(); engine.callbacks?.progress(1, 100)
+        await coordinator.check()
         #expect(coordinator.state.canDismiss)
+        coordinator.install(); engine.callbacks?.progress(1, 100)
+        #expect(!coordinator.state.canDismiss)
+        coordinator.dismiss()
+        #expect(coordinator.state.visible && engine.cancels == 0)
         for stage in [AppUpdateDisplayState.Stage.validating, .extracting] {
             engine.callbacks?.stage(stage)
             #expect(!coordinator.state.canDismiss, "\(stage)")
@@ -190,6 +194,22 @@ struct AppUpdateCoordinatorTests {
         #expect(!coordinator.state.visible && coordinator.state.stage == .available && engine.cancels == 1)
         await coordinator.check()
         #expect(!coordinator.state.visible)  // Remembered like any LATER.
+    }
+
+    /// A download that runs past the delay offers LATER again; pressing it cancels the download like CANCEL DOWNLOAD.
+    @Test func aLongDownloadOffersLaterAndCancels() async throws {
+        let engine = UpdateEngineMock()
+        let expected = policy(release: release())
+        let coordinator = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: defaults(), engine: engine,
+                                               stallDelay: .milliseconds(200)) { _ in expected }
+        await coordinator.check(); coordinator.install(); engine.callbacks?.progress(0, nil)
+        try await Task.sleep(for: .milliseconds(100))
+        engine.callbacks?.progress(40, 100)
+        #expect(!coordinator.state.canDismiss)  // More bytes do not restart or end the wait.
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(coordinator.state.canDismiss && coordinator.state.stage == .downloading)
+        coordinator.dismiss()
+        #expect(!coordinator.state.visible && coordinator.state.stage == .available && !coordinator.state.stalled && engine.cancels == 1)
     }
 
     @Test func identityHeadersAndProgressBoundsAreExplicit() {

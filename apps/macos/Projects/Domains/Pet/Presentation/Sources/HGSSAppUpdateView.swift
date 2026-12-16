@@ -46,11 +46,12 @@ struct HGSSAppUpdateView: View {
                         }.clipShape(HGSSFrame(radius: HGSS.Radius.bar, insetAmount: 0))
                         .overlay { HGSSFrame(radius: HGSS.Radius.bar, insetAmount: 0).strokeBorder(HGSS.ink, lineWidth: 2) }
                     }.frame(height: 18)
-                    Text(progressText).font(HGSS.font(16)).monospacedDigit()
+                    if let progressText { Text(progressText).font(HGSS.font(16)).monospacedDigit() }
+                    if state.isUpdating { Text(waitNote).font(HGSS.font(16)) }
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(state.label)
-                .accessibilityValue(progressText)
+                .accessibilityValue([progressText, state.isUpdating ? waitNote : nil].compactMap { $0 }.joined(separator: " "))
             }
             if let error = state.error {
                 Text(error).font(HGSS.font(15)).foregroundStyle(HGSS.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -142,9 +143,12 @@ struct HGSSAppUpdateView: View {
         return state.policy?.targetRelease?.downloadPageURL
     }
 
-    private var progressText: String {
+    private var waitNote: String { L10n.t("금방 끝나요! 조금만 기다려 주세요.") }
+
+    private var progressText: String? {
         if let progress = state.progress { return "\(Int(progress * 100))% · \(ByteCountFormatter.string(fromByteCount: Int64(clamping: state.received), countStyle: .file))" }
-        return state.stage == .downloading ? L10n.t("{file} 받음 · 전체 크기 확인 중", ["file": "\(ByteCountFormatter.string(fromByteCount: Int64(clamping: state.received), countStyle: .file))"]) : L10n.t("잠시 기다려 주세요")
+        if state.stage == .downloading { return L10n.t("{file} 받음 · 전체 크기 확인 중", ["file": "\(ByteCountFormatter.string(fromByteCount: Int64(clamping: state.received), countStyle: .file))"]) }
+        return state.isUpdating ? nil : L10n.t("잠시 기다려 주세요")
     }
 }
 

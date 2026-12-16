@@ -14,7 +14,7 @@ public struct AppUpdateDisplayState: Equatable, Sendable {
     public var installedVersion: String?
     /// Analytics code for why the move failed; never shown.
     public var relocationFailure: String?
-    /// The download check or unpack has not moved on for a while (spec 2026-12-15-update-later-after-stall).
+    /// The download, its check or the unpack has not moved on for a while (spec 2026-12-15-update-later-after-stall).
     public var stalled = false
     public var blocksGameplay: Bool { policy?.isRequired == true || [.preparing, .installing].contains(stage) }
     public var progress: Double? {
@@ -26,8 +26,10 @@ public struct AppUpdateDisplayState: Equatable, Sendable {
     }
     public var canOpenInstalled: Bool { installedVersion != nil && [.available, .failed].contains(stage) }
     public var canCancel: Bool { stage == .checking || stage == .downloading }
-    /// LATER/CLOSE: not while the game is held, nor while the download is checked or unpacked unless that stalled.
-    public var canDismiss: Bool { !blocksGameplay && (stalled || ![.validating, .extracting].contains(stage)) }
+    /// The update is running: shows the wait note and hides LATER/CLOSE.
+    public var isUpdating: Bool { [.downloading, .validating, .extracting, .preparing, .installing].contains(stage) }
+    /// LATER/CLOSE: not while the game is held, nor while the update runs unless that stage stalled.
+    public var canDismiss: Bool { !blocksGameplay && (stalled || !isUpdating) }
     public var label: String {
         if canOpenInstalled, let installedVersion {
             return L10n.t("{version} 버전이 이미 설치되어 있어요.", ["version": installedVersion])
