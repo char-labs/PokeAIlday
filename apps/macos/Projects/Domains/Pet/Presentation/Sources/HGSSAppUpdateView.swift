@@ -22,7 +22,7 @@ struct HGSSAppUpdateView: View {
     }
     var body: some View {
         VStack(spacing: 12) {
-            Text(state.policy?.isRequired == true ? L10n.t("업데이트가 필요합니다") : L10n.t("앱 업데이트"))
+            Text(state.policy?.isRequired == true ? L10n.t("업데이트가 필요해요") : L10n.t("앱 업데이트"))
                 .font(HGSS.font(24, bold: true)).accessibilityAddTraits(.isHeader)
             Text(state.label).font(HGSS.font(18)).multilineTextAlignment(.center)
             if let release = state.policy?.targetRelease, state.installedVersion == nil {
@@ -65,7 +65,7 @@ struct HGSSAppUpdateView: View {
         .alert(L10n.t("업데이트 지원 안내"), isPresented: $showingSupport) {
             Button(L10n.t("확인"), role: .cancel) {}
         } message: {
-            Text(L10n.t("연결을 확인한 뒤 다시 확인을 눌러 주세요. 현재 OS에 설치 가능한 버전이 없다면 macOS 지원 버전과 공식 배포 안내를 확인해 주세요. 기존 게임 데이터는 유지됩니다."))
+            Text(L10n.t("연결을 확인한 뒤 다시 확인을 눌러 주세요. 현재 OS에 설치 가능한 버전이 없다면 macOS 지원 버전과 공식 배포 안내를 확인해 주세요. 기존 게임 데이터는 그대로예요."))
         }
         .gameKeyboard(priority: 200) { key in
             switch key {
@@ -127,7 +127,7 @@ struct HGSSAppUpdateView: View {
     private var updateActions: some View {
         VStack(spacing: 12) {
             if !state.canOpenInstalled, downloadPage == nil, !state.installationConfigured, state.policy?.targetRelease != nil {
-                Text(L10n.t("서명된 업데이트 배포가 아직 준비되지 않았습니다.")).font(HGSS.font(14)).multilineTextAlignment(.center)
+                Text(L10n.t("서명된 업데이트 배포가 아직 준비되지 않았어요.")).font(HGSS.font(14)).multilineTextAlignment(.center)
             }
             ForEach(actions.indices.filter { actions[$0].isPrimary }, id: \.self, content: actionButton)
             HStack(spacing: 12) {

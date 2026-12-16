@@ -530,6 +530,13 @@ struct HGSSVisualAuditTests {
         #expect(state.progress == 0.72)
         try render(HGSSAppUpdateView(state: state, onInstall: {}, onRetry: {}, onLater: {}, onCancel: {}), name: "app-update-progress")
         state.policy = AppUpdatePolicy(decision: .optional, currentBuild: 1, minimumSupportedBuild: 0, policyVersion: 1, targetRelease: release)
+        state.stage = .downloading
+        for language in AppLanguage.allCases {
+            try L10n.with(language) {
+                try render(HGSSAppUpdateView(state: state, onInstall: {}, onRetry: {}, onLater: {}, onCancel: {}),
+                           name: "\(language.rawValue)-app-update-downloading")
+            }
+        }
         state.stage = .available
         let optional = HGSSAppUpdateView(state: state, onInstall: {}, onRetry: {}, onLater: {}, onCancel: {}, currentVersion: "0.2.4")
             .environment(\.colorScheme, .light)

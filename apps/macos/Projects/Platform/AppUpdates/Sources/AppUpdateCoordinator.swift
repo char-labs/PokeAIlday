@@ -92,7 +92,7 @@ public final class AppUpdateCoordinator: ObservableObject {
             } catch {
                 guard !Task.isCancelled, !self.isApplyingUpdate else { return }
                 self.failures += 1; self.nextCheck = Date().addingTimeInterval(min(300, pow(2, Double(min(self.failures, 8)))))
-                self.state.stage = .failed; self.state.error = L10n.t("업데이트 확인에 실패했습니다. 연결을 확인하고 다시 시도해 주세요.")
+                self.state.stage = .failed; self.state.error = L10n.t("업데이트를 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.")
                 self.state.visible = force || self.state.policy?.isRequired == true
             }
         }
@@ -106,7 +106,7 @@ public final class AppUpdateCoordinator: ObservableObject {
     func requireUpdate(from data: Data) {
         let decoded = try? JSONDecoder().decode(AppUpdatePolicy.self, from: data)
         accept(decoded?.isRequired == true ? decoded! : AppUpdatePolicy(decision: .required, currentBuild: identity.build,
-            minimumSupportedBuild: 0, policyVersion: 0, targetRelease: nil, reason: L10n.t("서버에서 업데이트를 요청했습니다. 배포 정보를 다시 확인해 주세요.")))
+            minimumSupportedBuild: 0, policyVersion: 0, targetRelease: nil, reason: L10n.t("서버에서 업데이트를 요청했어요. 배포 정보를 다시 확인해 주세요.")))
     }
     private func accept(_ policy: AppUpdatePolicy, installed: AppRelocation.InstalledApp? = nil) {
         if let previous = state.policy, previous.isRequired && previous.policyVersion > policy.policyVersion { return }
@@ -144,7 +144,7 @@ public final class AppUpdateCoordinator: ObservableObject {
                 self.state.stage = .relaunched
                 self.relocation.quit()
             } catch {
-                self.failed(L10n.t("설치된 앱을 열지 못했습니다. 설치 상태를 확인하고 다시 시도해 주세요."))
+                self.failed(L10n.t("설치된 앱을 열지 못했어요. 설치 상태를 확인하고 다시 시도해 주세요."))
             }
         }
     }
