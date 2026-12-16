@@ -40,6 +40,7 @@ final class AgentActivityReader {
     private let discoveredRoots: () -> [URL]
     private let discoveredStatusRoots: () -> [URL]
     private let collectionStartedAt: Date
+    private let rateDamper: TokenRateDamper
     private let lock = NSLock()
     private var confirmedTokens = 0
     private var claudeUsage: [URL: [String: Int]] = [:]
@@ -140,7 +141,8 @@ final class AgentActivityReader {
          discoveredRoots: @escaping () -> [URL] = { [] }, discoveredStatusRoots: @escaping () -> [URL] = { [] },
          childProcesses: @escaping () -> [ChildProcess] = AgentActivityReader.runningChildProcesses,
          hasOpenFile: @escaping (String, Int) -> Bool? = AgentActivityReader.hasOpenFile,
-         serviceProbe: ServiceProcessProbe = ServiceProcessProbe()) {
+         serviceProbe: ServiceProcessProbe = ServiceProcessProbe(), rateDamper: TokenRateDamper = TokenRateDamper()) {
+        self.rateDamper = rateDamper
         self.provider = provider
         self.roots = roots
         self.sessionStatusRoot = sessionStatusRoot
@@ -484,7 +486,7 @@ final class AgentActivityReader {
                isEligibleUsage(at: date, turnID: id, session: session) {
                 // What the call added to the conversation; unknown for the first call seen.
                 let growth = previousPrompt.map { max(0, call.input - $0) } ?? 0
-                let earned = call.output + min(growth / Self.codexGrowthDivisor, Int.max - call.output)
+                let earned = rateDamper.credit(call.output + min(growth / Self.codexGrowthDivisor, Int.max - call.output), at: date)
                 confirmedTokens += min(earned, Int.max - confirmedTokens)
             }
         }
@@ -688,7 +690,7 @@ final class AgentActivityReader {
             let previous = claudeUsage[url]?[id] ?? 0
             claudeUsage[url, default: [:]][id] = max(previous, total)
             if isEligibleUsage(at: date, turnID: turn, session: session) {
-                let earned = max(0, total - previous)
+                let earned = rateDamper.credit(max(0, total - previous), at: date)
                 confirmedTokens += min(earned, Int.max - confirmedTokens)
             }
             if let reason = message["stop_reason"] as? String,

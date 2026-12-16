@@ -113,8 +113,10 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         // Homes set at launch (an alias, an Orca account or profile, a cmux profile) are read from running agents.
         let discovery = homeDiscovery ?? (isDefaultCodexRoot && isDefaultClaudeRoot ? AgentHomeDiscovery(defaults: .standard) : nil)
         self.homeDiscovery = discovery
+        // Claude and Codex share one per-minute allowance.
+        let rateDamper = TokenRateDamper()
         self.codexActivity = AgentActivityReader(provider: .codex, roots: roots, collectionStartedAt: collectionStartedAt,
-            discoveredRoots: { Self.folders(discovery?.homes().codex, "sessions") })
+            discoveredRoots: { Self.folders(discovery?.homes().codex, "sessions") }, rateDamper: rateDamper)
         let workRoot = isDefaultClaudeRoot
             ? home.appending(path: "Library/Application Support/Claude/local-agent-mode-sessions")
             : nil
@@ -124,7 +126,7 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
             sessionStatusRoot: claudeRoot.deletingLastPathComponent().appending(path: "sessions"),
             claudeProfilesRoot: profilesRoot, claudeWorkRoot: workRoot,
             discoveredRoots: { Self.folders(discovery?.homes().claude, "projects") },
-            discoveredStatusRoots: { Self.folders(discovery?.homes().claude, "sessions") })
+            discoveredStatusRoots: { Self.folders(discovery?.homes().claude, "sessions") }, rateDamper: rateDamper)
         self.collectionStartedAt = collectionStartedAt
     }
 

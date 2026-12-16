@@ -177,6 +177,36 @@ struct LocalTokenUsageReaderTests {
         #expect(reader.readAgentActivity().confirmedTokens == 300)
     }
 
+    /// Claude and Codex share 6,000 full tokens a minute; the rest of that minute counts half, by the rows' own minute.
+    @Test func parallelWorkEarnsHalfPastSixThousandTokensAMinute() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let claude = root.appending(path: "claude"), codex = root.appending(path: "codex")
+        try FileManager.default.createDirectory(at: claude, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: codex, withIntermediateDirectories: true)
+        let now = Date()
+        // The start of a whole minute two minutes ago, so both rows of the first minute share it.
+        let minute = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 60).rounded(.down) * 60 - 120)
+        let reader = LocalTokenUsageReader(claudeRoot: claude, codexRoot: codex, collectionStartedAt: minute.addingTimeInterval(-60))
+        func stamp(_ seconds: TimeInterval) -> String { ISO8601DateFormatter().string(from: minute.addingTimeInterval(seconds)) }
+        func claudeRecord(_ fields: String, at seconds: TimeInterval) -> String { "{\"timestamp\":\"\(stamp(seconds))\",\(fields)}\n" }
+        try (claudeRecord(#""type":"user","promptId":"one","turnOrigin":"human","promptSource":"typed""#, at: 1)
+            + claudeRecord(#""type":"assistant","message":{"id":"a","stop_reason":"end_turn","usage":{"output_tokens":5000}}"#, at: 5)
+            + claudeRecord(#""type":"user","promptId":"two","turnOrigin":"human","promptSource":"typed""#, at: 62)
+            + claudeRecord(#""type":"assistant","message":{"id":"b","stop_reason":"end_turn","usage":{"output_tokens":3000}}"#, at: 65))
+            .write(to: claude.appending(path: "session.jsonl"), atomically: true, encoding: .utf8)
+        func codexEvent(_ fields: String, at seconds: TimeInterval) -> String {
+            "{\"type\":\"event_msg\",\"timestamp\":\"\(stamp(seconds))\",\"payload\":{\(fields)}}\n"
+        }
+        try (codexEvent(#""type":"task_started","turn_id":"turn""#, at: 2)
+            + codexEvent(#""type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"output_tokens":5000},"#
+                + #""last_token_usage":{"input_tokens":1000,"output_tokens":5000}}"#, at: 6))
+            .write(to: codex.appending(path: "session.jsonl"), atomically: true, encoding: .utf8)
+
+        // First minute: 10,000 between the two tools → 6,000 + 4,000 / 2. The next minute's 3,000 counts in full.
+        #expect(reader.readAgentActivity().confirmedTokens == 11_000)
+    }
+
     @Test func activeTurnIsReadFromRecentTailBeforeAnyUsageScan() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
