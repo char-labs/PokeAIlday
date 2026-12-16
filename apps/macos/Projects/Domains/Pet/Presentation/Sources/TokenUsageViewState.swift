@@ -110,6 +110,8 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     func recordLoungeVisit()
     /// The player talked to a Lounge facility; `facility` is a `LoungeService.analyticsName`.
     func recordLoungeFacility(_ facility: String)
+    /// The battle HUD showed `shownHP` but the hit page started at `startHP` (spec 2026-12-16-battle-hp-display-mismatch-analytics).
+    func recordBattleHPDisplayMismatch(shownHP: Int, startHP: Int, maxHP: Int, shownFrom: String)
 }
 
 public extension TokenUsageViewState {
@@ -122,6 +124,8 @@ public extension TokenUsageViewState {
     func recordLoungeVisit() {}
 
     func recordLoungeFacility(_ facility: String) {}
+
+    func recordBattleHPDisplayMismatch(shownHP: Int, startHP: Int, maxHP: Int, shownFrom: String) {}
 
     var encounterDisplayProgress: Double { game.encounterProgress(observedDesktopSeconds: 0) }
 

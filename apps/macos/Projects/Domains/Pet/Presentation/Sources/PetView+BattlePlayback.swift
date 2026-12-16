@@ -205,6 +205,10 @@ extension PetView {
             guard !Task.isCancelled else { localPlayback.isBusy = false; return }
             localPlayback.isBusy = false
         }
+        if linkBattle == nil, let mismatch = frames.shownHP.takeMismatch(at: step) {
+            store.recordBattleHPDisplayMismatch(shownHP: mismatch.shownHP, startHP: mismatch.startHP,
+                                                maxHP: mismatch.maxHP, shownFrom: mismatch.source.rawValue)
+        }
         localPlayback.begin(step.id)
         defer {
             if !Task.isCancelled, battleSteps.first?.id == step.id {

@@ -133,7 +133,10 @@ extension PetView {
             let displayedStepID = battleSteps.first?.id
             VStack(spacing: 0) {
                 BattleFrameReader(feed: frames) {
-                    HGSSBattleScene(frame: entranceFrame ?? currentLocalPlaybackFrame ?? localDialogueFrame ?? battleFrame ?? canonicalBattleFrame(player: pet, opponent: opponent),
+                    let sceneFrame = entranceFrame ?? currentLocalPlaybackFrame ?? localDialogueFrame ?? battleFrame ?? canonicalBattleFrame(player: pet, opponent: opponent)
+                    let _ = frames.shownHP.note(sceneFrame, step: entranceFrame == nil ? displayedStepID : nil,
+                        source: entranceFrame != nil ? .entrance : displayedStepID == nil ? .idle : .page)
+                    HGSSBattleScene(frame: sceneFrame,
                         sprite: sprite, message: battleMessage, mode: isGymBattle ? .trainer : .wild, partyCount: displayedBattlePartyCount,
                         battlefieldResource: HGSSBattleBackdrop.resource(trainerID: battleSteps.first?.gymID ?? battleGame.battle?.gym?.gymId,
                             palette: battleGame.battle?.gym?.battlefieldPalette ?? lastBattlefieldPalette), leaderFrame: gymLeaderFrame, cutIn: gymCutIn)

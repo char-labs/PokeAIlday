@@ -80,6 +80,15 @@ extension TokenUsageStore {
         analytics.record(AnalyticsEvent(name: "lounge_facility_used", properties: ["facility": .string(facility)]))
     }
 
+    /// `battle_hp_display_mismatch`: numbers and the screen only (spec 2026-12-16-battle-hp-display-mismatch-analytics).
+    func recordBattleHPDisplayMismatch(shownHP: Int, startHP: Int, maxHP: Int, shownFrom: String) {
+        var properties: [String: AnalyticsEvent.Value] = [
+            "shownHP": .int(shownHP), "startHP": .int(startHP), "maxHP": .int(maxHP), "shownFrom": .string(shownFrom),
+        ]
+        if let battle = game.battle { properties["battleKind"] = .string(AnalyticsTransition.battleKind(battle)) }
+        analytics.record(AnalyticsEvent(name: "battle_hp_display_mismatch", properties: properties))
+    }
+
     func recordDisplay(_ display: AnalyticsDisplay) {
         guard isLocalOnly else { return }
         let items = displayTracker.resolve(display, game: game)

@@ -213,6 +213,20 @@ struct AnalyticsRuntimeTests {
         #expect(AnalyticsValueLabel.korean(property: "facility", value: "exchange") == "BP 교환소")
     }
 
+    /// Spec 2026-12-16-battle-hp-display-mismatch-analytics: HP numbers and the screen only; no battle, no battle kind.
+    @Test func battleHPDisplayMismatchRecordsNumbersOnly() throws {
+        let suite = "analytics-hp-mismatch-\(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let analytics = RecordingAnalytics()
+        let store = try makeStore(suite, url: folder.appendingPathComponent("game.json"), analytics: analytics)
+        store.recordBattleHPDisplayMismatch(shownHP: 20, startHP: 10, maxHP: 20, shownFrom: "entrance")
+        let event = try #require(analytics.events.last)
+        #expect(event.name == "battle_hp_display_mismatch")
+        #expect(event.properties == ["shownHP": .int(20), "startHP": .int(10), "maxHP": .int(20), "shownFrom": .string("entrance")])
+        #expect(AnalyticsValueLabel.korean(property: "shownFrom", value: "idle") == "명령 대기")
+    }
+
     @Test func anEvolutionLaterUsesTheWindowThatUnlockedIt() async throws {
         let suite = "analytics-window-\(UUID())"
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)

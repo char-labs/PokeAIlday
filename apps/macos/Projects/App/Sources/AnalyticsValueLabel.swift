@@ -33,6 +33,7 @@ enum AnalyticsValueLabel {
         ],
         "facility": ["heal": "회복", "shop": "상점", "drinks": "자판기", "pc": "PC", "tv": "TV", "trade": "교환 코너",
                      "battle": "대전 코너", "exchange": "BP 교환소", "guide": "손님"],
+        "shownFrom": ["entrance": "배틀 등장", "idle": "명령 대기", "page": "앞 대사 페이지"],
         "kind": ["levelUp": "레벨업", "moveLearning": "기술 습득", "evolution": "진화"],
         "battleKind": ["wild": "야생", "gym": "관장전", "trainer": "트레이너전"],
         "boss": ["green": "그린", "red": "레드"],

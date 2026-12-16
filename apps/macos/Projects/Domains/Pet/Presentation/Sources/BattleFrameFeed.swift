@@ -21,6 +21,8 @@ import SwiftUI
     @ObservationIgnored var remote: BattleAnimationFrame? { didSet { changed() } }
     @ObservationIgnored var gymLeader: GymLeaderFrame? { didSet { changed() } }
     @ObservationIgnored var gymCutIn: GymCutIn? { didSet { changed() } }
+    /// The player's HP the HUD last drew; noted while drawing, so it never redraws anything.
+    @ObservationIgnored var shownHP = BattleShownHPCheck()
 
     private func changed() {
         revision &+= 1
