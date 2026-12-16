@@ -154,17 +154,20 @@ struct HGSSLoungeView: View {
         }
     }
 
-    /// Holding an arrow keeps walking; a hidden or inactive panel lets go.
+    /// Holding an arrow keeps walking; a hidden panel, or one that lost the keyboard, lets go.
     private func isHeld(_ facing: LoungeFacing) -> Bool {
         let codes: [LoungeFacing: CGKeyCode] = [.up: 126, .down: 125, .left: 123, .right: 124]
-        guard NSApp.isActive, let code = codes[facing] else { return false }
+        guard hasKeyboard, let code = codes[facing] else { return false }
         return CGEventSource.keyState(.combinedSessionState, key: code)
     }
 
     /// Running shoes: Space or Shift held, in place of HGSS's B.
     private func isRunHeld() -> Bool {
-        NSApp.isActive && (NSEvent.modifierFlags.contains(.shift) || CGEventSource.keyState(.combinedSessionState, key: 49))
+        hasKeyboard && (NSEvent.modifierFlags.contains(.shift) || CGEventSource.keyState(.combinedSessionState, key: 49))
     }
+
+    /// The game panel is non-activating, so `NSApp.isActive` stays false while it takes the keys; ask for a key window.
+    private var hasKeyboard: Bool { NSApp.windows.contains(where: \.isKeyWindow) }
 
     // MARK: Staff and PCs
 
