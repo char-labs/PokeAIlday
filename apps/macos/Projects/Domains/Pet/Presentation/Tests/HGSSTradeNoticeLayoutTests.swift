@@ -83,7 +83,7 @@ struct HGSSTradeNoticeLayoutTests {
             let stripLines = lines(PixelMeasure(image).rows(inColumns: px(8)..<px(350), where: white).filter((px(336)..<px(380)).contains))
 
             // Each line drawn alone at the strip's lettering, never shrunk: same height (descenders differ per line).
-            let notice = L10n.t("상대가 앱을 업데이트하면\n볼트태클 포켓몬을 받을 수 있어요.").components(separatedBy: "\n")
+            let notice = L10n.t("상대가 앱을 업데이트하면\n이 포켓몬을 받을 수 있어요.").components(separatedBy: "\n")
             let fullHeights = try notice.map { line -> Int in
                 let reference = ImageRenderer(content: Text(line).font(HGSS.font(HGSS.ds(9))).foregroundStyle(Color.white)
                     .fixedSize().padding(4).background(Color.black))

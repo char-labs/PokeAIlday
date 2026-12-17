@@ -50,12 +50,64 @@ struct LocalGameSaveStoreTests {
         let store = LocalGameSaveStore(url: directory.appendingPathComponent("local.json"))
         try store.save(TrainerGame())
         try store.save(TrainerGame())
-        let future = Data("{\"schemaVersion\":3}".utf8)
+        let future = Data("{\"schemaVersion\":4}".utf8)
         try future.write(to: store.url)
-        #expect(throws: LocalGameSaveStore.Failure.unsupportedVersion(3)) { try store.load() }
-        #expect(throws: LocalGameSaveStore.Failure.unsupportedVersion(3)) { try store.save(TrainerGame()) }
+        #expect(throws: LocalGameSaveStore.Failure.unsupportedVersion(4)) { try store.load() }
+        #expect(throws: LocalGameSaveStore.Failure.unsupportedVersion(4)) { try store.save(TrainerGame()) }
         #expect(try Data(contentsOf: store.url) == future)
     }
+    /// Apps before the Johto species refuse version 3 and keep the file; a save they can read stays version 2.
+    @Test func onlySavesWithJohtoDataUseVersionThree() throws {
+        func local(_ species: String, level: Int = 10) -> GamePokemon {
+            var pet = GamePokemon(species: species, level: level)
+            var random = LocalBattleRandom(state: 5)
+            pet.refreshLocalStats(random: &random)
+            return pet
+        }
+        func version(_ game: TrainerGame) -> Int { LocalGameSaveStore.Snapshot(game: game).schemaVersion }
+        var kanto = TrainerGame()
+        #expect(version(kanto) == 2)
+        kanto.chooseLocalStarter("Squirtle", seed: 1)
+        #expect(version(kanto) == 2)
+
+        let chikorita = local("Chikorita")
+        var places: [String: TrainerGame] = [:]
+        places["party"] = { var game = kanto; game.pokemon.append(chikorita); return game }()
+        places["box"] = { var game = kanto; game.storage.place(chikorita, box: 0, slot: 0, now: Date()); return game }()
+        places["pending capture"] = { var game = kanto; game.pendingCapturedPokemon = chikorita; return game }()
+        places["pending encounter"] = { var game = kanto; game.pendingEncounter = WildEncounter(pokemon: chikorita, createdAt: Date()); return game }()
+        places["trainer's next Pokémon"] = {
+            var game = kanto
+            var encounter = WildEncounter(pokemon: local("Rattata"), createdAt: Date())
+            encounter.trainer = .init(classID: "youngster", remainingOpponents: [chikorita])
+            game.pendingEncounter = encounter
+            return game
+        }()
+        places["wild battle"] = { var game = kanto; game.battle = BattleState(wild: chikorita, log: ""); return game }()
+        places["unsettled trade"] = { var game = kanto; game.unsettledTrade = TradeRecord(id: UUID(), peer: UUID(), given: chikorita, receivedID: kanto.pokemon[0].id); return game }()
+        places["caught"] = { var game = kanto; game.caughtSpecies = [152]; return game }()
+        places["recent wild"] = { var game = kanto; game.recentWildSpecies = [152]; return game }()
+        places["new move"] = {
+            var game = kanto
+            var pikachu = local("Pikachu", level: 25)
+            pikachu.moves[0] = LocalMoveCatalog.data.moves.first { $0.moveId == 204 }!
+            game.pokemon.append(pikachu)
+            return game
+        }()
+        for (place, game) in places { #expect(version(game) == 3, "\(place)") }
+
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = LocalGameSaveStore(url: directory.appendingPathComponent("game.json"))
+        let johto = try #require(places["party"])
+        try store.save(johto)
+        let loaded = try #require(try store.load()).snapshot
+        #expect(loaded.schemaVersion == 3 && loaded.game == johto)
+        #expect(try store.decode(store.encode(loaded.game)).schemaVersion == 3)
+        try store.save(kanto)
+        #expect(try store.load()?.snapshot.schemaVersion == 2)
+    }
+
     @Test func onlineSaveIsNotSilentlyConverted() throws {
         let store = LocalGameSaveStore(url: URL(fileURLWithPath: "/unused"))
         let local = try JSONEncoder().encode(LocalGameSaveStore.Snapshot(game: TrainerGame()))

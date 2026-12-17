@@ -440,7 +440,7 @@ struct TradeExchangeTests {
         var gold = adventure("Gold", starter: "Squirtle", seed: 1)
         let card = try #require(gold.tradeTrainer)
         // The handshake stays readable both ways.
-        let newAccept = TradeMessage.accept(card, previewsFocus: true, acceptsVoltTackle: true)
+        let newAccept = TradeMessage.accept(card, previewsFocus: true, acceptsVoltTackle: true, acceptsJohto: true)
         #expect(try JSONDecoder().decode(PreviousMessage.self, from: JSONEncoder().encode(newAccept)) == .accept(card, previewsFocus: true))
         let newRequest = TradeMessage.request(card, session: card.id, previewsFocus: true, acceptsVoltTackle: true)
         #expect(try JSONDecoder().decode(PreviousMessage.self, from: JSONEncoder().encode(newRequest)) == .request(card, session: card.id, previewsFocus: true))
@@ -466,6 +466,59 @@ struct TradeExchangeTests {
         #expect(gold.tradeRejection(giving: pikachu.id, peerAcceptsVoltTackle: true) == nil)
         // Other Pokémon are offered to an old app as before.
         #expect(gold.tradeRejection(giving: try #require(gold.activeID), peerAcceptsVoltTackle: false) == nil)
+    }
+
+    /// An app from before the Johto species reads only #1-151 and their moves; what it would refuse as edited is
+    /// stopped here with the update notice instead.
+    @Test func olderAppsOnlyGetWhatTheyCanRead() throws {
+        var gold = adventure("Gold", starter: "Squirtle", seed: 1)
+        func local(_ species: String, level: Int) -> GamePokemon {
+            var pet = GamePokemon(species: species, level: level)
+            var random = LocalBattleRandom(state: 3)
+            pet.refreshLocalStats(random: &random)
+            return pet
+        }
+        let chikorita = local("Chikorita", level: 10)
+        let pikachu = local("Pikachu", level: 25)
+        var charming = local("Pikachu", level: 25)
+        charming.moves[0] = try #require(LocalMoveCatalog.data.moves.first { $0.moveId == 204 })
+        var pichuLearned = local("Pikachu", level: 25)
+        let learning = try #require(pichuLearned.learning)
+        pichuLearned.learning = MoveLearningState(catalogVersion: learning.catalogVersion, level: learning.level, species: 172,
+                                                  processed: learning.processed, pending: [])
+        gold.pokemon += [chikorita, charming, pikachu, pichuLearned]
+        for pet in [chikorita, charming, pichuLearned] {
+            #expect(gold.tradeRejection(giving: pet.id, peerAcceptsJohto: false) == .peerNeedsUpdate, "\(pet.name)")
+            #expect(gold.tradeRejection(giving: pet.id, peerAcceptsJohto: true) == nil, "\(pet.name)")
+            #expect(!pet.isReadableByKantoApps && pet.followsGameRules)
+        }
+        #expect(gold.tradeRejection(giving: pikachu.id, peerAcceptsJohto: false) == nil && pikachu.isReadableByKantoApps)
+        #expect(TradeRejection.peerNeedsUpdate.message == "상대가 앱을 업데이트하면\n이 포켓몬을 받을 수 있어요.")
+    }
+
+    @Test func olderTradeMessagesStillDecode() throws {
+        enum PreviousMessage: Codable, Equatable {
+            case request(TradeTrainer, session: UUID, previewsFocus: Bool?, acceptsVoltTackle: Bool?)
+            case accept(TradeTrainer, previewsFocus: Bool?, acceptsVoltTackle: Bool?)
+        }
+        let card = try #require(adventure("Gold", starter: "Squirtle", seed: 1).tradeTrainer)
+        let oldAccept = try JSONDecoder().decode(TradeMessage.self, from: JSONEncoder().encode(PreviousMessage.accept(card, previewsFocus: true, acceptsVoltTackle: true)))
+        #expect(oldAccept == .accept(card, previewsFocus: true, acceptsVoltTackle: true, acceptsJohto: nil))
+        let oldRequest = try JSONDecoder().decode(TradeMessage.self, from: JSONEncoder().encode(PreviousMessage.request(card, session: card.id, previewsFocus: true, acceptsVoltTackle: true)))
+        #expect(oldRequest == .request(card, session: card.id, previewsFocus: true, acceptsVoltTackle: true, acceptsJohto: nil))
+        // Older apps still read the new handshake.
+        let newRequest = TradeMessage.request(card, session: card.id, previewsFocus: true, acceptsVoltTackle: true, acceptsJohto: true)
+        #expect(try JSONDecoder().decode(PreviousMessage.self, from: JSONEncoder().encode(newRequest)) == .request(card, session: card.id, previewsFocus: true, acceptsVoltTackle: true))
+
+        var toOld = TradeSession(requesting: card)
+        toOld.receive(oldAccept)
+        #expect(toOld.phase == .choosing && toOld.peerAcceptsVoltTackle && !toOld.peerAcceptsJohto)
+        #expect(!TradeSession(incomingFrom: card, id: card.id, acceptsVoltTackle: true).peerAcceptsJohto)
+        var incoming = TradeSession(incomingFrom: card, id: card.id, acceptsJohto: true)
+        #expect(incoming.peerAcceptsJohto && incoming.accept(as: card) == .accept(card, previewsFocus: true, acceptsVoltTackle: true, acceptsJohto: true))
+        var toNew = TradeSession(requesting: card)
+        toNew.receive(.accept(card, previewsFocus: true, acceptsVoltTackle: true, acceptsJohto: true))
+        #expect(toNew.peerAcceptsJohto)
     }
 
     @Test func aRecordedTradeIsSettledOrTakenBackExactly() throws {

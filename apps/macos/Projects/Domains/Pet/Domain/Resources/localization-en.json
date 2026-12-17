@@ -154,7 +154,7 @@
  "상대가 교환을 마치지 못해 원래대로 되돌렸어요.": "The other trainer couldn't finish the trade, so it was undone.",
  "조작된 포켓몬은\n교환할 수 없어요.": "Edited Pokémon\ncan't be traded.",
  "보낸 포켓몬이 규칙에 맞지 않아요.\n조작된 포켓몬은 교환할 수 없어요.": "Your Pokémon broke the rules.\nEdited Pokémon can't be traded.",
- "상대가 앱을 업데이트하면\n볼트태클 포켓몬을 받을 수 있어요.": "The other app must be updated\nto receive Volt Tackle Pokémon.",
+ "상대가 앱을 업데이트하면\n이 포켓몬을 받을 수 있어요.": "The other app must be updated\nto receive this Pokémon.",
  "교환하고 있어요…": "Trading…",
  "교환이 끝났어요! 펫을 눌러 확인해 보세요.": "The trade is done! Click your pet to see it.",
  "{name|이/가} 교환을 신청했어요.": "{name} wants to trade.",

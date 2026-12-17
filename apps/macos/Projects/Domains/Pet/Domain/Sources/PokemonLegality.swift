@@ -9,16 +9,19 @@ enum PokemonLegality {
     /// The processed-move history has no fixed size; this only keeps a crafted one from growing without bound.
     static let historyLimit = 512
     static let nicknameLimit = 10
+    /// The last species apps before the Johto species know.
+    static let kantoAppsLastDex = 151
 
     /// HGSS limits: 255 per stat, 510 in total (`BattleScript_CalcEffortValues`).
     static func isLegalEffort(_ evs: [Int]) -> Bool {
         evs.count == 6 && evs.allSatisfy { (0...GamePokemon.maxEffortPerStat).contains($0) } && evs.reduce(0, +) <= GamePokemon.maxEffortTotal
     }
 
-    static func verified(_ pet: GamePokemon) -> GamePokemon? {
+    /// `lastDex` checks the Pokémon as an app that knows only species up to it would (151: apps before the Johto species).
+    static func verified(_ pet: GamePokemon, through lastDex: Int = 251) -> GamePokemon? {
         let profile = pet.progression.profile
         guard LocalGameSaveStore.isLegal(pet), pet.temporaryBattleForm == nil, pet.battleSubstitute == nil, pet.battleVanished == nil,
-              let species = KantoSpecies.species(named: pet.name),
+              let species = KantoSpecies.species(named: pet.name), species.dexNumber <= lastDex,
               let entry = LocalBattleCatalog.stats.species.first(where: { $0.dexNumber == species.dexNumber }),
               (pet.nickname?.count ?? 0) <= nicknameLimit,
               pet.heldItem.map({ LocalBattleCatalog.abilityMetadata.itemNames[$0] != nil }) ?? true,
@@ -53,7 +56,7 @@ enum PokemonLegality {
             if fainted { result.hp = 0 }
         }
 
-        let lineage = lineage(of: species.dexNumber)
+        let lineage = lineage(of: species.dexNumber, through: lastDex)
         let levelUp = levelUpMoves(lineage: lineage, level: profile.level)
         // A Lv.20+ wild Pikachu can arrive knowing Volt Tackle (`LocalWildEncounterPolicy.teachVoltTackle`).
         let voltTackle: Set<Int> = lineage.contains(LocalWildEncounterPolicy.pikachuDexNumber)
@@ -94,19 +97,21 @@ enum PokemonLegality {
         return move
     }
 
-    /// The species and every earlier stage it can have evolved from in this game.
-    static func lineage(of dex: Int) -> Set<Int> {
+    /// The species and every earlier stage it can have evolved from in this game, without stages above `lastDex`.
+    /// Follows the catalogue's `evolvesFrom` only, so baby Pokémon (Pichu before Pikachu) count as earlier stages.
+    static func lineage(of dex: Int, through lastDex: Int = 251) -> Set<Int> {
         var result: Set<Int> = [dex]
         var current = dex
-        while let earlier = KantoSpecies.catalog.first(where: { $0.evolution?.targetDexNumber == current })?.dexNumber
-                ?? KantoSpecies.tradeEvolutions.first(where: { $0.value == current })?.key
-                ?? KantoSpecies.stoneEvolutions.values.lazy.compactMap({ routes in routes.first { $0.value == current }?.key }).first,
-              !result.contains(earlier) {
+        while let earlier = earlierStage[current], earlier <= lastDex, !result.contains(earlier) {
             result.insert(earlier)
             current = earlier
         }
         return result
     }
+
+    private static let earlierStage = Dictionary(uniqueKeysWithValues: LocalBattleCatalog.stats.species.compactMap { entry in
+        entry.evolvesFrom.map { (entry.dexNumber, $0) }
+    })
 
     /// Level-up moves of the species or an earlier stage, up to the current level: a late evolution keeps what the
     /// earlier stage learned, and a later stage's moves are never counted.
@@ -128,4 +133,6 @@ enum PokemonLegality {
 public extension GamePokemon {
     /// Whether a trade partner would accept this Pokémon: the check `PokemonLegality` runs on arrival.
     var followsGameRules: Bool { PokemonLegality.verified(self) != nil }
+    /// Whether an app from before the Johto species would accept it: #1-151 and what they learn there.
+    var isReadableByKantoApps: Bool { PokemonLegality.verified(self, through: PokemonLegality.kantoAppsLastDex) != nil }
 }

@@ -168,7 +168,7 @@ struct TradeCenterTests {
         gold.center.request(try #require(lyra.game.tradeTrainer))
         // The previous version uses the same accept envelope without the capability.
         lyra.link.drops = { message in
-            guard case .accept(let trainer, _, _) = message else { return false }
+            guard case .accept(let trainer, _, _, _) = message else { return false }
             gold.link.onMessage?(.accept(trainer))
             return true
         }

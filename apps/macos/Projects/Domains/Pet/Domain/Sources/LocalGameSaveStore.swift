@@ -13,9 +13,10 @@ public struct LocalGameSaveStore: Sendable {
     public struct Snapshot: Codable, Equatable {
         public let schemaVersion: Int
         public let game: TrainerGame
-        /// 2 adds PC storage. Older apps refuse it instead of re-saving without the boxes.
-        public static let currentVersion = 2
-        public init(game: TrainerGame) { schemaVersion = Self.currentVersion; self.game = game }
+        /// 2 adds PC storage, 3 the Johto species and moves. Older apps refuse a newer version instead of re-saving
+        /// without what they cannot read, so a save without Johto data stays 2 and still opens in them.
+        public static let currentVersion = 3
+        public init(game: TrainerGame) { schemaVersion = game.holdsJohtoData ? 3 : 2; self.game = game }
     }
     public struct Loaded {
         public let snapshot: Snapshot
@@ -101,10 +102,19 @@ public struct LocalGameSaveStore: Sendable {
         return snapshot
     }
 
-    static func isLegal(_ game: TrainerGame) -> Bool {
-        let owned = game.pokemon + game.storage.allPokemon + [game.pendingCapturedPokemon].compactMap { $0 }
-        let pets = owned + [game.pendingEncounter?.pokemon, game.battle?.wild].compactMap { $0 }
+    static func ownedPokemon(in game: TrainerGame) -> [GamePokemon] {
+        game.pokemon + game.storage.allPokemon + [game.pendingCapturedPokemon].compactMap { $0 }
+    }
+
+    /// Every Pokémon the save holds outside a trade record: owned, waiting to be met and in battle.
+    static func heldPokemon(in game: TrainerGame) -> [GamePokemon] {
+        ownedPokemon(in: game) + [game.pendingEncounter?.pokemon, game.battle?.wild].compactMap { $0 }
             + (game.battle?.gym?.remainingOpponents ?? []) + (game.pendingEncounter?.trainer?.remainingOpponents ?? [])
+    }
+
+    static func isLegal(_ game: TrainerGame) -> Bool {
+        let owned = ownedPokemon(in: game)
+        let pets = heldPokemon(in: game)
         let badges = game.earnedGymBadges.map(\.badge)
         return game.money >= 0 && game.money <= TrainerGame.maximumMoney && game.pokemon.count <= TrainerGame.maximumPokemonCount
             && Set(owned.map(\.id)).count == owned.count
@@ -243,5 +253,23 @@ public struct LocalGameSaveStore: Sendable {
             if hasBackup { try replace(backup, destination.appendingPathExtension("backup")) }
             try replace(primary, destination)
         }
+    }
+}
+
+public extension TrainerGame {
+    /// Whether apps before the Johto species could not read this save: a species above #151 or one of the new moves
+    /// anywhere a Pokémon is kept, or a Johto species in the Pokédex and encounter lists. Such a save is version 3.
+    var holdsJohtoData: Bool {
+        let pets = LocalGameSaveStore.heldPokemon(in: self) + [unsettledTrade?.given].compactMap { $0 }
+        return pets.contains(where: \.holdsJohtoData)
+            || (caughtSpecies + recentWildSpecies + wildCaughtUniqueSpecies).contains { $0 > PokemonLegality.kantoAppsLastDex }
+    }
+}
+
+extension GamePokemon {
+    var holdsJohtoData: Bool {
+        (KantoSpecies.species(named: name)?.dexNumber ?? 0) > PokemonLegality.kantoAppsLastDex
+            || (learning?.species ?? 0) > PokemonLegality.kantoAppsLastDex
+            || (moves + (learning?.pending ?? [])).contains { $0.moveId.map(LocalMoveCatalog.johtoMoveIDs.contains) ?? false }
     }
 }

@@ -36,12 +36,22 @@ struct PokemonLegalityTests {
         }
     }
 
+    /// Lineage follows the catalogue's earlier stages (PokeAPI `evolves_from_species_id`), baby Pokémon included;
+    /// `through` leaves out stages an app with fewer species would not know.
+    @Test func lineageFollowsEveryEarlierStage() {
+        let expected: [Int: Set<Int>] = [154: [152, 153, 154], 212: [123, 212], 197: [133, 197], 242: [113, 242],
+            26: [172, 25, 26], 36: [173, 35, 36], 40: [174, 39, 40], 106: [236, 106], 237: [236, 237], 124: [238, 124],
+            125: [239, 125], 126: [240, 126], 169: [41, 42, 169], 186: [60, 61, 186], 230: [116, 117, 230]]
+        for (dex, stages) in expected { #expect(PokemonLegality.lineage(of: dex) == stages, "dex \(dex)") }
+        #expect(PokemonLegality.lineage(of: 26, through: 151) == [25, 26])
+    }
+
     @Test func aPokemonKeepsMovesFromEarlierStagesAndFromMachinesButNotFromLaterStages() throws {
         var charmeleon = pokemon("Charmeleon", level: 20)
         let lineage = PokemonLegality.lineage(of: 5)
         #expect(lineage == [4, 5] && PokemonLegality.lineage(of: 68) == [66, 67, 68])
         let raichuLineage = PokemonLegality.lineage(of: 26)
-        #expect(raichuLineage == [25, 26])
+        #expect(raichuLineage == [172, 25, 26])
         var raichu = pokemon("Raichu", level: 20)
         let pikachuMove = try #require(PokemonLegality.levelUpMoves(lineage: raichuLineage, level: 20)
             .subtracting(PokemonLegality.levelUpMoves(lineage: [26], level: 20)).first)

@@ -256,7 +256,8 @@ struct HGSSTradeScreen: View {
                     .frame(width: 236, height: 44)
                     .background(offered ? HGSSTradeTrainerRow.cardBand : Color.white.opacity(0.92), in: HGSSFrame(radius: 4))
                     .overlay { HGSSFrame(radius: 4).stroke(cursor == index ? Color.white : HGSS.ink, lineWidth: cursor == index ? 3 : 1) }
-                    .opacity(pokemon.hp > 0 && pokemon.followsGameRules && (session.peerAcceptsVoltTackle || !pokemon.knowsVoltTackle) ? 1 : 0.6)
+                    .opacity(pokemon.hp > 0 && pokemon.followsGameRules && (session.peerAcceptsVoltTackle || !pokemon.knowsVoltTackle)
+                              && (session.peerAcceptsJohto || pokemon.isReadableByKantoApps) ? 1 : 0.6)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

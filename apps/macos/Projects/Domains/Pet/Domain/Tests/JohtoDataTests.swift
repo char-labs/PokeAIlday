@@ -102,16 +102,18 @@ struct JohtoDataTests {
         #expect(restored.recentWildSpecies == [152, 251])
     }
 
-    /// The earlier-stage data equals the lineage Heart Scales and trade checks use today (stage 2 switches lineage to it).
-    @Test func evolvesFromMatchesTodaysKantoLineage() {
+    /// Within #1-151 the earlier-stage data adds nothing to the game's own evolutions: lineage through 151 is exactly
+    /// what the level, trade and stone evolution tables reach.
+    @Test func kantoLineageMatchesTheEvolutionTables() {
+        var earlier: [Int: Int] = [:]
+        for species in KantoSpecies.catalog { if let target = species.evolution?.targetDexNumber { earlier[target] = species.dexNumber } }
+        for (from, to) in KantoSpecies.tradeEvolutions { earlier[to] = from }
+        for routes in KantoSpecies.stoneEvolutions.values { for (from, to) in routes { earlier[to] = from } }
         for dex in 1...151 {
-            var lineage: Set<Int> = [dex]
+            var expected: Set<Int> = [dex]
             var current = dex
-            while let parent = parent(of: current), parent <= 151 {
-                lineage.insert(parent)
-                current = parent
-            }
-            #expect(lineage == PokemonLegality.lineage(of: dex), "dex \(dex)")
+            while let parent = earlier[current], expected.insert(parent).inserted { current = parent }
+            #expect(PokemonLegality.lineage(of: dex, through: 151) == expected, "dex \(dex)")
         }
     }
 

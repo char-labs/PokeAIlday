@@ -123,7 +123,7 @@ public final class TradeCenter {
         let started = TradeSession(requesting: peer)
         session = started
         link.connect(to: peer)
-        link.send(.request(me, session: started.id, previewsFocus: true, acceptsVoltTackle: true))
+        link.send(.request(me, session: started.id, previewsFocus: true, acceptsVoltTackle: true, acceptsJohto: true))
         scheduleAnswerTimeout()
     }
 
@@ -157,7 +157,8 @@ public final class TradeCenter {
     public func offer(_ id: UUID) -> TradeRejection? {
         let current = game()
         if let rejection = current.tradeRejection(giving: id, receiving: session?.theirOffer,
-                                                  peerAcceptsVoltTackle: session?.peerAcceptsVoltTackle ?? true) { return rejection }
+                                                  peerAcceptsVoltTackle: session?.peerAcceptsVoltTackle ?? true,
+                                                  peerAcceptsJohto: session?.peerAcceptsJohto ?? true) { return rejection }
         guard let pokemon = current.pokemonForTrade(id), let message = session?.offer(pokemon) else { return .notInParty }
         link.send(message)
         return nil
@@ -204,7 +205,7 @@ public final class TradeCenter {
                 notice = L10n.t("지난 교환이 상대에게 저장되지 않아 원래대로 되돌렸어요.")
             }
             return
-        case .request(let trainer, let id, let previewsFocus, let acceptsVoltTackle):
+        case .request(let trainer, let id, let previewsFocus, let acceptsVoltTackle, let acceptsJohto):
             // Only one trade at a time; a request during one is answered for the player.
             // A blocked trainer is answered without the player being asked. Settling an earlier trade with them
             // (`unsettled` above) still works.
@@ -213,7 +214,8 @@ public final class TradeCenter {
                   trainer.id != current.trainer?.id, !current.isBlocked(trainer.id) else { link.send(.decline); return }
             asking = nil
             cancelTimer()
-            session = TradeSession(incomingFrom: trainer, id: id, previewsFocus: previewsFocus == true, acceptsVoltTackle: acceptsVoltTackle == true)
+            session = TradeSession(incomingFrom: trainer, id: id, previewsFocus: previewsFocus == true, acceptsVoltTackle: acceptsVoltTackle == true,
+                                   acceptsJohto: acceptsJohto == true)
         case .focus:
             session?.receive(message)
             return

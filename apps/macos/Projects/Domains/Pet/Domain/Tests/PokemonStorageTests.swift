@@ -196,8 +196,8 @@ struct PokemonStorageTests {
         #expect(migrated.storage.boxes[0].slots.prefix(3).map { $0?.id } == overflow)
         #expect(!migrated.requiresRosterCapacityResolution())
         #expect(try store.decode(store.encode(migrated)).schemaVersion == 2)
-        root["schemaVersion"] = 3
-        #expect(throws: LocalGameSaveStore.Failure.unsupportedVersion(3)) { try store.decode(JSONSerialization.data(withJSONObject: root)) }
+        root["schemaVersion"] = 4
+        #expect(throws: LocalGameSaveStore.Failure.unsupportedVersion(4)) { try store.decode(JSONSerialization.data(withJSONObject: root)) }
     }
 
     @Test func saveRejectsAPokemonInBothThePartyAndABox() throws {

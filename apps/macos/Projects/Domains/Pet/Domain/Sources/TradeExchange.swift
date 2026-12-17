@@ -36,7 +36,8 @@ public enum TradeRejection: Error, Equatable, Sendable {
     case tamperedPokemon
     /// The other side refused this side's offer because it breaks the game's rules.
     case offerRefused
-    /// The other app predates the Volt Tackle Pikachu and would refuse this Pokémon as edited (spec 2026-12-07-wild-pikachu-volt-tackle).
+    /// The other app predates the Volt Tackle Pikachu (spec 2026-12-07-wild-pikachu-volt-tackle) or the Johto species
+    /// and their moves, and would refuse this Pokémon as edited.
     case peerNeedsUpdate
 
     public var message: String {
@@ -56,7 +57,7 @@ public enum TradeRejection: Error, Equatable, Sendable {
         case .peerFailed: L10n.t("상대가 교환을 마치지 못해 원래대로 되돌렸어요.")
         case .tamperedPokemon: L10n.t("조작된 포켓몬은\n교환할 수 없어요.")
         case .offerRefused: L10n.t("보낸 포켓몬이 규칙에 맞지 않아요.\n조작된 포켓몬은 교환할 수 없어요.")
-        case .peerNeedsUpdate: L10n.t("상대가 앱을 업데이트하면\n볼트태클 포켓몬을 받을 수 있어요.")
+        case .peerNeedsUpdate: L10n.t("상대가 앱을 업데이트하면\n이 포켓몬을 받을 수 있어요.")
         }
     }
 }
@@ -85,15 +86,17 @@ extension TrainerGame {
     }
 
     /// Whether `id` may be given for `received` (nil while the other side has not chosen yet).
-    /// `peerAcceptsVoltTackle` is false for an app that never said it reads a Volt Tackle Pikachu.
-    public func tradeRejection(giving id: UUID, receiving received: GamePokemon? = nil, peerAcceptsVoltTackle: Bool = true) -> TradeRejection? {
+    /// `peerAcceptsVoltTackle` and `peerAcceptsJohto` are false for an app that never said it reads a Volt Tackle Pikachu
+    /// or the Johto species and moves.
+    public func tradeRejection(giving id: UUID, receiving received: GamePokemon? = nil, peerAcceptsVoltTackle: Bool = true,
+                               peerAcceptsJohto: Bool = true) -> TradeRejection? {
         if let block = tradeBlock { return block }
         guard unsettledTrade == nil else { return .pendingTrade }
         guard let mine = pokemon.first(where: { $0.id == id }) else { return .notInParty }
         // The same check the other side runs: an edited Pokémon is stopped here, with the reason, before it is offered.
         guard mine.followsGameRules else { return .tamperedPokemon }
         // An older app would refuse it as edited and block this trainer, so it is not offered there.
-        guard peerAcceptsVoltTackle || !mine.knowsVoltTackle else { return .peerNeedsUpdate }
+        guard peerAcceptsVoltTackle || !mine.knowsVoltTackle, peerAcceptsJohto || mine.isReadableByKantoApps else { return .peerNeedsUpdate }
         let healthyAfter = pokemon.contains { $0.id != id && $0.hp > 0 } || (received.map { $0.hp > 0 } ?? true)
         guard healthyAfter else { return .lastHealthy }
         return received.flatMap { tradeRejection(receiving: $0, giving: id) }
@@ -215,9 +218,10 @@ public protocol TradeLink: AnyObject {
 /// One line of the nearby-trade conversation between two Macs.
 public enum TradeMessage: Codable, Equatable, Sendable {
     /// Sent by the trainer who picked the other from the list, with the ID both sides file the trade under.
-    /// `acceptsVoltTackle`: this app reads a Volt Tackle Pikachu as legal. Older apps neither send nor read it.
-    case request(TradeTrainer, session: UUID, previewsFocus: Bool? = nil, acceptsVoltTackle: Bool? = nil)
-    case accept(TradeTrainer, previewsFocus: Bool? = nil, acceptsVoltTackle: Bool? = nil)
+    /// `acceptsVoltTackle`: this app reads a Volt Tackle Pikachu as legal; `acceptsJohto`: it reads #152-251 and their
+    /// moves (and baby moves a Heart Scale recalls). Older apps neither send nor read them.
+    case request(TradeTrainer, session: UUID, previewsFocus: Bool? = nil, acceptsVoltTackle: Bool? = nil, acceptsJohto: Bool? = nil)
+    case accept(TradeTrainer, previewsFocus: Bool? = nil, acceptsVoltTackle: Bool? = nil, acceptsJohto: Bool? = nil)
     case decline
     /// A cursor preview shows a species during selection. Nil clears it.
     case focus(dexNumber: Int?)
@@ -263,6 +267,7 @@ public struct TradeSession: Equatable, Sendable {
     private var theirFocus: KantoSpecies?
     public private(set) var supportsFocusPreview = false
     public private(set) var peerAcceptsVoltTackle = false
+    public private(set) var peerAcceptsJohto = false
     public private(set) var iConfirmed = false
     public private(set) var theyConfirmed = false
     /// The other side saved the swap (or went silent after both confirmed, which counts as saved).
@@ -271,10 +276,11 @@ public struct TradeSession: Equatable, Sendable {
     public private(set) var commitUnheard = false
 
     public init(requesting peer: TradeTrainer, id: UUID = UUID()) { self.id = id; self.peer = peer; phase = .requesting }
-    public init(incomingFrom peer: TradeTrainer, id: UUID, previewsFocus: Bool = false, acceptsVoltTackle: Bool = false) {
+    public init(incomingFrom peer: TradeTrainer, id: UUID, previewsFocus: Bool = false, acceptsVoltTackle: Bool = false, acceptsJohto: Bool = false) {
         self.id = id; self.peer = peer; phase = .incoming
         supportsFocusPreview = previewsFocus
         peerAcceptsVoltTackle = acceptsVoltTackle
+        peerAcceptsJohto = acceptsJohto
     }
 
     /// After confirming, wait for the other trainer to change their offer or cancel the session to change ours.
@@ -285,7 +291,7 @@ public struct TradeSession: Equatable, Sendable {
     public mutating func accept(as me: TradeTrainer) -> TradeMessage? {
         guard phase == .incoming else { return nil }
         phase = .choosing
-        return .accept(me, previewsFocus: true, acceptsVoltTackle: true)
+        return .accept(me, previewsFocus: true, acceptsVoltTackle: true, acceptsJohto: true)
     }
 
     public mutating func decline() -> TradeMessage? {
@@ -340,9 +346,10 @@ public struct TradeSession: Equatable, Sendable {
     /// Applies the other side's line. Lines that do not fit the current step are ignored.
     public mutating func receive(_ message: TradeMessage) {
         switch (message, phase) {
-        case (.accept(let trainer, let previewsFocus, let acceptsVoltTackle), .requesting) where trainer.id == peer.id:
+        case (.accept(let trainer, let previewsFocus, let acceptsVoltTackle, let acceptsJohto), .requesting) where trainer.id == peer.id:
             supportsFocusPreview = previewsFocus == true
             peerAcceptsVoltTackle = acceptsVoltTackle == true
+            peerAcceptsJohto = acceptsJohto == true
             phase = .choosing
         case (.decline, .requesting): phase = .ended(.declined)
         case (.focus(let dexNumber), .choosing) where supportsFocusPreview && !theyConfirmed:

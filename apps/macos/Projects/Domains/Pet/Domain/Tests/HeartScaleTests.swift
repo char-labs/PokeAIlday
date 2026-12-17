@@ -98,8 +98,29 @@ struct HeartScaleTests {
             let known = Set(game.pokemon[0].moves.compactMap(\.moveId))
             #expect(Set(moves.compactMap(\.moveId)) == legal.subtracting(known), "\(species.name)")
             #expect(moves.count == legal.subtracting(known).count, "\(species.name)")
-            // The 32 Johto moves become playable in stage 2 Tasks 3-6; then this covers all 251.
-            if species.dexNumber <= 151 { #expect(moves.allSatisfy { $0.supported == true }, "\(species.name)") }
+            // The 32 Johto moves (baby moves included) become playable in stage 2 Tasks 3-6; then drop this filter.
+            let playable = moves.filter { !LocalMoveCatalog.johtoMoveIDs.contains($0.moveId ?? 0) }
+            #expect(playable.allSatisfy { $0.supported == true }, "\(species.name)")
+        }
+    }
+
+    /// Earlier stages include baby Pokémon: Raichu remembers Pichu's Charm and Sweet Kiss.
+    @Test func heartScalesListBabyMoves() throws {
+        let game = local("Raichu", level: 30)
+        let moves = game.relearnableMoves(for: try #require(game.pokemon.first?.id)).compactMap(\.moveId)
+        #expect(moves.contains(204) && moves.contains(186))
+    }
+
+    /// A Pokémon that remembers any listed move still passes the trade check, for all 251 species.
+    @Test func everyRelearnableMoveIsLegal() {
+        for species in KantoSpecies.catalog {
+            let game = local(species.name, level: 100)
+            let pet = game.pokemon[0]
+            for move in game.relearnableMoves(for: pet.id) {
+                var taught = pet
+                if taught.moves.count < 4 { taught.moves.append(move) } else { taught.moves[0] = move }
+                #expect(taught.followsGameRules, "\(species.name) \(move.name)")
+            }
         }
     }
 
