@@ -43,7 +43,7 @@ struct BattleExperiencePolicyTests {
         #expect(BattleExperiencePolicy.share(defeatedDex:129,level:1,isTrainer:false,participants:6) == 1)
         #expect(BattleExperiencePolicy.share(defeatedDex:74,level:5,isTrainer:false,participants:0) == 0)
         #expect(BattleExperiencePolicy.share(defeatedDex:0,level:5,isTrainer:false,participants:1) == 0)
-        #expect(BattleExperiencePolicy.share(defeatedDex:152,level:5,isTrainer:false,participants:1) == 0)
+        #expect(BattleExperiencePolicy.share(defeatedDex:252,level:5,isTrainer:false,participants:1) == 0)
         #expect(BattleExperiencePolicy.share(defeatedDex:74,level:101,isTrainer:false,participants:1) == 0)
     }
     @Test func speciesLevelIntervalsUseOriginalGrowthTablesWithoutChangingProductXpScale() {
@@ -58,7 +58,7 @@ struct BattleExperiencePolicyTests {
     }
     @Test func originalCatalogCoversEveryKantoSpeciesAndIncludesPinnedProvenance() {
         let catalog = BattleExperienceCatalog.definition
-        #expect(catalog.generation == 4 && catalog.species.map(\.dexNumber) == Array(1...151))
+        #expect(catalog.generation == 4 && catalog.species.map(\.dexNumber) == Array(1...251))
         #expect(catalog.sourceRepository == "https://github.com/pret/pokeheartgold")
         #expect(catalog.sourceCommit == "e1d5a4606640e31c44d36714ad0b5cdd9c8763fd")
         #expect(catalog.sourceFiles.map(\.sha256) == [

@@ -1975,6 +1975,1306 @@
         0,
         0
       ]
+    },
+    {
+      "dexNumber": 152,
+      "baseExperienceYield": 64,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "dexNumber": 153,
+      "baseExperienceYield": 141,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        1,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "dexNumber": 154,
+      "baseExperienceYield": 208,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        1,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "dexNumber": 155,
+      "baseExperienceYield": 65,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "dexNumber": 156,
+      "baseExperienceYield": 142,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "dexNumber": 157,
+      "baseExperienceYield": 209,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        3,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 158,
+      "baseExperienceYield": 66,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 159,
+      "baseExperienceYield": 143,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        1,
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 160,
+      "baseExperienceYield": 210,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        2,
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 161,
+      "baseExperienceYield": 57,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 162,
+      "baseExperienceYield": 116,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        2
+      ]
+    },
+    {
+      "dexNumber": 163,
+      "baseExperienceYield": 58,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 164,
+      "baseExperienceYield": 162,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 165,
+      "baseExperienceYield": 54,
+      "growthRate": "FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "dexNumber": 166,
+      "baseExperienceYield": 134,
+      "growthRate": "FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "dexNumber": 167,
+      "baseExperienceYield": 54,
+      "growthRate": "FAST",
+      "effortYield": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 168,
+      "baseExperienceYield": 134,
+      "growthRate": "FAST",
+      "effortYield": [
+        0,
+        2,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 169,
+      "baseExperienceYield": 204,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        3
+      ]
+    },
+    {
+      "dexNumber": 170,
+      "baseExperienceYield": 90,
+      "growthRate": "SLOW",
+      "effortYield": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 171,
+      "baseExperienceYield": 156,
+      "growthRate": "SLOW",
+      "effortYield": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 172,
+      "baseExperienceYield": 42,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "dexNumber": 173,
+      "baseExperienceYield": 37,
+      "growthRate": "FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "dexNumber": 174,
+      "baseExperienceYield": 39,
+      "growthRate": "FAST",
+      "effortYield": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 175,
+      "baseExperienceYield": 74,
+      "growthRate": "FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "dexNumber": 176,
+      "baseExperienceYield": 114,
+      "growthRate": "FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "dexNumber": 177,
+      "baseExperienceYield": 73,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 178,
+      "baseExperienceYield": 171,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "dexNumber": 179,
+      "baseExperienceYield": 59,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 180,
+      "baseExperienceYield": 117,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        2,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 181,
+      "baseExperienceYield": 194,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        3,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 182,
+      "baseExperienceYield": 184,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "dexNumber": 183,
+      "baseExperienceYield": 58,
+      "growthRate": "FAST",
+      "effortYield": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 184,
+      "baseExperienceYield": 153,
+      "growthRate": "FAST",
+      "effortYield": [
+        3,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 185,
+      "baseExperienceYield": 135,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        2,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 186,
+      "baseExperienceYield": 185,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "dexNumber": 187,
+      "baseExperienceYield": 74,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "dexNumber": 188,
+      "baseExperienceYield": 136,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        2
+      ]
+    },
+    {
+      "dexNumber": 189,
+      "baseExperienceYield": 176,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        3
+      ]
+    },
+    {
+      "dexNumber": 190,
+      "baseExperienceYield": 94,
+      "growthRate": "FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "dexNumber": 191,
+      "baseExperienceYield": 52,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 192,
+      "baseExperienceYield": 146,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        2,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 193,
+      "baseExperienceYield": 147,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "dexNumber": 194,
+      "baseExperienceYield": 52,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 195,
+      "baseExperienceYield": 137,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 196,
+      "baseExperienceYield": 197,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        2,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 197,
+      "baseExperienceYield": 197,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "dexNumber": 198,
+      "baseExperienceYield": 107,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "dexNumber": 199,
+      "baseExperienceYield": 164,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "dexNumber": 200,
+      "baseExperienceYield": 147,
+      "growthRate": "FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "dexNumber": 201,
+      "baseExperienceYield": 61,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        1,
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 202,
+      "baseExperienceYield": 177,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 203,
+      "baseExperienceYield": 149,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        2,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 204,
+      "baseExperienceYield": 60,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 205,
+      "baseExperienceYield": 118,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        2,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 206,
+      "baseExperienceYield": 125,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 207,
+      "baseExperienceYield": 108,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 208,
+      "baseExperienceYield": 196,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        2,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 209,
+      "baseExperienceYield": 63,
+      "growthRate": "FAST",
+      "effortYield": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 210,
+      "baseExperienceYield": 178,
+      "growthRate": "FAST",
+      "effortYield": [
+        0,
+        2,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 211,
+      "baseExperienceYield": 100,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 212,
+      "baseExperienceYield": 200,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        2,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 213,
+      "baseExperienceYield": 80,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        1,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "dexNumber": 214,
+      "baseExperienceYield": 200,
+      "growthRate": "SLOW",
+      "effortYield": [
+        0,
+        2,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 215,
+      "baseExperienceYield": 132,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "dexNumber": 216,
+      "baseExperienceYield": 124,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 217,
+      "baseExperienceYield": 189,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        2,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 218,
+      "baseExperienceYield": 78,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 219,
+      "baseExperienceYield": 154,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        2,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 220,
+      "baseExperienceYield": 78,
+      "growthRate": "SLOW",
+      "effortYield": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 221,
+      "baseExperienceYield": 160,
+      "growthRate": "SLOW",
+      "effortYield": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 222,
+      "baseExperienceYield": 113,
+      "growthRate": "FAST",
+      "effortYield": [
+        0,
+        0,
+        1,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "dexNumber": 223,
+      "baseExperienceYield": 78,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 224,
+      "baseExperienceYield": 164,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        1,
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 225,
+      "baseExperienceYield": 183,
+      "growthRate": "FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "dexNumber": 226,
+      "baseExperienceYield": 168,
+      "growthRate": "SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "dexNumber": 227,
+      "baseExperienceYield": 168,
+      "growthRate": "SLOW",
+      "effortYield": [
+        0,
+        0,
+        2,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 228,
+      "baseExperienceYield": 114,
+      "growthRate": "SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 229,
+      "baseExperienceYield": 204,
+      "growthRate": "SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        2,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 230,
+      "baseExperienceYield": 207,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        1,
+        0,
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "dexNumber": 231,
+      "baseExperienceYield": 124,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 232,
+      "baseExperienceYield": 189,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        1,
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 233,
+      "baseExperienceYield": 180,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        2,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 234,
+      "baseExperienceYield": 165,
+      "growthRate": "SLOW",
+      "effortYield": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 235,
+      "baseExperienceYield": 106,
+      "growthRate": "FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "dexNumber": 236,
+      "baseExperienceYield": 91,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 237,
+      "baseExperienceYield": 138,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "dexNumber": 238,
+      "baseExperienceYield": 87,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 239,
+      "baseExperienceYield": 106,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "dexNumber": 240,
+      "baseExperienceYield": 117,
+      "growthRate": "MEDIUM_FAST",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "dexNumber": 241,
+      "baseExperienceYield": 200,
+      "growthRate": "SLOW",
+      "effortYield": [
+        0,
+        0,
+        2,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 242,
+      "baseExperienceYield": 255,
+      "growthRate": "FAST",
+      "effortYield": [
+        3,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 243,
+      "baseExperienceYield": 216,
+      "growthRate": "SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        2
+      ]
+    },
+    {
+      "dexNumber": 244,
+      "baseExperienceYield": 217,
+      "growthRate": "SLOW",
+      "effortYield": [
+        1,
+        2,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 245,
+      "baseExperienceYield": 215,
+      "growthRate": "SLOW",
+      "effortYield": [
+        0,
+        0,
+        1,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "dexNumber": 246,
+      "baseExperienceYield": 67,
+      "growthRate": "SLOW",
+      "effortYield": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 247,
+      "baseExperienceYield": 144,
+      "growthRate": "SLOW",
+      "effortYield": [
+        0,
+        2,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 248,
+      "baseExperienceYield": 218,
+      "growthRate": "SLOW",
+      "effortYield": [
+        0,
+        3,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "dexNumber": 249,
+      "baseExperienceYield": 220,
+      "growthRate": "SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "dexNumber": 250,
+      "baseExperienceYield": 220,
+      "growthRate": "SLOW",
+      "effortYield": [
+        0,
+        0,
+        0,
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "dexNumber": 251,
+      "baseExperienceYield": 64,
+      "growthRate": "MEDIUM_SLOW",
+      "effortYield": [
+        3,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
     }
   ],
   "growthTables": {

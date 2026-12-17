@@ -17,7 +17,7 @@ BANKS = {
     'species': 237, 'moves': 750, 'moveDescriptions': 749, 'abilities': 720,
     'abilityDescriptions': 722, 'natures': 34, 'types': 735, 'items': 222, 'itemDescriptions': 221,
 }
-KANTO_SPECIES = range(1, 152)
+SPECIES = range(1, 252)
 MOVES = range(1, 468)
 ABILITIES = range(1, 124)
 # HGSS type order (index 9 is the unused ??? type).
@@ -65,7 +65,7 @@ def main():
     data = {key: bank(number) for key, number in BANKS.items()}
     payload = {
         'source': f'pret/pokeheartgold@{PIN} files/msgdata/msg',
-        'species': {str(n): data['species'][n] for n in KANTO_SPECIES},
+        'species': {str(n): data['species'][n] for n in SPECIES},
         'moves': {str(n): {'name': data['moves'][n], 'description': data['moveDescriptions'][n]} for n in MOVES},
         'abilities': {str(n): {'name': data['abilities'][n], 'description': data['abilityDescriptions'][n]}
                       for n in ABILITIES},

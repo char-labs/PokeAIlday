@@ -10,6 +10,12 @@
       "effect": "UNSUPPORTED"
     },
     {
+      "id": 3,
+      "identifier": "speed-boost",
+      "displayName": "가속",
+      "effect": "UNSUPPORTED"
+    },
+    {
       "id": 4,
       "identifier": "battle-armor",
       "displayName": "전투무장",
@@ -106,9 +112,21 @@
       "effect": "UNSUPPORTED"
     },
     {
+      "id": 21,
+      "identifier": "suction-cups",
+      "displayName": "흡반",
+      "effect": "UNSUPPORTED"
+    },
+    {
       "id": 22,
       "identifier": "intimidate",
       "displayName": "위협",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 23,
+      "identifier": "shadow-tag",
+      "displayName": "그림자밟기",
       "effect": "UNSUPPORTED"
     },
     {
@@ -178,6 +196,12 @@
       "effect": "UNSUPPORTED"
     },
     {
+      "id": 37,
+      "identifier": "huge-power",
+      "displayName": "천하장사",
+      "effect": "UNSUPPORTED"
+    },
+    {
       "id": 38,
       "identifier": "poison-point",
       "displayName": "독가시",
@@ -187,6 +211,12 @@
       "id": 39,
       "identifier": "inner-focus",
       "displayName": "정신력",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 40,
+      "identifier": "magma-armor",
+      "displayName": "마그마의무장",
       "effect": "UNSUPPORTED"
     },
     {
@@ -206,6 +236,12 @@
       "identifier": "soundproof",
       "displayName": "방음",
       "effect": "SOUNDPROOF"
+    },
+    {
+      "id": 45,
+      "identifier": "sand-stream",
+      "displayName": "모래날림",
+      "effect": "UNSUPPORTED"
     },
     {
       "id": 46,
@@ -253,6 +289,12 @@
       "id": 53,
       "identifier": "pickup",
       "displayName": "픽업",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 55,
+      "identifier": "hustle",
+      "displayName": "의욕",
       "effect": "UNSUPPORTED"
     },
     {
@@ -346,6 +388,24 @@
       "effect": "UNSUPPORTED"
     },
     {
+      "id": 80,
+      "identifier": "steadfast",
+      "displayName": "불굴의마음",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 81,
+      "identifier": "snow-cloak",
+      "displayName": "눈숨기",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 82,
+      "identifier": "gluttony",
+      "displayName": "먹보",
+      "effect": "UNSUPPORTED"
+    },
+    {
       "id": 83,
       "identifier": "anger-point",
       "displayName": "분노의경혈",
@@ -388,6 +448,18 @@
       "effect": "UNSUPPORTED"
     },
     {
+      "id": 94,
+      "identifier": "solar-power",
+      "displayName": "선파워",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 95,
+      "identifier": "quick-feet",
+      "displayName": "속보",
+      "effect": "UNSUPPORTED"
+    },
+    {
       "id": 97,
       "identifier": "sniper",
       "displayName": "스나이퍼",
@@ -424,6 +496,12 @@
       "effect": "MOLD_BREAKER"
     },
     {
+      "id": 105,
+      "identifier": "super-luck",
+      "displayName": "대운",
+      "effect": "UNSUPPORTED"
+    },
+    {
       "id": 108,
       "identifier": "forewarn",
       "displayName": "예지몽",
@@ -445,6 +523,12 @@
       "id": 113,
       "identifier": "scrappy",
       "displayName": "배짱",
+      "effect": "UNSUPPORTED"
+    },
+    {
+      "id": 119,
+      "identifier": "frisk",
+      "displayName": "통찰",
       "effect": "UNSUPPORTED"
     },
     {
@@ -1739,6 +1823,862 @@
       {
         "slot": 1,
         "abilityId": 28
+      }
+    ],
+    "152": [
+      {
+        "slot": 1,
+        "abilityId": 65
+      }
+    ],
+    "153": [
+      {
+        "slot": 1,
+        "abilityId": 65
+      }
+    ],
+    "154": [
+      {
+        "slot": 1,
+        "abilityId": 65
+      }
+    ],
+    "155": [
+      {
+        "slot": 1,
+        "abilityId": 66
+      }
+    ],
+    "156": [
+      {
+        "slot": 1,
+        "abilityId": 66
+      }
+    ],
+    "157": [
+      {
+        "slot": 1,
+        "abilityId": 66
+      }
+    ],
+    "158": [
+      {
+        "slot": 1,
+        "abilityId": 67
+      }
+    ],
+    "159": [
+      {
+        "slot": 1,
+        "abilityId": 67
+      }
+    ],
+    "160": [
+      {
+        "slot": 1,
+        "abilityId": 67
+      }
+    ],
+    "161": [
+      {
+        "slot": 1,
+        "abilityId": 50
+      },
+      {
+        "slot": 2,
+        "abilityId": 51
+      }
+    ],
+    "162": [
+      {
+        "slot": 1,
+        "abilityId": 50
+      },
+      {
+        "slot": 2,
+        "abilityId": 51
+      }
+    ],
+    "163": [
+      {
+        "slot": 1,
+        "abilityId": 15
+      },
+      {
+        "slot": 2,
+        "abilityId": 51
+      }
+    ],
+    "164": [
+      {
+        "slot": 1,
+        "abilityId": 15
+      },
+      {
+        "slot": 2,
+        "abilityId": 51
+      }
+    ],
+    "165": [
+      {
+        "slot": 1,
+        "abilityId": 68
+      },
+      {
+        "slot": 2,
+        "abilityId": 48
+      }
+    ],
+    "166": [
+      {
+        "slot": 1,
+        "abilityId": 68
+      },
+      {
+        "slot": 2,
+        "abilityId": 48
+      }
+    ],
+    "167": [
+      {
+        "slot": 1,
+        "abilityId": 68
+      },
+      {
+        "slot": 2,
+        "abilityId": 15
+      }
+    ],
+    "168": [
+      {
+        "slot": 1,
+        "abilityId": 68
+      },
+      {
+        "slot": 2,
+        "abilityId": 15
+      }
+    ],
+    "169": [
+      {
+        "slot": 1,
+        "abilityId": 39
+      }
+    ],
+    "170": [
+      {
+        "slot": 1,
+        "abilityId": 10
+      },
+      {
+        "slot": 2,
+        "abilityId": 35
+      }
+    ],
+    "171": [
+      {
+        "slot": 1,
+        "abilityId": 10
+      },
+      {
+        "slot": 2,
+        "abilityId": 35
+      }
+    ],
+    "172": [
+      {
+        "slot": 1,
+        "abilityId": 9
+      }
+    ],
+    "173": [
+      {
+        "slot": 1,
+        "abilityId": 56
+      },
+      {
+        "slot": 2,
+        "abilityId": 98
+      }
+    ],
+    "174": [
+      {
+        "slot": 1,
+        "abilityId": 56
+      }
+    ],
+    "175": [
+      {
+        "slot": 1,
+        "abilityId": 55
+      },
+      {
+        "slot": 2,
+        "abilityId": 32
+      }
+    ],
+    "176": [
+      {
+        "slot": 1,
+        "abilityId": 55
+      },
+      {
+        "slot": 2,
+        "abilityId": 32
+      }
+    ],
+    "177": [
+      {
+        "slot": 1,
+        "abilityId": 28
+      },
+      {
+        "slot": 2,
+        "abilityId": 48
+      }
+    ],
+    "178": [
+      {
+        "slot": 1,
+        "abilityId": 28
+      },
+      {
+        "slot": 2,
+        "abilityId": 48
+      }
+    ],
+    "179": [
+      {
+        "slot": 1,
+        "abilityId": 9
+      }
+    ],
+    "180": [
+      {
+        "slot": 1,
+        "abilityId": 9
+      }
+    ],
+    "181": [
+      {
+        "slot": 1,
+        "abilityId": 9
+      }
+    ],
+    "182": [
+      {
+        "slot": 1,
+        "abilityId": 34
+      }
+    ],
+    "183": [
+      {
+        "slot": 1,
+        "abilityId": 47
+      },
+      {
+        "slot": 2,
+        "abilityId": 37
+      }
+    ],
+    "184": [
+      {
+        "slot": 1,
+        "abilityId": 47
+      },
+      {
+        "slot": 2,
+        "abilityId": 37
+      }
+    ],
+    "185": [
+      {
+        "slot": 1,
+        "abilityId": 5
+      },
+      {
+        "slot": 2,
+        "abilityId": 69
+      }
+    ],
+    "186": [
+      {
+        "slot": 1,
+        "abilityId": 11
+      },
+      {
+        "slot": 2,
+        "abilityId": 6
+      }
+    ],
+    "187": [
+      {
+        "slot": 1,
+        "abilityId": 34
+      },
+      {
+        "slot": 2,
+        "abilityId": 102
+      }
+    ],
+    "188": [
+      {
+        "slot": 1,
+        "abilityId": 34
+      },
+      {
+        "slot": 2,
+        "abilityId": 102
+      }
+    ],
+    "189": [
+      {
+        "slot": 1,
+        "abilityId": 34
+      },
+      {
+        "slot": 2,
+        "abilityId": 102
+      }
+    ],
+    "190": [
+      {
+        "slot": 1,
+        "abilityId": 50
+      },
+      {
+        "slot": 2,
+        "abilityId": 53
+      }
+    ],
+    "191": [
+      {
+        "slot": 1,
+        "abilityId": 34
+      },
+      {
+        "slot": 2,
+        "abilityId": 94
+      }
+    ],
+    "192": [
+      {
+        "slot": 1,
+        "abilityId": 34
+      },
+      {
+        "slot": 2,
+        "abilityId": 94
+      }
+    ],
+    "193": [
+      {
+        "slot": 1,
+        "abilityId": 3
+      },
+      {
+        "slot": 2,
+        "abilityId": 14
+      }
+    ],
+    "194": [
+      {
+        "slot": 1,
+        "abilityId": 6
+      },
+      {
+        "slot": 2,
+        "abilityId": 11
+      }
+    ],
+    "195": [
+      {
+        "slot": 1,
+        "abilityId": 6
+      },
+      {
+        "slot": 2,
+        "abilityId": 11
+      }
+    ],
+    "196": [
+      {
+        "slot": 1,
+        "abilityId": 28
+      }
+    ],
+    "197": [
+      {
+        "slot": 1,
+        "abilityId": 28
+      }
+    ],
+    "198": [
+      {
+        "slot": 1,
+        "abilityId": 15
+      },
+      {
+        "slot": 2,
+        "abilityId": 105
+      }
+    ],
+    "199": [
+      {
+        "slot": 1,
+        "abilityId": 12
+      },
+      {
+        "slot": 2,
+        "abilityId": 20
+      }
+    ],
+    "200": [
+      {
+        "slot": 1,
+        "abilityId": 26
+      }
+    ],
+    "201": [
+      {
+        "slot": 1,
+        "abilityId": 26
+      }
+    ],
+    "202": [
+      {
+        "slot": 1,
+        "abilityId": 23
+      }
+    ],
+    "203": [
+      {
+        "slot": 1,
+        "abilityId": 39
+      },
+      {
+        "slot": 2,
+        "abilityId": 48
+      }
+    ],
+    "204": [
+      {
+        "slot": 1,
+        "abilityId": 5
+      }
+    ],
+    "205": [
+      {
+        "slot": 1,
+        "abilityId": 5
+      }
+    ],
+    "206": [
+      {
+        "slot": 1,
+        "abilityId": 32
+      },
+      {
+        "slot": 2,
+        "abilityId": 50
+      }
+    ],
+    "207": [
+      {
+        "slot": 1,
+        "abilityId": 52
+      },
+      {
+        "slot": 2,
+        "abilityId": 8
+      }
+    ],
+    "208": [
+      {
+        "slot": 1,
+        "abilityId": 69
+      },
+      {
+        "slot": 2,
+        "abilityId": 5
+      }
+    ],
+    "209": [
+      {
+        "slot": 1,
+        "abilityId": 22
+      },
+      {
+        "slot": 2,
+        "abilityId": 50
+      }
+    ],
+    "210": [
+      {
+        "slot": 1,
+        "abilityId": 22
+      },
+      {
+        "slot": 2,
+        "abilityId": 95
+      }
+    ],
+    "211": [
+      {
+        "slot": 1,
+        "abilityId": 38
+      },
+      {
+        "slot": 2,
+        "abilityId": 33
+      }
+    ],
+    "212": [
+      {
+        "slot": 1,
+        "abilityId": 68
+      },
+      {
+        "slot": 2,
+        "abilityId": 101
+      }
+    ],
+    "213": [
+      {
+        "slot": 1,
+        "abilityId": 5
+      },
+      {
+        "slot": 2,
+        "abilityId": 82
+      }
+    ],
+    "214": [
+      {
+        "slot": 1,
+        "abilityId": 68
+      },
+      {
+        "slot": 2,
+        "abilityId": 62
+      }
+    ],
+    "215": [
+      {
+        "slot": 1,
+        "abilityId": 39
+      },
+      {
+        "slot": 2,
+        "abilityId": 51
+      }
+    ],
+    "216": [
+      {
+        "slot": 1,
+        "abilityId": 53
+      },
+      {
+        "slot": 2,
+        "abilityId": 95
+      }
+    ],
+    "217": [
+      {
+        "slot": 1,
+        "abilityId": 62
+      },
+      {
+        "slot": 2,
+        "abilityId": 95
+      }
+    ],
+    "218": [
+      {
+        "slot": 1,
+        "abilityId": 40
+      },
+      {
+        "slot": 2,
+        "abilityId": 49
+      }
+    ],
+    "219": [
+      {
+        "slot": 1,
+        "abilityId": 40
+      },
+      {
+        "slot": 2,
+        "abilityId": 49
+      }
+    ],
+    "220": [
+      {
+        "slot": 1,
+        "abilityId": 12
+      },
+      {
+        "slot": 2,
+        "abilityId": 81
+      }
+    ],
+    "221": [
+      {
+        "slot": 1,
+        "abilityId": 12
+      },
+      {
+        "slot": 2,
+        "abilityId": 81
+      }
+    ],
+    "222": [
+      {
+        "slot": 1,
+        "abilityId": 55
+      },
+      {
+        "slot": 2,
+        "abilityId": 30
+      }
+    ],
+    "223": [
+      {
+        "slot": 1,
+        "abilityId": 55
+      },
+      {
+        "slot": 2,
+        "abilityId": 97
+      }
+    ],
+    "224": [
+      {
+        "slot": 1,
+        "abilityId": 21
+      },
+      {
+        "slot": 2,
+        "abilityId": 97
+      }
+    ],
+    "225": [
+      {
+        "slot": 1,
+        "abilityId": 72
+      },
+      {
+        "slot": 2,
+        "abilityId": 55
+      }
+    ],
+    "226": [
+      {
+        "slot": 1,
+        "abilityId": 33
+      },
+      {
+        "slot": 2,
+        "abilityId": 11
+      }
+    ],
+    "227": [
+      {
+        "slot": 1,
+        "abilityId": 51
+      },
+      {
+        "slot": 2,
+        "abilityId": 5
+      }
+    ],
+    "228": [
+      {
+        "slot": 1,
+        "abilityId": 48
+      },
+      {
+        "slot": 2,
+        "abilityId": 18
+      }
+    ],
+    "229": [
+      {
+        "slot": 1,
+        "abilityId": 48
+      },
+      {
+        "slot": 2,
+        "abilityId": 18
+      }
+    ],
+    "230": [
+      {
+        "slot": 1,
+        "abilityId": 33
+      },
+      {
+        "slot": 2,
+        "abilityId": 97
+      }
+    ],
+    "231": [
+      {
+        "slot": 1,
+        "abilityId": 53
+      }
+    ],
+    "232": [
+      {
+        "slot": 1,
+        "abilityId": 5
+      }
+    ],
+    "233": [
+      {
+        "slot": 1,
+        "abilityId": 36
+      },
+      {
+        "slot": 2,
+        "abilityId": 88
+      }
+    ],
+    "234": [
+      {
+        "slot": 1,
+        "abilityId": 22
+      },
+      {
+        "slot": 2,
+        "abilityId": 119
+      }
+    ],
+    "235": [
+      {
+        "slot": 1,
+        "abilityId": 20
+      },
+      {
+        "slot": 2,
+        "abilityId": 101
+      }
+    ],
+    "236": [
+      {
+        "slot": 1,
+        "abilityId": 62
+      },
+      {
+        "slot": 2,
+        "abilityId": 80
+      }
+    ],
+    "237": [
+      {
+        "slot": 1,
+        "abilityId": 22
+      },
+      {
+        "slot": 2,
+        "abilityId": 101
+      }
+    ],
+    "238": [
+      {
+        "slot": 1,
+        "abilityId": 12
+      },
+      {
+        "slot": 2,
+        "abilityId": 108
+      }
+    ],
+    "239": [
+      {
+        "slot": 1,
+        "abilityId": 9
+      }
+    ],
+    "240": [
+      {
+        "slot": 1,
+        "abilityId": 49
+      }
+    ],
+    "241": [
+      {
+        "slot": 1,
+        "abilityId": 47
+      },
+      {
+        "slot": 2,
+        "abilityId": 113
+      }
+    ],
+    "242": [
+      {
+        "slot": 1,
+        "abilityId": 30
+      },
+      {
+        "slot": 2,
+        "abilityId": 32
+      }
+    ],
+    "243": [
+      {
+        "slot": 1,
+        "abilityId": 46
+      }
+    ],
+    "244": [
+      {
+        "slot": 1,
+        "abilityId": 46
+      }
+    ],
+    "245": [
+      {
+        "slot": 1,
+        "abilityId": 46
+      }
+    ],
+    "246": [
+      {
+        "slot": 1,
+        "abilityId": 62
+      }
+    ],
+    "247": [
+      {
+        "slot": 1,
+        "abilityId": 61
+      }
+    ],
+    "248": [
+      {
+        "slot": 1,
+        "abilityId": 45
+      }
+    ],
+    "249": [
+      {
+        "slot": 1,
+        "abilityId": 46
+      }
+    ],
+    "250": [
+      {
+        "slot": 1,
+        "abilityId": 46
+      }
+    ],
+    "251": [
+      {
+        "slot": 1,
+        "abilityId": 30
       }
     ]
   },

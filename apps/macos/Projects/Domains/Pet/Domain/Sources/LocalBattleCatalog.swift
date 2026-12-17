@@ -22,6 +22,8 @@ enum LocalBattleCatalog {
         let name: String
         let baseStats: [Int]
         let captureRate: Int
+        /// PokeAPI `evolves_from_species_id`, omitted above #251. Stage 2 switches Heart Scales' earlier-stage moves to it.
+        let evolvesFrom: Int?
     }
     struct Nature: Decodable { let name: String; let increasedStat: Int; let decreasedStat: Int }
     struct Stats: Decodable { let species: [Species]; let natures: [Nature] }

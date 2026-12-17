@@ -52,8 +52,8 @@ struct LocalSinglePlayerTests {
         #expect(steps[0].opponent.hp == steps[2].opponent.hp)
     }
     @Test func pinnedCatalogAndStarterStats() throws {
-        #expect(LocalBattleCatalog.stats.species.count == 151)
-        #expect(LocalBattleCatalog.battle.species.count == 151)
+        #expect(LocalBattleCatalog.stats.species.count == 251)
+        #expect(LocalBattleCatalog.battle.species.count == 251)
         var game = TrainerGame()
         game.chooseLocalStarter("Charmander", seed: 4)
         let pet = try #require(game.active)

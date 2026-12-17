@@ -2894,6 +2894,30 @@
       "critStage": 0
     },
     {
+      "id": 117,
+      "identifier": "bide",
+      "name": "Bide",
+      "displayName": "참기",
+      "type": "normal",
+      "damageClass": "physical",
+      "power": 0,
+      "pp": 10,
+      "accuracy": null,
+      "priority": 1,
+      "effectId": 27,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": true,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
       "id": 118,
       "identifier": "metronome",
       "name": "Metronome",
@@ -3634,6 +3658,30 @@
       "critStage": 0
     },
     {
+      "id": 149,
+      "identifier": "psywave",
+      "name": "Psywave",
+      "displayName": "사이코웨이브",
+      "type": "psychic",
+      "damageClass": "special",
+      "power": 0,
+      "pp": 15,
+      "accuracy": 80,
+      "priority": 0,
+      "effectId": 89,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
       "id": 150,
       "identifier": "splash",
       "name": "Splash",
@@ -4028,6 +4076,78 @@
       "critStage": 0
     },
     {
+      "id": 166,
+      "identifier": "sketch",
+      "name": "Sketch",
+      "displayName": "스케치",
+      "type": "normal",
+      "damageClass": "status",
+      "power": 0,
+      "pp": 1,
+      "accuracy": null,
+      "priority": 0,
+      "effectId": 96,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
+      "id": 167,
+      "identifier": "triple-kick",
+      "name": "Triple Kick",
+      "displayName": "트리플킥",
+      "type": "fighting",
+      "damageClass": "physical",
+      "power": 10,
+      "pp": 10,
+      "accuracy": 90,
+      "priority": 0,
+      "effectId": 105,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
+      "id": 169,
+      "identifier": "spider-web",
+      "name": "Spider Web",
+      "displayName": "거미집",
+      "type": "bug",
+      "damageClass": "status",
+      "power": 0,
+      "pp": 10,
+      "accuracy": null,
+      "priority": 0,
+      "effectId": 107,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
       "id": 170,
       "identifier": "mind-reader",
       "name": "Mind Reader",
@@ -4186,6 +4306,59 @@
       "handler": "advanced-support",
       "supported": true,
       "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
+      "id": 177,
+      "identifier": "aeroblast",
+      "name": "Aeroblast",
+      "displayName": "에어로블라스트",
+      "type": "flying",
+      "damageClass": "special",
+      "power": 100,
+      "pp": 5,
+      "accuracy": 95,
+      "priority": 0,
+      "effectId": 44,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 1
+    },
+    {
+      "id": 178,
+      "identifier": "cotton-spore",
+      "name": "Cotton Spore",
+      "displayName": "목화포자",
+      "type": "grass",
+      "damageClass": "status",
+      "power": 0,
+      "pp": 40,
+      "accuracy": 85,
+      "priority": 0,
+      "effectId": 61,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [
+        {
+          "stat": "speed",
+          "change": -2
+        }
+      ],
       "statChance": 0,
       "selfStats": false,
       "ailment": null,
@@ -4369,6 +4542,30 @@
       "critStage": 0
     },
     {
+      "id": 186,
+      "identifier": "sweet-kiss",
+      "name": "Sweet Kiss",
+      "displayName": "천사의키스",
+      "type": "normal",
+      "damageClass": "status",
+      "power": 0,
+      "pp": 10,
+      "accuracy": 75,
+      "priority": 0,
+      "effectId": 50,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": "confusion",
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
       "id": 187,
       "identifier": "belly-drum",
       "name": "Belly Drum",
@@ -4437,6 +4634,35 @@
         }
       ],
       "statChance": 100,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
+      "id": 190,
+      "identifier": "octazooka",
+      "name": "Octazooka",
+      "displayName": "대포무노포",
+      "type": "water",
+      "damageClass": "special",
+      "power": 65,
+      "pp": 10,
+      "accuracy": 85,
+      "priority": 0,
+      "effectId": 74,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [
+        {
+          "stat": "accuracy",
+          "change": -1
+        }
+      ],
+      "statChance": 50,
       "selfStats": false,
       "ailment": null,
       "ailmentChance": 0,
@@ -4763,6 +4989,35 @@
       "critStage": 0
     },
     {
+      "id": 204,
+      "identifier": "charm",
+      "name": "Charm",
+      "displayName": "애교부리기",
+      "type": "normal",
+      "damageClass": "status",
+      "power": 0,
+      "pp": 20,
+      "accuracy": 100,
+      "priority": 0,
+      "effectId": 59,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [
+        {
+          "stat": "attack",
+          "change": -2
+        }
+      ],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
       "id": 205,
       "identifier": "rollout",
       "name": "Rollout",
@@ -4840,6 +5095,30 @@
       "critStage": 0
     },
     {
+      "id": 208,
+      "identifier": "milk-drink",
+      "name": "Milk Drink",
+      "displayName": "우유마시기",
+      "type": "normal",
+      "damageClass": "status",
+      "power": 0,
+      "pp": 5,
+      "accuracy": null,
+      "priority": 0,
+      "effectId": 33,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": true,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 50,
+      "critStage": 0
+    },
+    {
       "id": 209,
       "identifier": "spark",
       "name": "Spark",
@@ -4880,6 +5159,35 @@
       "statChanges": [],
       "statChance": 0,
       "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
+      "id": 211,
+      "identifier": "steel-wing",
+      "name": "Steel Wing",
+      "displayName": "강철날개",
+      "type": "steel",
+      "damageClass": "physical",
+      "power": 70,
+      "pp": 25,
+      "accuracy": 90,
+      "priority": 0,
+      "effectId": 139,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [
+        {
+          "stat": "defense",
+          "change": 1
+        }
+      ],
+      "statChance": 10,
+      "selfStats": true,
       "ailment": null,
       "ailmentChance": 0,
       "flinchChance": 0,
@@ -4936,6 +5244,30 @@
       "critStage": 0
     },
     {
+      "id": 215,
+      "identifier": "heal-bell",
+      "name": "Heal Bell",
+      "displayName": "치료방울",
+      "type": "normal",
+      "damageClass": "status",
+      "power": 0,
+      "pp": 5,
+      "accuracy": null,
+      "priority": 0,
+      "effectId": 103,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
       "id": 216,
       "identifier": "return",
       "name": "Return",
@@ -4961,6 +5293,30 @@
       "trainerMoveDescription": "친밀도가 높을수록 위력이 커진다."
     },
     {
+      "id": 217,
+      "identifier": "present",
+      "name": "Present",
+      "displayName": "프레젠트",
+      "type": "normal",
+      "damageClass": "physical",
+      "power": 0,
+      "pp": 15,
+      "accuracy": 90,
+      "priority": 0,
+      "effectId": 123,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
       "id": 219,
       "identifier": "safeguard",
       "name": "Safeguard",
@@ -4979,6 +5335,54 @@
       "selfStats": false,
       "ailment": null,
       "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
+      "id": 220,
+      "identifier": "pain-split",
+      "name": "Pain Split",
+      "displayName": "아픔나누기",
+      "type": "normal",
+      "damageClass": "status",
+      "power": 0,
+      "pp": 20,
+      "accuracy": null,
+      "priority": 0,
+      "effectId": 92,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
+      "id": 221,
+      "identifier": "sacred-fire",
+      "name": "Sacred Fire",
+      "displayName": "성스러운불꽃",
+      "type": "fire",
+      "damageClass": "physical",
+      "power": 100,
+      "pp": 5,
+      "accuracy": 95,
+      "priority": 0,
+      "effectId": 126,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": "burn",
+      "ailmentChance": 50,
       "flinchChance": 0,
       "drain": 0,
       "healing": 0,
@@ -5293,6 +5697,30 @@
       "critStage": 0
     },
     {
+      "id": 234,
+      "identifier": "morning-sun",
+      "name": "Morning Sun",
+      "displayName": "아침햇살",
+      "type": "normal",
+      "damageClass": "status",
+      "power": 0,
+      "pp": 5,
+      "accuracy": null,
+      "priority": 0,
+      "effectId": 133,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": true,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 50,
+      "critStage": 0
+    },
+    {
       "id": 235,
       "identifier": "synthesis",
       "name": "Synthesis",
@@ -5338,6 +5766,30 @@
       "flinchChance": 0,
       "drain": 0,
       "healing": 50,
+      "critStage": 0
+    },
+    {
+      "id": 237,
+      "identifier": "hidden-power",
+      "name": "Hidden Power",
+      "displayName": "잠재파워",
+      "type": "normal",
+      "damageClass": "special",
+      "power": 1,
+      "pp": 15,
+      "accuracy": 100,
+      "priority": 0,
+      "effectId": 136,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
       "critStage": 0
     },
     {
@@ -5683,6 +6135,30 @@
       "selfStats": false,
       "ailment": null,
       "ailmentChance": 100,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
+      "id": 251,
+      "identifier": "beat-up",
+      "name": "Beat Up",
+      "displayName": "집단구타",
+      "type": "dark",
+      "damageClass": "physical",
+      "power": 10,
+      "pp": 10,
+      "accuracy": 100,
+      "priority": 0,
+      "effectId": 155,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
       "flinchChance": 0,
       "drain": 0,
       "healing": 0,
@@ -6101,6 +6577,30 @@
       "critStage": 0
     },
     {
+      "id": 273,
+      "identifier": "wish",
+      "name": "Wish",
+      "displayName": "희망사항",
+      "type": "normal",
+      "damageClass": "status",
+      "power": 0,
+      "pp": 10,
+      "accuracy": null,
+      "priority": 0,
+      "effectId": 180,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": true,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
       "id": 275,
       "identifier": "ingrain",
       "name": "Ingrain",
@@ -6315,6 +6815,30 @@
       "effectId": 190,
       "handler": "endeavor",
       "supported": true,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
+      "id": 284,
+      "identifier": "eruption",
+      "name": "Eruption",
+      "displayName": "분화",
+      "type": "fire",
+      "damageClass": "special",
+      "power": 150,
+      "pp": 5,
+      "accuracy": 100,
+      "priority": 0,
+      "effectId": 191,
+      "handler": "unsupported",
+      "supported": false,
       "statChanges": [],
       "statChance": 0,
       "selfStats": false,
@@ -6751,6 +7275,30 @@
       "critStage": 0
     },
     {
+      "id": 311,
+      "identifier": "weather-ball",
+      "name": "Weather Ball",
+      "displayName": "웨더볼",
+      "type": "normal",
+      "damageClass": "special",
+      "power": 50,
+      "pp": 10,
+      "accuracy": 100,
+      "priority": 0,
+      "effectId": 204,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
       "id": 312,
       "identifier": "aromatherapy",
       "name": "Aromatherapy",
@@ -6977,6 +7525,30 @@
       "statChance": 0,
       "selfStats": false,
       "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
+      "id": 320,
+      "identifier": "grass-whistle",
+      "name": "Grass Whistle",
+      "displayName": "풀피리",
+      "type": "grass",
+      "damageClass": "status",
+      "power": 0,
+      "pp": 15,
+      "accuracy": 55,
+      "priority": 0,
+      "effectId": 2,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": "sleep",
       "ailmentChance": 0,
       "flinchChance": 0,
       "drain": 0,
@@ -7340,6 +7912,35 @@
       "statChanges": [],
       "statChance": 0,
       "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
+      "id": 336,
+      "identifier": "howl",
+      "name": "Howl",
+      "displayName": "멀리짖음",
+      "type": "normal",
+      "damageClass": "status",
+      "power": 0,
+      "pp": 40,
+      "accuracy": null,
+      "priority": 0,
+      "effectId": 11,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [
+        {
+          "stat": "attack",
+          "change": 1
+        }
+      ],
+      "statChance": 0,
+      "selfStats": true,
       "ailment": null,
       "ailmentChance": 0,
       "flinchChance": 0,
@@ -8026,6 +8627,30 @@
       "critStage": 0
     },
     {
+      "id": 369,
+      "identifier": "u-turn",
+      "name": "U-turn",
+      "displayName": "유턴",
+      "type": "bug",
+      "damageClass": "physical",
+      "power": 70,
+      "pp": 20,
+      "accuracy": 100,
+      "priority": 0,
+      "effectId": 229,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
       "id": 370,
       "identifier": "close-combat",
       "name": "Close Combat",
@@ -8107,6 +8732,30 @@
       "critStage": 0
     },
     {
+      "id": 373,
+      "identifier": "embargo",
+      "name": "Embargo",
+      "displayName": "금제",
+      "type": "dark",
+      "damageClass": "status",
+      "power": 0,
+      "pp": 15,
+      "accuracy": 100,
+      "priority": 0,
+      "effectId": 233,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
       "id": 374,
       "identifier": "fling",
       "name": "Fling",
@@ -8120,6 +8769,30 @@
       "effectId": 234,
       "handler": "advanced-damage",
       "supported": true,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
+      "id": 375,
+      "identifier": "psycho-shift",
+      "name": "Psycho Shift",
+      "displayName": "사이코시프트",
+      "type": "psychic",
+      "damageClass": "status",
+      "power": 0,
+      "pp": 10,
+      "accuracy": 90,
+      "priority": 0,
+      "effectId": 235,
+      "handler": "unsupported",
+      "supported": false,
       "statChanges": [],
       "statChance": 0,
       "selfStats": false,
@@ -8155,6 +8828,30 @@
       "critStage": 0
     },
     {
+      "id": 377,
+      "identifier": "heal-block",
+      "name": "Heal Block",
+      "displayName": "회복봉인",
+      "type": "psychic",
+      "damageClass": "status",
+      "power": 0,
+      "pp": 15,
+      "accuracy": 100,
+      "priority": 0,
+      "effectId": 237,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
       "id": 378,
       "identifier": "wring-out",
       "name": "Wring Out",
@@ -8171,6 +8868,30 @@
       "statChanges": [],
       "statChance": 0,
       "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
+      "id": 379,
+      "identifier": "power-trick",
+      "name": "Power Trick",
+      "displayName": "파워트릭",
+      "type": "psychic",
+      "damageClass": "status",
+      "power": 0,
+      "pp": 10,
+      "accuracy": null,
+      "priority": 0,
+      "effectId": 239,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": true,
       "ailment": null,
       "ailmentChance": 0,
       "flinchChance": 0,
@@ -8891,6 +9612,30 @@
       "trainerMoveDescription": "기합을 모아 공격한다. 상대의 특수방어를 떨어뜨릴 때가 있다."
     },
     {
+      "id": 413,
+      "identifier": "brave-bird",
+      "name": "Brave Bird",
+      "displayName": "브레이브버드",
+      "type": "flying",
+      "damageClass": "physical",
+      "power": 120,
+      "pp": 15,
+      "accuracy": 100,
+      "priority": 0,
+      "effectId": 199,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": -33,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
       "id": 414,
       "identifier": "earth-power",
       "name": "Earth Power",
@@ -9160,6 +9905,30 @@
       "ailment": "burn",
       "ailmentChance": 10,
       "flinchChance": 10,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
+      "id": 425,
+      "identifier": "shadow-sneak",
+      "name": "Shadow Sneak",
+      "displayName": "야습",
+      "type": "ghost",
+      "damageClass": "physical",
+      "power": 40,
+      "pp": 30,
+      "accuracy": 100,
+      "priority": 1,
+      "effectId": 104,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [],
+      "statChance": 0,
+      "selfStats": false,
+      "ailment": null,
+      "ailmentChance": 0,
+      "flinchChance": 0,
       "drain": 0,
       "healing": 0,
       "critStage": 0
@@ -9718,6 +10487,51 @@
       "selfStats": false,
       "ailment": null,
       "ailmentChance": 0,
+      "flinchChance": 0,
+      "drain": 0,
+      "healing": 0,
+      "critStage": 0
+    },
+    {
+      "id": 466,
+      "identifier": "ominous-wind",
+      "name": "Ominous Wind",
+      "displayName": "괴상한바람",
+      "type": "ghost",
+      "damageClass": "special",
+      "power": 60,
+      "pp": 5,
+      "accuracy": 100,
+      "priority": 0,
+      "effectId": 141,
+      "handler": "unsupported",
+      "supported": false,
+      "statChanges": [
+        {
+          "stat": "attack",
+          "change": 1
+        },
+        {
+          "stat": "defense",
+          "change": 1
+        },
+        {
+          "stat": "special-attack",
+          "change": 1
+        },
+        {
+          "stat": "special-defense",
+          "change": 1
+        },
+        {
+          "stat": "speed",
+          "change": 1
+        }
+      ],
+      "statChance": 10,
+      "selfStats": true,
+      "ailment": null,
+      "ailmentChance": 10,
       "flinchChance": 0,
       "drain": 0,
       "healing": 0,
@@ -21033,6 +21847,7802 @@
         {
           "level": 100,
           "moveId": 396,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 152,
+      "types": [
+        "grass"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 45,
+          "order": 2
+        },
+        {
+          "level": 6,
+          "moveId": 75,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 77,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 235,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 115,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 345,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 363,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 230,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 113,
+          "order": 0
+        },
+        {
+          "level": 34,
+          "moveId": 34,
+          "order": 0
+        },
+        {
+          "level": 39,
+          "moveId": 219,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 312,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 76,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 153,
+      "types": [
+        "grass"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 45,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 75,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 77,
+          "order": 4
+        },
+        {
+          "level": 6,
+          "moveId": 75,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 77,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 235,
+          "order": 0
+        },
+        {
+          "level": 18,
+          "moveId": 115,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 345,
+          "order": 0
+        },
+        {
+          "level": 26,
+          "moveId": 363,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 230,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 113,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 34,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 219,
+          "order": 0
+        },
+        {
+          "level": 50,
+          "moveId": 312,
+          "order": 0
+        },
+        {
+          "level": 54,
+          "moveId": 76,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 154,
+      "types": [
+        "grass"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 45,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 75,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 77,
+          "order": 4
+        },
+        {
+          "level": 6,
+          "moveId": 75,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 77,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 235,
+          "order": 0
+        },
+        {
+          "level": 18,
+          "moveId": 115,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 345,
+          "order": 0
+        },
+        {
+          "level": 26,
+          "moveId": 363,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 80,
+          "order": 0
+        },
+        {
+          "level": 34,
+          "moveId": 230,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 113,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 34,
+          "order": 0
+        },
+        {
+          "level": 54,
+          "moveId": 219,
+          "order": 0
+        },
+        {
+          "level": 60,
+          "moveId": 312,
+          "order": 0
+        },
+        {
+          "level": 66,
+          "moveId": 76,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 155,
+      "types": [
+        "fire"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 2
+        },
+        {
+          "level": 6,
+          "moveId": 108,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 52,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 98,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 172,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 111,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 129,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 436,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 53,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 205,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 38,
+          "order": 0
+        },
+        {
+          "level": 49,
+          "moveId": 284,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 156,
+      "types": [
+        "fire"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 108,
+          "order": 3
+        },
+        {
+          "level": 6,
+          "moveId": 108,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 52,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 98,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 172,
+          "order": 0
+        },
+        {
+          "level": 24,
+          "moveId": 111,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 129,
+          "order": 0
+        },
+        {
+          "level": 35,
+          "moveId": 436,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 53,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 205,
+          "order": 0
+        },
+        {
+          "level": 53,
+          "moveId": 38,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 284,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 157,
+      "types": [
+        "fire"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 360,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 108,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 52,
+          "order": 5
+        },
+        {
+          "level": 6,
+          "moveId": 108,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 52,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 98,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 172,
+          "order": 0
+        },
+        {
+          "level": 24,
+          "moveId": 111,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 129,
+          "order": 0
+        },
+        {
+          "level": 35,
+          "moveId": 436,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 53,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 205,
+          "order": 0
+        },
+        {
+          "level": 53,
+          "moveId": 38,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 284,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 158,
+      "types": [
+        "water"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 10,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 2
+        },
+        {
+          "level": 6,
+          "moveId": 55,
+          "order": 0
+        },
+        {
+          "level": 8,
+          "moveId": 99,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 44,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 184,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 423,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 175,
+          "order": 0
+        },
+        {
+          "level": 27,
+          "moveId": 242,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 163,
+          "order": 0
+        },
+        {
+          "level": 34,
+          "moveId": 103,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 37,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 401,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 276,
+          "order": 0
+        },
+        {
+          "level": 48,
+          "moveId": 56,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 159,
+      "types": [
+        "water"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 10,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 55,
+          "order": 3
+        },
+        {
+          "level": 6,
+          "moveId": 55,
+          "order": 0
+        },
+        {
+          "level": 8,
+          "moveId": 99,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 44,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 184,
+          "order": 0
+        },
+        {
+          "level": 21,
+          "moveId": 423,
+          "order": 0
+        },
+        {
+          "level": 24,
+          "moveId": 175,
+          "order": 0
+        },
+        {
+          "level": 30,
+          "moveId": 242,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 163,
+          "order": 0
+        },
+        {
+          "level": 39,
+          "moveId": 103,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 37,
+          "order": 0
+        },
+        {
+          "level": 48,
+          "moveId": 401,
+          "order": 0
+        },
+        {
+          "level": 51,
+          "moveId": 276,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 56,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 160,
+      "types": [
+        "water"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 10,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 55,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 99,
+          "order": 4
+        },
+        {
+          "level": 6,
+          "moveId": 55,
+          "order": 0
+        },
+        {
+          "level": 8,
+          "moveId": 99,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 44,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 184,
+          "order": 0
+        },
+        {
+          "level": 21,
+          "moveId": 423,
+          "order": 0
+        },
+        {
+          "level": 24,
+          "moveId": 175,
+          "order": 0
+        },
+        {
+          "level": 30,
+          "moveId": 97,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 242,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 163,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 103,
+          "order": 0
+        },
+        {
+          "level": 50,
+          "moveId": 37,
+          "order": 0
+        },
+        {
+          "level": 58,
+          "moveId": 401,
+          "order": 0
+        },
+        {
+          "level": 63,
+          "moveId": 276,
+          "order": 0
+        },
+        {
+          "level": 71,
+          "moveId": 56,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 161,
+      "types": [
+        "normal"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 10,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 193,
+          "order": 2
+        },
+        {
+          "level": 4,
+          "moveId": 111,
+          "order": 0
+        },
+        {
+          "level": 7,
+          "moveId": 98,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 154,
+          "order": 0
+        },
+        {
+          "level": 16,
+          "moveId": 270,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 266,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 21,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 156,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 389,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 133,
+          "order": 0
+        },
+        {
+          "level": 39,
+          "moveId": 226,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 382,
+          "order": 0
+        },
+        {
+          "level": 47,
+          "moveId": 304,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 162,
+      "types": [
+        "normal"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 10,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 193,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 111,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 98,
+          "order": 4
+        },
+        {
+          "level": 4,
+          "moveId": 111,
+          "order": 0
+        },
+        {
+          "level": 7,
+          "moveId": 98,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 154,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 270,
+          "order": 0
+        },
+        {
+          "level": 21,
+          "moveId": 266,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 21,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 156,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 389,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 133,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 226,
+          "order": 0
+        },
+        {
+          "level": 50,
+          "moveId": 382,
+          "order": 0
+        },
+        {
+          "level": 56,
+          "moveId": 304,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 163,
+      "types": [
+        "normal",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 45,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 193,
+          "order": 3
+        },
+        {
+          "level": 5,
+          "moveId": 95,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 64,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 253,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 115,
+          "order": 0
+        },
+        {
+          "level": 21,
+          "moveId": 93,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 36,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 403,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 428,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 326,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 375,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 355,
+          "order": 0
+        },
+        {
+          "level": 49,
+          "moveId": 138,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 164,
+      "types": [
+        "normal",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 143,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 45,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 193,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 95,
+          "order": 5
+        },
+        {
+          "level": 5,
+          "moveId": 95,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 64,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 253,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 115,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 93,
+          "order": 0
+        },
+        {
+          "level": 27,
+          "moveId": 36,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 403,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 428,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 326,
+          "order": 0
+        },
+        {
+          "level": 47,
+          "moveId": 375,
+          "order": 0
+        },
+        {
+          "level": 52,
+          "moveId": 355,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 138,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 165,
+      "types": [
+        "bug",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 0
+        },
+        {
+          "level": 6,
+          "moveId": 48,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 4,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 113,
+          "order": 1
+        },
+        {
+          "level": 14,
+          "moveId": 115,
+          "order": 2
+        },
+        {
+          "level": 14,
+          "moveId": 219,
+          "order": 3
+        },
+        {
+          "level": 17,
+          "moveId": 183,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 226,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 318,
+          "order": 0
+        },
+        {
+          "level": 30,
+          "moveId": 97,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 129,
+          "order": 0
+        },
+        {
+          "level": 38,
+          "moveId": 38,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 405,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 166,
+      "types": [
+        "bug",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 48,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 4,
+          "order": 3
+        },
+        {
+          "level": 6,
+          "moveId": 48,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 4,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 113,
+          "order": 1
+        },
+        {
+          "level": 14,
+          "moveId": 115,
+          "order": 2
+        },
+        {
+          "level": 14,
+          "moveId": 219,
+          "order": 3
+        },
+        {
+          "level": 17,
+          "moveId": 183,
+          "order": 0
+        },
+        {
+          "level": 24,
+          "moveId": 226,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 318,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 97,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 129,
+          "order": 0
+        },
+        {
+          "level": 48,
+          "moveId": 38,
+          "order": 0
+        },
+        {
+          "level": 53,
+          "moveId": 405,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 167,
+      "types": [
+        "bug",
+        "poison"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 40,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 81,
+          "order": 2
+        },
+        {
+          "level": 5,
+          "moveId": 184,
+          "order": 0
+        },
+        {
+          "level": 8,
+          "moveId": 132,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 141,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 101,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 425,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 154,
+          "order": 0
+        },
+        {
+          "level": 26,
+          "moveId": 389,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 169,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 97,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 42,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 94,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 398,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 168,
+      "types": [
+        "bug",
+        "poison"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 450,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 40,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 81,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 184,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 132,
+          "order": 5
+        },
+        {
+          "level": 5,
+          "moveId": 184,
+          "order": 0
+        },
+        {
+          "level": 8,
+          "moveId": 132,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 141,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 101,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 425,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 154,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 389,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 169,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 97,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 42,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 94,
+          "order": 0
+        },
+        {
+          "level": 50,
+          "moveId": 398,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 169,
+      "types": [
+        "poison",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 440,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 103,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 141,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 48,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 310,
+          "order": 5
+        },
+        {
+          "level": 5,
+          "moveId": 48,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 310,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 44,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 17,
+          "order": 0
+        },
+        {
+          "level": 21,
+          "moveId": 109,
+          "order": 0
+        },
+        {
+          "level": 27,
+          "moveId": 314,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 212,
+          "order": 0
+        },
+        {
+          "level": 39,
+          "moveId": 305,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 114,
+          "order": 0
+        },
+        {
+          "level": 51,
+          "moveId": 403,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 170,
+      "types": [
+        "water",
+        "electric"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 145,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 48,
+          "order": 2
+        },
+        {
+          "level": 6,
+          "moveId": 86,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 175,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 55,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 109,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 209,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 36,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 61,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 324,
+          "order": 0
+        },
+        {
+          "level": 34,
+          "moveId": 435,
+          "order": 0
+        },
+        {
+          "level": 39,
+          "moveId": 392,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 56,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 268,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 171,
+      "types": [
+        "water",
+        "electric"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 145,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 48,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 86,
+          "order": 3
+        },
+        {
+          "level": 6,
+          "moveId": 86,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 175,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 55,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 109,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 209,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 36,
+          "order": 0
+        },
+        {
+          "level": 27,
+          "moveId": 254,
+          "order": 1
+        },
+        {
+          "level": 27,
+          "moveId": 256,
+          "order": 2
+        },
+        {
+          "level": 27,
+          "moveId": 255,
+          "order": 3
+        },
+        {
+          "level": 30,
+          "moveId": 61,
+          "order": 0
+        },
+        {
+          "level": 35,
+          "moveId": 324,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 435,
+          "order": 0
+        },
+        {
+          "level": 47,
+          "moveId": 392,
+          "order": 0
+        },
+        {
+          "level": 52,
+          "moveId": 56,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 268,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 172,
+      "types": [
+        "electric"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 84,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 204,
+          "order": 2
+        },
+        {
+          "level": 5,
+          "moveId": 39,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 86,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 186,
+          "order": 0
+        },
+        {
+          "level": 18,
+          "moveId": 417,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 173,
+      "types": [
+        "normal"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 1,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 204,
+          "order": 2
+        },
+        {
+          "level": 4,
+          "moveId": 227,
+          "order": 0
+        },
+        {
+          "level": 7,
+          "moveId": 47,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 186,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 383,
+          "order": 0
+        },
+        {
+          "level": 16,
+          "moveId": 345,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 174,
+      "types": [
+        "normal"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 47,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 204,
+          "order": 2
+        },
+        {
+          "level": 5,
+          "moveId": 111,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 1,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 186,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 383,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 175,
+      "types": [
+        "normal"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 45,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 204,
+          "order": 2
+        },
+        {
+          "level": 6,
+          "moveId": 118,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 186,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 281,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 227,
+          "order": 0
+        },
+        {
+          "level": 24,
+          "moveId": 266,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 273,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 246,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 219,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 226,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 38,
+          "order": 0
+        },
+        {
+          "level": 51,
+          "moveId": 387,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 176,
+      "types": [
+        "normal",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 345,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 45,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 204,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 118,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 186,
+          "order": 5
+        },
+        {
+          "level": 6,
+          "moveId": 118,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 186,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 281,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 227,
+          "order": 0
+        },
+        {
+          "level": 24,
+          "moveId": 266,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 273,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 246,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 219,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 226,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 38,
+          "order": 0
+        },
+        {
+          "level": 51,
+          "moveId": 387,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 177,
+      "types": [
+        "psychic",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 64,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 2
+        },
+        {
+          "level": 6,
+          "moveId": 101,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 100,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 381,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 357,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 382,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 109,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 273,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 375,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 248,
+          "order": 0
+        },
+        {
+          "level": 39,
+          "moveId": 466,
+          "order": 0
+        },
+        {
+          "level": 44,
+          "moveId": 384,
+          "order": 1
+        },
+        {
+          "level": 44,
+          "moveId": 385,
+          "order": 2
+        },
+        {
+          "level": 47,
+          "moveId": 94,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 178,
+      "types": [
+        "psychic",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 64,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 2
+        },
+        {
+          "level": 6,
+          "moveId": 101,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 100,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 381,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 357,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 382,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 109,
+          "order": 0
+        },
+        {
+          "level": 27,
+          "moveId": 366,
+          "order": 0
+        },
+        {
+          "level": 30,
+          "moveId": 273,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 375,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 248,
+          "order": 0
+        },
+        {
+          "level": 47,
+          "moveId": 466,
+          "order": 0
+        },
+        {
+          "level": 54,
+          "moveId": 384,
+          "order": 1
+        },
+        {
+          "level": 54,
+          "moveId": 385,
+          "order": 2
+        },
+        {
+          "level": 59,
+          "moveId": 94,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 179,
+      "types": [
+        "electric"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 0
+        },
+        {
+          "level": 5,
+          "moveId": 45,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 84,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 86,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 178,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 268,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 435,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 324,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 113,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 408,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 87,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 180,
+      "types": [
+        "electric"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 45,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 84,
+          "order": 3
+        },
+        {
+          "level": 5,
+          "moveId": 45,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 84,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 86,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 178,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 268,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 435,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 324,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 113,
+          "order": 0
+        },
+        {
+          "level": 47,
+          "moveId": 408,
+          "order": 0
+        },
+        {
+          "level": 53,
+          "moveId": 87,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 181,
+      "types": [
+        "electric"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 7,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 45,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 84,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 86,
+          "order": 5
+        },
+        {
+          "level": 5,
+          "moveId": 45,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 84,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 86,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 178,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 268,
+          "order": 0
+        },
+        {
+          "level": 30,
+          "moveId": 9,
+          "order": 0
+        },
+        {
+          "level": 34,
+          "moveId": 435,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 324,
+          "order": 0
+        },
+        {
+          "level": 51,
+          "moveId": 113,
+          "order": 0
+        },
+        {
+          "level": 59,
+          "moveId": 408,
+          "order": 0
+        },
+        {
+          "level": 68,
+          "moveId": 87,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 182,
+      "types": [
+        "grass"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 348,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 72,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 230,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 78,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 241,
+          "order": 5
+        },
+        {
+          "level": 23,
+          "moveId": 345,
+          "order": 0
+        },
+        {
+          "level": 53,
+          "moveId": 437,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 183,
+      "types": [
+        "water"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 0
+        },
+        {
+          "level": 2,
+          "moveId": 111,
+          "order": 0
+        },
+        {
+          "level": 7,
+          "moveId": 39,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 55,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 205,
+          "order": 0
+        },
+        {
+          "level": 18,
+          "moveId": 61,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 392,
+          "order": 0
+        },
+        {
+          "level": 27,
+          "moveId": 38,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 240,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 401,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 56,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 184,
+      "types": [
+        "water"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 111,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 39,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 55,
+          "order": 4
+        },
+        {
+          "level": 2,
+          "moveId": 111,
+          "order": 0
+        },
+        {
+          "level": 7,
+          "moveId": 39,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 55,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 205,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 61,
+          "order": 0
+        },
+        {
+          "level": 27,
+          "moveId": 392,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 38,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 240,
+          "order": 0
+        },
+        {
+          "level": 47,
+          "moveId": 401,
+          "order": 0
+        },
+        {
+          "level": 54,
+          "moveId": 56,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 185,
+      "types": [
+        "rock"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 452,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 383,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 175,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 67,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 88,
+          "order": 5
+        },
+        {
+          "level": 6,
+          "moveId": 175,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 67,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 88,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 102,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 335,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 185,
+          "order": 0
+        },
+        {
+          "level": 30,
+          "moveId": 317,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 157,
+          "order": 0
+        },
+        {
+          "level": 38,
+          "moveId": 21,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 389,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 38,
+          "order": 0
+        },
+        {
+          "level": 49,
+          "moveId": 359,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 186,
+      "types": [
+        "water"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 61,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 95,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 3,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 195,
+          "order": 4
+        },
+        {
+          "level": 27,
+          "moveId": 207,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 340,
+          "order": 0
+        },
+        {
+          "level": 48,
+          "moveId": 304,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 187,
+      "types": [
+        "grass",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 150,
+          "order": 0
+        },
+        {
+          "level": 4,
+          "moveId": 235,
+          "order": 0
+        },
+        {
+          "level": 7,
+          "moveId": 39,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 33,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 77,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 78,
+          "order": 0
+        },
+        {
+          "level": 16,
+          "moveId": 79,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 331,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 73,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 72,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 178,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 369,
+          "order": 0
+        },
+        {
+          "level": 34,
+          "moveId": 388,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 202,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 340,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 262,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 188,
+      "types": [
+        "grass",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 150,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 235,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 39,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 4
+        },
+        {
+          "level": 4,
+          "moveId": 235,
+          "order": 0
+        },
+        {
+          "level": 7,
+          "moveId": 39,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 33,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 77,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 78,
+          "order": 0
+        },
+        {
+          "level": 16,
+          "moveId": 79,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 331,
+          "order": 0
+        },
+        {
+          "level": 24,
+          "moveId": 73,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 72,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 178,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 369,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 388,
+          "order": 0
+        },
+        {
+          "level": 44,
+          "moveId": 202,
+          "order": 0
+        },
+        {
+          "level": 48,
+          "moveId": 340,
+          "order": 0
+        },
+        {
+          "level": 52,
+          "moveId": 262,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 189,
+      "types": [
+        "grass",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 150,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 235,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 39,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 4
+        },
+        {
+          "level": 4,
+          "moveId": 235,
+          "order": 0
+        },
+        {
+          "level": 7,
+          "moveId": 39,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 33,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 77,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 78,
+          "order": 0
+        },
+        {
+          "level": 16,
+          "moveId": 79,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 331,
+          "order": 0
+        },
+        {
+          "level": 24,
+          "moveId": 73,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 72,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 178,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 369,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 388,
+          "order": 0
+        },
+        {
+          "level": 44,
+          "moveId": 202,
+          "order": 0
+        },
+        {
+          "level": 48,
+          "moveId": 340,
+          "order": 0
+        },
+        {
+          "level": 52,
+          "moveId": 262,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 190,
+      "types": [
+        "normal"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 10,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 39,
+          "order": 2
+        },
+        {
+          "level": 4,
+          "moveId": 28,
+          "order": 0
+        },
+        {
+          "level": 8,
+          "moveId": 310,
+          "order": 0
+        },
+        {
+          "level": 11,
+          "moveId": 226,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 321,
+          "order": 0
+        },
+        {
+          "level": 18,
+          "moveId": 154,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 129,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 103,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 97,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 458,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 374,
+          "order": 0
+        },
+        {
+          "level": 39,
+          "moveId": 417,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 387,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 191,
+      "types": [
+        "grass"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 71,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 74,
+          "order": 2
+        },
+        {
+          "level": 5,
+          "moveId": 72,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 275,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 320,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 73,
+          "order": 0
+        },
+        {
+          "level": 21,
+          "moveId": 283,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 388,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 75,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 235,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 241,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 202,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 402,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 192,
+      "types": [
+        "grass"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 71,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 1,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 74,
+          "order": 3
+        },
+        {
+          "level": 5,
+          "moveId": 72,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 275,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 320,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 73,
+          "order": 0
+        },
+        {
+          "level": 21,
+          "moveId": 331,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 388,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 75,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 80,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 241,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 76,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 437,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 193,
+      "types": [
+        "bug",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 193,
+          "order": 2
+        },
+        {
+          "level": 6,
+          "moveId": 98,
+          "order": 0
+        },
+        {
+          "level": 11,
+          "moveId": 104,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 49,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 197,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 48,
+          "order": 0
+        },
+        {
+          "level": 27,
+          "moveId": 253,
+          "order": 0
+        },
+        {
+          "level": 30,
+          "moveId": 228,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 246,
+          "order": 0
+        },
+        {
+          "level": 38,
+          "moveId": 95,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 17,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 103,
+          "order": 0
+        },
+        {
+          "level": 49,
+          "moveId": 369,
+          "order": 0
+        },
+        {
+          "level": 54,
+          "moveId": 403,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 405,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 194,
+      "types": [
+        "water",
+        "ground"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 55,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 39,
+          "order": 2
+        },
+        {
+          "level": 5,
+          "moveId": 300,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 341,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 21,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 426,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 133,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 281,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 89,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 240,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 54,
+          "order": 1
+        },
+        {
+          "level": 43,
+          "moveId": 114,
+          "order": 2
+        },
+        {
+          "level": 47,
+          "moveId": 330,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 195,
+      "types": [
+        "water",
+        "ground"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 55,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 39,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 300,
+          "order": 3
+        },
+        {
+          "level": 5,
+          "moveId": 300,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 341,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 21,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 426,
+          "order": 0
+        },
+        {
+          "level": 24,
+          "moveId": 133,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 281,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 89,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 240,
+          "order": 0
+        },
+        {
+          "level": 48,
+          "moveId": 54,
+          "order": 1
+        },
+        {
+          "level": 48,
+          "moveId": 114,
+          "order": 2
+        },
+        {
+          "level": 53,
+          "moveId": 330,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 196,
+      "types": [
+        "psychic"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 39,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 270,
+          "order": 3
+        },
+        {
+          "level": 8,
+          "moveId": 28,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 93,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 98,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 129,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 60,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 248,
+          "order": 0
+        },
+        {
+          "level": 50,
+          "moveId": 387,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 244,
+          "order": 0
+        },
+        {
+          "level": 64,
+          "moveId": 94,
+          "order": 0
+        },
+        {
+          "level": 71,
+          "moveId": 234,
+          "order": 0
+        },
+        {
+          "level": 78,
+          "moveId": 384,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 197,
+      "types": [
+        "dark"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 39,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 270,
+          "order": 3
+        },
+        {
+          "level": 8,
+          "moveId": 28,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 228,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 98,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 109,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 185,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 372,
+          "order": 0
+        },
+        {
+          "level": 50,
+          "moveId": 387,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 212,
+          "order": 0
+        },
+        {
+          "level": 64,
+          "moveId": 103,
+          "order": 0
+        },
+        {
+          "level": 71,
+          "moveId": 236,
+          "order": 0
+        },
+        {
+          "level": 78,
+          "moveId": 385,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 198,
+      "types": [
+        "dark",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 64,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 310,
+          "order": 2
+        },
+        {
+          "level": 5,
+          "moveId": 228,
+          "order": 0
+        },
+        {
+          "level": 11,
+          "moveId": 114,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 17,
+          "order": 0
+        },
+        {
+          "level": 21,
+          "moveId": 101,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 372,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 269,
+          "order": 0
+        },
+        {
+          "level": 35,
+          "moveId": 185,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 212,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 389,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 199,
+      "types": [
+        "water",
+        "psychic"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 408,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 237,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 174,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 281,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 5
+        },
+        {
+          "level": 6,
+          "moveId": 45,
+          "order": 0
+        },
+        {
+          "level": 11,
+          "moveId": 55,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 93,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 50,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 29,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 352,
+          "order": 0
+        },
+        {
+          "level": 34,
+          "moveId": 428,
+          "order": 0
+        },
+        {
+          "level": 39,
+          "moveId": 417,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 207,
+          "order": 0
+        },
+        {
+          "level": 48,
+          "moveId": 94,
+          "order": 0
+        },
+        {
+          "level": 53,
+          "moveId": 376,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 244,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 200,
+      "types": [
+        "ghost"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 45,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 149,
+          "order": 2
+        },
+        {
+          "level": 5,
+          "moveId": 180,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 310,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 109,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 212,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 60,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 220,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 371,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 247,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 195,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 288,
+          "order": 0
+        },
+        {
+          "level": 50,
+          "moveId": 408,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 201,
+      "types": [
+        "psychic"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 237,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 202,
+      "types": [
+        "psychic"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 68,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 243,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 219,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 194,
+          "order": 4
+        }
+      ]
+    },
+    {
+      "dexNumber": 203,
+      "types": [
+        "normal",
+        "psychic"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 384,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 385,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 310,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 45,
+          "order": 5
+        },
+        {
+          "level": 1,
+          "moveId": 93,
+          "order": 6
+        },
+        {
+          "level": 5,
+          "moveId": 316,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 23,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 97,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 60,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 226,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 372,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 458,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 94,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 428,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 242,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 204,
+      "types": [
+        "bug"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 182,
+          "order": 2
+        },
+        {
+          "level": 6,
+          "moveId": 120,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 450,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 36,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 229,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 117,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 363,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 191,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 371,
+          "order": 0
+        },
+        {
+          "level": 34,
+          "moveId": 153,
+          "order": 0
+        },
+        {
+          "level": 39,
+          "moveId": 334,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 360,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 38,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 205,
+      "types": [
+        "bug",
+        "steel"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 390,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 182,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 120,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 450,
+          "order": 5
+        },
+        {
+          "level": 6,
+          "moveId": 120,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 450,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 36,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 229,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 117,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 363,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 191,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 429,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 371,
+          "order": 0
+        },
+        {
+          "level": 38,
+          "moveId": 153,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 334,
+          "order": 0
+        },
+        {
+          "level": 50,
+          "moveId": 360,
+          "order": 0
+        },
+        {
+          "level": 55,
+          "moveId": 38,
+          "order": 0
+        },
+        {
+          "level": 62,
+          "moveId": 393,
+          "order": 0
+        },
+        {
+          "level": 67,
+          "moveId": 192,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 206,
+      "types": [
+        "normal"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 99,
+          "order": 0
+        },
+        {
+          "level": 5,
+          "moveId": 111,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 281,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 137,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 205,
+          "order": 0
+        },
+        {
+          "level": 21,
+          "moveId": 180,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 228,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 103,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 355,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 36,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 246,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 91,
+          "order": 0
+        },
+        {
+          "level": 49,
+          "moveId": 283,
+          "order": 0
+        },
+        {
+          "level": 53,
+          "moveId": 175,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 207,
+      "types": [
+        "ground",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 40,
+          "order": 0
+        },
+        {
+          "level": 5,
+          "moveId": 28,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 106,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 282,
+          "order": 0
+        },
+        {
+          "level": 16,
+          "moveId": 98,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 210,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 185,
+          "order": 0
+        },
+        {
+          "level": 27,
+          "moveId": 103,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 163,
+          "order": 0
+        },
+        {
+          "level": 34,
+          "moveId": 14,
+          "order": 0
+        },
+        {
+          "level": 38,
+          "moveId": 369,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 404,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 12,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 208,
+      "types": [
+        "steel",
+        "ground"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 422,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 423,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 424,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 300,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 5
+        },
+        {
+          "level": 1,
+          "moveId": 106,
+          "order": 6
+        },
+        {
+          "level": 1,
+          "moveId": 20,
+          "order": 7
+        },
+        {
+          "level": 6,
+          "moveId": 103,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 88,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 99,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 317,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 201,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 21,
+          "order": 0
+        },
+        {
+          "level": 30,
+          "moveId": 397,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 225,
+          "order": 0
+        },
+        {
+          "level": 38,
+          "moveId": 174,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 231,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 242,
+          "order": 0
+        },
+        {
+          "level": 49,
+          "moveId": 38,
+          "order": 0
+        },
+        {
+          "level": 54,
+          "moveId": 444,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 209,
+      "types": [
+        "normal"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 423,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 424,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 422,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 184,
+          "order": 5
+        },
+        {
+          "level": 1,
+          "moveId": 39,
+          "order": 6
+        },
+        {
+          "level": 1,
+          "moveId": 204,
+          "order": 7
+        },
+        {
+          "level": 7,
+          "moveId": 44,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 122,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 29,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 46,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 99,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 36,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 371,
+          "order": 0
+        },
+        {
+          "level": 49,
+          "moveId": 242,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 210,
+      "types": [
+        "normal"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 423,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 424,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 422,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 184,
+          "order": 5
+        },
+        {
+          "level": 1,
+          "moveId": 39,
+          "order": 6
+        },
+        {
+          "level": 1,
+          "moveId": 204,
+          "order": 7
+        },
+        {
+          "level": 7,
+          "moveId": 44,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 122,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 29,
+          "order": 0
+        },
+        {
+          "level": 27,
+          "moveId": 46,
+          "order": 0
+        },
+        {
+          "level": 35,
+          "moveId": 99,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 36,
+          "order": 0
+        },
+        {
+          "level": 51,
+          "moveId": 371,
+          "order": 0
+        },
+        {
+          "level": 59,
+          "moveId": 242,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 211,
+      "types": [
+        "water",
+        "poison"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 191,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 40,
+          "order": 3
+        },
+        {
+          "level": 9,
+          "moveId": 106,
+          "order": 1
+        },
+        {
+          "level": 9,
+          "moveId": 107,
+          "order": 2
+        },
+        {
+          "level": 13,
+          "moveId": 55,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 205,
+          "order": 0
+        },
+        {
+          "level": 21,
+          "moveId": 390,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 254,
+          "order": 1
+        },
+        {
+          "level": 25,
+          "moveId": 255,
+          "order": 2
+        },
+        {
+          "level": 29,
+          "moveId": 279,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 362,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 42,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 36,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 401,
+          "order": 0
+        },
+        {
+          "level": 49,
+          "moveId": 398,
+          "order": 0
+        },
+        {
+          "level": 53,
+          "moveId": 194,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 56,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 212,
+      "types": [
+        "bug",
+        "steel"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 418,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 98,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 3
+        },
+        {
+          "level": 5,
+          "moveId": 116,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 228,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 206,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 97,
+          "order": 0
+        },
+        {
+          "level": 21,
+          "moveId": 232,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 210,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 163,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 13,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 334,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 404,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 400,
+          "order": 0
+        },
+        {
+          "level": 49,
+          "moveId": 458,
+          "order": 0
+        },
+        {
+          "level": 53,
+          "moveId": 442,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 14,
+          "order": 0
+        },
+        {
+          "level": 61,
+          "moveId": 364,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 213,
+      "types": [
+        "bug",
+        "rock"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 110,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 132,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 117,
+          "order": 3
+        },
+        {
+          "level": 9,
+          "moveId": 227,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 219,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 35,
+          "order": 0
+        },
+        {
+          "level": 27,
+          "moveId": 156,
+          "order": 0
+        },
+        {
+          "level": 35,
+          "moveId": 380,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 450,
+          "order": 0
+        },
+        {
+          "level": 48,
+          "moveId": 379,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 214,
+      "types": [
+        "bug",
+        "fighting"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 400,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 30,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 203,
+          "order": 5
+        },
+        {
+          "level": 7,
+          "moveId": 31,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 332,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 280,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 68,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 36,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 370,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 179,
+          "order": 0
+        },
+        {
+          "level": 49,
+          "moveId": 364,
+          "order": 0
+        },
+        {
+          "level": 55,
+          "moveId": 224,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 215,
+      "types": [
+        "dark",
+        "ice"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 10,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 269,
+          "order": 3
+        },
+        {
+          "level": 8,
+          "moveId": 98,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 103,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 185,
+          "order": 0
+        },
+        {
+          "level": 21,
+          "moveId": 154,
+          "order": 0
+        },
+        {
+          "level": 24,
+          "moveId": 97,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 196,
+          "order": 0
+        },
+        {
+          "level": 35,
+          "moveId": 163,
+          "order": 0
+        },
+        {
+          "level": 38,
+          "moveId": 251,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 232,
+          "order": 0
+        },
+        {
+          "level": 49,
+          "moveId": 420,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 216,
+      "types": [
+        "normal"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 343,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 10,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 122,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 313,
+          "order": 5
+        },
+        {
+          "level": 8,
+          "moveId": 154,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 185,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 230,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 163,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 204,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 156,
+          "order": 1
+        },
+        {
+          "level": 43,
+          "moveId": 173,
+          "order": 2
+        },
+        {
+          "level": 50,
+          "moveId": 37,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 374,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 217,
+      "types": [
+        "normal"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 343,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 10,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 122,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 313,
+          "order": 5
+        },
+        {
+          "level": 8,
+          "moveId": 154,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 185,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 230,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 163,
+          "order": 0
+        },
+        {
+          "level": 38,
+          "moveId": 184,
+          "order": 0
+        },
+        {
+          "level": 47,
+          "moveId": 156,
+          "order": 0
+        },
+        {
+          "level": 49,
+          "moveId": 173,
+          "order": 0
+        },
+        {
+          "level": 58,
+          "moveId": 37,
+          "order": 0
+        },
+        {
+          "level": 67,
+          "moveId": 359,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 218,
+      "types": [
+        "fire"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 281,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 123,
+          "order": 2
+        },
+        {
+          "level": 8,
+          "moveId": 52,
+          "order": 0
+        },
+        {
+          "level": 11,
+          "moveId": 88,
+          "order": 0
+        },
+        {
+          "level": 16,
+          "moveId": 106,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 105,
+          "order": 0
+        },
+        {
+          "level": 26,
+          "moveId": 246,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 133,
+          "order": 0
+        },
+        {
+          "level": 38,
+          "moveId": 436,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 157,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 34,
+          "order": 0
+        },
+        {
+          "level": 53,
+          "moveId": 53,
+          "order": 0
+        },
+        {
+          "level": 56,
+          "moveId": 414,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 219,
+      "types": [
+        "fire",
+        "rock"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 281,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 123,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 52,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 88,
+          "order": 4
+        },
+        {
+          "level": 8,
+          "moveId": 52,
+          "order": 0
+        },
+        {
+          "level": 11,
+          "moveId": 88,
+          "order": 0
+        },
+        {
+          "level": 16,
+          "moveId": 106,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 105,
+          "order": 0
+        },
+        {
+          "level": 26,
+          "moveId": 246,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 133,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 436,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 157,
+          "order": 0
+        },
+        {
+          "level": 52,
+          "moveId": 34,
+          "order": 0
+        },
+        {
+          "level": 61,
+          "moveId": 53,
+          "order": 0
+        },
+        {
+          "level": 66,
+          "moveId": 414,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 220,
+      "types": [
+        "ice",
+        "ground"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 316,
+          "order": 2
+        },
+        {
+          "level": 4,
+          "moveId": 300,
+          "order": 0
+        },
+        {
+          "level": 8,
+          "moveId": 181,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 189,
+          "order": 0
+        },
+        {
+          "level": 16,
+          "moveId": 203,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 426,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 196,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 420,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 36,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 89,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 54,
+          "order": 0
+        },
+        {
+          "level": 44,
+          "moveId": 59,
+          "order": 0
+        },
+        {
+          "level": 49,
+          "moveId": 133,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 221,
+      "types": [
+        "ice",
+        "ground"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 246,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 64,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 316,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 300,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 181,
+          "order": 5
+        },
+        {
+          "level": 4,
+          "moveId": 300,
+          "order": 0
+        },
+        {
+          "level": 8,
+          "moveId": 181,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 189,
+          "order": 0
+        },
+        {
+          "level": 16,
+          "moveId": 203,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 426,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 196,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 423,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 36,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 31,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 89,
+          "order": 0
+        },
+        {
+          "level": 48,
+          "moveId": 54,
+          "order": 0
+        },
+        {
+          "level": 56,
+          "moveId": 59,
+          "order": 0
+        },
+        {
+          "level": 65,
+          "moveId": 133,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 222,
+      "types": [
+        "water",
+        "rock"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 0
+        },
+        {
+          "level": 4,
+          "moveId": 106,
+          "order": 0
+        },
+        {
+          "level": 8,
+          "moveId": 145,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 105,
+          "order": 0
+        },
+        {
+          "level": 16,
+          "moveId": 287,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 350,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 61,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 381,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 246,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 392,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 131,
+          "order": 0
+        },
+        {
+          "level": 44,
+          "moveId": 408,
+          "order": 0
+        },
+        {
+          "level": 48,
+          "moveId": 243,
+          "order": 0
+        },
+        {
+          "level": 53,
+          "moveId": 414,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 223,
+      "types": [
+        "water"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 55,
+          "order": 0
+        },
+        {
+          "level": 6,
+          "moveId": 199,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 60,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 62,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 61,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 116,
+          "order": 0
+        },
+        {
+          "level": 27,
+          "moveId": 331,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 352,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 324,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 58,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 63,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 224,
+      "types": [
+        "water"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 441,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 350,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 55,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 132,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 60,
+          "order": 5
+        },
+        {
+          "level": 1,
+          "moveId": 62,
+          "order": 6
+        },
+        {
+          "level": 6,
+          "moveId": 132,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 60,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 62,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 61,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 116,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 190,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 331,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 378,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 324,
+          "order": 0
+        },
+        {
+          "level": 48,
+          "moveId": 58,
+          "order": 0
+        },
+        {
+          "level": 55,
+          "moveId": 63,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 225,
+      "types": [
+        "ice",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 217,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 226,
+      "types": [
+        "water",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 60,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 331,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 324,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 145,
+          "order": 5
+        },
+        {
+          "level": 1,
+          "moveId": 48,
+          "order": 6
+        },
+        {
+          "level": 1,
+          "moveId": 61,
+          "order": 7
+        },
+        {
+          "level": 4,
+          "moveId": 48,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 61,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 29,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 97,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 17,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 352,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 36,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 109,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 340,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 392,
+          "order": 0
+        },
+        {
+          "level": 49,
+          "moveId": 56,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 227,
+      "types": [
+        "steel",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 64,
+          "order": 2
+        },
+        {
+          "level": 6,
+          "moveId": 28,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 129,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 97,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 31,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 364,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 314,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 191,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 319,
+          "order": 0
+        },
+        {
+          "level": 34,
+          "moveId": 211,
+          "order": 0
+        },
+        {
+          "level": 39,
+          "moveId": 403,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 163,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 400,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 228,
+      "types": [
+        "dark",
+        "fire"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 52,
+          "order": 2
+        },
+        {
+          "level": 4,
+          "moveId": 336,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 123,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 46,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 44,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 316,
+          "order": 0
+        },
+        {
+          "level": 27,
+          "moveId": 251,
+          "order": 0
+        },
+        {
+          "level": 30,
+          "moveId": 424,
+          "order": 0
+        },
+        {
+          "level": 35,
+          "moveId": 185,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 373,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 53,
+          "order": 0
+        },
+        {
+          "level": 48,
+          "moveId": 242,
+          "order": 0
+        },
+        {
+          "level": 53,
+          "moveId": 417,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 229,
+      "types": [
+        "dark",
+        "fire"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 422,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 52,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 336,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 123,
+          "order": 5
+        },
+        {
+          "level": 4,
+          "moveId": 336,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 123,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 46,
+          "order": 0
+        },
+        {
+          "level": 17,
+          "moveId": 44,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 316,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 251,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 424,
+          "order": 0
+        },
+        {
+          "level": 38,
+          "moveId": 185,
+          "order": 0
+        },
+        {
+          "level": 44,
+          "moveId": 373,
+          "order": 0
+        },
+        {
+          "level": 48,
+          "moveId": 53,
+          "order": 0
+        },
+        {
+          "level": 54,
+          "moveId": 242,
+          "order": 0
+        },
+        {
+          "level": 60,
+          "moveId": 417,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 230,
+      "types": [
+        "water",
+        "dragon"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 281,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 145,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 108,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 55,
+          "order": 5
+        },
+        {
+          "level": 4,
+          "moveId": 108,
+          "order": 0
+        },
+        {
+          "level": 8,
+          "moveId": 43,
+          "order": 0
+        },
+        {
+          "level": 11,
+          "moveId": 55,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 116,
+          "order": 0
+        },
+        {
+          "level": 18,
+          "moveId": 61,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 97,
+          "order": 0
+        },
+        {
+          "level": 26,
+          "moveId": 239,
+          "order": 0
+        },
+        {
+          "level": 30,
+          "moveId": 362,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 56,
+          "order": 0
+        },
+        {
+          "level": 48,
+          "moveId": 349,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 406,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 231,
+      "types": [
+        "ground"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 316,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 45,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 111,
+          "order": 4
+        },
+        {
+          "level": 6,
+          "moveId": 175,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 36,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 205,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 363,
+          "order": 0
+        },
+        {
+          "level": 24,
+          "moveId": 21,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 203,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 204,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 387,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 38,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 232,
+      "types": [
+        "ground"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 424,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 422,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 30,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 45,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 111,
+          "order": 5
+        },
+        {
+          "level": 1,
+          "moveId": 175,
+          "order": 6
+        },
+        {
+          "level": 6,
+          "moveId": 229,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 282,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 205,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 222,
+          "order": 0
+        },
+        {
+          "level": 24,
+          "moveId": 21,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 31,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 372,
+          "order": 0
+        },
+        {
+          "level": 39,
+          "moveId": 184,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 89,
+          "order": 0
+        },
+        {
+          "level": 54,
+          "moveId": 416,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 233,
+      "types": [
+        "normal"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 176,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 160,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 111,
+          "order": 4
+        },
+        {
+          "level": 7,
+          "moveId": 60,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 97,
+          "order": 0
+        },
+        {
+          "level": 18,
+          "moveId": 105,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 393,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 324,
+          "order": 0
+        },
+        {
+          "level": 34,
+          "moveId": 278,
+          "order": 0
+        },
+        {
+          "level": 40,
+          "moveId": 435,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 199,
+          "order": 0
+        },
+        {
+          "level": 51,
+          "moveId": 161,
+          "order": 0
+        },
+        {
+          "level": 56,
+          "moveId": 277,
+          "order": 0
+        },
+        {
+          "level": 62,
+          "moveId": 192,
+          "order": 0
+        },
+        {
+          "level": 67,
+          "moveId": 63,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 234,
+      "types": [
+        "normal"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 0
+        },
+        {
+          "level": 3,
+          "moveId": 43,
+          "order": 0
+        },
+        {
+          "level": 7,
+          "moveId": 310,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 95,
+          "order": 0
+        },
+        {
+          "level": 13,
+          "moveId": 23,
+          "order": 0
+        },
+        {
+          "level": 16,
+          "moveId": 28,
+          "order": 0
+        },
+        {
+          "level": 21,
+          "moveId": 36,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 109,
+          "order": 0
+        },
+        {
+          "level": 27,
+          "moveId": 347,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 272,
+          "order": 0
+        },
+        {
+          "level": 38,
+          "moveId": 428,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 286,
+          "order": 0
+        },
+        {
+          "level": 49,
+          "moveId": 445,
+          "order": 0
+        },
+        {
+          "level": 53,
+          "moveId": 382,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 235,
+      "types": [
+        "normal"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 166,
+          "order": 0
+        },
+        {
+          "level": 11,
+          "moveId": 166,
+          "order": 0
+        },
+        {
+          "level": 21,
+          "moveId": 166,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 166,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 166,
+          "order": 0
+        },
+        {
+          "level": 51,
+          "moveId": 166,
+          "order": 0
+        },
+        {
+          "level": 61,
+          "moveId": 166,
+          "order": 0
+        },
+        {
+          "level": 71,
+          "moveId": 166,
+          "order": 0
+        },
+        {
+          "level": 81,
+          "moveId": 166,
+          "order": 0
+        },
+        {
+          "level": 91,
+          "moveId": 166,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 236,
+      "types": [
+        "fighting"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 270,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 252,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 193,
+          "order": 4
+        }
+      ]
+    },
+    {
+      "dexNumber": 237,
+      "types": [
+        "fighting"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 279,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 27,
+          "order": 2
+        },
+        {
+          "level": 6,
+          "moveId": 116,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 228,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 98,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 167,
+          "order": 0
+        },
+        {
+          "level": 24,
+          "moveId": 229,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 68,
+          "order": 0
+        },
+        {
+          "level": 33,
+          "moveId": 364,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 97,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 360,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 197,
+          "order": 0
+        },
+        {
+          "level": 51,
+          "moveId": 370,
+          "order": 0
+        },
+        {
+          "level": 55,
+          "moveId": 283,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 238,
+      "types": [
+        "ice",
+        "psychic"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 1,
+          "order": 0
+        },
+        {
+          "level": 5,
+          "moveId": 122,
+          "order": 0
+        },
+        {
+          "level": 8,
+          "moveId": 186,
+          "order": 0
+        },
+        {
+          "level": 11,
+          "moveId": 181,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 93,
+          "order": 0
+        },
+        {
+          "level": 18,
+          "moveId": 47,
+          "order": 0
+        },
+        {
+          "level": 21,
+          "moveId": 212,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 313,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 381,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 419,
+          "order": 0
+        },
+        {
+          "level": 35,
+          "moveId": 94,
+          "order": 0
+        },
+        {
+          "level": 38,
+          "moveId": 383,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 195,
+          "order": 0
+        },
+        {
+          "level": 45,
+          "moveId": 59,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 239,
+      "types": [
+        "electric"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 98,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 2
+        },
+        {
+          "level": 7,
+          "moveId": 84,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 67,
+          "order": 0
+        },
+        {
+          "level": 16,
+          "moveId": 129,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 351,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 113,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 9,
+          "order": 0
+        },
+        {
+          "level": 34,
+          "moveId": 435,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 85,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 103,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 87,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 240,
+      "types": [
+        "fire"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 123,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 2
+        },
+        {
+          "level": 7,
+          "moveId": 52,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 108,
+          "order": 0
+        },
+        {
+          "level": 16,
+          "moveId": 185,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 83,
+          "order": 0
+        },
+        {
+          "level": 25,
+          "moveId": 109,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 7,
+          "order": 0
+        },
+        {
+          "level": 34,
+          "moveId": 436,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 53,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 241,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 126,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 241,
+      "types": [
+        "normal"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 33,
+          "order": 0
+        },
+        {
+          "level": 3,
+          "moveId": 45,
+          "order": 0
+        },
+        {
+          "level": 5,
+          "moveId": 111,
+          "order": 0
+        },
+        {
+          "level": 8,
+          "moveId": 23,
+          "order": 0
+        },
+        {
+          "level": 11,
+          "moveId": 208,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 117,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 205,
+          "order": 0
+        },
+        {
+          "level": 24,
+          "moveId": 34,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 428,
+          "order": 0
+        },
+        {
+          "level": 35,
+          "moveId": 445,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 360,
+          "order": 0
+        },
+        {
+          "level": 48,
+          "moveId": 215,
+          "order": 0
+        },
+        {
+          "level": 55,
+          "moveId": 358,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 242,
+      "types": [
+        "normal"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 1,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 45,
+          "order": 2
+        },
+        {
+          "level": 5,
+          "moveId": 39,
+          "order": 0
+        },
+        {
+          "level": 9,
+          "moveId": 287,
+          "order": 0
+        },
+        {
+          "level": 12,
+          "moveId": 135,
+          "order": 0
+        },
+        {
+          "level": 16,
+          "moveId": 3,
+          "order": 0
+        },
+        {
+          "level": 20,
+          "moveId": 107,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 47,
+          "order": 0
+        },
+        {
+          "level": 27,
+          "moveId": 374,
+          "order": 0
+        },
+        {
+          "level": 31,
+          "moveId": 111,
+          "order": 0
+        },
+        {
+          "level": 34,
+          "moveId": 113,
+          "order": 0
+        },
+        {
+          "level": 38,
+          "moveId": 121,
+          "order": 0
+        },
+        {
+          "level": 42,
+          "moveId": 361,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 38,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 243,
+      "types": [
+        "electric"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 44,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 2
+        },
+        {
+          "level": 8,
+          "moveId": 84,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 46,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 98,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 209,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 115,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 242,
+          "order": 0
+        },
+        {
+          "level": 50,
+          "moveId": 422,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 435,
+          "order": 0
+        },
+        {
+          "level": 64,
+          "moveId": 326,
+          "order": 0
+        },
+        {
+          "level": 71,
+          "moveId": 240,
+          "order": 0
+        },
+        {
+          "level": 78,
+          "moveId": 347,
+          "order": 0
+        },
+        {
+          "level": 85,
+          "moveId": 87,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 244,
+      "types": [
+        "fire"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 44,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 2
+        },
+        {
+          "level": 8,
+          "moveId": 52,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 46,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 83,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 23,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 53,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 207,
+          "order": 0
+        },
+        {
+          "level": 50,
+          "moveId": 424,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 436,
+          "order": 0
+        },
+        {
+          "level": 64,
+          "moveId": 326,
+          "order": 0
+        },
+        {
+          "level": 71,
+          "moveId": 126,
+          "order": 0
+        },
+        {
+          "level": 78,
+          "moveId": 347,
+          "order": 0
+        },
+        {
+          "level": 85,
+          "moveId": 284,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 245,
+      "types": [
+        "water"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 44,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 2
+        },
+        {
+          "level": 8,
+          "moveId": 61,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 240,
+          "order": 0
+        },
+        {
+          "level": 22,
+          "moveId": 16,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 62,
+          "order": 0
+        },
+        {
+          "level": 36,
+          "moveId": 54,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 243,
+          "order": 0
+        },
+        {
+          "level": 50,
+          "moveId": 423,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 366,
+          "order": 0
+        },
+        {
+          "level": 64,
+          "moveId": 326,
+          "order": 0
+        },
+        {
+          "level": 71,
+          "moveId": 56,
+          "order": 0
+        },
+        {
+          "level": 78,
+          "moveId": 347,
+          "order": 0
+        },
+        {
+          "level": 85,
+          "moveId": 59,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 246,
+      "types": [
+        "rock",
+        "ground"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 44,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 2
+        },
+        {
+          "level": 5,
+          "moveId": 201,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 103,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 157,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 184,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 37,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 399,
+          "order": 0
+        },
+        {
+          "level": 32,
+          "moveId": 371,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 242,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 89,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 444,
+          "order": 0
+        },
+        {
+          "level": 50,
+          "moveId": 63,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 247,
+      "types": [
+        "rock",
+        "ground"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 44,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 201,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 103,
+          "order": 4
+        },
+        {
+          "level": 5,
+          "moveId": 201,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 103,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 157,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 184,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 37,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 399,
+          "order": 0
+        },
+        {
+          "level": 34,
+          "moveId": 371,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 242,
+          "order": 0
+        },
+        {
+          "level": 47,
+          "moveId": 89,
+          "order": 0
+        },
+        {
+          "level": 54,
+          "moveId": 444,
+          "order": 0
+        },
+        {
+          "level": 60,
+          "moveId": 63,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 248,
+      "types": [
+        "rock",
+        "dark"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 422,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 423,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 424,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 44,
+          "order": 4
+        },
+        {
+          "level": 1,
+          "moveId": 43,
+          "order": 5
+        },
+        {
+          "level": 1,
+          "moveId": 201,
+          "order": 6
+        },
+        {
+          "level": 1,
+          "moveId": 103,
+          "order": 7
+        },
+        {
+          "level": 5,
+          "moveId": 201,
+          "order": 0
+        },
+        {
+          "level": 10,
+          "moveId": 103,
+          "order": 0
+        },
+        {
+          "level": 14,
+          "moveId": 157,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 184,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 37,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 399,
+          "order": 0
+        },
+        {
+          "level": 34,
+          "moveId": 371,
+          "order": 0
+        },
+        {
+          "level": 41,
+          "moveId": 242,
+          "order": 0
+        },
+        {
+          "level": 47,
+          "moveId": 89,
+          "order": 0
+        },
+        {
+          "level": 54,
+          "moveId": 444,
+          "order": 0
+        },
+        {
+          "level": 70,
+          "moveId": 63,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 249,
+      "types": [
+        "psychic",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 18,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 311,
+          "order": 2
+        },
+        {
+          "level": 9,
+          "moveId": 16,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 407,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 326,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 240,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 56,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 177,
+          "order": 0
+        },
+        {
+          "level": 50,
+          "moveId": 386,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 246,
+          "order": 0
+        },
+        {
+          "level": 65,
+          "moveId": 219,
+          "order": 0
+        },
+        {
+          "level": 71,
+          "moveId": 105,
+          "order": 0
+        },
+        {
+          "level": 79,
+          "moveId": 248,
+          "order": 0
+        },
+        {
+          "level": 85,
+          "moveId": 363,
+          "order": 0
+        },
+        {
+          "level": 93,
+          "moveId": 347,
+          "order": 0
+        },
+        {
+          "level": 99,
+          "moveId": 143,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 250,
+      "types": [
+        "fire",
+        "flying"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 18,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 311,
+          "order": 2
+        },
+        {
+          "level": 9,
+          "moveId": 16,
+          "order": 0
+        },
+        {
+          "level": 15,
+          "moveId": 413,
+          "order": 0
+        },
+        {
+          "level": 23,
+          "moveId": 326,
+          "order": 0
+        },
+        {
+          "level": 29,
+          "moveId": 241,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 126,
+          "order": 0
+        },
+        {
+          "level": 43,
+          "moveId": 221,
+          "order": 0
+        },
+        {
+          "level": 50,
+          "moveId": 386,
+          "order": 0
+        },
+        {
+          "level": 57,
+          "moveId": 246,
+          "order": 0
+        },
+        {
+          "level": 65,
+          "moveId": 219,
+          "order": 0
+        },
+        {
+          "level": 71,
+          "moveId": 105,
+          "order": 0
+        },
+        {
+          "level": 79,
+          "moveId": 248,
+          "order": 0
+        },
+        {
+          "level": 85,
+          "moveId": 363,
+          "order": 0
+        },
+        {
+          "level": 93,
+          "moveId": 347,
+          "order": 0
+        },
+        {
+          "level": 99,
+          "moveId": 143,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "dexNumber": 251,
+      "types": [
+        "psychic",
+        "grass"
+      ],
+      "learnset": [
+        {
+          "level": 1,
+          "moveId": 73,
+          "order": 1
+        },
+        {
+          "level": 1,
+          "moveId": 93,
+          "order": 2
+        },
+        {
+          "level": 1,
+          "moveId": 105,
+          "order": 3
+        },
+        {
+          "level": 1,
+          "moveId": 215,
+          "order": 4
+        },
+        {
+          "level": 10,
+          "moveId": 219,
+          "order": 0
+        },
+        {
+          "level": 19,
+          "moveId": 345,
+          "order": 0
+        },
+        {
+          "level": 28,
+          "moveId": 246,
+          "order": 0
+        },
+        {
+          "level": 37,
+          "moveId": 226,
+          "order": 0
+        },
+        {
+          "level": 46,
+          "moveId": 363,
+          "order": 0
+        },
+        {
+          "level": 55,
+          "moveId": 377,
+          "order": 0
+        },
+        {
+          "level": 64,
+          "moveId": 248,
+          "order": 0
+        },
+        {
+          "level": 73,
+          "moveId": 361,
+          "order": 0
+        },
+        {
+          "level": 82,
+          "moveId": 437,
+          "order": 0
+        },
+        {
+          "level": 91,
+          "moveId": 195,
           "order": 0
         }
       ]
