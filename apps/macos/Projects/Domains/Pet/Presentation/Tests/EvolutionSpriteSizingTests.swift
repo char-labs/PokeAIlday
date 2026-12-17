@@ -32,7 +32,7 @@ struct EvolutionSpriteSizingTests {
             metrics[species.name] = .init(size: size, opaquePixels: opaque)
             images[species.name] = NSImage(cgImage: cg, size: size)
         }
-        #expect(metrics.count == 151)
+        #expect(metrics.count == 251)
         let canvas = PetSurfaceMetrics.spriteCanvas
         func area(_ name: String) -> CGFloat {
             let m = metrics[name]!

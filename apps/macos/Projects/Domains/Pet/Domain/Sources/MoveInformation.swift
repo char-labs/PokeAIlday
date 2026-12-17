@@ -14,11 +14,53 @@ public struct MoveInformation: Decodable, Identifiable, Sendable {
     public var localizedDescription: String {
         GameText.isTranslated() ? GameText.move(id: id)?.description ?? description : description
     }
-    public static let catalog = try! JSONDecoder().decode([MoveInformation].self, from: Data(json.utf8)) + machineDescriptions + trainerDescriptions
+    public static let catalog = try! JSONDecoder().decode([MoveInformation].self, from: Data(json.utf8)) + machineDescriptions + trainerDescriptions + johtoDescriptions
 
     private static let trainerDescriptions = LocalBattleCatalog.battle.moves.compactMap { rule -> MoveInformation? in
         guard let text = rule.trainerMoveDescription else { return nil }
         return .init(id: rule.id, name: rule.displayName, description: text, versionGroup: 10, power: rule.power,
+                     accuracy: rule.accuracy, pp: rule.pp, type: rule.type, damageClass: rule.damageClass)
+    }
+
+    /// Korean text for moves outside the inline list: PokeAPI `move_flavor_text.csv` at the same pinned revision
+    /// (HGSS first, else the earliest group); 10 marks text rewritten to Generation IV behaviour.
+    private static let johtoTexts: [Int: (versionGroup: Int, text: String)] = [
+        117: (15, "2턴 동안 공격을 견뎌 입은 데미지를 2배로 만들어 상대에게 돌려준다."),
+        149: (15, "이상한 염력파를 상대에게 발사하여 공격한다. 사용할 때마다 데미지가 바뀐다."),
+        166: (15, "상대가 쓴 기술을 자신의 것으로 만든다. 한 번 사용하면 스케치는 사라진다."),
+        167: (15, "3회 연속으로 킥을 날려 공격한다. 기술이 맞을 때마다 위력이 올라간다."),
+        169: (15, "끈적끈적하고 가는 실을 칭칭 휘감아 상대를 배틀에서 도망칠 수 없게 한다."),
+        177: (15, "공기의 소용돌이를 발사하여 공격한다. 급소에 맞기 쉽다."),
+        178: (15, "솜처럼 폭신폭신한 포자를 착 달라붙게 해서 상대의 스피드를 크게 떨어뜨린다."),
+        186: (15, "천사처럼 귀엽게 키스하여 상대를 혼란시킨다."),
+        190: (15, "상대의 얼굴 등에 먹물을 내뿜어 공격한다. 명중률을 떨어뜨릴 때가 있다."),
+        204: (15, "귀엽게 바라보고 방심을 유도하여 상대의 공격을 크게 떨어뜨린다."),
+        208: (15, "자신의 최대 HP 절반을 회복한다. 동료에게 HP를 나누어 줄 수도 있다."),
+        211: (15, "단단한 날개를 상대에게 부딪쳐서 공격한다. 자신의 방어가 올라갈 때가 있다."),
+        215: (15, "기분 좋은 방울소리를 들려주어 같은 편 전원의 상태 이상을 회복한다."),
+        217: (15, "덫을 설치한 상자를 상대에게 건네어 공격한다. HP가 회복돼버릴 때도 있다."),
+        220: (15, "자신의 HP와 상대의 HP를 합친 것을 자신과 상대가 사이좋게 나눈다."),
+        221: (15, "신비한 불꽃으로 상대를 태워서 공격한다. 화상 상태로 만들 때가 있다."),
+        234: (15, "자신의 HP를 회복한다. 날씨에 따라 회복량이 변한다."),
+        237: (10, "기술을 쓴 포켓몬에 따라 기술의 타입과 위력이 바뀐다."),
+        251: (15, "같은 편 전원이 공격한다. 동료 포켓몬이 많을수록 기술의 공격 횟수가 증가한다."),
+        273: (15, "다음 턴에 자신의 HP를 최대 HP의 절반만큼 회복한다."),
+        284: (15, "분노를 폭발시켜 상대를 공격한다. 자신의 HP가 적을수록 기술의 위력이 떨어진다."),
+        311: (15, "사용했을 때의 날씨에 따라서 기술 타입과 위력이 바뀐다."),
+        320: (15, "기분 좋은 피리 소리를 들려주어 상대를 잠듦 상태로 만든다."),
+        336: (15, "큰 소리로 짖고 기합을 높여 자신의 공격을 올린다."),
+        369: (15, "공격한 뒤 굉장한 스피드로 돌아와서 교대 포켓몬과 교체한다."),
+        373: (15, "지니게 한 도구를 쓸 수 없게 한다. 트레이너도 그 포켓몬에게는 도구를 쓸 수 없다."),
+        375: (15, "초능력으로 암시를 걸어서 자신에게 걸려 있는 상태 이상을 상대에게 옮긴다."),
+        377: (10, "5턴 동안 상대가 기술로 HP를 회복할 수 없게 한다."),
+        379: (15, "초능력으로 자신의 공격과 방어의 힘을 교환한다."),
+        413: (15, "날개를 접어 저공비행으로 돌격한다. 자신도 상당한 데미지를 입는다."),
+        425: (15, "그림자를 늘려 상대의 배후에서 공격한다. 반드시 선제공격할 수 있다."),
+        466: (15, "소름이 끼칠 만한 돌풍으로 상대를 공격한다. 자신의 모든 능력이 올라갈 때가 있다."),
+    ]
+    private static let johtoDescriptions = LocalBattleCatalog.battle.moves.compactMap { rule -> MoveInformation? in
+        guard let entry = johtoTexts[rule.id] else { return nil }
+        return .init(id: rule.id, name: rule.displayName, description: entry.text, versionGroup: entry.versionGroup, power: rule.power,
                      accuracy: rule.accuracy, pp: rule.pp, type: rule.type, damageClass: rule.damageClass)
     }
 

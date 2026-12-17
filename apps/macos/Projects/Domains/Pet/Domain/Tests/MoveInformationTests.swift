@@ -2,8 +2,8 @@ import Testing
 @testable import PetDomain
 
 struct MoveInformationTests {
-    @Test func allKantoLearnsetsAndDescriptionsAreAvailable() {
-        #expect(Set(LocalMoveCatalog.data.species.map(\.dexNumber)) == Set(1...151))
+    @Test func allLearnsetsAndDescriptionsAreAvailable() {
+        #expect(Set(LocalMoveCatalog.data.species.map(\.dexNumber)) == Set(1...251))
         let known = Set(LocalMoveCatalog.data.moves.compactMap(\.moveId))
         for species in LocalMoveCatalog.data.species {
             #expect(species.learnset.allSatisfy { known.contains($0.moveId) && (0...100).contains($0.level) })

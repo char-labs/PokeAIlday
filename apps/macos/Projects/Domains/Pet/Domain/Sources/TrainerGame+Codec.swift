@@ -66,7 +66,7 @@ extension TrainerGame {
         legendaryEncounterCount = try values.decodeIfPresent(Int.self, forKey: .legendaryEncounterCount) ?? 0
         localWildEncountersSinceTrainer = max(0, try values.decodeIfPresent(Int.self, forKey: .localWildEncountersSinceTrainer) ?? 0)
         recentWildSpecies = Array((try values.decodeIfPresent([Int].self, forKey: .recentWildSpecies) ?? [])
-            .filter { (1...151).contains($0) }.suffix(Self.recentWildSpeciesLimit))
+            .filter { KantoSpecies.species(dexNumber: $0) != nil }.suffix(Self.recentWildSpeciesLimit))
         lastFreeRestAt = try values.decodeIfPresent(Date.self, forKey: .lastFreeRestAt)
         centerHealTokens = try values.decodeIfPresent(Int.self, forKey: .centerHealTokens)
         battlePoints = min(max(0, try values.decodeIfPresent(Int.self, forKey: .battlePoints) ?? 0), Self.maximumBattlePoints)

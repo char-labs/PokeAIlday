@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import PetDomain
 
@@ -19,7 +20,7 @@ struct JohtoDataTests {
     }
 
     private struct AbilityDescriptions: Decodable { let descriptions: [String: String] }
-    /// The app reads learnsets from LocalMoveCatalog's inline copy (151 species); the JSON keeps all 251.
+    /// LocalMoveCatalog keeps #1-151 inline and takes #152-251 from this file.
     private struct Learnsets: Decodable {
         struct Species: Decodable { let dexNumber: Int; let learnset: [LocalMoveCatalog.Entry] }
         let species: [Species]
@@ -60,13 +61,45 @@ struct JohtoDataTests {
         #expect(learnsets.first { $0.dexNumber == 201 }?.learnset.map(\.moveId) == [237])
     }
 
-    @Test func johtoDataStaysUnreachable() {
-        #expect(KantoSpecies.catalog.count == 151)
+    @Test func johtoSpeciesResolveButStayOutOfEncounters() {
+        #expect(KantoSpecies.catalog.map(\.dexNumber) == dex)
+        #expect(KantoSpecies.catalog.map(\.name) == LocalBattleCatalog.stats.species.map(\.name))
         #expect(LocalBattleCatalog.encounters.species.allSatisfy { $0.dexNumber <= 151 })
+        #expect(KantoSpecies.catalog.dropFirst(151).allSatisfy { $0.evolution == nil && $0.tradeEvolution == nil })
+        #expect(LocalWildEvolution.nextForms.values.flatMap { $0 }.allSatisfy { $0.dex <= 151 })
     }
 
-    @Test func metronomePoolIsUnchanged() {
-        #expect(LocalMoveCatalog.data.moves.allSatisfy { !Self.newMoveIDs.contains($0.moveId ?? 0) })
+    @Test func everyLearnsetReachesTheMoveCatalog() {
+        let app = LocalMoveCatalog.data.species
+        #expect(app.map(\.dexNumber) == learnsets.map(\.dexNumber))
+        for (species, source) in zip(app, learnsets) {
+            #expect(species.learnset.map(\.moveId) == source.learnset.map(\.moveId), "dex \(species.dexNumber)")
+            #expect(species.learnset.map(\.level) == source.learnset.map(\.level), "dex \(species.dexNumber)")
+        }
+        let known = Set(LocalMoveCatalog.data.moves.compactMap(\.moveId))
+        #expect(app.allSatisfy { $0.learnset.allSatisfy { known.contains($0.moveId) } })
+        let ids = LocalMoveCatalog.data.moves.compactMap(\.moveId)
+        #expect(Array(ids.suffix(32)) == Self.newMoveIDs.sorted())
+        #expect(Set(ids) == Set(LocalBattleCatalog.battle.moves.map(\.id)))
+    }
+
+    @Test func johtoPokemonGetLevelUpMovesStatsAndKoreanNames() {
+        var chikorita = GamePokemon(species: "Chikorita", level: 10)
+        var random = LocalBattleRandom(state: 1)
+        chikorita.refreshLocalStats(random: &random)
+        #expect(!chikorita.moves.isEmpty && chikorita.moves.allSatisfy { $0.moveId != nil })
+        #expect(chikorita.serverStats?.dexNumber == 152)
+        #expect(chikorita.ability != nil)
+        #expect(PokemonDisplayName.name(for: "Chikorita", language: .korean) == "치코리타")
+        #expect(PokemonDisplayName.name(for: "Celebi", language: .korean) == "세레비")
+    }
+
+    @Test func recentJohtoEncountersSurviveReload() throws {
+        var game = TrainerGame()
+        game.chooseLocalStarter("Bulbasaur", seed: 1)
+        game.recentWildSpecies = [152, 251, 252]
+        let restored = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
+        #expect(restored.recentWildSpecies == [152, 251])
     }
 
     /// The earlier-stage data equals the lineage Heart Scales and trade checks use today (stage 2 switches lineage to it).

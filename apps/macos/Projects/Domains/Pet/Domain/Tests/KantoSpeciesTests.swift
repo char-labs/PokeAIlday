@@ -12,11 +12,11 @@ struct KantoSpeciesTests {
         #expect(KantoSpecies.species(named: "pikachu") == nil)
     }
 
-    @Test func containsEveryGenOneDexNumberExactlyOnce() {
+    @Test func containsEveryDexNumberToJohtoExactlyOnce() {
         let dexNumbers = KantoSpecies.catalog.map(\.dexNumber)
 
-        #expect(dexNumbers.count == 151)
-        #expect(Set(dexNumbers) == Set(1...151))
+        #expect(dexNumbers.count == 251)
+        #expect(Set(dexNumbers) == Set(1...251))
     }
 
     @Test func definesCharmeleonEvolutionAtLevelThirtySix() {

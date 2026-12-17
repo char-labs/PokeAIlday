@@ -20,9 +20,8 @@ struct ServerPokemonTests {
     }
 
     @Test func missingCaptureRatesUseSpeciesData() throws {
-        #expect(KantoSpecies.catalog.count == 151)
-        // #152-251 are catalog data only until GamePokemon can resolve them (Johto stage 2).
-        for row in LocalBattleCatalog.stats.species where row.dexNumber <= KantoSpecies.catalog.count {
+        #expect(KantoSpecies.catalog.count == 251)
+        for row in LocalBattleCatalog.stats.species {
             #expect(GamePokemon(species: row.name).baseCatchRate == row.captureRate)
         }
         let mew = GamePokemon(species: "Mew")

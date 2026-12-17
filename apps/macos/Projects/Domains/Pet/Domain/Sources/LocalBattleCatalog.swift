@@ -53,7 +53,7 @@ enum LocalBattleCatalog {
         let flinchChance: Int
         let effectId: Int
     }
-    struct Types: Decodable { let dexNumber: Int; let types: [String] }
+    struct Types: Decodable { let dexNumber: Int; let types: [String]; let learnset: [LocalMoveCatalog.Entry] }
     struct Matchup: Decodable { let attack: String; let defense: String; let factor: Int }
     struct Battle: Decodable { let species: [Types]; let moves: [Move]; let matchups: [Matchup] }
     struct Encounter: Decodable {
