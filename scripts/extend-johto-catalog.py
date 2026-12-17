@@ -29,6 +29,14 @@ KANTO, DEX = range(1, 152), range(1, 252)
 HGSS = 10  # PokeAPI version group heartgold-soulsilver
 # App policy, not source data: the battle engine decides these per move once it implements them.
 MOVE_POLICY_FIELDS = ('handler', 'supported', 'trainerMoveDescription')
+# Moves new to the app that the battle engine now runs, with their handler (stage 2 Task 3 onward).
+JOHTO_HANDLERS = {
+    **dict.fromkeys([177, 190, 211, 221, 413, 425, 466], 'damage'),
+    **dict.fromkeys([178, 204, 336], 'stage'),
+    **dict.fromkeys([186, 320], 'ailment'),
+    **dict.fromkeys([208, 234], 'heal'),
+    169: 'advanced-control', 215: 'advanced-support', 284: 'advanced-damage',
+}
 # Fixed trainer moves also fix their power: Return (216) is 102, its maximum-friendship power.
 TRAINER_MOVE_POLICY_FIELDS = MOVE_POLICY_FIELDS + ('power',)
 
@@ -240,6 +248,9 @@ def build(src):
         check(f'move {move_id}', without(old, policy), without(generated_moves[move_id], policy))
     # Existing moves keep the app's handler policy; moves new to the app wait for their handler as unsupported.
     battle['moves'] = sorted([*battle['moves'], *(generated_moves[i] for i in learned - set(existing_moves))], key=lambda m: m['id'])
+    for move in battle['moves']:
+        if move['id'] in JOHTO_HANDLERS:
+            move.update(handler=JOHTO_HANDLERS[move['id']], supported=True)
     battle['species'] = [battle_species[dex] for dex in DEX]
 
     abilities = read('local-abilities-v1.json')

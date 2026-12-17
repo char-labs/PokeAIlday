@@ -16,7 +16,7 @@ struct LocalMoveRulesSmokeTests {
     @Test func everyCatalogRuleExecutesAnActualFreshBattleTransaction() throws {
         // Moves added for #152-251 stay unsupported until their handlers exist.
         let rules = LocalBattleCatalog.battle.moves.filter { $0.handler != "unsupported" }.sorted { $0.id < $1.id }
-        #expect(rules.count == 387)
+        #expect(rules.count == 404)
         var receipts: [Receipt] = []
         for rule in rules {
             var player = GamePokemon(species: "Mew", level: 50)

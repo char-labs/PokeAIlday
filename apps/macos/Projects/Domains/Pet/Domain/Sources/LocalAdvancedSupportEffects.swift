@@ -3,7 +3,7 @@ import Foundation
 /// HGSS single-battle support effects. Battle-local flags are persisted with the
 /// encounter; field timers and called moves are consumed by LocalCombat.
 enum LocalAdvancedSupportEffects {
-    static let moveIDs: Set<Int> = [144,160,176,266,270,271,272,277,278,285,293,300,312,346,355,356,357,361,366,367,380,381,382,383,388,393,415,445]
+    static let moveIDs: Set<Int> = [144,160,176,215,266,270,271,272,277,278,285,293,300,312,346,355,356,357,361,366,367,380,381,382,383,388,393,415,445]
     static let types = ["normal","fighting","flying","poison","ground","rock","bug","ghost","steel","fire","water","grass","electric","psychic","ice","dragon","dark"]
 
     static func calledMove(id: Int, user: GamePokemon, own: [String:Int], other: [String:Int]) -> GameMove? {
@@ -97,6 +97,18 @@ enum LocalAdvancedSupportEffects {
             let key = id == 300 ? "mud-sport" : "water-sport"
             guard own[key] == nil else { failed(); return true }
             own[key] = 1; logs.append(id == 300 ? L10n.t("전기의 위력이 약해졌다!") : L10n.t("불꽃의 위력이 약해졌다!"))
+        case 215:
+            // BtlCmd_TryPartyStatusRefresh: a Soundproof user keeps its status; party-cure 2 also spares Soundproof
+            // party members unless the user has Mold Breaker (BattleIOCmd_RefreshPartyStatus).
+            guard user.status != nil || own["party-status",default:0] > 0 else { failed(); return true }
+            own["party-cure"] = user.ability?.identifier == "mold-breaker" ? 1 : 2
+            if user.ability?.identifier == "soundproof" {
+                logs.append(L10n.t("{targetName}의 방음 때문에\n{move|은/는} 통하지 않는다!", ["targetName": userName, "move": MoveDisplayName.name(for: "", moveId: 215)]))
+            } else {
+                user.status = nil
+                own.removeValue(forKey:"sleep"); own.removeValue(forKey:"toxic-turns")
+                logs.append(L10n.t("{userName}의 상태 이상이 회복되었다!", ["userName": userName]))
+            }
         case 312:
             guard user.status != nil || own["party-status",default:0] > 0 else { failed(); return true }
             user.status = nil; own["party-cure"] = 1

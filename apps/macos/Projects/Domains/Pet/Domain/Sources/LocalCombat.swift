@@ -513,8 +513,12 @@ enum LocalCombat {
         if (ownConditions["uproar-turns"] != nil || targetConditions["uproar-turns"] != nil), user.ability?.identifier != "soundproof", user.status == .sleep { user.status = nil; ownConditions.removeValue(forKey: "sleep") }
         let plannedSlot = ownConditions["locked-slot"] ?? ownConditions["charging-slot"].map { $0 - 1 } ?? slot
         let sleepingMove = plannedSlot.map { user.moves.indices.contains($0) && [173, 214].contains(user.moves[$0].moveId ?? 0) } ?? false
+        // Flame Wheel, Sacred Fire (THAW_AND_BURN_HIT) and Flare Blitz (RECOIL_BURN_HIT) thaw their frozen user.
+        let thawingMove = plannedSlot.flatMap { slot in
+            user.moves.indices.contains(slot) && [172, 221, 394].contains(user.moves[slot].moveId ?? 0) ? user.moves[slot] : nil
+        }
         let beforeActionHP = user.hp
-        let canAct = calledMove != nil || LocalMoveEffects.canAct(&user, conditions: &ownConditions, random: &random, logs: &logs, sleepingMove: sleepingMove,
+        let canAct = calledMove != nil || LocalMoveEffects.canAct(&user, conditions: &ownConditions, random: &random, logs: &logs, sleepingMove: sleepingMove, thawingMove: thawingMove,
             onConfusion: { onConfusion($0, .init(isPlayer: playerActs, phase: .active)) })
         if user.hp != beforeActionHP {
             onHPChange(logs.count - 1, .init(isPlayer: playerActs, before: beforeActionHP, after: user.hp))
@@ -590,7 +594,8 @@ enum LocalCombat {
             attack(&target,target:&user,slot:nil,ownStages:&targetStages,targetStages:&ownStages,ownConditions:&targetConditions,targetConditions:&ownConditions,weather:&weather,random:&random,logs:&logs,onMoveAnnouncement:onMoveAnnouncement,onMoveAnimation:onMoveAnimation,onMoveHits:onMoveHits,playerActs:!playerActs,canEscape:canEscape,isLink:isLink,onStatChange:onStatChange,onStatusChange:onStatusChange,onHPChange:onHPChange,onConfusion:onConfusion,calledMove:move,calledDepth:calledDepth + 1)
             return
         }
-        if targetAbility == "soundproof", LocalBattleCatalog.abilities.soundMoves.contains(move.moveId ?? -1) {
+        // HGSS sSoundMoves leaves out Heal Bell and Howl, which only affect the user's side.
+        if targetAbility == "soundproof", LocalBattleCatalog.abilities.soundMoves.contains(move.moveId ?? -1), ![215, 336].contains(move.moveId ?? -1) {
             logs.append(L10n.t("{targetName}의 방음 때문에\n{move|은/는} 통하지 않는다!", ["targetName": targetName, "move": MoveDisplayName.name(for: move)])); return
         }
         if handler == "escape" {
@@ -601,7 +606,7 @@ enum LocalCombat {
             return
         }
         if !["protect", "endure"].contains(handler) { ownConditions["protection-streak"] = 0 }
-        let selfEffect = [54,118,164,174,187,191,194,195,214,219,226,229,286,288,390,144,160,176,266,270,272,277,278,293,300,312,346,355,356,361,366,367,381,383,393].contains(move.moveId ?? 0) || rule?.selfStats == true || ["heal", "rest", "reset-stages", "splash", "light-screen", "reflect", "focus-energy", "protect", "endure", "ingrain", "aqua-ring", "refresh", "stockpile", "swallow", "charge"].contains(handler)
+        let selfEffect = [54,118,164,174,187,191,194,195,214,215,219,226,229,286,288,390,144,160,176,266,270,272,277,278,293,300,312,346,355,356,361,366,367,381,383,393].contains(move.moveId ?? 0) || rule?.selfStats == true || ["heal", "rest", "reset-stages", "splash", "light-screen", "reflect", "focus-energy", "protect", "endure", "ingrain", "aqua-ring", "refresh", "stockpile", "swallow", "charge"].contains(handler)
         if move.moveId == 364 { targetConditions.removeValue(forKey: "protect"); targetConditions.removeValue(forKey: "endure") }
         var crashMiss = false
         if handler == "self-faint" {

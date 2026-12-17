@@ -2,7 +2,7 @@ import Foundation
 
 /// HGSS single-battle damage effects. Conditions are saved with the battle.
 enum LocalAdvancedDamageEffects {
-    static let moveIDs: Set<Int> = [6, 26, 37, 67, 68, 80, 99, 136, 173, 200, 205, 210, 222, 228, 233, 239, 243, 248, 250, 252, 253, 280, 360, 363, 364, 365, 372, 374, 387, 389, 450]
+    static let moveIDs: Set<Int> = [6, 26, 37, 67, 68, 80, 99, 136, 173, 200, 205, 210, 222, 228, 233, 239, 243, 248, 250, 252, 253, 280, 284, 360, 363, 364, 365, 372, 374, 387, 389, 450]
     private static let rampage: Set<Int> = [37, 80, 200]
 
     struct Item: Decodable {
@@ -133,6 +133,7 @@ enum LocalAdvancedDamageEffects {
             logs.append(L10n.t("매그니튜드 {level}!", ["level": "\(result.level)"]))
             return result.power
         case 228: return other["switching-out"] == nil ? move.power : move.power * 2
+        case 284: return max(1, move.power * user.hp / max(1, user.maxHP)) // BtlCmd_CalcHPFalloffPower
         case 360: return min(150, 1 + 25 * targetSpeed / max(1, ownSpeed))
         case 363: return item(user.heldItem)?.naturalGiftPower ?? 0
         case 372: return other["damage-this-turn", default: 0] > 0 ? move.power * 2 : move.power

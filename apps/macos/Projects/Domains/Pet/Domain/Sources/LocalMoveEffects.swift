@@ -6,7 +6,7 @@ enum LocalMoveEffects {
         for key in ["protect", "endure", "flinch", "acted", "damage-this-turn"] { conditions.removeValue(forKey: key) }
     }
 
-    static func canAct(_ pet: inout GamePokemon, conditions: inout [String: Int], random: inout LocalBattleRandom, logs: inout [String], sleepingMove: Bool = false, onConfusion: (Int) -> Void = { _ in }) -> Bool {
+    static func canAct(_ pet: inout GamePokemon, conditions: inout [String: Int], random: inout LocalBattleRandom, logs: inout [String], sleepingMove: Bool = false, thawingMove: GameMove? = nil, onConfusion: (Int) -> Void = { _ in }) -> Bool {
         let name = PokemonDisplayName.name(of: pet)
         conditions["acted"] = 1
         if conditions.removeValue(forKey: "recharge") != nil { logs.append(L10n.t("{name|은/는} 반동으로 움직일 수 없다!", ["name": name])); return false }
@@ -19,10 +19,15 @@ enum LocalMoveEffects {
                 if !sleepingMove { logs.append(L10n.t("{name|은/는} 잠들어 있다!", ["name": name])); return false }
             } else { pet.status = nil; conditions.removeValue(forKey: "sleep") }
         } else { conditions.removeValue(forKey: "sleep") }
+        // ov12_0224B528 case 2: THAW_AND_BURN_HIT and RECOIL_BURN_HIT moves are never stopped by the freeze;
+        // case 15 then defrosts the user (subscript_0030_DefrostedByMove) once the later checks pass.
+        var defrostsByMove = false
         if pet.status == .freeze {
-            guard random.next(5) == 0 else { logs.append(L10n.t("{name|은/는} 얼어붙어 있다!", ["name": name])); return false }
-            pet.status = nil
-            logs.append(L10n.t("{name}의 얼음이 녹았다!", ["name": name])) // HGSS BATTLE_SUBSCRIPT_THAW_OUT
+            if random.next(5) == 0 {
+                pet.status = nil
+                logs.append(L10n.t("{name}의 얼음이 녹았다!", ["name": name])) // HGSS BATTLE_SUBSCRIPT_THAW_OUT
+            } else if thawingMove != nil { defrostsByMove = true }
+            else { logs.append(L10n.t("{name|은/는} 얼어붙어 있다!", ["name": name])); return false }
         }
         if pet.status == .paralysis && pet.ability?.identifier != "magic-guard" && random.next(4) == 0 { logs.append(L10n.t("{name|은/는} 몸이 저려서 움직일 수 없다!", ["name": name])); return false }
         if conditions["infatuation"] != nil, pet.ability?.identifier != "oblivious", random.next(2) == 0 { logs.append(L10n.t("{name|은/는} 사랑에 빠져 움직일 수 없다!", ["name": name])); return false }
@@ -42,6 +47,10 @@ enum LocalMoveEffects {
                     logs.append(L10n.t("영문도 모른 채\n자신을 공격했다!")); return false
                 }
             }
+        }
+        if defrostsByMove, let thawingMove {
+            pet.status = nil
+            logs.append(L10n.t("{name}의 얼음이 {move|으로/로} 녹았다!", ["name": name, "move": MoveDisplayName.name(for: thawingMove)]))
         }
         return true
     }

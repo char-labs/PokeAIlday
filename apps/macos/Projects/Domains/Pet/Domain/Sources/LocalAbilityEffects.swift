@@ -57,7 +57,8 @@ enum LocalAbilityEffects {
         guard target.ability?.identifier == "pressure",
               let rule = LocalBattleCatalog.battle.moves.first(where: { $0.id == move.moveId }), !rule.selfStats else { return 1 }
         let selfOrField: Set<String> = ["heal", "rest", "splash", "light-screen", "reflect", "focus-energy", "protect", "endure", "ingrain", "aqua-ring", "refresh", "stockpile", "swallow", "charge", "rain", "sun", "sandstorm", "hail", "reset-stages"]
-        return selfOrField.contains(rule.handler) ? 1 : 2
+        // Heal Bell targets the user's side (RANGE_USER_SIDE in ov12_0224B1FC).
+        return selfOrField.contains(rule.handler) || rule.id == 215 ? 1 : 2
     }
 
     static func lowHPBoost(_ user: GamePokemon, type: String) -> Double {

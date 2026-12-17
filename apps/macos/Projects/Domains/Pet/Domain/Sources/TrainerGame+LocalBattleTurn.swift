@@ -101,18 +101,27 @@ extension TrainerGame {
     }
 
     private mutating func applyPartyCures(_ current: inout BattleState) {
-        if current.playerConditions?.removeValue(forKey: "party-cure") != nil {
-            for index in pokemon.indices { pokemon[index].status = nil }
-            for key in ["sleep","toxic","nightmare"] { current.playerConditions?.removeValue(forKey:key) }
+        // party-cure 2 is Heal Bell: BattleIOCmd_RefreshPartyStatus leaves Soundproof party members as they are.
+        func cures(_ pet: GamePokemon, _ cure: Int) -> Bool { cure != 2 || pet.ability?.identifier != "soundproof" }
+        if let cure = current.playerConditions?.removeValue(forKey: "party-cure") {
+            for index in pokemon.indices where cures(pokemon[index], cure) { pokemon[index].status = nil }
+            if active.map({ cures($0, cure) }) ?? true {
+                for key in ["sleep","toxic","nightmare"] { current.playerConditions?.removeValue(forKey:key) }
+            }
         }
-        if current.opponentConditions?.removeValue(forKey: "party-cure") != nil {
-            current.wild.status = nil
+        if let cure = current.opponentConditions?.removeValue(forKey: "party-cure") {
             if var gym = current.gym {
-                for index in gym.remainingOpponents.indices { gym.remainingOpponents[index].status = nil }
-                gym.opponentSleepTurns = nil
+                for index in gym.remainingOpponents.indices where cures(gym.remainingOpponents[index], cure) {
+                    gym.remainingOpponents[index].status = nil
+                    gym.opponentSleepTurns?.removeValue(forKey: gym.remainingOpponents[index].id)
+                }
+                if cure != 2 { gym.opponentSleepTurns = nil }
                 current.gym = gym
             }
-            for key in ["sleep","toxic","nightmare"] { current.opponentConditions?.removeValue(forKey:key) }
+            if cures(current.wild, cure) {
+                current.wild.status = nil
+                for key in ["sleep","toxic","nightmare"] { current.opponentConditions?.removeValue(forKey:key) }
+            }
         }
     }
 

@@ -3,7 +3,7 @@ import Foundation
 /// HGSS single-battle control state. Timers and replacement actions are resolved
 /// by the battle orchestrator, never by presentation playback.
 enum LocalAdvancedControlEffects {
-    static let moveIDs: Set<Int> = [18,46,50,54,102,118,119,164,170,171,174,180,187,191,193,194,195,199,212,214,219,226,227,229,269,281,286,288,316,335,390]
+    static let moveIDs: Set<Int> = [18,46,50,54,102,118,119,164,169,170,171,174,180,187,191,193,194,195,199,212,214,219,226,227,229,269,281,286,288,316,335,390]
     static func apply(id: Int, user: inout GamePokemon, target: inout GamePokemon,
                       own: inout [String:Int], other: inout [String:Int],
                       ownStages: inout [String:Int], otherStages: inout [String:Int],
@@ -94,7 +94,7 @@ enum LocalAdvancedControlEffects {
             if user.ability?.identifier != "soundproof", own["perish"] == nil { own["perish"] = 4; affected = true }
             if target.ability?.identifier != "soundproof", other["perish"] == nil { other["perish"] = 4; affected = true }
             if affected { logs.append(L10n.t("노래를 들은 포켓몬은 3턴 뒤에 쓰러진다!")) } else { failed() }
-        case 212,335:
+        case 169,212,335:
             guard other["mean-look"] == nil else { failed(); return true }
             other["mean-look"] = 1; logs.append(L10n.t("{name|은/는} 도망칠 수 없게 되었다!", ["name": name]))
         case 269:

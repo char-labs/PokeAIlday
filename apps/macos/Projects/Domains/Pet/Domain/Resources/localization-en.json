@@ -404,6 +404,7 @@
  "{name|은/는} 압정에 찔렸다!": "{name} is hurt by the spikes!",
  "{name|은/는} 얼어붙어 있다!": "{name} is frozen solid!",
  "{name}의 얼음이 녹았다!": "{name} thawed out!",
+ "{name}의 얼음이 {move|으로/로} 녹았다!": "{name} was defrosted by {move}!",
  "{name|은/는} 잠들어 버렸다!": "{name} fell asleep!",
  "{name|은/는} 잠들어 있다!": "{name} is fast asleep.",
  "{name|은/는} 잠에서 깨어났다!": "{name} woke up!",

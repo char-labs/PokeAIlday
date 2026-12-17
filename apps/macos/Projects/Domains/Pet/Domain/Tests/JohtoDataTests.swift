@@ -43,10 +43,12 @@ struct JohtoDataTests {
     }
 
     @Test func newMovesAndAbilitiesWaitForStageTwo() throws {
-        let added = LocalBattleCatalog.battle.moves.filter { Self.newMoveIDs.contains($0.id) }
-        #expect(added.count == 32 && added.allSatisfy { $0.handler == "unsupported" })
+        // Tasks 4 and 5 implement these; the other 17 reuse existing handlers (JohtoMoveEffectsTests).
+        let waiting = Self.newMoveIDs.subtracting(JohtoMoveEffectsTests.moveIDs)
+        let added = LocalBattleCatalog.battle.moves.filter { waiting.contains($0.id) }
+        #expect(added.count == 15 && added.allSatisfy { $0.handler == "unsupported" })
         let support = try BattleCatalogFile<MoveSupport>("local-battle-v1").read().moves
-        #expect(support.filter { Self.newMoveIDs.contains($0.id) }.allSatisfy { !$0.supported })
+        #expect(support.filter { waiting.contains($0.id) }.allSatisfy { !$0.supported })
         let abilities = LocalBattleCatalog.abilities.abilities.filter { Self.newAbilityIDs.contains($0.id) }
         #expect(abilities.count == 14 && abilities.allSatisfy { $0.effect == "UNSUPPORTED" })
         #expect(LocalBattleCatalog.battle.moves.count == 419)
