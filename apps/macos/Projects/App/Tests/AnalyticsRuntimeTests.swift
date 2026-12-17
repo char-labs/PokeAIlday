@@ -212,6 +212,25 @@ struct AnalyticsRuntimeTests {
         #expect(AnalyticsValueLabel.korean(property: "from", value: "menuBar") == "메뉴 막대")
     }
 
+    /// Spec 2026-12-17-pet-settings-analytics: every event carries the pet's size and switches as they are now.
+    @Test func everyEventCarriesTheCurrentPetSettings() throws {
+        let suite = "analytics-pet-settings-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        #expect(AnalyticsEvent.petSettings(in: defaults) == [
+            "petScalePercent": .int(100), "petPinned": .bool(true), "petMini": .bool(false),
+            "petShowsName": .bool(true), "petShowsExperience": .bool(true),
+        ])
+        defaults.set(1.75, forKey: PetDisplayPreferences.petScaleKey)
+        defaults.set(true, forKey: PetDisplayPreferences.walkingKey)
+        defaults.set(true, forKey: PetDisplayPreferences.miniPetKey)
+        defaults.set(false, forKey: PetDisplayPreferences.showsNameKey)
+        #expect(AnalyticsEvent.petSettings(in: defaults) == [
+            "petScalePercent": .int(175), "petPinned": .bool(false), "petMini": .bool(true),
+            "petShowsName": .bool(false), "petShowsExperience": .bool(true),
+        ])
+    }
+
     /// Spec 2026-12-11-lounge-usage-analytics: an entry carries nothing, a facility only its name.
     @Test func loungeVisitsAndFacilitiesRecordTheirNames() throws {
         let suite = "analytics-lounge-use-\(UUID())"

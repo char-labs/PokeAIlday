@@ -116,6 +116,9 @@ Lexicon 등록 대응표(개발·운영 프로젝트 모두, 관리자 권한 �
 | `outcome` | 전투 결과 | `metricDefinitionVersion` | 지표 정의 버전 |
 | `actionKind` | 행동 종류 | `eventSchemaVersion` | 이벤트 스키마 버전 |
 | `command` | 명령 | `clockAnomaly` | 시계 역행 |
+| `petScalePercent` | 펫 크기(%) | `petPinned` | 펫 고정 |
+| `petMini` | 미니 펫 | `petShowsName` | 이름 표시 |
+| `petShowsExperience` | 경험치 표시 | | |
 
 속성 값 예: `outcome` 승리·패배·포획·도주·기권, `actionKind` 전투·관리·관장·패널 열기, `environment` 개발·운영. 전체 목록은 `AnalyticsValueLabel.swift`이고, `AnalyticsValueLabelTests`가 앱이 보내는 코드마다 한글 값이 있는지 확인한다.
 

@@ -8,7 +8,7 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
     static let tokenInfoKey = "PokeAIldayMixpanelToken"
     static let serverURLInfoKey = "PokeAIldayMixpanelServerURL"
     static let metricDefinitionVersion = 1
-    static let eventSchemaVersion = 4
+    static let eventSchemaVersion = 5
     static let isQARun = ProcessInfo.processInfo.environment["POKEAILDAY_ANALYTICS_QA"] == "1"
 
     private static let lastEventTimeKey = "analytics-last-event-time"
@@ -20,6 +20,8 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
     private let lastEventTimeKey: String
     private var clockCheck: AnalyticsClockCheck
     private var profileOrigin: AnalyticsProfile.Origin?
+    private var isIdentified = false
+    private var profilePetSettings: [String: AnalyticsEvent.Value]?
 
     /// Returns nil when the build has no token, so the caller falls back to the disabled recorder.
     static func make(bundle: Bundle = .main, linkedQAID: UUID? = nil) -> MixpanelAnalyticsRecorder? {
@@ -54,6 +56,27 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
         lastEventTimeKey = isQA ? "\(Self.lastEventTimeKey)-qa" : Self.lastEventTimeKey
         clockCheck = AnalyticsClockCheck(lastEventTime: defaults.object(forKey: lastEventTimeKey) as? Date)
         if self.linkedQAID == nil, let qaDistinctID { mixpanel.identify(distinctId: qaDistinctID) }
+        registerPetSettings()
+    }
+
+    /// Spec 2026-12-17-pet-settings-analytics: read again before each event; the SDK queue keeps the order.
+    /// The profile gets the same values once identified, and again only when they change.
+    private func registerPetSettings() {
+        let settings = AnalyticsEvent.petSettings(in: defaults)
+        let values = settings.mapValues { Self.mixpanelValue(property: "", $0) }
+        mixpanel.registerSuperProperties(values)
+        guard isIdentified, !Self.isQARun, settings != profilePetSettings else { return }
+        mixpanel.people.set(properties: values)
+        profilePetSettings = settings
+    }
+
+    private static func mixpanelValue(property: String, _ value: AnalyticsEvent.Value) -> MixpanelType {
+        switch value {
+        case .string(let text): AnalyticsValueLabel.korean(property: property, value: text)
+        case .int(let number): number
+        case .double(let number): number
+        case .bool(let flag): flag
+        }
     }
 
     func identify(_ profile: AnalyticsProfile) {
@@ -68,6 +91,8 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
                 "profileOrigin": AnalyticsValueLabel.korean(property: "profileOrigin", value: profile.origin.rawValue),
             ])
         }
+        isIdentified = true
+        registerPetSettings()
     }
 
     func record(_ event: AnalyticsEvent) {
@@ -81,16 +106,13 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
         if event.name != "token_growth_daily", event.name != "token_growth_window" {
             if clockCheck.isAnomalous(event.occurredAt) { properties["clockAnomaly"] = true }
             defaults.set(clockCheck.lastEventTime, forKey: lastEventTimeKey)
+        } else {
+            // The pet settings now may not be the ones of that period, so these leave them empty.
+            for key in AnalyticsEvent.petSettings(in: defaults).keys { properties[key] = NSNull() }
         }
         if let profileOrigin { properties["profileOrigin"] = AnalyticsValueLabel.korean(property: "profileOrigin", value: profileOrigin.rawValue) }
-        for (key, value) in event.properties {
-            switch value {
-            case .string(let text): properties[key] = AnalyticsValueLabel.korean(property: key, value: text)
-            case .int(let number): properties[key] = number
-            case .double(let number): properties[key] = number
-            case .bool(let flag): properties[key] = flag
-            }
-        }
+        for (key, value) in event.properties { properties[key] = Self.mixpanelValue(property: key, value) }
+        registerPetSettings()
         mixpanel.track(event: event.name, properties: properties)
     }
 }

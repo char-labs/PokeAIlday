@@ -157,3 +157,17 @@ extension TokenUsageStore {
         }
     }
 }
+
+extension AnalyticsEvent {
+    /// Spec 2026-12-17-pet-settings-analytics: the pet settings in use now, registered as Mixpanel super properties
+    /// so every event (the SDK's automatic ones too) can be split by size and switch.
+    static func petSettings(in defaults: UserDefaults) -> [String: Value] {
+        [
+            "petScalePercent": .int(Int((PetDisplayPreferences.petScale(in: defaults) * 100).rounded())),
+            "petPinned": .bool(PetMenuItem.pin.isOn(in: defaults) ?? true),
+            "petMini": .bool(PetMenuItem.mini.isOn(in: defaults) ?? false),
+            "petShowsName": .bool(PetMenuItem.name.isOn(in: defaults) ?? true),
+            "petShowsExperience": .bool(PetMenuItem.experience.isOn(in: defaults) ?? true),
+        ]
+    }
+}
